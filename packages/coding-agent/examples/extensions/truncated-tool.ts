@@ -14,6 +14,7 @@
  * built-in `grep` tool in src/core/tools/grep.ts for a more complete implementation.
  */
 
+import { execFileSync } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import type { ExtensionAPI } from "@nycode/coding-agent";
 import {
@@ -25,7 +26,6 @@ import {
 	withFileMutationQueue,
 } from "@nycode/coding-agent";
 import { Text } from "@nycode/tui";
-import { execSync } from "child_process";
 import { tmpdir } from "os";
 import { join } from "path";
 import { Type } from "typebox";
@@ -75,28 +75,28 @@ export default function (nycode: ExtensionAPI) {
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const { pattern, path: searchPath, glob } = params;
 
-			// Build the ripgrep command
-			const args = ["rg", "--line-number", "--color=never"];
-			if (glob) args.push("--glob", glob);
-			args.push(pattern);
-			args.push(searchPath || ".");
+			// Build the ripgrep arguments (no shell; `--` prevents option injection via pattern/path)
+			const args = ["--line-number", "--color=never"];
+			if (glob) args.push(`--glob=${glob}`);
+			args.push("--", pattern, searchPath || ".");
 
 			let output: string;
 			try {
-				output = execSync(args.join(" "), {
+				output = execFileSync("rg", args, {
 					cwd: ctx.cwd,
 					encoding: "utf-8",
 					maxBuffer: 100 * 1024 * 1024, // 100MB buffer to capture full output
 				});
-			} catch (err: any) {
+			} catch (err: unknown) {
 				// ripgrep exits with 1 when no matches found
-				if (err.status === 1) {
+				if (err && typeof err === "object" && "status" in err && err.status === 1) {
 					return {
 						content: [{ type: "text", text: "No matches found" }],
 						details: { pattern, path: searchPath, glob, matchCount: 0 } as RgDetails,
 					};
 				}
-				throw new Error(`ripgrep failed: ${err.message}`);
+				const message = err instanceof Error ? err.message : String(err);
+				throw new Error(`ripgrep failed: ${message}`);
 			}
 
 			if (!output.trim()) {
