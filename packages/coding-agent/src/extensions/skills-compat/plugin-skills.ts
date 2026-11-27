@@ -113,7 +113,7 @@ export type SkillExpansion = { action: "transform"; text: string } | { action: "
 export type ExpandSkill = (
 	text: string,
 	ctx: ExtensionContext,
-	options?: { allowShell?: boolean; inlineFork?: boolean; modelInvocation?: boolean },
+	options?: { allowShell?: boolean; inlineFork?: boolean; modelInvocation?: boolean; signal?: AbortSignal },
 ) => Promise<SkillExpansion>;
 
 type Invocable = Map<string, { description: string; argumentHint?: string; alias?: string }>;
@@ -165,7 +165,7 @@ export function registerPluginSkills(nycode: ExtensionAPI, expand: ExpandSkill):
 			parameters: Type.Object({
 				command: Type.String({ description: 'The plugin skill to run with args, e.g. "/plugin:skill the change"' }),
 			}),
-			async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+			async execute(_toolCallId, params, signal, _onUpdate, ctx) {
 				const invocation = params.command.trim().replace(/^\//, "");
 				const typed = invocation.split(/\s/, 1)[0];
 				const name = invocable.has(typed) ? typed : [...invocable].find(([, skill]) => skill.alias === typed)?.[0];
@@ -178,6 +178,7 @@ export function registerPluginSkills(nycode: ExtensionAPI, expand: ExpandSkill):
 					allowShell: false,
 					inlineFork: true,
 					modelInvocation: true,
+					...(signal ? { signal } : {}),
 				});
 				if (!outcome || outcome.action === "handled") throw new Error(`/${name} was not run.`);
 				return { content: [{ type: "text" as const, text: outcome.text }], details: {} };

@@ -283,10 +283,16 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 
 /** Claude's `skillOverrides` value for one skill from the settings chain, later
  * files winning: "off" hides the skill entirely, "name-only" trims its listing
- * (a nycode-loader surface, noted in docs). */
+ * (a nycode-loader surface, noted in docs). The managed-settings.json layer ends
+ * the chain: Claude documents `skillOverrides` as settable in any file and managed
+ * settings as the highest precedence, so an organization turning a skill off cannot
+ * be re-enabled by user, project, local or flag settings. */
 function skillOverrideFor(name: string, cwd: string, trusted: boolean): string | undefined {
 	let value: string | undefined;
-	for (const settings of readSettingsChain(claudeSettingsChain(cwd, os.homedir(), trusted))) {
+	for (const settings of readSettingsChain([
+		...claudeSettingsChain(cwd, os.homedir(), trusted),
+		managedSettingsFile(),
+	])) {
 		const overrides = settings.skillOverrides;
 		if (isRecord(overrides) && typeof overrides[name] === "string") value = overrides[name];
 	}
@@ -353,9 +359,15 @@ async function runForkedSkill(
 	filePath: string,
 	expanded: string,
 	agentName: string | undefined,
+	signal?: AbortSignal,
 ): Promise<{ action: "transform"; text: string }> {
 	try {
-		const output = await runAgent({ prompt: expanded, fullTools: true, ...(agentName ? { agent: agentName } : {}) });
+		const output = await runAgent({
+			prompt: expanded,
+			fullTools: true,
+			...(agentName ? { agent: agentName } : {}),
+			...(signal ? { signal } : {}),
+		});
 		return {
 			action: "transform",
 			text: `<skill name="${name}" location="${filePath}">\nThe skill ran in a forked subagent (no conversation history shared). Its result:\n\n${output}\n</skill>`,
@@ -445,6 +457,17 @@ async function expandSkillInvocation(
 	if (declaredHooks !== null && typeof declaredHooks === "object" && !Array.isArray(declaredHooks)) {
 		nycode.events?.emit(SKILL_HOOKS_CHANNEL, { skillName: name, hooks: declaredHooks });
 	}
+	// A forked skill reserves its name synchronously at invocation time, before the
+	// expansion await: everything the background-or-wait decision needs (the frontmatter,
+	// the UI, the env var, the running set) is already parsed, and Claude's dedupe is
+	// invocation-ordered ("while an earlier invocation of the same skill is still
+	// running"). Reserving after the await would let expansion completion order decide
+	// instead: a fast-expanding duplicate would take the background slot while the first
+	// invocation, still expanding, would either block inline or — once the duplicate
+	// finished and released the name — background a second instance.
+	const fork = typeof frontmatter.context === "string" && frontmatter.context.trim().toLowerCase() === "fork";
+	const backgrounds = fork && !options.inlineFork && !forkWaits(name, frontmatter, ctx);
+	if (backgrounds) runningForks.add(name);
 	let expanded: string;
 	try {
 		expanded = await expandCommand(nycode, parsed, args, { cwd: ctx.cwd }, found.filePath, pluginSkill?.plugin, {
@@ -454,13 +477,14 @@ async function expandSkillInvocation(
 		// A failed injected command aborts the invocation, as it does for a command: nycode logs a
 		// throwing input handler and continues with the raw text, which would send the body
 		// unexpanded. The notify carries the failure message.
+		if (backgrounds) runningForks.delete(name);
 		ctx.ui.notify(errorMessage(error), "error");
 		return { action: "handled" };
 	}
-	if (typeof frontmatter.context === "string" && frontmatter.context.trim().toLowerCase() === "fork") {
+	if (fork) {
 		const agentName = typeof frontmatter.agent === "string" ? frontmatter.agent.trim() : undefined;
-		if (options.inlineFork || forkWaits(name, frontmatter, ctx))
-			return runForkedSkill(name, found.filePath, expanded, agentName);
+		if (!backgrounds) return runForkedSkill(name, found.filePath, expanded, agentName, options.signal);
+		// startForkedSkill takes the reservation over: its completion finally releases it.
 		return startForkedSkill(ctx, { name, filePath: found.filePath, expanded, agentName });
 	}
 	return {

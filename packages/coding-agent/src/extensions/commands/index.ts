@@ -359,9 +359,10 @@ export default function commandsExtension(nycode: ExtensionAPI) {
 	 * Applied before sendUserMessage so the run it drives happens on the new model. */
 	async function applyModelOverride(parsed: ParsedCommand, varCtx: VarContext): Promise<void> {
 		const target = resolveCommandModel(parsed.model, varCtx.modelRegistry?.getAvailable() ?? []);
-		if (target && varCtx.model && target.id !== varCtx.model.id) {
-			modelOverride.arm(varCtx.model);
-			await nycode.setModel(target as Parameters<typeof nycode.setModel>[0]);
+		const prior = varCtx.model;
+		if (target && prior && target.id !== prior.id) {
+			const switched = await nycode.setModel(target as Parameters<typeof nycode.setModel>[0]);
+			if (switched !== false) modelOverride.arm(prior);
 		}
 	}
 
@@ -372,9 +373,10 @@ export default function commandsExtension(nycode: ExtensionAPI) {
 	 * the original session level rather than the first command's override (as the model override). */
 	function applyEffortOverride(parsed: ParsedCommand, varCtx: VarContext): void {
 		const target = parsed.effort;
-		if (target && varCtx.thinkingLevel && target !== varCtx.thinkingLevel) {
-			effortOverride.arm(varCtx.thinkingLevel);
+		const prior = varCtx.thinkingLevel;
+		if (target && prior && target !== prior) {
 			nycode.setThinkingLevel(target as Parameters<typeof nycode.setThinkingLevel>[0]);
+			effortOverride.arm(prior);
 		}
 	}
 
@@ -419,28 +421,52 @@ export default function commandsExtension(nycode: ExtensionAPI) {
 			nycode.sendUserMessage(expanded, { deliverAs: "followUp" });
 			return;
 		}
-		applyAllowedTools(parsed, vars);
-		applyDisallowedTools(parsed);
-		await applyModelOverride(parsed, varCtx);
-		applyEffortOverride(parsed, varCtx);
-		if (ctx.hasUI) {
-			nycode.sendUserMessage(expanded);
-			return;
-		}
-		// No `nycode -p` e no `--mode json` o
-		// session.prompt() volta quando este handler volta, e o print mode descartava o runtime antes de a execução
-		// iniciada pelo sendUserMessage começar ("turn_end could not resolve...", ctx stale). Sem UI, o handler
-		// espera essa execução assentar; se ela não começar em 60 s (o prompt falhou antes), segue.
-		const settled = new Promise<void>((resolve) => settledWaiters.push(resolve));
-		nycode.sendUserMessage(expanded);
-		const started = (async () => {
-			for (let waited = 0; waited < 60_000; waited += 50) {
-				if (!ctx.isIdle()) return true;
-				await new Promise((resolve) => setTimeout(resolve, 50));
+		let dispatched = false;
+		try {
+			applyAllowedTools(parsed, vars);
+			applyDisallowedTools(parsed);
+			await applyModelOverride(parsed, varCtx);
+			applyEffortOverride(parsed, varCtx);
+			if (ctx.hasUI) {
+				nycode.sendUserMessage(expanded);
+				dispatched = true;
+				return;
 			}
-			return false;
-		})();
-		if (await Promise.race([settled.then(() => false), started])) await settled;
+			// No `nycode -p` e no `--mode json` o
+			// session.prompt() volta quando este handler volta, e o print mode descartava o runtime antes de a execução
+			// iniciada pelo sendUserMessage começar ("turn_end could not resolve...", ctx stale). Sem UI, o handler
+			// espera essa execução assentar; se ela não começar em 60 s (o prompt falhou antes), segue.
+			let resolveSettled: (() => void) | undefined;
+			const settled = new Promise<void>((resolve) => {
+				resolveSettled = resolve;
+				settledWaiters.push(resolve);
+			});
+			try {
+				nycode.sendUserMessage(expanded);
+			} catch (error) {
+				const idx = resolveSettled ? settledWaiters.indexOf(resolveSettled) : -1;
+				if (idx !== -1) settledWaiters.splice(idx, 1);
+				throw error;
+			}
+			dispatched = true;
+			const started = (async () => {
+				for (let waited = 0; waited < 60_000; waited += 50) {
+					if (!ctx.isIdle()) return true;
+					await new Promise((resolve) => setTimeout(resolve, 50));
+				}
+				return false;
+			})();
+			if (await Promise.race([settled.then(() => false), started])) await settled;
+		} finally {
+			if (!dispatched) {
+				liftToolScope();
+				try {
+					await effortOverride.settle();
+				} finally {
+					await modelOverride.settle();
+				}
+			}
+		}
 	}
 
 	function registerUserCommand(command: DiscoveredCommand, parsed: ParsedCommand): void {

@@ -95,7 +95,15 @@ async function loginAnthropic(callbacks: OAuthLoginCallbacks): Promise<OAuthCred
 	callbacks.onAuth({ url: `${AUTHORIZE_URL}?${authParams.toString()}` });
 
 	const authCode = await callbacks.onPrompt({ message: "Paste the authorization code:" });
-	const [code, state] = authCode.split("#");
+	const parts = authCode.trim().split("#");
+	const [code, state] = parts;
+
+	if (!code) {
+		throw new Error("Missing authorization code");
+	}
+	if (parts.length !== 2 || !state || state !== verifier) {
+		throw new Error("OAuth state mismatch");
+	}
 
 	const tokenResponse = await fetch(TOKEN_URL, {
 		method: "POST",
