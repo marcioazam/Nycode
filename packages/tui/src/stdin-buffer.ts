@@ -278,6 +278,18 @@ function extractCompleteSequences(buffer: string): { sequences: string[]; remain
 	return { sequences, remainder: "" };
 }
 
+function findPasteEndIndex(pasteBuffer: string): number {
+	const firstEnd = pasteBuffer.indexOf(BRACKETED_PASTE_END);
+	if (firstEnd === -1) return -1;
+	// Back-to-back pastes in one chunk: `\x1b[200~a\x1b[201~\x1b[200~b\x1b[201~`.
+	// Only split at the first end marker when the next paste starts immediately
+	// with no intervening bytes that could be spoofed keystrokes.
+	if (pasteBuffer.startsWith(BRACKETED_PASTE_START, firstEnd + BRACKETED_PASTE_END.length)) {
+		return firstEnd;
+	}
+	return pasteBuffer.lastIndexOf(BRACKETED_PASTE_END);
+}
+
 export type StdinBufferOptions = {
 	/**
 	 * Maximum time to wait for an incomplete keyboard or mouse sequence
@@ -338,7 +350,7 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 			str = data;
 		}
 
-		if (str.length === 0 && this.buffer.length === 0) {
+		if (str.length === 0 && this.buffer.length === 0 && !this.pasteMode) {
 			this.emitDataSequence("");
 			return;
 		}
@@ -348,22 +360,7 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 		if (this.pasteMode) {
 			this.pasteBuffer += this.buffer;
 			this.buffer = "";
-
-			const endIndex = this.pasteBuffer.indexOf(BRACKETED_PASTE_END);
-			if (endIndex !== -1) {
-				const pastedContent = this.pasteBuffer.slice(0, endIndex);
-				const remaining = this.pasteBuffer.slice(endIndex + BRACKETED_PASTE_END.length);
-
-				this.pasteMode = false;
-				this.pasteBuffer = "";
-				this.pendingKittyPrintableCodepoint = undefined;
-
-				this.emit("paste", pastedContent);
-
-				if (remaining.length > 0) {
-					this.process(remaining);
-				}
-			}
+			this.processPasteBuffer();
 			return;
 		}
 
@@ -382,22 +379,7 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 			this.pasteMode = true;
 			this.pasteBuffer = this.buffer;
 			this.buffer = "";
-
-			const endIndex = this.pasteBuffer.indexOf(BRACKETED_PASTE_END);
-			if (endIndex !== -1) {
-				const pastedContent = this.pasteBuffer.slice(0, endIndex);
-				const remaining = this.pasteBuffer.slice(endIndex + BRACKETED_PASTE_END.length);
-
-				this.pasteMode = false;
-				this.pasteBuffer = "";
-				this.pendingKittyPrintableCodepoint = undefined;
-
-				this.emit("paste", pastedContent);
-
-				if (remaining.length > 0) {
-					this.process(remaining);
-				}
-			}
+			this.processPasteBuffer();
 			return;
 		}
 
@@ -429,6 +411,48 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 					}
 				}
 			}, timeoutMs);
+		}
+	}
+
+	private processPasteBuffer(): void {
+		const endIndex = findPasteEndIndex(this.pasteBuffer);
+		if (endIndex === -1) {
+			return;
+		}
+
+		const remaining = this.pasteBuffer.slice(endIndex + BRACKETED_PASTE_END.length);
+		if (remaining.length > 0 && !remaining.startsWith(BRACKETED_PASTE_START)) {
+			// Trailing bytes after an end marker in the same chunk may be pasted
+			// content after an embedded spoofed `\x1b[201~` whose real closing
+			// marker arrives in the next chunk. Wait briefly before closing paste.
+			this.timeout = setTimeout(() => {
+				this.timeout = null;
+				this.completePasteAt(findPasteEndIndex(this.pasteBuffer));
+			}, this.timeoutMs);
+			return;
+		}
+
+		this.completePasteAt(endIndex);
+	}
+
+	private completePasteAt(endIndex: number): void {
+		if (!this.pasteMode || endIndex === -1) {
+			return;
+		}
+		const pastedContent = this.pasteBuffer
+			.slice(0, endIndex)
+			.replaceAll(BRACKETED_PASTE_START, "")
+			.replaceAll(BRACKETED_PASTE_END, "");
+		const remaining = this.pasteBuffer.slice(endIndex + BRACKETED_PASTE_END.length);
+
+		this.pasteMode = false;
+		this.pasteBuffer = "";
+		this.pendingKittyPrintableCodepoint = undefined;
+
+		this.emit("paste", pastedContent);
+
+		if (remaining.length > 0) {
+			this.process(remaining);
 		}
 	}
 

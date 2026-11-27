@@ -630,6 +630,45 @@ describe("StdinBuffer", () => {
 			assert.deepStrictEqual(emittedPaste, ["Hello 世界 🎉"]);
 			assert.deepStrictEqual(emittedSequences, []);
 		});
+
+		it("should not break out of bracketed paste on embedded end marker (S06R0-8)", () => {
+			processInput("\x1b[200~abc\x1b[201~!x\r\x1b[201~");
+
+			assert.deepStrictEqual(emittedSequences, []);
+			assert.deepStrictEqual(emittedPaste, ["abc!x\r"]);
+		});
+
+		it("should not break out when embedded end marker is followed by embedded start marker (S06R0-8)", () => {
+			processInput("\x1b[200~abc\x1b[201~!x\r\x1b[200~def\x1b[201~");
+
+			assert.deepStrictEqual(emittedSequences, []);
+			assert.deepStrictEqual(emittedPaste, ["abc!x\rdef"]);
+		});
+
+		it("should not break out when embedded end marker arrives split across chunks (S06R0-8)", () => {
+			processInput("\x1b[200~abc\x1b[201~!x\r");
+			assert.deepStrictEqual(emittedSequences, []);
+			assert.deepStrictEqual(emittedPaste, []);
+
+			processInput("tail\x1b[201~");
+			assert.deepStrictEqual(emittedSequences, []);
+			assert.deepStrictEqual(emittedPaste, ["abc!x\rtail"]);
+		});
+
+		it("should preserve back-to-back pastes in a single chunk", () => {
+			processInput("\x1b[200~foo\x1b[201~\x1b[200~bar\x1b[201~");
+
+			assert.deepStrictEqual(emittedPaste, ["foo", "bar"]);
+			assert.deepStrictEqual(emittedSequences, []);
+		});
+
+		it("should emit coalesced trailing typing after paste once timeout elapses", async () => {
+			processInput("\x1b[200~hello\x1b[201~b");
+			await wait(15);
+
+			assert.deepStrictEqual(emittedPaste, ["hello"]);
+			assert.deepStrictEqual(emittedSequences, ["b"]);
+		});
 	});
 
 	describe("Destroy", () => {
