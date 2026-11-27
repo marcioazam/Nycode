@@ -223,7 +223,10 @@ class Launcher {
 	/** A new sandbox with what the server serves now. */
 	async #startSandbox(): Promise<void> {
 		const start = JSON.parse(await this.#get(`${PREFIX}start`)) as TuiStart;
-		const [source, combined] = await Promise.all([this.#get(start.script), this.#get(start.combined)]);
+		// Server-supplied bundle paths are wire input: confine them to the terminal surface before fetching.
+		const script = terminalFile(start.script, this.#url);
+		const combinedPath = terminalFile(start.combined, this.#url);
+		const [source, combined] = await Promise.all([this.#get(script), this.#get(combinedPath)]);
 		this.#base = start.base;
 		const colors =
 			this.#options.colors ?? (/truecolor|24bit/.test(process.env.COLORTERM ?? "") ? "truecolor" : "256");
@@ -448,10 +451,13 @@ class Launcher {
 		this.#sockets.clear();
 	}
 
-	/** The text at `path` on the server, signed in; at most 8 MiB, read no further. */
+	/** The text at `path` on the server, signed in; redirects are refused; at most 8 MiB, read no further. */
 	async #get(path: string): Promise<string> {
-		const response = await fetch(new URL(path, this.#url), { headers: this.#headers });
-		if (!response.ok || response.body === null) throw new Error(`terminal: GET ${path} answered ${response.status}`);
+		const response = await fetch(new URL(path, this.#url), { headers: this.#headers, redirect: "manual" });
+		if (!response.ok || response.body === null) {
+			void response.body?.cancel();
+			throw new Error(`terminal: GET ${path} answered ${response.status}`);
+		}
 		if (Number(response.headers.get("content-length") ?? 0) > MAX_BUNDLE)
 			throw new Error(`terminal: ${path} exceeds 8 MiB`);
 		const chunks: Uint8Array[] = [];

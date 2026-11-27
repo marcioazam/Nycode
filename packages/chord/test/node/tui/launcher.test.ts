@@ -3,7 +3,10 @@
 // its Chord link, confirms its actions on its own prompt, applies a plugin edit in place, and ends with its exit code.
 // Run under Node 26.5.1 or later (`TUI_NODE`); skipped without one.
 
-import { writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer, type RequestListener, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
@@ -260,4 +263,123 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			await app.close(context);
 		}
 	}, 60_000);
+
+	it("refuses 3xx redirects when fetching terminal files and never contacts the target (S04G3R2-001)", async () => {
+		const root = await mkdtemp(join(tmpdir(), "chord-tui-redir-"));
+		const tokenFile = join(root, "token");
+		await writeFile(tokenFile, "secret-token\n");
+		let sentinelHits = 0;
+		const sentinel = await listenServer((_req, res) => {
+			sentinelHits++;
+			res.writeHead(200, { "content-type": "text/plain" });
+			res.end("SENTINEL-SECRET-BODY");
+		});
+		const baseScript = [
+			"const bridge = globalThis.chordBridge;",
+			"bridge.onMessage((msg) => {",
+			'	if (msg.kind === "reply" || msg.kind === "refused") {',
+			'		bridge.send({ kind: "write", data: "FETCH:" + JSON.stringify(msg) + "\\n" });',
+			'		bridge.send({ kind: "exit", code: 0 });',
+			"	}",
+			"});",
+			'bridge.send({ kind: "request", id: 1, request: { kind: "fetch", path: "/_chord/tui/plugin/redir.js" } });',
+		].join("\n");
+		const server = await listenServer((req, res) => {
+			if (req.url === "/_chord/tui/start") {
+				res.writeHead(200, { "content-type": "application/json" });
+				res.end(
+					JSON.stringify({
+						base: "b1",
+						script: "/_chord/tui/base.js",
+						combined: "/_chord/tui/plugins.js",
+					}),
+				);
+				return;
+			}
+			if (req.url === "/_chord/tui/base.js") {
+				res.writeHead(200, { "content-type": "application/javascript" });
+				res.end(baseScript);
+				return;
+			}
+			if (req.url === "/_chord/tui/plugins.js") {
+				res.writeHead(200, { "content-type": "application/javascript" });
+				res.end("");
+				return;
+			}
+			if (req.url === "/_chord/tui/plugin/redir.js") {
+				res.writeHead(302, { location: `http://127.0.0.1:${sentinel.port}/secret` });
+				res.end();
+				return;
+			}
+			res.writeHead(404).end();
+		});
+		const launched = new Launched([`http://127.0.0.1:${server.port}`, "token", tokenFile]);
+		try {
+			await launched.waitFor(/FETCH:/);
+			expect(await launched.exited).toBe(0);
+			expect(sentinelHits).toBe(0);
+			expect(launched.output).not.toContain("SENTINEL-SECRET-BODY");
+			expect(launched.output).toContain('"kind":"refused"');
+		} finally {
+			launched.kill();
+			await closeServer(server.server);
+			await closeServer(sentinel.server);
+			await rm(root, { recursive: true, force: true });
+		}
+	}, 30_000);
+
+	it("rejects cross-origin TuiStart script and combined URLs before contacting the other origin (S04G3R2-001)", async () => {
+		const root = await mkdtemp(join(tmpdir(), "chord-tui-origin-"));
+		const tokenFile = join(root, "token");
+		await writeFile(tokenFile, "secret-token\n");
+		let otherHits = 0;
+		const other = await listenServer((_req, res) => {
+			otherHits++;
+			res.writeHead(200, { "content-type": "application/javascript" });
+			res.end('globalThis.chordBridge.send({ kind: "exit", code: 0 });');
+		});
+		for (const field of ["script", "combined"] as const) {
+			const payload =
+				field === "script"
+					? {
+							base: "b1",
+							script: `http://127.0.0.1:${other.port}/_chord/tui/base.js`,
+							combined: "/_chord/tui/plugins.js",
+						}
+					: {
+							base: "b1",
+							script: "/_chord/tui/base.js",
+							combined: `http://127.0.0.1:${other.port}/_chord/tui/plugins.js`,
+						};
+			const server = await listenServer((req, res) => {
+				if (req.url === "/_chord/tui/start") {
+					res.writeHead(200, { "content-type": "application/json" });
+					res.end(JSON.stringify(payload));
+					return;
+				}
+				res.writeHead(200, { "content-type": "application/javascript" }).end("");
+			});
+			const launched = new Launched([`http://127.0.0.1:${server.port}`, "token", tokenFile]);
+			try {
+				expect(await launched.exited).not.toBe(0);
+				expect(launched.output).toContain("no terminal file");
+				expect(otherHits).toBe(0);
+			} finally {
+				launched.kill();
+				await closeServer(server.server);
+			}
+		}
+		await closeServer(other.server);
+		await rm(root, { recursive: true, force: true });
+	}, 30_000);
 });
+
+async function listenServer(handler: RequestListener): Promise<{ readonly server: Server; readonly port: number }> {
+	const server = createServer(handler);
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	return { server, port: (server.address() as AddressInfo).port };
+}
+
+async function closeServer(server: Server): Promise<void> {
+	await new Promise<void>((resolve) => server.close(() => resolve()));
+}
