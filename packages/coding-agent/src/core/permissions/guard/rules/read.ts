@@ -52,6 +52,15 @@ export function readDenied(p: string): boolean {
 	);
 }
 
+/** Mandatory ripgrep exclude globs for filenames denied everywhere (safe .env.* suffixes stay searchable). */
+export const GREP_DENY_GLOBS: readonly string[] = ["!.env", "!**/.env"];
+
+/** Whether an absolute path (or its realpath target) is a denied secret for Read/Grep. */
+export function isReadDenied(path: string): boolean {
+	const p = abspath(path);
+	return readDenied(p) || readDenied(realpath(p));
+}
+
 function absolute(path: string, cwd: string): string {
 	return abspath(expanduser(isabs(path) || path.startsWith("~") ? path : join(cwd || process.cwd(), path)));
 }

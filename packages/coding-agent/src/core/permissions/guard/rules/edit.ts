@@ -27,6 +27,7 @@ const KEY_NAME_RE = /^id_(rsa|ed25519|ecdsa|dsa)/;
 
 function sensitiveFile(path: string): Finding | undefined {
 	const home = expanduser("~");
+	const homes = [...new Set([home, realpath(home)])];
 	const base = basename(path);
 	if (ASK_WRITE_SUFFIXES.some((s) => path.endsWith(s))) return ["ask", `arquivo sensível ${path}`];
 	if ((base === ".env" || base.startsWith(".env.")) && !ENV_SAFE_SUFFIXES.some((s) => base.endsWith(s))) {
@@ -36,8 +37,8 @@ function sensitiveFile(path: string): Finding | undefined {
 		return ["ask", `chave/certificado ${base}`];
 	if (
 		base === "auth.json" ||
-		SENSITIVE_FILE_NAMES.some((n) => join(home, n) === path) ||
-		SENSITIVE_DIR_NAMES.some((n) => inside(path, join(home, n)))
+		homes.some((h) => SENSITIVE_FILE_NAMES.some((n) => join(h, n) === path)) ||
+		homes.some((h) => SENSITIVE_DIR_NAMES.some((n) => inside(path, join(h, n))))
 	) {
 		return ["ask", `arquivo sensível ${path}`];
 	}
@@ -53,8 +54,11 @@ export function checkFile(path: string, cwd: string, project: string): Finding[]
 	const candidates = real === p ? [p] : [p, real];
 	const hits = candidates.map(sensitiveFile).filter((hit): hit is Finding => hit !== undefined);
 	if (hits.length > 0) return [[hits.some(([level]) => level === "deny") ? "deny" : "ask", hits[0][1]]];
-	const tmpRoots = ["/tmp", tempDir(), "/var/tmp"];
+	const tmpRoots = [...new Set(["/tmp", tempDir(), "/var/tmp"].flatMap((r) => [r, realpath(r)]))];
 	if (candidates.every((c) => tmpRoots.some((r) => inside(c, r)))) return [];
-	if (!(inside(p, project) || inside(p, cwd))) return [["ask", `fora do projeto: ${p}`]];
+	const roots = [...new Set([project, cwd].filter((r) => r !== "").flatMap((r) => [abspath(r), realpath(r)]))];
+	if (!candidates.every((c) => roots.some((r) => inside(c, r)))) {
+		return [["ask", `fora do projeto: ${real === p ? p : `${p} -> ${real}`}`]];
+	}
 	return [];
 }
