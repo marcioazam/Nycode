@@ -614,4 +614,46 @@ describe("seção Run", () => {
 		s.shutdown();
 		removeFleetDir();
 	});
+
+	it("S02R3-4: sanitizes ESC M/OSC/CSI/DCS/C1 in logPath, flash, filter, signal, and tail", () => {
+		const HAS_CTRL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+		const stripOwnReverse = (s: string) => s.replace(/\x1b\[(?:7|27|0)m/g, "");
+		const osc = "\x1b]52;c;QQ==\x07";
+		const escM = "\x1bM";
+		const csi = "\x1b[2J\x1b[31m";
+		const dcs = "\x1bP+q544e\x1b\\";
+		const c1 = "\u009b31m\u009d0;pwn\u009c";
+
+		const inst = instrument(`nohup x > "/tmp/out${escM}.log" &`, tmp);
+		expect(inst?.logPath).toBe(`/tmp/out${escM}.log`);
+
+		const reg = mkReg();
+		const r = add(reg, `job${osc}1`, { logPath: `${inst!.logPath}${osc}${csi}${dcs}${c1}` });
+		reg.push(r, `tail ${dcs}line${c1}\n`);
+		reg.finish(r, { signal: `SIG${osc}TERM` });
+
+		const rendered = renderRun(
+			view({
+				rows: [r],
+				total: 1,
+				now: r.startedAt + 5000,
+				focused: true,
+				selectedId: r.id,
+				filter: `flt${osc}x`,
+				flash: `msg ${csi}${dcs}${c1}ok`,
+			}),
+			theme,
+			160,
+		);
+		const out = stripOwnReverse(rendered.lines.join("\n"));
+		expect(HAS_CTRL.test(out), `renderRun leaked control chars: ${JSON.stringify(out)}`).toBe(false);
+		expect(
+			HAS_CTRL.test(rendered.detail),
+			`renderRun detail leaked control chars: ${JSON.stringify(rendered.detail)}`,
+		).toBe(false);
+		expect(out).toContain("/tmp/outM.log");
+		expect(out).toContain("tail line");
+		expect(out).toContain("msg ok");
+		expect(out).toContain('filtro "fltx"');
+	});
 });

@@ -10,7 +10,11 @@ import {
 	type Tab,
 	tabsLine,
 } from "../_shared/ui/question-nav.ts";
+import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import type { DisplayOption } from "./types.ts";
+
+const safeLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
+const safeText = (s: string): string => sanitizarTextoPlano(s).replace(/\t/g, " ");
 
 function checkbox(checked: boolean | undefined): string {
 	if (checked === undefined) return "";
@@ -89,12 +93,17 @@ export function buildQuestionLines(view: QuestionView): string[] {
 	const wrapped = (text: string, indent: string): string[] =>
 		wrapTextWithAnsi(text, Math.max(1, width - indent.length)).map((row) => indent + row);
 	const kind = theme.fg("dim", multiSelect ? "escolha um ou mais" : "escolha uma");
-	const title = ` ${theme.fg("accent", questionGlyph())}${glyphGap(process.env)}${theme.bold("pergunta")}${header && !batch ? theme.fg("dim", ` · ${header}`) : ""}`;
+	const safeHeader = header ? safeLine(header) : "";
+	const title = ` ${theme.fg("accent", questionGlyph())}${glyphGap(process.env)}${theme.bold("pergunta")}${safeHeader && !batch ? theme.fg("dim", ` · ${safeHeader}`) : ""}`;
 	add(theme.fg("accent", "─".repeat(width)));
 	if (batch)
 		for (const row of batchHeader(
 			title,
-			tabsLine(batch.tabs, batch.current, theme),
+			tabsLine(
+				batch.tabs.map((tab) => ({ ...tab, label: safeLine(tab.label) })),
+				batch.current,
+				theme,
+			),
 			theme.fg(
 				"dim",
 				`${batch.current + 1}/${batch.tabs.length} · ${multiSelect ? "escolha um ou mais" : "escolha uma"}`,
@@ -103,12 +112,13 @@ export function buildQuestionLines(view: QuestionView): string[] {
 		))
 			add(row);
 	else add(`${title}${" ".repeat(Math.max(2, width - visibleWidth(title) - visibleWidth(kind) - 1))}${kind}`);
-	for (const row of wrapped(question, " ")) lines.push(theme.fg("text", row));
+	for (const row of wrapped(safeText(question), " ")) lines.push(theme.fg("text", row));
 	lines.push("");
 
 	const parts = options.map((opt) => {
-		const m = opt.isOther === true ? null : LABEL_TAG.exec(opt.label);
-		return { label: opt.isOther === true ? OTHER_LABEL : m ? m[1] : opt.label, tag: m ? tagOf(m[2]) : "" };
+		const rawLabel = safeLine(opt.label);
+		const m = opt.isOther === true ? null : LABEL_TAG.exec(rawLabel);
+		return { label: opt.isOther === true ? OTHER_LABEL : m ? m[1] : rawLabel, tag: m ? tagOf(m[2]) : "" };
 	});
 	const anyDescription = options.some((o) => o.description);
 	for (let i = 0; i < options.length; i++) {
@@ -152,10 +162,10 @@ export function buildQuestionLines(view: QuestionView): string[] {
 			if (!options[i].description) continue;
 			lines.push("");
 			add(` ${theme.fg("accent", parts[i].label)}`);
-			for (const row of wrapped(options[i].description as string, " ")) lines.push(theme.fg("text", row));
+			for (const row of wrapped(safeText(options[i].description as string), " ")) lines.push(theme.fg("text", row));
 		}
 	} else if (anyDescription) {
-		const panels = options.map((o) => (o.description ? wrapped(o.description, " ") : []));
+		const panels = options.map((o) => (o.description ? wrapped(safeText(o.description), " ") : []));
 		const height = Math.max(...panels.map((p) => p.length));
 		const name = parts[optionIndex]?.label ?? "";
 		lines.push("");
@@ -204,8 +214,9 @@ export function buildQuestionLines(view: QuestionView): string[] {
 
 /** One option row: a trailing "(…)" in the label moves after it, dim, lowercase, no parentheses. */
 function optionRow(label: string, mark: "on" | "off" | "pending", theme: Theme): string {
-	const m = LABEL_TAG.exec(label);
-	const text = m ? m[1] : label;
+	const safe = safeLine(label);
+	const m = LABEL_TAG.exec(safe);
+	const text = m ? m[1] : safe;
 	const suffix = m ? `  ${theme.fg("dim", tagOf(m[2]))}` : "";
 	if (mark === "on") return `  ${theme.fg("success", "●")} ${theme.fg("text", text)}${suffix}`;
 	const tone = mark === "pending" ? "muted" : "dim";
@@ -232,29 +243,33 @@ export interface QuestionView1 {
  * rail; the option list only when expanded. `hint` is the expand key text. */
 function questionBlock(v: QuestionView1, theme: Theme, expanded: boolean, hint: string): string[] {
 	// Fixed title; the model's short label (header) follows, dimmed: alone it reads as a stray word.
-	const title =
-		theme.fg("toolTitle", theme.bold("pergunta")) + (v.header ? ` ${theme.fg("dim", `· ${v.header}`)}` : "");
-	const answer = v.answer ?? "";
+	const header = v.header ? safeLine(v.header) : "";
+	const title = theme.fg("toolTitle", theme.bold("pergunta")) + (header ? ` ${theme.fg("dim", `· ${header}`)}` : "");
+	const rawAnswer = v.answer ?? "";
+	const answer = safeLine(rawAnswer);
+	const note = v.note ? safeLine(v.note) : "";
 	const cancelled = v.answer === null;
-	const failed = cancelled || (v.timedOut === true && answer === "");
+	const failed = cancelled || (v.timedOut === true && rawAnswer === "");
 	const shown = v.wasCustom || v.multiSelect ? answer : (LABEL_TAG.exec(answer)?.[1] ?? answer);
 	const outcome = v.chat
 		? theme.fg("warning", "quer conversar sobre a pergunta")
 		: v.skipped
 			? `${theme.fg("dim", "↷ pulada")} ${theme.fg("dim", "· o agente decide")}`
 			: v.delegated
-				? `${theme.fg("accent", "decide você")}${v.note ? theme.fg("dim", ` · ${v.note}`) : ""}`
+				? `${theme.fg("accent", "decide você")}${note ? theme.fg("dim", ` · ${note}`) : ""}`
 				: v.pending
 					? `${theme.fg("dim", "não respondida")}`
 					: cancelled
 						? `${theme.fg("warning", "cancelada")} ${theme.fg("dim", "· sem resposta")}`
 						: failed
 							? `${theme.fg("warning", "tempo esgotado")} ${theme.fg("dim", "· seguiu sem resposta")}`
-							: theme.fg("success", shown) + (v.note ? theme.fg("dim", ` · nota: ${v.note}`) : "");
+							: theme.fg("success", shown) + (note ? theme.fg("dim", ` · nota: ${note}`) : "");
 	// Sem ícone de estado no chat: a resposta já diz o estado na cor dele; os 2 espaços mantêm o ícone na coluna das tools.
 	const state = v.answer === undefined ? "" : "  ";
 	const rail = theme.fg("dim", "│");
-	const asked = v.question.split("\n").map((row) => `${rail} ${theme.fg("muted", row)}`);
+	const asked = safeText(v.question)
+		.split("\n")
+		.map((row) => `${rail} ${theme.fg("muted", row)}`);
 	asked[asked.length - 1] += theme.fg("dim", ` · ${hint} ${expanded ? "fecha" : "abre"}`);
 	const lines = [
 		`${state}${theme.fg("accent", questionGlyph())}${glyphGap(process.env)}${title}  ${outcome}`,
@@ -263,7 +278,11 @@ function questionBlock(v: QuestionView1, theme: Theme, expanded: boolean, hint: 
 	if (!expanded) return lines;
 	for (const label of v.labels) {
 		const hit =
-			failed || v.wasCustom ? false : v.multiSelect ? `, ${answer}, `.includes(`, ${label}, `) : answer === label;
+			failed || v.wasCustom
+				? false
+				: v.multiSelect
+					? `, ${rawAnswer}, `.includes(`, ${label}, `)
+					: rawAnswer === label;
 		lines.push(`${rail} ${optionRow(label, hit ? "on" : "off", theme).trimStart()}`);
 	}
 	if (v.wasCustom && !failed) lines.push(`${rail} ${theme.fg("success", "●")} ${theme.fg("text", answer)}`);

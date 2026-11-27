@@ -6,6 +6,7 @@
 import { isKeyRelease, matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 
 import { formatDuration, formatTokens } from "../../_shared/goal/goal-evaluator.ts";
+import { sanitizarTextoPlano } from "../../ui/a11y.ts";
 import type { FleetSource, StopOutcome } from "../fleet/types.ts";
 import { nav } from "../section-nav/nav.ts";
 import { unreadCounts } from "../team/ui.ts";
@@ -13,6 +14,8 @@ import { styleModelMeta } from "./style/chrome.ts";
 import { motionEnabled, SPINNER, spinnerAt } from "./style/palette.ts";
 import type { FleetRow } from "./view-model.ts";
 import { buildRows, finishedCount, QUIET_MS, runningCount } from "./view-model.ts";
+
+const singleLine = (text: string): string => sanitizarTextoPlano(text).replace(/\s+/g, " ").trim();
 
 /** The part of nycode's Theme the fleet UI uses. */
 export interface UiTheme {
@@ -115,14 +118,15 @@ function layoutMain(
 	const state = view.main ? MAIN_STATE[view.main.state] : undefined;
 	const room = width - visibleWidth(mainLeft) - statW - (stats ? 2 : 0) - 1;
 	const stateW = state ? visibleWidth(state.text) : 0;
-	const hintW = visibleWidth(view.hint);
+	const safeHint = singleLine(view.hint);
+	const hintW = visibleWidth(safeHint);
 	const withHint = hintW > 0 && (state ? stateW + TASK_SEP.length + hintW : hintW) <= room;
 	let body = "";
 	if (state && room >= 1) body += theme.fg(state.color, truncateToWidth(state.text, room, ELLIPSIS));
-	if (withHint && view.hint) body += (state ? theme.fg("dim", TASK_SEP) : "") + theme.fg(view.hintColor, view.hint);
+	if (withHint && safeHint) body += (state ? theme.fg("dim", TASK_SEP) : "") + theme.fg(view.hintColor, safeHint);
 	const left = head + (body ? ` ${body}` : "");
 	const line = stats ? left + " ".repeat(Math.max(1, width - visibleWidth(left) - statW)) + stats.text : left;
-	return { line: truncateToWidth(line, width), hintOnOwnLine: !withHint && view.hint !== "" };
+	return { line: truncateToWidth(line, width), hintOnOwnLine: !withHint && safeHint !== "" };
 }
 
 interface DegreeStyle {
@@ -141,10 +145,10 @@ export function degreeStyle(depth: number): DegreeStyle {
 /** Activity text and color: the run's state overrides the activity once it finished. */
 export function activityOf(row: FleetRow, style: DegreeStyle): { text: string; color: string } {
 	if (row.state === "done") return { text: "✓ done", color: "success" };
-	if (row.state === "failed") return { text: `✗ ${row.error || "failed"}`, color: "error" };
+	if (row.state === "failed") return { text: `✗ ${singleLine(row.error || "") || "failed"}`, color: "error" };
 	if (row.state === "cancelled") return { text: "■ stopped", color: "warning" };
 	if (isQuiet(row)) return { text: `quiet ${formatDuration(row.quietMs)}`, color: "warning" };
-	return { text: row.activity, color: style.activity };
+	return { text: singleLine(row.activity), color: style.activity };
 }
 
 /** Running with no recorded activity for QUIET_MS. */
@@ -186,8 +190,10 @@ function layoutRow(row: FleetRow, selected: boolean, theme: UiTheme, width: numb
 	const quiet = isQuiet(row);
 	const glyph = selected ? "❯" : quiet ? "◌" : spinning ? SPINNER[frame % SPINNER.length]! : style.glyph;
 	const glyphColor = selected ? "accent" : quiet ? "warning" : spinning ? "success" : nameColor;
+	const safeAgent = singleLine(row.agent);
+	const safeTask = singleLine(row.task);
 	const name =
-		row.depth === 1 && !finished ? theme.bold(theme.fg(nameColor, row.agent)) : theme.fg(nameColor, row.agent);
+		row.depth === 1 && !finished ? theme.bold(theme.fg(nameColor, safeAgent)) : theme.fg(nameColor, safeAgent);
 	const head =
 		(row.guides ? theme.fg("dim", row.guides) : "") +
 		theme.fg(glyphColor, glyph) +
@@ -199,7 +205,7 @@ function layoutRow(row: FleetRow, selected: boolean, theme: UiTheme, width: numb
 		(row.hiddenDescendants > 0 ? hiddenMark(row, theme) : "");
 	const act = activityOf(row, style);
 	const variants = statVariants(formatStats(row), theme);
-	const taskW = visibleWidth(row.task);
+	const taskW = visibleWidth(safeTask);
 	const actW = visibleWidth(act.text);
 	const finish = (left: string, v: { w: number; text: string }): string =>
 		left + " ".repeat(Math.max(1, width - visibleWidth(left) - v.w)) + v.text;
@@ -225,8 +231,8 @@ function layoutRow(row: FleetRow, selected: boolean, theme: UiTheme, width: numb
 					h +
 						" " +
 						(avail >= need
-							? body(row.task, act, avail, theme)
-							: theme.fg("task", truncateToWidth(row.task, avail, ELLIPSIS))),
+							? body(safeTask, act, avail, theme)
+							: theme.fg("task", truncateToWidth(safeTask, avail, ELLIPSIS))),
 					v,
 				);
 			}
@@ -235,7 +241,7 @@ function layoutRow(row: FleetRow, selected: boolean, theme: UiTheme, width: numb
 		const last = variants[2]!;
 		if (mode === "last")
 			return taskW > 0 && room(last) >= minLast
-				? finish(`${h} ${theme.fg("task", truncateToWidth(row.task, room(last), ELLIPSIS))}`, last)
+				? finish(`${h} ${theme.fg("task", truncateToWidth(safeTask, room(last), ELLIPSIS))}`, last)
 				: undefined;
 		return width - headW - last.w >= 1 ? finish(h, last) : undefined;
 	};
@@ -244,7 +250,7 @@ function layoutRow(row: FleetRow, selected: boolean, theme: UiTheme, width: numb
 	// 1. task and activity at their minimums, stats dropping cost then tokens (the layout without a label);
 	// 2. task alone at its minimum, activity gone, tokens kept but no cost;
 	// 3. elapsed only, task truncated; 4. elapsed only, no task. Only then is the label itself dropped.
-	const heads = (row.meta ?? []).map((m) => `${head} ${styleModelMeta(m, theme, !finished)}`);
+	const heads = (row.meta ?? []).map((m) => `${head} ${styleModelMeta(singleLine(m), theme, !finished)}`);
 	const first = (mode: Mode, minLast = 1, labelled = false): string | undefined =>
 		heads.map((h) => place(h, mode, minLast, labelled)).find((l) => l !== undefined);
 	return (
@@ -302,7 +308,7 @@ export function renderPanel(view: PanelView, theme: UiTheme, width: number): str
 	const mainLeft = `${mainSelected ? "❯" : view.focused ? "○" : "●"} main`;
 	const main = layoutMain(view, mainLeft, theme, width);
 	const lines = [main.line];
-	if (main.hintOnOwnLine) lines.push(truncateToWidth(theme.fg(view.hintColor, `  ${view.hint}`), width));
+	if (main.hintOnOwnLine) lines.push(truncateToWidth(theme.fg(view.hintColor, `  ${singleLine(view.hint)}`), width));
 	const selIdx = view.rows.findIndex((r) => r.id === view.selectedId);
 	let start = selIdx < MAX_ROWS ? 0 : selIdx - (MAX_ROWS - 1);
 	start = Math.max(0, Math.min(start, view.rows.length - MAX_ROWS));
@@ -549,15 +555,16 @@ export class PanelController {
 }
 
 export function stopMessage(outcome: StopOutcome, agent: string): { text: string; level: "info" | "warning" } {
+	const safeAgent = singleLine(agent);
 	switch (outcome) {
 		case "stopping":
-			return { text: `Stopping ${agent}…`, level: "info" };
+			return { text: `Stopping ${safeAgent}…`, level: "info" };
 		case "not-running":
-			return { text: `${agent} is not running`, level: "info" };
+			return { text: `${safeAgent} is not running`, level: "info" };
 		case "refused":
-			return { text: `Could not stop ${agent}: the process no longer matches the run`, level: "warning" };
+			return { text: `Could not stop ${safeAgent}: the process no longer matches the run`, level: "warning" };
 		default:
-			return { text: `${agent}: run not found`, level: "warning" };
+			return { text: `${safeAgent}: run not found`, level: "warning" };
 	}
 }
 

@@ -430,3 +430,22 @@ test("manage: per-step spend uses the step window; a skipped step closes its clo
 	times.observe([item(1, true), item(2, false, { status: "skipped" })], 7000);
 	assert.deepEqual(times.window(2, 9000), { from: 5000, to: 7000 });
 });
+
+test("S02R2-5: tableRow e tableDetail removem sequências de controle de item.text e item.note preservando Unicode", () => {
+	const times = new t.PlanTimes();
+	const evil = item(1, false, {
+		text: "tarefa\x1b]52;c;QQ==\x07\x1b[2J\x1b[31m ação\x1b[0m\r\x07",
+		status: "blocked",
+		note: "nota\x1b]0;pwn\x07\x1b[2J\x1bPq#0\x1b\\ limpa\r\nlinha2",
+	});
+	const row = t.tableRow(evil as any, plain, 100, times, 0, false, 1);
+	assert.ok(!row.includes("\x1b") && !row.includes("\x07") && !row.includes("\r"), JSON.stringify(row));
+	assert.ok(!row.includes("52;c;QQ=="));
+	assert.ok(row.includes("tarefa ação"), JSON.stringify(row));
+
+	const detail = t.tableDetail(evil as any, plain, 100, 1);
+	assert.ok(detail !== null);
+	assert.ok(!detail.includes("\x1b") && !detail.includes("\x07") && !detail.includes("\r"), JSON.stringify(detail));
+	assert.ok(!detail.includes("pwn"));
+	assert.ok(detail.includes("nota limpa linha2"), JSON.stringify(detail));
+});

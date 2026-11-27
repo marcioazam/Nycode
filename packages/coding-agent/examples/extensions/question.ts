@@ -33,6 +33,25 @@ const QuestionParams = Type.Object({
 	options: Type.Array(OptionSchema, { description: "Options for the user to choose from" }),
 });
 
+const TERMINAL_SEQ_RE =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+
+function sanitizePlainText(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/\t/g, "   ")
+		.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
+function sanitizeInline(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\n\t]+/g, " ")
+		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
 export default function question(nycode: ExtensionAPI) {
 	nycode.registerTool({
 		name: "question",
@@ -160,7 +179,7 @@ export default function question(nycode: ExtensionAPI) {
 						}
 
 						lines.push(theme.fg("accent", "─".repeat(renderWidth)));
-						addWrappedWithPrefix(" ", theme.fg("text", params.question));
+						addWrappedWithPrefix(" ", theme.fg("text", sanitizePlainText(params.question)));
 						lines.push("");
 
 						for (let i = 0; i < allOptions.length; i++) {
@@ -168,14 +187,14 @@ export default function question(nycode: ExtensionAPI) {
 							const selected = i === optionIndex;
 							const isOther = opt.isOther === true;
 							const prefix = selected ? theme.fg("accent", "> ") : "  ";
-							const label = `${i + 1}. ${opt.label}${isOther && editMode ? " ✎" : ""}`;
+							const label = `${i + 1}. ${sanitizeInline(opt.label)}${isOther && editMode ? " ✎" : ""}`;
 							const color = selected || (isOther && editMode) ? "accent" : "text";
 
 							addWrappedWithPrefix(prefix, theme.fg(color, label));
 
 							// Show description if present
 							if (opt.description) {
-								addWrappedWithPrefix("     ", theme.fg("muted", opt.description));
+								addWrappedWithPrefix("     ", theme.fg("muted", sanitizePlainText(opt.description)));
 							}
 						}
 
@@ -242,10 +261,11 @@ export default function question(nycode: ExtensionAPI) {
 		},
 
 		renderCall(args, theme, _context) {
-			let text = theme.fg("toolTitle", theme.bold("question ")) + theme.fg("muted", args.question);
+			let text =
+				theme.fg("toolTitle", theme.bold("question ")) + theme.fg("muted", sanitizeInline(args.question ?? ""));
 			const opts = Array.isArray(args.options) ? args.options : [];
 			if (opts.length) {
-				const labels = opts.map((o: OptionWithDesc) => o.label);
+				const labels = opts.map((o: OptionWithDesc) => sanitizeInline(o.label ?? ""));
 				const numbered = [...labels, "Type something."].map((o, i) => `${i + 1}. ${o}`);
 				text += `\n${theme.fg("dim", `  Options: ${numbered.join(", ")}`)}`;
 			}
@@ -256,22 +276,23 @@ export default function question(nycode: ExtensionAPI) {
 			const details = result.details as QuestionDetails | undefined;
 			if (!details) {
 				const text = result.content[0];
-				return new Text(text?.type === "text" ? text.text : "", 0, 0);
+				return new Text(text?.type === "text" ? sanitizePlainText(text.text) : "", 0, 0);
 			}
 
 			if (details.answer === null) {
 				return new Text(theme.fg("warning", "Cancelled"), 0, 0);
 			}
 
+			const safeAnswer = sanitizeInline(details.answer);
 			if (details.wasCustom) {
 				return new Text(
-					theme.fg("success", "✓ ") + theme.fg("muted", "(wrote) ") + theme.fg("accent", details.answer),
+					theme.fg("success", "✓ ") + theme.fg("muted", "(wrote) ") + theme.fg("accent", safeAnswer),
 					0,
 					0,
 				);
 			}
 			const idx = details.options.indexOf(details.answer) + 1;
-			const display = idx > 0 ? `${idx}. ${details.answer}` : details.answer;
+			const display = idx > 0 ? `${idx}. ${safeAnswer}` : safeAnswer;
 			return new Text(theme.fg("success", "✓ ") + theme.fg("accent", display), 0, 0);
 		},
 	});

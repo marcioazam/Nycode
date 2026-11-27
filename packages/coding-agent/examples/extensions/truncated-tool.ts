@@ -45,6 +45,25 @@ interface RgDetails {
 	fullOutputPath?: string;
 }
 
+const TERMINAL_SEQ_RE =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+
+function sanitizePlainText(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/\t/g, "   ")
+		.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
+function sanitizeInline(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\n\t]+/g, " ")
+		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
 export default function (nycode: ExtensionAPI) {
 	nycode.registerTool({
 		name: "rg",
@@ -137,12 +156,12 @@ export default function (nycode: ExtensionAPI) {
 		// Custom rendering of the tool call (shown before/during execution)
 		renderCall(args, theme, _context) {
 			let text = theme.fg("toolTitle", theme.bold("rg "));
-			text += theme.fg("accent", `"${args.pattern}"`);
+			text += theme.fg("accent", `"${sanitizeInline(args.pattern ?? "")}"`);
 			if (args.path) {
-				text += theme.fg("muted", ` in ${args.path}`);
+				text += theme.fg("muted", ` in ${sanitizeInline(args.path)}`);
 			}
 			if (args.glob) {
-				text += theme.fg("dim", ` --glob ${args.glob}`);
+				text += theme.fg("dim", ` --glob ${sanitizeInline(args.glob)}`);
 			}
 			return new Text(text, 0, 0);
 		},
@@ -174,18 +193,19 @@ export default function (nycode: ExtensionAPI) {
 				const content = result.content[0];
 				if (content?.type === "text") {
 					// Show first 20 lines in expanded view, or all if fewer
-					const lines = content.text.split("\n").slice(0, 20);
+					const allLines = sanitizePlainText(content.text).split("\n");
+					const lines = allLines.slice(0, 20);
 					for (const line of lines) {
 						text += `\n${theme.fg("dim", line)}`;
 					}
-					if (content.text.split("\n").length > 20) {
+					if (allLines.length > 20) {
 						text += `\n${theme.fg("muted", "... (use read tool to see full output)")}`;
 					}
 				}
 
 				// Show temp file path if truncated
 				if (details.fullOutputPath) {
-					text += `\n${theme.fg("dim", `Full output: ${details.fullOutputPath}`)}`;
+					text += `\n${theme.fg("dim", `Full output: ${sanitizeInline(details.fullOutputPath)}`)}`;
 				}
 			}
 
