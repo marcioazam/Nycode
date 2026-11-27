@@ -19,6 +19,7 @@
  *   - QEMU installed (for example, `brew install qemu` on macOS)
  */
 
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { RealFSProvider, VM } from "@earendil-works/gondolin";
 import type { ExtensionAPI, ExtensionContext } from "@nycode/coding-agent";
@@ -318,26 +319,172 @@ function sanitizeEnv(env: NodeJS.ProcessEnv | undefined): Record<string, string>
 	return result;
 }
 
+const GUEST_EXEC_STATE_DIR = "/tmp";
+const GUEST_KILL_TIMEOUT_MS = 2000;
+const GUEST_TIMEOUT_EXIT_CODE = 124;
+
+// Runs the user command in its own process group (setsid, falling back to job control),
+// records its PGID to `$1`, enforces a guest-side watchdog timeout (`$2`) when set, and
+// honors `$1.cancel` so host-side aborts terminate the guest process group race-freely.
+const GUEST_EXEC_WRAPPER = [
+	"pgid_file=$1",
+	"timeout_secs=$2",
+	"user_shell=$3",
+	"user_cmd=$4",
+	'cancel_file="$pgid_file.cancel"',
+	'timeout_file="$pgid_file.timedout"',
+	"kill_group() {",
+	"  pgid=$1",
+	'  case "$pgid" in ""|*[!0-9]*|0) return 0 ;; esac',
+	'  kill -TERM -"$pgid" 2>/dev/null || kill -TERM "$pgid" 2>/dev/null || true',
+	'  if kill -0 -"$pgid" 2>/dev/null || kill -0 "$pgid" 2>/dev/null; then',
+	"    sleep 0.2 2>/dev/null || sleep 1",
+	'    kill -KILL -"$pgid" 2>/dev/null || kill -KILL "$pgid" 2>/dev/null || true',
+	"  fi",
+	"}",
+	'if [ -f "$cancel_file" ]; then',
+	'  rm -f "$pgid_file" "$cancel_file" 2>/dev/null || true',
+	"  exit 143",
+	"fi",
+	'inner=\'printf "%s\\n" "$$" > "$1.tmp" && mv "$1.tmp" "$1"; [ -f "$1.cancel" ] && exit 143; shift; exec "$1" -lc "$2"\'',
+	"if command -v setsid >/dev/null 2>&1; then",
+	'  setsid /bin/sh -c "$inner" _ "$pgid_file" "$user_shell" "$user_cmd" &',
+	"  child_pid=$!",
+	"else",
+	"  set -m",
+	'  /bin/sh -c "$inner" _ "$pgid_file" "$user_shell" "$user_cmd" &',
+	"  child_pid=$!",
+	"fi",
+	'if [ -f "$cancel_file" ]; then',
+	'  pgid=$(cat "$pgid_file" 2>/dev/null || printf "%s" "$child_pid")',
+	'  kill_group "$pgid"',
+	"fi",
+	'watchdog_pid=""',
+	'if [ -n "$timeout_secs" ]; then',
+	"  (",
+	'    sleep "$timeout_secs" &',
+	"    sleep_pid=$!",
+	"    trap 'kill \"$sleep_pid\" 2>/dev/null || true; exit 0' TERM INT",
+	'    wait "$sleep_pid" || exit 0',
+	'    : > "$timeout_file"',
+	'    pgid=$(cat "$pgid_file" 2>/dev/null || printf "%s" "$child_pid")',
+	'    kill_group "$pgid"',
+	"  ) </dev/null >/dev/null 2>&1 &",
+	"  watchdog_pid=$!",
+	"fi",
+	'wait "$child_pid"',
+	"status=$?",
+	'if [ -n "$watchdog_pid" ]; then',
+	'  kill "$watchdog_pid" 2>/dev/null || true',
+	'  wait "$watchdog_pid" 2>/dev/null || true',
+	"fi",
+	'if [ -f "$timeout_file" ]; then',
+	'  pgid=$(cat "$pgid_file" 2>/dev/null || printf "%s" "$child_pid")',
+	'  kill -KILL -"$pgid" 2>/dev/null || true',
+	'  rm -f "$pgid_file" "$pgid_file.tmp" "$cancel_file" 2>/dev/null || true',
+	"  exit 124",
+	"fi",
+	'rm -f "$pgid_file" "$pgid_file.tmp" "$cancel_file" "$timeout_file" 2>/dev/null || true',
+	'exit "$status"',
+].join("\n");
+
+// Best-effort guest killer invoked on host abort/timeout: writes the cancel sentinel first
+// to close the startup race, waits briefly for the PGID file if needed, and signals the group.
+const GUEST_KILL_SCRIPT = [
+	"pgid_file=$1",
+	'cancel_file="$pgid_file.cancel"',
+	'timeout_file="$pgid_file.timedout"',
+	': > "$cancel_file"',
+	'pgid=""',
+	"i=0",
+	'while [ "$i" -lt 25 ]; do',
+	'  if [ -f "$pgid_file" ]; then',
+	'    pgid=$(cat "$pgid_file" 2>/dev/null || true)',
+	'    [ -n "$pgid" ] && break',
+	"  fi",
+	"  sleep 0.02 2>/dev/null || break",
+	"  i=$((i + 1))",
+	"done",
+	'case "$pgid" in',
+	'  ""|*[!0-9]*|0) ;;',
+	"  *)",
+	'    kill -TERM -"$pgid" 2>/dev/null || kill -TERM "$pgid" 2>/dev/null || true',
+	'    if kill -0 -"$pgid" 2>/dev/null || kill -0 "$pgid" 2>/dev/null; then',
+	"      sleep 0.2 2>/dev/null || sleep 1",
+	'      kill -KILL -"$pgid" 2>/dev/null || kill -KILL "$pgid" 2>/dev/null || true',
+	"    fi",
+	'    rm -f "$pgid_file" "$pgid_file.tmp" "$cancel_file" "$timeout_file" 2>/dev/null || true',
+	"    ;;",
+	"esac",
+].join("\n");
+
+async function killGuestProcessGroup(vm: VM, pgidFile: string): Promise<void> {
+	const killController = new AbortController();
+	const killTimer = setTimeout(() => killController.abort(), GUEST_KILL_TIMEOUT_MS);
+	try {
+		await vm.exec(["/bin/sh", "-c", GUEST_KILL_SCRIPT, "_", pgidFile], {
+			signal: killController.signal,
+			stdout: "ignore",
+			stderr: "ignore",
+		});
+	} catch {
+		// Best-effort: VM may already be closed or unresponsive.
+	} finally {
+		clearTimeout(killTimer);
+	}
+}
+
+async function consumeGuestTimeoutMarker(vm: VM, timeoutFile: string): Promise<boolean> {
+	const checkController = new AbortController();
+	const checkTimer = setTimeout(() => checkController.abort(), GUEST_KILL_TIMEOUT_MS);
+	try {
+		const res = await vm.exec(["/bin/sh", "-c", 'test -f "$1" && rm -f "$1"', "_", timeoutFile], {
+			signal: checkController.signal,
+			stdout: "ignore",
+			stderr: "ignore",
+		});
+		return res.exitCode === 0;
+	} catch {
+		return false;
+	} finally {
+		clearTimeout(checkTimer);
+	}
+}
+
 function createGondolinBashOps(vm: VM, localCwd: string, shellPath: string): BashOperations {
 	return {
 		exec: async (command, cwd, { onData, signal, timeout, env }) => {
 			if (signal?.aborted) throw new Error("aborted");
 			const guestCwd = toGuestPath(localCwd, cwd);
+			const pgidFile = path.posix.join(GUEST_EXEC_STATE_DIR, `.nycode-gondolin-exec-${randomUUID()}.pgid`);
+			const timeoutFile = `${pgidFile}.timedout`;
+			const hasTimeout = timeout !== undefined && timeout > 0;
+			const timeoutArg = hasTimeout ? String(timeout) : "";
 			const controller = new AbortController();
-			const onAbort = () => controller.abort();
+
+			let cancelPromise: Promise<void> | undefined;
+			const cancelGuest = (): Promise<void> => {
+				cancelPromise ??= killGuestProcessGroup(vm, pgidFile);
+				return cancelPromise;
+			};
+
+			const onAbort = () => {
+				void cancelGuest();
+				controller.abort();
+			};
 			signal?.addEventListener("abort", onAbort, { once: true });
 
 			let timedOut = false;
-			const timer =
-				timeout && timeout > 0
-					? setTimeout(() => {
-							timedOut = true;
-							controller.abort();
-						}, timeout * 1000)
-					: undefined;
+			const timer = hasTimeout
+				? setTimeout(() => {
+						timedOut = true;
+						void cancelGuest();
+						controller.abort();
+					}, timeout * 1000)
+				: undefined;
 
 			try {
-				const proc = vm.exec([shellPath, "-lc", command], {
+				const proc = vm.exec(["/bin/sh", "-c", GUEST_EXEC_WRAPPER, "_", pgidFile, timeoutArg, shellPath, command], {
 					cwd: guestCwd,
 					env: sanitizeEnv(env),
 					signal: controller.signal,
@@ -346,10 +493,21 @@ function createGondolinBashOps(vm: VM, localCwd: string, shellPath: string): Bas
 				});
 				for await (const chunk of proc.output()) onData(chunk.data);
 				const result = await proc;
+				if (hasTimeout && result.exitCode === GUEST_TIMEOUT_EXIT_CODE) {
+					if (await consumeGuestTimeoutMarker(vm, timeoutFile)) {
+						throw new Error(`timeout:${timeout}`);
+					}
+				}
 				return { exitCode: result.exitCode };
 			} catch (error) {
-				if (signal?.aborted) throw new Error("aborted");
-				if (timedOut) throw new Error(`timeout:${timeout}`);
+				if (signal?.aborted) {
+					await cancelGuest();
+					throw new Error("aborted");
+				}
+				if (timedOut) {
+					await cancelGuest();
+					throw new Error(`timeout:${timeout}`);
+				}
 				throw error;
 			} finally {
 				if (timer) clearTimeout(timer);

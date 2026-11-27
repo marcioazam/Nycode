@@ -437,7 +437,8 @@ export class AgentSession {
 	// Event subscription state
 	private _unsubscribeAgent?: () => void;
 	private _eventListeners: AgentSessionEventListener[] = [];
-	private _isAgentRunActive = false;
+	private _activeRunToken: number | undefined;
+	private _nextRunToken = 0;
 	private _promptPreflightCount = 0;
 	private _agentRunAbortRequested = false;
 	private _idleWaitPromise: Promise<void> | undefined;
@@ -1181,9 +1182,10 @@ export class AgentSession {
 		});
 	}
 
-	private async _emitAgentSettled(): Promise<void> {
+	private async _emitAgentSettled(runToken: number): Promise<void> {
+		if (this._activeRunToken !== runToken) return;
 		this._cacheWarmer?.onAgentSettled();
-		this._isAgentRunActive = false;
+		this._activeRunToken = undefined;
 		this._isEmittingAgentSettled = true;
 		try {
 			const aborted = this._agentRunAbortRequested;
@@ -1589,12 +1591,12 @@ export class AgentSession {
 
 	/** Whether the session is currently processing an agent run or post-run continuation. */
 	get isStreaming(): boolean {
-		return this._isAgentRunActive;
+		return this._activeRunToken !== undefined;
 	}
 
 	/** Whether the session has no active agent run, compaction, branch summary, retry, or queued continuation. */
 	get isIdle(): boolean {
-		return !this._isAgentRunActive && !this.isCompacting;
+		return this._activeRunToken === undefined && !this.isCompacting;
 	}
 
 	/** Current effective system prompt, including changes not yet sent to the model. */
@@ -1999,16 +2001,24 @@ export class AgentSession {
 	 * @param onStarted Called once the run's messages are prepared, before the first request.
 	 */
 	private async _startRun(trigger: BeforeAgentStartTrigger, onStarted?: () => void): Promise<void> {
-		this._isAgentRunActive = true;
+		if (this._activeRunToken !== undefined) {
+			throw new Error(
+				"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
+			);
+		}
+		const runToken = ++this._nextRunToken;
+		this._activeRunToken = runToken;
 		this._agentRunAbortRequested = false;
 		let messages: AgentMessage[];
 		try {
 			messages = await this._prepareRun(trigger);
 		} catch (error) {
-			this._isAgentRunActive = false;
-			this._flushPendingBashMessages();
-			this._flushPendingCustomMessages();
-			this._resolveIdleWaitIfIdle();
+			if (this._activeRunToken === runToken) {
+				this._activeRunToken = undefined;
+				this._flushPendingBashMessages();
+				this._flushPendingCustomMessages();
+				this._resolveIdleWaitIfIdle();
+			}
 			throw error;
 		}
 		// Messages held while the run was starting go before its starting messages, as they would
@@ -2036,12 +2046,14 @@ export class AgentSession {
 				await this.agent.continue();
 			}
 		} finally {
-			if (this._agentRunAbortRequested) this._finishCancelledRetry();
-			this._failedResponse = undefined;
-			this._runSystemPromptOptions = undefined;
-			this._flushPendingBashMessages();
-			this._flushPendingCustomMessages();
-			await this._emitAgentSettled();
+			if (this._activeRunToken === runToken) {
+				if (this._agentRunAbortRequested) this._finishCancelledRetry();
+				this._failedResponse = undefined;
+				this._runSystemPromptOptions = undefined;
+				this._flushPendingBashMessages();
+				this._flushPendingCustomMessages();
+				await this._emitAgentSettled(runToken);
+			}
 		}
 	}
 
@@ -2244,20 +2256,51 @@ export class AgentSession {
 		// Reserve the context through async input hooks and auth checks so tree navigation cannot
 		// start meanwhile (#9154). _startRun marks the run active synchronously, so there is no gap.
 		this._promptPreflightCount++;
-		let trigger: BeforeAgentStartTrigger | undefined;
+		let trigger: Extract<BeforeAgentStartTrigger, { messageType: "user" }> | undefined;
 		try {
 			trigger = await this._preparePrompt(text, options);
 		} finally {
 			this._promptPreflightCount--;
 		}
-		if (trigger) await this._startRun(trigger, () => preflightResult?.("started"));
+		if (!trigger) return;
+		// Recheck synchronously right before claiming the run: a concurrent idle prompt may have
+		// entered _startRun() while this call awaited preflight hooks or auth checks.
+		if (this.isStreaming) {
+			await this._handlePromptWhileStreaming(trigger.prompt, trigger.images, options);
+			return;
+		}
+		await this._startRun(trigger, () => preflightResult?.("started"));
+	}
+
+	/**
+	 * Queue or reject a prompt that arrives while a run is already active.
+	 */
+	private async _handlePromptWhileStreaming(
+		text: string,
+		images: ImageContent[] | undefined,
+		options?: PromptOptions,
+	): Promise<void> {
+		if (!options?.streamingBehavior) {
+			throw new Error(
+				"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
+			);
+		}
+		if (options.streamingBehavior === "followUp") {
+			await this._queueFollowUp(text, images);
+		} else {
+			await this._queueSteer(text, images);
+		}
+		options.preflightResult?.("queued");
 	}
 
 	/**
 	 * Run input hooks, expand templates, queue while streaming, and validate model and auth.
 	 * Returns the run trigger, or undefined when the prompt was handled or queued.
 	 */
-	private async _preparePrompt(text: string, options?: PromptOptions): Promise<BeforeAgentStartTrigger | undefined> {
+	private async _preparePrompt(
+		text: string,
+		options?: PromptOptions,
+	): Promise<Extract<BeforeAgentStartTrigger, { messageType: "user" }> | undefined> {
 		const expandPromptTemplates = options?.expandPromptTemplates ?? true;
 		const preflightResult = options?.preflightResult;
 
@@ -2283,17 +2326,7 @@ export class AgentSession {
 
 		// If streaming, queue via steer() or followUp() based on option
 		if (this.isStreaming) {
-			if (!options?.streamingBehavior) {
-				throw new Error(
-					"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
-				);
-			}
-			if (options.streamingBehavior === "followUp") {
-				await this._queueFollowUp(expandedText, currentImages);
-			} else {
-				await this._queueSteer(expandedText, currentImages);
-			}
-			preflightResult?.("queued");
+			await this._handlePromptWhileStreaming(expandedText, currentImages, options);
 			return undefined;
 		}
 
@@ -2657,7 +2690,7 @@ export class AgentSession {
 	 * Abort current operation and wait for agent to become idle.
 	 */
 	async abort(): Promise<void> {
-		if (this._isAgentRunActive) {
+		if (this._activeRunToken !== undefined) {
 			this._agentRunAbortRequested = true;
 		}
 		this.abortRetry();
