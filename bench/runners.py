@@ -635,6 +635,37 @@ def _save(d: Path | None, name: str, text: str) -> None:
         (d / name).write_text(text)
 
 
+def _tree_entries(root: Path) -> set[str]:
+    entries: set[str] = set()
+    for cur, dirs, files in os.walk(root, followlinks=False):
+        rel = Path(cur).relative_to(root)
+        for name in (*dirs, *files):
+            entries.add(str(rel / name))
+    return entries
+
+
+def _replace_hidden(src: Path, dst: Path) -> None:
+    """Replace any agent-controlled wd/hidden (dir, file, or symlink) with a clean copy of src."""
+    if os.path.lexists(dst):
+        if dst.is_symlink() or not dst.is_dir():
+            dst.unlink()
+        else:
+            dst.chmod(0o700)
+            for cur, dirs, _ in os.walk(dst, topdown=True, followlinks=False):
+                p = Path(cur)
+                p.chmod(0o700)
+                for d in dirs:
+                    dp = p / d
+                    if not dp.is_symlink():
+                        dp.chmod(0o700)
+            shutil.rmtree(dst)
+    if os.path.lexists(dst):
+        raise OSError(f"could not remove existing {dst}")
+    shutil.copytree(src, dst)
+    if _tree_entries(dst) != _tree_entries(src):
+        raise OSError(f"unexpected entries in {dst}")
+
+
 def run_case(
     case: dict[str, Any],
     suite: str,
@@ -720,16 +751,25 @@ def run_case(
                 "matched_terms": hit,
             }
         else:
+            hidden_err: str | None = None
             if (cdir / "hidden").is_dir():
-                shutil.copytree(cdir / "hidden", wd / "hidden", dirs_exist_ok=True)
-            try:
-                t = subprocess.run(
-                    ["bash", "-c", case["test_cmd"]], cwd=wd, capture_output=True, text=True, timeout=600, check=False)  # fmt: skip
-                passed = t.returncode == 0
-                _save(artifacts, f"{stem}.test.out", t.stdout + t.stderr)
-                why |= {"check": case["test_cmd"], "test_exit": t.returncode}
-            except subprocess.TimeoutExpired:
-                err = err or "test timeout"
+                try:
+                    _replace_hidden(cdir / "hidden", wd / "hidden")
+                except OSError as e:
+                    hidden_err = f"hidden setup failed: {e}"
+            if hidden_err is not None:
+                passed = False
+                err = err or hidden_err
+                why |= {"check": case["test_cmd"], "hidden_error": hidden_err}
+            else:
+                try:
+                    t = subprocess.run(
+                        ["bash", "-c", case["test_cmd"]], cwd=wd, capture_output=True, text=True, timeout=600, check=False)  # fmt: skip
+                    passed = t.returncode == 0
+                    _save(artifacts, f"{stem}.test.out", t.stdout + t.stderr)
+                    why |= {"check": case["test_cmd"], "test_exit": t.returncode}
+                except subprocess.TimeoutExpired:
+                    err = err or "test timeout"
         return done(passed, err)
     finally:
         shutil.rmtree(wd, ignore_errors=True)
