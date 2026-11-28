@@ -155,4 +155,35 @@ describe("question result view", () => {
 		expect(out).toContain("OptA");
 		expect(out).toContain("Descok");
 	});
+
+	it("S02R2-7: multiSelect com vírgula no rótulo marca apenas as opções escolhidas", () => {
+		const fallback = { question: "Q?", options: ["a", "a, b"], multiSelect: true, answer: "a, b" };
+		expect(open(fallback).slice(2)).toEqual(["<dim:│> <dim:○> <dim:a>", "<dim:│> <success:●> <text:a, b>"]);
+
+		const onlyComma = {
+			question: "Q?",
+			options: ["a", "b", "a, b"],
+			multiSelect: true,
+			answer: "a, b",
+			selectedIndices: [2],
+		};
+		expect(open(onlyComma).slice(2)).toEqual([
+			"<dim:│> <dim:○> <dim:a>",
+			"<dim:│> <dim:○> <dim:b>",
+			"<dim:│> <success:●> <text:a, b>",
+		]);
+
+		const bothSimple = {
+			question: "Q?",
+			options: ["a", "b", "a, b"],
+			multiSelect: true,
+			answer: "a, b",
+			selectedIndices: [0, 1],
+		};
+		expect(open(bothSimple).slice(2)).toEqual([
+			"<dim:│> <success:●> <text:a>",
+			"<dim:│> <success:●> <text:b>",
+			"<dim:│> <dim:○> <dim:a, b>",
+		]);
+	});
 });

@@ -47,7 +47,7 @@ test("chips: verbo tingido pelo estado, faixa e contagem em pílulas, linha na l
 	// Verbo sem pílula: antes ` ícone read ` num fundo misturado ao verde; agora `ícone Read` na coluna 0, sem
 	// fundo, com a cor do estado no ícone e na palavra.
 	// `·` entre o verbo e o alvo: antes `Read src/a.ts`.
-	assert.match(p, /^\S+ Read · src\/a\.ts {2}120-180 {2}─{10,} {2}3 linhas $/, p);
+	assert.match(p, /^\S+ Read · src\/a\.ts {2}120-179 {2}─{10,} {2}3 linhas $/, p);
 	assert.ok(linha.startsWith(`\x1b[38;2;${RGB.success}m`), "ícone na cor do estado, na coluna 0");
 	assert.deepEqual(fundos(antesDoAlvo(linha)), [], "verbo sem fundo");
 	assert.match(

@@ -11,7 +11,7 @@ import {
 	tabsLine,
 } from "../_shared/ui/question-nav.ts";
 import { sanitizarTextoPlano } from "../ui/a11y.ts";
-import type { DisplayOption } from "./types.ts";
+import { type DisplayOption, matchMultiSelectIndices } from "./types.ts";
 
 const safeLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 const safeText = (s: string): string => sanitizarTextoPlano(s).replace(/\t/g, " ");
@@ -237,6 +237,7 @@ export interface QuestionView1 {
 	note?: string;
 	pending?: boolean;
 	chat?: boolean;
+	selectedIndices?: number[];
 }
 
 /** Result block of one question (variant A): state + icon + title + ANSWER on the header, the question below behind a
@@ -276,13 +277,15 @@ function questionBlock(v: QuestionView1, theme: Theme, expanded: boolean, hint: 
 		...asked,
 	];
 	if (!expanded) return lines;
-	for (const label of v.labels) {
-		const hit =
-			failed || v.wasCustom
-				? false
-				: v.multiSelect
-					? `, ${rawAnswer}, `.includes(`, ${label}, `)
-					: rawAnswer === label;
+	const selectedSet =
+		!failed && !v.wasCustom && v.multiSelect
+			? v.selectedIndices !== undefined
+				? new Set(v.selectedIndices)
+				: matchMultiSelectIndices(v.labels, rawAnswer)
+			: undefined;
+	for (let i = 0; i < v.labels.length; i++) {
+		const label = v.labels[i]!;
+		const hit = failed || v.wasCustom ? false : selectedSet !== undefined ? selectedSet.has(i) : rawAnswer === label;
 		lines.push(`${rail} ${optionRow(label, hit ? "on" : "off", theme).trimStart()}`);
 	}
 	if (v.wasCustom && !failed) lines.push(`${rail} ${theme.fg("success", "●")} ${theme.fg("text", answer)}`);

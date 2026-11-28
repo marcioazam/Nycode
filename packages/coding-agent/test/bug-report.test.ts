@@ -78,6 +78,67 @@ describe("bug report prompt", () => {
 			setKeybindings(previousKeybindings);
 		}
 	});
+
+	it("handles malformed NYCODE_RADIUS_GATEWAY without throwing and disables upload", async () => {
+		const previousKeybindings = getKeybindings();
+		const keybindings = new KeybindingsManager();
+		setKeybindings(keybindings);
+		vi.stubEnv("NYCODE_RADIUS_GATEWAY", "http://%");
+		try {
+			const ui = new TuiMainScreen(new VirtualTerminal());
+			const editorContainer = new Container();
+			const editor = new Editor(ui, getEditorTheme());
+			const session = {
+				model: undefined,
+				settingsManager: { getExternalEditorCommand: () => "nano" },
+			} as unknown as AgentSession;
+			const showStatus = vi.fn();
+
+			const report = reportBug({
+				session,
+				ui,
+				editorContainer,
+				editor,
+				keybindings,
+				showStatus,
+				showError: vi.fn(),
+			});
+
+			const descriptionEditor = editorContainer.children[0];
+			if (!(descriptionEditor instanceof ExtensionEditorComponent)) throw new Error("Missing description editor");
+			descriptionEditor.handleInput("Something broke");
+			descriptionEditor.handleInput("\r");
+
+			await vi.waitFor(() => expect(editorContainer.children[0]).toBeInstanceOf(ExtensionSelectorComponent));
+			const transcriptSelector = editorContainer.children[0];
+			if (!(transcriptSelector instanceof ExtensionSelectorComponent))
+				throw new Error("Missing transcript selector");
+			transcriptSelector.handleInput("j");
+			transcriptSelector.handleInput("\r");
+
+			await vi.waitFor(() => expect(editorContainer.children[0]).toBeInstanceOf(ExtensionSelectorComponent));
+			const summarySelector = editorContainer.children[0];
+			if (!(summarySelector instanceof ExtensionSelectorComponent)) throw new Error("Missing summary selector");
+			summarySelector.handleInput("j");
+			summarySelector.handleInput("\r");
+
+			await vi.waitFor(() => expect(editorContainer.children[0]).toBeInstanceOf(ExtensionSelectorComponent));
+			const deliverySelector = editorContainer.children[0];
+			if (!(deliverySelector instanceof ExtensionSelectorComponent)) throw new Error("Missing delivery selector");
+			const rendered = deliverySelector.render(120).map(stripTerminalSequences).join("\n");
+			expect(rendered).not.toContain("Upload Report");
+			expect(rendered).toContain("Export as Zip");
+			expect(rendered).toContain("NYCODE_RADIUS_GATEWAY");
+
+			deliverySelector.handleInput("j");
+			deliverySelector.handleInput("\r");
+			await report;
+			expect(showStatus).toHaveBeenCalledWith("Bug report cancelled");
+		} finally {
+			vi.unstubAllEnvs();
+			setKeybindings(previousKeybindings);
+		}
+	});
 });
 
 describe("bug report redaction", () => {

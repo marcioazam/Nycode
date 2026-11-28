@@ -12,7 +12,7 @@ import { ctx, mod, plain as plain0, visibleWidth } from "../base.ts";
 // o cabeçalho agora leva a faixa neutra (`[customMessageBg]` até o fim); antes sem fundo. `plain` a tira e apara a direita.
 const plain = (s: string) => plain0(s.replace("[customMessageBg]", "")).replace(/ {2,}/g, " ").trimEnd();
 
-const { cartaoDaChamada } = __m1;
+const { cabecalhoAcao, cartaoDaChamada, cartaoEnviado, registraRun } = __m1;
 const { iniciou, terminou } = __m2;
 const { icon } = __m3;
 const { colSub } = __m4;
@@ -368,4 +368,65 @@ test("S02R6-3: statusDe e linhasStatus sanitizam tarefa, agente, id e resto pres
 	assert.ok(!directJoined.includes("\r"), "CR não pode vazar");
 	const stripped = directJoined.replace(/\x1b\[(?:36|39)m/g, "");
 	assert.ok(!stripped.includes("\x1b"), `escape residual após remover SGR do tema: ${JSON.stringify(stripped)}`);
+});
+
+test("S02G3R3-004: cartaoEnviado e cabecalhoAcao sanitizam nomes de agentes e ids contra OSC/DCS/C0", () => {
+	const sgrTheme = {
+		fg: (_c: string, t: string) => `\x1b[36m${t}\x1b[39m`,
+		bold: (t: string) => `\x1b[1m${t}\x1b[22m`,
+	};
+	const stripOwnSgr = (s: string) => s.replace(/\x1b\[(?:1|22|36|39)m/g, "");
+	const evilName = "bot\x1b]0;pwned\x07\x1bPq#0\x1b\\\x1b[31m\x07\r-safe";
+
+	// Single background agent in cartaoEnviado
+	const single = cartaoEnviado({ agent: evilName, task: "ok" }, sgrTheme, true);
+	for (const line of [single.cab, ...single.linhas]) {
+		const cleaned = stripOwnSgr(line);
+		assert.ok(!cleaned.includes("\x1b"), `escape vazou em cartaoEnviado (single): ${JSON.stringify(cleaned)}`);
+		assert.ok(!/[\x00-\x1f\x7f-\x9f]/.test(cleaned), `controle vazou em cartaoEnviado: ${JSON.stringify(cleaned)}`);
+	}
+	assert.ok(stripOwnSgr(single.cab).includes("bot-safe"));
+
+	// Multi-agent batch in cartaoEnviado
+	const multi = cartaoEnviado(
+		{
+			tasks: [
+				{ agent: evilName, task: "t1" },
+				{ agent: "plain", task: "t2" },
+			],
+		},
+		sgrTheme,
+		true,
+	);
+	for (const line of [multi.cab, ...multi.linhas]) {
+		const cleaned = stripOwnSgr(line);
+		assert.ok(!cleaned.includes("\x1b"), `escape vazou em cartaoEnviado (multi): ${JSON.stringify(cleaned)}`);
+		assert.ok(
+			!/[\x00-\x1f\x7f-\x9f]/.test(cleaned),
+			`controle vazou em cartaoEnviado (multi): ${JSON.stringify(cleaned)}`,
+		);
+	}
+
+	// cabecalhoAcao reading registered run name from RUNS and id from args
+	const evilRunName = "bot\x1b]0;pwned\x07\x1bPq#0\x1b\\\x1b[31m\x08-safe";
+	assert.ok(registraRun(`Started background run bg-evil-1 (${evilRunName})`));
+	const head = cabecalhoAcao(sgrTheme, { send: "bg-evil-1" });
+	assert.ok(head);
+	const headCleaned = stripOwnSgr(head.texto);
+	assert.ok(!headCleaned.includes("\x1b"), `escape vazou em cabecalhoAcao: ${JSON.stringify(headCleaned)}`);
+	assert.ok(
+		!/[\x00-\x1f\x7f-\x9f]/.test(headCleaned),
+		`controle vazou em cabecalhoAcao: ${JSON.stringify(headCleaned)}`,
+	);
+	assert.ok(headCleaned.includes("bot-safe"), headCleaned);
+
+	// Malicious id directly in args
+	const badId = cabecalhoAcao(sgrTheme, { cancel: "bg-\x1b]52;c;QQ==\x07-2" });
+	assert.ok(badId);
+	const badIdCleaned = stripOwnSgr(badId.texto);
+	assert.ok(!badIdCleaned.includes("\x1b"), `escape vazou no id em cabecalhoAcao: ${JSON.stringify(badIdCleaned)}`);
+	assert.ok(
+		!/[\x00-\x1f\x7f-\x9f]/.test(badIdCleaned),
+		`controle vazou no id em cabecalhoAcao: ${JSON.stringify(badIdCleaned)}`,
+	);
 });

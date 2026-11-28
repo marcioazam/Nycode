@@ -684,4 +684,34 @@ describe("seção Run", () => {
 		expect(out).toContain("msg ok");
 		expect(out).toContain('filtro "fltx"');
 	});
+
+	it("S02R0-017: filter accepts multi-char paste chunks and astral Unicode characters while rejecting control sequences", () => {
+		const astral = "\u{1d400}";
+		const reg = mkReg();
+		const { s } = sectionWith(reg);
+		const a = add(reg, "alfa");
+		const b = add(reg, `deploy-${astral}-beta`);
+		s.focused = true;
+		s.selectedId = a.id;
+
+		s.handleInput("/");
+		s.handleInput(`${astral}-beta`);
+		expect(s.filter).toBe(`${astral}-beta`);
+		expect(s.selectedId).toBe(b.id);
+
+		// Control sequences and C0/C1 control chars are ignored while filtering.
+		s.handleInput("\x1b[A");
+		s.handleInput("\x07");
+		s.handleInput("\u009b31m");
+		expect(s.filter).toBe(`${astral}-beta`);
+
+		// Backspace removes a whole astral code point cleanly without leaving lone surrogates.
+		s.handleInput("\x1b"); // clear filter
+		s.handleInput("/");
+		s.handleInput(astral);
+		expect(s.filter).toBe(astral);
+		s.handleInput("\x7f");
+		expect(s.filter).toBe("");
+		s.shutdown();
+	});
 });

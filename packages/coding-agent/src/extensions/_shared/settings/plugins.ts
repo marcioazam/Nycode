@@ -77,35 +77,56 @@ function listPluginDirs(marketplaceDir: string): string[] {
 	return listDirs(marketplaceDir).filter((name) => !name.startsWith("."));
 }
 
-/** One version string split for comparison: optional v prefix dropped, numeric
- * base segments, and whatever follows a dash as the prerelease tag. */
-function parseVersion(version: string): { base: number[]; pre: string | undefined } {
-	const stripped = version.replace(/^v/i, "");
-	const dash = stripped.indexOf("-");
-	const base = (dash === -1 ? stripped : stripped.slice(0, dash))
-		.split(".")
-		.map((segment) => Number.parseInt(segment, 10) || 0);
-	return { base, pre: dash === -1 ? undefined : stripped.slice(dash + 1) };
+const SEMVER_VERSION = /^v?(\d+(?:\.\d+)+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/i;
+
+/** One semver-like version string split for comparison: optional v prefix dropped,
+ * dot-separated numeric base segments, and optional prerelease tag. Non-semver names
+ * (such as commit shas) return undefined so they are ordered by directory mtime instead. */
+function parseVersion(version: string): { base: number[]; pre: string | undefined } | undefined {
+	const match = SEMVER_VERSION.exec(version);
+	if (!match) return undefined;
+	const base = match[1]!.split(".").map((segment) => Number.parseInt(segment, 10));
+	return { base, pre: match[2] };
 }
 
 /** Semver ordering to the depth plugin cache dirs need: 1.10.0 beats 1.9.0,
- * 10.0.0 beats v2.0.0, and a release outranks its own prerelease (a plain
- * string sort got both of the latter wrong). */
-function compareVersions(a: string, b: string): number {
+ * 10.0.0 beats v2.0.0, and a release outranks its own prerelease. Semver releases
+ * outrank non-semver commit-sha dirs; ties and non-semver dirs fall back to mtime
+ * (newest directory) and then name for determinism. */
+function compareVersions(a: string, b: string, mtimes: ReadonlyMap<string, number>): number {
 	const left = parseVersion(a);
 	const right = parseVersion(b);
-	for (let i = 0; i < Math.max(left.base.length, right.base.length); i++) {
-		const diff = (left.base[i] ?? 0) - (right.base[i] ?? 0);
-		if (diff !== 0) return diff;
+	if (left && right) {
+		for (let i = 0; i < Math.max(left.base.length, right.base.length); i++) {
+			const diff = (left.base[i] ?? 0) - (right.base[i] ?? 0);
+			if (diff !== 0) return diff;
+		}
+		if (left.pre !== right.pre) {
+			if (left.pre === undefined) return 1;
+			if (right.pre === undefined) return -1;
+			const preDiff = left.pre.localeCompare(right.pre, "en", { numeric: true });
+			if (preDiff !== 0) return preDiff;
+		}
+	} else if (left) {
+		return 1;
+	} else if (right) {
+		return -1;
 	}
-	if (left.pre === right.pre) return 0;
-	if (left.pre === undefined) return 1;
-	if (right.pre === undefined) return -1;
-	return left.pre.localeCompare(right.pre, "en", { numeric: true });
+	const mtimeDiff = (mtimes.get(a) ?? 0) - (mtimes.get(b) ?? 0);
+	if (mtimeDiff !== 0) return mtimeDiff;
+	return a.localeCompare(b, "en");
 }
 
-function newestVersion(versions: string[]): string | undefined {
-	return [...versions].sort(compareVersions).at(-1);
+function newestVersion(pluginPath: string, versions: string[]): string | undefined {
+	const mtimes = new Map<string, number>();
+	for (const version of versions) {
+		try {
+			mtimes.set(version, fs.statSync(path.join(pluginPath, version)).mtimeMs);
+		} catch {
+			mtimes.set(version, 0);
+		}
+	}
+	return [...versions].sort((a, b) => compareVersions(a, b, mtimes)).at(-1);
 }
 
 /** Claude's record of what is installed, `plugins/installed_plugins.json`: per plugin id a
@@ -143,7 +164,7 @@ function versionDir(pluginPath: string, recorded: string[] | undefined): string 
 	const live = listDirs(pluginPath).filter(
 		(version) => !fs.existsSync(path.join(pluginPath, version, ".orphaned_at")),
 	);
-	const newest = newestVersion(live);
+	const newest = newestVersion(pluginPath, live);
 	return newest === undefined ? undefined : path.join(pluginPath, newest);
 }
 
@@ -426,8 +447,10 @@ export function pluginStates(): PluginState[] {
 			const manifest = readJson(path.join(root, ".claude-plugin", "plugin.json"));
 			states.push(
 				decide("managed", enablementEntry(managed, qualified, pluginDir)) ??
-					decide("flag", enablementEntry(flag, qualified, pluginDir)) ??
-					decide("user", enablementEntry(user, qualified, pluginDir)) ?? {
+					decide("flag", flag[qualified]) ??
+					decide("user", user[qualified]) ??
+					decide("flag", flag[pluginDir]) ??
+					decide("user", user[pluginDir]) ?? {
 						qualified,
 						enabled: manifest.defaultEnabled !== false,
 						decidedBy: "default",

@@ -840,3 +840,25 @@ test("S02R0-006: session_before_fork restaura baselines de arquivos editados dep
 	assert.equal(e.read("b.txt"), "b-orig");
 	assert.deepEqual(e.notes.at(-1), ["Código restaurado para este ponto", "info"]);
 });
+
+test("S02R2-11: firstAdditions não confunde nome de arquivo iniciado por \\x01 com cabeçalho de commit", () => {
+	const repo = mkdtempSync(join(tmp, "s02r2-11-"));
+	const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+	git("init", "-q");
+	git("config", "user.email", "test@example.com");
+	git("config", "user.name", "Test");
+	const fakeShort = "\x01deadbeef baseline";
+	const fakeFull = `\x01${"a".repeat(40)} baseline`;
+	writeFileSync(join(repo, fakeShort), "1");
+	writeFileSync(join(repo, fakeFull), "2");
+	writeFileSync(join(repo, "normal.txt"), "3");
+	git("add", "--all");
+	git("commit", "-q", "-m", "checkpoint");
+	const realSha = git("rev-parse", "HEAD").trim();
+
+	const log = git(...ckpt.ADDED_FILES_LOG);
+	const map = ckpt.firstAdditions(log, new Set());
+	assert.deepEqual(map.get(fakeShort), { sha: realSha, baseline: false });
+	assert.deepEqual(map.get(fakeFull), { sha: realSha, baseline: false });
+	assert.deepEqual(map.get("normal.txt"), { sha: realSha, baseline: false });
+});

@@ -132,7 +132,7 @@ export class LoginDialogComponent extends Container implements Focusable {
 		this.contentContainer.clear();
 		this.contentContainer.addChild(new Spacer(1));
 		const target = webUrl(url);
-		this.authUrl = new AuthUrlComponent(this.tui, target ?? replaceControlCharacters(url));
+		this.authUrl = new AuthUrlComponent(this.tui, url);
 		this.contentContainer.addChild(this.authUrl);
 
 		if (instructions) {

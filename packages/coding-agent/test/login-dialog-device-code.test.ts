@@ -199,4 +199,24 @@ describe("login URLs", () => {
 		expect(render(dialog)).toContain("Help: x ]52;c;Zm9v");
 		expect(openBrowser).not.toHaveBeenCalled();
 	});
+
+	it("does not emit OSC 8 hyperlinks for non-http(s) auth URLs", () => {
+		const { dialog } = createDialog();
+		dialog.showAuth("file:///tmp/payload.app");
+		const fileOutput = dialog.render(120).join("\n");
+		expect(fileOutput).not.toContain("\x1b]8;");
+		expect(render(dialog)).toContain("file:///tmp/payload.app");
+		expect(openBrowser).not.toHaveBeenCalled();
+
+		dialog.showAuth("custom-scheme://evil/path");
+		const customOutput = dialog.render(120).join("\n");
+		expect(customOutput).not.toContain("\x1b]8;");
+		expect(render(dialog)).toContain("custom-scheme://evil/path");
+		expect(openBrowser).not.toHaveBeenCalled();
+
+		dialog.showAuth("https://example.com/authorize");
+		const httpsOutput = dialog.render(120).join("\n");
+		expect(httpsOutput).toContain("\x1b]8;;https://example.com/authorize\x1b\\");
+		expect(openBrowser).toHaveBeenCalledExactlyOnceWith("https://example.com/authorize");
+	});
 });

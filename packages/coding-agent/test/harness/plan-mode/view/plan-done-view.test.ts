@@ -250,3 +250,14 @@ test("S02R2-3: renderDoneTags sanitiza títulos de etapa, próxima etapa, etapa 
 	assert.ok(!blockedOut.includes("52;c;QQ==") && !blockedOut.includes("pwn"));
 	assert.ok(blockedOut.includes("motivoreal") && blockedOut.includes("próximo"));
 });
+
+test("S02R2-4: cercas de código só fecham com o mesmo marcador e comprimento >= abertura", () => {
+	const mixed = "```\n[DONE:1]\n~~~\n[DONE:2]\n```\n[DONE:3]";
+	assert.equal(renderDoneTags(mixed, undefined), "```\n[DONE:1]\n~~~\n[DONE:2]\n```\netapa 3 concluída");
+
+	const shorter = "````\n[DONE:1]\n```\n[DONE:2]\n````\n[DONE:3]";
+	assert.equal(renderDoneTags(shorter, undefined), "````\n[DONE:1]\n```\n[DONE:2]\n````\netapa 3 concluída");
+
+	const tilde = "~~~\n[DONE:1]\n```\n[DONE:2]\n~~~\n[DONE:3]";
+	assert.equal(renderDoneTags(tilde, undefined), "~~~\n[DONE:1]\n```\n[DONE:2]\n~~~\netapa 3 concluída");
+});

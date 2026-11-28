@@ -549,3 +549,27 @@ test("S02R0-009: sanitizes ESC/CSI/OSC/DCS/C1 in tabsLine, reviewLines, and runB
 	assert.equal(seenBatchTabs[0]!.label, "Alpha Beta");
 	assert.equal(seenReviewRows[0]!.header, "Alpha Beta");
 });
+
+test("S02R2-7: revisitar pergunta multiSelect em lote restaura opção cujo rótulo contém vírgula", async () => {
+	const r = await ask(["3", K.enter, K.left, K.enter, "1", K.enter], {
+		questions: [
+			{
+				question: "Quais?",
+				header: "M",
+				multiSelect: true,
+				options: [{ label: "a" }, { label: "b" }, { label: "a, b" }],
+			},
+			{
+				question: "Outra?",
+				header: "O",
+				options: [{ label: "sim" }, { label: "não" }],
+			},
+		],
+	});
+	// Ao revisitar Q1 (após K.left), apenas a opção 3 ("a, b") deve aparecer marcada com [x].
+	const revisited = r.trace.filter((t) => t.includes("Quais?")).at(-1) as string;
+	assert.ok(revisited.includes("[ ] a"), `esperava [ ] a em:\n${revisited}`);
+	assert.ok(revisited.includes("[ ] b"), `esperava [ ] b em:\n${revisited}`);
+	assert.ok(revisited.includes("[x] a, b"), `esperava [x] a, b em:\n${revisited}`);
+	assert.deepEqual(r.d.questions[0].selectedIndices, [2]);
+});

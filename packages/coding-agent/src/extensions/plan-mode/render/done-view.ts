@@ -5,6 +5,7 @@
 // - Data/hora de envio fica em pílula discreta no canto superior direito (Solução 2).
 // - `em espera` usa cor roxa/lavanda (`wait`), separada do ciano (`run` exclusivo para execução ativa).
 // - `bloqueado` exibe o ícone de warning (`\uf421` / `▲` / `!`) junto de `precisa de você`.
+import { type Fence, fenceMarker, stepFence } from "../../_shared/shell/strip-comments.ts";
 import { sanitizarTextoPlano } from "../../ui/a11y.ts";
 
 export interface DoneStep {
@@ -38,7 +39,6 @@ export const plainPaint: DonePaint = { ok: (s) => s, muted: (s) => s, text: (s) 
 
 const TAG = /\[DONE:(\d+)\]/gi;
 const ONLY_TAGS = /^\s*(?:\[DONE:\d+\]\s*)+$/i;
-const FENCE = /^\s*(```|~~~)/;
 const PARTIAL = /\[(?:D(?:O(?:N(?:E(?::\d*)?)?)?)?)?$/i;
 
 const BAR_MAX = 12;
@@ -252,7 +252,7 @@ export function renderDoneTags(
 		);
 	};
 
-	let fenced = false;
+	let fence: Fence | null = null;
 	const lines: string[] = [];
 	let run: number[] = [];
 	const flush = () => {
@@ -260,24 +260,26 @@ export function renderDoneTags(
 		run = [];
 	};
 	for (const line of text.split("\n")) {
-		if (FENCE.test(line)) {
+		const trimmed = line.trimStart();
+		const step = stepFence(fence, trimmed, fenceMarker(trimmed));
+		fence = step.fence;
+		if (step.fenced) {
 			flush();
-			fenced = !fenced;
 			lines.push(line);
-		} else if (!fenced && HOLD.test(line)) {
+		} else if (HOLD.test(line)) {
 			flush();
 			const m = HOLD.exec(line)!;
 			lines.push(hold(m[1] ?? m[2], m[3]));
-		} else if (!fenced && CANCELLED.test(line)) {
+		} else if (CANCELLED.test(line)) {
 			flush();
 			lines.push(
 				frame([headerLine(paint.accent ?? paint.muted, paint.muted, "cancelado", [], "neutral")], "neutral"),
 			);
-		} else if (!fenced && ONLY_TAGS.test(line)) run.push(...[...line.matchAll(TAG)].map((m) => Number(m[1])));
+		} else if (ONLY_TAGS.test(line)) run.push(...[...line.matchAll(TAG)].map((m) => Number(m[1])));
 		else {
 			flush();
 			lines.push(
-				fenced || !line.includes("[")
+				!line.includes("[")
 					? line
 					: line
 							.split(/(`[^`]*`)/)
@@ -290,6 +292,6 @@ export function renderDoneTags(
 	}
 	flush();
 	let out = lines.join("\n");
-	if (streaming && !fenced) out = out.replace(PARTIAL, "");
+	if (streaming && fence === null) out = out.replace(PARTIAL, "");
 	return out;
 }

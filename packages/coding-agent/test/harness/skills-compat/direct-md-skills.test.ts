@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ExtensionAPI, InputEventResult } from "../../../src/core/extensions/types.ts";
+import { loadSkills, loadSkillsFromDir } from "../../../src/core/skills.ts";
 import skillsExtension, { discoverableSkillPaths } from "../../../src/extensions/skills-compat/index.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "direct-md-skills-"));
@@ -116,11 +117,49 @@ describe("direct .md file skills", () => {
 			expect(linkedResult.text).not.toContain("$ARGUMENTS");
 		}
 
-		const plainResult = await invoke(handlers, ctx, "/skill:plain foo");
+		const loadedPlain = loadSkillsFromDir({ dir: skillsDir, source: "user" }).skills.find(
+			(s) => s.filePath === join(skillsDir, "plain.md"),
+		);
+		expect(loadedPlain?.name).toBe("skills");
+
+		const plainResult = await invoke(handlers, ctx, `/skill:${loadedPlain!.name} foo`);
 		expect(plainResult?.action).toBe("transform");
 		if (plainResult?.action === "transform") {
 			expect(plainResult.text).toContain("plain=foo");
 			expect(plainResult.text).not.toContain("$ARGUMENTS");
 		}
+	});
+
+	// Regression (S02G3R2-002): unnamed flat `.md` files register under their container directory name
+	// in core/skills.ts, so skills-compat must use the same fallback when shadowing and deduping.
+	it("does not let an unnamed flat review.md shadow a review/SKILL.md directory skill", () => {
+		const root = join(tmp, "parity-root", "skills");
+		mkdirSync(join(root, "review"), { recursive: true });
+		writeFileSync(join(root, "review.md"), "---\ndescription: unnamed flat skill\n---\nflat\n");
+		writeFileSync(join(root, "review", "SKILL.md"), "---\nname: review\ndescription: directory skill\n---\ndir\n");
+
+		const discovered = discoverableSkillPaths([root]);
+		expect(discovered).toContain(join(root, "review.md"));
+		expect(discovered).toContain(join(root, "review"));
+
+		const loaded = loadSkills({ cwd: tmp, agentDir, skillPaths: discovered, includeDefaults: false });
+		expect(loaded.skills.map((s) => s.name).sort()).toEqual(["review", "skills"]);
+	});
+
+	it("does not let a shadowing unnamed flat review.md drop a project review/SKILL.md, and dedupes colliding unnamed flats across roots", () => {
+		const shadowRoot = join(tmp, "shadow-a", "skills");
+		const projectRoot = join(tmp, "project-b", "skills");
+		mkdirSync(shadowRoot, { recursive: true });
+		mkdirSync(join(projectRoot, "review"), { recursive: true });
+		writeFileSync(join(shadowRoot, "review.md"), "---\ndescription: unnamed shadow flat\n---\nshadow\n");
+		writeFileSync(join(projectRoot, "other.md"), "---\ndescription: colliding unnamed flat\n---\nother\n");
+		writeFileSync(
+			join(projectRoot, "review", "SKILL.md"),
+			"---\nname: review\ndescription: project review skill\n---\nproject\n",
+		);
+
+		const discovered = discoverableSkillPaths([projectRoot], [shadowRoot]);
+		// projectRoot/review (name "review") must survive; projectRoot/other.md (name "skills") is deduped against shadowRoot/review.md (name "skills").
+		expect(discovered).toEqual([join(projectRoot, "review")]);
 	});
 });

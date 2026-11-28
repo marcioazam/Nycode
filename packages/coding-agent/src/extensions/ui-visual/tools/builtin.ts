@@ -358,19 +358,21 @@ const rightOf = (name: ToolName, result: Result, ctx: Ctx, theme: Theme): string
 		}
 		return `${theme.bold(theme.fg("toolDiffAdded", `+${add}`))} ${theme.bold(theme.fg("toolDiffRemoved", `−${rem}`))}${bar}`;
 	} else {
-		// grep/find/ls: ignora avisos entre colchetes e as mensagens de vazio nativas.
-		const n = nonEmpty(text).filter(
-			(l) => !/^\[.*\]$/.test(l) && !/^(no .*(found|match)|\(empty directory\))/i.test(l.trim()),
-		).length;
+		// grep/find/ls: ignora o aviso final entre colchetes (após linha em branco) e as mensagens de vazio nativas.
+		const body = text.replace(/\n\n\[[^\n]*\]\s*$/, "");
+		const n = nonEmpty(body).filter((l) => !/^(no .*(found|match)|\(empty directory\))/i.test(l.trim())).length;
 		summary = n === 0 ? "nenhum resultado" : count(n, "resultado", "resultados");
 	}
 	return theme.fg("dim", summary) + (result.details?.truncation?.truncated ? theme.fg("warning", " · truncado") : "");
 };
 
+const READ_NOTICE = /\n\n\[(?:Showing lines \d+-\d+ of \d+[^\n]*|\d+ more lines in file\.[^\n]*)\]$/;
+
 const leituraDe = (result: Result): Leitura => {
-	const text = textOf(result);
+	const outputLines = result.details?.truncation?.outputLines;
+	const body = textOf(result).replace(READ_NOTICE, "");
 	return {
-		n: text === "" ? 0 : text.replace(/\n+$/, "").split("\n").length,
+		n: typeof outputLines === "number" ? outputLines : body === "" ? 0 : body.replace(/\n+$/, "").split("\n").length,
 		img: (result.content ?? []).some((b) => b.type === "image"),
 		trunc: result.details?.truncation?.truncated === true,
 	};

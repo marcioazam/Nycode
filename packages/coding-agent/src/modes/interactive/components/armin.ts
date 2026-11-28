@@ -124,12 +124,21 @@ export class ArminComponent implements Component {
 				this.effectState = { row: 0 };
 				break;
 			case "rain":
-				// Track falling position for each column
+				// Track falling position for each column; columns without visible pixels are already settled.
 				this.effectState = {
-					drops: Array.from({ length: WIDTH }, () => ({
-						y: -Math.floor(Math.random() * DISPLAY_HEIGHT * 2),
-						settled: 0,
-					})),
+					drops: Array.from({ length: WIDTH }, (_, x) => {
+						let hasPixel = false;
+						for (let row = 0; row < DISPLAY_HEIGHT; row++) {
+							if (this.finalGrid[row][x] !== " ") {
+								hasPixel = true;
+								break;
+							}
+						}
+						return {
+							y: -Math.floor(Math.random() * DISPLAY_HEIGHT * 2),
+							settled: hasPixel ? 0 : DISPLAY_HEIGHT,
+						};
+					}),
 				};
 				break;
 			case "fade": {
@@ -189,6 +198,7 @@ export class ArminComponent implements Component {
 				this.stopAnimation();
 			}
 		}, 1000 / fps);
+		this.interval.unref?.();
 	}
 
 	private stopAnimation(): void {
@@ -266,9 +276,7 @@ export class ArminComponent implements Component {
 			// Check if this column is done
 			if (drop.settled >= DISPLAY_HEIGHT) continue;
 
-			allSettled = false;
-
-			// Find the target row for this column (lowest non-space pixel)
+			// Find the target row for this column (lowest unsettled non-space pixel)
 			let targetRow = -1;
 			for (let row = DISPLAY_HEIGHT - 1 - drop.settled; row >= 0; row--) {
 				if (this.finalGrid[row][x] !== " ") {
@@ -277,12 +285,19 @@ export class ArminComponent implements Component {
 				}
 			}
 
+			if (targetRow < 0) {
+				drop.settled = DISPLAY_HEIGHT;
+				continue;
+			}
+
+			allSettled = false;
+
 			// Move drop down
 			drop.y++;
 
 			// Draw falling drop
 			if (drop.y >= 0 && drop.y < DISPLAY_HEIGHT) {
-				if (targetRow >= 0 && drop.y >= targetRow) {
+				if (drop.y >= targetRow) {
 					// Settle
 					drop.settled = DISPLAY_HEIGHT - targetRow;
 					drop.y = -Math.floor(Math.random() * 5) - 1;
