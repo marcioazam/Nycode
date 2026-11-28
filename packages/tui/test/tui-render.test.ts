@@ -140,6 +140,61 @@ describe("TUI render scheduling", () => {
 		assert.deepStrictEqual(component.lines, ["typed"]);
 		tui.stop();
 	});
+
+	it("renders after restart when requestRender was called while stopped", async () => {
+		const terminal = new BoundedWriteTerminal();
+		const tui = new TuiMainScreen(terminal);
+		const component = new InputComponent();
+		component.lines = ["initial frame"];
+		tui.addChild(component);
+
+		tui.start();
+		await new Promise((resolve) => setTimeout(resolve, 40));
+		assert.ok(terminal.writes.join("").includes("initial frame"), "initial frame should render");
+		const rendersAfterStart = component.renderCount;
+
+		tui.stop();
+		component.lines = ["restarted frame"];
+		tui.requestRender();
+		await new Promise((resolve) => setTimeout(resolve, 25));
+
+		terminal.writes.length = 0;
+		tui.start();
+		await new Promise((resolve) => setTimeout(resolve, 40));
+
+		assert.ok(component.renderCount > rendersAfterStart, "restart should render the component tree");
+		assert.ok(
+			terminal.writes.join("").includes("restarted frame"),
+			`expected restarted frame to be written after start(), got: ${JSON.stringify(terminal.writes)}`,
+		);
+		tui.stop();
+	});
+
+	it("renders after restart when requestRender(true) was called while stopped", async () => {
+		const terminal = new BoundedWriteTerminal();
+		const tui = new TuiMainScreen(terminal);
+		const component = new InputComponent();
+		component.lines = ["before stop"];
+		tui.addChild(component);
+
+		tui.start();
+		await new Promise((resolve) => setTimeout(resolve, 40));
+		assert.ok(terminal.writes.join("").includes("before stop"));
+
+		tui.stop();
+		tui.requestRender(true);
+		await new Promise((resolve) => setTimeout(resolve, 25));
+
+		terminal.writes.length = 0;
+		tui.start();
+		await new Promise((resolve) => setTimeout(resolve, 40));
+
+		assert.ok(
+			terminal.writes.join("").includes("before stop"),
+			`expected frame after restart following stopped forced render, got: ${JSON.stringify(terminal.writes)}`,
+		);
+		tui.stop();
+	});
 });
 
 describe("TUI debug logging", () => {

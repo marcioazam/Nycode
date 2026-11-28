@@ -315,13 +315,15 @@ function parseIsolationField(raw: unknown): "worktree" | undefined | null {
 	return null;
 }
 
-/** Claude's MCP server-level patterns in agent `tools`/`disallowedTools`:
- * `mcp__<server>` or `mcp__<server>__*` covers every tool of that server, and
- * `mcp__*` every MCP tool from any server. nycode registers MCP tools under its own
- * `<server>_<tool>` names, so the parent's alias list is the translation table;
- * matching folds case and dashes like hook matchers do. A pattern that matches
- * nothing is kept verbatim (harmless to nycode's exact-name filter), so a server that
- * failed to connect is not silently dropped from a deny list. */
+/** Claude's MCP tool entries in agent `tools`/`disallowedTools`:
+ * - `mcp__*` covers every MCP tool from any server;
+ * - exact tool names (`mcp__<server>__<tool>`) translate to nycode's sanitized/hashed
+ *   registered name (literal case-insensitive match first so collision-hashed tools stay
+ *   distinct, then dash-folded fallback);
+ * - server-wide entries (`mcp__<server>` or `mcp__<server>__*`) cover every tool of that server.
+ * Matching folds case and dashes like hook matchers do. An entry that matches nothing is
+ * kept verbatim (harmless to nycode's exact-name filter), so a server that failed to
+ * connect is not silently dropped from a deny list. */
 export function expandMcpToolPatterns(
 	entries: string[],
 	aliases: ReadonlyArray<{ nycode: string; claude: string }>,
@@ -329,15 +331,43 @@ export function expandMcpToolPatterns(
 	const fold = (name: string): string => name.toLowerCase().replaceAll("-", "_");
 	const expanded: string[] = [];
 	for (const entry of entries) {
+		const lower = entry.toLowerCase();
 		const folded = fold(entry);
 		if (!folded.startsWith("mcp__")) {
 			expanded.push(entry);
 			continue;
 		}
-		const server = folded === "mcp__*" ? undefined : folded.replace(/__\*$/, "");
-		const matches = aliases
-			.filter((alias) => (server === undefined ? true : fold(alias.claude).startsWith(`${server}__`)))
-			.map((alias) => alias.nycode);
+		if (folded === "mcp__*") {
+			const all = aliases.map((alias) => alias.nycode);
+			if (all.length === 0) expanded.push(entry);
+			else expanded.push(...all);
+			continue;
+		}
+		if (!folded.endsWith("__*")) {
+			const literalExact = aliases
+				.filter((alias) => alias.claude.toLowerCase() === lower || alias.nycode.toLowerCase() === lower)
+				.map((alias) => alias.nycode);
+			if (literalExact.length > 0) {
+				expanded.push(...literalExact);
+				continue;
+			}
+			const foldedExact = aliases.filter((alias) => fold(alias.claude) === folded).map((alias) => alias.nycode);
+			if (foldedExact.length > 0) {
+				expanded.push(...foldedExact);
+				continue;
+			}
+		}
+		// Only `mcp__<server>` (no second `__`) and `mcp__<server>__*` are server-wide patterns;
+		// an unmatched exact `mcp__<server>__<tool>` must not act as a prefix for other tools.
+		const server = folded.endsWith("__*")
+			? folded.slice(0, -3)
+			: !folded.slice("mcp__".length).includes("__")
+				? folded
+				: undefined;
+		const matches =
+			server === undefined
+				? []
+				: aliases.filter((alias) => fold(alias.claude).startsWith(`${server}__`)).map((alias) => alias.nycode);
 		if (matches.length === 0) expanded.push(entry);
 		else expanded.push(...matches);
 	}
@@ -387,10 +417,87 @@ export interface AgentDiscoveryResult {
 	projectAgentsDir: string | null;
 }
 
+/** Maximum size of one agent definition markdown file (256 KiB). Prevents unbounded
+ * synchronous reads from oversized files or virtual/procfs files whose stat size is 0. */
+export const MAX_AGENT_FILE_BYTES = 256 * 1024;
+
+/** Read an agent markdown file safely: resolve symlinks, confine project-scoped symlinks
+ * to the project agents directory (user/builtin/plugin agents may still symlink regular
+ * files from dotfiles), require a regular file so special files like /dev/zero or FIFOs
+ * never hang discovery, and cap bytes read at MAX_AGENT_FILE_BYTES. */
+function readAgentMarkdown(filePath: string, confinedRoot: string | undefined): string | undefined {
+	let realPath: string;
+	try {
+		realPath = fs.realpathSync(filePath);
+	} catch {
+		return undefined;
+	}
+	if (confinedRoot !== undefined && realPath !== confinedRoot && !realPath.startsWith(confinedRoot + path.sep)) {
+		warnOnce(
+			`nycode-subagent: ignoring agent ${filePath}: symlink target resolves outside the project agents directory`,
+		);
+		return undefined;
+	}
+	let stat: fs.Stats;
+	try {
+		stat = fs.statSync(realPath);
+	} catch {
+		return undefined;
+	}
+	if (!stat.isFile()) {
+		warnOnce(`nycode-subagent: ignoring agent ${filePath}: not a regular file`);
+		return undefined;
+	}
+	if (stat.size > MAX_AGENT_FILE_BYTES) {
+		warnOnce(
+			`nycode-subagent: ignoring agent ${filePath}: exceeds the ${MAX_AGENT_FILE_BYTES}-byte agent file limit`,
+		);
+		return undefined;
+	}
+	let fd: number | undefined;
+	try {
+		fd = fs.openSync(realPath, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
+		const fdStat = fs.fstatSync(fd);
+		if (!fdStat.isFile() || fdStat.size > MAX_AGENT_FILE_BYTES) return undefined;
+		const buf = Buffer.allocUnsafe(MAX_AGENT_FILE_BYTES + 1);
+		let total = 0;
+		while (total <= MAX_AGENT_FILE_BYTES) {
+			const n = fs.readSync(fd, buf, total, buf.length - total, null);
+			if (n === 0) break;
+			total += n;
+		}
+		if (total > MAX_AGENT_FILE_BYTES) {
+			warnOnce(
+				`nycode-subagent: ignoring agent ${filePath}: exceeds the ${MAX_AGENT_FILE_BYTES}-byte agent file limit`,
+			);
+			return undefined;
+		}
+		return buf.subarray(0, total).toString("utf-8");
+	} catch {
+		return undefined;
+	} finally {
+		if (fd !== undefined) fs.closeSync(fd);
+	}
+}
+
 /** Claude scans .claude/agents recursively so agents can be organized into
  * subfolders (agents/review/, agents/research/); the walk mirrors that. */
-function loadAgentsFromDir(dir: string, source: AgentSource, pluginName?: string): AgentConfig[] {
+function loadAgentsFromDir(
+	dir: string,
+	source: AgentSource,
+	pluginName?: string,
+	confinedRoot?: string,
+): AgentConfig[] {
 	const agents: AgentConfig[] = [];
+
+	let root = confinedRoot;
+	if (root === undefined && source === "project") {
+		try {
+			root = fs.realpathSync(dir);
+		} catch {
+			return agents;
+		}
+	}
 
 	let entries: fs.Dirent[];
 	try {
@@ -402,18 +509,14 @@ function loadAgentsFromDir(dir: string, source: AgentSource, pluginName?: string
 	for (const entry of entries) {
 		const filePath = path.join(dir, entry.name);
 		if (entry.isDirectory()) {
-			agents.push(...loadAgentsFromDir(filePath, source, pluginName));
+			agents.push(...loadAgentsFromDir(filePath, source, pluginName, root));
 			continue;
 		}
 		if (!entry.name.endsWith(".md")) continue;
 		if (!entry.isFile() && !entry.isSymbolicLink()) continue;
 
-		let content: string;
-		try {
-			content = fs.readFileSync(filePath, "utf-8");
-		} catch {
-			continue;
-		}
+		const content = readAgentMarkdown(filePath, root);
+		if (content === undefined) continue;
 
 		const agent = parseAgentFile(
 			// The user's own agents name built-in files the same way (`${NYCODE_RESOURCES}/rules/ref/agent-contract.md`).

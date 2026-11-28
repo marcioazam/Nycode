@@ -23,7 +23,7 @@ import { statToken } from "../util/stat-token.ts";
 import { errorMessage, isDirectory, isRecord, realpathOr } from "../util/values.ts";
 import { cliSettings } from "./cli-settings.ts";
 import { userConfigDir } from "./config-dir.ts";
-import { readManagedSettings } from "./managed-settings.ts";
+import { managedSettingsFile, readManagedSettings } from "./managed-settings.ts";
 import { userSettingsFiles } from "./settings-chain.ts";
 
 export interface InstalledPlugin {
@@ -269,6 +269,27 @@ function pluginRoot(
 	return fromSource === undefined ? cached : (fromSource ?? undefined);
 }
 
+/** Content hashes for the managed policy file and any `managed-settings.d/*.json` drop-ins,
+ * matching the exact files `readManagedSettings` merges so enterprise plugin policy changes
+ * invalidate the memoized inventory even when user settings and the cache tree are untouched. */
+function managedSettingsTokens(): string[] {
+	const baseFile = managedSettingsFile();
+	const tokens = [`managed:${baseFile}:${contentToken(baseFile)}`];
+	const dropInDir = path.join(path.dirname(baseFile), "managed-settings.d");
+	let entries: string[];
+	try {
+		entries = fs.readdirSync(dropInDir);
+	} catch {
+		return tokens;
+	}
+	for (const entry of entries
+		.filter((name) => name.endsWith(".json") && !name.startsWith("."))
+		.sort((a, b) => a.localeCompare(b, "en"))) {
+		tokens.push(`managed-d:${entry}:${contentToken(path.join(dropInDir, entry))}`);
+	}
+	return tokens;
+}
+
 /**
  * A cheap change signature for one home's plugin config: the settings files'
  * content hashes plus the cache tree's directory names and mtimes down through each plugin's
@@ -282,7 +303,7 @@ function pluginFingerprint(
 	index: Map<string, string[]> | undefined,
 	locals: Map<string, string>,
 ): string {
-	const parts = [...settingsFiles.map(contentToken), JSON.stringify([...locals])];
+	const parts = [...settingsFiles.map(contentToken), ...managedSettingsTokens(), JSON.stringify([...locals])];
 	for (const marketplace of listDirs(cacheDir)) {
 		const marketplaceDir = path.join(cacheDir, marketplace);
 		parts.push(`${marketplace}:${statTokenOrMissing(marketplaceDir)}`);

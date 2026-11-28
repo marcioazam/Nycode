@@ -18,7 +18,7 @@ const SYMBOLS: Readonly<Record<string, string>> = {
 	mu: "μ",
 	nu: "ν",
 	xi: "ξ",
-	nycode: "π",
+	pi: "π",
 	varpi: "ϖ",
 	rho: "ρ",
 	varrho: "ϱ",
@@ -36,7 +36,7 @@ const SYMBOLS: Readonly<Record<string, string>> = {
 	Theta: "Θ",
 	Lambda: "Λ",
 	Xi: "Ξ",
-	Nycode: "Π",
+	Pi: "Π",
 	Sigma: "Σ",
 	Upsilon: "Υ",
 	Phi: "Φ",
@@ -816,23 +816,25 @@ function renderLayout(source: string, nodes: readonly LayoutNode[]): Layout {
 					baseline: numerator.lines.length,
 				});
 			} else if (node.type === "operator") {
-				const contentWidth = Math.max(
-					visibleWidth(node.operator),
-					node.lower === undefined ? 0 : visibleWidth(node.lower),
-					node.upper === undefined ? 0 : visibleWidth(node.upper),
-				);
+				const operator = renderLayout(node.operator, nodes);
+				const upper = node.upper === undefined ? undefined : renderLayout(node.upper, nodes);
+				const lower = node.lower === undefined ? undefined : renderLayout(node.lower, nodes);
+				const contentWidth = Math.max(operator.width, lower?.width ?? 0, upper?.width ?? 0);
+				const centerBlock = (layout: Layout): string[] =>
+					layout.lines.map((line) => `${padLayoutLine(padLayoutLine(line, layout.width), contentWidth, true)} `);
 				const lines: string[] = [];
-				if (node.upper !== undefined) {
-					lines.push(`${padLayoutLine(node.upper, contentWidth, true)} `);
+				if (upper !== undefined) {
+					lines.push(...centerBlock(upper));
 				}
-				lines.push(`${padLayoutLine(node.operator, contentWidth, true)} `);
-				if (node.lower !== undefined) {
-					lines.push(`${padLayoutLine(node.lower, contentWidth, true)} `);
+				const baseline = lines.length + operator.baseline;
+				lines.push(...centerBlock(operator));
+				if (lower !== undefined) {
+					lines.push(...centerBlock(lower));
 				}
 				layouts.push({
 					lines,
 					width: contentWidth + 1,
-					baseline: node.upper === undefined ? 0 : 1,
+					baseline,
 				});
 			} else if (node.type === "script") {
 				const upper = node.upper === undefined ? undefined : renderLayout(node.upper, nodes);
@@ -1540,9 +1542,10 @@ export function renderLatex(source: string, options: RenderLatexOptions = {}): s
 	const indentation = Math.min(
 		...lines.filter((line) => line.trim()).map((line) => line.length - line.trimStart().length),
 	);
-	return lines
+	const output = lines
 		.map((line) => line.slice(indentation).trimEnd())
 		.join("\n")
 		.trimEnd()
 		.replaceAll(PROTECTED_SPACE, " ");
+	return /[\u{f0000}-\u{f0005}]/u.test(output) ? undefined : output;
 }
