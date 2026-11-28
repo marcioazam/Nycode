@@ -492,8 +492,11 @@ textarea.input {
 	padding-top: var(--safe-top);
 	border-inline-end: 1px solid var(--line);
 	background: var(--bg);
+	visibility: hidden;
 	transform: translateX(-102%);
-	transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+	transition:
+		transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+		visibility 0s linear 0.25s;
 }
 .drawer:dir(rtl) {
 	transform: translateX(102%);
@@ -508,7 +511,11 @@ textarea.input {
 	transition: opacity 0.25s;
 }
 .drawer-open .drawer {
+	visibility: visible;
 	transform: none;
+	transition:
+		transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+		visibility 0s;
 }
 /* drawer-swipe.ts: a mostly horizontal drag is the drawer's even when it cannot cancel the touch (one that interrupts a
    fling), so the browser must not pan it. Vertical scrollers declare it themselves: a scroll container may reset the
@@ -533,7 +540,9 @@ textarea.input {
 		flex: 0 0 var(--sidebar-width, 300px);
 		width: auto;
 		min-width: 0;
+		visibility: visible;
 		transform: none;
+		transition: none;
 	}
 	/* Drag the inline end to resize the docked sidebar (AppLayout.tsx). touch-action: none, or the browser turns a
 	   finger drag into a pan and stops delivering pointer moves. */

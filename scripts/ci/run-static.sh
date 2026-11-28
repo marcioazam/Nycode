@@ -27,20 +27,33 @@ step() { # name cmd...
 }
 
 # node_modules never takes part in a lint.
-mapfile -t CHANGED < <(bash "$CIDIR/changed-files.sh" | grep -vE '(^|/)node_modules/' || true)
+mapfile -t -d '' RAW_CHANGED < <(bash "$CIDIR/changed-files.sh")
+CHANGED=()
+for f in "${RAW_CHANGED[@]}"; do
+  [[ $f =~ (^|/)node_modules/ ]] || CHANGED+=("$f")
+done
 echo "changed files: ${#CHANGED[@]} (base ${BASE_SHA:-auto})"
 
-pick() { # ERE over paths -> existing changed files
+in_array() { # needle haystack...
+  local needle=$1 item
+  shift
+  for item in "$@"; do
+    [[ $item == "$needle" ]] && return 0
+  done
+  return 1
+}
+
+pick() { # ERE over paths -> existing changed files (NUL-delimited)
   local f
   for f in "${CHANGED[@]}"; do
-    [ -f "$f" ] && [[ $f =~ $1 ]] && printf '%s\n' "$f"
+    [ -f "$f" ] && [[ $f =~ $1 ]] && printf '%s\0' "$f"
   done
 }
 pick_shell() {
   local f
   for f in "${CHANGED[@]}"; do
     [ -f "$f" ] && [ ! -L "$f" ] || continue
-    if [[ $f =~ \.(sh|bash)$ ]] || head -c 64 "$f" 2>/dev/null | grep -qE '^#!.*[/ ](ba)?sh([[:space:]]|$)'; then printf '%s\n' "$f"; fi
+    if [[ $f =~ \.(sh|bash)$ ]] || head -c 64 -- "$f" 2>/dev/null | grep -qE '^#!.*[/ ](ba)?sh([[:space:]]|$)'; then printf '%s\0' "$f"; fi
   done
 }
 # Benchmark task fixtures (repo/ stubs, hidden/ tests, oracle/ solutions) are agent inputs run in throwaway
@@ -50,13 +63,13 @@ FIXTURE_RE='^bench/suites/[^/]+/[^/]+/(repo|hidden|oracle)/'
 CHANGED_FILTERED=()
 for f in "${CHANGED[@]}"; do [[ $f =~ $FIXTURE_RE ]] || CHANGED_FILTERED+=("$f"); done
 CHANGED=("${CHANGED_FILTERED[@]}")
-mapfile -t PY < <(pick '\.py$')
-mapfile -t SH < <(pick_shell)
+mapfile -t -d '' PY < <(pick '\.py$')
+mapfile -t -d '' SH < <(pick_shell)
 # Upstream .sh files that carry an active seam keep the upstream style (08 section 7, rule 2): no shell lint, but visible.
 mapfile -t SEAM_FILES < <(bash "$CIDIR/seams/seam-files.sh")
 SH_CHECKED=()
 for f in "${SH[@]}"; do
-  if printf '%s\n' "${SEAM_FILES[@]}" | grep -qxF -- "$f"; then echo "skip (upstream seam): $f"; else SH_CHECKED+=("$f"); fi
+  if in_array "$f" "${SEAM_FILES[@]}"; then echo "skip (upstream seam): $f"; else SH_CHECKED+=("$f"); fi
 done
 SH=("${SH_CHECKED[@]}")
 # Vendored Supertone helper. This job does not install numpy or onnxruntime, so ruff
@@ -67,14 +80,14 @@ SH=("${SH_CHECKED[@]}")
 VENDORED_PY=(apps/p2/voice-server/supertonic_helper.py)
 PY_CHECKED=()
 for f in "${PY[@]}"; do
-  if printf '%s\n' "${VENDORED_PY[@]}" | grep -qxF -- "$f"; then
+  if in_array "$f" "${VENDORED_PY[@]}"; then
     echo "skip (vendored, no numpy in this job): $f"
   else
     PY_CHECKED+=("$f")
   fi
 done
 PY=("${PY_CHECKED[@]}")
-mapfile -t MD < <(pick '\.md$')
+mapfile -t -d '' MD < <(pick '\.md$')
 
 each() { # cmd... -- files...: run cmd once with all files, skip when none
   local args=() files=()
@@ -98,8 +111,8 @@ mypy_changed() {
     return 0
   }
   for f in "${PY[@]}"; do
-    MYPYPATH=$(dirname "$f") mypy --strict --explicit-package-bases --follow-imports=silent \
-      --cache-dir="$TMP/mypy" "$f" || rc=1
+    MYPYPATH=$(dirname -- "$f") mypy --strict --explicit-package-bases --follow-imports=silent \
+      --cache-dir="$TMP/mypy" -- "$f" || rc=1
   done
   return $rc
 }
@@ -137,7 +150,9 @@ bench_oracles() {
   python3 bench/suites/check_oracles.py
 }
 
-structure_changed() { printf '%s\n' "${CHANGED[@]}" | python3 "$CIDIR/lint/structure_changed.py" --root "$ROOT"; }
+structure_changed() {
+  { [ "${#CHANGED[@]}" -eq 0 ] || printf '%s\0' "${CHANGED[@]}"; } | python3 "$CIDIR/lint/structure_changed.py" --root "$ROOT" -z
+}
 
 markdownlint() {
   local dir="$TMP/mdlint"

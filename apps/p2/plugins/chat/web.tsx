@@ -149,6 +149,7 @@ import { DraftEditor } from "./draft-editor.tsx";
 import { isDefaultChoice, newSessionChoice, thinkingLevelOf } from "./model-choice.ts";
 import { useModelScreen } from "./model-screens.ts";
 import { type Outgoing, outboxOf } from "./outbox.ts";
+import { RestoredDraftClaimer } from "./restored-drafts.ts";
 import { sessionStart } from "./session-start.ts";
 
 /** An upload the server answered with an error status. */
@@ -836,21 +837,49 @@ const joinDraft = (...parts: readonly string[]): string => parts.filter((part) =
  * Inputs of this author withdrawn by someone else (Stop, a queue edit) come back into the composer. Each is
  * claimed once, so only one of the author's tabs gets it.
  */
-function useRestoredDrafts(
+export function useRestoredDrafts(
 	sessionId: string,
 	conversationId: number,
 	participant: boolean,
 	restore: (texts: readonly string[]) => void,
+	onError?: (error: unknown) => void,
 ): void {
 	const drafts = useObject(Drafts, participant ? { session: sessionId, conversation: conversationId } : undefined);
+	const status = useStatus(drafts);
 	const pending = useReadable(drafts?.drafts);
+	const connected = useConnected();
+	const restoreRef = useRef(restore);
+	restoreRef.current = restore;
+	const onErrorRef = useRef(onError);
+	onErrorRef.current = onError;
+	const claimer = useMemo(
+		() =>
+			drafts
+				? new RestoredDraftClaimer({
+						claim: (ids) => drafts.claim({ ids: [...ids] }, BACKGROUND_CONTEXT),
+						restore: (texts) => restoreRef.current(texts),
+						onError: (error) => onErrorRef.current?.(error),
+					})
+				: undefined,
+		[drafts],
+	);
 	useEffect(() => {
-		if (!drafts || !pending?.length) return;
-		drafts
-			.claim({ ids: pending.map((item) => item.id) }, BACKGROUND_CONTEXT)
-			.then(({ texts }) => restore(texts))
-			.catch(() => {});
-	}, [drafts, pending, restore]);
+		if (!claimer) return;
+		const onVisible = () => {
+			if (document.visibilityState === "visible") claimer.retry();
+		};
+		document.addEventListener("visibilitychange", onVisible);
+		return () => {
+			document.removeEventListener("visibilitychange", onVisible);
+			claimer.stop();
+		};
+	}, [claimer]);
+	useEffect(() => {
+		claimer?.observe(status === "live" ? pending : undefined);
+	}, [claimer, status, pending]);
+	useEffect(() => {
+		if (connected && status === "live") claimer?.retry();
+	}, [claimer, connected, status]);
 }
 
 /**
@@ -1131,7 +1160,7 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 		[setDraft, focus],
 	);
 	// Who may write is known before the chat object is live (`canWrite`): drafts hold at once.
-	useRestoredDrafts(sessionId, conversationId, canWrite, restore);
+	useRestoredDrafts(sessionId, conversationId, canWrite, restore, fail);
 	const [pages, transcriptStore] = useTranscriptPages(cacheKey, chat);
 	// What this device kept starts the transcript; the live view is merged into it when it continues it.
 	useEffect(() => {

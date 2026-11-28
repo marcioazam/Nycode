@@ -40,6 +40,7 @@ const MAX_CONCURRENCY = 4;
 const COLLAPSED_ITEM_COUNT = 10;
 const PER_TASK_OUTPUT_CAP = 50 * 1024;
 const TRUNCATION_NOTICE_RESERVE = 256;
+const EXIT_STDIO_GRACE_MS = 100;
 
 function formatTokens(count: number): string {
 	if (count < 1000) return count.toString();
@@ -439,8 +440,13 @@ async function runSingleAgent(
 			let settled = false;
 			let exited = false;
 			let closed = false;
+			let exitCode: number | null = null;
+			let exitSignal: NodeJS.Signals | null = null;
 			let killTimer: ReturnType<typeof setTimeout> | undefined;
+			let postExitTimer: ReturnType<typeof setTimeout> | undefined;
 			let buffer = "";
+			let stdoutEnded = false;
+			let stderrEnded = false;
 
 			const processLine = (line: string) => {
 				if (!line.trim()) return;
@@ -476,21 +482,66 @@ async function runSingleAgent(
 				emitUpdate();
 			};
 
-			let proc: ReturnType<typeof spawn>;
+			let proc: ReturnType<typeof spawn> | undefined;
+			let onStdoutData: ((data: Buffer) => void) | undefined;
+			let onStderrData: ((data: Buffer) => void) | undefined;
+			let onStdoutEnd: (() => void) | undefined;
+			let onStderrEnd: (() => void) | undefined;
+
 			const finish = (result: ProcessOutcome) => {
 				if (settled) return;
 				settled = true;
 				closed = true;
-				if (killTimer) clearTimeout(killTimer);
+				if (killTimer) {
+					clearTimeout(killTimer);
+					killTimer = undefined;
+				}
+				if (postExitTimer) {
+					clearTimeout(postExitTimer);
+					postExitTimer = undefined;
+				}
 				if (signal) signal.removeEventListener("abort", abortProcess);
+				if (!result.spawnError && buffer.trim()) {
+					const trailing = buffer;
+					buffer = "";
+					processLine(trailing);
+				}
+				if (proc) {
+					if (onStdoutData) proc.stdout?.removeListener("data", onStdoutData);
+					if (onStderrData) proc.stderr?.removeListener("data", onStderrData);
+					if (onStdoutEnd) proc.stdout?.removeListener("end", onStdoutEnd);
+					if (onStderrEnd) proc.stderr?.removeListener("end", onStderrEnd);
+					proc.stdout?.destroy();
+					proc.stderr?.destroy();
+				}
 				resolve(result);
 			};
+
+			const maybeFinalizeAfterExit = () => {
+				if (!exited || settled) return;
+				if (stdoutEnded && stderrEnded) {
+					finish({ code: exitCode, signal: exitSignal });
+				}
+			};
+
+			const armIdleTimer = () => {
+				if (postExitTimer) clearTimeout(postExitTimer);
+				postExitTimer = setTimeout(() => {
+					finish({ code: exitCode, signal: exitSignal });
+				}, EXIT_STDIO_GRACE_MS);
+			};
+
 			const abortProcess = () => {
-				if (closed || exited || proc.exitCode !== null || proc.signalCode !== null) return;
+				if (settled || closed || !proc) return;
+				if (exited || proc.exitCode !== null || proc.signalCode !== null) {
+					wasAborted = true;
+					finish({ code: exitCode ?? proc.exitCode, signal: exitSignal ?? proc.signalCode });
+					return;
+				}
 				if (!proc.kill("SIGTERM")) return;
 				wasAborted = true;
 				killTimer = setTimeout(() => {
-					if (!closed && !exited) proc.kill("SIGKILL");
+					if (!closed && !exited) proc?.kill("SIGKILL");
 				}, 5000);
 			};
 
@@ -509,20 +560,47 @@ async function runSingleAgent(
 				return;
 			}
 
-			proc.stdout?.on("data", (data) => {
+			stdoutEnded = proc.stdout === null;
+			stderrEnded = proc.stderr === null;
+
+			onStdoutData = (data: Buffer) => {
 				buffer += data.toString();
 				const lines = buffer.split("\n");
 				buffer = lines.pop() || "";
 				for (const line of lines) processLine(line);
-			});
-			proc.stderr?.on("data", (data) => {
+				if (exited && !settled) armIdleTimer();
+			};
+			onStderrData = (data: Buffer) => {
 				currentResult.stderr += data.toString();
-			});
-			proc.on("exit", () => {
+				if (exited && !settled) armIdleTimer();
+			};
+			onStdoutEnd = () => {
+				stdoutEnded = true;
+				maybeFinalizeAfterExit();
+			};
+			onStderrEnd = () => {
+				stderrEnded = true;
+				maybeFinalizeAfterExit();
+			};
+
+			proc.stdout?.on("data", onStdoutData);
+			proc.stderr?.on("data", onStderrData);
+			proc.stdout?.once("end", onStdoutEnd);
+			proc.stderr?.once("end", onStderrEnd);
+			proc.on("exit", (code, terminationSignal) => {
 				exited = true;
+				exitCode = code;
+				exitSignal = terminationSignal;
+				if (killTimer) {
+					clearTimeout(killTimer);
+					killTimer = undefined;
+				}
+				maybeFinalizeAfterExit();
+				if (!settled) {
+					armIdleTimer();
+				}
 			});
 			proc.on("close", (code, terminationSignal) => {
-				if (buffer.trim()) processLine(buffer);
 				finish({ code, signal: terminationSignal });
 			});
 			proc.on("error", (error) => {

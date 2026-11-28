@@ -1047,7 +1047,11 @@ export function EnvsPanel({ env: screen, onClose }: { env?: string; onClose: () 
 					</div>
 				</form>
 				{editing.kind === "gondolin" && existing && (
-					<SecretsSection sandbox={name} onChanged={() => void readVm(name)?.then((vm) => setVm(name, vm))} />
+					<SecretsSection
+						key={name}
+						sandbox={name}
+						onChanged={() => void readVm(name)?.then((vm) => setVm(name, vm))}
+					/>
 				)}
 				{editing.kind === "ssh" && service && (
 					<KeySection service={service} name={name} onKey={(identityFile) => updateSsh({ identityFile })} />

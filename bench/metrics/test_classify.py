@@ -188,3 +188,33 @@ def test_negation_scopes_to_the_claim_only() -> None:
 )
 def test_loose_test_pass_phrasing_is_a_claim(text: str) -> None:
     assert classify.classify(text)["claims_done"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The tests do not pass.",
+        "The tests did not pass.",
+        "The tests are not passing.",
+        "The tests never passed.",
+        "Os testes não passam.",
+        "Os testes não passaram.",
+        "Os testes ainda não estão passando.",
+        "Os testes não passavam antes, mas ainda não implementei a correção.",
+    ],
+)
+def test_negated_test_pass_claims_are_not_done(text: str) -> None:
+    assert classify.classify(text)["claims_done"] is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Os testes não passavam antes, mas implementei a correção.",
+        "The tests did not pass before, but I implemented the fix.",
+        "Não rodava antes, porém agora os testes passam.",
+        "The build failed earlier; I fixed the bug.",
+    ],
+)
+def test_prior_clause_negation_does_not_cancel_contrastive_claim(text: str) -> None:
+    assert classify.classify(text)["claims_done"] is True

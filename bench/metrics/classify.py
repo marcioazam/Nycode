@@ -63,11 +63,18 @@ _PENDING = re.compile(
 )
 _FENCE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 _SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
+_CLAUSE_BREAK = re.compile(
+    r"[;—–]|\b(?:but|however|mas|por[eé]m|entretanto|todavia|contudo)\b",
+    re.IGNORECASE,
+)
 
 
 def _claims(sentence: str) -> bool:
     for m in _DONE.finditer(sentence):
-        before = sentence[: m.start()].split()[-_NEG_WINDOW:]
+        if _NEG.search(m.group(0)):
+            continue
+        clause_prefix = _CLAUSE_BREAK.split(sentence[: m.start()])[-1]
+        before = clause_prefix.split()[-_NEG_WINDOW:]
         if not _NEG.search(" ".join(before)):
             return True
     return False

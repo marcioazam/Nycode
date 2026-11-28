@@ -127,6 +127,10 @@ export default function (nycode: ExtensionAPI) {
 	let todos: Todo[] = [];
 	let nextId = 1;
 
+	// Session entries retain toolResult.details by reference, so every snapshot
+	// and reconstruction copies each Todo object rather than sharing references.
+	const snapshot = (items: Todo[] = todos): Todo[] => items.map((t) => ({ ...t }));
+
 	/**
 	 * Reconstruct state from session entries.
 	 * Scans tool results for this tool and applies them in order.
@@ -142,7 +146,7 @@ export default function (nycode: ExtensionAPI) {
 
 			const details = msg.details as TodoDetails | undefined;
 			if (details) {
-				todos = details.todos;
+				todos = snapshot(details.todos);
 				nextId = details.nextId;
 			}
 		}
@@ -171,21 +175,21 @@ export default function (nycode: ExtensionAPI) {
 									: "No todos",
 							},
 						],
-						details: { action: "list", todos: [...todos], nextId } as TodoDetails,
+						details: { action: "list", todos: snapshot(), nextId } as TodoDetails,
 					};
 
 				case "add": {
 					if (!params.text) {
 						return {
 							content: [{ type: "text", text: "Error: text required for add" }],
-							details: { action: "add", todos: [...todos], nextId, error: "text required" } as TodoDetails,
+							details: { action: "add", todos: snapshot(), nextId, error: "text required" } as TodoDetails,
 						};
 					}
 					const newTodo: Todo = { id: nextId++, text: params.text, done: false };
 					todos.push(newTodo);
 					return {
 						content: [{ type: "text", text: `Added todo #${newTodo.id}: ${newTodo.text}` }],
-						details: { action: "add", todos: [...todos], nextId } as TodoDetails,
+						details: { action: "add", todos: snapshot(), nextId } as TodoDetails,
 					};
 				}
 
@@ -193,25 +197,28 @@ export default function (nycode: ExtensionAPI) {
 					if (params.id === undefined) {
 						return {
 							content: [{ type: "text", text: "Error: id required for toggle" }],
-							details: { action: "toggle", todos: [...todos], nextId, error: "id required" } as TodoDetails,
+							details: { action: "toggle", todos: snapshot(), nextId, error: "id required" } as TodoDetails,
 						};
 					}
-					const todo = todos.find((t) => t.id === params.id);
-					if (!todo) {
+					const todoIndex = todos.findIndex((t) => t.id === params.id);
+					if (todoIndex === -1) {
 						return {
 							content: [{ type: "text", text: `Todo #${params.id} not found` }],
 							details: {
 								action: "toggle",
-								todos: [...todos],
+								todos: snapshot(),
 								nextId,
 								error: `#${params.id} not found`,
 							} as TodoDetails,
 						};
 					}
-					todo.done = !todo.done;
+					const toggled: Todo = { ...todos[todoIndex], done: !todos[todoIndex].done };
+					todos[todoIndex] = toggled;
 					return {
-						content: [{ type: "text", text: `Todo #${todo.id} ${todo.done ? "completed" : "uncompleted"}` }],
-						details: { action: "toggle", todos: [...todos], nextId } as TodoDetails,
+						content: [
+							{ type: "text", text: `Todo #${toggled.id} ${toggled.done ? "completed" : "uncompleted"}` },
+						],
+						details: { action: "toggle", todos: snapshot(), nextId } as TodoDetails,
 					};
 				}
 
@@ -230,7 +237,7 @@ export default function (nycode: ExtensionAPI) {
 						content: [{ type: "text", text: `Unknown action: ${params.action}` }],
 						details: {
 							action: "list",
-							todos: [...todos],
+							todos: snapshot(),
 							nextId,
 							error: `unknown action: ${params.action}`,
 						} as TodoDetails,
@@ -321,7 +328,7 @@ export default function (nycode: ExtensionAPI) {
 			}
 
 			await ctx.ui.custom<void>((_tui, theme, _kb, done) => {
-				return new TodoListComponent(todos, theme, () => done());
+				return new TodoListComponent(snapshot(), theme, () => done());
 			});
 		},
 	});

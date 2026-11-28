@@ -314,13 +314,34 @@ export function buildTranscript(
 	const compactionError = compactionFailure ? `Compaction failed: ${compactionFailure.error}` : undefined;
 	const inbox = view.docs["nycode.inbox"] as unknown as InboxState | undefined;
 	const busy = Boolean(live?.run);
-	const results = new Map<string, ToolResultMessage>();
+	const resultsByAssistant = new Map<EntryRecord, Map<string, ToolResultMessage>>();
+	const matchedResults = new Set<EntryRecord>();
 	let latest: EntryRecord | undefined;
+	let currentAssistant: EntryRecord | undefined;
+	let currentCallIds: Set<string> | undefined;
 	for (const item of view.items) {
+		if (item.kind === "gap") {
+			currentAssistant = undefined;
+			currentCallIds = undefined;
+			continue;
+		}
 		if (item.kind !== "entry") continue;
 		const message = item.entry.model?.[0];
-		if (message?.role === "toolResult") results.set(message.toolCallId, message);
-		else if (message?.role === "assistant") latest = item.entry;
+		if (message?.role === "assistant") {
+			latest = item.entry;
+			currentAssistant = item.entry;
+			currentCallIds = new Set(message.content.flatMap((part) => (part.type === "toolCall" ? [part.id] : [])));
+		} else if (message?.role === "toolResult" && currentAssistant && currentCallIds?.has(message.toolCallId)) {
+			let round = resultsByAssistant.get(currentAssistant);
+			if (!round) {
+				round = new Map();
+				resultsByAssistant.set(currentAssistant, round);
+			}
+			if (!round.has(message.toolCallId)) {
+				round.set(message.toolCallId, message);
+				matchedResults.add(item.entry);
+			}
+		}
 	}
 	const slots = new Map<string, ToolSlot>((live?.tools ?? []).map((slot) => [slot.callId, slot]));
 	// Nested slots by the model-issued call they descend from; the list holds parents before their children.
@@ -333,7 +354,6 @@ export function buildTranscript(
 		if (group) group.push(slot);
 		else nested.set(root, [slot]);
 	}
-	const called = new Set<string>();
 	/** Keys of responses already placed: a second response started in the same millisecond keys by its entry. */
 	const responseKeys = new Set<string>();
 	const items: Item[] = [];
@@ -437,27 +457,28 @@ export function buildTranscript(
 			// response without a result or slot are pending while busy; older ones were interrupted.
 			const current = entry === latest;
 			const calls = message.content.flatMap((part) => (part.type === "toolCall" ? [part] : []));
-			for (const call of calls) called.add(call.id);
+			const roundResults = resultsByAssistant.get(entry);
 			// What this entry's card shows besides the entry: each call's result and live slot, and whether a call with
 			// neither is pending or interrupted. Ending a run thus rebuilds only cards with unfinished calls.
 			// Whether it is the newest response matters only to a call without its result: a new response leaves an
 			// answered one as it is.
 			const inputs = [
-				calls.every((call) => results.has(call.id)) || current,
+				calls.every((call) => roundResults?.has(call.id)) || current,
 				...calls.flatMap((call) => {
-					const result = results.get(call.id);
-					const slot = slots.get(call.id);
-					return [result, slot, result || slot ? undefined : busy && current, ...(nested.get(call.id) ?? [])];
+					const result = roundResults?.get(call.id);
+					const slot = current ? slots.get(call.id) : undefined;
+					const liveNested = current ? nested.get(call.id) : undefined;
+					return [result, slot, result || slot ? undefined : busy && current, ...(liveNested ?? [])];
 				}),
 			];
 			// Keyed by the response's start time, which the streaming partial carries too: when the answer commits,
 			// React keeps the component, so expanded thinking and tool cards stay open and the reading position holds.
 			const [item] = cachedItems(entry, inputs, () => [
-				{ ...assistantItem(responseKey(message), message, calls, current), entryId: entry.id },
+				{ ...assistantItem(entry, responseKey(message), message, calls, roundResults, current), entryId: entry.id },
 			]);
 			if (item) items.push(responseKeys.has(item.key) ? { ...item, key } : item);
 			if (item) responseKeys.add(item.key);
-		} else if (message?.role === "toolResult" && !called.has(message.toolCallId)) {
+		} else if (message?.role === "toolResult" && !matchedResults.has(entry)) {
 			items.push(...cachedItems(entry, [], () => [{ type: "tool", key, tool: resultTool(message) }]));
 		} else if (!message) {
 			items.push(
@@ -469,16 +490,23 @@ export function buildTranscript(
 		}
 	}
 	function assistantItem(
+		entry: EntryRecord,
 		key: string,
 		message: AssistantMessage,
 		calls: readonly { id: string; name: string; arguments: Record<string, unknown> }[],
+		roundResults: ReadonlyMap<string, ToolResultMessage> | undefined,
 		current: boolean,
 	): Item {
 		const tools = calls.map((part): ToolView => {
-			const result = results.get(part.id);
+			const result = roundResults?.get(part.id);
 			// Live slots belong to the current tool round; an unfinished older call is interrupted.
-			const slot = slots.get(part.id);
-			const calls = nestedCalls(part.id, nested.get(part.id), Boolean(result) || !current || !busy);
+			const slot = current ? slots.get(part.id) : undefined;
+			const liveNested = current ? nested.get(part.id) : undefined;
+			const calls = nestedCalls(
+				`${entry.conversationId}:${entry.id}:${message.timestamp}:${part.id}`,
+				liveNested,
+				Boolean(result) || !current || !busy,
+			);
 			if (result)
 				return {
 					...resultTool(result, part.name),
