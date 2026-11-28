@@ -143,12 +143,17 @@ export interface NestedToolCallHost {
 	emit(event: NestedToolExecutionEvent): Promise<void>;
 }
 
+/** Exclusive FIFO queue shared by sequential calls within one owner scope. */
+interface ExclusiveQueue {
+	tail: Promise<void>;
+}
+
 /** Calls below one model-issued call share its recorder. */
 interface CallScope {
 	recorder: NestedCallRecorder;
 	nextId: number;
-	/** Set inside a call that holds the exclusive queue, so its own nested calls do not wait on it. */
-	holdsQueue: boolean;
+	/** Exclusive queue serialized by sequential calls made under this scope. */
+	queue: ExclusiveQueue;
 }
 
 function textOf(result: AgentToolResult<unknown>): string {
@@ -162,8 +167,8 @@ export class NestedToolCallRunner {
 	private readonly host: NestedToolCallHost;
 	/** Scopes by the id of the calling tool call. */
 	private readonly scopes = new Map<string, CallScope>();
-	/** Serializes nested calls that must not run concurrently. */
-	private queueTail: Promise<void> = Promise.resolve();
+	/** Serializes top-level nested calls that must not run concurrently. */
+	private readonly rootQueue: ExclusiveQueue = { tail: Promise.resolve() };
 
 	constructor(host: NestedToolCallHost) {
 		this.host = host;
@@ -181,7 +186,7 @@ export class NestedToolCallRunner {
 	): Promise<AgentToolCallOutcome> {
 		let scope = this.scopes.get(callerId);
 		if (!scope) {
-			scope = { recorder: new NestedCallRecorder(), nextId: 1, holdsQueue: false };
+			scope = { recorder: new NestedCallRecorder(), nextId: 1, queue: this.rootQueue };
 			this.scopes.set(callerId, scope);
 		}
 		const toolCall: AgentToolCall = {
@@ -200,13 +205,12 @@ export class NestedToolCallRunner {
 		});
 
 		const exclusive =
-			!scope.holdsQueue &&
-			(this.host.isSequential() ||
-				this.host.getTools().find((tool) => tool.name === name)?.executionMode === "sequential");
+			this.host.isSequential() ||
+			this.host.getTools().find((tool) => tool.name === name)?.executionMode === "sequential";
 		let release: (() => void) | undefined;
 		if (exclusive) {
-			const previous = this.queueTail;
-			this.queueTail = new Promise((resolve) => {
+			const previous = scope.queue.tail;
+			scope.queue.tail = new Promise((resolve) => {
 				release = resolve;
 			});
 			await previous;
@@ -214,7 +218,9 @@ export class NestedToolCallRunner {
 		this.scopes.set(toolCall.id, {
 			recorder: scope.recorder,
 			nextId: 1,
-			holdsQueue: scope.holdsQueue || exclusive,
+			// An exclusive call owns `scope.queue`; give its descendants a nested queue so
+			// reentrant calls do not deadlock on their ancestor while sibling descendants still serialize.
+			queue: exclusive ? { tail: Promise.resolve() } : scope.queue,
 		});
 		let outcome: AgentToolCallOutcome;
 		try {

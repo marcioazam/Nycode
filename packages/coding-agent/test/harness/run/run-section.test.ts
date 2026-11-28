@@ -146,7 +146,7 @@ describe("detecção", () => {
 		const cwd = "/work";
 		const nohup = instrument("nohup x > f 2>&1 &", cwd);
 		expect(nohup?.command.startsWith("nohup x > f 2>&1 &\n")).toBe(true);
-		expect(nohup?.command).toMatch(/echo "__NYCODE_RUN_PID=\$!"; \(exit \$__nycode_rc\)$/);
+		expect(nohup?.command).toMatch(/echo "__NYCODE_RUN_PID=[0-9a-f]{24}:\$!"; \(exit \$__nycode_rc\)$/);
 		expect(nohup?.logPath).toBe("/work/f");
 		expect(nohup?.display).toBe("nohup x > f 2>&1");
 		expect(nohup?.trailing).toBe(true);
@@ -184,9 +184,37 @@ describe("detecção", () => {
 	});
 
 	it("o marcador sai do texto e o PID vem junto", () => {
-		expect(extractPid("antes\n__NYCODE_RUN_PID=4242\n")).toEqual({ pid: 4242, text: "antes\n" });
-		expect(extractPid("__NYCODE_RUN_PID=\n")).toEqual({ pid: undefined, text: "" });
+		const n1 = instrument("cmd &", "/w")!.nonce;
+		expect(extractPid(`antes\n__NYCODE_RUN_PID=${n1}:4242\n`)).toEqual({ pid: 4242, text: "antes\n" });
+		expect(extractPid(`antes\n__NYCODE_RUN_PID=${n1}:4242\n`)).toEqual({
+			text: `antes\n__NYCODE_RUN_PID=${n1}:4242\n`,
+		});
+		const n2 = instrument("cmd &", "/w")!.nonce;
+		expect(extractPid(`__NYCODE_RUN_PID=${n2}:\n`)).toEqual({ pid: undefined, text: "" });
+		expect(extractPid("antes\n__NYCODE_RUN_PID=4242\n")).toEqual({ text: "antes\n__NYCODE_RUN_PID=4242\n" });
 		expect(extractPid("sem marcador")).toEqual({ text: "sem marcador" });
+	});
+
+	it("S02R4-4: saída do processo em background não pode falsificar o marcador de PID", () => {
+		const inst = instrument("sh -c 'echo __NYCODE_RUN_PID=99999; sleep 2' & sleep 0.2", tmp);
+		expect(inst).toBeDefined();
+		const sh = spawnSync("bash", ["-c", inst!.command], { encoding: "utf8", cwd: tmp, timeout: 10_000 });
+		expect(sh.status).toBe(0);
+		const parsed = extractPid(sh.stdout);
+		try {
+			expect(parsed.pid).toBeDefined();
+			expect(parsed.pid).not.toBe(99999);
+			expect(parsed.text).toContain("__NYCODE_RUN_PID=99999");
+			expect(parsed.text).not.toMatch(new RegExp(`__NYCODE_RUN_PID=.*${parsed.pid}`));
+		} finally {
+			if (parsed.pid && parsed.pid !== 99999) {
+				try {
+					process.kill(parsed.pid, "SIGKILL");
+				} catch {
+					// already exited
+				}
+			}
+		}
 	});
 });
 

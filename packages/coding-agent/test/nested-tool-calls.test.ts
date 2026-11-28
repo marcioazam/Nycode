@@ -185,6 +185,62 @@ describe("NestedToolCallRunner", () => {
 
 		expect(maxActive).toEqual({ sequential: 1, parallel: 3 });
 	});
+
+	it("serializes concurrent sequential children below an exclusive parent without deadlocking reentrancy", async () => {
+		let active = 0;
+		let maxActive = 0;
+		const leaf: AgentTool = {
+			name: "leaf",
+			label: "Leaf",
+			description: "Sequential leaf",
+			parameters: Type.Object({}),
+			executionMode: "sequential",
+			async execute() {
+				active++;
+				maxActive = Math.max(maxActive, active);
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				active--;
+				return { content: [], details: {} };
+			},
+		};
+		const tools: AgentTool[] = [leaf];
+		const { runner } = createRunner(tools);
+		tools.push(
+			{
+				name: "parallelBranch",
+				label: "ParallelBranch",
+				description: "Parallel tool calling sequential leaf",
+				parameters: Type.Object({}),
+				async execute(toolCallId) {
+					await runner.execute(toolCallId, "leaf", {});
+					return { content: [], details: {} };
+				},
+			},
+			{
+				name: "parent",
+				label: "Parent",
+				description: "Sequential parent",
+				parameters: Type.Object({}),
+				executionMode: "sequential",
+				async execute(toolCallId) {
+					// Single reentrant sequential child must not deadlock.
+					await runner.execute(toolCallId, "leaf", {});
+					// Concurrent sequential children must serialize.
+					await Promise.all([runner.execute(toolCallId, "leaf", {}), runner.execute(toolCallId, "leaf", {})]);
+					// Concurrent sequential grandchildren through parallel branches must also serialize.
+					await Promise.all([
+						runner.execute(toolCallId, "parallelBranch", {}),
+						runner.execute(toolCallId, "parallelBranch", {}),
+					]);
+					return { content: [], details: {} };
+				},
+			},
+		);
+
+		await runner.execute("call", "parent", {});
+
+		expect(maxActive).toBe(1);
+	});
 });
 
 describe("NestedCallRecorder", () => {

@@ -1,16 +1,32 @@
 // Prompt resources: the app guide, global and project AGENTS.md and skills reach the model, and edits apply live.
 
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import type { ConversationView } from "@nycode/durable";
-import { BACKGROUND_CONTEXT } from "@p2/app/v1";
+import type { ConversationId, ConversationView } from "@nycode/durable";
+import type { ExecutionEnv } from "@nycode/durable/env";
+import { NodeExecutionEnv } from "@nycode/durable/env/node";
+import { BACKGROUND_CONTEXT, constant, Session } from "@p2/app/v1";
+import { type HarnessParts, type Location, SessionLocation, type WorkerParts } from "@p2/app/v1/worker";
 import { Chat } from "../../plugins/chat/contract.ts";
 import { PromptResources } from "../../plugins/prompt/contract.ts";
+import promptWorker from "../../plugins/prompt/worker.ts";
 import { SessionLock, Sessions } from "../../plugins/sessions/contract.ts";
 import type { RefIn } from "../../src/runtime/chord.ts";
-import { type Fixture, holdIn, startFixture, until } from "./helpers.ts";
+import { SERVER } from "../../src/runtime/principals.ts";
+import {
+	APP,
+	type Fixture,
+	holdIn,
+	memoryLinkPair,
+	startFixture,
+	TEST,
+	testHost,
+	until,
+	workerFacet,
+} from "./helpers.ts";
 
 /** The system sections in effect: the latest value of each, replayed from `nycode.system` entries. */
 function sections(view: ConversationView | null | undefined): Record<string, string> {
@@ -161,5 +177,107 @@ describe("prompt resources (fake provider)", () => {
 		} finally {
 			await locks.set({ session, lock: null }, BACKGROUND_CONTEXT);
 		}
+	});
+});
+
+describe("prompt worker startup load gating", () => {
+	it("waits for the first local prompt-resource load in expand while staying non-blocking for remote conversations", async (t) => {
+		const root = await mkdtemp(join(tmpdir(), "p2-prompt-expand-"));
+		t.after(() => rm(root, { recursive: true, force: true }));
+		const dataDir = join(root, "data");
+		const cwd = join(root, "workspace");
+		await mkdir(join(dataDir, "prompts"), { recursive: true });
+		await mkdir(cwd, { recursive: true });
+		await writeFile(join(dataDir, "prompts", "greet.md"), "Hello $1!");
+
+		let releaseLocal!: () => void;
+		const localGate = new Promise<void>((resolve) => {
+			releaseLocal = resolve;
+		});
+		let localListStarted!: () => void;
+		const localListBegan = new Promise<void>((resolve) => {
+			localListStarted = resolve;
+		});
+		let blockedLocalOnce = false;
+		const realLocal = new NodeExecutionEnv({ cwd });
+		const delayedLocal: ExecutionEnv = Object.create(realLocal, {
+			listDir: {
+				value: async (path: string, context: Parameters<ExecutionEnv["listDir"]>[1]) => {
+					if (!blockedLocalOnce) {
+						blockedLocalOnce = true;
+						localListStarted();
+						await localGate;
+					}
+					return realLocal.listDir(path, context);
+				},
+			},
+		});
+
+		let releaseRemote!: () => void;
+		const remoteGate = new Promise<void>((resolve) => {
+			releaseRemote = resolve;
+		});
+		const delayedRemote: ExecutionEnv = Object.create(realLocal, {
+			absolutePath: {
+				value: async () => {
+					await remoteGate;
+					return { ok: true as const, value: cwd };
+				},
+			},
+		});
+
+		const sessionLocation = { env: null as string | null, cwd };
+		const remoteLocation = { env: "remote-box", cwd: "/remote" };
+		const server = await testHost({
+			facets: [],
+			stubs: [[SessionLock, { variant: "worker", lock: constant(null) }]],
+		});
+		const fixture = await testHost({
+			kind: "worker",
+			address: Session({ id: "s1" }),
+			facets: [
+				workerFacet({
+					worker: {
+						init: { app: APP, dataDir } as WorkerParts["init"],
+						location: new SessionLocation(sessionLocation),
+					},
+					harness: {
+						environments: {
+							session: sessionLocation,
+							locate: async (id: ConversationId) => (id === 2 ? remoteLocation : sessionLocation),
+							at: async (at: Location) => (at.env ? delayedRemote : delayedLocal),
+						},
+					} as unknown as HarnessParts,
+				}),
+				promptWorker,
+			],
+		});
+		const [down, up] = memoryLinkPair();
+		server.host.accept(down, { principal: { kind: "worker", session: "s1", generation: 1 } }, TEST);
+		fixture.host.connect(up, { principal: SERVER }, TEST);
+		t.after(async () => {
+			releaseLocal();
+			releaseRemote();
+			await fixture.close();
+			await server.close();
+		});
+
+		const owner = fixture.client({ kind: "owner", access: "local" });
+		const localResources = await holdIn(owner, PromptResources, { session: "s1", conversation: 1 }, "participant");
+		await localListBegan;
+
+		let settled = false;
+		const expanding = localResources.expand({ text: "/greet world" }, TEST).then((result) => {
+			settled = true;
+			return result;
+		});
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		assert.equal(settled, false, "local expand must wait for the first prompt-resource load");
+		releaseLocal();
+		assert.deepEqual(await expanding, { text: "Hello world!" });
+
+		// Remote environments stay non-blocking: expand resolves immediately even while initial remote load is pending.
+		const remoteResources = await holdIn(owner, PromptResources, { session: "s1", conversation: 2 }, "participant");
+		assert.deepEqual(await remoteResources.expand({ text: "/greet remote" }, TEST), { text: "/greet remote" });
 	});
 });

@@ -248,3 +248,45 @@ test("D13: sem planStep ou sem fonte do fleet o resultado é o de hoje", async (
 	await t.execute();
 	assert.match(t.rows(), /contar a\.txt/i);
 });
+
+test("savedTools is consumed on leave so session_tree preserves later user loadout changes", async () => {
+	const fake = fakeNycode({
+		active: ["read", "bash", "edit", "write", "plan_mode_complete"],
+		allTools: ["read", "bash", "edit", "write", "extra", "plan_mode_complete"],
+	});
+	const branch: Loose[] = [];
+	const theme = { fg: (_c: string, s: string) => s, bold: (s: string) => s };
+	const ctx: Loose = {
+		hasUI: true,
+		abort() {},
+		isIdle: () => true,
+		ui: { notify() {}, setStatus() {}, setWidget() {}, select: async () => undefined, editor: async () => "", theme },
+		sessionManager: { getEntries: () => branch, getBranch: () => branch },
+	};
+	const fire = async (event: string) => {
+		for (const h of fake.handlers[event] ?? []) await h({}, ctx);
+	};
+
+	// Enter then leave plan mode.
+	await fake.shortcuts[0].handler(ctx);
+	await fake.shortcuts[0].handler(ctx);
+	assert.deepEqual(fake.active(), ["read", "bash", "edit", "write", "plan_mode_complete"]);
+
+	// User disables `write` (e.g. /permissions tools off write); session_tree must not re-enable it.
+	fake.nycode.setActiveTools(["read", "bash", "edit", "plan_mode_complete"]);
+	await fire("session_tree");
+	assert.deepEqual(fake.active(), ["read", "bash", "edit", "plan_mode_complete"]);
+
+	// User enables a previously registered inactive tool (`extra`); session_tree must not drop it.
+	fake.nycode.setActiveTools(["read", "bash", "edit", "extra", "plan_mode_complete"]);
+	await fire("session_tree");
+	assert.deepEqual(fake.active(), ["read", "bash", "edit", "extra", "plan_mode_complete"]);
+
+	// Rewinding via session_tree while still IN plan mode still restores the snapshot once, then consumes it.
+	await fake.shortcuts[0].handler(ctx);
+	await fire("session_tree");
+	assert.deepEqual(fake.active(), ["read", "bash", "edit", "extra", "plan_mode_complete"]);
+	fake.nycode.setActiveTools(["read", "bash", "plan_mode_complete"]);
+	await fire("session_tree");
+	assert.deepEqual(fake.active(), ["read", "bash", "plan_mode_complete"]);
+});

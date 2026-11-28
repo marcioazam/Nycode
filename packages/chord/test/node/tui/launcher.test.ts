@@ -9,6 +9,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { type WebSocket as ServerWebSocket, WebSocketServer } from "ws";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { SignIns } from "../../../src/node/app/index.ts";
 import { requireSandboxNode, terminalFile } from "../../../src/node/tui/index.ts";
@@ -371,6 +372,277 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 		}
 		await closeServer(other.server);
 		await rm(root, { recursive: true, force: true });
+	}, 30_000);
+
+	it("rejects duplicate socket_open for an open id without opening a second connection (S04G3R2-002)", async () => {
+		const root = await mkdtemp(join(tmpdir(), "chord-tui-dup-sock-"));
+		const tokenFile = join(root, "token");
+		await writeFile(tokenFile, "tui-test-token\n");
+		const sockets: ServerWebSocket[] = [];
+		const baseScript = [
+			"const bridge = globalThis.chordBridge;",
+			"let opened = 0;",
+			"bridge.onMessage((msg) => {",
+			'	if (msg.kind === "socket_opened") {',
+			"		opened++;",
+			'		bridge.send({ kind: "write", data: "OPENED:" + opened + "\\n" });',
+			'		if (opened === 1) bridge.send({ kind: "socket_open", socket: 1 });',
+			"	}",
+			'	if (msg.kind === "socket_message") {',
+			'		bridge.send({ kind: "write", data: "MSG:" + Buffer.from(msg.bytes).toString("utf8") + "\\n" });',
+			"	}",
+			"});",
+			'bridge.send({ kind: "socket_open", socket: 1 });',
+		].join("\n");
+		const server = await listenServer((req, res) => {
+			if (req.url === "/_chord/tui/start") {
+				res.writeHead(200, { "content-type": "application/json" });
+				res.end(JSON.stringify({ base: "b1", script: "/_chord/tui/base.js", combined: "/_chord/tui/plugins.js" }));
+				return;
+			}
+			if (req.url === "/_chord/tui/base.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end(baseScript);
+				return;
+			}
+			if (req.url === "/_chord/tui/plugins.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end("");
+				return;
+			}
+			res.writeHead(404).end();
+		});
+		const wss = new WebSocketServer({ server: server.server, path: "/chord" });
+		wss.on("connection", (ws) => {
+			sockets.push(ws);
+			setTimeout(() => {
+				if (ws.readyState === ws.OPEN) ws.send("FROM-FIRST");
+			}, 150);
+		});
+		const launched = new Launched([`http://127.0.0.1:${server.port}`, "token", tokenFile]);
+		try {
+			await launched.waitFor(/OPENED:1/);
+			expect(await launched.exited).toBe(1);
+			await new Promise((resolve) => setTimeout(resolve, 250));
+			expect(sockets).toHaveLength(1);
+			expect(launched.output).not.toContain("MSG:FROM-FIRST");
+		} finally {
+			launched.kill();
+			for (const ws of sockets) ws.terminate();
+			wss.close();
+			await closeServer(server.server);
+			await rm(root, { recursive: true, force: true });
+		}
+	}, 30_000);
+
+	it("drops late bytes from sockets abandoned by a restart before close finishes (S04G3R2-002)", async () => {
+		const root = await mkdtemp(join(tmpdir(), "chord-tui-stale-sock-"));
+		const tokenFile = join(root, "token");
+		await writeFile(tokenFile, "tui-test-token\n");
+		const sockets: ServerWebSocket[] = [];
+		let generation = 1;
+		const v1Script = [
+			"const bridge = globalThis.chordBridge;",
+			"bridge.onMessage((msg) => {",
+			'	if (msg.kind === "socket_opened") {',
+			'		bridge.send({ kind: "write", data: "V1-OPEN\\n" });',
+			'		bridge.send({ kind: "outdated" });',
+			"	}",
+			"});",
+			'bridge.send({ kind: "socket_open", socket: 1 });',
+		].join("\n");
+		const v2Script = [
+			"const bridge = globalThis.chordBridge;",
+			"bridge.onMessage((msg) => {",
+			'	if (msg.kind === "socket_message") {',
+			'		const text = Buffer.from(msg.bytes).toString("utf8");',
+			'		bridge.send({ kind: "write", data: "V2-MSG:" + text + "\\n" });',
+			'		if (text === "FRESH-BYTES") bridge.send({ kind: "exit", code: 0 });',
+			"	}",
+			"});",
+			'bridge.send({ kind: "socket_open", socket: 1 });',
+		].join("\n");
+		const server = await listenServer((req, res) => {
+			if (req.url === "/_chord/tui/base") {
+				generation = 2;
+				res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify("b2"));
+				return;
+			}
+			if (req.url === "/_chord/tui/start") {
+				// Push bytes onto v1's socket right as restart fetches v2.
+				if (generation === 2 && sockets[0]?.readyState === sockets[0]?.OPEN) sockets[0].send("STALE-BYTES");
+				res.writeHead(200, { "content-type": "application/json" });
+				res.end(
+					JSON.stringify({
+						base: generation === 1 ? "b1" : "b2",
+						script: generation === 1 ? "/_chord/tui/v1.js" : "/_chord/tui/v2.js",
+						combined: "/_chord/tui/plugins.js",
+					}),
+				);
+				return;
+			}
+			if (req.url === "/_chord/tui/v1.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end(v1Script);
+				return;
+			}
+			if (req.url === "/_chord/tui/v2.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end(v2Script);
+				return;
+			}
+			if (req.url === "/_chord/tui/plugins.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end("");
+				return;
+			}
+			res.writeHead(404).end();
+		});
+		const wss = new WebSocketServer({ server: server.server, path: "/chord" });
+		wss.on("connection", (ws) => {
+			sockets.push(ws);
+			if (sockets.length === 2) {
+				setTimeout(() => {
+					if (ws.readyState === ws.OPEN) ws.send("FRESH-BYTES");
+				}, 50);
+			}
+		});
+		const launched = new Launched([`http://127.0.0.1:${server.port}`, "token", tokenFile]);
+		try {
+			await launched.waitFor(/V2-MSG:FRESH-BYTES/);
+			expect(await launched.exited).toBe(0);
+			expect(launched.output).not.toContain("STALE-BYTES");
+		} finally {
+			launched.kill();
+			for (const ws of sockets) ws.terminate();
+			wss.close();
+			await closeServer(server.server);
+			await rm(root, { recursive: true, force: true });
+		}
+	}, 30_000);
+
+	it("cancels an in-flight outdated check on exit without starting a sandbox after finish (S04G3R2-003)", async () => {
+		const root = await mkdtemp(join(tmpdir(), "chord-tui-outdated-exit-"));
+		const tokenFile = join(root, "token");
+		await writeFile(tokenFile, "tui-test-token\n");
+		let startHits = 0;
+		const v1Script = [
+			"const bridge = globalThis.chordBridge;",
+			'bridge.send({ kind: "outdated" });',
+			'setTimeout(() => bridge.send({ kind: "exit", code: 0 }), 50);',
+		].join("\n");
+		const v2Script = [
+			"const bridge = globalThis.chordBridge;",
+			'bridge.send({ kind: "write", data: "ZOMBIE-V2\\n" });',
+			'setTimeout(() => bridge.send({ kind: "exit", code: 0 }), 100);',
+		].join("\n");
+		const server = await listenServer((req, res) => {
+			if (req.url === "/_chord/tui/start") {
+				startHits++;
+				res.writeHead(200, { "content-type": "application/json" });
+				res.end(
+					JSON.stringify({
+						base: startHits === 1 ? "b1" : "b2",
+						script: startHits === 1 ? "/_chord/tui/v1.js" : "/_chord/tui/v2.js",
+						combined: "/_chord/tui/plugins.js",
+					}),
+				);
+				return;
+			}
+			if (req.url === "/_chord/tui/base") {
+				setTimeout(() => {
+					if (!res.writableEnded) {
+						res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify("b2"));
+					}
+				}, 250);
+				return;
+			}
+			if (req.url === "/_chord/tui/v1.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end(v1Script);
+				return;
+			}
+			if (req.url === "/_chord/tui/v2.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end(v2Script);
+				return;
+			}
+			if (req.url === "/_chord/tui/plugins.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end("");
+				return;
+			}
+			res.writeHead(404).end();
+		});
+		const launched = new Launched([`http://127.0.0.1:${server.port}`, "token", tokenFile]);
+		try {
+			expect(await launched.exited).toBe(0);
+			await new Promise((resolve) => setTimeout(resolve, 350));
+			expect(startHits).toBe(1);
+			expect(launched.output).not.toContain("ZOMBIE-V2");
+		} finally {
+			launched.kill();
+			await closeServer(server.server);
+			await rm(root, { recursive: true, force: true });
+		}
+	}, 30_000);
+
+	it("serializes concurrent outdated messages so only one replacement sandbox starts (S04G3R2-003)", async () => {
+		const root = await mkdtemp(join(tmpdir(), "chord-tui-outdated-race-"));
+		const tokenFile = join(root, "token");
+		await writeFile(tokenFile, "tui-test-token\n");
+		let startHits = 0;
+		const v1Script = [
+			"const bridge = globalThis.chordBridge;",
+			'bridge.send({ kind: "outdated" });',
+			'bridge.send({ kind: "outdated" });',
+		].join("\n");
+		const v2Script = [
+			"const bridge = globalThis.chordBridge;",
+			'bridge.send({ kind: "write", data: "V2-STARTED\\n" });',
+			'setTimeout(() => bridge.send({ kind: "exit", code: 0 }), 300);',
+		].join("\n");
+		const server = await listenServer((req, res) => {
+			if (req.url === "/_chord/tui/start") {
+				startHits++;
+				const current = startHits;
+				const finish = (): void => {
+					res.writeHead(200, { "content-type": "application/json" });
+					res.end(
+						JSON.stringify({
+							base: current === 1 ? "b1" : "b2",
+							script: current === 1 ? "/_chord/tui/v1.js" : "/_chord/tui/v2.js",
+							combined: "/_chord/tui/plugins.js",
+						}),
+					);
+				};
+				if (current === 1) finish();
+				else setTimeout(finish, 150);
+				return;
+			}
+			if (req.url === "/_chord/tui/base") {
+				setTimeout(() => {
+					res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify("b2"));
+				}, 150);
+				return;
+			}
+			if (req.url === "/_chord/tui/v1.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end(v1Script);
+				return;
+			}
+			if (req.url === "/_chord/tui/v2.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end(v2Script);
+				return;
+			}
+			if (req.url === "/_chord/tui/plugins.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end("");
+				return;
+			}
+			res.writeHead(404).end();
+		});
+		const launched = new Launched([`http://127.0.0.1:${server.port}`, "token", tokenFile]);
+		try {
+			await launched.waitFor(/V2-STARTED/);
+			expect(await launched.exited).toBe(0);
+			expect(startHits).toBe(2);
+			expect(launched.output.match(/V2-STARTED/g)).toHaveLength(1);
+		} finally {
+			launched.kill();
+			await closeServer(server.server);
+			await rm(root, { recursive: true, force: true });
+		}
 	}, 30_000);
 });
 

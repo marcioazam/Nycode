@@ -389,7 +389,9 @@ export default defineFacet((host) => {
 		return {
 			// Skill files are read when invoked, through the conversation's environment (local or remote).
 			expand: async ({ text, conversation }, ctx) => {
-				const loads = await filesResource.value.files.of(conversation as ConversationId, ctx);
+				const conversationId = conversation as ConversationId;
+				const loads = await filesResource.value.files.of(conversationId, ctx);
+				if (!(await harness().environments.locate(conversationId, ctx)).env) await loads.started();
 				const lockValue = expectVariant(lockView, "worker").lock.value;
 				const currentLock =
 					lockValue !== undefined ? lockValue : await sessionLock(harness().durable, durableContext(ctx));

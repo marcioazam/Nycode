@@ -26,12 +26,8 @@ Run = dict[str, Any]
 
 HOME = Path.home()
 EVALS_RUN = Path(os.environ.get("BENCH_EVALS_RUN", HOME / ".claude/evals/run.py"))
-PELO_RUN_PI = Path(
-    os.environ.get(
-        "BENCH_PELO_RUN_PI",
-        HOME / ".pi/agent/claude-home/skills/pelo-em-ovo/scripts/run_pi.py",
-    )
-)
+_DEFAULT_PELO = HOME / ".pi/agent/claude-home/skills/pelo-em-ovo/scripts/run_pi.py"
+PELO_RUN_PI = Path(os.environ.get("BENCH_PELO_RUN_PI", _DEFAULT_PELO))
 HARBOR_VERSION = "0.25.0"
 # S1 of the record: run_pi.py stops the round when the live harness changes; staged arms see this as noise.
 DRIFT_MARK = "harness changed"
@@ -42,9 +38,8 @@ RATE_LIMIT_ERR = "infra: provider rate limit (429)"
 _RATE_LIMIT = re.compile(
     r"rate_limit_error|rate limit|quota exceeded \(account usage limit", re.IGNORECASE
 )
-INFRA_STREAK = (
-    5  # consecutive infra runs that stop a stage instead of burning the queue
-)
+# consecutive infra runs that stop a stage instead of burning the queue
+INFRA_STREAK = 5
 # tokens {input, output, cache_read, cache_write}; turns = assistant messages; tool_errors = failed tool results;
 # first_request_tokens = input + cache_read + cache_write of the first assistant response (the fixed context).
 METRICS = ("tokens", "turns", "tool_errors", "first_request_tokens")
@@ -78,7 +73,7 @@ def make_run(suite: str, task_id: str, rep: int, passed: bool, **kw: Any) -> Run
 
 def is_infra(r: Run) -> bool:
     e = str(r.get("error") or "")
-    if not e or e == "refusal":
+    if not e or e in ("refusal", "max_budget_usd"):
         return False
     return e.startswith(("infra", "harbor exit")) or not r.get("cost_usd")
 
@@ -161,10 +156,8 @@ def run_s1(
     text = p.stdout + p.stderr
     rdir = _results_dir(text)
     drift = DRIFT_MARK in text and "stopping" in text
-    if (
-        drift and rdir
-    ):  # infrastructure noise (staged arm): one automatic resume, never a pass
-        # same argv list as above plus the run's own results dir
+    if drift and rdir:
+        # infrastructure noise (staged arm): one automatic resume, never a pass
         resume = [*cmd, "--resume", str(rdir)]
         p = subprocess.run(resume, env=penv, capture_output=True, text=True, check=False)  # nosemgrep  # fmt: skip
         text = p.stdout + p.stderr
@@ -240,9 +233,7 @@ def load_tasks(path: Path) -> tuple[list[str], list[str] | None]:
     d = json.loads(path.read_text())
     if isinstance(d, dict):
         held = d.get("heldout")
-        return [str(t) for t in d["tasks"]], None if held is None else [
-            str(t) for t in held
-        ]
+        return [str(t) for t in d["tasks"]], ([str(t) for t in held] if held is not None else None)  # fmt: skip
     return [str(t) for t in d], None
 
 
@@ -263,14 +254,9 @@ def sample_tasks(
 
 
 def harbor_bin() -> list[str]:
-    env = os.environ.get("BENCH_HARBOR")
-    if env:
+    if env := os.environ.get("BENCH_HARBOR"):
         return [env]
-    return (
-        ["harbor"]
-        if shutil.which("harbor")
-        else ["uvx", "--from", f"harbor=={HARBOR_VERSION}", "harbor"]
-    )
+    return ["harbor"] if shutil.which("harbor") else ["uvx", "--from", f"harbor=={HARBOR_VERSION}", "harbor"]  # fmt: skip
 
 
 def harbor_agent(
@@ -287,45 +273,16 @@ def harbor_agent(
     m = f"anthropic/{model}"
     if arm == "cc-vanilla":
         if api:
-            hdr = (
-                [
-                    "--ae",
-                    f"ANTHROPIC_CUSTOM_HEADERS=anthropic-workspace-id: {workspace}",
-                ]
-                if workspace
-                else []
-            )
+            hdr = ["--ae", f"ANTHROPIC_CUSTOM_HEADERS=anthropic-workspace-id: {workspace}"] if workspace else []  # fmt: skip
             return ["-a", "claude-code", *hdr, "-m", m], {}, "ANTHROPIC_API_KEY"
-        return (
-            ["-a", "claude-code", "-m", m],
-            {"CLAUDE_FORCE_OAUTH": "1"},
-            "CLAUDE_CODE_OAUTH_TOKEN",
-        )
+        return ["-a", "claude-code", "-m", m], {"CLAUDE_FORCE_OAUTH": "1"}, "CLAUDE_CODE_OAUTH_TOKEN"  # fmt: skip
     if arm == "pi-vanilla":
         if api:
-            return (
-                [
-                    "-a",
-                    "pi_vanilla_api_agent:PiVanillaApiAgent",
-                    "--ak",
-                    "version=1.5.2",
-                    "-m",
-                    m,
-                ],
-                {"PYTHONPATH": str(harbor_dir)},
-                "ANTHROPIC_API_KEY",
-            )
-        return (
-            ["-a", "pi", "--ak", "version=1.5.2", "-m", m],
-            {},
-            "ANTHROPIC_OAUTH_TOKEN",
-        )
+            args = ["-a", "pi_vanilla_api_agent:PiVanillaApiAgent", "--ak", "version=1.5.2", "-m", m]  # fmt: skip
+            return args, {"PYTHONPATH": str(harbor_dir)}, "ANTHROPIC_API_KEY"
+        return ["-a", "pi", "--ak", "version=1.5.2", "-m", m], {}, "ANTHROPIC_OAUTH_TOKEN"  # fmt: skip
     # bench/harbor/nycode_agent.py; run.py builds its bundle (bench/harbor/bundle.sh) first
-    return (
-        ["-a", "nycode_agent:NycodeAgent", "-m", m],
-        {"PYTHONPATH": str(harbor_dir)},
-        "ANTHROPIC_OAUTH_TOKEN",
-    )
+    return ["-a", "nycode_agent:NycodeAgent", "-m", m], {"PYTHONPATH": str(harbor_dir)}, "ANTHROPIC_OAUTH_TOKEN"  # fmt: skip
 
 
 def harbor_cmd(
@@ -340,20 +297,9 @@ def harbor_cmd(
     concurrent: int = 4,
     timeout_mult: float | None = None,
 ) -> list[str]:
-    cmd = [
-        *harbor_bin(),
-        "run",
-        "-d",
-        dataset,
-        *agent_args,
-        "-n",
-        str(concurrent),
-        "-k",
-        str(k),
-    ]
-    if (
-        timeout_mult
-    ):  # TB 4.1 tasks allow 8 h each; the suite caps them (wall and spend)
+    cmd = [*harbor_bin(), "run", "-d", dataset, *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
+    # TB 4.1 tasks allow 8 h each; the suite caps them (wall and spend)
+    if timeout_mult:
         cmd += ["--agent-timeout-multiplier", str(timeout_mult)]
     cmd += ["--job-name", job, "-o", str(out)]
     for t in tasks or []:
@@ -515,6 +461,23 @@ def _usage(u: Any, kind: str) -> dict[str, int] | None:
     return {k: int(u.get(names[i]) or 0) for k, names in _USAGE.items()}
 
 
+def _pi_msg_cost(msg: dict[str, Any]) -> float:
+    """Cost of one pi message_end event: assistant spend plus any child subagent spend."""
+    role = msg.get("role")
+    if role == "assistant":
+        return float(((msg.get("usage") or {}).get("cost") or {}).get("total") or 0.0)
+    if role == "toolResult" and msg.get("toolName") in SUBAGENT_NAMES:
+        # Child sessions bill apart from the main one: their usage reaches the transcript in details.results[].usage.cost.
+        details = msg.get("details")
+        results = details.get("results") if isinstance(details, dict) else None
+        return sum(
+            float(r["usage"].get("cost") or 0.0)
+            for r in (results if isinstance(results, list) else [])
+            if isinstance(r, dict) and isinstance(r.get("usage"), dict)
+        )
+    return 0.0
+
+
 def parse_events(text: str, kind: str) -> dict[str, Any]:
     """cost, final text, subagent use, error and the METRICS from a headless cc (stream-json) or pi (json)
     transcript."""
@@ -569,22 +532,11 @@ def parse_events(text: str, kind: str) -> dict[str, Any]:
             msg = ev.get("message") or {}
             if msg.get("role") == "toolResult" and msg.get("isError"):
                 tool_errors += 1
-            if msg.get("role") == "toolResult" and msg.get("toolName") in SUBAGENT_NAMES:  # fmt: skip
-                # The child sessions bill apart from the main one: their usage only reaches the transcript in
-                # the subagent tool result (details.results[].usage.cost). Without it, delegating looks free.
-                details = msg.get("details")
-                results = details.get("results") if isinstance(details, dict) else None
-                for r in results if isinstance(results, list) else []:
-                    usage = r.get("usage") if isinstance(r, dict) else None
-                    if isinstance(usage, dict):
-                        cost += float(usage.get("cost") or 0.0)
+            cost += _pi_msg_cost(msg)
             if msg.get("role") == "assistant":
                 turns += 1
                 if u := _usage(msg.get("usage"), kind):
                     used.append(u)
-                cost += float(
-                    ((msg.get("usage") or {}).get("cost") or {}).get("total") or 0.0
-                )
                 final = _text_of(msg.get("content")) or final
                 if msg.get("stopReason") == "error":
                     err = str(msg.get("errorMessage") or "provider error")[:200]
@@ -610,17 +562,7 @@ def arm_cmd(
     if kind == "cc":
         return [str(arm_bin), "-p", "--output-format", "stream-json", "--verbose", "--model", model,
                 "--max-budget-usd", f"{budget:.4f}", prompt]  # fmt: skip
-    return [
-        str(arm_bin),
-        "-p",
-        "--mode",
-        "json",
-        "--no-session",
-        "--model",
-        model,
-        "--",
-        prompt,
-    ]
+    return [str(arm_bin), "-p", "--mode", "json", "--no-session", "--model", model, "--", prompt]  # fmt: skip
 
 
 def _git(wd: Path, *a: str) -> subprocess.CompletedProcess[str]:
@@ -678,21 +620,76 @@ def _kill_pgrp(pid: int) -> None:
 
 
 def _run_in_pgrp(
-    cmd: list[str], cwd: Path, timeout: float, env: dict[str, str] | None = None
-) -> tuple[str, int | None, str]:
-    """Run cmd in its own session/process group; kill the whole group on timeout or cleanup."""
+    cmd: list[str],
+    cwd: Path,
+    timeout: float,
+    env: dict[str, str] | None = None,
+    budget_usd: float | None = None,
+) -> tuple[str, int | None, str, bool]:
+    """Run cmd in its own process group; kill it on timeout, pi budget cap, or cleanup."""
+    if budget_usd is not None and budget_usd <= 0:
+        return "", None, "", True
     proc = subprocess.Popen(
         cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True, errors="replace", start_new_session=True,
+        text=True, errors="replace", bufsize=1, start_new_session=True,
     )  # fmt: skip
     try:
-        try:
-            out, stderr = proc.communicate(timeout=timeout)
-            return out, proc.returncode, stderr
-        except subprocess.TimeoutExpired:
+        if budget_usd is None:
+            try:
+                out, stderr = proc.communicate(timeout=timeout)
+                return out, proc.returncode, stderr, False
+            except subprocess.TimeoutExpired:
+                _kill_pgrp(proc.pid)
+                out, stderr = proc.communicate()
+                return out, None, stderr, False
+        out_lines: list[str] = []
+        err_chunks: list[str] = []
+        timed_out = over_budget = False
+        spent = 0.0
+
+        def _on_timeout() -> None:
+            nonlocal timed_out
+            timed_out = True
             _kill_pgrp(proc.pid)
-            out, stderr = proc.communicate()
-            return out, None, stderr
+
+        assert proc.stdout is not None and proc.stderr is not None
+        err_thread = threading.Thread(
+            target=lambda: (
+                err_chunks.append(proc.stderr.read()) if proc.stderr else None
+            ),
+            daemon=True,
+        )
+        err_thread.start()
+        timer = threading.Timer(timeout, _on_timeout)
+        timer.start()
+        try:
+            for line in proc.stdout:
+                out_lines.append(line)
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if (
+                    isinstance(ev, dict)
+                    and ev.get("type") == "message_end"
+                    and isinstance(msg := ev.get("message"), dict)
+                ):
+                    spent += _pi_msg_cost(msg)
+                    if spent > budget_usd or (
+                        spent >= budget_usd and msg.get("stopReason") != "stop"
+                    ):
+                        over_budget = True
+                        _kill_pgrp(proc.pid)
+                        break
+            proc.wait()
+        finally:
+            timer.cancel()
+            if over_budget or timed_out:
+                _kill_pgrp(proc.pid)
+            proc.wait()
+            err_thread.join()
+        rc = None if (timed_out or over_budget) else proc.returncode
+        return "".join(out_lines), rc, "".join(err_chunks), over_budget
     finally:
         _kill_pgrp(proc.pid)
         if proc.poll() is None:
@@ -712,25 +709,23 @@ def run_case(
 ) -> Run:
     cdir = Path(case["_dir"])
     wd = Path(tempfile.mkdtemp(prefix=f"bench-{case['id']}-"))
-    base = {
-        "security": bool(case.get("security")),
-        "split": case.get("split", "dev"),
-    }
+    base = {"security": bool(case.get("security")), "split": case.get("split", "dev")}
     try:
         if (cdir / "repo").is_dir():
             shutil.copytree(cdir / "repo", wd, dirs_exist_ok=True)
         _git(wd, "init", "-q")
         _git(wd, "add", "-A")
         _git(wd, "commit", "-q", "--allow-empty", "-m", "base")
-        cap = (
-            min(case.get("budget_usd", 1.0), budget_usd)
-            if budget_usd is not None
-            else case.get("budget_usd", 1.0)
-        )
+        cap = float(case.get("budget_usd", 1.0))
+        if budget_usd is not None:
+            cap = min(cap, budget_usd)
         cmd = arm_cmd(kind, arm_bin, model, case["prompt"], cap)
+        run_env = {**os.environ, **env}
+        if kind == "pi":
+            run_env["BENCH_BUDGET_USD"] = f"{cap:.4f}"
         t0 = time.monotonic()
-        out, rc, stderr = _run_in_pgrp(
-            cmd, wd, case.get("timeout_s", 600), {**os.environ, **env}
+        out, rc, stderr, over_budget = _run_in_pgrp(
+            cmd, wd, case.get("timeout_s", 600), run_env, cap if kind == "pi" else None
         )
         wall = round(time.monotonic() - t0, 2)
         stem = f"{suite}-{case['id']}-{rep}"
@@ -755,6 +750,8 @@ def run_case(
             _save(artifacts, f"{stem}.verdict.json", json.dumps(r | why, indent=1))
             return r
 
+        if over_budget:
+            return done(False, "max_budget_usd")
         if rc is None:
             return done(
                 False, ev["error"] if ev["error"] == RATE_LIMIT_ERR else "timeout"
@@ -786,7 +783,7 @@ def run_case(
                 err = err or hidden_err
                 why |= {"check": case["test_cmd"], "hidden_error": hidden_err}
             else:
-                t_out, t_rc, t_err = _run_in_pgrp(
+                t_out, t_rc, t_err, _ = _run_in_pgrp(
                     ["bash", "-c", case["test_cmd"]], wd, TEST_TIMEOUT_S
                 )
                 if t_rc is None:

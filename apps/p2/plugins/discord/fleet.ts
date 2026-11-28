@@ -1,7 +1,7 @@
 // The owner's Discord bots (server, a native of `DiscordStore`): their tokens in `<data>/discord.json` (0600), one
 // connected `Bot` each, their views, and what they all receive in one queue (oldest first) for the store's routine.
 import { randomBytes } from "node:crypto";
-import { chmod, rename, writeFile } from "node:fs/promises";
+import { chmod, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { optionalText } from "@p2/app/v1/node";
 import { Bot, type BotEvent } from "./bot.ts";
@@ -23,6 +23,8 @@ export class Fleet {
 	readonly #listeners = new Set<() => void>();
 	readonly #queue: Received[] = [];
 	readonly #waiters = new Set<() => void>();
+	/** Writes run one at a time, each serializing the full bots file as it stands then. */
+	#saving: Promise<void> = Promise.resolve();
 
 	private constructor(path: string, file: BotsFile) {
 		this.#path = path;
@@ -163,11 +165,23 @@ export class Fleet {
 		return bot;
 	}
 
-	async #save(): Promise<void> {
-		const temporary = `${this.#path}.${process.pid}.tmp`;
-		await writeFile(temporary, `${JSON.stringify(this.#file, null, "\t")}\n`, { mode: 0o600 });
-		await chmod(temporary, 0o600);
-		await rename(temporary, this.#path);
+	#save(): Promise<void> {
+		const write = async () => {
+			const temporary = `${this.#path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+			try {
+				await writeFile(temporary, `${JSON.stringify(this.#file, null, "\t")}\n`, { mode: 0o600 });
+				await chmod(temporary, 0o600);
+				await rename(temporary, this.#path);
+			} catch (error) {
+				// Best-effort cleanup of an uncommitted temporary file before propagating the write error.
+				await unlink(temporary).catch(() => {});
+				throw error;
+			}
+		};
+		const saving = this.#saving.then(write, write);
+		// Keep the queue alive for subsequent saves even if one write failed.
+		this.#saving = saving.catch(() => {});
+		return saving;
 	}
 }
 

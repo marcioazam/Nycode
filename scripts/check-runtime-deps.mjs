@@ -5,15 +5,23 @@ import { isBuiltin } from "node:module";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { SyntaxKind } from "typescript/unstable/ast";
 import {
+	isAsExpression,
+	isBinaryExpression,
 	isCallExpression,
 	isExportDeclaration,
 	isIdentifier,
 	isImportDeclaration,
 	isNamedExports,
 	isNamedImports,
+	isNamespaceImport,
+	isNonNullExpression,
 	isNoSubstitutionTemplateLiteral,
+	isObjectBindingPattern,
+	isParenthesizedExpression,
 	isPropertyAccessExpression,
+	isSatisfiesExpression,
 	isStringLiteral,
+	isVariableDeclaration,
 } from "typescript/unstable/ast/is";
 import { API } from "typescript/unstable/sync";
 import { getPublicWorkspacePackages } from "./release-packages.mjs";
@@ -23,6 +31,20 @@ const fallbackConfigName = "tsconfig.runtime-deps-fallback.json";
 const fallbackConfig = JSON.stringify({ include: ["src/**/*"] });
 const failures = [];
 
+function unwrapExpression(node) {
+	let current = node;
+	while (
+		current &&
+		(isParenthesizedExpression(current) ||
+			isAsExpression(current) ||
+			isSatisfiesExpression(current) ||
+			isNonNullExpression(current))
+	) {
+		current = current.expression;
+	}
+	return current;
+}
+
 function checkSource(source, manifest) {
 	const file = source.fileName;
 	const declared = new Set([
@@ -31,6 +53,75 @@ function checkSource(source, manifest) {
 		...Object.keys(manifest.optionalDependencies ?? {}),
 		...Object.keys(manifest.peerDependencies ?? {}),
 	]);
+	const moduleNamespaces = new Set();
+	const createRequireFns = new Set();
+	const requireFns = new Set(["require"]);
+
+	function isCreateRequireCallee(node) {
+		const expr = unwrapExpression(node);
+		if (!expr) return false;
+		if (isIdentifier(expr)) return createRequireFns.has(expr.text);
+		if (isPropertyAccessExpression(expr) && expr.name.text === "createRequire") {
+			const target = unwrapExpression(expr.expression);
+			return Boolean(target && isIdentifier(target) && moduleNamespaces.has(target.text));
+		}
+		return false;
+	}
+
+	function isRequireExpr(node) {
+		const expr = unwrapExpression(node);
+		if (!expr) return false;
+		if (isIdentifier(expr)) return requireFns.has(expr.text);
+		return isCallExpression(expr) && isCreateRequireCallee(expr.expression);
+	}
+
+	function recordModuleImport(node) {
+		const clause = node.importClause;
+		if (!clause || clause.phaseModifier === SyntaxKind.TypeKeyword) return;
+		if (!isStringLiteral(node.moduleSpecifier)) return;
+		if (node.moduleSpecifier.text !== "node:module" && node.moduleSpecifier.text !== "module") return;
+		if (clause.name) moduleNamespaces.add(clause.name.text);
+		const bindings = clause.namedBindings;
+		if (!bindings) return;
+		if (isNamespaceImport(bindings)) {
+			moduleNamespaces.add(bindings.name.text);
+		} else if (isNamedImports(bindings)) {
+			for (const element of bindings.elements) {
+				if (element.isTypeOnly) continue;
+				const imported = element.propertyName ?? element.name;
+				if (imported.text === "createRequire") createRequireFns.add(element.name.text);
+			}
+		}
+	}
+
+	function collectBindings(node) {
+		if (isImportDeclaration(node)) {
+			recordModuleImport(node);
+		} else if (isVariableDeclaration(node) && node.initializer) {
+			if (isIdentifier(node.name)) {
+				if (isCreateRequireCallee(node.initializer)) createRequireFns.add(node.name.text);
+				else if (isRequireExpr(node.initializer)) requireFns.add(node.name.text);
+			} else if (isObjectBindingPattern(node.name)) {
+				const init = unwrapExpression(node.initializer);
+				if (init && isIdentifier(init) && moduleNamespaces.has(init.text)) {
+					for (const element of node.name.elements) {
+						const prop = element.propertyName ?? element.name;
+						if (isIdentifier(prop) && prop.text === "createRequire" && isIdentifier(element.name)) {
+							createRequireFns.add(element.name.text);
+						}
+					}
+				}
+			}
+		} else if (
+			isBinaryExpression(node) &&
+			node.operatorToken.kind === SyntaxKind.EqualsToken &&
+			isIdentifier(node.left)
+		) {
+			if (isCreateRequireCallee(node.right)) createRequireFns.add(node.left.text);
+			else if (isRequireExpr(node.right)) requireFns.add(node.left.text);
+		}
+		node.forEachChild(collectBindings);
+	}
 
 	function checkSpecifier(node) {
 		if (!node || !(isStringLiteral(node) || isNoSubstitutionTemplateLiteral(node))) return;
@@ -75,16 +166,22 @@ function checkSource(source, manifest) {
 			) {
 				checkSpecifier(node.moduleSpecifier);
 			}
-		} else if (
-			isCallExpression(node) &&
-			(node.expression.kind === SyntaxKind.ImportKeyword ||
-				(isIdentifier(node.expression) && node.expression.text === "require") ||
-				(isPropertyAccessExpression(node.expression) && node.expression.getText(source) === "require.resolve"))
-		) {
-			checkSpecifier(node.arguments[0]);
+		} else if (isCallExpression(node)) {
+			const callee = unwrapExpression(node.expression);
+			if (
+				callee &&
+				(callee.kind === SyntaxKind.ImportKeyword ||
+					isRequireExpr(callee) ||
+					(isPropertyAccessExpression(callee) &&
+						callee.name.text === "resolve" &&
+						isRequireExpr(callee.expression)))
+			) {
+				checkSpecifier(node.arguments[0]);
+			}
 		}
 		node.forEachChild(visit);
 	}
+	collectBindings(source);
 	visit(source);
 }
 
