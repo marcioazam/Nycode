@@ -3,13 +3,30 @@
 // every path (a full read, `HEAD`, a 416, a wrap replacing the response, a disconnect).
 
 import { readdirSync, readlinkSync } from "node:fs";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../../src/context/index.ts";
+import type { Ctx } from "../../../src/host/index.ts";
 import { fileResponse, HttpFailure } from "../../../src/node/http/index.ts";
 import { contributing, send, served } from "./support.ts";
+
+function readCtx(signal: AbortSignal): Ctx {
+	const base = withAbortSignal(signal, context);
+	const ctx: Ctx = {
+		...base,
+		abortSignal: base.abortSignal,
+		principal: undefined,
+		incarnation: "test",
+		get: async () => {
+			throw new Error("unused in fileResponse.read test");
+		},
+		trace: async (_name, _attrs, fn) => fn(ctx),
+	};
+	return ctx;
+}
 
 const dirs: string[] = [];
 
@@ -74,6 +91,108 @@ describe("fileResponse", () => {
 			expect((refused as HttpFailure).status).toBe(403);
 		}
 		await expect(fileResponse(join(root, "link.txt"))).resolves.toMatchObject({ size: 3 });
+	});
+
+	it("refuses a leaf or intermediate directory swapped to an outside symlink before read (s04-001)", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "chord-http-race-"));
+		dirs.push(dir);
+		const root = join(dir, "pub");
+		const sub = join(root, "sub");
+		const outside = join(dir, "outside");
+		await mkdir(sub, { recursive: true });
+		await mkdir(outside, { recursive: true });
+		const target = join(root, "a.txt");
+		const nested = join(sub, "b.txt");
+		const outsideFile = join(outside, "b.txt");
+		await writeFile(target, "inside");
+		await writeFile(nested, "inside");
+		await writeFile(outsideFile, "OUTSID");
+		await symlink(target, join(root, "alias.txt"));
+
+		// Positive control: an internal symlink inside root still reads inside bytes.
+		const okController = new AbortController();
+		const okResponse = await fileResponse(join(root, "alias.txt"), { root });
+		expect(okResponse.kind).toBe("bytes");
+		if (okResponse.kind === "bytes") {
+			const bytes = await okResponse.read(0, 6, readCtx(okController.signal));
+			expect(Buffer.from(bytes).toString("utf8")).toBe("inside");
+		}
+		okController.abort();
+
+		// Case 1: leaf replaced by a symlink to an outside file between fileResponse() and read().
+		const leafResponse = await fileResponse(target, { root });
+		await unlink(target);
+		await symlink(outsideFile, target);
+		const leafController = new AbortController();
+		expect(leafResponse.kind).toBe("bytes");
+		if (leafResponse.kind === "bytes") {
+			const refused = await leafResponse.read(0, 6, readCtx(leafController.signal)).catch((error: unknown) => error);
+			expect(refused).toBeInstanceOf(HttpFailure);
+			expect((refused as HttpFailure).status).toBe(403);
+		}
+		leafController.abort();
+
+		// Case 2: intermediate directory replaced by a symlink to an outside directory before read().
+		const dirResponse = await fileResponse(nested, { root });
+		await rename(sub, join(root, "sub-real"));
+		await symlink(outside, sub);
+		const dirController = new AbortController();
+		expect(dirResponse.kind).toBe("bytes");
+		if (dirResponse.kind === "bytes") {
+			const refused = await dirResponse.read(0, 6, readCtx(dirController.signal)).catch((error: unknown) => error);
+			expect(refused).toBeInstanceOf(HttpFailure);
+			expect((refused as HttpFailure).status).toBe(403);
+		}
+		dirController.abort();
+	});
+
+	it("never exposes outside bytes under concurrent intermediate-directory swaps (s04-001)", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "chord-http-race-loop-"));
+		dirs.push(dir);
+		const root = join(dir, "pub");
+		const realSub = join(root, "real-sub");
+		const outside = join(dir, "outside");
+		const slot = join(root, "sub");
+		const candidate = join(slot, "data.txt");
+		await mkdir(realSub, { recursive: true });
+		await mkdir(outside, { recursive: true });
+		await writeFile(join(realSub, "data.txt"), "inside");
+		await writeFile(join(outside, "data.txt"), "OUTSID");
+		await symlink(realSub, slot);
+
+		let running = true;
+		const swapper = (async () => {
+			let toOutside = true;
+			while (running) {
+				const staging = join(root, `.swap-${toOutside ? "out" : "in"}`);
+				await rm(staging, { force: true });
+				await symlink(toOutside ? outside : realSub, staging);
+				await rename(staging, slot);
+				toOutside = !toOutside;
+			}
+		})();
+
+		try {
+			const reads = Array.from({ length: 40 }, async () => {
+				const controller = new AbortController();
+				try {
+					const response = await fileResponse(candidate, { root });
+					if (response.kind !== "bytes") return;
+					const bytes = await response.read(0, 6, readCtx(controller.signal));
+					expect(Buffer.from(bytes).toString("utf8")).toBe("inside");
+				} catch (error) {
+					if (!(error instanceof HttpFailure) || (error.status !== 403 && error.status !== 404)) {
+						throw error;
+					}
+				} finally {
+					controller.abort();
+				}
+			});
+			await Promise.all(reads);
+		} finally {
+			running = false;
+			await swapper;
+		}
 	});
 
 	it("types by extension: text, images, audio, video; never HTML or SVG unless named", async () => {

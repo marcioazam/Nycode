@@ -61,7 +61,15 @@ import { ARCHIVE_FORMAT, type ArchiveManifest, exists, packData, unpackStaging }
 import { addressParam, HostData } from "./data.ts";
 import { type FilesCaps, filesFacet } from "./files.ts";
 import { appInfoFacet } from "./info.ts";
-import { type AppLayout, createLayout, defaultDataDir, openDataDir, privateStore, workerDirectory } from "./layout.ts";
+import {
+	type AppLayout,
+	createLayout,
+	defaultDataDir,
+	openDataDir,
+	privateStore,
+	workerBaseDirectory,
+	workerDirectory,
+} from "./layout.ts";
 import { OWNER_PATH, OwnerLink, ownerFacet, ownerTokenFile } from "./owner.ts";
 import { Pairings, pairingFacet } from "./pairing.ts";
 import { secretFile } from "./secrets.ts";
@@ -615,7 +623,7 @@ function workersOf<P extends Principal>(
 			entry: kind.entry,
 			...(kind.execArgv === undefined ? {} : { execArgv: kind.execArgv }),
 			...(kind.env === undefined ? {} : { env: kind.env }),
-			baseDir: join(layout.workerBases, kind.kind.kind),
+			baseDir: workerBaseDirectory(layout.workerBases, kind.kind.kind),
 			compileCache: layout.compileCache,
 			// The server's: a worker's exit is published after the commits its calls queued there.
 			store,

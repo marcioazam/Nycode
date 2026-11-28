@@ -845,6 +845,14 @@ describe("discord ingress (fake provider)", () => {
 	let cdnUrl: string;
 	before(async () => {
 		cdn = createServer((request, response) => {
+			if (request.url === "/exact-limit.bin" || request.url === "/over-limit.bin") {
+				response.writeHead(200, { "content-type": "application/octet-stream" });
+				const chunk = Buffer.alloc(1024 * 1024, 0x61);
+				for (let i = 0; i < 25; i++) response.write(chunk);
+				if (request.url === "/over-limit.bin") response.write(Buffer.from([0x62]));
+				response.end();
+				return;
+			}
 			response.writeHead(200, { "content-type": "text/plain" });
 			response.end(`file at ${request.url}`);
 		});
@@ -891,6 +899,81 @@ describe("discord ingress (fake provider)", () => {
 				(part) => part.type === "text" && /<file name=\[File #1\] path="[^"]+notes\.txt" \/>/.test(part.text),
 			),
 		);
+	});
+
+	it("rejects an attachment whose body exceeds 25 MiB in the final partial chunk, and accepts exact 25 MiB", async () => {
+		const limit = 25 * 1024 * 1024;
+		const ingress = fixture.server.host.hold(DiscordIngress, { session }, BACKGROUND_CONTEXT);
+		const chat = await holdIn(fixture.browser(), Chat, { session, conversation: 1 }, "participant");
+
+		const over = await ingress.deliver(
+			{
+				requestId: "discord:501",
+				author: { id: "u1", name: "Ada" },
+				text: "over-limit attachment",
+				context: { channel: "general", guild: "Guild", messages: 1 },
+				files: [
+					{
+						url: `${cdnUrl}/over-limit.bin`,
+						name: "over-limit.bin",
+						size: limit,
+						key: "discord:501:0",
+						ref: "501",
+					},
+				],
+				lock: NO_LOCK,
+			},
+			BACKGROUND_CONTEXT,
+		);
+		assert.equal((await ended(ingress, over.submissionId)).state, "answered");
+		const overView = await until(chat.view, (value) =>
+			(value?.entries ?? []).some(
+				(entry) =>
+					entry.kind === DISCORD_BATCH && (entry.data as { text?: string })?.text === "over-limit attachment",
+			),
+		);
+		const overEntry = overView?.entries.find(
+			(entry) => entry.kind === DISCORD_BATCH && (entry.data as { text?: string })?.text === "over-limit attachment",
+		);
+		assert.deepEqual(
+			(overEntry?.data as { attachments: { id: string }[] }).attachments,
+			[],
+			"25 MiB + 1 byte body must be cancelled and not attached",
+		);
+
+		const exact = await ingress.deliver(
+			{
+				requestId: "discord:502",
+				author: { id: "u1", name: "Ada" },
+				text: "exact-limit attachment",
+				context: { channel: "general", guild: "Guild", messages: 1 },
+				files: [
+					{
+						url: `${cdnUrl}/exact-limit.bin`,
+						name: "exact-limit.bin",
+						size: limit,
+						key: "discord:502:0",
+						ref: "502",
+					},
+				],
+				lock: NO_LOCK,
+			},
+			BACKGROUND_CONTEXT,
+		);
+		assert.equal((await ended(ingress, exact.submissionId)).state, "answered");
+		const exactView = await until(chat.view, (value) =>
+			(value?.entries ?? []).some(
+				(entry) =>
+					entry.kind === DISCORD_BATCH && (entry.data as { text?: string })?.text === "exact-limit attachment",
+			),
+		);
+		const exactEntry = exactView?.entries.find(
+			(entry) =>
+				entry.kind === DISCORD_BATCH && (entry.data as { text?: string })?.text === "exact-limit attachment",
+		);
+		assert.deepEqual((exactEntry?.data as { attachments: { id: string; name: string }[] }).attachments, [
+			{ id: "discord:502:0", name: "exact-limit.bin" },
+		]);
 	});
 
 	it("a turn's answer lists the files its conversation offered during it, readable through the ingress", async () => {

@@ -7,6 +7,7 @@ import { after, before, describe, it } from "node:test";
 import type { ConversationView } from "@nycode/durable";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { Chat } from "../../plugins/chat/contract.ts";
+import { PromptResources } from "../../plugins/prompt/contract.ts";
 import { SessionLock, Sessions } from "../../plugins/sessions/contract.ts";
 import type { RefIn } from "../../src/runtime/chord.ts";
 import { type Fixture, holdIn, startFixture, until } from "./helpers.ts";
@@ -43,6 +44,15 @@ describe("prompt resources (fake provider)", () => {
 			join(fixture.dataDir, "skills", "deploy", "SKILL.md"),
 			"---\nname: deploy\ndescription: Deploys the app.\n---\nRun the deploy script.",
 		);
+		await mkdir(join(fixture.workspace, ".nycode", "skills", "lint"), { recursive: true });
+		await writeFile(
+			join(fixture.workspace, ".nycode", "skills", "lint", "SKILL.md"),
+			"---\nname: lint\ndescription: Lints the project.\n---\nRun the project linter.",
+		);
+		await mkdir(join(fixture.dataDir, "prompts"), { recursive: true });
+		await writeFile(join(fixture.dataDir, "prompts", "global-tpl.md"), "Global template body: $1");
+		await mkdir(join(fixture.workspace, ".nycode", "prompts"), { recursive: true });
+		await writeFile(join(fixture.workspace, ".nycode", "prompts", "project-tpl.md"), "Project template body: $1");
 		const owner = fixture.browser();
 		session = (
 			await (await holdIn(owner, Sessions, {}, "owner")).create({ cwd: fixture.workspace }, BACKGROUND_CONTEXT)
@@ -86,5 +96,70 @@ describe("prompt resources (fake provider)", () => {
 		assert.match(prompt["agents-md"] ?? "", /Project rule/);
 		assert.doesNotMatch(prompt.skills ?? "", /deploy/);
 		await locks.set({ session, lock: null }, BACKGROUND_CONTEXT);
+	});
+
+	it("hides and refuses to expand global skills and templates in a locked session with instructions:false", async () => {
+		const owner = fixture.browser();
+		const locks = await holdIn(owner, SessionLock, {}, "owner");
+		const resources = await holdIn(owner, PromptResources, { session, conversation: 1 }, "participant");
+		try {
+			await until(
+				resources.templates,
+				(items) =>
+					items.some((item) => item.name === "global-tpl") && items.some((item) => item.name === "project-tpl"),
+			);
+			await until(
+				resources.skills,
+				(items) => items.some((item) => item.name === "deploy") && items.some((item) => item.name === "lint"),
+			);
+			assert.equal(
+				(await resources.expand({ text: "/global-tpl hi" }, BACKGROUND_CONTEXT)).text,
+				"Global template body: hi",
+			);
+
+			await locks.set(
+				{ session, lock: { mcp: [], projectMcp: false, instructions: false, capabilities: [] } },
+				BACKGROUND_CONTEXT,
+			);
+			const lockedTemplates = await until(
+				resources.templates,
+				(items) => !items.some((item) => item.name === "global-tpl"),
+			);
+			assert.deepEqual(
+				lockedTemplates.map((item) => item.name),
+				["project-tpl"],
+			);
+			const lockedSkills = await until(resources.skills, (items) => !items.some((item) => item.name === "deploy"));
+			assert.deepEqual(
+				lockedSkills.map((item) => item.name),
+				["lint"],
+			);
+
+			assert.deepEqual(await resources.expand({ text: "/global-tpl secret" }, BACKGROUND_CONTEXT), {
+				text: "/global-tpl secret",
+			});
+			assert.deepEqual(await resources.expand({ text: "/skill:deploy" }, BACKGROUND_CONTEXT), {
+				text: "/skill:deploy",
+			});
+			assert.equal(
+				(await resources.expand({ text: "/project-tpl ok" }, BACKGROUND_CONTEXT)).text,
+				"Project template body: ok",
+			);
+			const lintExpanded = await resources.expand({ text: "/skill:lint" }, BACKGROUND_CONTEXT);
+			assert.deepEqual(lintExpanded.skill, { name: "lint" });
+			assert.match(lintExpanded.text, /Run the project linter\./);
+
+			await locks.set(
+				{ session, lock: { mcp: [], projectMcp: false, instructions: true, capabilities: [] } },
+				BACKGROUND_CONTEXT,
+			);
+			await until(resources.templates, (items) => items.some((item) => item.name === "global-tpl"));
+			assert.equal(
+				(await resources.expand({ text: "/global-tpl back" }, BACKGROUND_CONTEXT)).text,
+				"Global template body: back",
+			);
+		} finally {
+			await locks.set({ session, lock: null }, BACKGROUND_CONTEXT);
+		}
 	});
 });

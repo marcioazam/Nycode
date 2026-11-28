@@ -4,16 +4,22 @@
 // reports errors (which ride with the next message, once) and runs the agent's code; a reader looks but changes nothing;
 // the session's data export carries the artifacts and its delete removes them.
 import assert from "node:assert/strict";
-import { after, before, describe, it } from "node:test";
+import { after, before, describe, it, test } from "node:test";
 import type { ToolResultMessage, UserMessage } from "@nycode/ai";
+import { openStore, sqliteBackend } from "@nycode/chord";
+import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
 import type { ConversationView } from "@nycode/durable";
-import { BACKGROUND_CONTEXT, Session } from "@p2/app/v1";
+import { obj, str } from "@nycode/schema";
+import { BACKGROUND_CONTEXT, local, method, Server, Session, serveKeyed, withAbortSignal } from "@p2/app/v1";
 import { ArtifactPage, Artifacts } from "../../plugins/artifacts/contract.ts";
+import artifactsServer from "../../plugins/artifacts/server.ts";
+import { ArtifactStore } from "../../plugins/artifacts/store.ts";
 import { Chat } from "../../plugins/chat/contract.ts";
-import { Sessions } from "../../plugins/sessions/contract.ts";
+import { SessionCopied, Sessions } from "../../plugins/sessions/contract.ts";
 import { Sharing } from "../../plugins/sharing/contract.ts";
 import { Views } from "../../plugins/views/contract.ts";
-import type { Host, RefIn } from "../../src/runtime/chord.ts";
+import { createHost, defineFacet, type Host, type RefIn } from "../../src/runtime/chord.ts";
+import { HOST } from "../../src/runtime/principals.ts";
 import { type Fixture, holdIn, http, startFixture, until } from "./helpers.ts";
 
 const PAGE = "<!doctype html><html><head><title>Glyph</title></head><body><p id=p>glyph one</p></body></html>";
@@ -299,4 +305,66 @@ describe("artifacts (fake provider)", () => {
 		await host.deleteHostData(Session({ id: session }), BACKGROUND_CONTEXT);
 		await until(artifacts.artifacts, (value) => value?.length === 0);
 	});
+});
+
+test("SessionCopied artifacts contributor propagates store.copy failures instead of swallowing them", async (t) => {
+	const store = await openStore(sqliteBackend(await openNodeSqliteDatabase(":memory:")), BACKGROUND_CONTEXT);
+	const errors: unknown[] = [];
+	const host = createHost({ address: Server(), principal: HOST, store, onError: (error) => errors.push(error) });
+	const Probe = local("p2.test-artifacts-copied-probe", {
+		version: 1,
+		params: {},
+		members: {
+			run: method(obj({ from: str(), to: str() })),
+		},
+	});
+	const report = await host.load(
+		[
+			{
+				name: "p2.test-registries",
+				facet: defineFacet((h) => {
+					serveKeyed(h, SessionCopied);
+					h.serve(Probe, (_params, self) => {
+						const reg = self.registry(SessionCopied);
+						return {
+							run: async ({ from, to }, ctx) => {
+								const copied = await until(reg, (map) => map.has("artifacts"), 2000);
+								const take = copied.get("artifacts");
+								assert.ok(take, "artifacts SessionCopied contributor is registered");
+								await take(from, to, ctx);
+								return null;
+							},
+						};
+					});
+				}),
+			},
+			{ name: "p2.artifacts", facet: artifactsServer },
+		],
+		BACKGROUND_CONTEXT,
+	);
+	assert.deepEqual(report.failed, []);
+	const bounded = withAbortSignal(AbortSignal.timeout(2000), BACKGROUND_CONTEXT);
+	const ArtifactsCopied = local("p2.artifacts-copied", { version: 1, params: {}, members: {} });
+	const copiedRef = await host.get(ArtifactsCopied, {}, bounded);
+	const probe = await host.get(Probe, {}, bounded);
+	t.after(async () => {
+		probe.release();
+		copiedRef.release();
+		await host.close(BACKGROUND_CONTEXT);
+		await store.close(BACKGROUND_CONTEXT);
+	});
+
+	const originalCopy = ArtifactStore.prototype.copy;
+	ArtifactStore.prototype.copy = async () => {
+		throw new Error("artifact store copy failed");
+	};
+	try {
+		await assert.rejects(
+			probe.run({ from: "src-session", to: "dst-session" }, bounded),
+			/artifact store copy failed/,
+		);
+	} finally {
+		ArtifactStore.prototype.copy = originalCopy;
+	}
+	assert.deepEqual(errors, []);
 });

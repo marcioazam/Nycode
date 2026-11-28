@@ -328,6 +328,29 @@ function termuxWarnings(probe: Probe): string[] {
 	return warnings;
 }
 
+function hasControlCharacter(value: string): boolean {
+	for (let i = 0; i < value.length; i++) {
+		const code = value.charCodeAt(i);
+		if (code <= 0x1f || code === 0x7f) return true;
+	}
+	return false;
+}
+
+/** Validate that a remote home directory is non-empty, has no control characters, and is absolute in remote syntax. */
+function validateRemoteHome(platform: RemotePlatform["platform"], home: string): string {
+	if (home === "" || hasControlCharacter(home)) {
+		throw new Error(`Invalid remote home directory for ${platform}: ${JSON.stringify(home)}`);
+	}
+	const isAbsolute =
+		platform === "windows"
+			? /^[A-Za-z]:[\\/]/.test(home) || /^\\\\[^\\/]+\\[^\\/]+/.test(home)
+			: home.startsWith("/");
+	if (!isAbsolute) {
+		throw new Error(`Remote home directory for ${platform} must be an absolute path: ${JSON.stringify(home)}`);
+	}
+	return home;
+}
+
 /** Which system the target runs: `uname` through the login shell, or PowerShell on Windows. */
 export async function detectPlatform(target: SshTarget): Promise<RemotePlatform> {
 	let probe: Probe;
@@ -343,14 +366,19 @@ export async function detectPlatform(target: SshTarget): Promise<RemotePlatform>
 	const arch = normalizeArch(probe.machine);
 	const { system, os, home } = probe;
 	if (system === "Windows") {
+		validateRemoteHome("windows", home);
 		// cmd.exe expands %OS%; PowerShell prints it as is.
 		const shell = (await runSsh(target, "echo %OS%")).includes("Windows_NT") ? "cmd" : "powershell";
 		return { platform: "windows", arch, home, shell, warnings: [] };
 	}
-	if (system === "Darwin") return { platform: "darwin", arch, home, warnings: [] };
+	if (system === "Darwin") {
+		validateRemoteHome("darwin", home);
+		return { platform: "darwin", arch, home, warnings: [] };
+	}
 	if (system === "Linux") {
-		const android = os === "Android";
-		return { platform: android ? "android" : "linux", arch, home, warnings: android ? termuxWarnings(probe) : [] };
+		const platform = os === "Android" ? "android" : "linux";
+		validateRemoteHome(platform, home);
+		return { platform, arch, home, warnings: platform === "android" ? termuxWarnings(probe) : [] };
 	}
 	throw new Error(`Unsupported remote system: ${system}`);
 }
@@ -380,10 +408,11 @@ function quotePowerShell(text: string): string {
 
 /** Where a daemon with this content lives on the remote machine: named by its SHA-256, so versions never collide. */
 function daemonPath(remote: RemotePlatform, sha256: string): string {
+	const home = validateRemoteHome(remote.platform, remote.home);
 	const name = `nycode-env-${sha256.slice(0, 32)}`;
 	return remote.platform === "windows"
-		? `${remote.home}\\.nycode\\mobile\\tools\\${name}.exe`
-		: `${remote.home}/.nycode/mobile/tools/${name}`;
+		? `${home}\\.nycode\\mobile\\tools\\${name}.exe`
+		: `${home}/.nycode/mobile/tools/${name}`;
 }
 
 const POSIX_HASH = `hash() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1; elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 "$1" | sed 's/.*= //'; else echo none; fi; }`;
@@ -410,6 +439,7 @@ export async function deployDaemon(
 	remote: RemotePlatform,
 	binary = packagedDaemon(remote),
 ): Promise<string> {
+	validateRemoteHome(remote.platform, remote.home);
 	if (!existsSync(binary)) throw new Error(`No nycode-env daemon for ${remote.platform}-${remote.arch} at ${binary}`);
 	const bytes = await readFile(binary);
 	const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -477,9 +507,13 @@ export interface SshConnectOptions extends SshTarget {
 /** The remote command that starts the daemon at `file`, before the `serve` arguments. */
 function launchCommand(remote: RemotePlatform, file: string, loginShell: boolean): string {
 	if (remote.platform === "windows") {
-		// PowerShell runs a quoted path only with the call operator; cmd.exe keeps one pair of quotes around a program.
+		// PowerShell runs a quoted path only with the call operator.
 		if (remote.shell === "powershell") return `& ${quotePowerShell(file)}`;
-		return file.includes(" ") ? `"${file}"` : file;
+		// cmd.exe /c strips outer quotes when metacharacters like `&` appear inside them and expands `%VAR%` even
+		// inside double quotes. Launch through PowerShell with the path base64-encoded so cmd.exe never sees any
+		// path characters while PowerShell still forwards the trailing `serve --token ...` arguments.
+		const encoded = Buffer.from(file, "utf8").toString("base64");
+		return `powershell -NoProfile -NonInteractive -Command "& ([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}')))"`;
 	}
 	// `$0` is the daemon, `"$@"` its arguments; `$SHELL` is the login shell's own name for itself.
 	if (loginShell) return `exec "$SHELL" -lc 'exec "$0" "$@"' ${quotePosix(file)}`;

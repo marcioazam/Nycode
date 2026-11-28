@@ -39,6 +39,7 @@ import {
 	resolveGoogleThinkingLevel,
 	retainThoughtSignature,
 	retryGoogleRequest,
+	shouldStartNewGoogleTextBlock,
 	supportsGoogleStrictToolSampling,
 	toGoogleSdkThinkingLevel,
 	toGoogleThinkingLevel,
@@ -114,8 +115,7 @@ export const stream: StreamFunction<"google-generative-ai", GoogleOptions> = (
 							const isThinking = isThinkingPart(part);
 							if (
 								!currentBlock ||
-								(isThinking && currentBlock.type !== "thinking") ||
-								(!isThinking && currentBlock.type !== "text")
+								shouldStartNewGoogleTextBlock(currentBlock, isThinking, part.thoughtSignature)
 							) {
 								if (currentBlock) {
 									if (currentBlock.type === "text") {

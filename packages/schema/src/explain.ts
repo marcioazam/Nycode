@@ -28,6 +28,8 @@ export class Explainer {
 	 * to pick the one to blame, and every branch would explain the same children again, exponentially in the depth.
 	 */
 	private memo: Map<object, Map<object, { path: string; errors: ValidationError[] }>> | undefined = undefined;
+	/** Stripped schema copies for `unevaluated*` checks, cached per node so `Compiler.annotatingCache` reuses them. */
+	private readonly strippedUnevaluated = new WeakMap<SchemaObject, SchemaObject>();
 
 	constructor(compiler: Compiler, schema: unknown) {
 		this.c = compiler;
@@ -339,8 +341,14 @@ export class Explainer {
 	}
 
 	private walkUnevaluated(node: SchemaObject, b: string, v: unknown, path: string, out: ValidationError[]): void {
-		// `b` already applies the node's `$id`; the copy must not apply it again.
-		const { unevaluatedProperties, unevaluatedItems, $id: _id, ...rest } = node;
+		let rest = this.strippedUnevaluated.get(node);
+		if (rest === undefined) {
+			// `b` already applies the node's `$id`; the copy must not apply it again.
+			const { unevaluatedProperties: _props, unevaluatedItems: _items, $id: _id, ...copy } = node;
+			rest = copy;
+			this.strippedUnevaluated.set(node, rest);
+		}
+		const { unevaluatedProperties, unevaluatedItems } = node;
 		const a = newAnnotations();
 		this.c.annotating(rest, b)(v, a);
 		if (isObject(v) && unevaluatedProperties !== undefined && !a.allProps) {

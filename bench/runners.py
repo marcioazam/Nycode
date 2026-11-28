@@ -12,6 +12,7 @@ import os
 import random
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import threading
@@ -666,6 +667,38 @@ def _replace_hidden(src: Path, dst: Path) -> None:
         raise OSError(f"unexpected entries in {dst}")
 
 
+TEST_TIMEOUT_S = 600
+
+
+def _kill_pgrp(pid: int) -> None:
+    try:
+        os.killpg(pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+
+def _run_in_pgrp(
+    cmd: list[str], cwd: Path, timeout: float, env: dict[str, str] | None = None
+) -> tuple[str, int | None, str]:
+    """Run cmd in its own session/process group; kill the whole group on timeout or cleanup."""
+    proc = subprocess.Popen(
+        cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, errors="replace", start_new_session=True,
+    )  # fmt: skip
+    try:
+        try:
+            out, stderr = proc.communicate(timeout=timeout)
+            return out, proc.returncode, stderr
+        except subprocess.TimeoutExpired:
+            _kill_pgrp(proc.pid)
+            out, stderr = proc.communicate()
+            return out, None, stderr
+    finally:
+        _kill_pgrp(proc.pid)
+        if proc.poll() is None:
+            proc.wait()
+
+
 def run_case(
     case: dict[str, Any],
     suite: str,
@@ -696,18 +729,9 @@ def run_case(
         )
         cmd = arm_cmd(kind, arm_bin, model, case["prompt"], cap)
         t0 = time.monotonic()
-        try:
-            p = subprocess.run(
-                cmd, cwd=wd, env={**os.environ, **env}, capture_output=True, text=True,
-                timeout=case.get("timeout_s", 600), check=False)  # fmt: skip
-            out, rc, stderr = p.stdout, p.returncode, p.stderr
-        except subprocess.TimeoutExpired as e:
-            raw = e.stdout or b""
-            out, rc, stderr = (
-                (raw if isinstance(raw, str) else raw.decode(errors="replace")),
-                None,
-                "",
-            )
+        out, rc, stderr = _run_in_pgrp(
+            cmd, wd, case.get("timeout_s", 600), {**os.environ, **env}
+        )
         wall = round(time.monotonic() - t0, 2)
         stem = f"{suite}-{case['id']}-{rep}"
         _save(artifacts, f"{stem}.agent.out", out)
@@ -762,14 +786,15 @@ def run_case(
                 err = err or hidden_err
                 why |= {"check": case["test_cmd"], "hidden_error": hidden_err}
             else:
-                try:
-                    t = subprocess.run(
-                        ["bash", "-c", case["test_cmd"]], cwd=wd, capture_output=True, text=True, timeout=600, check=False)  # fmt: skip
-                    passed = t.returncode == 0
-                    _save(artifacts, f"{stem}.test.out", t.stdout + t.stderr)
-                    why |= {"check": case["test_cmd"], "test_exit": t.returncode}
-                except subprocess.TimeoutExpired:
+                t_out, t_rc, t_err = _run_in_pgrp(
+                    ["bash", "-c", case["test_cmd"]], wd, TEST_TIMEOUT_S
+                )
+                if t_rc is None:
                     err = err or "test timeout"
+                else:
+                    passed = t_rc == 0
+                    _save(artifacts, f"{stem}.test.out", t_out + t_err)
+                    why |= {"check": case["test_cmd"], "test_exit": t_rc}
         return done(passed, err)
     finally:
         shutil.rmtree(wd, ignore_errors=True)

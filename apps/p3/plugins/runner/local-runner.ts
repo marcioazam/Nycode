@@ -15,6 +15,7 @@ type WorkerQueue = { tail: Promise<unknown>; worker: WorkerProcess | undefined; 
 export class LocalRunner implements WorkerRunner {
 	readonly #runtime: () => ServerRuntime;
 	readonly #workers = new Map<string, WorkerQueue>();
+	#closed = false;
 
 	constructor(runtime: () => ServerRuntime) {
 		this.#runtime = runtime;
@@ -22,11 +23,16 @@ export class LocalRunner implements WorkerRunner {
 
 	start(address: { readonly params: { readonly id: string } }, context: Context): Promise<Link> {
 		const { id } = address.params;
+		if (this.#closed) return Promise.reject(new Error(`p3: session ${id}: runner closed`));
 		const queue = this.#queueOf(id);
 		return this.#enqueue(queue, async () => {
+			if (this.#closed) throw new Error(`p3: session ${id}: runner closed`);
 			if (queue.worker !== undefined) await queue.worker.gone;
+			if (this.#closed) throw new Error(`p3: session ${id}: runner closed`);
 			if (queue.failed !== undefined) throw new Error(`p3: session ${id}: worker ${queue.failed}`);
 			const runtime = this.#runtime();
+			const scripts = await runtime.workerScripts(context);
+			if (this.#closed) throw new Error(`p3: session ${id}: runner closed`);
 			const worker = new WorkerProcess({
 				session: id,
 				entry: runtime.worker.entry,
@@ -34,7 +40,7 @@ export class LocalRunner implements WorkerRunner {
 				env: { NODE_COMPILE_CACHE: join(runtime.dataDir, "cache", "node") },
 				dir: join(runtime.dataDir, "workers", id),
 				idleMs: runtime.workerIdleMs,
-				scripts: await runtime.workerScripts(context),
+				scripts,
 				store: runtime.store,
 			});
 			queue.worker = worker;
@@ -76,15 +82,18 @@ export class LocalRunner implements WorkerRunner {
 		name: "workers",
 		kinds: ["worker"],
 		reload: async (_built: unknown, context: Context) => {
+			if (this.#closed) return { hosts: [] };
 			// A rollout clears the failures: the new scripts may be the fix.
 			for (const [id, queue] of this.#workers) if (queue.failed !== undefined) this.retry(id);
 			const scripts = await this.#runtime().workerScripts(context);
+			if (this.#closed) return { hosts: [] };
 			return { hosts: await Promise.all(this.#reloads(scripts)) };
 		},
 	};
 
 	/** Stops every worker: the runner's object ends. */
 	async close(): Promise<void> {
+		this.#closed = true;
 		await Promise.all([...this.#workers.values()].map(({ worker }) => worker?.stop()));
 	}
 
