@@ -7,7 +7,7 @@ Registro de versões exatas, ferramentas de análise, buscas na web executadas n
 | Artefato | Localização / Origem | Referência / Tag | Commit SHA | Modo de acesso |
 |---|---|---|---|---|
 | OpenAI Codex (`openai/codex`) | Clone raso `--depth 1` em `~/source/codex-ref` | `rust-v0.172.0` (tag `fc3036dba44468096953f0e832f3fecd3adc0228`, publicada `2026-11-24T00:03:55Z`) | `3d86e43b075adeba2193ec5c22ac92f55afd82e6` | Somente leitura; nenhuma compilação, instalação ou execução realizada |
-| `nycode` (`origin/main` / worktree) | Worktree dedicada `~/source/nycode-audit-codex` (ramo `docs/codex-vs-nycode-audit`) | `origin/main` | `00fed2ae615016b328ebfb48bfaa49814bf1dbc4` | Escrita restrita a `docs/audits/codex-vs-nycode/` |
+| `nycode` (`origin/main` / worktree) | Worktree dedicada `~/source/nycode-audit-codex` (ramo `docs/codex-vs-nycode-100pct`) | `origin/main` (pós-PR #453) | `a3a962ff509982ee99dc10d86055d7becbb98a4d` | Escrita restrita a `docs/audits/codex-vs-nycode/` |
 | `nycode` (checkout principal) | `~/source/nycode` (consultado apenas para índice `codegraph` e leitura de docs locais não comitados em `origin/main`: `docs/{README,ADR,PRD,MEMORY}.md`) | Working tree local | N/A | Somente leitura |
 
 ## 2. Triagem de Segurança no Clone (`presente-de-grego` e unicode)
@@ -70,10 +70,25 @@ Todas as contagens de tokens desta auditoria foram medidas deterministicamente c
 
 Observação importante: embora o `nycode` use majoritariamente modelos Anthropic e múltiplos provedores, `o200k_base` foi adotado como régua única neutra entre Codex e `nycode` para evitar viés de tokenizadores distintos na comparação relativa.
 
-## 6. Lacunas Declaradas
+Medições adicionais de delta em `o200k_base` coletadas na etapa 100%:
+
+- Enquadramento `<stdin>\n</stdin>` para prompt piped (`Achado 35`): **`+7` tokens**.
+- Parâmetro opcional `detail` (`"high" | "original"`) se exposto em `read` (`Achado 29`): **`+21` tokens**.
+- Parâmetros opcionais `line_offset`, `max_lines` e `query` em `memory` (`Achado 33`): **`+23` tokens**.
+- Rodapé de redirecionamento do spill de hook em arquivo (`Achado 31`): **`+17` tokens** (em contraste ao teto limitado de `2,500` tok vs até `1 MB` bruto).
+
+## 6. Verificação Mecânica de Leitura 100% Linha a Linha
+
+- **Prova completa**: registrada em [prova-leitura-100pct.md](prova-leitura-100pct.md) com tabelas completas por arquivo sob `comparacao-codigo/`.
+- **Universo validado via `transcript.jsonl` + selos criptográficos `SEAL_END` (`<= 660L` / `<= 33 KB` por página)**:
+  - **Codex (`3d86e43b`)**: **4,252** arquivos válidos (`4,002` código + `72` prompt + `178` manifestos não-teste = `1,306,332` LOC) empacotados em **2,271** páginas e lidos **2,271 / 2,271 (100%)** sem truncamento (`read_file`), **0** execuções shell nos auditores, **4,252 / 4,252** comparados.
+  - **`nycode` (`a3a962ff`)**: **1,768** arquivos válidos de produção e recursos sob `packages/` (`361,326` LOC) empacotados em **712** páginas e lidos **712 / 712 (100%)** sem truncamento, **0** execuções shell nos auditores, **1,768 / 1,768** catalogados.
+  - **SHA-256 do manifesto round-trip**: `f50051666c21d5abcba361b361c21a32eaa43f776d85a237d4eb2d4603fb3317`; **`0` leituras parciais não recuperadas**.
+
+## 7. Lacunas Declaradas
 
 1. **Perplexity MCP offline**: mitigado por Brave Search MCP + `search_web` + `gh` CLI + docs oficiais em Markdown direto (`learn.chatgpt.com`).
 2. **Provedores/chaves pagos**: não foram executadas evals ao vivo nem rodadas em `bench/` (proibido pelo escopo documentation-only). Planos de eval pareados acompanham todos os achados Classe B.
 3. **Semântica binária fechada do servidor ChatGPT/Responses**: endpoints remotos proprietários (`/responses/compact` remote v2, modelo classificador `gpt-6-luna` em `api.openai.com/v1/decisions` e `Daybreak`) só são observáveis pelo cliente open source (`codex-rs/`); sua implementação server-side está fora do repositório.
 4. **Windows e macOS em runtime**: analisados estaticamente no código-fonte (`windows-sandbox-rs/` e `sandboxing/src/seatbelt.rs`), sem execução local em Windows ou macOS nesta máquina Linux.
-5. **Documentos de arquitetura apenas no checkout principal**: `docs/README.md`, `docs/ADR.md`, `docs/PRD.md` e `docs/MEMORY.md` existem no checkout principal `~/source/nycode` (ainda não integrados à `origin/main` da worktree limpa). Sempre que citados, essa diferença de origem é indicada explicitamente.
+5. **Documentos de arquitetura apenas no checkout principal e escopo excluído de testes**: `docs/README.md`, `docs/ADR.md`, `docs/PRD.md` e `docs/MEMORY.md` existem apenas no checkout principal `~/source/nycode`; arquivos sob diretórios de teste (`tests/`, `*.test.*`), `vendor/`, `third_party/` e schemas gerados permanecem fora da comparação linha a linha conforme critério explícito ([prova-leitura-100pct.md](prova-leitura-100pct.md)).
