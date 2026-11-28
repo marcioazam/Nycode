@@ -3,6 +3,7 @@
 import asyncio
 import importlib
 import json
+import shutil
 import subprocess
 import sys
 import types
@@ -271,3 +272,111 @@ def test_retry_runs_once_on_success_and_fails_after_three(na: Any) -> None:
     assert ok.stdout == "x\n"
     bad = subprocess.run(["bash", "-c", f"nvm() {{ return 1; }}; {s}"], check=False)
     assert bad.returncode != 0
+
+
+@pytest.mark.parametrize(
+    "drifted_command",
+    [
+        ". ~/.nvm/nvm.sh; pi --print --mode=json --provider anthropic --model m 'hi'",
+        ". ~/.nvm/nvm.sh; pi --mode json --print --provider anthropic --model m 'hi'",
+        None,  # Pi.run bypassed exec_as_agent completely
+    ],
+)
+def test_run_fails_closed_when_harbor_pi_command_drifts(
+    na: Any, monkeypatch: MP, drifted_command: str | None
+) -> None:
+    """If Harbor's Pi.run changes flags or skips exec_as_agent, NycodeAgent must fail loudly rather than run raw pi."""
+
+    async def drifted_run(
+        self: _Pi, instruction: str, environment: Any, context: Any
+    ) -> None:
+        if drifted_command is not None:
+            await self.exec_as_agent(
+                environment,
+                command=drifted_command,
+                env={"ANTHROPIC_OAUTH_TOKEN": "tok"},
+            )
+
+    monkeypatch.setattr(_Pi, "run", drifted_run)
+    agent = na.NycodeAgent()
+    with pytest.raises(RuntimeError, match="pi --print --mode json"):
+        asyncio.run(agent.run("hi", _Env(), None))
+    assert agent.calls == []
+
+
+def _harbor_python() -> str | None:
+    """Return a Python interpreter that can import the installed Harbor package, or None if unavailable."""
+    candidates: list[str] = [sys.executable]
+    harbor_bin = shutil.which("harbor")
+    if harbor_bin:
+        try:
+            first_line = (
+                Path(harbor_bin)
+                .read_text(encoding="utf-8", errors="ignore")
+                .splitlines()[0]
+            )
+        except (OSError, IndexError):
+            first_line = ""
+        if first_line.startswith("#!"):
+            interp = first_line[2:].strip().split()[0]
+            if Path(interp).is_file() and interp not in candidates:
+                candidates.append(interp)
+    for interp in candidates:
+        probe = subprocess.run(
+            [interp, "-c", "import harbor.agents.installed.pi"],
+            capture_output=True,
+            check=False,
+        )
+        if probe.returncode == 0:
+            return interp
+    return None
+
+
+def test_real_harbor_pi_contract(tmp_path: Path) -> None:
+    """Verify NycodeAgent against the real installed Harbor Pi class and nvm snippet (no stubbed Pi)."""
+    interp = _harbor_python()
+    if interp is None:
+        pytest.skip("harbor package is not installed in this environment")
+        return
+
+    script = tmp_path / "check_harbor_contract.py"
+    script.write_text(
+        "\n".join(
+            [
+                "import asyncio, json, os, sys",
+                "from pathlib import Path",
+                f"sys.path.insert(0, {str(BENCH / 'harbor')!r})",
+                "from harbor.agents.installed.pi import Pi",
+                "from harbor.agents.installed.node_install import nvm_node_install_snippet",
+                "import nycode_agent as na",
+                "",
+                "assert issubclass(na.NycodeAgent, Pi)",
+                "raw_nvm = nvm_node_install_snippet()",
+                "resilient_nvm = na._resilient_nvm_snippet()",
+                "assert 'curl -o-' in raw_nvm and 'curl -o-' not in resilient_nvm",
+                "assert resilient_nvm.count('nvm install') == 3",
+                "",
+                "recorded = []",
+                "async def fake_base_exec(self, environment, command, env=None, cwd=None, timeout_sec=None):",
+                "    recorded.append((command, env))",
+                "Pi.exec_as_agent = fake_base_exec",
+                "os.environ['ANTHROPIC_OAUTH_TOKEN'] = 'contract-tok'",
+                f"agent = na.NycodeAgent(logs_dir=Path({str(tmp_path / 'logs')!r}), model_name='anthropic/claude-sonnet-4-6')",
+                "asyncio.run(agent.run('fix the bug', object(), object()))",
+                "print(json.dumps(recorded))",
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    proc = subprocess.run([interp, str(script)], capture_output=True, text=True, check=False)
+    assert proc.returncode == 0, f"Harbor contract check failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+    recorded = json.loads(proc.stdout)
+    assert len(recorded) == 1
+    cmd, env = recorded[0]
+    assert f"node {CLI} --print --mode json" in cmd
+    assert "pi --print" not in cmd
+    assert env["ANTHROPIC_OAUTH_TOKEN"] == "contract-tok"
+    assert env["HOME"] == HOME
+    assert env["NYCODE_CODING_AGENT_DIR"] == f"{HOME}/.nycode/agent"
+    assert env["NYCODE_SKIP_VERSION_CHECK"] == "1"

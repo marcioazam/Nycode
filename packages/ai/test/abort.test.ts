@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { complete, getModel, stream } from "../src/compat.ts";
-import type { Api, Context, Model, StreamOptions } from "../src/types.ts";
+import { afterEach, describe, expect, it } from "vitest";
+import { complete, getModel, registerApiProvider, stream, unregisterApiProviders } from "../src/compat.ts";
+import type { Api, AssistantMessage, Context, Model, StreamOptions, Usage } from "../src/types.ts";
+import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
 
@@ -23,18 +24,16 @@ async function testAbortSignal<TApi extends Api>(llm: Model<TApi>, options: Stre
 		systemPrompt: "You are a helpful assistant.",
 	};
 
-	let abortFired = false;
 	let text = "";
 	const controller = new AbortController();
 	const response = await stream(llm, context, { ...options, signal: controller.signal });
 	for await (const event of response) {
-		if (abortFired) return;
 		if (event.type === "text_delta" || event.type === "thinking_delta") {
 			text += event.delta;
 		}
 		if (text.length >= 50) {
 			controller.abort();
-			abortFired = true;
+			break;
 		}
 	}
 	const msg = await response.result();
@@ -359,5 +358,143 @@ describe("AI Providers Abort Tests", () => {
 		it("should handle abort then new message", { retry: 3 }, async () => {
 			await testAbortThenNewMessage(llm);
 		});
+	});
+});
+
+const EMPTY_USAGE: Usage = {
+	input: 0,
+	output: 0,
+	cacheRead: 0,
+	cacheWrite: 0,
+	totalTokens: 0,
+	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+};
+
+describe("testAbortSignal contract (offline)", () => {
+	const sourceIds: string[] = [];
+
+	afterEach(() => {
+		for (const sourceId of sourceIds.splice(0)) {
+			unregisterApiProviders(sourceId);
+		}
+	});
+
+	function registerFakeAbortProvider(
+		api: Api,
+		handler: (
+			model: Model<Api>,
+			context: { messages: ReadonlyArray<{ role: string }> },
+			options: StreamOptions | undefined,
+			eventStream: AssistantMessageEventStream,
+		) => Promise<void>,
+	): Model<Api> {
+		const sourceId = `abort-contract-${Math.random().toString(36).slice(2, 10)}`;
+		sourceIds.push(sourceId);
+		const streamFn = (
+			model: Model<Api>,
+			context: { messages: ReadonlyArray<{ role: string }> },
+			options?: StreamOptions,
+		) => {
+			const eventStream = new AssistantMessageEventStream();
+			void handler(model, context, options, eventStream);
+			return eventStream;
+		};
+		registerApiProvider({ api, stream: streamFn, streamSimple: streamFn }, sourceId);
+		return {
+			id: "fake-abort-model",
+			name: "Fake Abort Model",
+			api,
+			provider: "fake-abort-provider",
+			baseUrl: "https://fake.invalid",
+			reasoning: false,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 10000,
+			maxTokens: 1000,
+		};
+	}
+
+	it("fails when a provider ignores AbortSignal and completes normally", async () => {
+		const model = registerFakeAbortProvider("fake:abort-ignored", async (m, _ctx, _options, eventStream) => {
+			const message: AssistantMessage = {
+				role: "assistant",
+				content: [{ type: "text", text: "" }],
+				api: m.api,
+				provider: m.provider,
+				model: m.id,
+				usage: EMPTY_USAGE,
+				stopReason: "stop",
+				timestamp: Date.now(),
+			};
+			eventStream.push({ type: "start", partial: message });
+			eventStream.push({ type: "text_start", contentIndex: 0, partial: message });
+			for (let i = 0; i < 4; i++) {
+				await new Promise((resolve) => setTimeout(resolve, 0));
+				const delta = "01234567890123456789";
+				(message.content[0] as { type: "text"; text: string }).text += delta;
+				eventStream.push({ type: "text_delta", contentIndex: 0, delta, partial: message });
+			}
+			eventStream.push({
+				type: "text_end",
+				contentIndex: 0,
+				content: (message.content[0] as { type: "text"; text: string }).text,
+				partial: message,
+			});
+			eventStream.push({ type: "done", reason: "stop", message });
+			eventStream.end();
+		});
+
+		await expect(testAbortSignal(model)).rejects.toThrow(/aborted/);
+	});
+
+	it("verifies aborted stopReason and executes follow-up completion when AbortSignal is honored", async () => {
+		let callCount = 0;
+		let followUpRoles: string[] = [];
+		const model = registerFakeAbortProvider("fake:abort-honored", async (m, ctx, options, eventStream) => {
+			callCount += 1;
+			const message: AssistantMessage = {
+				role: "assistant",
+				content: [{ type: "text", text: "" }],
+				api: m.api,
+				provider: m.provider,
+				model: m.id,
+				usage: EMPTY_USAGE,
+				stopReason: "stop",
+				timestamp: Date.now(),
+			};
+			eventStream.push({ type: "start", partial: message });
+			eventStream.push({ type: "text_start", contentIndex: 0, partial: message });
+
+			if (callCount === 1) {
+				for (let i = 0; i < 5; i++) {
+					await new Promise((resolve) => setTimeout(resolve, 0));
+					if (options?.signal?.aborted) {
+						message.stopReason = "aborted";
+						message.errorMessage = "Request was aborted";
+						eventStream.push({ type: "error", reason: "aborted", error: message });
+						eventStream.end();
+						return;
+					}
+					const delta = "01234567890123456789";
+					(message.content[0] as { type: "text"; text: string }).text += delta;
+					eventStream.push({ type: "text_delta", contentIndex: 0, delta, partial: message });
+				}
+				eventStream.push({ type: "done", reason: "stop", message });
+				eventStream.end();
+				return;
+			}
+
+			followUpRoles = ctx.messages.map((entry) => entry.role);
+			const followUpText = "Alice, Bob, Carol, Dave, Eve";
+			(message.content[0] as { type: "text"; text: string }).text = followUpText;
+			eventStream.push({ type: "text_delta", contentIndex: 0, delta: followUpText, partial: message });
+			eventStream.push({ type: "text_end", contentIndex: 0, content: followUpText, partial: message });
+			eventStream.push({ type: "done", reason: "stop", message });
+			eventStream.end();
+		});
+
+		await testAbortSignal(model);
+		expect(callCount).toBe(2);
+		expect(followUpRoles).toEqual(["system", "user", "assistant", "user"]);
 	});
 });

@@ -132,7 +132,16 @@ class NycodeAgent(Pi):  # type: ignore[misc]
         self, instruction: str, environment: BaseEnvironment, context: Any
     ) -> None:
         self._quoted_instruction = shlex.quote(instruction)
-        await super().run(instruction, environment, context)
+        self._in_run = True
+        self._rewrote_run_command = False
+        try:
+            await super().run(instruction, environment, context)
+            if not self._rewrote_run_command:
+                raise RuntimeError(
+                    "Harbor Pi.run() did not invoke expected 'pi --print --mode json' command via exec_as_agent"
+                )
+        finally:
+            self._in_run = False
 
     @override
     async def exec_as_agent(
@@ -155,4 +164,11 @@ class NycodeAgent(Pi):  # type: ignore[misc]
             if quoted and f" {quoted} " in command:
                 command = command.replace(f" {quoted} ", f" -- {quoted} ", 1)
             env = {**(env or {}), **_agent_env()}
+            self._rewrote_run_command = True
+        elif getattr(self, "_in_run", False) and re.search(
+            r"(?:^|[;&|]\s*|\s)pi\s+.*(?:--print|--mode\b)", command
+        ):
+            raise RuntimeError(
+                f"Harbor Pi.run() emitted unexpected pi invocation without 'pi --print --mode json': {command}"
+            )
         return await super().exec_as_agent(environment, command, env, cwd, timeout_sec)

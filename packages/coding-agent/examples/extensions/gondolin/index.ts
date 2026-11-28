@@ -6,6 +6,13 @@
  * /workspace write through to the host; other guest filesystem changes are
  * isolated to the VM.
  *
+ * Environment isolation:
+ *   Only a minimal allowlist of non-sensitive terminal/locale variables (TERM,
+ *   COLORTERM, NO_COLOR, FORCE_COLOR, CLICOLOR, CLICOLOR_FORCE, LANG, LC_*,
+ *   TZ, CI) is forwarded from the host into the guest VM. To forward additional
+ *   variables explicitly, set GONDOLIN_FORWARD_ENV to a comma-separated list of
+ *   variable names (for example, `GONDOLIN_FORWARD_ENV=NODE_ENV,MY_FLAG`).
+ *
  * Setup:
  *   cd packages/coding-agent/examples/extensions/gondolin
  *   npm install --ignore-scripts
@@ -22,36 +29,47 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { RealFSProvider, VM } from "@earendil-works/gondolin";
-import type { ExtensionAPI, ExtensionContext } from "@nycode/coding-agent";
+import type { ExtensionAPI, ExtensionContext, ExtensionToolContext } from "@nycode/coding-agent";
 import {
 	type BashOperations,
-	createBashTool,
-	createEditTool,
-	createFindTool,
-	createGrepTool,
-	createLsTool,
-	createReadTool,
-	createWriteTool,
-	DEFAULT_MAX_BYTES,
+	createBashToolDefinition,
+	createEditToolDefinition,
+	createFindToolDefinition,
+	createGrepToolDefinition,
+	createLsToolDefinition,
+	createReadToolDefinition,
+	createWriteToolDefinition,
 	type EditOperations,
-	type FindOperations,
-	formatSize,
-	type GrepToolDetails,
-	type GrepToolInput,
 	type LsOperations,
 	type ReadOperations,
-	truncateHead,
-	truncateLine,
 	type WriteOperations,
 } from "@nycode/coding-agent";
+import { Type } from "typebox";
+import { createGondolinFindOps, executeGondolinGrep, GUEST_WORKSPACE } from "./search.ts";
 
-const GUEST_WORKSPACE = "/workspace";
-const DEFAULT_GREP_LIMIT = 100;
+const DEFAULT_GUEST_ENV_ALLOWLIST: ReadonlySet<string> = new Set([
+	"TERM",
+	"COLORTERM",
+	"NO_COLOR",
+	"FORCE_COLOR",
+	"CLICOLOR",
+	"CLICOLOR_FORCE",
+	"LANG",
+	"LC_ALL",
+	"LC_CTYPE",
+	"LC_COLLATE",
+	"LC_MESSAGES",
+	"LC_MONETARY",
+	"LC_NUMERIC",
+	"LC_TIME",
+	"TZ",
+	"CI",
+]);
 
-type TextToolResult<TDetails> = {
-	content: Array<{ type: "text"; text: string }>;
-	details: TDetails | undefined;
-};
+const gondolinBashSchema = Type.Object({
+	command: Type.String({ description: "Shell command to execute inside the Gondolin VM" }),
+	timeout: Type.Optional(Type.Number({ description: "Timeout in seconds (optional, no default timeout)" })),
+});
 
 function stripAtPrefix(value: string): string {
 	return value.startsWith("@") ? value.slice(1) : value;
@@ -80,6 +98,10 @@ function toGuestPath(localCwd: string, inputPath: string): string {
 		return path.posix.resolve("/", toPosix(trimmed));
 	}
 	return path.posix.resolve(GUEST_WORKSPACE, toPosix(trimmed));
+}
+
+function toGuestContext(ctx: ExtensionToolContext): ExtensionToolContext {
+	return { ...ctx, cwd: GUEST_WORKSPACE };
 }
 
 function createGondolinReadOps(vm: VM, localCwd: string): ReadOperations {
@@ -135,188 +157,26 @@ function createGondolinLsOps(vm: VM, localCwd: string): LsOperations {
 	};
 }
 
-async function walkGuestFiles(
-	vm: VM,
-	root: string,
-	visit: (guestPath: string, relativePath: string) => Promise<boolean>,
-	signal?: AbortSignal,
-): Promise<boolean> {
-	if (signal?.aborted) throw new Error("Operation aborted");
-	const stat = await vm.fs.stat(root, { signal });
-	if (!stat.isDirectory()) return visit(root, path.posix.basename(root));
-
-	const walkDirectory = async (dir: string, relativeDir: string): Promise<boolean> => {
-		if (signal?.aborted) throw new Error("Operation aborted");
-		const entries = await vm.fs.listDir(dir, { signal });
-		for (const entry of entries) {
-			if (entry === ".git" || entry === "node_modules") continue;
-			const guestPath = path.posix.join(dir, entry);
-			const relativePath = relativeDir ? path.posix.join(relativeDir, entry) : entry;
-			let entryStat: Awaited<ReturnType<VM["fs"]["stat"]>>;
-			try {
-				entryStat = await vm.fs.stat(guestPath, { signal });
-			} catch {
-				continue;
-			}
-			if (entryStat.isDirectory()) {
-				if (!(await walkDirectory(guestPath, relativePath))) return false;
-			} else if (!(await visit(guestPath, relativePath))) {
-				return false;
-			}
-		}
-		return true;
-	};
-
-	return walkDirectory(root, "");
-}
-
-// Like the built-in find and grep: a pattern with '/' is relative to the search root, one without
-// '/' matches file names at any depth.
-function matchesToolGlob(relativePath: string, pattern: string): boolean {
-	const normalizedPattern = toPosix(pattern).replace(/^(?:\.\/)+/, "");
-	if (normalizedPattern.includes("/")) return path.posix.matchesGlob(relativePath, normalizedPattern);
-	return path.posix.matchesGlob(path.posix.basename(relativePath), normalizedPattern);
-}
-
-function createGondolinFindOps(vm: VM, localCwd: string): FindOperations {
-	return {
-		exists: async (filePath) => {
-			try {
-				await vm.fs.access(toGuestPath(localCwd, filePath));
-				return true;
-			} catch {
-				return false;
-			}
-		},
-		glob: async (pattern, cwd, options) => {
-			const root = toGuestPath(localCwd, cwd);
-			const results: string[] = [];
-			await walkGuestFiles(vm, root, async (guestPath, relativePath) => {
-				if (results.length >= options.limit) return false;
-				if (matchesToolGlob(relativePath, pattern)) results.push(guestPath);
-				return results.length < options.limit;
-			});
-			return results;
-		},
-	};
-}
-
-function createLineMatcher(pattern: string, literal: boolean | undefined, ignoreCase: boolean | undefined) {
-	if (literal) {
-		const needle = ignoreCase ? pattern.toLowerCase() : pattern;
-		return (line: string) => (ignoreCase ? line.toLowerCase() : line).includes(needle);
+function parseEnvAllowlist(raw: string | undefined): Set<string> {
+	const allowed = new Set<string>();
+	if (!raw) return allowed;
+	for (const part of raw.split(",")) {
+		const name = part.trim();
+		if (name) allowed.add(name);
 	}
-	const regex = new RegExp(pattern, ignoreCase ? "i" : undefined);
-	return (line: string) => regex.test(line);
+	return allowed;
 }
 
-function appendGrepBlock(params: {
-	outputLines: string[];
-	lines: string[];
-	relativePath: string;
-	lineIndex: number;
-	contextLines: number;
-}): boolean {
-	let linesTruncated = false;
-	const start = params.contextLines > 0 ? Math.max(0, params.lineIndex - params.contextLines) : params.lineIndex;
-	const end =
-		params.contextLines > 0
-			? Math.min(params.lines.length - 1, params.lineIndex + params.contextLines)
-			: params.lineIndex;
-
-	for (let index = start; index <= end; index++) {
-		const rawLine = params.lines[index] ?? "";
-		const { text, wasTruncated } = truncateLine(rawLine.replace(/\r/g, ""));
-		if (wasTruncated) linesTruncated = true;
-		const separator = index === params.lineIndex ? ":" : "-";
-		params.outputLines.push(`${params.relativePath}${separator}${index + 1}${separator} ${text}`);
-	}
-	return linesTruncated;
-}
-
-async function executeGondolinGrep(
-	vm: VM,
-	localCwd: string,
-	params: GrepToolInput,
-	signal?: AbortSignal,
-): Promise<TextToolResult<GrepToolDetails>> {
-	const root = toGuestPath(localCwd, params.path ?? ".");
-	const rootStat = await vm.fs.stat(root, { signal });
-	const rootIsDirectory = rootStat.isDirectory();
-	const matcher = createLineMatcher(params.pattern, params.literal, params.ignoreCase);
-	const contextLines = params.context && params.context > 0 ? params.context : 0;
-	const effectiveLimit = Math.max(1, params.limit ?? DEFAULT_GREP_LIMIT);
-	const outputLines: string[] = [];
-	const details: GrepToolDetails = {};
-	let matchCount = 0;
-	let matchLimitReached = false;
-	let linesTruncated = false;
-
-	await walkGuestFiles(
-		vm,
-		root,
-		async (guestPath, relativePath) => {
-			if (matchCount >= effectiveLimit) return false;
-			if (params.glob && !matchesToolGlob(relativePath, params.glob)) return true;
-			let content: string;
-			try {
-				content = await vm.fs.readFile(guestPath, { encoding: "utf8", signal });
-			} catch {
-				return true;
-			}
-			const lines = content.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
-			const displayPath = rootIsDirectory ? relativePath : path.posix.basename(guestPath);
-			for (let index = 0; index < lines.length; index++) {
-				if (signal?.aborted) throw new Error("Operation aborted");
-				if (!matcher(lines[index] ?? "")) continue;
-				matchCount++;
-				if (appendGrepBlock({ outputLines, lines, relativePath: displayPath, lineIndex: index, contextLines })) {
-					linesTruncated = true;
-				}
-				if (matchCount >= effectiveLimit) {
-					matchLimitReached = true;
-					return false;
-				}
-			}
-			return true;
-		},
-		signal,
-	);
-
-	if (matchCount === 0) return { content: [{ type: "text", text: "No matches found" }], details: undefined };
-
-	const rawOutput = outputLines.join("\n");
-	const truncation = truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER });
-	const notices: string[] = [];
-	let output = truncation.content;
-
-	if (matchLimitReached) {
-		details.matchLimitReached = effectiveLimit;
-		notices.push(`${effectiveLimit} matches limit reached`);
-	}
-	if (linesTruncated) {
-		details.linesTruncated = true;
-		notices.push("long lines truncated");
-	}
-	if (truncation.truncated) {
-		details.truncation = truncation;
-		notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
-	}
-	if (notices.length > 0) output += `\n\n[${notices.join(". ")}]`;
-
-	return {
-		content: [{ type: "text", text: output }],
-		details: Object.keys(details).length > 0 ? details : undefined,
-	};
-}
-
-function sanitizeEnv(env: NodeJS.ProcessEnv | undefined): Record<string, string> | undefined {
+function filterGuestEnv(env: NodeJS.ProcessEnv | undefined): Record<string, string> | undefined {
 	if (!env) return undefined;
+	const extraAllowed = parseEnvAllowlist(env.GONDOLIN_FORWARD_ENV ?? process.env.GONDOLIN_FORWARD_ENV);
 	const result: Record<string, string> = {};
 	for (const [key, value] of Object.entries(env)) {
-		if (typeof value === "string") result[key] = value;
+		if (value === undefined) continue;
+		if (!DEFAULT_GUEST_ENV_ALLOWLIST.has(key) && !extraAllowed.has(key)) continue;
+		result[key] = value;
 	}
-	return result;
+	return Object.keys(result).length > 0 ? result : undefined;
 }
 
 const GUEST_EXEC_STATE_DIR = "/tmp";
@@ -486,7 +346,7 @@ function createGondolinBashOps(vm: VM, localCwd: string, shellPath: string): Bas
 			try {
 				const proc = vm.exec(["/bin/sh", "-c", GUEST_EXEC_WRAPPER, "_", pgidFile, timeoutArg, shellPath, command], {
 					cwd: guestCwd,
-					env: sanitizeEnv(env),
+					env: filterGuestEnv(env),
 					signal: controller.signal,
 					stdout: "pipe",
 					stderr: "pipe",
@@ -519,13 +379,13 @@ function createGondolinBashOps(vm: VM, localCwd: string, shellPath: string): Bas
 
 export default function (nycode: ExtensionAPI) {
 	const localCwd = process.cwd();
-	const localRead = createReadTool(localCwd);
-	const localWrite = createWriteTool(localCwd);
-	const localEdit = createEditTool(localCwd);
-	const localBash = createBashTool(localCwd);
-	const localGrep = createGrepTool(localCwd);
-	const localFind = createFindTool(localCwd);
-	const localLs = createLsTool(localCwd);
+	const localRead = createReadToolDefinition(localCwd);
+	const localWrite = createWriteToolDefinition(localCwd);
+	const localEdit = createEditToolDefinition(localCwd);
+	const localBash = createBashToolDefinition(localCwd, { exposeSessionEnvironment: false });
+	const localGrep = createGrepToolDefinition(localCwd);
+	const localFind = createFindToolDefinition(localCwd);
+	const localLs = createLsToolDefinition(localCwd);
 
 	let vm: VM | undefined;
 	let vmStarting: Promise<VM> | undefined;
@@ -599,10 +459,10 @@ export default function (nycode: ExtensionAPI) {
 		...localRead,
 		async execute(id, params, signal, onUpdate, ctx) {
 			const activeVm = await ensureVm(ctx);
-			const tool = createReadTool(GUEST_WORKSPACE, {
+			const tool = createReadToolDefinition(GUEST_WORKSPACE, {
 				operations: createGondolinReadOps(activeVm, localCwd),
 			});
-			return tool.execute(id, params, signal, onUpdate);
+			return tool.execute(id, params, signal, onUpdate, toGuestContext(ctx));
 		},
 	});
 
@@ -610,10 +470,10 @@ export default function (nycode: ExtensionAPI) {
 		...localWrite,
 		async execute(id, params, signal, onUpdate, ctx) {
 			const activeVm = await ensureVm(ctx);
-			const tool = createWriteTool(GUEST_WORKSPACE, {
+			const tool = createWriteToolDefinition(GUEST_WORKSPACE, {
 				operations: createGondolinWriteOps(activeVm, localCwd),
 			});
-			return tool.execute(id, params, signal, onUpdate);
+			return tool.execute(id, params, signal, onUpdate, toGuestContext(ctx));
 		},
 	});
 
@@ -621,21 +481,38 @@ export default function (nycode: ExtensionAPI) {
 		...localEdit,
 		async execute(id, params, signal, onUpdate, ctx) {
 			const activeVm = await ensureVm(ctx);
-			const tool = createEditTool(GUEST_WORKSPACE, {
+			const tool = createEditToolDefinition(GUEST_WORKSPACE, {
 				operations: createGondolinEditOps(activeVm, localCwd),
 			});
-			return tool.execute(id, params, signal, onUpdate);
+			return tool.execute(id, params, signal, onUpdate, toGuestContext(ctx));
 		},
 	});
 
 	nycode.registerTool({
 		...localBash,
+		description: `${localBash.description} Runs inside the Gondolin VM; background execution (run_in_background) is not supported.`,
+		parameters: gondolinBashSchema,
 		async execute(id, params, signal, onUpdate, ctx) {
+			if (
+				Object.hasOwn(params, "run_in_background") &&
+				(params as Record<string, unknown>).run_in_background === true
+			) {
+				throw new Error(
+					"Background commands (run_in_background) are not supported in the Gondolin VM sandbox. Run the command in the foreground, with a timeout if it may not exit.",
+				);
+			}
 			const activeVm = await ensureVm(ctx);
-			const tool = createBashTool(GUEST_WORKSPACE, {
+			const tool = createBashToolDefinition(GUEST_WORKSPACE, {
 				operations: createGondolinBashOps(activeVm, localCwd, shellPath),
+				exposeSessionEnvironment: false,
 			});
-			return tool.execute(id, params, signal, onUpdate);
+			return tool.execute(
+				id,
+				{ command: params.command, timeout: params.timeout },
+				signal,
+				onUpdate,
+				toGuestContext(ctx),
+			);
 		},
 	});
 
@@ -643,10 +520,10 @@ export default function (nycode: ExtensionAPI) {
 		...localLs,
 		async execute(id, params, signal, onUpdate, ctx) {
 			const activeVm = await ensureVm(ctx);
-			const tool = createLsTool(GUEST_WORKSPACE, {
+			const tool = createLsToolDefinition(GUEST_WORKSPACE, {
 				operations: createGondolinLsOps(activeVm, localCwd),
 			});
-			return tool.execute(id, params, signal, onUpdate);
+			return tool.execute(id, params, signal, onUpdate, toGuestContext(ctx));
 		},
 	});
 
@@ -654,10 +531,10 @@ export default function (nycode: ExtensionAPI) {
 		...localFind,
 		async execute(id, params, signal, onUpdate, ctx) {
 			const activeVm = await ensureVm(ctx);
-			const tool = createFindTool(GUEST_WORKSPACE, {
-				operations: createGondolinFindOps(activeVm, localCwd),
+			const tool = createFindToolDefinition(GUEST_WORKSPACE, {
+				operations: createGondolinFindOps(activeVm, localCwd, toGuestPath, signal),
 			});
-			return tool.execute(id, params, signal, onUpdate);
+			return tool.execute(id, params, signal, onUpdate, toGuestContext(ctx));
 		},
 	});
 
@@ -665,7 +542,7 @@ export default function (nycode: ExtensionAPI) {
 		...localGrep,
 		async execute(_id, params, signal, _onUpdate, ctx) {
 			const activeVm = await ensureVm(ctx);
-			return executeGondolinGrep(activeVm, localCwd, params, signal);
+			return executeGondolinGrep(activeVm, localCwd, toGuestPath, params, signal);
 		},
 	});
 

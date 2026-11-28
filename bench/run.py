@@ -399,12 +399,13 @@ def execute(
     def step(s: Step) -> None:
         # ponytail: S1 and Harbor get the remaining budget up front, so parallel suites can overshoot the cap by
         # at most one stage each; the round still ends not_verified. Per-stage allocation if that ever bites.
-        left = budget - spent[0]
-        if meta["not_verified"]:
-            return  # an earlier stage stopped the round (sequential mode)
-        if left <= 0:
-            meta["not_verified"] = True
-            return
+        with lock:
+            left = budget - spent[0]
+            if meta["not_verified"]:
+                return  # an earlier or sibling stage stopped the round
+            if left <= 0:
+                meta["not_verified"] = True
+                return
         rs: list[dict[str, Any]] = []
         planned, stage_err = (
             False,
@@ -432,7 +433,8 @@ def execute(
                     )  # fmt: skip
                     if err:
                         stage_err = err
-                        meta["errors"].append(f"s1: {err}")
+                        with lock:
+                            meta["errors"].append(f"s1: {err}")
                     rs += fresh(part)
             save(rs)
         elif s["kind"] == "harbor":
@@ -441,7 +443,9 @@ def execute(
                 s, arm, model, out, left, done, lambda got: save(fresh(got)), jobs
             )
             rs = fresh(rs)
-            meta["not_verified"] |= exhausted
+            if exhausted:
+                with lock:
+                    meta["not_verified"] = True
         else:
             units = [
                 (c, rep) for c in s["cases"] for rep in range(s["k"])
@@ -450,37 +454,48 @@ def execute(
             planned = bool(units)
 
             def one(u: tuple[dict[str, Any], int]) -> dict[str, Any]:
+                with lock:
+                    remaining = budget - spent[0]
                 r = runners.run_case(
                     u[0], s["suite"], u[1], kind, bin_, model, {},
-                    budget - spent[0], out / "artifacts",
+                    remaining, out / "artifacts",
                 )  # fmt: skip
                 save([r])
                 return r
 
+            stopped_early = False
             for i in range(
                 0, len(units), jobs
             ):  # a batch is the unit checked for budget and infra failures
-                if (
-                    runners.infra_streak(rs) >= runners.INFRA_STREAK
-                    or budget - spent[0] <= 0
-                ):
-                    meta["not_verified"] = True
+                with lock:
+                    stop = (
+                        bool(meta["not_verified"])
+                        or budget - spent[0] <= 0
+                        or runners.infra_streak(rs) >= runners.INFRA_STREAK
+                    )
+                    if stop:
+                        meta["not_verified"] = True
+                if stop:
+                    stopped_early = True
                     break
                 with ThreadPoolExecutor(jobs) as ex:
                     rs += list(ex.map(one, units[i : i + jobs]))
-        if planned and (stage_err or not rs):
-            meta["not_verified"] = True  # an empty or failed stage proves nothing
-            if not rs:
-                meta["errors"].append(f"{s['suite']}: stage returned no runs")
+            if stopped_early and not rs:
+                return
         bad = sum(1 for r in rs if r.get("error"))
-        if rs and bad / len(rs) > MAX_ERROR_SHARE:
-            # quota (429), auth, disk or sandbox failures are no score: stop before the next stage
-            meta["errors"].append(
-                f"{s['suite']}: {bad}/{len(rs)} runs with error (> {MAX_ERROR_SHARE:.0%}), infra suspected"
-            )
-            meta["not_verified"] = True
-        if spent[0] >= budget:
-            meta["not_verified"] = True
+        with lock:
+            if planned and (stage_err or not rs):
+                meta["not_verified"] = True  # an empty or failed stage proves nothing
+                if not rs:
+                    meta["errors"].append(f"{s['suite']}: stage returned no runs")
+            if rs and bad / len(rs) > MAX_ERROR_SHARE:
+                # quota (429), auth, disk or sandbox failures are no score: stop before the next stage
+                meta["errors"].append(
+                    f"{s['suite']}: {bad}/{len(rs)} runs with error (> {MAX_ERROR_SHARE:.0%}), infra suspected"
+                )
+                meta["not_verified"] = True
+            if spent[0] >= budget:
+                meta["not_verified"] = True
 
     with ThreadPoolExecutor(len(steps) if jobs > 1 and steps else 1) as ex:
         list(

@@ -521,6 +521,126 @@ def test_execute_parallel_runs_suites_and_units_together(
     assert rb.main(RA("nycode", "--out", str(out), "--jobs", "6")) == 6
 
 
+def test_execute_parallel_stops_new_batches_when_shared_budget_exhausted(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """Two parallel suites sharing one budget: once s4 overshoots the cap, neither suite starts batch 2."""
+    import threading
+    import time
+
+    for i in range(4):
+        make_case(tmp_path / "s4", f"a{i}")
+        make_case(tmp_path / "s5", f"b{i}")
+    cfg = cfg_with(tmp_path / "s4")
+    cfg["suite"]["s5"]["dir"] = str(tmp_path / "s5")
+    steps = rb.build_plan("pr", cfg, ["s4", "s5"], k=1)
+
+    started: list[tuple[str, str]] = []
+    started_lock = threading.Lock()
+    out = tmp_path / "o"
+
+    def fake(case: dict[str, Any], suite: str, rep: int, *_: Any) -> dict[str, Any]:
+        with started_lock:
+            started.append((suite, case["id"]))
+        if suite == "s4":
+            return dict(rn.make_run(suite, case["id"], rep, True, cost_usd=0.6, wall_s=1.0))
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            runs_f = out / "runs.jsonl"
+            if runs_f.exists() and sum(1 for ln in runs_f.read_text().splitlines() if '"s4"' in ln) >= 2:
+                break
+            time.sleep(0.01)
+        return dict(rn.make_run(suite, case["id"], rep, True, cost_usd=0.1, wall_s=1.0))
+
+    monkeypatch.setattr(rn, "run_case", fake)
+    code = rb.execute(
+        "fake", "pr", "m", 1.0, steps, make_arms(tmp_path, CC_ARM), out, jobs=2
+    )
+    runs, meta = bg.load_round(out)
+    assert code == rb.NOT_VERIFIED_EXIT and meta["not_verified"] is True
+    assert sorted(started) == [("s4", "a0"), ("s4", "a1"), ("s5", "b0"), ("s5", "b1")]
+    assert len(runs) == 4
+    assert meta["cost_usd"] == pytest.approx(sum(r["cost_usd"] for r in runs))
+
+
+def test_execute_parallel_propagates_suite_error_and_stops_other_suite_batches(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """When one parallel suite fails with infra errors, the slow sibling stops before starting new batches."""
+    import threading
+    import time
+
+    for i in range(2):
+        make_case(tmp_path / "s4", f"a{i}")
+    for i in range(4):
+        make_case(tmp_path / "s5", f"b{i}")
+    cfg = cfg_with(tmp_path / "s4")
+    cfg["suite"]["s5"]["dir"] = str(tmp_path / "s5")
+    steps = rb.build_plan("pr", cfg, ["s4", "s5"], k=1)
+
+    started: list[tuple[str, str]] = []
+    started_lock = threading.Lock()
+    out = tmp_path / "o"
+
+    def fake(case: dict[str, Any], suite: str, rep: int, *_: Any) -> dict[str, Any]:
+        with started_lock:
+            started.append((suite, case["id"]))
+        if suite == "s4":
+            return dict(rn.make_run(suite, case["id"], rep, False, cost_usd=0.0, wall_s=1.0))
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline:
+            runs_f = out / "runs.jsonl"
+            if runs_f.exists() and sum(1 for ln in runs_f.read_text().splitlines() if '"s4"' in ln) >= 2:
+                break
+            time.sleep(0.01)
+        time.sleep(0.05)
+        return dict(rn.make_run(suite, case["id"], rep, True, cost_usd=0.1, wall_s=1.0))
+
+    monkeypatch.setattr(rn, "run_case", fake)
+    code = rb.execute(
+        "fake", "pr", "m", 10.0, steps, make_arms(tmp_path, CC_ARM), out, jobs=2
+    )
+    runs, meta = bg.load_round(out)
+    assert code == rb.NOT_VERIFIED_EXIT and meta["not_verified"] is True
+    assert any("s4" in e and "error" in e for e in meta["errors"])
+    assert sorted(t for s, t in started if s == "s5") == ["b0", "b1"]
+    assert len(runs) == 4
+
+
+def test_execute_parallel_exact_budget_boundary_is_consistent(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """Concurrent threads hitting spent == budget produce one consistent not_verified result."""
+    import threading
+
+    for c in ("a", "b"):
+        make_case(tmp_path / "cases", c)
+    cfg = cfg_with(tmp_path / "cases")
+    cfg["suite"]["s5"]["dir"] = str(tmp_path / "cases")
+    steps = rb.build_plan("pr", cfg, ["s4", "s5"], k=1)
+    gate = threading.Barrier(4, timeout=20)
+
+    def fake(case: dict[str, Any], suite: str, rep: int, *_: Any) -> dict[str, Any]:
+        gate.wait()
+        return dict(rn.make_run(suite, case["id"], rep, True, cost_usd=0.25, wall_s=1.0))
+
+    monkeypatch.setattr(rn, "run_case", fake)
+    out = tmp_path / "o"
+    code = rb.execute(
+        "fake", "pr", "m", 1.0, steps, make_arms(tmp_path, CC_ARM), out, jobs=2
+    )
+    runs, meta = bg.load_round(out)
+    assert code == rb.NOT_VERIFIED_EXIT and meta["not_verified"] is True
+    assert len(runs) == 4
+    assert sorted((r["suite"], r["task_id"]) for r in runs) == [
+        ("s4", "a"),
+        ("s4", "b"),
+        ("s5", "a"),
+        ("s5", "b"),
+    ]
+    assert meta["cost_usd"] == pytest.approx(1.0)
+
+
 def test_execute_stage_with_no_rows_is_not_verified(
     tmp_path: Path, monkeypatch: MP
 ) -> None:
