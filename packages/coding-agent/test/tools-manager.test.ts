@@ -1,7 +1,10 @@
 import type * as ChildProcess from "node:child_process";
 import type * as Fs from "node:fs";
 import type * as Os from "node:os";
+import { spawnSync } from "child_process";
+import { existsSync, statSync, writeFileSync } from "fs";
 import { arch, platform } from "os";
+import { basename, join } from "path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ensureTool, getLatestVersion, type ToolStatus } from "../src/utils/tools-manager.ts";
 
@@ -38,6 +41,10 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.mocked(arch).mockReturnValue("x64");
 	vi.mocked(platform).mockReturnValue("linux");
+	vi.mocked(existsSync).mockReset().mockReturnValue(false);
+	vi.mocked(spawnSync)
+		.mockReset()
+		.mockReturnValue({ error: new Error("not found") } as never);
 });
 
 function redirectResponse(location: string): Response {
@@ -171,5 +178,74 @@ describe("ensureTool", () => {
 				message: `ripgrep not found. Automatic download is not supported on linux/${architecture}. Install ripgrep with your system package manager.`,
 			},
 		]);
+	});
+
+	it("serializes concurrent installs of the same tool and uses a unique temp archive path", async () => {
+		delete process.env.NYCODE_OFFLINE;
+
+		let archiveDownloadCount = 0;
+		const archivePathsSeen: string[] = [];
+		let releaseFirstDownload: (() => void) | undefined;
+		const firstDownloadStarted = new Promise<void>((resolve) => {
+			releaseFirstDownload = resolve;
+		});
+		let allowFinishDownload: (() => void) | undefined;
+		const gate = new Promise<void>((resolve) => {
+			allowFinishDownload = resolve;
+		});
+
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: string | URL) => {
+				const url = String(input);
+				if (url.endsWith("/releases/latest")) {
+					return redirectResponse("https://github.com/sharkdp/fd/releases/tag/v10.4.2");
+				}
+				archiveDownloadCount++;
+				releaseFirstDownload?.();
+				await gate;
+				return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 });
+			}),
+		);
+
+		let installedPath: string | undefined;
+		vi.mocked(existsSync).mockImplementation((target) => {
+			const p = String(target);
+			if (installedPath && p === installedPath) return true;
+			if (!p.includes("extract_tmp_")) return false;
+			try {
+				statSync(p);
+				return true;
+			} catch {
+				return false;
+			}
+		});
+
+		vi.mocked(spawnSync).mockImplementation(((command: string, args?: readonly string[]) => {
+			if (command === "tar" && args) {
+				const archivePath = args[1];
+				const extractDir = args[3];
+				archivePathsSeen.push(archivePath);
+				// Archive must still exist on disk when tar runs.
+				statSync(archivePath);
+				writeFileSync(join(extractDir, "fd"), "#!/bin/sh\n");
+				return { status: 0, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+			}
+			return { error: new Error("not found") };
+		}) as never);
+
+		const firstCall = ensureTool("fd");
+		await firstDownloadStarted;
+		const secondCall = ensureTool("fd");
+		allowFinishDownload?.();
+
+		const [firstResult, secondResult] = await Promise.all([firstCall, secondCall]);
+		installedPath = firstResult;
+
+		expect(firstResult).toBeDefined();
+		expect(secondResult).toBe(firstResult);
+		expect(archiveDownloadCount).toBe(1);
+		expect(archivePathsSeen).toHaveLength(1);
+		expect(basename(archivePathsSeen[0])).not.toBe("fd-v10.4.2-x86_64-unknown-linux-musl.tar.gz");
 	});
 });

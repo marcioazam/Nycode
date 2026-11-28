@@ -2,8 +2,9 @@ import { Container, Editor, getKeybindings, setKeybindings, stripTerminalSequenc
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
 import type { AgentSession } from "../src/core/agent-session.ts";
-import { redactJsonValue, redactUrl } from "../src/core/bug-report.ts";
+import { collectBugReportMetadata, redactJsonValue, redactUrl } from "../src/core/bug-report.ts";
 import { KeybindingsManager } from "../src/core/keybindings.ts";
+import type { ModelRuntime } from "../src/core/model-runtime.ts";
 import { reportBug } from "../src/modes/interactive/bug-report.ts";
 import { ExtensionEditorComponent } from "../src/modes/interactive/components/extension-editor.ts";
 import { ExtensionSelectorComponent } from "../src/modes/interactive/components/extension-selector.ts";
@@ -131,5 +132,46 @@ describe("bug report redaction", () => {
 		expect(redactUrl("https://example.com/x?sig=first&sig=second&design=1")).toBe(
 			"https://example.com/x?sig=%3Credacted%3E&design=1",
 		);
+	});
+});
+
+describe("bug report metadata", () => {
+	it("collects NYCODE_* environment variable names and excludes legacy PI_* names", () => {
+		const prevNycodeOffline = process.env.NYCODE_OFFLINE;
+		const prevNycodeCustom = process.env.NYCODE_TEST_DIAG;
+		const prevPiLegacy = process.env.PI_LEGACY_TEST;
+		process.env.NYCODE_OFFLINE = "1";
+		process.env.NYCODE_TEST_DIAG = "secret-value";
+		process.env.PI_LEGACY_TEST = "1";
+		try {
+			const metadata = collectBugReportMetadata({
+				sessionId: "s1",
+				cwd: "/tmp/project",
+				includeSession: false,
+				includeSummary: false,
+				messageCount: 0,
+				modelRuntime: {
+					getProvider: () => undefined,
+					getProviderAuthStatus: () => "missing",
+					isUsingOAuth: () => false,
+					getRegisteredProviderIds: () => [],
+				} as unknown as ModelRuntime,
+				thinkingLevel: "off",
+				extensions: [],
+				extensionErrors: [],
+				globalSettings: {},
+				projectSettings: {},
+			});
+			expect(metadata.environment.nycodeEnvironmentVariables).toContain("NYCODE_OFFLINE");
+			expect(metadata.environment.nycodeEnvironmentVariables).toContain("NYCODE_TEST_DIAG");
+			expect(metadata.environment.nycodeEnvironmentVariables).not.toContain("PI_LEGACY_TEST");
+		} finally {
+			if (prevNycodeOffline === undefined) delete process.env.NYCODE_OFFLINE;
+			else process.env.NYCODE_OFFLINE = prevNycodeOffline;
+			if (prevNycodeCustom === undefined) delete process.env.NYCODE_TEST_DIAG;
+			else process.env.NYCODE_TEST_DIAG = prevNycodeCustom;
+			if (prevPiLegacy === undefined) delete process.env.PI_LEGACY_TEST;
+			else process.env.PI_LEGACY_TEST = prevPiLegacy;
+		}
 	});
 });

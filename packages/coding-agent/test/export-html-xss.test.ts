@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createContext, runInContext } from "node:vm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getExportTemplateDir } from "../src/config.ts";
 import { exportFromFile } from "../src/core/export-html/index.ts";
 import { CURRENT_SESSION_VERSION, type SessionHeader } from "../src/core/session-manager.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
@@ -73,6 +74,7 @@ function loadExportedViewer(html: string): ExportedViewer {
 
 describe("export HTML XSS sanitization", () => {
 	let tempDir: string;
+	let exportedHtml: string;
 	let viewer: ExportedViewer;
 
 	const headerPayloadId = 'sess"<img src=x onerror=alert(1)>';
@@ -198,7 +200,8 @@ describe("export HTML XSS sanitization", () => {
 		const jsonl = [header, ...entries].map((item) => JSON.stringify(item)).join("\n");
 		writeFileSync(sessionPath, `${jsonl}\n`);
 		const outPath = await exportFromFile(sessionPath, join(tempDir, "out.html"));
-		viewer = loadExportedViewer(readFileSync(outPath, "utf8"));
+		exportedHtml = readFileSync(outPath, "utf8");
+		viewer = loadExportedViewer(exportedHtml);
 	});
 
 	afterAll(() => {
@@ -328,5 +331,18 @@ describe("export HTML XSS sanitization", () => {
 		const unknownTypeTree = viewer.getTreeNodeDisplayHtml(viewer.entries[7]);
 		expect(unknownTypeTree).not.toContain("<script>");
 		expect(unknownTypeTree).toContain("[&lt;script&gt;alert(&quot;type&quot;)&lt;/script&gt;]");
+	});
+
+	it("embeds template and vendor JavaScript assets verbatim without $-replacement corruption", () => {
+		const templateDir = getExportTemplateDir();
+		const templateJs = readFileSync(join(templateDir, "template.js"), "utf8");
+		const markedJs = readFileSync(join(templateDir, "vendor", "marked.min.js"), "utf8");
+		const markedCjkFriendlyJs = readFileSync(join(templateDir, "vendor", "marked-cjk-friendly.min.js"), "utf8");
+		const hljsJs = readFileSync(join(templateDir, "vendor", "highlight.min.js"), "utf8");
+
+		expect(exportedHtml).toContain(templateJs);
+		expect(exportedHtml).toContain(markedJs);
+		expect(exportedHtml).toContain(markedCjkFriendlyJs);
+		expect(exportedHtml).toContain(hljsJs);
 	});
 });

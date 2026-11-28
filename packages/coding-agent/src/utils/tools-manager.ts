@@ -243,6 +243,8 @@ function extractZipArchive(archivePath: string, extractDir: string, assetName: s
 	throw new Error(`Failed to extract ${assetName}: ${failures.join("; ")}`);
 }
 
+const inFlightInstalls = new Map<"fd" | "rg", Promise<string>>();
+
 // Download and install a tool
 async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 	const config = TOOLS[tool];
@@ -264,22 +266,18 @@ async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 	mkdirSync(TOOLS_DIR, { recursive: true });
 
 	const downloadUrl = `https://github.com/${config.repo}/releases/download/${config.tagPrefix}${version}/${assetName}`;
-	const archivePath = join(TOOLS_DIR, assetName);
+	const uniqueId = `${config.binaryName}_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+	const archivePath = join(TOOLS_DIR, `download_tmp_${uniqueId}_${assetName}`);
+	const extractDir = join(TOOLS_DIR, `extract_tmp_${uniqueId}`);
 	const binaryExt = plat === "win32" ? ".exe" : "";
 	const binaryPath = join(TOOLS_DIR, config.binaryName + binaryExt);
 
-	// Download
-	await downloadFile(downloadUrl, archivePath);
-
-	// Extract into a unique temp directory. fd and rg downloads can run concurrently
-	// during startup, so sharing a fixed directory causes races.
-	const extractDir = join(
-		TOOLS_DIR,
-		`extract_tmp_${config.binaryName}_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
-	);
-	mkdirSync(extractDir, { recursive: true });
-
 	try {
+		// Download into a unique temporary path so concurrent processes never overwrite
+		// or delete each other's archive.
+		await downloadFile(downloadUrl, archivePath);
+		mkdirSync(extractDir, { recursive: true });
+
 		if (assetName.endsWith(".tar.gz")) {
 			extractTarGzArchive(archivePath, extractDir, assetName);
 		} else if (assetName.endsWith(".zip")) {
@@ -299,15 +297,20 @@ async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 			extractedBinary = findBinaryRecursively(extractDir, binaryFileName) ?? undefined;
 		}
 
-		if (extractedBinary) {
-			renameSync(extractedBinary, binaryPath);
-		} else {
+		if (!extractedBinary) {
 			throw new Error(`Binary not found in archive: expected ${binaryFileName} under ${extractDir}`);
 		}
 
-		// Make executable (Unix only)
+		// Make executable before renaming into place (Unix only).
 		if (plat !== "win32") {
-			chmodSync(binaryPath, 0o755);
+			chmodSync(extractedBinary, 0o755);
+		}
+
+		try {
+			renameSync(extractedBinary, binaryPath);
+		} catch (error) {
+			// Another process may have finished installing the same binary concurrently.
+			if (!existsSync(binaryPath)) throw error;
 		}
 	} finally {
 		// Cleanup
@@ -368,12 +371,22 @@ export async function ensureTool(
 		return undefined;
 	}
 
-	// Tool not found - download it
-	onStatus?.({ type: "info", message: `${config.name} not found. Downloading...` });
+	// Tool not found - serialize concurrent in-process installs per tool.
+	let installPromise = inFlightInstalls.get(tool);
+	const initiatedDownload = installPromise === undefined;
+	if (!installPromise) {
+		onStatus?.({ type: "info", message: `${config.name} not found. Downloading...` });
+		installPromise = downloadTool(tool).finally(() => {
+			inFlightInstalls.delete(tool);
+		});
+		inFlightInstalls.set(tool, installPromise);
+	}
 
 	try {
-		const path = await downloadTool(tool);
-		onStatus?.({ type: "info", message: `${config.name} installed to ${path}` });
+		const path = await installPromise;
+		if (initiatedDownload) {
+			onStatus?.({ type: "info", message: `${config.name} installed to ${path}` });
+		}
 		return path;
 	} catch (e) {
 		// Include the error cause chain: fetch failures surface as a bare

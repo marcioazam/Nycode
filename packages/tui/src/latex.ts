@@ -879,6 +879,8 @@ function renderLayout(source: string, nodes: readonly LayoutNode[]): Layout {
 	};
 }
 
+const MAX_PARSE_DEPTH = 256;
+
 class LatexParser {
 	private readonly source: string;
 	private readonly layoutNodes: LayoutNode[];
@@ -887,11 +889,22 @@ class LatexParser {
 	private supported = true;
 	private stackFractions = true;
 	private scriptDepth = 0;
+	private depth: number;
 
-	constructor(source: string, layoutNodes: LayoutNode[], display: boolean) {
+	constructor(source: string, layoutNodes: LayoutNode[], display: boolean, depth = 0) {
 		this.source = source;
 		this.layoutNodes = layoutNodes;
 		this.display = display;
+		this.depth = depth;
+	}
+
+	private enterDepth(): boolean {
+		if (this.depth >= MAX_PARSE_DEPTH) {
+			this.supported = false;
+			return false;
+		}
+		this.depth++;
+		return true;
 	}
 
 	render(): string | undefined {
@@ -903,91 +916,98 @@ class LatexParser {
 	}
 
 	private parseSequence(endCharacter?: string): string {
-		let result = "";
-		while (this.position < this.source.length) {
-			const character = this.source[this.position];
-			if (endCharacter && character === endCharacter) {
-				this.position++;
-				return result;
-			}
+		if (!this.enterDepth()) {
+			return "";
+		}
+		try {
+			let result = "";
+			while (this.supported && this.position < this.source.length) {
+				const character = this.source[this.position];
+				if (endCharacter && character === endCharacter) {
+					this.position++;
+					return result;
+				}
 
-			if (character === "}") {
-				this.supported = false;
-				return result;
-			}
+				if (character === "}") {
+					this.supported = false;
+					return result;
+				}
 
-			if (character === "{") {
-				this.position++;
-				result += this.parseSequence("}");
-				continue;
-			}
+				if (character === "{") {
+					this.position++;
+					result += this.parseSequence("}");
+					continue;
+				}
 
-			if (character === "\\") {
-				const command = this.parseCommand();
-				if (command === NEGATIVE_SPACE) {
-					result = result.trimEnd();
-					if (result.endsWith(NAMED_OPERATOR_END)) {
-						result = result.slice(0, -NAMED_OPERATOR_END.length);
+				if (character === "\\") {
+					const command = this.parseCommand();
+					if (command === NEGATIVE_SPACE) {
+						result = result.trimEnd();
+						if (result.endsWith(NAMED_OPERATOR_END)) {
+							result = result.slice(0, -NAMED_OPERATOR_END.length);
+						}
+					} else {
+						result += command;
 					}
-				} else {
-					result += command;
+					continue;
 				}
-				continue;
-			}
 
-			if (character === "^" || character === "_") {
-				this.position++;
-				result = result.trimEnd();
-				const script = this.parseScripts(character);
-				if (result.endsWith(NAMED_OPERATOR_END)) {
-					result = `${result.slice(0, -NAMED_OPERATOR_END.length)}${script}${NAMED_OPERATOR_END}`;
-				} else {
-					result += script;
+				if (character === "^" || character === "_") {
+					this.position++;
+					result = result.trimEnd();
+					const script = this.parseScripts(character);
+					if (result.endsWith(NAMED_OPERATOR_END)) {
+						result = `${result.slice(0, -NAMED_OPERATOR_END.length)}${script}${NAMED_OPERATOR_END}`;
+					} else {
+						result += script;
+					}
+					continue;
 				}
-				continue;
-			}
 
-			if (/\s/.test(character)) {
-				result += this.parseWhitespace();
-				continue;
-			}
+				if (/\s/.test(character)) {
+					result += this.parseWhitespace();
+					continue;
+				}
 
-			if (character === "=" || character === "<" || character === ">") {
-				result = `${result.trimEnd()} ${character} `;
-				this.position++;
-				continue;
-			}
-
-			if (character === "&") {
-				this.position++;
-				continue;
-			}
-
-			if (character === "~") {
-				this.position++;
-				result += " ";
-				continue;
-			}
-
-			if (character === ".") {
-				const marker = TRAILING_LAYOUT_MARKER_PATTERN.exec(result);
-				const node = marker ? this.layoutNodes[Number(marker[1])] : undefined;
-				if (node?.type === "matrix") {
-					const lastLine = node.lines.length - 1;
-					node.lines[lastLine] = `${node.lines[lastLine] ?? ""}${character}`;
+				if (character === "=" || character === "<" || character === ">") {
+					result = `${result.trimEnd()} ${character} `;
 					this.position++;
 					continue;
 				}
+
+				if (character === "&") {
+					this.position++;
+					continue;
+				}
+
+				if (character === "~") {
+					this.position++;
+					result += " ";
+					continue;
+				}
+
+				if (character === ".") {
+					const marker = TRAILING_LAYOUT_MARKER_PATTERN.exec(result);
+					const node = marker ? this.layoutNodes[Number(marker[1])] : undefined;
+					if (node?.type === "matrix") {
+						const lastLine = node.lines.length - 1;
+						node.lines[lastLine] = `${node.lines[lastLine] ?? ""}${character}`;
+						this.position++;
+						continue;
+					}
+				}
+
+				result += character;
+				this.position++;
 			}
 
-			result += character;
-			this.position++;
+			if (endCharacter) {
+				this.supported = false;
+			}
+			return result;
+		} finally {
+			this.depth--;
 		}
-
-		if (endCharacter) {
-			this.supported = false;
-		}
-		return result;
 	}
 
 	private parseScripts(initialMarker: "^" | "_"): string {
@@ -1302,23 +1322,30 @@ class LatexParser {
 	}
 
 	private parseRequiredArgumentValue(): string {
-		while (this.position < this.source.length && /\s/.test(this.source[this.position] ?? "")) {
-			this.position++;
-		}
-		if (this.position >= this.source.length) {
-			this.supported = false;
+		if (!this.enterDepth()) {
 			return "";
 		}
-		if (this.source[this.position] === "{") {
+		try {
+			while (this.position < this.source.length && /\s/.test(this.source[this.position] ?? "")) {
+				this.position++;
+			}
+			if (this.position >= this.source.length) {
+				this.supported = false;
+				return "";
+			}
+			if (this.source[this.position] === "{") {
+				this.position++;
+				return this.parseSequence("}");
+			}
+			if (this.source[this.position] === "\\") {
+				return this.parseCommand();
+			}
+			const value = this.source[this.position] ?? "";
 			this.position++;
-			return this.parseSequence("}");
+			return value;
+		} finally {
+			this.depth--;
 		}
-		if (this.source[this.position] === "\\") {
-			return this.parseCommand();
-		}
-		const value = this.source[this.position] ?? "";
-		this.position++;
-		return value;
 	}
 
 	private parseOptionalArgument(): string | undefined {
@@ -1368,8 +1395,123 @@ class LatexParser {
 		return undefined;
 	}
 
+	private isUnescapedAt(source: string, index: number): boolean {
+		let backslashes = 0;
+		for (let i = index - 1; i >= 0 && source[i] === "\\"; i--) {
+			backslashes++;
+		}
+		return backslashes % 2 === 0;
+	}
+
+	private findEnvironmentEnd(environment: string): number {
+		const beginMarker = `\\begin{${environment}}`;
+		const endMarker = `\\end{${environment}}`;
+		let depth = 1;
+		let searchFrom = this.position;
+		while (searchFrom < this.source.length) {
+			const nextBegin = this.source.indexOf(beginMarker, searchFrom);
+			const nextEnd = this.source.indexOf(endMarker, searchFrom);
+			if (nextEnd < 0) {
+				return -1;
+			}
+			if (nextBegin >= 0 && nextBegin < nextEnd) {
+				if (this.isUnescapedAt(this.source, nextBegin)) {
+					depth++;
+				}
+				searchFrom = nextBegin + beginMarker.length;
+			} else {
+				if (this.isUnescapedAt(this.source, nextEnd)) {
+					depth--;
+					if (depth === 0) {
+						return nextEnd;
+					}
+				}
+				searchFrom = nextEnd + endMarker.length;
+			}
+		}
+		return -1;
+	}
+
 	private splitEnvironmentRows(body: string): string[] {
-		return body.split(/\\\\(?:\[[^\]\n]*\])?/);
+		const rows: string[] = [];
+		let start = 0;
+		let envDepth = 0;
+		let index = 0;
+		while (index < body.length) {
+			if (body[index] === "\\") {
+				if (body[index + 1] === "\\") {
+					if (envDepth === 0) {
+						rows.push(body.slice(start, index));
+						index += 2;
+						if (body[index] === "[") {
+							const bracketEnd = body.indexOf("]", index + 1);
+							if (bracketEnd >= 0 && !body.slice(index + 1, bracketEnd).includes("\n")) {
+								index = bracketEnd + 1;
+							}
+						}
+						start = index;
+						continue;
+					}
+					index += 2;
+					continue;
+				}
+				if (body.startsWith("\\begin{", index)) {
+					const close = body.indexOf("}", index + 7);
+					if (close >= 0) {
+						envDepth++;
+						index = close + 1;
+						continue;
+					}
+				} else if (body.startsWith("\\end{", index)) {
+					const close = body.indexOf("}", index + 5);
+					if (close >= 0) {
+						if (envDepth > 0) envDepth--;
+						index = close + 1;
+						continue;
+					}
+				}
+				index += 2;
+				continue;
+			}
+			index++;
+		}
+		rows.push(body.slice(start));
+		return rows;
+	}
+
+	private splitEnvironmentCells(row: string): string[] {
+		const cells: string[] = [];
+		let start = 0;
+		let envDepth = 0;
+		let index = 0;
+		while (index < row.length) {
+			if (row[index] === "\\") {
+				if (row.startsWith("\\begin{", index)) {
+					const close = row.indexOf("}", index + 7);
+					if (close >= 0) {
+						envDepth++;
+						index = close + 1;
+						continue;
+					}
+				} else if (row.startsWith("\\end{", index)) {
+					const close = row.indexOf("}", index + 5);
+					if (close >= 0) {
+						if (envDepth > 0) envDepth--;
+						index = close + 1;
+						continue;
+					}
+				}
+				index += 2;
+				continue;
+			}
+			if (row[index] === "&" && envDepth === 0) {
+				cells.push(row.slice(start, index));
+				start = index + 1;
+			}
+			index++;
+		}
+		cells.push(row.slice(start));
+		return cells;
 	}
 
 	private parseEnvironment(): string {
@@ -1378,7 +1520,7 @@ class LatexParser {
 			return "";
 		}
 		const endMarker = `\\end{${environment}}`;
-		const end = this.source.indexOf(endMarker, this.position);
+		const end = this.findEnvironmentEnd(environment);
 		if (end < 0) {
 			this.supported = false;
 			return "";
@@ -1407,7 +1549,7 @@ class LatexParser {
 			const alignedBody = alignedAt ? body.replace(/^\s*\{[^}]*\}/, "") : body;
 			return this.splitEnvironmentRows(alignedBody)
 				.map((row) => {
-					const cells = row.split("&");
+					const cells = this.splitEnvironmentCells(row);
 					const source = alignedAt
 						? Array.from({ length: Math.ceil(cells.length / 2) }, (_, index) =>
 								cells.slice(index * 2, index * 2 + 2).join(""),
@@ -1436,7 +1578,7 @@ class LatexParser {
 
 	private renderCases(body: string): string {
 		const rows = this.splitEnvironmentRows(body)
-			.map((row) => row.split("&").map((cell) => this.renderNested(cell, false).trim()))
+			.map((row) => this.splitEnvironmentCells(row).map((cell) => this.renderNested(cell, false).trim()))
 			.filter((row) => row.some(Boolean));
 		const valueWidth = Math.max(0, ...rows.map((row) => visibleWidth((row[0] ?? "").replace(/,\s*$/, ""))));
 		const contents = rows.map((row) => {
@@ -1467,7 +1609,7 @@ class LatexParser {
 
 	private renderMatrix(environment: string, body: string): string {
 		const matrix = this.splitEnvironmentRows(body)
-			.map((row) => row.split("&").map((cell) => this.renderNested(cell, false).trim()))
+			.map((row) => this.splitEnvironmentCells(row).map((cell) => this.renderNested(cell, false).trim()))
 			.filter((row) => row.some(Boolean));
 		const columnCount = Math.max(0, ...matrix.map((row) => row.length));
 		const columnWidths = Array.from({ length: columnCount }, (_, column) =>
@@ -1511,7 +1653,12 @@ class LatexParser {
 	}
 
 	private renderNested(source: string, stackFractions = true): string {
-		const rendered = new LatexParser(source, this.layoutNodes, this.display && stackFractions).render();
+		const rendered = new LatexParser(
+			source,
+			this.layoutNodes,
+			this.display && stackFractions,
+			this.depth + 1,
+		).render();
 		if (rendered === undefined) {
 			this.supported = false;
 			return source;

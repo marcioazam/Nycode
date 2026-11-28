@@ -562,4 +562,34 @@ R\left(\frac{\pi}{4}\right)
 			`unexpected stray marker index digit in ${JSON.stringify(opFracWithLimit)}`,
 		);
 	});
+
+	it("returns undefined without throwing on deeply nested LaTeX input", () => {
+		const deepBraces = `${"{".repeat(50_000)}x${"}".repeat(50_000)}`;
+		assert.strictEqual(renderLatex(deepBraces), undefined);
+
+		const deepFracs = `${"\\frac{1}{".repeat(5_000)}x${"}".repeat(5_000)}`;
+		assert.strictEqual(renderLatex(deepFracs), undefined);
+		assert.strictEqual(renderLatex(deepFracs, { display: true }), undefined);
+
+		const deepCommands = `${"\\sqrt".repeat(5_000)}x`;
+		assert.strictEqual(renderLatex(deepCommands), undefined);
+
+		const deepEnvs = `${"\\begin{equation}".repeat(500)}x${"\\end{equation}".repeat(500)}`;
+		assert.strictEqual(renderLatex(deepEnvs), undefined);
+	});
+
+	it("parses nested same-name environments without truncating at the inner end marker", () => {
+		assert.strictEqual(
+			renderLatex(String.raw`\begin{pmatrix} a & \begin{pmatrix} b \end{pmatrix} \end{pmatrix}`),
+			"⎛ a │ ⎛ b ⎞ ⎞",
+		);
+		assert.strictEqual(
+			renderLatex(String.raw`\begin{pmatrix} a & \begin{pmatrix} b & c \end{pmatrix} \end{pmatrix}`),
+			"⎛ a │ ⎛ b │ c ⎞ ⎞",
+		);
+		assert.strictEqual(
+			renderLatex(String.raw`\begin{equation}\begin{equation}x + 1\end{equation}\end{equation}`),
+			"x + 1",
+		);
+	});
 });

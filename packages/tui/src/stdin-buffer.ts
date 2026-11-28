@@ -22,6 +22,8 @@ import { EventEmitter } from "events";
 const ESC = "\x1b";
 const DEFAULT_SEQUENCE_TIMEOUT_MS = 50;
 const DEFAULT_ESCAPE_TIMEOUT_MS = 10;
+const DEFAULT_PASTE_TIMEOUT_MS = 2_000;
+const DEFAULT_MAX_PASTE_SIZE = 4 * 1024 * 1024;
 const BRACKETED_PASTE_START = "\x1b[200~";
 const BRACKETED_PASTE_END = "\x1b[201~";
 // Color and program-status OSC replies, XTVersion, and Kitty graphics replies.
@@ -303,6 +305,16 @@ export type StdinBufferOptions = {
 	 * (default: 10ms). Increase for high-latency Alt+key input (SSH).
 	 */
 	escapeTimeout?: number;
+	/**
+	 * Maximum idle time to wait while in bracketed paste mode before flushing
+	 * an unterminated paste and resuming normal input (default: 2000ms).
+	 */
+	pasteTimeout?: number;
+	/**
+	 * Maximum characters buffered in an unterminated bracketed paste before
+	 * flushing and exiting paste mode (default: 4 MiB).
+	 */
+	maxPasteSize?: number;
 };
 
 export type StdinBufferEventMap = {
@@ -319,6 +331,8 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 	private timeout: ReturnType<typeof setTimeout> | null = null;
 	private readonly timeoutMs: number;
 	private readonly escapeTimeoutMs: number;
+	private readonly pasteTimeoutMs: number;
+	private readonly maxPasteSize: number;
 	private pasteMode: boolean = false;
 	private pasteBuffer: string = "";
 	private pendingKittyPrintableCodepoint: number | undefined;
@@ -327,6 +341,8 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 		super();
 		this.timeoutMs = options.timeout ?? DEFAULT_SEQUENCE_TIMEOUT_MS;
 		this.escapeTimeoutMs = options.escapeTimeout ?? DEFAULT_ESCAPE_TIMEOUT_MS;
+		this.pasteTimeoutMs = options.pasteTimeout ?? DEFAULT_PASTE_TIMEOUT_MS;
+		this.maxPasteSize = options.maxPasteSize ?? DEFAULT_MAX_PASTE_SIZE;
 	}
 
 	public process(data: string | Buffer): void {
@@ -417,11 +433,23 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 	private processPasteBuffer(): void {
 		const endIndex = findPasteEndIndex(this.pasteBuffer);
 		if (endIndex === -1) {
+			if (this.pasteBuffer.length >= this.maxPasteSize) {
+				this.completeUnterminatedPaste();
+				return;
+			}
+			this.timeout = setTimeout(() => {
+				this.timeout = null;
+				this.completeUnterminatedPaste();
+			}, this.pasteTimeoutMs);
 			return;
 		}
 
 		const remaining = this.pasteBuffer.slice(endIndex + BRACKETED_PASTE_END.length);
-		if (remaining.length > 0 && !remaining.startsWith(BRACKETED_PASTE_START)) {
+		if (
+			remaining.length > 0 &&
+			!remaining.startsWith(BRACKETED_PASTE_START) &&
+			this.pasteBuffer.length < this.maxPasteSize
+		) {
 			// Trailing bytes after an end marker in the same chunk may be pasted
 			// content after an embedded spoofed `\x1b[201~` whose real closing
 			// marker arrives in the next chunk. Wait briefly before closing paste.
@@ -433,6 +461,22 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 		}
 
 		this.completePasteAt(endIndex);
+	}
+
+	private completeUnterminatedPaste(): void {
+		if (!this.pasteMode) {
+			return;
+		}
+		const pastedContent = this.pasteBuffer
+			.slice(0, this.maxPasteSize)
+			.replaceAll(BRACKETED_PASTE_START, "")
+			.replaceAll(BRACKETED_PASTE_END, "");
+
+		this.pasteMode = false;
+		this.pasteBuffer = "";
+		this.pendingKittyPrintableCodepoint = undefined;
+
+		this.emit("paste", pastedContent);
 	}
 
 	private completePasteAt(endIndex: number): void {

@@ -31,7 +31,7 @@ import { createInterface } from "readline";
 import { StringDecoder } from "string_decoder";
 import { APP_NAME, getAgentDir as getDefaultAgentDir, getSessionsDir } from "../config.ts";
 import { normalizePath, pathsEqual, resolvePath } from "../utils/paths.ts";
-import { type FinderTarget, installCwdFinders } from "./cwd-switch/finders.ts";
+import { encodeSessionDirName, type FinderTarget, installCwdFinders } from "./cwd-switch/finders.ts";
 import {
 	type BashExecutionMessage,
 	type CustomMessage,
@@ -595,8 +595,7 @@ export function buildSessionContext(
 function getDefaultSessionDirPath(cwd: string, agentDir: string = getDefaultAgentDir()): string {
 	const resolvedCwd = resolvePath(cwd);
 	const resolvedAgentDir = resolvePath(agentDir);
-	const safePath = `--${resolvedCwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`;
-	return join(resolvedAgentDir, "sessions", safePath);
+	return join(resolvedAgentDir, "sessions", encodeSessionDirName(resolvedCwd));
 }
 
 export function getDefaultSessionDir(cwd: string, agentDir: string = getDefaultAgentDir()): string {

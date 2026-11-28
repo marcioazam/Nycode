@@ -985,6 +985,12 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 			return;
 		}
 
+		if (this.scrollbarDrag) {
+			this.handleScrollbarMouseEvent(raw);
+			if (!this.scrollbarDrag) this.updateScrollbarHover(raw.x, raw.y);
+			return;
+		}
+
 		if (this.handleSearchMouseEvent(raw)) return;
 
 		const overlay = this.dispatchMouseToOverlay(event);

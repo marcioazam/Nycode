@@ -215,16 +215,22 @@ export class Explainer {
 		if (typeof node.maxProperties === "number" && count > node.maxProperties) {
 			push("maxProperties", `expected at most ${node.maxProperties} properties`);
 		}
-		const dependencies = {
-			...(this.c.draft === "7" || !isSchemaObject(node.dependentRequired) ? {} : node.dependentRequired),
-			...(isSchemaObject(node.dependencies) ? node.dependencies : {}),
-		};
-		for (const [k, d] of Object.entries(dependencies)) {
-			if (!Object.hasOwn(v, k)) continue;
-			if (!Array.isArray(d)) this.walk(d, b, v, path, out);
-			else
-				for (const r of d)
+		if (this.c.draft !== "7" && isSchemaObject(node.dependentRequired)) {
+			for (const [k, list] of Object.entries(node.dependentRequired)) {
+				if (!Object.hasOwn(v, k) || !Array.isArray(list)) continue;
+				for (const r of list)
 					if (!Object.hasOwn(v, r)) push("dependentRequired", `required when ${k} is present`, pointer(path, r));
+			}
+		}
+		if (isSchemaObject(node.dependencies)) {
+			for (const [k, d] of Object.entries(node.dependencies)) {
+				if (!Object.hasOwn(v, k)) continue;
+				if (!Array.isArray(d)) this.walk(d, b, v, path, out);
+				else
+					for (const r of d)
+						if (!Object.hasOwn(v, r))
+							push("dependentRequired", `required when ${k} is present`, pointer(path, r));
+			}
 		}
 		if (this.c.draft !== "7" && isSchemaObject(node.dependentSchemas)) {
 			for (const [k, s] of Object.entries(node.dependentSchemas))

@@ -607,6 +607,52 @@ describe("TuiAltScreen", () => {
 		tui.stop();
 	});
 
+	it("ends a scrollbar drag when the release lands on an overlay opened mid-drag", async () => {
+		const terminal = new RecordingTerminal(80, 12);
+		const tui = new TuiAltScreen(terminal);
+		const presses: Array<{ x: number; y: number }> = [];
+		const content = new MouseRegion(
+			new Text(Array.from({ length: 60 }, (_, index) => `line ${index + 1}`).join("\n"), 0, 0),
+			(event) => {
+				if (event.type !== "press") return undefined;
+				presses.push({ x: event.x, y: event.y });
+				return { handled: true };
+			},
+		);
+		const scrollView = new ScrollView(content, { primary: true, scrollbar: "always" });
+		tui.setLayoutRoot(scrollView);
+		tui.start();
+		try {
+			await terminal.waitForRender();
+			assert.strictEqual(scrollView.scrollTop, 0);
+
+			// Start dragging the scrollbar on column 80, row 6.
+			terminal.sendInput("\x1b[<0;80;6M");
+			await terminal.waitForRender();
+			const scrollAfterStart = scrollView.scrollTop;
+			assert.ok(scrollAfterStart > 0);
+
+			// Open transcript search overlay (top-right) mid-drag, then release over it.
+			terminal.sendInput("\x1b[102;6u");
+			await terminal.waitForRender();
+			terminal.sendInput("\x1b[<0;70;2m");
+			await terminal.waitForRender();
+
+			// Plain motion outside the overlay must not keep scrolling.
+			terminal.sendInput("\x1b[<35;5;12M");
+			await terminal.waitForRender();
+			assert.strictEqual(scrollView.scrollTop, scrollAfterStart);
+
+			// Next press outside the overlay must reach the component instead of continuing the drag.
+			terminal.sendInput("\x1b[<0;5;10M");
+			await terminal.waitForRender();
+			assert.strictEqual(scrollView.scrollTop, scrollAfterStart);
+			assert.strictEqual(presses.length, 1);
+		} finally {
+			tui.stop();
+		}
+	});
+
 	// #9758: wheel line counts can change at runtime; Alt keeps its multiplier.
 	it("applies runtime wheel line count updates", async () => {
 		const terminal = new VirtualTerminal(20, 4);

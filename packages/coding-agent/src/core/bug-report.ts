@@ -86,7 +86,7 @@ function collectEnvironment() {
 		},
 		// Names help diagnose configuration; values never leave the machine.
 		nycodeEnvironmentVariables: Object.keys(process.env)
-			.filter((name) => name.startsWith("PI_"))
+			.filter((name) => name.startsWith("NYCODE_"))
 			.sort(),
 	};
 }

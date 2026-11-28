@@ -241,6 +241,47 @@ describe("NestedToolCallRunner", () => {
 
 		expect(maxActive).toBe(1);
 	});
+
+	it("returns isError and records incomplete arguments for circular and BigInt arguments", async () => {
+		let executed = 0;
+		const echo: AgentTool = {
+			name: "echo",
+			label: "Echo",
+			description: "Echo",
+			parameters: Type.Object({}),
+			async execute() {
+				executed++;
+				return { content: [{ type: "text", text: "ok" }], details: {} };
+			},
+		};
+		const { runner, events } = createRunner([echo]);
+
+		const circular: Record<string, unknown> = {};
+		circular.self = circular;
+
+		const circularOutcome = await runner.execute("call", "echo", circular);
+		const bigIntOutcome = await runner.execute("call", "echo", { count: 1n });
+
+		expect(executed).toBe(0);
+		expect(circularOutcome.isError).toBe(true);
+		expect(bigIntOutcome.isError).toBe(true);
+		expect(events.map((event) => [event.type, event.toolCallId, event.parentToolCallId])).toEqual([
+			["tool_execution_start", "call/1", "call"],
+			["tool_execution_end", "call/1", "call"],
+			["tool_execution_start", "call/2", "call"],
+			["tool_execution_end", "call/2", "call"],
+		]);
+
+		const summary = runner.takeRecord("call")?.calls;
+		expect(summary?.complete).toBe(false);
+		expect(summary?.calls).toHaveLength(2);
+		expect(summary?.calls[0]).toMatchObject({ id: "call/1", name: "echo", status: "error" });
+		expect(summary?.calls[0].arguments).toBeUndefined();
+		expect(summary?.calls[0].error).toContain("Invalid arguments");
+		expect(summary?.calls[1]).toMatchObject({ id: "call/2", name: "echo", status: "error" });
+		expect(summary?.calls[1].arguments).toBeUndefined();
+		expect(summary?.calls[1].error).toContain("Invalid arguments");
+	});
 });
 
 describe("NestedCallRecorder", () => {
@@ -285,5 +326,20 @@ describe("NestedCallRecorder", () => {
 		expect(snapshot?.calls.every((entry) => entry.status === "unfinished")).toBe(true);
 		expect(snapshot?.complete).toBe(false);
 		expect(records).toHaveLength(6);
+	});
+
+	it("handles non-JSON-serializable arguments without throwing", () => {
+		const recorder = new NestedCallRecorder();
+		const circular: Record<string, unknown> = {};
+		circular.self = circular;
+		const r1 = recorder.start(call("c1", circular as unknown as Parameters<typeof call>[1]));
+		recorder.finish(r1, true, "bad args");
+		const r2 = recorder.start(call("c2", { n: 1n } as unknown as Parameters<typeof call>[1]));
+		recorder.finish(r2, true, "bad args");
+
+		const snapshot = recorder.snapshot();
+		expect(snapshot?.complete).toBe(false);
+		expect(snapshot?.calls[0].arguments).toBeUndefined();
+		expect(snapshot?.calls[1].arguments).toBeUndefined();
 	});
 });

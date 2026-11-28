@@ -91,6 +91,29 @@ describe("errors", () => {
 			{ path: "/version", keyword: "anyOf", message: "expected one of [1n,2n]" },
 		]);
 	});
+
+	it("reports dependentRequired errors even when legacy dependencies specifies the same key", () => {
+		const arrayCombined = compile({
+			type: "object",
+			dependentRequired: { a: ["b"] },
+			dependencies: { a: ["c"] },
+		});
+		expect(arrayCombined.errors({ a: 1, c: 1 })).toEqual([
+			{ path: "/b", keyword: "dependentRequired", message: "required when a is present" },
+		]);
+		expect(arrayCombined.errors({ a: 1, b: 1 })).toEqual([
+			{ path: "/c", keyword: "dependentRequired", message: "required when a is present" },
+		]);
+
+		const schemaCombined = compile({
+			type: "object",
+			dependentRequired: { a: ["b"] },
+			dependencies: { a: { required: ["c"] } },
+		});
+		expect(schemaCombined.errors({ a: 1, c: 1 })).toEqual([
+			{ path: "/b", keyword: "dependentRequired", message: "required when a is present" },
+		]);
+	});
 });
 
 describe("values", () => {

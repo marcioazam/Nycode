@@ -563,19 +563,19 @@ describe("TUI Kitty image cleanup", () => {
 		tui.stop();
 	});
 
-	it("redraws image lines when an earlier reserved image row changes", async () => {
+	it("redraws image lines when a reserved image row changes", async () => {
 		const terminal = new LoggingVirtualTerminal(40, 10);
 		const tui: TUI = new TuiMainScreen(terminal);
 		const component = new TestComponent();
 		tui.addChild(component);
 
 		const image = encodeKitty("AAAA", { columns: 2, rows: 2, imageId: 88, moveCursor: false });
-		component.lines = ["", image];
+		component.lines = [image, ""];
 		tui.start();
 		await terminal.waitForRender();
 		terminal.clearWrites();
 
-		component.lines = ["covered", image];
+		component.lines = [image, "covered"];
 		tui.requestRender();
 		await terminal.waitForRender();
 
@@ -586,6 +586,31 @@ describe("TUI Kitty image cleanup", () => {
 		assert.ok(drawIndex >= 0, "unchanged image line should be redrawn after deleting the placement");
 		assert.ok(deleteIndex < drawIndex, "old placement must be deleted before the image line is redrawn");
 		assert.ok(!writes.includes("\x1b[2J"), "reserved row changes should not force a full redraw");
+
+		tui.stop();
+	});
+
+	it("does not delete or re-emit Kitty images strictly below the changed range", async () => {
+		const terminal = new LoggingVirtualTerminal(40, 10);
+		const tui: TUI = new TuiMainScreen(terminal);
+		const component = new TestComponent();
+		tui.addChild(component);
+
+		const image = encodeKitty("AAAA", { columns: 2, rows: 2, imageId: 89, moveCursor: false });
+		component.lines = ["status: 1", image, "", "footer"];
+		tui.start();
+		await terminal.waitForRender();
+		terminal.clearWrites();
+
+		component.lines = ["status: 2", image, "", "footer"];
+		tui.requestRender();
+		await terminal.waitForRender();
+
+		const writes = terminal.getWrites();
+		assert.ok(writes.includes("status: 2"), "changed line above image should be rendered");
+		assert.ok(!writes.includes(deleteKittyImage(89)), "unrelated image below change should not be deleted");
+		assert.ok(!writes.includes(image), "unrelated image below change should not be re-emitted");
+		assert.ok(!writes.includes("\x1b[2J"), "single-line update above image should stay differential");
 
 		tui.stop();
 	});

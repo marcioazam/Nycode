@@ -430,8 +430,9 @@ async function checkDaemon(target: SshTarget, remote: RemotePlatform, file: stri
 }
 
 /**
- * Make sure the daemon is on the remote machine, verified by its SHA-256 before it ever runs, and remove daemons of
- * other contents. The upload goes to a new temporary file and is renamed into place only once its hash matches.
+ * Make sure the daemon is on the remote machine, verified by its SHA-256 before it ever runs.
+ * The upload goes to a new temporary file and is renamed into place only once its hash matches.
+ * Other hash-named daemons are left untouched so concurrent clients or restarts cannot lose a verified binary.
  * Returns the remote path of the binary.
  */
 export async function deployDaemon(
@@ -464,8 +465,6 @@ export async function deployDaemon(
 				`if ((Get-FileHash -Algorithm SHA256 -LiteralPath $t).Hash.ToLower() -ne '${sha256}') { Remove-Item -LiteralPath $t; throw 'nycode-env upload is corrupt' }`,
 				// A running daemon or a virus scanner can hold the old file for a moment.
 				"for ($i = 0; ; $i++) { try { Move-Item -Force -LiteralPath $t -Destination $f; break } catch { if ($i -ge 20) { throw }; Start-Sleep -Milliseconds 250 } }",
-				// Older daemons; one that is running stays until it exits.
-				"Get-ChildItem -LiteralPath $d -Filter 'nycode-env-*.exe' | Where-Object { $_.FullName -ne $f } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -ErrorAction SilentlyContinue }",
 				"'deployed'",
 			].join("; "),
 		);
@@ -485,8 +484,6 @@ export async function deployDaemon(
 		`if [ "$(hash "$t")" != ${sha256} ]; then rm -f "$t"; echo "nycode-env upload is corrupt" >&2; exit 1; fi`,
 		'chmod 700 "$t"',
 		'mv -f "$t" "$f"',
-		// Older daemons; running ones keep their file open until they exit.
-		'for old in "$d"/nycode-env-*; do [ "$old" = "$f" ] || rm -f "$old"; done',
 		"echo deployed",
 	].join("\n");
 	await runSsh(target, `sh -c ${quotePosix(upload)}`, { stdin: bytes, timeoutMs: UPLOAD_TIMEOUT_MS });

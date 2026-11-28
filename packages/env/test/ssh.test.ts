@@ -137,10 +137,12 @@ describe.skipIf(sshd === undefined)("SSH bootstrap", () => {
 			expect(remote.home).toBe(home);
 			const deployed = readFileSync(join(home, ".nycode/mobile/tools", deployedName));
 			expect(deployed.equals(readFileSync(daemon))).toBe(true);
-			// Daemons of other contents are removed.
+			// Daemons of other contents are preserved so concurrent clients do not lose their verified binary.
 			expect(
-				readdirSync(join(home, ".nycode/mobile/tools")).filter((name) => name.startsWith("nycode-env-")),
-			).toEqual([deployedName]);
+				readdirSync(join(home, ".nycode/mobile/tools"))
+					.filter((name) => name.startsWith("nycode-env-"))
+					.sort(),
+			).toEqual(["nycode-env-0123456789abcdef0123456789abcdef", deployedName].sort());
 			const env = new RemoteExecutionEnv({ connection, id: "nycode-env:test", cwd: home });
 			getOrThrow(await env.writeFile("over-ssh.txt", "hello", context));
 			expect(getOrThrow(await env.readTextFile("over-ssh.txt", context))).toBe("hello");
@@ -479,6 +481,69 @@ process.exit(1);`,
 			const b64Match = launchCall.command.match(/FromBase64String\('([A-Za-z0-9+/=]+)'\)/);
 			if (!b64Match) throw new Error(`Expected base64 path in command: ${launchCall.command}`);
 			expect(Buffer.from(b64Match[1], "base64").toString("utf8")).toBe(expectedFile);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	it("preserves other hash-named daemons during concurrent deployments (S03R0-005)", async () => {
+		const root = mkdtempSync(join(tmpdir(), "nycode-env-concurrent-"));
+		try {
+			const remoteHome = join(root, "remote-home");
+			mkdirSync(remoteHome, { recursive: true });
+			const binaryA = join(root, "daemon-a");
+			const binaryB = join(root, "daemon-b");
+			writeFileSync(binaryA, "daemon-bytes-version-a");
+			writeFileSync(binaryB, "daemon-bytes-version-b");
+
+			// Fake ssh that executes the remote POSIX command locally against `remoteHome`.
+			const { target } = createFakeSshTarget(
+				root,
+				`const { spawnSync } = require("node:child_process");
+const result = spawnSync("sh", ["-c", command], { input: fs.readFileSync(0) });
+if (result.stdout) process.stdout.write(result.stdout);
+if (result.stderr) process.stderr.write(result.stderr);
+process.exit(result.status ?? 1);`,
+			);
+			const remote: RemotePlatform = { platform: "linux", arch: "x64", home: remoteHome, warnings: [] };
+
+			const pathA = await deployDaemon(target, remote, binaryA);
+			const pathB = await deployDaemon(target, remote, binaryB);
+
+			expect(pathA).not.toBe(pathB);
+			expect(existsSync(pathA)).toBe(true);
+			expect(existsSync(pathB)).toBe(true);
+			expect(readFileSync(pathA, "utf8")).toBe("daemon-bytes-version-a");
+			expect(readFileSync(pathB, "utf8")).toBe("daemon-bytes-version-b");
+
+			// Windows upload script must also not delete other hash-named daemons.
+			const winDir = mkdtempSync(join(root, "win-"));
+			const winFake = createFakeSshTarget(
+				winDir,
+				`const encoded = command.split("-EncodedCommand ")[1];
+const decoded = Buffer.from(encoded, "base64").toString("utf16le");
+if (decoded.includes("Test-Path")) {
+	process.stdout.write("missing\\n");
+	process.exit(0);
+}
+process.stdout.write("deployed\\n");
+process.exit(0);`,
+			);
+			const winRemote: RemotePlatform = {
+				platform: "windows",
+				arch: "x64",
+				home: "C:\\Users\\alice",
+				shell: "powershell",
+				warnings: [],
+			};
+			await deployDaemon(winFake.target, winRemote, binaryB);
+			const winCalls = JSON.parse(readFileSync(winFake.logFile, "utf8")) as Array<{ command: string }>;
+			const uploadCall = winCalls.at(-1)!;
+			const decodedUpload = Buffer.from(uploadCall.command.split("-EncodedCommand ")[1], "base64").toString(
+				"utf16le",
+			);
+			expect(decodedUpload).not.toContain("Get-ChildItem");
+			expect(decodedUpload).not.toContain("nycode-env-*.exe");
 		} finally {
 			rmSync(root, { recursive: true, force: true });
 		}
