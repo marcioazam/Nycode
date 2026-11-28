@@ -223,7 +223,7 @@ test("tracker: scripted event stream fills record and transcript; writes are thr
 	assert.equal(items[0].text, "hello\nworld");
 	assert.equal(items[2].isError, true);
 	assert.equal(items[2].text, "out");
-	assert.equal(items[3].text, "line1\nfinal   \u0007line  \n\n");
+	assert.equal(items[3].text, "line1\nfinal   line  \n\n");
 	tr.finish({ exitCode: 0 });
 	tr.onLine(lineOf({ type: "tool_execution_start", toolName: "x", args: {} }));
 	assert.equal(readRec(dir, rid).toolCalls, 1, "ignored after finish");
