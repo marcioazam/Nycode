@@ -9,7 +9,19 @@ set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
 ROOT=$PWD
 CIDIR=scripts/ci
-TMP=${RUNNER_TEMP:-$(mktemp -d)}
+OWN_TMP=0
+if [ -n "${RUNNER_TEMP:-}" ]; then
+  TMP=$RUNNER_TEMP
+else
+  TMP=$(mktemp -d)
+  OWN_TMP=1
+fi
+MUTATION_SCRATCH=''
+cleanup_tmp() {
+  [ -n "$MUTATION_SCRATCH" ] && rm -rf -- "$MUTATION_SCRATCH"
+  [ "$OWN_TMP" -eq 1 ] && rm -rf -- "$TMP"
+}
+trap cleanup_tmp EXIT
 export PATH="$HOME/.local/bin:$PATH"
 export PYTHONDONTWRITEBYTECODE=1
 fails=()
@@ -162,8 +174,42 @@ markdownlint() {
   "$dir/node_modules/.bin/markdownlint-cli2" --config "$CIDIR/markdownlint.jsonc" "$@"
 }
 
+mutate_file() {
+  local baseline=$1 f=$2 dir=$3 t=$4 scratch=$5 score killed total base
+  git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$scratch"
+  printf '[mutmut]\nsource_paths=%s\nonly_mutate=%s\npytest_add_cli_args_test_selection=%s\n' "$dir" "$f" "$t" >"$scratch/setup.cfg"
+  (
+    cd "$scratch" && timeout 900 mutmut run >"$scratch/run.log" 2>&1
+    mutmut export-cicd-stats >/dev/null 2>&1
+  ) || true
+  if [ ! -f "$scratch/mutants/mutmut-cicd-stats.json" ] || grep -q 'Stopping early' "$scratch/run.log"; then
+    # mutmut 3 keys mutants by module path; tests that import a flat script dir via sys.path
+    # (most of this repo) record other keys, so no score exists: say so, never report 0 or pass.
+    echo "::warning title=mutation::$f not measured (mutmut could not map tests to mutants)"
+    grep -m3 -E 'Stopping early|Recorded keys|Expected keys' "$scratch/run.log" || tail -3 "$scratch/run.log"
+    if [ -n "$(jq -r --arg f "$f" '.[$f] // empty' "$baseline" 2>/dev/null || true)" ]; then fails+=("mutation:$f(not measured)"); fi
+    return 0
+  fi
+  killed=$(jq .killed "$scratch/mutants/mutmut-cicd-stats.json")
+  total=$(jq .total "$scratch/mutants/mutmut-cicd-stats.json")
+  [ "$total" -gt 0 ] || {
+    echo "mutation: $f has 0 mutants"
+    return 0
+  }
+  score=$(awk -v k="$killed" -v t="$total" 'BEGIN{printf "%.4f", k/t}')
+  base=$(jq -r --arg f "$f" '.[$f] // empty' "$baseline" 2>/dev/null || true)
+  if [ -z "$base" ]; then
+    echo "mutation: $f score=$score ($killed/$total) no baseline recorded: informational"
+  elif awk -v s="$score" -v b="$base" 'BEGIN{exit !(s+0 < b+0)}'; then
+    echo "::error title=mutation::$f score $score < baseline $base"
+    fails+=("mutation:$f")
+  else
+    echo "mutation: $f score=$score >= baseline $base"
+  fi
+}
+
 mutation() {
-  local baseline="$CIDIR/mutmut-baseline.json" f stem dir t scratch score killed total base
+  local baseline="$CIDIR/mutmut-baseline.json" f stem dir t scratch
   for f in "${PY[@]}"; do
     stem=$(basename "$f" .py)
     case $stem in test_* | *_test | conftest) continue ;; esac
@@ -174,37 +220,11 @@ mutation() {
       echo "mutation: $f has no sibling test; skipped"
       continue
     }
-    scratch=$(mktemp -d)
-    git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$scratch"
-    printf '[mutmut]\nsource_paths=%s\nonly_mutate=%s\npytest_add_cli_args_test_selection=%s\n' "$dir" "$f" "$t" >"$scratch/setup.cfg"
-    (
-      cd "$scratch" && timeout 900 mutmut run >"$scratch/run.log" 2>&1
-      mutmut export-cicd-stats >/dev/null 2>&1
-    ) || true
-    if [ ! -f "$scratch/mutants/mutmut-cicd-stats.json" ] || grep -q 'Stopping early' "$scratch/run.log"; then
-      # mutmut 3 keys mutants by module path; tests that import a flat script dir via sys.path
-      # (most of this repo) record other keys, so no score exists: say so, never report 0 or pass.
-      echo "::warning title=mutation::$f not measured (mutmut could not map tests to mutants)"
-      grep -m3 -E 'Stopping early|Recorded keys|Expected keys' "$scratch/run.log" || tail -3 "$scratch/run.log"
-      if [ -n "$(jq -r --arg f "$f" '.[$f] // empty' "$baseline" 2>/dev/null || true)" ]; then fails+=("mutation:$f(not measured)"); fi
-      continue
-    fi
-    killed=$(jq .killed "$scratch/mutants/mutmut-cicd-stats.json")
-    total=$(jq .total "$scratch/mutants/mutmut-cicd-stats.json")
-    [ "$total" -gt 0 ] || {
-      echo "mutation: $f has 0 mutants"
-      continue
-    }
-    score=$(awk -v k="$killed" -v t="$total" 'BEGIN{printf "%.4f", k/t}')
-    base=$(jq -r --arg f "$f" '.[$f] // empty' "$baseline" 2>/dev/null || true)
-    if [ -z "$base" ]; then
-      echo "mutation: $f score=$score ($killed/$total) no baseline recorded: informational"
-    elif awk -v s="$score" -v b="$base" 'BEGIN{exit !(s+0 < b+0)}'; then
-      echo "::error title=mutation::$f score $score < baseline $base"
-      fails+=("mutation:$f")
-    else
-      echo "mutation: $f score=$score >= baseline $base"
-    fi
+    scratch=$(mktemp -d "$TMP/mutmut.XXXXXX")
+    MUTATION_SCRATCH=$scratch
+    mutate_file "$baseline" "$f" "$dir" "$t" "$scratch"
+    rm -rf -- "$scratch"
+    MUTATION_SCRATCH=''
   done
 }
 

@@ -1,16 +1,24 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { encodeLegacySessionDir, encodeSessionDir as encodeCanonicalSessionDir } from "./cost.ts";
 
 const SCRIPT_PATH = resolve(fileURLToPath(new URL("./cost.ts", import.meta.url)));
 
 function encodeSessionDir(dir: string): string {
 	const normalized = dir.startsWith("/") ? dir.slice(1) : dir;
 	return `--${normalized.replace(/\//g, "-")}--`;
+}
+
+function encodeHashedSessionDir(resolvedCwd: string): string {
+	const slug = resolvedCwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-");
+	const hash = createHash("sha256").update(resolvedCwd).digest("hex").slice(0, 12);
+	return `--${slug}-${hash}--`;
 }
 
 function toFileTimestamp(date: Date): string {
@@ -23,8 +31,14 @@ function daysAgo(n: number): Date {
 	return d;
 }
 
-function runCost(projectDir: string, days: number, fakeHome: string): { status: number | null; stdout: string; stderr: string } {
+function runCost(
+	projectDir: string,
+	days: number,
+	fakeHome: string,
+	cwd?: string,
+): { status: number | null; stdout: string; stderr: string } {
 	const result = spawnSync(process.execPath, [SCRIPT_PATH, "-d", projectDir, "-n", String(days)], {
+		cwd,
 		encoding: "utf8",
 		env: {
 			PATH: process.env.PATH,
@@ -202,4 +216,129 @@ test("sums message and usage entries within period without duplicating or includ
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test("resolves relative --dir (.) and reads hash-encoded session dirs and colon paths (S09R1-002)", () => {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-cost-rel-"));
+	try {
+		const fakeHome = join(dir, "fake-home");
+		const projectDir = join(dir, "proj:alpha");
+		mkdirSync(projectDir, { recursive: true });
+		const hashedSessionsDir = join(fakeHome, ".nycode", "agent", "sessions", encodeHashedSessionDir(projectDir));
+		mkdirSync(hashedSessionsDir, { recursive: true });
+
+		const now = new Date();
+		const lines = [
+			JSON.stringify({ type: "session", version: 3, id: "s1", timestamp: now.toISOString(), cwd: projectDir }),
+			JSON.stringify({
+				type: "message",
+				id: "m1",
+				parentId: null,
+				timestamp: now.toISOString(),
+				message: {
+					role: "assistant",
+					provider: "anthropic",
+					usage: { cost: { input: 0.4, output: 0.6, cacheRead: 0, cacheWrite: 0, total: 1.0 } },
+				},
+			}),
+		];
+		writeFileSync(join(hashedSessionsDir, `${toFileTimestamp(now)}_s1.jsonl`), `${lines.join("\n")}\n`, "utf8");
+
+		const run = runCost(".", 5, fakeHome, projectDir);
+		assert.equal(run.status, 0, `cost.ts -d . failed: ${run.stderr}`);
+		assert.equal(run.stdout.includes("$  1.0000"), true, `expected $1.0000 in output:\n${run.stdout}`);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("matches sessions across legacy and moved folders by header cwd without mixing colliding projects (S09R1-002)", () => {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-cost-headers-"));
+	try {
+		const fakeHome = join(dir, "fake-home");
+		const projectA = join(dir, "my", "project");
+		const projectB = join(dir, "my-project");
+		mkdirSync(projectA, { recursive: true });
+		mkdirSync(projectB, { recursive: true });
+
+		const now = new Date();
+		// Both legacy slugs collide on `--...my-project--`.
+		const legacyDir = join(fakeHome, ".nycode", "agent", "sessions", encodeSessionDir(projectA));
+		mkdirSync(legacyDir, { recursive: true });
+		const movedDir = join(fakeHome, ".nycode", "agent", "sessions", "--other-folder--");
+		mkdirSync(movedDir, { recursive: true });
+
+		// Session for projectA in legacy folder (with header cwd = projectA).
+		writeFileSync(
+			join(legacyDir, `${toFileTimestamp(now)}_a.jsonl`),
+			[
+				JSON.stringify({ type: "session", version: 3, id: "sa", timestamp: now.toISOString(), cwd: projectA }),
+				JSON.stringify({
+					type: "message",
+					id: "m1",
+					parentId: null,
+					timestamp: now.toISOString(),
+					message: {
+						role: "assistant",
+						provider: "anthropic",
+						usage: { cost: { input: 1.0, output: 0, cacheRead: 0, cacheWrite: 0, total: 1.0 } },
+					},
+				}),
+			].join("\n") + "\n",
+			"utf8",
+		);
+		// Session for colliding projectB in the same legacy folder (header cwd = projectB, must be excluded for projectA).
+		writeFileSync(
+			join(legacyDir, `${toFileTimestamp(now)}_b.jsonl`),
+			[
+				JSON.stringify({ type: "session", version: 3, id: "sb", timestamp: now.toISOString(), cwd: projectB }),
+				JSON.stringify({
+					type: "message",
+					id: "m2",
+					parentId: null,
+					timestamp: now.toISOString(),
+					message: {
+						role: "assistant",
+						provider: "openai",
+						usage: { cost: { input: 9.0, output: 0, cacheRead: 0, cacheWrite: 0, total: 9.0 } },
+					},
+				}),
+			].join("\n") + "\n",
+			"utf8",
+		);
+		// Session moved via /cd whose file lives in another folder, with header cwd = projectA (must be included).
+		writeFileSync(
+			join(movedDir, `${toFileTimestamp(now)}_moved.jsonl`),
+			[
+				JSON.stringify({ type: "session", version: 3, id: "sm", timestamp: now.toISOString(), cwd: projectA }),
+				JSON.stringify({
+					type: "message",
+					id: "m3",
+					parentId: null,
+					timestamp: now.toISOString(),
+					message: {
+						role: "assistant",
+						provider: "anthropic",
+						usage: { cost: { input: 0.5, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.5 } },
+					},
+				}),
+			].join("\n") + "\n",
+			"utf8",
+		);
+
+		const run = runCost(projectA, 5, fakeHome);
+		assert.equal(run.status, 0, `cost.ts failed: ${run.stderr}`);
+		assert.equal(run.stdout.includes("$  1.5000"), true, `expected $1.5000 for projectA:\n${run.stdout}`);
+		assert.equal(run.stdout.includes("openai"), false, `colliding projectB session must be excluded:\n${run.stdout}`);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("encodes Windows separators, colons, and case-folded win32 hashes matching SessionManager (S09R1-002)", () => {
+	assert.equal(encodeLegacySessionDir("C:\\work\\proj:1"), "--C--work-proj-1--");
+	assert.equal(encodeLegacySessionDir("/tmp/a:b"), "--tmp-a-b--");
+	const winHash = createHash("sha256").update("c:\\work\\proj:1").digest("hex").slice(0, 12);
+	assert.equal(encodeCanonicalSessionDir("C:\\work\\proj:1", "win32"), `--C--work-proj-1-${winHash}--`);
+	assert.notEqual(encodeCanonicalSessionDir("/a/b", "linux"), encodeCanonicalSessionDir("/a-b", "linux"));
 });

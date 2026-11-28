@@ -269,3 +269,118 @@ describe("examples/extensions/gondolin guest exec cancellation (S02G2R2-001)", (
 		});
 	});
 });
+
+describe("S02F-GONDOLIN-LEAK: session_shutdown during VM startup closes late VM without adopting it", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("closes the newly created VM and refuses to adopt it if session_shutdown fired during VM.create", async () => {
+		const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
+		const extTools = new Map<string, ToolDefinition>();
+
+		let resolveCreate!: (vm: VM) => void;
+		const firstCreatePromise = new Promise<VM>((resolve) => {
+			resolveCreate = resolve;
+		});
+
+		const lateClose = vi.fn(async () => {});
+		const lateExec = vi.fn(async () => ({ exitCode: 0, stdout: "/bin/bash\n" }));
+		const lateVm = { id: "late-vm-0001", exec: lateExec, close: lateClose, fs: {} } as unknown as VM;
+
+		const freshVm = {
+			id: "fresh-vm-0002",
+			exec: vi.fn(async () => ({ exitCode: 0, stdout: "/bin/sh\n" })),
+			close: vi.fn(async () => {}),
+			fs: { readFile: async () => Buffer.from("ok\n"), access: async () => {} },
+		} as unknown as VM;
+
+		const createSpy = vi.spyOn(VM, "create").mockReturnValueOnce(firstCreatePromise).mockResolvedValueOnce(freshVm);
+
+		const api = {
+			on(event: string, handler: (...args: unknown[]) => Promise<unknown>) {
+				handlers.set(event, handler);
+			},
+			registerCommand() {},
+			registerTool(def: ToolDefinition) {
+				extTools.set(def.name, def);
+			},
+		} as unknown as ExtensionAPI;
+
+		gondolinExtension(api);
+
+		const statuses: Array<string | undefined> = [];
+		const ctx = {
+			hasUI: true,
+			cwd: process.cwd(),
+			ui: {
+				setStatus: (_key: string, value: string | undefined) => {
+					statuses.push(value);
+				},
+				notify() {},
+				theme: { fg: (_color: string, text: string) => text },
+			},
+		} as unknown as ExtensionToolContext;
+
+		const startPromise = handlers.get("session_start")!({}, ctx);
+		await handlers.get("session_shutdown")!({}, ctx);
+
+		resolveCreate(lateVm);
+		await startPromise;
+
+		expect(lateClose).toHaveBeenCalledTimes(1);
+		expect(lateExec).not.toHaveBeenCalled();
+		expect(statuses[statuses.length - 1]).toBeUndefined();
+
+		const readTool = extTools.get("read")!;
+		await readTool.execute("r-after-shutdown", { path: "file.txt" }, undefined, undefined, ctx);
+		expect(createSpy).toHaveBeenCalledTimes(2);
+	});
+
+	it("closes the VM exactly once if session_shutdown fires during the post-create bash probe", async () => {
+		const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
+		let resolveProbe!: (result: { exitCode: number; stdout: string }) => void;
+		const probePromise = new Promise<{ exitCode: number; stdout: string }>((resolve) => {
+			resolveProbe = resolve;
+		});
+
+		const lateClose = vi.fn(async () => {});
+		const lateVm = {
+			id: "late-probe-vm",
+			exec: vi.fn(() => probePromise),
+			close: lateClose,
+			fs: {},
+		} as unknown as VM;
+
+		vi.spyOn(VM, "create").mockResolvedValueOnce(lateVm);
+
+		const api = {
+			on(event: string, handler: (...args: unknown[]) => Promise<unknown>) {
+				handlers.set(event, handler);
+			},
+			registerCommand() {},
+			registerTool() {},
+		} as unknown as ExtensionAPI;
+
+		gondolinExtension(api);
+
+		const ctx = {
+			hasUI: true,
+			cwd: process.cwd(),
+			ui: {
+				setStatus() {},
+				notify() {},
+				theme: { fg: (_color: string, text: string) => text },
+			},
+		} as unknown as ExtensionToolContext;
+
+		const startPromise = handlers.get("session_start")!({}, ctx);
+		await Promise.resolve();
+		await handlers.get("session_shutdown")!({}, ctx);
+
+		resolveProbe({ exitCode: 0, stdout: "/bin/bash\n" });
+		await startPromise;
+
+		expect(lateClose).toHaveBeenCalledTimes(1);
+	});
+});

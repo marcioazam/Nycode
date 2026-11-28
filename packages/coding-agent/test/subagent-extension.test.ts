@@ -712,6 +712,16 @@ describe("subagent example extension", () => {
 			expect(result.projectAgentsDir).toBe(join(repoDir, CONFIG_DIR_NAME, "agents"));
 			expect(result.agents.map((a) => a.name)).toEqual(["repo-worker"]);
 		});
+
+		it("skips an agent file with malformed YAML frontmatter and keeps valid agents (S02R4-7)", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			createProjectAgent(tempDir, "broken", { raw: "---\nname: [\n---\nbody\n" });
+
+			const result = discoverAgents(tempDir, "project");
+			expect(result.agents.map((a) => a.name)).toEqual(["worker"]);
+			expect(warn).toHaveBeenCalledWith(expect.stringContaining("broken.md"));
+			warn.mockRestore();
+		});
 	});
 
 	describe("model-facing output and rendering", () => {

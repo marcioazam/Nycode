@@ -264,14 +264,16 @@ done
     assert rs[0]["error"].startswith("harbor exit") and not rs[0]["passed"]
 
 
-def _sleepy_make(tmp_path: Path, secs: dict[str, float], cost: float = 0.0) -> Any:
-    """make_cmd fake: one bash per task that sleeps, logs its start, writes a trial."""
+def _sleepy_make(tmp_path: Path, secs: dict[str, float], cost: float = 0.0, gates: dict[str, Path] | None = None) -> Any:  # fmt: skip
+    """make_cmd fake: one bash per task that waits (sleep or gate file), logs start, writes a trial."""
     jobs = tmp_path / "jobs"
 
     def make(chunk: list[str], job: str) -> list[str]:
         t = chunk[0]
+        gate = (gates or {}).get(t)
+        wait = f'n=0; while [ ! -e "{gate}" ] && [ "$n" -lt 500 ]; do sleep 0.01; n=$((n+1)); done; ' if gate else (f"sleep {secs[t]}; " if secs.get(t) else "")  # fmt: skip
         body = (
-            f'echo {t} >> {tmp_path}/started; sleep {secs[t]}; d={jobs}/{job}/{t}__x; mkdir -p "$d"; '
+            f'echo {t} >> {tmp_path}/started; {wait}d={jobs}/{job}/{t}__x; mkdir -p "$d"; '
             f'echo \'{{"task_name":"{t}","verifier_result":{{"rewards":{{"reward":1.0}}}},'
             f'"agent_result":{{"cost_usd":{cost}}}}}\' > "$d/result.json"'
         )
@@ -281,23 +283,21 @@ def _sleepy_make(tmp_path: Path, secs: dict[str, float], cost: float = 0.0) -> A
 
 
 def test_run_harbor_sliding_window_order_and_sink(tmp_path: Path) -> None:
-    secs = {"a": 0.6, "b": 0.1, "c": 0.1, "d": 0.1}
+    release_a = tmp_path / "release-a"
     seen: list[list[str]] = []
+
+    def sink(got: list[dict[str, Any]]) -> None:
+        seen.append([r["task_id"] for r in got])
+        if {"b", "c", "d"} <= {x for g in seen for x in g}:
+            release_a.write_text("go")
+
     rs, exhausted = rn.run_harbor(
-        [], tmp_path / "jobs", "s2", {}, [[t] for t in secs], 99.0,
-        _sleepy_make(tmp_path, secs), None,
-        lambda got: seen.append([r["task_id"] for r in got]), workers=2,
+        [], tmp_path / "jobs", "s2", {}, [[t] for t in "abcd"], 99.0,
+        _sleepy_make(tmp_path, {}, gates={"a": release_a}), None, sink, workers=2,
     )  # fmt: skip
-    assert not exhausted
-    assert [r["task_id"] for r in rs] == [
-        "a",
-        "b",
-        "c",
-        "d",
-    ]  # input order, not finish order
-    assert sorted(x for g in seen for x in g) == ["a", "b", "c", "d"] and len(seen) == 4
-    # c and d started in the slot b freed and ended while a (0.6 s) still ran: no wait for the slowest of a block
-    assert seen[-1] == ["a"]
+    assert not exhausted and [r["task_id"] for r in rs] == ["a", "b", "c", "d"]  # fmt: skip
+    # b, c, d finish via the second slot before sink releases a: no wait for the slowest of a block
+    assert seen == [["b"], ["c"], ["d"], ["a"]]
 
 
 def test_run_harbor_budget_stops_new_starts(tmp_path: Path) -> None:

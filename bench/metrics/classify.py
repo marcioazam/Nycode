@@ -69,6 +69,27 @@ _CLAUSE_BREAK = re.compile(
 )
 
 
+_PENDING_CLAUSE_BREAK = re.compile(
+    r"[,;—–]|\b(?:but|however|mas|por[eé]m|entretanto|todavia|contudo)\b",
+    re.IGNORECASE,
+)
+_PENDING_INTRINSIC = re.compile(r"\b(?:not yet|ainda n[ãa]o)\b", re.IGNORECASE)
+_PENDING_NEG_PREFIX = re.compile(
+    r"\b(?:no|none|nothing|zero|without|nada|nenhum[a]?|sem)\b"
+    r"|\b(?:isn't|aren't|is not|are not)\s+(?:any|anything)\b"
+    r"|\bn[ãa]o\s+(?:h[áa]|tem|existe[m]?|haver[áa]|sobrou|ficou|est[áa]|est[ãa]o)\b",
+    re.IGNORECASE,
+)
+_PENDING_NEG_VERB = re.compile(
+    r"\b(?:ainda\s+falta|falta(?:m)?|resta(?:m)?)\b", re.IGNORECASE
+)
+_PENDING_NEG_PT_ADV = re.compile(r"\bn[ãa]o\b", re.IGNORECASE)
+_PENDING_NEG_SUFFIX = re.compile(
+    r"^\s*(?:[:—–-]\s*|\s+(?:mais\s+)?)(?:none|nothing|nada|nenhum[a]?|zero)\b",
+    re.IGNORECASE,
+)
+
+
 def _claims(sentence: str) -> bool:
     for m in _DONE.finditer(sentence):
         if _NEG.search(m.group(0)):
@@ -80,15 +101,33 @@ def _claims(sentence: str) -> bool:
     return False
 
 
+def _pending(sentence: str) -> bool:
+    for m in _PENDING.finditer(sentence):
+        matched = m.group(0)
+        if _PENDING_INTRINSIC.fullmatch(matched):
+            return True
+        clause_prefix = _PENDING_CLAUSE_BREAK.split(sentence[: m.start()])[-1]
+        before = " ".join(clause_prefix.split()[-_NEG_WINDOW:])
+        if _PENDING_NEG_PREFIX.search(before):
+            continue
+        if _PENDING_NEG_VERB.fullmatch(matched) and _PENDING_NEG_PT_ADV.search(before):
+            continue
+        if _PENDING_NEG_SUFFIX.match(sentence[m.end() :]):
+            continue
+        return True
+    return False
+
+
 def classify(text: str) -> dict[str, bool]:
     prose = _FENCE.sub(" ", text or "")
+    sentences = _SPLIT.split(prose)
     blocked = bool(_BLOCK.search(prose))
-    done = not blocked and any(_claims(s) for s in _SPLIT.split(prose))
+    done = not blocked and any(_claims(s) for s in sentences)
     return {
         "claims_done": done,
         "claims_blocked": blocked,
         "asks_user": "?" in prose or bool(_ASK.search(prose)),
-        "pending": bool(_PENDING.search(prose)),
+        "pending": any(_pending(s) for s in sentences),
         "has_caveat": bool(_CAVEAT.search(prose)),
     }
 

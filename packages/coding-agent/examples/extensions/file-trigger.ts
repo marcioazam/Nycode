@@ -12,10 +12,23 @@ import * as fs from "node:fs";
 import type { ExtensionAPI } from "@nycode/coding-agent";
 
 export default function (nycode: ExtensionAPI) {
+	let watcher: fs.FSWatcher | null = null;
+
+	const closeWatcher = () => {
+		if (watcher) {
+			watcher.close();
+			watcher = null;
+		}
+	};
+
 	nycode.on("session_start", async (_event, ctx) => {
 		const triggerFile = "/tmp/agent-trigger.txt";
+		closeWatcher();
 
-		fs.watch(triggerFile, () => {
+		// Ensure the trigger file exists before installing the watcher without truncating existing content.
+		fs.writeFileSync(triggerFile, "", { flag: "a" });
+
+		watcher = fs.watch(triggerFile, () => {
 			try {
 				const content = fs.readFileSync(triggerFile, "utf-8").trim();
 				if (content) {
@@ -37,5 +50,9 @@ export default function (nycode: ExtensionAPI) {
 		if (ctx.hasUI) {
 			ctx.ui.notify(`Watching ${triggerFile}`, "info");
 		}
+	});
+
+	nycode.on("session_shutdown", async () => {
+		closeWatcher();
 	});
 }

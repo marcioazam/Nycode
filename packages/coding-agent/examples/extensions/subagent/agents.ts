@@ -86,7 +86,15 @@ function loadAgentsFromDir(dir: string, source: "user" | "project"): AgentConfig
 			continue;
 		}
 
-		const { frontmatter, body } = parseFrontmatter<AgentFrontmatter>(content);
+		let parsed: ReturnType<typeof parseFrontmatter<AgentFrontmatter>>;
+		try {
+			parsed = parseFrontmatter<AgentFrontmatter>(content);
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			console.warn(`Ignoring agent file with invalid frontmatter (${filePath}): ${message}`);
+			continue;
+		}
+		const { frontmatter, body } = parsed;
 
 		if (typeof frontmatter.name !== "string" || typeof frontmatter.description !== "string") {
 			continue;

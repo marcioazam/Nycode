@@ -574,4 +574,174 @@ describe("examples/extensions/gondolin Wave M7-A hardening", () => {
 			}
 		});
 	});
+
+	describe("S02G2R2-004: trailing newline is not treated as an extra empty line in grep", () => {
+		it("does not match ^$ on a trailing newline and reports only real empty lines", async () => {
+			const caseDir = join(workspaceDir, "trailing-nl");
+			mkdirSync(caseDir, { recursive: true });
+			writeFileSync(join(caseDir, "single-lf.txt"), "abc\n");
+			writeFileSync(join(caseDir, "single-crlf.txt"), "abc\r\n");
+			writeFileSync(join(caseDir, "real-empty.txt"), "abc\n\n");
+			writeFileSync(join(caseDir, "only-nl.txt"), "\n");
+
+			const grepTool = tools.get("grep")!;
+			const ctx = makeCtx();
+			const run = (id: string, p: string) =>
+				grepTool.execute(id, { path: p, pattern: "^$" }, undefined, undefined, ctx);
+
+			expect(getTextResult(await run("g-lf", "trailing-nl/single-lf.txt"))).toBe("No matches found");
+			expect(getTextResult(await run("g-crlf", "trailing-nl/single-crlf.txt"))).toBe("No matches found");
+			expect(getTextResult(await run("g-real-empty", "trailing-nl/real-empty.txt"))).toBe("real-empty.txt:2: ");
+			expect(getTextResult(await run("g-only-nl", "trailing-nl/only-nl.txt"))).toBe("only-nl.txt:1: ");
+		});
+	});
+
+	describe("S02G2R2-005: fractional grep context and limit values are floored", () => {
+		it("floors context=0.5 to 0 and context=1.9 to 1 with integer line numbers", async () => {
+			const caseDir = join(workspaceDir, "fractional-ctx");
+			mkdirSync(caseDir, { recursive: true });
+			writeFileSync(
+				join(caseDir, "sample.txt"),
+				`${["line 1", "line 2", "target line", "line 4", "line 5", "line 6"].join("\n")}\n`,
+			);
+
+			const grepTool = tools.get("grep")!;
+			const ctx = makeCtx();
+			const run = (id: string, context: number) =>
+				grepTool.execute(
+					id,
+					{ path: "fractional-ctx/sample.txt", pattern: "target line", context },
+					undefined,
+					undefined,
+					ctx,
+				);
+
+			expect(getTextResult(await run("g-ctx-half", 0.5))).toBe("sample.txt:3: target line");
+			const fracOut = getTextResult(await run("g-ctx-19", 1.9));
+			expect(fracOut).toBe(getTextResult(await run("g-ctx-1", 1)));
+			expect(fracOut).toBe(["sample.txt-2- line 2", "sample.txt:3: target line", "sample.txt-4- line 4"].join("\n"));
+		});
+	});
+
+	describe("S02G2R2-006: exact grep match limit does not report truncation and preserves trailing context", () => {
+		it("omits limit notice when match count exactly equals limit and preserves trailing context", async () => {
+			const caseDir = join(workspaceDir, "limit-exact");
+			mkdirSync(caseDir, { recursive: true });
+			writeFileSync(join(caseDir, "one.txt"), `${["match one", "after 1", "after 2"].join("\n")}\n`);
+
+			const grepTool = tools.get("grep")!;
+			const res = await grepTool.execute(
+				"g-lim-exact",
+				{ path: "limit-exact", pattern: "match", limit: 1, context: 2 },
+				undefined,
+				undefined,
+				makeCtx(),
+			);
+			expect(getTextResult(res)).toBe(
+				["one.txt:1: match one", "one.txt-2- after 1", "one.txt-3- after 2"].join("\n"),
+			);
+			expect(res.details).toBeUndefined();
+		});
+
+		it("emits trailing context and reports limit notice only when another match exists", async () => {
+			const caseDir = join(workspaceDir, "limit-exceeded");
+			mkdirSync(caseDir, { recursive: true });
+			writeFileSync(join(caseDir, "a.txt"), `${["match one", "after 1", "after 2"].join("\n")}\n`);
+			writeFileSync(join(caseDir, "b.txt"), "match two\n");
+
+			const grepTool = tools.get("grep")!;
+			const res = await grepTool.execute(
+				"g-lim-more",
+				{ path: "limit-exceeded", pattern: "match", limit: 1, context: 2 },
+				undefined,
+				undefined,
+				makeCtx(),
+			);
+			const text = getTextResult(res);
+			expect(text).toContain("a.txt:1: match one\na.txt-2- after 1\na.txt-3- after 2");
+			expect(text).toContain("[1 matches limit reached]");
+			expect(text).not.toContain("b.txt");
+			expect(res.details).toEqual({ matchLimitReached: 1 });
+		});
+
+		it("keeps trailing context when a second match falls inside the trailing window", async () => {
+			const caseDir = join(workspaceDir, "limit-adjacent");
+			mkdirSync(caseDir, { recursive: true });
+			writeFileSync(join(caseDir, "adj.txt"), `${["match one", "match two", "after 2"].join("\n")}\n`);
+
+			const grepTool = tools.get("grep")!;
+			const res = await grepTool.execute(
+				"g-lim-adj",
+				{ path: "limit-adjacent/adj.txt", pattern: "match", limit: 1, context: 2 },
+				undefined,
+				undefined,
+				makeCtx(),
+			);
+			expect(getTextResult(res)).toBe(
+				[
+					"adj.txt:1: match one",
+					"adj.txt-2- match two",
+					"adj.txt-3- after 2",
+					"",
+					"[1 matches limit reached]",
+				].join("\n"),
+			);
+			expect(res.details).toEqual({ matchLimitReached: 1 });
+		});
+	});
+
+	describe("S02G2R2-008: find returns consistent relative paths for absolute host, relative, and guest paths", () => {
+		it("relativizes matches consistently when searching via absolute host path", async () => {
+			const caseDir = join(workspaceDir, "find-ns", "sub");
+			mkdirSync(caseDir, { recursive: true });
+			writeFileSync(join(caseDir, "a.ts"), "export const a = 1;\n");
+
+			const findTool = tools.get("find")!;
+			const ctx = makeCtx();
+			const run = (id: string, p: string) =>
+				findTool.execute(id, { path: p, pattern: "a.ts" }, undefined, undefined, ctx);
+
+			expect(getTextResult(await run("f-host-abs", caseDir))).toBe("a.ts");
+			expect(getTextResult(await run("f-rel", "find-ns/sub"))).toBe("a.ts");
+			expect(getTextResult(await run("f-guest-abs", "/workspace/find-ns/sub"))).toBe("a.ts");
+		});
+	});
+
+	describe("S02G2R2-009: toGuestPath preserves trailing whitespace in valid POSIX filenames", () => {
+		it("reads, edits, and writes filenames with trailing spaces without touching sibling names", async () => {
+			const caseDir = join(workspaceDir, "trailing-space");
+			mkdirSync(caseDir, { recursive: true });
+			writeFileSync(join(caseDir, "foo"), "plain-foo\n");
+			writeFileSync(join(caseDir, "foo "), "space-foo\n");
+
+			const readTool = tools.get("read")!;
+			const editTool = tools.get("edit")!;
+			const writeTool = tools.get("write")!;
+			const ctx = makeCtx();
+
+			const readRes = await readTool.execute("r-space", { path: "trailing-space/foo " }, undefined, undefined, ctx);
+			expect(getTextResult(readRes)).toContain("space-foo");
+			expect(getTextResult(readRes)).not.toContain("plain-foo");
+
+			await editTool.execute(
+				"e-space",
+				{ path: "trailing-space/foo ", edits: [{ oldText: "space-foo", newText: "edited-space-foo" }] },
+				undefined,
+				undefined,
+				ctx,
+			);
+			expect(await fs.readFile(join(caseDir, "foo"), "utf8")).toBe("plain-foo\n");
+			expect(await fs.readFile(join(caseDir, "foo "), "utf8")).toBe("edited-space-foo\n");
+
+			await writeTool.execute(
+				"w-space",
+				{ path: "trailing-space/bar ", content: "new-bar-space\n" },
+				undefined,
+				undefined,
+				ctx,
+			);
+			expect(await fs.readFile(join(caseDir, "bar "), "utf8")).toBe("new-bar-space\n");
+			await expect(fs.access(join(caseDir, "bar"))).rejects.toThrow();
+		});
+	});
 });

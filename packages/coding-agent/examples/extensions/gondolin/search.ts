@@ -398,9 +398,9 @@ export function createGondolinFindOps(
 			await walkGuestFiles(
 				vm,
 				root,
-				async (guestPath, relativePath) => {
+				async (_guestPath, relativePath) => {
 					if (results.length >= options.limit) return false;
-					if (matchesToolGlob(relativePath, pattern)) results.push(guestPath);
+					if (matchesToolGlob(relativePath, pattern)) results.push(relativePath);
 					return results.length < options.limit;
 				},
 				signal,
@@ -479,7 +479,10 @@ async function scanGuestFileStream(
 				lastEmittedLine = lineNumber;
 				afterRemaining--;
 			}
-			return afterRemaining > 0;
+			if (!state.matchLimitReached && state.matcher(line)) {
+				state.matchLimitReached = true;
+			}
+			return afterRemaining > 0 || !state.matchLimitReached;
 		}
 
 		if (state.matcher(line)) {
@@ -495,10 +498,6 @@ async function scanGuestFileStream(
 			lastEmittedLine = lineNumber;
 			state.matchCount++;
 			afterRemaining = state.contextLines;
-			if (state.matchCount >= state.effectiveLimit) {
-				state.matchLimitReached = true;
-				return afterRemaining > 0;
-			}
 			return true;
 		}
 
@@ -565,7 +564,7 @@ async function scanGuestFileStream(
 			const finalLine = pending.endsWith("\r") ? pending.slice(0, -1) : pending;
 			if (!processLine(finalLine)) return false;
 		}
-		return state.matchCount < state.effectiveLimit;
+		return !state.matchLimitReached;
 	} catch (error) {
 		if (signal?.aborted) throw new Error("Operation aborted");
 		void error;
@@ -585,10 +584,18 @@ export async function executeGondolinGrep(
 	const root = toGuestPath(localCwd, params.path ?? ".");
 	const rootStat = await vm.fs.stat(root, { signal });
 	const rootIsDirectory = rootStat.isDirectory();
+	const contextLines =
+		params.context !== undefined && Number.isFinite(params.context) && params.context > 0
+			? Math.min(Math.floor(params.context), Number.MAX_SAFE_INTEGER)
+			: 0;
+	const effectiveLimit =
+		params.limit !== undefined && Number.isFinite(params.limit)
+			? Math.max(1, Math.floor(params.limit))
+			: DEFAULT_GREP_LIMIT;
 	const state: GrepStreamState = {
 		matcher: createLineMatcher(params.pattern, params.literal, params.ignoreCase),
-		contextLines: params.context && params.context > 0 ? params.context : 0,
-		effectiveLimit: Math.max(1, params.limit ?? DEFAULT_GREP_LIMIT),
+		contextLines,
+		effectiveLimit,
 		outputLines: [],
 		outputBytes: 0,
 		matchCount: 0,
@@ -600,7 +607,7 @@ export async function executeGondolinGrep(
 		vm,
 		root,
 		async (guestPath, relativePath) => {
-			if (state.matchCount >= state.effectiveLimit) return false;
+			if (state.matchLimitReached) return false;
 			if (params.glob && !matchesToolGlob(relativePath, params.glob)) return true;
 			const displayPath = rootIsDirectory ? relativePath : path.posix.basename(guestPath);
 			return scanGuestFileStream(vm, guestPath, displayPath, state, signal);

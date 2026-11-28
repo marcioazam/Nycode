@@ -108,6 +108,21 @@ export default function questionnaire(nycode: ExtensionAPI) {
 				return errorResult("Error: No questions provided");
 			}
 
+			const seenIds = new Set<string>();
+			const duplicateIds = new Set<string>();
+			for (const q of params.questions) {
+				if (seenIds.has(q.id)) {
+					duplicateIds.add(q.id);
+				} else {
+					seenIds.add(q.id);
+				}
+			}
+			if (duplicateIds.size > 0) {
+				return errorResult(
+					`Error: Duplicate question id(s): ${Array.from(duplicateIds).join(", ")}. Each question must have a unique id.`,
+				);
+			}
+
 			// Normalize questions with defaults
 			const questions: Question[] = params.questions.map((q, i) => ({
 				...q,

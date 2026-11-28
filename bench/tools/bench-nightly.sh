@@ -10,8 +10,9 @@ STATE=${BENCH_STATE:-$HOME/.local/state/bench}
 MODEL=${BENCH_MODEL:-claude-sonnet-5-5}
 BUDGET=${BENCH_NIGHTLY_BUDGET:-30}
 
-if [[ -z ${BENCH_CC_CREDENTIALS:-} ]]; then
-  echo "bench-nightly: BENCH_CC_CREDENTIALS is not set (see docs/bench/RUNBOOK.md)" >&2
+# API-key mode (BENCH_API_KEY_FILE, + BENCH_ANTHROPIC_WORKSPACE_ID): run.py preflights the key; no OAuth file needed.
+if [[ -z ${BENCH_API_KEY_FILE:-} && -z ${BENCH_CC_CREDENTIALS:-} ]]; then
+  echo "bench-nightly: set BENCH_API_KEY_FILE (API-key mode) or BENCH_CC_CREDENTIALS (path of the Claude credentials file); see docs/bench/RUNBOOK.md" >&2
   exit 2
 fi
 

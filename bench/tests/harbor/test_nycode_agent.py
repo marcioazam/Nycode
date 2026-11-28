@@ -246,6 +246,20 @@ def test_run_ends_options_before_an_instruction_starting_with_a_dash(na: Any) ->
     assert " -- '-rf is not an option' " in agent.calls[0][1]
 
 
+@pytest.mark.parametrize("instruction", ["json", "--mode", "m"])
+def test_run_inserts_dashdash_only_before_trailing_instruction(
+    na: Any, instruction: str
+) -> None:
+    import shlex
+
+    agent = na.NycodeAgent()
+    asyncio.run(agent.run(instruction, _Env(), None))
+    cmd = agent.calls[0][1]
+    assert "--print --mode json --session-dir" in cmd
+    assert f"--model m -- {shlex.quote(instruction)} 2>&1 </dev/null" in cmd
+    assert cmd.count(" -- ") == 1
+
+
 def test_non_run_commands_are_untouched(na: Any) -> None:
     agent = na.NycodeAgent()
     asyncio.run(agent.exec_as_agent(_Env(), "echo hi", {"A": "b"}))
@@ -369,8 +383,12 @@ def test_real_harbor_pi_contract(tmp_path: Path) -> None:
         + "\n",
         encoding="utf-8",
     )
-    proc = subprocess.run([interp, str(script)], capture_output=True, text=True, check=False)
-    assert proc.returncode == 0, f"Harbor contract check failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+    proc = subprocess.run(
+        [interp, str(script)], capture_output=True, text=True, check=False
+    )
+    assert proc.returncode == 0, (
+        f"Harbor contract check failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+    )
     recorded = json.loads(proc.stdout)
     assert len(recorded) == 1
     cmd, env = recorded[0]

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
 	compareModelCatalogNycodeVersions,
@@ -84,14 +85,44 @@ test("serves Nycode user agents the catalog for their version", () => {
 		nycodeVersion: undefined,
 		representation: "legacy",
 	});
-	const started = Date.now();
 	const attack = `nycode/! (';${" ".repeat(20_000)}`;
 	assert.deepEqual(parseModelCatalogRequest("https://catalog.example.test/api/models", attack), {
 		kind: "catalog",
 		nycodeVersion: undefined,
 		representation: "legacy",
 	});
-	assert.ok(Date.now() - started < 200);
+	assert.deepEqual(
+		parseModelCatalogRequest(
+			"https://catalog.example.test/api/models",
+			`nycode/1.0.0 (a;${" ".repeat(20_000)}b;${" ".repeat(20_000)}c)`,
+		),
+		{
+			kind: "catalog",
+			nycodeVersion: "1.0.0",
+			representation: "legacy",
+		},
+	);
+	assert.deepEqual(
+		parseModelCatalogRequest("https://catalog.example.test/api/models", `nycode/1.0.0 (a;${" ".repeat(20_000)}`),
+		{
+			kind: "catalog",
+			nycodeVersion: undefined,
+			representation: "legacy",
+		},
+	);
+});
+
+test("parses Nycode user agents with a linear scanner rather than regex", () => {
+	const source = readFileSync(new URL("./model-catalog-protocol.ts", import.meta.url), "utf8");
+	const match = /function nycodeUserAgentVersion\b[\s\S]*?\n\}/.exec(source);
+	assert.ok(match, "expected nycodeUserAgentVersion definition in model-catalog-protocol.ts");
+	const codeWithoutStringsOrComments = match[0]
+		.replace(/\/\*[\s\S]*?\*\//g, "")
+		.replace(/\/\/[^\n]*/g, "")
+		.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, '""');
+	assert.doesNotMatch(codeWithoutStringsOrComments, /\bRegExp\b/);
+	assert.doesNotMatch(codeWithoutStringsOrComments, /\.(?:exec|test|match|matchAll|search)\s*\(/);
+	assert.doesNotMatch(codeWithoutStringsOrComments, /\/[^\n/]+\/[dgimsuvy]*/);
 });
 
 test("serves explicit and unversioned catalog requests", () => {

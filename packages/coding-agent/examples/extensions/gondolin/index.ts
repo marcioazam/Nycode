@@ -91,13 +91,13 @@ function hostPathToGuest(localCwd: string, hostPath: string): string {
 }
 
 function toGuestPath(localCwd: string, inputPath: string): string {
-	const trimmed = stripAtPrefix(inputPath.trim());
-	if (!trimmed) return GUEST_WORKSPACE;
-	if (path.isAbsolute(trimmed)) {
-		if (isInsideHostPath(localCwd, trimmed)) return hostPathToGuest(localCwd, trimmed);
-		return path.posix.resolve("/", toPosix(trimmed));
+	const normalized = stripAtPrefix(inputPath);
+	if (!normalized) return GUEST_WORKSPACE;
+	if (path.isAbsolute(normalized)) {
+		if (isInsideHostPath(localCwd, normalized)) return hostPathToGuest(localCwd, normalized);
+		return path.posix.resolve("/", toPosix(normalized));
 	}
-	return path.posix.resolve(GUEST_WORKSPACE, toPosix(trimmed));
+	return path.posix.resolve(GUEST_WORKSPACE, toPosix(normalized));
 }
 
 function toGuestContext(ctx: ExtensionToolContext): ExtensionToolContext {
@@ -389,9 +389,10 @@ export default function (nycode: ExtensionAPI) {
 
 	let vm: VM | undefined;
 	let vmStarting: Promise<VM> | undefined;
+	let vmGeneration = 0;
 	let shellPath = "/bin/sh";
 
-	async function startVm(ctx?: ExtensionContext): Promise<VM> {
+	async function startVm(generation: number, ctx?: ExtensionContext): Promise<VM> {
 		ctx?.ui.setStatus("gondolin", ctx.ui.theme.fg("accent", `Gondolin: starting ${GUEST_WORKSPACE}`));
 		const created = await VM.create({
 			sessionLabel: `nycode ${path.basename(localCwd)}`,
@@ -401,7 +402,21 @@ export default function (nycode: ExtensionAPI) {
 				},
 			},
 		});
-		const bashProbe = await created.exec(["/bin/sh", "-lc", "command -v bash || true"]);
+		if (generation !== vmGeneration) {
+			await created.close().catch(() => {});
+			throw new Error("Gondolin VM startup cancelled by session shutdown");
+		}
+		let bashProbe: Awaited<ReturnType<VM["exec"]>>;
+		try {
+			bashProbe = await created.exec(["/bin/sh", "-lc", "command -v bash || true"]);
+		} catch (error) {
+			await created.close().catch(() => {});
+			throw error;
+		}
+		if (generation !== vmGeneration) {
+			await created.close().catch(() => {});
+			throw new Error("Gondolin VM startup cancelled by session shutdown");
+		}
 		shellPath = bashProbe.stdout.trim() || "/bin/sh";
 		vm = created;
 		ctx?.ui.setStatus(
@@ -415,22 +430,34 @@ export default function (nycode: ExtensionAPI) {
 	async function ensureVm(ctx?: ExtensionContext): Promise<VM> {
 		if (vm) return vm;
 		if (!vmStarting) {
-			vmStarting = startVm(ctx).finally(() => {
-				vmStarting = undefined;
+			const generation = vmGeneration;
+			const pending = startVm(generation, ctx).finally(() => {
+				if (vmStarting === pending) vmStarting = undefined;
 			});
+			vmStarting = pending;
 		}
 		return vmStarting;
 	}
 
 	nycode.on("session_start", async (_event, ctx) => {
-		await ensureVm(ctx);
+		const generation = vmGeneration;
+		try {
+			await ensureVm(ctx);
+		} catch (error) {
+			if (generation !== vmGeneration) return;
+			throw error;
+		}
 	});
 
 	nycode.on("session_shutdown", async (_event, ctx) => {
+		vmGeneration++;
 		const activeVm = vm;
 		vm = undefined;
 		vmStarting = undefined;
-		if (!activeVm) return;
+		if (!activeVm) {
+			ctx.ui.setStatus("gondolin", undefined);
+			return;
+		}
 		ctx.ui.setStatus("gondolin", ctx.ui.theme.fg("muted", "Gondolin: stopping"));
 		try {
 			await activeVm.close();
