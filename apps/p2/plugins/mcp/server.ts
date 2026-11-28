@@ -273,7 +273,12 @@ function workEnvironments(
 
 /** The environments of `session`'s conversations: its own, then its subagents' own locations' (archived ones too). */
 function sessionEnvironments(session: Session, children: readonly Child[] | undefined): (string | null)[] {
-	return [...new Set([session.env ?? null, ...(children ?? []).flatMap((child) => child.location?.env ?? [])])];
+	return [
+		...new Set([
+			session.env ?? null,
+			...(children ?? []).flatMap((child) => (child.location ? [child.location.env] : [])),
+		]),
+	];
 }
 
 /**

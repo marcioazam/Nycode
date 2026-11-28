@@ -3,6 +3,7 @@
 // its Chord link, confirms its actions on its own prompt, applies a plugin edit in place, and ends with its exit code.
 // Run under Node 26.5.1 or later (`TUI_NODE`); skipped without one.
 
+import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type RequestListener, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -640,6 +641,112 @@ describe.skipIf(TUI_NODE === undefined)("a terminal client", () => {
 			expect(launched.output.match(/V2-STARTED/g)).toHaveLength(1);
 		} finally {
 			launched.kill();
+			await closeServer(server.server);
+			await rm(root, { recursive: true, force: true });
+		}
+	}, 30_000);
+
+	it("bounds terminal output queueing under backpressure and resumes after drain (S04G3R2-004)", async () => {
+		const root = await mkdtemp(join(tmpdir(), "chord-tui-backpressure-"));
+		const tokenFile = join(root, "token");
+		await writeFile(tokenFile, "tui-test-token\n");
+		const tuiIndexUrl = new URL("../../../src/node/tui/index.ts", import.meta.url).href;
+		const driverPath = join(root, "slow-output-driver.ts");
+		await writeFile(
+			driverPath,
+			[
+				'import { PassThrough, Writable } from "node:stream";',
+				`import { startTerminal } from ${JSON.stringify(tuiIndexUrl)};`,
+				"const [url, tokenPath] = process.argv.slice(2);",
+				"const input = new PassThrough();",
+				"let stalled = true;",
+				"let peakBuffered = 0;",
+				"let totalWritten = 0;",
+				"let sawAfterDrain = false;",
+				"const pending: Array<() => void> = [];",
+				"const output = new Writable({",
+				"	highWaterMark: 16 * 1024,",
+				"	write(chunk, _encoding, callback) {",
+				"		const text = Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk);",
+				"		totalWritten += Buffer.byteLength(text);",
+				'		if (text.includes("AFTER-DRAIN")) sawAfterDrain = true;',
+				"		if (stalled) pending.push(callback);",
+				"		else callback();",
+				"	},",
+				"}) as Writable & { columns?: number; rows?: number };",
+				"output.columns = 80;",
+				"output.rows = 24;",
+				"const origWrite = output.write.bind(output);",
+				"output.write = ((...args: Parameters<Writable['write']>) => {",
+				"	const ok = origWrite(...args);",
+				"	if (output.writableLength > peakBuffered) peakBuffered = output.writableLength;",
+				"	return ok;",
+				"}) as Writable['write'];",
+				'const terminal = await startTerminal({ url: url!, credentials: { kind: "file", path: tokenPath! }, input, output });',
+				"setTimeout(() => {",
+				"	stalled = false;",
+				"	while (pending.length > 0) pending.shift()!();",
+				'	input.write("d");',
+				"}, 400);",
+				"const exitCode = await terminal.exited;",
+				"process.stdout.write(JSON.stringify({ exitCode, peakBuffered, totalWritten, sawAfterDrain }));",
+				"input.end();",
+			].join("\n"),
+		);
+		const floodScript = [
+			"const bridge = globalThis.chordBridge;",
+			"const chunk = 'A'.repeat(16 * 1024);",
+			"for (let i = 0; i < 256; i++) bridge.send({ kind: 'write', data: chunk });",
+			"bridge.onMessage((msg) => {",
+			"	if (msg.kind === 'input' && msg.data.includes('d')) {",
+			"		bridge.send({ kind: 'write', data: 'AFTER-DRAIN\\n' });",
+			"		bridge.send({ kind: 'exit', code: 0 });",
+			"	}",
+			"});",
+		].join("\n");
+		const server = await listenServer((req, res) => {
+			if (req.url === "/_chord/tui/start") {
+				res.writeHead(200, { "content-type": "application/json" });
+				res.end(JSON.stringify({ base: "b1", script: "/_chord/tui/base.js", combined: "/_chord/tui/plugins.js" }));
+				return;
+			}
+			if (req.url === "/_chord/tui/base.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end(floodScript);
+				return;
+			}
+			if (req.url === "/_chord/tui/plugins.js") {
+				res.writeHead(200, { "content-type": "application/javascript" }).end("");
+				return;
+			}
+			res.writeHead(404).end();
+		});
+		const child = spawn(TUI_NODE!, ["--no-warnings", driverPath, `http://127.0.0.1:${server.port}`, tokenFile], {
+			stdio: ["ignore", "pipe", "pipe"],
+		});
+		let stdout = "";
+		let stderr = "";
+		child.stdout.on("data", (d: Buffer) => {
+			stdout += d.toString("utf8");
+		});
+		child.stderr.on("data", (d: Buffer) => {
+			stderr += d.toString("utf8");
+		});
+		try {
+			const code = await new Promise<number | null>((resolve) => child.on("exit", resolve));
+			expect(stderr).toBe("");
+			expect(code).toBe(0);
+			const result = JSON.parse(stdout) as {
+				exitCode: number;
+				peakBuffered: number;
+				totalWritten: number;
+				sawAfterDrain: boolean;
+			};
+			expect(result.exitCode).toBe(0);
+			expect(result.peakBuffered).toBeLessThanOrEqual(1024 * 1024 + 1024);
+			expect(result.totalWritten).toBeLessThan(2 * 1024 * 1024);
+			expect(result.sawAfterDrain).toBe(true);
+		} finally {
+			child.kill();
 			await closeServer(server.server);
 			await rm(root, { recursive: true, force: true });
 		}

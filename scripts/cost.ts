@@ -66,19 +66,70 @@ interface Stats {
 
 const stats: Stats = {};
 
+interface UsageCost {
+	total?: number;
+	input?: number;
+	output?: number;
+	cacheRead?: number;
+	cacheWrite?: number;
+}
+
+interface MessageEntryShape {
+	type: "message";
+	timestamp?: string;
+	message?: {
+		role?: string;
+		provider?: string;
+		timestamp?: number;
+		usage?: {
+			cost?: UsageCost;
+		};
+	};
+}
+
+interface UsageEntryShape {
+	type: "usage";
+	timestamp?: string;
+	provider?: string;
+	usage?: {
+		cost?: UsageCost;
+	};
+}
+
+type CostEntry = MessageEntryShape | UsageEntryShape;
+
+function extractCostRecord(
+	raw: unknown,
+): { provider: string; cost: UsageCost; timestamp: string | number } | undefined {
+	if (!raw || typeof raw !== "object") return undefined;
+	const entry = raw as Partial<CostEntry> & { type?: unknown };
+	if (entry.type === "message") {
+		const msg = (entry as MessageEntryShape).message;
+		if (msg?.role !== "assistant" || !msg.usage?.cost) return undefined;
+		const timestamp = entry.timestamp ?? msg.timestamp;
+		if (timestamp === undefined) return undefined;
+		return {
+			provider: msg.provider || "unknown",
+			cost: msg.usage.cost,
+			timestamp,
+		};
+	}
+	if (entry.type === "usage") {
+		const usageEntry = entry as UsageEntryShape;
+		if (!usageEntry.usage?.cost || usageEntry.timestamp === undefined) return undefined;
+		return {
+			provider: usageEntry.provider || "unknown",
+			cost: usageEntry.usage.cost,
+			timestamp: usageEntry.timestamp,
+		};
+	}
+	return undefined;
+}
+
 // Process session files
 const files = fs.readdirSync(sessionsDir).filter((f) => f.endsWith(".jsonl"));
 
 for (const file of files) {
-	// Extract timestamp from filename: <timestamp>_<uuid>.jsonl
-	// Format: 2025-12-17T08-25-07-381Z (dashes instead of colons)
-	const timestamp = file.split("_")[0];
-	// Convert back to valid ISO: replace T08-25-07-381Z with T08:25:07.381Z
-	const isoTimestamp = timestamp.replace(/T(\d{2})-(\d{2})-(\d{2})-(\d{3})Z/, "T$1:$2:$3.$4Z");
-	const fileDate = new Date(isoTimestamp);
-
-	if (fileDate < cutoff) continue;
-
 	const filepath = path.join(sessionsDir, file);
 	const content = fs.readFileSync(filepath, "utf8");
 	const lines = content.trim().split("\n");
@@ -87,16 +138,14 @@ for (const file of files) {
 		if (!line) continue;
 
 		try {
-			const entry = JSON.parse(line);
+			const record = extractCostRecord(JSON.parse(line));
+			if (!record) continue;
 
-			if (entry.type !== "message") continue;
-			if (entry.message?.role !== "assistant") continue;
-			if (!entry.message?.usage?.cost) continue;
+			const entryDate = new Date(record.timestamp);
+			if (!Number.isFinite(entryDate.getTime()) || entryDate < cutoff) continue;
 
-			const { provider, usage } = entry.message;
-			const { cost } = usage;
-			const entryDate = new Date(entry.timestamp);
 			const day = entryDate.toISOString().split("T")[0];
+			const { provider, cost } = record;
 
 			if (!stats[day]) stats[day] = {};
 			if (!stats[day][provider]) {

@@ -227,8 +227,8 @@ function skillAt(root: string, dirName: string): { name: string; filePath: strin
 	return { name, filePath };
 }
 
-/** A Claude-contributed skill by the name nycode's loader gives it. One directory
- * level, the standard layout. */
+/** A Claude-contributed skill by the name nycode's loader gives it. Matches both
+ * directory skills (`<root>/<dir>/SKILL.md`) and direct `.md` files (`<root>/<file>.md`). */
 function findClaudeSkill(name: string, roots: string[]): FoundSkill | undefined {
 	for (const root of roots) {
 		let entries: fs.Dirent[];
@@ -238,11 +238,27 @@ function findClaudeSkill(name: string, roots: string[]): FoundSkill | undefined 
 			continue;
 		}
 		for (const entry of entries) {
-			// A link counts: nycode's loader follows it, and skillAt already turns a link that
-			// leads to no SKILL.md (dangling, or to a plain file) into undefined.
-			if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-			const skill = skillAt(root, entry.name);
-			if (skill?.name === name) return { filePath: skill.filePath, baseDir: path.dirname(skill.filePath) };
+			if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+			const fullPath = path.join(root, entry.name);
+			let isDir = entry.isDirectory();
+			let isFile = entry.isFile();
+			if (entry.isSymbolicLink()) {
+				try {
+					const st = fs.statSync(fullPath);
+					isDir = st.isDirectory();
+					isFile = st.isFile();
+				} catch {
+					continue;
+				}
+			}
+			if (isFile && entry.name.endsWith(".md")) {
+				if (directSkillName(fullPath, entry.name.slice(0, -3)) === name) {
+					return { filePath: fullPath, baseDir: root };
+				}
+			} else if (isDir) {
+				const skill = skillAt(root, entry.name);
+				if (skill?.name === name) return { filePath: skill.filePath, baseDir: path.dirname(skill.filePath) };
+			}
 		}
 	}
 	return undefined;

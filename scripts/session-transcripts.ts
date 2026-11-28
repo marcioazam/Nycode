@@ -9,7 +9,7 @@
  *   cwd            Working directory to extract sessions for (defaults to current)
  */
 
-import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync } from "fs";
+import { readFileSync, readdirSync, rmSync, writeFileSync, existsSync, mkdirSync } from "fs";
 import { spawn } from "child_process";
 import { createInterface } from "node:readline";
 import { homedir } from "os";
@@ -222,6 +222,13 @@ async function main() {
 		process.exit(1);
 	}
 
+	// Remove stale generated transcript chunks from previous runs before writing this run's chunks
+	for (const existing of readdirSync(outputDir)) {
+		if (/^session-transcripts-\d+\.txt$/.test(existing)) {
+			rmSync(join(outputDir, existing), { force: true });
+		}
+	}
+
 	// Split into files respecting MAX_CHARS_PER_FILE
 	const outputFiles: string[] = [];
 	let currentContent = "";
@@ -326,11 +333,21 @@ Rules:
 - If no patterns found, write "NO PATTERNS FOUND"
 - Do not include any other text outside this format`;
 
+	// Remove stale generated summaries from previous runs so they cannot mask missing outputs or pollute aggregation
+	for (const existing of readdirSync(outputDir)) {
+		if (/^session-transcripts-\d+\.summary\.txt$/.test(existing) || existing === "FINAL-SUMMARY.txt") {
+			rmSync(join(outputDir, existing), { force: true });
+		}
+	}
+
 	console.log("\nSpawning subagents for analysis...");
+	const summaryFiles: string[] = [];
 	for (const file of outputFiles) {
-		const summaryFile = file.replace(".txt", ".summary.txt");
+		const summaryFile = file.replace(/\.txt$/, ".summary.txt");
 		const filePath = join(outputDir, file);
 		const summaryPath = join(outputDir, summaryFile);
+
+		rmSync(summaryPath, { force: true });
 
 		const fileContent = readFileSync(filePath, "utf8");
 		const fileSize = fileContent.length;
@@ -343,6 +360,7 @@ Rules:
 		const result = await runSubagent(fullPrompt, outputDir);
 
 		if (result.success && existsSync(summaryPath)) {
+			summaryFiles.push(summaryFile);
 			console.log(chalk.green(`  -> ${summaryFile}`));
 		} else if (result.success) {
 			console.error(chalk.yellow(`  Agent finished but did not write ${summaryFile}`));
@@ -350,11 +368,6 @@ Rules:
 			console.error(chalk.red(`  Failed to analyze ${file}`));
 		}
 	}
-
-	// Collect all created summary files
-	const summaryFiles = readdirSync(outputDir)
-		.filter((f) => f.endsWith(".summary.txt"))
-		.sort();
 
 	console.log(`\n=== Individual Analysis Complete ===`);
 	console.log(`Created ${summaryFiles.length} summary files`);
@@ -369,6 +382,7 @@ Rules:
 
 	const summaryPaths = summaryFiles.map((f) => join(outputDir, f)).join("\n");
 	const finalSummaryPath = join(outputDir, "FINAL-SUMMARY.txt");
+	rmSync(finalSummaryPath, { force: true });
 
 	const aggregationPrompt = `You are aggregating pattern analysis results from multiple summary files.
 

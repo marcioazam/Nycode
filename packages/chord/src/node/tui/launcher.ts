@@ -68,6 +68,9 @@ const TERMINAL_FILE = /^\/_chord\/tui\/(?:plugin\/)?[\w.~@-]+$/;
 /** The most frames held while a prompt is open: 1 MiB (characters); later ones are dropped. */
 const MAX_HELD = 1024 * 1024;
 
+/** The most bytes queued on the terminal output stream before sandbox frames are dropped until it drains. */
+const MAX_OUTPUT_BUFFER = 1024 * 1024;
+
 /** The most link sockets the sandbox may have open at once. */
 const MAX_SOCKETS = 4;
 
@@ -143,6 +146,8 @@ class Launcher {
 		| undefined;
 	#held: string[] = [];
 	#heldBytes = 0;
+	/** Whether sandbox frames were dropped for output backpressure and a drain redraw is armed. */
+	#outputDraining = false;
 	#finished = false;
 	#exit!: (code: number) => void;
 	readonly exited = new Promise<number>((resolve) => {
@@ -161,6 +166,12 @@ class Launcher {
 	readonly #onResize = (): void => {
 		if (this.#prompt !== undefined) this.#drawPrompt();
 		this.#sandbox?.post({ kind: "resize", columns: this.#columns, rows: this.#rows });
+	};
+	readonly #onDrain = (): void => {
+		this.#outputDraining = false;
+		if (!this.#finished && !this.#confirming) {
+			this.#sandbox?.post({ kind: "resize", columns: this.#columns, rows: this.#rows });
+		}
 	};
 	/** When the last Ctrl-C keys came: three within a second end the client. */
 	#interrupts: number[] = [];
@@ -214,6 +225,8 @@ class Launcher {
 		this.#abort.abort();
 		this.#input.off("data", this.#onInput);
 		this.#output.off("resize", this.#onResize);
+		this.#output.off("drain", this.#onDrain);
+		this.#outputDraining = false;
 		process.off("exit", this.#onExit);
 		if (process.platform !== "win32") process.off("SIGUSR1", ignoreSignal);
 		if (this.#input.isTTY === true) this.#input.setRawMode?.(false);
@@ -306,7 +319,7 @@ class Launcher {
 		}
 	}
 
-	/** Writes the sandbox's frame through the output filter (held while a prompt is open); one over 64 KiB is dropped. */
+	/** Writes the sandbox's frame through the output filter (held while a prompt is open); frames over 64 KiB or past `MAX_OUTPUT_BUFFER` queued bytes are dropped. */
 	#write(data: string): void {
 		if (this.#confirming) {
 			if (typeof data === "string" && this.#heldBytes + data.length <= MAX_HELD) {
@@ -315,11 +328,26 @@ class Launcher {
 			}
 			return;
 		}
+		if (this.#output.writableLength >= MAX_OUTPUT_BUFFER) {
+			this.#armDrain();
+			return;
+		}
 		try {
-			this.#output.write(filterOutput(data));
+			const filtered = filterOutput(data);
+			if (this.#output.writableLength + Buffer.byteLength(filtered) > MAX_OUTPUT_BUFFER) {
+				this.#armDrain();
+				return;
+			}
+			this.#output.write(filtered);
 		} catch {
 			// Over 64 KiB (or no text): dropped, as an escape it could hide would be.
 		}
+	}
+
+	#armDrain(): void {
+		if (this.#outputDraining) return;
+		this.#outputDraining = true;
+		this.#output.once("drain", this.#onDrain);
 	}
 
 	/** Opens socket `socket` to the links endpoint with the launcher's token, relaying it to `sandbox`. */
