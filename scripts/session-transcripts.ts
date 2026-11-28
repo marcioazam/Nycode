@@ -56,9 +56,21 @@ function parseSession(filePath: string): string[] {
 }
 
 const MAX_DISPLAY_WIDTH = 100;
+const TERMINAL_ESCAPE_SEQUENCES =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c|$)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c|$)|\[[0-9:;<=>?]*[ -/]*[@-~]|[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c|$)/g;
+const SINGLE_LINE_CONTROLS = /[\u0000-\u001f\u007f-\u009f]/g;
+const MULTILINE_CONTROLS = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
+
+function sanitizeTerminalText(text: string, options?: { preserveMultiline?: boolean }): string {
+	const withoutEscapes = text.replace(TERMINAL_ESCAPE_SEQUENCES, "");
+	if (options?.preserveMultiline) {
+		return withoutEscapes.replace(/\r\n/g, "\n").replace(MULTILINE_CONTROLS, "");
+	}
+	return withoutEscapes.replace(/[\r\n\t]+/g, " ").replace(SINGLE_LINE_CONTROLS, "");
+}
 
 function truncateLine(text: string, maxWidth: number): string {
-	const singleLine = text.replace(/\n/g, " ").replace(/\s+/g, " ").trim();
+	const singleLine = sanitizeTerminalText(text).replace(/\s+/g, " ").trim();
 	if (singleLine.length <= maxWidth) return singleLine;
 	return singleLine.slice(0, maxWidth - 3) + "...";
 }
@@ -97,26 +109,29 @@ function runSubagent(prompt: string, cwd: string): Promise<{ success: boolean }>
 					}
 				} else if (event.type === "tool_execution_start" && event.toolName) {
 					// Print accumulated text before tool starts
-					if (textBuffer.trim()) {
-						console.log(chalk.dim("  " + truncateLine(textBuffer, MAX_DISPLAY_WIDTH)));
-						textBuffer = "";
+					const sanitizedText = truncateLine(textBuffer, MAX_DISPLAY_WIDTH);
+					if (sanitizedText) {
+						console.log(chalk.dim("  " + sanitizedText));
 					}
+					textBuffer = "";
 					// Format tool call with args
+					const toolName = sanitizeTerminalText(event.toolName);
 					let argsStr = "";
 					if (event.args) {
 						if (event.toolName === "read") {
-							argsStr = event.args.path || "";
+							argsStr = sanitizeTerminalText(event.args.path || "");
 							if (event.args.offset) argsStr += ` offset=${event.args.offset}`;
 							if (event.args.limit) argsStr += ` limit=${event.args.limit}`;
 						} else if (event.toolName === "write") {
-							argsStr = event.args.path || "";
+							argsStr = sanitizeTerminalText(event.args.path || "");
 						}
 					}
-					console.log(chalk.cyan(`  [${event.toolName}] ${argsStr}`));
+					console.log(chalk.cyan(`  [${toolName}] ${argsStr}`));
 				} else if (event.type === "turn_end") {
 					// Print any remaining text at turn end
-					if (textBuffer.trim()) {
-						console.log(chalk.dim("  " + truncateLine(textBuffer, MAX_DISPLAY_WIDTH)));
+					const sanitizedText = truncateLine(textBuffer, MAX_DISPLAY_WIDTH);
+					if (sanitizedText) {
+						console.log(chalk.dim("  " + sanitizedText));
 					}
 					textBuffer = "";
 				}
@@ -125,8 +140,22 @@ function runSubagent(prompt: string, cwd: string): Promise<{ success: boolean }>
 			}
 		});
 
+		let stderrBuffer = "";
 		child.stderr.on("data", (data) => {
-			process.stderr.write(chalk.red(data.toString()));
+			stderrBuffer += data.toString();
+			const lastNewline = stderrBuffer.lastIndexOf("\n");
+			if (lastNewline !== -1) {
+				const ready = stderrBuffer.slice(0, lastNewline + 1);
+				stderrBuffer = stderrBuffer.slice(lastNewline + 1);
+				process.stderr.write(chalk.red(sanitizeTerminalText(ready, { preserveMultiline: true })));
+			}
+		});
+
+		child.stderr.on("end", () => {
+			if (stderrBuffer.length > 0) {
+				process.stderr.write(chalk.red(sanitizeTerminalText(stderrBuffer, { preserveMultiline: true })));
+				stderrBuffer = "";
+			}
 		});
 
 		child.on("close", (code) => {
@@ -134,7 +163,7 @@ function runSubagent(prompt: string, cwd: string): Promise<{ success: boolean }>
 		});
 
 		child.on("error", (err) => {
-			console.error(chalk.red(`  Failed to spawn nycode: ${err.message}`));
+			console.error(chalk.red(`  Failed to spawn nycode: ${sanitizeTerminalText(err.message)}`));
 			resolve({ success: false });
 		});
 	});

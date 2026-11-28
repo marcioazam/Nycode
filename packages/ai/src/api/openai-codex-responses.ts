@@ -844,6 +844,37 @@ function normalizeCodexStatus(status: unknown): CodexResponseStatus | undefined 
 // SSE Parsing
 // ============================================================================
 
+const SSE_EVENT_BOUNDARY = /\r\n\r\n|\r\n\r|\r\n\n|\r\r\n|\n\r\n|\r\r|\n\r|\n\n/u;
+const SSE_LINE_BREAK = /\r\n|\r|\n/u;
+
+function findSSEEventBoundary(buffer: string, done: boolean): { index: number; length: number } | undefined {
+	const match = SSE_EVENT_BOUNDARY.exec(buffer);
+	if (match?.index === undefined) return undefined;
+	// A trailing CR may be the first byte of a CRLF sequence split across chunks.
+	if (!done && match.index + match[0].length === buffer.length && buffer.endsWith("\r")) {
+		return undefined;
+	}
+	return { index: match.index, length: match[0].length };
+}
+
+function parseSSEChunk(chunk: string): Record<string, unknown> | undefined {
+	const dataLines = chunk
+		.split(SSE_LINE_BREAK)
+		.filter((l) => l.startsWith("data:"))
+		.map((l) => l.slice(5).trim());
+	if (dataLines.length === 0) return undefined;
+	const data = dataLines.join("\n").trim();
+	if (!data || data === "[DONE]") return undefined;
+	try {
+		return JSON.parse(data) as Record<string, unknown>;
+	} catch (cause) {
+		throw new CodexProtocolError(`Invalid Codex SSE JSON: ${formatThrownValue(cause)}`, {
+			cause,
+			payload: data,
+		});
+	}
+}
+
 async function* parseSSE(response: Response, signal?: AbortSignal): AsyncGenerator<Record<string, unknown>> {
 	if (!response.body) return;
 
@@ -865,35 +896,23 @@ async function* parseSSE(response: Response, signal?: AbortSignal): AsyncGenerat
 				throw new Error("Request was aborted");
 			}
 			buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
-			// Treat EOF as terminating the residual SSE frame.
-			if (done && buffer.trim()) buffer += "\n\n";
 
-			let idx = buffer.indexOf("\n\n");
-			while (idx !== -1) {
-				const chunk = buffer.slice(0, idx);
-				buffer = buffer.slice(idx + 2);
-
-				const dataLines = chunk
-					.split("\n")
-					.filter((l) => l.startsWith("data:"))
-					.map((l) => l.slice(5).trim());
-				if (dataLines.length > 0) {
-					const data = dataLines.join("\n").trim();
-					if (data && data !== "[DONE]") {
-						try {
-							yield JSON.parse(data) as Record<string, unknown>;
-						} catch (cause) {
-							throw new CodexProtocolError(`Invalid Codex SSE JSON: ${formatThrownValue(cause)}`, {
-								cause,
-								payload: data,
-							});
-						}
-					}
-				}
-				idx = buffer.indexOf("\n\n");
+			let boundary = findSSEEventBoundary(buffer, done);
+			while (boundary) {
+				const chunk = buffer.slice(0, boundary.index);
+				buffer = buffer.slice(boundary.index + boundary.length);
+				const parsed = parseSSEChunk(chunk);
+				if (parsed) yield parsed;
+				boundary = findSSEEventBoundary(buffer, done);
 			}
 
-			if (done) break;
+			if (done) {
+				if (buffer.trim()) {
+					const parsed = parseSSEChunk(buffer);
+					if (parsed) yield parsed;
+				}
+				break;
+			}
 		}
 	} finally {
 		signal?.removeEventListener("abort", onAbort);

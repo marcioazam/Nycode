@@ -71,6 +71,25 @@ describe("errors", () => {
 		});
 		expect(validator.errors([{ x: 1 }, {}])).toEqual([{ path: "/1/x", keyword: "required", message: "missing" }]);
 	});
+
+	it("formats bigint literals in const, enum, nested const, and tagged union errors without throwing", () => {
+		expect(compile({ const: 100n }).errors(99n)).toEqual([{ path: "", keyword: "const", message: "expected 100n" }]);
+		expect(compile({ enum: [100n, 200n] }).errors(300n)).toEqual([
+			{ path: "", keyword: "enum", message: "expected one of [100n,200n]" },
+		]);
+		expect(compile({ const: { id: 100n, list: [1n, "a"] } }).errors({ id: 99n, list: [1n, "a"] })).toEqual([
+			{ path: "", keyword: "const", message: 'expected {"id":100n,"list":[1n,"a"]}' },
+		]);
+		const taggedBigint = compile({
+			anyOf: [
+				{ type: "object", properties: { version: { const: 1n } }, required: ["version"] },
+				{ type: "object", properties: { version: { const: 2n } }, required: ["version"] },
+			],
+		});
+		expect(taggedBigint.errors({ version: 3n })).toEqual([
+			{ path: "/version", keyword: "anyOf", message: "expected one of [1n,2n]" },
+		]);
+	});
 });
 
 describe("values", () => {

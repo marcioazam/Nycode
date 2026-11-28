@@ -7,6 +7,7 @@ import {
 	Input,
 	replaceControlCharacters,
 	Spacer,
+	stripTerminalSequences,
 	Text,
 	TruncatedText,
 	type TUI,
@@ -150,6 +151,7 @@ export class LoginDialogComponent extends Container implements Focusable {
 		this.authUrl = undefined;
 		info = {
 			...info,
+			userCode: replaceControlCharacters(stripTerminalSequences(info.userCode)),
 			openBrowserOnConfirm: info.openBrowserOnConfirm ?? true,
 			copyCodeOnConfirm: info.copyCodeOnConfirm ?? true,
 		};

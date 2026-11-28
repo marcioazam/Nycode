@@ -130,7 +130,6 @@ const UNSAFE_FLAGS: ReadonlyArray<readonly [head: RegExp, flag: RegExp]> = [
 	[/^\s*find\b/, FIND_ACTIONS],
 	// -o ends a cluster of value-less flags (-ro); in -to, o is -t's separator.
 	[/^\s*sort\b/, /\s(-[bdfghiMnRrsVcCmuz]*o|--output\b|--compress-program\b)/],
-	[/^\s*tree\b/, /\s-[a-zA-Z]*o/],
 	[/^\s*rg\b/, /\s--(pre|hostname-bin)\b/],
 	[/^\s*git\s/, /\s--output(=|\s|$)/],
 	// -x/--exec runs a command per result, -X/--exec-batch once for all; it may end a cluster
@@ -215,6 +214,33 @@ function gitRemoteWrites(args: string[]): boolean {
 	return subcommand !== undefined && !["show", "get-url"].includes(subcommand);
 }
 
+/** `tree` flags that take a separate value operand (so `-I -R` or `-P -o` is a pattern, not a flag). */
+const TREE_VALUE_FLAGS = new Set(["-P", "-I", "-L", "-H", "-T"]);
+
+/** `tree` writes files with `-o`/`--output` or `-R` (which writes `00Tree.html` per level). */
+function treeWrites(args: string[]): boolean {
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i];
+		if (arg === "--") break;
+		if (arg.startsWith("--")) {
+			if (arg === "--output" || arg.startsWith("--output=")) return true;
+			continue;
+		}
+		if (!arg.startsWith("-") || arg === "-") continue;
+		if (TREE_VALUE_FLAGS.has(arg)) {
+			i++;
+			continue;
+		}
+		// Short flag cluster: stop before any value-taking flag whose value is attached (e.g. `-Ifoo`, `-PREADME`).
+		for (let j = 1; j < arg.length; j++) {
+			const ch = arg[j];
+			if (ch === "o" || ch === "R") return true;
+			if (ch === "P" || ch === "I" || ch === "L" || ch === "H" || ch === "T") break;
+		}
+	}
+	return false;
+}
+
 /** Whether an allowlisted command carries a flag or operand that makes it write. */
 function writesThroughOperands(segment: string): boolean {
 	// Flags are read from the words the command receives: bash removes quotes first, so a
@@ -226,6 +252,7 @@ function writesThroughOperands(segment: string): boolean {
 		words.some((word) => word.startsWith("-") && flag.exec(` ${word}`)?.index === 0);
 	if (UNSAFE_FLAGS.some(([head, flag]) => head.test(segment) && flagged(flag))) return true;
 	const [command = "", subcommand = "", ...rest] = words;
+	if (command === "tree") return treeWrites(words.slice(1));
 	if (command === "uniq") return uniqWrites([subcommand, ...rest].filter(Boolean));
 	if (command !== "git") return false;
 	if (subcommand === "branch") return gitBranchWrites(rest);

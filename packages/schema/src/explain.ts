@@ -80,7 +80,7 @@ export class Explainer {
 		if (Array.isArray(node.enum) && !enumCheck(node.enum)(v))
 			push("enum", `expected one of ${listValues(node.enum)}`);
 		if (Object.hasOwn(node, "const") && !constCheck(node.const)(v))
-			push("const", `expected ${JSON.stringify(node.const)}`);
+			push("const", `expected ${formatValue(node.const)}`);
 		if (typeof v === "string" && node.type !== "bytes") this.walkString(node, v, push);
 		if (v instanceof Uint8Array && node.type === "bytes") this.walkBytes(node, v, push);
 		if (typeof v === "number" || typeof v === "bigint") this.walkNumber(node, v, push);
@@ -367,11 +367,36 @@ type Push = (keyword: string, message: string, at?: string) => void;
 // Enum errors name the allowed values; a long list (an enum of thousands) is cut, so the message stays readable.
 const LISTED_VALUES = 20;
 
-/** `values` as JSON, at most LISTED_VALUES of them, then how many more there are. */
+/** `values` as JSON-like text (with bigint support), at most LISTED_VALUES of them, then how many more there are. */
 function listValues(values: readonly unknown[]): string {
-	if (values.length <= LISTED_VALUES) return JSON.stringify(values);
-	const listed = JSON.stringify(values.slice(0, LISTED_VALUES));
+	if (values.length <= LISTED_VALUES) return formatValue(values);
+	const listed = formatValue(values.slice(0, LISTED_VALUES));
 	return `${listed.slice(0, -1)}, ... and ${values.length - LISTED_VALUES} more]`;
+}
+
+/** Format a schema literal value for error messages without throwing on bigint or non-JSON values. */
+function formatValue(value: unknown, seen = new Set<object>()): string {
+	if (typeof value === "bigint") return `${value}n`;
+	if (value === null || typeof value !== "object") {
+		const encoded = JSON.stringify(value);
+		return encoded === undefined ? String(value) : encoded;
+	}
+	if (seen.has(value)) return "[Circular]";
+	if (value instanceof Uint8Array) return `Uint8Array(${value.length})`;
+	seen.add(value);
+	try {
+		if (Array.isArray(value)) {
+			return `[${value.map((item) => (item === undefined ? "null" : formatValue(item, seen))).join(",")}]`;
+		}
+		const entries: string[] = [];
+		for (const [k, v] of Object.entries(value)) {
+			if (v === undefined) continue;
+			entries.push(`${JSON.stringify(k)}:${formatValue(v, seen)}`);
+		}
+		return `{${entries.join(",")}}`;
+	} finally {
+		seen.delete(value);
+	}
 }
 
 function containsMessage(min: number, max: number): string {

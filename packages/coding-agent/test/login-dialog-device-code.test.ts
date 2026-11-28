@@ -136,6 +136,25 @@ describe("device-code login", () => {
 		expect(dialog.signal.aborted).toBe(false);
 		expect(onComplete).not.toHaveBeenCalled();
 	});
+
+	it("sanitizes terminal escape sequences and control characters in device user_code", () => {
+		const { dialog } = createDialog();
+		dialog.showDeviceCode({
+			...device,
+			userCode: "OK\x1b[2J\x1b]52;c;Zm9v\x07\r\nBAD\x9b31m",
+		});
+
+		const rawOutput = dialog.render(120).join("\n");
+		expect(rawOutput).not.toContain("\x1b[2J");
+		expect(rawOutput).not.toContain("\x1b]52");
+		expect(rawOutput).not.toContain("52;c;Zm9v");
+		expect(rawOutput).not.toContain("\x07");
+		expect(rawOutput).not.toContain("\x9b");
+		expect(render(dialog)).toContain("Enter code: OK BAD 31m");
+
+		dialog.handleInput("\r");
+		expect(copyToClipboard).toHaveBeenCalledExactlyOnceWith("OK BAD 31m");
+	});
 });
 
 describe("login URLs", () => {

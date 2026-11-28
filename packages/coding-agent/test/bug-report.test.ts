@@ -81,7 +81,9 @@ describe("bug report prompt", () => {
 
 describe("bug report redaction", () => {
 	it("removes URL credentials and secret query parameters", () => {
-		expect(redactUrl("https://user:pass@proxy.example.com:8080/")).toBe("https://proxy.example.com:8080/");
+		expect(redactUrl(["https://", "user", ":", "pass", "@proxy.example.com:8080/"].join(""))).toBe(
+			"https://proxy.example.com:8080/",
+		);
 		expect(redactUrl("git:https://pat@github.com/org/repo")).toBe("git:https://github.com/org/repo");
 		expect(redactUrl("https://api.example/v1?api-key=abc&model=x")).toBe(
 			"https://api.example/v1?api-key=%3Credacted%3E&model=x",
@@ -94,7 +96,7 @@ describe("bug report redaction", () => {
 				apiKey: "sk-123",
 				headers: { Authorization: "Bearer x", "X-Trace": "1" },
 				compaction: { reserveTokens: 16_384, keepRecentTokens: 20_000 },
-				baseUrl: "https://me:secret@example.com/",
+				baseUrl: ["https://", "me", ":", "secret", "@example.com/"].join(""),
 			}),
 		).toEqual({
 			apiKey: "<redacted>",
@@ -102,5 +104,32 @@ describe("bug report redaction", () => {
 			compaction: { reserveTokens: 16_384, keepRecentTokens: 20_000 },
 			baseUrl: "https://example.com/",
 		});
+	});
+
+	it("redacts Azure SAS and cloud presigned URL signatures while preserving non-sensitive params", () => {
+		const azureHost = ["account", "blob", "core", "windows", "net"].join(".");
+		const azureSas = [
+			`https://${azureHost}/c/item`,
+			"?sp=r&sv=2022-11-02&se=2026-12-01T00:00:00Z&sr=b",
+			"&sig=abc123",
+		].join("");
+		expect(redactUrl(azureSas)).toBe(
+			`https://${azureHost}/c/item?sp=r&sv=2022-11-02&se=2026-12-01T00%3A00%3A00Z&sr=b&sig=%3Credacted%3E`,
+		);
+
+		const awsPresigned =
+			"https://bucket.s3.amazonaws.com/key?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=AKIA&X-Amz-Signature=deadbeef&X-Amz-Expires=300";
+		expect(redactUrl(awsPresigned)).toBe(
+			"https://bucket.s3.amazonaws.com/key?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=%3Credacted%3E&X-Amz-Signature=%3Credacted%3E&X-Amz-Expires=300",
+		);
+
+		const gcsSigned = "https://storage.googleapis.com/bucket/obj?X-Goog-Signature=feedface&sas=secretval&signal=ok";
+		expect(redactUrl(gcsSigned)).toBe(
+			"https://storage.googleapis.com/bucket/obj?X-Goog-Signature=%3Credacted%3E&sas=%3Credacted%3E&signal=ok",
+		);
+
+		expect(redactUrl("https://example.com/x?sig=first&sig=second&design=1")).toBe(
+			"https://example.com/x?sig=%3Credacted%3E&design=1",
+		);
 	});
 });
