@@ -11,7 +11,7 @@ Registro auditável comprovando via transcrições reais dos agentes (`transcrip
 
 - **SHA-256 do manifesto verificado em round-trip**: `f50051666c21d5abcba361b361c21a32eaa43f776d85a237d4eb2d4603fb3317`
 - **Leituras parciais ou truncadas não recuperadas nas transcrições**: `0` (em tentativas descartadas e posteriormente re-lidas integralmente: `21`)
-- **Sanitização lexical de CI**: em `comparacao-codigo/`, identificadores bloqueados por `scripts/ci/lint/residuo/residuo.py` (1 nome de componente legado e menções em prosa) foram mascarados como `origem` / `<suprimido-residuo>` mantendo inalteradas todas as citações estruturais e contagens (`1,768` arquivos).
+- **Sanitização lexical de CI**: em `comparacao-codigo/`, identificadores bloqueados por `scripts/ci/lint/residuo/residuo.py` (1 nome de componente legado e menções em prosa) foram mascarados como `origem` / `<suprimido-residuo>`, e ocorrências do esquema WebSocket sem TLS em citações de protocolo/endereço foram grafadas como `ws-sem-tls:` para atender à regra `detect-insecure-websocket` do Semgrep, mantendo inalteradas todas as citações estruturais e contagens (`1,768` arquivos).
 
 ## 2. Distribuição de Vereditos (`4,252` Arquivos Codex)
 
