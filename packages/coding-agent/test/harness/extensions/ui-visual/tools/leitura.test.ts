@@ -2,12 +2,16 @@
 // Read em chips + contador (/read desenho 4, animação 4): antes `ícone read · alvo :faixa · N linhas`
 // em texto corrido; agora, com cores no tema, verbo/faixa/contagem/truncado em pílulas e a contagem sobe de 0 ao total.
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { afterEach, test, vi } from "vitest";
 import * as __m1 from "../../../../../src/extensions/ui-visual/motion/vivo.ts";
 import { ctx, plain, result, visibleWidth, wrapped } from "./base.ts";
 
 delete process.env.NO_COLOR; // anima() é falso com NO_COLOR; o contador precisa dele ligado
 const vivo = __m1;
+afterEach(() => {
+	vi.useRealTimers();
+	vivo.reiniciar();
+});
 const RGB: Record<string, string> = {
 	customMessageBg: "40;42;54",
 	toolErrorBg: "70;30;34",
@@ -71,7 +75,8 @@ test("chips: truncado em pílula de aviso; erro tinge o verbo de vermelho e não
 	assert.ok(cores(antesDoAlvo(e.linha)).includes(RGB.error), cores(e.linha).join(" "));
 });
 
-test("contador: ao terminar a contagem sobe de 0 ao total em 400 ms; depois fica no total", async () => {
+test("contador: ao terminar a contagem sobe de 0 ao total em 400 ms; depois fica no total", () => {
+	vi.useFakeTimers();
 	const texto = Array.from({ length: 200 }, (_, i) => `l${i}`).join("\n");
 	const id = "rd-conta";
 	vivo.terminou(id);
@@ -80,7 +85,7 @@ test("contador: ao terminar a contagem sobe de 0 ao total em 400 ms; depois fica
 		Number(/(\d+) linhas?/.exec(plain(w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0]))?.[1]);
 	const cedo = conta();
 	assert.ok(cedo < 200, `logo após o fim ainda subindo: ${cedo}`);
-	await new Promise((r) => setTimeout(r, 450));
+	vi.advanceTimersByTime(450);
 	assert.equal(conta(), 200);
 });
 
@@ -94,10 +99,10 @@ test("sem cores no tema: a linha de texto corrido de antes", () => {
 
 // Varredura + transição de estado (/refino read 2): antes a pílula trocava de cor de uma vez e não havia
 // estado de aviso; agora lendo há um brilho que atravessa a pílula e o desfecho funde em 300 ms (verde, âmbar truncado, vermelho).
-const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // Sem pílula: antes o brilho e a transição pintavam o fundo da pílula; agora a cor do ícone e da palavra.
 const verboCores = (linha: string) => cores(antesDoAlvo(linha));
-test("varredura: lendo, o brilho atravessa o ícone e a palavra (as cores deles mudam letra a letra)", async () => {
+test("varredura: lendo, o brilho atravessa o ícone e a palavra (as cores deles mudam letra a letra)", () => {
+	vi.useFakeTimers();
 	const id = "rd-varre";
 	vivo.iniciou(id);
 	const { w0, shared } = desenha({ path: "a.ts" }, result(""), {
@@ -110,7 +115,7 @@ test("varredura: lendo, o brilho atravessa o ícone e a palavra (as cores deles 
 	let maior = 0;
 	for (let i = 0; i < 12; i++) {
 		maior = Math.max(maior, q());
-		await espera(40);
+		vi.advanceTimersByTime(40);
 	}
 	assert.ok(maior >= 4, `degradê da varredura no verbo: ${maior} cores`);
 	assert.deepEqual(
@@ -121,7 +126,8 @@ test("varredura: lendo, o brilho atravessa o ícone e a palavra (as cores deles 
 	vivo.terminou(id);
 });
 
-test("transição: o desfecho funde do ciano à cor dele e assenta (verde; âmbar se truncado)", async () => {
+test("transição: o desfecho funde do ciano à cor dele e assenta (verde; âmbar se truncado)", () => {
+	vi.useFakeTimers();
 	for (const [id, r, alvo] of [
 		["rd-ok", result("a"), RGB.success],
 		["rd-av", result("a", { truncation: { truncated: true } }), RGB.warning],
@@ -131,12 +137,13 @@ test("transição: o desfecho funde do ciano à cor dele e assenta (verde; âmba
 		const q = () => verboCores(w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0]);
 		assert.ok(!q().includes(alvo), `${id}: logo após o fim ainda em transição: ${q()}`);
 		// Pulso no aviso: antes assentava em 450 ms; o truncado pulsa até TRANSICAO_MS + PULSO_MS.
-		await espera(id === "rd-av" ? 1650 : 450);
+		vi.advanceTimersByTime(id === "rd-av" ? 1650 : 450);
 		assert.ok(q().includes(alvo), `${id}: assentado na cor do desfecho: ${q()}`);
 	}
 });
 
-test("transição: no erro o verbo funde ao vermelho; não há fundo de cartão nem de pílula", async () => {
+test("transição: no erro o verbo funde ao vermelho; não há fundo de cartão nem de pílula", () => {
+	vi.useFakeTimers();
 	// Sem o fundo do cartão: antes o fundo do cartão fundia de customMessageBg a toolErrorBg; agora só a pílula.
 	vivo.terminou("rd-err");
 	const { w0, shared } = desenha({ path: "x.md" }, result("ENOENT"), { toolCallId: "rd-err", isError: true });
@@ -144,7 +151,7 @@ test("transição: no erro o verbo funde ao vermelho; não há fundo de cartão 
 	const verbo = () => verboCores(linha())[0];
 	const cedo = verbo();
 	// Pulso no erro: antes assentava em 450 ms; agora pulsa até TRANSICAO_MS + PULSO_MS.
-	await espera(1650);
+	vi.advanceTimersByTime(1650);
 	assert.notEqual(verbo(), cedo, "o verbo mudou durante a transição");
 	assert.equal(verbo(), RGB.error, "assentado no vermelho");
 	assert.deepEqual(fundos(linha()), [], "sem fundo de cartão nem de pílula");
@@ -153,7 +160,8 @@ test("transição: no erro o verbo funde ao vermelho; não há fundo de cartão 
 // Lab /rwerro desenho 1 + "Pulso", também para aviso: depois da transição a cor do erro (Read, Write) e
 // do aviso (truncado) pulsa duas vezes e assenta; sucesso não pulsa. Args estáveis, como no nycode real (o desenho do erro era
 // guardado no 1º quadro).
-test("pulso: erro e aviso clareiam e voltam à cor depois da transição; sucesso não pulsa", async () => {
+test("pulso: erro e aviso clareiam e voltam à cor depois da transição; sucesso não pulsa", () => {
+	vi.useFakeTimers();
 	const casos = [
 		["read", "rd-pe", result("ENOENT"), { isError: true }, RGB.error],
 		["write", "wr-pe", result("EACCES"), { isError: true }, RGB.error],
@@ -169,21 +177,22 @@ test("pulso: erro e aviso clareiam e voltam à cor depois da transição; sucess
 		const comp = w0.renderCall(args, cor, shared);
 		return { id, alvo, verbo: () => cores((comp.render(120)[0] as string).split(/[·]/)[0]!)[0] };
 	});
-	await espera(300 + 300); // meio do 1º pulso: o pico
+	vi.advanceTimersByTime(300 + 300); // meio do 1º pulso: o pico
 	for (const v of vivos) {
 		if (v.id === "rd-ps") assert.equal(v.verbo(), v.alvo, "sucesso não pulsa");
 		else assert.notEqual(v.verbo(), v.alvo, `${v.id}: no pico a cor clareou`);
 	}
-	await espera(1100);
+	vi.advanceTimersByTime(1100);
 	for (const v of vivos) assert.equal(v.verbo(), v.alvo, `${v.id}: assentou na cor do estado`);
 });
 
-test("surgir: a contagem e o truncado nascem do fundo, o truncado depois da contagem", async () => {
+test("surgir: a contagem e o truncado nascem do fundo, o truncado depois da contagem", () => {
+	vi.useFakeTimers();
 	vivo.terminou("rd-surge");
 	const { w0, shared } = desenha({ path: "a.ts" }, result("a\nb", { truncation: { truncated: true } }), {
 		toolCallId: "rd-surge",
 	});
-	await espera(60);
+	vi.advanceTimersByTime(60);
 	const l = w0.renderCall({ path: "a.ts" }, cor, shared).render(120)[0] as string;
 	const fgAntes = (palavra: string) =>
 		[...l.split(palavra)[0]!.matchAll(/\x1b\[38;2;(\d+);(\d+);(\d+)m/g)].at(-1)!.slice(1).map(Number);

@@ -1,7 +1,7 @@
 // File responses (slice 10 §2; decision "Slice 10 fix round, three small points" (1)): a file as a `bytes` response.
 // `fileResponse` stats the file at once (with a `root`, it resolves the path, opens it without following a final link,
 // verifies the open descriptor lies inside `root`, and records its identity before closing it); the file handle is
-// opened by the first `read` (re-verifying the descriptor and pinned identity when confined) and closed when the
+// opened by the first `read` (re-verifying the descriptor, pinned identity, and size via `fstat`) and closed when the
 // request's scope seals (its signal aborts), so a response nobody writes (`HEAD`, a 416, a disconnect, a wrap that
 // replaced it) opens nothing and leaks nothing.
 
@@ -10,7 +10,7 @@ import { type FileHandle, lstat, open, readlink, realpath, stat } from "node:fs/
 import { basename, extname, sep } from "node:path";
 import type { Context } from "../../context/index.ts";
 import { HttpFailure } from "./request.ts";
-import type { HttpResponse } from "./response.ts";
+import { type HttpResponse, ResponseFailure } from "./response.ts";
 
 /** What `fileResponse` takes besides the path. */
 export type FileResponseOptions = {
@@ -34,17 +34,13 @@ export type FileResponseOptions = {
  * of the route, Fable's recheck N1), 403 for one outside `root`; throws what else `stat` or `open` throws.
  */
 export async function fileResponse(given: string, options: FileResponseOptions = {}): Promise<HttpResponse> {
-	let path: string;
-	let size: number;
-	let confinement: Confinement | undefined;
+	let pinned: Pinned;
 	try {
 		if (options.root === undefined) {
-			path = given;
-			({ size } = await stat(path));
+			const info = await stat(given);
+			pinned = { path: given, dev: info.dev, ino: info.ino, size: info.size };
 		} else {
-			confinement = await probeInside(given, options.root);
-			path = confinement.path;
-			size = confinement.size;
+			pinned = await probeInside(given, options.root);
 		}
 	} catch (error) {
 		const code = errnoCode(error);
@@ -53,7 +49,7 @@ export async function fileResponse(given: string, options: FileResponseOptions =
 	}
 	let handle: Promise<FileHandle> | undefined;
 	const read = async (offset: number, length: number, context: Context): Promise<Uint8Array> => {
-		handle ??= opened(path, context, confinement);
+		handle ??= opened(pinned, context);
 		const file = await handle;
 		// Only the bytes read are handed out.
 		const buffer = Buffer.allocUnsafe(length);
@@ -62,8 +58,8 @@ export async function fileResponse(given: string, options: FileResponseOptions =
 	};
 	return {
 		kind: "bytes",
-		mime: options.mime ?? mimeOf(path),
-		size,
+		mime: options.mime ?? mimeOf(pinned.path),
+		size: pinned.size,
 		read,
 		...(options.download === undefined ? {} : { download: options.download }),
 		...(options.inline === undefined ? {} : { inline: options.inline }),
@@ -71,9 +67,9 @@ export async function fileResponse(given: string, options: FileResponseOptions =
 	};
 }
 
-/** Resolved location and file identity pinned by `fileResponse` for a `root`-confined file. */
-type Confinement = {
-	readonly base: string;
+/** Location, identity and size pinned by `fileResponse` at stat time; `base` is set for a `root`-confined file. */
+type Pinned = {
+	readonly base?: string;
 	readonly path: string;
 	readonly dev: number;
 	readonly ino: number;
@@ -84,7 +80,7 @@ type Confinement = {
  * Resolves `path` against `root`, opens it without following a final link, verifies the open descriptor lies inside
  * `root`, closes it immediately so unopened responses leak nothing, and returns the pinned confinement metadata.
  */
-async function probeInside(path: string, root: string): Promise<Confinement> {
+async function probeInside(path: string, root: string): Promise<Pinned> {
 	const [real, base] = await Promise.all([realpath(path), realpath(root)]);
 	if (!isInside(real, base)) throw new HttpFailure(403, "the file lies outside its root");
 	const { file, info } = await openVerified(real, base);
@@ -99,7 +95,7 @@ async function probeInside(path: string, root: string): Promise<Confinement> {
 async function openVerified(
 	path: string,
 	base: string,
-	pinned?: Confinement,
+	pinned?: Pinned,
 ): Promise<{ readonly file: FileHandle; readonly info: Stats }> {
 	const flags = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
 	let file: FileHandle;
@@ -117,6 +113,9 @@ async function openVerified(
 			throw new HttpFailure(403, "the file lies outside its root");
 		}
 		await verifyDescriptor(file, path, base, info);
+		if (pinned !== undefined && info.size !== pinned.size) {
+			throw new ResponseFailure(`fileResponse(${basename(path)}): file changed after stat`);
+		}
 		return { file, info };
 	} catch (error) {
 		await file.close().catch(() => {});
@@ -161,18 +160,33 @@ function isInside(path: string, base: string): boolean {
 	return path === base || path.startsWith(base.endsWith(sep) ? base : base + sep);
 }
 
-/** Opens `path`, closed when `context` (the request's scope) aborts; at once when it aborted already. */
-async function opened(path: string, context: Context, confinement: Confinement | undefined): Promise<FileHandle> {
+/** Opens `pinned.path`, closed when `context` (the request's scope) aborts; at once when it aborted already. */
+async function opened(pinned: Pinned, context: Context): Promise<FileHandle> {
 	const signal = context.abortSignal;
-	if (signal === undefined) throw new Error(`fileResponse(${basename(path)}): read outside a request's scope`);
+	if (signal === undefined) throw new Error(`fileResponse(${basename(pinned.path)}): read outside a request's scope`);
 	const file =
-		confinement === undefined
-			? await open(path, "r")
-			: (await openVerified(confinement.path, confinement.base, confinement)).file;
+		pinned.base === undefined
+			? await openUnconfined(pinned)
+			: (await openVerified(pinned.path, pinned.base, pinned)).file;
 	const close = (): void => void file.close().catch(() => {});
 	if (signal.aborted) close();
 	else signal.addEventListener("abort", close, { once: true });
 	return file;
+}
+
+/** Opens an unconfined file and verifies via `fstat` that it still matches the identity and size announced at stat time. */
+async function openUnconfined(pinned: Pinned): Promise<FileHandle> {
+	const file = await open(pinned.path, "r");
+	try {
+		const info = await file.stat();
+		if (info.dev !== pinned.dev || info.ino !== pinned.ino || info.size !== pinned.size) {
+			throw new ResponseFailure(`fileResponse(${basename(pinned.path)}): file changed after stat`);
+		}
+		return file;
+	} catch (error) {
+		await file.close().catch(() => {});
+		throw error;
+	}
 }
 
 /** Extracts the Node errno code from an unknown thrown value. */

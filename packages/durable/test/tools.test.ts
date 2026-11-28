@@ -415,6 +415,19 @@ describe("durable tools", () => {
 			).rejects.toThrow(/Found 3 occurrences/);
 		});
 
+		it("applies a unique exact match even when fuzzy normalization collides, while rejecting genuinely ambiguous fuzzy matches", async () => {
+			const env = createEnv();
+			const tool = createEditTool();
+			getOrThrow(await env.writeFile("exact.txt", "foo  \nfoo\n", BACKGROUND_CONTEXT));
+			await run(tool, { path: "exact.txt", edits: [{ oldText: "foo  ", newText: "bar" }] }, env);
+			expect(getOrThrow(await env.readTextFile("exact.txt", BACKGROUND_CONTEXT))).toBe("bar\nfoo\n");
+
+			getOrThrow(await env.writeFile("fuzzy-ambiguous.txt", "foo  \nfoo \n", BACKGROUND_CONTEXT));
+			await expect(
+				run(tool, { path: "fuzzy-ambiguous.txt", edits: [{ oldText: "foo\n", newText: "bar\n" }] }, env),
+			).rejects.toThrow(/Found 2 occurrences/);
+		});
+
 		it("keeps the mutation queue locked until an aborted edit write settles", async () => {
 			const env = new BlockingEditExecutionEnv({ cwd: createTempDir() });
 			getOrThrow(await env.writeFile("file.txt", "alpha\nbeta\n", BACKGROUND_CONTEXT));

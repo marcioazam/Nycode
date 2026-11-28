@@ -24,6 +24,7 @@ import {
 	ROOT_CONVERSATION_ID,
 	registryReader,
 } from "../src/index.ts";
+import { eventually } from "./task-support.ts";
 
 /** p3's pattern: the extensions registry composes Durable's snapshot, leaving out an extension Durable refuses. */
 const Extensions = defineRegistry<Extension, RegistrySnapshot>("app.harness.extensions", { version: 1 });
@@ -105,6 +106,8 @@ describe("registryReader", () => {
 			{ models: createModels(), registry: registryReader(await host.registry(Extensions, context), context) },
 			context,
 		);
+		const graph = await harness.watchTaskGraph(context);
+		graph.start(async () => {});
 		harness.resume();
 		const root = await harness.root(context);
 		const id = await root.commit(
@@ -112,9 +115,11 @@ describe("registryReader", () => {
 			context,
 		);
 		const done = harness.waitForTask(id, context);
-		await new Promise((resolve) => setTimeout(resolve, 10));
+		await eventually(() => graph.value.tasks[String(id)]?.blocked === "missing_task");
+		await eventually(() => !harness.wake().active);
 		await (await host.get(Plugin, {}, context)).install(context);
 		expect((await done).state.outcome).toEqual({ status: "completed", result: null });
+		await graph.stop();
 		await harness.close(context);
 		await host.close(context);
 	});
@@ -176,22 +181,22 @@ describe("Durable's views from other objects (slice 8 §5, S1)", () => {
 		await host.load([{ name: "@app/core", facet: defineFacet(serveViews) }], context);
 		const durable = host.hold(Durable, {}, context);
 		const viewer = host.hold(Viewer, {}, context);
-		await new Promise((resolve) => setTimeout(resolve, 10));
+		await eventually(() => durable.state.value.kind === "live" && viewer.state.value.kind === "live");
 		await durable.write("app.first", context);
-		await new Promise((resolve) => setTimeout(resolve, 10));
+		await eventually(() => viewer.kinds.value.includes("app.first"));
 		expect(viewer.kinds.value).toContain("app.first");
 		// The Session closes: both followers fail `transient` (S1); a retry opens the next Harness, whose contribution
 		// wakes the viewer (`retryOn`), which follows it.
 		// The call is cut off by its object's failure: the Session's close fails the object that opened it.
 		await expect(durable.close(context)).rejects.toThrow("session closed");
-		await new Promise((resolve) => setTimeout(resolve, 10));
+		await eventually(() => viewer.state.value.kind === "failed");
 		expect(viewer.state.value).toMatchObject({ kind: "failed", cause: { kind: "transient" } });
 		durable.retry();
-		await new Promise((resolve) => setTimeout(resolve, 50));
+		await eventually(() => durable.state.value.kind === "live" && viewer.state.value.kind === "live");
 		expect(viewer.state.value).toEqual({ kind: "live" });
 		expect(viewer.kinds.value).not.toContain("app.first");
 		await durable.write("app.second", context);
-		await new Promise((resolve) => setTimeout(resolve, 10));
+		await eventually(() => viewer.kinds.value.includes("app.second"));
 		expect(viewer.kinds.value).toContain("app.second");
 		await host.close(context);
 	});

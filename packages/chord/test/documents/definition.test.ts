@@ -50,6 +50,14 @@ describe("defineState", () => {
 		// Plugin code, not type-checked.
 		expect(() => defineState(42 as never, options)).toThrow("A state name 42");
 	});
+
+	it("refuses a version that is not a positive safe integer (S04R3-5)", () => {
+		const base = { schema: obj({ n: int() }), initial: () => ({ n: 0 }) };
+		for (const version of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, Number.MAX_SAFE_INTEGER + 1]) {
+			expect(() => defineState("doc", { ...base, version })).toThrow("doc.version: expected a positive integer");
+		}
+		expect(defineState("doc", { ...base, version: 1 }).version).toBe(1);
+	});
 });
 
 describe("initial() (R8)", () => {

@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../../src/context/index.ts";
 import type { Ctx } from "../../../src/host/index.ts";
 import { fileResponse, HttpFailure } from "../../../src/node/http/index.ts";
+import { ResponseFailure } from "../../../src/node/http/response.ts";
 import { contributing, send, served } from "./support.ts";
 
 function readCtx(signal: AbortSignal): Ctx {
@@ -193,6 +194,49 @@ describe("fileResponse", () => {
 			running = false;
 			await swapper;
 		}
+	});
+
+	it("fails loud on first read when the file is resized or replaced after stat (S04F-TOCTOU)", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "chord-http-toctou-"));
+		dirs.push(dir);
+		const plain = join(dir, "plain.txt");
+		const replaced = join(dir, "replaced.txt");
+		const confined = join(dir, "confined.txt");
+		await writeFile(plain, "inside");
+		await writeFile(replaced, "inside");
+		await writeFile(confined, "inside");
+
+		// Unconfined in-place resize (grew larger so read(0, 6) would silently truncate without fstat verification).
+		const resizedResponse = await fileResponse(plain);
+		await writeFile(plain, "longer-content");
+		const c1 = new AbortController();
+		expect(resizedResponse.kind).toBe("bytes");
+		if (resizedResponse.kind === "bytes") {
+			await expect(resizedResponse.read(0, 6, readCtx(c1.signal))).rejects.toBeInstanceOf(ResponseFailure);
+		}
+		c1.abort();
+
+		// Unconfined atomic replacement with same-size different inode.
+		const replacedResponse = await fileResponse(replaced);
+		const staging = join(dir, "staging.txt");
+		await writeFile(staging, "OTHER!");
+		await rename(staging, replaced);
+		const c2 = new AbortController();
+		expect(replacedResponse.kind).toBe("bytes");
+		if (replacedResponse.kind === "bytes") {
+			await expect(replacedResponse.read(0, 6, readCtx(c2.signal))).rejects.toBeInstanceOf(ResponseFailure);
+		}
+		c2.abort();
+
+		// Confined in-place resize (same dev/ino inside root, different size).
+		const confinedResponse = await fileResponse(confined, { root: dir });
+		await writeFile(confined, "longer-content");
+		const c3 = new AbortController();
+		expect(confinedResponse.kind).toBe("bytes");
+		if (confinedResponse.kind === "bytes") {
+			await expect(confinedResponse.read(0, 6, readCtx(c3.signal))).rejects.toBeInstanceOf(ResponseFailure);
+		}
+		c3.abort();
 	});
 
 	it("types by extension: text, images, audio, video; never HTML or SVG unless named", async () => {
