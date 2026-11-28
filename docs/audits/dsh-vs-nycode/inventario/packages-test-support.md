@@ -1,120 +1,120 @@
-# Inventario `dsh`: `packages-test-support`
+# Inventário `dsh`: `packages-test-support`
 
-Total: **114** arquivos (`codigo`: 0, `teste`: 114, `gerado`: 0; `sem equivalente`: 0).
+Total: **114** arquivos (25636 linhas; `codigo`: 0, `teste`: 114, `gerado`: 0; `sem equivalente`: 0).
 
-| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota |
+| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota (L + papel verificado) |
 |---|---|---|---|
-| `packages/test-support/agent-loop-testkit/src/inbox.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/agent-loop-testkit/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/agent-loop-testkit/src/model.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/agent-loop-testkit/src/working-directory-fixture.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/agent-loop-testkit/tests/agent-loop-testkit.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/access.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/assembly/bundle-roster.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/assembly/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/assembly/modules.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/assembly/remote-default-responses.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/assembly/remote-proxies.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/assembly/roster.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/assembly/test-client.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/assembly/vitest.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/config-form.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/context-menu.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/fixtures.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/locale-env.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/remote.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/sessions.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/snapshot.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/synced-config.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/translate.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/src/workspaces.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/access.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/assembly-bundle-roster.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/assembly-dependencies.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/assembly-modules.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/assembly-plan.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/assembly-remote-proxies.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/assembly-roster.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/assembly-test-client-node.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/assembly-test-client.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/assembly-vitest.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/context-menu.client.spec.tsx` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/helpers.client.spec.tsx` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/remote.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tests/runtime.client.spec.tsx` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/client-runtime/tsdown.config.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/llm-mock-server/src/bin.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/llm-mock-server/src/cli.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/llm-mock-server/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/llm-mock-server/tests/cli.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/llm-mock-server/tests/server.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/llm-mock-server/tsdown.config.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/llm-replay/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/llm-replay/tests/llm-replay.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/llm-replay/tests/session-format-corpus-inventory.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/llm-replay/tests/session-format-corpus.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/src/agent-turn.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/tests/agent-turn.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/tests/example-launch.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/tests/fixtures/cli-mock-llm.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/tests/fixtures/fail.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/tests/fixtures/hang.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/tests/fixtures/headless-driver.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/tests/fixtures/production-profile.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/tests/fixtures/success.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/loader-smoke/tests/loader-smoke.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/src/log.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/src/remote-mock.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/src/remote-proxy.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/src/streams.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/tests/proxy-types.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/tests/proxy.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/tests/rpc.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/tests/streams.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/tests/unary.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/remote-mock/tsdown.config.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/src/harness.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/src/identity.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/src/launcher.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/src/manifest.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/src/normalize.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/src/session-files.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/src/suite.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/src/workspace.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/child-question-tripwire.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/compaction-working-directory.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/complete-prompt-update.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/dynamic-tool-prompt-updates.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/dynamic-tool-updates.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/fake-acp-agent.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/in-history-prompt-update.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/in-history-series-start.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/parent-agent-preset.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/parent-sandbox-override.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/partial-landlock-sandbox.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/persona-section-overrides.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/ptc-mode-change.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/scoped-section-overrides.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/session-write-grant.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/subagent-activation-limit.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/subagent-durability-failure.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/subagent-result-diagnostic.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/subagent-send-message-fence.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/subagent-settlement-barrier.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/subagent-structured-parent.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/working-directory-admission.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/workspace-context-compaction.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/fixtures/workspace-context-global-failure.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/harness.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/identity.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/manifest.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/normalize.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/storage-policy.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/suite.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/session-snapshot/tests/workspace.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/tool-testkit/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
-| `packages/test-support/tool-testkit/tests/model-call.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | testkits e replay sem API real |
+| `packages/test-support/agent-loop-testkit/src/inbox.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [74L] Exporta createInboxStub (L11-54) e unsupportedInbox (L60-74) para filas next-turn/next-step em testes. |
+| `packages/test-support/agent-loop-testkit/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [106L] Exporta mountAgentLoopTestDependencies (L74-90) e mountAgentLoopTestHarness (L100-106) montando plugins Cordis de AgentLoop. |
+| `packages/test-support/agent-loop-testkit/src/model.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [13L] Exporta unsupportedModel (L8-13) como placeholder fail-loud de Model para stubs de Agent. |
+| `packages/test-support/agent-loop-testkit/src/working-directory-fixture.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [18L] Exporta provideWorkingDirectoryFixture (L11-18) provendo serviço workingDirectory em memória sem I/O. |
+| `packages/test-support/agent-loop-testkit/tests/agent-loop-testkit.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [174L] Testa montagem Cordis nativa/PTC, stubs fail-loud e claims duráveis de Inbox. |
+| `packages/test-support/client-runtime/src/access.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [95L] Exporta StaticRemoteAccess (L43-66), allowAllAccess (L27-32) e staticAccessPlugin (L83-92) para testes. |
+| `packages/test-support/client-runtime/src/assembly/bundle-roster.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [166L] Exporta bundleRoster (L51-86) e webApp (L164-166) compondo dsh.bundle.patch e manifestos dsh.client. |
+| `packages/test-support/client-runtime/src/assembly/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [14L] Barrel de entrada do tier whole-client (L7-14). |
+| `packages/test-support/client-runtime/src/assembly/modules.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [80L] Exporta loadPluginModules (L25-39) e createInProcessModules (L60-80) pré-carregando /client no Loader. |
+| `packages/test-support/client-runtime/src/assembly/remote-default-responses.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [72L] Exporta remoteDefaultResponses (L12-72) com respostas RPC unary e stream padrão de boot. |
+| `packages/test-support/client-runtime/src/assembly/remote-proxies.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [95L] Exporta remoteNamespacesOf (L40-51) e remoteProxiesPlugin (L65-73) emulando api-remotes por Proxy RPC. |
+| `packages/test-support/client-runtime/src/assembly/roster.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [163L] Exporta ClientRoster (L59-135), graphFromRoster (L35-53) e assertPlan (L156-163) para subgrafos de teste. |
+| `packages/test-support/client-runtime/src/assembly/test-client.ts` | teste | `packages/chord/src/node/plugins/testing.ts` | [384L] Exporta TestClient (L191-384) subindo bootClient com RemoteMock, shims jsdom, mountClient e reload/unload. |
+| `packages/test-support/client-runtime/src/assembly/vitest.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [60L] Exporta createClientTest (L26-60) estendendo Vitest com fixtures mock, remote e start. |
+| `packages/test-support/client-runtime/src/config-form.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [61L] Exporta stubConfigForm (L32-61) com snapshot observável e espiões set/mutate/unset. |
+| `packages/test-support/client-runtime/src/context-menu.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [17L] Exporta contextMenuHook (L10-17) ligando gestos fail-loud fora do renderizador Slot. |
+| `packages/test-support/client-runtime/src/fixtures.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [119L] Exporta sessionSnapshot (L67-84), conversationSnapshot (L91-96), chatSnapshot (L102-104) e workspaceSnapshot (L110-119). |
+| `packages/test-support/client-runtime/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [508L] Exporta SlotTestRuntime (L228-501) e TestRoot (L187-220) orquestrando Cordis, SlotRegistry e doubles em jsdom. |
+| `packages/test-support/client-runtime/src/locale-env.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [29L] Exporta usePinnedBrowserLanguages (L17-29) fixando navigator.language(s) em hooks Vitest. |
+| `packages/test-support/client-runtime/src/remote.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [122L] Exporta TestRemote (L32-122) simulando ctx.remote.$on, namespaces e RemoteStream em memória. |
+| `packages/test-support/client-runtime/src/sessions.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [830L] Exporta FixtureSession (L45-194) e TestSessions (L307-830) emulando retenção, escopos e eventos de sessão. |
+| `packages/test-support/client-runtime/src/snapshot.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [89L] Exporta domSnapshotSerializer (L59-76) e registerDomSnapshotSerializer (L85-89) normalizando CSS e SVGs. |
+| `packages/test-support/client-runtime/src/synced-config.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [12L] Exporta syncedConfig (L10-12) ativando SyncedConfigEntry estático para plugins de cliente. |
+| `packages/test-support/client-runtime/src/translate.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [32L] Exporta makeTranslate (L16-32) simulando lookup em cadeia de dicionários i18n e interpolação. |
+| `packages/test-support/client-runtime/src/workspaces.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [210L] Exporta TestWorkspaces (L31-210) implementando IWorkspaces com SnapshotStore, gravação de chamadas e stubs. |
+| `packages/test-support/client-runtime/tests/access.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [82L] Testa StaticRemoteAccess, allowAllAccess e staticAccessPlugin. |
+| `packages/test-support/client-runtime/tests/assembly-bundle-roster.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [345L] Testa bundleRoster no perfil web e instalações temporárias. |
+| `packages/test-support/client-runtime/tests/assembly-dependencies.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [38L] Testa ativação de fechamentos HMR e Session Controller. |
+| `packages/test-support/client-runtime/tests/assembly-modules.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [109L] Testa loadPluginModules, createInProcessModules e boot no Loader. |
+| `packages/test-support/client-runtime/tests/assembly-plan.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [22L] Testa validação de chaves provide em assertPlan. |
+| `packages/test-support/client-runtime/tests/assembly-remote-proxies.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [110L] Testa descoberta remoteNamespacesOf e roteamento unary/stream nos proxies. |
+| `packages/test-support/client-runtime/tests/assembly-roster.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [115L] Testa ClientRoster (pick/closure/without) e graphFromRoster. |
+| `packages/test-support/client-runtime/tests/assembly-test-client-node.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [150L] Testa TestClient sem DOM, teardown e rejeições de boot. |
+| `packages/test-support/client-runtime/tests/assembly-test-client.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [281L] Testa TestClient em jsdom, shims, mount, reload e unload. |
+| `packages/test-support/client-runtime/tests/assembly-vitest.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [64L] Testa ciclo de vida e cleanup da fixture createClientTest. |
+| `packages/test-support/client-runtime/tests/context-menu.client.spec.tsx` | teste | `packages/coding-agent/test/suite/harness.ts` | [21L] Testa falha explícita de contextMenuHook sem callback. |
+| `packages/test-support/client-runtime/tests/helpers.client.spec.tsx` | teste | `packages/coding-agent/test/suite/harness.ts` | [227L] Testa helpers de acesso, snapshots, painel, uploads e TestSessions. |
+| `packages/test-support/client-runtime/tests/remote.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [61L] Testa emissão, descarte, namespaces e recusa de $mount em TestRemote. |
+| `packages/test-support/client-runtime/tests/runtime.client.spec.tsx` | teste | `packages/coding-agent/test/suite/harness.ts` | [977L] Testes Vitest/RTL de SlotTestRuntime, faces e stubConfigForm (L750-977) |
+| `packages/test-support/client-runtime/tsdown.config.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [6L] Configuração tsdown de client-runtime via clientLibrary (L1-6) |
+| `packages/test-support/llm-mock-server/src/bin.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [50L] Binário standalone do servidor mock emitindo eventos JSONL (L12-49) |
+| `packages/test-support/llm-mock-server/src/cli.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [213L] Parser CLI via parseArgs e validação de sequência/pesos (L147-213) |
+| `packages/test-support/llm-mock-server/src/index.ts` | teste | `packages/evals/evals/acme-server.ts` | [755L] Servidor HTTP/SSE programável startMockLlmServer com 24 modos (L643-755) |
+| `packages/test-support/llm-mock-server/tests/cli.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [128L] Testes Vitest do parser CLI parseMockLlmCliArgs |
+| `packages/test-support/llm-mock-server/tests/server.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [361L] Testes Vitest de comportamentos HTTP/SSE e validação |
+| `packages/test-support/llm-mock-server/tsdown.config.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [9L] Configuração tsdown ESM Node de llm-mock-server |
+| `packages/test-support/llm-replay/src/index.ts` | teste | `packages/ai/src/providers/faux.ts` | [1212L] Replay keyless via JSONL/overrides com ReplayAdapter e tokens (L1019-1110) |
+| `packages/test-support/llm-replay/tests/llm-replay.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [2318L] Testes Vitest de parsing, derivação, overrides e replay |
+| `packages/test-support/llm-replay/tests/session-format-corpus-inventory.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [72L] Inventário de recusas históricas e fixtures de protocolo |
+| `packages/test-support/llm-replay/tests/session-format-corpus.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [138L] Testes de regressão do corpus de formatos de sessão |
+| `packages/test-support/loader-smoke/src/agent-turn.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [116L] Driver de turno runFixtureTurn com soma de uso (L69-116) |
+| `packages/test-support/loader-smoke/src/index.ts` | teste | `packages/evals/src/harness.ts` | [259L] Executor de smoke runLoaderSmoke em cwd isolado (L213-259) |
+| `packages/test-support/loader-smoke/tests/agent-turn.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [210L] Testes Vitest de runFixtureTurn e seleção de agente |
+| `packages/test-support/loader-smoke/tests/example-launch.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [116L] Testes Vitest de resolução de launch src/lib |
+| `packages/test-support/loader-smoke/tests/fixtures/cli-mock-llm.ts` | teste | `apps/p2/plugins/models/fake.ts` | [85L] Fixture Cordis CliMockAdapter com chamada shell e resposta (L21-85) |
+| `packages/test-support/loader-smoke/tests/fixtures/fail.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [4L] Fixture de subprocesso com código de saída 7 |
+| `packages/test-support/loader-smoke/tests/fixtures/hang.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [4L] Fixture de subprocesso travado para teste de deadline |
+| `packages/test-support/loader-smoke/tests/fixtures/headless-driver.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [50L] Driver headless de fixture emitindo eventos JSONL (L20-50) |
+| `packages/test-support/loader-smoke/tests/fixtures/production-profile.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [115L] Boot de perfil de produção com overlays patch.yml (L75-115) |
+| `packages/test-support/loader-smoke/tests/fixtures/success.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [18L] Fixture de subprocesso ecoando env, cwd e stdin |
+| `packages/test-support/loader-smoke/tests/loader-smoke.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [140L] Testes Vitest de execução isolada em runLoaderSmoke |
+| `packages/test-support/remote-mock/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [17L] Barrel público de remote-mock exportando RemoteMock e streams (L11-17) |
+| `packages/test-support/remote-mock/src/log.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [131L] Registro MockLogStore de chamadas, streams e falhas (L73-131) |
+| `packages/test-support/remote-mock/src/remote-mock.ts` | teste | `packages/chord/src/node/plugins/testing.ts` | [413L] Mock RemoteMock por endpoint com spies Vitest e carrier rpc (L95-377) |
+| `packages/test-support/remote-mock/src/remote-proxy.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [29L] Proxy preguiçoso createRemoteProxy com tipagem MockedRemote (L10-29) |
+| `packages/test-support/remote-mock/src/streams.ts` | teste | `packages/chord/src/link/link.ts` | [339L] Filas async MockStream, HandleUplink e MockClientStream bidirecionais (L90-331) |
+| `packages/test-support/remote-mock/tests/proxy-types.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [188L] Testes de tipos TypeScript para MockedRemote e proxies |
+| `packages/test-support/remote-mock/tests/proxy.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [272L] Testes Vitest para proxies remote unary/stream, cache e mockReset. |
+| `packages/test-support/remote-mock/tests/rpc.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [126L] Testes Vitest da face rpc com uplink bidirecional e abort. |
+| `packages/test-support/remote-mock/tests/streams.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [217L] Testes Vitest de scripts de stream, drained(), cancelamento e $events. |
+| `packages/test-support/remote-mock/tests/unary.client.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [107L] Testes Vitest para regras unary, log de chamadas e load. |
+| `packages/test-support/remote-mock/tsdown.config.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [6L] Configuração tsdown clientLibrary com tipos do pacote remote-mock. |
+| `packages/test-support/session-snapshot/src/harness.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [846L] Executa cenários ACP via runScenario (L249-412) e runStep (L415-559) com diretórios isolados, permissões FIFO e colheita de logs (harvestSessionLogs L811-846). |
+| `packages/test-support/session-snapshot/src/identity.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [135L] Exporta redactSessionSnapshotIds (L48-135) para substituir IDs voláteis preservando vínculos referenciais entre logs pai e filhos. |
+| `packages/test-support/session-snapshot/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [120L] Barrel principal reexportando launcher, harness, normalizers, manifest, session-files, suite e workspace (L20-120). |
+| `packages/test-support/session-snapshot/src/launcher.ts` | teste | `packages/coding-agent/src/modes/rpc/rpc-client.ts` | [464L] Implementa launchAcpTestAgent (L119-341) e materializeProfilePatch (L417-444) para subir agente ACP com patches Cordis e drenagem de stdio. |
+| `packages/test-support/session-snapshot/src/manifest.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [432L] Valida manifestos snapshot.yml em parseSnapshotManifest (L202-432) e writesCurrentSessionFixtures (L140-145) sob schema JSON estrito. |
+| `packages/test-support/session-snapshot/src/normalize.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [694L] Normalizadores puros (normalizeStdout L309-334, normalizeSessionLog L352-440, normalizeSessionSnapshots L486-505, scrubSessionSnapshot L594-612) removendo voláteis. |
+| `packages/test-support/session-snapshot/src/session-files.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [253L] Gerencia nomes versionados de fixtures e persistência em sessionFixtureFiles (L90-111) e assertSessionFixtureVersion (L157-184). |
+| `packages/test-support/session-snapshot/src/suite.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [1765L] Factory Vitest defineAcpSnapshotSuite (L1231-1765) executando replay/record/refresh, pinagem de headers (restorePinnedToolSchemas L534-550) e guardas estruturais. |
+| `packages/test-support/session-snapshot/src/workspace.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [116L] Captura determinística do estado do workspace em captureWorkspaceSnapshot (L72-104) e captureExpectedWorkspaceSnapshot (L111-116). |
+| `packages/test-support/session-snapshot/tests/fixtures/child-question-tripwire.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [15L] Fixture Cordis interceptando user-questions/request como erro tripwire. |
+| `packages/test-support/session-snapshot/tests/fixtures/compaction-working-directory.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [16L] Fixture Cordis fixando diretório /tmp em agent/created para compactação. |
+| `packages/test-support/session-snapshot/tests/fixtures/complete-prompt-update.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [34L] Fixture Cordis alternando seção complete do prompt após read. |
+| `packages/test-support/session-snapshot/tests/fixtures/dynamic-tool-prompt-updates.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [32L] Fixture Cordis testando atualização dinâmica de prompt e ferramenta snapshot\_ping. |
+| `packages/test-support/session-snapshot/tests/fixtures/dynamic-tool-updates.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [69L] Fixture Cordis validando projectToolUpdates em modos in-history e addition-only. |
+| `packages/test-support/session-snapshot/tests/fixtures/fake-acp-agent.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [283L] Binário ACP falso dirigido por behavior.json para testar runScenario. |
+| `packages/test-support/session-snapshot/tests/fixtures/in-history-prompt-update.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [23L] Fixture Cordis adicionando seção de prompt após o primeiro read. |
+| `packages/test-support/session-snapshot/tests/fixtures/in-history-series-start.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [56L] Fixture Cordis testando preservação de duas versões de prompt em series. |
+| `packages/test-support/session-snapshot/tests/fixtures/parent-agent-preset.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [22L] Fixture Cordis selecionando presets do agente raiz antes da requisição. |
+| `packages/test-support/session-snapshot/tests/fixtures/parent-sandbox-override.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [19L] Fixture Cordis definindo modo read-only na criação do agente raiz. |
+| `packages/test-support/session-snapshot/tests/fixtures/partial-landlock-sandbox.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [41L] Provedor sandbox de teste simulando Landlock parcial e runner ausente. |
+| `packages/test-support/session-snapshot/tests/fixtures/persona-section-overrides.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [68L] Fixture Cordis empilhando e descartando seções Persona com checagens llm/stream. |
+| `packages/test-support/session-snapshot/tests/fixtures/ptc-mode-change.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [33L] Fixture Cordis alterando política sandbox durante ferramenta PTC aguardando cancelamento. |
+| `packages/test-support/session-snapshot/tests/fixtures/scoped-section-overrides.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [68L] Fixture Cordis verificando sobrescrita e aposentadoria de seção por escopo. |
+| `packages/test-support/session-snapshot/tests/fixtures/session-write-grant.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [26L] Fixture Cordis registrando e revogando diretório gravável após tool/result. |
+| `packages/test-support/session-snapshot/tests/fixtures/subagent-activation-limit.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [23L] Fixture Cordis ordenando ativação de subagente com maxActiveSubagents: 1. |
+| `packages/test-support/session-snapshot/tests/fixtures/subagent-durability-failure.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [157L] Fixture Cordis forçando falha de flush e remapeando IDs de subagente. |
+| `packages/test-support/session-snapshot/tests/fixtures/subagent-result-diagnostic.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [78L] Provedor de subagente falso retornando diagnósticos de falha determinísticos. |
+| `packages/test-support/session-snapshot/tests/fixtures/subagent-send-message-fence.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [68L] Fixture Cordis sincronizando send\_message entre turno pai e liquidação do filho. |
+| `packages/test-support/session-snapshot/tests/fixtures/subagent-settlement-barrier.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [19L] Fixture Cordis aguardando waitForTreeWork após ferramentas subagent\*. |
+| `packages/test-support/session-snapshot/tests/fixtures/subagent-structured-parent.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [43L] Fixture Cordis registrando ferramenta subagent\_structured com correção em structured\_output. |
+| `packages/test-support/session-snapshot/tests/fixtures/working-directory-admission.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [36L] Fixture Cordis verificando atualização de cwd antes da primeira requisição. |
+| `packages/test-support/session-snapshot/tests/fixtures/workspace-context-compaction.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [53L] Fixture Cordis emitindo eventos de compactação sobre instruções base do workspace. |
+| `packages/test-support/session-snapshot/tests/fixtures/workspace-context-global-failure.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [61L] Fixture Cordis simulando falha de stat em AGENTS.md global compartilhado. |
+| `packages/test-support/session-snapshot/tests/harness.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [1446L] Testes do runner runScenario e waits duráveis de turno, inbox, título e subagentes (linhas 750-1446) |
+| `packages/test-support/session-snapshot/tests/identity.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [123L] Testes de redação determinística de UUIDs/IDs preservando relações pai-filho e feedback |
+| `packages/test-support/session-snapshot/tests/manifest.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [207L] Testes de parseSnapshotManifest e política de gravação para gerações retidas ou emprestadas |
+| `packages/test-support/session-snapshot/tests/normalize.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [1380L] Testes dos normalizadores de stdout, session logs, paths cwd, spill e scrubbers de prompt/tool |
+| `packages/test-support/session-snapshot/tests/storage-policy.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [77L] Testes de política de armazenamento validando somente a maior geração por papel pai/filho |
+| `packages/test-support/session-snapshot/tests/suite.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [1654L] Testes de defineAcpSnapshotSuite cobrindo replay, record, refresh, pins e estabilização de logs |
+| `packages/test-support/session-snapshot/tests/workspace.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [76L] Testes de captura determinística de workspace com texto, binários, symlinks e diretórios vazios |
+| `packages/test-support/tool-testkit/src/index.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [92L] Exporta defineContentToolFixture (L36-L52), executeToolFixture (L62-L67) e executeModelToolFixture (L76-L92) sobre ToolExecutionPipeline. |
+| `packages/test-support/tool-testkit/tests/model-call.spec.ts` | teste | `packages/coding-agent/test/suite/harness.ts` | [44L] Testes unitários de executeModelToolFixture validando JSON e omissão do executor |

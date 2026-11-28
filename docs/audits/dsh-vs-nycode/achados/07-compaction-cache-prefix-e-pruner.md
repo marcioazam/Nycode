@@ -88,7 +88,7 @@ Código-fonte de referência `dsh` sob licença **MIT** (`LICENSE:1-21`).
 
 - **Baseline**: `nycode` atual em `origin/main` (`serializeConversation` + `cacheRetention: "none"`).
 - **Candidato**: Etapa 1 isolada (`pruner`), depois Etapa 1 + Etapa 2 (`replay` com KV cache).
-- **Onde rodar**: suite de sessões longas em `packages/evals` e tarefas multi-step pesadas em `bench/` (ex.: Harbor / Terminal-Bench longo com >40 turnos). Nunca re-executar `cc-vanilla` nem `pi-vanilla` — comparar contra referências guardadas em `docs/bench/RUNBOOK.md`.
+- **Onde rodar**: suite de sessões longas em `packages/evals` e tarefas multi-step pesadas em `bench/` (ex.: Harbor / Terminal-Bench longo com >40 turnos). Nunca re-executar `cc-vanilla` nem o braço de referência upstream armazenado — comparar contra referências guardadas em `docs/bench/RUNBOOK.md`.
 - **Critérios estatísticos**: taxa de sucesso com IC pareado BCa 90% >= `-0.10` (`bench/stats.py`) e mediana da razão de custo total <= `1.10` (espera-se redução significativa de custo e cache reads > 60% nas compactações).
 
 ## Critérios de aceite e rollback

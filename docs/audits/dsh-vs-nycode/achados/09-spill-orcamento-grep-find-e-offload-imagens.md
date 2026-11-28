@@ -57,7 +57,7 @@ Código-fonte de referência `dsh` sob licença **MIT** (`LICENSE:1-21`).
 
 - **Baseline**: `nycode` atual.
 - **Candidato**: `grep`/`find` com spill em arquivo + offload reativo de imagens.
-- **Onde rodar**: `packages/evals` (cenários de busca grande em monorepo + sessão multimodal longa) e `bench/` (Terminal-Bench / SWE-style tasks). Nunca re-executar `cc-vanilla` nem `pi-vanilla`.
+- **Onde rodar**: `packages/evals` (cenários de busca grande em monorepo + sessão multimodal longa) e `bench/` (Terminal-Bench / SWE-style tasks). Nunca re-executar `cc-vanilla` nem o braço de referência upstream armazenado.
 - **Critérios**: taxa de resolução BCa 90% >= `-0.10` e mediana de turnos/custo <= `1.10` (expectativa de menos re-chamadas redundantes de `grep`/`find`).
 
 ## Critérios de aceite e rollback

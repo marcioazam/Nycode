@@ -74,7 +74,19 @@ Código-fonte de referência do `dsh` sob licença **MIT** (`LICENSE:1-21`). `bw
 
 ## Plano de eval
 
-Sem necessidade de eval em modelo de linguagem por não tocar prompt nem schema (**Classe A**). Quando habilitado por padrão no futuro, rodar `bench/` (ex.: Harbor / Terminal-Bench) apenas para validar que nenhum ambiente legítimo falha por permissões faltantes em caches, mantendo a regra de nunca re-executar `cc-vanilla` nem `pi-vanilla`.
+Sem necessidade de eval em modelo de linguagem por não tocar prompt nem schema (**Classe A**). Quando habilitado por padrão no futuro, rodar `bench/` (ex.: Harbor / Terminal-Bench) apenas para validar que nenhum ambiente legítimo falha por permissões faltantes em caches, mantendo a regra de nunca re-executar `cc-vanilla` nem o braço de referência upstream armazenado.
+
+## Complemento da varredura 100%: raízes canônicas, diagnóstico de runner e Win32 ACL
+
+A leitura integral de `packages/sandbox/sandbox`, `packages/sandbox/sandbox-policy` e `packages/sandbox/sandbox-windows-acl` identificou primitivas de apoio e fronteiras claras entre o substrato (**Classe A** aqui) e superfícies voltadas ao modelo (Classe B — exigem eval prévio):
+
+1. **Primitivas puras de raiz e diagnóstico (`packages/sandbox/sandbox`, Classe A como parte de `02`)**:
+   - `roots.ts:36-91` (`additionalRoot`, `canonicalPath`, `workspaceWritableRoots`): resolve raízes via `realpathSync.native` e recusa explicitamente symlinks em concessões adicionais (`SandboxInvalidRootError`), mantendo paridade entre guarda em memória e sandbox OS.
+   - `diagnostics.ts:33-100` (`isRunnerSpawnFailure`, `classifyRunnerFailure`, `matchesSignature`): testa antes se o `workdir` é utilizável (`statSync` + `accessSync(..., X_OK)`) para distinguir falha do executável do runner (`bwrap`/`landlock`/seatbelt) de erro comum do usuário ou negação de kernel.
+2. **Escalonamento em schema e injeção de política (Classe B — fora do escopo gratuito)**:
+   - `packages/sandbox/sandbox/src/escalation.ts:58-263` + `locales.ts:4-60` adicionam parâmetros extras (`sandbox_permissions` e `justification`) nas definições de tools e marcadores textuais de retry; já `packages/sandbox/sandbox-policy` injeta a seção `sandbox:policy` (~`30–55` tokens/turno). Como `nycode` já possui `gateToolCall` (`packages/coding-agent/src/core/permissions/gate.ts:59-81`), alterar schema ou injetar política no contexto requer eval comparativo antes de adoção.
+3. **Confinamento Win32 (Classe B / Rust nativo no daemon)**:
+   - `packages/sandbox/sandbox-windows-acl/src/token.ts:112-190` e `acl.ts:93-170` aplicam `CreateRestrictedToken(WRITE_RESTRICTED)` em integridade Low (`S-1-16-4096`), SIDs determinísticos por workspace, `setTokenDefaultDaclGrant` para pipes anônimos, negação de `FILE_DELETE_CHILD` em containers e lock `LockFileEx`, mas sofrem com limitações conhecidas (netos usando pipes podem falhar com `EPERM` e PowerShell cai para `ConstrainedLanguage` em `read-only`). Nunca importar `koffi`, `abi-probe.cpp` ou a skill corretiva embutida `acl-skill.ts`; caso adotado no Windows, implementar nativamente em Rust (`windows-sys`) dentro de `packages/env/daemon/src/sys/windows.rs` sob flag opt-in e eval.
 
 ## Critérios de aceite e rollback
 

@@ -79,7 +79,7 @@ Código-fonte de referência `dsh` sob licença **MIT** (`LICENSE:1-21`).
 
 - **Baseline**: `nycode` atual.
 - **Candidato**: `EMPTY_RESPONSE` retry + `repeat-tool-reminder` (`[3, 5, 8]`).
-- **Onde rodar**: suite de confiabilidade / tool loops em `packages/evals` e `bench/` (Terminal-Bench 2.0) — nunca re-executar `cc-vanilla` nem `pi-vanilla`.
+- **Onde rodar**: suite de confiabilidade / tool loops em `packages/evals` e `bench/` (Terminal-Bench 2.0) — nunca re-executar `cc-vanilla` nem o braço de referência upstream armazenado.
 - **Critérios**: IC pareado BCa 90% >= `-0.10` e mediana de turnos/custo <= `1.10` (deve evitar turnos desperdiçados em loops repetitivos e zerar falhas por `0` blocos de resposta).
 
 ## Critérios de aceite e rollback

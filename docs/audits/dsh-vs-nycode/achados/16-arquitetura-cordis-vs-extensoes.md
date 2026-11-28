@@ -81,7 +81,7 @@ export async function mountPreset(ctx: Context, id: string, plugins: PresetDefin
 ## Plano de eval
 
 - Caso apenas a guarda de cadeia seja adicionada: `./test.sh` completo garante ausência de mudanças comportamentais.
-- Caso em algum momento se cogite prototipar DI estilo Cordis numa branch experimental: executar suite integral `packages/evals` e `bench/` completo (`tier pr` + `hard`) comparando startup latency (`ms`), memória RSS e taxa de sucesso (BCa 90% >= `-0.10`, mediana custo/turnos <= `1.10`) sem nunca re-executar `cc-vanilla` nem `pi-vanilla`.
+- Caso em algum momento se cogite prototipar DI estilo Cordis numa branch experimental: executar suite integral `packages/evals` e `bench/` completo (`tier pr` + `hard`) comparando startup latency (`ms`), memória RSS e taxa de sucesso (BCa 90% >= `-0.10`, mediana custo/turnos <= `1.10`) sem nunca re-executar `cc-vanilla` nem o braço de referência upstream armazenado.
 
 ## Critérios de aceite e rollback
 

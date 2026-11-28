@@ -73,7 +73,14 @@ Código-fonte de referência `dsh` sob licença **MIT** (`LICENSE:1-21`).
 
 - **Baseline**: `nycode -p` com `headless-lean` (`3.802` tokens).
 - **Candidato**: `nycode -p` com preset mínimo opt-in (`bash` + `read` ou `bash` + `read_image` + `lite.md`).
-- **Onde rodar**: `bench/` no conjunto completo de Terminal-Bench 2.0 (medindo taxa de aprovação, turns totais, output tokens extras de edição via shell vs economia de `input`). Nunca re-executar `cc-vanilla` nem `pi-vanilla`; usar as referências guardadas descritas em `docs/bench/RUNBOOK.md:660`.
+- **Onde rodar**: `bench/` no conjunto completo de Terminal-Bench 2.0 (medindo taxa de aprovação, turns totais, output tokens extras de edição via shell vs economia de `input`). Nunca re-executar `cc-vanilla` nem o braço de referência upstream armazenado; usar as referências guardadas descritas em `docs/bench/RUNBOOK.md:660`.
+
+## Complemento da varredura 100%: contrato `terminal` e prontidão `OSC 133;D` + `pgid`
+
+A leitura integral de `packages/terminal/terminal` e `packages/terminal/terminal-bash` (onda 9) revelou o detalhe operacional por trás de uma superfície PTY persistente além do preset `minimal`:
+
+- **Isolamento de dono e fila no serviço (`packages/terminal/terminal`)**: `TerminalSessionService` impõe reserva atômica de nomes (`reserveName`/`reserveSpawn`), limite de 1 envio ativo por vez (`SEND_ACTIVE`), fechamento idempotente e limpeza por sessão dona (vs handles crus `RemoteTerminal` em `packages/env/src/terminal.ts` e `openpty`/`tcgetpgrp` em `packages/env/daemon/src/pty.rs`). Caso um modo opt-in PTY avance após eval do preset minimal, implementar sobre `ExtensionRunner` + `RemoteTerminal` de `@nycode/env` (sem Cordis e sem `node-pty`).
+- **Prontidão em 3 níveis e cerca de sandbox (`packages/terminal/terminal-bash`)**: `BashTerminalBackend` (`index.ts:35-120`) configura `PROMPT_COMMAND` emitindo `OSC 133;D;$?` e bootstrap `PWSH_PROMPT_SETUP` + cerca `SandboxModeFenceState` impedindo rebaixamento do modo de sandbox enquanto houver PTY aberto. Já `LocalPtySession.onData` (`session.ts:501-520`) admite explicitamente em `TODO(pty-delayed-signal-prompt)` (`session.ts:505-509`) que o sinal `OSC 133;D` só pode ser aceito após confirmação de retorno do `pgid` foreground ao shell, exigindo janelas temporais (`handoffGraceMs`/`promptTailGraceMs`) e `@xterm/headless` para responder consultas DSR/CPR — reforçando a necessidade de manter o experimento isolado em eval antes de qualquer promoção a padrão.
 - **Critérios**: IC pareado BCa 90% >= `-0.10` na taxa de sucesso e mediana da razão de custo total USD <= `1.10` (aceitar somente se redução real de custo vier sem queda de taxa de sucesso).
 
 ## Critérios de aceite e rollback

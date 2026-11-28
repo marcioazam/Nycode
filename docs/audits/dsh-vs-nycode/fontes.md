@@ -55,3 +55,10 @@ Todas as medições em [censo.md](censo.md), [matriz.md](matriz.md), [backlog.md
 - **Arquivos de governança do repositório não comitados em `origin/main`**: `docs/README.md`, `docs/PRD.md`, `docs/ADR.md` e `docs/MEMORY.md` existem como arquivos não rastreados em `/home/marcio/source/nycode/docs/`, ausentes da árvore rastreada em `nycode-audit-dsh`. Todas as referências a eles neste trabalho apontam explicitamente essa origem.
 - **Execução de runtime do `dsh`**: proibida pela especificação. Como consequência, os totais do Turno 1 de `dsh` (`sdk-minimal`, `minimal`, `standard`, `ptc`, `cordis`) foram montados estaticamente a partir dos manifests YAML, do catálogo oficial `tool-catalog.md` e das strings de seção/contexto no código-fonte, sem incluir eventual `AGENTS.md` específico do usuário ou servidores MCP externos que o usuário conecte.
 - **Estimativas de tokens de resposta de tool / economias de KV cache**: os números exatos (`305`, `1.261`, `3.802`, `6.508`, `8.182`, `8.491`, `8.676`, `6.079`, `4.121` etc.) são medições reais `o200k_base` de entrada estática no Turno 1; economias percentuais futuras dependem dos evals descritos nas fichas Classe B.
+
+## Verificação estática integral (`100%` dos dois repositórios, `260` shards)
+
+- **Escopo verificado localmente sem execução de código do `dsh`**:
+  - **`dsh` (`dsh-v0.2.3-alpha.2`, `4b399c39a6d1`)**: `205` shards (`dsh-001`..`dsh-205`), **8.776 arquivos** / **1.702.496 linhas** (`4.232` código + `3.881` teste + `9` `vendor/cordis/src/` + `654` YAML/`SKILL.md`), excluindo estritamente os `11` arquivos gerados listados em [cobertura-leitura.md](cobertura-leitura.md).
+  - **`nycode` (worktree `docs/dsh-vs-nycode-audit`)**: `55` shards (`ny-001`..`ny-055`), **2.570 arquivos** / **495.367 linhas** (`2.483` `src` + `86` `resources/` + `1` `packages/coding-agent/test/suite/harness.ts`).
+  - **Cobertura integral e matrizes derivadas**: evidência completa em [cobertura-leitura.md](cobertura-leitura.md) e comparação dos **409** alvos (`408` pacotes + `vendor/cordis`) em [comparacao-pacotes.md](comparacao-pacotes.md).

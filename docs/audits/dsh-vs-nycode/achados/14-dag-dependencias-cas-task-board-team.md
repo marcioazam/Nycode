@@ -82,7 +82,7 @@ Código-fonte de referência `dsh` sob licença **MIT** (`LICENSE:1-21`).
 
 - **Baseline**: `team` com `NYCODE_TEAMS=1` atual (sem `blockedBy`, agentes coordenando ordem via `send` manual).
 - **Candidato**: `team` com `blockedBy` validado por DAG + bloqueio no `claimTask`.
-- **Onde rodar**: cenário multi-agente em `packages/evals` com 3 fases encadeadas e trabalho paralelo em 2 módulos disjuntos (medindo falhas por execução fora de ordem, mensagens de coordenação trocadas e custo total). Nunca re-executar `cc-vanilla` nem `pi-vanilla`.
+- **Onde rodar**: cenário multi-agente em `packages/evals` com 3 fases encadeadas e trabalho paralelo em 2 módulos disjuntos (medindo falhas por execução fora de ordem, mensagens de coordenação trocadas e custo total). Nunca re-executar `cc-vanilla` nem o braço de referência upstream armazenado.
 - **Critérios**: IC BCa 90% >= `-0.10`, mediana de custo/turnos <= `1.10`, redução de falhas de corrida lógica entre teammates.
 
 ## Critérios de aceite e rollback

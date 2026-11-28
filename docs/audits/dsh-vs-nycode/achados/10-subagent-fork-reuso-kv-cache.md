@@ -72,7 +72,7 @@ Em vez de portar o kernel de escopos Cordis in-process (`dsh`), implementar `for
 
 - **Baseline**: `subagent` padrão atual (`contexto limpo` + resumo manual no campo `task`).
 - **Candidato**: `subagent` com `forkContext: true` disponível e instruído seletivamente para sub-tarefas após exploração compartilhada.
-- **Onde rodar**: `packages/evals` (tarefas multi-arquivo com divisão em 2–3 sub-tarefas paralelas após leitura inicial) e `bench/` (medindo custo total USD = `input + cacheRead + cacheWrite + output`, turnos totais e taxa de sucesso). Nunca re-executar `cc-vanilla` nem `pi-vanilla`.
+- **Onde rodar**: `packages/evals` (tarefas multi-arquivo com divisão em 2–3 sub-tarefas paralelas após leitura inicial) e `bench/` (medindo custo total USD = `input + cacheRead + cacheWrite + output`, turnos totais e taxa de sucesso). Nunca re-executar `cc-vanilla` nem o braço de referência upstream armazenado.
 - **Critérios**: IC pareado BCa 90% >= `-0.10` e redução líquida na mediana de custo/turnos (mediana `<= 1.00`, limite máximo `<= 1.10`).
 
 ## Critérios de aceite e rollback

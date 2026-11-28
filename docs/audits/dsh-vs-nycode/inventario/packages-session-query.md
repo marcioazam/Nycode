@@ -1,58 +1,58 @@
-# Inventario `dsh`: `packages-session-query`
+# Inventário `dsh`: `packages-session-query`
 
-Total: **52** arquivos (`codigo`: 29, `teste`: 23, `gerado`: 0; `sem equivalente`: 0).
+Total: **52** arquivos (15284 linhas; `codigo`: 29, `teste`: 23, `gerado`: 0; `sem equivalente`: 0).
 
-| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota |
+| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota (L + papel verificado) |
 |---|---|---|---|
-| `packages/session-query/session-log-export/src/archive.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/src/client/CopyToast.tsx` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/src/client/Dialog.tsx` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/src/client/controller.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/src/client/copy-controller.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/src/client/index.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/src/client/locales.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/src/index.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/src/markdown.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/src/routes.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/archive.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/client-apply.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/command.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/controller.client.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/copy-controller.client.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/copy-toast.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/dialog.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/loader-composition.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/markdown-route.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/markdown.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/root-overlay.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tests/route.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-log-export/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | exportacao HTML/JSONL |
-| `packages/session-query/session-query-sqlite/src/index.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query-sqlite/src/query.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query-sqlite/src/schema.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query-sqlite/tests/load-path.e2e.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query-sqlite/tests/query.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query-sqlite/tests/sqlite.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/cold-read.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/config.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/corpus.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/cursor.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/documents.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/extraction.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/filters.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/index.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/list-metadata.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/observation.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/sources.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/tracing.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/src/types.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/tests/list-metadata.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/tests/observation.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/tests/search-helpers.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/tests/session-query.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/tests/test-service.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/session-query/tests/tracing.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/tool-session-list/src/index.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/tool-session-list/src/list.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/tool-session-list/tests/fixtures/session-list-seed.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
-| `packages/session-query/tool-session-list/tests/tool-session-list.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | busca FTS5 e rastreio cross-session |
+| `packages/session-query/session-log-export/src/archive.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | [706L] Exportador streamSessionLogZip (L636-L706) que gera ZIP em fluxo com logs de subagentes, anexos e contrapressão fflate. |
+| `packages/session-query/session-log-export/src/client/CopyToast.tsx` | codigo | `packages/coding-agent/src/core/session-export.ts` | [40L] Componente React SessionMarkdownCopyToast (L25-L40) para toast de cópia no overlay global. |
+| `packages/session-query/session-log-export/src/client/Dialog.tsx` | codigo | `packages/coding-agent/src/core/session-export.ts` | [55L] Componente React SessionLogDownloadDialog (L28-L56) que exibe fila FIFO do modal de exportação ZIP. |
+| `packages/session-query/session-log-export/src/client/controller.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | [139L] Controlador SessionLogDownloadController (L57-L139) que faz preflight HEAD, aciona download e mantém estado FIFO. |
+| `packages/session-query/session-log-export/src/client/copy-controller.ts` | codigo | `apps/p2/src/web/Code.tsx` | [201L] Controlador SessionMarkdownCopyController (L75-L201) que usa ClipboardItem diferido em promessa ou writeClipboard como fallback. |
+| `packages/session-query/session-log-export/src/client/index.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | [105L] Plugin browser apply (L40-L103) que registra ações de menu de sessão, listener de /export e slots de overlay. |
+| `packages/session-query/session-log-export/src/client/locales.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | [149L] Dicionários i18n em 8 idiomas (L5-L149) para menus, toasts e modal de exportação de sessão. |
+| `packages/session-query/session-log-export/src/index.ts` | codigo | `packages/coding-agent/src/modes/interactive/mode-actions/commands.ts` | [234L] Plugin Cordis session-log-download (apply L80-116) registrando /export e rotas GET/HEAD em /api/session.export e /api/session.markdown. |
+| `packages/session-query/session-log-export/src/markdown.ts` | codigo | `packages/coding-agent/src/extensions/claude-compat/interface/transcript-model.ts` | [367L] Conversor formatSessionMarkdown (L65-96) que gera Markdown do log bruto com &lt;details&gt;, fechamento de cercas e escaping. |
+| `packages/session-query/session-log-export/src/routes.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | [17L] Constantes de rotas absolutas e document-relative para download ZIP e cópia Markdown (L8-17). |
+| `packages/session-query/session-log-export/tests/archive.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | [1096L] Testes Host de streaming ZIP, descendentes, anexos e backpressure. |
+| `packages/session-query/session-log-export/tests/client-apply.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-export.ts` | [179L] Testes client de menu de contexto, overlays e /export. |
+| `packages/session-query/session-log-export/tests/command.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | [36L] Teste Host de registro e remoção do comando /export. |
+| `packages/session-query/session-log-export/tests/controller.client.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | [193L] Testes JSDOM do controller de download ZIP e preflight HEAD. |
+| `packages/session-query/session-log-export/tests/copy-controller.client.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | [369L] Testes JSDOM do controller de cópia Markdown e ClipboardItem. |
+| `packages/session-query/session-log-export/tests/copy-toast.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-export.ts` | [72L] Testes React do toast de confirmação e erro da cópia. |
+| `packages/session-query/session-log-export/tests/dialog.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-export.ts` | [134L] Testes React do diálogo FIFO de status de download. |
+| `packages/session-query/session-log-export/tests/loader-composition.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | [73L] Teste de integração Cordis Loader executando /export na sessão. |
+| `packages/session-query/session-log-export/tests/markdown-route.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | [242L] Testes Host da rota /api/session.markdown e sanitização de erros. |
+| `packages/session-query/session-log-export/tests/markdown.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | [692L] Testes unitários de formatação Markdown, cercas, &lt;details&gt; e redação. |
+| `packages/session-query/session-log-export/tests/root-overlay.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-export.ts` | [90L] Teste de integração de overlay raiz durante troca de sessão. |
+| `packages/session-query/session-log-export/tests/route.host.spec.ts` | teste | `packages/coding-agent/src/core/session-export.ts` | [107L] Testes Host do ciclo de vida da rota /api/session.export. |
+| `packages/session-query/session-log-export/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-export.ts` | [7L] Configuração tsdown do bundle client com hostPhase (L3-7). |
+| `packages/session-query/session-query-sqlite/src/index.ts` | codigo | `apps/p2/plugins/search/server.ts` | [1132L] SqliteSessionQueryEngine (L203) indexa FTS5 com abertura tardia, shadow live e cursor opaco. |
+| `packages/session-query/session-query-sqlite/src/query.ts` | codigo | `apps/p2/plugins/search/query.ts` | [477L] normalizeSessionRequest (L100) e buildSessionWhere (L145) compilam consultas e limites FTS5. |
+| `packages/session-query/session-query-sqlite/src/schema.ts` | codigo | `apps/p2/plugins/search/db.ts` | [173L] openSearchDatabase (L46) valida PRAGMA/tabelas e cria indices FTS5 com modo 0o600. |
+| `packages/session-query/session-query-sqlite/tests/load-path.e2e.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [71L] E2E confirma que openAt never evita node:sqlite. |
+| `packages/session-query/session-query-sqlite/tests/query.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [263L] Testes unitarios de normalizacao FTS5 e snippets. |
+| `packages/session-query/session-query-sqlite/tests/sqlite.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [1881L] Suite SQLite FTS5 de busca, reconciliacao e cursores. |
+| `packages/session-query/session-query/src/cold-read.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [61L] Leitura fria readColdSessionLog (L34-61) via handle read-only balanceando turnos interrompidos em memória. |
+| `packages/session-query/session-query/src/config.ts` | codigo | `apps/p2/plugins/search/contract.ts` | [57L] Constantes de janela, concorrência e cache (L6-12) e taxonomia de erros SessionQueryError (L29-57). |
+| `packages/session-query/session-query/src/corpus.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [323L] Resolução de corpus live-preferred SessionCorpus (L36-232) com listSessions, load e pool projectMany. |
+| `packages/session-query/session-query/src/cursor.ts` | codigo | `apps/p2/plugins/history/tools.ts` | [15L] Tipo nominal SessionSearchCursor e construtor opaco para paginação (L6-15). |
+| `packages/session-query/session-query/src/documents.ts` | codigo | `apps/p2/plugins/search/worker.ts` | [75L] Projeções buildSessionEventRecords (L16-28) e buildSessionEventSearchDocuments (L36-55) usando foldSurface. |
+| `packages/session-query/session-query/src/extraction.ts` | codigo | `apps/p2/plugins/search/worker.ts` | [87L] Extrator semântico extractSessionEventText (L15-44) omitindo reasoning, streams crus e eventos desconhecidos. |
+| `packages/session-query/session-query/src/filters.ts` | codigo | `packages/coding-agent/src/modes/interactive/components/session-selector-search.ts` | [243L] Validação/materialização de filtros (L46-99) e matcher literal compileSessionTextFilter (L106-119). |
+| `packages/session-query/session-query/src/index.ts` | codigo | `apps/p2/plugins/search/server.ts` | [427L] Serviço abstrato SessionQueryEngine (L102-425) unificando leituras exatas, filtros, traces e busca FTS abstrata. |
+| `packages/session-query/session-query/src/list-metadata.ts` | codigo | `apps/p2/plugins/sessions/catalog.ts` | [35L] Projeção incremental sessionListMetadataDefinition (L28-35) mantendo blank e lastPromptAt em versão 1. |
+| `packages/session-query/session-query/src/observation.ts` | codigo | `packages/durable/src/session/cached-storage.ts` | [378L] Leitor SessionObservationReader (L87-338) com corte live lazy, cache LRU por revisão com leases e projeções. |
+| `packages/session-query/session-query/src/sources.ts` | codigo | `packages/coding-agent/src/cli/session-picker.ts` | [25L] Validador assertSessionHeadersCompatible (L11-25) rejeitando conflitos entre headers live e persistidos. |
+| `packages/session-query/session-query/src/tracing.ts` | codigo | `packages/coding-agent/src/modes/interactive/components/session-selector.ts` | [254L] Helpers de linhagem traceSession (L119-179), cadeia de substituição traceEvent (L71-111) e superfície atual (L46-62). |
+| `packages/session-query/session-query/src/types.ts` | codigo | `apps/p2/plugins/search/contract.ts` | [305L] Contratos públicos de registros, janelas, linhagem, filtros e busca paginada (L32-305). |
+| `packages/session-query/session-query/tests/list-metadata.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [75L] Testes da projeção incremental sessionListMetadata e descarte. |
+| `packages/session-query/session-query/tests/observation.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [794L] Testes de leases live/cold, LRU, pinning e cancelamento. |
+| `packages/session-query/session-query/tests/search-helpers.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [317L] Testes de extração semântica, superfície e validação de filtros. |
+| `packages/session-query/session-query/tests/session-query.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [1336L] Testes de corpus live-preferred, leituras exatas, lotes e abort. |
+| `packages/session-query/session-query/tests/test-service.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [29L] Implementação concreta mínima de SessionQueryEngine para testes. |
+| `packages/session-query/session-query/tests/tracing.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [524L] Testa traceSession (ciclos/arvore) e traceEvent (substituicao surfaceOp). |
+| `packages/session-query/tool-session-list/src/index.ts` | codigo | `apps/p2/plugins/conversations/worker.ts` | [78L] apply (L24) registra tools concorrentes list\_workspace e list\_session com JSON schemas. |
+| `packages/session-query/tool-session-list/src/list.ts` | codigo | `apps/p2/plugins/sessions/catalog.ts` | [145L] listWorkspaces (L67) e listSessions (L88) paginam cabecalhos filtrando subagents e arquivadas. |
+| `packages/session-query/tool-session-list/tests/fixtures/session-list-seed.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [65L] Fixture de sessoes e workspaces para testes. |
+| `packages/session-query/tool-session-list/tests/tool-session-list.spec.ts` | teste | `packages/coding-agent/src/cli/session-picker.ts` | [336L] Testes das tools list\_workspace e list\_session. |

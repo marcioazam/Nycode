@@ -1,285 +1,285 @@
-# Inventario `dsh`: `packages-session`
+# Inventário `dsh`: `packages-session`
 
-Total: **279** arquivos (`codigo`: 125, `teste`: 153, `gerado`: 1; `sem equivalente`: 5).
+Total: **279** arquivos (60379 linhas; `codigo`: 125, `teste`: 153, `gerado`: 1; `sem equivalente`: 5).
 
-| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota |
+| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota (L + papel verificado) |
 |---|---|---|---|
-| `packages/session/message-quotes/src/client/QuoteSelection.module.css` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/src/client/QuoteSelection.tsx` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/src/client/QuotedUserText.tsx` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/src/client/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/src/client/locales.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/src/client/quote-rule.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/src/client/quote-text.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/src/css-modules.d.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/tests/browser-plugin.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/tests/host-entry.client.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/tests/quote-selection.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/tests/quote-text.client.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/tests/quote-user-text.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/message-quotes/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/session-checkpoint-policy/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | flush antes de request/tool |
-| `packages/session/session-checkpoint-policy/tests/crash-recovery.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | flush antes de request/tool |
-| `packages/session/session-checkpoint-policy/tests/fixtures/crash-child.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | flush antes de request/tool |
-| `packages/session/session-checkpoint-policy/tests/session-checkpoint-policy.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | flush antes de request/tool |
-| `packages/session/session-format-catalog/src/children.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/src/current.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/src/generated.ts` | gerado | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/src/historical.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/src/message-projections.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/tests/catalog.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/tests/children.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/tests/current.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/tests/developer-history.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/tests/preset-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-catalog/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/src/codec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/src/dispositions.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/src/migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/src/payload-validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/src/relationships.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/src/testing/restore.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/src/testing/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/src/validation-helpers.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/src/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/tests/codec.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/tests/legacy.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/tests/migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/tests/relationships.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/tests/validation.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v0-to-v1/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v1-to-v2/src/codec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v1-to-v2/src/dispositions.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v1-to-v2/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v1-to-v2/src/migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v1-to-v2/src/testing/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v1-to-v2/src/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v1-to-v2/tests/codec.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v1-to-v2/tests/migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v1-to-v2/tests/validation.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v1-to-v2/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/src/codec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/src/migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/src/payload.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/src/references.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/src/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/tests/admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/tests/canonical-envelopes.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/tests/canonical-regressions.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/tests/catalog.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/tests/combined-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/tests/content-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/tests/migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/tests/preset-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/tests/structural-regressions.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v2-to-v3/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/codec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/content.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/developer.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/extension-identities.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/facts.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/fork-result.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/message-sources.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/references.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/relationships.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/retired-syntax.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/sources.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/system-message.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/testing/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/tool-role.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/src/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/attribution.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/canonical.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/catalog-completion.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/codec.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/content.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/corpus.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/developer-relationships.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/developer.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/fork.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/interrupted-turn.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/message-sources.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/open-vocabulary.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/relationships.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/retired-content.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/retired-syntax.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/sources.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/system-message.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/tool-role.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tests/validation.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format-v3-to-v4/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/src/catalog.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/src/chain.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/src/context.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/src/error.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/src/filename.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/src/json.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/src/types.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/tests/catalog.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/tests/chain.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/tests/filename.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/tests/json.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-format/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | versionamento e migracao v0->v4 |
-| `packages/session/session-log-deepseek/src/index.ts` | codigo | `sem equivalente` | envio incremental de log de sessao para DeepSeek |
-| `packages/session/session-log-deepseek/src/types.ts` | codigo | `sem equivalente` | envio incremental de log de sessao para DeepSeek |
-| `packages/session/session-log-deepseek/tests/config.spec.ts` | teste | `sem equivalente` | envio incremental de log de sessao para DeepSeek |
-| `packages/session/session-log-deepseek/tests/feedback-composition.spec.ts` | teste | `sem equivalente` | envio incremental de log de sessao para DeepSeek |
-| `packages/session/session-log-deepseek/tests/upload.spec.ts` | teste | `sem equivalente` | envio incremental de log de sessao para DeepSeek |
-| `packages/session/session-persistence-jsonl/src/catalog-migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/format.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/generation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/lease.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/migration-verifier.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/storage.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/testing/generation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/win32.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/worker.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/zstd-private-decoder.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/zstd-public-decoder.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/src/zstd.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/built-migration-worker.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/catalog-migration.perf.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/catalog-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/content-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/current-event-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/fixtures/lease-holder.mjs` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/fork-delivery.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/generation.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/jsonl.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/lease.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/lease.two-process.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/load-path.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/migration-refusal.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/migration-verifier-real.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/migration-verifier.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/multi-edge-publication.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/native-developer-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/native-source-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/retired-content-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/segment-fork-source.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/system-rebuild-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/teardown-loader.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/v2-ptc-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/v2-system-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/v3-restart-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/win32.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/zstd.compat.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tests/zstd.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-jsonl/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/src/buffer.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/src/codec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/src/frame.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/src/lease.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/src/migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/src/paths.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/src/persistence.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/src/sqlite.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/src/win32.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/buffer.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/codec.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/creation-identity.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/directory-durability.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/fixtures/legacy-opener.mjs` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/fixtures/persistence.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/fixtures/store.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/frames.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/group-commit.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/initialization.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/lease.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/legacy-import.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/legacy-open.two-process.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/list-concurrency.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/listing.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/normal-fork-concurrency-validation.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/open-lifecycle.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/paths.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/persistence.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/publication.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/recovery-regressions.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/relationships.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/routing.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/storage-failures.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/structure.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/unknown-outcome.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/win32.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/write-deadline.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence-sqlite/tests/write-recovery.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence/src/errors.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence/src/handle.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence/src/revision.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence/src/storage-contract.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence/tests/contract.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence/tests/live-write-contract.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-persistence/tests/storage-contract.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | persistencia JSONL / SQLite |
-| `packages/session/session-projection-cache/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection-cache/src/spec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection-cache/tests/cache.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection-cache/tests/fixtures.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection/src/types.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection/tests/compatibility.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection/tests/fixtures/driver.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection/tests/fixtures/legacy-plugin.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection/tests/loader-compatibility.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection/tests/registration-reader.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection/tests/registration.type-test.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection/tests/registry.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-projection/tests/summary.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | projecoes puras sobre log |
-| `packages/session/session-stats/src/client.ts` | codigo | `packages/coding-agent/src/core/usage-totals.ts` | estatisticas de sessao |
-| `packages/session/session-stats/src/index.ts` | codigo | `packages/coding-agent/src/core/usage-totals.ts` | estatisticas de sessao |
-| `packages/session/session-stats/src/projection.ts` | codigo | `packages/coding-agent/src/core/usage-totals.ts` | estatisticas de sessao |
-| `packages/session/session-stats/src/types.ts` | codigo | `packages/coding-agent/src/core/usage-totals.ts` | estatisticas de sessao |
-| `packages/session/session-stats/tests/loader-composition.spec.ts` | teste | `packages/coding-agent/src/core/usage-totals.ts` | estatisticas de sessao |
-| `packages/session/session-stats/tests/projection.spec.ts` | teste | `packages/coding-agent/src/core/usage-totals.ts` | estatisticas de sessao |
-| `packages/session/session-telemetry-otel/src/index.ts` | codigo | `packages/telemetry/src/` | telemetria outbound de sessao |
-| `packages/session/session-telemetry-otel/tests/egress.spec.ts` | teste | `packages/telemetry/src/` | telemetria outbound de sessao |
-| `packages/session/session-telemetry-otel/tests/fixtures/driver.ts` | teste | `packages/telemetry/src/` | telemetria outbound de sessao |
-| `packages/session/session-telemetry-otel/tests/fixtures/telemetry-redact-rule.ts` | teste | `packages/telemetry/src/` | telemetria outbound de sessao |
-| `packages/session/session-telemetry-otel/tests/loader-composition.e2e.ts` | teste | `packages/telemetry/src/` | telemetria outbound de sessao |
-| `packages/session/session-telemetry-otel/tests/otel.spec.ts` | teste | `packages/telemetry/src/` | telemetria outbound de sessao |
-| `packages/session/session-telemetry/src/coordinator.ts` | codigo | `packages/telemetry/src/` | telemetria outbound de sessao |
-| `packages/session/session-telemetry/src/index.ts` | codigo | `packages/telemetry/src/` | telemetria outbound de sessao |
-| `packages/session/session-telemetry/tests/redact.spec.ts` | teste | `packages/telemetry/src/` | telemetria outbound de sessao |
-| `packages/session/session-telemetry/tests/telemetry.spec.ts` | teste | `packages/telemetry/src/` | telemetria outbound de sessao |
-| `packages/session/session-title-first-prompt-llm/src/index.ts` | codigo | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title-first-prompt-llm/tests/loader-composition.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title-first-prompt-llm/tests/provider.e2e.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title-first-prompt-llm/tests/provider.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title-llm/src/index.ts` | codigo | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title-llm/tests/llm.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/src/client.ts` | codigo | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/src/index.ts` | codigo | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/src/normalize.ts` | codigo | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/src/types.ts` | codigo | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/tests/initialization.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/tests/persistence.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/tests/projection.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/tests/provider.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/tests/rename.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/tests/service-contracts.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-title/tests/session-title.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/` | titulo automatico de sessao |
-| `packages/session/session-turn-outline/src/client.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/session-turn-outline/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/session-turn-outline/src/projection.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/session-turn-outline/src/types.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/session-turn-outline/tests/loader-composition.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/session-turn-outline/tests/projection.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/tool-session-control/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/tool-session-control/tests/tool-session-control.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | infraestrutura de sessao |
-| `packages/session/working-directory/src/error.ts` | codigo | `packages/coding-agent/src/core/session-cwd.ts` | diretorio de trabalho da sessao |
-| `packages/session/working-directory/src/index.ts` | codigo | `packages/coding-agent/src/core/session-cwd.ts` | diretorio de trabalho da sessao |
-| `packages/session/working-directory/src/types.ts` | codigo | `packages/coding-agent/src/core/session-cwd.ts` | diretorio de trabalho da sessao |
-| `packages/session/working-directory/tests/stored-changes.spec.ts` | teste | `packages/coding-agent/src/core/session-cwd.ts` | diretorio de trabalho da sessao |
-| `packages/session/working-directory/tests/working-directory.spec.ts` | teste | `packages/coding-agent/src/core/session-cwd.ts` | diretorio de trabalho da sessao |
+| `packages/session/message-quotes/src/client/QuoteSelection.module.css` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [22L] Estilos CSS Modules (L1-22) do botao flutuante de citacao de selecao. |
+| `packages/session/message-quotes/src/client/QuoteSelection.tsx` | codigo | `apps/p2/plugins/chat/web.tsx` | [28L] QuoteSelectionAction (L11) insere texto selecionado no composer sem roubar foco. |
+| `packages/session/message-quotes/src/client/QuotedUserText.tsx` | codigo | `apps/p2/plugins/chat-mode/digest.ts` | [12L] QuotedUserText (L10) renderiza QuotePreview para no de texto citado. |
+| `packages/session/message-quotes/src/client/index.ts` | codigo | `apps/p2/plugins/views/annotate.tsx` | [53L] apply (L32) registra locales, quoteRule e slots de selecao/texto do usuario. |
+| `packages/session/message-quotes/src/client/locales.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [47L] Dicionarios i18n client en-US e zh-CN (L1-47) da acao quote. |
+| `packages/session/message-quotes/src/client/quote-rule.ts` | codigo | `apps/p2/plugins/chat-mode/digest.ts` | [29L] quoteRule (L12) extrai intervalos quote com prioridade -10 no texto do usuario. |
+| `packages/session/message-quotes/src/client/quote-text.ts` | codigo | `apps/p2/plugins/views/pane-kit.tsx` | [29L] quoteTextOf (L8) e messageQuoteRanges (L23) normalizam e localizam citacoes. |
+| `packages/session/message-quotes/src/css-modules.d.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [6L] Declaracao ambiente TypeScript (L1-6) para imports \*.module.css. |
+| `packages/session/message-quotes/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [4L] Entrada host no-op apply (L1-4) do plugin web message-quotes. |
+| `packages/session/message-quotes/tests/browser-plugin.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-manager.ts` | [94L] Testes de integracao do plugin client no browser. |
+| `packages/session/message-quotes/tests/host-entry.client.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [7L] Teste garantindo entrada host no-op do pacote. |
+| `packages/session/message-quotes/tests/quote-selection.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-manager.ts` | [82L] Testes DOM de QuoteSelectionAction e foco no composer. |
+| `packages/session/message-quotes/tests/quote-text.client.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [20L] Testes unitarios de quoteTextOf e messageQuoteRanges. |
+| `packages/session/message-quotes/tests/quote-user-text.client.spec.tsx` | teste | `packages/coding-agent/src/core/session-manager.ts` | [122L] Testes de quoteRule e renderizacao de QuotedUserText. |
+| `packages/session/message-quotes/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [3L] Configuracao de build tsdown (L1-3) do pacote message-quotes. |
+| `packages/session/session-checkpoint-policy/src/index.ts` | codigo | `packages/durable/src/harness/tool.ts` | [83L] afterCheckpoint (L29) e apply (L63) barram llm/stream, tools/execute e pre-step com flush. |
+| `packages/session/session-checkpoint-policy/tests/crash-recovery.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [121L] E2E com SIGKILL verifica replay e TOOL\_OUTCOME\_UNKNOWN. |
+| `packages/session/session-checkpoint-policy/tests/fixtures/crash-child.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [61L] Processo filho com failpoints para E2E de SIGKILL. |
+| `packages/session/session-checkpoint-policy/tests/session-checkpoint-policy.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [274L] Testes de barreiras llm/stream, tools/execute e agent/pre-step. |
+| `packages/session/session-format-catalog/src/children.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [19L] Exporta createSessionFormatCatalogWithChildren (L13-19) para injetar evidências de filhos históricos na aresta V3-&gt;V4 do catálogo. |
+| `packages/session/session-format-catalog/src/current.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [49L] Exporta validateInstalledCurrentSessionHeader (L17-29) e validateInstalledCurrentSessionArtifact (L36-49) validando a versão instalada via validateSessionLog. |
+| `packages/session/session-format-catalog/src/generated.ts` | gerado | `packages/coding-agent/src/core/session-manager.ts` | [48L; gerado — excluído da análise] versionamento e migracao v0->v4 |
+| `packages/session/session-format-catalog/src/historical.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [21L] Define historicalSessionFormatCatalog (L10-21) reunindo codecs e migrações V0-V3 sem depender da completude do catálogo pai V4. |
+| `packages/session/session-format-catalog/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [6L] Barrel reexportando catálogos estático, histórico e com filhos e SessionFormatUnsupportedMigrationError (L3-6). |
+| `packages/session/session-format-catalog/src/message-projections.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [7L] Define currentSessionMessageProjections (L7) com imageOffloadProjection para projeção pura de mensagens em replay desanexado. |
+| `packages/session/session-format-catalog/tests/catalog.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [306L] Testes de despacho de catálogo, imutabilidade, PTC e catálogo histórico. |
+| `packages/session/session-format-catalog/tests/children.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [38L] Testes de isolamento por pai em createSessionFormatCatalogWithChildren. |
+| `packages/session/session-format-catalog/tests/current.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [53L] Testes de skew de versão e validação de request/header. |
+| `packages/session/session-format-catalog/tests/developer-history.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [122L] Testes de restauração do histórico de ferramentas e fork. |
+| `packages/session/session-format-catalog/tests/preset-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [44L] Testes de migração do preset code para ptc até V2. |
+| `packages/session/session-format-catalog/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [13L] Configuração tsdown ESM Node ES2024 do catálogo. |
+| `packages/session/session-format-v0-to-v1/src/codec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [322L] Exporta releasedV0SessionFormatCodec (L45) e releasedV1SessionFormatCodec (L48) com scanRows (L70-136), decodePackedRun (L203-265) e decodeSeqRanges (L297-322). |
+| `packages/session/session-format-v0-to-v1/src/dispositions.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [131L] Congela RELEASED\_V0\_EVENT\_DISPOSITIONS (L37-126) e RELEASED\_V0\_EVENT\_TYPES (L129-131) listando chaves dos 51 eventos v0. |
+| `packages/session/session-format-v0-to-v1/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [13L] Barrel reexportando codecs, disposições, migração e validadores v0/v1 (L3-13). |
+| `packages/session/session-format-v0-to-v1/src/migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [448L] Define sessionFormatV0ToV1 (L28-40) e ReleasedV0ToV1Stage (L42-73) normalizando compact, steering, turn, message e retry legados em normalizeReleasedV0Event (L86-103). |
+| `packages/session/session-format-v0-to-v1/src/payload-validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [1072L] Implementa assertReleasedPayloadSemantics (L18-297) validando profundamente todos os 51 payloads v0/v1, blocos, fontes, agendamentos, times e descritores. |
+| `packages/session/session-format-v0-to-v1/src/relationships.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [497L] Implementa assertReleasedArtifactRelationships (L46-327) verificando máquina de estados de turns, steps, tools, retries, PTC, compactação e superfície. |
+| `packages/session/session-format-v0-to-v1/src/testing/restore.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [81L] Fachada de teste exportando restoreV0ToV1 (L60-66) e restoreV1 (L75-81) sobre catálogo v0/v1. |
+| `packages/session/session-format-v0-to-v1/src/testing/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [65L] Exporta assertReleasedV0SourceArtifact (L16-19), assertNormalizedReleasedV0Artifact (L25-30) e validadores de artefatos v1 para testes (L36-65). |
+| `packages/session/session-format-v0-to-v1/src/validation-helpers.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [33L] Exporta releasedV0Record (L10-13) e assertReleasedV0Keys (L22-33) para checagem estrita de chaves em objetos JSON. |
+| `packages/session/session-format-v0-to-v1/src/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [217L] Exporta assertReleasedSessionFormatHeader (L40-61), restoreReleasedV1Artifact (L77-84), assertReleasedArtifactCoordinates (L94-141) e assertReleasedEventPayload (L189-217). |
+| `packages/session/session-format-v0-to-v1/tests/codec.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [263L] Testes dos codecs físicos v0/v1, packed chunks e recuperação. |
+| `packages/session/session-format-v0-to-v1/tests/legacy.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [296L] Testes de normalização legada de mensagens, steering e turnos. |
+| `packages/session/session-format-v0-to-v1/tests/migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [415L] Testes da migração v0-to-v1, compactação e compatibilidade v1. |
+| `packages/session/session-format-v0-to-v1/tests/relationships.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [695L] Testes das invariantes cross-event de turns, tools, PTC e títulos. |
+| `packages/session/session-format-v0-to-v1/tests/validation.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [840L] Testes de mutação de schema para todos os 51 eventos. |
+| `packages/session/session-format-v0-to-v1/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [13L] Configuração tsdown ESM Node ES2024 da migração v0-to-v1. |
+| `packages/session/session-format-v1-to-v2/src/codec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [252L] Exporta releasedV2SessionFormatCodec (L25-39) com decodePhysicalHeader (L41-73), createDecoder (L75-130) e codificação de header/ranges (L155-232). |
+| `packages/session/session-format-v1-to-v2/src/dispositions.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [34L] Deriva RELEASED\_V2\_EVENT\_DISPOSITIONS (L17-29) removendo assistant/chunk e adicionando assistant/attempt e stream embutido. |
+| `packages/session/session-format-v1-to-v2/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [7L] Barrel reexportando codec v1/v2, disposições, migração e validadores (L3-7). |
+| `packages/session/session-format-v1-to-v2/src/migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [695L] Define sessionFormatV1ToV2 (L43-57) dobrando assistant/chunk em stream embutido e remapeando seqs via remapReferences (L566-605). |
+| `packages/session/session-format-v1-to-v2/src/testing/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [105L] Exporta assertReleasedV2Artifact (L33-48) validando streams embutidos via BlockAssembler contra conteúdo, usage e replayState. |
+| `packages/session/session-format-v1-to-v2/src/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [163L] Exporta assertReleasedV2Header (L33-52), restoreReleasedV2Artifact (L148-155) e assertReleasedV2PhysicalArtifact (L161-163) validando corte seeded. |
+| `packages/session/session-format-v1-to-v2/tests/codec.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [294L] Testes do codec v2, ranges de seq e marcador end-seed. |
+| `packages/session/session-format-v1-to-v2/tests/migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [1251L] Testes Vitest de migração streaming v1-para-v2 e coalescência de chunks |
+| `packages/session/session-format-v1-to-v2/tests/validation.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [444L] Testes Vitest de validação v2 para cabeçalhos, streams e superfície |
+| `packages/session/session-format-v1-to-v2/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [13L] Configura build tsdown ESM Node es2024 em lib (L4-13). |
+| `packages/session/session-format-v2-to-v3/src/codec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [94L] Exporta releasedV3SessionFormatCodec (L15-76) e assertV3RowAdmission (L83-86) com recusa estrutural pré-recuperação. |
+| `packages/session/session-format-v2-to-v3/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [6L] Barrel público reexportando codec V2/V3, migração e validação V3 (L3-6). |
+| `packages/session/session-format-v2-to-v3/src/migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [173L] Define sessionFormatV2ToV3 (L12-22) e ReleasedV2ToV3Stage (L24-137) promovendo header.system e vocabulário PTC. |
+| `packages/session/session-format-v2-to-v3/src/payload.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [371L] Implementa assertEvent (L42-94), assertV3StructuralRow (L212-224), assertV3Event (L265-316) e canonicalizeTransformedEvent (L344-371). |
+| `packages/session/session-format-v2-to-v3/src/references.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [51L] Remapeia coordenadas locais de eventos e surfaceOp em remapEvent (L15-51). |
+| `packages/session/session-format-v2-to-v3/src/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [120L] Define assertReleasedV3Header (L12-15), restoreReleasedV3Artifact (L24-75) e assertV3EventAdmission (L81-88) protegendo a cabeça system. |
+| `packages/session/session-format-v2-to-v3/tests/admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [139L] Testes Vitest de admissão, feedback, repair ID e coordenadas |
+| `packages/session/session-format-v2-to-v3/tests/canonical-envelopes.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [520L] Testes Vitest de envelopes canônicos V3, recuperação e superfície |
+| `packages/session/session-format-v2-to-v3/tests/canonical-regressions.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [193L] Testes de regressão para preservação canônica, PTC e watermarks |
+| `packages/session/session-format-v2-to-v3/tests/catalog.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [21L] Helper de testes compondo catálogo V0–V3 em v3Catalog (L10-21) |
+| `packages/session/session-format-v2-to-v3/tests/combined-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [168L] Testes combinados de promoção de sistema, PTC e entregas |
+| `packages/session/session-format-v2-to-v3/tests/content-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [224L] Testes Vitest de admissão recursiva de blocos e streams |
+| `packages/session/session-format-v2-to-v3/tests/migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [499L] Testes Vitest de migração streaming V2→V3 e ciclos PTC |
+| `packages/session/session-format-v2-to-v3/tests/preset-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [76L] Testes Vitest de migração do preset code para ptc |
+| `packages/session/session-format-v2-to-v3/tests/structural-regressions.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [217L] Testes de regressão estrutural para histórico de prompts e cuts |
+| `packages/session/session-format-v2-to-v3/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [13L] Configura build tsdown ESM Node es2024 em lib (L4-13). |
+| `packages/session/session-format-v3-to-v4/src/codec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [75L] Exporta releasedV4SessionFormatCodec (L23-54) e assertV4RowAdmission (L62-75) sobre framing físico V2. |
+| `packages/session/session-format-v3-to-v4/src/content.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [95L] Exporta migrateV3Content (L24-29) e migrateV3EventContent (L55-95) prefixando blocos desconhecidos com plugin:. |
+| `packages/session/session-format-v3-to-v4/src/developer.ts` | codigo | `packages/ai/src/utils/transcript.ts` | [113L] Valida developer/message, tool-addition/removal, headerSeq e deferLoading em assertV4DeveloperData (L46-113). |
+| `packages/session/session-format-v3-to-v4/src/extension-identities.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [79L] Congela RELEASED\_V3\_EVENT\_TYPES (L8-67) e define namespaceV3OpaqueEvent (L75-79) para eventos ignoráveis. |
+| `packages/session/session-format-v3-to-v4/src/facts.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [93L] Extrai e valida fatos históricos de subagentes via historicalChildCatalogSource (L12-24) e catalogFact (L72-84). |
+| `packages/session/session-format-v3-to-v4/src/fork-result.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [40L] Valida resultados forked-tool-result-\* com TOOL\_NOT\_STARTED na role tool em assertV4ForkResult (L10-40). |
+| `packages/session/session-format-v3-to-v4/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [8L] Barrel público exportando codec, migração, validação V4 e catálogo histórico (L3-8). |
+| `packages/session/session-format-v3-to-v4/src/message-sources.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [42L] Exige source.kind próprio do produtor via assertV4MessageSources (L18-23) e assertV4SourceRowAdmission (L29-42). |
+| `packages/session/session-format-v3-to-v4/src/migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [175L] Define createSessionFormatV3ToV4 (L35-40) e ReleasedV3ToV4Stage (L42-175) com backfill ordenado de subagent/catalog. |
+| `packages/session/session-format-v3-to-v4/src/references.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [68L] Remapeia referências locais V3 (incluindo image/offload e surfaceOp) em remapV3References (L18-68). |
+| `packages/session/session-format-v3-to-v4/src/relationships.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [385L] Implementa Relationships (L52-330) e assertV4LifecycleRelationships (L382-385) validando turnos, ferramentas, PTC e compactação. |
+| `packages/session/session-format-v3-to-v4/src/retired-syntax.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [75L] Rejeita tool/code-dispatch\*, header.system e blocos tool-result legados em assertV4RetiredSyntax (L24-75). |
+| `packages/session/session-format-v3-to-v4/src/sources.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [106L] Percorre mensagens em mapEventMessages (L13-37) e converte source.kind: 'plugin' via rewritePluginSource (L75-91). |
+| `packages/session/session-format-v3-to-v4/src/system-message.ts` | codigo | `packages/ai/src/types.ts` | [64L] Valida cabeçalho, papel system e blocos de system/message em assertV4SystemMessageFields (L37-64). |
+| `packages/session/session-format-v3-to-v4/src/testing/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [15L] Helper assertReleasedV4Artifact (L9-15) executando round-trip estrito no codec nativo V4. |
+| `packages/session/session-format-v3-to-v4/src/tool-role.ts` | codigo | `packages/ai/src/types.ts` | [112L] Converte tool/result embrulhado em role: 'tool' via liftToolResult (L36-71) e valida em assertV4ToolResultMessage (L78-112). |
+| `packages/session/session-format-v3-to-v4/src/validation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [157L] Define assertReleasedV4Header (L19-42), restoreReleasedV4Artifact (L52-81) e assertReleasedV4Relationships (L110-136). |
+| `packages/session/session-format-v3-to-v4/tests/attribution.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [42L] Testes de preservação de fontes externas em Session.fromRestore |
+| `packages/session/session-format-v3-to-v4/tests/canonical.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [111L] Testes integrados V2→V4 com sistema, PTC, entrega e compactação |
+| `packages/session/session-format-v3-to-v4/tests/catalog-completion.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [179L] Testes Vitest de backfill e conflitos de subagent/catalog |
+| `packages/session/session-format-v3-to-v4/tests/codec.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [221L] Testes Vitest de framing, catálogo v3 e entrega V4 |
+| `packages/session/session-format-v3-to-v4/tests/content.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [208L] Testes de prefixação plugin: em conteúdo, streams e eventos |
+| `packages/session/session-format-v3-to-v4/tests/corpus.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [118L] Testes de regressão contra corpus de snapshots v3 reais |
+| `packages/session/session-format-v3-to-v4/tests/developer-relationships.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [113L] Testes de superfície, compactação e adiamento de developer/message ignorável |
+| `packages/session/session-format-v3-to-v4/tests/developer.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [302L] Testes de developer/message, headerSeq e esquemas deferLoading |
+| `packages/session/session-format-v3-to-v4/tests/fork.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [155L] Testa reparo TOOL\_NOT\_STARTED e poda em forks V4. |
+| `packages/session/session-format-v3-to-v4/tests/interrupted-turn.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [161L] Testa fechamento de turno interrompido e remapeamento V3→V4. |
+| `packages/session/session-format-v3-to-v4/tests/message-sources.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [61L] Testa migração de source por produtor e \_\_proto\_\_. |
+| `packages/session/session-format-v3-to-v4/tests/migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [220L] Testa migração V3→V4, cortes herdados e vocabulário estrito. |
+| `packages/session/session-format-v3-to-v4/tests/open-vocabulary.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [48L] Testa preservação opaca de eventos desconhecidos ignorable V4. |
+| `packages/session/session-format-v3-to-v4/tests/relationships.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [219L] Testa invariantes V4 de turnos, compactação, PTC e títulos. |
+| `packages/session/session-format-v3-to-v4/tests/retired-content.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [112L] Testa recusa de wrappers tool-result aposentados na admissão V4. |
+| `packages/session/session-format-v3-to-v4/tests/retired-syntax.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [41L] Testa recusa de sintaxes aposentadas em request/header e PTC. |
+| `packages/session/session-format-v3-to-v4/tests/sources.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [102L] Testa mapEventMessages, rewritePluginSource e rewriteV3MessageSource. |
+| `packages/session/session-format-v3-to-v4/tests/system-message.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [59L] Testa campos extensíveis e validação estrita de system/message V4. |
+| `packages/session/session-format-v3-to-v4/tests/tool-role.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [459L] Testa liftToolResult e validação de mensagens tool V4. |
+| `packages/session/session-format-v3-to-v4/tests/validation.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [188L] Testa assertReleasedV4Header e restoreReleasedV4Artifact em artefatos V4. |
+| `packages/session/session-format-v3-to-v4/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [12L] Configura bundle ESM Node ES2024 via tsdown. |
+| `packages/session/session-format/src/catalog.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [289L] createSessionFormatCatalog (L29) classifica cabecalhos, bloqueia versao futura e orquestra restauracao/migracao. |
+| `packages/session/session-format/src/chain.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [255L] createSessionFormatChain (L41) valida arestas contiguas vN-&gt;vN+1 e encadeia migracoes streaming. |
+| `packages/session/session-format/src/context.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [27L] SessionFormatEventCollector (L8) acumula eventos emitidos durante migracao. |
+| `packages/session/session-format/src/error.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [9L] Define erros tipados SessionFormatError (L2) e SessionFormatUnsupportedMigrationError (L5). |
+| `packages/session/session-format/src/filename.ts` | codigo | `packages/durable/src/storage/jsonl/storage.ts` | [32L] sessionFormatLogFilename (L14) e parseSessionFormatLogFilename (L26) padronizam logs versionados. |
+| `packages/session/session-format/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [9L] Reexporta API publica (L1-9) do pacote session-format. |
+| `packages/session/session-format/src/json.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [94L] sessionFormatCount (L23), sessionFormatVersion (L49) e snapshotSessionFormatHeader (L85) validam/congelam JSON. |
+| `packages/session/session-format/src/types.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [230L] Define interfaces fisicas, logicas, de catalogo, cadeia e restauracao (L16-230). |
+| `packages/session/session-format/tests/catalog.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [368L] Testes de readHeader, artifactCodec e fluxo migrate/rewrite. |
+| `packages/session/session-format/tests/chain.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [302L] Testes de cadeia vN-&gt;vN+1 e migracao streaming. |
+| `packages/session/session-format/tests/filename.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [31L] Testes de sessionFormatLogFilename e parseSessionFormatLogFilename. |
+| `packages/session/session-format/tests/json.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [57L] Testes de contagem segura, versao e freeze. |
+| `packages/session/session-format/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [13L] Configuracao de build tsdown (L1-13) do pacote session-format. |
+| `packages/session/session-log-deepseek/src/index.ts` | codigo | `sem equivalente` | [291L] Implementa SessionLogDeepSeekService (L188-L281), acceptedThrough (L151-L185) e apply (L289-L291) anexando logs incrementais limitados por maxBytes em dsh\_session\_log. |
+| `packages/session/session-log-deepseek/src/types.ts` | codigo | `sem equivalente` | [105L] Define tipos wire DeepSeekSessionLogExtension (L74-L85), DeepSeekSessionLogWireEvent (L45-L71) e o evento session-log-deepseek/delivery-accepted (L96-L103). |
+| `packages/session/session-log-deepseek/tests/config.spec.ts` | teste | `sem equivalente` | [40L] Testa schema Config de habilitação e limite maxBytes. |
+| `packages/session/session-log-deepseek/tests/feedback-composition.spec.ts` | teste | `sem equivalente` | [211L] Testa upload incremental de feedback e drenagem via Loader. |
+| `packages/session/session-log-deepseek/tests/upload.spec.ts` | teste | `sem equivalente` | [834L] Testa wire DTO, marcas d'água, exclusões e orçamento UTF-8. |
+| `packages/session/session-persistence-jsonl/src/catalog-migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [92L] Implementa prepareCatalogFacts (L31-L92) coletando descritores de subagentes históricos e revalidando suas revisões físicas. |
+| `packages/session/session-persistence-jsonl/src/format.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [538L] Exporta encodeSegment (L199-L214), projectKey (L225-L245), toHeaderLine (L119-L134) e SessionLogScanner (L386-L522) para leitura incremental e admissão V4. |
+| `packages/session/session-persistence-jsonl/src/generation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [1058L] Implementa readStableJsonlFile (L256-L282), prepareJsonlMigration (L1006-L1010) e writeSyncedTemp/publishCurrentExclusive (L715-L842) para publicação exclusiva de gerações migradas. |
+| `packages/session/session-persistence-jsonl/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [1955L] Implementa JsonlSessionPersistence (L326-L1920) com materialização wx+fsync+link (L652-L739), appendLines com rollback (L1529-L1567), recuperação Zstd (L1077-L1160) e apply (L1940-L1955). |
+| `packages/session/session-persistence-jsonl/src/lease.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [135L] Implementa SessionWriteLease (L58-L135) com trava exclusiva via flock(2) e validação de inode no POSIX ou semáforo nomeado no Win32. |
+| `packages/session/session-persistence-jsonl/src/migration-verifier.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [200L] Isola verificação de gerações em Worker threads via verifyCurrentGenerationInWorker (L110-126) com semáforo VerificationScheduler de limite 2 (L22-70). |
+| `packages/session/session-persistence-jsonl/src/storage.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [584L] Implementa JsonlSessionHandle (L86-380) com buffer live, flush/close e reparo de cauda, e JsonlBackendTracker (L395-584) para posse única e eventos Cordis. |
+| `packages/session/session-persistence-jsonl/src/testing/generation.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [16L] Exporta createJsonlGenerationTestRuntime (L12-16) injetando overrides determinísticos de I/O e barreiras para testes de geração. |
+| `packages/session/session-persistence-jsonl/src/win32.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [208L] Fornece publicação durável MoveFileExW (publishNewFileWin32 L134-138) e trava por semáforo kernel Win32 (acquireLockHandleWin32 L151-161) via Koffi. |
+| `packages/session/session-persistence-jsonl/src/worker.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [56L] Entrypoint worker que valida workerData em parseRequest (L16-31) e executa verifyJsonlCurrentGeneration (L38-54) antes de encerrar parentPort. |
+| `packages/session/session-persistence-jsonl/src/zstd-private-decoder.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [178L] Decodificador síncrono NodePrivateZstdFrameDecoder (L63-178) que sonda e reutiliza o \_handle.writeSync privado do zlib do Node entre frames. |
+| `packages/session/session-persistence-jsonl/src/zstd-public-decoder.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [40L] Fallback PublicZstdFrameDecoder (L10-40) usando zstdDecompressSync pública por frame caso a API privada do Node mude. |
+| `packages/session/session-persistence-jsonl/src/zstd.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [156L] Define container de frames Zstd concatenados com scanZstdFrames (L48-104), compressão com checksum (L111-113) e recuperação parcial ZSTD\_e\_flush (L154-156). |
+| `packages/session/session-persistence-jsonl/tests/built-migration-worker.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [92L] Teste e2e verificando worker.cjs compilado em Node puro. |
+| `packages/session/session-persistence-jsonl/tests/catalog-migration.perf.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [78L] Benchmark de leitura de catálogo histórico conforme corpus cresce. |
+| `packages/session/session-persistence-jsonl/tests/catalog-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [463L] Testes de migração de catálogo de subagentes e isolamento. |
+| `packages/session/session-persistence-jsonl/tests/content-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [248L] Testes de recusa de conteúdo desconhecido na migração V2. |
+| `packages/session/session-persistence-jsonl/tests/current-event-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [89L] Testes de admissão e recusa de eventos nativos atuais. |
+| `packages/session/session-persistence-jsonl/tests/fixtures/lease-holder.mjs` | teste | `packages/coding-agent/src/core/session-manager.ts` | [28L] Fixture que retém lease de escrita até receber SIGKILL. |
+| `packages/session/session-persistence-jsonl/tests/fork-delivery.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [87L] Testes de persistência e validação de entrega em forks. |
+| `packages/session/session-persistence-jsonl/tests/generation.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [1652L] Testes de publicação imutável de gerações, staging e barreiras. |
+| `packages/session/session-persistence-jsonl/tests/jsonl.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [2978L] Suíte principal de contrato, durabilidade, scanner, zstd e concorrência. |
+| `packages/session/session-persistence-jsonl/tests/lease.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [435L] Testes de trava cross-processo, verificação de inode e erros. |
+| `packages/session/session-persistence-jsonl/tests/lease.two-process.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [70L] Teste e2e de exclusão de trava e takeover pós-SIGKILL. |
+| `packages/session/session-persistence-jsonl/tests/load-path.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [15L] Teste de retenção de metadados Cordis pelo plugin Loader. |
+| `packages/session/session-persistence-jsonl/tests/migration-refusal.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [528L] Testes de recusa de migração sem alterar geração histórica. |
+| `packages/session/session-persistence-jsonl/tests/migration-verifier-real.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [37L] Teste de encerramento natural do Worker verificador real. |
+| `packages/session/session-persistence-jsonl/tests/migration-verifier.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [273L] Testes unitários do ciclo de vida do verificador Worker. |
+| `packages/session/session-persistence-jsonl/tests/multi-edge-publication.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [302L] Testes de migração multi-versão com remapeamento de referências. |
+| `packages/session/session-persistence-jsonl/tests/native-developer-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [115L] Testes de validação de eventos developer/message em logs nativos. |
+| `packages/session/session-persistence-jsonl/tests/native-source-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [81L] Testa admissão estrita de source.kind em eventos nativos enfileirados. |
+| `packages/session/session-persistence-jsonl/tests/retired-content-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [58L] Testa recusa de wrappers tool-result aposentados na admissão JSONL. |
+| `packages/session/session-persistence-jsonl/tests/segment-fork-source.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [240L] Testa criação de forks JSONL/SQLite, concorrência e limpeza. |
+| `packages/session/session-persistence-jsonl/tests/system-rebuild-admission.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [100L] Testa reconstrução adiada de mensagens system sob regras V4. |
+| `packages/session/session-persistence-jsonl/tests/teardown-loader.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [143L] E2E do teardown Cordis persistindo evento final antes de descarregar. |
+| `packages/session/session-persistence-jsonl/tests/v2-ptc-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [217L] Testa migração V2-&gt;V4 de PTC preservando replayState e arquivos. |
+| `packages/session/session-persistence-jsonl/tests/v2-system-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [307L] Testa migração V2 de system prompts sem sobrescrever original. |
+| `packages/session/session-persistence-jsonl/tests/v3-restart-migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [100L] Testa reparo V3 de turno interrompido e publicação V4. |
+| `packages/session/session-persistence-jsonl/tests/win32.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [288L] Testa namespace durável e semáforos Win32 via mock koffi. |
+| `packages/session/session-persistence-jsonl/tests/zstd.compat.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [38L] Testa compatibilidade dos decoders Zstd síncronos com API Node. |
+| `packages/session/session-persistence-jsonl/tests/zstd.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [889L] Testa encoding Zstd, recuperação de cauda truncada e cancelamento. |
+| `packages/session/session-persistence-jsonl/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [28L] Configuração tsdown (L4-28) empacotando o backend ESM e o worker verificador CJS com dependências inline. |
+| `packages/session/session-persistence-sqlite/src/buffer.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [86L] Classe LiveWriteBuffer (L15-86) agrupa eventos ao vivo por janela/limite com append (L35-47) e drain (L53-63) pausando retentativas em falha. |
+| `packages/session/session-persistence-sqlite/src/codec.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [72L] Decodificadores Zod estritos decodeHeader (L40-48), materializeHeader (L56-61) e decodeEvent (L69-72) validando envelopes e admissão V4 no SQLite. |
+| `packages/session/session-persistence-sqlite/src/frame.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [67L] Codec de frames em lote encodeFrame (L43-50) e decodeFrame (L61-67) comprimindo linhas JSON em Zstd nível 3 quando reduz tamanho. |
+| `packages/session/session-persistence-sqlite/src/index.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [57L] Plugin Cordis apply (L42-57) validando Config (L29-34) e separando escopo de recursos do serviço SqliteSessionPersistence. |
+| `packages/session/session-persistence-sqlite/src/lease.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [138L] Classe SessionWriteLease (L60-137) implementa lock exclusivo cross-process via tryLockExclusive/flock com checagem de inode ou semáforo Win32. |
+| `packages/session/session-persistence-sqlite/src/migration.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [95L] Classe LegacySessionMigration (L14-95) serializa aberturas legadas JSONL, aguarda contenda para leitores e transfere o lease ao SQLite. |
+| `packages/session/session-persistence-sqlite/src/paths.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [89L] Helpers de caminho encodeSegment (L18-33), projectKey (L44-64) e sessionDir (L86-88) sanitizando IDs UTF-16 e diretórios de projeto. |
+| `packages/session/session-persistence-sqlite/src/persistence.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [206L] Serviço SqliteSessionPersistence (L25-206) roteia sessões com marcadores atômicos em publish (L121-149), guarda identidade e delega importação legada. |
+| `packages/session/session-persistence-sqlite/src/sqlite.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [1198L] Motor SqliteStore (L123-1034) e SqliteSessionHandle (L1037-1198) gerenciam WAL, DAG de segmentos, group commit com savepoints e leitura fatiada. |
+| `packages/session/session-persistence-sqlite/src/win32.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [211L] Bindings Koffi kernel32 publishNewFileWin32 (L136-140), acquireLockHandleWin32 (L153-163) e ensureDurableDirectoryWin32 (L185-197) para atomicidade e semáforos no Windows. |
+| `packages/session/session-persistence-sqlite/tests/buffer.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [109L] Testa batching, pausa em erro e drenagem do LiveWriteBuffer. |
+| `packages/session/session-persistence-sqlite/tests/codec.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [57L] Testa decodificação Zod e recusa de metadados/eventos SQLite inválidos. |
+| `packages/session/session-persistence-sqlite/tests/creation-identity.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [138L] Testa exclusão mútua de criação, colisão JSONL e teardown. |
+| `packages/session/session-persistence-sqlite/tests/directory-durability.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [93L] Testa fsync de diretórios ancestrais antes de criar SQLite. |
+| `packages/session/session-persistence-sqlite/tests/fixtures/legacy-opener.mjs` | teste | `packages/coding-agent/src/core/session-manager.ts` | [53L] Fixture subprocesso com barreiras stdin para concorrência de importação. |
+| `packages/session/session-persistence-sqlite/tests/fixtures/persistence.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [39L] Fixture montando provedores SQLite e JSONL isolados por teste. |
+| `packages/session/session-persistence-sqlite/tests/fixtures/store.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [198L] Fixture inspecionando frames, segmentos, rotas e forks no SQLite. |
+| `packages/session/session-persistence-sqlite/tests/frames.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [278L] Testa layout de frames, leituras fatiadas e detecção de corrupção. |
+| `packages/session/session-persistence-sqlite/tests/group-commit.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [195L] Testa group commit concorrente, savepoints e falha de resultado desconhecido. |
+| `packages/session/session-persistence-sqlite/tests/initialization.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [120L] Testa ativação concorrente de WAL, retry busy e criação única. |
+| `packages/session/session-persistence-sqlite/tests/lease.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [95L] Testa contenda flock POSIX, falhas e verificação de inode. |
+| `packages/session/session-persistence-sqlite/tests/legacy-import.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [199L] Testa importação transparente de JSONL legado com migração de versão. |
+| `packages/session/session-persistence-sqlite/tests/legacy-open.two-process.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [136L] E2E multiprocesso testando handoff de importação e morte por SIGKILL. |
+| `packages/session/session-persistence-sqlite/tests/list-concurrency.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [49L] Testa listagens concorrentes sem leitura individual dos arquivos de rota. |
+| `packages/session/session-persistence-sqlite/tests/listing.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [113L] Testa listagem única com pendingCreates e query única sem payloads. |
+| `packages/session/session-persistence-sqlite/tests/migration.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [131L] Testa enfileiramento de LegacySessionMigration, limpeza de lease e cancelamento. |
+| `packages/session/session-persistence-sqlite/tests/normal-fork-concurrency-validation.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [387L] Testa compartilhamento de prefixo em forks concorrentes e drenagem prévia. |
+| `packages/session/session-persistence-sqlite/tests/open-lifecycle.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [79L] Testa cancelamento e descarte durante abertura de escrita no SQLite. |
+| `packages/session/session-persistence-sqlite/tests/paths.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [17L] Testa escape injetivo de identificadores e caminhos de projeto. |
+| `packages/session/session-persistence-sqlite/tests/persistence.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [81L] Testa contrato compartilhado de persistência e drenagem no encerramento SQLite. |
+| `packages/session/session-persistence-sqlite/tests/publication.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [111L] Testa recuperação de sessão com falha ao publicar marcador. |
+| `packages/session/session-persistence-sqlite/tests/recovery-regressions.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [191L] Testa regressões de SQLITE\_BUSY, SQLITE\_FULL, rollback automático e COMMIT desconhecido. |
+| `packages/session/session-persistence-sqlite/tests/relationships.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [60L] Testa validação de marcadores herdados e eventos desconhecidos no SQLite. |
+| `packages/session/session-persistence-sqlite/tests/routing.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [245L] Testa erros de publicação, validação de banco ausente e corridas. |
+| `packages/session/session-persistence-sqlite/tests/storage-failures.spec.ts` | teste | `packages/durable/src/storage/sqlite/storage.ts` | [858L] Testa falhas STORAGE\_MISSING/FORMAT e ancestrais/V4 inválidos |
+| `packages/session/session-persistence-sqlite/tests/structure.spec.ts` | teste | `packages/durable/src/storage/sqlite/storage.ts` | [201L] Testa forks zero-copy, triggers de lote e user\_version |
+| `packages/session/session-persistence-sqlite/tests/unknown-outcome.spec.ts` | teste | `packages/chord/src/sqlite/node.ts` | [135L] Testa isolamento STORAGE\_UNKNOWN após falha de COMMIT/ROLLBACK |
+| `packages/session/session-persistence-sqlite/tests/win32.spec.ts` | teste | `packages/chord/src/node/workers/lock.ts` | [288L] Testa mocks Win32 MoveFileExW e CreateSemaphoreW via koffi |
+| `packages/session/session-persistence-sqlite/tests/write-deadline.spec.ts` | teste | `packages/durable/src/storage/sqlite/commit.ts` | [134L] Testa batching LiveWriteBuffer, deadline 400ms e drain no close |
+| `packages/session/session-persistence-sqlite/tests/write-recovery.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [79L] Testa retry de lease, flush abortado e drenagem close |
+| `packages/session/session-persistence/src/errors.ts` | codigo | `packages/durable/src/errors.ts` | [137L] Define erros estáveis de propriedade, fechamento, corrupção e formato (L13-L121) e sessionFormatVersionRefusal (L133-L137). |
+| `packages/session/session-persistence/src/handle.ts` | codigo | `packages/durable/src/types.ts` | [117L] Define SessionAccess (L14) e a interface AsyncDisposable SessionHandle (L59-L117) com read, append, barreira flush e close. |
+| `packages/session/session-persistence/src/index.ts` | codigo | `packages/durable/src/types.ts` | [236L] Define o serviço abstrato Cordis SessionPersistence (L160-L234) com create, open, flush, stat, list e snapshots. |
+| `packages/session/session-persistence/src/revision.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [18L] Define o token opaco SessionPersistenceRevision (L9) e seu construtor brand (L16-L18). |
+| `packages/session/session-persistence/src/storage-contract.ts` | codigo | `packages/durable/src/storage/jsonl/storage.ts` | [151L] Exporta validações compartilhadas assertVersion (L46-L53), validateStoredEvents (L69-L104), materializeAppendBatch (L131-L137) e assertContiguous (L145-L151). |
+| `packages/session/session-persistence/tests/contract.ts` | teste | `packages/durable/src/testing/storage-conformance.ts` | [615L] Suíte agnóstica runPersistenceContract testando criação, propriedade, flush e reparo. |
+| `packages/session/session-persistence/tests/live-write-contract.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [312L] Suíte runLiveWritePathContract testando batching, flush, retenção e teardown. |
+| `packages/session/session-persistence/tests/storage-contract.spec.ts` | teste | `packages/durable/src/testing/storage-conformance.ts` | [316L] Testa validateStoredEvents, materializeAppendBatch, assertContiguous e erros. |
+| `packages/session/session-projection-cache/src/index.ts` | codigo | `apps/p2/plugins/sessions/catalog.ts` | [472L] Implementa `SessionProjectionCache`(L168-470) com leitura fria, barreira`sessions.flush` e write-behind |
+| `packages/session/session-projection-cache/src/spec.ts` | codigo | `packages/durable/src/documents.ts` | [107L] Define `projectionCacheDomainSpec`v7 (L48-107), validadores`checkpointRow` e identidades de checkpoint |
+| `packages/session/session-projection-cache/tests/cache.spec.ts` | teste | `apps/p2/plugins/sessions/catalog.ts` | [951L] Testa hidratação fria, invalidação v7, throttle e write-behind |
+| `packages/session/session-projection-cache/tests/fixtures.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [353L] Testa migração e fallback de fixtures v3 a v6 |
+| `packages/session/session-projection/src/index.ts` | codigo | `packages/durable/src/harness/view.ts` | [958L] Implementa `SessionProjectionRegistry` (L283-947) para folds síncronos com checkpoints, summaryKeys e drive incremental |
+| `packages/session/session-projection/src/types.ts` | codigo | `packages/durable/src/harness/view.ts` | [73L] Define `SessionProjectionMap`e tipos de exclusão`SessionProjectionSummaryExcluded` para projeções tipadas |
+| `packages/session/session-projection/tests/compatibility.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [343L] Testa registro legado vs novo e cleanup Cordis |
+| `packages/session/session-projection/tests/fixtures/driver.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [29L] Plugin fixture do driver de sessão |
+| `packages/session/session-projection/tests/fixtures/legacy-plugin.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [49L] Fixture de plugin Cordis com API legada |
+| `packages/session/session-projection/tests/loader-compatibility.e2e.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [23L] Testa carregamento YAML com driver e plugin legado |
+| `packages/session/session-projection/tests/registration-reader.spec.ts` | teste | `packages/durable/src/harness/view.ts` | [215L] Testa registro somente leitura via `readProjectionState` |
+| `packages/session/session-projection/tests/registration.type-test.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [74L] Asserções de tipo para registro e `summary: false` |
+| `packages/session/session-projection/tests/registry.spec.ts` | teste | `packages/durable/src/harness/view.ts` | [1056L] Testa ciclo de vida, checkpoints, HMR e forks no registry |
+| `packages/session/session-projection/tests/summary.spec.ts` | teste | `apps/p2/plugins/sessions/catalog.ts` | [219L] Testa snapshot, leitura fria, cache e resumos de sessão |
+| `packages/session/session-stats/src/client.ts` | codigo | `apps/p2/src/runtime/conversation-stats.ts` | [10L] Reexporta tipos públicos `SessionStatsProjection` do subcaminho client (L1-10) |
+| `packages/session/session-stats/src/index.ts` | codigo | `packages/coding-agent/src/core/usage-totals.ts` | [30L] Registra plugin Cordis `session-stats`sobre`ctx.sessionProjections` sem default export (L18-30) |
+| `packages/session/session-stats/src/projection.ts` | codigo | `packages/durable/src/harness/usage.ts` | [207L] Define `sessionStatsProjectionDefinition` (L109-207) dobrando turnos, passos e latências LLM/tool/TTFT/decode |
+| `packages/session/session-stats/src/types.ts` | codigo | `packages/coding-agent/src/core/usage-totals.ts` | [52L] Declara `SessionStatsProjection`(L24-35) e augment de`SessionProjectionSummaryExcluded` no Cordis |
+| `packages/session/session-stats/tests/loader-composition.spec.ts` | teste | `packages/coding-agent/src/core/usage-totals.ts` | [87L] Testa composição do loader Cordis sem export default |
+| `packages/session/session-stats/tests/projection.spec.ts` | teste | `packages/durable/src/harness/usage.ts` | [363L] Testa dobra de métricas LLM/TTFT/decode e guarda \_\_proto\_\_ |
+| `packages/session/session-telemetry-otel/src/index.ts` | codigo | `packages/coding-agent/src/extensions/diagnostico/observabilidade/exportar.ts` | [278L] Backend OpenTelemetrySessionBackend com modo FEEDBACK\_ONLY/DISABLED, validacao HTTP(S), limite 4000000 bytes, restauracao via Session.fromRestore e no-op em emit. |
+| `packages/session/session-telemetry-otel/tests/egress.spec.ts` | teste | `packages/coding-agent/src/extensions/diagnostico/observabilidade/exportar.ts` | [135L] Testes verificando bypass de HTTP\_PROXY/HTTPS\_PROXY no transporte OTLP de telemetria. |
+| `packages/session/session-telemetry-otel/tests/fixtures/driver.ts` | teste | `packages/telemetry/src/` | [67L] Driver de fixture com collector HTTP local e stub de host/sessions para OTel. |
+| `packages/session/session-telemetry-otel/tests/fixtures/telemetry-redact-rule.ts` | teste | `packages/telemetry/src/` | [29L] Plugin fixture removendo sourceEvent no hook session-telemetry/record. |
+| `packages/session/session-telemetry-otel/tests/loader-composition.e2e.ts` | teste | `packages/coding-agent/src/extensions/diagnostico/observabilidade/exportar.ts` | [183L] Teste e2e via Loader validando supressao de upload quando hook de redacao remove evento. |
+| `packages/session/session-telemetry-otel/tests/otel.spec.ts` | teste | `packages/coding-agent/src/extensions/diagnostico/observabilidade/exportar.ts` | [863L] Suite cobrindo formato session-log/gzip, modo DISABLED, unwrapExports e limite maxRequestBytes. |
+| `packages/session/session-telemetry/src/coordinator.ts` | codigo | `packages/chord/src/telemetry-sqlite/index.ts` | [305L] Implementa `SessionTelemetryCoordinator`(L58-274) espelhando eventos via`handoffCursor` e cascata de redação |
+| `packages/session/session-telemetry/src/index.ts` | codigo | `packages/telemetry/src/index.ts` | [174L] Declara contrato `session-telemetry/record`e serviços`SessionTelemetrySink`e`SessionTelemetryBackend` (L44-174) |
+| `packages/session/session-telemetry/tests/redact.spec.ts` | teste | `packages/coding-agent/src/core/bug-report.ts` | [130L] Testa waterfall de redação e retenção fail-closed |
+| `packages/session/session-telemetry/tests/telemetry.spec.ts` | teste | `packages/coding-agent/src/extensions/diagnostico/observabilidade/fio.ts` | [780L] Suite de testes (faixa 750-780) cobrindo resiliencia a erro de emitError do backend e relay de agent/error no canal ops. |
+| `packages/session/session-title-first-prompt-llm/src/index.ts` | codigo | `packages/coding-agent/src/extensions/session-title/index.ts` | [166L] Provedor first-prompt enquadrando primeira mensagem em JSON com esforco minimo de raciocinio e rejeitando respostas tool-calls/max-tokens. |
+| `packages/session/session-title-first-prompt-llm/tests/loader-composition.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/index.ts` | [217L] Testes de composicao via Loader integrando session-title-first-prompt-llm e session-title. |
+| `packages/session/session-title-first-prompt-llm/tests/provider.e2e.ts` | teste | `packages/coding-agent/src/extensions/session-title/index.ts` | [66L] Teste e2e verificando geracao de titulo por modelo real para first-prompt. |
+| `packages/session/session-title-first-prompt-llm/tests/provider.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/index.ts` | [270L] Testes unitarios de enquadramento, limpeza de enfase Markdown e falhas de finish kind. |
+| `packages/session/session-title-llm/src/index.ts` | codigo | `packages/coding-agent/src/extensions/_shared/model/model-complete.ts` | [291L] Executor executeSessionTitleLlm com resolucao estrita de config, limite UTF-8, deadline e registro de evento session/title-llm-request. |
+| `packages/session/session-title-llm/tests/llm.spec.ts` | teste | `packages/coding-agent/src/extensions/_shared/model/model-complete.ts` | [569L] Testes unitarios de config estrita, timeout, cancelamento e montagem via BlockAssembler. |
+| `packages/session/session-title/src/client.ts` | codigo | `packages/coding-agent/src/extensions/session-title/` | [10L] Barrel de reexportacao dos tipos clientes de session-title. |
+| `packages/session/session-title/src/index.ts` | codigo | `packages/coding-agent/src/extensions/session-title/index.ts` | [853L] Servico Cordis SessionTitleService com projecoes title/titleInput, rename com pin user, refresh, registro de provedor e coalescencia via AbortController. |
+| `packages/session/session-title/src/normalize.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [74L] Sanitizacao pure-TS removendo OSC/CSI/ESC/C0-C1/bidi, colapsando espacos e truncando por bytes UTF-8 com fallback deterministico por palavras. |
+| `packages/session/session-title/src/types.ts` | codigo | `packages/coding-agent/src/core/session-manager.ts` | [88L] Tipos de fonte de titulo (fallback, provider, user), eventos/snapshots e augmentacao em projection. |
+| `packages/session/session-title/tests/initialization.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/index.ts` | [181L] Testes de inicializacao e validacao de configuracao e projecoes em session-title. |
+| `packages/session/session-title/tests/persistence.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [86L] Testes de persistencia e replay do evento session/title no log da sessao. |
+| `packages/session/session-title/tests/projection.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [131L] Testes da projecao title e titleInput sobre mensagens de usuario. |
+| `packages/session/session-title/tests/provider.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/index.ts` | [597L] Testes do ciclo de provedor automatico, messageSeqs, supersessao e fallback antes da chamada. |
+| `packages/session/session-title/tests/rename.spec.ts` | teste | `packages/coding-agent/src/modes/interactive/mode-actions/commands.ts` | [196L] Testes de rename manual, fixacao contra provedores automaticos e refresh para desfixar. |
+| `packages/session/session-title/tests/service-contracts.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/index.ts` | [467L] Testes de contratos de erro, validacao de provedor e descarte ao dispor o servico. |
+| `packages/session/session-title/tests/session-title.spec.ts` | teste | `packages/coding-agent/src/extensions/session-title/index.ts` | [193L] Testes de fluxo completo integrando fallback, provedor automatico e rename. |
+| `packages/session/session-turn-outline/src/client.ts` | codigo | `apps/p2/plugins/tree/toc.ts` | [10L] Reexporta tipos de types.ts (L10) no namespace /client. |
+| `packages/session/session-turn-outline/src/index.ts` | codigo | `apps/p2/plugins/tree/worker.ts` | [30L] Plugin Cordis session-turn-outline (L18-30) registra turnOutlineProjectionDefinition em sessionProjections. |
+| `packages/session/session-turn-outline/src/projection.ts` | codigo | `apps/p2/plugins/tree/toc.ts` | [138L] turnOutlineProjectionDefinition (L85-138) e preview (L36-59) dobram turnos e previas limitadas. |
+| `packages/session/session-turn-outline/src/types.ts` | codigo | `apps/p2/plugins/tree/toc.ts` | [51L] Define TurnOutlineEntry (L16-25), TurnOutlineState (L34-39) e SessionProjectionMap.turnOutline (L41-51). |
+| `packages/session/session-turn-outline/tests/loader-composition.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [99L] Testes de composicao YAML via Loader para turnOutline. |
+| `packages/session/session-turn-outline/tests/projection.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [278L] Testes unitarios de dobragem e checkpoints de turnOutline. |
+| `packages/session/tool-session-control/src/index.ts` | codigo | `apps/p2/plugins/conversations/worker.ts` | [130L] Plugin tool-session-control registra session\_send\_message (L69-129) e SessionMessageError (L28-41). |
+| `packages/session/tool-session-control/tests/tool-session-control.spec.ts` | teste | `packages/coding-agent/src/core/session-manager.ts` | [210L] Testes da tool session\_send\_message, erros e cancelamento. |
+| `packages/session/working-directory/src/error.ts` | codigo | `packages/coding-agent/src/core/session-cwd.ts` | [34L] Define WORKING\_DIRECTORY\_ERROR\_CODES (L11-15) e WorkingDirectoryError (L21-34) para falhas tipadas. |
+| `packages/session/working-directory/src/index.ts` | codigo | `packages/coding-agent/src/core/cwd-switch/transition.ts` | [272L] WorkingDirectoryService (L88-270) gerencia ensure, set, projecao workspace-root/change e contexto. |
+| `packages/session/working-directory/src/types.ts` | codigo | `packages/coding-agent/src/core/session-cwd.ts` | [13L] Augmenta SessionProjectionMap com a chave workingDirectory nullable (L8-12). |
+| `packages/session/working-directory/tests/stored-changes.spec.ts` | teste | `packages/coding-agent/src/core/session-cwd.ts` | [113L] Testes de compatibilidade com eventos legados working-directory/change. |
+| `packages/session/working-directory/tests/working-directory.spec.ts` | teste | `packages/coding-agent/src/core/session-cwd.ts` | [349L] Testes de ensure, set serializado, recuperacao e descarte. |

@@ -87,7 +87,7 @@ Código-fonte de referência do `dsh` sob licença **MIT** (`LICENSE:1-21` em `d
 
 ## Plano de eval
 
-Sem necessidade de eval de assertividade por ser **Classe A** (`0` tokens, zero alteração em prompt/schema/decisão do modelo). Rodar `./test.sh` em `packages/agent` e `packages/coding-agent` + microbenchmark sintético de latência/pico de memória antes/depois (sem gastar tokens de API nem re-executar referências guardadas `cc-vanilla`/`pi-vanilla`).
+Sem necessidade de eval de assertividade por ser **Classe A** (`0` tokens, zero alteração em prompt/schema/decisão do modelo). Rodar `./test.sh` em `packages/agent` e `packages/coding-agent` + microbenchmark sintético de latência/pico de memória antes/depois (sem gastar tokens de API nem re-executar referências guardadas `cc-vanilla` nem o braço de referência upstream armazenado).
 
 ## Critérios de aceite e rollback
 

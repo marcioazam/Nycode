@@ -83,7 +83,7 @@ Código-fonte de referência `dsh` sob licença **MIT** (`LICENSE:1-21`).
 
 - **Baseline**: `nycode` padrão atual.
 - **Candidato**: cada sub-proposta isolada (`memory` snapshot congelado + delta; `plan-mode` catálogo estável sob modelo DeepSeek/OpenAI).
-- **Onde rodar**: `packages/evals` para aderência de memória/plan-mode + `bench/` (medindo `cacheRead`/`cacheWrite` tokens e razão de custo total por sessão). Nunca re-executar referências guardadas `cc-vanilla` nem `pi-vanilla`.
+- **Onde rodar**: `packages/evals` para aderência de memória/plan-mode + `bench/` (medindo `cacheRead`/`cacheWrite` tokens e razão de custo total por sessão). Nunca re-executar referências guardadas `cc-vanilla` nem o braço de referência upstream armazenado.
 - **Critérios**: taxa de sucesso com IC BCa 90% >= `-0.10`, nenhuma regressão de adesão ao `plan-mode` (zero tentativas repetidas de escrita em loop) e redução mensurável de `cacheWrite` > `30%` em sessões com escrita de memória ou entrada/saída de plano.
 
 ## Critérios de aceite e rollback

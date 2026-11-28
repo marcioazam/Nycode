@@ -72,7 +72,7 @@ Código-fonte de referência `dsh` sob licença **MIT** (`LICENSE:1-21`). `node:
 
 - **Baseline**: `nycode` padrão (`memory` curado apenas).
 - **Candidato**: `nycode` com extensão `session-search` (`exposure: "deferred"`, encontrável por `tool_search` ou menção explícita).
-- **Onde rodar**: `packages/evals` com benchmark multi-sessão onde a tarefa 2 depende de detalhe técnico ocorrido na sessão 1 não salvo em `MEMORY.md` (mais verificação de não regressão em `bench/` padrão garantindo `0` tokens extras quando não acionada: IC BCa 90% >= `-0.10`, mediana custo/turnos <= `1.10`). Nunca re-executar `cc-vanilla` nem `pi-vanilla`.
+- **Onde rodar**: `packages/evals` com benchmark multi-sessão onde a tarefa 2 depende de detalhe técnico ocorrido na sessão 1 não salvo em `MEMORY.md` (mais verificação de não regressão em `bench/` padrão garantindo `0` tokens extras quando não acionada: IC BCa 90% >= `-0.10`, mediana custo/turnos <= `1.10`). Nunca re-executar `cc-vanilla` nem o braço de referência upstream armazenado.
 
 ## Critérios de aceite e rollback
 

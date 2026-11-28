@@ -78,7 +78,7 @@ Código-fonte de referência `dsh` sob licença **MIT** (`LICENSE:1-21`).
 
 - **Baseline**: `nycode` padrão (`bash` mata no timeout; modelo precisa decidir `run_in_background`).
 - **Candidato**: `bash` com promoção automática em timeout quando `hasUI` / registro `run` ativo.
-- **Onde rodar**: `packages/evals` com tarefas sintéticas envolvendo comando demorado (`> timeout` curto de teste) seguido de verificação do resultado sem perder trabalho; verificar em `bench/` que sessões headless mantêm BCa 90% >= `-0.10` e mediana custo/turnos <= `1.10`. Nunca re-executar `cc-vanilla` nem `pi-vanilla`.
+- **Onde rodar**: `packages/evals` com tarefas sintéticas envolvendo comando demorado (`> timeout` curto de teste) seguido de verificação do resultado sem perder trabalho; verificar em `bench/` que sessões headless mantêm BCa 90% >= `-0.10` e mediana custo/turnos <= `1.10`. Nunca re-executar `cc-vanilla` nem o braço de referência upstream armazenado.
 
 ## Critérios de aceite e rollback
 

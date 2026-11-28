@@ -1,251 +1,251 @@
-# Inventario `dsh`: `packages-api`
+# Inventário `dsh`: `packages-api`
 
-Total: **245** arquivos (`codigo`: 121, `teste`: 124, `gerado`: 0; `sem equivalente`: 0).
+Total: **245** arquivos (72936 linhas; `codigo`: 121, `teste`: 124, `gerado`: 0; `sem equivalente`: 0).
 
-| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota |
+| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota (L + papel verificado) |
 |---|---|---|---|
-| `packages/api/gateway/src/access.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/client/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/client/journal-stream.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/client/remote-events.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/client/remote-stream.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/client/snapshot-stream.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/client/stream-client.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/remote-error-codes.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/stream-protocol.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/stream-server.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/src/types.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/authenticated-node.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/authentication-provider.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/browser-credentials.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/control-retry.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/echo-stream.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/gateway-access.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/gateway-stream.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/gateway.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/gateway.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/journal-stream.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/operator-connect-fixture.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/operator-connect.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/peer.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/remote-event-protocol.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/stream-protocol.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/stream-server.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tests/strict-source.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/gateway/tsdown.config.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/src/client/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/src/client/model.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/src/client/service.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/src/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/src/observe.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/src/rows.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/src/types.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/src/wake.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/tests/built-lib.e2e.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/tests/client-apply.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/tests/host-harness.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/tests/kill.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/tests/model.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/tests/observe.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/tests/rows.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/job-controller/tsdown.config.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remote-access/src/client/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remote-access/src/client/mount.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remote-access/src/client/state.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remote-access/src/client/when-allowed.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remote-access/src/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remote-access/src/snapshot.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remote-access/src/types.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remote-access/tests/client-access.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remote-access/tests/remote-access.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remote-access/tsdown.config.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remotes/src/client/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remotes/src/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remotes/src/remote-events.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remotes/src/types.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remotes/tests/built-lib.e2e.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remotes/tests/remote-events.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/remotes/tsdown.config.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/agent.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/archived-session-gate.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/assistant-stream.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/catalog.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/contract/events.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/contract/session.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/contract/sessions.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/contract/snapshot.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/ordered-baseline.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/scope.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/session-wire-event.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/assistant-stream.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/buffered-pages.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/directories.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/facets.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/history-records.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/lineage.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/manager.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/notifier.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/projection-store.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/remotes.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/service.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/sessions/session.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/time-zone.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/client/transport.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/commands.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/continuation.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/control.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/file-references.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/history.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/history/assistant-stream.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/history/controller.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/history/listener.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/list.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/media-references.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/remote-events.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/session-resource.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/skill-catalog.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/state/controller.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/state/listener.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/types.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/src/web/controller.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/agent.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/archived-session-gate.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/assistant-stream.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/assistant-stream.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/client-apply.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/client-contract.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/commands-create-fork.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/commands-queue-attachment.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/commands-upload-file.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/continuation.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/control-queue.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/controller.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/empty-prompt.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/event-script.client.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/file-references.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/fork-source.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/history-controller.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/history-records.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/image-read.perf.config.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/image-read.perf.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/inbox-projection.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/lineage.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/list-scheduling.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/listeners.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/manager.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/media-references.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/notifier.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/projection-discovery.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/projection-store.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/reference-ownership.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/remote-access.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/remote/bench.client.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/remote/history.client.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/remote/session.client.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/scope.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-cold.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-fork.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-history-journal.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-list-blank.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-models.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-open-workspace-path.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-pending-submissions.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-presets.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-projections.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-remote-rejection.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-rename.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-search.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session-skills.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/session.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/sessions-service.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/state-controller.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/subagent-access.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/subagent-catalog.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/summary-list.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/summary-types.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/test-remote.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/time-zone.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/transport.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tests/transport.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/session-controller/tsdown.config.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/settings-controller/src/credentials.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/settings-controller/src/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/settings-controller/src/types.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/settings-controller/tests/credentials-controller.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/settings-controller/tests/settings-controller.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/agent.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/client/bindings.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/client/close-requests.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/client/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/client/inventory.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/client/model.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/client/retention.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/client/roster.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/client/shell-preference.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/retention.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/screen.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/shells.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/stream.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/terminal.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/src/types.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/bindings.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/controller.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/input.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/inventory.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/model.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/recovery.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/retention.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/retention.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/roster.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/screen.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/stream.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tests/terminal.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/terminal-controller/tsdown.config.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/src/client/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/src/client/model.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/src/client/service.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/src/commands.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/src/default-directory.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/src/default-workspace.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/src/directory-picker.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/src/feed.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/src/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/src/types.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/tests/default-directory.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/tests/directory-picker.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/tests/model.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/tests/remote/workspace.client.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/tests/transport.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/tests/workspace-controller.host.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-controller/tsdown.config.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/src/changes.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/src/client/change-feed.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/src/client/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/src/client/provider.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/src/client/remote.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/src/client/types.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/src/index.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/src/search.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/src/types.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/apply.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/binary-rpc.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/change-feed.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/changes.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/fake-remote.client.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/harness.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/host-path.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/list.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/provider.client.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/read-all.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/read-bytes.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/read.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/scope.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/search-harness.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/search-rg.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/search.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tests/stat.spec.ts` | teste | `apps/p2/` | BFF remoto sobre Typert |
-| `packages/api/workspace-files/tsdown.config.ts` | codigo | `apps/p2/` | BFF remoto sobre Typert |
+| `packages/api/gateway/src/access.ts` | codigo | `packages/chord/src/host/admission.ts` | [179L] Resolve recursos RBAC via callResources (L40-81), eventResources (L93-104) e lookupResources (L112-137) antes do contexto. |
+| `packages/api/gateway/src/client/index.ts` | codigo | `packages/chord/src/remote/remote-object.ts` | [896L] ClientRemoteService (L147-549) e RemoteNamespaceService (L640-720) expõem RPC HTTP, $stream via RemoteStreamMuxClient e eventos remotos. |
+| `packages/api/gateway/src/client/journal-stream.ts` | codigo | `packages/durable/src/harness/transcript.ts` | [588L] RemoteJournalStream (L90-588) segue cursor contínuo follows e repara lacunas via replaceThrough (L346-403) e readPageWhileFollowing (L405-453). |
+| `packages/api/gateway/src/client/remote-events.ts` | codigo | `packages/chord/src/remote/consumer.ts` | [341L] ClientRemoteEvents (L64-263) consome $events via pumpEvents (L124-185) e responde waterfalls do host via answer (L187-229). |
+| `packages/api/gateway/src/client/remote-stream.ts` | codigo | `packages/chord/src/surfaces/connection.ts` | [230L] RemoteStream (L42-161) lê fluxos geracionais com restart (L65-69), backoff em waitForRemoteStreamRetry (L163-200) e terminalStreamFailure (L209-216). |
+| `packages/api/gateway/src/client/snapshot-stream.ts` | codigo | `packages/chord/src/remote/replica.ts` | [94L] RemoteSnapshotStream (L31-94) adapta streams de snapshot reiniciando por generation e sinalizando protocolViolation (L7-9). |
+| `packages/api/gateway/src/client/stream-client.ts` | codigo | `packages/chord/src/link/websocket.ts` | [536L] RemoteStreamMuxClient (L79-421) multiplexa WebSocket com StreamInbox (L423-450), ClientUplinkQueue (L458-527) e reconexão em lost (L373-386). |
+| `packages/api/gateway/src/index.ts` | codigo | `packages/chord/src/remote/provider.ts` | [1726L] TypertGatewayService (L221-1098) serve /api e /api/remote.mux usando descritores estritos ou methodParameterNames (L1563-1605), UplinkDecoder (L1355-1428) e RemoteEventQueue (L1167-1204). |
+| `packages/api/gateway/src/remote-error-codes.ts` | codigo | `packages/chord/src/data/errors.ts` | [39L] Define TypertGatewayFaultDetails (L8-13) e amplia RemoteErrorDetailsMap para 21 códigos gateway/\* (L15-39). |
+| `packages/api/gateway/src/stream-protocol.ts` | codigo | `packages/chord/src/link/message.ts` | [381L] Define protocolo $events/$events/result (L7-20), projeções de erro/request e parsers parseRemoteStreamClientMessage (L264-286) e parseRemoteStreamServerMessage (L293-315). |
+| `packages/api/gateway/src/stream-server.ts` | codigo | `packages/chord/src/node/http/upgrades.ts` | [532L] RemoteStreamMuxServer (L58-156) gerencia upgrades WS, heartbeat (MAX\_MISSED\_HEARTBEATS=2), RemoteStreamMuxConnection (L171-401) e UplinkInbox (L416-510). |
+| `packages/api/gateway/src/types.ts` | codigo | `packages/chord/src/remote/host-link.ts` | [199L] Declara tipos InvokeRemoteRequest (L11-29), TypertRemoteEvent\* (L32-89), TypertGatewayWireStream (L92-121), TypertGatewayErrorCode (L124-145) e TypertGateway (L154-192). |
+| `packages/api/gateway/tests/authenticated-node.client.spec.ts` | teste | `apps/p2/` | [196L] Testes de cookie HTTP/WS e guardas passivos (L26-187). |
+| `packages/api/gateway/tests/authentication-provider.host.spec.ts` | teste | `apps/p2/` | [134L] Testes de PeerScope isolado e fechamento de sockets (L23-134). |
+| `packages/api/gateway/tests/browser-credentials.ts` | teste | `apps/p2/` | [52L] Helpers de credenciais e cookie para browser (L9-52). |
+| `packages/api/gateway/tests/control-retry.client.spec.ts` | teste | `apps/p2/` | [416L] Testes unitários de geração, retry e RemoteError (L80-416). |
+| `packages/api/gateway/tests/echo-stream.host.spec.ts` | teste | `apps/p2/` | [100L] Testes de stream bidirecional em processo e WS (L15-69). |
+| `packages/api/gateway/tests/gateway-access.host.spec.ts` | teste | `packages/chord/src/host/admission.ts` | [1021L] Testes de controle de acesso em $events e recursos. |
+| `packages/api/gateway/tests/gateway-stream.host.spec.ts` | teste | `packages/chord/src/remote/host-link.ts` | [1899L] Testes de streams mux, uplinks e $events no host. |
+| `packages/api/gateway/tests/gateway.client.spec.ts` | teste | `packages/chord/src/remote/remote-object.ts` | [3482L] Testes do cliente Typert, $mount, $on e RemoteStreamMuxClient. |
+| `packages/api/gateway/tests/gateway.host.spec.ts` | teste | `packages/chord/src/data/args.ts` | [1677L] Testes de despacho RPC estrito, SRC e HTTP /api. |
+| `packages/api/gateway/tests/journal-stream.client.spec.ts` | teste | `packages/durable/src/harness/transcript.ts` | [1118L] Testes de RemoteJournalStream, paginação, reparo e replay. |
+| `packages/api/gateway/tests/operator-connect-fixture.ts` | teste | `apps/p2/` | [122L] Fixture OperatorConnectFixture para chamadas, streams e aprovações. |
+| `packages/api/gateway/tests/operator-connect.host.spec.ts` | teste | `packages/chord/src/node/http/http.ts` | [583L] Testes de integração HTTP/WS, autenticação BrowserAuth e revogação. |
+| `packages/api/gateway/tests/peer.ts` | teste | `apps/p2/src/runtime/principals.ts` | [30L] Auxiliar de teste ownerPeer/peerFor para PeerScope. |
+| `packages/api/gateway/tests/remote-event-protocol.host.spec.ts` | teste | `apps/p2/` | [287L] Testa protocolo de eventos remotos e projeção JSON lossless. |
+| `packages/api/gateway/tests/stream-protocol.host.spec.ts` | teste | `apps/p2/` | [87L] Testa variantes cliente e servidor do protocolo de stream. |
+| `packages/api/gateway/tests/stream-server.host.spec.ts` | teste | `apps/p2/` | [1019L] Testa RemoteStreamMuxServer, heartbeat WS, backpressure, compressão e PeerScope. |
+| `packages/api/gateway/tests/strict-source.host.spec.ts` | teste | `apps/p2/` | [80L] Testa validação strict no TypertGateway e fallback após descarga. |
+| `packages/api/gateway/tsdown.config.ts` | codigo | `apps/p2/` | [3L] Exporta configuração tsdown dualClient via clientBundle (L1-3). |
+| `packages/api/job-controller/src/client/index.ts` | codigo | `apps/p2/` | [36L] Plugin Cordis cliente apply (L31-36) que registra ClientJobs em ctx.jobs. |
+| `packages/api/job-controller/src/client/model.ts` | codigo | `packages/chord/src/jobs/running.ts` | [216L] Classe ClientJobsModel (L63-215) mantém rosters, cauda de 128 KiB e cursor de retomada. |
+| `packages/api/job-controller/src/client/service.ts` | codigo | `apps/p2/plugins/terminals/service.ts` | [277L] Serviço ClientJobs (L93-276) gerencia streams ref-counted watchRows/observe e repassa kill(). |
+| `packages/api/job-controller/src/index.ts` | codigo | `apps/p2/plugins/chat/shell.ts` | [133L] Serviço Host JobController (L43-131) expõe @Remote list, follow e kill sobre ctx.jobs. |
+| `packages/api/job-controller/src/observe.ts` | codigo | `apps/p2/plugins/terminals/plain.ts` | [132L] Gerador observeJobOutput (L41-94) transmite âncora opened, frames output em lote e status final. |
+| `packages/api/job-controller/src/rows.ts` | codigo | `apps/p2/plugins/chat/shell.ts` | [53L] Gerador streamJobRows (L26-53) envia conjunto completo de jobs visíveis coalescido por flushMs. |
+| `packages/api/job-controller/src/types.ts` | codigo | `apps/p2/plugins/terminals/contract.ts` | [90L] Contratos wire JobListFrame, JobFollowFrame, JobKillRequest/Value e erro job/not-found (L14-90). |
+| `packages/api/job-controller/src/wake.ts` | codigo | `apps/p2/src/runtime/commits.ts` | [60L] Utilitários OutputWaiter (L9-41) e sleep abortável (L49-60) para coalescência sem perda de wake. |
+| `packages/api/job-controller/tests/built-lib.e2e.ts` | teste | `apps/p2/` | [42L] Smoke test dos codecs Typert compilados para job. |
+| `packages/api/job-controller/tests/client-apply.client.spec.ts` | teste | `apps/p2/` | [87L] Testa plugin cliente ctx.jobs com RemoteStream simulado. |
+| `packages/api/job-controller/tests/host-harness.ts` | teste | `apps/p2/` | [105L] Harness de teste Host para LocalJobRegistry e agentes. |
+| `packages/api/job-controller/tests/kill.host.spec.ts` | teste | `apps/p2/` | [250L] Testa JobController.kill, isolamento por sessão e recursos Session. |
+| `packages/api/job-controller/tests/model.client.spec.ts` | teste | `apps/p2/` | [578L] Testa ClientJobsModel, pares substitutos UTF-16 e ciclo ClientJobs. |
+| `packages/api/job-controller/tests/observe.host.spec.ts` | teste | `apps/p2/` | [310L] Testa observeJobOutput, divisão por orçamento, lossy e teardown. |
+| `packages/api/job-controller/tests/rows.host.spec.ts` | teste | `apps/p2/` | [89L] Testa streamJobRows, filtros por dono e sinal abortado. |
+| `packages/api/job-controller/tsdown.config.ts` | codigo | `apps/p2/` | [7L] Configura build tsdown do cliente job-controller com hostPhase (L3-7). |
+| `packages/api/remote-access/src/client/index.ts` | codigo | `apps/p2/` | [36L] Plugin Cordis cliente apply (L34-36) que lê baseline injetada e chama mountAccess. |
+| `packages/api/remote-access/src/client/mount.ts` | codigo | `apps/p2/src/runtime/web.tsx` | [171L] Função mountAccess (L120-140) instala ClientRemoteAccessService, hook useRemoteAccess e stream reconectável. |
+| `packages/api/remote-access/src/client/state.ts` | codigo | `apps/p2/src/runtime/access.ts` | [208L] Classe ClientAccessState (L69-176) mantém snapshot de grants e observables; parseInjectedBaseline (L38-47) valida baseline. |
+| `packages/api/remote-access/src/client/when-allowed.ts` | codigo | `apps/p2/` | [85L] Controlador whenAllowed (L25-85) instala e desfaz efeitos Cordis reativamente conforme permissão booleana. |
+| `packages/api/remote-access/src/index.ts` | codigo | `apps/p2/src/runtime/server.ts` | [423L] Serviço RemoteAccessService (L125-386) avalia decide/allows por política de principal e transmite snapshots em follow(). |
+| `packages/api/remote-access/src/snapshot.ts` | codigo | `apps/p2/` | [8L] Define constante global REMOTE\_ACCESS\_SNAPSHOT\_KEY (L8) para injeção da baseline no HTML. |
+| `packages/api/remote-access/src/types.ts` | codigo | `apps/p2/src/runtime/principals.ts` | [142L] Define papéis, bindings, políticas, decisões, frames e erro remote-access/denied (L23-142). |
+| `packages/api/remote-access/tests/client-access.client.spec.ts` | teste | `apps/p2/` | [516L] Testa ClientAccessState, parseInjectedBaseline, mountAccess e whenAllowed. |
+| `packages/api/remote-access/tests/remote-access.host.spec.ts` | teste | `apps/p2/` | [619L] Testa RemoteAccessService decide, allows, snapshots e stream follow. |
+| `packages/api/remote-access/tsdown.config.ts` | codigo | `apps/p2/` | [7L] Configura build tsdown do cliente remote-access com hostPhase (L3-7). |
+| `packages/api/remotes/src/client/index.ts` | codigo | `apps/p2/src/hosts/web/main.tsx` | [230L] Monta 33 contribuições /remote em apply (L204-230) com rollback e reexporta tipos de cliente. |
+| `packages/api/remotes/src/index.ts` | codigo | `apps/p2/src/hosts/plugins.ts` | [171L] Registra remoteEventSource (L49-84) no Gateway encaminhando eventos emit/waterfall via RemoteEventQueue. |
+| `packages/api/remotes/src/remote-events.ts` | codigo | `packages/chord/src/host/events.ts` | [59L] Define allowlist única API\_REMOTE\_FORWARDED\_EVENTS (L27-59) com 31 eventos Cordis e leitores de recurso. |
+| `packages/api/remotes/src/types.ts` | codigo | `apps/p2/src/api/v1/index.ts` | [19L] Projeta ApiRemoteForwardedEvent (L15) e aumenta TypertRemoteEventSelection (L17-19) sem valores. |
+| `packages/api/remotes/tests/built-lib.e2e.ts` | teste | `apps/p2/` | [297L] Smoke E2E com bundles compilados sobre HTTP real. |
+| `packages/api/remotes/tests/remote-events.host.spec.ts` | teste | `apps/p2/` | [306L] Testa encaminhamento de eventos emit/waterfall e isolamento JSON. |
+| `packages/api/remotes/tsdown.config.ts` | codigo | `apps/p2/` | [7L] Configura build tsdown do cliente api-remotes com hostPhase (L3-7). |
+| `packages/api/session-controller/src/agent.ts` | codigo | `apps/p2/src/hosts/session-workers.ts` | [489L] Classe ApiSessionAgentController (L117-489) resolve/retoma agentes sem duplicar e gerencia reuso de sessões em branco. |
+| `packages/api/session-controller/src/archived-session-gate.ts` | codigo | `apps/p2/plugins/sessions/server.ts` | [59L] Plugin ArchivedSessionGate (L25-34) e underArchivedSession (L46-59) bloqueiam passos de modelo em sessões/subagentes arquivados. |
+| `packages/api/session-controller/src/assistant-stream.ts` | codigo | `packages/durable/src/harness/partial-changes.ts` | [102L] Classe SessionAssistantStreamAccumulator (L27-102) consolida frames do assistente por revisão e gera baseline de reconexão. |
+| `packages/api/session-controller/src/catalog.ts` | codigo | `apps/p2/plugins/models/config.ts` | [117L] Projeta o catálogo de modelos do registry LLM (buildModelCatalog L20-74), valida disponibilidade (modelAvailable L82-92) e checa credenciais configuradas (hasProviderApiKey L98-117). |
+| `packages/api/session-controller/src/client/contract/events.ts` | codigo | `packages/durable/src/harness/transcript.ts` | [205L] Implementa janela contígua observável de eventos via árvore rope (MutableSessionEventSource L120-205) com deltas síncronos (SessionEventChange L98-106) e liquidação de chunks transitórios (settleAssistant L181-196). |
+| `packages/api/session-controller/src/client/contract/session.ts` | codigo | `apps/p2/plugins/chat/contract.ts` | [174L] Define o contrato cliente de sessão ISession (L68-167), ecos otimistas de submissão (BeginSubmissionInput L32-46), faces de projeção (ProjectionsFace L57-65) e paginação de histórico. |
+| `packages/api/session-controller/src/client/contract/sessions.ts` | codigo | `apps/p2/plugins/sessions/contract.ts` | [187L] Define o contrato ctx.sessions (ISessions L67-187) com retenção por referência e facets (SessionReference L25-33, SessionRetainOptions L36-50), busca, fork e escopos. |
+| `packages/api/session-controller/src/client/contract/snapshot.ts` | codigo | `apps/p2/plugins/status/contract.ts` | [94L] Define o snapshot imutável de ciclo de vida da sessão cliente (SessionSnapshot L69-94) e ecos locais pendentes de admissão durável (PendingSubmission L46-58). |
+| `packages/api/session-controller/src/client/index.ts` | codigo | `apps/p2/src/hosts/web/main.tsx` | [158L] Plugin Cordis cliente (apply L121-158) que provê ctx.sessions, assina eventos api-session/\*, inicia SessionControlStream e resolve contextos agent no typert (L150-156). |
+| `packages/api/session-controller/src/client/ordered-baseline.ts` | codigo | `apps/p2/` | [43L] Mescla um baseline autoritativo preservando a ordem já estabelecida no cliente e inserindo novos itens antes do próximo conhecido (mergeOrderedBaseline L11-43). |
+| `packages/api/session-controller/src/client/scope.ts` | codigo | `apps/p2/src/runtime/refs.ts` | [76L] Cria e consulta fibers Cordis por geração de sessão cliente com filtro de despacho por identidade (createScope L44-58, scopeOf L65-67, scopeIdentityOf L74-76). |
+| `packages/api/session-controller/src/client/session-wire-event.ts` | codigo | `apps/p2/plugins/chat/contract.ts` | [46L] Valida manualmente o envelope JSON e metadados de superfície de eventos de sessão recebidos na camada cliente (assertSessionWireEvent L14-46). |
+| `packages/api/session-controller/src/client/sessions/assistant-stream.ts` | codigo | `apps/p2/src/web/transcript.ts` | [229L] Dobra frames transitórios de streaming do assistente (start/chunk/end) e os reconcilia com eventos duráveis no cliente (ClientAssistantStream L44-221). |
+| `packages/api/session-controller/src/client/sessions/buffered-pages.ts` | codigo | `apps/p2/src/web/history.ts` | [41L] Calcula o corte alinhado a turnos da última página em memória ao liberar páginas antigas da janela (tailPageStart L17-32, isDurableEntry L39-41). |
+| `packages/api/session-controller/src/client/sessions/directories.ts` | codigo | `apps/p2/plugins/sessions/contract.ts` | [41L] Seleciona o diretório de trabalho corrente da sessão via projeção workingDirectory ou fallback do header (selectSessionDirectory L26-30, sessionDirectory L38-41). |
+| `packages/api/session-controller/src/client/sessions/facets.ts` | codigo | `apps/p2/src/runtime/refs.ts` | [77L] Contabiliza contadores imutáveis de retenção por origem, facets declarados e conexões de eventos por geração (shiftRetention L40-55, shiftFacetCounts L63-77). |
+| `packages/api/session-controller/src/client/sessions/history-records.ts` | codigo | `apps/p2/src/web/history.ts` | [49L] Adapta registros wire para entradas da janela cliente sem alocação e extrai cursores de sequência (historyEntries L13-19, historyRecordFirstSeq L38-40). |
+| `packages/api/session-controller/src/client/sessions/lineage.ts` | codigo | `apps/p2/plugins/sessions/sidebar/model.ts` | [96L] Achata a hierarquia pai/subagente de resumos de sessão calculando profundidade de indentação e tratando ciclos (flattenLineage L54-96). |
+| `packages/api/session-controller/src/client/sessions/manager.ts` | codigo | `apps/p2/plugins/sessions/sidebar/model.ts` | [857L] Gerencia instâncias residentes de Session, replay de mutações de lista em voo, stores de projeção e eventos api-session/\* (SessionManager L90-801, applyMutation L804-852). |
+| `packages/api/session-controller/src/client/sessions/notifier.ts` | codigo | `apps/p2/` | [97L] Agrupa notificações de snapshots para useSyncExternalStore via microtask ou requestAnimationFrame com reconstrução sob demanda (Notifier L8-97). |
+| `packages/api/session-controller/src/client/sessions/projection-store.ts` | codigo | `apps/p2/src/web/history.ts` | [244L] Armazena projeções por chave no cliente mesclando baselines/frames sequenciados (maior seq vence) e hints em cache (ProjectionValueStore L92-244). |
+| `packages/api/session-controller/src/client/sessions/remotes.ts` | codigo | `apps/p2/plugins/chat/contract.ts` | [44L] Declara as interfaces estreitas dos namespaces RPC commands, session e subagents consumidas pela camada cliente (SessionRemotes L39-44). |
+| `packages/api/session-controller/src/client/sessions/service.ts` | codigo | `apps/p2/src/runtime/refs.ts` | [749L] Implementa ISessions com contagem de referências por geração, escopos Cordis e título incremental de fork (ClientSessions L256-749, ClientSessionReference L205-253). |
+| `packages/api/session-controller/src/client/sessions/session.ts` | codigo | `apps/p2/src/web/history.ts` | [1101L] Controla a janela de eventos da sessão cliente, paginação/saltos (loadOlder L434-439, loadThrough L519-582), buffer antigo e liquidação otimista de prompts (Session L106-1080). |
+| `packages/api/session-controller/src/client/time-zone.ts` | codigo | `apps/p2/` | [14L] Obtém o fuso horário IANA atual do navegador via Intl.DateTimeFormat para envio no prompt (resolvedClientTimeZone L8-14). |
+| `packages/api/session-controller/src/client/transport.ts` | codigo | `apps/p2/src/web/history.ts` | [288L] Adapta streams snapshot/journal do Gateway para controle e eventos de sessão com verificação de sequência e buffer de páginas antigas (createSessionControlStream L118-137, SessionEventStream L151-288). |
+| `packages/api/session-controller/src/commands.ts` | codigo | `apps/p2/plugins/chat/worker.ts` | [604L] Executa comandos de sessão no servidor (SessionCommandController L88-583): create, selectModel, rename, fork por prefixo, prompt com idempotência/anexos, updateQueue e cancel. |
+| `packages/api/session-controller/src/continuation.ts` | codigo | `apps/p2/` | [58L] Define projeção que calcula elegibilidade de retomada via prompt vazio após falhas transitórias em turn/end (continuationProjectionDefinition L26-58). |
+| `packages/api/session-controller/src/control.ts` | codigo | `apps/p2/plugins/status/server.ts` | [121L] Mantém fila e stream de controle host-wide emitindo baseline inicial e frames incrementais de mudanças de projeções (SessionControlController L17-81, ControlQueue L83-121). |
+| `packages/api/session-controller/src/file-references.ts` | codigo | `apps/p2/plugins/file-index/worker.ts` | [42L] Serviço Remote fileReferences que expõe busca determinística de arquivos e diretórios com escopo de Agent para referências @ (SessionFileReferences L17-40). |
+| `packages/api/session-controller/src/history.ts` | codigo | `apps/p2/plugins/chat/worker.ts` | [189L] Valida endereços/janelas de histórico e realiza paginação reversa alinhada a mensagens e turnos no log da sessão (validateAddress L66-105, paginate L132-167). |
+| `packages/api/session-controller/src/history/assistant-stream.ts` | codigo | `apps/p2/plugins/chat/worker.ts` | [102L] Mantém acumuladores de streaming por sessão para baseline de reconexão e captura deltas agent/assistant-stream por assinatura (SessionAssistantStreamsListener L12-42, AssistantStreamListener L55-102). |
+| `packages/api/session-controller/src/history/controller.ts` | codigo | `apps/p2/plugins/chat/worker.ts` | [256L] Controlador passivo de leituras frias/vivas de histórico, projeções e saída do assistente sem ativar agentes (HistoryController L22-195, usingObservation L166-194). |
+| `packages/api/session-controller/src/history/listener.ts` | codigo | `apps/p2/src/runtime/commits.ts` | [302L] Converte eventos Cordis de sessão e projeções em iteradores assíncronos contínuos com fila por conexão e checagem de seq (EventListener L18-99, ProjectionListener L132-174, ListenerBuffer L177-302). |
+| `packages/api/session-controller/src/index.ts` | codigo | `apps/p2/plugins/sessions/server.ts` | [625L] Serviço TypertRemoteService principal (SessionController L109-623) agregando comandos, histórico, estado, follow/control e abertura nativa de arquivos em ctx.remote.session. |
+| `packages/api/session-controller/src/list.ts` | codigo | `apps/p2/plugins/sessions/server.ts` | [348L] Gera resumos de sessões vivas e frias com fatiamento cooperativo por tempo e pagina busca textual via sessionQuery (ApiSessionList L55-298). |
+| `packages/api/session-controller/src/media-references.ts` | codigo | `apps/p2/plugins/workspace/server.ts` | [84L] Registra a rota HTTP GET/HEAD /api/file com sandbox CSP, redirecionamento imutável por versão e limite de bytes (serveFile L26-67, SessionMediaReferences L73-84). |
+| `packages/api/session-controller/src/remote-events.ts` | codigo | `apps/p2/plugins/sessions/contract.ts` | [14L] Declara os cinco eventos api-session/\* via declaration merging em TypertRemoteEventSelection (SessionControllerRemoteEvent L2-7). |
+| `packages/api/session-controller/src/session-resource.ts` | codigo | `apps/p2/src/runtime/principals.ts` | [38L] Extrai o sessionId de argumentos wire ou SessionAddress para autorização por recurso no typert (resolveSessionResource L22-38). |
+| `packages/api/session-controller/src/skill-catalog.ts` | codigo | `apps/p2/plugins/prompt/worker.ts` | [108L] Serviço Remote skills que lista skills invocáveis pelo usuário para sessões vivas ou frias sem ativar o agente (SessionSkillCatalog L20-106). |
+| `packages/api/session-controller/src/state/controller.ts` | codigo | `apps/p2/plugins/status/worker.ts` | [221L] Controlador passivo de estado de execução, fila e espera por quiescência/aprovação com saída limitada do assistente (StateController L22-173, wait L57-123). |
+| `packages/api/session-controller/src/state/listener.ts` | codigo | `apps/p2/plugins/status/worker.ts` | [116L] Coalesce eventos Cordis de sessão e agente em revisões locais para reamostragem periódica de estado passivo (StateListener L11-110). |
+| `packages/api/session-controller/src/types.ts` | codigo | `apps/p2/plugins/sessions/contract.ts` | [712L] Define contratos wire RPC/stream, códigos RemoteError, SessionSummary, SessionFollowFrame, SessionControlFrame, SessionState e eventos api-session/\* (types.ts L1-712). |
+| `packages/api/session-controller/src/web/controller.ts` | codigo | `apps/p2/src/web/history.ts` | [78L] Classe WebController (L13-L78) cujo follow (L32-L78) agrega snapshot inicial, ListenerBuffer, EventListener, SessionAssistantStreamsListener e promoção em background. |
+| `packages/api/session-controller/tests/agent.host.spec.ts` | teste | `apps/p2/src/hosts/session-workers.ts` | [266L] Testes host de ApiSessionAgentController, resolução de Agent e SessionAlreadyOwnedError. |
+| `packages/api/session-controller/tests/archived-session-gate.host.spec.ts` | teste | `apps/p2/plugins/sessions/server.ts` | [125L] Testes host do gate agent/pre-step bloqueando sessões e subagentes arquivados. |
+| `packages/api/session-controller/tests/assistant-stream.client.spec.ts` | teste | `apps/p2/src/web/history.ts` | [246L] Testes cliente de ClientAssistantStream sobre baselines, chunks transitórios e rebaseline. |
+| `packages/api/session-controller/tests/assistant-stream.host.spec.ts` | teste | `apps/p2/plugins/chat/worker.ts` | [57L] Testes host de SessionAssistantStreamAccumulator e cache de baseline ativo. |
+| `packages/api/session-controller/tests/client-apply.client.spec.ts` | teste | `apps/p2/src/runtime/refs.ts` | [201L] Testes cliente de boot, $events, stream session/control e escopos Typert. |
+| `packages/api/session-controller/tests/client-contract.client.spec.ts` | teste | `apps/p2/plugins/chat/contract.ts` | [186L] Testes de contratos cliente, SessionSeq e MutableSessionEventSource. |
+| `packages/api/session-controller/tests/commands-create-fork.host.spec.ts` | teste | `apps/p2/plugins/sessions/server.ts` | [298L] Testes host de falhas em create, fork e anexação a workspaces. |
+| `packages/api/session-controller/tests/commands-queue-attachment.host.spec.ts` | teste | `apps/p2/plugins/chat/worker.ts` | [393L] Testes host de updateQueue, cancel e leitura direta de anexos. |
+| `packages/api/session-controller/tests/commands-upload-file.host.spec.ts` | teste | `apps/p2/plugins/files/worker.ts` | [778L] Testes host de FileUploads, recibos por sessão e deduplicação por rpcId. |
+| `packages/api/session-controller/tests/continuation.host.spec.ts` | teste | `apps/p2/` | [163L] Testes host da projeção conversationContinuation para retomada manual após erros. |
+| `packages/api/session-controller/tests/control-queue.host.spec.ts` | teste | `apps/p2/plugins/chat/worker.ts` | [215L] Testes host da projeção inbox no stream session/control. |
+| `packages/api/session-controller/tests/controller.host.spec.ts` | teste | `apps/p2/plugins/sessions/server.ts` | [306L] Testes host da fachada SessionController, promoção em background e ciclo de vida. |
+| `packages/api/session-controller/tests/empty-prompt.host.spec.ts` | teste | `apps/p2/` | [124L] Testes host de prompts vazios de retry e deduplicação no AgentLoop. |
+| `packages/api/session-controller/tests/event-script.client.ts` | teste | `apps/p2/` | [195L] Helper de fixture construindo eventos e páginas de histórico para testes. |
+| `packages/api/session-controller/tests/file-references.host.spec.ts` | teste | `apps/p2/plugins/file-index/worker.ts` | [20L] Teste host de delegação de SessionFileReferences para ctx.fileReferences.list. |
+| `packages/api/session-controller/tests/fork-source.host.spec.ts` | teste | `apps/p2/plugins/sessions/worker.ts` | [180L] Testes host de durabilidade do pai, cortes e cleanup em fork. |
+| `packages/api/session-controller/tests/history-controller.host.spec.ts` | teste | `apps/p2/plugins/chat/worker.ts` | [175L] Testes host de leituras passivas, assistantOutput, paginação e web.follow. |
+| `packages/api/session-controller/tests/history-records.client.spec.ts` | teste | `apps/p2/src/web/history.ts` | [95L] Testes cliente de projeção e cursores em historyEntries v2. |
+| `packages/api/session-controller/tests/image-read.perf.config.ts` | teste | `apps/p2/` | [16L] Config tsdown para compilar o benchmark image-read.perf. |
+| `packages/api/session-controller/tests/image-read.perf.ts` | teste | `apps/p2/plugins/chat/server.ts` | [337L] Benchmark de leitura direta de imagens históricas sem varredura de log. |
+| `packages/api/session-controller/tests/inbox-projection.client.spec.ts` | teste | `apps/p2/plugins/chat/worker.ts` | [172L] Testes cliente de ingestão de projeção inbox e envio de updateQueue. |
+| `packages/api/session-controller/tests/lineage.client.spec.ts` | teste | `apps/p2/plugins/subagents/worker.ts` | [71L] Testes cliente de flattenLineage, órfãos e proteção contra ciclos. |
+| `packages/api/session-controller/tests/list-scheduling.host.spec.ts` | teste | `apps/p2/plugins/sessions/server.ts` | [350L] Testes host de fatias de trabalho e cancelamento em ApiSessionList. |
+| `packages/api/session-controller/tests/listeners.host.spec.ts` | teste | `apps/p2/src/runtime/refs.ts` | [267L] Testes host de ListenerBuffer, EventListener, ProjectionListener e AssistantStreamListener. |
+| `packages/api/session-controller/tests/manager.client.spec.ts` | teste | `apps/p2/plugins/sessions/web.tsx` | [1631L] Testes cliente de SessionManager, lista, catálogos de subagentes e reconexão. |
+| `packages/api/session-controller/tests/media-references.host.spec.ts` | teste | `apps/p2/plugins/workspace/server.ts` | [256L] Testes host da rota /api/file com versão, limites e cabeçalhos seguros. |
+| `packages/api/session-controller/tests/notifier.client.spec.ts` | teste | `apps/p2/` | [130L] Testes cliente de Notifier com batching por microtask e animation frame. |
+| `packages/api/session-controller/tests/projection-discovery.host.spec.ts` | teste | `apps/p2/plugins/sessions/server.ts` | [426L] Testes host de leitura de projeções frias, cache e migração adiada. |
+| `packages/api/session-controller/tests/projection-store.client.spec.ts` | teste | `apps/p2/src/runtime/refs.ts` | [373L] Testes cliente de ProjectionValueStore, regra higher-seq-wins e valores em cache. |
+| `packages/api/session-controller/tests/reference-ownership.client.spec.ts` | teste | `apps/p2/src/runtime/refs.ts` | [409L] Testes cliente de retenção de referências por fonte, facets e conexão. |
+| `packages/api/session-controller/tests/remote-access.host.spec.ts` | teste | `apps/p2/src/runtime/principals.ts` | [311L] Testes host de autorização RBAC per-session, filtros e principal em prompts. |
+| `packages/api/session-controller/tests/remote/bench.client.ts` | teste | `apps/p2/` | [28L] Helper de teste instanciando Session sobre TestClient e RemoteMock. |
+| `packages/api/session-controller/tests/remote/history.client.ts` | teste | `apps/p2/` | [48L] Builders puros de snapshots e páginas de histórico para mocks cliente. |
+| `packages/api/session-controller/tests/remote/session.client.ts` | teste | `apps/p2/` | [156L] Tabela RemoteMock sessionWorld e scripts de stream para testes cliente. |
+| `packages/api/session-controller/tests/scope.client.spec.ts` | teste | `apps/p2/src/runtime/chord.ts` | [101L] Testes cliente de createScope e roteamento filtrado de eventos Cordis. |
+| `packages/api/session-controller/tests/session-cold.host.spec.ts` | teste | `apps/p2/plugins/sessions/server.ts` | [1058L] Testes de listagem fria, cerca de subagentes e prompts |
+| `packages/api/session-controller/tests/session-fork.host.spec.ts` | teste | `apps/p2/plugins/sessions/worker.ts` | [703L] Testes de fork de sessões frias/vivas, fronteiras e modelo |
+| `packages/api/session-controller/tests/session-history-journal.host.spec.ts` | teste | `apps/p2/plugins/chat/worker.ts` | [1008L] Testes de journal bruto, paginação por turnos e stream |
+| `packages/api/session-controller/tests/session-list-blank.host.spec.ts` | teste | `apps/p2/plugins/sessions/catalog.ts` | [203L] Testes do estado blank em eventos avulsos e retomadas |
+| `packages/api/session-controller/tests/session-models.host.spec.ts` | teste | `apps/p2/plugins/models/server.ts` | [935L] Testes de catálogo, seleção de modelos e validação de imagens |
+| `packages/api/session-controller/tests/session-open-workspace-path.host.spec.ts` | teste | `apps/p2/` | [276L] Testes de abertura nativa e revelação de caminhos locais |
+| `packages/api/session-controller/tests/session-pending-submissions.client.spec.ts` | teste | `apps/p2/plugins/chat/outbox.ts` | [735L] Testes cliente de ecos otimistas e retirada por rAF |
+| `packages/api/session-controller/tests/session-presets.host.spec.ts` | teste | `apps/p2/plugins/sessions/server.ts` | [717L] Testes de presets, reuso concorrente e escopo de workspace |
+| `packages/api/session-controller/tests/session-projections.host.spec.ts` | teste | `apps/p2/plugins/status/server.ts` | [849L] Testes de projeções em cauda, cache e stream control |
+| `packages/api/session-controller/tests/session-remote-rejection.client.spec.ts` | teste | `apps/p2/src/runtime/chord.ts` | [50L] Testes de propagação de falhas de montagem da face Remote |
+| `packages/api/session-controller/tests/session-rename.host.spec.ts` | teste | `apps/p2/plugins/sessions/server.ts` | [126L] Testes de renomeação de sessão via serviço de títulos |
+| `packages/api/session-controller/tests/session-search.host.spec.ts` | teste | `apps/p2/plugins/search/server.ts` | [904L] Testes de busca FTS, paginação adaptativa e orçamento de chamadas |
+| `packages/api/session-controller/tests/session-skills.host.spec.ts` | teste | `apps/p2/plugins/prompt/worker.ts` | [265L] Testes do catálogo de skills por sessão fria e ativa |
+| `packages/api/session-controller/tests/session.client.spec.ts` | teste | `apps/p2/src/web/history.ts` | [1431L] Testes cliente do ciclo Session, paginação, resync e subagentes |
+| `packages/api/session-controller/tests/sessions-service.client.spec.ts` | teste | `apps/p2/` | [1196L] Testes cliente de ClientSessions cobrindo projeções, busca, retenção, stream e fork. |
+| `packages/api/session-controller/tests/state-controller.host.spec.ts` | teste | `apps/p2/` | [480L] Testes de host para StateController, StateListener, polling e wait. |
+| `packages/api/session-controller/tests/subagent-access.host.spec.ts` | teste | `apps/p2/` | [129L] Testes de ACL por alvo para subagents/prompt e interruptByUser. |
+| `packages/api/session-controller/tests/subagent-catalog.host.spec.ts` | teste | `apps/p2/` | [243L] Testes de host para projeção subagentCatalog e stream de controle. |
+| `packages/api/session-controller/tests/summary-list.host.spec.ts` | teste | `apps/p2/` | [148L] Testes validando exclusão de projeções summary: false na listagem. |
+| `packages/api/session-controller/tests/summary-types.client.spec.ts` | teste | `apps/p2/` | [43L] Contrato em compile-time para chaves excluídas em SessionSummary. |
+| `packages/api/session-controller/tests/test-remote.ts` | teste | `apps/p2/` | [414L] Utilitário de teste expondo TestSessionRemote e adaptadores de persistência. |
+| `packages/api/session-controller/tests/time-zone.client.spec.ts` | teste | `apps/p2/` | [24L] Testes unitários para resolução de fuso horário em resolvedClientTimeZone. |
+| `packages/api/session-controller/tests/transport.client.spec.ts` | teste | `apps/p2/` | [726L] Testes cliente de SessionEventStream, validação wire, reparo e rebaseline. |
+| `packages/api/session-controller/tests/transport.host.spec.ts` | teste | `apps/p2/` | [865L] Testes de host para HistoryController, WebController.follow e paginação alinhada. |
+| `packages/api/session-controller/tsdown.config.ts` | codigo | `apps/p2/` | [7L] Configuração clientBundle (L3-7) gerando o bundle cliente com fase de host. |
+| `packages/api/settings-controller/src/credentials.ts` | codigo | `apps/p2/plugins/models/credentials.ts` | [157L] Implementa CredentialsController (L68-155) com describe em lote limitado a MAX\_DESCRIBE\_REFS (64), set e unset validados e projeção estrita via projectCredentialInfo (L45-52). |
+| `packages/api/settings-controller/src/index.ts` | codigo | `apps/p2/plugins/settings/server.ts` | [270L] Implementa SettingsController (L76-227) com leitura/escrita redatada (describe, update, replace, mutate), detecção settings/conflict em settingsConflictOf (L240-247) e abertura nativa via openSettingsDocument (L166-185). |
+| `packages/api/settings-controller/src/types.ts` | codigo | `apps/p2/plugins/settings/contract.ts` | [34L] Estende RemoteErrorDetailsMap (L10-29) para erros de settings e credential/rejected e define SettingsDocumentOpenValue (L32-34). |
+| `packages/api/settings-controller/tests/credentials-controller.host.spec.ts` | teste | `apps/p2/` | [139L] Testes de host para CredentialsController, lotes e redação de segredos. |
+| `packages/api/settings-controller/tests/settings-controller.host.spec.ts` | teste | `apps/p2/` | [106L] Testes de host para SettingsController, conflitos e abertura de documento. |
+| `packages/api/terminal-controller/src/agent.ts` | codigo | `apps/p2/plugins/terminals/tool.ts` | [139L] Define AgentTerminalError (L11-20), o contrato AgentTerminal (L45-103) e AgentTerminalHandle (L106-139) exigindo controle do agente em close (L135-138). |
+| `packages/api/terminal-controller/src/client/bindings.ts` | codigo | `apps/p2/src/web/session-panels.ts` | [63L] Mantém TerminalBindings (L8-63) persistindo o vínculo contentId para WebTerminalId por sessão em localStorage (dsh.terminal.binding.v1.). |
+| `packages/api/terminal-controller/src/client/close-requests.ts` | codigo | `apps/p2/` | [73L] Mantém TerminalCloseRequests (L15-65) persistindo intenções pendentes de fechamento em localStorage (dsh.terminal.close.v1.) para retentativa após reload. |
+| `packages/api/terminal-controller/src/client/index.ts` | codigo | `apps/p2/plugins/terminals/Terminal.tsx` | [323L] Implementa o serviço ClientTerminals (L42-312) coordenando TerminalView, TerminalInventory, TerminalWindowHold, TerminalRosters, TerminalBindings e retentativas em closeFailures. |
+| `packages/api/terminal-controller/src/client/inventory.ts` | codigo | `apps/p2/plugins/terminals/Terminal.tsx` | [120L] Implementa TerminalInventory (L18-120) unificando listagens em voo e reconciliando mutações otimistas (update, remove, reconcile) sobre o cache da sessão. |
+| `packages/api/terminal-controller/src/client/model.ts` | codigo | `apps/p2/plugins/terminals/Terminal.tsx` | [417L] Implementa TerminalView (L69-412) controlando ciclo de vida, stream attach, janelas de entrada em send/flushInput (L254-281) e contrapressão de renderização via acknowledge (L218-222). |
+| `packages/api/terminal-controller/src/client/retention.ts` | codigo | `apps/p2/plugins/terminals/service.ts` | [76L] Implementa TerminalWindowHold (L9-76) mantendo stream reconectante remote.retain para segurar o terminal no host enquanto a aba existir. |
+| `packages/api/terminal-controller/src/client/roster.ts` | codigo | `apps/p2/plugins/terminals/service.ts` | [133L] Implementa TerminalRosters (L22-133) multiplexando um único stream remote.watch por sessão entre observadores com reabertura em resume (L69-73). |
+| `packages/api/terminal-controller/src/client/shell-preference.ts` | codigo | `apps/p2/` | [20L] Exporta preferredShell (L8-12) e rememberShell (L17-20) persistindo a escolha de shell do usuário no navegador em localStorage. |
+| `packages/api/terminal-controller/src/index.ts` | codigo | `apps/p2/plugins/terminals/server.ts` | [572L] Implementa TerminalController (L108-569) gerenciando PTYs por OwnedSession, limites maxTerminals/maxAgentTerminals, agentLaunch com sandbox.confine e HISTFILE (L448-490), streams e descarte. |
+| `packages/api/terminal-controller/src/retention.ts` | codigo | `apps/p2/plugins/terminals/main.ts` | [132L] Implementa TerminalRetention (L14-132) rastreando holders via retain (L43-62), sondando inspect por inatividade em observe (L113-131) e retentando fechamentos falhos. |
+| `packages/api/terminal-controller/src/screen.ts` | codigo | `apps/p2/plugins/terminals/main.ts` | [97L] Projeta buffers do @xterm/headless via lastContentRow (L10-15), cursorLineStart (L22-26), renderLines (L35-49) e paginação UTF-8 por pageLines (L57-77) e tailWithin (L86-97). |
+| `packages/api/terminal-controller/src/shells.ts` | codigo | `apps/p2/` | [77L] Exporta resolveShell (L11-21), findShell (L34-37) e discoverShells (L56-77) resolvendo e deduplicando shells interativos via SubprocessRuntime. |
+| `packages/api/terminal-controller/src/stream.ts` | codigo | `apps/p2/plugins/terminals/main.ts` | [87L] Implementa TerminalFollower (L6-87) com fila Deque limitada por maxBytes (L24-34) que encerra com erro consumidores lentos em push. |
+| `packages/api/terminal-controller/src/terminal.ts` | codigo | `apps/p2/plugins/terminals/main.ts` | [396L] Implementa BrowserTerminal (L21-396) acoplando PTY, @xterm/headless com SerializeAddon, fila serial enqueue (L363-367), tomada de controle em consumeInput (L139-142) e readScreen/markScreen. |
+| `packages/api/terminal-controller/src/types.ts` | codigo | `apps/p2/plugins/terminals/protocol.ts` | [132L] Declara erros de terminal em RemoteErrorDetailsMap (L6-14) e tipos de protocolo WebTerminalInfo, TerminalScreenPage, TerminalInput e TerminalFrame (L17-132). |
+| `packages/api/terminal-controller/tests/bindings.client.spec.ts` | teste | `apps/p2/` | [55L] Testes jsdom para isolamento e resiliência de TerminalBindings. |
+| `packages/api/terminal-controller/tests/controller.spec.ts` | teste | `apps/p2/plugins/terminals/server.ts` | [1036L] Testes de criação, retenção, limpeza e terminais de agente. |
+| `packages/api/terminal-controller/tests/input.ts` | teste | `apps/p2/` | [16L] Helper de teste inputChannel para simular uplink cancelável. |
+| `packages/api/terminal-controller/tests/inventory.client.spec.ts` | teste | `apps/p2/plugins/terminals/Terminal.tsx` | [142L] Testes de TerminalInventory sobre cache compartilhado e reconexões. |
+| `packages/api/terminal-controller/tests/model.client.spec.ts` | teste | `apps/p2/plugins/terminals/Terminal.tsx` | [588L] Testes de TerminalView sobre buffer UTF-8 e reconexões. |
+| `packages/api/terminal-controller/tests/recovery.client.spec.ts` | teste | `apps/p2/src/web/session-panels.ts` | [945L] Testes de recuperação de abas, bindings e close-requests. |
+| `packages/api/terminal-controller/tests/retention.client.spec.ts` | teste | `apps/p2/` | [64L] Testes de TerminalWindowHold sobre retenção de janela cliente. |
+| `packages/api/terminal-controller/tests/retention.spec.ts` | teste | `apps/p2/` | [195L] Testes de TerminalRetention sobre ociosidade monotônica e limpeza. |
+| `packages/api/terminal-controller/tests/roster.client.spec.ts` | teste | `apps/p2/plugins/terminals/Terminal.tsx` | [148L] Testes de TerminalRosters compartilhando stream watch por sessão. |
+| `packages/api/terminal-controller/tests/screen.spec.ts` | teste | `apps/p2/plugins/terminals/plain.ts` | [74L] Testes de renderLines, cursorLineStart e pageLines com xterm. |
+| `packages/api/terminal-controller/tests/stream.spec.ts` | teste | `apps/p2/plugins/terminals/protocol.ts` | [97L] Testes de TerminalFollower sobre limite em bytes e EOF. |
+| `packages/api/terminal-controller/tests/terminal.spec.ts` | teste | `apps/p2/plugins/terminals/main.ts` | [445L] Testes de BrowserTerminal cobrindo PTY, controle exclusivo e tela. |
+| `packages/api/terminal-controller/tsdown.config.ts` | codigo | `apps/p2/` | [7L] Configura build cliente via clientBundle (L3-L7) com hostPhase ativo. |
+| `packages/api/workspace-controller/src/client/index.ts` | codigo | `apps/p2/plugins/projects/contract.ts` | [129L] Exporta ClientWorkspaceModel, WorkspaceController e createWorkspaceStateStream (L79-L98), conectando via apply (L48-L61) o stream WorkspaceFollowFrame ao serviço workspaces. |
+| `packages/api/workspace-controller/src/client/model.ts` | codigo | `apps/p2/plugins/projects/contract.ts` | [467L] Implementa ClientWorkspaceModel (L62-L454) mantendo projeção imutável, ordem otimista com rollback, sequenciamento de pins/arquivos e tombstones de remoção. |
+| `packages/api/workspace-controller/src/client/service.ts` | codigo | `apps/p2/plugins/projects/contract.ts` | [191L] Expõe fachada reativa WorkspaceController (L119-L188) sobre IWorkspaces, convertendo falhas remotas em WorkspaceCreateError (L12-L19) e WorkspaceArchiveError (L26-L33). |
+| `packages/api/workspace-controller/src/commands.ts` | codigo | `apps/p2/plugins/projects/server.ts` | [253L] Implementa WorkspaceCommands (L35-L241) serializando create/rename/delete via enqueue (L236-L240) e mapeando erros de domínio do registry para RemoteError. |
+| `packages/api/workspace-controller/src/default-directory.ts` | codigo | `apps/p2/` | [78L] Resolve defaultWorkspaceDirectory (L37-L78) consultando a pasta Documents do SO via comandos nativos e validando caminhos em validateDocumentsDirectory (L21-L28). |
+| `packages/api/workspace-controller/src/default-workspace.ts` | codigo | `apps/p2/` | [30L] Define DEFAULT\_WORKSPACE\_DIRECTORY (L16) e workspaceDisplayTitle (L28-L30) para rotulagem localizada do workspace padrão. |
+| `packages/api/workspace-controller/src/directory-picker.ts` | codigo | `apps/p2/plugins/envs/server.ts` | [174L] Expõe DirectoryPickerController (L41-L120) com verbs pick, list e createDirectory validados por Zod e mapeados em browseFailure (L139-L149). |
+| `packages/api/workspace-controller/src/feed.ts` | codigo | `apps/p2/plugins/projects/server.ts` | [197L] Mantém WorkspaceFeed (L52-L149) observando domain/changed para emitir baseline e incrementos ordenados em filas WorkspaceFollower (L155-L197). |
+| `packages/api/workspace-controller/src/index.ts` | codigo | `apps/p2/plugins/projects/server.ts` | [268L] Serviço host WorkspaceController (L55-L261) expondo comandos, initializeDefault (L103-L112), stream follow (L205-L259) filtrado por acesso e DirectoryPickerController. |
+| `packages/api/workspace-controller/src/types.ts` | codigo | `apps/p2/plugins/projects/contract.ts` | [176L] Define WorkspaceView (L18-L30), WorkspaceBaseline (L153-L158), WorkspaceFollowFrame (L174-L176) e códigos de erro em RemoteErrorDetailsMap (L33-L61). |
+| `packages/api/workspace-controller/tests/default-directory.host.spec.ts` | teste | `apps/p2/` | [48L] Testes de resolução do diretório Documents por plataforma. |
+| `packages/api/workspace-controller/tests/directory-picker.host.spec.ts` | teste | `apps/p2/plugins/envs/server.ts` | [167L] Testes de DirectoryPickerController cobrindo pick, list e createDirectory. |
+| `packages/api/workspace-controller/tests/model.client.spec.ts` | teste | `apps/p2/plugins/projects/contract.ts` | [572L] Testes de ClientWorkspaceModel sobre ordenação otimista, pins e arquivamento. |
+| `packages/api/workspace-controller/tests/remote/workspace.client.ts` | teste | `apps/p2/` | [111L] Fixture mockada de endpoints e stream workspace/follow. |
+| `packages/api/workspace-controller/tests/transport.client.spec.ts` | teste | `apps/p2/plugins/projects/contract.ts` | [461L] Testes de transporte do WorkspaceController e createWorkspaceStateStream. |
+| `packages/api/workspace-controller/tests/workspace-controller.host.spec.ts` | teste | `apps/p2/plugins/projects/server.ts` | [614L] Testes host de WorkspaceController, permissões follow e first-use. |
+| `packages/api/workspace-controller/tsdown.config.ts` | codigo | `apps/p2/` | [7L] Configura build cliente via clientBundle (L3-L7) com hostPhase ativo. |
+| `packages/api/workspace-files/src/changes.ts` | codigo | `apps/p2/plugins/workspace/worker.ts` | [162L] Coordena WorkspaceChangeFeed (L17-L110) com watches ctx.fs.watch e eventos fs/observed enfileirados em ChangeFollower (L113-L162). |
+| `packages/api/workspace-files/src/client/change-feed.ts` | codigo | `apps/p2/plugins/workspace/contract.ts` | [293L] Multiplexa ChangeFeed (L224-L293) por sessão e caminho via SessionFeed (L100-L193), filtrando avisos em Follower (L27-L97) após stat. |
+| `packages/api/workspace-files/src/client/index.ts` | codigo | `apps/p2/plugins/workspace/web.tsx` | [35L] Plugin cliente apply (L23-L35) que registra o provedor file em ctx.resources e aguarda changes.settle() no teardown. |
+| `packages/api/workspace-files/src/client/provider.ts` | codigo | `apps/p2/plugins/workspace/Workspace.tsx` | [154L] Constrói createFileResourceProvider (L46-L112) para endereços file/session, resolvendo paths em resolve (L119-L128) e re-estatando apenas versões novas. |
+| `packages/api/workspace-files/src/client/remote.ts` | codigo | `apps/p2/plugins/workspace/contract.ts` | [50L] Define a interface estrutural WorkspaceFilesRemote (L42-L50) e SupervisedStream (L20-L26) para testabilidade desacoplada do cliente. |
+| `packages/api/workspace-files/src/client/types.ts` | codigo | `apps/p2/plugins/workspace/protocol.ts` | [50L] Aumenta ResourceProtocolMap (L11-L17), declara WorkspaceFileParams (L21-L24), WorkspaceFileNotice (L50) e erros cliente em RemoteErrorDetailsMap (L27-L41). |
+| `packages/api/workspace-files/src/index.ts` | codigo | `apps/p2/plugins/workspace/environment.ts` | [551L] Serviço host WorkspaceFiles (L215-L540) com lookup workspaceFileScopeOf (L81-L90) e métodos read/readBytes/stat/list/search/changes com recorte em cutPage (L145-L192). |
+| `packages/api/workspace-files/src/search.ts` | codigo | `apps/p2/plugins/file-index/worker.ts` | [124L] Executa searchWorkspace (L56-L124) com ripgrep empacotado, exclusões escapadas em exclusion (L39-L42), inferência de diretórios pais e limites. |
+| `packages/api/workspace-files/src/types.ts` | codigo | `apps/p2/plugins/workspace/protocol.ts` | [231L] Declara tipos wire de workspaceFiles como WorkspaceFileStat (L25-L38), WorkspaceFileText (L52-L65), WorkspaceFileSearchResult (L162-L176) e RemoteErrorDetailsMap (L207-L230). |
+| `packages/api/workspace-files/tests/apply.client.spec.ts` | teste | `apps/p2/plugins/workspace/web.tsx` | [65L] Testes do plugin cliente registrando provedor file em resources. |
+| `packages/api/workspace-files/tests/binary-rpc.spec.ts` | teste | `apps/p2/plugins/workspace/server.ts` | [101L] Testes RPC de readBytes com faixas binárias e cancelamento. |
+| `packages/api/workspace-files/tests/change-feed.client.spec.ts` | teste | `apps/p2/plugins/workspace/contract.ts` | [307L] Testes de ChangeFeed compartilhando streams de alterações por alvo. |
+| `packages/api/workspace-files/tests/changes.spec.ts` | teste | `apps/p2/` | [880L] Testa WorkspaceFiles.changes, ready, targetKey, watch-unsupported e descarte. |
+| `packages/api/workspace-files/tests/fake-remote.client.ts` | teste | `apps/p2/` | [245L] Fixture FakeRemote e Source simulando eventos remotos e descarte. |
+| `packages/api/workspace-files/tests/harness.ts` | teste | `apps/p2/` | [111L] Fixture openWorkspace montando LocalFileSystem, sandboxPolicy e WorkspaceFiles. |
+| `packages/api/workspace-files/tests/host-path.client.spec.ts` | teste | `apps/p2/` | [315L] Testa ChangeFeed com caminhos canônicos, reconexão e barreiras. |
+| `packages/api/workspace-files/tests/list.spec.ts` | teste | `apps/p2/` | [140L] Testa WorkspaceFiles.list com ordenação, symlinks, maxEntries e confinamento. |
+| `packages/api/workspace-files/tests/provider.client.spec.ts` | teste | `apps/p2/` | [437L] Testa URIs dsh-resource, deduplicação de versão e compartilhamento. |
+| `packages/api/workspace-files/tests/read-all.spec.ts` | teste | `apps/p2/` | [155L] Testa readBytes completo, limite maxFileBytes e resolução baseFile. |
+| `packages/api/workspace-files/tests/read-bytes.spec.ts` | teste | `apps/p2/` | [153L] Testa readBytes por janela, detecção de eof e erros. |
+| `packages/api/workspace-files/tests/read.spec.ts` | teste | `apps/p2/` | [274L] Testa WorkspaceFiles.read paginado, rejeição de symlinks e not-text. |
+| `packages/api/workspace-files/tests/scope.spec.ts` | teste | `apps/p2/` | [128L] Testa resolução de escopo via sandboxPolicy, cache e cwd. |
+| `packages/api/workspace-files/tests/search-harness.ts` | teste | `apps/p2/` | [18L] Fixture mountSearchSubprocess montando subprocesso isolado para busca rg. |
+| `packages/api/workspace-files/tests/search-rg.spec.ts` | teste | `apps/p2/` | [258L] Testa busca com rg real, globs literais, timeout e Config. |
+| `packages/api/workspace-files/tests/search.spec.ts` | teste | `apps/p2/` | [144L] Testa ordenação rasa, ocultos, excludedPaths e regras gitignore. |
+| `packages/api/workspace-files/tests/stat.spec.ts` | teste | `apps/p2/` | [79L] Testa WorkspaceFiles.stat, paridade de versão, abort e symlinks. |
+| `packages/api/workspace-files/tsdown.config.ts` | codigo | `apps/p2/` | [7L] Configura clientBundle via tsdown gerando lib/types/index.js com hostPhase true (L3-7). |

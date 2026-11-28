@@ -1,134 +1,134 @@
-# Inventario `dsh`: `packages-subagent`
+# Inventário `dsh`: `packages-subagent`
 
-Total: **128** arquivos (`codigo`: 44, `teste`: 84, `gerado`: 0; `sem equivalente`: 41).
+Total: **128** arquivos (37923 linhas; `codigo`: 44, `teste`: 84, `gerado`: 0; `sem equivalente`: 39).
 
-| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota |
+| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota (L + papel verificado) |
 |---|---|---|---|
-| `packages/subagent/subagent-acp/src/index.ts` | codigo | `sem equivalente` | subagente sobre ACP |
-| `packages/subagent/subagent-acp/src/run.ts` | codigo | `sem equivalente` | subagente sobre ACP |
-| `packages/subagent/subagent-acp/tests/fixtures/loader/driver.ts` | teste | `sem equivalente` | subagente sobre ACP |
-| `packages/subagent/subagent-acp/tests/fixtures/loader/mock-delegating-llm.ts` | teste | `sem equivalente` | subagente sobre ACP |
-| `packages/subagent/subagent-acp/tests/loader-composition.e2e.ts` | teste | `sem equivalente` | subagente sobre ACP |
-| `packages/subagent/subagent-acp/tests/mock-acp-server.ts` | teste | `sem equivalente` | subagente sobre ACP |
-| `packages/subagent/subagent-acp/tests/subagent-acp.e2e.ts` | teste | `sem equivalente` | subagente sobre ACP |
-| `packages/subagent/subagent-acp/tests/subagent-acp.spec.ts` | teste | `sem equivalente` | subagente sobre ACP |
-| `packages/subagent/subagent-claude-code/src/index.ts` | codigo | `sem equivalente` | backend externo Claude Code |
-| `packages/subagent/subagent-claude-code/src/process.ts` | codigo | `sem equivalente` | backend externo Claude Code |
-| `packages/subagent/subagent-claude-code/src/run.ts` | codigo | `sem equivalente` | backend externo Claude Code |
-| `packages/subagent/subagent-claude-code/tests/fixtures/loader/driver.ts` | teste | `sem equivalente` | backend externo Claude Code |
-| `packages/subagent/subagent-claude-code/tests/fixtures/loader/fixture.ts` | teste | `sem equivalente` | backend externo Claude Code |
-| `packages/subagent/subagent-claude-code/tests/loader-composition.e2e.ts` | teste | `sem equivalente` | backend externo Claude Code |
-| `packages/subagent/subagent-claude-code/tests/messages-fixture.ts` | teste | `sem equivalente` | backend externo Claude Code |
-| `packages/subagent/subagent-claude-code/tests/real-deepseek.e2e.ts` | teste | `sem equivalente` | backend externo Claude Code |
-| `packages/subagent/subagent-claude-code/tests/real-product.spec.ts` | teste | `sem equivalente` | backend externo Claude Code |
-| `packages/subagent/subagent-claude-code/tests/subagent-claude-code.spec.ts` | teste | `sem equivalente` | backend externo Claude Code |
-| `packages/subagent/subagent-codex/src/index.ts` | codigo | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/src/run.ts` | codigo | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/src/wire.ts` | codigo | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/tests/deepseek-responses-bridge.ts` | teste | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/tests/fixtures/loader/driver.ts` | teste | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/tests/fixtures/loader/fixture.ts` | teste | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/tests/loader-composition.e2e.ts` | teste | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/tests/real-deepseek.e2e.ts` | teste | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/tests/real-product-cleanup.spec.ts` | teste | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/tests/real-product-cleanup.ts` | teste | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/tests/real-product.spec.ts` | teste | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/tests/responses-fixture.ts` | teste | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-codex/tests/subagent-codex.spec.ts` | teste | `sem equivalente` | backend externo Codex |
-| `packages/subagent/subagent-dsh-sdk/src/index.ts` | codigo | `sem equivalente` | subagente via SDK |
-| `packages/subagent/subagent-dsh-sdk/src/run.ts` | codigo | `sem equivalente` | subagente via SDK |
-| `packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/child-mock-llm.ts` | teste | `sem equivalente` | subagente via SDK |
-| `packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/driver.ts` | teste | `sem equivalente` | subagente via SDK |
-| `packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/mock-delegating-llm.ts` | teste | `sem equivalente` | subagente via SDK |
-| `packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/nested-mock-llm.ts` | teste | `sem equivalente` | subagente via SDK |
-| `packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/scoped-tool-subagent.ts` | teste | `sem equivalente` | subagente via SDK |
-| `packages/subagent/subagent-dsh-sdk/tests/loader-composition.e2e.ts` | teste | `sem equivalente` | subagente via SDK |
-| `packages/subagent/subagent-dsh-sdk/tests/nested-delegation.e2e.ts` | teste | `sem equivalente` | subagente via SDK |
-| `packages/subagent/subagent-dsh-sdk/tests/subagent-dsh-sdk.spec.ts` | teste | `sem equivalente` | subagente via SDK |
-| `packages/subagent/subagent-fork-in-process/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | fork de sessao em subagente |
-| `packages/subagent/subagent-fork-in-process/tests/fork-source.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | fork de sessao em subagente |
-| `packages/subagent/subagent-fork-in-process/tests/multi-subagent.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | fork de sessao em subagente |
-| `packages/subagent/subagent-fork-in-process/tests/subagent-fork-in-process.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | fork de sessao em subagente |
-| `packages/subagent/subagent-spawn-in-process/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | spawn em processo vs filho OS no nycode |
-| `packages/subagent/subagent-spawn-in-process/tests/harness.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | spawn em processo vs filho OS no nycode |
-| `packages/subagent/subagent-spawn-in-process/tests/spawn-in-process.e2e.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | spawn em processo vs filho OS no nycode |
-| `packages/subagent/subagent-spawn-in-process/tests/subagent-spawn-in-process.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | spawn em processo vs filho OS no nycode |
-| `packages/subagent/subagent/src/activation.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/archive-admission.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/assistant-output.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/catalog.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/child-agent.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/client.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/continuation-messages.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/control-types.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/control.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/depth.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/descriptor.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/error.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/lifecycle.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/list-children.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/manager.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/names.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/out-of-process.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/projection-types.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/projection.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/structured.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/src/types.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/activation-policy.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/activation-presets.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/archive-admission.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/assistant-output.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/catalog.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/child-agent.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/continuation-inheritance.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/continuation-messages-adapter.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/continuation-messages.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/continuation-presets.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/continuation.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/control.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/external-activation-helpers.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/external-activation.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/external-lifecycle.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/factory-settlement.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/fixtures/activation-presets/plugins/preset-tool.js` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/list-children.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/local-activation.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/manager-internals.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/out-of-process.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/parent-result.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/parked-wait.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/persistence-helpers.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/run-settlement.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/schedule-tools.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/service.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/sibling-messages.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/structured.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/test-session-query.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/timing-projection.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/working-directory-fixture.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/subagent/tests/working-directory.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | registro e contrato de subagentes |
-| `packages/subagent/tool-subagent-control/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | send_message / wait_agent / list_agents / interrupt_agent |
-| `packages/subagent/tool-subagent-control/src/list-agents.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | send_message / wait_agent / list_agents / interrupt_agent |
-| `packages/subagent/tool-subagent-control/src/wait-agent.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | send_message / wait_agent / list_agents / interrupt_agent |
-| `packages/subagent/tool-subagent-control/tests/list-agents.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | send_message / wait_agent / list_agents / interrupt_agent |
-| `packages/subagent/tool-subagent-control/tests/park-parent.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | send_message / wait_agent / list_agents / interrupt_agent |
-| `packages/subagent/tool-subagent-control/tests/test-session-query.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | send_message / wait_agent / list_agents / interrupt_agent |
-| `packages/subagent/tool-subagent-control/tests/tool-subagent-control.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | send_message / wait_agent / list_agents / interrupt_agent |
-| `packages/subagent/tool-subagent-control/tests/wait-agent.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | send_message / wait_agent / list_agents / interrupt_agent |
-| `packages/subagent/tool-subagent/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/src/list-models.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/src/model-selection-settings.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/src/model-selection-state.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/src/model-selection.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/src/preset-selection.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/tests/depth-context.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/tests/harness.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/tests/list-models.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/tests/model-selection-settings.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/tests/model-selection.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/tests/preset-selection.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/tests/scripted-provider.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/tests/scripted-provider.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/tests/tool-subagent.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
-| `packages/subagent/tool-subagent/tsdown.config.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | tool subagent / subagent_fork |
+| `packages/subagent/subagent-acp/src/index.ts` | codigo | `sem equivalente` | [129L] Plugin Cordis registrando `AcpProvider`(`L80-121`) via`apply`(`L123-129`) com validação de`Config`(`L56-64`) e limites de encerramento. |
+| `packages/subagent/subagent-acp/src/run.ts` | codigo | `sem equivalente` | [618L] Executa sessão ACP em subprocesso via `@agentclientprotocol/sdk`(`startAcpRun`L336-618), mapeia`acpStopReason`(`L221-243`) e realiza teardown em 3 níveis (`disposeAcpChild` L193-213). |
+| `packages/subagent/subagent-acp/tests/fixtures/loader/driver.ts` | teste | `sem equivalente` | [27L] Driver headless executando um turno de delegação ACP. |
+| `packages/subagent/subagent-acp/tests/fixtures/loader/mock-delegating-llm.ts` | teste | `sem equivalente` | [46L] Adaptador LLM mock disparando chamada à tool subagent. |
+| `packages/subagent/subagent-acp/tests/loader-composition.e2e.ts` | teste | `sem equivalente` | [104L] Teste E2E sem chave validando cwd e diagnósticos ACP. |
+| `packages/subagent/subagent-acp/tests/mock-acp-server.ts` | teste | `sem equivalente` | [298L] Servidor agente ACP mock controlado por env vars para testes. |
+| `packages/subagent/subagent-acp/tests/subagent-acp.e2e.ts` | teste | `sem equivalente` | [126L] Teste E2E com DEEPSEEK\_API\_KEY dirigindo processo ACP real. |
+| `packages/subagent/subagent-acp/tests/subagent-acp.spec.ts` | teste | `sem equivalente` | [1588L] Suíte unitária/integração cobrindo ciclo ACP, permissões, cancelamento e teardown. |
+| `packages/subagent/subagent-claude-code/src/index.ts` | codigo | `sem equivalente` | [147L] Plugin Cordis registrando `ClaudeCodeProvider`(`L73-116`) via`apply`(`L123-146`) com modelo opcional,`permissionMode`e`disposeGraceMs`. |
+| `packages/subagent/subagent-claude-code/src/process.ts` | codigo | `sem equivalente` | [159L] Adapta `SubprocessHandle`para`SpawnedProcess`do Claude SDK via`ManagedClaudeCodeProcess`(`L67-159`),`claudeSpawnSpec`(`L46-61`) e`sdkEnvironmentOverlay`(`L30-38`). |
+| `packages/subagent/subagent-claude-code/src/run.ts` | codigo | `sem equivalente` | [587L] Gerencia query one-shot via `@anthropic-ai/claude-agent-sdk`(`startClaudeCodeRun`L385-587), validando`successfulResult`(`L206-226`),`consumeClaudeQuery`(`L236-261`) e`disposeClaudeCodeChild`(`L270-306`). |
+| `packages/subagent/subagent-claude-code/tests/fixtures/loader/driver.ts` | teste | `sem equivalente` | [83L] Driver inspecionando registro público de provedores e tools Claude Code. |
+| `packages/subagent/subagent-claude-code/tests/fixtures/loader/fixture.ts` | teste | `sem equivalente` | [7L] Reexporta adaptador fixture compartilhado de subagent-codex. |
+| `packages/subagent/subagent-claude-code/tests/loader-composition.e2e.ts` | teste | `sem equivalente` | [105L] Teste E2E verificando composição Loader sem iniciar CLI Claude. |
+| `packages/subagent/subagent-claude-code/tests/messages-fixture.ts` | teste | `sem equivalente` | [224L] Servidor SSE HTTP loopback simulando API Anthropic Messages. |
+| `packages/subagent/subagent-claude-code/tests/real-deepseek.e2e.ts` | teste | `sem equivalente` | [156L] Teste E2E com Claude CLI real apontando para api.deepseek.com. |
+| `packages/subagent/subagent-claude-code/tests/real-product.spec.ts` | teste | `sem equivalente` | [575L] Suíte com binário real do Claude Code contra fixture Messages. |
+| `packages/subagent/subagent-claude-code/tests/subagent-claude-code.spec.ts` | teste | `sem equivalente` | [1762L] Testes unitários cobrindo config, spawn, modos de permissão, erros e teardown. |
+| `packages/subagent/subagent-codex/src/index.ts` | codigo | `sem equivalente` | [130L] Plugin Cordis registrando `CodexProvider`(`L63-100`) via`apply`(`L107-130`) com validação de`Config`(`L52-59`) e`disposeGraceMs`. |
+| `packages/subagent/subagent-codex/src/run.ts` | codigo | `sem equivalente` | [436L] Inicia `@openai/codex app-server --stdio`via`codexAppServerArgv`(`L135-137`) e`startCodexRun`(`L225-436`), encaminhando stderr e executando`disposeCodexChild`(`L190-217`). |
+| `packages/subagent/subagent-codex/src/wire.ts` | codigo | `sem equivalente` | [711L] Implementa protocolo JSON-RPC do Codex app-server em `CodexAppServerWire`(`L193-711`) com handshake, threads efêmeros, seleção por fase e recusa automática. |
+| `packages/subagent/subagent-codex/tests/deepseek-responses-bridge.ts` | teste | `sem equivalente` | [181L] Ponte HTTP de teste traduzindo Responses SSE para DeepSeek Chat |
+| `packages/subagent/subagent-codex/tests/fixtures/loader/driver.ts` | teste | `sem equivalente` | [77L] Driver headless de smoke test da composição subagent-codex |
+| `packages/subagent/subagent-codex/tests/fixtures/loader/fixture.ts` | teste | `sem equivalente` | [22L] Adaptador LLM dummy que falha se modelo for chamado |
+| `packages/subagent/subagent-codex/tests/loader-composition.e2e.ts` | teste | `sem equivalente` | [90L] Teste E2E validando composição Cordis de subagent-codex sem binário |
+| `packages/subagent/subagent-codex/tests/real-deepseek.e2e.ts` | teste | `sem equivalente` | [146L] Teste E2E credenciado de Codex contra API oficial DeepSeek |
+| `packages/subagent/subagent-codex/tests/real-product-cleanup.spec.ts` | teste | `sem equivalente` | [157L] Testes unitários de cleanupRealProduct e agregação de falhas |
+| `packages/subagent/subagent-codex/tests/real-product-cleanup.ts` | teste | `sem equivalente` | [43L] Utilitário cleanupRealProduct para descarte seguro de contextos e fixtures |
+| `packages/subagent/subagent-codex/tests/real-product.spec.ts` | teste | `sem equivalente` | [533L] Testes de integração contra o binário real @openai/codex 0.153.4 |
+| `packages/subagent/subagent-codex/tests/responses-fixture.ts` | teste | `sem equivalente` | [328L] Servidor HTTP loopback SSE emulando API Responses para Codex |
+| `packages/subagent/subagent-codex/tests/subagent-codex.spec.ts` | teste | `sem equivalente` | [2333L] Suite unitária de CodexAppServerWire, startCodexRun, permissões e descarte |
+| `packages/subagent/subagent-dsh-sdk/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/index.ts` | [185L] Registra SdkSubagentProvider (L124-167) no plugin Cordis apply (L169-185) com validação de config e rotas. |
+| `packages/subagent/subagent-dsh-sdk/src/run.ts` | codigo | `packages/coding-agent/src/extensions/subagent/core/run.ts` | [376L] Executa filho dsh via DeepSeekHarness em startSdkRun (L231-376) com scrub de env, AssistantOutputFold e diagnósticos seguros. |
+| `packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/child-mock-llm.ts` | teste | `sem equivalente` | [76L] Adaptador mock filho ecoando rota LLM e cwd recebido |
+| `packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/driver.ts` | teste | `sem equivalente` | [27L] Driver de smoke test executando delegação SDK em perfil headless |
+| `packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/mock-delegating-llm.ts` | teste | `sem equivalente` | [92L] Adaptador mock pai emitindo chamadas scripted da tool subagent |
+| `packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/nested-mock-llm.ts` | teste | `sem equivalente` | [55L] Adaptador mock acionando subagent\_fork aninhado com barreiras de sincronização |
+| `packages/subagent/subagent-dsh-sdk/tests/fixtures/loader/scoped-tool-subagent.ts` | teste | `sem equivalente` | [31L] Fixture Cordis montando tool-subagent no escopo de cada agente |
+| `packages/subagent/subagent-dsh-sdk/tests/loader-composition.e2e.ts` | teste | `sem equivalente` | [201L] Testes E2E de roteamento dinâmico e diagnósticos via perfil completo |
+| `packages/subagent/subagent-dsh-sdk/tests/nested-delegation.e2e.ts` | teste | `sem equivalente` | [98L] Teste E2E verificando posse de fork aninhado em perfis sdk e acp |
+| `packages/subagent/subagent-dsh-sdk/tests/subagent-dsh-sdk.spec.ts` | teste | `sem equivalente` | [994L] Suite de integração sem chave de startSdkRun e sdkChildOutcome |
+| `packages/subagent/subagent-fork-in-process/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/core/child.ts` | [83L] Define completedTurnPrefix (L46-53) e ForkInProcessProvider (L60-79) para criar filhos em processo semeados até último turn/end. |
+| `packages/subagent/subagent-fork-in-process/tests/fork-source.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [138L] Testes de rollback, liberação de armazenamento e corte do prefixo ao vivo |
+| `packages/subagent/subagent-fork-in-process/tests/multi-subagent.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [97L] Teste de coexistência simultânea dos provedores spawn e fork |
+| `packages/subagent/subagent-fork-in-process/tests/subagent-fork-in-process.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [250L] Suite de ciclo de vida, structured output e isolamento pós-seed de fork |
+| `packages/subagent/subagent-spawn-in-process/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/core/run.ts` | [59L] Define SpawnInProcessProvider (L38-55) e apply (L57-59) registrando provedor de filhos frescos em processo no contexto Cordis. |
+| `packages/subagent/subagent-spawn-in-process/tests/harness.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [55L] Harness de teste real com bash e tool-subagent ligado ao spawn |
+| `packages/subagent/subagent-spawn-in-process/tests/spawn-in-process.e2e.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [46L] Teste E2E credenciado delegando escrita em disco a filho spawn |
+| `packages/subagent/subagent-spawn-in-process/tests/subagent-spawn-in-process.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [426L] Suite unitária de subagent-spawn-in-process, maxDepth, cancelamento e HMR |
+| `packages/subagent/subagent/src/activation.ts` | codigo | `packages/coding-agent/src/extensions/subagent/fleet/background.ts` | [189L] ActivationPool (L15-40), tipos locais/externos, captureLocalResult (L153-165), observeLocalFailure (L133-146) e fila ChildLock (L168-189) por childId. |
+| `packages/subagent/subagent/src/archive-admission.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [84L] installSubagentArchiveAdmission (L25-56) reportando descendentes ativos, cancelando no arquivamento e rejeitando steps sob ancestrais arquivados. |
+| `packages/subagent/subagent/src/assistant-output.ts` | codigo | `packages/coding-agent/src/extensions/subagent/render/render.ts` | [75L] AssistantOutputFold (L22-60) e finalAssistantOutput (L67-75) selecionando a última mensagem não vazia ou fallback do stream de texto. |
+| `packages/subagent/subagent/src/catalog.ts` | codigo | `packages/coding-agent/src/extensions/subagent/fleet/store.ts` | [194L] Projeção chunked subagentCatalogProjectionDefinition (L130-140) e emissores establishCatalogChild (L149-163) e establishExternalCatalogChild (L172-181). |
+| `packages/subagent/subagent/src/child-agent.ts` | codigo | `packages/coding-agent/src/extensions/subagent/core/child.ts` | [285L] Composição de filho local: resolveChildDepth (L49-59), resolveChildAgentOptions (L99-120), applyChildComposition (L193-209) e captura/injeção de políticas delegadas (L255-285). |
+| `packages/subagent/subagent/src/client.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [8L] Re-exportação client-safe de tipos de controle e projeção. |
+| `packages/subagent/subagent/src/continuation-messages.ts` | codigo | `packages/coding-agent/src/extensions/subagent/registry/registry-text.ts` | [176L] Construtores de mensagens modelo createAgentMessage (L64-76), withResultDeliveryGuidance (L83-96) e createSettlementMessage (L141-176) com omitClosingText. |
+| `packages/subagent/subagent/src/control-types.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [127L] Contratos client-safe SubagentPromptRequest, SubagentListEntry e aumentos RemoteErrorDetailsMap/Workspace. |
+| `packages/subagent/subagent/src/control.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [103L] Validação Zod validateControlRequest (L32-40) e mapeamento rejectPrompt (L52-99) de SubagentError/AttachmentError para RemoteError Typert. |
+| `packages/subagent/subagent/src/depth.ts` | codigo | `packages/coding-agent/src/extensions/subagent/nesting/index.ts` | [52L] Cálculo monotônico de profundidade delegationDepthOf (L30-38) e validador assertSubagentMaxDepth (L44-52). |
+| `packages/subagent/subagent/src/descriptor.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [269L] Descritor durável versionado subagent/descriptor (v3) com snapshotSubagentDescriptor (L230-249) e foldSubagentDescriptor (L263-269). |
+| `packages/subagent/subagent/src/error.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [99L] SubagentErrorCode (L13-83) e SubagentError (L86-99) tipados sobre HarnessError. |
+| `packages/subagent/subagent/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/index.ts` | [620L] Serviço Cordis/Typert SubagentRuntime (L197-619) coordenando registro de provedores, startActivation, resolução de nomes, mensagens, interrupção e RPCs @Remote. |
+| `packages/subagent/subagent/src/lifecycle.ts` | codigo | `packages/coding-agent/src/extensions/_shared/events/subagent-events.ts` | [116L] Emissor isolado createLifecycleEmitter (L40-63) por raiz de árvore e cálculo autoritativo epochStopReason (L81-107). |
+| `packages/subagent/subagent/src/list-children.ts` | codigo | `packages/coding-agent/src/extensions/subagent/fleet/source.ts` | [168L] Leitura de catálogos listChildren (L35-58), travessia pré-ordem listDescendants (L68-133) e resolução resolveAgentPath (L144-162). |
+| `packages/subagent/subagent/src/manager.ts` | codigo | `packages/coding-agent/src/extensions/subagent/core/modes.ts` | [1385L] SubagentManager (L139-1383) gerenciando materialização local/externa, cold resume de alvo isolado (restoreTarget L1231-1288), drenagem e liquidação natural. |
+| `packages/subagent/subagent/src/names.ts` | codigo | `packages/coding-agent/src/extensions/subagent/team/route.ts` | [113L] Regras de nomes isAgentName (L23-25), endereços hierárquicos agentAddress (L44-47) e reserva síncrona SiblingNameReservations (L67-113). |
+| `packages/subagent/subagent/src/out-of-process.ts` | codigo | `packages/coding-agent/src/extensions/subagent/core/run.ts` | [219L] Helpers out-of-process: NO\_START\_CAPABILITIES (L57-62), assertUsableCwd com X\_OK (L106-114), settleRunResult (L153-180) e subprocessRunHandle (L206-219). |
+| `packages/subagent/subagent/src/projection-types.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [109L] Tipos puros de projeção SubagentCatalogEntry, SubagentTimingProjection e SubagentIdentityProjection. |
+| `packages/subagent/subagent/src/projection.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [184L] Projeções de sessão subagentTimingProjectionDefinition (L61-108) e subagentIdentityProjectionDefinition (L171-184). |
+| `packages/subagent/subagent/src/structured.ts` | codigo | `packages/coding-agent/examples/extensions/structured-output.ts` | [158L] attachStructuredRuntime (L58-158) registrando ferramenta structured\_output, commit em duas fases via tools/result e guarda monotônica pós-captura. |
+| `packages/subagent/subagent/src/types.ts` | codigo | `packages/coding-agent/src/extensions/subagent/core/types.ts` | [373L] Contratos SubagentProvider (L330-373), SubagentActivationSpec (L37-54), SubagentResult (L269-295) e SubagentRun (L304-320). |
+| `packages/subagent/subagent/tests/activation-policy.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [324L] Testes de herança de sandbox, aprovação e preset em criação local. |
+| `packages/subagent/subagent/tests/activation-presets.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [162L] Testes de composição de presets herdados e selecionados em ativação. |
+| `packages/subagent/subagent/tests/archive-admission.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [289L] Testes de atividade, parada e bloqueio sob ancestrais arquivados. |
+| `packages/subagent/subagent/tests/assistant-output.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [96L] Testes de seleção de saída final AssistantOutputFold e fallback de stream. |
+| `packages/subagent/subagent/tests/catalog.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [308L] Testes de projeção, chunk rollover, nomes e checkpoint do catálogo. |
+| `packages/subagent/subagent/tests/child-agent.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [108L] Testes unitários de resolveChildAgentOptions e limites de profundidade. |
+| `packages/subagent/subagent/tests/continuation-inheritance.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [312L] Testes de persistência e replay de política delegada em cold resume. |
+| `packages/subagent/subagent/tests/continuation-messages-adapter.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [122L] Teste integrado com DeepSeekAdapter para entrega de conclusão ao pai. |
+| `packages/subagent/subagent/tests/continuation-messages.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [110L] Testes unitários de formatação e atribuição de createSettlementMessage. |
+| `packages/subagent/subagent/tests/continuation-presets.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [379L] Testes de compatibilidade e restauração de presets em cold resume. |
+| `packages/subagent/subagent/tests/continuation.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/fleet/background.ts` | [4281L] Testes de ativação continuável, capacidade, retomada fria e drenagem. |
+| `packages/subagent/subagent/tests/control.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [320L] Testes dos controles remotos typert de prompt e interrupção. |
+| `packages/subagent/subagent/tests/external-activation-helpers.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [80L] Exporta `externalTestParent`(L32-56) e`startExternalActivation`(L59-80) com`SessionStore` e inbox stub para testes de backends externos. |
+| `packages/subagent/subagent/tests/external-activation.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [432L] Testes de propriedade, cancelamento e entrega de provedores externos. |
+| `packages/subagent/subagent/tests/external-lifecycle.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [165L] Testes de admissão, colisão de IDs e limpeza externa. |
+| `packages/subagent/subagent/tests/factory-settlement.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [67L] Testes de liquidação após descarga do fiber `AgentLoop`. |
+| `packages/subagent/subagent/tests/fixtures/activation-presets/plugins/preset-tool.js` | teste | `packages/coding-agent/src/extensions/subagent/` | [20L] Plugin Cordis de fixture registrando ferramenta e prompt de teste. |
+| `packages/subagent/subagent/tests/list-children.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/fleet/source.ts` | [487L] Testes de `listChildren`e`listDescendants` sobre catálogo paginado. |
+| `packages/subagent/subagent/tests/local-activation.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [61L] Fornece `mountLocalActivations`(L16-24),`startTestActivation`(L33-41) e`startPreparedActivation` (L49-61) sobre persistência JSONL isolada. |
+| `packages/subagent/subagent/tests/manager-internals.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [64L] Expõe `subagentManager`(L12-16),`managerState`(L19-26),`dropActivation`(L29-31) e`bindSubagentActivation` (L34-64) para forçar corridas. |
+| `packages/subagent/subagent/tests/out-of-process.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/core/run.ts` | [170L] Testes de `assertUsableCwd`,`settleRunResult`e`subprocessRunHandle` externos. |
+| `packages/subagent/subagent/tests/parent-result.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/core/modes.ts` | [75L] Testes de entrega ao pai com ou sem `send_message`. |
+| `packages/subagent/subagent/tests/parked-wait.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [281L] Testes de `waitForTreeWork` com inbox estacionada e manutenção. |
+| `packages/subagent/subagent/tests/persistence-helpers.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [37L] Define `loadStoredSession`(L7-21) e`seedStoredSession`(L24-37) para leitura e gravação direta em`SessionPersistence`. |
+| `packages/subagent/subagent/tests/run-settlement.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/fleet/background.ts` | [79L] Testes de truncamento UTF-8 de diagnósticos em `settleRunResult`. |
+| `packages/subagent/subagent/tests/schedule-tools.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [120L] Testes bloqueando ferramentas `schedule_*` dentro de subagentes delegados. |
+| `packages/subagent/subagent/tests/service.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/index.ts` | [727L] Testes do serviço `SubagentRuntime`, provedores, descritores e erros. |
+| `packages/subagent/subagent/tests/sibling-messages.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/team/route.ts` | [474L] Testes de `sendMessage` na árvore e endereçamento por nome. |
+| `packages/subagent/subagent/tests/structured.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [985L] Testes de `structured_output`com`outputSchema` em nativo e PTC. |
+| `packages/subagent/subagent/tests/test-session-query.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [14L] Subclasse `TestSessionQuery`(L6-14) estendendo`SessionQueryEngine` para rejeitar buscas em testes pontuais. |
+| `packages/subagent/subagent/tests/timing-projection.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [125L] Testes das projeções incrementais `subagentIdentityProjectionDefinition`e`subagentTimingProjectionDefinition`. |
+| `packages/subagent/subagent/tests/working-directory-fixture.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [34L] Define `FixtureWorkingDirectory`(L7-29) e`mountWorkingDirectoryFixture` (L32-34) simulando diretórios simbólicos por sessão. |
+| `packages/subagent/subagent/tests/working-directory.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/core/run.ts` | [119L] Testes de herança e persistência de `cwd` em retomadas. |
+| `packages/subagent/tool-subagent-control/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/index.ts` | [164L] Plugin apply (L40-L164) registrando send\_message, interrupt\_agent, subagent:identity e subferramentas |
+| `packages/subagent/tool-subagent-control/src/list-agents.ts` | codigo | `packages/coding-agent/src/extensions/subagent/registry/registry-text.ts` | [111L] Define registerListAgents (L44-L111) listando árvore continuable, diagnósticos e capacidade compartilhada |
+| `packages/subagent/tool-subagent-control/src/wait-agent.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [118L] Implementa waitForInput (L26-L78) e wait\_agent em registerWaitAgent (L84-L118) sem consumir inbox |
+| `packages/subagent/tool-subagent-control/tests/list-agents.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [455L] Testes Vitest da ferramenta list\_agents e travessia da árvore |
+| `packages/subagent/tool-subagent-control/tests/park-parent.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [22L] Helper parkParent rejeitando turnos do pai em testes |
+| `packages/subagent/tool-subagent-control/tests/test-session-query.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [14L] Stub TestSessionQuery para testes de catálogo e continuação |
+| `packages/subagent/tool-subagent-control/tests/tool-subagent-control.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/fleet/source.ts` | [724L] Testes Vitest de send\_message, interrupt\_agent, cold-resume e identidade |
+| `packages/subagent/tool-subagent-control/tests/wait-agent.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [306L] Testes Vitest de wait\_agent, deduplicação por rootCallId e limpeza |
+| `packages/subagent/tool-subagent/src/index.ts` | codigo | `packages/coding-agent/src/extensions/subagent/index.ts` | [396L] Registra tool de delegação dinâmica em apply (L149-396) com providerWording (L117-141), seção compartilhada e contexto de profundidade. |
+| `packages/subagent/tool-subagent/src/list-models.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [130L] Implementa ferramenta list\_subagent\_models em registerListSubagentModels (L101-130) e listSubagentModels (L40-95) para descoberta progressiva de rotas. |
+| `packages/subagent/tool-subagent/src/model-selection-settings.ts` | codigo | `packages/coding-agent/src/extensions/subagent/routing/policy.ts` | [60L] Serviço SubagentModelSelectionConfig (L31-57) expondo allowlist dinâmica de rotas LLM em allowedRoutes (L48-56). |
+| `packages/subagent/tool-subagent/src/model-selection-state.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [17L] Declara evento histórico subagent/model-selection-policy em SessionEventMap (L5-17) sem leitura ou escrita ativa. |
+| `packages/subagent/tool-subagent/src/model-selection.ts` | codigo | `packages/coding-agent/src/extensions/subagent/routing/route.ts` | [223L] Valida allowlist e resolve rota filha antes do spawn via requestedAgentOptions (L128-155) e preflightChildLlmRoute (L204-223). |
+| `packages/subagent/tool-subagent/src/preset-selection.ts` | codigo | `packages/coding-agent/src/extensions/subagent/registry/agents.ts` | [77L] Gerencia allowlist e padrão de presets em SubagentPresetSelection (L19-77) validando suporte do provedor e entrada do modelo. |
+| `packages/subagent/tool-subagent/tests/depth-context.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [110L] Testes de estabilidade KV da seção e injeção de contexto de profundidade |
+| `packages/subagent/tool-subagent/tests/harness.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [133L] Harness de testes de tool-subagent com provedor scripted e setup de seleção de modelos |
+| `packages/subagent/tool-subagent/tests/list-models.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/routing/route.ts` | [425L] Testes Vitest de list\_subagent\_models (descoberta, allowlist, esforços e cancelamento) |
+| `packages/subagent/tool-subagent/tests/model-selection-settings.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/routing/policy.ts` | [353L] Testes Vitest de configuração dinâmica SubagentModelSelectionConfig e maxDepth |
+| `packages/subagent/tool-subagent/tests/model-selection.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/routing/apply.ts` | [740L] Testes Vitest de seleção de modelo, preflight e herança |
+| `packages/subagent/tool-subagent/tests/preset-selection.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/registry/agents.ts` | [383L] Testes Vitest de seleção de presets e isolamento de escopo |
+| `packages/subagent/tool-subagent/tests/scripted-provider.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [108L] Testes Vitest da fixture ScriptedSubagentProvider para tool-subagent |
+| `packages/subagent/tool-subagent/tests/scripted-provider.ts` | teste | `packages/coding-agent/src/extensions/subagent/` | [121L] Fixture ScriptedSubagentProvider determinística para testes de tool-subagent |
+| `packages/subagent/tool-subagent/tests/tool-subagent.spec.ts` | teste | `packages/coding-agent/src/extensions/subagent/index.ts` | [965L] Suite Vitest principal da ferramenta subagent, ciclo e ativação |
+| `packages/subagent/tool-subagent/tsdown.config.ts` | codigo | `packages/coding-agent/src/extensions/subagent/` | [18L] Configuração tsdown ESM para entradas de tool-subagent |

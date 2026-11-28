@@ -1,45 +1,45 @@
-# Inventario `dsh`: `packages-interaction`
+# Inventário `dsh`: `packages-interaction`
 
-Total: **39** arquivos (`codigo`: 21, `teste`: 18, `gerado`: 0; `sem equivalente`: 11).
+Total: **39** arquivos (8848 linhas; `codigo`: 21, `teste`: 18, `gerado`: 0; `sem equivalente`: 11).
 
-| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota |
+| Arquivo `dsh` | Categoria | Equivalente `nycode` | Nota (L + papel verificado) |
 |---|---|---|---|
-| `packages/interaction/action-cards/src/fence.ts` | codigo | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/action-cards/src/index.ts` | codigo | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/action-cards/src/projection.ts` | codigo | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/action-cards/src/types.ts` | codigo | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/action-cards/tests/act.spec.ts` | teste | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/action-cards/tests/fence.spec.ts` | teste | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/action-cards/tests/fixture.ts` | teste | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/action-cards/tests/projection.spec.ts` | teste | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/action-cards/tests/skills.spec.ts` | teste | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/action-cards/tests/status.spec.ts` | teste | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/action-cards/tsdown.config.ts` | codigo | `sem equivalente` | cartoes de acao/recomendacao |
-| `packages/interaction/commands/src/brand.ts` | codigo | `packages/coding-agent/src/core/slash-commands.ts` | comandos slash humanos |
-| `packages/interaction/commands/src/builtin.ts` | codigo | `packages/coding-agent/src/core/slash-commands.ts` | comandos slash humanos |
-| `packages/interaction/commands/src/index.ts` | codigo | `packages/coding-agent/src/core/slash-commands.ts` | comandos slash humanos |
-| `packages/interaction/commands/src/types.ts` | codigo | `packages/coding-agent/src/core/slash-commands.ts` | comandos slash humanos |
-| `packages/interaction/commands/tests/builtin.spec.ts` | teste | `packages/coding-agent/src/core/slash-commands.ts` | comandos slash humanos |
-| `packages/interaction/commands/tests/commands.spec.ts` | teste | `packages/coding-agent/src/core/slash-commands.ts` | comandos slash humanos |
-| `packages/interaction/permission-presets/src/client.ts` | codigo | `packages/coding-agent/src/core/permissions/` | presets read-only/workspace-write/danger-full-access |
-| `packages/interaction/permission-presets/src/index.ts` | codigo | `packages/coding-agent/src/core/permissions/` | presets read-only/workspace-write/danger-full-access |
-| `packages/interaction/permission-presets/src/types.ts` | codigo | `packages/coding-agent/src/core/permissions/` | presets read-only/workspace-write/danger-full-access |
-| `packages/interaction/permission-presets/tests/initialization.spec.ts` | teste | `packages/coding-agent/src/core/permissions/` | presets read-only/workspace-write/danger-full-access |
-| `packages/interaction/permission-presets/tests/permission-presets.spec.ts` | teste | `packages/coding-agent/src/core/permissions/` | presets read-only/workspace-write/danger-full-access |
-| `packages/interaction/permission-presets/tests/projection.spec.ts` | teste | `packages/coding-agent/src/core/permissions/` | presets read-only/workspace-write/danger-full-access |
-| `packages/interaction/permission-presets/tests/resources.host.spec.ts` | teste | `packages/coding-agent/src/core/permissions/` | presets read-only/workspace-write/danger-full-access |
-| `packages/interaction/tool-ask-user/src/index.ts` | codigo | `packages/coding-agent/src/extensions/question/` | tool ask_user_question |
-| `packages/interaction/tool-ask-user/src/timed.ts` | codigo | `packages/coding-agent/src/extensions/question/` | tool ask_user_question |
-| `packages/interaction/tool-ask-user/tests/tool-ask-user.spec.ts` | teste | `packages/coding-agent/src/extensions/question/` | tool ask_user_question |
-| `packages/interaction/user-approval/src/index.ts` | codigo | `packages/coding-agent/src/core/permissions/` | aprovacao de ferramentas |
-| `packages/interaction/user-approval/src/types.ts` | codigo | `packages/coding-agent/src/core/permissions/` | aprovacao de ferramentas |
-| `packages/interaction/user-approval/tests/approval.spec.ts` | teste | `packages/coding-agent/src/core/permissions/` | aprovacao de ferramentas |
-| `packages/interaction/user-approval/tests/projection.spec.ts` | teste | `packages/coding-agent/src/core/permissions/` | aprovacao de ferramentas |
-| `packages/interaction/user-approval/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/permissions/` | aprovacao de ferramentas |
-| `packages/interaction/user-questions/src/index.ts` | codigo | `packages/coding-agent/src/extensions/question/` | seam ask_user_question |
-| `packages/interaction/user-questions/src/projection.ts` | codigo | `packages/coding-agent/src/extensions/question/` | seam ask_user_question |
-| `packages/interaction/user-questions/src/timed-wait.ts` | codigo | `packages/coding-agent/src/extensions/question/` | seam ask_user_question |
-| `packages/interaction/user-questions/src/types.ts` | codigo | `packages/coding-agent/src/extensions/question/` | seam ask_user_question |
-| `packages/interaction/user-questions/tests/projection.spec.ts` | teste | `packages/coding-agent/src/extensions/question/` | seam ask_user_question |
-| `packages/interaction/user-questions/tests/timed-wait.spec.ts` | teste | `packages/coding-agent/src/extensions/question/` | seam ask_user_question |
-| `packages/interaction/user-questions/tests/user-questions.spec.ts` | teste | `packages/coding-agent/src/extensions/question/` | seam ask_user_question |
+| `packages/interaction/action-cards/src/fence.ts` | codigo | `sem equivalente` | [66L] Analisa blocos markdown action-card em stream com actionCardFences (L51-66) e opened (L23-39) suportando cercas aninhadas. |
+| `packages/interaction/action-cards/src/index.ts` | codigo | `sem equivalente` | [362L] Implementa o serviço Typert ActionCards (L140-360) gerenciando providers, projeção por turno, skill explicativa, aviso em agent/pre-step e @Remote act. |
+| `packages/interaction/action-cards/src/projection.ts` | codigo | `sem equivalente` | [130L] Define esquemas Schemastery e actionCardProjection (L98-130) versionando cards propostos, decisões registradas e coalescência por actionId em turnos. |
+| `packages/interaction/action-cards/src/types.ts` | codigo | `sem equivalente` | [80L] Declara os tipos ActionCardFields, ActionCardSpec, ActionCardView, ActionCardDecision, ActionCardResult (L9-56) e aumentos de módulo Typert/Agents. |
+| `packages/interaction/action-cards/tests/act.spec.ts` | teste | `sem equivalente` | [168L] Testes de despacho @Remote act, coalescência e rejeições. |
+| `packages/interaction/action-cards/tests/fence.spec.ts` | teste | `sem equivalente` | [35L] Testes de parser de cercas markdown action-card aninhadas. |
+| `packages/interaction/action-cards/tests/fixture.ts` | teste | `sem equivalente` | [62L] Fixture em memória com harness sessionProjections para testes. |
+| `packages/interaction/action-cards/tests/projection.spec.ts` | teste | `sem equivalente` | [166L] Testes da projeção actionCardProjection, schema e persistência. |
+| `packages/interaction/action-cards/tests/skills.spec.ts` | teste | `sem equivalente` | [41L] Testes da exposição de skills de action cards. |
+| `packages/interaction/action-cards/tests/status.spec.ts` | teste | `sem equivalente` | [70L] Testes da injeção de status notice em agent/pre-step. |
+| `packages/interaction/action-cards/tsdown.config.ts` | codigo | `sem equivalente` | [15L] Configuração tsdown ESM Node apontando para lib/types/index.js. |
+| `packages/interaction/commands/src/brand.ts` | codigo | `packages/coding-agent/src/core/slash-commands.ts` | [31L] Define tipos nominais branded CommandDefinitionId (L6-15) e CommandId (L22-31) com tags symbol para isolamento de chaves. |
+| `packages/interaction/commands/src/builtin.ts` | codigo | `packages/coding-agent/src/core/slash-commands.ts` | [49L] Declara o mapa BUILTINS (L4-11), TOKEN\_ALIASES en/zh (L32-35) e resolveCommand (L43-49) mapeando comandos embutidos por namespace. |
+| `packages/interaction/commands/src/index.ts` | codigo | `packages/coding-agent/src/core/extensions/runner.ts` | [533L] Implementa parseCommand (L125-132), CommandRuntime (L263-490) com @Remote list/execute e eventos command/run/done, além de admitCommandAttachments (L493-531). |
+| `packages/interaction/commands/src/types.ts` | codigo | `apps/p2/src/runtime/tui-commands.ts` | [121L] Define descritores e contratos CommandDescriptor (L58-67), CommandResult (L35-42), eventos commands/change e tipos de sessão command/run/done (L16-119). |
+| `packages/interaction/commands/tests/builtin.spec.ts` | teste | `packages/coding-agent/src/core/slash-commands.ts` | [39L] Testes dos tokens embutidos e aliases en/zh configurados. |
+| `packages/interaction/commands/tests/commands.spec.ts` | teste | `packages/coding-agent/src/core/slash-commands.ts` | [677L] Testes de registro, parseCommand, scoped layers e anexos. |
+| `packages/interaction/permission-presets/src/client.ts` | codigo | `packages/coding-agent/src/core/permissions/` | [10L] Reexporta apenas declarações de tipos em src/types.ts. |
+| `packages/interaction/permission-presets/src/index.ts` | codigo | `packages/coding-agent/src/extensions/claude-compat/permissions/controller.ts` | [554L] Implementa PermissionPresetService (L182-552) integrando projeção de permissões, @Remote catalog/setPreset, preset auto e comando /permission sobre shell/approval. |
+| `packages/interaction/permission-presets/src/types.ts` | codigo | `packages/coding-agent/src/extensions/claude-compat/commands/settings/permissions.ts` | [77L] Declara PresetOption (L15-22), PermissionCatalog (L28-35), PermissionSelection (L38-41), PermissionPresetSetRequest (L48-53) e interfaces remotas Typert. |
+| `packages/interaction/permission-presets/tests/initialization.spec.ts` | teste | `packages/coding-agent/src/extensions/claude-compat/permissions/wiring.ts` | [101L] Testes de bloqueio de criação de Agent antes da admissão de permissões. |
+| `packages/interaction/permission-presets/tests/permission-presets.spec.ts` | teste | `packages/coding-agent/src/extensions/claude-compat/permissions/controller.ts` | [522L] Testes de fold de presets sandbox/approval, auto e setPreset remoto. |
+| `packages/interaction/permission-presets/tests/projection.spec.ts` | teste | `packages/coding-agent/src/extensions/claude-compat/commands/settings/permissions.ts` | [212L] Testes da projeção permissions, catálogo dinâmico e comando /permission. |
+| `packages/interaction/permission-presets/tests/resources.host.spec.ts` | teste | `packages/coding-agent/src/core/permissions/` | [92L] Testes de resolução de recurso session no gateway Typert para set. |
+| `packages/interaction/tool-ask-user/src/index.ts` | codigo | `packages/coding-agent/src/extensions/question/index.ts` | [120L] Plugin Cordis `apply`(L34-L120) que registra`ask_user_question`bloqueante ou delega para`registerTimedAskUser` (L35-L38). |
+| `packages/interaction/tool-ask-user/src/timed.ts` | codigo | `packages/coding-agent/src/extensions/question/ask.ts` | [212L] `registerTimedAskUser`(L107-L212) expõe parâmetro`timeout`em`ask_user_question`, chamando`askTimed`e retornando payload`pending` ao expirar. |
+| `packages/interaction/tool-ask-user/tests/tool-ask-user.spec.ts` | teste | `packages/coding-agent/src/extensions/question/index.ts` | [701L] Testes de schema, timeout, validação de IDs e recusa de subagente. |
+| `packages/interaction/user-approval/src/index.ts` | codigo | `packages/coding-agent/src/core/permissions/gate.ts` | [337L] `ApprovalService`(L168-L335) valida turno aberto, audita`approval/asked`+`approval/decided`, aplica`never` antes do waterfall e injeta contexto seguro para cache. |
+| `packages/interaction/user-approval/src/types.ts` | codigo | `packages/coding-agent/src/core/permissions/gate.ts` | [93L] Declara `ApprovalRequestId`(L17-L26),`ApprovalOutcome`(L32), eventos de sessão de auditoria (L44-L58) e waterfall`'approval/request'` (L87-L91). |
+| `packages/interaction/user-approval/tests/approval.spec.ts` | teste | `packages/coding-agent/src/core/permissions/gate.ts` | [527L] Testes de contenção fail-closed, corrida de abort e gate `never` contra prepend. |
+| `packages/interaction/user-approval/tests/projection.spec.ts` | teste | `packages/coding-agent/src/core/permissions/` | [234L] Testes de projeção `approvalState`, reload HMR e ciclo de registro Cordis. |
+| `packages/interaction/user-approval/tsdown.config.ts` | codigo | `packages/coding-agent/src/core/permissions/` | [15L] Configuração de bundle ESM tsdown para empacotamento standalone. |
+| `packages/interaction/user-questions/src/index.ts` | codigo | `packages/coding-agent/src/extensions/question/ask.ts` | [390L] `UserQuestionService`(L79-L388) orquestra`ask`(L315-L387),`askTimed`(L260-L295), stream`@Remote` `attachWait`(L241-L246) e steering tardio`answer` (L187-L232). |
+| `packages/interaction/user-questions/src/projection.ts` | codigo | `packages/coding-agent/src/extensions/question/` | [332L] `applyUserQuestionEvent`(L236-L305) e`userQuestionProjectionDefinition` (L318-L332) mantêm perguntas abertas, continuadas e resolvidas no log sem herdar em forks. |
+| `packages/interaction/user-questions/src/timed-wait.ts` | codigo | `packages/coding-agent/src/extensions/question/overlay.ts` | [83L] `TimedQuestionWait`(L4-L83) gerencia prazo no Host pausado enquanto streams de clientes mantêm claim via`attach` (L45-L69). |
+| `packages/interaction/user-questions/src/types.ts` | codigo | `packages/coding-agent/src/extensions/question/types.ts` | [180L] Define `AskUserQuestionIntent`(`plan-review`/`approval`, L24-L52), visão da projeção`UserQuestionProjectionView`(L117-L122) e evento`'user-questions/request'` (L174-L178). |
+| `packages/interaction/user-questions/tests/projection.spec.ts` | teste | `packages/coding-agent/src/extensions/question/` | [301L] Testes do fold `foldUserQuestions`, despacho PTC e isolamento em forks. |
+| `packages/interaction/user-questions/tests/timed-wait.spec.ts` | teste | `packages/coding-agent/src/extensions/question/overlay.ts` | [108L] Testes de expiração, pausa/retomada por claims e cancelamento de `TimedQuestionWait`. |
+| `packages/interaction/user-questions/tests/user-questions.spec.ts` | teste | `packages/coding-agent/src/extensions/question/remote.ts` | [1002L] Testes de `ask`,`askTimed`, reserva de respostas tardias na inbox e intents. |
