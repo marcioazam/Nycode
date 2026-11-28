@@ -3,6 +3,7 @@
 
 import json
 import os
+import re
 import time
 from contextlib import contextmanager
 from typing import Optional
@@ -10,8 +11,6 @@ from unicodedata import normalize
 
 import numpy as np
 import onnxruntime as ort
-
-import re
 
 from emoji_spans import strip_emojis
 

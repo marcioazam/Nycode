@@ -2,13 +2,24 @@ import type * as ChildProcess from "node:child_process";
 import type * as Fs from "node:fs";
 import type * as Os from "node:os";
 import { spawnSync } from "child_process";
-import { existsSync, statSync, writeFileSync } from "fs";
-import { arch, platform } from "os";
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "fs";
+import { arch, platform, tmpdir } from "os";
 import { basename, join } from "path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import type * as Config from "../src/config.ts";
 import { ensureTool, getLatestVersion, type ToolStatus } from "../src/utils/tools-manager.ts";
 
 const originalOffline = process.env.NYCODE_OFFLINE;
+const binDirState = vi.hoisted(() => ({ path: "" }));
+
+vi.mock("../src/config.ts", async (importOriginal) => {
+	const actual = await importOriginal<typeof Config>();
+	binDirState.path = mkdtempSync(join(tmpdir(), "nycode-tools-manager-test-"));
+	return {
+		...actual,
+		getBinDir: () => binDirState.path,
+	};
+});
 
 vi.mock("fs", async (importOriginal) => {
 	const actual = await importOriginal<typeof Fs>();
@@ -45,6 +56,10 @@ afterEach(() => {
 	vi.mocked(spawnSync)
 		.mockReset()
 		.mockReturnValue({ error: new Error("not found") } as never);
+});
+
+afterAll(() => {
+	if (binDirState.path) rmSync(binDirState.path, { recursive: true, force: true });
 });
 
 function redirectResponse(location: string): Response {

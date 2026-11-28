@@ -537,11 +537,14 @@ def test_execute_parallel_stops_new_batches_when_shared_budget_exhausted(
 
     started: list[tuple[str, str]] = []
     started_lock = threading.Lock()
+    batch1_entered = threading.Barrier(4, timeout=5.0)
     out = tmp_path / "o"
 
     def fake(case: dict[str, Any], suite: str, rep: int, *_: Any) -> dict[str, Any]:
         with started_lock:
             started.append((suite, case["id"]))
+        if case["id"] in ("a0", "a1", "b0", "b1"):
+            batch1_entered.wait()
         if suite == "s4":
             return dict(rn.make_run(suite, case["id"], rep, True, cost_usd=0.6, wall_s=1.0))
         deadline = time.monotonic() + 5.0
@@ -580,11 +583,14 @@ def test_execute_parallel_propagates_suite_error_and_stops_other_suite_batches(
 
     started: list[tuple[str, str]] = []
     started_lock = threading.Lock()
+    batch1_entered = threading.Barrier(4, timeout=5.0)
     out = tmp_path / "o"
 
     def fake(case: dict[str, Any], suite: str, rep: int, *_: Any) -> dict[str, Any]:
         with started_lock:
             started.append((suite, case["id"]))
+        if case["id"] in ("a0", "a1", "b0", "b1"):
+            batch1_entered.wait()
         if suite == "s4":
             return dict(rn.make_run(suite, case["id"], rep, False, cost_usd=0.0, wall_s=1.0))
         deadline = time.monotonic() + 5.0

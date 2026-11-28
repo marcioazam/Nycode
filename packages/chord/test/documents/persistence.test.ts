@@ -131,6 +131,13 @@ describe("loads", () => {
 	});
 
 	it("refuse a stored version newer than the code's and the same version with another fingerprint (D9)", async () => {
+		const Newer = defineState("notes.note", {
+			schema: obj({ title: str(), n: int() }),
+			version: 2,
+			initial: () => ({ title: "", n: 0 }),
+			persist: true,
+			checkpointWhen: () => false,
+		});
 		await change(
 			"a",
 			undefined,
@@ -138,15 +145,17 @@ describe("loads", () => {
 				d.title = "x";
 			},
 			undefined,
+			Newer,
 		);
-		const Old = defineState("notes.note", {
-			schema: obj({ title: str(), n: int() }),
-			version: 0,
-			initial: () => ({ title: "", n: 0 }),
-			persist: true,
-			checkpointWhen: () => false,
-		});
-		await expect(load("a", Old, context)).rejects.toThrow("stored at version 1, newer than the code's 0");
+		await expect(load("a", Note, context)).rejects.toThrow("stored at version 2, newer than the code's 1");
+		await change(
+			"b",
+			undefined,
+			(d) => {
+				d.title = "y";
+			},
+			undefined,
+		);
 		const Edited = defineState("notes.note", {
 			schema: obj({ title: str(), n: int(), extra: str() }),
 			version: 1,
@@ -154,7 +163,7 @@ describe("loads", () => {
 			persist: true,
 			checkpointWhen: () => false,
 		});
-		await expect(load("a", Edited, context)).rejects.toThrow("stored with another schema at version 1");
+		await expect(load("b", Edited, context)).rejects.toThrow("stored with another schema at version 1");
 	});
 
 	it("find a live record without loading it, and list keys in code point order by pages", async () => {
