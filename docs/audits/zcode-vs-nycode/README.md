@@ -4,6 +4,7 @@ Comparação técnica, baseada exclusivamente em código-fonte e medições est�
 
 ## Índice da Auditoria
 
+- [Relatório de Cobertura 100% (Leitura Canário SHA-12 nos Dois Repos)](cobertura-100.md)
 - [Inventário 100% e Reconciliação (`git ls-files`)](inventario.md)
   - [01 — Harness: core, cli, tui](inventario/01-harness-core-cli-tui.md)
   - [02 — Harness: adapters, bootstrap e ferramentas](inventario/02-harness-adapters-bootstrap.md)
@@ -12,21 +13,27 @@ Comparação técnica, baseada exclusivamente em código-fonte e medições est�
   - [05 — Clientes Web e Android](inventario/05-ui-web-android.md)
   - [06 — Cliente Desktop](inventario/06-desktop.md)
 - [Censo Estrutural do ZCode](censo.md)
-- [Matriz de Comparação Arquitetural (26 Áreas)](matriz.md)
+- [Matriz de Comparação Arquitetural (36 Áreas)](matriz.md)
 - [Backlog Priorizado (Classe A -> Classe B)](backlog.md)
 - [Itens Rejeitados (Classe C)](rejeitados.md)
 - [Fontes, Método e Lacunas](fontes.md)
 
 ### Achados Detalhados (`achados/`)
 
-- **Classe A (custo zero em tokens e sem alterar comportamento do modelo)**
+- **Classe A (custo zero em tokens e sem alterar comportamento do modelo — 12 achados)**
   - [01 — Governança arquitetural declarativa (`architecture-policy.yaml`)](achados/01-governanca-arquitetural-declarativa.md)
   - [02 — Verificação de continuidade de prefixo e prompt cache no harness](achados/02-harness-continuidade-prefixo-prompt-cache.md)
   - [03 — Classificação de códigos de negócio de provedores e jitter no retry](achados/03-classificacao-codigos-negocio-jitter-retry.md)
   - [04 — Trust de MCP/hooks por digest SHA-256 e startup budget de plugins](achados/04-trust-por-digest-e-startup-budget-mcp.md)
   - [05 — Contratos RPC com CAS/idempotência e projeção de `input_schema`](achados/05-cas-geracao-rpc-e-projecao-input-schema.md)
   - [06 — Teste tabular exaustivo do espaço de estados de sessão](achados/06-teste-tabular-espaco-estados-sessao.md)
-- **Classe B (altera prompt, schema ou loop — exige eval antes de adotar)**
+  - [16 — Hardening de subprocessos Git, defesa de `PATH` no `cwd` e SHA-256 em `tools-manager`](achados/16-hardening-git-path-integridade-binarios.md)
+  - [17 — Ordem segura na expansão `!` vs `$ARGUMENTS` e proteção contra ciclos de symlink em habilidades](achados/17-ordem-expansao-comandos-ciclos-symlink-skills.md)
+  - [18 — Redação de segredos OTEL/`crash-log`/`bug-report`/stderr MCP, ByteString e stores atômicos `0o600`](achados/18-redacao-segredos-telemetria-diagnosticos-stores-atomicos.md)
+  - [19 — Transporte RPC (`O(n)` JSONL, shutdown EOF com timeout, `AbortSignal`), `estimateTokens` e `data:` MCP](achados/19-transporte-rpc-jsonl-linear-shutdown-guardas-runtime.md)
+  - [20 — Supervisão atômica Windows `CREATE_SUSPENDED` / POSIX `startTime` e `/context` granular](achados/20-supervisao-arvore-processos-job-object-inspecao-contexto.md)
+  - [21 — Gates CI (`dist/` closure ESM, AST puro, DDL SQLite baseline, tar/Mach-O/PE e pre-push)](achados/21-gates-ci-closure-esm-sqlite-ddl-tar-deterministico.md)
+- **Classe B (altera prompt, schema ou loop — exige eval antes de adotar — 14 achados)**
   - [07 — Circuit breaker contra rapid-refill de autocompact](achados/07-circuit-breaker-rapid-refill-autocompact.md)
   - [08 — Microcompact determinístico de tool results antigos em sessão longa](achados/08-microcompact-deterministico-resultados-antigos.md)
   - [09 — Stub de deduplicação para releitura de arquivo inalterado](achados/09-stub-dedup-leitura-arquivo-inalterado.md)
@@ -36,14 +43,19 @@ Comparação técnica, baseada exclusivamente em código-fonte e medições est�
   - [13 — Normalização persistente de reasoning assinado e retry para completions vazias](achados/13-normalizacao-persistente-reasoning-assinado-empty-retry.md)
   - [14 — Typecheck estático de scripts antes da execução no codemode](achados/14-typecheck-estatico-scripts-codemode.md)
   - [15 — Exclusão de modos no `/goal`, sanitização do objetivo e relógio de stall em background](achados/15-exclusao-plan-goal-sanitizacao-objetivo-stall-clock.md)
+  - [22 — Compaction com reuso de cache (`skipCacheWrite`), PTL progressivo e fallback non-stream](achados/22-compaction-reuso-cache-ptl-progressivo-reidratacao.md)
+  - [23 — Guarda `model_anomaly` intra-turno, continuação `length` (3x) e tools read-only em streaming](achados/23-loop-model-anomaly-output-continuation-streaming-tools.md)
+  - [24 — Contratos `Write`/`Edit` (`read-before-edit`, modo POSIX, `edit-matchers`), `exit 1` semântico e `WebFetch`](achados/24-contratos-write-edit-bash-semantico-webfetch-midia.md)
+  - [25 — Settle em `-p` background, rechecagem `updatedInput` em hooks e blindagem de subagentes](achados/25-headless-settle-hooks-recheck-blindagem-subagentes.md)
+  - [26 — Orquestração AIMD, `ProviderStop`, strict schema folding e guarda `other_provider`](achados/26-orquestracao-aimd-provider-stop-strict-schema-other-provider.md)
 
 ## Contagem Consolidada (A / B / C)
 
 | Classe | Definição | Quantidade | Onde consultar |
 | --- | --- | ---: | --- |
-| **Classe A** | Custo zero em tokens e sem alteração do comportamento do modelo; agrega em engenharia, invariantes, confiabilidade ou observabilidade | **6** | [backlog.md](backlog.md) e `achados/01..06` |
-| **Classe B** | Altera prompt, schema, tool ou fluxo do agent loop; exige eval (baseline vs candidato) antes de qualquer adoção | **9** | [backlog.md](backlog.md) e `achados/07..15` |
-| **Classe C** | Pior que o nycode, redundante/já coberto ou fora do escopo do harness (desktop, web, android, stubs/bundles pesados) | **14** | [rejeitados.md](rejeitados.md) |
+| **Classe A** | Custo zero em tokens e sem alteração do comportamento do modelo; agrega em engenharia, invariantes, segurança, transporte ou observabilidade | **12** | [backlog.md](backlog.md) e `achados/01..06`, `16..21` |
+| **Classe B** | Altera prompt, schema, tool ou fluxo do agent loop; exige eval (baseline vs candidato) antes de qualquer adoção | **14** | [backlog.md](backlog.md) e `achados/07..15`, `22..26` |
+| **Classe C** | Pior que o nycode, redundante/já coberto ou fora do escopo do harness (desktop, web, android, stubs/bundles pesados, DSL CEL, DNS preflight desabilitado) | **21** | [rejeitados.md](rejeitados.md) |
 
 ## Resumo Executivo
 
@@ -51,10 +63,10 @@ Comparação técnica, baseada exclusivamente em código-fonte e medições est�
 2. **Arquitetura onde o nycode já supera o ZCode (mantido como referência negativa em Classe C)**:
    - **Goal Loop (`/goal`)**: o nycode isola a avaliação em subagent dedicado com modelo pequeno/rápido e `VERDICT_TOOL` estruturada; o ZCode avalia na thread principal com fallback fail-open (`failOpenGoalCompletionVerification`).
    - **Codemode / Execução JS**: o `@nycode/codemode` isola scripts em QuickJS WASM com capabilities explícitas; o `node-repl-host` (`0.7.1`) do ZCode sobe um processo Node sem sandbox por chamada, voltado a Browser/CUA.
-   - **CUA e Formal Proof**: no snapshot público `v4.0.0`, `packages/zcode-cua` atua como stub fail-closed e `packages/formal-proof` é uma ferramenta visual Vite+D3 de enumeração de estados (sem provador formal SMT/TLA+).
+   - **CUA, Formal Proof e WebFetch SSRF**: no snapshot público `v4.0.0`, `packages/zcode-cua` atua como stub fail-closed, `packages/formal-proof` é uma ferramenta visual Vite+D3 sem provador formal, e `webfetch-egress-guard.ts` desabilitou DNS preflight (enquanto o `nycode` fecha DNS rebinding/TOCTOU com `resolveAndPin`).
 3. **Oportunidades reais para o nycode**:
-   - **Vitória imediata sem tokens extras (Classe A)**: importar governança arquitetural declarativa por `architecture-policy.yaml`, harness estático de continuidade de prefixo de prompt cache, classificação tipada de códigos de negócio HTTP/SSE com jitter no retry, trust por hash SHA-256 + budget de startup para MCP/hooks, contratos CAS para sessões/RPC e verificação tabular exaustiva de transições de sessão.
-   - **Hipóteses promissoras sujeitas a eval (Classe B)**: circuit breaker de `rapid-refill` para impedir loops de autocompact, microcompact determinístico de tool results antigos, normalização de reasoning assinado com retry de resposta vazia, parsing AST para aprovação granular em `guard`, além de ajustes pontuais em compaction, codemode typecheck e `/goal`.
+   - **Vitória imediata sem tokens extras (Classe A — 12 achados)**: governança declarativa `architecture-policy.yaml`, harness `isAppendOnly` de prefixo cache, códigos de negócio + jitter em `Retry-After`, trust por SHA-256 + startup budget MCP, CAS de geração RPC/`subagent`, matriz cartesiana tabular, hardening Git (`core.fsmonitor=`/`--no-ext-diff --no-textconv`/`GIT_*`) + PATH anti-CWD + SHA-256 em `fd`/`rg`, expansão `!` pré-`$ARGUMENTS` + anti-ciclos de symlink, redação de segredos OTEL/`crash-log`/`bug-report`/stderr MCP + stores atômicos `0o600`, leitor JSONL `O(n)` + timeout de shutdown/`RpcClient`/`data:` MCP, supervisão Windows `CREATE_SUSPENDED` / POSIX `startTime` + `/context` granular, e gates pós-build (`dist/` closure ESM, AST puro, DDL SQLite, tar/Mach-O/PE, pre-push).
+   - **Hipóteses promissoras sujeitas a eval (Classe B — 14 achados)**: circuit breaker `rapid_refill`, microcompact determinístico, dedup `read` inalterado, catálogo incremental de skills, extração segura `<summary>`, AST shell no guard, marcador persistente de `reasoning` + retry vazio, typecheck leve no `codemode`, exclusão `plan`/`goal` + stall clock, reuso de cache `skipCacheWrite` na compaction + PTL progressivo, `model_anomaly` loop guard + continuação `length` 3x, contratos `Write`/`Edit`/`Bash` `exit 1` semântico/`WebFetch`, settle `-p` background + recheck `updatedInput` em hooks + blindagem de subagentes, e controlador AIMD + strict schema folding + guarda `other_provider`.
 
 ## Baseline de Medição de Tokens (`o200k_base`)
 
@@ -68,8 +80,8 @@ Comparação técnica, baseada exclusivamente em código-fonte e medições est�
 | Codemode bare vs JS REPL contrato | `364` | `172` (+ `1.137` browser guidance) | Propósitos distintos: sandbox QuickJS multiuso vs Node host focado em browser/CUA |
 | Catálogo estático empacotado (skills / workflows) | sob demanda (`~0` no bare) | `111.010` (`39` skills) + `22.555` (`dynamic-workflows`) | Carregamento completo inviável; ZCode mitiga com injeção filtrada/listagem |
 
-## Reconciliação Rápida do Inventário
+## Reconciliação Rápida do Inventário e Cobertura 100%
 
-- **Total de arquivos rastreados (`git ls-files`) no ZCode `v4.0.0`**: `19.355`
-- **Código first-party inventariado (Bucket 1)**: `9.212` arquivos (`100%` mapeados linha a linha nos 6 arquivos de `inventario/` com `72` destinos equivalentes verificados no `nycode`)
-- **Exclusões auditadas**: `33` gerados (Bucket 2), `9` vendor (Bucket 3), `3.898` third-party (Bucket 4) e `6.203` não-código (Bucket 5).
+- **Total de arquivos rastreados (`git ls-files`) no ZCode `v4.0.0`**: `19.355` (`9.212` código + `33` gerados + `9` vendor + `3.898` third-party + `6.203` não-código).
+- **Cobertura integral ZCode (`490/490` fatias, canário EOF SHA-12)**: **`9.427` arquivos** / **`2.221.662` linhas** lidos linha a linha (`9.212` código Bucket 1 em [inventario/01..06](inventario.md) + `197` `.md` first-party de skills, comandos e agentes + `18` CSS/SCSS em [cobertura-100.md](cobertura-100.md)).
+- **Cobertura integral `nycode` (`180/180` fatias, canário EOF SHA-12)**: **`4.880` arquivos válidos** / **`994.377` linhas** lidos linha a linha e mapeados bidirecionalmente em [cobertura-100.md](cobertura-100.md).
