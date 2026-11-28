@@ -25,6 +25,8 @@ export class Fleet {
 	readonly #waiters = new Set<() => void>();
 	/** Writes run one at a time, each serializing the full bots file as it stands then. */
 	#saving: Promise<void> = Promise.resolve();
+	/** Tokens whose candidate connection is currently in flight. */
+	readonly #adding = new Set<string>();
 
 	private constructor(path: string, file: BotsFile) {
 		this.#path = path;
@@ -65,25 +67,32 @@ export class Fleet {
 
 	/** Connects a new bot with `token` and keeps it once Discord accepted it: its ID. */
 	async add(token: string): Promise<string> {
-		const id = `b${randomBytes(4).toString("hex")}`;
-		const bot = this.#candidate(id);
-		const status = await bot.connect(token);
-		if (status.state !== "connected") {
-			await bot.close();
-			throw new Error(status.state === "error" ? status.error : "Discord did not answer");
+		if (this.#adding.has(token) || Object.values(this.#file.bots).some((entry) => entry.token === token))
+			throw new Error("This bot is added already");
+		this.#adding.add(token);
+		try {
+			const id = `b${randomBytes(4).toString("hex")}`;
+			const bot = this.#candidate(id);
+			const status = await bot.connect(token);
+			if (status.state !== "connected") {
+				await bot.close();
+				throw new Error(status.state === "error" ? status.error : "Discord did not answer");
+			}
+			const same = this.views().find(
+				(view) => view.status.state === "connected" && view.status.applicationId === status.applicationId,
+			);
+			if (same) {
+				await bot.close();
+				throw new Error(`${status.user} is added already`);
+			}
+			this.#adopt(id, bot);
+			this.#file.bots[id] = { token, addedAt: Date.now() };
+			await this.#save();
+			this.#changed();
+			return id;
+		} finally {
+			this.#adding.delete(token);
 		}
-		const same = this.views().find(
-			(view) => view.status.state === "connected" && view.status.applicationId === status.applicationId,
-		);
-		if (same) {
-			await bot.close();
-			throw new Error(`${status.user} is added already`);
-		}
-		this.#adopt(id, bot);
-		this.#file.bots[id] = { token, addedAt: Date.now() };
-		await this.#save();
-		this.#changed();
-		return id;
 	}
 
 	/** Connects bot `id` with a new token of the same Discord application, kept once Discord accepted it. */

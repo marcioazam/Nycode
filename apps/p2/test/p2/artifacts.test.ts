@@ -8,12 +8,22 @@ import { after, before, describe, it, test } from "node:test";
 import type { ToolResultMessage, UserMessage } from "@nycode/ai";
 import { openStore, sqliteBackend } from "@nycode/chord";
 import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
-import type { ConversationView } from "@nycode/durable";
+import type { ConversationView, ToolExecutionApi } from "@nycode/durable";
 import { obj, str } from "@nycode/schema";
-import { BACKGROUND_CONTEXT, local, method, Server, Session, serveKeyed, withAbortSignal } from "@p2/app/v1";
+import {
+	BACKGROUND_CONTEXT,
+	type JsonValue,
+	local,
+	method,
+	Server,
+	Session,
+	serveKeyed,
+	withAbortSignal,
+} from "@p2/app/v1";
 import { ArtifactPage, Artifacts } from "../../plugins/artifacts/contract.ts";
 import artifactsServer from "../../plugins/artifacts/server.ts";
 import { ArtifactStore } from "../../plugins/artifacts/store.ts";
+import { type ArtifactBackend, createArtifactExtension } from "../../plugins/artifacts/tool.ts";
 import { Chat } from "../../plugins/chat/contract.ts";
 import { SessionCopied, Sessions } from "../../plugins/sessions/contract.ts";
 import { Sharing } from "../../plugins/sharing/contract.ts";
@@ -367,4 +377,62 @@ test("SessionCopied artifacts contributor propagates store.copy failures instead
 		ArtifactStore.prototype.copy = originalCopy;
 	}
 	assert.deepEqual(errors, []);
+});
+
+test("artifact_delete replay succeeds idempotently after backend removal already happened", async () => {
+	const stored = new Map<string, { id: string; kind: "html" | "md"; title: string; version: number; updated: number }>(
+		[["scratch", { id: "scratch", kind: "md", title: "Scratch", version: 1, updated: 1 }]],
+	);
+	const backend: ArtifactBackend = {
+		list: async () => [...stored.values()],
+		read: async (id) => {
+			const summary = stored.get(id);
+			if (!summary) throw new Error(`No artifact "${id}"`);
+			return { summary, version: summary.version, content: "x" };
+		},
+		write: async () => {
+			throw new Error("unused");
+		},
+		edit: async () => {
+			throw new Error("unused");
+		},
+		remove: async (id) => {
+			if (!stored.delete(id)) throw new Error(`No artifact "${id}"`);
+		},
+		state: async () => null,
+		setState: async () => {},
+		errors: async () => [],
+		logs: async () => ({ logs: [], next: 0 }),
+		run: async () => ({ ok: true, value: null }),
+	};
+	const tool = createArtifactExtension(backend).tools?.find((each) => each.name === "artifact_delete");
+	assert.ok(tool);
+	const makeApi = () => {
+		const memos = new Map<string, JsonValue>();
+		return {
+			memo: async <T extends JsonValue>(name: string, second: unknown) => {
+				if (memos.has(name)) return memos.get(name) as T;
+				if (second !== BACKGROUND_CONTEXT && second !== undefined) {
+					memos.set(name, second as JsonValue);
+					return second as T;
+				}
+				return undefined;
+			},
+		} as unknown as ToolExecutionApi;
+	};
+	// First attempt deletes the artifact; simulate worker crash before tool result commits, then replay with same memos.
+	const replayedApi = makeApi();
+	const first = await tool.execute({ id: "scratch" }, replayedApi, BACKGROUND_CONTEXT);
+	assert.equal(first.isError, undefined);
+	assert.deepEqual(first.structuredOutput, { deleted: "scratch" });
+	const replayed = await tool.execute({ id: "scratch" }, replayedApi, BACKGROUND_CONTEXT);
+	assert.equal(
+		replayed.isError,
+		undefined,
+		"replayed delete after crash must succeed instead of failing with No artifact",
+	);
+	assert.deepEqual(replayed.structuredOutput, { deleted: "scratch" });
+	// A genuinely unknown artifact on a fresh call still fails.
+	const missing = await tool.execute({ id: "never-existed" }, makeApi(), BACKGROUND_CONTEXT);
+	assert.equal(missing.isError, true);
 });

@@ -139,9 +139,30 @@ test("a v1 data directory opens with everything in it", { timeout: 120_000 }, as
 		await server.close();
 	}
 	const after = dataReport(dataDir);
-	// The upload sent above is a message more in Beta, and nothing else changed.
+	// The upload sent above adds entries and advances updatedAt in Beta; every other field of Beta and all other
+	// sessions stay unchanged.
+	const betaId = byTitle("Beta");
+	const expectedBeta = expected.sessions[betaId]!;
+	const afterBeta = after.sessions[betaId];
+	assert(afterBeta, "Beta session present after use");
+	assert(afterBeta.updatedAt > expectedBeta.updatedAt, "Beta updatedAt advanced");
+	assert.deepEqual(Object.keys(afterBeta.conversations), Object.keys(expectedBeta.conversations));
+	const expectedRoot = expectedBeta.conversations["1"]!;
+	const afterRoot = afterBeta.conversations["1"]!;
+	assert(afterRoot.entries > expectedRoot.entries, "Beta conversation 1 gained entries");
+	assert(afterRoot.newest > expectedRoot.newest, "Beta conversation 1 newest entry advanced");
 	assert.deepEqual(
-		{ ...after, sessions: { ...after.sessions, [byTitle("Beta")]: expected.sessions[byTitle("Beta")] } },
+		{
+			...after,
+			sessions: {
+				...after.sessions,
+				[betaId]: {
+					...afterBeta,
+					updatedAt: expectedBeta.updatedAt,
+					conversations: { ...afterBeta.conversations, "1": expectedRoot },
+				},
+			},
+		},
 		expected,
 	);
 });

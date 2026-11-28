@@ -118,3 +118,36 @@ test(
 		});
 	},
 );
+
+test(
+	"S07G3R1-S1-F: previous-comment navigation from initial state lands on the last comment instead of skipping it",
+	{ skip: !browserTests && "no Chromium binary" },
+	async () => {
+		await withFixturePage("?tab=files&seed=three", async (browser) => {
+			await browser.wait(
+				`[...document.querySelectorAll('.workspace-row')].some(e => e.textContent.includes('a.ts'))`,
+			);
+			await browser.evaluate(
+				`[...document.querySelectorAll('.workspace-row')].find(e => e.textContent.includes('a.ts')).click()`,
+			);
+			await browser.wait(`document.querySelectorAll('[data-comment]').length === 3`);
+			// Initial counter shows total (3), no comment marked current yet.
+			assert.equal(await browser.evaluate(`document.querySelector('.comment-nav span')?.textContent`), "3");
+			// First gesture: Previous comment must land on 3/3 (c3), not 2/3 (c2).
+			await browser.evaluate(`document.querySelector('button[aria-label="Previous comment"]').click()`);
+			await browser.wait(`document.querySelector('.comment-nav span')?.textContent?.includes('/')`);
+			assert.equal(await browser.evaluate(`document.querySelector('.comment-nav span')?.textContent`), "3/3");
+			assert.equal(
+				await browser.evaluate(`document.querySelector('[data-comment].current')?.getAttribute('data-comment')`),
+				"c3",
+			);
+			// Next wraps to 1/3 (c1).
+			await browser.evaluate(`document.querySelector('button[aria-label="Next comment"]').click()`);
+			await browser.wait(`document.querySelector('.comment-nav span')?.textContent === '1/3'`);
+			assert.equal(
+				await browser.evaluate(`document.querySelector('[data-comment].current')?.getAttribute('data-comment')`),
+				"c1",
+			);
+		});
+	},
+);

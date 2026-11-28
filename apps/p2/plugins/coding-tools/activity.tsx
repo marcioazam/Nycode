@@ -89,9 +89,9 @@ function readLines(output: string): CodeLine[] {
 
 const range = (step: Step) => {
 	const { offset, limit } = step.tool.args;
-	return typeof offset === "number"
-		? { offset, end: offset + (typeof limit === "number" ? limit : 1) - 1 }
-		: undefined;
+	if (typeof offset !== "number" && typeof limit !== "number") return undefined;
+	const start = typeof offset === "number" ? offset : 1;
+	return { offset: start, end: typeof limit === "number" ? start + limit - 1 : undefined };
 };
 
 function ReadDetail({ step }: { step: Step }) {
@@ -102,7 +102,15 @@ function ReadDetail({ step }: { step: Step }) {
 			input={
 				<FilePath
 					path={pathOf(step)}
-					{...(lines ? { line: lines.offset, range: ` · lines ${lines.offset}–${lines.end}` } : {})}
+					{...(lines
+						? {
+								line: lines.offset,
+								range:
+									lines.end !== undefined
+										? ` · lines ${lines.offset}–${lines.end}`
+										: ` · from line ${lines.offset}`,
+							}
+						: {})}
 				/>
 			}
 			output={
@@ -125,7 +133,13 @@ const read: ToolActivity = {
 			label: { kind: "read", verb: "Read", object: fileName(pathOf(step)), style: "file" },
 			description:
 				failureOf(step) ??
-				(step.tool.images.length ? "Image" : lines ? `Lines ${lines.offset}–${lines.end}` : pathOf(step)),
+				(step.tool.images.length
+					? "Image"
+					: lines
+						? lines.end !== undefined
+							? `Lines ${lines.offset}–${lines.end}`
+							: `From line ${lines.offset}`
+						: pathOf(step)),
 		};
 	},
 	running: (step) => ({ kind: "read", verb: "Reading", object: fileName(pathOf(step)), style: "file" }),

@@ -68,4 +68,45 @@ describe("discord fleet", () => {
 		const leftover = (await readdir(dir)).filter((name) => name.endsWith(".tmp"));
 		assert.deepEqual(leftover, [], "no temporary save files left behind");
 	});
+
+	it("rejects duplicate bot additions when two concurrent add calls use the same token", async (t) => {
+		const dir = await mkdtemp(join(tmpdir(), "p2-discord-fleet-dup-"));
+		t.after(() => rm(dir, { recursive: true, force: true }));
+		let connects = 0;
+		const releases: (() => void)[] = [];
+		t.mock.method(Bot.prototype, "connect", async function (this: Bot, _token: string): Promise<BotStatus> {
+			connects++;
+			await new Promise<void>((resolve) => releases.push(resolve));
+			const status: BotStatus = {
+				state: "connected",
+				user: "Bot-Same",
+				applicationId: "app-same",
+				inviteUrl: "https://discord.example/invite/same",
+				guilds: [],
+			};
+			this.status = status;
+			return status;
+		});
+		t.mock.method(Bot.prototype, "close", async () => {});
+
+		const fleet = await Fleet.open(dir);
+		t.after(() => fleet.close());
+
+		const first = fleet.add("same-token");
+		const second = fleet.add("same-token");
+		const settled = Promise.allSettled([first, second]);
+		// Wait until the first connect starts, then release all in-flight connects together.
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		for (const release of releases.splice(0)) release();
+
+		const results = await settled;
+		const fulfilled = results.filter((result) => result.status === "fulfilled");
+		const rejected = results.filter((result) => result.status === "rejected");
+		assert.equal(fulfilled.length, 1, "exactly one concurrent add should succeed");
+		assert.equal(rejected.length, 1, "the second concurrent add should reject");
+		assert.match(String(rejected[0]?.reason), /added already/i);
+		assert.equal(fleet.views().length, 1);
+		// Also check whether both opened simultaneous Discord logins for the same token:
+		assert.equal(connects, 1, "concurrent add with the same token should not open two simultaneous logins");
+	});
 });

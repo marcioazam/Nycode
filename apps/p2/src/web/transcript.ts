@@ -76,6 +76,8 @@ export type Item =
 			agent?: Pick<AgentMessage, "from" | "intent">;
 			images: ShownImage[];
 			files: string[];
+			/** IDs of this message's attachments: only `attachment:<id>` references matching one of these count as files. */
+			attachmentIds?: readonly string[];
 			/** The entry this item shows; absent for queued items. */
 			entryId?: number;
 			/** When it was sent (its model message's time), in ms; absent for display-only entries. */
@@ -372,6 +374,7 @@ export function buildTranscript(
 		images,
 		author: person.author,
 		text: person.text,
+		...(person.attachments.length ? { attachmentIds: person.attachments.map((file) => file.id) } : {}),
 		// Files the text references show in it; the others (clients without references) below it.
 		files: unreferenced(person),
 		...(chat ? { chat } : {}),

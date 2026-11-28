@@ -46,7 +46,17 @@ export async function localOwnerSignIn(url: URL, dataDir: string): Promise<Local
 	}
 	const port = Number(url.port || 80);
 	const challenged = await post(url, LOCAL_CHALLENGE_PATH, {});
-	const value: unknown = challenged.ok ? await challenged.json().catch(() => undefined) : undefined;
+	let value: unknown;
+	if (challenged.ok) {
+		const text = new TextDecoder().decode(await readBounded(challenged, MAX_RESPONSE_BYTES));
+		try {
+			value = JSON.parse(text);
+		} catch {
+			value = undefined;
+		}
+	} else {
+		await challenged.body?.cancel().catch(() => {});
+	}
 	const challenge = value && typeof value === "object" && "challenge" in value ? value.challenge : undefined;
 	if (typeof challenge !== "string")
 		return {
@@ -54,7 +64,7 @@ export async function localOwnerSignIn(url: URL, dataDir: string): Promise<Local
 			message: `The server at ${url.origin} offers no local sign-in (${challenged.status})`,
 		};
 	const claimed = await post(url, LOCAL_CLAIM_PATH, { challenge, proof: localOwnerProof(key, port, challenge) });
-	await claimed.arrayBuffer().catch(() => {});
+	await readBounded(claimed, MAX_RESPONSE_BYTES);
 	if (claimed.status === 403)
 		return {
 			kind: "unavailable",
@@ -68,6 +78,42 @@ export async function localOwnerSignIn(url: URL, dataDir: string): Promise<Local
 		: "";
 	if (!cookie) throw new Error(`Local sign-in at ${url.origin} failed (${claimed.status})`);
 	return { kind: "signed-in", cookie };
+}
+
+const MAX_RESPONSE_BYTES = 16 * 1024;
+
+/** Reads a response body up to `limit` bytes, cancelling and rejecting if a loopback peer sends more. */
+async function readBounded(response: Response, limit: number): Promise<Uint8Array> {
+	const declared = Number(response.headers.get("content-length"));
+	if (Number.isFinite(declared) && declared > limit) {
+		await response.body?.cancel().catch(() => {});
+		throw new Error("Local sign-in response too large");
+	}
+	if (!response.body) return new Uint8Array(0);
+	const reader = response.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			total += value.byteLength;
+			if (total > limit) {
+				await reader.cancel().catch(() => {});
+				throw new Error("Local sign-in response too large");
+			}
+			chunks.push(value);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	const result = new Uint8Array(total);
+	let offset = 0;
+	for (const chunk of chunks) {
+		result.set(chunk, offset);
+		offset += chunk.byteLength;
+	}
+	return result;
 }
 
 /** A same-origin JSON POST without redirects; an unreachable server is one clear error. */

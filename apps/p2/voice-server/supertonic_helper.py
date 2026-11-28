@@ -28,6 +28,8 @@ class UnicodeProcessor:
         text = normalize("NFKD", text)
 
         text = strip_emojis(text)
+        # Model indexer is BMP-only (uint16); drop remaining astral code points after emoji stripping.
+        text = "".join(char for char in text if ord(char) <= 0xFFFF)
 
         # Replace various dashes and symbols
         replacements = {
@@ -99,7 +101,7 @@ class UnicodeProcessor:
 
     def _text_to_unicode_values(self, text: str) -> np.ndarray:
         unicode_values = np.array(
-            [ord(char) for char in text], dtype=np.uint16
+            [ord(char) for char in text if ord(char) <= 0xFFFF], dtype=np.uint16
         )  # 2 bytes
         return unicode_values
 

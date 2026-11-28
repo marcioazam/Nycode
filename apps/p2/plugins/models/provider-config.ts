@@ -202,7 +202,7 @@ function withConfiguredAuth(
 	let mergedHeaders: ProviderHeaders | undefined = mergeHeaders(auth.headers, headers);
 	if (authHeader) {
 		if (!auth.apiKey) throw new Error("authHeader requires a resolved API key");
-		mergedHeaders = { ...mergedHeaders, Authorization: `Bearer ${auth.apiKey}` };
+		mergedHeaders = mergeHeaders(mergedHeaders, { Authorization: `Bearer ${auth.apiKey}` });
 	}
 	return { ...auth, headers: mergedHeaders };
 }

@@ -101,24 +101,31 @@ export function LinkSheet({ session }: { session: string }) {
 /** A server's channels and roles as `bot` sees them (undefined until loaded), and why they could not be read. */
 function useServer(bot: string | undefined, guild: string | undefined) {
 	const discord = useDiscord();
+	const key = bot && guild ? `${bot}/${guild}` : undefined;
 	const [details, setDetails] = useState<{ key: string; value: ServerDetails }>();
-	const [error, setError] = useState<string>();
+	const [error, setError] = useState<{ key: string; message: string }>();
 	useEffect(() => {
-		if (!discord || !bot || !guild) return;
+		setError(undefined);
+		if (!discord || !bot || !guild || !key) return;
 		let current = true;
 		discord.server({ bot, guild }, BACKGROUND_CONTEXT).then(
 			(value) => {
-				if (current) setDetails({ key: `${bot}/${guild}`, value });
+				if (!current) return;
+				setDetails({ key, value });
+				setError(undefined);
 			},
 			(reason: unknown) => {
-				if (current) setError(errorText(reason));
+				if (current) setError({ key, message: errorText(reason) });
 			},
 		);
 		return () => {
 			current = false;
 		};
-	}, [discord, bot, guild]);
-	return { server: details?.key === `${bot}/${guild}` ? details.value : undefined, error };
+	}, [discord, bot, guild, key]);
+	return {
+		server: key && details?.key === key ? details.value : undefined,
+		error: key && error?.key === key ? error.message : undefined,
+	};
 }
 
 /** The MCP servers of mcp.json, for the lock's picks. */

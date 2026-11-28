@@ -781,7 +781,26 @@ export function EnvsPanel({ env: screen, onClose }: { env?: string; onClose: () 
 	const [confirmDelete, setConfirmDelete] = useState(false);
 	const [confirmReset, setConfirmReset] = useState(false);
 	const filled = useRef<string | null | undefined>(null);
+	const pendingScreen = useRef<{ from: string | undefined; to: string } | undefined>(undefined);
+	const currentScreen = useRef(screen);
+	currentScreen.current = screen;
+	const mounted = useRef(true);
 	useEffect(() => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, []);
+	useEffect(() => {
+		const pending = pendingScreen.current;
+		if (pending) {
+			if (screen === pending.from) return;
+			pendingScreen.current = undefined;
+			if (screen === pending.to) {
+				filled.current = screen;
+				return;
+			}
+		}
 		if (filled.current === screen) return;
 		if (screen === undefined) {
 			filled.current = screen;
@@ -861,7 +880,7 @@ export function EnvsPanel({ env: screen, onClose }: { env?: string; onClose: () 
 		// A sandbox's test starts its VM.
 		if (editing?.kind === "gondolin") void readVm(name)?.then((vm) => setVm(name, vm));
 	};
-	/** Saves the form: the environment is listed (and the form an existing one's) at once; the save's call. */
+	/** Saves the form: the list updates optimistically, while a new form flips to existing only once the save succeeds. */
 	const save = (): Promise<unknown> | undefined => {
 		if (!service || !editing) return undefined;
 		setError(undefined);
@@ -872,22 +891,29 @@ export function EnvsPanel({ env: screen, onClose }: { env?: string; onClose: () 
 			setError(errorText(reason));
 			return undefined;
 		}
+		const wasNew = !editing.existing;
+		const startScreen = screen;
+		const kind = editing.kind;
 		const saving = service.save({ name, config }, BACKGROUND_CONTEXT);
 		edit({ kind: "save", name, config }, () => saving);
-		setEditing((current) => current && { ...current, existing: true });
-		if (!editing.existing) {
-			filled.current = name;
-			void nav.replace({
-				...nav.route,
-				layers: [...nav.route.layers.slice(0, -1), { kind: "sheet", name: "envs", locator: name }],
-			});
-		}
-		// A running VM keeps its configuration until it restarts: read whether it is still current.
-		if (editing.kind === "gondolin")
-			void saving.then(
-				() => readVm(name)?.then((vm) => setVm(name, vm)),
-				() => {},
-			);
+		void saving.then(
+			() => {
+				if (!mounted.current) return;
+				if (wasNew && currentScreen.current === startScreen) {
+					pendingScreen.current = { from: startScreen, to: name };
+					setEditing((current) =>
+						current && current.draft.name.trim() === name ? { ...current, existing: true } : current,
+					);
+					void nav.replace({
+						...nav.route,
+						layers: [...nav.route.layers.slice(0, -1), { kind: "sheet", name: "envs", locator: name }],
+					});
+				}
+				// A running VM keeps its configuration until it restarts: read whether it is still current.
+				if (kind === "gondolin") void readVm(name)?.then((vm) => setVm(name, vm));
+			},
+			() => {},
+		);
 		return saving;
 	};
 	/**

@@ -56,7 +56,7 @@ const workspaceStub = {
 					size: 24,
 					binary: false,
 					truncated: false,
-					text: "const one = 1;\nconst two = 2;\n",
+					text: "const one = 1;\nconst two = 2;\nconst three = 3;\n",
 				};
 			case "status":
 				return { kind: "status", repo: false };
@@ -98,6 +98,14 @@ if (seeded === "comments") {
 		{ id: "other", path: "a.ts", view: "file", start: 1, end: 1, quote: "const one = 1;", text: "conv2 comment" },
 	];
 	localStorage.setItem("nycode-review:s1:2", JSON.stringify(conv2));
+} else if (seeded === "three") {
+	const comments: ReviewComment[] = [
+		{ id: "c1", path: "a.ts", view: "file", start: 1, end: 1, quote: "const one = 1;", text: "first comment" },
+		{ id: "c2", path: "a.ts", view: "file", start: 2, end: 2, quote: "const two = 2;", text: "second comment" },
+		{ id: "c3", path: "a.ts", view: "file", start: 3, end: 3, quote: "const three = 3;", text: "third comment" },
+	];
+	localStorage.setItem("nycode-review:s1:1", JSON.stringify(comments));
+	localStorage.removeItem("nycode-review:s1:2");
 } else {
 	localStorage.removeItem("nycode-review:s1:1");
 	localStorage.removeItem("nycode-review:s1:2");
