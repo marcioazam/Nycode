@@ -215,6 +215,7 @@ step "shellcheck (changed)" each shellcheck -x -- "${SH[@]}"
 step "shfmt -d (changed)" each shfmt -i 2 -d -- "${SH[@]}"
 step "markdownlint (changed)" each markdownlint -- "${MD[@]}"
 step "structure (changed)" structure_changed
+step "layer-boundaries" python3 "$CIDIR/lint/boundaries/layer_boundaries.py" --root "$ROOT"
 step "check-refs" python3 scripts/check-refs.py
 step "core-scope" python3 scripts/ci/lint/core_scope.py
 step "criterio2" python3 "$CIDIR/lint/criterio2/criterio2.py"

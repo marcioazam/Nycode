@@ -25,6 +25,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+REPO_ROOT="$(pwd)"
 
 SKIP_INSTALL=false
 SKIP_BUILD=false
@@ -137,8 +138,10 @@ for platform in "${PLATFORMS[@]}"; do
     # the Bun that made it; the executable embeds that same Bun (bun docs/bundler/index.mdx, "Bytecode").
     if [[ "$platform" == windows-* ]]; then
         bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode.exe"
+        python3 "$REPO_ROOT/scripts/ci/release/binary_headers.py" verify --platform "$platform" "$OUTPUT_DIR/$platform/nycode.exe"
     else
         bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode"
+        python3 "$REPO_ROOT/scripts/ci/release/binary_headers.py" verify --platform "$platform" "$OUTPUT_DIR/$platform/nycode"
     fi
 done
 
@@ -176,9 +179,9 @@ for platform in "${PLATFORMS[@]}"; do
         echo "Creating nycode-$platform.zip..."
         (cd "$platform" && zip -r ../nycode-$platform.zip .)
     else
-        # Unix platforms (tar.gz) - use wrapper directory for mise compatibility
+        # Unix platforms (deterministic tar.gz: mtime=0, uid/gid=0, sorted entries)
         echo "Creating nycode-$platform.tar.gz..."
-        mv "$platform" nycode && tar -czf nycode-$platform.tar.gz nycode && mv nycode "$platform"
+        python3 "$REPO_ROOT/scripts/ci/release/binary_headers.py" tar --source "$platform" --output "nycode-$platform.tar.gz" --prefix nycode
     fi
 done
 
