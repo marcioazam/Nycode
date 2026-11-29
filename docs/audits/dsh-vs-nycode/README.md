@@ -1,6 +1,6 @@
 # Auditoria Comparativa: `deepseek-harness` (`dsh`) vs `nycode`
 
-Auditoria técnica (a fase de auditoria não alterou código do `nycode` nem executou código do `dsh`; a implementação dos achados está em [implementacao.md](implementacao.md)) comparando o `deepseek-harness` (`dsh-v0.2.3-alpha.2`) contra o `nycode` (`docs/PRD.md` — harness de código leve, binário único e melhor custo x assertividade). Concluída com **100% de leitura verificada** de todas as linhas válidas de código, testes, benchmarks, scripts, CI, patches e manifests de ambos os repositórios, e **100% de comparação bilateral** (`dsh -> nycode` e `nycode -> dsh`).
+Auditoria técnica (a fase de auditoria não alterou código do `nycode` nem executou código do `dsh`; a implementação dos achados está em [implementacao.md](implementacao.md), com o estado dos gates da PR `#454` e o prompt de retomada no fim daquele arquivo) comparando o `deepseek-harness` (`dsh-v0.2.3-alpha.2`) contra o `nycode` (`docs/PRD.md` — harness de código leve, binário único e melhor custo x assertividade). Concluída com **100% de leitura verificada** de todas as linhas válidas de código, testes, benchmarks, scripts, CI, patches e manifests de ambos os repositórios, e **100% de comparação bilateral** (`dsh -> nycode` e `nycode -> dsh`).
 
 ## Identificação das fontes
 
