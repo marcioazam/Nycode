@@ -74,8 +74,8 @@ import {
 import {
 	adjustMaxTokensForThinking,
 	buildBaseOptions,
-	clampMaxTokensToContext,
 	clampReasoning,
+	fitOutputTokensToContextWindow,
 } from "./simple-options.ts";
 import {
 	hasExceededStrictToolLimits,
@@ -619,15 +619,17 @@ export const streamSimple: StreamFunction<"bedrock-converse-stream", SimpleStrea
 			options.thinkingBudgets,
 		);
 
-		const maxTokens = clampMaxTokensToContext(model, context, adjusted.maxTokens);
-
+		const fit = fitOutputTokensToContextWindow(model, context, adjusted.maxTokens, adjusted.thinkingBudget);
+		if (fit.kind !== "thinking") {
+			return stream(model, context, { ...base, maxTokens: fit.maxTokens } satisfies BedrockOptions);
+		}
 		return stream(model, context, {
 			...base,
-			maxTokens,
+			maxTokens: fit.maxTokens,
 			reasoning: options.reasoning,
 			thinkingBudgets: {
 				...(options.thinkingBudgets || {}),
-				[clampReasoning(options.reasoning)!]: Math.min(adjusted.thinkingBudget, Math.max(0, maxTokens - 1024)),
+				[clampReasoning(options.reasoning)!]: fit.thinkingBudgetTokens,
 			},
 		} satisfies BedrockOptions);
 	}

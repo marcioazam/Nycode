@@ -17,10 +17,9 @@ export type { OpenAICompletionsOptions } from "./api/openai-completions.ts";
 export type { OpenAIResponsesOptions } from "./api/openai-responses.ts";
 export {
 	clampMaxTokensToContext,
-	type FitOutputTokensOptions,
 	fitOutputTokensToContextWindow,
-	MIN_FITTED_OUTPUT_TOKENS,
-	OUTPUT_FIT_HEADWAY_TOKENS,
+	MIN_THINKING_BUDGET_TOKENS,
+	type OutputFit,
 } from "./api/simple-options.ts";
 export { enforceProviderImageBudget } from "./api/transform-messages.ts";
 export * from "./auth/context.ts";
@@ -36,6 +35,7 @@ export type {
 	OAuthSelectOption,
 	OAuthSelectPrompt,
 } from "./compat/extension-oauth-types.ts";
+export * from "./leak-heal-stream.ts";
 export * from "./models.ts";
 export * from "./models-store.ts";
 export * from "./providers/faux.ts";

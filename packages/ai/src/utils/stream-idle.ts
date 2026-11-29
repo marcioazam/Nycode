@@ -1,3 +1,6 @@
+import type { ProviderEnv } from "../types.ts";
+import { getProviderEnvValue } from "./provider-env.ts";
+
 export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 900_000;
 
 export class StreamIdleTimeoutError extends Error {
@@ -42,6 +45,7 @@ export async function* withStreamIdleTimeout<T>(
 
 	const iterator = source[Symbol.asyncIterator]();
 	let sawEvent = false;
+	let timedOut = false;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	const clearWatchdog = () => {
@@ -63,6 +67,7 @@ export async function* withStreamIdleTimeout<T>(
 					rejectTimeout = reject;
 				});
 				timer = setTimeout(() => {
+					timedOut = true;
 					const err = new StreamIdleTimeoutError(activeTimeoutMs, phase);
 					options.onTimeout?.(err);
 					rejectTimeout(err);
@@ -82,6 +87,29 @@ export async function* withStreamIdleTimeout<T>(
 		}
 	} finally {
 		clearWatchdog();
-		await iterator.return?.();
+		if (timedOut) {
+			// An async generator queues return() behind the next() that stalled, so awaiting it would
+			// hang forever: ask the source to close and leave without waiting.
+			iterator.return?.()?.catch(() => {});
+		} else {
+			await iterator.return?.();
+		}
 	}
+}
+
+/** Idle timeout set by `NYCODE_STREAM_IDLE_MS`; 0 (watchdog off) when unset or not a positive integer. */
+export function streamIdleTimeoutMsFromEnv(env?: ProviderEnv): number {
+	const raw = getProviderEnvValue("NYCODE_STREAM_IDLE_MS", env);
+	const ms = raw === undefined ? 0 : Number(raw);
+	return Number.isInteger(ms) && ms > 0 ? ms : 0;
+}
+
+/** Apply the `NYCODE_STREAM_IDLE_MS` watchdog to a provider stream; returns `source` itself when it is off. */
+export function withEnvStreamIdleTimeout<T>(
+	source: AsyncIterable<T>,
+	env: ProviderEnv | undefined,
+	signal?: AbortSignal,
+): AsyncIterable<T> {
+	const idleTimeoutMs = streamIdleTimeoutMsFromEnv(env);
+	return idleTimeoutMs > 0 ? withStreamIdleTimeout(source, { idleTimeoutMs, signal }) : source;
 }

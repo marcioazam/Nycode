@@ -21,8 +21,8 @@ const CONTEXT_SAFETY_RATIO = 0.15;
 // output is capped at this size so an OpenRouter overcount still fits for a while before compaction.
 const MIN_OUTPUT_WITH_RATIO_MARGIN = 32768;
 const MIN_MAX_TOKENS = 1;
-export const OUTPUT_FIT_HEADWAY_TOKENS = 64;
-export const MIN_FITTED_OUTPUT_TOKENS = 1024;
+// Anthropic and Bedrock reject budget-based thinking below this budget.
+export const MIN_THINKING_BUDGET_TOKENS = 1024;
 
 /** Fit maxTokens into the context window, leaving room for the input being counted higher than estimated. */
 export function clampMaxTokensToContext(model: Model<Api>, context: TranscriptContext, maxTokens: number): number {
@@ -37,36 +37,29 @@ export function clampMaxTokensToContext(model: Model<Api>, context: TranscriptCo
 	return Math.min(maxTokens, Math.max(MIN_MAX_TOKENS, room));
 }
 
-export interface FitOutputTokensOptions {
-	headwayTokens?: number;
-	minOutputTokens?: number;
-	thinkingBudgetTokens?: number;
-}
+/** Output budget of one request after fitting it into the remaining context window. */
+export type OutputFit =
+	| { kind: "plain"; maxTokens: number }
+	| { kind: "thinking"; maxTokens: number; thinkingBudgetTokens: number }
+	// The window leaves no room for a valid thinking budget plus an answer: send the request without
+	// thinking instead of a budget the provider rejects with HTTP 400.
+	| { kind: "thinking-dropped"; maxTokens: number };
 
 /**
- * Clamp `requestedMaxTokens` when `estimatedInput + requestedMaxTokens + headway > contextWindow`,
- * respecting a `minOutputTokens` floor (default 1024, never exceeding `requestedMaxTokens`) and
- * optional `thinkingBudgetTokens + MIN_ANSWER_TOKENS` floor.
+ * Fit `requestedMaxTokens` into the context window (same margin as `clampMaxTokensToContext`) and,
+ * when a thinking budget is given, shrink it so `MIN_ANSWER_TOKENS` stay for the answer.
  */
 export function fitOutputTokensToContextWindow(
-	model: Pick<Model<Api>, "contextWindow" | "maxTokens">,
+	model: Model<Api>,
 	context: TranscriptContext,
-	requestedMaxTokens?: number,
-	options?: FitOutputTokensOptions,
-): number | undefined {
-	const requested = requestedMaxTokens ?? model.maxTokens;
-	if (requested === undefined || requested <= 0) return requestedMaxTokens;
-	if (model.contextWindow <= 0) return requested;
-	const headway = options?.headwayTokens ?? OUTPUT_FIT_HEADWAY_TOKENS;
-	const estimatedInput = estimateContextTokens(context).tokens;
-	const room = model.contextWindow - estimatedInput - headway;
-	if (room >= requested) return requested;
-	const baseFloor = Math.min(requested, options?.minOutputTokens ?? MIN_FITTED_OUTPUT_TOKENS);
-	const thinkingFloor =
-		options?.thinkingBudgetTokens && options.thinkingBudgetTokens > 0
-			? Math.min(requested, options.thinkingBudgetTokens + MIN_ANSWER_TOKENS)
-			: baseFloor;
-	return Math.min(requested, Math.max(Math.max(baseFloor, thinkingFloor), room));
+	requestedMaxTokens: number,
+	thinkingBudgetTokens?: number,
+): OutputFit {
+	const maxTokens = clampMaxTokensToContext(model, context, requestedMaxTokens);
+	if (thinkingBudgetTokens === undefined) return { kind: "plain", maxTokens };
+	const budget = Math.min(thinkingBudgetTokens, maxTokens - MIN_ANSWER_TOKENS);
+	if (budget < MIN_THINKING_BUDGET_TOKENS) return { kind: "thinking-dropped", maxTokens };
+	return { kind: "thinking", maxTokens, thinkingBudgetTokens: budget };
 }
 
 export function resolveSamplingParams(
@@ -91,7 +84,7 @@ export function buildBaseOptions(
 	return {
 		temperature: options?.temperature,
 		samplingParams,
-		maxTokens: clampMaxTokensToContext(model, context, options?.maxTokens ?? model.maxTokens),
+		maxTokens: fitOutputTokensToContextWindow(model, context, options?.maxTokens ?? model.maxTokens).maxTokens,
 		signal: options?.signal,
 		telemetry: options?.telemetry,
 		apiKey: apiKey || options?.apiKey,

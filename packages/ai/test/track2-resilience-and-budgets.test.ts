@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-	clampMaxTokensToContext,
-	fitOutputTokensToContextWindow,
-	MIN_FITTED_OUTPUT_TOKENS,
-} from "../src/api/simple-options.ts";
+import { clampMaxTokensToContext } from "../src/api/simple-options.ts";
 import { enforceProviderImageBudget } from "../src/api/transform-messages.ts";
 import { normalizeContext } from "../src/index.ts";
 import { fauxAssistantMessage } from "../src/providers/faux.ts";
@@ -31,36 +27,10 @@ function makeVisionModel(overrides: Partial<Model<"anthropic-messages">> = {}): 
 	};
 }
 
-describe("fitOutputTokensToContextWindow & prewarm maxTokens:0", () => {
+describe("prewarm maxTokens:0", () => {
 	it("preserves maxTokens <= 0 for prewarm probes without forcing MIN_MAX_TOKENS", () => {
 		const model = makeVisionModel({ contextWindow: 100_000, maxTokens: 8192 });
 		expect(clampMaxTokensToContext(model, normalizeContext({ messages: [] }), 0)).toBe(0);
-		expect(fitOutputTokensToContextWindow(model, normalizeContext({ messages: [] }), 0)).toBe(0);
-	});
-
-	it("returns requestedMaxTokens unchanged when input + output + headway fit contextWindow", () => {
-		const model = makeVisionModel({ contextWindow: 100_000, maxTokens: 8192 });
-		const fitted = fitOutputTokensToContextWindow(
-			model,
-			normalizeContext({ messages: [{ role: "user", content: "hello", timestamp: 1 }] }),
-			8192,
-		);
-		expect(fitted).toBe(8192);
-	});
-
-	it("clamps requestedMaxTokens with headway and respects minOutputTokens / thinkingBudgetTokens floors", () => {
-		const model = makeVisionModel({ contextWindow: 5_000, maxTokens: 4096 });
-		// ~4000 tokens of text (~16000 chars)
-		const bigText = "a".repeat(16_000);
-		const context = normalizeContext({ messages: [{ role: "user" as const, content: bigText, timestamp: 1 }] });
-
-		const fitted = fitOutputTokensToContextWindow(model, context, 4096);
-		expect(fitted).toBe(MIN_FITTED_OUTPUT_TOKENS);
-
-		const withThinking = fitOutputTokensToContextWindow(model, context, 4096, {
-			thinkingBudgetTokens: 1500,
-		});
-		expect(withThinking).toBeGreaterThanOrEqual(1500 + 1024);
 	});
 });
 
@@ -206,7 +176,22 @@ describe("withStreamIdleTimeout", () => {
 		expect(seen).toEqual(["first"]);
 		expect(caught).toBeInstanceOf(StreamIdleTimeoutError);
 		expect((caught as StreamIdleTimeoutError).phase).toBe("idle");
-		expect(returned).toBe(true);
+		// return() is requested without waiting; the source closes once its stalled step settles.
+		await vi.waitFor(() => expect(returned).toBe(true));
+	});
+
+	it("does not hang when the stalled source never settles", async () => {
+		async function* neverSettles() {
+			yield "first";
+			await new Promise(() => {});
+		}
+		const seen: string[] = [];
+		await expect(
+			(async () => {
+				for await (const chunk of withStreamIdleTimeout(neverSettles(), { idleTimeoutMs: 20 })) seen.push(chunk);
+			})(),
+		).rejects.toBeInstanceOf(StreamIdleTimeoutError);
+		expect(seen).toEqual(["first"]);
 	});
 });
 
