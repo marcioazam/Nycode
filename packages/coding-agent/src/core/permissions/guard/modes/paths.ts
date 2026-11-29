@@ -1,5 +1,6 @@
 // Scope, protected and critical paths of the permission modes. Port of permissions/paths.py; symlinks go through realpath.
 import * as fs from "node:fs";
+import { matchesPathRules } from "../../rules/path-rules.ts";
 import { dirname, expanduser, isabs, join, normpath, realpath } from "../py-path.ts";
 
 const PROTECTED_DIR_NAMES = new Set([
@@ -69,14 +70,28 @@ export function resolve(input: unknown, cwd: string): [string, string] | undefin
 	return [normpath(joined), realpath(joined)];
 }
 
-export function scopeRoots(cwd: string, project: string): string[] {
+export function scopeRoots(cwd: string, project: string, additionalDirectories: readonly string[] = []): string[] {
 	const roots: string[] = [];
-	for (const r of [cwd, project]) {
+	for (const r of [cwd, project, ...additionalDirectories]) {
 		if (!r) continue;
 		const real = realpath(r);
 		if (real !== "/" && !roots.includes(real)) roots.push(real);
 	}
 	return roots;
+}
+
+export interface ExcludeScope {
+	project: string;
+	patterns: readonly string[];
+}
+
+export function isExcludedTarget(path: string, cwd: string, exclude?: ExcludeScope): boolean {
+	if (!exclude || exclude.patterns.length === 0) return false;
+	return matchesPathRules(path, [...exclude.patterns], {
+		cwd,
+		projectRoot: exclude.project,
+		home: expanduser("~"),
+	});
 }
 
 export const insidePath = (path: string, root: string): boolean =>
@@ -101,12 +116,18 @@ export function isCritical(path: string, roots: string[]): boolean {
 	return [...roots, realpath(expanduser("~"))].some((r) => insidePath(r, path));
 }
 
-/** The lexical and real path when both are in scope and none is protected. */
-export function scopedTarget(arg: string, cwd: string, roots: string[]): [string, string] | undefined {
+/** The lexical and real path when both are in scope, not excluded, and none is protected. */
+export function scopedTarget(
+	arg: string,
+	cwd: string,
+	roots: string[],
+	exclude?: ExcludeScope,
+): [string, string] | undefined {
 	const r = resolve(arg, cwd);
 	if (r === undefined) return undefined;
 	const [lex, real] = r;
 	if (!(inScope(lex, roots) && inScope(real, roots)) || isProtected(lex) || isProtected(real)) return undefined;
+	if (isExcludedTarget(lex, cwd, exclude) || isExcludedTarget(real, cwd, exclude)) return undefined;
 	return r;
 }
 

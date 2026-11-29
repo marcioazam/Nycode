@@ -7,6 +7,7 @@ import { abspath, basename, expanduser, isabs, join, normpath, realpath } from "
 
 const GREP_LISTING_LIMIT = 20_000;
 const READ_DENY_DIR_NAMES = [".ssh", ".config/claude-secrets", ".gnupg"];
+const DIR_LISTING_DENY_NAMES = [".ssh", ".gnupg", ".aws", ".kube", ".config/claude-secrets", ".nycode/agent"];
 const READ_DENY_FILE_NAMES = [
 	...[".codex/auth.json", ".config/mcp/secrets.env", ".nycode/agent/auth.json", ".nycode/agent/mcp-auth.json"],
 	...[".nycode/agent/.credentials.json", ".nycode/agent/local.env"],
@@ -115,6 +116,38 @@ export function checkGrep(path: string | undefined, cwd: string): Finding[] {
 	for (const cand of new Set([p, realpath(p)])) {
 		const why = grepDenied(cand);
 		if (why) return [["deny", `Grep em área de segredos bloqueado (${why}): ${p}`]];
+	}
+	return [];
+}
+
+function dirListingDenied(cand: string): boolean {
+	if (readDenied(cand)) return true;
+	if (cand === "/proc" || cand.startsWith("/proc/")) return true;
+	return homes().some((h) => DIR_LISTING_DENY_NAMES.some((d) => inside(cand, join(h, d))));
+}
+
+/** Static path prefix before the first glob metacharacter, when `pattern` carries a root (`~/` or `/`). */
+function patternPathPrefix(pattern: string): string | undefined {
+	if (!(pattern.startsWith("~/") || pattern.startsWith("/"))) return undefined;
+	const cut = pattern.search(/[*?[]/);
+	const prefix = (cut < 0 ? pattern : pattern.slice(0, cut)).replace(/\/+$/, "");
+	return prefix || undefined;
+}
+
+/**
+ * Directory-listing guard for `Find`/`Glob` and `LS`.
+ * Denies secret areas (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.kube`, `~/.config/claude-secrets`,
+ * `~/.nycode/agent`, `/proc`, and any `readDenied` path) without blocking ordinary workspace
+ * listings in repositories that contain a root `.env` file.
+ */
+export function checkDirListing(path: string | undefined, cwd: string, label: string, pattern?: string): Finding[] {
+	const targets: string[] = [path ? absolute(path, cwd) : abspath(cwd)];
+	const fromPattern = pattern ? patternPathPrefix(pattern) : undefined;
+	if (fromPattern) targets.push(absolute(fromPattern, cwd));
+	for (const p of targets) {
+		for (const cand of new Set([p, realpath(p)])) {
+			if (dirListingDenied(cand)) return [["deny", `${label} em área de segredos bloqueado: ${p}`]];
+		}
 	}
 	return [];
 }

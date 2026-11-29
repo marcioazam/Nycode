@@ -26,6 +26,50 @@ const PermissionsSettingsSchema = Type.Object({
 			description: "Disable bypass permissions mode across CLI, settings, and interactive toggles.",
 		}),
 	),
+	defaultMode: Type.Optional(
+		Type.Union(
+			[
+				Type.Literal("default"),
+				Type.Literal("acceptEdits"),
+				Type.Literal("plan"),
+				Type.Literal("dontAsk"),
+				Type.Literal("bypassPermissions"),
+				Type.Literal("auto"),
+			],
+			{ description: "Default permission mode for the session." },
+		),
+	),
+	allow: Type.Optional(
+		Type.Array(Type.String(), {
+			description: "Declarative allow rules (e.g. Bash(git status), Read(src/**), mcp__docs__*).",
+		}),
+	),
+	ask: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Declarative ask rules overriding default allow and prompting interactively (or denying in dontAsk).",
+		}),
+	),
+	deny: Type.Optional(
+		Type.Array(Type.String(), {
+			description: "Declarative deny rules (always take precedence over ask, allow, and bypass).",
+		}),
+	),
+	additionalDirectories: Type.Optional(
+		Type.Array(Type.String(), {
+			description: "Additional directories allowed for reads and edits alongside the workspace root.",
+		}),
+	),
+	blockWritesOutsideWorkingDirectories: Type.Optional(
+		Type.Boolean({
+			description: "Hard-deny writes outside working directories and additionalDirectories (immune to bypass).",
+		}),
+	),
+	workingDirectoriesExclude: Type.Optional(
+		Type.Array(Type.String(), {
+			description: "Gitignore-style path globs excluded from working directory write scope.",
+		}),
+	),
 });
 
 const HarnessSettingsSchema = Type.Object({
@@ -272,9 +316,81 @@ const StatusLineSettingsSchema = Type.Object({
 	refreshInterval: Type.Optional(Type.Number({ minimum: 1 })),
 });
 
+const SandboxCredentialRuleSchema = Type.Object({
+	mode: Type.Union([Type.Literal("deny"), Type.Literal("mask")]),
+	injectHosts: Type.Optional(Type.Array(Type.String())),
+	extract: Type.Optional(Type.String()),
+	onExtractNoMatch: Type.Optional(Type.Union([Type.Literal("deny"), Type.Literal("passthrough")])),
+	decode: Type.Optional(Type.Literal("jwt")),
+	maskClaims: Type.Optional(Type.Array(Type.String())),
+	sigv4: Type.Optional(
+		Type.Object({
+			secretKeyEnv: Type.Optional(Type.String()),
+			sessionTokenEnv: Type.Optional(Type.String()),
+			region: Type.Optional(Type.String()),
+			service: Type.Optional(Type.String()),
+		}),
+	),
+});
+
+const SandboxSettingsSchema = Type.Object({
+	enabled: Type.Optional(
+		Type.Boolean({ description: "Enable OS-level command sandbox (bwrap on Linux, Seatbelt on macOS)." }),
+	),
+	autoAllowBashIfSandboxed: Type.Optional(Type.Boolean()),
+	allowUnsandboxedCommands: Type.Optional(Type.Boolean()),
+	excludedCommands: Type.Optional(Type.Array(Type.String())),
+	failIfUnavailable: Type.Optional(Type.Boolean()),
+	enableWeakerNestedSandbox: Type.Optional(Type.Boolean()),
+	enableWeakerNetworkIsolation: Type.Optional(Type.Boolean()),
+	bwrapPath: Type.Optional(Type.String()),
+	socatPath: Type.Optional(Type.String()),
+	filesystem: Type.Optional(
+		Type.Object({
+			disabled: Type.Optional(Type.Boolean()),
+			allowWrite: Type.Optional(Type.Array(Type.String())),
+			denyWrite: Type.Optional(Type.Array(Type.String())),
+			denyRead: Type.Optional(Type.Array(Type.String())),
+			allowRead: Type.Optional(Type.Array(Type.String())),
+			allowManagedReadPathsOnly: Type.Optional(Type.Boolean()),
+		}),
+	),
+	network: Type.Optional(
+		Type.Object({
+			allowedDomains: Type.Optional(Type.Array(Type.String())),
+			deniedDomains: Type.Optional(Type.Array(Type.String())),
+			allowManagedDomainsOnly: Type.Optional(Type.Boolean()),
+			strictAllowlist: Type.Optional(Type.Boolean()),
+			allowLocalBinding: Type.Optional(Type.Boolean()),
+			allowUnixSockets: Type.Optional(Type.Array(Type.String())),
+			allowAllUnixSockets: Type.Optional(Type.Boolean()),
+			httpProxyPort: Type.Optional(Type.Integer({ minimum: 0, maximum: 65535 })),
+			socksProxyPort: Type.Optional(Type.Integer({ minimum: 0, maximum: 65535 })),
+		}),
+	),
+	tlsTerminate: Type.Optional(
+		Type.Object({
+			enabled: Type.Optional(Type.Boolean()),
+			caCertPath: Type.Optional(Type.String()),
+			caKeyPath: Type.Optional(Type.String()),
+		}),
+	),
+	credentials: Type.Optional(
+		Type.Object({
+			allowPlaintextInject: Type.Optional(Type.Boolean()),
+			env: Type.Optional(Type.Record(Type.String(), SandboxCredentialRuleSchema)),
+			files: Type.Optional(Type.Record(Type.String(), SandboxCredentialRuleSchema)),
+		}),
+	),
+});
+
 /** Properties added to `SettingsSchema`, one per block of section 5. */
 export const NycodeSettingsProperties = {
 	permissions: Type.Optional(PermissionsSettingsSchema),
+	sandbox: Type.Optional(SandboxSettingsSchema),
+	allowManagedPermissionRulesOnly: Type.Optional(
+		Type.Boolean({ description: "When set in managed settings, ignore permission rules from lower scopes." }),
+	),
 	harness: Type.Optional(HarnessSettingsSchema),
 	subagent: Type.Optional(SubagentSettingsSchema),
 	tools: Type.Optional(ToolsSettingsSchema),

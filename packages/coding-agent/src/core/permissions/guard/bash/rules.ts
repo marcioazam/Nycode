@@ -10,6 +10,7 @@ import { fetches, fetchTag, isInterpreter, readsStdin, SHELLS, stripPrefixes } f
 import { basename } from "../py-path.ts";
 import { devBlocked } from "../rules/read.ts";
 import { catastrophicRmTarget, commandFindings } from "./commands.ts";
+import { scanSegmentReads } from "./read-scan.ts";
 import { checkSelfKill, fullMatchPattern, matchesSelf, selfKillMessage } from "./self-kill.ts";
 
 /** Above MAX_DEPTH: ask, but the analysis goes on (a deny still wins) up to HARD_DEPTH. */
@@ -142,6 +143,7 @@ export function checkSegment(
 	const found: Finding[] = [];
 	const [real, priv] = stripPrefixes(argv);
 	if (priv) found.push(["ask", "comando com privilégio (sudo/su/doas)"]);
+	found.push(...scanSegmentReads(argv, real, cwd));
 	if (real.length === 0) return [found, undefined];
 	if (FIND_EXEC.has(real[0])) return [[...found, ...execFindings(real.slice(1), top, cwd, depth)], undefined];
 	if (EXPANSION_WORD_RE.test(real[0])) {

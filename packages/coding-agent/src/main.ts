@@ -766,6 +766,17 @@ export async function main(args: string[], options?: MainOptions) {
 		parsed.bypassPermissions = false;
 		parsed.projectTrustOverride = false;
 	}
+	if (parsed.permissionMode !== undefined) {
+		if (parsed.permissionMode === "bypassPermissions") {
+			parsed.bypassPermissions = true;
+			process.env.NYCODE_PERMISSION_MODE = "bypassPermissions";
+		} else if (parsed.permissionMode === "plan") {
+			parsed.unknownFlags.set("plan", true);
+			process.env.NYCODE_PERMISSION_MODE = "plan";
+		} else {
+			process.env.NYCODE_PERMISSION_MODE = parsed.permissionMode;
+		}
+	}
 	if (parsed.permissionPrompts !== undefined) {
 		setPermissionPromptsEnabled(parsed.permissionPrompts);
 	} else if (parsed.safeMode && appMode !== "interactive") {

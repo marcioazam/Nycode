@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
+import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
 import { getShellConfig, getShellEnv } from "../../utils/shell.ts";
 import { cancelBackgroundRun } from "../subagent/fleet/background.ts";
 import type { RunRecord, RunRegistry } from "./registry.ts";
@@ -183,7 +184,60 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 		repeatable: true,
 	});
 	rec.logPath = join(dir, `${rec.id}.log`);
+	const sandbox = getActiveSandboxRuntime();
+	const attachChild = (child: ReturnType<typeof spawn>, logFd: number): void => {
+		rec.pid = rec.pgid = child.pid;
+		child.on("error", (err) => {
+			reg.push(rec, `${err.message}\n`);
+			reg.finish(rec, { exitCode: 127 });
+		});
+		child.on("exit", (code, sig) => {
+			readNew(reg, rec);
+			reg.finish(rec, { exitCode: code ?? undefined, signal: sig ?? undefined });
+		});
+		child.unref();
+		closeSync(logFd);
+	};
+	if (sandbox?.getStatus().enabled) {
+		const fd = openSync(rec.logPath, "a", 0o600);
+		void sandbox
+			.prepareCommandSpawn(opts.command, opts.cwd, getShellEnv())
+			.then((prepared) => {
+				if (prepared.sandboxed) {
+					const child = spawn(prepared.file, prepared.args, {
+						cwd: prepared.cwd,
+						detached: process.platform !== "win32",
+						env: prepared.env,
+						stdio: ["ignore", fd, fd],
+						windowsHide: true,
+					});
+					attachChild(child, fd);
+				} else {
+					const args = commandFromStdin ? shellConfig.args : [...shellConfig.args, opts.command];
+					const child = spawn(shellConfig.shell, args, {
+						cwd: opts.cwd,
+						detached: process.platform !== "win32",
+						env: prepared.env,
+						stdio: [commandFromStdin ? "pipe" : "ignore", fd, fd],
+						windowsHide: true,
+					});
+					if (commandFromStdin) {
+						child.stdin?.on("error", () => {});
+						child.stdin?.end(`${opts.command}\n`);
+					}
+					attachChild(child, fd);
+				}
+			})
+			.catch((err: unknown) => {
+				closeSync(fd);
+				reg.push(rec, `${err instanceof Error ? err.message : String(err)}\n`);
+				reg.finish(rec, { exitCode: 127 });
+			});
+		ensurePolling(reg);
+		return rec;
+	}
 	const fd = openSync(rec.logPath, "a", 0o600);
+	let fdClosed = false;
 	try {
 		const args = commandFromStdin ? shellConfig.args : [...shellConfig.args, opts.command];
 		const child = spawn(shellConfig.shell, args, {
@@ -197,21 +251,13 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 			child.stdin?.on("error", () => {});
 			child.stdin?.end(`${opts.command}\n`);
 		}
-		rec.pid = rec.pgid = child.pid;
-		child.on("error", (err) => {
-			reg.push(rec, `${err.message}\n`);
-			reg.finish(rec, { exitCode: 127 });
-		});
-		child.on("exit", (code, sig) => {
-			readNew(reg, rec);
-			reg.finish(rec, { exitCode: code ?? undefined, signal: sig ?? undefined });
-		});
-		child.unref();
+		attachChild(child, fd);
+		fdClosed = true;
 	} catch (e) {
 		reg.finish(rec, { exitCode: 127 });
 		throw e;
 	} finally {
-		closeSync(fd);
+		if (!fdClosed) closeSync(fd);
 	}
 	ensurePolling(reg);
 	return rec;

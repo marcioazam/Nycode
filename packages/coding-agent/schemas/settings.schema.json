@@ -816,8 +816,364 @@
           "type": "string",
           "const": "disable",
           "description": "Disable bypass permissions mode across CLI, settings, and interactive toggles."
+        },
+        "defaultMode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "default"
+            },
+            {
+              "type": "string",
+              "const": "acceptEdits"
+            },
+            {
+              "type": "string",
+              "const": "plan"
+            },
+            {
+              "type": "string",
+              "const": "dontAsk"
+            },
+            {
+              "type": "string",
+              "const": "bypassPermissions"
+            },
+            {
+              "type": "string",
+              "const": "auto"
+            }
+          ],
+          "description": "Default permission mode for the session."
+        },
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Declarative allow rules (e.g. Bash(git status), Read(src/**), mcp__docs__*)."
+        },
+        "ask": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Declarative ask rules overriding default allow and prompting interactively (or denying in dontAsk)."
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Declarative deny rules (always take precedence over ask, allow, and bypass)."
+        },
+        "additionalDirectories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Additional directories allowed for reads and edits alongside the workspace root."
+        },
+        "blockWritesOutsideWorkingDirectories": {
+          "type": "boolean",
+          "description": "Hard-deny writes outside working directories and additionalDirectories (immune to bypass)."
+        },
+        "workingDirectoriesExclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Gitignore-style path globs excluded from working directory write scope."
         }
       }
+    },
+    "sandbox": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Enable OS-level command sandbox (bwrap on Linux, Seatbelt on macOS)."
+        },
+        "autoAllowBashIfSandboxed": {
+          "type": "boolean"
+        },
+        "allowUnsandboxedCommands": {
+          "type": "boolean"
+        },
+        "excludedCommands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "failIfUnavailable": {
+          "type": "boolean"
+        },
+        "enableWeakerNestedSandbox": {
+          "type": "boolean"
+        },
+        "enableWeakerNetworkIsolation": {
+          "type": "boolean"
+        },
+        "bwrapPath": {
+          "type": "string"
+        },
+        "socatPath": {
+          "type": "string"
+        },
+        "filesystem": {
+          "type": "object",
+          "properties": {
+            "disabled": {
+              "type": "boolean"
+            },
+            "allowWrite": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "denyWrite": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "denyRead": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowRead": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowManagedReadPathsOnly": {
+              "type": "boolean"
+            }
+          }
+        },
+        "network": {
+          "type": "object",
+          "properties": {
+            "allowedDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "deniedDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowManagedDomainsOnly": {
+              "type": "boolean"
+            },
+            "strictAllowlist": {
+              "type": "boolean"
+            },
+            "allowLocalBinding": {
+              "type": "boolean"
+            },
+            "allowUnixSockets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowAllUnixSockets": {
+              "type": "boolean"
+            },
+            "httpProxyPort": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "socksProxyPort": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          }
+        },
+        "tlsTerminate": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "caCertPath": {
+              "type": "string"
+            },
+            "caKeyPath": {
+              "type": "string"
+            }
+          }
+        },
+        "credentials": {
+          "type": "object",
+          "properties": {
+            "allowPlaintextInject": {
+              "type": "boolean"
+            },
+            "env": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "required": [
+                    "mode"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "deny"
+                        },
+                        {
+                          "type": "string",
+                          "const": "mask"
+                        }
+                      ]
+                    },
+                    "injectHosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "extract": {
+                      "type": "string"
+                    },
+                    "onExtractNoMatch": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "deny"
+                        },
+                        {
+                          "type": "string",
+                          "const": "passthrough"
+                        }
+                      ]
+                    },
+                    "decode": {
+                      "type": "string",
+                      "const": "jwt"
+                    },
+                    "maskClaims": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "sigv4": {
+                      "type": "object",
+                      "properties": {
+                        "secretKeyEnv": {
+                          "type": "string"
+                        },
+                        "sessionTokenEnv": {
+                          "type": "string"
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "service": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "files": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "required": [
+                    "mode"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "deny"
+                        },
+                        {
+                          "type": "string",
+                          "const": "mask"
+                        }
+                      ]
+                    },
+                    "injectHosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "extract": {
+                      "type": "string"
+                    },
+                    "onExtractNoMatch": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "deny"
+                        },
+                        {
+                          "type": "string",
+                          "const": "passthrough"
+                        }
+                      ]
+                    },
+                    "decode": {
+                      "type": "string",
+                      "const": "jwt"
+                    },
+                    "maskClaims": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "sigv4": {
+                      "type": "object",
+                      "properties": {
+                        "secretKeyEnv": {
+                          "type": "string"
+                        },
+                        "sessionTokenEnv": {
+                          "type": "string"
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "service": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "allowManagedPermissionRulesOnly": {
+      "type": "boolean",
+      "description": "When set in managed settings, ignore permission rules from lower scopes."
     },
     "harness": {
       "type": "object",

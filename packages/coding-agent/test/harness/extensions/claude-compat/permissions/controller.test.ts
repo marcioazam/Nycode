@@ -55,12 +55,13 @@ test("parseMode: aliases ask/auto, bypassPermissions legado distinto e erro expl
 	assert.deepEqual(parseMode("acceptEdits"), { ok: true, mode: "acceptEdits" });
 	assert.deepEqual(parseMode("AUTO"), { ok: true, mode: "acceptEdits" });
 	assert.deepEqual(parseMode("plan"), { ok: true, mode: "plan" });
+	assert.deepEqual(parseMode("dontAsk"), { ok: true, mode: "dontAsk" });
 	assert.deepEqual(parseMode("bypassPermissions"), { ok: true, bypass: true });
-	assert.equal(parseMode("dontAsk").ok, false);
+	assert.equal(parseMode("unknownMode").ok, false);
 	assert.equal(parseMode(undefined).ok, false);
 	assert.deepEqual(
-		["default", "acceptEdits", "plan"].map((m) => nextMode(m as never)),
-		["acceptEdits", "plan", "default"],
+		["default", "acceptEdits", "plan", "dontAsk"].map((m) => nextMode(m as never)),
+		["acceptEdits", "plan", "default", "default"],
 	);
 });
 
@@ -381,7 +382,13 @@ test("sinkFor: pinta cada parte com a cor do modo e junta com · em dim", async 
 		assert.equal(visto, "<accent>⏵⏵ auto</>");
 		s.status(undefined);
 		assert.equal(visto, undefined);
-		assert.deepEqual(COR, { default: "success", acceptEdits: "accent", plan: "bashMode", bypass: "error" });
+		assert.deepEqual(COR, {
+			default: "success",
+			acceptEdits: "accent",
+			plan: "bashMode",
+			dontAsk: "warning",
+			bypass: "error",
+		});
 	} finally {
 		if (cor !== undefined) process.env.NO_COLOR = cor;
 	}

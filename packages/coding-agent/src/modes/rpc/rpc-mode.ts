@@ -578,6 +578,11 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "bash": {
+				const gated = await session.gateUserBashCall(command.command);
+				if (gated?.block) {
+					return error(id, "bash", gated.reason ?? "Command blocked by permission policy");
+				}
+
 				const eventResult = await session.extensionRunner.emitUserBash({
 					type: "user_bash",
 					command: command.command,

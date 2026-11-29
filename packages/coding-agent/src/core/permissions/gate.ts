@@ -1,22 +1,53 @@
-// K11: the permission gate in front of every tool call. The native engine (the TypeScript guard) decides here;
-// `permissions.engine` only accepts "native". An engine that throws or a value other than "native" denies the call
-// (C-F8-12).
+// K11: the permission gate in front of every tool call and `!cmd` (user_bash).
+// Strict evaluation order:
+//   1. permissions.engine === "native" (fail-closed)
+//   2. Declarative `deny` rules (immune to bypass and hooks)
+//   3. Native guard `deny` findings (immune to bypass and declarative allow)
+//   4. Declarative `ask` rules (confirm interactively, or block in dontAsk / headless)
+//   5. Declarative `allow` rules
+//   6. Permission mode decision (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`)
+
+import * as os from "node:os";
+import { isProjectApprovedSilently } from "../../extensions/_shared/project/project-approval.ts";
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
 import { isBypassOn } from "./bypass-state.ts";
 import { globalPermissionsEngine } from "./global-settings.ts";
-import { decide } from "./guard/decide.ts";
+import { checkBash } from "./guard/bash/rules.ts";
+import { evaluateNativeGuard } from "./guard/decide.ts";
+import { currentMode } from "./guard/modes/decide.ts";
+import { abspath } from "./guard/py-path.ts";
+import { loadPermissionPolicy } from "./policy.ts";
+import { evaluateDeclarativeRules } from "./rules/evaluate.ts";
 
-/** The tools the embedded guard judges: its hook matcher in settings-defaults.ts is `Bash|run|Edit|Write|Read|Grep`. */
-const GUARDED_TOOLS = new Set(["Bash", "run", "Edit", "Write", "Read", "Grep"]);
+/** Built-in tools judged by the native guard (plus every `mcp__*` tool). */
+const GUARDED_TOOLS = new Set([
+	"Bash",
+	"PowerShell",
+	"run",
+	"Edit",
+	"Write",
+	"MultiEdit",
+	"Read",
+	"Grep",
+	"Glob",
+	"Find",
+	"LS",
+	"WebFetch",
+	"WebSearch",
+	"Agent",
+	"Subagent",
+	"Skill",
+	"Codemode",
+]);
 
-/** What the gate needs from the session: a way to reach the UI. The engine comes from the global settings.json only. */
+const isGuardedTool = (tool: string): boolean => GUARDED_TOOLS.has(tool) || tool.startsWith("mcp__");
+
+/** What the gate needs from the session: a way to reach the UI and project trust state. */
 export interface GateHost {
 	runner: { createContext(): ExtensionContext };
 }
-
-type NativeOutcome = { kind: "pass" } | { kind: "ask"; reason: string } | { kind: "block"; reason: string };
 
 /** Why no engine can decide, or undefined for "native". The removed "script" engine is refused by name: fail closed. */
 function engineUnavailable(engine: string): string | undefined {
@@ -26,31 +57,13 @@ function engineUnavailable(engine: string): string | undefined {
 		: `permissions.engine "${engine}" is not known (use "native"); call denied`;
 }
 
-/** The native engine's outcome for one call; throws when the engine does, and the caller denies the call. */
-function nativeOutcome(toolName: string, input: unknown, cwd: string): NativeOutcome {
-	const call = claudePreCall(toolName, input, cwd);
-	const tool = call.name ?? (toolName === "run" ? "run" : undefined);
-	if (tool === undefined || !GUARDED_TOOLS.has(tool)) return { kind: "pass" };
-	const rawInput = input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
-	const verdict = decide({
-		tool,
-		// `run` is judged by its own action (a `start` with a command already came as Bash)
-		input: tool === "run" ? rawInput : (call.input ?? {}),
-		mode: process.env.NYCODE_PERMISSION_MODE,
-		cwd,
-		project: checkoutRoot(cwd),
-		bypass: isBypassOn(),
-	});
-	return verdict.kind === "allow"
-		? { kind: "pass" }
-		: { kind: verdict.kind === "ask" ? "ask" : "block", reason: verdict.reason };
-}
-
 /** NYCODE_GUARD_FAIL_OPEN=1, set by whoever launches nycode, lets calls through when the engine itself fails. */
 const failOpen = (): boolean => process.env.NYCODE_GUARD_FAIL_OPEN === "1";
 
 const failure = (error: unknown): string =>
 	`The permission engine failed, call denied: ${error instanceof Error ? error.message : String(error)}`;
+
+const unique = (reasons: string[]): string => [...new Set(reasons)].join("; ");
 
 let permissionPromptsEnabled = true;
 
@@ -63,9 +76,33 @@ export function arePermissionPromptsEnabled(): boolean {
 	return permissionPromptsEnabled;
 }
 
+async function resolveAsk(
+	toolName: string,
+	reason: string,
+	ctx: ExtensionContext,
+): Promise<ToolCallEventResult | undefined> {
+	if (!permissionPromptsEnabled) {
+		return {
+			block: true,
+			reason: `Permission prompt suppressed (--no-permission-prompts): ${reason}`,
+		};
+	}
+	if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, reason))) return undefined;
+	// A declined prompt ends the run, with the user there to say what next; without a UI the model sees the reason.
+	return ctx.hasUI ? { block: true, reason, terminate: true } : { block: true, reason };
+}
+
+function resolveGuardedToolName(toolName: string, claudeName: string | undefined): string | undefined {
+	if (claudeName !== undefined) return claudeName;
+	if (toolName === "run") return "run";
+	if (toolName === "ls") return "LS";
+	if (toolName.startsWith("mcp__")) return toolName;
+	return undefined;
+}
+
 /**
- * Decides a `tool_call` before the extension handlers see it. Returns undefined to let the call continue, or the block.
- * `ask` confirms with the user as the `hooks` extension does for a guard verdict; without a UI the block stands.
+ * Decides a `tool_call` before extension handlers see it. Returns undefined to let the
+ * call continue, or `{ block: true, reason }` to block it.
  */
 export async function gateToolCall(
 	toolName: string,
@@ -73,24 +110,135 @@ export async function gateToolCall(
 	host: GateHost,
 ): Promise<ToolCallEventResult | undefined> {
 	try {
+		// Step 1: Engine verification (global-only, fail-closed).
 		const engine = globalPermissionsEngine();
 		const unavailable = engineUnavailable(engine);
 		if (unavailable !== undefined) return { block: true, reason: unavailable };
+
 		const ctx = host.runner.createContext();
-		const outcome = nativeOutcome(toolName, input, ctx.cwd);
-		if (outcome.kind === "pass") return undefined;
-		if (outcome.kind === "block") return { block: true, reason: outcome.reason };
-		if (!permissionPromptsEnabled) {
-			return {
-				block: true,
-				reason: `Permission prompt suppressed (--no-permission-prompts): ${outcome.reason}`,
-			};
+		const cwd = ctx.cwd || process.cwd();
+		const projectRoot = checkoutRoot(cwd);
+		const policy = loadPermissionPolicy({
+			cwd,
+			projectRoot,
+			projectApproved: isProjectApprovedSilently(ctx),
+		});
+
+		const call = claudePreCall(toolName, input, cwd);
+		const tool = resolveGuardedToolName(toolName, call.name);
+		const rawInput = input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
+		const guardInput = tool === "run" ? rawInput : (call.input ?? rawInput);
+		const rawMode = process.env.NYCODE_PERMISSION_MODE?.trim() || policy.defaultMode;
+		const mode = currentMode(rawMode);
+		const bypass = isBypassOn();
+
+		// Step 2: Declarative `deny` rules (immune to bypass and hooks).
+		const ruleMatch = evaluateDeclarativeRules(policy.rules, {
+			nycodeName: toolName,
+			claudeName: tool,
+			input: { ...rawInput, ...guardInput },
+			anchors: { cwd, projectRoot, home: os.homedir() },
+		});
+		if (ruleMatch.kind === "deny") {
+			return { block: true, reason: `Bloqueado por regra declarativa (${ruleMatch.rule})` };
 		}
-		if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, outcome.reason))) return undefined;
-		// A declined prompt ends the run, with the user there to say what next; without a UI the model sees the reason.
-		return ctx.hasUI
-			? { block: true, reason: outcome.reason, terminate: true }
-			: { block: true, reason: outcome.reason };
+
+		// Step 3: Native guard `deny` findings (immune to bypass and declarative allow).
+		const native =
+			tool !== undefined && isGuardedTool(tool)
+				? evaluateNativeGuard({
+						tool,
+						input: guardInput,
+						mode: rawMode,
+						cwd,
+						project: projectRoot,
+						bypass,
+						additionalDirectories: policy.additionalDirectories,
+						blockWritesOutsideWorkingDirectories: policy.blockWritesOutsideWorkingDirectories,
+						workingDirectoriesExclude: policy.workingDirectoriesExclude,
+					})
+				: undefined;
+		if (native?.nativeDeny !== undefined) {
+			return { block: true, reason: native.nativeDeny };
+		}
+
+		// Step 4: Declarative `ask` rules.
+		if (ruleMatch.kind === "ask") {
+			if (bypass) return undefined;
+			const reason = `Confirmação necessária por regra declarativa (${ruleMatch.rule})`;
+			if (mode === "dontAsk") return { block: true, reason: `Denied in dontAsk mode: ${reason}` };
+			return await resolveAsk(toolName, reason, ctx);
+		}
+
+		// Step 5: Declarative `allow` rules (never skips steps 2 or 3).
+		if (ruleMatch.kind === "allow") return undefined;
+
+		// Step 6: Permission mode decision (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`).
+		if (native === undefined || native.modeVerdict.kind === "allow") return undefined;
+		if (native.modeVerdict.kind === "deny") {
+			return { block: true, reason: native.modeVerdict.reason };
+		}
+		return await resolveAsk(toolName, native.modeVerdict.reason, ctx);
+	} catch (error) {
+		if (failOpen()) return undefined;
+		return { block: true, reason: failure(error) };
+	}
+}
+
+/**
+ * Decides a human-typed `!cmd` / `!!cmd` (`user_bash`) before PreToolUse hooks and execution.
+ * Enforces engine check, declarative `deny`, native catastrophic/`readDenied` `deny` findings,
+ * and explicit declarative `ask` rules without prompting for ordinary human shell commands.
+ */
+export async function gateUserBash(
+	command: string,
+	host: GateHost,
+	cwd?: string,
+): Promise<ToolCallEventResult | undefined> {
+	try {
+		const engine = globalPermissionsEngine();
+		const unavailable = engineUnavailable(engine);
+		if (unavailable !== undefined) return { block: true, reason: unavailable };
+
+		const ctx = host.runner.createContext();
+		const effectiveCwd = cwd || ctx.cwd || process.cwd();
+		const projectRoot = checkoutRoot(effectiveCwd);
+		const policy = loadPermissionPolicy({
+			cwd: effectiveCwd,
+			projectRoot,
+			projectApproved: isProjectApprovedSilently({ ...ctx, cwd: effectiveCwd }),
+		});
+
+		const rawMode = process.env.NYCODE_PERMISSION_MODE?.trim() || policy.defaultMode;
+		const mode = currentMode(rawMode);
+		const bypass = isBypassOn();
+
+		// Declarative `deny` rules.
+		const ruleMatch = evaluateDeclarativeRules(policy.rules, {
+			nycodeName: "bash",
+			claudeName: "Bash",
+			input: { command },
+			anchors: { cwd: effectiveCwd, projectRoot, home: os.homedir() },
+		});
+		if (ruleMatch.kind === "deny") {
+			return { block: true, reason: `Bloqueado por regra declarativa (${ruleMatch.rule})` };
+		}
+
+		// Native guard `deny` findings ONLY (catastrophic commands and secret reads).
+		const found = checkBash(command, abspath(effectiveCwd));
+		const denies = found.filter(([level]) => level === "deny").map(([, reason]) => reason);
+		if (denies.length > 0) {
+			return { block: true, reason: `Bloqueado pelo guard: ${unique(denies)}` };
+		}
+
+		// Explicit declarative `ask` rules (never prompt for native asks on human `!cmd`).
+		if (ruleMatch.kind === "ask" && !bypass) {
+			const reason = `Confirmação necessária por regra declarativa (${ruleMatch.rule})`;
+			if (mode === "dontAsk") return { block: true, reason: `Denied in dontAsk mode: ${reason}` };
+			return await resolveAsk("bash", reason, ctx);
+		}
+
+		return undefined;
 	} catch (error) {
 		if (failOpen()) return undefined;
 		return { block: true, reason: failure(error) };

@@ -140,9 +140,10 @@ import {
 import { ModelRegistry } from "./model-registry.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
-import { gateToolCall } from "./permissions/gate.ts";
+import { gateToolCall, gateUserBash } from "./permissions/gate.ts";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
+import { getActiveSandboxRuntime, SandboxRuntime, setActiveSandboxRuntime } from "./sandbox/runtime.ts";
 import { exportSessionToJsonl } from "./session-export.ts";
 import {
 	type BranchSummaryEntry,
@@ -587,6 +588,7 @@ export class AgentSession {
 	private _excludeDynamicSystemPromptSections: boolean;
 	private _fallbackUsedThisRun = false;
 	private _turnScopedFallbackRestore?: { model: Model<any>; thinkingLevel: ThinkingLevel };
+	private _sandboxRuntime?: SandboxRuntime;
 
 	constructor(config: AgentSessionConfig) {
 		this.agent = config.agent;
@@ -1647,6 +1649,14 @@ export class AgentSession {
 				process.env.NYCODE_MAX_BUDGET_USD = this._previousMaxBudgetEnv;
 			}
 			this._managedMaxBudgetEnv = false;
+		}
+		if (this._sandboxRuntime) {
+			const runtime = this._sandboxRuntime;
+			this._sandboxRuntime = undefined;
+			if (getActiveSandboxRuntime() === runtime) {
+				setActiveSandboxRuntime(undefined);
+			}
+			void runtime.dispose();
 		}
 		cleanupSessionResources(this.sessionId);
 	}
@@ -4134,6 +4144,19 @@ export class AgentSession {
 		const autoResizeImages = this.settingsManager.getImageAutoResize();
 		const shellCommandPrefix = this.settingsManager.getShellCommandPrefix();
 		const shellPath = this.settingsManager.getShellPath();
+		const previousSandbox = this._sandboxRuntime;
+		if (previousSandbox) {
+			if (getActiveSandboxRuntime() === previousSandbox) {
+				setActiveSandboxRuntime(undefined);
+			}
+			void previousSandbox.dispose();
+		}
+		this._sandboxRuntime = new SandboxRuntime({
+			cwd: this._cwd,
+			shellPath,
+		});
+		setActiveSandboxRuntime(this._sandboxRuntime);
+		const sandboxedBashOperations = this._sandboxRuntime.wrapBashOperations(createLocalBashOperations({ shellPath }));
 		const getReadBeforeEditMode = (): ReadBeforeEditMode =>
 			this.settingsManager.getNycodeSettings().tools.edit.requireReadBeforeEdit;
 		const baseToolDefinitions = this._baseToolsOverride
@@ -4149,6 +4172,7 @@ export class AgentSession {
 					bash: {
 						commandPrefix: shellCommandPrefix,
 						shellPath,
+						operations: sandboxedBashOperations,
 						backgroundOnTimeout: this.settingsManager.getNycodeSettings().tools.bash.backgroundOnTimeout,
 					},
 					edit: {
@@ -4379,6 +4403,18 @@ export class AgentSession {
 	 * @param options.id Optional identifier included in bash execution update events
 	 * @param options.operations Custom BashOperations for remote execution
 	 */
+	/**
+	 * Evaluate user-initiated `!command` / RPC `bash` calls against declarative and native deny rules
+	 * before extension hooks run (Achado 20 Breach 3).
+	 */
+	async gateUserBashCall(command: string): Promise<{ block: true; reason?: string } | undefined> {
+		const result = await gateUserBash(command, { runner: this._extensionRunner }, this.sessionManager.getCwd());
+		if (result?.block) {
+			return { block: true, reason: result.reason };
+		}
+		return undefined;
+	}
+
 	async executeBash(
 		command: string,
 		onChunk?: (chunk: string) => void,
@@ -4391,12 +4427,15 @@ export class AgentSession {
 		const prefix = this.settingsManager.getShellCommandPrefix();
 		const shellPath = this.settingsManager.getShellPath();
 		const resolvedCommand = prefix ? `${prefix}\n${command}` : command;
+		const localOps = createLocalBashOperations({ shellPath });
+		const effectiveOperations =
+			options?.operations ?? (this._sandboxRuntime ? this._sandboxRuntime.wrapBashOperations(localOps) : localOps);
 
 		try {
 			const result = await executeBashWithOperations(
 				resolvedCommand,
 				this.sessionManager.getCwd(),
-				options?.operations ?? createLocalBashOperations({ shellPath }),
+				effectiveOperations,
 				{
 					onChunk: (delta) => {
 						onChunk?.(delta);

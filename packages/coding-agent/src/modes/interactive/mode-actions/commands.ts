@@ -618,6 +618,11 @@ export const commandMethods = {
 	},
 
 	async handleBashCommand(this: InteractiveMode, command: string, excludeFromContext = false): Promise<void> {
+		const gated = await this.session.gateUserBashCall(command);
+		if (gated?.block) {
+			this.showError(gated.reason ?? "Command blocked by permission policy");
+			return;
+		}
 		const extensionRunner = this.session.extensionRunner;
 
 		// Emit user_bash event to let extensions intercept

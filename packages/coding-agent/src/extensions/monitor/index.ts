@@ -16,6 +16,7 @@ import { StringDecoder } from "node:string_decoder";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
+import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
 import { getShellConfig, getShellEnv } from "../../utils/shell.ts";
 import { sessionHasTurns, sessionMailbox } from "../_shared/events/session-mailbox.ts";
 import { type RunRecord, sharedRegistry } from "../run/registry.ts";
@@ -65,10 +66,14 @@ export default function monitor(nycode: ExtensionAPI): void {
 		);
 	const watches = new Set<RunRecord>();
 
-	function start(description: string, command: string, limitMs: number, cwd: string): RunRecord {
+	async function start(description: string, command: string, limitMs: number, cwd: string): Promise<RunRecord> {
 		const settingsShellPath = (nycode as { getSettings?: () => { shellPath?: string } }).getSettings?.().shellPath;
 		const shellConfig = getShellConfig(settingsShellPath ?? readGlobalSettings().shellPath);
 		const commandFromStdin = shellConfig.commandTransport === "stdin";
+		const sandbox = getActiveSandboxRuntime();
+		const prepared = sandbox?.getStatus().enabled
+			? await sandbox.prepareCommandSpawn(command, cwd, getShellEnv())
+			: undefined;
 		mkdirSync(runsDir(), { recursive: true, mode: 0o700 });
 		const rec = reg.add({ name: `monitor: ${description}`, command, cwd, repeatable: false });
 		rec.logPath = join(runsDir(), `${rec.id}.log`);
@@ -98,15 +103,24 @@ export default function monitor(nycode: ExtensionAPI): void {
 		);
 		deadline.unref?.();
 
-		const args = commandFromStdin ? shellConfig.args : [...shellConfig.args, command];
-		const child = spawn(shellConfig.shell, args, {
-			cwd,
+		const useSandboxSpawn = prepared?.sandboxed === true;
+		const spawnFile = useSandboxSpawn ? prepared.file : shellConfig.shell;
+		const spawnArgs = useSandboxSpawn
+			? prepared.args
+			: commandFromStdin
+				? shellConfig.args
+				: [...shellConfig.args, command];
+		const spawnCwd = useSandboxSpawn ? prepared.cwd : cwd;
+		const spawnEnv = prepared ? prepared.env : getShellEnv();
+		const useStdin = !useSandboxSpawn && commandFromStdin;
+		const child = spawn(spawnFile, spawnArgs, {
+			cwd: spawnCwd,
 			detached: process.platform !== "win32",
-			env: getShellEnv(),
-			stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "pipe"],
+			env: spawnEnv,
+			stdio: [useStdin ? "pipe" : "ignore", "pipe", "pipe"],
 			windowsHide: true,
 		});
-		if (commandFromStdin) {
+		if (useStdin) {
 			child.stdin?.on("error", () => {});
 			child.stdin?.end(`${command}\n`);
 		}
@@ -162,7 +176,7 @@ export default function monitor(nycode: ExtensionAPI): void {
 			if (params.command.trim() === "") throw new Error("command must not be empty");
 			if (params.description.trim() === "") throw new Error("description must not be empty");
 			const limitMs = deadlineMs(params.timeout_ms);
-			const rec = start(params.description, params.command, limitMs, ctx.cwd);
+			const rec = await start(params.description, params.command, limitMs, ctx.cwd);
 			return {
 				content: [
 					{

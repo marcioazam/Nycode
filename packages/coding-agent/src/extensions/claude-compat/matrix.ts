@@ -248,7 +248,13 @@ const rows: Row[] = [
 		"partial",
 		"workflow de prompt do usuário (resources/commands/run-skill-generator.md, só pelo usuário; não é função nativa nem usa modelo automaticamente). Implementado localmente; verificação integrada pendente (gate); semântica pode diferir do Claude.",
 	],
-	["sandbox", "", "B", U, "sem sandbox do Claude"],
+	[
+		"sandbox",
+		"",
+		"B",
+		"partial",
+		"/sandbox status|on|off|violations (commands/settings/sandbox.ts) sobre core/sandbox/ (bwrap/Seatbelt, proxy egress e credential masking); verificação integrada pendente (gate)",
+	],
 	["schedule", "routines", "B", U, "nuvem do Claude"],
 	[
 		"scroll-speed",

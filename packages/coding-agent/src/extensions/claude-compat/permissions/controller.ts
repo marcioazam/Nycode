@@ -53,8 +53,14 @@ const ICONE: Record<PermissionMode, [string, string]> = {
 	default: ["⏵", ">"],
 	acceptEdits: ["⏵⏵", ">>"],
 	plan: ["⏸", "||"],
+	dontAsk: ["⊘", "x"],
 };
-const NOME: Record<PermissionMode, string> = { default: "ask", acceptEdits: "auto", plan: "plan" };
+const NOME: Record<PermissionMode, string> = {
+	default: "ask",
+	acceptEdits: "auto",
+	plan: "plan",
+	dontAsk: "dontAsk",
+};
 export function statusPartes(mode: PermissionMode, bypass: boolean): StatusParte[] {
 	const a = ascii(process.env) ? 1 : 0;
 	const partes: StatusParte[] = [{ tipo: mode, texto: `${ICONE[mode][a]} ${NOME[mode]}` }];

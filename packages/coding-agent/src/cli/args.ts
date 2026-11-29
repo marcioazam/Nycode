@@ -67,6 +67,8 @@ export interface Args {
 	restricted?: boolean;
 	/** Explicit control over interactive permission prompts (--permission-prompts [none|auto] / --no-permission-prompts). */
 	permissionPrompts?: boolean;
+	/** Explicit permission mode (--permission-mode <default|acceptEdits|plan|dontAsk|bypassPermissions|auto>). */
+	permissionMode?: "default" | "acceptEdits" | "plan" | "dontAsk" | "bypassPermissions" | "auto";
 	messages: string[];
 	fileArgs: string[];
 	/** Unknown flags (potentially extension flags) - map of flag name to value */
@@ -329,6 +331,31 @@ export function parseArgs(args: string[]): Args {
 					message: `Invalid --permission-prompts "${next}". Valid values: none, auto, host`,
 				});
 			}
+		} else if (arg === "--permission-mode") {
+			const next = args[i + 1];
+			if (
+				next === "default" ||
+				next === "acceptEdits" ||
+				next === "plan" ||
+				next === "dontAsk" ||
+				next === "bypassPermissions" ||
+				next === "auto"
+			) {
+				result.permissionMode = next;
+				i++;
+			} else if (next === undefined || next.startsWith("-") || next.startsWith("@")) {
+				result.diagnostics.push({
+					type: "error",
+					message:
+						"--permission-mode requires one of: default, acceptEdits, plan, dontAsk, bypassPermissions, auto",
+				});
+			} else {
+				i++;
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --permission-mode "${next}". Valid values: default, acceptEdits, plan, dontAsk, bypassPermissions, auto`,
+				});
+			}
 		} else if (arg === "--offline") {
 			result.offline = true;
 		} else if (arg.startsWith("@")) {
@@ -354,11 +381,14 @@ export function parseArgs(args: string[]): Args {
 		}
 	}
 
-	if ((result.safeMode || result.restricted) && result.bypassPermissions === true) {
+	if (
+		(result.safeMode || result.restricted) &&
+		(result.bypassPermissions === true || result.permissionMode === "bypassPermissions")
+	) {
 		const modeFlag = result.restricted ? "--restricted" : "--safe-mode";
 		result.diagnostics.push({
 			type: "error",
-			message: `${modeFlag} cannot be combined with --bypass or --dangerously-skip-permissions`,
+			message: `${modeFlag} cannot be combined with --bypass, --dangerously-skip-permissions, or --permission-mode bypassPermissions`,
 		});
 	}
 
@@ -451,6 +481,7 @@ ${chalk.bold("Options:")}
   --permission-prompts [none|auto]
                                  Control interactive permission prompts ("none" auto-denies ask verdicts)
   --no-permission-prompts        Auto-deny any tool call that would require an interactive permission prompt
+  --permission-mode <mode>       Permission mode: default, acceptEdits, plan, dontAsk, bypassPermissions, auto
   --offline                      Disable startup network operations (same as NYCODE_OFFLINE=1)
   --                             End option parsing; treat remaining arguments as messages/files
   --help, -h                     Show this help

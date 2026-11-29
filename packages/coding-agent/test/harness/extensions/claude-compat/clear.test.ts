@@ -117,6 +117,7 @@ test("registra clear, reset, help, skills, compat e os comandos locais; nunca fo
 		"plugin",
 		"plugins",
 		"recap",
+		"sandbox",
 		"scroll-speed",
 		"security-review",
 		"simplify",
