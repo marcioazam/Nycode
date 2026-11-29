@@ -113,7 +113,7 @@ As `17` falhas de teste, por causa:
 Objetivo: fechar os gates da PR #454 (auditoria dsh vs nycode).
 
 Repo: /home/marcio/source/nycode, worktree /home/marcio/source/nycode-audit-dsh, branch
-docs/dsh-vs-nycode-audit, HEAD 4ee278074 (ja no remoto). Leia antes de agir:
+docs/dsh-vs-nycode-audit, HEAD 0222800cf (ja no remoto). Leia antes de agir:
 docs/audits/dsh-vs-nycode/implementacao.md (estado por achado e bloqueios do CI) e o AGENTS.md do repo.
 
 Contexto: os 34 achados estao implementados no commit 5b7020580 (Classe A ligada, Classe B atras de
