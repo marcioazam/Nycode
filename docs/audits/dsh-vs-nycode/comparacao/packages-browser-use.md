@@ -1,7 +1,7 @@
-# Comparação de pacotes `dsh` -> `nycode`: `packages-browser-use`
+# Comparação de pacotes/alvos `dsh` -> `nycode`: `packages-browser-use`
 
-Cobertura integral dos **1** pacotes deste grupo (5 arquivos lidos, 153 linhas analisadas) com citações `arquivo:linha` verificadas em ambos os repositórios.
+Cobertura integral dos **1** pacotes/alvos deste grupo (5 arquivos lidos, 153 linhas analisadas) com citações `arquivo:linha` verificadas em ambos os repositórios.
 
-| Pacote `dsh` (arquivos / LOC) | `dsh` (`arquivo:linha`) | `nycode` (`arquivo:linha`) | Diferença concreta | Quem faz melhor e por quê | Impacto em tokens | Impacto em assertividade | Custo de manutenção | Veredito |
+| Pacote / Alvo `dsh` (arquivos / LOC) | `dsh` (`arquivo:linha`) | `nycode` (`arquivo:linha`) | Diferença concreta | Quem faz melhor e por quê | Impacto em tokens | Impacto em assertividade | Custo de manutenção | Veredito |
 |---|---|---|---|---|---|---|---|---|
 | `packages/browser-use/browser-use` (5 arq., 153L) | `packages/browser-use/browser-use/src/index.ts:16-46`; `packages/browser-use/browser-use/src/brand.ts:6-15`; `packages/browser-use/browser-use/src/types.ts:1-2` | `sem equivalente` | dsh define BrowserUseRegistry (src/index.ts:16-46) como servico Cordis que reserva um slot exclusivo nominal BrowserUseProviderName (playwright-mcp ou stagehand) via ctx.effect(). nycode nao possui servico de browser-use nem registro exclusivo equivalente. | nycode: fora do PRD de CLI de codigo; extensoes que precisam exclusividade ja usam replaceable: true em builtInExtensions ou o usuario configura MCP (ex. Playwright). dsh depende de Cordis para coordenar dois provedores concorrentes em runtime. | 0 tokens no registro; consumo ocorreria apenas nos provedores acoplados. | Testes em registry.spec.ts validam registro unico, erro no segundo registro e liberacao no dispose. | Pacote minimo (65L em src/) porem especifico de Cordis e sem valor no CLI do nycode; nao portar. | **C** ([rejeitados.md#c16](../rejeitados.md#c16-extensões-de-domínio-específico-office-kit-browsercua-conectores-im-ssh-e-experimental)) |

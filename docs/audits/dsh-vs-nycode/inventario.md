@@ -1,22 +1,22 @@
 # Inventário completo `deepseek-harness` (`dsh-v0.2.3-alpha.2`) -> `nycode`
 
-Mapeamento de **100%** dos arquivos de código em `packages/`, `apps/`, `native/` e `python/` do `deepseek-harness` (`4b399c39a6d1`) para equivalentes no `nycode` (`b8739b51965a`) ou `sem equivalente`, enriquecido após leitura integral de **100%** das linhas não geradas de ambos os repositórios (ver [cobertura-leitura.md](cobertura-leitura.md) e [comparacao-pacotes.md](comparacao-pacotes.md)).
+Mapeamento de **100%** dos arquivos de código em `packages/`, `apps/`, `native/` e `python/` do `deepseek-harness` (`4b399c39a6d1`) para equivalentes no `nycode` (`7d8a87af30e0`) ou `sem equivalente`, enriquecido após leitura integral de **100%** das linhas válidas de ambos os repositórios (ver [cobertura-leitura.md](cobertura-leitura.md), [inventario-complementar-dsh.md](inventario-complementar-dsh.md), [comparacao-pacotes.md](comparacao-pacotes.md) e [comparacao-reversa-nycode.md](comparacao-reversa-nycode.md)).
 
 ## Método e escopo
 
-- **Universo total no `git ls-files` do `dsh`**: **22949** blobs, dos quais **14284** ficam sob `packages/`, `apps/`, `native/` e `python/`. Os demais ficam fora do escopo pedido ou excluídos pela Fase 1: `vendor/` (81 — com `vendor/cordis/src/` lido à parte para o Achado 16 e listado em [cobertura-leitura.md](cobertura-leitura.md)), `snapshots/` (2254), `website/` (37), `.agents/` (4261), `docs/` (1354), `scripts/` (496), `benchmarks/` (53), `.github/` (69) e arquivos de configuração/documentação na raiz.
-- **Filtro de arquivos de código (`packages/`, `apps/`, `native/`, `python/`)**:
+- **Universo total no `git ls-files` do `dsh`**: **22949** blobs, dos quais **14284** ficam sob `packages/`, `apps/`, `native/` e `python/`. Além dos `8.124` arquivos de código desta Fase 1, todos os **596** arquivos válidos de `benchmarks/`, `scripts/`, `.github/`, `patches/`, `<raiz>` e manifests nativos (mais `vendor/cordis/src/`) estão inventariados linha a linha em [inventario-complementar-dsh.md](inventario-complementar-dsh.md); os demais diretórios não-código/vetados (`snapshots/` 2254, `website/` 37, `.agents/` 4261, `docs/` 1354) têm partição exata demonstrada em [cobertura-leitura.md](cobertura-leitura.md).
+- **Filtro de arquivos de código da Fase 1 (`packages/`, `apps/`, `native/`, `python/`)**:
 
 ```regex
 ^(packages|apps|native|python)/.*\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|py|swift|cs|cpp|h|c|sh|ps1|cmd|nsh|nsi|css|html)$|^apps/desktop/cli/dsh$
 ```
 
-- **Arquivos não-código dentro das 4 árvores**: **6160** arquivos — dos quais **654** manifests YAML/`SKILL.md` sob `packages/` também foram lidos integralmente na varredura de 100% ([cobertura-leitura.md](cobertura-leitura.md)), enquanto `.json`, `.md`, fixtures Office/imagens binárias e metadados permanecem fora do inventário de código (com medição complementar em [censo.md](censo.md)).
+- **Arquivos não-código dentro das 4 árvores**: **6160** arquivos — dos quais **654** manifests YAML/`SKILL.md` e **18** manifests nativos/empacotamento (`.csproj`, `.plist`, `Dockerfile`, `pyproject.toml`) também foram lidos integralmente na varredura de 100% ([cobertura-leitura.md](cobertura-leitura.md) e [inventario-complementar-dsh.md](inventario-complementar-dsh.md)), enquanto `.json`, `.md`, fixtures Office/imagens binárias e metadados permanecem fora do inventário de código (com medição complementar em [censo.md](censo.md)).
 - **Categorias**:
   - `codigo`: **4232** arquivos de implementação e declaração de tipos.
   - `teste`: **3881** arquivos sob `tests/`, `__tests__/`, `__snapshots__/`, `fixtures/`, `e2e/`, `*.spec.*`, `*.test.*` e `packages/test-support/`.
   - `gerado`: **11** arquivos com marcador de geração automática (`*.generated.*`, `session-format-catalog/src/generated.ts`, `.generated-model-*`), listados nas tabelas para auditoria completa contra `git ls-files` e excluídos da leitura/análise.
-- **Cobertura**: **8124** arquivos listados (**1689904** linhas totais; `8113` não gerados = `100%` lidos), com **6404** mapeados para donos verificados no `nycode` e **1720** classificados como `sem equivalente`.
+- **Cobertura**: **8124** arquivos listados nesta Fase 1 (**1689904** linhas totais; `8113` não gerados = `100%` lidos), com **6404** mapeados para donos verificados no `nycode` e **1720** classificados como `sem equivalente`.
 
 ## Verificação reproduzível contra `git ls-files`
 
@@ -106,7 +106,7 @@ grep -hE '^\| `.*\| (codigo|teste) \|' docs/audits/dsh-vs-nycode/inventario/*.md
 
 ## Mapeamento por pacote (`packages/*/*`, `apps/*`, `native/*`, `python/*`)
 
-Cobertura de todos os **408** pacotes/módulos com código no `dsh`:
+Cobertura de todos os **408** pacotes/módulos com código no `dsh` (e ver [inventario-complementar-dsh.md](inventario-complementar-dsh.md) para `benchmarks`, `scripts`, `.github`, `patches`, `<raiz>` e `vendor/cordis`):
 
 | Pacote / Módulo `dsh` | Arquivos | LOC | código | teste | gerado | Equivalente no `nycode` | Papel / Nota |
 |---|---:|---:|---:|---:|---:|---|---|
@@ -371,7 +371,7 @@ Cobertura de todos os **408** pacotes/módulos com código no `dsh`:
 | `packages/llm/llm-deepseek` | 64 | 13788 | 29 | 35 | 0 | `packages/ai/src/api/openai-completions.ts` | adapter nativo DeepSeek API |
 | `packages/llm/llm-deepseek-account` | 8 | 835 | 3 | 5 | 0 | `sem equivalente` | rota autenticada por conta DeepSeek |
 | `packages/llm/llm-deepseek-api-key` | 5 | 554 | 2 | 3 | 0 | `packages/ai/src/env-api-keys.ts` | resolucao de chave DeepSeek |
-| `packages/llm/llm-pi-ai` | 47 | 13518 | 17 | 29 | 1 | `packages/ai/src/` | ponte multi-provider pi-ai |
+| `packages/llm/llm-pi-ai` | 47 | 13518 | 17 | 29 | 1 | `packages/ai/src/` | ponte multi-provider legada |
 | `packages/llm/llm-retry` | 9 | 2010 | 4 | 5 | 0 | `packages/ai/src/utils/retry.ts` | politica de retry LLM |
 | `packages/llm/plugin-package-inventory-deepseek` | 4 | 659 | 2 | 2 | 0 | `sem equivalente` | inventario de pacotes para telemetria DeepSeek |
 | `packages/llm/token-meter` | 18 | 4342 | 12 | 6 | 0 | `packages/coding-agent/src/core/usage-totals.ts` | medicao de tokens/replay |

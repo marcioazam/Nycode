@@ -24,7 +24,7 @@ O `dsh` combina dois mecanismos leves de resiliência contra loops improdutivos 
    ```
 
 2. **Tratamento de resposta vazia (`EMPTY_RESPONSE`) e turn vazio no step 0**:
-   - Quando o adaptador LLM termina com `reason.kind === 'stop'` e `0` blocos (`llm-deepseek/src/translate.ts:164` e `llm-pi-ai/src/stream.ts:107-115`), dispara erro tipado retryable `EMPTY_RESPONSE` (tratado em `llm/src/retry-policy.ts:15-25`, com até `5` retries em-step e jitter `0.1`).
+   - Quando o adaptador LLM termina com `reason.kind === 'stop'` e `0` blocos (`packages/llm/llm-deepseek/src/translate.ts:164` e `packages/llm/llm-pi-ai/src/stream.ts:107-115`), dispara erro tipado retryable `EMPTY_RESPONSE` (tratado em `packages/llm/llm/src/retry-policy.ts:15-25`, com até `5` retries em-step e jitter `0.1`).
    - Se `step === 0 && decision.messages.length === 0` (`core/agent-loop/src/agent.ts:352-355`), `turn()` retorna `false` sem gastar chamada ao modelo.
 
 ## Como o `nycode` faz hoje

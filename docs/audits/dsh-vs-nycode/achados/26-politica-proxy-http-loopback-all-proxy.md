@@ -26,7 +26,7 @@ Em `packages/coding-agent/src/core/http-dispatcher.ts:1-113`, o `nycode` delega 
 
 - Subprocessos, servidores MCP locais e mocks loopback (`127.0.0.1`, `::1`) nunca sofrem redirecionamento acidental para proxy corporativo.
 - Ambientes que configuram `ALL_PROXY` passam a funcionar imediatamente na CLI do `nycode`.
-- Falhas de URL inválida ou `SOCKS` geram diagnóstico legível sem expor segredos (`http://user:pass@proxy`) no terminal.
+- Falhas de URL inválida ou `SOCKS` geram diagnóstico legível sem expor segredos (`http://<credenciais>@proxy`) no terminal.
 
 ## Custo
 
@@ -53,7 +53,7 @@ Código-fonte de referência do `dsh` sob licença **MIT** (`LICENSE:1-21`). Ree
   - `127.0.0.1`, `127.0.0.53`, `[::1]`, `[::ffff:127.0.0.1]` e `localhost` sempre diretos mesmo sem `NO_PROXY`;
   - fallback para `ALL_PROXY`;
   - `http_proxy="   "` caindo para `HTTP_PROXY`;
-  - `HTTPS_PROXY=socks5://user:secret@127.0.0.1:1080` emitindo aviso sem conter `secret` enquanto `http:` segue usando `HTTP_PROXY`.
+  - `HTTPS_PROXY=socks5://<credenciais>@127.0.0.1:1080` emitindo aviso sem conter as credenciais enquanto `http:` segue usando `HTTP_PROXY`.
 
 ## Plano de eval
 
