@@ -4,6 +4,8 @@ Ordenação estrita conforme a regra de classificação: **todos os itens Classe
 
 > [!NOTE]
 > Itens classificados como **C** (`24` áreas já cobertas, piores no custo x benefício, cosméticas ou descontinuadas no próprio Codex) estão documentados em [rejeitados.md](rejeitados.md).
+>
+> **Estado da implementação (2026-11-29)**: ver [STATUS.md](STATUS.md). Nesta branch (`epic/codex-audit-improvements`) foram implementados os achados 03, 05, 12 (transporte), 19 (capping), 21 (prewarm), 22, 23 (JWT), 29 (órfãos), 30 (parcial), 32 e 36; os demais seguem pendentes.
 
 ## 1. Classe A — Ganho Direto, Zero Tokens Extras, Zero Mudança de Comportamento (`10` achados)
 
