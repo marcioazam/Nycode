@@ -105,8 +105,8 @@ Em `packages/coding-agent/src/core/tools/edit.ts:138-217`, `edit-diff.ts:343-406
 
 ## Critérios de aceite
 
-3. Eval controlado demonstra que o ganho de acerto/economia de saída compensa 100% os tokens extras em `read` + descrição da ferramenta.
-4. Zero dependência Rust/N-API.
+1. Eval controlado demonstra que o ganho de acerto/economia de saída compensa 100% os tokens extras em `read` + descrição da ferramenta.
+2. Zero dependência Rust/N-API.
 
 ## Rollback
 

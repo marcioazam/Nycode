@@ -82,8 +82,8 @@ Workspace `omp` é **MIT** (`omp:Cargo.toml:33`), mas a árvore de dependências
 
 ## Critérios de aceite
 
-3. Zero dependência Rust/Bazel/Nix adicionada ao `nycode`.
-4. Sessões abaixo do limite de imagens não sofrem nenhuma mutação no array de mensagens.
+1. Zero dependência Rust/Bazel/Nix adicionada ao `nycode`.
+2. Sessões abaixo do limite de imagens não sofrem nenhuma mutação no array de mensagens.
 
 ## Rollback
 

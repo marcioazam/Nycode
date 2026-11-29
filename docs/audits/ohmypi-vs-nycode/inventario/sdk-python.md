@@ -7,7 +7,7 @@ Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`)
 | `sdk/python/omp-rpc/LICENSE` | codigo | omp-novo | sem equivalente | 21L; Arquivo de licença MIT (Copyright 2026 Stencil Labs, Inc.) do pacote SDK Python `omp-rpc`. |
 | `sdk/python/omp-rpc/README.md` | doc | omp-novo | sem equivalente | 535L; Documentacao do SDK Python omp-rpc descrevendo geracao de wire schema, ciclo de vida prompt_result vs session_settled, filtrage... |
 | `sdk/python/omp-rpc/pyproject.toml` | config_ou_dado | omp-novo | sem equivalente | 37L; Manifesto de empacotamento setuptools do pacote Python omp-rpc (Python >=3.11, py.typed). |
-| `sdk/python/omp-rpc/src/omp_rpc/__init__.py` | codigo | omp-novo | sem equivalente | 102L; Ponto de entrada do pacote omp_rpc reexportando tipos gerados de _wire, cliente, helpers de host tools/URIs e utilitarios de te... |
+| `sdk/python/omp-rpc/src/omp_rpc/__init__.py` | codigo | omp-novo | sem equivalente | 102L; Ponto de entrada do pacote `omp_rpc` reexportando tipos gerados de `_wire`, cliente, helpers de host tools/URIs e utilitarios de te... |
 | `sdk/python/omp-rpc/src/omp_rpc/_extension_ui.py` | codigo | omp-novo | sem equivalente | 41L; Classifica metodos de extension_ui_request entre passivos, interativos e baseados em texto via mixin compartilhado. |
 | `sdk/python/omp-rpc/src/omp_rpc/_wire.py` | codigo | omp-novo | sem equivalente | 4579L; Tipos gerados do protocolo wire (enums literais, TypedDicts de mensagens/eventos de streaming e dataclasses iniciais como Sessi... |
 | `sdk/python/omp-rpc/src/omp_rpc/_wire_runtime.py` | codigo | omp-novo | sem equivalente | 180L; Primitivas de decodificacao compostas por _wire.py, com validacao de caminho de erro, open records tolerantes, fallbacks para s... |
