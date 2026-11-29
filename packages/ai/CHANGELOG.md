@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- `foldUnsupportedKeywords`: dobra keywords de schema nao suportadas pelo provedor em strings/descriptions de enum com `NYCODE_STRICT_SCHEMA_FOLD=1` (achado 26 da auditoria ZCode)
+
+### Changed
+
+- Retry de provedores aplica jitter positivo e classifica codigos de negocio (auth, modelo, quota) antes de decidir retry (achado 03 da auditoria ZCode)
+
 ## [2.0.3] - 2026-11-26
 
 ### Fixed

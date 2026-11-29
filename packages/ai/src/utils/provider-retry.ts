@@ -1,4 +1,11 @@
 const DEFAULT_MAX_RETRY_DELAY_MS = 60_000;
+const RETRY_WAIT_JITTER_RATIO = 0.2;
+const RETRY_WAIT_JITTER_MAX_MS = 5_000;
+
+export function retryWaitJitterSpreadMs(waitMs: number): number {
+	if (!Number.isFinite(waitMs) || waitMs <= 0) return 0;
+	return Math.min(waitMs * RETRY_WAIT_JITTER_RATIO, RETRY_WAIT_JITTER_MAX_MS);
+}
 
 interface ProviderRetryOptions {
 	maxRetries?: number;
@@ -47,7 +54,8 @@ function validateServerRetryDelayMs(
 			`Server requested ${Math.ceil(delayMs / 1000)}s retry delay (max: ${Math.ceil(maxDelayMs / 1000)}s). ${providerErrorMessage}`,
 		);
 	}
-	return delayMs;
+	const jittered = delayMs + Math.random() * retryWaitJitterSpreadMs(delayMs);
+	return maxDelayMs > 0 ? Math.min(jittered, maxDelayMs) : jittered;
 }
 
 function getRetryDelayMs(error: ProviderError, retryIndex: number, maxRetryDelayMs: number | undefined): number {

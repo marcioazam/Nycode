@@ -307,9 +307,58 @@ export async function retryAssistantCall(
  * overflow separately, then apply their own retry budget, backoff, and reporting
  * before restarting the assistant turn.
  */
+const BUSINESS_CODE_PATTERN = /"(?:error_)?code"\s*:\s*"?([0-9]{3,5})(?![0-9])/gi;
+
+/**
+ * Structured gateway business error codes emitted in JSON bodies by OpenAI/Anthropic-compatible
+ * gateways (Z.ai/BigModel, MiniMax, Qwen, DeepSeek, corporate relays).
+ *
+ * - `true`: transient upstream/rate-limit/network code, safe to retry
+ * - `false`: deterministic auth, quota, parameter, or unknown-model failure, fail immediately
+ */
+const PROVIDER_BUSINESS_CODE_RETRYABLE: Readonly<Record<string, boolean>> = {
+	// Server / upstream internal error wrapped in HTTP 200/400/500 JSON payload
+	"500": true,
+	// Z.ai / BigModel / gateway auth & credential failures
+	"1001": false,
+	"1002": false,
+	"1003": false,
+	"1004": false,
+	"1006": false,
+	// Account arrears / quota / plan exhaustion
+	"1113": false,
+	"1308": false,
+	"1309": false,
+	// Invalid request parameters / unsupported field
+	"1210": false,
+	"1214": false,
+	// Encapsulated upstream network / rate-limit / concurrency / overload
+	"1234": true,
+	"1302": true,
+	"1303": true,
+	"1305": true,
+	// Model not found or offline
+	"3006": false,
+	"3007": false,
+};
+
+export function classifyProviderBusinessCode(errorMessage: string): boolean | undefined {
+	let sawRetryable = false;
+	for (const match of errorMessage.matchAll(BUSINESS_CODE_PATTERN)) {
+		const code = match[1];
+		if (!code) continue;
+		const verdict = PROVIDER_BUSINESS_CODE_RETRYABLE[code];
+		if (verdict === false) return false;
+		if (verdict === true) sawRetryable = true;
+	}
+	return sawRetryable ? true : undefined;
+}
+
 export function isRetryableAssistantError(message: AssistantMessage): boolean {
 	if (message.stopReason !== "error" || !message.errorMessage) return false;
 	const errorMessage = message.errorMessage;
 	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage)) return false;
+	const businessVerdict = classifyProviderBusinessCode(errorMessage);
+	if (businessVerdict !== undefined) return businessVerdict;
 	return RETRYABLE_PROVIDER_ERROR_PATTERN.test(errorMessage);
 }

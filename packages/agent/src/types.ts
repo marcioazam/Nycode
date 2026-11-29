@@ -317,6 +317,32 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 	toolExecution?: ToolExecutionMode;
 
 	/**
+	 * Group contiguous runs of parallel-safe vs `executionMode: "sequential"` tool calls within a
+	 * single assistant turn so read-only neighbors run concurrently while sequential tools stay
+	 * serialized in exact source order. Default: true.
+	 */
+	mixedBatchGrouping?: boolean;
+
+	/**
+	 * Emit a non-blocking `<system-reminder>` warning on the toolResult when the model issues at
+	 * least `loopWarningThreshold` identical consecutive `(toolName, canonicalArgs)` calls in a loop.
+	 * Default: true (unless `NYCODE_DISABLE_LOOP_WARNING=1`).
+	 */
+	enableLoopWarning?: boolean;
+
+	/** Consecutive identical tool-call count before emitting a loop warning. Default: 3. */
+	loopWarningThreshold?: number;
+
+	/** Maximum loop warnings emitted within a single loop run. Default: 3. */
+	maxLoopWarnings?: number;
+
+	/**
+	 * Maximum automatic continuation turns injected when an assistant response stops with
+	 * `stopReason === "length"` and zero tool calls. Default: 0 (or 3 when `NYCODE_OUTPUT_TOKEN_CONTINUE=1`).
+	 */
+	maxOutputTokenContinuations?: number;
+
+	/**
 	 * Called before a tool is executed, after arguments have been validated.
 	 *
 	 * Return `{ block: true }` to prevent execution. The loop emits an error tool result instead.

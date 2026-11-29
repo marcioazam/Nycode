@@ -466,6 +466,8 @@ export class AgentSession {
 	// Retry state
 	private _retryAbortController: AbortController | undefined = undefined;
 	private _retryAttempt = 0;
+	private _emptyCompletionRetried = false;
+	private _signedReasoningResetAttempted = false;
 	/**
 	 * Failed response that the next request repeats, set by auto-retry and overflow recovery. The
 	 * retry is routed with it as `failed`, since the context no longer contains it.
@@ -1230,6 +1232,8 @@ export class AgentSession {
 		// This ensures the UI sees the updated queue state
 		if (event.type === "message_start" && event.message.role === "user") {
 			this._overflowRecoveryAttempted = false;
+			this._emptyCompletionRetried = false;
+			this._signedReasoningResetAttempted = false;
 			const messageText = contentText(event.message.content, "");
 			// Check steering queue first
 			const steeringIndex = this._steeringMessages.indexOf(messageText);
@@ -1313,14 +1317,21 @@ export class AgentSession {
 	private _willRetryAfterAgentEnd(event: Extract<AgentEvent, { type: "agent_end" }>): boolean {
 		if (this._agentRunAbortRequested) return false;
 		const settings = this.settingsManager.getRetrySettings();
-		if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
-			return false;
-		}
 
 		for (let i = event.messages.length - 1; i >= 0; i--) {
 			const message = event.messages[i];
 			if (message.role === "assistant") {
-				return this._isRetryableError(message as AssistantMessage);
+				const assistant = message as AssistantMessage;
+				if (!this._emptyCompletionRetried && settings.enabled && this._isAnomalousEmptyCompletion(assistant)) {
+					return true;
+				}
+				if (!this._signedReasoningResetAttempted && this._isInvalidSignedReasoningError(assistant)) {
+					return true;
+				}
+				if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
+					return false;
+				}
+				return this._isRetryableError(assistant);
 			}
 		}
 		return false;
@@ -2020,6 +2031,8 @@ export class AgentSession {
 
 		// Compaction before the prompt may have scheduled a retry; the new prompt replaces it.
 		this._failedResponse = undefined;
+		this._emptyCompletionRetried = false;
+		this._signedReasoningResetAttempted = false;
 		this._recordSelection();
 		// The run records the loadout in the transcript; restored tools that did not register by now
 		// are dropped, so a tool that never registers does not stay pending.
@@ -2113,6 +2126,28 @@ export class AgentSession {
 			return false;
 		}
 		if (!message) return this.agent.hasQueuedMessages();
+
+		// Achado 13: retry at most once per user turn when a stream ends with stopReason="stop",
+		// zero text/thinking/toolCall blocks, and zero output token usage.
+		if (
+			!this._emptyCompletionRetried &&
+			this.settingsManager.getRetrySettings().enabled &&
+			this._isAnomalousEmptyCompletion(message)
+		) {
+			this._emptyCompletionRetried = true;
+			this._omitRecoveryAttempt(message);
+			this._failedResponse = message;
+			return !this._agentRunAbortRequested;
+		}
+
+		// Achado 13: persist signedReasoningReset via ContextEditEntry when a provider rejects
+		// encrypted/signed thinking blocks from a prior model/gateway, avoiding repeated 400s.
+		if (!this._signedReasoningResetAttempted && this._isInvalidSignedReasoningError(message)) {
+			this._signedReasoningResetAttempted = true;
+			if (this._repairInvalidSignedReasoning(message)) {
+				return !this._agentRunAbortRequested;
+			}
+		}
 
 		if (this._isRetryableError(message) && (await this._prepareRetry(message))) {
 			if (this._agentRunAbortRequested) this._finishCancelledRetry();
@@ -3946,6 +3981,63 @@ export class AgentSession {
 		// Context overflow is handled by compaction, not retry.
 		if (isContextOverflow(message, (this._modelForMessage(message) ?? this.model)?.contextWindow ?? 0)) return false;
 		return isRetryableAssistantError(message);
+	}
+
+	private _isAnomalousEmptyCompletion(message: AssistantMessage): boolean {
+		if (message.stopReason !== "stop") return false;
+		const usage = message.usage;
+		if ((usage?.output ?? 0) > 0) return false;
+		const retryNonZeroInputEmpty = process.env.NYCODE_EMPTY_COMPLETION_RETRY === "1";
+		if (
+			!retryNonZeroInputEmpty &&
+			((usage?.input ?? 0) > 0 || (usage?.cacheRead ?? 0) > 0 || (usage?.totalTokens ?? 0) > 0)
+		) {
+			return false;
+		}
+		for (const block of message.content) {
+			if (block.type === "toolCall") return false;
+			if (block.type === "text" && block.text.trim().length > 0) return false;
+			if (block.type === "thinking" && (block.redacted === true || block.thinking.trim().length > 0)) return false;
+		}
+		return true;
+	}
+
+	private _isInvalidSignedReasoningError(message: AssistantMessage): boolean {
+		if (message.stopReason !== "error" || !message.errorMessage) return false;
+		return /invalid_encrypted_content|thinking[^\n]*signature|signature[^\n]*thinking|redacted_thinking|thinking prefix mismatch|cannot[^\n]*modify[^\n]*thinking|invalid[^\n]*thinking[^\n]*block/i.test(
+			message.errorMessage,
+		);
+	}
+
+	private _repairInvalidSignedReasoning(failedMessage: AssistantMessage): boolean {
+		const failedEntryId = this._findPersistedMessageEntryId(failedMessage);
+		const projection = this.sessionManager.buildSessionProjection();
+		let repairedCount = 0;
+
+		for (const item of projection.entries) {
+			if (item.sourceEntry.id === failedEntryId) continue;
+			if (item.messages.length !== 1) continue;
+			const msg = item.messages[0];
+			if (msg?.role !== "assistant") continue;
+			const assistant = msg as AssistantMessage;
+			const hasThinking = assistant.content.some((block) => block.type === "thinking");
+			if (!hasThinking) continue;
+
+			const filtered = assistant.content.filter((block) => block.type !== "thinking");
+			const sanitized: AssistantMessage = {
+				...assistant,
+				content: filtered.length > 0 ? filtered : [{ type: "text", text: "(reasoning omitted)" }],
+			};
+			const editId = this.sessionManager.appendContextEdit(item.sourceEntry.id, sanitized);
+			const appended = this.sessionManager.getEntry(editId);
+			if (appended) this._emit({ type: "entry_appended", entry: appended });
+			repairedCount++;
+		}
+
+		if (repairedCount === 0) return false;
+		this._omitRecoveryAttempt(failedMessage);
+		this._failedResponse = failedMessage;
+		return true;
 	}
 
 	/**
