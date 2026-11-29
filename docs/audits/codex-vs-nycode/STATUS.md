@@ -50,7 +50,8 @@ Todos seguem rejeitados como documentado em [rejeitados.md](rejeitados.md); nenh
 
 1. **28 dos 39 achados estão pendentes**: 7 dos 10 de Classe A (01, 02, 04, 24, 25, 26, 27) e 21 dos 29 de Classe B. O trabalho desta branch concentrou-se em `packages/ai`, `packages/mcp`, `packages/telemetry`, `packages/chord`, `package-manager` e `apps/p3`.
 2. **Três achados entraram pela metade** e precisam de uma segunda passada: 23 (falta escrita atômica de `auth.json`/`settings.json`), 29 (falta guardrail de imagem), 30 (falta `SSL_CERT_FILE` e `!cmd` assíncrono), 12 (falta a flag de CLI).
-3. **`scripts/ci/run-static.sh` (diff-cover >= 80%) não rodou**: o script compara `BASE..HEAD` e o trabalho ainda não está commitado nesta branch. Precisa rodar depois do commit.
+3. **`scripts/ci/run-static.sh` rodou verde** na HEAD commitada (`STATIC_EXIT=0`); o diff-cover reportou "No lines with coverage information in this diff" porque a mudança é quase toda TypeScript, fora da medição Python do script.
 4. **`bench-pr` não rodou**: nenhuma mudança desta branch toca o loop do agente, prompts ou esquemas de ferramenta visíveis ao modelo, então o delta esperado é zero; a checagem formal continua pendente.
-5. **Sem PR aberto** para `epic/codex-audit-improvements`; a branch ainda não foi enviada ao remoto.
+5. **PR [#460](https://github.com/marcioazam/nycode/pull/460)** aberta contra `main`, com labels `pkg:*`. Sem merge: o dono decide.
 6. **Sem ADR nova**: as decisões (parciais acima, flags e defaults) estão registradas nesta STATUS.md; nenhuma escolha arquitetural nova foi necessária.
+7. **Próximos passos** em [PROMPT-GOAL.md](PROMPT-GOAL.md): prompt de continuação para os 28 achados restantes.
