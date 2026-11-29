@@ -1,5 +1,7 @@
 # Backlog priorizado (`dsh` -> `nycode`)
 
+Estado da implementação (Classe A ligada, Classe B atrás de `experimental.*`, itens adiados): [implementacao.md](implementacao.md).
+
 Ordenação estrita pela Fase 3 e Fase 4: **todos os 19 achados Classe A primeiro** (`#1–#19`: zero tokens extras, sem alterar schema/prompt/comportamento nominal, ordenados por impacto e simplicidade), seguidos pelos **15 achados Classe B** (`#20–#34`: dependem de eval antes de adoção padrão, ordenados por relação benefício/custo estimado). Todos os demais temas (`344` alvos dentre `417` alvos `dsh` em `16` categorias) estão rejeitados em [rejeitados.md](rejeitados.md).
 
 | Prioridade | Achado | Classe | Tema | Benefício esperado | Tokens Turno 1 (`o200k_base`) | Esforço | Ficha |

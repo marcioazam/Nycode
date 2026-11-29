@@ -1,6 +1,6 @@
 # Auditoria Comparativa: `deepseek-harness` (`dsh`) vs `nycode`
 
-Auditoria técnica estrita (sem alteração de código, testes, prompts ou configs do `nycode` e sem execução de código do `dsh`) comparando o `deepseek-harness` (`dsh-v0.2.3-alpha.2`) contra o `nycode` (`docs/PRD.md` — harness de código leve, binário único e melhor custo x assertividade). Concluída com **100% de leitura verificada** de todas as linhas válidas de código, testes, benchmarks, scripts, CI, patches e manifests de ambos os repositórios, e **100% de comparação bilateral** (`dsh -> nycode` e `nycode -> dsh`).
+Auditoria técnica (a fase de auditoria não alterou código do `nycode` nem executou código do `dsh`; a implementação dos achados está em [implementacao.md](implementacao.md)) comparando o `deepseek-harness` (`dsh-v0.2.3-alpha.2`) contra o `nycode` (`docs/PRD.md` — harness de código leve, binário único e melhor custo x assertividade). Concluída com **100% de leitura verificada** de todas as linhas válidas de código, testes, benchmarks, scripts, CI, patches e manifests de ambos os repositórios, e **100% de comparação bilateral** (`dsh -> nycode` e `nycode -> dsh`).
 
 ## Identificação das fontes
 
@@ -46,6 +46,7 @@ Auditoria técnica estrita (sem alteração de código, testes, prompts ou confi
 - **Decisões e priorização**:
   - [matriz.md](matriz.md) — matriz técnica por subsistema/área com citações `arquivo:linha`.
   - [backlog.md](backlog.md) — tabela priorizada (`19` Classe A primeiro, depois `15` Classe B).
+  - [implementacao.md](implementacao.md) — estado da implementação de cada achado, chaves `experimental.*` e itens adiados.
   - [rejeitados.md](rejeitados.md) — `16` categorias Classe C (`C01..C16`) cobrindo `344` alvos com justificativa concreta.
   - [fontes.md](fontes.md) — buscas web, documentação oficial, commits e lacunas registradas.
 - **Achados Classe A (`01–06`, `17–27`, `33–34`)**:
