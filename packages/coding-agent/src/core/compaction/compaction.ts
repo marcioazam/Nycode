@@ -9,6 +9,7 @@ import type { AgentMessage, StreamFn, ThinkingLevel } from "@nycode/agent-core";
 import {
 	contentText,
 	getCurrentSystemMessage,
+	isContextOverflow,
 	normalizeContext,
 	type RetryCallbacks,
 	type RetryPolicy,
@@ -34,6 +35,11 @@ import {
 	sessionEntryToContextMessages,
 } from "../session-manager.ts";
 import { combineUsage } from "../usage-totals.ts";
+import {
+	extractSummaryCheckpoint,
+	HISTORY_CHECKPOINT_HEADINGS,
+	TURN_PREFIX_CHECKPOINT_HEADINGS,
+} from "./summary-checkpoint.ts";
 import {
 	computeFileLists,
 	createFileOps,
@@ -504,7 +510,7 @@ export function findCutPoint(
 // Summarization
 // ============================================================================
 
-const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
+export const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
 
 Use this EXACT format:
 
@@ -577,6 +583,9 @@ Keep each section concise. Preserve exact file paths, function names, and error 
 const UPDATE_SUMMARIZATION_PROMPT = `The messages above are NEW conversation messages to incorporate into the existing summary provided in <previous-summary> tags.
 
 ${UPDATE_SUMMARIZATION_INSTRUCTIONS}`;
+
+/** A summary request that overflowed the model's context window; callers may retry with less history. */
+export class SummarizationOverflowError extends Error {}
 
 /**
  * Returns an error message when a summarization response cannot safely be persisted.
@@ -741,15 +750,16 @@ export async function generateSummaryWithUsage(
 
 	const failure = getSummarizationFailure(response, "Summarization");
 	if (failure) {
-		throw new Error(failure);
+		throw isContextOverflow(response) ? new SummarizationOverflowError(failure) : new Error(failure);
 	}
 	if (response.content.some((block) => block.type === "toolCall")) {
 		throw new Error("Summarization attempted to call a tool");
 	}
 
-	const textContent = contentText(response.content);
-
-	return { text: textContent, usage: response.usage };
+	return {
+		text: extractSummaryCheckpoint(contentText(response.content), HISTORY_CHECKPOINT_HEADINGS),
+		usage: response.usage,
+	};
 }
 
 // ============================================================================
@@ -1098,7 +1108,7 @@ async function generateTurnPrefixSummary(
 	}
 
 	return {
-		text: contentText(response.content),
+		text: extractSummaryCheckpoint(contentText(response.content), TURN_PREFIX_CHECKPOINT_HEADINGS),
 		usage: response.usage,
 	};
 }

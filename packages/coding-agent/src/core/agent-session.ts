@@ -32,7 +32,7 @@ import {
 	type StreamFn,
 	type ThinkingLevel,
 } from "@nycode/agent-core";
-import { contentText, getCurrentSystemMessage, getCurrentTools, retryDelayMs } from "@nycode/ai";
+import { contentText, getCurrentSystemMessage, getCurrentTools, getPromptCacheTtlMs, retryDelayMs } from "@nycode/ai";
 import type {
 	AssistantMessage,
 	AuthResult,
@@ -66,6 +66,7 @@ import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
+import { AutoCompactBreaker, isAutoCompactBreakerEnabled } from "./compaction/auto-compact-breaker.ts";
 import {
 	type CompactionPreparation,
 	type CompactionResult,
@@ -79,7 +80,19 @@ import {
 	prepareCompaction,
 	shouldCompact,
 } from "./compaction/index.ts";
+import {
+	isMicrocompactEnabled,
+	MICROCOMPACT_CLEARED_TEXT,
+	microcompactTrigger,
+	planMicrocompact,
+} from "./compaction/microcompact.ts";
 import { getSessionCompactAt } from "./compaction/session-limit.ts";
+import {
+	compactWithCacheReuse,
+	compactWithTrimRetry,
+	isCompactCacheReuseEnabled,
+	isCompactPtlRetryEnabled,
+} from "./compaction/summary-recovery.ts";
 import { compactWhenOverLimit, warnInvalidCompactAt } from "./compaction/threshold.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
@@ -459,6 +472,7 @@ export class AgentSession {
 	private _compactionAbortController: AbortController | undefined = undefined;
 	private _autoCompactionAbortController: AbortController | undefined = undefined;
 	private _overflowRecoveryAttempted = false;
+	private readonly _autoCompactBreaker = new AutoCompactBreaker();
 
 	// Branch summarization state
 	private _branchSummaryAbortController: AbortController | undefined = undefined;
@@ -868,6 +882,35 @@ export class AgentSession {
 		);
 	}
 
+	/**
+	 * Finding 08: clear old tool results through context edits when the prompt cache is cold or the
+	 * context is just below the compaction threshold. Runs before the request projection is built.
+	 */
+	private _microcompact(model: Model<any>): void {
+		if (isVirtualModel(model) || model.contextWindow <= 0) return;
+		const branch = this.sessionManager.getBranch();
+		const projection = this.sessionManager.buildSessionProjection();
+		const trigger = microcompactTrigger({
+			branch,
+			now: Date.now(),
+			cacheTtlMs: getPromptCacheTtlMs(model, undefined),
+			contextTokens: estimateProjectedContextTokens(projection, branch).tokens,
+			contextWindow: model.contextWindow,
+			reserveTokens: this.settingsManager.getCompactionSettings(model).reserveTokens,
+		});
+		if (trigger.kind === "none") return;
+		const edits = planMicrocompact(projection);
+		if (edits.length === 0) return;
+		for (const edit of edits) {
+			const editId = this.sessionManager.appendContextEdit(edit.targetId, {
+				content: [{ type: "text", text: MICROCOMPACT_CLEARED_TEXT }],
+			});
+			const entry = this.sessionManager.getEntry(editId);
+			if (entry) this._emit({ type: "entry_appended", entry });
+		}
+		this._refreshFinalizedContext();
+	}
+
 	private async _compactBeforeNextAssistantResponse(context: AgentContext): Promise<AgentContext> {
 		const projection = this.sessionManager.buildSessionProjection();
 		// A virtual selection is checked in prepareRequest, against the model the request is routed to.
@@ -884,6 +927,7 @@ export class AgentSession {
 		this.agent.prepareRequest = async (request, signal) => {
 			const failed = this._failedResponse;
 			this._failedResponse = undefined;
+			if (isMicrocompactEnabled()) this._microcompact(this.agent.state.model);
 			const prepare = async () => {
 				const projection = this.sessionManager.buildSessionProjection();
 				const canonicalContext = {
@@ -944,6 +988,7 @@ export class AgentSession {
 	): Promise<boolean> {
 		this._lastActivityOutcome =
 			message.stopReason === "aborted" ? "aborted" : message.stopReason === "error" ? "error" : "completed";
+		if (toolResults.length > 0) this._autoCompactBreaker.recordToolTurn();
 		const messageEntryId = this._findPersistedMessageEntryId(message);
 		if (!this._extensionRunner.hasHandlers("turn_end")) return false;
 		if (!messageEntryId) {
@@ -2991,20 +3036,45 @@ export class AgentSession {
 	): Promise<CompactionResult> {
 		// Resolve the request only when Nycode summarizes itself: routing may call models or fail.
 		const request = await this._getSummarizationRequestAuth(model, signal);
-		return compact(
-			preparation,
-			request.model,
-			request.apiKey,
-			request.headers,
-			customInstructions,
-			signal,
-			request.thinkingLevel,
-			this.agent.streamFunction,
-			request.env,
-			this.settingsManager.getRetrySettings(),
-			this._summarizationRetryCallbacks({ source: "compaction", reason }),
-			undefined, // sessionId
-		);
+		const retry = this.settingsManager.getRetrySettings();
+		const callbacks = this._summarizationRetryCallbacks({ source: "compaction", reason });
+		// Finding 22: reuse the session's cached prefix when the context still fits and the request
+		// model is the session model (a virtual selection may route elsewhere). Falls back to text.
+		if (isCompactCacheReuseEnabled() && reason !== "overflow" && !isVirtualModel(model)) {
+			try {
+				let messages = this.sessionManager.buildSessionProjection().messages;
+				if (this.agent.transformContext) messages = await this.agent.transformContext(messages, signal);
+				const sessionRequest = { ...request, sessionId: this.agent.sessionId };
+				return await compactWithCacheReuse(
+					preparation,
+					convertToLlm(messages),
+					sessionRequest,
+					customInstructions,
+					signal,
+					this.agent.streamFunction,
+					retry,
+					callbacks,
+				);
+			} catch (error) {
+				if (signal.aborted) throw error;
+			}
+		}
+		const summarize = (current: CompactionPreparation) =>
+			compact(
+				current,
+				request.model,
+				request.apiKey,
+				request.headers,
+				customInstructions,
+				signal,
+				request.thinkingLevel,
+				this.agent.streamFunction,
+				request.env,
+				retry,
+				callbacks,
+				undefined, // sessionId
+			);
+		return isCompactPtlRetryEnabled() ? compactWithTrimRetry(preparation, summarize) : summarize(preparation);
 	}
 
 	private _clearManualCompactionState(): void {
@@ -3138,6 +3208,7 @@ export class AgentSession {
 				usage,
 				details,
 			};
+			this._autoCompactBreaker.reset();
 			// compaction_end listeners may submit queued prompts, so expose idle state before notifying them.
 			this._clearManualCompactionState();
 			this._emit({
@@ -3363,9 +3434,17 @@ export class AgentSession {
 		let started = false;
 		let fromExtension = false;
 		let cancelledByExtension = false;
+		// Finding 07: threshold compaction passes the breaker; overflow recovery has its own one-attempt guard.
+		const breakerDecision =
+			reason === "threshold" && isAutoCompactBreakerEnabled() ? this._autoCompactBreaker.evaluate() : undefined;
 
 		try {
 			if (!model) {
+				return false;
+			}
+			if (breakerDecision?.kind === "block") {
+				if (this._autoCompactBreaker.shouldReportBlock())
+					await this._reportAutoCompactBlocked(breakerDecision.message);
 				return false;
 			}
 
@@ -3465,6 +3544,7 @@ export class AgentSession {
 				details,
 			};
 			this._emit({ type: "compaction_end", reason, result, aborted: false, willRetry });
+			if (breakerDecision?.kind === "allow") this._autoCompactBreaker.recordSuccess(breakerDecision);
 
 			if (willRetry) return true;
 
@@ -3474,6 +3554,7 @@ export class AgentSession {
 		} catch (error) {
 			const message = error instanceof Error ? error.message : "compaction failed";
 			const aborted = abortController?.signal.aborted === true || cancelledByExtension;
+			if (started && !aborted) this._autoCompactBreaker.recordFailure();
 			if (started) {
 				const errorMessage = aborted
 					? undefined
@@ -3503,6 +3584,25 @@ export class AgentSession {
 			}
 			this._resolveIdleWaitIfIdle();
 		}
+	}
+
+	/** Surface a blocked auto-compaction once, through the same events as a failed one. */
+	private async _reportAutoCompactBlocked(errorMessage: string): Promise<void> {
+		this._emit({
+			type: "compaction_end",
+			reason: "threshold",
+			result: undefined,
+			aborted: false,
+			willRetry: false,
+			errorMessage,
+		});
+		await this._emitSessionCompactFailed({
+			reason: "threshold",
+			errorMessage,
+			aborted: false,
+			willRetry: false,
+			fromExtension: false,
+		});
 	}
 
 	/**
@@ -4308,6 +4408,7 @@ export class AgentSession {
 		if (targetId === oldLeafId) {
 			return { cancelled: false };
 		}
+		this._autoCompactBreaker.reset();
 
 		// Model required for summarization
 		if (options.summarize && !this.model) {
