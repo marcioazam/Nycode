@@ -2,7 +2,7 @@
 
 Repo: `nycode`, worktree `~/source/nycode-epic-codex`, branch `epic/codex-audit-improvements` (base `origin/main` `34ac275fc`, PR #460 aberta). Docs: `docs/audits/codex-vs-nycode/` — leia `STATUS.md`, `backlog.md` e o `achados/NN-*.md` do item antes de codar.
 
-Estado: 11 dos 39 achados implementados, commitados e pushed (HEAD `0a02eb596`; `npm run check` e `./test.sh` verdes, 2.876 testes). Faltam 28.
+Estado: 11 dos 39 achados implementados, commitados e pushed (HEAD `8f305ebd9`; `npm run check` e `./test.sh` verdes, 2.876 testes). Faltam 28.
 
 ### Passo 1 — Fechar as metades (barato, alto valor)
 
