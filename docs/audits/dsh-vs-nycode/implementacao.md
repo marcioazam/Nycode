@@ -62,3 +62,24 @@ Todos os testes são offline (provedor `faux`, servidores loopback, repositório
 ## Como avaliar uma chave
 
 Ligue a chave numa rodada de `bench/` (`bench/tools/bench-pr.sh`, regras em `docs/bench/RUNBOOK.md`), compare com as referências guardadas sem reexecutar os braços de referência e só então mude o padrão em `SETTINGS_DEFAULTS.experimental`.
+
+## Estado da verificação desta PR
+
+Concluído (com saída verificada):
+
+- [x] `npm run check` sem erros nem avisos.
+- [x] `npm run build`.
+- [x] `cargo test` (`19/19`) e `cargo check --target x86_64-pc-windows-gnu` em `packages/env/daemon`.
+- [x] `check-refs.py`, `residuo.py`, `criterio2.py`, `core_scope.py` e `markdownlint` nos documentos alterados.
+- [x] `instruction_budget.py check`: delta `-3` tokens.
+- [x] Suítes afetadas do `coding-agent` (`1411` testes passaram; a única falha exigia `dist/`, gerado depois pelo `build`), mais os testes novos das tracks.
+
+Pendente:
+
+- [ ] `./test.sh` completo (iniciado e interrompido a pedido, sem resultado).
+- [ ] `scripts/ci/run-static.sh` com cobertura `>= 80%` no diff.
+- [ ] Revisar a saída de `scripts/check-leaks.sh`: reportou `identifiers: FINDINGS`, com acertos em `node_modules`; não confirmado se algum vem desta PR.
+- [ ] Rodada do `bench-pr` (`bench/run.py affects` classificou a PR como funcional).
+- [ ] Rodadas de `bench/` para decidir o padrão de cada chave `experimental.*`.
+- [ ] Itens adiados listados acima (`12`, rota do `29`, etapa 2 do `07`, partes do `08`).
+- [ ] Registrar em ADR a decisão do bloco `experimental.*` (o arquivo `docs/ADR.md` não existe nesta árvore).
