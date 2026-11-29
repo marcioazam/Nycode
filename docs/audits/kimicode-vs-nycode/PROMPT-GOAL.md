@@ -1,6 +1,6 @@
 ## GOAL — Auditoria Kimi Code vs nycode: Fases 1-4 e entrega
 
-Repo `marcioazam/nycode`, worktree `~/source/nycode-audit-kimicode`, branch `docs/kimicode-vs-nycode-audit` (igual a `origin/main` `34ac275fc`, sem PR). Leia `docs/audits/kimicode-vs-nycode/README.md` e `STATUS.md` antes de agir. Alvo já clonado e vetado: `~/source/kimi-code-ref` (tag `@moonshot-ai/kimi-code@2.8.1`, SHA `62402f1`, índice codegraph pronto). Histórico: `~/source/kimi-cli-ref` (`1.52.0`, arquivado, só leitura). Não instale, não rode teste, build ou script do alvo.
+Repo `marcioazam/nycode`, worktree `~/source/nycode-audit-kimicode`, branch `docs/kimicode-vs-nycode-audit` (PR #461 aberta, docs-only, HEAD `216bc1a8b`). Leia `docs/audits/kimicode-vs-nycode/README.md` e `STATUS.md` antes de agir. Alvo já clonado e vetado: `~/source/kimi-code-ref` (tag `@moonshot-ai/kimi-code@2.8.1`, SHA `62402f1`, índice codegraph pronto). Histórico: `~/source/kimi-cli-ref` (`1.52.0`, arquivado, só leitura). Não instale, não rode teste, build ou script do alvo.
 
 ### Passo 1 — Inventário 100%
 
