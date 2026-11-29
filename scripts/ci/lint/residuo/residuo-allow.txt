@@ -5,6 +5,7 @@
 # bench: the arm pi-vanilla and the Harbor agents name the product the benchmark measures (D-31, 05 section 6).
 bench/* | * | produto-externo | arms, runners, metrics and contract of the benchmark that measures the pi as a product
 docs/bench/* | * | produto-externo | baselines and runbook of the benchmark that measures the pi
+docs/audits/ohmypi-vs-nycode/* | * | terceiros | comparative audit of the external oh-my-pi repository and its packages
 
 # the fork's own machinery spells the words it renames and bans.
 scripts/fork/* | * | ferramenta-fork | rename.py, its tests, post scripts and seams list hold the words by design
