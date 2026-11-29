@@ -25,33 +25,37 @@ Verificado diretamente em `origin/main` (`34ac275fc`):
 
 1. **`--mode json` retorna `exitCode = 0` em falha de LLM (`error` / `aborted` / `length`):**
    - `packages/coding-agent/src/modes/print-mode.ts:145-168`:
+
      ```ts
      if (mode === "text") {
-     	const state = session.state;
-     	const lastMessage = state.messages[state.messages.length - 1];
-     	if (lastMessage?.role === "assistant") {
-     		const assistantMsg = lastMessage as AssistantMessage;
-     		if (assistantMsg.stopReason === "error" || assistantMsg.stopReason === "aborted") {
-     			console.error(assistantMsg.errorMessage || `Request ${assistantMsg.stopReason}`);
-     			exitCode = 1;
-     		} else {
-     			...
-     			if (assistantMsg.stopReason === "length") {
-     				console.error("Response was truncated: the model reached its output token limit.");
-     				exitCode = 1;
-     			}
-     		}
-     	}
+        const state = session.state;
+        const lastMessage = state.messages[state.messages.length - 1];
+        if (lastMessage?.role === "assistant") {
+           const assistantMsg = lastMessage as AssistantMessage;
+           if (assistantMsg.stopReason === "error" || assistantMsg.stopReason === "aborted") {
+              console.error(assistantMsg.errorMessage || `Request ${assistantMsg.stopReason}`);
+              exitCode = 1;
+           } else {
+              ...
+              if (assistantMsg.stopReason === "length") {
+                 console.error("Response was truncated: the model reached its output token limit.");
+                 exitCode = 1;
+              }
+           }
+        }
      }
      return exitCode;
      ```
+
    - Toda a inspeção de `lastMessage.stopReason` está presa dentro de `if (mode === "text")`. Em `nycode -p --mode json`, quando a chamada ao provedor falha com 401/429/500 (`stopReason === "error"`), é abortada (`"aborted"`) ou trunca no limite de saída (`"length"`), o evento é emitido no stream JSONL, mas `runPrintMode` retorna `exitCode = 0`. Scripts de CI e orquestradores que verificam `$?` interpretam a falha como sucesso.
 2. **`--session <id-de-outro-projeto>` trava aguardando `stdin` em modo `-p` / CI:**
    - `packages/coding-agent/src/main.ts:434-456`: quando `resolveSessionPath(parsed.session, cwd, sessionDir)` encontra a sessão em outro projeto (`case "global"`, `:442-450`), o código executa incondicionalmente:
+
      ```ts
      console.log(chalk.yellow(`Session found in different project: ${resolved.cwd}`));
      const shouldFork = await promptConfirm("Fork this session into current directory?");
      ```
+
    - Não há verificação de modo não-interativo (`parsed.print`, `parsed.mode === "json"`, `parsed.mode === "rpc"`, `!process.stdin.isTTY`). Além de travar esperando entrada humana em CI, imprime `console.log(...)` em `stdout`, corrompendo o stream JSONL de `--mode json` / `--mode rpc`.
 3. **Drift entre `settings-nycode-schema.ts` e o runtime de `hooks` e `statusLine`:**
    - `packages/coding-agent/src/core/settings-nycode-schema.ts:145-156` declara `HookCommandSchema` apenas com `{ type: "command", command, timeout? }` e `{ type: "internal", name, timeout? }`, omitindo completamente os outros 4 tipos já implementados em `packages/coding-agent/src/extensions/hooks/config.ts:18-78` (`http`, `prompt`, `agent`, `mcp_tool`) e os campos `args`, `shell`, `onFailure`, `if`, `async`, `asyncRewake`, `once`, `url`, `headers`, `allowedEnvVars`, `prompt`, `model`, `systemPrompt`, `server`, `tool`, `input`.
@@ -113,29 +117,31 @@ Verificado diretamente em `origin/main` (`34ac275fc`):
 
 1. **`packages/coding-agent/src/modes/print-mode.ts:145-168`:**
    - Extrair a verificação da última mensagem do assistente **para fora** de `if (mode === "text")`:
+
      ```ts
      const state = session.state;
      const lastMessage = state.messages[state.messages.length - 1];
      if (lastMessage?.role === "assistant") {
-     	const assistantMsg = lastMessage as AssistantMessage;
-     	if (assistantMsg.stopReason === "error" || assistantMsg.stopReason === "aborted") {
-     		console.error(assistantMsg.errorMessage || `Request ${assistantMsg.stopReason}`);
-     		exitCode = 1;
-     	} else {
-     		if (mode === "text") {
-     			for (const content of assistantMsg.content) {
-     				if (content.type === "text") {
-     					writeRawStdout(`${content.text}\n`);
-     				}
-     			}
-     		}
-     		if (assistantMsg.stopReason === "length") {
-     			console.error("Response was truncated: the model reached its output token limit.");
-     			exitCode = 1;
-     		}
-     	}
+        const assistantMsg = lastMessage as AssistantMessage;
+        if (assistantMsg.stopReason === "error" || assistantMsg.stopReason === "aborted") {
+           console.error(assistantMsg.errorMessage || `Request ${assistantMsg.stopReason}`);
+           exitCode = 1;
+        } else {
+           if (mode === "text") {
+              for (const content of assistantMsg.content) {
+                 if (content.type === "text") {
+                    writeRawStdout(`${content.text}\n`);
+                 }
+              }
+           }
+           if (assistantMsg.stopReason === "length") {
+              console.error("Response was truncated: the model reached its output token limit.");
+              exitCode = 1;
+           }
+        }
      }
      ```
+
    - Garantir que todas as mensagens de erro em `--mode json` vão exclusivamente para `stderr` (`console.error`), preservando `stdout` como JSONL válido.
 2. **`packages/coding-agent/src/main.ts:442-450`:**
    - Determinar `const isNonInteractive = Boolean(parsed.print) || parsed.mode === "json" || parsed.mode === "rpc" || !process.stdin.isTTY;`.

@@ -110,30 +110,34 @@ Verificado em `origin/main` (`34ac275fc`):
 2. **Hardening Git em `packages/coding-agent/src/extensions/ui/diff.ts`:**
    - Adicionar `resolveGitRepo(exec, cwd)` que executa `git --no-optional-locks rev-parse --is-inside-work-tree --absolute-git-dir --show-toplevel` e retorna `{ gitDir: string; topLevel: string } | undefined`.
    - Definir `GIT_DIFF_SAFE_ARGS`:
+
      ```ts
      const GIT_DIFF_SAFE_ARGS = [
-     	"--no-optional-locks",
-     	"-c", "core.quotepath=off",
-     	"-c", "diff.relative=false",
-     	"-c", "diff.external=",
+        "--no-optional-locks",
+        "-c", "core.quotepath=off",
+        "-c", "diff.relative=false",
+        "-c", "diff.external=",
      ];
      ```
+
    - Toda invocação `git diff` (tanto `--numstat` em `collectChanges` quanto o patch em `loadDiff`) usa obrigatoriamente:
+
      ```ts
      [
-     	"--no-optional-locks",
-     	"--git-dir", repo.gitDir,
-     	"--work-tree", repo.topLevel,
-     	"-c", "core.quotepath=off",
-     	"-c", "diff.relative=false",
-     	"diff",
-     	"--no-ext-diff",
-     	"--no-textconv",
-     	"--ita-visible-in-index",
-     	"--ignore-submodules=dirty",
-     	...
+        "--no-optional-locks",
+        "--git-dir", repo.gitDir,
+        "--work-tree", repo.topLevel,
+        "-c", "core.quotepath=off",
+        "-c", "diff.relative=false",
+        "diff",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--ita-visible-in-index",
+        "--ignore-submodules=dirty",
+        ...
      ]
      ```
+
    - Garantir `LC_ALL=C` e `LANGUAGE=""` na invocação do subprocesso `git` (via opção `env` de `exec` ou `execFile` local caso `ExtensionAPI["exec"]` não suporte `env`).
    - Validar confinamento de caminhos em `collectChanges`/`loadDiff`: para arquivos não rastreados, resolver `path.resolve(repo.topLevel, f.path)` e rejeitar qualquer caminho que escape `repo.topLevel` (`relative.startsWith("..") || path.isAbsolute(relative)`).
    - Aplicar `sanitizeDiffLine` sobre toda linha exibida na `DiffView` (e em `untrackedAsDiff`) e `sanitizeDisplayPath` sobre `f.path` na renderização e em `formatComments`.

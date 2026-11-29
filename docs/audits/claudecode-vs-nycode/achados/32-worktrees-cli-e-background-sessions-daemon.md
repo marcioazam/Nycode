@@ -18,6 +18,7 @@
 ## 2. O que o Claude Code faz (com evidência)
 
 ### 2.1 Worktrees de CLI e sessão (`https://code.claude.com/docs/en/worktrees`, `cli-help/root.txt:252,261`, `settings-schema.json:3453-3488`)
+
 - `claude --worktree [name]` (`-w`): cria e abre a sessão em um git worktree isolado (ou usa hooks `WorktreeCreate`/`WorktreeRemove` para VCS não-git).
 - `claude --tmux`: combina com `--worktree` para abrir a sessão em janela/painel `tmux` ou iTerm2 nativo.
 - **`.worktreeinclude`** (sintaxe `.gitignore`): copia arquivos ignorados pelo git (ex.: `.env.local`, credenciais de dev local, caches gerados) do checkout principal para o novo worktree.
@@ -25,6 +26,7 @@
 - **Ferramentas `EnterWorktree` e `ExitWorktree`** (`tools-reference.md`; `CHANGELOG` `v2.1.72`, `v2.1.105`, `v2.1.157`, `v2.1.206`): permitem criar, trocar ou sair de worktrees no meio da sessão, pedindo confirmação quando o destino está fora do diretório gerenciado de worktrees e aplicando 4 checagens de isolamento (incluindo detecção de redirecionamento git fora do worktree).
 
 ### 2.2 Ciclo de vida de sessões em background (`cli-help/{root.txt:32,agents.txt,attach.txt,logs.txt,stop.txt,rm.txt,respawn.txt}`, `sessions.md`, `CHANGELOG` `v2.1.139`, `v2.1.154`, `v2.1.251`, `v2.1.285`)
+
 - `claude --bg` (alias `--background`, com suporte a `--bg --exec`): inicia a sessão como processo desanexado em background persistente (sobrevive ao fechamento do terminal).
 - **6 subcomandos raiz de gerenciamento:**
   - `claude agents [--list|--running|--all|--json]` (`cli-help/agents.txt:1-43`): lista e gerencia sessões em background e seus estados.
@@ -36,6 +38,7 @@
 - **Retomada inteligente (`CHANGELOG` `v2.1.285`; `sessions.md`):** `claude --resume <id>` em uma sessão que ainda está rodando em background redireciona automaticamente para `attach` em vez de abrir processo duplicado corrompendo o transcript.
 
 ### 2.3 Retomada a partir de PR (`https://code.claude.com/docs/en/sessions`, `cli-help/root.txt:110`)
+
 - `claude --from-pr [value]`: localiza e retoma a sessão vinculada a um Pull Request do GitHub (por número, URL ou branch atual) e permite buscar sessões no `/resume` colando URL de PR/MR (GitHub, GitLab, Bitbucket).
 
 ---
@@ -125,26 +128,26 @@ Fluxo concreto hoje no `nycode`:
 ```ts
 // Settings: worktree (core/settings-nycode-schema.ts)
 export interface WorktreeSettings {
-	baseRef?: string; // ex.: "origin/main"
-	sparsePaths?: string[]; // git sparse-checkout set
-	symlinkDirectories?: string[]; // ex.: ["node_modules"] (validados dentro do repo)
-	bgIsolation?: "worktree" | "shared";
+   baseRef?: string; // ex.: "origin/main"
+   sparsePaths?: string[]; // git sparse-checkout set
+   symlinkDirectories?: string[]; // ex.: ["node_modules"] (validados dentro do repo)
+   bgIsolation?: "worktree" | "shared";
 }
 
 // Registro de sessão em background (<agentDir>/bg-sessions/<id>/meta.json)
 export interface BgSessionMeta {
-	id: string;
-	name?: string;
-	sessionId: string;
-	sessionFile: string;
-	pid: number;
-	version: string;
-	cwd: string;
-	worktree?: { dir: string; branch: string; repoRoot: string };
-	socketPath: string;
-	logPath: string;
-	startedAt: number;
-	status: "running" | "stopped" | "exited";
+   id: string;
+   name?: string;
+   sessionId: string;
+   sessionFile: string;
+   pid: number;
+   version: string;
+   cwd: string;
+   worktree?: { dir: string; branch: string; repoRoot: string };
+   socketPath: string;
+   logPath: string;
+   startedAt: number;
+   status: "running" | "stopped" | "exited";
 }
 
 // Ferramentas deferred (extensions/worktree-tools/index.ts)

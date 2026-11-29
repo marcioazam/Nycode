@@ -110,18 +110,20 @@ Verificado em `origin/main` (`34ac275fc`):
         - CLI `--mcp-config` (`cli?.servers`, `scope: "cli"`): sobrescreve servidores de mesmo nome para a sessão atual.
 2. **Política gerenciada em `packages/coding-agent/src/extensions/mcp/policy.ts`:**
    - Tipos aceitos de `managed-settings.json`:
+
      ```ts
      export type McpServerRule =
-     	| { serverName: string }
-     	| { serverCommand: string[] }
-     	| { serverUrl: string };
+        | { serverName: string }
+        | { serverCommand: string[] }
+        | { serverUrl: string };
 
      export interface ManagedMcpPolicy {
-     	allowManagedMcpServersOnly?: boolean;
-     	allowedMcpServers?: McpServerRule[];
-     	deniedMcpServers?: McpServerRule[];
+        allowManagedMcpServersOnly?: boolean;
+        allowedMcpServers?: McpServerRule[];
+        deniedMcpServers?: McpServerRule[];
      }
      ```
+
    - Regras de avaliação sobre cada `McpServerEntry` (inclusive servidores `scope: "extension"`):
      - Se `allowManagedMcpServersOnly === true` e `entry.scope !== "managed"`, remover o servidor (mesmo sem `managed-mcp.json`, impede qualquer servidor não gerenciado).
      - Se `deniedMcpServers` contiver regra que case com `entry`, remover o servidor (`denied` sempre vence `allowed`).

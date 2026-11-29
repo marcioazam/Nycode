@@ -110,10 +110,10 @@ Especificação estritamente clean-room baseada nos comportamentos públicos doc
 
 ```ts
 export type InstructionFilesMode =
-	| "claude-md-or-agents-md"
-	| "claude-md-and-agents-md"
-	| "claude-md"
-	| "managed-only";
+   | "claude-md-or-agents-md"
+   | "claude-md-and-agents-md"
+   | "claude-md"
+   | "managed-only";
 
 export type SkillOverrideMode = "on" | "name-only" | "user-invocable-only" | "off";
 ```

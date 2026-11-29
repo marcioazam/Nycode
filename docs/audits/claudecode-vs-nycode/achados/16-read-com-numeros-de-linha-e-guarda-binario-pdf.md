@@ -17,7 +17,7 @@
    - Na Base 42 (`docs/bench/baseline-main`, `nycode` 2.0.2 k12, 428 execuções), houve apenas **12 falhas** no total. **7 dessas 12 falhas (58,3%)** aconteceram em uma única tarefa: **`s1/out-ui-review`** (`cc-vanilla` **2/2** vs `nycode` k12 **5/12** = 41,7% e SOTA #429 **3/6** = 50%).
    - Em **7 de 7 falhas do k12 (`reps 0, 4, 6, 7, 8, 10, 11`)**, a causa raiz provada nos transcritos foi idêntica: sem números de linha na saída do `read`, o agente executou `bash("cat -n *")` sobre `web/` (`app.js` 15 L, `index.html` 62 L, `styles.css` 126 L). O `cat -n *` concatenou a numeração contínua dos três arquivos, e o modelo errou a subtração manual do offset (`index.html:36` em vez de `:21`; `styles.css:122–189` em vez de `:45–112`), derrubando o recall de achados de `1,00` para `0,167–0,667` mesmo tendo encontrado todos os bugs reais.
 2. **Comportamento documentado da ferramenta `Read` (`https://code.claude.com/docs/en/tools-reference#read-tool-behavior`, `CHANGELOG.md` `1.0.58`, `2.1.30`, `2.1.296`):**
-   - **Números de linha estilo `cat -n`:** cada linha de texto devolvida por `Read` vem prefixada com seu número 1-indexed alinhado (`     1→<conteúdo>`), eliminando aritmética manual de offsets e chamadas `cat -n`/`nl` via shell.
+   - **Números de linha estilo `cat -n`:** cada linha de texto devolvida por `Read` vem prefixada com seu número 1-indexed alinhado (`1→<conteúdo>`), eliminando aritmética manual de offsets e chamadas `cat -n`/`nl` via shell.
    - **Guarda de arquivo binário e codificação:** recusa arquivos binários/não-UTF-8 (exceto UTF-16 LE com BOM) com erro claro em vez de corromper o contexto com milhares de `U+FFFD`.
    - **Leitura de PDF por faixas (`pages`, `2.1.30`):** aceita `pages` (ex.: `"1-5"`, até 20 páginas por chamada; PDFs > 10 páginas exigem `pages`), renderizando páginas via `pdftoppm` (`poppler-utils`) ou extrator de texto.
    - **`allow_large: true` (`2.1.296`):** permite ler arquivo texto acima do teto padrão (25.000 tokens / 256 KB no CC) quando a janela de contexto restante do modelo comporta.
@@ -67,7 +67,7 @@ Inspeção direta em `packages/coding-agent/src/core/tools/read.ts`, `renderers/
 ## Custo
 
 - **Tokens / turno:**
-  - Schema de `read`: `+~35` tokens `o200k` pelos parâmetros opcionais `pages` e `allow_large` + atualização curta da descrição.
+  - Schema de `read`:`+~35` tokens `o200k` pelos parâmetros opcionais `pages` e `allow_large` + atualização curta da descrição.
   - Saída de `read`: prefixo compacto `<n>\t` (ou `${String(n).padStart(w)}|`, ~4–6 chars/linha) adiciona **`+3%` a `+5%`** nos tokens de resultados de `read` (em `s1/out-ui-review`, 203 linhas × ~5 chars ≈ `+250` tokens ≈ `+$0,0006` — desprezível frente a eliminar 58% das falhas e evitar chamadas `bash("cat -n *")` extras!).
 - **Latência:** desprezível em arquivos texto (< 1 ms para formatar números de linha e checar bytes iniciais contra binário); em PDFs, tempo de `pdftoppm` apenas quando o usuário/modelo lê um `.pdf`.
 - **Manutenção:** média — exige cuidado explícito com `renderers/read.ts` (syntax highlighting limpo), `edit` (garantir que o modelo nunca copie o prefixo de número de linha para `oldText`), e detecção de `pdftoppm` ausente com fallback limpo.
@@ -77,7 +77,7 @@ Inspeção direta em `packages/coding-agent/src/core/tools/read.ts`, `renderers/
 ## Riscos
 
 1. **O modelo copiar o prefixo de número de linha para dentro de `edit.oldText`:**
-   - *Problema:* se o separador parecer sintaxe de código (ex.: `: ` em YAML/TS), modelos podem incluí-lo em `oldText`, causando falhas de `edit`.
+   - *Problema:* se o separador parecer sintaxe de código (ex.: `:` em YAML/TS), modelos podem incluí-lo em `oldText`, causando falhas de `edit`.
    - *Mitigação:* usar separador inequívoco estilo `cat -n` com seta/tab (ex.: `` `${String(lineNum).padStart(width)}\t${line}` `` ou `` `${String(lineNum).padStart(width)}→${line}` `` — alinhado ao padrão amplamente visto no treinamento dos modelos de fronteira), documentar em 1 frase no `description` de `read` que os números são apenas referência e não fazem parte do arquivo, e **validar em eval pareada (Base 42 + Hard 12)** monitorando a taxa de erros de `edit`!
 2. **Quebra de syntax highlighting no TUI (`core/tools/renderers/read.ts:129`):**
    - *Mitigação:* em `formatReadResult`, separar o prefixo de número de linha antes de chamar `highlightCode()`, colorindo a calha de números com `theme.fg("dim", ...)` e aplicando `highlightCode` apenas no corpo da linha.

@@ -18,6 +18,7 @@
 ## 2. O que o Claude Code faz (com evidência)
 
 ### 2.1 Dynamic Workflows (`https://code.claude.com/docs/en/workflows`, `CHANGELOG` `v2.1.154`, `v2.1.160`, `v2.1.202`, `v2.1.269`, `settings-schema.json:4119,4199,4215`)
+
 - Ferramenta `Workflow`, scripts em `.claude/workflows/*.js`, comando `/workflows` e ativação opcional por palavra-chave `ultracode` (`workflowKeywordTriggerEnabled`, desligável via `disableWorkflows`).
 - **Primitivas determinísticas:** `agent()`, `parallel()`, `pipeline()`, `phase()`, `log()`, `args`.
 - **Replay determinístico:** `Date.now()` e `Math.random()` lançam erro explícito dentro do script de workflow para que o mesmo script possa ser reexecutado após crash/pausa pulando chamadas `agent()` já concluídas em log.
@@ -26,6 +27,7 @@
 - **Resiliência:** reinício automático de agentes travados (até 5 tentativas) e pausa/retomada automática quando a conta atinge limite de uso (429).
 
 ### 2.2 Mensageria Cross-Session (`https://code.claude.com/docs/en/cross-session-messaging`, `CHANGELOG` `v2.1.166`, `v2.1.205`, `v2.1.224`, `v2.1.232`, `v2.1.236`, `v2.1.239`, `v2.1.248`)
+
 - Ferramentas **`ListAgents`** e **`SendMessage`** conectando sessões paralelas na mesma máquina via Unix Domain Socket em `/tmp/cc-socks-<uid>` (endurecido contra symlink pre-planted em `v2.1.232`; named pipe no Windows) e entre máquinas via Remote Control.
 - **`notify_when_idle`:** inscrição one-shot (até 12 h) que acorda o remetente quando a sessão alvo fica ociosa, eliminando loops de polling.
 - **Política de entrada e segurança:** `crossSessionInbound` (`accept` | `hold` | `refuse`), autocomplete `@<sessão>` no prompt, e enquadramento explícito deixando claro ao modelo que mensagens vindas de outra sessão **não carregam aprovação humana** (`CHANGELOG` `v2.1.166`, `v2.1.205`), prevenindo escalação indireta por prompt injection.
@@ -118,34 +120,34 @@ Inspeção direta no snapshot `34ac275fc`:
 ```ts
 // Primitivas expostas ao script QuickJS determinístico (extensions/workflows/runner.ts)
 export interface WorkflowGlobals {
-	readonly args: Record<string, unknown>;
-	log(message: string): void;
-	phase<T>(name: string, fn: () => Promise<T>): Promise<T>;
-	agent(spec: {
-		prompt: string;
-		agent?: string;
-		model?: string;
-		fork?: boolean;
-		maxTurns?: number;
-		timeoutMs?: number;
-	}): Promise<{ output: string; costUsd: number; aborted: boolean }>;
-	parallel<T>(items: readonly (() => Promise<T>)[], options?: { maxConcurrency?: number }): Promise<T[]>;
-	pipeline<T>(initial: T, steps: readonly ((input: any) => Promise<any>)[]): Promise<any>;
+   readonly args: Record<string, unknown>;
+   log(message: string): void;
+   phase<T>(name: string, fn: () => Promise<T>): Promise<T>;
+   agent(spec: {
+      prompt: string;
+      agent?: string;
+      model?: string;
+      fork?: boolean;
+      maxTurns?: number;
+      timeoutMs?: number;
+   }): Promise<{ output: string; costUsd: number; aborted: boolean }>;
+   parallel<T>(items: readonly (() => Promise<T>)[], options?: { maxConcurrency?: number }): Promise<T[]>;
+   pipeline<T>(initial: T, steps: readonly ((input: any) => Promise<any>)[]): Promise<any>;
 }
 
 // Política cross-session (core/settings-nycode-schema.ts)
 export type CrossSessionInboundPolicy = "accept" | "hold" | "refuse";
 export interface CrossSessionSettings {
-	enabled?: boolean; // default: false (opt-in)
-	crossSessionInbound?: CrossSessionInboundPolicy; // default: "hold" interativo, "refuse" em -p
+   enabled?: boolean; // default: false (opt-in)
+   crossSessionInbound?: CrossSessionInboundPolicy; // default: "hold" interativo, "refuse" em -p
 }
 
 // Mensagem wire UDS (extensions/cross-session/protocol.ts)
 export type CrossSessionFrame =
-	| { kind: "hello"; token: string; fromSessionId: string; fromName?: string; cwd: string }
-	| { kind: "send"; id: string; text: string; notifyWhenIdle?: boolean }
-	| { kind: "subscribe_idle"; id: string; maxWaitMs: number }
-	| { kind: "ack"; id: string; status: "accepted" | "held" | "refused" | "idle" };
+   | { kind: "hello"; token: string; fromSessionId: string; fromName?: string; cwd: string }
+   | { kind: "send"; id: string; text: string; notifyWhenIdle?: boolean }
+   | { kind: "subscribe_idle"; id: string; maxWaitMs: number }
+   | { kind: "ack"; id: string; status: "accepted" | "held" | "refused" | "idle" };
 ```
 
 ### 9.3 Passos de implementação

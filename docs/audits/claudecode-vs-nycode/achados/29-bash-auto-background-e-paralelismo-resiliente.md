@@ -114,14 +114,14 @@ Inspeção direta no snapshot `34ac275fc`:
 ```ts
 // Classificação de exit-1 benigno em core/tools/bash-exit.ts (novo módulo coeso)
 export const BENIGN_EXIT_ONE_COMMANDS = new Set([
-	"grep",
-	"rg",
-	"egrep",
-	"fgrep",
-	"find",
-	"diff",
-	"test",
-	"[",
+   "grep",
+   "rg",
+   "egrep",
+   "fgrep",
+   "find",
+   "diff",
+   "test",
+   "[",
 ]);
 
 export function isBenignExitOne(command: string, exitCode: number, stderrText: string): boolean;
@@ -136,11 +136,11 @@ export async function killProcessTreeGraceful(pid: number, graceMs?: number): Pr
 
 // Seam de promoção para background em extensions/_shared/seams/background-shell.ts
 export interface AdoptBackgroundProcessInput {
-	child: ChildProcess;
-	command: string;
-	cwd: string;
-	logPath: string;
-	shellName: "bash" | "powershell";
+   child: ChildProcess;
+   command: string;
+   cwd: string;
+   logPath: string;
+   shellName: "bash" | "powershell";
 }
 ```
 

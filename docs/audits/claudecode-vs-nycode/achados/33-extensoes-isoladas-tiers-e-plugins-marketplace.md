@@ -18,6 +18,7 @@
 ## 2. O que o Claude Code faz (com evidência)
 
 ### 2.1 Arquitetura isolada de Function Hooks (`mods/`) e `sec-default` (`mods/types/claude-code.d.ts`, `mods/README.md`, `mods/sec-default/hooks/register.ts`)
+
 - **Runtime sem acesso direto a Node/FS/env (`mods/types/claude-code.d.ts:18-32`; `mods/tsconfig.json:5,12-14`):** mods exportam `register(on, options)` e executam sem tipos Node/DOM, sem `require` e sem `import()` dinâmico; todas as operações de efeito colateral passam pelos 24 nouns da API `$` (`$.fs`, `$.process`, `$.env`, `$.http`, `$.vcs`, etc.), cujas 84 operações (`OpEventOf`, `:9532-10086`) trafegam pela mesma cadeia interceptável de eventos.
 - **5 Tiers de autoridade (`mods/types/claude-code.d.ts:19415-19424`):** `["prepend", "user", "append", "builtin", "core"]` em middleware cebola `(engine $, event e, next)` com `.catch(...)` fail-closed (`:5513-5519`).
 - **Primitivas anti-burla em `next` (`mods/types/claude-code.d.ts:9157-9302`):**
@@ -32,6 +33,7 @@
   - `claude plugin validate` (`mods/admin.md`; `CHANGELOG` `v2.1.323`): análise estática obrigatória imprimindo `hooks:` e `calls:` e recusando código ofuscado.
 
 ### 2.2 Marketplaces e instalador de plugins (`.claude-plugin/marketplace.json`, `cli-help/plugin.txt:1-61`, `CHANGELOG` `v2.1.69`→`v2.1.331`)
+
 - Catálogo `.claude-plugin/marketplace.json` com fontes `git-subdir` (`v2.1.69`), `archive` `.zip` com verificação **SHA-256** (`v2.1.224`), tabela `renames`, `engines`, `dependencies` / `optionalDependencies`, `userConfig` tipado (segredos no credential store expostos só como `CLAUDE_PLUGIN_OPTION_<KEY>`), governança por `strictKnownMarketplaces`/`blockedMarketplaces`/`extraKnownMarketplaces`, e 16 subcomandos em `claude plugin` (`install`, `uninstall`, `update`, `validate`, `list`, `details`, `configure`, `prune`, `test`, `eval`, etc.).
 
 ---
@@ -58,7 +60,7 @@ Inspeção direta no snapshot `34ac275fc`:
 | Tiers e anti-burla | 5 tiers (`prepend > user > append > builtin > core`), `next.to`, `next.origin`, `next.trace` | Ordem linear de carga sem tiers nem identidade `origin` | Tiers no `ExtensionRunner` com `next.origin` carimbado pelo loader/worker e `next.to(event, tier)` para guardiões `prepend` |
 | Desregistro dinâmico | Ciclo completo de carga/descarga de plugins (`/reload-plugins`) | Sem `unregisterTool`/`unregisterCommand`/`unregisterShortcut`/`unregisterFlag` (`types.ts:1716-1750`) | Retorno `() => void` (dispose) + métodos explícitos `unregister*` em `ExtensionAPI` |
 | Governança corporativa de extensões | `allowManagedModsOnly`, `forceHotReloadPrompt` (1ª opção `"Não agora"`), `plugin validate` estático | Apenas `allowManagedHooksOnly` (`hooks/index.ts:468`) | Adicionar `allowManagedModsOnly`, `forceHotReloadPrompt` (default `"Não agora"`) e `nycode plugin validate` estático |
-| Instalador de marketplaces | `claude plugin install` (`git-subdir`, `archive` SHA-256, `renames`, `strictKnownMarketplaces`) | Somente leitura de cache local (`_shared/settings/plugins.ts`) | Instalador seguro `nycode plugin install|uninstall|update|validate|list|details|prune` com SHA-256 obrigatório e `--ignore-scripts` |
+| Instalador de marketplaces | `claude plugin install` (`git-subdir`, `archive` SHA-256, `renames`, `strictKnownMarketplaces`) | Somente leitura de cache local (`_shared/settings/plugins.ts`) | Instalador seguro `nycode plugin` (`install`, `uninstall`, `update`, `validate`, `list`, `details`, `prune`) com SHA-256 obrigatório e `--ignore-scripts` |
 
 ---
 
@@ -121,27 +123,27 @@ export const EXTENSION_TIERS = ["prepend", "user", "append", "builtin", "core"] 
 export type ExtensionTier = (typeof EXTENSION_TIERS)[number];
 
 export interface ExtensionOrigin {
-	readonly extensionId: string;
-	readonly tier: ExtensionTier;
-	readonly source: "builtin" | "managed" | "user" | "project" | "marketplace";
-	readonly isolated: boolean;
+   readonly extensionId: string;
+   readonly tier: ExtensionTier;
+   readonly source: "builtin" | "managed" | "user" | "project" | "marketplace";
+   readonly isolated: boolean;
 }
 
 export interface ExtensionMiddlewareControl<TEvent, TResult> {
-	(event?: TEvent): Promise<TResult>;
-	/** Salta diretamente para targetTier (permitido apenas para tiers prepend/builtin/core). */
-	to(targetTier: ExtensionTier, event?: TEvent): Promise<TResult>;
-	readonly origin: ExtensionOrigin;
-	readonly budgetMs: number;
+   (event?: TEvent): Promise<TResult>;
+   /** Salta diretamente para targetTier (permitido apenas para tiers prepend/builtin/core). */
+   to(targetTier: ExtensionTier, event?: TEvent): Promise<TResult>;
+   readonly origin: ExtensionOrigin;
+   readonly budgetMs: number;
 }
 
 // Governança em managed-settings.json
 export interface ManagedExtensionPolicy {
-	allowManagedModsOnly?: boolean;
-	forceHotReloadPrompt?: boolean;
-	strictKnownMarketplaces?: MarketplaceMatcher[];
-	blockedMarketplaces?: MarketplaceMatcher[];
-	extensionsIsolation?: "worker" | "in-process"; // default: "worker" para terceiros/marketplace
+   allowManagedModsOnly?: boolean;
+   forceHotReloadPrompt?: boolean;
+   strictKnownMarketplaces?: MarketplaceMatcher[];
+   blockedMarketplaces?: MarketplaceMatcher[];
+   extensionsIsolation?: "worker" | "in-process"; // default: "worker" para terceiros/marketplace
 }
 ```
 

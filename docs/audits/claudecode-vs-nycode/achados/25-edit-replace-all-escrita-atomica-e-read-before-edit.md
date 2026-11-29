@@ -123,9 +123,9 @@ Especificação estritamente clean-room baseada na documentação pública (`too
 
 ```ts
 export interface Edit {
-	oldText: string;
-	newText: string;
-	replaceAll?: boolean;
+   oldText: string;
+   newText: string;
+   replaceAll?: boolean;
 }
 ```
 

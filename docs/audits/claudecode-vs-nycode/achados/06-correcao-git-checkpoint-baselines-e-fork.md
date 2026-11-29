@@ -27,15 +27,17 @@ Verificado diretamente em `origin/main` (`34ac275fc`):
    - No primeiro prompt da sessão (antes de qualquer `edit`/`write`), `touched` está vazio, então `snapshot()` (`:325-344`) cria um commit vazio (`--allow-empty`, `:340`).
    - Quando turnos posteriores editam arquivos existentes (`foo.ts`), `captureBaseline` (`:258-270`) grava commits com mensagem `"baseline"` (`BASELINE_MESSAGE`) contendo o conteúdo pré-edição de `foo.ts`.
    - Ao dar `/rewind` para aquele primeiro checkpoint (cujo tree está vazio), `restoreCode()` (`:380-396`) faz:
+
      ```ts
      if (await snapshotIsEmpty(checkpoint.ref)) {
-     	ctx.ui.notify("Este ponto não tem arquivos · o código não foi alterado", "warning");
-     	return true;
+        ctx.ui.notify("Este ponto não tem arquivos · o código não foi alterado", "warning");
+        return true;
      }
      const result = await gitShadow(["checkout", "-f", checkpoint.ref, "--", "."]);
      ...
      await restoreLaterBaselines(checkpoint.ref);
      ```
+
    - O retorno antecipado em `:385-388` **pula `restoreLaterBaselines(checkpoint.ref)`** (`:394`)! Assim, todos os arquivos pré-existentes editados em turnos posteriores permanecem sujos no working tree mesmo após o usuário escolher `"Código e conversa"` ou `"Só o código"`.
 2. **Bug idêntico no `/fork` (`extensions/git-checkpoint/index.ts:589-610`):**
    - Em `session_before_fork` (`:597-609`), o handler duplica manualmente o `gitShadow(["checkout", "-f", checkpoint.ref, "--", "."])` em vez de chamar `restoreCode(ctx, checkpoint)`. Consequentemente:
@@ -106,38 +108,42 @@ Verificado diretamente em `origin/main` (`34ac275fc`):
    - Alterar `restoreLaterBaselines(ref: string)` para retornar `Promise<{ restored: number; error?: string }>`:
      - Conta cada arquivo restaurado por `gitShadow(["checkout", "-f", sha, "--", ...files])`; se algum checkout retornar `code !== 0`, retorna `{ restored, error: result.stderr.trim() }`.
    - Em `restoreCode(ctx, checkpoint)`:
+
      ```ts
      if (!checkpoint.ref) {
-     	ctx.ui.notify("Este ponto não tem snapshot de código · o código não foi alterado", "warning");
-     	return true;
+        ctx.ui.notify("Este ponto não tem snapshot de código · o código não foi alterado", "warning");
+        return true;
      }
      const empty = await snapshotIsEmpty(checkpoint.ref);
      if (!empty) {
-     	const result = await gitShadow(["checkout", "-f", checkpoint.ref, "--", "."]);
-     	if (result.code !== 0) {
-     		ctx.ui.notify(`Não foi possível restaurar o código: ${result.stderr.trim()}`, "warning");
-     		return false;
-     	}
+        const result = await gitShadow(["checkout", "-f", checkpoint.ref, "--", "."]);
+        if (result.code !== 0) {
+           ctx.ui.notify(`Não foi possível restaurar o código: ${result.stderr.trim()}`, "warning");
+           return false;
+        }
      }
      const later = await restoreLaterBaselines(checkpoint.ref);
      if (later.error) {
-     	ctx.ui.notify(`Não foi possível restaurar o código: ${later.error}`, "warning");
-     	return false;
+        ctx.ui.notify(`Não foi possível restaurar o código: ${later.error}`, "warning");
+        return false;
      }
      if (empty && later.restored === 0) {
-     	ctx.ui.notify("Este ponto não tem arquivos · o código não foi alterado", "warning");
+        ctx.ui.notify("Este ponto não tem arquivos · o código não foi alterado", "warning");
      }
      return true;
      ```
+
 2. **Unificação em `session_before_fork` (`extensions/git-checkpoint/index.ts:589-610`):**
    - Substituir o bloco `:598-608` por:
+
      ```ts
      if (choice === YES_RESTORE_CODE) {
-     	if (await restoreCode(ctx, checkpoint)) {
-     		ctx.ui.notify("Código restaurado para este ponto", "info");
-     	}
+        if (await restoreCode(ctx, checkpoint)) {
+           ctx.ui.notify("Código restaurado para este ponto", "info");
+        }
      }
      ```
+
 3. **`fileCheckpointingEnabled` em settings JSON:**
    - Precedência:
      1. `process.env.CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING === "1"` -> `false`;

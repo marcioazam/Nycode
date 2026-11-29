@@ -18,12 +18,14 @@
 ## 2. O que o Claude Code faz (com evidência)
 
 ### 2.1 Auto Mode por classificador (`permission-modes.md`, `auto-mode-config.md`, `cli-help/auto-mode.txt`, `CHANGELOG` `v2.1.221`→`v2.1.332`)
+
 - Desde `v2.1.283`, `auto` é o modo de permissão inicial no terminal interativo e VS Code do Claude Code (configurável por `autoMode.{environment, allow, soft_deny, hard_deny, classifyAllShell}` com suporte a `"$defaults"` e trava corporativa `permissions.disableAutoMode: "disable"` em `settings-schema.json:3747,4106`).
 - Um classificador LLM (`CLAUDE_CODE_AUTO_MODE_MODEL`, `CHANGELOG` `v2.1.302`) avalia ações potencialmente arriscadas (shell, rede, `REPL`, saída de subagentes via `SubagentHandback`) **reutilizando o prefixo de prompt cache da conversa** (`v2.1.221`, `v2.1.281`) para manter baixa latência e custo marginal controlado.
 - Regra de contenção (`v2.1.257`): inclui bloqueio de Containment Escape (IMDS/metadata de nuvem, exfiltração), adulteração de transcripts (`v2.1.205`) e nunca auto-aprova regras `deny`/`ask`, caminhos UNC nem tools com `_meta["anthropic/requiresUserInteraction"]`.
 - Subcomandos CLI `claude auto-mode defaults | config | critique | reset` (`cli-help/auto-mode.txt`) e comando interativo `/auto-mode-setup` (`v2.1.304`).
 
 ### 2.2 Plan Mode (`tools-reference.md`, `settings-schema.json:1916,3815`, `interactive-mode.md`)
+
 - Expõe tanto **`EnterPlanMode`** quanto **`ExitPlanMode`** para que o próprio modelo proponha entrar em planejamento em tarefas complexas/ambíguas.
 - Ao aceitar o plano, oferece **`"Clear context & execute"`** (controlado por `showClearContextOnPlanAccept`, `settings-schema.json:3815`), limpando o histórico exploratório do planejamento e executando o plano com contexto fresco (reduzindo tokens de cache-read por turno na execução).
 - Diretório de planos configurável via **`plansDirectory`** (`settings-schema.json:1916`, padrão `~/.claude/plans`), sem acoplar a estrutura do repositório do usuário.
@@ -35,10 +37,12 @@
 Inspeção direta no snapshot `34ac275fc`:
 
 ### 3.1 Auto Mode
+
 - `packages/coding-agent/src/extensions/claude-compat/permissions/modes.ts:3,16-23` define apenas `["default", "acceptEdits", "plan"]` e mapeia `auto` como mero alias de `acceptEdits` (`auto: "acceptEdits"` em `:21`, confirmado também em `extensions/claude-compat/matrix.ts:38`).
 - `packages/coding-agent/src/core/permissions/guard/modes/decide.ts:5-14` não possui classificador LLM nem regras `autoMode.{allow,soft_deny,hard_deny,environment,classifyAllShell}` nem CLI `nycode auto-mode`.
 
 ### 3.2 Plan Mode e Plan Gate (bugs reais confirmados)
+
 - **Bug de caminho quebrado da skill de plano (`packages/coding-agent/src/extensions/plan-mode/index.ts:577`):**
   - O texto injetado `[PLAN MODE ACTIVE]` manda o modelo ler `${join(getAgentDir(), "skills", "plan-workflow", "SKILL.md")}`. Em uma instalação limpa, esse arquivo **não existe** em `~/.nycode/agent/skills/plan-workflow/SKILL.md` — a skill embutida vive em `packages/coding-agent/resources/skills/plan-workflow/SKILL.md`!
 - **Sem ferramenta `enter_plan_mode`:** `packages/coding-agent/src/extensions/plan-mode/index.ts:422-491` registra apenas `plan_mode_complete`. O modelo não pode solicitar entrada em Plan Mode; só o usuário via `/plan`, `Ctrl+Shift+P`, `--plan` ou `Shift+Tab`.
@@ -125,25 +129,25 @@ Inspeção direta no snapshot `34ac275fc`:
 ```ts
 // Settings: autoMode e Plan Mode (core/settings-nycode-schema.ts)
 export interface AutoModeSettings {
-	environment?: string[];
-	allow?: string[];
-	soft_deny?: string[];
-	hard_deny?: string[];
-	classifyAllShell?: boolean;
-	model?: string; // override; fallback NYCODE_AUTO_MODE_MODEL -> modelo rápido do provedor
+   environment?: string[];
+   allow?: string[];
+   soft_deny?: string[];
+   hard_deny?: string[];
+   classifyAllShell?: boolean;
+   model?: string; // override; fallback NYCODE_AUTO_MODE_MODEL -> modelo rápido do provedor
 }
 
 export interface PlanModeSettings {
-	plansDirectory?: string; // default: "<agentDir>/plans"
-	showClearContextOnPlanAccept?: boolean; // default: true
+   plansDirectory?: string; // default: "<agentDir>/plans"
+   showClearContextOnPlanAccept?: boolean; // default: true
 }
 
 // Resultado do classificador (core/permissions/auto-classifier/classifier.ts)
 export type AutoClassifierVerdict =
-	| { kind: "allow"; reason: string }
-	| { kind: "soft_deny"; reason: string; retryHint?: string }
-	| { kind: "hard_deny"; reason: string }
-	| { kind: "fallback_ask"; reason: string }; // erro, timeout ou incerteza -> fail-closed
+   | { kind: "allow"; reason: string }
+   | { kind: "soft_deny"; reason: string; retryHint?: string }
+   | { kind: "hard_deny"; reason: string }
+   | { kind: "fallback_ask"; reason: string }; // erro, timeout ou incerteza -> fail-closed
 ```
 
 Precedência imutável no gate:

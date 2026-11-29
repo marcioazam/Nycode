@@ -106,10 +106,10 @@ Especificação estritamente clean-room baseada no comportamento observável de 
 
 ```ts
 export interface WebSearchConfig {
-	provider: "brave" | "tavily" | "exa" | "searxng" | "duckduckgo";
-	apiKeyEnv?: string;
-	endpoint?: string; // obrigatório para searxng
-	maxSearchesPerSession?: number; // padrão 200; env CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION
+   provider: "brave" | "tavily" | "exa" | "searxng" | "duckduckgo";
+   apiKeyEnv?: string;
+   endpoint?: string; // obrigatório para searxng
+   maxSearchesPerSession?: number; // padrão 200; env CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION
 }
 ```
 

@@ -130,21 +130,21 @@ export type GrepOutputMode = "content" | "files_with_matches" | "count";
 
 // Schema de notebook_edit (core/tools/notebook-edit.ts)
 export interface NotebookEditInput {
-	path: string;
-	edit_mode?: "replace" | "insert" | "delete";
-	cell_id?: string;
-	cell_index?: number;
-	cell_type?: "code" | "markdown";
-	new_source?: string;
+   path: string;
+   edit_mode?: "replace" | "insert" | "delete";
+   cell_id?: string;
+   cell_index?: number;
+   cell_type?: "code" | "markdown";
+   new_source?: string;
 }
 
 // Política adaptativa de todo (extensions/todo/model-gate.ts)
 export type TodoToolMode = "auto" | "on" | "off";
 export function shouldExposeTodoTool(options: {
-	mode: TodoToolMode;
-	modelId: string | undefined;
-	planExecuting: boolean;
-	explicitlyRequested: boolean; // --tools +todo ou env CLAUDE_CODE_ENABLE_TODO_TOOLS=1
+   mode: TodoToolMode;
+   modelId: string | undefined;
+   planExecuting: boolean;
+   explicitlyRequested: boolean; // --tools +todo ou env CLAUDE_CODE_ENABLE_TODO_TOOLS=1
 }): boolean;
 ```
 

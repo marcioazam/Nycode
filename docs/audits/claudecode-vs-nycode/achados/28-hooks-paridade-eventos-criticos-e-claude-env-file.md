@@ -134,33 +134,33 @@ export const MAX_LLM_HOOK_CONCURRENCY = 12;
 
 // Contrato de parse seguro de CLAUDE_ENV_FILE (sem eval/source arbitrário)
 export interface ParsedEnvDelta {
-	set: Record<string, string>;
-	unset: string[];
-	rejectedKeys: string[]; // chaves bloqueadas por política de pinagem (Achado 03)
+   set: Record<string, string>;
+   unset: string[];
+   rejectedKeys: string[]; // chaves bloqueadas por política de pinagem (Achado 03)
 }
 
 // Registro persistido na sessão quando PreToolUse retorna permissionDecision: "defer"
 export interface DeferredToolUseRecord {
-	kind: "deferred_tool_use";
-	toolCallId: string;
-	toolName: string;
-	input: Record<string, unknown>;
-	inputHash: string;
-	createdAt: number;
-	status: "pending" | "resumed" | "cancelled";
+   kind: "deferred_tool_use";
+   toolCallId: string;
+   toolName: string;
+   input: Record<string, unknown>;
+   inputHash: string;
+   createdAt: number;
+   status: "pending" | "resumed" | "cancelled";
 }
 
 // Evento de veto antes da troca de modelo (core/extensions/types.ts)
 export interface ModelBeforeSelectEvent {
-	type: "model_before_select";
-	fromModel?: { provider: string; id: string };
-	toModel: { provider: string; id: string };
-	source: "command" | "cycle" | "restore" | "fallback";
+   type: "model_before_select";
+   fromModel?: { provider: string; id: string };
+   toModel: { provider: string; id: string };
+   source: "command" | "cycle" | "restore" | "fallback";
 }
 export interface ModelBeforeSelectResult {
-	cancel?: boolean;
-	reason?: string;
-	ask?: boolean;
+   cancel?: boolean;
+   reason?: string;
+   ask?: boolean;
 }
 ```
 

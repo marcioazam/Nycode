@@ -114,7 +114,7 @@ Implementação estritamente clean-room baseada nos comportamentos documentados 
 - **Boundary:** uma linha literal `__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__` em `--system-prompt` / `--system-prompt-file` (ou constante exportada `SYSTEM_PROMPT_DYNAMIC_BOUNDARY` no SDK) divide `system` em `[staticBlock (com cache_control), dynamicBlock (sem ou com cache_control independente)]`.
 - **Snapshot:** `--system-prompt-snapshot on` (padrão) congela o system prompt da 1ª requisição; `--system-prompt-snapshot off` recalcula a cada sessão/resume.
 - **Reload seguro:** `session.reload({ holdOnCacheImpact: true })` retorna `{ applied: boolean; heldReason?: "cache_impact" }`; quando retido, aplica automaticamente no próximo `compact()` ou quando `Date.now() - lastRequestAt > cacheTtlMs`.
-- **Stagger:** `staggerKey = `${agent}:${model}:${effort}:${cwd}``; se o grupo tem `length === 1` ou `staggerMs === 0`, atraso é `0 ms`.
+- **Stagger:** `staggerKey` =${agent}:${model}:${effort}:${cwd}``; se o grupo tem `length === 1` ou `staggerMs === 0`, atraso é `0 ms`.
 
 ### Passos de implementação
 

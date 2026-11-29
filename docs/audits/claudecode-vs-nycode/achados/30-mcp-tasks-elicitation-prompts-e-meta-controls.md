@@ -123,33 +123,33 @@ O runtime MCP do `nycode` (`packages/mcp/src/` + `packages/coding-agent/src/exte
 // packages/mcp/src/protocol/types.ts
 export const LATEST_PROTOCOL_VERSION = "2026-07-28";
 export const SUPPORTED_PROTOCOL_VERSIONS = [
-	LATEST_PROTOCOL_VERSION,
-	"2025-11-25",
-	"2025-06-18",
-	"2025-03-26",
-	"2024-11-05",
+   LATEST_PROTOCOL_VERSION,
+   "2025-11-25",
+   "2025-06-18",
+   "2025-03-26",
+   "2024-11-05",
 ] as const;
 
 export interface McpTaskSnapshot {
-	taskId: string;
-	server: string;
-	tool: string;
-	status: "working" | "input_required" | "completed" | "failed" | "cancelled";
-	pollIntervalMs: number;
-	updatedAt: number;
+   taskId: string;
+   server: string;
+   tool: string;
+   status: "working" | "input_required" | "completed" | "failed" | "cancelled";
+   pollIntervalMs: number;
+   updatedAt: number;
 }
 
 export interface ElicitationRequest {
-	mode: "form" | "url";
-	message: string;
-	requestedSchema?: Record<string, unknown>; // quando mode === "form"
-	url?: string; // quando mode === "url" (validado <= 8000 chars, https)
-	elicitationId?: string;
+   mode: "form" | "url";
+   message: string;
+   requestedSchema?: Record<string, unknown>; // quando mode === "form"
+   url?: string; // quando mode === "url" (validado <= 8000 chars, https)
+   elicitationId?: string;
 }
 
 export interface ElicitationResponse {
-	action: "accept" | "decline" | "cancel";
-	content?: Record<string, unknown>;
+   action: "accept" | "decline" | "cancel";
+   content?: Record<string, unknown>;
 }
 
 // packages/coding-agent/src/extensions/tool-search/tool.ts

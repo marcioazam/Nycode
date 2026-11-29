@@ -114,22 +114,22 @@ Especificação estritamente clean-room baseada nos contratos públicos document
 
 ```ts
 export interface PrintJsonResult {
-	type: "result";
-	subtype: "success" | "error" | "error_max_turns" | "error_max_budget_usd" | "error_max_structured_output_retries";
-	is_error: boolean;
-	session_id?: string;
-	result: string;
-	structured_output?: unknown;
-	structured_output_errors?: string[];
-	num_turns: number;
-	usage: {
-		input_tokens: number;
-		output_tokens: number;
-		cache_read_input_tokens: number;
-		cache_creation_input_tokens: number;
-	};
-	total_cost_usd: number;
-	terminal_reason?: string;
+   type: "result";
+   subtype: "success" | "error" | "error_max_turns" | "error_max_budget_usd" | "error_max_structured_output_retries";
+   is_error: boolean;
+   session_id?: string;
+   result: string;
+   structured_output?: unknown;
+   structured_output_errors?: string[];
+   num_turns: number;
+   usage: {
+      input_tokens: number;
+      output_tokens: number;
+      cache_read_input_tokens: number;
+      cache_creation_input_tokens: number;
+   };
+   total_cost_usd: number;
+   terminal_reason?: string;
 }
 ```
 

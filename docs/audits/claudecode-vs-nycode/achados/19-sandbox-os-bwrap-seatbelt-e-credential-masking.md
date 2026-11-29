@@ -117,48 +117,48 @@ Esta especificação é estritamente clean-room. Nenhum código de `anthropics/c
 
 ```ts
 export interface SandboxConfig {
-	enabled: boolean;
-	failIfUnavailable: boolean;
-	allowUnsandboxedCommands: boolean;
-	excludedCommands: string[];
-	bwrapPath?: string;
-	socatPath?: string;
-	filesystem: {
-		disabled: boolean;
-		allowWrite: string[];
-		denyWrite: string[];
-		denyRead: string[];
-		allowRead: string[];
-		allowManagedReadPathsOnly: boolean;
-	};
-	network: {
-		allowedDomains: string[];
-		deniedDomains: string[];
-		allowManagedDomainsOnly: boolean;
-		strictAllowlist: boolean;
-		allowLocalBinding: boolean;
-		allowUnixSockets: string[];
-		allowAllUnixSockets: boolean;
-		tlsTerminate?: { enabled: boolean; caCertPath?: string; caKeyPath?: string };
-	};
-	credentials?: {
-		allowPlaintextInject: boolean;
-		envVars: Array<CredentialRule & { name: string }>;
-		files: Array<CredentialRule & { path: string }>;
-	};
+   enabled: boolean;
+   failIfUnavailable: boolean;
+   allowUnsandboxedCommands: boolean;
+   excludedCommands: string[];
+   bwrapPath?: string;
+   socatPath?: string;
+   filesystem: {
+      disabled: boolean;
+      allowWrite: string[];
+      denyWrite: string[];
+      denyRead: string[];
+      allowRead: string[];
+      allowManagedReadPathsOnly: boolean;
+   };
+   network: {
+      allowedDomains: string[];
+      deniedDomains: string[];
+      allowManagedDomainsOnly: boolean;
+      strictAllowlist: boolean;
+      allowLocalBinding: boolean;
+      allowUnixSockets: string[];
+      allowAllUnixSockets: boolean;
+      tlsTerminate?: { enabled: boolean; caCertPath?: string; caKeyPath?: string };
+   };
+   credentials?: {
+      allowPlaintextInject: boolean;
+      envVars: Array<CredentialRule & { name: string }>;
+      files: Array<CredentialRule & { path: string }>;
+   };
 }
 
 export type CredentialRule =
-	| { mode: "deny" }
-	| {
-			mode: "mask";
-			injectHosts: string[];
-			decode?: "jwt";
-			maskClaims?: string[];
-			extract?: string;
-			onExtractNoMatch?: "deny" | "passthrough";
-			sigv4?: { secretEnvVar: string; region?: string; service?: string };
-	  };
+   | { mode: "deny" }
+   | {
+         mode: "mask";
+         injectHosts: string[];
+         decode?: "jwt";
+         maskClaims?: string[];
+         extract?: string;
+         onExtractNoMatch?: "deny" | "passthrough";
+         sigv4?: { secretEnvVar: string; region?: string; service?: string };
+     };
 ```
 
 - **Invariantes:**

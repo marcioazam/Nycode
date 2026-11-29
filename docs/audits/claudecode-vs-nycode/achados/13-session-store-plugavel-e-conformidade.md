@@ -113,6 +113,7 @@ Esta especificação é estritamente clean-room. Os 14 contratos comportamentais
 ### Contrato
 
 1. **Interface `SessionStore`:**
+
    ```ts
    export interface SessionKey {
      readonly projectKey: string;
@@ -128,6 +129,7 @@ Esta especificação é estritamente clean-room. Os 14 contratos comportamentais
      listSubkeys?(key: SessionKey): Promise<string[]>;
    }
    ```
+
 2. **Os 14 contratos obrigatórios de `runSessionStoreConformance`:**
    - Obrigatórios (`append`/`load`): (1) round-trip *deep-equal* preservando ordem; (2) `load` inexistente (sessão ou `subpath`) → `null`; (3) múltiplos `append` preservam ordem; (4) `append([])` é no-op; (5) `subpath` isolado do principal; (6) isolamento por `projectKey`.
    - Opcionais (`listSessions`): (7) lista sessões do projeto com `mtime` epoch-ms (`> 1e12`) e `[]` se inexistente; (8) exclui `subpath`.

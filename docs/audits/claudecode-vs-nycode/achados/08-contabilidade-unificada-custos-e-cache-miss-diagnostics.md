@@ -113,27 +113,29 @@ Verificado diretamente em `origin/main` (`34ac275fc`):
      - `extensions/session-title/index.ts:140-149`: estender `completeText` se necessário para sempre retornar `usage` (já retorna em `model-complete.ts`) e chamar `nycode.recordUsage("session_title", model.provider, model.id, usage)`.
 3. **Diagnóstico `prompt_cache` (`core/cache-stats.ts`):**
    - Tipo exportado:
+
      ```ts
      export type CacheMissCause =
-     	| "ttl_expired_5m"
-     	| "ttl_expired_1h"
-     	| "model_changed"
-     	| "system_prompt_changed"
-     	| "tools_changed"
-     	| "likely_server_side";
+        | "ttl_expired_5m"
+        | "ttl_expired_1h"
+        | "model_changed"
+        | "system_prompt_changed"
+        | "tools_changed"
+        | "likely_server_side";
 
      export interface PromptCacheStats {
-     	requests: number;
-     	hit_ratio: number;
-     	misses: number;
-     	expected_rebuilds: number;
-     	warm: boolean;
-     	ttl: "5m" | "1h";
-     	last_miss_cause: CacheMissCause | null;
-     	missed_tokens: number;
-     	missed_cost_usd: number;
+        requests: number;
+        hit_ratio: number;
+        misses: number;
+        expected_rebuilds: number;
+        warm: boolean;
+        ttl: "5m" | "1h";
+        last_miss_cause: CacheMissCause | null;
+        missed_tokens: number;
+        missed_cost_usd: number;
      }
      ```
+
    - Regras determinísticas de classificação:
      - `ttl`: `"1h"` se o último `assistant` reportou `cacheWrite1h > 0` ou `prefix-cache-1h` estiver ativo para a sessão; caso contrário `"5m"`.
      - `ttlMs = ttl === "1h" ? 3_600_000 : 300_000`.
