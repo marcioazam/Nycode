@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""Report skills, agents and repo-local paths cited by shipped files that the repo does not contain.
+"""Report skills, agents, repo-local paths and broken Markdown links/anchors cited by shipped files.
 
 A reference passes when the target exists in the repo, its line or bullet is marked optional,
 or it is listed in scripts/refs-allow.txt. Output: path:line: missing <kind> <name>; exit 1 on any.
 """
 
+from __future__ import annotations
+
 import re
 import sys
+import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parent.parent
 RES = "packages/coding-agent/resources"
@@ -22,10 +26,8 @@ SKIP_PREFIX = (
     "docs/harness/",
     f"{RES}/hooks/fixtures/",
 )
-TEST_FILE = (
-    re.compile(  # tests cite synthetic names; patches are third-party diff context
-        r"(^|/)(tests?/|test_[^/]*$|[^/]*\.test\.[a-z]+$)|\.patch$"
-    )
+TEST_FILE = re.compile(  # tests cite synthetic names; patches are third-party diff context
+    r"(^|/)(tests?/|test_[^/]*$|[^/]*\.test\.[a-z]+$)|\.patch$"
 )
 MAX_BYTES = 2_000_000
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"  # hyphenated: single words are too ambiguous in prose
@@ -50,6 +52,15 @@ PATH_PATTERN = re.compile(
     + r")(/[^\s`'\")\]>,;|]*)?"
 )
 PLACEHOLDER = re.compile(r"[<*{$\[]")
+FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+HEADING_RE = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$")
+HTML_ID_RE = re.compile(r"<[a-zA-Z][^>]*\b(?:id|name)=[\"']([^\"']+)[\"']", re.IGNORECASE)
+MD_LINK_RE = re.compile(
+    r"(?<!\\)!?\[(?:[^\[\]\\]|\\.|\[[^\]]*\])*(?<!\\)\]\(\s*(?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))(?:\s+[\"'][^\"']*[\"'])?\s*\)"
+)
+EXTERNAL_SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
+LINE_SUFFIX_RE = re.compile(r":L?\d+(?:-L?\d+)?$")
+LINE_ANCHOR_RE = re.compile(r"^L\d+(?:-L?\d+)?$")
 
 
 def load_allow(path: Path) -> set[str]:
@@ -71,7 +82,10 @@ def allowed(name: str, allow: set[str]) -> bool:
 
 def shipped_files(root: Path) -> Iterator[tuple[str, list[str]]]:
     for top in SCAN:
-        for p in sorted((root / top).rglob("*")):
+        top_dir = root / top
+        if not top_dir.exists():
+            continue
+        for p in sorted(top_dir.rglob("*")):
             rel = p.relative_to(root).as_posix()
             if (
                 not p.is_file()
@@ -116,6 +130,154 @@ def repo_path(match: re.Match[str]) -> str:
     return "/".join(p for p in (RES, tail.strip("/")) if p)
 
 
+def strip_inline_code(line: str) -> str:
+    """Replace Markdown inline code spans (`...`) with spaces."""
+    out: list[str] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        if line[i] != "`":
+            out.append(line[i])
+            i += 1
+            continue
+        ticks = 0
+        while i + ticks < n and line[i + ticks] == "`":
+            ticks += 1
+        end = line.find("`" * ticks, i + ticks)
+        if end != -1:
+            span_len = end + ticks - i
+            out.append(" " * span_len)
+            i = end + ticks
+        else:
+            out.append("`" * ticks)
+            i += ticks
+    return "".join(out)
+
+
+def iter_non_fenced_lines(lines: list[str]) -> Iterator[tuple[int, str]]:
+    """Yield (line_index, line) outside Markdown fenced code blocks."""
+    fence_char = ""
+    fence_len = 0
+    for idx, line in enumerate(lines):
+        if fence_char:
+            stripped = line.lstrip(" ")
+            lead = len(line) - len(stripped)
+            if (
+                lead <= 3
+                and stripped.startswith(fence_char * fence_len)
+                and stripped.rstrip(" \t") == fence_char * len(stripped.rstrip(" \t"))
+            ):
+                fence_char = ""
+                fence_len = 0
+            continue
+        m = FENCE_OPEN_RE.match(line)
+        if m:
+            marker = m.group(1)
+            fence_char = marker[0]
+            fence_len = len(marker)
+            continue
+        yield idx, line
+
+
+def github_slug(heading: str) -> str:
+    """Compute GitHub-compatible heading anchor slug."""
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", heading)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = text.replace("`", "").strip().lower()
+    chars: list[str] = []
+    for ch in text:
+        if ch == " ":
+            chars.append("-")
+        elif ch in ("-", "_"):
+            chars.append(ch)
+        else:
+            cat = unicodedata.category(ch)
+            if cat[0] in ("L", "N", "M"):
+                chars.append(ch)
+    return "".join(chars)
+
+
+def markdown_anchors(path: Path, cache: dict[Path, set[str]]) -> set[str]:
+    cached = cache.get(path)
+    if cached is not None:
+        return cached
+    anchors: set[str] = set()
+    counts: dict[str, int] = {}
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (UnicodeDecodeError, OSError):
+        cache[path] = anchors
+        return anchors
+    for _, line in iter_non_fenced_lines(lines):
+        for id_match in HTML_ID_RE.finditer(line):
+            anchors.add(id_match.group(1).strip().lower())
+        hm = HEADING_RE.match(line)
+        if not hm:
+            continue
+        base = github_slug(hm.group(1))
+        if not base:
+            continue
+        seen = counts.get(base, 0)
+        counts[base] = seen + 1
+        anchors.add(base if seen == 0 else f"{base}-{seen}")
+    cache[path] = anchors
+    return anchors
+
+
+def check_markdown_links(
+    rel: str,
+    lines: list[str],
+    root: Path,
+    allow: set[str],
+    anchor_cache: dict[Path, set[str]],
+) -> list[str]:
+    out: list[str] = []
+    resolved_root = root.resolve()
+    src_file = (resolved_root / rel).resolve()
+    for i, raw_line in iter_non_fenced_lines(lines):
+        clean = strip_inline_code(raw_line)
+        found: list[tuple[str, str, str]] = []
+        for m in MD_LINK_RE.finditer(clean):
+            raw_target = (m.group(1) or m.group(2) or "").strip()
+            if (
+                not raw_target
+                or EXTERNAL_SCHEME_RE.match(raw_target)
+                or PLACEHOLDER.search(raw_target)
+            ):
+                continue
+            path_part, has_hash, frag_part = raw_target.partition("#")
+            decoded_path = LINE_SUFFIX_RE.sub("", unquote(path_part.split("?", 1)[0]))
+            if decoded_path == "":
+                target = src_file
+            elif decoded_path.startswith("/"):
+                target = (resolved_root / decoded_path.lstrip("/")).resolve()
+            else:
+                target = (src_file.parent / decoded_path).resolve()
+            if not target.is_relative_to(resolved_root) or not target.exists():
+                rel_key = (
+                    target.relative_to(resolved_root).as_posix()
+                    if target.is_relative_to(resolved_root)
+                    else raw_target
+                )
+                found.append(("link", raw_target, rel_key))
+                continue
+            if has_hash and frag_part:
+                decoded_frag = unquote(frag_part).strip()
+                if target.is_file() and target.suffix.lower() == ".md":
+                    anchors = markdown_anchors(target, anchor_cache)
+                    if decoded_frag.lower() not in anchors:
+                        label = f"{path_part}#{frag_part}" if path_part else f"#{frag_part}"
+                        found.append(("anchor", label, label))
+                elif target.is_file() and not LINE_ANCHOR_RE.match(decoded_frag):
+                    label = f"{path_part}#{frag_part}"
+                    found.append(("anchor", label, label))
+        for kind, display, allow_key in dict.fromkeys(found):
+            if allowed(display, allow) or allowed(allow_key, allow) or bullet_marked(lines, i):
+                continue
+            out.append(f"{rel}:{i + 1}: missing {kind} {display}")
+    return out
+
+
 def check_line(
     rel: str, lines: list[str], i: int, root: Path, allow: set[str]
 ) -> list[str]:
@@ -146,10 +308,13 @@ def check_line(
 
 def check(root: Path) -> list[str]:
     allow = load_allow(root / "scripts/refs-allow.txt")
+    anchor_cache: dict[Path, set[str]] = {}
     problems: list[str] = []
     for rel, lines in shipped_files(root):
         for i in range(len(lines)):
             problems.extend(check_line(rel, lines, i, root, allow))
+        if rel.endswith(".md"):
+            problems.extend(check_markdown_links(rel, lines, root, allow, anchor_cache))
     return problems
 
 

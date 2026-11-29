@@ -70,3 +70,5 @@ packages/coding-agent/docs/extensions.md | @mariozechner/\*`, `@earendil-works/n
 packages/coding-agent/test/extensions-discovery.test.ts | @mariozechner/\* | compat | proves the legacy module name is not resolved
 apps/p2/docs/plugin-loading.md | `@earendil-works/` | terceiros | scope of the p2 packages
 packages/coding-agent/* | (?<![\w.])\.pi(?![\w-]) | compat | the legacy `.pi` directory: tests assert it is ignored (D-33) and comments name it
+docs/audits/dsh-vs-nycode/* | llm-pi-ai|external_packages/pi-(ai|coding-agent)\.ts|pi-ai-provider-e2e\.yml|@earendil-works__pi-ai|earendil-announcement\.ts | terceiros | literal file and package paths from deepseek-harness and nycode inventory tables
+docs/audits/dsh-vs-nycode/* | bench/arms/pi-vanilla | produto-externo | literal path of the benchmark arm in the nycode reverse inventory

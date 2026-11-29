@@ -124,3 +124,34 @@ def test_cli_exit_codes(tmp_path: Path) -> None:
 def test_table_rows_are_separate_units(tmp_path: Path) -> None:
     doc = "| a | skills/aaa-bbb/ (optional) |\n| b | skills/ccc-ddd/ |\n"
     assert cr.check(base(tmp_path, doc)) == ["docs/note.md:2: missing skill ccc-ddd"]
+
+
+def test_markdown_relative_links_and_github_anchors(tmp_path: Path) -> None:
+    guide = (
+        "# Visão Geral & Arquitetura\n\n"
+        "## Seção `load_tools` — Detalhes\n\n"
+        "## Repetido\n\n"
+        "## Repetido\n\n"
+        '<a id="ancora-explicita"></a>\n'
+    )
+    doc = (
+        "Valid: [guide](sub/guide.md#visão-geral--arquitetura) and "
+        "[tool](sub/guide.md#seção-load_tools--detalhes).\n"
+        "Dupes: [r0](sub/guide.md#repetido), [r1](sub/guide.md#repetido-1), "
+        "[explicit](sub/guide.md#ancora-explicita), [self](#local-head).\n"
+        "Escaped: \\[not-a-link\\](ghost.md) and inline `[code](ghost2.md)`.\n"
+        "```md\n"
+        "[fenced](ghost3.md#nope)\n"
+        "```\n"
+        "## Local Head\n"
+        "External: [site](https://example.com/a#b) and [line](../packages/coding-agent/resources/agents/swarm-worker.md).\n"
+        "Broken file: [missing](sub/nope.md)\n"
+        "Broken anchor: [bad](sub/guide.md#nao-existe) and [bad-self](#sumiu)\n"
+    )
+    root = base(tmp_path, doc, {"docs/sub/guide.md": guide})
+    assert cr.check(root) == [
+        "docs/note.md:9: missing link sub/nope.md",
+        "docs/note.md:10: missing anchor sub/guide.md#nao-existe",
+        "docs/note.md:10: missing anchor #sumiu",
+    ]
+
