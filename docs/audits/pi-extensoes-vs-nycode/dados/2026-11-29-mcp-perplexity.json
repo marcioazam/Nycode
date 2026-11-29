@@ -1,0 +1,40 @@
+{
+  "collected_at": "2026-11-29T22:07:36.329Z",
+  "server": "perplexity",
+  "status": "ok",
+  "calls": [
+    {
+      "tool": "perplexity_search",
+      "args": {
+        "query": "What are the most popular, widely used, and recommended Pi coding agent packages and extensions (pi.dev, pi-package, pi-extension, pi install) across subagents, MCP, web search, memory, context compaction, LSP, edit/hashline, sandbox/permissions, plan/goal, TUI, observability, auth/providers, browser, and workflows?\n\nOutput contract (mandatory):\n1. Never write bracketed or superscript citation markers ([1], [2], ¹), not even after a URL.\n2. After each factual sentence write the exact full source URL in angle brackets, e.g. <https://example.org/docs/page>, copied verbatim from the page you read: the deepest page that supports the sentence, no shortener, no search-result or homepage URL.\n3. End with a section titled SOURCES: one line per URL as `URL | page title | verbatim sentence from that page that supports the claim`.\n4. If a claim has no exact URL, write UNSOURCED after it. Never invent or reconstruct a URL.",
+        "max_results": 15
+      },
+      "status": "tool_error",
+      "latency_ms": 434,
+      "text_length": 243,
+      "output": "Error executing tool perplexity_search: No available search model for tier 'unknown'. Perplexity did not recognize the session: the cookies may be expired or invalid; refresh them. Use perplexity_models to check your plan and available models."
+    },
+    {
+      "tool": "perplexity_search",
+      "args": {
+        "query": "Community discussions, blog posts, Hacker News threads, and Reddit posts reviewing or comparing Pi coding agent extensions (pi.dev, mariozechner/pi-mono, earendil-works/pi, pi-mcp-adapter, pi-subagents, pi-web-access, pi-dynamic-workflows, pi-blackhole, pi-posthorse, pi-sandbox, ponytail).\n\nOutput contract (mandatory):\n1. Never write bracketed or superscript citation markers ([1], [2], ¹), not even after a URL.\n2. After each factual sentence write the exact full source URL in angle brackets, e.g. <https://example.org/docs/page>, copied verbatim from the page you read: the deepest page that supports the sentence, no shortener, no search-result or homepage URL.\n3. End with a section titled SOURCES: one line per URL as `URL | page title | verbatim sentence from that page that supports the claim`.\n4. If a claim has no exact URL, write UNSOURCED after it. Never invent or reconstruct a URL.",
+        "max_results": 15
+      },
+      "status": "tool_error",
+      "latency_ms": 4,
+      "text_length": 243,
+      "output": "Error executing tool perplexity_search: No available search model for tier 'unknown'. Perplexity did not recognize the session: the cookies may be expired or invalid; refresh them. Use perplexity_models to check your plan and available models."
+    },
+    {
+      "tool": "perplexity_search",
+      "args": {
+        "query": "Best Pi coding agent extensions for LSP, code editing, observability telemetry (LangSmith, Braintrust, Datadog), OS sandboxing, browser automation, and context compaction in 2026.\n\nOutput contract (mandatory):\n1. Never write bracketed or superscript citation markers ([1], [2], ¹), not even after a URL.\n2. After each factual sentence write the exact full source URL in angle brackets, e.g. <https://example.org/docs/page>, copied verbatim from the page you read: the deepest page that supports the sentence, no shortener, no search-result or homepage URL.\n3. End with a section titled SOURCES: one line per URL as `URL | page title | verbatim sentence from that page that supports the claim`.\n4. If a claim has no exact URL, write UNSOURCED after it. Never invent or reconstruct a URL.",
+        "max_results": 15
+      },
+      "status": "tool_error",
+      "latency_ms": 2,
+      "text_length": 243,
+      "output": "Error executing tool perplexity_search: No available search model for tier 'unknown'. Perplexity did not recognize the session: the cookies may be expired or invalid; refresh them. Use perplexity_models to check your plan and available models."
+    }
+  ]
+}
