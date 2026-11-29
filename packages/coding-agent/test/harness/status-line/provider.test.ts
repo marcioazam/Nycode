@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
+import { setBypassState } from "../../../src/core/permissions/bypass-state.ts";
 import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
 import statusLine from "../../../src/extensions/status-line/index.ts";
 
@@ -17,6 +18,10 @@ interface ModelInfo {
 type Handler = (event: unknown, ctx: unknown) => void;
 interface Payload {
 	model: Record<string, unknown>;
+	cost?: { total_cost_usd: number };
+	context_window?: { total_output_tokens: number; current_usage: { output_tokens: number } | null };
+	permission_mode?: string;
+	prompt_cache?: { hit_rate: number | null; miss_count: number; last_miss_cause: string | null };
 	rate_limits?: { five_hour: { used_percentage: number } };
 	workspace?: { current_dir: string; project_dir: string };
 }
@@ -33,6 +38,7 @@ const out = join(tmp, "payload.json");
 const savedHome = process.env.HOME;
 const handlers = new Map<string, Handler[]>();
 let model: ModelInfo | undefined = ANTHROPIC;
+let sessionEntries: unknown[] = [];
 
 const ctx = {
 	cwd,
@@ -50,7 +56,11 @@ const ctx = {
 		getSessionId: () => "s1",
 		getSessionFile: () => undefined,
 		getSessionName: () => undefined,
-		getBranch: () => [],
+		getBranch: () => sessionEntries,
+		getEntries: () => sessionEntries,
+	},
+	modelRegistry: {
+		find: () => ({ cost: { cacheRead: 0.3 } }),
 	},
 	getContextUsage: () => undefined,
 	isProjectTrusted: () => false,
@@ -162,5 +172,87 @@ describe("status-line provider payload", () => {
 		expect(handlers.has("model_select")).toBe(true);
 		const source = readFileSync(new URL("../../../src/extensions/status-line/index.ts", import.meta.url), "utf8");
 		expect(source).toContain("FOOTER_BRIDGE_CHANNEL");
+	});
+
+	it("acumula total_output_tokens, reflete permission_mode dinâmico e expõe prompt_cache", async () => {
+		model = ANTHROPIC;
+		sessionEntries = [
+			{
+				type: "message",
+				id: "a1",
+				parentId: null,
+				timestamp: "",
+				message: {
+					role: "assistant",
+					content: [],
+					api: "anthropic-messages",
+					provider: "anthropic",
+					model: "claude-sonnet-5-5",
+					usage: {
+						input: 100,
+						output: 120,
+						cacheRead: 0,
+						cacheWrite: 100_000,
+						totalTokens: 100_220,
+						cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0.375, total: 0.375 },
+					},
+					stopReason: "stop",
+					timestamp: 0,
+				},
+			},
+			{
+				type: "message",
+				id: "a2",
+				parentId: "a1",
+				timestamp: "",
+				message: {
+					role: "assistant",
+					content: [],
+					api: "anthropic-messages",
+					provider: "anthropic",
+					model: "claude-sonnet-5-5",
+					usage: {
+						input: 50,
+						output: 80,
+						cacheRead: 0,
+						cacheWrite: 105_000,
+						totalTokens: 105_130,
+						cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0.39, total: 0.39 },
+					},
+					stopReason: "stop",
+					timestamp: 600_000,
+				},
+			},
+		];
+		setBypassState(true);
+		try {
+			await payloadAfter(() => fire("session_start"));
+			const payload = await payloadAfter(() =>
+				fire("message_end", {
+					message: {
+						usage: {
+							input: 10,
+							output: 50,
+							cacheRead: 0,
+							cacheWrite: 0,
+							totalTokens: 60,
+							cost: { total: 0.05 },
+						},
+					},
+				}),
+			);
+			expect(payload.context_window?.total_output_tokens).toBe(250);
+			expect(payload.context_window?.current_usage?.output_tokens).toBe(50);
+			expect(payload.cost?.total_cost_usd).toBeCloseTo(0.815, 4);
+			expect(payload.permission_mode).toBe("bypassPermissions");
+			expect(payload.prompt_cache).toEqual({
+				hit_rate: 0,
+				miss_count: 1,
+				last_miss_cause: "ttl_expired",
+			});
+		} finally {
+			setBypassState(false);
+			sessionEntries = [];
+		}
 	});
 });

@@ -9,6 +9,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
+import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
+import { getShellConfig, getShellEnv } from "../../utils/shell.ts";
 import { cancelBackgroundRun } from "../subagent/fleet/background.ts";
 import type { RunRecord, RunRegistry } from "./registry.ts";
 
@@ -161,13 +163,16 @@ export interface StartOptions {
 	cwd: string;
 	name?: string;
 	awaited?: boolean;
+	shellPath?: string;
 }
 
 const label = (command: string): string => command.replace(/\s+/g, " ").trim().slice(0, 80);
 
-/** Starts `bash -lc command` detached in a new process group, stdout+stderr to the log. Throws on a bad cwd or at the live limit. */
+/** Starts a command via the configured shell detached in a new process group, stdout+stderr to the log. Throws on a bad cwd, bad shellPath, or at the live limit. */
 export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 	if (!existsSync(opts.cwd)) throw new Error(`cwd não existe: ${opts.cwd}`);
+	const shellConfig = getShellConfig(opts.shellPath ?? readGlobalSettings().shellPath);
+	const commandFromStdin = shellConfig.commandTransport === "stdin";
 	const dir = runsDir();
 	mkdirSync(dir, { recursive: true, mode: 0o700 });
 	const rec = reg.add({
@@ -180,7 +185,18 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 	rec.logPath = join(dir, `${rec.id}.log`);
 	const fd = openSync(rec.logPath, "a", 0o600);
 	try {
-		const child = spawn("bash", ["-lc", opts.command], { cwd: opts.cwd, detached: true, stdio: ["ignore", fd, fd] });
+		const args = commandFromStdin ? shellConfig.args : [...shellConfig.args, opts.command];
+		const child = spawn(shellConfig.shell, args, {
+			cwd: opts.cwd,
+			detached: process.platform !== "win32",
+			env: getShellEnv(),
+			stdio: [commandFromStdin ? "pipe" : "ignore", fd, fd],
+			windowsHide: true,
+		});
+		if (commandFromStdin) {
+			child.stdin?.on("error", () => {});
+			child.stdin?.end(`${opts.command}\n`);
+		}
 		rec.pid = rec.pgid = child.pid;
 		child.on("error", (err) => {
 			reg.push(rec, `${err.message}\n`);

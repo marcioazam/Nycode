@@ -156,6 +156,7 @@ export function setKnownMcpAliases(aliases: ReadonlyArray<{ nycode: string; clau
 const CHILD_TOOL_NAMES = new Set([
 	"read",
 	"bash",
+	"powershell",
 	"edit",
 	"write",
 	"grep",
@@ -170,6 +171,19 @@ const CHILD_TOOL_NAMES = new Set([
 	"memory",
 	"slash_command",
 	"plan_mode_complete",
+	"lsp_diagnostics",
+	"lsp_hover",
+	"lsp_definition",
+	"lsp_references",
+	"lsp_symbols",
+	"codemode",
+	"tool_search",
+	"run",
+	"task_stop",
+	"monitor",
+	"subagent",
+	"team",
+	"plugin_skill",
 ]);
 
 /** Claude: when no entry in a `tools` list resolves to a tool, the subagent fails

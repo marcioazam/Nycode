@@ -13,9 +13,19 @@ import path from 'node:path';
 const ROLES = { text: 'text', sec: 'dim', track: 'borderMuted', ok: 'success', warn: 'warning', crit: 'error', usage: 'accent', high: 'mdCode' };
 const FALLBACK = { text: '#f5f5f7', sec: '#98989d', track: '#48484a', ok: '#30d158', warn: '#ffd60a', crit: '#ff6961', usage: '#409cff', high: '#da8fff' }; // nycode-escuro
 
+/** Diretório do agente: respeita NYCODE_CODING_AGENT_DIR (expandindo ~/) com fallback ~/.nycode/agent. */
+export function resolveAgentDir(env = process.env) {
+  const home = os.homedir();
+  const raw = env.NYCODE_CODING_AGENT_DIR?.trim();
+  if (!raw) return path.join(home, '.nycode', 'agent');
+  if (raw === '~') return home;
+  if (raw.startsWith('~/') || raw.startsWith('~\\')) return path.join(home, raw.slice(2));
+  return raw;
+}
+
 /** Paleta do tema do nycode. Par "claro/escuro" resolvido como o nycode: COLORFGBG, senão escuro. */
 // ponytail: o nycode também lê o fundo do terminal (OSC 11), que este processo filho não vê; terminal claro sem COLORFGBG pega o escuro.
-export function themePalette(env = process.env, dir = path.join(os.homedir(), '.nycode', 'agent')) {
+export function themePalette(env = process.env, dir = resolveAgentDir(env)) {
   try {
     const setting = String(JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')).theme ?? '');
     const [light, dark = light] = setting.split('/').map((s) => s.trim());
@@ -135,7 +145,7 @@ export function gitState(cwd, { file, now = Date.now(), ttl = GIT_TTL_MS, run = 
 }
 
 /** Tokens reservados antes da compactação automática para o modelo ativo (settings.json do nycode). */
-export function reserveTokens(model, file = path.join(os.homedir(), '.nycode', 'agent', 'settings.json')) {
+export function reserveTokens(model, file = path.join(resolveAgentDir(), 'settings.json')) {
   try {
     const c = JSON.parse(fs.readFileSync(file, 'utf8')).compaction ?? {};
     if (c.enabled === false) return undefined;
@@ -309,8 +319,19 @@ function panel(p, ms) {
   return rows;
 }
 
+/** Caminho do transcript: prefere transcript_path do stdin e cai na codificação --<cwd>-- de sessions/ no agentDir. */
+export function resolveTranscriptPath(p, env = process.env) {
+  if (typeof p?.transcript_path === 'string' && p.transcript_path) return p.transcript_path;
+  if (typeof p?.session_id !== 'string' || !p.session_id) return undefined;
+  const cwd = p.workspace?.current_dir || p.workspace?.project_dir || p.cwd;
+  if (typeof cwd !== 'string' || !cwd) return undefined;
+  const safePath = `--${path.resolve(cwd).replace(/^[/\\]/, '').replace(/[/\\:]/g, '-')}--`;
+  const candidate = path.join(resolveAgentDir(env), 'sessions', safePath, `${p.session_id}.jsonl`);
+  return fs.existsSync(candidate) ? candidate : undefined;
+}
+
 /** As linhas da status line. `level`: 'padrao' (2 linhas + avisos) ou 'detalhe' (painel). */
-export function render(p, { columns = 120, now = Date.now(), gitCacheFile, git = gitState(p?.workspace?.current_dir || p?.cwd || '.', { file: gitCacheFile }), reserve = reserveTokens(p?.model), level = 'padrao', palette = themePalette(), turn = typeof p?.transcript_path === 'string' ? turnStats(p.transcript_path) : undefined } = {}) {
+export function render(p, { columns = 120, now = Date.now(), gitCacheFile, git = gitState(p?.workspace?.current_dir || p?.cwd || '.', { file: gitCacheFile }), reserve = reserveTokens(p?.model), level = 'padrao', palette = themePalette(), turn = (() => { const tp = resolveTranscriptPath(p); return tp ? turnStats(tp) : undefined; })() } = {}) {
   HEX = palette;
   const ms = meters(p, { now, reserve });
   const lines = [head(p, git)];

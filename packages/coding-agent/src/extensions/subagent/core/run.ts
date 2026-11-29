@@ -15,9 +15,10 @@ import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 
 import type { AgentToolResult } from "@nycode/agent-core";
-import type { Message } from "@nycode/ai";
+import type { Message, Usage } from "@nycode/ai";
 import { APP_NAME } from "../../../config.ts";
 import { withFileMutationQueue } from "../../../core/tools/file-mutation-queue.ts";
+import { combineUsage } from "../../../core/usage-totals.ts";
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";
 import { cliSettings } from "../../_shared/settings/cli-settings.ts";
 import { killProcessTree } from "../../_shared/shell/process-tree.ts";
@@ -121,6 +122,8 @@ export interface RunAgentOptions {
 	projectApproved?: boolean;
 	/** The orchestrator's per-spawn model/effort/tools/skills request (routing policy only). */
 	request?: SpawnRequest;
+	/** Optional usage sink to record child spend into the parent session's unified usage totals. */
+	onUsage?: (provider: string, model: string, usage: Usage, note?: string) => void;
 }
 
 /** Publishes a child run's start/stop for the hooks extension's SubagentStart/Stop.
@@ -608,6 +611,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	} finally {
 		tracker?.finish({ exitCode: 1, error: currentResult.errorMessage ?? "ended before the child finished" });
 		recordSpawnCost(currentResult.usage.cost);
+		reportSubagentUsage(options.onUsage, currentResult, agentName);
 		// Cleanup runs on abort too: it only removes a pristine worktree, so an
 		// interrupted agent's changes always survive.
 		if (worktree && (await cleanupAgentWorktree(runCwd, worktree)) === "kept") {
@@ -615,5 +619,33 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 		}
 		removeTmpPrompt(tmpPrompt);
 		if (sessionDir && !keepSession) fs.rmSync(sessionDir, { recursive: true, force: true });
+	}
+}
+
+function reportSubagentUsage(onUsage: RunAgentOptions["onUsage"], result: SingleResult, agentName: string): void {
+	if (!onUsage) return;
+	const u = result.usage;
+	const totalTokens = u.input + u.output + u.cacheRead + u.cacheWrite;
+	if (!(u.cost > 0 || totalTokens > 0)) return;
+	const assistants = result.messages.filter((m): m is AssistantMessage => m.role === "assistant");
+	const lastAssistant = assistants.at(-1);
+	const provider = lastAssistant?.provider ?? "subagent";
+	const model = result.model ?? lastAssistant?.model ?? agentName;
+	const usages = assistants.map((m) => m.usage).filter((usage): usage is Usage => usage !== undefined);
+	const combined: Usage =
+		usages.length > 0
+			? usages.reduce((acc, next) => combineUsage(acc, next))
+			: {
+					input: u.input,
+					output: u.output,
+					cacheRead: u.cacheRead,
+					cacheWrite: u.cacheWrite,
+					totalTokens,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: u.cost },
+				};
+	try {
+		onUsage(provider, model, combined, agentName);
+	} catch {
+		// Accounting must never fail the subagent run it measures.
 	}
 }

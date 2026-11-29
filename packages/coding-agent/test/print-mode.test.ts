@@ -153,6 +153,38 @@ describe("runPrintMode", () => {
 		expect(errorSpy).toHaveBeenCalled();
 	});
 
+	it("returns exit code 1 in json mode on error, aborted, and length without writing error text to stdout", async () => {
+		const written: string[] = [];
+		vi.spyOn(process.stdout, "write").mockImplementation(((
+			chunk: string | Uint8Array,
+			encodingOrCb?: BufferEncoding | ((err?: Error | null) => void),
+			cb?: (err?: Error | null) => void,
+		) => {
+			const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+			if (text.length > 0) written.push(text);
+			const done = typeof encodingOrCb === "function" ? encodingOrCb : cb;
+			done?.(null);
+			return true;
+		}) as typeof process.stdout.write);
+		for (const stopReason of ["error", "aborted", "length"] as const) {
+			written.length = 0;
+			const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			const runtimeHost = createRuntimeHost(
+				createAssistantMessage({
+					stopReason,
+					errorMessage: stopReason === "error" ? "boom" : undefined,
+				}),
+			);
+			const exitCode = await runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], {
+				mode: "json",
+			});
+			expect(exitCode).toBe(1);
+			expect(errorSpy).toHaveBeenCalled();
+			expect(written).toEqual([]);
+			errorSpy.mockRestore();
+		}
+	});
+
 	// A signal during the final disposal used to hit no handler and kill nycode mid-dispose.
 	it("waits for the final disposal when SIGTERM arrives during it, and exits on a repeated SIGTERM", async () => {
 		const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);

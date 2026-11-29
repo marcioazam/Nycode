@@ -16,6 +16,8 @@
  * for the caller to check afterwards.
  */
 
+import { isReservedMcpName } from "./naming.ts";
+
 /** Fields every server entry may have. */
 interface McpServerConfigBase {
 	/** What the server offers, in a sentence. */
@@ -117,6 +119,7 @@ export function validateMcpServerConfig(
 ): McpServerConfigResult {
 	const invalid = (error: string): McpServerConfigResult => ({ kind: "invalid", error });
 	if (!SERVER_NAME.test(name)) return invalid(`invalid server name "${name}" (use letters, digits, "_" and "-")`);
+	if (isReservedMcpName(name)) return invalid(`reserved server name "${name}" is not allowed`);
 	if (!isRecord(raw)) return invalid(`server "${name}" must be an object`);
 	const fieldsError = validateBaseFields(raw);
 	if (fieldsError) return invalid(`server "${name}": ${fieldsError}`);

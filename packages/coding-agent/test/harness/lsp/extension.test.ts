@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
-import lspExtension from "../../../src/extensions/lsp/index.ts";
+import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "../../../src/core/tools/truncate.ts";
+import lspExtension, { formatUnknownResult } from "../../../src/extensions/lsp/index.ts";
 
 const fakeServer = fileURLToPath(new URL("./fixtures/fake-server.mjs", import.meta.url));
 const savedAgentDir = process.env[ENV_AGENT_DIR];
@@ -119,20 +120,41 @@ describe("post-edit diagnostics", () => {
 		writeFileSync(path.join(workspace, "notes.md"), "BAD");
 		expect(await afterWrite("notes.md")).toBeUndefined();
 	});
+	it("resolves promptly after publishDiagnostics instead of sleeping for the full diagnosticsWaitMs", async () => {
+		writeServers([{ ...fakeServerConfig, diagnosticsWaitMs: 1_500 }]);
+		// Warm up the LSP process first so startup time does not skew the post-edit wait.
+		await afterWrite("good.txt");
+		const start = Date.now();
+		const result = (await afterWrite("bad.txt")) as { content: { type: string; text: string }[] };
+		const elapsed = Date.now() - start;
+		expect(result.content[1]?.text ?? "").toContain("error: fake: bad token [7]");
+		expect(elapsed).toBeLessThan(800);
+	});
 });
 
 describe("tools", () => {
 	beforeEach(() => writeServers([fakeServerConfig]));
 
-	it("lsp_diagnostics returns every stored severity after an edit and a no-diagnostics note before", async () => {
-		const file = path.join(workspace, "bad.txt");
-		expect(await callTool("lsp_diagnostics", { path: "bad.txt" })).toBe(
-			`LSP diagnostics:\n\n✅ no diagnostics recorded for ${file}`,
+	it("lsp_diagnostics syncs unedited files on demand and reports clean files with no diagnostics", async () => {
+		const goodFile = path.join(workspace, "good.txt");
+		expect(await callTool("lsp_diagnostics", { path: "good.txt" })).toBe(
+			`LSP diagnostics:\n\n✅ no diagnostics recorded for ${goodFile}`,
 		);
-		await afterWrite("bad.txt");
+		// bad.txt was never edited in this session: lsp_diagnostics must open and sync it on demand.
 		const text = await callTool("lsp_diagnostics", { path: "bad.txt" });
 		expect(text).toContain("error: fake: bad token [7]");
 		expect(text).toContain("warning: fake: just a warning");
+	});
+
+	it("formatUnknownResult truncates oversized LSP payloads within DEFAULT_MAX_LINES and DEFAULT_MAX_BYTES", () => {
+		const hugeReferences = Array.from({ length: 5_000 }, (_, i) => ({
+			uri: `file:///workspace/src/file-${i}.ts`,
+			range: { start: { line: i, character: 0 }, end: { line: i, character: 10 } },
+		}));
+		const out = formatUnknownResult(hugeReferences);
+		expect(out).toContain("[Output truncated:");
+		expect(out.split("\n").length).toBeLessThanOrEqual(DEFAULT_MAX_LINES);
+		expect(Buffer.byteLength(out, "utf-8")).toBeLessThanOrEqual(DEFAULT_MAX_BYTES);
 	});
 
 	it("lsp_hover forwards the request to the matching server", async () => {

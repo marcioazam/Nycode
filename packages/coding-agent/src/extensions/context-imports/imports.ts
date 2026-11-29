@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { CONFIG_DIR_NAME } from "../../config.ts";
 import type { ExtensionContext } from "../../core/extensions/types.ts";
+import { assertSafeLocalFilePath } from "../../utils/safe-file-io.ts";
 import { checkoutRoot, repoRoot } from "../_shared/project/project-root.ts";
 import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { type Fence, fenceMarker, stepFence, stripBlockComments } from "../_shared/shell/strip-comments.ts";
@@ -146,7 +147,10 @@ function readImport(
 	// own path and one written against its target each exclude it.
 	if (isExcluded?.(real) || isExcluded?.(resolved)) return null;
 	try {
-		// real may be a directory (EISDIR) or vanish after the realpath (ENOENT/EACCES).
+		// Guard against devices, /proc, sensitive credential files, and FIFOs/special nodes so
+		// synchronous readFileSync never blocks the Node event loop on a writerless named pipe.
+		assertSafeLocalFilePath(real, "read");
+		if (!fs.statSync(real).isFile()) return null;
 		const body = fs.readFileSync(real, "utf-8");
 		// Only a consumed file dedupes: marking a blocked or unreadable target seen
 		// would let one reader's failure suppress the import for a later, allowed one.

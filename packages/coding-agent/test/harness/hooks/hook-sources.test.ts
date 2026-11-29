@@ -11,6 +11,7 @@ import {
 	type HooksConfig,
 	loadHooks,
 	loadPluginHooks,
+	readHttpHookAllowedEnvVars,
 	settingsSourceStamps,
 } from "../../../src/extensions/hooks/config.ts";
 import { matchingCommands } from "../../../src/extensions/hooks/matcher.ts";
@@ -95,5 +96,18 @@ describe("CLAUDE_PROJECT_DIR per settings source", () => {
 		expect(shared?.[1].projectDir).toBe(sub);
 		const ranks = [...stamps.values()].map((stamp) => stamp.sourceRank);
 		expect(ranks).toEqual([...ranks].sort((a, b) => (a ?? 0) - (b ?? 0)));
+	});
+});
+
+describe("readHttpHookAllowedEnvVars", () => {
+	it("returns undefined when absent, enforces managed ceiling, and intersects lower scopes", () => {
+		const userFile = write(join(tmp, "envvars", "user.json"), {
+			httpHookAllowedEnvVars: ["ALLOWED_TOKEN", "EXTRA_SECRET"],
+		});
+		expect(readHttpHookAllowedEnvVars([], {})).toBeUndefined();
+		expect(readHttpHookAllowedEnvVars([userFile], { httpHookAllowedEnvVars: ["ALLOWED_TOKEN"] })).toEqual([
+			"ALLOWED_TOKEN",
+		]);
+		expect(readHttpHookAllowedEnvVars([userFile], { httpHookAllowedEnvVars: [] })).toEqual([]);
 	});
 });

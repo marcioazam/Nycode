@@ -22,6 +22,7 @@ import {
 	type ServerCapabilities,
 } from "vscode-languageserver-protocol";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize, truncateHead } from "../../core/tools/truncate.ts";
 import { loadLspConfig } from "./_shared/config/config.ts";
 import { isPathIncluded, matchesAnyGlob } from "./_shared/glob.ts";
 import { formatLspDiagnostics, formatWarnings, hasIssueOutput, joinSections } from "./_shared/output.ts";
@@ -31,10 +32,10 @@ import {
 	normalizeRelativePath,
 	resolveCommand,
 	toAbsolutePath,
-	uriToFilePath,
 } from "./_shared/paths.ts";
 import { isExecutableAvailable } from "./_shared/runner.ts";
-import type { LspServerConfig, ResolvedCommand, StoredDiagnostics } from "./_shared/types.ts";
+import type { LspServerConfig, ResolvedCommand } from "./_shared/types.ts";
+import { DiagnosticsStore } from "./diagnostics-store.ts";
 // Post-edit text carries errors only (see post-edit.ts).
 import { formatPostEdit, oncePerSession } from "./post-edit.ts";
 import { terminateChild } from "./process.ts";
@@ -57,19 +58,6 @@ interface OpenDocument {
 	languageId: string;
 	version: number;
 	text: string;
-}
-
-function delay(ms: number, signal?: AbortSignal): Promise<void> {
-	if (ms <= 0) return Promise.resolve();
-	if (signal?.aborted) return Promise.reject(new Error("aborted"));
-	return new Promise((resolve, reject) => {
-		const timeout = setTimeout(resolve, ms);
-		const abort = () => {
-			clearTimeout(timeout);
-			reject(new Error("aborted"));
-		};
-		signal?.addEventListener("abort", abort, { once: true });
-	});
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
@@ -155,10 +143,31 @@ function clientKey(serverId: string, root: string): string {
 	return `${serverId}\u0000${root}`;
 }
 
-function formatUnknownResult(value: unknown): string {
+const TRUNCATION_FOOTER_RESERVE_BYTES = 256;
+
+function sliceUtf8Bytes(text: string, maxBytes: number): string {
+	const buf = Buffer.from(text, "utf-8");
+	if (buf.length <= maxBytes) return text;
+	let end = maxBytes;
+	while (end > 0 && (buf[end]! & 0xc0) === 0x80) end--;
+	return buf.subarray(0, end).toString("utf-8");
+}
+
+export function formatUnknownResult(value: unknown): string {
 	if (value === null || value === undefined) return "No result";
-	if (typeof value === "string") return value;
-	return JSON.stringify(value, null, 2);
+	const raw = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+	const initial = truncateHead(raw);
+	if (!initial.truncated) return raw;
+	const head = truncateHead(raw, {
+		maxLines: DEFAULT_MAX_LINES - 2,
+		maxBytes: DEFAULT_MAX_BYTES - TRUNCATION_FOOTER_RESERVE_BYTES,
+	});
+	if (head.firstLineExceedsLimit) {
+		const prefix = sliceUtf8Bytes(raw, DEFAULT_MAX_BYTES - TRUNCATION_FOOTER_RESERVE_BYTES);
+		return `${prefix}\n\n[Output truncated: exceeded ${formatSize(DEFAULT_MAX_BYTES)} limit (${formatSize(initial.totalBytes)} total)]`;
+	}
+	const reason = head.truncatedBy === "lines" ? `${DEFAULT_MAX_LINES} lines` : formatSize(DEFAULT_MAX_BYTES);
+	return `${head.content}\n\n[Output truncated: showing ${head.outputLines} of ${initial.totalLines} lines (${formatSize(head.outputBytes)} of ${formatSize(initial.totalBytes)}, ${reason} limit)]`;
 }
 
 function textToolResult(text: string) {
@@ -215,39 +224,6 @@ class DocumentStore {
 	}
 }
 
-class DiagnosticsStore {
-	private readonly diagnostics = new Map<string, StoredDiagnostics>();
-
-	private key(serverId: string, root: string, file: string): string {
-		return `${serverId}\u0000${root}\u0000${file}`;
-	}
-
-	set(serverId: string, root: string, uri: string, diagnostics: Diagnostic[], version?: number): void {
-		const file = uriToFilePath(uri);
-		const key = this.key(serverId, root, file);
-		if (diagnostics.length === 0) {
-			this.diagnostics.delete(key);
-			return;
-		}
-		this.diagnostics.set(key, {
-			serverId,
-			root,
-			file,
-			version,
-			diagnostics,
-			updatedAt: Date.now(),
-		});
-	}
-
-	get(serverId: string, root: string, file: string): StoredDiagnostics | undefined {
-		return this.diagnostics.get(this.key(serverId, root, file));
-	}
-
-	getAllForFile(file: string): StoredDiagnostics[] {
-		return [...this.diagnostics.values()].filter((entry) => entry.file === file);
-	}
-}
-
 class LspClient {
 	private process: ChildProcessWithoutNullStreams | undefined;
 	private connection: MessageConnection | undefined;
@@ -274,6 +250,10 @@ class LspClient {
 
 	get reason(): string | undefined {
 		return this.unavailableReason;
+	}
+
+	getOpenDocument(file: string): OpenDocument | undefined {
+		return this.documents.get(file);
 	}
 
 	async ensureStarted(signal?: AbortSignal): Promise<void> {
@@ -563,6 +543,27 @@ class LspManager {
 		}
 	}
 
+	private async syncMatchDiagnostics(
+		match: MatchedServer,
+		file: string,
+		workspace: string,
+		text: string,
+		signal?: AbortSignal,
+	): Promise<void> {
+		const client = await this.getClient(match.server, match.root, file, workspace, signal);
+		const sinceSeq = this.diagnostics.getUpdateSeq(match.server.id, match.root, file);
+		await client.openOrChange(file, languageIdForFile(match.server, file), text, signal);
+		await client.didSave(file);
+		await this.diagnostics.waitForUpdate(
+			match.server.id,
+			match.root,
+			file,
+			sinceSeq,
+			match.server.diagnosticsWaitMs ?? DEFAULT_DIAGNOSTICS_WAIT_MS,
+			signal,
+		);
+	}
+
 	async updateDiagnosticsForFile(ctx: ExtensionContext, file: string): Promise<string> {
 		const { matches, warnings: allWarnings, workspace } = await this.matchingServers(ctx, file);
 		// No "root markers not found" warning; every other warning once per session.
@@ -575,17 +576,9 @@ class LspManager {
 		for (const match of matches) {
 			try {
 				const maxFileSizeBytes = match.server.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE_BYTES;
-				if (!(await fileSizeAllowed(file, maxFileSizeBytes))) {
-					// The oversized-file warning is left out of the post-edit text.
-					continue;
-				}
-
+				if (!(await fileSizeAllowed(file, maxFileSizeBytes))) continue;
 				const text = await readTextFile(file);
-				const client = await this.getClient(match.server, match.root, file, workspace, ctx.signal);
-				const languageId = languageIdForFile(match.server, file);
-				await client.openOrChange(file, languageId, text, ctx.signal);
-				await client.didSave(file);
-				await delay(match.server.diagnosticsWaitMs ?? DEFAULT_DIAGNOSTICS_WAIT_MS, ctx.signal);
+				await this.syncMatchDiagnostics(match, file, workspace, text, ctx.signal);
 				const entry = this.diagnostics.get(match.server.id, match.root, file);
 				// Errors only; empty when there is nothing to say.
 				const text2 = formatPostEdit(match.server.id, file, entry?.diagnostics ?? [], match.root);
@@ -617,8 +610,29 @@ class LspManager {
 		return { file, match, client, workspace };
 	}
 
-	diagnosticsForPath(ctx: ExtensionContext, inputPath: string): string {
+	async diagnosticsForPath(ctx: ExtensionContext, inputPath: string, signal?: AbortSignal): Promise<string> {
 		const file = toAbsolutePath(inputPath, ctx.cwd);
+		const effectiveSignal = signal ?? ctx.signal;
+		const { matches, workspace } = await this.matchingServers(ctx, file);
+		for (const match of matches) {
+			try {
+				const maxFileSizeBytes = match.server.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE_BYTES;
+				if (!(await fileSizeAllowed(file, maxFileSizeBytes))) continue;
+				const text = await readTextFile(file);
+				const existingClient = this.clients.get(clientKey(match.server.id, match.root));
+				const openDoc = existingClient?.getOpenDocument(file);
+				const needsSync =
+					!existingClient ||
+					existingClient.isUnavailable ||
+					!openDoc ||
+					openDoc.text !== text ||
+					!this.diagnostics.hasReceived(match.server.id, match.root, file);
+				if (!needsSync) continue;
+				await this.syncMatchDiagnostics(match, file, workspace, text, effectiveSignal);
+			} catch {
+				// Best-effort sync; fall back to any cached diagnostics for this file.
+			}
+		}
 		const entries = this.diagnostics.getAllForFile(file);
 		if (entries.length === 0) return `LSP diagnostics:\n\n✅ no diagnostics recorded for ${file}`;
 		return joinSections(
@@ -628,6 +642,7 @@ class LspManager {
 	}
 
 	async shutdownAll(): Promise<void> {
+		this.diagnostics.dispose();
 		const clients = [...this.clients.values()];
 		this.clients.clear();
 		await Promise.allSettled(clients.map((client) => client.shutdown()));
@@ -685,7 +700,7 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		parameters: Type.Object({ path: Type.String({ description: "File path" }) }),
 		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
 			if (signal?.aborted) return textToolResult("Cancelled");
-			return textToolResult(manager.diagnosticsForPath(ctx, params.path));
+			return textToolResult(await manager.diagnosticsForPath(ctx, params.path, signal));
 		},
 	});
 

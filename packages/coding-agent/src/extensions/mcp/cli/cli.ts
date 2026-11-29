@@ -22,6 +22,7 @@ import {
 	type McpServerEntry,
 	removeMcpServerConfig,
 } from "../config.ts";
+import { isManagedMcpActive } from "../policy.ts";
 import {
 	createDefaultTransport,
 	McpOAuthCredentialStore,
@@ -232,16 +233,28 @@ export async function runMcpCommand(args: string[], options: McpCommandOptions):
 	}
 
 	const projectConfig = join(options.cwd, CONFIG_DIR_NAME, "mcp.json");
+	const rootCompatConfig = join(options.cwd, ".mcp.json");
 	if (command === "add" || command === "remove") {
+		if (isManagedMcpActive()) {
+			error("Cannot modify MCP servers when managed-mcp.json is active.");
+			return 1;
+		}
 		return command === "add"
 			? add(rest, projectConfig, options, log, error)
 			: remove(rest, projectConfig, options, log, error);
 	}
 	const projectTrusted = new ProjectTrustStore(options.agentDir).get(options.cwd) === true;
 	const loaded = loadMcpConfig({ agentDir: options.agentDir, cwd: options.cwd, projectTrusted });
+	const untrustedFile = !projectTrusted
+		? existsSync(projectConfig)
+			? projectConfig
+			: existsSync(rootCompatConfig)
+				? rootCompatConfig
+				: undefined
+		: undefined;
 	const untrustedNote =
-		!projectTrusted && existsSync(projectConfig)
-			? `${projectConfig} is ignored because the project is not trusted. Start ${APP_NAME} in the project to trust it.`
+		untrustedFile && !loaded.managedExclusive
+			? `${untrustedFile} is ignored because the project is not trusted. Start ${APP_NAME} in the project to trust it.`
 			: undefined;
 	const credentials = options.credentials ?? new McpOAuthCredentialStore();
 	const providerToken = options.providerToken ?? createProviderTokenReader(options.agentDir);

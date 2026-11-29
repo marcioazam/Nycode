@@ -1,5 +1,6 @@
 /** Controlador de modos (Ask/Auto/Plan + bypass ortogonal): dono de NYCODE_PERMISSION_MODE e NYCODE_BYPASS_PERMISSIONS. Decide nada; o motor nativo (core/permissions) autoriza. */
 
+import { isBypassDisabledByPolicy } from "../../../core/permissions/bypass-state.ts";
 import { ascii } from "../../ui-visual/icons.ts";
 import {
 	BYPASS_ENV,
@@ -68,7 +69,7 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	let sink: Sink | undefined;
 	let beforePlan: PermissionMode | null = null;
 	let transitioning = false;
-	const bypassAvailable = () => eligible || optIn;
+	const bypassAvailable = () => !isBypassDisabledByPolicy() && (eligible || optIn);
 
 	// Modo ausente/vazio = default; não vazio inválido falha fechado em default (o bypass não muda por isso).
 	// 'bypassPermissions' legado = default + pedido de bypass. plan nunca nasce do ambiente (o estado real vem do nycode).
@@ -76,7 +77,7 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	const parsed = rawMode ? parseMode(rawMode) : undefined;
 	let mode: PermissionMode = parsed?.ok && "mode" in parsed && parsed.mode !== "plan" ? parsed.mode : "default";
 	const legacyBypass = !!parsed && parsed.ok && "bypass" in parsed;
-	let bypass = (truthy(env[BYPASS_ENV]) || legacyBypass) && bypassAvailable();
+	let bypass = !isBypassDisabledByPolicy() && (truthy(env[BYPASS_ENV]) || legacyBypass) && bypassAvailable();
 
 	function commit(next: PermissionMode, nextBypass = bypass): void {
 		mode = next;
@@ -135,6 +136,10 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	}
 
 	function setBypass(on: boolean, opts?: { explicit?: boolean }): ModeResult {
+		if (on && isBypassDisabledByPolicy()) {
+			if (bypass) commit(mode, false);
+			return fail("Modo bypass bloqueado pela política administrada (disableBypassPermissionsMode).");
+		}
 		if (on && !bypassAvailable() && !opts?.explicit) {
 			return fail(
 				"Bypass indisponível nesta sessão (--safe ou sem opt-in). Opte deliberadamente com /bypass on ou /permissions bypass on.",
@@ -190,7 +195,7 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 			return {
 				mode,
 				label: MODE_LABEL[mode],
-				bypass,
+				bypass: isBypassDisabledByPolicy() ? false : bypass,
 				bypassAvailable: bypassAvailable(),
 				planControl: plan() !== undefined,
 			};

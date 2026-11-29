@@ -11,6 +11,7 @@ import type { PromptDisposition, QueuedInputDisposition, SessionStats } from "..
 import type { BashResult } from "../../core/bash-executor.ts";
 import type { CompactionResult } from "../../core/compaction/index.ts";
 import type { SessionEntry, SessionTreeNode } from "../../core/session-manager.ts";
+import type { RewindFilesOptions, RewindFilesResult } from "../../extensions/_shared/seams/rewind-files.ts";
 import type { JsonAgentSessionEvent } from "../json-event.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";
 import type { RpcCommand, RpcResponse, RpcSessionState, RpcSlashCommand } from "./rpc-types.ts";
@@ -442,6 +443,19 @@ export class RpcClient {
 	 */
 	async setSessionName(name: string): Promise<void> {
 		await this.send({ type: "set_session_name", name });
+	}
+
+	/**
+	 * Rewind files on disk to the checkpoint recorded for a user message entry.
+	 */
+	async rewindFiles(userMessageId: string, options?: RewindFilesOptions): Promise<RewindFilesResult> {
+		const response = await this.send({
+			type: "rewind_files",
+			entryId: userMessageId,
+			userMessageId,
+			dryRun: options?.dryRun,
+		});
+		return this.getData<RewindFilesResult>(response);
 	}
 
 	/**

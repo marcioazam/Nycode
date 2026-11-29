@@ -52,6 +52,17 @@ const failOpen = (): boolean => process.env.NYCODE_GUARD_FAIL_OPEN === "1";
 const failure = (error: unknown): string =>
 	`The permission engine failed, call denied: ${error instanceof Error ? error.message : String(error)}`;
 
+let permissionPromptsEnabled = true;
+
+/** Control whether interactive permission prompts are allowed (`--no-permission-prompts` / `--safe-mode`). */
+export function setPermissionPromptsEnabled(enabled: boolean): void {
+	permissionPromptsEnabled = enabled;
+}
+
+export function arePermissionPromptsEnabled(): boolean {
+	return permissionPromptsEnabled;
+}
+
 /**
  * Decides a `tool_call` before the extension handlers see it. Returns undefined to let the call continue, or the block.
  * `ask` confirms with the user as the `hooks` extension does for a guard verdict; without a UI the block stands.
@@ -69,6 +80,12 @@ export async function gateToolCall(
 		const outcome = nativeOutcome(toolName, input, ctx.cwd);
 		if (outcome.kind === "pass") return undefined;
 		if (outcome.kind === "block") return { block: true, reason: outcome.reason };
+		if (!permissionPromptsEnabled) {
+			return {
+				block: true,
+				reason: `Permission prompt suppressed (--no-permission-prompts): ${outcome.reason}`,
+			};
+		}
 		if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, outcome.reason))) return undefined;
 		// A declined prompt ends the run, with the user there to say what next; without a UI the model sees the reason.
 		return ctx.hasUI

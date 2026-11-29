@@ -45,6 +45,7 @@ import type {
 import {
 	getNycodeInvocation,
 	type OnUpdateCallback,
+	type RunAgentOptions,
 	removeTmpPrompt,
 	runSingleAgent,
 	type SubagentPhaseSink,
@@ -82,6 +83,7 @@ export interface ModeContext {
 	skillRoots: string[];
 	availableModels: ReadonlyArray<{ id: string }>;
 	projectApproved: boolean;
+	onUsage?: RunAgentOptions["onUsage"];
 }
 
 export async function checkProjectAgentGate(
@@ -220,6 +222,7 @@ export interface BackgroundContext {
 	skillRoots: string[];
 	availableModels: ReadonlyArray<{ id: string }>;
 	projectApproved: boolean;
+	onUsage?: RunAgentOptions["onUsage"];
 }
 
 export async function runBackgroundMode(params: SubagentParamsStatic, context: BackgroundContext): Promise<ToolResult> {
@@ -400,6 +403,7 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 			availableModels: mode.availableModels,
 			projectApproved: mode.projectApproved,
 			request: step,
+			onUsage: mode.onUsage,
 		});
 		results.push(result);
 
@@ -476,6 +480,7 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 			availableModels: mode.availableModels,
 			projectApproved: mode.projectApproved,
 			request: t,
+			onUsage: mode.onUsage,
 			// Per-task update callback
 			onUpdate: (partial) => {
 				const live = partial.details?.results[0];
@@ -532,6 +537,7 @@ export async function runSingleMode(
 		availableModels: mode.availableModels,
 		projectApproved: mode.projectApproved,
 		request,
+		onUsage: mode.onUsage,
 	});
 	const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
 	if (isError) {

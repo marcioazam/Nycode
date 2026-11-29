@@ -166,6 +166,7 @@ export function createExtensionRuntime(): ExtensionRuntime {
 		sendMessage: notInitialized,
 		sendUserMessage: notInitialized,
 		appendEntry: notInitialized,
+		appendUsage: () => {},
 		setSessionName: notInitialized,
 		getSessionName: notInitialized,
 		setLabel: notInitialized,
@@ -394,6 +395,11 @@ function createExtensionAPI(
 		appendEntry(customType: string, data?: unknown): void {
 			assertActive();
 			runtime.appendEntry(customType, data);
+		},
+
+		appendUsage(kind, provider, model, usage, note): void {
+			assertActive();
+			runtime.appendUsage?.(kind, provider, model, usage, note);
 		},
 
 		setSessionName(name: string): void {

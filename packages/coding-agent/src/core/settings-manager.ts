@@ -10,6 +10,7 @@ import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { reserveWithSessionLimit } from "./compaction/session-limit.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
+import { isBypassDisabledByPolicy } from "./permissions/bypass-state.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import {
 	isBypassEnvUnrecognised,
@@ -941,6 +942,7 @@ export class SettingsManager {
 	 * global settings.json, then false. Global only: a project file must not disable its own prompts.
 	 */
 	getBypassPermissions(cliFlag?: boolean): boolean {
+		if (isBypassDisabledByPolicy()) return false;
 		if (cliFlag === undefined && !this.bypassEnvWarned && isBypassEnvUnrecognised(process.env)) {
 			this.bypassEnvWarned = true;
 			this.recordError(

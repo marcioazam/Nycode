@@ -40,7 +40,10 @@ import type {
 } from "../../core/extensions/types.ts";
 import type { ModelRegistry } from "../../core/model-registry.ts";
 import { sliceHead } from "../../core/tools/truncate.ts";
+import { isBareMode } from "../../utils/bare-mode.ts";
 import { openBrowser } from "../../utils/open-browser.ts";
+import { cliSettings } from "../_shared/settings/cli-settings.ts";
+import { managedMcpPath, readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { CODEMODE_TOOL_NAME } from "../codemode/tool.ts";
 import { TOOL_SEARCH_TOOL_NAME } from "../tool-search/tool.ts";
 import {
@@ -53,6 +56,7 @@ import {
 	updateMcpServerConfig,
 } from "./config.ts";
 import type { McpOAuthCredentialStore, McpSignInPrompt } from "./oauth/oauth.ts";
+import { filterMcpServersByPolicy, type ManagedMcpPolicy, parseManagedMcpPolicy } from "./policy.ts";
 import {
 	createMcpResourceToolDefinitions,
 	LIST_MCP_RESOURCE_TEMPLATES_TOOL,
@@ -282,6 +286,9 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 		let configErrors: string[] = [];
 		/** The trusted project's `mcp.json`, where `/mcp` saves project overrides of global servers. */
 		let projectConfig: string | undefined;
+		let managedExclusive = false;
+		let strictCli = false;
+		let managedPolicy: ManagedMcpPolicy = {};
 		/** Registered servers that `mcp.json` overrides, shown in `/mcp`. */
 		let overridden: string[] = [];
 		let autoEnableCodemode = true;
@@ -340,8 +347,9 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 		const connections = () => servers.flatMap((server) => (server.connection ? [server.connection] : []));
 		const findServer = (name: string) => servers.find((server) => server.entry.name === name);
 
-		/** Servers extensions registered, except names `mcp.json` defines, which take precedence. */
+		/** Servers extensions registered, except names `mcp.json` defines or policy/strict excludes. */
 		const registeredServers = (): { servers: McpServer[]; overridden: string[] } => {
+			if (managedExclusive || strictCli) return { servers: [], overridden: [] };
 			const registered: McpServer[] = [];
 			const overriddenNames: string[] = [];
 			for (const { name, config, extensionPath } of nycode.getMcpServers()) {
@@ -352,8 +360,12 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 					);
 					continue;
 				}
+				const candidate: McpServerEntry = { name, config, source: extensionPath, scope: "extension" };
+				if (filterMcpServersByPolicy([candidate], managedPolicy).allowed.length === 0) {
+					continue;
+				}
 				registered.push({
-					entry: { name, config, source: extensionPath, scope: "extension" },
+					entry: candidate,
 					registeredConfig: JSON.stringify(config),
 				});
 			}
@@ -659,9 +671,12 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 		 * registered servers only apply to the current session. `inProject` adds a project override.
 		 */
 		const saveConfig = (server: McpServer, patch: McpServerConfigPatch, inProject = false): string | undefined => {
+			if (server.entry.scope === "managed") {
+				return `MCP server "${server.entry.name}" is managed by policy and cannot be modified.`;
+			}
 			const override = inProject ? projectConfig : server.entry.override;
 			const entry = override ? { ...server.entry, override } : server.entry;
-			if (entry.scope !== "extension") {
+			if (entry.scope !== "extension" && entry.scope !== "cli") {
 				try {
 					updateConfig(entry, patch);
 				} catch (error) {
@@ -820,19 +835,22 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			}
 			const { entry, connection } = server;
 			const saved =
-				entry.scope === "extension"
+				entry.scope === "extension" || entry.scope === "cli"
 					? "for this session"
-					: entry.override
-						? "saved to the project mcp.json"
-						: entry.scope
-							? `saved to the ${entry.scope} mcp.json`
-							: "saved to mcp.json";
+					: entry.scope === "managed"
+						? "managed by policy"
+						: entry.override
+							? "saved to the project mcp.json"
+							: entry.scope
+								? `saved to the ${entry.scope} mcp.json`
+								: "saved to mcp.json";
 			// Global servers without an override can be turned on or off for the trusted project alone.
 			const inProject = entry.scope === "global" && !entry.override && projectConfig !== undefined;
 			const inProjectSaved = "saved to the project mcp.json";
+			const isManaged = entry.scope === "managed";
 			const items: SelectItem[] = [];
 			if (!isEnabled(server)) {
-				items.push({ value: "enable", label: "Enable", description: saved });
+				if (!isManaged) items.push({ value: "enable", label: "Enable", description: saved });
 				if (inProject) {
 					items.push({ value: "enable-project", label: "Enable in this project", description: inProjectSaved });
 				}
@@ -849,8 +867,10 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				if (state === "connected" && connection?.oauthUrl) {
 					items.push({ value: "signout", label: "Sign out", description: "deletes the stored credentials" });
 				}
-				items.push({ value: "exposure", label: "Exposure", description: exposureOf(entry) });
-				items.push({ value: "disable", label: "Disable", description: saved });
+				if (!isManaged) {
+					items.push({ value: "exposure", label: "Exposure", description: exposureOf(entry) });
+					items.push({ value: "disable", label: "Disable", description: saved });
+				}
 				if (inProject) {
 					items.push({ value: "disable-project", label: "Disable in this project", description: inProjectSaved });
 				}
@@ -903,7 +923,9 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				details:
 					server.entry.scope === "extension"
 						? `Applies to this session; the server is registered by ${server.entry.source}.`
-						: `Saved to ${server.entry.override ?? server.entry.source}.`,
+						: server.entry.scope === "cli"
+							? "Applies to this session; configured via --mcp-config."
+							: `Saved to ${server.entry.override ?? server.entry.source}.`,
 				items: (Object.keys(EXPOSURE_DESCRIPTIONS) as (keyof typeof EXPOSURE_DESCRIPTIONS)[]).map((exposure) => ({
 					value: exposure,
 					label: `${exposure === current ? "✓ " : "  "}${exposure}`,
@@ -1112,9 +1134,12 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 		};
 
 		nycode.on("session_start", (_event, ctx) => {
-			const loaded = (options.loadConfig ?? defaultLoadConfig)(ctx);
+			const loaded = (options.loadConfig ?? ((c) => defaultLoadConfig(c, nycode)))(ctx);
 			configErrors = loaded.errors;
 			projectConfig = loaded.projectConfig;
+			managedExclusive = loaded.managedExclusive === true;
+			strictCli = loaded.strictCli === true;
+			managedPolicy = loaded.managedPolicy ?? parseManagedMcpPolicy(readManagedSettings());
 			autoEnableCodemode = loaded.autoEnableCodemode ?? true;
 			autoEnableToolSearch = loaded.autoEnableToolSearch ?? false;
 			warnedUnreachable = false;
@@ -1341,8 +1366,21 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 	};
 }
 
-function defaultLoadConfig(ctx: ExtensionContext): LoadedMcpConfig {
-	return loadMcpConfig({ agentDir: getAgentDir(), cwd: ctx.cwd, projectTrusted: ctx.isProjectTrusted() });
+function defaultLoadConfig(ctx: ExtensionContext, nycode?: ExtensionAPI): LoadedMcpConfig {
+	const cli = cliSettings();
+	const settings = nycode?.getSettings?.() as { mcp?: { configPath?: string } } | undefined;
+	return loadMcpConfig({
+		agentDir: getAgentDir(),
+		cwd: ctx.cwd,
+		projectTrusted: ctx.isProjectTrusted(),
+		configPath: settings?.mcp?.configPath,
+		cliMcp: cli.mcp,
+		cliErrors: cli.errors,
+		settingSources: cli.sources,
+		managedMcpFile: managedMcpPath(),
+		managedSettings: readManagedSettings(),
+		bare: isBareMode(),
+	});
 }
 
 export default createMcpExtension();

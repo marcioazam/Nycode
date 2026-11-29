@@ -2,6 +2,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { Diagnostic } from "vscode-languageserver-protocol";
+import { filePathToUri } from "../../../src/extensions/lsp/_shared/paths.ts";
+import { DiagnosticsStore } from "../../../src/extensions/lsp/diagnostics-store.ts";
 import { formatPostEdit, oncePerSession } from "../../../src/extensions/lsp/post-edit.ts";
 
 const diag = (severity: number | undefined, message = "m", extra: Partial<Diagnostic> = {}): Diagnostic =>
@@ -58,5 +60,42 @@ describe("oncePerSession", () => {
 		expect(oncePerSession(seen, "a")).toBe(true);
 		expect(oncePerSession(seen, "a")).toBe(false);
 		expect(oncePerSession(seen, "b")).toBe(true);
+	});
+});
+
+describe("DiagnosticsStore", () => {
+	it("coalesces an initial empty publishDiagnostics followed by real diagnostics within quietMs", async () => {
+		const store = new DiagnosticsStore();
+		const file = "/tmp/sample.ts";
+		const uri = filePathToUri(file);
+		const sinceSeq = store.getUpdateSeq("ts", "/tmp", file);
+		const wait = store.waitForUpdate("ts", "/tmp", file, sinceSeq, 1_500, undefined, 80);
+		setTimeout(() => store.set("ts", "/tmp", uri, []), 10);
+		setTimeout(() => store.set("ts", "/tmp", uri, [diag(1, "type error")]), 40);
+		const start = Date.now();
+		await wait;
+		expect(Date.now() - start).toBeLessThan(500);
+		expect(store.get("ts", "/tmp", file)?.diagnostics).toHaveLength(1);
+		expect(store.get("ts", "/tmp", file)?.diagnostics[0]?.message).toBe("type error");
+		expect(store.pendingWaiterCount()).toBe(0);
+	});
+
+	it("cleans up pending timers and listeners on dispose and abort", async () => {
+		const store = new DiagnosticsStore();
+		const file = "/tmp/sample.ts";
+		const sinceSeq = store.getUpdateSeq("ts", "/tmp", file);
+
+		const ac = new AbortController();
+		const aborted = store.waitForUpdate("ts", "/tmp", file, sinceSeq, 5_000, ac.signal, 150);
+		expect(store.pendingWaiterCount()).toBe(1);
+		ac.abort();
+		await expect(aborted).rejects.toThrow("aborted");
+		expect(store.pendingWaiterCount()).toBe(0);
+
+		const disposed = store.waitForUpdate("ts", "/tmp", file, sinceSeq, 5_000, undefined, 150);
+		expect(store.pendingWaiterCount()).toBe(1);
+		store.dispose();
+		await disposed;
+		expect(store.pendingWaiterCount()).toBe(0);
 	});
 });

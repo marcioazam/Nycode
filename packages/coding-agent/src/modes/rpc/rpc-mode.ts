@@ -25,6 +25,7 @@ import {
 	waitForRawStdoutBackpressure,
 	writeRawStdout,
 } from "../../core/output-guard.ts";
+import { getRewindFilesHandler } from "../../extensions/_shared/seams/rewind-files.ts";
 import { killTrackedDetachedChildren } from "../../utils/shell.ts";
 import { writeDiagnosticsToStderr } from "../diagnostics-stderr.ts";
 import { type Theme, theme } from "../interactive/theme/theme.ts";
@@ -672,6 +673,22 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				}
 				session.setSessionName(name);
 				return success(id, "set_session_name");
+			}
+
+			case "rewind_files": {
+				const targetId = command.entryId ?? command.userMessageId;
+				if (!targetId) {
+					return error(id, "rewind_files", "entryId or userMessageId is required");
+				}
+				const handler = getRewindFilesHandler();
+				if (!handler) {
+					return error(id, "rewind_files", "File checkpointing is not available");
+				}
+				const result = await handler(targetId, { dryRun: command.dryRun });
+				if (!result.canRewind) {
+					return error(id, "rewind_files", result.error ?? `No checkpoint found for entry: ${targetId}`);
+				}
+				return success(id, "rewind_files", result);
 			}
 
 			// =================================================================

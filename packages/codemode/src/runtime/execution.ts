@@ -46,7 +46,7 @@ import {
 	type WorkerToHostMessage,
 } from "./protocol.ts";
 
-const DEFAULT_TIMEOUT_MS = 300_000;
+export const DEFAULT_TIMEOUT_MS = 300_000;
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const RESERVED_GLOBALS: ReadonlySet<string> = new Set([
 	"tools",

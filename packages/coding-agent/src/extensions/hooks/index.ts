@@ -94,10 +94,14 @@
  * Docs: https://code.claude.com/docs/en/hooks.md
  */
 
+import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { getAgentDir } from "../../config.ts";
 import { exportResourcesRoot } from "../../core/builtin-resources.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
+import { isBareMode } from "../../utils/bare-mode.ts";
 import { INSTRUCTIONS_CHANNEL, isInstructionLoadEvent } from "../_shared/events/instruction-events.ts";
 import { isMcpToolAliases, MCP_TOOLS_CHANNEL } from "../_shared/events/mcp-alias.ts";
 import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
@@ -108,9 +112,10 @@ import { claudeEffortLevel } from "../_shared/model/effort.ts";
 import { resolveModelOverride } from "../_shared/model/model-lookup.ts";
 import { approvalRecheck, isProjectApproved } from "../_shared/project/project-approval.ts";
 import { userConfigDir } from "../_shared/settings/config-dir.ts";
-import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
+import { managedSettingsWatchPaths, readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { installedPlugins, managedForceEnabled } from "../_shared/settings/plugins.ts";
 import { watchSettingsFiles } from "../_shared/settings/settings-watch.ts";
+import { resolveEffectivePermissionMode } from "../claude-compat/permissions/slot.ts";
 import { registerCompactionEvents } from "./bridge/compaction-events.ts";
 import { registerStopEvents } from "./bridge/stop-events.ts";
 import { registerToolEvents } from "./bridge/tool-events.ts";
@@ -130,11 +135,19 @@ import {
 	mergeSkillHooks,
 	readAllowedHttpHookUrls,
 	readDisableAllHooks,
+	readHttpHookAllowedEnvVars,
 	readSettingsDisableAllHooks,
 	type SourceStamp,
 	settingsSourceStamps,
 } from "./config.ts";
-import { promptContext, runUserPromptSubmit, surfaceSystemMessages, tryParseJson } from "./decisions.ts";
+import {
+	promptContext,
+	runUserPromptSubmit,
+	sanitizeHookContext,
+	sanitizeHookFeedback,
+	surfaceSystemMessages,
+	tryParseJson,
+} from "./decisions.ts";
 import {
 	claudeSpelling,
 	hookAttention,
@@ -168,6 +181,8 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 	let projectDir = "";
 	/** Claude's allowedHttpHookUrls allowlist, resolved from the settings chain. */
 	let allowedHttpHookUrls: string[] | undefined;
+	/** Claude's httpHookAllowedEnvVars allowlist, resolved from managed + settings chain. */
+	let httpHookAllowedEnvVars: string[] | undefined;
 	let pendingSessionContext: string[] = [];
 	let sessionCtx: ExtensionContext | undefined;
 	/** Set inside a subagent child that carries agent-frontmatter hooks: the child's
@@ -192,16 +207,17 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 	let disposeSettingsWatch: () => void = () => {};
 	/** Claude's disableAllHooks escape hatch was set somewhere in the honored chain. */
 	let hooksDisabled = false;
-	/** The `hooks` key of nycode's settings.json, read at session start (a reload must not call the API of a replaced session). */
+	/** The `hooks` key of nycode's settings.json, refreshed from disk on live reload. */
 	let settingsHooks: Record<string, unknown> | undefined;
+	let initialSettingsHooks: Record<string, unknown> | undefined;
 	/** Which settings file each resolved entry came from, for the /hooks viewer. */
 	const hookSources = new Map<HookMatcher, string>();
-	/** Claude sends session_id, transcript_path, cwd and effort on every payload. */
+	/** Claude sends session_id, transcript_path, cwd, dynamic permission_mode and effort on every payload. */
 	const commonPayload = (ctx: ExtensionContext): Record<string, unknown> => {
 		const common: Record<string, unknown> = {
 			session_id: ctx.sessionManager.getSessionId(),
 			cwd: ctx.cwd,
-			permission_mode: permissionMode,
+			permission_mode: resolveEffectivePermissionMode(planModeActive),
 		};
 		const transcript = ctx.sessionManager.getSessionFile();
 		if (transcript) common.transcript_path = transcript;
@@ -227,7 +243,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 	const deliverBackgroundResult = (hook: HookCommand, result: HookRunResult): void => {
 		if (result.timedOut) return;
 		if (hook.asyncRewake === true && result.code === 2) {
-			const detail = result.stderr.trim() || result.stdout.trim();
+			const detail = sanitizeHookFeedback(result.stderr.trim() || result.stdout.trim());
 			const content = detail
 				? `Async hook requested attention (exit 2):\n${detail}`
 				: "Async hook requested attention (exit 2)";
@@ -237,9 +253,9 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		const parsed = tryParseJson(result.stdout);
 		// The typeof guard doubles as Claude's schema validation: a wrong-typed field is
 		// dropped rather than delivered.
-		const parts = [parsed?.systemMessage, parsed?.hookSpecificOutput?.additionalContext].filter(
-			(part): part is string => typeof part === "string" && part.length > 0,
-		);
+		const parts = [parsed?.systemMessage, parsed?.hookSpecificOutput?.additionalContext]
+			.filter((part): part is string => typeof part === "string" && part.length > 0)
+			.map((part) => sanitizeHookContext(part));
 		if (parts.length === 0) return;
 		nycode.sendMessage(
 			{ customType: "claude-async-hook", content: parts.join("\n"), display: false },
@@ -254,9 +270,16 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		ms: number,
 		onChild?: (kill: () => void) => void,
 	): Promise<HookRunResult> => {
-		if (hook.type === "http") return runHttpHook(hook, merged, ms, allowedHttpHookUrls);
+		if (hook.type === "http") return runHttpHook(hook, merged, ms, allowedHttpHookUrls, httpHookAllowedEnvVars);
 		if (hook.type === "prompt")
-			return runPromptHook(hook, merged, resolveHookModel(ctx, hook.model), ms, ctx.modelRegistry);
+			return runPromptHook(
+				hook,
+				merged,
+				resolveHookModel(ctx, hook.model),
+				ms,
+				ctx.modelRegistry,
+				(provider, modelId, usage) => nycode.appendUsage?.("hook", provider, modelId, usage),
+			);
 		if (hook.type === "agent") return runAgentHook(hook, merged, ms, (ctx.model as { id?: string } | undefined)?.id);
 		if (hook.type === "mcp_tool") return runMcpToolHook(hook, merged, ms);
 		if (hook.type === "internal") return runInternalHook(hook, merged, ms);
@@ -357,11 +380,10 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 			pendingSessionContext.push(...items);
 		},
 	});
-	// Claude's permission_mode: nycode has no permission system, but nycode's plan mode is
-	// the documented "plan" mode; its extension publishes the state on the shared bus.
-	let permissionMode = "default";
+	// Plan-mode state off the shared bus, combined with controller/bypass state in resolveEffectivePermissionMode.
+	let planModeActive = false;
 	nycode.events.on(PLAN_MODE_CHANNEL, (data) => {
-		if (isPlanModeState(data)) permissionMode = data.active ? "plan" : "default";
+		if (isPlanModeState(data)) planModeActive = data.active;
 	});
 	// Claude's InstructionsLoaded hook has NO decision control: exit codes are
 	// ignored and every JSON output field (systemMessage included) is discarded, so
@@ -448,15 +470,26 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 	/** Resolve the whole hook configuration from disk. Runs at session start and
 	 * again when the settings watcher sees an edit, so mid-session changes to
 	 * hooks, disableAllHooks, or allowedHttpHookUrls apply without a restart. */
-	function resolveConfig(cwd: string, trusted: boolean): void {
+	function resolveConfig(cwd: string, trusted: boolean, isReload = false): void {
 		const files = hookFiles(cwd, os.homedir(), trusted);
 		hookSources.clear();
-		allowedHttpHookUrls = readAllowedHttpHookUrls(files);
+		const managedSettings = readManagedSettings();
+		allowedHttpHookUrls = readAllowedHttpHookUrls(files, managedSettings);
+		httpHookAllowedEnvVars = readHttpHookAllowedEnvVars(files, managedSettings);
+		const ownSettingsPath = path.join(getAgentDir(), "settings.json");
+		settingsHooks = isReload
+			? fs.existsSync(ownSettingsPath)
+				? (readGlobalSettings().hooks as Record<string, unknown> | undefined)
+				: undefined
+			: initialSettingsHooks !== undefined
+				? initialSettingsHooks
+				: fs.existsSync(ownSettingsPath)
+					? (readGlobalSettings().hooks as Record<string, unknown> | undefined)
+					: undefined;
 		// The disableAllHooks escape hatch, checked before any config loads. The tiers
 		// differ, as Claude documents: managed-level disableAllHooks turns everything
 		// off, while a settings-level one cannot disable the hooks an administrator
 		// configured through managed policy settings.
-		const managedSettings = readManagedSettings();
 		hooksDisabled = readDisableAllHooks(files, managedSettings);
 		if (managedSettings.disableAllHooks === true) {
 			config = {};
@@ -478,6 +511,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 			loadPluginHooks(config, managedForceEnabled(installedPlugins(os.homedir())), hookSources);
 			return;
 		}
+		if (isBareMode()) return;
 		mergeNonManagedHooks(files, settingsSourceStamps(cwd, os.homedir(), trusted));
 	}
 
@@ -525,8 +559,8 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		// even from a repository subdirectory; a project or local settings hook gets its own folder (see
 		// settingsSourceStamps).
 		projectDir = ctx.cwd;
-		settingsHooks = nycode.getSettings().hooks;
-		resolveConfig(ctx.cwd, trusted);
+		initialSettingsHooks = nycode.getSettings().hooks;
+		resolveConfig(ctx.cwd, trusted, false);
 		// Claude picks up direct settings edits mid-session via a file watcher. The reload
 		// closes over the cwd value, never ctx: the poll has no awaiter, and every getter of
 		// a replaced session's ctx throws, which would exit nycode as an uncaughtException.
@@ -534,8 +568,13 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		// The reload asks again rather than reusing `trusted`: see approvalRecheck.
 		const stillApproved = approvalRecheck(ctx);
 		disposeSettingsWatch();
-		disposeSettingsWatch = watchSettingsFiles(hookFiles(watchCwd, os.homedir(), trusted), () =>
-			resolveConfig(watchCwd, trusted && stillApproved()),
+		const watchPaths = [
+			...hookFiles(watchCwd, os.homedir(), trusted),
+			path.join(getAgentDir(), "settings.json"),
+			...managedSettingsWatchPaths(),
+		];
+		disposeSettingsWatch = watchSettingsFiles(watchPaths, () =>
+			resolveConfig(watchCwd, trusted && stillApproved(), true),
 		);
 		// A disabled or managed-only resolution leaves config empty (or managed-only),
 		// so the SessionStart run below fires exactly what remains active.

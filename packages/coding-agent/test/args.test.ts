@@ -568,4 +568,54 @@ describe("parseArgs", () => {
 			expect(result.messages).toEqual(["Do the task"]);
 		});
 	});
+
+	describe("governance flags", () => {
+		test("parses valid --max-budget-usd and --max-turns", () => {
+			const result = parseArgs(["--max-budget-usd", "2.5", "--max-turns", "4"]);
+			expect(result.maxBudgetUsd).toBe(2.5);
+			expect(result.maxTurns).toBe(4);
+			expect(result.diagnostics).toEqual([]);
+		});
+
+		test("rejects invalid --max-budget-usd and --max-turns values", () => {
+			for (const bad of [
+				["--max-budget-usd", "0"],
+				["--max-budget-usd", "-1"],
+				["--max-budget-usd", "abc"],
+				["--max-turns", "0"],
+				["--max-turns", "1.5"],
+				["--max-turns", "-2"],
+			]) {
+				const result = parseArgs(bad);
+				expect(result.diagnostics.some((d) => d.type === "error")).toBe(true);
+			}
+		});
+
+		test("parses --bare, --safe-mode, --restricted, and permission prompt flags", () => {
+			const a = parseArgs(["--bare", "--safe-mode", "--no-permission-prompts"]);
+			expect(a.bare).toBe(true);
+			expect(a.safeMode).toBe(true);
+			expect(a.permissionPrompts).toBe(false);
+			expect(a.diagnostics).toEqual([]);
+
+			const b = parseArgs(["--restricted", "--permission-prompts", "none"]);
+			expect(b.restricted).toBe(true);
+			expect(b.permissionPrompts).toBe(false);
+			expect(b.diagnostics).toEqual([]);
+
+			const c = parseArgs(["--permission-prompts", "auto"]);
+			expect(c.permissionPrompts).toBe(true);
+			expect(c.diagnostics).toEqual([]);
+
+			const bad = parseArgs(["--permission-prompts", "invalid"]);
+			expect(bad.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+
+		test("rejects contradictory --safe-mode or --restricted with --bypass / --dangerously-skip-permissions", () => {
+			expect(parseArgs(["--safe-mode", "--bypass"]).diagnostics.some((d) => d.type === "error")).toBe(true);
+			expect(
+				parseArgs(["--restricted", "--dangerously-skip-permissions"]).diagnostics.some((d) => d.type === "error"),
+			).toBe(true);
+		});
+	});
 });

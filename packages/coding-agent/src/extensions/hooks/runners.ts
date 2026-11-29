@@ -6,7 +6,7 @@
 
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
-import type { Api, Model } from "@nycode/ai";
+import type { Api, Model, Usage } from "@nycode/ai";
 import { type CompletionRegistry, completeText, modelOutputLimit } from "../_shared/model/model-complete.ts";
 import { runAgent } from "../_shared/seams/agent-run.ts";
 import { callMcpTool } from "../_shared/seams/mcp-call.ts";
@@ -39,6 +39,11 @@ export interface HookRunResult {
 	timedOut: boolean;
 	/** The process errored before delivering a verdict (spawn failure, EIO). */
 	spawnFailed?: boolean;
+	/** Output exceeded MAX_HOOK_OUTPUT_BYTES and was truncated. */
+	stdoutTruncated?: boolean;
+	stderrTruncated?: boolean;
+	/** Process exceeded MAX_HOOK_FLOOD_BYTES and was killed to prevent host DoS. */
+	flooded?: boolean;
 }
 /** Runs one configured hook entry, whatever its type; boundRunner dispatches. */
 export type HookRunner = (hook: HookCommand, payload: unknown, timeoutMs: number) => Promise<HookRunResult>;
@@ -57,6 +62,8 @@ export interface HookSpawnOptions {
 	 * subprocesses ... this matches the session_id field in the hook JSON input and
 	 * is updated on /clear." Absent in a stub context with no session manager. */
 	sessionId?: string;
+	/** Override flood kill threshold in bytes (defaults to MAX_HOOK_FLOOD_BYTES). */
+	maxFloodBytes?: number;
 }
 
 export type HookCommandRunner = (
@@ -95,8 +102,14 @@ export function sessionEndTimeoutMs(command: HookCommand): number {
 	return 1500;
 }
 
-/** Memory backstop for a runaway hook. A decision payload is orders of magnitude smaller. */
-const MAX_HOOK_OUTPUT = 1_000_000;
+/** Memory backstop per stream for a runaway hook (1 MiB). */
+export const MAX_HOOK_OUTPUT_BYTES = 1_048_576;
+/** Hard flood limit across stdout + stderr (4 MiB): kills flooding subprocesses even when async. */
+export const MAX_HOOK_FLOOD_BYTES = 4 * 1024 * 1024;
+/** Maximum characters of hook error/block feedback forwarded to model or UI. */
+export const HOOK_FEEDBACK_MAX_CHARS = 50_000;
+/** Maximum characters of hook additionalContext injected into model context. */
+export const MAX_HOOK_CONTEXT_CHARS = 10_000;
 
 /** Conventional exit code for a killed-on-timeout command, as `timeout(1)` reports it. */
 const TIMEOUT_EXIT_CODE = 124;
@@ -199,7 +212,7 @@ export const runHookCommand: HookCommandRunner = (
 	command,
 	payload,
 	timeoutMs,
-	{ projectDir, args, onChild, shell, plugin, sessionId } = {},
+	{ projectDir, args, onChild, shell, plugin, sessionId, maxFloodBytes } = {},
 ) =>
 	new Promise((resolve0) => {
 		const t0 = Date.now();
@@ -254,12 +267,49 @@ export const runHookCommand: HookCommandRunner = (
 		onChild?.(() => killTree(child));
 		let stdout = "";
 		let stderr = "";
+		let stdoutBytes = 0;
+		let stderrBytes = 0;
+		let totalBytesSeen = 0;
+		let stdoutTruncated = false;
+		let stderrTruncated = false;
+		const floodLimit = maxFloodBytes ?? MAX_HOOK_FLOOD_BYTES;
 		let settled = false;
 		const finish = (result: HookRunResult): void => {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
 			resolve(result);
+		};
+		const appendBounded = (
+			current: string,
+			currentBytes: number,
+			chunk: string,
+		): { next: string; bytes: number; truncated: boolean } => {
+			const chunkBytes = Buffer.byteLength(chunk, "utf8");
+			if (currentBytes >= MAX_HOOK_OUTPUT_BYTES) {
+				return { next: current, bytes: currentBytes, truncated: true };
+			}
+			const remaining = MAX_HOOK_OUTPUT_BYTES - currentBytes;
+			if (chunkBytes <= remaining) {
+				return { next: current + chunk, bytes: currentBytes + chunkBytes, truncated: false };
+			}
+			const clipped = Buffer.from(chunk, "utf8").subarray(0, remaining).toString("utf8");
+			return { next: current + clipped, bytes: MAX_HOOK_OUTPUT_BYTES, truncated: true };
+		};
+		const abortOnFlood = (): void => {
+			killTree(child);
+			child.stdout?.destroy();
+			child.stderr?.destroy();
+			const floodNotice = `Hook output exceeded flood limit (${floodLimit} bytes) and was terminated.`;
+			finish({
+				code: 1,
+				stdout,
+				stderr: stderr ? `${stderr}\n${floodNotice}` : floodNotice,
+				timedOut: false,
+				stdoutTruncated: true,
+				stderrTruncated,
+				flooded: true,
+			});
 		};
 		// Resolve from the timer itself rather than waiting for `close`: `close` fires only
 		// once every stdio pipe is closed, and a grandchild that inherited them can hold the
@@ -274,12 +324,33 @@ export const runHookCommand: HookCommandRunner = (
 		child.stdout?.setEncoding("utf8");
 		child.stderr?.setEncoding("utf8");
 		child.stdout?.on("data", (chunk: string) => {
-			if (stdout.length < MAX_HOOK_OUTPUT) stdout += chunk;
+			if (settled) return;
+			totalBytesSeen += Buffer.byteLength(chunk, "utf8");
+			const updated = appendBounded(stdout, stdoutBytes, chunk);
+			stdout = updated.next;
+			stdoutBytes = updated.bytes;
+			if (updated.truncated) stdoutTruncated = true;
+			if (totalBytesSeen > floodLimit) abortOnFlood();
 		});
 		child.stderr?.on("data", (chunk: string) => {
-			if (stderr.length < MAX_HOOK_OUTPUT) stderr += chunk;
+			if (settled) return;
+			totalBytesSeen += Buffer.byteLength(chunk, "utf8");
+			const updated = appendBounded(stderr, stderrBytes, chunk);
+			stderr = updated.next;
+			stderrBytes = updated.bytes;
+			if (updated.truncated) stderrTruncated = true;
+			if (totalBytesSeen > floodLimit) abortOnFlood();
 		});
-		child.on("close", (code) => finish({ code: code ?? 0, stdout, stderr, timedOut: false }));
+		child.on("close", (code) =>
+			finish({
+				code: code ?? 0,
+				stdout,
+				stderr,
+				timedOut: false,
+				...(stdoutTruncated ? { stdoutTruncated: true } : {}),
+				...(stderrTruncated ? { stderrTruncated: true } : {}),
+			}),
+		);
 		// Marked rather than silently read as a clean run: under fd exhaustion a
 		// deny-list guard that never spawned would otherwise pass as an allow.
 		child.on("error", (error) =>
@@ -319,11 +390,53 @@ function interpolateHeaders(
  * the payload; when the setting is absent there are no restrictions, as Claude
  * documents. A blocked hook renders no decision, like every other http failure.
  */
+async function readBoundedResponseText(
+	response: Response,
+	maxBytes: number,
+): Promise<{ text: string; truncated: boolean }> {
+	const contentLength = Number(response.headers?.get?.("content-length") ?? "");
+	if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+		await response.body?.cancel?.().catch(() => {});
+		return { text: "", truncated: true };
+	}
+	const reader = response.body?.getReader?.();
+	if (!reader) {
+		const raw = await response.text();
+		if (Buffer.byteLength(raw, "utf8") > maxBytes) {
+			return { text: Buffer.from(raw, "utf8").subarray(0, maxBytes).toString("utf8"), truncated: true };
+		}
+		return { text: raw, truncated: false };
+	}
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	let truncated = false;
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value) continue;
+			if (total + value.byteLength > maxBytes) {
+				const remaining = maxBytes - total;
+				if (remaining > 0) chunks.push(value.subarray(0, remaining));
+				truncated = true;
+				await reader.cancel().catch(() => {});
+				break;
+			}
+			chunks.push(value);
+			total += value.byteLength;
+		}
+	} finally {
+		reader.releaseLock?.();
+	}
+	return { text: Buffer.concat(chunks).toString("utf8"), truncated };
+}
+
 export async function runHttpHook(
 	hook: { type?: string; command: string; url?: string; headers?: Record<string, string>; allowedEnvVars?: string[] },
 	payload: unknown,
 	timeoutMs: number,
 	allowedUrls?: string[],
+	globalAllowedEnvVars?: string[],
 ): Promise<HookRunResult> {
 	const url = hook.url ?? hook.command;
 	if (!httpUrlAllowed(url, allowedUrls))
@@ -333,14 +446,30 @@ export async function runHttpHook(
 			stderr: `${url} does not match allowedHttpHookUrls; the hook was not called`,
 			timedOut: false,
 		};
+	const effectiveAllowedEnvVars =
+		globalAllowedEnvVars === undefined
+			? hook.allowedEnvVars
+			: (hook.allowedEnvVars ?? []).filter((name) => new Set(globalAllowedEnvVars).has(name));
 	try {
 		const response = await fetch(url, {
 			method: "POST",
-			headers: { "content-type": "application/json", ...interpolateHeaders(hook.headers, hook.allowedEnvVars) },
+			headers: {
+				"content-type": "application/json",
+				...interpolateHeaders(hook.headers, effectiveAllowedEnvVars),
+			},
 			body: JSON.stringify(payload),
 			signal: AbortSignal.timeout(timeoutMs),
 		});
-		const body = (await response.text()).slice(0, MAX_HOOK_OUTPUT);
+		const { text: body, truncated } = await readBoundedResponseText(response, MAX_HOOK_OUTPUT_BYTES);
+		if (truncated) {
+			return {
+				code: 1,
+				stdout: body,
+				stderr: `HTTP response from ${url} exceeded ${MAX_HOOK_OUTPUT_BYTES} bytes`,
+				timedOut: false,
+				stdoutTruncated: true,
+			};
+		}
 		if (!response.ok) return { code: 1, stdout: "", stderr: `HTTP ${response.status} from ${url}`, timedOut: false };
 		if (body.trim().length === 0) return { code: 0, stdout: "", stderr: "", timedOut: false };
 		try {
@@ -397,12 +526,15 @@ function abortAwareFailure(signal: AbortSignal, error: unknown): HookRunResult {
 	return { code: aborted ? TIMEOUT_EXIT_CODE : 1, stdout: "", stderr: errorMessage(error), timedOut: aborted };
 }
 
+export type HookUsageSink = (provider: string, model: string, usage: Usage) => void;
+
 export async function runPromptHook(
 	hook: HookCommand,
 	payload: unknown,
 	model: Model<Api> | undefined,
 	timeoutMs: number,
 	registry?: CompletionRegistry,
+	onUsage?: HookUsageSink,
 ): Promise<HookRunResult> {
 	if (!model) return { code: 1, stdout: "", stderr: "no model available for prompt hook", timedOut: false };
 	// A replacer function, so `$$`/`$&`/`` $` ``/`$'` inside the payload JSON are inserted
@@ -414,7 +546,7 @@ export async function runPromptHook(
 	const prompt = substituteArguments(withInput, payload);
 	const signal = AbortSignal.timeout(timeoutMs);
 	try {
-		const { text: answer } = await completeText(model, prompt, {
+		const { text: answer, usage } = await completeText(model, prompt, {
 			system: PROMPT_HOOK_SYSTEM,
 			// Claude Code sets no output cap here: the model's own limit applies, so a long reason is never
 			// cut off mid-JSON.
@@ -422,6 +554,7 @@ export async function runPromptHook(
 			signal,
 			registry,
 		});
+		if (usage) onUsage?.(model.provider, model.id, usage);
 		return { code: 0, stdout: answer, stderr: "", timedOut: false };
 	} catch (error) {
 		return abortAwareFailure(signal, error);

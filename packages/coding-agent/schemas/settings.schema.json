@@ -811,6 +811,11 @@
           "const": "native",
           "description": "Who decides the permission of each tool call: \"native\" (the TypeScript engine; the only one). Any other value, the removed \"script\" included, denies every tool call. Global setting only.",
           "default": "native"
+        },
+        "disableBypassPermissionsMode": {
+          "type": "string",
+          "const": "disable",
+          "description": "Disable bypass permissions mode across CLI, settings, and interactive toggles."
         }
       }
     },
@@ -1046,7 +1051,6 @@
                     {
                       "type": "object",
                       "required": [
-                        "type",
                         "command"
                       ],
                       "properties": {
@@ -1057,9 +1061,275 @@
                         "command": {
                           "type": "string"
                         },
+                        "onFailure": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "continue"
+                            },
+                            {
+                              "type": "string",
+                              "const": "Context"
+                            },
+                            {
+                              "type": "string",
+                              "const": "Deny"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "type": "string",
+                          "description": "Optional tool-input filter expression for hook execution."
+                        },
                         "timeout": {
                           "type": "number",
                           "minimum": 0
+                        },
+                        "statusMessage": {
+                          "type": "string"
+                        },
+                        "once": {
+                          "type": "boolean"
+                        },
+                        "async": {
+                          "type": "boolean"
+                        },
+                        "asyncRewake": {
+                          "type": "boolean"
+                        },
+                        "shell": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "bash"
+                            },
+                            {
+                              "type": "string",
+                              "const": "powershell"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "url"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "http"
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "headers": {
+                          "type": "object",
+                          "patternProperties": {
+                            "^.*$": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "allowedEnvVars": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "if": {
+                          "type": "string",
+                          "description": "Optional tool-input filter expression for hook execution."
+                        },
+                        "timeout": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "statusMessage": {
+                          "type": "string"
+                        },
+                        "once": {
+                          "type": "boolean"
+                        },
+                        "async": {
+                          "type": "boolean"
+                        },
+                        "asyncRewake": {
+                          "type": "boolean"
+                        },
+                        "shell": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "bash"
+                            },
+                            {
+                              "type": "string",
+                              "const": "powershell"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "prompt"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "prompt"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "if": {
+                          "type": "string",
+                          "description": "Optional tool-input filter expression for hook execution."
+                        },
+                        "timeout": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "statusMessage": {
+                          "type": "string"
+                        },
+                        "once": {
+                          "type": "boolean"
+                        },
+                        "async": {
+                          "type": "boolean"
+                        },
+                        "asyncRewake": {
+                          "type": "boolean"
+                        },
+                        "shell": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "bash"
+                            },
+                            {
+                              "type": "string",
+                              "const": "powershell"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "prompt"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "agent"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "if": {
+                          "type": "string",
+                          "description": "Optional tool-input filter expression for hook execution."
+                        },
+                        "timeout": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "statusMessage": {
+                          "type": "string"
+                        },
+                        "once": {
+                          "type": "boolean"
+                        },
+                        "async": {
+                          "type": "boolean"
+                        },
+                        "asyncRewake": {
+                          "type": "boolean"
+                        },
+                        "shell": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "bash"
+                            },
+                            {
+                              "type": "string",
+                              "const": "powershell"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "server",
+                        "tool"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "mcp_tool"
+                        },
+                        "server": {
+                          "type": "string"
+                        },
+                        "tool": {
+                          "type": "string"
+                        },
+                        "arguments": {
+                          "type": "object",
+                          "patternProperties": {
+                            "^.*$": {}
+                          }
+                        },
+                        "if": {
+                          "type": "string",
+                          "description": "Optional tool-input filter expression for hook execution."
+                        },
+                        "timeout": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "statusMessage": {
+                          "type": "string"
+                        },
+                        "once": {
+                          "type": "boolean"
+                        },
+                        "async": {
+                          "type": "boolean"
+                        },
+                        "asyncRewake": {
+                          "type": "boolean"
+                        },
+                        "shell": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "bash"
+                            },
+                            {
+                              "type": "string",
+                              "const": "powershell"
+                            }
+                          ]
                         }
                       }
                     },
@@ -1078,6 +1348,12 @@
                           "type": "string",
                           "description": "A hook of the core, run in-process."
                         },
+                        "options": {
+                          "type": "object",
+                          "patternProperties": {
+                            "^.*$": {}
+                          }
+                        },
                         "timeout": {
                           "type": "number",
                           "minimum": 0
@@ -1092,6 +1368,30 @@
         }
       },
       "description": "Command hooks by event name, read by the hooks extension."
+    },
+    "disableAllHooks": {
+      "type": "boolean",
+      "description": "Disable all user, project, and custom statusLine hooks."
+    },
+    "allowManagedHooksOnly": {
+      "type": "boolean",
+      "description": "When set in managed settings, allow only managed hooks to execute."
+    },
+    "httpHookAllowedEnvVars": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Environment variable allowlist for HTTP hook header expansion."
+    },
+    "disableBypassPermissionsMode": {
+      "type": "string",
+      "const": "disable",
+      "description": "Disable bypass permissions mode globally."
+    },
+    "fileCheckpointingEnabled": {
+      "type": "boolean",
+      "description": "Enable shadow git file checkpointing for /rewind (default: true)."
     },
     "statusLine": {
       "type": "object",
@@ -1110,6 +1410,10 @@
         "padding": {
           "type": "number",
           "minimum": 0
+        },
+        "refreshInterval": {
+          "type": "number",
+          "minimum": 1
         }
       }
     },

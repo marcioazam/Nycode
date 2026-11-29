@@ -48,6 +48,7 @@ export function childNestingEnv(env: Env = process.env): Record<string, string> 
 		NYCODE_SUBAGENT: "1",
 		NYCODE_SUBAGENT_DEPTH: String(subagentDepth(env) + 1),
 		NYCODE_SUBAGENT_TREE: subagentDepth(env) === 0 ? newTreeId() : treeId(env),
+		...(env.NYCODE_MAX_BUDGET_USD !== undefined ? { NYCODE_MAX_BUDGET_USD: env.NYCODE_MAX_BUDGET_USD } : {}),
 	};
 }
 
@@ -66,9 +67,19 @@ const treeDir = (env: Env, root: string): string => path.join(root, `nycode-suba
 // ponytail: check-then-claim across processes can overshoot by the siblings claiming at the same
 // instant, and cost counts finished foreground runs only (background runs report no usage).
 export function claimSpawns(count: number, env: Env = process.env, root = os.tmpdir()): string | undefined {
+	const sessionBudget = env.NYCODE_MAX_BUDGET_USD !== undefined ? Number(env.NYCODE_MAX_BUDGET_USD) : undefined;
+	if (sessionBudget !== undefined && Number.isFinite(sessionBudget) && sessionBudget <= 0) {
+		return "Session budget limit reached (NYCODE_MAX_BUDGET_USD); finish with what you have or report back.";
+	}
 	if (subagentDepth(env) === 0) return undefined;
 	const budget = intEnv(env.NYCODE_SUBAGENT_BUDGET, 64, 1, 10_000);
-	const costBudget = Number(env.NYCODE_SUBAGENT_COST_BUDGET ?? 20);
+	const rawCostBudget = Number(env.NYCODE_SUBAGENT_COST_BUDGET ?? 20);
+	const costBudget =
+		sessionBudget !== undefined && Number.isFinite(sessionBudget) && sessionBudget > 0
+			? Number.isFinite(rawCostBudget) && rawCostBudget > 0
+				? Math.min(rawCostBudget, sessionBudget)
+				: sessionBudget
+			: rawCostBudget;
 	const dir = treeDir(env, root);
 	fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 	const files = fs.readdirSync(dir);

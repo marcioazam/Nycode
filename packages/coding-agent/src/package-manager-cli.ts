@@ -276,6 +276,7 @@ interface PackageCommandOptions {
 	updateTarget?: UpdateTarget;
 	showExtensionsSkippedNote: boolean;
 	local: boolean;
+	allowScripts: boolean;
 	force: boolean;
 	projectTrustOverride?: boolean;
 	help: boolean;
@@ -298,7 +299,7 @@ function reportSettingsErrors(settingsManager: SettingsManager, context: string)
 function getPackageCommandUsage(command: PackageCommand): string {
 	switch (command) {
 		case "install":
-			return `${APP_NAME} install <source> [-l] [--approve|--no-approve]`;
+			return `${APP_NAME} install <source> [-l] [--allow-scripts] [--approve|--no-approve]`;
 		case "remove":
 			return `${APP_NAME} remove <source> [-l] [--approve|--no-approve]`;
 		case "update":
@@ -335,6 +336,7 @@ Install a package and add it to settings.
 
 Options:
   -l, --local       Install project-locally (${CONFIG_DIR_NAME}/settings.json)
+  --allow-scripts   Allow npm/pnpm/bun lifecycle scripts during install (disabled by default)
   -a, --approve     Trust project-local files for this command
   -na, --no-approve Ignore project-local files for this command
 
@@ -418,6 +420,7 @@ function parsePackageCommand(args: string[]): PackageCommandOptions | undefined 
 	}
 
 	let local = false;
+	let allowScripts = false;
 	let force = false;
 	let projectTrustOverride: boolean | undefined;
 	let help = false;
@@ -442,6 +445,15 @@ function parsePackageCommand(args: string[]): PackageCommandOptions | undefined 
 		if (arg === "-l" || arg === "--local") {
 			if (command === "install" || command === "remove") {
 				local = true;
+			} else {
+				invalidOption = invalidOption ?? arg;
+			}
+			continue;
+		}
+
+		if (arg === "--allow-scripts") {
+			if (command === "install") {
+				allowScripts = true;
 			} else {
 				invalidOption = invalidOption ?? arg;
 			}
@@ -595,6 +607,7 @@ function parsePackageCommand(args: string[]): PackageCommandOptions | undefined 
 		updateTarget,
 		showExtensionsSkippedNote,
 		local,
+		allowScripts,
 		force,
 		projectTrustOverride,
 		help,
@@ -1033,7 +1046,10 @@ export async function handlePackageCommand(
 	try {
 		switch (options.command) {
 			case "install":
-				await packageManager.installAndPersist(source!, { local: options.local });
+				await packageManager.installAndPersist(source!, {
+					local: options.local,
+					allowScripts: options.allowScripts,
+				});
 				console.log(chalk.green(`Installed ${source}`));
 				return true;
 

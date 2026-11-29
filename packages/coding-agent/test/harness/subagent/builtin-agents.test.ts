@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CONFIG_DIR_NAME, ENV_AGENT_DIR, getBuiltinAgentsDir } from "../../../src/config.ts";
 import { RESOURCES_MARKER } from "../../../src/core/builtin-resources.ts";
-import { discoverAgents } from "../../../src/extensions/subagent/registry/agents.ts";
+import { unresolvedToolsError } from "../../../src/extensions/subagent/core/child.ts";
+import { type AgentConfig, discoverAgents } from "../../../src/extensions/subagent/registry/agents.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "nycode-subagent-agents-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -96,5 +97,42 @@ describe("discoverAgents", () => {
 		const found = discoverAgents(join(tmp, "project"), "project");
 		expect(found.projectAgentsDir).toBe(dir);
 		expect(found.agents.map((agent) => agent.name)).toContain("scout");
+	});
+});
+
+describe("unresolvedToolsError", () => {
+	const agentWith = (tools: string[]): AgentConfig => ({
+		name: "specialist",
+		description: "specialist",
+		systemPrompt: "",
+		tools,
+		source: "project",
+		filePath: "",
+	});
+
+	it("accepts every built-in and embedded extension tool name", () => {
+		const supported = [
+			"powershell",
+			"lsp_diagnostics",
+			"lsp_hover",
+			"lsp_definition",
+			"lsp_references",
+			"lsp_symbols",
+			"codemode",
+			"tool_search",
+			"run",
+			"task_stop",
+			"monitor",
+			"subagent",
+			"team",
+			"plugin_skill",
+		];
+		for (const tool of supported) {
+			expect(unresolvedToolsError(agentWith([tool])), tool).toBeUndefined();
+		}
+	});
+
+	it("rejects an agent whose tools list contains only unknown names", () => {
+		expect(unresolvedToolsError(agentWith(["totally_unknown_tool"]))).toMatch(/would launch with zero tools/);
 	});
 });

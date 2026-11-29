@@ -159,8 +159,8 @@ export interface ConfiguredPackage {
 
 export interface PackageManager {
 	resolve(onMissing?: (source: string) => Promise<MissingSourceAction>): Promise<ResolvedPaths>;
-	install(source: string, options?: { local?: boolean }): Promise<void>;
-	installAndPersist(source: string, options?: { local?: boolean }): Promise<void>;
+	install(source: string, options?: { local?: boolean; allowScripts?: boolean }): Promise<void>;
+	installAndPersist(source: string, options?: { local?: boolean; allowScripts?: boolean }): Promise<void>;
 	remove(source: string, options?: { local?: boolean }): Promise<void>;
 	removeAndPersist(source: string, options?: { local?: boolean }): Promise<boolean>;
 	update(source?: string): Promise<void>;
@@ -1145,17 +1145,17 @@ export class DefaultPackageManager implements PackageManager {
 		return configuredPackages;
 	}
 
-	async install(source: string, options?: { local?: boolean }): Promise<void> {
+	async install(source: string, options?: { local?: boolean; allowScripts?: boolean }): Promise<void> {
 		const parsed = this.parseSource(source);
 		const scope: SourceScope = options?.local ? "project" : "user";
 		this.assertProjectTrustedForScope(scope);
 		await this.withProgress("install", source, `Installing ${source}...`, async () => {
 			if (parsed.type === "npm") {
-				await this.installNpm(parsed, scope, false);
+				await this.installNpm(parsed, scope, false, options?.allowScripts);
 				return;
 			}
 			if (parsed.type === "git") {
-				await this.installGit(parsed, scope);
+				await this.installGit(parsed, scope, options?.allowScripts);
 				return;
 			}
 			if (parsed.type === "local") {
@@ -1169,7 +1169,7 @@ export class DefaultPackageManager implements PackageManager {
 		});
 	}
 
-	async installAndPersist(source: string, options?: { local?: boolean }): Promise<void> {
+	async installAndPersist(source: string, options?: { local?: boolean; allowScripts?: boolean }): Promise<void> {
 		await this.install(source, options);
 		this.addSourceToSettings(source, options);
 	}
@@ -2033,10 +2033,15 @@ export class DefaultPackageManager implements PackageManager {
 		await this.runCommand(npmCommand.command, [...npmCommand.args, ...args], options);
 	}
 
-	private getGitDependencyInstallArgs(): string[] {
+	private shouldAllowScripts(allowScripts?: boolean): boolean {
+		return allowScripts === true && process.env.NYCODE_DENY_NPM_SCRIPTS !== "1";
+	}
+
+	private getGitDependencyInstallArgs(allowScripts?: boolean): string[] {
+		const scriptFlag = this.shouldAllowScripts(allowScripts) ? [] : ["--ignore-scripts"];
 		switch (this.getPackageManagerName()) {
 			case "bun":
-				return ["install", "--omit=dev", "--omit=peer"];
+				return ["install", "--omit=dev", "--omit=peer", ...scriptFlag];
 			case "pnpm":
 				return [
 					"install",
@@ -2044,11 +2049,12 @@ export class DefaultPackageManager implements PackageManager {
 					"--config.auto-install-peers=false",
 					"--config.strict-peer-dependencies=false",
 					"--config.strict-dep-builds=false",
+					...scriptFlag,
 				];
 			case "npm":
-				return ["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund"];
+				return ["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund", ...scriptFlag];
 			default:
-				return ["install"];
+				return ["install", ...scriptFlag];
 		}
 	}
 
@@ -2057,16 +2063,17 @@ export class DefaultPackageManager implements PackageManager {
 		return this.runCommandSync(npmCommand.command, [...npmCommand.args, ...args]);
 	}
 
-	private getNpmInstallArgs(specs: string[], root: string): string[] {
+	private getNpmInstallArgs(specs: string[], root: string, allowScripts?: boolean): string[] {
 		// npm writes broken nested package-lock.json paths when --prefix goes through a symlink.
 		const installRoot = existsSync(root) ? realpathSync(root) : root;
 		const packageManagerName = this.getPackageManagerName();
+		const scriptFlag = this.shouldAllowScripts(allowScripts) ? [] : ["--ignore-scripts"];
 		// Extension packages run inside nycode and resolve nycode APIs through loader aliases/virtual modules.
 		// Disable peer dependency resolution for managed installs (npm's --legacy-peer-deps, and
 		// equivalent bun/pnpm settings) so package managers do not install or solve host-provided
 		// @nycode/nycode-* peers. Stale auto-installed nycode peers can otherwise block updates.
 		if (packageManagerName === "bun") {
-			return ["install", ...specs, "--cwd", installRoot, "--omit=peer"];
+			return ["install", ...specs, "--cwd", installRoot, "--omit=peer", ...scriptFlag];
 		}
 		if (packageManagerName === "pnpm") {
 			return [
@@ -2077,16 +2084,31 @@ export class DefaultPackageManager implements PackageManager {
 				"--config.auto-install-peers=false",
 				"--config.strict-peer-dependencies=false",
 				"--config.strict-dep-builds=false",
+				...scriptFlag,
 			];
 		}
 		// npm audit fix would run without --legacy-peer-deps and install nycode peers, so skip audit advice.
-		return ["install", ...specs, "--prefix", installRoot, "--legacy-peer-deps", "--no-audit", "--no-fund"];
+		return [
+			"install",
+			...specs,
+			"--prefix",
+			installRoot,
+			"--legacy-peer-deps",
+			"--no-audit",
+			"--no-fund",
+			...scriptFlag,
+		];
 	}
 
-	private async installNpm(source: NpmSource, scope: SourceScope, temporary: boolean): Promise<void> {
+	private async installNpm(
+		source: NpmSource,
+		scope: SourceScope,
+		temporary: boolean,
+		allowScripts?: boolean,
+	): Promise<void> {
 		const installRoot = this.getNpmInstallRoot(scope, temporary);
 		this.ensureNpmProject(installRoot);
-		await this.runNpmCommand(this.getNpmInstallArgs([source.spec], installRoot));
+		await this.runNpmCommand(this.getNpmInstallArgs([source.spec], installRoot, allowScripts));
 	}
 
 	private async uninstallNpm(source: NpmSource, scope: SourceScope): Promise<void> {
@@ -2130,7 +2152,7 @@ export class DefaultPackageManager implements PackageManager {
 		return ["fetch", "--", "origin", ref];
 	}
 
-	private async installGit(source: GitSource, scope: SourceScope): Promise<void> {
+	private async installGit(source: GitSource, scope: SourceScope, allowScripts?: boolean): Promise<void> {
 		const targetDir = this.getGitInstallPath(source, scope);
 		if (existsSync(targetDir)) {
 			if (source.ref) {
@@ -2157,7 +2179,7 @@ export class DefaultPackageManager implements PackageManager {
 			}
 			const packageJsonPath = join(targetDir, "package.json");
 			if (existsSync(packageJsonPath)) {
-				await this.runNpmCommand(this.getGitDependencyInstallArgs(), { cwd: targetDir });
+				await this.runNpmCommand(this.getGitDependencyInstallArgs(allowScripts), { cwd: targetDir });
 			}
 		} catch (error) {
 			rmSync(targetDir, { recursive: true, force: true });

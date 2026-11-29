@@ -15,6 +15,8 @@ import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
+import { getShellConfig, getShellEnv } from "../../utils/shell.ts";
 import { sessionHasTurns, sessionMailbox } from "../_shared/events/session-mailbox.ts";
 import { type RunRecord, sharedRegistry } from "../run/registry.ts";
 import { ensurePolling, runsDir, stopRun } from "../run/shell.ts";
@@ -64,6 +66,9 @@ export default function monitor(nycode: ExtensionAPI): void {
 	const watches = new Set<RunRecord>();
 
 	function start(description: string, command: string, limitMs: number, cwd: string): RunRecord {
+		const settingsShellPath = (nycode as { getSettings?: () => { shellPath?: string } }).getSettings?.().shellPath;
+		const shellConfig = getShellConfig(settingsShellPath ?? readGlobalSettings().shellPath);
+		const commandFromStdin = shellConfig.commandTransport === "stdin";
 		mkdirSync(runsDir(), { recursive: true, mode: 0o700 });
 		const rec = reg.add({ name: `monitor: ${description}`, command, cwd, repeatable: false });
 		rec.logPath = join(runsDir(), `${rec.id}.log`);
@@ -93,14 +98,25 @@ export default function monitor(nycode: ExtensionAPI): void {
 		);
 		deadline.unref?.();
 
-		const child = spawn("bash", ["-c", command], { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+		const args = commandFromStdin ? shellConfig.args : [...shellConfig.args, command];
+		const child = spawn(shellConfig.shell, args, {
+			cwd,
+			detached: process.platform !== "win32",
+			env: getShellEnv(),
+			stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "pipe"],
+			windowsHide: true,
+		});
+		if (commandFromStdin) {
+			child.stdin?.on("error", () => {});
+			child.stdin?.end(`${command}\n`);
+		}
 		rec.pid = rec.pgid = child.pid;
 		watches.add(rec);
-		child.stdout.on("data", (data: Buffer) => {
+		child.stdout?.on("data", (data: Buffer) => {
 			record(data);
 			if (!rec.stopRequested) batcher.push(decoder.write(data));
 		});
-		child.stderr.on("data", record);
+		child.stderr?.on("data", record);
 		const finish = (exitCode: number | undefined, signal: string | undefined, error?: Error): void => {
 			if (rec.state !== "running") return;
 			clearTimeout(deadline);

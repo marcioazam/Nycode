@@ -396,6 +396,8 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 				availableModels: hookModels,
 				skillRoots: hookSkillRoots,
 				projectApproved: hookApproved,
+				onUsage: (provider, model, usage, note) =>
+					nycode.appendUsage?.(request.fullTools ? "subagent" : "hook", provider, model, usage, note),
 			});
 			return getFinalOutput(result.messages);
 		});
@@ -592,6 +594,13 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 						skillRoots,
 						availableModels,
 						projectApproved,
+						onUsage: (provider, model, usage, note) => {
+							try {
+								results.deliver((current) => current.appendUsage?.("subagent", provider, model, usage, note));
+							} catch {
+								nycode.appendUsage?.("subagent", provider, model, usage, note);
+							}
+						},
 						// D15: a lane ends after /reload, when this instance's `nycode` throws; the event goes through the mailbox (the current instance) and can never fail the lane.
 						onPhase: (phase, agentType, agentId, lastAssistantMessage) => {
 							try {

@@ -9,6 +9,7 @@ import { resolve } from "path";
 import { resolveReadPath } from "../core/tools/path-utils.ts";
 import { processImage } from "../utils/image-process.ts";
 import { detectSupportedImageMimeTypeFromFile } from "../utils/mime.ts";
+import { assertSafeLocalFilePath, readFileWithFifoGuard } from "../utils/safe-file-io.ts";
 import { stripBom } from "../utils/text.ts";
 
 export interface ProcessedFiles {
@@ -19,6 +20,8 @@ export interface ProcessedFiles {
 export interface ProcessFileOptions {
 	/** Whether to auto-resize images. Default: true */
 	autoResizeImages?: boolean;
+	/** Timeout in milliseconds when reading a POSIX named pipe (FIFO). Default: 20000. */
+	fifoTimeoutMs?: number;
 }
 
 /** Process @file arguments into text content and image attachments */
@@ -31,6 +34,15 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 		// Expand and resolve path (handles ~ expansion and macOS screenshot Unicode spaces)
 		const absolutePath = resolve(resolveReadPath(fileArg, process.cwd()));
 
+		// Validate device/proc/credential safety before opening.
+		try {
+			assertSafeLocalFilePath(absolutePath, "read");
+		} catch (error: unknown) {
+			const message = error instanceof Error ? error.message : String(error);
+			console.error(chalk.red(`Error: ${message}`));
+			process.exit(1);
+		}
+
 		// Check if file exists
 		try {
 			await access(absolutePath);
@@ -39,14 +51,15 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 			process.exit(1);
 		}
 
-		// Check if file is empty
+		// Check if file is empty (FIFOs report size 0 before reading and must not be skipped)
 		const stats = await stat(absolutePath);
-		if (stats.size === 0) {
+		const isFifo = stats.isFIFO();
+		if (stats.size === 0 && !isFifo) {
 			// Skip empty files
 			continue;
 		}
 
-		const mimeType = await detectSupportedImageMimeTypeFromFile(absolutePath);
+		const mimeType = isFifo ? undefined : await detectSupportedImageMimeTypeFromFile(absolutePath);
 
 		if (mimeType) {
 			// Handle image file
@@ -74,7 +87,12 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 		} else {
 			// Handle text file
 			try {
-				const content = stripBom(await readFile(absolutePath, "utf-8"));
+				const raw = isFifo
+					? (await readFileWithFifoGuard(absolutePath, { fifoTimeoutMs: options?.fifoTimeoutMs })).toString(
+							"utf-8",
+						)
+					: await readFile(absolutePath, "utf-8");
+				const content = stripBom(raw);
 				text += `<file name="${absolutePath}">\n${content}\n</file>\n`;
 			} catch (error: unknown) {
 				const message = error instanceof Error ? error.message : String(error);

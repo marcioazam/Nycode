@@ -24,7 +24,9 @@ import { Key } from "@nycode/tui";
 import { PLAN_MODE_CHANNEL } from "../../extensions/_shared/events/plan-mode-state.ts";
 import { ascii } from "../../extensions/ui-visual/icons.ts";
 import type { ExtensionAPI, ExtensionContext } from "../extensions/types.ts";
-import { isBypassOn, setBypassState } from "./bypass-state.ts";
+import { isBypassDisabledByPolicy, isBypassOn, setBypassState } from "./bypass-state.ts";
+
+const BYPASS_LOCKED_MSG = "Modo bypass bloqueado pela política administrada (disableBypassPermissionsMode).";
 
 const STATUS_KEY = "bypass-permissions";
 /** Slot do controlador de modos (claude-compat/permissions/slot.ts); duplicado aqui para não acoplar as extensões. */
@@ -40,6 +42,7 @@ function modes(): ModesApi | undefined {
 }
 
 function isOn(): boolean {
+	if (isBypassDisabledByPolicy()) return false;
 	const m = modes();
 	if (m) return m.status().bypass;
 	return isBypassOn();
@@ -59,6 +62,12 @@ function render(ctx: ExtensionContext | undefined): void {
 }
 
 function set(ctx: ExtensionContext | undefined, on: boolean, why?: string): void {
+	if (on && isBypassDisabledByPolicy()) {
+		setBypassState(false);
+		render(ctx);
+		if (ctx?.hasUI) ctx.ui.notify(BYPASS_LOCKED_MSG, "warning");
+		return;
+	}
 	const m = modes();
 	if (m) {
 		m.setBypass(on, { explicit: true }); // o controlador notifica, mantém as variáveis e preserva o modo

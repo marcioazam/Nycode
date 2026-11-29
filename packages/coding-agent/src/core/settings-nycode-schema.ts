@@ -21,6 +21,11 @@ const PermissionsSettingsSchema = Type.Object({
 			default: SETTINGS_DEFAULTS.permissions.engine,
 		}),
 	),
+	disableBypassPermissionsMode: Type.Optional(
+		Type.Literal("disable", {
+			description: "Disable bypass permissions mode across CLI, settings, and interactive toggles.",
+		}),
+	),
 });
 
 const HarnessSettingsSchema = Type.Object({
@@ -142,15 +147,53 @@ const McpSettingsSchema = Type.Object({
 	),
 });
 
+const HookCommonFields = {
+	if: Type.Optional(Type.String({ description: "Optional tool-input filter expression for hook execution." })),
+	timeout: Type.Optional(Type.Number({ minimum: 0 })),
+	statusMessage: Type.Optional(Type.String()),
+	once: Type.Optional(Type.Boolean()),
+	async: Type.Optional(Type.Boolean()),
+	asyncRewake: Type.Optional(Type.Boolean()),
+	shell: Type.Optional(Type.Union([Type.Literal("bash"), Type.Literal("powershell")])),
+};
+
 const HookCommandSchema = Type.Union([
 	Type.Object({
-		type: Type.Literal("command"),
+		type: Type.Optional(Type.Literal("command")),
 		command: Type.String(),
-		timeout: Type.Optional(Type.Number({ minimum: 0 })),
+		onFailure: Type.Optional(Type.Union([Type.Literal("continue"), Type.Literal("Context"), Type.Literal("Deny")])),
+		...HookCommonFields,
+	}),
+	Type.Object({
+		type: Type.Literal("http"),
+		url: Type.String(),
+		headers: Type.Optional(Type.Record(Type.String(), Type.String())),
+		allowedEnvVars: Type.Optional(Type.Array(Type.String())),
+		...HookCommonFields,
+	}),
+	Type.Object({
+		type: Type.Literal("prompt"),
+		prompt: Type.String(),
+		model: Type.Optional(Type.String()),
+		...HookCommonFields,
+	}),
+	Type.Object({
+		type: Type.Literal("agent"),
+		prompt: Type.String(),
+		model: Type.Optional(Type.String()),
+		...HookCommonFields,
+	}),
+	Type.Object({
+		type: Type.Literal("mcp_tool"),
+		server: Type.String(),
+		tool: Type.String(),
+		arguments: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+		...HookCommonFields,
 	}),
 	Type.Object({
 		type: Type.Literal("internal"),
 		name: Type.String({ description: "A hook of the core, run in-process." }),
+		options: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
 		timeout: Type.Optional(Type.Number({ minimum: 0 })),
 	}),
 ]);
@@ -164,6 +207,7 @@ const StatusLineSettingsSchema = Type.Object({
 	type: Type.Literal("command"),
 	command: Type.String(),
 	padding: Type.Optional(Type.Number({ minimum: 0 })),
+	refreshInterval: Type.Optional(Type.Number({ minimum: 1 })),
 });
 
 /** Properties added to `SettingsSchema`, one per block of section 5. */
@@ -188,6 +232,21 @@ export const NycodeSettingsProperties = {
 		Type.Record(Type.String(), Type.Array(HookMatcherSchema), {
 			description: "Command hooks by event name, read by the hooks extension.",
 		}),
+	),
+	disableAllHooks: Type.Optional(
+		Type.Boolean({ description: "Disable all user, project, and custom statusLine hooks." }),
+	),
+	allowManagedHooksOnly: Type.Optional(
+		Type.Boolean({ description: "When set in managed settings, allow only managed hooks to execute." }),
+	),
+	httpHookAllowedEnvVars: Type.Optional(
+		Type.Array(Type.String(), { description: "Environment variable allowlist for HTTP hook header expansion." }),
+	),
+	disableBypassPermissionsMode: Type.Optional(
+		Type.Literal("disable", { description: "Disable bypass permissions mode globally." }),
+	),
+	fileCheckpointingEnabled: Type.Optional(
+		Type.Boolean({ description: "Enable shadow git file checkpointing for /rewind (default: true)." }),
 	),
 	statusLine: Type.Optional(StatusLineSettingsSchema),
 	env: Type.Optional(

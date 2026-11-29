@@ -60,6 +60,7 @@ import {
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
+import { stripInvisibleChars } from "../utils/sanitize-invisible.ts";
 import { sleep } from "../utils/sleep.ts";
 import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
@@ -154,7 +155,7 @@ import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts"
 import { withTimeoutHint } from "./tools/bash-timeout.ts";
 import { createAllToolDefinitions } from "./tools/index.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
-import { addUsageToTotals, combineUsage, createUsageTotals } from "./usage-totals.ts";
+import { combineUsage, getTotalSessionUsage } from "./usage-totals.ts";
 import {
 	findLatestResponse,
 	getBranchSelection,
@@ -332,6 +333,10 @@ export interface AgentSessionConfig {
 	extensionRunnerRef?: { current?: ExtensionRunner };
 	/** Session start event metadata emitted when extensions bind to this runtime. */
 	sessionStartEvent?: SessionStartEvent;
+	/** Maximum cumulative session spend in USD before aborting further turns. */
+	maxBudgetUsd?: number;
+	/** Maximum number of assistant turns per prompt run. */
+	maxTurns?: number;
 }
 
 export interface ExtensionBindings {
@@ -539,6 +544,12 @@ export class AgentSession {
 	private _baseSystemPromptOptions!: NormalizedBuildSystemPromptOptions;
 	/** Prompt options after before_agent_start mutations for the active run. */
 	private _runSystemPromptOptions?: NormalizedBuildSystemPromptOptions;
+	private _maxBudgetUsd?: number;
+	private _maxTurns?: number;
+	private _runTurnsExecuted = 0;
+	private _runLimitExceeded?: string;
+	private _previousMaxBudgetEnv?: string;
+	private _managedMaxBudgetEnv = false;
 
 	constructor(config: AgentSessionConfig) {
 		this.agent = config.agent;
@@ -565,6 +576,13 @@ export class AgentSession {
 		this._excludedTools = config.excludedToolNames ? createToolNameMatcher(config.excludedToolNames) : undefined;
 		this._baseToolsOverride = config.baseToolsOverride;
 		this._sessionStartEvent = config.sessionStartEvent ?? { type: "session_start", reason: "startup" };
+		this._maxBudgetUsd = config.maxBudgetUsd;
+		this._maxTurns = config.maxTurns;
+		if (this._maxBudgetUsd !== undefined) {
+			this._previousMaxBudgetEnv = process.env.NYCODE_MAX_BUDGET_USD;
+			this._managedMaxBudgetEnv = true;
+			this._syncRemainingBudgetEnv();
+		}
 
 		// Always subscribe to agent events for internal handling
 		// (session persistence, extensions, auto-compaction, retry logic)
@@ -745,6 +763,11 @@ export class AgentSession {
 		{ toolCall, args }: BeforeToolCallContext,
 		parentToolCallId?: string,
 	): Promise<BeforeToolCallResult | undefined> {
+		const budgetError = this._checkBudgetLimit();
+		if (budgetError) {
+			this._runLimitExceeded = budgetError;
+			return { block: true, reason: budgetError };
+		}
 		const runner = this._extensionRunner;
 		// nycode: K11 native permission engine (permissions.engine) decides the call before the extension handlers
 		const gated = await gateToolCall(toolCall.name, args, { runner });
@@ -975,13 +998,45 @@ export class AgentSession {
 		return boundary.continue;
 	}
 
+	private _syncRemainingBudgetEnv(): void {
+		if (this._maxBudgetUsd === undefined) return;
+		const spent = getTotalSessionUsage(this.sessionManager.getEntries()).cost;
+		process.env.NYCODE_MAX_BUDGET_USD = String(Math.max(0, this._maxBudgetUsd - spent));
+	}
+
+	private _checkBudgetLimit(): string | undefined {
+		if (this._maxBudgetUsd === undefined) return undefined;
+		const spent = getTotalSessionUsage(this.sessionManager.getEntries()).cost;
+		process.env.NYCODE_MAX_BUDGET_USD = String(Math.max(0, this._maxBudgetUsd - spent));
+		if (spent >= this._maxBudgetUsd) {
+			return `Budget limit reached: $${spent.toFixed(4)} / $${this._maxBudgetUsd.toFixed(4)}`;
+		}
+		return undefined;
+	}
+
 	private _installAgentBoundaryHooks(): void {
 		const previousFinishTurn = this.agent.finishTurn;
 		this.agent.finishTurn = async (turn, signal) => {
 			this._boundaryDispatchedMessages.add(turn.message);
+			this._runTurnsExecuted++;
+			const budgetError = this._checkBudgetLimit();
+			if (budgetError) {
+				this._runLimitExceeded = budgetError;
+				await this._dispatchTurnEndBoundary(turn.message, turn.toolResults);
+				return { action: "end" };
+			}
 			const extensionContinue = await this._dispatchTurnEndBoundary(turn.message, turn.toolResults);
 			const previousDecision = await previousFinishTurn?.(turn, signal);
 			if (previousDecision?.action === "end") return previousDecision;
+			const wantsContinue =
+				turn.toolResults.length > 0 ||
+				extensionContinue ||
+				previousDecision?.action === "continue" ||
+				this.agent.hasQueuedMessages();
+			if (this._maxTurns !== undefined && this._runTurnsExecuted >= this._maxTurns && wantsContinue) {
+				this._runLimitExceeded = `Maximum turns reached (${this._maxTurns})`;
+				return { action: "end" };
+			}
 			if (extensionContinue || previousDecision?.action === "continue") return { action: "continue" };
 			return undefined;
 		};
@@ -1541,6 +1596,14 @@ export class AgentSession {
 			this._cacheWarmer.onWarmed = undefined;
 			this._cacheWarmer.cancel();
 		}
+		if (this._managedMaxBudgetEnv) {
+			if (this._previousMaxBudgetEnv === undefined) {
+				delete process.env.NYCODE_MAX_BUDGET_USD;
+			} else {
+				process.env.NYCODE_MAX_BUDGET_USD = this._previousMaxBudgetEnv;
+			}
+			this._managedMaxBudgetEnv = false;
+		}
 		cleanupSessionResources(this.sessionId);
 	}
 
@@ -1999,8 +2062,14 @@ export class AgentSession {
 	 * @param onStarted Called once the run's messages are prepared, before the first request.
 	 */
 	private async _startRun(trigger: BeforeAgentStartTrigger, onStarted?: () => void): Promise<void> {
+		const initialBudgetError = this._checkBudgetLimit();
+		if (initialBudgetError) {
+			throw new Error(initialBudgetError);
+		}
 		this._isAgentRunActive = true;
 		this._agentRunAbortRequested = false;
+		this._runTurnsExecuted = 0;
+		this._runLimitExceeded = undefined;
 		let messages: AgentMessage[];
 		try {
 			messages = await this._prepareRun(trigger);
@@ -2025,14 +2094,15 @@ export class AgentSession {
 		this._pendingToolNames.clear();
 		try {
 			await this.agent.prompt(messages);
-			while (!this._agentRunAbortRequested) {
+			while (!this._agentRunAbortRequested && !this._runLimitExceeded) {
 				if (await this._handlePostAgentRun()) {
-					if (this._agentRunAbortRequested) break;
+					if (this._agentRunAbortRequested || this._runLimitExceeded) break;
 					await this.agent.continue();
 					continue;
 				}
-				if (this._agentRunAbortRequested || !(await this._runBeforeSettleBoundary())) break;
-				if (this._agentRunAbortRequested) break;
+				if (this._agentRunAbortRequested || this._runLimitExceeded || !(await this._runBeforeSettleBoundary()))
+					break;
+				if (this._agentRunAbortRequested || this._runLimitExceeded) break;
 				await this.agent.continue();
 			}
 		} finally {
@@ -2042,6 +2112,11 @@ export class AgentSession {
 			this._flushPendingBashMessages();
 			this._flushPendingCustomMessages();
 			await this._emitAgentSettled();
+		}
+		if (this._runLimitExceeded) {
+			const limitError = this._runLimitExceeded;
+			this._runLimitExceeded = undefined;
+			throw new Error(limitError);
 		}
 	}
 
@@ -2258,12 +2333,13 @@ export class AgentSession {
 	 * Returns the run trigger, or undefined when the prompt was handled or queued.
 	 */
 	private async _preparePrompt(text: string, options?: PromptOptions): Promise<BeforeAgentStartTrigger | undefined> {
+		const sanitizedText = stripInvisibleChars(text);
 		const expandPromptTemplates = options?.expandPromptTemplates ?? true;
 		const preflightResult = options?.preflightResult;
 
 		// Emit input event for extension interception (before skill/template expansion)
 		const processedInput = await this._runInputHandlers(
-			text,
+			sanitizedText,
 			options?.images,
 			options?.source ?? "interactive",
 			this.isStreaming ? options?.streamingBehavior : undefined,
@@ -3624,6 +3700,11 @@ export class AgentSession {
 						this._emit({ type: "entry_appended", entry });
 					}
 				},
+				appendUsage: (kind, provider, model, usage, note) => {
+					const entry = this.sessionManager.appendUsage(kind, provider, model, usage, note);
+					this._emit({ type: "entry_appended", entry });
+					this._syncRemainingBudgetEnv();
+				},
 				setSessionName: (name) => {
 					this.setSessionName(name);
 				},
@@ -4413,14 +4494,10 @@ export class AgentSession {
 		let toolResults = 0;
 		let totalMessages = 0;
 		let toolCalls = 0;
-		const usageTotals = createUsageTotals();
+		const entries = this.sessionManager.getEntries();
+		const usageTotals = getTotalSessionUsage(entries);
 
-		for (const entry of this.sessionManager.getEntries()) {
-			if (entry.type === "usage") {
-				addUsageToTotals(usageTotals, entry.usage);
-			} else if ((entry.type === "branch_summary" || entry.type === "compaction") && entry.usage) {
-				addUsageToTotals(usageTotals, entry.usage);
-			}
+		for (const entry of entries) {
 			if (entry.type !== "message") continue;
 			totalMessages++;
 			const message = entry.message;
@@ -4428,16 +4505,12 @@ export class AgentSession {
 				userMessages++;
 			} else if (message.role === "toolResult") {
 				toolResults++;
-				if (message.usage) {
-					addUsageToTotals(usageTotals, message.usage);
-				}
 			} else if (message.role === "assistant") {
 				assistantMessages++;
 				const assistantMsg = message as AssistantMessage;
 				if (Array.isArray(assistantMsg.content)) {
 					toolCalls += assistantMsg.content.filter((c) => c.type === "toolCall").length;
 				}
-				addUsageToTotals(usageTotals, assistantMsg.usage);
 			}
 		}
 

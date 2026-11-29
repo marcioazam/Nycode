@@ -233,6 +233,29 @@ export function readAllowedHttpHookUrls(
 	return found;
 }
 
+/** Claude's `httpHookAllowedEnvVars` setting: global/managed allowlist intersected with
+ * each HTTP hook's `allowedEnvVars`. When managed sets an array, lower scopes may only
+ * narrow it and never expand it. Undefined means no global restriction. */
+export function readHttpHookAllowedEnvVars(
+	files: string[],
+	managed: Record<string, unknown> = readManagedSettings(),
+): string[] | undefined {
+	const toStrings = (value: unknown): string[] | undefined =>
+		Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : undefined;
+	const managedList = toStrings(managed.httpHookAllowedEnvVars);
+	let effective: Set<string> | undefined = managedList ? new Set(managedList) : undefined;
+	for (const settings of readSettingsChain(files)) {
+		const next = toStrings(settings.httpHookAllowedEnvVars);
+		if (next === undefined) continue;
+		if (effective === undefined) effective = new Set(next);
+		else {
+			const nextSet = new Set(next);
+			effective = new Set([...effective].filter((name) => nextSet.has(name)));
+		}
+	}
+	return effective === undefined ? undefined : [...effective];
+}
+
 /** Whether an http hook may target `url`. `*` in an allowlist entry matches any run
  * of characters; everything else is literal and the whole URL must match. An
  * undefined allowlist means the setting is absent, so there are no restrictions. */

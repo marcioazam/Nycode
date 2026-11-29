@@ -93,6 +93,7 @@ export default function (nycode: ExtensionAPI): void {
 						)
 						.then((r) => {
 							if (loader.signal.aborted) return;
+							if (r.usage) nycode.appendUsage?.("btw", model.provider, model.id, r.usage);
 							if (r.stopReason === "error") throw new Error(r.errorMessage ?? "erro do modelo");
 							done(
 								r.content

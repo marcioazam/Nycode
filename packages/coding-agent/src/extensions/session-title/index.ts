@@ -137,7 +137,7 @@ export default function sessionTitleExtension(nycode: ExtensionAPI) {
 		const startedGeneration = generation;
 		let title: string;
 		try {
-			const { text } = await completeText(
+			const { text, usage } = await completeText(
 				model,
 				`First user message of a new coding session:\n\n${prompt.slice(0, MAX_PROMPT_CHARS)}`,
 				{
@@ -146,6 +146,7 @@ export default function sessionTitleExtension(nycode: ExtensionAPI) {
 					registry: ctx.modelRegistry,
 				},
 			);
+			if (usage) nycode.appendUsage?.("session-title", model.provider, model.id, usage);
 			title = cleanTitle(text);
 		} catch {
 			return; // no model, provider error: leave the session untitled (best-effort)

@@ -1,6 +1,7 @@
 import { constants } from "fs";
 import { access as fsAccess, readFile as fsReadFile, writeFile as fsWriteFile } from "fs/promises";
 import { type Static, Type } from "typebox";
+import { assertSafeLocalFilePath } from "../../utils/safe-file-io.ts";
 import { splitBom } from "../../utils/text.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import {
@@ -139,6 +140,7 @@ export function createEditToolDefinition(
 	cwd: string,
 	options?: EditToolOptions,
 ): ToolDefinition<typeof editSchema, EditToolDetails | undefined, EditRenderState> {
+	const useLocalGuards = options?.operations === undefined;
 	const ops = options?.operations ?? defaultEditOperations;
 	return {
 		name: "edit",
@@ -165,6 +167,7 @@ export function createEditToolDefinition(
 				};
 
 				throwIfAborted();
+				if (useLocalGuards) assertSafeLocalFilePath(absolutePath, "write");
 
 				// Check if file exists.
 				try {

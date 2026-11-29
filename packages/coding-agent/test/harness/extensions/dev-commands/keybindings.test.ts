@@ -35,6 +35,43 @@ test("validateKeybindings: válido, JSON inválido, não-objeto, valor inválido
 	assert.match(mod.validateKeybindings('{"foo":"a"}').warnings[0], /Id desconhecido: "foo"/);
 });
 
+test("validateKeybindings: aceita $schema texto e formatos raiz ou { bindings }; rejeita $schema não-texto", () => {
+	assert.deepEqual(
+		mod.validateKeybindings('{"$schema":"https://example.com/keybindings.schema.json","app.exit":"ctrl+q"}'),
+		{ errors: [], warnings: [] },
+	);
+	assert.match(mod.validateKeybindings('{"$schema":123,"app.exit":"ctrl+q"}').errors[0], /\$schema/);
+	assert.deepEqual(
+		mod.validateKeybindings('{"$schema":"https://example.com/kb.json","bindings":{"app.exit":["ctrl+q"]}}'),
+		{ errors: [], warnings: [] },
+	);
+	assert.match(
+		mod.validateKeybindings('{"bindings":{"unknownKey":"ctrl+q"}}').warnings[0],
+		/Id desconhecido: "unknownKey"/,
+	);
+	assert.deepEqual(
+		mod.validateKeybindings(
+			'{"$schema":"https://example.com/kb.json","bindings":[{"context":"Global","bindings":{"ctrl+q":"app:exit","ctrl+c":null}}]}',
+		),
+		{ errors: [], warnings: [] },
+	);
+	assert.match(mod.validateKeybindings('{"bindings":42}').errors[0], /bindings/);
+});
+
+test("editKeybindings preserva formato { bindings } com $schema sem warnings", async () => {
+	const p = file();
+	const initial =
+		'{\n  "$schema": "https://example.com/kb.json",\n  "bindings": {\n    "app.exit": "ctrl+q"\n  }\n}\n';
+	writeFileSync(p, initial);
+	const updated =
+		'{\n  "$schema": "https://example.com/kb.json",\n  "bindings": {\n    "app.exit": "ctrl+d"\n  }\n}\n';
+	const s = setup(updated);
+	await mod.editKeybindings(s.ctx as never, p);
+	assert.equal(s.calls[0], initial);
+	assert.equal(readFileSync(p, "utf8"), updated);
+	assert.equal(s.notes[0][1], "info");
+});
+
 test("sem UI: avisa o caminho", async () => {
 	const s = setup(undefined, false);
 	await mod.editKeybindings(s.ctx as never, "/x/k.json");

@@ -5,6 +5,7 @@
  * createAgentSession() options. The SDK does the heavy lifting.
  */
 
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@nycode/ai";
 import { setCapabilityOverrides } from "@nycode/tui";
@@ -31,6 +32,7 @@ import { runAuthLogout } from "./cli/auth-logout.ts";
 import { createProcessLoginTerminal } from "./cli/auth-terminal.ts";
 import { resolveCredentialForPrint } from "./cli/credential-print.ts";
 import { processFileArguments } from "./cli/file-processor.ts";
+import { handleGovernanceCommand } from "./cli/governance-commands.ts";
 import { buildInitialMessage } from "./cli/initial-message.ts";
 import { listModels } from "./cli/list-models.ts";
 import { createProjectTrustContext } from "./cli/project-trust.ts";
@@ -44,7 +46,7 @@ import {
 	createAgentSessionServices,
 } from "./core/agent-session-services.ts";
 import { formatNoModelsAvailableMessage } from "./core/auth-guidance.ts";
-import { AuthStorage, ReadOnlyAuthStorage } from "./core/auth-storage.ts";
+import { AuthStorage, InMemoryAuthStorageBackend, ReadOnlyAuthStorage } from "./core/auth-storage.ts";
 import { exportFromFile } from "./core/export-html/index.ts";
 import type { InlineExtension } from "./core/extensions/types.ts";
 import { applyHttpProxySettings, configureHttpDispatcher } from "./core/http-dispatcher.ts";
@@ -53,7 +55,8 @@ import { resolveCliModel, resolveModelScopeWithDiagnostics, type ScopedModel } f
 import { ModelRuntime } from "./core/model-runtime.ts";
 import { restoreStdout, takeOverStdout } from "./core/output-guard.ts";
 import type { ProgressEvent } from "./core/package-manager.ts";
-import { setBypassState } from "./core/permissions/bypass-state.ts";
+import { setBypassDisabledByCli, setBypassState } from "./core/permissions/bypass-state.ts";
+import { setPermissionPromptsEnabled } from "./core/permissions/gate.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
 import type { CreateAgentSessionOptions } from "./core/sdk.ts";
 import {
@@ -75,6 +78,7 @@ import { InteractiveMode, runPrintMode, runRpcMode } from "./modes/index.ts";
 import { initTheme, setThemeJsonValidator, stopThemeWatcher } from "./modes/interactive/theme/theme.ts";
 import { validateThemeJson } from "./modes/interactive/theme/theme-schema.ts";
 import { cleanupManagedInstall, handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
+import { isBareMode } from "./utils/bare-mode.ts";
 import { isLocalPath, normalizePath, resolvePath } from "./utils/paths.ts";
 import { cleanupWindowsSelfUpdateQuarantine } from "./utils/windows-self-update.ts";
 
@@ -403,6 +407,7 @@ export async function createSessionManager(
 	cwd: string,
 	sessionDir: string | undefined,
 	settingsManager: SettingsManager,
+	appMode: AppMode = "interactive",
 ): Promise<SessionManager> {
 	if (parsed.noSession || parsed.help || parsed.listModels !== undefined) {
 		return SessionManager.inMemory(cwd, parsed.sessionId !== undefined ? { id: parsed.sessionId } : undefined);
@@ -440,10 +445,18 @@ export async function createSessionManager(
 				return openSessionOrExit(resolved.path, sessionDir);
 
 			case "global": {
-				console.log(chalk.yellow(`Session found in different project: ${resolved.cwd}`));
+				if (appMode !== "interactive") {
+					console.error(
+						chalk.red(
+							`Session '${parsed.session}' belongs to a different project (${resolved.cwd}). Pass --fork ${parsed.session} to fork it into the current directory in non-interactive mode.`,
+						),
+					);
+					process.exit(1);
+				}
+				console.error(chalk.yellow(`Session found in different project: ${resolved.cwd}`));
 				const shouldFork = await promptConfirm("Fork this session into current directory?");
 				if (!shouldFork) {
-					console.log(chalk.dim("Aborted."));
+					console.error(chalk.dim("Aborted."));
 					process.exit(0);
 				}
 				return forkSessionOrExit(resolved.path, cwd, sessionDir);
@@ -456,6 +469,14 @@ export async function createSessionManager(
 	}
 
 	if (parsed.resume) {
+		if (appMode !== "interactive") {
+			console.error(
+				chalk.red(
+					"Error: --resume requires an interactive terminal. Use --session <id> or --continue in non-interactive mode.",
+				),
+			);
+			process.exit(1);
+		}
 		try {
 			const selectedPath = await selectSession(
 				(onProgress, signal) => SessionManager.list(cwd, sessionDir, onProgress, signal),
@@ -592,6 +613,30 @@ function buildSessionOptions(
 	if (parsed.excludeTools) {
 		options.excludeTools = [...parsed.excludeTools];
 	}
+	if (parsed.restricted && !parsed.tools) {
+		const restrictedExcluded = [
+			"bash",
+			"powershell",
+			"run",
+			"task_stop",
+			"monitor",
+			"codemode",
+			"web_fetch",
+			"web_search",
+		];
+		options.excludeTools = [...new Set([...(options.excludeTools ?? []), ...restrictedExcluded])];
+	}
+	if (parsed.maxBudgetUsd !== undefined) {
+		options.maxBudgetUsd = parsed.maxBudgetUsd;
+	} else if (process.env.NYCODE_MAX_BUDGET_USD !== undefined) {
+		const envBudget = Number(process.env.NYCODE_MAX_BUDGET_USD);
+		if (Number.isFinite(envBudget) && envBudget >= 0) {
+			options.maxBudgetUsd = envBudget;
+		}
+	}
+	if (parsed.maxTurns !== undefined) {
+		options.maxTurns = parsed.maxTurns;
+	}
 
 	return { options, cliThinkingFromModel, diagnostics };
 }
@@ -666,6 +711,10 @@ export async function main(args: string[], options?: MainOptions) {
 		return;
 	}
 
+	if (await handleGovernanceCommand(args, { cwd, agentDir })) {
+		return;
+	}
+
 	const parsed = parseArgs(args);
 	if (parsed.diagnostics.length > 0) {
 		for (const d of parsed.diagnostics) {
@@ -698,6 +747,26 @@ export async function main(args: string[], options?: MainOptions) {
 	}
 
 	let appMode = resolveAppMode(parsed, process.stdin.isTTY, process.stdout.isTTY);
+	const bareMode = parsed.bare === true || isBareMode();
+	if (parsed.bare) {
+		process.env.NYCODE_BARE = "1";
+	}
+	if (parsed.restricted) {
+		setBypassDisabledByCli(true);
+		parsed.bypassPermissions = false;
+		parsed.projectTrustOverride = false;
+	}
+	if (parsed.safeMode) {
+		parsed.bypassPermissions = false;
+		parsed.projectTrustOverride = false;
+	}
+	if (parsed.permissionPrompts !== undefined) {
+		setPermissionPromptsEnabled(parsed.permissionPrompts);
+	} else if (parsed.safeMode && appMode !== "interactive") {
+		setPermissionPromptsEnabled(false);
+	} else {
+		setPermissionPromptsEnabled(true);
+	}
 	const shouldTakeOverStdout = appMode !== "interactive" && !isPlainRuntimeMetadataCommand(parsed);
 	if (shouldTakeOverStdout) {
 		takeOverStdout();
@@ -741,7 +810,7 @@ export async function main(args: string[], options?: MainOptions) {
 		(parsed.sessionDir ? normalizePath(parsed.sessionDir) : undefined) ??
 		(envSessionDir ? expandTildePath(envSessionDir) : undefined) ??
 		startupSettingsManager.getSessionDir();
-	let sessionManager = await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager);
+	let sessionManager = await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager, appMode);
 	const missingSessionCwdIssue = getMissingSessionCwdIssue(sessionManager, cwd);
 	if (missingSessionCwdIssue) {
 		if (appMode === "interactive") {
@@ -817,10 +886,18 @@ export async function main(args: string[], options?: MainOptions) {
 			? false
 			: (cachedProjectTrust ?? parsed.projectTrustOverride ?? trustStore.get(cwd) ?? !hasTrustRequiringResources);
 		const runtimeSettingsManager = SettingsManager.create(cwd, agentDir, { projectTrusted });
+		const bareModelRuntime = bareMode
+			? await ModelRuntime.create({
+					credentials: AuthStorage.fromStorage(new InMemoryAuthStorageBackend()),
+					modelsPath: join(agentDir, "models.json"),
+					signal: AbortSignal.timeout(15_000),
+				})
+			: undefined;
 		const services = await createAgentSessionServices({
 			cwd,
 			agentDir,
 			settingsManager: runtimeSettingsManager,
+			...(bareModelRuntime ? { modelRuntime: bareModelRuntime } : {}),
 			modelRuntimeSignal: AbortSignal.timeout(15_000),
 			extensionFlagValues: parsed.unknownFlags,
 			resourceLoaderReloadOptions: shouldResolveProjectTrust
@@ -856,10 +933,10 @@ export async function main(args: string[], options?: MainOptions) {
 				additionalThemePaths: resolvedThemePaths,
 				noExtensions: parsed.noExtensions,
 				disabledBuiltinExtensions: parsed.noMcp ? ["mcp"] : undefined,
-				noSkills: parsed.noSkills,
-				noPromptTemplates: parsed.noPromptTemplates,
-				noThemes: parsed.noThemes,
-				noContextFiles: parsed.noContextFiles,
+				noSkills: parsed.noSkills || bareMode,
+				noPromptTemplates: parsed.noPromptTemplates || bareMode,
+				noThemes: parsed.noThemes || bareMode,
+				noContextFiles: parsed.noContextFiles || bareMode,
 				systemPrompt: parsed.systemPrompt,
 				appendSystemPrompt: parsed.appendSystemPrompt,
 				extensionFactories,
@@ -925,6 +1002,8 @@ export async function main(args: string[], options?: MainOptions) {
 			excludeTools: sessionOptions.excludeTools,
 			noTools: sessionOptions.noTools,
 			customTools: sessionOptions.customTools,
+			maxBudgetUsd: sessionOptions.maxBudgetUsd,
+			maxTurns: sessionOptions.maxTurns,
 		});
 		const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
 		if (created.session.model && cliThinkingOverride) {

@@ -339,6 +339,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 					})),
 					args: undefined,
 				};
+		if (usage) nycode.appendUsage?.("goal", model.provider, model.id, usage);
 		active.evaluatorTokens += usageTokens(usage as TokenUsage | undefined);
 		const verdict = verdictFromArgs(args) ?? parseVerdict(text);
 		if (verdict) return verdict;

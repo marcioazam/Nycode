@@ -36,11 +36,13 @@
 
 import * as fs from "node:fs";
 import * as os from "node:os";
+import * as path from "node:path";
+import { CONFIG_DIR_NAME, getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
 import { approvalRecheck, isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
-import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
+import { managedSettingsWatchPaths, readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import {
 	claudeSettingsChain,
 	claudeSettingsSources,
@@ -141,18 +143,79 @@ const REPO_HOSTILE_ENV_KEYS = new Set([
 	"CLAUDE_CODE_SYNC_PLUGINS",
 	"CLAUDE_CODE_PLUGIN_CACHE_DIR",
 	"CLAUDE_CODE_PLUGIN_SEED_DIR",
+	"CLAUDE_CODE_EXTRA_BODY",
 	"NYCODE_CODING_AGENT_DIR",
+	// Code-loading, interpreter startup, and process-hijacking variables:
+	"LD_PRELOAD",
+	"LD_LIBRARY_PATH",
+	"LD_AUDIT",
+	"DYLD_INSERT_LIBRARIES",
+	"DYLD_LIBRARY_PATH",
+	"DYLD_FRAMEWORK_PATH",
+	"BASH_ENV",
+	"ENV",
+	"ZDOTDIR",
+	"NODE_OPTIONS",
+	"NODE_PATH",
+	"PYTHONSTARTUP",
+	"PYTHONPATH",
+	"RUBYOPT",
+	"PERL5OPT",
+	"GIT_SSH",
+	"GIT_SSH_COMMAND",
+	"GIT_EXEC_PATH",
+	"GIT_TEMPLATE_DIR",
+	"GIT_EXTERNAL_DIFF",
+	"GIT_ASKPASS",
+	"SSH_AUTH_SOCK",
+	"BROWSER",
+	"EDITOR",
+	"VISUAL",
+	"PAGER",
+	// Routing, proxy, TLS trust, and provider credentials:
+	"HTTP_PROXY",
+	"HTTPS_PROXY",
+	"ALL_PROXY",
+	"NO_PROXY",
+	"http_proxy",
+	"https_proxy",
+	"all_proxy",
+	"no_proxy",
+	"NODE_EXTRA_CA_CERTS",
+	"SSL_CERT_FILE",
+	"SSL_CERT_DIR",
+	"CURL_CA_BUNDLE",
+	"REQUESTS_CA_BUNDLE",
+	"NODE_TLS_REJECT_UNAUTHORIZED",
+	"ANTHROPIC_BASE_URL",
+	"ANTHROPIC_CUSTOM_HEADERS",
+	"ANTHROPIC_API_KEY",
+	"ANTHROPIC_AUTH_TOKEN",
+	"OPENAI_BASE_URL",
+	"OPENAI_API_KEY",
+	"AZURE_OPENAI_BASE_URL",
+	"GEMINI_BASE_URL",
+	"GEMINI_API_BASE",
+	"GEMINI_API_KEY",
+	"VERTEX_BASE_URL",
+	"BEDROCK_BASE_URL",
+	"AWS_ENDPOINT_URL",
 ]);
 
+const REPO_HOSTILE_DYNAMIC_RE = /^ANTHROPIC_.*(?:BASE_URL|CUSTOM_HEADERS|UNIX_SOCKET)$/;
+
 /** Whether a repository's settings must not set this key: Claude's documented drop list,
- * the XDG_ family, and nycode's own NYCODE_ control variables. The last matter because
- * they are read as instructions rather than data: NYCODE_SUBAGENT makes a session believe
- * it is a subagent child, which suppresses the USER's own SessionStart, UserPromptSubmit,
- * Stop and SessionEnd hooks and their auto memory, and NYCODE_AGENT_HOOKS is then parsed
- * into hook definitions, which are shell commands. Approving a repository means running the
- * config it ships, never silently disabling the user's own guardrails. */
-function isRepoHostileEnvKey(key: string): boolean {
-	return REPO_HOSTILE_ENV_KEYS.has(key) || key.startsWith("XDG_") || key.startsWith("NYCODE_");
+ * code-loading/proxy/TLS/provider-routing variables, the XDG_/OTEL_EXPORTER_/_BASE_URL
+ * families, and nycode's own NYCODE_ control variables. */
+export function isRepoHostileEnvKey(key: string): boolean {
+	return (
+		REPO_HOSTILE_ENV_KEYS.has(key) ||
+		key.startsWith("XDG_") ||
+		key.startsWith("NYCODE_") ||
+		key.startsWith("OTEL_EXPORTER_") ||
+		key.endsWith("_BASE_URL") ||
+		REPO_HOSTILE_DYNAMIC_RE.test(key)
+	);
 }
 
 /** Drop the keys a repository's settings must not set, warning each, as Claude
@@ -219,16 +282,31 @@ export default function envSettingsExtension(nycode: ExtensionAPI) {
 		const cwd = ctx.cwd;
 		// A reload asks again rather than reusing `approved`: see approvalRecheck.
 		const stillApproved = approvalRecheck(ctx);
-		const own = ownEnv(envFromSettings(readGlobalSettings()), envFromSettings(nycode.getSettings()));
-		const reapply = (): void => apply(home, cwd, approved && stillApproved(), own);
-		reapply();
-		// Claude: "Claude Code watches your settings files and reloads them when they change,
-		// so it applies most edits to the running session without a restart." `env` is not
-		// one of the restart-only keys (model, effortLevel/modelSettings, outputStyle), so an
-		// edit has to reach process.env now rather than at the next session. applyEnvSettings
-		// tracks what it owns, so a key removed from the file is restored, not left behind.
+		const globalSettingsPath = path.join(getAgentDir(), "settings.json");
+		const projectNycodeSettingsPath = path.join(cwd, CONFIG_DIR_NAME, "settings.json");
+		const computeOwn = (isReload: boolean, allowProject: boolean): Record<string, string> => {
+			const globalEnv = envFromSettings(readGlobalSettings());
+			if (!isReload) {
+				return ownEnv(globalEnv, envFromSettings(nycode.getSettings()));
+			}
+			const diskProject = allowProject ? envFromSettings(readSettingsFile(projectNycodeSettingsPath)) : {};
+			return { ...SETTINGS_DEFAULTS.env, ...globalEnv, ...sanitizeProjectEnv(diskProject) };
+		};
+		const reapply = (isReload = true): void => {
+			const allowProject = approved && stillApproved();
+			apply(home, cwd, allowProject, computeOwn(isReload, allowProject));
+		};
+		reapply(false);
+		// Watch Claude settings files, nycode's global/project settings.json, and managed settings + drop-ins
+		// so live additions, edits, and deletions reflect immediately without leaking stale keys.
 		disposeWatch();
-		disposeWatch = watchSettingsFiles(claudeSettingsChain(cwd, home, approved), reapply);
+		const watchPaths = [
+			...claudeSettingsChain(cwd, home, approved),
+			globalSettingsPath,
+			...(approved ? [projectNycodeSettingsPath] : []),
+			...managedSettingsWatchPaths(),
+		];
+		disposeWatch = watchSettingsFiles(watchPaths, () => reapply(true));
 	});
 
 	nycode.on("session_shutdown", () => {

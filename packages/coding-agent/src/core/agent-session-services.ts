@@ -62,6 +62,8 @@ export interface CreateAgentSessionFromServicesOptions {
 	excludeTools?: CreateAgentSessionOptions["excludeTools"];
 	noTools?: CreateAgentSessionOptions["noTools"];
 	customTools?: ToolDefinition[];
+	maxBudgetUsd?: number;
+	maxTurns?: number;
 }
 
 /**
@@ -229,5 +231,7 @@ export async function createAgentSessionFromServices(
 		noTools: options.noTools,
 		customTools: options.customTools,
 		sessionStartEvent: options.sessionStartEvent,
+		maxBudgetUsd: options.maxBudgetUsd,
+		maxTurns: options.maxTurns,
 	});
 }

@@ -103,6 +103,10 @@ export interface CreateAgentSessionOptions {
 	settingsManager?: SettingsManager;
 	/** Session start event metadata for extension runtime startup. */
 	sessionStartEvent?: SessionStartEvent;
+	/** Maximum cumulative session spend in USD before aborting further turns. */
+	maxBudgetUsd?: number;
+	/** Maximum number of assistant turns per prompt run. */
+	maxTurns?: number;
 }
 
 /** Result from createAgentSession */
@@ -484,6 +488,8 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		excludedToolNames,
 		extensionRunnerRef,
 		sessionStartEvent: options.sessionStartEvent,
+		maxBudgetUsd: options.maxBudgetUsd,
+		maxTurns: options.maxTurns,
 	});
 
 	const extensionsResult = resourceLoader.getExtensions();

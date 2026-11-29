@@ -5,12 +5,39 @@
  */
 
 import type { ToolCallEventResult } from "../../core/extensions/types.ts";
+import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import type { PathAnchors } from "../_shared/rules/path-rules.ts";
 import { errorMessage, isRecord } from "../_shared/util/values.ts";
 import { claudePreCall, nycodeToolInput } from "./claude-tools.ts";
 import type { HookCommand, HooksConfig } from "./config.ts";
 import { allCommands, matchingCommands, passesIfFilter } from "./matcher.ts";
-import { type HookRunner, type HookRunResult, timeoutMs } from "./runners.ts";
+import {
+	HOOK_FEEDBACK_MAX_CHARS,
+	type HookRunner,
+	type HookRunResult,
+	MAX_HOOK_CONTEXT_CHARS,
+	timeoutMs,
+} from "./runners.ts";
+
+/** Truncate oversized hook feedback keeping head + tail around a clear marker. */
+export function truncateHookText(text: string, maxChars: number = HOOK_FEEDBACK_MAX_CHARS): string {
+	if (text.length <= maxChars) return text;
+	const half = Math.floor(maxChars / 2);
+	const dropped = text.length - maxChars;
+	return `${text.slice(0, half)}\n… [truncated ${dropped} chars] …\n${text.slice(text.length - (maxChars - half))}`;
+}
+
+/** Escape `<system-reminder>` tags / invisible Unicode and cap hook feedback/error text. */
+export function sanitizeHookFeedback(text: string, maxChars: number = HOOK_FEEDBACK_MAX_CHARS): string {
+	return truncateHookText(escapeSystemReminderTags(text), maxChars);
+}
+
+/** Escape `<system-reminder>` tags / invisible Unicode and cap hook `additionalContext`. */
+export function sanitizeHookContext(text: string, maxChars: number = MAX_HOOK_CONTEXT_CHARS): string {
+	const clean = escapeSystemReminderTags(text);
+	if (clean.length <= maxChars) return clean;
+	return `${clean.slice(0, maxChars)}\n[... hook output truncated at ${maxChars} chars]`;
+}
 
 export interface HookDecision {
 	block: boolean;
@@ -146,16 +173,20 @@ export function interpretHookResult(code: number, stdout: string, stderr: string
 	// Claude: on exit 2 the blocking message is the JSON blocking decision's reason
 	// when it makes one, and the stderr text otherwise.
 	// Claude reads the JSON on every exit code, so a continue false still stops the run.
-	const decision: HookDecision =
+	const rawDecision: HookDecision =
 		code === 2
 			? { block: true, reason: jsonBlockingReason(parsed) ?? (stderr.trim() || "Blocked by hook") }
 			: fieldDecision(parsed);
+	const decision: HookDecision =
+		rawDecision.reason !== undefined
+			? { ...rawDecision, reason: sanitizeHookFeedback(rawDecision.reason) }
+			: rawDecision;
 	// Claude: continue false "stops processing entirely after the hook runs" and "takes
 	// precedence over any event-specific decision fields": measured on 2.1.295, the run
 	// stops whatever those fields say, while they still decide this call. Claude
 	// documents no default stopReason, so a neutral message stands in.
 	if (parsed?.continue === false)
-		return { ...decision, stop: true, stopReason: parsed.stopReason ?? "Stopped by hook" };
+		return { ...decision, stop: true, stopReason: sanitizeHookFeedback(parsed.stopReason ?? "Stopped by hook") };
 	return decision;
 }
 
@@ -263,10 +294,26 @@ function failClosedVerdict(commands: HookCommand[], results: HookRunResult[]): H
 		if (result.spawnFailed)
 			return {
 				block: true,
-				reason: `Hook failed to run: ${commands[i].command}: ${result.stderr.trim() || "unknown error"}`,
+				reason: sanitizeHookFeedback(
+					`Hook failed to run: ${commands[i].command}: ${result.stderr.trim() || "unknown error"}`,
+				),
+			};
+		if (result.flooded)
+			return {
+				block: true,
+				reason: sanitizeHookFeedback(
+					`Hook output flood aborted: ${commands[i].command}: ${result.stderr.trim() || "flood limit exceeded"}`,
+				),
+			};
+		if (result.stdoutTruncated && tryParseJson(result.stdout) === undefined)
+			return {
+				block: true,
+				reason: sanitizeHookFeedback(
+					`Hook output was truncated and could not be parsed as JSON: ${commands[i].command}`,
+				),
 			};
 		const failed = onFailureBlock(commands[i], result);
-		if (failed) return { block: true, reason: failed };
+		if (failed) return { block: true, reason: sanitizeHookFeedback(failed) };
 	}
 	return undefined;
 }
@@ -278,7 +325,7 @@ function preToolContexts(results: HookRunResult[]): string[] {
 		const parsed = tryParseJson(result.stdout);
 		if (parsed?.hookSpecificOutput?.permissionDecision === "defer") return [];
 		const text = parsed?.hookSpecificOutput?.additionalContext;
-		return typeof text === "string" && text.length > 0 ? [text] : [];
+		return typeof text === "string" && text.length > 0 ? [sanitizeHookContext(text)] : [];
 	});
 }
 
@@ -355,7 +402,7 @@ type SystemMessageSink = (message: string) => void;
 export function surfaceSystemMessages(results: HookRunResult[], notify: SystemMessageSink): void {
 	for (const result of results) {
 		const message = tryParseJson(result.stdout)?.systemMessage;
-		if (message) notify(message);
+		if (message) notify(sanitizeHookFeedback(message));
 	}
 }
 
@@ -369,10 +416,14 @@ export interface PromptDecision {
  * hookSpecificOutput.additionalContext, or the raw stdout of a plain exit-0 hook. */
 export function promptContext(stdout: string): string {
 	const parsed = tryParseJson(stdout);
-	if (parsed) return parsed.hookSpecificOutput?.additionalContext ?? "";
+	if (parsed) {
+		const ctx = parsed.hookSpecificOutput?.additionalContext ?? "";
+		return ctx ? sanitizeHookContext(ctx) : "";
+	}
 	// Malformed JSON output is an error, not plain text: no context is added.
 	if (hookJsonError(stdout) !== undefined) return "";
-	return stdout.trim();
+	const trimmed = stdout.trim();
+	return trimmed ? sanitizeHookContext(trimmed) : "";
 }
 
 /** Run UserPromptSubmit hooks, in parallel as Claude does: the first blocking
@@ -401,11 +452,29 @@ export async function runUserPromptSubmit(
 		if (result.spawnFailed)
 			return {
 				block: true,
-				reason: `Hook failed to run: ${commands[i].command}: ${result.stderr.trim() || "unknown error"}`,
+				reason: sanitizeHookFeedback(
+					`Hook failed to run: ${commands[i].command}: ${result.stderr.trim() || "unknown error"}`,
+				),
+				context: "",
+			};
+		if (result.flooded)
+			return {
+				block: true,
+				reason: sanitizeHookFeedback(
+					`Hook output flood aborted: ${commands[i].command}: ${result.stderr.trim() || "flood limit exceeded"}`,
+				),
+				context: "",
+			};
+		if (result.stdoutTruncated && tryParseJson(result.stdout) === undefined)
+			return {
+				block: true,
+				reason: sanitizeHookFeedback(
+					`Hook output was truncated and could not be parsed as JSON: ${commands[i].command}`,
+				),
 				context: "",
 			};
 		const failed = onFailureBlock(commands[i], result);
-		if (failed) return { block: true, reason: failed, context: "" };
+		if (failed) return { block: true, reason: sanitizeHookFeedback(failed), context: "" };
 	}
 	if (onSystemMessage) surfaceSystemMessages(results, onSystemMessage);
 	const contexts: string[] = [];
@@ -429,16 +498,18 @@ export function postToolFeedback(result: HookRunResult, eventName: string, isErr
 	// success, exit-2 / decision:block feed back as a block notice.
 	if (!result.timedOut && result.code === 2)
 		lines.push(
-			`${eventName} hook: ${result.stderr.trim() || (isError ? "hook reported an error" : "Blocked by hook")}`,
+			sanitizeHookFeedback(
+				`${eventName} hook: ${result.stderr.trim() || (isError ? "hook reported an error" : "Blocked by hook")}`,
+			),
 		);
 	else if (!isError) {
 		// Any JSON blocking spelling feeds back, including the prompt/agent hook reply
 		// schemas (permissionDecision deny, ok:false), which arrive as stdout here.
 		const verdict = jsonBlockVerdict(parsed, "Blocked by hook");
-		if (verdict) lines.push(`PostToolUse hook: ${verdict.reason}`);
+		if (verdict) lines.push(sanitizeHookFeedback(`PostToolUse hook: ${verdict.reason}`));
 	}
 	const context = parsed?.hookSpecificOutput?.additionalContext;
-	if (context) lines.push(context);
+	if (context) lines.push(sanitizeHookContext(context));
 	return lines;
 }
 

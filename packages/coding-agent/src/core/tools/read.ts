@@ -5,6 +5,7 @@ import { type Static, Type } from "typebox";
 import { TextDecoder } from "util";
 import { processImage } from "../../utils/image-process.ts";
 import { detectSupportedImageMimeTypeFromFile } from "../../utils/mime.ts";
+import { assertSafeLocalFilePath, isFifoPath, readFileWithFifoGuard } from "../../utils/safe-file-io.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { resolveReadPathAsync } from "./path-utils.ts";
 import { readRenderers } from "./renderers/read.ts";
@@ -98,6 +99,8 @@ export interface ReadToolOptions {
 	resizeOptions?: ModelImageResizeOptions;
 	/** Custom operations for file reading. Default: local filesystem */
 	operations?: ReadOperations;
+	/** Timeout in milliseconds when reading a POSIX named pipe (FIFO). Default: 20000. */
+	fifoTimeoutMs?: number;
 }
 
 /** The image block and its note, or the text for text files and images that could not be processed. */
@@ -232,6 +235,8 @@ export function createReadToolDefinition(
 ): ToolDefinition<typeof readSchema, ReadToolDetails | undefined> {
 	const autoResizeImages = options?.autoResizeImages ?? true;
 	const fallbackResizeOptions = options?.resizeOptions;
+	const useLocalGuards = options?.operations === undefined;
+	const fifoTimeoutMs = options?.fifoTimeoutMs;
 	const ops = options?.operations ?? defaultReadOperations;
 	return {
 		name: "read",
@@ -266,10 +271,17 @@ export function createReadToolDefinition(
 						try {
 							const absolutePath = await resolveReadPathAsync(path, ctx?.cwd || cwd);
 							if (aborted) return;
+							let isFifo = false;
+							if (useLocalGuards) {
+								assertSafeLocalFilePath(absolutePath, "read");
+								isFifo = await isFifoPath(absolutePath);
+								if (aborted) return;
+							}
 							// Check if file exists and is readable.
 							await ops.access(absolutePath);
 							if (aborted) return;
-							const mimeType = ops.detectImageMimeType ? await ops.detectImageMimeType(absolutePath) : undefined;
+							const mimeType =
+								!isFifo && ops.detectImageMimeType ? await ops.detectImageMimeType(absolutePath) : undefined;
 							let content: (TextContent | ImageContent)[];
 							let details: ReadToolDetails | undefined;
 							if (mimeType) {
@@ -297,8 +309,13 @@ export function createReadToolDefinition(
 								// Read text content. Convert offset from 1-indexed input to 0-indexed line access.
 								const startLine = offset ? Math.max(0, offset - 1) : 0;
 								const startLineDisplay = startLine + 1;
-								const { totalFileLines, truncation, firstLineBytes } =
-									ops.createReadStream && isStreamableRange(offset, limit)
+								const { totalFileLines, truncation, firstLineBytes } = isFifo
+									? selectLinesFromBuffer(
+											await readFileWithFifoGuard(absolutePath, { signal, fifoTimeoutMs }),
+											startLine,
+											limit,
+										)
+									: ops.createReadStream && isStreamableRange(offset, limit)
 										? await selectLinesFromStream(
 												ops.createReadStream(absolutePath, { signal }),
 												startLine,

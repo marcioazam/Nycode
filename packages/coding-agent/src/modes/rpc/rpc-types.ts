@@ -12,6 +12,7 @@ import type { BashResult } from "../../core/bash-executor.ts";
 import type { CompactionResult } from "../../core/compaction/index.ts";
 import type { SessionEntry, SessionTreeNode } from "../../core/session-manager.ts";
 import type { SourceInfo } from "../../core/source-info.ts";
+import type { RewindFilesResult } from "../../extensions/_shared/seams/rewind-files.ts";
 
 // ============================================================================
 // RPC Commands (stdin)
@@ -66,6 +67,7 @@ export type RpcCommand =
 	| { id?: string; type: "get_tree" }
 	| { id?: string; type: "get_last_assistant_text" }
 	| { id?: string; type: "set_session_name"; name: string }
+	| { id?: string; type: "rewind_files"; entryId?: string; userMessageId?: string; dryRun?: boolean }
 
 	// Messages
 	| { id?: string; type: "get_messages" }
@@ -228,6 +230,7 @@ export type RpcResponse =
 			data: { text: string | null };
 	  }
 	| { id?: string; type: "response"; command: "set_session_name"; success: true }
+	| { id?: string; type: "response"; command: "rewind_files"; success: true; data: RewindFilesResult }
 
 	// Messages
 	| { id?: string; type: "response"; command: "get_messages"; success: true; data: { messages: AgentMessage[] } }

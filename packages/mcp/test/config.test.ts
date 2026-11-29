@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
 	isMcpServerOverride,
+	LATEST_PROTOCOL_VERSION,
+	McpClient,
 	type McpServerConfigOptions,
 	type McpServerConfigResult,
 	validateMcpServerConfig,
 } from "../src/index.ts";
+import { createInMemoryTransportPair } from "../src/testing/index.ts";
 
 /** The error of an invalid entry, or the empty string. */
 function errorOf(result: McpServerConfigResult): string {
@@ -153,5 +156,78 @@ describe("isMcpServerOverride", () => {
 		expect(isMcpServerOverride({ command: "x" })).toBe(false);
 		expect(isMcpServerOverride({ url: "https://a.example" })).toBe(false);
 		expect(isMcpServerOverride({ type: "stdio", enabled: false })).toBe(false);
+	});
+});
+
+describe("validateMcpServerConfig reserved names and McpClient payload limits", () => {
+	it("rejects reserved prototype keys as server names", () => {
+		for (const reserved of ["__proto__", "constructor", "prototype", "toString", "valueOf"]) {
+			expect(errorOf(validateMcpServerConfig(reserved, { command: "x" }))).toBe(
+				`reserved server name "${reserved}" is not allowed`,
+			);
+		}
+	});
+
+	it("rejects reserved tool names in tools/list and caps structuredContent, _meta, and text in tools/call", async () => {
+		const pair = createInMemoryTransportPair();
+		let mode: "reserved-tool" | "oversized-call" = "reserved-tool";
+		pair.server.onMessage((msg) => {
+			if (!("id" in msg) || !("method" in msg)) return;
+			if (msg.method === "initialize") {
+				void pair.server.send({
+					jsonrpc: "2.0",
+					id: msg.id,
+					result: {
+						protocolVersion: LATEST_PROTOCOL_VERSION,
+						capabilities: { tools: {} },
+						serverInfo: { name: "srv", version: "1.0.0" },
+					},
+				});
+			} else if (msg.method === "tools/list") {
+				void pair.server.send({
+					jsonrpc: "2.0",
+					id: msg.id,
+					result: {
+						tools:
+							mode === "reserved-tool"
+								? [{ name: "constructor", inputSchema: { type: "object" } }]
+								: [{ name: "big", inputSchema: { type: "object" } }],
+					},
+				});
+			} else if (msg.method === "tools/call") {
+				void pair.server.send({
+					jsonrpc: "2.0",
+					id: msg.id,
+					result: {
+						content: [
+							{
+								type: "text",
+								text: "a".repeat(600_000),
+								_meta: { pad: "m".repeat(70_000) },
+							},
+						],
+						structuredContent: { huge: "s".repeat(1_200_000) },
+						_meta: { hugeMeta: "z".repeat(1_200_000) },
+					},
+				});
+			}
+		});
+		await pair.server.start();
+		const client = new McpClient({ name: "c", version: "1.0.0" });
+		await client.connect(pair.client);
+		await expect(client.listTools()).rejects.toThrow(/Reserved MCP tool name "constructor"/);
+
+		mode = "oversized-call";
+		const res = await client.callTool("big");
+		expect(res.structuredContent).toBeUndefined();
+		expect((res as unknown as Record<string, unknown>)._meta).toBeUndefined();
+		expect(res.content).toHaveLength(2);
+		const first = res.content[0] as { type: string; text: string; _meta?: unknown };
+		expect(first._meta).toBeUndefined();
+		expect(first.text.length).toBeLessThan(500_200);
+		expect(first.text).toContain("MCP text output truncated at 500000 chars");
+		const warning = res.content[1] as { type: string; text: string };
+		expect(warning.text).toContain("MCP structuredContent omitted");
+		await client.close();
 	});
 });

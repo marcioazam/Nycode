@@ -1,10 +1,18 @@
 // node --experimental-strip-types --test extensions/claude-compat/permissions/test/*.test.ts
 
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "vitest";
+import { setManagedSettingsPath } from "../../../../../src/extensions/_shared/settings/managed-settings.ts";
 import { createController, type Sink } from "../../../../../src/extensions/claude-compat/permissions/controller.ts";
 import { nextMode, parseMode } from "../../../../../src/extensions/claude-compat/permissions/modes.ts";
 import type { PlanControl } from "../../../../../src/extensions/claude-compat/permissions/plan-bridge.ts";
+import {
+	registerPermissionModes,
+	resolveEffectivePermissionMode,
+} from "../../../../../src/extensions/claude-compat/permissions/slot.ts";
 import { COR, sinkFor } from "../../../../../src/extensions/claude-compat/permissions/wiring.ts";
 
 function fakePlan(initial = false, opts: { refuse?: boolean; throws?: boolean } = {}) {
@@ -376,5 +384,39 @@ test("sinkFor: pinta cada parte com a cor do modo e junta com · em dim", async 
 		assert.deepEqual(COR, { default: "success", acceptEdits: "accent", plan: "bashMode", bypass: "error" });
 	} finally {
 		if (cor !== undefined) process.env.NO_COLOR = cor;
+	}
+});
+
+test("disableBypassPermissionsMode impede ativação inicial e setBypass(true) no controller, e resolveEffectivePermissionMode reflete modos", () => {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-ctl-policy-"));
+	const managed = join(dir, "managed-settings.json");
+	writeFileSync(managed, JSON.stringify({ disableBypassPermissionsMode: "disable" }));
+	setManagedSettingsPath(managed);
+	try {
+		const e = env({ NYCODE_BYPASS_ELIGIBLE: "1", NYCODE_BYPASS_PERMISSIONS: "1" });
+		const c = createController(e, () => undefined);
+		assert.equal(c.status().bypass, false);
+		assert.equal(c.status().bypassAvailable, false);
+		assert.equal(e.NYCODE_BYPASS_PERMISSIONS, "0");
+		const res = c.setBypass(true, { explicit: true });
+		assert.equal(res.ok, false);
+		assert.equal(c.status().bypass, false);
+	} finally {
+		setManagedSettingsPath(undefined);
+		rmSync(dir, { recursive: true, force: true });
+	}
+
+	const e2 = env({ NYCODE_BYPASS_ELIGIBLE: "1" });
+	const c2 = createController(e2, () => undefined);
+	const unregister = registerPermissionModes(c2);
+	try {
+		assert.equal(resolveEffectivePermissionMode(false), "default");
+		c2.select("acceptEdits");
+		assert.equal(resolveEffectivePermissionMode(false), "acceptEdits");
+		c2.setBypass(true, { explicit: true });
+		assert.equal(resolveEffectivePermissionMode(false), "bypassPermissions");
+		assert.equal(resolveEffectivePermissionMode(true), "plan");
+	} finally {
+		unregister();
 	}
 });

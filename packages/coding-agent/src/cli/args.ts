@@ -53,6 +53,18 @@ export interface Args {
 	projectTrustOverride?: boolean;
 	/** --bypass/--dangerously-skip-permissions (true) or --safe/--no-bypass (false); undefined leaves the variable and settings in charge. */
 	bypassPermissions?: boolean;
+	/** Maximum cumulative session spend in USD before stopping further turns. */
+	maxBudgetUsd?: number;
+	/** Maximum number of assistant turns per prompt run. */
+	maxTurns?: number;
+	/** Minimal deterministic mode skipping user/project auto-discovery and stored auth.json. */
+	bare?: boolean;
+	/** Troubleshooting mode disabling project trust and bypass permissions. */
+	safeMode?: boolean;
+	/** Hardened mode locking bypass permissions off and disabling execution/network tools unless explicitly allowed. */
+	restricted?: boolean;
+	/** Explicit control over interactive permission prompts (--permission-prompts [none|auto] / --no-permission-prompts). */
+	permissionPrompts?: boolean;
 	messages: string[];
 	fileArgs: string[];
 	/** Unknown flags (potentially extension flags) - map of flag name to value */
@@ -249,6 +261,63 @@ export function parseArgs(args: string[]): Args {
 			result.bypassPermissions = true;
 		} else if (arg === "--safe" || arg === "--no-bypass") {
 			result.bypassPermissions = false;
+		} else if (arg === "--max-budget-usd") {
+			const raw = args[i + 1];
+			if (raw === undefined || raw.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--max-budget-usd requires a positive number" });
+				continue;
+			}
+			i++;
+			const parsedNum = Number(raw);
+			if (!Number.isFinite(parsedNum) || parsedNum <= 0) {
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --max-budget-usd "${raw}". Expected a finite number > 0`,
+				});
+				continue;
+			}
+			result.maxBudgetUsd = parsedNum;
+		} else if (arg === "--max-turns") {
+			const raw = args[i + 1];
+			if (raw === undefined || raw.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--max-turns requires an integer >= 1" });
+				continue;
+			}
+			i++;
+			const parsedInt = Number(raw);
+			if (!Number.isInteger(parsedInt) || parsedInt < 1) {
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --max-turns "${raw}". Expected an integer >= 1`,
+				});
+				continue;
+			}
+			result.maxTurns = parsedInt;
+		} else if (arg === "--bare") {
+			result.bare = true;
+		} else if (arg === "--safe-mode") {
+			result.safeMode = true;
+		} else if (arg === "--restricted") {
+			result.restricted = true;
+		} else if (arg === "--no-permission-prompts") {
+			result.permissionPrompts = false;
+		} else if (arg === "--permission-prompts") {
+			const next = args[i + 1];
+			if (next === undefined || next.startsWith("-") || next.startsWith("@")) {
+				result.permissionPrompts = true;
+			} else if (next === "none") {
+				result.permissionPrompts = false;
+				i++;
+			} else if (next === "auto" || next === "host") {
+				result.permissionPrompts = true;
+				i++;
+			} else {
+				i++;
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --permission-prompts "${next}". Valid values: none, auto, host`,
+				});
+			}
 		} else if (arg === "--offline") {
 			result.offline = true;
 		} else if (arg.startsWith("@")) {
@@ -272,6 +341,14 @@ export function parseArgs(args: string[]): Args {
 		} else if (!arg.startsWith("-")) {
 			result.messages.push(arg);
 		}
+	}
+
+	if ((result.safeMode || result.restricted) && result.bypassPermissions === true) {
+		const modeFlag = result.restricted ? "--restricted" : "--safe-mode";
+		result.diagnostics.push({
+			type: "error",
+			message: `${modeFlag} cannot be combined with --bypass or --dangerously-skip-permissions`,
+		});
 	}
 
 	return result;
@@ -302,7 +379,9 @@ ${chalk.bold("Commands:")}
   ${APP_NAME} config [-l]               Open TUI to enable/disable package resources (Tab switches scope)
   ${APP_NAME} auth <command>            Log in or out, print credentials, or check provider readiness
   ${APP_NAME} mcp <command>             Manage MCP servers
-  ${APP_NAME} <command> --help          Show help for install/remove/uninstall/update/list/config/auth/mcp
+  ${APP_NAME} doctor [--json]           Run passive read-only installation and configuration checks
+  ${APP_NAME} purge [path] [options]    Remove local sessions and orphan checkpoints (--older-than, --all, --dry-run, --yes)
+  ${APP_NAME} <command> --help          Show help for install/remove/uninstall/update/list/config/auth/mcp/doctor/purge
 
 ${chalk.bold("Options:")}
   --provider <name>              Provider to search for --model (requires --model)
@@ -350,6 +429,14 @@ ${chalk.bold("Options:")}
   --bypass, --dangerously-skip-permissions
                                  Auto-approve permission prompts for this run (deny rules still apply)
   --safe, --no-bypass            Keep permission prompts for this run (overrides NYCODE_BYPASS_PERMISSIONS and settings)
+  --max-budget-usd <amount>      Abort further turns once cumulative session spend reaches <amount> USD
+  --max-turns <count>            Maximum number of assistant turns per prompt run
+  --bare                         Minimal mode: skip user/project auto-discovery, auto-memory, non-managed hooks, and auth.json
+  --safe-mode                    Troubleshooting mode: disable project trust and bypass permissions
+  --restricted                   Hardened mode: lock bypass off, disable project trust and execution/network tools
+  --permission-prompts [none|auto]
+                                 Control interactive permission prompts ("none" auto-denies ask verdicts)
+  --no-permission-prompts        Auto-deny any tool call that would require an interactive permission prompt
   --offline                      Disable startup network operations (same as NYCODE_OFFLINE=1)
   --                             End option parsing; treat remaining arguments as messages/files
   --help, -h                     Show this help

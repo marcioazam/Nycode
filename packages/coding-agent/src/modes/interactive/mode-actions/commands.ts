@@ -369,7 +369,7 @@ export const commandMethods = {
 				info += `${theme.fg("dim", "Refresh cost:")} $${decision.warmCost.toFixed(3)}\n`;
 			}
 
-			if (stats.cost > 0 || cacheWaste.missedTokens > 0) {
+			if (stats.cost > 0 || cacheWaste.missedTokens > 0 || cacheWaste.missCount > 0) {
 				info += `\n${theme.bold("Cost")}\n`;
 				info += `${theme.fg("dim", "Total:")} $${stats.cost.toFixed(3)}`;
 				// A single entry repeats the total, unless it names a model other than the selected one.
@@ -385,6 +385,12 @@ export const commandMethods = {
 						cacheWaste.missedCost >= 0.0001
 							? `\n${theme.fg("dim", "Cache Re-billed:")} $${cacheWaste.missedCost.toFixed(3)} ${theme.fg("dim", `(${detail})`)}`
 							: `\n${theme.fg("dim", "Cache Re-billed:")} ${detail}`;
+				}
+				if (cacheWaste.missCount > 0) {
+					info += `\n${theme.fg("dim", "Cache Misses:")} ${cacheWaste.missCount}`;
+					if (cacheWaste.lastMissCause) {
+						info += `\n${theme.fg("dim", "Last Miss Cause:")} ${cacheWaste.lastMissCause}`;
+					}
 				}
 			}
 			return info;

@@ -404,8 +404,8 @@ export class UiEditor extends CustomEditor {
 			return;
 		}
 		this.cleared = false;
-		// Ctrl+R/S/C valem em qualquer modo vim (sem registerShortcut: colidiriam com seletores do nycode).
-		if (matchesKey(data, "ctrl+r")) {
+		// Ctrl+R abre histórico fora do Vim ou em Insert mode; em Normal/Visual segue ao Vim (Ctrl+R = redo).
+		if (matchesKey(data, "ctrl+r") && (!this.vim.enabled || this.engine.mode === "insert")) {
 			this.openHistory?.();
 			return;
 		}
@@ -454,7 +454,12 @@ export class UiEditor extends CustomEditor {
 			this.engine.remaps = new Set(this.vim.remaps);
 		}
 		const esc = matchesKey(data, "escape") || matchesKey(data, "ctrl+[");
-		const key = this.engine.mode === "insert" ? data : (decodeKittyPrintable(data) ?? data);
+		const key =
+			this.engine.mode === "insert"
+				? data
+				: matchesKey(data, "ctrl+r")
+					? "\x12"
+					: (decodeKittyPrintable(data) ?? data);
 		if (this.engine.handle(key, esc) === "pass") super.handleInput(data);
 	}
 
