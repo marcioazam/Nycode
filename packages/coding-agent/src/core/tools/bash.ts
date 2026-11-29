@@ -140,6 +140,7 @@ export function createLocalShellOperations(
 			const shellConfig = wrapShellConfigWithOsSandbox(baseShellConfig, cwd, resolveSandbox?.());
 
 			const commandFromStdin = shellConfig.commandTransport === "stdin";
+			// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- the bash tool runs the model's command in a shell by design; cwd was checked with fsAccess above and the OS sandbox is opt-in configuration, not user input
 			const child = spawn(shellConfig.shell, commandFromStdin ? shellConfig.args : [...shellConfig.args, command], {
 				cwd,
 				detached: process.platform !== "win32",

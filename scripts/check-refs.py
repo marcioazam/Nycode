@@ -26,8 +26,10 @@ SKIP_PREFIX = (
     "docs/harness/",
     f"{RES}/hooks/fixtures/",
 )
-TEST_FILE = re.compile(  # tests cite synthetic names; patches are third-party diff context
-    r"(^|/)(tests?/|test_[^/]*$|[^/]*\.test\.[a-z]+$)|\.patch$"
+TEST_FILE = (
+    re.compile(  # tests cite synthetic names; patches are third-party diff context
+        r"(^|/)(tests?/|test_[^/]*$|[^/]*\.test\.[a-z]+$)|\.patch$"
+    )
 )
 MAX_BYTES = 2_000_000
 NAME = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)+"  # hyphenated: single words are too ambiguous in prose
@@ -54,7 +56,9 @@ PATH_PATTERN = re.compile(
 PLACEHOLDER = re.compile(r"[<*{$\[]")
 FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 HEADING_RE = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$")
-HTML_ID_RE = re.compile(r"<[a-zA-Z][^>]*\b(?:id|name)=[\"']([^\"']+)[\"']", re.IGNORECASE)
+HTML_ID_RE = re.compile(
+    r"<[a-zA-Z][^>]*\b(?:id|name)=[\"']([^\"']+)[\"']", re.IGNORECASE
+)
 MD_LINK_RE = re.compile(
     r"(?<!\\)!?\[(?:[^\[\]\\]|\\.|\[[^\]]*\])*(?<!\\)\]\(\s*(?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))(?:\s+[\"'][^\"']*[\"'])?\s*\)"
 )
@@ -266,13 +270,19 @@ def check_markdown_links(
                 if target.is_file() and target.suffix.lower() == ".md":
                     anchors = markdown_anchors(target, anchor_cache)
                     if decoded_frag.lower() not in anchors:
-                        label = f"{path_part}#{frag_part}" if path_part else f"#{frag_part}"
+                        label = (
+                            f"{path_part}#{frag_part}" if path_part else f"#{frag_part}"
+                        )
                         found.append(("anchor", label, label))
                 elif target.is_file() and not LINE_ANCHOR_RE.match(decoded_frag):
                     label = f"{path_part}#{frag_part}"
                     found.append(("anchor", label, label))
         for kind, display, allow_key in dict.fromkeys(found):
-            if allowed(display, allow) or allowed(allow_key, allow) or bullet_marked(lines, i):
+            if (
+                allowed(display, allow)
+                or allowed(allow_key, allow)
+                or bullet_marked(lines, i)
+            ):
                 continue
             out.append(f"{rel}:{i + 1}: missing {kind} {display}")
     return out

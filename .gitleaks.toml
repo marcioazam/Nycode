@@ -25,6 +25,16 @@ paths = [
 regexes = ['''https?://[A-Za-z0-9._-]+:[A-Za-z0-9._-]+@''']
 
 [[allowlists]]
+description = "Fake user:pass URLs in the SSE fault-injection and OTLP export redaction tests"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''packages/ai/test/http-sse-fault-injection\.test\.ts$''',
+  '''packages/coding-agent/test/harness/extensions/diagnostico/obs/exportar\.test\.ts$''',
+]
+regexes = ['''https?://[A-Za-z0-9._-]+:[A-Za-z0-9._-]+@''']
+
+[[allowlists]]
 description = "Fake PEM block in the p2 fetch test"
 condition = "AND"
 regexTarget = "line"

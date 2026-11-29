@@ -154,4 +154,3 @@ def test_markdown_relative_links_and_github_anchors(tmp_path: Path) -> None:
         "docs/note.md:10: missing anchor sub/guide.md#nao-existe",
         "docs/note.md:10: missing anchor #sumiu",
     ]
-
