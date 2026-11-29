@@ -3,6 +3,7 @@
  * open = pending, in_progress; deferred = blocked (waits on something, no nudges); terminal = completed, failed, cancelled.
  */
 import type { TodoStatus, TodoSyncItem } from "../_shared/events/plan-mode-state.ts";
+import { wrapSystemReminder } from "../_shared/util/system-reminder.ts";
 
 export type { TodoStatus };
 
@@ -43,7 +44,9 @@ export function externalFinishReminder(
 		: ok
 			? `If the work is done, complete it (todo complete id=${item.id}).`
 			: `It failed: mark it failed (todo fail id=${item.id}, with a reason), or start it again if you retry.`;
-	return `<system-reminder>Todo #${item.id} "${item.text.slice(0, 60)}" waited on a background event that ${outcome}${why}. ${next}</system-reminder>`;
+	return wrapSystemReminder(
+		`Todo #${item.id} "${item.text.slice(0, 60)}" waited on a background event that ${outcome}${why}. ${next}`,
+	);
 }
 
 /** True when the model closed its own items but no plan step advanced; false when no plan item exists. */

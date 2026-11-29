@@ -4,6 +4,7 @@
  * and shaping the PostToolUse feedback and system messages surfaced to the user.
  */
 
+import { sanitizeErrorText } from "@nycode/ai";
 import type { ToolCallEventResult } from "../../core/extensions/types.ts";
 import type { PathAnchors } from "../_shared/rules/path-rules.ts";
 import { errorMessage, isRecord } from "../_shared/util/values.ts";
@@ -194,19 +195,25 @@ function replaceRecord(target: Record<string, unknown>, next: Record<string, unk
 	Object.assign(target, next);
 }
 
+/** Hook commands and their stderr reach the model and the UI in failure messages; a command line or a traceback can
+ * carry a token or key, so both are masked with the redaction crash logs use, untruncated (ZCode audit finding 25). */
+const redacted = (text: string): string => sanitizeErrorText(text, Number.MAX_SAFE_INTEGER);
+
+/** The first stderr line of a failed hook, masked. */
+const firstStderrLine = (result: HookRunResult): string => redacted(result.stderr.trim().split("\n")[0]);
+
 /** Claude surfaces a hook error notice; on ungated events the action proceeds, while
  * PreToolUse and UserPromptSubmit additionally fail closed on the same results (see
  * their spawnFailed checks). Silence would hide that a guard never ran. */
 function surfaceHookFailures(commands: HookCommand[], results: HookRunResult[], notify?: SystemMessageSink): void {
 	if (!notify) return;
 	for (const [i, result] of results.entries()) {
-		if (result.spawnFailed)
-			notify(`Hook failed to run: ${commands[i].command}: ${result.stderr.trim() || "unknown error"}`);
+		if (result.spawnFailed) notify(spawnFailure(commands[i], result));
 		// Claude shows a `<hook> hook error` notice when {..}-shaped stdout cannot be
 		// read as JSON output (exit 2 still blocks and reads its own channels).
 		const jsonError = result.code === 2 ? undefined : hookJsonError(result.stdout);
 		if (jsonError !== undefined) {
-			notify(`${commands[i].command} hook error: ${jsonError}`);
+			notify(`${redacted(commands[i].command)} hook error: ${jsonError}`);
 			continue;
 		}
 		// A non-zero exit that is neither a block (2) nor a timeout, with nothing parseable
@@ -214,10 +221,10 @@ function surfaceHookFailures(commands: HookCommand[], results: HookRunResult[], 
 		// carries the first line of stderr. Without it a mistyped path in settings.json
 		// leaves a policy hook silently disabled, since the shell exits 127 and says so only
 		// on stderr. A spawn failure is reported above and skipped here.
-		if (!result.spawnFailed && !result.timedOut && result.code !== 0 && result.code !== 2) {
-			const firstLine = result.stderr.trim().split("\n")[0];
-			notify(`${commands[i].command} hook error: Failed with non-blocking status code: ${firstLine || result.code}`);
-		}
+		if (!result.spawnFailed && !result.timedOut && result.code !== 0 && result.code !== 2)
+			notify(
+				`${redacted(commands[i].command)} hook error: Failed with non-blocking status code: ${firstStderrLine(result) || result.code}`,
+			);
 	}
 }
 
@@ -225,19 +232,32 @@ function surfaceHookFailures(commands: HookCommand[], results: HookRunResult[], 
  * the hooks contributed, delivered alongside the eventual tool result. */
 export interface PreToolUseOutcome extends HookDecision {
 	context?: string[];
+	/** A hook's updatedInput replaced the tool input, which the permission gate has not judged yet. */
+	rewritten?: boolean;
 }
 
 /** Apply a hook's updatedInput rewrite in place, translating a built-in rewrite
  * back to the nycode shape; an incomplete built-in rewrite keeps the original input
- * rather than corrupting it. */
-function applyUpdatedInput(toolName: string, toolInput: unknown, translated: boolean, stdout: string): void {
+ * rather than corrupting it. Returns whether the input was replaced. */
+function applyUpdatedInput(toolName: string, toolInput: unknown, translated: boolean, stdout: string): boolean {
 	const updated = tryParseJson(stdout)?.hookSpecificOutput?.updatedInput;
-	if (!isRecord(updated) || !isRecord(toolInput)) return;
+	if (!isRecord(updated) || !isRecord(toolInput)) return false;
 	const replacement = translated ? nycodeToolInput(toolName, updated) : updated;
-	if (!replacement) return;
+	if (!replacement) return false;
 	// run and monitor hand hooks only their command (as Bash): the rewrite replaces that, and their own fields stay.
 	const kept = translated && (toolName === "run" || toolName === "monitor") ? { ...toolInput } : {};
 	replaceRecord(toolInput, { ...kept, ...replacement });
+	return true;
+}
+
+/** The fail-closed reason of a hook that never spawned, masked. */
+function spawnFailure(command: HookCommand, result: HookRunResult): string {
+	return `Hook failed to run: ${redacted(command.command)}: ${redacted(result.stderr.trim()) || "unknown error"}`;
+}
+
+/** The fail-closed reason of a killed hook, masked. */
+function timeoutFailure(command: HookCommand): string {
+	return `Hook timed out after ${timeoutMs(command)}ms: ${redacted(command.command)}`;
 }
 
 /** Claude's `onFailure: "block"`: an exit other than 0 and 2 (2 is the hook's own block) fails the
@@ -245,8 +265,8 @@ function applyUpdatedInput(toolName: string, toolInput: unknown, translated: boo
 function onFailureBlock(command: HookCommand, result: HookRunResult): string | undefined {
 	if (command.onFailure !== "block" || result.timedOut || result.spawnFailed || result.code === 0 || result.code === 2)
 		return undefined;
-	const firstLine = result.stderr.trim().split("\n")[0];
-	return `Hook failed (exit ${result.code}, onFailure: block): ${command.command}${firstLine ? `: ${firstLine}` : ""}`;
+	const firstLine = firstStderrLine(result);
+	return `Hook failed (exit ${result.code}, onFailure: block): ${redacted(command.command)}${firstLine ? `: ${firstLine}` : ""}`;
 }
 
 /** The fail-closed scan for the gated events: a timed-out or never-spawned hook
@@ -255,16 +275,11 @@ function failClosedVerdict(commands: HookCommand[], results: HookRunResult[]): H
 	for (const [i, result] of results.entries()) {
 		// A killed hook never reached its verdict, and SIGKILL leaves a null exit code
 		// that would otherwise read as a clean allow.
-		if (result.timedOut)
-			return { block: true, reason: `Hook timed out after ${timeoutMs(commands[i])}ms: ${commands[i].command}` };
+		if (result.timedOut) return { block: true, reason: timeoutFailure(commands[i]) };
 		// A hook that never spawned (EMFILE, missing /bin/sh) reached no verdict either;
 		// its code 0 must fail closed like a timeout, not read as an allow exactly when
 		// the machine is degraded.
-		if (result.spawnFailed)
-			return {
-				block: true,
-				reason: `Hook failed to run: ${commands[i].command}: ${result.stderr.trim() || "unknown error"}`,
-			};
+		if (result.spawnFailed) return { block: true, reason: spawnFailure(commands[i], result) };
 		const failed = onFailureBlock(commands[i], result);
 		if (failed) return { block: true, reason: failed };
 	}
@@ -314,10 +329,11 @@ export async function runPreToolUse(
 		tool_name: translatedName ?? toolName,
 		tool_input: translatedInput ?? toolInput,
 	};
+	let rewritten = false;
 	const results = await Promise.all(
 		commands.map((command) =>
 			runner(command, payload, timeoutMs(command)).then((result) => {
-				applyUpdatedInput(toolName, toolInput, translatedInput !== undefined, result.stdout);
+				if (applyUpdatedInput(toolName, toolInput, translatedInput !== undefined, result.stdout)) rewritten = true;
 				return result;
 			}),
 		),
@@ -328,7 +344,8 @@ export async function runPreToolUse(
 	if (onSystemMessage) surfaceSystemMessages(results, onSystemMessage);
 	const context = preToolContexts(results);
 	const decisions = results.map((result) => interpretHookResult(result.code, result.stdout, result.stderr));
-	return combinePreToolDecisions(decisions, context);
+	const outcome = combinePreToolDecisions(decisions, context);
+	return rewritten ? { ...outcome, rewritten } : outcome;
 }
 
 /** The combined PreToolUse verdict over every hook's decision, in config order. */
@@ -391,19 +408,9 @@ export async function runUserPromptSubmit(
 	);
 	surfaceHookFailures(commands, results, onSystemMessage);
 	for (const [i, result] of results.entries()) {
-		if (result.timedOut)
-			return {
-				block: true,
-				reason: `Hook timed out after ${timeoutMs(commands[i])}ms: ${commands[i].command}`,
-				context: "",
-			};
+		if (result.timedOut) return { block: true, reason: timeoutFailure(commands[i]), context: "" };
 		// No verdict was delivered, so fail closed like a timeout (see runPreToolUse).
-		if (result.spawnFailed)
-			return {
-				block: true,
-				reason: `Hook failed to run: ${commands[i].command}: ${result.stderr.trim() || "unknown error"}`,
-				context: "",
-			};
+		if (result.spawnFailed) return { block: true, reason: spawnFailure(commands[i], result), context: "" };
 		const failed = onFailureBlock(commands[i], result);
 		if (failed) return { block: true, reason: failed, context: "" };
 	}

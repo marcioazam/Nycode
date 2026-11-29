@@ -1,6 +1,7 @@
 /** PreToolUse / PostToolUse / PostToolUseFailure and the direct `!` command bridge. */
 import * as os from "node:os";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "../../../core/extensions/types.ts";
+import { gateToolCall } from "../../../core/permissions/gate.ts";
 import { contentText } from "../../_shared/util/values.ts";
 import { claudeToolInput, claudeToolName, claudeToolResponse } from "../claude-tools.ts";
 import type { HookCommand, HooksConfig } from "../config.ts";
@@ -61,6 +62,16 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			hookSink(ctx, "PreToolUse", true),
 			anchors,
 		);
+		// agent-session's permission gate judged the input before these hooks ran, so a hook's updatedInput is judged
+		// again: a rewrite must not carry the call past the guard (ZCode audit finding 25). A plain block needs no look.
+		const regated =
+			decision.rewritten && (!decision.block || decision.ask)
+				? await gateToolCall(event.toolName, event.input, { runner: { createContext: () => ctx } })
+				: undefined;
+		if (regated) {
+			deferToolStop(event.toolCallId, decision);
+			return regated;
+		}
 		if (!decision.block) {
 			// additionalContext is delivered alongside the tool result, so stash it for
 			// this call's tool_result to append.

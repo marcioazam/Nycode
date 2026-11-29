@@ -19,6 +19,7 @@ import { announceExternalFinish, announceExternalStart } from "../../todo/extern
 import { activeBackgroundRuns, MAX_BACKGROUND_RUNS, startBackgroundRun } from "../fleet/background.ts";
 import { activeAutoBatchSlots } from "../fleet/detach.ts";
 import { laneCorrelation, laneOutcome } from "../fleet/tracker.ts";
+import { framedReport } from "../handback/index.ts";
 import { parallelConcurrency } from "../nesting/index.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { backgroundCompletionText } from "../registry/registry-text.ts";
@@ -422,7 +423,15 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 		previousOutput = capForContext(getFinalOutput(result.messages));
 	}
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(results.at(-1)?.messages ?? [])) || "(no output)" }],
+		content: [
+			{
+				type: "text",
+				text:
+					capForContext(
+						framedReport(chain[chain.length - 1].agent, getFinalOutput(results.at(-1)?.messages ?? [])),
+					) || "(no output)",
+			},
+		],
 		details: makeDetails("chain")(results),
 	};
 }
@@ -532,7 +541,7 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 	const summaries = results.map((r) => {
 		const output = getFinalOutput(r.messages);
 		const status = r.exitCode === 0 ? "completed" : "failed";
-		return `[${r.agent}] ${status}: ${output || "(no output)"}`;
+		return `[${r.agent}] ${status}: ${framedReport(r.agent, output) || "(no output)"}`;
 	});
 	return {
 		content: [
@@ -578,7 +587,12 @@ export async function runSingleMode(
 		};
 	}
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(result.messages)) || "(no output)" }],
+		content: [
+			{
+				type: "text",
+				text: capForContext(framedReport(agentName, getFinalOutput(result.messages))) || "(no output)",
+			},
+		],
 		details: makeDetails("single")([result]),
 	};
 }

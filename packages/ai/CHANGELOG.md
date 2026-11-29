@@ -5,6 +5,7 @@
 ### Added
 
 - `foldUnsupportedKeywords`: dobra keywords de schema nao suportadas pelo provedor em strings/descriptions de enum com `NYCODE_STRICT_SCHEMA_FOLD=1` (achado 26 da auditoria ZCode)
+- `sanitizeErrorText` redacts bearer tokens, API keys, cloud credentials, PEM private keys and URL secrets from untrusted error text; telemetry spans use it (ZCode audit finding 18)
 
 ### Changed
 
