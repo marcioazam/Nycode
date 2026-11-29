@@ -181,6 +181,7 @@ export function transformMessages<TApi extends Api>(
 	const result: Message[] = [];
 	let pendingToolCalls: ToolCall[] = [];
 	let existingToolResultIds = new Set<string>();
+	const skippedAssistantToolCallIds = new Set<string>();
 	// System messages are transparent to tool-call accounting: one that lands between a tool
 	// call and its results is held back and emitted after the results (synthetic ones
 	// included), so it never causes a duplicate result for a call that is answered later.
@@ -220,8 +221,15 @@ export function transformMessages<TApi extends Api>(
 			// - The model should retry from the last valid state
 			const assistantMsg = msg as AssistantMessage;
 			if (assistantMsg.stopReason === "error" || assistantMsg.stopReason === "aborted") {
+				skippedAssistantToolCallIds.clear();
+				for (const block of assistantMsg.content) {
+					if (block.type === "toolCall") {
+						skippedAssistantToolCallIds.add(block.id);
+					}
+				}
 				continue;
 			}
+			skippedAssistantToolCallIds.clear();
 
 			// Track tool calls from this assistant message
 			const toolCalls = assistantMsg.content.filter((b) => b.type === "toolCall") as ToolCall[];
@@ -232,6 +240,9 @@ export function transformMessages<TApi extends Api>(
 
 			result.push(msg);
 		} else if (msg.role === "toolResult") {
+			if (skippedAssistantToolCallIds.has(msg.toolCallId)) {
+				continue;
+			}
 			existingToolResultIds.add(msg.toolCallId);
 			result.push(msg);
 		} else if (msg.role === "system") {
@@ -241,6 +252,7 @@ export function transformMessages<TApi extends Api>(
 				result.push(msg);
 			}
 		} else if (msg.role === "user") {
+			skippedAssistantToolCallIds.clear();
 			// A new user turn interrupts tool flow - insert synthetic results for orphaned calls
 			closePendingToolCalls();
 			result.push(msg);

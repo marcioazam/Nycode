@@ -1464,6 +1464,15 @@ function buildParams(
 		model.reasoning && options?.thinkingEnabled === false && model.thinkingLevelMap?.off !== null;
 	// Effort cannot change between messages while thinking is disabled, so "off" sends no effort markers.
 	const effortMessages = model.compat?.supportsMidConvoEffort === true && !thinkingDisabled;
+	const toolCacheControl = compat.supportsCacheControlOnTools ? cacheControl : undefined;
+	const requestTools = nativeToolChanges ? initialTools : getCurrentTools(context.messages);
+	const sanitizedInitialSystem = initialSystemText ? sanitizeSurrogates(initialSystemText) : "";
+	const systemBlocks = buildAnthropicSystemBlocks(sanitizedInitialSystem, isOAuthToken, cacheControl);
+	const systemCacheBreakpoints = systemBlocks.filter((block) => block.cache_control !== undefined).length;
+	const toolCacheBreakpoints = toolCacheControl && requestTools.length > 0 ? 1 : 0;
+	const maxMessageCacheBreakpoints = cacheControl
+		? Math.max(0, ANTHROPIC_MAX_CACHE_BREAKPOINTS - systemCacheBreakpoints - toolCacheBreakpoints)
+		: 0;
 	const converted = convertMessages(
 		conversationMessages,
 		isOAuthToken,
@@ -1471,6 +1480,7 @@ function buildParams(
 		compat.allowEmptySignature,
 		effortMessages ? model.provider : undefined,
 		nativeToolChanges ? convertToolDefinitions : undefined,
+		maxMessageCacheBreakpoints,
 	);
 	const activeEffort = options?.effort ?? "high";
 	const betaFeatures = getBetaFeatures(model, context, options, {
@@ -1486,31 +1496,8 @@ function buildParams(
 		...(betaFeatures.length > 0 ? { betas: betaFeatures } : {}),
 	};
 
-	// For OAuth tokens, we MUST include Claude Code identity
-	if (isOAuthToken) {
-		params.system = [
-			{
-				type: "text",
-				text: "You are Claude Code, Anthropic's official CLI for Claude.",
-				...(cacheControl ? { cache_control: cacheControl } : {}),
-			},
-		];
-		if (initialSystemText) {
-			params.system.push({
-				type: "text",
-				text: sanitizeSurrogates(initialSystemText),
-				...(cacheControl ? { cache_control: cacheControl } : {}),
-			});
-		}
-	} else if (initialSystemText) {
-		// Add cache control to system prompt for non-OAuth tokens
-		params.system = [
-			{
-				type: "text",
-				text: sanitizeSurrogates(initialSystemText),
-				...(cacheControl ? { cache_control: cacheControl } : {}),
-			},
-		];
+	if (systemBlocks.length > 0) {
+		params.system = systemBlocks;
 	}
 
 	// Temperature is incompatible with extended thinking and unsupported on Claude Opus 4.7+.
@@ -1523,18 +1510,14 @@ function buildParams(
 		params.temperature = options.temperature;
 	}
 
-	const toolCacheControl = compat.supportsCacheControlOnTools ? cacheControl : undefined;
 	if (nativeToolChanges) {
 		// Initial tools stay active with the cache breakpoint on the last one, followed by the
 		// placeholder. The list never changes afterwards: later tools are defined by value in
 		// `tool_addition` blocks and withdrawn by `tool_removal`, so the cached prefix survives
 		// every tool change.
 		params.tools = [...convertToolDefinitions(initialTools, toolCacheControl), DEFERRED_TOOL_PLACEHOLDER];
-	} else {
-		const tools = getCurrentTools(context.messages);
-		if (tools.length > 0) {
-			params.tools = convertToolDefinitions(tools, toolCacheControl);
-		}
+	} else if (requestTools.length > 0) {
+		params.tools = convertToolDefinitions(requestTools, toolCacheControl);
 	}
 
 	if (thinkingDisabled) {
@@ -1596,6 +1579,84 @@ function buildParams(
 	return { params, hasPreferredStrictTools, providerThinkingLevel: effortMessages ? activeEffort : undefined };
 }
 
+const ANTHROPIC_MAX_CACHE_BREAKPOINTS = 4;
+const ANTHROPIC_CHECKPOINT_INTERVAL = 15;
+const ANTHROPIC_CHECKPOINT_MIN_MESSAGES = 20;
+const SYSTEM_CWD_SECTION = /(?:\n\n)?(<cwd>\n[^\n]*\n<\/cwd>)(?=\n\n|$)/;
+
+type AnthropicSystemTextBlock = {
+	type: "text";
+	text: string;
+	cache_control?: CacheControlEphemeral;
+};
+
+/**
+ * Build Anthropic `system` blocks, keeping volatile `<cwd>` outside the cached prefix so
+ * sessions across different worktrees or directories share the static `tools + system` cache.
+ */
+function buildAnthropicSystemBlocks(
+	sanitizedSystemText: string,
+	isOAuthToken: boolean,
+	cacheControl?: CacheControlEphemeral,
+): AnthropicSystemTextBlock[] {
+	const blocks: AnthropicSystemTextBlock[] = [];
+	if (isOAuthToken) {
+		blocks.push({
+			type: "text",
+			text: "You are Claude Code, Anthropic's official CLI for Claude.",
+			...(cacheControl ? { cache_control: cacheControl } : {}),
+		});
+	}
+	if (!sanitizedSystemText) return blocks;
+	if (!cacheControl) {
+		blocks.push({ type: "text", text: sanitizedSystemText });
+		return blocks;
+	}
+	const cwdMatch = SYSTEM_CWD_SECTION.exec(sanitizedSystemText);
+	if (!cwdMatch) {
+		blocks.push({ type: "text", text: sanitizedSystemText, cache_control: cacheControl });
+		return blocks;
+	}
+	const before = sanitizedSystemText.slice(0, cwdMatch.index);
+	const after = sanitizedSystemText.slice(cwdMatch.index + cwdMatch[0].length);
+	const staticText = before.length > 0 ? `${before}${after}` : after.replace(/^\n\n/, "");
+	if (staticText.length > 0) {
+		blocks.push({ type: "text", text: staticText, cache_control: cacheControl });
+	}
+	blocks.push({ type: "text", text: cwdMatch[1] });
+	return blocks;
+}
+
+function attachMessageCacheControl(message: MessageParam, cacheControl: CacheControlEphemeral): boolean {
+	if (message.role !== "user" && message.role !== "system") return false;
+	if (Array.isArray(message.content)) {
+		const lastBlock = message.content[message.content.length - 1];
+		if (
+			lastBlock &&
+			(lastBlock.type === "text" ||
+				lastBlock.type === "image" ||
+				lastBlock.type === "tool_result" ||
+				lastBlock.type === "tool_addition" ||
+				lastBlock.type === "tool_removal")
+		) {
+			(lastBlock as { cache_control?: CacheControlEphemeral }).cache_control = cacheControl;
+			return true;
+		}
+		return false;
+	}
+	if (typeof message.content === "string") {
+		message.content = [
+			{
+				type: "text",
+				text: message.content,
+				cache_control: cacheControl,
+			},
+		];
+		return true;
+	}
+	return false;
+}
+
 // Normalize tool call IDs to match Anthropic's required pattern and length
 function normalizeToolCallId(id: string): string {
 	return id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
@@ -1623,6 +1684,7 @@ function convertMessages(
 	managedProvider?: string,
 	/** Converts tool definitions for native `tool_addition` blocks; undefined when tool changes are not native. */
 	convertToolDefinitions?: (tools: Tool[]) => BetaTool[],
+	maxMessageCacheBreakpoints = cacheControl ? 2 : 0,
 ): ConvertedAnthropicMessages {
 	const params: MessageParam[] = [];
 	const assistantLevels = new Map<number, AnthropicEffort>();
@@ -1793,30 +1855,18 @@ function convertMessages(
 
 	flushPendingSystemMessages();
 
-	// Add cache_control to the last user or system message to cache conversation history
-	if (cacheControl && params.length > 0) {
-		const lastMessage = params[params.length - 1];
-		if (lastMessage.role === "user" || lastMessage.role === "system") {
-			if (Array.isArray(lastMessage.content)) {
-				const lastBlock = lastMessage.content[lastMessage.content.length - 1];
-				if (
-					lastBlock &&
-					(lastBlock.type === "text" ||
-						lastBlock.type === "image" ||
-						lastBlock.type === "tool_result" ||
-						lastBlock.type === "tool_addition" ||
-						lastBlock.type === "tool_removal")
-				) {
-					(lastBlock as any).cache_control = cacheControl;
+	// Add cache_control to an optional stable checkpoint (every 15 messages) and the tail message,
+	// staying strictly within Anthropic's 4-breakpoint limit and monotonic TTL order.
+	if (cacheControl && params.length > 0 && maxMessageCacheBreakpoints >= 1) {
+		const tailAttached = attachMessageCacheControl(params[params.length - 1], cacheControl);
+		const remainingSlots = maxMessageCacheBreakpoints - (tailAttached ? 1 : 0);
+		if (remainingSlots >= 1 && params.length >= ANTHROPIC_CHECKPOINT_MIN_MESSAGES) {
+			const baseAnchor =
+				Math.floor((params.length - 2) / ANTHROPIC_CHECKPOINT_INTERVAL) * ANTHROPIC_CHECKPOINT_INTERVAL;
+			for (let index = baseAnchor; index >= Math.max(0, baseAnchor - 3); index--) {
+				if (index < params.length - 1 && attachMessageCacheControl(params[index], cacheControl)) {
+					break;
 				}
-			} else if (typeof lastMessage.content === "string") {
-				lastMessage.content = [
-					{
-						type: "text",
-						text: lastMessage.content,
-						cache_control: cacheControl,
-					},
-				] as any;
 			}
 		}
 	}

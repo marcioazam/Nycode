@@ -18,6 +18,7 @@ import {
 	toToolDeclaration,
 	validateToolArguments,
 } from "@nycode/ai";
+import { filterProviderReplayMessages } from "./replay-policy.ts";
 import { getDefaultStreamFn } from "./stream-fn.ts";
 import type {
 	AgentContext,
@@ -401,7 +402,7 @@ async function streamAssistantResponse(
 	}
 
 	// Convert to LLM-compatible messages (AgentMessage[] → Message[])
-	const llmMessages = await config.convertToLlm(messages);
+	const llmMessages = filterProviderReplayMessages(await config.convertToLlm(messages));
 
 	const llmContext = normalizeContext({ messages: llmMessages });
 
