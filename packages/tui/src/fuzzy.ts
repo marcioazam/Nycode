@@ -9,6 +9,55 @@ export interface FuzzyMatch {
 	score: number;
 }
 
+const NON_PRINTABLE_ASCII_RE = /[^\x20-\x7e]/;
+const COMBINING_DIACRITIC_RE = /[\u0300-\u036f]/g;
+const STROKED_OR_LIGATURE_MAP: Record<string, string> = {
+	ø: "o",
+	ł: "l",
+	đ: "d",
+	ð: "d",
+	ı: "i",
+	ħ: "h",
+	ŧ: "t",
+	ß: "ss",
+	æ: "ae",
+	œ: "oe",
+};
+const STROKED_OR_LIGATURE_RE = /[øłđðıħŧßæœ]/g;
+
+/**
+ * Normalize text for fuzzy search with a zero-overhead ASCII fast-path.
+ * Folds NFKD diacritics (e.g. "ação" -> "acao") and stroked/ligature letters ("Łódź" -> "lodz").
+ */
+export function foldSearchText(text: string): string {
+	if (!NON_PRINTABLE_ASCII_RE.test(text)) {
+		return text.toLowerCase();
+	}
+	return text
+		.normalize("NFKD")
+		.replace(COMBINING_DIACRITIC_RE, "")
+		.toLowerCase()
+		.replace(STROKED_OR_LIGATURE_RE, (ch) => STROKED_OR_LIGATURE_MAP[ch] ?? ch);
+}
+
+function isUnspacedScript(code: number): boolean {
+	return (
+		(code >= 0x3040 && code <= 0x30ff) || // Hiragana & Katakana
+		(code >= 0x3400 && code <= 0x4dbf) || // CJK Extension A
+		(code >= 0x4e00 && code <= 0x9fff) || // CJK Unified Ideographs
+		(code >= 0xac00 && code <= 0xd7af) // Hangul Syllables
+	);
+}
+
+function isWordBoundary(textLower: string, index: number): boolean {
+	if (index === 0) return true;
+	const prev = textLower[index - 1]!;
+	if (/[\s\-_./:]/.test(prev)) return true;
+	const currCode = textLower.charCodeAt(index);
+	const prevCode = prev.charCodeAt(0);
+	return isUnspacedScript(currCode) || isUnspacedScript(prevCode);
+}
+
 function scorePositions(textLower: string, positions: readonly number[]): number {
 	let score = 0;
 	let lastMatchIndex = -1;
@@ -28,7 +77,7 @@ function scorePositions(textLower: string, positions: readonly number[]): number
 		}
 
 		// Reward word boundary matches
-		if (i === 0 || /[\s\-_./:]/.test(textLower[i - 1]!)) {
+		if (isWordBoundary(textLower, i)) {
 			score -= 10;
 		}
 
@@ -86,8 +135,8 @@ function matchQuery(normalizedQuery: string, textLower: string): FuzzyMatch {
 }
 
 export function fuzzyMatch(query: string, text: string): FuzzyMatch {
-	const queryLower = query.toLowerCase();
-	const textLower = text.toLowerCase();
+	const queryLower = foldSearchText(query);
+	const textLower = foldSearchText(text);
 
 	const primaryMatch = matchQuery(queryLower, textLower);
 	if (primaryMatch.matches) {

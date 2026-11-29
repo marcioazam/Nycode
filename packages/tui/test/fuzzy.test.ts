@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { fuzzyFilter, fuzzyMatch } from "../src/fuzzy.ts";
+import { foldSearchText, fuzzyFilter, fuzzyMatch } from "../src/fuzzy.ts";
 
 describe("fuzzyMatch", () => {
 	it("empty query matches everything with score 0", () => {
@@ -74,6 +74,22 @@ describe("fuzzyMatch", () => {
 	it("matches swapped alpha numeric tokens", () => {
 		const result = fuzzyMatch("codex52", "gpt-5.2-codex");
 		assert.strictEqual(result.matches, true);
+	});
+
+	it("folds NFKD diacritics and stroked letters while keeping ASCII fast-path", () => {
+		assert.strictEqual(foldSearchText("Simple-ASCII_123"), "simple-ascii_123");
+		assert.strictEqual(foldSearchText("Revisão de Ação"), "revisao de acao");
+		assert.strictEqual(foldSearchText("Łódź & København ß"), "lodz & kobenhavn ss");
+		assert.strictEqual(fuzzyMatch("acao", "Revisão de Ação.md").matches, true);
+		assert.strictEqual(fuzzyMatch("lodz", "Łódź").matches, true);
+		assert.strictEqual(fuzzyMatch("kobenhavn", "København").matches, true);
+	});
+
+	it("rewards CJK script boundaries without requiring whitespace", () => {
+		const cjkBoundary = fuzzyMatch("検索", "コード検索ツール");
+		const midLatin = fuzzyMatch("cd", "abcdefg");
+		assert.strictEqual(cjkBoundary.matches, true);
+		assert.ok(cjkBoundary.score < midLatin.score);
 	});
 });
 

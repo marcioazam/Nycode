@@ -203,6 +203,26 @@ pub fn spawn(
     launch: &Launch,
     stdin: Stdio,
 ) -> std::io::Result<Child> {
+    spawn_with_resume(program, args, launch, stdin, false)
+}
+
+/// Start `program` keeping its primary thread suspended on Windows until `sys::group(&child)` attaches its Job Object.
+pub fn spawn_grouped(
+    program: &str,
+    args: &[String],
+    launch: &Launch,
+    stdin: Stdio,
+) -> std::io::Result<Child> {
+    spawn_with_resume(program, args, launch, stdin, true)
+}
+
+fn spawn_with_resume(
+    program: &str,
+    args: &[String],
+    launch: &Launch,
+    stdin: Stdio,
+    defer_resume: bool,
+) -> std::io::Result<Child> {
     let mut command = Command::new(program);
     command
         .current_dir(launch.cwd)
@@ -211,7 +231,7 @@ pub fn spawn(
         .stderr(Stdio::piped());
     sys::configure(&mut command, args, launch.env, launch.inherit_env);
     let child = command.spawn()?;
-    sys::after_spawn(&child);
+    sys::after_spawn(&child, defer_resume);
     Ok(child)
 }
 

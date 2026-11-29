@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Fuzzy search folds diacritics and stroked letters (`ø`, `ł`, `ß`, ...) and scores CJK and Hangul word boundaries
+
 ## [2.0.3] - 2026-11-26
 
 ### Added

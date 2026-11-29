@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- `maxParallelToolCalls` (default 10) bounds concurrent tool execution; a `sequential` tool is a barrier between parallel spans instead of making the whole batch sequential
+
+### Fixed
+
+- An exception in the middle of a tool batch no longer leaves tool calls without results: every unsettled call gets an error result
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

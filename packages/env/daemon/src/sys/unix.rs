@@ -353,7 +353,7 @@ pub fn configure(
     }
 }
 
-pub fn after_spawn(_child: &Child) {}
+pub fn after_spawn(_child: &Child, _defer_resume: bool) {}
 
 /// Run `on_signal` with the signal on its own thread when `SIGTERM`, `SIGINT` or `SIGHUP` arrives, instead of dying
 /// at once. Call before starting any other thread: threads inherit the blocked signals, so only this one receives

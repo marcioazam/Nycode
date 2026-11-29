@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- DeepSeek image token estimate (14 px patches, 544 px floor, 1024 token cap) and configurable `charsPerToken` and `imageTokens` in token estimation
+
+### Fixed
+
+- `nycode-messages` refuses redirects and base URLs with embedded credentials
+
 ## [2.0.3] - 2026-11-26
 
 ### Fixed

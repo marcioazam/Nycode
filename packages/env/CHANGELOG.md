@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, the daemon creates processes suspended and assigns them to their job object before they run, so no child escapes the job
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

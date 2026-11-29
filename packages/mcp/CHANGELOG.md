@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The streamable HTTP transport redacts the active bearer token from error messages
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23
