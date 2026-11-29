@@ -56,6 +56,10 @@ function resolveLocalRef(ref: string, root: Record<string, unknown>): Record<str
 	for (const rawSegment of ref.slice(2).split("/")) {
 		if (!isRecord(current)) return undefined;
 		const segment = rawSegment.replace(/~1/g, "/").replace(/~0/g, "~");
+		// Trust boundary: a `$ref` comes from a remote MCP server, so a pointer into the prototype chain
+		// (`__proto__`, `constructor`, `prototype`) must not resolve to an inherited object.
+		if (segment === "__proto__" || segment === "constructor" || segment === "prototype") return undefined;
+		if (!Object.hasOwn(current, segment)) return undefined;
 		current = current[segment];
 	}
 	return isRecord(current) ? current : undefined;

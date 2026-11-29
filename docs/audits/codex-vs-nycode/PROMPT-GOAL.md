@@ -2,7 +2,7 @@
 
 Repo: `nycode`, worktree `~/source/nycode-epic-codex`, branch `epic/codex-audit-improvements` (base `origin/main` `34ac275fc`, PR #460 aberta). Docs: `docs/audits/codex-vs-nycode/` — leia `STATUS.md`, `backlog.md` e o `achados/NN-*.md` do item antes de codar.
 
-Estado: 11 dos 39 achados implementados, commitados e pushed (HEAD `51ae41db7`; `npm run check` e `./test.sh` verdes, 2.876 testes). Faltam 28.
+Estado: 11 dos 39 achados implementados, commitados e pushed (HEAD `0a02eb596`; `npm run check` e `./test.sh` verdes, 2.876 testes). Faltam 28.
 
 ### Passo 1 — Fechar as metades (barato, alto valor)
 
@@ -24,7 +24,7 @@ Regra já registrada: comportamento do modelo entra atrás de flag `NYCODE_*` (O
 1. `npm run check` (verde, sem erros/warnings/infos).
 2. `./test.sh` do root (não-e2e completa). Nunca `npm test` nem vitest solto na raiz.
 3. `scripts/ci/run-static.sh` — diff-cover >= 80%. **Só após commit** (compara `BASE..HEAD`); cobertura baixa se resolve com testes, nunca afrouxando limiar.
-4. `bench-pr`: nada toca loop/prompts/esquemas do modelo; se pedir, documente delta zero conforme `docs/bench/RUNBOOK.md` (não re-rode cc-vanilla/pi-vanilla).
+4. `bench-pr`: nada toca loop/prompts/esquemas do modelo; se pedir, documente delta zero conforme `docs/bench/RUNBOOK.md` (não re-rode os braços de referência já medidos).
 
 ### Passo 5 — Entrega
 
