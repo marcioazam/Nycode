@@ -71,13 +71,7 @@ describe("PID start-time fence, execCommand group cleanup, shell env defaults, H
 			expect(grandchildPid).toBeGreaterThan(0);
 
 			await new Promise((resolve) => setTimeout(resolve, 80));
-			let alive = true;
-			try {
-				process.kill(grandchildPid, 0);
-			} catch {
-				alive = false;
-			}
-			expect(alive).toBe(false);
+			expect(isRunning(grandchildPid)).toBe(false);
 		},
 	);
 
@@ -188,3 +182,17 @@ describe("PID start-time fence, execCommand group cleanup, shell env defaults, H
 		}
 	});
 });
+
+/** Whether `pid` still runs. A killed orphan stays a zombie until PID 1 reaps it, and some sandbox inits never do. */
+function isRunning(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+	} catch {
+		return false;
+	}
+	try {
+		return !/^\d+ \(.*\) Z /.test(readFileSync(`/proc/${pid}/stat`, "utf-8"));
+	} catch {
+		return true; // no procfs (macOS): kill(0) succeeding is the answer
+	}
+}
