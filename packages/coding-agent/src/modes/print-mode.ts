@@ -169,8 +169,12 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 		return exitCode;
 	} catch (error: unknown) {
 		console.error(error instanceof Error ? error.message : String(error));
-		return 1;
+		exitCode = 1;
+		return exitCode;
 	} finally {
+		// The answer is already written: flush it first, so a dispose that hits the grace timeout and
+		// force-exits cannot truncate it.
+		await flushRawStdout();
 		// Keep the signal handlers until disposal is done: without one, a signal would kill the
 		// process mid-dispose (for example during a pending MCP token refresh).
 		await shutdownController.shutdown(exitCode);

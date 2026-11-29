@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import type { AssistantMessage, ToolResultMessage } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
 import { estimateAnchoredContextTokens, estimateProjectedContextTokens } from "../src/core/compaction/compaction.ts";
@@ -31,6 +31,7 @@ import {
 	registerStructuredOutput,
 	toolSchemaFor,
 	withForkModel,
+	withStructuredOutputTool,
 	writeForkSession,
 } from "../src/extensions/subagent/delegation.ts";
 
@@ -261,6 +262,26 @@ describe("session search (Achado 15)", () => {
 		index.close();
 		expect(toFtsQuery('a "b" c')).toBe('"a" """b""" "c"');
 	});
+	it("keeps each project's rows in the shared index and never returns another project's sessions", () => {
+		const root = temp("nycode-search-shared-");
+		const projectA = join(root, "sessions", "a");
+		const projectB = join(root, "sessions", "a_b");
+		mkdirSync(projectA, { recursive: true });
+		mkdirSync(projectB, { recursive: true });
+		session(projectA, "s.jsonl", "websocket in project a");
+		session(projectB, "s.jsonl", "websocket in project b");
+		const index = new SessionSearchIndex(join(root, "cache", "index.sqlite"));
+		const hitsA = index.search(projectA, "websocket");
+		expect(hitsA.length).toBeGreaterThan(0);
+		expect(hitsA.every((hit) => hit.sessionFile.startsWith(`${projectA}${sep}`))).toBe(true);
+		const hitsB = index.search(projectB, "websocket");
+		expect(hitsB.length).toBeGreaterThan(0);
+		expect(hitsB.every((hit) => hit.sessionFile.startsWith(`${projectB}${sep}`))).toBe(true);
+		// Searching B did not drop A's rows: A's next refresh re-indexes nothing.
+		expect(index.refresh(projectA)).toBe(0);
+		expect(index.refresh(projectB)).toBe(0);
+		index.close();
+	});
 });
 
 describe("subagent delegation (Achados 10 and 31)", () => {
@@ -313,10 +334,13 @@ describe("subagent delegation (Achados 10 and 31)", () => {
 		} as unknown as ExtensionAPI;
 		registerStructuredOutput(api, {});
 		expect(tool).toBeUndefined();
-		registerStructuredOutput(api, {
+		const childEnv: NodeJS.ProcessEnv = {
 			[OUTPUT_SCHEMA_ENV]: JSON.stringify({ type: "number" }),
 			[OUTPUT_FILE_ENV]: file,
-		});
+		};
+		registerStructuredOutput(api, childEnv);
+		// Grandchildren and shell commands inherit the environment; the parent's contract must not reach them.
+		expect(childEnv).toEqual({});
 		await tool?.execute("1", { result: 42 });
 		await expect(tool?.execute("2", { result: 7 })).rejects.toThrow(/already captured/);
 		expect(readStructuredOutput(file)).toBe(42);
@@ -328,6 +352,16 @@ describe("subagent delegation (Achados 10 and 31)", () => {
 				}
 			).systemPrompt,
 		).toContain("structured_output");
+	});
+
+	it("adds structured_output to a tools allowlist and leaves an open selection alone", () => {
+		expect(withStructuredOutputTool({ tools: ["read"] }).tools).toEqual(["read", "structured_output"]);
+		expect(withStructuredOutputTool({ tools: ["read", "structured_output"] }).tools).toEqual([
+			"read",
+			"structured_output",
+		]);
+		expect(withStructuredOutputTool<{ tools?: string[] }>({}).tools).toBeUndefined();
+		expect(withStructuredOutputTool({ tools: [] }).tools).toEqual([]);
 	});
 
 	it("adds the delegation fields to the schema only when enabled", () => {

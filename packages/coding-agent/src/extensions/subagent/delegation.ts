@@ -83,6 +83,12 @@ export function withForkModel(args: string[], model: string): string[] {
 	return [...out, "--model", model];
 }
 
+/** A tools allowlist replaces the child's whole selection, so it has to name the tool the child must call. */
+export const withStructuredOutputTool = <T extends { tools?: string[] }>(agent: T): T =>
+	agent.tools && agent.tools.length > 0 && !agent.tools.includes(STRUCTURED_OUTPUT_TOOL)
+		? { ...agent, tools: [...agent.tools, STRUCTURED_OUTPUT_TOOL] }
+		: agent;
+
 /** The schema the child's tool takes: object schemas as given, anything else under a `result` key. */
 export function toolSchemaFor(schema: Record<string, unknown>): { schema: Record<string, unknown>; wrapped: boolean } {
 	if (schema.type === "object") return { schema, wrapped: false };
@@ -115,6 +121,10 @@ export function registerStructuredOutput(nycode: ExtensionAPI, env: NodeJS.Proce
 	const raw = env[OUTPUT_SCHEMA_ENV];
 	const file = env[OUTPUT_FILE_ENV];
 	if (!raw || !file) return;
+	// The contract is between this child and its parent: grandchildren and shell commands inherit
+	// process.env and must neither register the tool nor write the parent's output file.
+	delete env[OUTPUT_SCHEMA_ENV];
+	delete env[OUTPUT_FILE_ENV];
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(raw);

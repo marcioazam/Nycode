@@ -388,7 +388,12 @@ export const sessionSelectorMethods = {
 						const next = (nextName ?? "").trim();
 						if (!next) return;
 						const mgr = SessionManager.open(sessionFilePath);
-						mgr.appendSessionInfo(next);
+						try {
+							mgr.appendSessionInfo(next);
+						} finally {
+							// The rename opened its own writer: release its lock share so another process can resume it.
+							mgr.dispose();
+						}
 					},
 					showRenameHint: true,
 					keybindings: this.keybindings,
@@ -449,10 +454,15 @@ export const sessionSelectorMethods = {
 	): Promise<{ cancelled: boolean }> {
 		const fork = SessionManager.forkFrom(sourcePath, cwd, this.sessionManager.getSessionDir());
 		const forkPath = fork.getSessionFile()!;
-		const result = await this.runtimeHost.switchSession(forkPath, {
-			withSession: options?.withSession,
-			projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
-		});
+		const result = await this.runtimeHost
+			.switchSession(forkPath, {
+				withSession: options?.withSession,
+				projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
+			})
+			.finally(() => {
+				// switchSession opens its own manager on the fork; this one only wrote it and must drop its lock share.
+				fork.dispose();
+			});
 		if (result.cancelled) {
 			// An extension vetoed the switch; drop the fork so cancelling leaves no copy behind.
 			fs.rmSync(forkPath, { force: true });

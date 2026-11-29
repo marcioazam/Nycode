@@ -27,6 +27,7 @@ import {
 	readStructuredOutput,
 	STRUCTURED_OUTPUT_TOOL,
 	withForkModel,
+	withStructuredOutputTool,
 	writeForkSession,
 } from "../delegation.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "../fleet/store.ts";
@@ -371,9 +372,11 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	// agent pins a tools allowlist.
 	// The routing policy (docs/subagent-routing-2026-11-13.md) picks model/effort and narrows tools/skills; without one `routed.agent` is `agent`.
 	const routed = resolveSpawn(agent, options.request, task);
-	const invocationAgent = withTeamTool(
+	const outputSchema = options.delegation?.outputSchema;
+	const teamAgent = withTeamTool(
 		memorySection ? { ...routed.agent, tools: withMemoryTools(routed.agent.tools) } : routed.agent,
 	);
+	const invocationAgent = outputSchema ? withStructuredOutputTool(teamAgent) : teamAgent;
 	let args = agentInvocationArgs(
 		invocationAgent,
 		resolveModelAlias(routed.agent.modelAlias, options.availableModels ?? []),
@@ -382,7 +385,6 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	// forkContext: same model as the parent, or the provider prefix the child inherits is cold.
 	const fork = options.delegation?.fork;
 	if (fork?.model) args = withForkModel(args, fork.model);
-	const outputSchema = options.delegation?.outputSchema;
 	let structuredDir: string | undefined;
 	// Claude's subagents run in-process and see the parent's --settings and
 	// --setting-sources; a child nycode process has to be handed them.
@@ -627,7 +629,8 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 			const value = readStructuredOutput(structuredEnv[OUTPUT_FILE_ENV]);
 			if (value === undefined) {
 				if (currentResult.exitCode === 0) currentResult.exitCode = 1;
-				currentResult.stderr ||= `the child finished without calling ${STRUCTURED_OUTPUT_TOOL}`;
+				// errorMessage is what the parent model reads first; the child's stderr is rarely empty (startup notices).
+				currentResult.errorMessage ||= `the child finished without calling ${STRUCTURED_OUTPUT_TOOL}`;
 			} else {
 				appendResultNote(currentResult, `Structured output (validated):\n${JSON.stringify(value, null, 2)}`);
 			}

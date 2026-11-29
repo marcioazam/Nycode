@@ -1,6 +1,8 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createExtensionRuntime } from "../src/core/extensions/loader.ts";
 import { ExtensionRunner } from "../src/core/extensions/runner.ts";
@@ -12,6 +14,7 @@ import { finishMessage, MAX_FINISH_INLINE_BYTES } from "../src/extensions/run/in
 import { MAX_TAIL_BYTES, RunRegistry, TAIL_LINES, utf8Tail } from "../src/extensions/run/registry.ts";
 import { execute } from "../src/extensions/run/tool.ts";
 import { cleanTitle } from "../src/extensions/session-title/index.ts";
+import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { assistantMsg, userMsg } from "./utilities.ts";
 
 const tempDirs: string[] = [];
@@ -94,6 +97,100 @@ describe("session write lock and flush (Achado 04)", () => {
 		first.dispose();
 		expect(existsSync(`${file}.lock`)).toBe(false);
 	});
+
+	it("managers of one process share the lock until the last one releases (resume of the open session)", () => {
+		const dir = tempDir("nycode-sess-share-");
+		const first = SessionManager.create(dir, dir);
+		first.appendMessage(userMsg("hello"));
+		const file = first.getSessionFile()!;
+		const second = SessionManager.open(file, dir);
+		first.dispose();
+		expect(existsSync(`${file}.lock`)).toBe(true);
+		second.appendMessage(assistantMsg("still locked"));
+		second.dispose();
+		expect(existsSync(`${file}.lock`)).toBe(false);
+	});
+
+	it("a branch releases the source file and locks the new one", () => {
+		const dir = tempDir("nycode-sess-branch-");
+		const sm = SessionManager.create(dir, dir);
+		const leaf = sm.appendMessage(userMsg("hello"));
+		sm.appendMessage(assistantMsg("hi"));
+		const source = sm.getSessionFile()!;
+		const branched = sm.createBranchedSession(leaf)!;
+		expect(existsSync(`${source}.lock`)).toBe(false);
+		expect(existsSync(`${branched}.lock`)).toBe(true);
+		sm.dispose();
+		expect(existsSync(`${branched}.lock`)).toBe(false);
+	});
+
+	it("reclaims a lock carrying our pid that no manager of this process holds (pid reuse)", () => {
+		const dir = tempDir("nycode-sess-pidreuse-");
+		const sm = SessionManager.create(dir, dir);
+		sm.appendMessage(userMsg("hello"));
+		const file = sm.getSessionFile()!;
+		sm.dispose();
+		writeFileSync(`${file}.lock`, JSON.stringify({ pid: process.pid, started: "earlier-process", sessionId: "x" }));
+		const reopened = SessionManager.open(file, dir);
+		expect(JSON.parse(readFileSync(`${file}.lock`, "utf8")).started).not.toBe("earlier-process");
+		reopened.dispose();
+		expect(existsSync(`${file}.lock`)).toBe(false);
+	});
+
+	it("treats a fresh empty lock as a writer mid-create and an old one as corrupt", () => {
+		const dir = tempDir("nycode-sess-empty-");
+		const sm = SessionManager.create(dir, dir);
+		sm.appendMessage(userMsg("hello"));
+		const file = sm.getSessionFile()!;
+		sm.dispose();
+		writeFileSync(`${file}.lock`, "");
+		expect(() => SessionManager.open(file, dir)).toThrow(SessionLockError);
+		const old = new Date(Date.now() - 60_000);
+		utimesSync(`${file}.lock`, old, old);
+		const reopened = SessionManager.open(file, dir);
+		expect(JSON.parse(readFileSync(`${file}.lock`, "utf8")).pid).toBe(process.pid);
+		reopened.dispose();
+	});
+
+	it("reclaims the lock of a writer process killed with SIGKILL", async () => {
+		const dir = tempDir("nycode-sess-sigkill-");
+		const sm = SessionManager.create(dir, dir);
+		sm.appendMessage(userMsg("hello"));
+		const file = sm.getSessionFile()!;
+		sm.dispose();
+
+		const script = join(dir, "writer.mjs");
+		writeFileSync(
+			script,
+			[
+				"const { SessionManager } = await import(process.argv[2]);",
+				"const sm = SessionManager.open(process.argv[3], process.argv[4]);",
+				'sm.appendMessage({ role: "user", content: "from child", timestamp: 1 });',
+				'process.stdout.write("locked\\n");',
+				"setInterval(() => {}, 1000);",
+			].join("\n"),
+		);
+		const moduleUrl = pathToFileURL(join(import.meta.dirname, "../src/core/session-manager.ts")).href;
+		const child = spawn(process.execPath, [script, moduleUrl, file, dir], { stdio: ["ignore", "pipe", "inherit"] });
+		await new Promise<void>((resolve, reject) => {
+			child.once("error", reject);
+			child.once("exit", (code) => reject(new Error(`writer exited early with ${code}`)));
+			child.stdout.on("data", (chunk: Buffer) => {
+				if (chunk.toString().includes("locked")) resolve();
+			});
+		});
+		expect(JSON.parse(readFileSync(`${file}.lock`, "utf8")).pid).toBe(child.pid);
+		expect(() => SessionManager.open(file, dir)).toThrow(SessionLockError);
+
+		child.removeAllListeners("exit");
+		const exited = new Promise((resolve) => child.once("exit", resolve));
+		child.kill("SIGKILL");
+		await exited;
+		const reopened = SessionManager.open(file, dir);
+		expect(JSON.parse(readFileSync(`${file}.lock`, "utf8")).pid).toBe(process.pid);
+		expect(reopened.getEntries().some((e) => e.type === "message" && e.message.role === "user")).toBe(true);
+		reopened.dispose();
+	}, 20_000);
 
 	it("in-memory sessions flush and dispose without touching disk", () => {
 		const sm = SessionManager.inMemory("/tmp");
@@ -195,7 +292,83 @@ describe("bounded process shutdown (Achado 17)", () => {
 		expect(complete).not.toHaveBeenCalled();
 		ctl.cancel();
 	});
+
+	it("interactive shutdown restores the terminal and exits when dispose hangs or throws", async () => {
+		vi.useFakeTimers();
+		const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as typeof process.exit);
+		try {
+			for (const dispose of [() => new Promise<void>(() => {}), () => Promise.reject(new Error("boom"))]) {
+				exit.mockClear();
+				const ctx = interactiveShutdownContext(dispose);
+				// A hung dispose never settles; a thrown one rejects and must not cancel the forced exit.
+				void interactiveProto.shutdown.call(ctx, { fromSignal: true }).catch(() => {});
+				await vi.advanceTimersByTimeAsync(PROCESS_SHUTDOWN_TIMEOUT_MS - 1);
+				expect(exit).not.toHaveBeenCalled();
+				await vi.advanceTimersByTimeAsync(1);
+				expect(ctx.ui.stop).toHaveBeenCalledTimes(1);
+				expect(exit).toHaveBeenCalledWith(0);
+			}
+		} finally {
+			exit.mockRestore();
+		}
+	});
+
+	it("a second signal during a stuck interactive shutdown exits with the signal code", () => {
+		const handlers = new Map<string, () => void>();
+		const prepend = vi.spyOn(process, "prependListener").mockImplementation(((event: string, fn: () => void) => {
+			handlers.set(event, fn);
+			return process;
+		}) as typeof process.prependListener);
+		const ctx = {
+			isShuttingDown: false,
+			signalCleanupHandlers: [] as Array<() => void>,
+			unregisterSignalHandlers: vi.fn(),
+			shutdown: vi.fn(async () => {
+				ctx.isShuttingDown = true;
+			}),
+			forceExitStuckShutdown: vi.fn(),
+			emergencyTerminalExit: vi.fn(),
+		};
+		try {
+			interactiveProto.registerSignalHandlers.call(ctx);
+			handlers.get("SIGHUP")!();
+			expect(ctx.forceExitStuckShutdown).not.toHaveBeenCalled();
+			handlers.get("SIGHUP")!();
+			expect(ctx.forceExitStuckShutdown).toHaveBeenCalledWith(129);
+		} finally {
+			prepend.mockRestore();
+			for (const cleanup of ctx.signalCleanupHandlers) cleanup();
+		}
+	});
 });
+
+interface InteractiveShutdownContext {
+	isShuttingDown: boolean;
+	runtimeHost: { dispose: () => Promise<void> };
+	ui: { stop: ReturnType<typeof vi.fn>; terminal: { drainInput: () => Promise<void> } };
+	themeController: { disableAutoSync: () => void };
+	stop: ReturnType<typeof vi.fn>;
+	forceExitStuckShutdown(code: number): never;
+}
+
+const interactiveProto = InteractiveMode.prototype as unknown as {
+	shutdown(this: InteractiveShutdownContext, options?: { fromSignal?: boolean }): Promise<void>;
+	forceExitStuckShutdown(this: InteractiveShutdownContext, code: number): never;
+	registerSignalHandlers(this: object): void;
+};
+
+function interactiveShutdownContext(dispose: () => Promise<void>): InteractiveShutdownContext {
+	return {
+		isShuttingDown: false,
+		runtimeHost: { dispose },
+		ui: { stop: vi.fn(), terminal: { drainInput: async () => {} } },
+		themeController: { disableAutoSync: () => {} },
+		stop: vi.fn(),
+		forceExitStuckShutdown(code: number): never {
+			return interactiveProto.forceExitStuckShutdown.call(this, code);
+		},
+	};
+}
 
 describe("run registry (Achados 20 and 28)", () => {
 	it("waitFor resolves on finish without polling, and on timeout/abort", async () => {

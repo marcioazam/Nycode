@@ -333,11 +333,24 @@ interface SessionLockPayload {
 	sessionId: string;
 }
 
-const activeSessionLockOwners = new Map<string, SessionManager>();
+// One lock file per session file and process; every SessionManager of this process that writes the file shares it,
+// and the file is removed only when the last of them releases.
+const activeSessionLockOwners = new Map<string, Set<SessionManager>>();
 let exitCleanupRegistered = false;
+
+/** A lock file younger than this with no payload is a writer between create and write, not a corrupt file. */
+const FRESH_LOCK_GRACE_MS = 2_000;
 
 function sessionLockPath(sessionFile: string): string {
 	return `${sessionFile}.lock`;
+}
+
+function isFreshLockFile(lockPath: string): boolean {
+	try {
+		return Date.now() - statSync(lockPath).mtimeMs < FRESH_LOCK_GRACE_MS;
+	} catch {
+		return false;
+	}
 }
 
 function isLockPayloadAlive(payload: SessionLockPayload): boolean {
@@ -1189,16 +1202,17 @@ export class SessionManager {
 		if (!this.persist) return;
 		const resolvedTarget = resolvePath(targetFile);
 		if (this.lockedSessionFile === resolvedTarget) return;
-		if (this.lockedSessionFile && this.lockedSessionFile !== resolvedTarget) {
-			this.releaseWriteLock();
-		}
+		if (this.lockedSessionFile) this.releaseWriteLock();
 
-		const existingInProcessOwner = activeSessionLockOwners.get(resolvedTarget);
-		if (existingInProcessOwner && existingInProcessOwner !== this) {
-			if (this.exclusiveLock || existingInProcessOwner.exclusiveLock) {
+		const inProcessOwners = activeSessionLockOwners.get(resolvedTarget);
+		if (inProcessOwners) {
+			// Another SessionManager of this process already holds the file lock (resume of the open session,
+			// fork, selector rename): share it, so the file stays locked until the last of them releases.
+			if (this.exclusiveLock || [...inProcessOwners].some((owner) => owner.exclusiveLock)) {
 				throw new SessionLockError(resolvedTarget, process.pid);
 			}
-			// Re-entrant non-exclusive open in the same process (e.g. fork/selector/test readback).
+			inProcessOwners.add(this);
+			this.lockedSessionFile = resolvedTarget;
 			return;
 		}
 
@@ -1218,7 +1232,7 @@ export class SessionManager {
 					closeSync(fd);
 				}
 				ensureProcessExitLockCleanup();
-				activeSessionLockOwners.set(resolvedTarget, this);
+				activeSessionLockOwners.set(resolvedTarget, new Set([this]));
 				this.lockedSessionFile = resolvedTarget;
 				return;
 			} catch (err) {
@@ -1229,17 +1243,15 @@ export class SessionManager {
 				}
 				if (code !== "EEXIST") throw err;
 
+				// No SessionManager of this process holds the file, so a lock carrying our own pid was left by an
+				// earlier process that had the same pid (pid numbering restarts in containers) and is stale.
 				const holder = readLockPayload(lockPath);
 				if (holder && holder.pid !== process.pid && isLockPayloadAlive(holder)) {
 					throw new SessionLockError(resolvedTarget, holder.pid);
 				}
-				if (holder && holder.pid === process.pid && !this.exclusiveLock) {
-					return;
+				if (!holder && isFreshLockFile(lockPath)) {
+					throw new SessionLockError(resolvedTarget, 0);
 				}
-				if (holder && holder.pid === process.pid && this.exclusiveLock && existingInProcessOwner) {
-					throw new SessionLockError(resolvedTarget, holder.pid);
-				}
-				// Stale or corrupt lock file: reclaim and retry once.
 				try {
 					rmSync(lockPath, { force: true });
 				} catch {
@@ -1247,14 +1259,17 @@ export class SessionManager {
 				}
 			}
 		}
+		// Another process recreated the lock between our reclaim and retry.
+		throw new SessionLockError(resolvedTarget, readLockPayload(lockPath)?.pid ?? 0);
 	}
 
-	/** Release any exclusive writer lock held by this SessionManager instance. */
+	/** Release this instance's share of the session write lock; the lock file goes when the last sharer releases. */
 	releaseWriteLock(): void {
 		const target = this.lockedSessionFile;
 		if (!target) return;
 		this.lockedSessionFile = undefined;
-		if (activeSessionLockOwners.get(target) !== this) return;
+		const owners = activeSessionLockOwners.get(target);
+		if (!owners?.delete(this) || owners.size > 0) return;
 		activeSessionLockOwners.delete(target);
 		const lockPath = sessionLockPath(target);
 		const holder = readLockPayload(lockPath);
@@ -2045,6 +2060,8 @@ export class SessionManager {
 
 			this.fileEntries = [header, ...pathWithoutLabels, ...labelEntries];
 			this.sessionId = newSessionId;
+			// The branch writes a new file; keeping the source locked would block resuming it elsewhere.
+			this.releaseWriteLock();
 			this.sessionFile = newSessionFile;
 			this._buildIndex();
 
