@@ -33,11 +33,12 @@ Verificação local desta sessão: `residuo.py` exit 0, `criterio2.py` exit 0, `
 ### CI do PR #450 no HEAD `2a307590e`
 
 `ci-static` (o único que estava vermelho antes, por `residuo`) passou. `build-check` e `test (other)` falharam por
-catálogo do `models.dev`, não por esta branch: ver Pendente.
+catálogo do `models.dev`, não por esta branch: ver Pendente. A branch foi depois atualizada com `main` (merge
+`49bd0be38`, que traz as auditorias Codex #453/#456); nenhum arquivo fora de `docs/audits/opencode-vs-nycode` difere de
+`origin/main`.
 
 ## Pendente
 
-- PR #450 está `BEHIND main` (main avançou com as auditorias Codex #453 e #456): atualizar a branch antes do merge.
 - `build-check` e `test (other)` vermelhos no PR #450 (run 46293922277, HEAD `2a307590e`): não são desta branch. Os
   testes `packages/ai/test/{baseten,qwen-token-plan}-models.test.ts` falham porque `npm run build` regenera o catálogo a
   partir do `models.dev` ao vivo e o upstream mudou depois do último run verde da main (2026-11-28T15:27Z):
