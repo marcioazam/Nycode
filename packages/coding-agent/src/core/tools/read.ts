@@ -1,11 +1,12 @@
 import type { ImageContent, ModelImageResizeOptions, TextContent } from "@nycode/ai";
 import { constants } from "fs";
-import { access as fsAccess, open as fsOpen, readFile as fsReadFile } from "fs/promises";
+import { access as fsAccess, open as fsOpen, readFile as fsReadFile, stat as fsStat } from "fs/promises";
 import { type Static, Type } from "typebox";
 import { TextDecoder } from "util";
 import { processImage } from "../../utils/image-process.ts";
 import { detectSupportedImageMimeTypeFromFile } from "../../utils/mime.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import { type FileStamp, hasVisibleUnchangedRead, readBeforeEditEnabled, recordRead } from "./file-read-state.ts";
 import { resolveReadPathAsync } from "./path-utils.ts";
 import { readRenderers } from "./renderers/read.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -63,6 +64,8 @@ export interface ReadOperations {
 	 * the signal aborts; the read tool also stops consuming the stream then.
 	 */
 	createReadStream?: (absolutePath: string, options: { signal?: AbortSignal }) => AsyncIterable<Uint8Array>;
+	/** Modification time and size, for read dedup and read-before-edit. Without it reads are not recorded. */
+	stat?: (absolutePath: string) => Promise<FileStamp>;
 }
 
 const defaultReadOperations: ReadOperations = {
@@ -70,6 +73,10 @@ const defaultReadOperations: ReadOperations = {
 	createReadStream: readLocalFileChunks,
 	access: (path) => fsAccess(path, constants.R_OK),
 	detectImageMimeType: detectSupportedImageMimeTypeFromFile,
+	stat: async (path) => {
+		const stats = await fsStat(path);
+		return { mtimeMs: stats.mtimeMs, size: stats.size };
+	},
 };
 
 /**
@@ -98,7 +105,16 @@ export interface ReadToolOptions {
 	resizeOptions?: ModelImageResizeOptions;
 	/** Custom operations for file reading. Default: local filesystem */
 	operations?: ReadOperations;
+	/**
+	 * Answer a repeat read of an unchanged file range with a short stub while the earlier result is still in
+	 * context (ZCode audit finding 09). Default: `NYCODE_READ_DEDUP=1`, off until evaluated.
+	 */
+	dedupUnchanged?: boolean;
 }
+
+/** Text a repeat read of an unchanged range gets instead of the content. */
+export const READ_UNCHANGED_STUB =
+	"[File unchanged since your earlier read of this path and range (same mtime and size); that result is still in your context. Refer to it instead of reading again.]";
 
 /** The image block and its note, or the text for text files and images that could not be processed. */
 function toReadOutput(content: (TextContent | ImageContent)[]): ReadToolOutput {
@@ -233,6 +249,7 @@ export function createReadToolDefinition(
 	const autoResizeImages = options?.autoResizeImages ?? true;
 	const fallbackResizeOptions = options?.resizeOptions;
 	const ops = options?.operations ?? defaultReadOperations;
+	const dedup = options?.dedupUnchanged ?? process.env.NYCODE_READ_DEDUP === "1";
 	return {
 		name: "read",
 		label: "read",
@@ -243,7 +260,7 @@ export function createReadToolDefinition(
 		outputSchema: readOutputSchema,
 		constrainedSampling: { type: "json_schema", strict: "prefer" },
 		async execute(
-			_toolCallId,
+			toolCallId,
 			{ path, offset, limit }: { path: string; offset?: number; limit?: number },
 			signal?: AbortSignal,
 			_onUpdate?,
@@ -269,7 +286,26 @@ export function createReadToolDefinition(
 							// Check if file exists and is readable.
 							await ops.access(absolutePath);
 							if (aborted) return;
+							const sessionManager = ctx?.sessionManager;
+							const stamp =
+								sessionManager && ops.stat && (dedup || readBeforeEditEnabled())
+									? await ops.stat(absolutePath)
+									: undefined;
+							if (aborted) return;
 							const mimeType = ops.detectImageMimeType ? await ops.detectImageMimeType(absolutePath) : undefined;
+							// A nested call (id `<calling id>/<n>`, see ExtensionToolContext.executeTool) returns to a
+							// script, not to the model, so it neither gets the stub nor leaves a result to point back to.
+							const dedupView = dedup && !mimeType && !toolCallId.includes("/");
+							if (
+								dedupView &&
+								stamp &&
+								sessionManager &&
+								hasVisibleUnchangedRead(sessionManager, absolutePath, offset, limit, stamp)
+							) {
+								signal?.removeEventListener("abort", onAbort);
+								resolve({ content: [{ type: "text", text: READ_UNCHANGED_STUB }], details: undefined });
+								return;
+							}
 							let content: (TextContent | ImageContent)[];
 							let details: ReadToolDetails | undefined;
 							if (mimeType) {
@@ -344,6 +380,14 @@ export function createReadToolDefinition(
 							}
 
 							if (aborted) return;
+							if (stamp && sessionManager) {
+								recordRead(
+									sessionManager,
+									absolutePath,
+									stamp,
+									dedupView ? { offset, limit, toolCallId } : undefined,
+								);
+							}
 							signal?.removeEventListener("abort", onAbort);
 							resolve({ content, details });
 						} catch (error: any) {
