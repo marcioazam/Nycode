@@ -14,10 +14,12 @@ custo x benefício. Só documentação: nenhum código, teste, config ou prompt 
   `inventario/<grupo>.md`).
 - [matriz.md](matriz.md): 41 linhas, arquivo:linha dos dois lados, linha de base de tokens medida.
 - `achados/`: 20 achados (A: 01-05, 19; B: 06-18, 20), um arquivo cada.
+- [censo-flags.md](censo-flags.md): as 161 flags `OPENCODE_*` triadas (1 H, já coberta; 129 I; 31 T).
 - [censo.md](censo.md): extrator sobre os 8809 arquivos; toda feature registrada (plugin, tool, hook, rota) triada.
 - [backlog.md](backlog.md): ordem de execução proposta.
 - [rejeitados.md](rejeitados.md): 36 itens classe C com motivo.
 - [fontes.md](fontes.md): buscas, URLs, vetting do clone, método de medição, lacunas.
+- [STATUS.md](STATUS.md): o que está finalizado, o que está pendente e as lacunas que permanecem.
 
 ## Método
 

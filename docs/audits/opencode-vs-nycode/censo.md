@@ -23,7 +23,7 @@ rejeitados.
 | Hooks | 12 | 10 | 2 |
 | Mensagens sintéticas | 1 | 1 | 0 |
 | Rotas HTTP | 122 | 29 | 93 |
-| Flags `OPENCODE_*` | 161 | n/a | não triadas (configuração) |
+| Flags `OPENCODE_*` | 161 | n/a | 161 em `censo-flags.md` (1 H, 129 I, 31 T) |
 
 ## Profundidade de leitura (honesta)
 

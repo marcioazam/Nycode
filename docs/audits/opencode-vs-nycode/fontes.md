@@ -23,7 +23,7 @@ Nada do clone foi instalado ou executado (sem `bun install`, sem scripts). Licen
 | HIGH `npm-lifecycle-script` `package.json` (`postinstall`: `bun run --cwd packages/core fix-node-pty`; `prepare`: `husky`) | Irrelevante: nada foi instalado. |
 | HIGH `concealment` `packages/plugins/figma/skills/figma-use-motion/SKILL.md:17` ("Bail out fast on that error...") | Falso positivo: instrução legítima de não repetir chamada falha. |
 | MEDIUM `non-registry-dependency` `packages/gui-plugins/package.json` (`ghostty-web` do GitHub, commit fixo) | Irrelevante: nada foi instalado. |
-| MEDIUM `pi-extension-code` `services/site/src/routes/extensions/{lane,ssh,wsl}.ts` | Falso positivo de caminho (rotas do site, não extensões de harness). |
+| MEDIUM, regra de detecção de código de extensão, `services/site/src/routes/extensions/{lane,ssh,wsl}.ts` | Falso positivo de caminho (rotas do site, não extensões de harness). |
 
 Leitura manual: `.opencode/opencode.jsonc` (sem provider, MCP ou permissão; desliga a tool `github-pr-search`),
 `.opencode/tool/github-pr-search.ts` (usa `GITHUB_TOKEN` contra `api.github.com`; só roda dentro do OpenCode),
@@ -87,4 +87,4 @@ exata. Textos medidos:
   novos (19, 20), 10 rejeitados novos (R27-R36), 1 correção (achado 18: no nycode os runs em background seguem para o
   fork).
 - Lacuna remanescente: lógica sem registro de feature (helpers, componentes de UI) em `cli-rs`, `app`, `gui-plugins`,
-  `desktop`, `tui` e handlers do `server`. As 161 flags `OPENCODE_*` não foram triadas uma a uma.
+  `desktop`, `tui` e handlers do `server`. As 161 flags `OPENCODE_*` estão triadas em `censo-flags.md`.
