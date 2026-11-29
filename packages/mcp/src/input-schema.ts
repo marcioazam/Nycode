@@ -60,6 +60,7 @@ function resolveLocalRef(ref: string, root: Record<string, unknown>): Record<str
 		// (`__proto__`, `constructor`, `prototype`) must not resolve to an inherited object.
 		if (segment === "__proto__" || segment === "constructor" || segment === "prototype") return undefined;
 		if (!Object.hasOwn(current, segment)) return undefined;
+		// nosemgrep: javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop -- read-only lookup: the segment is an own property and prototype keys were rejected above
 		current = current[segment];
 	}
 	return isRecord(current) ? current : undefined;
