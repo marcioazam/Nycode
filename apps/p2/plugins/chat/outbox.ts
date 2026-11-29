@@ -21,6 +21,8 @@ export type Outgoing = {
 	readonly item: Extract<Item, { type: "user" }>;
 	/** Accepted: its submission (a queued input's ID), and the conversation's newest entry before it. */
 	readonly sent?: { readonly submissionId: number; readonly after: number };
+	/** Releases resources held for this queued message (such as image preview object URLs) once it leaves the outbox. */
+	readonly release?: () => void;
 };
 
 /** How an open conversation sends: the server's call, and what to do with a refused message. */
@@ -79,13 +81,16 @@ export class Outbox {
 	take(id: string): Outgoing | undefined {
 		const message = this.#messages.find((candidate) => candidate.id === id);
 		if (!message || message.sent || message.id === this.#inFlight) return undefined;
-		this.remove(id);
+		this.#set(this.#messages.filter((candidate) => candidate.id !== id));
 		return message;
 	}
 
 	/** Drops `id`, sent or not. */
 	remove(id: string): void {
+		const removed = this.#messages.find((message) => message.id === id);
+		if (!removed) return;
 		this.#set(this.#messages.filter((message) => message.id !== id));
+		removed.release?.();
 	}
 
 	/**
@@ -110,8 +115,18 @@ export class Outbox {
 
 	/** Drops accepted messages that `shown` says the transcript shows now. */
 	settle(shown: (message: Outgoing) => boolean): void {
-		const kept = this.#messages.filter((message) => !message.sent || !shown(message));
-		if (kept.length !== this.#messages.length) this.#set(kept);
+		const dropped: Outgoing[] = [];
+		const kept = this.#messages.filter((message) => {
+			if (message.sent && shown(message)) {
+				dropped.push(message);
+				return false;
+			}
+			return true;
+		});
+		if (dropped.length) {
+			this.#set(kept);
+			for (const message of dropped) message.release?.();
+		}
 	}
 
 	#set(messages: readonly Outgoing[]): void {
@@ -134,14 +149,19 @@ export class Outbox {
 					const sent = await sender.send(next);
 					this.#attempt = 0;
 					// Removed meanwhile (its chip's ×): the server has it now and shows it.
-					if (this.#messages.some((message) => message.id === next.id))
+					if (this.#messages.some((message) => message.id === next.id)) {
 						this.#set(this.#messages.map((message) => (message.id === next.id ? { ...message, sent } : message)));
-					setTimeout(() => this.remove(next.id), this.#shownAtMost);
+						setTimeout(() => this.remove(next.id), this.#shownAtMost);
+					}
 				} catch (error) {
 					if (sender.refused(error) || this.#attempt + 1 >= GIVE_UP) {
 						this.#attempt = 0;
-						this.remove(next.id);
-						sender.restore(next, error);
+						this.#set(this.#messages.filter((message) => message.id !== next.id));
+						try {
+							sender.restore(next, error);
+						} finally {
+							next.release?.();
+						}
 						continue;
 					}
 					this.#retry = setTimeout(() => void this.#run(), this.#retryDelay(this.#attempt++));

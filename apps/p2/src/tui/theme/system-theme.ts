@@ -437,6 +437,10 @@ export function terminalAppearance(background: RgbColor, foreground?: RgbColor):
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
+function quantizeRgb({ r, g, b }: RgbColor): RgbColor {
+	return { r: Math.round(r), g: Math.round(g), b: Math.round(b) };
+}
+
 function hexOf({ r, g, b }: RgbColor): string {
 	return `#${[r, g, b].map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("")}`;
 }
@@ -503,21 +507,26 @@ export function generateSystemThemeColors(input: SystemThemeInput): SystemThemeC
 	};
 
 	/**
-	 * Keep a panel light enough (or dark enough) that white (or black) text still reaches the body text
-	 * minimum on it. This only matters for backgrounds near mid-gray, where it barely does on the background.
+	 * Keep a panel dark enough (or light enough) that white (or black) text still reaches the body text
+	 * minimum on it after hex quantization. When the panel family at `backgroundL` already fails (e.g. a
+	 * saturated mid-lightness background whose OKLab lightness has lower WCAG luminance than the panel hue),
+	 * search outward toward the safe extreme (black on dark, white on light).
 	 */
 	const extremeText = lighter ? { r: 255, g: 255, b: 255 } : { r: 0, g: 0, b: 0 };
-	const readable = (color: RgbColor) => wcagContrast(extremeText, color) >= TEXT_MINIMUM_WCAG_CONTRAST;
+	const safePanel = lighter ? { r: 0, g: 0, b: 0 } : { r: 255, g: 255, b: 255 };
+	const readable = (color: RgbColor) => wcagContrast(extremeText, quantizeRgb(color)) >= TEXT_MINIMUM_WCAG_CONTRAST;
 	const limitPanel = (token: ThemeToken, l: number): RgbColor => {
 		const color = paint(token, l);
 		if (readable(color)) return color;
-		let [low, high] = [backgroundL, l];
+		const safe = lighter ? 0 : 1;
+		let [low, high] = readable(paint(token, backgroundL)) ? [backgroundL, l] : [safe, backgroundL];
 		for (let index = 0; index < 20; index++) {
 			const middle = (low + high) / 2;
 			if (readable(paint(token, middle))) low = middle;
 			else high = middle;
 		}
-		return paint(token, low);
+		const limited = paint(token, low);
+		return readable(limited) ? limited : safePanel;
 	};
 
 	const solve = (t: number): Map<Surface | ThemeToken, RgbColor> | undefined => {
@@ -619,8 +628,11 @@ function anchored(source: SourceColor, family: Family, lightness: number, satura
 
 /** Move a text color toward white or black until it reaches the WCAG minimum on every surface. */
 function withTextContrast(color: RgbColor, surfaces: RgbColor[], lighter: boolean): RgbColor {
-	const meets = (candidate: RgbColor) =>
-		surfaces.every((surface) => wcagContrast(candidate, surface) >= TEXT_MINIMUM_WCAG_CONTRAST);
+	const quantized = surfaces.map(quantizeRgb);
+	const meets = (candidate: RgbColor) => {
+		const rounded = quantizeRgb(candidate);
+		return quantized.every((surface) => wcagContrast(rounded, surface) >= TEXT_MINIMUM_WCAG_CONTRAST);
+	};
 	if (meets(color)) return color;
 	const { h, s, l } = okhslOf(color);
 	const at = (lightness: number) => okhslColor(h, s, lightness);

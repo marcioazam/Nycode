@@ -1,6 +1,7 @@
 // Ported from zzzzzzzzzzzzzzzzz-question-view.test.ts: the question tool shows as a list
 // (● chosen, ○ the rest), drawn only once.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { buildQuestionLines } from "../../../src/extensions/question/view.ts";
 import { asTheme, captureTool, type Rendered } from "./support.ts";
 
 // Fixed icon in the tests: without a Nerd Font the question uses `?` (see questionGlyph).
@@ -103,5 +104,86 @@ describe("question result view", () => {
 
 	it("without details the result stays the returned text", () => {
 		expect(draw(tool.renderResult({ content: [{ type: "text", text: "erro" }] }, {}, theme))).toEqual(["erro"]);
+	});
+
+	it("S02R5-1: questionBlock sanitiza question, header, labels, answer e note", () => {
+		const optA = "Sim\x1b]52;c;QQ==\x07\x1b[2J";
+		const out = open({
+			header: "Cab\x1b]0;pwn\x07",
+			question: "Qual\x1b]52;c;QQ==\x07\x1b[31m?\x1b[0m\r",
+			options: [optA, "Não\x1b[2J"],
+			answer: optA,
+			note: "obs\x1b]52;c;QQ==\x07ok",
+		}).join("\n");
+		expect(out).not.toContain("\x1b");
+		expect(out).not.toContain("\x07");
+		expect(out).not.toContain("\r");
+		expect(out).not.toContain("52;c;QQ==");
+		expect(out).not.toContain("pwn");
+		expect(out).toContain("Cab");
+		expect(out).toContain("Qual?");
+		expect(out).toContain("obsok");
+		expect(out).toContain("<success:●> <text:Sim>");
+	});
+
+	it("S02R5-1: buildQuestionLines sanitiza question, header, opções e descrições", () => {
+		const plainTheme = asTheme({ fg: (_c: string, s: string) => s, bold: (s: string) => s });
+		const out = buildQuestionLines({
+			width: 100,
+			question: "Pergunta\x1b]52;c;QQ==\x07\x1b[2J\x1b[31m!\x1b[0m\r",
+			header: "Cab\x1b]0;pwn\x07",
+			options: [
+				{
+					label: "Opt\x1b]52;c;QQ==\x07A",
+					description: "Desc\x1b[2J\x1b]0;pwn\x07ok",
+				},
+			],
+			optionIndex: 0,
+			editMode: false,
+			multiSelect: false,
+			checked: [false],
+			editor: { render: () => [] } as never,
+			theme: plainTheme,
+		}).join("\n");
+		expect(out).not.toContain("\x1b");
+		expect(out).not.toContain("\x07");
+		expect(out).not.toContain("\r");
+		expect(out).not.toContain("52;c;QQ==");
+		expect(out).not.toContain("pwn");
+		expect(out).toContain("Cab");
+		expect(out).toContain("Pergunta!");
+		expect(out).toContain("OptA");
+		expect(out).toContain("Descok");
+	});
+
+	it("S02R2-7: multiSelect com vírgula no rótulo marca apenas as opções escolhidas", () => {
+		const fallback = { question: "Q?", options: ["a", "a, b"], multiSelect: true, answer: "a, b" };
+		expect(open(fallback).slice(2)).toEqual(["<dim:│> <dim:○> <dim:a>", "<dim:│> <success:●> <text:a, b>"]);
+
+		const onlyComma = {
+			question: "Q?",
+			options: ["a", "b", "a, b"],
+			multiSelect: true,
+			answer: "a, b",
+			selectedIndices: [2],
+		};
+		expect(open(onlyComma).slice(2)).toEqual([
+			"<dim:│> <dim:○> <dim:a>",
+			"<dim:│> <dim:○> <dim:b>",
+			"<dim:│> <success:●> <text:a, b>",
+		]);
+
+		const bothSimple = {
+			question: "Q?",
+			options: ["a", "b", "a, b"],
+			multiSelect: true,
+			answer: "a, b",
+			selectedIndices: [0, 1],
+		};
+		expect(open(bothSimple).slice(2)).toEqual([
+			"<dim:│> <success:●> <text:a>",
+			"<dim:│> <success:●> <text:b>",
+			"<dim:│> <dim:○> <dim:a, b>",
+		]);
 	});
 });

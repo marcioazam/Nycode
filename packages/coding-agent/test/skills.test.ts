@@ -1,6 +1,7 @@
-import { homedir } from "os";
-import { join, resolve } from "path";
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 import type { ResourceDiagnostic } from "../src/core/diagnostics.ts";
 import { formatSkillsForPrompt, loadSkills, loadSkillsFromDir, type Skill } from "../src/core/skills.ts";
 import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
@@ -373,60 +374,76 @@ describe("skills", () => {
 		});
 
 		it("should expand ~ in skillPaths", () => {
-			const homeSkillsDir = join(homedir(), ".nycode/agent/skills");
-			const { skills: withTilde } = loadSkills({
-				agentDir: emptyAgentDir,
-				cwd: emptyCwd,
-				skillPaths: ["~/.nycode/agent/skills"],
-				includeDefaults: true,
-			});
-			const { skills: withoutTilde } = loadSkills({
-				agentDir: emptyAgentDir,
-				cwd: emptyCwd,
-				skillPaths: [homeSkillsDir],
-				includeDefaults: true,
-			});
-			expect(withTilde.length).toBe(withoutTilde.length);
+			const fakeHome = mkdtempSync(join(tmpdir(), "nycode-skills-tilde-"));
+			const homeSkillsDir = join(fakeHome, ".nycode", "agent", "skills");
+			const skillDir = join(homeSkillsDir, "tilde-skill");
+			const skillFile = join(skillDir, "SKILL.md");
+			mkdirSync(skillDir, { recursive: true });
+			writeFileSync(
+				skillFile,
+				"---\nname: tilde-skill\ndescription: Skill loaded via tilde expansion.\n---\n\n# Tilde Skill\n",
+			);
+			vi.stubEnv("HOME", fakeHome);
+			vi.stubEnv("USERPROFILE", fakeHome);
+			try {
+				const { skills: withTilde, diagnostics: tildeDiagnostics } = loadSkills({
+					agentDir: emptyAgentDir,
+					cwd: emptyCwd,
+					skillPaths: ["~/.nycode/agent/skills"],
+					includeDefaults: true,
+				});
+				const { skills: withoutTilde, diagnostics: expandedDiagnostics } = loadSkills({
+					agentDir: emptyAgentDir,
+					cwd: emptyCwd,
+					skillPaths: [homeSkillsDir],
+					includeDefaults: true,
+				});
+				expect(tildeDiagnostics).toHaveLength(0);
+				expect(expandedDiagnostics).toHaveLength(0);
+				expect(withTilde).toHaveLength(1);
+				expect(withTilde[0].name).toBe("tilde-skill");
+				expect(withTilde[0].filePath).toBe(skillFile);
+				expect(withoutTilde).toHaveLength(1);
+				expect(withTilde[0].filePath).toBe(withoutTilde[0].filePath);
+			} finally {
+				vi.unstubAllEnvs();
+				rmSync(fakeHome, { recursive: true, force: true });
+			}
 		});
 	});
 
 	describe("collision handling", () => {
+		const emptyAgentDir = resolve(__dirname, "fixtures/empty-agent");
+		const emptyCwd = resolve(__dirname, "fixtures/empty-cwd");
+
 		it("should detect name collisions and keep first skill", () => {
-			// Load from first directory
-			const first = loadSkillsFromDir({
-				dir: join(collisionFixturesDir, "first"),
-				source: "first",
+			const firstDir = join(collisionFixturesDir, "first");
+			const secondDir = join(collisionFixturesDir, "second");
+			const winnerPath = join(firstDir, "calendar", "SKILL.md");
+			const loserPath = join(secondDir, "calendar", "SKILL.md");
+
+			const { skills, diagnostics } = loadSkills({
+				agentDir: emptyAgentDir,
+				cwd: emptyCwd,
+				skillPaths: [firstDir, secondDir],
+				includeDefaults: true,
 			});
 
-			const second = loadSkillsFromDir({
-				dir: join(collisionFixturesDir, "second"),
-				source: "second",
+			expect(skills).toHaveLength(1);
+			expect(skills[0].name).toBe("calendar");
+			expect(skills[0].description).toBe("First calendar skill.");
+			expect(skills[0].filePath).toBe(winnerPath);
+
+			const collisions = diagnostics.filter((d: ResourceDiagnostic) => d.type === "collision");
+			expect(collisions).toHaveLength(1);
+			expect(collisions[0].message).toContain("collision");
+			expect(collisions[0].path).toBe(loserPath);
+			expect(collisions[0].collision).toEqual({
+				resourceType: "skill",
+				name: "calendar",
+				winnerPath,
+				loserPath,
 			});
-
-			// Simulate the collision behavior from loadSkills()
-			const skillMap = new Map<string, Skill>();
-			const collisionWarnings: Array<{ skillPath: string; message: string }> = [];
-
-			for (const skill of first.skills) {
-				skillMap.set(skill.name, skill);
-			}
-
-			for (const skill of second.skills) {
-				const existing = skillMap.get(skill.name);
-				if (existing) {
-					collisionWarnings.push({
-						skillPath: skill.filePath,
-						message: `name collision: "${skill.name}" already loaded from ${existing.filePath}`,
-					});
-				} else {
-					skillMap.set(skill.name, skill);
-				}
-			}
-
-			expect(skillMap.size).toBe(1);
-			expect(skillMap.get("calendar")?.sourceInfo.source).toBe("first");
-			expect(collisionWarnings).toHaveLength(1);
-			expect(collisionWarnings[0].message).toContain("name collision");
 		});
 	});
 });

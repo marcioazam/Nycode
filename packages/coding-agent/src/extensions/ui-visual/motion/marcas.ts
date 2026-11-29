@@ -6,6 +6,7 @@ import { execFile } from "node:child_process";
 import { statSync } from "node:fs";
 import { hostname } from "node:os";
 import { isAbsolute, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { getCapabilities, hyperlink } from "@nycode/tui";
 import { noColor, sanitizarExibicao } from "../../ui/a11y.ts";
 import { safeAnsi } from "./motion.ts";
@@ -58,7 +59,7 @@ const hostDaMaquina = (): string => {
 	return HOST;
 };
 export const urlArquivo = (abs: string, linha?: number): string =>
-	`file://${hostDaMaquina()}${encodeURI(abs).replace(/#/g, "%23")}${linha ? `#${linha}` : ""}`;
+	`file://${hostDaMaquina()}${pathToFileURL(abs).pathname}${linha ? `#${linha}` : ""}`;
 
 /** Envolve o texto num link para o arquivo quando o terminal entende OSC 8; senão devolve o texto. */
 export const linkArquivo = (

@@ -57,6 +57,8 @@ const TO_CLAUDE_INPUT: Record<string, InputMapper> = {
 	// nycode timeout is seconds, Claude's is milliseconds.
 	bash: (raw) =>
 		pick({ command: raw.command, timeout: typeof raw.timeout === "number" ? raw.timeout * 1000 : undefined }),
+	powershell: (raw) =>
+		pick({ command: raw.command, timeout: typeof raw.timeout === "number" ? raw.timeout * 1000 : undefined }),
 	write: (raw, cwd) => ({ file_path: absolutePath(raw.path, cwd), content: raw.content }),
 	read: (raw, cwd) => pick({ file_path: absolutePath(raw.path, cwd), offset: raw.offset, limit: raw.limit }),
 	// Claude's Edit is a single replacement; nycode's edit call carries one or more. The
@@ -93,8 +95,8 @@ export function claudeToolInput(nycodeName: string, input: unknown, cwd: string)
 }
 
 /** The Claude name and `tool_input` a PreToolUse hook and the permission gate judge a call by. `run` with a `command`
- * (action `start`) executes `bash -lc <command>`, so it is judged as Bash with that command; every other call keeps
- * its own translation. */
+ * (action `start`) executes `bash -lc <command>`, so it is judged as Bash with that command; `powershell` is also
+ * surfaced as Bash for Bash-matched hooks; every other call keeps its own translation. */
 export function claudePreCall(
 	nycodeName: string,
 	input: unknown,
@@ -105,6 +107,7 @@ export function claudePreCall(
 	// command as a Bash call.
 	if ((nycodeName === "run" || nycodeName === "monitor") && typeof raw?.command === "string")
 		return { name: "Bash", input: { command: raw.command } };
+	if (nycodeName === "powershell") return { name: "Bash", input: claudeToolInput("powershell", input, cwd) };
 	return { name: claudeToolName(nycodeName), input: claudeToolInput(nycodeName, input, cwd) };
 }
 
@@ -114,6 +117,13 @@ const FROM_CLAUDE_INPUT: Record<string, RewriteMapper> = {
 	run: (updated) => (typeof updated.command === "string" ? { command: updated.command } : undefined),
 	monitor: (updated) => (typeof updated.command === "string" ? { command: updated.command } : undefined),
 	bash: (updated) =>
+		typeof updated.command === "string"
+			? pick({
+					command: updated.command,
+					timeout: typeof updated.timeout === "number" ? updated.timeout / 1000 : undefined,
+				})
+			: undefined,
+	powershell: (updated) =>
 		typeof updated.command === "string"
 			? pick({
 					command: updated.command,

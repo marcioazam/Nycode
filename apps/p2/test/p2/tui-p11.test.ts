@@ -420,6 +420,9 @@ function ownerStubs(calls: Calls) {
 				restart: () => {
 					record("retry", (raw as { session: string }).session);
 				},
+				stop: () => {
+					record("stop", (raw as { session: string }).session);
+				},
 			}),
 		],
 		[
@@ -443,7 +446,7 @@ function ownerStubs(calls: Calls) {
 						testedAt: 2,
 						platform: "linux",
 						arch: "x64",
-						home: "/home/me",
+						home: "/users/me",
 						version: "1",
 						latencyMs: 12,
 						watchMode: "native",

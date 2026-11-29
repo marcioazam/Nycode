@@ -419,21 +419,29 @@ export const sessionSelectorMethods = {
 			return result;
 		} catch (error: unknown) {
 			if (error instanceof MissingSessionCwdError) {
-				switch (await this.promptForMissingSessionCwd(error)) {
-					case "continue": {
-						const result = await this.runtimeHost.switchSession(sessionPath, {
-							cwdOverride: error.issue.fallbackCwd,
-							withSession: options?.withSession,
-							projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
-						});
-						if (!result.cancelled) this.showStatus(`Resumed session in ${error.issue.fallbackCwd}`);
-						return result;
+				const choice = await this.promptForMissingSessionCwd(error);
+				// The recovery switches below are session replacements like the first one: a failure
+				// after the teardown would otherwise escape into the extension-command machinery and
+				// leave the process alive with the chrome hidden, so they get the same fatal treatment.
+				try {
+					switch (choice) {
+						case "continue": {
+							const result = await this.runtimeHost.switchSession(sessionPath, {
+								cwdOverride: error.issue.fallbackCwd,
+								withSession: options?.withSession,
+								projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
+							});
+							if (!result.cancelled) this.showStatus(`Resumed session in ${error.issue.fallbackCwd}`);
+							return result;
+						}
+						case "fork":
+							return await this.switchToForkedSession(sessionPath, error.issue.fallbackCwd, options);
+						case undefined:
+							this.showStatus("Resume cancelled");
+							return { cancelled: true };
 					}
-					case "fork":
-						return this.switchToForkedSession(sessionPath, error.issue.fallbackCwd, options);
-					case undefined:
-						this.showStatus("Resume cancelled");
-						return { cancelled: true };
+				} catch (recoveryError: unknown) {
+					return this.handleFatalRuntimeError("Failed to resume session", recoveryError);
 				}
 			}
 			return this.handleFatalRuntimeError("Failed to resume session", error);

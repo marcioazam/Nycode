@@ -181,4 +181,67 @@ describe("branch summarization", () => {
 		expect(serialized).not.toContain("ORIGINAL_TEXT");
 		expect(serialized).toContain("REPLACED_TEXT");
 	});
+
+	it("tracks file operations from nested tool calls on toolResult entries", async () => {
+		const ts = (n: number) => new Date(n).toISOString();
+		const branch: SessionEntry[] = [
+			{
+				type: "message",
+				id: "u1",
+				parentId: null,
+				timestamp: ts(1),
+				message: { role: "user", content: "Edit x.ts using codemode", timestamp: 1 },
+			},
+			{
+				type: "message",
+				id: "a1",
+				parentId: "u1",
+				timestamp: ts(2),
+				message: response([{ type: "toolCall", id: "codemode-1", name: "codemode", arguments: { code: "run()" } }]),
+			},
+			{
+				type: "message",
+				id: "tr1",
+				parentId: "a1",
+				timestamp: ts(3),
+				message: {
+					role: "toolResult",
+					toolCallId: "codemode-1",
+					toolName: "codemode",
+					content: [{ type: "text", text: "ok" }],
+					isError: false,
+					timestamp: 3,
+					nestedCalls: {
+						calls: [
+							{ id: "codemode-1/1", name: "read", arguments: { path: "read-only.ts" }, status: "ok" },
+							{ id: "codemode-1/2", name: "edit", arguments: { path: "x.ts", edits: [] }, status: "ok" },
+						],
+						complete: true,
+					},
+				},
+			},
+		];
+
+		const prepared = prepareBranchEntries(branch, 0);
+		expect([...prepared.fileOps.read]).toEqual(["read-only.ts"]);
+		expect([...prepared.fileOps.edited]).toEqual(["x.ts"]);
+		expect(prepared.messages.some((m) => m.role === "toolResult")).toBe(false);
+
+		const streamFn: StreamFn = () => {
+			const stream = createAssistantMessageEventStream();
+			queueMicrotask(() =>
+				stream.push({ type: "done", reason: "stop", message: response([{ type: "text", text: "summary" }]) }),
+			);
+			return stream;
+		};
+		const result = await generateBranchSummary(branch, {
+			model,
+			signal: new AbortController().signal,
+			streamFn,
+		});
+		expect(result.readFiles).toEqual(["read-only.ts"]);
+		expect(result.modifiedFiles).toEqual(["x.ts"]);
+		expect(result.summary).toContain("<read-files>\nread-only.ts\n</read-files>");
+		expect(result.summary).toContain("<modified-files>\nx.ts\n</modified-files>");
+	});
 });

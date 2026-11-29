@@ -127,7 +127,11 @@ let ghostty: Promise<Ghostty> | undefined;
 function loadGhostty(): Promise<Ghostty> {
 	ghostty ??= fetch(ghosttyWasm)
 		.then((response) => response.arrayBuffer())
-		.then((bytes) => Ghostty.load(bytes));
+		.then((bytes) => Ghostty.load(bytes))
+		.catch((error: unknown) => {
+			ghostty = undefined;
+			throw error;
+		});
 	return ghostty;
 }
 
@@ -343,6 +347,14 @@ class TerminalSession {
 	#frame = 0;
 	#connection?: { stop(): void };
 	#stopped = false;
+	/** Serializes control events in arrival order even when `attached` awaits WASM loading. */
+	#events: Promise<void> = Promise.resolve();
+	/** Incremented on each channel attempt, channel close, and `stop()` so late events are dropped. */
+	#attempt = 0;
+	/** Incremented on each attach, matching close, channel end, and `stop()` so stale attaches do not commit. */
+	#attachGeneration = 0;
+	/** Terminal ID whose `attached` is awaiting WASM loading, so a matching `closed` cancels it. */
+	#pendingAttachId?: string;
 	/**
 	 * What the next listing does: attach the preferred or newest terminal, opening one if there is none (`start`, the
 	 * first listing only), or open a new one (`openNew` before it). Later reconnects only reattach.
@@ -480,6 +492,9 @@ class TerminalSession {
 
 	stop(): void {
 		this.#stopped = true;
+		this.#attempt += 1;
+		this.#attachGeneration += 1;
+		this.#pendingAttachId = undefined;
 		this.#connection?.stop();
 		clearTimeout(this.#longPress);
 		clearTimeout(this.#holdTimer);
@@ -968,11 +983,17 @@ class TerminalSession {
 	 */
 	#openChannel(events: SocketEvents): ReconnectLink {
 		const handlers: ((reason: string) => void)[] = [];
+		const attemptId = ++this.#attempt;
 		let socket: WebSocket | undefined;
 		let ended = false;
 		const end = (reason: string): void => {
 			if (ended) return;
 			ended = true;
+			if (this.#attempt === attemptId) {
+				this.#attempt += 1;
+				this.#attachGeneration += 1;
+				this.#pendingAttachId = undefined;
+			}
 			if (socket && socket.readyState <= WebSocket.OPEN) socket.close();
 			for (const handler of handlers) handler(reason);
 		};
@@ -1006,9 +1027,22 @@ class TerminalSession {
 				// The server's keepalive (TERMINAL_PING_MS in service.ts) only needed to arrive.
 				const event = JSON.parse(String(message.data)) as TerminalEvent | { type: "ping" };
 				if (event.type === "ping") return;
+				let attachGeneration = this.#attachGeneration;
 				// A (re)attach starts over with a snapshot: unparsed output is stale, but the host counted it as sent.
-				if (event.type === "attached") this.#discardQueue();
-				void this.#event(event);
+				if (event.type === "attached") {
+					this.#discardQueue();
+					attachGeneration = ++this.#attachGeneration;
+					this.#pendingAttachId = event.terminal.id;
+				} else if (event.type === "closed" && this.#pendingAttachId === event.terminalId) {
+					this.#attachGeneration += 1;
+					this.#pendingAttachId = undefined;
+					this.#discardQueue();
+				}
+				const run = () => this.#event(event, attemptId, attachGeneration);
+				this.#events = this.#events.then(run, run).catch((error: unknown) => {
+					if (this.#stopped || attemptId !== this.#attempt) return;
+					this.#emit({ error: error instanceof Error ? error.message : String(error) });
+				});
 			};
 			channel.onclose = (event) => {
 				events.closed(event.code, event.reason, event.wasClean);
@@ -1029,7 +1063,8 @@ class TerminalSession {
 		};
 	}
 
-	async #event(event: TerminalEvent): Promise<void> {
+	async #event(event: TerminalEvent, attemptId: number, attachGeneration: number): Promise<void> {
+		if (this.#stopped || attemptId !== this.#attempt) return;
 		switch (event.type) {
 			case "list": {
 				this.#emit({ terminals: event.terminals, error: undefined });
@@ -1060,8 +1095,11 @@ class TerminalSession {
 			case "reply":
 				return;
 			case "attached": {
+				if (attachGeneration !== this.#attachGeneration) return;
 				const terminal = event.terminal;
 				const loaded = await loadGhostty();
+				if (this.#stopped || attemptId !== this.#attempt || attachGeneration !== this.#attachGeneration) return;
+				if (this.#pendingAttachId === terminal.id) this.#pendingAttachId = undefined;
 				this.#vt?.free();
 				this.#vt = loaded.terminal({ cols: terminal.cols, rows: terminal.rows, scrollback: 10_000 });
 				this.#snapshot = true;

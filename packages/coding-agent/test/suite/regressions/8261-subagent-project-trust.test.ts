@@ -27,6 +27,7 @@ async function runProjectAgent(options: RunOptions): Promise<{ confirmCalls: num
 	const confirm = vi.fn(async () => options.confirmResult ?? false);
 
 	try {
+		mkdirSync(join(harness.tempDir, ".git"), { recursive: true });
 		const agentsDir = join(harness.tempDir, ".nycode", "agents");
 		mkdirSync(agentsDir, { recursive: true });
 		writeFileSync(

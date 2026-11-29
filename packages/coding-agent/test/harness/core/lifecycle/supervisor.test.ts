@@ -5,6 +5,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { parseArgs } from "../../../../src/cli/args.ts";
 import { markLifecycleRoot } from "../../../../src/core/lifecycle/launch.ts";
 import { type RestartPlan, readRequest, relaunchArgs } from "../../../../src/core/lifecycle/request.ts";
 import {
@@ -57,6 +58,16 @@ describe("headless runs are never supervised", () => {
 		expect(isHeadless([])).toBe(false);
 		expect(isHeadless(["--model", "x", "hello"])).toBe(false);
 		expect(isHeadless(["--", "-p"])).toBe(false);
+	});
+	it("agrees with parseArgs on --mode=, --export=, and --list-models= forms", () => {
+		expect(isHeadless(["--mode=json"])).toBe(true);
+		expect(parseArgs(["--mode=json"]).mode).toBe("json");
+		expect(isHeadless(["--mode=rpc"])).toBe(true);
+		expect(parseArgs(["--mode=rpc"]).mode).toBe("rpc");
+		expect(isHeadless(["--export=session.jsonl"])).toBe(true);
+		expect(parseArgs(["--export=session.jsonl"]).export).toBe("session.jsonl");
+		expect(isHeadless(["--list-models=claude"])).toBe(true);
+		expect(parseArgs(["--list-models=claude"]).listModels).toBe("claude");
 	});
 });
 

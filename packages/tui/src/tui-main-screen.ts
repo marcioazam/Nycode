@@ -221,7 +221,7 @@ export class TuiMainScreen extends TuiBase implements TUI {
 			for (let i = 0; i < lines.length; i++) {
 				if (extractKittyImageIds(lines[i]).length === 0) continue;
 				const blockEnd = i + this.getKittyImageReservedRows(lines, i) - 1;
-				if (i >= firstChanged || (i <= lastChanged && blockEnd >= firstChanged)) {
+				if (i <= expandedLastChanged && blockEnd >= expandedFirstChanged) {
 					expandedFirstChanged = Math.min(expandedFirstChanged, i);
 					expandedLastChanged = Math.max(expandedLastChanged, blockEnd);
 				}

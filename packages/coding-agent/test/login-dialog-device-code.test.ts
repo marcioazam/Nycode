@@ -136,6 +136,25 @@ describe("device-code login", () => {
 		expect(dialog.signal.aborted).toBe(false);
 		expect(onComplete).not.toHaveBeenCalled();
 	});
+
+	it("sanitizes terminal escape sequences and control characters in device user_code", () => {
+		const { dialog } = createDialog();
+		dialog.showDeviceCode({
+			...device,
+			userCode: "OK\x1b[2J\x1b]52;c;Zm9v\x07\r\nBAD\x9b31m",
+		});
+
+		const rawOutput = dialog.render(120).join("\n");
+		expect(rawOutput).not.toContain("\x1b[2J");
+		expect(rawOutput).not.toContain("\x1b]52");
+		expect(rawOutput).not.toContain("52;c;Zm9v");
+		expect(rawOutput).not.toContain("\x07");
+		expect(rawOutput).not.toContain("\x9b");
+		expect(render(dialog)).toContain("Enter code: OK BAD 31m");
+
+		dialog.handleInput("\r");
+		expect(copyToClipboard).toHaveBeenCalledExactlyOnceWith("OK BAD 31m");
+	});
 });
 
 describe("login URLs", () => {
@@ -179,5 +198,25 @@ describe("login URLs", () => {
 		expect(dialog.render(120).join("\n")).not.toContain("\x1b]52");
 		expect(render(dialog)).toContain("Help: x ]52;c;Zm9v");
 		expect(openBrowser).not.toHaveBeenCalled();
+	});
+
+	it("does not emit OSC 8 hyperlinks for non-http(s) auth URLs", () => {
+		const { dialog } = createDialog();
+		dialog.showAuth("file:///tmp/payload.app");
+		const fileOutput = dialog.render(120).join("\n");
+		expect(fileOutput).not.toContain("\x1b]8;");
+		expect(render(dialog)).toContain("file:///tmp/payload.app");
+		expect(openBrowser).not.toHaveBeenCalled();
+
+		dialog.showAuth("custom-scheme://evil/path");
+		const customOutput = dialog.render(120).join("\n");
+		expect(customOutput).not.toContain("\x1b]8;");
+		expect(render(dialog)).toContain("custom-scheme://evil/path");
+		expect(openBrowser).not.toHaveBeenCalled();
+
+		dialog.showAuth("https://example.com/authorize");
+		const httpsOutput = dialog.render(120).join("\n");
+		expect(httpsOutput).toContain("\x1b]8;;https://example.com/authorize\x1b\\");
+		expect(openBrowser).toHaveBeenCalledExactlyOnceWith("https://example.com/authorize");
 	});
 });

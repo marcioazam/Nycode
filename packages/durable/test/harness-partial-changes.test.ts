@@ -207,4 +207,67 @@ describe("PartialChanges", () => {
 		stream.commit();
 		expect(stream.committed()).toEqual({ text: "replaced", arguments: { a: "final" } });
 	});
+
+	it("stores a streamed __proto__ argument as an own enumerable JSON member without mutating prototypes", () => {
+		const fullText =
+			'{"__proto__":{"polluted":true,"msg":"ab","__proto__":{"deep":1}},"constructor":{"prototype":{"x":1}},"ok":1}';
+		const expected = JSON.parse(fullText) as Record<string, unknown>;
+
+		// Case 1: split across deltas and commits, including nested string append under __proto__.
+		const split = setup();
+		for (const piece of [
+			'{"__pro',
+			'to__":{"pol',
+			'luted":true,"msg":"a',
+			'b","__proto__":{"deep":1}},"constructor":{"prototype":{"x":1}},"ok":1}',
+		]) {
+			split.argument(piece);
+			split.commit();
+		}
+		const splitArgs = split.committed().arguments as Record<string, unknown>;
+		expect(Object.getPrototypeOf(splitArgs)).toBe(Object.prototype);
+		expect(Object.hasOwn(splitArgs, "__proto__")).toBe(true);
+		expect(Object.getOwnPropertyDescriptor(splitArgs, "__proto__")?.enumerable).toBe(true);
+		expect(Object.getOwnPropertyDescriptor(splitArgs, "__proto__")?.value).toEqual(
+			Object.getOwnPropertyDescriptor(expected, "__proto__")?.value,
+		);
+		expect(splitArgs.polluted).toBeUndefined();
+		expect(JSON.stringify(splitArgs)).toBe(fullText);
+		expect(splitArgs).toEqual(expected);
+
+		// Case 2: single delta + single commit.
+		const single = setup();
+		single.argument(fullText);
+		single.commit();
+		const singleArgs = single.committed().arguments as Record<string, unknown>;
+		expect(Object.getPrototypeOf(singleArgs)).toBe(Object.prototype);
+		expect(Object.hasOwn(singleArgs, "__proto__")).toBe(true);
+		expect(singleArgs.polluted).toBeUndefined();
+		expect(JSON.stringify(singleArgs)).toBe(fullText);
+
+		// Case 3: direct string append on "__proto__" itself across commits.
+		const strProto = setup();
+		for (const piece of ['{"__proto__":"hel', 'lo"}']) {
+			strProto.argument(piece);
+			strProto.commit();
+		}
+		const strProtoArgs = strProto.committed().arguments as Record<string, unknown>;
+		expect(Object.getPrototypeOf(strProtoArgs)).toBe(Object.prototype);
+		expect(Object.hasOwn(strProtoArgs, "__proto__")).toBe(true);
+		expect(Object.getOwnPropertyDescriptor(strProtoArgs, "__proto__")?.value).toBe("hello");
+		expect(JSON.stringify(strProtoArgs)).toBe('{"__proto__":"hello"}');
+
+		// Case 4: null value on "__proto__".
+		const nullProto = setup();
+		nullProto.argument('{"__proto__":null}');
+		nullProto.commit();
+		const nullProtoArgs = nullProto.committed().arguments as Record<string, unknown>;
+		expect(Object.getPrototypeOf(nullProtoArgs)).toBe(Object.prototype);
+		expect(Object.hasOwn(nullProtoArgs, "__proto__")).toBe(true);
+		expect(Object.getOwnPropertyDescriptor(nullProtoArgs, "__proto__")?.value).toBeNull();
+		expect(JSON.stringify(nullProtoArgs)).toBe('{"__proto__":null}');
+
+		expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+		expect(({} as Record<string, unknown>).x).toBeUndefined();
+	});
 });

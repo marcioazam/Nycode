@@ -243,4 +243,68 @@ describe("user JWT", () => {
 		);
 		expect((await mintUserJwt(API_KEY, DEVIN_API_HOST)).jwt).toBe("eyJhbGciOiJub25lIn0");
 	});
+
+	it("S02R6-2: aborting one concurrent caller does not abort another; aborting all waiters aborts upstream", async () => {
+		const token = jwtWithExp(Math.floor(Date.now() / 1000) + 3600);
+		let capturedSignal: AbortSignal | undefined;
+		let finishFetch: (() => void) | undefined;
+		let fetchStarted!: () => void;
+		const started = new Promise<void>((resolve) => {
+			fetchStarted = resolve;
+		});
+
+		const makeDeferredFetch = () =>
+			vi.fn((_input: unknown, init?: RequestInit) => {
+				capturedSignal = init?.signal ?? undefined;
+				fetchStarted();
+				return new Promise<Response>((resolve, reject) => {
+					const onAbort = () => reject(new Error("Aborted"));
+					if (capturedSignal?.aborted) {
+						onAbort();
+						return;
+					}
+					capturedSignal?.addEventListener("abort", onAbort, { once: true });
+					finishFetch = () => {
+						capturedSignal?.removeEventListener("abort", onAbort);
+						resolve(jwtResponse(token));
+					};
+				});
+			});
+
+		// Case 1: caller A aborts while caller B is still waiting -> B succeeds and upstream is not aborted.
+		const fetchMock = makeDeferredFetch();
+		vi.stubGlobal("fetch", fetchMock);
+		const a = new AbortController();
+		const b = new AbortController();
+		const pA = getCachedUserJwt(API_KEY, DEVIN_API_HOST, a.signal);
+		const pB = getCachedUserJwt(API_KEY, DEVIN_API_HOST, b.signal);
+		await started;
+		a.abort();
+		await expect(pA).rejects.toThrow("Aborted");
+		expect(capturedSignal?.aborted).toBe(false);
+		finishFetch?.();
+		expect(await pB).toBe(token);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+
+		// Case 2: all concurrent waiters abort -> upstream signal aborts and both reject.
+		clearCachedUserJwt();
+		let started2Resolve!: () => void;
+		const started2 = new Promise<void>((resolve) => {
+			started2Resolve = resolve;
+		});
+		fetchStarted = started2Resolve;
+		const fetchMock2 = makeDeferredFetch();
+		vi.stubGlobal("fetch", fetchMock2);
+		const c = new AbortController();
+		const d = new AbortController();
+		const pC = getCachedUserJwt(API_KEY, DEVIN_API_HOST, c.signal);
+		const pD = getCachedUserJwt(API_KEY, DEVIN_API_HOST, d.signal);
+		await started2;
+		c.abort();
+		await expect(pC).rejects.toThrow("Aborted");
+		expect(capturedSignal?.aborted).toBe(false);
+		d.abort();
+		await expect(pD).rejects.toThrow("Aborted");
+		expect(capturedSignal?.aborted).toBe(true);
+	});
 });

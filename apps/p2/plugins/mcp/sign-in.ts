@@ -12,7 +12,9 @@ import {
 	listenForLoopbackSignIn,
 	type McpAuthorizationResponse,
 	type McpAuthProvider,
+	type McpOAuthServerStore,
 	type McpOAuthSettings,
+	McpSignInCancelledError,
 	type McpSignInOptions,
 	type McpSignInRedirect,
 	type OAuthCallbackPage,
@@ -53,6 +55,7 @@ export const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 /** One sign-in under way (or failed, kept for the owner to see until replaced or dismissed). */
 type Flow = {
 	readonly id: string;
+	readonly generation: number;
 	readonly server: OAuthServer;
 	readonly options: McpSignInOptions;
 	readonly authorization: McpSignInRedirect;
@@ -72,7 +75,12 @@ export class SignIns {
 	readonly #challenges = new Map<string, OAuthChallenge>();
 	/** The current flow of each server, by name. */
 	readonly #flows = new Map<string, Flow>();
+	/** Per-server sign-in generation: bumped on begin, cancel and signOut to fence late writes and completions. */
+	readonly #generations = new Map<string, number>();
+	/** Abort controller of each server's active sign-in (covering both `begin` and `#finish`). */
+	readonly #aborts = new Map<string, AbortController>();
 	readonly #listeners = new Set<() => void>();
+	#closed = false;
 
 	constructor(credentials: McpCredentials, clientName: string, changed: CredentialsChanged, timeoutMs: number) {
 		this.#credentials = credentials;
@@ -117,8 +125,16 @@ export class SignIns {
 	 * loopback callback: its redirect URIs are registered as configured.
 	 */
 	async begin(server: OAuthServer, redirect: SignInRedirect): Promise<SignInStart> {
+		const generation = this.#bump(server.name);
+		const previous = this.#flows.get(server.name);
+		if (previous !== undefined) {
+			this.#drop(previous);
+			this.#notify();
+		}
+		const controller = new AbortController();
+		this.#aborts.set(server.name, controller);
 		const settings = settingsOf(server.config);
-		const store = this.#credentials.forServer(server.name, server.url);
+		const store = this.#scopedStore(server, generation);
 		const listening =
 			redirect.kind === "route" && settings.clientId === undefined
 				? { redirectUrl: redirect.url, callback: undefined }
@@ -128,6 +144,11 @@ export class SignIns {
 						settings,
 						renderPage: (page) => callbackPage(server.name, page),
 					});
+		if (!this.#isCurrent(server.name, generation)) {
+			// Best-effort cleanup of an abandoned loopback listener.
+			await listening.callback?.close().catch(() => {});
+			throw new PluginError("not_found", "This sign-in is unknown, finished or expired");
+		}
 		const options: McpSignInOptions = {
 			serverUrl: server.url,
 			store,
@@ -135,24 +156,31 @@ export class SignIns {
 			redirectUrl: listening.redirectUrl,
 			challenge: this.#challenges.get(keyOf(server)),
 			clientName: this.#clientName,
+			signal: controller.signal,
 		};
 		let start: Awaited<ReturnType<typeof startMcpSignIn>>;
 		try {
 			start = await startMcpSignIn(options);
 		} catch (error) {
 			await listening.callback?.close().catch(() => {});
+			if (!this.#isCurrent(server.name, generation))
+				throw new PluginError("not_found", "This sign-in is unknown, finished or expired");
 			throw error;
 		}
-		const previous = this.#flows.get(server.name);
-		if (previous !== undefined) this.#drop(previous);
+		if (!this.#isCurrent(server.name, generation)) {
+			await listening.callback?.close().catch(() => {});
+			throw new PluginError("not_found", "This sign-in is unknown, finished or expired");
+		}
 		if (start.kind === "authorized") {
 			await listening.callback?.close().catch(() => {});
+			if (this.#aborts.get(server.name) === controller) this.#aborts.delete(server.name);
 			this.#notify();
 			this.#changed(server.name);
 			return { kind: "authorized" };
 		}
 		const flow: Flow = {
 			id: randomUUID(),
+			generation,
 			server,
 			options,
 			authorization: start,
@@ -168,6 +196,7 @@ export class SignIns {
 				(response) => this.#finish(flow, response),
 				(error: unknown) => this.#fail(flow, error),
 			)
+			// Callback completion/failure is already recorded on the flow (or ignored if superseded).
 			.catch(() => {});
 		this.#notify();
 		return { kind: "redirect", url: start.authorizationUrl };
@@ -218,12 +247,14 @@ export class SignIns {
 	cancel(id: string): void {
 		const flow = this.#byId(id);
 		if (flow === undefined) return;
+		this.#bump(flow.server.name);
 		this.#drop(flow);
 		this.#notify();
 	}
 
 	/** Forgets `server`'s credentials and ends its sign-in; its instances reconnect, without them. */
 	async signOut(server: OAuthServer): Promise<void> {
+		this.#bump(server.name);
 		const flow = this.#flows.get(server.name);
 		if (flow !== undefined) {
 			this.#drop(flow);
@@ -235,6 +266,9 @@ export class SignIns {
 
 	/** Ends every flow (their loopback servers close). */
 	async close(): Promise<void> {
+		this.#closed = true;
+		for (const controller of this.#aborts.values()) controller.abort();
+		this.#aborts.clear();
 		const flows = [...this.#flows.values()];
 		this.#flows.clear();
 		await Promise.allSettled(
@@ -250,21 +284,52 @@ export class SignIns {
 		return [...this.#flows.values()].find((flow) => flow.id === id);
 	}
 
+	#bump(serverName: string): number {
+		const next = (this.#generations.get(serverName) ?? 0) + 1;
+		this.#generations.set(serverName, next);
+		this.#aborts.get(serverName)?.abort();
+		this.#aborts.delete(serverName);
+		return next;
+	}
+
+	#isCurrent(serverName: string, generation: number): boolean {
+		return !this.#closed && this.#generations.get(serverName) === generation;
+	}
+
+	/** Store wrapper that rejects credential writes once a flow's generation has been superseded. */
+	#scopedStore(server: OAuthServer, generation: number): McpOAuthServerStore {
+		const inner = this.#credentials.forServer(server.name, server.url);
+		return {
+			load: () => inner.load(),
+			save: async (state) => {
+				if (!this.#isCurrent(server.name, generation)) throw new McpSignInCancelledError();
+				await inner.save(state);
+			},
+			withRefreshLock: (fn) => inner.withRefreshLock(fn),
+		};
+	}
+
 	/** Exchanges the code of `response`; a failure fails the flow and is thrown. */
 	async #finish(flow: Flow, response: McpAuthorizationResponse): Promise<void> {
-		if (flow.status !== "waiting" || this.#flows.get(flow.server.name) !== flow)
+		if (
+			flow.status !== "waiting" ||
+			this.#flows.get(flow.server.name) !== flow ||
+			!this.#isCurrent(flow.server.name, flow.generation)
+		)
 			throw new PluginError("not_found", "This sign-in is unknown, finished or expired");
 		flow.status = "completing";
 		try {
 			await completeMcpSignIn({ ...flow.options, authorization: flow.authorization, response });
 		} catch (error) {
+			if (!this.#isCurrent(flow.server.name, flow.generation))
+				throw new PluginError("not_found", "This sign-in is unknown, finished or expired");
 			this.#fail(flow, error);
 			throw new PluginError("sign_in", messageOf(error));
 		}
-		if (this.#flows.get(flow.server.name) === flow) {
-			this.#drop(flow);
-			this.#notify();
-		}
+		if (!this.#isCurrent(flow.server.name, flow.generation) || this.#flows.get(flow.server.name) !== flow)
+			throw new PluginError("not_found", "This sign-in is unknown, finished or expired");
+		this.#drop(flow);
+		this.#notify();
 		this.#changed(flow.server.name);
 	}
 
@@ -281,6 +346,7 @@ export class SignIns {
 	/** Removes `flow`: its timer stops and its loopback server closes. */
 	#drop(flow: Flow): void {
 		if (this.#flows.get(flow.server.name) === flow) this.#flows.delete(flow.server.name);
+		if (this.#isCurrent(flow.server.name, flow.generation)) this.#aborts.delete(flow.server.name);
 		clearTimeout(flow.timer);
 		void flow.callback?.close().catch(() => {});
 	}

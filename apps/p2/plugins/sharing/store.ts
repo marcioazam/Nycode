@@ -23,8 +23,6 @@ import type { ShareLink, ShareMode } from "./contract.ts";
 
 const MODES: readonly ShareMode[] = ["view", "full"];
 const MAX_GUESTS_PER_LINK = 1000;
-/** The most rows a page of reads takes; links, guests and grants are few per server. */
-const PAGE = 1000;
 const hash = (secret: string): string => createHash("sha256").update(secret).digest("hex");
 
 /** A session's links: at most one per mode. */
@@ -207,12 +205,13 @@ export class ShareStore {
 
 	/** A guest's grants, removed ones included. */
 	async grants(id: string, context: Context): Promise<GrantRow[]> {
-		const { items } = await this.#t.grants.page(
+		const rows: GrantRow[] = [];
+		for await (const row of this.#t.grants.rows(
 			query(GrantRows).where((row) => eq(row.guest, id)),
-			PAGE,
 			context,
-		);
-		return items.map(grantOf);
+		))
+			rows.push(grantOf(row));
+		return rows;
 	}
 
 	/**
@@ -226,12 +225,12 @@ export class ShareStore {
 			if (existing && !reset) return [];
 			let ended: string[] = [];
 			if (existing) {
-				const { items } = await tx.page(
+				const through: GrantStored[] = [];
+				for await (const grant of tx.rows(
 					this.#t.grants,
 					query(GrantRows).where((row) => eq(row.session, key.session)),
-					PAGE,
-				);
-				const through = items.filter((grant) => grant.linkId === existing.id);
+				))
+					if (grant.linkId === existing.id) through.push(grant);
 				ended = through.map((grant) => grant.guest);
 				for (const grant of through) tx.delete(this.#t.grants, { session: grant.session, guest: grant.guest });
 				for (const id of ended) await this.#bump(tx, id);
@@ -256,12 +255,12 @@ export class ShareStore {
 	/** Bumps the revision of every guest of `session` (archive, restore); returns their IDs. */
 	bump(session: string, context: Context): Promise<string[]> {
 		return this.#t.tx(async (tx) => {
-			const { items } = await tx.page(
+			const ids: string[] = [];
+			for await (const grant of tx.rows(
 				this.#t.grants,
 				query(GrantRows).where((row) => eq(row.session, Session({ id: session }))),
-				PAGE,
-			);
-			const ids = items.map((grant) => grant.guest);
+			))
+				ids.push(grant.guest);
 			for (const id of ids) await this.#bump(tx, id);
 			return ids;
 		}, context);
@@ -284,13 +283,12 @@ export class ShareStore {
 			if (grant?.removed) throw new JoinError("You were removed from this session");
 			if (existing && grant && grant.mode === link.mode && grant.linkId === link.id)
 				return { guest: existing.id, changed: false };
-			const { items } = await tx.page(
+			let through = 0;
+			for await (const each of tx.rows(
 				this.#t.grants,
 				query(GrantRows).where((row) => eq(row.session, session)),
-				PAGE + MAX_GUESTS_PER_LINK,
-			);
-			if (items.filter((each) => each.linkId === link.id).length >= MAX_GUESTS_PER_LINK)
-				throw new JoinError("Guest limit reached");
+			))
+				if (each.linkId === link.id && ++through >= MAX_GUESTS_PER_LINK) throw new JoinError("Guest limit reached");
 			let id = existing?.id;
 			let cookie: string | undefined;
 			if (id === undefined) {

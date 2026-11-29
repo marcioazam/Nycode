@@ -156,16 +156,22 @@ function openFiles(ctx: TuiContext, start: string): void {
 		let dir = start.replace(/^\.?\/+|\/+$/g, "");
 		let rows: ListRow[] = [];
 		let status = "Loading…";
+		let request = 0;
+		let closed = false;
 		const load = () => {
+			const generation = ++request;
+			const requestedDir = dir;
 			status = "Loading…";
-			void query(ref, { kind: "list", path: dir }, "list")
+			ctx.requestRender();
+			void query(ref, { kind: "list", path: requestedDir }, "list")
 				.then((list) => {
+					if (closed || generation !== request || requestedDir !== dir) return;
 					const entries = list.entries.toSorted(
 						(a, b) =>
 							Number(b.kind === "directory") - Number(a.kind === "directory") || a.name.localeCompare(b.name),
 					);
 					rows = [
-						...(dir ? [{ key: "..", label: "../" }] : []),
+						...(requestedDir ? [{ key: "..", label: "../" }] : []),
 						...entries.map((entry) => ({
 							key: entry.name,
 							label: `${entry.name}${entry.kind === "directory" ? "/" : ""}`,
@@ -176,10 +182,13 @@ function openFiles(ctx: TuiContext, start: string): void {
 					status = list.truncated ? "Listing truncated" : "";
 				})
 				.catch((error: unknown) => {
+					if (closed || generation !== request || requestedDir !== dir) return;
 					rows = [];
 					status = message(error);
 				})
-				.finally(() => ctx.requestRender());
+				.finally(() => {
+					if (!closed && generation === request) ctx.requestRender();
+				});
 		};
 		load();
 		return {
@@ -195,7 +204,10 @@ function openFiles(ctx: TuiContext, start: string): void {
 				} else showFile(ctx, ref, dir ? `${dir}/${row.key}` : row.key);
 			},
 			footer: () => (status ? [ctx.theme.current.fg("muted", `  ${lineText(status)}`)] : []),
-			onClose: close,
+			onClose: () => {
+				closed = true;
+				close();
+			},
 		};
 	});
 }

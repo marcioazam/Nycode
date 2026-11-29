@@ -89,6 +89,7 @@ export default function questionExtension(nycode: ExtensionAPI) {
 					note: d.note,
 					pending: d.pending,
 					chat: d.chat,
+					selectedIndices: d.selectedIndices,
 				})),
 				theme,
 				options?.expanded === true,

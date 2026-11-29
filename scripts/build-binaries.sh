@@ -81,6 +81,30 @@ if [[ "$OUTPUT_DIR" != /* ]]; then
     OUTPUT_DIR="$(pwd)/$OUTPUT_DIR"
 fi
 
+OUT_MARKER=".nycode-binaries-out"
+validate_output_dir() {
+    local target="$1"
+    if [[ "$target" == "/" ]]; then
+        echo "Refusing to use root directory as --out target: $target" >&2
+        exit 1
+    fi
+    if [[ -L "$target" ]]; then
+        echo "Refusing to clean symlink --out target: $target" >&2
+        exit 1
+    fi
+    if [[ -e "$target" ]]; then
+        if [[ ! -d "$target" ]]; then
+            echo "Refusing to overwrite non-directory --out target: $target" >&2
+            exit 1
+        fi
+        if [[ ! -f "$target/$OUT_MARKER" ]] && [[ -n "$(ls -A "$target" 2>/dev/null)" ]]; then
+            echo "Refusing to delete non-empty --out directory without $OUT_MARKER marker: $target" >&2
+            exit 1
+        fi
+    fi
+}
+validate_output_dir "$OUTPUT_DIR"
+
 if [[ "$SKIP_INSTALL" == "false" ]]; then
     echo "==> Installing dependencies..."
     npm ci --ignore-scripts
@@ -104,8 +128,10 @@ echo "==> Building binaries..."
 cd packages/coding-agent
 
 # Clean previous builds
-rm -rf "$OUTPUT_DIR"
+validate_output_dir "$OUTPUT_DIR"
+rm -rf -- "$OUTPUT_DIR"
 mkdir -p "$OUTPUT_DIR"/{darwin-arm64,darwin-x64,linux-x64,linux-arm64,windows-x64,windows-arm64}
+touch "$OUTPUT_DIR/$OUT_MARKER"
 
 # Determine which platforms to build
 if [[ -n "$PLATFORM" ]]; then

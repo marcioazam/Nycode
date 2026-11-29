@@ -23,21 +23,31 @@ export function buildInitialMessage({
 	fileImages,
 	stdinContent,
 }: InitialMessageInput): InitialMessageResult {
-	const parts: string[] = [];
+	let initialMessage: string | undefined;
+	const appendPart = (part: string) => {
+		if (initialMessage === undefined) {
+			initialMessage = part;
+		} else if (initialMessage.length > 0 && part.length > 0 && !initialMessage.endsWith("\n")) {
+			initialMessage += `\n${part}`;
+		} else {
+			initialMessage += part;
+		}
+	};
+
 	if (stdinContent !== undefined) {
-		parts.push(stdinContent);
+		appendPart(stdinContent);
 	}
 	if (fileText) {
-		parts.push(fileText);
+		appendPart(fileText);
 	}
 
 	if (parsed.messages.length > 0) {
-		parts.push(parsed.messages[0]);
+		appendPart(parsed.messages[0]);
 		parsed.messages.shift();
 	}
 
 	return {
-		initialMessage: parts.length > 0 ? parts.join("") : undefined,
+		initialMessage,
 		initialImages: fileImages && fileImages.length > 0 ? fileImages : undefined,
 	};
 }

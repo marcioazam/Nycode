@@ -4,7 +4,7 @@
 // cleanup). Git repositories and tarballs are local: no network.
 
 import { execFileSync } from "node:child_process";
-import { mkdir, readdir, readFile, realpath, symlink, utimes } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, symlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../src/context/index.ts";
@@ -343,6 +343,69 @@ describe("installPlugin (slice 12 §5)", () => {
 		});
 		expect((await readdir(root)).sort()).toEqual([".chord-install-recent", "hello"]);
 	});
+
+	it("preserves an active install's staging directory even when older than an hour (S04R2-S1-F)", async () => {
+		const source = await tempRoot();
+		await writeFiles(source, {
+			"package.json": JSON.stringify({ name: "@bob/slow", version: "1.0.0" }),
+			"worker.ts": "export default { setup: () => {} };",
+		});
+		const packed = execFileSync("npm", ["pack", "--silent", "--pack-destination", source], {
+			cwd: source,
+			encoding: "utf8",
+		}).trim();
+		const tools = await tempRoot();
+		const started = join(tools, "started");
+		const proceed = join(tools, "proceed");
+		const slowNpm = join(tools, "slow-npm.mjs");
+		await writeFiles(tools, {
+			"slow-npm.mjs": [
+				'import { copyFileSync, existsSync, writeFileSync } from "node:fs";',
+				'import { join } from "node:path";',
+				"const args = process.argv.slice(2);",
+				'if (args[0] === "pack") {',
+				`\twriteFileSync(${JSON.stringify(started)}, "1");`,
+				`\twhile (!existsSync(${JSON.stringify(proceed)})) await new Promise((r) => setTimeout(r, 10));`,
+				'\tconst destination = args[args.indexOf("--pack-destination") + 1];',
+				`\tcopyFileSync(${JSON.stringify(join(source, packed))}, join(destination, ${JSON.stringify(packed)}));`,
+				`\tconsole.log(JSON.stringify([{ filename: ${JSON.stringify(packed)} }]));`,
+				"}",
+			].join("\n"),
+		});
+		const otherRepo = await gitRepository("other", { "package.json": JSON.stringify({ name: "@bob/other" }) }, "v1");
+		const root = await tempRoot();
+		const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+		await mkdir(join(root, ".chord-install-stale"));
+		await utimes(join(root, ".chord-install-stale"), twoHoursAgo, twoHoursAgo);
+
+		// Start slow install #1 and wait until its staging directory is active inside `pack`.
+		const slowInstall = installPlugin({ kind: "npm", npm: "@bob/slow", version: "1.0.0" }, root, context, {
+			npmCommand: [process.execPath, slowNpm],
+		});
+		try {
+			while (!(await readdir(tools)).includes("started")) await new Promise((r) => setTimeout(r, 10));
+			const activeStaging = (await readdir(root)).find(
+				(name) => name.startsWith(".chord-install-") && name !== ".chord-install-stale",
+			);
+			expect(activeStaging).toBeDefined();
+			// Age the active staging directory past STALE_MS to simulate an install running > 1 hour.
+			await utimes(join(root, activeStaging!), twoHoursAgo, twoHoursAgo);
+
+			// Run install #2 in the same root: it runs removeStaleStaging, which must remove only the stale one.
+			const fastNpm = await fakeNpm(await tempRoot(), 0);
+			await installPlugin({ kind: "git", git: otherRepo.url, ref: "v1" }, root, context, { npmCommand: fastNpm });
+			const entriesMid = await readdir(root);
+			expect(entriesMid).not.toContain(".chord-install-stale");
+			expect(entriesMid).toContain(activeStaging!);
+
+			// Release slow install #1 and verify it succeeds cleanly.
+			await writeFile(proceed, "1");
+			await expect(slowInstall).resolves.toEqual(["@bob/slow"]);
+		} finally {
+			await writeFile(proceed, "1").catch(() => {});
+			await slowInstall.catch(() => {});
+		}
+	}, 30_000);
 
 	it("removes what arrived when it holds no plugin", async () => {
 		const repository = await gitRepository("empty", { "readme.md": "" }, "v1");

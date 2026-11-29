@@ -319,6 +319,92 @@ describe("one decision per principal and address", () => {
 		await server.close(context);
 	});
 
+	it("does not collide decisions when address params and principalKey contain newlines (S04R2-1)", async () => {
+		type User = { readonly kind: "user"; readonly id: string };
+		const resolves: string[] = [];
+		const admitted: [string, string][] = [];
+		const server = createHost<User>({
+			principal: { kind: "user", id: "server" },
+			principalKey: (p) => p.id,
+			onError: () => {},
+		});
+		const workers: Host<User>[] = [];
+		server.route(
+			Session,
+			{
+				authorize: () => true,
+				admit: (principal, address, self) => {
+					admitted.push([address.key, principal.id]);
+					const ok = address.key === "session|a" && principal.id === "x\ny";
+					return self.derive([], () => (ok ? allow(null) : deny("denied")));
+				},
+				resolve: async (address) => {
+					resolves.push(address.key);
+					const [a, b] = memoryLinkPair();
+					const worker = createHost<User>({
+						address,
+						principal: { kind: "user", id: "worker" },
+						onError: () => {},
+					});
+					workers.push(worker);
+					worker.connect(
+						b,
+						{ principal: { kind: "user", id: "server" }, codec: testCodec(), trusted: true },
+						context,
+					);
+					await worker.load(
+						[
+							{
+								name: "@test/worker",
+								facet: defineFacet<User>((facet) =>
+									facet.serve(PlacedNotes, (_params, _principal, self) => ({
+										variant: "reader",
+										members: {
+											notes: self.derive([], () => []),
+											count: self.derive([], () => 0),
+											wait: async () => null,
+										},
+									})),
+								),
+							},
+						],
+						context,
+					);
+					return { link: a, principal: { kind: "user", id: "worker" }, codec: testCodec(), trusted: true };
+				},
+			},
+			context,
+		);
+		await server.load([], context);
+		const connect = async (principal: User) => {
+			const client = createHost<User>({ onError: () => {} });
+			await client.load([], context);
+			const [a, b] = memoryLinkPair();
+			server.accept(a, { principal, codec: testCodec() }, context);
+			client.connect(b, { principal: { kind: "user", id: "server" }, codec: testCodec() }, context);
+			return client;
+		};
+		const victim = await connect({ kind: "user", id: "x\ny" });
+		const attacker = await connect({ kind: "user", id: "y" });
+		const allowed = await victim.get(PlacedNotes, { session: "a" }, context);
+		expect(allowed.state.value.kind).toBe("live");
+		// With naive `${address.key}\n${principalKey}`, ("session|a", "x\ny") and ("session|a\nx", "y") collide.
+		const denied = attacker.hold(PlacedNotes, { session: "a\nx" }, context);
+		await transported();
+		expect(admitted).toEqual([
+			["session|a", "x\ny"],
+			["session|a\nx", "y"],
+		]);
+		expect(denied.state.value).toMatchObject({ kind: "failed", cause: { kind: "denied" } });
+		expect(resolves).toEqual(["session|a"]);
+		await Promise.all([
+			victim.close(context),
+			attacker.close(context),
+			server.close(context),
+			...workers.map((w) => w.close(context)),
+		]);
+	});
+
 	it("a failed source leaves bound holds alone and fails new ones waiting; it heals with the source", async () => {
 		const { tab, server, set } = await gated();
 		await set("yes");

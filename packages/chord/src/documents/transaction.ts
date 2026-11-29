@@ -242,7 +242,7 @@ export class Transaction implements Tx {
 			const found = await this.#track(persisted.persistence.find(at, this.#context));
 			// Cut meanwhile: its attempt was sealed, and failing the owner now would fail its successor.
 			this.#assertOpen();
-			if (found !== undefined) checkFound(found, persisted, slot);
+			if (found !== undefined) checkFound(found, persisted, slot, at);
 			entry.found = found?.stored;
 		}
 	}
@@ -582,10 +582,10 @@ export class Transaction implements Tx {
 }
 
 /** Throws, failing `slot`'s owner `broken`, when its definition cannot read the cold document `found` (R15). */
-function checkFound(found: FoundDocument, persisted: PersistedSlot, slot: DocumentSlot): void {
+function checkFound(found: FoundDocument, persisted: PersistedSlot, slot: DocumentSlot, key: string): void {
 	try {
 		const definition = persisted.definition.current;
-		persisted.persistence.checkHost(found.host, definition);
+		persisted.persistence.checkHost(found.host, definition, key);
 		checkReadable({ version: found.stored.version, fingerprint: found.fingerprint }, definition);
 	} catch (error) {
 		const failure = asChordError(error, slot.owner.label);

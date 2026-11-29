@@ -141,3 +141,29 @@ test("cápsulas: tecla antes da ação, mesma largura na coluna, 2 espaços até
 	const estreito = pn.render(50);
 	assert.ok(estreito.some((l: string) => /^ \[ ⏎ +\] {2}Enviar/.test(l)));
 });
+
+test("s02-002: abrirPainel respeita remapeamento de tui.select.cancel", async () => {
+	const kb = gerente({ "tui.select.cancel": "ctrl+g" });
+	let doneCalls = 0;
+	let comp: any;
+	const ctx = {
+		hasUI: true,
+		ui: {
+			custom: async (factory: any) => {
+				comp = factory({}, tema, kb, () => {
+					doneCalls++;
+				});
+				return undefined;
+			},
+		},
+	};
+	await m.abrirPainel(ctx, () => {});
+	assert.ok(comp);
+	// Old default keys (Esc, Ctrl+C) must NOT close when tui.select.cancel is rebound to ctrl+g
+	comp.handleInput("\x1b");
+	comp.handleInput("\x03");
+	assert.equal(doneCalls, 0);
+	// Rebound key (ctrl+g = 0x07) MUST close
+	comp.handleInput("\x07");
+	assert.equal(doneCalls, 1);
+});

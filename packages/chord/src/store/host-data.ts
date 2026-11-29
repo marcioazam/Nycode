@@ -10,7 +10,7 @@ import type { Address } from "../contracts/index.ts";
 import { kindOfKey } from "../contracts/internal.ts";
 import { invalid } from "../data/internal.ts";
 import { apply, type Op } from "../delta/index.ts";
-import type { JsonValue } from "../json.ts";
+import { copyJson, type JsonValue } from "../json.ts";
 import type { SqliteValue } from "../sqlite/index.ts";
 import { applyWrite } from "./applier.ts";
 import { ARCHIVE_FORMAT, type ArchivePart, checkPart } from "./archive.ts";
@@ -228,13 +228,15 @@ class HostArchiveReader {
 		}
 		const { content } = part;
 		if (content.kind === "base") {
+			document.value = jsonValue(content.value, what);
 			document.base = content.version;
-			document.value = content.value as JsonValue;
 		} else if (document.base !== content.version) {
 			throw invalid("args", `${what}: a delta without a base at its version`);
 		} else {
+			// Every valid delta op is strict JSON; checking before apply rejects non-JSON payloads at this trust boundary.
+			const ops = jsonValue(content.ops, what) as unknown as readonly Op[];
 			try {
-				document.value = apply(document.value, content.ops as readonly Op[]);
+				document.value = apply(document.value, ops);
 			} catch (error) {
 				throw invalid("args", `${what}: a delta that does not apply (${String(error)})`);
 			}
@@ -251,6 +253,15 @@ class HostArchiveReader {
 			throw invalid("args", `${what}: record ${document.record.id} has no base at its version`);
 		}
 		this.#documents.push({ record: document.record, value: document.value });
+	}
+}
+
+/** Validates and copies a strict-JSON payload at the host-archive trust boundary (`invalid/args` otherwise). */
+function jsonValue(value: unknown, what: string): JsonValue {
+	try {
+		return copyJson(value);
+	} catch (error) {
+		throw invalid("args", `${what}: not strict JSON (${error instanceof Error ? error.message : String(error)})`);
 	}
 }
 
