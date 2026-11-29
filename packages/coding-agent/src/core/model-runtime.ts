@@ -56,6 +56,7 @@ import {
 	type ProviderRequestOptions,
 	type SimpleStreamOptions,
 	type StreamOptions,
+	withLeakHeal,
 } from "@nycode/ai";
 import * as builtinProviderCatalog from "@nycode/ai/providers/all";
 import { personalizeOpenRouterCatalog } from "@nycode/ai/providers/openrouter";
@@ -856,27 +857,30 @@ export class ModelRuntime implements Models {
 				options?.signal,
 			);
 		}
-		return lazyStream(
-			model,
-			async () => {
-				assertChatModel(model);
-				const release = await this.acquireProviderSlot(model.provider, options?.signal);
-				try {
-					const prepared = await this.prepareRequest(model, options);
-					const upstream = prepared.provider.streamSimple(
-						prepared.model,
-						transcript,
-						prepared.options as SimpleStreamOptions,
-					);
-					void upstream.result().finally(release);
-					return upstream;
-				} catch (error) {
-					release();
-					throw error;
-				}
-			},
-			undefined,
-			options?.signal,
+		// Each replay attempt of the leak guard re-acquires the provider slot and re-prepares auth.
+		return withLeakHeal(model, options?.env, options?.signal, () =>
+			lazyStream(
+				model,
+				async () => {
+					assertChatModel(model);
+					const release = await this.acquireProviderSlot(model.provider, options?.signal);
+					try {
+						const prepared = await this.prepareRequest(model, options);
+						const upstream = prepared.provider.streamSimple(
+							prepared.model,
+							transcript,
+							prepared.options as SimpleStreamOptions,
+						);
+						void upstream.result().finally(release);
+						return upstream;
+					} catch (error) {
+						release();
+						throw error;
+					}
+				},
+				undefined,
+				options?.signal,
+			),
 		);
 	}
 

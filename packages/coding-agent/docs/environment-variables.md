@@ -87,6 +87,8 @@ These variables are read by Nycode itself:
 | `NYCODE_TELEMETRY` | Override provider attribution headers (there is no install report): `1`/`true`/`yes` or `0`/`false`/`no` |
 | `NYCODE_CODEMODE_MAX_WORKERS` | Maximum codemode workers alive at once across all sessions in the process; default `2`. Each worker's script may use up to 256 MB. Raise it when one process runs several sessions, such as in-process subagents. Further scripts wait for a free worker. See [Codemode](codemode.md) |
 | `NYCODE_CACHE_RETENTION` | Set to `long` for extended provider prompt caching where supported |
+| `NYCODE_STREAM_IDLE_MS` | Abort an Anthropic or OpenAI-completions response stream that sends nothing for this many ms; the error is retried like other timeouts. Off by default |
+| `NYCODE_LEAK_HEAL` | Set to `1` to retry an empty or failed response before any content and to move leaked `<think>`/DSML markup out of the answer text, for providers other than `anthropic` and `openai`. Off by default |
 | `NYCODE_MODEL_CATALOG_URL` | Base URL of a model catalog server (`/api/models/providers/<provider>`). Unset by default: nycode uses only the bundled model data and requests no remote catalog |
 | `NYCODE_SHARE_VIEWER_URL` | Viewer base URL for `/share`; unset by default, so `/share` returns only the gist link |
 | `NYCODE_RADIUS_GATEWAY` | Origin of the Radius gateway. There is no default gateway: without it the built-in `radius` provider does not exist and `/bug` offers only the zip export. Custom gateways can also be configured in `models.json` |

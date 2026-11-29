@@ -1971,6 +1971,15 @@ nycode.events.on("my:event", (data) => { ... });
 nycode.events.emit("my:event", { ... });
 ```
 
+### nycode.timers
+
+Timers owned by the extension. Each timer is `unref`'d, so it never keeps the process alive, and all of them are cleared on `session_shutdown`:
+
+```typescript
+const poll = nycode.timers.setInterval(() => refresh(), 5_000);
+nycode.timers.clearInterval(poll); // optional: shutdown clears it anyway
+```
+
 ### nycode.registerProvider(name, config)
 
 Register or override a model provider dynamically. Useful for proxies, custom endpoints, or team-wide model configurations.

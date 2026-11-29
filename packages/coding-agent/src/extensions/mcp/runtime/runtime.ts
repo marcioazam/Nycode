@@ -48,7 +48,6 @@ export { McpSignInCancelledError } from "@nycode/mcp/oauth";
 export { McpServerLog } from "../log.ts";
 export { McpOAuthCredentialStore, signInMcpServer } from "../oauth/oauth.ts";
 
-const DEFAULT_TIMEOUT_SECONDS = Math.floor(TOOL_TIMEOUTS_MS.mcp_call.defaultMs / 1000);
 const STDERR_TAIL_CHARS = 2_000;
 
 /**
@@ -195,6 +194,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private used = false;
 	private unusedTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly unusedCloseMs: number;
+	private readonly defaultTimeoutMs: number;
 
 	constructor(options: {
 		entry: McpServerEntry;
@@ -208,10 +208,13 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		onChange?: (connection: McpServerConnection) => void;
 		/** Receives the server's log messages (`notifications/message`). */
 		log?: McpServerLog;
+		/** Request timeout for a server without its own `timeout` (`tools.timeouts.mcp_call`). */
+		defaultTimeoutMs?: number;
 		/** Overrides UNUSED_CLOSE_MS (tests). */
 		unusedCloseMs?: number;
 	}) {
 		this.unusedCloseMs = options.unusedCloseMs ?? UNUSED_CLOSE_MS;
+		this.defaultTimeoutMs = options.defaultTimeoutMs ?? TOOL_TIMEOUTS_MS.mcp_call.defaultMs;
 		this.entry = options.entry;
 		this.cwd = options.cwd;
 		this.createTransport = options.createTransport;
@@ -244,7 +247,8 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	}
 
 	get timeoutMs(): number {
-		return (this.entry.config.timeout ?? DEFAULT_TIMEOUT_SECONDS) * 1000;
+		const { timeout } = this.entry.config;
+		return timeout === undefined ? this.defaultTimeoutMs : timeout * 1000;
 	}
 
 	/** Server URL when the server authenticates with OAuth. */

@@ -12,7 +12,8 @@ export interface ToolTimeoutBounds {
 }
 
 export const TOOL_TIMEOUTS_MS = {
-	bash: { defaultMs: 120_000, minMs: 1_000, maxMs: 3_600_000 },
+	// Same default and cap as the bash timeout policy (bash-timeout.ts: 600 s / 1800 s).
+	bash: { defaultMs: 600_000, minMs: 1_000, maxMs: 1_800_000 },
 	web_fetch: { defaultMs: 20_000, minMs: 1_000, maxMs: 120_000 },
 	web_search: { defaultMs: 20_000, minMs: 1_000, maxMs: 120_000 },
 	mcp_startup: { defaultMs: 10_000, minMs: 500, maxMs: 120_000 },
@@ -26,6 +27,7 @@ export const TOOL_TIMEOUTS_MS = {
 
 export type ToolTimeoutKind = keyof typeof TOOL_TIMEOUTS_MS;
 
+/** Configured timeout clamped to the kind's bounds; the kind's default when none is configured. */
 export function resolveToolTimeoutMs(kind: ToolTimeoutKind, configuredMs?: number): number {
 	const bounds = TOOL_TIMEOUTS_MS[kind];
 	if (configuredMs === undefined || !Number.isFinite(configuredMs)) return bounds.defaultMs;

@@ -50,6 +50,7 @@ import {
 	cleanupSessionResources,
 	getSupportedThinkingLevels,
 	isContextOverflow,
+	isMediaPayloadRejected,
 	isRecoverableLength,
 	isRetryableAssistantError,
 	modelsAreEqual,
@@ -3846,6 +3847,7 @@ export class AgentSession {
 						commandPrefix: shellCommandPrefix,
 						shellPath,
 						backgroundOnTimeout: this.settingsManager.getNycodeSettings().tools.bash.backgroundOnTimeout,
+						defaultTimeoutMs: this.settingsManager.getNycodeSettings().tools.timeouts.bash,
 					},
 				});
 
@@ -3866,6 +3868,9 @@ export class AgentSession {
 			this._cwd,
 			this.sessionManager,
 			new ModelRegistry(this._modelRuntime),
+		);
+		this._extensionRunner.setToolCallTimeoutMs(
+			this.settingsManager.getNycodeSettings().tools.timeouts.extension_tool_call,
 		);
 		if (this._extensionRunnerRef) {
 			this._extensionRunnerRef.current = this._extensionRunner;
@@ -3938,6 +3943,9 @@ export class AgentSession {
 	private _isRetryableError(message: AssistantMessage): boolean {
 		// Context overflow is handled by compaction, not retry.
 		if (isContextOverflow(message, (this._modelForMessage(message) ?? this.model)?.contextWindow ?? 0)) return false;
+		// A media size/count rejection repeats on every retry of the same payload; compaction does not
+		// help either (isContextOverflow excludes it), so the error goes straight to the user.
+		if (isMediaPayloadRejected(message)) return false;
 		return isRetryableAssistantError(message);
 	}
 

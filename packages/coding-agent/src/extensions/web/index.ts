@@ -13,6 +13,7 @@ import { TextDecoder } from "node:util";
 import type { Usage } from "@nycode/ai";
 import { Type } from "typebox";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
 import { type CompletionRegistry, completeText } from "../_shared/model/model-complete.ts";
 import { parseNumericEnv } from "../_shared/util/values.ts";
 import { htmlToMarkdown, removeTags } from "../_shared/web/html-markdown.ts";
@@ -32,8 +33,6 @@ type BodyLimit = { maxBytes: number; overflow: "cut" | "refuse" };
 const FETCH_LIMIT: BodyLimit = { maxBytes: 10 * 1024 * 1024, overflow: "refuse" };
 // The results page is ~35k; a small cut bounds the result regexes' worst case.
 const SEARCH_LIMIT: BodyLimit = { maxBytes: 200_000, overflow: "cut" };
-const FETCH_TIMEOUT_MS = 20_000;
-
 export interface SearchResult {
 	title: string;
 	url: string;
@@ -319,8 +318,8 @@ function redirectTarget(
 /** The per-hop timeout, combined with the caller's own signal (the tool call's, fired on
  * Esc) when there is one: cancelling must not lose the ceiling that keeps a silently
  * hanging host from holding the turn forever, but Esc must not have to wait for it either. */
-function hopSignal(signal: AbortSignal | undefined): AbortSignal {
-	const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+function hopSignal(timeoutMs: number, signal: AbortSignal | undefined): AbortSignal {
+	const timeout = AbortSignal.timeout(timeoutMs);
 	return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
@@ -328,6 +327,7 @@ async function fetchText(
 	rawUrl: string,
 	crossHost: CrossHost,
 	limit: BodyLimit,
+	timeoutMs: number,
 	signal?: AbortSignal,
 	transport = httpFetch,
 ): Promise<FetchOutcome> {
@@ -338,7 +338,7 @@ async function fetchText(
 		// Resolve, validate and pin per hop: a redirect target gets the same guarantee.
 		const lookup = await resolveAndPin(url);
 		const response = await transport(url, {
-			signal: hopSignal(signal),
+			signal: hopSignal(timeoutMs, signal),
 			lookup,
 			userAgent: USER_AGENT,
 		});
@@ -427,6 +427,8 @@ function pageBody(text: string, contentType: string): string {
 
 export default function webExtension(nycode: ExtensionAPI) {
 	const fetchCache = new Map<string, { expires: number; body: string }>();
+	// Read per call: `tools.timeouts.web_fetch` (default 20 s) may change while the session runs.
+	const fetchTimeoutMs = () => resolveNycodeSettings(nycode.getSettings(), process.env).tools.timeouts.web_fetch;
 	// web_search scrapes DuckDuckGo and fails often: off unless NYCODE_KEEP_WEB_SEARCH=1 (D-52).
 	if (process.env.NYCODE_KEEP_WEB_SEARCH === "1") {
 		nycode.registerTool({
@@ -450,6 +452,7 @@ export default function webExtension(nycode: ExtensionAPI) {
 					SEARCH_ENDPOINT + encodeURIComponent(params.query),
 					"follow",
 					SEARCH_LIMIT,
+					fetchTimeoutMs(),
 					signal,
 				);
 				const text = outcome.kind === "body" ? outcome.text : "";
@@ -498,7 +501,7 @@ export default function webExtension(nycode: ExtensionAPI) {
 			if (cached && cached.expires > now) {
 				body = cached.body;
 			} else {
-				const outcome = await fetchText(target, "report", FETCH_LIMIT, signal);
+				const outcome = await fetchText(target, "report", FETCH_LIMIT, fetchTimeoutMs(), signal);
 				// A cross-host redirect has no body to cache or summarize: the naming result is
 				// the answer, and Claude fetches the target with a second call if it wants it.
 				if (outcome.kind === "redirect") {

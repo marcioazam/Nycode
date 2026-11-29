@@ -14,7 +14,7 @@ import {
 	untrackDetachedChildPid,
 } from "../../utils/shell.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
-import { applyBashTimeout } from "./bash-timeout.ts";
+import { applyBashTimeout, DEFAULT_TIMEOUT_S } from "./bash-timeout.ts";
 import { OutputAccumulator } from "./output-accumulator.ts";
 import { BASH_UPDATE_THROTTLE_MS, createShellRenderers } from "./renderers/bash.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -260,6 +260,8 @@ export interface BashToolOptions {
 	spawnHook?: BashSpawnHook;
 	/** Keep a command that hits its timeout running in the background (`tools.bash.backgroundOnTimeout`). Default: false */
 	backgroundOnTimeout?: boolean;
+	/** Timeout in ms of a call that sets none (`tools.timeouts.bash`). Default: 600 s */
+	defaultTimeoutMs?: number;
 }
 
 export type BashRenderState = {
@@ -288,6 +290,7 @@ export function createShellToolDefinition(
 	const exposeSessionEnvironment = options?.exposeSessionEnvironment ?? true;
 	const spawnHook = options?.spawnHook;
 	const backgroundOnTimeout = options?.backgroundOnTimeout ?? false;
+	const defaultTimeoutSeconds = (options?.defaultTimeoutMs ?? DEFAULT_TIMEOUT_S * 1000) / 1000;
 	return {
 		name: config.name,
 		label: config.label,
@@ -326,7 +329,13 @@ export function createShellToolDefinition(
 			// nycode: K8 default 600 s / cap 1800 s timeout policy, optional background mode, timeout hint (bash only)
 			const { command, timeout } =
 				config.name === "bash"
-					? applyBashTimeout(requestedCommand, requestedTimeout, toolCallId, backgroundOnTimeout)
+					? applyBashTimeout(
+							requestedCommand,
+							requestedTimeout,
+							toolCallId,
+							backgroundOnTimeout,
+							defaultTimeoutSeconds,
+						)
 					: { command: requestedCommand, timeout: requestedTimeout };
 			const resolvedCommand = commandPrefix ? `${commandPrefix}\n${command}` : command;
 			const spawnContext = resolveSpawnContext(

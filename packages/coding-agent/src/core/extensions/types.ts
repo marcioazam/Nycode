@@ -102,6 +102,7 @@ import type {
 	WriteToolInput,
 } from "../tools/index.ts";
 import type { ModelRoute, ModelRouteRequest, VirtualModelDefinition } from "../virtual-models.ts";
+import type { ManagedTimers } from "./managed-timers.ts";
 
 export type { ExecOptions, ExecResult } from "../exec.ts";
 export type { BuildSystemPromptOptions, NormalizedBuildSystemPromptOptions } from "../system-prompt.ts";
@@ -1964,6 +1965,12 @@ export interface ExtensionAPI {
 
 	/** Shared event bus for extension communication. */
 	events: EventBus;
+
+	/**
+	 * Timers owned by this extension: each is `unref`'d (never keeps the process alive) and all are
+	 * cleared on `session_shutdown`. Created on first access.
+	 */
+	readonly timers: ManagedTimers;
 }
 
 // ============================================================================
