@@ -27,12 +27,25 @@ Atualizado em 2026-11-29. Branch `docs/opencode-vs-nycode-audit` (worktree `~/so
   proíbe (era o único job vermelho do PR, `ci-static`, `residuo FAIL: 1 uncovered lines`).
 - `censo.md`: linha das flags passa de "não triadas" para "161 em `censo-flags.md`".
 
-Verificação local desta sessão: `residuo.py` exit 0, `criterio2.py` exit 0, `check-refs.py` exit 0.
+Verificação local desta sessão: `residuo.py` exit 0, `criterio2.py` exit 0, `check-refs.py` exit 0,
+`markdownlint-cli2` com `scripts/ci/markdownlint.jsonc` limpo, `structure_changed.py` 0 problemas.
+
+### CI do PR #450 no HEAD `2a307590e`
+
+`ci-static` (o único que estava vermelho antes, por `residuo`) passou. `build-check` e `test (other)` falharam por
+catálogo do `models.dev`, não por esta branch: ver Pendente.
 
 ## Pendente
 
-- Push do commit desta sessão e re-run do `ci-static` no PR #450 (o job estava vermelho só pelo `residuo`).
 - PR #450 está `BEHIND main` (main avançou com as auditorias Codex #453 e #456): atualizar a branch antes do merge.
+- `build-check` e `test (other)` vermelhos no PR #450 (run 46293922277, HEAD `2a307590e`): não são desta branch. Os
+  testes `packages/ai/test/{baseten,qwen-token-plan}-models.test.ts` falham porque `npm run build` regenera o catálogo a
+  partir do `models.dev` ao vivo e o upstream mudou depois do último run verde da main (2026-11-28T15:27Z):
+  `zai-org/GLM-5.2-Fast` passou a `status: deprecated` e sai do catálogo por `skipDeprecated: true`; os níveis de
+  `reasoning_effort` dos deepseek do Qwen Token Plan também mudaram. Prova de que é drift e não desta entrega:
+  `git diff --stat origin/main HEAD -- packages/` é vazio (árvore idêntica). A correção existe na trilha 1 da auditoria
+  ZCode (commit `a61b9130f`, "Sync baseten and qwen-token-plan catalog test expectations with current generated models")
+  e cabe no PR dela, não neste docs-only.
 - Merge do PR #450: decisão do dono.
 - Implementação: nenhum dos 20 achados foi implementado. Ordem em `backlog.md` (A primeiro: 01-05, 19; depois B por
   benefício/custo, começando pelo 06).
