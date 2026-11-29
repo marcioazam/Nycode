@@ -129,6 +129,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | devin | core | Provider `devin`: modelos da assinatura Devin pelo login do Devin CLI, `/devin-status` e `/devin-refresh` (porte de pi-devin-plus 0.1.3; `docs/harness/devin-provider-2026-11-26.md`) |
 | extension | docs-pointer | core | Prompt menor |
 | extension | effort-sandwich | optional | Raciocínio high só no 1º turno do `pi -p` de topo (opt-in, spec 0009) |
+| extension | fallback-chains | optional | Cadeias declarativas de fallback via modelos virtuais (`retry.fallbackChains`) e semáforo por provedor (`maxInFlightRequests`), opt-in e bloqueadas sob `/travar-modelos` e `bench/` |
 | extension | env-settings | core | Variáveis de ambiente do settings do Claude |
 | extension | folha | core | Confirmações seguras em português, saídas em folha e `/painel` (D-56) |
 | extension | footer | ui | Rodapé só com os status das extensões |

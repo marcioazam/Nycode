@@ -21,9 +21,12 @@ const CONTEXT_SAFETY_RATIO = 0.15;
 // output is capped at this size so an OpenRouter overcount still fits for a while before compaction.
 const MIN_OUTPUT_WITH_RATIO_MARGIN = 32768;
 const MIN_MAX_TOKENS = 1;
+export const OUTPUT_FIT_HEADWAY_TOKENS = 64;
+export const MIN_FITTED_OUTPUT_TOKENS = 1024;
 
 /** Fit maxTokens into the context window, leaving room for the input being counted higher than estimated. */
 export function clampMaxTokensToContext(model: Model<Api>, context: TranscriptContext, maxTokens: number): number {
+	if (maxTokens <= 0) return 0;
 	if (model.contextWindow <= 0) return Math.max(MIN_MAX_TOKENS, maxTokens);
 	const input = estimateContextTokens(context).tokens;
 	const margin = Math.max(CONTEXT_SAFETY_TOKENS, Math.ceil(input * CONTEXT_SAFETY_RATIO));
@@ -32,6 +35,38 @@ export function clampMaxTokensToContext(model: Model<Api>, context: TranscriptCo
 		room = Math.min(MIN_OUTPUT_WITH_RATIO_MARGIN, model.contextWindow - input - CONTEXT_SAFETY_TOKENS);
 	}
 	return Math.min(maxTokens, Math.max(MIN_MAX_TOKENS, room));
+}
+
+export interface FitOutputTokensOptions {
+	headwayTokens?: number;
+	minOutputTokens?: number;
+	thinkingBudgetTokens?: number;
+}
+
+/**
+ * Clamp `requestedMaxTokens` when `estimatedInput + requestedMaxTokens + headway > contextWindow`,
+ * respecting a `minOutputTokens` floor (default 1024, never exceeding `requestedMaxTokens`) and
+ * optional `thinkingBudgetTokens + MIN_ANSWER_TOKENS` floor.
+ */
+export function fitOutputTokensToContextWindow(
+	model: Pick<Model<Api>, "contextWindow" | "maxTokens">,
+	context: TranscriptContext,
+	requestedMaxTokens?: number,
+	options?: FitOutputTokensOptions,
+): number | undefined {
+	const requested = requestedMaxTokens ?? model.maxTokens;
+	if (requested === undefined || requested <= 0) return requestedMaxTokens;
+	if (model.contextWindow <= 0) return requested;
+	const headway = options?.headwayTokens ?? OUTPUT_FIT_HEADWAY_TOKENS;
+	const estimatedInput = estimateContextTokens(context).tokens;
+	const room = model.contextWindow - estimatedInput - headway;
+	if (room >= requested) return requested;
+	const baseFloor = Math.min(requested, options?.minOutputTokens ?? MIN_FITTED_OUTPUT_TOKENS);
+	const thinkingFloor =
+		options?.thinkingBudgetTokens && options.thinkingBudgetTokens > 0
+			? Math.min(requested, options.thinkingBudgetTokens + MIN_ANSWER_TOKENS)
+			: baseFloor;
+	return Math.min(requested, Math.max(Math.max(baseFloor, thinkingFloor), room));
 }
 
 export function resolveSamplingParams(

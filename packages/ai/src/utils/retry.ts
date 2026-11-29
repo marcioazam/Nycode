@@ -37,6 +37,11 @@ const NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN = buildProviderErrorPattern([
 const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
 	// Generic provider load, HTTP status, and server-side transient failures.
 	"overloaded",
+	"throttling_exception",
+	"rate_limit_error",
+	"model_overloaded",
+	"high_demand",
+	'"code"\\s*:\\s*"?(?:429|500|502|503|504|529)(?![0-9])',
 	"server_busy",
 	"servers are currently busy",
 	"currently experiencing high demand",
@@ -191,6 +196,8 @@ export function retryDelayMs(policy: Pick<RetryPolicy, "baseDelayMs" | "maxAgent
 
 /** Optional callbacks emitted by {@link retryAssistantCall} around each retry. */
 export interface RetryCallbacks {
+	/** Optional response headers lookup for `Retry-After` / `retry-after-ms` hints. */
+	getRetryHeaders?: (response: AssistantMessage) => Record<string, string | undefined> | undefined;
 	/** Emitted before the backoff sleep of each retry attempt (1-indexed). */
 	onRetryScheduled?: (
 		attempt: number,
@@ -202,6 +209,43 @@ export interface RetryCallbacks {
 	onRetryAttemptStart?: () => void | Promise<void>;
 	/** Emitted once when the loop ends: success if a later call completed normally. */
 	onRetryFinished?: (success: boolean, attempt: number, finalError?: string) => void | Promise<void>;
+}
+
+/**
+ * Parse a server-requested retry delay from `retry-after-ms` / `Retry-After` headers
+ * (numeric seconds or HTTP-date) or explicit `retry-after` hints in `errorMessage`.
+ */
+export function extractRetryAfterMs(
+	errorMessage: string | undefined,
+	headers?: Record<string, string | undefined>,
+	now = Date.now(),
+): number | undefined {
+	if (headers) {
+		for (const [key, rawValue] of Object.entries(headers)) {
+			if (rawValue === undefined) continue;
+			const trimmed = rawValue.trim();
+			if (!trimmed) continue;
+			const lower = key.toLowerCase();
+			if (lower === "retry-after-ms") {
+				const ms = Number(trimmed);
+				if (Number.isFinite(ms) && ms >= 0) return Math.ceil(ms);
+			} else if (lower === "retry-after") {
+				if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+					return Math.ceil(Number(trimmed) * 1000);
+				}
+				const parsedDate = Date.parse(trimmed);
+				if (!Number.isNaN(parsedDate)) {
+					return Math.max(0, parsedDate - now);
+				}
+			}
+		}
+	}
+	if (!errorMessage) return undefined;
+	const msMatch = /\bretry-after-ms\s*[:=]\s*(\d+(?:\.\d+)?)\b/i.exec(errorMessage);
+	if (msMatch) return Math.ceil(Number(msMatch[1]));
+	const secMatch = /\bretry[- ]after\s*(?:[:=]\s*|\s+)(\d+(?:\.\d+)?)\s*(?:s|sec|seconds)?\b/i.exec(errorMessage);
+	if (secMatch) return Math.ceil(Number(secMatch[1]) * 1000);
+	return undefined;
 }
 
 class RetrySleepAbortError extends Error {
@@ -277,9 +321,22 @@ export async function retryAssistantCall(
 			return response;
 		}
 
+		const hintedDelayMs = extractRetryAfterMs(response.errorMessage, callbacks?.getRetryHeaders?.(response));
+		const maxDelay = policy!.maxAgentDelayMs ?? DEFAULT_MAX_AGENT_RETRY_DELAY_MS;
+		if (hintedDelayMs !== undefined && maxDelay > 0 && hintedDelayMs > maxDelay) {
+			if (lastRetry) await callbacks?.onRetryFinished?.(false, lastRetry.attempt, response.errorMessage);
+			return response;
+		}
+
 		attempt++;
 		lastRetry = { attempt, errorMessage: response.errorMessage || "Unknown error" };
-		const delayMs = retryDelayMs(policy!, attempt);
+		const computedDelayMs = retryDelayMs(policy!, attempt);
+		const delayMs =
+			hintedDelayMs === undefined
+				? computedDelayMs
+				: maxDelay > 0
+					? Math.min(maxDelay, Math.max(computedDelayMs, hintedDelayMs))
+					: Math.max(computedDelayMs, hintedDelayMs);
 		await callbacks?.onRetryScheduled?.(attempt, maxAttempts, delayMs, lastRetry.errorMessage);
 
 		// Normalize aborts during retry backoff to the same AssistantMessage shape as

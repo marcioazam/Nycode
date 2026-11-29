@@ -12,6 +12,9 @@ import type {
 const NON_VISION_USER_IMAGE_PLACEHOLDER = "(image omitted: model does not support images)";
 const NON_VISION_TOOL_IMAGE_PLACEHOLDER = "(tool image omitted: model does not support images)";
 const ERROR_TOOL_IMAGE_PLACEHOLDER = "(image attached after the tool results)";
+const BUDGET_OMITTED_IMAGE_PLACEHOLDER = "(image omitted: provider request image budget exceeded)";
+export const DEFAULT_ANTHROPIC_MAX_IMAGES_PER_REQUEST = 100;
+export const DEFAULT_MAX_IMAGE_REQUEST_BYTES = 25 * 1024 * 1024;
 
 /** An error tool result split into a text-only result and the images to send after the tool results. */
 export interface SplitErrorToolResult {
@@ -84,6 +87,87 @@ function downgradeUnsupportedImages<TApi extends Api>(messages: Message[], model
 }
 
 /**
+ * Enforce per-message image count, per-request image count, and cumulative image byte caps
+ * from `model.inputLimits`. Returns the exact input `messages` array reference when within
+ * budget so prompt cache prefixes are never mutated on normal turns. When over budget,
+ * preserves the newest images and replaces older excess images with a text placeholder.
+ */
+export function enforceProviderImageBudget<TApi extends Api>(messages: Message[], model: Model<TApi>): Message[] {
+	if (!model.input.includes("image")) return messages;
+	const maxPerMessage = model.inputLimits?.images?.maxPerMessage;
+	const maxPerRequest =
+		model.inputLimits?.images?.maxPerRequest ??
+		(model.api === "anthropic-messages" ? DEFAULT_ANTHROPIC_MAX_IMAGES_PER_REQUEST : undefined);
+	const maxRequestBytes = model.inputLimits?.maxRequestBytes ?? DEFAULT_MAX_IMAGE_REQUEST_BYTES;
+
+	// Fast pass: inspect whether any message or request ceiling is exceeded.
+	let totalImages = 0;
+	let totalBytes = 0;
+	let exceedsPerMessage = false;
+	for (const msg of messages) {
+		if ((msg.role !== "user" && msg.role !== "toolResult") || !Array.isArray(msg.content)) continue;
+		let messageImages = 0;
+		for (const block of msg.content) {
+			if (block.type === "image") {
+				messageImages++;
+				totalImages++;
+				totalBytes += block.data.length;
+			}
+		}
+		if (maxPerMessage !== undefined && messageImages > maxPerMessage) {
+			exceedsPerMessage = true;
+		}
+	}
+
+	if (
+		!exceedsPerMessage &&
+		(maxPerRequest === undefined || totalImages <= maxPerRequest) &&
+		totalBytes <= maxRequestBytes
+	) {
+		return messages;
+	}
+
+	let keptRequestImages = 0;
+	let keptRequestBytes = 0;
+	const updated = [...messages];
+
+	for (let msgIndex = updated.length - 1; msgIndex >= 0; msgIndex--) {
+		const msg = updated[msgIndex]!;
+		if ((msg.role !== "user" && msg.role !== "toolResult") || !Array.isArray(msg.content)) continue;
+		const content = msg.content;
+		let keptInMessage = 0;
+		let messageChanged = false;
+		const nextBlocks: (TextContent | ImageContent)[] = new Array(content.length);
+
+		for (let blockIndex = content.length - 1; blockIndex >= 0; blockIndex--) {
+			const block = content[blockIndex]!;
+			if (block.type !== "image") {
+				nextBlocks[blockIndex] = block;
+				continue;
+			}
+			const withinMessage = maxPerMessage === undefined || keptInMessage + 1 <= maxPerMessage;
+			const withinRequest = maxPerRequest === undefined || keptRequestImages + 1 <= maxPerRequest;
+			const withinBytes = keptRequestBytes + block.data.length <= maxRequestBytes || keptRequestImages === 0;
+			if (withinMessage && withinRequest && withinBytes) {
+				keptInMessage++;
+				keptRequestImages++;
+				keptRequestBytes += block.data.length;
+				nextBlocks[blockIndex] = block;
+			} else {
+				messageChanged = true;
+				nextBlocks[blockIndex] = { type: "text", text: BUDGET_OMITTED_IMAGE_PLACEHOLDER };
+			}
+		}
+
+		if (messageChanged) {
+			updated[msgIndex] = { ...msg, content: nextBlocks };
+		}
+	}
+
+	return updated;
+}
+
+/**
  * Normalize tool call ID for cross-provider compatibility.
  * OpenAI Responses API generates IDs that are 450+ chars with special characters like `|`.
  * Anthropic APIs require IDs matching ^[a-zA-Z0-9_-]+$ (max 64 chars).
@@ -98,7 +182,7 @@ export function transformMessages<TApi extends Api>(
 	// Normalize null/undefined content from untyped callers (custom tools, hand-built
 	// histories, old session files) so downstream code can rely on the type contract.
 	const normalizedMessages = messages.map((msg) => (msg.content == null ? { ...msg, content: [] } : msg));
-	const imageAwareMessages = downgradeUnsupportedImages(normalizedMessages, model);
+	const imageAwareMessages = enforceProviderImageBudget(downgradeUnsupportedImages(normalizedMessages, model), model);
 
 	// First pass: transform messages (unsupported image downgrade, thinking blocks, tool call ID normalization)
 	const transformed = imageAwareMessages.map((msg) => {

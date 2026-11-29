@@ -23,7 +23,13 @@ export {
 	parseSkillBlock,
 	type SessionStats,
 } from "./core/agent-session.ts";
-export { readStoredCredential } from "./core/auth-storage.ts";
+export {
+	type CredentialPoolAccountMeta,
+	type CredentialPoolEntry,
+	type PooledCredential,
+	readStoredCredential,
+	type StoredAuthEntry,
+} from "./core/auth-storage.ts";
 export type { CacheWarmerOptions, CacheWarmingDecision, CacheWarmingStatus } from "./core/cache-warmer.ts";
 // Compaction
 export {
@@ -49,6 +55,12 @@ export {
 	serializeConversation,
 	shouldCompact,
 } from "./core/compaction/index.ts";
+export {
+	CREDENTIAL_PIN_ENTRY,
+	type CredentialPinData,
+	credentialPinHash,
+	getBranchCredentialPins,
+} from "./core/credential-pin.ts";
 export {
 	type BuildWarmEphemeralRequestOptions,
 	buildWarmEphemeralRequest,

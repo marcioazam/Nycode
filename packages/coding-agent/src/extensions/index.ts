@@ -19,6 +19,7 @@ import diagnosticoExtension from "./diagnostico/index.ts";
 import docsPointerExtension from "./docs-pointer/index.ts";
 import effortSandwichExtension from "./effort-sandwich/index.ts";
 import envSettingsExtension from "./env-settings/index.ts";
+import fallbackChainsExtension from "./fallback-chains/index.ts";
 import folhaExtension from "./folha/index.ts";
 import footerExtension from "./footer/index.ts";
 import gitCheckpointExtension from "./git-checkpoint/index.ts";
@@ -112,6 +113,7 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "dev-commands", factory: devCommandsExtension, builtin: true },
 	{ name: "diagnostico", factory: diagnosticoExtension, builtin: true },
 	{ name: "effort-sandwich", factory: effortSandwichExtension, builtin: true },
+	{ name: "fallback-chains", factory: fallbackChainsExtension, builtin: true },
 	{ name: "folha", factory: folhaExtension, builtin: true },
 	{ name: "footer", factory: footerExtension, builtin: true },
 	{ name: "headless-lean", factory: headlessLeanExtension, builtin: true },

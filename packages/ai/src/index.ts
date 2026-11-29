@@ -15,6 +15,14 @@ export type { NycodeMessagesEvent, NycodeMessagesOptions, NycodeMessagesRewriteI
 export type { OpenAICodexResponsesOptions, OpenAICodexWebSocketDebugStats } from "./api/openai-codex-responses.ts";
 export type { OpenAICompletionsOptions } from "./api/openai-completions.ts";
 export type { OpenAIResponsesOptions } from "./api/openai-responses.ts";
+export {
+	clampMaxTokensToContext,
+	type FitOutputTokensOptions,
+	fitOutputTokensToContextWindow,
+	MIN_FITTED_OUTPUT_TOKENS,
+	OUTPUT_FIT_HEADWAY_TOKENS,
+} from "./api/simple-options.ts";
+export { enforceProviderImageBudget } from "./api/transform-messages.ts";
 export * from "./auth/context.ts";
 export * from "./auth/credential-store.ts";
 export * from "./auth/helpers.ts";
@@ -37,8 +45,11 @@ export * from "./utils/diagnostics.ts";
 export * from "./utils/event-stream.ts";
 export * from "./utils/identity.ts";
 export * from "./utils/json-parse.ts";
+export * from "./utils/leaked-thinking.ts";
 export * from "./utils/overflow.ts";
 export * from "./utils/retry.ts";
+export * from "./utils/stream-idle.ts";
+export * from "./utils/stream-replay-retry.ts";
 export * from "./utils/streaming-json.ts";
 export * from "./utils/string-enum.ts";
 export { contentText, getSystemMessageText, renderSystemMessageUpdate } from "./utils/text.ts";

@@ -40,6 +40,78 @@ export type AgentEventSink = (event: AgentEvent) => Promise<void> | void;
  * overrides it field by field.
  */
 export const DEFAULT_AGENT_IDENTITY: ClientIdentity = { attribution: NYCODE_ATTRIBUTION };
+export const MAX_TOOL_CALL_ID_LENGTH = 40;
+
+let mintedToolCallCounter = 0;
+
+function mintToolCallId(): string {
+	mintedToolCallCounter += 1;
+	return `call_${Date.now().toString(36)}_${mintedToolCallCounter.toString(36)}`.slice(0, MAX_TOOL_CALL_ID_LENGTH);
+}
+
+function appendDuplicateSuffix(baseId: string, suffix: string, maxLength = MAX_TOOL_CALL_ID_LENGTH): string {
+	const safeBase = baseId.replace(/[^a-zA-Z0-9_-]/g, "_") || "call";
+	const maxBaseLen = Math.max(1, maxLength - suffix.length);
+	return `${safeBase.slice(0, maxBaseLen)}${suffix}`;
+}
+
+function collectExistingToolCallIds(messages: readonly AgentMessage[]): Set<string> {
+	const ids = new Set<string>();
+	for (const msg of messages) {
+		if (msg.role !== "assistant" || !Array.isArray(msg.content)) continue;
+		for (const block of msg.content) {
+			if (block.type === "toolCall" && block.id.trim().length > 0) {
+				ids.add(block.id);
+			}
+		}
+	}
+	return ids;
+}
+
+/**
+ * Ensure every `toolCall` in `message` has a non-empty ID that does not collide within
+ * the batch or with any `dispatchedIds` from earlier turns, keeping IDs `<= 40` chars
+ * when minting or appending `_dupN`. Leaves well-formed unique IDs completely untouched.
+ */
+export function ensureUniqueToolCallIds(message: AssistantMessage, dispatchedIds: Set<string>): AssistantMessage {
+	const reservedInBatch = new Set<string>();
+	for (const block of message.content) {
+		if (block.type === "toolCall" && block.id.trim().length > 0) {
+			reservedInBatch.add(block.id);
+		}
+	}
+	const seen = new Set<string>();
+	let changed = false;
+	const nextContent = message.content.map((block) => {
+		if (block.type !== "toolCall") return block;
+		const trimmed = block.id.trim();
+		if (trimmed.length > 0 && !seen.has(trimmed) && !dispatchedIds.has(trimmed)) {
+			seen.add(trimmed);
+			dispatchedIds.add(trimmed);
+			if (trimmed === block.id) return block;
+			changed = true;
+			return { ...block, id: trimmed };
+		}
+		changed = true;
+		let candidate: string;
+		if (trimmed.length > 0) {
+			let suffixNum = 1;
+			candidate = appendDuplicateSuffix(trimmed, `_dup${suffixNum}`);
+			while (seen.has(candidate) || reservedInBatch.has(candidate) || dispatchedIds.has(candidate)) {
+				suffixNum += 1;
+				candidate = appendDuplicateSuffix(trimmed, `_dup${suffixNum}`);
+			}
+		} else {
+			do {
+				candidate = mintToolCallId();
+			} while (seen.has(candidate) || reservedInBatch.has(candidate) || dispatchedIds.has(candidate));
+		}
+		seen.add(candidate);
+		dispatchedIds.add(candidate);
+		return { ...block, id: candidate };
+	});
+	return changed ? { ...message, content: nextContent } : message;
+}
 
 /**
  * Start an agent loop with a new prompt message.
@@ -182,6 +254,7 @@ async function runLoop(
 	let config = initialConfig;
 	let lastCompletedTurn: PrepareNextTurnContext | undefined;
 	let explicitContinuation = false;
+	const dispatchedToolCallIds = collectExistingToolCallIds(initialContext.messages);
 	// Check for steering messages at start (user may have typed while waiting)
 	let pendingMessages: AgentMessage[] = (await config.getSteeringMessages?.()) || [];
 
@@ -249,7 +322,17 @@ async function runLoop(
 			}
 
 			// Stream assistant response
-			const message = await streamAssistantResponse(currentContext, config, signal, emit, streamFunction);
+			const streamedMessage = await streamAssistantResponse(currentContext, config, signal, emit, streamFunction);
+			const message =
+				streamedMessage.stopReason === "error" || streamedMessage.stopReason === "aborted"
+					? streamedMessage
+					: ensureUniqueToolCallIds(streamedMessage, dispatchedToolCallIds);
+			if (
+				message !== streamedMessage &&
+				currentContext.messages[currentContext.messages.length - 1] === streamedMessage
+			) {
+				currentContext.messages[currentContext.messages.length - 1] = message;
+			}
 			newMessages.push(message);
 
 			if (message.stopReason === "error" || message.stopReason === "aborted") {

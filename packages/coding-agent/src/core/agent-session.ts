@@ -80,7 +80,7 @@ import {
 	shouldCompact,
 } from "./compaction/index.ts";
 import { getSessionCompactAt } from "./compaction/session-limit.ts";
-import { compactWhenOverLimit, warnInvalidCompactAt } from "./compaction/threshold.ts";
+import { compactWhenOverLimit, resolveModelCompactionLimit, warnInvalidCompactAt } from "./compaction/threshold.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
@@ -1168,12 +1168,19 @@ export class AgentSession {
 	}
 
 	private async _compactAtThreshold(aborted: boolean): Promise<void> {
-		const limit = getSessionCompactAt() ?? this.settingsManager.getNycodeSettings().compaction.maxContextTokens;
+		const limitsModel = this._limitsModel();
+		const baseLimit = resolveModelCompactionLimit(
+			limitsModel,
+			this.settingsManager.getNycodeSettings().compaction.maxContextTokens,
+			this.settingsManager.getSettings().compaction,
+			process.env,
+		);
+		const limit = getSessionCompactAt() ?? baseLimit;
 		warnInvalidCompactAt(process.env, limit);
 		await compactWhenOverLimit({
 			aborted,
 			isCompacting: this.isCompacting,
-			contextWindow: this._limitsModel()?.contextWindow,
+			contextWindow: limitsModel?.contextWindow,
 			getTokens: () => this.getContextUsage()?.tokens,
 			limit,
 			getContext: () => this._extensionRunner.createContext(),
