@@ -12,6 +12,7 @@ import {
 	registeredRedirectUrls,
 	serverSpecificPath,
 } from "./client-settings.ts";
+import { OAuthError } from "./errors.ts";
 import type { McpOAuthStateStore } from "./provider.ts";
 import {
 	cancellable,
@@ -127,7 +128,13 @@ export function responseFromRedirectUrl(
 		throw new Error("The redirect URL does not match this sign-in's redirect URI");
 	}
 	const error = url.searchParams.get("error");
-	if (error) throw new Error(url.searchParams.get("error_description") ?? error);
+	if (error) {
+		throw new OAuthError(
+			error,
+			url.searchParams.get("error_description") ?? error,
+			url.searchParams.get("error_uri") ?? undefined,
+		);
+	}
 	const state = url.searchParams.get("state");
 	if (state !== authorization.state) throw new Error("The redirect URL belongs to a different sign-in");
 	const code = url.searchParams.get("code");

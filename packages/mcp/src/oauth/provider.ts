@@ -1,9 +1,12 @@
+import type { McpFetch } from "../auth-provider.ts";
+import { createSameOriginFetch } from "../transports/redirect.ts";
 import type { OAuthClientMetadataDocument, OAuthClientProvider } from "./flow.ts";
 import type {
 	AuthorizationServerMetadata,
 	OAuthClientInformationMixed,
 	OAuthClientMetadata,
 	OAuthDiscoveryState,
+	OAuthTokenBinding,
 	OAuthTokens,
 } from "./types.ts";
 
@@ -11,6 +14,10 @@ export interface McpOAuthState {
 	serverUrl: string;
 	clientInformation?: OAuthClientInformationMixed;
 	tokens?: OAuthTokens;
+	/** Canonical issuer (`metadata.issuer ?? authorizationServerUrl`) that issued `tokens`. */
+	issuer?: string;
+	/** `client_id` that `tokens` were issued to. */
+	clientId?: string;
 	/** When the access token expires, in milliseconds since the epoch, from `expires_in` at the time it was saved. */
 	tokensExpireAt?: number;
 	codeVerifier?: string;
@@ -34,6 +41,7 @@ export interface McpOAuthProviderOptions {
 	clientId?: string;
 	clientSecret?: string;
 	store?: McpOAuthStateStore;
+	fetch?: McpFetch;
 	onRedirect(url: URL): void | Promise<void>;
 }
 
@@ -53,6 +61,7 @@ export class MemoryOAuthStateStore implements McpOAuthStateStore {
 export class McpOAuthProvider implements OAuthClientProvider {
 	readonly redirectUrl: string;
 	readonly clientMetadata: OAuthClientMetadata;
+	readonly fetch: McpFetch;
 	readonly clientMetadataDocument?: (
 		metadata: AuthorizationServerMetadata | undefined,
 	) => OAuthClientMetadataDocument | undefined;
@@ -65,6 +74,7 @@ export class McpOAuthProvider implements OAuthClientProvider {
 	constructor(options: McpOAuthProviderOptions) {
 		this.serverUrl = String(new URL(options.serverUrl));
 		this.redirectUrl = String(options.redirectUrl);
+		this.fetch = createSameOriginFetch(options.fetch ?? globalThis.fetch);
 		this.clientMetadata = {
 			...options.clientMetadata,
 			redirect_uris: options.clientMetadata.redirect_uris ?? [this.redirectUrl],
@@ -102,12 +112,41 @@ export class McpOAuthProvider implements OAuthClientProvider {
 		return (await this.load()).tokens;
 	}
 
-	async saveTokens(tokens: OAuthTokens): Promise<void> {
+	async tokenBinding(): Promise<OAuthTokenBinding | undefined> {
+		const state = await this.load();
+		if (!state.tokens) return undefined;
+		const issuer =
+			state.issuer ??
+			state.discovery?.authorizationServerMetadata?.issuer ??
+			state.discovery?.authorizationServerUrl;
+		const clientId = state.clientId ?? state.clientInformation?.client_id;
+		if (issuer === undefined && clientId === undefined) return undefined;
+		return {
+			...(issuer !== undefined ? { issuer } : {}),
+			...(clientId !== undefined ? { clientId } : {}),
+		};
+	}
+
+	async saveTokens(tokens: OAuthTokens, binding?: OAuthTokenBinding): Promise<void> {
 		const expiresAt = tokens.expires_in === undefined ? undefined : Date.now() + tokens.expires_in * 1000;
 		await this.update((value) => {
+			const issuer =
+				binding?.issuer ??
+				value.issuer ??
+				value.discovery?.authorizationServerMetadata?.issuer ??
+				value.discovery?.authorizationServerUrl;
+			const clientId =
+				binding?.clientId ??
+				value.clientId ??
+				this.configuredClient?.client_id ??
+				value.clientInformation?.client_id;
 			const next: McpOAuthState = { ...value, tokens };
 			if (expiresAt === undefined) delete next.tokensExpireAt;
 			else next.tokensExpireAt = expiresAt;
+			if (issuer === undefined) delete next.issuer;
+			else next.issuer = issuer;
+			if (clientId === undefined) delete next.clientId;
+			else next.clientId = clientId;
 			return next;
 		});
 	}
@@ -133,6 +172,8 @@ export class McpOAuthProvider implements OAuthClientProvider {
 			if (kind === "all" || kind === "tokens") {
 				delete next.tokens;
 				delete next.tokensExpireAt;
+				delete next.issuer;
+				delete next.clientId;
 			}
 			if (kind === "all" || kind === "verifier") delete next.codeVerifier;
 			if (kind === "all" || kind === "discovery") delete next.discovery;
