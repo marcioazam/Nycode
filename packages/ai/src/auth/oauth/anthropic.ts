@@ -9,6 +9,7 @@ import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
 import { startOAuthCallbackServer, waitForCallbackOrManualInput } from "./callback-server.ts";
 import { generatePKCE } from "./pkce.ts";
+import { redactOAuthText, validateOAuthTokenResponse } from "./token-validation.ts";
 
 const decode = (s: string) => atob(s);
 const CLIENT_ID = decode("OWQxYzI1MGEtZTYxYi00NGQ5LTg4ZWQtNTk0NGQxOTYyZjVl");
@@ -87,7 +88,9 @@ async function postJson(url: string, body: Record<string, string | number>, sign
 	const responseBody = await response.text();
 
 	if (!response.ok) {
-		throw new Error(`HTTP request failed. status=${response.status}; url=${url}; body=${responseBody}`);
+		throw new Error(
+			`HTTP request failed. status=${response.status}; url=${url}; body=${redactOAuthText(responseBody)}`,
+		);
 	}
 
 	return responseBody;
@@ -116,24 +119,29 @@ async function exchangeAuthorizationCode(
 		);
 	} catch (error) {
 		throw new Error(
-			`Token exchange request failed. url=${TOKEN_URL}; redirect_uri=${redirectUri}; response_type=authorization_code; details=${formatErrorDetails(error)}`,
+			`Token exchange request failed. url=${TOKEN_URL}; redirect_uri=${redirectUri}; response_type=authorization_code; details=${redactOAuthText(formatErrorDetails(error))}`,
 		);
 	}
 
-	let tokenData: { access_token: string; refresh_token: string; expires_in: number };
+	let rawTokenData: unknown;
 	try {
-		tokenData = JSON.parse(responseBody) as { access_token: string; refresh_token: string; expires_in: number };
+		rawTokenData = JSON.parse(responseBody);
 	} catch (error) {
 		throw new Error(
-			`Token exchange returned invalid JSON. url=${TOKEN_URL}; body=${responseBody}; details=${formatErrorDetails(error)}`,
+			`Token exchange returned invalid JSON. url=${TOKEN_URL}; body=${redactOAuthText(responseBody)}; details=${redactOAuthText(formatErrorDetails(error))}`,
 		);
 	}
+
+	const validated = validateOAuthTokenResponse(rawTokenData, {
+		provider: "Anthropic",
+		operation: "exchange",
+	});
 
 	return {
 		type: "oauth",
-		refresh: tokenData.refresh_token,
-		access: tokenData.access_token,
-		expires: Date.now() + tokenData.expires_in * 1000 - 5 * 60 * 1000,
+		refresh: validated.refreshToken,
+		access: validated.accessToken,
+		expires: Date.now() + validated.expiresInSeconds * 1000 - 5 * 60 * 1000,
 	};
 }
 
@@ -250,28 +258,31 @@ async function refreshAnthropicToken(refreshToken: string, signal: AbortSignal):
 			signal,
 		);
 	} catch (error) {
-		throw new Error(`Anthropic token refresh request failed. url=${TOKEN_URL}; details=${formatErrorDetails(error)}`);
-	}
-
-	let data: { access_token: string; refresh_token: string; expires_in: number; scope?: string };
-	try {
-		data = JSON.parse(responseBody) as {
-			access_token: string;
-			refresh_token: string;
-			expires_in: number;
-			scope?: string;
-		};
-	} catch (error) {
 		throw new Error(
-			`Anthropic token refresh returned invalid JSON. url=${TOKEN_URL}; body=${responseBody}; details=${formatErrorDetails(error)}`,
+			`Anthropic token refresh request failed. url=${TOKEN_URL}; details=${redactOAuthText(formatErrorDetails(error))}`,
 		);
 	}
 
+	let rawData: unknown;
+	try {
+		rawData = JSON.parse(responseBody);
+	} catch (error) {
+		throw new Error(
+			`Anthropic token refresh returned invalid JSON. url=${TOKEN_URL}; body=${redactOAuthText(responseBody)}; details=${redactOAuthText(formatErrorDetails(error))}`,
+		);
+	}
+
+	const validated = validateOAuthTokenResponse(rawData, {
+		provider: "Anthropic",
+		operation: "refresh",
+		previousRefreshToken: refreshToken,
+	});
+
 	return {
 		type: "oauth",
-		refresh: data.refresh_token,
-		access: data.access_token,
-		expires: Date.now() + data.expires_in * 1000 - 5 * 60 * 1000,
+		refresh: validated.refreshToken,
+		access: validated.accessToken,
+		expires: Date.now() + validated.expiresInSeconds * 1000 - 5 * 60 * 1000,
 	};
 }
 

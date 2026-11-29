@@ -179,9 +179,150 @@ export interface RetryPolicy {
 	baseDelayMs: number;
 	/** Optional cap for agent-level retry delays in ms. Defaults to 60 seconds. */
 	maxAgentDelayMs?: number;
+	/**
+	 * Optional wall-clock window in ms for pure network/connection drops in long-running
+	 * sessions (`/goal`). Strictly disabled when `NYCODE_OFFLINE=1` or `signal?.aborted`.
+	 */
+	maxConnectionRetryDurationMs?: number;
 }
 
 export const DEFAULT_MAX_AGENT_RETRY_DELAY_MS = 60_000;
+export const MAX_CONNECTION_RETRY_DELAY_MS = 60_000;
+
+export const CONTENT_FILTER_GUIDANCE =
+	"The previous response was blocked by the provider's content safety filter. Rephrase the response or tool arguments in neutral, technical terms without reproducing policy-triggering strings, and continue fulfilling the user's request.";
+
+export type RetryDecision =
+	| { readonly kind: "never"; readonly reason?: string }
+	| { readonly kind: "server-directed"; readonly delayMs: number }
+	| { readonly kind: "backoff"; readonly delayMs: number }
+	| { readonly kind: "fallback-http"; readonly reason: string }
+	| { readonly kind: "content-filter"; readonly guidance: string };
+
+const WEBSOCKET_MESSAGE_TOO_LARGE_PATTERN = buildProviderErrorPattern([
+	"WebsocketMessageTooLarge",
+	"websocket_message_too_large",
+	"message.?too.?(?:big|large)",
+	"frame.?too.?large",
+	"payload.?too.?large",
+	"(?:close\\s*code\\s*|websocket[^\\n]*\\b)1009\\b",
+]);
+
+const CONTENT_FILTER_ERROR_PATTERN = buildProviderErrorPattern([
+	"content_filter",
+	"content.?management.?policy",
+	"output blocked by content filtering",
+	"blocked by[^\\n]*safety.?filter",
+]);
+
+const NON_RETRYABLE_FATAL_ERROR_PATTERN = buildProviderErrorPattern([
+	"ContextWindowExceeded",
+	"context_length_exceeded",
+	"context.?window.?exceeded",
+	"maximum context length",
+	"prompt is too long",
+	"input is too long",
+	"invalid_api_key",
+	"authentication_error",
+	"invalid_grant",
+	"auth.?denial",
+	"invalid_json_schema",
+	"schema.?validation.?failed",
+	"invalid_function_parameters",
+]);
+
+const PURE_CONNECTION_ERROR_PATTERN = buildProviderErrorPattern([
+	"network.?error",
+	"connection.?error",
+	"connection.?refused",
+	"connection.?lost",
+	"connection.?closed",
+	"other side closed",
+	"fetch failed",
+	"getaddrinfo",
+	"(?<![a-z0-9_])(?:ECONNRESET|ECONNABORTED|ECONNREFUSED|ETIMEDOUT|EPIPE)(?![a-z0-9_])",
+	"connection reset by peer",
+	"ENOTFOUND",
+	"EAI_AGAIN",
+	"upstream.?connect",
+	"reset before headers",
+	"socket hang up",
+	"socket connection was closed",
+	"stream was interrupted",
+	"stream disconnected before completion",
+	"websocket.?closed",
+	"websocket.?error",
+	"websocket.?connection.?limit.?reached",
+]);
+
+const SERVER_DIRECTED_HINT_PATTERN = /(?:try again in|retry after)\s+(\d+(?:\.\d+)?)\s*(ms|s|sec|seconds)\b/i;
+
+export function getContentFilterGuidance(errorMessage?: string): string | undefined {
+	if (errorMessage !== undefined && !CONTENT_FILTER_ERROR_PATTERN.test(errorMessage)) {
+		return undefined;
+	}
+	return CONTENT_FILTER_GUIDANCE;
+}
+
+export function isOfflineRetryDisabled(signal?: AbortSignal): boolean {
+	if (signal?.aborted) return true;
+	return typeof process === "object" && process !== null && process.env?.NYCODE_OFFLINE === "1";
+}
+
+export function isPureConnectionErrorText(errorMessage: string): boolean {
+	if (!errorMessage) return false;
+	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage)) return false;
+	if (NON_RETRYABLE_FATAL_ERROR_PATTERN.test(errorMessage)) return false;
+	return PURE_CONNECTION_ERROR_PATTERN.test(errorMessage);
+}
+
+/**
+ * Classify an assistant message outcome into an explicit tagged `RetryDecision`.
+ */
+export function classifyAssistantRetry(
+	message: AssistantMessage,
+	options?: { readonly baseDelayMs?: number; readonly maxDelayMs?: number; readonly attempt?: number },
+): RetryDecision {
+	if (message.stopReason !== "error" || !message.errorMessage) {
+		return { kind: "never", reason: "not-error" };
+	}
+	const text = message.errorMessage;
+	if (WEBSOCKET_MESSAGE_TOO_LARGE_PATTERN.test(text)) {
+		return { kind: "fallback-http", reason: "WebSocket message exceeded frame size limit" };
+	}
+	if (CONTENT_FILTER_ERROR_PATTERN.test(text)) {
+		return { kind: "content-filter", guidance: CONTENT_FILTER_GUIDANCE };
+	}
+	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(text)) {
+		return { kind: "never", reason: "quota-or-limit" };
+	}
+	if (NON_RETRYABLE_FATAL_ERROR_PATTERN.test(text)) {
+		return { kind: "never", reason: "fatal-request-or-auth" };
+	}
+	if (!RETRYABLE_PROVIDER_ERROR_PATTERN.test(text)) {
+		return { kind: "never", reason: "non-retryable" };
+	}
+
+	const serverHintMatch = text.match(SERVER_DIRECTED_HINT_PATTERN);
+	if (serverHintMatch) {
+		const rawAmount = Number.parseFloat(serverHintMatch[1]!);
+		const unit = serverHintMatch[2]!.toLowerCase();
+		const hintedMs = unit === "ms" ? rawAmount : rawAmount * 1000;
+		if (Number.isFinite(hintedMs) && hintedMs >= 0) {
+			const maxDelay = options?.maxDelayMs ?? DEFAULT_MAX_AGENT_RETRY_DELAY_MS;
+			return { kind: "server-directed", delayMs: maxDelay > 0 ? Math.min(hintedMs, maxDelay) : hintedMs };
+		}
+	}
+
+	const delayMs = retryDelayMs(
+		{
+			baseDelayMs: options?.baseDelayMs ?? 1000,
+			maxAgentDelayMs: options?.maxDelayMs ?? DEFAULT_MAX_AGENT_RETRY_DELAY_MS,
+		},
+		options?.attempt ?? 1,
+	);
+	return { kind: "backoff", delayMs };
+}
 
 export function retryDelayMs(policy: Pick<RetryPolicy, "baseDelayMs" | "maxAgentDelayMs">, attempt: number): number {
 	const delay = policy.baseDelayMs * 2 ** Math.max(0, attempt - 1);
@@ -253,6 +394,14 @@ export async function retryAssistantCall(
 	callbacks?: RetryCallbacks,
 ): Promise<AssistantMessage> {
 	const maxAttempts = policy?.enabled ? policy.maxRetries : 0;
+	const connectionWindowMs =
+		policy?.enabled &&
+		policy.maxConnectionRetryDurationMs !== undefined &&
+		policy.maxConnectionRetryDurationMs > 0 &&
+		!isOfflineRetryDisabled(signal)
+			? policy.maxConnectionRetryDurationMs
+			: 0;
+	const startedAt = Date.now();
 
 	let attempt = 0;
 	let lastRetry: { attempt: number; errorMessage: string } | undefined;
@@ -271,16 +420,27 @@ export async function retryAssistantCall(
 			return response;
 		}
 
+		const nextAttempt = attempt + 1;
+		const canRetryNormal = attempt < maxAttempts && isRetryableAssistantError(response);
+		const candidateDelayMs = policy ? Math.min(retryDelayMs(policy, nextAttempt), MAX_CONNECTION_RETRY_DELAY_MS) : 0;
+		const canRetryExtendedConnection =
+			!canRetryNormal &&
+			connectionWindowMs > 0 &&
+			!isOfflineRetryDisabled(signal) &&
+			Boolean(response.errorMessage && isPureConnectionErrorText(response.errorMessage)) &&
+			Date.now() - startedAt + candidateDelayMs <= connectionWindowMs;
+
 		// Non-retryable, or budget exhausted: return the final error message.
-		if (attempt >= maxAttempts || !isRetryableAssistantError(response)) {
+		if (!canRetryNormal && !canRetryExtendedConnection) {
 			if (lastRetry) await callbacks?.onRetryFinished?.(false, lastRetry.attempt, response.errorMessage);
 			return response;
 		}
 
-		attempt++;
+		attempt = nextAttempt;
 		lastRetry = { attempt, errorMessage: response.errorMessage || "Unknown error" };
-		const delayMs = retryDelayMs(policy!, attempt);
-		await callbacks?.onRetryScheduled?.(attempt, maxAttempts, delayMs, lastRetry.errorMessage);
+		const delayMs = canRetryNormal ? retryDelayMs(policy!, attempt) : candidateDelayMs;
+		const effectiveMaxAttempts = canRetryNormal ? maxAttempts : Math.max(maxAttempts, attempt);
+		await callbacks?.onRetryScheduled?.(attempt, effectiveMaxAttempts, delayMs, lastRetry.errorMessage);
 
 		// Normalize aborts during retry backoff to the same AssistantMessage shape as
 		// provider stream aborts, so callers do not need to care when cancellation happened.
@@ -311,5 +471,6 @@ export function isRetryableAssistantError(message: AssistantMessage): boolean {
 	if (message.stopReason !== "error" || !message.errorMessage) return false;
 	const errorMessage = message.errorMessage;
 	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage)) return false;
+	if (NON_RETRYABLE_FATAL_ERROR_PATTERN.test(errorMessage)) return false;
 	return RETRYABLE_PROVIDER_ERROR_PATTERN.test(errorMessage);
 }
