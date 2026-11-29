@@ -224,7 +224,6 @@ Rules (owner, 2026-10-22): whoever defers something (this session, a subagent, a
 change; a slice's spec includes every entry of its section, and its build and review check them off; a done entry is
 deleted (the slice's spec and code are the record). Moved here from `carry-over.md` (owner, 2026-10-24).
 
-
 ### Host-keyed data (decision "Documents and table rows can belong to a host"; spec `host-keyed/spec.md` §9)
 
 - **Converting stored string-keyed documents to host keys** needs an explicit one-off store migration (the
