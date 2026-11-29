@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import * as undici from "undici";
+import { type HttpProxyPolicy, resolveProxyPolicy, selectProxyUrl } from "./http-proxy-policy.ts";
 
 export const DEFAULT_HTTP_IDLE_TIMEOUT_MS = 300_000;
 // Node's 250ms default can terminate valid connection attempts on high-latency routes.
@@ -15,6 +16,7 @@ export const HTTP_IDLE_TIMEOUT_CHOICES = [
 
 const originalGlobalFetch = globalThis.fetch;
 let installedGlobalFetch: typeof globalThis.fetch | undefined;
+const emittedProxyWarnings = new Set<string>();
 
 export function parseHttpIdleTimeoutMs(value: unknown): number | undefined {
 	if (typeof value === "string") {
@@ -78,25 +80,120 @@ function createUndiciOriginDispatcher(origin: string | URL, options: object): un
 	);
 }
 
-export function configureHttpDispatcher(timeoutMs: number = DEFAULT_HTTP_IDLE_TIMEOUT_MS): void {
+class PolicyHttpProxyDispatcher extends undici.Dispatcher {
+	private readonly policy: HttpProxyPolicy;
+	private readonly directAgent: undici.Agent;
+	private readonly proxyAgents = new Map<string, undici.ProxyAgent>();
+	private readonly sharedOptions: Omit<undici.ProxyAgent.Options, "uri">;
+
+	constructor(policy: HttpProxyPolicy, timeoutMs: number) {
+		super();
+		this.policy = policy;
+		this.sharedOptions = {
+			allowH2: false,
+			// Keep HTTP origins on CONNECT tunnels as they were before Undici 8.7.
+			proxyTunnel: true,
+			bodyTimeout: timeoutMs,
+			connect: {
+				autoSelectFamilyAttemptTimeout: DEFAULT_AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_MS,
+			},
+			headersTimeout: timeoutMs,
+			clientFactory: createUndiciClient,
+			factory: createUndiciOriginDispatcher,
+		};
+		this.directAgent = withUndiciErrorListener(
+			new undici.Agent({
+				allowH2: false,
+				bodyTimeout: timeoutMs,
+				connect: {
+					autoSelectFamilyAttemptTimeout: DEFAULT_AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_MS,
+				},
+				headersTimeout: timeoutMs,
+				factory: createUndiciOriginDispatcher,
+			}),
+		);
+	}
+
+	private getProxyAgent(proxyUri: string): undici.ProxyAgent {
+		let agent = this.proxyAgents.get(proxyUri);
+		if (!agent) {
+			agent = withUndiciErrorListener(
+				new undici.ProxyAgent({
+					...this.sharedOptions,
+					uri: proxyUri,
+				}),
+			);
+			this.proxyAgents.set(proxyUri, agent);
+		}
+		return agent;
+	}
+
+	override dispatch(options: undici.Agent.DispatchOptions, handler: undici.Dispatcher.DispatchHandler): boolean {
+		const proxyUri = selectProxyUrl(options.origin, this.policy);
+		if (!proxyUri) {
+			return this.directAgent.dispatch(options, handler);
+		}
+		return this.getProxyAgent(proxyUri).dispatch(options, handler);
+	}
+
+	private closeAll(): Promise<void> {
+		return Promise.all([
+			this.directAgent.close(),
+			...[...this.proxyAgents.values()].map((agent) => agent.close()),
+		]).then(() => undefined);
+	}
+
+	private destroyAll(err: Error | null): Promise<void> {
+		return Promise.all([
+			this.directAgent.destroy(err),
+			...[...this.proxyAgents.values()].map((agent) => agent.destroy(err)),
+		]).then(() => undefined);
+	}
+
+	override close(callback: () => void): void;
+	override close(): Promise<void>;
+	override close(callback?: () => void): Promise<void> | void {
+		const done = this.closeAll();
+		if (!callback) return done;
+		void done.then(callback, callback);
+	}
+
+	override destroy(err: Error | null, callback: () => void): void;
+	override destroy(callback: () => void): void;
+	override destroy(err: Error | null): Promise<void>;
+	override destroy(): Promise<void>;
+	override destroy(errOrCallback?: Error | null | (() => void), callback?: () => void): Promise<void> | void {
+		const cb = typeof errOrCallback === "function" ? errOrCallback : callback;
+		const err = typeof errOrCallback === "function" ? null : (errOrCallback ?? null);
+		const done = this.destroyAll(err);
+		if (!cb) return done;
+		void done.then(cb, cb);
+	}
+}
+
+export function createPolicyHttpDispatcher(
+	timeoutMs: number = DEFAULT_HTTP_IDLE_TIMEOUT_MS,
+	env: NodeJS.ProcessEnv = process.env,
+	onWarning?: (warning: string) => void,
+): undici.Dispatcher {
 	const normalizedTimeoutMs = parseHttpIdleTimeoutMs(timeoutMs);
 	if (normalizedTimeoutMs === undefined) {
 		throw new Error(`Invalid HTTP idle timeout: ${String(timeoutMs)}`);
 	}
-	const dispatcher = withUndiciErrorListener(
-		new undici.EnvHttpProxyAgent({
-			allowH2: false,
-			// Keep HTTP origins on CONNECT tunnels as they were before Undici 8.7.
-			proxyTunnel: true,
-			bodyTimeout: normalizedTimeoutMs,
-			connect: {
-				autoSelectFamilyAttemptTimeout: DEFAULT_AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_MS,
-			},
-			headersTimeout: normalizedTimeoutMs,
-			clientFactory: createUndiciClient,
-			factory: createUndiciOriginDispatcher,
-		}),
-	);
+	const policy = resolveProxyPolicy(env);
+	for (const warning of policy.warnings) {
+		if (onWarning) {
+			onWarning(warning);
+		} else if (!emittedProxyWarnings.has(warning)) {
+			emittedProxyWarnings.add(warning);
+			process.stderr.write(`[nycode:http-proxy] ${warning}\n`);
+		}
+	}
+	return withUndiciErrorListener(new PolicyHttpProxyDispatcher(policy, normalizedTimeoutMs));
+}
+
+export function configureHttpDispatcher(timeoutMs: number = DEFAULT_HTTP_IDLE_TIMEOUT_MS): void {
+	const dispatcher = createPolicyHttpDispatcher(timeoutMs, process.env);
 	undici.setGlobalDispatcher(dispatcher);
 	// Keep fetch and the dispatcher on the same undici implementation. Node 26.0's
 	// bundled fetch can otherwise consume compressed responses through npm undici's

@@ -15,12 +15,17 @@ import { randomUUID } from "crypto";
 import {
 	appendFileSync,
 	closeSync,
+	copyFileSync,
 	createReadStream,
 	existsSync,
+	fsyncSync,
 	mkdirSync,
 	openSync,
 	readdirSync,
+	readFileSync,
 	readSync,
+	renameSync,
+	rmSync,
 	type Stats,
 	statSync,
 	writeFileSync,
@@ -31,6 +36,7 @@ import { createInterface } from "readline";
 import { StringDecoder } from "string_decoder";
 import { APP_NAME, getAgentDir as getDefaultAgentDir, getSessionsDir } from "../config.ts";
 import { normalizePath, pathsEqual, resolvePath } from "../utils/paths.ts";
+import { readProcessStartMarker } from "../utils/shell.ts";
 import { type FinderTarget, installCwdFinders } from "./cwd-switch/finders.ts";
 import {
 	type BashExecutionMessage,
@@ -139,10 +145,32 @@ export interface LabelEntry extends SessionEntryBase {
 	label: string | undefined;
 }
 
-/** Session metadata entry (e.g., user-defined display name). */
+export type SessionNameSource = "auto" | "user";
+
+export interface SessionOpenOptions {
+	/** Open for reading only without acquiring a session write lock or writing migrations. */
+	readOnly?: boolean;
+	/** Reject concurrent writers even within the same OS process. */
+	exclusive?: boolean;
+}
+
+export class SessionLockError extends Error {
+	readonly sessionFile: string;
+	readonly ownerPid: number;
+
+	constructor(sessionFile: string, ownerPid: number) {
+		super(`Session file is already open for writing by pid ${ownerPid}: ${sessionFile}`);
+		this.name = "SessionLockError";
+		this.sessionFile = sessionFile;
+		this.ownerPid = ownerPid;
+	}
+}
+
+/** Session metadata entry (e.g., user-defined or auto-generated display name). */
 export interface SessionInfoEntry extends SessionEntryBase {
 	type: "session_info";
 	name?: string;
+	source?: SessionNameSource;
 }
 
 /**
@@ -260,7 +288,108 @@ export type ReadonlySessionManager = Pick<
 	| "getEntries"
 	| "getTree"
 	| "getSessionName"
+	| "getSessionNameSource"
 >;
+
+export const SESSION_TITLE_MAX_BYTES = 160;
+
+const SESSION_TITLE_OSC_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x9d[^\x07\x9c]*(?:\x07|\x9c)?/g;
+const SESSION_TITLE_CSI_RE = /(?:\x1b\[|\x9b)[0-?]*[ -/]*[@-~]/g;
+const SESSION_TITLE_ESC_CTRL_RE = /\x1b[@-_]?|[\x00-\x1f\x7f-\x9f]+/g;
+const SESSION_TITLE_BIDI_RE = /[\u061C\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
+/**
+ * Strip terminal escape sequences (OSC/CSI/ESC), C0/C1 control characters, and
+ * bidirectional/zero-width format controls from a session title, collapsing whitespace
+ * and truncating on a full Unicode codepoint boundary within `maxBytes` UTF-8 bytes.
+ */
+export function sanitizeSessionTitle(raw: string, maxBytes = SESSION_TITLE_MAX_BYTES): string {
+	const cleaned = raw
+		.replace(SESSION_TITLE_OSC_RE, " ")
+		.replace(SESSION_TITLE_CSI_RE, " ")
+		.replace(SESSION_TITLE_ESC_CTRL_RE, " ")
+		.replace(SESSION_TITLE_BIDI_RE, "")
+		.replace(/\s+/g, " ")
+		.trim();
+	if (!cleaned || maxBytes <= 0) return "";
+	if (Buffer.byteLength(cleaned, "utf8") <= maxBytes) return cleaned;
+	const ellipsis = maxBytes >= 4 ? "…" : "";
+	const budget = maxBytes - Buffer.byteLength(ellipsis, "utf8");
+	let acc = "";
+	let used = 0;
+	for (const cp of cleaned) {
+		const len = Buffer.byteLength(cp, "utf8");
+		if (used + len > budget) break;
+		acc += cp;
+		used += len;
+	}
+	const trimmed = acc.trimEnd();
+	return trimmed ? `${trimmed}${ellipsis}` : acc;
+}
+
+interface SessionLockPayload {
+	pid: number;
+	started: string | null;
+	sessionId: string;
+}
+
+const activeSessionLockOwners = new Map<string, SessionManager>();
+let exitCleanupRegistered = false;
+
+function sessionLockPath(sessionFile: string): string {
+	return `${sessionFile}.lock`;
+}
+
+function isLockPayloadAlive(payload: SessionLockPayload): boolean {
+	if (!Number.isInteger(payload.pid) || payload.pid <= 0) return false;
+	try {
+		process.kill(payload.pid, 0);
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code !== "EPERM") return false;
+	}
+	if (payload.started) {
+		const currentStarted = readProcessStartMarker(payload.pid);
+		if (currentStarted !== null && currentStarted !== payload.started) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function readLockPayload(lockPath: string): SessionLockPayload | null {
+	try {
+		const parsed: unknown = JSON.parse(readFileSync(lockPath, "utf8"));
+		if (typeof parsed !== "object" || parsed === null || !("pid" in parsed)) return null;
+		const rec = parsed as Record<string, unknown>;
+		if (typeof rec.pid !== "number") return null;
+		return {
+			pid: rec.pid,
+			started: typeof rec.started === "string" ? rec.started : null,
+			sessionId: typeof rec.sessionId === "string" ? rec.sessionId : "",
+		};
+	} catch {
+		return null;
+	}
+}
+
+function ensureProcessExitLockCleanup(): void {
+	if (exitCleanupRegistered) return;
+	exitCleanupRegistered = true;
+	process.once("exit", () => {
+		for (const [file] of activeSessionLockOwners) {
+			const lockPath = sessionLockPath(file);
+			const holder = readLockPayload(lockPath);
+			if (!holder || holder.pid === process.pid) {
+				try {
+					rmSync(lockPath, { force: true });
+				} catch {
+					// Best-effort process exit cleanup
+				}
+			}
+		}
+		activeSessionLockOwners.clear();
+	});
+}
 
 function createSessionId(): string {
 	return uuidv7();
@@ -331,20 +460,35 @@ function migrateV2ToV3(entries: FileEntry[]): void {
 	}
 }
 
+function validateSessionHeaderVersion(header: SessionHeader | undefined, source?: string): number {
+	if (!header || header.version === undefined) return 1;
+	const raw = header.version;
+	const target = source ?? header.id;
+	if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
+		throw new Error(`Invalid session format version ${String(raw)} in ${target}`);
+	}
+	if (raw > CURRENT_SESSION_VERSION) {
+		throw new Error(
+			`Unsupported future session format v${raw} (max supported: v${CURRENT_SESSION_VERSION}) in ${target}`,
+		);
+	}
+	return raw;
+}
+
 /**
  * Run all necessary migrations to bring entries to current version.
- * Mutates entries in place. Returns true if any migration was applied.
+ * Mutates entries in place. Returns the original version if migrated, or null if already current.
  */
-function migrateToCurrentVersion(entries: FileEntry[]): boolean {
+function migrateToCurrentVersion(entries: FileEntry[], source?: string): number | null {
 	const header = entries.find((e) => e.type === "session") as SessionHeader | undefined;
-	const version = header?.version ?? 1;
+	const version = validateSessionHeaderVersion(header, source);
 
-	if (version >= CURRENT_SESSION_VERSION) return false;
+	if (version === CURRENT_SESSION_VERSION) return null;
 
 	if (version < 2) migrateV1ToV2(entries);
 	if (version < 3) migrateV2ToV3(entries);
 
-	return true;
+	return version;
 }
 
 /** Exported for testing */
@@ -1001,6 +1145,8 @@ export class SessionManager {
 	private sessionDir: string;
 	private cwd: string;
 	private persist: boolean;
+	private exclusiveLock: boolean = false;
+	private lockedSessionFile: string | undefined;
 	private flushed: boolean = false;
 	private fileEntries: FileEntry[] = [];
 	private byId: Map<string, SessionEntry> = new Map();
@@ -1015,11 +1161,13 @@ export class SessionManager {
 		persist: boolean,
 		newSessionOptions?: NewSessionOptions,
 		preloadedFileEntries?: FileEntry[],
+		openOptions?: SessionOpenOptions,
 	) {
 		this.cwd = resolvePath(cwd);
 		this.sessionDir = normalizePath(sessionDir);
-		this.persist = persist;
-		if (persist && this.sessionDir && !existsSync(this.sessionDir)) {
+		this.persist = openOptions?.readOnly ? false : persist;
+		this.exclusiveLock = openOptions?.exclusive === true;
+		if (this.persist && this.sessionDir && !existsSync(this.sessionDir)) {
 			mkdirSync(this.sessionDir, { recursive: true });
 		}
 
@@ -1037,8 +1185,126 @@ export class SessionManager {
 		this._setSessionFile(sessionFile);
 	}
 
+	private _acquireWriteLock(targetFile: string, ignorePermissionError = false): void {
+		if (!this.persist) return;
+		const resolvedTarget = resolvePath(targetFile);
+		if (this.lockedSessionFile === resolvedTarget) return;
+		if (this.lockedSessionFile && this.lockedSessionFile !== resolvedTarget) {
+			this.releaseWriteLock();
+		}
+
+		const existingInProcessOwner = activeSessionLockOwners.get(resolvedTarget);
+		if (existingInProcessOwner && existingInProcessOwner !== this) {
+			if (this.exclusiveLock || existingInProcessOwner.exclusiveLock) {
+				throw new SessionLockError(resolvedTarget, process.pid);
+			}
+			// Re-entrant non-exclusive open in the same process (e.g. fork/selector/test readback).
+			return;
+		}
+
+		const lockPath = sessionLockPath(resolvedTarget);
+		const payload: SessionLockPayload = {
+			pid: process.pid,
+			started: readProcessStartMarker(process.pid),
+			sessionId: this.sessionId,
+		};
+
+		for (let attempt = 0; attempt < 2; attempt++) {
+			try {
+				const fd = openSync(lockPath, "wx", 0o600);
+				try {
+					writeFileSync(fd, `${JSON.stringify(payload)}\n`);
+				} finally {
+					closeSync(fd);
+				}
+				ensureProcessExitLockCleanup();
+				activeSessionLockOwners.set(resolvedTarget, this);
+				this.lockedSessionFile = resolvedTarget;
+				return;
+			} catch (err) {
+				const code = (err as NodeJS.ErrnoException).code;
+				if (code === "EACCES" || code === "EPERM" || code === "EROFS" || code === "ENOENT") {
+					if (ignorePermissionError) return;
+					throw err;
+				}
+				if (code !== "EEXIST") throw err;
+
+				const holder = readLockPayload(lockPath);
+				if (holder && holder.pid !== process.pid && isLockPayloadAlive(holder)) {
+					throw new SessionLockError(resolvedTarget, holder.pid);
+				}
+				if (holder && holder.pid === process.pid && !this.exclusiveLock) {
+					return;
+				}
+				if (holder && holder.pid === process.pid && this.exclusiveLock && existingInProcessOwner) {
+					throw new SessionLockError(resolvedTarget, holder.pid);
+				}
+				// Stale or corrupt lock file: reclaim and retry once.
+				try {
+					rmSync(lockPath, { force: true });
+				} catch {
+					throw new SessionLockError(resolvedTarget, holder?.pid ?? 0);
+				}
+			}
+		}
+	}
+
+	/** Release any exclusive writer lock held by this SessionManager instance. */
+	releaseWriteLock(): void {
+		const target = this.lockedSessionFile;
+		if (!target) return;
+		this.lockedSessionFile = undefined;
+		if (activeSessionLockOwners.get(target) !== this) return;
+		activeSessionLockOwners.delete(target);
+		const lockPath = sessionLockPath(target);
+		const holder = readLockPayload(lockPath);
+		if (!holder || holder.pid === process.pid) {
+			try {
+				rmSync(lockPath, { force: true });
+			} catch {
+				// Best-effort lock removal
+			}
+		}
+	}
+
+	/** Flush pending OS page-cache writes and release the session write lock. */
+	dispose(): void {
+		try {
+			this.flush();
+		} catch {
+			// Best-effort flush on dispose
+		}
+		this.releaseWriteLock();
+	}
+
+	/** Synchronize persisted JSONL entries to disk before side-effecting operations. */
+	flush(): void {
+		if (!this.persist || !this.flushed || !this.sessionFile || !existsSync(this.sessionFile)) return;
+		let fd: number | undefined;
+		try {
+			fd = openSync(this.sessionFile, "r+");
+		} catch {
+			try {
+				fd = openSync(this.sessionFile, "r");
+			} catch {
+				return;
+			}
+		}
+		try {
+			fsyncSync(fd);
+		} catch {
+			// Some virtual filesystems do not support fsync on read descriptors
+		} finally {
+			closeSync(fd);
+		}
+	}
+
 	private _setSessionFile(sessionFile: string, preloadedFileEntries?: FileEntry[]): void {
-		this.sessionFile = resolvePath(sessionFile);
+		const nextPath = resolvePath(sessionFile);
+		if (this.lockedSessionFile && this.lockedSessionFile !== nextPath) {
+			this.releaseWriteLock();
+		}
+		this.sessionFile = nextPath;
 		if (existsSync(this.sessionFile)) {
 			const entries = preloadedFileEntries ?? loadEntriesFromFile(this.sessionFile);
 
@@ -1049,6 +1315,7 @@ export class SessionManager {
 				if (statSync(explicitPath).size > 0) {
 					throw new Error(`Session file is not a valid ${APP_NAME} session: ${explicitPath}`);
 				}
+				this._acquireWriteLock(explicitPath, true);
 				this.newSession();
 				this.sessionFile = explicitPath;
 				this._rewriteFile();
@@ -1056,6 +1323,10 @@ export class SessionManager {
 				return;
 			}
 
+			// Validate version before taking the lock so unsupported future files fail cleanly without side effects.
+			const header = entries.find((e) => e.type === "session") as SessionHeader | undefined;
+			validateSessionHeaderVersion(header, this.sessionFile);
+			this._acquireWriteLock(this.sessionFile, true);
 			this._loadEntries(entries);
 			this.flushed = true;
 		} else {
@@ -1069,6 +1340,7 @@ export class SessionManager {
 		if (options?.id !== undefined) {
 			assertValidSessionId(options.id);
 		}
+		this.releaseWriteLock();
 		this.sessionId = options?.id ?? createSessionId();
 		const timestamp = new Date().toISOString();
 		const header: SessionHeader = {
@@ -1100,8 +1372,9 @@ export class SessionManager {
 			this.fileEntries = entries;
 			this.sessionId = header.id;
 
-			if (migrateToCurrentVersion(this.fileEntries)) {
-				this._rewriteFile();
+			const migratedFrom = migrateToCurrentVersion(this.fileEntries, this.sessionFile);
+			if (migratedFrom !== null) {
+				this._rewriteFile(migratedFrom);
 			}
 		} else {
 			this.newSession(options);
@@ -1132,15 +1405,40 @@ export class SessionManager {
 		}
 	}
 
-	private _rewriteFile(): void {
+	private _rewriteFile(backupFromVersion?: number): void {
 		if (!this.persist || !this.sessionFile) return;
-		const fd = openSync(this.sessionFile, "w");
+		this._acquireWriteLock(this.sessionFile, true);
+		const tmpPath = `${this.sessionFile}.nycode-tmp-${process.pid}-${randomUUID().slice(0, 8)}`;
+		let fd: number | undefined;
 		try {
+			fd = openSync(tmpPath, "wx", 0o600);
 			for (const entry of this.fileEntries) {
 				writeFileSync(fd, `${JSON.stringify(entry)}\n`);
 			}
-		} finally {
+			fsyncSync(fd);
 			closeSync(fd);
+			fd = undefined;
+			if (backupFromVersion !== undefined && existsSync(this.sessionFile)) {
+				const bakPath = `${this.sessionFile}.v${backupFromVersion}.bak`;
+				if (!existsSync(bakPath)) {
+					copyFileSync(this.sessionFile, bakPath);
+				}
+			}
+			renameSync(tmpPath, this.sessionFile);
+		} catch (err) {
+			if (fd !== undefined) {
+				try {
+					closeSync(fd);
+				} catch {
+					// Ignore close error on failed temp rewrite
+				}
+			}
+			try {
+				rmSync(tmpPath, { force: true });
+			} catch {
+				// Best-effort temp cleanup
+			}
+			throw err;
 		}
 	}
 
@@ -1194,7 +1492,9 @@ export class SessionManager {
 				closeSync(fd);
 			}
 			this.flushed = true;
+			this._acquireWriteLock(this.sessionFile, true);
 		} else {
+			this._acquireWriteLock(this.sessionFile, true);
 			appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
 		}
 	}
@@ -1322,14 +1622,15 @@ export class SessionManager {
 	}
 
 	/** Append a session info entry (e.g., display name). Returns entry id. */
-	appendSessionInfo(name: string): string {
-		const sanitizedName = name.replace(/[\r\n]+/g, " ").trim();
+	appendSessionInfo(name: string, options?: { source?: SessionNameSource }): string {
+		const sanitizedName = sanitizeSessionTitle(name);
 		const entry: SessionInfoEntry = {
 			type: "session_info",
 			id: generateId(this.byId),
 			parentId: this.leafId,
 			timestamp: new Date().toISOString(),
 			name: sanitizedName,
+			...(options?.source ? { source: options.source } : {}),
 		};
 		this._appendEntry(entry);
 		return entry.id;
@@ -1344,6 +1645,18 @@ export class SessionManager {
 			const entry = this.fileEntries[i];
 			if (entry.type === "session_info") {
 				return entry.name?.trim() || undefined;
+			}
+		}
+		return undefined;
+	}
+
+	/** Get the origin ("user" | "auto") of the active session name, treating legacy unnamed-source entries as "user". */
+	getSessionNameSource(): SessionNameSource | undefined {
+		for (let i = this.fileEntries.length - 1; i >= 0; i--) {
+			const entry = this.fileEntries[i];
+			if (entry.type === "session_info") {
+				if (!entry.name?.trim()) return undefined;
+				return entry.source ?? "user";
 			}
 		}
 		return undefined;
@@ -1784,7 +2097,7 @@ export class SessionManager {
 	 * @param sessionDir Optional session directory for /new or /branch. If omitted, derives from file's parent.
 	 * @param cwdOverride Optional cwd override instead of the session header cwd.
 	 */
-	static open(path: string, sessionDir?: string, cwdOverride?: string): SessionManager {
+	static open(path: string, sessionDir?: string, cwdOverride?: string, options?: SessionOpenOptions): SessionManager {
 		const resolvedPath = resolvePath(path);
 		let header: SessionHeader | null = null;
 		let preloadedFileEntries: FileEntry[] | undefined;
@@ -1803,7 +2116,7 @@ export class SessionManager {
 		const cwd = cwdOverride ?? (header ? getSessionHeaderCwd(header) : undefined) ?? process.cwd();
 		// If no sessionDir provided, derive from file's parent directory
 		const dir = sessionDir ? normalizePath(sessionDir) : resolve(resolvedPath, "..");
-		return new SessionManager(cwd, dir, resolvedPath, true, undefined, preloadedFileEntries);
+		return new SessionManager(cwd, dir, resolvedPath, true, undefined, preloadedFileEntries, options);
 	}
 
 	/**
@@ -1850,6 +2163,7 @@ export class SessionManager {
 		if (!sourceHeader) {
 			throw new Error(`Cannot fork: source session has no header: ${resolvedSourcePath}`);
 		}
+		validateSessionHeaderVersion(sourceHeader, resolvedSourcePath);
 
 		const dir = sessionDir ? normalizePath(sessionDir) : getDefaultSessionDir(resolvedTargetCwd);
 		if (!existsSync(dir)) {

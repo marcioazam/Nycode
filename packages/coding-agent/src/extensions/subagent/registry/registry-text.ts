@@ -26,6 +26,8 @@ function undeliveredNote(id: string): string {
 	return n > 0 ? `${n} message(s) sent with send were not delivered; resend with resume` : "";
 }
 
+export const CLOSING_TEXT_OMITTED = "Report already sent to you with team send; closing prose omitted.";
+
 /** The completion notice a background run sends when it finishes. */
 export function backgroundCompletionText(
 	run: {
@@ -37,10 +39,15 @@ export function backgroundCompletionText(
 		stderr?: string;
 		partial?: boolean;
 		partialSummary?: string;
+		reportedToParent?: boolean;
 	},
 	userResume?: string,
 ): string {
-	const output = capForContext(run.output ?? "") || "(no output)";
+	// The run already sent its report to this session with `team send`; repeating its closing prose costs tokens twice.
+	const output =
+		run.reportedToParent && run.state === "done" && !run.partial
+			? CLOSING_TEXT_OMITTED
+			: capForContext(run.output ?? "") || "(no output)";
 	// A child that dies at boot writes its reason only to stderr; without this the
 	// notice reads "failed after 0 turns ... (no output)" with nothing to act on.
 	const diagnostics = run.state === "failed" && run.stderr ? `\n\nstderr tail:\n${capForContext(run.stderr)}` : "";

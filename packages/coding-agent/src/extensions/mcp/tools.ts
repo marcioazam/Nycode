@@ -65,6 +65,20 @@ export function saveToTempFile(data: string | Uint8Array, extension: string): Pr
 
 export interface McpToolCaller {
 	callTool(name: string, args: Record<string, unknown>, options: McpRequestOptions): Promise<CallToolResult>;
+	redactErrorText?(text: string): string;
+}
+
+function redactJsonValue(value: JsonValue, redact: (text: string) => string): JsonValue {
+	if (typeof value === "string") return redact(value);
+	if (Array.isArray(value)) return value.map((item) => redactJsonValue(item, redact));
+	if (value !== null && typeof value === "object") {
+		const out: Record<string, JsonValue> = {};
+		for (const [k, v] of Object.entries(value)) {
+			out[k] = redactJsonValue(v as JsonValue, redact);
+		}
+		return out;
+	}
+	return value;
 }
 
 function textOf(content: readonly (TextContent | ImageContent)[]): string {
@@ -79,6 +93,8 @@ export interface ConvertMcpResultOptions {
 	saveOutput?: McpOutputSaver;
 	/** Whether the server's resources can be read with `read_mcp_resource`, which resource links then name. */
 	readableResources?: boolean;
+	/** Optional redactor applied when `result.isError` is true so echoed server secrets never leak to context. */
+	redactError?: (text: string) => string;
 }
 
 /** Convert an MCP result. `isError` results become error results that keep the structured result. */
@@ -93,15 +109,27 @@ export async function convertMcpResult(
 		saveOutput,
 		...(options.readableResources ? { readResourceTool: READ_MCP_RESOURCE_TOOL } : {}),
 	});
+	if (result.isError && options.redactError) {
+		for (let i = 0; i < converted.length; i++) {
+			const block = converted[i]!;
+			if (block.type === "text") {
+				converted[i] = { ...block, text: options.redactError(block.text) };
+			}
+		}
+	}
 	if (result.isError && textOf(converted) === "") {
 		converted.push({ type: "text", text: `MCP tool ${server}/${tool} returned an error` });
 	}
 	const { content, fullOutputPath } = await limitMcpContent(converted, saveOutput);
 	const { _meta: _ignored, ...scriptResult } = result;
+	const structured =
+		result.isError && options.redactError
+			? redactJsonValue(scriptResult as unknown as JsonValue, options.redactError)
+			: (scriptResult as unknown as JsonValue);
 	return {
 		content,
 		details: { server, tool, ...(fullOutputPath ? { fullOutputPath } : {}) },
-		structuredContent: scriptResult as unknown as JsonValue,
+		structuredContent: structured,
 		...(result.isError ? { isError: true } : {}),
 	};
 }
@@ -156,7 +184,10 @@ export function createMcpToolDefinition(options: {
 					onUpdate?.({ content: [{ type: "text", text }], details: { server, tool: tool.name } });
 				},
 			});
-			return convertMcpResult(server, tool.name, result, { readableResources: options.readableResources?.() });
+			return convertMcpResult(server, tool.name, result, {
+				readableResources: options.readableResources?.(),
+				redactError: client.redactErrorText ? (text) => client.redactErrorText!(text) : undefined,
+			});
 		},
 	};
 }

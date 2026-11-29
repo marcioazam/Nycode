@@ -5,6 +5,49 @@ import { dirname } from "node:path";
 import { rotacionar } from "../registro.ts";
 import type { Attrs, Span } from "./trilha.ts";
 
+/** Limite máximo de bytes por requisição HTTP OTLP exportada (4 MiB). */
+export const MAX_OTLP_PAYLOAD_BYTES = 4 * 1024 * 1024;
+
+export type RedatorTelemetria = (texto: string) => string;
+
+const PADROES_SEGREDO_PADRAO: readonly [RegExp, string][] = [
+	[/\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, "$1[redacted]"],
+	[/\b(sk-[A-Za-z0-9_-]{12,})\b/g, "[redacted]"],
+	[/\b(gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,})\b/g, "[redacted]"],
+	[/\b(AKIA[0-9A-Z]{16})\b/g, "[redacted]"],
+	[/([?&](?:api_key|apikey|token|access_token|client_secret|password)=)[^&\s"'#]+/gi, "$1[redacted]"],
+	[/\b(https?:\/\/)([^/\s:@]+):([^/\s@]+)@/gi, "$1[redacted]:[redacted]@"],
+];
+
+/** Redige tokens Bearer, chaves de API comuns e credenciais em URLs de textos exportados. */
+export function redigirTextoTelemetria(texto: string, extras: readonly RedatorTelemetria[] = []): string {
+	let atual = texto;
+	for (const [rx, sub] of PADROES_SEGREDO_PADRAO) {
+		atual = atual.replace(rx, sub);
+	}
+	for (const redator of extras) {
+		try {
+			atual = redator(atual);
+		} catch {
+			// Um redator customizado defeituoso não deve interromper os demais nem derrubar a exportação.
+		}
+	}
+	return atual;
+}
+
+function redigirSpan(s: Span, extras: readonly RedatorTelemetria[]): Span {
+	const attrsRedigidos: Attrs = {};
+	for (const [k, v] of Object.entries(s.attrs)) {
+		attrsRedigidos[k] = typeof v === "string" ? redigirTextoTelemetria(v, extras) : v;
+	}
+	return {
+		...s,
+		nome: redigirTextoTelemetria(s.nome, extras),
+		attrs: attrsRedigidos,
+		...(s.erro !== undefined ? { erro: redigirTextoTelemetria(s.erro, extras) } : {}),
+	};
+}
+
 type Valor = { stringValue: string } | { intValue: string } | { doubleValue: number } | { boolValue: boolean };
 
 const valor = (v: Attrs[string]): Valor => {
@@ -66,6 +109,8 @@ export interface OpcoesExportador {
 	lote?: number;
 	fila?: number;
 	maxBytes?: number;
+	maxPayloadBytes?: number;
+	redatores?: readonly RedatorTelemetria[];
 	aoFalhar?: (msg: string) => void;
 	filtro?: (s: Span) => Span;
 }
@@ -74,6 +119,8 @@ export function criarExportador(o: OpcoesExportador) {
 	const lote = Math.max(1, o.lote ?? 100);
 	const limite = o.fila ?? 1000;
 	const maxBytes = o.maxBytes ?? 5 * 1024 * 1024;
+	const maxPayloadBytes = Math.max(1024, o.maxPayloadBytes ?? MAX_OTLP_PAYLOAD_BYTES);
+	const redatores: RedatorTelemetria[] = [...(o.redatores ?? [])];
 	const dito = new Set<string>();
 	let fila: Span[] = [];
 	let preparado = false;
@@ -83,17 +130,21 @@ export function criarExportador(o: OpcoesExportador) {
 		dito.add(msg);
 		try {
 			o.aoFalhar?.(msg);
-		} catch {}
+		} catch {
+			// Ignora falhas no callback de diagnóstico.
+		}
 	};
 
+	const endpointTrimmed = o.endpoint?.trim();
 	let url: string | undefined;
-	if (o.endpoint) {
+	if (endpointTrimmed) {
 		try {
-			const u = new URL(o.endpoint);
+			const u = new URL(endpointTrimmed);
 			if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error(u.protocol);
-			url = `${o.endpoint.replace(/\/+$/, "")}/v1/traces`;
+			if (u.username || u.password) throw new Error("credentials-in-url");
+			url = `${endpointTrimmed.replace(/\/+$/, "")}/v1/traces`;
 		} catch {
-			falhar("endpoint OTLP inválido (só http: e https:)");
+			falhar("endpoint OTLP inválido (só http: e https:, sem credenciais na URL)");
 		}
 	}
 
@@ -114,12 +165,18 @@ export function criarExportador(o: OpcoesExportador) {
 
 	const enviar = async (corpo: string) => {
 		if (!url) return;
+		const payloadBytes = Buffer.byteLength(corpo, "utf-8");
+		if (payloadBytes > maxPayloadBytes) {
+			falhar(`OTLP ${url}: payload excedeu teto de ${maxPayloadBytes} bytes (${payloadBytes} bytes descartados)`);
+			return;
+		}
 		try {
 			const f = o.fetch ?? globalThis.fetch;
 			const r = await f(url, {
 				method: "POST",
 				headers: { ...o.headers, "content-type": "application/json" },
 				body: corpo,
+				redirect: "error",
 				signal: AbortSignal.timeout(5000),
 			});
 			if (!r.ok) falhar(`OTLP ${url}: HTTP ${r.status}`);
@@ -129,6 +186,9 @@ export function criarExportador(o: OpcoesExportador) {
 	};
 
 	return {
+		registrarRedator(r: RedatorTelemetria): void {
+			redatores.push(r);
+		},
 		enfileirar(s: Span): void {
 			fila.push(s);
 			if (fila.length > limite) fila = fila.slice(fila.length - limite);
@@ -137,11 +197,15 @@ export function criarExportador(o: OpcoesExportador) {
 			const pegos = fila; // troca síncrona: chamadas concorrentes veem a fila vazia
 			fila = [];
 			try {
+				const recursoRedigido: Record<string, string> = {};
+				for (const [k, v] of Object.entries(o.recurso)) {
+					recursoRedigido[k] = redigirTextoTelemetria(v, redatores);
+				}
 				for (let i = 0; i < pegos.length; i += lote) {
 					const parte = pegos.slice(i, i + lote);
 					gravar(JSON.stringify(paraOtlp(parte, o.recurso)));
 					if (url) {
-						const rede = o.filtro
+						const filtrados = o.filtro
 							? parte.map((s) => {
 									try {
 										return o.filtro!(s);
@@ -150,7 +214,8 @@ export function criarExportador(o: OpcoesExportador) {
 									}
 								})
 							: parte;
-						await enviar(JSON.stringify(paraOtlp(rede, o.recurso)));
+						const redigidos = filtrados.map((s) => redigirSpan(s, redatores));
+						await enviar(JSON.stringify(paraOtlp(redigidos, recursoRedigido)));
 					}
 				}
 			} catch (e) {

@@ -3,6 +3,7 @@ import { createInterface } from "node:readline";
 import { spawn } from "child_process";
 import path from "path";
 import { type Static, Type } from "typebox";
+import { writeOutputFile } from "../../utils/output-files.ts";
 import { ensureTool } from "../../utils/tools-manager.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { resolveToCwd } from "./path-utils.ts";
@@ -48,6 +49,7 @@ export interface GrepToolDetails {
 	truncation?: TruncationResult;
 	matchLimitReached?: number;
 	linesTruncated?: boolean;
+	fullOutputPath?: string;
 }
 
 /**
@@ -228,9 +230,8 @@ export function createGrepToolDefinition(
 							const line = isMatch
 								? `${relativePath}:${lineNumber}: ${truncatedText}`
 								: `${relativePath}-${lineNumber}- ${truncatedText}`;
-							// Byte truncation below drops everything past the cap, so keep counting but stop storing (#9276).
-							// outputBytes counts a newline after every line; the joined output has one fewer.
-							if (outputBytes - 1 <= DEFAULT_MAX_BYTES) outputLines.push(line);
+							// Spill bounded full lines up to 16 MiB so byte-truncated searches remain inspectable on disk.
+							if (outputBytes - 1 <= 16 * 1024 * 1024) outputLines.push(line);
 							outputBytes += Buffer.byteLength(line, "utf-8") + 1;
 							outputLineCount++;
 						};
@@ -271,7 +272,7 @@ export function createGrepToolDefinition(
 							cleanup();
 							settle(() => reject(new Error(`Failed to run ripgrep: ${error.message}`)));
 						});
-						child.on("close", (code) => {
+						child.on("close", async (code) => {
 							cleanup();
 							if (aborted) {
 								settle(() => reject(new Error("Operation aborted")));
@@ -305,8 +306,16 @@ export function createGrepToolDefinition(
 								details.matchLimitReached = effectiveLimit;
 							}
 							if (truncation.truncated) {
-								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
+								const fullOutputPath = await writeOutputFile("nycode-grep", ".txt", rawOutput).catch(
+									() => undefined,
+								);
+								notices.push(
+									fullOutputPath
+										? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
+										: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
+								);
 								details.truncation = truncation;
+								if (fullOutputPath) details.fullOutputPath = fullOutputPath;
 							}
 							if (linesTruncated) {
 								notices.push(

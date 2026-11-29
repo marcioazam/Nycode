@@ -10,6 +10,7 @@
 import { getCapabilities, hyperlink, Spacer, TruncatedText } from "@nycode/tui";
 import chalk from "chalk";
 import { APP_NAME } from "../../../config.ts";
+import { PROCESS_SHUTDOWN_TIMEOUT_MS } from "../../../core/process-shutdown.ts";
 import { flushStdout } from "../../../utils/flush-stdout.ts";
 import { killTrackedDetachedChildren } from "../../../utils/shell.ts";
 import { type LatestNycodeRelease, RELEASES_URL } from "../../../utils/version-check.ts";
@@ -50,46 +51,55 @@ export const lifecycleMethods = {
 		// Keep signal handlers registered until terminal cleanup has completed.
 		// `signal-exit` checks the listener list during the same SIGTERM/SIGHUP
 		// dispatch and re-sends the signal if only its own listeners remain.
-
-		if (options?.fromSignal) {
-			// Signal-triggered shutdown (SIGTERM/SIGHUP). Emit extension cleanup
-			// (session_shutdown) BEFORE touching the terminal. Extension teardown
-			// such as removing sockets does not write to the tty, so it must not be
-			// skipped if a later terminal-restore write fails on a dead or stalled
-			// terminal. If the terminal is gone, the restore writes below emit EIO,
-			// which the stdout/stderr error handler turns into emergencyTerminalExit;
-			// the render loop is already idle, so this cannot hot-spin (see #4144).
-			await this.runtimeHost.dispose();
-			this.themeController.disableAutoSync();
-			await this.ui.terminal.drainInput(1000);
-			this.stop();
-			await flushStdout();
+		const shutdownTimer = setTimeout(() => {
 			killTrackedDetachedChildren();
 			process.exit(0);
+		}, PROCESS_SHUTDOWN_TIMEOUT_MS);
+		shutdownTimer.unref?.();
+
+		try {
+			if (options?.fromSignal) {
+				// Signal-triggered shutdown (SIGTERM/SIGHUP). Emit extension cleanup
+				// (session_shutdown) BEFORE touching the terminal. Extension teardown
+				// such as removing sockets does not write to the tty, so it must not be
+				// skipped if a later terminal-restore write fails on a dead or stalled
+				// terminal. If the terminal is gone, the restore writes below emit EIO,
+				// which the stdout/stderr error handler turns into emergencyTerminalExit;
+				// the render loop is already idle, so this cannot hot-spin (see #4144).
+				await this.runtimeHost.dispose();
+				this.themeController.disableAutoSync();
+				await this.ui.terminal.drainInput(1000);
+				this.stop();
+				await flushStdout();
+				killTrackedDetachedChildren();
+				process.exit(0);
+			}
+
+			// Interactive quit (Ctrl+D, Ctrl+C, /quit, extension shutdown()). Stop the
+			// TUI before emitting shutdown events so extension UI cleanup cannot repaint
+			// the final frame while the process is exiting.
+			// Drain any in-flight Kitty key release events before stopping.
+			// This prevents escape sequences from leaking to the parent shell over slow SSH.
+			this.themeController.disableAutoSync();
+			await this.ui.terminal.drainInput(1000);
+
+			this.stop();
+			await this.runtimeHost.dispose();
+
+			const resumeCommand = formatResumeCommand(this.sessionManager);
+			if (resumeCommand) {
+				// Own line so the command can be selected with a triple-click (#12237).
+				process.stdout.write(`${chalk.dim("To resume this session:")}\n${resumeCommand}\n`);
+			}
+
+			await flushStdout();
+			// dispose() only starts killing a running `!` command, which on Windows loses the race with
+			// exit. After the last await, so it also catches a shell spawned after the abort.
+			killTrackedDetachedChildren();
+			process.exit(0);
+		} finally {
+			clearTimeout(shutdownTimer);
 		}
-
-		// Interactive quit (Ctrl+D, Ctrl+C, /quit, extension shutdown()). Stop the
-		// TUI before emitting shutdown events so extension UI cleanup cannot repaint
-		// the final frame while the process is exiting.
-		// Drain any in-flight Kitty key release events before stopping.
-		// This prevents escape sequences from leaking to the parent shell over slow SSH.
-		this.themeController.disableAutoSync();
-		await this.ui.terminal.drainInput(1000);
-
-		this.stop();
-		await this.runtimeHost.dispose();
-
-		const resumeCommand = formatResumeCommand(this.sessionManager);
-		if (resumeCommand) {
-			// Own line so the command can be selected with a triple-click (#12237).
-			process.stdout.write(`${chalk.dim("To resume this session:")}\n${resumeCommand}\n`);
-		}
-
-		await flushStdout();
-		// dispose() only starts killing a running `!` command, which on Windows loses the race with
-		// exit. After the last await, so it also catches a shell spawned after the abort.
-		killTrackedDetachedChildren();
-		process.exit(0);
 	},
 
 	emergencyTerminalExit(this: InteractiveMode): never {
@@ -152,14 +162,20 @@ export const lifecycleMethods = {
 		this.unregisterSignalHandlers();
 
 		const signals: NodeJS.Signals[] = ["SIGTERM", "SIGHUP"];
+		let signalCount = 0;
 
 		for (const signal of signals) {
+			const exitCode = signal === "SIGHUP" ? 129 : 143;
 			const handler = () => {
-				// SIGHUP no longer hard-exits: graceful shutdown emits session_shutdown
-				// first, then attempts terminal restore. A genuinely dead terminal
-				// surfaces as an EIO on the restore writes, which the stdout/stderr
-				// error handler converts into emergencyTerminalExit (see #4144, #5080).
+				signalCount += 1;
+				// SIGHUP no longer hard-exits on the first signal: graceful shutdown emits
+				// session_shutdown first, then attempts terminal restore. A repeated signal
+				// while cleanup is already stuck escalates immediately instead of returning
+				// early from `if (this.isShuttingDown) return`.
 				killTrackedDetachedChildren();
+				if (signalCount > 1 && this.isShuttingDown) {
+					process.exit(exitCode);
+				}
 				void this.shutdown({ fromSignal: true });
 			};
 			process.prependListener(signal, handler);

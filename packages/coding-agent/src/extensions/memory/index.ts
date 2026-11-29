@@ -18,6 +18,7 @@ import { getAgentDir } from "../../config.ts";
 import { StringEnum } from "../../core/extensions/nycode-ai-extension-view.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
+import { experimentalEnabled } from "../../core/settings-nycode.ts";
 import { withFileMutationQueue } from "../../core/tools/file-mutation-queue.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
@@ -498,6 +499,17 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		return indexCache.index;
 	};
 
+	// experimental.freezeMemorySnapshot: the prompt keeps the index read at session start, so a memory saved
+	// mid-session does not rewrite the system prompt and invalidate the provider's prefix cache. The snapshot
+	// refreshes on session start (new, resume, reload) and after compaction, which rewrites the prefix anyway.
+	let frozenIndex: string | undefined;
+	const freezeEnabled = (): boolean => experimentalEnabled(nycode.getSettings(), process.env, "freezeMemorySnapshot");
+	const promptIndex = (): string => {
+		if (!freezeEnabled()) return readIndexCached();
+		frozenIndex ??= readIndexCached();
+		return frozenIndex;
+	};
+
 	// These extensions also load inside spawned subagent processes, which carry the
 	// NYCODE_SUBAGENT marker. Claude does not load the main conversation's auto memory
 	// into subagents (they get their own store through the agent `memory:` field), so
@@ -515,15 +527,20 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		storage = memoryStorageSetting(settings.autoMemoryStorage);
 		dir = enabled ? resolveMemoryDir(ctx.cwd, override, storage) : memoryDir(ctx.cwd);
 		indexCache = null;
+		frozenIndex = undefined;
 		if (!enabled) return;
 		const notice = memoryNotice(dir, readIndexQuietly(dir), ctx.ui.theme);
 		// U+2063 (invisible) asks the harness core patch for a neutral-background box; without it the mark takes no column.
 		if (notice) ctx.ui.notify(`\u2063${notice}`, "info");
 	});
 
+	nycode.on("session_compact", () => {
+		frozenIndex = undefined;
+	});
+
 	nycode.on("before_agent_start", (event) => {
 		if (inSubagent() || !enabled) return;
-		const index = readIndexCached();
+		const index = promptIndex();
 		if (!index.trim()) return;
 		const text = `Persistent memories from earlier sessions (index):\n\n${capIndexForPrompt(index)}\nUse the memory tool with action "read" to load a memory's full content when relevant.`;
 		if (addPromptSection(event, "memory", text)) return;

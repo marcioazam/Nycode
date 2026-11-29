@@ -295,7 +295,7 @@ export async function exportFromFile(inputPath: string, options?: ExportOptions 
 		throw new Error(`File not found: ${resolvedInputPath}`);
 	}
 
-	const sm = SessionManager.open(resolvedInputPath);
+	const sm = SessionManager.open(resolvedInputPath, undefined, undefined, { readOnly: true });
 
 	const sessionData: SessionData = {
 		header: sm.getHeader(),

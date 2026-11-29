@@ -396,9 +396,9 @@ function createExtensionAPI(
 			runtime.appendEntry(customType, data);
 		},
 
-		setSessionName(name: string): void {
+		setSessionName(name: string, options?: { source?: "auto" | "user" }): void {
 			assertActive();
-			runtime.setSessionName(name);
+			runtime.setSessionName(name, options);
 		},
 
 		getSessionName(): string | undefined {

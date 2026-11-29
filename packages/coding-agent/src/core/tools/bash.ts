@@ -14,6 +14,11 @@ import {
 	untrackDetachedChildPid,
 } from "../../utils/shell.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import {
+	classifySandboxRunnerFailure,
+	type OsSandboxSettings,
+	wrapShellConfigWithOsSandbox,
+} from "../permissions/os-sandbox.ts";
 import { applyBashTimeout } from "./bash-timeout.ts";
 import { OutputAccumulator } from "./output-accumulator.ts";
 import { BASH_UPDATE_THROTTLE_MS, createShellRenderers } from "./renderers/bash.ts";
@@ -115,19 +120,24 @@ class ShellTimeoutError extends Error {
 }
 
 /** Shared process execution used by the built-in shell tools. */
-export function createLocalShellOperations(shellName: string, resolveShellConfig: () => ShellConfig): BashOperations {
+export function createLocalShellOperations(
+	shellName: string,
+	resolveShellConfig: () => ShellConfig,
+	resolveSandbox?: () => OsSandboxSettings | undefined,
+): BashOperations {
 	return {
 		exec: async (command, cwd, { onData, signal, timeout, env }) => {
 			const timeoutMs = resolveTimeoutMs(timeout);
 			if (signal?.aborted) {
 				throw new Error("aborted");
 			}
-			const shellConfig = resolveShellConfig();
+			const baseShellConfig = resolveShellConfig();
 			try {
 				await fsAccess(cwd, constants.F_OK);
 			} catch {
 				throw new Error(`Working directory does not exist: ${cwd}\nCannot execute ${shellName} commands.`);
 			}
+			const shellConfig = wrapShellConfigWithOsSandbox(baseShellConfig, cwd, resolveSandbox?.());
 
 			const commandFromStdin = shellConfig.commandTransport === "stdin";
 			const child = spawn(shellConfig.shell, commandFromStdin ? shellConfig.args : [...shellConfig.args, command], {
@@ -138,7 +148,9 @@ export function createLocalShellOperations(shellName: string, resolveShellConfig
 				windowsHide: true,
 			});
 			if (commandFromStdin) {
-				child.stdin?.on("error", () => {});
+				child.stdin?.on("error", () => {
+					// Ignore broken pipe when child exits before consuming stdin.
+				});
 				child.stdin?.end(command);
 			}
 			if (child.pid) trackDetachedChildPid(child.pid);
@@ -207,8 +219,13 @@ export function createLocalShellOperations(shellName: string, resolveShellConfig
  * This is useful for extensions that intercept user_bash and still want nycode's
  * standard local shell behavior while wrapping or rewriting commands.
  */
-export function createLocalBashOperations(options?: { shellPath?: string }): BashOperations {
-	return createLocalShellOperations("bash", () => getShellConfig(options?.shellPath));
+export function createLocalBashOperations(options?: {
+	shellPath?: string;
+	sandbox?: OsSandboxSettings | (() => OsSandboxSettings | undefined);
+}): BashOperations {
+	const sandbox = options?.sandbox;
+	const resolveSandbox: () => OsSandboxSettings | undefined = typeof sandbox === "function" ? sandbox : () => sandbox;
+	return createLocalShellOperations("bash", () => getShellConfig(options?.shellPath), resolveSandbox);
 }
 
 export interface BashSpawnContext {
@@ -260,6 +277,8 @@ export interface BashToolOptions {
 	spawnHook?: BashSpawnHook;
 	/** Keep a command that hits its timeout running in the background (`tools.bash.backgroundOnTimeout`). Default: false */
 	backgroundOnTimeout?: boolean;
+	/** Optional OS kernel sandbox policy (`settings.sandbox`). Default: `{ mode: "off" }` */
+	sandbox?: OsSandboxSettings | (() => OsSandboxSettings | undefined);
 }
 
 export type BashRenderState = {
@@ -283,7 +302,8 @@ export function createShellToolDefinition(
 	config: ShellToolConfig,
 	options?: BashToolOptions,
 ): ToolDefinition<typeof bashSchema, BashToolDetails | undefined, BashRenderState> {
-	const ops = options?.operations ?? createLocalBashOperations({ shellPath: options?.shellPath });
+	const ops =
+		options?.operations ?? createLocalBashOperations({ shellPath: options?.shellPath, sandbox: options?.sandbox });
 	const commandPrefix = options?.commandPrefix;
 	const exposeSessionEnvironment = options?.exposeSessionEnvironment ?? true;
 	const spawnHook = options?.spawnHook;
@@ -467,8 +487,12 @@ export function createShellToolDefinition(
 					wall_time_seconds: wallTimeSeconds,
 				};
 				if (exitCode !== 0) {
+					const sandboxDiag = classifySandboxRunnerFailure(outputText, exitCode);
+					const statusMsg = sandboxDiag
+						? `Command exited with code ${exitCode} (${sandboxDiag})`
+						: `Command exited with code ${exitCode}`;
 					return {
-						content: [{ type: "text", text: appendStatus(outputText, `Command exited with code ${exitCode}`) }],
+						content: [{ type: "text", text: appendStatus(outputText, statusMsg) }],
 						details,
 						structuredContent,
 						isError: true,

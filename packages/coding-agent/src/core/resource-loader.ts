@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { detectCapabilities, getTerminalColorMode, type TerminalColorMode } from "@nycode/tui";
@@ -37,6 +38,7 @@ import {
 import type { PromptTemplate } from "./prompt-templates.ts";
 import { loadPromptTemplates } from "./prompt-templates.ts";
 import { SettingsManager } from "./settings-manager.ts";
+import { experimentalEnabled } from "./settings-nycode.ts";
 import type { Skill } from "./skills.ts";
 import {
 	BUILTIN_PATH_PREFIX,
@@ -253,6 +255,22 @@ function findShadowedContextFile(cwd: string): string | undefined {
 	if (!pathsEqual(canonicalizePath(join(mainRepoRoot, ".git")), commonGitDir)) return undefined;
 	const worktreeContextFile = loadContextFileFromDir(worktreeRoot);
 	return worktreeContextFile ? join(mainRepoRoot, basename(worktreeContextFile.path)) : undefined;
+}
+
+/**
+ * Drop context files whose trimmed content repeats an earlier one (a global AGENTS.md copied into the
+ * project, or a CLAUDE.md that mirrors a parent AGENTS.md): the same text twice costs prompt tokens twice.
+ */
+export function dedupeContextFiles(
+	files: Array<{ path: string; content: string }>,
+): Array<{ path: string; content: string }> {
+	const seen = new Set<string>();
+	return files.filter((file) => {
+		const digest = createHash("sha1").update(file.content.trim()).digest("hex");
+		if (seen.has(digest)) return false;
+		seen.add(digest);
+		return true;
+	});
 }
 
 export function loadProjectContextFiles(options: {
@@ -690,6 +708,9 @@ export class DefaultResourceLoader implements ResourceLoader {
 						agentDir: this.agentDir,
 					}),
 		};
+		if (experimentalEnabled(this.settingsManager.getSettings(), process.env, "freezeMemorySnapshot")) {
+			agentsFiles.agentsFiles = dedupeContextFiles(agentsFiles.agentsFiles);
+		}
 		const resolvedAgentsFiles = this.agentsFilesOverride ? this.agentsFilesOverride(agentsFiles) : agentsFiles;
 		this.agentsFiles = resolvedAgentsFiles.agentsFiles;
 

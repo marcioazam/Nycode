@@ -9,6 +9,7 @@
 import type { AssistantMessage, ImageContent } from "@nycode/ai";
 import type { AgentSessionRuntime } from "../core/agent-session-runtime.ts";
 import { flushRawStdout, waitForRawStdoutBackpressure, writeRawStdout } from "../core/output-guard.ts";
+import { createProcessShutdown } from "../core/process-shutdown.ts";
 import { killTrackedDetachedChildren } from "../utils/shell.ts";
 import { writeDiagnosticsToStderr } from "./diagnostics-stderr.ts";
 import { toJsonEvent } from "./json-event.ts";
@@ -37,33 +38,33 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 	let session = runtimeHost.session;
 	let unsubscribe: (() => void) | undefined;
 	let unsubscribeBackpressure: (() => void) | undefined;
-	let disposing: Promise<void> | undefined;
-	// SIGTERM/SIGHUP received so far. Only a repeated signal forces exit during disposal.
-	let signalCount = 0;
 	const signalCleanupHandlers: Array<() => void> = [];
 
-	// Callers share one disposal, so a signal during the final disposal waits for it to finish.
-	const disposeRuntime = (): Promise<void> => {
-		disposing ??= (async () => {
+	// Callers share one bounded disposal; a repeated signal forces immediate exit.
+	const shutdownController = createProcessShutdown(
+		async () => {
 			unsubscribe?.();
 			unsubscribeBackpressure?.();
 			await runtimeHost.dispose();
-		})();
-		return disposing;
-	};
+		},
+		{
+			complete: () => {},
+			forceExit: (code) => {
+				killTrackedDetachedChildren();
+				process.exit(code);
+			},
+			exitOnInterruptDuringShutdown: true,
+		},
+	);
 
 	const registerSignalHandlers = (): void => {
 		const signals: NodeJS.Signals[] = ["SIGTERM", "SIGHUP"];
 
 		for (const signal of signals) {
-			const exitCode = signal === "SIGHUP" ? 129 : 143;
+			const signalExitCode = signal === "SIGHUP" ? 129 : 143;
 			const handler = () => {
-				signalCount++;
 				killTrackedDetachedChildren();
-				if (signalCount > 1) process.exit(exitCode);
-				void disposeRuntime().finally(() => {
-					process.exit(exitCode);
-				});
+				shutdownController.interrupt(signalExitCode);
 			};
 			process.on(signal, handler);
 			signalCleanupHandlers.push(() => process.off(signal, handler));
@@ -172,7 +173,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 	} finally {
 		// Keep the signal handlers until disposal is done: without one, a signal would kill the
 		// process mid-dispose (for example during a pending MCP token refresh).
-		await disposeRuntime();
+		await shutdownController.shutdown(exitCode);
 		for (const cleanup of signalCleanupHandlers) {
 			cleanup();
 		}
