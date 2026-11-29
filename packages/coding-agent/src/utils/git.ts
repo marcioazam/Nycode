@@ -77,18 +77,26 @@ function splitRef(url: string): { repo: string; ref?: string } {
 	};
 }
 
+function stripTrailingSlashes(value: string): string {
+	let end = value.length;
+	while (end > 0 && value.charCodeAt(end - 1) === 47) {
+		end--;
+	}
+	return end === value.length ? value : value.slice(0, end);
+}
+
 function canonicalizeHostedRepo(rawRepo: string, host: string, repoPath: string): string {
 	if (!host) return rawRepo;
 	const scpLikeMatch = rawRepo.match(/^git@([^:]+):(.+)$/);
 	if (scpLikeMatch) {
-		const rawPath = (scpLikeMatch[2] ?? "").replace(/\/+$/, "");
+		const rawPath = stripTrailingSlashes(scpLikeMatch[2] ?? "");
 		const suffix = rawPath === `${repoPath}.git` ? ".git" : "";
 		return `git@${host}:${repoPath}${suffix}`;
 	}
 	if (rawRepo.includes("://")) {
 		try {
 			const parsed = new URL(rawRepo);
-			const rawPath = parsed.pathname.replace(/^\/+/, "").replace(/\/+$/, "");
+			const rawPath = stripTrailingSlashes(parsed.pathname.replace(/^\/+/, ""));
 			const suffix = rawPath === `${repoPath}.git` ? ".git" : "";
 			parsed.pathname = `/${repoPath}${suffix}`;
 			parsed.search = "";
@@ -98,7 +106,7 @@ function canonicalizeHostedRepo(rawRepo: string, host: string, repoPath: string)
 			return `https://${host}/${repoPath}`;
 		}
 	}
-	const trimmed = rawRepo.replace(/\/+$/, "");
+	const trimmed = stripTrailingSlashes(rawRepo);
 	const suffix = trimmed.endsWith(`/${repoPath}.git`) || trimmed === `${repoPath}.git` ? ".git" : "";
 	return `https://${host}/${repoPath}${suffix}`;
 }

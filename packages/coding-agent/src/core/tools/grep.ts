@@ -239,6 +239,7 @@ export function createGrepToolDefinition(
 						const isDeniedMatch = (filePath: string): boolean => {
 							const cached = deniedMatches.get(filePath);
 							if (cached !== undefined) return cached;
+							// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- resolves ripgrep's emitted path solely to evaluate the fail-closed isDeniedPath check; no file I/O occurs
 							const denied = isDeniedPath(isDirectory ? path.resolve(searchPath, filePath) : searchPath);
 							deniedMatches.set(filePath, denied);
 							return denied;

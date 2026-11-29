@@ -416,6 +416,7 @@ export async function runTuiBenchmarkRun({
 	const command =
 		commandOverride ?? getRuntimeCommand(runtime, "tui", profileDir, profileName, options.cpuProfile, nodeEntryPath);
 	const startedAt = performance.now();
+	// nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true -- local benchmark script; shell is only enabled for bun on win32
 	const child = spawn(command.executable, command.args, {
 		cwd: packageDir,
 		env: createBenchmarkEnv(options, isolatedAgentDir),

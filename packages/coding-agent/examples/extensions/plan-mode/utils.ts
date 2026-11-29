@@ -38,7 +38,11 @@ const DESTRUCTIVE_PATTERNS = [
 	/\bservice\s+\S+\s+(start|stop|restart)/i,
 	/\b(vim?|nano|emacs|code|subl)\b/i,
 	/\b(eval|exec|source|sh|bash|zsh|dash|ksh|fish|perl|ruby|php|lua|xargs)\b/i,
-].map((pattern) => new RegExp(`^\\s*(?:${pattern.source})`, pattern.flags));
+].map(
+	(pattern) =>
+		// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- every pattern is one of the fixed literals above; only a `^\s*` anchor is prepended
+		new RegExp(`^\\s*(?:${pattern.source})`, pattern.flags),
+);
 
 // Safe read-only commands allowed in plan mode
 const SAFE_PATTERNS = [

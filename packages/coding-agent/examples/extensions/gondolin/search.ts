@@ -145,7 +145,7 @@ function parseIgnoreRules(content: string, baseDir: string): IgnoreRule[] {
 		let dirOnly = false;
 		if (pattern.endsWith("/")) {
 			dirOnly = true;
-			pattern = pattern.replace(/\/+$/, "");
+			while (pattern.endsWith("/")) pattern = pattern.slice(0, -1);
 		}
 		if (!pattern) continue;
 
@@ -161,6 +161,7 @@ function parseIgnoreRules(content: string, baseDir: string): IgnoreRule[] {
 		const regexBody = globSegmentToRegex(pattern);
 		rules.push({
 			baseDir,
+			// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- globSegmentToRegex escapes every literal glob character; only glob wildcards become regex syntax
 			regex: new RegExp(`^${regexBody}$`),
 			anchored,
 			dirOnly,
@@ -415,6 +416,7 @@ function createLineMatcher(pattern: string, literal: boolean | undefined, ignore
 		const needle = ignoreCase ? pattern.toLowerCase() : pattern;
 		return (line: string) => (ignoreCase ? line.toLowerCase() : line).includes(needle);
 	}
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- grep tool pattern is a regex by contract, matched line-by-line against bounded lines
 	const regex = new RegExp(pattern, ignoreCase ? "i" : undefined);
 	return (line: string) => regex.test(line);
 }

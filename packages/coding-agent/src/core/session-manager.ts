@@ -595,6 +595,7 @@ export function buildSessionContext(
 function getDefaultSessionDirPath(cwd: string, agentDir: string = getDefaultAgentDir()): string {
 	const resolvedCwd = resolvePath(cwd);
 	const resolvedAgentDir = resolvePath(agentDir);
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- resolvedAgentDir is the configured agent directory and encodeSessionDirName encodes separators into a single safe directory name
 	return join(resolvedAgentDir, "sessions", encodeSessionDirName(resolvedCwd));
 }
 

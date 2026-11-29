@@ -123,7 +123,11 @@ export async function getLatestVersion(repo: string): Promise<string> {
 	if (!tag || !location.includes("/releases/tag/")) {
 		throw new Error(`Failed to resolve latest ${repo} release: unexpected redirect to ${location}`);
 	}
-	return decodeURIComponent(tag).replace(/^v/, "");
+	const version = decodeURIComponent(tag).replace(/^v/, "");
+	if (!/^[0-9A-Za-z._-]+$/.test(version) || version.includes("..")) {
+		throw new Error(`Failed to resolve latest ${repo} release: unsafe version tag ${version}`);
+	}
+	return version;
 }
 
 // Download a file from URL
@@ -267,7 +271,9 @@ async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 
 	const downloadUrl = `https://github.com/${config.repo}/releases/download/${config.tagPrefix}${version}/${assetName}`;
 	const uniqueId = `${config.binaryName}_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- TOOLS_DIR is the app bin dir, uniqueId is alphanumeric, and assetName is built from a validated version tag and fixed target suffix
 	const archivePath = join(TOOLS_DIR, `download_tmp_${uniqueId}_${assetName}`);
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- TOOLS_DIR is the app bin dir and uniqueId is alphanumeric
 	const extractDir = join(TOOLS_DIR, `extract_tmp_${uniqueId}`);
 	const binaryExt = plat === "win32" ? ".exe" : "";
 	const binaryPath = join(TOOLS_DIR, config.binaryName + binaryExt);
