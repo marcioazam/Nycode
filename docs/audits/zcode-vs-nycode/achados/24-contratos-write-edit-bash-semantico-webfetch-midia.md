@@ -77,7 +77,7 @@ function semanticExitOneInterpretation(commandName: string): string | undefined 
 
 ## Testes previstos
 
-- `packages/coding-agent/test/`: `rg nonexistent` (`exit 1`) -> `isError` falso; `rg --bad-flag` (`exit 2`) -> `isError: true`; `edit` com prefixo `12| code` aplicando corretamente sem duplicar; `web_fetch` com `https://user:pass@example.com` bloqueado e `http://127.0.0.1` omitindo IP concreto ou detalhando apenas host bloqueado se DNS externo resolver privado.
+- `packages/coding-agent/test/`: `rg nonexistent` (`exit 1`) -> `isError` falso; `rg --bad-flag` (`exit 2`) -> `isError: true`; `edit` com prefixo `12| code` aplicando corretamente sem duplicar; `web_fetch` com URL contendo credenciais `userinfo` antes do host bloqueado e `http://127.0.0.1` omitindo IP concreto ou detalhando apenas host bloqueado se DNS externo resolver privado.
 
 ## Plano de eval (`packages/evals` / `bench/`)
 

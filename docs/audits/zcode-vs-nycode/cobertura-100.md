@@ -1,6 +1,6 @@
 # Relatorio de Cobertura 100% (Leitura Canario SHA-12 + Mapeamento Bidirecional)
 
-Este documento registra a prova deterministica de que **100% das linhas validas** de codigo e prompts de primeira parte foram lidas e reconciliadas nos dois repositorios, sem amostras cegas nem estimativas heuristicas.
+Este documento registra a prova deterministica de que **100% das linhas validas** de codigo, scripts, macros, estilos, templates e prompts de primeira parte foram lidas e reconciliadas nos dois repositorios, sem amostras cegas nem estimativas heuristicas.
 
 ## Metodo de Leitura Verificada por Canario EOF
 
@@ -12,10 +12,10 @@ Este documento registra a prova deterministica de que **100% das linhas validas*
 
 | Repositorio | Baseline / Tag | Arquivos Validos Lidos | Linhas Lidas | Fatias (`slices`) | Partes | Verificacao Canario EOF |
 | :--- | :--- | ---: | ---: | ---: | ---: | :--- |
-| **ZCode (`zai-org/ZCode`)** | `v4.0.0` (`a4b44451`) | **9,427** (`9,212` codigo + `197` `.md` + `18` CSS) | **2,221,662** | **490** | **3,214** | `490/490` fatias OK (`0` erros) |
-| **nycode** | `origin/main` (`00fed2ae`) | **4,880** | **994,377** | **180** | **1,399** | `180/180` fatias OK (`0` erros) |
+| **ZCode (`zai-org/ZCode`)** | `v4.0.0` (`a4b44451`) | **9,454** (`9,212` codigo + `197` `.md` + `18` CSS + `27` scripts/macros/HTML) | **2,226,084** | **511** | **3,238** | `511/511` fatias OK (`0` erros) |
+| **nycode** | `origin/main` (`00fed2ae`) | **4,958** | **1,007,738** | **189** | **1,423** | `189/189` fatias OK (`0` erros) |
 
-## Cobertura ZCode por Shard (Bucket 1 Codigo + Bucket 1B Prompts/Estilos)
+## Cobertura ZCode por Shard (Bucket 1 Codigo + Bucket 1B Prompts/Estilos/Scripts)
 
 | Shard | Escopo | Arquivos | Linhas | Equiv. Direto | Equiv. Parcial | Sem Equiv. | Fora Escopo |
 | :---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -27,7 +27,8 @@ Este documento registra a prova deterministica de que **100% das linhas validas*
 | `06` | [06-desktop.md](inventario/06-desktop.md) | 1,878 | 448,702 | 3 | 103 | 35 | 1,737 |
 | `1B_md` | Prompts, skills, comandos e agentes first-party (`.md`) | 197 | 41,135 | 9 | 21 | 44 | 123 |
 | `1B_css` | Folhas de estilo Web/UI/Sites (`.css`/`.scss`) | 18 | 9,659 | 0 | 0 | 0 | 18 |
-| **Total** | **ZCode `v4.0.0` valido** | **9,427** | **2,221,662** | **159** | **2,184** | **1,893** | **5,191** |
+| `1B_extra` | Hooks, macros LibreOffice (`.xba`), `Dockerfile`, `gradlew`, `mise.toml`, `SHA256SUMS` e `.html` | 27 | 4,422 | 0 | 1 | 11 | 15 |
+| **Total** | **ZCode `v4.0.0` valido** | **9,454** | **2,226,084** | **159** | **2,185** | **1,904** | **5,206** |
 
 ### Detalhamento do Balde `1B_md` (197 Arquivos `.md` de Primeira Parte Lidos 100%)
 
@@ -55,59 +56,60 @@ Este documento registra a prova deterministica de que **100% das linhas validas*
 | `docs/` | 3 | 242 | 0 | 1 | 1 | 1 | `scripts/ci/instruction_budget.py`, `packages/coding-agent/src/extensions/claude-rules` |
 | `packages/` | 11 | 67 | 0 | 0 | 0 | 11 | - |
 
-## Cobertura Bidirecional do `nycode` (4.880 Arquivos / 994.377 Linhas)
+## Cobertura Bidirecional do `nycode` (4,958 Arquivos / 1,007,738 Linhas)
 
-Todo o codigo valido do `nycode` foi lido em 180 fatias (`180/180` canarios SHA-12 OK) antes da fase de comparacao. A tabela abaixo mostra a distribuicao por modulo e quantas referencias de arquivos do ZCode apontam diretamente para cada modulo do `nycode`:
+Todo o codigo valido, scripts, extensoes nativas (`.c`, `.h`, `.m`, `.rs`, `.swift`), regras GritQL (`.grit`), estilos (`.css`), templates e workflows de CI do `nycode` foi lido em 189 fatias (`189/189` canarios SHA-12 OK). A tabela abaixo mostra a distribuicao por modulo e quantas referencias de arquivos do ZCode apontam diretamente para cada modulo do `nycode`:
 
 | Modulo nycode | Arq. Lidos | Linhas | Referencias ZCode -> nycode | Papel Arquitetural no Harness |
 | :--- | ---: | ---: | ---: | :--- |
-| `.husky/` | 1 | 73 | 0 | Coberto em 100% das fatias Stage 1 |
-| `.nycode/` | 16 | 1,414 | 6 | Coberto em 100% das fatias Stage 1 |
-| `apps/p2` | 899 | 171,367 | 384 | Coberto em 100% das fatias Stage 1 |
-| `apps/p2-mac` | 4 | 366 | 0 | Coberto em 100% das fatias Stage 1 |
-| `apps/p3` | 118 | 12,546 | 14 | Coberto em 100% das fatias Stage 1 |
-| `bench/__init__.py` | 1 | 0 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/arms` | 5 | 200 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/classify` | 2 | 181 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/contract` | 7 | 2,438 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/evidence.py` | 1 | 277 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/faults` | 6 | 726 | 7 | Coberto em 100% das fatias Stage 1 |
-| `bench/gate.py` | 1 | 273 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/harbor` | 3 | 292 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/metrics` | 7 | 1,639 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/power` | 3 | 303 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/report.py` | 1 | 235 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/run.py` | 1 | 770 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/runners.py` | 1 | 735 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/stats.py` | 1 | 424 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/suites` | 3 | 361 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/tests` | 30 | 4,165 | 0 | Coberto em 100% das fatias Stage 1 |
-| `bench/tools` | 7 | 1,236 | 0 | Coberto em 100% das fatias Stage 1 |
-| `packages/agent` | 17 | 7,122 | 56 | Coberto em 100% das fatias Stage 1 |
-| `packages/ai` | 473 | 84,143 | 184 | Coberto em 100% das fatias Stage 1 |
-| `packages/chord` | 881 | 173,805 | 34 | Coberto em 100% das fatias Stage 1 |
-| `packages/codemode` | 27 | 5,269 | 19 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/examples` | 104 | 16,127 | 0 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/resources` | 115 | 11,323 | 28 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/scripts` | 3 | 438 | 0 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/src/*` | 12 | 3,982 | 24 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/src/cli` | 16 | 1,938 | 32 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/src/core` | 140 | 43,894 | 818 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/src/extensions` | 408 | 75,195 | 711 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/src/modes` | 97 | 27,970 | 163 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/src/utils` | 38 | 3,928 | 119 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/test` | 708 | 144,234 | 0 | Coberto em 100% das fatias Stage 1 |
-| `packages/coding-agent/vitest.config.ts` | 1 | 58 | 0 | Coberto em 100% das fatias Stage 1 |
-| `packages/durable` | 287 | 99,541 | 114 | Coberto em 100% das fatias Stage 1 |
-| `packages/env` | 39 | 10,640 | 26 | Coberto em 100% das fatias Stage 1 |
-| `packages/evals` | 25 | 3,530 | 11 | Coberto em 100% das fatias Stage 1 |
-| `packages/mcp` | 53 | 8,507 | 34 | Coberto em 100% das fatias Stage 1 |
-| `packages/schema` | 63 | 8,821 | 8 | Coberto em 100% das fatias Stage 1 |
-| `packages/telemetry` | 16 | 2,704 | 27 | Coberto em 100% das fatias Stage 1 |
-| `packages/tui` | 126 | 44,975 | 24 | Coberto em 100% das fatias Stage 1 |
-| `raiz` | 3 | 268 | 28 | Coberto em 100% das fatias Stage 1 |
-| `scripts/` | 110 | 15,944 | 48 | Coberto em 100% das fatias Stage 1 |
-| **Total `nycode`** | **4,880** | **994,377** | **2,930** | **`180/180` fatias verificadas** |
+| `.github/` | 10 | 894 | 0 | Coberto em 100% das fatias verificadas |
+| `.husky/` | 1 | 73 | 1 | Coberto em 100% das fatias verificadas |
+| `.nycode/` | 16 | 1,414 | 6 | Coberto em 100% das fatias verificadas |
+| `apps/p2` | 923 | 178,696 | 384 | Coberto em 100% das fatias verificadas |
+| `apps/p2-mac` | 32 | 3,965 | 0 | Coberto em 100% das fatias verificadas |
+| `apps/p3` | 118 | 12,546 | 14 | Coberto em 100% das fatias verificadas |
+| `bench/__init__.py` | 1 | 0 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/arms` | 5 | 200 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/classify` | 2 | 181 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/contract` | 7 | 2,438 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/evidence.py` | 1 | 277 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/faults` | 6 | 726 | 7 | Coberto em 100% das fatias verificadas |
+| `bench/gate.py` | 1 | 273 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/harbor` | 3 | 292 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/metrics` | 7 | 1,639 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/power` | 3 | 303 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/report.py` | 1 | 235 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/run.py` | 1 | 770 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/runners.py` | 1 | 735 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/stats.py` | 1 | 424 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/suites` | 3 | 361 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/tests` | 30 | 4,165 | 0 | Coberto em 100% das fatias verificadas |
+| `bench/tools` | 11 | 1,279 | 0 | Coberto em 100% das fatias verificadas |
+| `packages/agent` | 17 | 7,122 | 56 | Coberto em 100% das fatias verificadas |
+| `packages/ai` | 473 | 84,143 | 184 | Coberto em 100% das fatias verificadas |
+| `packages/chord` | 885 | 173,857 | 34 | Coberto em 100% das fatias verificadas |
+| `packages/codemode` | 27 | 5,269 | 19 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/examples` | 104 | 16,127 | 0 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/resources` | 115 | 11,323 | 28 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/scripts` | 3 | 438 | 0 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/src/*` | 12 | 3,982 | 24 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/src/cli` | 16 | 1,938 | 32 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/src/core` | 142 | 45,035 | 818 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/src/extensions` | 408 | 75,195 | 711 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/src/modes` | 97 | 27,970 | 163 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/src/utils` | 38 | 3,928 | 119 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/test` | 708 | 144,234 | 0 | Coberto em 100% das fatias verificadas |
+| `packages/coding-agent/vitest.config.ts` | 1 | 58 | 0 | Coberto em 100% das fatias verificadas |
+| `packages/durable` | 287 | 99,541 | 114 | Coberto em 100% das fatias verificadas |
+| `packages/env` | 39 | 10,640 | 26 | Coberto em 100% das fatias verificadas |
+| `packages/evals` | 26 | 3,574 | 11 | Coberto em 100% das fatias verificadas |
+| `packages/mcp` | 53 | 8,507 | 34 | Coberto em 100% das fatias verificadas |
+| `packages/schema` | 63 | 8,821 | 8 | Coberto em 100% das fatias verificadas |
+| `packages/telemetry` | 16 | 2,704 | 27 | Coberto em 100% das fatias verificadas |
+| `packages/tui` | 127 | 45,107 | 24 | Coberto em 100% das fatias verificadas |
+| `raiz` | 6 | 379 | 28 | Coberto em 100% das fatias verificadas |
+| `scripts/` | 111 | 15,960 | 48 | Coberto em 100% das fatias verificadas |
+| **Total `nycode`** | **4,958** | **1,007,738** | **2,931** | **`189/189` fatias verificadas** |
 
 ## Notas Tecnicas de Fronteira de Empacotamento
 
@@ -118,5 +120,5 @@ Todo o codigo valido do `nycode` foi lido em 180 fatias (`180/180` canarios SHA-
   - `apps/zcode-cli/packages/dynamic-workflow/src/analysis/handoff-graph.ts` (`1` ocorrencia(s) de byte `0x00`)
   - `packages/ui/src/hooks/useWorkflowRunNodeResult.ts` (`2` ocorrencia(s) de byte `0x00`)
 - **Arquivos `.env*` no ZCode (5)**: `.env.development`, `.env.e2e.local.example`, `.env.example`, `.env.production` e `apps/zcode-cli/.env.template` permaneceram estritamente intocados.
-- **Arquivos Swift nativos macOS no nycode (27)**: existem **27** arquivos `.swift` em `apps/p2-mac/` fora do conjunto de extensoes de harness (`{.ts,.tsx,.js,.jsx,.mjs,.cjs,.py,.sh,.bash,.rs,.c,.h}`), correspondentes ao aplicativo macOS nativo fora do nucleo CLI/TUI.
-- **Exclusoes de higiene no empacotamento do nycode**: excluidos `docs/audits/**`, `*.d.ts`, `packages/ai/src/models.generated.ts`, `/vendor/`, `scripts/fixtures/leak/**` e fixtures `bench/suites/*/*/{repo,hidden,oracle}/**`.
+- **Extensoes de borda 100% lidas nos dois lados**: alem de `{.ts,.tsx,.mts,.cts,.js,.jsx,.mjs,.cjs,.py,.sh,.bash,.rs,.c,.h,.cpp,.kt,.kts,.cs,.sql,.nsi,.nsh}`, foram lidos 100% com canario SHA-12 `darwin-platform.m`, `model-type-comparison.grit`, `nycode-test.{bat,ps1}`, todos os `27` arquivos `.swift` (`apps/p2-mac/`), todos os `28` `.css`, `Dockerfile`s, `Makefile`, `template.html`, `.pre-commit-config.yaml`, unidades `systemd` e `.github/workflows/*.yml` no `nycode`, bem como `.husky/pre-commit`, `headless-linux.Dockerfile`, os `4` modulos StarBasic `ZCode.xba`, `gradlew`, `proguard-rules.pro`, `mise.toml`, `SHA256SUMS` e os `17` templates `.html` de primeira parte no ZCode.
+- **Exclusoes de higiene no empacotamento do nycode**: excluidos apenas `docs/audits/**`, `*.d.ts`, `packages/ai/src/models.generated.ts`, `/vendor/`, `scripts/fixtures/leak/**`, binarios (`.node`, `.wasm`, `.sqlite*`, `.png`) e fixtures isoladas `bench/suites/*/*/{repo,hidden,oracle}/**`.

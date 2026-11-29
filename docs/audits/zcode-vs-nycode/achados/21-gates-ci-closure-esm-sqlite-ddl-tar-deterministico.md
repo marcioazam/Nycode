@@ -31,8 +31,8 @@ expect(walk(join(distDir, "index.js")).bare.has("typescript")).toBe(true);
 
 ## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
 
-- **Arquivos e linhas**: `scripts/check-entry-graphs.mjs`, `packages/durable/src/storage/sqlite/migrations.ts:11-90`, `scripts/build-binaries.sh:170-195` e `scripts/ci/local.sh:41-52`.
-- `check-ts-relative-imports.mjs` ja usa AST TypeScript corretamente para extensoes `.ts`, mas `check-entry-graphs.mjs` opera por regex em `src/`.
+- **Arquivos e linhas**: `scripts/check-entry-graphs.mjs`, `scripts/biome/model-type-comparison.grit:1-16`, `packages/durable/src/storage/sqlite/migrations.ts:11-90`, `scripts/build-binaries.sh:170-195` e `scripts/ci/local.sh:41-52`.
+- `check-ts-relative-imports.mjs` ja usa AST TypeScript para extensoes `.ts` e o Biome aplica plugins GritQL rapidos em `npm run check` (`scripts/biome/model-type-comparison.grit:4-15`), mas `check-entry-graphs.mjs` opera por regex em `src/` e nao ha plugin GritQL/AST barrando `await import()` inline ou globais impuros.
 - `migrations.ts` possui testes unitarios locais em `packages/durable/test/sqlite-migrations.test.ts`, mas sem baseline DDL comparada ao `base` do git nem verificador aditivo automatico.
 - `build-binaries.sh` cria `.tar.gz` e `.zip` diretamente do sistema de arquivos e valida ELF apenas no `linux-arm64` (`native-platform.test.ts`), sem validacao Mach-O/PE ou timestamps reprodutiveis.
 

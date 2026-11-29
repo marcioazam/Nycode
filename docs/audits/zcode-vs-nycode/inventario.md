@@ -7,11 +7,11 @@ Este documento reconcilia **100% dos arquivos rastreados** por `git -C ~/source/
 | Categoria / Particao | Quantidade | Observacao |
 | :--- | ---: | :--- |
 | **Total `git -C ~/source/zcode-ref ls-files`** | **19355** | Soma exata dos 5 baldes abaixo |
-| 1. Codigo de primeira parte (listado 1:1) | 9212 | Somatorio exato das linhas em `inventario/01..06-*.md` = **9212** (2,170,868 linhas lidas). Ver tambem 215 arquivos nao-codigo auditados do balde 5 em [cobertura-100.md](cobertura-100.md) |
+| 1. Codigo de primeira parte (listado 1:1) | 9212 | Somatorio exato das linhas em `inventario/01..06-*.md` = **9212** (2,170,868 linhas lidas). Ver tambem 242 arquivos adicionais auditados do balde 5 em [cobertura-100.md](cobertura-100.md) |
 | 2. Codigo/declaracoes geradas excluidas | 33 | `.d.ts` (28), `.js.map`/`.d.ts.map` (4), `bash-command-registry.ts` (1, com cabecalho amostrado) |
 | 3. Vendor excluido | 9 | `apps/zcode-cli/packages/visualize-plugin/.../assets/vendor/**` (D3, Floating UI, Lucide) |
 | 4. Third-party standalone / espelhos / skills travadas / patches | 3898 | Catalogado em `third-party/copied-components.json` e `skills-lock.json` |
-| 5. Demais arquivos rastreados nao-codigo | 6203 | Markdown (`197` skills, comandos e agentes + `18` CSS/SCSS lidos 100% em [cobertura-100.md](cobertura-100.md)), JSON, YAML, fixtures `.txt`/`.mmd`, imagens/fontes, `.env*` intocados |
+| 5. Demais arquivos rastreados nao-codigo | 6203 | Inclui `197` skills, comandos e agentes `.md` + `18` CSS/SCSS + `27` hooks/macros `.xba`/`Dockerfile`/`gradlew`/templates `.html` lidos 100% em [cobertura-100.md](cobertura-100.md), alem de JSON, YAML, fixtures `.txt`/`.mmd`, imagens/fontes e `.env*` intocados |
 
 ### Detalhamento do Balde 4 (Third-Party Excluido)
 

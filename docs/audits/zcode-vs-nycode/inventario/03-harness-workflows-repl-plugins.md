@@ -191,7 +191,7 @@
 | `apps/zcode-cli/packages/dynamic-workflow/src/index.ts` | Ponto de entrada que reexporta facade, análise, schema, lowering e engine. | `packages/codemode/src` | equivalente parcial |
 | `apps/zcode-cli/packages/dynamic-workflow/src/lowering/index.ts` | Reexporta funções e tipos públicos de lowering de workflows. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/src/lowering/lower-hole.ts` | Reescreve chamadas hole() com avaliador eval léxico e transpilação de corpos. | sem equivalente | sem equivalente |
-| `apps/zcode-cli/packages/dynamic-workflow/src/lowering/lower.ts` | Instrumenta AST para __host.*, preserva optional chaining em ask e apaga tipos. | sem equivalente | sem equivalente |
+| `apps/zcode-cli/packages/dynamic-workflow/src/lowering/lower.ts` | Instrumenta AST para `__host`.*, preserva optional chaining em ask e apaga tipos. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/src/projections.ts` | Submódulo browser-safe reexportando grafos, core-json, redutores e serializadores sem typescript. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/src/schema/actor-submit-profiles.ts` | Deriva perfis untyped, mono ou generic de submit_result preservando cache por ator. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/src/schema/emit.ts` | Emite JSON Schema via TypeChecker com $defs/$ref recursivo e rejeição não-JSON. | sem equivalente | sem equivalente |
@@ -505,7 +505,7 @@
 | `apps/zcode-cli/packages/dynamic-workflow/tests/helpers/analysis-corpus.ts` | Helper que filtra diagnóstico 9006 nos scripts não executados do corpus de análise. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/helpers/markers.ts` | Helper de parser e diff bidirecional para marcadores de erro em linha. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/hole-sites.test.ts` | Testa IDs, diagnósticos 9012, projeção, lowering e splicing recursivo de holes. | sem equivalente | sem equivalente |
-| `apps/zcode-cli/packages/dynamic-workflow/tests/lowering.test.ts` | Testa snapshots e invariantes semânticos do lowering TS para chamadas __host. | sem equivalente | sem equivalente |
+| `apps/zcode-cli/packages/dynamic-workflow/tests/lowering.test.ts` | Testa snapshots e invariantes semânticos do lowering TS para chamadas `__host`. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/chained-inline-ask.ts` | Fixture de agent().ask<Plan> encadeado inline com opções de sistema. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/channel-future.ts` | Fixture de channel<T>, future() e iteração assíncrona for-await entre fases. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/chained-inline-ask.js` | Snapshot JS esperado do lowering de agent().ask encadeado inline. | sem equivalente | sem equivalente |
@@ -515,9 +515,9 @@
 | `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/glob-fanout.js` | Snapshot JS esperado do lowering de fan-out Promise.all sobre files.glob. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/helper-asks.js` | Snapshot JS esperado de asks em função auxiliar compartilhando um ator. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/holes.js` | Snapshot JS esperado de holes abertos, preenchidos e de cauda. | sem equivalente | sem equivalente |
-| `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/log-only.js` | Snapshot JS esperado com `__host.log`, `createActor` e `__host.ask`. | sem equivalente | sem equivalente |
+| `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/log-only.js` | Snapshot JS esperado com `__host.log`, createActor e `__host.ask`. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/no-facade.js` | Snapshot JS esperado de script puro sem chamadas de facade. | sem equivalente | sem equivalente |
-| `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/phase-markers.js` | Snapshot JS esperado com marcadores `phase()` convertidos em `__host.enterPhase`. | sem equivalente | sem equivalente |
+| `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/phase-markers.js` | Snapshot JS esperado com marcadores phase() convertidos em `__host.enterPhase`. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/planner-reviewer.js` | Snapshot JS esperado de loop planejador-revisor e Promise.all em juiz. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/report-and-log.js` | Snapshot JS esperado diferenciando sites `__host.report` de `__host.log` em loop. | sem equivalente | sem equivalente |
 | `apps/zcode-cli/packages/dynamic-workflow/tests/lowering/expected/user-defined-ask.js` | Snapshot JS esperado preservando método .ask local fora da facade. | sem equivalente | sem equivalente |

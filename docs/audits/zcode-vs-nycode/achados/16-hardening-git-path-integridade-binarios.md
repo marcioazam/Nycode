@@ -13,7 +13,7 @@ Subprocessos iniciados pelo proprio harness (`git`, busca de shell em `utils/she
 
 ## O que o ZCode faz (`~/source/zcode-ref`)
 
-- **Arquivos e linhas**: `packages/services/src/git/config.ts:34-83`, `packages/services/src/git/providers/gitCommandProvider.ts:43-62,120-139`, `apps/zcode-cli/packages/android-emulator-plugin/src/lib/path.ts:25-51` e `scripts/prebuilt-binary-extract.mjs:81-140` (`~/source/zcode-ref`).
+- **Arquivos e linhas**: `packages/services/src/git/config.ts:34-83`, `packages/services/src/git/providers/gitCommandProvider.ts:43-62,120-139`, `apps/zcode-cli/packages/android-emulator-plugin/src/lib/path.ts:25-51`, `apps/zcode-cli/dependencies/native-search/SHA256SUMS:1-18` e `scripts/prebuilt-binary-extract.mjs:81-140` (`~/source/zcode-ref`).
 - **Mecanismo concreto**:
   1. `buildProductGitArgs` (`gitCommandProvider.ts:57-62`) prefixa `-c core.fsmonitor=` e injeta `--no-ext-diff --no-textconv` em `diff`/`show`/`log`, enquanto `getGitCommandEnv` (`git/config.ts:34-83`) remove 16 variaveis `GIT_*` locais (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_CONFIG_PARAMETERS`, etc.).
   2. `externalPath` (`path.ts:25-51`) rejeita caminhos relativos e qualquer path cujo `path.resolve` ou `realpath` caia dentro do workspace (`process.cwd()`).

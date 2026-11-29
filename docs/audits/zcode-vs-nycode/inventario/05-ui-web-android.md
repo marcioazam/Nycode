@@ -1865,7 +1865,7 @@
 | `packages/ui/src/terminal/terminalLinks.ts` | Extrai links HTTP em linhas quebradas do buffer xterm com pontuação balanceada. | fora do escopo de harness | fora do escopo de harness |
 | `packages/ui/src/terminal/terminalPanelState.ts` | Funções puras para criar, indexar e fechar sessões de terminal por workspace. | fora do escopo de harness (app separado em `apps/p2`) | fora do escopo de harness |
 | `packages/ui/src/terminal/terminalTheme.ts` | Converte tokens CSS do tema para rgba xterm e restringe cores herdadas. | fora do escopo de harness (app separado em `apps/p2`) | fora do escopo de harness |
-| `packages/ui/src/test-actions.ts` | Registra ponte controlada de ações E2E em window.__testActions fora de produção. | fora do escopo de harness | fora do escopo de harness |
+| `packages/ui/src/test-actions.ts` | Registra ponte controlada de ações E2E em window.`__testActions` fora de produção. | fora do escopo de harness | fora do escopo de harness |
 | `packages/ui/src/updateReleaseNotes.ts` | Seleciona notas de versão por idioma com fallback inglês e formata data UTC. | fora do escopo de harness | fora do escopo de harness |
 | `packages/ui/src/updateStatusButtonLayout.ts` | Retorna classes Tailwind literais de container query por plataforma desktop para atualização. | fora do escopo de harness | fora do escopo de harness |
 | `packages/ui/src/updateStatusModel.ts` | Finaliza formatação de tamanho em megabytes do modelo de status de atualização. | fora do escopo de harness | fora do escopo de harness |
