@@ -2,8 +2,8 @@
 // slashed, overlong hashed, and collision-suffixed names) must translate to nycode's sanitized
 // registered name rather than being treated as server prefixes.
 import { afterEach, describe, expect, it } from "vitest";
-import { agentInvocationArgs, setKnownMcpAliases } from "../../../src/extensions/subagent/core/child.ts";
-import { type AgentConfig, expandMcpToolPatterns } from "../../../src/extensions/subagent/registry/agents.ts";
+import { agentInvocationArgs, setKnownMcpAliases } from "../../../../src/extensions/subagent/core/child.ts";
+import { type AgentConfig, expandMcpToolPatterns } from "../../../../src/extensions/subagent/registry/agents.ts";
 
 describe("expandMcpToolPatterns exact Claude MCP tool names (S02G3R1-002)", () => {
 	afterEach(() => {

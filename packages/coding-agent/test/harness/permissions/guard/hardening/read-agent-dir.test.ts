@@ -3,8 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { decide } from "../../../../src/core/permissions/guard/decide.ts";
-import { isReadDenied } from "../../../../src/core/permissions/guard/rules/read.ts";
+import { decide } from "../../../../../src/core/permissions/guard/decide.ts";
+import { isReadDenied } from "../../../../../src/core/permissions/guard/rules/read.ts";
 
 describe("S01-007: custom NYCODE_CODING_AGENT_DIR credential protection", () => {
 	let root: string;

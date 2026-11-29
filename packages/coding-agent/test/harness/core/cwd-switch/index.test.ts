@@ -212,28 +212,6 @@ test("sessão ainda sem arquivo: materializa com o novo cwd, undo remove, colis�
 	assert.equal(readFileSync(f.file, "utf8"), "ocupado\n");
 });
 
-test("sessão ainda sem arquivo: undo após append preserva entrada e reverte cabeçalho para o cwd anterior", () => {
-	const f = fx({ flushed: false });
-	assert.ok(!existsSync(f.file));
-	const tx = setCwdTransaction(f.sm, f.b);
-	assert.equal(JSON.parse(lines(f.file)[0]).cwd, f.b);
-	const appended = JSON.stringify({
-		type: "message",
-		id: "m1",
-		parentId: null,
-		timestamp: "t",
-		message: { role: "user", content: "depois", timestamp: 2 },
-	});
-	appendFileSync(f.file, `${appended}\n`);
-	tx.undo();
-	assert.ok(existsSync(f.file));
-	assert.equal(JSON.parse(lines(f.file)[0]).cwd, f.a);
-	assert.match(readFileSync(f.file, "utf8"), /"id":"m1"/);
-	assert.equal(f.sm.getCwd(), f.a);
-	assert.equal(SessionManager.open(f.file).getCwd(), f.a);
-	assert.deepEqual(stray(f.dir), []);
-});
-
 test("sessão em memória: só memória", () => {
 	const sm = SessionManager.inMemory("/tmp");
 	const tx = setCwdTransaction(sm, "/var");

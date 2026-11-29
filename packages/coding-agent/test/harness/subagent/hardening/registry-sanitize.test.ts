@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { agentsListText, tasksStatusText } from "../../../src/extensions/subagent/registry/registry-text.ts";
+import { agentsListText, tasksStatusText } from "../../../../src/extensions/subagent/registry/registry-text.ts";
 
 const HAS_CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
 

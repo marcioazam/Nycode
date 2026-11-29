@@ -5,8 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
-import { installedPlugins, resetInstalledPluginsCache } from "../../../src/extensions/_shared/settings/plugins.ts";
+import { setManagedSettingsPath } from "../../../../src/extensions/_shared/settings/managed-settings.ts";
+import { installedPlugins, resetInstalledPluginsCache } from "../../../../src/extensions/_shared/settings/plugins.ts";
 
 describe("installedPlugins managed-settings cache invalidation (S02G3R0-001)", () => {
 	const savedAgentDir = process.env.NYCODE_CODING_AGENT_DIR;

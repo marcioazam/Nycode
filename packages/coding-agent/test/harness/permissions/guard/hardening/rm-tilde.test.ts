@@ -1,8 +1,8 @@
 // S01-005: recursive rm targets with tilde expansion, ~user, ~+, $HOME/${HOME}, and parent traversal.
 import * as os from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { catastrophicRmTarget } from "../../../../src/core/permissions/guard/bash/commands.ts";
-import { decide } from "../../../../src/core/permissions/guard/decide.ts";
+import { catastrophicRmTarget } from "../../../../../src/core/permissions/guard/bash/commands.ts";
+import { decide } from "../../../../../src/core/permissions/guard/decide.ts";
 
 const HOME = ["", "home", "guard-test-user"].join("/");
 const PROJECT = "/tmp/guard-project";

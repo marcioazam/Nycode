@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { discoverAgents } from "../../../src/extensions/subagent/registry/agents.ts";
+import { discoverAgents } from "../../../../src/extensions/subagent/registry/agents.ts";
 
 const VALID_AGENT = (name: string) =>
 	`---\nname: ${name}\ndescription: Valid agent ${name}\n---\nPrompt for ${name}.\n`;
@@ -42,7 +42,7 @@ describe("agent discovery symlink and size safety (S02G3R1-003)", () => {
 			symlinkSync("/dev/zero", join(agentDir, "agents", "hang-user.md"));
 
 			const agentsModuleUrl = pathToFileURL(
-				join(import.meta.dirname, "../../../src/extensions/subagent/registry/agents.ts"),
+				join(import.meta.dirname, "../../../../src/extensions/subagent/registry/agents.ts"),
 			).href;
 			const probe = join(tmp, "probe.mjs");
 			writeFileSync(

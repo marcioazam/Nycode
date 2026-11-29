@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { formatToolCall } from "../../../src/extensions/subagent/render/render.ts";
+import { formatToolCall } from "../../../../src/extensions/subagent/render/render.ts";
 
 test("S02R4-8: formatToolCall só abrevia $HOME em fronteira de diretório, sem corromper diretórios irmãos", () => {
 	const fakeHome = "/users/alice";

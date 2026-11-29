@@ -4,13 +4,13 @@ import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { resolveCliSettings, setCliSettingsReader } from "../../../src/extensions/_shared/settings/cli-settings.ts";
-import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
+import { resolveCliSettings, setCliSettingsReader } from "../../../../src/extensions/_shared/settings/cli-settings.ts";
+import { setManagedSettingsPath } from "../../../../src/extensions/_shared/settings/managed-settings.ts";
 import {
 	installedPlugins,
 	pluginStates,
 	resetInstalledPluginsCache,
-} from "../../../src/extensions/_shared/settings/plugins.ts";
+} from "../../../../src/extensions/_shared/settings/plugins.ts";
 
 describe("plugins split-key precedence (S02G3R0-002) and sha version fallback (S02G3R0-003)", () => {
 	const savedAgentDir = process.env.NYCODE_CODING_AGENT_DIR;

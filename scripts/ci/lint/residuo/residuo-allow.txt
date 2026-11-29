@@ -70,3 +70,8 @@ packages/coding-agent/docs/extensions.md | @mariozechner/\*`, `@earendil-works/n
 packages/coding-agent/test/extensions-discovery.test.ts | @mariozechner/\* | compat | proves the legacy module name is not resolved
 apps/p2/docs/plugin-loading.md | `@earendil-works/` | terceiros | scope of the p2 packages
 packages/coding-agent/* | (?<![\w.])\.pi(?![\w-]) | compat | the legacy `.pi` directory: tests assert it is ignored (D-33) and comments name it
+packages/tui/src/latex.ts | \b[Pp]i: "[πΠ]" | falso-positivo | LaTeX Greek letter pi symbol mapping
+packages/tui/test/latex.test.ts | \\+[Pp]i\b | falso-positivo | LaTeX Greek letter pi test cases
+packages/tui/test/markdown.test.ts | \\pi\b | falso-positivo | LaTeX Greek letter pi test cases
+apps/p2/src/web/elanor.css | \bpi\.css\b | terceiros | stylesheet shipped by @earendil-works/design-tokens
+docs/audits/plano-remediacao-2026-11-27.md | * | migracao | remediation audit record documenting fork-rename leftovers and upstream items

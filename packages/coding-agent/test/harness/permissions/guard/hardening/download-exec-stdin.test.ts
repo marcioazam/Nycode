@@ -1,6 +1,6 @@
 // S01-004: download-and-execute pipelines cannot evade the guard via stdin device aliases.
 import { describe, expect, it } from "vitest";
-import { decide } from "../../../../src/core/permissions/guard/decide.ts";
+import { decide } from "../../../../../src/core/permissions/guard/decide.ts";
 
 const PROJECT = "/tmp/guard-project";
 
