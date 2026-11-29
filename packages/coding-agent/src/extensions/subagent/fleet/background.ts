@@ -11,7 +11,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
-import { killProcessTree } from "../../_shared/shell/process-tree.ts";
+import { killProcessTree, readProcessStartTime } from "../../_shared/shell/process-tree.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
 import { taskWithStartContext } from "../core/child.ts";
 import { spawnChild, utf8Chunks } from "../core/run.ts";
@@ -424,7 +424,9 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 	});
 	tracker?.setPid(proc.pid);
 	run.live = true;
-	const killGroup = (signal: NodeJS.Signals): void => killProcessTree(proc, signal);
+	const procStartTime = readProcessStartTime(proc.pid);
+	const killGroup = (signal: NodeJS.Signals): void =>
+		killProcessTree(proc, signal, process.platform, signal === "SIGKILL" ? procStartTime : undefined);
 	run.kill = () => {
 		killGroup("SIGTERM");
 		// A child ignoring SIGTERM would hold its cap slot and process forever.

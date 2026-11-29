@@ -15,6 +15,13 @@ const num = (s: string) => Number(s.replace(/,/g, ""));
 const brNum = (n: number) => n.toLocaleString("pt-BR");
 const footer = (lines: Line[]) => (lines.length > MAX_ROWS ? "↑↓ rolar · esc fechar" : "esc fechar");
 
+const CONTEXT_BREAKDOWN_LABELS: Record<string, string> = {
+	System: "Sistema",
+	Tools: "Ferramentas",
+	Skills: "Skills",
+	Messages: "Mensagens",
+};
+
 // context-usage.ts:19 formatContextUsage
 function parseContext(lines: string[], t: ThemeLike): SheetModel | undefined {
 	const used = /^ {2}Used: +([\d,]+) tokens(?: \(([\d.]+)%\))?$/.exec(lines[1] ?? "");
@@ -29,9 +36,19 @@ function parseContext(lines: string[], t: ThemeLike): SheetModel | undefined {
 	const rest = lines.slice(2);
 	const win = /^ {2}Window: +([\d,]+) tokens$/.exec(rest[0] ?? "");
 	const free = /^ {2}Free: +([\d,]+) tokens$/.exec(rest[1] ?? "");
-	if (rest.length !== (win ? (free ? 2 : 1) : 0) || (free && !win)) return undefined;
+	if (free && !win) return undefined;
+	const headerCount = win ? (free ? 2 : 1) : 0;
 	if (win) rows.push({ kind: "row", left: "Janela", right: `${brNum(num(win[1]!))} tokens` });
 	if (free) rows.push({ kind: "row", left: "Livre", right: `${brNum(num(free[1]!))} tokens` });
+	for (const extraLine of rest.slice(headerCount)) {
+		const category = /^ {2}(System|Tools|Skills|Messages): +([\d,]+) tokens$/.exec(extraLine);
+		if (!category) return undefined;
+		rows.push({
+			kind: "row",
+			left: CONTEXT_BREAKDOWN_LABELS[category[1]!]!,
+			right: `${brNum(num(category[2]!))} tokens`,
+		});
+	}
 	return { title: "Contexto", lines: rows, footer: footer(rows) };
 }
 

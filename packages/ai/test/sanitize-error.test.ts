@@ -1,0 +1,74 @@
+import { InMemoryTelemetryContext } from "@nycode/telemetry";
+import { describe, expect, it } from "vitest";
+import { observeModelRequest } from "../src/telemetry.ts";
+import type { AssistantMessage, Model } from "../src/types.ts";
+import { sanitizeErrorText } from "../src/utils/text.ts";
+
+const dummyModel: Model<"openai-completions"> = {
+	id: "gpt-test",
+	name: "gpt-test",
+	api: "openai-completions",
+	provider: "openai",
+	baseUrl: "https://api.openai.com/v1",
+	reasoning: false,
+	input: ["text"],
+	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+	contextWindow: 128000,
+	maxTokens: 4096,
+};
+
+describe("sanitizeErrorText and telemetry error redaction", () => {
+	it("masks bearer tokens, API keys, PEM blocks, and URL credentials while bounding length", () => {
+		const raw = [
+			"Upstream failed: Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123def456",
+			"key=sk-proj-abcdefghijklmnopqrstuvwxyz0123456789",
+			"gh=ghp_0123456789abcdefghijklmnopqrstuvwx",
+			"aws=AKIAIOSFODNN7EXAMPLE",
+			"url=https://admin:supersecret@gateway.internal.example/v1/chat?api_key=mysecret123&mode=fast",
+			"-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC\n-----END PRIVATE KEY-----",
+		].join(" | ");
+
+		const sanitized = sanitizeErrorText(raw, 400);
+		expect(sanitized).not.toContain("supersecret");
+		expect(sanitized).not.toContain("mysecret123");
+		expect(sanitized).not.toContain("sk-proj-abcdef");
+		expect(sanitized).not.toContain("ghp_012345");
+		expect(sanitized).not.toContain("AKIAIOSFODNN7EXAMPLE");
+		expect(sanitized).not.toContain("MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC");
+		expect(sanitized).toContain("Bearer <redacted>");
+		expect(sanitized).toContain("mode=fast");
+		expect(sanitized.length).toBeLessThanOrEqual(400);
+	});
+
+	it("redacts secrets in observeModelRequest span error status", () => {
+		const telemetry = new InMemoryTelemetryContext();
+		telemetry.startSpan({ name: "root" }, (parent) => {
+			const observer = observeModelRequest(dummyModel, { telemetry: parent }, false);
+			const failedMessage: AssistantMessage = {
+				role: "assistant",
+				content: [],
+				api: "openai-completions",
+				provider: "openai",
+				model: "gpt-test",
+				usage: {
+					input: 10,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: 10,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+				},
+				stopReason: "error",
+				errorMessage: "401 Unauthorized for Bearer sk-ant-api03-secretvalue1234567890abcdef",
+				timestamp: Date.now(),
+			};
+			observer.onResult?.(failedMessage);
+		});
+
+		const spans = telemetry.getSpans();
+		const recorded = JSON.stringify(spans);
+		expect(spans.length).toBeGreaterThanOrEqual(2);
+		expect(recorded).toContain("Bearer <redacted>");
+		expect(recorded).not.toContain("secretvalue1234567890abcdef");
+	});
+});

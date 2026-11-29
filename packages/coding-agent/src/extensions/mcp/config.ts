@@ -32,11 +32,12 @@
  * turns it on over the files (bench arms).
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { isMcpServerOverride, mcpNamespace } from "@nycode/mcp";
 import { CONFIG_DIR_NAME } from "../../config.ts";
 import { type McpExposure, type McpServerConfig, validateMcpServerConfig } from "../../core/mcp-servers.ts";
+import { writeFileAtomicSync } from "../../utils/atomic-write.ts";
 import { stripBom } from "../../utils/text.ts";
 
 export type {
@@ -239,6 +240,5 @@ function editMcpServers(
 	const servers = isRecord(parsed.mcpServers) ? parsed.mcpServers : undefined;
 	if (!edit(servers, parsed)) return;
 	const indent = (text && /^([ \t]+)\S/m.exec(text)?.[1]) || "  ";
-	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(path, `${JSON.stringify(parsed, null, indent)}\n`);
+	writeFileAtomicSync(path, `${JSON.stringify(parsed, null, indent)}\n`, { mode: 0o600 });
 }

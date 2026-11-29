@@ -421,6 +421,9 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	});
 
 	nycode.on("agent_start", () => results.markPrompted(nycode));
+	nycode.on("session_tree", () => {
+		results.advanceGeneration();
+	});
 
 	nycode.on("session_shutdown", (event, ctx) => {
 		results.detach(nycode);
@@ -571,12 +574,15 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 					// Root interactive TUI: single, parallel and chain run in the background unless background: false.
 					const interactive = ctx.mode === "tui" && subagentDepth() === 0;
 					const batch = hasChain || hasTasks;
+					const dispatchGeneration = results.generation();
 					if (!(interactive && batch) && wantsBackground(params, agents, interactive))
 						return runBackgroundMode(params, {
 							agents: agents.map(withTeamTool),
 							defaultCwd: ctx.cwd,
 							nycode,
-							deliver: results.deliver,
+							deliver: (delivery) => {
+								results.deliverInGeneration(dispatchGeneration, delivery);
+							},
 							makeDetails,
 							skillRoots,
 							availableModels,
@@ -613,7 +619,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 					if (subagentDepth() === 0 && ctx.hasUI) {
 						const deliver = (text: string): void => {
 							try {
-								results.deliver((current) =>
+								results.deliverInGeneration(dispatchGeneration, (current) =>
 									current.sendMessage(
 										{ customType: "subagent-background", content: text, display: true },
 										{ triggerTurn: true },

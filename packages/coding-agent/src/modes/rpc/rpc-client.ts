@@ -47,6 +47,13 @@ export interface ModelInfo {
 	reasoning: boolean;
 }
 
+export interface RpcRequestOptions {
+	/** Optional AbortSignal cancelling the pending RPC request wait immediately. */
+	signal?: AbortSignal;
+	/** Per-request timeout in milliseconds (default: 30_000). */
+	timeoutMs?: number;
+}
+
 export type RpcEventListener = (event: JsonAgentSessionEvent) => void;
 
 // ============================================================================
@@ -143,10 +150,14 @@ export class RpcClient {
 	 * Stop the RPC agent process.
 	 */
 	async stop(): Promise<void> {
-		if (!this.process) return;
+		if (!this.process) {
+			this.rejectPendingRequests(new Error("RPC client stopped"));
+			return;
+		}
 
 		this.stopReadingStdout?.();
 		this.stopReadingStdout = null;
+		this.rejectPendingRequests(new Error("RPC client stopped"));
 		this.process.kill("SIGTERM");
 
 		// Wait for process to exit
@@ -163,7 +174,6 @@ export class RpcClient {
 		});
 
 		this.process = null;
-		this.pendingRequests.clear();
 	}
 
 	/**
@@ -553,7 +563,18 @@ export class RpcClient {
 		this.pendingRequests.clear();
 	}
 
-	private async send(command: RpcCommandBody): Promise<RpcResponse> {
+	/**
+	 * Send a raw typed RPC command with optional cancellation signal or custom timeout.
+	 */
+	async request<T = unknown>(command: RpcCommandBody, options?: RpcRequestOptions): Promise<T> {
+		const response = await this.send(command, options);
+		return this.getData<T>(response);
+	}
+
+	private async send(command: RpcCommandBody, options?: RpcRequestOptions): Promise<RpcResponse> {
+		if (options?.signal?.aborted) {
+			throw options.signal.reason instanceof Error ? options.signal.reason : new Error("RPC request aborted");
+		}
 		const childProcess = this.process;
 		const stdin = childProcess?.stdin;
 		if (!childProcess || !stdin) {
@@ -575,20 +596,35 @@ export class RpcClient {
 
 		const id = `req_${++this.requestId}`;
 		const fullCommand = { ...command, id } as RpcCommand;
+		const timeoutMs = options?.timeoutMs ?? 30000;
 
 		return new Promise((resolve, reject) => {
+			const cleanup = () => {
+				clearTimeout(timeout);
+				options?.signal?.removeEventListener("abort", onAbort);
+			};
+
+			const onAbort = () => {
+				cleanup();
+				this.pendingRequests.delete(id);
+				reject(options?.signal?.reason instanceof Error ? options.signal.reason : new Error("RPC request aborted"));
+			};
+
 			const timeout = setTimeout(() => {
+				cleanup();
 				this.pendingRequests.delete(id);
 				reject(new Error(`Timeout waiting for response to ${command.type}. Stderr: ${this.stderr}`));
-			}, 30000);
+			}, timeoutMs);
+
+			options?.signal?.addEventListener("abort", onAbort, { once: true });
 
 			this.pendingRequests.set(id, {
 				resolve: (response) => {
-					clearTimeout(timeout);
+					cleanup();
 					resolve(response);
 				},
 				reject: (error) => {
-					clearTimeout(timeout);
+					cleanup();
 					reject(error);
 				},
 			});

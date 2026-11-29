@@ -1,6 +1,8 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { sanitizeErrorText } from "@nycode/ai";
 import { getAgentDir, VERSION } from "../config.ts";
+import { writeFileAtomicSync } from "../utils/atomic-write.ts";
 import type { Extension } from "./extensions/types.ts";
 import { isSyntheticPath } from "./source-info.ts";
 
@@ -41,7 +43,7 @@ export function readCrashLog(path = crashLogPath()): CrashRecord[] {
 
 function writeCrashLog(records: readonly CrashRecord[], path: string): void {
 	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(path, `${JSON.stringify(records, null, 2)}\n`);
+	writeFileAtomicSync(path, `${JSON.stringify(records, null, 2)}\n`, { mode: 0o600 });
 }
 
 type ExtensionStackMetadata = Pick<Extension, "path" | "resolvedPath" | "sourceInfo">;
@@ -127,12 +129,14 @@ export function recordCrash(
 ): CrashRecord | undefined {
 	try {
 		const { error } = crash;
+		const rawMessage = error instanceof Error ? error.message || error.name : String(error);
+		const rawStack = error instanceof Error && error.stack ? error.stack : null;
 		const record: CrashRecord = {
 			timestamp: new Date().toISOString(),
 			version: VERSION,
 			kind: crash.kind,
-			message: error instanceof Error ? error.message || error.name : String(error),
-			stack: error instanceof Error && error.stack ? error.stack : null,
+			message: sanitizeErrorText(rawMessage, 2_000),
+			stack: rawStack ? sanitizeErrorText(rawStack, 16_000) : null,
 			sessionFile: crash.sessionFile ?? null,
 			cwd: crash.cwd,
 		};

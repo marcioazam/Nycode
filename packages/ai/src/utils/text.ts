@@ -48,3 +48,48 @@ export function renderSystemMessageUpdate(message: SystemMessage): string {
 export function ownedSlice(text: string, start: number, end = text.length): string {
 	return `${text.slice(start, end)} `.slice(0, -1);
 }
+
+const SENSITIVE_QUERY_PARAM =
+	/(?:^|[-_])(api[-_]?key|access[-_]?token|refresh[-_]?token|id[-_]?token|client[-_]?secret|secret|token|password|passwd|credential|authorization|sig|signature|x-amz-signature)(?:$|[-_])/i;
+
+function maskUrlCredentials(rawUrl: string): string {
+	try {
+		const url = new URL(rawUrl);
+		let changed = false;
+		if (url.username || url.password) {
+			url.username = "***";
+			url.password = "";
+			changed = true;
+		}
+		for (const key of [...url.searchParams.keys()]) {
+			if (SENSITIVE_QUERY_PARAM.test(key)) {
+				url.searchParams.set(key, "<redacted>");
+				changed = true;
+			}
+		}
+		return changed ? url.toString() : rawUrl;
+	} catch {
+		return rawUrl.replace(/\/\/([^/@\s]+):([^/@\s]*)@/g, "//***@");
+	}
+}
+
+/**
+ * Redact bearer tokens, API keys, cloud credentials, PEM private keys, and URL secrets from an
+ * untrusted error string, returning an owned slice bounded to `maxChars`.
+ */
+export function sanitizeErrorText(text: string, maxChars = 500): string {
+	if (!text) return "";
+	const redacted = text
+		.replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, "<redacted-key>")
+		.replace(/https?:\/\/[^\s"'<>)\]]+/gi, maskUrlCredentials)
+		.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 <redacted>")
+		.replace(
+			/\b(?:sk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b/g,
+			"<redacted>",
+		)
+		.replace(
+			/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret|authorization)\s*[:=]\s*["']?)(?!(?:Bearer|Basic)\b|<redacted>|%3Credacted%3E)([^\s"'&,;}{]{6,})/gi,
+			"$1<redacted>",
+		);
+	return ownedSlice(redacted, 0, maxChars);
+}

@@ -1,6 +1,6 @@
 import * as os from "node:os";
 import type { AgentMessage, StreamFn, ThinkingLevel } from "@nycode/agent-core";
-import { contentText, normalizeContext, type RetryPolicy, uuidv7 } from "@nycode/ai";
+import { contentText, normalizeContext, type RetryPolicy, sanitizeErrorText, uuidv7 } from "@nycode/ai";
 import type { Api, Model, Provider, SimpleStreamOptions } from "@nycode/ai/compat";
 import { VERSION } from "../config.ts";
 import { getNycodeUserAgent } from "../utils/nycode-user-agent.ts";
@@ -53,9 +53,28 @@ export function redactJsonValue(value: unknown): unknown {
 	return JSON.parse(
 		JSON.stringify(value, (key, child: unknown) => {
 			if (child !== null && child !== undefined && isSensitiveKey(key)) return REDACTED;
-			return typeof child === "string" ? redactUrl(child) : child;
+			if (typeof child === "string") {
+				return sanitizeErrorText(redactUrl(child), child.length + 64);
+			}
+			return child;
 		}),
 	);
+}
+
+/** Redact credential values and inline tokens per JSONL record while preserving numeric counters. */
+export function redactSessionJsonl(sessionJsonl: string): string {
+	return sessionJsonl
+		.split("\n")
+		.map((line) => {
+			const trimmed = line.trim();
+			if (!trimmed) return line;
+			try {
+				return JSON.stringify(redactJsonValue(JSON.parse(trimmed)));
+			} catch {
+				return sanitizeErrorText(redactUrl(line), line.length + 64);
+			}
+		})
+		.join("\n");
 }
 
 function redactSettings(settings: Settings): Settings {
@@ -208,8 +227,10 @@ export function collectBugReportDiagnostics(
 			api: message.api,
 			stopReason: message.stopReason,
 			...(message.rawStopReason === undefined ? {} : { rawStopReason: message.rawStopReason }),
-			...(message.errorMessage === undefined ? {} : { errorMessage: message.errorMessage }),
-			diagnostics,
+			...(message.errorMessage === undefined
+				? {}
+				: { errorMessage: sanitizeErrorText(redactUrl(message.errorMessage), 2_000) }),
+			diagnostics: redactJsonValue(diagnostics) as typeof diagnostics,
 		});
 	}
 	return {
@@ -218,7 +239,11 @@ export function collectBugReportDiagnostics(
 		entryCount: entries.length,
 		assistantMessageCount,
 		assistant,
-		crashes: crashes.map(({ notified: _notified, ...record }) => record),
+		crashes: crashes.map(({ notified: _notified, ...record }) => ({
+			...record,
+			message: sanitizeErrorText(redactUrl(record.message), 2_000),
+			stack: record.stack ? sanitizeErrorText(redactUrl(record.stack), 16_000) : null,
+		})),
 	};
 }
 
@@ -259,7 +284,11 @@ export function bugReportFiles(bundle: BugReportBundle): BugReportFile[] {
 		},
 	];
 	if (bundle.sessionJsonl !== undefined) {
-		files.push({ name: "session.jsonl", contentType: "application/x-ndjson", data: bundle.sessionJsonl });
+		files.push({
+			name: "session.jsonl",
+			contentType: "application/x-ndjson",
+			data: redactSessionJsonl(bundle.sessionJsonl),
+		});
 	}
 	if (bundle.summary !== undefined) {
 		files.push({

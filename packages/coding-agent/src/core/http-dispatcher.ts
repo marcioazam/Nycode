@@ -1,4 +1,6 @@
 import { EventEmitter } from "node:events";
+import { existsSync, readFileSync } from "node:fs";
+import * as tls from "node:tls";
 import * as undici from "undici";
 
 export const DEFAULT_HTTP_IDLE_TIMEOUT_MS = 300_000;
@@ -78,11 +80,31 @@ function createUndiciOriginDispatcher(origin: string | URL, options: object): un
 	);
 }
 
+/**
+ * Merge PEM certificates from `NODE_EXTRA_CA_CERTS` (or an explicit path) onto Node's built-in
+ * `tls.rootCertificates` bundle so npm `undici` honors custom corporate CAs without dropping public roots.
+ */
+export function resolveMergedCaCertificates(
+	extraCaCertsPath: string | undefined = process.env.NODE_EXTRA_CA_CERTS,
+): string[] | undefined {
+	const trimmed = extraCaCertsPath?.trim();
+	if (!trimmed || !existsSync(trimmed)) return undefined;
+	try {
+		const raw = readFileSync(trimmed, "utf-8");
+		const pemBlocks = raw.match(/-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g);
+		if (!pemBlocks || pemBlocks.length === 0) return undefined;
+		return [...tls.rootCertificates, ...pemBlocks];
+	} catch {
+		return undefined;
+	}
+}
+
 export function configureHttpDispatcher(timeoutMs: number = DEFAULT_HTTP_IDLE_TIMEOUT_MS): void {
 	const normalizedTimeoutMs = parseHttpIdleTimeoutMs(timeoutMs);
 	if (normalizedTimeoutMs === undefined) {
 		throw new Error(`Invalid HTTP idle timeout: ${String(timeoutMs)}`);
 	}
+	const mergedCa = resolveMergedCaCertificates();
 	const dispatcher = withUndiciErrorListener(
 		new undici.EnvHttpProxyAgent({
 			allowH2: false,
@@ -91,6 +113,7 @@ export function configureHttpDispatcher(timeoutMs: number = DEFAULT_HTTP_IDLE_TI
 			bodyTimeout: normalizedTimeoutMs,
 			connect: {
 				autoSelectFamilyAttemptTimeout: DEFAULT_AUTO_SELECT_FAMILY_ATTEMPT_TIMEOUT_MS,
+				...(mergedCa ? { ca: mergedCa } : {}),
 			},
 			headersTimeout: normalizedTimeoutMs,
 			clientFactory: createUndiciClient,

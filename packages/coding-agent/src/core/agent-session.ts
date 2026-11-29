@@ -439,6 +439,7 @@ export class AgentSession {
 	private _eventListeners: AgentSessionEventListener[] = [];
 	private _isAgentRunActive = false;
 	private _promptPreflightCount = 0;
+	private readonly _promptPreflightAbortControllers = new Set<AbortController>();
 	private _agentRunAbortRequested = false;
 	private _idleWaitPromise: Promise<void> | undefined;
 	private _resolveIdleWait: (() => void) | undefined;
@@ -2243,21 +2244,29 @@ export class AgentSession {
 
 		// Reserve the context through async input hooks and auth checks so tree navigation cannot
 		// start meanwhile (#9154). _startRun marks the run active synchronously, so there is no gap.
+		const preflightAbort = new AbortController();
+		this._promptPreflightAbortControllers.add(preflightAbort);
 		this._promptPreflightCount++;
 		let trigger: BeforeAgentStartTrigger | undefined;
 		try {
-			trigger = await this._preparePrompt(text, options);
+			trigger = await this._preparePrompt(text, options, preflightAbort.signal);
 		} finally {
+			this._promptPreflightAbortControllers.delete(preflightAbort);
 			this._promptPreflightCount--;
 		}
-		if (trigger) await this._startRun(trigger, () => preflightResult?.("started"));
+		if (trigger && !preflightAbort.signal.aborted) await this._startRun(trigger, () => preflightResult?.("started"));
 	}
 
 	/**
 	 * Run input hooks, expand templates, queue while streaming, and validate model and auth.
 	 * Returns the run trigger, or undefined when the prompt was handled or queued.
 	 */
-	private async _preparePrompt(text: string, options?: PromptOptions): Promise<BeforeAgentStartTrigger | undefined> {
+	private async _preparePrompt(
+		text: string,
+		options?: PromptOptions,
+		signal?: AbortSignal,
+	): Promise<BeforeAgentStartTrigger | undefined> {
+		if (signal?.aborted) return undefined;
 		const expandPromptTemplates = options?.expandPromptTemplates ?? true;
 		const preflightResult = options?.preflightResult;
 
@@ -2268,6 +2277,7 @@ export class AgentSession {
 			options?.source ?? "interactive",
 			this.isStreaming ? options?.streamingBehavior : undefined,
 		);
+		if (signal?.aborted) return undefined;
 		if (!processedInput) {
 			preflightResult?.("handled");
 			return undefined;
@@ -2304,7 +2314,8 @@ export class AgentSession {
 
 		const hasConfiguredAuth =
 			this._modelRuntime.hasConfiguredAuth(this.model.provider) ||
-			(await this._modelRuntime.checkAuth(this.model.provider)) !== undefined;
+			(await this._modelRuntime.checkAuth(this.model.provider, { signal })) !== undefined;
+		if (signal?.aborted) return undefined;
 		if (!hasConfiguredAuth) {
 			const isOAuth = this._modelRuntime.isUsingOAuth(this.model.provider);
 			if (isOAuth) {
@@ -2659,6 +2670,9 @@ export class AgentSession {
 	async abort(): Promise<void> {
 		if (this._isAgentRunActive) {
 			this._agentRunAbortRequested = true;
+		}
+		for (const controller of [...this._promptPreflightAbortControllers]) {
+			controller.abort();
 		}
 		this.abortRetry();
 		this.abortCompaction();
