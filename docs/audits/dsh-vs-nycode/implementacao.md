@@ -65,103 +65,46 @@ Ligue a chave numa rodada de `bench/` (`bench/tools/bench-pr.sh`, regras em `doc
 
 ## Estado da verificação desta PR
 
-Código e documentação estão commitados e no remoto (`docs/dsh-vs-nycode-audit`, HEAD `4ee278074`, PR `#454`). Nada pendente de escrita local: a árvore está limpa (só `.husky/_/`, shim local do husky, não versionado).
+Commits desta rodada sobre `0697082`: `894ba3e` (gates de CI), `01ca9ff` (bugs da revisão), `5179a16` (testes que não acompanharam as mudanças) e `417c994` (exclusões do `trufflehog`). Evidência rodada num contêiner Linux x64, Node `22.23.5`, como `root`, sem chave de provedor.
 
-Concluído (com saída verificada):
+### Bloqueios do CI do run de `4ee278074`: resolvidos
 
-- [x] `npm run check` sem erros nem avisos.
-- [x] `npm run build`.
-- [x] `cargo test` (`19/19`) e `cargo check --target x86_64-pc-windows-gnu` em `packages/env/daemon`.
-- [x] `check-refs.py`, `residuo.py`, `criterio2.py`, `core_scope.py` e `markdownlint` nos documentos alterados.
-- [x] `instruction_budget.py check`: delta `-3` tokens.
-- [x] Suítes afetadas do `coding-agent` (`1411` testes passaram; a única falha exigia `dist/`, gerado depois pelo `build`), mais os testes novos das tracks.
-- [x] Checks de CI verdes no run `46289832736`/`46289832553`: `build-check`, `test (durable)`, `test (chord)`, `test (other)`, `mcp-conformance`, `dependency review`, `instruction-budget`, `ci-mutation`, `CodeQL` (python, javascript-typescript, actions) e `Analyze`.
-- [x] `diff-cover`: `91%` no diff (`scripts/check-refs.py` `91.7%`, `scripts/test_check_refs.py` `100%`).
+| Check | Correção | Evidência |
+|---|---|---|
+| `ci-static` `ruff format` | `ruff format` (`0.17.5`, a versão de `requirements-ci.in`) em `scripts/check-refs.py` e `scripts/test_check_refs.py` | `run-static.sh`: `ok ruff format (changed)` |
+| `ci-security` `check-leaks` | `[[allowlists]]` no `.gitleaks.toml` para os dois fixtures, no padrão da entrada "Fake user:pass URLs"; as mesmas duas rotas na lista de exclusão do `trufflehog` em `scripts/check-leaks.sh`, que não lê o `.gitleaks.toml` | clone limpo do HEAD: `== gitleaks: clean` |
+| `ci-security` `semgrep --error` | `// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process` com o motivo, acima do `spawn` de `core/tools/bash.ts` | `semgrep 1.186.0` (mesmas regras e `--baseline-commit` do script): exit `0` |
+| `CI test (coding-agent)` | testes atualizados (abaixo) | arquivos afetados verdes isolados; `./test.sh` abaixo |
 
-## Bloqueios do CI (run de `4ee278074`)
+Testes atualizados para o comportamento novo:
 
-Quatro checks vermelhos. Nenhuma falha é pré-existente: os mesmos testes passam (`168/168`) na base `7d8a87af3`, e as seis falhas abaixo aparecem já em `5b7020580`, o commit de implementação.
+- `test/tools.test.ts`: o aviso de corte do `grep`/`find` agora é `[50.0KB limit reached. Full output: <caminho>]` (achado `09`); o teste do `grep` também confere as `105` linhas no arquivo de spill.
+- `test/harness/core/cwd-switch/index.test.ts`: `stray` ignora `<sessao>.jsonl.lock`, o lock legítimo do `SessionManager` vivo do fixture (achado `04`).
+- `test/model-fallback-diagnostic.test.ts`: o fixture chama `dispose()` antes de o filho RPC abrir a sessão (achado `04`).
+- `test/interactive-mode-resume-missing-cwd.test.ts`: passa sem mudança no teste, porque a causa era um vazamento real (ver bugs corrigidos).
+- `test/http-dispatcher.test.ts`: **decisão de contrato (achado `26`)**: destino loopback vai sempre direto, mesmo com `HTTP_PROXY` e sem `NO_PROXY`. O teste agora tunela uma origem não-loopback (`origin.test`, que o proxy de teste encaminha à origem local) e afirma que `127.0.0.1` não passa pelo proxy.
+- `test/shell-pid-proxy-sandbox.test.ts`: um neto morto que fica zumbi (PID 1 que não recolhe órfãos, caso deste contêiner) conta como morto.
 
-| Check | Falha | Causa | Correção |
-|---|---|---|---|
-| `ci-static` | `ruff format (changed)` | `scripts/check-refs.py` e `scripts/test_check_refs.py` fora do formato | `ruff format` nos dois arquivos |
-| `ci-security` | `check-leaks` (gitleaks) | credencial em URL em fixtures: `packages/ai/test/http-sse-fault-injection.test.ts:145` e `packages/coding-agent/test/harness/extensions/diagnostico/obs/exportar.test.ts:259` | nova `[[allowlists]]` no `.gitleaks.toml`, no padrão da entrada "Fake user:pass URLs" |
-| `ci-security` | `semgrep --error` (`2` blocking) | `detect-child-process` em `packages/coding-agent/src/core/tools/bash.ts:143`, taint por `cwd` e `resolveSandbox` | `// nosemgrep:` com justificativa, como em `src/extensions/lsp/_shared/glob.ts:42` |
-| `CI test (coding-agent)` | `17` falhas em `5` arquivos | testes não acompanharam as mudanças (detalhe abaixo) | atualizar os testes, não o código |
-| `bench-pr` | `ERROR` | `NOT_VERIFIED: orçamento esgotado n=0 olhar=1` | rodada de `bench/tools/bench-pr.sh` com orçamento |
+### Bugs encontrados na revisão de risco e corrigidos (`01ca9ff`)
 
-As `17` falhas de teste, por causa:
+- **Lock de sessão**: dois `SessionManager` do mesmo processo no mesmo arquivo (`/resume` da sessão aberta, fork) não compartilhavam o lock: o `dispose` do primeiro apagava o `.lock` com o segundo ainda escrevendo. Agora o lock é por conjunto de donos e some com o último. Os gerenciadores temporários liberam o lock: fork do `/resume` com `cwd` ausente, `switchSession` e `importFromJsonl` quando a checagem de `cwd` falha, renomear pelo seletor, o gerenciador inicial substituído no `main.ts` e o arquivo de origem do `createBranchedSession`. Lock com o nosso pid sem dono no processo (pid reaproveitado) é velho; lock vazio recém-criado é um escritor no meio da criação; o laço de retomada não termina mais sem lock e sem erro; `--continue`/`--resume` numa sessão travada mostram erro simples. Testes: compartilhamento, branch, pid reaproveitado, lock vazio e **processo filho real morto com `SIGKILL`**.
+- **Shutdown**: no modo interativo, o limite de `5 s` e o segundo sinal saíam sem restaurar o terminal, e um `dispose` que lançava erro cancelava o limite (processo preso). No `print`, a resposta é descarregada antes do `dispose`, e o caminho de erro mantém o código `1`. O `rpc` foi revisado sem mudança.
+- **`outputSchema`**: um agente com lista `tools:` nunca recebia `structured_output` (o `--tools` substitui a seleção), então o filho sempre falhava; o schema ia por variável de ambiente e vazava para netos e comandos `bash`; a falta da chamada sumia porque o `stderr` do filho quase nunca está vazio. Teste ponta a ponta com **processo filho real** (`src/cli.ts`) contra um servidor loopback de chat completions: prefixo do `forkContext`, rejeição de argumento inválido com nova tentativa, JSON validado e falha quando o filho não chama a ferramenta. O provedor `faux` só existe no processo de teste, por isso o servidor loopback.
+- **`session_search`**: o índice SQLite é um só para todos os projetos, mas cada busca apagava as linhas dos outros diretórios e a consulta não filtrava por diretório (com dois processos, uma busca podia devolver sessões de outro projeto). Agora o `refresh` e a busca ficam no diretório da sessão (prefixo exato, sensível a maiúsculas), há `busy_timeout` e um runtime sem `node:sqlite` recebe erro claro. Node `22.19`: o `node:sqlite` existe sem flag desde `22.13`; o aviso `ExperimentalWarning` não aparece no CLI nem no RPC, que trocam `process.emitWarning` por no-op (`cli/setup.ts`, `rpc-entry.ts`), e o módulo só carrega na primeira busca. Verificado em `22.23.5`; executar um binário `22.19` baixado foi recusado pela política de permissões desta sessão.
 
-- `test/tools.test.ts` (`grep` ~`1067`/`1084`, `find` ~`1380`): o aviso agora é `[50.0KB limit reached. Full output: <path>]` (achado `09`), e a asserção espera o texto antigo sem caminho.
-- `test/harness/core/cwd-switch/index.test.ts` (`11` casos): o helper `stray` (linha `97`) filtra só `.jsonl`, mas o lock de sessão (achado `04`) deixa `<sessao>.jsonl.lock` no diretório.
-- `test/interactive-mode-resume-missing-cwd.test.ts:132`: mesma causa do lock.
-- `test/model-fallback-diagnostic.test.ts`: o `SessionManager` do próprio teste segura o lock e o filho falha com `Session file is already open for writing by pid X`; falta `dispose()`/`releaseWriteLock()` antes de spawnar o CLI.
-- `test/http-dispatcher.test.ts` (`tunnels proxied HTTP origins`): o achado `26` manda loopback sempre direto, então o `CONNECT` esperado não acontece. Exige decisão de contrato registrada (teste afirmando acesso direto, ou bypass restrito a `NO_PROXY`).
+### Verificação final
 
-## Pendente
+- [x] `npm run check`: exit `0`, sem erros nem avisos.
+- [x] `npm run build`: exit `0`.
+- [x] `run-static.sh` (`BASE_SHA` = merge-base com `origin/main`): `skill-lint`, `ruff check`, `ruff format`, `mypy --strict`, `shellcheck`, `shfmt`, `markdownlint`, `structure`, `check-refs`, `core-scope`, `criterio2`, `residuo` e `bench oracles` em `ok`. O passo `pytest + coverage` falha só em `2` testes de `session-transport` que também falham em `origin/main` neste contêiner e que a PR não toca; com esses `2` desmarcados: `665 passed`, e **`diff-cover` `91%`** (`scripts/check-refs.py` `91.6%`, `scripts/test_check_refs.py` `100%`).
+- [x] `run-security.sh` num clone limpo do HEAD: `pins/permissions`, `actionlint`, `zizmor`, `gitleaks` (`clean`), `trufflehog history --only-verified` e `osv-scanner` em `ok`; o `semgrep` do script exige Docker, ausente aqui, e rodou à parte (exit `0`).
+- [x] `bench/run.py affects --base origin/main --head HEAD`: `functional`.
+- [ ] `./test.sh` completo no HEAD `417c994`: em andamento.
 
-- [ ] Corrigir os quatro checks acima e o `bench-pr` (ver a seção de bloqueios).
-- [ ] `./test.sh` completo (iniciado e interrompido a pedido, sem resultado).
-- [ ] `scripts/ci/run-static.sh` local com cobertura `>= 80%` no diff (o CI já reporta `91%`).
-- [ ] Rodadas de `bench/` para decidir o padrão de cada chave `experimental.*`.
-- [ ] Itens adiados listados acima (`12`, rota do `29`, etapa 2 do `07`, partes do `08`).
+### Pendente
+
+- [ ] **`bench-pr`** no head final: roda no poster da máquina do dono (Docker/Harbor e credencial do plano ou `BENCH_API_KEY_FILE`, nenhum disponível neste contêiner): `bench-pr.sh --pr 454` com `BENCH_PR_BUDGET` explícito, regras em `docs/bench/RUNBOOK.md`, sem reexecutar braços de referência guardados.
+- [ ] Checks do CI no head enviado.
+- [ ] Rodadas de `bench/` para decidir o padrão de cada chave `experimental.*` (fora desta PR, ver "Como avaliar uma chave").
+- [ ] Itens adiados listados acima (`12`, rota do `29`, etapa 2 do `07`, partes do `08`), pelos motivos dados.
 - [ ] Registrar em ADR a decisão do bloco `experimental.*` (o arquivo `docs/ADR.md` não existe nesta árvore).
-
-## Prompt de retomada (Claude Code)
-
-```text
-Objetivo: fechar os gates da PR #454 (auditoria dsh vs nycode).
-
-Repo: /home/marcio/source/nycode, worktree /home/marcio/source/nycode-audit-dsh, branch
-docs/dsh-vs-nycode-audit, HEAD 0222800cf (ja no remoto). Leia antes de agir:
-docs/audits/dsh-vs-nycode/implementacao.md (estado por achado e bloqueios do CI) e o AGENTS.md do repo.
-
-Contexto: os 34 achados estao implementados no commit 5b7020580 (Classe A ligada, Classe B atras de
-experimental.*). O CI esta vermelho em 4 checks + bench-pr. Nenhuma falha e pre-existente: os mesmos
-testes passam 168/168 na base 7d8a87af3.
-
-1. ci-static, ruff format (2 arquivos):
-   ruff format scripts/check-refs.py scripts/test_check_refs.py
-
-2. ci-security, check-leaks (gitleaks): dois achados de credencial em URL, ambos fixtures:
-   - packages/ai/test/http-sse-fault-injection.test.ts:145 (https://user:pass@example.com)
-   - packages/coding-agent/test/harness/extensions/diagnostico/obs/exportar.test.ts:259
-   Corrija estendendo [[allowlists]] no .gitleaks.toml, no padrao da entrada existente
-   "Fake user:pass URLs in redaction and argument-parsing tests". Nao altere os testes.
-
-3. ci-security, semgrep --error (2 findings blocking):
-   packages/coding-agent/src/core/tools/bash.ts:143 - javascript.lang.security.detect-child-process,
-   taint por cwd e resolveSandbox (parametros de createLocalShellOperations). Falso positivo: o comando
-   vem do modelo e roda no shell por desenho, cwd e validado com fsAccess e o sandbox e opt-in.
-   Adicione // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- <motivo>
-   acima do spawn, no padrao de src/extensions/lsp/_shared/glob.ts:42.
-
-4. CI test (coding-agent), 17 falhas em 5 arquivos. O comportamento novo e o desejado: atualize os
-   testes, nao o codigo.
-   a) test/tools.test.ts (grep ~1067/1084, find ~1380): o aviso agora e
-      "[50.0KB limit reached. Full output: <path>]" (achado 09). Ajuste as assercoes para o texto novo.
-   b) test/harness/core/cwd-switch/index.test.ts: o helper stray (linha 97) filtra so .jsonl; o lock de
-      sessao (achado 04) deixa <sessao>.jsonl.lock no diretorio. Faca stray ignorar .jsonl.lock, ou
-      libere o lock no dispose do fixture.
-   c) test/interactive-mode-resume-missing-cwd.test.ts:132: mesma causa; filtre .lock ou libere o lock.
-   d) test/model-fallback-diagnostic.test.ts: o SessionManager do proprio teste segura o lock e o filho
-      falha com "Session file is already open for writing by pid X". Chame sessionManager.dispose()
-      (ou releaseWriteLock()) antes de spawnar o CLI.
-   e) test/http-dispatcher.test.ts "tunnels proxied HTTP origins": o achado 26 manda loopback sempre
-      direto, entao o CONNECT esperado nao acontece. Prefira mudar o teste para afirmar acesso direto a
-      127.0.0.1 mesmo com HTTP_PROXY (contrato novo) e registre a decisao em implementacao.md.
-
-5. Verificacao, uma vez, no fim, antes do commit:
-   - npm run check
-   - ./test.sh
-   - scripts/ci/run-static.sh (ruff, mypy, diff-cover >= 80%)
-   - scripts/ci/run-security.sh (gitleaks, semgrep, osv)
-   - bench-pr: o status esta "NOT_VERIFIED: orcamento esgotado n=0 olhar=1". Rode
-     bench/tools/bench-pr.sh conforme docs/bench/RUNBOOK.md com orcamento explicito, sem reexecutar
-     bracos de referencia.
-
-6. Entrega: atualize docs/audits/dsh-vs-nycode/implementacao.md (secao "Estado da verificacao desta
-   PR") com o que passou de fato, incluindo saida e SHA. Commit com fix(coding-agent): ... ou ci: ...,
-   push na branch e deixe a PR #454 pronta para merge. Sem merge sem checks verdes. Nao use
-   git add -A, --no-verify nem gh pr merge --admin.
-```
