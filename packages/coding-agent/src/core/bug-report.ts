@@ -63,6 +63,13 @@ function redactSettings(settings: Settings): Settings {
 	return redactJsonValue(rest) as Settings;
 }
 
+/** Return sorted `NYCODE_*` and legacy `PI_*` environment variable names without exposing values. */
+export function collectNycodeEnvVariableNames(envRecord: NodeJS.ProcessEnv = process.env): string[] {
+	return Object.keys(envRecord)
+		.filter((name) => name.startsWith("NYCODE_") || name.startsWith("PI_"))
+		.sort();
+}
+
 function collectEnvironment() {
 	const env = (name: string): string | null => process.env[name] || null;
 	return {
@@ -84,9 +91,7 @@ function collectEnvironment() {
 			ci: Boolean(process.env.CI),
 		},
 		// Names help diagnose configuration; values never leave the machine.
-		nycodeEnvironmentVariables: Object.keys(process.env)
-			.filter((name) => name.startsWith("PI_"))
-			.sort(),
+		nycodeEnvironmentVariables: collectNycodeEnvVariableNames(process.env),
 	};
 }
 

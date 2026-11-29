@@ -71,7 +71,16 @@ export function normalizeSessionName(value: string): string | undefined {
 	return name.length > 0 ? name : undefined;
 }
 
-export function parseArgs(args: string[]): Args {
+export type RegisteredExtensionFlagMap = ReadonlyMap<string, { type: "boolean" | "string" }>;
+
+function parseBooleanFlagLiteral(raw: string): boolean | undefined {
+	const normalized = raw.trim().toLowerCase();
+	if (normalized === "true" || normalized === "1") return true;
+	if (normalized === "false" || normalized === "0") return false;
+	return undefined;
+}
+
+export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFlagMap): Args {
 	const result: Args = {
 		messages: [],
 		fileArgs: [],
@@ -256,11 +265,36 @@ export function parseArgs(args: string[]): Args {
 		} else if (arg.startsWith("--")) {
 			const eqIndex = arg.indexOf("=");
 			if (eqIndex !== -1) {
-				result.unknownFlags.set(arg.slice(2, eqIndex), arg.slice(eqIndex + 1));
+				const flagName = arg.slice(2, eqIndex);
+				const rawVal = arg.slice(eqIndex + 1);
+				const registered = extensionFlags?.get(flagName);
+				if (registered?.type === "boolean") {
+					const parsedBool = parseBooleanFlagLiteral(rawVal);
+					if (parsedBool === undefined) {
+						result.diagnostics.push({
+							type: "error",
+							message: `Extension flag "--${flagName}" expects true or false, got "${rawVal}"`,
+						});
+					} else {
+						result.unknownFlags.set(flagName, parsedBool);
+					}
+				} else {
+					result.unknownFlags.set(flagName, rawVal);
+				}
 			} else {
 				const flagName = arg.slice(2);
+				const registered = extensionFlags?.get(flagName);
 				const next = args[i + 1];
-				if (next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
+				if (registered?.type === "boolean") {
+					result.unknownFlags.set(flagName, true);
+				} else if (registered?.type === "string") {
+					if (next !== undefined && !next.startsWith("-")) {
+						result.unknownFlags.set(flagName, next);
+						i++;
+					} else {
+						result.unknownFlags.set(flagName, true);
+					}
+				} else if (next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
 					result.unknownFlags.set(flagName, next);
 					i++;
 				} else {
@@ -275,6 +309,34 @@ export function parseArgs(args: string[]): Args {
 	}
 
 	return result;
+}
+
+/**
+ * Second-pass reconciliation after extensions load and register their CLI flag schemas.
+ * Restores trailing positional arguments that Pass 1 greedily attached to boolean extension
+ * flags (e.g. `nycode --plan "Fix the bug"` -> `plan = true`, `messages = ["Fix the bug"]`).
+ */
+export function reconcileExtensionFlags(
+	rawArgs: string[],
+	parsed: Args,
+	extensions: ReadonlyArray<{ flags: ReadonlyMap<string, { type: "boolean" | "string" }> }>,
+): Args {
+	if (parsed.unknownFlags.size === 0) return parsed;
+	const registered = new Map<string, { type: "boolean" | "string" }>();
+	for (const ext of extensions) {
+		for (const [name, flag] of ext.flags) {
+			if (!registered.has(name)) {
+				registered.set(name, { type: flag.type });
+			}
+		}
+	}
+	if (registered.size === 0) return parsed;
+	const reparsed = parseArgs(rawArgs, registered);
+	parsed.messages = reparsed.messages;
+	parsed.fileArgs = reparsed.fileArgs;
+	parsed.unknownFlags = reparsed.unknownFlags;
+	parsed.diagnostics = reparsed.diagnostics;
+	return parsed;
 }
 
 export function printHelp(extensionFlags?: ExtensionFlag[]): void {

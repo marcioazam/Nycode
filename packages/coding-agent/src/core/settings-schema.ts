@@ -411,6 +411,17 @@ export const SettingsSchema = Type.Object(
 				description: "Model patterns for cycling, in the same format as the --models CLI flag.",
 			}),
 		),
+		pathScopedModels: Type.Optional(
+			Type.Array(
+				Type.Object({
+					path: Type.String({ description: "Directory prefix (supports ~/ expansion)." }),
+					models: Type.Array(Type.String(), { minItems: 1 }),
+				}),
+				{
+					description: "Directory-scoped enabledModels rules resolved by longest lexical cwd prefix.",
+				},
+			),
+		),
 		defaultTools: Type.Optional(
 			Type.Array(Type.String(), {
 				description:

@@ -9,7 +9,14 @@ import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@nycode/ai";
 import { setCapabilityOverrides } from "@nycode/tui";
 import chalk from "chalk";
-import { type Args, type Mode, normalizeSessionName, parseArgs, printHelp } from "./cli/args.ts";
+import {
+	type Args,
+	type Mode,
+	normalizeSessionName,
+	parseArgs,
+	printHelp,
+	reconcileExtensionFlags,
+} from "./cli/args.ts";
 import {
 	type AuthCheckResult,
 	checkProviderAuth,
@@ -880,7 +887,7 @@ export async function main(args: string[], options?: MainOptions) {
 			})),
 		];
 
-		const modelPatterns = parsed.models ?? settingsManager.getEnabledModels();
+		const modelPatterns = parsed.models ?? settingsManager.getEnabledModels(cwd);
 		const { scopedModels, diagnostics: modelScopeDiagnostics } =
 			modelPatterns && modelPatterns.length > 0
 				? await resolveModelScopeWithDiagnostics(modelPatterns, modelRuntime, {
@@ -952,6 +959,15 @@ export async function main(args: string[], options?: MainOptions) {
 	time("createAgentSessionRuntime");
 	const { services, session, modelFallbackMessage } = runtime;
 	const { settingsManager, modelRuntime, resourceLoader } = services;
+	if (parsed.unknownFlags.size > 0) {
+		const loadedExtensions = resourceLoader.getExtensions();
+		reconcileExtensionFlags(args, parsed, loadedExtensions.extensions);
+		for (const [name, val] of parsed.unknownFlags) {
+			if (typeof val === "boolean") {
+				loadedExtensions.runtime.flagValues.set(name, val);
+			}
+		}
+	}
 	setCapabilityOverrides(settingsManager.getTerminalCapabilityOverrides());
 	applyHttpProxySettings(settingsManager.getGlobalSettings().httpProxy);
 	configureHttpDispatcher(settingsManager.getHttpIdleTimeoutMs());

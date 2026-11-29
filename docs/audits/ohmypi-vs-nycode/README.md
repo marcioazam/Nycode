@@ -44,6 +44,7 @@ Medições obtidas em `/tmp/tokvenv`: no `nycode` executando `buildSystemPrompt`
 | [inventario.md](inventario.md) + `inventario/*.md` (45 grupos) | Mapeamento de 100% dos **11.788** arquivos rastreados do `omp` para equivalentes no `nycode` com nota por arquivo |
 | [censo.md](censo.md) e [censo-flags.md](censo-flags.md) | Censo exaustivo de 32 tools, 56 CLIs, 89 slash commands, 20 internal-urls, 639 settings e flags `OMP_*`/`PI_*` |
 | [matriz.md](matriz.md) | Matriz de comparação das áreas mínimas e net-novas em 9 colunas + linha de base de tokens |
+| [STATUS.md](STATUS.md) | Estado de implementação: achados já entregues por trilha (commit + evidência de teste) e o que segue pendente |
 | [backlog.md](backlog.md) | Backlog priorizado (**10 Classe A** primeiro, depois **19 Classe B** por benefício/custo) |
 | [rejeitados.md](rejeitados.md) | Todos os **32** itens Classe C (`R01..R32`) com evidência e motivo objetivo |
 | [fontes.md](fontes.md) | Obtenção, vetting `presente-de-grego`, ancestral Pi, buscas web, medições, provas em shards e `codegraph` |

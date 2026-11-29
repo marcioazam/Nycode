@@ -36,6 +36,7 @@ import {
 } from "@nycode/mcp/oauth";
 import { VERSION } from "../../../config.ts";
 import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../../core/resolve-config-value.ts";
+import { TOOL_TIMEOUTS_MS } from "../../../core/tools/timeouts.ts";
 import { sliceTail } from "../../../core/tools/truncate.ts";
 import type { McpServerEntry } from "../config.ts";
 import type { McpServerLog } from "../log.ts";
@@ -47,8 +48,26 @@ export { McpSignInCancelledError } from "@nycode/mcp/oauth";
 export { McpServerLog } from "../log.ts";
 export { McpOAuthCredentialStore, signInMcpServer } from "../oauth/oauth.ts";
 
-const DEFAULT_TIMEOUT_SECONDS = 60;
+const DEFAULT_TIMEOUT_SECONDS = Math.floor(TOOL_TIMEOUTS_MS.mcp_call.defaultMs / 1000);
 const STDERR_TAIL_CHARS = 2_000;
+
+/**
+ * True when an MCP call failed because the server session expired (`McpSessionExpiredError`,
+ * JSON-RPC `-32001`, `"Session not found"`) or the idle transport dropped (`ECONNRESET`, `EPIPE`,
+ * `UND_ERR_SOCKET`, `"Transport is closed"`) before executing the request, making a single
+ * transparent reconnect + retry safe.
+ */
+export function isRecoverableMcpSessionError(error: unknown): boolean {
+	if (error instanceof McpSessionExpiredError) return true;
+	if (error instanceof McpError) {
+		if (error.code === -32001) return true;
+		if (/\b(?:session\s+(?:not\s+found|expired|invalid|closed)|unknown\s+session)\b/i.test(error.message)) {
+			return true;
+		}
+	}
+	const msg = errorMessage(error);
+	return /\b(?:ECONNRESET|EPIPE|ECONNREFUSED|UND_ERR_SOCKET)\b|(?:transport|connection)\s+(?:is\s+)?closed/i.test(msg);
+}
 /** Delays between attempts to connect to an HTTP server that failed with a transient error. */
 const CONNECT_RETRY_DELAYS_MS = [250, 1_000];
 /**
@@ -304,10 +323,9 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 					await new Promise((resolve) => setTimeout(resolve, CONNECT_RETRY_DELAYS_MS[0]));
 					continue;
 				}
-				if (error instanceof McpSessionExpiredError && attempt === 1) {
-					// The server no longer knows the session (restart, deploy), so it did not run the request.
-					// Retry once on a new session. The old client is detached but not closed: closing would
-					// fail its other in-flight calls, which instead get the same 404 and retry the same way.
+				if (attempt === 1 && isRecoverableMcpSessionError(error)) {
+					// The server no longer knows the session (restart, deploy) or the idle transport dropped
+					// before answering, so retry once on a fresh connection.
 					if (this.client === client) this.client = undefined;
 					continue;
 				}

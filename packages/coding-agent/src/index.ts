@@ -1,6 +1,6 @@
 // Core session management
 
-export { type Args, parseArgs } from "./cli/args.ts";
+export { type Args, parseArgs, type RegisteredExtensionFlagMap, reconcileExtensionFlags } from "./cli/args.ts";
 
 // Config paths
 export {
@@ -239,6 +239,7 @@ export {
 	wrapRegisteredTool,
 	wrapRegisteredTools,
 } from "./core/extensions/index.ts";
+export { createManagedTimers, ManagedTimers } from "./core/extensions/managed-timers.ts";
 // Footer data provider (git branch + extension statuses - data not otherwise available to extensions)
 export type { ReadonlyFooterDataProvider } from "./core/footer-data-provider.ts";
 export type { RegisteredMcpServer } from "./core/mcp-servers.ts";
@@ -246,10 +247,12 @@ export { convertToLlm } from "./core/messages.ts";
 export { ModelRegistry } from "./core/model-registry.ts";
 export {
 	type ModelScopeDiagnostic,
+	type PathScopedModelsRule,
 	type ResolveCliModelResult,
 	type ResolveModelScopeResult,
 	resolveCliModel,
 	resolveModelScopeWithDiagnostics,
+	resolvePathScopedModels,
 	type ScopedModel,
 } from "./core/model-resolver.ts";
 export {
@@ -417,6 +420,12 @@ export {
 	withFileMutationQueue,
 } from "./core/tools/index.ts";
 export { formatReadLineRange } from "./core/tools/render-utils.ts";
+export {
+	resolveToolTimeoutMs,
+	TOOL_TIMEOUTS_MS,
+	type ToolTimeoutBounds,
+	type ToolTimeoutKind,
+} from "./core/tools/timeouts.ts";
 export {
 	hasTrustRequiringProjectResources,
 	type ProjectTrustDecision,

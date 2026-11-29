@@ -10,6 +10,7 @@ import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { reserveWithSessionLimit } from "./compaction/session-limit.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
+import { resolvePathScopedModels } from "./model-resolver.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import {
 	isBypassEnvUnrecognised,
@@ -1395,8 +1396,10 @@ export class SettingsManager {
 		this.save();
 	}
 
-	getEnabledModels(): string[] | undefined {
-		return this.settings.enabledModels;
+	getEnabledModels(cwd?: string): string[] | undefined {
+		const effectiveCwd =
+			cwd ?? (this.settingsPaths.project ? dirname(dirname(this.settingsPaths.project)) : process.cwd());
+		return resolvePathScopedModels(effectiveCwd, this.settings.pathScopedModels, this.settings.enabledModels);
 	}
 
 	/** The resolved `defaultTools` selection, or undefined when no settings layer sets it. */
