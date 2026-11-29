@@ -4,6 +4,7 @@
  * Comandos de extensão rodam na hora, mesmo durante o streaming (agent-session.js prompt()).
  */
 
+import type { TextContent } from "@nycode/ai";
 import { Container, Markdown, matchesKey, Text } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import { BorderedLoader } from "../../modes/interactive/components/bordered-loader.ts";
@@ -69,38 +70,49 @@ export default function (nycode: ExtensionAPI): void {
 			if (!ctx.modelRegistry.hasConfiguredAuth(model))
 				return ctx.ui.notify(`Sem autenticação para ${model.provider}/${model.id}`, "warning");
 			try {
+				const completeSideQuestion = ctx.completeSideQuestion;
+				// Fallback path when completeSideQuestion is unavailable (e.g. unit test mocks):
 				// ctx.sessionManager é tipado como ReadonlySessionManager, que não declara buildSessionContext();
 				// em runtime é a própria SessionManager (session-manager.d.ts:329).
-				const sm = ctx.sessionManager as unknown as { buildSessionContext(): { messages: Msg[] } };
-				const parts = transcript(sm.buildSessionContext().messages);
+				const parts = completeSideQuestion
+					? undefined
+					: transcript(
+							(
+								ctx.sessionManager as unknown as { buildSessionContext(): { messages: Msg[] } }
+							).buildSessionContext().messages,
+						);
 				const answer = await ctx.ui.custom<string | undefined>((tui, theme, _kb, done) => {
 					const loader = new BorderedLoader(tui, theme, `/btw com ${model.id}… (Esc cancela)`);
 					loader.onAbort = () => done(undefined);
-					ctx.modelRegistry
-						.complete(
-							model,
-							{
-								systemPrompt: SYSTEM,
-								messages: [
-									{
-										role: "user",
-										content: [{ type: "text", text: buildPrompt(parts, question) }],
-										timestamp: Date.now(),
-									},
-								],
-							},
-							{ signal: loader.signal, cacheRetention: "none" },
-						)
+					const request = completeSideQuestion
+						? completeSideQuestion(question, { signal: loader.signal })
+						: ctx.modelRegistry.complete(
+								model,
+								{
+									systemPrompt: SYSTEM,
+									messages: [
+										{
+											role: "user",
+											content: [{ type: "text", text: buildPrompt(parts ?? [], question) }],
+											timestamp: Date.now(),
+										},
+									],
+								},
+								{ signal: loader.signal, cacheRetention: "none" },
+							);
+					request
 						.then((r) => {
 							if (loader.signal.aborted) return;
-							if (r.usage) nycode.appendUsage?.("btw", model.provider, model.id, r.usage);
+							if (!completeSideQuestion && r.usage)
+								nycode.appendUsage?.("btw", model.provider, model.id, r.usage);
 							if (r.stopReason === "error") throw new Error(r.errorMessage ?? "erro do modelo");
-							done(
-								r.content
-									.map((c) => (c.type === "text" ? c.text : ""))
-									.join("\n")
-									.trim() || "(sem resposta)",
-							);
+							// Ignore accidental toolCall or thinking blocks; surface only assistant text.
+							const text = r.content
+								.filter((c): c is TextContent => c.type === "text")
+								.map((c) => c.text)
+								.join("\n")
+								.trim();
+							done(text || "(sem resposta)");
 						})
 						.catch((e) => {
 							if (loader.signal.aborted) return;

@@ -1,9 +1,11 @@
-import { mkdir as fsMkdir, writeFile as fsWriteFile } from "fs/promises";
+import { mkdir as fsMkdir, stat as fsStat } from "fs/promises";
 import { dirname } from "path";
 import { type Static, Type } from "typebox";
+import { atomicWriteFile } from "../../utils/atomic-write.ts";
 import { assertSafeLocalFilePath } from "../../utils/safe-file-io.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { withFileMutationQueue } from "./file-mutation-queue.ts";
+import type { FileReadState, ReadBeforeEditMode } from "./file-read-state.ts";
 import { resolveToCwd } from "./path-utils.ts";
 import { writeRenderers } from "./renderers/write.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -32,13 +34,17 @@ export interface WriteOperations {
 }
 
 const defaultWriteOperations: WriteOperations = {
-	writeFile: (path, content) => fsWriteFile(path, content, "utf-8"),
+	writeFile: (path, content) => atomicWriteFile(path, content),
 	mkdir: (dir) => fsMkdir(dir, { recursive: true }).then(() => {}),
 };
 
 export interface WriteToolOptions {
 	/** Custom operations for file writing. Default: local filesystem */
 	operations?: WriteOperations;
+	/** Optional per-session read tracker for staleness checks and recording writes. */
+	fileReadState?: FileReadState;
+	/** Validation mode when overwriting an existing file with fileReadState attached. Default: "mtime-only". */
+	readBeforeEditMode?: ReadBeforeEditMode | (() => ReadBeforeEditMode);
 }
 
 export function createWriteToolDefinition(
@@ -46,6 +52,8 @@ export function createWriteToolDefinition(
 	options?: WriteToolOptions,
 ): ToolDefinition<typeof writeSchema, undefined> {
 	const useLocalGuards = options?.operations === undefined;
+	const fileReadState = options?.fileReadState;
+	const readBeforeEditMode = options?.readBeforeEditMode;
 	const ops = options?.operations ?? defaultWriteOperations;
 	return {
 		name: "write",
@@ -76,6 +84,27 @@ export function createWriteToolDefinition(
 
 				throwIfAborted();
 				if (useLocalGuards) assertSafeLocalFilePath(absolutePath, "write");
+
+				if (fileReadState && useLocalGuards) {
+					let existingStat: { mtimeMs: number } | undefined;
+					try {
+						existingStat = await fsStat(absolutePath);
+					} catch {
+						existingStat = undefined;
+					}
+					if (existingStat) {
+						const mode: ReadBeforeEditMode =
+							typeof readBeforeEditMode === "function"
+								? readBeforeEditMode()
+								: (readBeforeEditMode ?? "mtime-only");
+						const validation = fileReadState.validateBeforeEdit(absolutePath, existingStat.mtimeMs, mode);
+						if (!validation.ok) {
+							throw new Error(validation.message);
+						}
+					}
+					throwIfAborted();
+				}
+
 				// Create parent directories if needed.
 				await ops.mkdir(dir);
 				throwIfAborted();
@@ -83,6 +112,11 @@ export function createWriteToolDefinition(
 				// Write the file contents.
 				await ops.writeFile(absolutePath, content);
 				throwIfAborted();
+
+				if (fileReadState && useLocalGuards) {
+					const updatedStat = await fsStat(absolutePath);
+					fileReadState.recordWrite(absolutePath, updatedStat.mtimeMs);
+				}
 
 				return {
 					content: [{ type: "text", text: `Successfully wrote to ${path}` }],

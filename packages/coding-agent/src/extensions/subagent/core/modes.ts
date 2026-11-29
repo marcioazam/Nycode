@@ -33,7 +33,7 @@ import {
 	unresolvedToolsError,
 	withMemoryTools,
 } from "./child.ts";
-import { MAX_PARALLEL_TASKS, mapWithConcurrencyLimit } from "./concurrency.ts";
+import { MAX_PARALLEL_TASKS, mapWithConcurrencyAndPrefixStagger, resolvePrefixStaggerMs } from "./concurrency.ts";
 import type {
 	ChainStepParam,
 	MakeDetails,
@@ -465,37 +465,53 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 		}
 	};
 
-	const results = await mapWithConcurrencyLimit(tasks, parallelConcurrency(), async (t, index) => {
-		const result = await runSingleAgent({
-			defaultCwd,
-			agents,
-			agentName: t.agent,
-			task: t.task,
-			cwd: t.cwd,
-			signal,
-			onPhase: mode.onPhase,
-			// Same context single and chain mode pass: without these, an agent's skills
-			// preload and its model tier alias silently do nothing in parallel mode only.
-			skillRoots: mode.skillRoots,
-			availableModels: mode.availableModels,
-			projectApproved: mode.projectApproved,
-			request: t,
-			onUsage: mode.onUsage,
-			// Per-task update callback
-			onUpdate: (partial) => {
-				const live = partial.details?.results[0];
-				if (live) {
-					// The streamed result already carries the running sentinel (exitCode -1, run.ts emitUpdate).
-					allResults[index] = live;
-					emitParallelUpdate();
-				}
-			},
-			makeDetails: makeDetails("parallel"),
-		});
-		allResults[index] = result;
-		emitParallelUpdate();
-		return result;
-	});
+	const getGroupKey = (t: TaskItemParam): string => {
+		const agentDef = agents.find((a) => a.name === t.agent);
+		const model = t.model ?? agentDef?.model ?? resolveModelAlias(agentDef?.modelAlias, mode.availableModels) ?? "";
+		const effort = t.effort ?? agentDef?.effort ?? "";
+		const taskCwd = t.cwd ?? defaultCwd;
+		return `${t.agent}:${model}:${effort}:${taskCwd}`;
+	};
+
+	const results = await mapWithConcurrencyAndPrefixStagger(
+		tasks,
+		parallelConcurrency(),
+		getGroupKey,
+		resolvePrefixStaggerMs(),
+		async (t, index, { onFirstResponse }) => {
+			const result = await runSingleAgent({
+				defaultCwd,
+				agents,
+				agentName: t.agent,
+				task: t.task,
+				cwd: t.cwd,
+				signal,
+				onFirstResponse,
+				onPhase: mode.onPhase,
+				// Same context single and chain mode pass: without these, an agent's skills
+				// preload and its model tier alias silently do nothing in parallel mode only.
+				skillRoots: mode.skillRoots,
+				availableModels: mode.availableModels,
+				projectApproved: mode.projectApproved,
+				request: t,
+				onUsage: mode.onUsage,
+				// Per-task update callback
+				onUpdate: (partial) => {
+					const live = partial.details?.results[0];
+					if (live) {
+						// The streamed result already carries the running sentinel (exitCode -1, run.ts emitUpdate).
+						allResults[index] = live;
+						emitParallelUpdate();
+					}
+				},
+				makeDetails: makeDetails("parallel"),
+			});
+			allResults[index] = result;
+			emitParallelUpdate();
+			return result;
+		},
+		signal,
+	);
 
 	const successCount = results.filter((r) => r.exitCode === 0).length;
 	const summaries = results.map((r) => {

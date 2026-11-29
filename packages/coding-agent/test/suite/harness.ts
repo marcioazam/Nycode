@@ -122,6 +122,10 @@ export interface HarnessOptions {
 	modelsJson?: Record<string, unknown>;
 	/** Session to continue, for example to test a resume. Default: a new in-memory session. */
 	sessionManager?: SessionManager;
+	/** Optional fallback model pattern for automatic overload/refusal fallback. */
+	fallbackModel?: string;
+	/** Optional dynamic-section exclusion mode for prompt caching. */
+	excludeDynamicSystemPromptSections?: boolean;
 }
 
 export interface Harness {
@@ -244,6 +248,8 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 		allowedToolNames: options.allowedToolNames,
 		excludedToolNames: options.excludedToolNames,
 		extensionRunnerRef,
+		fallbackModel: options.fallbackModel,
+		excludeDynamicSystemPromptSections: options.excludeDynamicSystemPromptSections,
 	});
 
 	const events: AgentSessionEvent[] = [];

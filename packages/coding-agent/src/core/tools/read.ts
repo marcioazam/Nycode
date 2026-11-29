@@ -1,21 +1,43 @@
 import type { ImageContent, ModelImageResizeOptions, TextContent } from "@nycode/ai";
 import { constants } from "fs";
-import { access as fsAccess, open as fsOpen, readFile as fsReadFile } from "fs/promises";
+import { access as fsAccess, open as fsOpen, readFile as fsReadFile, stat as fsStat } from "fs/promises";
 import { type Static, Type } from "typebox";
 import { TextDecoder } from "util";
 import { processImage } from "../../utils/image-process.ts";
-import { detectSupportedImageMimeTypeFromFile } from "../../utils/mime.ts";
+import { detectSupportedImageMimeTypeFromFile, sniffBufferKind, sniffFileKind } from "../../utils/mime.ts";
 import { assertSafeLocalFilePath, isFifoPath, readFileWithFifoGuard } from "../../utils/safe-file-io.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import type { FileReadState } from "./file-read-state.ts";
 import { resolveReadPathAsync } from "./path-utils.ts";
+import { readPdfFile } from "./read-pdf.ts";
 import { readRenderers } from "./renderers/read.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
-import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize, type TruncationResult, truncateHead } from "./truncate.ts";
+import {
+	DEFAULT_MAX_BYTES,
+	DEFAULT_MAX_LINES,
+	formatSize,
+	type TruncationOptions,
+	type TruncationResult,
+	truncateHead,
+} from "./truncate.ts";
+
+const LARGE_FILE_PREFLIGHT_BYTES = 10 * 1024 * 1024; // 10 MiB
+const ALLOW_LARGE_MAX_BYTES = 400 * 1024; // 400 KiB
+const ALLOW_LARGE_MAX_LINES = 10_000;
 
 const readSchema = Type.Object({
 	path: Type.String({ description: "Path to the file to read (relative or absolute)" }),
 	offset: Type.Optional(Type.Number({ description: "Line number to start reading from (1-indexed)" })),
 	limit: Type.Optional(Type.Number({ description: "Maximum number of lines to read" })),
+	pages: Type.Optional(
+		Type.String({ description: 'Page range for PDF files (e.g. "1-5", "3", "10-20"; max 20 pages per call)' }),
+	),
+	allow_large: Type.Optional(
+		Type.Boolean({
+			description:
+				"Allow reading text slices from files larger than 10 MiB when explicit offset and limit are provided, or raise truncation limits when context space allows",
+		}),
+	),
 });
 
 export const readToolSystemPromptContribution = {
@@ -101,6 +123,58 @@ export interface ReadToolOptions {
 	operations?: ReadOperations;
 	/** Timeout in milliseconds when reading a POSIX named pipe (FIFO). Default: 20000. */
 	fifoTimeoutMs?: number;
+	/** Optional per-session read tracker shared with edit/write tools. */
+	fileReadState?: FileReadState;
+}
+
+/**
+ * Prefix each line of `text` with its 1-indexed right-aligned line number and a tab separator.
+ * Returns `""` for empty input so empty files do not gain a synthetic line.
+ */
+export function formatNumberedLines(text: string, startLine: number): string {
+	if (text === "") return "";
+	const lines = text.split("\n");
+	const width = String(startLine + lines.length - 1).length;
+	return lines.map((line, i) => `${String(startLine + i).padStart(width, " ")}\t${line}`).join("\n");
+}
+
+function shellQuote(value: string): string {
+	return `'${value.replace(/'/g, "'\\''")}'`;
+}
+
+function decodeTextBuffer(buffer: Buffer, encoding: "utf8" | "utf16le" | "utf16be"): string {
+	if (encoding === "utf16le") {
+		const payload = buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe ? buffer.subarray(2) : buffer;
+		return payload.toString("utf16le");
+	}
+	if (encoding === "utf16be") {
+		const payload = buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff ? buffer.subarray(2) : buffer;
+		const usableLength = payload.length - (payload.length % 2);
+		const copy = Buffer.from(payload.subarray(0, usableLength));
+		copy.swap16();
+		return copy.toString("utf16le");
+	}
+	return buffer.toString("utf-8");
+}
+
+function resolveReadLimits(
+	allowLarge: boolean | undefined,
+	ctx: ExtensionContext | undefined,
+): { maxLines: number; maxBytes: number } {
+	if (!allowLarge) {
+		return { maxLines: DEFAULT_MAX_LINES, maxBytes: DEFAULT_MAX_BYTES };
+	}
+	const usage = ctx?.getContextUsage?.();
+	if (usage && usage.contextWindow > 0) {
+		const usedTokens = usage.tokens ?? 0;
+		const remainingTokens = Math.max(0, usage.contextWindow - usedTokens);
+		const dynamicBytes = Math.min(Math.floor(remainingTokens * 0.4 * 4), ALLOW_LARGE_MAX_BYTES);
+		return {
+			maxLines: ALLOW_LARGE_MAX_LINES,
+			maxBytes: Math.max(DEFAULT_MAX_BYTES, dynamicBytes),
+		};
+	}
+	return { maxLines: ALLOW_LARGE_MAX_LINES, maxBytes: ALLOW_LARGE_MAX_BYTES };
 }
 
 /** The image block and its note, or the text for text files and images that could not be processed. */
@@ -129,13 +203,29 @@ function isStreamableRange(offset: number | undefined, limit: number | undefined
 	);
 }
 
-/** Select lines from a whole file in memory: for operations without createReadStream and unusual ranges. */
-function selectLinesFromBuffer(buffer: Buffer, startLine: number, limit: number | undefined): SelectedLines {
-	const allLines = buffer.toString("utf-8").split("\n");
+/** Select lines from decoded text in memory. */
+function selectLinesFromText(
+	text: string,
+	startLine: number,
+	limit: number | undefined,
+	truncationOptions?: TruncationOptions,
+): SelectedLines {
+	const allLines = text.split("\n");
 	const endLine = limit === undefined ? undefined : Math.min(startLine + limit, allLines.length);
-	const truncation = truncateHead(allLines.slice(startLine, endLine).join("\n"));
+	const truncation = truncateHead(allLines.slice(startLine, endLine).join("\n"), truncationOptions);
 	const firstLineBytes = truncation.firstLineExceedsLimit ? Buffer.byteLength(allLines[startLine], "utf-8") : 0;
 	return { totalFileLines: allLines.length, truncation, firstLineBytes };
+}
+
+/** Select lines from a whole file in memory: for operations without createReadStream and unusual ranges. */
+function selectLinesFromBuffer(
+	buffer: Buffer,
+	startLine: number,
+	limit: number | undefined,
+	encoding: "utf8" | "utf16le" | "utf16be",
+	truncationOptions?: TruncationOptions,
+): SelectedLines {
+	return selectLinesFromText(decodeTextBuffer(buffer, encoding), startLine, limit, truncationOptions);
 }
 
 /**
@@ -147,6 +237,8 @@ async function selectLinesFromStream(
 	startLine: number,
 	limit: number | undefined,
 	signal: AbortSignal | undefined,
+	limits: { maxLines: number; maxBytes: number },
+	sniffFirstChunk: { path: string } | undefined,
 ): Promise<SelectedLines> {
 	const endLine = limit === undefined ? Number.POSITIVE_INFINITY : startLine + limit;
 	// Non-fatal UTF-8 that keeps a byte order mark decodes like Buffer.toString("utf-8").
@@ -170,7 +262,7 @@ async function selectLinesFromStream(
 		const piece = text.slice(start, end);
 		// A line over the byte cap is never shown, and a first line over it is only measured: never store
 		// all of a 1 GB line.
-		if (lineBytes <= DEFAULT_MAX_BYTES) pieces.push(piece);
+		if (lineBytes <= limits.maxBytes) pieces.push(piece);
 		lineBytes += Buffer.byteLength(piece, "utf-8");
 	};
 	const finishLine = () => {
@@ -178,7 +270,7 @@ async function selectLinesFromStream(
 			if (selectedLines === 0) firstLineBytes = lineBytes;
 			// Storing continues one line past the caps: truncateHead ignores a trailing empty line, so the
 			// line after the cap must be there for it to decide truncation as for the full text.
-			if (storedLines.length > DEFAULT_MAX_LINES || storedBytes > DEFAULT_MAX_BYTES) storedPastCaps = true;
+			if (storedLines.length > limits.maxLines || storedBytes > limits.maxBytes) storedPastCaps = true;
 			const text = pieces.join("");
 			storedBytes += Buffer.byteLength(text, "utf-8") + (storedLines.length > 0 ? 1 : 0);
 			storedLines.push(text);
@@ -213,15 +305,30 @@ async function selectLinesFromStream(
 		if (selectionStart !== -1) selectedBytes += Buffer.byteLength(text.slice(selectionStart), "utf-8");
 	};
 
+	let sniffedFirst = !sniffFirstChunk;
 	for await (const chunk of chunks) {
 		// Leaving the loop closes the stream.
 		if (signal?.aborted) throw new Error("Operation aborted");
+		if (!sniffedFirst && chunk.length > 0) {
+			sniffedFirst = true;
+			if (chunk.length >= 4 || chunk.includes(0)) {
+				const kind = sniffBufferKind(chunk.subarray(0, 8192));
+				if (kind.kind === "binary") {
+					throw new Error(
+						`Cannot read binary file "${sniffFirstChunk!.path}" (${kind.reason}). Use a dedicated tool or bash to inspect it.`,
+					);
+				}
+				if (kind.kind === "pdf") {
+					throw new Error(`Cannot read PDF file "${sniffFirstChunk!.path}" through streaming operations.`);
+				}
+			}
+		}
 		select(decoder.decode(chunk, { stream: true }));
 	}
 	select(decoder.decode());
 	if (line >= startLine && line < endLine) finishLine();
 	const truncation: TruncationResult = {
-		...truncateHead(storedLines.join("\n")),
+		...truncateHead(storedLines.join("\n"), limits),
 		// truncateHead's counts for the joined selected lines, which drop a trailing empty line.
 		totalLines: selectedBytes === 0 ? 0 : selectedLines - (lastLineEmpty ? 1 : 0),
 		totalBytes: selectedBytes,
@@ -237,11 +344,12 @@ export function createReadToolDefinition(
 	const fallbackResizeOptions = options?.resizeOptions;
 	const useLocalGuards = options?.operations === undefined;
 	const fifoTimeoutMs = options?.fifoTimeoutMs;
+	const fileReadState = options?.fileReadState;
 	const ops = options?.operations ?? defaultReadOperations;
 	return {
 		name: "read",
 		label: "read",
-		description: `Read the contents of a file. Supports text files and images (jpg, png, gif, webp, bmp). Images are sent as attachments. For text files, output is truncated to ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). Use offset/limit for large files. When you need the full file, continue with offset until complete.`,
+		description: `Read the contents of a file. Supports text files (returned with 1-indexed line numbers for reference; line numbers are not part of the file), images (jpg, png, gif, webp, bmp), and PDF files (use pages e.g. "1-5", max 20 pages per call). For text files, output is truncated to ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). Use offset/limit for large files, or allow_large: true when more context is needed.`,
 		promptSnippet: readToolSystemPromptContribution.snippet,
 		promptGuidelines: [...readToolSystemPromptContribution.guidelines],
 		parameters: readSchema,
@@ -249,127 +357,232 @@ export function createReadToolDefinition(
 		constrainedSampling: { type: "json_schema", strict: "prefer" },
 		async execute(
 			_toolCallId,
-			{ path, offset, limit }: { path: string; offset?: number; limit?: number },
+			{ path, offset, limit, pages, allow_large }: ReadToolInput,
 			signal?: AbortSignal,
 			_onUpdate?,
 			ctx?: ExtensionContext,
 		) {
-			return new Promise<{ content: (TextContent | ImageContent)[]; details: ReadToolDetails | undefined }>(
-				(resolve, reject) => {
-					if (signal?.aborted) {
-						reject(new Error("Operation aborted"));
-						return;
-					}
-					let aborted = false;
-					const onAbort = () => {
-						aborted = true;
-						reject(new Error("Operation aborted"));
-					};
-					signal?.addEventListener("abort", onAbort, { once: true });
+			return new Promise<{
+				content: (TextContent | ImageContent)[];
+				details: ReadToolDetails | undefined;
+				structuredContent: ReadToolOutput;
+			}>((resolve, reject) => {
+				if (signal?.aborted) {
+					reject(new Error("Operation aborted"));
+					return;
+				}
+				let aborted = false;
+				const onAbort = () => {
+					aborted = true;
+					reject(new Error("Operation aborted"));
+				};
+				signal?.addEventListener("abort", onAbort, { once: true });
 
-					(async () => {
-						try {
-							const absolutePath = await resolveReadPathAsync(path, ctx?.cwd || cwd);
+				(async () => {
+					try {
+						const absolutePath = await resolveReadPathAsync(path, ctx?.cwd || cwd);
+						if (aborted) return;
+						let isFifo = false;
+						if (useLocalGuards) {
+							assertSafeLocalFilePath(absolutePath, "read");
+							isFifo = await isFifoPath(absolutePath);
 							if (aborted) return;
-							let isFifo = false;
-							if (useLocalGuards) {
-								assertSafeLocalFilePath(absolutePath, "read");
-								isFifo = await isFifoPath(absolutePath);
-								if (aborted) return;
-							}
-							// Check if file exists and is readable.
-							await ops.access(absolutePath);
-							if (aborted) return;
-							const mimeType =
-								!isFifo && ops.detectImageMimeType ? await ops.detectImageMimeType(absolutePath) : undefined;
-							let content: (TextContent | ImageContent)[];
-							let details: ReadToolDetails | undefined;
-							if (mimeType) {
-								// Read image as binary.
-								const buffer = await ops.readFile(absolutePath);
-								const processed = await processImage(buffer, mimeType, {
-									autoResizeImages,
-									resizeOptions: ctx?.model?.inputLimits?.images?.resize ?? fallbackResizeOptions,
-								});
-								if (!processed.ok) {
-									const textNote = `Read image file [${mimeType}]\n${processed.message}`;
-									content = [{ type: "text", text: textNote }];
-								} else {
-									let textNote = `Read image file [${processed.mimeType}]`;
-									if (processed.hints.length > 0) textNote += `\n${processed.hints.join("\n")}`;
-									content = [
-										{ type: "text", text: textNote },
-										{ type: "image", data: processed.data, mimeType: processed.mimeType },
-									];
-									if (ctx?.model && !ctx.model.input.includes("image")) {
-										details = { imageUnsupportedByModel: ctx.model.id };
-									}
-								}
-							} else {
-								// Read text content. Convert offset from 1-indexed input to 0-indexed line access.
-								const startLine = offset ? Math.max(0, offset - 1) : 0;
-								const startLineDisplay = startLine + 1;
-								const { totalFileLines, truncation, firstLineBytes } = isFifo
-									? selectLinesFromBuffer(
-											await readFileWithFifoGuard(absolutePath, { signal, fifoTimeoutMs }),
-											startLine,
-											limit,
-										)
-									: ops.createReadStream && isStreamableRange(offset, limit)
-										? await selectLinesFromStream(
-												ops.createReadStream(absolutePath, { signal }),
-												startLine,
-												limit,
-												signal,
-											)
-										: selectLinesFromBuffer(await ops.readFile(absolutePath), startLine, limit);
-								if (aborted) return;
-								// Check if offset is out of bounds.
-								if (startLine >= totalFileLines) {
-									throw new Error(`Offset ${offset} is beyond end of file (${totalFileLines} lines total)`);
-								}
-								// A user-specified limit is honored before truncation.
-								const userLimitedLines =
-									limit === undefined ? undefined : Math.min(startLine + limit, totalFileLines) - startLine;
-								let outputText: string;
-								if (truncation.firstLineExceedsLimit) {
-									// First line alone exceeds the byte limit. Point the model at a bash fallback.
-									const firstLineSize = formatSize(firstLineBytes);
-									outputText = `[Line ${startLineDisplay} is ${firstLineSize}, exceeds ${formatSize(DEFAULT_MAX_BYTES)} limit. Use bash: sed -n '${startLineDisplay}p' ${path} | head -c ${DEFAULT_MAX_BYTES}]`;
-									details = { truncation };
-								} else if (truncation.truncated) {
-									// Truncation occurred. Build an actionable continuation notice.
-									const endLineDisplay = startLineDisplay + truncation.outputLines - 1;
-									const nextOffset = endLineDisplay + 1;
-									outputText = truncation.content;
-									if (truncation.truncatedBy === "lines") {
-										outputText += `\n\n[Showing lines ${startLineDisplay}-${endLineDisplay} of ${totalFileLines}. Use offset=${nextOffset} to continue.]`;
-									} else {
-										outputText += `\n\n[Showing lines ${startLineDisplay}-${endLineDisplay} of ${totalFileLines} (${formatSize(DEFAULT_MAX_BYTES)} limit). Use offset=${nextOffset} to continue.]`;
-									}
-									details = { truncation };
-								} else if (userLimitedLines !== undefined && startLine + userLimitedLines < totalFileLines) {
-									// User-specified limit stopped early, but the file still has more content.
-									const remaining = totalFileLines - (startLine + userLimitedLines);
-									const nextOffset = startLine + userLimitedLines + 1;
-									outputText = `${truncation.content}\n\n[${remaining} more lines in file. Use offset=${nextOffset} to continue.]`;
-								} else {
-									// No truncation and no remaining user-limited content.
-									outputText = truncation.content;
-								}
-								content = [{ type: "text", text: outputText }];
-							}
-
-							if (aborted) return;
-							signal?.removeEventListener("abort", onAbort);
-							resolve({ content, details });
-						} catch (error: any) {
-							signal?.removeEventListener("abort", onAbort);
-							if (!aborted) reject(error);
 						}
-					})();
-				},
-			).then((result) => ({ ...result, structuredContent: toReadOutput(result.content) }));
+						// Check if file exists and is readable.
+						await ops.access(absolutePath);
+						if (aborted) return;
+
+						let localStat: { size: number; mtimeMs: number } | undefined;
+						let detectedImageMime: string | null | undefined;
+						let detectedPdf = false;
+						let detectedTextEncoding: "utf8" | "utf16le" | "utf16be" = "utf8";
+
+						if (useLocalGuards && !isFifo) {
+							const sniffed = await sniffFileKind(absolutePath);
+							if (aborted) return;
+							const st = await fsStat(absolutePath);
+							localStat = { size: st.size, mtimeMs: st.mtimeMs };
+							switch (sniffed.kind) {
+								case "image":
+									detectedImageMime = sniffed.mime;
+									break;
+								case "pdf":
+									detectedPdf = true;
+									break;
+								case "binary":
+									throw new Error(
+										`Cannot read binary file "${path}" (${sniffed.reason}, ${formatSize(st.size)}). Use a dedicated tool or bash (e.g. file, xxd, strings, sqlite3) to inspect it.`,
+									);
+								case "text":
+									detectedTextEncoding = sniffed.encoding;
+									break;
+							}
+						} else if (!isFifo && ops.detectImageMimeType) {
+							detectedImageMime = await ops.detectImageMimeType(absolutePath);
+						}
+
+						let content: (TextContent | ImageContent)[];
+						let details: ReadToolDetails | undefined;
+						let structuredContent: ReadToolOutput;
+
+						if (detectedImageMime) {
+							// Read image as binary.
+							const buffer = await ops.readFile(absolutePath);
+							const processed = await processImage(buffer, detectedImageMime, {
+								autoResizeImages,
+								resizeOptions: ctx?.model?.inputLimits?.images?.resize ?? fallbackResizeOptions,
+							});
+							if (!processed.ok) {
+								const textNote = `Read image file [${detectedImageMime}]\n${processed.message}`;
+								content = [{ type: "text", text: textNote }];
+							} else {
+								let textNote = `Read image file [${processed.mimeType}]`;
+								if (processed.hints.length > 0) textNote += `\n${processed.hints.join("\n")}`;
+								content = [
+									{ type: "text", text: textNote },
+									{ type: "image", data: processed.data, mimeType: processed.mimeType },
+								];
+								if (ctx?.model && !ctx.model.input.includes("image")) {
+									details = { imageUnsupportedByModel: ctx.model.id };
+								}
+							}
+							structuredContent = toReadOutput(content);
+						} else if (detectedPdf) {
+							const pdfResult = await readPdfFile(absolutePath, path, {
+								pages,
+								signal,
+								autoResizeImages,
+								resizeOptions: ctx?.model?.inputLimits?.images?.resize ?? fallbackResizeOptions,
+								modelSupportsImages: ctx?.model ? ctx.model.input.includes("image") : true,
+							});
+							content = pdfResult.content;
+							structuredContent = pdfResult.structuredText;
+						} else {
+							// 10 MiB large-file preflight for local text files when no explicit slice or allow_large is set.
+							if (
+								localStat &&
+								localStat.size > LARGE_FILE_PREFLIGHT_BYTES &&
+								!allow_large &&
+								(offset === undefined || limit === undefined)
+							) {
+								throw new Error(
+									`File "${path}" is ${formatSize(localStat.size)} (exceeds ${formatSize(LARGE_FILE_PREFLIGHT_BYTES)} limit). Use grep to search it, or call read with explicit offset, limit, and allow_large: true.`,
+								);
+							}
+
+							const limits = resolveReadLimits(allow_large, ctx);
+							// Read text content. Convert offset from 1-indexed input to 0-indexed line access.
+							const startLine = offset ? Math.max(0, offset - 1) : 0;
+							const startLineDisplay = startLine + 1;
+							let selected: SelectedLines;
+
+							if (isFifo) {
+								const buffer = await readFileWithFifoGuard(absolutePath, { signal, fifoTimeoutMs });
+								const fifoKind = sniffBufferKind(buffer.subarray(0, 8192));
+								if (fifoKind.kind === "binary") {
+									throw new Error(
+										`Cannot read binary data from "${path}" (${fifoKind.reason}). Use a dedicated tool or bash to inspect it.`,
+									);
+								}
+								const fifoEncoding = fifoKind.kind === "text" ? fifoKind.encoding : "utf8";
+								selected = selectLinesFromBuffer(buffer, startLine, limit, fifoEncoding, limits);
+							} else if (
+								detectedTextEncoding === "utf8" &&
+								ops.createReadStream &&
+								isStreamableRange(offset, limit)
+							) {
+								selected = await selectLinesFromStream(
+									ops.createReadStream(absolutePath, { signal }),
+									startLine,
+									limit,
+									signal,
+									limits,
+									useLocalGuards ? undefined : { path },
+								);
+							} else {
+								const buffer = await ops.readFile(absolutePath);
+								let bufferEncoding = detectedTextEncoding;
+								if (!useLocalGuards) {
+									const bufKind = sniffBufferKind(buffer.subarray(0, 8192));
+									if (bufKind.kind === "binary") {
+										throw new Error(
+											`Cannot read binary file "${path}" (${bufKind.reason}). Use a dedicated tool or bash to inspect it.`,
+										);
+									}
+									if (bufKind.kind === "text") {
+										bufferEncoding = bufKind.encoding;
+									}
+								}
+								selected = selectLinesFromBuffer(buffer, startLine, limit, bufferEncoding, limits);
+							}
+
+							if (aborted) return;
+							const { totalFileLines, truncation, firstLineBytes } = selected;
+							// Check if offset is out of bounds.
+							if (startLine >= totalFileLines) {
+								throw new Error(`Offset ${offset} is beyond end of file (${totalFileLines} lines total)`);
+							}
+							// A user-specified limit is honored before truncation.
+							const userLimitedLines =
+								limit === undefined ? undefined : Math.min(startLine + limit, totalFileLines) - startLine;
+							const useLineNumbers = process.env.NYCODE_READ_LINE_NUMBERS !== "0";
+							const numberedBody = useLineNumbers
+								? formatNumberedLines(truncation.content, startLineDisplay)
+								: truncation.content;
+							let displayOutputText: string;
+							let rawOutputText: string;
+							if (truncation.firstLineExceedsLimit) {
+								// First line alone exceeds the byte limit. Point the model at a bash fallback.
+								const firstLineSize = formatSize(firstLineBytes);
+								const notice = `[Line ${startLineDisplay} is ${firstLineSize}, exceeds ${formatSize(limits.maxBytes)} limit. Use bash: sed -n '${startLineDisplay}p' ${shellQuote(path)} | head -c ${limits.maxBytes}]`;
+								displayOutputText = notice;
+								rawOutputText = notice;
+								details = { truncation };
+							} else if (truncation.truncated) {
+								// Truncation occurred. Build an actionable continuation notice.
+								const endLineDisplay = startLineDisplay + truncation.outputLines - 1;
+								const nextOffset = endLineDisplay + 1;
+								const notice =
+									truncation.truncatedBy === "lines"
+										? `\n\n[Showing lines ${startLineDisplay}-${endLineDisplay} of ${totalFileLines}. Use offset=${nextOffset} to continue.]`
+										: `\n\n[Showing lines ${startLineDisplay}-${endLineDisplay} of ${totalFileLines} (${formatSize(limits.maxBytes)} limit). Use offset=${nextOffset} to continue.]`;
+								displayOutputText = numberedBody + notice;
+								rawOutputText = truncation.content + notice;
+								details = { truncation };
+							} else if (userLimitedLines !== undefined && startLine + userLimitedLines < totalFileLines) {
+								// User-specified limit stopped early, but the file still has more content.
+								const remaining = totalFileLines - (startLine + userLimitedLines);
+								const nextOffset = startLine + userLimitedLines + 1;
+								const notice = `\n\n[${remaining} more lines in file. Use offset=${nextOffset} to continue.]`;
+								displayOutputText = numberedBody + notice;
+								rawOutputText = truncation.content + notice;
+							} else {
+								// No truncation and no remaining user-limited content.
+								displayOutputText = numberedBody;
+								rawOutputText = truncation.content;
+							}
+
+							if (fileReadState && localStat) {
+								const isFullRead =
+									startLine === 0 &&
+									!truncation.truncated &&
+									(userLimitedLines === undefined || startLine + userLimitedLines >= totalFileLines);
+								fileReadState.recordRead(absolutePath, localStat.mtimeMs, isFullRead);
+							}
+
+							content = [{ type: "text", text: displayOutputText }];
+							structuredContent = rawOutputText;
+						}
+
+						if (aborted) return;
+						signal?.removeEventListener("abort", onAbort);
+						resolve({ content, details, structuredContent });
+					} catch (error: any) {
+						signal?.removeEventListener("abort", onAbort);
+						if (!aborted) reject(error);
+					}
+				})();
+			});
 		},
 		...readRenderers,
 	};

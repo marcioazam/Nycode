@@ -158,7 +158,7 @@ describe("safe-file-io path and credential guards", () => {
 			},
 		});
 		const customRes = await customRead.execute("r-custom", { path: "/dev/zero" });
-		expect(customRes.content[0]).toEqual({ type: "text", text: "remote-content" });
+		expect(customRes.content[0]).toEqual({ type: "text", text: "1\tremote-content" });
 	});
 });
 
@@ -210,7 +210,7 @@ describe.skipIf(process.platform === "win32")("POSIX FIFO 20s timeout guard", ()
 		writer.end("SECRET_KEY=hello-fifo\n");
 
 		const res = await readPromise;
-		expect(res.content[0]).toEqual({ type: "text", text: "SECRET_KEY=hello-fifo\n" });
+		expect(res.content[0]).toEqual({ type: "text", text: "1\tSECRET_KEY=hello-fifo\n2\t" });
 	});
 
 	it("does not block the event loop when context-imports encounters @fifo.env", () => {

@@ -617,5 +617,20 @@ describe("parseArgs", () => {
 				parseArgs(["--restricted", "--dangerously-skip-permissions"]).diagnostics.some((d) => d.type === "error"),
 			).toBe(true);
 		});
+
+		test("parses --fallback-model and --exclude-dynamic-system-prompt-sections", () => {
+			const result = parseArgs([
+				"--fallback-model",
+				"anthropic/claude-sonnet-4-6",
+				"--exclude-dynamic-system-prompt-sections",
+			]);
+			expect(result.fallbackModel).toBe("anthropic/claude-sonnet-4-6");
+			expect(result.excludeDynamicSystemPromptSections).toBe(true);
+			expect(result.diagnostics).toEqual([]);
+
+			const missingValue = parseArgs(["--fallback-model"]);
+			expect(missingValue.fallbackModel).toBeUndefined();
+			expect(missingValue.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
 	});
 });

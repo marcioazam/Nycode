@@ -6,9 +6,11 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	getDefaultMode,
+	getHeadlessMode,
 	getHideStatus,
 	getQuietStartup,
 	isDeactivationCommand,
+	normalizeHeadlessMode,
 	normalizeMode,
 	writeDefaultMode,
 } from "../../../../src/extensions/ponytail/config.ts";
@@ -19,9 +21,19 @@ import {
 	resolveSessionMode,
 	subagentName,
 } from "../../../../src/extensions/ponytail/index.ts";
-import { filterSkillBodyForMode, getPonytailInstructions } from "../../../../src/extensions/ponytail/instructions.ts";
+import {
+	filterSkillBodyForMode,
+	getPonytailInstructions,
+	HEADLESS_COMPACT_INSTRUCTIONS,
+} from "../../../../src/extensions/ponytail/instructions.ts";
 
-const KEYS = ["XDG_CONFIG_HOME", "PONYTAIL_DEFAULT_MODE", "PONYTAIL_QUIET_STARTUP", "PONYTAIL_HIDE_STATUS"];
+const KEYS = [
+	"XDG_CONFIG_HOME",
+	"PONYTAIL_DEFAULT_MODE",
+	"PONYTAIL_HEADLESS_MODE",
+	"PONYTAIL_QUIET_STARTUP",
+	"PONYTAIL_HIDE_STATUS",
+];
 const saved = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
 let xdg: string;
 beforeEach(() => {
@@ -153,6 +165,20 @@ describe("instructions", () => {
 		expect(text).toContain("level: ultra");
 		expect(text).toContain("## The smallest complete change");
 		expect(text).toContain("`shortcut: <the limit>, <when to upgrade>`");
+	});
+
+	it("returns HEADLESS_COMPACT_INSTRUCTIONS for compact mode with no slash commands or interactive choices", () => {
+		expect(getPonytailInstructions("compact")).toBe(HEADLESS_COMPACT_INSTRUCTIONS);
+		expect(HEADLESS_COMPACT_INSTRUCTIONS).not.toContain("/ponytail");
+		expect(HEADLESS_COMPACT_INSTRUCTIONS.toLowerCase()).not.toContain("let the user pick");
+		expect(HEADLESS_COMPACT_INSTRUCTIONS.length).toBeLessThan(700);
+		expect(normalizeHeadlessMode(" COMPACT ")).toBe("compact");
+		expect(normalizeHeadlessMode("ultra")).toBeNull();
+		expect(getHeadlessMode()).toBe("off");
+		expect(getHeadlessMode({ harness: { headless: { ponytail: "compact" } } })).toBe("compact");
+		expect(
+			getHeadlessMode({ harness: { headless: { ponytail: "compact" } } }, { PONYTAIL_HEADLESS_MODE: "lite" }),
+		).toBe("lite");
 	});
 });
 

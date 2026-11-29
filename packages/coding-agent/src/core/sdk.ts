@@ -12,6 +12,7 @@ import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
 import { createToolNameMatcher } from "./mcp-servers.ts";
 import { convertToLlm } from "./messages.ts";
+import { resolveAnthropicServerFallbackIds } from "./model-fallback.ts";
 import { findInitialModel } from "./model-resolver.ts";
 import { ModelRuntime } from "./model-runtime.ts";
 import type { ResourceLoader } from "./resource-loader.ts";
@@ -107,6 +108,10 @@ export interface CreateAgentSessionOptions {
 	maxBudgetUsd?: number;
 	/** Maximum number of assistant turns per prompt run. */
 	maxTurns?: number;
+	/** Fallback model pattern (`provider/id` or `id`) for overload and refusal recovery. */
+	fallbackModel?: string;
+	/** Exclude dynamic sections from the system prompt and prepend them on the first user turn. */
+	excludeDynamicSystemPromptSections?: boolean;
 }
 
 /** Result from createAgentSession */
@@ -419,6 +424,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		});
 	};
 
+	const sessionFallbackModel = options.fallbackModel;
 	const agent = new Agent({
 		initialState: {
 			systemPrompt: "",
@@ -429,7 +435,20 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		},
 		convertToLlm: convertToLlmWithBlockImages,
 		streamFn: async (model, context, options) => {
-			const requestOptions = buildRequestOptions(options);
+			let requestOptions = buildRequestOptions(options);
+			if (model.api === "anthropic-messages" && requestOptions.fallbackModels === undefined) {
+				const fallbackSettings = settingsManager.getNycodeSettings().fallback;
+				if (fallbackSettings.onOverload) {
+					const fallbackModels = resolveAnthropicServerFallbackIds(
+						model,
+						sessionFallbackModel ?? fallbackSettings.model,
+						modelRuntime.getAvailableSnapshot(),
+					);
+					if (fallbackModels) {
+						requestOptions = { ...requestOptions, fallbackModels };
+					}
+				}
+			}
 			// Compaction and summaries use their own routing ids; only session requests
 			// replace the cache entry, so warming restarts from them. Keep warming while
 			// the current transcript still extends the request's prefix. Agent state may
@@ -490,6 +509,8 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		sessionStartEvent: options.sessionStartEvent,
 		maxBudgetUsd: options.maxBudgetUsd,
 		maxTurns: options.maxTurns,
+		fallbackModel: options.fallbackModel,
+		excludeDynamicSystemPromptSections: options.excludeDynamicSystemPromptSections,
 	});
 
 	const extensionsResult = resourceLoader.getExtensions();

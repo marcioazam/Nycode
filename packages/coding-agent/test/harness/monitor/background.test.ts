@@ -228,6 +228,46 @@ describe("monitor tool", () => {
 		expect(all).toContain("MON_SHELL:-c watch-cmd:");
 		expect(all).toContain(getBinDir());
 	});
+
+	it("registers deferred by default, direct with NYCODE_ENABLE_MONITOR=1, and deactivates in headless sessions", () => {
+		const saved = process.env.NYCODE_ENABLE_MONITOR;
+		delete process.env.NYCODE_ENABLE_MONITOR;
+		try {
+			const register = () => {
+				const handlers = new Map<string, (e: unknown, c: unknown) => void>();
+				let registered: { exposure?: string } | undefined;
+				let active = ["bash", "monitor"];
+				const api = {
+					on: (n: string, h: (e: unknown, c: unknown) => void) => handlers.set(n, h),
+					registerTool: (t: { exposure?: string }) => (registered = t),
+					getActiveTools: () => [...active],
+					setActiveTools: (next: string[]) => {
+						active = next;
+					},
+				};
+				monitorExtension(api as unknown as ExtensionAPI);
+				return { handlers, registered, getActive: () => active };
+			};
+
+			const def = register();
+			expect(def.registered?.exposure).toBe("deferred");
+			def.handlers.get("session_start")?.({}, { hasUI: false, sessionManager: { getBranch: () => [] } });
+			expect(def.getActive()).toEqual(["bash"]);
+
+			const ui = register();
+			ui.handlers.get("session_start")?.({}, { hasUI: true, sessionManager: { getBranch: () => [] } });
+			expect(ui.getActive()).toEqual(["bash", "monitor"]);
+
+			process.env.NYCODE_ENABLE_MONITOR = "1";
+			const opted = register();
+			expect(opted.registered?.exposure).toBe("direct");
+			opted.handlers.get("session_start")?.({}, { hasUI: false, sessionManager: { getBranch: () => [] } });
+			expect(opted.getActive()).toEqual(["bash", "monitor"]);
+		} finally {
+			if (saved === undefined) delete process.env.NYCODE_ENABLE_MONITOR;
+			else process.env.NYCODE_ENABLE_MONITOR = saved;
+		}
+	});
 });
 
 describe("a Bash-matched hook rewriting a monitor or run command", () => {

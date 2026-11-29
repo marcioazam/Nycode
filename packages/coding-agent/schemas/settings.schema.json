@@ -869,6 +869,28 @@
               "type": "boolean",
               "description": "Add the headless instruction floor. NYCODE_HEADLESS_FLOOR takes precedence.",
               "default": true
+            },
+            "ponytail": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "off"
+                },
+                {
+                  "type": "string",
+                  "const": "compact"
+                },
+                {
+                  "type": "string",
+                  "const": "lite"
+                },
+                {
+                  "type": "string",
+                  "const": "full"
+                }
+              ],
+              "description": "Ponytail terseness level in top-level headless runs (\"off\", \"compact\", \"lite\", \"full\"). PONYTAIL_HEADLESS_MODE takes precedence.",
+              "default": "off"
             }
           }
         },
@@ -917,6 +939,29 @@
               "type": "boolean",
               "description": "Keep a command that hits its timeout running in the background. NYCODE_BASH_TIMEOUT_BG takes precedence.",
               "default": false
+            }
+          }
+        },
+        "edit": {
+          "type": "object",
+          "properties": {
+            "requireReadBeforeEdit": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "strict"
+                },
+                {
+                  "type": "string",
+                  "const": "mtime-only"
+                },
+                {
+                  "type": "string",
+                  "const": "off"
+                }
+              ],
+              "description": "Require reading a file before editing and guard against external modifications (\"strict\", \"mtime-only\", or \"off\"). NYCODE_EDIT_REQUIRE_READ takes precedence.",
+              "default": "strict"
             }
           }
         }
@@ -1027,6 +1072,94 @@
         "configPath": {
           "type": "string",
           "description": "MCP servers file; defaults to mcp.json in the agent directory. NYCODE_MCP_CONFIG takes precedence."
+        }
+      }
+    },
+    "fallback": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "description": "Fallback model pattern (`provider/id` or `id`) for overload and refusal recovery."
+        },
+        "onOverload": {
+          "type": "boolean",
+          "description": "Switch to the fallback model on transient overload (529/5xx) when no output was streamed.",
+          "default": true
+        },
+        "onRefusal": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "turn"
+            },
+            {
+              "type": "string",
+              "const": "session"
+            }
+          ],
+          "description": "Automatic fallback scope on provider refusal (\"off\", \"turn\", or \"session\"). NYCODE_REFUSAL_FALLBACK=0 disables it.",
+          "default": "turn"
+        },
+        "refusalTarget": {
+          "type": "string",
+          "description": "Optional model pattern to use specifically for refusal fallbacks instead of the default fallback model."
+        }
+      }
+    },
+    "web": {
+      "type": "object",
+      "properties": {
+        "fetchModel": {
+          "type": "string",
+          "description": "Optional small/fast model pattern used by web_fetch when summarizing pages with a prompt."
+        },
+        "rawWhenShort": {
+          "type": "boolean",
+          "description": "Return raw converted text without calling the summarization model when a fetched page is short.",
+          "default": false
+        },
+        "search": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tavily"
+                },
+                {
+                  "type": "string",
+                  "const": "brave"
+                },
+                {
+                  "type": "string",
+                  "const": "exa"
+                },
+                {
+                  "type": "string",
+                  "const": "searxng"
+                },
+                {
+                  "type": "string",
+                  "const": "duckduckgo"
+                }
+              ],
+              "description": "Structured web search provider for web_search."
+            },
+            "apiKeyEnv": {
+              "type": "string",
+              "description": "Environment variable name holding the search provider API key."
+            },
+            "endpoint": {
+              "type": "string",
+              "description": "Custom endpoint URL for the configured web search provider (for example SearXNG)."
+            }
+          }
         }
       }
     },

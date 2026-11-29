@@ -18,6 +18,7 @@ import {
 	ANTHROPIC_WORKSPACE_ID_ENV,
 } from "../env-api-keys.ts";
 import { calculateCost } from "../models.ts";
+import { ANTHROPIC_MODELS } from "../providers/anthropic.models.ts";
 import { registerSessionResourceCleanup } from "../session-resources.ts";
 import type {
 	Api,
@@ -53,7 +54,7 @@ import { getProviderEnvValue } from "../utils/provider-env.ts";
 import { retryProviderRequest } from "../utils/provider-retry.ts";
 import { sanitizeSurrogates } from "../utils/sanitize-unicode.ts";
 import { ToolCallArgumentsStream } from "../utils/streaming-json.ts";
-import { getSystemMessageText, renderSystemMessageUpdate } from "../utils/text.ts";
+import { getSystemMessageText, renderSystemMessageUpdate, SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "../utils/text.ts";
 import {
 	getCurrentTools,
 	getInitialSystemMessage,
@@ -227,8 +228,96 @@ const DEFERRED_TOOL_PLACEHOLDER: BetaTool = {
 	defer_loading: true,
 };
 
-function shouldUseServerSideFallbackBeta(model: Model<"anthropic-messages">): boolean {
-	return (model.compat?.allowedFallbackModels?.length ?? 0) > 0;
+function collectFallbackModels(model: Model<"anthropic-messages">, options?: AnthropicOptions): string[] {
+	const seen = new Set<string>();
+	const ids: string[] = [];
+	const push = (id: string | undefined): void => {
+		const trimmed = id?.trim();
+		if (!trimmed || trimmed === model.id || seen.has(trimmed)) return;
+		seen.add(trimmed);
+		ids.push(trimmed);
+	};
+	for (const fallback of model.compat?.allowedFallbackModels ?? []) {
+		push(fallback.model);
+	}
+	for (const id of options?.fallbackModels ?? []) {
+		push(id);
+	}
+	return ids;
+}
+
+function shouldUseServerSideFallbackBeta(model: Model<"anthropic-messages">, options?: AnthropicOptions): boolean {
+	return collectFallbackModels(model, options).length > 0;
+}
+
+function resolveEffectivePricingModel(
+	model: Model<"anthropic-messages">,
+	responseModel: string | undefined,
+	options?: AnthropicOptions,
+): Model<"anthropic-messages"> {
+	if (!responseModel || responseModel === model.id) return model;
+	const allowedFallbackCost = model.compat?.allowedFallbackModels?.find(
+		(fallback) => fallback.provider === model.provider && fallback.model === responseModel,
+	)?.cost;
+	if (allowedFallbackCost) {
+		return { ...model, id: responseModel, cost: allowedFallbackCost };
+	}
+	if (options?.fallbackModels?.includes(responseModel)) {
+		const catalogModel = (ANTHROPIC_MODELS as Record<string, Model<Api> | undefined>)[responseModel];
+		if (catalogModel?.cost) {
+			return { ...model, id: responseModel, cost: catalogModel.cost };
+		}
+	}
+	return model;
+}
+
+function buildSystemBlocks(
+	initialSystemText: string,
+	isOAuthToken: boolean,
+	cacheControl?: CacheControlEphemeral,
+): MessageCreateParamsStreaming["system"] {
+	const splitIndex = initialSystemText.indexOf(SYSTEM_PROMPT_DYNAMIC_BOUNDARY);
+	const textBlocks: string[] = [];
+	if (splitIndex !== -1) {
+		const staticText = initialSystemText.slice(0, splitIndex).trim();
+		const dynamicText = initialSystemText
+			.slice(splitIndex + SYSTEM_PROMPT_DYNAMIC_BOUNDARY.length)
+			.replaceAll(SYSTEM_PROMPT_DYNAMIC_BOUNDARY, "")
+			.trim();
+		if (staticText) textBlocks.push(sanitizeSurrogates(staticText));
+		if (dynamicText) textBlocks.push(sanitizeSurrogates(dynamicText));
+	} else if (initialSystemText) {
+		textBlocks.push(sanitizeSurrogates(initialSystemText));
+	}
+
+	if (isOAuthToken) {
+		// Anthropic permits at most 4 cache_control blocks per request (tools + system + messages).
+		// When the system prompt splits into static and dynamic blocks, omit cache_control on the
+		// tiny identity block so [identity, static(mark), dynamic(mark)] + tools + messages stays <= 4.
+		const markIdentity = Boolean(cacheControl) && textBlocks.length < 2;
+		const system: NonNullable<MessageCreateParamsStreaming["system"]> = [
+			{
+				type: "text",
+				text: "You are Claude Code, Anthropic's official CLI for Claude.",
+				...(markIdentity && cacheControl ? { cache_control: cacheControl } : {}),
+			},
+		];
+		for (const text of textBlocks) {
+			system.push({
+				type: "text",
+				text,
+				...(cacheControl ? { cache_control: cacheControl } : {}),
+			});
+		}
+		return system;
+	}
+
+	if (textBlocks.length === 0) return undefined;
+	return textBlocks.map((text) => ({
+		type: "text" as const,
+		text,
+		...(cacheControl ? { cache_control: cacheControl } : {}),
+	}));
 }
 
 function getAnthropicCompat(model: Model<"anthropic-messages">) {
@@ -524,6 +613,11 @@ export interface AnthropicOptions extends StreamOptions {
 	 * Default: omitted (Anthropic default behavior, currently equivalent to auto).
 	 */
 	toolChoice?: "auto" | "any" | "none" | { type: "tool"; name: string };
+	/**
+	 * Optional server-side fallback model IDs sent via Anthropic's `fallbacks` parameter
+	 * (merged with `model.compat?.allowedFallbackModels`, deduplicated, excluding `model.id`).
+	 */
+	fallbackModels?: string[];
 	/**
 	 * Pre-built Anthropic client instance. When provided, skips internal client
 	 * construction entirely. Use this to inject alternative SDK clients such as
@@ -957,13 +1051,7 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 					if (Array.isArray(transformations)) inputTransformations = transformations;
 					const responseModel = event.message.model;
 					if (responseModel !== model.id) output.responseModel = responseModel;
-					const fallbackCost =
-						responseModel === model.id
-							? undefined
-							: model.compat?.allowedFallbackModels?.find(
-									(fallback) => fallback.provider === model.provider && fallback.model === responseModel,
-								)?.cost;
-					usageModel = fallbackCost ? { ...model, id: responseModel, cost: fallbackCost } : model;
+					usageModel = resolveEffectivePricingModel(model, responseModel, options);
 					// Capture initial token usage from message_start event
 					// This ensures we have input token counts even if the stream is aborted early
 					output.usage.input = event.message.usage.input_tokens || 0;
@@ -1088,6 +1176,13 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 				} else if (event.type === "message_delta") {
 					const transformations = event.input_transformations;
 					if (Array.isArray(transformations)) inputTransformations = transformations;
+					if (event.delta.stop_details) {
+						output.stopDetails = {
+							type: event.delta.stop_details.type,
+							category: event.delta.stop_details.category ?? null,
+							explanation: event.delta.stop_details.explanation ?? null,
+						};
+					}
 					if (event.delta.stop_reason) {
 						output.rawStopReason = event.delta.stop_reason;
 						const stopReasonResult = mapStopReason(event.delta.stop_reason, event.delta.stop_details);
@@ -1214,6 +1309,7 @@ export const streamSimple: StreamFunction<"anthropic-messages", SimpleStreamOpti
 	const base = {
 		...buildBaseOptions(model, context, options, options?.apiKey),
 		toolChoice: options?.toolChoice,
+		fallbackModels: options?.fallbackModels,
 	} satisfies AnthropicOptions;
 	if (!options?.reasoning) {
 		return stream(model, context, {
@@ -1400,7 +1496,7 @@ function getBetaFeatures(
 	) {
 		features.push(INTERLEAVED_THINKING_BETA);
 	}
-	if (shouldUseServerSideFallbackBeta(model)) features.push(SERVER_SIDE_FALLBACK_BETA);
+	if (shouldUseServerSideFallbackBeta(model, options)) features.push(SERVER_SIDE_FALLBACK_BETA);
 	if (model.compat?.supportsMidConvoEffort === true) {
 		features.push(MID_CONVERSATION_OUTPUT_CONFIG_BETA, THINKING_BINDING_CONTROLS_BETA);
 	}
@@ -1486,31 +1582,11 @@ function buildParams(
 		...(betaFeatures.length > 0 ? { betas: betaFeatures } : {}),
 	};
 
-	// For OAuth tokens, we MUST include Claude Code identity
-	if (isOAuthToken) {
-		params.system = [
-			{
-				type: "text",
-				text: "You are Claude Code, Anthropic's official CLI for Claude.",
-				...(cacheControl ? { cache_control: cacheControl } : {}),
-			},
-		];
-		if (initialSystemText) {
-			params.system.push({
-				type: "text",
-				text: sanitizeSurrogates(initialSystemText),
-				...(cacheControl ? { cache_control: cacheControl } : {}),
-			});
-		}
-	} else if (initialSystemText) {
-		// Add cache control to system prompt for non-OAuth tokens
-		params.system = [
-			{
-				type: "text",
-				text: sanitizeSurrogates(initialSystemText),
-				...(cacheControl ? { cache_control: cacheControl } : {}),
-			},
-		];
+	// For OAuth tokens, we MUST include Claude Code identity; split static/dynamic system prompt
+	// blocks on SYSTEM_PROMPT_DYNAMIC_BOUNDARY while staying within Anthropic's 4 cache_control limit.
+	const systemBlocks = buildSystemBlocks(initialSystemText, isOAuthToken, cacheControl);
+	if (systemBlocks) {
+		params.system = systemBlocks;
 	}
 
 	// Temperature is incompatible with extended thinking and unsupported on Claude Opus 4.7+.
@@ -1588,9 +1664,9 @@ function buildParams(
 		}
 	}
 
-	const allowedFallbackModels = model.compat?.allowedFallbackModels;
-	if (allowedFallbackModels && allowedFallbackModels.length > 0) {
-		params.fallbacks = allowedFallbackModels.map((fallback) => ({ model: fallback.model }));
+	const fallbackModels = collectFallbackModels(model, options);
+	if (fallbackModels.length > 0) {
+		params.fallbacks = fallbackModels.map((fallbackModel) => ({ model: fallbackModel }));
 	}
 
 	return { params, hasPreferredStrictTools, providerThinkingLevel: effortMessages ? activeEffort : undefined };

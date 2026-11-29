@@ -385,6 +385,7 @@ export class ExtensionRunner {
 		normalizeBuildSystemPromptOptions({ cwd: this.cwd });
 	private executeToolFn: ExtensionContextActions["executeTool"];
 	private getCallableToolsFn: () => readonly AgentTool[] = () => [];
+	private completeSideQuestionFn: ExtensionContextActions["completeSideQuestion"];
 	/** Registered MCP servers already reported as unhandled. */
 	private readonly reportedMcpServers = new Set<string>();
 	private newSessionHandler: NewSessionHandler = async () => ({ cancelled: false });
@@ -464,6 +465,7 @@ export class ExtensionRunner {
 			contextActions.getSystemPromptOptions ?? (() => normalizeBuildSystemPromptOptions({ cwd: this.cwd }));
 		this.executeToolFn = contextActions.executeTool;
 		this.getCallableToolsFn = contextActions.getCallableTools ?? (() => []);
+		this.completeSideQuestionFn = contextActions.completeSideQuestion;
 
 		// Servers registered from now on reach the extension that connects them right away. Servers
 		// registered during loading are read on session_start.
@@ -1042,6 +1044,13 @@ export class ExtensionRunner {
 			this.assertActive();
 			return this.reloadHandler();
 		};
+		if (this.completeSideQuestionFn) {
+			const completeSideQuestion = this.completeSideQuestionFn;
+			context.completeSideQuestion = (question, options) => {
+				this.assertActive();
+				return completeSideQuestion(question, options);
+			};
+		}
 		return context;
 	}
 

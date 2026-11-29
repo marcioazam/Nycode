@@ -4,10 +4,11 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ENV_AGENT_DIR } from "../../../src/config.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CONFIG_DIR_NAME, ENV_AGENT_DIR } from "../../../src/config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "../../../src/core/tools/truncate.ts";
+import { hasConfiguredLspServers } from "../../../src/extensions/lsp/_shared/config/config.ts";
 import lspExtension, { formatUnknownResult } from "../../../src/extensions/lsp/index.ts";
 
 const fakeServer = fileURLToPath(new URL("./fixtures/fake-server.mjs", import.meta.url));
@@ -29,6 +30,9 @@ let ctx: ExtensionContext;
 const handlers = new Map<string, Handler>();
 const tools = new Map<string, Tool>();
 const renderers: string[] = [];
+
+let activeTools: string[];
+let setActiveTools: ReturnType<typeof vi.fn>;
 
 function writeServers(servers: unknown[]) {
 	writeFileSync(path.join(process.env[ENV_AGENT_DIR] ?? "", "lsp.json"), JSON.stringify({ servers }));
@@ -59,10 +63,16 @@ beforeEach(() => {
 	handlers.clear();
 	tools.clear();
 	renderers.length = 0;
+	activeTools = ["read", "bash", "lsp_diagnostics", "lsp_hover", "lsp_definition", "lsp_references", "lsp_symbols"];
+	setActiveTools = vi.fn((next: string[]) => {
+		activeTools = next;
+	});
 	const api = {
 		on: (name: string, fn: Handler) => handlers.set(name, fn),
 		registerTool: (tool: { name: string } & Tool) => tools.set(tool.name, tool),
 		registerMessageRenderer: (type: string) => renderers.push(type),
+		getActiveTools: () => [...activeTools],
+		setActiveTools,
 	};
 	lspExtension(api as unknown as ExtensionAPI);
 });
@@ -86,7 +96,7 @@ const callTool = async (name: string, params: unknown) => {
 };
 
 describe("registration", () => {
-	it("registers the five tools, the tool_result and session_shutdown hooks and the diagnostics renderer", () => {
+	it("registers the five tools, the session_start, tool_result and session_shutdown hooks and the diagnostics renderer", () => {
 		expect([...tools.keys()].sort()).toEqual([
 			"lsp_definition",
 			"lsp_diagnostics",
@@ -94,8 +104,39 @@ describe("registration", () => {
 			"lsp_references",
 			"lsp_symbols",
 		]);
-		expect([...handlers.keys()].sort()).toEqual(["session_shutdown", "tool_result"]);
+		expect([...handlers.keys()].sort()).toEqual(["session_shutdown", "session_start", "tool_result"]);
 		expect(renderers).toEqual(["lsp-diagnostics"]);
+	});
+
+	it("deactivates lsp_* tools on session_start when no LSP server is configured", async () => {
+		expect(await hasConfiguredLspServers(workspace)).toBe(false);
+		await handlers.get("session_start")?.({}, ctx);
+		expect(setActiveTools).toHaveBeenCalledWith(["read", "bash"]);
+		expect(activeTools).toEqual(["read", "bash"]);
+	});
+
+	it("keeps lsp_* tools active when an enabled global server exists, and deactivates when all are disabled", async () => {
+		writeServers([fakeServerConfig]);
+		expect(await hasConfiguredLspServers(workspace)).toBe(true);
+		await handlers.get("session_start")?.({}, ctx);
+		expect(setActiveTools).not.toHaveBeenCalled();
+
+		writeServers([{ ...fakeServerConfig, enabled: false }]);
+		expect(await hasConfiguredLspServers(workspace)).toBe(false);
+		await handlers.get("session_start")?.({}, ctx);
+		expect(setActiveTools).toHaveBeenCalledWith(["read", "bash"]);
+	});
+
+	it("detects an untrusted project .nycode/lsp.json without prompting at startup", async () => {
+		const projectDir = path.join(workspace, CONFIG_DIR_NAME);
+		mkdirSync(projectDir, { recursive: true });
+		writeFileSync(path.join(projectDir, "lsp.json"), JSON.stringify({ servers: [fakeServerConfig] }));
+		const select = vi.fn();
+		const uiCtx = { cwd: workspace, hasUI: true, ui: { select } } as unknown as ExtensionContext;
+		expect(await hasConfiguredLspServers(workspace)).toBe(true);
+		await handlers.get("session_start")?.({}, uiCtx);
+		expect(select).not.toHaveBeenCalled();
+		expect(setActiveTools).not.toHaveBeenCalled();
 	});
 });
 

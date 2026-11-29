@@ -637,6 +637,12 @@ function buildSessionOptions(
 	if (parsed.maxTurns !== undefined) {
 		options.maxTurns = parsed.maxTurns;
 	}
+	if (parsed.fallbackModel) {
+		options.fallbackModel = parsed.fallbackModel;
+	}
+	if (parsed.excludeDynamicSystemPromptSections) {
+		options.excludeDynamicSystemPromptSections = true;
+	}
 
 	return { options, cliThinkingFromModel, diagnostics };
 }
@@ -1004,6 +1010,8 @@ export async function main(args: string[], options?: MainOptions) {
 			customTools: sessionOptions.customTools,
 			maxBudgetUsd: sessionOptions.maxBudgetUsd,
 			maxTurns: sessionOptions.maxTurns,
+			fallbackModel: sessionOptions.fallbackModel,
+			excludeDynamicSystemPromptSections: sessionOptions.excludeDynamicSystemPromptSections,
 		});
 		const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
 		if (created.session.model && cliThinkingOverride) {

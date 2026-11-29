@@ -21,7 +21,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-
+import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { completeText } from "../_shared/model/model-complete.ts";
 import { contentText } from "../_shared/util/values.ts";
 
@@ -122,12 +122,13 @@ export default function sessionTitleExtension(nycode: ExtensionAPI) {
 	});
 
 	nycode.on("agent_settled", async (_event, ctx) => {
+		if (!ctx.hasUI) return;
 		if (titlingDisabled()) return;
 		if (titled) return;
 		// Never clobber an existing name: a user-chosen or resumed name wins.
 		if (nycode.getSessionName?.()) return;
-		const model = ctx.model;
-		if (!model) return; // headless with no model: nothing to name with, and the guard is left unspent
+		const model = resolveSmallFastModel(ctx);
+		if (!model) return; // no model available: nothing to name with, and the guard is left unspent
 		const prompt = firstUserText(ctx);
 		if (!prompt) return; // no user text this run: leave the guard unspent for a later real message
 

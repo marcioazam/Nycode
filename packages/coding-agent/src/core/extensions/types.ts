@@ -20,6 +20,7 @@ import type {
 import type {
 	AnyModel,
 	Api,
+	AssistantMessage,
 	AssistantMessageEvent,
 	AssistantMessageEventStream,
 	ClassifierApi,
@@ -67,6 +68,7 @@ import type { ReadonlyFooterDataProvider } from "../footer-data-provider.ts";
 import type { KeybindingsManager } from "../keybindings.ts";
 import type { McpServerConfig, McpServerRegistry, RegisteredMcpServer } from "../mcp-servers.ts";
 import type { CustomMessage } from "../messages.ts";
+import type { FallbackReason } from "../model-fallback.ts";
 import type { ModelRegistry } from "../model-registry.ts";
 import type { ScopedModel } from "../model-resolver.ts";
 import type {
@@ -453,6 +455,9 @@ export interface ExtensionCommandContext extends ExtensionContext {
 
 	/** Reload extensions, skills, prompts, themes, and context files. */
 	reload(): Promise<void>;
+
+	/** Complete a cache-safe side question (e.g. `/btw`) without mutating session history or server threads. */
+	completeSideQuestion?: (question: string, options?: { signal?: AbortSignal }) => Promise<AssistantMessage>;
 }
 
 /**
@@ -1159,6 +1164,18 @@ export interface ModelSelectEvent {
 	source: ModelSelectSource;
 }
 
+/** Fired when automatic model fallback switches to another model on overload or refusal. */
+export interface ModelFallbackEvent {
+	type: "model_fallback";
+	fromProvider: string;
+	fromModel: string;
+	toProvider: string;
+	toModel: string;
+	reason: FallbackReason;
+	scope: "turn" | "session";
+	refusalCategory?: string | null;
+}
+
 /** Fired when a new thinking level is selected */
 export interface ThinkingLevelSelectEvent {
 	type: "thinking_level_select";
@@ -1451,6 +1468,7 @@ export type ExtensionEvent =
 	| ToolExecutionUpdateEvent
 	| ToolExecutionEndEvent
 	| ModelSelectEvent
+	| ModelFallbackEvent
 	| ThinkingLevelSelectEvent
 	| UserBashEvent
 	| InputEvent
@@ -1703,6 +1721,7 @@ export interface ExtensionAPI {
 	on(event: "tool_execution_update", handler: ExtensionHandler<ToolExecutionUpdateEvent>): () => void;
 	on(event: "tool_execution_end", handler: ExtensionHandler<ToolExecutionEndEvent>): () => void;
 	on(event: "model_select", handler: ExtensionHandler<ModelSelectEvent>): () => void;
+	on(event: "model_fallback", handler: ExtensionHandler<ModelFallbackEvent>): () => void;
 	on(event: "thinking_level_select", handler: ExtensionHandler<ThinkingLevelSelectEvent>): () => void;
 	on(event: "tool_call", handler: ExtensionHandler<ToolCallEvent, ToolCallEventResult>): () => void;
 	on(event: "tool_result", handler: ExtensionHandler<ToolResultEvent, ToolResultEventResult>): () => void;
@@ -2296,6 +2315,8 @@ export interface ExtensionContextActions {
 	) => Promise<AgentToolCallOutcome>;
 	/** Backs `ExtensionToolContext.tools`. */
 	getCallableTools?: () => readonly AgentTool[];
+	/** Backs `ExtensionCommandContext.completeSideQuestion()`. */
+	completeSideQuestion?: (question: string, options?: { signal?: AbortSignal }) => Promise<AssistantMessage>;
 }
 
 /**

@@ -55,6 +55,13 @@ const HarnessSettingsSchema = Type.Object({
 				}),
 			),
 			floor: flag("Add the headless instruction floor. NYCODE_HEADLESS_FLOOR takes precedence.", true),
+			ponytail: Type.Optional(
+				Type.Union([Type.Literal("off"), Type.Literal("compact"), Type.Literal("lite"), Type.Literal("full")], {
+					description:
+						'Ponytail terseness level in top-level headless runs ("off", "compact", "lite", "full"). PONYTAIL_HEADLESS_MODE takes precedence.',
+					default: SETTINGS_DEFAULTS.harness.headless.ponytail,
+				}),
+			),
 		}),
 	),
 	prefixCache1h: Type.Optional(
@@ -81,6 +88,17 @@ const ToolsSettingsSchema = Type.Object({
 			backgroundOnTimeout: flag(
 				"Keep a command that hits its timeout running in the background. NYCODE_BASH_TIMEOUT_BG takes precedence.",
 				false,
+			),
+		}),
+	),
+	edit: Type.Optional(
+		Type.Object({
+			requireReadBeforeEdit: Type.Optional(
+				Type.Union([Type.Literal("strict"), Type.Literal("mtime-only"), Type.Literal("off")], {
+					description:
+						'Require reading a file before editing and guard against external modifications ("strict", "mtime-only", or "off"). NYCODE_EDIT_REQUIRE_READ takes precedence.',
+					default: SETTINGS_DEFAULTS.tools.edit.requireReadBeforeEdit,
+				}),
 			),
 		}),
 	),
@@ -145,6 +163,50 @@ const McpSettingsSchema = Type.Object({
 	configPath: text(
 		"MCP servers file; defaults to mcp.json in the agent directory. NYCODE_MCP_CONFIG takes precedence.",
 	),
+});
+
+const FallbackSettingsSchema = Type.Object({
+	model: text("Fallback model pattern (`provider/id` or `id`) for overload and refusal recovery."),
+	onOverload: flag(
+		"Switch to the fallback model on transient overload (529/5xx) when no output was streamed.",
+		SETTINGS_DEFAULTS.fallback.onOverload,
+	),
+	onRefusal: Type.Optional(
+		Type.Union([Type.Literal("off"), Type.Literal("turn"), Type.Literal("session")], {
+			description:
+				'Automatic fallback scope on provider refusal ("off", "turn", or "session"). NYCODE_REFUSAL_FALLBACK=0 disables it.',
+			default: SETTINGS_DEFAULTS.fallback.onRefusal,
+		}),
+	),
+	refusalTarget: text(
+		"Optional model pattern to use specifically for refusal fallbacks instead of the default fallback model.",
+	),
+});
+
+const WebSearchSettingsSchema = Type.Object({
+	provider: Type.Optional(
+		Type.Union(
+			[
+				Type.Literal("tavily"),
+				Type.Literal("brave"),
+				Type.Literal("exa"),
+				Type.Literal("searxng"),
+				Type.Literal("duckduckgo"),
+			],
+			{ description: "Structured web search provider for web_search." },
+		),
+	),
+	apiKeyEnv: text("Environment variable name holding the search provider API key."),
+	endpoint: text("Custom endpoint URL for the configured web search provider (for example SearXNG)."),
+});
+
+const WebSettingsSchema = Type.Object({
+	fetchModel: text("Optional small/fast model pattern used by web_fetch when summarizing pages with a prompt."),
+	rawWhenShort: flag(
+		"Return raw converted text without calling the summarization model when a fetched page is short.",
+		SETTINGS_DEFAULTS.web.rawWhenShort,
+	),
+	search: Type.Optional(WebSearchSettingsSchema),
 });
 
 const HookCommonFields = {
@@ -228,6 +290,8 @@ export const NycodeSettingsProperties = {
 	),
 	notify: Type.Optional(NotifySettingsSchema),
 	mcp: Type.Optional(McpSettingsSchema),
+	fallback: Type.Optional(FallbackSettingsSchema),
+	web: Type.Optional(WebSettingsSchema),
 	hooks: Type.Optional(
 		Type.Record(Type.String(), Type.Array(HookMatcherSchema), {
 			description: "Command hooks by event name, read by the hooks extension.",

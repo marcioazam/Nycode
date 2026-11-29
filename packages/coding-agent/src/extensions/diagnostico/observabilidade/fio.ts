@@ -1,5 +1,5 @@
 /** Wire observation: wraps the runtime stream functions once per instance and turns each model call into a `chat` span. */
-import type { ExtensionContext } from "../../../core/extensions/types.ts";
+import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
 import { eventoModelo, MARCA_FIO, mensagem, seguro } from "../base.ts";
 import { redigir } from "../registro.ts";
 import type { Attrs, criarTrilha } from "./trilha.ts";
@@ -14,7 +14,7 @@ type UsoLike = {
 	cacheWrite?: unknown;
 	cacheWrite1h?: unknown;
 };
-type MensagemLike = { usage?: UsoLike; stopReason?: unknown; errorMessage?: unknown };
+type MensagemLike = { usage?: UsoLike; stopReason?: unknown; errorMessage?: unknown; responseModel?: unknown };
 type Fim = (msg?: MensagemLike, err?: unknown) => void;
 type Holder = { obs?: (nome: string, model: ModeloLike | undefined, options: OpcoesLike | undefined) => Fim };
 type FioFn = ((this: unknown, ...args: unknown[]) => unknown) & { [MARCA_FIO]?: Holder; original?: FioFn };
@@ -28,11 +28,28 @@ export type DepsFio = {
 	spansChat: Set<string>;
 	pai: () => string | undefined;
 	reportarModelo: (quem: "fio" | "fim", msg: string, tipo: string, spanId?: string) => void;
+	nycode?: ExtensionAPI;
 };
 
 export function criarFio(d: DepsFio): Fio {
 	const { trilha, spansChat, pai, reportarModelo } = d;
 	let holders: Holder[] = [];
+
+	d.nycode?.on(
+		"model_fallback",
+		seguro((e) => {
+			const attrs: Attrs = {
+				"nycode.fallback.from_provider": String(e.fromProvider),
+				"nycode.fallback.from_model": String(e.fromModel),
+				"nycode.fallback.to_provider": String(e.toProvider),
+				"nycode.fallback.to_model": String(e.toModel),
+				"nycode.fallback.reason": String(e.reason),
+				"nycode.fallback.scope": String(e.scope),
+			};
+			if (e.refusalCategory) attrs["nycode.fallback.refusal_category"] = e.refusalCategory;
+			trilha.evento("model_fallback", attrs);
+		}),
+	);
 
 	/** Abre o span `chat` de uma chamada de modelo; devolve o fechamento (idempotente). Só nomes, tamanhos e ids. */
 	const observarChamada = (nome: string, model: ModeloLike | undefined, options: OpcoesLike | undefined): Fim => {
@@ -59,6 +76,10 @@ export function criarFio(d: DepsFio): Fio {
 			if (typeof u?.cacheWrite === "number") a["gen_ai.usage.cache_creation.input_tokens"] = u.cacheWrite;
 			if (typeof u?.cacheWrite1h === "number") a["nycode.usage.cache_creation_1h.input_tokens"] = u.cacheWrite1h; // subconjunto de cacheWrite (só Anthropic)
 			if (typeof msg?.stopReason === "string") a["gen_ai.response.finish_reasons"] = msg.stopReason;
+			if (typeof msg?.responseModel === "string" && msg.responseModel) {
+				a["gen_ai.response.model"] = msg.responseModel;
+				if (model?.id && msg.responseModel !== model.id) a["nycode.fallback.server_side"] = true;
+			}
 			const bruto =
 				err !== undefined
 					? mensagem(err)

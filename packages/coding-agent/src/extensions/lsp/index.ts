@@ -23,7 +23,7 @@ import {
 } from "vscode-languageserver-protocol";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize, truncateHead } from "../../core/tools/truncate.ts";
-import { loadLspConfig } from "./_shared/config/config.ts";
+import { hasConfiguredLspServers, loadLspConfig } from "./_shared/config/config.ts";
 import { isPathIncluded, matchesAnyGlob } from "./_shared/glob.ts";
 import { formatLspDiagnostics, formatWarnings, hasIssueOutput, joinSections } from "./_shared/output.ts";
 import {
@@ -664,9 +664,18 @@ const REFERENCES_PARAMS = Type.Object({
 	),
 });
 
+const LSP_TOOL_NAMES = new Set(["lsp_diagnostics", "lsp_hover", "lsp_definition", "lsp_references", "lsp_symbols"]);
+
 export default function lspExtension(nycode: ExtensionAPI) {
 	const manager = new LspManager();
 	registerDiagnosticsRenderer(nycode);
+
+	nycode.on("session_start", async (_event, ctx) => {
+		if (await hasConfiguredLspServers(ctx.cwd)) return;
+		const active = nycode.getActiveTools();
+		const next = active.filter((name) => !LSP_TOOL_NAMES.has(name));
+		if (next.length !== active.length) nycode.setActiveTools(next);
+	});
 
 	nycode.on("tool_result", async (event, ctx) => {
 		if (event.toolName !== "write" && event.toolName !== "edit") return undefined;

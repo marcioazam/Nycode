@@ -333,7 +333,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		).spanId;
 	};
 
-	const fio = criarFio({ trilha, spansChat, pai, reportarModelo });
+	const fio = criarFio({ trilha, spansChat, pai, reportarModelo, nycode });
 
 	const descarregar = () => {
 		try {

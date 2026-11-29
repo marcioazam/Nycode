@@ -35,11 +35,12 @@ import { getAgentDir } from "../../config.ts";
 import { readBuiltinInstruction } from "../../core/builtin-instructions.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
+import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 
 type Block = { type?: string; text?: string; cache_control?: unknown };
 type Debug = (message: string) => void;
 
-const CWD = /<cwd>\n[^\n]*\n<\/cwd>\n\n?/;
+const CWD = /<cwd>\n[^\n]*\n<\/cwd>\n\n?(?!$)|(?:\n\n?)?<cwd>\n[^\n]*\n<\/cwd>\n*$/;
 // o core monta cada contrato como <project_instructions path="..."> ...conteúdo... </project_instructions> e a lista de
 // skills como seção <skills> (introdução + <available_skills>); ver system-prompt.ts e skills.ts do core.
 // o título é `(pi)` no Nycode pré-migração e `(nycode)` no contrato embarcado; os dois valem
@@ -57,11 +58,10 @@ export const NO_UI_QUESTION =
 const stderrDebug: Debug = (message) => {
 	if (process.env.NYCODE_HEADLESS_LEAN_DEBUG === "1") console.error(`headless-lean: ${message}`);
 };
+const HEADLESS_PROMPT_BODY = `Nobody can reply in this run. First decide whether the request is clear. If it contradicts itself or the code, or leaves open a choice that changes the result (which behavior to keep, which data to delete, which format), change no file and end with your questions. Otherwise never ask for permission or confirmation to start: a request for a plan is fulfilled by stating the plan and implementing it in this same turn.
+Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for each list of accepted forms one input just outside the list, which must be rejected.`;
 /** Bloco só em modo não interativo; fontes e medição em docs/specs/0002-headless-lean.md. */
-export const HEADLESS_PROMPT = `<headless>
-Nobody can reply in this run. First decide whether the request is clear. If it contradicts itself or the code, or leaves open a choice that changes the result (which behavior to keep, which data to delete, which format), change no file and end with your questions. Otherwise never ask for permission or confirmation to start: a request for a plan is fulfilled by stating the plan and implementing it in this same turn.
-Before the final reply, check the result against the request line by line: run one assertion for each rule and example it states, and for each list of accepted forms one input just outside the list, which must be rejected.
-</headless>`;
+export const HEADLESS_PROMPT = `<headless>\n${HEADLESS_PROMPT_BODY}\n</headless>`;
 
 /** Tira `<cwd>` do bloco de sistema em cache e o põe num bloco final sem marcador; devolve o payload só se mudou. */
 export function splitCwd(payload: unknown, debug: Debug = stderrDebug): unknown {
@@ -76,14 +76,14 @@ export function splitCwd(payload: unknown, debug: Debug = stderrDebug): unknown 
 		const m = CWD.exec(b.text);
 		if (!m) continue;
 		b.text = b.text.replace(CWD, "");
-		system.push({ type: "text", text: m[0].trimEnd() });
+		system.push({ type: "text", text: m[0].trim() });
 		return payload;
 	}
 	debug("no cached system block holds a <cwd> section; payload left unchanged");
 	return undefined;
 }
 
-/** Troca o contrato longo por `contract` e tira a seção de skills; sem os dois pontos de corte, nada muda. */
+/** Troca o contrato longo por `contract` e/ou tira a seção de skills de forma independente. */
 export function headlessFloor(payload: unknown, contract: string, debug: Debug = stderrDebug): unknown {
 	if (!payload || typeof payload !== "object" || !("system" in payload)) return undefined; // continuação de thread
 	const system = (payload as { system: unknown }).system;
@@ -94,18 +94,22 @@ export function headlessFloor(payload: unknown, contract: string, debug: Debug =
 	const blocks = (system as Array<Block | null>).filter(
 		(b): b is Block & { text: string } => typeof b?.text === "string",
 	);
-	const withContract = blocks.find((b) => CONTRACT.test(b.text));
+	const withContract = contract ? blocks.find((b) => CONTRACT.test(b.text)) : undefined;
 	const withSkills = blocks.find((b) => SKILLS.test(b.text));
-	if (!withContract || !withSkills) {
-		debug(`floor: ${withContract ? "skills section" : "contract block"} not found; payload left unchanged`);
+	if (!withContract && !withSkills) {
+		debug("floor: neither contract block nor skills section found; payload left unchanged");
 		return undefined;
 	}
-	// função como substituto: `$&` e afins no conteúdo não são padrões
-	withContract.text = withContract.text.replace(
-		CONTRACT,
-		(_m, open: string, close: string) => `${open}${contract}${close}`,
-	);
-	withSkills.text = withSkills.text.replace(SKILLS, "");
+	if (withContract) {
+		// função como substituto: `$&` e afins no conteúdo não são padrões
+		withContract.text = withContract.text.replace(
+			CONTRACT,
+			(_m, open: string, close: string) => `${open}${contract}${close}`,
+		);
+	}
+	if (withSkills) {
+		withSkills.text = withSkills.text.replace(SKILLS, "");
+	}
 	return payload;
 }
 
@@ -143,11 +147,11 @@ export function headlessTools(active: string[], argv: string[]): string[] {
 	// ponytail: o modo plano é lido do argv (a flag `plan` é do plan-mode e getFlag só enxerga as da própria extensão);
 	// um `/plan` vindo por stdin não é visto. Ler o estado pelo barramento do plan-mode se isso passar a importar.
 	const plan = argv.some((a) => a === "--plan" || /^\/plan(\s|$)/.test(a));
-	return active.filter((t) => t !== "question" && (plan || t !== "plan_mode_complete"));
+	return active.filter((t) => t !== "question" && t !== "monitor" && (plan || t !== "plan_mode_complete"));
 }
 
 /** Ferramentas sem uso medido na sessão headless de topo (item 7). */
-const UNUSED_HEADLESS = /^(subagent|memory|lsp_[a-z]+)$/;
+const UNUSED_HEADLESS = /^(subagent|memory|run|task_stop|lsp_[a-z]+)$/;
 
 /** Sessão headless de topo: sem UI e fora de subagente (itens 6 e 7). */
 export function isTopLevelHeadless(hasUI: boolean, depth: string | undefined): boolean {
@@ -195,11 +199,15 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		const text = rewriteResult(event.toolName, event.content);
 		return text ? { content: [{ type: "text" as const, text }] } : undefined;
 	});
-	nycode.on("before_agent_start", (event, ctx) =>
-		ctx.hasUI || event.systemPrompt.includes("<headless>")
-			? undefined
-			: { systemPrompt: `${event.systemPrompt}\n\n${HEADLESS_PROMPT}` },
-	);
+	nycode.on("before_agent_start", (event, ctx) => {
+		if (ctx.hasUI) return undefined;
+		if (floor && isTopLevelHeadless(false, process.env.NYCODE_SUBAGENT_DEPTH) && event.systemPromptOptions?.skills) {
+			event.systemPromptOptions.skills = [];
+		}
+		if (event.systemPrompt.includes("<headless>")) return undefined;
+		if (addPromptSection(event, "headless", HEADLESS_PROMPT_BODY)) return undefined;
+		return { systemPrompt: `${event.systemPrompt}\n\n${HEADLESS_PROMPT}` };
+	});
 	nycode.on("session_start", (_event, ctx) => {
 		if (ctx.hasUI) return;
 		process.env.CLAUDE_CODE_DISABLE_TERMINAL_TITLE ??= "1";

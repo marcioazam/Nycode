@@ -70,6 +70,26 @@ for (const [name, make, nStatic] of [
 	});
 }
 
+test("splitCwd funciona quando <cwd> é a última seção sem quebra de linha final", () => {
+	const tailOnly = (cwd: string) => ({
+		system: [{ type: "text", text: `rules\n</skills>\n\n<cwd>\n${cwd}\n</cwd>`, cache_control: { ...CC } }],
+		messages: [],
+	});
+	const [a, b] = ["/a/one", "/b/two"].map((cwd) => splitCwd(tailOnly(cwd)) as Sys);
+	assert.equal(a.system.length, 2);
+	assert.equal(a.system[0].text, "rules\n</skills>");
+	assert.deepEqual(a.system[0], b.system[0]);
+	assert.deepEqual(a.system[1], { type: "text", text: "<cwd>\n/a/one\n</cwd>" });
+	assert.deepEqual(b.system[1], { type: "text", text: "<cwd>\n/b/two\n</cwd>" });
+
+	const trailingNewline = {
+		system: [{ type: "text", text: "rules\n\n<cwd>\n/c\n</cwd>\n", cache_control: { ...CC } }],
+	};
+	const c = splitCwd(trailingNewline) as Sys;
+	assert.equal(c.system[0].text, "rules");
+	assert.deepEqual(c.system[1], { type: "text", text: "<cwd>\n/c\n</cwd>" });
+});
+
 test("splitCwd não toca tools, messages nem a ordem dos blocos, e é idempotente", () => {
 	const p = oauth("/x");
 	const out = splitCwd(p) as ReturnType<typeof oauth>;
@@ -103,8 +123,8 @@ test("splitCwd com formato inesperado não faz nada e não lança", () => {
 	assert.equal(splitCwd({ system: "x" }), undefined);
 });
 
-test("headlessTools tira question sempre e plan_mode_complete fora do modo plano", () => {
-	const active = ["read", "question", "plan_mode_complete", "bash", "lsp_hover", "codemode"];
+test("headlessTools tira question e monitor sempre, e plan_mode_complete fora do modo plano", () => {
+	const active = ["read", "question", "monitor", "plan_mode_complete", "bash", "lsp_hover", "codemode"];
 	assert.deepEqual(headlessTools(active, ["node", "nycode", "-p", "Planeje antes de implementar."]), [
 		"read",
 		"bash",
@@ -124,7 +144,7 @@ test("headlessTools tira question sempre e plan_mode_complete fora do modo plano
 test("dropUnused tira as ferramentas sem uso em execução sem interface (0 de 2.091 chamadas guardadas)", () => {
 	const keep = ["read", "bash", "edit", "write", "web_fetch", "todo", "codemode", "tool_search"];
 	const lsp = ["lsp_diagnostics", "lsp_hover", "lsp_definition", "lsp_references", "lsp_symbols"];
-	assert.deepEqual(dropUnused([...keep, "subagent", "memory", ...lsp]), keep);
+	assert.deepEqual(dropUnused([...keep, "subagent", "memory", "run", "task_stop", ...lsp]), keep);
 	assert.deepEqual(dropUnused(keep), keep);
 });
 
@@ -300,6 +320,54 @@ test("sem UI o prompt de sistema ganha o bloco headless uma vez; com UI fica com
 	}
 });
 
+test("sem UI com systemPromptOptions usa addPromptSection sem forceSystemPrompt e limpa skills no topo", () => {
+	const makeEvent = (skills: Array<{ name: string }>) => {
+		const systemPromptOptions = { sections: {} as Record<string, string>, skills };
+		return {
+			get systemPrompt() {
+				const extra = Object.entries(systemPromptOptions.sections)
+					.map(([k, v]) => `<${k}>\n${v}\n</${k}>`)
+					.join("\n\n");
+				return extra ? `base\n\n${extra}` : "base";
+			},
+			systemPromptOptions,
+		};
+	};
+
+	const top = load([]);
+	try {
+		const ev = makeEvent([{ name: "a" }]);
+		const ret = top.handlers.before_agent_start(ev, { hasUI: false });
+		assert.equal(ret, undefined);
+		assert.match(ev.systemPromptOptions.sections.headless ?? "", /Nobody can reply/);
+		assert.ok(!ev.systemPromptOptions.sections.headless?.includes("<headless>"));
+		assert.deepEqual(ev.systemPromptOptions.skills, []);
+	} finally {
+		top.restore();
+	}
+
+	const child = load([], { NYCODE_SUBAGENT_DEPTH: "1" });
+	try {
+		const ev = makeEvent([{ name: "a" }]);
+		const ret = child.handlers.before_agent_start(ev, { hasUI: false });
+		assert.equal(ret, undefined);
+		assert.ok(ev.systemPromptOptions.sections.headless);
+		assert.deepEqual(ev.systemPromptOptions.skills, [{ name: "a" }]);
+	} finally {
+		child.restore();
+	}
+
+	const noFloor = load([], { NYCODE_HEADLESS_FLOOR: "0" });
+	try {
+		const ev = makeEvent([{ name: "a" }]);
+		const ret = noFloor.handlers.before_agent_start(ev, { hasUI: false });
+		assert.equal(ret, undefined);
+		assert.deepEqual(ev.systemPromptOptions.skills, [{ name: "a" }]);
+	} finally {
+		noFloor.restore();
+	}
+});
+
 test("NYCODE_HEADLESS_LEAN=0 não registra nada", () => {
 	const { handlers, restore } = load([], { NYCODE_HEADLESS_LEAN: "0" });
 	try {
@@ -338,25 +406,37 @@ test("headlessFloor: conteúdo com $& não é interpretado como padrão", () => 
 	assert.match(out.system[1].text, /\na \$& b \$1\n<\/project_instructions>/);
 });
 
-test("headlessFloor com formato inesperado deixa o payload e diz o motivo", () => {
+test("headlessFloor aplica contrato e skills de forma independente; formato inesperado deixa intacto", () => {
 	const log: string[] = [];
 	const dbg = (m: string) => log.push(m);
 	const noSkills = REAL().replace(`${SKILLS}\n\n`, "");
 	const noContract = REAL().replace(BIG, "# Other");
-	const cases: unknown[] = [
-		null,
-		{},
-		{ system: "x" },
-		floorPayload(noSkills),
-		floorPayload(noContract),
-		floorPayload("x"),
-	];
+
+	// Sem <skills> (--no-skills): ainda substitui o contrato
+	const onlyContract = headlessFloor(floorPayload(noSkills), FLOOR, dbg) as Sys;
+	assert.ok(onlyContract);
+	assert.ok(onlyContract.system[1].text.includes(FLOOR));
+	assert.ok(!onlyContract.system[1].text.includes(BIG));
+
+	// Sem contrato: ainda remove <skills>
+	const onlySkills = headlessFloor(floorPayload(noContract), FLOOR, dbg) as Sys;
+	assert.ok(onlySkills);
+	assert.ok(onlySkills.system[1].text.includes("# Other"));
+	assert.ok(!onlySkills.system[1].text.includes("available_skills"));
+
+	// Contrato vazio: remove só <skills>
+	const emptyContract = headlessFloor(floorPayload(), "", dbg) as Sys;
+	assert.ok(emptyContract);
+	assert.ok(emptyContract.system[1].text.includes(BIG));
+	assert.ok(!emptyContract.system[1].text.includes("available_skills"));
+
+	const cases: unknown[] = [null, {}, { system: "x" }, floorPayload("x")];
 	for (const c of cases) {
 		const snap = JSON.stringify(c);
 		assert.equal(headlessFloor(c, FLOOR, dbg), undefined);
 		assert.equal(JSON.stringify(c), snap);
 	}
-	assert.equal(log.length, 4); // sem `system` (continuação de thread) é calado
+	assert.equal(log.length, 2); // sem `system` (continuação de thread) é calado
 });
 
 function withConfig(file: string | null, fn: (dir: string) => void) {

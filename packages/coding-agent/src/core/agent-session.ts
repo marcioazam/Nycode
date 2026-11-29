@@ -32,7 +32,15 @@ import {
 	type StreamFn,
 	type ThinkingLevel,
 } from "@nycode/agent-core";
-import { contentText, getCurrentSystemMessage, getCurrentTools, retryDelayMs } from "@nycode/ai";
+import {
+	type Context,
+	contentText,
+	getCurrentSystemMessage,
+	getCurrentTools,
+	type ModelsSimpleStreamOptions,
+	retryDelayMs,
+	type Tool,
+} from "@nycode/ai";
 import type {
 	AssistantMessage,
 	AuthResult,
@@ -67,6 +75,7 @@ import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
+import { getClientIdentity } from "./client-identity.ts";
 import {
 	type CompactionPreparation,
 	type CompactionResult,
@@ -99,6 +108,7 @@ import {
 	type MessageEndEvent,
 	type MessageStartEvent,
 	type MessageUpdateEvent,
+	type ModelFallbackEvent,
 	type ReplacedSessionContext,
 	type SessionBeforeCompactResult,
 	type SessionBeforeTreeResult,
@@ -120,6 +130,13 @@ import {
 import { type BeforeAgentStartTrigger, emitSessionShutdownEvent } from "./extensions/runner.ts";
 import { createToolNameMatcher, isMcpToolName } from "./mcp-servers.ts";
 import { type BashExecutionMessage, type CustomMessage, convertToLlm } from "./messages.ts";
+import {
+	decideModelFallback,
+	type FallbackDecision,
+	type FallbackReason,
+	isRecoverableRefusal,
+	resolveFallbackPattern,
+} from "./model-fallback.ts";
 import { ModelRegistry } from "./model-registry.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
@@ -145,6 +162,7 @@ import {
 import type { SlashCommandInfo } from "./slash-commands.ts";
 import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo, isSyntheticPath, type SourceInfo } from "./source-info.ts";
 import {
+	buildDynamicPromptSections,
 	buildSystemPrompt,
 	buildSystemPromptSections,
 	diffSystemPromptSections,
@@ -153,7 +171,7 @@ import {
 } from "./system-prompt.ts";
 import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts";
 import { withTimeoutHint } from "./tools/bash-timeout.ts";
-import { createAllToolDefinitions } from "./tools/index.ts";
+import { createAllToolDefinitions, FileReadState, type ReadBeforeEditMode } from "./tools/index.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
 import { combineUsage, getTotalSessionUsage } from "./usage-totals.ts";
 import {
@@ -270,6 +288,16 @@ export type AgentSessionEvent =
 			reason: "manual" | "threshold" | "overflow";
 	  }
 	| { type: "summarization_retry_finished" }
+	| {
+			type: "model_fallback";
+			fromProvider: string;
+			fromModel: string;
+			toProvider: string;
+			toModel: string;
+			reason: FallbackReason;
+			scope: "turn" | "session";
+			refusalCategory?: string | null;
+	  }
 	| { type: "bash_execution_update"; id?: string; delta: string };
 
 /** Listener function for agent session events */
@@ -337,6 +365,10 @@ export interface AgentSessionConfig {
 	maxBudgetUsd?: number;
 	/** Maximum number of assistant turns per prompt run. */
 	maxTurns?: number;
+	/** Fallback model pattern (`provider/id` or `id`) for overload and refusal recovery. */
+	fallbackModel?: string;
+	/** Exclude dynamic sections from the system prompt and prepend them on the first user turn. */
+	excludeDynamicSystemPromptSections?: boolean;
 }
 
 export interface ExtensionBindings {
@@ -550,6 +582,11 @@ export class AgentSession {
 	private _runLimitExceeded?: string;
 	private _previousMaxBudgetEnv?: string;
 	private _managedMaxBudgetEnv = false;
+	private readonly _fileReadState = new FileReadState();
+	private _fallbackModelPattern?: string;
+	private _excludeDynamicSystemPromptSections: boolean;
+	private _fallbackUsedThisRun = false;
+	private _turnScopedFallbackRestore?: { model: Model<any>; thinkingLevel: ThinkingLevel };
 
 	constructor(config: AgentSessionConfig) {
 		this.agent = config.agent;
@@ -578,6 +615,8 @@ export class AgentSession {
 		this._sessionStartEvent = config.sessionStartEvent ?? { type: "session_start", reason: "startup" };
 		this._maxBudgetUsd = config.maxBudgetUsd;
 		this._maxTurns = config.maxTurns;
+		this._fallbackModelPattern = config.fallbackModel;
+		this._excludeDynamicSystemPromptSections = config.excludeDynamicSystemPromptSections ?? false;
 		if (this._maxBudgetUsd !== undefined) {
 			this._previousMaxBudgetEnv = process.env.NYCODE_MAX_BUDGET_USD;
 			this._managedMaxBudgetEnv = true;
@@ -1366,18 +1405,23 @@ export class AgentSession {
 
 	private _willRetryAfterAgentEnd(event: Extract<AgentEvent, { type: "agent_end" }>): boolean {
 		if (this._agentRunAbortRequested) return false;
-		const settings = this.settingsManager.getRetrySettings();
-		if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
-			return false;
-		}
-
+		let lastAssistant: AssistantMessage | undefined;
 		for (let i = event.messages.length - 1; i >= 0; i--) {
 			const message = event.messages[i];
 			if (message.role === "assistant") {
-				return this._isRetryableError(message as AssistantMessage);
+				lastAssistant = message as AssistantMessage;
+				break;
 			}
 		}
-		return false;
+		if (!lastAssistant) return false;
+		if (isRecoverableRefusal(lastAssistant) && this._decideModelFallback(lastAssistant).kind === "switch") {
+			return true;
+		}
+		const settings = this.settingsManager.getRetrySettings();
+		if (settings.enabled && this._retryAttempt < settings.maxRetries && this._isRetryableError(lastAssistant)) {
+			return true;
+		}
+		return this._decideModelFallback(lastAssistant).kind === "switch";
 	}
 
 	private _findPersistedMessageEntryId(message: AgentMessage): string | undefined {
@@ -1926,6 +1970,8 @@ export class AgentSession {
 			hiddenTools: [...this._hiddenDeclarations],
 			toolSnippets,
 			toolGuidelines: Object.fromEntries(this._toolPromptGuidelines),
+			includeDynamicBoundary: true,
+			excludeDynamicSections: this._excludeDynamicSystemPromptSections,
 		});
 	}
 
@@ -2070,6 +2116,8 @@ export class AgentSession {
 		this._agentRunAbortRequested = false;
 		this._runTurnsExecuted = 0;
 		this._runLimitExceeded = undefined;
+		this._fallbackUsedThisRun = false;
+		this._turnScopedFallbackRestore = undefined;
 		let messages: AgentMessage[];
 		try {
 			messages = await this._prepareRun(trigger);
@@ -2106,6 +2154,13 @@ export class AgentSession {
 				await this.agent.continue();
 			}
 		} finally {
+			if (this._turnScopedFallbackRestore) {
+				const { model: primaryModel, thinkingLevel: primaryThinkingLevel } = this._turnScopedFallbackRestore;
+				this._turnScopedFallbackRestore = undefined;
+				this.agent.state.model = primaryModel;
+				this.agent.state.thinkingLevel = primaryThinkingLevel;
+			}
+			this._fallbackUsedThisRun = false;
 			if (this._agentRunAbortRequested) this._finishCancelledRetry();
 			this._failedResponse = undefined;
 			this._runSystemPromptOptions = undefined;
@@ -2151,8 +2206,17 @@ export class AgentSession {
 			// Normalize images after before_agent_start so extension-driven model selection
 			// determines the resize profile used for the request and history.
 			const normalized = await this._normalizePromptImages(trigger.images);
-			const text =
+			let text =
 				normalized.hints.length > 0 ? `${trigger.prompt}\n\n${normalized.hints.join("\n")}` : trigger.prompt;
+			if (
+				result.systemPromptOptions.excludeDynamicSections &&
+				!this.agent.state.messages.some((message) => message.role === "user")
+			) {
+				const dynamicPrefix = buildDynamicPromptSections(result.systemPromptOptions);
+				if (dynamicPrefix) {
+					text = `${dynamicPrefix}\n\n${text}`;
+				}
+			}
 			messages.push({
 				role: "user",
 				content: [{ type: "text", text }, ...normalized.images],
@@ -2179,6 +2243,78 @@ export class AgentSession {
 		return messages;
 	}
 
+	private _decideModelFallback(message: AssistantMessage): FallbackDecision {
+		if (message.stopReason !== "error" || this._fallbackUsedThisRun) return { kind: "none" };
+		const currentModel = this.model;
+		if (!currentModel) return { kind: "none" };
+		const fallbackSettings = this.settingsManager.getNycodeSettings().fallback;
+		const isRefusal = isRecoverableRefusal(message);
+		if (!isRefusal && !fallbackSettings.onOverload) {
+			return { kind: "none" };
+		}
+		const availableModels = this._modelRuntime.getAvailableSnapshot();
+		const configuredPattern = this._fallbackModelPattern ?? fallbackSettings.model;
+		const configuredFallback = configuredPattern
+			? resolveFallbackPattern(configuredPattern, availableModels, currentModel.provider)
+			: undefined;
+		return decideModelFallback({
+			currentModel,
+			message,
+			configuredFallback,
+			refusalPolicy: fallbackSettings.onRefusal,
+			refusalTargetPattern: fallbackSettings.refusalTarget,
+			availableModels,
+			alreadyFellBackThisTurn: this._fallbackUsedThisRun,
+			contextTokens: this.getContextUsage()?.tokens ?? undefined,
+		});
+	}
+
+	private async _applyModelFallback(
+		message: AssistantMessage,
+		decision: Extract<FallbackDecision, { kind: "switch" }>,
+	): Promise<boolean> {
+		const previousModel = this.model;
+		if (!previousModel || this._agentRunAbortRequested) return false;
+		if (!(await this._modelRuntime.checkAuth(decision.target.provider))) {
+			return false;
+		}
+		if (this._agentRunAbortRequested) return false;
+
+		this._fallbackUsedThisRun = true;
+		this._omitRecoveryAttempt(message);
+		this._failedResponse = message;
+
+		const previousThinkingLevel = this.thinkingLevel;
+		const nextThinkingLevel = this._getThinkingLevelForModelSwitch(decision.target);
+		this.agent.state.model = decision.target;
+
+		if (decision.scope === "turn") {
+			this._turnScopedFallbackRestore = {
+				model: previousModel,
+				thinkingLevel: previousThinkingLevel,
+			};
+			this.agent.state.thinkingLevel = nextThinkingLevel;
+		} else {
+			this.sessionManager.appendModelChange(decision.target.provider, decision.target.id);
+			this.setThinkingLevel(nextThinkingLevel);
+			await this._emitModelSelect(decision.target, previousModel, "set");
+		}
+
+		const fallbackEvent: ModelFallbackEvent = {
+			type: "model_fallback",
+			fromProvider: previousModel.provider,
+			fromModel: previousModel.id,
+			toProvider: decision.target.provider,
+			toModel: decision.target.id,
+			reason: decision.reason,
+			scope: decision.scope,
+			...(decision.refusalCategory !== undefined ? { refusalCategory: decision.refusalCategory } : {}),
+		};
+		await this._extensionRunner.emit(fallbackEvent);
+		this._emit(fallbackEvent);
+		return !this._agentRunAbortRequested;
+	}
+
 	private async _handlePostAgentRun(): Promise<boolean> {
 		const message = this._lastAssistantMessage;
 		this._lastAssistantMessage = undefined;
@@ -2187,6 +2323,13 @@ export class AgentSession {
 			return false;
 		}
 		if (!message) return this.agent.hasQueuedMessages();
+
+		if (isRecoverableRefusal(message)) {
+			const refusalDecision = this._decideModelFallback(message);
+			if (refusalDecision.kind === "switch") {
+				return await this._applyModelFallback(message, refusalDecision);
+			}
+		}
 
 		if (this._isRetryableError(message) && (await this._prepareRetry(message))) {
 			if (this._agentRunAbortRequested) this._finishCancelledRetry();
@@ -2206,6 +2349,11 @@ export class AgentSession {
 				finalError: message.errorMessage,
 			});
 			this._retryAttempt = 0;
+		}
+
+		const fallbackDecision = this._decideModelFallback(message);
+		if (fallbackDecision.kind === "switch") {
+			return await this._applyModelFallback(message, fallbackDecision);
 		}
 
 		if (await this._checkCompaction(message)) {
@@ -2281,6 +2429,85 @@ export class AgentSession {
 			hints.push(...processed.hints);
 		}
 		return { images: normalizedImages, hints };
+	}
+
+	/**
+	 * Complete a cache-safe side question (e.g. `/btw`) against the current session prefix
+	 * without mutating session history or server-side continuation threads.
+	 */
+	async completeSideQuestion(question: string, options?: { signal?: AbortSignal }): Promise<AssistantMessage> {
+		const model = this.model;
+		if (!model) {
+			throw new Error(formatNoModelSelectedMessage());
+		}
+
+		const projection = this.sessionManager.buildSessionProjection();
+		const transformed = this.agent.transformContext
+			? await this.agent.transformContext(projection.messages, options?.signal)
+			: projection.messages;
+		const llmMessages = [...(await this.agent.convertToLlm(transformed))];
+		// If invoked while a tool call is in flight, drop any trailing unfulfilled toolCall turn
+		// from this ephemeral copy so providers never reject a user message after an unpaired tool_use.
+		while (llmMessages.length > 0) {
+			const last = llmMessages[llmMessages.length - 1];
+			if (last.role === "assistant" && last.content.some((block) => block.type === "toolCall")) {
+				llmMessages.pop();
+			} else {
+				break;
+			}
+		}
+
+		const sideQuestionMessage: UserMessage = {
+			role: "user",
+			content: [
+				{
+					type: "text",
+					text: `<system-reminder>\nThis is a side question from the user (/btw). Answer briefly and directly based on the conversation above. Do NOT call any tools, do NOT modify files, and do NOT run commands.\n</system-reminder>\n\n${question}`,
+				},
+			],
+			timestamp: Date.now(),
+		};
+
+		const hasLeadingSystem = llmMessages[0]?.role === "system";
+		const activeTools: Tool[] = this.agent.state.tools
+			.filter((tool) => !this._hiddenDeclarations.has(tool.name))
+			.map((tool) => ({
+				name: tool.name,
+				description: tool.description,
+				parameters: tool.parameters,
+			}));
+		const context: Context = hasLeadingSystem
+			? { messages: [...llmMessages, sideQuestionMessage] }
+			: {
+					systemPrompt: this.systemPrompt,
+					tools: activeTools,
+					messages: [...llmMessages, sideQuestionMessage],
+				};
+
+		const reasoning = this.thinkingLevel === "off" ? undefined : this.thinkingLevel;
+		// Never pass toolChoice: "none" when thinking is enabled (Anthropic rejects thinking + tool_choice=none).
+		const requestOptions: ModelsSimpleStreamOptions = {
+			signal: options?.signal,
+			reasoning,
+			thinkingBudgets: this.settingsManager.getThinkingBudgets(),
+			sessionId: this.sessionId,
+			disableContinuation: true,
+			transport: this.settingsManager.getTransport(),
+			identity: getClientIdentity(this.settingsManager),
+		};
+
+		const reply = await this._modelRuntime.streamSimple(model, context, requestOptions).result();
+		if (reply.usage) {
+			const entry = this.sessionManager.appendUsage(
+				"btw",
+				reply.provider || model.provider,
+				reply.model || model.id,
+				reply.usage,
+			);
+			this._emit({ type: "entry_appended", entry });
+			this._syncRemainingBudgetEnv();
+		}
+		return reply;
 	}
 
 	/**
@@ -3761,6 +3988,7 @@ export class AgentSession {
 				getSystemPromptOptions: () => this._baseSystemPromptOptions,
 				executeTool: (callerId, name, args, options) => this._executeNestedToolCall(callerId, name, args, options),
 				getCallableTools: () => this._getCallableTools(),
+				completeSideQuestion: (question, options) => this.completeSideQuestion(question, options),
 			},
 			{
 				registerProvider: (name, config) => {
@@ -3906,6 +4134,8 @@ export class AgentSession {
 		const autoResizeImages = this.settingsManager.getImageAutoResize();
 		const shellCommandPrefix = this.settingsManager.getShellCommandPrefix();
 		const shellPath = this.settingsManager.getShellPath();
+		const getReadBeforeEditMode = (): ReadBeforeEditMode =>
+			this.settingsManager.getNycodeSettings().tools.edit.requireReadBeforeEdit;
 		const baseToolDefinitions = this._baseToolsOverride
 			? Object.fromEntries(
 					Object.entries(this._baseToolsOverride).map(([name, tool]) => [
@@ -3914,12 +4144,20 @@ export class AgentSession {
 					]),
 				)
 			: createAllToolDefinitions(this._cwd, {
-					read: { autoResizeImages },
+					read: { autoResizeImages, fileReadState: this._fileReadState },
 					// nycode: K8 background-on-timeout comes from the resolved nycode settings
 					bash: {
 						commandPrefix: shellCommandPrefix,
 						shellPath,
 						backgroundOnTimeout: this.settingsManager.getNycodeSettings().tools.bash.backgroundOnTimeout,
+					},
+					edit: {
+						fileReadState: this._fileReadState,
+						readBeforeEditMode: getReadBeforeEditMode,
+					},
+					write: {
+						fileReadState: this._fileReadState,
+						readBeforeEditMode: getReadBeforeEditMode,
 					},
 				});
 

@@ -8,20 +8,49 @@ import type { Settings } from "./settings-schema.ts";
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
+export type HeadlessPonytailSetting = "off" | "compact" | "lite" | "full";
+export type ReadBeforeEditSetting = "strict" | "mtime-only" | "off";
+export type RefusalFallbackSetting = "off" | "turn" | "session";
+export type WebSearchProviderSetting = "tavily" | "brave" | "exa" | "searxng" | "duckduckgo";
+
 export interface NycodeSettings {
 	/** Kept as written (text) so the permission gate can deny a value it does not know. */
 	permissions: { engine: string };
 	compaction: { maxContextTokens: number };
 	harness: {
 		effortSandwich: { enabled: boolean; turns: number };
-		headless: { lean: boolean; trim: boolean; tools: "lean" | "all"; floor: boolean };
+		headless: {
+			lean: boolean;
+			trim: boolean;
+			tools: "lean" | "all";
+			floor: boolean;
+			ponytail: HeadlessPonytailSetting;
+		};
 		/** "auto" means on in interactive sessions only. */
 		prefixCache1h: boolean | "auto";
 		autoResume: boolean;
 		completionGate: boolean;
 	};
 	subagent: { respawn: boolean };
-	tools: { bash: { backgroundOnTimeout: boolean } };
+	tools: {
+		bash: { backgroundOnTimeout: boolean };
+		edit: { requireReadBeforeEdit: ReadBeforeEditSetting };
+	};
+	fallback: {
+		model?: string;
+		onOverload: boolean;
+		onRefusal: RefusalFallbackSetting;
+		refusalTarget?: string;
+	};
+	web: {
+		fetchModel?: string;
+		rawWhenShort: boolean;
+		search: {
+			provider?: WebSearchProviderSetting;
+			apiKeyEnv?: string;
+			endpoint?: string;
+		};
+	};
 	todo: { staleReminder: boolean; sync: boolean };
 	plan: { gate: boolean; readOnlyTools: string[] };
 	bash: { mainGuard: { enabled: boolean; timeoutSec: number; capSec: number } };
@@ -57,6 +86,35 @@ const AUTO: Field<boolean | "auto"> = {
 const TOOLS: Field<"lean" | "all"> = {
 	fromEnv: (raw) => (raw === "lean" || raw === "all" ? raw : undefined),
 	fromSettings: (raw) => (raw === "lean" || raw === "all" ? raw : undefined),
+};
+const HEADLESS_PONYTAIL: Field<HeadlessPonytailSetting> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		return v === "off" || v === "compact" || v === "lite" || v === "full" ? v : undefined;
+	},
+	fromSettings: (raw) => (raw === "off" || raw === "compact" || raw === "lite" || raw === "full" ? raw : undefined),
+};
+const READ_BEFORE_EDIT: Field<ReadBeforeEditSetting> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		return v === "strict" || v === "mtime-only" || v === "off" ? v : undefined;
+	},
+	fromSettings: (raw) => (raw === "strict" || raw === "mtime-only" || raw === "off" ? raw : undefined),
+};
+const REFUSAL_FALLBACK: Field<RefusalFallbackSetting> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		if (v === "0" || v === "false" || v === "off") return "off";
+		return v === "turn" || v === "session" ? v : undefined;
+	},
+	fromSettings: (raw) => (raw === "off" || raw === "turn" || raw === "session" ? raw : undefined),
+};
+const WEB_SEARCH_PROVIDER: Field<WebSearchProviderSetting> = {
+	fromEnv: () => undefined,
+	fromSettings: (raw) =>
+		raw === "tavily" || raw === "brave" || raw === "exa" || raw === "searxng" || raw === "duckduckgo"
+			? raw
+			: undefined,
 };
 /** Unlike the other keys a malformed value is kept as text, never skipped: the permission gate denies what it does not know. */
 const ENGINE: Field<string> = {
@@ -146,6 +204,12 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 				trim: pick(BOOLEAN, env.NYCODE_HEADLESS_TRIM, h?.headless?.trim, d.harness.headless.trim),
 				tools: pick(TOOLS, env.NYCODE_HEADLESS_TOOLS, h?.headless?.tools, d.harness.headless.tools),
 				floor: pick(BOOLEAN, env.NYCODE_HEADLESS_FLOOR, h?.headless?.floor, d.harness.headless.floor),
+				ponytail: pick(
+					HEADLESS_PONYTAIL,
+					env.PONYTAIL_HEADLESS_MODE,
+					h?.headless?.ponytail,
+					d.harness.headless.ponytail,
+				),
 			},
 			prefixCache1h: pick(AUTO, env.NYCODE_PREFIX_CACHE_1H, h?.prefixCache1h, d.harness.prefixCache1h),
 			autoResume: pick(BOOLEAN, env.NYCODE_AUTO_RESUME, h?.autoResume, d.harness.autoResume),
@@ -160,6 +224,34 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 					settings.tools?.bash?.backgroundOnTimeout,
 					d.tools.bash.backgroundOnTimeout,
 				),
+			},
+			edit: {
+				requireReadBeforeEdit: pick(
+					READ_BEFORE_EDIT,
+					env.NYCODE_EDIT_REQUIRE_READ,
+					settings.tools?.edit?.requireReadBeforeEdit,
+					d.tools.edit.requireReadBeforeEdit,
+				),
+			},
+		},
+		fallback: {
+			model: pickOptional(TEXT, undefined, settings.fallback?.model),
+			onOverload: pick(BOOLEAN, undefined, settings.fallback?.onOverload, d.fallback.onOverload),
+			onRefusal: pick(
+				REFUSAL_FALLBACK,
+				env.NYCODE_REFUSAL_FALLBACK,
+				settings.fallback?.onRefusal,
+				d.fallback.onRefusal,
+			),
+			refusalTarget: pickOptional(TEXT, undefined, settings.fallback?.refusalTarget),
+		},
+		web: {
+			fetchModel: pickOptional(TEXT, undefined, settings.web?.fetchModel),
+			rawWhenShort: pick(BOOLEAN, undefined, settings.web?.rawWhenShort, d.web.rawWhenShort),
+			search: {
+				provider: pickOptional(WEB_SEARCH_PROVIDER, undefined, settings.web?.search?.provider),
+				apiKeyEnv: pickOptional(TEXT, undefined, settings.web?.search?.apiKeyEnv),
+				endpoint: pickOptional(TEXT, undefined, settings.web?.search?.endpoint),
 			},
 		},
 		todo: {

@@ -124,6 +124,8 @@ export interface RunAgentOptions {
 	request?: SpawnRequest;
 	/** Optional usage sink to record child spend into the parent session's unified usage totals. */
 	onUsage?: (provider: string, model: string, usage: Usage, note?: string) => void;
+	/** Invoked once when the child emits its first assistant response (or exits early), to release prefix-staggered peers. */
+	onFirstResponse?: () => void;
 }
 
 /** Publishes a child run's start/stop for the hooks extension's SubagentStart/Stop.
@@ -266,12 +268,30 @@ export function removeTmpPrompt(tmpPrompt: { dir: string; filePath: string } | u
 }
 
 export async function runSingleAgent(options: RunAgentOptions): Promise<SingleResult> {
+	let firstResponseNotified = false;
+	const notifyFirstResponse = (): void => {
+		if (firstResponseNotified) return;
+		firstResponseNotified = true;
+		try {
+			options.onFirstResponse?.();
+		} catch {
+			// Observer errors must never fail or block the subagent run.
+		}
+	};
+
 	const agent = options.agents.find((a) => a.name === options.agentName);
-	if (!agent) return runSingleAgentInner(options);
+	if (!agent) {
+		try {
+			return await runSingleAgentInner({ ...options, onFirstResponse: notifyFirstResponse });
+		} finally {
+			notifyFirstResponse();
+		}
+	}
 	// A refused launch (Claude's zero-tools error) never starts, so no
 	// SubagentStart/Stop pair fires for it.
 	const toolsError = unresolvedToolsError(agent);
 	if (toolsError) {
+		notifyFirstResponse();
 		return {
 			agent: agent.name,
 			agentSource: agent.source,
@@ -290,9 +310,10 @@ export async function runSingleAgent(options: RunAgentOptions): Promise<SingleRe
 	phase(options, "start", agent.name, agentId);
 	let result: SingleResult | undefined;
 	try {
-		result = await runSingleAgentInner({ ...options, agentId, startContexts });
+		result = await runSingleAgentInner({ ...options, agentId, startContexts, onFirstResponse: notifyFirstResponse });
 		return result;
 	} finally {
+		notifyFirstResponse();
 		phase(options, "stop", agent.name, agentId, result ? getFinalOutput(result.messages) || undefined : undefined);
 	}
 }
@@ -472,10 +493,18 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 					const event = parseEventLine(line);
 					if (!event) return;
 
-					if (event.type === "message_end") {
+					if (event.type === "message_start") {
+						const msg = event.message as { role?: unknown };
+						if (msg.role === "assistant") {
+							options.onFirstResponse?.();
+						}
+					} else if (event.type === "message_end") {
 						const msg = event.message as Message;
 						currentResult.messages.push(msg);
-						if (msg.role === "assistant") onAssistantTurn(msg);
+						if (msg.role === "assistant") {
+							options.onFirstResponse?.();
+							onAssistantTurn(msg);
+						}
 						emitUpdate();
 					} else if (event.type === "tool_result_end") {
 						currentResult.messages.push(event.message as Message);

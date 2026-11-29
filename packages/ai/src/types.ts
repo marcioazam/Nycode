@@ -392,6 +392,8 @@ export interface SimpleStreamOptions extends StreamOptions {
 	deferred?: boolean | { window?: "15m" | "1h" | "24h" };
 	/** Custom token budgets for thinking levels (token-based providers only) */
 	thinkingBudgets?: ThinkingBudgets;
+	/** Optional server-side fallback model IDs for providers that support request-level fallback routing. */
+	fallbackModels?: string[];
 }
 
 // Generic StreamFunction with typed options.
@@ -595,6 +597,12 @@ export interface UserMessage {
 	timestamp: number; // Unix timestamp in milliseconds
 }
 
+export interface AssistantStopDetails {
+	type: string;
+	category?: string | null;
+	explanation?: string | null;
+}
+
 export interface AssistantMessage {
 	role: "assistant";
 	content: (TextContent | ThinkingContent | ToolCall)[];
@@ -613,6 +621,8 @@ export interface AssistantMessage {
 	deferred?: DeferredHandle;
 	errorMessage?: string;
 	rawStopReason?: string;
+	/** Structured provider stop details (e.g. Anthropic refusal category and explanation). */
+	stopDetails?: AssistantStopDetails;
 	/**
 	 * Provider indication of whether the model explicitly ended its turn.
 	 * Preserved for debugging and does not currently affect agent control flow.

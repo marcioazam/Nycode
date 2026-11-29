@@ -147,6 +147,7 @@ export default function monitor(nycode: ExtensionAPI): void {
 	nycode.registerTool({
 		name: "monitor",
 		label: "monitor",
+		exposure: process.env.NYCODE_ENABLE_MONITOR === "1" ? "direct" : "deferred",
 		description: `Run a command in the background and receive each line it prints as an event, so you can react to log entries, file changes, or polled status while the conversation continues. Only stdout lines are events; stderr goes to the output file. Lines within ${BATCH_WINDOW_MS} ms of the first arrive together as one event. A monitor may send ${FLOOD_BURST} events at once and one more every ${FLOOD_REFILL_MS / 1000} seconds; events past that are suppressed and counted, and a monitor suppressed for ${SUPPRESSION_LIMIT_MS / 1000} seconds without a break is stopped, so filter the command down to the lines worth reacting to. The watch ends at its deadline (${DEFAULT_DEADLINE_MS / 60_000} minutes by default, at most ${MAX_DEADLINE_MS / 60_000}) with one notice; stop it earlier with task_stop.`,
 		promptSnippet: "Watch a background command and react to each line it prints",
 		promptGuidelines: [
@@ -174,14 +175,15 @@ export default function monitor(nycode: ExtensionAPI): void {
 		},
 	});
 
-	/** Claude Code: with Bash off, there is no Monitor (it runs shell commands under Bash's rules). */
-	const followBash = (): void => {
+	/** Claude Code: with Bash off (or headless without explicit opt-in), keep monitor out of active tools. */
+	const followAvailability = (ctx: ExtensionContext): void => {
 		const active = nycode.getActiveTools();
-		if (active.includes("monitor") && !active.includes("bash"))
+		if (!active.includes("monitor")) return;
+		if (!active.includes("bash") || (!ctx.hasUI && process.env.NYCODE_ENABLE_MONITOR !== "1"))
 			nycode.setActiveTools(active.filter((name) => name !== "monitor"));
 	};
 	nycode.on("session_start", (_event, ctx: ExtensionContext) => {
-		followBash();
+		followAvailability(ctx);
 		events.attach(nycode, sessionHasTurns(ctx));
 	});
 	nycode.on("agent_start", () => events.markPrompted(nycode));

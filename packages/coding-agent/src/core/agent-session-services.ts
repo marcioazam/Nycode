@@ -64,6 +64,8 @@ export interface CreateAgentSessionFromServicesOptions {
 	customTools?: ToolDefinition[];
 	maxBudgetUsd?: number;
 	maxTurns?: number;
+	fallbackModel?: string;
+	excludeDynamicSystemPromptSections?: boolean;
 }
 
 /**
@@ -233,5 +235,7 @@ export async function createAgentSessionFromServices(
 		sessionStartEvent: options.sessionStartEvent,
 		maxBudgetUsd: options.maxBudgetUsd,
 		maxTurns: options.maxTurns,
+		fallbackModel: options.fallbackModel,
+		excludeDynamicSystemPromptSections: options.excludeDynamicSystemPromptSections,
 	});
 }
