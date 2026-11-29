@@ -5,6 +5,9 @@
 ### Added
 
 - Per-project subagent routing: a trusted project's `.nycode/subagent-routing.json` replaces the global policy; `/subagents-setup project` edits it and `/subagents-setup project off` removes it. Nested subagents inherit the file their parent used
+- Cached BM25 index in `tool_search` (`prepareBm25Index`), so repeated queries no longer re-tokenize the inactive tool corpus
+- MCP tool name cap (128 chars, 12-char SHA-256 suffix), `_meta.ui.visibility` filtering, project/plugin `.mcp.json` loading and coalesced `tools/list_changed` refreshes
+- Atomic package staging with rename retry (`renameWithRetrySync`) and a bounded `logs/server.log` rotation in `apps/p3`
 
 ## [2.0.3] - 2026-11-26
 

@@ -26,6 +26,7 @@ import {
 	McpRefreshLockBusyError,
 	type OAuthCallbackPage,
 	type OAuthChallenge,
+	OAuthError,
 	startMcpSignIn,
 	waitForLoopbackSignIn,
 } from "@nycode/mcp/oauth";
@@ -207,17 +208,42 @@ export async function signInMcpServer(options: {
 		renderPage: renderCallbackPage,
 	});
 	try {
-		const signIn = { serverUrl, store, settings, redirectUrl, challenge, signal, ...NYCODE_CLIENT };
-		const authorization = await startMcpSignIn(signIn);
-		if (authorization.kind === "authorized") return;
-		prompt.showAuthorizationUrl(new URL(authorization.authorizationUrl));
-		const response = await waitForLoopbackSignIn({
-			callback,
-			authorization,
-			promptForRedirectUrl: (promptSignal) => prompt.promptForRedirectUrl(promptSignal),
-			signal,
-		});
-		await completeMcpSignIn({ ...signIn, authorization, response });
+		const attemptSignIn = async (omitDiscoveredScope: boolean): Promise<void> => {
+			const signIn = {
+				serverUrl,
+				store,
+				settings,
+				redirectUrl,
+				challenge,
+				signal,
+				...(omitDiscoveredScope ? { omitDiscoveredScope: true } : {}),
+				...NYCODE_CLIENT,
+			};
+			const authorization = await startMcpSignIn(signIn);
+			if (authorization.kind === "authorized") return;
+			prompt.showAuthorizationUrl(new URL(authorization.authorizationUrl));
+			try {
+				const response = await waitForLoopbackSignIn({
+					callback,
+					authorization,
+					promptForRedirectUrl: (promptSignal) => prompt.promptForRedirectUrl(promptSignal),
+					signal,
+				});
+				await completeMcpSignIn({ ...signIn, authorization, response });
+			} catch (error) {
+				if (
+					!omitDiscoveredScope &&
+					authorization.usedDiscoveredScope &&
+					error instanceof OAuthError &&
+					error.code === "invalid_scope"
+				) {
+					await attemptSignIn(true);
+					return;
+				}
+				throw error;
+			}
+		};
+		await attemptSignIn(false);
 	} finally {
 		await callback.close();
 	}

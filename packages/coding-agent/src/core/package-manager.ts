@@ -2,12 +2,14 @@ import type { ChildProcess, ChildProcessByStdio } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	chmodSync,
+	cpSync,
 	existsSync,
 	globSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
 	realpathSync,
+	renameSync,
 	rmSync,
 	statSync,
 	writeFileSync,
@@ -85,6 +87,94 @@ export function isOfflineModeEnabled(): boolean {
 	const value = process.env.NYCODE_OFFLINE;
 	if (!value) return false;
 	return value === "1" || value.toLowerCase() === "true" || value.toLowerCase() === "yes";
+}
+
+const SYNC_SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4));
+const RENAME_RETRY_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
+const DEFAULT_RENAME_MAX_ATTEMPTS = 20;
+const DEFAULT_RENAME_DELAY_MS = 25;
+
+export interface RenameWithRetryOptions {
+	maxAttempts?: number;
+	delayMs?: number;
+	renameImpl?: (oldPath: string, newPath: string) => void;
+	sleepImpl?: (ms: number) => void;
+}
+
+function syncSleep(ms: number): void {
+	if (ms > 0) {
+		Atomics.wait(SYNC_SLEEP_BUFFER, 0, 0, ms);
+	}
+}
+
+/** Rename a file or directory, retrying transient Windows lock errors (`EPERM`, `EBUSY`, `EACCES`). */
+export function renameWithRetrySync(oldPath: string, newPath: string, options?: RenameWithRetryOptions): void {
+	const maxAttempts = options?.maxAttempts ?? DEFAULT_RENAME_MAX_ATTEMPTS;
+	const delayMs = options?.delayMs ?? DEFAULT_RENAME_DELAY_MS;
+	const renameImpl = options?.renameImpl ?? renameSync;
+	const sleepImpl = options?.sleepImpl ?? syncSleep;
+
+	for (let attempt = 1; ; attempt++) {
+		try {
+			renameImpl(oldPath, newPath);
+			return;
+		} catch (error: unknown) {
+			const retryable =
+				error instanceof Error &&
+				"code" in error &&
+				typeof error.code === "string" &&
+				RENAME_RETRY_CODES.has(error.code);
+			if (!retryable || attempt >= maxAttempts) {
+				throw error;
+			}
+			sleepImpl(delayMs);
+		}
+	}
+}
+
+function extractGitUrlUserinfo(rawUrl: string): string | undefined {
+	const trimmed = rawUrl.trim();
+	const url = trimmed.startsWith("git:") ? trimmed.slice(4).trim() : trimmed;
+	const schemeIndex = url.indexOf("://");
+	if (schemeIndex !== -1) {
+		const rest = url.slice(schemeIndex + 3);
+		const pathStart = rest.search(/[/?#]/);
+		const authority = pathStart === -1 ? rest : rest.slice(0, pathStart);
+		const atIndex = authority.lastIndexOf("@");
+		return atIndex === -1 ? undefined : authority.slice(0, atIndex);
+	}
+	const slashIndex = url.indexOf("/");
+	const head = slashIndex === -1 ? url : url.slice(0, slashIndex);
+	const atIndex = head.indexOf("@");
+	if (atIndex === -1) return undefined;
+	const colonBeforeAt = head.lastIndexOf(":", atIndex);
+	if (colonBeforeAt === 1 && /^[A-Za-z]:[\\/]/.test(url)) return undefined;
+	if (colonBeforeAt !== -1 && slashIndex === -1) return undefined;
+	return head.slice(0, atIndex);
+}
+
+/** Reject `\` (raw or percent-encoded) in Git URL userinfo before `@` to prevent URL parser host confusion. */
+export function assertSafeGitUrlUserinfo(rawUrl: string): void {
+	const userinfo = extractGitUrlUserinfo(rawUrl);
+	if (userinfo === undefined) return;
+	let decoded = userinfo;
+	try {
+		decoded = decodeURIComponent(userinfo);
+	} catch {
+		// Malformed percent-encoding is still checked on the raw userinfo and in `refuseGitOperand`.
+	}
+	if (userinfo.includes("\\") || decoded.includes("\\")) {
+		throw new Error(`Refusing git URL with backslash in userinfo: ${rawUrl}`);
+	}
+}
+
+function isGitLikeUrlWithUserinfo(source: string): boolean {
+	const trimmed = source.trim();
+	if (!isLocalPath(trimmed) || /^(?:git\+)?(?:https?|ssh|git):\/\//i.test(trimmed)) {
+		return true;
+	}
+	// Bare SCP-like URLs (`user\foo@host:org/repo`) where `@` precedes `:` and is not a relative/Windows path.
+	return /^[^/\\@:.][^/@:]*@[A-Za-z0-9.-]+:[^\\/]/.test(trimmed);
 }
 
 function isExactNpmVersion(version: string | undefined): boolean {
@@ -1708,6 +1798,10 @@ export class DefaultPackageManager implements PackageManager {
 			};
 		}
 
+		if (isGitLikeUrlWithUserinfo(source)) {
+			assertSafeGitUrlUserinfo(source);
+		}
+
 		if (isLocalPath(source)) {
 			return { type: "local", path: source };
 		}
@@ -2110,6 +2204,7 @@ export class DefaultPackageManager implements PackageManager {
 
 	/** Git reads a leading `-` as an option, and `--upload-pack` or `ext::` runs a command. */
 	private refuseGitOperand(value: string): void {
+		assertSafeGitUrlUserinfo(value);
 		let decoded: string;
 		try {
 			decoded = decodeURIComponent(value);
@@ -2167,6 +2262,7 @@ export class DefaultPackageManager implements PackageManager {
 	}
 
 	private async updateGit(source: GitSource, scope: SourceScope): Promise<void> {
+		this.refuseGitOperand(source.repo);
 		const targetDir = this.getGitInstallPath(source, scope);
 		if (!existsSync(targetDir)) {
 			await this.installGit(source, scope);
@@ -2216,29 +2312,51 @@ export class DefaultPackageManager implements PackageManager {
 		return join(dirname(targetDir), `.${basename(targetDir)}.nycode-update-incomplete`);
 	}
 
-	private async cleanAndInstallGitDependencies(targetDir: string, markerPath: string): Promise<void> {
+	private nextGitStagingToken(targetDir: string): string {
+		const base = `${Date.now()}`;
+		if (!existsSync(`${targetDir}.stage.${base}`) && !existsSync(`${targetDir}.backup.${base}`)) {
+			return base;
+		}
+		for (let index = 1; ; index++) {
+			const candidate = `${base}-${index}`;
+			if (!existsSync(`${targetDir}.stage.${candidate}`) && !existsSync(`${targetDir}.backup.${candidate}`)) {
+				return candidate;
+			}
+		}
+	}
+
+	private renameGitDirectory(oldPath: string, newPath: string): void {
+		renameWithRetrySync(oldPath, newPath);
+	}
+
+	private async cleanAndInstallGitDependenciesInDir(workDir: string, displayDir: string): Promise<boolean> {
 		// Clean untracked files (extensions should be pristine). On Windows, files loaded by
 		// another process (e.g. a native module of this extension in another nycode session) cannot
-		// be deleted, so git clean fails. Still install dependencies for the new commit, but keep
-		// the marker so the next update retries the clean.
+		// be deleted, so git clean fails. Still install dependencies for the new commit, and return
+		// false so the caller keeps the incomplete marker to retry the clean on the next update.
 		let cleaned = true;
 		try {
-			await this.runCommand("git", ["clean", "-fdx"], { cwd: targetDir });
+			await this.runCommand("git", ["clean", "-fdx"], { cwd: workDir });
 		} catch (error) {
 			cleaned = false;
 			const reason = error instanceof Error ? error.message : String(error);
 			this.emitProgress({
 				type: "progress",
 				action: "update",
-				source: targetDir,
-				message: `Could not remove all untracked files in ${targetDir} (${reason}). Files may be in use by another nycode session; close it and run the update again.`,
+				source: displayDir,
+				message: `Could not remove all untracked files in ${displayDir} (${reason}). Files may be in use by another nycode session; close it and run the update again.`,
 			});
 		}
 
-		const packageJsonPath = join(targetDir, "package.json");
+		const packageJsonPath = join(workDir, "package.json");
 		if (existsSync(packageJsonPath)) {
-			await this.runNpmCommand(this.getGitDependencyInstallArgs(), { cwd: targetDir });
+			await this.runNpmCommand(this.getGitDependencyInstallArgs(), { cwd: workDir });
 		}
+		return cleaned;
+	}
+
+	private async cleanAndInstallGitDependencies(targetDir: string, markerPath: string): Promise<void> {
+		const cleaned = await this.cleanAndInstallGitDependenciesInDir(targetDir, targetDir);
 		if (cleaned) {
 			rmSync(markerPath, { force: true });
 		}
@@ -2258,18 +2376,71 @@ export class DefaultPackageManager implements PackageManager {
 			timeoutMs: NETWORK_TIMEOUT_MS,
 		});
 		const markerPath = this.getGitUpdateMarkerPath(targetDir);
-		if (localHead.trim() === targetHead.trim()) {
-			if (existsSync(markerPath)) {
-				await this.cleanAndInstallGitDependencies(targetDir, markerPath);
-			} else {
-				await this.repairMissingGitDependencies(targetDir);
-			}
+		const headChanged = localHead.trim() !== targetHead.trim();
+		const needsClean = existsSync(markerPath);
+		const needsRepair = !headChanged && !needsClean && this.hasMissingGitDependencies(targetDir);
+		if (!headChanged && !needsClean && !needsRepair) {
 			return;
 		}
 
-		writeFileSync(markerPath, "", "utf-8");
-		await this.runCommand("git", ["reset", "--hard", commitRef], { cwd: targetDir });
-		await this.cleanAndInstallGitDependencies(targetDir, markerPath);
+		if (!existsSync(join(targetDir, ".git"))) {
+			if (!headChanged) {
+				if (needsClean) {
+					await this.cleanAndInstallGitDependencies(targetDir, markerPath);
+				} else {
+					await this.repairMissingGitDependencies(targetDir);
+				}
+				return;
+			}
+			writeFileSync(markerPath, "", "utf-8");
+			await this.runCommand("git", ["reset", "--hard", commitRef], { cwd: targetDir });
+			await this.cleanAndInstallGitDependencies(targetDir, markerPath);
+			return;
+		}
+
+		const token = this.nextGitStagingToken(targetDir);
+		const stageDir = `${targetDir}.stage.${token}`;
+		const backupDir = `${targetDir}.backup.${token}`;
+		try {
+			cpSync(targetDir, stageDir, { recursive: true, verbatimSymlinks: true });
+			let cleaned = true;
+			if (headChanged) {
+				await this.runCommand("git", ["reset", "--hard", commitRef], { cwd: stageDir });
+				cleaned = await this.cleanAndInstallGitDependenciesInDir(stageDir, targetDir);
+			} else if (needsClean) {
+				cleaned = await this.cleanAndInstallGitDependenciesInDir(stageDir, targetDir);
+			} else {
+				await this.runNpmCommand(this.getGitDependencyInstallArgs(), { cwd: stageDir });
+			}
+
+			let movedLiveToBackup = false;
+			try {
+				this.renameGitDirectory(targetDir, backupDir);
+				movedLiveToBackup = true;
+				this.renameGitDirectory(stageDir, targetDir);
+			} catch (activationError) {
+				if (movedLiveToBackup && !existsSync(targetDir) && existsSync(backupDir)) {
+					try {
+						this.renameGitDirectory(backupDir, targetDir);
+					} catch (restoreError) {
+						throw new AggregateError(
+							[activationError, restoreError],
+							`Failed to activate staged git update for ${targetDir} and failed to restore backup`,
+						);
+					}
+				}
+				throw activationError;
+			}
+
+			rmSync(backupDir, { recursive: true, force: true });
+			if (cleaned) {
+				rmSync(markerPath, { force: true });
+			} else {
+				writeFileSync(markerPath, "", "utf-8");
+			}
+		} finally {
+			rmSync(stageDir, { recursive: true, force: true });
+		}
 	}
 
 	private async refreshTemporaryGitSource(source: GitSource, sourceStr: string, installedPath: string): Promise<void> {

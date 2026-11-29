@@ -14,6 +14,7 @@ import { ModelRuntime } from "../../../core/model-runtime.ts";
 import { ProjectTrustStore } from "../../../core/trust-manager.ts";
 import { openBrowser } from "../../../utils/open-browser.ts";
 import { questionTerminal } from "../../../utils/terminal-question.ts";
+import { checkoutRoot } from "../../_shared/project/project-root.ts";
 import {
 	addMcpServerConfig,
 	getMcpToolExposure,
@@ -30,6 +31,7 @@ import {
 	McpSignInCancelledError,
 	signInMcpServer,
 } from "../runtime/runtime.ts";
+import { isMcpToolModelVisible } from "../tools.ts";
 
 const HELP = `${chalk.bold("Usage:")}
   ${APP_NAME} mcp add <server> [options] -- <command> [args...]
@@ -239,10 +241,13 @@ export async function runMcpCommand(args: string[], options: McpCommandOptions):
 	}
 	const projectTrusted = new ProjectTrustStore(options.agentDir).get(options.cwd) === true;
 	const loaded = loadMcpConfig({ agentDir: options.agentDir, cwd: options.cwd, projectTrusted });
-	const untrustedNote =
-		!projectTrusted && existsSync(projectConfig)
-			? `${projectConfig} is ignored because the project is not trusted. Start ${APP_NAME} in the project to trust it.`
-			: undefined;
+	const dotMcpConfig = join(checkoutRoot(options.cwd), ".mcp.json");
+	const untrustedFile = !projectTrusted
+		? [projectConfig, dotMcpConfig].find((candidate) => existsSync(candidate))
+		: undefined;
+	const untrustedNote = untrustedFile
+		? `${untrustedFile} is ignored because the project is not trusted. Start ${APP_NAME} in the project to trust it.`
+		: undefined;
 	const credentials = options.credentials ?? new McpOAuthCredentialStore();
 	const providerToken = options.providerToken ?? createProviderTokenReader(options.agentDir);
 
@@ -538,9 +543,10 @@ async function list(
 			} catch {
 				// The connection records the state and error.
 			}
+			const visibleTools = connection.tools.filter(isMcpToolModelVisible);
 			report.state = connection.state;
-			report.tools = connection.tools.map((tool) => tool.name);
-			const overrides = connection.tools.flatMap((tool) => {
+			report.tools = visibleTools.map((tool) => tool.name);
+			const overrides = visibleTools.flatMap((tool) => {
 				const exposure = getMcpToolExposure(entry.config, tool.name);
 				return exposure === report.exposure ? [] : [[tool.name, exposure] as const];
 			});
@@ -612,7 +618,9 @@ async function login(
 	// Connecting first answers whether a sign-in is needed and records the server's challenge.
 	try {
 		await connection.getClient();
-		log(`Already signed in to MCP server "${name}" (${connection.tools.length} tools).`);
+		log(
+			`Already signed in to MCP server "${name}" (${connection.tools.filter(isMcpToolModelVisible).length} tools).`,
+		);
 		return 0;
 	} catch {
 		if (connection.state !== "needs-auth") {
@@ -653,7 +661,7 @@ async function login(
 		error(`Signed in, but ${errorMessage(connectError)}`);
 		return 1;
 	}
-	log(`Signed in to MCP server "${name}" (${connection.tools.length} tools).`);
+	log(`Signed in to MCP server "${name}" (${connection.tools.filter(isMcpToolModelVisible).length} tools).`);
 	return 0;
 }
 

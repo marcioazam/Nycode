@@ -1,13 +1,5 @@
-import {
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { ModelsError } from "@nycode/ai";
 import chalk from "chalk";
@@ -32,7 +24,7 @@ import {
 } from "./config.ts";
 import type { InlineExtension } from "./core/extensions/types.ts";
 import { ModelRuntime } from "./core/model-runtime.ts";
-import { DefaultPackageManager, isOfflineModeEnabled } from "./core/package-manager.ts";
+import { DefaultPackageManager, isOfflineModeEnabled, renameWithRetrySync } from "./core/package-manager.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
 import { DefaultResourceLoader, formatPackageInstallWarning, isBuiltinExtension } from "./core/resource-loader.ts";
 import { SettingsManager } from "./core/settings-manager.ts";
@@ -58,6 +50,7 @@ type UpdateTarget = { type: "all" } | { type: "self" } | { type: "extensions"; s
 
 const MANAGED_INSTALL_MARKER = "managed-install.json";
 const MANAGED_RELEASE_VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+const MANAGED_RETIRED_RELEASE_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?\.retired\.\d+\.[0-9a-f]+$/i;
 
 function getActiveManagedInstallRoot(): string | undefined {
 	const configuredRoot = process.env.NYCODE_MANAGED_INSTALL_ROOT?.trim();
@@ -151,7 +144,7 @@ function activateManagedRelease(managedRoot: string, version: string): void {
 	const temporaryPath = join(managedRoot, `current-version.tmp.${process.pid}-${Date.now()}`);
 	try {
 		writeFileSync(temporaryPath, `${version}\n`);
-		renameSync(temporaryPath, currentPath);
+		renameWithRetrySync(temporaryPath, currentPath);
 	} finally {
 		rmSync(temporaryPath, { force: true });
 	}
@@ -159,7 +152,7 @@ function activateManagedRelease(managedRoot: string, version: string): void {
 
 // Keep the active release and the one running this update, which other open
 // sessions likely still use and which allows rolling back by editing current-version.
-function pruneManagedReleases(managedRoot: string, activeVersion: string): void {
+export function pruneManagedReleases(managedRoot: string, activeVersion: string): void {
 	const releasesRoot = join(managedRoot, "releases");
 	let entries: string[];
 	try {
@@ -168,9 +161,20 @@ function pruneManagedReleases(managedRoot: string, activeVersion: string): void 
 		return;
 	}
 	for (const entry of entries) {
+		if (MANAGED_RETIRED_RELEASE_RE.test(entry)) {
+			try {
+				rmSync(join(releasesRoot, entry), { force: true, recursive: true });
+			} catch {
+				// Files in a previously retired release are still locked; retry on the next update.
+			}
+			continue;
+		}
 		if (entry === activeVersion || entry === VERSION || !MANAGED_RELEASE_VERSION_RE.test(entry)) continue;
+		const releasePath = join(releasesRoot, entry);
+		const retiredPath = `${releasePath}.retired.${Date.now()}.${randomBytes(4).toString("hex")}`;
 		try {
-			rmSync(join(releasesRoot, entry), { force: true, recursive: true });
+			renameWithRetrySync(releasePath, retiredPath);
+			rmSync(retiredPath, { force: true, recursive: true });
 		} catch {
 			// Files may be in use (e.g. loaded native modules on Windows); retry on the next update.
 		}
@@ -261,7 +265,8 @@ async function runManagedSelfUpdate(managedRoot: string, version: string): Promi
 
 		await runManagedNpmCi(stageDir);
 		verifyManagedRelease(stageDir, version);
-		renameSync(stageDir, releaseDir);
+		renameWithRetrySync(stageDir, releaseDir);
+		stageDir = undefined;
 		activateManagedRelease(managedRoot, version);
 		pruneManagedReleases(managedRoot, version);
 	} finally {
