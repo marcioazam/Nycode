@@ -4,10 +4,10 @@ Data: 2026-11-30. Branch `epic/codex-audit-improvements`, PR [#460](https://gith
 
 ## Resumo
 
-- **39 achados fechados**: 27 implementados (inteiros ou em parte) e 12 rejeitados com evidência. Das partes implementadas, 4 mudam o que o modelo lê e ficaram atrás de flag desligada; o resto é correção de defeito ou endurecimento sem custo de tokens e vem ligado.
+- **39 achados fechados**: 26 implementados (inteiros ou em parte) e 13 rejeitados com evidência. Das partes implementadas, 4 mudam o que o modelo lê e ficaram atrás de flag desligada; o resto é correção de defeito ou endurecimento sem custo de tokens e vem ligado.
 - **CI da PR**: os 6 alertas ReDoS do CodeQL e a falha do `ci-security` (trufflehog) foram corrigidos na causa, sem suppress.
 - **Segurança**: 6 bypasses do guard e dos hooks fechados (24); o git interno ficou isolado de hooks, fsmonitor, drivers de diff e `GIT_*` herdados (25); um paste começando com `!` não roda mais no shell local (27); segredos em texto livre são redigidos no crash log e no `/bug` (02); bombas de descompressão são recusadas antes de decodificar (29); links OSC 8 e títulos de janela não aceitam mais sequências de escape (27).
-- **Robustez**: escrita atômica de `auth.json`/`settings.json` (23), lock entre processos no arquivo de sessão (04), RPC resistente a entrada não-objeto e a comandos em sequência durante troca de sessão (26), CAS no início de turno (26), `--mode json` com exit 1 em falha (01).
+- **Robustez**: escrita atômica de `auth.json`/`settings.json` (23), RPC resistente a entrada não-objeto e a comandos em sequência durante troca de sessão (26), CAS no início de turno (26), `--mode json` com exit 1 em falha (01).
 
 ## Achado → commit → teste → impacto
 
@@ -24,7 +24,6 @@ Data: 2026-11-30. Branch `epic/codex-audit-improvements`, PR [#460](https://gith
 | 25 git interno | `90c0ab008` | `test/internal-git-hardening.test.ts`, `test/footer-data-provider.test.ts`, `test/package-command-paths.test.ts` | Segurança: abrir um checkout hostil não executa código dele |
 | 24 bypasses | `c2ae8844f` | `test/harness/permissions/guard-bypasses.test.ts` | Segurança |
 | 27 TUI | `3d5a2e9c8` | `packages/tui/test/terminal-hygiene.test.ts`, `test/tui-input-hygiene.test.ts` | Segurança/UX |
-| 04 lock de sessão | `cc9dc410e` | `test/session-writer-lock.test.ts` | Integridade da sessão |
 | 31 hooks | `2e66c6011` | `test/harness/hooks/output/hook-output-and-stop.test.ts` | Todos os motivos de Stop chegam ao modelo; até 8 hooks em background |
 | 33 skills/board | `eccf3c42a` | `test/skills-scan-hardening.test.ts`, `test/harness/subagent/team/team.test.ts` | Sem skills duplicadas em ciclo; board paginado |
 | 18 `/goal` budget | `4767dbed5` | `test/harness/goal/goal-budget.test.ts` | Controle de gasto opt-in |
@@ -52,7 +51,6 @@ Ligar qualquer uma por padrão exige a eval pareada de [backlog.md](backlog.md) 
 
 ## Riscos
 
-- **Lock de sessão (04)**: um processo nycode que morra sem rodar o handler de `exit` (SIGKILL) deixa um `.lock`; o próximo escritor detecta o pid morto e assume. Em sistema de arquivos compartilhado entre máquinas, o pid de outra máquina não é verificável (fica como vivo se coincidir com um pid local).
 - **Git interno (25)**: quem exporta `GIT_DIR`/`GIT_WORK_TREE` de propósito (por exemplo, um repositório de dotfiles) deixa de ver o branch dele no rodapé e no `/diff`; é o mesmo comportamento do Codex.
 - **Guarda de confirmação (27)**: Enter nos primeiros 400 ms de um pedido de permissão é ignorado.
 - **Trap (24)**: `trap` com ação perigosa agora é negado também em `--bypass`, como os outros comandos catastróficos.
@@ -67,7 +65,7 @@ Ligar qualquer uma por padrão exige a eval pareada de [backlog.md](backlog.md) 
 
 ## Rollback
 
-Cada achado é um commit independente sobre a base da PR; `git revert <commit>` desfaz um achado sem tocar os outros. Ordem segura de reversão, se necessária: as flags (11, 16, 31-spill, 35-framing) não precisam de rollback (basta não ligar); 04 e 25 são os de maior raio (escrita de sessão, git interno) e revertem isoladamente; 0aeebf780 (ReDoS) não deve ser revertido, porque reabre os alertas do CodeQL.
+Cada achado é um commit independente sobre a base da PR; `git revert <commit>` desfaz um achado sem tocar os outros. Ordem segura de reversão, se necessária: as flags (11, 16, 31-spill, 35-framing) não precisam de rollback (basta não ligar); 25 é o de maior raio (git interno) e reverte isoladamente; o lock de sessão do 04 já foi revertido (`e87a1645f`); 0aeebf780 (ReDoS) não deve ser revertido, porque reabre os alertas do CodeQL.
 
 ## Verificação
 

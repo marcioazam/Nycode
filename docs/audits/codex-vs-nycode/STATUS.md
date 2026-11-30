@@ -2,7 +2,7 @@
 
 Atualizado em 2026-11-30. Branch `epic/codex-audit-improvements`, worktree `~/source/nycode-epic-codex`, PR [#460](https://github.com/marcioazam/nycode/pull/460).
 
-Os 39 achados estão fechados: **27 implementados** (inteiros ou em parte, com a parte restante rejeitada com evidência) e **12 rejeitados com evidência**. Mudanças que alteram o que o modelo lê ficaram atrás de uma flag `NYCODE_*` desligada por padrão. O relatório consolidado está em [RELATORIO-FINAL.md](RELATORIO-FINAL.md); as rejeições estão em [rejeitados.md](rejeitados.md#rejeitados-na-implementação-2026-11-30-r-01-a-r-31).
+Os 39 achados estão fechados: **26 implementados** (inteiros ou em parte, com a parte restante rejeitada com evidência) e **13 rejeitados com evidência**. Mudanças que alteram o que o modelo lê ficaram atrás de uma flag `NYCODE_*` desligada por padrão. O relatório consolidado está em [RELATORIO-FINAL.md](RELATORIO-FINAL.md); as rejeições estão em [rejeitados.md](rejeitados.md#rejeitados-na-implementação-2026-11-30-r-01-a-r-32).
 
 Os commits de 2026-11-30 (passos 0 a 3 do goal) foram feitos no thread principal: os subagentes `swarm-worker` falharam ao iniciar (o Devin, único modelo da política de roteamento, recusou o cliente: "Your Windsurf version is out of date"), e o `git-delivery` roda no mesmo provedor. Por isso os pushes foram `git push` direto, sem force, na branch da PR.
 
@@ -15,7 +15,7 @@ Legenda: **feito**; **flag** = implementado atrás da flag indicada (desligada);
 | 01 `--mode json` exit 1 + `-o` | feito | `4c6b5d8e4` | `test/print-mode.test.ts` | 3 stop reasons com exit 0; `-o` não gravava |
 | 02 redação de segredos | feito | `bb27d6e05` | `test/redact-secrets.test.ts` | 3 falhas (crash log, JSON livre, hint) |
 | 03 sticky routing | feito (antes) | ver histórico da PR | `packages/ai/test/codex-turn-state-ws-tools-schema.test.ts` | — |
-| 04 lock de escritor | feito; `.jsonl.zst` rejeitado (R-01) | `cc9dc410e` | `test/session-writer-lock.test.ts` | 3 falhas (segundo escritor gravou) |
+| 04 lock de escritor + `.jsonl.zst` | rejeitado (R-01, R-32); o lock entrou em `cc9dc410e` e foi revertido em `e87a1645f` | — | — | lock bloqueou a entrega de sessão entre processos |
 | 05 cache BM25 | feito (antes) | ver histórico | testes de `tool-search` | — |
 | 06 sandbox de SO | rejeitado (R-16) | — | — | — |
 | 07 apply_patch freeform | rejeitado (R-25) | — | — | — |
