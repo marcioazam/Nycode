@@ -4,7 +4,7 @@ Comparação do Kimi Code (MoonshotAI/kimi-code, MIT, TypeScript) com o nycode, 
 piorar o custo x benefício. Só documentação: nenhum código, teste, config ou prompt do nycode é alterado por esta
 auditoria.
 
-Estado: **Fase 0 concluída; Fases 1-4 pendentes**. O detalhe por fase está em [STATUS.md](STATUS.md) e o prompt de
+Estado: **Fase 0 concluída; Fase 1 parcial** (inventário de todos os arquivos, núcleo lido só no `acp-server`); Fases 2-4 pendentes. O detalhe por fase está em [STATUS.md](STATUS.md) e o prompt de
 continuação para o Claude Code em [PROMPT-GOAL.md](PROMPT-GOAL.md).
 
 | | Repositório | Ref | SHA |
@@ -22,8 +22,8 @@ Documentos desta auditoria, com o estado de cada um:
 |---|---|---|
 | [STATUS.md](STATUS.md) | fase a fase: o que está finalizado, o que falta, evidência | **pronto** |
 | [PROMPT-GOAL.md](PROMPT-GOAL.md) | prompt de continuação (Claude Code) para fechar as Fases 1-4 | **pronto** |
-| `arquitetura.md` | mapa de camadas lado a lado e o delta kimi-cli → kimi-code | pendente |
-| `inventario.md` + `inventario/<grupo>.md` | cada arquivo de código → dono no nycode, status de leitura | pendente |
+| [arquitetura.md](arquitetura.md) | mapa de camadas lado a lado e o delta kimi-cli → kimi-code | **pronto** |
+| [inventario.md](inventario.md) + `inventario/<grupo>.md` | cada arquivo de código → dono no nycode, status de leitura | **parcial** (todas as linhas; 47 de 2.839 do núcleo lidos) |
 | `matriz.md` | matriz por área com arquivo:linha dos dois lados | pendente |
 | `comparacoes/<area>.md` | trace ponta a ponta por área | pendente |
 | `achados/NN-<tema>.md` | um por achado, com spec de execução | pendente |
@@ -58,7 +58,7 @@ Documentos desta auditoria, com o estado de cada um:
 | Item | Valor |
 |---|---:|
 | Arquivos rastreados (`git ls-files`) | 6.505 |
-| Arquivos de código (`.ts`/`.tsx`/`.vue`/`.mjs`/`.js`) | 5.638 |
+| Arquivos de código (`.ts`/`.tsx`/`.vue`/`.mjs`/`.js`) | 5.636 (a Fase 0 contou 5.638; recontado na Fase 1) |
 | Arquivos de teste (`*.test.ts`/`*.spec.ts`) | 1.761 |
 | Pacotes | 24 |
 | Apps | 4 (`kimi-code`, `desktop`, `vis`, `vscode`) |
@@ -67,9 +67,10 @@ Documentos desta auditoria, com o estado de cada um:
 Distribuição de código por pacote (top): `agent-core-v2` 1.443, `apps/desktop` 731, `apps/kimi-code` 682,
 `app-components` 328, `app-client` 270, `kap-server` 266, `core` 258, `app-core` 254, `vscode` 168, `minidb` 134.
 
-## Mapa do alvo (para a Fase 1)
+## Mapa do alvo (rascunho da Fase 0)
 
-O Kimi Code não é fork do Pi, mas importa uma peça: `packages/pi-tui` é o fork do `packages/tui` do pi.
+O Kimi Code não é fork do Pi, mas importa uma peça: `packages/pi-tui` é o fork do `packages/tui` do pi. Este mapa foi
+confirmado ou corrigido linha a linha em [arquitetura.md](arquitetura.md); lá estão as entradas com `arquivo:linha`.
 
 | Camada | Kimi Code | Equivalente no nycode |
 |---|---|---|

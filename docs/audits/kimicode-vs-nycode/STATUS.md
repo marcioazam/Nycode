@@ -1,65 +1,102 @@
-# STATUS — auditoria Kimi Code x nycode
+# STATUS: auditoria Kimi Code x nycode
 
-Registro honesto do que está feito e do que falta. Atualizado em 2026-11-29.
+O que está feito e o que falta, com evidência. Atualizado em 2026-11-29.
 
-- Repositório: `marcioazam/nycode`, worktree `~/source/nycode-audit-kimicode`, branch `docs/kimicode-vs-nycode-audit`.
-- Base: `origin/main` `34ac275fc`. A branch está **igual** a `origin/main` (0 à frente, 0 atrás) e **não existe no
-  remoto**: nada desta auditoria foi commitado ainda.
+- Repositório: `marcioazam/nycode`, worktree `~/source/nycode-audit-kimicode`, branch `docs/kimicode-vs-nycode-audit`,
+  PR #461 (só documentação). A branch inclui o merge de `origin/main` (#459, `a58854f91`).
 - Alvo: `~/source/kimi-code-ref`, tag `@moonshot-ai/kimi-code@2.8.1`, SHA `62402f173c5a838a1c1f8fa263b637a22486fa39`.
-- Referência histórica: `~/source/kimi-cli-ref`, tag `1.52.0`, SHA `9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82`.
+- Referência histórica: `~/source/kimi-cli-ref`, tag `1.52.0`, SHA `9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82`. O clone
+  da Fase 0 tinha sumido do disco e foi refeito em 2026-11-29 (mesmo SHA).
 
-## Finalizado
+## Fases
+
+| Fase | Estado | Evidência |
+|---|---|---|
+| 0: fonte, vetting, índice, censo | **Finalizada** | [README.md](README.md), Fase 0 e Censo |
+| 1: inventário 100% | **Parcial** | [inventario.md](inventario.md), [arquitetura.md](arquitetura.md); detalhes abaixo |
+| 2: matriz e comparações | Não iniciada | depende do fim da Fase 1 |
+| 3: achados e plano | Não iniciada | depende da Fase 2 |
+| 4: entrega final | Não iniciada | depende da Fase 3 |
+
+## Fase 1: o que está pronto
 
 | Item | Estado | Evidência |
 |---|---|---|
-| Fase 0.1 clone raso do Kimi Code na tag estável | **Finalizado** | `~/source/kimi-code-ref`, `git describe` = `@moonshot-ai/kimi-code@2.8.1`, 1 commit (raso) |
-| Fase 0.2 vetting do clone (`presente-de-grego`) | **Finalizado** | 3 achados `HIGH` de `npm-lifecycle-script`, todos lidos e aceitos (README.md, Fase 0); nenhum `curl\|sh`, nenhum comando remoto, nenhum caractere de largura zero |
-| Fase 0.3 índice `codegraph` no clone | **Finalizado** | `.codegraph/codegraph.db` (543 MB, gitignored), `codegraph explore` utilizável |
-| Fase 0.4 clone histórico do kimi-cli | **Finalizado** | `~/source/kimi-cli-ref`, tag `1.52.0`, Apache-2.0, arquivado a montante |
-| Censo do alvo (contagem que fecha com `git ls-files`) | **Finalizado** | 6.505 rastreados, 5.638 de código, 1.761 de teste, 24 pacotes, 4 apps (README.md, Censo) |
-| Mapa de camadas alvo → nycode | **Finalizado (rascunho)** | tabela no README.md; a Fase 1 confirma cada linha com `arquivo:linha` |
-| README.md da auditoria | **Finalizado** | índice, SHAs, método, censo, licença |
-| PROMPT-GOAL.md (continuação no Claude Code) | **Finalizado** | prompt de 4.000 caracteres |
+| Cobertura de todos os arquivos rastreados | **Finalizado** | 5.679 incluídos (um por linha em 87 tabelas de grupo) + 826 excluídos (glob e motivo) = 6.505 = `git ls-files \| wc -l` |
+| Papel de cada arquivo | **Finalizado, mecânico** | papel derivado dos `export`, dos títulos de `describe`/`it` e do nome dos componentes Vue; nos 47 arquivos do `acp-server`, papel escrito a partir da leitura |
+| Dono no nycode | **Finalizado, por regra de diretório** | 4.738 arquivos com dono e 941 `sem equivalente`; cada caminho citado existe na worktree (o script de conferência checa) |
+| Superfícies de app (`apps/desktop`, `apps/vis`, `apps/vscode`, `packages/app-*`) | **Finalizado** | 2.193 arquivos `fora de escopo: superfície de app` (decisão 1) |
+| Leitura integral do núcleo | **Parcial: 47 de 2.839** | `packages/acp-server` lido inteiro (47 arquivos, 8.679 linhas, código e testes); os outros 2.792 arquivos do núcleo estão `parcial` |
+| Outros pacotes (`pi-tui`, `minidb`, `klient`, `testkit`, `migration-legacy`, `session-import`, `tree-sitter-bash`, `product`, scripts, testes) | **Parcial** | 647 arquivos com papel mecânico e status `parcial` |
+| `arquitetura.md` | **Finalizado** | camadas lado a lado com `arquivo:linha`, correção de 5 linhas do mapa rascunho e delta kimi-cli → kimi-code com evidência nos dois clones |
+| Correção do censo | **Finalizado** | os arquivos `.ts/.tsx/.vue/.mjs/.js` são 5.636, não 5.638; mais 45 de outras extensões de código, menos 2 manifestos gerados |
 
-## Pendente
+## Fase 1: o que falta
 
-Nenhuma das fases de análise foi iniciada. Nada de `inventario.md`, `matriz.md`, `comparacoes/`, `achados/`,
-`plano-execucao.md`, `backlog.md`, `rejeitados.md` ou `fontes.md` existe.
+1. **Ler por inteiro os 2.792 arquivos do núcleo que faltam** (cerca de 678 mil linhas): `agent-core-v2` (1.448
+   arquivos), `apps/kimi-code` (682), `kap-server` (266), `core` (258), `node-sdk` (86) e `oauth` (54). Em cada grupo
+   lido, trocar o papel mecânico pelo papel escrito na leitura, refinar o dono quando a regra de diretório errar, marcar
+   `lido` e acrescentar as "Notas da lane".
+2. Decidir para cada grupo de "outros pacotes" se fica `parcial` com motivo (ex.: `minidb` sem equivalente e fora do
+   caminho do agente) ou se é lido.
+3. Os donos por regra de diretório são aproximados: um arquivo de mídia aponta para
+   `packages/coding-agent/src/utils/image-process.ts` mesmo quando trata só de detectar o tipo de arquivo. A leitura do
+   grupo corrige isso.
 
-| Fase | O que falta | Bloqueio |
-|---|---|---|
-| 1 — inventário 100% | mapear os 5.638 arquivos de código para dono no nycode, com status de leitura; núcleo do agente 100% "lido" | nada; é o próximo passo |
-| 2 — matriz | 24 áreas mínimas com `arquivo:linha` dos dois lados | depende da Fase 1 |
-| 3 — classificação A/B/C | por achado, com a regra da dúvida → B | depende da Fase 2 |
-| 4 — documentação de execução | `achados/NN-*.md` com spec (arquivos, testes, eval, aceite, rollback), `plano-execucao.md`, `backlog.md`, `rejeitados.md`, `fontes.md` | depende da Fase 2 |
-| Pesquisa web | docs oficiais do Kimi Code, changelog das últimas 20 releases da CLI, especificidades dos modelos Kimi (K2 e sucessores: tool calling, contexto, cache, thinking), benchmarks publicados | nada |
-| Cruzamento com auditorias irmãs | `docs/audits/opencode-vs-nycode/`, `ohmypi-vs-nycode/`, `codex-vs-nycode/` na `origin/main` para não duplicar achados | depende da Fase 2 |
-| Entrega | commit dos docs, push da branch, PR não funcional contra `main` | depende da Fase 4 |
+**Bloqueio observado em 2026-11-29:** as lanes de leitura (subagentes `swarm-worker`) falharam três vezes com a mensagem
+do Devin `Your Windsurf version is out of date`, que com a identidade da CLI do Devin indica cota diária ou semanal
+esgotada. A política de roteamento permite só `devin2/glm-5.3`, e as contas `devin` e `devin3` estavam ocupadas por
+outras sessões. Sem workers, a sessão principal leu o `acp-server`. Ler o resto do núcleo na sessão principal custaria
+milhões de tokens de modelo caro, então fica para quando houver cota.
+
+## Como continuar a Fase 1
+
+As ferramentas estão em `~/.local/share/kimi-audit/` (fora do repo). Copie para `/tmp/kinv/` antes de usar, porque os
+caminhos são fixos:
+
+| Arquivo | Para quê |
+|---|---|
+| `skel.py` | manifesto (`manifest.json`) e esqueletos dos grupos |
+| `owners.py` | regras de dono por diretório |
+| `fill.py` | preenche só as linhas que ainda têm `?` |
+| `check.py <grupo>...` | conferência: cobertura, campos, vocabulário de status, núcleo `lido`, caminhos do nycode existem |
+| `index.py` | regenera `inventario.md` a partir das tabelas |
+| `BRIEF.md` | brief de uma lane de leitura (um ou mais grupos por lane) |
+| `acp_roles.py` | exemplo de grupo escrito a partir da leitura (o `acp-server`) |
+
+Uma lane recebe o `BRIEF.md` e seus grupos. Ela reescreve as linhas dos grupos com papel lido, dono conferido e `lido`,
+e devolve `check.py <grupos>` com `erros=0`. Depois rode `index.py` e `check.py` sem argumentos. A Fase 1 termina quando
+`check.py` imprimir `erros=0` (hoje imprime `erros=2792`, todos "núcleo não lido").
+
+## O que a Fase 2 precisa
+
+1. Fase 1 com o núcleo `lido` e as "Notas da lane" de cada grupo (insumo das 24 áreas).
+2. A lista "O que é só do Kimi Code" em [arquitetura.md](arquitetura.md) e a nota de ACP em
+   [inventario/acp-server.md](inventario/acp-server.md) viram as primeiras linhas da matriz.
+3. Cruzamento com `docs/audits/opencode-vs-nycode/`, `ohmypi-vs-nycode/` e `codex-vs-nycode/` na `origin/main`.
+4. Pesquisa web (Perplexity mais um provedor independente) sobre docs oficiais, changelog e os modelos Kimi.
 
 ## Decisões registradas
 
-1. **Escopo de leitura**: só o núcleo do agente exige leitura integral. `apps/desktop` (731 arquivos), `apps/vis`,
-   `apps/vscode` e os `packages/app-*` entram com papel e mapeamento, sem leitura linha a linha — o custo não paga o
-   benefício para um harness de CLI.
-2. **kimi-cli não é alvo de porte**: Apache-2.0 arquivado, serve só para explicar o que a reescrita abandonou.
-3. **`packages/pi-tui` é fork do pi**: o ancestral comum existe só nessa camada; não há fase de "diff contra o
-   ancestral" como nas auditorias de fork, só o mapa de camadas.
-4. **Nada foi executado do alvo**: nenhum `pnpm install`, teste, build ou script. O índice `codegraph` é leitura.
-5. **Nenhum código do nycode foi tocado**: `git status` só mostra `.husky/_/` (gerado, não commitar).
+1. **Escopo de leitura**: só o núcleo do agente exige leitura integral. `apps/desktop`, `apps/vis`, `apps/vscode` e os
+   `packages/app-*` entram com papel e mapeamento, sem leitura linha a linha.
+2. **kimi-cli não é alvo de porte**: Apache-2.0 e arquivado, serve só para explicar o que a reescrita abandonou.
+3. **`packages/pi-tui` é fork do pi**: 46 dos 48 arquivos de `src/` têm o mesmo nome no `packages/tui` do nycode, e 11
+   são idênticos.
+4. **Nada foi executado do alvo**: nenhum `pnpm install`, teste, build ou script.
+5. **Nenhum código do nycode foi tocado**: o diff desta auditoria fica em `docs/audits/kimicode-vs-nycode/`.
+6. **Código** = `.ts/.tsx/.vue/.mjs/.js/.cjs/.mts/.c/.h/.mm/.swift/.sh/.nsh`. Dentro do código só saem os 2 manifestos
+   com cabeçalho "do not edit by hand". Fixtures em `.ts`/`.mjs` são código de teste e ficam.
+7. **Status `parcial` mecânico**: preencher todas as linhas antes de ler deixa o inventário inteiro navegável já agora.
+   O status diz a verdade: nada fora do `acp-server` aparece como `lido`.
 
-## Verificação executada
+## Verificação executada (2026-11-29)
 
-- `git status` na worktree: limpo exceto `.husky/_/` (gerado pelo hook do repo).
-- `git rev-list --left-right --count origin/main...HEAD` = `0 0`.
-- `git ls-remote --heads origin | grep -c kimi` = 0 (branch ainda não publicada).
-- Contagens do alvo conferidas contra `git ls-files` do clone.
-- `presente-de-grego` (scan read-only) no clone: 3 achados, todos triados.
-
-## Pendências honestas
-
-1. A auditoria está em 1 de 5 fases. O README descreve o plano, não resultados de comparação: **nenhum achado A/B/C
-   existe ainda**.
-2. O mapa de camadas do README é rascunho de leitura de diretórios, não de funções; a Fase 1 o confirma ou corrige.
-3. Nenhuma pesquisa web foi feita: não há `fontes.md` e nenhum fato externo foi verificado.
-4. Nenhuma medição de tokens foi feita.
-5. A branch não tem commit nem PR; o prompt de continuação está em [PROMPT-GOAL.md](PROMPT-GOAL.md).
+- `git ls-files | wc -l` no clone = 6.505; o manifesto inclui 5.679 e exclui 826.
+- `check.py` em todos os grupos: `erros=2792 linhas=5679 stats={'lido': 47, 'parcial': 3439, 'fora de escopo': 2193}`.
+  Todos os erros são "núcleo não lido".
+- `check.py acp-server`: `erros=0 linhas=47 stats={'lido': 47, ...}`.
+- Todo caminho do nycode citado nas tabelas existe na worktree (conferido pelo `check.py`).
+- `presente-de-grego` no clone novo do kimi-cli: 2 achados `HIGH` `remote-exec` em `scripts/install.sh:6` e `:11`
+  (instalador do uv para usuário final, não executado).
+- `markdownlint-cli2` com `scripts/ci/markdownlint.jsonc` nos arquivos desta auditoria (resultado no commit).

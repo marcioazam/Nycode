@@ -1,23 +1,31 @@
-## GOAL — Auditoria Kimi Code vs nycode: Fases 1-4 e entrega
+## GOAL: Auditoria Kimi Code vs nycode, terminar a Fase 1 (leitura do núcleo)
 
-Repo `marcioazam/nycode`, worktree `~/source/nycode-audit-kimicode`, branch `docs/kimicode-vs-nycode-audit` (PR #461 aberta, docs-only, HEAD `216bc1a8b`). Leia `docs/audits/kimicode-vs-nycode/README.md` e `STATUS.md` antes de agir. Alvo já clonado e vetado: `~/source/kimi-code-ref` (tag `@moonshot-ai/kimi-code@2.8.1`, SHA `62402f1`, índice codegraph pronto). Histórico: `~/source/kimi-cli-ref` (`1.52.0`, arquivado, só leitura). Não instale, não rode teste, build ou script do alvo.
+Repo `marcioazam/nycode`, worktree `~/source/nycode-audit-kimicode`, branch `docs/kimicode-vs-nycode-audit` (PR #461, só documentação). Antes de agir, leia em `docs/audits/kimicode-vs-nycode/` os arquivos `STATUS.md` (estado, bloqueio, ferramentas), `inventario.md` e `arquitetura.md`. Alvo: `~/source/kimi-code-ref` (`@moonshot-ai/kimi-code@2.8.1`, `62402f1`, índice codegraph pronto). Não instale nada e não rode teste, build nem script do alvo.
 
-### Passo 1 — Inventário 100%
+### Estado de partida
 
-Todo arquivo de código do `git ls-files` do clone (5.638: `.ts/.tsx/.vue/.mjs/.js`) por pacote, em lanes paralelas (swarm-orchestration), com: papel em uma linha | dono no nycode (`arquivo`) ou "sem equivalente" | status (lido / parcial com motivo / fora de escopo com motivo). Exclua só gerados, vendor, lockfiles, assets e snapshots, com glob e motivo. Incluídos + excluídos = 6.505. Núcleo do agente (`agent-core-v2`, `core`, `kap-server`, `acp-server`, `apps/kimi-code`, `node-sdk`, `oauth`) fica 100% "lido"; `apps/desktop`, `apps/vis`, `apps/vscode` e `packages/app-*` só com papel e mapeamento. Saída: `inventario.md` + `inventario/<grupo>.md` e `arquitetura.md` (camadas lado a lado e o delta kimi-cli → kimi-code).
+Todos os 6.505 arquivos estão no inventário: 5.679 em 87 tabelas de grupo e 826 excluídos com glob e motivo. Cada linha já tem papel mecânico e dono por regra de diretório. O `acp-server` está lido (47 arquivos). Faltam 2.792 arquivos do núcleo com status `parcial`: `agent-core-v2`, `apps/kimi-code`, `kap-server`, `core`, `node-sdk` e `oauth`.
 
-### Passo 2 — Matriz e comparações
+### Passo 1: preparar
 
-`matriz.md` por linha: Área | Kimi Code (arquivo:linha) | nycode (arquivo:linha) | diferença concreta | quem faz melhor e por quê | tokens | assertividade | latência | manutenção | veredito. Áreas mínimas, cada uma confirmada ou registrada ausente: loop e sessão, modelo de mensagens, tools (edit, write, read, grep/glob, shell, web, todo), subagentes/swarm, plan mode, aprovações/yolo e permissões, checkpoints e time travel, compactação, cache de prompt, prompts de sistema, adaptações dos modelos Kimi (K2+), multi-provedor, MCP, skills/commands, hooks/extensões, ACP e IDE, wire/KAP/SDK, desktop vs TUI, retomada de sessão, telemetria, config e login. Em `comparacoes/<area>.md`, trace ponta a ponta dos dois lados com `arquivo:linha`. Use `codegraph explore` antes de `rg`; confira cada linha citada. Cruze com `docs/audits/{opencode,ohmypi,codex}-vs-nycode/` para não duplicar achado.
+`mkdir -p /tmp/kinv && cp ~/.local/share/kimi-audit/* /tmp/kinv/`. Depois `python3 /tmp/kinv/check.py | tail -1`, que deve imprimir `erros=2792`.
 
-### Passo 3 — Achados e plano
+### Passo 2: lanes de leitura
 
-`achados/NN-<tema>.md`: o que o Kimi Code faz (trecho, arquivo:linha), como o nycode faz (arquivo:linha), diferença, classe (A = custo zero; B = gasta tokens ou mexe em prompt/schema/loop, exige eval; C = pior, coberto, irrelevante ou só Kimi; na dúvida B), benefício, custo, riscos, licença (MIT: atribuição ao portar), spec de execução (arquivos, contrato, passos, testes, eval baseline vs candidato em `packages/evals` ou bench), aceite, rollback, prioridade, tamanho. Depois `plano-execucao.md` (ondas, dependências, PRs, gates), `backlog.md` (A primeiro, B por benefício/custo), `rejeitados.md` (cada C com motivo), `fontes.md` (buscas, URLs, método o200k_base, lacunas). Pesquise na web: Perplexity + 1 provedor independente (docs oficiais, changelog das últimas 20 releases, especificidades dos modelos Kimi, benchmarks publicados); todo fato conferido no clone.
+Rode lanes paralelas `swarm-worker` pela skill swarm-orchestration, com no máximo 4 escritoras e um ou mais grupos `inventario/<grupo>.md` por lane. Cada lane recebe `/tmp/kinv/BRIEF.md` e a lista dos seus grupos. Ela lê cada arquivo inteiro, reescreve as linhas com papel lido, dono conferido (`codegraph explore -p /home/marcio/source/nycode` e depois `ls` na worktree) e status `lido`, acrescenta "Notas da lane" com `arquivo:linha` dos dois lados e devolve `check.py <grupos>` com `erros=0`. O modelo é o padrão: `/tmp/kinv/acp_roles.py` e `inventario/acp-server.md`. Se o Devin recusar por cota ("Windsurf version is out of date"), pare as lanes e registre o bloqueio no STATUS. Não leia o núcleo inteiro na sessão principal.
 
-### Passo 4 — Entrega
+### Passo 3: grupos de outros pacotes
 
-Commits por unidade (`docs: ...`), paths explícitos, nunca `git add -A`; `.husky/_/` é gerado. Atualize `STATUS.md` com fase → evidência → pendências honestas. Push da branch e PR docs-only contra `main`, título/corpo de Epic. Não faça merge.
+Para `pi-tui`, `minidb`, `klient`, `testkit`, `migration-legacy`, `session-import`, `tree-sitter-bash`, `product`, `scripts`, `tests` e `diversos`, decida grupo a grupo entre ler (`lido`) e deixar `parcial: <motivo>`, e registre a decisão.
+
+### Passo 4: fechar
+
+Rode `python3 /tmp/kinv/index.py` e `python3 /tmp/kinv/check.py` (deve dar `erros=0`). Atualize `arquitetura.md` com o que a leitura corrigir e o `STATUS.md` com cada fase, sua evidência e as pendências. Copie as ferramentas alteradas de volta para `~/.local/share/kimi-audit/`.
+
+### Entrega
+
+Commits por unidade (`docs: ...`) com paths explícitos; nunca `git add -A`. `.husky/_/` é gerado e não entra. Faça push da branch para atualizar a PR #461 e não faça merge. A Fase 2 (matriz das 24 áreas) é o goal seguinte.
 
 ### Limites
 
-`git diff --stat` fora de `docs/audits/kimicode-vs-nycode/` vazio. Nunca altere código, teste, config ou prompt do nycode; nunca rode bench; nunca afirme paridade sem `arquivo:linha`. Markdown passa no `markdownlint` do `scripts/ci/run-static.sh`.
+Nada fora de `docs/audits/kimicode-vs-nycode/` no diff. Nunca altere código, teste, config ou prompt do nycode. Nunca rode bench. Nunca afirme equivalência sem `arquivo:linha`. O Markdown tem que passar no `markdownlint` de `scripts/ci/markdownlint.jsonc`.
