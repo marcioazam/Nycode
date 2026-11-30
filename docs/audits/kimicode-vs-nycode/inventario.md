@@ -15,11 +15,11 @@ Gerado por regras determinísticas e conferido por script (método e limites em 
 | Núcleo do agente | 2839 |
 | Superfície de app | 2193 |
 | Outros pacotes, scripts e testes | 647 |
-| Status `lido` | 550 |
-| Status `parcial` | 2936 |
+| Status `lido` | 590 |
+| Status `parcial` | 2896 |
 | Status `fora de escopo` | 2193 |
-| Com dono no nycode | 4565 |
-| `sem equivalente` | 1114 |
+| Com dono no nycode | 4558 |
+| `sem equivalente` | 1121 |
 
 Código = extensões `.ts`, `.tsx`, `.vue`, `.mjs`, `.js`, `.cjs`, `.mts`, `.c`, `.h`, `.mm`, `.swift`, `.sh`, `.nsh`. O censo da Fase 0 contou 5.638 arquivos só com `.ts/.tsx/.vue/.mjs/.js`; a recontagem dá 5.636 (5.092 + 103 + 296 + 141 + 4). As outras extensões de código somam 45 arquivos, e 2 manifestos gerados saem: 5.636 + 45 − 2 = 5.679 incluídos.
 
@@ -89,7 +89,7 @@ Um grupo é a unidade de leitura de uma lane (até ~18 mil linhas). Núcleo: `pa
 | [app-markdown](inventario/app-markdown.md) | `packages/app-markdown` | superfície de app | 61 | 11565 | 0 | 0 | 61 |
 | [app-ui](inventario/app-ui.md) | `packages/app-ui` | superfície de app | 56 | 4982 | 0 | 0 | 56 |
 | [core-01](inventario/core-01.md) | `packages/core` | núcleo | 97 | 12533 | 97 | 0 | 0 |
-| [core-02](inventario/core-02.md) | `packages/core` | núcleo | 40 | 8252 | 0 | 40 | 0 |
+| [core-02](inventario/core-02.md) | `packages/core` | núcleo | 40 | 8252 | 40 | 0 | 0 |
 | [core-03](inventario/core-03.md) | `packages/core` | núcleo | 121 | 12445 | 0 | 121 | 0 |
 | [kap-server-01](inventario/kap-server-01.md) | `packages/kap-server` | núcleo | 70 | 7328 | 70 | 0 | 0 |
 | [kap-server-02](inventario/kap-server-02.md) | `packages/kap-server` | núcleo | 41 | 12795 | 41 | 0 | 0 |
