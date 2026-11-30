@@ -49,8 +49,32 @@ describe("lax message content handling", () => {
 				timestamp: Date.now(),
 			},
 			{
+				role: "assistant",
+				content: [{ type: "toolCall", id: "call_1", name: "web_search", arguments: {} }],
+				api: "openai-completions",
+				provider: "openai",
+				model: "test-model",
+				usage: {
+					input: 0,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: 0,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+				},
+				stopReason: "toolUse",
+				timestamp: Date.now(),
+			},
+			{
 				role: "toolResult",
 				toolCallId: "call_1",
+				toolName: "web_search",
+				isError: false,
+				timestamp: Date.now(),
+			},
+			{
+				role: "toolResult",
+				toolCallId: "orphan_call",
 				toolName: "web_search",
 				isError: false,
 				timestamp: Date.now(),
@@ -59,9 +83,9 @@ describe("lax message content handling", () => {
 
 		const result = transformMessages(messages, makeTextOnlyModel());
 
-		expect(result).toHaveLength(3);
-		for (const msg of result) {
-			expect(msg.content).toEqual([]);
-		}
+		expect(result).toHaveLength(4);
+		expect(result[0]?.content).toEqual([]);
+		expect(result[1]?.content).toEqual([]);
+		expect(result[3]?.content).toEqual([]);
 	});
 });

@@ -210,7 +210,27 @@ export function renderHighlightedHtml(html: string, theme: HighlightTheme = {}):
 	return output;
 }
 
+// highlight.js is superlinear on huge inputs and very long lines (minified bundles, logs): past these limits the
+// render would freeze the UI, so the code is shown uncolored.
+const HIGHLIGHT_MAX_CHARS = 512 * 1024;
+const HIGHLIGHT_MAX_LINES = 10_000;
+const HIGHLIGHT_MAX_LINE_CHARS = 4 * 1024;
+
+/** Whether `code` is too large to syntax-highlight without stalling the render. */
+export function exceedsHighlightLimits(code: string): boolean {
+	if (code.length > HIGHLIGHT_MAX_CHARS) return true;
+	let lines = 1;
+	let lineStart = 0;
+	for (let index = code.indexOf("\n"); index !== -1; index = code.indexOf("\n", index + 1)) {
+		if (index - lineStart > HIGHLIGHT_MAX_LINE_CHARS || ++lines > HIGHLIGHT_MAX_LINES) return true;
+		lineStart = index + 1;
+	}
+	return code.length - lineStart > HIGHLIGHT_MAX_LINE_CHARS;
+}
+
+/** Highlight `code` as ANSI text; code past the size limits comes back uncolored. */
 export function highlight(code: string, options: HighlightOptions = {}): string {
+	if (exceedsHighlightLimits(code)) return code;
 	const html = options.language
 		? hljs.highlight(code, {
 				language: options.language,

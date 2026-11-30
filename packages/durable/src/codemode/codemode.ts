@@ -77,6 +77,8 @@ import {
 	catalogCall,
 	createModelTools,
 	GENERATE_IMAGES_TOOL,
+	isModelCallAuthStop,
+	isModelCallRateLimited,
 	MAX_CONCURRENT_MODEL_CALLS,
 	MODEL_CALLS,
 } from "./models.ts";
@@ -228,6 +230,11 @@ export type CodemodeToolOptions = {
 	readonly models?: boolean;
 	/** @internal Host functions scripts call as globals. */
 	readonly globals?: readonly CodemodeGlobal[];
+	/**
+	 * End the script at the first `models.*` call that failed on authentication or an unknown model, instead of letting
+	 * the script retry a call that cannot succeed. Default false.
+	 */
+	readonly stopOnModelAuthFailure?: boolean;
 };
 
 /** Outputs bounded by the script's own token budget; the Harness's limits only stop a runaway. */
@@ -351,8 +358,12 @@ class CodemodeCall {
 	/** Set once the call decided an outcome other than the script's own (divergence, mismatch) or failed. */
 	private ended: ToolExecutionResult | undefined;
 	private failure: unknown;
-	/** `models.classify()`/`generateImages()` calls in flight, and those waiting for a slot. */
+	/** `models.classify()`/`generateImages()` calls in flight, AIMD window, and waiters. */
 	private modelCalls = 0;
+	private modelLimit = MAX_CONCURRENT_MODEL_CALLS;
+	private modelEpoch = 0;
+	private modelLastReducedEpoch = -1;
+	private modelEpochSuccesses = 0;
 	private readonly modelWaiters: (() => void)[] = [];
 	/** Images `models.generateImages()` returned, to notice a script that never shows them. */
 	private generatedImages = 0;
@@ -823,8 +834,9 @@ class CodemodeCall {
 		// Passed as the script gave them; validation reports arguments that are not an object.
 		const args = (call.args ?? {}) as JsonObject;
 		const model = call.name.startsWith(CODEMODE_INTERNAL_PREFIX);
+		let observedEpoch = 0;
 		if (model) {
-			await this.modelSlot();
+			observedEpoch = await this.modelSlot();
 			// The call may have stopped while this one waited: a finished script admits no new paid call.
 			if (this.stopped) {
 				this.releaseModelSlot();
@@ -841,6 +853,23 @@ class CodemodeCall {
 		const structured = this.start.tools.find((tool) => tool.name === call.name)?.structured === true;
 		const outcome = outcomeOf(call.name, structured, result);
 		this.finishRow(call.id, outcome, result);
+		if (model) {
+			const structuredErr =
+				typeof result.structuredOutput === "object" && result.structuredOutput !== null
+					? (result.structuredOutput as { errorMessage?: unknown }).errorMessage
+					: undefined;
+			const errText = !result.isError
+				? undefined
+				: typeof structuredErr === "string"
+					? structuredErr
+					: !outcome.ok
+						? outcome.message
+						: result.diagnostics.map((d) => d.message).join("\n");
+			this.recordModelAimdFeedback(observedEpoch, errText);
+			if (this.options.stopOnModelAuthFailure === true && isModelCallAuthStop(errText)) {
+				this.stopOnProviderAuthFailure(errText!);
+			}
+		}
 		return outcome;
 	}
 
@@ -894,16 +923,59 @@ class CodemodeCall {
 		}
 	}
 
-	private async modelSlot(): Promise<void> {
-		if (this.modelCalls >= MAX_CONCURRENT_MODEL_CALLS) {
+	private async modelSlot(): Promise<number> {
+		while (this.modelCalls >= this.modelLimit && !this.stopped) {
 			await new Promise<void>((resolve) => this.modelWaiters.push(resolve));
 		}
 		this.modelCalls++;
+		return this.modelEpoch;
 	}
 
 	private releaseModelSlot(): void {
-		this.modelCalls--;
-		this.modelWaiters.shift()?.();
+		this.modelCalls = Math.max(0, this.modelCalls - 1);
+		while (this.modelCalls < this.modelLimit && this.modelWaiters.length > 0) {
+			this.modelWaiters.shift()?.();
+		}
+	}
+
+	private recordModelAimdFeedback(observedEpoch: number, errText: string | undefined): void {
+		if (isModelCallRateLimited(errText)) {
+			if (observedEpoch > this.modelLastReducedEpoch) {
+				const reduced = Math.floor(this.modelLimit * 0.75);
+				this.modelLimit = Math.max(
+					1,
+					reduced === this.modelLimit && this.modelLimit > 1 ? this.modelLimit - 1 : reduced,
+				);
+				this.modelLastReducedEpoch = observedEpoch;
+				this.modelEpoch = Math.max(this.modelEpoch + 1, observedEpoch + 1);
+				this.modelEpochSuccesses = 0;
+			}
+			return;
+		}
+		if (errText !== undefined || observedEpoch !== this.modelEpoch || this.modelLimit >= MAX_CONCURRENT_MODEL_CALLS) {
+			return;
+		}
+		this.modelEpochSuccesses++;
+		if (this.modelEpochSuccesses >= this.modelLimit) {
+			this.modelLimit = Math.min(MAX_CONCURRENT_MODEL_CALLS, this.modelLimit + 1);
+			this.modelEpochSuccesses = 0;
+			while (this.modelCalls < this.modelLimit && this.modelWaiters.length > 0) {
+				this.modelWaiters.shift()?.();
+			}
+		}
+	}
+
+	private stopOnProviderAuthFailure(errText: string): void {
+		if (this.ended !== undefined || this.failure !== undefined) return;
+		const result = errorResult(`ProviderStop: unrecoverable model authentication/catalog failure: ${errText}`);
+		this.ended = result;
+		this.decide(result).then(
+			() => {
+				while (this.modelWaiters.length > 0) this.modelWaiters.shift()?.();
+				this.controller.abort(new Error(errText));
+			},
+			(error: unknown) => this.fail(error),
+		);
 	}
 
 	/** `searchTools()`, `describeTool()`, `describeNamespace()`: answered from the start data. */

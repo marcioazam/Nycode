@@ -12,7 +12,7 @@
 import { truncateToWidth } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
-import { movimento, noColor } from "../ui/a11y.ts";
+import { movimento, noColor } from "../_shared/ui/a11y.ts";
 import { assinarQuadro } from "../ui-visual/motion/motion.ts";
 import { statsLine } from "./stats.ts";
 

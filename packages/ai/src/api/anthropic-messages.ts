@@ -1901,7 +1901,7 @@ function convertTools(
 			disablePreferredStrictTools && prefersJsonSchemaStrictSampling(tool)
 				? undefined
 				: resolveJsonSchemaStrictSampling(tool, supportsStrictTools, isAnthropicStrictUnsupportedKeyword);
-		const parameters = getJsonSchemaToolParameters(tool, strict);
+		const parameters = getJsonSchemaToolParameters(tool, strict, isAnthropicStrictUnsupportedKeyword);
 		const schema = parameters as {
 			properties?: unknown;
 			required?: string[];

@@ -12,9 +12,11 @@ import { type AzureEndpointOptions, resolveAzureConfig, resolveDeploymentName } 
 import { createGrammarToolInputProperties } from "./constrained-sampling.ts";
 import { clampOpenAIPromptCacheKey } from "./openai-prompt-cache.ts";
 import {
+	buildResponsesOutputSchemaFormat,
 	convertResponsesMessages,
 	convertResponsesTools,
 	getResponsesToolSupport,
+	orderResponsesRequestPayload,
 	processResponsesStream,
 } from "./openai-responses-shared.ts";
 import { buildBaseOptions, resolveSamplingParams } from "./simple-options.ts";
@@ -69,11 +71,12 @@ export const stream: StreamFunction<"azure-openai-responses", AzureOpenAIRespons
 
 		try {
 			// Create Azure OpenAI client
-			const apiKey = options?.apiKey;
-			if (!apiKey) {
+			let activeApiKey = options?.apiKey;
+			if (!activeApiKey) {
 				throw new Error(`No API key for provider: ${model.provider}`);
 			}
-			const client = createClient(model, apiKey, options);
+			let activeOptions = options;
+			let client = createClient(model, activeApiKey, activeOptions);
 			const grammarToolInputProperties = createGrammarToolInputProperties(
 				getDeclaredTools(normalizedContext.messages),
 				model.compat?.supportsOpenAIGrammarTools ?? false,
@@ -81,7 +84,7 @@ export const stream: StreamFunction<"azure-openai-responses", AzureOpenAIRespons
 			let params = buildParams(model, normalizedContext, options, deploymentName, grammarToolInputProperties);
 			const nextParams = await options?.onPayload?.(params, model);
 			if (nextParams !== undefined) {
-				params = nextParams as ResponseCreateParamsStreaming;
+				params = orderResponsesRequestPayload(nextParams as ResponseCreateParamsStreaming);
 			}
 			const requestOptions = {
 				...(options?.signal ? { signal: options.signal } : {}),
@@ -94,6 +97,18 @@ export const stream: StreamFunction<"azure-openai-responses", AzureOpenAIRespons
 					maxRetries: options?.maxRetries,
 					maxRetryDelayMs: options?.maxRetryDelayMs,
 					signal: options?.signal,
+					onUnauthorized: options?.onUnauthorized
+						? async (retrySignal) => {
+								const recovered = await options.onUnauthorized?.(retrySignal);
+								if (!recovered?.apiKey && !recovered?.headers) return false;
+								activeApiKey = recovered.apiKey ?? activeApiKey;
+								activeOptions = recovered.headers
+									? { ...activeOptions, headers: recovered.headers }
+									: activeOptions;
+								client = createClient(model, activeApiKey!, activeOptions);
+								return true;
+							}
+						: undefined,
 				},
 			);
 			await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
@@ -246,11 +261,18 @@ function buildParams(
 		}
 	}
 
+	if (options?.outputSchema) {
+		params.text = {
+			...params.text,
+			format: buildResponsesOutputSchemaFormat(options.outputSchema),
+		};
+	}
+
 	// Last so model and request sampling parameters override named request fields.
 	const samplingParams = resolveSamplingParams(model, reasoningEffort ?? "off", options?.samplingParams);
 	if (samplingParams) {
 		Object.assign(params, samplingParams);
 	}
 
-	return params;
+	return orderResponsesRequestPayload(params);
 }

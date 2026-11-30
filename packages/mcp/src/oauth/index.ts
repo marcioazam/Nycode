@@ -75,5 +75,6 @@ export type {
 	OAuthDiscoveryState,
 	OAuthProtectedResourceMetadata,
 	OAuthServerInfo,
+	OAuthTokenBinding,
 	OAuthTokens,
 } from "./types.ts";

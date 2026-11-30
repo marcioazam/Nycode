@@ -38,6 +38,11 @@ export interface OAuthTokens {
 	id_token?: string;
 }
 
+export interface OAuthTokenBinding {
+	issuer?: string;
+	clientId?: string;
+}
+
 export interface OAuthClientMetadata {
 	redirect_uris: string[];
 	token_endpoint_auth_method?: string;

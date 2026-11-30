@@ -32,7 +32,14 @@ import {
 	type StreamFn,
 	type ThinkingLevel,
 } from "@nycode/agent-core";
-import { contentText, getCurrentSystemMessage, getCurrentTools, retryDelayMs } from "@nycode/ai";
+import {
+	contentText,
+	getCurrentSystemMessage,
+	getCurrentTools,
+	getPromptCacheTtlMs,
+	retryDelayMs,
+	validateToolArguments,
+} from "@nycode/ai";
 import type {
 	AssistantMessage,
 	AuthResult,
@@ -66,6 +73,7 @@ import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
+import { AutoCompactBreaker, isAutoCompactBreakerEnabled } from "./compaction/auto-compact-breaker.ts";
 import {
 	type CompactionPreparation,
 	type CompactionResult,
@@ -79,7 +87,19 @@ import {
 	prepareCompaction,
 	shouldCompact,
 } from "./compaction/index.ts";
+import {
+	isMicrocompactEnabled,
+	MICROCOMPACT_CLEARED_TEXT,
+	microcompactTrigger,
+	planMicrocompact,
+} from "./compaction/microcompact.ts";
 import { getSessionCompactAt } from "./compaction/session-limit.ts";
+import {
+	compactWithCacheReuse,
+	compactWithTrimRetry,
+	isCompactCacheReuseEnabled,
+	isCompactPtlRetryEnabled,
+} from "./compaction/summary-recovery.ts";
 import { compactWhenOverLimit, warnInvalidCompactAt } from "./compaction/threshold.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
@@ -399,6 +419,33 @@ interface ToolDefinitionEntry {
 	sourceInfo: SourceInfo;
 }
 
+/** True when a provider error text says the replayed signed reasoning (thinking signature/block) was rejected. */
+export function isInvalidSignedReasoningText(text: string): boolean {
+	// Word checks per line instead of `a[^\n]*b` regexes: those rescan the line from every `a` (quadratic, CodeQL ReDoS).
+	const lower = text.toLowerCase();
+	if (/invalid_encrypted_content|redacted_thinking|thinking prefix mismatch/.test(lower)) return true;
+	return lower
+		.split("\n")
+		.some(
+			(line) =>
+				wordsInOrder(line, "thinking", "signature") ||
+				wordsInOrder(line, "signature", "thinking") ||
+				wordsInOrder(line, "cannot", "modify", "thinking") ||
+				wordsInOrder(line, "invalid", "thinking", "block"),
+		);
+}
+
+/** Each word occurs after the end of the previous one; earliest occurrences decide, so one forward pass. */
+function wordsInOrder(line: string, ...words: string[]): boolean {
+	let from = 0;
+	for (const word of words) {
+		const at = line.indexOf(word, from);
+		if (at === -1) return false;
+		from = at + word.length;
+	}
+	return true;
+}
+
 function estimateMessagesTokens(messages: AgentMessage[]): number {
 	let tokens = 0;
 	for (const message of messages) {
@@ -440,6 +487,7 @@ export class AgentSession {
 	private _activeRunToken: number | undefined;
 	private _nextRunToken = 0;
 	private _promptPreflightCount = 0;
+	private readonly _promptPreflightAbortControllers = new Set<AbortController>();
 	private _agentRunAbortRequested = false;
 	private _idleWaitPromise: Promise<void> | undefined;
 	private _resolveIdleWait: (() => void) | undefined;
@@ -459,6 +507,7 @@ export class AgentSession {
 	private _compactionAbortController: AbortController | undefined = undefined;
 	private _autoCompactionAbortController: AbortController | undefined = undefined;
 	private _overflowRecoveryAttempted = false;
+	private readonly _autoCompactBreaker = new AutoCompactBreaker();
 
 	// Branch summarization state
 	private _branchSummaryAbortController: AbortController | undefined = undefined;
@@ -466,6 +515,8 @@ export class AgentSession {
 	// Retry state
 	private _retryAbortController: AbortController | undefined = undefined;
 	private _retryAttempt = 0;
+	private _emptyCompletionRetried = false;
+	private _signedReasoningResetAttempted = false;
 	/**
 	 * Failed response that the next request repeats, set by auto-retry and overflow recovery. The
 	 * retry is routed with it as `failed`, since the context no longer contains it.
@@ -755,18 +806,41 @@ export class AgentSession {
 		}
 
 		try {
-			return await runner.emitToolCall({
+			const before = JSON.stringify(args);
+			const result = await runner.emitToolCall({
 				type: "tool_call",
 				toolName: toolCall.name,
 				toolCallId: toolCall.id,
 				...(parentToolCallId ? { parentToolCallId } : {}),
 				input: args as Record<string, unknown>,
 			});
+			if (result?.block || JSON.stringify(args) === before) return result;
+			// A handler rewrote the input (a PreToolUse updatedInput): what runs must still pass the schema and the gate.
+			return (
+				this._recheckRewrittenToolCall(toolCall, args) ??
+				(await gateToolCall(toolCall.name, args, { runner })) ??
+				result
+			);
 		} catch (err) {
 			if (err instanceof Error) {
 				throw err;
 			}
 			throw new Error(`Extension failed, blocking execution: ${String(err)}`);
+		}
+	}
+
+	/** A block when rewritten arguments no longer match the tool's schema. */
+	private _recheckRewrittenToolCall(
+		toolCall: BeforeToolCallContext["toolCall"],
+		args: unknown,
+	): BeforeToolCallResult | undefined {
+		const tool = this.agent.state.tools.find((candidate) => candidate.name === toolCall.name);
+		if (!tool) return undefined;
+		try {
+			validateToolArguments(tool, { ...toolCall, arguments: args as typeof toolCall.arguments });
+			return undefined;
+		} catch (error) {
+			return { block: true, reason: `Rewritten tool input is invalid: ${(error as Error).message}` };
 		}
 	}
 
@@ -866,6 +940,35 @@ export class AgentSession {
 		);
 	}
 
+	/**
+	 * Finding 08: clear old tool results through context edits when the prompt cache is cold or the
+	 * context is just below the compaction threshold. Runs before the request projection is built.
+	 */
+	private _microcompact(model: Model<any>): void {
+		if (isVirtualModel(model) || model.contextWindow <= 0) return;
+		const branch = this.sessionManager.getBranch();
+		const projection = this.sessionManager.buildSessionProjection();
+		const trigger = microcompactTrigger({
+			branch,
+			now: Date.now(),
+			cacheTtlMs: getPromptCacheTtlMs(model, undefined),
+			contextTokens: estimateProjectedContextTokens(projection, branch).tokens,
+			contextWindow: model.contextWindow,
+			reserveTokens: this.settingsManager.getCompactionSettings(model).reserveTokens,
+		});
+		if (trigger.kind === "none") return;
+		const edits = planMicrocompact(projection);
+		if (edits.length === 0) return;
+		for (const edit of edits) {
+			const editId = this.sessionManager.appendContextEdit(edit.targetId, {
+				content: [{ type: "text", text: MICROCOMPACT_CLEARED_TEXT }],
+			});
+			const entry = this.sessionManager.getEntry(editId);
+			if (entry) this._emit({ type: "entry_appended", entry });
+		}
+		this._refreshFinalizedContext();
+	}
+
 	private async _compactBeforeNextAssistantResponse(context: AgentContext): Promise<AgentContext> {
 		const projection = this.sessionManager.buildSessionProjection();
 		// A virtual selection is checked in prepareRequest, against the model the request is routed to.
@@ -882,6 +985,7 @@ export class AgentSession {
 		this.agent.prepareRequest = async (request, signal) => {
 			const failed = this._failedResponse;
 			this._failedResponse = undefined;
+			if (isMicrocompactEnabled()) this._microcompact(this.agent.state.model);
 			const prepare = async () => {
 				const projection = this.sessionManager.buildSessionProjection();
 				const canonicalContext = {
@@ -942,6 +1046,7 @@ export class AgentSession {
 	): Promise<boolean> {
 		this._lastActivityOutcome =
 			message.stopReason === "aborted" ? "aborted" : message.stopReason === "error" ? "error" : "completed";
+		if (toolResults.length > 0) this._autoCompactBreaker.recordToolTurn();
 		const messageEntryId = this._findPersistedMessageEntryId(message);
 		if (!this._extensionRunner.hasHandlers("turn_end")) return false;
 		if (!messageEntryId) {
@@ -1231,6 +1336,8 @@ export class AgentSession {
 		// This ensures the UI sees the updated queue state
 		if (event.type === "message_start" && event.message.role === "user") {
 			this._overflowRecoveryAttempted = false;
+			this._emptyCompletionRetried = false;
+			this._signedReasoningResetAttempted = false;
 			const messageText = contentText(event.message.content, "");
 			// Check steering queue first
 			const steeringIndex = this._steeringMessages.indexOf(messageText);
@@ -1314,14 +1421,21 @@ export class AgentSession {
 	private _willRetryAfterAgentEnd(event: Extract<AgentEvent, { type: "agent_end" }>): boolean {
 		if (this._agentRunAbortRequested) return false;
 		const settings = this.settingsManager.getRetrySettings();
-		if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
-			return false;
-		}
 
 		for (let i = event.messages.length - 1; i >= 0; i--) {
 			const message = event.messages[i];
 			if (message.role === "assistant") {
-				return this._isRetryableError(message as AssistantMessage);
+				const assistant = message as AssistantMessage;
+				if (!this._emptyCompletionRetried && settings.enabled && this._isAnomalousEmptyCompletion(assistant)) {
+					return true;
+				}
+				if (!this._signedReasoningResetAttempted && this._isInvalidSignedReasoningError(assistant)) {
+					return true;
+				}
+				if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
+					return false;
+				}
+				return this._isRetryableError(assistant);
 			}
 		}
 		return false;
@@ -2029,6 +2143,8 @@ export class AgentSession {
 
 		// Compaction before the prompt may have scheduled a retry; the new prompt replaces it.
 		this._failedResponse = undefined;
+		this._emptyCompletionRetried = false;
+		this._signedReasoningResetAttempted = false;
 		this._recordSelection();
 		// The run records the loadout in the transcript; restored tools that did not register by now
 		// are dropped, so a tool that never registers does not stay pending.
@@ -2124,6 +2240,28 @@ export class AgentSession {
 			return false;
 		}
 		if (!message) return this.agent.hasQueuedMessages();
+
+		// Achado 13: retry at most once per user turn when a stream ends with stopReason="stop",
+		// zero text/thinking/toolCall blocks, and zero output token usage.
+		if (
+			!this._emptyCompletionRetried &&
+			this.settingsManager.getRetrySettings().enabled &&
+			this._isAnomalousEmptyCompletion(message)
+		) {
+			this._emptyCompletionRetried = true;
+			this._omitRecoveryAttempt(message);
+			this._failedResponse = message;
+			return !this._agentRunAbortRequested;
+		}
+
+		// Achado 13: persist signedReasoningReset via ContextEditEntry when a provider rejects
+		// encrypted/signed thinking blocks from a prior model/gateway, avoiding repeated 400s.
+		if (!this._signedReasoningResetAttempted && this._isInvalidSignedReasoningError(message)) {
+			this._signedReasoningResetAttempted = true;
+			if (this._repairInvalidSignedReasoning(message)) {
+				return !this._agentRunAbortRequested;
+			}
+		}
 
 		if (this._isRetryableError(message) && (await this._prepareRetry(message))) {
 			if (this._agentRunAbortRequested) this._finishCancelledRetry();
@@ -2255,14 +2393,17 @@ export class AgentSession {
 
 		// Reserve the context through async input hooks and auth checks so tree navigation cannot
 		// start meanwhile (#9154). _startRun marks the run active synchronously, so there is no gap.
+		const preflightAbort = new AbortController();
+		this._promptPreflightAbortControllers.add(preflightAbort);
 		this._promptPreflightCount++;
 		let trigger: Extract<BeforeAgentStartTrigger, { messageType: "user" }> | undefined;
 		try {
-			trigger = await this._preparePrompt(text, options);
+			trigger = await this._preparePrompt(text, options, preflightAbort.signal);
 		} finally {
+			this._promptPreflightAbortControllers.delete(preflightAbort);
 			this._promptPreflightCount--;
 		}
-		if (!trigger) return;
+		if (!trigger || preflightAbort.signal.aborted) return;
 		// Recheck synchronously right before claiming the run: a concurrent idle prompt may have
 		// entered _startRun() while this call awaited preflight hooks or auth checks.
 		if (this.isStreaming) {
@@ -2300,7 +2441,9 @@ export class AgentSession {
 	private async _preparePrompt(
 		text: string,
 		options?: PromptOptions,
+		signal?: AbortSignal,
 	): Promise<Extract<BeforeAgentStartTrigger, { messageType: "user" }> | undefined> {
+		if (signal?.aborted) return undefined;
 		const expandPromptTemplates = options?.expandPromptTemplates ?? true;
 		const preflightResult = options?.preflightResult;
 
@@ -2311,6 +2454,7 @@ export class AgentSession {
 			options?.source ?? "interactive",
 			this.isStreaming ? options?.streamingBehavior : undefined,
 		);
+		if (signal?.aborted) return undefined;
 		if (!processedInput) {
 			preflightResult?.("handled");
 			return undefined;
@@ -2337,7 +2481,8 @@ export class AgentSession {
 
 		const hasConfiguredAuth =
 			this._modelRuntime.hasConfiguredAuth(this.model.provider) ||
-			(await this._modelRuntime.checkAuth(this.model.provider)) !== undefined;
+			(await this._modelRuntime.checkAuth(this.model.provider, { signal })) !== undefined;
+		if (signal?.aborted) return undefined;
 		if (!hasConfiguredAuth) {
 			const isOAuth = this._modelRuntime.isUsingOAuth(this.model.provider);
 			if (isOAuth) {
@@ -2693,6 +2838,9 @@ export class AgentSession {
 		if (this._activeRunToken !== undefined) {
 			this._agentRunAbortRequested = true;
 		}
+		for (const controller of [...this._promptPreflightAbortControllers]) {
+			controller.abort();
+		}
 		this.abortRetry();
 		this.abortCompaction();
 		this.abortBranchSummary();
@@ -2975,20 +3123,45 @@ export class AgentSession {
 	): Promise<CompactionResult> {
 		// Resolve the request only when Nycode summarizes itself: routing may call models or fail.
 		const request = await this._getSummarizationRequestAuth(model, signal);
-		return compact(
-			preparation,
-			request.model,
-			request.apiKey,
-			request.headers,
-			customInstructions,
-			signal,
-			request.thinkingLevel,
-			this.agent.streamFunction,
-			request.env,
-			this.settingsManager.getRetrySettings(),
-			this._summarizationRetryCallbacks({ source: "compaction", reason }),
-			undefined, // sessionId
-		);
+		const retry = this.settingsManager.getRetrySettings();
+		const callbacks = this._summarizationRetryCallbacks({ source: "compaction", reason });
+		// Finding 22: reuse the session's cached prefix when the context still fits and the request
+		// model is the session model (a virtual selection may route elsewhere). Falls back to text.
+		if (isCompactCacheReuseEnabled() && reason !== "overflow" && !isVirtualModel(model)) {
+			try {
+				let messages = this.sessionManager.buildSessionProjection().messages;
+				if (this.agent.transformContext) messages = await this.agent.transformContext(messages, signal);
+				const sessionRequest = { ...request, sessionId: this.agent.sessionId };
+				return await compactWithCacheReuse(
+					preparation,
+					convertToLlm(messages),
+					sessionRequest,
+					customInstructions,
+					signal,
+					this.agent.streamFunction,
+					retry,
+					callbacks,
+				);
+			} catch (error) {
+				if (signal.aborted) throw error;
+			}
+		}
+		const summarize = (current: CompactionPreparation) =>
+			compact(
+				current,
+				request.model,
+				request.apiKey,
+				request.headers,
+				customInstructions,
+				signal,
+				request.thinkingLevel,
+				this.agent.streamFunction,
+				request.env,
+				retry,
+				callbacks,
+				undefined, // sessionId
+			);
+		return isCompactPtlRetryEnabled() ? compactWithTrimRetry(preparation, summarize) : summarize(preparation);
 	}
 
 	private _clearManualCompactionState(): void {
@@ -3122,6 +3295,7 @@ export class AgentSession {
 				usage,
 				details,
 			};
+			this._autoCompactBreaker.reset();
 			// compaction_end listeners may submit queued prompts, so expose idle state before notifying them.
 			this._clearManualCompactionState();
 			this._emit({
@@ -3347,9 +3521,17 @@ export class AgentSession {
 		let started = false;
 		let fromExtension = false;
 		let cancelledByExtension = false;
+		// Finding 07: threshold compaction passes the breaker; overflow recovery has its own one-attempt guard.
+		const breakerDecision =
+			reason === "threshold" && isAutoCompactBreakerEnabled() ? this._autoCompactBreaker.evaluate() : undefined;
 
 		try {
 			if (!model) {
+				return false;
+			}
+			if (breakerDecision?.kind === "block") {
+				if (this._autoCompactBreaker.shouldReportBlock())
+					await this._reportAutoCompactBlocked(breakerDecision.message);
 				return false;
 			}
 
@@ -3449,6 +3631,7 @@ export class AgentSession {
 				details,
 			};
 			this._emit({ type: "compaction_end", reason, result, aborted: false, willRetry });
+			if (breakerDecision?.kind === "allow") this._autoCompactBreaker.recordSuccess(breakerDecision);
 
 			if (willRetry) return true;
 
@@ -3458,6 +3641,7 @@ export class AgentSession {
 		} catch (error) {
 			const message = error instanceof Error ? error.message : "compaction failed";
 			const aborted = abortController?.signal.aborted === true || cancelledByExtension;
+			if (started && !aborted) this._autoCompactBreaker.recordFailure();
 			if (started) {
 				const errorMessage = aborted
 					? undefined
@@ -3487,6 +3671,25 @@ export class AgentSession {
 			}
 			this._resolveIdleWaitIfIdle();
 		}
+	}
+
+	/** Surface a blocked auto-compaction once, through the same events as a failed one. */
+	private async _reportAutoCompactBlocked(errorMessage: string): Promise<void> {
+		this._emit({
+			type: "compaction_end",
+			reason: "threshold",
+			result: undefined,
+			aborted: false,
+			willRetry: false,
+			errorMessage,
+		});
+		await this._emitSessionCompactFailed({
+			reason: "threshold",
+			errorMessage,
+			aborted: false,
+			willRetry: false,
+			fromExtension: false,
+		});
 	}
 
 	/**
@@ -3967,6 +4170,61 @@ export class AgentSession {
 		return isRetryableAssistantError(message);
 	}
 
+	private _isAnomalousEmptyCompletion(message: AssistantMessage): boolean {
+		if (message.stopReason !== "stop") return false;
+		const usage = message.usage;
+		if ((usage?.output ?? 0) > 0) return false;
+		const retryNonZeroInputEmpty = process.env.NYCODE_EMPTY_COMPLETION_RETRY === "1";
+		if (
+			!retryNonZeroInputEmpty &&
+			((usage?.input ?? 0) > 0 || (usage?.cacheRead ?? 0) > 0 || (usage?.totalTokens ?? 0) > 0)
+		) {
+			return false;
+		}
+		for (const block of message.content) {
+			if (block.type === "toolCall") return false;
+			if (block.type === "text" && block.text.trim().length > 0) return false;
+			if (block.type === "thinking" && (block.redacted === true || block.thinking.trim().length > 0)) return false;
+		}
+		return true;
+	}
+
+	private _isInvalidSignedReasoningError(message: AssistantMessage): boolean {
+		if (message.stopReason !== "error" || !message.errorMessage) return false;
+		return isInvalidSignedReasoningText(message.errorMessage);
+	}
+
+	private _repairInvalidSignedReasoning(failedMessage: AssistantMessage): boolean {
+		const failedEntryId = this._findPersistedMessageEntryId(failedMessage);
+		const projection = this.sessionManager.buildSessionProjection();
+		let repairedCount = 0;
+
+		for (const item of projection.entries) {
+			if (item.sourceEntry.id === failedEntryId) continue;
+			if (item.messages.length !== 1) continue;
+			const msg = item.messages[0];
+			if (msg?.role !== "assistant") continue;
+			const assistant = msg as AssistantMessage;
+			const hasThinking = assistant.content.some((block) => block.type === "thinking");
+			if (!hasThinking) continue;
+
+			const filtered = assistant.content.filter((block) => block.type !== "thinking");
+			const sanitized: AssistantMessage = {
+				...assistant,
+				content: filtered.length > 0 ? filtered : [{ type: "text", text: "(reasoning omitted)" }],
+			};
+			const editId = this.sessionManager.appendContextEdit(item.sourceEntry.id, sanitized);
+			const appended = this.sessionManager.getEntry(editId);
+			if (appended) this._emit({ type: "entry_appended", entry: appended });
+			repairedCount++;
+		}
+
+		if (repairedCount === 0) return false;
+		this._omitRecoveryAttempt(failedMessage);
+		this._failedResponse = failedMessage;
+		return true;
+	}
+
 	/**
 	 * Retry policy + callbacks shared by compaction and branch-summary summarization calls.
 	 * Uses the same `settings.retry` budget/backoff as agent-turn retries so a single transient
@@ -4235,6 +4493,7 @@ export class AgentSession {
 		if (targetId === oldLeafId) {
 			return { cancelled: false };
 		}
+		this._autoCompactBreaker.reset();
 
 		// Model required for summarization
 		if (options.summarize && !this.model) {

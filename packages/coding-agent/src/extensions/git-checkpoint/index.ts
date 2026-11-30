@@ -21,6 +21,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
+import { buildSafeGitArgs, cleanGitEnv } from "../../utils/safe-git.ts";
 import { fileToolTarget } from "../_shared/rules/tool-target.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import {
@@ -76,6 +77,11 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	// code question a second time (the rewind mode already answered it).
 	let rewinding = false;
 
+	/** git with the repository's hooks and fsmonitor off and inherited `GIT_*` redirections dropped. */
+	function git(args: string[], cwd: string): ReturnType<ExtensionAPI["exec"]> {
+		return nycode.exec("git", buildSafeGitArgs(args), { cwd, env: cleanGitEnv() });
+	}
+
 	function gitShadow(args: string[]): ReturnType<ExtensionAPI["exec"]> {
 		if (!shadowDir || !workTree)
 			return Promise.resolve({
@@ -88,11 +94,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		// A snapshot layer must be byte-faithful: with the host's autocrlf (the
 		// Windows default) the shadow checkout would rewrite every restored file's
 		// line endings, so conversion is pinned off for every shadow operation.
-		return nycode.exec(
-			"git",
-			["-c", "core.autocrlf=false", "--git-dir", shadowDir, "--work-tree", workTree, ...args],
-			{ cwd: workTree },
-		);
+		return git(["-c", "core.autocrlf=false", "--git-dir", shadowDir, "--work-tree", workTree, ...args], workTree);
 	}
 
 	async function ensureShadow(ctx: ExtensionContext): Promise<void> {
@@ -115,21 +117,17 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			);
 		}
 		pruneCheckpointRepos(checkpointsRoot, checkpointRetentionDays(), shadowDir);
-		const check = await nycode.exec("git", ["--git-dir", shadowDir, "rev-parse", "--git-dir"], { cwd: ctx.cwd });
+		const check = await git(["--git-dir", shadowDir, "rev-parse", "--git-dir"], ctx.cwd);
 		if (check.code !== 0) {
-			const init = await nycode.exec("git", ["init", "--bare", "-b", "main", shadowDir], { cwd: ctx.cwd });
+			const init = await git(["init", "--bare", "-b", "main", shadowDir], ctx.cwd);
 			if (init.code !== 0) {
 				// Every later snapshot fails against the missing repo, so without this the
 				// user first learns /rewind is dead at the moment they need it.
 				ctx.ui.notify(`Checkpoints desligados: ${init.stderr.trim() || "git init failed"}`, "warning");
 				return;
 			}
-			await nycode.exec("git", ["--git-dir", shadowDir, "config", "user.email", "checkpoint@nycode"], {
-				cwd: ctx.cwd,
-			});
-			await nycode.exec("git", ["--git-dir", shadowDir, "config", "user.name", "nycode-checkpoint"], {
-				cwd: ctx.cwd,
-			});
+			await git(["--git-dir", shadowDir, "config", "user.email", "checkpoint@nycode"], ctx.cwd);
+			await git(["--git-dir", shadowDir, "config", "user.name", "nycode-checkpoint"], ctx.cwd);
 		}
 		// Written on every start, so repos that predate the sidecar pick it up too.
 		rememberWorkTree(shadowDir, ctx.cwd);
@@ -158,7 +156,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		if (!shadowDir) return;
 		// Resolved through git so a linked worktree maps to its common dir; outside a repo
 		// git exits 128 and there is nothing to mirror.
-		const located = await nycode.exec("git", ["rev-parse", "--git-path", "info/exclude"], { cwd });
+		const located = await git(["rev-parse", "--git-path", "info/exclude"], cwd);
 		const target = path.join(shadowDir, "info", "exclude");
 		try {
 			const source = located.code === 0 ? path.resolve(cwd, located.stdout.trim()) : undefined;

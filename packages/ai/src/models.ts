@@ -4,6 +4,7 @@ import { InMemoryCredentialStore } from "./auth/credential-store.ts";
 import {
 	type AuthResolutionOverrides,
 	ModelsError,
+	recoverProviderAuthOnUnauthorized,
 	refreshStoredOAuthCredential,
 	resolveProviderAuth,
 } from "./auth/resolve.ts";
@@ -19,7 +20,14 @@ import type {
 	LoginOptions,
 	ProviderAuth,
 } from "./auth/types.ts";
-import { InMemoryModelsStore, type ModelsStore, type ModelsStoreEntry } from "./models-store.ts";
+import {
+	computeModelsStoreIdentityHash,
+	createModelsStoreIdentityHint,
+	InMemoryModelsStore,
+	type ModelsStore,
+	type ModelsStoreEntry,
+	type ModelsStoreIdentityInput,
+} from "./models-store.ts";
 import { observeModelRequest } from "./telemetry.ts";
 import type {
 	AnyModel,
@@ -526,6 +534,7 @@ class ModelsImpl implements MutableModels {
 		generation: number,
 		signal: AbortSignal,
 		publication: ModelsPublication,
+		identityHint?: ModelsStoreIdentityInput,
 	): Promise<boolean> {
 		const previous = this.publicationChains.get(providerId) ?? Promise.resolve();
 		const queued = (async () => {
@@ -535,7 +544,15 @@ class ModelsImpl implements MutableModels {
 			if (publication.persist === null) {
 				await this.modelsStore.delete(providerId, { signal });
 			} else if (publication.persist !== undefined) {
-				await this.modelsStore.write(providerId, structuredClone(publication.persist), { signal });
+				const cloned = structuredClone(publication.persist);
+				const identityHash = computeModelsStoreIdentityHash(identityHint) ?? cloned.identityHash;
+				if (identityHash !== undefined) {
+					cloned.identityHash = identityHash;
+				}
+				await this.modelsStore.write(providerId, cloned, {
+					signal,
+					...(identityHint !== undefined ? { identityHint } : {}),
+				});
 			}
 
 			if (signal.aborted || this.refreshGenerations.get(providerId) !== generation) return false;
@@ -557,12 +574,30 @@ class ModelsImpl implements MutableModels {
 		force: boolean | undefined,
 		generation: number,
 		signal: AbortSignal,
+		identityCredentials?: {
+			readonly readCredential?: Credential;
+			readonly writeCredential?: Credential;
+		},
 	): Promise<void> {
-		const stored = await this.modelsStore.read(provider.id, { signal });
+		const readIdentityHint =
+			provider.refreshModelsAuth === "configured"
+				? createModelsStoreIdentityHint(provider.baseUrl, undefined)
+				: createModelsStoreIdentityHint(provider.baseUrl, identityCredentials?.readCredential);
+		const writeIdentityHint =
+			provider.refreshModelsAuth === "configured"
+				? readIdentityHint
+				: createModelsStoreIdentityHint(provider.baseUrl, identityCredentials?.writeCredential);
+		const expectedReadHash = computeModelsStoreIdentityHash(readIdentityHint);
+		const rawStored = await this.modelsStore.read(provider.id, { signal });
+		const stored =
+			rawStored && (rawStored.identityHash === undefined || rawStored.identityHash === expectedReadHash)
+				? rawStored
+				: undefined;
 		await provider.refreshModels({
 			credential,
 			stored: stored ? withKnownModelTypes(structuredClone(stored)) : undefined,
-			publish: (publication) => this.publishProviderModels(provider.id, generation, signal, publication),
+			publish: (publication) =>
+				this.publishProviderModels(provider.id, generation, signal, publication, writeIdentityHint),
 			allowNetwork,
 			force: allowNetwork ? force : undefined,
 			signal,
@@ -595,12 +630,16 @@ class ModelsImpl implements MutableModels {
 					}
 
 					// Restore cached provider state before auth resolution or network access.
-					await this.runProviderRefreshPhase(provider, storedCredential, false, undefined, generation, signal);
+					await this.runProviderRefreshPhase(provider, storedCredential, false, undefined, generation, signal, {
+						readCredential: storedCredential,
+						writeCredential: storedCredential,
+					});
 					if (credentialError !== undefined) throw credentialError;
 					if (!allowNetwork || signal.aborted) return;
 
 					const network = await this.resolveNetworkRefresh(provider, storedCredential, signal);
 					if (!network) return;
+					const persistedIdentityCredential = storedCredential !== undefined ? network.credential : undefined;
 					await this.runProviderRefreshPhase(
 						provider,
 						network.credential,
@@ -608,6 +647,10 @@ class ModelsImpl implements MutableModels {
 						options.force,
 						generation,
 						signal,
+						{
+							readCredential: storedCredential,
+							writeCredential: persistedIdentityCredential,
+						},
 					);
 				})();
 
@@ -914,6 +957,46 @@ class ModelsImpl implements MutableModels {
 		if (options?.transformHeaders) headers = await options.transformHeaders(headers ?? {});
 		const env = resolution.env || options?.env ? { ...(resolution.env ?? {}), ...(options?.env ?? {}) } : undefined;
 		const identity = mergeClientIdentity(this.identity, options?.identity);
+		let currentApiKey = apiKey;
+		let currentAuthorizationHeader = headers?.Authorization ?? headers?.authorization ?? undefined;
+		const onUnauthorized =
+			options?.onUnauthorized ??
+			(options?.apiKey !== undefined
+				? undefined
+				: async (retrySignal?: AbortSignal) => {
+						const provider = this.providers.get(model.provider);
+						if (!provider) return undefined;
+						const recovered = await recoverProviderAuthOnUnauthorized(
+							provider,
+							this.credentials,
+							this.authContext,
+							{
+								failedApiKey: currentApiKey,
+								failedAuthorizationHeader: currentAuthorizationHeader,
+								env: options?.env,
+								signal: retrySignal ?? options?.signal,
+							},
+						);
+						if (!recovered) return undefined;
+						const nextApiKey = recovered.auth.apiKey;
+						const nextModel: TModel = recovered.auth.baseUrl
+							? { ...model, baseUrl: recovered.auth.baseUrl }
+							: requestModel;
+						let nextHeaders = mergeHeaders(
+							mergeHeaders(getOpenCodeSessionHeaders(nextModel, sessionId), recovered.auth.headers),
+							options?.headers,
+						);
+						if (options?.transformHeaders) {
+							nextHeaders = await options.transformHeaders(nextHeaders ?? {});
+						}
+						currentApiKey = nextApiKey;
+						currentAuthorizationHeader = nextHeaders?.Authorization ?? nextHeaders?.authorization ?? undefined;
+						return {
+							apiKey: nextApiKey,
+							headers: nextHeaders,
+							baseUrl: recovered.auth.baseUrl,
+						};
+					});
 		const { transformHeaders: _transformHeaders, ...providerOptions } = options ?? {};
 		const requestOptions = {
 			...providerOptions,
@@ -921,6 +1004,7 @@ class ModelsImpl implements MutableModels {
 			headers,
 			env,
 			...(identity === undefined ? {} : { identity }),
+			...(onUnauthorized === undefined ? {} : { onUnauthorized }),
 		} as Omit<TOptions, "transformHeaders"> & ProviderRequestOptions<TModel>;
 
 		return { requestModel, requestOptions };

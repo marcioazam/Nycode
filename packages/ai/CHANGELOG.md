@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+### Added
+
+- `foldUnsupportedKeywords`: dobra keywords de schema nao suportadas pelo provedor em strings/descriptions de enum com `NYCODE_STRICT_SCHEMA_FOLD=1` (achado 26 da auditoria ZCode)
+- `sanitizeErrorText` redacts bearer tokens, API keys, cloud credentials, PEM private keys and URL secrets from untrusted error text in linear time (an unterminated PEM key is redacted to the end); telemetry spans use it (ZCode audit finding 18)
+- Base64URL/UTF-8 JWT decoding (`decodeJwtPayload`) replacing `atob()`, so tokens with `-`/`_` or non-ASCII claims no longer fail ([#456 audit](docs/audits/codex-vs-nycode/achados/23-jwt-base64url-e-escrita-atomica-auth-settings.md))
+- Bounded response readers (`readBoundedResponseText`/`readBoundedResponseJson`/`readBoundedErrorResponse`) with Cloudflare HTML error detection, used by the OpenRouter and Radius catalog fetches
+- OAuth token-response validation and secret redaction (`validateOAuthTokenResponse`, `redactOAuthText`, `stringifyRedactedOAuthPayload`) shared by the Codex, Kimi, xAI, OpenRouter and Radius flows
+- `x-codex-turn-state` sticky routing and front-ordered `model`/`stream`/`service_tier` keys in the Responses payload (`orderResponsesRequestPayload`)
+- WebSocket prewarm (`prewarmOpenAICodexSession`), zstd SSE fallback for a single 1009 message-too-large, and non-permanent WebSocket demotion
+- 401 recovery `Reload -> Refresh` (`recoverProviderAuthOnUnauthorized`, `isTerminalOAuthRefreshError`) and per-identity model catalog caching (`computeModelsStoreIdentityHash`)
+- Formal provider retry policy (`classifyProviderError`, `retryProviderRequest`) with an optional wall-clock window for long runs
+- Orphaned/duplicate `toolResult` removal in `transformMessages`, so a strict tool call/output pairing never produces HTTP 400
+
+### Changed
+
+- Retry de provedores aplica jitter positivo e classifica codigos de negocio (auth, modelo, quota) antes de decidir retry (achado 03 da auditoria ZCode)
+
+### Fixed
+
+- Fixed quadratic regex backtracking (ReDoS) in base-URL trailing-slash trimming, WebSocket 1009 detection, Cloudflare `cf-ray` extraction and 401 `Bearer` token parsing
+- A `zstd`-encoded Codex SSE response is decompressed transparently instead of being read as text
+
 ## [2.0.3] - 2026-11-26
 
 ### Fixed

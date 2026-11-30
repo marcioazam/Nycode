@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
-import { FRAMES, gravarEstado, lerEstado, movimento, sanitizarTextoPlano } from "../ui/a11y.ts";
+import { FRAMES, gravarEstado, lerEstado, movimento, sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { icon, iconGap } from "./icons.ts";
 import { assinarQuadro, lerpRgb, safeAnsi, shimmerText } from "./motion/motion.ts";
 

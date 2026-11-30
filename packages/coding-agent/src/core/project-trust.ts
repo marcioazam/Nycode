@@ -22,17 +22,19 @@ export interface ResolveProjectTrustedOptions {
 	onExtensionError?: (message: string) => void;
 }
 
-function formatProjectTrustPrompt(cwd: string): string {
-	return `Trust project folder?\n${cwd}\n\nThis allows ${APP_NAME} to load ${CONFIG_DIR_NAME} settings and resources, install missing project packages, and execute project extensions.`;
+function formatProjectTrustPrompt(cwd: string, staleDigest: boolean): string {
+	const changedNotice = staleDigest ? "\nProject configuration files changed since trust was last granted.\n" : "";
+	return `Trust project folder?\n${cwd}${changedNotice}\n\nThis allows ${APP_NAME} to load ${CONFIG_DIR_NAME} settings and resources, install missing project packages, and execute project extensions.`;
 }
 
 async function selectProjectTrustOption(
 	cwd: string,
 	ctx: ProjectTrustContext,
+	staleDigest: boolean,
 ): Promise<ProjectTrustOption | undefined> {
 	const options = getProjectTrustOptions(cwd, { includeSessionOnly: true });
 	const selected = await ctx.ui.select(
-		formatProjectTrustPrompt(cwd),
+		formatProjectTrustPrompt(cwd, staleDigest),
 		options.map((option) => option.label),
 	);
 	return options.find((option) => option.label === selected);
@@ -88,7 +90,11 @@ export async function resolveProjectTrusted(options: ResolveProjectTrustedOption
 		return false;
 	}
 
-	const selected = await selectProjectTrustOption(options.cwd, options.projectTrustContext);
+	const selected = await selectProjectTrustOption(
+		options.cwd,
+		options.projectTrustContext,
+		options.trustStore.isDigestStale(options.cwd),
+	);
 	if (selected !== undefined) {
 		saveProjectTrustPromptResult(options.trustStore, selected);
 		return selected.trusted;

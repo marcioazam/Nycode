@@ -1,13 +1,15 @@
 import type * as ChildProcess from "node:child_process";
+import type * as Crypto from "node:crypto";
 import type * as Fs from "node:fs";
 import type * as Os from "node:os";
 import { spawnSync } from "child_process";
+import { createHash, type Hash } from "crypto";
 import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "fs";
 import { arch, platform, tmpdir } from "os";
 import { basename, join } from "path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type * as Config from "../src/config.ts";
-import { ensureTool, getLatestVersion, type ToolStatus } from "../src/utils/tools-manager.ts";
+import { ensureTool, getLatestVersion, PINNED_TOOL_SHA256, type ToolStatus } from "../src/utils/tools-manager.ts";
 
 const originalOffline = process.env.NYCODE_OFFLINE;
 const binDirState = vi.hoisted(() => ({ path: "" }));
@@ -27,6 +29,11 @@ vi.mock("fs", async (importOriginal) => {
 		...actual,
 		existsSync: vi.fn(() => false),
 	};
+});
+
+vi.mock("crypto", async (importOriginal) => {
+	const actual = await importOriginal<typeof Crypto>();
+	return { ...actual, createHash: vi.fn(actual.createHash) };
 });
 
 vi.mock("os", async (importOriginal) => {
@@ -53,6 +60,7 @@ afterEach(() => {
 	vi.mocked(arch).mockReturnValue("x64");
 	vi.mocked(platform).mockReturnValue("linux");
 	vi.mocked(existsSync).mockReset().mockReturnValue(false);
+	vi.mocked(createHash).mockRestore();
 	vi.mocked(spawnSync)
 		.mockReset()
 		.mockReturnValue({ error: new Error("not found") } as never);
@@ -249,6 +257,10 @@ describe("ensureTool", () => {
 			return { error: new Error("not found") };
 		}) as never);
 
+		// The fake archive bytes cannot match the pinned digest, so the hash reports it: this test is about the race.
+		const pinned = PINNED_TOOL_SHA256.fd.targets["x86_64-unknown-linux-musl.tar.gz"];
+		vi.mocked(createHash).mockImplementation(() => ({ update: () => ({ digest: () => pinned }) }) as unknown as Hash);
+
 		const firstCall = ensureTool("fd");
 		await firstDownloadStarted;
 		const secondCall = ensureTool("fd");
@@ -261,6 +273,8 @@ describe("ensureTool", () => {
 		expect(secondResult).toBe(firstResult);
 		expect(archiveDownloadCount).toBe(1);
 		expect(archivePathsSeen).toHaveLength(1);
-		expect(basename(archivePathsSeen[0])).not.toBe("fd-v10.4.2-x86_64-unknown-linux-musl.tar.gz");
+		expect(basename(archivePathsSeen[0])).not.toBe(
+			`fd-v${PINNED_TOOL_SHA256.fd.version}-x86_64-unknown-linux-musl.tar.gz`,
+		);
 	});
 });

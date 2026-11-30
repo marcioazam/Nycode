@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	checkForNewNycodeVersion,
@@ -136,5 +139,28 @@ describe("version checks", () => {
 
 		await expect(getLatestNycodeVersion("1.2.3")).resolves.toBe("1.2.4");
 		expect(fetchMock).toHaveBeenCalledOnce();
+	});
+});
+
+// Audit 37: the startup check asks GitHub at most once per 20 hours.
+describe("version check cache", () => {
+	it("reuses a fresh cached answer and asks again after 20 hours", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "nycode-version-cache-"));
+		try {
+			const cachePath = join(dir, "version-check.json");
+			const fetchMock = vi.fn(async () => Response.json({ tag_name: "v9.9.9" }));
+			vi.stubGlobal("fetch", fetchMock);
+			await expect(checkForNewNycodeVersion("1.0.0", cachePath)).resolves.toEqual({ version: "9.9.9" });
+			await expect(checkForNewNycodeVersion("1.0.0", cachePath)).resolves.toEqual({ version: "9.9.9" });
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			writeFileSync(cachePath, JSON.stringify({ checkedAt: Date.now() - 21 * 60 * 60 * 1000, version: "9.9.8" }));
+			await expect(checkForNewNycodeVersion("1.0.0", cachePath)).resolves.toEqual({ version: "9.9.9" });
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+			writeFileSync(cachePath, "not json");
+			await expect(checkForNewNycodeVersion("1.0.0", cachePath)).resolves.toEqual({ version: "9.9.9" });
+			expect(fetchMock).toHaveBeenCalledTimes(3);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

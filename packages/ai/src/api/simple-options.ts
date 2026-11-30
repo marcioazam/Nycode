@@ -74,7 +74,9 @@ export function buildBaseOptions(
 		websocketConnectTimeoutMs: options?.websocketConnectTimeoutMs,
 		maxRetries: options?.maxRetries,
 		maxRetryDelayMs: options?.maxRetryDelayMs,
+		onUnauthorized: options?.onUnauthorized,
 		metadata: options?.metadata,
+		outputSchema: options?.outputSchema,
 		env: options?.env,
 	};
 }

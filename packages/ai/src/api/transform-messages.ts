@@ -177,10 +177,11 @@ export function transformMessages<TApi extends Api>(
 	});
 
 	// Second pass: insert synthetic empty tool results for orphaned tool calls
-	// This preserves thinking signatures and satisfies API requirements
+	// and drop orphaned/duplicate toolResult messages whose toolCallId is not open.
+	// This preserves thinking signatures and satisfies strict tool call/output pairing.
 	const result: Message[] = [];
 	let pendingToolCalls: ToolCall[] = [];
-	let existingToolResultIds = new Set<string>();
+	let openToolCallIds = new Set<string>();
 	// System messages are transparent to tool-call accounting: one that lands between a tool
 	// call and its results is held back and emitted after the results (synthetic ones
 	// included), so it never causes a duplicate result for a call that is answered later.
@@ -188,7 +189,8 @@ export function transformMessages<TApi extends Api>(
 	const closePendingToolCalls = () => {
 		if (pendingToolCalls.length > 0) {
 			for (const tc of pendingToolCalls) {
-				if (!existingToolResultIds.has(tc.id)) {
+				if (openToolCallIds.has(tc.id)) {
+					openToolCallIds.delete(tc.id);
 					result.push({
 						role: "toolResult",
 						toolCallId: tc.id,
@@ -200,7 +202,7 @@ export function transformMessages<TApi extends Api>(
 				}
 			}
 			pendingToolCalls = [];
-			existingToolResultIds = new Set();
+			openToolCallIds = new Set();
 		}
 		result.push(...heldSystemMessages);
 		heldSystemMessages.length = 0;
@@ -227,13 +229,19 @@ export function transformMessages<TApi extends Api>(
 			const toolCalls = assistantMsg.content.filter((b) => b.type === "toolCall") as ToolCall[];
 			if (toolCalls.length > 0) {
 				pendingToolCalls = toolCalls;
-				existingToolResultIds = new Set();
+				openToolCallIds = new Set(toolCalls.map((tc) => tc.id));
 			}
 
 			result.push(msg);
 		} else if (msg.role === "toolResult") {
-			existingToolResultIds.add(msg.toolCallId);
+			if (!openToolCallIds.has(msg.toolCallId)) {
+				continue;
+			}
+			openToolCallIds.delete(msg.toolCallId);
 			result.push(msg);
+			if (openToolCallIds.size === 0) {
+				closePendingToolCalls();
+			}
 		} else if (msg.role === "system") {
 			if (pendingToolCalls.length > 0) {
 				heldSystemMessages.push(msg);
