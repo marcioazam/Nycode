@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { shlexSplit } from "../../core/permissions/guard/shlex.ts";
 import { stripBom } from "../../utils/text.ts";
 
 export interface ExternalEditorOptions {
@@ -11,12 +12,25 @@ export interface ExternalEditorOptions {
 
 export type ExternalEditorResult = { status: "complete"; content: string } | { status: "failed"; message: string };
 
+/**
+ * `$VISUAL`/`$EDITOR` split into words with shell quoting (`"/Applications/Sublime Text.app/.../subl" -w`); on
+ * Windows, or when the quoting is unbalanced, plain spaces as before (the Windows spawn goes through the shell).
+ */
+export function editorCommandWords(command: string): string[] {
+	if (process.platform === "win32") return command.split(" ");
+	try {
+		return shlexSplit(command, false);
+	} catch {
+		return command.split(" ");
+	}
+}
+
 export async function editInExternalEditor(options: ExternalEditorOptions): Promise<ExternalEditorResult> {
 	const directory = mkdtempSync(join(tmpdir(), "nycode-editor-"));
 	const filePath = join(directory, "prompt.md");
 	try {
 		writeFileSync(filePath, options.content, "utf-8");
-		const [editor, ...editorArgs] = options.command.split(" ");
+		const [editor = "", ...editorArgs] = editorCommandWords(options.command);
 		process.stdout.write(
 			`Launching external editor: ${options.command}\nNycode will resume when the editor exits.\n`,
 		);

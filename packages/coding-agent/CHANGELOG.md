@@ -41,6 +41,7 @@
 - Skill discovery visits each real directory once (a symlink back to an ancestor loaded the same skill dozens of times), a SKILL.md whose only YAML error is an unquoted `: ` in a value is repaired with a warning, `plugin_skill` output is capped like other tool results, and the team board is read in pages of about 16 KiB
 - Syntax highlighting skips code over 512 KiB, 10,000 lines or with a line over 4 KiB (shown uncolored) instead of stalling the render
 - Piped stdin is decoded by its byte order mark (UTF-8, UTF-16LE/BE) and no longer runs straight into the prompt without a line break
+- `$VISUAL`/`$EDITOR` are split with shell quoting, so an editor path with spaces works
 
 ## [2.0.3] - 2026-11-26
 
