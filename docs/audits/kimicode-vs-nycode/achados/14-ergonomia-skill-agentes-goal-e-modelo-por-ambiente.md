@@ -15,7 +15,7 @@
 
 ## Como o nycode faz
 
-1. `/skill:nome` só no início (`_expandSkillCommand`, `packages/coding-agent/src/core/agent-session.ts:2535`).
+1. `/skill:<nome>` só no início (`_expandSkillCommand`, `packages/coding-agent/src/core/agent-session.ts:2535`).
 2. Agente de diretório substitui o embutido por precedência, sem aviso (`packages/coding-agent/src/extensions/subagent/registry/agents.ts:568`).
 3. Goal em `-p` termina com o código do processo, sem distinguir concluído de impossível.
 4. Modelo por `--model`; sem variável de ambiente equivalente verificada nesta auditoria.
@@ -30,7 +30,7 @@ Muito baixo. Item 4: confirmar antes se `--model` cobre os casos de CI; se cobri
 
 ## Spec de execução
 
-1. `_expandSkillCommand`: expandir cada `/skill:nome` válido em qualquer posição, na ordem, sem duplicar.
+1. `_expandSkillCommand`: expandir cada `/skill:<nome>` válido em qualquer posição, na ordem, sem duplicar.
 2. `agents.ts`: nome igual a embutido sem `override: true` no frontmatter mantém o embutido e emite aviso; com a chave,
    substitui.
 3. `extensions/goal` + `modes/print-mode.ts`: códigos 0 (met), 3 (impossible), 6 (orçamento esgotado), mais uma linha JSON

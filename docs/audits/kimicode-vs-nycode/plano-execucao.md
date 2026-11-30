@@ -37,7 +37,7 @@ cobertura de 80% no diff (`scripts/ci/run-static.sh`), TDD para correções, com
 
 ## Riscos do plano
 
-- O achado 10 troca um comportamento intencional herdado do pi (falhar alto); manter o modo estrito em testes.
+- O achado 10 troca um comportamento intencional herdado do upstream (falhar alto); manter o modo estrito em testes.
 - O achado 03 mexe em permissões (alto risco): revisão de segurança dedicada e testes de precedência antes do merge.
 - Achados B podem não passar no eval; nesse caso movem para [rejeitados.md](rejeitados.md) com o resultado.
 

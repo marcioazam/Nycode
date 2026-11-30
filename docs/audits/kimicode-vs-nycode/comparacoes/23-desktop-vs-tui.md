@@ -1,11 +1,11 @@
 # 23. TUI (e desktop como papel): Kimi Code x nycode
 
-Escopo: a biblioteca de TUI (fork comum do `packages/tui` do pi) e a TUI do produto. `apps/desktop`, `apps/vis`,
+Escopo: a biblioteca de TUI (fork comum do `packages/tui` upstream) e a TUI do produto. `apps/desktop`, `apps/vis`,
 `apps/vscode` e os pacotes `app-*` entram só como papel (decisão 1 do STATUS); o par do nycode é o protótipo `apps/p2`.
 
 ## Kimi Code
 
-1. `packages/pi-tui` é fork do `packages/tui` do pi: 46 de 48 arquivos de `src/` com o mesmo nome no nycode, 11 idênticos;
+1. `packages/pi-tui` é fork do `packages/tui` upstream: 46 de 48 arquivos de `src/` com o mesmo nome no nycode, 11 idênticos;
    `native/*` só muda branding (nota de `inventario/pi-tui-01.md`).
 2. Só no fork do Kimi: agendador de animação compartilhado (`packages/pi-tui/src/animation-frame.ts:28`); detector de
    colagem sem bracketed paste que segura `Enter` por 120 ms após rajada (`PasteBurst`, `packages/pi-tui/src/paste-burst.ts:15`);
@@ -37,7 +37,7 @@ Escopo: a biblioteca de TUI (fork comum do `packages/tui` do pi) e a TUI do prod
 |---|---|---|---|
 | Linha larga demais | corta e segue | derruba a TUI | Kimi: um bug de componente não mata a sessão |
 | Colagem sem bracketed paste | segura `Enter` | envia | Kimi: evita submit acidental em terminais antigos |
-| Teclado, markdown, grafemas | base do pi | mais maduro | nycode |
+| Teclado, markdown, grafemas | base upstream | mais maduro | nycode |
 | Transcrição | dobrável por turno | bloco por tool | Kimi em sessões longas; UX |
 | Tool call truncada por `max_tokens` | marcada | não marcada | Kimi em clareza |
 
@@ -45,7 +45,7 @@ Escopo: a biblioteca de TUI (fork comum do `packages/tui` do pi) e a TUI do prod
 
 1. **KD21. Cortar linha larga demais em vez de derrubar a TUI** (A): registrar no log e truncar com
    `truncateToWidth`. Custo: P (`packages/tui/src/tui-main-screen.ts:521-548`). Novo; muda um comportamento
-   intencional herdado do pi (falhar alto), então a spec mantém o log e um aviso.
+   intencional herdado do upstream (falhar alto), então a spec mantém o log e um aviso.
 2. **KD22. Detector de rajada de colagem sem bracketed paste** (A): segurar `Enter` por 120 ms após 8 caracteres em até
    8 ms. Custo: P (`packages/tui/src/components/editor.ts`). Novo; MIT com atribuição.
 3. **KD23. Alinhar clique a grafema largo e parênteses CJK em URL** (A): correções pequenas do fork. Custo: P

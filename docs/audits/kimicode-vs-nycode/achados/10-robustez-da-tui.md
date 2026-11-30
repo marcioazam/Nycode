@@ -24,7 +24,7 @@ A sessão sobrevive a bug de renderização; colagens em terminais antigos não 
 
 ## Custo e riscos
 
-O comportamento de falhar alto é herdado do pi e intencional para pegar bugs; a spec mantém o log e um aviso visível, só
+O comportamento de falhar alto é herdado do upstream e intencional para pegar bugs; a spec mantém o log e um aviso visível, só
 troca o `throw` por corte. Zero tokens.
 
 ## Licença

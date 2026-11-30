@@ -102,7 +102,7 @@ dono para cada onda. Os achados B só viram padrão depois de eval baseline × c
 
 1. **Escopo de leitura**: só o núcleo do agente exige leitura integral (2.839 arquivos, 100% lidos). `apps/desktop`, `apps/vis`, `apps/vscode` e os `packages/app-*` entram com papel e mapeamento, sem leitura linha a linha.
 2. **kimi-cli não é alvo de porte**: Apache-2.0 e arquivado, serve só para explicar o que a reescrita abandonou.
-3. **`packages/pi-tui` é fork do pi**: 46 dos 48 arquivos de `src/` têm o mesmo nome no `packages/tui` do nycode (11 idênticos), 6 de 18 em `src/components/` são idênticos e `native/*` (8 arquivos) só difere no branding; divergências bilaterais registradas em `inventario/pi-tui-01.md` e `pi-tui-02.md`.
+3. **`packages/pi-tui` é fork do `packages/tui` upstream**: 46 dos 48 arquivos de `src/` têm o mesmo nome no `packages/tui` do nycode (11 idênticos), 6 de 18 em `src/components/` são idênticos e `native/*` (8 arquivos) só difere no branding; divergências bilaterais registradas em `inventario/pi-tui-01.md` e `pi-tui-02.md`.
 4. **Nada foi executado do alvo**: nenhum `pnpm install`, teste, build ou script.
 5. **Nenhum código do nycode foi tocado**: o diff desta auditoria fica em `docs/audits/kimicode-vs-nycode/`.
 6. **Código** = `.ts/.tsx/.vue/.mjs/.js/.cjs/.mts/.c/.h/.mm/.swift/.sh/.nsh`. Dentro do código só saem os 2 manifestos com cabeçalho "do not edit by hand". Fixtures em `.ts`/`.mjs` são código de teste e ficam.
@@ -119,3 +119,7 @@ dono para cada onda. Os achados B só viram padrão depois de eval baseline × c
 - Fases 2-4 (2026-11-30, após integrar `origin/main` `acfac5cf6`): `python3 /tmp/kinv/check.py` de novo com
   `erros=0 linhas=5679`; verificador de `arquivo:linha` com 0 erros em `comparacoes/`, `matriz.md` e `achados/`; script de
   destinos com 111 ids, 0 faltando e 0 duplicados; `markdownlint-cli2` limpo em todos os arquivos da auditoria.
+- CI da PR (2026-11-30): `ci-static` falhou em `check-refs` (placeholders `/skill:nome` lidos como skill inexistente,
+  reescritos como `/skill:<nome>`) e `residuo` (prosa própria citando o harness de origem, trocada por "upstream"; nomes do
+  Kimi como `packages/pi-tui` e `@mariozechner/clipboard` cobertos por uma linha `terceiros` em
+  `scripts/ci/lint/residuo/residuo-allow.txt`, único arquivo fora desta pasta tocado pela auditoria).

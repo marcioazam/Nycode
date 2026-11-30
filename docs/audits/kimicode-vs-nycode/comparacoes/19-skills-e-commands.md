@@ -22,7 +22,7 @@ Escopo: descoberta, carga e invocação de skills; comandos de barra; segurança
 1. `loadSkills` (`packages/coding-agent/src/core/skills.ts:470`) lista as skills no prompt; o modelo lê o `SKILL.md`
    com `read`. Só skills de plugin têm tool (`plugin_skill`,
    `packages/coding-agent/src/extensions/skills-compat/plugin-skills.ts:170`).
-2. `/skill:nome` expandido só no início da mensagem (`_expandSkillCommand`,
+2. `/skill:<nome>` expandido só no início da mensagem (`_expandSkillCommand`,
    `packages/coding-agent/src/core/agent-session.ts:2535`, chamado em `:2467`).
 3. Recarga por `/reload` (`core/resource-loader.ts`), sem watcher.
 4. Achados irmãos já cobrem orçamento do catálogo (codex 16), reparo de YAML e limites (codex 33), ciclos e symlinks
@@ -39,7 +39,7 @@ Escopo: descoberta, carga e invocação de skills; comandos de barra; segurança
 
 ## Candidatos a achado
 
-1. **KC18. `/skill:nome` em qualquer posição e várias por mensagem** (A): expandir todos os tokens válidos, não só o
+1. **KC18. `/skill:<nome>` em qualquer posição e várias por mensagem** (A): expandir todos os tokens válidos, não só o
    inicial. Custo: P (`core/agent-session.ts:2535`). Novo; não muda o prompt de sistema.
 2. **KC19. Tool `Skill` geral** (C): custo fixo de schema sem ganho sobre `read`.
 3. **KC20. Watcher de skills** (B, duplicado): coberto pelo zcode achado 10 (catálogo incremental).

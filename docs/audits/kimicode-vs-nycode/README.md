@@ -71,7 +71,7 @@ Distribuição de código por pacote (top): `agent-core-v2` 1.443, `apps/desktop
 
 ## Mapa do alvo (rascunho da Fase 0)
 
-O Kimi Code não é fork do Pi, mas importa uma peça: `packages/pi-tui` é o fork do `packages/tui` do pi. Este mapa foi
+O Kimi Code não é fork do upstream do nycode, mas importa uma peça: `packages/pi-tui` é o fork do `packages/tui` upstream. Este mapa foi
 confirmado ou corrigido linha a linha em [arquitetura.md](arquitetura.md); lá estão as entradas com `arquivo:linha`.
 
 | Camada | Kimi Code | Equivalente no nycode |
@@ -81,7 +81,7 @@ confirmado ou corrigido linha a linha em [arquitetura.md](arquitetura.md); lá e
 | Servidor REST/WS (KAP) | `packages/kap-server` (266 `.ts`, `docs/kap.md`) | `packages/coding-agent/src/modes/rpc` + `apps/p3` |
 | ACP | `packages/acp-server` | sem equivalente (nycode não tem ACP) |
 | Parser bash | `packages/tree-sitter-bash` (TS puro) | `tree-sitter` via `packages/coding-agent` |
-| TUI | `packages/pi-tui` (fork do pi) | `packages/tui` |
+| TUI | `packages/pi-tui` (fork do upstream) | `packages/tui` |
 | CLI / TUI do produto | `apps/kimi-code` (682) | `packages/coding-agent` |
 | Desktop (Electron + Vue) | `apps/desktop` (731) + `packages/app-*` | `apps/p2` (experimental) |
 | SDK público | `packages/node-sdk`, `packages/klient` | `packages/coding-agent/src/core/sdk.ts` |
