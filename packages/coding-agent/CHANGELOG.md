@@ -27,6 +27,7 @@
 - `nycode update --self` runs the update command from the temp directory with only absolute `PATH` entries, so a project's `.npmrc` or relative `PATH` entries cannot redirect it
 - Closed six permission bypasses: a `tool_call` handler (PreToolUse `updatedInput`) that rewrites a call's input re-runs the schema check and the permission gate, `trap ACTION` is judged like the command it installs, the `powershell` tool is judged by the guard, `.agents`/`.codex`/`.aws` are protected and protected names compare case-insensitively on macOS and Windows, a UserPromptSubmit hook's `continue: false` stops the prompt, and hook matchers and `if` filters accept tool aliases such as `Task`
 - Pasted text that starts with `!` is sent to the model instead of running as a local shell command; permission prompts ignore Enter for 400 ms after opening so typeahead cannot approve them; secret login prompts echo `*`; Ctrl+S stashes pasted content instead of dead paste markers; WSL reads the Windows clipboard; notifications reach the terminal through tmux passthrough
+- A session file is written by one nycode process at a time: a second live writer fails with a hint to use `--fork` instead of interleaving entries, and the lock of a crashed process is taken over
 
 ## [2.0.3] - 2026-11-26
 
