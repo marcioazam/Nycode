@@ -14,6 +14,7 @@ import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../typ
 import { startOAuthCallbackServer } from "./callback-server.ts";
 import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
 import { generatePKCE } from "./pkce.ts";
+import { isPositiveFiniteSeconds, redactOAuthText, validateOAuthTokenResponse } from "./token-validation.ts";
 import { trustedHttpUrl } from "./trusted-url.ts";
 
 const CALLBACK_HOST = "127.0.0.1";
@@ -47,7 +48,7 @@ async function loadRadiusOAuthDiscovery(gateway: string, signal: AbortSignal): P
 
 	if (!response.ok) {
 		throw new Error(
-			`Could not load Radius OAuth config from ${gateway}: ${response.status} ${await response.text()}`,
+			`Could not load Radius OAuth config from ${gateway}: ${response.status} ${redactOAuthText(await response.text())}`,
 		);
 	}
 
@@ -84,9 +85,9 @@ async function readOAuthResponseError(response: Response, message: string): Prom
 		try {
 			const data = JSON.parse(text) as { error?: unknown; error_description?: unknown };
 			oauthError = typeof data.error === "string" ? data.error : undefined;
-			description = typeof data.error_description === "string" ? data.error_description : undefined;
+			description = typeof data.error_description === "string" ? redactOAuthText(data.error_description) : undefined;
 		} catch {
-			description = text;
+			description = redactOAuthText(text);
 		}
 	}
 
@@ -97,6 +98,7 @@ async function requestOAuthToken(
 	gateway: string,
 	body: URLSearchParams,
 	signal: AbortSignal,
+	previousRefreshToken?: string,
 ): Promise<OAuthCredential> {
 	let response: Response;
 	try {
@@ -117,19 +119,19 @@ async function requestOAuthToken(
 		throw await readOAuthResponseError(response, "Radius OAuth token request failed");
 	}
 
-	const data = (await response.json()) as {
-		access_token: string;
-		refresh_token: string;
-		expires_in: number;
-		scope?: string;
-	};
+	const rawData: unknown = await response.json();
+	const validated = validateOAuthTokenResponse(rawData, {
+		provider: "Radius OAuth",
+		operation: previousRefreshToken ? "refresh" : "exchange",
+		previousRefreshToken,
+	});
 
 	return {
 		type: "oauth",
-		access: data.access_token,
-		refresh: data.refresh_token,
-		expires: Date.now() + data.expires_in * 1000 - TOKEN_EXPIRY_SKEW_MS,
-		scope: data.scope,
+		access: validated.accessToken,
+		refresh: validated.refreshToken,
+		expires: Date.now() + validated.expiresInSeconds * 1000 - TOKEN_EXPIRY_SKEW_MS,
+		scope: validated.scope,
 	};
 }
 
@@ -209,7 +211,7 @@ async function requestDeviceAuthorization(gateway: string, signal: AbortSignal):
 	}
 
 	const data = (await response.json()) as Partial<DeviceAuthorizationResponse>;
-	if (!data.device_code || !data.user_code || !data.verification_uri || !data.expires_in) {
+	if (!data.device_code || !data.user_code || !data.verification_uri || !isPositiveFiniteSeconds(data.expires_in)) {
 		throw new Error("Radius OAuth device authorization response is missing required fields");
 	}
 	const verificationUri = trustedHttpUrl(data.verification_uri);
@@ -316,6 +318,7 @@ export function createRadiusOAuth(options: RadiusOAuthOptions): OAuthAuth {
 					refresh_token: credential.refresh,
 				}),
 				signal,
+				credential.refresh,
 			);
 			return refreshed;
 		},

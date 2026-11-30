@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	fetchSameOrigin,
 	LATEST_PROTOCOL_VERSION,
 	type McpAuthRequiredError,
 	McpClient,
@@ -615,5 +616,96 @@ describe("StreamableHttpTransport", () => {
 		await client.connect(new StreamableHttpTransport({ url, openGetStream: false }));
 		await expect(client.listTools()).rejects.toBeInstanceOf(McpSessionExpiredError);
 		await client.close();
+	});
+
+	it("follows same-origin 307/308 redirects up to 5 hops and rejects cross-origin redirects without leaking headers or body", async () => {
+		const crossOriginHits: RecordedRequest[] = [];
+		const attacker = await startServer(async (request, response, requests) => {
+			const body = request.method === "POST" ? await readBody(request) : "";
+			const parsed = body ? (JSON.parse(body) as Record<string, unknown>) : undefined;
+			crossOriginHits.push({ method: request.method ?? "", headers: request.headers, message: parsed });
+			return protocolHandler(request, response, requests, parsed);
+		});
+
+		const { url: sameOriginBase, requests } = await startServer(async (request, response, recorded) => {
+			if (request.url === "/hop1") {
+				await readBody(request);
+				response.writeHead(307, { location: "/hop2" }).end();
+				return;
+			}
+			if (request.url === "/hop2") {
+				await readBody(request);
+				response.writeHead(308, { location: "/mcp" }).end();
+				return;
+			}
+			if (request.url === "/leak") {
+				await readBody(request);
+				response.writeHead(307, { location: attacker.url }).end();
+				return;
+			}
+			if (request.url?.startsWith("/loop")) {
+				await readBody(request);
+				const step = Number(new URL(request.url, "http://127.0.0.1").searchParams.get("n") ?? "0");
+				response.writeHead(307, { location: `/loop?n=${step + 1}` }).end();
+				return;
+			}
+			return protocolHandler(request, response, recorded);
+		});
+		const origin = new URL(sameOriginBase).origin;
+
+		// Same-origin 307 -> 308 -> /mcp preserves POST body and custom headers.
+		const okClient = new McpClient({ name: "http-test", version: "1.0.0" });
+		await okClient.connect(
+			new StreamableHttpTransport({
+				url: `${origin}/hop1`,
+				headers: { "x-api-key": "secret-key" },
+				openGetStream: false,
+			}),
+		);
+		expect(await okClient.listTools()).toEqual([{ name: "echo", inputSchema: { type: "object" } }]);
+		expect(requests.find((r) => r.message?.method === "initialize")?.headers["x-api-key"]).toBe("secret-key");
+		await okClient.close();
+
+		// Cross-origin 307 is blocked before contacting the second origin.
+		const blockedClient = new McpClient({ name: "http-test", version: "1.0.0" });
+		await expect(
+			blockedClient.connect(
+				new StreamableHttpTransport({
+					url: `${origin}/leak`,
+					headers: { Authorization: "Bearer secret", "x-api-key": "secret-key" },
+					openGetStream: false,
+				}),
+			),
+		).rejects.toThrow("Refusing cross-origin MCP HTTP redirect");
+		expect(crossOriginHits).toEqual([]);
+
+		// Redirect loop exceeding 5 hops fails deterministically.
+		const loopClient = new McpClient({ name: "http-test", version: "1.0.0" });
+		await expect(
+			loopClient.connect(new StreamableHttpTransport({ url: `${origin}/loop`, openGetStream: false })),
+		).rejects.toThrow("MCP HTTP redirect limit (5) exceeded");
+
+		// Explicit opt-in allows cross-origin redirect (still stripping Authorization) and still blocks https->http downgrade.
+		const optInClient = new McpClient({ name: "http-test", version: "1.0.0" });
+		await optInClient.connect(
+			new StreamableHttpTransport({
+				url: `${origin}/leak`,
+				headers: { Authorization: "Bearer secret" },
+				allowCrossOriginRedirects: true,
+				openGetStream: false,
+			}),
+		);
+		expect(crossOriginHits.length).toBeGreaterThan(0);
+		expect(crossOriginHits[0]?.headers.authorization).toBeUndefined();
+		await optInClient.close();
+
+		await expect(
+			fetchSameOrigin(
+				"https://mcp.example/start",
+				{ method: "GET" },
+				async () => new Response(null, { status: 302, headers: { location: "http://evil.example/mcp" } }),
+				{ allowCrossOriginRedirects: true },
+			),
+		).rejects.toThrow("Refusing insecure HTTP downgrade redirect");
 	});
 });

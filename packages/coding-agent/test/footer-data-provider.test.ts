@@ -38,6 +38,7 @@ vi.mock("child_process", () => ({
 }));
 
 import { FooterDataProvider } from "../src/core/footer-data-provider.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../src/utils/git.ts";
 
 type WorktreeFixture = {
 	worktreeDir: string;
@@ -136,24 +137,18 @@ describe("FooterDataProvider reftable branch detection", () => {
 			expect(provider.getGitBranch()).toBe("main");
 			expect(vi.mocked(spawnSync)).toHaveBeenCalledWith(
 				"git",
-				[
-					"-c",
-					"core.fsmonitor=false",
-					"-c",
-					"core.hooksPath=/dev/null",
-					"--no-optional-locks",
-					"symbolic-ref",
-					"--quiet",
-					"--short",
-					"HEAD",
-				],
+				[...SAFE_INTERNAL_GIT_CONFIG_ARGS, "--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD"],
 				expect.objectContaining({
 					cwd: expect.stringMatching(/repo$/),
 					env: expect.objectContaining({ GIT_TERMINAL_PROMPT: "0" }),
 					encoding: "utf8",
 					stdio: ["ignore", "pipe", "ignore"],
+					timeout: 5000,
 				}),
 			);
+			// Audit 25: inherited repo-local GIT_* variables never reach the footer's git.
+			const options = vi.mocked(spawnSync).mock.calls[0]?.[2] as { env?: NodeJS.ProcessEnv } | undefined;
+			expect(options?.env?.GIT_DIR).toBeUndefined();
 		} finally {
 			provider.dispose();
 		}

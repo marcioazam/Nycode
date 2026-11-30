@@ -48,6 +48,7 @@ import { cleanupAgentWorktree, createAgentWorktree } from "../src/extensions/sub
 import { attachJsonlLineReader } from "../src/modes/rpc/jsonl.ts";
 import { RpcClient } from "../src/modes/rpc/rpc-client.ts";
 import { backupCorruptFileOnceSync, writeFileAtomicSync } from "../src/utils/atomic-write.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../src/utils/git.ts";
 import { buildSafeGitArgs, cleanGitEnv } from "../src/utils/safe-git.ts";
 import { findExecutableOnPath } from "../src/utils/shell.ts";
 import { normalizeToolResultImages } from "../src/utils/tool-result-images.ts";
@@ -236,10 +237,7 @@ describe("Track 2 — Achado 16: git isolation, safe PATH lookup & SHA-256 verif
 		expect(cleaned.KEEP_ME).toBe("1");
 
 		expect(buildSafeGitArgs(["diff", "HEAD"])).toEqual([
-			"-c",
-			"core.fsmonitor=false",
-			"-c",
-			"core.hooksPath=/dev/null",
+			...SAFE_INTERNAL_GIT_CONFIG_ARGS,
 			"diff",
 			"--no-ext-diff",
 			"--no-textconv",
@@ -443,7 +441,7 @@ describe("Track 2 — Achado 18: crash/bug-report redaction, bearer normalizatio
 		writeFileSync(realTarget, "{}", { mode: 0o600 });
 		symlinkSync(realTarget, linkTarget);
 
-		writeFileAtomicSync(linkTarget, '{"openai":{"type":"api_key","key":"k"}}\n', { mode: 0o600 });
+		writeFileAtomicSync(linkTarget, '{"openai":{"type":"api_key","key":"k"}}\n', 0o600);
 		expect(readFileSync(realTarget, "utf-8")).toContain('"openai"');
 		expect(statSync(realTarget).mode & 0o777).toBe(0o600);
 

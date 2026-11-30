@@ -75,7 +75,7 @@ export class FileAuthStorageBackend implements AuthStorageBackend {
 
 	private ensureFileExists(): void {
 		if (!existsSync(this.authPath)) {
-			writeFileAtomicSync(this.authPath, "{}", { mode: AUTH_FILE_MODE });
+			writeFileAtomicSync(this.authPath, "{}", AUTH_FILE_MODE);
 		}
 	}
 
@@ -106,7 +106,7 @@ export class FileAuthStorageBackend implements AuthStorageBackend {
 			const current = existsSync(this.authPath) ? readFileSync(this.authPath, "utf-8") : undefined;
 			const { result, next } = fn(current);
 			if (next !== undefined) {
-				writeFileAtomicSync(this.authPath, next, { mode: AUTH_FILE_MODE });
+				writeFileAtomicSync(this.authPath, next, AUTH_FILE_MODE);
 			}
 			return result;
 		} finally {
@@ -187,7 +187,7 @@ export class FileAuthStorageBackend implements AuthStorageBackend {
 			throwIfCompromised();
 			options?.signal?.throwIfAborted();
 			if (next !== undefined) {
-				writeFileAtomicSync(this.authPath, next, { mode: AUTH_FILE_MODE });
+				writeFileAtomicSync(this.authPath, next, AUTH_FILE_MODE);
 			}
 			throwIfCompromised();
 			return result;

@@ -35,6 +35,8 @@ export interface McpSignInOptions extends McpOAuthClientOptions {
 	 * for the store's refresh lock. A refresh already sent still completes and saves its tokens.
 	 */
 	signal?: AbortSignal;
+	/** Omit auto-discovered `scopes_supported` (for retrying once after `invalid_scope`). */
+	omitDiscoveredScope?: boolean;
 }
 
 /** The browser step of a sign-in, from `startMcpSignIn`. Plain data, so an application can persist it. */
@@ -48,6 +50,8 @@ export interface McpSignInRedirect {
 	state: string;
 	/** The scope requested, if any. Saved with the tokens when the token response names none. */
 	scope?: string;
+	/** Whether `scope` came exclusively from auto-discovered `scopes_supported`. */
+	usedDiscoveredScope?: boolean;
 }
 
 /** Result of `startMcpSignIn`: signed in by refreshing the stored tokens, or the browser step. */
@@ -131,9 +135,16 @@ async function startBrowserStep(options: McpSignInOptions, stepUp: boolean): Pro
 		settings.scope,
 		stepUp ? stepUpScope(stored?.tokens?.scope, challenge?.scope) : challenge?.scope,
 	);
-	await authorizeMcp(provider, { ...flowOptions(options), scope, skipRefresh: true });
+	await authorizeMcp(provider, {
+		...flowOptions(options),
+		scope,
+		skipRefresh: true,
+		freshDiscovery: true,
+		omitDiscoveredScope: options.omitDiscoveredScope,
+	});
 	if (!authorizationUrl) throw new Error("OAuth flow did not produce an authorization URL");
 	const requestedScope = authorizationUrl.searchParams.get("scope");
+	const usedDiscoveredScope = !scope && !options.omitDiscoveredScope && Boolean(requestedScope);
 	return {
 		kind: "redirect",
 		authorizationUrl: authorizationUrl.href,
@@ -141,6 +152,7 @@ async function startBrowserStep(options: McpSignInOptions, stepUp: boolean): Pro
 		redirectUrl: authorizationUrl.searchParams.get("redirect_uri") ?? redirectUrl,
 		state: await provider.state(),
 		...(requestedScope ? { scope: requestedScope } : {}),
+		...(usedDiscoveredScope ? { usedDiscoveredScope: true } : {}),
 	};
 }
 
@@ -165,6 +177,8 @@ function stateForSignIn(stored: McpOAuthState, options: McpSignInOptions): McpOA
 		delete next.clientInformation;
 		delete next.tokens;
 		delete next.tokensExpireAt;
+		delete next.issuer;
+		delete next.clientId;
 	}
 	return next;
 }

@@ -257,7 +257,7 @@ function writeTrustFile(path: string, data: TrustFile): void {
 			sorted[key] = value;
 		}
 	}
-	writeFileAtomicSync(path, `${JSON.stringify(sorted, null, 2)}\n`, { mode: 0o600 });
+	writeFileAtomicSync(path, `${JSON.stringify(sorted, null, 2)}\n`, 0o600);
 }
 
 function readTrustDigestFile(path: string): TrustDigestFile {
@@ -281,7 +281,7 @@ function writeTrustDigestFile(path: string, digests: TrustDigestFile): void {
 		const value = digests[key];
 		if (typeof value === "string") sorted[key] = value;
 	}
-	writeFileAtomicSync(path, `${JSON.stringify(sorted, null, 2)}\n`, { mode: 0o600 });
+	writeFileAtomicSync(path, `${JSON.stringify(sorted, null, 2)}\n`, 0o600);
 }
 
 function acquireTrustLockSync(path: string): () => void {

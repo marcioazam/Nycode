@@ -19,6 +19,7 @@ import type { LoginOptions, OAuthAuth, OAuthCredential, ProviderAuthInteraction 
 import { startOAuthCallbackServer, waitForCallbackOrManualInput } from "./callback-server.ts";
 import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
 import { generatePKCE } from "./pkce.ts";
+import { redactOAuthText, stringifyRedactedOAuthPayload, validateOAuthTokenResponse } from "./token-validation.ts";
 
 const CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";
 const AUTH_BASE_URL = "https://auth.openai.com";
@@ -103,37 +104,24 @@ async function fetchWithLoginCancellation(input: string, init: RequestInit): Pro
 async function readTokenResponse(
 	response: Response,
 	operation: TokenOperation,
-	fallbackRefreshToken?: string,
+	previousRefreshToken?: string,
 ): Promise<OAuthToken> {
 	if (!response.ok) {
-		const text = await response.text().catch(() => "");
+		const text = redactOAuthText(await response.text().catch(() => ""));
 		throw new Error(`OpenAI Codex token ${operation} failed (${response.status}): ${text || response.statusText}`);
 	}
 
-	const rawJson = await response.json();
-	const json = rawJson as {
-		access_token?: string;
-		refresh_token?: string;
-		expires_in?: number;
-	} | null;
-	// RFC 6749 section 6: a refresh response may omit refresh_token when the existing token remains valid.
-	const refreshToken =
-		json?.refresh_token ||
-		(operation === "refresh" && json?.refresh_token === undefined ? fallbackRefreshToken : undefined);
-	if (!json?.access_token || !refreshToken || typeof json.expires_in !== "number") {
-		// Never the payload: it carries the access and refresh tokens, and this error reaches logs.
-		const missing = [
-			...(json?.access_token ? [] : ["access_token"]),
-			...(refreshToken ? [] : ["refresh_token"]),
-			...(typeof json?.expires_in === "number" ? [] : ["expires_in"]),
-		];
-		throw new Error(`OpenAI Codex token ${operation} response missing fields: ${missing.join(", ")}`);
-	}
+	const rawJson: unknown = await response.json();
+	const validated = validateOAuthTokenResponse(rawJson, {
+		provider: "OpenAI Codex",
+		operation,
+		previousRefreshToken,
+	});
 
 	return {
-		access: json.access_token,
-		refresh: refreshToken,
-		expires: Date.now() + json.expires_in * 1000,
+		access: validated.accessToken,
+		refresh: validated.refreshToken,
+		expires: Date.now() + validated.expiresInSeconds * 1000,
 	};
 }
 
@@ -173,7 +161,9 @@ async function refreshAccessToken(refreshToken: string, signal: AbortSignal): Pr
 			signal,
 		});
 	} catch (error) {
-		throw new Error(`OpenAI Codex token refresh error: ${error instanceof Error ? error.message : String(error)}`);
+		throw new Error(
+			`OpenAI Codex token refresh error: ${redactOAuthText(error instanceof Error ? error.message : String(error))}`,
+		);
 	}
 
 	return readTokenResponse(response, "refresh", refreshToken);
@@ -193,7 +183,7 @@ async function startOpenAICodexDeviceAuth(signal: AbortSignal): Promise<DeviceAu
 				"OpenAI Codex device code login is not enabled for this server. Use browser login or verify the server URL.",
 			);
 		}
-		const responseBody = await response.text().catch(() => "");
+		const responseBody = redactOAuthText(await response.text().catch(() => ""));
 		throw new Error(
 			`OpenAI Codex device code request failed with status ${response.status}${responseBody ? `: ${responseBody}` : ""}`,
 		);
@@ -213,7 +203,7 @@ async function startOpenAICodexDeviceAuth(signal: AbortSignal): Promise<DeviceAu
 		!Number.isFinite(intervalSeconds) ||
 		intervalSeconds < 0
 	) {
-		throw new Error(`Invalid OpenAI Codex device code response: ${JSON.stringify(json)}`);
+		throw new Error(`Invalid OpenAI Codex device code response: ${stringifyRedactedOAuthPayload(json)}`);
 	}
 
 	return {
@@ -275,7 +265,7 @@ async function pollOpenAICodexDeviceAuth(device: DeviceAuthInfo, signal: AbortSi
 
 			return {
 				status: "failed",
-				message: `OpenAI Codex device auth failed with status ${response.status}${responseBody ? `: ${responseBody}` : ""}`,
+				message: `OpenAI Codex device auth failed with status ${response.status}${responseBody ? `: ${redactOAuthText(responseBody)}` : ""}`,
 			};
 		},
 	});

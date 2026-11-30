@@ -6,6 +6,7 @@ import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadOpenRouterOAuth } from "../auth/oauth/load.ts";
 import { createProvider, type Provider, type RefreshModelsContext } from "../models.ts";
 import type { AnyModel } from "../types.ts";
+import { MAX_CATALOG_RESPONSE_BYTES, readBoundedErrorResponse, readBoundedResponseJson } from "../utils/error-body.ts";
 import { isModelType } from "../utils/model-operations.ts";
 import { OPENROUTER_CLASSIFIER_MODELS, OPENROUTER_IMAGE_MODELS, OPENROUTER_MODELS } from "./openrouter.models.ts";
 import { type OpenRouterModel, openRouterCost } from "./openrouter-api.ts";
@@ -32,8 +33,14 @@ export async function personalizeOpenRouterCatalog(
 		signal: AbortSignal.any([context.signal, AbortSignal.timeout(OPENROUTER_USER_MODELS_TIMEOUT_MS)]),
 	});
 	if (response.status === 401 || response.status === 403 || response.status === 404) return catalog;
-	if (!response.ok) throw new Error(`OpenRouter model list request failed: ${response.status}`);
-	const body: unknown = await response.json();
+	if (!response.ok) {
+		const detail = await readBoundedErrorResponse(response, { signal: context.signal });
+		throw new Error(`OpenRouter model list request failed: ${response.status}${detail ? `: ${detail}` : ""}`);
+	}
+	const body: unknown = await readBoundedResponseJson(response, {
+		maxBytes: MAX_CATALOG_RESPONSE_BYTES,
+		signal: context.signal,
+	});
 	if (typeof body !== "object" || body === null || !("data" in body) || !Array.isArray(body.data)) {
 		throw new Error("Invalid OpenRouter model list response");
 	}

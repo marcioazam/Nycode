@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { sanitizeErrorText } from "@nycode/ai";
 import { getAgentDir, VERSION } from "../config.ts";
 import { writeFileAtomicSync } from "../utils/atomic-write.ts";
+import { redactSecretsText } from "../utils/redact-secrets.ts";
 import type { Extension } from "./extensions/types.ts";
 import { isSyntheticPath } from "./source-info.ts";
 
@@ -43,7 +44,7 @@ export function readCrashLog(path = crashLogPath()): CrashRecord[] {
 
 function writeCrashLog(records: readonly CrashRecord[], path: string): void {
 	mkdirSync(dirname(path), { recursive: true });
-	writeFileAtomicSync(path, `${JSON.stringify(records, null, 2)}\n`, { mode: 0o600 });
+	writeFileAtomicSync(path, `${JSON.stringify(records, null, 2)}\n`, 0o600);
 }
 
 type ExtensionStackMetadata = Pick<Extension, "path" | "resolvedPath" | "sourceInfo">;
@@ -135,8 +136,8 @@ export function recordCrash(
 			timestamp: new Date().toISOString(),
 			version: VERSION,
 			kind: crash.kind,
-			message: sanitizeErrorText(rawMessage, 2_000),
-			stack: rawStack ? sanitizeErrorText(rawStack, 16_000) : null,
+			message: sanitizeErrorText(redactSecretsText(rawMessage), 2_000),
+			stack: rawStack ? sanitizeErrorText(redactSecretsText(rawStack), 16_000) : null,
 			sessionFile: crash.sessionFile ?? null,
 			cwd: crash.cwd,
 		};

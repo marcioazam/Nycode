@@ -4,8 +4,10 @@
 
 import type { ThinkingLevel } from "@nycode/agent-core";
 import chalk from "chalk";
+import { readFileSync } from "fs";
 import { APP_NAME, CONFIG_DIR_NAME, ENV_AGENT_DIR, ENV_SESSION_DIR } from "../config.ts";
 import type { ExtensionFlag } from "../core/extensions/types.ts";
+import type { AppMode } from "../core/project-trust.ts";
 import { getToolListError, type TuiMode } from "../core/settings-manager.ts";
 
 export type Mode = "text" | "json" | "rpc";
@@ -37,6 +39,10 @@ export interface Args {
 	noExtensions?: boolean;
 	noMcp?: boolean;
 	print?: boolean;
+	/** --output-schema <file>: JSON Schema the final answer must follow (print and json modes). */
+	outputSchema?: string;
+	/** --output-last-message/-o <file>: write the final answer's text to this file (print and json modes). */
+	outputLastMessage?: string;
 	export?: string;
 	noSkills?: boolean;
 	skills?: string[];
@@ -69,6 +75,32 @@ export function isValidThinkingLevel(level: string): level is ThinkingLevel {
 export function normalizeSessionName(value: string): string | undefined {
 	const name = value.trim();
 	return name.length > 0 ? name : undefined;
+}
+
+export type OutputSchemaLoad = { kind: "schema"; schema: Record<string, unknown> } | { kind: "error"; message: string };
+
+/** Read and parse an `--output-schema` file for `appMode`; only print and json modes accept a schema object. */
+export function loadOutputSchema(path: string, appMode: AppMode): OutputSchemaLoad {
+	if (appMode !== "print" && appMode !== "json") {
+		return { kind: "error", message: "--output-schema requires --print or --mode json" };
+	}
+	let text: string;
+	try {
+		text = readFileSync(path, "utf-8");
+	} catch (error) {
+		return { kind: "error", message: `--output-schema: cannot read ${path}: ${(error as Error).message}` };
+	}
+	let schema: unknown;
+	try {
+		schema = JSON.parse(text);
+	} catch (error) {
+		return { kind: "error", message: `--output-schema: ${path} is not valid JSON: ${(error as Error).message}` };
+	}
+	// Trust boundary: user-supplied file content.
+	if (typeof schema !== "object" || schema === null || Array.isArray(schema)) {
+		return { kind: "error", message: `--output-schema: ${path} must contain a JSON Schema object` };
+	}
+	return { kind: "schema", schema: schema as Record<string, unknown> };
 }
 
 /** Built-in extension flags declared as boolean so they never consume a following positional prompt. */
@@ -185,6 +217,22 @@ export function parseArgs(args: string[], extensionFlags?: ReadonlyMap<string, P
 			const next = args[i + 1];
 			if (next !== undefined && !next.startsWith("@") && (!next.startsWith("-") || next.startsWith("---"))) {
 				result.messages.push(next);
+				i++;
+			}
+		} else if (arg === "--output-schema") {
+			const path = args[i + 1];
+			if (path === undefined || path.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--output-schema requires a JSON Schema file path" });
+			} else {
+				result.outputSchema = path;
+				i++;
+			}
+		} else if (arg === "--output-last-message" || arg === "-o") {
+			const path = args[i + 1];
+			if (path === undefined || path.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: `${arg} requires a file path` });
+			} else {
+				result.outputLastMessage = path;
 				i++;
 			}
 		} else if (arg === "--export" && i + 1 < args.length) {
@@ -330,6 +378,8 @@ ${chalk.bold("Options:")}
   --append-system-prompt <text>  Append text or file contents to the system prompt (can be used multiple times)
   --mode <mode>                  Output mode: text (default), json, or rpc
   --print, -p                    Non-interactive mode: process prompt and exit
+  --output-schema <file>         JSON Schema file the final answer must follow (print and json modes)
+  --output-last-message, -o <file>  Write the final answer to a file (print and json modes; refuses symlinks)
   --continue, -c                 Continue the most recent session for the current directory
   --resume, -r                   Pick a session to resume
   --session <path|id>            Open a session by file path or full/partial ID

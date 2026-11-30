@@ -1,5 +1,5 @@
 import { type Component, Container, Text } from "@nycode/tui";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
@@ -92,8 +92,20 @@ function visible(context: DialogContext): string {
 	return (context.focused?.render(80) ?? []).join("\n");
 }
 
+// Permission confirms ignore Enter for 400 ms after opening (audit 27, typeahead guard): answer after it.
+function answerAfterGuard(context: DialogContext): void {
+	vi.advanceTimersByTime(401);
+	context.focused?.handleInput?.("\r");
+}
+
 describe("InteractiveMode extension dialogs", () => {
 	beforeAll(() => initTheme("dark"));
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
 
 	// Regression for #11166: a second dialog replaced the first one and the first promise never settled.
 	it("shows the earlier confirm again after the later one is answered", async () => {
@@ -114,7 +126,7 @@ describe("InteractiveMode extension dialogs", () => {
 			kind: "permission",
 			message: "First",
 		});
-		context.focused?.handleInput?.("\r");
+		answerAfterGuard(context);
 		await expect(first).resolves.toBe(true);
 		expect(context.focused).toBe(context.editor);
 		expect(context.programStatus.setBlocked).toHaveBeenLastCalledWith("extension-dialog", undefined);
@@ -130,7 +142,7 @@ describe("InteractiveMode extension dialogs", () => {
 		await expect(first).resolves.toBe(false);
 		expect(visible(context)).toContain("Second");
 
-		context.focused?.handleInput?.("\r");
+		answerAfterGuard(context);
 		await expect(second).resolves.toBe(true);
 		expect(context.focused).toBe(context.editor);
 	});
@@ -311,7 +323,7 @@ describe("InteractiveMode extension dialogs", () => {
 		context.setCustomEditorComponent(() => customEditor);
 
 		expect(visible(context)).toContain("Title");
-		context.focused?.handleInput?.("\r");
+		answerAfterGuard(context);
 		await expect(confirmed).resolves.toBe(true);
 		expect(context.focused).toBe(customEditor);
 		expect(context.editorContainer.children).toEqual([customEditor]);

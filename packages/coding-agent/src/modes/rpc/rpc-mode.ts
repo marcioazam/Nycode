@@ -48,6 +48,11 @@ export type {
 	RpcSessionState,
 } from "./rpc-types.ts";
 
+// Commands that replace the session; they run one at a time and later commands wait for them.
+const SESSION_SWITCH_COMMANDS: ReadonlySet<string> = new Set(["new_session", "switch_session", "fork", "clone"]);
+// Commands that must act at once, even while a session switch is pending.
+const IMMEDIATE_COMMANDS: ReadonlySet<string> = new Set(["abort", "steer", "abort_retry", "abort_bash"]);
+
 /**
  * Run in RPC mode.
  * Listens for JSON commands on stdin, outputs events and responses on stdout.
@@ -732,6 +737,12 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	async function shutdown(exitCode = 0, signal?: NodeJS.Signals): Promise<void> {
 		if (shuttingDown) return;
 		shuttingDown = true;
+		// Stop reading first, so no command starts against a runtime that is being disposed.
+		detachInput();
+		for (const [id, pending] of pendingExtensionRequests) {
+			pendingExtensionRequests.delete(id);
+			pending.reject(new Error("RPC mode is shutting down"));
+		}
 		unsubscribe?.();
 		unsubscribeBackpressure?.();
 		let disposeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -748,7 +759,6 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		} finally {
 			if (disposeTimer !== undefined) clearTimeout(disposeTimer);
 		}
-		detachInput();
 		process.stdin.pause();
 		if (signal !== "SIGTERM") {
 			await flushRawStdout();
@@ -769,7 +779,12 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		void shutdown();
 	}
 
+	// Session switches run one at a time and every later command waits for them, so a pipelined
+	// `new_session` + `prompt` never runs the prompt against the session being replaced.
+	let sessionSwitch: Promise<unknown> = Promise.resolve();
+
 	const handleInputLine = async (line: string) => {
+		if (shuttingDown) return;
 		let parsed: unknown;
 		try {
 			parsed = JSON.parse(line);
@@ -801,12 +816,28 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			return;
 		}
 
+		// Trust boundary: wire input. Anything but an object would crash the handlers below.
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+			output(error(undefined, "parse", "Command must be a JSON object"));
+			await waitForRawStdoutBackpressure();
+			return;
+		}
+
 		const command = parsed as RpcCommand;
 		activeCommands++;
 		try {
 			let response: RpcResponse | undefined;
 			try {
-				response = await handleCommand(command);
+				if (IMMEDIATE_COMMANDS.has(command.type)) {
+					response = await handleCommand(command);
+				} else if (SESSION_SWITCH_COMMANDS.has(command.type)) {
+					const run = sessionSwitch.then(() => handleCommand(command));
+					sessionSwitch = run.catch(() => {});
+					response = await run;
+				} else {
+					await sessionSwitch;
+					response = await handleCommand(command);
+				}
 			} finally {
 				activeCommands--;
 			}

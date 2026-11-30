@@ -401,6 +401,20 @@ export function createGrammarToolInputProperties(
 ): ReadonlyMap<string, string> {
 	const properties = new Map<string, string>();
 	for (const tool of tools ?? []) {
+		if (tool.customFormat) {
+			const schema = tool.parameters as JsonSchemaObject | undefined;
+			const inferredProperty =
+				schema &&
+				schema.type === "object" &&
+				Array.isArray(schema.required) &&
+				schema.required.length === 1 &&
+				typeof schema.required[0] === "string" &&
+				schema.properties?.[schema.required[0]]?.type === "string"
+					? schema.required[0]
+					: "input";
+			properties.set(tool.name, inferredProperty);
+			continue;
+		}
 		const grammar = resolveGrammarConstrainedSampling(tool, supportsOpenAIGrammarTools);
 		if (grammar) {
 			properties.set(tool.name, grammar.inputProperty);

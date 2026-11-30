@@ -123,6 +123,12 @@ function checkIndirection(name: string, args: string[], top: string, cwd: string
 		if (inner.length > 0) found.push(...checkSegment(inner, false, new Set(), top, cwd, depth)[0]);
 	} else if (name === "find") {
 		found.push(...checkFind(args, top, cwd, depth));
+	} else if (name === "trap") {
+		// `trap ACTION SIGNAL...` runs ACTION later in this shell: judge it like the command it is.
+		const rest = args[0] === "--" ? args.slice(1) : args;
+		const action = rest[0];
+		if (rest.length > 1 && action !== undefined && action !== "-" && !action.startsWith("-"))
+			found.push(...checkBash(action, cwd, depth + 1, top));
 	}
 	const runsText =
 		(isInterpreter(name) && pos.length > 0 && pos[0].includes(FETCH_SUBST)) ||

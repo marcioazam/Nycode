@@ -4,6 +4,7 @@ import { contentText, normalizeContext, type RetryPolicy, sanitizeErrorText, uui
 import type { Api, Model, Provider, SimpleStreamOptions } from "@nycode/ai/compat";
 import { VERSION } from "../config.ts";
 import { getNycodeUserAgent } from "../utils/nycode-user-agent.ts";
+import { REDACTED, redactSecretsText } from "../utils/redact-secrets.ts";
 import { writeZipArchive } from "../utils/zip.ts";
 import { completeSummarization, estimateTokens, getSummarizationFailure } from "./compaction/compaction.ts";
 import { serializeConversation } from "./compaction/utils.ts";
@@ -16,7 +17,6 @@ import type { Settings } from "./settings-manager.ts";
 
 export const BUG_REPORT_CUSTOM_ENTRY_TYPE = "nycode.bug-report";
 const BUG_REPORT_SCHEMA_VERSION = 1;
-const REDACTED = "<redacted>";
 const SENSITIVE_KEY =
 	/(?:^|[-_])(api[-_]?key|secret|token|password|passwd|credential|authorization|cookie|sig|signature|sas)(?:$|[-_])/i;
 
@@ -54,10 +54,9 @@ export function redactJsonValue(value: unknown): unknown {
 	return JSON.parse(
 		JSON.stringify(value, (key, child: unknown) => {
 			if (child !== null && child !== undefined && isSensitiveKey(key)) return REDACTED;
-			if (typeof child === "string") {
-				return sanitizeErrorText(redactUrl(child), child.length + 64);
-			}
-			return child;
+			if (typeof child !== "string") return child;
+			const clean = redactSecretsText(redactUrl(child));
+			return sanitizeErrorText(clean, clean.length + 64);
 		}),
 	);
 }
@@ -172,7 +171,7 @@ interface CollectBugReportMetadataOptions {
 }
 
 export function collectBugReportMetadata(options: CollectBugReportMetadataOptions) {
-	const hint = options.hint?.trim() || null;
+	const hint = options.hint?.trim() ? redactSecretsText(options.hint.trim()) : null;
 	const provider = options.model ? options.modelRuntime.getProvider(options.model.provider) : undefined;
 	return {
 		schemaVersion: BUG_REPORT_SCHEMA_VERSION,
@@ -191,7 +190,7 @@ export function collectBugReportMetadata(options: CollectBugReportMetadataOption
 		provider: provider ? describeProvider(options.modelRuntime, provider) : null,
 		thinkingLevel: options.thinkingLevel,
 		extensions: options.extensions.map(describeExtension),
-		extensionErrors: options.extensionErrors.map(({ path, error }) => ({ path, error })),
+		extensionErrors: options.extensionErrors.map(({ path, error }) => ({ path, error: redactSecretsText(error) })),
 		settings: {
 			global: redactSettings(options.globalSettings),
 			project: redactSettings(options.projectSettings),
@@ -230,7 +229,7 @@ export function collectBugReportDiagnostics(
 			...(message.rawStopReason === undefined ? {} : { rawStopReason: message.rawStopReason }),
 			...(message.errorMessage === undefined
 				? {}
-				: { errorMessage: sanitizeErrorText(redactUrl(message.errorMessage), 2_000) }),
+				: { errorMessage: sanitizeErrorText(redactSecretsText(redactUrl(message.errorMessage)), 2_000) }),
 			diagnostics: redactJsonValue(diagnostics) as typeof diagnostics,
 		});
 	}
@@ -240,10 +239,11 @@ export function collectBugReportDiagnostics(
 		entryCount: entries.length,
 		assistantMessageCount,
 		assistant,
+		// Records written before redaction existed are scrubbed again on export.
 		crashes: crashes.map(({ notified: _notified, ...record }) => ({
 			...record,
-			message: sanitizeErrorText(redactUrl(record.message), 2_000),
-			stack: record.stack ? sanitizeErrorText(redactUrl(record.stack), 16_000) : null,
+			message: sanitizeErrorText(redactSecretsText(redactUrl(record.message)), 2_000),
+			stack: record.stack ? sanitizeErrorText(redactSecretsText(redactUrl(record.stack)), 16_000) : null,
 		})),
 	};
 }

@@ -226,10 +226,24 @@ export function getShellEnv(): NodeJS.ProcessEnv {
 	const hasBinDir = pathEntries.includes(binDir);
 	const updatedPath = hasBinDir ? currentPath : [binDir, currentPath].filter(Boolean).join(delimiter);
 
+	const env = process.env.NYCODE_SHELL_ENV_FILTER === "1" ? withoutSecretEnv(process.env) : process.env;
 	return {
-		...process.env,
+		...env,
 		[pathKey]: updatedPath,
 	};
+}
+
+// Names that carry credentials (Codex's default shell_environment_policy excludes the same patterns).
+// Not AUTH: SSH_AUTH_SOCK and XAUTHORITY are sockets and paths the shell needs.
+const SECRET_ENV_NAME = /(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)/i;
+
+/**
+ * `env` without credential-looking variables (`*KEY*`, `*TOKEN*`, `*SECRET*`, ...), so commands the model runs cannot
+ * read the provider keys nycode itself uses. Opt-in through NYCODE_SHELL_ENV_FILTER=1: many workflows (gh, cloud
+ * CLIs, scripts calling APIs) need those variables.
+ */
+export function withoutSecretEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	return Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET_ENV_NAME.test(name)));
 }
 
 /**

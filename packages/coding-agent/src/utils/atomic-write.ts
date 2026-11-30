@@ -1,58 +1,71 @@
+// Crash-safe replacement of small config files (auth.json, settings.json).
+
+import { randomBytes } from "node:crypto";
 import {
-	chmodSync,
+	closeSync,
+	constants,
 	copyFileSync,
 	existsSync,
-	mkdirSync,
+	fchmodSync,
+	fsyncSync,
+	openSync,
 	realpathSync,
 	renameSync,
-	rmSync,
 	statSync,
+	unlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-let tempCounter = 0;
-const backedUpCorruptPaths = new Set<string>();
-
-export interface AtomicWriteOptions {
-	/** Mode applied when creating a new file (preserved from existing target when already present). */
-	mode?: number;
-}
-
 /**
- * Write UTF-8 text atomically via a sibling temporary file and `renameSync`.
- * Resolves existing symlinks first so symlinked config files (`auth.json`, `settings.json`) stay
- * symlinks and the temporary file always resides on the target's filesystem.
+ * Write `data` to `path` through a same-directory temp file, `fsync` and `rename`, so a crash or a full disk
+ * leaves either the old or the new content, never a truncated file. A symlinked `path` is resolved first so the
+ * link survives and its target is replaced. An existing file keeps its mode; a new one gets `newFileMode` minus the
+ * umask, as `writeFileSync` does.
  */
-export function writeFileAtomicSync(targetPath: string, content: string, options?: AtomicWriteOptions): void {
-	const resolvedPath = existsSync(targetPath) ? realpathSync(targetPath) : targetPath;
-	const dir = dirname(resolvedPath);
-	mkdirSync(dir, { recursive: true });
-
-	let mode = options?.mode;
+export function writeFileAtomicSync(path: string, data: string, newFileMode = 0o666): void {
+	const target = resolveTarget(path);
+	const keepMode = existingMode(target);
+	const tmp = join(dirname(target), `.${basename(target)}.${randomBytes(6).toString("hex")}.tmp`);
+	let fd: number | undefined;
 	try {
-		if (existsSync(resolvedPath)) {
-			mode = statSync(resolvedPath).mode & 0o777;
-		}
-	} catch {
-		// Fall back to requested mode or umask default.
-	}
-
-	const tempPath = join(dir, `.${basename(resolvedPath)}.tmp.${process.pid}.${++tempCounter}`);
-	try {
-		writeFileSync(tempPath, content, mode === undefined ? { encoding: "utf-8" } : { encoding: "utf-8", mode });
-		// writeFileSync's mode is masked by the umask; chmod sets the preserved or requested mode exactly.
-		if (mode !== undefined) chmodSync(tempPath, mode);
-		renameSync(tempPath, resolvedPath);
+		fd = openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, keepMode ?? newFileMode);
+		// The umask must not change the mode of a file that already exists.
+		if (keepMode !== undefined) fchmodSync(fd, keepMode);
+		writeFileSync(fd, data, "utf-8");
+		fsyncSync(fd);
+		closeSync(fd);
+		fd = undefined;
+		renameSync(tmp, target);
 	} catch (error) {
+		if (fd !== undefined) closeSync(fd);
 		try {
-			rmSync(tempPath, { force: true });
+			unlinkSync(tmp);
 		} catch {
-			// Best-effort cleanup of temp file.
+			// The temp file was never created or is already renamed.
 		}
 		throw error;
 	}
 }
+
+function resolveTarget(path: string): string {
+	try {
+		return realpathSync(path);
+	} catch {
+		// New file or dangling link: write the path itself.
+		return path;
+	}
+}
+
+function existingMode(path: string): number | undefined {
+	try {
+		return statSync(path).mode & 0o777;
+	} catch {
+		return undefined;
+	}
+}
+
+const backedUpCorruptPaths = new Set<string>();
 
 /**
  * Save a one-time `.corrupt-<timestamp>` copy when a JSON store fails to parse, preserving the

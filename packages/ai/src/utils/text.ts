@@ -97,3 +97,10 @@ export function sanitizeErrorText(text: string, maxChars = 500): string {
 		);
 	return ownedSlice(redacted, 0, maxChars);
 }
+
+/** Remove trailing `/` characters in linear time (a `/\/+$/` replace is quadratic on long slash runs). */
+export function stripTrailingSlashes(value: string): string {
+	let end = value.length;
+	while (end > 0 && value.charCodeAt(end - 1) === 47) end--;
+	return value.slice(0, end);
+}

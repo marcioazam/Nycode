@@ -55,6 +55,12 @@ export async function normalizeToolResultImages(
 			autoResizeImages,
 			resizeOptions: options?.resizeOptions,
 		});
+		if (!processed.ok && processed.reason === "pixel-limit") {
+			// A decompression bomb is never passed on: providers would decode it too.
+			normalized.push({ type: "text", text: processed.message });
+			changed = true;
+			continue;
+		}
 		if (!processed.ok) {
 			// Unlike `read`, keep the original block (with any data: URI prefix stripped so base64 stays valid).
 			if (strippedChanged) {

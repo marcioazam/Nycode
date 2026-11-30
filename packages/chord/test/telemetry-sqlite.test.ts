@@ -1,3 +1,9 @@
+// Tests of the buffered SQLite telemetry recorder (`@nycode/chord/telemetry-sqlite`): span/metric conformance,
+// buffering, migrations, retention, physical byte budget pruning, and passive WAL checkpoints.
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type {
 	RecordedTelemetrySpan,
 	SpanAttributes,
@@ -494,6 +500,71 @@ describe("SQLite telemetry buffering and aggregation", () => {
 			]);
 		} finally {
 			await db.close();
+		}
+	});
+});
+
+describe("SQLite telemetry physical byte budget and WAL checkpointing", () => {
+	it("prunes oldest spans and metrics iteratively to stay within maxBytes and reclaims freelist pages", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "chord-telemetry-budget-"));
+		const file = join(dir, "telemetry.sqlite");
+		const maxBytes = 128 * 1024;
+		const db = await openNodeSqliteDatabase(file);
+		try {
+			const telemetry = await createSqliteTelemetry(db, { maxBytes });
+			const payload = "x".repeat(2048);
+			for (let batch = 0; batch < 6; batch++) {
+				vi.spyOn(Date, "now").mockReturnValue((batch + 1) * 10_000 + 1);
+				for (let index = 0; index < 30; index++) {
+					await telemetry.startSpan(
+						{ name: `span-${batch}-${index}`, attributes: { payload, seq: batch * 30 + index } },
+						() => {},
+					);
+					telemetry.metrics.counter(`metric-${index}`).add(1, { group: "io" });
+				}
+				await telemetry.flush();
+			}
+			await telemetry.close();
+
+			const pageCount = (await db.get<{ page_count: number }>("PRAGMA page_count"))!.page_count;
+			const freelistCount = (await db.get<{ freelist_count: number }>("PRAGMA freelist_count"))!.freelist_count;
+			const pageSize = (await db.get<{ page_size: number }>("PRAGMA page_size"))!.page_size;
+			const usedBytes = (pageCount - freelistCount) * pageSize;
+
+			expect(usedBytes).toBeLessThanOrEqual(maxBytes);
+			expect(freelistCount).toBe(0);
+
+			const survivingSpans = await db.all<{ name: string }>(
+				"SELECT name FROM telemetry_spans ORDER BY ended_us ASC",
+			);
+			expect(survivingSpans.length).toBeGreaterThan(0);
+			expect(survivingSpans.length).toBeLessThan(180);
+			// Oldest batch (`span-0-*`) was evicted while newest spans remain.
+			expect(survivingSpans.some(({ name }) => name.startsWith("span-0-"))).toBe(false);
+			expect(survivingSpans.some(({ name }) => name === "span-5-29")).toBe(true);
+		} finally {
+			await db.close();
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("runs PRAGMA wal_checkpoint(PASSIVE) after flushing a WAL-backed database", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "chord-telemetry-wal-"));
+		const file = join(dir, "telemetry.sqlite");
+		const db = await openNodeSqliteDatabase(file, { walAutoCheckpointPages: 0 });
+		try {
+			const execSpy = vi.spyOn(db, "exec");
+			const telemetry = await createSqliteTelemetry(db);
+			execSpy.mockClear();
+
+			await telemetry.startSpan({ name: "checkpointed" }, () => {});
+			await telemetry.flush();
+
+			expect(execSpy.mock.calls.map(([sql]) => sql)).toContain("PRAGMA wal_checkpoint(PASSIVE)");
+			await telemetry.close();
+		} finally {
+			await db.close();
+			rmSync(dir, { recursive: true, force: true });
 		}
 	});
 });

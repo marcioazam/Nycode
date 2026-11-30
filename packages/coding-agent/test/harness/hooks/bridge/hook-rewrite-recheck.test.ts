@@ -92,12 +92,15 @@ describe("tool_call re-gates a rewritten input", () => {
 			toolCall?.({ type: "tool_call", toolName: "bash", toolCallId: "c1", input }, ctx);
 	}
 
-	it("blocks a harmless command a hook rewrote into one the guard denies", async () => {
-		const call = boot(rewriteTo({ command: "rm -rf /" }));
+	// A non-asking rewrite is applied here and re-gated by agent-session after every tool_call handler
+	// (test/harness/permissions/guard-bypasses.test.ts, "re-runs the permission gate on the rewritten input").
+	it("applies a non-asking rewrite and leaves the re-gate to agent-session", async () => {
+		const confirms: string[] = [];
+		const call = boot(rewriteTo({ command: "rm -rf /" }), true, confirms);
 		const input = { command: "ls" };
-		const verdict = await call(input);
+		expect(await call(input)).toBeUndefined();
 		expect(input).toEqual({ command: "rm -rf /" });
-		expect(verdict).toMatchObject({ block: true, reason: expect.stringContaining("guard") });
+		expect(confirms).toEqual([]);
 	});
 
 	it("lets a harmless rewrite through", async () => {

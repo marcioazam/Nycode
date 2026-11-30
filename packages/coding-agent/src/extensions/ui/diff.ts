@@ -3,11 +3,12 @@
  * Lista de arquivos (+N/−M) e visão rolável do diff unificado.
  */
 
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../utils/git.ts";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { rule, teclas } from "../folha/sheet.ts";
 import { ascii } from "../ui-visual/icons.ts";
@@ -23,6 +24,18 @@ export interface FileChange {
 type Exec = ExtensionAPI["exec"];
 
 const MAX_LINES = 2000;
+// Untracked files above this size are listed but not read: /diff must not load a stray dump into memory.
+const MAX_UNTRACKED_BYTES = 1024 * 1024;
+// Repository-configured diff drivers (`diff.external`, textconv filters) are commands; /diff never runs them.
+const NO_DIFF_DRIVERS = ["--no-ext-diff", "--no-textconv"];
+
+/** git with the repository's hooks, fsmonitor and inherited `GIT_*` redirections disabled. */
+function safeGit(exec: Exec, cwd: string, args: string[]) {
+	return exec("git", [...SAFE_INTERNAL_GIT_CONFIG_ARGS, "-c", "core.quotepath=off", ...args], {
+		cwd,
+		env: scrubRepoLocalGitEnv(process.env),
+	});
+}
 
 /** `git diff --numstat`: "add\tdel\tpath"; binários vêm como "-\t-\tpath". */
 export function parseNumstat(out: string): FileChange[] {
@@ -68,11 +81,21 @@ export async function collectChanges(
 	exec: Exec,
 	cwd: string,
 ): Promise<{ files: FileChange[]; hasHead: boolean } | undefined> {
-	const git = (...args: string[]) => exec("git", ["-c", "core.quotepath=off", ...args], { cwd });
+	const git = (...args: string[]) => safeGit(exec, cwd, args);
 	if ((await git("rev-parse", "--is-inside-work-tree")).stdout.trim() !== "true") return undefined;
 	const hasHead = (await git("rev-parse", "--verify", "-q", "HEAD")).code === 0;
-	const files = parseNumstat((await git("diff", hasHead ? "HEAD" : "--cached", "--numstat")).stdout);
+	const files = parseNumstat(
+		(await git("diff", ...NO_DIFF_DRIVERS, hasHead ? "HEAD" : "--cached", "--numstat")).stdout,
+	);
 	for (const path of (await git("ls-files", "--others", "--exclude-standard")).stdout.split("\n").filter(Boolean)) {
+		const size = await stat(join(cwd, path)).then(
+			(info) => info.size,
+			() => 0,
+		);
+		if (size > MAX_UNTRACKED_BYTES) {
+			files.push({ path, added: 0, removed: 0, binary: true, untracked: true });
+			continue;
+		}
 		const text = await readFile(join(cwd, path), "utf8").catch(() => "");
 		const binary = isBinary(text);
 		files.push({
@@ -89,7 +112,8 @@ export async function collectChanges(
 export async function loadDiff(exec: Exec, cwd: string, hasHead: boolean, f: FileChange): Promise<string> {
 	if (f.binary) return "Arquivo binário";
 	if (f.untracked) return untrackedAsDiff(f.path, await readFile(join(cwd, f.path), "utf8").catch(() => ""));
-	const out = (await exec("git", ["diff", hasHead ? "HEAD" : "--cached", "--", f.path], { cwd })).stdout;
+	const out = (await safeGit(exec, cwd, ["diff", ...NO_DIFF_DRIVERS, hasHead ? "HEAD" : "--cached", "--", f.path]))
+		.stdout;
 	const lines = out.split("\n");
 	return lines.length > MAX_LINES
 		? [...lines.slice(0, MAX_LINES), `… truncado: ${lines.length - MAX_LINES} linhas a mais`].join("\n")

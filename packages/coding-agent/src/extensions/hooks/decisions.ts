@@ -4,14 +4,47 @@
  * and shaping the PostToolUse feedback and system messages surfaced to the user.
  */
 
+import { randomUUID } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { sanitizeErrorText } from "@nycode/ai";
 import type { ToolCallEventResult } from "../../core/extensions/types.ts";
+import { claudeToolAliases } from "../_shared/rules/claude-tool-names.ts";
 import type { PathAnchors } from "../_shared/rules/path-rules.ts";
 import { errorMessage, isRecord } from "../_shared/util/values.ts";
 import { claudePreCall, nycodeToolInput } from "./claude-tools.ts";
 import type { HookCommand, HooksConfig } from "./config.ts";
 import { allCommands, matchingCommands, passesIfFilter } from "./matcher.ts";
 import { type HookRunner, type HookRunResult, timeoutMs } from "./runners.ts";
+
+// ~2,500 tokens of hook context reach the model; the rest is written to a file the model can read.
+const HOOK_CONTEXT_MAX_CHARS = 10_000;
+const HOOK_CONTEXT_EDGE_CHARS = 4_000;
+
+/**
+ * Hook context (additionalContext, plain stdout) as the model sees it. With NYCODE_HOOK_OUTPUT_SPILL=1 an oversized
+ * text becomes a head and tail preview plus the path of a temp file holding all of it; off by default because it
+ * changes what the model reads.
+ */
+export function capHookContext(text: string): string {
+	if (process.env.NYCODE_HOOK_OUTPUT_SPILL !== "1" || text.length <= HOOK_CONTEXT_MAX_CHARS) return text;
+	const dir = join(tmpdir(), "nycode-hook-outputs");
+	mkdirSync(dir, { recursive: true, mode: 0o700 });
+	const file = join(dir, `${randomUUID()}.txt`);
+	writeFileSync(file, text, { mode: 0o600 });
+	const omitted = text.length - 2 * HOOK_CONTEXT_EDGE_CHARS;
+	return `${text.slice(0, HOOK_CONTEXT_EDGE_CHARS)}\n[… ${omitted} characters omitted; full output: ${file}]\n${text.slice(-HOOK_CONTEXT_EDGE_CHARS)}`;
+}
+
+/** The continuation for a round of Stop verdicts: every blocking reason joined, or none when any hook stops. */
+export function combinedStopBlock(
+	verdicts: ReadonlyArray<{ block: boolean; reason?: string; stop?: boolean }>,
+): { block: true; reason: string } | undefined {
+	if (verdicts.some((verdict) => verdict.stop)) return undefined;
+	const reasons = verdicts.filter((verdict) => verdict.block).map((verdict) => verdict.reason ?? "");
+	return reasons.length > 0 ? { block: true, reason: reasons.join("\n\n") } : undefined;
+}
 
 export interface HookDecision {
 	block: boolean;
@@ -293,7 +326,7 @@ function preToolContexts(results: HookRunResult[]): string[] {
 		const parsed = tryParseJson(result.stdout);
 		if (parsed?.hookSpecificOutput?.permissionDecision === "defer") return [];
 		const text = parsed?.hookSpecificOutput?.additionalContext;
-		return typeof text === "string" && text.length > 0 ? [text] : [];
+		return typeof text === "string" && text.length > 0 ? [capHookContext(text)] : [];
 	});
 }
 
@@ -321,7 +354,7 @@ export async function runPreToolUse(
 	// A built-in's payload input is the translated Claude shape; MCP and unknown
 	// tools keep the nycode shape (MCP input passes through untranslated in Claude too).
 	const translatedInput = claudeName === undefined ? call.input : undefined;
-	const names = translatedName ? [toolName, translatedName] : [toolName];
+	const names = translatedName ? [toolName, translatedName, ...claudeToolAliases(toolName)] : [toolName];
 	const target = anchors ? { nycodeName: toolName, claudeName: translatedName, input: toolInput, anchors } : undefined;
 	const commands = matchingCommands(config.PreToolUse, names).filter((command) => passesIfFilter(command, target));
 	const payload = {
@@ -386,10 +419,10 @@ export interface PromptDecision {
  * hookSpecificOutput.additionalContext, or the raw stdout of a plain exit-0 hook. */
 export function promptContext(stdout: string): string {
 	const parsed = tryParseJson(stdout);
-	if (parsed) return parsed.hookSpecificOutput?.additionalContext ?? "";
+	if (parsed) return capHookContext(parsed.hookSpecificOutput?.additionalContext ?? "");
 	// Malformed JSON output is an error, not plain text: no context is added.
 	if (hookJsonError(stdout) !== undefined) return "";
-	return stdout.trim();
+	return capHookContext(stdout.trim());
 }
 
 /** Run UserPromptSubmit hooks, in parallel as Claude does: the first blocking
@@ -419,6 +452,8 @@ export async function runUserPromptSubmit(
 	for (const result of results) {
 		const decision = interpretHookResult(result.code, result.stdout, result.stderr);
 		if (decision.block) return { block: true, reason: decision.reason, context: "" };
+		// continue:false stops the prompt as Claude does, even when the hook did not block it.
+		if (decision.stop) return { block: true, reason: decision.stopReason, context: "" };
 		const context = promptContext(result.stdout);
 		if (context) contexts.push(context);
 	}
@@ -445,7 +480,7 @@ export function postToolFeedback(result: HookRunResult, eventName: string, isErr
 		if (verdict) lines.push(`PostToolUse hook: ${verdict.reason}`);
 	}
 	const context = parsed?.hookSpecificOutput?.additionalContext;
-	if (context) lines.push(context);
+	if (context) lines.push(capHookContext(context));
 	return lines;
 }
 
