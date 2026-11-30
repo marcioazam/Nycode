@@ -15,11 +15,11 @@ Gerado por regras determinísticas e conferido por script (método e limites em 
 | Núcleo do agente | 2839 |
 | Superfície de app | 2193 |
 | Outros pacotes, scripts e testes | 647 |
-| Status `lido` | 2839 |
-| Status `parcial` | 647 |
+| Status `lido` | 2967 |
+| Status `parcial` | 519 |
 | Status `fora de escopo` | 2193 |
-| Com dono no nycode | 4052 |
-| `sem equivalente` | 1627 |
+| Com dono no nycode | 4023 |
+| `sem equivalente` | 1656 |
 
 Código = extensões `.ts`, `.tsx`, `.vue`, `.mjs`, `.js`, `.cjs`, `.mts`, `.c`, `.h`, `.mm`, `.swift`, `.sh`, `.nsh`. O censo da Fase 0 contou 5.638 arquivos só com `.ts/.tsx/.vue/.mjs/.js`; a recontagem dá 5.636 (5.092 + 103 + 296 + 141 + 4). As outras extensões de código somam 45 arquivos, e 2 manifestos gerados saem: 5.636 + 45 − 2 = 5.679 incluídos.
 
@@ -48,7 +48,7 @@ Um grupo é a unidade de leitura de uma lane (até ~18 mil linhas). Núcleo: `pa
 | [app-kimi-code-13](inventario/app-kimi-code-13.md) | `apps/kimi-code` | núcleo | 68 | 17083 | 68 | 0 | 0 |
 | [app-vis](inventario/app-vis.md) | `apps/vis` | superfície de app | 108 | 14961 | 0 | 0 | 108 |
 | [app-vscode](inventario/app-vscode.md) | `apps/vscode` | superfície de app | 170 | 29416 | 0 | 0 | 170 |
-| [diversos](inventario/diversos.md) | `diversos` | outro | 37 | 8775 | 0 | 37 | 0 |
+| [diversos](inventario/diversos.md) | `diversos` | outro | 37 | 8775 | 37 | 0 | 0 |
 | [acp-server](inventario/acp-server.md) | `packages/acp-server` | núcleo | 47 | 8679 | 47 | 0 | 0 |
 | [agent-core-v2-01](inventario/agent-core-v2-01.md) | `packages/agent-core-v2` | núcleo | 80 | 14696 | 80 | 0 | 0 |
 | [agent-core-v2-02](inventario/agent-core-v2-02.md) | `packages/agent-core-v2` | núcleo | 73 | 13917 | 73 | 0 | 0 |
@@ -106,14 +106,14 @@ Um grupo é a unidade de leitura de uma lane (até ~18 mil linhas). Núcleo: `pa
 | [node-sdk-01](inventario/node-sdk-01.md) | `packages/node-sdk` | núcleo | 68 | 13919 | 68 | 0 | 0 |
 | [node-sdk-02](inventario/node-sdk-02.md) | `packages/node-sdk` | núcleo | 18 | 8769 | 18 | 0 | 0 |
 | [oauth](inventario/oauth.md) | `packages/oauth` | núcleo | 54 | 16369 | 54 | 0 | 0 |
-| [pi-tui-01](inventario/pi-tui-01.md) | `packages/pi-tui` | outro | 39 | 15666 | 0 | 39 | 0 |
-| [pi-tui-02](inventario/pi-tui-02.md) | `packages/pi-tui` | outro | 18 | 6154 | 0 | 18 | 0 |
+| [pi-tui-01](inventario/pi-tui-01.md) | `packages/pi-tui` | outro | 39 | 15666 | 39 | 0 | 0 |
+| [pi-tui-02](inventario/pi-tui-02.md) | `packages/pi-tui` | outro | 18 | 6154 | 18 | 0 | 0 |
 | [pi-tui-03](inventario/pi-tui-03.md) | `packages/pi-tui` | outro | 28 | 13993 | 0 | 28 | 0 |
 | [pi-tui-04](inventario/pi-tui-04.md) | `packages/pi-tui` | outro | 29 | 8427 | 0 | 29 | 0 |
 | [product](inventario/product.md) | `packages/product` | outro | 29 | 6430 | 0 | 29 | 0 |
-| [session-import](inventario/session-import.md) | `packages/session-import` | outro | 17 | 4780 | 0 | 17 | 0 |
+| [session-import](inventario/session-import.md) | `packages/session-import` | outro | 17 | 4780 | 17 | 0 | 0 |
 | [testkit](inventario/testkit.md) | `packages/testkit` | outro | 63 | 9096 | 0 | 63 | 0 |
-| [tree-sitter-bash](inventario/tree-sitter-bash.md) | `packages/tree-sitter-bash` | outro | 17 | 6716 | 0 | 17 | 0 |
+| [tree-sitter-bash](inventario/tree-sitter-bash.md) | `packages/tree-sitter-bash` | outro | 17 | 6716 | 17 | 0 | 0 |
 | [scripts](inventario/scripts.md) | `scripts` | outro | 52 | 7605 | 0 | 52 | 0 |
 | [tests](inventario/tests.md) | `tests` | outro | 36 | 4744 | 0 | 36 | 0 |
 
