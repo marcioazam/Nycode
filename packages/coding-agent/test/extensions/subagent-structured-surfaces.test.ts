@@ -15,6 +15,7 @@ import {
 import {
 	lintJsonSchemaUnsatisfiability,
 	resolveStructuredOutput,
+	validateAgainstJsonSchema,
 } from "../../src/extensions/subagent/core/hardening/structured-output.ts";
 
 describe("subagent structured output, edit surfaces, and acceptance (Achado 15)", () => {
@@ -95,6 +96,21 @@ describe("subagent structured output, edit surfaces, and acceptance (Achado 15)"
 				expect(failed.repairAttempts).toBe(2);
 			}
 			expect(alwaysBad).toHaveBeenCalledTimes(2);
+		});
+
+		it("validates safe string patterns and rejects overly long or nested-quantifier regex patterns", () => {
+			expect(validateAgainstJsonSchema("abc-123", { type: "string", pattern: "^[a-z]+-[0-9]+$" })).toEqual([]);
+			expect(validateAgainstJsonSchema("bad", { type: "string", pattern: "^[0-9]+$" })).toHaveLength(1);
+			const unsafeNested = validateAgainstJsonSchema("aaaaaaaaaaaaaaaaaaaa!", {
+				type: "string",
+				pattern: "(a+)+$",
+			});
+			expect(unsafeNested[0]).toContain("unsafe or overly long");
+			const tooLong = validateAgainstJsonSchema("x", {
+				type: "string",
+				pattern: "a".repeat(300),
+			});
+			expect(tooLong[0]).toContain("unsafe or overly long");
 		});
 	});
 

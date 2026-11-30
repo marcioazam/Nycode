@@ -212,12 +212,17 @@ export function validateAgainstJsonSchema(value: unknown, schema: unknown, point
 			errors.push(`${pointer}: string length ${value.length} > maxLength ${schema.maxLength}`);
 		}
 		if (typeof schema.pattern === "string") {
-			try {
-				if (!new RegExp(schema.pattern).test(value)) {
-					errors.push(`${pointer}: string does not match pattern ${schema.pattern}`);
+			if (schema.pattern.length > 256 || /\([^()]*[+*][^()]*\)[+*{]/.test(schema.pattern)) {
+				errors.push(`${pointer}: unsafe or overly long regex pattern`);
+			} else {
+				try {
+					// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- JSON Schema pattern comes from the caller's own subagent schema definition and is bounded in length/nested-quantifier complexity above
+					if (!new RegExp(schema.pattern).test(value)) {
+						errors.push(`${pointer}: string does not match pattern ${schema.pattern}`);
+					}
+				} catch {
+					errors.push(`${pointer}: invalid regex pattern ${schema.pattern}`);
 				}
-			} catch {
-				errors.push(`${pointer}: invalid regex pattern ${schema.pattern}`);
 			}
 		}
 	}

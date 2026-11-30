@@ -195,6 +195,7 @@ function runRipgrepPass(opts: RgRunOptions): Promise<RgRunResult> {
 		// searchPath (macOS /tmp) would no longer lie under the glob root.
 		args.push("--", opts.pattern, opts.isDirectory ? "." : opts.searchPath);
 
+		// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- rgPath is resolved by ensureTool("rg") (never user input), shell is disabled, and "--" precedes pattern/path
 		const child = spawn(opts.rgPath, args, {
 			cwd: opts.isDirectory ? opts.searchPath : undefined,
 			stdio: ["ignore", "pipe", "pipe"],
