@@ -661,4 +661,59 @@ describe("RPC shutdown triggers", () => {
 			await cleanup();
 		}
 	});
+	// Audit 26: a JSON line that is not an object used to throw inside the error handler and crash the process.
+	it("answers a non-object JSON line with an error and keeps serving", async () => {
+		const { lineHandler, cleanup } = await startRpcMode({ withAuth: false, responseDelayMs: 0 });
+		try {
+			for (const line of ["null", "42", '"text"', "[1]"]) lineHandler(line);
+			lineHandler(JSON.stringify({ id: "s1", type: "get_state" }));
+			await vi.waitFor(() => {
+				const records = parseOutputLines(rpcIo.outputLines);
+				expect(records.filter((record) => record.command === "parse" && record.success === false)).toHaveLength(4);
+				expect(records.some((record) => record.id === "s1" && record.success === true)).toBe(true);
+			});
+		} finally {
+			await cleanup();
+		}
+	});
+
+	it("runs commands sent after a session switch only once the switch finished", async () => {
+		const { lineHandler, runtimeHost, cleanup } = await startRpcMode({ withAuth: false, responseDelayMs: 0 });
+		let finishSwitch = () => {};
+		vi.mocked(runtimeHost.newSession).mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					finishSwitch = () => resolve({ cancelled: true });
+				}),
+		);
+		try {
+			lineHandler(JSON.stringify({ id: "n1", type: "new_session" }));
+			lineHandler(JSON.stringify({ id: "g1", type: "get_state" }));
+			await sleep(20);
+			expect(parseOutputLines(rpcIo.outputLines).some((record) => record.id === "g1")).toBe(false);
+			finishSwitch();
+			await vi.waitFor(() => {
+				const ids = parseOutputLines(rpcIo.outputLines)
+					.filter((record) => record.type === "response")
+					.map((record) => record.id);
+				expect(ids).toEqual(["n1", "g1"]);
+			});
+		} finally {
+			await cleanup();
+		}
+	});
+
+	it("ignores input lines once shutdown started", async () => {
+		const { lineHandler, runtimeHost, finishDispose, cleanup } = await startWithSlowDispose();
+		try {
+			process.stdin.emit("end");
+			await vi.waitFor(() => expect(runtimeHost.dispose).toHaveBeenCalledTimes(1));
+			lineHandler(JSON.stringify({ id: "late", type: "get_state" }));
+			await sleep(20);
+			expect(parseOutputLines(rpcIo.outputLines).some((record) => record.id === "late")).toBe(false);
+			finishDispose();
+		} finally {
+			await cleanup();
+		}
+	});
 });

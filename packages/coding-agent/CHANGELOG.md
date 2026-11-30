@@ -20,6 +20,8 @@
 - `!cmd` config values refuse output above 64 KiB and re-run after 5 minutes instead of caching for the whole process, so rotated tokens are picked up
 - `--mode json` exits 1 when the final turn ends with an error, abort or output-token truncation, as text mode already did
 - Ctrl+C in print and json modes disposes the session and kills tracked child processes before exiting with 130
+- RPC mode answers a non-object JSON line with an error instead of crashing, stops reading input and rejects pending extension dialogs when shutdown starts, and runs commands sent after `new_session`/`switch_session`/`fork`/`clone` only once the switch finished
+- A prompt whose preflight overlaps another prompt's start is queued (or refused without `streamingBehavior`) instead of starting a second run that collided inside the agent
 
 ## [2.0.3] - 2026-11-26
 
