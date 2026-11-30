@@ -99,6 +99,20 @@ As ferramentas e os arquivos `roles/*.{tsv,notes.md}` ficam em `~/.local/share/k
 Implementar o backlog na ordem de [plano-execucao.md](plano-execucao.md), um PR por achado ou grupo, com autorização do
 dono para cada onda. Os achados B só viram padrão depois de eval baseline × candidato.
 
+### Onda 1 (autorizada em 2026-11-30, PRs abertos, sem merge)
+
+| Achado | PR | Branch | Estado |
+|---|---|---|---|
+| 01 (edit recusa não UTF-8, read decodifica UTF-16) | #474 | `fix/edit-refuse-non-utf8` | gates locais verdes, CI 15/15; bench-pr na fila |
+| 10 item 1 (TUI corta linha larga) | #476 | `fix/tui-wide-line-no-crash` | gates locais verdes; CI rodando |
+| 13 item 1 (timeout parcial e `EAGAIN` em grep/find) | #475 | `fix/search-timeout-eagain` | gates locais verdes; CI rodando; bench-pr na fila |
+
+Cada PR tem teste vermelho antes da correção e verde depois (TDD). Ficam para PRs próprios os itens 2 e 3 do achado 13
+(teto central de resultado e retry de erro estrutural), porque mudam o loop do agente, e os itens 2 e seguintes do
+achado 10. Durante os gates, `run-static` falhou duas vezes em testes instáveis do bench sem relação com a onda
+(`test_concurrent_arm_starts_serialize_stage_build`, corrigido pelo #473, e
+`test_timeout_cleanup.py::test_test_cmd_timeout_kills_descendant_processes`, ainda aberto); a nova rodada passou.
+
 ## Decisões registradas
 
 1. **Escopo de leitura**: só o núcleo do agente exige leitura integral (2.839 arquivos, 100% lidos). `apps/desktop`, `apps/vis`, `apps/vscode` e os `packages/app-*` entram com papel e mapeamento, sem leitura linha a linha.
