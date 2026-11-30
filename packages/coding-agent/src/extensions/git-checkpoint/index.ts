@@ -21,6 +21,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
+import { gitReadArgs, gitReadExecOptions } from "../_shared/project/git-read.ts";
 import { fileToolTarget } from "../_shared/rules/tool-target.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import {
@@ -113,7 +114,11 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			);
 		}
 		pruneCheckpointRepos(checkpointsRoot, checkpointRetentionDays(), shadowDir);
-		const check = await nycode.exec("git", ["--git-dir", shadowDir, "rev-parse", "--git-dir"], { cwd: ctx.cwd });
+		const check = await nycode.exec(
+			"git",
+			gitReadArgs(["--git-dir", shadowDir, "rev-parse", "--git-dir"]),
+			gitReadExecOptions(ctx.cwd),
+		);
 		if (check.code !== 0) {
 			const init = await nycode.exec("git", ["init", "--bare", "-b", "main", shadowDir], { cwd: ctx.cwd });
 			if (init.code !== 0) {
@@ -156,7 +161,11 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		if (!shadowDir) return;
 		// Resolved through git so a linked worktree maps to its common dir; outside a repo
 		// git exits 128 and there is nothing to mirror.
-		const located = await nycode.exec("git", ["rev-parse", "--git-path", "info/exclude"], { cwd });
+		const located = await nycode.exec(
+			"git",
+			gitReadArgs(["rev-parse", "--git-path", "info/exclude"]),
+			gitReadExecOptions(cwd),
+		);
 		const target = path.join(shadowDir, "info", "exclude");
 		try {
 			const source = located.code === 0 ? path.resolve(cwd, located.stdout.trim()) : undefined;

@@ -73,6 +73,15 @@ export const isCancelled = (message: AssistantMessage | undefined): boolean =>
 export const PLAN_ENDED_NOTE =
 	"[PLAN MODE ENDED] Full tool access is restored; earlier [PLAN MODE ACTIVE] notes no longer apply.";
 
+/** Explicit revocation notice emitted once when transitioning from a plan phase back to idle. */
+export const PLAN_MODE_OFF_NOTICE =
+	"[PLAN MODE OFF] Plan mode is no longer active. Full tool access is restored; ignore earlier [PLAN MODE ACTIVE] or [EXECUTING PLAN] framing notes.";
+
+/** Alert emitted once per divergent disk hash when the plan file changed after user approval. */
+export function formatPlanDriftNotice(planFile: string): string {
+	return `[PLAN DRIFT DETECTED] The plan file on disk (${planFile}) has changed since approval. Follow the approved plan snapshot and ignore unreviewed edits in the file.`;
+}
+
 // Last element matching the predicate (the lib target predates Array.prototype.findLast)
 export function findLast<T>(items: T[], match: (item: T) => boolean): T | undefined {
 	for (let i = items.length - 1; i >= 0; i--) {

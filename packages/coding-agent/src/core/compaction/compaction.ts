@@ -506,10 +506,21 @@ export function findCutPoint(
 
 const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
 
+Preservation rules:
+- Frame completed history strictly in the past tense under "TASK AS OF THIS BLOCK:" so already-finished work is never re-executed.
+- Carry forward every still-unresolved goal under "Open objectives:" so long sessions never drop pending objectives.
+- Preserve exact file:line references, symbol names, and literal error messages verbatim.
+
 Use this EXACT format:
 
 ## Goal
 [What is the user trying to accomplish? Can be multiple items if the session covers different tasks.]
+
+TASK AS OF THIS BLOCK:
+[Past-tense statement of what was being accomplished and completed up to this checkpoint.]
+
+Open objectives:
+- [Still-open goals carried forward from the conversation, or "(none)" if all are complete]
 
 ## Constraints & Preferences
 - [Any constraints, preferences, or requirements mentioned by user]
@@ -535,20 +546,28 @@ Use this EXACT format:
 - [Any data, examples, or references needed to continue]
 - [Or "(none)" if not applicable]
 
-Keep each section concise. Preserve exact file paths, function names, and error messages.`;
+Keep each section concise. Preserve exact file paths, file:line references, function names, and literal error messages.`;
 
 const UPDATE_SUMMARIZATION_INSTRUCTIONS = `Update the existing structured summary with new information. RULES:
 - PRESERVE all existing information from the previous summary
+- Frame completed history strictly in the past tense under "TASK AS OF THIS BLOCK:" so finished tasks are not re-executed
+- CARRY FORWARD every still-open goal under "Open objectives:" (remove only when completed)
 - ADD new progress, decisions, and context from the new messages
 - UPDATE the Progress section: move items from "In Progress" to "Done" when completed
 - UPDATE "Next Steps" based on what was accomplished
-- PRESERVE exact file paths, function names, and error messages
+- PRESERVE exact file paths, file:line references, function names, and literal error messages
 - If something is no longer relevant, you may remove it
 
 Use this EXACT format:
 
 ## Goal
 [Preserve existing goals, add new ones if the task expanded]
+
+TASK AS OF THIS BLOCK:
+[Past-tense statement of what was accomplished up to this checkpoint.]
+
+Open objectives:
+- [Carry forward all unresolved goals, or "(none)" if all are complete]
 
 ## Constraints & Preferences
 - [Preserve existing, add new ones discovered]
@@ -572,7 +591,7 @@ Use this EXACT format:
 ## Critical Context
 - [Preserve important context, add new if needed]
 
-Keep each section concise. Preserve exact file paths, function names, and error messages.`;
+Keep each section concise. Preserve exact file paths, file:line references, function names, and literal error messages.`;
 
 const UPDATE_SUMMARIZATION_PROMPT = `The messages above are NEW conversation messages to incorporate into the existing summary provided in <previous-summary> tags.
 

@@ -12,21 +12,28 @@
  * - Progress tracking widget during execution
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage } from "@nycode/ai";
 import { Key } from "@nycode/tui";
 import { Type } from "typebox";
-import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { SessionEntry } from "../../core/session-manager.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
 import { PLAN_MODE_CHANNEL, TODO_STEP_DONE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
-import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
-import { hudTheme } from "../subagent/fleet-ui/style/palette.ts";
-import { openPlanFile, planMarkdown } from "./manage.ts";
+import { createApprovedPlanSnapshot, PlanDriftTracker, restoreApprovedPlanSnapshot } from "./latch/drift.ts";
+import {
+	buildPlanExecutionContextMessage,
+	buildPlanModeContextMessage,
+	buildPlanOffNoticeMessage,
+	createPlanMarkdownTransformer,
+	createPlanSectionHost,
+	PlanFramingLatch,
+	registerPlanPermissionController,
+	resolvePlanPhase,
+} from "./latch/latch.ts";
+import { PhaseProfileManager } from "./latch/phase-profile.ts";
 import {
 	CANCEL_RULE,
 	DONE_RULE,
@@ -40,9 +47,6 @@ import {
 	PLAN_MODE_TOOLS,
 	PLAN_STATE_CHANNEL,
 } from "./messages.ts";
-import { PlanModal, planTitle } from "./modal.ts";
-import { donePaint, fmtSent } from "./render/done-paint.ts";
-import { renderDoneTags } from "./render/done-view.ts";
 import { PlanSection, setPlanPath } from "./section.ts";
 import { createStepPublisher } from "./sync/todo-sync.ts";
 import {
@@ -67,58 +71,14 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	// read-only agents may carry bash (A5); without this their child bash could write outside plan mode's rules
 	const planChild = process.env[PLAN_CHILD_ENV] === "1";
 	const planSection = new PlanSection();
-	// Management keys of the Plan section (skip, pause, open) reach the agent and the desktop through here.
-	planSection.host = {
-		notify: (text, trigger) => {
-			// Idle: the note rides with the user's next prompt (a resume starts the turn); running: it steers the current run.
-			if (trigger || lastCtx?.isIdle() === false) nycode.sendUserMessage(text, { deliverAs: "steer" });
-			else nycode.sendMessage({ customType: "plan-note", content: text, display: false }, { deliverAs: "nextTurn" });
-		},
-		abort: () => lastCtx?.abort(),
+	planSection.host = createPlanSectionHost({
+		nycode,
+		planSection,
+		getCtx: () => lastCtx,
+		getPlanFile: () => planFile,
+		isExecuting: () => executionMode,
 		persist: () => persistState(),
-		ask: async (title) => (await lastCtx?.ui.input(title, "")) ?? undefined,
-		open: async (markdown) => {
-			const file = planFile && existsSync(planFile) ? planFile : join(tmpdir(), `nycode-plan-${process.pid}.md`);
-			if (file !== planFile) writeFileSync(file, markdown);
-			return (await openPlanFile(file)) ? undefined : `não consegui abrir: ${file}`;
-		},
-		// `o` and the footer button: the plan in an overlay. Terminal only: print/RPC modes have nothing to show it on.
-		show: (items) => {
-			const ctx = lastCtx;
-			try {
-				if (!ctx?.hasUI || typeof ctx.ui.custom !== "function") return; // RPC: custom() resolves at once, showing nothing
-				let title = "Plan";
-				const file = executionMode && planFile ? planFile : undefined;
-				try {
-					if (file) title = planTitle(readFileSync(file, "utf8"));
-				} catch {
-					// no plan file yet: the default title
-				}
-				const open = (): void =>
-					void planSection.host?.open(planMarkdown(items)).then((msg) => msg && ctx.ui.notify(msg, "warning"));
-				void ctx.ui
-					.custom<void>(
-						(tui, theme, _kb, done) =>
-							new PlanModal(items, { title, file }, hudTheme(theme as unknown as UiTheme), {
-								done: () => done(),
-								open,
-								rows: () =>
-									Math.max(
-										6,
-										Math.floor(((tui as { terminal?: { rows?: number } }).terminal?.rows ?? 24) * 0.8),
-									),
-							}),
-						{
-							overlay: true,
-							overlayOptions: { anchor: "center", width: "80%", maxHeight: "80%" },
-						},
-					)
-					.catch(() => {});
-			} catch {
-				// stale session context: nothing to open
-			}
-		},
-	};
+	});
 	let executionMode = false;
 	let todoItems: TodoItem[] = [];
 	// Set by a PLAN WAITING / PLAN BLOCKED line of the last reply; cleared when the next prompt starts (D3).
@@ -129,32 +89,17 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	const steps = createStepPublisher(nycode);
 	// Títulos da execução mais recente: endExecution zera todoItems, e as tags já mostradas são redesenhadas depois.
 	let finishedTodos: TodoItem[] = [];
-	// Data/hora do envio das mensagens do assistente (mensagens em streaming não trazem timestamp na 1ª chamada: cacheia a hora real).
-	const sentTimes = new Map<string, number>();
+	const framingLatch = new PlanFramingLatch();
+	const driftTracker = new PlanDriftTracker();
+	const phaseProfiles = new PhaseProfileManager();
+	let lastSubmittedPlan = "";
 	// Só a exibição: a sessão, o modelo e markCompletedSteps seguem com a tag [DONE:n] literal.
 	nycode.registerMarkdownTransformer?.(
-		(markdown, context) => {
-			const paint = donePaint(lastCtx, context.isStreaming);
-			let ts =
-				typeof context.timestamp === "number"
-					? context.timestamp
-					: context.timestamp
-						? Date.parse(String(context.timestamp))
-						: Number.NaN;
-			if (!Number.isFinite(ts)) {
-				const key = String(context.messageId ?? markdown.slice(0, 120));
-				ts = sentTimes.get(key) ?? Number.NaN;
-				if (!Number.isFinite(ts) && (/PLAN/i.test(markdown) || /PLANO/i.test(markdown))) {
-					if (sentTimes.size >= 200) sentTimes.clear();
-					ts = Date.now();
-					sentTimes.set(key, ts);
-				}
-			}
-			const sentAt = Number.isFinite(ts) && ts > 0 ? fmtSent(ts) : "";
-			const activeSteps =
-				todoItems.length > 0 ? todoItems : finishedTodos.length > 0 ? finishedTodos : externalTodos;
-			return renderDoneTags(markdown, activeSteps, paint, context.isStreaming, context.availableWidth, true, sentAt);
-		},
+		createPlanMarkdownTransformer({
+			getCtx: () => lastCtx,
+			getActiveSteps: () =>
+				todoItems.length > 0 ? todoItems : finishedTodos.length > 0 ? finishedTodos : externalTodos,
+		}),
 		{ messageTypes: ["assistant"] },
 	);
 	let planFromTool = false;
@@ -268,14 +213,19 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 
 		if (planModeEnabled) {
 			ensurePlanFile(ctx);
+			driftTracker.clear();
 			enterPlanTools();
+			void phaseProfiles.onPhaseTransition("planning", nycode, ctx);
 			ctx.ui.notify(`Plan mode enabled. Tools: ${nycode.getActiveTools().join(", ")}`);
 		} else {
+			driftTracker.clear();
 			restoreTools();
+			framingLatch.onExitToIdle(true);
 			nycode.sendMessage(
 				{ customType: "plan-mode-ended", content: PLAN_ENDED_NOTE, display: false },
 				{ deliverAs: "nextTurn" },
 			);
+			void phaseProfiles.onPhaseTransition("idle", nycode, ctx);
 			ctx.ui.notify("Plan mode disabled. Full access restored.");
 		}
 		// Persist the toggle so a resume does not restore a state the user left.
@@ -285,18 +235,15 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	}
 
 	function planPayload(): Record<string, unknown> {
+		const snapshot = executionMode ? driftTracker.getSnapshot() : undefined;
 		return {
 			enabled: planModeEnabled,
 			todos: todoItems,
 			executing: executionMode,
-			// The pre-plan tool set has to survive with the state that caused it to shrink.
-			// /reload rebuilds this extension with an empty snapshot while nycode carries the
-			// restricted tools into the new runtime, so a restore has no way to work out
-			// what was active before plan mode unless it was written down here.
 			savedTools,
-			// Skip marks and the user's pause survive /reload and resume (D7); the step clocks do not.
 			marks: executionMode ? planSection.exportMarks() : [],
 			paused: executionMode && planSection.paused,
+			...(snapshot ? { approvedPlanSnapshot: snapshot } : {}),
 		};
 	}
 
@@ -330,8 +277,11 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		executionMode = false;
 		finishedTodos = todoItems;
 		todoItems = [];
+		driftTracker.clear();
+		framingLatch.onExitToIdle(false);
 		steps.end(lastCtx);
 		restoreTools();
+		void phaseProfiles.onPhaseTransition("idle", nycode, ctx);
 		updateStatus(ctx);
 		persistState(); // Save cleared state so resume doesn't restore old execution mode
 	}
@@ -348,7 +298,9 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		planModeEnabled = false;
 		executionMode = todoItems.length > 0;
 		planFromTool = false;
+		driftTracker.setSnapshot(createApprovedPlanSnapshot(planFile, lastSubmittedPlan));
 		restoreTools();
+		void phaseProfiles.onPhaseTransition(executionMode ? "executing" : "idle", nycode, ctx);
 		publishPlanState();
 		updateStatus(ctx);
 
@@ -472,6 +424,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 				};
 			}
 			if (!fromFile) save();
+			lastSubmittedPlan = plan;
 			lintRejections = 0;
 			todoItems = planToTodos(plan);
 			planFromTool = true;
@@ -561,48 +514,60 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		}
 	});
 
-	// Inject plan/execution context before agent starts
+	// Inject plan/execution framing once per phase transition via latch (never mutating history via `context`)
 	nycode.on("before_agent_start", (_event, ctx) => {
 		if (hold) {
 			hold = undefined;
 			updateStatus(ctx);
 		}
-		if (planModeEnabled) {
-			ensurePlanFile(ctx);
-			return {
-				message: {
-					customType: "plan-mode-context",
-					content: `[PLAN MODE ACTIVE]
-Read-only planning mode. Allowed: read, bash (allowlisted), lsp_*, tool_search with read-only MCP tools, web_fetch, subagent with read-only agents only, question, todo. Use write/edit (bash cannot write) ONLY on the plan file ${planFile}, and only for draft notes in a long session.
-Triage first. T0 = a mechanical edit with no behavior change (typo, rename, comment) and nothing ambiguous: skip the skill, verify with one lookup, submit 1-3 tasks. Anything else: read ${join(getAgentDir(), "skills", "plan-workflow", "SKILL.md")} and follow it (tier, questions, decomposition, checklists).
-Submit the full plan once with plan_mode_complete, which lints it and saves it to the plan file. Lint: first line "Tier: Tn (signals)"; task titles ≤50 chars; every task has ≥1 '-' bullet under it (shown as its description); every A# line has a %; T1+ has "AC1: WHEN … THE SYSTEM SHALL …" lines, each AC cited by a task, and a "check:" per task; T2+ a risks line; T3 a rollback line.
-Only tracked tasks are numbered (1., 2., … globally); phases are headings, steps and checklists are '-' bullets, never numbered.
-Never settle these yourself, ask with the question tool: a contradiction in the request; a choice of data format, public contract, security or deletion.
-Make no other changes.
-${CANCEL_RULE}`,
-					display: false,
-				},
-			};
+		const phase = resolvePlanPhase(planModeEnabled, executionMode, todoItems.length > 0);
+		if (phase === "planning") ensurePlanFile(ctx);
+		const remaining = phase === "executing" ? todoItems.filter((t) => !t.completed) : [];
+		const drift = phase === "executing" ? driftTracker.checkDiskDrift() : { kind: "none" as const };
+		const driftNotice = drift.kind === "drifted" && !drift.alreadyReported ? drift.notice : undefined;
+
+		const emission = framingLatch.nextEmission({
+			phase,
+			planFile,
+			remainingCount: remaining.length,
+			driftDetected: drift.kind === "drifted",
+		});
+		switch (emission.kind) {
+			case "enter_planning":
+				return { message: buildPlanModeContextMessage(emission.planFile) };
+			case "enter_executing":
+				return { message: buildPlanExecutionContextMessage(remaining, driftNotice) };
+			case "exit_to_idle":
+				return { message: buildPlanOffNoticeMessage() };
+			case "none":
+				if (driftNotice) {
+					return { message: { customType: "plan-drift-notice", content: driftNotice, display: false } };
+				}
+				return;
 		}
+	});
 
-		if (executionMode && todoItems.length > 0) {
-			const remaining = todoItems.filter((t) => !t.completed);
-			const todoList = remaining.map((t) => `${t.step}. ${t.text}`).join("\n");
-			return {
-				message: {
-					customType: "plan-execution-context",
-					content: `[EXECUTING PLAN - Full tool access enabled]
-
-Remaining steps:
-${todoList}
-
-Execute each step in order.
-${DONE_RULE}
-${CANCEL_RULE}`,
-					display: false,
-				},
-			};
+	nycode.on("turn_start", () => {
+		if (!executionMode) return;
+		const drift = driftTracker.checkDiskDrift();
+		if (drift.kind === "drifted" && !drift.alreadyReported) {
+			nycode.sendMessage(
+				{ customType: "plan-drift-notice", content: drift.notice, display: false },
+				{ deliverAs: "nextTurn" },
+			);
 		}
+	});
+
+	nycode.on("session_compact", () => {
+		framingLatch.onCompact();
+	});
+
+	nycode.on("model_select", (event) => {
+		phaseProfiles.onModelSelect(event);
+	});
+
+	nycode.on("thinking_level_select", () => {
+		phaseProfiles.onThinkingLevelSelect();
 	});
 
 	// Track progress after each turn
@@ -662,6 +627,10 @@ ${CANCEL_RULE}`,
 		finishedTodos = [];
 		planFromTool = false;
 		planFile = "";
+		lastSubmittedPlan = "";
+		framingLatch.onBranchReset();
+		driftTracker.clear();
+		phaseProfiles.reset();
 		steps.reset();
 
 		hold = undefined;
@@ -695,7 +664,14 @@ ${CANCEL_RULE}`,
 			finishedTodos = restoredPlanState(withTodos?.data).todos ?? [];
 		}
 		executionMode = restored.executing ?? executionMode;
-		const savedMarks = (planModeEntry?.data ?? {}) as { marks?: unknown; paused?: unknown };
+		const savedMarks = (planModeEntry?.data ?? {}) as {
+			marks?: unknown;
+			paused?: unknown;
+			approvedPlanSnapshot?: unknown;
+		};
+		driftTracker.setSnapshot(
+			executionMode ? restoreApprovedPlanSnapshot(savedMarks.approvedPlanSnapshot) : undefined,
+		);
 		planSection.restore(executionMode ? savedMarks : undefined, executionMode && planModeEntry !== undefined);
 		publishPlanState();
 
@@ -756,34 +732,10 @@ ${CANCEL_RULE}`,
 		persistState();
 	});
 
-	// nycode permission-control BEGIN
-	// Controle semântico para Shift+Tab e /permissions plan (claude-compat).
-	const PLAN_CONTROLLER_SLOT = Symbol.for("nycode.plan-controller");
-	let permissionCtx: ExtensionContext | undefined;
-	const planController = {
-		active: (): boolean => planModeEnabled === true,
-		set: (enabled: boolean): boolean => {
-			if (typeof enabled !== "boolean") return false;
-			if (planModeEnabled === enabled) return true;
-			if (!permissionCtx) return false;
-			try {
-				togglePlanMode(permissionCtx);
-			} catch {
-				return false;
-			}
-			return planModeEnabled === enabled;
-		},
-	};
-	nycode.on("session_start", (_event, ctx) => {
-		permissionCtx = ctx;
-		(globalThis as Record<symbol, unknown>)[PLAN_CONTROLLER_SLOT] = planController;
+	registerPlanPermissionController(nycode, {
+		isActive: () => planModeEnabled === true,
+		toggle: (ctx) => togglePlanMode(ctx),
 	});
-	nycode.on("session_shutdown", () => {
-		permissionCtx = undefined;
-		const g = globalThis as Record<symbol, unknown>;
-		if (g[PLAN_CONTROLLER_SLOT] === planController) delete g[PLAN_CONTROLLER_SLOT];
-	});
-	// nycode permission-control END
 
 	nycode.on("session_shutdown", (_event, ctx) => planSection.shutdown(ctx));
 }

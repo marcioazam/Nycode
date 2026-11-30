@@ -299,3 +299,68 @@ export function criarDetector(o: { agora?: () => number; limites?: Partial<Limit
 		},
 	};
 }
+
+// ── atribuição de cache misses (prompt cache) ───────────────────────────────
+export type CacheMissAttribution =
+	| { kind: "hit" }
+	| { kind: "ttl_expired"; idleSeconds: number }
+	| { kind: "model_switched"; fromModel: string; toModel: string }
+	| { kind: "compaction_or_fold"; foldId?: string }
+	| { kind: "prefix_mutation" };
+
+export interface CacheMissInput {
+	cacheRead: number;
+	cacheWrite: number;
+	input: number;
+	/** Elapsed idle time in seconds since the previous provider call. */
+	idleSeconds: number;
+	/** Provider prompt-cache TTL in seconds (e.g. 300 for 5m, 3600 for 1h). */
+	providerTtlSeconds: number;
+	previousModel?: string;
+	currentModel?: string;
+	/** Whether a compaction or tier-1 fold happened between the previous call and this call. */
+	compactedOrFolded?: boolean;
+	foldId?: string;
+	/** Minimum `cacheRead / (cacheRead + cacheWrite + input)` ratio considered a hit (default: 0.5). */
+	hitRatioThreshold?: number;
+}
+
+/**
+ * Pure deterministic attribution for prompt-cache hits and misses across
+ * provider usage counters, idle TTL deltas, model switches, and compaction/fold events.
+ */
+export function classifyCacheMiss(sample: CacheMissInput): CacheMissAttribution {
+	const cacheRead = Math.max(0, sample.cacheRead);
+	const cacheWrite = Math.max(0, sample.cacheWrite);
+	const input = Math.max(0, sample.input);
+	const total = cacheRead + cacheWrite + input;
+	const threshold = sample.hitRatioThreshold ?? 0.5;
+
+	const isHit =
+		total === 0 ||
+		(cacheRead > 0 && cacheWrite === 0) ||
+		(cacheRead > 0 && cacheRead / total >= threshold && cacheWrite <= cacheRead);
+	if (isHit) {
+		return { kind: "hit" };
+	}
+
+	if (sample.previousModel && sample.currentModel && sample.previousModel !== sample.currentModel) {
+		return {
+			kind: "model_switched",
+			fromModel: sample.previousModel,
+			toModel: sample.currentModel,
+		};
+	}
+
+	if (sample.compactedOrFolded) {
+		return sample.foldId !== undefined
+			? { kind: "compaction_or_fold", foldId: sample.foldId }
+			: { kind: "compaction_or_fold" };
+	}
+
+	if (sample.providerTtlSeconds > 0 && sample.idleSeconds > sample.providerTtlSeconds) {
+		return { kind: "ttl_expired", idleSeconds: sample.idleSeconds };
+	}
+
+	return { kind: "prefix_mutation" };
+}

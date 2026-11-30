@@ -10,6 +10,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, extname, join, resolve } from "node:path";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { assertGrammarProvenance, type GrammarLockManifest } from "./provenance.ts";
 
 const MAX_SIZE = 2 * 1024 * 1024;
 const LANGS: Record<string, string> = {
@@ -68,6 +69,16 @@ function loadTs() {
 export const langOf = (path: string): string | undefined => LANGS[extname(path).toLowerCase()];
 
 export type SyntaxError = { line: number; column: number; text: string };
+
+/**
+ * Verify a `.wasm` grammar's SHA-256 provenance and `.wasm.json` sidecar (failing closed)
+ * before loading it into tree-sitter.
+ */
+export async function loadVerifiedGrammar(wasmPath: string, lockManifest?: GrammarLockManifest): Promise<unknown> {
+	await assertGrammarProvenance(wasmPath, lockManifest);
+	const { ts } = await loadTs();
+	return ts.Language.load(wasmPath);
+}
 
 /** Primeiro nó de erro/ausente (profundidade), 1-based; null se o código parseia limpo. Lança se a gramática não carrega. */
 export async function firstError(source: string, lang: string): Promise<SyntaxError | null> {

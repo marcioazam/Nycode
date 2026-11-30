@@ -13,9 +13,15 @@ import { randomUUID } from "node:crypto";
 import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
+import { gitReadArgs, gitReadEnv } from "../../_shared/project/git-read.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
 
-const git = async (cwd: string, ...args: string[]): Promise<string> => {
+const gitRead = async (cwd: string, ...args: string[]): Promise<string> => {
+	const { stdout } = await promisify(execFile)("git", gitReadArgs(args), { cwd, env: gitReadEnv() });
+	return stdout.trim();
+};
+
+const gitWrite = async (cwd: string, ...args: string[]): Promise<string> => {
 	const { stdout } = await promisify(execFile)("git", args, { cwd });
 	return stdout.trim();
 };
@@ -30,13 +36,13 @@ export interface AgentWorktree {
 
 async function defaultBranch(repoCwd: string): Promise<string> {
 	try {
-		return await git(repoCwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
+		return await gitRead(repoCwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
 	} catch {
 		// No origin/HEAD (local-only repo, or never fetched): try the conventional names.
 	}
 	for (const name of ["main", "master"]) {
 		try {
-			await git(repoCwd, "show-ref", "--verify", `refs/heads/${name}`);
+			await gitRead(repoCwd, "show-ref", "--verify", `refs/heads/${name}`);
 			return name;
 		} catch {
 			// Not this one.
@@ -53,7 +59,7 @@ export async function createAgentWorktree(
 	agentName: string,
 ): Promise<AgentWorktree | { error: string }> {
 	try {
-		await git(repoCwd, "rev-parse", "--is-inside-work-tree");
+		await gitRead(repoCwd, "rev-parse", "--is-inside-work-tree");
 	} catch {
 		return { error: `${repoCwd} is not a git repository` };
 	}
@@ -62,8 +68,8 @@ export async function createAgentWorktree(
 	const dir = path.join(os.tmpdir(), `nycode-agent-worktree-${safeName}-${suffix}`);
 	const branch = `agent/${safeName}-${suffix}`;
 	try {
-		await git(repoCwd, "worktree", "add", "-b", branch, dir, await defaultBranch(repoCwd));
-		return { dir, branch, baseSha: await git(dir, "rev-parse", "HEAD") };
+		await gitWrite(repoCwd, "worktree", "add", "-b", branch, dir, await defaultBranch(repoCwd));
+		return { dir, branch, baseSha: await gitRead(dir, "rev-parse", "HEAD") };
 	} catch (error) {
 		return { error: errorMessage(error) };
 	}
@@ -75,11 +81,11 @@ export async function createAgentWorktree(
  * losing work is the only unacceptable outcome here. */
 export async function cleanupAgentWorktree(repoCwd: string, worktree: AgentWorktree): Promise<"removed" | "kept"> {
 	try {
-		const status = await git(worktree.dir, "status", "--porcelain");
-		const head = await git(worktree.dir, "rev-parse", "HEAD");
+		const status = await gitRead(worktree.dir, "status", "--porcelain");
+		const head = await gitRead(worktree.dir, "rev-parse", "HEAD");
 		if (status.length > 0 || head !== worktree.baseSha) return "kept";
-		await git(repoCwd, "worktree", "remove", worktree.dir);
-		await git(repoCwd, "branch", "-D", worktree.branch);
+		await gitWrite(repoCwd, "worktree", "remove", worktree.dir);
+		await gitWrite(repoCwd, "branch", "-D", worktree.branch);
 		return "removed";
 	} catch {
 		return "kept";

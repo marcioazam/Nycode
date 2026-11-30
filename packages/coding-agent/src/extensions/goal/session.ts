@@ -5,6 +5,7 @@ import type { ExtensionContext } from "../../core/extensions/types.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { hookFiles, readSettingsDisableAllHooks } from "../hooks/index.ts";
+import type { GoalRuntimeCaps } from "./caps.ts";
 
 /** Session entry type the goal state persists under. */
 export const GOAL_ENTRY = "goal";
@@ -17,6 +18,8 @@ export type GoalState = "active" | "cleared" | "achieved" | "failed";
 export interface GoalEntry {
 	state: GoalState;
 	condition: string;
+	verifyCommand?: string;
+	caps?: GoalRuntimeCaps;
 }
 
 export interface ActiveGoal {
@@ -30,6 +33,10 @@ export interface ActiveGoal {
 	evaluatorTokens: number;
 	/** provider/id of the model that gave the latest verdict. */
 	evaluator?: string;
+	/** Optional trust-gated deterministic verification command run before the LLM evaluator. */
+	verifyCommand?: string;
+	/** Safety caps for this goal run. */
+	caps: GoalRuntimeCaps;
 }
 
 export interface TurnMessage {
@@ -93,7 +100,12 @@ export function lastGoalEntry(ctx: SessionReader): GoalEntry | undefined {
 		if (entry.type !== "custom" || entry.customType !== GOAL_ENTRY) continue;
 		const data = entry.data as Partial<GoalEntry> | undefined;
 		return typeof data?.condition === "string" && typeof data.state === "string"
-			? { state: data.state, condition: data.condition }
+			? {
+					state: data.state,
+					condition: data.condition,
+					...(typeof data.verifyCommand === "string" ? { verifyCommand: data.verifyCommand } : {}),
+					...(data.caps ? { caps: data.caps } : {}),
+				}
 			: undefined;
 	}
 	return undefined;

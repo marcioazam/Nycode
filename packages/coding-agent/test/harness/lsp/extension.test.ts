@@ -85,15 +85,25 @@ const callTool = async (name: string, params: unknown) => {
 };
 
 describe("registration", () => {
-	it("registers the five tools, the tool_result and session_shutdown hooks and the diagnostics renderer", () => {
+	it("registers the LSP tools, lifecycle hooks and the diagnostics renderer", () => {
 		expect([...tools.keys()].sort()).toEqual([
+			"lsp_call_hierarchy",
+			"lsp_code_action",
 			"lsp_definition",
 			"lsp_diagnostics",
 			"lsp_hover",
+			"lsp_implementation",
 			"lsp_references",
+			"lsp_rename",
 			"lsp_symbols",
+			"lsp_type_definition",
 		]);
-		expect([...handlers.keys()].sort()).toEqual(["session_shutdown", "tool_result"]);
+		expect([...handlers.keys()].sort()).toEqual([
+			"before_agent_start",
+			"session_shutdown",
+			"tool_result",
+			"turn_end",
+		]);
 		expect(renderers).toEqual(["lsp-diagnostics"]);
 	});
 });
@@ -124,13 +134,13 @@ describe("post-edit diagnostics", () => {
 describe("tools", () => {
 	beforeEach(() => writeServers([fakeServerConfig]));
 
-	it("lsp_diagnostics returns every stored severity after an edit and a no-diagnostics note before", async () => {
-		const file = path.join(workspace, "bad.txt");
-		expect(await callTool("lsp_diagnostics", { path: "bad.txt" })).toBe(
-			`LSP diagnostics:\n\n✅ no diagnostics recorded for ${file}`,
-		);
+	it("lsp_diagnostics reports honest cold verdict before edit and every stored severity after an edit", async () => {
+		const before = await callTool("lsp_diagnostics", { path: "bad.txt" });
+		expect(before).toContain("verdict=cold");
+		expect(before).not.toContain("no diagnostics recorded");
 		await afterWrite("bad.txt");
 		const text = await callTool("lsp_diagnostics", { path: "bad.txt" });
+		expect(text).toContain("verdict=issues");
 		expect(text).toContain("error: fake: bad token [7]");
 		expect(text).toContain("warning: fake: just a warning");
 	});

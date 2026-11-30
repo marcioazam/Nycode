@@ -147,7 +147,7 @@ export function headlessTools(active: string[], argv: string[]): string[] {
 }
 
 /** Ferramentas sem uso medido na sessão headless de topo (item 7). */
-const UNUSED_HEADLESS = /^(subagent|memory|lsp_[a-z]+)$/;
+const UNUSED_HEADLESS = /^(subagent|memory|lsp_[a-z_]+)$/;
 
 /** Sessão headless de topo: sem UI e fora de subagente (itens 6 e 7). */
 export function isTopLevelHeadless(hasUI: boolean, depth: string | undefined): boolean {

@@ -10,7 +10,7 @@ import {
 	generateEditDiff,
 	normalizeToLF,
 } from "./edit-diff.ts";
-import { withFileMutationQueue } from "./file-mutation-queue.ts";
+import { withFileMutationQueue, withOrderedFileMutationQueues } from "./file-mutation-queue.ts";
 import { resolveToCwd } from "./path-utils.ts";
 import { type EditRenderState, editRenderers } from "./renderers/edit.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -69,6 +69,103 @@ export interface EditToolDetails {
 	patch: string;
 	/** Line number of the first change in the new file (for editor navigation) */
 	firstChangedLine?: number;
+}
+
+export interface BatchEditTargetFailure {
+	readonly path: string;
+	readonly error: string;
+}
+
+export interface PartialFailureDetails {
+	readonly modifiedPaths: readonly string[];
+	readonly failedTargets: readonly BatchEditTargetFailure[];
+	readonly recoveryHint: string;
+}
+
+export type BatchEditOutcome =
+	| { readonly kind: "ok"; readonly modifiedPaths: readonly string[] }
+	| ({ readonly kind: "partial_failure" } & PartialFailureDetails);
+
+export interface BatchEditTarget {
+	readonly path: string;
+	readonly edits: readonly Edit[];
+}
+
+export function buildPartialFailureRecoveryHint(
+	modifiedPaths: readonly string[],
+	failedTargets: readonly BatchEditTargetFailure[],
+): string {
+	const failedList = failedTargets.map((target) => target.path).join(", ");
+	if (modifiedPaths.length === 0) {
+		return `Re-read the failed file(s) (${failedList}) before retrying the edit.`;
+	}
+	return `Do not re-apply edits to already modified file(s) (${modifiedPaths.join(", ")}). Re-read only the failed file(s) (${failedList}) and retry those targets.`;
+}
+
+/**
+ * Apply multi-file edits under a deterministically ordered mutation queue lock,
+ * returning a structured `BatchEditOutcome` that distinguishes full success from
+ * partial failures so callers can re-read only the targets that failed.
+ */
+export async function applyBatchEdits(
+	cwd: string,
+	targets: readonly BatchEditTarget[],
+	options?: EditToolOptions & { signal?: AbortSignal },
+): Promise<BatchEditOutcome> {
+	const ops = options?.operations ?? defaultEditOperations;
+	const signal = options?.signal;
+	const resolvedTargets = targets.map((target) => ({
+		...target,
+		absolutePath: resolveToCwd(target.path, cwd),
+	}));
+
+	return withOrderedFileMutationQueues(
+		resolvedTargets.map((target) => target.absolutePath),
+		async () => {
+			const modifiedPaths: string[] = [];
+			const failedTargets: BatchEditTargetFailure[] = [];
+
+			for (const target of resolvedTargets) {
+				if (signal?.aborted) {
+					failedTargets.push({ path: target.path, error: "Operation aborted" });
+					continue;
+				}
+				try {
+					if (target.edits.length === 0) {
+						throw new Error("Edit tool input is invalid. edits must contain at least one replacement.");
+					}
+					await ops.access(target.absolutePath);
+					const buffer = await ops.readFile(target.absolutePath);
+					const rawContent = buffer.toString("utf-8");
+					const { bom, text: content } = splitBom(rawContent);
+					const normalizedContent = normalizeToLF(content);
+					const { newContent, replacements } = applyEditsToNormalizedContent(
+						normalizedContent,
+						[...target.edits],
+						target.path,
+					);
+					const finalContent =
+						bom +
+						(content === normalizedContent ? newContent : applyReplacementsToOriginal(content, replacements));
+					await ops.writeFile(target.absolutePath, finalContent);
+					modifiedPaths.push(target.path);
+				} catch (error: unknown) {
+					const message = error instanceof Error ? error.message : String(error);
+					failedTargets.push({ path: target.path, error: message });
+				}
+			}
+
+			if (failedTargets.length === 0) {
+				return { kind: "ok", modifiedPaths };
+			}
+			return {
+				kind: "partial_failure",
+				modifiedPaths,
+				failedTargets,
+				recoveryHint: buildPartialFailureRecoveryHint(modifiedPaths, failedTargets),
+			};
+		},
+	);
 }
 
 /**

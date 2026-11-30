@@ -7,8 +7,17 @@ import { ensureTool } from "../../utils/tools-manager.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { pathExists, resolveToCwd } from "./path-utils.ts";
 import { findRenderers } from "./renderers/find.ts";
+import {
+	computeSearchQueryHash,
+	decodeSearchCursor,
+	encodeSearchCursor,
+	FIND_WEAK_SAMPLE_SIZE,
+	sampleWeakFindResults,
+} from "./search-format.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
 import { DEFAULT_MAX_BYTES, formatSize, type TruncationResult, truncateHead } from "./truncate.ts";
+
+export { FIND_WEAK_SAMPLE_SIZE };
 
 /** Relativize a find result against the search root and normalize it to posix separators. */
 export function relativizeFindResultPath(
@@ -29,7 +38,23 @@ const findSchema = Type.Object({
 			"Glob pattern relative to the search directory, e.g. 'src/**/*.ts'. Without '/', e.g. '*.ts', it matches file names at any depth",
 	}),
 	path: Type.Optional(Type.String({ description: "Directory to search in (default: current directory)" })),
+	exclude: Type.Optional(
+		Type.Array(Type.String(), {
+			description: "Glob patterns to exclude from search results (e.g. ['dist/**', '*.snap'])",
+		}),
+	),
 	limit: Type.Optional(Type.Number({ description: "Maximum number of results (default: 1000)" })),
+	cursor: Type.Optional(
+		Type.String({
+			description:
+				"Opaque pagination cursor from a previous truncated find call (pass empty string to enable cursor pagination on page 1)",
+		}),
+	),
+	sampleWeak: Type.Optional(
+		Type.Boolean({
+			description: `Sample results dominated by weak/deep paths down to ${FIND_WEAK_SAMPLE_SIZE} entries (default: false)`,
+		}),
+	),
 });
 
 export const findToolSystemPromptContribution = {
@@ -44,6 +69,9 @@ const DEFAULT_LIMIT = 1000;
 export interface FindToolDetails {
 	truncation?: TruncationResult;
 	resultLimitReached?: number;
+	nextCursor?: string;
+	weakSampled?: boolean;
+	omittedWeakCount?: number;
 }
 
 /**
@@ -81,7 +109,7 @@ export function createFindToolDefinition(
 		parameters: findSchema,
 		async execute(
 			_toolCallId,
-			{ pattern, path: searchDir, limit }: { pattern: string; path?: string; limit?: number },
+			{ pattern, path: searchDir, exclude, limit, cursor, sampleWeak }: FindToolInput,
 			signal?: AbortSignal,
 			_onUpdate?,
 			ctx?: ExtensionContext,
@@ -112,6 +140,24 @@ export function createFindToolDefinition(
 						const searchPath = resolveToCwd(searchDir || ".", ctx?.cwd || cwd);
 						// fd treats --max-results 0 as unlimited, so a limit below 1 means 1.
 						const effectiveLimit = Math.max(1, Math.floor(limit ?? DEFAULT_LIMIT));
+						const paginateRequested = cursor !== undefined;
+						const queryHash = computeSearchQueryHash({
+							tool: "find",
+							searchPath,
+							pattern,
+							exclude: exclude ?? null,
+						});
+
+						let startOffset = 0;
+						if (cursor !== undefined && cursor !== "") {
+							const decoded = decodeSearchCursor(cursor, queryHash);
+							if (decoded.kind === "invalid") {
+								settle(() => reject(new Error(`Invalid find cursor: ${decoded.reason}`)));
+								return;
+							}
+							startOffset = decoded.payload.offset;
+						}
+
 						const ops = customOps ?? defaultFindOperations;
 
 						// If custom operations provide glob(), use that instead of fd.
@@ -124,16 +170,18 @@ export function createFindToolDefinition(
 								settle(() => reject(new Error("Operation aborted")));
 								return;
 							}
+							const ignoreList = ["**/node_modules/**", "**/.git/**", ...(exclude ?? [])];
 							// One result past the limit tells "exactly N matches" apart from "more than N".
 							const results = await ops.glob(pattern, searchPath, {
-								ignore: ["**/node_modules/**", "**/.git/**"],
-								limit: effectiveLimit + 1,
+								ignore: ignoreList,
+								limit: startOffset + effectiveLimit + 1,
 							});
 							if (signal?.aborted) {
 								settle(() => reject(new Error("Operation aborted")));
 								return;
 							}
-							if (results.length === 0) {
+							const pageSlice = results.slice(startOffset);
+							if (pageSlice.length === 0) {
 								settle(() =>
 									resolve({
 										content: [{ type: "text", text: "No files found matching pattern" }],
@@ -143,19 +191,42 @@ export function createFindToolDefinition(
 								return;
 							}
 
-							const resultLimitReached = results.length > effectiveLimit;
+							const resultLimitReached = pageSlice.length > effectiveLimit;
 							// Relativize paths against the search root for stable output.
-							const relativized = results
+							let relativized = pageSlice
 								.slice(0, effectiveLimit)
 								.map((p) => relativizeFindResultPath(p, searchPath));
+
+							const details: FindToolDetails = {};
+							const notices: string[] = [];
+							if (sampleWeak === true) {
+								const sampled = sampleWeakFindResults(relativized, pattern, FIND_WEAK_SAMPLE_SIZE);
+								if (sampled.weakSampled) {
+									relativized = [...sampled.sampled];
+									details.weakSampled = true;
+									details.omittedWeakCount = sampled.omittedCount;
+									notices.push(
+										`Showing ${FIND_WEAK_SAMPLE_SIZE} weak-match samples (${sampled.omittedCount} omitted). Refine pattern or set sampleWeak=false for all results`,
+									);
+								}
+							}
+
 							const rawOutput = relativized.join("\n");
 							const truncation = truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER });
 							let resultOutput = truncation.content;
-							const details: FindToolDetails = {};
-							const notices: string[] = [];
 							if (resultLimitReached) {
 								notices.push(`${effectiveLimit} results limit reached`);
 								details.resultLimitReached = effectiveLimit;
+								if (paginateRequested) {
+									const nextCursor = encodeSearchCursor({
+										v: 1,
+										queryHash,
+										offset: startOffset + effectiveLimit,
+										limit: effectiveLimit,
+									});
+									details.nextCursor = nextCursor;
+									notices.push(`Use cursor=${nextCursor} for next page`);
+								}
 							}
 							if (truncation.truncated) {
 								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
@@ -202,6 +273,16 @@ export function createFindToolDefinition(
 						}
 						if (!insideGitRepo) args.push("--no-require-git");
 
+						if (exclude) {
+							for (const ex of exclude) {
+								const cleaned = ex.replace(/^(?:\.\/)+/, "");
+								if (cleaned) {
+									// Single --exclude=... arg prevents flag injection for patterns starting with '-'.
+									args.push(`--exclude=${cleaned}`);
+								}
+							}
+						}
+
 						// fd --glob matches against the basename unless --full-path is set; in --full-path
 						// mode it matches against the absolute candidate path.
 						// On Windows `\` is a path separator, so native patterns like 'src\**\*.ts' are
@@ -216,13 +297,6 @@ export function createFindToolDefinition(
 						// 'src/*.ts' finds 'src/a.ts' but not 'pkg/src/b.ts'; '**/src/*.ts' finds both.
 						// Absolute patterns are matched as given.
 						const isRelativePathPattern = isPathPattern && !path.isAbsolute(effectivePattern);
-						// fd before 10.5.1 never matches --full-path globs on Windows, and workarounds for that
-						// break on fd 10.5.1 (sharkdp/fd#2067). nycode cannot rely on either fd version, so on
-						// Windows fd lists every entry and minimatch matches path patterns against the path
-						// relative to the search path, or the absolute path for absolute patterns. The options
-						// keep fd's glob behavior: `*` matches dotfiles, `+(a|b)` is literal, and smart case.
-						// A trailing '/**' becomes '/**/*' because minimatch's 'src/**' also matches 'src'
-						// itself and fd's does not.
 						const windowsPathMatcher =
 							process.platform === "win32" && isPathPattern
 								? new Minimatch(effectivePattern.replace(/\/\*\*$/, "/**/*"), {
@@ -234,13 +308,15 @@ export function createFindToolDefinition(
 						if (windowsPathMatcher) {
 							args.push("--", "", searchPath);
 						} else {
-							// One result past the limit tells "exactly N matches" apart from "more than N" (#7121).
-							args.push("--glob", "--max-results", String(effectiveLimit + 1));
+							// When cursor pagination is requested, fd must list all matches so we can sort
+							// deterministically across pages (fd walks directories in parallel).
+							args.push("--glob");
+							if (!paginateRequested) {
+								// One result past the limit tells "exactly N matches" apart from "more than N" (#7121).
+								args.push("--max-results", String(effectiveLimit + 1));
+							}
 							if (isPathPattern) args.push("--full-path");
 							if (isRelativePathPattern) {
-								// fd matches the absolute path, so the pattern is prefixed with the glob-escaped
-								// search path. Smart case is decided by the user's pattern, not by the search
-								// path's letters, so it is set explicitly.
 								const escapedRoot = searchPath.replace(/\/+$/, "").replace(/[\\*?[\]{}]/g, "\\$&");
 								effectivePattern = `${escapedRoot}/${effectivePattern}`;
 								if (ignoreCase) args.push("--ignore-case");
@@ -254,11 +330,9 @@ export function createFindToolDefinition(
 						const child = spawn(fdPath, args, { stdio: ["ignore", "pipe", "pipe"] });
 						const rl = createInterface({ input: child.stdout });
 						let stderr = "";
-						// Results within the limit, stored only up to the first one past the byte cap:
-						// truncateHead drops the rest anyway, so they are counted but not kept.
-						const storedResults: string[] = [];
+						let storedResults: string[] = [];
+						const allPaginatedResults: string[] = [];
 						let resultCount = 0;
-						// Byte size of all results within the limit, each counted with a trailing newline.
 						let outputBytes = 0;
 						let resultLimitReached = false;
 
@@ -281,6 +355,10 @@ export function createFindToolDefinition(
 							if (!line) return;
 							const result = relativizeFindResultPath(line, searchPath);
 							if (windowsPathMatcher && !windowsPathMatcher.match(isRelativePathPattern ? result : line)) return;
+							if (paginateRequested) {
+								allPaginatedResults.push(result);
+								return;
+							}
 							if (resultCount === effectiveLimit) {
 								resultLimitReached = true;
 								// Without --max-results, fd keeps listing after the limit.
@@ -303,6 +381,19 @@ export function createFindToolDefinition(
 								settle(() => reject(new Error("Operation aborted")));
 								return;
 							}
+							if (paginateRequested) {
+								allPaginatedResults.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+								const pageSlice = allPaginatedResults.slice(startOffset);
+								resultLimitReached = pageSlice.length > effectiveLimit;
+								const pageItems = pageSlice.slice(0, effectiveLimit);
+								resultCount = pageItems.length;
+								storedResults = [];
+								outputBytes = 0;
+								for (const item of pageItems) {
+									if (outputBytes - 1 <= DEFAULT_MAX_BYTES) storedResults.push(item);
+									outputBytes += Buffer.byteLength(item, "utf-8") + 1;
+								}
+							}
 							if (code !== 0 && resultCount === 0) {
 								const errorMsg = stderr.trim() || `fd exited with code ${code}`;
 								settle(() => reject(new Error(errorMsg)));
@@ -318,21 +409,46 @@ export function createFindToolDefinition(
 								return;
 							}
 
-							// Stored results extend past the byte cap when more exist, so truncateHead decides
-							// truncation as for the full output; only the totals need the unstored rest.
-							const truncation = {
-								...truncateHead(storedResults.join("\n"), { maxLines: Number.MAX_SAFE_INTEGER }),
-								totalLines: resultCount,
-								totalBytes: outputBytes - 1,
-							};
-							let resultOutput = truncation.content;
 							const details: FindToolDetails = {};
 							const notices: string[] = [];
+							let totalLines = resultCount;
+							let totalBytes = outputBytes - 1;
+
+							if (sampleWeak === true) {
+								const sampled = sampleWeakFindResults(storedResults, pattern, FIND_WEAK_SAMPLE_SIZE);
+								if (sampled.weakSampled) {
+									storedResults = [...sampled.sampled];
+									totalLines = storedResults.length;
+									totalBytes = Buffer.byteLength(storedResults.join("\n"), "utf-8");
+									details.weakSampled = true;
+									details.omittedWeakCount = sampled.omittedCount;
+									notices.push(
+										`Showing ${FIND_WEAK_SAMPLE_SIZE} weak-match samples (${sampled.omittedCount} omitted). Refine pattern or set sampleWeak=false for all results`,
+									);
+								}
+							}
+
+							const truncation = {
+								...truncateHead(storedResults.join("\n"), { maxLines: Number.MAX_SAFE_INTEGER }),
+								totalLines,
+								totalBytes,
+							};
+							let resultOutput = truncation.content;
 							if (resultLimitReached) {
 								notices.push(
 									`${effectiveLimit} results limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
 								);
 								details.resultLimitReached = effectiveLimit;
+								if (paginateRequested) {
+									const nextCursor = encodeSearchCursor({
+										v: 1,
+										queryHash,
+										offset: startOffset + effectiveLimit,
+										limit: effectiveLimit,
+									});
+									details.nextCursor = nextCursor;
+									notices.push(`Use cursor=${nextCursor} for next page`);
+								}
 							}
 							if (truncation.truncated) {
 								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);

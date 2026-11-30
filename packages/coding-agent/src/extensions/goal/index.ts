@@ -52,8 +52,6 @@ import {
 	checkinText,
 	classifyTurnError,
 	classifyUnrecoverable,
-	EVALUATOR_SYSTEM,
-	evaluatorPrompt,
 	formatAchievedGoal,
 	formatActiveGoal,
 	formatDuration,
@@ -66,14 +64,11 @@ import {
 	MAX_IDLE_CHECKINS,
 	MAX_TURN_RETRIES,
 	NO_GOAL_TEXT,
-	parseVerdict,
 	type RunningWork,
 	renderTranscript,
+	runReadOnlyAuditor,
 	summaryText,
 	turnRetryDelayMs,
-	VERDICT_TOOL,
-	VERDICT_TOOL_NOTE,
-	verdictFromArgs,
 } from "../_shared/goal/goal-evaluator.ts";
 import {
 	type GoalMessageDetails,
@@ -82,10 +77,21 @@ import {
 	goalPanelLines,
 	indicatorText,
 } from "../_shared/goal/goal-ui.ts";
-import { canForceTool, completeText, completeToolCall, modelOutputLimit } from "../_shared/model/model-complete.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import { stopHookBlockCap } from "../hooks/index.ts";
+import {
+	classifyGoalStop,
+	DEFAULT_GOAL_CAPS,
+	EVALUATOR_ATTEMPTS,
+	formatBudgetExhausted,
+	type GoalRuntimeCaps,
+	isProgressTool,
+	judgeGoalVerdict,
+	parseGoalArgs,
+	resolveGoalCaps,
+} from "./caps.ts";
 import { evaluatorModel, modelLabel, transcriptBudget } from "./evaluator-model.ts";
+import { relocateGoalCacheBreakpoints } from "./prompt-cache.ts";
 import {
 	type ActiveGoal,
 	branchMessages,
@@ -97,50 +103,13 @@ import {
 	lastGoalEntry,
 	type SessionReader,
 	sessionTokens,
-	type TokenUsage,
-	usageTokens,
 } from "./session.ts";
+import { ensureVerifyCommandTrusted, runVerifyCommand } from "./verify-command.ts";
 
 /** Custom message type the goal's transcript lines (kickoff, verdicts, check-ins) carry. */
 const GOAL_MESSAGE = "goal";
-/** Claude's prompt hooks allow 30 s, but the evaluator reads up to half a 1M-token window;
- * a slow evaluator is still an error, not a stall. */
-const EVALUATOR_TIMEOUT_MS = 90_000;
-/** One retry with this cap when a reply was cut off before its verdict. Only a model without a declared
- * output limit needs it: the others get their own limit, as in Claude Code, which sets no evaluator cap. */
-const EVALUATOR_RETRY_MAX_TOKENS = 4096;
-/** Evaluator calls per turn before the goal pauses on an evaluator error. */
-const EVALUATOR_ATTEMPTS = 3;
-const EVALUATOR_BACKOFF_MS = 2_000;
 /** The `◎ goal <elapsed>` indicator re-renders on this cadence while a goal is active. */
 const INDICATOR_REFRESH_MS = 60_000;
-
-/** The evaluator's reply hit its token cap before a verdict could be read. */
-class TruncatedVerdict extends Error {
-	constructor(text: string) {
-		super(
-			text
-				? `verdict cut off at the token cap: ${text.slice(0, 200)}`
-				: "verdict cut off at the token cap before any text",
-		);
-	}
-}
-
-/** Resolves after `ms`, or rejects at once when the signal fires. */
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-	return new Promise((resolve, reject) => {
-		if (signal?.aborted) return reject(signal.reason);
-		const timer = setTimeout(resolve, ms);
-		signal?.addEventListener(
-			"abort",
-			() => {
-				clearTimeout(timer);
-				reject(signal.reason);
-			},
-			{ once: true },
-		);
-	});
-}
 
 export default function goalExtension(nycode: ExtensionAPI) {
 	let goal: ActiveGoal | undefined;
@@ -153,8 +122,12 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	let generation = 0;
 	/** Whether the run now ending executed a tool: Claude's "progress" for the block cap. */
 	let turnUsedTools = false;
+	/** Whether the run now ending executed a mutating/verifying tool (not pure lookup). */
+	let turnMadeProgress = false;
 	/** Not-met verdicts in a row on turns that used no tool. */
 	let noProgressStreak = 0;
+	/** Consecutive turns without mutating/verifying tool progress (bounded by `maxIdleTurns`). */
+	let idleTurns = 0;
 	/** The error the last run ended on, judged once the run settles (past nycode's retries). */
 	let lastTurnError: string | undefined;
 	/** Subagents still running, by id, from the subagent extension's bus events. */
@@ -240,10 +213,24 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	}
 
 	/** Make `condition` the active goal with fresh counters; the entry is the caller's. */
-	function activate(ctx: ExtensionContext, condition: string): void {
-		goal = { condition, setAt: Date.now(), iterations: 0, tokensAtStart: sessionTokens(ctx), evaluatorTokens: 0 };
+	function activate(
+		ctx: ExtensionContext,
+		condition: string,
+		options?: { verifyCommand?: string; caps?: GoalRuntimeCaps },
+	): void {
+		const caps = options?.caps ?? resolveGoalCaps(nycode.getSettings?.(), process.env);
+		goal = {
+			condition,
+			setAt: Date.now(),
+			iterations: 0,
+			tokensAtStart: sessionTokens(ctx),
+			evaluatorTokens: 0,
+			verifyCommand: options?.verifyCommand,
+			caps,
+		};
 		generation += 1;
 		noProgressStreak = 0;
+		idleTurns = 0;
 		checkinsDelivered = 0;
 		idleCheckins = 0;
 		endDeferral();
@@ -304,113 +291,91 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		);
 	}
 
-	async function askEvaluator(
-		ctx: ExtensionContext,
-		active: ActiveGoal,
-		model: NonNullable<ExtensionContext["model"]>,
-		maxTokens: number | undefined,
-		structured: boolean,
-	): Promise<GoalVerdict> {
-		const transcript = renderTranscript(branchMessages(ctx), transcriptBudget(model));
-		// Esc during the evaluation aborts the run's signal; the call must die with it, or
-		// a late verdict would queue the next goal turn into a run the user just stopped.
-		const deadline = AbortSignal.timeout(EVALUATOR_TIMEOUT_MS);
-		const signal = ctx.signal ? AbortSignal.any([ctx.signal, deadline]) : deadline;
-		// Claude runs its evaluator with thinking disabled: the verdict is mechanical.
-		// completeText asks for no thinking, or the lowest level a model that cannot turn it
-		// off accepts.
-		const progress = { turn: active.iterations + 1, elapsedMs: Date.now() - active.setAt };
-		const prompt = evaluatorPrompt(transcript, active.condition, progress);
-		// Where the model allows it, the verdict is a forced tool call held to a schema (Claude
-		// pins its evaluator reply with a JSON schema); otherwise it is JSON text.
-		const { text, usage, stopReason, args } = structured
-			? await completeToolCall(model, prompt, VERDICT_TOOL, {
-					system: `${EVALUATOR_SYSTEM}\n${VERDICT_TOOL_NOTE}`,
-					maxTokens,
-					signal,
-					registry: ctx.modelRegistry,
-				})
-			: {
-					...(await completeText(model, prompt, {
-						system: EVALUATOR_SYSTEM,
-						maxTokens,
-						signal,
-						registry: ctx.modelRegistry,
-					})),
-					args: undefined,
-				};
-		active.evaluatorTokens += usageTokens(usage as TokenUsage | undefined);
-		const verdict = verdictFromArgs(args) ?? parseVerdict(text);
-		if (verdict) return verdict;
-		if (stopReason === "length") throw new TruncatedVerdict(text);
-		throw new Error(text ? `unreadable verdict: ${text.slice(0, 200)}` : `empty verdict (stop reason ${stopReason})`);
-	}
-
-	/** Up to EVALUATOR_ATTEMPTS calls: a cut-off reply gets a larger budget, a model the
-	 * user cannot reach (an unavailable Haiku) falls back to the session model, and other
-	 * failures back off briefly. Throws the last error once attempts run out. */
-	async function judge(
-		ctx: ExtensionContext,
-		active: ActiveGoal,
-		first: NonNullable<ExtensionContext["model"]>,
-		startedGeneration: number,
-	): Promise<GoalVerdict> {
-		let model = first;
-		let maxTokens = modelOutputLimit(first);
-		/** Off once a forced-tool call fails, so a provider that rejects it still gets a verdict as text. */
-		let toolAllowed = true;
-		let lastError: unknown;
-		for (let attempt = 1; attempt <= EVALUATOR_ATTEMPTS; attempt++) {
-			try {
-				const verdict = await askEvaluator(ctx, active, model, maxTokens, toolAllowed && canForceTool(model));
-				active.evaluator = modelLabel(model);
-				return verdict;
-			} catch (error) {
-				lastError = error;
-				if (ctx.signal?.aborted || generation !== startedGeneration) throw error;
-				if (error instanceof TruncatedVerdict && maxTokens === undefined) {
-					maxTokens = EVALUATOR_RETRY_MAX_TOKENS;
-					continue;
-				}
-				const unrecoverable = classifyUnrecoverable(errorMessage(error));
-				if (unrecoverable && ctx.model && model !== ctx.model) {
-					tell(
-						ctx,
-						`O avaliador ${modelLabel(model)} falhou (${unrecoverable}); avaliando com o modelo da sessão ${modelLabel(ctx.model)}.`,
-						"warning",
-					);
-					model = ctx.model;
-					maxTokens = modelOutputLimit(model);
-					continue;
-				}
-				if (unrecoverable) throw error;
-				if (toolAllowed && canForceTool(model)) {
-					toolAllowed = false;
-					continue;
-				}
-				if (attempt < EVALUATOR_ATTEMPTS) await sleep(EVALUATOR_BACKOFF_MS * attempt, ctx.signal);
-			}
-		}
-		throw lastError;
-	}
-
 	async function evaluate(ctx: ExtensionContext): Promise<void> {
 		const active = goal;
 		if (!active) return;
 		const startedGeneration = generation;
+
+		let verifyOutput: string | undefined;
+		if (active.verifyCommand) {
+			const verifyOutcome = await runVerifyCommand({
+				cwd: ctx.cwd,
+				command: active.verifyCommand,
+				signal: ctx.signal,
+			});
+			if (ctx.signal?.aborted || generation !== startedGeneration) return;
+			switch (verifyOutcome.kind) {
+				case "skipped":
+					break;
+				case "untrusted":
+					tell(
+						ctx,
+						`Objetivo pausado (untrusted_verify_command): comando "${verifyOutcome.command}" não consta no trust store.`,
+						"warning",
+					);
+					return;
+				case "failed": {
+					const reason = verifyOutcome.timedOut
+						? `Verify command timed out: ${verifyOutcome.outputExcerpt}`
+						: `Verify command failed (exit ${verifyOutcome.exitCode ?? "null"}): ${verifyOutcome.outputExcerpt}`;
+					turnRetries = 0;
+					active.iterations += 1;
+					active.lastReason = reason;
+					continueGoal(ctx, active, reason);
+					return;
+				}
+				case "passed":
+					verifyOutput = verifyOutcome.outputExcerpt;
+					break;
+			}
+		}
+
 		const model = evaluatorModel(ctx);
 		if (!model) {
 			tell(ctx, "O avaliador não tem modelo para rodar; o objetivo continua definido.", "warning");
 			return;
 		}
+		if (active.caps.auditorMode === "readonly_tools") {
+			const transcript = renderTranscript(branchMessages(ctx), transcriptBudget(model));
+			const audit = await runReadOnlyAuditor({
+				condition: active.condition,
+				transcript,
+				verifyOutput,
+				cwd: ctx.cwd,
+				model,
+				registry: ctx.modelRegistry,
+				signal: ctx.signal,
+				auditorTimeoutMinutes: active.caps.auditorTimeoutMinutes,
+				auditorMaxToolCalls: active.caps.auditorMaxToolCalls,
+			});
+			active.evaluatorTokens += audit.tokens;
+			active.evaluator = modelLabel(model);
+			if (ctx.signal?.aborted || generation !== startedGeneration) return;
+			switch (audit.kind) {
+				case "approved":
+					applyVerdict(ctx, active, { ok: true, reason: audit.reason, impossible: false });
+					return;
+				case "disapproved":
+					applyVerdict(ctx, active, { ok: false, reason: audit.reason, impossible: false });
+					return;
+				case "invalid":
+					tell(ctx, `Objetivo pausado: auditor read-only sem veredito válido (${audit.reason}).`, "warning");
+					return;
+			}
+		}
+
 		let verdict: GoalVerdict;
 		try {
-			verdict = await judge(ctx, active, model, startedGeneration);
+			verdict = await judgeGoalVerdict({
+				ctx,
+				active,
+				first: model,
+				isCurrentGeneration: () => generation === startedGeneration,
+				onFallbackWarning: (msg) => tell(ctx, msg, "warning"),
+				verifyOutput,
+			});
 		} catch (error) {
-			// A user interrupt is not an evaluator failure: the goal stays, nothing to say.
 			if (ctx.signal?.aborted) return;
-			// No verdict is a hook error in Claude's terms: the turn ends and the goal stays,
-			// paused until the user's next prompt (Claude's "Goal paused" for a hook).
 			if (generation === startedGeneration)
 				tell(
 					ctx,
@@ -419,7 +384,6 @@ export default function goalExtension(nycode: ExtensionAPI) {
 				);
 			return;
 		}
-		// Interrupted, cleared, or replaced during the await: this verdict must not act.
 		if (ctx.signal?.aborted || generation !== startedGeneration) return;
 		applyVerdict(ctx, active, verdict);
 	}
@@ -575,11 +539,11 @@ export default function goalExtension(nycode: ExtensionAPI) {
 
 	nycode.registerCommand("goal", {
 		description:
-			"Set a goal the session keeps working toward until a separate check confirms it is met; /goal shows status, /goal clear stops",
+			'Set a goal the session keeps working toward; supports --verify "<cmd>", --audit, --max-minutes <N>, --max-idle-turns <N>; /goal shows status, /goal clear stops',
 		handler: async (args, ctx) => {
 			sessionCtx = ctx;
-			const condition = args.trim();
-			if (condition === "") {
+			const raw = args.trim();
+			if (raw === "") {
 				if (ctx.mode !== "tui") {
 					tell(ctx, statusText(ctx), "info");
 					return;
@@ -587,10 +551,20 @@ export default function goalExtension(nycode: ExtensionAPI) {
 				await showPanel(ctx);
 				return;
 			}
-			if (isClearAlias(condition)) {
+			if (isClearAlias(raw)) {
 				const cleared = endGoal(ctx, "cleared");
 				if (cleared === undefined) tell(ctx, "Nenhum objetivo definido", "info");
 				else send(`Goal cleared: ${cleared}`, { kind: "cleared", condition: cleared }, { triggerTurn: false });
+				return;
+			}
+			const parsed = parseGoalArgs(raw, resolveGoalCaps(nycode.getSettings?.(), process.env));
+			if (parsed.kind === "error") {
+				tell(ctx, parsed.message, "error");
+				return;
+			}
+			const { condition, verifyCommand, caps } = parsed;
+			if (condition === "") {
+				tell(ctx, "Informe a condição do objetivo após as flags.", "error");
 				return;
 			}
 			if (condition.length > GOAL_CONDITION_MAX_CHARS) {
@@ -606,23 +580,26 @@ export default function goalExtension(nycode: ExtensionAPI) {
 				tell(ctx, blocked, "error");
 				return;
 			}
-			// A new goal replaces the current one, as Claude documents; the entry written here
-			// is the state a resume restores.
-			activate(ctx, condition);
-			nycode.appendEntry(GOAL_ENTRY, { state: "active", condition } satisfies GoalEntry);
+			if (verifyCommand) {
+				const trust = await ensureVerifyCommandTrusted(ctx, verifyCommand);
+				if (trust.kind === "denied") {
+					tell(ctx, trust.reason, trust.level);
+					return;
+				}
+			}
+			activate(ctx, condition, { verifyCommand, caps });
+			nycode.appendEntry(GOAL_ENTRY, {
+				state: "active",
+				condition,
+				...(verifyCommand ? { verifyCommand } : {}),
+				caps,
+			} satisfies GoalEntry);
 			if (!ctx.hasUI) tell(ctx, `Objetivo definido: ${condition}`, "info");
-			// Setting a goal starts a turn immediately with the condition as the directive; a
-			// send during streaming queues it as a follow-up turn.
 			send(
 				kickoffPrompt(condition),
 				{ kind: "set", condition },
 				ctx.isIdle() ? { triggerTurn: true } : { triggerTurn: true, deliverAs: "followUp" },
 			);
-			// A headless run (`nycode -p "/goal ..."`) exits as soon as the command returns, before
-			// the kickoff turn runs. nycode marks the run active synchronously on the send, and the
-			// continuations queued at agent_end extend that run, so waiting here holds the
-			// process open until the goal resolves, as Claude's -p mode does. The TUI's main
-			// loop returns to the editor on its own, so it must not block on the loop.
 			if (!ctx.hasUI) await ctx.waitForIdle();
 		},
 	});
@@ -634,15 +611,14 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	});
 
 	nycode.on("session_start", (_event, ctx) => {
-		// nycode's CLI builds a fresh extension instance per session replacement; RPC mode can reuse
-		// one across sessions, so drop the previous session's goal and
-		// timers before reading this session's persisted state.
 		sessionCtx = ctx;
 		goal = undefined;
 		achieved = undefined;
 		generation += 1;
 		turnUsedTools = false;
+		turnMadeProgress = false;
 		noProgressStreak = 0;
+		idleTurns = 0;
 		lastTurnError = undefined;
 		checkinsDelivered = 0;
 		idleCheckins = 0;
@@ -650,8 +626,10 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		stopIndicator(ctx);
 		const entry = lastGoalEntry(ctx);
 		if (entry?.state !== "active") return;
-		// Claude restores a still-active goal on resume with its counters reset.
-		activate(ctx, entry.condition);
+		activate(ctx, entry.condition, {
+			verifyCommand: entry.verifyCommand,
+			caps: entry.caps ?? DEFAULT_GOAL_CAPS,
+		});
 		tell(ctx, `Objetivo restaurado: ${entry.condition}`, "info");
 	});
 
@@ -664,35 +642,58 @@ export default function goalExtension(nycode: ExtensionAPI) {
 
 	nycode.on("agent_start", () => {
 		turnUsedTools = false;
+		turnMadeProgress = false;
 	});
 
-	nycode.on("tool_execution_start", () => {
+	nycode.on("tool_execution_start", (event) => {
 		turnUsedTools = true;
+		if (isProgressTool(event?.toolName)) {
+			turnMadeProgress = true;
+		}
 	});
 
 	nycode.on("input", (event) => {
-		// Only genuine user input is progress: a goal continuation or a subagent prompt
-		// arrives with source 'extension'. Claude resets the block cap and the idle
-		// check-in allowance on the user's next prompt.
 		if (event.source === "extension") return;
 		noProgressStreak = 0;
+		idleTurns = 0;
 		idleCheckins = 0;
-		// The user's prompt starts the next turn itself; a pending automatic retry would
-		// only stack another one behind it.
 		stopRetry();
 	});
 
-	// On agent_end rather than agent_settled, for the reason hooks.ts gives: a peer
-	// extension can hold its agent_end handler on a dialog, which would starve a settle-
-	// based evaluation; and a continuation sent here is picked up as the run's own
-	// continuation rather than a fresh prompt.
+	nycode.on("before_provider_request", (event) => {
+		if (!goal) return undefined;
+		return relocateGoalCacheBreakpoints(event.payload);
+	});
+
 	nycode.on("agent_end", async (event, ctx) => {
 		sessionCtx = ctx;
 		const last = lastAssistant(event.messages);
-		lastTurnError = last?.stopReason === "error" ? (last.errorMessage ?? "unknown error") : undefined;
-		// Claude runs no Stop evaluation after a user interrupt; a failed turn is judged once
-		// the run settles, so neither is evaluated here and the goal stays set.
-		if (!goal || last?.stopReason === "aborted" || lastTurnError !== undefined) return;
+		lastTurnError = undefined;
+		if (!goal) return;
+
+		if (last?.stopReason !== "aborted" && last?.stopReason !== "error") {
+			idleTurns = turnMadeProgress ? 0 : idleTurns + 1;
+		}
+		const classification = classifyGoalStop({
+			stopReason: last?.stopReason,
+			errorMessage: last?.errorMessage,
+			iterations: goal.iterations,
+			elapsedMs: Date.now() - goal.setAt,
+			idleTurns,
+			caps: goal.caps,
+		});
+		switch (classification.kind) {
+			case "user_abort":
+				return;
+			case "transient_provider_error":
+				lastTurnError = classification.message;
+				return;
+			case "budget_exhausted":
+				tell(ctx, formatBudgetExhausted(classification.limit, goal.caps), "warning");
+				return;
+			case "evaluate":
+				break;
+		}
 		if (running.size > 0) {
 			deferEvaluation();
 			return;
