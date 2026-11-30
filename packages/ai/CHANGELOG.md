@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added `guardSseStream()` (`StreamStallError`), monotonic `computeMonotonicRetryDeadline()`, and `preflightWsPayload()` in `utils/stream-watchdog.ts`, wired into `openai-codex-responses` for UTF-8 WebSocket frame preflight, automatic SSE fallback on pre-output close `1009`, and monotonic `Retry-After` handling
+
+### Fixed
+
+- Tolerated live `models.dev` catalog drift in Baseten Fast GLM and Qwen Token Plan DeepSeek `low` reasoning tests
+
 ## [2.0.3] - 2026-11-26
 
 ### Fixed

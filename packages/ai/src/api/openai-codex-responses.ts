@@ -30,6 +30,13 @@ import { AssistantMessageEventStream } from "../utils/event-stream.ts";
 import { headersToRecord } from "../utils/headers.ts";
 import { getIdentityHeaders } from "../utils/identity.ts";
 import { resolveHttpProxyUrlForTarget } from "../utils/node-http-proxy.ts";
+import {
+	computeMonotonicRetryDeadline,
+	DEFAULT_MAX_WS_FRAME_BYTES,
+	DEFAULT_SSE_IDLE_TIMEOUT_MS,
+	guardSseStream,
+	preflightWsPayload,
+} from "../utils/stream-watchdog.ts";
 import { getDeclaredTools, normalizeContext, resolveTranscript, resolveTranscriptTools } from "../utils/transcript.ts";
 import { uuidv7 } from "../utils/uuid.ts";
 import { createGrammarToolInputProperties } from "./constrained-sampling.ts";
@@ -83,6 +90,10 @@ export interface OpenAICodexResponsesOptions extends StreamOptions {
 	serviceTier?: ResponseCreateParamsStreaming["service_tier"];
 	textVerbosity?: "low" | "medium" | "high";
 	toolChoice?: "auto" | "none" | "required";
+	/** Maximum UTF-8 byte length allowed for a single WebSocket request frame before routing directly to SSE. */
+	maxWsFrameBytes?: number;
+	/** Per-chunk SSE stall timeout in milliseconds (0 disables the stall watchdog). */
+	sseIdleTimeoutMs?: number;
 }
 
 type CodexResponseStatus = "completed" | "incomplete" | "failed" | "cancelled" | "queued" | "in_progress";
@@ -137,34 +148,35 @@ function isRetryableError(status: number, errorText: string): boolean {
 	return /rate.?limit|overloaded|service.?unavailable|upstream.?connect|connection.?refused/i.test(errorText);
 }
 
-function getRetryAfterDelayMs(headers: Headers): number | undefined {
-	const retryAfterMs = headers.get("retry-after-ms");
-	if (retryAfterMs !== null) {
-		const millis = Number(retryAfterMs);
-		if (Number.isFinite(millis)) {
-			return Math.max(0, millis);
-		}
-	}
+class RetryDelayExceededError extends Error {}
 
-	const retryAfter = headers.get("retry-after");
-	if (!retryAfter) {
-		return undefined;
+class WebSocketPayloadTooLargeError extends Error {
+	constructor(maxBytes: number) {
+		super(`WebSocket request frame exceeds ${maxBytes} UTF-8 bytes; falling back to SSE`);
+		this.name = "WebSocketPayloadTooLargeError";
 	}
-
-	const seconds = Number(retryAfter);
-	if (Number.isFinite(seconds)) {
-		return Math.max(0, seconds * 1000);
-	}
-
-	const date = Date.parse(retryAfter);
-	if (!Number.isNaN(date)) {
-		return Math.max(0, date - Date.now());
-	}
-
-	return undefined;
 }
 
-class RetryDelayExceededError extends Error {}
+function isWebSocketMessageTooBigCloseError(error: unknown): boolean {
+	return error instanceof WebSocketCloseError && error.code === WEBSOCKET_MESSAGE_TOO_BIG_CLOSE_CODE;
+}
+
+function isOutputDeltaEvent(event: Record<string, unknown>): boolean {
+	const type = typeof event.type === "string" ? event.type : "";
+	return (
+		type === "response.output_text.delta" ||
+		type === "response.output_text.done" ||
+		type === "response.refusal.delta" ||
+		type === "response.function_call_arguments.delta" ||
+		type === "response.function_call_arguments.done" ||
+		type === "response.custom_tool_call_input.delta" ||
+		type === "response.reasoning_summary_text.delta" ||
+		type === "response.reasoning_text.delta" ||
+		type === "response.content_part.added" ||
+		type === "response.output_item.added" ||
+		type === "response.output_item.done"
+	);
+}
 
 function validateRetryDelayMs(delayMs: number, options?: StreamOptions): number {
 	const maxRetryDelayMs = options?.maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS;
@@ -316,6 +328,11 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 			const bodyJson = JSON.stringify(body);
 			const httpTimeoutMs = normalizeTimeoutMs(options?.timeoutMs);
 			const websocketConnectTimeoutMs = normalizeTimeoutMs(options?.websocketConnectTimeoutMs);
+			const sseIdleTimeoutMs =
+				options?.sseIdleTimeoutMs === undefined
+					? DEFAULT_SSE_IDLE_TIMEOUT_MS
+					: normalizeTimeoutMs(options.sseIdleTimeoutMs);
+			const maxWsFrameBytes = options?.maxWsFrameBytes ?? DEFAULT_MAX_WS_FRAME_BYTES;
 			const transport = options?.transport || "auto";
 			let startEmitted = false;
 			const websocketDisabledForSession = transport !== "sse" && isWebSocketSseFallbackActive(cacheSessionId);
@@ -323,12 +340,28 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 				recordWebSocketSseFallback(cacheSessionId);
 			}
 
-			if (transport !== "sse" && !websocketDisabledForSession) {
+			// Preflight UTF-8 byte length before opening a WebSocket when no cached delta can shrink the frame.
+			const hasCachedContinuation = Boolean(
+				cacheSessionId && websocketSessionCache.get(cacheSessionId)?.get(accountId)?.continuation,
+			);
+			const initialWsFrameJson = JSON.stringify({ type: "response.create", ...body });
+			const initialWsPreflight =
+				transport !== "sse" && !websocketDisabledForSession && !hasCachedContinuation
+					? preflightWsPayload(initialWsFrameJson, maxWsFrameBytes)
+					: undefined;
+			const skipWebSocketDueToSize = initialWsPreflight?.kind === "fallback-sse";
+			if (skipWebSocketDueToSize) {
+				recordWebSocketSseFallback(cacheSessionId);
+			}
+
+			if (transport !== "sse" && !websocketDisabledForSession && !skipWebSocketDueToSize) {
 				let websocketStarted = false;
+				let websocketOutputEmitted = false;
 				let retriedWebSocketConnectionLimit = false;
 				let retriedMissingWebSocketContinuation = false;
 				while (true) {
 					websocketStarted = false;
+					websocketOutputEmitted = false;
 					try {
 						await processWebSocketStream(
 							resolveCodexWebSocketUrl(model.baseUrl),
@@ -344,8 +377,12 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 									stream.push({ type: "start", partial: output });
 								}
 							},
+							() => {
+								websocketOutputEmitted = true;
+							},
 							httpTimeoutMs,
 							websocketConnectTimeoutMs,
+							maxWsFrameBytes,
 							cacheSessionId,
 							accountId,
 							grammarToolInputProperties,
@@ -364,9 +401,17 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 						stream.end();
 						return;
 					} catch (error) {
+						if (error instanceof WebSocketPayloadTooLargeError) {
+							recordWebSocketSseFallback(cacheSessionId);
+							break;
+						}
 						const aborted = options?.signal?.aborted;
 						const connectionLimitBeforeStart = !websocketStarted && isWebSocketConnectionLimitReachedError(error);
 						const previousResponseNotFound = isPreviousResponseNotFoundError(error);
+						const close1009BeforeOutput =
+							isWebSocketMessageTooBigCloseError(error) &&
+							!websocketOutputEmitted &&
+							output.content.length === 0;
 						if (!aborted && previousResponseNotFound && !retriedMissingWebSocketContinuation) {
 							retriedMissingWebSocketContinuation = true;
 							continue;
@@ -378,18 +423,19 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 						if (aborted || (isCodexNonTransportError(error) && !connectionLimitBeforeStart)) {
 							throw error;
 						}
+						const canFallbackToSse = !websocketStarted || close1009BeforeOutput;
 						appendAssistantMessageDiagnostic(
 							output,
 							createAssistantMessageDiagnostic("provider_transport_failure", error, {
 								configuredTransport: transport,
-								...(websocketStarted ? {} : { fallbackTransport: "sse" }),
+								...(canFallbackToSse ? { fallbackTransport: "sse" } : {}),
 								eventsEmitted: websocketStarted,
-								phase: websocketStarted ? "after_message_stream_start" : "before_message_stream_start",
+								phase: canFallbackToSse ? "before_message_stream_start" : "after_message_stream_start",
 								requestBytes: new TextEncoder().encode(bodyJson).byteLength,
 							}),
 						);
 						recordWebSocketFailure(cacheSessionId, error);
-						if (websocketStarted) {
+						if (!canFallbackToSse) {
 							throw error;
 						}
 						recordWebSocketSseFallback(cacheSessionId);
@@ -410,6 +456,7 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 			// Fetch with retry logic for rate limits and transient errors
 			let response: Response | undefined;
 			let lastError: Error | undefined;
+			let retryDeadlineMonoMs: number | undefined;
 			const maxRetries = options?.maxRetries ?? DEFAULT_MAX_RETRIES;
 
 			for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -447,11 +494,20 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 
 					const errorText = await response.text();
 					if (attempt < maxRetries && isRetryableError(response.status, errorText)) {
-						const retryAfterDelayMs = getRetryAfterDelayMs(response.headers);
+						const nowMonoMs = performance.now();
+						const retryDeadline = computeMonotonicRetryDeadline(
+							response.headers,
+							nowMonoMs,
+							undefined,
+							retryDeadlineMonoMs,
+						);
+						if (retryDeadline !== undefined) {
+							retryDeadlineMonoMs = retryDeadline.monotonicMs;
+						}
 						const delayMs =
-							retryAfterDelayMs === undefined
+							retryDeadline === undefined
 								? BASE_DELAY_MS * 2 ** attempt
-								: validateRetryDelayMs(retryAfterDelayMs, options);
+								: validateRetryDelayMs(retryDeadline.delayMs, options);
 
 						await sleep(delayMs, options?.signal);
 						continue;
@@ -497,7 +553,7 @@ export const stream: StreamFunction<"openai-codex-responses", OpenAICodexRespons
 				startEmitted = true;
 				stream.push({ type: "start", partial: output });
 			}
-			await processStream(response, output, stream, model, grammarToolInputProperties, options);
+			await processStream(response, output, stream, model, grammarToolInputProperties, sseIdleTimeoutMs, options);
 
 			if (options?.signal?.aborted) {
 				throw new Error("Request was aborted");
@@ -711,10 +767,16 @@ async function processStream(
 	stream: AssistantMessageEventStream,
 	model: Model<"openai-codex-responses">,
 	grammarToolInputProperties: ReadonlyMap<string, string>,
+	sseIdleTimeoutMs: number | undefined,
 	options?: OpenAICodexResponsesOptions,
 ): Promise<void> {
 	await processResponsesStream(
-		mapCodexEvents(parseSSE(response, options?.signal), output, model, options?.onProviderStreamEvent),
+		mapCodexEvents(
+			parseSSE(response, options?.signal, sseIdleTimeoutMs),
+			output,
+			model,
+			options?.onProviderStreamEvent,
+		),
 		output,
 		stream,
 		model,
@@ -844,10 +906,18 @@ function normalizeCodexStatus(status: unknown): CodexResponseStatus | undefined 
 // SSE Parsing
 // ============================================================================
 
-async function* parseSSE(response: Response, signal?: AbortSignal): AsyncGenerator<Record<string, unknown>> {
+async function* parseSSE(
+	response: Response,
+	signal?: AbortSignal,
+	idleTimeoutMs?: number,
+): AsyncGenerator<Record<string, unknown>> {
 	if (!response.body) return;
 
-	const reader = response.body.getReader();
+	const guardedBody =
+		idleTimeoutMs !== undefined && idleTimeoutMs > 0
+			? guardSseStream(response.body, { idleTimeoutMs, signal })
+			: response.body;
+	const reader = guardedBody.getReader();
 	const decoder = new TextDecoder();
 	let buffer = "";
 	const onAbort = () => {
@@ -1529,12 +1599,16 @@ function buildCachedWebSocketRequestBody(entry: CachedWebSocketConnection, body:
 async function* startWebSocketOutputOnFirstEvent(
 	events: AsyncIterable<ResponseStreamEvent>,
 	onStart: () => void,
+	onOutputDelta: () => void,
 ): AsyncGenerator<ResponseStreamEvent> {
 	let started = false;
 	for await (const event of events) {
 		if (!started) {
 			started = true;
 			onStart();
+		}
+		if (isOutputDeltaEvent(event as unknown as Record<string, unknown>)) {
+			onOutputDelta();
 		}
 		yield event;
 	}
@@ -1548,8 +1622,10 @@ async function processWebSocketStream(
 	stream: AssistantMessageEventStream,
 	model: Model<"openai-codex-responses">,
 	onStart: () => void,
+	onOutputDelta: () => void,
 	idleTimeoutMs: number | undefined,
 	websocketConnectTimeoutMs: number | undefined,
+	maxWsFrameBytes: number,
 	cacheSessionId: string | undefined,
 	accountId: string,
 	grammarToolInputProperties: ReadonlyMap<string, string>,
@@ -1570,6 +1646,12 @@ async function processWebSocketStream(
 	// WebSocket continuation still works via connection-scoped previous_response_id state.
 	const fullBody = body;
 	const requestBody = useCachedContext && entry ? buildCachedWebSocketRequestBody(entry, fullBody) : fullBody;
+	const wsFrameJson = JSON.stringify({ type: "response.create", ...requestBody });
+	const preflight = preflightWsPayload(wsFrameJson, maxWsFrameBytes);
+	if (preflight.kind === "fallback-sse") {
+		release({ keep: keepConnection });
+		throw new WebSocketPayloadTooLargeError(maxWsFrameBytes);
+	}
 	const stats = cacheSessionId ? getOrCreateWebSocketDebugStats(cacheSessionId) : undefined;
 	if (stats) {
 		stats.requests++;
@@ -1589,7 +1671,7 @@ async function processWebSocketStream(
 		}
 	}
 	try {
-		socket.send(JSON.stringify({ type: "response.create", ...requestBody }));
+		socket.send(wsFrameJson);
 		await processResponsesStream(
 			startWebSocketOutputOnFirstEvent(
 				mapCodexEvents(
@@ -1599,6 +1681,7 @@ async function processWebSocketStream(
 					options?.onProviderStreamEvent,
 				),
 				onStart,
+				onOutputDelta,
 			),
 			output,
 			stream,
