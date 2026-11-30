@@ -99,7 +99,8 @@ Testes atualizados para o comportamento novo:
 - [x] `run-static.sh` (`BASE_SHA` = merge-base com `origin/main`): `skill-lint`, `ruff check`, `ruff format`, `mypy --strict`, `shellcheck`, `shfmt`, `markdownlint`, `structure`, `check-refs`, `core-scope`, `criterio2`, `residuo` e `bench oracles` em `ok`. O passo `pytest + coverage` falha só em `2` testes de `session-transport` que também falham em `origin/main` neste contêiner e que a PR não toca; com esses `2` desmarcados: `665 passed`, e **`diff-cover` `91%`** (`scripts/check-refs.py` `91.6%`, `scripts/test_check_refs.py` `100%`).
 - [x] `run-security.sh` num clone limpo do HEAD: `pins/permissions`, `actionlint`, `zizmor`, `gitleaks` (`clean`), `trufflehog history --only-verified` e `osv-scanner` em `ok`; o `semgrep` do script exige Docker, ausente aqui, e rodou à parte (exit `0`).
 - [x] `bench/run.py affects --base origin/main --head HEAD`: `functional`.
-- [ ] `./test.sh` completo no HEAD `417c994`: em andamento.
+- [x] `./test.sh` completo no head `ed2d1abe9` (merge com a `main` `acfac5cf6`): exit 0, nenhuma falha.
+- [x] CI local (`scripts/ci/local.sh`, worktree limpa, `BASE_SHA=acfac5cf6`): `ci-static`, `ci-security` e `instruction-budget` verdes.
 
 ### Revisão de código e de segurança sobre `0aac9bde5` (2026-11-30)
 
