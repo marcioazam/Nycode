@@ -553,28 +553,41 @@ describe("Track 2 — Achado 19 & 20: linear JSONL, RPC abort/stop, image data U
 
 		const sm = SessionManager.inMemory(root);
 		sm.appendMessage({ role: "user", content: [{ type: "text", text: "Hello context inspector!" }], timestamp: 1 });
+		// achado 01 (A-05): the breakdown is per category (system, project docs, skills, tools by origin, messages by kind)
 		const breakdown = estimateContextBreakdown(
 			{
 				getSystemPrompt: () => "You are nycode.\n\n<available_skills>\n  <skill>a</skill>\n</available_skills>",
 				sessionManager: sm,
 			},
-			[{ name: "read", description: "Read file", parameters: { type: "object" } as never }],
-			["read"],
+			{
+				getAllTools: () => [
+					{
+						name: "read",
+						description: "Read file",
+						parameters: { type: "object" } as never,
+						sourceInfo: { path: "<builtin:read>", source: "builtin", scope: "temporary", origin: "top-level" },
+						exposure: "direct",
+					},
+				],
+				getActiveTools: () => ["read"],
+				getSettings: () => ({}),
+			},
 		);
-		expect(breakdown.systemTokens).toBeGreaterThan(0);
-		expect(breakdown.skillsTokens).toBeGreaterThan(0);
-		expect(breakdown.toolsTokens).toBeGreaterThan(0);
-		expect(breakdown.messagesTokens).toBeGreaterThan(0);
+		const tokensOf = (id: string) => breakdown.find((c) => c.id === id)?.tokens ?? 0;
+		expect(tokensOf("system-base")).toBeGreaterThan(0);
+		expect(tokensOf("capabilities")).toBeGreaterThan(0);
+		expect(tokensOf("tools-builtin")).toBeGreaterThan(0);
+		expect(tokensOf("messages-user")).toBeGreaterThan(0);
 
 		const renderedBeforeTurn1 = formatContextUsage(undefined, 128_000, breakdown);
 		expect(renderedBeforeTurn1).toContain("System:");
-		expect(renderedBeforeTurn1).toContain("Tools:");
+		expect(renderedBeforeTurn1).toContain("Tools (built-in):");
 		expect(renderedBeforeTurn1).toContain("Skills:");
-		expect(renderedBeforeTurn1).toContain("Messages:");
+		expect(renderedBeforeTurn1).toContain("User messages:");
 
 		const sheet = parseInfo(renderedBeforeTurn1, "/home/u");
 		expect(sheet?.title).toBe("Contexto");
 		expect(sheet?.lines.some((line) => line.kind === "row" && line.left === "Sistema")).toBe(true);
-		expect(sheet?.lines.some((line) => line.kind === "row" && line.left === "Ferramentas")).toBe(true);
+		expect(sheet?.lines.some((line) => line.kind === "row" && line.left === "Ferramentas (embutidas)")).toBe(true);
 	});
 });

@@ -67,6 +67,13 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   de catálogo só liga na extensão carregada pelo nycode (`catalogCachePath`); a cifra de `mcp-auth.json` é opt-in por
   `NYCODE_MCP_AUTH_KEY` (32 bytes base64), sem keyring do SO (dependência nativa nova).
 
+- Achado 01: a decomposição em 4 categorias já existia; virou 11 categorias da especificação (contrato do teste
+  `zcode-track2` e do parser `folha` atualizados). Alternância `Window`/`Fit` por argumento (`/context fit`), não por
+  atalho: a saída é um `notify`, sem overlay para receber tecla. A captura de `/context injections` guarda só nomes e
+  tamanhos (nada de conteúdo, então nada a redigir) e só mede depois do primeiro `/context injections` (custo zero para
+  quem não usa); um handler posterior que troca o payload inteiro (em vez de mutá-lo) não é visto. Seções vêm da
+  projeção da sessão, então funcionam antes do primeiro turno sem turno sintético.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -75,7 +82,7 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
 | 1 | A-02 (06) subagente/gate | feito | `bypass-state` (época), `gate.ts` (TOCTOU, `child`), `decide.ts` (`CHILD_NON_WAIVABLE`), `nesting` (cache curto), `respawn/abort-recovery.ts`, `scratch/index.ts`; testes em `gate.test.ts`, `git-hardening`, `controller.test.ts`, `nesting/*` |
 | 1 | A-03 (04) memória | feito | `memory/{content-scanner,standing}.ts`, `index.ts` (scan no save, `standing` reservado, `/memory pin|unpin`, seção no prompt), guard `fs.memory-standing` (`rules/edit.ts`, `bash/protected-writes.ts`); testes `memory/scanner-standing`, `folha/info` |
 | 1 | A-04 (05) MCP | feito | `core/mcp-servers.ts` (`orderMcpSlots`) + `agent-session.ts` (`_applyToolLoadout`), `mcp/config.ts` (fail-closed), `mcp/log.ts` (`diskSafeText`), `mcp/tools.ts` (spill), `mcp/cache/index.ts`, `mcp/oauth/store-crypto.ts`; teste `harness/mcp/mcp-hardening` |
-| 1 | A-05 (01) /context | pendente | |
+| 1 | A-05 (01) /context | feito | `context-usage/{breakdown,usage-map,capture}.ts`, `index.ts` (`/context [window|fit|injections]`), `folha/info.ts`; testes `context-usage/context-view`, `zcode-track2` |
 | 1 | A-06 (02) /btw | pendente | |
 | 1 | A-07 (07) question/ponytail | pendente | |
 | 1 | A-08 (09) edit/SSE | pendente | |
