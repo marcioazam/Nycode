@@ -36,7 +36,7 @@
 - `NYCODE_SHELL_ENV_FILTER=1` (off by default) removes credential-looking variables (`*KEY*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*CREDENTIAL*`) from the environment of commands the model runs
 - `NYCODE_CONTEXT_BUDGET=1` (off by default) caps each AGENTS.md/CLAUDE.md at 32 KiB and the skills catalog at about 8,000 description characters (later skills keep name and location)
 - `NYCODE_STDIN_FRAMING=1` (off by default) sends the prompt first and the piped stdin after it inside `<stdin>`…`</stdin>`
-- Guard hardening (pi extensions audit, finding 03): more forms of lossy git commands, writes to git metadata and hooks, secrets laundered through shell variables or files, and inline interpreter code (`python -c`, `node -e`, heredocs) are judged by rule; every verdict carries rule ids, and `explainDecision` plus an append-only guard audit trail record why
+- Guard hardening (extensions audit, finding 03): more forms of lossy git commands, writes to git metadata and hooks, secrets laundered through shell variables or files, and inline interpreter code (`python -c`, `node -e`, heredocs) are judged by rule; every verdict carries rule ids, and `explainDecision` plus an append-only guard audit trail record why
 - Subagent safety (finding 06): children use short prompt-cache retention, the permission gate rechecks the permission mode after a confirmation (a bypass toggled meanwhile no longer approves the call), git rules a child cannot waive, abort recovery for interrupted children, and a per-child scratch `TMPDIR`
 - Memory (finding 04): saves are scanned for hidden characters, prompt injection and secrets before they reach disk; user-only standing instructions in `STANDING.md` managed with `/memory pin` and `/memory unpin`, which the memory tool and file tools cannot write
 - MCP (finding 05): tools keep a stable order by name, a project override that fails to parse disables the server instead of falling back to the global entry, MCP text written to disk is redacted, the tool catalog is cached per config hash (`mcp-cache.json`), and `NYCODE_MCP_AUTH_KEY` opts in to an AES-256-GCM encrypted `mcp-auth.json`
@@ -65,7 +65,7 @@
 - `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
 - MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects
 - The interactive startup version check asks GitHub at most once every 20 hours (cached in `version-check.json` in the agent dir)
-- Several files edited by one operation (the memory index and a note) take their mutation queues in path order, so two such operations cannot deadlock; read-only git probes (`/diff`, worktree status) run with `GIT_OPTIONAL_LOCKS=0` (pi extensions audit, finding 09)
+- Several files edited by one operation (the memory index and a note) take their mutation queues in path order, so two such operations cannot deadlock; read-only git probes (`/diff`, worktree status) run with `GIT_OPTIONAL_LOCKS=0` (extensions audit, finding 09)
 
 ### Fixed
 

@@ -232,15 +232,31 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   pela atribuição `prefix_mutation` do B-10. `session/load`, `listSessions` e `setSessionMode` continuam fora: as
   capacidades anunciam `loadSession: false`, e o cliente não os pede.
 
+## Mudanças de teste (doces-ou-travessuras)
+
+`doces.py --base 44ce2df6a` deu TRAVESSURA (36 altos, 8 revisões). Todos os altos em código de produção são falsos
+positivos do padrão "ramo com literal de teste devolvendo literal de teste": são retornos de uniões com `kind`
+(`{ kind: "ok" }`, `{ kind: "refused" }`, `{ kind: "error" }`) e checagens de forma em entrada de fio, que os
+testes também citam. Nenhum detecta o runner de teste nem trata uma entrada de teste como caso especial. Os de
+teste, com o contrato antigo e o novo:
+
+| Teste | Antes | Agora | Base |
+|---|---|---|---|
+| `ui/commands/btw` (7 testes "removidos") | `/btw` de uma pergunta, sem gravar na sessão, `Esc` cancela o loader | reescrito para o fluxo novo, com um teste para cada comportamento antigo: transcrição com papéis, ferramentas e truncamento (`keeps roles, tool names...`); pergunta no prompt (`sends the session as a transcript...`); uso sem modelo e sem auth (`warns on missing question, model or auth...`); prefixo quente (`reuses the warm session prefix...`); erro, resposta vazia e exceção (`shows a failure and an empty answer`, `shows a model error...`, `shows an exception from the stream...`, este acrescentado depois da checagem); `Esc` em dois estágios (`streams into the last exchange and stops it on the first Esc...`). Os `toMatch`/`toContain` cobrem textos que agora têm streaming e seguimentos | achado 02: thread persistida no ramo, streaming, seguimentos e `Esc` em dois estágios |
+| `tool-guards` "registers nothing when every flag is off" | nenhum hook com as flags desligadas | os três hooks inertes das guardas de conteúdo | achado 19: a flag só é legível no `session_start`, então os hooks existem e não fazem nada desligados |
+| `folha/info` | linhas sem `STANDING.md` | linha `STANDING.md` antes de `CLAUDE.md` | achado 04: instruções fixas do usuário |
+| `mcp-security-and-catalog`, `suite/agent-session-mcp` | ordem de descoberta das ferramentas MCP | ordem por nome | achado 05: ordem estável preserva o cache de prompt |
+| `zcode-track2-security-io` | rótulos antigos do `/context` | categorias novas (`Tools (built-in):`, `User messages:`, `Ferramentas (embutidas)`) | achado 01: `/context` por categoria |
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
 |---|---|---|---|
 | 1 | A-01 (03) guard | feito | `guard/bash/{git-writes,inline-code}.ts`, `guard/audit.ts`, `explainDecision`; testes `hardening/git-hardening`, `hardening/interpreters-secrets-audit`, `gate.test.ts` (auditoria) |
 | 1 | A-02 (06) subagente/gate | feito | `bypass-state` (época), `gate.ts` (TOCTOU, `child`), `decide.ts` (`CHILD_NON_WAIVABLE`), `nesting` (cache curto), `respawn/abort-recovery.ts`, `scratch/index.ts`; testes em `gate.test.ts`, `git-hardening`, `controller.test.ts`, `nesting/*` |
-| 1 | A-03 (04) memória | feito | `memory/{content-scanner,standing}.ts`, `index.ts` (scan no save, `standing` reservado, `/memory pin|unpin`, seção no prompt), guard `fs.memory-standing` (`rules/edit.ts`, `bash/protected-writes.ts`); testes `memory/scanner-standing`, `folha/info` |
+| 1 | A-03 (04) memória | feito | `memory/{content-scanner,standing}.ts`, `index.ts` (scan no save, `standing` reservado, `/memory pin\|unpin`, seção no prompt), guard `fs.memory-standing` (`rules/edit.ts`, `bash/protected-writes.ts`); testes `memory/scanner-standing`, `folha/info` |
 | 1 | A-04 (05) MCP | feito | `core/mcp-servers.ts` (`orderMcpSlots`) + `agent-session.ts` (`_applyToolLoadout`), `mcp/config.ts` (fail-closed), `mcp/log.ts` (`diskSafeText`), `mcp/tools.ts` (spill), `mcp/cache/index.ts`, `mcp/oauth/store-crypto.ts`; teste `harness/mcp/mcp-hardening` |
-| 1 | A-05 (01) /context | feito | `context-usage/{breakdown,usage-map,capture}.ts`, `index.ts` (`/context [window|fit|injections]`), `folha/info.ts`; testes `context-usage/context-view`, `zcode-track2` |
+| 1 | A-05 (01) /context | feito | `context-usage/{breakdown,usage-map,capture}.ts`, `index.ts` (`/context [window\|fit\|injections]`), `folha/info.ts`; testes `context-usage/context-view`, `zcode-track2` |
 | 1 | A-06 (02) /btw | feito | `ui/btw/{index,session,overlay}.ts` (antes `ui/btw.ts`), atalhos `app.btw.*`, catálogo da paleta, matriz de compatibilidade; testes `ui/commands/btw`, `ui/index` |
 | 1 | A-07 (07) question/ponytail | feito | `question/{normalize,types,view,overlay,ask,remote,index}.ts`, `_shared/ui/question-nav.ts`, `ponytail/index.ts`; testes `question/question-hardening`, `ponytail/index` |
 | 1 | A-08 (09) edit/SSE | feito | `file-mutation-queue.ts` (`withOrderedFileMutationQueues`, usado pela memória), `utils/git.ts` (`readOnlyGitEnv`) em `/diff` e no `status` do worktree, `withEnvStreamIdleTimeout` em todos os 10 adaptadores de stream; testes `file-mutation-queue`, `internal-git-hardening`, `ui/commands/diff`, `ai/stream-idle-wiring` |

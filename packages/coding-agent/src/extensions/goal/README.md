@@ -41,7 +41,7 @@ on agent_end next to the hooks extension's Stop path:
 - Headless (`nycode -p "/goal ..."`), the command holds the process open until the goal
   resolves or pauses, and warnings also go to stderr since there is no notify surface.
 
-Docs: https://code.claude.com/docs/en/goal.md
+Docs: <https://code.claude.com/docs/en/goal.md>
 
 ## Audit additions (achado 14)
 

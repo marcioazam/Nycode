@@ -22,6 +22,8 @@ import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import {
 	type ApprovedPlanSnapshot,
+	CANCEL_RULE,
+	DONE_RULE,
 	DriftWatch,
 	executionFraming,
 	FramingLatch,
@@ -39,8 +41,6 @@ import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
 import { hudTheme } from "../subagent/fleet-ui/style/palette.ts";
 import { openPlanFile, planMarkdown } from "./manage.ts";
 import {
-	CANCEL_RULE,
-	DONE_RULE,
 	findLast,
 	findLastExecuteIndex,
 	getTextContent,

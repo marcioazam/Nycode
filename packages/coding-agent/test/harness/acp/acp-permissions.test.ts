@@ -1,4 +1,4 @@
-// Audit finding 20 (pi extensions): in ACP mode a confirmation goes to the client as session/request_permission on the
+// Extensions audit, finding 20 (B-11): in ACP mode a confirmation goes to the client as session/request_permission on the
 // running tool call and only an explicit allow passes; an edit reports diff content; credential errors are
 // auth_required. In process, faux provider, stdio replaced by a stream.
 import { readFileSync, writeFileSync } from "node:fs";

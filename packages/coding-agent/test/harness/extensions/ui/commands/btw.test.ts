@@ -190,7 +190,9 @@ describe("BtwOverlay", () => {
 
 describe("/btw commands", () => {
 	type Handler = (args: string, ctx: unknown) => Promise<void>;
-	function setup(options: { deltas?: string[]; stopReason?: string; idle?: boolean; summary?: string } = {}) {
+	function setup(
+		options: { deltas?: string[]; stopReason?: string; idle?: boolean; summary?: string; throws?: boolean } = {},
+	) {
 		const commands = new Map<string, Handler>();
 		const hooks = new Map<string, (event: unknown, ctx: unknown) => void>();
 		const appended: Array<[string, unknown]> = [];
@@ -215,6 +217,7 @@ describe("/btw commands", () => {
 				hasConfiguredAuth: () => true,
 				stream: (_m: unknown, context: unknown) => {
 					requests.push(context);
+					if (options.throws) throw new Error("explodiu");
 					return {
 						async *[Symbol.asyncIterator]() {
 							for (const delta of deltas) yield { type: "text_delta", delta };
@@ -298,6 +301,14 @@ describe("/btw commands", () => {
 		expect(s.closed()).toBe(true);
 		expect(s.view()?.render(80).join("\n")).toContain("/btw:tangent · m");
 		expect(JSON.stringify((s.requests.at(-1) as { messages: unknown }).messages)).not.toContain("contexto");
+	});
+
+	// The old suite's "exceção vira aviso" case: a stream that throws is shown as a failure and never recorded.
+	it("shows an exception from the stream and does not record it", async () => {
+		const s = setup({ throws: true });
+		await s.commands.get("btw")?.("q", s.ctx);
+		expect(s.view()?.render(80).join("\n")).toContain("/btw falhou: explodiu");
+		expect(s.appended).toEqual([]);
 	});
 
 	it("shows a model error and does not record it", async () => {

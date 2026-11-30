@@ -15,7 +15,7 @@
 - 401 recovery `Reload -> Refresh` (`recoverProviderAuthOnUnauthorized`, `isTerminalOAuthRefreshError`) and per-identity model catalog caching (`computeModelsStoreIdentityHash`)
 - Formal provider retry policy (`classifyProviderError`, `retryProviderRequest`) with an optional wall-clock window for long runs
 - Orphaned/duplicate `toolResult` removal in `transformMessages`, so a strict tool call/output pairing never produces HTTP 400
-- Every streaming adapter honors the stream idle timeout from the environment (`withEnvStreamIdleTimeout`), so a provider stream that goes silent ends with an error instead of hanging (pi extensions audit, finding 09)
+- Every streaming adapter honors the stream idle timeout from the environment (`withEnvStreamIdleTimeout`), so a provider stream that goes silent ends with an error instead of hanging (extensions audit, finding 09)
 
 ### Changed
 

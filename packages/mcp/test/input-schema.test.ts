@@ -181,7 +181,7 @@ describe("compactMcpInputSchema", () => {
 	});
 });
 
-// Audit finding 20 (pi extensions): root combinators merged for providers that reject them (experimental.mcpFlattenRoot).
+// Extensions audit, finding 20 (B-11): root combinators merged for providers that reject them (experimental.mcpFlattenRoot).
 describe("flattenRootCombinators", () => {
 	it("merges oneOf branches, keeps what every branch requires and names the alternatives", () => {
 		const schema = {
