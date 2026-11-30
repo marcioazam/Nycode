@@ -331,4 +331,65 @@ describe("agent-loop bounded parallel spans and batch error recovery", () => {
 		expect(toolResults.map((r) => r.toolCallId)).toEqual(["c1", "c2"]);
 		expect(toolResults[1]?.isError).toBe(true);
 	});
+
+	it("leaves no parallel tool running after a mid-span error is recovered", async () => {
+		const schema = obj({ ms: str() });
+		let slowFinished = false;
+		const waitTool: AgentTool<typeof schema, { ms: string }> = {
+			name: "wait",
+			label: "Wait",
+			description: "Waits",
+			parameters: schema,
+			async execute(_id, params) {
+				await new Promise((resolve) => setTimeout(resolve, Number(params.ms)));
+				if (params.ms !== "0") slowFinished = true;
+				return { content: [{ type: "text", text: params.ms }], details: { ms: params.ms } };
+			},
+		};
+		let turn = 0;
+		let threw = false;
+		await runAgentLoop(
+			[{ role: "user", content: "race", timestamp: Date.now() }],
+			{ messages: [], tools: [waitTool] },
+			{ model: createTestModel(), convertToLlm: identityConverter },
+			async (ev) => {
+				if (ev.type === "tool_execution_end" && ev.toolCallId === "fast" && !threw) {
+					threw = true;
+					throw new Error("listener crash");
+				}
+			},
+			undefined,
+			() => {
+				const s = createAssistantMessageEventStream();
+				const content =
+					turn === 0
+						? [
+								{ type: "toolCall" as const, id: "fast", name: "wait", arguments: { ms: "0" } },
+								{ type: "toolCall" as const, id: "slow", name: "wait", arguments: { ms: "80" } },
+							]
+						: [{ type: "text" as const, text: "done" }];
+				const stopReason = turn === 0 ? ("toolUse" as const) : ("stop" as const);
+				turn += 1;
+				queueMicrotask(() =>
+					s.push({
+						type: "done",
+						reason: stopReason,
+						message: {
+							role: "assistant",
+							content,
+							api: "openai-completions",
+							provider: "openai",
+							model: "mock",
+							usage: emptyUsage(),
+							stopReason,
+							timestamp: Date.now(),
+						},
+					}),
+				);
+				return s;
+			},
+		);
+		expect(threw).toBe(true);
+		expect(slowFinished).toBe(true);
+	});
 });

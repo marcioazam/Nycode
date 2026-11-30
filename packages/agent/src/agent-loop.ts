@@ -701,18 +701,26 @@ async function runWithConcurrencyLimit<T>(entries: readonly (T | (() => Promise<
 	const results = new Array<T>(entries.length);
 	let nextIndex = 0;
 	const workerCount = Math.min(Math.max(1, limit), entries.length);
+	// After the first failure no new entry starts, and the error is rethrown only once the in-flight ones settle:
+	// the caller recovers the batch and moves on, so no tool may still be running behind it.
+	let failure: { error: unknown } | undefined;
 
 	const worker = async (): Promise<void> => {
-		while (true) {
+		while (!failure) {
 			const current = nextIndex;
 			if (current >= entries.length) return;
 			nextIndex += 1;
 			const entry = entries[current]!;
-			results[current] = typeof entry === "function" ? await (entry as () => Promise<T>)() : entry;
+			try {
+				results[current] = typeof entry === "function" ? await (entry as () => Promise<T>)() : entry;
+			} catch (error) {
+				failure ??= { error };
+			}
 		}
 	};
 
 	await Promise.all(Array.from({ length: workerCount }, () => worker()));
+	if (failure) throw failure.error;
 	return results;
 }
 
