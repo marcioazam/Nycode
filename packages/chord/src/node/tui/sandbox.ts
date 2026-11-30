@@ -256,8 +256,15 @@ const apply = Reflect.apply;
 const uncurry = Function.prototype.call.bind(Function.prototype.bind, Function.prototype.call);
 const parse = JSON.parse;
 const stringify = JSON.stringify;
+const create = Object.create;
 const freeze = Object.freeze;
 const define = Object.defineProperty;
+const toString = String;
+const ErrorCtor = Error;
+const RangeErrorCtor = RangeError;
+const TypeErrorCtor = TypeError;
+const Bytes = Uint8Array;
+const max = Math.max;
 const BufferFrom = Buffer.from;
 const BufferAlloc = Buffer.allocUnsafe;
 const BufferConcat = Buffer.concat;
@@ -266,8 +273,8 @@ const writeUInt32BE = uncurry(Buffer.prototype.writeUInt32BE);
 const bufferText = uncurry(Buffer.prototype.toString);
 const subarray = uncurry(Buffer.prototype.subarray);
 const copyBytes = uncurry(Buffer.prototype.copy);
-const isUint8Array = (value) => value instanceof Uint8Array;
 const builtin0 = (id) => apply(getBuiltin, real, [id]);
+const isUint8Array = builtin0("node:util/types").isUint8Array;
 const Script = builtin0("node:vm").Script;
 const runInThisContext = uncurry(Script.prototype.runInThisContext);
 const nextTick = real.nextTick;
@@ -281,7 +288,7 @@ const writeOutput = uncurry(output.write);
 const onInput = uncurry(input.on);
 const MAX_FRAME = ${MAX_PIPE_FRAME};
 const deny = () => {
-	throw new Error("unavailable in the terminal's sandbox");
+	throw new ErrorCtor("unavailable in the terminal's sandbox");
 };
 
 // The file system's functions closed: the permission model guards paths, not the pipes' descriptors.
@@ -312,12 +319,12 @@ for (let prototype = Object.getPrototypeOf(real); prototype !== null; prototype 
 }
 
 // The allowed builtins, by name with or without "node:"; looked up in an object of no prototype.
-const allowed = Object.create(null);
+const allowed = create(null);
 for (const name of ${JSON.stringify(SANDBOX_BUILTINS)}) allowed[name] = true;
 const builtin = (id) => {
-	if (typeof id !== "string") throw new Error("unavailable in the terminal's sandbox");
+	if (typeof id !== "string") throw new ErrorCtor("unavailable in the terminal's sandbox");
 	const name = id.length > 5 && id[0] === "n" && id[1] === "o" && id[2] === "d" && id[3] === "e" && id[4] === ":" ? id.slice(5) : id;
-	if (typeof name !== "string" || allowed[name] !== true) throw new Error(id + ": unavailable in the terminal's sandbox");
+	if (typeof name !== "string" || allowed[name] !== true) throw new ErrorCtor(id + ": unavailable in the terminal's sandbox");
 	return builtin0("node:" + name);
 };
 
@@ -327,13 +334,13 @@ const send = (message) => {
 	let header;
 	let body;
 	if (kind === "write") {
-		const data = String(message.data);
+		const data = toString(message.data);
 		// Refused before it is copied: a huge string costs no buffer of its size.
-		if (data.length > MAX_FRAME) throw new RangeError("the terminal's bridge takes frames of at most 17 MiB");
+		if (data.length > MAX_FRAME) throw new RangeErrorCtor("the terminal's bridge takes frames of at most 17 MiB");
 		header = { kind };
 		body = BufferFrom(data);
 	} else if (kind === "socket_send") {
-		if (!isUint8Array(message.bytes)) throw new TypeError("socket_send: bytes expected");
+		if (!isUint8Array(message.bytes)) throw new TypeErrorCtor("socket_send: bytes expected");
 		header = { kind, socket: message.socket };
 		body = message.bytes;
 	} else {
@@ -341,7 +348,7 @@ const send = (message) => {
 	}
 	const json = BufferFrom(stringify(header));
 	const length = 4 + json.length + (body === undefined ? 0 : body.length);
-	if (length > MAX_FRAME) throw new RangeError("the terminal's bridge takes frames of at most 17 MiB");
+	if (length > MAX_FRAME) throw new RangeErrorCtor("the terminal's bridge takes frames of at most 17 MiB");
 	const prefix = BufferAlloc(8);
 	writeUInt32BE(prefix, length, 0);
 	writeUInt32BE(prefix, json.length, 4);
@@ -349,7 +356,7 @@ const send = (message) => {
 };
 
 // The substitute process.
-const stdout = freeze({ isTTY: false, write: (data) => (send({ kind: "write", data: String(data) }), true) });
+const stdout = freeze({ isTTY: false, write: (data) => (send({ kind: "write", data: toString(data) }), true) });
 const listening = (name) => [name, function () { return fake; }];
 const fake = freeze({
 	arch: real.arch,
@@ -383,9 +390,9 @@ for (const name of ["BroadcastChannel", "localStorage", "sessionStorage"]) delet
 
 // Downloaded code runs only through here, with options of no prototype (nothing read from Object.prototype).
 const evaluate = (text, filename) => {
-	const options = Object.create(null);
-	options.filename = String(filename);
-	return runInThisContext(new Script(String(text), options));
+	const options = create(null);
+	options.filename = toString(filename);
+	return runInThisContext(new Script(toString(text), options));
 };
 
 // Frames in: the first is the start (the bridge's start and the base bundle), the rest the launcher's messages.
@@ -405,13 +412,13 @@ const received = (payload) => {
 		return;
 	}
 	if (header.kind === "input") header.data = bufferText(body, "utf8");
-	else if (header.kind === "socket_message" || header.kind === "attached") header.bytes = new Uint8Array(body);
+	else if (header.kind === "socket_message" || header.kind === "attached") header.bytes = new Bytes(body);
 	if (listener !== undefined) listener(header);
 };
 onInput(input, "data", (chunk) => {
 	if (end + chunk.length > pending.length) {
 		const unread = end - start;
-		const target = unread + chunk.length <= pending.length ? pending : BufferAlloc(Math.max(unread + chunk.length, pending.length * 2));
+		const target = unread + chunk.length <= pending.length ? pending : BufferAlloc(max(unread + chunk.length, pending.length * 2));
 		copyBytes(pending, target, 0, start, end);
 		pending = target;
 		start = 0;
@@ -445,7 +452,7 @@ const run = (start, source) => {
 		const base = { exports: {} };
 		evaluate("(function (require, module, exports) {" + source + "\\n})", "chord-base.js")(builtin, base, base.exports);
 	} catch (error) {
-		send({ kind: "failed", message: String(error && error.message) });
+		send({ kind: "failed", message: toString(error && error.message) });
 	}
 };
 `;

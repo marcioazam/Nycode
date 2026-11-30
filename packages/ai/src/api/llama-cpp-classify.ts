@@ -88,6 +88,15 @@ function timeoutError(timeoutMs: number): HttpError {
 	return error;
 }
 
+function networkError(cause: unknown): HttpError {
+	const error = new Error(cause instanceof Error ? cause.message : String(cause), { cause }) as HttpError;
+	error.name = cause instanceof Error ? cause.name : "NetworkError";
+	error.status = undefined;
+	error.headers = undefined;
+	error.body = "";
+	return error;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -250,13 +259,20 @@ async function post(request: RequestContext, path: string, body: unknown, observ
 				options?.signal && timeoutSignal
 					? AbortSignal.any([options.signal, timeoutSignal])
 					: (options?.signal ?? timeoutSignal);
+			let next: Response;
 			try {
-				const next = await requestFetch(`${root}${path}`, {
+				next = await requestFetch(`${root}${path}`, {
 					method: "POST",
 					headers,
 					body: JSON.stringify(payload),
 					signal,
 				});
+			} catch (error) {
+				if (timeoutSignal?.aborted && !options?.signal?.aborted) throw timeoutError(options!.timeoutMs!);
+				if (options?.signal?.aborted) throw error;
+				throw networkError(error);
+			}
+			try {
 				if (!next.ok) throw httpError(next, await next.text());
 				return { response: next, json: (await next.json()) as unknown };
 			} catch (error) {

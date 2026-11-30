@@ -239,20 +239,139 @@ for a in claude-vanilla pi-vanilla; do
 done
 check "overlay: models.json do stage não entra no hash" bash -c "! grep -qx 'models.json' '$A/overlay-nycode.list'"
 
-# Parallel runs share one stage: concurrent merges never expose a half-written models.json to readers.
+# Parallel runs share one stage: verify atomicity deterministically via a mid-write barrier (T09R0-5).
+mkdir -p "$T/race_hook"
+cat >"$T/race_hook/sitecustomize.py" <<'PY'
+import builtins
+import os
+import pathlib
+import time
+
+hook_dir = os.environ.get("BENCH_ATOMIC_HOOK_DIR")
+if hook_dir:
+    hd = pathlib.Path(hook_dir)
+    real_open = builtins.open
+    real_replace = os.replace
+
+    class _PausedWriter:
+        def __init__(self, f):
+            self._f = f
+            self._paused = False
+
+        def write(self, s):
+            n = self._f.write(s)
+            self._f.flush()
+            if not self._paused:
+                self._paused = True
+                (hd / "mid_write").write_text("1")
+                deadline = time.monotonic() + 10.0
+                while not (hd / "release").exists():
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("barrier release timed out")
+                    time.sleep(0.01)
+            return n
+
+        def __getattr__(self, name):
+            return getattr(self._f, name)
+
+        def __enter__(self):
+            self._f.__enter__()
+            return self
+
+        def __exit__(self, *args):
+            return self._f.__exit__(*args)
+
+    def _hook_open(file, mode="r", *args, **kwargs):
+        f = real_open(file, mode, *args, **kwargs)
+        if "w" in mode and not str(file).startswith(hook_dir):
+            return _PausedWriter(f)
+        return f
+
+    def _hook_replace(src, dst, *args, **kwargs):
+        (hd / "replaced").write_text(f"{src}\n{dst}\n")
+        return real_replace(src, dst, *args, **kwargs)
+
+    builtins.open = _hook_open
+    os.replace = _hook_replace
+PY
 # shellcheck disable=SC2329 # invoked through check
-race() {
-  local m=$T/race/models.json i
-  mkdir -p "$T/race" && printf '{"providers":{"anthropic":{"baseUrl":"keep"}}}' >"$m"
-  for i in $(seq 1 30); do
-    (PATH=$T/rb:$PATH BENCH_ANTHROPIC_WORKSPACE_ID=ws$((i % 2)) bash -c ". '$A/oauth-token.sh'; bench_pi_workspace_header '$m'") &
-    ("$RPY" -c "import json,sys
-for _ in range(300): json.load(open(sys.argv[1]))" "$m" || touch "$T/race/bad") &
+check_atomic_writer() {
+  local mode=$1 dir=$T/race-$1 m=$T/race-$1/models.json hd=$T/race-$1/hook wpid mid_ok=0 tries=0
+  rm -rf "$dir" && mkdir -p "$hd"
+  printf '{"providers":{"anthropic":{"baseUrl":"keep"}}}' >"$m"
+  if [ "$mode" = prod ]; then
+    PYTHONPATH="$T/race_hook" BENCH_ATOMIC_HOOK_DIR="$hd" PATH="$T/rb:$PATH" BENCH_ANTHROPIC_WORKSPACE_ID=ws1 \
+      bash -c ". '$A/oauth-token.sh'; bench_pi_workspace_header '$m'" &
+  else
+    PYTHONPATH="$T/race_hook" BENCH_ATOMIC_HOOK_DIR="$hd" "$RPY" -c "
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+d['providers']['anthropic']['headers'] = {'anthropic-workspace-id': 'ws1'}
+with open(p, 'w') as f:
+    json.dump(d, f, indent=2)
+" "$m" &
+  fi
+  wpid=$!
+  while [ ! -e "$hd/mid_write" ] && [ "$tries" -lt 200 ]; do
+    sleep 0.01
+    tries=$((tries + 1))
   done
-  wait
-  [ ! -e "$T/race/bad" ] && "$RPY" -c "import json,sys; json.load(open(sys.argv[1]))['providers']['anthropic']['baseUrl']" "$m"
+  if [ ! -e "$hd/mid_write" ]; then
+    : >"$hd/release"
+    wait "$wpid" 2>/dev/null || true
+    return 1
+  fi
+  # Read the destination while the writer is paused right after its first flushed chunk.
+  "$RPY" -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['providers']['anthropic']['baseUrl']=='keep'" "$m" 2>/dev/null || mid_ok=1
+  : >"$hd/release"
+  wait "$wpid" || return 1
+  [ "$mid_ok" -eq 0 ] || return 1
+  [ -f "$hd/replaced" ] || return 1
+  "$RPY" -c "
+import json, pathlib, sys
+m = pathlib.Path(sys.argv[1])
+src, dst = pathlib.Path(sys.argv[2]).read_text().splitlines()
+assert src != dst and dst == str(m)
+d = json.loads(m.read_text())
+assert d['providers']['anthropic']['baseUrl'] == 'keep'
+assert d['providers']['anthropic']['headers']['anthropic-workspace-id'] == 'ws1'
+assert not list(m.parent.glob('*.tmp'))
+" "$m" "$hd/replaced"
 }
-check "api/nycode: merges paralelos do cabeçalho não corrompem o models.json" race
+# shellcheck disable=SC2329 # invoked through check
+check_inplace_fails() { ! check_atomic_writer inplace; }
+check "api/nycode: escrita in-place falha na barreira mid-write" check_inplace_fails
+check "api/nycode: merge do cabeçalho é atômico sob leitura na barreira mid-write" check_atomic_writer prod
+
+# --- s09-005: bench-nightly.sh and vanilla-retest.sh accept BENCH_API_KEY_FILE without BENCH_CC_CREDENTIALS
+check "bench-nightly sem credenciais falha" bash -c "! env -u BENCH_CC_CREDENTIALS -u BENCH_API_KEY_FILE bash '$here/bench-nightly.sh' >/dev/null 2>&1"
+reset
+BENCH_STATE="$T/state-nightly" BENCH_API_KEY_FILE=/dev/null bash -c "unset BENCH_CC_CREDENTIALS; bash '$here/bench-nightly.sh'" >/dev/null 2>&1
+check "bench-nightly: modo API dispensa BENCH_CC_CREDENTIALS" grep -q ':: bench/run.py run --arm nycode --tier full ' "$T/calls"
+
+check "vanilla-retest sem credenciais falha" bash -c "! env -u BENCH_CC_CREDENTIALS -u BENCH_API_KEY_FILE bash '$here/vanilla-retest.sh' --budget-usd 10 >/dev/null 2>&1"
+reset
+BENCH_STATE="$T/state-vanilla-api" BENCH_API_KEY_FILE=/dev/null bash -c "unset BENCH_CC_CREDENTIALS; bash '$here/vanilla-retest.sh' --budget-usd 10" >/dev/null 2>&1
+check "vanilla-retest: modo API dispensa BENCH_CC_CREDENTIALS" test "$(grep -c -- '--tier vanilla ' "$T/calls")" = 2
+
+# --- S09R1-010: micro.sh safely quotes binary path with spaces and model with shell metacharacters
+mkdir -p "$T/micro space"
+cat >"$T/micro space/arm bin" <<'SH'
+#!/usr/bin/env bash
+if [ "${1:-}" = "--version" ]; then
+  echo "1.0.0"
+  exit 0
+fi
+printf '%s\n' "$*" >"${MICRO_ARGS_LOG:?}"
+echo "ok"
+SH
+chmod +x "$T/micro space/arm bin"
+micro_model="m;touch $T/micro-injected"
+micro_out=$(MICRO_ARGS_LOG="$T/micro-args.log" bash "$here/micro.sh" "$T/micro space/arm bin" --paid "$micro_model" 2>/dev/null || true)
+check "micro: caminho com espaço e --paid produzem JSON" bash -c "jq -e '.startup.mean_s != null and .headless.mean_s != null' <<<'$micro_out' >/dev/null 2>&1"
+check "micro: metacaractere em --paid não executa shell" test ! -e "$T/micro-injected"
+check "micro: --paid chega intacto ao binário" grep -qx -- "-p --model $micro_model reply with ok" "$T/micro-args.log" 2>/dev/null
 
 echo "falhas: $fails"
 exit $((fails > 0))

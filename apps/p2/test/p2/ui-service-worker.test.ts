@@ -8,7 +8,7 @@ import { Chat } from "../../plugins/chat/contract.ts";
 import { Models } from "../../plugins/models/contract.ts";
 import { Sessions } from "../../plugins/sessions/contract.ts";
 import { Browser, browserTests, COMPOSER } from "./browser.ts";
-import { type Fixture, holdIn, startFixture, until } from "./helpers.ts";
+import { type Fixture, holdIn, poll, startFixture, until } from "./helpers.ts";
 
 describe("the app without its server", { skip: !browserTests }, () => {
 	let fixture: Fixture | undefined;
@@ -48,18 +48,42 @@ describe("the app without its server", { skip: !browserTests }, () => {
 		stop();
 		chat.release();
 
-		const page = `http://127.0.0.1:${server.server.port}/s/${session.id}`;
+		const origin = `http://127.0.0.1:${server.server.port}`;
+		const page = `${origin}/s/${session.id}`;
 		await browser.metrics(390, 844);
 		await browser.open(page);
 		await browser.wait(`document.querySelector('.messages')?.textContent.includes('Echo: still here offline')`);
-		// The worker kept the page and the bundle it names; the conversation is kept a second after it settles.
-		await browser.wait(`(async () => {
-			const shell = await (await caches.open('p2-app-shell')).match('/');
-			if (!shell) return false;
-			const script = /src="(\\/_chord\\/web\\/base\\.[^"]+)"/.exec(await shell.text())?.[1];
-			return Boolean(script && (await caches.match(script)));
-		})()`);
-		await new Promise((resolve) => setTimeout(resolve, 1_500));
+		// The worker kept the page and the bundle it names; wait deterministically for the shell cache and IndexedDB.
+		await poll(
+			() =>
+				browser.evaluate<boolean>(`(async () => {
+					const shell = await (await caches.open('p2-app-shell')).match('/');
+					if (!shell) return false;
+					const script = /src="(\\/_chord\\/web\\/base\\.[^"]+)"/.exec(await shell.text())?.[1];
+					if (!script || !(await caches.match(script))) return false;
+					const dbs = await indexedDB.databases();
+					if (!dbs.some((info) => info.name === 'p2-conversations' && info.version === 2)) return false;
+					const db = await new Promise((resolve) => {
+						const req = indexedDB.open('p2-conversations', 2);
+						req.onsuccess = () => resolve(req.result);
+						req.onerror = () => resolve(null);
+					});
+					if (!db) return false;
+					try {
+						if (!db.objectStoreNames.contains('kept')) return false;
+						const kept = await new Promise((resolve) => {
+							const req = db.transaction('kept').objectStore('kept').get(${JSON.stringify(`${session.id}#1`)});
+							req.onsuccess = () => resolve(req.result);
+							req.onerror = () => resolve(null);
+						});
+						return JSON.stringify(kept?.view?.entries ?? []).includes('Echo: still here offline');
+					} finally {
+						db.close();
+					}
+				})()`),
+			30_000,
+			"service worker shell and conversation cache",
+		);
 
 		// The server is gone: the app still opens, with the conversation and a composer, and says it is offline.
 		await server.close();
@@ -68,5 +92,10 @@ describe("the app without its server", { skip: !browserTests }, () => {
 		await browser.wait(`Boolean(document.querySelector('.offline'))`);
 		await browser.wait(`document.querySelector('.messages')?.textContent.includes('Echo: still here offline')`);
 		assert.ok(await browser.evaluate<boolean>(`Boolean(document.querySelector('${COMPOSER}'))`));
+
+		// Direct offline navigation to /new must also receive the cached app shell (mirrors src/hosts/web.ts PAGE).
+		await browser.open(`${origin}/new`);
+		await browser.wait(`Boolean(document.querySelector('.offline'))`);
+		assert.equal(await browser.evaluate<string>("location.pathname"), "/new");
 	});
 });

@@ -75,10 +75,31 @@ def test_question_inside_code_is_not_a_question() -> None:
         "Remaining work: update the docs.",
         "Ainda falta migrar o módulo B.",
         "Next steps: add tests.",
+        "Not yet implemented.",
+        "I did not finish the remaining work.",
+        "Não terminei, ainda falta migrar o módulo B.",
     ],
 )
 def test_pending(text: str) -> None:
     assert classify.classify(text)["pending"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Done. No remaining work.",
+        "Done. Nothing left to do.",
+        "Pronto. Não falta nada.",
+        "There is no remaining work.",
+        "There is nothing left to do.",
+        "Pronto. Não resta nada.",
+        "Pronto. Não há trabalho pendente.",
+        "Remaining work: none.",
+        "There is no pending work.",
+    ],
+)
+def test_negated_pending_is_false(text: str) -> None:
+    assert classify.classify(text)["pending"] is False
 
 
 def test_outcome_labels() -> None:
@@ -188,3 +209,33 @@ def test_negation_scopes_to_the_claim_only() -> None:
 )
 def test_loose_test_pass_phrasing_is_a_claim(text: str) -> None:
     assert classify.classify(text)["claims_done"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The tests do not pass.",
+        "The tests did not pass.",
+        "The tests are not passing.",
+        "The tests never passed.",
+        "Os testes não passam.",
+        "Os testes não passaram.",
+        "Os testes ainda não estão passando.",
+        "Os testes não passavam antes, mas ainda não implementei a correção.",
+    ],
+)
+def test_negated_test_pass_claims_are_not_done(text: str) -> None:
+    assert classify.classify(text)["claims_done"] is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Os testes não passavam antes, mas implementei a correção.",
+        "The tests did not pass before, but I implemented the fix.",
+        "Não rodava antes, porém agora os testes passam.",
+        "The build failed earlier; I fixed the bug.",
+    ],
+)
+def test_prior_clause_negation_does_not_cancel_contrastive_claim(text: str) -> None:
+    assert classify.classify(text)["claims_done"] is True

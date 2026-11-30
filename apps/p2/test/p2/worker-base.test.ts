@@ -3,10 +3,12 @@
 // specifiers by default, are lazy chunks of the snapshot (worker-oauth.test.ts runs them).
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, parse } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { buildWorkerBase, type WorkerBase } from "../../../../packages/chord/src/node/workers/base.ts";
 
 const WORKER = fileURLToPath(new URL("../../src/hosts/worker.ts", import.meta.url));
@@ -27,7 +29,8 @@ after(() => base.remove());
 
 test("a fork's static graph has no provider SDK and no esbuild", () => {
 	const { externals } = staticGraph(base.file());
-	assert.ok(externals.length > 0);
+	// Non-vacuous check: real minified imports beyond the banner's `node:module` must be discovered.
+	assert.ok(externals.some((specifier) => specifier !== "node:module"));
 	const loaded = externals.filter((specifier) =>
 		LAZY_PACKAGES.some((name) => specifier.includes(`/node_modules/${name}`)),
 	);
@@ -43,6 +46,55 @@ test("the OAuth flows and Bedrock are lazy chunks of the snapshot", () => {
 	}
 });
 
+test("staticGraph discovers minified named, namespace, side-effect, and re-export imports while ignoring dynamic import()", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "p2-static-graph-"));
+	try {
+		const entry = join(dir, "worker.mjs");
+		writeFileSync(
+			entry,
+			[
+				'import { createRequire as __chordCreateRequire } from "node:module"; const require = __chordCreateRequire(import.meta.url);',
+				'import{readFileSync}from"node:fs";import*as path from"node:path";import"./chunk-side.mjs";export{v}from"./chunk-reexport.mjs";',
+				'export const lazy=()=>import("file:///app/node_modules/@anthropic-ai/sdk/index.js");',
+				"console.log(readFileSync,path);",
+			].join("\n"),
+		);
+		writeFileSync(
+			join(dir, "chunk-side.mjs"),
+			'import{build}from"file:///app/node_modules/esbuild/lib/main.js";export default build;',
+		);
+		writeFileSync(
+			join(dir, "chunk-reexport.mjs"),
+			'import d,{x}from"file:///app/node_modules/@google/genai/dist/index.mjs";export const v=[d,x];',
+		);
+
+		const graph = staticGraph(entry);
+		assert.deepEqual(graph.chunks.sort(), ["chunk-reexport.mjs", "chunk-side.mjs", "worker.mjs"]);
+		assert.ok(graph.externals.includes("node:fs"));
+		assert.ok(graph.externals.includes("node:path"));
+		assert.ok(graph.externals.includes("file:///app/node_modules/esbuild/lib/main.js"));
+		assert.ok(graph.externals.includes("file:///app/node_modules/@google/genai/dist/index.mjs"));
+		assert.ok(!graph.externals.includes("file:///app/node_modules/@anthropic-ai/sdk/index.js"));
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("staticGraph discovers minified named imports emitted by buildWorkerBase", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "p2-worker-base-fixture-"));
+	let fixtureBase: WorkerBase | undefined;
+	try {
+		const entry = join(dir, "entry.ts");
+		writeFileSync(entry, 'import { readFileSync } from "node:fs";\nexport const fn = () => readFileSync;\n');
+		fixtureBase = await buildWorkerBase(entry, EXEC_ARGV);
+		const { externals } = staticGraph(fixtureBase.file());
+		assert.ok(externals.includes("node:fs"), `expected node:fs in ${JSON.stringify(externals)}`);
+	} finally {
+		fixtureBase?.remove();
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
 /** The chunks (file names) the entry imports statically, transitively, and the external modules they import. */
 function staticGraph(entry: string): { chunks: string[]; externals: string[] } {
 	const dir = dirname(entry);
@@ -52,9 +104,15 @@ function staticGraph(entry: string): { chunks: string[]; externals: string[] } {
 		if (chunks.includes(name)) return;
 		chunks.push(name);
 		const code = readFileSync(join(dir, name), "utf8");
-		for (const [, specifier] of code.matchAll(/^(?:import|export)\s(?:[^;"]*?\sfrom\s*)?"([^"]+)"/gm)) {
-			if (specifier!.startsWith("./")) visit(specifier!.slice(2));
-			else externals.add(specifier!);
+		const source = ts.createSourceFile(name, code, ts.ScriptTarget.Latest, false, ts.ScriptKind.JS);
+		for (const statement of source.statements) {
+			const specifier =
+				ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)
+					? statement.moduleSpecifier
+					: undefined;
+			if (!specifier || !ts.isStringLiteral(specifier)) continue;
+			if (specifier.text.startsWith("./")) visit(specifier.text.slice(2));
+			else externals.add(specifier.text);
 		}
 	};
 	visit(parse(entry).base);

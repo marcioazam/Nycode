@@ -11,6 +11,9 @@ export interface UserMessageItem {
 	text: string; // The message text
 }
 
+// Default visible item budget: 7 header rows (at 80 cols) + 4*2 message rows + 3 gaps + 1 scroll indicator + 2 footer = 21 <= 24.
+const DEFAULT_MAX_VISIBLE = 4;
+
 /**
  * Custom user message list component with selection
  */
@@ -19,11 +22,17 @@ class UserMessageList implements Component {
 	private selectedIndex = 0;
 	public onSelect?: (entryId: number) => void;
 	public onCancel?: () => void;
-	private maxVisible = 10; // Max messages visible
+	private maxVisible: number;
 	private readonly ctx: SelectorContext;
 
-	constructor(ctx: SelectorContext, messages: UserMessageItem[], initialSelectedId?: number) {
+	constructor(
+		ctx: SelectorContext,
+		messages: UserMessageItem[],
+		initialSelectedId?: number,
+		maxVisible = DEFAULT_MAX_VISIBLE,
+	) {
 		this.ctx = ctx;
+		this.maxVisible = Math.max(1, maxVisible);
 		// Store messages in chronological order (oldest to newest)
 		this.messages = messages;
 		const initialIndex =
@@ -41,7 +50,7 @@ class UserMessageList implements Component {
 		const lines: string[] = [];
 
 		if (this.messages.length === 0) {
-			lines.push(theme.fg("muted", "  No user messages found"));
+			lines.push(truncateToWidth(theme.fg("muted", "  No user messages found"), width));
 			return lines;
 		}
 
@@ -52,7 +61,7 @@ class UserMessageList implements Component {
 		);
 		const endIndex = Math.min(startIndex + this.maxVisible, this.messages.length);
 
-		// Render visible messages (2 lines per message + blank line)
+		// Render visible messages (2 lines per message + blank line between messages)
 		for (let i = startIndex; i < endIndex; i++) {
 			const message = this.messages[i]!;
 			const isSelected = i === this.selectedIndex;
@@ -62,7 +71,7 @@ class UserMessageList implements Component {
 
 			// First line: cursor + message
 			const cursor = isSelected ? theme.fg("accent", "› ") : "  ";
-			const maxMsgWidth = width - 2; // Account for cursor (2 chars)
+			const maxMsgWidth = Math.max(1, width - 2); // Account for cursor (2 chars)
 			const truncatedMsg = truncateToWidth(normalizedMessage, maxMsgWidth);
 			const messageLine = cursor + (isSelected ? theme.bold(truncatedMsg) : truncatedMsg);
 
@@ -71,14 +80,17 @@ class UserMessageList implements Component {
 			// Second line: metadata (position in history)
 			const position = i + 1;
 			const metadata = `  Message ${position} of ${this.messages.length}`;
-			const metadataLine = theme.fg("muted", metadata);
+			const metadataLine = truncateToWidth(theme.fg("muted", metadata), width);
 			lines.push(metadataLine);
-			lines.push(""); // Blank line between messages
+			if (i < endIndex - 1) lines.push(""); // Blank line between messages
 		}
 
 		// Add scroll indicator if needed
 		if (startIndex > 0 || endIndex < this.messages.length) {
-			const scrollInfo = theme.fg("muted", `  (${this.selectedIndex + 1}/${this.messages.length})`);
+			const scrollInfo = truncateToWidth(
+				theme.fg("muted", `  (${this.selectedIndex + 1}/${this.messages.length})`),
+				width,
+			);
 			lines.push(scrollInfo);
 		}
 
@@ -125,6 +137,7 @@ export class UserMessageSelectorComponent extends Container implements Focusable
 		onSelect: (entryId: number) => void,
 		onCancel: () => void,
 		initialSelectedId?: number,
+		maxVisible = DEFAULT_MAX_VISIBLE,
 	) {
 		super();
 		const theme = ctx.theme.current;
@@ -144,7 +157,7 @@ export class UserMessageSelectorComponent extends Container implements Focusable
 		this.addChild(new Spacer(1));
 
 		// Create message list
-		this.messageList = new UserMessageList(ctx, messages, initialSelectedId);
+		this.messageList = new UserMessageList(ctx, messages, initialSelectedId, maxVisible);
 		this.messageList.onSelect = onSelect;
 		this.messageList.onCancel = onCancel;
 

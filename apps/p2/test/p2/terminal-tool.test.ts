@@ -53,11 +53,13 @@ test(
 		process.env.SHELL = "/bin/sh";
 		const fixture = await startFixture({ allowedHosts: ["share.test"] });
 		t.after(async () => {
-			await fixture.close();
+			// The host before the fixture: closing the fixture removes the data directory,
+			// and authenticating to the host needs its token file.
 			const host = await connectTerminalHost(fixture.dataDir, APP);
 			host.resume();
 			host.write(encodeFrame({ type: "shutdown" }));
 			await new Promise((resolve) => host.once("close", resolve));
+			await fixture.close();
 			if (shell === undefined) delete process.env.SHELL;
 			else process.env.SHELL = shell;
 		});

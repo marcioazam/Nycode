@@ -83,3 +83,36 @@ def test_look3_is_the_current_extension_of_discordant_tasks(tmp_path: Path, monk
     v, md, log = run_gate(tmp_path, monkeypatch, fail_ext=ext_fail, fail={0}, cost=1.08)
     assert v["look"] == 3 and log[0] == "cand 2 30" and log[1].startswith("cand 3 ")
     assert "Parou no olhar 3" in md
+
+
+def test_look2_extension_failure_never_emits_pass(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """S09-S1: a failing extension command in look 2 must not silently PASS on k1 data."""
+    monkeypatch.setattr(bg, "changed_paths", lambda *_: [])
+    b, c = rounds(tmp_path, cost=1.08)
+    v, md, code = bg.gate(b, c, "exit 1")
+    assert v["verdict"] == "INCONCLUSIVE"
+    assert code == stats.EXIT["INCONCLUSIVE"]
+    assert "extend_error" in v and "exit 1" in v["extend_error"]
+    assert "## bench-pr: INCONCLUSIVE" in md and "Extensão falhou" in md
+
+
+def test_single_round_extension_failure_never_emits_pass(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    """S09-S1: a failing single-round extension must not PASS even if partial rows were written."""
+    monkeypatch.setattr(bg, "changed_paths", lambda *_: [])
+    names = [f"t{i}" for i in range(10)]
+    base = [row("s4", t, r) for t in names for r in range(3)]
+    cand = [
+        row("s4", t, r, not (t == "t0" and r == 0)) for t in names for r in range(3)
+    ]
+    b = write_round(tmp_path / "b", base)
+    c = write_round(tmp_path / "c", cand)
+    extra = '{"suite":"s4","task_id":"t0","rep":9,"passed":true,"cost_usd":1.0,"wall_s":1.0,"security":false,"turns":10,"error":null}'
+    v, md, code = bg.gate(b, c, f"echo '{extra}' >> \"$BENCH_EXTEND_OUT\"; exit 2")
+    assert v["verdict"] == "INCONCLUSIVE"
+    assert code == stats.EXIT["INCONCLUSIVE"]
+    assert "extend_error" in v and "exit 2" in v["extend_error"]
+    assert "## bench-pr: INCONCLUSIVE" in md and "Extensão falhou" in md

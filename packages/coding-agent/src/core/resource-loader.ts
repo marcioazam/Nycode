@@ -81,7 +81,21 @@ function collectExtensionPackageWarnings(
 	for (const packageRoot of packageRoots) {
 		const packageJsonPath = join(packageRoot, "package.json");
 		if (!existsSync(packageJsonPath)) continue;
-		const manifest = JSON.parse(stripBom(readFileSync(packageJsonPath, "utf-8"))) as { dependencies?: unknown };
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(stripBom(readFileSync(packageJsonPath, "utf-8")));
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			warnings.push({
+				path: packageJsonPath,
+				warning: `Could not read or parse package.json: ${message}`,
+			});
+			continue;
+		}
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+			continue;
+		}
+		const manifest = parsed as { dependencies?: unknown };
 		if (
 			typeof manifest.dependencies !== "object" ||
 			manifest.dependencies === null ||

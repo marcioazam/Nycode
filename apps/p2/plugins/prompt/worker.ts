@@ -13,7 +13,9 @@ import {
 	defineFacet,
 	defineRegistry,
 	deriveTyped,
+	expectVariant,
 	forbidden,
+	type SessionLock as Lock,
 	local,
 	method,
 	nativeOf,
@@ -23,7 +25,7 @@ import {
 	signalOf,
 	untilAborted,
 } from "@p2/app/v1";
-import { remotePaths } from "@p2/app/v1/node";
+import { durableContext, remotePaths } from "@p2/app/v1/node";
 import {
 	Extensions,
 	harnessOf,
@@ -35,6 +37,7 @@ import {
 	sessionLock,
 	workerOf,
 } from "@p2/app/v1/worker";
+import { SessionLock } from "../sessions/contract.ts";
 import type { LoadedPrompt } from "./context-files.ts";
 import { PromptResources, type SkillInfo, type TemplateInfo } from "./contract.ts";
 import { envFiles, promptObserver } from "./environment.ts";
@@ -232,8 +235,10 @@ const Prompt = local("p2.prompt", {
 /** The open `Prompt`'s files (the native it contributes), for `PromptResources`. */
 const PromptFilesNative = defineRegistry<PromptFiles, PromptFiles | undefined>("p2.prompt-files", { version: 1 });
 
+type Listed = { templates: TemplateInfo[]; skills: SkillInfo[] };
+
 /** The templates and skills of a load, as `PromptResources` shows them. */
-function listedOf(loaded: LoadedPrompt): { templates: TemplateInfo[]; skills: SkillInfo[] } {
+function listedOf(loaded: Pick<LoadedPrompt, "templates" | "skillFiles">): Listed {
 	return {
 		templates: loaded.templates.map(({ name, description, argumentHint, source }) => ({
 			name,
@@ -243,6 +248,14 @@ function listedOf(loaded: LoadedPrompt): { templates: TemplateInfo[]; skills: Sk
 		})),
 		skills: loaded.skillFiles.map(({ name, description }) => ({ name, description })),
 	};
+}
+
+/** `loaded` restricted to project-only resources when `lock` excludes global instructions. */
+function restricted(
+	loaded: LoadedPrompt,
+	lock: Lock | null | undefined,
+): Pick<LoadedPrompt, "agents" | "skills" | "templates" | "skillFiles"> {
+	return lock && !lock.instructions ? (loaded.project ?? loaded) : loaded;
 }
 
 export default defineFacet((host) => {
@@ -345,12 +358,10 @@ export default defineFacet((host) => {
 				await loads.started();
 			return loads.current();
 		};
+		const lockView = self.get(SessionLock, {});
 		/** What the conversation's prompt shows: a locked session gets the global instructions only when picked. */
-		const visible = async (input: PromptInput, context: Context) => {
-			const current = await loaded(input, context);
-			const lock = await sessionLock(input.read, context);
-			return lock && !lock.instructions ? (current.project ?? current) : current;
-		};
+		const visible = async (input: PromptInput, context: Context) =>
+			restricted(await loaded(input, context), await sessionLock(input.read, context));
 		// Sections are rendered for every generation, for the conversation's location: they read its latest load.
 		const extension = defineExtension({
 			name: "p2-prompt",
@@ -378,8 +389,13 @@ export default defineFacet((host) => {
 		return {
 			// Skill files are read when invoked, through the conversation's environment (local or remote).
 			expand: async ({ text, conversation }, ctx) => {
-				const loads = await filesResource.value.files.of(conversation as ConversationId, ctx);
-				const current = loads.current();
+				const conversationId = conversation as ConversationId;
+				const loads = await filesResource.value.files.of(conversationId, ctx);
+				if (!(await harness().environments.locate(conversationId, ctx)).env) await loads.started();
+				const lockValue = expectVariant(lockView, "worker").lock.value;
+				const currentLock =
+					lockValue !== undefined ? lockValue : await sessionLock(harness().durable, durableContext(ctx));
+				const current = restricted(loads.current(), currentLock);
 				const environment = await loads.env();
 				const paths =
 					environment instanceof RemoteExecutionEnv ? await remotePaths(environment.connection) : nodePath;
@@ -399,17 +415,45 @@ export default defineFacet((host) => {
 		if (!canSend(principal, session)) throw forbidden("participants only");
 		const prompt = self.get(Prompt, {});
 		const files = nativeOf(self, PromptFilesNative, "The prompt files");
-		// The loads where the conversation works, followed: each new load (a changed fingerprint) is the next value.
+		const lockView = self.get(SessionLock, {});
+		// The loads where the conversation works and the session's lock, followed together.
 		const listed = self.follow(async (observer, ctx) => {
 			const loads = await files().of(conversation as ConversationId, ctx);
-			let fingerprint = loads.current().fingerprint;
-			const stop = loads.loads.subscribe(({ prompt: loaded }) => {
-				if (!loaded || loaded.fingerprint === fingerprint) return;
-				fingerprint = loaded.fingerprint;
-				const value = listedOf(loaded);
-				observer.advance({ kind: "value", value, ops: [["r", value]], retired: false }, BACKGROUND_CONTEXT);
+			const watch = await expectVariant(lockView, "worker").lock.watch(ctx);
+			let currentPrompt = loads.current();
+			let currentLock = watch.value;
+			const snapshot = () => ({
+				value: listedOf(restricted(currentPrompt, currentLock)),
+				key: `${currentPrompt.fingerprint}\0${currentLock && !currentLock.instructions ? "project" : "all"}`,
 			});
-			return { value: listedOf(loads.current()), detach: stop };
+			const initial = snapshot();
+			let key = initial.key;
+			const emit = () => {
+				const next = snapshot();
+				if (next.key === key) return;
+				key = next.key;
+				observer.advance(
+					{ kind: "value", value: next.value, ops: [["r", next.value]], retired: false },
+					BACKGROUND_CONTEXT,
+				);
+			};
+			const stopLoads = loads.loads.subscribe(({ prompt: loaded }) => {
+				if (!loaded || loaded.fingerprint === currentPrompt.fingerprint) return;
+				currentPrompt = loaded;
+				emit();
+			});
+			watch.start(async (call) => {
+				if (call.kind !== "value") return;
+				currentLock = call.value;
+				emit();
+			});
+			return {
+				value: initial.value,
+				detach: () => {
+					stopLoads();
+					void watch.stop();
+				},
+			};
 		});
 		return {
 			variant: "participant",

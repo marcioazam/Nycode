@@ -111,12 +111,17 @@ export default function (nycode: ExtensionAPI) {
 			const conversationText = serializeConversation(llmMessages);
 			const currentSessionFile = ctx.sessionManager.getSessionFile();
 
-			// Generate the handoff prompt with loader UI
-			const result = await ctx.ui.custom<string | null>((tui, theme, _kb, done) => {
-				const loader = new BorderedLoader(tui, theme, `Generating handoff prompt...`);
-				loader.onAbort = () => done(null);
+			type HandoffGenerationResult =
+				| { kind: "ok"; prompt: string }
+				| { kind: "aborted" }
+				| { kind: "error"; message: string };
 
-				const doGenerate = async () => {
+			// Generate the handoff prompt with loader UI
+			const result = await ctx.ui.custom<HandoffGenerationResult>((tui, theme, _kb, done) => {
+				const loader = new BorderedLoader(tui, theme, `Generating handoff prompt...`);
+				loader.onAbort = () => done({ kind: "aborted" });
+
+				const doGenerate = async (): Promise<HandoffGenerationResult> => {
 					const userMessage: Message = {
 						role: "user",
 						content: [
@@ -138,33 +143,65 @@ export default function (nycode: ExtensionAPI) {
 						},
 					);
 
-					if (response.stopReason === "aborted") {
-						return null;
+					if (response.stopReason === "aborted" || loader.signal.aborted) {
+						return { kind: "aborted" };
+					}
+					if (response.stopReason === "error") {
+						return {
+							kind: "error",
+							message: `Handoff generation failed: ${response.errorMessage || "Unknown error"}`,
+						};
+					}
+					if (response.stopReason === "length") {
+						return {
+							kind: "error",
+							message: "Handoff generation was truncated due to output length limit",
+						};
 					}
 
-					return response.content
+					const text = response.content
 						.filter((c): c is { type: "text"; text: string } => c.type === "text")
 						.map((c) => c.text)
 						.join("\n");
+
+					if (!text.trim()) {
+						return {
+							kind: "error",
+							message: "Handoff generation returned empty output",
+						};
+					}
+
+					return { kind: "ok", prompt: text };
 				};
 
 				doGenerate()
 					.then(done)
 					.catch((err) => {
+						if (loader.signal.aborted) {
+							done({ kind: "aborted" });
+							return;
+						}
 						console.error("Handoff generation failed:", err);
-						done(null);
+						const message = err instanceof Error ? err.message : String(err);
+						done({ kind: "error", message: `Handoff generation failed: ${message}` });
 					});
 
 				return loader;
 			});
 
-			if (result === null) {
-				ctx.ui.notify("Cancelled", "info");
-				return;
+			switch (result.kind) {
+				case "aborted":
+					ctx.ui.notify("Cancelled", "info");
+					return;
+				case "error":
+					ctx.ui.notify(result.message, "error");
+					return;
+				case "ok":
+					break;
 			}
 
 			// Let user edit the generated prompt
-			const editedPrompt = await ctx.ui.editor("Edit handoff prompt", result);
+			const editedPrompt = await ctx.ui.editor("Edit handoff prompt", result.prompt);
 
 			if (editedPrompt === undefined) {
 				ctx.ui.notify("Cancelled", "info");

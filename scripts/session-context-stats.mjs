@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 
-import { createReadStream } from "node:fs";
-import { promises as fs } from "node:fs";
+import { createReadStream, promises as fs } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import { MODELS } from "../packages/ai/src/models.generated.ts";
 
 const DEFAULT_SESSIONS_DIR = path.join(homedir(), ".nycode/agent/sessions");
-const MODELS_GENERATED_PATH = path.join(process.cwd(), "packages/ai/src/models.generated.ts");
+const MODELS_GENERATED_PATH = fileURLToPath(new URL("../packages/ai/src/models.generated.ts", import.meta.url));
 const MODELS_CONFIG_PATH = path.join(homedir(), ".nycode/agent/models.json");
 const REPORT_TIME_ZONE = "Europe/Berlin";
 const CHART_WIDTH = 40;
@@ -112,37 +113,36 @@ async function* walkJsonlFiles(dir) {
 async function loadContextWindows() {
 	const windows = new Map();
 	const sources = [];
-	let text = "";
-	try {
-		text = await fs.readFile(MODELS_GENERATED_PATH, "utf8");
-		sources.push(MODELS_GENERATED_PATH);
-	} catch {
-		// Optional in non-repo usage.
-	}
-	const providerRegex = /\n\t"([^"]+)": \{([\s\S]*?\n\t)\},/g;
-	let providerMatch;
-	while ((providerMatch = providerRegex.exec(text)) !== null) {
-		const provider = providerMatch[1];
-		const body = providerMatch[2];
-		const modelRegex = /\n\t\t"([^"]+)": \{[\s\S]*?contextWindow: (\d+),/g;
-		let modelMatch;
-		while ((modelMatch = modelRegex.exec(body)) !== null) {
-			windows.set(`${provider}/${modelMatch[1]}`, Number(modelMatch[2]));
+	let builtinCount = 0;
+	for (const [providerName, modelsById] of Object.entries(MODELS)) {
+		if (!modelsById || typeof modelsById !== "object") continue;
+		for (const [modelId, model] of Object.entries(modelsById)) {
+			if (typeof model?.contextWindow === "number" && Number.isFinite(model.contextWindow) && model.contextWindow > 0) {
+				windows.set(`${providerName}/${modelId}`, model.contextWindow);
+				builtinCount++;
+			}
 		}
 	}
+	if (builtinCount === 0) {
+		throw new Error(`No built-in model context windows loaded from ${MODELS_GENERATED_PATH}`);
+	}
+	sources.push(MODELS_GENERATED_PATH);
 
 	try {
 		const config = JSON.parse(await fs.readFile(MODELS_CONFIG_PATH, "utf8"));
 		sources.push(MODELS_CONFIG_PATH);
 		const providers = config?.providers && typeof config.providers === "object" ? config.providers : {};
 		for (const [providerName, provider] of Object.entries(providers)) {
-			const overrides = provider?.modelOverrides && typeof provider.modelOverrides === "object" ? provider.modelOverrides : {};
+			const overrides =
+				provider?.modelOverrides && typeof provider.modelOverrides === "object" ? provider.modelOverrides : {};
 			for (const [modelId, override] of Object.entries(overrides)) {
 				if (typeof override?.contextWindow === "number") windows.set(`${providerName}/${modelId}`, override.contextWindow);
 			}
 			if (Array.isArray(provider?.models)) {
 				for (const model of provider.models) {
-					if (typeof model?.id === "string" && typeof model.contextWindow === "number") windows.set(`${providerName}/${model.id}`, model.contextWindow);
+					if (typeof model?.id === "string" && typeof model.contextWindow === "number") {
+						windows.set(`${providerName}/${model.id}`, model.contextWindow);
+					}
 				}
 			}
 		}
@@ -165,10 +165,74 @@ function contextTokens(usage) {
 	return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+function createModelSlice(providerModel, contextWindow) {
+	return {
+		providerModel,
+		contextWindow,
+		startMs: 0,
+		endMs: 0,
+		userMessages: 0,
+		assistantMessages: 0,
+		compactions: 0,
+		maxPromptTokens: null,
+		preFirstCompactionTokens: null,
+		maxContextUsagePercent: null,
+		preFirstCompactionUsagePercent: null,
+		preFirstCompactionSeq: -1,
+		over80: false,
+		over90: false,
+		over100: false,
+	};
+}
+
+function recordUsageObservation(target, tokens, usagePercent, isPreCompaction, seq) {
+	if (target.maxPromptTokens === null || tokens > target.maxPromptTokens) {
+		target.maxPromptTokens = tokens;
+	}
+	if (
+		usagePercent !== null &&
+		(target.maxContextUsagePercent === null || usagePercent > target.maxContextUsagePercent)
+	) {
+		target.maxContextUsagePercent = usagePercent;
+	}
+	if (isPreCompaction) {
+		target.preFirstCompactionTokens = tokens;
+		target.preFirstCompactionUsagePercent = usagePercent;
+		target.preFirstCompactionSeq = seq;
+	}
+}
+
+function recordSessionObservation(session, tokens, usagePercent, providerModel, contextWindow, isPreCompaction, seq) {
+	const prevMaxPct = session.maxContextUsagePercent;
+	const prevMaxTok = session.maxPromptTokens;
+	recordUsageObservation(session, tokens, usagePercent, isPreCompaction, seq);
+	if (usagePercent !== null && (prevMaxPct === null || usagePercent > prevMaxPct)) {
+		session.providerModel = providerModel;
+		session.contextWindow = contextWindow;
+	} else if (session.maxContextUsagePercent === null && (prevMaxTok === null || tokens > prevMaxTok)) {
+		session.providerModel = providerModel;
+		session.contextWindow = contextWindow;
+	}
+}
+
+function applyUsageThresholds(target) {
+	if (target.maxContextUsagePercent !== null) {
+		target.over80 = target.maxContextUsagePercent >= 80;
+		target.over90 = target.maxContextUsagePercent >= 90;
+		target.over100 = target.maxContextUsagePercent >= 100;
+	}
+}
+
 async function scanSessions(sessionsDir, sinceMs, contextWindows, cwdFilter) {
 	const windows = contextWindows.windows;
 	const sessions = [];
-	const meta = { sessionsDir, sessionFilesScanned: 0, sessionFilesIncluded: 0, sessionFilesSkippedOlderThanSince: 0, malformedLines: 0 };
+	const meta = {
+		sessionsDir,
+		sessionFilesScanned: 0,
+		sessionFilesIncluded: 0,
+		sessionFilesSkippedOlderThanSince: 0,
+		malformedLines: 0,
+	};
 	for await (const sessionFile of walkJsonlFiles(sessionsDir)) {
 		meta.sessionFilesScanned++;
 		const fileTimestampMs = parseSessionFileTimestamp(sessionFile);
@@ -196,6 +260,18 @@ async function scanSessions(sessionsDir, sinceMs, contextWindows, cwdFilter) {
 			over80: false,
 			over90: false,
 			over100: false,
+			modelSlices: [],
+		};
+		let currentProviderModel = null;
+		let obsSeq = 0;
+		const modelSlices = new Map();
+		const getModelSlice = (providerModel, contextWindow) => {
+			let slice = modelSlices.get(providerModel);
+			if (!slice) {
+				slice = createModelSlice(providerModel, contextWindow);
+				modelSlices.set(providerModel, slice);
+			}
+			return slice;
 		};
 		const input = createReadStream(sessionFile, { encoding: "utf8" });
 		const rl = createInterface({ input, crlfDelay: Infinity });
@@ -214,11 +290,31 @@ async function scanSessions(sessionsDir, sinceMs, contextWindows, cwdFilter) {
 				if (!session.startMs || entryMs < session.startMs) session.startMs = entryMs;
 				if (!session.endMs || entryMs > session.endMs) session.endMs = entryMs;
 			}
+			if (entry.type === "model_change") {
+				if (typeof entry.provider === "string" && typeof entry.modelId === "string") {
+					currentProviderModel = `${entry.provider}/${entry.modelId}`;
+				}
+				continue;
+			}
 			if (entry.type === "compaction") {
 				session.compactions++;
+				const activeModel = currentProviderModel ?? "[unknown]/[unknown]";
+				const contextWindow = windows.get(activeModel) ?? null;
+				const slice = getModelSlice(activeModel, contextWindow);
+				slice.compactions++;
 				if (typeof entry.tokensBefore === "number") {
-					session.maxPromptTokens = Math.max(session.maxPromptTokens ?? 0, entry.tokensBefore);
-					if (!session.seenCompaction) session.preFirstCompactionTokens = entry.tokensBefore;
+					const seq = obsSeq++;
+					const usagePercent = contextWindow !== null ? (entry.tokensBefore / contextWindow) * 100 : null;
+					recordSessionObservation(
+						session,
+						entry.tokensBefore,
+						usagePercent,
+						activeModel,
+						contextWindow,
+						!session.seenCompaction,
+						seq,
+					);
+					recordUsageObservation(slice, entry.tokensBefore, usagePercent, !session.seenCompaction, seq);
 				}
 				session.seenCompaction = true;
 				continue;
@@ -237,24 +333,42 @@ async function scanSessions(sessionsDir, sinceMs, contextWindows, cwdFilter) {
 			session.assistantMessages++;
 			const provider = typeof message.provider === "string" ? message.provider : "[unknown]";
 			const model = typeof message.model === "string" ? message.model : "[unknown]";
-			session.providerModel = `${provider}/${model}`;
-			const contextWindow = windows.get(session.providerModel) ?? null;
-			if (contextWindow !== null) session.contextWindow = contextWindow;
+			const providerModel = `${provider}/${model}`;
+			currentProviderModel = providerModel;
+			const contextWindow = windows.get(providerModel) ?? null;
+			const slice = getModelSlice(providerModel, contextWindow);
+			slice.assistantMessages++;
 			const tokens = contextTokens(message.usage);
 			if (tokens !== null) {
-				session.maxPromptTokens = Math.max(session.maxPromptTokens ?? 0, tokens);
-				if (!session.seenCompaction) session.preFirstCompactionTokens = tokens;
+				const seq = obsSeq++;
+				const usagePercent = contextWindow !== null ? (tokens / contextWindow) * 100 : null;
+				recordSessionObservation(
+					session,
+					tokens,
+					usagePercent,
+					providerModel,
+					contextWindow,
+					!session.seenCompaction,
+					seq,
+				);
+				recordUsageObservation(slice, tokens, usagePercent, !session.seenCompaction, seq);
 			}
 		}
-		if (session.maxPromptTokens !== null && session.contextWindow !== null) {
-			session.maxContextUsagePercent = (session.maxPromptTokens / session.contextWindow) * 100;
-			session.over80 = session.maxContextUsagePercent >= 80;
-			session.over90 = session.maxContextUsagePercent >= 90;
-			session.over100 = session.maxContextUsagePercent >= 100;
+		if (session.providerModel === "[unknown]/[unknown]" && currentProviderModel !== null) {
+			session.providerModel = currentProviderModel;
+			session.contextWindow = windows.get(currentProviderModel) ?? null;
 		}
-		if (session.preFirstCompactionTokens !== null && session.contextWindow !== null) {
-			session.preFirstCompactionUsagePercent = (session.preFirstCompactionTokens / session.contextWindow) * 100;
+		applyUsageThresholds(session);
+		if (modelSlices.size === 0) {
+			getModelSlice(session.providerModel, session.contextWindow);
 		}
+		for (const slice of modelSlices.values()) {
+			slice.startMs = session.startMs;
+			slice.endMs = session.endMs;
+			slice.userMessages = session.userMessages;
+			applyUsageThresholds(slice);
+		}
+		session.modelSlices = [...modelSlices.values()];
 		if (!cwdFilter || path.resolve(session.cwd ?? "") === cwdFilter) sessions.push(session);
 	}
 	return { sessions, meta };
@@ -267,7 +381,9 @@ function summarizeGroups(sessions, keyFn) {
 		if (!groups.has(key)) groups.set(key, []);
 		groups.get(key).push(session);
 	}
-	return [...groups.entries()].map(([key, group]) => summarizeSessionGroup(key, group)).sort((a, b) => a.key.localeCompare(b.key));
+	return [...groups.entries()]
+		.map(([key, group]) => summarizeSessionGroup(key, group))
+		.sort((a, b) => a.key.localeCompare(b.key));
 }
 
 function summarizeSessionGroup(key, group) {
@@ -276,19 +392,30 @@ function summarizeSessionGroup(key, group) {
 	const withPreCompactionUsage = group.filter((session) => session.preFirstCompactionUsagePercent !== null);
 	const compactions = group.filter((session) => session.compactions > 0).length;
 	const totalCompactions = group.reduce((sum, session) => sum + session.compactions, 0);
-	const contextWindows = [...new Set(group.map((session) => session.contextWindow).filter((value) => value !== null))].sort((a, b) => a - b);
+	const contextWindows = [
+		...new Set(group.map((session) => session.contextWindow).filter((value) => value !== null)),
+	].sort((a, b) => a - b);
 	return {
 		key,
 		sessions: group.length,
 		contextWindows,
 		assistantMessages: group.reduce((sum, session) => sum + session.assistantMessages, 0),
 		avgTurns: group.reduce((sum, session) => sum + session.userMessages, 0) / group.length,
-		avgDurationMinutes: group.reduce((sum, session) => sum + Math.max(0, session.endMs - session.startMs) / 60000, 0) / group.length,
-		avgMaxPromptTokens: withTokens.length === 0 ? null : withTokens.reduce((sum, session) => sum + (session.maxPromptTokens ?? 0), 0) / withTokens.length,
+		avgDurationMinutes:
+			group.reduce((sum, session) => sum + Math.max(0, session.endMs - session.startMs) / 60000, 0) / group.length,
+		avgMaxPromptTokens:
+			withTokens.length === 0
+				? null
+				: withTokens.reduce((sum, session) => sum + (session.maxPromptTokens ?? 0), 0) / withTokens.length,
 		medianMaxPromptTokens: median(withTokens.map((session) => session.maxPromptTokens)),
-		avgMaxContextUsagePercent: withUsage.length === 0 ? null : withUsage.reduce((sum, session) => sum + (session.maxContextUsagePercent ?? 0), 0) / withUsage.length,
+		avgMaxContextUsagePercent:
+			withUsage.length === 0
+				? null
+				: withUsage.reduce((sum, session) => sum + (session.maxContextUsagePercent ?? 0), 0) / withUsage.length,
 		medianMaxContextUsagePercent: median(withUsage.map((session) => session.maxContextUsagePercent)),
-		medianPreFirstCompactionUsagePercent: median(withPreCompactionUsage.map((session) => session.preFirstCompactionUsagePercent)),
+		medianPreFirstCompactionUsagePercent: median(
+			withPreCompactionUsage.map((session) => session.preFirstCompactionUsagePercent),
+		),
 		contextKnownSessions: withUsage.length,
 		sessionsWithCompaction: compactions,
 		totalCompactions,
@@ -299,30 +426,93 @@ function summarizeSessionGroup(key, group) {
 	};
 }
 
+function combineSlicesForSession(session, slices) {
+	if (slices.length === 1) return slices[0];
+	const combined = createModelSlice(slices[0].providerModel, slices[0].contextWindow);
+	combined.startMs = session.startMs;
+	combined.endMs = session.endMs;
+	combined.userMessages = session.userMessages;
+	for (const slice of slices) {
+		combined.assistantMessages += slice.assistantMessages;
+		combined.compactions += slice.compactions;
+		if (slice.maxPromptTokens !== null) {
+			const prevMaxPct = combined.maxContextUsagePercent;
+			const prevMaxTok = combined.maxPromptTokens;
+			if (prevMaxTok === null || slice.maxPromptTokens > prevMaxTok) {
+				combined.maxPromptTokens = slice.maxPromptTokens;
+			}
+			if (
+				slice.maxContextUsagePercent !== null &&
+				(prevMaxPct === null || slice.maxContextUsagePercent > prevMaxPct)
+			) {
+				combined.maxContextUsagePercent = slice.maxContextUsagePercent;
+				combined.providerModel = slice.providerModel;
+				combined.contextWindow = slice.contextWindow;
+			} else if (combined.maxContextUsagePercent === null && combined.maxPromptTokens === slice.maxPromptTokens) {
+				combined.providerModel = slice.providerModel;
+				combined.contextWindow = slice.contextWindow;
+			}
+		}
+		if (slice.preFirstCompactionSeq > combined.preFirstCompactionSeq) {
+			combined.preFirstCompactionSeq = slice.preFirstCompactionSeq;
+			combined.preFirstCompactionTokens = slice.preFirstCompactionTokens;
+			combined.preFirstCompactionUsagePercent = slice.preFirstCompactionUsagePercent;
+		}
+	}
+	applyUsageThresholds(combined);
+	return combined;
+}
+
 function buildSummary(sessions, meta, options) {
+	const lowerFilter = options.modelFilter ? options.modelFilter.toLowerCase() : null;
 	const lowerPrefixes = options.modelPrefixes.map((prefix) => prefix.toLowerCase());
+	const hasModelFilter = lowerFilter !== null || lowerPrefixes.length > 0;
 	const bashContains = options.bashContains.map((text) => text.toLowerCase());
-	const filtered = sessions.filter((session) => {
-		const providerModel = session.providerModel.toLowerCase();
-		if (options.modelFilter && !providerModel.includes(options.modelFilter.toLowerCase())) return false;
-		if (lowerPrefixes.length > 0 && !lowerPrefixes.some((prefix) => providerModel.startsWith(prefix))) return false;
+	const matchesModel = (providerModel) => {
+		const lower = providerModel.toLowerCase();
+		if (lowerFilter && !lower.includes(lowerFilter)) return false;
+		if (lowerPrefixes.length > 0 && !lowerPrefixes.some((prefix) => lower.startsWith(prefix))) return false;
+		return true;
+	};
+	const bashFiltered = sessions.filter((session) => {
 		if (bashContains.length > 0) {
 			const commands = session.bashCommands.map((command) => command.toLowerCase());
 			if (!bashContains.some((text) => commands.some((command) => command.includes(text)))) return false;
 		}
 		return true;
 	});
+	const filteredSessions = [];
+	const filteredSlices = [];
+	for (const session of bashFiltered) {
+		if (!hasModelFilter) {
+			filteredSessions.push(session);
+			filteredSlices.push(...session.modelSlices);
+			continue;
+		}
+		const matchingSlices = session.modelSlices.filter((slice) => matchesModel(slice.providerModel));
+		if (matchingSlices.length === 0) continue;
+		filteredSessions.push(combineSlicesForSession(session, matchingSlices));
+		filteredSlices.push(...matchingSlices);
+	}
+	const byModel = summarizeGroups(filteredSlices, (slice) => slice.providerModel).sort(
+		(a, b) => b.sessions - a.sessions || a.key.localeCompare(b.key),
+	);
 	return {
-		filters: { model: options.modelFilter ?? null, modelPrefixes: options.modelPrefixes, bashContains: options.bashContains, cwd: options.cwd ? path.resolve(options.cwd) : null },
+		filters: {
+			model: options.modelFilter ?? null,
+			modelPrefixes: options.modelPrefixes,
+			bashContains: options.bashContains,
+			cwd: options.cwd ? path.resolve(options.cwd) : null,
+		},
 		scan: { ...meta, timezone: REPORT_TIME_ZONE },
-		totals: summarizeSessionGroup("total", filtered),
-		byDay: summarizeGroups(filtered, (session) => formatDay(session.startMs)),
-		byModel: summarizeGroups(filtered, (session) => session.providerModel).sort((a, b) => b.sessions - a.sessions || a.key.localeCompare(b.key)),
-		byModelDay: summarizeGroups(filtered, (session) => session.providerModel).sort((a, b) => b.sessions - a.sessions || a.key.localeCompare(b.key)).map((model) => ({
+		totals: summarizeSessionGroup("total", filteredSessions),
+		byDay: summarizeGroups(filteredSessions, (session) => formatDay(session.startMs)),
+		byModel,
+		byModelDay: byModel.map((model) => ({
 			...model,
 			byDay: summarizeGroups(
-				filtered.filter((session) => session.providerModel === model.key),
-				(session) => formatDay(session.startMs)
+				filteredSlices.filter((slice) => slice.providerModel === model.key),
+				(slice) => formatDay(slice.startMs),
 			),
 		})),
 	};

@@ -73,6 +73,7 @@ import { operationSignal, raceWithAbortSignal } from "../utils/abort.ts";
 import { AuthStorage as DefaultAuthStorage } from "./auth-storage.ts";
 import { ModelConfig } from "./model-config.ts";
 import { FileModelsStore, InMemoryCodingAgentModelsStore } from "./models-store.ts";
+import { isOfflineModeEnabled } from "./package-manager.ts";
 import {
 	type AuthStatus,
 	type CompatibilityRequestConfig,
@@ -256,7 +257,7 @@ export class ModelRuntime implements Models {
 			modelsPath,
 			modelsStore,
 			providers,
-			process.env.NYCODE_OFFLINE === undefined,
+			!isOfflineModeEnabled(),
 		);
 		runtime.configureRadiusProviders();
 		runtime.rebuildProviders();

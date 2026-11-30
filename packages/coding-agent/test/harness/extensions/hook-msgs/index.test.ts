@@ -437,3 +437,56 @@ test("faixa: chegando agora nasce do fundo; do histórico vem assentada", () => 
 		for (const [k, v] of Object.entries(amb)) if (v !== undefined) process.env[k] = v;
 	}
 });
+
+test("S02R1-10: sanitizes ESC/CSI/OSC/DCS/C1 in subagent-background reports and completion-gate paths while keeping theme SGR", () => {
+	const HAS_CTRL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+	const stripThemeSgr = (s: string) => s.replace(/\x1b\[(?:0|1|22|33|39|41|42|46|47|49)m/g, "");
+	const oscTitle = "\x1b]0;pwn\x07";
+	const osc52 = "\x1b]52;c;QUFB\x07";
+	const csi = "\x1b[2J\x1b[31m";
+	const dcs = "\x1bP+q544e\x1b\\";
+	const c1 = "\u009b31m\u009d0;x\u009c";
+
+	const subContent = `Background subagent run bg-${oscTitle}1 (work${csi}er) done after 2 turns.\n\n**Done**: ${osc52}clean${dcs} output\nstderr: ${c1}warn\x00end`;
+	for (const expanded of [false, true]) {
+		const raw = render(msg(SUB, subContent), opts(expanded), ansi)!.render(120).join("\n");
+		assert.ok(raw.includes("\x1b[42m") && raw.includes("\x1b[33m"), "renderer SGR/bg styling should remain");
+		const cleaned = stripThemeSgr(raw);
+		assert.equal(
+			HAS_CTRL.test(cleaned),
+			false,
+			`subagent-background(expanded=${expanded}) leaked control chars: ${JSON.stringify(cleaned)}`,
+		);
+		assert.ok(cleaned.includes("worker"), "printable agent name preserved");
+		assert.ok(cleaned.includes("clean output"), "printable report text preserved");
+		if (expanded) assert.ok(cleaned.includes("stderr: warnend"), "printable stderr text preserved");
+	}
+
+	const gateContent = `Completion gate: code was edited this turn (/tmp/a${oscTitle}.ts, /tmp/b${csi}${dcs}${c1}.ts) and no check passed after the last edit.`;
+	for (const expanded of [false, true]) {
+		const raw = render(msg("completion-gate", gateContent), opts(expanded), ansi)!.render(120).join("\n");
+		assert.ok(raw.includes("\x1b[47m"), "gate background styling should remain");
+		const cleaned = stripThemeSgr(raw);
+		assert.equal(
+			HAS_CTRL.test(cleaned),
+			false,
+			`completion-gate(expanded=${expanded}) leaked control chars: ${JSON.stringify(cleaned)}`,
+		);
+		if (expanded) {
+			assert.ok(cleaned.includes("/tmp/a.ts"));
+			assert.ok(cleaned.includes("/tmp/b.ts"));
+		}
+	}
+
+	const broken = {
+		...ansi,
+		bg: () => {
+			throw new Error("boom");
+		},
+	};
+	const fallback = render(msg(SUB, `raw ${osc52}text${csi}`), opts(), broken)!
+		.render(80)
+		.join("\n");
+	assert.equal(HAS_CTRL.test(fallback), false, `fallback leaked control chars: ${JSON.stringify(fallback)}`);
+	assert.ok(fallback.includes("raw text"));
+});

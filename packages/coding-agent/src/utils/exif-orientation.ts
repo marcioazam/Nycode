@@ -14,13 +14,13 @@ function readOrientationFromTiff(bytes: Uint8Array, tiffStart: number): number {
 	};
 
 	const read32 = (pos: number): number => {
-		if (le) return bytes[pos] | (bytes[pos + 1] << 8) | (bytes[pos + 2] << 16) | (bytes[pos + 3] << 24);
+		if (le) return (bytes[pos] | (bytes[pos + 1] << 8) | (bytes[pos + 2] << 16) | (bytes[pos + 3] << 24)) >>> 0;
 		return ((bytes[pos] << 24) | (bytes[pos + 1] << 16) | (bytes[pos + 2] << 8) | bytes[pos + 3]) >>> 0;
 	};
 
 	const ifdOffset = read32(tiffStart + 4);
 	const ifdStart = tiffStart + ifdOffset;
-	if (ifdStart + 2 > bytes.length) return 1;
+	if (ifdStart < tiffStart || ifdStart + 2 > bytes.length) return 1;
 
 	const entryCount = read16(ifdStart);
 	for (let i = 0; i < entryCount; i++) {
@@ -66,18 +66,21 @@ function findWebpTiffOffset(bytes: Uint8Array): number {
 	while (offset + 8 <= bytes.length) {
 		const chunkId = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
 		const chunkSize =
-			bytes[offset + 4] | (bytes[offset + 5] << 8) | (bytes[offset + 6] << 16) | (bytes[offset + 7] << 24);
+			(bytes[offset + 4] | (bytes[offset + 5] << 8) | (bytes[offset + 6] << 16) | (bytes[offset + 7] << 24)) >>> 0;
 		const dataStart = offset + 8;
 
+		if (dataStart + chunkSize > bytes.length) return -1;
+
 		if (chunkId === "EXIF") {
-			if (dataStart + chunkSize > bytes.length) return -1;
 			// Some WebP files have "Exif\0\0" prefix before the TIFF header
 			const tiffStart = chunkSize >= 6 && hasExifHeader(bytes, dataStart) ? dataStart + 6 : dataStart;
 			return tiffStart;
 		}
 
 		// RIFF chunks are padded to even size
-		offset = dataStart + chunkSize + (chunkSize % 2);
+		const nextOffset = dataStart + chunkSize + (chunkSize % 2);
+		if (nextOffset <= offset) return -1;
+		offset = nextOffset;
 	}
 
 	return -1;

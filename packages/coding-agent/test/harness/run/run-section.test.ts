@@ -146,7 +146,7 @@ describe("detecção", () => {
 		const cwd = "/work";
 		const nohup = instrument("nohup x > f 2>&1 &", cwd);
 		expect(nohup?.command.startsWith("nohup x > f 2>&1 &\n")).toBe(true);
-		expect(nohup?.command).toMatch(/echo "__NYCODE_RUN_PID=\$!"; \(exit \$__nycode_rc\)$/);
+		expect(nohup?.command).toMatch(/echo "__NYCODE_RUN_PID=[0-9a-f]{24}:\$!"; \(exit \$__nycode_rc\)$/);
 		expect(nohup?.logPath).toBe("/work/f");
 		expect(nohup?.display).toBe("nohup x > f 2>&1");
 		expect(nohup?.trailing).toBe(true);
@@ -184,9 +184,37 @@ describe("detecção", () => {
 	});
 
 	it("o marcador sai do texto e o PID vem junto", () => {
-		expect(extractPid("antes\n__NYCODE_RUN_PID=4242\n")).toEqual({ pid: 4242, text: "antes\n" });
-		expect(extractPid("__NYCODE_RUN_PID=\n")).toEqual({ pid: undefined, text: "" });
+		const n1 = instrument("cmd &", "/w")!.nonce;
+		expect(extractPid(`antes\n__NYCODE_RUN_PID=${n1}:4242\n`)).toEqual({ pid: 4242, text: "antes\n" });
+		expect(extractPid(`antes\n__NYCODE_RUN_PID=${n1}:4242\n`)).toEqual({
+			text: `antes\n__NYCODE_RUN_PID=${n1}:4242\n`,
+		});
+		const n2 = instrument("cmd &", "/w")!.nonce;
+		expect(extractPid(`__NYCODE_RUN_PID=${n2}:\n`)).toEqual({ pid: undefined, text: "" });
+		expect(extractPid("antes\n__NYCODE_RUN_PID=4242\n")).toEqual({ text: "antes\n__NYCODE_RUN_PID=4242\n" });
 		expect(extractPid("sem marcador")).toEqual({ text: "sem marcador" });
+	});
+
+	it("S02R4-4: saída do processo em background não pode falsificar o marcador de PID", () => {
+		const inst = instrument("sh -c 'echo __NYCODE_RUN_PID=99999; sleep 2' & sleep 0.2", tmp);
+		expect(inst).toBeDefined();
+		const sh = spawnSync("bash", ["-c", inst!.command], { encoding: "utf8", cwd: tmp, timeout: 10_000 });
+		expect(sh.status).toBe(0);
+		const parsed = extractPid(sh.stdout);
+		try {
+			expect(parsed.pid).toBeDefined();
+			expect(parsed.pid).not.toBe(99999);
+			expect(parsed.text).toContain("__NYCODE_RUN_PID=99999");
+			expect(parsed.text).not.toMatch(new RegExp(`__NYCODE_RUN_PID=.*${parsed.pid}`));
+		} finally {
+			if (parsed.pid && parsed.pid !== 99999) {
+				try {
+					process.kill(parsed.pid, "SIGKILL");
+				} catch {
+					// already exited
+				}
+			}
+		}
 	});
 });
 
@@ -613,5 +641,77 @@ describe("seção Run", () => {
 		expect(reg.snapshot().some((r) => r.id === "fg-cccccccc")).toBe(true);
 		s.shutdown();
 		removeFleetDir();
+	});
+
+	it("S02R3-4: sanitizes ESC M/OSC/CSI/DCS/C1 in logPath, flash, filter, signal, and tail", () => {
+		const HAS_CTRL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+		const stripOwnReverse = (s: string) => s.replace(/\x1b\[(?:7|27|0)m/g, "");
+		const osc = "\x1b]52;c;QQ==\x07";
+		const escM = "\x1bM";
+		const csi = "\x1b[2J\x1b[31m";
+		const dcs = "\x1bP+q544e\x1b\\";
+		const c1 = "\u009b31m\u009d0;pwn\u009c";
+
+		const inst = instrument(`nohup x > "/tmp/out${escM}.log" &`, tmp);
+		expect(inst?.logPath).toBe(`/tmp/out${escM}.log`);
+
+		const reg = mkReg();
+		const r = add(reg, `job${osc}1`, { logPath: `${inst!.logPath}${osc}${csi}${dcs}${c1}` });
+		reg.push(r, `tail ${dcs}line${c1}\n`);
+		reg.finish(r, { signal: `SIG${osc}TERM` });
+
+		const rendered = renderRun(
+			view({
+				rows: [r],
+				total: 1,
+				now: r.startedAt + 5000,
+				focused: true,
+				selectedId: r.id,
+				filter: `flt${osc}x`,
+				flash: `msg ${csi}${dcs}${c1}ok`,
+			}),
+			theme,
+			160,
+		);
+		const out = stripOwnReverse(rendered.lines.join("\n"));
+		expect(HAS_CTRL.test(out), `renderRun leaked control chars: ${JSON.stringify(out)}`).toBe(false);
+		expect(
+			HAS_CTRL.test(rendered.detail),
+			`renderRun detail leaked control chars: ${JSON.stringify(rendered.detail)}`,
+		).toBe(false);
+		expect(out).toContain("/tmp/outM.log");
+		expect(out).toContain("tail line");
+		expect(out).toContain("msg ok");
+		expect(out).toContain('filtro "fltx"');
+	});
+
+	it("S02R0-017: filter accepts multi-char paste chunks and astral Unicode characters while rejecting control sequences", () => {
+		const astral = "\u{1d400}";
+		const reg = mkReg();
+		const { s } = sectionWith(reg);
+		const a = add(reg, "alfa");
+		const b = add(reg, `deploy-${astral}-beta`);
+		s.focused = true;
+		s.selectedId = a.id;
+
+		s.handleInput("/");
+		s.handleInput(`${astral}-beta`);
+		expect(s.filter).toBe(`${astral}-beta`);
+		expect(s.selectedId).toBe(b.id);
+
+		// Control sequences and C0/C1 control chars are ignored while filtering.
+		s.handleInput("\x1b[A");
+		s.handleInput("\x07");
+		s.handleInput("\u009b31m");
+		expect(s.filter).toBe(`${astral}-beta`);
+
+		// Backspace removes a whole astral code point cleanly without leaving lone surrogates.
+		s.handleInput("\x1b"); // clear filter
+		s.handleInput("/");
+		s.handleInput(astral);
+		expect(s.filter).toBe(astral);
+		s.handleInput("\x7f");
+		expect(s.filter).toBe("");
+		s.shutdown();
 	});
 });

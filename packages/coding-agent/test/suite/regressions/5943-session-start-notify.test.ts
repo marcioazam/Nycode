@@ -52,13 +52,15 @@ type RebindContext = {
 
 type ReloadCommandContext = {
 	hideThinkingBlock: boolean;
+	outputPad: 0 | 1;
+	toolOutputExpanded?: boolean;
 	session: {
 		isStreaming: boolean;
 		isCompacting: boolean;
 		reload: (options?: { beforeSessionStart?: () => void | Promise<void> }) => Promise<void>;
 		resourceLoader: { getThemes: () => { themes: [] } };
 		extensionRunner: unknown;
-		modelRegistry: { getError: () => string | undefined };
+		modelRuntime: { getError: () => string | undefined };
 	};
 	settingsManager: {
 		getHttpIdleTimeoutMs: () => number;
@@ -82,6 +84,7 @@ type ReloadCommandContext = {
 	editor: unknown;
 	defaultEditor: { setPaddingX: (padding: number) => void; setAutocompleteMaxVisible: (maxVisible: number) => void };
 	themeController: { applyFromSettings: () => Promise<void> };
+	applyRuntimeSettings: () => void;
 	resetExtensionUI: () => void;
 	rebuildChatFromMessages: () => void;
 	setupAutocompleteProvider: () => void;
@@ -121,6 +124,8 @@ function createReloadCommandContext(overrides: ReloadCommandContextOverrides = {
 	const editor = overrides.editor ?? {};
 	return {
 		hideThinkingBlock: overrides.hideThinkingBlock ?? false,
+		outputPad: overrides.outputPad ?? 1,
+		toolOutputExpanded: overrides.toolOutputExpanded ?? false,
 		session: {
 			isStreaming: false,
 			isCompacting: false,
@@ -129,7 +134,7 @@ function createReloadCommandContext(overrides: ReloadCommandContextOverrides = {
 			},
 			resourceLoader: { getThemes: () => ({ themes: [] }) },
 			extensionRunner: {},
-			modelRegistry: { getError: () => undefined },
+			modelRuntime: { getError: () => undefined },
 			...overrides.session,
 		},
 		settingsManager: {
@@ -156,6 +161,7 @@ function createReloadCommandContext(overrides: ReloadCommandContextOverrides = {
 		themeController: { applyFromSettings: async () => {}, ...overrides.themeController },
 		customHeader: overrides.customHeader,
 		builtInHeader: overrides.builtInHeader,
+		applyRuntimeSettings: overrides.applyRuntimeSettings ?? (() => {}),
 		resetExtensionUI: overrides.resetExtensionUI ?? (() => {}),
 		rebuildChatFromMessages: overrides.rebuildChatFromMessages ?? (() => {}),
 		setupAutocompleteProvider: overrides.setupAutocompleteProvider ?? (() => {}),
@@ -164,7 +170,11 @@ function createReloadCommandContext(overrides: ReloadCommandContextOverrides = {
 		maybeSaveImplicitProjectTrustAfterReload: overrides.maybeSaveImplicitProjectTrustAfterReload ?? (() => false),
 		showStatus: overrides.showStatus ?? (() => {}),
 		showWarning: overrides.showWarning ?? (() => {}),
-		showError: overrides.showError ?? (() => {}),
+		showError:
+			overrides.showError ??
+			((message) => {
+				throw new Error(`Unexpected showError: ${message}`);
+			}),
 	};
 }
 
@@ -419,9 +429,10 @@ describe("regression #5943: session_start transient UI", () => {
 	it("refreshes hideThinkingBlock before rebuilding chat during reload", async () => {
 		initTheme("dark", false);
 		const events: string[] = [];
+		const errors: string[] = [];
 		let context: ReloadCommandContext;
 		context = createReloadCommandContext({
-			settingsManager: { getHideThinkingBlock: () => true },
+			settingsManager: { getHideThinkingBlock: () => true, getOutputPad: () => 0 },
 			session: {
 				reload: async (options) => {
 					events.push("reload");
@@ -432,12 +443,47 @@ describe("regression #5943: session_start transient UI", () => {
 			rebuildChatFromMessages: () => {
 				events.push(`rebuild:${context.hideThinkingBlock}`);
 			},
+			applyRuntimeSettings: () => {
+				events.push("applyRuntimeSettings");
+			},
+			themeController: {
+				applyFromSettings: async () => {
+					events.push("applyTheme");
+				},
+			},
+			setupAutocompleteProvider: () => {
+				events.push("setupAutocompleteProvider");
+			},
+			setupExtensionShortcuts: () => {
+				events.push("setupExtensionShortcuts");
+			},
+			showLoadedResources: () => {
+				events.push("showLoadedResources");
+			},
+			showStatus: () => {
+				events.push("showStatus");
+			},
+			showError: (message) => {
+				errors.push(message);
+			},
 		});
 
 		await interactiveModePrototype.handleReloadCommand.call(context);
 
+		expect(errors).toEqual([]);
 		expect(context.hideThinkingBlock).toBe(true);
-		expect(events).toEqual(["reload", "rebuild:true", "start:true"]);
+		expect(context.outputPad).toBe(0);
+		expect(events).toEqual([
+			"reload",
+			"rebuild:true",
+			"start:true",
+			"applyRuntimeSettings",
+			"applyTheme",
+			"setupAutocompleteProvider",
+			"setupExtensionShortcuts",
+			"showLoadedResources",
+			"showStatus",
+		]);
 	});
 
 	it("keeps the reload blocker focused until async reload completes", async () => {
@@ -445,6 +491,9 @@ describe("regression #5943: session_start transient UI", () => {
 		const editor = {};
 		let focused: unknown;
 		let chatRestored = false;
+		const errors: string[] = [];
+		const statuses: string[] = [];
+		const postReloadSteps: string[] = [];
 		let markReloadWaiting!: () => void;
 		let finishReload!: () => void;
 		const reloadWaiting = new Promise<void>((resolve) => {
@@ -471,6 +520,24 @@ describe("regression #5943: session_start transient UI", () => {
 			rebuildChatFromMessages: () => {
 				chatRestored = true;
 			},
+			applyRuntimeSettings: () => {
+				postReloadSteps.push("applyRuntimeSettings");
+			},
+			setupAutocompleteProvider: () => {
+				postReloadSteps.push("setupAutocompleteProvider");
+			},
+			setupExtensionShortcuts: () => {
+				postReloadSteps.push("setupExtensionShortcuts");
+			},
+			showLoadedResources: () => {
+				postReloadSteps.push("showLoadedResources");
+			},
+			showStatus: (message) => {
+				statuses.push(message);
+			},
+			showError: (message) => {
+				errors.push(message);
+			},
 		});
 
 		const reloadPromise = interactiveModePrototype.handleReloadCommand.call(context);
@@ -478,10 +545,58 @@ describe("regression #5943: session_start transient UI", () => {
 
 		expect(chatRestored).toBe(true);
 		expect(focused).not.toBe(editor);
+		expect(postReloadSteps).toEqual([]);
 
 		finishReload();
 		await reloadPromise;
 
+		expect(errors).toEqual([]);
+		expect(postReloadSteps).toEqual([
+			"applyRuntimeSettings",
+			"setupAutocompleteProvider",
+			"setupExtensionShortcuts",
+			"showLoadedResources",
+		]);
+		expect(statuses).toHaveLength(1);
 		expect(focused).toBe(editor);
+	});
+
+	it("restores editor focus and reports reload errors when session.reload rejects", async () => {
+		initTheme("dark", false);
+		const editor = {};
+		let focused: unknown;
+		const errors: string[] = [];
+		const statuses: string[] = [];
+		let appliedRuntimeSettings = false;
+
+		const context = createReloadCommandContext({
+			editor,
+			session: {
+				reload: async () => {
+					throw new Error("boom");
+				},
+			},
+			ui: {
+				setFocus: (component) => {
+					focused = component;
+				},
+			},
+			applyRuntimeSettings: () => {
+				appliedRuntimeSettings = true;
+			},
+			showStatus: (message) => {
+				statuses.push(message);
+			},
+			showError: (message) => {
+				errors.push(message);
+			},
+		});
+
+		await interactiveModePrototype.handleReloadCommand.call(context);
+
+		expect(focused).toBe(editor);
+		expect(appliedRuntimeSettings).toBe(false);
+		expect(statuses).toEqual([]);
+		expect(errors).toEqual(["Reload failed: boom"]);
 	});
 });

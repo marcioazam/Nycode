@@ -9,9 +9,10 @@ import { DatabaseSync } from "node:sqlite";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT, follow } from "@p2/app/v1";
 import { Chat } from "../../plugins/chat/contract.ts";
-import { SessionReads } from "../../plugins/search/contract.ts";
+import { SearchIndex, SessionReads } from "../../plugins/search/contract.ts";
 import { SearchDb } from "../../plugins/search/db.ts";
-import { Sessions } from "../../plugins/sessions/contract.ts";
+import { Catalog, SessionOperations, Sessions } from "../../plugins/sessions/contract.ts";
+import { startServer } from "../../src/hosts/server.ts";
 import { Browser, browserTests } from "./browser.ts";
 import { type Fixture, holdIn, startFixture, until } from "./helpers.ts";
 
@@ -121,4 +122,84 @@ describe("unread answers", () => {
 			}
 		},
 	);
+
+	it("preserves unread answer markers from /tree branches across a server restart", async () => {
+		const root = mkdtempSync(join(tmpdir(), "p2-unread-restart-"));
+		const dataDir = join(root, "data");
+		try {
+			let sessionId = "";
+			const first = await startServer({ dataDir, port: 0, fake: true, web: false });
+			try {
+				await first.host.root(async (ctx) => {
+					const catalog = await ctx.get(Catalog, {});
+					const operations = await ctx.get(SessionOperations, {});
+					const index = await ctx.get(SearchIndex, {});
+					const session = await operations.create({ cwd: root, title: "Branched" }, ctx);
+					sessionId = session.id;
+					await catalog.update(
+						{
+							id: session.id,
+							main: 2,
+							branches: [
+								{ conversation: 2, label: "branch", parent: 1 },
+								{ conversation: 1, label: null },
+							],
+						},
+						ctx,
+					);
+					await index.index(
+						{
+							session: session.id,
+							conversation: 1,
+							messages: [
+								{ conversationId: 1, entryId: 10, role: "assistant", timestamp: 1, text: "root answer" },
+							],
+							through: 10,
+						},
+						ctx,
+					);
+					await index.index(
+						{
+							session: session.id,
+							conversation: 2,
+							messages: [
+								{ conversationId: 2, entryId: 20, role: "assistant", timestamp: 2, text: "branch answer" },
+							],
+							through: 20,
+						},
+						ctx,
+					);
+					await index.index(
+						{
+							session: session.id,
+							conversation: 3,
+							messages: [
+								{ conversationId: 3, entryId: 30, role: "assistant", timestamp: 3, text: "subagent answer" },
+							],
+							through: 30,
+						},
+						ctx,
+					);
+					await index.markRead({ session: session.id, through: 15 }, ctx);
+					assert.equal(index.answers.value[session.id], 20);
+					assert.equal(index.reads.value[session.id], 15);
+				}, BACKGROUND_CONTEXT);
+			} finally {
+				await first.close();
+			}
+
+			const restarted = await startServer({ dataDir, port: 0, fake: true, web: false });
+			try {
+				await restarted.host.root(async (ctx) => {
+					const index = await ctx.get(SearchIndex, {});
+					assert.equal(index.answers.value[sessionId], 20);
+					assert.equal(index.reads.value[sessionId], 15);
+				}, BACKGROUND_CONTEXT);
+			} finally {
+				await restarted.close();
+			}
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
 });

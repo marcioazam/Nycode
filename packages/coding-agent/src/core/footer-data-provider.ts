@@ -115,6 +115,7 @@ export class FooterDataProvider {
 	private gitWatcherRetryTimer: ReturnType<typeof setTimeout> | null = null;
 	private refreshInFlight = false;
 	private refreshPending = false;
+	private refreshGeneration = 0;
 	private disposed = false;
 
 	constructor(cwd: string) {
@@ -172,6 +173,9 @@ export class FooterDataProvider {
 		}
 
 		this.cwd = cwd;
+		this.refreshGeneration++;
+		this.refreshInFlight = false;
+		this.refreshPending = false;
 		if (this.refreshTimer) {
 			clearTimeout(this.refreshTimer);
 			this.refreshTimer = null;
@@ -186,6 +190,9 @@ export class FooterDataProvider {
 	/** Internal: cleanup */
 	dispose(): void {
 		this.disposed = true;
+		this.refreshGeneration++;
+		this.refreshInFlight = false;
+		this.refreshPending = false;
 		if (this.refreshTimer) {
 			clearTimeout(this.refreshTimer);
 			this.refreshTimer = null;
@@ -217,10 +224,11 @@ export class FooterDataProvider {
 			return;
 		}
 
+		const generation = this.refreshGeneration;
 		this.refreshInFlight = true;
 		try {
 			const nextBranch = await this.resolveGitBranchAsync();
-			if (this.disposed) return;
+			if (this.disposed || this.refreshGeneration !== generation) return;
 			if (this.cachedBranch !== undefined && this.cachedBranch !== nextBranch) {
 				this.cachedBranch = nextBranch;
 				this.notifyBranchChange();
@@ -228,10 +236,12 @@ export class FooterDataProvider {
 			}
 			this.cachedBranch = nextBranch;
 		} finally {
-			this.refreshInFlight = false;
-			if (this.refreshPending && !this.disposed) {
-				this.refreshPending = false;
-				this.scheduleRefresh();
+			if (this.refreshGeneration === generation) {
+				this.refreshInFlight = false;
+				if (this.refreshPending && !this.disposed) {
+					this.refreshPending = false;
+					this.scheduleRefresh();
+				}
 			}
 		}
 	}

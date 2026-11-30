@@ -104,7 +104,7 @@ export class Persistence {
 	 */
 	decode(document: StoredDocument, definition: AnyDefinition, context: Context): Loaded {
 		const { record, deltasSinceBase } = document;
-		this.checkHost(record.host, definition);
+		this.checkHost(record.host, definition, record.key ?? "");
 		checkReadable(record, definition);
 		// The engine stores what commits gave it: JSON objects of the record's version.
 		const stored = document.value as JsonObject;
@@ -130,14 +130,21 @@ export class Persistence {
 
 	/**
 	 * Throws unless a record's `host` fits how `definition` keys its documents: a host-keyed definition reads only
-	 * records belonging to their key's host (`host` set: the key is the address key), a string-keyed one or a singleton
-	 * only records belonging to none. No implicit conversion: the owner fails, the data stays (an explicit store
-	 * migration converts it).
+	 * records belonging to their key's host (`host` set to the canonical address key of the declared kind), a
+	 * string-keyed one or a singleton only records belonging to none. No implicit conversion: the owner fails, the data
+	 * stays (an explicit store migration converts it).
 	 */
-	checkHost(host: string | undefined, definition: AnyDefinition): void {
+	checkHost(host: string | undefined, definition: AnyDefinition, key?: string): void {
 		const keyedBy = this.#host;
 		if (keyedBy === undefined && host === undefined) return;
-		if (keyedBy !== undefined && host !== undefined) return;
+		if (keyedBy !== undefined && host !== undefined) {
+			if (key !== undefined && host !== key) {
+				const got = JSON.stringify(host);
+				const expected = JSON.stringify(key);
+				throw new Error(`${definition.name}: stored with host ${got} for key ${expected} (host must equal key)`);
+			}
+			if (kindOfKey(host) === keyedBy.kind) return;
+		}
 		const stored = host === undefined ? "string keys" : `addresses of ${kindOfKey(host)}`;
 		const declared = keyedBy === undefined ? "string keys" : `addresses of ${keyedBy.kind}`;
 		throw new Error(`${definition.name}: stored with ${stored}, declared with ${declared} (convert it explicitly)`);

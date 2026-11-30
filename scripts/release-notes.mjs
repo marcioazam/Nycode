@@ -4,8 +4,29 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const DEFAULT_REPO = "marcioazam/nycode";
+function resolveDefaultRepo() {
+	if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY;
+	try {
+		const pkgPath = path.resolve(
+			path.dirname(fileURLToPath(import.meta.url)),
+			"..",
+			"packages",
+			"coding-agent",
+			"package.json",
+		);
+		const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+		const url = typeof pkg?.repository === "string" ? pkg.repository : pkg?.repository?.url;
+		const match = typeof url === "string" ? /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(url) : null;
+		if (match) return match[1];
+	} catch {
+		// Fall through if package metadata is unavailable.
+	}
+	return "";
+}
+
+const DEFAULT_REPO = resolveDefaultRepo();
 const DEFAULT_BASE_PATH = "packages/coding-agent";
 const DEFAULT_CHANGELOG = "packages/coding-agent/CHANGELOG.md";
 const DEFAULT_FIX_SINCE_TAG = "v0.74.0";
@@ -222,7 +243,11 @@ function normalizeLinkTarget(target, options) {
 	}
 
 	const route = isDirectoryTarget(pathPart, repositoryPath) ? "tree" : "blob";
-	return `https://github.com/${options.repo}/${route}/${options.tag}/${encodeURI(repositoryPath)}${query}${fragment}`;
+	// Preserve existing valid %XX escapes from the markdown URL reference while encoding raw characters and bare '%'.
+	const encodedPath = repositoryPath.replace(/(%[0-9A-Fa-f]{2})|([^%]+|%)/g, (match, escape) =>
+		escape ?? encodeURI(match),
+	);
+	return `https://github.com/${options.repo}/${route}/${options.tag}/${encodedPath}${query}${fragment}`;
 }
 
 function normalizeReleaseNoteLinks(markdown, options) {

@@ -30,20 +30,21 @@ import {
 
 describe("Track 3: CLI two-pass extension flag reconciliation", () => {
 	it("restores trailing positional prompts swallowed by boolean extension flags in Pass 1", () => {
-		const raw = ["--plan", "Fix the flaky test"];
+		// Not a built-in boolean flag (unlike --plan), so Pass 1 swallows the prompt.
+		const raw = ["--dry-run", "Fix the flaky test"];
 		const pass1 = parseArgs(raw);
-		expect(pass1.unknownFlags.get("plan")).toBe("Fix the flaky test");
+		expect(pass1.unknownFlags.get("dry-run")).toBe("Fix the flaky test");
 		expect(pass1.messages).toEqual([]);
 
 		reconcileExtensionFlags(raw, pass1, [
 			{
 				flags: new Map([
-					["plan", { type: "boolean" }],
+					["dry-run", { type: "boolean" }],
 					["profile", { type: "string" }],
 				]),
 			},
 		]);
-		expect(pass1.unknownFlags.get("plan")).toBe(true);
+		expect(pass1.unknownFlags.get("dry-run")).toBe(true);
 		expect(pass1.messages).toEqual(["Fix the flaky test"]);
 	});
 
@@ -120,7 +121,7 @@ describe("Track 3: @file size caps and binary/UTF-8 guard + bug-report env names
 		}
 	});
 
-	it("collects both NYCODE_* and PI_* env variable names without secret keys", () => {
+	it("collects only NYCODE_* env variable names, without legacy PI_* or secret keys", () => {
 		const names = collectNycodeEnvVariableNames({
 			NYCODE_OFFLINE: "1",
 			NYCODE_COMPACT_AT: "120000",
@@ -128,7 +129,7 @@ describe("Track 3: @file size caps and binary/UTF-8 guard + bug-report env names
 			ANTHROPIC_API_KEY: "sk-ant-secret",
 			PATH: "/usr/bin",
 		});
-		expect(names).toEqual(["NYCODE_COMPACT_AT", "NYCODE_OFFLINE", "PI_LEGACY_FLAG"]);
+		expect(names).toEqual(["NYCODE_COMPACT_AT", "NYCODE_OFFLINE"]);
 	});
 });
 

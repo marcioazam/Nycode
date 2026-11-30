@@ -157,6 +157,20 @@ function initialView(path: string): FileView {
 		: "file";
 }
 
+function readComments(key: string): ReviewComment[] {
+	try {
+		const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+		return Array.isArray(saved) ? (saved as ReviewComment[]) : [];
+	} catch {
+		return [];
+	}
+}
+
+function persistComments(key: string, next: ReviewComment[]) {
+	if (next.length) localStorage.setItem(key, JSON.stringify(next));
+	else localStorage.removeItem(key);
+}
+
 // Right-hand panel for the viewed conversation's working directory. All data comes
 // from that conversation's execution environment via the worker; media and downloads
 // use the separately authorized /workspace-file endpoint. Where it is (tab, folder,
@@ -290,19 +304,19 @@ export function WorkspacePanel({
 	const [diff, setDiff] = useState<Loaded<Extract<WorkspaceResult, { kind: "diff" }>>>({ loading: true });
 	// Draft review comments survive reloads, per conversation, until sent or discarded.
 	const commentsKey = `nycode-review:${sessionId}:${conversationId}`;
+	const commentsKeyRef = useRef(commentsKey);
+	commentsKeyRef.current = commentsKey;
 	const [comments, setCommentsState] = useState<ReviewComment[]>([]);
 	useEffect(() => {
-		try {
-			const saved: unknown = JSON.parse(localStorage.getItem(commentsKey) ?? "[]");
-			setCommentsState(Array.isArray(saved) ? (saved as ReviewComment[]) : []);
-		} catch {
-			setCommentsState([]);
-		}
+		setCommentsState(readComments(commentsKey));
 	}, [commentsKey]);
-	const setComments = (next: ReviewComment[]) => {
-		setCommentsState(next);
-		if (next.length) localStorage.setItem(commentsKey, JSON.stringify(next));
-		else localStorage.removeItem(commentsKey);
+	const setComments = (next: SetStateAction<ReviewComment[]>) => {
+		const key = commentsKey;
+		setCommentsState((current) => {
+			const resolved = typeof next === "function" ? next(current) : next;
+			persistComments(key, resolved);
+			return resolved;
+		});
 	};
 	// The open comment box (new or edit) is kept too, so a reload mid-typing loses nothing.
 	const editorKey = `nycode-review-editor:${sessionId}:${conversationId}`;
@@ -326,8 +340,18 @@ export function WorkspacePanel({
 		if (!onSend || sending || !batch.length) return;
 		setSending(true);
 		const ids = new Set(batch.map((comment) => comment.id));
+		const key = commentsKey;
 		onSend(reviewMessage(batch.toSorted((a, b) => a.path.localeCompare(b.path) || a.end - b.end)))
-			.then(() => setComments(comments.filter((comment) => !ids.has(comment.id))))
+			.then(() => {
+				if (commentsKeyRef.current === key) {
+					setComments((current) => current.filter((comment) => !ids.has(comment.id)));
+				} else {
+					persistComments(
+						key,
+						readComments(key).filter((comment) => !ids.has(comment.id)),
+					);
+				}
+			})
 			.catch(() => {})
 			.finally(() => setSending(false));
 	};
@@ -931,7 +955,7 @@ export function WorkspacePanel({
 								type="button"
 								className="icon-button"
 								aria-label="Delete comment"
-								onClick={() => setComments(comments.filter((entry) => entry.id !== comment.id))}
+								onClick={() => setComments((current) => current.filter((entry) => entry.id !== comment.id))}
 							>
 								<CloseIcon />
 							</button>
@@ -1239,7 +1263,10 @@ export function WorkspacePanel({
 						<button
 							type="button"
 							className="icon-button"
-							onClick={() => setVersion((current) => current + 1)}
+							onClick={() => {
+								invalidate(sessionId, conversationId);
+								setVersion((current) => current + 1);
+							}}
 							aria-label="Refresh"
 							title="Refresh"
 						>

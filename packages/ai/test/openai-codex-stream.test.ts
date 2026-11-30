@@ -3184,4 +3184,76 @@ describe("openai-codex streaming", () => {
 		expect(result.content.find((content) => content.type === "text")?.text).toBe("Hello");
 		expect(codexRequests).toBe(4);
 	});
+
+	it("extracts chatgpt-account-id from base64url JWT payloads containing - and _ across padding variants", async () => {
+		const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT" })).toString("base64url");
+		const model = buildCodexModel("gpt-5.1-codex");
+		const context = normalizeContext({
+			systemPrompt: "You are a helpful assistant.",
+			messages: [{ role: "user", content: "Say hello", timestamp: Date.now() }],
+		});
+
+		const seenPadLengths = new Set<number>();
+		for (const accountId of ["acc_base64url_1", "acc_base64url_12", "acc_base64url_123"]) {
+			const unpaddedPayload = Buffer.from(
+				JSON.stringify({
+					name: "José xx>xx?",
+					"https://api.openai.com/auth": { chatgpt_account_id: accountId },
+				}),
+				"utf8",
+			).toString("base64url");
+			expect(unpaddedPayload).toContain("-");
+			expect(unpaddedPayload).toContain("_");
+			expect(unpaddedPayload).not.toContain("=");
+
+			const padLen = (4 - (unpaddedPayload.length % 4)) % 4;
+			seenPadLengths.add(padLen);
+			const paddedPayload = `${unpaddedPayload}${"=".repeat(padLen)}`;
+
+			for (const payloadSegment of padLen === 0 ? [unpaddedPayload] : [unpaddedPayload, paddedPayload]) {
+				const seenAccountIds: Array<string | null> = [];
+				const encoder = new TextEncoder();
+				vi.stubGlobal(
+					"fetch",
+					vi.fn(async (_input: string | URL, init?: RequestInit) => {
+						const headers = new Headers(init?.headers);
+						seenAccountIds.push(headers.get("chatgpt-account-id"));
+						return new Response(
+							new ReadableStream<Uint8Array>({
+								start(controller) {
+									controller.enqueue(encoder.encode(buildSSEPayload({ status: "completed" })));
+									controller.close();
+								},
+							}),
+							{ status: 200, headers: { "content-type": "text/event-stream" } },
+						);
+					}),
+				);
+
+				const result = await streamOpenAICodexResponses(model, context, {
+					apiKey: `${header}.${payloadSegment}.sig`,
+					transport: "sse",
+				}).result();
+				expect(result.stopReason).toBe("stop");
+				expect(seenAccountIds).toEqual([accountId]);
+			}
+		}
+		expect(seenPadLengths).toEqual(new Set([0, 1, 2]));
+
+		// Invalid misaligned padding must still fail account extraction (needs ==, given only =).
+		const needsTwoPads = Buffer.from(
+			JSON.stringify({
+				name: "José xx>xx?",
+				"https://api.openai.com/auth": { chatgpt_account_id: "acc_base64url_12" },
+			}),
+			"utf8",
+		).toString("base64url");
+		const misalignedPad = needsTwoPads.length % 4 === 2 ? `${needsTwoPads}=` : `${needsTwoPads}==`;
+		const badResult = await streamOpenAICodexResponses(model, context, {
+			apiKey: `${header}.${misalignedPad}.sig`,
+			transport: "sse",
+		}).result();
+		expect(badResult.stopReason).toBe("error");
+		expect(badResult.errorMessage).toContain("Failed to extract accountId from token");
+	});
 });

@@ -261,6 +261,7 @@ export const extensionChromeMethods = {
 	},
 
 	resetExtensionUI(this: InteractiveMode): void {
+		this.extensionUIGeneration++;
 		if (this.extensionDialogs.length > 0) {
 			for (const dialog of this.extensionDialogs) {
 				dialog.component.dispose?.();

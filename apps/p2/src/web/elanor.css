@@ -8,6 +8,8 @@
 
 @import "@earendil-works/elanor-fonts/mallos-serif.css";
 @import "@earendil-works/elanor-fonts/commit-mono.css";
-@import "@earendil-works/design-tokens/nycode.css";
+/* The rebrand named this nycode.css, but @earendil-works/design-tokens ships no nycode brand (0.1.0):
+   pi.css is the brand these styles were designed for; anything else is a redesign, not a fix. */
+@import "@earendil-works/design-tokens/pi.css";
 /* Elanor's component styles, all in its "elanor" cascade layer: p2's unlayered rules win over them. */
 @import "@earendil-works/elanor-react/elanor.min.css";

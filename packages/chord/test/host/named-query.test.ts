@@ -389,6 +389,46 @@ describe("the mapping's projection", () => {
 		await host.close(context);
 		await store.close(context);
 	});
+
+	it("refuses an unknown column in reads at declaration instead of failing late in SQLite (S04R2-S3-F)", async () => {
+		const store = await memoryStore();
+		const Plain = defineTable("plain", {
+			version: 1,
+			columns: { id: int(), text: str() },
+			key: ["id"],
+		});
+		const Bad = local("app.bad-reads", {
+			version: 1,
+			params: {},
+			members: { rows: queries(obj({ text: str() }), { all: obj({}) }) },
+		});
+		let declarationError: unknown;
+		const host = createHost({ store, onError: () => {} });
+		const bad = defineFacet((h) => {
+			h.serve(Bad, (_, self) => {
+				const table = self.table(Plain);
+				try {
+					return {
+						rows: self.queries(
+							table,
+							{ map: (row) => ({ text: row.text }), reads: ["naem"] },
+							{ all: (_args: Record<string, never>) => query(Plain) },
+						),
+					};
+				} catch (error) {
+					declarationError = error;
+					throw error;
+				}
+			});
+		});
+		await host.load([{ name: "@test/bad", facet: bad }], context);
+		await expect(host.get(Bad, {}, context)).rejects.toThrow();
+		expect(declarationError).toBeInstanceOf(Error);
+		expect((declarationError as Error).message).toContain('query "all"');
+		expect((declarationError as Error).message).toContain('"naem"');
+		await host.close(context);
+		await store.close(context);
+	});
 });
 
 describe("bindings across reloads (code review round 1)", () => {

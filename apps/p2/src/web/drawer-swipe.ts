@@ -70,6 +70,7 @@ export function useDrawerSwipe(): {
 		const clear = () => {
 			for (const element of elements()) element.style.removeProperty("transition");
 			drawer.current?.style.removeProperty("transform");
+			drawer.current?.style.removeProperty("visibility");
 			drawer.current?.style.removeProperty("will-change");
 			scrim.current?.style.removeProperty("opacity");
 		};
@@ -135,7 +136,10 @@ export function useDrawerSwipe(): {
 				// Drop the keyboard (and its viewport resize) while the drawer covers the composer.
 				if (!swipe.open && document.activeElement instanceof HTMLElement) document.activeElement.blur();
 				for (const element of elements()) element.style.transition = "none";
-				if (drawer.current) drawer.current.style.willChange = "transform";
+				if (drawer.current) {
+					drawer.current.style.visibility = "visible";
+					drawer.current.style.willChange = "transform";
+				}
 				swipe.width = width;
 				swipe.uncancelable = !cancelable;
 				swipe.taken = true;

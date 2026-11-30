@@ -23,6 +23,7 @@ import {
 	WebScripts,
 } from "../../src/index.ts";
 import { publishTo, scriptsFacet } from "../../src/node/surfaces/current.ts";
+import { transported } from "../support.ts";
 
 type TestPrincipal = { readonly kind: "server" } | { readonly kind: "user"; readonly id: string };
 
@@ -370,12 +371,13 @@ describe("outdated clients", () => {
 	});
 
 	it("asks the server's base at a reconnect: another one stops the loop, then calls outdated", async () => {
-		const { client, server, outdated, sockets, setServerBase } = await setup([]);
+		const timers: ManualTimer[] = [];
+		const { client, server, outdated, sockets, setServerBase } = await setup([], [], { manual: timers });
 		setServerBase("B2");
 		sockets[0]!.link.close();
 		await until(() => outdated.length === 1);
-		await new Promise((resolve) => setTimeout(resolve, 400));
-		expect([sockets.length <= 2, outdated]).toEqual([true, ["outdated (waiting)"]]);
+		await transported();
+		expect([sockets.length, timers.length, outdated]).toEqual([1, 0, ["outdated (waiting)"]]);
 		await client.stop(context);
 		await server.close(context);
 	});
@@ -405,10 +407,15 @@ describe("part limits", () => {
 		await within.client.stop(context);
 		await within.server.close(context);
 		// The scripts object's set is past 32 bytes: the client never gets it, so it keeps the code it started with.
-		const past = await setup([a1], [a2], { shown: [a2], limits: { part: 32 } });
-		await new Promise((resolve) => setTimeout(resolve, 100));
+		const timers: ManualTimer[] = [];
+		const past = await setup([a1], [a2], { shown: [a2], limits: { part: 32 }, manual: timers });
+		const scripts = past.client.host.hold(WebScripts, {}, context);
+		await until(() => scripts.state.value.kind === "failed");
+		expect(scripts.state.value).toMatchObject({ kind: "failed", cause: { error: { code: "too_large" } } });
+		await transported();
 		expect(past.fetched).toEqual([]);
 		expect((await past.client.host.get(Greeting, {}, context)).text.value).toBe("hello");
+		scripts.release();
 		await past.client.stop(context);
 		await past.server.close(context);
 	});
@@ -420,13 +427,16 @@ describe("a static client (follow: false)", () => {
 		const { client, server, fetched, outdated } = await setup([one], [script("notes", "d2", "two")], {
 			follow: false,
 		});
+		const observed = await client.host.get(WebScripts, {}, context);
 		await publishTo(server, "web", setOf("B1", [script("notes", "d2", "two")]), context);
 		await publishTo(server, "web", setOf("B2", []), context);
-		await new Promise((resolve) => setTimeout(resolve, 100));
+		await until(() => observed.set.value.base === "B2");
+		await transported();
 		expect([fetched, outdated]).toEqual([[], []]);
 		const greeting = await client.host.get(Greeting, {}, context);
 		expect(greeting.text.value).toBe("one");
 		greeting.release();
+		observed.release();
 		await client.stop(context);
 		await server.close(context);
 	});

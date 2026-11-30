@@ -11,14 +11,30 @@
  * (which detach by themselves) leave no `$!`, so they are not detected. For `a && b &` the pid is the
  * backgrounded subshell; stopping walks its descendants.
  */
+import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 
 export const PID_MARK = "__NYCODE_RUN_PID=";
 
+const MAX_ACTIVE_NONCES = 256;
+const activeNonces = new Set<string>();
+
+function issueNonce(): string {
+	const nonce = randomBytes(12).toString("hex");
+	activeNonces.add(nonce);
+	if (activeNonces.size > MAX_ACTIVE_NONCES) {
+		const oldest = activeNonces.values().next().value;
+		if (oldest !== undefined) activeNonces.delete(oldest);
+	}
+	return nonce;
+}
+
 export interface Instrumented {
 	/** Command to run in place of the original. */
 	command: string;
+	/** Per-invocation nonce authenticating the PID marker line. */
+	nonce: string;
 	/** The backgrounded list without the `&`, what `r` restarts. */
 	display: string;
 	/** Absolute log file found in `> file`, when it can be known without running the shell. */
@@ -138,8 +154,10 @@ export function instrument(command: string, cwd: string): Instrumented | undefin
 	const semi = lastTopLevel(before, ";");
 	const list = before.slice(semi + 1).trim();
 	if (!list) return undefined;
+	const nonce = issueNonce();
 	return {
-		command: `${cmd}\n__nycode_rc=$?; echo "${PID_MARK}$!"; (exit $__nycode_rc)`,
+		command: `${cmd}\n__nycode_rc=$?; echo "${PID_MARK}${nonce}:$!"; (exit $__nycode_rc)`,
+		nonce,
 		display: list,
 		logPath: redirectTarget(list, cwd, s.hasCd),
 		trailing: cmd.slice(s.amp + 1).trim() === "",
@@ -160,11 +178,20 @@ function lastTopLevel(text: string, ch: string): number {
 	return at;
 }
 
-/** Pid from the marker line (0 or absent = none) and the output without that line. */
-export function extractPid(text: string): { pid?: number; text: string } {
-	const re = new RegExp(`^${PID_MARK}(\\d*)\\r?\\n?`, "m");
-	const m = re.exec(text);
-	if (!m) return { text };
-	const pid = m[1] ? Number(m[1]) : undefined;
-	return { pid: pid && pid > 1 ? pid : undefined, text: text.replace(re, "") };
+/** Pid from the authenticated marker line (0 or absent = none) and the output without that line. */
+export function extractPid(text: string, nonce?: string): { pid?: number; text: string } {
+	const re = new RegExp(`^${PID_MARK}([0-9a-f]{24}):(\\d*)\\r?\\n?`, "gm");
+	let found: { index: number; length: number; nonce: string; rawPid: string } | undefined;
+	for (const m of text.matchAll(re)) {
+		const candidate = m[1]!;
+		const allowed = nonce !== undefined ? candidate === nonce : activeNonces.has(candidate);
+		if (allowed) {
+			found = { index: m.index, length: m[0].length, nonce: candidate, rawPid: m[2] ?? "" };
+		}
+	}
+	if (!found) return { text };
+	activeNonces.delete(found.nonce);
+	const pid = found.rawPid ? Number(found.rawPid) : undefined;
+	const stripped = text.slice(0, found.index) + text.slice(found.index + found.length);
+	return { pid: pid && pid > 1 ? pid : undefined, text: stripped };
 }

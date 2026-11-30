@@ -71,7 +71,10 @@ export function normalizeSessionName(value: string): string | undefined {
 	return name.length > 0 ? name : undefined;
 }
 
-export type RegisteredExtensionFlagMap = ReadonlyMap<string, { type: "boolean" | "string" }>;
+export type RegisteredExtensionFlagMap = ReadonlyMap<string, Pick<ExtensionFlag, "type">>;
+
+/** Built-in extension flags declared as boolean so they never consume a following positional prompt. */
+const BUILTIN_BOOLEAN_EXTENSION_FLAGS = new Set(["plan", "strict-mcp-config"]);
 
 function parseBooleanFlagLiteral(raw: string): boolean | undefined {
 	const normalized = raw.trim().toLowerCase();
@@ -104,13 +107,14 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 			result.help = true;
 		} else if (arg === "--version" || arg === "-v") {
 			result.version = true;
-		} else if (arg === "--mode") {
-			const mode = args[i + 1];
-			if (mode === undefined || mode.startsWith("-")) {
+		} else if (arg === "--mode" || arg.startsWith("--mode=")) {
+			const hasEquals = arg.startsWith("--mode=");
+			const mode = hasEquals ? arg.slice("--mode=".length) : args[i + 1];
+			if (!hasEquals && (mode === undefined || mode.startsWith("-"))) {
 				result.diagnostics.push({ type: "error", message: "--mode requires text, json, or rpc" });
 				continue;
 			}
-			i++;
+			if (!hasEquals) i++;
 			if (mode !== "text" && mode !== "json" && mode !== "rpc") {
 				result.diagnostics.push({
 					type: "error",
@@ -194,6 +198,13 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 			}
 		} else if (arg === "--export" && i + 1 < args.length) {
 			result.export = args[++i];
+		} else if (arg.startsWith("--export=")) {
+			const exportPath = arg.slice("--export=".length);
+			if (exportPath.length === 0) {
+				result.diagnostics.push({ type: "error", message: "--export requires a file path" });
+			} else {
+				result.export = exportPath;
+			}
 		} else if ((arg === "--extension" || arg === "-e") && i + 1 < args.length) {
 			result.extensions = result.extensions ?? [];
 			result.extensions.push(args[++i]);
@@ -233,6 +244,9 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 			} else {
 				result.listModels = true;
 			}
+		} else if (arg.startsWith("--list-models=")) {
+			const pattern = arg.slice("--list-models=".length);
+			result.listModels = pattern.length > 0 ? pattern : true;
 		} else if (arg === "--tui-mode") {
 			const mode = args[i + 1];
 			if (mode === "regular" || mode === "fullscreen") {
@@ -285,7 +299,7 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 				const flagName = arg.slice(2);
 				const registered = extensionFlags?.get(flagName);
 				const next = args[i + 1];
-				if (registered?.type === "boolean") {
+				if (registered ? registered.type === "boolean" : BUILTIN_BOOLEAN_EXTENSION_FLAGS.has(flagName)) {
 					result.unknownFlags.set(flagName, true);
 				} else if (registered?.type === "string") {
 					if (next !== undefined && !next.startsWith("-")) {

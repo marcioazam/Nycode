@@ -10,6 +10,7 @@ PROMPT_PARTS=()
 # Bounded by default (upstream: unlimited); 0 asks for unlimited explicitly.
 MAX_ITERATIONS=20
 COMPLETION_PROMISE="null"
+FORCE=false
 
 # Parse options and positional arguments
 while [[ $# -gt 0 ]]; do
@@ -27,6 +28,7 @@ ARGUMENTS:
 OPTIONS:
   --max-iterations <n>           Maximum iterations before auto-stop (default: 20; 0 = unlimited)
   --completion-promise '<text>'  Promise phrase (USE QUOTES for multi-word)
+  --force                        Replace an existing active loop from another session
   -h, --help                     Show this help message
 
 DESCRIPTION:
@@ -99,8 +101,17 @@ HELP_EOF
       echo "   Note: Multi-word promises must be quoted!" >&2
       exit 1
     fi
-    COMPLETION_PROMISE="$2"
+    NORMALIZED_PROMISE=$(printf '%s' "$2" | perl -0777 -pe 's/^\s+|\s+$//g; s/\s+/ /g')
+    if [[ -z "$NORMALIZED_PROMISE" ]]; then
+      echo "Error: --completion-promise must not be whitespace-only" >&2
+      exit 1
+    fi
+    COMPLETION_PROMISE="$NORMALIZED_PROMISE"
     shift 2
+    ;;
+  --force)
+    FORCE=true
+    shift
     ;;
   *)
     # Non-option argument - collect all as prompt parts
@@ -128,8 +139,33 @@ if [[ -z "$PROMPT" ]]; then
   exit 1
 fi
 
+RALPH_STATE_FILE=".claude/ralph-loop.local.md"
+CURRENT_SESSION="${CLAUDE_CODE_SESSION_ID:-}"
+
 # Create state file for stop hook (markdown with YAML frontmatter)
 mkdir -p .claude
+
+# Refuse to silently overwrite an active loop owned by another session
+if [[ -f "$RALPH_STATE_FILE" ]] && [[ "$FORCE" != "true" ]]; then
+  EXISTING_FRONTMATTER=$(sed -n '/^---$/,/^---$/{ /^---$/d; p; }' "$RALPH_STATE_FILE")
+  EXISTING_SESSION=$(printf '%s\n' "$EXISTING_FRONTMATTER" | grep '^session_id:' | sed 's/session_id: *//' || true)
+  EXISTING_ITERATION=$(printf '%s\n' "$EXISTING_FRONTMATTER" | grep '^iteration:' | sed 's/iteration: *//' || true)
+  if [[ -z "$CURRENT_SESSION" ]] || [[ "$EXISTING_SESSION" != "$CURRENT_SESSION" ]]; then
+    OWNER_INFO=""
+    if [[ -n "$EXISTING_SESSION" ]]; then
+      OWNER_INFO=" (session: $EXISTING_SESSION"
+      if [[ -n "$EXISTING_ITERATION" ]]; then
+        OWNER_INFO="$OWNER_INFO, iteration: $EXISTING_ITERATION"
+      fi
+      OWNER_INFO="$OWNER_INFO)"
+    elif [[ -n "$EXISTING_ITERATION" ]]; then
+      OWNER_INFO=" (iteration: $EXISTING_ITERATION)"
+    fi
+    echo "Error: Another Ralph loop is already active in this directory${OWNER_INFO}." >&2
+    echo "Run /cancel-ralph to stop it first, or pass --force to replace it." >&2
+    exit 1
+  fi
+fi
 
 # Quote completion promise for YAML if it contains special chars or is not null
 if [[ -n "$COMPLETION_PROMISE" ]] && [[ "$COMPLETION_PROMISE" != "null" ]]; then
@@ -138,11 +174,12 @@ else
   COMPLETION_PROMISE_YAML="null"
 fi
 
-cat >.claude/ralph-loop.local.md <<EOF
+write_state_file() {
+  cat <<EOF
 ---
 active: true
 iteration: 1
-session_id: ${CLAUDE_CODE_SESSION_ID:-}
+session_id: ${CURRENT_SESSION}
 max_iterations: $MAX_ITERATIONS
 completion_promise: $COMPLETION_PROMISE_YAML
 started_at: "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -150,6 +187,22 @@ started_at: "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 $PROMPT
 EOF
+}
+
+if [[ -f "$RALPH_STATE_FILE" ]]; then
+  TEMP_FILE="${RALPH_STATE_FILE}.tmp.$$"
+  write_state_file >"$TEMP_FILE"
+  mv "$TEMP_FILE" "$RALPH_STATE_FILE"
+else
+  if ! (
+    set -C
+    write_state_file >"$RALPH_STATE_FILE"
+  ) 2>/dev/null; then
+    echo "Error: Another Ralph loop was started concurrently in this directory." >&2
+    echo "Run /cancel-ralph to stop it first, or pass --force to replace it." >&2
+    exit 1
+  fi
+fi
 
 # Output setup message
 cat <<EOF
