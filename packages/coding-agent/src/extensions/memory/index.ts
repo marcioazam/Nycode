@@ -5,10 +5,10 @@
  * files under <agent dir>/memory/<project-slug>/ with a MEMORY.md index whose
  * content is injected into the system prompt each session; `autoMemoryStorage: "claude"`
  * uses Claude Code's own store for the project instead (claude-store.ts). The agent manages
- * memories through the memory tool (save / read / delete / list).
+ * memories through the memory tool (save / read / delete / list / search), while user-pinned
+ * directives live separately in STANDING.md (/memory pin|unpin|standing).
  */
 
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -16,13 +16,12 @@ import * as path from "node:path";
 import { Type } from "typebox";
 import { getAgentDir } from "../../config.ts";
 import { StringEnum } from "../../core/extensions/nycode-ai-extension-view.ts";
-import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
-import { SettingsManager } from "../../core/settings-manager.ts";
+import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { scanMemoryWrite } from "../../core/permissions/content-safety.ts";
 import { withFileMutationQueue } from "../../core/tools/file-mutation-queue.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { repoRoot } from "../_shared/project/project-root.ts";
-import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { claudeSettingsChain, readSettingsChain } from "../_shared/settings/settings-chain.ts";
 import { atomicWriteFile } from "../_shared/util/atomic-write.ts";
@@ -30,7 +29,20 @@ import { statToken } from "../_shared/util/stat-token.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import { capForContext } from "../_shared/web/output-guard.ts";
 import { claudeFrontmatter, claudeMemoryDir, type MemoryStorage, memoryStorageSetting } from "./claude-store.ts";
+import { handleMemoryCommand, setAutoMemoryEnabledSetting } from "./commands.ts";
+
+export { setAutoMemoryEnabledSetting };
+
+import {
+	evaluateCompactionRecovery,
+	type MemoryRecoveryOutcome,
+	readNoteSection,
+	removeNoteFromIndex,
+	searchMemoryIndex,
+	upsertNoteInIndex,
+} from "./fts-index.ts";
 import { memoryNotice } from "./notice.ts";
+import { createStandingReader } from "./standing.ts";
 
 export const INDEX_FILE = "MEMORY.md";
 
@@ -70,10 +82,7 @@ function legacySlug(cwd: string): string {
 }
 
 /** The project a memory store belongs to: the repository root, so subdirectory
- * sessions share one store, matching Claude ("derived from the git repository, so
- * all worktrees and subdirectories within the same repo share one auto memory
- * directory. Outside a git repo, the project root is used instead."). Falls back
- * to cwd when there is no project marker. */
+ * sessions share one store, matching Claude. Falls back to cwd when there is no project marker. */
 function memoryProject(cwd: string): string {
 	return repoRoot(cwd) ?? cwd;
 }
@@ -97,15 +106,12 @@ export function resolveMemoryDir(cwd: string, override?: string, storage: Memory
 export function autoMemoryEnabled(setting: unknown, env: NodeJS.ProcessEnv): boolean {
 	const disable = (env.CLAUDE_CODE_DISABLE_AUTO_MEMORY ?? "").trim().toLowerCase();
 	if (disable === "1" || disable === "true") return false;
-	// Claude: "Set to 0 to force auto memory on even when --bare mode or
-	// autoMemoryEnabled: false would otherwise disable it."
 	if (disable === "0" || disable === "false") return true;
 	return setting !== false;
 }
 
 /** Set or replace the ISO 8601 `modified:` field inside a memory's YAML frontmatter.
- * Files without frontmatter are returned untouched: Claude never adds frontmatter to
- * a file that has none. */
+ * Files without frontmatter are returned untouched. */
 export function stampModified(content: string, iso: string): string {
 	const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
 	if (!match) return content;
@@ -125,11 +131,7 @@ function leadingLineBreak(text: string): number {
 	return text.startsWith("\n") ? 1 : 0;
 }
 
-/** Drop every `<!-- ... -->` (and the line break after it) in one pass. A regex strip
- * can rebuild a comment from one nested in another: `<!-<!-- x -->-- y -->` loses the
- * inner comment and becomes `<!--- y -->`. After a removal the scan resumes three
- * characters back, so a comment assembled across the cut is removed too; an opener
- * that never closes stays as text. */
+/** Drop every `<!-- ... -->` (and the line break after it) in one pass. */
 function removeComments(text: string): string {
 	let out = text;
 	let cursor = 0;
@@ -144,31 +146,22 @@ function removeComments(text: string): string {
 	return out;
 }
 
-/** The index content that actually loads: YAML frontmatter and block-level HTML
- * comments are stripped, so they neither show in the prompt nor count toward the
- * 200-line / 25KB read limits, matching Claude Code. */
+/** The index content that actually loads: YAML frontmatter and block-level HTML comments are stripped. */
 export function stripNonLoaded(text: string): string {
 	return removeComments(text.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, ""));
 }
 
-/** Move a store written under an older slug to the current one, once. Two earlier
- * formats can orphan a user's memories on upgrade: the released digest-of-cwd slug
- * (before the store was anchored on the repository root, so a subdirectory session
- * resolved to a different dir), and the pre-digest slug. Newest format first. */
+/** Move a store written under an older slug to the current one, once. */
 export function migrateLegacyStore(cwd: string): void {
 	const current = memoryDir(cwd);
 	if (fs.existsSync(current)) return;
 	const base = path.join(getAgentDir(), "memory");
-	// projectSlug(cwd) differs from current only for a subdirectory session (current is
-	// keyed on the repo root); for a repo-root session it equals current and is skipped.
 	const candidates = [path.join(base, projectSlug(cwd)), path.join(base, legacySlug(cwd))];
 	for (const legacy of candidates) {
 		if (legacy === current || !fs.existsSync(legacy)) continue;
 		try {
 			fs.renameSync(legacy, current);
 		} catch (error) {
-			// A failed migration must not take down session start, but the session then has no
-			// memories while they sit under the old slug, which reads as having lost them.
 			console.warn(
 				`nycode-memory: could not move ${legacy} to ${current}: ${errorMessage(error)}; this session starts without those memories`,
 			);
@@ -177,24 +170,15 @@ export function migrateLegacyStore(cwd: string): void {
 	}
 }
 
-/** Whether adding this memory would push the index past what a session can load.
- * Claude reports an explicit error instead of silently writing a memory that will
- * never be seen; replacing an existing entry is not growth. */
+/** Whether adding this memory would push the index past what a session can load. */
 export function indexWouldOverflow(index: string, name: string, description: string): boolean {
-	// Editing an entry that already exists is always allowed: it adds no entry, and
-	// refusing it would strand a user whose index is already at the bound with no way
-	// to revise their way back under it. An over-long description is bounded anyway,
-	// since the injected index is capped at read time.
 	const isUpdate = index.split("\n").some((entry) => entry.startsWith(entryPrefix(name)));
 	if (isUpdate) return false;
-	// Only the loaded content counts: frontmatter and comments are stripped first.
 	const next = stripNonLoaded(upsertIndexLine(index, name, description));
 	return indexLines(next).length > INDEX_MAX_LINES || Buffer.byteLength(next, "utf-8") > INDEX_MAX_BYTES;
 }
 
-/** Where the index stands against the read limits, measured on the loaded content
- * (frontmatter and comments stripped): 'over' past either bound, 'near' within
- * 10% of one, else 'ok'. Claude reminds near a limit and errors over it. */
+/** Where the index stands against the read limits, measured on the loaded content. */
 function indexReadState(index: string): "ok" | "near" | "over" {
 	const loaded = stripNonLoaded(index);
 	const lines = indexLines(loaded).length;
@@ -204,15 +188,13 @@ function indexReadState(index: string): "ok" | "near" | "over" {
 	return "ok";
 }
 
-type MemoryToolResult = { content: Array<{ type: "text"; text: string }>; details: Record<string, never> };
+type MemoryToolResult = {
+	content: Array<{ type: "text"; text: string }>;
+	details: Record<string, never>;
+	isError?: boolean;
+};
 
-/** Write a memory and its index line, or say why it cannot be written. The whole
- * read-modify-write holds the index's mutation queue: tool calls run in parallel, so
- * two unqueued saves both read the same index and the second silently drops the first's
- * line. The queue keys ONLY on the index, the shared file every save touches, and never
- * also on the memory file: a second nested queue self-deadlocks when a memory name
- * canonicalizes to the same key as the index (e.g. `memory.md` and `MEMORY.md` under a
- * case-insensitive filesystem, since the queue keys on realpath). */
+/** Write a memory and its index line, validating content safety before touching disk. */
 async function saveMemory(
 	dir: string,
 	indexPath: string,
@@ -225,20 +207,51 @@ async function saveMemory(
 	if (!name || !description || !content) {
 		return { content: [{ type: "text", text: "save requires name, description, and content." }], details: {} };
 	}
+
+	const descVerdict = scanMemoryWrite(description);
+	if (descVerdict.kind === "block") {
+		return {
+			content: [{ type: "text", text: `${descVerdict.reason} Nothing was written.` }],
+			details: {},
+			isError: true,
+		};
+	}
+	const contentVerdict = scanMemoryWrite(content);
+	if (contentVerdict.kind === "block") {
+		return {
+			content: [{ type: "text", text: `${contentVerdict.reason} Nothing was written.` }],
+			details: {},
+			isError: true,
+		};
+	}
+
+	const safeDescription = descVerdict.sanitized;
+	const safeContent = contentVerdict.sanitized;
+	if (!safeDescription || !safeContent) {
+		return {
+			content: [
+				{ type: "text", text: "Memory description and content cannot be empty after redacting <private> blocks." },
+			],
+			details: {},
+			isError: true,
+		};
+	}
+
 	return withFileMutationQueue(
 		indexPath,
 		async (): Promise<MemoryToolResult> => /* NOSONAR typescript:S7503 - withFileMutationQueue takes a Promise-returning function */ {
 			const index = readIndex(dir);
 			fs.mkdirSync(dir, { recursive: true });
-			// A memory with frontmatter records its write time; one without is left as-is in Nycode's own store and
-			// given Claude Code's frontmatter in Claude's.
-			const file = storage === "claude" ? claudeFrontmatter(content, name, description) : content;
-			fs.writeFileSync(path.join(dir, `${name}.md`), stampModified(file, now));
-			const nextIndex = upsertIndexLine(index, name, description);
+			const file = storage === "claude" ? claudeFrontmatter(safeContent, name, safeDescription) : safeContent;
+			const stamped = stampModified(file, now);
+			fs.writeFileSync(path.join(dir, `${name}.md`), stamped);
+			const nextIndex = upsertIndexLine(index, name, safeDescription);
 			writeIndex(indexPath, nextIndex);
-			// Claude measures the index after the write: over a read limit the write still
-			// succeeds, but an error tells Claude to rewrite the index (everything past
-			// the limit is dropped on the next load); near a limit, a reminder to shorten.
+			try {
+				upsertNoteInIndex(dir, name, stamped, now);
+			} catch {
+				// FTS5 mirror is derived and rebuildable from markdown files.
+			}
 			const state = indexReadState(nextIndex);
 			if (state === "over") {
 				return {
@@ -267,29 +280,78 @@ async function saveMemory(
 	);
 }
 
-/** The read action: a memory's body, capped for context, or a not-found message. */
-function readMemory(dir: string, name: string): MemoryToolResult {
+/** Splits an optional `slug#section` reference into its slug and section parts. */
+function splitNameAndSection(
+	rawName: string,
+	explicitSection?: string,
+): { readonly slug: string; readonly section?: string } {
+	const hashIdx = rawName.indexOf("#");
+	if (hashIdx >= 0) {
+		const slug = slugifyName(rawName.slice(0, hashIdx));
+		const inlineSection = rawName.slice(hashIdx + 1).trim();
+		return { slug, section: explicitSection?.trim() || inlineSection || undefined };
+	}
+	return { slug: slugifyName(rawName), section: explicitSection?.trim() || undefined };
+}
+
+/** The read action: a memory's full body or a single section (`section` or `name#section`), capped for context. */
+function readMemory(dir: string, rawName: string, explicitSection?: string): MemoryToolResult {
+	const { slug, section } = splitNameAndSection(rawName, explicitSection);
 	try {
-		const body = fs.readFileSync(path.join(dir, `${name}.md`), "utf-8");
+		const body = fs.readFileSync(path.join(dir, `${slug}.md`), "utf-8");
+		if (section) {
+			const extracted = readNoteSection(body, section);
+			if (extracted === undefined) {
+				return {
+					content: [{ type: "text", text: `No section "${section}" in memory ${slug}.` }],
+					details: {},
+				};
+			}
+			return { content: [{ type: "text", text: capForContext(extracted) }], details: {} };
+		}
 		return { content: [{ type: "text", text: capForContext(body) }], details: {} };
 	} catch (error) {
-		// Only a missing file is "no such memory"; anything else (a directory in its place, a
-		// permission problem) sends the model hunting for a name that is actually there.
 		if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
 			return {
-				content: [{ type: "text", text: `Memory ${name} could not be read: ${errorMessage(error)}` }],
+				content: [{ type: "text", text: `Memory ${slug} could not be read: ${errorMessage(error)}` }],
 				details: {},
 			};
 		}
-		return { content: [{ type: "text", text: `No memory named ${name}.` }], details: {} };
+		return { content: [{ type: "text", text: `No memory named ${slug}.` }], details: {} };
 	}
 }
 
-/** The delete action: remove a memory's index line and then its file, queued on the index
- * like save (single key, no deadlock). The index moves first because it is what the prompt
- * and /memory show: a failure before it is written leaves both the file and the index as
- * they were, and a failure after it leaves an orphan file rather than an index line
- * pointing at a file that is gone. Each outcome is reported as what actually happened. */
+/** The search action: FTS5 search across memory notes with optional `paths` boost and `hit_count` tracking. */
+function searchMemory(dir: string, query: string | undefined, paths?: readonly string[]): MemoryToolResult {
+	const trimmed = query?.trim() ?? "";
+	if (!trimmed) {
+		return { content: [{ type: "text", text: "search requires query." }], details: {} };
+	}
+	try {
+		const hits = searchMemoryIndex(dir, trimmed, { paths });
+		if (hits.length === 0) {
+			return { content: [{ type: "text", text: `No memories matched "${trimmed}".` }], details: {} };
+		}
+		const lines = hits.map((hit) => `- ${hit.ref} (${hit.heading}, hits: ${hit.hitCount}): ${hit.snippet}`);
+		return {
+			content: [
+				{
+					type: "text",
+					text: `Matches for "${trimmed}" (use read with name or name#section):\n${lines.join("\n")}`,
+				},
+			],
+			details: {},
+		};
+	} catch (error) {
+		return {
+			content: [{ type: "text", text: `Memory search failed: ${errorMessage(error)}` }],
+			details: {},
+			isError: true,
+		};
+	}
+}
+
+/** The delete action: remove a memory's index line and then its file, queued on the index. */
 async function deleteMemory(dir: string, indexPath: string, name: string): Promise<MemoryToolResult> {
 	try {
 		return await withFileMutationQueue(
@@ -302,8 +364,6 @@ async function deleteMemory(dir: string, indexPath: string, name: string): Promi
 				try {
 					fs.rmSync(path.join(dir, `${name}.md`), { force: true });
 				} catch (error) {
-					// Out of the index, so it is gone from every surface the user sees; saying the
-					// delete failed would be false, and silence would leave the stray file unexplained.
 					return {
 						content: [
 							{
@@ -313,6 +373,11 @@ async function deleteMemory(dir: string, indexPath: string, name: string): Promi
 						],
 						details: {},
 					};
+				}
+				try {
+					removeNoteFromIndex(dir, name);
+				} catch {
+					// FTS5 mirror is derived and rebuildable.
 				}
 				return { content: [{ type: "text", text: `Deleted memory ${name}.` }], details: {} };
 			},
@@ -338,14 +403,10 @@ export function capIndexForPrompt(index: string): string {
 		text = withinLines.join("\n");
 	}
 	if (dropped <= 0) return loaded;
-	return `${text}\n(${dropped} more memories not shown; use the memory tool with action "list")`;
+	return `${text}\n(${dropped} more memories not shown; use the memory tool with action "list" or "search")`;
 }
 
-/** A memory's file name. Letters and digits of any script survive: an ASCII-only slug
- * reduced every non-Latin name to one fallback, so distinct memories overwrote each
- * other. `memory` is never produced, because on a case-insensitive filesystem memory.md
- * is the MEMORY.md index, and writing one destroys the other. Cut by code point, so a
- * character outside the basic plane is never split. */
+/** A memory's file name. `memory` and `standing` are reserved to prevent collisions with `MEMORY.md` and `STANDING.md`. */
 export function slugifyName(name: string): string {
 	const slug = [
 		...name
@@ -356,16 +417,15 @@ export function slugifyName(name: string): string {
 		.slice(0, 64)
 		.join("");
 	if (slug === "") return "untitled";
-	return slug === "memory" ? "memory-note" : slug;
+	if (slug === "memory") return "memory-note";
+	if (slug === "standing") return "standing-note";
+	return slug;
 }
 
-/** The exact key prefix of a memory's index line; matching on a substring would also
- * hit another entry whose description merely mentions this memory. */
 const entryPrefix = (name: string): string => `- [${name}](${name}.md):`;
 
 /** Add or replace this memory's line in the index, keyed by its markdown link target. */
 export function upsertIndexLine(index: string, name: string, description: string): string {
-	// One line per memory: a newline in the description would break line-based matching.
 	const line = `${entryPrefix(name)} ${description.replace(/\s+/g, " ").trim()}`;
 	const lines = index.split("\n").filter((l) => l.trim().length > 0 && !l.startsWith(entryPrefix(name)));
 	if (lines.length === 0 || !lines[0].startsWith("#")) lines.unshift("# Memory index");
@@ -379,25 +439,28 @@ export function removeIndexLine(index: string, name: string): string {
 }
 
 const MemoryParams = Type.Object({
-	action: StringEnum(["save", "read", "delete", "list"] as const, { description: "What to do" }),
-	name: Type.Optional(Type.String({ description: "Short kebab-case memory name (save/read/delete)" })),
+	action: StringEnum(["save", "read", "delete", "list", "search"] as const, { description: "What to do" }),
+	name: Type.Optional(
+		Type.String({ description: "Short kebab-case memory name (save/read/delete; supports name#section on read)" }),
+	),
+	section: Type.Optional(Type.String({ description: "Optional heading or anchor to read a single section (read)" })),
 	description: Type.Optional(Type.String({ description: "One-line summary shown in the always-loaded index (save)" })),
 	content: Type.Optional(Type.String({ description: "Full memory content in markdown (save)" })),
+	query: Type.Optional(Type.String({ description: "Search query across all saved notes (search)" })),
+	paths: Type.Optional(
+		Type.Array(Type.String(), { description: "Optional file paths to boost in search ranking (search)" }),
+	),
 });
 
 function readIndex(dir: string): string {
 	try {
 		return fs.readFileSync(path.join(dir, INDEX_FILE), "utf-8");
 	} catch (error) {
-		// Only a missing file means an empty index. Treating any other failure as empty
-		// lets the next read-modify-write clobber every existing entry.
 		if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
 		throw error;
 	}
 }
 
-/** For display paths, where a transiently unreadable index should not break the
- * session; the mutating paths go through readIndex and refuse instead. */
 function readIndexQuietly(dir: string): string {
 	try {
 		return readIndex(dir);
@@ -406,21 +469,14 @@ function readIndexQuietly(dir: string): string {
 	}
 }
 
-/** Replace the index through a rename so a crash mid-write cannot truncate it. */
 function writeIndex(indexPath: string, content: string): void {
 	atomicWriteFile(indexPath, content);
 }
 
-/** The settings chain that decides `autoMemoryEnabled` and `autoMemoryDirectory`:
- * user settings always, then project settings (nearest at or above cwd) only when
- * approved, since a project's `autoMemoryDirectory` is honored under the same trust
- * rule as hooks in settings files. Later files win. */
 export function memorySettingsFiles(cwd: string, home: string, approved: boolean): string[] {
 	return claudeSettingsChain(cwd, home, approved);
 }
 
-/** Merge the two memory settings across the chain, later files winning per key;
- * managed policy settings win over every file, per Claude's settings precedence. */
 export function readMemorySettings(
 	files: string[],
 	managed: Record<string, unknown> = readManagedSettings(),
@@ -437,52 +493,27 @@ export function readMemorySettings(
 	return merged;
 }
 
-/** Write `autoMemoryEnabled` into the user settings file, preserving every other key
- * and creating the file and its config directory when absent. Claude's /memory toggle
- * writes to the user scope (always <home>/.claude); the value takes effect from
- * the next session start, which is where autoMemoryEnabled is read.
- *
- * An absent file starts from an empty object so the toggle still lands. A file that is
- * PRESENT but unparseable is refused, not overwritten: clobbering it would destroy the
- * user's hooks, env and permissions config. The caller surfaces the returned failure. */
-export function setAutoMemoryEnabledSetting(value: boolean): { ok: true } | { ok: false; error: string } {
-	const dir = userConfigDir();
-	const file = path.join(dir, "settings.json");
-	let current: Record<string, unknown> = {};
-	let raw: string | undefined;
-	try {
-		raw = fs.readFileSync(file, "utf-8");
-	} catch (error) {
-		// Only a missing file means start fresh; any other read failure propagates.
-		if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+function formatRecoveryHint(outcome: MemoryRecoveryOutcome): string | undefined {
+	switch (outcome.kind) {
+		case "confirmed":
+			if (outcome.topMatches.length === 0) return undefined;
+			return `Post-compaction memory recovery (${outcome.indexedNotes} notes indexed): relevant refs ${outcome.topMatches.join(", ")}. Use memory(read) or memory(search) if needed.`;
+		case "failed":
+			return `Post-compaction memory index recovery failed (${outcome.reason}); fall back to memory(list) or memory(read).`;
+		case "unknown":
+		case "unavailable":
+			return undefined;
 	}
-	if (raw !== undefined) {
-		try {
-			const parsed = JSON.parse(raw);
-			if (parsed !== null && typeof parsed === "object") current = parsed as Record<string, unknown>;
-		} catch {
-			// Present but unparseable: refuse rather than overwrite the user's config.
-			return { ok: false, error: "settings.json is not valid JSON; not modified" };
-		}
-	}
-	current.autoMemoryEnabled = value;
-	fs.mkdirSync(dir, { recursive: true });
-	// Atomic like writeIndex: a crash mid-write must not truncate the user's settings, which
-	// also hold their hooks, env and permissions config.
-	atomicWriteFile(file, `${JSON.stringify(current, null, 2)}\n`);
-	return { ok: true };
 }
 
 export default function memoryExtension(nycode: ExtensionAPI): void {
 	let dir = memoryDir(process.cwd());
 	let enabled = true;
 	let storage: MemoryStorage = "nycode";
-
-	// The index is injected every turn but changes only through the tool or an external
-	// edit, so a turn costs one stat instead of a full read. The stat token (mtime plus
-	// size) catches external edits; save and delete drop the cache outright, since a
-	// rename landing within one mtime tick at the same size would slip past the token.
 	let indexCache: { token: string; index: string } | null = null;
+	let pendingRecoveryHint: string | undefined;
+
+	const standingReader = createStandingReader(() => dir);
 
 	const indexStatToken = (): string => {
 		try {
@@ -498,11 +529,6 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		return indexCache.index;
 	};
 
-	// These extensions also load inside spawned subagent processes, which carry the
-	// NYCODE_SUBAGENT marker. Claude does not load the main conversation's auto memory
-	// into subagents (they get their own store through the agent `memory:` field), so
-	// everything here no-ops there: no index injection, no notify, and the tool never
-	// touches the parent store. Read per call so tests can flip the env var.
 	const inSubagent = (): boolean => Boolean(process.env.NYCODE_SUBAGENT);
 
 	nycode.on("session_start", (_event, ctx) => {
@@ -515,19 +541,64 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		storage = memoryStorageSetting(settings.autoMemoryStorage);
 		dir = enabled ? resolveMemoryDir(ctx.cwd, override, storage) : memoryDir(ctx.cwd);
 		indexCache = null;
+		pendingRecoveryHint = undefined;
+		standingReader.invalidate();
 		if (!enabled) return;
 		const notice = memoryNotice(dir, readIndexQuietly(dir), ctx.ui.theme);
 		// U+2063 (invisible) asks the harness core patch for a neutral-background box; without it the mark takes no column.
 		if (notice) ctx.ui.notify(`\u2063${notice}`, "info");
 	});
 
+	nycode.on("session_compact", (event, ctx) => {
+		if (inSubagent() || !enabled) return;
+		const outcome = evaluateCompactionRecovery(dir, event.compactionEntry?.summary);
+		pendingRecoveryHint = formatRecoveryHint(outcome);
+		if (outcome.kind === "confirmed" && outcome.topMatches.length > 0) {
+			ctx.ui.notify(
+				`Memory recovery confirmed (${outcome.indexedNotes} notes): ${outcome.topMatches.join(", ")}`,
+				"info",
+			);
+		} else if (outcome.kind === "failed") {
+			ctx.ui.notify(`Memory recovery failed: ${outcome.reason}`, "warning");
+		}
+	});
+
 	nycode.on("before_agent_start", (event) => {
 		if (inSubagent() || !enabled) return;
+		const standingText = standingReader.readPromptText();
 		const index = readIndexCached();
-		if (!index.trim()) return;
-		const text = `Persistent memories from earlier sessions (index):\n\n${capIndexForPrompt(index)}\nUse the memory tool with action "read" to load a memory's full content when relevant.`;
-		if (addPromptSection(event, "memory", text)) return;
-		return { systemPrompt: `${event.systemPrompt}\n\n## Memory\n\n${text}` };
+		const recovery = pendingRecoveryHint;
+		pendingRecoveryHint = undefined;
+
+		const memoryParts: string[] = [];
+		if (index.trim()) {
+			memoryParts.push(
+				`Persistent memories from earlier sessions (index):\n\n${capIndexForPrompt(index)}\nUse the memory tool with action "read" (or "search") to load relevant content.`,
+			);
+		}
+		if (recovery) memoryParts.push(recovery);
+		const memoryText = memoryParts.join("\n\n");
+
+		if (!standingText && !memoryText) return;
+
+		let fallbackPrompt = event.systemPrompt;
+		let usedFallback = false;
+
+		if (standingText) {
+			if (!addPromptSection(event, "standing_instructions", standingText)) {
+				fallbackPrompt = `${fallbackPrompt}\n\n<standing_instructions>\n${standingText}\n</standing_instructions>`;
+				usedFallback = true;
+			}
+		}
+
+		if (memoryText) {
+			if (!addPromptSection(event, "memory", memoryText)) {
+				fallbackPrompt = `${fallbackPrompt}\n\n## Memory\n\n${memoryText}`;
+				usedFallback = true;
+			}
+		}
+
+		if (usedFallback) return { systemPrompt: fallbackPrompt };
 	});
 
 	const memoryToolUnavailable = () => {
@@ -563,7 +634,6 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		content: string | undefined,
 	) {
 		try {
-			// Awaited here, not returned: the catch must see a queued write's rejection.
 			return await saveMemory(dir, indexPath, storage, name, description, content);
 		} catch (error) {
 			return {
@@ -582,8 +652,6 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 
 	async function deleteAction(indexPath: string, name: string | undefined) {
 		if (!name) return { content: [{ type: "text" as const, text: "delete requires name." }], details: {} };
-		// In a finally like the save path: a delete that throws mid-write must still
-		// drop the cache, or the next turn injects a stale index.
 		try {
 			return await deleteMemory(dir, indexPath, name);
 		} finally {
@@ -595,22 +663,31 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		name: "memory",
 		label: "Memory",
 		description:
-			"Persistent memory across sessions. Save durable facts, user preferences, corrections, and project decisions that are not derivable from the code. Give each saved memory `type` frontmatter from the documented vocabulary: user (who the user is), feedback (guidance on how to work), project (ongoing work and constraints), or reference (pointers to external resources). Actions: save (name + description + content), read (name), delete (name), list.",
+			"Persistent memory across sessions. Update canonical topic notes instead of duplicating. Give each saved memory `type` frontmatter: user, feedback, project, or reference. Actions: save (name + description + content), read (name or name#section, optional section), search (query, optional paths boost), delete (name), list.",
 		parameters: MemoryParams,
 		async execute(_id, params) {
 			const unavailable = memoryToolUnavailable();
 			if (unavailable) return unavailable;
-			const name = params.name ? slugifyName(params.name) : undefined;
 			const indexPath = path.join(dir, INDEX_FILE);
 
-			if (params.action === "save") return saveAction(indexPath, name, params.description, params.content);
-
-			if (params.action === "read") {
-				if (!name) return { content: [{ type: "text" as const, text: "read requires name." }], details: {} };
-				return readMemory(dir, name);
+			if (params.action === "save") {
+				const name = params.name ? slugifyName(params.name) : undefined;
+				return saveAction(indexPath, name, params.description, params.content);
 			}
 
-			if (params.action === "delete") return deleteAction(indexPath, name);
+			if (params.action === "read") {
+				if (!params.name) return { content: [{ type: "text" as const, text: "read requires name." }], details: {} };
+				return readMemory(dir, params.name, params.section);
+			}
+
+			if (params.action === "search") {
+				return searchMemory(dir, params.query, params.paths);
+			}
+
+			if (params.action === "delete") {
+				const name = params.name ? slugifyName(params.name) : undefined;
+				return deleteAction(indexPath, name);
+			}
 
 			const index = readIndexQuietly(dir);
 			return {
@@ -620,141 +697,18 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		},
 	});
 
-	// Claude's /memory lists the memory locations, opens one in the user's editor and toggles
-	// auto memory. The listing reads the settings chain live so it reflects a toggle written
-	// in the same session.
 	nycode.registerCommand("memory", {
-		description: "Show memory file locations, open one in your editor, or toggle auto memory (/memory [edit|on|off])",
-		handler: async (
-			args,
-			ctx,
-		) => /* NOSONAR typescript:S7503 - nycode types a command handler as returning Promise<void> */ {
-			const home = os.homedir();
-			const arg = args.trim().toLowerCase();
-
-			if (arg === "on" || arg === "off") return toggleAutoMemory(ctx, arg === "on");
-
-			if (arg === "edit") return editMemoryFile(ctx);
-
-			if (arg.length > 0) {
-				ctx.ui.notify("Usage: /memory [edit|on|off]", "error");
-				return;
-			}
-
-			showMemoryLocations(ctx, home);
+		description:
+			"Show memory locations, edit, toggle auto memory, or manage standing instructions (/memory [edit|on|off|pin|unpin|standing])",
+		handler: async (args, ctx) => {
+			await handleMemoryCommand(args, ctx, {
+				indexFile: INDEX_FILE,
+				memorySettingsFiles,
+				readMemorySettings,
+				autoMemoryEnabled,
+				resolveMemoryDir,
+				onStandingChanged: () => standingReader.invalidate(),
+			});
 		},
 	});
-}
-
-/** /memory on|off: write autoMemoryEnabled to the user settings file. */
-function toggleAutoMemory(ctx: ExtensionCommandContext, next: boolean): void {
-	let result: { ok: true } | { ok: false; error: string };
-	try {
-		result = setAutoMemoryEnabledSetting(next);
-	} catch (error) {
-		ctx.ui.notify(`Could not update auto memory: ${errorMessage(error)}`, "error");
-		return;
-	}
-	if (!result.ok) {
-		ctx.ui.notify(result.error, "error");
-		return;
-	}
-	ctx.ui.notify(
-		`Auto memory ${next ? "enabled" : "disabled"} in ${path.join(userConfigDir(), "settings.json")} (applies next session).`,
-		"info",
-	);
-}
-
-/** /memory with no argument: the memory locations and whether auto memory is on. */
-function showMemoryLocations(ctx: ExtensionCommandContext, home: string): void {
-	const approved = isProjectApprovedSilently(ctx);
-	const settings = readMemorySettings(memorySettingsFiles(ctx.cwd, home, approved));
-	const isEnabled = autoMemoryEnabled(settings.autoMemoryEnabled, process.env);
-	const override = typeof settings.autoMemoryDirectory === "string" ? settings.autoMemoryDirectory : undefined;
-	const store = resolveMemoryDir(ctx.cwd, override, memoryStorageSetting(settings.autoMemoryStorage));
-	const lines = [
-		"Memory",
-		`  Auto memory: ${isEnabled ? "on" : "off"}`,
-		`  Store:       ${store}`,
-		`  Index:       ${path.join(store, INDEX_FILE)}`,
-		...memoryFiles(ctx.cwd).map(({ label, file }) => `  ${label}: ${file}`),
-		"Edit one with /memory edit. Toggle with /memory on or /memory off.",
-	];
-	ctx.ui.notify(lines.join("\n"), "info");
-}
-
-/**
- * The CLAUDE.md locations /memory lists and edits. Claude's /memory lists every documented
- * location, including files that do not exist yet. The user file is nycode's own global context file in the agent
- * directory (D-62).
- */
-function memoryFiles(cwd: string): Array<{ label: string; file: string }> {
-	return [
-		{ label: "User memory (AGENTS.md)", file: path.join(userConfigDir(), "AGENTS.md") },
-		{ label: "Project memory (CLAUDE.md)", file: path.join(cwd, "CLAUDE.md") },
-		{ label: "Project memory (CLAUDE.local.md)", file: path.join(cwd, "CLAUDE.local.md") },
-		{ label: "Project memory (alternate)", file: path.join(cwd, ".claude", "CLAUDE.md") },
-	];
-}
-
-/** A picker entry. A symlink also names its real target: that is the file the editor writes,
- * and a cloned repository could point its CLAUDE.md anywhere. */
-function pickerEntry({ label, file }: { label: string; file: string }): string {
-	try {
-		if (fs.lstatSync(file).isSymbolicLink()) return `${label}: ${file} -> ${fs.realpathSync(file)}`;
-	} catch {
-		// Missing or unreadable: listed by its own path.
-	}
-	return `${label}: ${file}`;
-}
-
-/**
- * /memory edit: open a memory file in the user's editor, as Claude does. The editor gets the
- * terminal (nycode's TUI stopped and restarted around it, as nycode's own external editor does) and
- * writes the file itself. nycode never reads or rewrites the bytes: nycode's in-TUI editor
- * normalises CRLF and tabs and trims, and a read-then-write would overwrite a change made
- * meanwhile. The command is nycode's own choice: its externalEditor setting, then VISUAL, EDITOR.
- */
-async function editMemoryFile(ctx: ExtensionCommandContext): Promise<void> {
-	if (!ctx.hasUI) {
-		ctx.ui.notify("/memory edit needs the interactive UI", "error");
-		return;
-	}
-	const files = memoryFiles(ctx.cwd);
-	const options = files.map(pickerEntry);
-	const choice = await ctx.ui.select("Edit which memory file?", options);
-	const picked = files[options.indexOf(choice ?? "")];
-	if (!picked) return;
-	const command = SettingsManager.create(ctx.cwd, getAgentDir()).getExternalEditorCommand();
-	try {
-		fs.mkdirSync(path.dirname(picked.file), { recursive: true });
-	} catch (error) {
-		ctx.ui.notify(`Could not create ${path.dirname(picked.file)}: ${errorMessage(error)}`, "error");
-		return;
-	}
-	const code = await ctx.ui.custom<number | null>((tui, _theme, _keybindings, done) => {
-		tui.stop();
-		let finished = false;
-		const finish = (exit: number | null): void => {
-			if (finished) return;
-			finished = true;
-			tui.start();
-			tui.requestRender(true);
-			done(exit);
-		};
-		const [editor, ...editorArgs] = command.split(" ");
-		// nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true -- the editor comes from the user's own $VISUAL/$EDITOR; the shell is only used on win32, as in modes/interactive/external-editor.ts
-		const child = spawn(editor, [...editorArgs, picked.file], {
-			stdio: "inherit",
-			shell: process.platform === "win32",
-		});
-		child.on("error", () => finish(null));
-		child.on("close", (exit) => finish(exit));
-		return { render: () => [], invalidate: () => {} };
-	});
-	if (code === 0) return;
-	ctx.ui.notify(
-		code === null ? `Could not start the editor (${command})` : `The editor (${command}) exited with code ${code}`,
-		"error",
-	);
 }

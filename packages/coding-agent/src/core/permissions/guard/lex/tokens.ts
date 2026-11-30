@@ -2,7 +2,25 @@
 // Port of the first half of permissions/parse.py; every loop is linear in the size of the command.
 import { shlexSplit } from "../shlex.ts";
 
-export type Finding = readonly ["ask" | "deny", string];
+export type GuardRuleId =
+	| `git.${string}`
+	| `secret.${string}`
+	| `interpreter.${string}`
+	| `fs.${string}`
+	| `process.${string}`
+	| `mode.${string}`
+	| `run.${string}`;
+
+export interface FindingMeta {
+	readonly ruleId: GuardRuleId;
+	readonly nonWaivableInChild?: boolean;
+}
+
+export type Finding = readonly ["ask" | "deny", string] | readonly ["ask" | "deny", string, FindingMeta];
+
+export function findingMeta(finding: Finding): FindingMeta | undefined {
+	return finding[2];
+}
 
 /** Removes a backslash-newline outside single quotes; inside them the backslash is literal. */
 export function joinContinuations(cmd: string): string {

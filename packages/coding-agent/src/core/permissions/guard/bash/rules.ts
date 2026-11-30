@@ -8,6 +8,9 @@ import { extractSubstitutions, FETCH_SUBST, PLAIN_SUBST } from "../lex/substitut
 import { type Finding, joinContinuations, tokenize } from "../lex/tokens.ts";
 import { fetches, fetchTag, isInterpreter, readsStdin, SHELLS, stripPrefixes } from "../lex/wrappers.ts";
 import { basename } from "../py-path.ts";
+import { checkBashSecretOperands } from "../rules/bash-secrets.ts";
+import { checkBashGitMutation } from "../rules/git.ts";
+import { checkInterpreterOneLiner } from "../rules/interpreters.ts";
 import { devBlocked } from "../rules/read.ts";
 import { catastrophicRmTarget, commandFindings } from "./commands.ts";
 import { checkSelfKill, fullMatchPattern, matchesSelf, selfKillMessage } from "./self-kill.ts";
@@ -141,7 +144,7 @@ export function checkSegment(
 ): [Finding[], string | undefined] {
 	const found: Finding[] = [];
 	const [real, priv] = stripPrefixes(argv);
-	if (priv) found.push(["ask", "comando com privilégio (sudo/su/doas)"]);
+	if (priv) found.push(["ask", "comando com privilégio (sudo/su/doas)", { ruleId: "process.privilege" }]);
 	if (real.length === 0) return [found, undefined];
 	if (FIND_EXEC.has(real[0])) return [[...found, ...execFindings(real.slice(1), top, cwd, depth)], undefined];
 	if (EXPANSION_WORD_RE.test(real[0])) {
@@ -152,14 +155,27 @@ export function checkSegment(
 	}
 	const name = basename(real[0]);
 	const args = real.slice(1);
-	if (piped && prevNames.has("<fetch>") && (SHELLS.has(name) || (isInterpreter(name) && readsStdin(args))))
-		found.push(["deny", "download com pipe direto para shell"]);
+	if (piped && prevNames.has("<fetch>") && (SHELLS.has(name) || (isInterpreter(name) && readsStdin(args)))) {
+		found.push([
+			"deny",
+			"download com pipe direto para shell",
+			{ ruleId: "process.pipe-download", nonWaivableInChild: true },
+		]);
+	}
 	if (fetchTag(real)) prevNames.add("<fetch>");
 	found.push(...checkIndirection(name, args, top, cwd, depth));
 	for (const [i, t] of argv.entries()) {
-		if (REDIRECTS.has(t) && i + 1 < argv.length && devBlocked(argv[i + 1]))
-			found.push(["deny", `escrita direta em disco ${argv[i + 1]}`]);
+		if (REDIRECTS.has(t) && i + 1 < argv.length && devBlocked(argv[i + 1])) {
+			found.push([
+				"deny",
+				`escrita direta em disco ${argv[i + 1]}`,
+				{ ruleId: "fs.dev-write", nonWaivableInChild: true },
+			]);
+		}
 	}
+	found.push(...checkBashGitMutation(name, args, argv, cwd));
+	found.push(...checkBashSecretOperands(name, args, argv, cwd));
+	found.push(...checkInterpreterOneLiner(name, args, cwd));
 	found.push(...commandFindings(name, args, top, cwd));
 	return [found, name];
 }
@@ -190,7 +206,7 @@ export function checkBash(cmd: string, cwd = "", depth = 0, topInput?: string): 
 	if (cmd.length > MAX_CMD) return [["ask", `comando maior que ${MAX_CMD / 1024} KB: não analisado`]];
 	const found: Finding[] = depth > MAX_DEPTH ? [deepAsk] : [];
 	let text = maskHeredocs(joinContinuations(cmd));
-	if (forkBomb(text)) found.push(["deny", "fork bomb"]);
+	if (forkBomb(text)) found.push(["deny", "fork bomb", { ruleId: "process.fork-bomb", nonWaivableInChild: true }]);
 	found.push(...checkSelfKill(cmd, top));
 	if (new RegExp(IFS_RE.source, "u").test(text)) {
 		found.push(["ask", "uso de $IFS: o comando pode se montar na execução"]);

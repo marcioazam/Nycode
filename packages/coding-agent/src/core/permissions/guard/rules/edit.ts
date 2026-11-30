@@ -1,13 +1,14 @@
 // The Edit, Write and MultiEdit rules: protected and sensitive files, and writes outside the project.
 // Port of the former Python guard's `check_file`.
 
-import type { Finding } from "../lex/tokens.ts";
+import { type Finding, findingMeta } from "../lex/tokens.ts";
 import { abspath, basename, expanduser, isabs, join, realpath, tempDir } from "../py-path.ts";
+import { isGitMetadataPath } from "./git.ts";
 import { inside } from "./read.ts";
 
 const ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
 const ASK_WRITE_SUFFIXES = ["/.nycode/agent/local.env", "/.nycode/agent/mcp-auth.json"];
-const SENSITIVE_DIR_NAMES = [".ssh", ".aws", ".gnupg", ".config/gh", ".kube", ".docker"];
+const SENSITIVE_DIR_NAMES = [".ssh", ".aws", ".gnupg", ".config/gh", ".kube", ".docker", ".gcloud"];
 const SENSITIVE_FILE_NAMES = [
 	...[".nycode/agent/settings.json", ".nycode/agent/auth.json", ".local/bin/nycode"],
 	...[
@@ -28,18 +29,35 @@ const KEY_NAME_RE = /^id_(rsa|ed25519|ecdsa|dsa)/;
 function sensitiveFile(path: string): Finding | undefined {
 	const home = expanduser("~");
 	const base = basename(path);
-	if (ASK_WRITE_SUFFIXES.some((s) => path.endsWith(s))) return ["ask", `arquivo sensível ${path}`];
-	if ((base === ".env" || base.startsWith(".env.")) && !ENV_SAFE_SUFFIXES.some((s) => base.endsWith(s))) {
-		return ["ask", `arquivo de segredos ${base}`];
+	if (isGitMetadataPath(path)) {
+		return [
+			"deny",
+			`mutação direta em metadados .git bloqueada: ${path}`,
+			{ ruleId: "git.metadata-write", nonWaivableInChild: true },
+		];
 	}
-	if (KEY_FILE_SUFFIXES.some((s) => base.endsWith(s)) || KEY_NAME_RE.test(base))
-		return ["ask", `chave/certificado ${base}`];
+	if (base.toUpperCase() === "STANDING.MD") {
+		return [
+			"ask",
+			`arquivo protegido de instruções permanentes ${base}`,
+			{ ruleId: "fs.standing-write", nonWaivableInChild: true },
+		];
+	}
+	if (ASK_WRITE_SUFFIXES.some((s) => path.endsWith(s))) {
+		return ["ask", `arquivo sensível ${path}`, { ruleId: "fs.sensitive-file" }];
+	}
+	if ((base === ".env" || base.startsWith(".env.")) && !ENV_SAFE_SUFFIXES.some((s) => base.endsWith(s))) {
+		return ["ask", `arquivo de segredos ${base}`, { ruleId: "secret.env-write", nonWaivableInChild: true }];
+	}
+	if (KEY_FILE_SUFFIXES.some((s) => base.endsWith(s)) || KEY_NAME_RE.test(base)) {
+		return ["ask", `chave/certificado ${base}`, { ruleId: "secret.key-write", nonWaivableInChild: true }];
+	}
 	if (
 		base === "auth.json" ||
 		SENSITIVE_FILE_NAMES.some((n) => join(home, n) === path) ||
 		SENSITIVE_DIR_NAMES.some((n) => inside(path, join(home, n)))
 	) {
-		return ["ask", `arquivo sensível ${path}`];
+		return ["ask", `arquivo sensível ${path}`, { ruleId: "fs.sensitive-file", nonWaivableInChild: true }];
 	}
 	return undefined;
 }
@@ -52,9 +70,15 @@ export function checkFile(path: string, cwd: string, project: string): Finding[]
 	const real = realpath(p);
 	const candidates = real === p ? [p] : [p, real];
 	const hits = candidates.map(sensitiveFile).filter((hit): hit is Finding => hit !== undefined);
-	if (hits.length > 0) return [[hits.some(([level]) => level === "deny") ? "deny" : "ask", hits[0][1]]];
+	if (hits.length > 0) {
+		const primary = hits.find(([level]) => level === "deny") ?? hits[0];
+		const meta = findingMeta(primary);
+		return [meta ? [primary[0], primary[1], meta] : [primary[0], primary[1]]];
+	}
 	const tmpRoots = ["/tmp", tempDir(), "/var/tmp"];
 	if (candidates.every((c) => tmpRoots.some((r) => inside(c, r)))) return [];
-	if (!(inside(p, project) || inside(p, cwd))) return [["ask", `fora do projeto: ${p}`]];
+	if (!(inside(p, project) || inside(p, cwd))) {
+		return [["ask", `fora do projeto: ${p}`, { ruleId: "fs.outside-project" }]];
+	}
 	return [];
 }

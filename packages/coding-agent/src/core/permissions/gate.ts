@@ -4,12 +4,22 @@
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
-import { isBypassOn } from "./bypass-state.ts";
+import { isBypassOn, permissionModeEpoch } from "./bypass-state.ts";
 import { globalPermissionsEngine } from "./global-settings.ts";
 import { decide } from "./guard/decide.ts";
 
-/** The tools the embedded guard judges: its hook matcher in settings-defaults.ts is `Bash|run|Edit|Write|Read|Grep`. */
-const GUARDED_TOOLS = new Set(["Bash", "run", "Edit", "Write", "Read", "Grep"]);
+/** The tools the embedded guard judges: its hook matcher in settings-defaults.ts is `Bash|run|Edit|Write|Read|Grep`, plus web tools. */
+const GUARDED_TOOLS = new Set(["Bash", "run", "Edit", "Write", "Read", "Grep", "WebFetch", "WebSearch"]);
+const WEB_TOOL_NAMES = new Set(["web_fetch", "web_search", "WebFetch", "WebSearch"]);
+
+function isOfflineMode(): boolean {
+	const raw = (process.env.NYCODE_OFFLINE ?? "").trim().toLowerCase();
+	return raw === "1" || raw === "true" || raw === "yes";
+}
+
+function isSubagentProcess(): boolean {
+	return process.env.NYCODE_SUBAGENT === "1";
+}
 
 /** What the gate needs from the session: a way to reach the UI. The engine comes from the global settings.json only. */
 export interface GateHost {
@@ -28,18 +38,33 @@ function engineUnavailable(engine: string): string | undefined {
 
 /** The native engine's outcome for one call; throws when the engine does, and the caller denies the call. */
 function nativeOutcome(toolName: string, input: unknown, cwd: string): NativeOutcome {
-	const call = claudePreCall(toolName, input, cwd);
-	const tool = call.name ?? (toolName === "run" ? "run" : undefined);
-	if (tool === undefined || !GUARDED_TOOLS.has(tool)) return { kind: "pass" };
 	const rawInput = input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
+	const hasWebTarget =
+		(typeof rawInput.url === "string" && rawInput.url.trim().length > 0) ||
+		(typeof rawInput.query === "string" && rawInput.query.trim().length > 0);
+	if (WEB_TOOL_NAMES.has(toolName) && hasWebTarget && isOfflineMode()) {
+		return { kind: "block", reason: `Network tool ${toolName} is blocked because NYCODE_OFFLINE is enabled.` };
+	}
+	const call = claudePreCall(toolName, input, cwd);
+	const tool =
+		call.name ??
+		(toolName === "run"
+			? "run"
+			: toolName === "web_fetch"
+				? "WebFetch"
+				: toolName === "web_search"
+					? "WebSearch"
+					: undefined);
+	if (tool === undefined || !GUARDED_TOOLS.has(tool)) return { kind: "pass" };
 	const verdict = decide({
 		tool,
 		// `run` is judged by its own action (a `start` with a command already came as Bash)
-		input: tool === "run" ? rawInput : (call.input ?? {}),
+		input: tool === "run" || tool === "WebFetch" || tool === "WebSearch" ? rawInput : (call.input ?? {}),
 		mode: process.env.NYCODE_PERMISSION_MODE,
 		cwd,
 		project: checkoutRoot(cwd),
 		bypass: isBypassOn(),
+		isSubagent: isSubagentProcess(),
 	});
 	return verdict.kind === "allow"
 		? { kind: "pass" }
@@ -66,10 +91,25 @@ export async function gateToolCall(
 		const unavailable = engineUnavailable(engine);
 		if (unavailable !== undefined) return { block: true, reason: unavailable };
 		const ctx = host.runner.createContext();
+		const epochBefore = permissionModeEpoch();
+		const modeBefore = process.env.NYCODE_PERMISSION_MODE;
+		const bypassBefore = isBypassOn();
 		const outcome = nativeOutcome(toolName, input, ctx.cwd);
 		if (outcome.kind === "pass") return undefined;
 		if (outcome.kind === "block") return { block: true, reason: outcome.reason };
-		if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, outcome.reason))) return undefined;
+		if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, outcome.reason))) {
+			if (
+				permissionModeEpoch() !== epochBefore ||
+				process.env.NYCODE_PERMISSION_MODE !== modeBefore ||
+				isBypassOn() !== bypassBefore
+			) {
+				return {
+					block: true,
+					reason: "Permission mode changed during confirmation; retry under the current mode.",
+				};
+			}
+			return undefined;
+		}
 		// A declined prompt ends the run, with the user there to say what next; without a UI the model sees the reason.
 		return ctx.hasUI
 			? { block: true, reason: outcome.reason, terminate: true }

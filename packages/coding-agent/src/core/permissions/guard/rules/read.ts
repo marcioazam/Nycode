@@ -6,7 +6,8 @@ import type { Finding } from "../lex/tokens.ts";
 import { abspath, basename, expanduser, isabs, join, normpath, realpath } from "../py-path.ts";
 
 const GREP_LISTING_LIMIT = 20_000;
-const READ_DENY_DIR_NAMES = [".ssh", ".config/claude-secrets", ".gnupg"];
+const MAX_BRACE_BRANCHES = 16;
+const READ_DENY_DIR_NAMES = [".ssh", ".config/claude-secrets", ".gnupg", ".gcloud"];
 const READ_DENY_FILE_NAMES = [
 	...[".codex/auth.json", ".config/mcp/secrets.env", ".nycode/agent/auth.json", ".nycode/agent/mcp-auth.json"],
 	...[".nycode/agent/.credentials.json", ".nycode/agent/local.env"],
@@ -52,15 +53,43 @@ export function readDenied(p: string): boolean {
 	);
 }
 
-function absolute(path: string, cwd: string): string {
+export function resolveGuardPath(path: string, cwd: string): string {
 	return abspath(expanduser(isabs(path) || path.startsWith("~") ? path : join(cwd || process.cwd(), path)));
+}
+
+/** Expands a single top-level `{a,b}` brace group into bounded candidate paths so `{.env,a.ts}` cannot bypass checks. */
+export function expandBraceCandidates(raw: string): string[] {
+	const open = raw.indexOf("{");
+	if (open < 0) return [raw];
+	const close = raw.indexOf("}", open + 1);
+	if (close < 0) return [raw];
+	const inner = raw.slice(open + 1, close);
+	if (!inner.includes(",") || inner.includes("{")) return [raw];
+	const prefix = raw.slice(0, open);
+	const suffix = raw.slice(close + 1);
+	const parts = inner.split(",").slice(0, MAX_BRACE_BRANCHES);
+	return parts.map((part) => `${prefix}${part}${suffix}`);
+}
+
+/** Returns the resolved path if `path` (or its symlink target) points to a denied secret, else undefined. */
+export function isSecretFile(path: string, cwd: string): string | undefined {
+	if (path === "") return undefined;
+	for (const candidate of expandBraceCandidates(path)) {
+		if (candidate === "") continue;
+		const p = resolveGuardPath(candidate, cwd);
+		if (readDenied(p) || readDenied(realpath(p))) return p;
+	}
+	return undefined;
 }
 
 /** The Read tool: a secret, or a link to one, is denied. */
 export function checkRead(path: string, cwd: string): Finding[] {
-	if (path === "") return [];
-	const p = absolute(path, cwd);
-	if (readDenied(p) || readDenied(realpath(p))) return [["deny", `leitura de segredo bloqueada: ${p}`]];
+	const denied = isSecretFile(path, cwd);
+	if (denied !== undefined) {
+		return [
+			["deny", `leitura de segredo bloqueada: ${denied}`, { ruleId: "secret.read-file", nonWaivableInChild: true }],
+		];
+	}
 	return [];
 }
 
@@ -111,10 +140,21 @@ function grepDenied(p: string): string {
 
 /** The Grep tool (no path means the cwd): the Read denial, for a file, a tree or a directory. */
 export function checkGrep(path: string | undefined, cwd: string): Finding[] {
-	const p = path ? absolute(path, cwd) : abspath(cwd);
-	for (const cand of new Set([p, realpath(p)])) {
-		const why = grepDenied(cand);
-		if (why) return [["deny", `Grep em área de segredos bloqueado (${why}): ${p}`]];
+	const rawList = path ? expandBraceCandidates(path) : [undefined];
+	for (const raw of rawList) {
+		const p = raw ? resolveGuardPath(raw, cwd) : abspath(cwd);
+		for (const cand of new Set([p, realpath(p)])) {
+			const why = grepDenied(cand);
+			if (why) {
+				return [
+					[
+						"deny",
+						`Grep em área de segredos bloqueado (${why}): ${p}`,
+						{ ruleId: "secret.grep-area", nonWaivableInChild: true },
+					],
+				];
+			}
+		}
 	}
 	return [];
 }

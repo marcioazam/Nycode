@@ -3,7 +3,8 @@
 // denied: hooks are a gate the agent may not skip). Port of `check_git` of permissions/rules.py.
 import * as fs from "node:fs";
 import { type Finding, shortFlags } from "../lex/tokens.ts";
-import { abspath, dirname, join, pyStrip } from "../py-path.ts";
+import { abspath, dirname, join, normpath, pyStrip } from "../py-path.ts";
+import { isSecretFile } from "./read.ts";
 
 export const PROTECTED_BRANCHES = new Set(["main", "master"]);
 const HEADS_PREFIX = "ref: refs/heads/";
@@ -125,6 +126,96 @@ function deletesProtected(rest: string[]): boolean {
 	return (flags.has("--delete") || flags.has("-d")) && pos.some((a) => PROTECTED_BRANCHES.has(stripRef(a)));
 }
 
+const WRITE_REDIRECTS = new Set([">", ">>", ">|", "&>", ">&", "&>>"]);
+const GIT_MUTATE_CMDS = new Set([
+	"rm",
+	"rmdir",
+	"mv",
+	"cp",
+	"tee",
+	"truncate",
+	"chmod",
+	"chown",
+	"chgrp",
+	"ln",
+	"touch",
+	"shred",
+	"install",
+]);
+
+/** True when `target` is `.git` or inside a `.git/` directory (never matches `.gitignore`, `.github`, etc.). */
+export function isGitMetadataPath(target: string, cwd = ""): boolean {
+	if (!target) return false;
+	const hasGitSegment = (p: string): boolean =>
+		p
+			.replaceAll("\\", "/")
+			.split("/")
+			.some((seg) => seg === ".git");
+	if (hasGitSegment(normpath(target))) return true;
+	if (cwd) {
+		const resolved = abspath(target.startsWith("/") ? target : join(cwd, target));
+		if (hasGitSegment(resolved)) return true;
+	}
+	return false;
+}
+
+/** Detects direct `.git/` filesystem mutations via redirections or shell file commands. */
+export function checkBashGitMutation(name: string, args: string[], argv: string[], cwd: string): Finding[] {
+	const found: Finding[] = [];
+	const deny = (target: string): Finding => [
+		"deny",
+		`mutação direta em metadados .git bloqueada: ${target}`,
+		{ ruleId: "git.metadata-mutation", nonWaivableInChild: true },
+	];
+
+	for (let i = 0; i < argv.length; i++) {
+		const t = argv[i];
+		if (WRITE_REDIRECTS.has(t) && i + 1 < argv.length && isGitMetadataPath(argv[i + 1], cwd)) {
+			found.push(deny(argv[i + 1]));
+		}
+	}
+
+	if (GIT_MUTATE_CMDS.has(name)) {
+		const positional = args.filter((a) => !a.startsWith("-"));
+		const targets =
+			name === "cp" || name === "ln" || name === "install"
+				? [
+						...args.filter((a) => a.startsWith("--target-directory=")).map((a) => a.slice(a.indexOf("=") + 1)),
+						...args.flatMap((a, idx) =>
+							(a === "-t" || a === "--target-directory") && idx + 1 < args.length ? [args[idx + 1]] : [],
+						),
+						...(positional.length > 0 ? [positional[positional.length - 1]] : []),
+					]
+				: positional;
+		for (const target of targets) {
+			if (isGitMetadataPath(target, cwd)) found.push(deny(target));
+		}
+	} else if (name === "dd") {
+		for (const a of args) {
+			if (a.startsWith("of=") && isGitMetadataPath(a.slice(3), cwd)) found.push(deny(a.slice(3)));
+		}
+	} else if (name === "sed") {
+		const flags = shortFlags(args);
+		const inPlace = flags.has("-i") || args.some((a) => a === "--in-place" || a.startsWith("--in-place="));
+		if (inPlace) {
+			for (const a of args) {
+				if (!a.startsWith("-") && isGitMetadataPath(a, cwd)) found.push(deny(a));
+			}
+		}
+	}
+	return found;
+}
+
+/** Extracts the file path portion of a `<rev>:<path>` or `:<stage>:<path>` git object spec, or undefined. */
+function gitObjectSpecPath(arg: string): string | undefined {
+	if (!arg.includes(":")) return undefined;
+	const staged = /^:\d+:(.+)$/.exec(arg);
+	if (staged) return staged[1];
+	const idx = arg.indexOf(":");
+	if (idx <= 0 || idx === arg.length - 1) return undefined;
+	return arg.slice(idx + 1);
+}
+
 function checkPush(rest: string[], cwd: string): Finding[] {
 	const flags = shortFlags(rest);
 	const pos: string[] = [];
@@ -139,16 +230,49 @@ function checkPush(rest: string[], cwd: string): Finding[] {
 	const targets = new Set(pos.map((a) => stripRef(lstripPlus(a).split(":").at(-1) as string)));
 	const head = currentBranch(cwd) ?? "";
 	for (const t of [...targets]) if (t === "HEAD" || t === "@") targets.add(head);
-	if (deletesProtected(rest)) return [["deny", "git push apagando main/master"]];
-	if ([...flags].some((f) => f === "--mirror" || (f.length >= 5 && "--mirror".startsWith(f)))) {
-		return [["deny", "git push forçado para main/master"]];
+	if (deletesProtected(rest)) {
+		return [
+			["deny", "git push apagando main/master", { ruleId: "git.push-delete-protected", nonWaivableInChild: true }],
+		];
 	}
-	if (force && [...targets].some((t) => PROTECTED_BRANCHES.has(t)))
-		return [["deny", "git push forçado para main/master"]];
+	if ([...flags].some((f) => f === "--mirror" || (f.length >= 5 && "--mirror".startsWith(f)))) {
+		return [["deny", "git push forçado para main/master", { ruleId: "git.push-mirror", nonWaivableInChild: true }]];
+	}
+	if (force && [...targets].some((t) => PROTECTED_BRANCHES.has(t))) {
+		return [
+			[
+				"deny",
+				"git push forçado para main/master",
+				{ ruleId: "git.push-force-protected", nonWaivableInChild: true },
+			],
+		];
+	}
 	const implicit = refspecs.length === 0 || refspecs.some((a) => lstripPlus(a) === "HEAD" || lstripPlus(a) === "@");
-	if (force && flags.has("--all")) return [["deny", "git push forçado com --all inclui main/master"]];
-	if (force && implicit && PROTECTED_BRANCHES.has(head)) return [["deny", "git push forçado da branch main/master"]];
-	return [["ask", `git push${force ? " --force" : ""}`]];
+	if (force && flags.has("--all")) {
+		return [
+			[
+				"deny",
+				"git push forçado com --all inclui main/master",
+				{ ruleId: "git.push-force-all", nonWaivableInChild: true },
+			],
+		];
+	}
+	if (force && implicit && PROTECTED_BRANCHES.has(head)) {
+		return [
+			[
+				"deny",
+				"git push forçado da branch main/master",
+				{ ruleId: "git.push-force-protected", nonWaivableInChild: true },
+			],
+		];
+	}
+	return [
+		[
+			"ask",
+			`git push${force ? " --force" : ""}`,
+			{ ruleId: force ? "git.push-force" : "git.push", nonWaivableInChild: force },
+		],
+	];
 }
 
 /** Findings of a `git` invocation; `cwdInput` is where the branch of a refspec-less push is read. */
@@ -163,7 +287,7 @@ export function checkGit(args: string[], cwdInput: string): Finding[] {
 			(a === "-c" && i + 1 < args.length && args[i + 1].toLowerCase().startsWith("alias.")) ||
 			lower.startsWith("-calias.")
 		) {
-			found.push(["ask", "git com alias definido em linha (-c alias.x=...)"]);
+			found.push(["ask", "git com alias definido em linha (-c alias.x=...)", { ruleId: "git.inline-alias" }]);
 		}
 		if (["-C", "--git-dir", "--work-tree"].includes(a) || a.startsWith("--git-dir=") || a.startsWith("--work-tree="))
 			cwd = "";
@@ -173,18 +297,95 @@ export function checkGit(args: string[], cwdInput: string): Finding[] {
 	const sub = args[i];
 	const rest = args.slice(i + 1);
 	const flags = shortFlags(rest);
-	const skip: Finding = ["deny", `git ${sub} --no-verify pula os hooks`];
+	const positional = rest.filter((a) => !a.startsWith("-"));
+	const skip: Finding = [
+		"deny",
+		`git ${sub} --no-verify pula os hooks`,
+		{ ruleId: "git.no-verify", nonWaivableInChild: true },
+	];
 	if (sub === "push") {
 		if (skipsHooks(rest, PUSH_VALUE_OPTS_SHORT, PUSH_VALUE_OPTS, false)) found.push(skip);
 		return [...found, ...checkPush(rest, cwd)];
 	}
 	if (sub === "commit" && skipsHooks(rest, COMMIT_VALUE_SHORT, COMMIT_VALUE_LONG, true)) found.push(skip);
 	if (sub === "merge" && skipsHooks(rest, MERGE_VALUE_SHORT, MERGE_VALUE_LONG, false)) found.push(skip);
-	if (sub === "reset" && rest.includes("--hard")) return [...found, ["ask", "git reset --hard"]];
-	if (sub === "clean" && (flags.has("-f") || flags.has("--force"))) return [...found, ["ask", "git clean -f"]];
-	if (sub === "rebase") return [...found, ["ask", "git rebase"]];
-	if (sub === "branch" && flags.has("-D")) return [...found, ["ask", "git branch -D"]];
-	if (sub === "checkout" && (rest.includes("--") || rest.includes(".")))
-		return [...found, ["ask", "git checkout descartando mudanças"]];
+	if (sub === "reset" && rest.includes("--hard")) {
+		return [...found, ["ask", "git reset --hard", { ruleId: "git.reset-hard", nonWaivableInChild: true }]];
+	}
+	if (sub === "clean" && (flags.has("-f") || flags.has("--force"))) {
+		return [...found, ["ask", "git clean -f", { ruleId: "git.clean-force", nonWaivableInChild: true }]];
+	}
+	if (sub === "rebase") return [...found, ["ask", "git rebase", { ruleId: "git.rebase" }]];
+	if (sub === "branch" && flags.has("-D")) {
+		return [...found, ["ask", "git branch -D", { ruleId: "git.branch-delete-force", nonWaivableInChild: true }]];
+	}
+	if (sub === "checkout" && (rest.includes("--") || rest.includes("."))) {
+		return [
+			...found,
+			["ask", "git checkout descartando mudanças", { ruleId: "git.checkout-discard", nonWaivableInChild: true }],
+		];
+	}
+	if (sub === "stash") {
+		const action = positional[0];
+		if (action === "drop") {
+			return [
+				...found,
+				["ask", "git stash drop descarta stash", { ruleId: "git.stash-drop", nonWaivableInChild: true }],
+			];
+		}
+		if (action === "clear") {
+			return [
+				...found,
+				["ask", "git stash clear apaga todos os stashes", { ruleId: "git.stash-clear", nonWaivableInChild: true }],
+			];
+		}
+	}
+	if (sub === "restore" && !flags.has("-h") && !flags.has("--help")) {
+		const hasStaged = flags.has("-S") || flags.has("--staged");
+		const hasWorktree = flags.has("-W") || flags.has("--worktree");
+		const hasSource = flags.has("-s") || rest.some((a) => a === "--source" || a.startsWith("--source="));
+		if (hasWorktree || !hasStaged || hasSource) {
+			return [
+				...found,
+				["ask", "git restore descartando mudanças", { ruleId: "git.restore-discard", nonWaivableInChild: true }],
+			];
+		}
+	}
+	if (sub === "switch" && (flags.has("-f") || flags.has("--force") || flags.has("--discard-changes"))) {
+		return [
+			...found,
+			["ask", "git switch descartando mudanças locais", { ruleId: "git.switch-force", nonWaivableInChild: true }],
+		];
+	}
+	if (sub === "worktree" && positional[0] === "remove" && (flags.has("-f") || flags.has("--force"))) {
+		return [
+			...found,
+			["ask", "git worktree remove --force", { ruleId: "git.worktree-remove-force", nonWaivableInChild: true }],
+		];
+	}
+	if (sub === "reflog" && (positional[0] === "delete" || positional[0] === "expire")) {
+		return [
+			...found,
+			[
+				"ask",
+				`git reflog ${positional[0]} apaga histórico de reflog`,
+				{ ruleId: `git.reflog-${positional[0]}`, nonWaivableInChild: true },
+			],
+		];
+	}
+	if (sub === "show" || sub === "cat-file") {
+		for (const arg of rest) {
+			if (arg === "--") break;
+			if (arg.startsWith("-")) continue;
+			const specPath = gitObjectSpecPath(arg);
+			if (specPath && isSecretFile(specPath, cwd || cwdInput)) {
+				found.push([
+					"deny",
+					`leitura de segredo via git ${sub} bloqueada: ${arg}`,
+					{ ruleId: "secret.git-show", nonWaivableInChild: true },
+				]);
+			}
+		}
+	}
 	return found;
 }
