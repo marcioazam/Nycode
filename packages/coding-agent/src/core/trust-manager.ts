@@ -257,6 +257,7 @@ function writeTrustFile(path: string, data: TrustFile): void {
 			sorted[key] = value;
 		}
 	}
+	mkdirSync(dirname(path), { recursive: true });
 	writeFileAtomicSync(path, `${JSON.stringify(sorted, null, 2)}\n`, 0o600);
 }
 
@@ -281,6 +282,7 @@ function writeTrustDigestFile(path: string, digests: TrustDigestFile): void {
 		const value = digests[key];
 		if (typeof value === "string") sorted[key] = value;
 	}
+	mkdirSync(dirname(path), { recursive: true });
 	writeFileAtomicSync(path, `${JSON.stringify(sorted, null, 2)}\n`, 0o600);
 }
 
