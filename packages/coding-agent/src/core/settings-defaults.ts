@@ -103,6 +103,7 @@ export const SETTINGS_DEFAULTS = {
 		anchoredContextDelta: false,
 		subagentForkContext: false,
 		subagentOutputSchema: false,
+		searchV2: false,
 	},
 	tools: { bash: { backgroundOnTimeout: false } },
 	todo: { staleReminder: true, sync: false },

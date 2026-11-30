@@ -20,6 +20,7 @@ export const EXPERIMENTAL_ENV = {
 	anchoredContextDelta: "NYCODE_EXP_CONTEXT_DELTA",
 	subagentForkContext: "NYCODE_EXP_SUBAGENT_FORK",
 	subagentOutputSchema: "NYCODE_EXP_SUBAGENT_SCHEMA",
+	searchV2: "NYCODE_EXP_SEARCH_V2",
 } as const;
 export type ExperimentalFeature = keyof typeof EXPERIMENTAL_ENV;
 

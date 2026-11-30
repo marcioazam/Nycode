@@ -5,10 +5,19 @@ import path from "path";
 import { type Static, Type } from "typebox";
 import { writeOutputFile } from "../../utils/output-files.ts";
 import { ensureTool } from "../../utils/tools-manager.ts";
-import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import type { ExtensionContext, ExtensionToolContext, ToolDefinition } from "../extensions/types.ts";
 import { GREP_DENY_GLOBS, isReadDenied } from "../permissions/guard/rules/read.ts";
 import { resolveToCwd } from "./path-utils.ts";
 import { grepRenderers } from "./renderers/grep.ts";
+import {
+	checkGrepPattern,
+	decodeSearchCursor,
+	encodeSearchCursor,
+	formatGroupedGrep,
+	type GrepRow,
+	gitModifiedFiles,
+	queryHash,
+} from "./search/format.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
 import {
 	DEFAULT_MAX_BYTES,
@@ -37,6 +46,17 @@ const grepSchema = Type.Object({
 	),
 	limit: Type.Optional(Type.Number({ description: "Maximum number of matches to return (default: 100)" })),
 });
+
+/** experimental.searchV2 adds exclude globs and a page cursor (eval-gated: off, the schema stays as above). */
+const grepSchemaV2 = Type.Object({
+	...grepSchema.properties,
+	exclude: Type.Optional(Type.Array(Type.String(), { description: "Globs to leave out, e.g. ['dist/**', '*.snap']" })),
+	cursor: Type.Optional(Type.String({ description: "next_cursor from a truncated result, for the next page" })),
+});
+
+// Fallback for a word with no exact hit: case-insensitive, any `-`/`_` between its letters, at most this many rows.
+const FALLBACK_LIMIT = 20;
+const FALLBACK_WORD = /^[A-Za-z0-9_-]{3,}$/;
 
 export const grepToolSystemPromptContribution = {
 	snippet: "Search file contents for patterns (respects .gitignore)",
@@ -89,19 +109,26 @@ function isDeniedPath(absPath: string): boolean {
 export interface GrepToolOptions {
 	/** Custom operations for grep. Default: local filesystem plus ripgrep */
 	operations?: GrepOperations;
+	/**
+	 * experimental.searchV2: refuse everything-matching patterns, smart case, exclude globs, rows grouped by file with
+	 * a git mark, a page cursor, and one case-insensitive fallback for a word with no exact hit.
+	 */
+	searchV2?: boolean;
 }
 
 export function createGrepToolDefinition(
 	cwd: string,
 	options?: GrepToolOptions,
-): ToolDefinition<typeof grepSchema, GrepToolDetails | undefined> {
+): ToolDefinition<typeof grepSchemaV2, GrepToolDetails | undefined> {
 	const customOps = options?.operations;
-	return {
+	const v2 = options?.searchV2 === true;
+	const definition: ToolDefinition<typeof grepSchemaV2, GrepToolDetails | undefined> = {
 		name: "grep",
 		label: "grep",
 		description: `Search file contents for a pattern. Returns matching lines with file paths and line numbers. Respects .gitignore. Output is truncated to ${DEFAULT_LIMIT} matches or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). Long lines are truncated to ${GREP_MAX_LINE_LENGTH} chars.`,
 		promptSnippet: grepToolSystemPromptContribution.snippet,
-		parameters: grepSchema,
+		// without searchV2 the schema is grepSchemaV2 minus its two optional fields
+		parameters: v2 ? grepSchemaV2 : (grepSchema as typeof grepSchemaV2),
 		async execute(
 			_toolCallId,
 			{
@@ -112,6 +139,8 @@ export function createGrepToolDefinition(
 				literal,
 				context,
 				limit,
+				exclude,
+				cursor,
 			}: {
 				pattern: string;
 				path?: string;
@@ -120,6 +149,8 @@ export function createGrepToolDefinition(
 				literal?: boolean;
 				context?: number;
 				limit?: number;
+				exclude?: string[];
+				cursor?: string;
 			},
 			signal?: AbortSignal,
 			_onUpdate?,
@@ -137,6 +168,30 @@ export function createGrepToolDefinition(
 						fn();
 					}
 				};
+
+				const query = { pattern, path: searchDir, glob, ignoreCase, literal, context, exclude };
+				const hash = v2 ? queryHash(query) : "";
+				let offset = 0;
+				if (v2) {
+					const check = checkGrepPattern(pattern);
+					if (check.kind === "rejected_wildcard") {
+						resolve({ content: [{ type: "text", text: check.message }], details: undefined });
+						return;
+					}
+					if (cursor) {
+						const decoded = decodeSearchCursor(cursor, hash);
+						if (decoded.kind === "invalid") {
+							resolve({
+								content: [
+									{ type: "text", text: `Invalid cursor (${decoded.reason}): repeat the search without it.` },
+								],
+								details: undefined,
+							});
+							return;
+						}
+						offset = decoded.payload.offset;
+					}
+				}
 
 				(async () => {
 					try {
@@ -180,10 +235,14 @@ export function createGrepToolDefinition(
 						// ambient user config like RIPGREP_CONFIG_PATH. Users can customize via bash or extensions.
 						const args: string[] = ["--no-config", "--json", "--line-number", "--color=never", "--hidden"];
 						if (ignoreCase) args.push("--ignore-case");
+						else if (v2 && ignoreCase === undefined) args.push("--smart-case");
 						if (literal) args.push("--fixed-strings");
 						// rg never matches a leading "./" ("./src/*.ts" finds nothing), so drop it; "!" negates.
 						if (glob) args.push("--glob", glob.replace(/^(!?)(?:\.\/)+/, "$1"));
 						// Exclude universally denied secret filenames after any user glob so later rules override it.
+						if (v2)
+							for (const ex of exclude ?? [])
+								args.push("--glob", `!${ex.replace(/^!+/, "").replace(/^(?:\.\/)+/, "")}`);
 						for (const denyGlob of GREP_DENY_GLOBS) args.push("--glob", denyGlob);
 						// rg emits the surrounding lines as `context` events, so no matched file is ever read here (#9276).
 						if (contextValue > 0) args.push("--context", String(contextValue));
@@ -204,6 +263,8 @@ export function createGrepToolDefinition(
 						let aborted = false;
 						let killedDueToLimit = false;
 						const outputLines: string[] = [];
+						const rows: GrepRow[] = [];
+						let skipped = 0;
 
 						const cleanup = () => {
 							rl.close();
@@ -258,7 +319,10 @@ export function createGrepToolDefinition(
 								? `${relativePath}:${lineNumber}: ${truncatedText}`
 								: `${relativePath}-${lineNumber}- ${truncatedText}`;
 							// Spill bounded full lines up to 16 MiB so byte-truncated searches remain inspectable on disk.
-							if (outputBytes - 1 <= 16 * 1024 * 1024) outputLines.push(line);
+							if (outputBytes - 1 <= 16 * 1024 * 1024) {
+								outputLines.push(line);
+								if (v2) rows.push({ file: relativePath, line: lineNumber, text: truncatedText, isMatch });
+							}
 							outputBytes += Buffer.byteLength(line, "utf-8") + 1;
 							outputLineCount++;
 						};
@@ -278,6 +342,11 @@ export function createGrepToolDefinition(
 							if (!filePath || typeof lineNumber !== "number") return;
 							if (isDeniedMatch(filePath)) return;
 							const lineText = decodeRgText(event.data?.lines);
+							// a cursor's earlier pages: skip their matches and the context around them
+							if (skipped < offset) {
+								if (isMatch) skipped++;
+								return;
+							}
 							if (!limitHit) {
 								pushLine(filePath, lineNumber, lineText, isMatch);
 								if (!isMatch) return;
@@ -312,13 +381,44 @@ export function createGrepToolDefinition(
 								return;
 							}
 							if (matchCount === 0) {
+								const fallback =
+									v2 && !literal && ignoreCase === undefined && offset === 0 && FALLBACK_WORD.test(pattern);
+								if (fallback) {
+									const flexible = pattern.replace(/[-_]/g, "").split("").join("[-_]?");
+									const retry = definition.execute(
+										_toolCallId,
+										{ ...query, pattern: flexible, ignoreCase: true, literal: false, limit: FALLBACK_LIMIT },
+										signal,
+										_onUpdate,
+										// the retry reads only ctx.cwd, which every caller's context carries
+										ctx as ExtensionToolContext,
+									);
+									settle(() =>
+										resolve(
+											retry.then((r) => {
+												const text = r.content[0]?.type === "text" ? r.content[0].text : "";
+												if (text === "No matches found") return r;
+												const header = "[fallback: case-insensitive/fuzzy matches — 0 exact hits]";
+												return { ...r, content: [{ type: "text" as const, text: `${header}\n${text}` }] };
+											}),
+										),
+									);
+									return;
+								}
 								settle(() =>
 									resolve({ content: [{ type: "text", text: "No matches found" }], details: undefined }),
 								);
 								return;
 							}
 
-							const rawOutput = outputLines.join("\n");
+							const modified = v2
+								? gitModifiedFiles(isDirectory ? searchPath : path.dirname(searchPath))
+								: undefined;
+							const rawOutput = v2
+								? formatGroupedGrep(rows, (file) =>
+										Boolean(modified?.has(isDirectory ? path.resolve(searchPath, file) : searchPath)),
+									)
+								: outputLines.join("\n");
 							// Apply byte truncation. There is no line limit here because the match limit already capped rows.
 							const truncation = truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER });
 							truncation.totalLines = outputLineCount;
@@ -327,7 +427,17 @@ export function createGrepToolDefinition(
 							const details: GrepToolDetails = {};
 							// Build actionable notices for truncation and match limits.
 							const notices: string[] = [];
-							if (matchLimitReached) {
+							if (matchLimitReached && v2) {
+								const next = encodeSearchCursor({
+									queryHash: hash,
+									offset: offset + effectiveLimit,
+									limit: effectiveLimit,
+								});
+								notices.push(
+									`${effectiveLimit} matches limit reached. Next page: cursor="${next}" (next_cursor), or refine pattern`,
+								);
+								details.matchLimitReached = effectiveLimit;
+							} else if (matchLimitReached) {
 								notices.push(
 									`${effectiveLimit} matches limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
 								);
@@ -367,8 +477,9 @@ export function createGrepToolDefinition(
 		},
 		...grepRenderers,
 	};
+	return definition;
 }
 
-export function createGrepTool(cwd: string, options?: GrepToolOptions): TypeBoxAgentTool<typeof grepSchema> {
+export function createGrepTool(cwd: string, options?: GrepToolOptions): TypeBoxAgentTool<typeof grepSchemaV2> {
 	return wrapToolDefinition(createGrepToolDefinition(cwd, options));
 }

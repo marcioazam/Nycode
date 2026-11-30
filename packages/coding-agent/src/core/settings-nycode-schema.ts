@@ -140,6 +140,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SUBAGENT_SCHEMA",
 		"Add outputSchema to the subagent tool: the child returns JSON validated by a structured_output tool.",
 	),
+	searchV2: exp(
+		"searchV2",
+		"NYCODE_EXP_SEARCH_V2",
+		"grep and find: refuse match-everything patterns, smart case, exclude globs, page cursor, grep rows grouped by file with a git mark, weak find results cut to samples.",
+	),
 });
 
 const timeoutMs = (description: string) => Type.Optional(Type.Integer({ minimum: 1, description }));

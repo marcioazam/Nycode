@@ -8,6 +8,7 @@ import { ensureTool } from "../../utils/tools-manager.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { pathExists, resolveToCwd } from "./path-utils.ts";
 import { findRenderers } from "./renderers/find.ts";
+import { capWeakFindResults, decodeSearchCursor, encodeSearchCursor, queryHash } from "./search/format.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
 import { DEFAULT_MAX_BYTES, formatSize, type TruncationResult, truncateHead } from "./truncate.ts";
 
@@ -31,6 +32,13 @@ const findSchema = Type.Object({
 	}),
 	path: Type.Optional(Type.String({ description: "Directory to search in (default: current directory)" })),
 	limit: Type.Optional(Type.Number({ description: "Maximum number of results (default: 1000)" })),
+});
+
+/** experimental.searchV2 adds exclude globs and a page cursor (eval-gated: off, the schema stays as above). */
+const findSchemaV2 = Type.Object({
+	...findSchema.properties,
+	exclude: Type.Optional(Type.Array(Type.String(), { description: "Globs to leave out, e.g. ['dist', '*.snap']" })),
+	cursor: Type.Optional(Type.String({ description: "next_cursor from a truncated result, for the next page" })),
 });
 
 export const findToolSystemPromptContribution = {
@@ -68,22 +76,44 @@ const defaultFindOperations: FindOperations = {
 export interface FindToolOptions {
 	/** Custom operations for find. Default: local filesystem plus fd */
 	operations?: FindOperations;
+	/** experimental.searchV2: exclude globs, a page cursor and weak results (generated or deep paths) cut to samples. */
+	searchV2?: boolean;
+}
+
+/** The searchV2 result list: weak results capped, a notice for what was left out. */
+function shownResults(results: string[], v2: boolean): { shown: string[]; notice?: string } {
+	if (!v2) return { shown: results };
+	const { shown, omitted } = capWeakFindResults(results);
+	return omitted > 0
+		? {
+				shown,
+				notice: `${omitted} more results in generated, vendored or deep paths left out; narrow the pattern or path`,
+			}
+		: { shown };
 }
 
 export function createFindToolDefinition(
 	cwd: string,
 	options?: FindToolOptions,
-): ToolDefinition<typeof findSchema, FindToolDetails | undefined> {
+): ToolDefinition<typeof findSchemaV2, FindToolDetails | undefined> {
 	const customOps = options?.operations;
+	const v2 = options?.searchV2 === true;
 	return {
 		name: "find",
 		label: "find",
 		description: `Search for files by glob pattern. Returns matching file paths relative to the search directory. Respects .gitignore. Output is truncated to ${DEFAULT_LIMIT} results or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first).`,
 		promptSnippet: findToolSystemPromptContribution.snippet,
-		parameters: findSchema,
+		// without searchV2 the schema is findSchemaV2 minus its two optional fields
+		parameters: v2 ? findSchemaV2 : (findSchema as typeof findSchemaV2),
 		async execute(
 			_toolCallId,
-			{ pattern, path: searchDir, limit }: { pattern: string; path?: string; limit?: number },
+			{
+				pattern,
+				path: searchDir,
+				limit,
+				exclude,
+				cursor,
+			}: { pattern: string; path?: string; limit?: number; exclude?: string[]; cursor?: string },
 			signal?: AbortSignal,
 			_onUpdate?,
 			ctx?: ExtensionContext,
@@ -109,11 +139,31 @@ export function createFindToolDefinition(
 				};
 				signal?.addEventListener("abort", onAbort, { once: true });
 
+				const hash = v2 ? queryHash({ pattern, path: searchDir, exclude }) : "";
+				let offset = 0;
+				if (v2 && cursor) {
+					const decoded = decodeSearchCursor(cursor, hash);
+					if (decoded.kind === "invalid") {
+						settle(() =>
+							resolve({
+								content: [
+									{ type: "text", text: `Invalid cursor (${decoded.reason}): repeat the search without it.` },
+								],
+								details: undefined,
+							}),
+						);
+						return;
+					}
+					offset = decoded.payload.offset;
+				}
+
 				(async () => {
 					try {
 						const searchPath = resolveToCwd(searchDir || ".", ctx?.cwd || cwd);
 						// fd treats --max-results 0 as unlimited, so a limit below 1 means 1.
 						const effectiveLimit = Math.max(1, Math.floor(limit ?? DEFAULT_LIMIT));
+						const nextPage = (): string =>
+							`Next page: cursor="${encodeSearchCursor({ queryHash: hash, offset: offset + effectiveLimit, limit: effectiveLimit })}" (next_cursor)`;
 						const ops = customOps ?? defaultFindOperations;
 
 						// If custom operations provide glob(), use that instead of fd.
@@ -127,10 +177,12 @@ export function createFindToolDefinition(
 								return;
 							}
 							// One result past the limit tells "exactly N matches" apart from "more than N".
-							const results = await ops.glob(pattern, searchPath, {
-								ignore: ["**/node_modules/**", "**/.git/**"],
-								limit: effectiveLimit + 1,
-							});
+							const results = (
+								await ops.glob(pattern, searchPath, {
+									ignore: ["**/node_modules/**", "**/.git/**", ...(v2 ? (exclude ?? []) : [])],
+									limit: offset + effectiveLimit + 1,
+								})
+							).slice(offset);
 							if (signal?.aborted) {
 								settle(() => reject(new Error("Operation aborted")));
 								return;
@@ -150,13 +202,18 @@ export function createFindToolDefinition(
 							const relativized = results
 								.slice(0, effectiveLimit)
 								.map((p) => relativizeFindResultPath(p, searchPath));
-							const rawOutput = relativized.join("\n");
+							const { shown, notice } = shownResults(relativized, v2);
+							const rawOutput = shown.join("\n");
 							const truncation = truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER });
 							let resultOutput = truncation.content;
 							const details: FindToolDetails = {};
-							const notices: string[] = [];
+							const notices: string[] = notice ? [notice] : [];
 							if (resultLimitReached) {
-								notices.push(`${effectiveLimit} results limit reached`);
+								notices.push(
+									v2
+										? `${effectiveLimit} results limit reached. ${nextPage()}`
+										: `${effectiveLimit} results limit reached`,
+								);
 								details.resultLimitReached = effectiveLimit;
 							}
 							if (truncation.truncated) {
@@ -211,6 +268,7 @@ export function createFindToolDefinition(
 							current = parent;
 						}
 						if (!insideGitRepo) args.push("--no-require-git");
+						if (v2) for (const ex of exclude ?? []) args.push("--exclude", ex.replace(/^(?:\.\/)+/, ""));
 
 						// fd --glob matches against the basename unless --full-path is set; in --full-path
 						// mode it matches against the absolute candidate path.
@@ -245,7 +303,7 @@ export function createFindToolDefinition(
 							args.push("--", "", searchPath);
 						} else {
 							// One result past the limit tells "exactly N matches" apart from "more than N" (#7121).
-							args.push("--glob", "--max-results", String(effectiveLimit + 1));
+							args.push("--glob", "--max-results", String(offset + effectiveLimit + 1));
 							if (isPathPattern) args.push("--full-path");
 							if (isRelativePathPattern) {
 								// fd matches the absolute path, so the pattern is prefixed with the glob-escaped
@@ -271,6 +329,7 @@ export function createFindToolDefinition(
 						// Byte size of all results within the limit, each counted with a trailing newline.
 						let outputBytes = 0;
 						let resultLimitReached = false;
+						let skipped = 0;
 
 						stopChild = () => {
 							if (!child.killed) {
@@ -291,6 +350,11 @@ export function createFindToolDefinition(
 							if (!line) return;
 							const result = relativizeFindResultPath(line, searchPath);
 							if (windowsPathMatcher && !windowsPathMatcher.match(isRelativePathPattern ? result : line)) return;
+							// a cursor's earlier pages
+							if (skipped < offset) {
+								skipped++;
+								return;
+							}
 							if (resultCount === effectiveLimit) {
 								resultLimitReached = true;
 								// Without --max-results, fd keeps listing after the limit.
@@ -328,7 +392,8 @@ export function createFindToolDefinition(
 								return;
 							}
 
-							const rawOutput = storedResults.join("\n");
+							const { shown, notice } = shownResults(storedResults, v2);
+							const rawOutput = shown.join("\n");
 							const truncation = {
 								...truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER }),
 								totalLines: resultCount,
@@ -336,10 +401,12 @@ export function createFindToolDefinition(
 							};
 							let resultOutput = truncation.content;
 							const details: FindToolDetails = {};
-							const notices: string[] = [];
+							const notices: string[] = notice ? [notice] : [];
 							if (resultLimitReached) {
 								notices.push(
-									`${effectiveLimit} results limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
+									v2
+										? `${effectiveLimit} results limit reached. ${nextPage()}, or refine pattern`
+										: `${effectiveLimit} results limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
 								);
 								details.resultLimitReached = effectiveLimit;
 							}
@@ -380,6 +447,6 @@ export function createFindToolDefinition(
 	};
 }
 
-export function createFindTool(cwd: string, options?: FindToolOptions): TypeBoxAgentTool<typeof findSchema> {
+export function createFindTool(cwd: string, options?: FindToolOptions): TypeBoxAgentTool<typeof findSchemaV2> {
 	return wrapToolDefinition(createFindToolDefinition(cwd, options));
 }

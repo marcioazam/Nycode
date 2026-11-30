@@ -1070,6 +1070,11 @@
           "type": "boolean",
           "description": "Add outputSchema to the subagent tool: the child returns JSON validated by a structured_output tool. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_SCHEMA takes precedence.",
           "default": false
+        },
+        "searchV2": {
+          "type": "boolean",
+          "description": "grep and find: refuse match-everything patterns, smart case, exclude globs, page cursor, grep rows grouped by file with a git mark, weak find results cut to samples. Eval-gated, off by default. NYCODE_EXP_SEARCH_V2 takes precedence.",
+          "default": false
         }
       }
     },

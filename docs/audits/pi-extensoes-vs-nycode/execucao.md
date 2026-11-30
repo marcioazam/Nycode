@@ -129,6 +129,12 @@ Módulos novos movidos (`git mv`, imports reescritos; 151 arquivos de teste, 2.2
 Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila multi-arquivo, `readOnlyGitEnv`,
 `Input.clear`, watchdog de stream. As extensões guardam só a ligação (comandos, hooks, renderização).
 
+- Achado 18: tudo atrás de `experimental.searchV2` (`NYCODE_EXP_SEARCH_V2`), desligado por padrão: sem a flag, o
+  schema e a saída de `grep`/`find` ficam iguais (teste confirma). O fallback do `grep` roda uma vez, só para uma palavra
+  (`[A-Za-z0-9_-]{3,}`) sem acerto exato, case-insensitive e tolerante a `-`/`_`, limitado a 20. "Fraco" no `find` =
+  caminho em diretório gerado/vendorizado (`node_modules`, `dist`, `build`…) ou com mais de 8 níveis; só corta quando
+  os fracos são 80% ou mais da lista. Ligar por padrão depende do eval pareado do achado (bench-pr).
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -143,4 +149,5 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
 | 1 | A-08 (09) edit/SSE | feito | `file-mutation-queue.ts` (`withOrderedFileMutationQueues`, usado pela memória), `utils/git.ts` (`readOnlyGitEnv`) em `/diff` e no `status` do worktree, `withEnvStreamIdleTimeout` em todos os 10 adaptadores de stream; testes `file-mutation-queue`, `internal-git-hardening`, `ui/commands/diff`, `ai/stream-idle-wiring` |
 | 1 | A-09 (08) TUI | feito | `tui/components/input.ts` (`clear()`), `login-dialog.ts`, `code-blocks/{mermaid,blocks,index}.ts`; testes `tui/input`, `code-blocks/mermaid` |
 | 2 | B-06 (17) plan-mode | feito | `plan-mode/framing/{index,profile}.ts`, `settings-nycode*.ts` (`plan.profiles`), `docs/settings.md`; teste `plan-mode/framing/plan-framing` |
-| 2-3 | B-01..B-05, B-07..B-11 | pendente | |
+| 2 | B-07 (18) find/grep | feito (atrás de `experimental.searchV2`) | `core/tools/search/format.ts`, `grep.ts`, `find.ts`, `agent-session.ts`, settings; teste `harness/search/search-v2` |
+| 2-3 | B-01..B-05, B-08..B-11 | pendente | |

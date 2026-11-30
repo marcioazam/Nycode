@@ -4202,6 +4202,8 @@ export class AgentSession {
 			: createAllToolDefinitions(this._cwd, {
 					read: { autoResizeImages },
 					// nycode: K8 background-on-timeout comes from the resolved nycode settings
+					grep: { searchV2: this._experimental("searchV2") },
+					find: { searchV2: this._experimental("searchV2") },
 					bash: {
 						commandPrefix: shellCommandPrefix,
 						shellPath,
