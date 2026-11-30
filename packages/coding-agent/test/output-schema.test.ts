@@ -110,3 +110,11 @@ describe("createAgentSession outputSchema", () => {
 		}
 	});
 });
+
+describe("--output-last-message parsing", () => {
+	it("takes a file path in long and short form and reports a missing one", () => {
+		expect(parseArgs(["-p", "hi", "--output-last-message", "out.txt"]).outputLastMessage).toBe("out.txt");
+		expect(parseArgs(["-p", "hi", "-o", "out.txt"]).outputLastMessage).toBe("out.txt");
+		expect(parseArgs(["-o"]).diagnostics).toEqual([{ type: "error", message: "-o requires a file path" }]);
+	});
+});

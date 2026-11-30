@@ -1091,6 +1091,7 @@ export async function main(args: string[], options?: MainOptions) {
 			messages: parsed.messages,
 			initialMessage,
 			initialImages,
+			outputLastMessage: parsed.outputLastMessage,
 		});
 		stopThemeWatcher();
 		restoreStdout();

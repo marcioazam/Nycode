@@ -41,6 +41,8 @@ export interface Args {
 	print?: boolean;
 	/** --output-schema <file>: JSON Schema the final answer must follow (print and json modes). */
 	outputSchema?: string;
+	/** --output-last-message/-o <file>: write the final answer's text to this file (print and json modes). */
+	outputLastMessage?: string;
 	export?: string;
 	noSkills?: boolean;
 	skills?: string[];
@@ -221,6 +223,14 @@ export function parseArgs(args: string[]): Args {
 				result.outputSchema = path;
 				i++;
 			}
+		} else if (arg === "--output-last-message" || arg === "-o") {
+			const path = args[i + 1];
+			if (path === undefined || path.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: `${arg} requires a file path` });
+			} else {
+				result.outputLastMessage = path;
+				i++;
+			}
 		} else if (arg === "--export" && i + 1 < args.length) {
 			result.export = args[++i];
 		} else if ((arg === "--extension" || arg === "-e") && i + 1 < args.length) {
@@ -351,6 +361,7 @@ ${chalk.bold("Options:")}
   --mode <mode>                  Output mode: text (default), json, or rpc
   --print, -p                    Non-interactive mode: process prompt and exit
   --output-schema <file>         JSON Schema file the final answer must follow (print and json modes)
+  --output-last-message, -o <file>  Write the final answer to a file (print and json modes; refuses symlinks)
   --continue, -c                 Continue the most recent session for the current directory
   --resume, -r                   Pick a session to resume
   --session <path|id>            Open a session by file path or full/partial ID
