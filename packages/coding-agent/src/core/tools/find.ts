@@ -3,10 +3,12 @@ import { spawn } from "child_process";
 import { Minimatch } from "minimatch";
 import path from "path";
 import { type Static, Type } from "typebox";
+import { isThreadSpawnEagain } from "../../utils/child-process.ts";
 import { ensureTool } from "../../utils/tools-manager.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { pathExists, resolveToCwd } from "./path-utils.ts";
 import { findRenderers } from "./renderers/find.ts";
+import { resolveToolTimeoutMs } from "./timeouts.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
 import { DEFAULT_MAX_BYTES, formatSize, type TruncationResult, truncateHead } from "./truncate.ts";
 
@@ -66,6 +68,8 @@ const defaultFindOperations: FindOperations = {
 export interface FindToolOptions {
 	/** Custom operations for find. Default: local filesystem plus fd */
 	operations?: FindOperations;
+	/** fd time limit; past it the paths found so far are returned. Default: TOOL_TIMEOUTS_MS.search. */
+	timeoutMs?: number;
 }
 
 export function createFindToolDefinition(
@@ -73,6 +77,8 @@ export function createFindToolDefinition(
 	options?: FindToolOptions,
 ): ToolDefinition<typeof findSchema, FindToolDetails | undefined> {
 	const customOps = options?.operations;
+	const timeoutMs = resolveToolTimeoutMs("search", options?.timeoutMs);
+	const timeoutNotice = `the search timed out after ${timeoutMs / 1000}s. Narrow the path or pattern for complete results`;
 	return {
 		name: "find",
 		label: "find",
@@ -251,103 +257,118 @@ export function createFindToolDefinition(
 						// An abort during the .git lookup above already rejected the call, but there was no
 						// child to stop yet. Do not start fd.
 						if (signal?.aborted) return;
-						const child = spawn(fdPath, args, { stdio: ["ignore", "pipe", "pipe"] });
-						const rl = createInterface({ input: child.stdout });
-						let stderr = "";
-						// Results within the limit, stored only up to the first one past the byte cap:
-						// truncateHead drops the rest anyway, so they are counted but not kept.
-						const storedResults: string[] = [];
-						let resultCount = 0;
-						// Byte size of all results within the limit, each counted with a trailing newline.
-						let outputBytes = 0;
-						let resultLimitReached = false;
+						const runFd = (singleThreaded: boolean): void => {
+							const child = spawn(fdPath, singleThreaded ? ["-j", "1", ...args] : args, {
+								stdio: ["ignore", "pipe", "pipe"],
+							});
+							const rl = createInterface({ input: child.stdout });
+							let stderr = "";
+							// Results within the limit, stored only up to the first one past the byte cap:
+							// truncateHead drops the rest anyway, so they are counted but not kept.
+							const storedResults: string[] = [];
+							let resultCount = 0;
+							// Byte size of all results within the limit, each counted with a trailing newline.
+							let outputBytes = 0;
+							let resultLimitReached = false;
+							let timedOut = false;
 
-						stopChild = () => {
-							if (!child.killed) {
-								child.kill();
-							}
-						};
+							stopChild = () => {
+								if (!child.killed) {
+									child.kill();
+								}
+							};
 
-						const cleanup = () => {
-							rl.close();
-						};
+							const timer = setTimeout(() => {
+								timedOut = true;
+								stopChild?.();
+							}, timeoutMs);
+							const cleanup = () => {
+								clearTimeout(timer);
+								rl.close();
+							};
 
-						child.stderr?.on("data", (chunk) => {
-							stderr += chunk.toString();
-						});
+							child.stderr?.on("data", (chunk) => {
+								stderr += chunk.toString();
+							});
 
-						rl.on("line", (rawLine) => {
-							const line = rawLine.replace(/\r$/, "");
-							if (!line) return;
-							const result = relativizeFindResultPath(line, searchPath);
-							if (windowsPathMatcher && !windowsPathMatcher.match(isRelativePathPattern ? result : line)) return;
-							if (resultCount === effectiveLimit) {
-								resultLimitReached = true;
-								// Without --max-results, fd keeps listing after the limit.
-								if (windowsPathMatcher) stopChild?.();
-								return;
-							}
-							resultCount++;
-							if (outputBytes - 1 <= DEFAULT_MAX_BYTES) storedResults.push(result);
-							outputBytes += Buffer.byteLength(result, "utf-8") + 1;
-						});
+							rl.on("line", (rawLine) => {
+								const line = rawLine.replace(/\r$/, "");
+								if (!line) return;
+								const result = relativizeFindResultPath(line, searchPath);
+								if (windowsPathMatcher && !windowsPathMatcher.match(isRelativePathPattern ? result : line))
+									return;
+								if (resultCount === effectiveLimit) {
+									resultLimitReached = true;
+									// Without --max-results, fd keeps listing after the limit.
+									if (windowsPathMatcher) stopChild?.();
+									return;
+								}
+								resultCount++;
+								if (outputBytes - 1 <= DEFAULT_MAX_BYTES) storedResults.push(result);
+								outputBytes += Buffer.byteLength(result, "utf-8") + 1;
+							});
 
-						child.on("error", (error) => {
-							cleanup();
-							settle(() => reject(new Error(`Failed to run fd: ${error.message}`)));
-						});
+							child.on("error", (error) => {
+								cleanup();
+								settle(() => reject(new Error(`Failed to run fd: ${error.message}`)));
+							});
 
-						child.on("close", (code) => {
-							cleanup();
-							if (signal?.aborted) {
-								settle(() => reject(new Error("Operation aborted")));
-								return;
-							}
-							if (code !== 0 && resultCount === 0) {
-								const errorMsg = stderr.trim() || `fd exited with code ${code}`;
-								settle(() => reject(new Error(errorMsg)));
-								return;
-							}
-							if (resultCount === 0) {
+							child.on("close", (code) => {
+								cleanup();
+								if (signal?.aborted) {
+									settle(() => reject(new Error("Operation aborted")));
+									return;
+								}
+								if (code !== 0 && resultCount === 0 && !timedOut) {
+									if (!singleThreaded && isThreadSpawnEagain(stderr)) {
+										runFd(true);
+										return;
+									}
+									const errorMsg = stderr.trim() || `fd exited with code ${code}`;
+									settle(() => reject(new Error(errorMsg)));
+									return;
+								}
+								if (resultCount === 0) {
+									const text = timedOut
+										? `No files found before ${timeoutNotice}`
+										: "No files found matching pattern";
+									settle(() => resolve({ content: [{ type: "text", text }], details: undefined }));
+									return;
+								}
+
+								// Stored results extend past the byte cap when more exist, so truncateHead decides
+								// truncation as for the full output; only the totals need the unstored rest.
+								const truncation = {
+									...truncateHead(storedResults.join("\n"), { maxLines: Number.MAX_SAFE_INTEGER }),
+									totalLines: resultCount,
+									totalBytes: outputBytes - 1,
+								};
+								let resultOutput = truncation.content;
+								const details: FindToolDetails = {};
+								const notices: string[] = [];
+								if (timedOut) notices.push(`Partial results: ${timeoutNotice}`);
+								if (resultLimitReached) {
+									notices.push(
+										`${effectiveLimit} results limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
+									);
+									details.resultLimitReached = effectiveLimit;
+								}
+								if (truncation.truncated) {
+									notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
+									details.truncation = truncation;
+								}
+								if (notices.length > 0) {
+									resultOutput += `\n\n[${notices.join(". ")}]`;
+								}
 								settle(() =>
 									resolve({
-										content: [{ type: "text", text: "No files found matching pattern" }],
-										details: undefined,
+										content: [{ type: "text", text: resultOutput }],
+										details: Object.keys(details).length > 0 ? details : undefined,
 									}),
 								);
-								return;
-							}
-
-							// Stored results extend past the byte cap when more exist, so truncateHead decides
-							// truncation as for the full output; only the totals need the unstored rest.
-							const truncation = {
-								...truncateHead(storedResults.join("\n"), { maxLines: Number.MAX_SAFE_INTEGER }),
-								totalLines: resultCount,
-								totalBytes: outputBytes - 1,
-							};
-							let resultOutput = truncation.content;
-							const details: FindToolDetails = {};
-							const notices: string[] = [];
-							if (resultLimitReached) {
-								notices.push(
-									`${effectiveLimit} results limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
-								);
-								details.resultLimitReached = effectiveLimit;
-							}
-							if (truncation.truncated) {
-								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
-								details.truncation = truncation;
-							}
-							if (notices.length > 0) {
-								resultOutput += `\n\n[${notices.join(". ")}]`;
-							}
-							settle(() =>
-								resolve({
-									content: [{ type: "text", text: resultOutput }],
-									details: Object.keys(details).length > 0 ? details : undefined,
-								}),
-							);
-						});
+							});
+						};
+						runFd(false);
 					} catch (e) {
 						if (signal?.aborted) {
 							settle(() => reject(new Error("Operation aborted")));

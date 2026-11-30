@@ -39,6 +39,7 @@
 
 ### Fixed
 
+- `grep` and `find` stop after 20 s (`TOOL_TIMEOUTS_MS.search`) and return the matches found so far with a partial-results notice, instead of waiting on rg/fd indefinitely; when rg or fd cannot spawn worker threads (`EAGAIN`, os error 11) they retry once with `-j 1` (Kimi Code audit finding 13)
 - Permission guard: a quoted or escaped operator word (`';'`, `'|'`, `\;`) is a literal argument, not a separator. `find / ';' -delete`, `rm -r ';' /` and `dd if=x ';' of=/dev/sda` escaped the catastrophic denies, and `find . ';' ls -delete` was allowed as read only in the default and acceptEdits modes (ZCode audit finding 12)
 - `web_fetch` refuses a URL with embedded credentials (`user:pass@`) before any request, including on a redirect hop, since the transport would send them as an Authorization header; the private-address refusal no longer includes the resolved IP (ZCode audit finding 24)
 - `/goal` evaluator prompt: the condition sits in its own `<goal_condition>` block with `& < >` escaped, so a condition holding tags cannot close the transcript or fake a verdict (ZCode audit finding 15)
