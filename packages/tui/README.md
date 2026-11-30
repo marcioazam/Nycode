@@ -925,6 +925,7 @@ See `test/chat-simple.ts` for a complete chat interface example with:
 - Spacers between messages
 
 Run it:
+
 ```bash
 node test/chat-simple.ts
 ```
