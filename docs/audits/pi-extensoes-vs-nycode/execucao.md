@@ -181,6 +181,19 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   (o agrupamento já cobre o churn de turnos). Ferramentas acrescentadas pelo harness depois do teto (`memory`, time,
   `structured_output`) continuam no filho.
 
+- Achado 10: a busca plugável (Brave, Tavily, Exa, SearXNG pelo transporte com DNS fixado, filtros de domínio) e a
+  negociação `markdown`/`llms.txt` já existiam (`web/search-backends.ts`, auditoria anterior, achado 18). Feito sem
+  dependência nova: conteúdo principal (`<main>`/`<article>`, sem `nav`/`aside`/`header`/`footer`/`form`, com
+  `data:` URIs trocados por marcador, acima de 2M chars só o conversor linear), `Accept: text/markdown`, texto de
+  PDF local (streams `FlateDecode`, operadores `Tj`/`TJ`, teto de 32 MiB inflados; sem CMaps, então PDFs CJK/CID
+  saem vazios e o resultado diz isso), cache em disco `<agentDir>/cache/web` (0700/0600, `O_NOFOLLOW`, checagem
+  `dev`/`ino`, rename atômico, TTL, 128 entradas, 64 MiB) lido em fatias `offset`/`limit`/`find`, `prompt` no
+  modelo mais barato do mesmo provedor sobre texto em `<untrusted_page_content>`, e recusa com `NYCODE_OFFLINE`.
+  Não feito: Readability/linkedom/turndown/unpdf (quatro dependências para o que a heurística de conteúdo
+  principal e o leitor de PDF cobrem); `web_fetch` em `GUARDED_TOOLS`, porque o guard não tem regra de rede e a
+  proteção SSRF fica no transporte. Os stubs de `ExtensionAPI` de três testes web ganharam `on`, porque a
+  extensão passou a ouvir `session_start` (a API real sempre tem `on`).
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -201,4 +214,5 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
 | 2 | B-04 (11) índice de contexto | feito (atrás de `experimental.contextIndex`) | `core/context-index/{store,replace,journal}.ts`, `contexto/context-index.ts`; teste `context-index/context-index` |
 | 3 | B-08 (19) leitura, encolhimento, busca na memória | feito (atrás de `experimental.contentGuards` e `experimental.memorySearch`) | `core/content-safety/{scan,shrink}.ts`, `core/memory/fts-index.ts`, `tool-guards/content-guards.ts`, `memory/{index,search-tool}.ts`; testes `content-safety/content-safety`, `memory/scanner-standing`, `tool-guards` |
 | 3 | B-05 (15) limites da árvore de subagentes | feito (atrás de `experimental.subagentV2`) | `core/subagents/{deadline,ceiling,surfaces,completion-batch}.ts`, `subagent/nesting/limits.ts`, `routing/apply.ts`, `core/{run,modes,params}.ts`, `tool-guards/surface-guard.ts`; teste `subagent/nesting/tree-limits` (+ 447 da suíte de subagentes) |
-| 2-3 | B-03, B-09..B-11 | pendente | |
+| 3 | B-03 (10) web: extração, PDF, cache paginado | feito (atrás de `experimental.webV2`) | `core/web/{extract,pdf,page-cache,helper-model}.ts`, `web/index.ts`; teste `web/web-v2` (+ 35 dos testes web existentes) |
+| 2-3 | B-09..B-11 | pendente | |

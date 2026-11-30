@@ -86,6 +86,7 @@ describe("completeText", () => {
 			},
 			// web_fetch reads tools.timeouts.web_fetch per call; defaults apply.
 			getSettings: () => ({}),
+			on: () => {},
 		} as unknown as ExtensionAPI;
 
 		webExtension(api);

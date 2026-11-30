@@ -135,6 +135,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SUBAGENT_FORK",
 		"Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model.",
 	),
+	webV2: exp(
+		"webV2",
+		"NYCODE_EXP_WEB_V2",
+		"web_fetch v2: main-content extraction without navigation or data: URIs, local PDF text, a disk cache (0600, 15 min) read in slices with offset/limit/find, the prompt step on the cheapest same-provider model over page text fenced as untrusted, and refusal under NYCODE_OFFLINE.",
+	),
 	subagentV2: exp(
 		"subagentV2",
 		"NYCODE_EXP_SUBAGENT_V2",

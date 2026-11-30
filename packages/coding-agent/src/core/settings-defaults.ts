@@ -104,6 +104,7 @@ export const SETTINGS_DEFAULTS = {
 		subagentForkContext: false,
 		subagentOutputSchema: false,
 		subagentV2: false,
+		webV2: false,
 		searchV2: false,
 		lspV2: false,
 		contextIndex: false,
