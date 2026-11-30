@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe("S02R1-14: resolveCliSettings --mcp-config prototype-safe merge", () => {
-	it("rejects reserved prototype key __proto__ without mutating Object.prototype while keeping valid servers", () => {
+	it("rejects reserved prototype key __proto__ fail-closed without mutating Object.prototype", () => {
 		const dir = mkTmpDir();
 		const missingManaged = path.join(dir, "managed-settings.json");
 		const res = resolveCliSettings(
@@ -34,10 +34,13 @@ describe("S02R1-14: resolveCliSettings --mcp-config prototype-safe merge", () =>
 		expect(res.errors.length).toBeGreaterThan(0);
 		expect(res.errors.some((e) => e.includes("__proto__"))).toBe(true);
 		expect(({} as Record<string, unknown>).command).toBeUndefined();
-		expect(res.mcp).toBeDefined();
-		const servers = res.mcp!.servers;
-		expect(Object.hasOwn(servers, "__proto__")).toBe(false);
-		expect(Object.keys(servers)).toEqual(["alpha"]);
-		expect(servers.alpha).toEqual({ command: "a" });
+		expect(res.mcp).toEqual({ servers: {}, strict: true });
+		expect(res.forwardArgs).toEqual([]);
+
+		// Valid configs still merge into a null-prototype map.
+		const ok = resolveCliSettings({ mcpConfig: ['{"mcpServers":{"alpha":{"command":"a"}}}'] }, dir, missingManaged);
+		expect(ok.errors).toEqual([]);
+		expect(Object.getPrototypeOf(ok.mcp!.servers)).toBeNull();
+		expect(ok.mcp!.servers.alpha).toEqual({ command: "a" });
 	});
 });

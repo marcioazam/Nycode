@@ -2,19 +2,19 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
-import type { SessionEntry } from "../../../src/core/session-manager.ts";
-import headlessLeanExtension from "../../../src/extensions/headless-lean/index.ts";
-import { enabled as prefixCache1hEnabled } from "../../../src/extensions/prefix-cache-1h/index.ts";
-import { applyCallOverrides, prepareTaskArg } from "../../../src/extensions/subagent/core/child.ts";
-import { validateForkParams } from "../../../src/extensions/subagent/core/modes.ts";
-import { removeTmpPrompt } from "../../../src/extensions/subagent/core/run.ts";
-import { createJsonlOutputParser } from "../../../src/extensions/subagent/fleet/background.ts";
+import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
+import type { SessionEntry } from "../../../../src/core/session-manager.ts";
+import headlessLeanExtension from "../../../../src/extensions/headless-lean/index.ts";
+import { enabled as prefixCache1hEnabled } from "../../../../src/extensions/prefix-cache-1h/index.ts";
+import { applyCallOverrides, prepareTaskArg } from "../../../../src/extensions/subagent/core/child.ts";
+import { validateForkParams } from "../../../../src/extensions/subagent/core/modes.ts";
+import { removeTmpPrompt } from "../../../../src/extensions/subagent/core/run.ts";
+import { createJsonlOutputParser } from "../../../../src/extensions/subagent/fleet/background.ts";
 import {
 	formatCoalescedNotifications,
 	NotificationCoalescer,
 	resolveCoalesceDebounceMs,
-} from "../../../src/extensions/subagent/fork/coalescer.ts";
+} from "../../../../src/extensions/subagent/fork/coalescer.ts";
 import {
 	buildSyntheticToolResultEntries,
 	FORK_PREFIX_1H_ENV,
@@ -23,10 +23,13 @@ import {
 	readForkSnapshot,
 	removeForkSnapshot,
 	writeForkSnapshot,
-} from "../../../src/extensions/subagent/fork/fork-snapshot.ts";
-import { sanitizeSubagentOutput, sanitizeSubagentText } from "../../../src/extensions/subagent/fork/sanitize-output.ts";
-import { claimSpawns, recordSpawnCost } from "../../../src/extensions/subagent/nesting/index.ts";
-import type { AgentConfig } from "../../../src/extensions/subagent/registry/agents.ts";
+} from "../../../../src/extensions/subagent/fork/fork-snapshot.ts";
+import {
+	sanitizeSubagentOutput,
+	sanitizeSubagentText,
+} from "../../../../src/extensions/subagent/fork/sanitize-output.ts";
+import { claimSpawns, recordSpawnCost } from "../../../../src/extensions/subagent/nesting/index.ts";
+import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";
 
 afterEach(() => {
 	vi.useRealTimers();

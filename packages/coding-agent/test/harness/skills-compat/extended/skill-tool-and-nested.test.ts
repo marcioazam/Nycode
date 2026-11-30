@@ -2,19 +2,19 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
-import { formatSkillsForPrompt, loadSkillsFromDir, type Skill } from "../../../src/core/skills.ts";
-import { createSyntheticSourceInfo } from "../../../src/core/source-info.ts";
-import { setAgentRunner } from "../../../src/extensions/_shared/seams/agent-run.ts";
-import { nestedContextAttachments } from "../../../src/extensions/context-imports/nested.ts";
-import { memoryEntries } from "../../../src/extensions/context-imports/options.ts";
+import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
+import { formatSkillsForPrompt, loadSkillsFromDir, type Skill } from "../../../../src/core/skills.ts";
+import { createSyntheticSourceInfo } from "../../../../src/core/source-info.ts";
+import { setAgentRunner } from "../../../../src/extensions/_shared/seams/agent-run.ts";
+import { nestedContextAttachments } from "../../../../src/extensions/context-imports/nested.ts";
+import { memoryEntries } from "../../../../src/extensions/context-imports/options.ts";
 import {
 	contentSha256,
 	INSTRUCTION_FILES_ENV,
 	resolveInstructionFilesMode,
-} from "../../../src/extensions/context-imports/sources.ts";
-import { headlessFloor } from "../../../src/extensions/headless-lean/index.ts";
-import skillsExtension from "../../../src/extensions/skills-compat/index.ts";
+} from "../../../../src/extensions/context-imports/sources.ts";
+import { headlessFloor } from "../../../../src/extensions/headless-lean/index.ts";
+import skillsExtension from "../../../../src/extensions/skills-compat/index.ts";
 
 const tempDirs: string[] = [];
 function makeTmp(prefix: string): string {

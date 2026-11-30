@@ -703,27 +703,17 @@ export default function lspExtension(nycode: ExtensionAPI) {
 	});
 
 	nycode.on("tool_result", async (event, ctx) => {
-		if (event.toolName !== "write" && event.toolName !== "edit") return undefined;
-		if (event.isError) return undefined;
-
+		if ((event.toolName !== "write" && event.toolName !== "edit") || event.isError) return undefined;
 		const inputPath = getEventPath(event.input);
 		if (!inputPath) return undefined;
-
-		const file = toAbsolutePath(inputPath, ctx.cwd);
-		const summary = await manager.updateDiagnosticsForFile(ctx, file);
+		const summary = await manager.updateDiagnosticsForFile(ctx, toAbsolutePath(inputPath, ctx.cwd));
 		if (!summary.trim()) return undefined;
-
-		// The upstream package (0.1.7) also sent an empty "steer" message when there were problems. The diagnostics already
-		// travel in the tool result; the empty steer arrived after the final answer and caused empty turns plus
-		// HTTP 400 ("does not support assistant message prefill"). Removed.
+		// Diagnostics travel in the tool result (upstream empty steer caused HTTP 400 prefill errors).
 		void hasIssueOutput;
-
 		return { content: [...event.content, { type: "text", text: summary }] };
 	});
 
-	nycode.on("session_shutdown", async () => {
-		await manager.shutdownAll();
-	});
+	nycode.on("session_shutdown", () => manager.shutdownAll());
 
 	nycode.registerTool({
 		name: "lsp_diagnostics",
@@ -738,6 +728,18 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		},
 	});
 
+	const runOnDocument = async (
+		ctx: ExtensionContext,
+		filePath: string,
+		signal: AbortSignal | undefined,
+		fn: (target: { client: LspClient; file: string }) => Promise<unknown>,
+	) => {
+		if (signal?.aborted) return textToolResult("Cancelled");
+		const target = await manager.ensureDocumentForTool(ctx, filePath);
+		if (!target) return textToolResult(`No matching LSP server for ${filePath}`);
+		return textToolResult(formatUnknownResult(await fn(target)));
+	};
+
 	nycode.registerTool({
 		name: "lsp_hover",
 		label: "LSP Hover",
@@ -747,13 +749,8 @@ export default function lspExtension(nycode: ExtensionAPI) {
 			"Use lsp_hover when symbol type or documentation from the language server would help answer accurately.",
 		],
 		parameters: POSITION_PARAMS,
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			if (signal?.aborted) return textToolResult("Cancelled");
-			const target = await manager.ensureDocumentForTool(ctx, params.path);
-			if (!target) return textToolResult(`No matching LSP server for ${params.path}`);
-			const result = await target.client.hover(target.file, params.line, params.character);
-			return textToolResult(formatUnknownResult(result));
-		},
+		execute: (_id, p, signal, _upd, ctx) =>
+			runOnDocument(ctx, p.path, signal, (t) => t.client.hover(t.file, p.line, p.character)),
 	});
 
 	nycode.registerTool({
@@ -765,13 +762,8 @@ export default function lspExtension(nycode: ExtensionAPI) {
 			"Use lsp_definition to navigate to definitions through the language server instead of text search when available.",
 		],
 		parameters: POSITION_PARAMS,
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			if (signal?.aborted) return textToolResult("Cancelled");
-			const target = await manager.ensureDocumentForTool(ctx, params.path);
-			if (!target) return textToolResult(`No matching LSP server for ${params.path}`);
-			const result = await target.client.definition(target.file, params.line, params.character);
-			return textToolResult(formatUnknownResult(result));
-		},
+		execute: (_id, p, signal, _upd, ctx) =>
+			runOnDocument(ctx, p.path, signal, (t) => t.client.definition(t.file, p.line, p.character)),
 	});
 
 	nycode.registerTool({
@@ -781,18 +773,10 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		promptSnippet: "Find references for a symbol at a file position",
 		promptGuidelines: ["Use lsp_references to locate symbol usages through the language server when available."],
 		parameters: REFERENCES_PARAMS,
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			if (signal?.aborted) return textToolResult("Cancelled");
-			const target = await manager.ensureDocumentForTool(ctx, params.path);
-			if (!target) return textToolResult(`No matching LSP server for ${params.path}`);
-			const result = await target.client.references(
-				target.file,
-				params.line,
-				params.character,
-				params.includeDeclaration ?? false,
-			);
-			return textToolResult(formatUnknownResult(result));
-		},
+		execute: (_id, p, signal, _upd, ctx) =>
+			runOnDocument(ctx, p.path, signal, (t) =>
+				t.client.references(t.file, p.line, p.character, p.includeDeclaration ?? false),
+			),
 	});
 
 	nycode.registerTool({
@@ -802,12 +786,6 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		promptSnippet: "List document symbols for a file using LSP",
 		promptGuidelines: ["Use lsp_symbols to inspect file structure using the language server when available."],
 		parameters: Type.Object({ path: Type.String({ description: "File path" }) }),
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			if (signal?.aborted) return textToolResult("Cancelled");
-			const target = await manager.ensureDocumentForTool(ctx, params.path);
-			if (!target) return textToolResult(`No matching LSP server for ${params.path}`);
-			const result = await target.client.symbols(target.file);
-			return textToolResult(formatUnknownResult(result));
-		},
+		execute: (_id, p, signal, _upd, ctx) => runOnDocument(ctx, p.path, signal, (t) => t.client.symbols(t.file)),
 	});
 }

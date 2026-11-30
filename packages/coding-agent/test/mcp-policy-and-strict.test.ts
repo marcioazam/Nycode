@@ -231,6 +231,7 @@ describe("MCP policy, --mcp-config, --strict-mcp-config, .mcp.json & managed-mcp
 		const handlers = new Map<string, (event: unknown, ctx: ExtensionContext) => void>();
 		const api = {
 			on: (event: string, handler: (event: unknown, ctx: ExtensionContext) => void) => handlers.set(event, handler),
+			events: { emit: () => {}, on: () => () => {} },
 			registerTool: () => {},
 			registerToolRenderer: () => {},
 			registerCommand: () => {},
