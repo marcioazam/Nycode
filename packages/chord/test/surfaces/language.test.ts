@@ -17,6 +17,29 @@ describe("a language", () => {
 		expect(language("pt-BR").chain).toEqual(["pt-BR", "pt"]);
 		expect(language("zh-Hant-TW").chain).toEqual(["zh-Hant-TW", "zh-Hant", "zh"]);
 	});
+
+	it("marks right-to-left scripts outside the modern subset as rtl and keeps explicit ltr overrides ltr (S04R4-3)", () => {
+		for (const locale of ["phn", "xpr", "pal", "xsa"]) {
+			expect(language(locale).dir).toBe("rtl");
+		}
+		expect(language("ar-Latn").dir).toBe("ltr");
+
+		// Fallback table when a runtime does not expose `getTextInfo` / `textInfo`.
+		const proto = Intl.Locale.prototype as Record<string, unknown>;
+		const getTextInfo = Object.getOwnPropertyDescriptor(proto, "getTextInfo");
+		const textInfo = Object.getOwnPropertyDescriptor(proto, "textInfo");
+		try {
+			delete proto.getTextInfo;
+			delete proto.textInfo;
+			for (const locale of ["phn", "xpr", "pal", "xsa"]) {
+				expect(language(locale).dir).toBe("rtl");
+			}
+			expect(language("ar-Latn").dir).toBe("ltr");
+		} finally {
+			if (getTextInfo !== undefined) Object.defineProperty(proto, "getTextInfo", getTextInfo);
+			if (textInfo !== undefined) Object.defineProperty(proto, "textInfo", textInfo);
+		}
+	});
 });
 
 describe("matching a locale", () => {

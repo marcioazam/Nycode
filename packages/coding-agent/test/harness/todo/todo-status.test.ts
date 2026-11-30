@@ -21,6 +21,7 @@ function boot(entries: any[] = [], settings: object = {}) {
 	const bus = new Map<string, Array<(d: any) => void>>();
 	const emitted: Array<[string, any]> = [];
 	let tool: any;
+	const commands = new Map<string, any>();
 	const handlers = new Map<string, (...a: any[]) => any>();
 	const nycode: any = {
 		events: {
@@ -33,7 +34,9 @@ function boot(entries: any[] = [], settings: object = {}) {
 		getSettings: () => settings,
 		on: (n: string, h: any) => handlers.set(n, h),
 		registerShortcut: () => {},
-		registerCommand: () => {},
+		registerCommand: (name: string, cmd: any) => {
+			commands.set(name, cmd);
+		},
 		registerTool: (t: any) => {
 			tool = t;
 		},
@@ -42,7 +45,14 @@ function boot(entries: any[] = [], settings: object = {}) {
 	todoExtension(nycode);
 	const ctx: any = { hasUI: true, cwd: process.cwd(), sessionManager: { getBranch: () => entries } };
 	handlers.get("session_start")?.({}, ctx);
-	return { nycode, emitted, handlers, run: (p: any) => tool.execute("id", p, undefined, undefined, ctx) };
+	return {
+		nycode,
+		emitted,
+		handlers,
+		tool,
+		commands,
+		run: (p: any) => tool.execute("id", p, undefined, undefined, ctx),
+	};
 }
 
 test("status helpers: open, deferred, terminal", () => {
@@ -197,4 +207,80 @@ test("listChangedSince: only a todo snapshot after the turn start counts", () =>
 	const msg = { type: "message" } as any;
 	assert.equal(listChangedSince([snap, msg, msg], 1), false);
 	assert.equal(listChangedSince([msg, snap], 1), true);
+});
+
+test("S02R0-003: sanitizes ESC/CSI/OSC/DCS/C1 in todo renderCall, renderResult, and /todos outputs", async () => {
+	const HAS_CTRL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+	const plainTheme: any = {
+		fg: (_c: string, s: string) => s,
+		bg: (_c: string, s: string) => s,
+		bold: (s: string) => s,
+	};
+	const osc = "\x1b]52;c;QUFB\x07";
+	const csi = "\x1b[2J\x1b[31m";
+	const dcs = "\x1bP+q544e\x1b\\";
+	const c1 = "\u009b31m\u009d0;pwn\u009c";
+
+	const b = boot();
+	const addRes = await b.run({
+		action: "add",
+		text: `ship ${osc}patch${csi}`,
+		activeForm: `shipping ${dcs}now${c1}`,
+	});
+	await b.run({ action: "start", id: 1 });
+	const add2Res = await b.run({ action: "add", text: `verify ${dcs}gate` });
+	const failRes = await b.run({ action: "fail", id: 2, reason: `red ${osc}ci${c1}` });
+	const listRes = await b.run({ action: "list" });
+
+	const callOut = b.tool
+		.renderCall({ action: "add", text: `t${osc}x`, activeForm: `a${csi}y` }, plainTheme, {})
+		.render(120)
+		.join("\n");
+	assert.equal(HAS_CTRL.test(callOut), false, `renderCall leaked control chars: ${JSON.stringify(callOut)}`);
+	assert.ok(callOut.includes('"tx"') && callOut.includes("(ay)"));
+
+	for (const [label, res] of [
+		["add", addRes],
+		["add2", add2Res],
+		["fail", failRes],
+		["list", listRes],
+		["no-details", { content: [{ type: "text", text: `raw ${osc}err${csi}` }] }],
+		["error-details", { content: [], details: { action: "add", todos: [], nextId: 1, error: `bad ${dcs}arg${c1}` } }],
+	] as const) {
+		const out = b.tool.renderResult(res, { expanded: true }, plainTheme, {}).render(120).join("\n");
+		assert.equal(HAS_CTRL.test(out), false, `renderResult(${label}) leaked control chars: ${JSON.stringify(out)}`);
+	}
+	const listOut = b.tool.renderResult(listRes, { expanded: true }, plainTheme, {}).render(120).join("\n");
+	assert.ok(listOut.includes("ship patch") && listOut.includes("verify gate"));
+
+	const todosCmd = b.commands.get("todos");
+	let modalOut = "";
+	await todosCmd.handler("", {
+		hasUI: true,
+		mode: "tui",
+		ui: {
+			notify: () => {},
+			custom: async (factory: any) => {
+				const comp = factory({}, plainTheme, {}, () => {});
+				modalOut = comp.render(120).join("\n");
+			},
+		},
+	});
+	assert.equal(HAS_CTRL.test(modalOut), false, `/todos modal leaked control chars: ${JSON.stringify(modalOut)}`);
+	assert.ok(modalOut.includes("ship patch"));
+	assert.ok(modalOut.includes("(shipping now)"));
+	assert.ok(modalOut.includes("(red ci)"));
+
+	let notifyOut = "";
+	await todosCmd.handler("", {
+		hasUI: true,
+		mode: "rpc",
+		ui: {
+			notify: (msg: string) => {
+				notifyOut = msg;
+			},
+		},
+	});
+	assert.equal(HAS_CTRL.test(notifyOut), false, `/todos non-tui leaked control chars: ${JSON.stringify(notifyOut)}`);
+	assert.ok(notifyOut.includes("ship patch") && notifyOut.includes("(red ci)"));
 });

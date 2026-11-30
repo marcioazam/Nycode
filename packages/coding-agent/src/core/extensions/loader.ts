@@ -16,7 +16,12 @@ import { canonicalizePath, pathsEqual, resolvePath } from "../../utils/paths.ts"
 import { createEventBus, type EventBus } from "../event-bus.ts";
 import type { ExecOptions } from "../exec.ts";
 import { execCommand } from "../exec.ts";
-import { type McpServerConfig, McpServerRegistry, validateMcpServerConfig } from "../mcp-servers.ts";
+import {
+	type McpServerConfig,
+	McpServerRegistry,
+	type RegisteredMcpServer,
+	validateMcpServerConfig,
+} from "../mcp-servers.ts";
 import { readNycodeManifest } from "../nycode-manifest.ts";
 import { createSyntheticSourceInfo, getSyntheticPathSource, isSyntheticPath } from "../source-info.ts";
 import { time } from "../timings.ts";
@@ -260,6 +265,7 @@ function createExtensionAPI(
 	eventBus: EventBus,
 ): { api: ExtensionAPI; commit: () => void; discard: () => void } {
 	const pendingFlagValues = new Map<string, boolean | string>();
+	const pendingMcpServers = new Map<string, RegisteredMcpServer | null>();
 	const pendingRuntimeChanges: Array<() => void> = [];
 	const loadingUnsubscribers: Array<() => void> = [];
 	let state: "loading" | "active" | "failed" = "loading";
@@ -273,8 +279,18 @@ function createExtensionAPI(
 		if (state === "loading") pendingRuntimeChanges.push(change);
 		else change();
 	};
+	const getEffectiveMcpServer = (name: string): RegisteredMcpServer | undefined =>
+		pendingMcpServers.has(name) ? (pendingMcpServers.get(name) ?? undefined) : runtime.mcpServers.get(name);
+	const listEffectiveMcpServers = (): RegisteredMcpServer[] => {
+		const servers = runtime.mcpServers.list().filter((server) => !pendingMcpServers.has(server.name));
+		for (const server of pendingMcpServers.values()) {
+			if (server) servers.push(server);
+		}
+		return servers;
+	};
 	const clearPending = () => {
 		pendingFlagValues.clear();
+		pendingMcpServers.clear();
 		pendingRuntimeChanges.length = 0;
 		loadingUnsubscribers.length = 0;
 	};
@@ -535,21 +551,25 @@ function createExtensionAPI(
 			if (typeof validated === "string") {
 				throw new Error(`Invalid MCP server registered by extension "${extension.path}": ${validated}`);
 			}
-			const owner = runtime.mcpServers.get(name)?.extensionPath;
+			const owner = getEffectiveMcpServer(name)?.extensionPath;
 			if (owner !== undefined && owner !== extension.path) {
 				throw new Error(`MCP server "${name}" is already registered by extension "${owner}"`);
 			}
 			// Names that differ only in `-` and `_` would share a namespace.
-			const clash = runtime.mcpServers
-				.list()
-				.find((server) => server.name !== name && mcpNamespace(server.name) === mcpNamespace(name));
+			const clash = listEffectiveMcpServers().find(
+				(server) => server.name !== name && mcpNamespace(server.name) === mcpNamespace(name),
+			);
 			if (clash) throw new Error(`MCP server "${name}" conflicts with registered server "${clash.name}"`);
 			const server = { name, config: structuredClone(validated), extensionPath: extension.path };
+			if (state === "loading") pendingMcpServers.set(name, server);
 			applyRuntimeChange(() => runtime.mcpServers.register(server));
 		},
 
 		unregisterMcpServer(name: string) {
 			assertActive();
+			if (state === "loading" && getEffectiveMcpServer(name)?.extensionPath === extension.path) {
+				pendingMcpServers.set(name, null);
+			}
 			applyRuntimeChange(() => runtime.mcpServers.unregister(name, extension.path));
 		},
 

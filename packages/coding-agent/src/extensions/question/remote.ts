@@ -9,6 +9,7 @@ import {
 	type QuestionAnswer,
 	type QuestionSpec,
 	type RemoteOffer,
+	recordSelectedIndices,
 	shortHeader,
 } from "./types.ts";
 
@@ -64,7 +65,18 @@ function remoteAnswer(
 	const indices: unknown = Array.isArray(raw) ? [...raw] : undefined;
 	if (!validIndices(indices, options.length, multiSelect)) return undefined;
 	const checked = options.map((_, index) => indices.includes(index + 1));
-	return { answer: selectedLabels(options, checked), wasCustom: false, ...(multiSelect ? {} : { index: indices[0] }) };
+	const value: QuestionAnswer = {
+		answer: selectedLabels(options, checked),
+		wasCustom: false,
+		...(multiSelect ? {} : { index: indices[0] }),
+	};
+	if (multiSelect) {
+		recordSelectedIndices(
+			value,
+			checked.flatMap((on, i) => (on ? [i] : [])),
+		);
+	}
+	return value;
 }
 
 /** Undefined when nobody claims synchronously, so the overlay opens with no async gap. */

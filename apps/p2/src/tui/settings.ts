@@ -205,10 +205,12 @@ export class ThemePicker implements Component, Focusable {
 	private list: SelectList;
 	private preview: ThemeRef;
 	private light: string | undefined;
+	private readonly initialPair: { lightTheme: string; darkTheme: string } | undefined;
 	private readonly done: (value?: string) => void;
 	constructor(ctx: TuiContext, current: string, done: (value?: string) => void) {
 		this.ctx = ctx;
 		this.done = done;
+		this.initialPair = parseAutoThemeSetting(current);
 		this.preview = ctx.prefs.previewTheme(current);
 		this.list = this.menu(current, "theme");
 	}
@@ -225,8 +227,7 @@ export class ThemePicker implements Component, Focusable {
 				: []),
 		];
 		const list = new SelectList(items, 8, this.ctx.theme.selectList);
-		const pair = parseAutoThemeSetting(current);
-		const selected = items.findIndex((item) => item.value === (pair ? "/" : current));
+		const selected = items.findIndex((item) => item.value === (step === "theme" && this.initialPair ? "/" : current));
 		if (selected >= 0) list.setSelectedIndex(selected);
 		list.onSelectionChange = (item) => {
 			if (item.value !== "/") this.preview = this.ctx.prefs.previewTheme(item.value);
@@ -235,10 +236,10 @@ export class ThemePicker implements Component, Focusable {
 		list.onCancel = () => this.done();
 		list.onSelect = (item) => {
 			if (step === "theme" && item.value === "/")
-				this.list = this.menu(pair?.lightTheme ?? SYSTEM_THEME_NAME, "light");
+				this.list = this.menu(this.initialPair?.lightTheme ?? SYSTEM_THEME_NAME, "light");
 			else if (step === "light") {
 				this.light = item.value;
-				this.list = this.menu(pair?.darkTheme ?? item.value, "dark");
+				this.list = this.menu(this.initialPair?.darkTheme ?? item.value, "dark");
 			} else if (step === "dark") this.done(`${this.light}/${item.value}`);
 			else this.done(item.value);
 			this.ctx.requestRender();
@@ -399,6 +400,9 @@ export class KeyCapture implements Component, Focusable {
 	invalidate(): void {}
 }
 
+/** Built-in `app.*` actions matched directly by interactive components rather than registered as global commands. */
+const CONTEXTUAL_KEYBINDINGS = new Set(["app.models.save", "app.thinking.save", "app.tree.editLabel"]);
+
 /** `/keybindings`: every binding with its keys; Enter rebinds through `savePrefs`. Launcher-owned keys are listed only. */
 export function openKeybindings(ctx: TuiContext): void {
 	const definitions = builtinKeybindings();
@@ -406,7 +410,9 @@ export function openKeybindings(ctx: TuiContext): void {
 		const commands = ctx.commands.list().map((item) => ({ id: item.id, title: item.command.title }));
 		const known = new Set(commands.map((item) => item.id));
 		const builtins = Object.entries(definitions)
-			.filter(([id]) => !known.has(id) && (id.startsWith("tui.") || isPrivileged(id)))
+			.filter(
+				([id]) => !known.has(id) && (id.startsWith("tui.") || isPrivileged(id) || CONTEXTUAL_KEYBINDINGS.has(id)),
+			)
 			.map(([id, definition]) => ({ id, title: definition.description ?? id }));
 		return [...commands, ...builtins].map(({ id, title }) => {
 			const keys = formatKeyText(ctx.keys.getKeys(id).join("/")) || "unbound";

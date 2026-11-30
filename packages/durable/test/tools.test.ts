@@ -263,7 +263,7 @@ describe("durable tools", () => {
 			// Two-byte characters: the cut lands on a character boundary at or below the limit.
 			expect(text).toBe("é".repeat(25_600));
 			expect(diagnosticText(result)).toBe(
-				"Line 1 is 78.1KB, exceeds the 50.0KB limit; showing its first 50.0KB. Use bash: sed -n '1p' long.txt | tail -c +51201",
+				"Line 1 is 78.1KB, exceeds the 50.0KB limit; showing its first 50.0KB. Use bash: sed -n '1p' 'long.txt' | tail -c +51201",
 			);
 			expect((result.details as { truncation: object }).truncation).toMatchObject({
 				truncated: true,
@@ -413,6 +413,19 @@ describe("durable tools", () => {
 			await expect(
 				run(tool, { path: "edit.txt", edits: [{ oldText: "foo", newText: "bar" }] }, env),
 			).rejects.toThrow(/Found 3 occurrences/);
+		});
+
+		it("applies a unique exact match even when fuzzy normalization collides, while rejecting genuinely ambiguous fuzzy matches", async () => {
+			const env = createEnv();
+			const tool = createEditTool();
+			getOrThrow(await env.writeFile("exact.txt", "foo  \nfoo\n", BACKGROUND_CONTEXT));
+			await run(tool, { path: "exact.txt", edits: [{ oldText: "foo  ", newText: "bar" }] }, env);
+			expect(getOrThrow(await env.readTextFile("exact.txt", BACKGROUND_CONTEXT))).toBe("bar\nfoo\n");
+
+			getOrThrow(await env.writeFile("fuzzy-ambiguous.txt", "foo  \nfoo \n", BACKGROUND_CONTEXT));
+			await expect(
+				run(tool, { path: "fuzzy-ambiguous.txt", edits: [{ oldText: "foo\n", newText: "bar\n" }] }, env),
+			).rejects.toThrow(/Found 2 occurrences/);
 		});
 
 		it("keeps the mutation queue locked until an aborted edit write settles", async () => {

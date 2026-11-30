@@ -236,21 +236,27 @@ export class FileSettingsStorage implements SettingsStorage {
 
 		let release: (() => void) | undefined;
 		try {
-			// Only create directory and lock if file exists or we need to write
-			const fileExists = existsSync(path);
-			if (fileExists) {
+			if (existsSync(dir)) {
 				release = this.acquireLockSyncWithRetry(path);
+				const current = existsSync(path) ? readFileSync(path, "utf-8") : undefined;
+				const next = fn(current);
+				if (next !== undefined) {
+					writeFileSync(path, next, "utf-8");
+				}
+				return;
 			}
-			const current = fileExists ? readFileSync(path, "utf-8") : undefined;
-			const next = fn(current);
+
+			// Directory does not exist yet: avoid creating it for read-only calls.
+			let next = fn(undefined);
+			if (next === undefined) {
+				return;
+			}
+			mkdirSync(dir, { recursive: true });
+			release = this.acquireLockSyncWithRetry(path);
+			if (existsSync(path)) {
+				next = fn(readFileSync(path, "utf-8"));
+			}
 			if (next !== undefined) {
-				// Only create directory when we actually need to write
-				if (!existsSync(dir)) {
-					mkdirSync(dir, { recursive: true });
-				}
-				if (!release) {
-					release = this.acquireLockSyncWithRetry(path);
-				}
 				writeFileSync(path, next, "utf-8");
 			}
 		} finally {

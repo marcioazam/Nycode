@@ -1,7 +1,7 @@
 // Checks a running p2 against a data report (scripts/data-report.ts) through its contracts, as the owner on loopback:
 // the session list (ids, titles) and, for the 10 most recently active sessions and every session with subagents or
 // shares, the newest entry of each conversation as `Chat` shows it. One session at a time; a worker this script
-// started is stopped again (`WorkerControl.restart`), so a phone stays under Android's limit of child processes.
+// started is stopped again (`WorkerControl.stop`), so a phone stays under Android's limit of child processes.
 //
 //   node --import ./src/source.ts scripts/verify-sessions.ts [url] [--report <report.json>] [--data <dir>]
 //
@@ -56,9 +56,12 @@ export async function verifySessions(url: string, report: DataReport, dataDir: s
 			problems.push(...(await verifySession(host, id, report.sessions[id]!)));
 			if (!wasRunning) {
 				const control = host.hold(WorkerControl, { session: id }, BACKGROUND_CONTEXT);
-				await whenLive(control);
-				await control.restart(BACKGROUND_CONTEXT);
-				control.release();
+				try {
+					await whenLive(control);
+					await control.stop({}, BACKGROUND_CONTEXT);
+				} finally {
+					control.release();
+				}
 			}
 		}
 		return problems;

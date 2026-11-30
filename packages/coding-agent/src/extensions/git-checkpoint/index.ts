@@ -1,20 +1,9 @@
 /**
- * Git Checkpoint Extension
+ * Git Checkpoint Extension — Claude Code style /rewind on a per-session shadow git repo.
  *
- * Claude Code style /rewind built on a per-session shadow git repo.
- *
- * Snapshots commit the files this session's edit tools touched (the project's
- * .gitignore and .git/info/exclude are honored) into a bare repo under
- * <agent dir>/checkpoints/<session>, using --git-dir/--work-tree so the
- * project's own git state is never touched. Scope is the edit set, not the
- * working tree: Claude tracks "only files that have been edited within the
- * current session", and a whole-tree snapshot instead sizes every checkpoint
- * by cwd, which has no bound when cwd is $HOME. Each user prompt gets one
- * checkpoint persisted as {entryId, ref, prompt, createdAt} in the session
- * file, so /rewind works across restarts, resumes, and forks. Code restore
- * checks the snapshot out over the working tree, resetting file contents to
- * the checkpoint; a file first edited after the checkpoint is put back from the
- * baseline recorded before that edit, and files created after it are left in place.
+ * Commits files touched by this session's edit tools (honoring .gitignore and .git/info/exclude)
+ * into a bare repo under <agent dir>/checkpoints/<session> without touching the project's git state.
+ * Each user prompt gets one checkpoint {entryId, ref, prompt, createdAt} persisted in the session file.
  */
 
 import * as fs from "node:fs";
@@ -72,6 +61,8 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	let runNeedsSnapshot = true;
 	/** Whether the run about to start came from a prompt (see before_agent_start below). */
 	let promptedRun = false;
+	/** Whether the current turn already took (or attempted) a pre-turn snapshot. */
+	let turnSnapshotted = false;
 	let shadowDir: string | undefined;
 	let workTree: string | undefined;
 	// Set in ensureShadow: whether the live session has no session file (--no-session),
@@ -382,11 +373,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		]);
 	}
 
-	/** A file the session first edited after this checkpoint was on disk, untouched, when it
-	 * was taken, but the checkpoint's tree does not hold it: only files touched so far are
-	 * snapshotted. The baseline commit that first recorded it after the checkpoint holds that
-	 * content. A file created after the checkpoint first appears in a snapshot commit instead
-	 * and is left in place, as documented. */
+	/** A file first edited after this checkpoint has its pre-edit content in its baseline commit. */
 	async function collectLaterBaselines(ref: string): Promise<Map<string, string[]>> {
 		const inRef = await gitShadow(["ls-tree", "-r", "-z", "--name-only", ref]);
 		const added = await gitShadow([...ADDED_FILES_LOG, `${ref}..HEAD`]);
@@ -562,6 +549,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		pending = undefined;
 		runNeedsSnapshot = true;
 		promptedRun = false;
+		turnSnapshotted = false;
 		runRef = undefined;
 		sessionTrusted = isProjectApprovedSilently(ctx);
 		workTree = ctx.cwd;
@@ -597,13 +585,8 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		}
 	});
 
-	// A --no-session run has no session file, so nothing can ever resume it or run
-	// /rewind from it again once the process exits: its shadow repo, left in place, was
-	// pure waste for the 30 days until the retention sweep reached it. Only a genuine
-	// quit removes it eagerly; 'new', 'resume' and 'reload' keep the process (and this
-	// extension instance) alive, and 'fork' can write a session from the live run's
-	// in-memory entries and then fetch refs from exactly this shadow at its own
-	// session_start, so this one case is left for the retention sweep as before.
+	// Only a real quit eagerly removes an ephemeral (--no-session) shadow repo;
+	// new/resume/reload keep the process alive, and fork fetches refs from it at session_start.
 	nycode.on("session_shutdown", (event) => {
 		if (event.reason === "quit" && getRewindFilesHandler() === rewindFiles) {
 			setRewindFilesHandler(undefined);
@@ -647,6 +630,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	}
 
 	nycode.on("turn_start", async (_event, ctx) => {
+		turnSnapshotted = false;
 		if (!runNeedsSnapshot) return;
 		runNeedsSnapshot = false;
 		const prompted = promptedRun;
@@ -660,6 +644,16 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			runRef = continued.ref;
 			return;
 		}
+		turnSnapshotted = true;
+		pending = await snapshot();
+	});
+
+	// Steering/follow-up user messages arrive mid-run without re-firing agent_start; snapshot before the model acts.
+	nycode.on("message_start", async (event, ctx) => {
+		if (event.message.role !== "user") return;
+		if (turnSnapshotted || pending) return;
+		if (!checkpointingEnabled(ctx.cwd)) return;
+		turnSnapshotted = true;
 		pending = await snapshot();
 	});
 
@@ -766,9 +760,12 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			"Restaurar os arquivos para este ponto? As mudanças feitas depois dele se perdem.",
 			[YES_RESTORE_CODE, NO_RESTORE_CODE],
 		);
-		if (choice === YES_RESTORE_CODE) {
+		if (choice !== YES_RESTORE_CODE) return;
+		try {
 			const res = await restoreCode(ctx, checkpoint);
 			if (res.ok && res.changed) ctx.ui.notify("Código restaurado para este ponto", "info");
+		} catch (error) {
+			ctx.ui.notify(`Não foi possível restaurar o código: ${errorMessage(error)}`, "warning");
 		}
 	});
 }

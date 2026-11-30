@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { getModel } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { getDefaultSessionDir, SessionManager } from "../src/core/session-manager.ts";
 
 describe("createAgentSession session manager defaults", () => {
 	let tempDir: string;
@@ -35,12 +35,12 @@ describe("createAgentSession session manager defaults", () => {
 			model: model!,
 		});
 
-		const safePath = `--${cwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`;
-		const expectedSessionDir = join(agentDir, "sessions", safePath);
+		const expectedSessionDir = getDefaultSessionDir(cwd, agentDir);
 		const sessionDir = session.sessionManager.getSessionDir();
 		const sessionFile = session.sessionManager.getSessionFile();
 
 		expect(sessionDir).toBe(expectedSessionDir);
+		expect(sessionDir.startsWith(`${join(agentDir, "sessions")}/`)).toBe(true);
 		expect(sessionFile?.startsWith(`${expectedSessionDir}/`)).toBe(true);
 
 		session.dispose();
@@ -127,5 +127,17 @@ describe("createAgentSession session manager defaults", () => {
 		]);
 
 		session.dispose();
+	});
+
+	it("encodes distinct session directories for paths differing by slash vs hyphen", () => {
+		const slashDir = getDefaultSessionDir(join(tempDir, "a", "b"), agentDir);
+		const hyphenDir = getDefaultSessionDir(join(tempDir, "a-b"), agentDir);
+		const slashThenHyphen = getDefaultSessionDir(join(tempDir, "a", "-b"), agentDir);
+		const hyphenThenSlash = getDefaultSessionDir(join(tempDir, "a-", "b"), agentDir);
+
+		expect(slashDir).not.toBe(hyphenDir);
+		expect(slashThenHyphen).not.toBe(hyphenThenSlash);
+		expect(new Set([slashDir, hyphenDir, slashThenHyphen, hyphenThenSlash]).size).toBe(4);
+		expect(getDefaultSessionDir(join(tempDir, "a", "b"), agentDir)).toBe(slashDir);
 	});
 });

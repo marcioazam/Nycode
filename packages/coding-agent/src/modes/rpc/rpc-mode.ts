@@ -888,7 +888,6 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				output(response);
 				await waitForRawStdoutBackpressure();
 			}
-			checkShutdownRequested();
 		} catch (commandError: unknown) {
 			output(
 				error(
@@ -898,6 +897,8 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				),
 			);
 			await waitForRawStdoutBackpressure();
+		} finally {
+			checkShutdownRequested();
 		}
 	};
 

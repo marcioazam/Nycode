@@ -189,7 +189,6 @@ test("the index stays within its bounds on a large directory and says so", { tim
 	).id;
 	const index = owner.hold(FileIndex, { session, conversation: 1 }, BACKGROUND_CONTEXT);
 	await whenLive(index);
-	const started = Date.now();
 	const result = await index.complete({ query: "file", limit: 100 }, BACKGROUND_CONTEXT);
 	assert.equal(result.truncated, true);
 	assert(result.items.length > 0 && result.items.length <= 100);
@@ -198,7 +197,14 @@ test("the index stays within its bounds on a large directory and says so", { tim
 	// the walk breadth first), so d0/file0.ts is in the index. Ranked: name prefix matches first, shallow and short
 	// paths first among equals.
 	assert.deepEqual(result.items[0], { path: "d0/file0.ts", dir: false });
+	// Write a new file in d0 (always first in byte order) right after indexing: a cached answer must not rescan.
+	writeFileSync(join(fixture.workspace, "d0", "file4-after-cache.ts"), "");
+	const uncachedProbe = await index.complete({ query: "file4-after-cache", limit: 5 }, BACKGROUND_CONTEXT);
+	assert.deepEqual(uncachedProbe.items, [], "the cached index answers without rescanning");
 	const again = Date.now();
-	await index.complete({ query: "file4", limit: 5 }, BACKGROUND_CONTEXT);
-	assert(Date.now() - again < Date.now() - started + 1000, "the cached index answers");
+	const cached = await index.complete({ query: "file4", limit: 5 }, BACKGROUND_CONTEXT);
+	const cachedMs = Date.now() - again;
+	assert(cached.items.length > 0 && cached.items.length <= 5);
+	assert(cached.items.every((item) => /file.*4/.test(item.path)));
+	assert(cachedMs < 1_000, `the cached index answers quickly (took ${cachedMs}ms)`);
 });

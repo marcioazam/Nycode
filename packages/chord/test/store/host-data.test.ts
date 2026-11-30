@@ -404,6 +404,71 @@ describe("archive checks", () => {
 		);
 		expect(archive.documents.map(({ value }) => value)).toEqual([{ title: "b" }]);
 	});
+
+	it("refuses non-JSON base and delta payloads at the archive trust boundary (S04R0-001)", async () => {
+		const cyclic: Record<string, unknown> = {};
+		cyclic.self = cyclic;
+		const badValues: readonly [string, unknown][] = [
+			["undefined", undefined],
+			["bigint", 1n],
+			["NaN", Number.NaN],
+			["Infinity", Number.POSITIVE_INFINITY],
+			["function", () => {}],
+			["symbol-keyed object", { [Symbol("k")]: 1 }],
+			["cyclic object", cyclic],
+			["nested undefined", { title: undefined }],
+		];
+		for (const [_label, bad] of badValues) {
+			const baseParts = [
+				manifest,
+				{ kind: "document.create", record: record({}) },
+				{ kind: "document.revision", id: 3, seq: 2, content: { kind: "base", version: 1, value: bad } },
+				{ kind: "end", writes: 2 },
+			];
+			expect(await rejection(readHostArchive(baseParts, context))).toMatchObject({
+				code: "invalid",
+				reason: "args",
+			});
+			const deltaParts = [
+				manifest,
+				{ kind: "document.create", record: record({}) },
+				{ kind: "document.revision", id: 3, seq: 2, content: { kind: "base", version: 1, value: { title: "ok" } } },
+				{
+					kind: "document.revision",
+					id: 3,
+					seq: 4,
+					content: { kind: "delta", version: 1, ops: [["s", ["title"], bad]] },
+				},
+				{ kind: "end", writes: 3 },
+			];
+			expect(await rejection(readHostArchive(deltaParts, context))).toMatchObject({
+				code: "invalid",
+				reason: "args",
+			});
+		}
+		// Positive control: a valid nested JSON object reads and imports cleanly with its base revision persisted.
+		const validArchive = await readHostArchive(
+			[
+				manifest,
+				{ kind: "document.create", record: record({}) },
+				{
+					kind: "document.revision",
+					id: 3,
+					seq: 2,
+					content: { kind: "base", version: 1, value: { title: "ok", nested: { list: [1, true, null] } } },
+				},
+				{ kind: "end", writes: 2 },
+			],
+			context,
+		);
+		const target = await track(memoryStore());
+		expect(await importInto(target, validArchive)).toEqual({ documents: 1, rows: 0 });
+		const revisions = await target.read(
+			(executor) => executor.get<{ readonly n: number }>("SELECT count(*) AS n FROM chord_revisions"),
+			context,
+		);
+		expect(revisions?.n).toBe(1);
+	});
 });
 
 /** A document record of S1 at id 3, with `fields` changed. */

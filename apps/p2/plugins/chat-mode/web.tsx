@@ -87,7 +87,8 @@ function ChatModeChip() {
 	const route = useRoute();
 	const { session } = route;
 	const mode = useObject(ChatMode, session ? { session, conversation: route.conversation ?? 1 } : undefined);
-	const live = useStatus(mode) === "live";
+	const status = useStatus(mode);
+	const live = status === "live";
 	const waiting = useReadable(mode?.waiting) ?? 0;
 	const { setCanReply, setReplyTo, setMentionName, fail } = useComposerState();
 	// The switch and the name flip at the tap; the state that arrives with the answer replaces the guess.
@@ -98,8 +99,9 @@ function ChatModeChip() {
 	);
 	const [renaming, setRenaming] = useState(false);
 	const label = enabled && waiting ? `Chat · ${waiting}` : "Chat";
-	// Replies belong to chat mode: the transcript offers them while it is on, and the composer offers the mention.
-	const replies = live && enabled;
+	// Replies belong to chat mode: kept across a transient reconnect (loading keeps the replica's last `enabled`),
+	// cleared once chat mode is off or the object ends. Transcript reply buttons still gate on `participant` (live).
+	const replies = enabled && (live || status === "loading");
 	useEffect(() => {
 		setCanReply(replies);
 		if (!replies) setReplyTo(undefined);

@@ -100,7 +100,9 @@ describe.skipIf(CHROMIUM === undefined)("a reload whose new code fails", () => {
 			// Reported to the app: the web step kept the plugin's old script, and it stays dirty for the next apply.
 			expect(rolloutFailures(result)).toEqual(["web/web: @test/alpha"]);
 			expect(app.app.plugins.state.value.dirty).toContain("@test/alpha");
-			await new Promise((resolve) => setTimeout(resolve, 500));
+			// Applying a sibling web plugin flushes the serialized WebScripts stream through the page.
+			await editAndApply(app, "beta", webPlugin({ name: "beta", code: "2" }));
+			await page.waitText("beta", ".code", "beta:2");
 			await oldComponentKept(settled);
 			expect(await browser.evaluate("globalThis.page.errors")).toEqual([]);
 		} finally {

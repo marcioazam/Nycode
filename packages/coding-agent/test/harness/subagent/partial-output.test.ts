@@ -44,6 +44,29 @@ if (shape === 'tools-last') {
 `,
 );
 
+// A child emitting a single JSONL line past the parser's line cap (or withholding the
+// newline) must not grow the parent's memory without bound: the over-cap partial line is
+// dropped up to its next newline, and following lines still parse.
+test("jsonl parser drops an over-cap line and parses the lines after it", () => {
+	const parser = bgMod.createJsonlOutputParser();
+	const padded = JSON.stringify({
+		type: "message_end",
+		message: { role: "assistant", content: [{ type: "text", text: `giant-${"g".repeat(1100 * 1024)}` }] },
+	});
+	assert.ok(padded.length > 1024 * 1024, "the fixture line is over the cap");
+	// Split mid-line: no newline in the first push at all.
+	parser.push(padded.slice(0, padded.length - 10));
+	parser.push(`${padded.slice(-10)}\n`);
+	const valid = JSON.stringify({
+		type: "message_end",
+		message: { role: "assistant", content: [{ type: "text", text: "done" }] },
+	});
+	parser.push(`${valid}\n`);
+	const result = parser.flush();
+	assert.equal(result.turns, 1, "the over-cap line is dropped, the valid line after it parses");
+	assert.equal(result.text, "done");
+});
+
 const agent: AgentConfig = {
 	name: "fake",
 	description: "fake",

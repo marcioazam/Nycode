@@ -8,6 +8,7 @@ import { abspath, basename, expanduser, isabs, join, normpath, realpath } from "
 const GREP_LISTING_LIMIT = 20_000;
 const READ_DENY_DIR_NAMES = [".ssh", ".config/claude-secrets", ".gnupg"];
 const DIR_LISTING_DENY_NAMES = [".ssh", ".gnupg", ".aws", ".kube", ".config/claude-secrets", ".nycode/agent"];
+const AGENT_DIR_SECRET_FILES = ["auth.json", "mcp-auth.json", ".credentials.json", "local.env"];
 const READ_DENY_FILE_NAMES = [
 	...[".codex/auth.json", ".config/mcp/secrets.env", ".nycode/agent/auth.json", ".nycode/agent/mcp-auth.json"],
 	...[".nycode/agent/.credentials.json", ".nycode/agent/local.env"],
@@ -24,6 +25,14 @@ const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/
 function homes(): string[] {
 	const home = expanduser("~");
 	return [...new Set([home, realpath(home)])];
+}
+
+/** The custom agent directory (`NYCODE_CODING_AGENT_DIR`) and its real path, when configured. */
+function agentDirs(): string[] {
+	const raw = process.env.NYCODE_CODING_AGENT_DIR?.trim();
+	if (!raw) return [];
+	const dir = abspath(expanduser(raw));
+	return [...new Set([dir, realpath(dir)])];
 }
 
 export function inside(path: string, root: string): boolean {
@@ -43,14 +52,25 @@ const envDenied = (base: string): boolean =>
 /** `p` is absolute and normalized (the caller tests the real path too). */
 export function readDenied(p: string): boolean {
 	const hs = homes();
+	const ads = agentDirs();
 	const credentials = new RegExp(`^(${hs.map(escapeRegExp).join("|")})/\\.claude(-[^/]+)?/\\.credentials\\.json\\n?$`);
 	return (
 		hs.some((h) => READ_DENY_FILE_NAMES.some((f) => join(h, f) === p)) ||
+		ads.some((d) => AGENT_DIR_SECRET_FILES.some((f) => join(d, f) === p)) ||
 		hs.some((h) => READ_DENY_DIR_NAMES.some((d) => inside(p, join(h, d)))) ||
 		credentials.test(p) ||
 		envDenied(basename(p)) ||
 		PROC_ENVIRON_RE.test(p)
 	);
+}
+
+/** Mandatory ripgrep exclude globs for filenames denied everywhere (safe .env.* suffixes stay searchable). */
+export const GREP_DENY_GLOBS: readonly string[] = ["!.env", "!**/.env"];
+
+/** Whether an absolute path (or its realpath target) is a denied secret for Read/Grep. */
+export function isReadDenied(path: string): boolean {
+	const p = abspath(path);
+	return readDenied(p) || readDenied(realpath(p));
 }
 
 function absolute(path: string, cwd: string): string {
@@ -72,6 +92,7 @@ function coversSecret(p: string): string {
 	const prefix = `${root}/`;
 	const secrets = new Set<string>();
 	for (const h of homes()) for (const n of [...READ_DENY_FILE_NAMES, ...READ_DENY_DIR_NAMES]) secrets.add(join(h, n));
+	for (const d of agentDirs()) for (const f of AGENT_DIR_SECRET_FILES) secrets.add(join(d, f));
 	for (const secret of [...secrets].sort()) {
 		if (secret !== root && secret.startsWith(prefix)) return secret;
 	}

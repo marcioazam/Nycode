@@ -12,6 +12,7 @@ import { isSafePromptPath, sanitizeDiffDisplayText } from "../../utils/ansi.ts";
 import { isPathInsideRoot, SAFE_GIT_DIFF_ARGS, SAFE_GIT_READONLY_FLAGS, safeGitEnv } from "../../utils/git-safe.ts";
 import { rule, teclas } from "../folha/sheet.ts";
 import { ascii } from "../ui-visual/icons.ts";
+import { sanitizarTextoPlano } from "./a11y.ts";
 
 export interface FileChange {
 	path: string;
@@ -63,6 +64,12 @@ export function clampScroll(scroll: number, total: number, rows: number): number
 }
 
 const isBinary = (text: string): boolean => text.slice(0, 8000).includes("\0");
+
+const safeInline = (text: string): string =>
+	sanitizeDiffDisplayText(sanitizarTextoPlano(text).replace(/[\t\n]+/g, " "), { preserveTabs: false });
+
+const safeDiffLine = (text: string): string =>
+	sanitizeDiffDisplayText(sanitizarTextoPlano(text)).replaceAll("\t", "   ");
 
 const git = (exec: Exec, cwd: string, args: string[]) =>
 	exec("git", [...SAFE_GIT_READONLY_FLAGS, ...args], { cwd, timeout: 10_000, env: safeGitEnv() });
@@ -219,22 +226,21 @@ export class DiffView {
 		const out: string[] = [];
 		{
 			const f = this.files[this.sel];
-			const displayPath = sanitizeDiffDisplayText(f.path, { preserveTabs: false });
+			const displayPath = safeInline(f.path);
 			this.scroll = clampScroll(this.scroll, this.lines.length, h);
 			out.push(t.fg("accent", t.bold(displayPath)));
 			this.lines.slice(this.scroll, this.scroll + h).forEach((l, i) => {
 				const n = this.scroll + i;
 				const ref = this.refs[n];
 				const mark = ref && this.comments.has(this.key(f.path, ref)) ? t.fg("warning", "●") : " ";
-				const safeLine = sanitizeDiffDisplayText(l).replaceAll("\t", "   ");
-				const row = `${mark} ${this.color(safeLine)}`;
+				const row = `${mark} ${this.color(safeDiffLine(l))}`;
 				out.push(n === this.cur ? t.bg("selectedBg", row) : row);
 			});
 			const ref = this.refs[this.cur];
 			out.push(
 				this.input !== undefined
 					? t.fg("accent", `comentar ${displayPath}:${ref?.line} › `) +
-							`${this.input}▏ ` +
+							`${safeInline(this.input)}▏ ` +
 							t.fg("dim", "(Enter salva · Esc cancela)")
 					: this.footer(
 							width,
@@ -280,7 +286,7 @@ export class DiffView {
 				: `${t.fg("toolDiffAdded", `+${f.added}`.padStart(wa))} ${t.fg("toolDiffRemoved", `${minus}${f.removed}`.padStart(wr))}`;
 			const room = Math.max(1, width - 5 - (right ? visibleWidth(right) + 2 : 0));
 			const tag = f.binary ? " · binário" : f.untracked ? " novo" : "";
-			const displayPath = sanitizeDiffDisplayText(f.path, { preserveTabs: false });
+			const displayPath = safeInline(f.path);
 			const name = truncateToWidth(displayPath, Math.max(1, room - tag.length), "…");
 			const label = f.binary ? t.fg("dim", name + tag) : name + (tag ? t.fg("dim", tag) : "");
 			const body =
@@ -401,10 +407,7 @@ export default function (nycode: ExtensionAPI): void {
 				if (!ctx.hasUI) {
 					return ctx.ui.notify(
 						res.files
-							.map(
-								(f) =>
-									`${sanitizeDiffDisplayText(f.path, { preserveTabs: false })} ${f.binary ? "binário" : `+${f.added} −${f.removed}`}`,
-							)
+							.map((f) => `${safeInline(f.path)} ${f.binary ? "binário" : `+${f.added} −${f.removed}`}`)
 							.join("\n"),
 						"info",
 					);
@@ -429,7 +432,7 @@ export default function (nycode: ExtensionAPI): void {
 					);
 				}
 			} catch (e) {
-				ctx.ui.notify(`/diff falhou: ${e instanceof Error ? e.message : String(e)}`, "error");
+				ctx.ui.notify(`/diff falhou: ${sanitizarTextoPlano(e instanceof Error ? e.message : String(e))}`, "error");
 			}
 		},
 	});

@@ -140,7 +140,7 @@ function sensitiveFile(path: string, bypass: boolean): Finding | undefined {
 
 	// 3. Protected shell/toolchain/git configuration files: ask interactively.
 	if (ASK_PROTECTED_FILES.has(base)) {
-		return ["ask", `arquivo de configuração sensível ${path}`];
+		return ["ask", `arquivo sensível ${path}`];
 	}
 	const parts = path.split("/").filter(Boolean);
 	if (
@@ -192,14 +192,14 @@ export function checkFile(path: string, cwd: string, project: string, options: F
 		}
 	}
 
-	const roots = allowedWriteRoots(baseCwd, project, options.additionalDirectories ?? []);
+	const roots = allowedWriteRoots(cwd, project, options.additionalDirectories ?? []);
 	if (candidates.every((c) => roots.some((r) => inside(c, r)))) return [];
 
 	if (blockOutside) {
 		return [["deny", `escrita fora dos diretórios de trabalho bloqueada: ${p}`]];
 	}
 
-	const tmpRoots = ["/tmp", tempDir(), "/var/tmp"];
+	const tmpRoots = [...new Set(["/tmp", tempDir(), "/var/tmp"].flatMap((r) => [r, realpath(r)]))];
 	if (candidates.every((c) => tmpRoots.some((r) => inside(c, r)))) return [];
-	return [["ask", `fora do projeto: ${p}`]];
+	return [["ask", `fora do projeto: ${real === p ? p : `${p} -> ${real}`}`]];
 }

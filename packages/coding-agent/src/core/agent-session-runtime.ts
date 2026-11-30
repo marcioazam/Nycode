@@ -149,6 +149,29 @@ export class AgentSessionRuntime {
 		this.beforeSessionInvalidate = beforeSessionInvalidate;
 	}
 
+	/**
+	 * Serializes session replacements. A replacement tears the current session down before the
+	 * next runtime exists and createRuntime can take seconds (project extension installs), so two
+	 * overlapping replacements would tear the same session down twice and apply their runtimes in
+	 * completion order rather than call order; the host's rebind of the older replacement would
+	 * also re-expose the UI chrome in the middle of the newer one. Queueing the whole replacement
+	 * covers finishSessionReplacement (and with it the host rebind), so no generation token is
+	 * needed there. A replacement that awaits another replacement from inside itself (a
+	 * session_before_switch/session_start handler or a withSession callback) deadlocks; that
+	 * reentrancy was already corrupt before serialization and stays unsupported.
+	 */
+	private replacementQueue: Promise<void> = Promise.resolve();
+
+	private enqueueReplacement<T>(replacement: () => Promise<T>): Promise<T> {
+		const result = this.replacementQueue.then(() => replacement());
+		// The queue never rejects, so one failed replacement cannot jam the ones behind it.
+		this.replacementQueue = result.then(
+			() => undefined,
+			() => undefined,
+		);
+		return result;
+	}
+
 	private async emitBeforeSwitch(
 		reason: "new" | "resume",
 		targetSessionFile?: string,
@@ -220,6 +243,17 @@ export class AgentSessionRuntime {
 			projectTrustContextFactory?: (cwd: string) => ProjectTrustContext;
 		},
 	): Promise<{ cancelled: boolean }> {
+		return this.enqueueReplacement(() => this.switchSessionInner(sessionPath, options));
+	}
+
+	private async switchSessionInner(
+		sessionPath: string,
+		options?: {
+			cwdOverride?: string;
+			withSession?: (ctx: ReplacedSessionContext) => Promise<void>;
+			projectTrustContextFactory?: (cwd: string) => ProjectTrustContext;
+		},
+	): Promise<{ cancelled: boolean }> {
 		const beforeResult = await this.emitBeforeSwitch("resume", sessionPath);
 		if (beforeResult.cancelled) {
 			return beforeResult;
@@ -243,6 +277,14 @@ export class AgentSessionRuntime {
 	}
 
 	async newSession(options?: {
+		parentSession?: string;
+		setup?: (sessionManager: SessionManager) => Promise<void>;
+		withSession?: (ctx: ReplacedSessionContext) => Promise<void>;
+	}): Promise<{ cancelled: boolean }> {
+		return this.enqueueReplacement(() => this.newSessionInner(options));
+	}
+
+	private async newSessionInner(options?: {
 		parentSession?: string;
 		setup?: (sessionManager: SessionManager) => Promise<void>;
 		withSession?: (ctx: ReplacedSessionContext) => Promise<void>;
@@ -279,6 +321,13 @@ export class AgentSessionRuntime {
 	}
 
 	async fork(
+		entryId: string,
+		options?: { position?: "before" | "at"; withSession?: (ctx: ReplacedSessionContext) => Promise<void> },
+	): Promise<{ cancelled: boolean; selectedText?: string }> {
+		return this.enqueueReplacement(() => this.forkInner(entryId, options));
+	}
+
+	private async forkInner(
 		entryId: string,
 		options?: { position?: "before" | "at"; withSession?: (ctx: ReplacedSessionContext) => Promise<void> },
 	): Promise<{ cancelled: boolean; selectedText?: string }> {
@@ -376,6 +425,10 @@ export class AgentSessionRuntime {
 	 * @throws {MissingSessionCwdError} When the imported session cwd cannot be resolved and no override is provided.
 	 */
 	async importFromJsonl(inputPath: string, cwdOverride?: string): Promise<{ cancelled: boolean }> {
+		return this.enqueueReplacement(() => this.importFromJsonlInner(inputPath, cwdOverride));
+	}
+
+	private async importFromJsonlInner(inputPath: string, cwdOverride?: string): Promise<{ cancelled: boolean }> {
 		const resolvedPath = resolvePath(inputPath);
 		if (!existsSync(resolvedPath)) {
 			throw new SessionImportFileNotFoundError(resolvedPath);
@@ -405,8 +458,9 @@ export class AgentSessionRuntime {
 			copyFileSync(resolvedPath, destinationPath, constants.COPYFILE_EXCL);
 		}
 
-		const sessionManager = SessionManager.open(destinationPath, sessionDir, cwdOverride);
+		let sessionManager: SessionManager;
 		try {
+			sessionManager = SessionManager.open(destinationPath, sessionDir, cwdOverride);
 			assertSessionCwdExists(sessionManager, this.cwd);
 		} catch (error) {
 			// The import did not happen; drop the copy so a retry with a cwd override or a fork leaves no stray file.

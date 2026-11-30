@@ -14,7 +14,7 @@ import { anima, assinarQuadro, esmaecer, safeAnsi } from "../ui-visual/motion/mo
 // nativa passa intacta.
 const SGR = /\x1b\[[0-9;:]*m/g;
 const ITEM = /^ (Steering|Follow-up): (.*)$/;
-const HINT = /^ ↳ (?:(.+?) to edit all queued messages\b.*|.*)$/;
+const HINT = /^ ↳ (.+?) to edit all queued messages\b.*$/;
 export const MAX_SHOWN = 5;
 export const DEFAULT_DEQUEUE_KEY = "shift+←";
 export const DROP_QUEUE_KEY = "shift+⌫";

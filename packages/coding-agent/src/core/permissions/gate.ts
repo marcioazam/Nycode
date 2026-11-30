@@ -111,6 +111,7 @@ async function resolveAsk(
 }
 
 function resolveGuardedToolName(toolName: string, claudeName: string | undefined): string | undefined {
+	if (toolName === "powershell") return "PowerShell";
 	if (claudeName !== undefined) return claudeName;
 	if (toolName === "run") return "run";
 	if (toolName === "ls") return "LS";

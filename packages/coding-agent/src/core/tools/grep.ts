@@ -5,6 +5,7 @@ import path from "path";
 import { type Static, Type } from "typebox";
 import { ensureTool } from "../../utils/tools-manager.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import { GREP_DENY_GLOBS, isReadDenied } from "../permissions/guard/rules/read.ts";
 import { resolveToCwd } from "./path-utils.ts";
 import { grepRenderers } from "./renderers/grep.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -90,6 +91,15 @@ function decodeRgText(data: { text?: string; bytes?: string } | undefined): stri
 	return "";
 }
 
+/** Fail-closed secret check for paths searched or emitted by ripgrep. */
+function isDeniedPath(absPath: string): boolean {
+	try {
+		return isReadDenied(absPath);
+	} catch {
+		return true;
+	}
+}
+
 export interface GrepToolOptions {
 	/** Custom operations for grep. Default: local filesystem plus ripgrep */
 	operations?: GrepOperations;
@@ -157,6 +167,12 @@ export function createGrepToolDefinition(
 							settle(() => reject(new Error(`Path not found: ${searchPath}`)));
 							return;
 						}
+						if (isDeniedPath(searchPath)) {
+							settle(() =>
+								resolve({ content: [{ type: "text", text: "No matches found" }], details: undefined }),
+							);
+							return;
+						}
 
 						const mode: GrepOutputMode = outputMode ?? "content";
 						// Clamp so String() never yields exponent notation, which rg rejects.
@@ -193,6 +209,8 @@ export function createGrepToolDefinition(
 						if (type) args.push("--type", type);
 						// rg never matches a leading "./" ("./src/*.ts" finds nothing), so drop it; "!" negates.
 						if (glob) args.push("--glob", glob.replace(/^(!?)(?:\.\/)+/, "$1"));
+						// Exclude universally denied secret filenames after any user glob so later rules override it.
+						for (const denyGlob of GREP_DENY_GLOBS) args.push("--glob", denyGlob);
 						if (mode === "content") {
 							// rg emits the surrounding lines as `context` events, so no matched file is ever read here (#9276).
 							if (beforeValue > 0 && afterValue > 0 && beforeValue === afterValue) {
@@ -259,6 +277,15 @@ export function createGrepToolDefinition(
 							outputBytes += Buffer.byteLength(line, "utf-8") + 1;
 							outputLineCount++;
 						};
+						const deniedMatches = new Map<string, boolean>();
+						const isDeniedMatch = (filePath: string): boolean => {
+							const cached = deniedMatches.get(filePath);
+							if (cached !== undefined) return cached;
+							// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- resolves ripgrep's emitted path solely to evaluate the fail-closed isDeniedPath check; no file I/O occurs
+							const denied = isDeniedPath(isDirectory ? path.resolve(searchPath, filePath) : searchPath);
+							deniedMatches.set(filePath, denied);
+							return denied;
+						};
 						const pushLine = (filePath: string, lineNumber: number, lineText: string, isMatch: boolean) => {
 							lastFile = filePath;
 							const relativePath = formatPath(filePath);
@@ -280,17 +307,22 @@ export function createGrepToolDefinition(
 							if (done || !line.trim()) return;
 							if (mode === "files_with_matches" || mode === "count") {
 								const raw = line.replace(/\r$/, "");
+								let matchFilePath: string;
 								let formatted: string;
 								if (mode === "files_with_matches") {
+									matchFilePath = raw;
 									formatted = formatPath(raw);
 								} else {
 									const colonIdx = raw.lastIndexOf(":");
 									if (colonIdx > 0) {
-										formatted = `${formatPath(raw.slice(0, colonIdx))}:${raw.slice(colonIdx + 1)}`;
+										matchFilePath = raw.slice(0, colonIdx);
+										formatted = `${formatPath(matchFilePath)}:${raw.slice(colonIdx + 1)}`;
 									} else {
+										matchFilePath = searchPath;
 										formatted = `${formatPath(searchPath)}:${raw}`;
 									}
 								}
+								if (isDeniedMatch(matchFilePath)) return;
 								seenMatches++;
 								if (seenMatches <= effectiveOffset) return;
 								if (matchCount >= effectiveLimit) {
@@ -313,6 +345,7 @@ export function createGrepToolDefinition(
 							const filePath = decodeRgText(event.data?.path);
 							const lineNumber = event.data?.line_number;
 							if (!filePath || typeof lineNumber !== "number") return;
+							if (isDeniedMatch(filePath)) return;
 							const lineText = decodeRgText(event.data?.lines);
 							if (effectiveOffset > 0 && seenMatches < effectiveOffset) {
 								if (!isMatch) {

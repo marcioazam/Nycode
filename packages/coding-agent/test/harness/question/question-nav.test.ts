@@ -4,7 +4,13 @@
 import assert from "node:assert/strict";
 import { beforeEach, test, vi } from "vitest";
 import type { Batch, Tab } from "../../../src/extensions/_shared/ui/question-nav.ts";
-import { exitLines, helpLines } from "../../../src/extensions/_shared/ui/question-nav.ts";
+import {
+	exitLines,
+	helpLines,
+	reviewLines,
+	runBatch,
+	tabsLine,
+} from "../../../src/extensions/_shared/ui/question-nav.ts";
 import { askViaOverlay } from "../../../src/extensions/question/overlay.ts";
 import type { DisplayOption } from "../../../src/extensions/question/types.ts";
 import { buildQuestionLines } from "../../../src/extensions/question/view.ts";
@@ -476,4 +482,94 @@ test("a resposta confirmada de uma pergunta revisitada aparece com ✔", async (
 	assert.ok(h.trace[0].includes("beta ✔"));
 	assert.ok(!h.trace[0].includes("alpha ✔"));
 	assert.equal(answer?.index, 2);
+});
+
+test("S02R0-009: sanitizes ESC/CSI/OSC/DCS/C1 in tabsLine, reviewLines, and runBatch labels", async () => {
+	const HAS_CTRL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+	const plainTheme: any = {
+		fg: (_c: string, s: string) => s,
+		bg: (_c: string, s: string) => s,
+		bold: (s: string) => s,
+	};
+	const osc = "\x1b]52;c;QUFB\x07";
+	const csi = "\x1b[2J\x1b[31m";
+	const dcs = "\x1bP+q544e\x1b\\";
+	const c1 = "\u009b31m\u009d0;pwn\u009c";
+
+	const tabsOut = tabsLine(
+		[
+			{ label: `Tab${osc}One\r\n`, status: "done" },
+			{ label: `Tab${csi}Two${dcs}${c1}`, status: "pending" },
+		],
+		1,
+		plainTheme,
+	);
+	assert.equal(HAS_CTRL.test(tabsOut), false, `tabsLine leaked control chars: ${JSON.stringify(tabsOut)}`);
+	assert.equal(tabsOut.includes("\n"), false);
+	assert.ok(tabsOut.includes("TabOne") && tabsOut.includes("TabTwo"));
+
+	const revOut = reviewLines(
+		100,
+		plainTheme,
+		`?${osc}`,
+		[{ label: `H${csi}1`, status: "done" }],
+		[
+			{
+				header: `Head${osc}er\n1`,
+				kind: "answer",
+				text: `Ans${csi}wer${dcs}1`,
+				note: `Note${c1}\r\n1`,
+			},
+		],
+	).join("\n");
+	assert.equal(HAS_CTRL.test(revOut), false, `reviewLines leaked control chars: ${JSON.stringify(revOut)}`);
+	assert.ok(revOut.includes("Header 1") || revOut.includes("Header1"));
+	assert.ok((revOut.includes("Answer1") && revOut.includes("nota: Note 1")) || revOut.includes("nota: Note1"));
+
+	let seenBatchTabs: Tab[] = [];
+	let seenReviewRows: Array<{ header: string; text: string; note?: string }> = [];
+	await runBatch([{ question: "Q?", header: `${osc}Alpha\nBeta${csi}` }], {
+		ask: async (_i, b) => {
+			seenBatchTabs = b.tabs;
+			return { text: "ok", raw: { answer: "yes", wasCustom: false, index: 1 }, details: {} };
+		},
+		review: async (rows) => {
+			seenReviewRows = rows;
+			return "send";
+		},
+		blank: () => ({}),
+		aborted: () => false,
+	});
+	assert.equal(
+		HAS_CTRL.test(seenBatchTabs[0]!.label),
+		false,
+		`runBatch tab label leaked: ${JSON.stringify(seenBatchTabs[0]!.label)}`,
+	);
+	assert.equal(seenBatchTabs[0]!.label.includes("\n"), false);
+	assert.equal(seenBatchTabs[0]!.label, "Alpha Beta");
+	assert.equal(seenReviewRows[0]!.header, "Alpha Beta");
+});
+
+test("S02R2-7: revisitar pergunta multiSelect em lote restaura opção cujo rótulo contém vírgula", async () => {
+	const r = await ask(["3", K.enter, K.left, K.enter, "1", K.enter], {
+		questions: [
+			{
+				question: "Quais?",
+				header: "M",
+				multiSelect: true,
+				options: [{ label: "a" }, { label: "b" }, { label: "a, b" }],
+			},
+			{
+				question: "Outra?",
+				header: "O",
+				options: [{ label: "sim" }, { label: "não" }],
+			},
+		],
+	});
+	// Ao revisitar Q1 (após K.left), apenas a opção 3 ("a, b") deve aparecer marcada com [x].
+	const revisited = r.trace.filter((t) => t.includes("Quais?")).at(-1) as string;
+	assert.ok(revisited.includes("[ ] a"), `esperava [ ] a em:\n${revisited}`);
+	assert.ok(revisited.includes("[ ] b"), `esperava [ ] b em:\n${revisited}`);
+	assert.ok(revisited.includes("[x] a, b"), `esperava [x] a, b em:\n${revisited}`);
+	assert.deepEqual(r.d.questions[0].selectedIndices, [2]);
 });

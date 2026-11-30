@@ -42,7 +42,8 @@ if h.get("anthropic-workspace-id") != ws:
     # Parallel runs share the stage: write a temp file and rename, so no reader sees a half-written file.
     h["anthropic-workspace-id"] = ws
     t = f"{p}.{os.getpid()}.tmp"
-    json.dump(d, open(t, "w"), indent=2)
+    with open(t, "w") as f:
+        json.dump(d, f, indent=2)
     os.replace(t, p)
 PY
 }

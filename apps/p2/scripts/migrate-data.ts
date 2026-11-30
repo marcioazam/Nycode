@@ -14,7 +14,16 @@
 // and old transcripts name those paths. Nothing is deleted. A crash redoes the session it was in; a finished session is
 // skipped; running it again is harmless. `--dry-run` builds and verifies every session in a temporary directory and
 // changes nothing. The summary goes to stdout as JSON; the exit code is 1 when a session failed.
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	realpathSync,
+	renameSync,
+	rmSync,
+} from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { encodeJsonl, openStore, sqliteBackend } from "@nycode/chord";
@@ -64,8 +73,15 @@ export async function migrateData(options: {
 	readonly dryRun: boolean;
 }): Promise<MigrationSummary> {
 	const { dataDir, dryRun } = options;
-	// The server's lock is named after the data directory as it was given; a resolved spelling is held too.
-	const names = [...new Set([`p2:server:${dataDir}`, `p2:server:${resolve(dataDir)}`])];
+	let canonicalDir: string;
+	try {
+		canonicalDir = realpathSync(dataDir);
+	} catch {
+		canonicalDir = resolve(dataDir);
+	}
+	// The server's lock is named after the canonical realpath of the data directory; also hold the given/resolved
+	// spellings so any caller using an uncanonicalized name is blocked too.
+	const names = [...new Set([`p2:server:${canonicalDir}`, `p2:server:${dataDir}`, `p2:server:${resolve(dataDir)}`])];
 	const unlocks: (() => Promise<void>)[] = [];
 	try {
 		for (const name of names) {

@@ -16,19 +16,10 @@ import { errorMessage } from "../_shared/util/values.ts";
 import { type HookCommand, httpUrlAllowed, isBackgroundHook } from "./config.ts";
 import { internalHook } from "./internal/registry.ts";
 
-// Claude's defaults vary by type and event (600s for command/http/mcp_tool, 30s
-// for prompt, 60s for agent, lowered to 30s on UserPromptSubmit and to a shared
-// 1.5s budget on SessionEnd) and a timed-out hook proceeds; here one flat default
-// applies and a timed-out PreToolUse or UserPromptSubmit hook fails closed (nycode
-// has no permission prompt to fall back on), so ten minutes of default budget
-// would wedge the turn on a hung hook. Hooks that legitimately run long can
-// raise their own per-hook `timeout`.
+// Flat 60s default (unlike Claude's 600s) because timed-out gated hooks fail closed here.
 const DEFAULT_TIMEOUT_S = 60;
 
-/** Claude's per-type defaults where they are safe to mirror: 30s for `prompt`
- * hooks and 60s for `agent` hooks. Command/http/mcp_tool keep the flat 60s
- * documented divergence from Claude's 600 (a gated hook fails closed here, so ten
- * minutes of default budget would wedge the turn). */
+/** Per-type defaults: 30s for `prompt`, 60s for `agent`; others use DEFAULT_TIMEOUT_S. */
 const TYPE_DEFAULT_TIMEOUT_S: Record<string, number> = { prompt: 30, agent: 60 };
 
 export interface HookRunResult {
@@ -386,58 +377,50 @@ function interpolateHeaders(
 	return out;
 }
 
-/**
- * Claude's `type: "http"` hook: the payload POSTs as JSON and only a 2xx response
- * with a valid JSON body renders a decision, read exactly like command stdout.
- * Everything else, including non-2xx statuses and connection failures, is a
- * non-blocking error by contract; a timeout alone reports `timedOut`, so a gated event
- * fails closed on it as it does for a command hook that ran out of time. Claude's `allowedHttpHookUrls`
- * allowlist gates the fetch itself: a URL matching no entry is never contacted,
- * so a settings file cannot point a hook at an arbitrary endpoint and exfiltrate
- * the payload; when the setting is absent there are no restrictions, as Claude
- * documents. A blocked hook renders no decision, like every other http failure.
- */
-async function readBoundedResponseText(
-	response: Response,
-	maxBytes: number,
-): Promise<{ text: string; truncated: boolean }> {
-	const contentLength = Number(response.headers?.get?.("content-length") ?? "");
+type CappedBody = { kind: "ok"; text: string } | { kind: "too-large" };
+
+/** Read a response body up to `maxBytes`, cancelling the stream as soon as the cap
+ * is exceeded so a runaway or hostile hook endpoint cannot buffer unbounded memory. */
+async function readCappedBody(response: Response, maxBytes: number): Promise<CappedBody> {
+	const contentLength = Number(response.headers.get("content-length"));
 	if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-		await response.body?.cancel?.().catch(() => {});
-		return { text: "", truncated: true };
+		await response.body?.cancel().catch(() => {});
+		return { kind: "too-large" };
 	}
-	const reader = response.body?.getReader?.();
+	const reader = response.body?.getReader();
 	if (!reader) {
-		const raw = await response.text();
-		if (Buffer.byteLength(raw, "utf8") > maxBytes) {
-			return { text: Buffer.from(raw, "utf8").subarray(0, maxBytes).toString("utf8"), truncated: true };
-		}
-		return { text: raw, truncated: false };
+		const bytes = new Uint8Array(await response.arrayBuffer());
+		if (bytes.byteLength > maxBytes) return { kind: "too-large" };
+		return { kind: "ok", text: new TextDecoder("utf-8").decode(bytes) };
 	}
-	const chunks: Uint8Array[] = [];
-	let total = 0;
-	let truncated = false;
+	const decoder = new TextDecoder("utf-8");
+	let text = "";
+	let read = 0;
 	try {
-		for (;;) {
+		while (true) {
 			const { done, value } = await reader.read();
 			if (done) break;
 			if (!value) continue;
-			if (total + value.byteLength > maxBytes) {
-				const remaining = maxBytes - total;
-				if (remaining > 0) chunks.push(value.subarray(0, remaining));
-				truncated = true;
+			if (read + value.byteLength > maxBytes) {
 				await reader.cancel().catch(() => {});
-				break;
+				return { kind: "too-large" };
 			}
-			chunks.push(value);
-			total += value.byteLength;
+			text += decoder.decode(value, { stream: true });
+			read += value.byteLength;
 		}
+		text += decoder.decode();
+		return { kind: "ok", text };
 	} finally {
-		reader.releaseLock?.();
+		reader.releaseLock();
 	}
-	return { text: Buffer.concat(chunks).toString("utf8"), truncated };
 }
 
+/**
+ * Claude's `type: "http"` hook: the payload POSTs as JSON and only a 2xx response
+ * with a valid JSON body renders a decision, read like command stdout. Non-2xx and
+ * connection failures are non-blocking; timeout reports `timedOut` so gated events
+ * fail closed. `allowedHttpHookUrls` gates the fetch itself.
+ */
 export async function runHttpHook(
 	hook: { type?: string; command: string; url?: string; headers?: Record<string, string>; allowedEnvVars?: string[] },
 	payload: unknown,
@@ -467,17 +450,20 @@ export async function runHttpHook(
 			body: JSON.stringify(payload),
 			signal: AbortSignal.timeout(timeoutMs),
 		});
-		const { text: body, truncated } = await readBoundedResponseText(response, MAX_HOOK_OUTPUT_BYTES);
-		if (truncated) {
+		if (!response.ok) {
+			await response.body?.cancel().catch(() => {});
+			return { code: 1, stdout: "", stderr: `HTTP ${response.status} from ${url}`, timedOut: false };
+		}
+		const capped = await readCappedBody(response, MAX_HOOK_OUTPUT_BYTES);
+		if (capped.kind === "too-large")
 			return {
 				code: 1,
-				stdout: body,
+				stdout: "",
 				stderr: `HTTP response from ${url} exceeded ${MAX_HOOK_OUTPUT_BYTES} bytes`,
 				timedOut: false,
 				stdoutTruncated: true,
 			};
-		}
-		if (!response.ok) return { code: 1, stdout: "", stderr: `HTTP ${response.status} from ${url}`, timedOut: false };
+		const body = capped.text;
 		if (body.trim().length === 0) return { code: 0, stdout: "", stderr: "", timedOut: false };
 		try {
 			JSON.parse(body);
@@ -508,16 +494,7 @@ const PROMPT_HOOK_SYSTEM = [
 	'Use "allow" to let the action proceed, "deny" to block it, "ask" to require the user to confirm.',
 ].join("\n");
 
-/**
- * Claude's `type: "prompt"` hook: the prompt (with `$ARGUMENTS` replaced by the
- * event JSON) is evaluated by the model, which returns a JSON decision. nycode runs it
- * in-process via completeText and returns the reply as stdout so the existing
- * decision parser handles it. No model (headless) or a provider error is
- * non-blocking; only an abort at the timeout fails closed, like the other hooks.
- */
-/** Replace `$ARGUMENTS` with the event JSON via a replacer function, so `$`-sequences
- * in the payload (`$$`, `$&`, `` $` ``, `$'`) are inserted literally, not read as
- * `String.replace` patterns. Prompt and agent hooks feed the result to the model. */
+/** Replace `$ARGUMENTS` with the event JSON via a replacer function so `$`-sequences stay literal. */
 function substituteArguments(prompt: string | undefined, payload: unknown): string {
 	const json = JSON.stringify(payload);
 	return (prompt ?? "").replaceAll("$ARGUMENTS", () => json);

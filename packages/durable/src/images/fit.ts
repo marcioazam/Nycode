@@ -42,9 +42,11 @@ export async function fitImage(
 	limits: ImageLimits,
 	processor: ImageProcessor,
 ): Promise<FittedImage> {
+	const detected = detectSupportedImageMimeType(bytes);
+	if (detected === undefined) return omitted(mimeType, "");
 	let prepared: PreparedImage | undefined;
 	try {
-		prepared = await processor.prepare(bytes, detectSupportedImageMimeType(bytes) ?? mimeType, limits);
+		prepared = await processor.prepare(bytes, detected, limits);
 	} catch (error) {
 		// The image is known to need preparing: keeping it would commit what the provider rejects. The note carries the
 		// failure into the transcript.

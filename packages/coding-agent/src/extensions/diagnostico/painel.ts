@@ -4,6 +4,7 @@
 
 import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
 import { rule, teclas } from "../folha/sheet.ts";
+import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import { type Env, icon } from "../ui-visual/icons.ts";
 import { type Achado, blocosDoctor, contarDoctor, partesResumo } from "./doctor.ts";
 import { comandoCurto, type Span } from "./observabilidade/trilha.ts";
@@ -34,7 +35,7 @@ export type Dica = [string, string];
 const DIV = "\u0000div"; // marca a divisória ├───┤ entre a lista e o detalhe
 const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 const hhmmss = (t: number) => new Date(t).toTimeString().slice(0, 8);
-const limpo = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, " ");
+const limpo = (s: string) => sanitizarTextoPlano(s).replace(/[\t\n]/g, " ");
 const pl = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const MAX_NIVEL = 3;
 const LARG_ESTADO = 7; // `atenção`
@@ -356,8 +357,7 @@ export class PainelDiagnostico {
 		const h = humano(r);
 		const larg = Math.max(1, width - 2);
 		const quebra = (s: string) =>
-			s
-				.replace(/\r/g, "")
+			sanitizarTextoPlano(s)
 				.replace(/\t/g, "  ")
 				.split("\n")
 				.flatMap((l) => (l ? wrapTextWithAnsi(l, larg) : [""]));
@@ -367,9 +367,9 @@ export class PainelDiagnostico {
 			...quebra(this.bruto ? textoBruto(r) : h.corpo),
 		];
 		const ids = [
-			h.requestId ? `request_id ${curto(h.requestId, 12)}` : "",
-			r.traceId ? `trace ${curto(r.traceId, 8)}` : "",
-			r.spanId ? `span ${curto(r.spanId, 8)}` : "",
+			h.requestId ? `request_id ${curto(limpo(h.requestId), 12)}` : "",
+			r.traceId ? `trace ${curto(limpo(r.traceId), 8)}` : "",
+			r.spanId ? `span ${curto(limpo(r.spanId), 8)}` : "",
 		].filter(Boolean);
 		const correcao = this.bruto ? undefined : h.correcao;
 		if (correcao || ids.length) out.push("");
@@ -390,9 +390,9 @@ export class PainelDiagnostico {
 		const sp = this.origem.get(r);
 		const np = this.correlatos(r).length;
 		const meta = sp
-			? `${sp.nome} · ${hhmmss(sp.fim ?? sp.inicio)}${sp.tipo === "span" ? ` · ${sp.durMs ?? 0} ms` : ""}${sp.erro !== undefined ? " · erro" : ""}${np ? ` · ${pl(np, "problema", "problemas")}` : ""}`
-			: r.fonte;
-		const corpo = (sp ? this.atributos(sp) : r.msg).replace(/\r/g, "").replace(/\t/g, "  ").split("\n");
+			? `${limpo(sp.nome)} · ${hhmmss(sp.fim ?? sp.inicio)}${sp.tipo === "span" ? ` · ${sp.durMs ?? 0} ms` : ""}${sp.erro !== undefined ? " · erro" : ""}${np ? ` · ${pl(np, "problema", "problemas")}` : ""}`
+			: limpo(r.fonte);
+		const corpo = (sp ? this.atributos(sp) : sanitizarTextoPlano(r.msg)).replace(/\t/g, "  ").split("\n");
 		const larg = Math.max(1, width - 6);
 		const barra = (l: string, dim: boolean) =>
 			wrapTextWithAnsi(dim ? t.fg("dim", l) : l, larg).map((w) => `    ${t.fg("dim", "│")} ${w}`);
@@ -402,10 +402,10 @@ export class PainelDiagnostico {
 	/** Atributos do span, um por linha; o valor de várias linhas (nycode.hook.stderr) segue indentado. */
 	private atributos(s: Span): string {
 		const l = Object.entries(s.attrs).map(([k, v]) => {
-			const [a, ...b] = String(v).split("\n");
-			return [`${k}: ${a}`, ...b.map((x) => `  ${x}`)].join("\n");
+			const [a, ...b] = sanitizarTextoPlano(String(v)).split("\n");
+			return [`${limpo(k)}: ${a}`, ...b.map((x) => `  ${x}`)].join("\n");
 		});
-		if (s.erro !== undefined) l.unshift(`erro: ${s.erro}`);
+		if (s.erro !== undefined) l.unshift(`erro: ${sanitizarTextoPlano(s.erro)}`);
 		return l.join("\n") || "(sem atributos)";
 	}
 
@@ -574,7 +574,7 @@ export class PainelDiagnostico {
 			: wrapTextWithAnsi(
 					this.aba === "saúde"
 						? " /doctor verifica de novo"
-						: ` trilha completa: ${this.acoes.caminhoTrilha ?? this.acoes.caminhoLog.replace(/[^/]*$/, "traces.jsonl")}`,
+						: ` trilha completa: ${limpo(this.acoes.caminhoTrilha ?? this.acoes.caminhoLog.replace(/[^/]*$/, "traces.jsonl"))}`,
 					iw,
 				).map((l) => fitLine(dim(l)));
 		const ajuda = this.ajuda ? quebrarDica(pares, Math.max(1, iw - 2)).map((g) => fitLine(` ${this.dicas(g)}`)) : [];

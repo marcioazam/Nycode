@@ -207,20 +207,30 @@ export const commandMethods = {
 			this.showStatus(`Session imported from: ${inputPath}`);
 		} catch (error: unknown) {
 			if (error instanceof MissingSessionCwdError) {
-				switch (await this.promptForMissingSessionCwd(error)) {
-					case "continue": {
-						const result = await this.runtimeHost.importFromJsonl(inputPath, error.issue.fallbackCwd);
-						this.showStatus(result.cancelled ? "Import cancelled" : `Session imported from: ${inputPath}`);
+				const choice = await this.promptForMissingSessionCwd(error);
+				try {
+					switch (choice) {
+						case "continue": {
+							const result = await this.runtimeHost.importFromJsonl(inputPath, error.issue.fallbackCwd);
+							this.showStatus(result.cancelled ? "Import cancelled" : `Session imported from: ${inputPath}`);
+							return;
+						}
+						case "fork": {
+							const result = await this.switchToForkedSession(inputPath, error.issue.fallbackCwd);
+							if (result.cancelled) this.showStatus("Import cancelled");
+							return;
+						}
+						case undefined:
+							this.showStatus("Import cancelled");
+							return;
+					}
+				} catch (recoveryError: unknown) {
+					if (recoveryError instanceof SessionImportFileNotFoundError) {
+						this.showError(`Failed to import session: ${recoveryError.message}`);
 						return;
 					}
-					case "fork": {
-						const result = await this.switchToForkedSession(inputPath, error.issue.fallbackCwd);
-						if (result.cancelled) this.showStatus("Import cancelled");
-						return;
-					}
-					case undefined:
-						this.showStatus("Import cancelled");
-						return;
+					await this.handleFatalRuntimeError("Failed to import session", recoveryError);
+					return;
 				}
 			}
 			if (error instanceof SessionImportFileNotFoundError) {
@@ -644,20 +654,20 @@ export const commandMethods = {
 			const result = eventResult.result;
 
 			// Create UI component for display
-			this.bashComponent = new BashExecutionComponent(command, this.ui, excludeFromContext, this.outputPad);
-			this.bashComponent.setExpanded(this.toolOutputExpanded);
+			const bashComponent = new BashExecutionComponent(command, this.ui, excludeFromContext, this.outputPad);
+			bashComponent.setExpanded(this.toolOutputExpanded);
 			if (this.session.isStreaming) {
-				this.pendingMessagesContainer.addChild(this.bashComponent);
-				this.pendingBashComponents.push(this.bashComponent);
+				this.pendingMessagesContainer.addChild(bashComponent);
+				this.pendingBashComponents.push(bashComponent);
 			} else {
-				this.chatContainer.addChild(this.bashComponent);
+				this.chatContainer.addChild(bashComponent);
 			}
 
 			// Show output and complete
 			if (result.output) {
-				this.bashComponent.appendOutput(result.output);
+				bashComponent.appendOutput(result.output);
 			}
-			this.bashComponent.setComplete(
+			bashComponent.setComplete(
 				result.exitCode,
 				result.cancelled,
 				result.truncated ? ({ truncated: true, content: result.output } as TruncationResult) : undefined,
@@ -666,23 +676,23 @@ export const commandMethods = {
 
 			// Record the result in session
 			this.session.recordBashResult(command, result, { excludeFromContext });
-			this.bashComponent = undefined;
 			this.ui.requestRender();
 			return;
 		}
 
 		// Normal execution path (possibly with custom operations)
 		const isDeferred = this.session.isStreaming;
-		this.bashComponent = new BashExecutionComponent(command, this.ui, excludeFromContext, this.outputPad);
-		this.bashComponent.setExpanded(this.toolOutputExpanded);
+		const bashComponent = new BashExecutionComponent(command, this.ui, excludeFromContext, this.outputPad);
+		bashComponent.setExpanded(this.toolOutputExpanded);
+		this.bashComponent = bashComponent;
 
 		if (isDeferred) {
 			// Show in pending area when agent is streaming
-			this.pendingMessagesContainer.addChild(this.bashComponent);
-			this.pendingBashComponents.push(this.bashComponent);
+			this.pendingMessagesContainer.addChild(bashComponent);
+			this.pendingBashComponents.push(bashComponent);
 		} else {
 			// Show in chat immediately when agent is idle
-			this.chatContainer.addChild(this.bashComponent);
+			this.chatContainer.addChild(bashComponent);
 		}
 		this.ui.requestRender();
 
@@ -690,31 +700,27 @@ export const commandMethods = {
 			const result = await this.session.executeBash(
 				command,
 				(chunk) => {
-					if (this.bashComponent) {
-						this.bashComponent.appendOutput(chunk);
-						this.ui.requestRender();
-					}
+					bashComponent.appendOutput(chunk);
+					this.ui.requestRender();
 				},
 				{ excludeFromContext, operations: eventResult?.operations },
 			);
 
-			if (this.bashComponent) {
-				this.bashComponent.setComplete(
-					result.exitCode,
-					result.cancelled,
-					result.truncated ? ({ truncated: true, content: result.output } as TruncationResult) : undefined,
-					result.fullOutputPath,
-				);
-			}
+			bashComponent.setComplete(
+				result.exitCode,
+				result.cancelled,
+				result.truncated ? ({ truncated: true, content: result.output } as TruncationResult) : undefined,
+				result.fullOutputPath,
+			);
 		} catch (error) {
-			if (this.bashComponent) {
-				this.bashComponent.setComplete(undefined, false);
-			}
+			bashComponent.setComplete(undefined, false);
 			this.showError(`Bash command failed: ${error instanceof Error ? error.message : "Unknown error"}`);
+		} finally {
+			if (this.bashComponent === bashComponent) {
+				this.bashComponent = undefined;
+			}
+			this.ui.requestRender();
 		}
-
-		this.bashComponent = undefined;
-		this.ui.requestRender();
 	},
 
 	async handleCompactCommand(this: InteractiveMode, customInstructions?: string): Promise<void> {

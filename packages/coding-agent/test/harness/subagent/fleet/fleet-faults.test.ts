@@ -1,7 +1,7 @@
 // Ported from subagent-panel/fleet-faults.test.ts (nycode patch tests); same cases and expectations.
 // Caminhos de falha da frota (subagent/fleet/*): erros de disco, watcher, listener e kill que os outros arquivos não alcançam
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import childProcessDefault, { spawn, spawnSync } from "node:child_process";
 import fsDefault, {
 	chmodSync,
 	existsSync,
@@ -67,6 +67,87 @@ test("stopRun: pid com o env da execução mas fora de um grupo próprio (ESRCH)
 	} finally {
 		child.kill("SIGKILL");
 		await exited;
+		store.removeFleetDir();
+	}
+});
+
+test("S02R1-5: stopRun recusa quando process.kill falha com EINVAL (primitiva de kill não suportada)", async () => {
+	const dir = mainFleet();
+	const child = spawn("sleep", ["30"], {
+		stdio: "ignore",
+		detached: true,
+		env: { ...process.env, NYCODE_FLEET_DIR: dir, NYCODE_FLEET_RUN_ID: id(10) },
+	});
+	const exited = new Promise((res) => child.on("exit", res));
+	const origKill = process.kill.bind(process);
+	const killSpy = vi.spyOn(process, "kill").mockImplementation((pid, sig) => {
+		if (sig === 0) return origKill(pid, sig);
+		const err = new Error("EINVAL") as NodeJS.ErrnoException;
+		err.code = "EINVAL";
+		throw err;
+	});
+	try {
+		store.writeRecord(dir, baseRecord(id(10), { pid: child.pid }));
+		assert.equal(sourceMod.stopRun(id(10)), "refused");
+		assert.equal(sourceMod.sigkillIfStillOwned(dir, id(10), child.pid!), false);
+	} finally {
+		killSpy.mockRestore();
+		process.kill(-child.pid!, "SIGKILL");
+		await exited;
+		store.removeFleetDir();
+	}
+});
+
+test("S02R1-5: em win32 stopRun usa taskkill /PID /T /F sem chamar process.kill(-pid) e propaga falhas", () => {
+	const dir = mainFleet();
+	const origPlatform = Object.getOwnPropertyDescriptor(process, "platform")!;
+	const origSpawnSync = childProcessDefault.spawnSync;
+	const origKill = process.kill.bind(process);
+	const calls: Array<{ cmd: string; args: readonly string[] | undefined }> = [];
+	const negKills: Array<{ pid: number; sig: string | number | undefined }> = [];
+	let nextResult: { status: number | null; error?: Error } = { status: 0 };
+	const killSpy = vi.spyOn(process, "kill").mockImplementation((pid, sig) => {
+		if (sig === 0) return origKill(pid, sig);
+		negKills.push({ pid, sig });
+		const err = new Error("EINVAL") as NodeJS.ErrnoException;
+		err.code = "EINVAL";
+		throw err;
+	});
+	Object.defineProperty(process, "platform", { value: "win32", configurable: true });
+	childProcessDefault.spawnSync = ((cmd: string, args?: readonly string[]) => {
+		calls.push({ cmd, args });
+		return {
+			pid: 0,
+			output: [],
+			stdout: "",
+			stderr: "",
+			status: nextResult.status,
+			signal: null,
+			error: nextResult.error,
+		};
+	}) as unknown as typeof childProcessDefault.spawnSync;
+	syncBuiltinESMExports();
+	try {
+		store.writeRecord(dir, baseRecord(id(11), { pid: 4321 }));
+		assert.equal(sourceMod.stopRun(id(11)), "stopping");
+		assert.equal(negKills.length, 0);
+		assert.equal(calls.length, 1);
+		assert.match(calls[0]!.cmd, /taskkill\.exe$/i);
+		assert.deepEqual(calls[0]!.args, ["/PID", "4321", "/T", "/F"]);
+
+		nextResult = { status: 128 };
+		assert.equal(sourceMod.stopRun(id(11)), "not-running");
+
+		nextResult = { status: null, error: new Error("ENOENT") };
+		assert.equal(sourceMod.stopRun(id(11)), "refused");
+
+		nextResult = { status: 1 };
+		assert.equal(sourceMod.stopRun(id(11)), "refused");
+	} finally {
+		Object.defineProperty(process, "platform", origPlatform);
+		childProcessDefault.spawnSync = origSpawnSync;
+		syncBuiltinESMExports();
+		killSpy.mockRestore();
 		store.removeFleetDir();
 	}
 });

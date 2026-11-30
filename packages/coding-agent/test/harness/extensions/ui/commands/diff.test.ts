@@ -592,3 +592,34 @@ test("sanitização no DiffView e formatComments neutraliza bidi, ANSI, CR e tag
 	assert.ok(formatted.includes("<U+202E>"));
 	assert.ok(!formatted.includes("\x1b[31m"));
 });
+
+test("S02R0-016: DiffView sanitiza sequências de controle em linhas do diff, arquivo não rastreado e path", async () => {
+	const plainTheme = { fg: (_c: string, t: string) => t, bold: (t: string) => t, bg: (_c: string, t: string) => t };
+	const files = [{ path: "a\x1b]52;c;QQ==\x07.txt", added: 2, removed: 0, binary: false, untracked: true }];
+	const payload = "linha\x1b[2J\x1b]52;c;QQ==\x07\x1b[31mvermelho\x1b[0m\r\x07ok";
+	const w = watch();
+	const v = new mod.DiffView(
+		files,
+		async (f: any) => mod.untrackedAsDiff(f.path, `${payload}\n`),
+		plainTheme,
+		() => 12,
+		w.requestRender,
+		() => {},
+	);
+	const listOut = v.render(80).join("\n");
+	assert.ok(
+		!listOut.includes("\x1b") && !listOut.includes("\x07"),
+		`lista vazou controle: ${JSON.stringify(listOut)}`,
+	);
+	assert.ok(!listOut.includes("52;c;QQ=="));
+	assert.ok(listOut.includes("a.txt"));
+
+	v.handleInput("\r");
+	await w.until(v, loaded, "diff sanitizado carregado");
+	const diffOut = v.render(120).join("\n");
+	assert.ok(!diffOut.includes("\x1b"), `diff vazou ESC: ${JSON.stringify(diffOut)}`);
+	assert.ok(!diffOut.includes("\x07"), `diff vazou BEL: ${JSON.stringify(diffOut)}`);
+	assert.ok(!diffOut.includes("\r"), `diff vazou CR: ${JSON.stringify(diffOut)}`);
+	assert.ok(!diffOut.includes("52;c;QQ=="), `diff vazou payload OSC: ${JSON.stringify(diffOut)}`);
+	assert.ok(diffOut.includes("linhavermelhook"), `texto imprimível deve permanecer: ${JSON.stringify(diffOut)}`);
+});

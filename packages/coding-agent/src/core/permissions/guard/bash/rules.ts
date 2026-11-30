@@ -7,9 +7,9 @@ import { SEPARATORS, segments } from "../lex/segments.ts";
 import { extractSubstitutions, FETCH_SUBST, PLAIN_SUBST } from "../lex/substitutions.ts";
 import { type Finding, joinContinuations, tokenize } from "../lex/tokens.ts";
 import { fetches, fetchTag, isInterpreter, readsStdin, SHELLS, stripPrefixes } from "../lex/wrappers.ts";
-import { basename } from "../py-path.ts";
+import { basename, join, normpath } from "../py-path.ts";
 import { devBlocked } from "../rules/read.ts";
-import { catastrophicRmTarget, commandFindings } from "./commands.ts";
+import { catastrophicRmTarget, commandFindings, secretReadFinding } from "./commands.ts";
 import { scanSegmentReads } from "./read-scan.ts";
 import { checkSelfKill, fullMatchPattern, matchesSelf, selfKillMessage } from "./self-kill.ts";
 
@@ -130,6 +130,21 @@ function checkIndirection(name: string, args: string[], top: string, cwd: string
 }
 
 const REDIRECTS = new Set([">", ">>", ">|", "&>", ">&", "&>>"]);
+const INPUT_REDIRECTS = new Set(["<", "<>"]);
+const STDIN_PATHS = new Set(["/dev/stdin", "/dev/fd/0", "/proc/self/fd/0", "/proc/thread-self/fd/0"]);
+// Commands whose read operands are parsed with destination/subcommand awareness in commands.ts (`readFileOperands`).
+const TABLE_SCANNED_READ_CMDS = new Set(["cp", "scp", "rsync", "yq"]);
+
+/** True when interpreter args read their program from stdin (no script, `-`, or a stdin device alias). */
+function readsStdinArg(args: string[], cwd: string): boolean {
+	if (readsStdin(args)) return true;
+	for (const arg of args) {
+		if (arg.startsWith("-")) continue;
+		const normalized = normpath(cwd ? join(cwd, arg) : arg).replace(/^\/+/, "/");
+		if (STDIN_PATHS.has(normalized)) return true;
+	}
+	return false;
+}
 
 /** Findings of one segment and the command name (for the pipe-from-download rule). */
 export function checkSegment(
@@ -143,7 +158,14 @@ export function checkSegment(
 	const found: Finding[] = [];
 	const [real, priv] = stripPrefixes(argv);
 	if (priv) found.push(["ask", "comando com privilégio (sudo/su/doas)"]);
-	found.push(...scanSegmentReads(argv, real, cwd));
+	const scanReal = real.length > 0 && TABLE_SCANNED_READ_CMDS.has(basename(real[0])) ? [] : real;
+	found.push(...scanSegmentReads(argv, scanReal, cwd));
+	for (const [i, t] of argv.entries()) {
+		if (INPUT_REDIRECTS.has(t) && i + 1 < argv.length) {
+			const hit = secretReadFinding(argv[i + 1], cwd);
+			if (hit) found.push(hit);
+		}
+	}
 	if (real.length === 0) return [found, undefined];
 	if (FIND_EXEC.has(real[0])) return [[...found, ...execFindings(real.slice(1), top, cwd, depth)], undefined];
 	if (EXPANSION_WORD_RE.test(real[0])) {
@@ -154,7 +176,7 @@ export function checkSegment(
 	}
 	const name = basename(real[0]);
 	const args = real.slice(1);
-	if (piped && prevNames.has("<fetch>") && (SHELLS.has(name) || (isInterpreter(name) && readsStdin(args))))
+	if (piped && prevNames.has("<fetch>") && (SHELLS.has(name) || (isInterpreter(name) && readsStdinArg(args, cwd))))
 		found.push(["deny", "download com pipe direto para shell"]);
 	if (fetchTag(real)) prevNames.add("<fetch>");
 	found.push(...checkIndirection(name, args, top, cwd, depth));

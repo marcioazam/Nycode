@@ -112,9 +112,11 @@ def search(root: Path) -> tuple[list[Hit], str]:
     """Run the search; return the hits and the tool that ran."""
     if shutil.which("rg"):
         tool = "rg"
+        num_sep = ":"
         out = _run(
             [
                 "rg",
+                "--null",
                 "-n",
                 "--no-heading",
                 "--color",
@@ -130,10 +132,12 @@ def search(root: Path) -> tuple[list[Hit], str]:
     elif shutil.which("git"):
         # --no-index + --exclude-standard: the working tree minus .gitignore, like rg (no repository needed).
         tool = "git grep"
+        num_sep = "\0"
         out = _run(
             [
                 "git",
                 "grep",
+                "-z",
                 "--no-index",
                 "--exclude-standard",
                 "-nIE",
@@ -148,8 +152,10 @@ def search(root: Path) -> tuple[list[Hit], str]:
         raise SearchError("neither rg nor git found")
     hits: list[Hit] = []
     for row in out.splitlines():
-        path, _, rest = row.partition(":")
-        num, _, text = rest.partition(":")
+        path, sep, rest = row.partition("\0")
+        if not sep:
+            continue
+        num, _, text = rest.partition(num_sep)
         if num.isdigit():
             hits.append(Hit(path.removeprefix("./"), int(num), text))
     return hits, tool

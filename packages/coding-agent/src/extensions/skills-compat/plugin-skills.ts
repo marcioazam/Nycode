@@ -112,7 +112,7 @@ export type SkillExpansion = { action: "transform"; text: string } | { action: "
 export type ExpandSkill = (
 	text: string,
 	ctx: ExtensionContext,
-	options?: { allowShell?: boolean; inlineFork?: boolean; modelInvocation?: boolean },
+	options?: { allowShell?: boolean; inlineFork?: boolean; modelInvocation?: boolean; signal?: AbortSignal },
 ) => Promise<SkillExpansion>;
 
 /** Collect plugin skills as UnifiedSkillEntry items for the unified `skill` tool. */

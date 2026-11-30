@@ -6,12 +6,13 @@ import * as __m3 from "../../../../../../src/extensions/ui-visual/icons.ts";
 import * as __m2 from "../../../../../../src/extensions/ui-visual/motion/vivo.ts";
 import * as __m1 from "../../../../../../src/extensions/ui-visual/sub/chips.ts";
 import * as __m4 from "../../../../../../src/extensions/ui-visual/sub/chips.ts";
+import { linhasStatus, statusDe } from "../../../../../../src/extensions/ui-visual/sub/status.ts";
 import { ctx, mod, plain as plain0, visibleWidth } from "../base.ts";
 
 // o cabeçalho agora leva a faixa neutra (`[customMessageBg]` até o fim); antes sem fundo. `plain` a tira e apara a direita.
 const plain = (s: string) => plain0(s.replace("[customMessageBg]", "")).replace(/ {2,}/g, " ").trimEnd();
 
-const { cartaoDaChamada } = __m1;
+const { cabecalhoAcao, cartaoDaChamada, cartaoEnviado, registraRun } = __m1;
 const { iniciou, terminou } = __m2;
 const { icon } = __m3;
 const { colSub } = __m4;
@@ -310,3 +311,122 @@ test("cabeçalho: faixa neutra de ponta a ponta (rodando, concluído e paralelo)
 			(th as any).bg = t0;
 		}
 	}));
+
+test("S02R6-3: statusDe e linhasStatus sanitizam tarefa, agente, id e resto preservando SGR do tema", () => {
+	const raw = [
+		"bg-\x1b]0;pwn\x071 ag\x1b[31m-1\x1b[0m: done (exit 0, 2 turns) - tarefa\x1b]52;c;QQ==\x07\x1b[2J\r ok",
+		"fg-2 lane\x1b[32m-2\x1b[0m running · 3t · $0.05 · 00:10 · ativ\x1bPq#0\x1b\\idade",
+		"aviso \x1b]0;titulo\x07\x1b[31mfalha\x1b[0m\r\tcrítico",
+	].join("\n");
+	const st = statusDe(raw);
+	assert.ok(st, "statusDe deve reconhecer os runs");
+	assert.equal(st.runs.length, 2);
+	assert.equal(st.resto.length, 1);
+
+	const plainTheme = { fg: (_c: string, t: string) => t };
+	const out = linhasStatus(plainTheme, st, 2, 160, " · ");
+	for (const line of out) {
+		assert.ok(!line.includes("\x1b"), `sequência de escape vazou: ${JSON.stringify(line)}`);
+		assert.ok(!/[\x00-\x1f\x7f-\x9f]/.test(line), `caractere de controle vazou: ${JSON.stringify(line)}`);
+	}
+	const joined = out.join("\n");
+	assert.ok(joined.includes("ag-1"), joined);
+	assert.ok(joined.includes("bg-1"), joined);
+	assert.ok(joined.includes("tarefa ok"), joined);
+	assert.ok(joined.includes("lane-2"), joined);
+	assert.ok(joined.includes("atividade"), joined);
+	assert.ok(joined.includes("aviso falha"), joined);
+	assert.ok(joined.includes("crítico"), joined);
+
+	// Chamada direta a linhasStatus com objeto Status não sanitizado e tema SGR real
+	const sgrTheme = { fg: (_c: string, t: string) => `\x1b[36m${t}\x1b[39m` };
+	const direct = linhasStatus(
+		sgrTheme,
+		{
+			runs: [
+				{
+					id: "id\x1b]52;c;QQ==\x07-9",
+					agente: "bot\x1b[31m-x\x1b[0m",
+					e: "ok",
+					fatos: ["2\x1b[2J turnos"],
+					tarefa: "fazer\x1bPq#0\x1b\\ algo\r\nlimpo",
+				},
+			],
+			resto: ["linha\x1b]0;x\x07 extra\r"],
+		},
+		1,
+		160,
+		" · ",
+	);
+	const directJoined = direct.join("\n");
+	assert.ok(directJoined.includes("\x1b[36m"), "SGR do tema deve ser preservado");
+	assert.ok(!directJoined.includes("\x1b]52"), "OSC 52 não pode vazar");
+	assert.ok(!directJoined.includes("\x1b]0"), "OSC 0 não pode vazar");
+	assert.ok(!directJoined.includes("\x1b[2J"), "CSI 2J não pode vazar");
+	assert.ok(!directJoined.includes("\x1b[31m"), "SGR do atacante não pode vazar");
+	assert.ok(!directJoined.includes("\x1bP"), "DCS não pode vazar");
+	assert.ok(!directJoined.includes("\r"), "CR não pode vazar");
+	const stripped = directJoined.replace(/\x1b\[(?:36|39)m/g, "");
+	assert.ok(!stripped.includes("\x1b"), `escape residual após remover SGR do tema: ${JSON.stringify(stripped)}`);
+});
+
+test("S02G3R3-004: cartaoEnviado e cabecalhoAcao sanitizam nomes de agentes e ids contra OSC/DCS/C0", () => {
+	const sgrTheme = {
+		fg: (_c: string, t: string) => `\x1b[36m${t}\x1b[39m`,
+		bold: (t: string) => `\x1b[1m${t}\x1b[22m`,
+	};
+	const stripOwnSgr = (s: string) => s.replace(/\x1b\[(?:1|22|36|39)m/g, "");
+	const evilName = "bot\x1b]0;pwned\x07\x1bPq#0\x1b\\\x1b[31m\x07\r-safe";
+
+	// Single background agent in cartaoEnviado
+	const single = cartaoEnviado({ agent: evilName, task: "ok" }, sgrTheme, true);
+	for (const line of [single.cab, ...single.linhas]) {
+		const cleaned = stripOwnSgr(line);
+		assert.ok(!cleaned.includes("\x1b"), `escape vazou em cartaoEnviado (single): ${JSON.stringify(cleaned)}`);
+		assert.ok(!/[\x00-\x1f\x7f-\x9f]/.test(cleaned), `controle vazou em cartaoEnviado: ${JSON.stringify(cleaned)}`);
+	}
+	assert.ok(stripOwnSgr(single.cab).includes("bot-safe"));
+
+	// Multi-agent batch in cartaoEnviado
+	const multi = cartaoEnviado(
+		{
+			tasks: [
+				{ agent: evilName, task: "t1" },
+				{ agent: "plain", task: "t2" },
+			],
+		},
+		sgrTheme,
+		true,
+	);
+	for (const line of [multi.cab, ...multi.linhas]) {
+		const cleaned = stripOwnSgr(line);
+		assert.ok(!cleaned.includes("\x1b"), `escape vazou em cartaoEnviado (multi): ${JSON.stringify(cleaned)}`);
+		assert.ok(
+			!/[\x00-\x1f\x7f-\x9f]/.test(cleaned),
+			`controle vazou em cartaoEnviado (multi): ${JSON.stringify(cleaned)}`,
+		);
+	}
+
+	// cabecalhoAcao reading registered run name from RUNS and id from args
+	const evilRunName = "bot\x1b]0;pwned\x07\x1bPq#0\x1b\\\x1b[31m\x08-safe";
+	assert.ok(registraRun(`Started background run bg-evil-1 (${evilRunName})`));
+	const head = cabecalhoAcao(sgrTheme, { send: "bg-evil-1" });
+	assert.ok(head);
+	const headCleaned = stripOwnSgr(head.texto);
+	assert.ok(!headCleaned.includes("\x1b"), `escape vazou em cabecalhoAcao: ${JSON.stringify(headCleaned)}`);
+	assert.ok(
+		!/[\x00-\x1f\x7f-\x9f]/.test(headCleaned),
+		`controle vazou em cabecalhoAcao: ${JSON.stringify(headCleaned)}`,
+	);
+	assert.ok(headCleaned.includes("bot-safe"), headCleaned);
+
+	// Malicious id directly in args
+	const badId = cabecalhoAcao(sgrTheme, { cancel: "bg-\x1b]52;c;QQ==\x07-2" });
+	assert.ok(badId);
+	const badIdCleaned = stripOwnSgr(badId.texto);
+	assert.ok(!badIdCleaned.includes("\x1b"), `escape vazou no id em cabecalhoAcao: ${JSON.stringify(badIdCleaned)}`);
+	assert.ok(
+		!/[\x00-\x1f\x7f-\x9f]/.test(badIdCleaned),
+		`controle vazou no id em cabecalhoAcao: ${JSON.stringify(badIdCleaned)}`,
+	);
+});

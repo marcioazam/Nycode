@@ -9,6 +9,7 @@ import type { SqliteDatabase, SqliteValue } from "@nycode/chord/sqlite";
 import { registerStorageConformance } from "@nycode/durable/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { idFromNumber } from "../src/ids.ts";
+import { MemoryStorage } from "../src/storage/memory.ts";
 import { type SqliteStorage, SqliteStorage as SqliteStorageClass } from "../src/storage/sqlite/index.ts";
 import {
 	type NodeSqliteStorageOptions,
@@ -27,6 +28,8 @@ import type {
 	Seq,
 	Storage,
 	StorageWrite,
+	SubmissionId,
+	SubmissionRecord,
 	TaskId,
 	TaskRecord,
 } from "../src/types.ts";
@@ -687,6 +690,90 @@ describe("Pico SqliteStorage", () => {
 		await storage.close(context);
 		openStorages.delete(storage);
 		expect((await stat(path)).size).toBeLessThan(1024 * 1024);
+	});
+
+	it("includes Number.MAX_SAFE_INTEGER records on descending first scans, matching MemoryStorage", async () => {
+		const maxId = Number.MAX_SAFE_INTEGER;
+		// Conversations
+		{
+			const sqlite = (await createSqliteStorage()).storage;
+			const memory = new MemoryStorage();
+			const maxConversation = idFromNumber<ConversationId>(maxId);
+			for (const store of [sqlite, memory]) {
+				await commitWrites(
+					store,
+					[
+						{ type: "conversation", value: { id: ROOT_CONVERSATION_ID } },
+						{ type: "conversation", value: { id: maxConversation } },
+					],
+					context,
+				);
+			}
+			const sqlitePage1 = await sqlite.scanConversations({ order: "descending" }, 1, undefined, context);
+			const memoryPage1 = await memory.scanConversations({ order: "descending" }, 1, undefined, context);
+			expect(sqlitePage1.items.map((item) => item.id)).toEqual([maxConversation]);
+			expect(sqlitePage1).toEqual(memoryPage1);
+			const sqlitePage2 = await sqlite.scanConversations({ order: "descending" }, 1, sqlitePage1.next, context);
+			expect(sqlitePage2.items.map((item) => item.id)).toEqual([ROOT_CONVERSATION_ID]);
+		}
+		// Tasks
+		{
+			const sqlite = (await createSqliteStorage()).storage;
+			const memory = new MemoryStorage();
+			const earlyTask = idFromNumber<TaskId<JsonValue>>(2);
+			const maxTask = idFromNumber<TaskId<JsonValue>>(maxId);
+			for (const store of [sqlite, memory]) {
+				await createRoot(store);
+				await commitWrites(
+					store,
+					[
+						{ type: "task", value: pendingTask(earlyTask) },
+						{ type: "task", value: pendingTask(maxTask) },
+					],
+					context,
+				);
+			}
+			const sqlitePage1 = await sqlite.scanTasks({ order: "descending" }, 1, undefined, context);
+			const memoryPage1 = await memory.scanTasks({ order: "descending" }, 1, undefined, context);
+			expect(sqlitePage1.items.map((item) => item.id)).toEqual([maxTask]);
+			expect(sqlitePage1).toEqual(memoryPage1);
+			const sqlitePage2 = await sqlite.scanTasks({ order: "descending" }, 1, sqlitePage1.next, context);
+			expect(sqlitePage2.items.map((item) => item.id)).toEqual([earlyTask]);
+		}
+		// Submissions
+		{
+			const sqlite = (await createSqliteStorage()).storage;
+			const memory = new MemoryStorage();
+			const earlySubmission: SubmissionRecord = {
+				id: idFromNumber<SubmissionId>(2),
+				conversationId: ROOT_CONVERSATION_ID,
+				type: "input",
+				status: "queued",
+			};
+			const maxSubmission: SubmissionRecord = {
+				id: idFromNumber<SubmissionId>(maxId),
+				conversationId: ROOT_CONVERSATION_ID,
+				type: "input",
+				status: "queued",
+			};
+			for (const store of [sqlite, memory]) {
+				await createRoot(store);
+				await commitWrites(
+					store,
+					[
+						{ type: "submission", value: earlySubmission },
+						{ type: "submission", value: maxSubmission },
+					],
+					context,
+				);
+			}
+			const sqlitePage1 = await sqlite.scanSubmissions({ order: "descending" }, 1, undefined, context);
+			const memoryPage1 = await memory.scanSubmissions({ order: "descending" }, 1, undefined, context);
+			expect(sqlitePage1.items.map((item) => item.id)).toEqual([maxSubmission.id]);
+			expect(sqlitePage1).toEqual(memoryPage1);
+			const sqlitePage2 = await sqlite.scanSubmissions({ order: "descending" }, 1, sqlitePage1.next, context);
+			expect(sqlitePage2.items.map((item) => item.id)).toEqual([earlySubmission.id]);
+		}
 	});
 });
 

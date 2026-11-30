@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 
 const task = process.argv.find((arg) => arg.startsWith("Task: "))?.slice(6) ?? "success";
@@ -75,6 +76,24 @@ if (task.startsWith("record-argv:")) {
 } else if (task.startsWith("hold:")) {
 	fs.appendFileSync(task.slice("hold:".length), `${process.pid}\n`);
 	setInterval(() => {}, 1000);
+} else if (task.startsWith("inherited-stdio:")) {
+	const pidFile = task.slice("inherited-stdio:".length);
+	emitMessage(assistant("survived-inherited-stdio"));
+	const descendant = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"], {
+		stdio: ["ignore", 1, 2],
+		detached: true,
+	});
+	descendant.unref();
+	fs.writeFileSync(pidFile, JSON.stringify({ childPid: process.pid, descendantPid: descendant.pid }));
+} else if (task.startsWith("inherited-stdio-noisy:")) {
+	const pidFile = task.slice("inherited-stdio-noisy:".length);
+	emitMessage(assistant("partial-before-exit"));
+	const descendant = spawn(process.execPath, ["-e", "setInterval(() => process.stdout.write('noise\\n'), 25)"], {
+		stdio: ["ignore", 1, 2],
+		detached: true,
+	});
+	descendant.unref();
+	fs.writeFileSync(pidFile, JSON.stringify({ childPid: process.pid, descendantPid: descendant.pid }));
 } else {
 	process.stderr.write(`Unknown fixture task: ${task}\n`);
 	process.exitCode = 2;

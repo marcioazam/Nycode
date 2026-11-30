@@ -494,6 +494,36 @@ test("a script's repeated identical calls are one entry; nested calls say so", (
 	assert.equal(groupCalls(calls, TOOLS, "other")[0]?.description, "Ran 3 commands · 1 failed");
 });
 
+test("groupCalls keeps different truncated/unparseable nested-call args separate and merges identical ones", () => {
+	const call = (id: string, args: NestedCall["args"]): NestedCall => ({
+		id,
+		name: "bash",
+		args,
+		status: "done",
+		depth: 0,
+	});
+	// Different truncated JSON strings must not collapse into {} and merge as repeats.
+	const distinct = groupCalls([call("1", '{"command":"ls'), call("2", '{"command":"pwd')], TOOLS, "script");
+	assert.equal(distinct.length, 2);
+	assert.deepEqual(
+		distinct.map((group) => group.calls.map((each) => each.id)),
+		[["1"], ["2"]],
+	);
+	// A truncated string must not merge with an actual empty-object argument either.
+	const vsEmpty = groupCalls([call("1", '{"command":"ls'), call("2", {})], TOOLS, "script");
+	assert.equal(vsEmpty.length, 2);
+	// Textually identical malformed strings may still group together.
+	const identical = groupCalls([call("1", '{"command":"ls'), call("2", '{"command":"ls')], TOOLS, "script");
+	assert.equal(identical.length, 1);
+	assert.deepEqual(
+		identical[0]?.calls.map((each) => each.id),
+		["1", "2"],
+	);
+	// Valid JSON object strings still compare canonically with objects.
+	const canonical = groupCalls([call("1", '{ "command": "ls" }'), call("2", { command: "ls" })], TOOLS, "script");
+	assert.equal(canonical.length, 1);
+});
+
 test("before the live state is known, an unfinished last turn shows as live, not finished", () => {
 	const running = turn().slice(0, 2);
 	(running[1] as Extract<Item, { type: "assistant" }>).message.stopReason = "toolUse";

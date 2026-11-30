@@ -12,7 +12,7 @@
  * - Progress tracking widget during execution
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentMessage } from "@nycode/agent-core";
@@ -79,8 +79,11 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		persist: () => persistState(),
 		ask: async (title) => (await lastCtx?.ui.input(title, "")) ?? undefined,
 		open: async (markdown) => {
-			const file = planFile && existsSync(planFile) ? planFile : join(tmpdir(), `nycode-plan-${process.pid}.md`);
-			if (file !== planFile) writeFileSync(file, markdown);
+			let file = planFile && existsSync(planFile) ? planFile : "";
+			if (!file) {
+				file = join(mkdtempSync(join(tmpdir(), "nycode-plan-")), "plan.md");
+				writeFileSync(file, markdown, { mode: 0o600, flag: "wx" });
+			}
 			return (await openPlanFile(file)) ? undefined : `não consegui abrir: ${file}`;
 		},
 		// `o` and the footer button: the plan in an overlay. Terminal only: print/RPC modes have nothing to show it on.
@@ -224,6 +227,8 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		if (savedTools.length === 0) return;
 		const late = nycode.getActiveTools().filter((name) => !toolsAtSave.has(name) && !savedTools.includes(name));
 		nycode.setActiveTools([...savedTools, ...late]);
+		savedTools = [];
+		toolsAtSave = new Set();
 	}
 
 	/** Hooks and subagent spawners read plan-mode state from this bus channel and slot (no global process.env mutation). */

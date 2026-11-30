@@ -230,6 +230,7 @@ class LspClient {
 	private capabilities: ServerCapabilities | undefined;
 	private readonly documents = new DocumentStore();
 	private startPromise: Promise<void> | undefined;
+	private initialized = false;
 	private unavailableReason: string | undefined;
 	private stderrTail = "";
 	private readonly server: LspServerConfig;
@@ -257,10 +258,22 @@ class LspClient {
 	}
 
 	async ensureStarted(signal?: AbortSignal): Promise<void> {
-		if (this.connection && !this.unavailableReason) return;
+		if (this.initialized && this.connection && !this.unavailableReason) return;
 		if (this.unavailableReason) throw new Error(this.unavailableReason);
 		this.startPromise ??= this.start(signal);
 		await this.startPromise;
+	}
+
+	private cleanupFailedStart(): void {
+		const connection = this.connection;
+		const child = this.process;
+		this.initialized = false;
+		this.connection = undefined;
+		this.process = undefined;
+		this.capabilities = undefined;
+		this.startPromise = undefined;
+		connection?.dispose();
+		if (child) terminateChild(child);
 	}
 
 	private async start(signal?: AbortSignal): Promise<void> {
@@ -269,46 +282,54 @@ class LspClient {
 			throw new Error(this.unavailableReason);
 		}
 
-		const child = spawn(this.command.bin, this.command.args, {
-			cwd: this.command.cwd,
-			env: this.command.env ? { ...process.env, ...this.command.env } : process.env,
-			shell: false,
-			stdio: ["pipe", "pipe", "pipe"],
-		});
-
-		this.process = child;
-		child.stderr.on("data", (chunk: Buffer) => {
-			this.stderrTail = `${this.stderrTail}${chunk.toString()}`.slice(-4000);
-		});
-		child.on("exit", (code, sig) => {
-			this.unavailableReason = `${this.server.id}: LSP exited (${code ?? sig ?? "unknown"})${this.stderrTail ? `: ${this.stderrTail.trim()}` : ""}`;
-			this.connection?.dispose();
-			this.connection = undefined;
-		});
-
-		const connection = createMessageConnection(
-			new StreamMessageReader(child.stdout),
-			new StreamMessageWriter(child.stdin),
-		);
-		this.connection = connection;
-		this.registerHandlers(connection);
-		connection.listen();
-
-		const initializeResult = (await withTimeout(
-			connection.sendRequest(InitializeRequest.method, this.initializeParams()),
-			this.server.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS,
-			`${this.server.id} initialize`,
-		)) as InitializeResult;
-		this.capabilities = initializeResult.capabilities;
-
-		await connection.sendNotification(InitializedNotification.method, {});
-		if (this.server.settings !== undefined) {
-			await connection.sendNotification(DidChangeConfigurationNotification.method, {
-				settings: this.server.settings,
+		try {
+			const child = spawn(this.command.bin, this.command.args, {
+				cwd: this.command.cwd,
+				env: this.command.env ? { ...process.env, ...this.command.env } : process.env,
+				shell: false,
+				stdio: ["pipe", "pipe", "pipe"],
 			});
-		}
 
-		if (signal?.aborted) throw new Error("aborted");
+			this.process = child;
+			child.stderr.on("data", (chunk: Buffer) => {
+				this.stderrTail = `${this.stderrTail}${chunk.toString()}`.slice(-4000);
+			});
+			child.on("exit", (code, sig) => {
+				this.initialized = false;
+				this.capabilities = undefined;
+				this.unavailableReason = `${this.server.id}: LSP exited (${code ?? sig ?? "unknown"})${this.stderrTail ? `: ${this.stderrTail.trim()}` : ""}`;
+				this.connection?.dispose();
+				this.connection = undefined;
+			});
+
+			const connection = createMessageConnection(
+				new StreamMessageReader(child.stdout),
+				new StreamMessageWriter(child.stdin),
+			);
+			this.connection = connection;
+			this.registerHandlers(connection);
+			connection.listen();
+
+			const initializeResult = (await withTimeout(
+				connection.sendRequest(InitializeRequest.method, this.initializeParams()),
+				this.server.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS,
+				`${this.server.id} initialize`,
+			)) as InitializeResult;
+			this.capabilities = initializeResult.capabilities;
+
+			await connection.sendNotification(InitializedNotification.method, {});
+			if (this.server.settings !== undefined) {
+				await connection.sendNotification(DidChangeConfigurationNotification.method, {
+					settings: this.server.settings,
+				});
+			}
+
+			if (signal?.aborted) throw new Error("aborted");
+			this.initialized = true;
+		} catch (error) {
+			this.cleanupFailedStart();
+			throw error;
+		}
 	}
 
 	private initializeParams() {
@@ -374,7 +395,7 @@ class LspClient {
 
 	async openOrChange(file: string, languageId: string, text: string, signal?: AbortSignal): Promise<OpenDocument> {
 		await this.ensureStarted(signal);
-		if (!this.connection) throw new Error(`${this.server.id}: LSP connection unavailable`);
+		if (!this.initialized || !this.connection) throw new Error(`${this.server.id}: LSP connection unavailable`);
 
 		const existing = this.documents.get(file);
 		if (!existing) {
@@ -399,7 +420,7 @@ class LspClient {
 	}
 
 	async didSave(file: string): Promise<void> {
-		if (!this.connection || !supportsSave(this.capabilities)) return;
+		if (!this.initialized || !this.connection || !supportsSave(this.capabilities)) return;
 		const doc = this.documents.get(file);
 		if (!doc) return;
 		await this.connection.sendNotification(DidSaveTextDocumentNotification.method, {
@@ -459,8 +480,11 @@ class LspClient {
 	async shutdown(): Promise<void> {
 		const connection = this.connection;
 		const child = this.process;
+		this.initialized = false;
 		this.connection = undefined;
 		this.process = undefined;
+		this.capabilities = undefined;
+		this.startPromise = undefined;
 
 		if (child) {
 			await bestEffortWriteJsonRpc(child, { jsonrpc: "2.0", id: "lsp-shutdown", method: "shutdown" });
@@ -535,6 +559,7 @@ class LspManager {
 			this.backoff.delete(key);
 			return client;
 		} catch (error) {
+			if (this.clients.get(key) === client) this.clients.delete(key);
 			const previous = this.backoff.get(key);
 			const attempts = (previous?.attempts ?? 0) + 1;
 			const delayMs = Math.min(60_000, 1_000 * 2 ** Math.min(attempts, 6));

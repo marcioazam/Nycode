@@ -505,29 +505,82 @@ export class RpcClient {
 		});
 	}
 
+	/**
+	 * Collect events until agent becomes idle.
+	 */
 	collectEvents(timeout = 60000): Promise<RpcClientEvent[]> {
-		return new Promise((resolve, reject) => {
-			const events: RpcClientEvent[] = [];
-			const timer = setTimeout(() => {
+		return this.startEventCollection(timeout).promise;
+	}
+
+	/**
+	 * Send prompt and wait for completion, returning all events.
+	 * When the prompt disposition is "handled", resolves with events collected so far without waiting for agent_settled.
+	 */
+	async promptAndWait(message: string, images?: ImageContent[], timeout = 60000): Promise<RpcClientEvent[]> {
+		const collector = this.startEventCollection(timeout);
+		// Prevent unhandled rejection if the collector times out while prompt() is awaiting its response.
+		collector.promise.catch(() => {});
+		try {
+			const disposition = await this.prompt(message, images);
+			if (disposition === "handled") {
+				collector.finish();
+			}
+		} catch (error) {
+			collector.cancel();
+			throw error;
+		}
+		return collector.promise;
+	}
+
+	private startEventCollection(timeout: number): {
+		promise: Promise<RpcClientEvent[]>;
+		finish: () => void;
+		cancel: () => void;
+	} {
+		const events: RpcClientEvent[] = [];
+		let settled = false;
+		let timer: ReturnType<typeof setTimeout>;
+		let unsubscribe: () => void = () => {};
+		let resolvePromise!: (events: RpcClientEvent[]) => void;
+
+		const cleanup = () => {
+			clearTimeout(timer);
+			unsubscribe();
+		};
+
+		const promise = new Promise<RpcClientEvent[]>((resolve, reject) => {
+			resolvePromise = resolve;
+			timer = setTimeout(() => {
+				if (settled) return;
+				settled = true;
 				unsubscribe();
 				reject(new Error(`Timeout collecting events. Stderr: ${this.stderr}`));
 			}, timeout);
 
-			const unsubscribe = this.onEvent((event) => {
+			unsubscribe = this.onEvent((event) => {
 				events.push(event);
-				if (event.type === "agent_settled") {
-					clearTimeout(timer);
-					unsubscribe();
+				if (event.type === "agent_settled" && !settled) {
+					settled = true;
+					cleanup();
 					resolve(events);
 				}
 			});
 		});
-	}
 
-	async promptAndWait(message: string, images?: ImageContent[], timeout = 60000): Promise<RpcClientEvent[]> {
-		const eventsPromise = this.collectEvents(timeout);
-		await this.prompt(message, images);
-		return eventsPromise;
+		return {
+			promise,
+			finish: () => {
+				if (settled) return;
+				settled = true;
+				cleanup();
+				resolvePromise(events);
+			},
+			cancel: () => {
+				if (settled) return;
+				settled = true;
+				cleanup();
+			},
+		};
 	}
 
 	// =========================================================================

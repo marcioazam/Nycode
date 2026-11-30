@@ -107,7 +107,7 @@ export function evaluateNativeGuard(call: GuardCall): NativeGuardEvaluation {
 	if (mode !== undefined) {
 		const result = decideMode({
 			mode,
-			tool: call.tool,
+			tool: call.tool === "PowerShell" ? "Bash" : call.tool,
 			input: call.input,
 			cwd: abspath(cwd),
 			project: abspath(project),

@@ -15,6 +15,7 @@ import { SUBAGENT_CHANNEL } from "../../_shared/events/subagent-events.ts";
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";
 import { isProjectApproved } from "../../_shared/project/project-approval.ts";
 import { cliSettings } from "../../_shared/settings/cli-settings.ts";
+import { errorMessage } from "../../_shared/util/values.ts";
 import { capForContext } from "../../_shared/web/output-guard.ts";
 import { enabled as prefixCache1hEnabled } from "../../prefix-cache-1h/index.ts";
 import { announceExternalFinish, announceExternalStart } from "../../todo/external.ts";
@@ -518,35 +519,51 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 		getGroupKey,
 		resolvePrefixStaggerMs(),
 		async (t, index, { onFirstResponse }) => {
-			const result = await runSingleAgent({
-				defaultCwd,
-				agents,
-				agentName: t.agent,
-				task: t.task,
-				cwd: t.cwd,
-				signal,
-				onFirstResponse,
-				onPhase: mode.onPhase,
-				// Same context single and chain mode pass: without these, an agent's skills
-				// preload and its model tier alias silently do nothing in parallel mode only.
-				skillRoots: mode.skillRoots,
-				availableModels: mode.availableModels,
-				projectApproved: mode.projectApproved,
-				request: t,
-				onUsage: mode.onUsage,
-				isolation: t.isolation,
-				maxTurns: t.maxTurns,
-				// Per-task update callback
-				onUpdate: (partial) => {
-					const live = partial.details?.results[0];
-					if (live) {
-						// The streamed result already carries the running sentinel (exitCode -1, run.ts emitUpdate).
-						allResults[index] = live;
-						emitParallelUpdate();
-					}
-				},
-				makeDetails: makeDetails("parallel"),
-			});
+			let result: SingleResult;
+			try {
+				result = await runSingleAgent({
+					defaultCwd,
+					agents,
+					agentName: t.agent,
+					task: t.task,
+					cwd: t.cwd,
+					signal,
+					onFirstResponse,
+					onPhase: mode.onPhase,
+					// Same context single and chain mode pass: without these, an agent's skills
+					// preload and its model tier alias silently do nothing in parallel mode only.
+					skillRoots: mode.skillRoots,
+					availableModels: mode.availableModels,
+					projectApproved: mode.projectApproved,
+					request: t,
+					onUsage: mode.onUsage,
+					isolation: t.isolation,
+					maxTurns: t.maxTurns,
+					// Per-task update callback
+					onUpdate: (partial) => {
+						const live = partial.details?.results[0];
+						if (live) {
+							// The streamed result already carries the running sentinel (exitCode -1, run.ts emitUpdate).
+							allResults[index] = live;
+							emitParallelUpdate();
+						}
+					},
+					makeDetails: makeDetails("parallel"),
+				});
+			} catch (error) {
+				if (signal?.aborted) throw error;
+				const message = errorMessage(error);
+				result = {
+					agent: t.agent,
+					agentSource: agents.find((a) => a.name === t.agent)?.source ?? "unknown",
+					task: t.task,
+					exitCode: 1,
+					messages: [],
+					stderr: message,
+					errorMessage: message,
+					usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, contextTokens: 0, turns: 0 },
+				};
+			}
 			allResults[index] = result;
 			emitParallelUpdate();
 			return result;
@@ -557,9 +574,11 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 	const successCount = results.filter((r) => r.exitCode === 0).length;
 	const summaries = results.map((r) => {
 		const raw = getFinalOutput(r.messages);
-		const output = raw ? sanitizeSubagentOutput(raw, { agent: r.agent, wrapXml: false }).text : "(no output)";
+		const output = raw ? sanitizeSubagentOutput(raw, { agent: r.agent, wrapXml: false }).text : "";
 		const status = r.exitCode === 0 ? "completed" : "failed";
-		return `[${r.agent}] ${status}: ${output}`;
+		const errFallback = r.exitCode !== 0 ? r.errorMessage || r.stderr : "";
+		const detail = output || (errFallback ? sanitizeSubagentText(errFallback).text : "") || "(no output)";
+		return `[${r.agent}] ${status}: ${detail}`;
 	});
 	return {
 		content: [

@@ -39,6 +39,7 @@ import {
 	compositeTuiLine,
 	dispatchMouseEvent,
 	type OverlayHandle,
+	type OverlayOptions,
 	retargetMouseEvent,
 	TuiBase,
 	type TuiMouseButton,
@@ -336,6 +337,13 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 
 	override render(width: number): readonly string[] {
 		return this.layoutRoot?.render(width) ?? super.render(width);
+	}
+
+	override showOverlay(component: Component, options?: OverlayOptions): OverlayHandle {
+		// Fullscreen layouts are fixed to terminal height; clamp unclamped overlays so compositing never shifts base rows.
+		const fullscreenOptions: OverlayOptions =
+			options?.maxHeight !== undefined ? options : { ...options, maxHeight: "100%" };
+		return super.showOverlay(component, fullscreenOptions);
 	}
 
 	protected override getMountedRoots(): readonly Component[] {
@@ -974,6 +982,12 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 				this.clearComponentMouseGesture();
 			}
 			if (render) this.requestRender();
+			return;
+		}
+
+		if (this.scrollbarDrag) {
+			this.handleScrollbarMouseEvent(raw);
+			if (!this.scrollbarDrag) this.updateScrollbarHover(raw.x, raw.y);
 			return;
 		}
 
@@ -1741,7 +1755,7 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 		screen = this.applySearchHighlights(screen, nextLayout);
 		screen = this.compositeScrollToEndIndicator(screen, nextLayout, width);
 		screen = this.compositeOverlays(screen, width, height);
-		if (screen.length > height) screen = screen.slice(screen.length - height);
+		if (screen.length > height) screen = screen.slice(0, height);
 		screen = this.applySelection(screen, nextLayout);
 		screen = this.compositeFlashes(screen, width, height);
 

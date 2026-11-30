@@ -45,4 +45,25 @@ describe("buildInitialMessage", () => {
 		expect(result.initialMessage).toBe("stdin\nfile\nExplain it");
 		expect(parsed.messages).toEqual(["Second message"]);
 	});
+
+	test("inserts a newline separator when stdin or file text lacks a trailing newline", () => {
+		const fromStdin = buildInitialMessage({
+			parsed: createArgs(["summarize this"]),
+			stdinContent: "data",
+		});
+		expect(fromStdin.initialMessage).toBe("data\nsummarize this");
+
+		const fromAll = buildInitialMessage({
+			parsed: createArgs(["explain"]),
+			stdinContent: "stdin",
+			fileText: "file",
+		});
+		expect(fromAll.initialMessage).toBe("stdin\nfile\nexplain");
+
+		const withEmptyStdin = buildInitialMessage({
+			parsed: createArgs(["summarize this"]),
+			stdinContent: "",
+		});
+		expect(withEmptyStdin.initialMessage).toBe("summarize this");
+	});
 });

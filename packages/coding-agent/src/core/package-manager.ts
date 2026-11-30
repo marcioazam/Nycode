@@ -387,15 +387,32 @@ function splitPatterns(entries: string[]): { plain: string[]; patterns: string[]
 	return { plain, patterns };
 }
 
+const MAX_DISCOVERY_DEPTH = 64;
+
+function getCanonicalDirKey(dir: string): string {
+	try {
+		return realpathSync(dir);
+	} catch {
+		return resolve(dir);
+	}
+}
+
 function collectFiles(
 	dir: string,
 	filePattern: RegExp,
 	skipNodeModules = true,
 	ignoreMatcher?: IgnoreMatcher,
 	rootDir?: string,
+	visitedDirs?: Set<string>,
+	depth = 0,
 ): string[] {
 	const files: string[] = [];
-	if (!existsSync(dir)) return files;
+	if (!existsSync(dir) || depth > MAX_DISCOVERY_DEPTH) return files;
+
+	const visited = visitedDirs ?? new Set<string>();
+	const canonicalDir = getCanonicalDirKey(dir);
+	if (visited.has(canonicalDir)) return files;
+	visited.add(canonicalDir);
 
 	const root = rootDir ?? dir;
 	const ig = ignoreMatcher ?? ignore();
@@ -426,7 +443,7 @@ function collectFiles(
 			if (ig.ignores(ignorePath)) continue;
 
 			if (isDir) {
-				files.push(...collectFiles(fullPath, filePattern, skipNodeModules, ig, root));
+				files.push(...collectFiles(fullPath, filePattern, skipNodeModules, ig, root, visited, depth + 1));
 			} else if (isFile && filePattern.test(entry.name)) {
 				files.push(fullPath);
 			}
@@ -445,9 +462,16 @@ function collectSkillEntries(
 	mode: SkillDiscoveryMode,
 	ignoreMatcher?: IgnoreMatcher,
 	rootDir?: string,
+	visitedDirs?: Set<string>,
+	depth = 0,
 ): string[] {
 	const entries: string[] = [];
-	if (!existsSync(dir)) return entries;
+	if (!existsSync(dir) || depth > MAX_DISCOVERY_DEPTH) return entries;
+
+	const visited = visitedDirs ?? new Set<string>();
+	const canonicalDir = getCanonicalDirKey(dir);
+	if (visited.has(canonicalDir)) return entries;
+	visited.add(canonicalDir);
 
 	const root = rootDir ?? dir;
 	const ig = ignoreMatcher ?? ignore();
@@ -510,7 +534,7 @@ function collectSkillEntries(
 			if (!isDir) continue;
 			if (ig.ignores(`${relPath}/`)) continue;
 
-			entries.push(...collectSkillEntries(fullPath, mode, ig, root));
+			entries.push(...collectSkillEntries(fullPath, mode, ig, root, visited, depth + 1));
 		}
 	} catch {
 		// Ignore errors

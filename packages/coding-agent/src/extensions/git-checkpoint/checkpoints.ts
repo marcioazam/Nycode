@@ -70,8 +70,10 @@ export const CHECKPOINT_RETENTION_DAYS = 30;
 /** The message of a commit that records a file's content before its first edit. */
 export const BASELINE_MESSAGE = "baseline";
 
-/** Marks a commit header in ADDED_FILES_LOG output, which no file name can contain. */
-const COMMIT_MARK = "\x01";
+/** Marks a commit header in ADDED_FILES_LOG output. Repo-relative paths from `--name-only`
+ * never start with `/`, so a leading `/\x01` without a separator newline cannot collide with a filename. */
+const COMMIT_MARK = "/\x01";
+const COMMIT_HEADER = /^\/\x01([0-9a-f]{40,64}) (.*)$/;
 
 /** `git log` arguments listing, oldest first, the files each commit added: with -z the
  * names arrive raw and NUL-terminated rather than C-quoted ("caf\303\251.md"), which no
@@ -93,18 +95,24 @@ export function firstAdditions(
 ): Map<string, { sha: string; baseline: boolean }> {
 	const first = new Map<string, { sha: string; baseline: boolean }>();
 	let commit: { sha: string; baseline: boolean } | undefined;
+	let expectFirstFile = false;
 	for (const raw of log.split("\0")) {
-		// git separates a commit's header from its names with a newline.
-		const token = raw.startsWith("\n") ? raw.slice(1) : raw;
-		if (token.startsWith(COMMIT_MARK)) {
-			const header = token.slice(1);
-			const space = header.indexOf(" ");
-			commit =
-				space === -1
-					? undefined
-					: { sha: header.slice(0, space), baseline: header.slice(space + 1) === BASELINE_MESSAGE };
-		} else if (commit !== undefined && token !== "" && !skip.has(token) && !first.has(token))
+		if (raw === "") continue;
+		// git separates a commit's header from its first filename with a leading newline;
+		// a header itself never starts with one.
+		if (!raw.startsWith("\n")) {
+			const header = COMMIT_HEADER.exec(raw);
+			if (header) {
+				commit = { sha: header[1]!, baseline: header[2] === BASELINE_MESSAGE };
+				expectFirstFile = true;
+				continue;
+			}
+		}
+		const token = expectFirstFile && raw.startsWith("\n") ? raw.slice(1) : raw;
+		expectFirstFile = false;
+		if (commit !== undefined && token !== "" && !skip.has(token) && !first.has(token)) {
 			first.set(token, commit);
+		}
 	}
 	return first;
 }

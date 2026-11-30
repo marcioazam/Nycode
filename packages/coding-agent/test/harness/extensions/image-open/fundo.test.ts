@@ -379,3 +379,54 @@ test("instalarFundo: a ficha fica centrada na moldura da miniatura (larga, quadr
 		}
 	}
 });
+
+test("S02R2-2: fichaDe e instalarFundo sanitizam nome e metadados sem alterar sequência kitty", () => {
+	const { fichaDe, instalarFundo } = __r1;
+	const evilName = "foto\x1b]52;c;QQ==\x07\x1b[2J\x1b[31m_ok\x1b[0m\r\n.png";
+	const ficha = fichaDe(
+		{ args: { path: `/tmp/${evilName}` } },
+		{
+			render: () => [],
+			mimeType: "image/x-\x1b]0;pwn\x07custom",
+			base64Data: "AAAA",
+			dimensions: { widthPx: 10, heightPx: 10 },
+		},
+	);
+	assert.equal(ficha[0], "foto_ok .png");
+	assert.ok(
+		!ficha.join("\n").includes("\x1b") && !ficha.join("\n").includes("\x07") && !ficha.join("\n").includes("\r"),
+	);
+	assert.ok(!ficha.join("\n").includes("52;c;QQ==") && !ficha.join("\n").includes("pwn"));
+
+	const tema = { bg: (_c: string, s: string) => s, fg: (_c: string, s: string) => s };
+	const k = seq("c=16,r=2");
+	class Comp {
+		toolName = "read";
+		args = { path: `/tmp/${evilName}` };
+		outputPad = 0;
+		result: any = {};
+		imageSpacers = [{ render: () => [""] }];
+		imageComponents = [
+			{
+				options: { maxWidthCells: 16 },
+				mimeType: "image/png",
+				base64Data: "AAAA",
+				dimensions: { widthPx: 10, heightPx: 10 },
+				render: () => [k, ""],
+			},
+		];
+		render(_w: number) {
+			return ["cab", "", k, ""];
+		}
+	}
+	instalarFundo(Comp.prototype as any, () => tema);
+	const rawLines = new Comp().render(80);
+	assert.ok(
+		rawLines.some((l) => l.includes(k)),
+		"sequência kitty deve permanecer intacta",
+	);
+	const withoutKitty = rawLines.map(strip).join("\n");
+	assert.ok(!withoutKitty.includes("\x1b") && !withoutKitty.includes("\x07"), JSON.stringify(withoutKitty));
+	assert.ok(!withoutKitty.includes("52;c;QQ=="));
+	assert.ok(withoutKitty.includes("foto_ok .png"));
+});

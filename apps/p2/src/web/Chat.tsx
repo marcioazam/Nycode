@@ -11,7 +11,7 @@ import {
 	useState,
 } from "react";
 import type { ShownImage } from "../runtime/entry-images.ts";
-import { plainReferences, referenceParts } from "../runtime/references.ts";
+import { referenceParts } from "../runtime/references.ts";
 import { ActivityRow } from "./activity/ActivityRow.tsx";
 import { ActivityLayer } from "./activity/ActivitySheet.tsx";
 import {
@@ -129,15 +129,19 @@ function GapRow({ item }: { item: Extract<Item, { type: "gap" }> }) {
 	);
 }
 
+let revealGeneration = 0;
+
 /** Shows an entry, loading older history first when it is not loaded yet (`reveal`), then waiting for its render. */
 export async function revealEntry(
 	entryId: number,
 	reveal: ((entryId: number) => Promise<boolean>) | undefined,
 ): Promise<boolean> {
+	const generation = ++revealGeneration;
 	if (jumpToEntry(entryId)) return true;
-	if (!reveal || !(await reveal(entryId))) return false;
+	if (!reveal || !(await reveal(entryId)) || generation !== revealGeneration) return false;
 	for (let frame = 0; frame < 60; frame++) {
 		await new Promise((resolve) => requestAnimationFrame(resolve));
+		if (generation !== revealGeneration) return false;
 		if (jumpToEntry(entryId)) return true;
 	}
 	return false;
@@ -413,7 +417,7 @@ function Incoming({ item }: { item: Extract<Item, { type: "user" }> }) {
 					{agent?.intent === "failed" ? (
 						<div className="incoming-plain">{item.text}</div>
 					) : (
-						<Markdown text={plainReferences(item.text)} />
+						<Markdown text={formatPlainReferences(item.text, item.attachmentIds)} />
 					)}
 				</Clamped>
 				{item.files.length > 0 && (
@@ -438,7 +442,13 @@ function Clamped({ text, children }: { text: string; children: ReactNode }) {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the text changes.
 	useLayoutEffect(() => {
 		const element = body.current;
-		if (element && !open) setLong(element.scrollHeight > element.clientHeight + 1);
+		if (!element || open) return;
+		const measure = () => setLong(element.scrollHeight > element.clientHeight + 1);
+		measure();
+		if (typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => observer.disconnect();
 	}, [text, open]);
 	return (
 		<>
@@ -454,9 +464,23 @@ function Clamped({ text, children }: { text: string; children: ReactNode }) {
 	);
 }
 
-/** A person's text with each file reference shown as the file's name, where the message placed it. */
-function MessageText({ text }: { text: string }) {
-	return referenceParts(text).map((part) =>
+/** Predicate accepting only a message's real attachment IDs so pasted look-alikes stay plain text. */
+function knownAttachments(attachmentIds: readonly string[] | undefined): (id: string) => boolean {
+	if (!attachmentIds?.length) return () => false;
+	const ids = new Set(attachmentIds);
+	return (id) => ids.has(id);
+}
+
+/** `text` with only real attachment references shown as `[label]`; look-alike links stay literal text. */
+function formatPlainReferences(text: string, attachmentIds: readonly string[] | undefined): string {
+	return referenceParts(text, knownAttachments(attachmentIds))
+		.map((part) => (part.kind === "text" ? part.text : `[${part.label}]`))
+		.join("");
+}
+
+/** A person's text with each real file reference shown as the file's name, where the message placed it. */
+function MessageText({ text, attachmentIds }: { text: string; attachmentIds: readonly string[] | undefined }) {
+	return referenceParts(text, knownAttachments(attachmentIds)).map((part) =>
 		part.kind === "text" ? (
 			part.text
 		) : (
@@ -498,7 +522,7 @@ function UserMessage({ item }: { item: Extract<Item, { type: "user" }> }) {
 							{item.chat && " · chat"}
 						</div>
 					)}
-					<MessageText text={item.text} />
+					<MessageText text={item.text} attachmentIds={item.attachmentIds} />
 					{item.files.length > 0 && (
 						<div className="bubble-files">
 							{item.files.map((file) => (
@@ -525,7 +549,7 @@ function UserMessage({ item }: { item: Extract<Item, { type: "user" }> }) {
 							<PencilIcon />
 						</button>
 					)}
-					{text && <CopyButton text={plainReferences(text)} />}
+					{text && <CopyButton text={formatPlainReferences(text, item.attachmentIds)} />}
 				</div>
 			)}
 		</div>
