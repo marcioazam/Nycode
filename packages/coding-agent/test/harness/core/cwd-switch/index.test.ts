@@ -94,7 +94,8 @@ function fx({ flushed = true } = {}) {
 }
 const utimes = (f: any, sec: any) => utimesSync(f, sec, sec);
 const lines = (f: any) => readFileSync(f, "utf8").split("\n");
-const stray = (dir: any) => readdirSync(dir).filter((n) => !n.endsWith(".jsonl"));
+// A live SessionManager holds `<file>.lock` (session write lock); only other files are leftovers.
+const stray = (dir: any) => readdirSync(dir).filter((n) => !n.endsWith(".jsonl") && !n.endsWith(".jsonl.lock"));
 
 test("marca de presença publicada", () => assert.ok((globalThis as any)[MARK]?.version === 1));
 

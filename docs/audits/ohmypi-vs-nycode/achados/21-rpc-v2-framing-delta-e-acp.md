@@ -1,6 +1,6 @@
 # 21 — RPC v2 (framing, `rpc_chunk`, deltas) e modo servidor ACP (`omp acp`)
 
-- **Classe**: **B** (altera/estende transporte RPC consumido por clientes headless/UI ou adiciona novo modo CLI `acp` sujeito a adaptação de permissões e ponte de arquivo — *já `packages/wire/src/tsp.ts` é Classe C, rejeitado em [rejeitados.md](../rejeitados.md#r16---reescrita-da-tui-para-jsx-reativo-e-protocolo-tsp)*).
+- **Classe**: **B** (altera/estende transporte RPC consumido por clientes headless/UI ou adiciona novo modo CLI `acp` sujeito a adaptação de permissões e ponte de arquivo — *já `packages/wire/src/tsp.ts` é Classe C, rejeitado em [rejeitados.md](../rejeitados.md)*).
 - **Prioridade**: **P3** (melhoria de infraestrutura para clientes programáticos externos e futura integração em IDEs compatíveis com ACP, sem impacto direto nos benchmarks CLI atuais).
 
 ## O que o `omp` faz
