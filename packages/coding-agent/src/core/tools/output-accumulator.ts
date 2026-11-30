@@ -53,6 +53,7 @@ export class OutputAccumulator {
 
 	private tempFilePath: string | undefined;
 	private tempFileStream: WriteStream | undefined;
+	private tempFileError: Error | undefined;
 
 	constructor(options: OutputAccumulatorOptions = {}) {
 		this.maxLines = options.maxLines ?? DEFAULT_MAX_LINES;
@@ -71,7 +72,7 @@ export class OutputAccumulator {
 
 		if (this.tempFileStream || this.shouldUseTempFile()) {
 			this.ensureTempFile();
-			this.tempFileStream?.write(data);
+			this.writeToTempFile(data);
 		} else if (data.length > 0) {
 			this.rawChunks.push(data);
 		}
@@ -118,29 +119,44 @@ export class OutputAccumulator {
 		return {
 			content: truncation.content,
 			truncation,
-			fullOutputPath: this.tempFilePath,
+			fullOutputPath: this.tempFileError ? undefined : this.tempFilePath,
 		};
 	}
 
 	async closeTempFile(): Promise<void> {
-		if (!this.tempFileStream) {
+		const stream = this.tempFileStream;
+		if (!stream) {
+			return;
+		}
+		this.tempFileStream = undefined;
+
+		if (this.tempFileError || stream.destroyed || stream.writableEnded) {
 			return;
 		}
 
-		const stream = this.tempFileStream;
-		this.tempFileStream = undefined;
-
-		await new Promise<void>((resolve, reject) => {
-			const onError = (error: Error) => {
+		await new Promise<void>((resolve) => {
+			let settled = false;
+			const settle = () => {
+				if (settled) return;
+				settled = true;
+				stream.off("error", onError);
 				stream.off("finish", onFinish);
-				reject(error);
+				stream.off("close", onClose);
+				resolve();
+			};
+			const onError = (error: Error) => {
+				this.handleTempFileError(stream, error);
+				settle();
 			};
 			const onFinish = () => {
-				stream.off("error", onError);
-				resolve();
+				settle();
+			};
+			const onClose = () => {
+				settle();
 			};
 			stream.once("error", onError);
 			stream.once("finish", onFinish);
+			stream.once("close", onClose);
 			stream.end();
 		});
 	}
@@ -152,6 +168,22 @@ export class OutputAccumulator {
 	 */
 	async readFullOutput(maxBytes: number): Promise<FullOutput> {
 		if (!this.tempFilePath) {
+			if (this.tempFileError) {
+				const tailBuffer = Buffer.from(this.tailText, "utf-8");
+				if (tailBuffer.length <= maxBytes) {
+					return {
+						content: this.tailText,
+						truncated: tailBuffer.length < this.totalDecodedBytes,
+					};
+				}
+				const tail = tailBuffer.subarray(tailBuffer.length - maxBytes);
+				let tailStart = 0;
+				while (tailStart < tail.length && (tail[tailStart] & 0xc0) === 0x80) tailStart++;
+				return {
+					content: new TextDecoder().decode(tail.subarray(tailStart)),
+					truncated: true,
+				};
+			}
 			return { content: new TextDecoder().decode(Buffer.concat(this.rawChunks)), truncated: false };
 		}
 		const file = await open(this.tempFilePath, "r");
@@ -247,15 +279,54 @@ export class OutputAccumulator {
 	}
 
 	private ensureTempFile(): void {
-		if (this.tempFilePath) {
+		if (this.tempFilePath || this.tempFileError) {
 			return;
 		}
-		const { path, stream } = createOutputFileStream(this.tempFilePrefix, ".log");
+		let path: string;
+		let stream: WriteStream;
+		try {
+			({ path, stream } = createOutputFileStream(this.tempFilePrefix, ".log"));
+		} catch (error) {
+			this.tempFileError = error instanceof Error ? error : new Error(String(error));
+			this.rawChunks = [];
+			return;
+		}
 		this.tempFilePath = path;
 		this.tempFileStream = stream;
+		stream.on("error", (error) => {
+			this.handleTempFileError(stream, error);
+		});
 		for (const chunk of this.rawChunks) {
-			this.tempFileStream.write(chunk);
+			if (!this.tempFileStream) {
+				break;
+			}
+			this.writeToTempFile(chunk);
 		}
 		this.rawChunks = [];
+	}
+
+	private handleTempFileError(stream: WriteStream, error: Error): void {
+		if (!this.tempFileError) {
+			this.tempFileError = error;
+		}
+		if (this.tempFileStream === stream) {
+			this.tempFileStream = undefined;
+		}
+		this.tempFilePath = undefined;
+		if (!stream.destroyed) {
+			stream.destroy();
+		}
+	}
+
+	private writeToTempFile(data: Buffer): void {
+		const stream = this.tempFileStream;
+		if (!stream || this.tempFileError) {
+			return;
+		}
+		try {
+			stream.write(data);
+		} catch (error) {
+			this.handleTempFileError(stream, error instanceof Error ? error : new Error(String(error)));
+		}
 	}
 }

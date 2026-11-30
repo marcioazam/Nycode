@@ -170,22 +170,26 @@ export function wordWrapLine(line: string, maxWidth: number, preSegmented?: Intl
 			wrapOppIndex = -1;
 		}
 
-		if (gWidth > maxWidth) {
+		if (gWidth > maxWidth && preSegmented !== undefined) {
 			// Single atomic segment wider than maxWidth (e.g. paste marker
-			// in a narrow terminal). Re-wrap it at grapheme granularity.
-
-			// The segment remains logically atomic for cursor
-			// movement / editing — the split is purely visual for word-wrap layout.
-			const subChunks = wordWrapLine(grapheme, maxWidth);
-			for (let j = 0; j < subChunks.length - 1; j++) {
-				const sc = subChunks[j]!;
-				chunks.push({ text: sc.text, startIndex: charIndex + sc.startIndex, endIndex: charIndex + sc.endIndex });
+			// in a narrow terminal). Re-wrap multi-grapheme segments at grapheme
+			// granularity; omitting preSegmented ensures the recursive call cannot
+			// recurse again, and a lone oversized grapheme stays as its own chunk.
+			const subSegments = [...graphemeSegmenter.segment(grapheme)];
+			if (subSegments.length > 1) {
+				// The segment remains logically atomic for cursor
+				// movement / editing — the split is purely visual for word-wrap layout.
+				const subChunks = wordWrapLine(grapheme, maxWidth);
+				for (let j = 0; j < subChunks.length - 1; j++) {
+					const sc = subChunks[j]!;
+					chunks.push({ text: sc.text, startIndex: charIndex + sc.startIndex, endIndex: charIndex + sc.endIndex });
+				}
+				const last = subChunks[subChunks.length - 1]!;
+				chunkStart = charIndex + last.startIndex;
+				currentWidth = visibleWidth(last.text);
+				wrapOppIndex = -1;
+				continue;
 			}
-			const last = subChunks[subChunks.length - 1]!;
-			chunkStart = charIndex + last.startIndex;
-			currentWidth = visibleWidth(last.text);
-			wrapOppIndex = -1;
-			continue;
 		}
 
 		// Advance.
@@ -1105,12 +1109,13 @@ export class Editor implements Component, Focusable {
 	}
 
 	private expandPasteMarkers(text: string): string {
-		let result = text;
-		for (const [pasteId, pasteContent] of this.pastes) {
-			const markerRegex = new RegExp(`\\[paste #${pasteId}( (\\+\\d+ lines|\\d+ chars))?\\]`, "g");
-			result = result.replace(markerRegex, () => pasteContent);
+		if (this.pastes.size === 0 || !text.includes("[paste #")) {
+			return text;
 		}
-		return result;
+		return text.replace(PASTE_MARKER_REGEX, (fullMatch, idGroup) => {
+			const pasteContent = this.pastes.get(Number(idGroup));
+			return pasteContent ?? fullMatch;
+		});
 	}
 
 	/**
@@ -1369,23 +1374,33 @@ export class Editor implements Component, Focusable {
 
 		// Some terminals (e.g. tmux popups with extended-keys-format=csi-u) re-encode
 		// control bytes inside bracketed paste as CSI-u Ctrl+<letter> sequences
-		// (ESC [ <codepoint> ; 5 u). Decode those back to their literal byte so the
-		// per-char filter below preserves newlines instead of stripping ESC and
-		// leaking the printable tail (e.g. "[106;5u") into the editor.
-		const decodedText = pastedText.replace(/\x1b\[(\d+);5u/g, (match, code) => {
-			const cp = Number(code);
-			if (cp >= 97 && cp <= 122) return String.fromCharCode(cp - 96);
-			if (cp >= 65 && cp <= 90) return String.fromCharCode(cp - 64);
-			return match;
-		});
+		// (ESC [ <codepoint> ; 5 u). Decode those back to their literal byte only when
+		// the terminal may emit CSI-u (Kitty protocol active or tmux) so the per-char
+		// filter below preserves newlines instead of stripping ESC and leaking "[106;5u".
+		const mayReencodePasteAsCsiU =
+			this.tui.terminal.kittyProtocolActive ||
+			Boolean(process.env.TMUX) ||
+			Boolean(process.env.TERM?.startsWith("tmux"));
+		const decodedText = mayReencodePasteAsCsiU
+			? pastedText.replace(/\x1b\[(\d+);5u/g, (match, code) => {
+					const cp = Number(code);
+					if (cp >= 97 && cp <= 122) return String.fromCharCode(cp - 96);
+					if (cp >= 65 && cp <= 90) return String.fromCharCode(cp - 64);
+					return match;
+				})
+			: pastedText;
 
 		// Clean the pasted text: normalize line endings, expand tabs
 		const cleanText = this.normalizeText(decodedText);
 
-		// Filter out non-printable characters except newlines
+		// Filter out non-printable characters (C0 except \n, DEL, and C1)
 		let filteredText = cleanText
 			.split("")
-			.filter((char) => char === "\n" || char.charCodeAt(0) >= 32)
+			.filter((char) => {
+				if (char === "\n") return true;
+				const code = char.charCodeAt(0);
+				return code >= 32 && (code < 0x7f || code > 0x9f);
+			})
 			.join("");
 
 		// If pasting a file path (starts with /, ~, or .) and the character before
@@ -1488,47 +1503,69 @@ export class Editor implements Component, Focusable {
 			this.pushUndoSnapshot();
 
 			// Delete grapheme before cursor (handles emojis, combining characters, etc.)
-			let line = this.state.lines[this.state.cursorLine] || "";
+			const line = this.state.lines[this.state.cursorLine] || "";
 			const beforeCursor = line.slice(0, this.state.cursorCol);
 
 			// Find the last grapheme in the text before cursor
 			const graphemes = [...this.segment(beforeCursor, "grapheme")];
 			const lastGrapheme = graphemes[graphemes.length - 1];
 			const graphemeLength = lastGrapheme ? lastGrapheme.segment.length : 1;
-			const isPastedSegmented = PASTE_MARKER_SINGLE.exec(lastGrapheme.segment);
+			const isPastedSegmented = lastGrapheme ? PASTE_MARKER_SINGLE.exec(lastGrapheme.segment) : null;
+
+			const before = line.slice(0, this.state.cursorCol - graphemeLength);
+			const after = line.slice(this.state.cursorCol);
+			this.state.lines[this.state.cursorLine] = before + after;
+			let nextCursorCol = this.state.cursorCol - graphemeLength;
 
 			if (isPastedSegmented) {
 				// This contains the id part e.g 4 from [paste #4 +123 lines]
 				const targetId = Number(isPastedSegmented[1]);
-				this.pastes.delete(targetId);
-				this.pasteCounter--;
-
-				// Shift registry entries down in ascending id order, independent
-				// of marker order in the text ([paste #3] becomes [paste #2] when
-				// [paste #1] is removed).
-				const higherIds = [...this.pastes.keys()].filter((id) => id > targetId).sort((a, b) => a - b);
-				for (const id of higherIds) {
-					this.pastes.set(id - 1, this.pastes.get(id)!);
-					this.pastes.delete(id);
+				let hasOtherOccurrence = false;
+				for (const candidateLine of this.state.lines) {
+					if (!candidateLine.includes("[paste #")) continue;
+					for (const match of candidateLine.matchAll(PASTE_MARKER_REGEX)) {
+						if (Number(match[1]) === targetId) {
+							hasOtherOccurrence = true;
+							break;
+						}
+					}
+					if (hasOtherOccurrence) break;
 				}
 
-				// Renumber markers with ids greater than the removed one.
-				this.state.lines = this.state.lines.map((line) =>
-					line.replace(PASTE_MARKER_REGEX, (fullMatch, idGroup, suffixGroup) => {
-						const x = Number(idGroup);
-						if (x <= targetId) return fullMatch;
-						return `[paste #${x - 1}${suffixGroup ?? ""}]`;
-					}),
-				);
+				if (!hasOtherOccurrence && this.pastes.has(targetId)) {
+					this.pastes.delete(targetId);
+					this.pasteCounter--;
+
+					// Shift registry entries down in ascending id order, independent
+					// of marker order in the text ([paste #3] becomes [paste #2] when
+					// [paste #1] is removed).
+					const higherIds = [...this.pastes.keys()].filter((id) => id > targetId).sort((a, b) => a - b);
+					const higherIdSet = new Set(higherIds);
+					for (const id of higherIds) {
+						this.pastes.set(id - 1, this.pastes.get(id)!);
+						this.pastes.delete(id);
+					}
+
+					// Renumber only markers whose id actually shifted in the registry,
+					// leaving typed/pasted lookalikes (e.g. [paste #99 ...]) untouched.
+					if (higherIdSet.size > 0) {
+						const renumberLine = (text: string): string =>
+							text.replace(PASTE_MARKER_REGEX, (fullMatch, idGroup, suffixGroup) => {
+								const x = Number(idGroup);
+								if (!higherIdSet.has(x)) return fullMatch;
+								return `[paste #${x - 1}${suffixGroup ?? ""}]`;
+							});
+						const renumberedBefore = renumberLine(before);
+						const renumberedAfter = renumberLine(after);
+						this.state.lines = this.state.lines.map((candidateLine, idx) =>
+							idx === this.state.cursorLine ? renumberedBefore + renumberedAfter : renumberLine(candidateLine),
+						);
+						nextCursorCol = renumberedBefore.length;
+					}
+				}
 			}
 
-			line = this.state.lines[this.state.cursorLine] || "";
-
-			const before = line.slice(0, this.state.cursorCol - graphemeLength);
-			const after = line.slice(this.state.cursorCol);
-
-			this.state.lines[this.state.cursorLine] = before + after;
-			this.setCursorCol(this.state.cursorCol - graphemeLength);
+			this.setCursorCol(nextCursorCol);
 		} else if (this.state.cursorLine > 0) {
 			this.pushUndoSnapshot();
 
@@ -2435,19 +2472,27 @@ export class Editor implements Component, Focusable {
 	): Promise<void> {
 		const previousTask = this.autocompleteRequestTask;
 		this.autocompleteRequestTask = (async () => {
-			await previousTask;
-			if (startToken !== this.autocompleteStartToken || !this.autocompleteProvider) {
-				return;
+			// The chain is serialized through this stored promise: a rejection escaping it would both
+			// surface as unhandled (the caller voids startAutocompleteRequest) and rethrow at every
+			// later `await previousTask`, killing autocomplete for the rest of the editor's life. A
+			// failing provider means no suggestions for this request, never a dead chain.
+			try {
+				await previousTask;
+				if (startToken !== this.autocompleteStartToken || !this.autocompleteProvider) {
+					return;
+				}
+
+				const controller = new AbortController();
+				this.autocompleteAbort = controller;
+				const requestId = ++this.autocompleteRequestId;
+				const snapshotText = this.getText();
+				const snapshotLine = this.state.cursorLine;
+				const snapshotCol = this.state.cursorCol;
+
+				await this.runAutocompleteRequest(requestId, controller, snapshotText, snapshotLine, snapshotCol, options);
+			} catch {
+				// A rejected provider call ends this request as no-suggestions; the chain survives.
 			}
-
-			const controller = new AbortController();
-			this.autocompleteAbort = controller;
-			const requestId = ++this.autocompleteRequestId;
-			const snapshotText = this.getText();
-			const snapshotLine = this.state.cursorLine;
-			const snapshotCol = this.state.cursorCol;
-
-			await this.runAutocompleteRequest(requestId, controller, snapshotText, snapshotLine, snapshotCol, options);
 		})();
 		await this.autocompleteRequestTask;
 	}

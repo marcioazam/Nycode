@@ -11,6 +11,7 @@ import {
 	type QuestionAnswer,
 	type QuestionDetails,
 	type QuestionSpec,
+	readSelectedIndices,
 	shortHeader,
 } from "./types.ts";
 
@@ -126,6 +127,9 @@ export async function askOne(
 			...(result.note ? { note: result.note } : {}),
 		});
 
+	const selectedIndices = multiSelect ? readSelectedIndices(result) : undefined;
+	const selected = selectedIndices !== undefined ? { selectedIndices: [...selectedIndices] } : {};
+
 	if (result.timedOut) {
 		// Claude: "tells Claude you may be away from your keyboard, so Claude proceeds
 		// on its own judgment and can re-ask later." Not framed as a cancel: `answer` is
@@ -134,11 +138,11 @@ export async function askOne(
 		const already = multiSelect && result.answer ? ` Already selected: ${result.answer}.` : "";
 		return out(
 			`No response after the configured idle timeout; the user may be away from the keyboard.${already} Proceed on your own judgment; you can ask again later if needed.`,
-			{ answer: result.answer, timedOut: true },
+			{ answer: result.answer, timedOut: true, ...selected },
 		);
 	}
 
-	const previewEcho = formatSelectedPreview(params.options, result, multiSelect);
+	const previewEcho = formatSelectedPreview(params.options, result, multiSelect, selectedIndices);
 
 	if (result.wasCustom) {
 		return out(`User wrote: ${result.answer}${previewEcho}`, { answer: result.answer, wasCustom: true });
@@ -148,18 +152,31 @@ export async function askOne(
 	const selectionText = multiSelect
 		? `User selected: ${result.answer || "(none)"}`
 		: `User selected: ${result.index}. ${result.answer}`;
-	return out(selectionText + noteText + previewEcho, { answer: result.answer, wasCustom: false, ...note });
+	return out(selectionText + noteText + previewEcho, {
+		answer: result.answer,
+		wasCustom: false,
+		...note,
+		...selected,
+	});
 }
 
 function formatSelectedPreview(
 	options: readonly DisplayOption[],
 	result: NonNullable<QuestionAnswer>,
 	multiSelect: boolean,
+	selectedIndices?: readonly number[],
 ): string {
 	if (!multiSelect) {
 		if (result.wasCustom || !result.index) return "";
 		const chosen = options[result.index - 1];
 		return chosen?.preview ? `\nselected preview:\n${chosen.preview}` : "";
+	}
+	if (selectedIndices !== undefined) {
+		const chosen = selectedIndices.map((idx) => options[idx]).filter((o): o is DisplayOption => o !== undefined);
+		const previews = chosen
+			.filter((o) => Boolean(o.preview))
+			.map((o) => (chosen.length > 1 ? `[${o.label}]\n${o.preview}` : (o.preview as string)));
+		return previews.length > 0 ? `\nselected preview:\n${previews.join("\n\n")}` : "";
 	}
 	const picked = new Set(result.answer ? result.answer.split(", ") : []);
 	const previews = options

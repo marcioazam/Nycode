@@ -4,6 +4,7 @@ import { appendGuardAuditLog } from "./audit-log.ts";
 import { checkBash } from "./bash/rules.ts";
 import { type Finding, findingMeta, type GuardRuleId } from "./lex/tokens.ts";
 import { currentMode, decideMode, type Mode } from "./modes/decide.ts";
+import { checkPowerShell } from "./powershell.ts";
 import { abspath } from "./py-path.ts";
 import { checkFile } from "./rules/edit.ts";
 import { checkGrep, checkRead, readDenied } from "./rules/read.ts";
@@ -14,7 +15,7 @@ export type GuardVerdict =
 	| { kind: "ask"; reason: string; ruleId: GuardRuleId; ruleIds: readonly GuardRuleId[] }
 	| { kind: "deny"; reason: string; ruleId: GuardRuleId; ruleIds: readonly GuardRuleId[] };
 
-/** A tool call in Claude's vocabulary (`Bash`, `Edit`, `Write`, `MultiEdit`, `Read`, `Grep`, `run`, `WebFetch`, `WebSearch`). */
+/** A tool call in Claude's vocabulary (`Bash`, `PowerShell`, `Edit`, `Write`, `MultiEdit`, `Read`, `Grep`, `run`, `WebFetch`, `WebSearch`). */
 export interface GuardCall {
 	tool: string;
 	input: Record<string, unknown>;
@@ -59,6 +60,7 @@ function inferRuleId(reason: string): GuardRuleId {
 	if (lower.includes("segredo") || lower.includes("grep em área")) return "secret.access";
 	if (
 		lower.includes("rm ") ||
+		lower.includes("remove-item") ||
 		lower.includes("mkfs") ||
 		lower.includes("formatação") ||
 		lower.includes("dispositivo") ||
@@ -111,6 +113,8 @@ export function collectGuardFindings(call: GuardCall): CollectedFindings {
 	let raw: Finding[] | undefined;
 	if (call.tool === "Bash") {
 		raw = checkBash(text(call.input.command), abs);
+	} else if (call.tool === "PowerShell") {
+		raw = checkPowerShell(text(call.input.command), abs);
 	} else if (call.tool === "Edit" || call.tool === "Write" || call.tool === "MultiEdit") {
 		raw = checkFile(text(call.input.file_path), abs, abspath(project));
 	} else if (call.tool === "Read") {
@@ -183,7 +187,7 @@ export function evaluateGuardDecision(call: GuardCall, collected: CollectedFindi
 	if (mode !== undefined) {
 		const result = decideMode({
 			mode,
-			tool: call.tool,
+			tool: call.tool === "PowerShell" ? "Bash" : call.tool,
 			input: call.input,
 			cwd: abspath(cwd),
 			project: abspath(project),

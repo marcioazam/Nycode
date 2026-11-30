@@ -61,4 +61,81 @@ describe("config selector search", () => {
 
 		expect(selectedRow()).toContain("tool-b");
 	});
+
+	it("inserts space into non-empty search query instead of toggling the selected resource", () => {
+		const packageRoot = join(tempDir, "pkg");
+		const resolvedPaths: ResolvedPaths = {
+			extensions: ["tool one.ts", "tool two.ts"].map((name) => ({
+				path: join(packageRoot, "extensions", name),
+				enabled: true,
+				metadata: { source: "npm:pi-tools", scope: "user", origin: "package", baseDir: packageRoot },
+			})),
+			skills: [],
+			prompts: [],
+			themes: [],
+		};
+		const settingsManager = SettingsManager.fromStorage(new InMemorySettingsStorage(), { projectTrusted: true });
+		const selector = new ConfigSelectorComponent(
+			{ global: resolvedPaths, project: resolvedPaths },
+			settingsManager,
+			tempDir,
+			join(tempDir, "agent"),
+			() => {},
+			() => {},
+			() => {},
+		);
+		const list = selector.getResourceList();
+
+		for (const char of "tool two") list.handleInput(char);
+
+		const rendered = stripAnsi(list.render(120).join("\n"));
+		expect(rendered).toContain("tool two.ts");
+		expect(rendered).not.toContain("tool one.ts");
+		expect(rendered).toContain("[x] tool two.ts");
+		expect(settingsManager.getGlobalSettings().extensions).toBeUndefined();
+	});
+
+	it("syncs inherited state into project scope after toggling a user resource in global scope", () => {
+		const packageRoot = join(tempDir, "pkg");
+		const makeResolvedPaths = (): ResolvedPaths => ({
+			extensions: [
+				{
+					path: join(packageRoot, "extensions", "tool-a.ts"),
+					enabled: true,
+					metadata: { source: "npm:pi-tools", scope: "user", origin: "package", baseDir: packageRoot },
+				},
+			],
+			skills: [],
+			prompts: [],
+			themes: [],
+		});
+		const settingsManager = SettingsManager.fromStorage(new InMemorySettingsStorage(), { projectTrusted: true });
+		const selector = new ConfigSelectorComponent(
+			{ global: makeResolvedPaths(), project: makeResolvedPaths() },
+			settingsManager,
+			tempDir,
+			join(tempDir, "agent"),
+			() => {},
+			() => {},
+			() => {},
+		);
+		const list = selector.getResourceList();
+		const row = () =>
+			stripAnsi(list.render(120).join("\n"))
+				.split("\n")
+				.find((line) => line.includes("tool-a.ts"));
+
+		expect(row()).toContain("[x]");
+		// Disable in global scope
+		list.handleInput(" ");
+		expect(row()).toContain("[ ]");
+
+		// Switch to project scope via Tab (tui.input.tab -> onSwitchMode)
+		list.handleInput("\t");
+		expect(row()).toContain("[ ]");
+
+		// Toggling an inherited-disabled item in project scope must cycle to [+] (project load), not [-] (project skip)
+		list.handleInput(" ");
+		expect(row()).toContain("[+]");
+	});
 });

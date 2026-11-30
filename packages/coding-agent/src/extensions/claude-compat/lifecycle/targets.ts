@@ -138,7 +138,7 @@ export function analyze(id: TargetId, text: string, toml: TomlParse = pythonToml
 		return { state: "unsupported", reason: `JSON inválido: ${e instanceof Error ? e.message : e}` };
 	}
 	if (!Array.isArray(doc)) return { state: "unsupported", reason: "o arquivo não é um array JSON" };
-	let collision: string | undefined;
+	let result: Analysis = { state: "free" };
 	for (const el of doc) {
 		if (!isObj(el)) continue;
 		if (id === "zed") {
@@ -146,18 +146,18 @@ export function analyze(id: TargetId, text: string, toml: TomlParse = pythonToml
 			const k = Object.keys(el.bindings).find((x) => x.toLowerCase() === "shift-enter");
 			if (!k) continue;
 			const v = el.bindings[k];
-			if (Array.isArray(v) && v[0] === "terminal::SendText" && v[1] === SEQ) return { state: "present" };
-			collision = JSON.stringify(v);
+			if (Array.isArray(v) && v[0] === "terminal::SendText" && v[1] === SEQ) result = { state: "present" };
+			else result = { state: "collision", existing: JSON.stringify(v) };
 		} else {
 			if (typeof el.key !== "string" || el.key.toLowerCase().replace(/\s/g, "") !== "shift+enter") continue;
 			if (typeof el.command === "string" && el.command.startsWith("-")) continue;
 			if (typeof el.when === "string" && !/terminalFocus/.test(el.when)) continue;
 			if (el.command === "workbench.action.terminal.sendSequence" && isObj(el.args) && el.args.text === SEQ)
-				return { state: "present" };
-			collision = String(el.command ?? "sem comando");
+				result = { state: "present" };
+			else result = { state: "collision", existing: String(el.command ?? "sem comando") };
 		}
 	}
-	return collision === undefined ? { state: "free" } : { state: "collision", existing: collision };
+	return result;
 }
 
 /** Texto TOML + bloco `[[keyboard.bindings]]` no fim (separador por linha em branco). */

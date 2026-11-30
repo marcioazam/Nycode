@@ -27,7 +27,7 @@ import { claudeSettingsChain, readSettingsChain } from "../_shared/settings/sett
 import { atomicWriteFile } from "../_shared/util/atomic-write.ts";
 import { statToken } from "../_shared/util/stat-token.ts";
 import { errorMessage } from "../_shared/util/values.ts";
-import { capForContext } from "../_shared/web/output-guard.ts";
+import { capForContext, sliceBytes } from "../_shared/web/output-guard.ts";
 import { claudeFrontmatter, claudeMemoryDir, type MemoryStorage, memoryStorageSetting } from "./claude-store.ts";
 import { handleMemoryCommand, setAutoMemoryEnabledSetting } from "./commands.ts";
 
@@ -401,6 +401,14 @@ export function capIndexForPrompt(index: string): string {
 		withinLines.pop();
 		dropped++;
 		text = withinLines.join("\n");
+	}
+	if (Buffer.byteLength(text, "utf-8") > INDEX_MAX_BYTES) {
+		const notice =
+			dropped > 0
+				? `\n(truncated; ${dropped} more memories not shown; use the memory tool with action "list")`
+				: '\n(index truncated to byte limit; use the memory tool with action "list")';
+		const budget = Math.max(0, INDEX_MAX_BYTES - Buffer.byteLength(notice, "utf-8"));
+		return `${sliceBytes(text, budget)}${notice}`;
 	}
 	if (dropped <= 0) return loaded;
 	return `${text}\n(${dropped} more memories not shown; use the memory tool with action "list" or "search")`;

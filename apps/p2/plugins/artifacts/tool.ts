@@ -250,8 +250,19 @@ export function createArtifactExtension(backend: ArtifactBackend) {
 				parameters: IdArgs,
 				output: obj({ deleted: str() }),
 				replay: "safe",
-				run: async ({ id }, _api, context) => {
-					await backend.remove(id, context);
+				run: async ({ id }, api, context) => {
+					const replaying = (await api.memo<boolean>("deleting", context)) === true;
+					if (!replaying) {
+						if (!(await backend.list(context)).some((each) => each.id === id))
+							throw new Error(`No artifact "${id}"`);
+						await api.memo("deleting", true, context);
+					}
+					try {
+						await backend.remove(id, context);
+					} catch (error) {
+						// A crash after the server deleted the artifact replays here; the memo proves this call deleted it.
+						if (!(replaying && error instanceof Error && error.message === `No artifact "${id}"`)) throw error;
+					}
 					return { value: { deleted: id }, text: `Deleted artifact "${id}".` };
 				},
 			}),

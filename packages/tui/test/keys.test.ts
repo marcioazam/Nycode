@@ -660,6 +660,17 @@ describe("parseKey", () => {
 			assert.strictEqual(parseKey("\x1bOF"), "end");
 		});
 
+		it("should parse legacy tilde home/end sequences matching matchesKey", () => {
+			assert.strictEqual(matchesKey("\x1b[1~", "home"), true);
+			assert.strictEqual(parseKey("\x1b[1~"), "home");
+			assert.strictEqual(matchesKey("\x1b[4~", "end"), true);
+			assert.strictEqual(parseKey("\x1b[4~"), "end");
+			assert.strictEqual(matchesKey("\x1b[7~", "home"), true);
+			assert.strictEqual(parseKey("\x1b[7~"), "home");
+			assert.strictEqual(matchesKey("\x1b[8~", "end"), true);
+			assert.strictEqual(parseKey("\x1b[8~"), "end");
+		});
+
 		it("should parse legacy function and modifier sequences", () => {
 			assert.strictEqual(parseKey("\x1bOP"), "f1");
 			assert.strictEqual(parseKey("\x1b[24~"), "f12");

@@ -8,8 +8,8 @@ import { isBypassOn, permissionModeEpoch } from "./bypass-state.ts";
 import { globalPermissionsEngine } from "./global-settings.ts";
 import { decide } from "./guard/decide.ts";
 
-/** The tools the embedded guard judges: its hook matcher in settings-defaults.ts is `Bash|run|Edit|Write|Read|Grep`, plus web tools. */
-const GUARDED_TOOLS = new Set(["Bash", "run", "Edit", "Write", "Read", "Grep", "WebFetch", "WebSearch"]);
+/** The tools the embedded guard judges: its hook matcher in settings-defaults.ts is `Bash|run|Edit|Write|Read|Grep`, plus PowerShell and web tools. */
+const GUARDED_TOOLS = new Set(["Bash", "PowerShell", "run", "Edit", "Write", "Read", "Grep", "WebFetch", "WebSearch"]);
 const WEB_TOOL_NAMES = new Set(["web_fetch", "web_search", "WebFetch", "WebSearch"]);
 
 function isOfflineMode(): boolean {
@@ -47,14 +47,16 @@ function nativeOutcome(toolName: string, input: unknown, cwd: string): NativeOut
 	}
 	const call = claudePreCall(toolName, input, cwd);
 	const tool =
-		call.name ??
-		(toolName === "run"
-			? "run"
-			: toolName === "web_fetch"
-				? "WebFetch"
-				: toolName === "web_search"
-					? "WebSearch"
-					: undefined);
+		toolName === "powershell"
+			? "PowerShell"
+			: (call.name ??
+				(toolName === "run"
+					? "run"
+					: toolName === "web_fetch"
+						? "WebFetch"
+						: toolName === "web_search"
+							? "WebSearch"
+							: undefined));
 	if (tool === undefined || !GUARDED_TOOLS.has(tool)) return { kind: "pass" };
 	const verdict = decide({
 		tool,

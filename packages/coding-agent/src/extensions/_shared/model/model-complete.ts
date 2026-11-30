@@ -142,7 +142,8 @@ export function canForceTool(
  * Run `prompt` through `model` forced to call `tool` once, its arguments held to the
  * tool's schema (strict sampling where the provider has it). Returns the arguments, or
  * undefined when the reply carried no such call, plus any text, usage and stop reason.
- * Callers check canForceTool first. Throws like completeText.
+ * Callers check canForceTool first; stopReason "length" is returned so structured callers
+ * (e.g. /goal) can retry with a larger token budget. Throws on error and aborted.
  */
 export async function completeToolCall(
 	model: Model<Api>,
@@ -201,9 +202,9 @@ export async function completeText(
 		options.registry && !backendOverridden
 			? await options.registry.streamSimple(model, context, streamOptions).result()
 			: await (await standaloneBackend())(model, context, streamOptions);
-	// nycode-ai reports a provider failure or a fired signal by resolving, never rejecting: the
-	// message then has no text, and returned as an answer it is indistinguishable from one.
-	if (message.stopReason === "error" || message.stopReason === "aborted")
+	// nycode-ai reports provider failures, aborts, and output-cap truncation by resolving,
+	// never rejecting: returning any of those would hand callers an empty or partial answer.
+	if (message.stopReason === "error" || message.stopReason === "aborted" || message.stopReason === "length")
 		throw new Error(message.errorMessage ?? `completion ${message.stopReason}`);
 	return { text: assistantText(message), usage: message.usage, stopReason: message.stopReason };
 }

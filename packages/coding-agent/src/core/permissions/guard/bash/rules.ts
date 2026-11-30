@@ -7,12 +7,12 @@ import { SEPARATORS, segments } from "../lex/segments.ts";
 import { extractSubstitutions, FETCH_SUBST, PLAIN_SUBST } from "../lex/substitutions.ts";
 import { type Finding, joinContinuations, tokenize } from "../lex/tokens.ts";
 import { fetches, fetchTag, isInterpreter, readsStdin, SHELLS, stripPrefixes } from "../lex/wrappers.ts";
-import { basename } from "../py-path.ts";
+import { basename, join, normpath } from "../py-path.ts";
 import { checkBashSecretOperands } from "../rules/bash-secrets.ts";
 import { checkBashGitMutation } from "../rules/git.ts";
 import { checkInterpreterOneLiner } from "../rules/interpreters.ts";
 import { devBlocked } from "../rules/read.ts";
-import { catastrophicRmTarget, commandFindings } from "./commands.ts";
+import { catastrophicRmTarget, commandFindings, secretReadFinding } from "./commands.ts";
 import { checkSelfKill, fullMatchPattern, matchesSelf, selfKillMessage } from "./self-kill.ts";
 
 /** Above MAX_DEPTH: ask, but the analysis goes on (a deny still wins) up to HARD_DEPTH. */
@@ -132,6 +132,19 @@ function checkIndirection(name: string, args: string[], top: string, cwd: string
 }
 
 const REDIRECTS = new Set([">", ">>", ">|", "&>", ">&", "&>>"]);
+const INPUT_REDIRECTS = new Set(["<", "<>"]);
+const STDIN_PATHS = new Set(["/dev/stdin", "/dev/fd/0", "/proc/self/fd/0", "/proc/thread-self/fd/0"]);
+
+/** True when interpreter args read their program from stdin (no script, `-`, or a stdin device alias). */
+function readsStdinArg(args: string[], cwd: string): boolean {
+	if (readsStdin(args)) return true;
+	for (const arg of args) {
+		if (arg.startsWith("-")) continue;
+		const normalized = normpath(cwd ? join(cwd, arg) : arg).replace(/^\/+/, "/");
+		if (STDIN_PATHS.has(normalized)) return true;
+	}
+	return false;
+}
 
 /** Findings of one segment and the command name (for the pipe-from-download rule). */
 export function checkSegment(
@@ -155,7 +168,7 @@ export function checkSegment(
 	}
 	const name = basename(real[0]);
 	const args = real.slice(1);
-	if (piped && prevNames.has("<fetch>") && (SHELLS.has(name) || (isInterpreter(name) && readsStdin(args)))) {
+	if (piped && prevNames.has("<fetch>") && (SHELLS.has(name) || (isInterpreter(name) && readsStdinArg(args, cwd)))) {
 		found.push([
 			"deny",
 			"download com pipe direto para shell",
@@ -175,6 +188,12 @@ export function checkSegment(
 	}
 	found.push(...checkBashGitMutation(name, args, argv, cwd));
 	found.push(...checkBashSecretOperands(name, args, argv, cwd));
+	for (const [i, t] of argv.entries()) {
+		if (INPUT_REDIRECTS.has(t) && i + 1 < argv.length) {
+			const hit = secretReadFinding(argv[i + 1], cwd);
+			if (hit) found.push(hit);
+		}
+	}
 	found.push(...checkInterpreterOneLiner(name, args, cwd));
 	found.push(...commandFindings(name, args, top, cwd));
 	return [found, name];

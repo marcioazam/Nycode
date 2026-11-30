@@ -7,8 +7,12 @@
 import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
 
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
+import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import { activeStep, STATES } from "./table.ts";
 import type { TodoItem } from "./utils.ts";
+
+const cleanLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
+const cleanText = (s: string): string => sanitizarTextoPlano(s).replace(/\t/g, " ");
 
 export interface PlanModalOpts {
 	title: string;
@@ -20,7 +24,7 @@ export interface PlanModalOpts {
 export function planTitle(markdown: string): string {
 	for (const line of markdown.split("\n")) {
 		const text = line.trimStart();
-		if (text.startsWith("#")) return text.replace(/^#+/, "").trim().slice(0, 200) || "Plan";
+		if (text.startsWith("#")) return cleanLine(text.replace(/^#+/, "").trim()).slice(0, 200) || "Plan";
 	}
 	return "Plan";
 }
@@ -48,20 +52,23 @@ function parts(
 		const key = item.completed ? "done" : (item.status ?? (active === item.step ? "doing" : "todo"));
 		const st = STATES[key]!;
 		const quiet = key === "done" || key === "skipped";
-		const title = key === "doing" ? theme.bold(item.text) : quiet ? dim(item.text) : item.text;
+		const safeText = cleanLine(item.text);
+		const title = key === "doing" ? theme.bold(safeText) : quiet ? dim(safeText) : safeText;
 		return [
 			...(i > 0 ? [row("")] : []),
 			row(`${theme.fg(st.role, st.sym)} ${dim(String(item.step).padStart(2, "0"))}  ${title}`),
-			...(item.description ?? "")
+			...cleanText(item.description ?? "")
 				.split("\n")
 				.filter(Boolean)
 				.flatMap((l) => wrap(l, dim)),
-			...(item.note ? wrap(`nota: ${item.note}`, (s) => theme.fg(key === "skipped" ? "dim" : "warning", s)) : []),
+			...(item.note
+				? wrap(`nota: ${cleanLine(item.note)}`, (s) => theme.fg(key === "skipped" ? "dim" : "warning", s))
+				: []),
 		];
 	});
-	if (opts.file) body.push(row(""), row(dim(`plano: ${opts.file}`)));
+	if (opts.file) body.push(row(""), row(dim(`plano: ${cleanLine(opts.file)}`)));
 	const done = items.filter((i) => i.completed).length;
-	const label = truncateToWidth(`PLAN ${done}/${items.length} · ${opts.title}`, Math.max(1, width - 5));
+	const label = truncateToWidth(`PLAN ${done}/${items.length} · ${cleanLine(opts.title)}`, Math.max(1, width - 5));
 	const head = truncateToWidth(
 		dim("┌ ") + theme.bold(label) + dim(` ${"─".repeat(Math.max(0, width - visibleWidth(label) - 4))}┐`),
 		width,

@@ -14,6 +14,7 @@ type DialogContext = {
 		showOverlay: (component: Component) => { hide: () => void; setHidden: (hidden: boolean) => void };
 	};
 	overlays: Component[];
+	extensionUIGeneration: number;
 	nextBlockingOverlayId: number;
 	extensionOverlays: Map<unknown, () => void>;
 	programStatus: { setBlocked: ReturnType<typeof vi.fn> };
@@ -68,6 +69,7 @@ function createContext(): DialogContext & DialogMethods {
 			},
 		},
 		overlays: [],
+		extensionUIGeneration: 0,
 		nextBlockingOverlayId: 0,
 		extensionOverlays: new Map(),
 		programStatus: { setBlocked: vi.fn() },
@@ -313,5 +315,64 @@ describe("InteractiveMode extension dialogs", () => {
 		await expect(confirmed).resolves.toBe(true);
 		expect(context.focused).toBe(customEditor);
 		expect(context.editorContainer.children).toEqual([customEditor]);
+	});
+
+	it("disposes and ignores async custom dialogs and overlays that resolve after resetExtensionUI", async () => {
+		const context = createContext();
+		Object.assign(context, {
+			clearExtensionTerminalInputListeners: vi.fn(),
+			setExtensionFooter: vi.fn(),
+			setExtensionHeader: vi.fn(),
+			clearExtensionWidgets: vi.fn(),
+			footerDataProvider: { clearExtensionStatuses: vi.fn() },
+			footer: { invalidate: vi.fn() },
+			setCustomEditorComponent: vi.fn(),
+			setupAutocompleteProvider: vi.fn(),
+			defaultEditor: {},
+			updateTerminalTitle: vi.fn(),
+			setWorkingIndicator: vi.fn(),
+			setHiddenThinkingLabel: vi.fn(),
+		});
+
+		const inlineComponent = Object.assign(new Text("stale-inline"), { dispose: vi.fn() });
+		const overlayComponent = Object.assign(new Text("stale-overlay"), { dispose: vi.fn() });
+		let resolveInline!: (c: Component) => void;
+		let resolveOverlay!: (c: Component) => void;
+
+		void context.showExtensionCustom<string>(
+			() =>
+				new Promise<Component>((resolve) => {
+					resolveInline = resolve;
+				}) as unknown as Component,
+		);
+		void context.showExtensionCustom<string>(
+			() =>
+				new Promise<Component>((resolve) => {
+					resolveOverlay = resolve;
+				}) as unknown as Component,
+			{
+				overlay: true,
+				blocked: { kind: "question", message: "Stale?" },
+			},
+		);
+
+		context.resetExtensionUI();
+
+		resolveInline(inlineComponent);
+		resolveOverlay(overlayComponent);
+		await Promise.resolve();
+		await Promise.resolve();
+
+		expect(inlineComponent.dispose).toHaveBeenCalledOnce();
+		expect(overlayComponent.dispose).toHaveBeenCalledOnce();
+		expect(context.extensionDialogs).toHaveLength(0);
+		expect(context.overlays).toHaveLength(0);
+		expect(context.extensionOverlays.size).toBe(0);
+		expect(context.editorContainer.children).not.toContain(inlineComponent);
+		expect(context.focused).not.toBe(inlineComponent);
+		expect(context.programStatus.setBlocked).not.toHaveBeenCalledWith("extension-overlay:0", {
+			kind: "question",
+			message: "Stale?",
+		});
 	});
 });

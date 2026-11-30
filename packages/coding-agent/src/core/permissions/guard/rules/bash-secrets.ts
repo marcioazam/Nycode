@@ -34,11 +34,11 @@ const DIRECT_READ_CMDS = new Set([
 	"pr",
 	"iconv",
 	"file",
-	"yq",
 ]);
 
 /** Commands where the first positional is a pattern/script unless `-e`/`-f` provides it. */
-const PATTERN_FIRST_CMDS = new Set(["grep", "egrep", "fgrep", "rg", "awk", "gawk", "mawk", "sed", "jq"]);
+const PATTERN_FIRST_CMDS = new Set(["grep", "egrep", "fgrep", "rg", "awk", "gawk", "mawk", "sed", "jq", "yq"]);
+const YQ_SUBCOMMANDS = new Set(["eval", "e", "eval-all", "ea"]);
 
 /** Commands that copy, move, link, or archive source files (secret laundering). */
 const LAUNDER_SOURCE_CMDS = new Set(["cp", "mv", "ln", "install", "rsync"]);
@@ -87,7 +87,9 @@ const CURL_DATA_FLAGS = new Set([
 ]);
 const CURL_FILE_FLAGS = new Set(["-T", "--upload-file", "-K", "--config", "--netrc-file", "-E", "--cert", "--key"]);
 
-const REDIRECT_TOKENS = new Set([">", ">>", ">|", "&>", ">&", "&>>", "<", "<>", "<<", "<<<"]);
+const DIGITS_RE = /^\d+$/;
+const REDIRECT_TOKENS = new Set([">", ">>", ">|", "&>", ">&", "&>>", "<", "<>", "<<", "<<-", "<<<", "<&"]);
+const FD_REDIRECT_TOKENS = new Set([">", ">>", ">|", "<", "<>", ">&", "<&"]);
 
 /** Removes shell redirection operator/target pairs from an argument list so positionals reflect real operands. */
 function stripRedirects(args: string[]): string[] {
@@ -95,6 +97,7 @@ function stripRedirects(args: string[]): string[] {
 	for (let i = 0; i < args.length; i++) {
 		const a = args[i];
 		if (REDIRECT_TOKENS.has(a)) {
+			if (FD_REDIRECT_TOKENS.has(a) && out.length > 0 && DIGITS_RE.test(out[out.length - 1])) out.pop();
 			i++;
 			continue;
 		}
@@ -131,13 +134,14 @@ function patternCommandFileArgs(name: string, args: string[]): string[] {
 			? SED_VAL_OPTS
 			: name === "awk" || name === "gawk" || name === "mawk"
 				? AWK_VAL_OPTS
-				: name === "jq"
+				: name === "jq" || name === "yq"
 					? JQ_VAL_OPTS
 					: GREP_VAL_OPTS;
 	const fileArgs: string[] = [];
 	const positionals: string[] = [];
 	let hasExplicitProgram = false;
 	let afterDoubleDash = false;
+	let skippedSubcommand = false;
 
 	for (let i = 0; i < args.length; i++) {
 		const a = args[i];
@@ -158,18 +162,28 @@ function patternCommandFileArgs(name: string, args: string[]): string[] {
 				hasExplicitProgram = true;
 				if (val) fileArgs.push(val);
 			}
-			if (name === "jq" && (key === "--rawfile" || key === "--slurpfile")) {
+			if ((name === "jq" || name === "yq") && (key === "--rawfile" || key === "--slurpfile")) {
 				if (eq < 0 && i + 2 < args.length) {
 					fileArgs.push(args[i + 2]);
 					i += 2;
 				}
 				continue;
 			}
-			if (name === "jq" && (key === "--arg" || key === "--argjson")) {
+			if ((name === "jq" || name === "yq") && (key === "--arg" || key === "--argjson")) {
 				if (eq < 0) i += 2;
 				continue;
 			}
 			if (eq < 0 && valOpts.has(key)) i++;
+			continue;
+		}
+		if (
+			!hasExplicitProgram &&
+			!skippedSubcommand &&
+			positionals.length === 0 &&
+			name === "yq" &&
+			YQ_SUBCOMMANDS.has(a)
+		) {
+			skippedSubcommand = true;
 			continue;
 		}
 		positionals.push(a);

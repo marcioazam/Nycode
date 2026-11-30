@@ -9,7 +9,7 @@
  */
 
 import { visibleWidth } from "@nycode/tui";
-import { sanitizarExibicao } from "../../ui/a11y.ts";
+import { sanitizarExibicao, sanitizarTextoPlano } from "../../ui/a11y.ts";
 import { bgOpen, keepBg } from "../diff.ts";
 import { icon, iconGap, nerdFont } from "../icons.ts";
 import { fitLine } from "../motion/chrome.ts";
@@ -225,8 +225,10 @@ export function cartaoSub(
 	return [head, ...rows];
 }
 
+const limpo = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
+
 const nomeAg = (t: Tema, a: AgenteVisto, o: { now: number; anim: boolean }) => {
-	const nome = sanitizarExibicao(a.nome);
+	const nome = limpo(a.nome);
 	return a.e === "run" && o.anim ? nomeBrilho(t, nome, o.now) : t.fg("text", t.bold(nome));
 };
 
@@ -243,7 +245,8 @@ export function cartaoEnviado(
 ): { cab: string; linhas: string[] } {
 	const lista = ((Array.isArray(args.tasks) && args.tasks.length ? args.tasks : args.chain) ?? []) as SubRes[];
 	const ags = lista.length ? lista : [{ agent: String(args.agent ?? "agente"), task: String(args.task ?? "") }];
-	const quem = (r: SubRes) => `${t.fg("text", t.bold(String(r.agent ?? "agente")))} ${t.fg("syntaxType", ENG())}`;
+	const quem = (r: SubRes) =>
+		`${t.fg("text", t.bold(limpo(String(r.agent ?? "agente"))))} ${t.fg("syntaxType", ENG())}`;
 	const env = t.fg("syntaxType", ags.length === 1 ? "enviado" : `${ags.length} enviados`);
 	const cab = [
 		t.fg("accent", t.bold(ags.length === 1 ? "Subagent" : "Subagents")),
@@ -438,7 +441,7 @@ export function cabecalhoAcao(t: Tema, args: Record<string, unknown>): { acao: s
 	if (!acao) return undefined;
 	const id = typeof args[acao] === "string" ? (args[acao] as string) : "";
 	const nome = RUNS.get(id);
-	const quem = [nome ? t.fg("text", nome) : "", id ? t.fg("dim", id) : ""].filter(Boolean).join(" ");
+	const quem = [nome ? t.fg("text", limpo(nome)) : "", id ? t.fg("dim", limpo(id)) : ""].filter(Boolean).join(" ");
 	return {
 		acao,
 		texto: [t.fg("accent", t.bold("Subagent")), t.fg("text", PALAVRA[acao]!), quem].filter(Boolean).join(SEP(t)),

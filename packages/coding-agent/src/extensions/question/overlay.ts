@@ -15,8 +15,15 @@ import {
 	selectedLabels,
 	selectKey,
 } from "../_shared/ui/question-nav.ts";
-import type { DisplayOption, QuestionSpec, RemoteQuestion } from "./types.ts";
-import { shortHeader } from "./types.ts";
+import {
+	type DisplayOption,
+	matchMultiSelectIndices,
+	type QuestionSpec,
+	type RemoteQuestion,
+	readSelectedIndices,
+	recordSelectedIndices,
+	shortHeader,
+} from "./types.ts";
 import { buildQuestionLines } from "./view.ts";
 
 /** Claude: "You see a countdown for the last 20 seconds." */
@@ -91,6 +98,23 @@ export function askViaOverlay(
 			/** Every exit path (an answer, a cancel, or the timeout itself) goes through
 			 * here, so the interval can never outlive the overlay it belongs to. */
 			function finish(value: Answer): void {
+				if (
+					multiSelect &&
+					value &&
+					!value.wasCustom &&
+					!value.skipped &&
+					!value.delegated &&
+					!value.nav &&
+					!value.exit &&
+					!value.chat &&
+					readSelectedIndices(value) === undefined
+				) {
+					const indices: number[] = [];
+					for (let i = 0; i < allOptions.length; i++) {
+						if (!allOptions[i]!.isChat && st.checked[i]) indices.push(i);
+					}
+					recordSelectedIndices(value, indices);
+				}
 				stopIdleTimer();
 				// Closed before done, so a remote reply racing a local answer is rejected.
 				remote?.close();
@@ -156,8 +180,16 @@ export function askViaOverlay(
 					editor.setText(init.answer);
 					draftKind = "free";
 				} else if (multiSelect) {
-					const picked = init.answer ? init.answer.split(", ") : [];
-					st.checked = allOptions.map((o) => !o.isChat && picked.includes(o.label));
+					const saved = readSelectedIndices(init);
+					if (saved !== undefined) {
+						const picked = new Set(saved);
+						st.checked = allOptions.map((o, i) => !o.isChat && picked.has(i));
+					} else {
+						const optionLabels = allOptions.filter((o) => !o.isChat).map((o) => o.label);
+						const picked = matchMultiSelectIndices(optionLabels, init.answer);
+						let optIdx = 0;
+						st.checked = allOptions.map((o) => (!o.isChat ? picked.has(optIdx++) : false));
+					}
 				} else if (init.index) {
 					st.index = init.index - 1;
 					confirmed = st.index;
@@ -379,5 +411,8 @@ export async function askViaDialogs(
 		return { answer: typed.trim(), wasCustom: true };
 	}
 	const answer = chosen?.label ?? choice;
-	return multiSelect ? { answer, wasCustom: false } : { answer, wasCustom: false, index: index + 1 };
+	if (!multiSelect) return { answer, wasCustom: false, index: index + 1 };
+	const value = { answer, wasCustom: false };
+	if (index >= 0) recordSelectedIndices(value, [index]);
+	return value;
 }

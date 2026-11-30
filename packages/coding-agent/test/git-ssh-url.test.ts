@@ -1,5 +1,11 @@
+import { execFile } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { parseGitUrl } from "../src/utils/git.ts";
+
+const execFileAsync = promisify(execFile);
 
 describe("Git URL Parsing", () => {
 	describe("protocol URLs (accepted without git: prefix)", () => {
@@ -59,6 +65,81 @@ describe("Git URL Parsing", () => {
 				ref: "v1.0.0",
 				repo: "git@github.com:user/repo",
 			});
+		});
+	});
+
+	describe("URL fragments and browser path suffixes", () => {
+		it("strips #fragment from hosted SSH and HTTPS URLs and extracts ref", () => {
+			expect(parseGitUrl("git:git@github.com:user/repo#branch")).toEqual({
+				type: "git",
+				repo: "git@github.com:user/repo",
+				host: "github.com",
+				path: "user/repo",
+				ref: "branch",
+				pinned: true,
+			});
+
+			expect(parseGitUrl("https://github.com/user/repo#branch")).toEqual({
+				type: "git",
+				repo: "https://github.com/user/repo",
+				host: "github.com",
+				path: "user/repo",
+				ref: "branch",
+				pinned: true,
+			});
+
+			expect(parseGitUrl("git:github.com/user/repo#branch")).toEqual({
+				type: "git",
+				repo: "https://github.com/user/repo",
+				host: "github.com",
+				path: "user/repo",
+				ref: "branch",
+				pinned: true,
+			});
+		});
+
+		it("strips browser /tree/<ref> path suffixes from hosted clone URLs", () => {
+			expect(parseGitUrl("https://github.com/user/repo/tree/main")).toEqual({
+				type: "git",
+				repo: "https://github.com/user/repo",
+				host: "github.com",
+				path: "user/repo",
+				ref: "main",
+				pinned: true,
+			});
+		});
+
+		it("produces a clean HTTP smart-git request line without fragment corruption", async () => {
+			const seenUrls: string[] = [];
+			const server = createServer((req, res) => {
+				seenUrls.push(req.url ?? "");
+				res.statusCode = 404;
+				res.setHeader("Connection", "close");
+				res.end("not found");
+			});
+			await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+			try {
+				const { port } = server.address() as AddressInfo;
+				const parsed = parseGitUrl(`http://127.0.0.1:${port}/user/repo#branch`);
+				expect(parsed).toEqual({
+					type: "git",
+					repo: `http://127.0.0.1:${port}/user/repo`,
+					host: "127.0.0.1",
+					path: "user/repo",
+					ref: "branch",
+					pinned: true,
+				});
+				try {
+					await execFileAsync("git", ["ls-remote", "--", parsed!.repo], {
+						env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+					});
+				} catch {
+					// 404 expected; we only inspect the HTTP request line git sends.
+				}
+				expect(seenUrls[0]).toBe("/user/repo/info/refs?service=git-upload-pack");
+			} finally {
+				await new Promise<void>((resolve) => server.close(() => resolve()));
+			}
 		});
 	});
 

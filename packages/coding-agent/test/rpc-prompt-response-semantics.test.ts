@@ -518,6 +518,53 @@ describe("RPC extension shutdown requests", () => {
 		}
 	});
 
+	it("still triggers pending extension shutdown after a throwing RPC command writes its error response", async () => {
+		const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => {
+			rpcIo.outputLines.push(`${JSON.stringify({ type: "exit" })}\n`);
+		}) as never);
+		let requestShutdown: (() => void) | undefined;
+		const { lineHandler, runtimeHost, cleanup } = await startRpcMode({
+			withAuth: false,
+			responseDelayMs: 0,
+			extensionsResult: await createTestExtensionsResult([
+				(nycode) => {
+					nycode.on("session_start", (_event, ctx) => {
+						requestShutdown = () => ctx.shutdown();
+					});
+				},
+			]),
+		});
+
+		try {
+			await vi.waitFor(() => expect(requestShutdown).toBeDefined());
+			vi.mocked(runtimeHost.newSession).mockImplementationOnce(async () => {
+				requestShutdown!();
+				// Wait past shutdownHandler's setImmediate check while activeCommands > 0.
+				await sleep(10);
+				throw new Error("new session boom");
+			});
+
+			lineHandler(JSON.stringify({ id: "err-quit", type: "new_session" }));
+			await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(0));
+
+			const records = parseOutputLines(rpcIo.outputLines);
+			const errorIndex = records.findIndex(
+				(record) =>
+					record.id === "err-quit" &&
+					record.type === "response" &&
+					record.command === "new_session" &&
+					record.success === false &&
+					record.error === "new session boom",
+			);
+			const exitIndex = records.findIndex((record) => record.type === "exit");
+			expect(errorIndex).toBeGreaterThanOrEqual(0);
+			expect(errorIndex).toBeLessThan(exitIndex);
+			expect(runtimeHost.dispose).toHaveBeenCalledTimes(1);
+		} finally {
+			await cleanup();
+		}
+	});
+
 	it("waits for a command that arrives before an idle shutdown request is processed", async () => {
 		const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => {
 			rpcIo.outputLines.push(`${JSON.stringify({ type: "exit" })}\n`);

@@ -71,13 +71,13 @@ export async function resolveApiKey(provider: string): Promise<string | undefine
 		try {
 			if (Date.now() >= credential.expires) {
 				credential = await oauth.refresh(credential, new AbortController().signal);
+				storage[provider] = credential;
+				saveAuthStorage(storage);
 			}
 		} catch (error) {
 			console.log(JSON.stringify(error));
 			return undefined;
 		}
-		storage[provider] = credential;
-		saveAuthStorage(storage);
 		return (await oauth.toAuth(credential)).apiKey;
 	}
 

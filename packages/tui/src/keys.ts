@@ -661,8 +661,10 @@ function parseKittySequence(data: string): ParsedKittySequence | null {
 		const modValue = funcMatch[2] ? parseInt(funcMatch[2], 10) : 1;
 		const eventType = parseEventType(funcMatch[3]);
 		const funcCodes: Record<number, number> = {
+			1: FUNCTIONAL_CODEPOINTS.home,
 			2: FUNCTIONAL_CODEPOINTS.insert,
 			3: FUNCTIONAL_CODEPOINTS.delete,
+			4: FUNCTIONAL_CODEPOINTS.end,
 			5: FUNCTIONAL_CODEPOINTS.pageUp,
 			6: FUNCTIONAL_CODEPOINTS.pageDown,
 			7: FUNCTIONAL_CODEPOINTS.home,

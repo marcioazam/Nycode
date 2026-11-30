@@ -107,21 +107,41 @@ class Slot {
 		this.#heights = heights;
 		this.#height = heights.get(key) ?? 0;
 		element.style.height = `${this.#height}px`;
-		// Only the reader's input leaves the end (the slot's own scrolling never does); reaching it again follows again.
-		const read = () => {
-			this.#reading = true;
+		// Only upward reader input leaves the end (the slot's own scrolling and downward input at the end never do);
+		// reaching the end again follows again.
+		const wheel = (event: WheelEvent) => {
+			if (event.deltaY < 0) this.#reading = true;
+		};
+		let touchY: number | undefined;
+		const touchStart = (event: TouchEvent) => {
+			touchY = event.touches[0]?.clientY;
+		};
+		const touchMove = (event: TouchEvent) => {
+			const y = event.touches[0]?.clientY;
+			// Dragging the finger down scrolls content upward toward earlier lines.
+			if (y !== undefined && touchY !== undefined && y > touchY) this.#reading = true;
+			touchY = y;
+		};
+		const touchEnd = () => {
+			touchY = undefined;
 		};
 		const scrolled = () => {
 			if (this.#atEnd()) this.#reading = false;
 			this.#edges();
 		};
 		const area = this.#window;
-		area.addEventListener("wheel", read, { passive: true });
-		area.addEventListener("touchmove", read, { passive: true });
+		area.addEventListener("wheel", wheel, { passive: true });
+		area.addEventListener("touchstart", touchStart, { passive: true });
+		area.addEventListener("touchmove", touchMove, { passive: true });
+		area.addEventListener("touchend", touchEnd, { passive: true });
+		area.addEventListener("touchcancel", touchEnd, { passive: true });
 		area.addEventListener("scroll", scrolled, { passive: true });
 		this.#release = () => {
-			area.removeEventListener("wheel", read);
-			area.removeEventListener("touchmove", read);
+			area.removeEventListener("wheel", wheel);
+			area.removeEventListener("touchstart", touchStart);
+			area.removeEventListener("touchmove", touchMove);
+			area.removeEventListener("touchend", touchEnd);
+			area.removeEventListener("touchcancel", touchEnd);
 			area.removeEventListener("scroll", scrolled);
 		};
 	}

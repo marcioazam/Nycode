@@ -53,27 +53,84 @@ export async function mintUserJwt(apiKey: string, host: string, signal?: AbortSi
 
 // One slot: switching API keys or hosts re-mints, which is cheap.
 let cache: { jwt: string; expiresAt: number; key: string } | null = null;
-const inFlight = new Map<string, Promise<MintedUserJwt>>();
+interface InFlightMint {
+	promise: Promise<MintedUserJwt>;
+	controller: AbortController;
+	waiters: number;
+}
+const inFlight = new Map<string, InFlightMint>();
 
 // The host is part of the key: a JWT is only valid for the tenant that minted it.
 const cacheKey = (apiKey: string, host: string): string => `${host}\n${apiKey}`;
+
+function waitForMint(entry: InFlightMint, signal?: AbortSignal): Promise<MintedUserJwt> {
+	if (signal?.aborted) return Promise.reject(new Error("Aborted"));
+	entry.waiters++;
+	let settled = false;
+	const release = (): void => {
+		if (settled) return;
+		settled = true;
+		entry.waiters--;
+		if (entry.waiters === 0) entry.controller.abort();
+	};
+	return new Promise<MintedUserJwt>((resolve, reject) => {
+		const onAbort = (): void => {
+			release();
+			reject(new Error("Aborted"));
+		};
+		signal?.addEventListener("abort", onAbort, { once: true });
+		entry.promise.then(
+			(minted) => {
+				signal?.removeEventListener("abort", onAbort);
+				if (!settled) {
+					settled = true;
+					entry.waiters--;
+					resolve(minted);
+				}
+			},
+			(error) => {
+				signal?.removeEventListener("abort", onAbort);
+				if (!settled) {
+					settled = true;
+					entry.waiters--;
+					reject(error);
+				}
+			},
+		);
+	});
+}
 
 /** JWT for `apiKey` on `host`, reused until a minute before it expires; concurrent callers share one request. */
 export async function getCachedUserJwt(apiKey: string, host: string, signal?: AbortSignal): Promise<string> {
 	const key = cacheKey(apiKey, host);
 	const now = Math.floor(Date.now() / 1000);
 	if (cache && cache.key === key && cache.expiresAt > now + 60) return cache.jwt;
-	const existing = inFlight.get(key);
-	if (existing) return (await existing).jwt;
-	const promise = mintUserJwt(apiKey, host, signal);
-	inFlight.set(key, promise);
-	try {
-		const minted = await promise;
-		cache = { jwt: minted.jwt, expiresAt: minted.expiresAt, key };
-		return minted.jwt;
-	} finally {
-		inFlight.delete(key);
+	if (signal?.aborted) throw new Error("Aborted");
+	let entry = inFlight.get(key);
+	if (!entry) {
+		const controller = new AbortController();
+		const created: InFlightMint = {
+			controller,
+			waiters: 0,
+			promise: mintUserJwt(apiKey, host, controller.signal).then((minted) => {
+				if (inFlight.get(key) === created) {
+					cache = { jwt: minted.jwt, expiresAt: minted.expiresAt, key };
+				}
+				return minted;
+			}),
+		};
+		void created.promise.then(
+			() => {
+				if (inFlight.get(key) === created) inFlight.delete(key);
+			},
+			() => {
+				if (inFlight.get(key) === created) inFlight.delete(key);
+			},
+		);
+		inFlight.set(key, created);
+		entry = created;
 	}
+	return (await waitForMint(entry, signal)).jwt;
 }
 
 /** Drops the cached JWT of one key and host (a 401 said it is stale); with no arguments, everything (tests). */

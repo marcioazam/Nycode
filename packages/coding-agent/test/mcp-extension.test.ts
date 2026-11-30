@@ -24,6 +24,7 @@ import {
 	updateMcpServerConfig,
 } from "../src/extensions/mcp/config.ts";
 import { MAX_SERVERS_SECTION_CHARS, renderServersSection } from "../src/extensions/mcp/index.ts";
+import { createMcpResourceToolDefinitions, type McpResourceServer } from "../src/extensions/mcp/resources.ts";
 import {
 	createDefaultTransport,
 	McpOAuthCredentialStore,
@@ -915,5 +916,50 @@ describe("MCP servers section", () => {
 		expect(lines.at(-1)).toMatch(/^- … \d+ more servers; find their tools with searchTools\(\)$/);
 		const omitted = Number(/(\d+) more/.exec(lines.at(-1) ?? "")?.[1]);
 		expect(lines.length - 2 + omitted).toBe(200);
+	});
+});
+
+describe("MCP resource tools (S02R1-3)", () => {
+	it("preserves whitespace-significant opaque cursors and exact server names", async () => {
+		const seenCursors: Array<string | undefined> = [];
+		const seenReadUris: string[] = [];
+		const spacedServer: McpResourceServer = {
+			name: " docs ",
+			timeoutMs: 5000,
+			async resourcesPage(cursor) {
+				seenCursors.push(cursor);
+				return {
+					resources: [{ uri: "file:///a ", name: "a" }],
+					nextCursor: cursor === undefined ? " page2" : cursor === " page2" ? " " : undefined,
+				};
+			},
+			async resourceTemplatesPage(cursor) {
+				seenCursors.push(cursor);
+				return { resourceTemplates: [], nextCursor: undefined };
+			},
+			async allResources() {
+				return [];
+			},
+			async allResourceTemplates() {
+				return [];
+			},
+			async readResource(uri) {
+				seenReadUris.push(uri);
+				return { contents: [{ uri, text: "ok" }] };
+			},
+		};
+		const [listResources, listTemplates, readResource] = createMcpResourceToolDefinitions({
+			exposure: "direct",
+			servers: () => [spacedServer],
+		});
+		const dummyCtx = {} as Parameters<typeof listResources.execute>[4];
+
+		await listResources.execute("c1", { server: " docs ", cursor: " page2" }, undefined, undefined, dummyCtx);
+		await listResources.execute("c2", { server: " docs ", cursor: " " }, undefined, undefined, dummyCtx);
+		await listTemplates.execute("c3", { server: " docs ", cursor: " tpl2 " }, undefined, undefined, dummyCtx);
+		await readResource.execute("c4", { server: " docs ", uri: "file:///a " }, undefined, undefined, dummyCtx);
+
+		expect(seenCursors).toEqual([" page2", " ", " tpl2 "]);
+		expect(seenReadUris).toEqual(["file:///a "]);
 	});
 });

@@ -351,7 +351,7 @@ export function createFindToolDefinition(
 						});
 
 						rl.on("line", (rawLine) => {
-							const line = rawLine.replace(/\r$/, "").trim();
+							const line = rawLine.replace(/\r$/, "");
 							if (!line) return;
 							const result = relativizeFindResultPath(line, searchPath);
 							if (windowsPathMatcher && !windowsPathMatcher.match(isRelativePathPattern ? result : line)) return;

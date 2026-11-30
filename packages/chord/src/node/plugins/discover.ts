@@ -88,9 +88,11 @@ export async function discoverPlugins(
  */
 export async function discoverPackage(dir: string, at: RootContext, context: Context): Promise<Discovery> {
 	context.abortSignal?.throwIfAborted();
+	const real = await realpathIfPresent(dir);
+	if (real === undefined) return { plugins: [], problems: [] };
 	const plugins: Plugin[] = [];
 	const problems: DiscoveryProblem[] = [];
-	for (const each of await packageAt(await realpath(dir), at)) {
+	for (const each of await packageAt(real, at)) {
 		if (each.kind === "plugin") plugins.push(each.plugin);
 		else problems.push({ path: each.path, error: each.error, root: at.root, required: at.required });
 	}
@@ -117,11 +119,11 @@ async function listRoot(
 	context: Context,
 ): Promise<Discovery> {
 	const entries = await entriesOf(path);
-	if (entries === undefined) {
+	const root = entries === undefined ? undefined : await realpathIfPresent(path);
+	if (entries === undefined || root === undefined) {
 		if (!required) return { plugins: [], problems: [] };
 		return { plugins: [], problems: [{ path, error: "the required root does not exist", root: path, required }] };
 	}
-	const root = await realpath(path);
 	const at = { root, required, kinds };
 	const plugins: Plugin[] = [];
 	const problems: DiscoveryProblem[] = [];
@@ -158,13 +160,9 @@ function pathOf(plugin: Plugin): string {
  * exist. Hidden entries and `node_modules` are not plugins.
  */
 async function entriesOf(path: string): Promise<{ dirs: string[]; files: string[] } | undefined> {
-	let names: string[];
-	try {
-		names = (await readdir(path)).sort();
-	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-		throw error;
-	}
+	const listed = await readdirIfPresent(path);
+	if (listed === undefined) return undefined;
+	const names = listed.sort();
 	const dirs: string[] = [];
 	const files: string[] = [];
 	for (const name of names) {
@@ -172,8 +170,10 @@ async function entriesOf(path: string): Promise<{ dirs: string[]; files: string[
 		const entry = join(path, name);
 		// `stat` follows a symlink: a linked plugin directory is listed by its real path.
 		const info = await stat(entry).catch(() => undefined);
-		if (info?.isDirectory() === true) dirs.push(await realpath(entry));
-		else if (info?.isFile() === true) files.push(name);
+		if (info?.isDirectory() === true) {
+			const real = await realpathIfPresent(entry);
+			if (real !== undefined) dirs.push(real);
+		} else if (info?.isFile() === true) files.push(name);
 	}
 	return { dirs, files };
 }
@@ -189,7 +189,7 @@ async function manifestOf(dir: string): Promise<Manifest> {
 	try {
 		return { kind: "read", value: JSON.parse(await readFile(join(dir, "package.json"), "utf8")) };
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return { kind: "missing" };
+		if (vanished(error)) return { kind: "missing" };
 		return { kind: "invalid", error: `package.json: ${(error as Error).message}` };
 	}
 }
@@ -205,20 +205,37 @@ async function packageAt(dir: string, at: RootContext): Promise<Found[]> {
 	const value = manifest.kind === "read" ? (manifest.value as { chord?: { plugins?: unknown } } | null) : null;
 	const listed = value?.chord?.plugins;
 	if (listed !== undefined) return manifestPlugins(dir, listed, at);
-	if (manifest.kind === "read" && (await hasFacetFile(dir, at.kinds))) return [await pluginAt(dir, manifest, at)];
+	if (manifest.kind === "read") {
+		const hasFacet = await hasFacetFile(dir, at.kinds);
+		if (hasFacet === undefined) return [];
+		if (hasFacet) {
+			const found = await pluginAt(dir, manifest, at);
+			return found === undefined ? [] : [found];
+		}
+	}
+	const entries = await entriesOf(dir);
+	if (entries === undefined) return [];
 	const inner: Found[] = [];
-	for (const sub of (await entriesOf(dir))?.dirs ?? []) {
+	for (const sub of entries.dirs) {
 		const found = await manifestOf(sub);
-		if (found.kind !== "missing") inner.push(await pluginAt(sub, found, at));
+		if (found.kind !== "missing") {
+			const one = await pluginAt(sub, found, at);
+			if (one !== undefined) inner.push(one);
+		}
 	}
 	if (inner.length > 0) return inner;
-	if (manifest.kind === "read") return [await pluginAt(dir, manifest, at)];
+	if (manifest.kind === "read") {
+		const found = await pluginAt(dir, manifest, at);
+		return found === undefined ? [] : [found];
+	}
 	return [{ kind: "problem", path: dir, error: "no package.json" }];
 }
 
-/** Whether `dir`'s top has a facet file of one of `kinds`. */
-async function hasFacetFile(dir: string, kinds: readonly string[]): Promise<boolean> {
-	const files = new Set(await readdir(dir));
+/** Whether `dir`'s top has a facet file of one of `kinds`, or `undefined` when `dir` vanished mid-scan. */
+async function hasFacetFile(dir: string, kinds: readonly string[]): Promise<boolean | undefined> {
+	const entries = await readdirIfPresent(dir);
+	if (entries === undefined) return undefined;
+	const files = new Set(entries);
 	return kinds.some((kind) => FACET_EXTENSIONS.some((extension) => files.has(`${kind}${extension}`)));
 }
 
@@ -263,13 +280,15 @@ async function manifestPlugins(dir: string, listed: unknown, at: RootContext): P
 			found.push({ kind: "problem", path: folder, error: "listed in chord.plugins, not a directory" });
 			continue;
 		}
-		const real = await realpath(folder);
+		const real = await realpathIfPresent(folder);
+		if (real === undefined) continue;
 		const rest = relative(dir, real);
 		if (rest.startsWith("..") || isAbsolute(rest)) {
 			found.push({ kind: "problem", path: folder, error: "listed in chord.plugins, links out of the package" });
 			continue;
 		}
-		found.push(await pluginAt(real, await manifestOf(real), at));
+		const one = await pluginAt(real, await manifestOf(real), at);
+		if (one !== undefined) found.push(one);
 	}
 	return found;
 }
@@ -331,8 +350,8 @@ async function globFolders(dir: string, pattern: string): Promise<string[]> {
 	return found;
 }
 
-/** The plugin in `dir` (its real path) with its `package.json` read as `manifest`, or why it is none. */
-async function pluginAt(dir: string, manifest: Manifest, at: RootContext): Promise<Found> {
+/** The plugin in `dir` (its real path) with its `package.json` read as `manifest`, or `undefined` when it vanished. */
+async function pluginAt(dir: string, manifest: Manifest, at: RootContext): Promise<Found | undefined> {
 	const problem = (error: string): Found => ({ kind: "problem", path: dir, error });
 	if (manifest.kind === "missing") return problem("no package.json");
 	if (manifest.kind === "invalid") return problem(manifest.error);
@@ -349,7 +368,9 @@ async function pluginAt(dir: string, manifest: Manifest, at: RootContext): Promi
 	if (!Array.isArray(external) || !external.every((each) => typeof each === "string")) {
 		return problem("package.json: chord.external is not a list of package names");
 	}
-	const files = new Set(await readdir(dir));
+	const entries = await readdirIfPresent(dir);
+	if (entries === undefined) return undefined;
+	const files = new Set(entries);
 	const facets: Record<string, string> = {};
 	for (const kind of at.kinds) {
 		const named = FACET_EXTENSIONS.map((extension) => `${kind}${extension}`).filter((file) => files.has(file));
@@ -424,4 +445,30 @@ function singleFileName(
 /** A problem's root fields for a root's context. */
 function rootOf(at: RootContext): { readonly root: string; readonly required: boolean } {
 	return { root: at.root, required: at.required };
+}
+
+/** `realpath(path)`, or `undefined` when the entry vanished mid-scan. */
+async function realpathIfPresent(path: string): Promise<string | undefined> {
+	try {
+		return await realpath(path);
+	} catch (error) {
+		if (vanished(error)) return undefined;
+		throw error;
+	}
+}
+
+/** `readdir(dir)`, or `undefined` when the directory vanished mid-scan. */
+async function readdirIfPresent(dir: string): Promise<string[] | undefined> {
+	try {
+		return await readdir(dir);
+	} catch (error) {
+		if (vanished(error)) return undefined;
+		throw error;
+	}
+}
+
+/** Whether a Node filesystem error means the path vanished (deleted or replaced by a non-directory). */
+function vanished(error: unknown): boolean {
+	const code = (error as NodeJS.ErrnoException).code;
+	return code === "ENOENT" || code === "ENOTDIR";
 }

@@ -151,6 +151,8 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		if (savedTools.length === 0) return;
 		const late = nycode.getActiveTools().filter((name) => !toolsAtSave.has(name) && !savedTools.includes(name));
 		nycode.setActiveTools([...savedTools, ...late]);
+		savedTools = [];
+		toolsAtSave = new Set();
 	}
 
 	/** Hooks report Claude's permission_mode from this bus state. */

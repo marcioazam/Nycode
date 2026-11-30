@@ -77,6 +77,23 @@ describe("AssistantMessageComponent", () => {
 		expect(lines[lines.length - 1].startsWith(OSC133_ZONE_END + OSC133_ZONE_FINAL)).toBe(true);
 	});
 
+	test("keeps OSC 133 zone markers in A -> B -> C order on single-line renders", () => {
+		initTheme("dark");
+
+		const component = new AssistantMessageComponent(
+			createAssistantMessage([{ type: "text", text: "hello" }]),
+			false,
+			undefined,
+			"Thinking...",
+			1,
+			[() => ""],
+		);
+		const lines = component.render(40);
+
+		expect(lines).toHaveLength(1);
+		expect(lines[0].startsWith(OSC133_ZONE_START + OSC133_ZONE_END + OSC133_ZONE_FINAL)).toBe(true);
+	});
+
 	// #9549: container output is reused across frames, so markers must not be added to it in place.
 	test("adds OSC 133 zone markers once across repeated renders", () => {
 		initTheme("dark");

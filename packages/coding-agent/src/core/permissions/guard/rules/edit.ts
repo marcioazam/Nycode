@@ -28,6 +28,7 @@ const KEY_NAME_RE = /^id_(rsa|ed25519|ecdsa|dsa)/;
 
 function sensitiveFile(path: string): Finding | undefined {
 	const home = expanduser("~");
+	const homes = [...new Set([home, realpath(home)])];
 	const base = basename(path);
 	if (isGitMetadataPath(path)) {
 		return [
@@ -54,8 +55,8 @@ function sensitiveFile(path: string): Finding | undefined {
 	}
 	if (
 		base === "auth.json" ||
-		SENSITIVE_FILE_NAMES.some((n) => join(home, n) === path) ||
-		SENSITIVE_DIR_NAMES.some((n) => inside(path, join(home, n)))
+		homes.some((h) => SENSITIVE_FILE_NAMES.some((n) => join(h, n) === path)) ||
+		homes.some((h) => SENSITIVE_DIR_NAMES.some((n) => inside(path, join(h, n))))
 	) {
 		return ["ask", `arquivo sensível ${path}`, { ruleId: "fs.sensitive-file", nonWaivableInChild: true }];
 	}
@@ -75,10 +76,11 @@ export function checkFile(path: string, cwd: string, project: string): Finding[]
 		const meta = findingMeta(primary);
 		return [meta ? [primary[0], primary[1], meta] : [primary[0], primary[1]]];
 	}
-	const tmpRoots = ["/tmp", tempDir(), "/var/tmp"];
+	const tmpRoots = [...new Set(["/tmp", tempDir(), "/var/tmp"].flatMap((r) => [r, realpath(r)]))];
 	if (candidates.every((c) => tmpRoots.some((r) => inside(c, r)))) return [];
-	if (!(inside(p, project) || inside(p, cwd))) {
-		return [["ask", `fora do projeto: ${p}`, { ruleId: "fs.outside-project" }]];
+	const roots = [...new Set([project, cwd].filter((r) => r !== "").flatMap((r) => [abspath(r), realpath(r)]))];
+	if (!candidates.every((c) => roots.some((r) => inside(c, r)))) {
+		return [["ask", `fora do projeto: ${real === p ? p : `${p} -> ${real}`}`, { ruleId: "fs.outside-project" }]];
 	}
 	return [];
 }

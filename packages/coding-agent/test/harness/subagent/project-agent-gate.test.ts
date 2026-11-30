@@ -17,9 +17,15 @@ const agent: AgentConfig = {
 	filePath: "/repo/.nycode/agents/motion-analyst.md",
 };
 
-async function gate(params: Record<string, unknown>, approved: boolean, hasUI = true) {
+async function gate(
+	params: Record<string, unknown>,
+	approved: boolean,
+	options: { hasUI?: boolean; confirmResult?: boolean } = {},
+) {
+	const { hasUI = true, confirmResult = true } = options;
 	approval.approved = approved;
-	const confirm = vi.fn(async () => true);
+	const confirm = vi.fn(async () => confirmResult);
+	const makeDetails = vi.fn((mode: string) => vi.fn((results: unknown[]) => ({ mode, results }) as never));
 	const ctx = { hasUI, ui: { confirm } } as unknown as ExtensionContext;
 	const result = await checkProjectAgentGate(
 		{ agent: "motion-analyst", task: "t", ...params },
@@ -27,9 +33,9 @@ async function gate(params: Record<string, unknown>, approved: boolean, hasUI = 
 		ctx,
 		null,
 		"single",
-		() => () => ({}) as never,
+		makeDetails,
 	);
-	return { result, confirm };
+	return { result, confirm, makeDetails };
 }
 
 describe("checkProjectAgentGate", () => {
@@ -44,19 +50,42 @@ describe("checkProjectAgentGate", () => {
 	});
 
 	it("confirms in a trusted project when the flag is true", async () => {
-		const { confirm } = await gate({ confirmProjectAgents: true }, true);
+		const { result, confirm } = await gate({ confirmProjectAgents: true }, true);
 		expect(confirm).toHaveBeenCalledOnce();
+		expect(result).toBeNull();
 	});
 
 	it("confirms in an untrusted project whatever the flag says", async () => {
 		for (const params of [{}, { confirmProjectAgents: false }]) {
-			const { confirm } = await gate(params, false);
+			const { result, confirm } = await gate(params, false);
 			expect(confirm).toHaveBeenCalledOnce();
+			expect(result).toBeNull();
 		}
 	});
 
+	it("cancels when the user declines confirmation in an untrusted project", async () => {
+		const { result, confirm, makeDetails } = await gate({}, false, { confirmResult: false });
+		expect(confirm).toHaveBeenCalledOnce();
+		expect(confirm).toHaveBeenCalledWith("Run project-local agents?", expect.stringContaining("motion-analyst"));
+		expect(result).not.toBeNull();
+		expect(result?.content).toEqual([{ type: "text", text: "Canceled: project-local agents not approved." }]);
+		expect(makeDetails).toHaveBeenCalledWith("single");
+		expect(result?.details).toEqual({ mode: "single", results: [] });
+	});
+
+	it("cancels when the user declines confirmation in a trusted project when confirmProjectAgents is true", async () => {
+		const { result, confirm, makeDetails } = await gate({ confirmProjectAgents: true }, true, {
+			confirmResult: false,
+		});
+		expect(confirm).toHaveBeenCalledOnce();
+		expect(result).not.toBeNull();
+		expect(result?.content).toEqual([{ type: "text", text: "Canceled: project-local agents not approved." }]);
+		expect(makeDetails).toHaveBeenCalledWith("single");
+		expect(result?.details).toEqual({ mode: "single", results: [] });
+	});
+
 	it("refuses an untrusted project without a UI", async () => {
-		const { result } = await gate({}, false, false);
+		const { result } = await gate({}, false, { hasUI: false });
 		expect(result?.content[0]).toMatchObject({ text: expect.stringContaining("require a trusted project") });
 	});
 });

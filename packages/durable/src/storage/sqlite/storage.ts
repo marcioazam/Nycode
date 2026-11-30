@@ -81,7 +81,9 @@ const page = <T extends { readonly id: Id<string> }>(
 const scanSql = (start: ScanStart): { readonly clause: string; readonly param: number; readonly direction: string } =>
 	start.order === "ascending"
 		? { clause: "id > ?", param: start.after ?? -1, direction: "ASC" }
-		: { clause: "id < ?", param: start.after ?? Number.MAX_SAFE_INTEGER, direction: "DESC" };
+		: start.after === undefined
+			? { clause: "id <= ?", param: Number.MAX_SAFE_INTEGER, direction: "DESC" }
+			: { clause: "id < ?", param: start.after, direction: "DESC" };
 
 const isAliveAt = (record: DocumentRecord, at: DocumentPoint): boolean => {
 	if (at === "current") return record.retiredAt === undefined;

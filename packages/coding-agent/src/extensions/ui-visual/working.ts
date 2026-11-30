@@ -5,7 +5,7 @@
 
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
-import { FRAMES, gravarEstado, lerEstado, movimento } from "../ui/a11y.ts";
+import { FRAMES, gravarEstado, lerEstado, movimento, sanitizarTextoPlano } from "../ui/a11y.ts";
 import { icon, iconGap } from "./icons.ts";
 import { assinarQuadro, lerpRgb, safeAnsi, shimmerText } from "./motion/motion.ts";
 
@@ -27,18 +27,23 @@ export function formatElapsed(ms: number): string {
 
 export const truncate = (s: string, max = TARGET_MAX): string => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
+const limparLinha = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
+
 /** Alvo curto de uma chamada: path, primeira linha do comando ou padrão. */
 export function toolTarget(args: unknown): string {
 	const a = (args ?? {}) as Record<string, unknown>;
 	const raw = [a.path, a.command, a.pattern].find((v) => typeof v === "string" && v !== "");
-	return typeof raw === "string" ? truncate(raw.split("\n")[0]) : "";
+	return typeof raw === "string" ? truncate(limparLinha(raw.split("\n")[0] ?? "")) : "";
 }
 
 export function phaseText(state: PhaseState): string {
 	const { tools } = state;
 	let phase: string = state.phase;
-	if (tools.length === 1) phase = tools[0].target ? `${tools[0].name} · ${tools[0].target}` : tools[0].name;
-	else if (tools.length > 1) phase = `${tools.length} ferramentas`;
+	if (tools.length === 1) {
+		const name = limparLinha(tools[0].name);
+		const target = limparLinha(tools[0].target);
+		phase = target ? `${name} · ${target}` : name;
+	} else if (tools.length > 1) phase = `${tools.length} ferramentas`;
 	return `${phase} · ${formatElapsed(state.elapsedMs)} · esc interrompe`;
 }
 

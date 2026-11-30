@@ -15,6 +15,7 @@ import { applyPrefsPatch, prefsDiff, validatePrefsPatch } from "../../src/hosts/
 import type { Facet } from "../../src/runtime/chord.ts";
 import { TuiRuntime } from "../../src/runtime/tui.ts";
 import { tuiCoreFacet } from "../../src/tui/core-commands.ts";
+import { ThemePicker } from "../../src/tui/settings.ts";
 import { restoreRuntime, snapshotRuntime } from "../../src/tui/snapshot.ts";
 import { LIGHT_THEME } from "../../src/tui/theme/builtin-themes.ts";
 import { createTheme } from "../../src/tui/theme/theme.ts";
@@ -218,6 +219,57 @@ test("/keybindings rebinds through savePrefs; launcher-owned keys are listed but
 	send("\r");
 	await poll(() => runtime.notices.some((notice) => notice.text.includes("Launcher-owned")));
 	assert.equal(grants.length, 1);
+});
+
+test("ThemePicker preserves the existing dark half when reconfirming or editing an automatic pair", async (t) => {
+	const { runtime } = await runtimeWith(t);
+	const pick = (steps: string[]) => {
+		let chosen: string | undefined;
+		const picker = new ThemePicker(runtime.ctx, "light/dark", (value) => {
+			chosen = value;
+		});
+		for (const input of steps) picker.handleInput(input);
+		return chosen;
+	};
+	// Reconfirming: Enter on automatic -> Enter on preselected light -> Enter on preselected dark.
+	assert.equal(pick(["\r", "\r", "\r"]), "light/dark");
+	// Changing only the light half (up from light to dark, then up to system) keeps the existing dark half.
+	assert.equal(pick(["\r", "\x1b[A", "\x1b[A", "\r", "\r"]), "system/dark");
+});
+
+test("/keybindings lists live contextual save bindings as rebindable and excludes unused app.* ids", async (t) => {
+	const { runtime, grants, screen, send } = await runtimeWith(t);
+	runtime.ctx.commands.runSlash("/keybindings");
+	await poll(async () => (await screen()).includes("Keybindings"));
+	for (const char of "save model selection") send(char);
+	await poll(async () => (await screen()).includes("Save model selection"));
+	assert(!(await screen()).includes("launcher-owned"));
+	send("\r");
+	await poll(async () => (await screen()).includes("Press the new key"));
+	send("\x0b");
+	await poll(() => grants.length === 1);
+	assert.deepEqual(grants[0], ["savePrefs", { patch: { keybindings: { "app.models.save": "ctrl+k" } } }]);
+	runtime.closeOverlays();
+
+	runtime.ctx.commands.runSlash("/keybindings");
+	await poll(async () => (await screen()).includes("Keybindings"));
+	for (const char of "save thinking level") send(char);
+	await poll(async () => (await screen()).includes("Save thinking level"));
+	assert(!(await screen()).includes("launcher-owned"));
+	send("\r");
+	await poll(async () => (await screen()).includes("Press the new key"));
+	send("\x0b");
+	await poll(() => grants.length === 2);
+	assert.deepEqual(grants[1], ["savePrefs", { patch: { keybindings: { "app.thinking.save": "ctrl+k" } } }]);
+	runtime.closeOverlays();
+
+	runtime.ctx.commands.runSlash("/keybindings");
+	await poll(async () => (await screen()).includes("Keybindings"));
+	for (const char of "enable all models") send(char);
+	await poll(
+		async () => (await screen()).includes("No matches") || !(await screen()).includes("Save model selection"),
+	);
+	assert(!(await screen()).includes("Enable all models"), "unused app.* defaults stay excluded");
 });
 
 test(

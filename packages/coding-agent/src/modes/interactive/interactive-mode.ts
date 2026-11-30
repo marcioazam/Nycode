@@ -197,6 +197,8 @@ export class InteractiveMode {
 	// Extension dialogs shown in the editor slot (select, confirm, input, editor, inline custom).
 	// The last entry is visible; see pushExtensionDialog().
 	extensionDialogs: Array<{ component: ExtensionDialogComponent; blocked: BlockedStatus | undefined }> = [];
+	/** Incremented on resetExtensionUI() so in-flight async custom UI factories discard stale components. */
+	extensionUIGeneration = 0;
 	/** Numbers the program status sources of blocking overlays, so closing one keeps the others. */
 	nextBlockingOverlayId = 0;
 	/**

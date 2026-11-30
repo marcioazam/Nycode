@@ -163,9 +163,15 @@ def check(
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=".")
+    ap.add_argument(
+        "-z", "--null", action="store_true", help="NUL-delimited paths on stdin"
+    )
     args = ap.parse_args()
     root = Path(args.root).resolve()
-    changed = [line.strip() for line in sys.stdin if line.strip()]
+    if args.null:
+        changed = [p for p in sys.stdin.read().split("\0") if p]
+    else:
+        changed = [line.strip() for line in sys.stdin if line.strip()]
     problems = check(root, changed, load_suffixes(root), load_upstream(), OWN_PREFIXES)
     for p in problems:
         print(p)

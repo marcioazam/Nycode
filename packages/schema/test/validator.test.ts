@@ -2,7 +2,8 @@
 
 import Type from "typebox";
 import { Check } from "typebox/value";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { Compiler } from "../src/compiler.ts";
 import { formats } from "../src/formats/index.ts";
 import { compile } from "../src/index.ts";
 
@@ -70,6 +71,48 @@ describe("errors", () => {
 			items: { $ref: "#/$defs/point" },
 		});
 		expect(validator.errors([{ x: 1 }, {}])).toEqual([{ path: "/1/x", keyword: "required", message: "missing" }]);
+	});
+
+	it("formats bigint literals in const, enum, nested const, and tagged union errors without throwing", () => {
+		expect(compile({ const: 100n }).errors(99n)).toEqual([{ path: "", keyword: "const", message: "expected 100n" }]);
+		expect(compile({ enum: [100n, 200n] }).errors(300n)).toEqual([
+			{ path: "", keyword: "enum", message: "expected one of [100n,200n]" },
+		]);
+		expect(compile({ const: { id: 100n, list: [1n, "a"] } }).errors({ id: 99n, list: [1n, "a"] })).toEqual([
+			{ path: "", keyword: "const", message: 'expected {"id":100n,"list":[1n,"a"]}' },
+		]);
+		const taggedBigint = compile({
+			anyOf: [
+				{ type: "object", properties: { version: { const: 1n } }, required: ["version"] },
+				{ type: "object", properties: { version: { const: 2n } }, required: ["version"] },
+			],
+		});
+		expect(taggedBigint.errors({ version: 3n })).toEqual([
+			{ path: "/version", keyword: "anyOf", message: "expected one of [1n,2n]" },
+		]);
+	});
+
+	it("reports dependentRequired errors even when legacy dependencies specifies the same key", () => {
+		const arrayCombined = compile({
+			type: "object",
+			dependentRequired: { a: ["b"] },
+			dependencies: { a: ["c"] },
+		});
+		expect(arrayCombined.errors({ a: 1, c: 1 })).toEqual([
+			{ path: "/b", keyword: "dependentRequired", message: "required when a is present" },
+		]);
+		expect(arrayCombined.errors({ a: 1, b: 1 })).toEqual([
+			{ path: "/c", keyword: "dependentRequired", message: "required when a is present" },
+		]);
+
+		const schemaCombined = compile({
+			type: "object",
+			dependentRequired: { a: ["b"] },
+			dependencies: { a: { required: ["c"] } },
+		});
+		expect(schemaCombined.errors({ a: 1, c: 1 })).toEqual([
+			{ path: "/b", keyword: "dependentRequired", message: "required when a is present" },
+		]);
 	});
 });
 
@@ -239,6 +282,29 @@ describe("schemas", () => {
 		};
 		expect(compile(items, { unresolvedRefs: "reject" }).check([2])).toBe(true);
 		expect(compile(items).check([2, 3])).toBe(false);
+	});
+
+	it("reuses the stripped unevaluated schema copy across repeated errors() calls", () => {
+		const schema = {
+			type: "object",
+			properties: { a: { type: "integer" } },
+			unevaluatedProperties: false,
+		};
+		const validator = compile(schema);
+		const spy = vi.spyOn(Compiler.prototype, "annotating");
+		try {
+			expect(validator.errors({ a: 1, extra1: 2 })).toEqual([
+				{ path: "/extra1", keyword: "unevaluatedProperties", message: "unknown field" },
+			]);
+			expect(validator.errors({ a: 1, extra2: 3 })).toEqual([
+				{ path: "/extra2", keyword: "unevaluatedProperties", message: "unknown field" },
+			]);
+			const strippedNodes = spy.mock.calls.map((call) => call[0]).filter((node) => node !== schema);
+			expect(strippedNodes).toHaveLength(2);
+			expect(strippedNodes[1]).toBe(strippedNodes[0]);
+		} finally {
+			spy.mockRestore();
+		}
 	});
 
 	it("explains errors under nested resources with a relative $id", () => {

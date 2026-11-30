@@ -84,7 +84,7 @@ class LspClient implements CoreLspToolClient {
 	private capabilities: ServerCapabilities | undefined;
 	private readonly documents = new DocumentStore();
 	private startPromise: Promise<void> | undefined;
-	private started = false;
+	private initialized = false;
 	private starting = false;
 	private unavailableReason: string | undefined;
 	private stderrTail = "";
@@ -113,7 +113,7 @@ class LspClient implements CoreLspToolClient {
 	}
 
 	get isStarted(): boolean {
-		return this.started && !this.unavailableReason && !!this.connection;
+		return this.initialized && !this.unavailableReason && !!this.connection;
 	}
 
 	get isStarting(): boolean {
@@ -133,20 +133,32 @@ class LspClient implements CoreLspToolClient {
 	}
 
 	async ensureStarted(signal?: AbortSignal): Promise<void> {
-		if (this.started && this.connection && !this.unavailableReason) return;
+		if (this.initialized && this.connection && !this.unavailableReason) return;
 		if (this.unavailableReason) throw new Error(this.unavailableReason);
 		this.startPromise ??= this.start(signal);
 		await this.startPromise;
 	}
 
+	private cleanupFailedStart(): void {
+		const connection = this.connection;
+		const child = this.process;
+		this.initialized = false;
+		this.connection = undefined;
+		this.process = undefined;
+		this.capabilities = undefined;
+		this.startPromise = undefined;
+		connection?.dispose();
+		if (child) terminateChild(child);
+	}
+
 	private async start(signal?: AbortSignal): Promise<void> {
+		if (!isExecutableAvailable(this.command.bin)) {
+			this.unavailableReason = `${this.server.id}: LSP binary not found: ${this.command.bin}`;
+			throw new Error(this.unavailableReason);
+		}
+
 		this.starting = true;
 		try {
-			if (!isExecutableAvailable(this.command.bin)) {
-				this.unavailableReason = `${this.server.id}: LSP binary not found: ${this.command.bin}`;
-				throw new Error(this.unavailableReason);
-			}
-
 			const child = spawn(this.command.bin, this.command.args, {
 				cwd: this.command.cwd,
 				env: this.command.env ? { ...process.env, ...this.command.env } : process.env,
@@ -159,8 +171,9 @@ class LspClient implements CoreLspToolClient {
 				this.stderrTail = `${this.stderrTail}${chunk.toString()}`.slice(-4000);
 			});
 			child.on("exit", (code, sig) => {
+				this.initialized = false;
+				this.capabilities = undefined;
 				this.unavailableReason = `${this.server.id}: LSP exited (${code ?? sig ?? "unknown"})${this.stderrTail ? `: ${this.stderrTail.trim()}` : ""}`;
-				this.started = false;
 				this.connection?.dispose();
 				this.connection = undefined;
 			});
@@ -191,7 +204,10 @@ class LspClient implements CoreLspToolClient {
 			}
 
 			if (signal?.aborted) throw new Error("aborted");
-			this.started = true;
+			this.initialized = true;
+		} catch (error) {
+			this.cleanupFailedStart();
+			throw error;
 		} finally {
 			this.starting = false;
 		}
@@ -234,7 +250,7 @@ class LspClient implements CoreLspToolClient {
 
 	async openOrChange(file: string, languageId: string, text: string, signal?: AbortSignal): Promise<OpenDocument> {
 		await this.ensureStarted(signal);
-		if (!this.connection) throw new Error(`${this.server.id}: LSP connection unavailable`);
+		if (!this.initialized || !this.connection) throw new Error(`${this.server.id}: LSP connection unavailable`);
 
 		const existing = this.documents.get(file);
 		if (!existing) {
@@ -254,7 +270,7 @@ class LspClient implements CoreLspToolClient {
 	}
 
 	async didSave(file: string): Promise<void> {
-		if (!this.connection || !supportsSave(this.capabilities)) return;
+		if (!this.initialized || !this.connection || !supportsSave(this.capabilities)) return;
 		const doc = this.documents.get(file);
 		if (!doc) return;
 		await this.connection.sendNotification(DidSaveTextDocumentNotification.method, {
@@ -264,7 +280,8 @@ class LspClient implements CoreLspToolClient {
 	}
 
 	private sendRequest<T>(method: string, params: unknown, label: string): Promise<T> {
-		if (!this.connection) return Promise.reject(new Error(`${this.server.id}: LSP connection unavailable`));
+		if (!this.initialized || !this.connection)
+			return Promise.reject(new Error(`${this.server.id}: LSP connection unavailable`));
 		return withTimeout(
 			this.connection.sendRequest(method, params) as Promise<T>,
 			REQUEST_TIMEOUT_MS,
@@ -359,9 +376,11 @@ class LspClient implements CoreLspToolClient {
 	async shutdown(): Promise<void> {
 		const connection = this.connection;
 		const child = this.process;
-		this.started = false;
+		this.initialized = false;
 		this.connection = undefined;
 		this.process = undefined;
+		this.capabilities = undefined;
+		this.startPromise = undefined;
 
 		if (child) {
 			await bestEffortWriteJsonRpc(child, { jsonrpc: "2.0", id: "lsp-shutdown", method: "shutdown" });
@@ -432,6 +451,7 @@ class LspManager {
 			this.backoff.delete(key);
 			return client;
 		} catch (error) {
+			if (this.clients.get(key) === client) this.clients.delete(key);
 			const previous = this.backoff.get(key);
 			const attempts = (previous?.attempts ?? 0) + 1;
 			const delayMs = Math.min(60_000, 1_000 * 2 ** Math.min(attempts, 6));

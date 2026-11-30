@@ -9,8 +9,10 @@ import {
 	closePanel,
 	conversationRoute,
 	errorText,
+	type Route,
 	requestReveal,
 	SidePanel,
+	sameRoute,
 	TableOfContents,
 	useCommandMenuRow,
 	useComposerState,
@@ -118,11 +120,18 @@ function TreeContents({
 			root.current?.querySelector(`[data-turn="${activeKey}"]`)?.scrollIntoView({ block: "nearest" });
 	}, [activeKey]);
 	// Opens a conversation of the session at a turn; on phones the panel, a sheet over the chat, closes.
-	const show = (conversation: number, entry: number) => {
+	const show = (conversation: number, entry: number, expected?: Route) => {
+		const current = nav.route;
+		if (
+			expected &&
+			!sameRoute(current, expected) &&
+			!sameRoute(current, conversationRoute(expected, session, conversation))
+		)
+			return;
 		requestReveal(session, conversation, entry);
-		if (wide && nav.route.conversation === conversation) return;
-		const next = conversationRoute(nav.route, session, conversation);
-		void nav.replace(wide ? next : { ...next, panel: undefined });
+		if (wide && current.conversation === conversation) return;
+		const next = conversationRoute(current, session, conversation);
+		void nav.replace(wide ? next : { ...next, panel: undefined }, expected ? current : undefined);
 	};
 	const actions: TurnActions = {
 		session,
@@ -137,11 +146,14 @@ function TreeContents({
 			if (turn.current) return show(tree.main, entry);
 			if (!held) return fail(new Error("The tree is not available"));
 			// Another branch's turn: the session switches to the branch storing it, which ends where that branch ends.
+			// Capture the route at pick time so a late completion never replaces a newer user navigation.
+			const expected = nav.route;
 			setPending(true);
 			held
 				.select({ conversation }, BACKGROUND_CONTEXT)
-				.then(() => show(conversation, entry))
+				.then(() => show(conversation, entry, expected))
 				.catch((error: unknown) => {
+					if (!sameRoute(nav.route, expected)) return;
 					setChosen(undefined);
 					fail(error);
 				})

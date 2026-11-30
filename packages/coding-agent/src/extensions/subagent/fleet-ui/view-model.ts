@@ -3,6 +3,7 @@
  * collapse and the row data. No I/O, no clock (callers pass `now`).
  * Record: docs/pi-agent-fleet-2026-11-12.md (A1, A7).
  */
+import { sanitizarTextoPlano } from "../../ui/a11y.ts";
 import type { RunRecord, RunState } from "../fleet/types.ts";
 import { listMeta } from "./style/runtime-label.ts";
 
@@ -125,6 +126,8 @@ function countVisible(node: Node): number {
 	return n;
 }
 
+const singleLine = (text: string): string => sanitizarTextoPlano(text).replace(/\s+/g, " ").trim();
+
 export function buildRows(records: readonly RunRecord[], opts: RowOptions): FleetRow[] {
 	const roots = buildTree(records);
 	for (const root of roots) markVisible(root, undefined, true, opts);
@@ -139,14 +142,14 @@ export function buildRows(records: readonly RunRecord[], opts: RowOptions): Flee
 			id: rec.id,
 			parentId: node.depth === 1 ? null : rec.parentId,
 			depth: node.depth,
-			agent: rec.agent,
-			meta: listMeta(rec),
+			agent: singleLine(rec.agent),
+			meta: listMeta(rec).map(singleLine),
 			task: firstLine(rec.task),
 			nth: 0,
 			state: rec.state,
 			...(rec.partial ? { partial: true as const } : {}),
-			activity: rec.activity ?? "",
-			error: rec.error,
+			activity: singleLine(rec.activity ?? ""),
+			error: rec.error === undefined ? undefined : singleLine(rec.error),
 			elapsedMs: Math.max(0, (rec.endedAt ?? opts.now) - rec.startedAt),
 			contextTokens: rec.tokens.context,
 			cost: rec.cost,
@@ -174,7 +177,10 @@ export function buildRows(records: readonly RunRecord[], opts: RowOptions): Flee
 }
 
 function firstLine(text: string | undefined): string {
-	return (text ?? "").split(/\r?\n/, 1)[0]!.replace(/\s+/g, " ").trim();
+	return sanitizarTextoPlano(text ?? "")
+		.split("\n", 1)[0]!
+		.replace(/\s+/g, " ")
+		.trim();
 }
 
 /** Repeated agent types among the visible rows get `nth` 1, 2, … in start order. */

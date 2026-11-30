@@ -75,11 +75,11 @@ test("minimalReasoning: off quando possível, menor nível quando não", () => {
 	assert.equal(mc.minimalReasoning({ reasoning: false, thinkingLevelMap: { off: null } }), undefined);
 });
 
-test("completeText repassa reasoning mínimo e stopReason", async () => {
+test("completeText repassa reasoning mínimo e rejeita stopReason length", async () => {
 	let seen: Loose;
 	mc.setCompleteBackend(async (_m: unknown, _c: unknown, o: Loose) => {
 		seen = o;
-		return { role: "assistant", content: [{ type: "text", text: '{"ok":true}' }], stopReason: "length", usage: {} };
+		return { role: "assistant", content: [{ type: "text", text: '{"ok":true}' }], stopReason: "stop", usage: {} };
 	});
 	const r = await mc.completeText(
 		{ reasoning: true, thinkingLevelMap: { off: null, minimal: null, low: "low" } },
@@ -87,9 +87,16 @@ test("completeText repassa reasoning mínimo e stopReason", async () => {
 		{ maxTokens: 10 },
 	);
 	assert.equal(seen.reasoning, "low");
-	assert.equal(r.stopReason, "length");
+	assert.equal(r.stopReason, "stop");
 	await mc.completeText({ reasoning: true, thinkingLevelMap: { off: null } }, "p", { reasoning: "high" });
 	assert.equal(seen.reasoning, "high");
+	mc.setCompleteBackend(async () => ({
+		role: "assistant",
+		content: [{ type: "text", text: '{"ok":true}' }],
+		stopReason: "length",
+		usage: {},
+	}));
+	await assert.rejects(() => mc.completeText({ reasoning: false }, "p", { maxTokens: 10 }), /completion length/);
 	mc.setCompleteBackend(null);
 });
 

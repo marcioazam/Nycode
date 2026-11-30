@@ -22,6 +22,9 @@ import { AuthUrlComponent } from "../../modes/interactive/components/auth-url.ts
 import { DynamicBorder } from "../../modes/interactive/components/dynamic-border.ts";
 import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
 import { getSelectListTheme, type Theme } from "../../modes/interactive/theme/theme.ts";
+import { sanitizarTextoPlano } from "../ui/a11y.ts";
+
+const safeLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
 export interface McpMenu {
 	title: string;
@@ -58,7 +61,7 @@ export interface McpUi {
 function frame(theme: Theme, title: string, body: Component[], footer?: string): Container {
 	const container = new Container();
 	container.addChild(new DynamicBorder((text: string) => theme.fg("accent", text)));
-	container.addChild(new Text(theme.fg("accent", theme.bold(title)), 1, 0));
+	container.addChild(new Text(theme.fg("accent", theme.bold(safeLine(title))), 1, 0));
 	for (const child of body) container.addChild(child);
 	if (footer) {
 		container.addChild(new Spacer(1));
@@ -125,25 +128,28 @@ export class McpManagerView implements McpUi, Component, Focusable {
 				const menu = build();
 				const wanted = selected ?? menu.selected;
 				const body: Component[] = [];
-				if (menu.details) body.push(new Text(this.theme.fg("muted", menu.details), 1, 0));
-				if (menu.error) body.push(new Text(this.theme.fg("error", menu.error), 1, 0));
+				if (menu.details) body.push(new Text(this.theme.fg("muted", sanitizarTextoPlano(menu.details)), 1, 0));
+				if (menu.error) body.push(new Text(this.theme.fg("error", sanitizarTextoPlano(menu.error)), 1, 0));
 				body.push(new Spacer(1));
-				const footer = `${keyHint("tui.select.confirm", menu.confirmLabel)} • ${keyHint("tui.select.cancel", menu.cancelLabel)}`;
+				const confirmLabel = safeLine(menu.confirmLabel);
+				const cancelLabel = safeLine(menu.cancelLabel);
+				const footer = `${keyHint("tui.select.confirm", confirmLabel)} • ${keyHint("tui.select.cancel", cancelLabel)}`;
 				if (menu.items.length === 0) {
-					body.push(new Text(this.theme.fg("muted", menu.empty ?? "Nothing to show."), 1, 0));
-					this.setContent(frame(this.theme, menu.title, body, keyHint("tui.select.cancel", menu.cancelLabel)), {
+					body.push(new Text(this.theme.fg("muted", sanitizarTextoPlano(menu.empty ?? "Nothing to show.")), 1, 0));
+					this.setContent(frame(this.theme, menu.title, body, keyHint("tui.select.cancel", cancelLabel)), {
 						handleInput: (data) => {
 							if (this.keybindings.matches(data, "tui.select.cancel")) finish(undefined);
 						},
 					});
 					return;
 				}
-				const list = new SelectList(
-					menu.items,
-					Math.min(menu.items.length, MAX_VISIBLE_ITEMS),
-					getSelectListTheme(),
-				);
-				const index = menu.items.findIndex((item) => item.value === wanted);
+				const safeItems: SelectItem[] = menu.items.map((item) => ({
+					...item,
+					label: safeLine(item.label || item.value) || "(unnamed)",
+					...(item.description !== undefined ? { description: safeLine(item.description) } : {}),
+				}));
+				const list = new SelectList(safeItems, Math.min(safeItems.length, MAX_VISIBLE_ITEMS), getSelectListTheme());
+				const index = safeItems.findIndex((item) => item.value === wanted);
 				if (index !== -1) list.setSelectedIndex(index);
 				selected = list.getSelectedItem()?.value;
 				list.onSelectionChange = (item) => {
@@ -162,7 +168,7 @@ export class McpManagerView implements McpUi, Component, Focusable {
 	}
 
 	status(title: string, message: string, onCancel?: () => void): void {
-		const body = [new Spacer(1), new Text(this.theme.fg("muted", message), 1, 0)];
+		const body = [new Spacer(1), new Text(this.theme.fg("muted", sanitizarTextoPlano(message)), 1, 0)];
 		if (!onCancel) {
 			this.setContent(frame(this.theme, title, body));
 			return;
@@ -259,7 +265,7 @@ export async function showMcpManager(
 		void manage(view).then(
 			() => done(),
 			(error: unknown) => {
-				ctx.ui.notify(error instanceof Error ? error.message : String(error), "error");
+				ctx.ui.notify(sanitizarTextoPlano(error instanceof Error ? error.message : String(error)), "error");
 				done();
 			},
 		);

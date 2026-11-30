@@ -39,6 +39,8 @@ export interface QuestionDetails {
 	dismissed?: boolean;
 	/** The user chose "Chat about this". */
 	chat?: boolean;
+	/** 0-based indices selected in multi-select mode, avoiding ambiguity when labels contain ", ". */
+	selectedIndices?: number[];
 }
 
 // Options with labels, optional descriptions, and optional markdown previews
@@ -123,6 +125,40 @@ export const shortHeader = (header: string | undefined): string | undefined =>
 	header === undefined ? undefined : header.slice(0, HEADER_MAX);
 
 export type QuestionAnswer = Answer;
+
+const multiSelectIndices = new WeakMap<object, readonly number[]>();
+
+/** Associates 0-based selected option indices with a multi-select Answer without mutating its wire shape. */
+export function recordSelectedIndices(answer: QuestionAnswer, indices: readonly number[]): QuestionAnswer {
+	if (answer) multiSelectIndices.set(answer, [...indices]);
+	return answer;
+}
+
+export function readSelectedIndices(answer: QuestionAnswer | undefined): readonly number[] | undefined {
+	return answer ? multiSelectIndices.get(answer) : undefined;
+}
+
+/** Fallback matcher for legacy comma-joined multi-select answers when `selectedIndices` is absent. */
+export function matchMultiSelectIndices(labels: readonly string[], rawAnswer: string): Set<number> {
+	if (rawAnswer === "") return new Set();
+	const search = (start: number, pos: number, chosen: number[]): number[] | undefined => {
+		if (pos === rawAnswer.length) return chosen;
+		for (let i = start; i < labels.length; i++) {
+			const piece = pos === 0 ? labels[i]! : `, ${labels[i]!}`;
+			if (rawAnswer.startsWith(piece, pos)) {
+				chosen.push(i);
+				const found = search(i + 1, pos + piece.length, chosen);
+				if (found) return found;
+				chosen.pop();
+			}
+		}
+		return undefined;
+	};
+	const exact = search(0, 0, []);
+	if (exact) return new Set(exact);
+	const padded = `, ${rawAnswer}, `;
+	return new Set(labels.flatMap((label, i) => (padded.includes(`, ${label}, `) ? [i] : [])));
+}
 
 /** A claimed offer raced against the open overlay: whichever answers first wins. */
 export interface RemoteQuestion {

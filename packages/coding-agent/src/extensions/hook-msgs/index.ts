@@ -5,11 +5,13 @@
 
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { sanitizarExibicao } from "../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import { dicaTecla, type Estado, estadoBg, estadoNome, icon, iconGap } from "../ui-visual/icons.ts";
 import { anima, esmaecer, safeAnsi } from "../ui-visual/motion/motion.ts";
 import { cartaoShell, PREVIA, saidaShell } from "../ui-visual/motion/shell.ts";
 import { terminou } from "../ui-visual/motion/vivo.ts";
+
+const safeLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
 type Theme = Parameters<typeof estadoBg>[1] & { bold?: (s: string) => string };
 type Resumo = { alvo: string; quando: string; detalhe: string[]; previa?: string };
@@ -51,7 +53,7 @@ const recuo = (): string => " ".repeat(1 + iconGap().length);
 const FALHA = /^(\[[^\]]+\]\s*)?(error|erro|fatal|traceback|exception|panic)\b|\b(falhou|failed|traceback)\b/i;
 
 const linhas = (content: string): string[] =>
-	sanitizarExibicao(content)
+	sanitizarTextoPlano(content)
 		.replace(REWAKE, "")
 		.split("\n")
 		.map((l) => l.trim())
@@ -80,32 +82,35 @@ const lote = (content: string): { ok: number; n: number } | undefined => {
 
 /** Aviso de subagente: cabeçalho de cada run (estado, agente, turnos) e o relatório depois dele. */
 const subagente = (content: string): Resumo => {
-	const rs = runs(content);
+	const clean = sanitizarTextoPlano(content);
+	const rs = runs(clean);
 	const um = rs.length === 1 ? rs[0]! : undefined;
 	const corpo = um
-		? content.slice(um.fim)
+		? clean.slice(um.fim)
 		: rs.length
-			? content.slice(content.indexOf("Background subagent run"))
-			: content.split("\n").slice(1).join("\n");
+			? clean.slice(clean.indexOf("Background subagent run"))
+			: clean.split("\n").slice(1).join("\n");
 	const relatorio =
 		!corpo.trim() || corpo.trim() === "(no output)"
 			? []
 			: corpo
 					.trim()
 					.split("\n")
-					.map((l) => l.trimEnd());
+					.map((l) => safeLine(l).trimEnd());
 	const duracao = /(\d+(?:[.,]\d+)?) ?(min|sec|s)\b/.exec(um?.cola ?? "");
-	const alvo = um
-		? `${um.agente} · ${um.turnos} ${um.turnos === 1 ? "turno" : "turnos"}${duracao ? ` · ${duracao[1]} ${duracao[2] === "sec" ? "s" : duracao[2]}` : ""}`
-		: rs.length
-			? `${rs.length} runs · ${[...new Set(rs.map((r) => r.agente))].join(", ")}`
-			: "chamada em segundo plano";
-	const l = lote(content);
+	const alvo = safeLine(
+		um
+			? `${um.agente} · ${um.turnos} ${um.turnos === 1 ? "turno" : "turnos"}${duracao ? ` · ${duracao[1]} ${duracao[2] === "sec" ? "s" : duracao[2]}` : ""}`
+			: rs.length
+				? `${rs.length} runs · ${[...new Set(rs.map((r) => r.agente))].join(", ")}`
+				: "chamada em segundo plano",
+	);
+	const l = lote(clean);
 	if (l) {
-		const itens = [...content.matchAll(/^\[([^\]\n]+)\] (\w+): ?(.*)$/gm)].map((m) => ({
-			agente: m[1]!,
+		const itens = [...clean.matchAll(/^\[([^\]\n]+)\] (\w+): ?(.*)$/gm)].map((m) => ({
+			agente: safeLine(m[1]!),
 			ok: m[2] === "completed",
-			texto: semMarkdown(m[3]!),
+			texto: safeLine(semMarkdown(m[3]!)),
 		}));
 		const item = itens.find((i) => !i.ok) ?? itens[0]; // o que falhou aparece primeiro
 		return {
@@ -119,8 +124,8 @@ const subagente = (content: string): Resumo => {
 	return {
 		alvo,
 		quando: "",
-		previa,
-		detalhe: [...rs.map((r) => `run ${r.id}${rs.length > 1 ? ` · ${r.agente}` : ""}`), ...relatorio],
+		previa: previa ? safeLine(previa) : undefined,
+		detalhe: [...rs.map((r) => safeLine(`run ${r.id}${rs.length > 1 ? ` · ${r.agente}` : ""}`)), ...relatorio],
 	};
 };
 
@@ -150,7 +155,11 @@ export const summarize = (customType: string, content: string): Resumo => {
 	if (customType === SUB) return subagente(content);
 	const quando = customType === "claude-async-hook" ? "assíncrono" : "ao parar";
 	if (customType === GATE) {
-		const arquivos = (/edited this turn \(([^)]*)\)/.exec(content)?.[1] ?? "").split(", ").filter(Boolean);
+		const clean = sanitizarTextoPlano(content);
+		const arquivos = (/edited this turn \(([^)]*)\)/.exec(clean)?.[1] ?? "")
+			.split(", ")
+			.map(safeLine)
+			.filter(Boolean);
 		const n = arquivos.length;
 		return {
 			// Faixa âmbar: antes `conclusão · N arquivos…` e `· ao parar`; agora só o resumo.
@@ -164,7 +173,7 @@ export const summarize = (customType: string, content: string): Resumo => {
 	}
 	const [primeira = "sem texto", ...detalhe] = linhas(content);
 	const tag = /^\[([^\]@]+)(?:@[^\]]*)?\]\s*(.*)$/.exec(primeira);
-	return { alvo: tag ? `${tag[1]} · ${tag[2]}` : primeira, quando, detalhe };
+	return { alvo: safeLine(tag ? `${tag[1]} · ${tag[2]}` : primeira), quando, detalhe: detalhe.map(safeLine) };
 };
 
 const textOf = (content: unknown): string =>
@@ -186,13 +195,14 @@ const horaDe = (ts: number) =>
 /** Fim do run = o cartão do Bash (antes caixa própria `▶ run · terminou`): mesmo título régua, prévia,
  * rodapé (`OK`, `OK · N avisos`, `Erro`, `Erro N`, `interrompido`) e dissolver; o nome do run ocupa o lugar do comando. */
 function cartaoFim(message: Mensagem, options: Opcoes, theme: Theme) {
-	const f = fimDe(textOf(message.content));
+	const f = fimDe(sanitizarTextoPlano(textOf(message.content)));
 	if (!f) return undefined;
 	const code = /exit (-?\d+)/.exec(f.fim)?.[1];
 	const erro = f.base === "failed" || f.base === "stopped" || (code !== undefined && code !== "0");
 	const home = process.env.HOME;
 	const s = saidaShell(f.saida.join("\n"), erro);
-	s.log = f.log && home && f.log.startsWith(home) ? `~${f.log.slice(home.length)}` : f.log;
+	const cleanLog = f.log ? safeLine(f.log) : undefined;
+	s.log = cleanLog && home && cleanLog.startsWith(home) ? `~${cleanLog.slice(home.length)}` : cleanLog;
 	if (erro)
 		s.estado =
 			f.base === "stopped" || f.fim.startsWith("sinal")
@@ -216,7 +226,7 @@ function cartaoFim(message: Mensagem, options: Opcoes, theme: Theme) {
 		state: { uiShell: s },
 	};
 	const c = cartaoShell(theme as never, ctx, {
-		comando: f.nome,
+		comando: safeLine(f.nome),
 		hora: horaDe(ts),
 		tecla: options.keyText?.("app.tools.expand") || "ctrl+o",
 		expandido: !!options.expanded,
@@ -249,7 +259,13 @@ function montarCaixa(message: Mensagem, options: Opcoes, theme: Theme) {
 	const tipo = String(message.customType ?? "");
 	const texto = textOf(message.content);
 	const estado = classify(tipo, texto);
-	const r = summarize(tipo, texto);
+	const raw = summarize(tipo, texto);
+	const r: Resumo = {
+		alvo: safeLine(raw.alvo),
+		quando: safeLine(raw.quando),
+		previa: raw.previa ? safeLine(raw.previa) : undefined,
+		detalhe: raw.detalhe.map(safeLine),
+	};
 	const cor = { warn: "warning", err: "error", ok: "success" }[estado];
 	const bold = theme.bold ?? ((s: string) => s);
 	// Sem ícone de estado: o estado vai por nome, na cor dele, após o título.
@@ -269,7 +285,7 @@ function montarCaixa(message: Mensagem, options: Opcoes, theme: Theme) {
 			try {
 				return desenhar(w);
 			} catch {
-				return wrapTextWithAnsi(texto, Math.max(1, w)); // um erro de desenho não pode derrubar o nycode
+				return wrapTextWithAnsi(sanitizarTextoPlano(texto), Math.max(1, w)); // um erro de desenho não pode derrubar o nycode
 			}
 		},
 		abre: r.detalhe.length > 0,

@@ -77,6 +77,23 @@ it("applies a JPEG's EXIF rotation and finds its frame header past large metadat
 	assert.deepEqual(imageSize(base64(jpeg(4032, 3024, 6, 60_000))), { width: 3024, height: 4032 });
 });
 
+it("keeps EXIF rotation when another non-EXIF APP1 segment (such as XMP) follows", () => {
+	const xmpBody = [...ascii("http://ns.adobe.com/xap/1.0/"), 0, ...ascii("<x:xmpmeta/>")];
+	const xmpSegment = [0xff, 0xe1, ...u16be(xmpBody.length + 2), ...xmpBody];
+	const withXmpAfter = (width: number, height: number, orientation: number) => {
+		const base = jpeg(width, height, orientation);
+		const sof = base.indexOf(0xc0) - 1;
+		return [...base.slice(0, sof), ...xmpSegment, ...base.slice(sof)];
+	};
+	const withXmpBefore = (width: number, height: number, orientation: number) => {
+		const base = jpeg(width, height, orientation);
+		return [...base.slice(0, 2), ...xmpSegment, ...base.slice(2)];
+	};
+	assert.deepEqual(imageSize(base64(withXmpAfter(4032, 3024, 6))), { width: 3024, height: 4032 });
+	assert.deepEqual(imageSize(base64(withXmpAfter(4032, 3024, 1))), { width: 4032, height: 3024 });
+	assert.deepEqual(imageSize(base64(withXmpBefore(4032, 3024, 6))), { width: 3024, height: 4032 });
+});
+
 it("gives no size for data that is no known image", () => {
 	assert.equal(imageSize(base64(ascii("not an image at all, just some text"))), undefined);
 	assert.equal(imageSize("%%%"), undefined);

@@ -34,4 +34,24 @@ describe("select submenu search", () => {
 
 		expect(selected).toEqual(["dark-green"]);
 	});
+
+	it("submits the highlighted item when tui.select.confirm is rebound away from Enter", () => {
+		setKeybindings(new KeybindingsManager({ "tui.select.confirm": "ctrl+y" }));
+		const selected: string[] = [];
+		const submenu = new SelectSubmenu(
+			"Theme",
+			"",
+			["dark-blue", "dark-green", "light"].map((value) => ({ value, label: value })),
+			"light",
+			(value) => selected.push(value),
+			() => {},
+			undefined,
+			{ searchable: true },
+		);
+
+		for (const char of "dark") submenu.handleInput(char);
+		submenu.handleInput("\r");
+
+		expect(selected).toEqual(["dark-blue"]);
+	});
 });

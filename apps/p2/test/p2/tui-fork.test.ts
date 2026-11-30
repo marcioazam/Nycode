@@ -161,3 +161,78 @@ test("/fork picks a message and opens the fork with it in the editor; /clone; do
 	await poll(() => runtime.notices.some((notice) => /subagent conversation is not supported/.test(notice.text)));
 	assert.equal(calls.fork?.length, 1);
 });
+
+test("/fork selector with 10 messages fits an 80x24 terminal and shows title and oldest message when selected", async (t) => {
+	const tenMessages = Array.from({ length: 10 }, (_, index) => input(index + 1, `msg-${index + 1}`));
+	const view: ConversationView = {
+		conversation: { id: ROOT_CONVERSATION_ID } as ConversationView["conversation"],
+		entries: tenMessages,
+		docs: { "nycode.agent": { model: { provider: "faux", modelId: "faux-1" } } } as ConversationView["docs"],
+	};
+	const { send, runtime, screen } = await topology(t, {
+		server: [
+			[
+				Sessions,
+				(_input, _principal, self) => ({
+					variant: "owner",
+					sessions: self.state([SESSION]),
+					defaultCwd: self.state("/work"),
+					defaultEnv: self.state(null),
+					operations: self.state([]),
+					dismissOperation: () => {},
+					create: () => SESSION,
+					relocate: () => {},
+					rename: () => {},
+					pin: () => {},
+					archive: () => {},
+					restore: () => {},
+					clone: () => SESSION,
+					fork: () => SESSION,
+				}),
+			],
+		],
+		worker: [
+			[
+				Chat,
+				(_raw, _principal, self) => ({
+					variant: "participant",
+					view: self.state(view),
+					model: self.state(META),
+					liveShell: self.state(null),
+					stats: self.state(null),
+					entries: () => ({ items: [], more: false }),
+					send: () => ({ submissionId: 1 }),
+					stop: () => ({ restored: [] }),
+					dequeue: () => ({ text: null }),
+					configure: () => {},
+					compact: () => ({ taskId: 1 }),
+					abortCompaction: () => ({ aborted: 0 }),
+					reset: () => {},
+					dequeueOwn: () => ({ restored: [], skipped: 0 }),
+					shell: () => ({ shellId: "x" }),
+					abortShell: () => ({ aborted: false }),
+				}),
+			],
+		],
+		facets: [tuiCoreFacet, chatTui],
+		columns: 80,
+	});
+	runtime.navigate("chat", "s");
+	const chat = () => {
+		const surface = runtime.ctx.surface("chat");
+		assert(surface instanceof ChatSurface);
+		return surface;
+	};
+	await poll(() => chat().editable);
+	typed(send, "/fork");
+	send(ENTER);
+	await poll(async () => (await screen()).includes("msg-10"));
+	// Move from index 9 (newest) up to index 0 (oldest).
+	for (let step = 0; step < 9; step++) send(UP);
+	await poll(async () => !(await screen()).includes("› msg-10"));
+	const shown = await screen();
+	assert.match(shown, /Fork from Message/, "selector title must not be clipped on an 80x24 terminal");
+	assert.match(shown, /› msg-1\b/, "selected oldest message must be visible");
+	assert.match(shown, /Message 1 of 10/, "selected oldest message metadata must be visible");
+	assert.match(shown, /\(1\/10\)/, "scroll indicator should reflect first item of 10");
+});

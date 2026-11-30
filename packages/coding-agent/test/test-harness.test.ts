@@ -4,10 +4,16 @@
  */
 
 import type { AgentTool } from "@nycode/agent-core";
-import type { AssistantMessage } from "@nycode/ai";
+import { type AssistantMessage, normalizeContext } from "@nycode/ai";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
-import { createHarness, createHarnessWithExtensions, type Harness } from "./test-harness.ts";
+import {
+	createFauxStreamFn,
+	createHarness,
+	createHarnessWithExtensions,
+	fauxModel,
+	type Harness,
+} from "./test-harness.ts";
 
 describe("test harness", () => {
 	let harness: Harness;
@@ -331,5 +337,73 @@ describe("test harness", () => {
 		const entries = harness.sessionManager.getEntries();
 		const messageEntries = entries.filter((e) => e.type === "message");
 		expect(messageEntries.length).toBeGreaterThanOrEqual(2); // user + assistant
+	});
+
+	it("aborts a delayed response when the session aborts before delayMs elapses", async () => {
+		let toolExecuted = false;
+		const echoTool: AgentTool = {
+			name: "echo",
+			label: "Echo",
+			description: "Echo back",
+			parameters: Type.Object({ text: Type.String() }),
+			execute: async () => {
+				toolExecuted = true;
+				return { content: [{ type: "text", text: "echoed" }], details: {} };
+			},
+		};
+
+		harness = await createHarness({
+			responses: [
+				{
+					text: "should never arrive",
+					toolCalls: [{ name: "echo", args: { text: "nope" } }],
+					delayMs: 300,
+				},
+				"after tool",
+			],
+			tools: [echoTool],
+			baseToolsOverride: { echo: echoTool },
+		});
+
+		const startedAt = Date.now();
+		const promptPromise = harness.session.prompt("cancel me");
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		await harness.session.abort();
+		await promptPromise;
+		const elapsedMs = Date.now() - startedAt;
+
+		expect(elapsedMs).toBeLessThan(250);
+		expect(toolExecuted).toBe(false);
+
+		const assistantMessages = harness.session.messages.filter((m): m is AssistantMessage => m.role === "assistant");
+		expect(assistantMessages).toHaveLength(1);
+		expect(assistantMessages[0].stopReason).toBe("aborted");
+		expect(assistantMessages[0].content).toEqual([]);
+	});
+
+	it("aborts immediately when called with an already-aborted AbortSignal", async () => {
+		const { streamFn } = createFauxStreamFn([
+			{
+				text: "should not emit",
+				toolCalls: [{ name: "echo", args: { text: "nope" } }],
+			},
+		]);
+		const controller = new AbortController();
+		controller.abort();
+
+		const stream = streamFn(fauxModel, normalizeContext({ messages: [] }), { signal: controller.signal });
+		const events = [];
+		for await (const event of stream) {
+			events.push(event);
+		}
+		const result = await stream.result();
+
+		expect(events).toHaveLength(1);
+		expect(events[0].type).toBe("error");
+		if (events[0].type === "error") {
+			expect(events[0].reason).toBe("aborted");
+		}
+		expect(result.stopReason).toBe("aborted");
+		expect(result.content).toEqual([]);
 	});
 });

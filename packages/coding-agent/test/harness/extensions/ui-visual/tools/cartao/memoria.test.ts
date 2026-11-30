@@ -166,3 +166,31 @@ test("integração: memory sem caixa nem fundo, o resultado cru não aparece for
 		assert.match(plain(call[0]), /Memory · saved · x/);
 		assert.ok(!call.join("").includes("customMessageBg") && !call.join("").includes("x]"));
 	}));
+
+test("S02R5-4: resumoMemoria e linhaMemoria sanitizam nome, erro e trechos sem emitir ESC ou payloads", () =>
+	amb(() => {
+		const evilName = "mem\x1b]52;c;QQ==\x07\x1b[2J\x1b[31m_a\x1b[0m\r";
+		const readOut = desenha(
+			{ action: "read", name: evilName },
+			txt("linha1\x1b]0;pwn\x07\x1b[2J ok\nlinha2\x1bPq#0\x1b\\ fim"),
+		).join("\n");
+		assert.ok(
+			!readOut.includes("\x1b") && !readOut.includes("\x07") && !readOut.includes("\r"),
+			JSON.stringify(readOut),
+		);
+		assert.ok(!readOut.includes("52;c;QQ==") && !readOut.includes("pwn"));
+		assert.ok(readOut.includes("mem_a") && readOut.includes("linha1 ok") && readOut.includes("linha2 fim"));
+
+		const errOut = desenha({ action: "save", name: evilName }, txt("falha\x1b]52;c;QQ==\x07\x1b[2J real"), {
+			isError: true,
+		}).join("\n");
+		assert.ok(!errOut.includes("\x1b") && !errOut.includes("\x07") && !errOut.includes("\r"), JSON.stringify(errOut));
+		assert.ok(!errOut.includes("52;c;QQ=="));
+		assert.ok(errOut.includes("mem_a") && errOut.includes("falha real"));
+
+		const partialOut = desenha({ action: "save", name: evilName }, undefined, { isPartial: true }, 200, "", 1000)
+			.join("\n")
+			.replace(/\x1b\[38;2;[\d;]+m|\x1b\[39m/g, "");
+		assert.ok(!partialOut.includes("\x1b") && !partialOut.includes("\x07"), JSON.stringify(partialOut));
+		assert.ok(partialOut.includes("mem_a"));
+	}));

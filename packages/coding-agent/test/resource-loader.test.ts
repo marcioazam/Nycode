@@ -170,7 +170,7 @@ describe("DefaultResourceLoader", () => {
 			expect(warnings[0].path).toBe("npm:broken-package");
 		});
 
-		it("should fail when an extension package manifest cannot be parsed", async () => {
+		it("should warn and continue when an extension package manifest cannot be parsed", async () => {
 			const packageRoot = join(tempDir, "invalid-extension-package");
 			const extensionsDir = join(packageRoot, "extensions");
 			mkdirSync(extensionsDir, { recursive: true });
@@ -183,7 +183,14 @@ describe("DefaultResourceLoader", () => {
 				settingsManager: SettingsManager.inMemory({ packages: [packageRoot] }),
 			});
 
-			await expect(loader.reload()).rejects.toThrow(SyntaxError);
+			await expect(loader.reload()).resolves.toBeUndefined();
+			expect(loader.getExtensions().extensions).toHaveLength(1);
+			expect(loader.getExtensions().warnings).toEqual([
+				{
+					path: join(packageRoot, "package.json"),
+					warning: expect.stringContaining("Could not read or parse package.json"),
+				},
+			]);
 		});
 
 		it("should discover skills from agentDir", async () => {

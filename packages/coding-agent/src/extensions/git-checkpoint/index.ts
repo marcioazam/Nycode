@@ -59,6 +59,8 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	let runNeedsSnapshot = true;
 	/** Whether the run about to start came from a prompt (see before_agent_start below). */
 	let promptedRun = false;
+	/** Whether the current turn already took (or attempted) a pre-turn snapshot. */
+	let turnSnapshotted = false;
 	let shadowDir: string | undefined;
 	let workTree: string | undefined;
 	// Set in ensureShadow: whether the live session has no session file (--no-session),
@@ -371,37 +373,44 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	 * snapshotted. The baseline commit that first recorded it after the checkpoint holds that
 	 * content. A file created after the checkpoint first appears in a snapshot commit instead
 	 * and is left in place, as documented. */
-	async function restoreLaterBaselines(ref: string): Promise<void> {
+	async function restoreLaterBaselines(ref: string): Promise<boolean> {
 		const inRef = await gitShadow(["ls-tree", "-r", "-z", "--name-only", ref]);
 		const added = await gitShadow([...ADDED_FILES_LOG, `${ref}..HEAD`]);
-		if (inRef.code !== 0 || added.code !== 0) return;
+		if (inRef.code !== 0 || added.code !== 0) return false;
 		const atCheckpoint = new Set(inRef.stdout.split("\0").filter(Boolean));
 		const bySha = new Map<string, string[]>();
 		for (const [file, commit] of firstAdditions(added.stdout, atCheckpoint)) {
 			if (commit.baseline) bySha.set(commit.sha, [...(bySha.get(commit.sha) ?? []), file]);
 		}
+		let restored = false;
 		for (const [sha, files] of bySha) {
 			// Sequential on purpose: each checkout takes the shadow repo's index lock.
-			await gitShadow(["checkout", "-f", sha, "--", ...files]); // NOSONAR typescript:S9382 - git's index lock forbids parallel checkouts
+			const result = await gitShadow(["checkout", "-f", sha, "--", ...files]); // NOSONAR typescript:S9382 - git's index lock forbids parallel checkouts
+			if (result.code === 0) restored = true;
 		}
+		return restored;
 	}
 
-	async function restoreCode(ctx: Pick<ExtensionContext, "ui">, checkpoint: Checkpoint): Promise<boolean> {
+	async function restoreCode(
+		ctx: Pick<ExtensionContext, "ui">,
+		checkpoint: Checkpoint,
+	): Promise<"restored" | "empty" | "failed"> {
 		if (!checkpoint.ref) {
 			ctx.ui.notify("Este ponto não tem snapshot de código · o código não foi alterado", "warning");
-			return true;
+			return "empty";
 		}
 		if (await snapshotIsEmpty(checkpoint.ref)) {
+			if (await restoreLaterBaselines(checkpoint.ref)) return "restored";
 			ctx.ui.notify("Este ponto não tem arquivos · o código não foi alterado", "warning");
-			return true;
+			return "empty";
 		}
 		const result = await gitShadow(["checkout", "-f", checkpoint.ref, "--", "."]);
 		if (result.code !== 0) {
 			ctx.ui.notify(`Não foi possível restaurar o código: ${result.stderr.trim()}`, "warning");
-			return false;
+			return "failed";
 		}
 		await restoreLaterBaselines(checkpoint.ref);
-		return true;
+		return "restored";
 	}
 
 	async function runRestoreMode(ctx: ExtensionCommandContext, checkpoint: Checkpoint): Promise<void> {
@@ -411,7 +420,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		);
 		const mode = RESTORE_CHOICES.find((choice) => choice.label === chosen)?.mode;
 		if (!mode) return;
-		if (mode !== "conversation" && mode !== "summary" && !(await restoreCode(ctx, checkpoint))) return;
+		if (mode !== "conversation" && mode !== "summary" && (await restoreCode(ctx, checkpoint)) === "failed") return;
 		let promptInEditor = false;
 		if (mode !== "code") {
 			rewinding = true;
@@ -436,6 +445,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		pending = undefined;
 		runNeedsSnapshot = true;
 		promptedRun = false;
+		turnSnapshotted = false;
 		runRef = undefined;
 		await ensureShadow(ctx);
 		const forkedFrom = event.reason === "fork" ? event.previousSessionFile : undefined;
@@ -495,6 +505,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	}
 
 	nycode.on("turn_start", async (_event, ctx) => {
+		turnSnapshotted = false;
 		if (!runNeedsSnapshot) return;
 		runNeedsSnapshot = false;
 		const prompted = promptedRun;
@@ -508,6 +519,18 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			runRef = continued.ref;
 			return;
 		}
+		turnSnapshotted = true;
+		pending = await snapshot();
+	});
+
+	// Steering and follow-up user messages arrive in a later turn of an active run,
+	// where agent_start and before_agent_start do not re-fire. Snapshot before the
+	// model acts on the new user message so /rewind can restore to before it.
+	nycode.on("message_start", async (event) => {
+		if (event.message.role !== "user") return;
+		if (turnSnapshotted || pending) return;
+		if (process.env.CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING === "1") return;
+		turnSnapshotted = true;
 		pending = await snapshot();
 	});
 
@@ -589,7 +612,9 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		);
 		if (choice !== YES_RESTORE_CODE) return;
 		try {
-			if (await restoreCode(ctx, checkpoint)) ctx.ui.notify("Código restaurado para este ponto", "info");
+			if ((await restoreCode(ctx, checkpoint)) === "restored") {
+				ctx.ui.notify("Código restaurado para este ponto", "info");
+			}
 		} catch (error) {
 			ctx.ui.notify(`Não foi possível restaurar o código: ${errorMessage(error)}`, "warning");
 		}
@@ -603,18 +628,13 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			"Restaurar os arquivos para este ponto? As mudanças feitas depois dele se perdem.",
 			[YES_RESTORE_CODE, NO_RESTORE_CODE],
 		);
-		if (choice === YES_RESTORE_CODE) {
-			if (await snapshotIsEmpty(checkpoint.ref)) {
-				ctx.ui.notify("Este ponto não tem arquivos · o código não foi alterado", "warning");
-				return;
+		if (choice !== YES_RESTORE_CODE) return;
+		try {
+			if ((await restoreCode(ctx, checkpoint)) === "restored") {
+				ctx.ui.notify("Código restaurado para este ponto", "info");
 			}
-			const result = await gitShadow(["checkout", "-f", checkpoint.ref, "--", "."]);
-			ctx.ui.notify(
-				result.code === 0
-					? "Código restaurado para este ponto"
-					: `Não foi possível restaurar o código: ${result.stderr.trim()}`,
-				result.code === 0 ? "info" : "warning",
-			);
+		} catch (error) {
+			ctx.ui.notify(`Não foi possível restaurar o código: ${errorMessage(error)}`, "warning");
 		}
 	});
 }

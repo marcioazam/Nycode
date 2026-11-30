@@ -3,7 +3,7 @@
 // denied: hooks are a gate the agent may not skip). Port of `check_git` of permissions/rules.py.
 import * as fs from "node:fs";
 import { type Finding, shortFlags } from "../lex/tokens.ts";
-import { abspath, dirname, join, normpath, pyStrip } from "../py-path.ts";
+import { abspath, dirname, expanduser, isabs, join, normpath, pyStrip } from "../py-path.ts";
 import { isSecretFile } from "./read.ts";
 
 export const PROTECTED_BRANCHES = new Set(["main", "master"]);
@@ -43,6 +43,28 @@ function firstLine(path: string): string {
 	}
 }
 
+function branchFromGitDir(gitDir: string): string | undefined {
+	if (!isDir(gitDir)) return undefined;
+	try {
+		const head = firstLine(join(gitDir, "HEAD"));
+		return head.startsWith(HEADS_PREFIX) ? head.slice(HEADS_PREFIX.length) : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function resolveFrom(base: string, target: string): string {
+	const expanded = expanduser(target);
+	if (isabs(expanded)) return abspath(expanded);
+	return base ? abspath(join(base, expanded)) : "";
+}
+
+function stepDir(base: string, dir: string): string {
+	if (dir === "") return base;
+	const next = resolveFrom(base, dir);
+	return next && isDir(next) ? next : "";
+}
+
 /** Current branch read from HEAD (`.git/HEAD` or a worktree's gitdir) upward from cwd, with no subprocess. */
 export function currentBranch(cwd: string): string | undefined {
 	let d = cwd ? abspath(cwd) : "";
@@ -54,10 +76,7 @@ export function currentBranch(cwd: string): string | undefined {
 				if (!first.startsWith("gitdir:")) return undefined;
 				g = join(d, pyStrip(first.slice(7)));
 			}
-			if (isDir(g)) {
-				const head = firstLine(join(g, "HEAD"));
-				return head.startsWith(HEADS_PREFIX) ? head.slice(HEADS_PREFIX.length) : undefined;
-			}
+			if (isDir(g)) return branchFromGitDir(g);
 			const parent = dirname(d);
 			if (parent === d) break;
 			d = parent;
@@ -216,7 +235,18 @@ function gitObjectSpecPath(arg: string): string | undefined {
 	return arg.slice(idx + 1);
 }
 
-function checkPush(rest: string[], cwd: string): Finding[] {
+function resolveBranch(cwd: string, gitDir: string | undefined, workTree: boolean, bare: boolean): string | undefined {
+	if (gitDir !== undefined) {
+		if (gitDir === "") return undefined;
+		const resolved = resolveFrom(cwd, gitDir);
+		return resolved ? branchFromGitDir(resolved) : undefined;
+	}
+	if (bare) return cwd ? branchFromGitDir(cwd) : undefined;
+	if (workTree) return undefined;
+	return currentBranch(cwd);
+}
+
+function checkPush(rest: string[], head: string | undefined, repoOverridden: boolean): Finding[] {
 	const flags = shortFlags(rest);
 	const pos: string[] = [];
 	let skip = false;
@@ -228,8 +258,9 @@ function checkPush(rest: string[], cwd: string): Finding[] {
 	const refspecs = pos.slice(1);
 	const force = [...flags].some((f) => f === "-f" || f.startsWith("--force")) || pos.some((a) => a.startsWith("+"));
 	const targets = new Set(pos.map((a) => stripRef(lstripPlus(a).split(":").at(-1) as string)));
-	const head = currentBranch(cwd) ?? "";
-	for (const t of [...targets]) if (t === "HEAD" || t === "@") targets.add(head);
+	const headName = head ?? "";
+	const targetsHead = targets.has("HEAD") || targets.has("@");
+	if (targetsHead) targets.add(headName);
 	if (deletesProtected(rest)) {
 		return [
 			["deny", "git push apagando main/master", { ruleId: "git.push-delete-protected", nonWaivableInChild: true }],
@@ -257,12 +288,21 @@ function checkPush(rest: string[], cwd: string): Finding[] {
 			],
 		];
 	}
-	if (force && implicit && PROTECTED_BRANCHES.has(head)) {
+	if (force && implicit && PROTECTED_BRANCHES.has(headName)) {
 		return [
 			[
 				"deny",
 				"git push forçado da branch main/master",
 				{ ruleId: "git.push-force-protected", nonWaivableInChild: true },
+			],
+		];
+	}
+	if (force && (implicit || targetsHead) && head === undefined && repoOverridden) {
+		return [
+			[
+				"deny",
+				"git push forçado com branch desconhecida após opção de repositório",
+				{ ruleId: "git.push-force-unknown-branch", nonWaivableInChild: true },
 			],
 		];
 	}
@@ -277,7 +317,11 @@ function checkPush(rest: string[], cwd: string): Finding[] {
 
 /** Findings of a `git` invocation; `cwdInput` is where the branch of a refspec-less push is read. */
 export function checkGit(args: string[], cwdInput: string): Finding[] {
-	let cwd = cwdInput;
+	let cwd = cwdInput ? abspath(cwdInput) : "";
+	let gitDir: string | undefined;
+	let workTree = false;
+	let bare = false;
+	let repoOverridden = false;
 	const found: Finding[] = [];
 	let i = 0;
 	while (i < args.length && args[i].startsWith("-")) {
@@ -289,8 +333,25 @@ export function checkGit(args: string[], cwdInput: string): Finding[] {
 		) {
 			found.push(["ask", "git com alias definido em linha (-c alias.x=...)", { ruleId: "git.inline-alias" }]);
 		}
-		if (["-C", "--git-dir", "--work-tree"].includes(a) || a.startsWith("--git-dir=") || a.startsWith("--work-tree="))
-			cwd = "";
+		if (a === "-C") {
+			repoOverridden = true;
+			cwd = i + 1 < args.length ? stepDir(cwd, args[i + 1]) : "";
+		} else if (a.startsWith("-C") && a.length > 2) {
+			repoOverridden = true;
+			cwd = stepDir(cwd, a.slice(2));
+		} else if (a === "--git-dir") {
+			repoOverridden = true;
+			gitDir = i + 1 < args.length ? args[i + 1] : "";
+		} else if (a.startsWith("--git-dir=")) {
+			repoOverridden = true;
+			gitDir = a.slice("--git-dir=".length);
+		} else if (a === "--work-tree" || a.startsWith("--work-tree=")) {
+			repoOverridden = true;
+			workTree = true;
+		} else if (a === "--bare") {
+			repoOverridden = true;
+			bare = true;
+		}
 		i += GIT_VALUE_OPTS.has(a) ? 2 : 1;
 	}
 	if (i >= args.length) return found;
@@ -305,7 +366,7 @@ export function checkGit(args: string[], cwdInput: string): Finding[] {
 	];
 	if (sub === "push") {
 		if (skipsHooks(rest, PUSH_VALUE_OPTS_SHORT, PUSH_VALUE_OPTS, false)) found.push(skip);
-		return [...found, ...checkPush(rest, cwd)];
+		return [...found, ...checkPush(rest, resolveBranch(cwd, gitDir, workTree, bare), repoOverridden)];
 	}
 	if (sub === "commit" && skipsHooks(rest, COMMIT_VALUE_SHORT, COMMIT_VALUE_LONG, true)) found.push(skip);
 	if (sub === "merge" && skipsHooks(rest, MERGE_VALUE_SHORT, MERGE_VALUE_LONG, false)) found.push(skip);

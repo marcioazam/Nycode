@@ -82,3 +82,14 @@ test("ações: todo id de tecla do nycode tem rótulo pt-BR e contexto; extensã
 async function gerenteLocal() {
 	return gerenteReal();
 }
+
+test("S02R1-9: todos-widget não cataloga argumentos como aliases com vírgula", () => {
+	const entry = cat.findCommand("todos-widget");
+	assert.ok(entry && !entry.viaAlias);
+	assert.equal(entry.cmd.aliases, undefined);
+	assert.equal(cat.findCommand("off"), undefined);
+	assert.equal(cat.findCommand("off,"), undefined);
+	assert.equal(cat.findCommand("compact,"), undefined);
+	assert.equal(cat.findCommand("full"), undefined);
+	assert.match(entry.cmd.desc, /\/todos-widget off\|compact\|full/);
+});

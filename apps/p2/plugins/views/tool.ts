@@ -175,10 +175,14 @@ export function createViewsExtension() {
 				output: obj({ closed: str() }),
 				replay: "safe",
 				run: async ({ id }, api, context) => {
-					const view = (await readViews(api, context)).views.find((each) => each.id === id);
-					if (!view) throw new Error(`No view "${id}"`);
+					let details = await api.memo<ViewDetails>("closed", context);
+					if (!details) {
+						const view = (await readViews(api, context)).views.find((each) => each.id === id);
+						if (!view) throw new Error(`No view "${id}"`);
+						details = await api.memo("closed", detailsOf("close", view), context);
+					}
 					await api.commit((tx) => removeView(tx, id), context);
-					return { value: { closed: id }, text: `Closed view "${id}".`, details: detailsOf("close", view) };
+					return { value: { closed: id }, text: `Closed view "${id}".`, details };
 				},
 			}),
 			viewTool<{ layout: JsonValue }>({

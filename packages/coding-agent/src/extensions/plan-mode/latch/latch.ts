@@ -7,7 +7,7 @@
  * once on exit to `idle` (without duplicating `plan-mode-ended` sent by shortcut toggle).
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getAgentDir } from "../../../config.ts";
@@ -211,9 +211,11 @@ export function createPlanSectionHost(deps: {
 		ask: async (title) => (await deps.getCtx()?.ui.input(title, "")) ?? undefined,
 		open: async (markdown) => {
 			const currentFile = deps.getPlanFile();
-			const file =
-				currentFile && existsSync(currentFile) ? currentFile : join(tmpdir(), `nycode-plan-${process.pid}.md`);
-			if (file !== currentFile) writeFileSync(file, markdown);
+			let file = currentFile && existsSync(currentFile) ? currentFile : "";
+			if (!file) {
+				file = join(mkdtempSync(join(tmpdir(), "nycode-plan-")), "plan.md");
+				writeFileSync(file, markdown, { mode: 0o600, flag: "wx" });
+			}
 			return (await openPlanFile(file)) ? undefined : `não consegui abrir: ${file}`;
 		},
 		show: (items) => {
