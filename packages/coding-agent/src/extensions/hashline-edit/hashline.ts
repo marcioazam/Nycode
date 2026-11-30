@@ -47,7 +47,9 @@ export function applyLineEdit(content: string, edit: LineEdit): string {
 		[endLine, edit.endTag],
 	] as const) {
 		const actual = lineTag(lines[line - 1]);
-		if (actual !== tag) throw new Error(`Line ${line} changed (tag ${actual}, expected ${tag}); read the file again`);
+		// Models copy the tag as displayed (`27#8e3f|`), so `#8e3f` and `8E3F` name the same tag.
+		const wanted = tag.replace(/^#/, "").toLowerCase();
+		if (actual !== wanted) throw new Error(`Line ${line} changed (tag ${actual}, expected ${wanted}); read the file again`);
 	}
 	// A CRLF file keeps its line endings: split on \n leaves the \r on each kept line.
 	const cr = content.includes("\r\n") ? "\r" : "";

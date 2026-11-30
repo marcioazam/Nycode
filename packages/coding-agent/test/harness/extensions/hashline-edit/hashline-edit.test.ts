@@ -69,6 +69,12 @@ describe("hashline edit mode", () => {
 		).rejects.toThrow("Line 2 changed");
 	});
 
+	it("accepts a tag copied with its # or in upper case (found by the edit-format eval)", () => {
+		const tag = lineTag("b");
+		const edit = { startLine: 2, endLine: 2, newText: "B" };
+		expect(applyLineEdit("a\nb", { ...edit, startTag: `#${tag}`, endTag: tag.toUpperCase() })).toBe("a\nB");
+	});
+
 	it("rejects an invalid range", () => {
 		expect(() => applyLineEdit("a", { startLine: 2, endLine: 1, startTag: "", endTag: "", newText: "" })).toThrow(
 			"Invalid range",

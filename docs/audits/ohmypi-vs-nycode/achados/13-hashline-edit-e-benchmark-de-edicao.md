@@ -58,6 +58,8 @@ Em `packages/coding-agent/src/core/tools/edit.ts:138-217`, `edit-diff.ts:343-406
 
 - `edit.ts` retorna diff em janelas de `32` linhas (`generateEditDiff`), preserva BOM/CRLF e usa `constrainedSampling` (`json_schema`, `strict: "prefer"`). O `read.ts` do `nycode` retorna texto limpo **sem** prefixos `N#TAG` por linha.
 
+> **Resultado do eval (2026-11-30)**: `npm run eval:edit` com `claude-haiku-5-5` e 3 casos. Depois de corrigir um bug do formato (tag copiada com `#`), `replace` e `hashline-lite` acertam 3/3; o hashline usa 30% menos tokens totais, com custo estimado igual. Sem ganho de acerto, o modo fica opt-in (`NYCODE_EDIT_MODE=hashline`). Detalhes em [STATUS.md](../STATUS.md).
+
 ## Diferença concreta
 
 | Aspecto | `omp` (`v19.2.1`) | `nycode` (`00fed2ae`) |
