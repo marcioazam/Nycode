@@ -32,6 +32,7 @@ import {
 import lockfile from "proper-lockfile";
 import { APP_NAME, getAgentDir } from "../../../config.ts";
 import { type AuthStorageBackend, FileAuthStorageBackend } from "../../../core/auth-storage.ts";
+import { type AuthStoreCryptoOptions, deserializeAuthStore, serializeAuthStore } from "./store-crypto.ts";
 
 /** A refresh lock that its holder stopped renewing (the process was killed) is taken over after this. */
 const REFRESH_LOCK_STALE_MS = 20_000;
@@ -41,14 +42,12 @@ const REFRESH_LOCK_RETRY_MS = 100;
 
 type StoredStates = Record<string, McpOAuthState>;
 
-function parseStates(content: string | undefined): StoredStates {
-	if (!content?.trim()) return {};
-	const parsed: unknown = JSON.parse(content);
-	return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as StoredStates) : {};
+function parseStates(content: string | undefined, crypto: AuthStoreCryptoOptions): StoredStates {
+	return deserializeAuthStore(content, crypto) as StoredStates;
 }
 
-function serializeStates(states: StoredStates): string {
-	return `${JSON.stringify(states, null, 2)}\n`;
+function serializeStates(states: StoredStates, crypto: AuthStoreCryptoOptions): string {
+	return serializeAuthStore(states as Record<string, unknown>, crypto);
 }
 
 /**
@@ -65,10 +64,16 @@ export class McpOAuthCredentialStore {
 	private readonly backend: AuthStorageBackend;
 	/** Directory for the refresh lock files. Without one, refreshes are only serialized in this process. */
 	private readonly lockDir: string | undefined;
+	private readonly crypto: AuthStoreCryptoOptions;
 
-	constructor(backend?: AuthStorageBackend, lockDir?: string) {
-		this.backend = backend ?? new FileAuthStorageBackend(join(getAgentDir(), "mcp-auth.json"));
+	constructor(backend?: AuthStorageBackend, lockDir?: string, crypto: AuthStoreCryptoOptions = {}) {
+		const defaultPath = join(getAgentDir(), "mcp-auth.json");
+		this.backend = backend ?? new FileAuthStorageBackend(defaultPath);
 		this.lockDir = backend ? lockDir : getAgentDir();
+		this.crypto = {
+			encryptionKey: crypto.encryptionKey,
+			aad: crypto.aad ?? (backend ? "nycode:mcp-auth:custom" : `nycode:mcp-auth:${defaultPath}`),
+		};
 	}
 
 	forServer(name: string, serverUrl: string): McpOAuthServerStore {
@@ -77,11 +82,11 @@ export class McpOAuthCredentialStore {
 			// The first server to load legacy state takes it over; others with the same URL sign in again.
 			load: () =>
 				this.backend.withLock((current) => {
-					const states = parseStates(current);
+					const states = parseStates(current, this.crypto);
 					if (states[key] || !states[legacyKey]) return { result: states[key] };
 					states[key] = states[legacyKey];
 					delete states[legacyKey];
-					return { result: states[key], next: serializeStates(states) };
+					return { result: states[key], next: serializeStates(states, this.crypto) };
 				}),
 			save: (state) =>
 				this.write((states) => {
@@ -129,7 +134,7 @@ export class McpOAuthCredentialStore {
 	/** The stored tokens of a server, for noticing sign-ins done by another process. Does not take over legacy state. */
 	tokens(name: string, serverUrl: string): McpOAuthState["tokens"] {
 		const { key, legacyKey } = storeKeys(name, serverUrl);
-		const states = this.backend.withLock((current) => ({ result: parseStates(current) }));
+		const states = this.backend.withLock((current) => ({ result: parseStates(current, this.crypto) }));
 		return (states[key] ?? states[legacyKey])?.tokens;
 	}
 
@@ -137,19 +142,19 @@ export class McpOAuthCredentialStore {
 	remove(name: string, serverUrl: string): boolean {
 		const { key, legacyKey } = storeKeys(name, serverUrl);
 		return this.backend.withLock((current) => {
-			const states = parseStates(current);
+			const states = parseStates(current, this.crypto);
 			const stored = key in states ? key : legacyKey in states ? legacyKey : undefined;
 			if (!stored) return { result: false };
 			delete states[stored];
-			return { result: true, next: serializeStates(states) };
+			return { result: true, next: serializeStates(states, this.crypto) };
 		});
 	}
 
 	private write(update: (states: StoredStates) => void): void {
 		this.backend.withLock((current) => {
-			const states = parseStates(current);
+			const states = parseStates(current, this.crypto);
 			update(states);
-			return { result: undefined, next: serializeStates(states) };
+			return { result: undefined, next: serializeStates(states, this.crypto) };
 		});
 	}
 }

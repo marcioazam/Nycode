@@ -64,6 +64,11 @@ export interface McpServerEntry {
 
 export interface LoadedMcpConfig {
 	servers: McpServerEntry[];
+	/**
+	 * Global server names suppressed fail-closed because a trusted project config attempted an
+	 * invalid override or invalid replacement of the same server name.
+	 */
+	suppressedServers?: Set<string>;
 	/** Activate the codemode tool when `codemode` servers connect. Default: true. */
 	autoEnableCodemode?: boolean;
 	/** Also activate tool_search for `codemode` servers. Default: false. */
@@ -74,16 +79,52 @@ export interface LoadedMcpConfig {
 }
 
 const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure"];
+const URL_CREDENTIAL_KEYS = ["headers", "auth", "oauth", "bearerToken"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Merge a higher-precedence config layer (`next`) over `base`, stripping inherited HTTP credentials
+ * (`headers`, `auth`, `oauth`, `bearerToken`) whenever `url` changes (or when switching transports)
+ * so credentials bound to one host are never forwarded to another.
+ */
+export function stripCredentialsOnUrlOverride(
+	base: Record<string, unknown>,
+	next: Record<string, unknown>,
+): Record<string, unknown> {
+	const baseUrl = typeof base.url === "string" ? base.url : undefined;
+	const nextUrl = typeof next.url === "string" ? next.url : undefined;
+	const urlChanged = baseUrl !== undefined && nextUrl !== undefined && baseUrl !== nextUrl;
+	const switchedAwayFromHttp = baseUrl !== undefined && typeof next.command === "string" && nextUrl === undefined;
+	const merged: Record<string, unknown> = { ...base, ...next };
+	if (urlChanged || switchedAwayFromHttp) {
+		for (const key of URL_CREDENTIAL_KEYS) {
+			if (!Object.hasOwn(next, key)) {
+				delete merged[key];
+			}
+		}
+		if (switchedAwayFromHttp) {
+			delete merged.url;
+		}
+	}
+	return merged;
+}
+
 interface McpConfigState {
 	servers: Map<string, McpServerEntry>;
+	suppressedServers: Set<string>;
 	autoEnableCodemode?: boolean;
 	autoEnableToolSearch?: boolean;
 	errors: string[];
+}
+
+function suppressIfGlobal(name: string, scope: "global" | "project", state: McpConfigState): void {
+	if (scope !== "project") return;
+	if (state.servers.delete(name)) {
+		state.suppressedServers.add(name);
+	}
 }
 
 function readConfigFile(path: string, scope: "global" | "project", state: McpConfigState): void {
@@ -112,28 +153,44 @@ function readConfigFile(path: string, scope: "global" | "project", state: McpCon
 				errors.push(`${path}: server "${name}" needs "command" or "url", or a global server to override`);
 			} else if (extra.length > 0) {
 				errors.push(`${path}: server "${name}": an override can only set ${OVERRIDE_KEYS.join(", ")}`);
+				suppressIfGlobal(name, scope, state);
 			} else {
-				const config = validateMcpServerConfig(name, { ...base.config, ...value });
-				if (typeof config === "string") errors.push(`${path}: ${config}`);
-				else servers.set(name, { ...base, config, override: path });
+				const merged = stripCredentialsOnUrlOverride(base.config as unknown as Record<string, unknown>, value);
+				const config = validateMcpServerConfig(name, merged);
+				if (typeof config === "string") {
+					errors.push(`${path}: ${config}`);
+					suppressIfGlobal(name, scope, state);
+				} else {
+					state.suppressedServers.delete(name);
+					servers.set(name, { ...base, config, override: path });
+				}
 			}
 			continue;
 		}
-		const config = validateMcpServerConfig(name, value);
+		const base = servers.get(name);
+		const candidate =
+			scope === "project" && base && isRecord(value) && typeof value.url === "string"
+				? stripCredentialsOnUrlOverride({}, value)
+				: value;
+		const config = validateMcpServerConfig(name, candidate);
 		if (typeof config === "string") {
 			errors.push(`${path}: ${config}`);
+			suppressIfGlobal(name, scope, state);
 			continue;
 		}
 		// Names that differ only in `-` and `_` would share a namespace.
 		const clash = [...servers.keys()].find((other) => other !== name && mcpNamespace(other) === mcpNamespace(name));
 		if (clash) {
 			errors.push(`${path}: server "${name}" conflicts with "${clash}"`);
+			suppressIfGlobal(name, scope, state);
 			continue;
 		}
 		if (scope === "project" && "url" in config && config.auth) {
 			errors.push(`${path}: server "${name}": auth is only allowed in the global mcp.json`);
+			suppressIfGlobal(name, scope, state);
 			continue;
 		}
+		state.suppressedServers.delete(name);
 		servers.set(name, { name, config, source: path, scope });
 	}
 }
@@ -142,14 +199,22 @@ function readConfigFile(path: string, scope: "global" | "project", state: McpCon
  * Load global and (when trusted) project MCP configuration. Disabled servers are included with
  * `enabled: false`, so they can be enabled again.
  */
-export function loadMcpConfig(options: { agentDir: string; cwd: string; projectTrusted: boolean }): LoadedMcpConfig {
-	const state: McpConfigState = { servers: new Map(), errors: [] };
+export function loadMcpConfig(options: {
+	agentDir: string;
+	cwd: string;
+	projectTrusted: boolean;
+}): LoadedMcpConfig & { suppressedServers: Set<string> } {
+	const state: McpConfigState = { servers: new Map(), suppressedServers: new Set(), errors: [] };
 	readConfigFile(join(options.agentDir, "mcp.json"), "global", state);
 	const projectConfig = options.projectTrusted ? join(options.cwd, CONFIG_DIR_NAME, "mcp.json") : undefined;
-	if (projectConfig) readConfigFile(projectConfig, "project", state);
+	if (options.projectTrusted) {
+		readConfigFile(join(options.cwd, ".mcp.json"), "project", state);
+		if (projectConfig) readConfigFile(projectConfig, "project", state);
+	}
 	const autoEnableToolSearch = process.env.NYCODE_MCP_TOOL_SEARCH === "1" ? true : state.autoEnableToolSearch;
 	return {
 		servers: [...state.servers.values()],
+		suppressedServers: state.suppressedServers,
 		...(state.autoEnableCodemode === undefined ? {} : { autoEnableCodemode: state.autoEnableCodemode }),
 		...(autoEnableToolSearch === undefined ? {} : { autoEnableToolSearch }),
 		errors: state.errors,

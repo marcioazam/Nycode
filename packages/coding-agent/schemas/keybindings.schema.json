@@ -386,6 +386,14 @@
     "app.tree.filter.cycleBackward": {
       "$ref": "#/$defs/KeybindingValue",
       "description": "Tree filter: cycle backward"
+    },
+    "app.btw.toggleFullWidth": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Toggle full-width /btw overlay"
+    },
+    "app.question.toggleCollapse": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Collapse or expand inline question prompt"
     }
   },
   "additionalProperties": {

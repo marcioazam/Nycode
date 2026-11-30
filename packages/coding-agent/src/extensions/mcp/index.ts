@@ -38,11 +38,14 @@ import type {
 	ExtensionFactory,
 	ToolDefinition,
 } from "../../core/extensions/types.ts";
+import { isMcpToolName } from "../../core/mcp-servers.ts";
 import type { ModelRegistry } from "../../core/model-registry.ts";
 import { sliceHead } from "../../core/tools/truncate.ts";
 import { openBrowser } from "../../utils/open-browser.ts";
 import { CODEMODE_TOOL_NAME } from "../codemode/tool.ts";
 import { TOOL_SEARCH_TOOL_NAME } from "../tool-search/tool.ts";
+import { computeMcpConfigHash, McpMetadataCache, toCacheTools } from "./cache/metadata-cache.ts";
+import { orderOwnedToolNames, orderProviderRequestMcpTools } from "./cache/tool-order.ts";
 import {
 	getMcpToolExposure,
 	type LoadedMcpConfig,
@@ -89,6 +92,8 @@ export interface McpExtensionOptions {
 	 * waited for when a script or search needs them. Default: 10000.
 	 */
 	startupWaitMs?: number;
+	/** Persistent metadata cache for discovered tool schemas. Defaults to `<agentDir>/mcp-cache.json`. */
+	metadataCache?: McpMetadataCache;
 }
 
 const DEFAULT_STARTUP_WAIT_MS = 10_000;
@@ -298,6 +303,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 		/** The session's model registry, which resolves `auth.provider` tokens. */
 		let modelRegistry: ModelRegistry | undefined;
 		let serverLog: McpServerLog | undefined;
+		const metadataCache = options.metadataCache ?? (options.loadConfig ? undefined : new McpMetadataCache());
 		const openUrl = options.openUrl ?? openBrowser;
 		const updateConfig =
 			options.updateConfig ??
@@ -383,6 +389,20 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			return next() ?? (match ? createMcpToolRenderers(`${match[1]}/${match[2]}`) : undefined);
 		});
 
+		const isOwnedMcpTool = (name: string): boolean => toolOwners.has(name) || isMcpToolName(name);
+
+		const normalizeActiveMcpToolOrder = () => {
+			const currentActive = nycode.getActiveTools();
+			const ordered = orderOwnedToolNames(currentActive, isOwnedMcpTool);
+			if (ordered.some((name, index) => name !== currentActive[index])) {
+				nycode.setActiveTools(ordered);
+			}
+		};
+
+		// Keep outgoing MCP tool slots deterministically ordered across providers while preserving
+		// cache_control / cachePoint markers at their original slot indices.
+		nycode.on("before_provider_request", (event) => orderProviderRequestMcpTools(event.payload, isOwnedMcpTool));
+
 		const registerTools = (connection: McpServerConnection) => {
 			const server = connection.entry.name;
 			const entry = findServer(server)?.entry ?? connection.entry;
@@ -450,6 +470,20 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				if (!current.has(name) && definition) nycode.registerTool({ ...definition, exposure: "hidden" });
 			}
 			syncResourceTools();
+			normalizeActiveMcpToolOrder();
+			if (metadataCache) {
+				try {
+					metadataCache.set(server, {
+						configHash: computeMcpConfigHash(server, entry.config),
+						updatedAt: new Date().toISOString(),
+						...(connection.instructions ? { instructions: connection.instructions } : {}),
+						hasResources: connection.hasResources,
+						tools: toCacheTools(connection.tools),
+					});
+				} catch {
+					// Metadata caching is best effort and must not fail tool registration.
+				}
+			}
 		};
 
 		/** Make a disabled server's tools unreachable. */

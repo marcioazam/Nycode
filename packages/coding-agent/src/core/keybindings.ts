@@ -189,6 +189,14 @@ const APP_KEYBINDINGS = {
 		defaultKeys: "shift+ctrl+o",
 		description: "Tree filter: cycle backward",
 	},
+	"app.btw.toggleFullWidth": {
+		defaultKeys: "alt+w",
+		description: "Toggle full-width /btw overlay",
+	},
+	"app.question.toggleCollapse": {
+		defaultKeys: "ctrl+]",
+		description: "Collapse or expand inline question prompt",
+	},
 } as const satisfies KeybindingDefinitions;
 
 export type AppKeybinding = keyof typeof APP_KEYBINDINGS;

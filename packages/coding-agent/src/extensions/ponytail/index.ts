@@ -7,6 +7,7 @@
  * rule when set. The six `ponytail*` skills are embedded resources.
  */
 
+import type { AutocompleteItem } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import {
@@ -27,6 +28,26 @@ const ALIASES = ["review", "audit", "gain", "debt", "help"] as const;
 const STATUS_KEY = "ponytail";
 const MODE_ENTRY = "ponytail-mode";
 const LEVEL_ICONS: Record<string, string> = { lite: "🌿", full: "⚡", ultra: "🔥" };
+
+const PONYTAIL_COMPLETIONS: readonly { readonly value: string; readonly description: string }[] = [
+	{ value: "off", description: "Disable Ponytail instructions" },
+	{ value: "terse", description: "Minimal concise mode" },
+	{ value: "medium", description: "Balanced mode" },
+	{ value: "verbose", description: "Detailed mode" },
+	{ value: "ultra", description: "Maximum discipline mode" },
+	{ value: "status", description: "Show current and default Ponytail mode" },
+	{ value: "default", description: "Persist default Ponytail mode" },
+];
+
+export function getPonytailArgumentCompletions(prefix: string): AutocompleteItem[] | null {
+	const needle = prefix.trim().toLowerCase();
+	const items = PONYTAIL_COMPLETIONS.filter((item) => !needle || item.value.startsWith(needle)).map((item) => ({
+		value: item.value,
+		label: item.value,
+		description: item.description,
+	}));
+	return items.length > 0 ? items : null;
+}
 
 /** The level a session resumes at: the last `ponytail-mode` entry, else `fallback`. */
 export function resolveSessionMode(entries: unknown, fallback: unknown = DEFAULT_MODE): PonytailMode {
@@ -177,6 +198,7 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 
 	nycode.registerCommand("ponytail", {
 		description: `Set mode: ${RUNTIME_MODES.join("|")}. Commands: status, default <mode>`,
+		getArgumentCompletions: getPonytailArgumentCompletions,
 		handler: async (args, ctx) => {
 			const parsed = parsePonytailCommand(args, configuredDefault, currentMode);
 			if (parsed.type === "status") {
@@ -216,7 +238,7 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 		return undefined;
 	});
 
-	nycode.on("session_start", async (_event, ctx) => {
+	function restoreModeFromBranch(ctx: ExtensionContext): void {
 		const entries = ctx.sessionManager.getBranch();
 		configuredDefault = getDefaultMode();
 		hideStatus = getHideStatus();
@@ -232,7 +254,15 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 		// Children spawned later inherit the level through the environment.
 		process.env.PONYTAIL_PARENT_MODE = currentMode;
 		syncStatus(ctx);
+	}
+
+	nycode.on("session_start", async (_event, ctx) => {
+		restoreModeFromBranch(ctx);
 		if (!getQuietStartup()) ctx.ui.notify(`Ponytail loaded: ${currentMode}`, "info");
+	});
+
+	nycode.on("session_tree", async (_event, ctx) => {
+		restoreModeFromBranch(ctx);
 	});
 
 	nycode.on("agent_start", async (_event, ctx) => {

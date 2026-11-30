@@ -10,7 +10,13 @@ import {
 	type Tab,
 	tabsLine,
 } from "../_shared/ui/question-nav.ts";
-import type { DisplayOption } from "./types.ts";
+import type { DisplayOption, PreviewLayoutMode } from "./types.ts";
+
+export const PREVIEW_SIDE_BY_SIDE_MIN_WIDTH = 100;
+
+export function decidePreviewLayout(width: number): PreviewLayoutMode {
+	return width >= PREVIEW_SIDE_BY_SIDE_MIN_WIDTH ? "side-by-side" : "stacked";
+}
 
 function checkbox(checked: boolean | undefined): string {
 	if (checked === undefined) return "";
@@ -60,6 +66,58 @@ export interface QuestionView {
 	editKind?: EditKind;
 	/** The row of the answer already confirmed (a revisited batch question): green with ✔. */
 	confirmed?: number;
+	/** Inline collapse state toggled via app.question.toggleCollapse. */
+	collapsed?: boolean;
+	/** Display hint for the collapse/expand shortcut. */
+	collapseHint?: string;
+}
+
+export function buildCollapsedQuestionLine(view: QuestionView): string {
+	const { width, question, header, theme, collapseHint = "ctrl+]" } = view;
+	const singleLineQuestion = question.replace(/\s+/g, " ").trim();
+	const prefix = ` ${theme.fg("accent", questionGlyph())}${glyphGap(process.env)}${theme.bold("pergunta")}${header ? theme.fg("dim", ` · ${header}`) : ""}`;
+	const hint = theme.fg("dim", ` · ${collapseHint} expandir`);
+	const remaining = Math.max(4, width - visibleWidth(prefix) - visibleWidth(hint) - 3);
+	const snippet = truncateToWidth(singleLineQuestion, remaining, "…");
+	return truncateToWidth(`${prefix}  ${theme.fg("text", snippet)}${hint}`, width);
+}
+
+function buildPreviewPanelLines(
+	options: readonly DisplayOption[],
+	parts: readonly { label: string; tag: string }[],
+	optionIndex: number,
+	panelWidth: number,
+	theme: Theme,
+): string[] {
+	const safeWidth = Math.max(12, panelWidth);
+	const renderPreviewRows = (preview: string | undefined): string[] => {
+		if (!preview) return [theme.fg("dim", "(no preview)")];
+		const out: string[] = [];
+		for (const rawLine of preview.split("\n")) {
+			if (rawLine === "") {
+				out.push("");
+				continue;
+			}
+			for (const wrappedLine of wrapTextWithAnsi(rawLine, Math.max(1, safeWidth - 1))) {
+				out.push(` ${theme.fg("text", wrappedLine)}`);
+			}
+		}
+		return out;
+	};
+
+	const allPanels = options.map((opt) => renderPreviewRows(opt.preview));
+	const stableHeight = Math.max(1, ...allPanels.map((p) => p.length));
+	const titleName = parts[optionIndex]?.label ?? "";
+	const heading = truncateToWidth(
+		` ${theme.fg("dim", "─── ")}${theme.fg("accent", `preview: ${titleName}`)} ${theme.fg("dim", "─".repeat(Math.max(0, safeWidth - visibleWidth(titleName) - 16)))}`,
+		safeWidth,
+	);
+	const activeRows = allPanels[optionIndex] ?? [theme.fg("dim", "(no preview)")];
+	const rows: string[] = [heading];
+	for (let i = 0; i < stableHeight; i++) {
+		rows.push(truncateToWidth(activeRows[i] ?? "", safeWidth));
+	}
+	return rows;
 }
 
 export function buildQuestionLines(view: QuestionView): string[] {
@@ -80,6 +138,9 @@ export function buildQuestionLines(view: QuestionView): string[] {
 		editKind = "free",
 		confirmed,
 	} = view;
+	if (view.collapsed) {
+		return [buildCollapsedQuestionLine(view)];
+	}
 	const lines: string[] = [];
 	const add = (s: string) => lines.push(truncateToWidth(s, width));
 
@@ -111,6 +172,14 @@ export function buildQuestionLines(view: QuestionView): string[] {
 		return { label: opt.isOther === true ? OTHER_LABEL : m ? m[1] : opt.label, tag: m ? tagOf(m[2]) : "" };
 	});
 	const anyDescription = options.some((o) => o.description);
+	const anyPreview = options.some((o) => Boolean(o.preview));
+	const previewLayout: PreviewLayoutMode | undefined = anyPreview ? decidePreviewLayout(width) : undefined;
+	const optionAreaWidth = previewLayout === "side-by-side" ? Math.max(36, Math.floor((width - 3) * 0.48)) : width;
+	const optionLines: string[] = [];
+	const pushOption = (s: string) => optionLines.push(truncateToWidth(s, optionAreaWidth));
+	const wrapOption = (text: string, indent: string): string[] =>
+		wrapTextWithAnsi(text, Math.max(1, optionAreaWidth - indent.length)).map((row) => indent + row);
+
 	for (let i = 0; i < options.length; i++) {
 		const opt = options[i];
 		const focus = i === optionIndex;
@@ -127,8 +196,10 @@ export function buildQuestionLines(view: QuestionView): string[] {
 		const head = ` ${focus ? theme.fg(tone, theme.bold(`❯ ${i + 1}`)) : `  ${theme.fg("dim", String(i + 1))}`}  ${focus ? theme.fg(tone, theme.bold(label)) : theme.fg(done ? "success" : "text", label)}`;
 		const left = head;
 		const row = truncateToWidth(
-			tag ? `${left}${" ".repeat(Math.max(2, width - visibleWidth(left) - visibleWidth(tag) - 1))}${tag}` : left,
-			width,
+			tag
+				? `${left}${" ".repeat(Math.max(2, optionAreaWidth - visibleWidth(left) - visibleWidth(tag) - 1))}${tag}`
+				: left,
+			optionAreaWidth,
 		);
 		// Recommended option: system-palette cyan (theme token syntaxType = vars.cyan) on the bluish toolPendingBg across the whole row, focused or not. A reset inside the
 		// row (truncation closes colors) would drop it, so it is reopened.
@@ -136,12 +207,13 @@ export function buildQuestionLines(view: QuestionView): string[] {
 			parts[i].tag.startsWith("recomendada") && typeof theme.bg === "function"
 				? (x: string) => theme.bg("toolPendingBg", x)
 				: undefined;
-		if (!paint) lines.push(row);
+		if (!paint) optionLines.push(row);
 		else {
 			const open = paint("\u0000").split("\u0000")[0] ?? "";
-			lines.push(
+			optionLines.push(
 				paint(
-					row.replace(/\x1b\[(?:0|49)?m/g, (m) => m + open) + " ".repeat(Math.max(0, width - visibleWidth(row))),
+					row.replace(/\x1b\[(?:0|49)?m/g, (m) => m + open) +
+						" ".repeat(Math.max(0, optionAreaWidth - visibleWidth(row))),
 				),
 			);
 		}
@@ -150,20 +222,40 @@ export function buildQuestionLines(view: QuestionView): string[] {
 	if (anyDescription && expanded) {
 		for (let i = 0; i < options.length; i++) {
 			if (!options[i].description) continue;
-			lines.push("");
-			add(` ${theme.fg("accent", parts[i].label)}`);
-			for (const row of wrapped(options[i].description as string, " ")) lines.push(theme.fg("text", row));
+			optionLines.push("");
+			pushOption(` ${theme.fg("accent", parts[i].label)}`);
+			for (const row of wrapOption(options[i].description as string, " ")) optionLines.push(theme.fg("text", row));
 		}
 	} else if (anyDescription) {
-		const panels = options.map((o) => (o.description ? wrapped(o.description, " ") : []));
+		const panels = options.map((o) => (o.description ? wrapOption(o.description, " ") : []));
 		const height = Math.max(...panels.map((p) => p.length));
 		const name = parts[optionIndex]?.label ?? "";
-		lines.push("");
-		add(
-			` ${theme.fg("dim", "─── ")}${theme.fg("accent", name)} ${theme.fg("dim", "─".repeat(Math.max(0, width - visibleWidth(name) - 7)))}`,
+		optionLines.push("");
+		pushOption(
+			` ${theme.fg("dim", "─── ")}${theme.fg("accent", name)} ${theme.fg("dim", "─".repeat(Math.max(0, optionAreaWidth - visibleWidth(name) - 7)))}`,
 		);
 		const rows = panels[optionIndex] ?? [];
-		for (let r = 0; r < height; r++) lines.push(r < rows.length ? theme.fg("text", rows[r]) : "");
+		for (let r = 0; r < height; r++) optionLines.push(r < rows.length ? theme.fg("text", rows[r]) : "");
+	}
+
+	if (previewLayout === "side-by-side") {
+		const rightWidth = Math.max(20, width - optionAreaWidth - 3);
+		const previewRows = buildPreviewPanelLines(options, parts, optionIndex, rightWidth, theme);
+		const totalRows = Math.max(optionLines.length, previewRows.length);
+		const sep = theme.fg("dim", " │ ");
+		for (let r = 0; r < totalRows; r++) {
+			const leftRow = truncateToWidth(optionLines[r] ?? "", optionAreaWidth);
+			const leftPad = " ".repeat(Math.max(0, optionAreaWidth - visibleWidth(leftRow)));
+			const rightRow = truncateToWidth(previewRows[r] ?? "", rightWidth);
+			add(`${leftRow}${leftPad}${sep}${rightRow}`);
+		}
+	} else {
+		for (const row of optionLines) lines.push(row);
+		if (previewLayout === "stacked") {
+			lines.push("");
+			const previewRows = buildPreviewPanelLines(options, parts, optionIndex, width, theme);
+			for (const row of previewRows) add(row);
+		}
 	}
 
 	if (editMode) {

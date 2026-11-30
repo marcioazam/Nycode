@@ -13,10 +13,34 @@ import { Text } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { askReview, runBatch } from "../_shared/ui/question-nav.ts";
 import { askOne } from "./ask.ts";
-import { type QuestionDetails, QuestionParams, type QuestionSpec, questionList, shortHeader } from "./types.ts";
+import { prepareQuestionArguments } from "./normalize.ts";
+import { type QuestionDetails, QuestionParams, questionList, shortHeader } from "./types.ts";
 import { blocks, questionGlyph } from "./view.ts";
 
 export default function questionExtension(nycode: ExtensionAPI) {
+	let removedByHeadlessGuard = false;
+
+	if (typeof nycode.on === "function") {
+		nycode.on("before_agent_start", (_event, ctx) => {
+			if (typeof nycode.getActiveTools !== "function" || typeof nycode.setActiveTools !== "function") {
+				return undefined;
+			}
+			const active = nycode.getActiveTools();
+			if (!ctx.hasUI) {
+				if (active.includes("question")) {
+					nycode.setActiveTools(active.filter((name) => name !== "question"));
+					removedByHeadlessGuard = true;
+				}
+			} else if (removedByHeadlessGuard) {
+				if (!active.includes("question")) {
+					nycode.setActiveTools([...active, "question"]);
+				}
+				removedByHeadlessGuard = false;
+			}
+			return undefined;
+		});
+	}
+
 	nycode.registerTool({
 		name: "question",
 		label: "Question",
@@ -28,7 +52,7 @@ export default function questionExtension(nycode: ExtensionAPI) {
 		executionMode: "sequential",
 
 		async execute(_toolCallId, rawParams, signal, _onUpdate, ctx) {
-			const specs = questionList(rawParams as Partial<QuestionSpec> & { questions?: QuestionSpec[] });
+			const specs = questionList(prepareQuestionArguments(rawParams));
 			if (specs.length === 0) {
 				return {
 					content: [{ type: "text", text: "Error: No question provided" }],

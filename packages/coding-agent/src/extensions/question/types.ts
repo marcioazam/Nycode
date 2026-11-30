@@ -6,9 +6,21 @@ import type { Answer } from "../_shared/ui/question-nav.ts";
 export interface OptionWithDesc {
 	label: string;
 	description?: string;
+	preview?: string;
 }
 
 export type DisplayOption = OptionWithDesc & { isOther?: boolean; isChat?: boolean };
+
+export type PreviewLayoutMode = "side-by-side" | "stacked";
+
+export type QuestionViewState =
+	| { readonly kind: "expanded"; readonly layout: PreviewLayoutMode }
+	| { readonly kind: "collapsed"; readonly summaryLine: string };
+
+export interface MultiSelectResult {
+	readonly selectedLabels: readonly string[];
+	readonly customText?: string;
+}
 
 export interface QuestionDetails {
 	question: string;
@@ -29,10 +41,11 @@ export interface QuestionDetails {
 	chat?: boolean;
 }
 
-// Options with labels and optional descriptions
+// Options with labels, optional descriptions, and optional markdown previews
 const OptionSchema = Type.Object({
 	label: Type.String({ description: "Display label for the option" }),
 	description: Type.Optional(Type.String({ description: "Optional description shown below label" })),
+	preview: Type.Optional(Type.String({ description: "Optional markdown preview shown alongside the option" })),
 });
 
 const SingleQuestion = Type.Object({

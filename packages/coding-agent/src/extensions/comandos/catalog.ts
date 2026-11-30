@@ -319,7 +319,9 @@ app.models.enableAll|Modelos: ativar todos
 app.models.clearAll|Modelos: limpar todos
 app.models.toggleProvider|Modelos: alternar o provedor
 app.models.reorderUp|Modelos: mover para cima
-app.models.reorderDown|Modelos: mover para baixo`;
+app.models.reorderDown|Modelos: mover para baixo
+app.btw.toggleFullWidth|BTW: alternar largura total
+app.question.toggleCollapse|Pergunta: recolher ou expandir`;
 
 export const ACTION_LABELS: Record<string, string> = {
 	...Object.fromEntries(

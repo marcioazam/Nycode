@@ -30,6 +30,7 @@ import {
 	renderCodeBlock,
 	resolveLang,
 } from "./blocks.ts";
+import { renderMermaidDiagram } from "./mermaid.ts";
 import {
 	fitPalette,
 	hljsToAnsi,
@@ -77,7 +78,7 @@ export const recall = (id: string): string | undefined => state.codes.get(id);
 export const rememberedCount = (): number => state.codes.size;
 
 /** Fence aberta (stream): começa com cerca e a última linha não a fecha. Bloco recuado não conta. */
-const isOpenFence = (raw: unknown): boolean => {
+export const isOpenFence = (raw: unknown): boolean => {
 	if (typeof raw !== "string" || !/^ {0,3}(`{3,}|~{3,})/.test(raw)) return false;
 	const rows = raw.trimEnd().split("\n");
 	return rows.length < 2 || !/^ {0,3}(`{3,}|~{3,})\s*$/.test(rows[rows.length - 1]);
@@ -250,11 +251,20 @@ function install(clickable: () => boolean): void {
 		try {
 			const tag = token.lang || detectLang(token.text);
 			const lang = resolveLang(tag);
-			const id = remember(token.text, this, isOpenFence(token.raw));
+			const openFence = isOpenFence(token.raw);
+			const id = remember(token.text, this, openFence);
 			const button = clickable() && getCapabilities().hyperlinks ? osc8(SCHEME + id, "⧉ copiar") : "/copy-code";
+			const innerWidth = width - (width >= 40 ? 6 : 2);
+			let bodyLines: string[] | undefined;
+			if (lang.name === "mermaid" && !openFence) {
+				const outcome = renderMermaidDiagram(token.text, innerWidth, { openFence });
+				if (outcome.kind === "rendered") {
+					bodyLines = [...outcome.lines];
+				}
+			}
 			const lines = renderCodeBlock(
 				{
-					lines: highlighted(this, token.text, lang),
+					lines: bodyLines ?? highlighted(this, token.text, lang),
 					lang: lang.name,
 					button,
 					width,

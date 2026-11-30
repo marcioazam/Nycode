@@ -90,10 +90,7 @@ export async function askOne(
 	}
 
 	const multiSelect = params.multiSelect === true;
-	// The free-text option does not compose with checkbox selection, so it is single-select only.
-	const allOptions: DisplayOption[] = multiSelect
-		? [...params.options]
-		: [...params.options, { label: "Type something.", isOther: true }];
+	const allOptions: DisplayOption[] = [...params.options, { label: "Type something.", isOther: true }];
 
 	const result = await collectAnswer(params, ctx, allOptions, multiSelect, events, signal, batch);
 
@@ -141,11 +138,32 @@ export async function askOne(
 		);
 	}
 
-	if (result.wasCustom) return out(`User wrote: ${result.answer}`, { answer: result.answer, wasCustom: true });
+	const previewEcho = formatSelectedPreview(params.options, result, multiSelect);
+
+	if (result.wasCustom) {
+		return out(`User wrote: ${result.answer}${previewEcho}`, { answer: result.answer, wasCustom: true });
+	}
 	const note = result.note ? { note: result.note } : {};
 	const noteText = result.note ? ` — note: ${result.note}` : "";
 	const selectionText = multiSelect
 		? `User selected: ${result.answer || "(none)"}`
 		: `User selected: ${result.index}. ${result.answer}`;
-	return out(selectionText + noteText, { answer: result.answer, wasCustom: false, ...note });
+	return out(selectionText + noteText + previewEcho, { answer: result.answer, wasCustom: false, ...note });
+}
+
+function formatSelectedPreview(
+	options: readonly DisplayOption[],
+	result: NonNullable<QuestionAnswer>,
+	multiSelect: boolean,
+): string {
+	if (!multiSelect) {
+		if (result.wasCustom || !result.index) return "";
+		const chosen = options[result.index - 1];
+		return chosen?.preview ? `\nselected preview:\n${chosen.preview}` : "";
+	}
+	const picked = new Set(result.answer ? result.answer.split(", ") : []);
+	const previews = options
+		.filter((o) => picked.has(o.label) && Boolean(o.preview))
+		.map((o) => (picked.size > 1 ? `[${o.label}]\n${o.preview}` : (o.preview as string)));
+	return previews.length > 0 ? `\nselected preview:\n${previews.join("\n\n")}` : "";
 }

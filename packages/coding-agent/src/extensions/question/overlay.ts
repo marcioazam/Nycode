@@ -2,6 +2,7 @@
 
 import { Editor, type EditorTheme, Key, matchesKey } from "@nycode/tui";
 import type { ExtensionContext } from "../../core/extensions/types.ts";
+import { KeybindingsManager } from "../../core/keybindings.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import {
 	type Answer,
@@ -54,6 +55,14 @@ export function askViaOverlay(
 			_kb: unknown,
 			done: (value: Answer) => void,
 		) => {
+			const kbObj = _kb as Partial<KeybindingsManager> | null | undefined;
+			const keybindings =
+				kbObj && typeof kbObj.matches === "function" ? (kbObj as KeybindingsManager) : new KeybindingsManager();
+			const collapseHint =
+				typeof keybindings.getKeys === "function"
+					? (keybindings.getKeys("app.question.toggleCollapse")[0] ?? "ctrl+]")
+					: "ctrl+]";
+
 			// The "Chat about this" row is the overlay's own: the remote responder and the dialogs never offer it.
 			const allOptions: DisplayOption[] = [...answerOptions, CHAT_ROW];
 			const st: SelectState = {
@@ -63,6 +72,7 @@ export function askViaOverlay(
 				mode: "select",
 				exit: 0,
 			};
+			let collapsed = false;
 			let draftKind: EditKind | undefined;
 			let cachedLines: string[] | undefined;
 			let cachedWidth: number | undefined;
@@ -170,7 +180,20 @@ export function askViaOverlay(
 							? { answer: selectedLabels(allOptions, st.checked), wasCustom: false, ...note }
 							: { answer: allOptions[st.index].label, wasCustom: false, index: st.index + 1, ...note },
 					);
-				else if (text) finish({ answer: text, wasCustom: true });
+				else if (multiSelect) {
+					const checkedLabels = allOptions
+						.filter((o, idx) => st.checked[idx] && !o.isOther && !o.isChat)
+						.map((o) => o.label);
+					if (checkedLabels.length > 0 && text) {
+						finish({ answer: [...checkedLabels, text].join(", "), wasCustom: true });
+					} else if (text) {
+						finish({ answer: text, wasCustom: true });
+					} else if (checkedLabels.length > 0) {
+						finish({ answer: checkedLabels.join(", "), wasCustom: false });
+					} else {
+						cancel();
+					}
+				} else if (text) finish({ answer: text, wasCustom: true });
 				// Enter on a blank answer field cancels, as Esc does.
 				else cancel();
 			};
@@ -201,21 +224,93 @@ export function askViaOverlay(
 				}
 			}
 
+			function openFreeEditor(): void {
+				if (draftKind !== "free") editor.setText("");
+				draftKind = "free";
+				st.edit = "free";
+				refresh();
+			}
+
 			function handleInput(data: string) {
 				// Claude: "Press any key to restart the timer." Every branch below returns
 				// through this function, so resetting unconditionally on entry covers all of
 				// them, including the ones (arrow keys, space) that never reach `finish`.
 				resetIdleTimer();
 
-				if (st.edit) handleEditInput(data);
-				else apply(selectKey(data, st, allOptions, multiSelect, batch));
+				if (keybindings.matches(data, "app.question.toggleCollapse")) {
+					collapsed = !collapsed;
+					refresh();
+					return;
+				}
+
+				if (collapsed) {
+					if (matchesKey(data, Key.escape)) cancel();
+					return;
+				}
+
+				if (st.edit) {
+					handleEditInput(data);
+					return;
+				}
+
+				if (multiSelect && st.mode === "select") {
+					const otherIdx = allOptions.findIndex((o) => o.isOther === true);
+					if (otherIdx >= 0) {
+						if (data === "o" || data === "0") {
+							st.index = otherIdx;
+							openFreeEditor();
+							return;
+						}
+						if (st.index === otherIdx && (matchesKey(data, "enter") || data === " ")) {
+							openFreeEditor();
+							return;
+						}
+						if (/^[1-9]$/.test(data) && Number(data) - 1 === otherIdx) {
+							st.index = otherIdx;
+							openFreeEditor();
+							return;
+						}
+						if (data === "a") {
+							const allChecked = allOptions.every((o, i) => o.isChat || o.isOther || st.checked[i]);
+							st.checked = allOptions.map((o) => !o.isChat && !o.isOther && !allChecked);
+							refresh();
+							return;
+						}
+						if (data === "i") {
+							st.checked = allOptions.map((o, i) => !o.isChat && !o.isOther && !st.checked[i]);
+							refresh();
+							return;
+						}
+					}
+				}
+
+				apply(selectKey(data, st, allOptions, multiSelect, batch));
 			}
 
 			function render(width: number): string[] {
 				if (cachedLines && cachedWidth === width) return cachedLines;
 				cachedWidth = width;
-				cachedLines =
-					st.mode === "help"
+				cachedLines = collapsed
+					? buildQuestionLines({
+							width,
+							question: params.question,
+							header: shortHeader(params.header),
+							options: allOptions,
+							optionIndex: st.index,
+							editMode: st.edit !== undefined,
+							multiSelect,
+							checked: st.checked,
+							editor,
+							theme,
+							countdownSeconds: lastCountdown,
+							batch,
+							expanded: st.expanded,
+							editKind: st.edit,
+							confirmed,
+							collapsed: true,
+							collapseHint,
+						})
+					: st.mode === "help"
 						? helpLines(width, theme)
 						: st.mode === "exit"
 							? exitLines(width, theme, batch?.answered ?? 0, batch?.tabs.length ?? 0, st.exit)
@@ -235,6 +330,8 @@ export function askViaOverlay(
 									expanded: st.expanded,
 									editKind: st.edit,
 									confirmed,
+									collapsed: false,
+									collapseHint,
 								});
 				return cachedLines;
 			}
@@ -274,7 +371,7 @@ export async function askViaDialogs(
 	if (choice === undefined) return null;
 	const index = labels.indexOf(choice);
 	const chosen = allOptions[index];
-	if (!multiSelect && chosen?.isOther === true) {
+	if (chosen?.isOther === true) {
 		const typed = await ctx.ui.input(params.question, "Your answer");
 		// A dismissed dialog cancels; a submitted empty answer is an (empty) answer, not a
 		// cancel, so one accidental blank Enter does not abort the rest of a question batch.

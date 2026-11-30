@@ -6,8 +6,10 @@
 
 import { appendFileSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { dirname } from "node:path";
+import { redactSecrets, stripAnsiControl } from "@nycode/mcp";
 
 const MAX_LOG_BYTES = 5 * 1024 * 1024;
+const LOG_FILE_MODE = 0o600;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -25,10 +27,11 @@ function formatData(data: unknown): string {
 /** Format one `notifications/message` from `server` as a log line; continuation lines are indented. */
 export function formatMcpLogMessage(server: string, params: unknown, now: Date = new Date()): string {
 	const message = isRecord(params) ? params : { data: params };
-	const level = typeof message.level === "string" ? message.level : "info";
-	const logger = typeof message.logger === "string" && message.logger ? ` ${message.logger}:` : "";
-	const text = formatData(message.data).replace(/\r?\n/g, "\n    ");
-	return `${now.toISOString()} [${server}] ${level}${logger} ${text}\n`;
+	const level = typeof message.level === "string" ? stripAnsiControl(message.level) : "info";
+	const logger = typeof message.logger === "string" && message.logger ? ` ${stripAnsiControl(message.logger)}:` : "";
+	const sanitized = redactSecrets(stripAnsiControl(formatData(message.data)));
+	const text = sanitized.replace(/\r?\n/g, "\n    ");
+	return `${now.toISOString()} [${stripAnsiControl(server)}] ${level}${logger} ${text}\n`;
 }
 
 /** Appends server log messages to one file. Write errors are ignored: logging must not break tools. */
@@ -52,7 +55,7 @@ export class McpServerLog {
 				if (this.currentSize() > MAX_LOG_BYTES) renameSync(this.path, `${this.path}.1`);
 				this.size = this.currentSize();
 			}
-			appendFileSync(this.path, line);
+			appendFileSync(this.path, line, { mode: LOG_FILE_MODE });
 			this.size += Buffer.byteLength(line);
 		} catch {
 			// Ignore: the log is best effort.

@@ -10,17 +10,25 @@
  * errors (`isError`) are error results for the model, but scripts still resolve to the result.
  */
 
+import { randomBytes } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { AgentToolResult } from "@nycode/agent-core";
 import type { ImageContent, JsonValue, TextContent } from "@nycode/ai";
 import {
 	type CallToolResult,
 	createMcpResultSchema,
+	ensurePrivateTempDir,
 	limitMcpContent,
 	type McpOutputSaver,
 	type McpRequestOptions,
 	type Tool as McpTool,
 	normalizeMcpInputSchema,
+	redactSecrets,
+	stripAnsiControl,
 	toMcpModelContent,
+	validatePrivateTempDir,
 } from "@nycode/mcp";
 import { Container, Spacer, Text } from "@nycode/tui";
 import type { TSchema } from "typebox";
@@ -35,7 +43,6 @@ import { READ_MCP_RESOURCE_TOOL } from "../../core/mcp-servers.ts";
 import { formatToolCallWithArgs, getTextOutput, replaceTabs } from "../../core/tools/render-utils.ts";
 import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../modes/interactive/components/visual-truncate.ts";
-import { writeOutputFile } from "../../utils/output-files.ts";
 import type { McpExposure } from "./config.ts";
 
 /**
@@ -58,9 +65,39 @@ export interface McpToolDetails {
 	fullOutputPath?: string;
 }
 
-/** Saves the full text of a truncated result, or a binary resource, to a temp file and returns its path. */
-export function saveToTempFile(data: string | Uint8Array, extension: string): Promise<string> {
-	return writeOutputFile("nycode-mcp", extension, data);
+const OUTPUT_FILE_MODE = 0o600;
+
+function defaultPrivateSpillDir(): string {
+	const uid = process.getuid?.() ?? "user";
+	return join(tmpdir(), `nycode-mcp-${uid}`);
+}
+
+export interface SaveToTempFileOptions {
+	/** Explicit spill directory to validate fail-closed via `validatePrivateTempDir`. */
+	readonly dir?: string;
+}
+
+/**
+ * Save the full text of a truncated result (redacted after ANSI strip), or a binary resource,
+ * into a validated private (`0o700`) temp directory and return its path. Fails closed if the
+ * directory fails {@link validatePrivateTempDir}.
+ */
+export async function saveToTempFile(
+	data: string | Uint8Array,
+	extension: string,
+	options: SaveToTempFileOptions = {},
+): Promise<string> {
+	const validation = options.dir
+		? validatePrivateTempDir(options.dir)
+		: ensurePrivateTempDir(defaultPrivateSpillDir());
+	if (validation.kind === "rejected") {
+		throw new Error(`Refusing to write MCP spill file: ${validation.reason}`);
+	}
+	const payload = typeof data === "string" ? redactSecrets(stripAnsiControl(data)) : data;
+	const filePath = join(validation.path, `nycode-mcp-${randomBytes(8).toString("hex")}${extension}`);
+	// `wx` fails closed if a symlink or file already exists at the target path.
+	await writeFile(filePath, payload, { mode: OUTPUT_FILE_MODE, flag: "wx" });
+	return filePath;
 }
 
 export interface McpToolCaller {
