@@ -6,6 +6,10 @@
 
 - `Input.mask` renders a secret as one mask character per grapheme; `Editor.onSubmit` receives the raw text with paste markers as a second argument
 
+### Changed
+
+- A rendered line wider than the terminal no longer stops the TUI: it is cut to fit, the first overflowing frame is dumped to `nycode-tui-crash.log` and `TUI.onRenderOverflow` is called once. `NYCODE_TUI_STRICT=1` keeps the old stop-and-throw; the package's test script sets it (Kimi Code audit finding 10)
+
 ### Fixed
 
 - OSC 8 links refuse targets with control characters, over 8 KiB or with a scheme other than http, https, file or mailto (shown as plain text), and window titles drop bidi and zero-width characters and are capped at 240 characters

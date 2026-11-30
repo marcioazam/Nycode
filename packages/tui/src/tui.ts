@@ -560,6 +560,8 @@ export interface TUI extends Component {
 	children: Component[];
 	terminal: Terminal;
 	onDebug?: () => void;
+	/** Called once per TUI, after a microtask, when a line wider than the terminal was first cut to fit; the frame is dumped at logPath. */
+	onRenderOverflow?: (logPath: string) => void;
 	readonly fullRedraws: number;
 	addChild(component: Component): void;
 	removeChild(component: Component): void;
@@ -611,6 +613,8 @@ export abstract class TuiBase extends Container implements TUI {
 
 	/** Global callback for debug key (Shift+Ctrl+D). Called before input is forwarded to focused component. */
 	public onDebug?: () => void;
+	/** See TUI.onRenderOverflow. Not called with NYCODE_TUI_STRICT=1, where an overflow stops the TUI and throws. */
+	public onRenderOverflow?: (logPath: string) => void;
 	private suspendSignalHandler: (() => void) | undefined;
 	private readonly suspendSignalListener = (): void => this.suspendSignalHandler?.();
 	// From start() until stop(). Unlike `stopped`, false before the first start().
