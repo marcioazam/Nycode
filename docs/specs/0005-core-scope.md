@@ -123,7 +123,9 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | hook-msgs | core | Mensagens de hook, de gate, de subagente em segundo plano e de fim de run no ritmo das tools, com o fundo do estado (D-56) |
 | extension | commands | core | Comandos de barra do Claude Code |
 | extension | completion-gate | core | Verificação antes de encerrar |
+| extension | content-guards | core | Scanner pós-leitura contra injeção em compactação e guarda contra encolhimento de docs curados |
 | extension | context-imports | core | Imports @ do CLAUDE.md |
+| extension | context-index | optional | Indexação FTS5 pós-`tool_result` em `node:sqlite` e snapshot pós-compactação (opt-in) |
 | extension | context-usage | ui | Uso de contexto |
 | extension | dev-commands | ui | `/copy-code` e `/keybindings` |
 | extension | devin | core | Provider `devin`: modelos da assinatura Devin pelo login do Devin CLI, `/devin-status` e `/devin-refresh` (porte de pi-devin-plus 0.1.3; `docs/harness/devin-provider-2026-11-26.md`) |
