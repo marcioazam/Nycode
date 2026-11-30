@@ -1,11 +1,33 @@
-import { mkdtempSync, rmSync } from "node:fs";
+// Tests of the Node SQLite driver (`@nycode/chord/sqlite/node`): serial execution, read-only snapshots, transaction
+// outcomes, remote-mount pragma selection, incremental auto-vacuum, and corrupt database quarantine.
+
+import {
+	chmodSync,
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statfsSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SqliteExecutor } from "../../src/sqlite/index.ts";
 import { NodeSqliteDatabase, openNodeSqliteDatabase } from "../../src/sqlite/node.ts";
 import { RUN_CHANGES, runChanges } from "./helpers.ts";
+
+vi.mock("node:fs", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("node:fs")>();
+	return { ...actual, statfsSync: vi.fn(actual.statfsSync) };
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
 describe("Node SQLite driver", () => {
 	it("configures connection defaults and accepts explicit settings", async () => {
@@ -275,5 +297,167 @@ describe("the outcome of a transaction (slice 6b D4)", () => {
 		const error = await database.transaction(async () => Promise.reject(own)).catch((thrown: unknown) => thrown);
 		expect(error).toBeInstanceOf(AggregateError);
 		expect(error).not.toBe(own);
+	});
+});
+
+describe("filesystem pragma selection and incremental auto-vacuum", () => {
+	it("enables incremental auto-vacuum and WAL+NORMAL on new and zero-byte local files", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "chord-sqlite-local-"));
+		try {
+			vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+			vi.mocked(statfsSync).mockReturnValue({ type: 0xef53 } as ReturnType<typeof statfsSync>);
+
+			const freshFile = join(dir, "fresh.sqlite");
+			const fresh = await openNodeSqliteDatabase(freshFile);
+			await fresh.exec("CREATE TABLE items (id INTEGER PRIMARY KEY, payload BLOB)");
+			expect(await fresh.get("PRAGMA auto_vacuum")).toEqual({ auto_vacuum: 2 });
+			expect(await fresh.get("PRAGMA journal_mode")).toEqual({ journal_mode: "wal" });
+			expect(await fresh.get("PRAGMA synchronous")).toEqual({ synchronous: 1 });
+			await fresh.close();
+
+			const zeroByteFile = join(dir, "precreated.sqlite");
+			writeFileSync(zeroByteFile, "");
+			const precreated = await openNodeSqliteDatabase(zeroByteFile);
+			await precreated.exec("CREATE TABLE items (id INTEGER PRIMARY KEY)");
+			expect(await precreated.get("PRAGMA auto_vacuum")).toEqual({ auto_vacuum: 2 });
+			await precreated.close();
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it.each([
+		["NFS", 0x6969],
+		["SMB", 0x517b],
+		["CIFS", 0xff534d42],
+		["SMB2", 0xfe534d42],
+		["FUSE", 0x65735546],
+		["9P", 0x01021997],
+	] as const)("uses DELETE journal mode and EXTRA synchronous on %s mounts", async (label, fsType) => {
+		const dir = mkdtempSync(join(tmpdir(), "chord-sqlite-remote-"));
+		try {
+			vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+			vi.mocked(statfsSync).mockReturnValue({ type: fsType } as ReturnType<typeof statfsSync>);
+
+			const file = join(dir, `${label}.sqlite`);
+			const database = await openNodeSqliteDatabase(file);
+			await database.exec("CREATE TABLE remote_probe (id INTEGER PRIMARY KEY)");
+			expect(await database.get("PRAGMA auto_vacuum")).toEqual({ auto_vacuum: 2 });
+			expect(await database.get("PRAGMA journal_mode")).toEqual({ journal_mode: "delete" });
+			expect(await database.get("PRAGMA synchronous")).toEqual({ synchronous: 3 });
+			await database.close();
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("falls back to WAL+NORMAL when statfsSync throws or on non-Linux platforms", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "chord-sqlite-fallback-"));
+		try {
+			vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+			vi.mocked(statfsSync).mockImplementation(() => {
+				throw Object.assign(new Error("ENOSYS"), { code: "ENOSYS" });
+			});
+			const first = await openNodeSqliteDatabase(join(dir, "throws.sqlite"));
+			expect(await first.get("PRAGMA journal_mode")).toEqual({ journal_mode: "wal" });
+			expect(await first.get("PRAGMA synchronous")).toEqual({ synchronous: 1 });
+			await first.close();
+
+			vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
+			vi.mocked(statfsSync).mockReturnValue({ type: 0x6969 } as ReturnType<typeof statfsSync>);
+			const second = await openNodeSqliteDatabase(join(dir, "darwin.sqlite"));
+			expect(await second.get("PRAGMA journal_mode")).toEqual({ journal_mode: "wal" });
+			expect(await second.get("PRAGMA synchronous")).toEqual({ synchronous: 1 });
+			await second.close();
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("integrity check and quarantine recovery", () => {
+	it("quarantines non-database or truncated files with their WAL/SHM sidecars and opens a clean database", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "chord-sqlite-quarantine-"));
+		try {
+			const file = join(dir, "broken.sqlite");
+			writeFileSync(file, "not a sqlite database header", { mode: 0o600 });
+			chmodSync(file, 0o600);
+			writeFileSync(`${file}-wal`, "stale-wal-bytes");
+			writeFileSync(`${file}-shm`, "stale-shm-bytes");
+
+			const recovered = await openNodeSqliteDatabase(file);
+			await recovered.exec("CREATE TABLE recovered (value INTEGER)");
+			await recovered.run("INSERT INTO recovered VALUES (?)", 42);
+			expect(await recovered.get("SELECT value FROM recovered")).toEqual({ value: 42 });
+			expect(await recovered.get("PRAGMA auto_vacuum")).toEqual({ auto_vacuum: 2 });
+			await recovered.close();
+
+			if (process.platform !== "win32") {
+				expect(statSync(file).mode & 0o777).toBe(0o600);
+			}
+			const entries = readdirSync(dir);
+			const corruptMain = entries.find((name) => /^broken\.sqlite\.corrupt\.\d+$/.test(name));
+			expect(corruptMain).toBeDefined();
+			expect(readFileSync(join(dir, corruptMain!), "utf8")).toBe("not a sqlite database header");
+			expect(readFileSync(join(dir, `${corruptMain!}-wal`), "utf8")).toBe("stale-wal-bytes");
+			expect(readFileSync(join(dir, `${corruptMain!}-shm`), "utf8")).toBe("stale-shm-bytes");
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("quarantines an existing database whose quick_check(1) detects B-tree page corruption", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "chord-sqlite-btree-"));
+		try {
+			const file = join(dir, "damaged.sqlite");
+			const raw = new DatabaseSync(file);
+			raw.exec("PRAGMA journal_mode = DELETE; CREATE TABLE items (payload BLOB);");
+			raw.exec("INSERT INTO items VALUES (randomblob(8192));");
+			raw.close();
+
+			const bytes = readFileSync(file);
+			bytes.fill(0xff, 4096, 4096 + 64);
+			writeFileSync(file, bytes);
+
+			const recovered = await openNodeSqliteDatabase(file);
+			expect(await recovered.all("SELECT name FROM sqlite_master WHERE type = 'table'")).toEqual([]);
+			await recovered.exec("CREATE TABLE fresh (id INTEGER PRIMARY KEY)");
+			await recovered.run("INSERT INTO fresh VALUES (7)");
+			expect(await recovered.get("SELECT id FROM fresh")).toEqual({ id: 7 });
+			await recovered.close();
+
+			const quarantined = readdirSync(dir).filter((name) => name.startsWith("damaged.sqlite.corrupt."));
+			expect(quarantined).toHaveLength(1);
+			expect(existsSync(join(dir, quarantined[0]!))).toBe(true);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("quarantines a file with a valid 100-byte SQLite header but malformed schema page (SQLITE_CORRUPT)", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "chord-sqlite-schema-corrupt-"));
+		try {
+			const file = join(dir, "malformed.sqlite");
+			const raw = new DatabaseSync(file);
+			raw.exec("PRAGMA journal_mode = DELETE; CREATE TABLE items (id INTEGER PRIMARY KEY);");
+			raw.close();
+
+			const bytes = readFileSync(file);
+			// Keep the 100-byte file header intact, corrupt the sqlite_master B-tree header right after byte 100.
+			bytes.fill(0xff, 100, 256);
+			writeFileSync(file, bytes);
+
+			const recovered = await openNodeSqliteDatabase(file);
+			await recovered.exec("CREATE TABLE clean (id INTEGER PRIMARY KEY)");
+			expect(await recovered.all("SELECT name FROM sqlite_master WHERE type = 'table'")).toEqual([
+				{ name: "clean" },
+			]);
+			await recovered.close();
+
+			const quarantined = readdirSync(dir).filter((name) => name.startsWith("malformed.sqlite.corrupt."));
+			expect(quarantined).toHaveLength(1);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

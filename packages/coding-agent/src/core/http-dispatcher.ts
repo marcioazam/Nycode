@@ -1,4 +1,6 @@
 import { EventEmitter } from "node:events";
+import { readFileSync } from "node:fs";
+import tls from "node:tls";
 import * as undici from "undici";
 
 export const DEFAULT_HTTP_IDLE_TIMEOUT_MS = 300_000;
@@ -78,7 +80,76 @@ function createUndiciOriginDispatcher(origin: string | URL, options: object): un
 	);
 }
 
+const PEM_END = "-----END ";
+
+/**
+ * PEM certificates in `pem`, with OpenSSL `TRUSTED CERTIFICATE` blocks reduced to plain certificates
+ * (their DER carries trust settings after the certificate, which Node's parser rejects).
+ */
+export function parseCaBundle(pem: string): string[] {
+	const certificates: string[] = [];
+	let index = 0;
+	// indexOf scanning instead of a lazy regex: linear even on a file with many unterminated blocks.
+	while (true) {
+		const begin = pem.indexOf("-----BEGIN ", index);
+		if (begin < 0) break;
+		const labelEnd = pem.indexOf("-----", begin + 11);
+		if (labelEnd < 0) break;
+		const label = pem.slice(begin + 11, labelEnd);
+		const end = pem.indexOf(`${PEM_END}${label}-----`, labelEnd);
+		if (end < 0) break;
+		const body = pem.slice(labelEnd + 5, end).replace(/\s+/g, "");
+		index = end + PEM_END.length + label.length + 5;
+		if (label === "CERTIFICATE") certificates.push(toPem(Buffer.from(body, "base64")));
+		else if (label === "TRUSTED CERTIFICATE") {
+			const der = firstDerElement(Buffer.from(body, "base64"));
+			if (der) certificates.push(toPem(der));
+		}
+	}
+	return certificates;
+}
+
+/** The leading DER element of `bytes` (the certificate SEQUENCE), or undefined when malformed. */
+function firstDerElement(bytes: Buffer): Buffer | undefined {
+	if (bytes.length < 2 || bytes[0] !== 0x30) return undefined;
+	const first = bytes[1] ?? 0;
+	if (first < 0x80) return bytes.subarray(0, 2 + first);
+	const lengthBytes = first & 0x7f;
+	if (lengthBytes === 0 || lengthBytes > 4 || bytes.length < 2 + lengthBytes) return undefined;
+	let length = 0;
+	for (let i = 0; i < lengthBytes; i++) length = length * 256 + (bytes[2 + i] ?? 0);
+	const total = 2 + lengthBytes + length;
+	return total <= bytes.length ? bytes.subarray(0, total) : undefined;
+}
+
+function toPem(der: Buffer): string {
+	const lines = der.toString("base64").match(/.{1,64}/g) ?? [];
+	return `-----BEGIN CERTIFICATE-----\n${lines.join("\n")}\n-----END CERTIFICATE-----\n`;
+}
+
+let appliedSslCertFile: string | undefined;
+
+/**
+ * Add the certificates of `SSL_CERT_FILE` to Node's default CA list, once per file, so corporate TLS proxies work
+ * for fetch and WebSocket alike. Returns how many certificates were added; an unreadable file adds none.
+ */
+export function applySslCertFile(env: NodeJS.ProcessEnv = process.env): number {
+	const file = env.SSL_CERT_FILE?.trim();
+	if (!file || file === appliedSslCertFile) return 0;
+	let extra: string[];
+	try {
+		extra = parseCaBundle(readFileSync(file, "utf-8"));
+	} catch {
+		return 0;
+	}
+	if (extra.length === 0) return 0;
+	tls.setDefaultCACertificates([...tls.getCACertificates("default"), ...extra]);
+	appliedSslCertFile = file;
+	return extra.length;
+}
+
 export function configureHttpDispatcher(timeoutMs: number = DEFAULT_HTTP_IDLE_TIMEOUT_MS): void {
+	applySslCertFile();
 	const normalizedTimeoutMs = parseHttpIdleTimeoutMs(timeoutMs);
 	if (normalizedTimeoutMs === undefined) {
 		throw new Error(`Invalid HTTP idle timeout: ${String(timeoutMs)}`);

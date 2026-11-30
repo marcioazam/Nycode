@@ -103,6 +103,8 @@ export interface CreateAgentSessionOptions {
 	settingsManager?: SettingsManager;
 	/** Session start event metadata for extension runtime startup. */
 	sessionStartEvent?: SessionStartEvent;
+	/** JSON Schema sent with every session request so the final answer follows it (`--output-schema`). */
+	outputSchema?: Record<string, unknown>;
 }
 
 /** Result from createAgentSession */
@@ -351,6 +353,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		() => settingsManager.getCacheWarmingMode(),
 		async (event) => extensionRunnerRef.current?.emitCacheWarmingDecision(event) ?? event.action,
 	);
+	const sessionOutputSchema = options.outputSchema;
 	const buildRequestOptions = (options: ModelsSimpleStreamOptions = {}): ModelsSimpleStreamOptions => {
 		const providerRetrySettings = settingsManager.getProviderRetrySettings();
 		const httpIdleTimeoutMs = settingsManager.getHttpIdleTimeoutMs();
@@ -425,7 +428,12 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		},
 		convertToLlm: convertToLlmWithBlockImages,
 		streamFn: async (model, context, options) => {
-			const requestOptions = buildRequestOptions(options);
+			// Only session turns carry the schema; compaction and summaries share this function with other ids.
+			const requestOptions = buildRequestOptions(
+				sessionOutputSchema && options?.sessionId === sessionManager.getSessionId()
+					? { ...options, outputSchema: sessionOutputSchema }
+					: options,
+			);
 			// Compaction and summaries use their own routing ids; only session requests
 			// replace the cache entry, so warming restarts from them. Keep warming while
 			// the current transcript still extends the request's prefix. Agent state may

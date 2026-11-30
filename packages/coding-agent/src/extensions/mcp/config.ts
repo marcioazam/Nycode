@@ -1,15 +1,16 @@
 /**
  * MCP server configuration.
  *
- * Servers are read from `mcp.json` in the agent directory and, for trusted projects, from
- * `<project>/.nycode/mcp.json`. Both use the `mcpServers` shape shared by other MCP clients, so
- * existing configurations can be copied over. Project entries replace global entries with the
- * same name.
+ * Servers are read from enabled plugins' `.mcp.json`, `mcp.json` in the agent directory, and, for
+ * trusted projects, `<projectRoot>/.mcp.json` and `<project>/.nycode/mcp.json`. All use the
+ * `mcpServers` shape shared by other MCP clients, so existing configurations can be copied over.
+ * User `mcp.json` overrides plugin defaults, and trusted project entries override plugin and global
+ * entries with the same name (with `.nycode/mcp.json` taking highest file precedence).
  *
- * A project entry without `command`, `url`, or `type` overrides only `enabled`, `exposure`, and
- * `toolExposure` of the global server with the same name, for example to turn it off in one project:
- * `{ "mcpServers": { "internal-tools": { "enabled": false } } }`. The rest of the global entry is kept,
- * including credentials the project could not set itself.
+ * An entry without `command`, `url`, or `type` overrides only `enabled`, `exposure`, and
+ * `toolExposure` of an earlier server with the same name, for example to turn it off in one project:
+ * `{ "mcpServers": { "internal-tools": { "enabled": false } } }`. The rest of the earlier entry is kept,
+ * including credentials a project could not set itself.
  *
  * ```json
  * {
@@ -22,8 +23,8 @@
  * ```
  *
  * HTTP servers without an `Authorization` header use OAuth when they answer 401 (sign in with `/mcp`).
- * `"auth": { "provider": "<provider>" }` sends the token of a `/login` provider instead. Project files
- * cannot use it, so a repository cannot pick where the credential goes.
+ * `"auth": { "provider": "<provider>" }` sends the token of a `/login` provider instead. Only the
+ * global `<agentDir>/mcp.json` may set `auth`, so a repository or plugin cannot pick where credentials go.
  *
  * The top-level `autoEnableCodemode` (default true) activates the codemode tool when a server
  * with `codemode` exposure connects. A project value overrides the global one.
@@ -33,11 +34,19 @@
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { isMcpServerOverride, mcpNamespace } from "@nycode/mcp";
-import { CONFIG_DIR_NAME } from "../../config.ts";
+import { CONFIG_DIR_NAME, ENV_AGENT_DIR, getAgentDir } from "../../config.ts";
 import { type McpExposure, type McpServerConfig, validateMcpServerConfig } from "../../core/mcp-servers.ts";
 import { stripBom } from "../../utils/text.ts";
+import { checkoutRoot, isHome } from "../_shared/project/project-root.ts";
+import {
+	type InstalledPlugin,
+	installedPlugins,
+	pluginComponentPath,
+	substitutePluginVars,
+} from "../_shared/settings/plugins.ts";
 
 export type {
 	McpExposure,
@@ -54,11 +63,11 @@ export interface McpServerEntry {
 	/** Config file that defined the entry, or the path of the extension that registered it. */
 	source: string;
 	/**
-	 * The global or the project `mcp.json`, or `extension` for servers registered with
-	 * `nycode.registerMcpServer()`. Changes to extension servers are not saved.
+	 * The plugin, global, or project `mcp.json` / `.mcp.json`, or `extension` for servers registered
+	 * with `nycode.registerMcpServer()`. Changes to extension servers are not saved.
 	 */
-	scope?: "global" | "project" | "extension";
-	/** Project `mcp.json` with an override of this global server's `enabled`, `exposure`, or `toolExposure`. */
+	scope?: "plugin" | "global" | "project" | "extension";
+	/** User or project `mcp.json` with an override of an earlier server's `enabled`, `exposure`, or `toolExposure`. */
 	override?: string;
 }
 
@@ -74,6 +83,7 @@ export interface LoadedMcpConfig {
 }
 
 const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure"];
+const jsonEscape = (value: string): string => JSON.stringify(value).slice(1, -1);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -86,8 +96,63 @@ interface McpConfigState {
 	errors: string[];
 }
 
-function readConfigFile(path: string, scope: "global" | "project", state: McpConfigState): void {
+function applyServerEntries(
+	entries: Record<string, unknown>,
+	path: string,
+	scope: "plugin" | "global" | "project",
+	state: McpConfigState,
+): void {
 	const { servers, errors } = state;
+	for (const [name, value] of Object.entries(entries)) {
+		const base =
+			servers.get(name) ??
+			[...servers.values()].find(
+				(entry) => entry.scope === "plugin" && mcpNamespace(entry.name) === mcpNamespace(name),
+			);
+		if (
+			isRecord(value) &&
+			isMcpServerOverride(value) &&
+			(scope === "project" || (scope === "global" && base !== undefined))
+		) {
+			const extra = Object.keys(value).filter((key) => !OVERRIDE_KEYS.includes(key));
+			if (!base) {
+				errors.push(`${path}: server "${name}" needs "command" or "url", or a global server to override`);
+			} else if (extra.length > 0) {
+				errors.push(`${path}: server "${name}": an override can only set ${OVERRIDE_KEYS.join(", ")}`);
+			} else {
+				const config = validateMcpServerConfig(base.name, { ...base.config, ...value });
+				if (typeof config === "string") errors.push(`${path}: ${config}`);
+				else servers.set(base.name, { ...base, config, override: path });
+			}
+			continue;
+		}
+		const config = validateMcpServerConfig(name, value);
+		if (typeof config === "string") {
+			errors.push(`${path}: ${config}`);
+			continue;
+		}
+		if (scope !== "global" && "url" in config && config.auth) {
+			errors.push(`${path}: server "${name}": auth is only allowed in the global mcp.json`);
+			continue;
+		}
+		if (scope === "plugin" && servers.has(name)) continue;
+		// Names that differ only in `-` and `_` would share a namespace.
+		const clash = [...servers.keys()].find((other) => other !== name && mcpNamespace(other) === mcpNamespace(name));
+		if (clash) {
+			if (scope === "plugin") continue;
+			if (servers.get(clash)?.scope === "plugin") {
+				servers.delete(clash);
+			} else {
+				errors.push(`${path}: server "${name}" conflicts with "${clash}"`);
+				continue;
+			}
+		}
+		servers.set(name, { name, config, source: path, scope });
+	}
+}
+
+function readConfigFile(path: string, scope: "global" | "project", state: McpConfigState): void {
+	const { errors } = state;
 	if (!existsSync(path)) return;
 	let parsed: unknown;
 	try {
@@ -104,49 +169,101 @@ function readConfigFile(path: string, scope: "global" | "project", state: McpCon
 	else if (parsed.autoEnableCodemode !== undefined) errors.push(`${path}: autoEnableCodemode must be a boolean`);
 	if (typeof parsed.autoEnableToolSearch === "boolean") state.autoEnableToolSearch = parsed.autoEnableToolSearch;
 	else if (parsed.autoEnableToolSearch !== undefined) errors.push(`${path}: autoEnableToolSearch must be a boolean`);
-	for (const [name, value] of Object.entries(parsed.mcpServers ?? {})) {
-		if (scope === "project" && isRecord(value) && isMcpServerOverride(value)) {
-			const base = servers.get(name);
-			const extra = Object.keys(value).filter((key) => !OVERRIDE_KEYS.includes(key));
-			if (!base) {
-				errors.push(`${path}: server "${name}" needs "command" or "url", or a global server to override`);
-			} else if (extra.length > 0) {
-				errors.push(`${path}: server "${name}": an override can only set ${OVERRIDE_KEYS.join(", ")}`);
-			} else {
-				const config = validateMcpServerConfig(name, { ...base.config, ...value });
-				if (typeof config === "string") errors.push(`${path}: ${config}`);
-				else servers.set(name, { ...base, config, override: path });
-			}
-			continue;
-		}
-		const config = validateMcpServerConfig(name, value);
-		if (typeof config === "string") {
-			errors.push(`${path}: ${config}`);
-			continue;
-		}
-		// Names that differ only in `-` and `_` would share a namespace.
-		const clash = [...servers.keys()].find((other) => other !== name && mcpNamespace(other) === mcpNamespace(name));
-		if (clash) {
-			errors.push(`${path}: server "${name}" conflicts with "${clash}"`);
-			continue;
-		}
-		if (scope === "project" && "url" in config && config.auth) {
-			errors.push(`${path}: server "${name}": auth is only allowed in the global mcp.json`);
-			continue;
-		}
-		servers.set(name, { name, config, source: path, scope });
+	applyServerEntries(parsed.mcpServers ?? {}, path, scope, state);
+}
+
+function discoverEnabledPlugins(agentDir: string): InstalledPlugin[] {
+	if (resolve(agentDir) === resolve(getAgentDir())) return installedPlugins(homedir());
+	const previous = process.env[ENV_AGENT_DIR];
+	process.env[ENV_AGENT_DIR] = agentDir;
+	try {
+		return installedPlugins(agentDir);
+	} finally {
+		if (previous === undefined) delete process.env[ENV_AGENT_DIR];
+		else process.env[ENV_AGENT_DIR] = previous;
 	}
 }
 
+function parsePluginMcpJson(raw: string, source: string, plugin: InstalledPlugin, state: McpConfigState): void {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(substitutePluginVars(stripBom(raw), plugin, jsonEscape));
+	} catch (error) {
+		state.errors.push(`${source}: ${error instanceof Error ? error.message : String(error)}`);
+		return;
+	}
+	if (!isRecord(parsed)) {
+		state.errors.push(`${source}: expected an object with an "mcpServers" object`);
+		return;
+	}
+	if (parsed.mcpServers !== undefined) {
+		if (!isRecord(parsed.mcpServers)) {
+			state.errors.push(`${source}: expected an object with an "mcpServers" object`);
+			return;
+		}
+		applyServerEntries(parsed.mcpServers, source, "plugin", state);
+		return;
+	}
+	// Claude plugins may omit the outer `mcpServers` wrapper and map server names directly at top level.
+	const values = Object.values(parsed);
+	if (values.length === 0) return;
+	if (values.every(isRecord)) {
+		applyServerEntries(parsed, source, "plugin", state);
+		return;
+	}
+	state.errors.push(`${source}: expected an object with an "mcpServers" object`);
+}
+
+function loadPluginMcpConfigs(agentDir: string, state: McpConfigState): void {
+	for (const plugin of discoverEnabledPlugins(agentDir)) {
+		const declared = plugin.manifest.mcpServers;
+		const entries: unknown[] = [".mcp.json"];
+		if (Array.isArray(declared)) entries.push(...declared);
+		else if (declared !== undefined && declared !== null) entries.push(declared);
+
+		const loadedFiles = new Set<string>();
+		for (const entry of entries) {
+			if (isRecord(entry)) {
+				parsePluginMcpJson(JSON.stringify({ mcpServers: entry }), `${plugin.name} (plugin.json)`, plugin, state);
+				continue;
+			}
+			if (typeof entry !== "string") continue;
+			const file = pluginComponentPath(plugin, entry);
+			if (!file || loadedFiles.has(file) || !existsSync(file)) continue;
+			loadedFiles.add(file);
+			try {
+				parsePluginMcpJson(readFileSync(file, "utf8"), file, plugin, state);
+			} catch {
+				// Unreadable plugin MCP file contributes nothing.
+			}
+		}
+	}
+}
+
+function projectDotMcpFiles(cwd: string): string[] {
+	const root = checkoutRoot(cwd);
+	const files: string[] = [];
+	if (!isHome(root)) files.push(join(root, ".mcp.json"));
+	if (resolve(root) !== resolve(cwd) && !isHome(cwd)) files.push(join(cwd, ".mcp.json"));
+	return files;
+}
+
 /**
- * Load global and (when trusted) project MCP configuration. Disabled servers are included with
- * `enabled: false`, so they can be enabled again.
+ * Load enabled plugin `.mcp.json` defaults, global `<agentDir>/mcp.json`, and (when trusted) project
+ * `.mcp.json` and `.nycode/mcp.json` configuration. Disabled servers are included with `enabled: false`,
+ * so they can be enabled again.
  */
 export function loadMcpConfig(options: { agentDir: string; cwd: string; projectTrusted: boolean }): LoadedMcpConfig {
 	const state: McpConfigState = { servers: new Map(), errors: [] };
+	loadPluginMcpConfigs(options.agentDir, state);
 	readConfigFile(join(options.agentDir, "mcp.json"), "global", state);
 	const projectConfig = options.projectTrusted ? join(options.cwd, CONFIG_DIR_NAME, "mcp.json") : undefined;
-	if (projectConfig) readConfigFile(projectConfig, "project", state);
+	if (options.projectTrusted) {
+		for (const dotMcp of projectDotMcpFiles(options.cwd)) {
+			readConfigFile(dotMcp, "project", state);
+		}
+		if (projectConfig) readConfigFile(projectConfig, "project", state);
+	}
 	const autoEnableToolSearch = process.env.NYCODE_MCP_TOOL_SEARCH === "1" ? true : state.autoEnableToolSearch;
 	return {
 		servers: [...state.servers.values()],

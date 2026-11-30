@@ -26,6 +26,9 @@ import type { BlockedStatus } from "../program-status-reporter.ts";
 import { getAvailableThemesWithPaths, getEditorTheme, getThemeByName, Theme, theme } from "../theme/theme.ts";
 import type { ExtensionDialogComponent } from "./helpers.ts";
 
+// Long enough to swallow an Enter already in flight when a permission prompt opens, short enough not to be noticed.
+const PERMISSION_CONFIRM_GUARD_MS = 400;
+
 /** The extension UI context and its dialogs: selector, confirm, input, editor, custom and notify. */
 export const extensionDialogMethods = {
 	createExtensionUIContext(this: InteractiveMode): ExtensionUIContext {
@@ -148,7 +151,13 @@ export const extensionDialogMethods = {
 				options,
 				(option) => finish(option),
 				() => finish(undefined),
-				{ tui: this.ui, timeout: opts?.timeout, onToggleToolsExpanded: () => this.toggleToolOutputExpansion() },
+				{
+					tui: this.ui,
+					timeout: opts?.timeout,
+					onToggleToolsExpanded: () => this.toggleToolOutputExpansion(),
+					// Permission prompts open while the user may still be typing: typeahead must not answer them.
+					confirmGuardMs: blocked.kind === "permission" ? PERMISSION_CONFIRM_GUARD_MS : 0,
+				},
 			);
 			this.pushExtensionDialog(selector, blocked);
 		});

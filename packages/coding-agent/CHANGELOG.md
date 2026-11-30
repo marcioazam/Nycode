@@ -5,6 +5,42 @@
 ### Added
 
 - Per-project subagent routing: a trusted project's `.nycode/subagent-routing.json` replaces the global policy; `/subagents-setup project` edits it and `/subagents-setup project off` removes it. Nested subagents inherit the file their parent used
+- Cached BM25 index in `tool_search` (`prepareBm25Index`), so repeated queries no longer re-tokenize the inactive tool corpus
+- MCP tool name cap (128 chars, 12-char SHA-256 suffix), `_meta.ui.visibility` filtering, project/plugin `.mcp.json` loading and coalesced `tools/list_changed` refreshes
+- Atomic package staging with rename retry (`renameWithRetrySync`) and a bounded `logs/server.log` rotation in `apps/p3`
+- `--output-schema <file>` sends a JSON Schema with every session request in print and json modes; an unreadable, invalid or non-object schema file exits 1 before any model call
+- `SSL_CERT_FILE` certificates (plain or OpenSSL `TRUSTED CERTIFICATE` blocks) are added to Node's default CA list, so corporate TLS proxies work for HTTP and WebSocket
+- `--output-last-message`/`-o <file>` writes the final answer to a file opened before the first turn, refusing symlinks
+- `ExecOptions.env` sets the environment of a command run through `nycode.exec`
+- `NYCODE_HOOK_OUTPUT_SPILL=1` (off by default) caps hook context sent to the model at 10,000 characters, with a head/tail preview and the full output written to a temp file
+- `/goal --budget-tokens N --max-minutes M <condition>` sets an optional budget: at 80% the continuation asks the model to wrap up, at 100% the goal ends as failed; the budget survives a resume
+- `NYCODE_SHELL_ENV_FILTER=1` (off by default) removes credential-looking variables (`*KEY*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*CREDENTIAL*`) from the environment of commands the model runs
+- `NYCODE_CONTEXT_BUDGET=1` (off by default) caps each AGENTS.md/CLAUDE.md at 32 KiB and the skills catalog at about 8,000 description characters (later skills keep name and location)
+- `NYCODE_STDIN_FRAMING=1` (off by default) sends the prompt first and the piped stdin after it inside `<stdin>`…`</stdin>`
+
+### Changed
+
+- The interactive startup version check asks GitHub at most once every 20 hours (cached in `version-check.json` in the agent dir)
+
+### Fixed
+
+- Crash logs and `/bug` bundles redact bearer tokens, provider and cloud keys, JWTs, URL userinfo and `key=value` secrets found in free text
+- `auth.json` and `settings.json` are written atomically (temp file, `fsync`, `rename`) through symlinks, so a crash or full disk never leaves a truncated file
+- Images whose header declares more than 100M pixels are refused before decoding (decompression bombs), in `read` and in images returned by tools
+- `!cmd` config values refuse output above 64 KiB and re-run after 5 minutes instead of caching for the whole process, so rotated tokens are picked up
+- `--mode json` exits 1 when the final turn ends with an error, abort or output-token truncation, as text mode already did
+- Ctrl+C in print and json modes disposes the session and kills tracked child processes before exiting with 130
+- RPC mode answers a non-object JSON line with an error instead of crashing, stops reading input and rejects pending extension dialogs when shutdown starts, and runs commands sent after `new_session`/`switch_session`/`fork`/`clone` only once the switch finished
+- A prompt whose preflight overlaps another prompt's start is queued (or refused without `streamingBehavior`) instead of starting a second run that collided inside the agent
+- nycode's own git commands (footer branch, `/diff`, subagent worktrees, checkpoints, package installs) ignore inherited repo-local `GIT_*` variables and run with hooks, fsmonitor and embedded bare repositories disabled; `/diff` no longer runs repository diff drivers or reads untracked files over 1 MiB, and the footer's git call times out after 5 s
+- `nycode update --self` runs the update command from the temp directory with only absolute `PATH` entries, so a project's `.npmrc` or relative `PATH` entries cannot redirect it
+- Closed six permission bypasses: a `tool_call` handler (PreToolUse `updatedInput`) that rewrites a call's input re-runs the schema check and the permission gate, `trap ACTION` is judged like the command it installs, the `powershell` tool is judged by the guard, `.agents`/`.codex`/`.aws` are protected and protected names compare case-insensitively on macOS and Windows, a UserPromptSubmit hook's `continue: false` stops the prompt, and hook matchers and `if` filters accept tool aliases such as `Task`
+- Pasted text that starts with `!` is sent to the model instead of running as a local shell command; permission prompts ignore Enter for 400 ms after opening so typeahead cannot approve them; secret login prompts echo `*`; Ctrl+S stashes pasted content instead of dead paste markers; WSL reads the Windows clipboard; notifications reach the terminal through tmux passthrough
+- Every blocking Stop hook's reason reaches the model in one continuation (not only the first), a `mcp_tool` hook input that is exactly one `${path}` keeps the value's type, and at most 8 background hooks run at once
+- Skill discovery visits each real directory once (a symlink back to an ancestor loaded the same skill dozens of times), a SKILL.md whose only YAML error is an unquoted `: ` in a value is repaired with a warning, `plugin_skill` output is capped like other tool results, and the team board is read in pages of about 16 KiB
+- Syntax highlighting skips code over 512 KiB, 10,000 lines or with a line over 4 KiB (shown uncolored) instead of stalling the render
+- Piped stdin is decoded by its byte order mark (UTF-8, UTF-16LE/BE) and no longer runs straight into the prompt without a line break
+- `$VISUAL`/`$EDITOR` are split with shell quoting, so an editor path with spaces works
 
 ## [2.0.3] - 2026-11-26
 

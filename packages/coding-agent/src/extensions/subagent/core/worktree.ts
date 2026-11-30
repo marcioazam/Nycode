@@ -13,10 +13,14 @@ import { randomUUID } from "node:crypto";
 import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../../utils/git.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
 
 const git = async (cwd: string, ...args: string[]): Promise<string> => {
-	const { stdout } = await promisify(execFile)("git", args, { cwd });
+	const { stdout } = await promisify(execFile)("git", [...SAFE_INTERNAL_GIT_CONFIG_ARGS, ...args], {
+		cwd,
+		env: scrubRepoLocalGitEnv(process.env),
+	});
 	return stdout.trim();
 };
 

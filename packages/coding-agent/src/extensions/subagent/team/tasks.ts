@@ -31,12 +31,22 @@ export function appendBoard(dir: string, self: Self, kind: BoardKind, text: stri
 	return { ok: true, index: readJsonl<BoardEntry>(file, 0).items.length };
 }
 
-/** Entries after the first `since` ones; `next` is the cursor to pass back. */
+// One page of the board returned to the model; `next` resumes after the last entry that fit.
+const BOARD_PAGE_BYTES = 16 * 1024;
+
+/** Entries after the first `since` ones, up to about 16 KiB of JSON (at least one); `next` is the cursor to pass back. */
 export function readBoard(dir: string, since = 0): { entries: BoardEntry[]; next: number } {
 	const td = teamDir(dir);
 	const all = td ? readJsonl<BoardEntry>(path.join(td, "board.jsonl"), 0, 8 * 1024 * 1024).items : [];
 	const from = Math.max(0, Math.floor(Number.isFinite(since) ? since : 0));
-	return { entries: all.slice(from), next: all.length };
+	const entries: BoardEntry[] = [];
+	let bytes = 0;
+	for (const entry of all.slice(from)) {
+		bytes += Buffer.byteLength(JSON.stringify(entry));
+		if (entries.length > 0 && bytes > BOARD_PAGE_BYTES) break;
+		entries.push(entry);
+	}
+	return { entries, next: from + entries.length };
 }
 
 // ---- tasks -------------------------------------------------------------------------

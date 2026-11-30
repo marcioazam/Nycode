@@ -70,6 +70,9 @@ export const osc9 = (titulo: string, texto: string): string => {
 	return `\x1b]9;${/^\d/.test(s) ? `nycode: ${s}` : s}\x07`;
 };
 
+/** Wrap an escape sequence in tmux's DCS passthrough: every ESC inside is doubled. */
+export const tmuxPassthrough = (s: string): string => `\x1bPtmux;${s.replaceAll("\x1b", "\x1b\x1b")}\x1b\\`;
+
 export type Protocolo = "99" | "9" | "777" | "desconhecido";
 /** Qual sequência o terminal mostra; sem pista, `desconhecido` (777 e BEL: o sino chega em quase todo terminal). */
 export function protocolo(env: Env = process.env): Protocolo {
@@ -94,23 +97,25 @@ export function criarNotificador(
 	const proto = protocolo(env);
 	const kitty = proto === "99";
 	let aberta = false;
+	// Inside tmux an OSC reaches the outer terminal only through DCS passthrough (needs `allow-passthrough on`).
+	const escreverOsc = env.TMUX ? (s: string) => escrever(tmuxPassthrough(s)) : escrever;
 	return {
 		enviar(canal, tipo, titulo, info) {
 			if (canal === "desligado" || movimento(env) === "desligado") return;
 			if (canal !== "sino") {
 				const texto = corpo(tipo, info);
 				if (kitty) {
-					osc99(id, titulo, texto, urgencia(tipo)).forEach(escrever);
+					osc99(id, titulo, texto, urgencia(tipo)).forEach(escreverOsc);
 					aberta = true;
-				} else if (proto === "9") escrever(osc9(titulo, texto));
-				else escrever(osc777(titulo, texto));
+				} else if (proto === "9") escreverOsc(osc9(titulo, texto));
+				else escreverOsc(osc777(titulo, texto));
 			}
 			if (canal === "sino" || canal === "ambos" || proto === "desconhecido") escrever("\x07");
 		},
 		fechar() {
 			if (!kitty || !aberta) return;
 			aberta = false;
-			escrever(osc99Fechar(id));
+			escreverOsc(osc99Fechar(id));
 		},
 	};
 }

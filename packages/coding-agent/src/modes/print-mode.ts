@@ -6,6 +6,7 @@
  * - `nycode --mode json "prompt"` - JSON event stream
  */
 
+import { closeSync, constants, ftruncateSync, openSync, writeSync } from "node:fs";
 import type { AssistantMessage, ImageContent } from "@nycode/ai";
 import type { AgentSessionRuntime } from "../core/agent-session-runtime.ts";
 import { flushRawStdout, waitForRawStdoutBackpressure, writeRawStdout } from "../core/output-guard.ts";
@@ -25,6 +26,13 @@ export interface PrintModeOptions {
 	initialMessage?: string;
 	/** Images to attach to the initial message */
 	initialImages?: ImageContent[];
+	/** `--output-last-message <file>`: write the final answer's text here; opened before the first turn. */
+	outputLastMessage?: string;
+}
+
+/** Open `path` for the final answer before any turn runs, refusing a symlink (`O_NOFOLLOW`) so it cannot be redirected. */
+function openLastMessageFile(path: string): number {
+	return openSync(path, constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0), 0o644);
 }
 
 /**
@@ -32,8 +40,9 @@ export interface PrintModeOptions {
  * Sends prompts to the agent and outputs the result.
  */
 export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: PrintModeOptions): Promise<number> {
-	const { mode, messages = [], initialMessage, initialImages } = options;
+	const { mode, messages = [], initialMessage, initialImages, outputLastMessage } = options;
 	let exitCode = 0;
+	let lastMessageFd: number | undefined;
 	let session = runtimeHost.session;
 	let unsubscribe: (() => void) | undefined;
 	let unsubscribeBackpressure: (() => void) | undefined;
@@ -53,10 +62,11 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 	};
 
 	const registerSignalHandlers = (): void => {
-		const signals: NodeJS.Signals[] = ["SIGTERM", "SIGHUP"];
+		const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+		const signalExitCodes: Record<string, number> = { SIGINT: 130, SIGHUP: 129, SIGTERM: 143 };
 
 		for (const signal of signals) {
-			const exitCode = signal === "SIGHUP" ? 129 : 143;
+			const exitCode = signalExitCodes[signal] ?? 1;
 			const handler = () => {
 				signalCount++;
 				killTrackedDetachedChildren();
@@ -125,6 +135,9 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 	};
 
 	try {
+		if (outputLastMessage !== undefined) {
+			lastMessageFd = openLastMessageFile(outputLastMessage);
+		}
 		if (mode === "json") {
 			const header = session.sessionManager.getHeader();
 			if (header) {
@@ -142,25 +155,26 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 			await session.prompt(message);
 		}
 
-		if (mode === "text") {
-			const state = session.state;
-			const lastMessage = state.messages[state.messages.length - 1];
-
-			if (lastMessage?.role === "assistant") {
-				const assistantMsg = lastMessage as AssistantMessage;
-				if (assistantMsg.stopReason === "error" || assistantMsg.stopReason === "aborted") {
-					console.error(assistantMsg.errorMessage || `Request ${assistantMsg.stopReason}`);
+		// Both modes report a failed final turn through the exit code; only text mode prints the answer.
+		const lastMessage = session.state.messages[session.state.messages.length - 1];
+		if (lastMessage?.role === "assistant") {
+			const assistantMsg = lastMessage as AssistantMessage;
+			if (assistantMsg.stopReason === "error" || assistantMsg.stopReason === "aborted") {
+				console.error(assistantMsg.errorMessage || `Request ${assistantMsg.stopReason}`);
+				exitCode = 1;
+			} else {
+				const text = assistantMsg.content
+					.filter((content) => content.type === "text")
+					.map((content) => `${content.text}\n`)
+					.join("");
+				if (mode === "text") writeRawStdout(text);
+				if (lastMessageFd !== undefined) {
+					ftruncateSync(lastMessageFd, 0);
+					writeSync(lastMessageFd, text, 0);
+				}
+				if (assistantMsg.stopReason === "length") {
+					console.error("Response was truncated: the model reached its output token limit.");
 					exitCode = 1;
-				} else {
-					for (const content of assistantMsg.content) {
-						if (content.type === "text") {
-							writeRawStdout(`${content.text}\n`);
-						}
-					}
-					if (assistantMsg.stopReason === "length") {
-						console.error("Response was truncated: the model reached its output token limit.");
-						exitCode = 1;
-					}
 				}
 			}
 		}
@@ -170,6 +184,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 		console.error(error instanceof Error ? error.message : String(error));
 		return 1;
 	} finally {
+		if (lastMessageFd !== undefined) closeSync(lastMessageFd);
 		// Keep the signal handlers until disposal is done: without one, a signal would kill the
 		// process mid-dispose (for example during a pending MCP token refresh).
 		await disposeRuntime();

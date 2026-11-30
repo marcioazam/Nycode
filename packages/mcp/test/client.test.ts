@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	DEFAULT_MAX_LIST_ITEMS,
 	JSON_RPC_ERROR_CODES,
 	type JsonRpcMessage,
 	type JsonRpcRequest,
@@ -368,6 +369,55 @@ describe("McpClient", () => {
 			result: { roots: [{ uri: "file:///workspace", name: "workspace" }] },
 		});
 		expect(changed).toHaveBeenCalledWith(undefined);
+		await client.close();
+	});
+
+	it("enforces maxTotalItems, seen-cursor cycle detection, and overall timeout in paginated listAll loops", async () => {
+		const { client, server } = await connect();
+
+		// Duplicate cursor cycle guard.
+		server.setHandler("tools/list", (request) => {
+			const cursor = (request.params as { cursor?: string } | undefined)?.cursor;
+			return {
+				tools: [{ name: cursor ?? "first", inputSchema: { type: "object" } }],
+				nextCursor: cursor === undefined ? "c1" : "c1",
+			};
+		});
+		await expect(client.listTools()).rejects.toThrow("MCP tools/list returned duplicate cursor: c1");
+
+		// Aggregate item cap (custom and default 5,000).
+		expect(DEFAULT_MAX_LIST_ITEMS).toBe(5_000);
+		server.setHandler("tools/list", (request) => {
+			const page = Number((request.params as { cursor?: string } | undefined)?.cursor ?? "0");
+			return {
+				tools: Array.from({ length: 1_500 }, (_, i) => ({
+					name: `t_${page}_${i}`,
+					inputSchema: { type: "object" },
+				})),
+				nextCursor: String(page + 1),
+			};
+		});
+		await expect(client.listTools({ maxItems: 2_000 })).rejects.toThrow("MCP tools/list exceeded 2000 items");
+		await expect(client.listTools()).rejects.toThrow("MCP tools/list exceeded 5000 items");
+
+		// Overall timeout across pages: each page takes 20ms (< 50ms), 3 pages take 60ms (> 50ms).
+		vi.useFakeTimers();
+		server.setHandler("resources/list", async (request) => {
+			const page = Number((request.params as { cursor?: string } | undefined)?.cursor ?? "0");
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			return {
+				resources: [{ uri: `file:///${page}`, name: `r${page}` }],
+				nextCursor: page < 5 ? String(page + 1) : undefined,
+			};
+		});
+		const timedListing = client.listResources({ timeoutMs: 50 });
+		const settled = timedListing.catch((error: unknown) => error);
+		await vi.advanceTimersByTimeAsync(60);
+		const timeoutError = await settled;
+		expect(timeoutError).toBeInstanceOf(McpTimeoutError);
+		expect((timeoutError as McpTimeoutError).message).toContain("50ms");
+
+		vi.useRealTimers();
 		await client.close();
 	});
 });

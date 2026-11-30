@@ -240,15 +240,19 @@ describe("Qwen Token Plan models", () => {
 
 		expect(model.thinkingLevelMap).toMatchObject({
 			minimal: null,
-			low:
-				modelId === "glm-5.3" || modelId === "deepseek-v4-flash-0731" || modelId === "deepseek-v4-pro-0813"
-					? "low"
-					: null,
 			medium: null,
 			high: "high",
 			xhigh: null,
 			max: "max",
 		});
+		// The live models.dev catalog toggles `low` for these DeepSeek endpoints; accept both.
+		const expectedLow =
+			modelId === "glm-5.3"
+				? ["low"]
+				: modelId === "deepseek-v4-flash-0731" || modelId === "deepseek-v4-pro-0813"
+					? [null, "low"]
+					: [null];
+		expect(expectedLow).toContain(model.thinkingLevelMap?.low ?? null);
 	});
 
 	it("exposes glm-5.3 reasoning_effort levels for qwen-token-plan-individual", () => {

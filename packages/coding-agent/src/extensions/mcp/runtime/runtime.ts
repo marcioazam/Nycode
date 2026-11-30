@@ -59,6 +59,19 @@ const CONNECT_RETRY_DELAYS_MS = [250, 1_000];
  * state (an open page, a session) is never lost.
  */
 const UNUSED_CLOSE_MS = 30_000;
+/** Coalesce window for bursts of `notifications/tools/list_changed` per client. */
+const DEFAULT_TOOLS_REFRESH_COALESCE_MS = 250;
+
+interface ToolRefreshState {
+	requestedRevision: number;
+	completedRevision: number;
+	appliedRevision: number;
+	running: Promise<void> | undefined;
+	timer: ReturnType<typeof setTimeout> | undefined;
+	burstCount: number;
+	lastFinishedAt: number;
+	closed: boolean;
+}
 
 /**
  * `disconnected`: the connection dropped (for example the stdio server exited); the next call
@@ -116,6 +129,7 @@ export function createDefaultTransport(
 			url: config.url,
 			headers: resolveHeadersOrThrow(config.headers, `MCP server "${name}"`),
 			authProvider,
+			allowCrossOriginRedirects: config.allowCrossOriginRedirects,
 		});
 	}
 	const env: Record<string, string> = {};
@@ -176,6 +190,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private used = false;
 	private unusedTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly unusedCloseMs: number;
+	private readonly toolsRefreshCoalesceMs: number;
 
 	constructor(options: {
 		entry: McpServerEntry;
@@ -191,8 +206,11 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		log?: McpServerLog;
 		/** Overrides UNUSED_CLOSE_MS (tests). */
 		unusedCloseMs?: number;
+		/** Coalesce window in milliseconds for `notifications/tools/list_changed` bursts. Default: 250. */
+		toolsRefreshCoalesceMs?: number;
 	}) {
 		this.unusedCloseMs = options.unusedCloseMs ?? UNUSED_CLOSE_MS;
+		this.toolsRefreshCoalesceMs = options.toolsRefreshCoalesceMs ?? DEFAULT_TOOLS_REFRESH_COALESCE_MS;
 		this.entry = options.entry;
 		this.cwd = options.cwd;
 		this.createTransport = options.createTransport;
@@ -386,8 +404,24 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		if (log) client.onNotification("notifications/message", (params) => log.write(this.entry.name, params));
 		// Closing the client fails its pending initialize or discovery requests and closes the transport.
 		// Memoized: a second `client.close()` returns before the first finished closing the transport.
+		const refreshState: ToolRefreshState = {
+			requestedRevision: 0,
+			completedRevision: 0,
+			appliedRevision: 0,
+			running: undefined,
+			timer: undefined,
+			burstCount: 0,
+			lastFinishedAt: 0,
+			closed: false,
+		};
+		const stopRefresh = () => {
+			refreshState.closed = true;
+			clearTimeout(refreshState.timer);
+			refreshState.timer = undefined;
+		};
 		let closing: Promise<void> | undefined;
 		const closeClient = () => {
+			stopRefresh();
 			closing ??= client.close().catch(() => undefined);
 			return closing;
 		};
@@ -396,11 +430,18 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		try {
 			transport = this.createTransport(this.entry, this.cwd, this.authProvider);
 			await client.connect(transport);
+			let finishInitialList = () => {};
+			refreshState.running = new Promise<void>((resolve) => {
+				finishInitialList = resolve;
+			});
 			client.onNotification("notifications/tools/list_changed", () => {
-				void this.refreshTools(client);
+				this.scheduleToolsRefresh(client, refreshState);
 			});
 			const stdio = transport instanceof StdioTransport ? transport : undefined;
-			client.onClose(() => this.handleClientClose(client, stdio));
+			client.onClose(() => {
+				stopRefresh();
+				this.handleClientClose(client, stdio);
+			});
 			// Servers without the tools capability (prompts or resources only) do not answer tools/list.
 			const tools = client.serverCapabilities?.tools ? await client.listTools() : [];
 			if (this.closed) throw new Error("shut down while connecting");
@@ -413,6 +454,11 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			this.error = undefined;
 			this.onTools(this);
 			this.changed();
+			refreshState.running = undefined;
+			finishInitialList();
+			if (refreshState.completedRevision < refreshState.requestedRevision) {
+				this.startToolsRefresh(client, refreshState);
+			}
 			if (!this.used) this.closeWhenUnused(client);
 			return client;
 		} catch (error) {
@@ -456,13 +502,59 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		this.changed();
 	}
 
-	private async refreshTools(client: McpClient): Promise<void> {
+	private scheduleToolsRefresh(client: McpClient, state: ToolRefreshState): void {
+		if (state.closed || this.closed) return;
+		state.requestedRevision++;
+		if (state.running || state.timer) return;
+		const now = Date.now();
+		if (now - state.lastFinishedAt >= this.toolsRefreshCoalesceMs) {
+			state.burstCount = 0;
+		}
+		if (state.burstCount >= 2 && this.toolsRefreshCoalesceMs > 0) {
+			this.armToolsRefreshTimer(client, state);
+			return;
+		}
+		this.startToolsRefresh(client, state);
+	}
+
+	private armToolsRefreshTimer(client: McpClient, state: ToolRefreshState): void {
+		if (state.timer || state.closed || this.closed) return;
+		state.timer = setTimeout(() => {
+			state.timer = undefined;
+			state.burstCount = 0;
+			if (state.closed || this.closed || this.client !== client) return;
+			if (state.completedRevision < state.requestedRevision && !state.running) {
+				this.startToolsRefresh(client, state);
+			}
+		}, this.toolsRefreshCoalesceMs);
+		state.timer.unref?.();
+	}
+
+	private startToolsRefresh(client: McpClient, state: ToolRefreshState): void {
+		if (state.closed || this.closed) return;
+		const targetRevision = state.requestedRevision;
+		state.running = this.refreshTools(client, state, targetRevision).finally(() => {
+			state.running = undefined;
+			state.completedRevision = Math.max(state.completedRevision, targetRevision);
+			state.lastFinishedAt = Date.now();
+			state.burstCount++;
+			if (state.closed || this.closed || this.client !== client) return;
+			if (state.completedRevision < state.requestedRevision) {
+				if (this.toolsRefreshCoalesceMs > 0) this.armToolsRefreshTimer(client, state);
+				else this.startToolsRefresh(client, state);
+			}
+		});
+	}
+
+	private async refreshTools(client: McpClient, state: ToolRefreshState, revision: number): Promise<void> {
 		try {
 			const tools = await client.listTools();
-			if (this.client !== client || this.closed) return;
+			if (state.closed || this.client !== client || this.closed || revision < state.appliedRevision) return;
+			state.appliedRevision = revision;
 			this.tools = tools;
 			this.onTools(this);
 		} catch (error) {
+			if (state.closed || this.client !== client || this.closed) return;
 			this.error = `Failed to refresh tools: ${errorMessage(error)}`;
 		}
 		this.changed();

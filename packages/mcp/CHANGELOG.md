@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- MCP input schema compaction (`compactMcpInputSchema`, `DEFAULT_MAX_MCP_INPUT_SCHEMA_BYTES = 5000`) in four passes with a lossy fallback
+- Same-origin redirect enforcement for MCP HTTP transports (`createSameOriginFetch`), so headers and bodies never leak cross-origin
+- OAuth issuer/client binding for stored tokens (`OAuthTokenBinding`), refusing refresh when the authorization server or `client_id` changes
+- `invalid_scope` retry that omits auto-discovered `scopes_supported`, and bounded pagination (`MAX_CURSOR_BYTES`, item cap) for list requests
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

@@ -1,6 +1,7 @@
 /** PreToolUse / PostToolUse / PostToolUseFailure and the direct `!` command bridge. */
 import * as os from "node:os";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "../../../core/extensions/types.ts";
+import { claudeToolAliases } from "../../_shared/rules/claude-tool-names.ts";
 import { contentText } from "../../_shared/util/values.ts";
 import { claudeToolInput, claudeToolName, claudeToolResponse } from "../claude-tools.ts";
 import type { HookCommand, HooksConfig } from "../config.ts";
@@ -117,7 +118,9 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 		ctx: ExtensionContext,
 		translatedName: string | undefined,
 	): HookCommand[] => {
-		const names = translatedName ? [event.toolName, translatedName] : [event.toolName];
+		const names = translatedName
+			? [event.toolName, translatedName, ...claudeToolAliases(event.toolName)]
+			: [event.toolName];
 		const anchors = { cwd: ctx.cwd, projectRoot: getProjectDir() || ctx.cwd, home: os.homedir() };
 		const target = { nycodeName: event.toolName, claudeName: translatedName, input: event.input, anchors };
 		return matchingCommands(event.isError ? getConfig().PostToolUseFailure : getConfig().PostToolUse, names).filter(

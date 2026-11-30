@@ -89,12 +89,15 @@ import { evaluatorModel, modelLabel, transcriptBudget } from "./evaluator-model.
 import {
 	type ActiveGoal,
 	branchMessages,
+	budgetStatus,
 	GOAL_ENTRY,
+	type GoalBudget,
 	type GoalEntry,
 	type GoalState,
 	goalUnavailable,
 	lastAssistant,
 	lastGoalEntry,
+	parseGoalArgs,
 	type SessionReader,
 	sessionTokens,
 	type TokenUsage,
@@ -240,8 +243,15 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	}
 
 	/** Make `condition` the active goal with fresh counters; the entry is the caller's. */
-	function activate(ctx: ExtensionContext, condition: string): void {
-		goal = { condition, setAt: Date.now(), iterations: 0, tokensAtStart: sessionTokens(ctx), evaluatorTokens: 0 };
+	function activate(ctx: ExtensionContext, condition: string, budget?: GoalBudget): void {
+		goal = {
+			condition,
+			setAt: Date.now(),
+			iterations: 0,
+			tokensAtStart: sessionTokens(ctx),
+			evaluatorTokens: 0,
+			...(budget ? { budget } : {}),
+		};
 		generation += 1;
 		noProgressStreak = 0;
 		checkinsDelivered = 0;
@@ -431,7 +441,15 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		active.lastReason = verdict.reason;
 		if (verdict.ok) finish(ctx, "achieved", verdict.reason);
 		else if (verdict.impossible) finish(ctx, "failed", verdict.reason);
-		else continueGoal(ctx, active, verdict.reason);
+		else {
+			const spent = sessionTokens(ctx) - active.tokensAtStart + active.evaluatorTokens;
+			const status = budgetStatus(active.budget, spent, Date.now() - active.setAt, active.budgetWarned === true);
+			if (status.kind === "exhausted") finish(ctx, "failed", status.reason);
+			else if (status.kind === "warn") {
+				active.budgetWarned = true;
+				continueGoal(ctx, active, `${verdict.reason}\n\n${status.note}`);
+			} else continueGoal(ctx, active, verdict.reason);
+		}
 	}
 
 	function deliverCheckin(paused: boolean): void {
@@ -578,7 +596,12 @@ export default function goalExtension(nycode: ExtensionAPI) {
 			"Set a goal the session keeps working toward until a separate check confirms it is met; /goal shows status, /goal clear stops",
 		handler: async (args, ctx) => {
 			sessionCtx = ctx;
-			const condition = args.trim();
+			const parsed = parseGoalArgs(args);
+			if (parsed.kind === "error") {
+				tell(ctx, parsed.message, "error");
+				return;
+			}
+			const condition = parsed.condition;
 			if (condition === "") {
 				if (ctx.mode !== "tui") {
 					tell(ctx, statusText(ctx), "info");
@@ -608,8 +631,12 @@ export default function goalExtension(nycode: ExtensionAPI) {
 			}
 			// A new goal replaces the current one, as Claude documents; the entry written here
 			// is the state a resume restores.
-			activate(ctx, condition);
-			nycode.appendEntry(GOAL_ENTRY, { state: "active", condition } satisfies GoalEntry);
+			activate(ctx, condition, parsed.budget);
+			nycode.appendEntry(GOAL_ENTRY, {
+				state: "active",
+				condition,
+				...(parsed.budget ? { budget: parsed.budget } : {}),
+			} satisfies GoalEntry);
 			if (!ctx.hasUI) tell(ctx, `Objetivo definido: ${condition}`, "info");
 			// Setting a goal starts a turn immediately with the condition as the directive; a
 			// send during streaming queues it as a follow-up turn.
@@ -651,7 +678,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		const entry = lastGoalEntry(ctx);
 		if (entry?.state !== "active") return;
 		// Claude restores a still-active goal on resume with its counters reset.
-		activate(ctx, entry.condition);
+		activate(ctx, entry.condition, entry.budget);
 		tell(ctx, `Objetivo restaurado: ${entry.condition}`, "info");
 	});
 

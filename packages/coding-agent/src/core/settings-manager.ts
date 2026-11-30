@@ -2,10 +2,11 @@ import type { ThinkingLevel } from "@nycode/agent-core";
 import type { Model } from "@nycode/ai";
 import type { ScrollViewScrollbar, TerminalCapabilities, WheelScrollLines } from "@nycode/tui";
 import { randomUUID } from "crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import lockfile from "proper-lockfile";
 import { CONFIG_DIR_NAME, getAgentDir } from "../config.ts";
+import { writeFileAtomicSync } from "../utils/atomic-write.ts";
 import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { reserveWithSessionLimit } from "./compaction/session-limit.ts";
@@ -240,7 +241,7 @@ export class FileSettingsStorage implements SettingsStorage {
 				const current = existsSync(path) ? readFileSync(path, "utf-8") : undefined;
 				const next = fn(current);
 				if (next !== undefined) {
-					writeFileSync(path, next, "utf-8");
+					writeFileAtomicSync(path, next);
 				}
 				return;
 			}
@@ -256,7 +257,7 @@ export class FileSettingsStorage implements SettingsStorage {
 				next = fn(readFileSync(path, "utf-8"));
 			}
 			if (next !== undefined) {
-				writeFileSync(path, next, "utf-8");
+				writeFileAtomicSync(path, next);
 			}
 		} finally {
 			if (release) {

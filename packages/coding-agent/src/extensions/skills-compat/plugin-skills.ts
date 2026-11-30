@@ -13,6 +13,7 @@ import { parseCommandFile } from "../_shared/commands/command-file.ts";
 import { parseClaudeFrontmatter } from "../_shared/commands/frontmatter.ts";
 import { type InstalledPlugin, installedPlugins, pluginComponentPath } from "../_shared/settings/plugins.ts";
 import { errorMessage, isDirectory } from "../_shared/util/values.ts";
+import { capForContext } from "../_shared/web/output-guard.ts";
 import { type CommandPlugin, pluginCommands } from "../commands/expand.ts";
 import { slashCommandBudget, slashCommandToolDescription } from "../commands/index.ts";
 
@@ -181,7 +182,8 @@ export function registerPluginSkills(nycode: ExtensionAPI, expand: ExpandSkill):
 					...(signal ? { signal } : {}),
 				});
 				if (!outcome || outcome.action === "handled") throw new Error(`/${name} was not run.`);
-				return { content: [{ type: "text" as const, text: outcome.text }], details: {} };
+				// Bounded like every other tool result: a skill that expands to a huge text must not flood the context.
+				return { content: [{ type: "text" as const, text: capForContext(outcome.text) }], details: {} };
 			},
 		});
 	};
