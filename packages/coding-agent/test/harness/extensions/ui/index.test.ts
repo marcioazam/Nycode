@@ -16,6 +16,7 @@ function register() {
 	const events: Record<string, Array<(e: unknown, ctx: unknown) => unknown>> = {};
 	const nycode = {
 		registerCommand: (name: string) => commands.push(name),
+		registerShortcut: () => {},
 		on: (name: string, h: (e: unknown, ctx: unknown) => unknown) => {
 			events[name] ??= [];
 			events[name].push(h);
@@ -32,7 +33,17 @@ function register() {
 
 test("ui/index.ts monta todas as partes: comandos, editor, a11y e terminal", () => {
 	const { commands, events } = register();
-	assert.deepEqual([...commands].sort(), ["btw", "diff", "movimento", "rename"]); // movimento: Onda 10, P01
+	// movimento: Onda 10, P01; btw:* (achado 02, A-06): tangent, clear, inject, summarize
+	assert.deepEqual([...commands].sort(), [
+		"btw",
+		"btw:clear",
+		"btw:inject",
+		"btw:summarize",
+		"btw:tangent",
+		"diff",
+		"movimento",
+		"rename",
+	]);
 	assert.ok(events.session_start!.length >= 3); // editor, a11y, terminal
 	for (const ev of ["session_info_changed", "agent_start", "agent_settled", "session_shutdown"])
 		assert.ok(events[ev]?.length, ev);
@@ -41,7 +52,11 @@ test("ui/index.ts monta todas as partes: comandos, editor, a11y e terminal", () 
 test("ciclo de vida sem UI: session_start e session_shutdown não falham nem instalam editor", async () => {
 	const { events } = register();
 	let installed = 0;
-	const ctx = { hasUI: false, ui: { setEditorComponent: () => installed++ } };
+	const ctx = {
+		hasUI: false,
+		ui: { setEditorComponent: () => installed++ },
+		sessionManager: { getBranch: () => [] },
+	};
 	for (const h of events.session_start!) await h({}, ctx);
 	for (const h of events.session_shutdown!) await h({}, ctx);
 	assert.equal(installed, 0);

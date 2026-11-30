@@ -1,188 +1,333 @@
-// node --experimental-strip-types --test ~/.nycode/agent/extensions/ui/test/btw.test.ts
-import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { test } from "vitest";
-import * as __l1 from "../../../../../src/extensions/ui/btw.ts";
+// /btw (achado 02, A-06): a side thread that streams into a non-capturing overlay, takes follow-ups, keeps its thread
+// on the branch as hidden entries, and hands it (or a summary) to the main agent. Requests never carry tools.
+import { describe, expect, it } from "vitest";
+import btwExtension, { buildPrompt, transcript, trimContext } from "../../../../../src/extensions/ui/btw/index.ts";
+import { BtwOverlay } from "../../../../../src/extensions/ui/btw/overlay.ts";
+import {
+	BTW_ENTRY,
+	BTW_RESET,
+	type BtwThreadEntry,
+	btwRequest,
+	injectText,
+	restoreThread,
+	summaryRequest,
+} from "../../../../../src/extensions/ui/btw/session.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 
-const _tmp = mkdtempSync(join(tmpdir(), "ui-test-"));
-const theme = { fg: (c: string, t: string) => `<${c}>${t}`, bold: (t: string) => t };
-const mod = __l1;
-initTheme("dark"); // BorderedLoader e Markdown usam o tema global
-
-test("transcript: papéis, ferramentas e truncamento", () => {
-	const t = mod.transcript([
-		{ role: "user", content: "oi" },
-		{
-			role: "assistant",
-			content: [{ type: "text", text: "olá" }, { type: "toolCall", name: "bash" }, { type: "thinking" }],
-		},
-		{ role: "toolResult", content: [{ type: "text", text: "x".repeat(900) }] },
-		{ role: "custom", content: "ignorado" },
-		{ role: "user", content: [] },
-		{ role: "user", content: 42 },
-	]);
-	assert.equal(t[0], "Usuário: oi");
-	assert.equal(t[1], "Assistente: olá\n[ferramenta bash]");
-	assert.equal(t[2].length, "Resultado de ferramenta: ".length + 500);
-	assert.equal(t.length, 3);
+initTheme("dark"); // Markdown reads the global theme
+const theme = { fg: (_c: string, t: string) => t, bold: (t: string) => t } as never;
+const ESC = "\u001b";
+/** The keybindings as the host resolves them: alt+/ focus, alt+w width, Esc cancel. */
+const kb: ConstructorParameters<typeof BtwOverlay>[1] = {
+	matches: (data: string, id: string) =>
+		(id === "app.btw.toggleFocus" && data === "\u001b/") ||
+		(id === "app.btw.toggleFullWidth" && data === "\u001bw") ||
+		(id === "tui.select.cancel" && data === ESC),
+	getKeys: (id: string) =>
+		id === "app.btw.toggleFocus" ? ["alt+/"] : id === "app.btw.toggleFullWidth" ? ["alt+w"] : [],
+};
+const entry = (question: string, mode: BtwThreadEntry["mode"] = "contextual-readonly"): BtwThreadEntry => ({
+	mode,
+	question,
+	answer: `a:${question}`,
+	timestamp: 1,
 });
 
-test("trimContext mantém o fim; buildPrompt inclui a pergunta", () => {
-	assert.deepEqual(mod.trimContext(["aaaa", "bb", "cc"], 5), ["bb", "cc"]);
-	assert.deepEqual(mod.trimContext(["a"], 5), ["a"]);
-	const p = mod.buildPrompt(["Usuário: oi"], "por quê?");
-	assert.match(p, /<conversa>\nUsuário: oi\n<\/conversa>/);
-	assert.match(p, /sem ferramentas\): por quê\?$/);
-});
-
-const model = { provider: "p", id: "m" };
-function setup(over: any = {}) {
-	let cmd: any;
-	mod.default({
-		registerCommand: (_n: string, c: any) => {
-			cmd = c;
-		},
-	} as never);
-	const notes: any[] = [];
-	const calls: any[] = [];
-	const shown: string[][] = [];
-	const ctx = {
-		model,
-		modelRegistry: {
-			hasConfiguredAuth: () => true,
-			complete: async (...a: any[]) => {
-				calls.push(a);
-				return over.reply ?? { stopReason: "stop", content: [{ type: "text", text: "**resposta**" }] };
+describe("transcript and prompt", () => {
+	it("keeps roles, tool names and truncated results, and the end of a long conversation", () => {
+		const t = transcript([
+			{ role: "user", content: "oi" },
+			{
+				role: "assistant",
+				content: [
+					{ type: "text", text: "olá" },
+					{ type: "toolCall", name: "bash" },
+				],
 			},
-		},
-		sessionManager: { buildSessionContext: () => ({ messages: [{ role: "user", content: "contexto" }] }) },
-		ui: {
-			notify: (...a: any[]) => notes.push(a),
-			custom: async (f: any, opts?: any) => {
-				let finish: (v?: any) => void = () => {};
-				const result = new Promise((r) => {
-					finish = r;
-				});
-				const comp = f({ requestRender() {}, terminal: { rows: 24 } }, theme, undefined, finish);
-				if (opts?.overlay) {
-					shown.push(comp.render(60));
-					comp.invalidate();
-					comp.handleInput("x");
-					comp.handleInput("\r");
-				} else over.onLoader?.(comp, finish);
-				const v = await result;
-				comp.dispose?.();
-				return v;
+			{ role: "toolResult", content: [{ type: "text", text: "x".repeat(900) }] },
+			{ role: "custom", content: "ignorado" },
+			{ role: "user", content: 42 },
+		]);
+		expect(t[0]).toBe("Usuário: oi");
+		expect(t[1]).toBe("Assistente: olá\n[ferramenta bash]");
+		expect(t[2]).toHaveLength("Resultado de ferramenta: ".length + 500);
+		expect(t).toHaveLength(3);
+		expect(trimContext(["aaaa", "bb", "cc"], 5)).toEqual(["bb", "cc"]);
+		expect(buildPrompt(["Usuário: oi"], "por quê?")).toMatch(
+			/<conversa>\nUsuário: oi\n<\/conversa>[\s\S]*por quê\?$/,
+		);
+		expect(buildPrompt([], "e?", [entry("q1")])).toContain(
+			"<lateral>\nPergunta lateral: q1\nResposta: a:q1\n</lateral>",
+		);
+	});
+});
+
+describe("btwRequest", () => {
+	const signal = new AbortController().signal;
+
+	it("sends the session as a transcript with the thread so far, without tools or cache", () => {
+		const { context, options } = btwRequest(
+			"contextual-readonly",
+			[{ role: "user", content: "contexto" }],
+			[entry("antes"), entry("outra", "tangent-readonly")],
+			"e agora?",
+			signal,
+		);
+		const text = (context.messages[0]?.content as Array<{ text: string }>)[0]?.text ?? "";
+		expect(context.tools).toBeUndefined();
+		expect(text).toMatch(/contexto[\s\S]*antes[\s\S]*e agora\?/);
+		expect(text).not.toContain("outra");
+		expect(options).toMatchObject({ cacheRetention: "none", signal });
+	});
+
+	it("reuses the warm session prefix when the session starts with a system message", () => {
+		const warm = [
+			{ role: "system", content: "sys", toolsAdded: [], timestamp: 1 },
+			{ role: "user", content: [{ type: "text", text: "contexto" }], timestamp: 2 },
+		];
+		const { context, options } = btwRequest("contextual-readonly", warm, [], "q?", signal, "sess");
+		expect(context.messages.at(-1)).toMatchObject({ role: "user" });
+		expect(JSON.stringify(context.messages.at(-1))).toContain("<btw>");
+		expect(options).toMatchObject({ sessionId: "sess", disableContinuation: true });
+	});
+
+	it("asks a tangent without the session, with only the tangent's own thread", () => {
+		const { context } = btwRequest(
+			"tangent-readonly",
+			[{ role: "user", content: "segredo" }],
+			[entry("t1", "tangent-readonly")],
+			"q",
+			signal,
+		);
+		const text = JSON.stringify(context);
+		expect(text).not.toContain("segredo");
+		expect(text).toContain("t1");
+		expect(btwRequest("tangent-readonly", [], [], "só isto", signal).context.messages).toHaveLength(1);
+	});
+
+	it("summarizes and injects the thread as text, still without tools", () => {
+		expect(summaryRequest([entry("q")], signal).context.tools).toBeUndefined();
+		expect(injectText([entry("q")])).toBe(
+			"Conversa lateral (/btw) para considerar:\n\nPergunta lateral: q\nResposta: a:q",
+		);
+	});
+
+	it("restores the branch's thread from its last reset and skips malformed entries", () => {
+		const custom = (customType: string, data: unknown) => ({ type: "custom", customType, data });
+		expect(
+			restoreThread([
+				custom(BTW_ENTRY, entry("old")),
+				custom(BTW_RESET, {}),
+				custom(BTW_ENTRY, entry("new")),
+				custom(BTW_ENTRY, { question: 1 }),
+				{ type: "message" },
+				custom("other", entry("x")),
+			]),
+		).toEqual([entry("new")]);
+	});
+});
+
+describe("BtwOverlay", () => {
+	function make() {
+		const asked: string[] = [];
+		const calls: string[] = [];
+		const overlay = new BtwOverlay(
+			theme,
+			kb,
+			"/btw · m",
+			{
+				ask: (q) => asked.push(q),
+				close: () => calls.push("close"),
+				releaseFocus: () => calls.push("release"),
+				widthChanged: (w) => calls.push(w),
 			},
-		},
-		...over.ctx,
-	};
-	return { cmd, ctx, notes, calls, shown };
-}
+			() => {},
+		);
+		return { overlay, asked, calls };
+	}
 
-test("uso, sem modelo, sem autenticação", async () => {
-	const s = setup();
-	await s.cmd.handler("  ", s.ctx);
-	assert.deepEqual(s.notes.pop(), ["Uso: /btw <pergunta>", "warning"]);
-	await s.cmd.handler("q", { ...s.ctx, model: undefined });
-	assert.match(s.notes.pop()[0], /Nenhum modelo/);
-	await s.cmd.handler("q", { ...s.ctx, modelRegistry: { hasConfiguredAuth: () => false } });
-	assert.match(s.notes.pop()[0], /Sem autenticação para p\/m/);
+	it("streams into the last exchange and stops it on the first Esc, keeping the partial answer", () => {
+		const { overlay, calls } = make();
+		const controller = new AbortController();
+		overlay.begin("pergunta", controller);
+		overlay.append("parte ");
+		overlay.append("um");
+		expect(overlay.render(60).join("\n")).toContain("parte um");
+		overlay.handleInput(ESC);
+		expect(controller.signal.aborted).toBe(true);
+		expect(overlay.state).toEqual({ kind: "aborted", partialText: "parte um" });
+		expect(calls).toEqual([]);
+		overlay.handleInput(ESC);
+		expect(calls).toEqual(["close"]);
+	});
+
+	it("switches to full width without side borders, hands focus back and asks follow-ups", () => {
+		const { overlay, asked, calls } = make();
+		overlay.setHistory([{ question: "q1", answer: "r1" }]);
+		expect(overlay.render(60).some((l) => l.includes("│"))).toBe(true);
+		overlay.handleInput("\u001bw");
+		expect(overlay.widthMode).toBe("full-borderless");
+		expect(overlay.render(60).some((l) => l.includes("│"))).toBe(false);
+		overlay.handleInput("\u001b/");
+		for (const ch of "e daí?") overlay.handleInput(ch);
+		overlay.handleInput("\r");
+		expect(asked).toEqual(["e daí?"]);
+		expect(calls).toEqual(["full-borderless", "release"]);
+		overlay.focused = true;
+		expect(overlay.focused).toBe(true);
+	});
+
+	it("shows a failure and an empty answer", () => {
+		const { overlay } = make();
+		overlay.begin("q", new AbortController());
+		overlay.end("boom");
+		const text = overlay.render(80).join("\n");
+		expect(text).toContain("/btw falhou: boom");
+		expect(text).toContain("(sem resposta)");
+		expect(text).toContain("alt+/ foco · alt+w largura total · esc fecha");
+	});
 });
 
-test("responde num overlay sem tools e sem gravar na sessão", async () => {
-	const s = setup();
-	await s.cmd.handler("e agora?", s.ctx);
-	assert.equal(s.calls.length, 1);
-	const [, context, opts] = s.calls[0];
-	assert.equal(context.tools, undefined);
-	assert.match(context.messages[0].content[0].text, /contexto[\s\S]*e agora\?/);
-	assert.equal(opts.cacheRetention, "none");
-	assert.ok(s.shown[0].join("\n").includes("resposta"));
-	assert.equal(s.notes.length, 0);
-});
-
-test("reaproveita prefixo quente (system + tools + mensagens) quando a sessão tem SystemMessage inicial", async () => {
-	const warmMessages = [
-		{
-			role: "system",
-			content: "",
-			sections: { preamble: "You are nycode." },
-			toolsAdded: [{ name: "read", description: "Read", parameters: { type: "object", properties: {} } }],
-			timestamp: 1,
-		},
-		{ role: "user", content: "pergunta principal", timestamp: 2 },
-	];
-	const s = setup({
-		ctx: {
+describe("/btw commands", () => {
+	type Handler = (args: string, ctx: unknown) => Promise<void>;
+	function setup(options: { deltas?: string[]; stopReason?: string; idle?: boolean; summary?: string } = {}) {
+		const commands = new Map<string, Handler>();
+		const hooks = new Map<string, (event: unknown, ctx: unknown) => void>();
+		const appended: Array<[string, unknown]> = [];
+		const sent: Array<[string, unknown]> = [];
+		const shortcuts: string[] = [];
+		btwExtension({
+			registerCommand: (name: string, def: { handler: Handler }) => commands.set(name, def.handler),
+			registerShortcut: (key: string) => shortcuts.push(key),
+			on: (name: string, fn: (event: unknown, ctx: unknown) => void) => hooks.set(name, fn),
+			appendEntry: (type: string, data: unknown) => appended.push([type, data]),
+			sendUserMessage: (text: string, opts?: unknown) => sent.push([text, opts]),
+		} as never);
+		const notes: Array<[string, string]> = [];
+		const requests: unknown[] = [];
+		let component: BtwOverlay | undefined;
+		let closed = false;
+		const deltas = options.deltas ?? ["resp", "osta"];
+		const ctx = {
+			model: { provider: "p", id: "m" },
+			isIdle: () => options.idle ?? true,
+			modelRegistry: {
+				hasConfiguredAuth: () => true,
+				stream: (_m: unknown, context: unknown) => {
+					requests.push(context);
+					return {
+						async *[Symbol.asyncIterator]() {
+							for (const delta of deltas) yield { type: "text_delta", delta };
+						},
+						result: async () => ({
+							stopReason: options.stopReason ?? "stop",
+							errorMessage: "falhou",
+							content: [{ type: "text", text: deltas.join("") }],
+						}),
+					};
+				},
+				complete: async (_m: unknown, context: { tools?: unknown }) => {
+					requests.push(context);
+					return { stopReason: "stop", content: [{ type: "text", text: options.summary ?? "resumo" }] };
+				},
+			},
 			sessionManager: {
-				buildSessionContext: () => ({ messages: warmMessages }),
-				getSessionId: () => "sess-warm-1",
+				buildSessionContext: () => ({ messages: [{ role: "user", content: "contexto" }] }),
+				getBranch: () => [{ type: "custom", customType: BTW_ENTRY, data: entry("guardada") }],
 			},
-		},
-	});
-	await s.cmd.handler("qual o resumo?", s.ctx);
-	assert.equal(s.calls.length, 1);
-	const [, context, opts] = s.calls[0];
-	assert.equal(context.messages[0].role, "system");
-	assert.equal(context.messages[1].role, "user");
-	assert.equal(context.messages[2].role, "user");
-	assert.match(context.messages[2].content[0].text, /qual o resumo\?/);
-	assert.equal(opts.disableContinuation, true);
-	assert.equal(opts.toolChoice, "none");
-	assert.equal(opts.sessionId, "sess-warm-1");
-	assert.equal(opts.cacheRetention, undefined);
-	assert.ok(s.shown[0].join("\n").includes("resposta"));
-});
+			ui: {
+				notify: (message: string, level: string) => notes.push([message, level]),
+				custom: (
+					factory: (...a: unknown[]) => BtwOverlay,
+					opts: { onHandle?: (h: unknown) => void; overlayOptions: () => unknown },
+				) =>
+					new Promise<void>((resolve) => {
+						component = factory({ requestRender() {} }, theme, kb, () => {
+							closed = true;
+							resolve();
+						});
+						opts.onHandle?.({ focus() {}, unfocus() {} });
+						expect(opts.overlayOptions()).toMatchObject({ anchor: "top-center", nonCapturing: true });
+					}),
+			},
+		};
+		return {
+			commands,
+			hooks,
+			appended,
+			sent,
+			shortcuts,
+			notes,
+			requests,
+			ctx,
+			view: () => component,
+			closed: () => closed,
+		};
+	}
 
-test("resposta vazia, erro do modelo e exceção viram aviso", async () => {
-	let s = setup({ reply: { stopReason: "stop", content: [] } });
-	await s.cmd.handler("q", s.ctx);
-	assert.ok(s.shown[0].join("\n").includes("(sem resposta)"));
-	s = setup({ reply: { stopReason: "error", errorMessage: "limite" } });
-	await s.cmd.handler("q", s.ctx);
-	assert.deepEqual(s.notes.pop(), ["/btw falhou: limite", "error"]);
-	s = setup({ reply: { stopReason: "error" } });
-	await s.cmd.handler("q", s.ctx);
-	assert.match(s.notes.pop()[0], /erro do modelo/);
-	s = setup();
-	s.ctx.modelRegistry.complete = async () => {
-		throw new Error("rede");
-	};
-	await s.cmd.handler("q", s.ctx);
-	assert.deepEqual(s.notes.pop(), ["/btw falhou: rede", "error"]);
-	s = setup();
-	s.ctx.sessionManager.buildSessionContext = () => {
-		throw new Error("sessão");
-	};
-	await s.cmd.handler("q", s.ctx);
-	assert.deepEqual(s.notes.pop(), ["/btw falhou: sessão", "error"]);
-	s = setup();
-	s.ctx.sessionManager.buildSessionContext = () => {
-		throw "texto";
-	};
-	await s.cmd.handler("q", s.ctx);
-	assert.deepEqual(s.notes.pop(), ["/btw falhou: texto", "error"]);
-});
-
-test("Esc no loader cancela sem overlay nem aviso", async () => {
-	let release: () => void = () => {};
-	const s = setup({
-		onLoader: (loader: any) => {
-			loader.handleInput("\x1b"); // Esc: aborta o signal e chama onAbort
-			assert.ok(loader.signal.aborted);
-		},
+	it("streams the answer, records it on the branch and keeps the overlay for follow-ups", async () => {
+		const s = setup();
+		await s.commands.get("btw")?.("e agora?", s.ctx);
+		expect(s.view()?.render(80).join("\n")).toContain("resposta");
+		expect(s.appended).toEqual([[BTW_ENTRY, expect.objectContaining({ question: "e agora?", answer: "resposta" })]]);
+		expect(s.shortcuts).toEqual(["alt+/"]);
+		await s.commands.get("btw")?.("e depois?", s.ctx);
+		expect(JSON.stringify(s.requests.at(-1))).toContain("e agora?");
+		expect(s.closed()).toBe(false);
 	});
-	s.ctx.modelRegistry.complete = (..._a: any[]) =>
-		new Promise((r) => {
-			release = () => r({ stopReason: "stop", content: [{ type: "text", text: "tarde" }] });
-		});
-	await s.cmd.handler("q", s.ctx);
-	release();
-	await new Promise((r) => setTimeout(r, 10));
-	assert.equal(s.shown.length, 0);
-	assert.equal(s.notes.length, 0);
+
+	it("warns on missing question, model or auth, and focuses an open overlay on an empty /btw", async () => {
+		const s = setup();
+		await s.commands.get("btw")?.("  ", s.ctx);
+		expect(s.notes.pop()).toEqual(["Uso: /btw <pergunta>", "warning"]);
+		await s.commands.get("btw:tangent")?.("", s.ctx);
+		expect(s.notes.pop()).toEqual(["Uso: /btw:tangent <pergunta>", "warning"]);
+		await s.commands.get("btw")?.("q", { ...s.ctx, model: undefined });
+		expect(s.notes.pop()?.[0]).toMatch(/Nenhum modelo/);
+		await s.commands.get("btw")?.("q", { ...s.ctx, modelRegistry: { hasConfiguredAuth: () => false } });
+		expect(s.notes.pop()?.[0]).toMatch(/Sem autenticação para p\/m/);
+		await s.commands.get("btw")?.("q", s.ctx);
+		await s.commands.get("btw")?.("", s.ctx);
+		expect(s.notes).toEqual([]);
+	});
+
+	it("asks a tangent without the session context and switches overlays between modes", async () => {
+		const s = setup();
+		await s.commands.get("btw")?.("q1", s.ctx);
+		await s.commands.get("btw:tangent")?.("q2", s.ctx);
+		expect(s.closed()).toBe(true);
+		expect(s.view()?.render(80).join("\n")).toContain("/btw:tangent · m");
+		expect(JSON.stringify((s.requests.at(-1) as { messages: unknown }).messages)).not.toContain("contexto");
+	});
+
+	it("shows a model error and does not record it", async () => {
+		const s = setup({ stopReason: "error" });
+		await s.commands.get("btw")?.("q", s.ctx);
+		expect(s.view()?.render(80).join("\n")).toContain("/btw falhou: falhou");
+		expect(s.appended).toEqual([]);
+	});
+
+	it("restores the thread on session_tree, clears it, and hands it to the main agent idle or busy", async () => {
+		const s = setup();
+		await s.commands.get("btw:inject")?.("", s.ctx);
+		expect(s.notes.pop()).toEqual(["Nenhuma conversa lateral para entregar", "warning"]);
+		s.hooks.get("session_tree")?.({}, s.ctx);
+		await s.commands.get("btw:inject")?.("", s.ctx);
+		expect(s.sent.pop()).toEqual([expect.stringContaining("guardada"), undefined]);
+		await s.commands.get("btw:summarize")?.("", { ...s.ctx, isIdle: () => false });
+		expect(s.sent.pop()).toEqual([expect.stringContaining("resumo"), { deliverAs: "followUp" }]);
+		expect((s.requests.at(-1) as { tools?: unknown }).tools).toBeUndefined();
+		await s.commands.get("btw:clear")?.("", s.ctx);
+		expect(s.appended.at(-1)?.[0]).toBe(BTW_RESET);
+		await s.commands.get("btw:summarize")?.("", s.ctx);
+		expect(s.notes.pop()).toEqual(["Nenhuma conversa lateral para resumir", "warning"]);
+	});
+
+	it("reports an empty summary", async () => {
+		const s = setup({ summary: "  " });
+		s.hooks.get("session_start")?.({}, s.ctx);
+		await s.commands.get("btw:summarize")?.("", s.ctx);
+		expect(s.notes.pop()).toEqual(["/btw:summarize: resumo vazio", "warning"]);
+		expect(s.sent).toEqual([]);
+	});
 });

@@ -90,6 +90,15 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   chamada (todas as edições casam no original e o arquivo é gravado uma vez). `git-checkpoint` ficou fora: a linha
   citada é `rev-parse --git-path` (não toca o índice) e o `status` roda no repositório sombra privado.
 
+- Achado 02: `/btw` virou conversa lateral: streaming (`modelRegistry.stream`), overlay `nonCapturing` em `top-center`,
+  composer para seguimentos, `Esc` em dois estágios, largura total sem bordas (`alt+w`) e foco devolvido/retomado
+  (`alt+/`, atalho global registrado com as teclas do `keybindings.json`), `/btw:tangent`, `/btw:clear`,
+  `/btw:inject` e `/btw:summarize` (entrega como `followUp` com o agente ocupado). A thread fica no ramo como
+  `appendEntry` (entradas que nunca vão ao modelo, então o filtro no hook `context` não é necessário) e volta em
+  `session_start`/`session_tree`. O prefixo quente da sessão continua reaproveitado no modo contextual. Contratos de
+  teste mudados: `btw.test.ts` reescrito para o fluxo novo; `ui/index.test.ts` lista os comandos `btw:*` e o stub de
+  `ctx` ganhou `sessionManager`. Verificação interativa em tmux não rodou: exigiria chamada paga a um provedor real.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -99,7 +108,7 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
 | 1 | A-03 (04) memória | feito | `memory/{content-scanner,standing}.ts`, `index.ts` (scan no save, `standing` reservado, `/memory pin|unpin`, seção no prompt), guard `fs.memory-standing` (`rules/edit.ts`, `bash/protected-writes.ts`); testes `memory/scanner-standing`, `folha/info` |
 | 1 | A-04 (05) MCP | feito | `core/mcp-servers.ts` (`orderMcpSlots`) + `agent-session.ts` (`_applyToolLoadout`), `mcp/config.ts` (fail-closed), `mcp/log.ts` (`diskSafeText`), `mcp/tools.ts` (spill), `mcp/cache/index.ts`, `mcp/oauth/store-crypto.ts`; teste `harness/mcp/mcp-hardening` |
 | 1 | A-05 (01) /context | feito | `context-usage/{breakdown,usage-map,capture}.ts`, `index.ts` (`/context [window|fit|injections]`), `folha/info.ts`; testes `context-usage/context-view`, `zcode-track2` |
-| 1 | A-06 (02) /btw | pendente | |
+| 1 | A-06 (02) /btw | feito | `ui/btw/{index,session,overlay}.ts` (antes `ui/btw.ts`), atalhos `app.btw.*`, catálogo da paleta, matriz de compatibilidade; testes `ui/commands/btw`, `ui/index` |
 | 1 | A-07 (07) question/ponytail | feito | `question/{normalize,types,view,overlay,ask,remote,index}.ts`, `_shared/ui/question-nav.ts`, `ponytail/index.ts`; testes `question/question-hardening`, `ponytail/index` |
 | 1 | A-08 (09) edit/SSE | feito | `file-mutation-queue.ts` (`withOrderedFileMutationQueues`, usado pela memória), `utils/git.ts` (`readOnlyGitEnv`) em `/diff` e no `status` do worktree, `withEnvStreamIdleTimeout` em todos os 10 adaptadores de stream; testes `file-mutation-queue`, `internal-git-hardening`, `ui/commands/diff`, `ai/stream-idle-wiring` |
 | 1 | A-09 (08) TUI | pendente | |
