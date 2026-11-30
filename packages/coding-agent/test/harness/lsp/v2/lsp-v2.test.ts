@@ -6,15 +6,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ENV_AGENT_DIR } from "../../../src/config.ts";
-import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
-import { applyTextEdits, formatCalls, formatLocations, planWorkspaceEdit } from "../../../src/core/lsp/actions.ts";
-import { LateAdvisoryQueue, withWallBudget } from "../../../src/core/lsp/budget.ts";
-import { dependentsOf, MAX_CASCADE_FILES } from "../../../src/core/lsp/cascade.ts";
-import { verdictLine } from "../../../src/core/lsp/verdict.ts";
-import lspExtension from "../../../src/extensions/lsp/index.ts";
+import { ENV_AGENT_DIR } from "../../../../src/config.ts";
+import type { ExtensionAPI, ExtensionContext } from "../../../../src/core/extensions/types.ts";
+import { applyTextEdits, formatCalls, formatLocations, planWorkspaceEdit } from "../../../../src/core/lsp/actions.ts";
+import { LateAdvisoryQueue, withWallBudget } from "../../../../src/core/lsp/budget.ts";
+import { dependentsOf, MAX_CASCADE_FILES } from "../../../../src/core/lsp/cascade.ts";
+import { verdictLine } from "../../../../src/core/lsp/verdict.ts";
+import lspExtension from "../../../../src/extensions/lsp/index.ts";
 
-const fakeServer = fileURLToPath(new URL("./fixtures/fake-server.mjs", import.meta.url));
+const fakeServer = fileURLToPath(new URL("../fixtures/fake-server.mjs", import.meta.url));
 const saved = { agentDir: process.env[ENV_AGENT_DIR], flag: process.env.NYCODE_EXP_LSP_V2 };
 type Handler = (event: unknown, ctx: ExtensionContext) => Promise<unknown>;
 type Tool = {
