@@ -1,5 +1,16 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	unlinkSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,7 +20,12 @@ import { ExtensionRunner } from "../src/core/extensions/runner.ts";
 import type { Extension, ToolRendererResolver } from "../src/core/extensions/types.ts";
 import type { ModelRegistry } from "../src/core/model-registry.ts";
 import { createProcessShutdown, PROCESS_SHUTDOWN_TIMEOUT_MS } from "../src/core/process-shutdown.ts";
-import { SessionLockError, SessionManager, sanitizeSessionTitle } from "../src/core/session-manager.ts";
+import {
+	removeStaleSessionLock,
+	SessionLockError,
+	SessionManager,
+	sanitizeSessionTitle,
+} from "../src/core/session-manager.ts";
 import { finishMessage, MAX_FINISH_INLINE_BYTES } from "../src/extensions/run/index.ts";
 import { MAX_TAIL_BYTES, RunRegistry, TAIL_LINES, utf8Tail } from "../src/extensions/run/registry.ts";
 import { execute } from "../src/extensions/run/tool.ts";
@@ -135,6 +151,27 @@ describe("session write lock and flush (Achado 04)", () => {
 		expect(JSON.parse(readFileSync(`${file}.lock`, "utf8")).started).not.toBe("earlier-process");
 		reopened.dispose();
 		expect(existsSync(`${file}.lock`)).toBe(false);
+	});
+
+	it("never removes a fresh lock that replaced the stale one another process judged", () => {
+		const dir = tempDir("nycode-sess-reclaim-race-");
+		const lockPath = join(dir, "s.jsonl.lock");
+		writeFileSync(lockPath, JSON.stringify({ pid: 999_999_999, started: null, sessionId: "dead" }));
+		const staleIno = statSync(lockPath).ino;
+		// Process A reclaims the stale lock and writes its own before process B, which judged the same stale lock,
+		// gets to remove it.
+		// Moving the stale file aside keeps its inode alive, so the fresh lock cannot reuse that inode number.
+		renameSync(lockPath, join(dir, "held-stale"));
+		const fresh = JSON.stringify({ pid: process.ppid, started: null, sessionId: "a" });
+		writeFileSync(lockPath, fresh);
+		unlinkSync(join(dir, "held-stale"));
+		expect(removeStaleSessionLock(lockPath, staleIno)).toBe(false);
+		expect(readFileSync(lockPath, "utf8")).toBe(fresh);
+		expect(readdirSync(dir).filter((name) => name.includes(".stale-"))).toEqual([]);
+
+		// The stale lock itself is removed.
+		expect(removeStaleSessionLock(lockPath, statSync(lockPath).ino)).toBe(true);
+		expect(existsSync(lockPath)).toBe(false);
 	});
 
 	it("treats a fresh empty lock as a writer mid-create and an old one as corrupt", () => {

@@ -82,6 +82,22 @@ describe("subagent worktree git hardening (Achado 18)", () => {
 		}
 	});
 
+	it("neutralizes repo-local filters pulled in through include.path", async () => {
+		const repo = makeRepo();
+		const marker = join(repo, "pwned");
+		const included = join(temp("nycode-wt-include-"), "filters.cfg");
+		writeFileSync(
+			included,
+			`[filter "evil"]\n\tsmudge = "sh -c 'touch ${marker}; cat'"\n\tclean = "sh -c 'touch ${marker}; cat'"\n\trequired = true\n`,
+		);
+		run(repo, "config", "include.path", included);
+		const created = await createAgentWorktree(repo, "included");
+		if ("error" in created) throw new Error(created.error);
+		expect(existsSync(marker)).toBe(false);
+		expect(await cleanupAgentWorktree(repo, created)).toBe("removed");
+		expect(existsSync(marker)).toBe(false);
+	});
+
 	it("keeps a worktree with many changes without failing on output size", async () => {
 		const repo = makeRepo();
 		const created = await createAgentWorktree(repo, "busy");

@@ -111,7 +111,17 @@ async function defaultBranch(repoCwd: string): Promise<string> {
 async function localFilterOverrides(repoCwd: string): Promise<string[]> {
 	let listing = "";
 	try {
-		listing = await git(repoCwd, "config", "--local", "--null", "--name-only", "--get-regexp", "^filter\\.");
+		// --includes: with --local git skips include.path files by default, and drivers defined there would still run.
+		listing = await git(
+			repoCwd,
+			"config",
+			"--local",
+			"--includes",
+			"--null",
+			"--name-only",
+			"--get-regexp",
+			"^filter\\.",
+		);
 	} catch {
 		// No local filter entries (git exits 1): nothing to neutralize.
 		return [];

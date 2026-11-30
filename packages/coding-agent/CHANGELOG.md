@@ -5,7 +5,7 @@
 ### Added
 
 - Per-project subagent routing: a trusted project's `.nycode/subagent-routing.json` replaces the global policy; `/subagents-setup project` edits it and `/subagents-setup project off` removes it. Nested subagents inherit the file their parent used
-- Opt-in OS sandbox for local bash commands (`sandbox.mode: "workspace-write"`, `NYCODE_SANDBOX_MODE`): `bwrap` on Linux, `sandbox-exec` on macOS
+- Opt-in OS sandbox for local bash commands (`sandbox.mode: "workspace-write"`, `NYCODE_SANDBOX_MODE`): `bwrap` on Linux, `sandbox-exec` on macOS; the `.git` of each writable root is read-only inside it, so git commands that write the repository fail there
 - Eval-gated `experimental.*` settings, all off by default and each with a `NYCODE_EXP_*` variable: `pruneToolResults`, `freezeMemorySnapshot`, `imageOffloadOnOverflow`, `loopGuard`, `emptyResponseRetry`, `sessionSearch` (deferred `session_search` tool over a lazy SQLite FTS5 index), `anchoredContextDelta`, `subagentForkContext` and `subagentOutputSchema`
 - Team tasks accept `blockedBy` (validated as an acyclic graph; a blocked task cannot be claimed) and updates take `expectedRevision` (compare-and-swap)
 - `run tail` accepts an incremental `cursor`

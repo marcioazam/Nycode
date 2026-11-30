@@ -57,18 +57,19 @@ export function canonicalizeSandboxWritableRoots(cwd: string, extraRoots: readon
 	return [...resolved];
 }
 
+// The whole `.git` (directory or worktree pointer file) is read-only, not just hooks and config: with only those
+// protected, a command could rename `.git`, recreate it with `core.hooksPath` and have the host's next git run its
+// hooks. A bind-mounted `.git` cannot be renamed (EBUSY). Cost: git writes (commit, fetch) fail inside the sandbox.
 function collectProtectedGitPaths(writableRoots: readonly string[]): string[] {
 	const protectedPaths: string[] = [];
 	for (const root of writableRoots) {
-		for (const rel of [".git/hooks", ".git/config"]) {
-			const candidate = join(root, rel);
-			try {
-				if (existsSync(candidate) && !lstatSync(candidate).isSymbolicLink()) {
-					protectedPaths.push(candidate);
-				}
-			} catch {
-				// Skip unreadable paths.
+		const candidate = join(root, ".git");
+		try {
+			if (existsSync(candidate) && !lstatSync(candidate).isSymbolicLink()) {
+				protectedPaths.push(candidate);
 			}
+		} catch {
+			// Skip unreadable paths.
 		}
 	}
 	return protectedPaths;

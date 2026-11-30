@@ -18,7 +18,9 @@ import {
 	copyFileSync,
 	createReadStream,
 	existsSync,
+	fstatSync,
 	fsyncSync,
+	linkSync,
 	mkdirSync,
 	openSync,
 	readdirSync,
@@ -369,9 +371,59 @@ function isLockPayloadAlive(payload: SessionLockPayload): boolean {
 	return true;
 }
 
+/** Remove the lock at `lockPath` only while it is still the file `staleIno` names; false when a writer replaced it. */
+export function removeStaleSessionLock(lockPath: string, staleIno: number): boolean {
+	// Rename is atomic: of two processes that judged the same stale lock, only one takes that file. The other
+	// takes whatever lock is there now, sees a different inode and links it back.
+	const claimed = `${lockPath}.stale-${process.pid}-${randomUUID().slice(0, 8)}`;
+	try {
+		renameSync(lockPath, claimed);
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code === "ENOENT") return true;
+		throw err;
+	}
+	if (statSync(claimed).ino === staleIno) {
+		rmSync(claimed, { force: true });
+		return true;
+	}
+	try {
+		// shortcut: a third process that created a lock in the instant the path was empty keeps it and this one is
+		// dropped (two writers); needs three simultaneous openers of one abandoned session, so not handled further.
+		linkSync(claimed, lockPath);
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+	} finally {
+		rmSync(claimed, { force: true });
+	}
+	return false;
+}
+
+/** The lock file's payload (null when empty or corrupt) and the inode it was read from; undefined when it is gone. */
+function readLockSnapshot(lockPath: string): { payload: SessionLockPayload | null; ino: number } | undefined {
+	let fd: number;
+	try {
+		fd = openSync(lockPath, "r");
+	} catch {
+		return undefined;
+	}
+	try {
+		return { payload: parseLockPayload(readFileSync(fd, "utf8")), ino: fstatSync(fd).ino };
+	} finally {
+		closeSync(fd);
+	}
+}
+
 function readLockPayload(lockPath: string): SessionLockPayload | null {
 	try {
-		const parsed: unknown = JSON.parse(readFileSync(lockPath, "utf8"));
+		return parseLockPayload(readFileSync(lockPath, "utf8"));
+	} catch {
+		return null;
+	}
+}
+
+function parseLockPayload(text: string): SessionLockPayload | null {
+	try {
+		const parsed: unknown = JSON.parse(text);
 		if (typeof parsed !== "object" || parsed === null || !("pid" in parsed)) return null;
 		const rec = parsed as Record<string, unknown>;
 		if (typeof rec.pid !== "number") return null;
@@ -1245,18 +1297,23 @@ export class SessionManager {
 
 				// No SessionManager of this process holds the file, so a lock carrying our own pid was left by an
 				// earlier process that had the same pid (pid numbering restarts in containers) and is stale.
-				const holder = readLockPayload(lockPath);
+				const snapshot = readLockSnapshot(lockPath);
+				if (!snapshot) continue; // released between our create and our read
+				const holder = snapshot.payload;
 				if (holder && holder.pid !== process.pid && isLockPayloadAlive(holder)) {
 					throw new SessionLockError(resolvedTarget, holder.pid);
 				}
 				if (!holder && isFreshLockFile(lockPath)) {
 					throw new SessionLockError(resolvedTarget, 0);
 				}
+				let removed: boolean;
 				try {
-					rmSync(lockPath, { force: true });
+					removed = removeStaleSessionLock(lockPath, snapshot.ino);
 				} catch {
 					throw new SessionLockError(resolvedTarget, holder?.pid ?? 0);
 				}
+				// Another process reclaimed the same stale lock first and now holds a fresh one.
+				if (!removed) throw new SessionLockError(resolvedTarget, readLockPayload(lockPath)?.pid ?? 0);
 			}
 		}
 		// Another process recreated the lock between our reclaim and retry.

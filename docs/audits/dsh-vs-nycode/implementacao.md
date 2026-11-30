@@ -101,6 +101,17 @@ Testes atualizados para o comportamento novo:
 - [x] `bench/run.py affects --base origin/main --head HEAD`: `functional`.
 - [ ] `./test.sh` completo no HEAD `417c994`: em andamento.
 
+### Revisão de código e de segurança sobre `0aac9bde5` (2026-11-30)
+
+Os dois revisores delegados falharam (o provedor recusou a versão do cliente); as duas revisões rodaram na sessão principal. Achados confirmados, cada um com teste que falhou antes da correção:
+
+- **Sandbox de SO, escape pelo `.git`** (alta): só `.git/hooks` e `.git/config` eram somente leitura; o comando renomeava `.git`, recriava `.git/config` com `core.hooksPath` e o próximo `git` do host rodava os hooks dele. Agora o `.git` inteiro de cada raiz gravável é somente leitura (montado, não pode ser renomeado), como no `workspace-write` do Codex. Custo: `git commit`, `fetch` e outras escritas no repositório falham dentro do sandbox. Teste: `shell-pid-proxy-sandbox.test.ts` (`sb4`).
+- **Worktree de subagente, filtro via `include.path`** (média): `git config --local` não segue `include.path`, então um driver `filter.*` definido num arquivo incluído rodava no `reset --hard` e no `status`. Agora a listagem usa `--includes`. Teste: `subagent-worktree-team-hardening.test.ts`.
+- **Pool paralelo de ferramentas, ferramenta órfã** (média): com um erro no meio de um span, `Promise.all` rejeitava na hora e o lote era recuperado com as outras ferramentas ainda rodando. Agora, depois da primeira falha, nenhuma entrada nova começa e o erro só sobe quando as que estão em voo terminam. Teste: `agent-loop-concurrency.test.ts`.
+- **Redação da URL de proxy** (baixa): a senha com `/` (o que torna a URL malformada) aparecia no aviso do stderr. Teste: `shell-pid-proxy-sandbox.test.ts`.
+
+- **Lock de sessão velho, corrida na retomada** (média): dois processos que abriam a mesma sessão sobre um lock abandonado podiam ambos julgá-lo velho; o segundo apagava o lock novo do primeiro e os dois escreviam. Agora o lock velho é tomado por `rename` atômico e só é apagado se o inode for o mesmo que foi julgado; senão volta por `link` e a abertura falha com `SessionLockError`. Limite aceito: com três abridores simultâneos um lock pode se perder. Teste: `session-shutdown-run-hardening.test.ts`.
+
 ### Pendente
 
 - [ ] **`bench-pr`** no head final: roda no poster da máquina do dono (Docker/Harbor e credencial do plano ou `BENCH_API_KEY_FILE`, nenhum disponível neste contêiner): `bench-pr.sh --pr 454` com `BENCH_PR_BUDGET` explícito, regras em `docs/bench/RUNBOOK.md`, sem reexecutar braços de referência guardados.

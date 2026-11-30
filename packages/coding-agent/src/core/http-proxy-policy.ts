@@ -64,7 +64,8 @@ export function isLoopbackHost(rawHost: string): boolean {
 
 /** Redact `username:password@` in proxy URLs before emitting any diagnostic message. */
 export function redactProxyUrl(raw: string): string {
-	return raw.replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^/\s:@]+)(?::([^/\s@]*))?@/gi, "$1[redacted]@");
+	// The password part may hold "/" (that is what makes such a URL malformed), so it runs up to the last "@".
+	return raw.replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^/\s:@]+)(?::(\S*))?@/gi, "$1[redacted]@");
 }
 
 /**

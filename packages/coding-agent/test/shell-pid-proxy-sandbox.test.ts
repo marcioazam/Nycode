@@ -131,6 +131,17 @@ describe("PID start-time fence, execCommand group cleanup, shell env defaults, H
 		);
 		expect(capturedWarnings[0]).not.toContain("secret999");
 		await dispatcher.close();
+
+		// A password with "/" makes the URL malformed, and that warning must not echo it either.
+		const malformedWarnings: string[] = [];
+		const malformed = createPolicyHttpDispatcher(
+			30_000,
+			{ HTTPS_PROXY: "http://u:sec/ret42@proxy.local:8080" },
+			(w) => malformedWarnings.push(w),
+		);
+		expect(malformedWarnings[0]).toContain("malformed");
+		expect(malformedWarnings[0]).not.toContain("ret42");
+		await malformed.close();
 	});
 
 	it("validates canonical OS sandbox roots rejecting symlinks, builds profiles, and enforces Linux bwrap when supported", async () => {
@@ -179,6 +190,13 @@ describe("PID start-time fence, execCommand group cleanup, shell env defaults, H
 				command: `echo pwn > "${join(workspace, ".git/hooks/pre-commit")}"`,
 			});
 			expect(blockedGitHook.isError).toBe(true);
+
+			// Renaming .git and recreating it must not let the command plant hooks the host git would run.
+			const swappedGitDir = await bashTool.execute("sb4", {
+				command: "mv .git .git-old && mkdir -p .git && printf '[core]\\n\\thooksPath = /tmp/evil\\n' > .git/config",
+			});
+			expect(swappedGitDir.isError).toBe(true);
+			expect(readFileSync(join(workspace, ".git/config"), "utf-8")).not.toContain("hooksPath");
 		}
 	});
 });
