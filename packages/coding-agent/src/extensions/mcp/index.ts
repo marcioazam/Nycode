@@ -458,7 +458,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 					current.delete(qualifiedName);
 					continue;
 				}
-				const exposure = getMcpToolExposure(entry.config, tool.name, tool._meta);
+				const exposure = getMcpToolExposure(entry.config, tool.name);
 				const definition = createMcpToolDefinition({
 					server,
 					tool,
@@ -474,7 +474,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 						const client = current.connection;
 						if (!client) throw new Error(`MCP server "${server}" is still starting.`);
 						if (
-							getMcpToolExposure(current.entry.config, tool.name, tool._meta) === "hidden" ||
+							getMcpToolExposure(current.entry.config, tool.name) === "hidden" ||
 							(client.state === "connected" &&
 								!client.tools.some((offered) => offered.name === tool.name && isMcpToolModelVisible(offered)))
 						) {

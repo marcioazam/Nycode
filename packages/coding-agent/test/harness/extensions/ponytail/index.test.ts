@@ -211,8 +211,13 @@ describe("embedded ponytail extension", () => {
 		expect(finished).toBe(true);
 	});
 
-	it("top-level headless defaults to off, honors PONYTAIL_HEADLESS_MODE, settings, PONYTAIL_DEFAULT_MODE and branch entries", async () => {
-		const headlessOff = await fake([], { hasUI: false });
+	it("top-level headless keeps the default level, honors PONYTAIL_HEADLESS_MODE, settings, PONYTAIL_DEFAULT_MODE and branch entries", async () => {
+		// bench-pr of PR #465: a headless default of "off" raised output and failed the cost rule.
+		const headlessDefault = await fake([], { hasUI: false });
+		await headlessDefault.run("session_start");
+		expect(await headlessDefault.prompt()).toContain("level: full");
+
+		const headlessOff = await fake([], { hasUI: false, settings: { harness: { headless: { ponytail: "off" } } } });
 		await headlessOff.run("session_start");
 		expect(await headlessOff.prompt()).toBeUndefined();
 

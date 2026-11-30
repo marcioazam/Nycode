@@ -174,7 +174,7 @@ describe("instructions", () => {
 		expect(HEADLESS_COMPACT_INSTRUCTIONS.length).toBeLessThan(700);
 		expect(normalizeHeadlessMode(" COMPACT ")).toBe("compact");
 		expect(normalizeHeadlessMode("ultra")).toBeNull();
-		expect(getHeadlessMode()).toBe("off");
+		expect(getHeadlessMode()).toBeNull();
 		expect(getHeadlessMode({ harness: { headless: { ponytail: "compact" } } })).toBe("compact");
 		expect(
 			getHeadlessMode({ harness: { headless: { ponytail: "compact" } } }, { PONYTAIL_HEADLESS_MODE: "lite" }),

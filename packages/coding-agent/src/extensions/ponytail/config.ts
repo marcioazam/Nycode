@@ -10,7 +10,6 @@ import * as path from "node:path";
 import { isRecord } from "../_shared/util/values.ts";
 
 export const DEFAULT_MODE = "full";
-export const HEADLESS_DEFAULT_MODE = "off";
 const VALID_MODES = ["off", "compact", "lite", "full", "ultra", "review"] as const;
 export const RUNTIME_MODES = ["off", "lite", "full", "ultra"] as const;
 export const HEADLESS_MODES = ["off", "compact", "lite", "full"] as const;
@@ -82,17 +81,14 @@ export function getDefaultMode(): RuntimeMode {
 	return normalizeMode(process.env.PONYTAIL_DEFAULT_MODE) ?? normalizeMode(readConfig().defaultMode) ?? DEFAULT_MODE;
 }
 
-/** The default headless level for top-level non-UI runs: env, then settings.harness.headless.ponytail, then "off". */
+/** The headless level for top-level non-UI runs: env, then settings.harness.headless.ponytail; null when
+ * neither sets one, and the run keeps the default level (bench-pr of PR #465: "off" there cost more output). */
 export function getHeadlessMode(
 	settings?: unknown,
 	env: Readonly<Record<string, string | undefined>> = process.env,
-): HeadlessPonytailMode {
+): HeadlessPonytailMode | null {
 	const harness = (settings as { harness?: { headless?: { ponytail?: unknown } } } | undefined)?.harness;
-	return (
-		normalizeHeadlessMode(env.PONYTAIL_HEADLESS_MODE) ??
-		normalizeHeadlessMode(harness?.headless?.ponytail) ??
-		HEADLESS_DEFAULT_MODE
-	);
+	return normalizeHeadlessMode(env.PONYTAIL_HEADLESS_MODE) ?? normalizeHeadlessMode(harness?.headless?.ponytail);
 }
 
 /** An env flag: set to anything but "", "0", "false", "no" is on; unset falls through to the config key. */

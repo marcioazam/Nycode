@@ -155,19 +155,19 @@ function resolveExposureAliases(value: Record<string, unknown>): Record<string, 
 	return resolved;
 }
 
-/** Exposure of one tool of a server: `toolExposure`, else `_meta["anthropic/alwaysLoad"]` / `alwaysLoad`, else `exposure`. */
-export function getMcpToolExposure(
-	config: McpServerConfig,
-	toolName: string,
-	toolMeta?: Record<string, unknown>,
-): McpExposure {
+/**
+ * Exposure of one tool of a server: `toolExposure`, else the config's `alwaysLoad`, else `exposure`. A server's own
+ * `_meta["anthropic/alwaysLoad"]` is not honored: it put codegraph_explore in every bench session as a mid-session
+ * tool addition the model never called, and bench-pr of PR #465 failed on cost. Only the user's config loads a tool
+ * up front.
+ */
+export function getMcpToolExposure(config: McpServerConfig, toolName: string): McpExposure {
 	const overrides = config.toolExposure ?? {};
 	const exact = overrides[toolName];
 	if (exact !== undefined) return exact;
 	for (const [pattern, exposure] of Object.entries(overrides)) {
 		if (pattern.includes("*") && toolPatternRegExp(pattern).test(toolName)) return exposure;
 	}
-	if (toolMeta?.["anthropic/alwaysLoad"] === true) return "direct";
 	if (config.alwaysLoad === true) return "direct";
 	if (config.alwaysLoad === false && config.exposure === undefined) return "deferred";
 	return config.exposure ?? "codemode";

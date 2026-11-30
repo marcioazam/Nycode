@@ -291,6 +291,20 @@ Causas medidas nos artefatos da rodada (sem gasto novo):
 Estimativa pelos totais (preços do Sonnet): escrita de cache +US$ 0,25 e saída +US$ 0,26 numa rodada de ~US$ 3,5,
 o que explica os +18%. O merge fica bloqueado até um bench-pr PASS.
 
+Correção (decisão do dono, "Continue" sobre a recomendação de custo x benefício em 2026-11-30):
+
+- Contrato antigo (achado 30): `getMcpToolExposure(config, tool, _meta)` devolvia `direct` quando o servidor marcava a
+  ferramenta com `_meta["anthropic/alwaysLoad"]`. Contrato novo: só a config do usuário (`toolExposure`, `alwaysLoad`)
+  carrega uma ferramenta de saída; o `_meta` do servidor é ignorado. Motivo: custo medido sem benefício medido.
+  `test/harness/mcp/always-load-meta.test.ts` (novo) cobre o caminho real (servidor MCP em memória): falha sem a
+  correção (`expected 'direct' to be 'deferred'`) e passa com ela. `meta-and-retry.test.ts` trocou a asserção do
+  `_meta` pela do `toolExposure` do usuário.
+- Contrato antigo (achado 15): `-p` sem configuração rodava com ponytail `off`. Contrato novo: sem
+  `PONYTAIL_HEADLESS_MODE` nem `harness.headless.ponytail`, o `-p` segue o nível padrão do ponytail (`full`, ou o
+  `defaultMode` configurado), como no `main`; as duas chaves continuam valendo. O padrão do schema passa a `"full"`.
+  `ponytail/index.test.ts` falha sem a correção (prompt sem a seção) e passa com ela; `helpers.test.ts` espera `null`
+  de `getHeadlessMode()` sem configuração.
+
 ## Pendências (fora do escopo deste merge)
 
 Duplicações que o merge manteve de propósito porque unificar muda comportamento medido e pede bench próprio:

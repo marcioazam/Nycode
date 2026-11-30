@@ -1642,8 +1642,8 @@
                   "const": "full"
                 }
               ],
-              "description": "Ponytail terseness level in top-level headless runs (\"off\", \"compact\", \"lite\", \"full\"). PONYTAIL_HEADLESS_MODE takes precedence.",
-              "default": "off"
+              "description": "Ponytail terseness level in top-level headless runs (\"off\", \"compact\", \"lite\", \"full\"); unset keeps the ponytail default level. PONYTAIL_HEADLESS_MODE takes precedence.",
+              "default": "full"
             }
           }
         },

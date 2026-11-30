@@ -239,7 +239,8 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 			const headlessFallback =
 				normalizeHeadlessMode(process.env.PONYTAIL_HEADLESS_MODE) ??
 				normalizeMode(process.env.PONYTAIL_DEFAULT_MODE) ??
-				getHeadlessMode(settings);
+				getHeadlessMode(settings) ??
+				configuredDefault;
 			currentMode = resolveSessionMode(entries, headlessFallback);
 		} else {
 			currentMode = resolveSessionMode(entries, configuredDefault);

@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks, elicitation, prompts, tool_search cap", () => {
-	it("resolves alwaysLoad per server and per tool _meta['anthropic/alwaysLoad']", () => {
+	it("resolves alwaysLoad per server and ignores a tool's _meta['anthropic/alwaysLoad']", () => {
 		const validated = validateMcpServerConfig("srv", { command: "node", alwaysLoad: true });
 		expect(typeof validated).not.toBe("string");
 		if (typeof validated === "string") return;
@@ -60,7 +60,16 @@ describe("Finding 30: alwaysLoad, _meta controls, retry, auto-background, tasks,
 		if (typeof deferred === "string") return;
 
 		expect(getMcpToolExposure(deferred, "normal")).toBe("deferred");
-		expect(getMcpToolExposure(deferred, "hot", { "anthropic/alwaysLoad": true })).toBe("direct");
+		// A server cannot load its own tools up front: only the user's config does (bench-pr of PR #465, cost).
+		expect(getMcpToolExposure(deferred, "hot")).toBe("deferred");
+		const pinned = validateMcpServerConfig("srv3", {
+			command: "node",
+			exposure: "deferred",
+			toolExposure: { hot: "direct" },
+		});
+		expect(typeof pinned).not.toBe("string");
+		if (typeof pinned === "string") return;
+		expect(getMcpToolExposure(pinned, "hot")).toBe("direct");
 	});
 
 	it("honors _meta['anthropic/maxResultSizeChars'] clamped at 500,000", async () => {

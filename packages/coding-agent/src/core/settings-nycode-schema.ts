@@ -107,7 +107,7 @@ const HarnessSettingsSchema = Type.Object({
 			ponytail: Type.Optional(
 				Type.Union([Type.Literal("off"), Type.Literal("compact"), Type.Literal("lite"), Type.Literal("full")], {
 					description:
-						'Ponytail terseness level in top-level headless runs ("off", "compact", "lite", "full"). PONYTAIL_HEADLESS_MODE takes precedence.',
+						'Ponytail terseness level in top-level headless runs ("off", "compact", "lite", "full"); unset keeps the ponytail default level. PONYTAIL_HEADLESS_MODE takes precedence.',
 					default: SETTINGS_DEFAULTS.harness.headless.ponytail,
 				}),
 			),
