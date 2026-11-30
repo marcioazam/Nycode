@@ -422,6 +422,7 @@ export function startBackgroundRun(
 			stderr: errorMessage(error),
 			sessionId,
 			spawn: invocation,
+			progressAt: Date.now(),
 		};
 		runs.set(id, run);
 		settleRun(run, onComplete, true);
