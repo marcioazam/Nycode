@@ -63,7 +63,7 @@ Lidas por inteiro, uma a uma, na sessão principal:
   compactação, as tools, o formato dos resultados e os plugins internos;
 - o código em volta de cada item novo.
 
-Resultado: 2 achados novos (21 e 22), 6 rejeitados novos (R37-R42), 1 complemento em R16 (recarga das instruções aninhadas após compactação), 2 complementos (achado 09: instrução nas tool
+Resultado: 2 achados novos (21 e 22), 5 rejeitados novos (R37-R41), 1 complemento em R16 (recarga das instruções aninhadas após compactação), 2 complementos (achado 09: instrução nas tool
 calls cortadas; achado 17: política de edição por modelo) e 2 correções (achado 14 e `censo.md`: busca de
 sessões, memória do home, skills por MCP, máquinas, Code Mode completo e listas de compactação são flags experimentais,
 desligados em release).

@@ -70,6 +70,7 @@ Lidos por inteiro nesta etapa (OC) e conferidos no nycode (CA = `packages/coding
 | `simulation/src/backend/simulated-provider.ts`, `tui/src/app.tsx` (`opencode.storybook`) | provider simulado, storybook | faux provider em `packages/coding-agent/test/suite/harness.ts` | C, R36 |
 | `core/src/config/plugin/{command,formatter,image,mcp,websearch,location-watcher}.ts` | encanamento de config | `CA/core/settings-manager.ts` | C, R36 |
 | 26 tools de teste (`greet`, `healthy`, `phone_type`...) em `core/test/**`, `server/test/**`, `sdk/test/**` | fixtures | n/a | fora de escopo |
+| hook `http.response` (`core/src/plugin/provider/opencode.ts`), `create.before` (teste) | Console / fixture | n/a | C, R32 |
 
 Experimentais no OC v2.4.2 (flag em `packages/schema/src/config/flag.ts:11-32`, ligado só em build local/dev e desligado
 em release, `packages/core/src/flag/resolve.ts:21-22`; conferido na requisição de release, `verificacoes.md`, V2): busca
@@ -77,7 +78,6 @@ de sessões (`sqlite_fts`, achado 14), memória do home (`home_memory`, R30), sk
 artifacts e watches do Console (`artifacts`, `console_watches`), máquinas (`machines`, R21), Code Mode completo
 (`full_codemode`, achado 15) e listas de trabalho em andamento na compactação (`compaction_jobs`, achado 21). Os
 vereditos não mudam: nenhum dependia de a feature ser padrão no OC.
-| hook `http.response` (`core/src/plugin/provider/opencode.ts`), `create.before` (teste) | Console / fixture | n/a | C, R32 |
 
 ## Rotas HTTP (93 não citadas), por grupo
 

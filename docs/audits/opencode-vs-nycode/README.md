@@ -22,7 +22,7 @@ custo x benefício. Só documentação: nenhum código, teste, config ou prompt 
 - [leitura.md](leitura.md): cobertura de leitura do OC em cinco camadas (censo, fronteira, varredura, execução, linha a
   linha); `leitura/`: uma tabela por pacote com os 5342 arquivos de produção lidos e conferidos por selo e os 1970
   candidatos com veredito.
-- [verificacoes.md](verificacoes.md): verificações executadas (V1-V5), com scripts e saída.
+- [verificacoes.md](verificacoes.md): verificações executadas (V1-V6), com scripts e saída.
 - [STATUS.md](STATUS.md): o que está finalizado, o que está pendente e as lacunas que permanecem.
 
 ## Método
@@ -115,7 +115,7 @@ Avaliadas uma a uma (matriz 11, 24, 37-39; rejeitados R06, R19-R21, R25-R26; ach
 |---|---:|---|
 | A | 6 | achados 01-05, 19 |
 | B | 17 | achados 06-18, 20-23 |
-| C | 42 | `rejeitados.md` R01-R42 |
+| C | 42 | `rejeitados.md` R01-R42 (41 distintos: R29 repete R24) |
 | Linhas da matriz | 44 | `matriz.md` |
 | Superfícies de feature triadas | 113 plugins, 64 tools, 122 rotas, 12 hooks | `censo.md` |
 | Arquivos de código inventariados | 8809 (com dono 4924, sem equivalente 3885) | `inventario.md` |

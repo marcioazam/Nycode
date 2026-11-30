@@ -26,7 +26,7 @@ Atualizado em 2026-11-30. Branch `docs/opencode-vs-nycode-audit` (worktree `~/so
 | Achados já entregues por outras auditorias | não sabido | 09 e 14 cobertos atrás de flag; 01 e 06 parciais; os outros abertos | seção "Estado no main" de cada achado; `backlog.md` |
 | Linhas inexistentes no clone | 4 refs a linhas que não existem (`system.txt` até a 19 e `max-steps.ts` até a 17; os arquivos têm 16) | corrigidas | V3 |
 | Leitura do resto do OC | "lógica sem registro não lida" | 100% dos 5342 arquivos de produção (973.155 linhas) lidos linha a linha e conferidos por selo; 1970 candidatos com veredito | `leitura.md`; `leitura/`; V5, V6 |
-| Achados novos da leitura | — | 21 (trabalho em andamento após compactação, B), 22 (afinidade de cache pai/filhos, B), 23 (instruções alteradas como diff, B); R37-R42; R16 complementado; R42 duplicado de R16 detectado e fundido | `achados/21-*`, `achados/22-*`, `achados/23-*`; `rejeitados.md` |
+| Achados novos da leitura | — | 21 (trabalho em andamento após compactação, B), 22 (afinidade de cache pai/filhos, B), 23 (instruções alteradas como diff, B); R37-R42; R16 complementado (um rejeitado novo que repetia R16 foi fundido nele antes de numerar R42); R29 marcado como duplicata de R24 | `achados/21-*`, `achados/22-*`, `achados/23-*`; `rejeitados.md` |
 
 Gates locais da documentação (2026-11-30, nesta pasta): `oc-refs2.py` exit 0 (V3), `residuo.py` exit 0,
 `criterio2.py` exit 0, `check-refs.py` exit 0, `markdownlint-cli2` com `scripts/ci/markdownlint.jsonc` limpo. CI do
