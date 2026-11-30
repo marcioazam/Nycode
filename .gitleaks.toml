@@ -35,6 +35,13 @@ paths = [
 regexes = ['''https?://[A-Za-z0-9._-]+:[A-Za-z0-9._-]+@''']
 
 [[allowlists]]
+description = "Fake GitHub token in the OTLP export redaction test (path + literal, stable across rebases unlike a fingerprint)"
+condition = "AND"
+regexTarget = "line"
+paths = ['''packages/coding-agent/test/harness/extensions/diagnostico/obs/exportar\.test\.ts$''']
+regexes = ['''ghp_1234567890abcdef123456''']
+
+[[allowlists]]
 description = "Fake PEM block in the p2 fetch test"
 condition = "AND"
 regexTarget = "line"
