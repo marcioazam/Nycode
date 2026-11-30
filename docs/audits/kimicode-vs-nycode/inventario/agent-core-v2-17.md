@@ -1,0 +1,17 @@
+# Inventário: agent-core-v2-17
+
+Raiz `packages/agent-core-v2` (nucleo), 11 arquivos, 6562 linhas.
+
+| Arquivo | Linhas | Papel | Dono no nycode | Status |
+|---|---:|---|---|---|
+| `packages/agent-core-v2/test/agent/toolPolicy/toolPolicyService.test.ts` | 69 | teste: AgentToolPolicyService (2 casos) | `packages/coding-agent/src/core/permissions/gate.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/agent-core-v2/test/agent/toolResultTruncation/stubs.ts` | 18 | define stubToolResultTruncationService, registerToolResultTruncationServices | `packages/coding-agent/src/core/tools/truncate.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/agent-core-v2/test/agent/toolResultTruncation/toolResultTruncation.test.ts` | 527 | teste: ToolResultTruncationService (22 casos) | `packages/coding-agent/src/core/tools/truncate.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/agent-core-v2/test/agent/toolSelect/dynamicTools.test.ts` | 236 | teste: foldAnnouncedToolNames; renderLoadableToolsAnnouncement (12 casos) | `packages/coding-agent/src/extensions/tool-search` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/agent-core-v2/test/agent/toolSelect/toolSelect.e2e.test.ts` | 766 | teste: progressive tool disclosure end-to-end; same-turn MCP tool replacement (14 casos) | `packages/coding-agent/src/extensions/tool-search` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/agent-core-v2/test/agent/toolSelect/toolSelectService.test.ts` | 2279 | teste: AgentToolSelectService gate; AgentToolSelectService S0 baseline (gate closed) (73 casos) | `packages/coding-agent/src/extensions/tool-search` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/agent-core-v2/test/agent/tools/os/environmentGenerationGuard.test.ts` | 440 | teste: tool environment generation guard; tilde resolution against the reconnected host (8 casos) | `packages/coding-agent/src/core/tools` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/agent-core-v2/test/agent/tools/os/rgUnavailableGuidance.test.ts` | 155 | teste: rg-unavailable guidance (1 casos) | `packages/coding-agent/src/core/tools` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/agent-core-v2/test/agent/undo/undo.test.ts` | 1256 | teste: AgentConversationUndoService (23 casos) | `packages/coding-agent/src/core/session-manager.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/agent-core-v2/test/agent/usage/usage.test.ts` | 432 | teste: SessionUsageService (wire-backed); AgentCacheProbeService (17 casos) | `packages/coding-agent/src/core/usage-totals.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/agent-core-v2/test/agent/userTool/userTool.test.ts` | 384 | teste: AgentUserToolService (wire-backed) (9 casos) | `packages/coding-agent/src/core/extensions/types.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |

@@ -1,0 +1,24 @@
+# Inventário: node-sdk-02
+
+Raiz `packages/node-sdk` (nucleo), 18 arquivos, 8769 linhas.
+
+| Arquivo | Linhas | Papel | Dono no nycode | Status |
+|---|---:|---|---|---|
+| `packages/node-sdk/test/catalog.test.ts` | 315 | teste: fetchCatalog; loadBuiltInCatalog (13 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/config.test.ts` | 216 | teste: SDK config TOML (7 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/kimi-code-model-provider.test.ts` | 76 | teste: KimiForCodingProvider OAuth error mapping (3 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/list-sessions.test.ts` | 364 | teste: KimiHarness.listSessions; SDKRpcClientV2.listSessionsPage (12 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/mcp-auth-status-server.ts` | 169 | define interface McpAuthStatusServer, startMcpAuthStatusServer | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/replay.test.ts` | 229 | teste: limitAgentReplayByTurns; v2MetaToSessionMeta (8 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/sdk-rpc-client-v2.test.ts` | 4323 | teste: SDKRpcClientV2 (agent-core-v2 wiring); workspace additional directory discovery (100 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/session-approval-handler.test.ts` | 223 | teste: Session approval handler (6 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/session-event-types.test.ts` | 159 | teste: Event public types (10 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/session-event-wiring.test.ts` | 366 | teste: SessionEventWiring status snapshot fold (7 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/session-goal.test.ts` | 78 | teste: Session goal methods (8 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/session-prompt-events.test.ts` | 1310 | teste: Session.prompt events (18 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/session-prompt-input.test.ts` | 95 | teste: Session.prompt input normalization (5 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/session-question-handler.test.ts` | 148 | teste: Session question handler (5 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/session-runtime-helpers.ts` | 159 | define interface AgentWirePayload, interface AgentSessionWireRecord, makeTempDir, removeTempDirs (+2) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/session-skills.test.ts` | 512 | teste: Session skills; KimiHarness workspace skills (13 casos) | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/telemetry.ts` | 20 | define interface TelemetryRecord, recordingTelemetry | `packages/telemetry` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/node-sdk/test/test-identity.ts` | 7 | define TEST_IDENTITY | `packages/coding-agent/src/core/sdk.ts` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |

@@ -1,0 +1,21 @@
+# Inventário: kap-server-05
+
+Raiz `packages/kap-server` (nucleo), 15 arquivos, 12087 linhas.
+
+| Arquivo | Linhas | Papel | Dono no nycode | Status |
+|---|---:|---|---|---|
+| `packages/kap-server/test/plugins.test.ts` | 1807 | teste: server-v2 /api/v1 plugins (37 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/prompts.test.ts` | 2270 | teste: server-v2 /api/v1 prompts (68 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/publicApi.test.ts` | 30 | teste: server-v2 public API (2 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/questions.test.ts` | 392 | teste: server-v2 /api/v1/sessions/{sid}/interactions (question) (13 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/rateLimit.test.ts` | 192 | teste: createAuthHook rate limiting; createAuthHook bypass policy (URL encoding) (12 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/remoteControl.test.ts` | 1625 | teste: server-v2 /api/v1/remote-control; remote-control registration identity (30 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/requestLogging.test.ts` | 93 | teste: requestLogging; extractEnvelopeCode (3 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/rpc.test.ts` | 877 | teste: server-v2 /api/v1/debug RPC; server-v2 /api/v1/debug RPC auth (40 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/securityExposure.test.ts` | 115 | teste: server-v2 exposure hardening hooks (7 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/securityHeaders.test.ts` | 79 | teste: createSecurityHeadersHook (5 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/sessionEventBroadcaster.test.ts` | 2459 | teste: SessionEventBroadcaster; global fan-out to unsubscribed connections (64 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/sessionIdleReaper.test.ts` | 168 | teste: SessionIdleReaper; ManagedIdleExit (7 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/sessionList.test.ts` | 1379 | teste: server /api/v1/sessions list; server /api/v1/sessions batch archive/restore (49 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/sessionRating.test.ts` | 549 | teste: session rating preview; session rating preview outside development (16 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
+| `packages/kap-server/test/sessionWireFields.test.ts` | 52 | teste: toWireSession last_turn_outcome (5 casos) | `packages/coding-agent/src/modes/rpc` | parcial: papel derivado mecanicamente de exports e describe; leitura integral pendente (workers sem cota) |
