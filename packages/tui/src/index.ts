@@ -37,6 +37,13 @@ export {
 	type TextStyle,
 } from "./colors.ts";
 // Components
+export {
+	type BoundedFrameOptions,
+	type BoundedFrameResult,
+	type ContentRowMapping,
+	mapFrameRowToContent,
+	renderBoundedFrame,
+} from "./components/bounded-frame.ts";
 export { Box } from "./components/box.ts";
 export { CancellableLoader } from "./components/cancellable-loader.ts";
 export { Editor, type EditorOptions, type EditorTheme } from "./components/editor.ts";
@@ -51,7 +58,15 @@ export {
 export { Input } from "./components/input.ts";
 export { Loader, type LoaderIndicatorOptions } from "./components/loader.ts";
 export { type DefaultTextStyle, Markdown, type MarkdownOptions, type MarkdownTheme } from "./components/markdown.ts";
+export {
+	MaskedInput,
+	type MaskedInputOptions,
+	runSecretPrompt,
+	type SecretInputResult,
+	type SecretPromptHost,
+} from "./components/masked-input.ts";
 export { MouseRegion, type MouseRegionHandler } from "./components/mouse-region.ts";
+export { type PassiveClickOptions, PassiveClickTracker } from "./components/passive-click.ts";
 export {
 	ScrollView,
 	type ScrollViewOptions,

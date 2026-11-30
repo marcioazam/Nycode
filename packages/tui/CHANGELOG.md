@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added `MaskedInput` / `runSecretPrompt` (mutable buffer zeroing on `clear()`/`dispose()` and plaintext RPC refusal), `PassiveClickTracker` (preserving native selection and OSC 8 links), and `renderBoundedFrame` / `mapFrameRowToContent`
+
 ## [2.0.3] - 2026-11-26
 
 ### Added
