@@ -144,6 +144,16 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   execução); o item de prompt cache não se aplica: o `/goal` não injeta lembretes no `before_agent_start`. O
   comentário de 45 linhas do `index.ts` foi para `goal/README.md` (o arquivo estava no teto de 800 linhas).
 
+- Achado 13: tudo atrás de `experimental.lspV2` (`NYCODE_EXP_LSP_V2`). Vereditos (`cold`, `no_server`,
+  `not_opened`, `degraded`, `failed`) no lugar do "no diagnostics recorded"; teto de 4 s no pós-edição com o resultado
+  tardio entregue no próximo `tool_result`; dependentes abertos que importam o arquivo editado (até 8, do que o
+  servidor já publicou, sem requisição nova); ferramentas `lsp_rename` (dry run ou aplicação, recusando edição fora do
+  workspace, criação/renomeação/remoção de arquivo ou arquivo que o guard não deixa escrever), `lsp_code_action`
+  (lista/aplica por índice; comando de servidor não roda), `lsp_implementation`, `lsp_type_definition`,
+  `lsp_call_hierarchy`. A classe `LspClient` saiu do `lsp/index.ts` (770 linhas) para `lsp/client.ts`. Proveniência
+  SHA-256 de gramáticas WASM do `syntax-check` não foi criada: o `syntax-check` não baixa nem carrega gramática
+  externa, então um verificador sem consumidor seria código especulativo.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -160,4 +170,5 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
 | 2 | B-06 (17) plan-mode | feito | `plan-mode/framing/{index,profile}.ts`, `settings-nycode*.ts` (`plan.profiles`), `docs/settings.md`; teste `plan-mode/framing/plan-framing` |
 | 2 | B-07 (18) find/grep | feito (atrás de `experimental.searchV2`) | `core/tools/search/format.ts`, `grep.ts`, `find.ts`, `agent-session.ts`, settings; teste `harness/search/search-v2` |
 | 2 | B-01 (14) /goal | feito (opt-in por flag) | `core/goal/{verify,auditor,checks,progress}.ts`, `goal/{index,session}.ts`, `goal/README.md`, `_shared/goal/goal-evaluator.ts`; teste `goal/goal-checks` |
-| 2-3 | B-02..B-05, B-08..B-11 | pendente | |
+| 2 | B-02 (13) lsp | feito (atrás de `experimental.lspV2`) | `core/lsp/{verdict,budget,cascade,actions}.ts`, `lsp/{index,client,tools,diagnostics}.ts`; teste `lsp/lsp-v2` |
+| 2-3 | B-03..B-05, B-08..B-11 | pendente | |

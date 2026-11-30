@@ -145,6 +145,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SEARCH_V2",
 		"grep and find: refuse match-everything patterns, smart case, exclude globs, page cursor, grep rows grouped by file with a git mark, weak find results cut to samples.",
 	),
+	lspV2: exp(
+		"lspV2",
+		"NYCODE_EXP_LSP_V2",
+		"LSP: name cold, missing or failed diagnostics instead of reporting clean, cap the post-edit wait at 4 s (late results follow), report open dependents, and add lsp_rename, lsp_code_action, lsp_implementation, lsp_type_definition and lsp_call_hierarchy.",
+	),
 });
 
 const timeoutMs = (description: string) => Type.Optional(Type.Integer({ minimum: 1, description }));

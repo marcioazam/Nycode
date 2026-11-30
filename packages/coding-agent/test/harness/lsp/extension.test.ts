@@ -93,7 +93,8 @@ describe("registration", () => {
 			"lsp_references",
 			"lsp_symbols",
 		]);
-		expect([...handlers.keys()].sort()).toEqual(["session_shutdown", "tool_result"]);
+		// session_start reads experimental.lspV2 (achado 13)
+		expect([...handlers.keys()].sort()).toEqual(["session_shutdown", "session_start", "tool_result"]);
 		expect(renderers).toEqual(["lsp-diagnostics"]);
 	});
 });

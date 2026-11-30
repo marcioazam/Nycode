@@ -1,109 +1,30 @@
-import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Box, Spacer, Text } from "@nycode/tui";
 import { Type } from "typebox";
-import type { MessageConnection } from "vscode-jsonrpc";
-import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from "vscode-jsonrpc/node.js";
-import {
-	DefinitionRequest,
-	type Diagnostic,
-	DidChangeConfigurationNotification,
-	DidChangeTextDocumentNotification,
-	DidOpenTextDocumentNotification,
-	DidSaveTextDocumentNotification,
-	DocumentSymbolRequest,
-	HoverRequest,
-	InitializedNotification,
-	InitializeRequest,
-	type InitializeResult,
-	PublishDiagnosticsNotification,
-	ReferencesRequest,
-	type ServerCapabilities,
-} from "vscode-languageserver-protocol";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import { LateAdvisoryQueue, LSP_HOOK_WALL_BUDGET_MS, withWallBudget } from "../../core/lsp/budget.ts";
+import { dependentsOf } from "../../core/lsp/cascade.ts";
+import { type DiagnosticVerdict, verdictLine } from "../../core/lsp/verdict.ts";
+import { experimentalEnabled } from "../../core/settings-nycode.ts";
 import { loadLspConfig } from "./_shared/config/config.ts";
 import { isPathIncluded, matchesAnyGlob } from "./_shared/glob.ts";
 import { formatLspDiagnostics, formatWarnings, hasIssueOutput, joinSections } from "./_shared/output.ts";
-import {
-	filePathToUri,
-	findProjectRoot,
-	normalizeRelativePath,
-	resolveCommand,
-	toAbsolutePath,
-} from "./_shared/paths.ts";
-import { isExecutableAvailable } from "./_shared/runner.ts";
-import type { LspServerConfig, ResolvedCommand } from "./_shared/types.ts";
+import { findProjectRoot, normalizeRelativePath, resolveCommand, toAbsolutePath } from "./_shared/paths.ts";
+import type { LspServerConfig } from "./_shared/types.ts";
+import { LspClient } from "./client.ts";
 import { DiagnosticsLedger, DiagnosticsStore } from "./diagnostics.ts";
 // Post-edit text carries errors only (see post-edit.ts).
 import { formatPostEdit, oncePerSession } from "./post-edit.ts";
-import { terminateChild } from "./process.ts";
+import { registerLspActions } from "./tools.ts";
 
-const DEFAULT_STARTUP_TIMEOUT_MS = 45_000;
 const DEFAULT_DIAGNOSTICS_WAIT_MS = 1_500;
 const DEFAULT_MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024;
-const REQUEST_TIMEOUT_MS = 30_000;
-const SHUTDOWN_WRITE_TIMEOUT_MS = 100;
 
 interface MatchedServer {
 	server: LspServerConfig;
 	root: string;
 	relFile: string;
-}
-
-interface OpenDocument {
-	file: string;
-	uri: string;
-	languageId: string;
-	version: number;
-	text: string;
-}
-
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
-	let timeout: NodeJS.Timeout | undefined;
-	const timeoutPromise = new Promise<never>((_resolve, reject) => {
-		timeout = setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs);
-	});
-	return Promise.race([promise, timeoutPromise]).finally(() => {
-		if (timeout) clearTimeout(timeout);
-	});
-}
-
-function canWriteToChild(child: ChildProcessWithoutNullStreams): boolean {
-	return (
-		child.exitCode === null &&
-		child.signalCode === null &&
-		child.stdin.writable &&
-		!child.stdin.destroyed &&
-		!child.stdin.writableEnded
-	);
-}
-
-async function bestEffortWriteJsonRpc(
-	child: ChildProcessWithoutNullStreams,
-	message: Record<string, unknown>,
-): Promise<void> {
-	if (!canWriteToChild(child)) return;
-
-	const json = JSON.stringify(message);
-	const payload = `Content-Length: ${Buffer.byteLength(json, "utf8")}\r\n\r\n${json}`;
-	await new Promise<void>((resolve) => {
-		let done = false;
-		const finish = () => {
-			if (done) return;
-			done = true;
-			clearTimeout(timeout);
-			resolve();
-		};
-		const timeout = setTimeout(finish, SHUTDOWN_WRITE_TIMEOUT_MS);
-		timeout.unref();
-
-		try {
-			child.stdin.write(payload, "utf8", finish);
-		} catch {
-			finish();
-		}
-	});
 }
 
 function getEventPath(input: Record<string, unknown>): string | undefined {
@@ -130,12 +51,6 @@ function couldMatchBeforeRoot(file: string, cwd: string, include?: string[], exc
 		!include || include.length === 0 || candidates.some((candidate) => matchesAnyGlob(include, candidate));
 	if (!included) return false;
 	return !candidates.some((candidate) => matchesAnyGlob(exclude, candidate));
-}
-
-function supportsSave(capabilities: ServerCapabilities | undefined): boolean {
-	const sync = capabilities?.textDocumentSync;
-	if (!sync || typeof sync === "number") return false;
-	return !!sync.save;
 }
 
 function clientKey(serverId: string, root: string): string {
@@ -176,301 +91,6 @@ function registerDiagnosticsRenderer(nycode: ExtensionAPI): void {
 	});
 }
 
-class DocumentStore {
-	private readonly documents = new Map<string, OpenDocument>();
-
-	get(file: string): OpenDocument | undefined {
-		return this.documents.get(file);
-	}
-
-	open(file: string, languageId: string, text: string): OpenDocument {
-		const doc: OpenDocument = { file, uri: filePathToUri(file), languageId, version: 1, text };
-		this.documents.set(file, doc);
-		return doc;
-	}
-
-	change(file: string, text: string): OpenDocument {
-		const existing = this.documents.get(file);
-		if (!existing) throw new Error(`document not opened: ${file}`);
-		const updated: OpenDocument = { ...existing, version: existing.version + 1, text };
-		this.documents.set(file, updated);
-		return updated;
-	}
-
-	values(): OpenDocument[] {
-		return [...this.documents.values()];
-	}
-}
-
-class LspClient {
-	private process: ChildProcessWithoutNullStreams | undefined;
-	private connection: MessageConnection | undefined;
-	private capabilities: ServerCapabilities | undefined;
-	private readonly documents = new DocumentStore();
-	private startPromise: Promise<void> | undefined;
-	private initialized = false;
-	private unavailableReason: string | undefined;
-	private stderrTail = "";
-	private readonly server: LspServerConfig;
-	private readonly root: string;
-	private readonly command: ResolvedCommand;
-	private readonly diagnostics: DiagnosticsStore;
-
-	constructor(server: LspServerConfig, root: string, command: ResolvedCommand, diagnostics: DiagnosticsStore) {
-		this.server = server;
-		this.root = root;
-		this.command = command;
-		this.diagnostics = diagnostics;
-	}
-
-	get isUnavailable(): boolean {
-		return !!this.unavailableReason;
-	}
-
-	get reason(): string | undefined {
-		return this.unavailableReason;
-	}
-
-	async ensureStarted(signal?: AbortSignal): Promise<void> {
-		if (this.initialized && this.connection && !this.unavailableReason) return;
-		if (this.unavailableReason) throw new Error(this.unavailableReason);
-		this.startPromise ??= this.start(signal);
-		await this.startPromise;
-	}
-
-	private cleanupFailedStart(): void {
-		const connection = this.connection;
-		const child = this.process;
-		this.initialized = false;
-		this.connection = undefined;
-		this.process = undefined;
-		this.capabilities = undefined;
-		this.startPromise = undefined;
-		connection?.dispose();
-		if (child) terminateChild(child);
-	}
-
-	private async start(signal?: AbortSignal): Promise<void> {
-		if (!isExecutableAvailable(this.command.bin)) {
-			this.unavailableReason = `${this.server.id}: LSP binary not found: ${this.command.bin}`;
-			throw new Error(this.unavailableReason);
-		}
-
-		try {
-			const child = spawn(this.command.bin, this.command.args, {
-				cwd: this.command.cwd,
-				env: this.command.env ? { ...process.env, ...this.command.env } : process.env,
-				shell: false,
-				stdio: ["pipe", "pipe", "pipe"],
-			});
-
-			this.process = child;
-			child.stderr.on("data", (chunk: Buffer) => {
-				this.stderrTail = `${this.stderrTail}${chunk.toString()}`.slice(-4000);
-			});
-			child.on("exit", (code, sig) => {
-				this.initialized = false;
-				this.capabilities = undefined;
-				this.unavailableReason = `${this.server.id}: LSP exited (${code ?? sig ?? "unknown"})${this.stderrTail ? `: ${this.stderrTail.trim()}` : ""}`;
-				this.connection?.dispose();
-				this.connection = undefined;
-			});
-
-			const connection = createMessageConnection(
-				new StreamMessageReader(child.stdout),
-				new StreamMessageWriter(child.stdin),
-			);
-			this.connection = connection;
-			this.registerHandlers(connection);
-			connection.listen();
-
-			const initializeResult = (await withTimeout(
-				connection.sendRequest(InitializeRequest.method, this.initializeParams()),
-				this.server.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS,
-				`${this.server.id} initialize`,
-			)) as InitializeResult;
-			this.capabilities = initializeResult.capabilities;
-
-			await connection.sendNotification(InitializedNotification.method, {});
-			if (this.server.settings !== undefined) {
-				await connection.sendNotification(DidChangeConfigurationNotification.method, {
-					settings: this.server.settings,
-				});
-			}
-
-			if (signal?.aborted) throw new Error("aborted");
-			this.initialized = true;
-		} catch (error) {
-			this.cleanupFailedStart();
-			throw error;
-		}
-	}
-
-	private initializeParams() {
-		const rootUri = filePathToUri(this.root);
-		return {
-			processId: process.pid,
-			rootUri,
-			workspaceFolders: [{ name: path.basename(this.root), uri: rootUri }],
-			capabilities: {
-				window: { workDoneProgress: true },
-				workspace: {
-					configuration: true,
-					workspaceFolders: true,
-					didChangeWatchedFiles: { dynamicRegistration: true },
-				},
-				textDocument: {
-					synchronization: {
-						didOpen: true,
-						didChange: true,
-						didSave: true,
-					},
-					publishDiagnostics: {
-						relatedInformation: true,
-						versionSupport: true,
-					},
-					hover: {},
-					definition: {},
-					references: {},
-					documentSymbol: {},
-				},
-			},
-			initializationOptions: this.server.initializationOptions ?? {},
-		};
-	}
-
-	private registerHandlers(connection: MessageConnection): void {
-		connection.onNotification(
-			PublishDiagnosticsNotification.method,
-			(params: { uri: string; diagnostics: Diagnostic[]; version?: number }) => {
-				this.diagnostics.set(this.server.id, this.root, params.uri, params.diagnostics, params.version);
-			},
-		);
-
-		const anyConnection = connection as unknown as {
-			onRequest(method: string, handler: (params: unknown) => unknown): void;
-			onNotification(method: string, handler: (params: unknown) => void): void;
-		};
-
-		anyConnection.onRequest("workspace/configuration", (params: unknown) => {
-			const items = (params as { items?: unknown[] } | undefined)?.items;
-			if (!Array.isArray(items)) return [this.server.settings ?? {}];
-			return items.map(() => this.server.settings ?? {});
-		});
-		anyConnection.onRequest("workspace/workspaceFolders", () => [
-			{ name: path.basename(this.root), uri: filePathToUri(this.root) },
-		]);
-		anyConnection.onRequest("client/registerCapability", () => null);
-		anyConnection.onRequest("client/unregisterCapability", () => null);
-		anyConnection.onRequest("window/workDoneProgress/create", () => null);
-		anyConnection.onNotification("window/logMessage", () => undefined);
-		anyConnection.onNotification("telemetry/event", () => undefined);
-	}
-
-	async openOrChange(file: string, languageId: string, text: string, signal?: AbortSignal): Promise<OpenDocument> {
-		await this.ensureStarted(signal);
-		if (!this.initialized || !this.connection) throw new Error(`${this.server.id}: LSP connection unavailable`);
-
-		const existing = this.documents.get(file);
-		if (!existing) {
-			const doc = this.documents.open(file, languageId, text);
-			await this.connection.sendNotification(DidOpenTextDocumentNotification.method, {
-				textDocument: {
-					uri: doc.uri,
-					languageId: doc.languageId,
-					version: doc.version,
-					text: doc.text,
-				},
-			});
-			return doc;
-		}
-
-		const doc = this.documents.change(file, text);
-		await this.connection.sendNotification(DidChangeTextDocumentNotification.method, {
-			textDocument: { uri: doc.uri, version: doc.version },
-			contentChanges: [{ text: doc.text }],
-		});
-		return doc;
-	}
-
-	async didSave(file: string): Promise<void> {
-		if (!this.initialized || !this.connection || !supportsSave(this.capabilities)) return;
-		const doc = this.documents.get(file);
-		if (!doc) return;
-		await this.connection.sendNotification(DidSaveTextDocumentNotification.method, {
-			textDocument: { uri: doc.uri },
-			text: doc.text,
-		});
-	}
-
-	async hover(file: string, line: number, character: number): Promise<unknown> {
-		if (!this.connection) throw new Error(`${this.server.id}: LSP connection unavailable`);
-		return withTimeout(
-			this.connection.sendRequest(HoverRequest.method, {
-				textDocument: { uri: filePathToUri(file) },
-				position: { line, character },
-			}),
-			REQUEST_TIMEOUT_MS,
-			`${this.server.id} hover`,
-		);
-	}
-
-	async definition(file: string, line: number, character: number): Promise<unknown> {
-		if (!this.connection) throw new Error(`${this.server.id}: LSP connection unavailable`);
-		return withTimeout(
-			this.connection.sendRequest(DefinitionRequest.method, {
-				textDocument: { uri: filePathToUri(file) },
-				position: { line, character },
-			}),
-			REQUEST_TIMEOUT_MS,
-			`${this.server.id} definition`,
-		);
-	}
-
-	async references(file: string, line: number, character: number, includeDeclaration: boolean): Promise<unknown> {
-		if (!this.connection) throw new Error(`${this.server.id}: LSP connection unavailable`);
-		return withTimeout(
-			this.connection.sendRequest(ReferencesRequest.method, {
-				textDocument: { uri: filePathToUri(file) },
-				position: { line, character },
-				context: { includeDeclaration },
-			}),
-			REQUEST_TIMEOUT_MS,
-			`${this.server.id} references`,
-		);
-	}
-
-	async symbols(file: string): Promise<unknown> {
-		if (!this.connection) throw new Error(`${this.server.id}: LSP connection unavailable`);
-		return withTimeout(
-			this.connection.sendRequest(DocumentSymbolRequest.method, {
-				textDocument: { uri: filePathToUri(file) },
-			}),
-			REQUEST_TIMEOUT_MS,
-			`${this.server.id} document symbols`,
-		);
-	}
-
-	async shutdown(): Promise<void> {
-		const connection = this.connection;
-		const child = this.process;
-		this.initialized = false;
-		this.connection = undefined;
-		this.process = undefined;
-		this.capabilities = undefined;
-		this.startPromise = undefined;
-
-		if (child) {
-			await bestEffortWriteJsonRpc(child, { jsonrpc: "2.0", id: "lsp-shutdown", method: "shutdown" });
-			await bestEffortWriteJsonRpc(child, { jsonrpc: "2.0", method: "exit" });
-		}
-
-		connection?.dispose();
-
-		if (child) terminateChild(child);
-	}
-}
-
 class LspManager {
 	private readonly diagnostics = new DiagnosticsStore();
 	private readonly ledger = process.env.NYCODE_LSP_LEDGER === "1" ? new DiagnosticsLedger() : undefined;
@@ -478,6 +98,8 @@ class LspManager {
 	private readonly backoff = new Map<string, { retryAt: number; attempts: number; reason: string }>();
 	// Warnings and failures already shown in this session (see post-edit.ts).
 	private readonly reported = new Set<string>();
+	/** experimental.lspV2: honest verdicts and dependents in the post-edit text. */
+	v2 = false;
 
 	async matchingServers(
 		ctx: ExtensionContext,
@@ -577,6 +199,9 @@ class LspManager {
 					maxWait,
 					ctx.signal,
 				);
+				if (this.v2 && !this.diagnostics.publishedSince(match.server.id, match.root, file, editedAt))
+					lines.push(verdictLine({ kind: "cold", server: match.server.id }, file) as string);
+				if (this.v2) lines.push(...this.dependentErrors(client, match, file));
 				const entry = this.diagnostics.get(match.server.id, match.root, file);
 				const all = entry?.diagnostics ?? [];
 				// Errors only; empty when there is nothing to say. NYCODE_LSP_LEDGER=1 drops errors already shown.
@@ -596,6 +221,29 @@ class LspManager {
 			.join("\n\n");
 	}
 
+	/** Errors the server published for open files that import `file` (at most MAX_CASCADE_FILES). */
+	private dependentErrors(client: LspClient, match: MatchedServer, file: string): string[] {
+		return dependentsOf(file, client.openDocuments())
+			.map((dep) => {
+				const errors = (this.diagnostics.get(match.server.id, match.root, dep)?.diagnostics ?? []).filter(
+					(d) => d.severity === 1,
+				);
+				return formatPostEdit(match.server.id, dep, errors, match.root);
+			})
+			.filter(Boolean)
+			.map((text) => `dependent of ${path.basename(file)}:\n${text}`);
+	}
+
+	/** The verdict for a file without recorded diagnostics: no server, not opened, or a server still silent. */
+	async silentVerdict(ctx: ExtensionContext, file: string): Promise<DiagnosticVerdict> {
+		const { matches } = await this.matchingServers(ctx, file);
+		const match = matches[0];
+		if (!match) return { kind: "no_server" };
+		const client = this.clients.get(clientKey(match.server.id, match.root));
+		const opened = client?.openDocuments().some((doc) => doc.file === file) === true;
+		return opened ? { kind: "cold", server: match.server.id } : { kind: "not_opened", server: match.server.id };
+	}
+
 	async ensureDocumentForTool(
 		ctx: ExtensionContext,
 		inputPath: string,
@@ -610,9 +258,11 @@ class LspManager {
 		return { file, match, client, workspace, text };
 	}
 
-	diagnosticsForPath(ctx: ExtensionContext, inputPath: string): string {
+	async diagnosticsForPath(ctx: ExtensionContext, inputPath: string): Promise<string> {
 		const file = toAbsolutePath(inputPath, ctx.cwd);
 		const entries = this.diagnostics.getAllForFile(file);
+		if (entries.length === 0 && this.v2)
+			return `LSP diagnostics:\n\n${verdictLine(await this.silentVerdict(ctx, file), file)}`;
 		if (entries.length === 0) return `LSP diagnostics:\n\n✅ no diagnostics recorded for ${file}`;
 		return joinSections(
 			"LSP diagnostics",
@@ -659,23 +309,46 @@ export default function lspExtension(nycode: ExtensionAPI) {
 	const characterOf = (target: { text: string }, params: { line: number; character: number }) =>
 		resolveCharacter(target.text, params.line, params.character, (params as { symbol?: string }).symbol);
 
+	const late = new LateAdvisoryQueue();
 	nycode.on("tool_result", async (event, ctx) => {
-		if (event.toolName !== "write" && event.toolName !== "edit") return undefined;
-		if (event.isError) return undefined;
+		// lspV2: diagnostics that came after the wall budget ride along with the next tool result.
+		const queued = manager.v2 ? late.drain() : undefined;
+		const base = queued ? [...event.content, { type: "text" as const, text: queued }] : event.content;
+		const withQueued = queued ? { content: base } : undefined;
+		if (event.toolName !== "write" && event.toolName !== "edit") return withQueued;
+		if (event.isError) return withQueued;
 
 		const inputPath = getEventPath(event.input);
-		if (!inputPath) return undefined;
+		if (!inputPath) return withQueued;
 
 		const file = toAbsolutePath(inputPath, ctx.cwd);
-		const summary = await manager.updateDiagnosticsForFile(ctx, file);
-		if (!summary.trim()) return undefined;
+		let summary: string;
+		if (manager.v2) {
+			const work = manager.updateDiagnosticsForFile(ctx, file);
+			const budget = LSP_HOOK_WALL_BUDGET_MS.tool_result_edit;
+			const outcome = await withWallBudget(work, budget);
+			if (outcome.kind === "late") {
+				void work.then((text) => late.add(file, `LSP diagnostics (late) for ${file}:\n${text}`)).catch(() => {});
+				summary = verdictLine({ kind: "degraded", budgetMs: budget }, file) as string;
+			} else summary = outcome.value;
+		} else summary = await manager.updateDiagnosticsForFile(ctx, file);
+		if (!summary.trim()) return withQueued;
 
 		// The upstream package (0.1.7) also sent an empty "steer" message when there were problems. The diagnostics already
 		// travel in the tool result; the empty steer arrived after the final answer and caused empty turns plus
 		// HTTP 400 ("does not support assistant message prefill"). Removed.
 		void hasIssueOutput;
 
-		return { content: [...event.content, { type: "text", text: summary }] };
+		return { content: [...base, { type: "text", text: summary }] };
+	});
+
+	let actionsRegistered = false;
+	nycode.on("session_start", () => {
+		manager.v2 = experimentalEnabled(nycode.getSettings(), process.env, "lspV2");
+		if (manager.v2 && !actionsRegistered) {
+			actionsRegistered = true;
+			registerLspActions(nycode, manager, POSITION_PARAMS, characterOf);
+		}
 	});
 
 	nycode.on("session_shutdown", async () => {
@@ -691,7 +364,7 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		parameters: Type.Object({ path: Type.String({ description: "File path" }) }),
 		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
 			if (signal?.aborted) return textToolResult("Cancelled");
-			return textToolResult(manager.diagnosticsForPath(ctx, params.path));
+			return textToolResult(await manager.diagnosticsForPath(ctx, params.path));
 		},
 	});
 
