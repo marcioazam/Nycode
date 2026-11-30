@@ -26,6 +26,7 @@
 - nycode's own git commands (footer branch, `/diff`, subagent worktrees, checkpoints, package installs) ignore inherited repo-local `GIT_*` variables and run with hooks, fsmonitor and embedded bare repositories disabled; `/diff` no longer runs repository diff drivers or reads untracked files over 1 MiB, and the footer's git call times out after 5 s
 - `nycode update --self` runs the update command from the temp directory with only absolute `PATH` entries, so a project's `.npmrc` or relative `PATH` entries cannot redirect it
 - Closed six permission bypasses: a `tool_call` handler (PreToolUse `updatedInput`) that rewrites a call's input re-runs the schema check and the permission gate, `trap ACTION` is judged like the command it installs, the `powershell` tool is judged by the guard, `.agents`/`.codex`/`.aws` are protected and protected names compare case-insensitively on macOS and Windows, a UserPromptSubmit hook's `continue: false` stops the prompt, and hook matchers and `if` filters accept tool aliases such as `Task`
+- Pasted text that starts with `!` is sent to the model instead of running as a local shell command; permission prompts ignore Enter for 400 ms after opening so typeahead cannot approve them; secret login prompts echo `*`; Ctrl+S stashes pasted content instead of dead paste markers; WSL reads the Windows clipboard; notifications reach the terminal through tmux passthrough
 
 ## [2.0.3] - 2026-11-26
 
