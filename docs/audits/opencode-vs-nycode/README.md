@@ -13,12 +13,15 @@ custo x benefício. Só documentação: nenhum código, teste, config ou prompt 
 - [inventario.md](inventario.md): cada um dos 8809 arquivos de código do OpenCode com o dono no nycode (detalhe em
   `inventario/<grupo>.md`).
 - [matriz.md](matriz.md): 41 linhas, arquivo:linha dos dois lados, linha de base de tokens medida.
-- `achados/`: 20 achados (A: 01-05, 19; B: 06-18, 20), um arquivo cada.
+- `achados/`: 22 achados (A: 01-05, 19; B: 06-18, 20-22), um arquivo cada.
 - [censo-flags.md](censo-flags.md): as 161 flags `OPENCODE_*` triadas (1 H, já coberta; 129 I; 31 T).
 - [censo.md](censo.md): extrator sobre os 8809 arquivos; toda feature registrada (plugin, tool, hook, rota) triada.
 - [backlog.md](backlog.md): ordem de execução proposta.
-- [rejeitados.md](rejeitados.md): 36 itens classe C com motivo.
+- [rejeitados.md](rejeitados.md): 40 itens classe C com motivo.
 - [fontes.md](fontes.md): buscas, URLs, vetting do clone, método de medição, lacunas.
+- [leitura.md](leitura.md): cobertura de leitura do OC em cinco camadas (censo, fronteira, varredura, execução, linha a
+  linha).
+- [verificacoes.md](verificacoes.md): verificações executadas (V1-V5), com scripts e saída.
 - [STATUS.md](STATUS.md): o que está finalizado, o que está pendente e as lacunas que permanecem.
 
 ## Método
@@ -110,8 +113,8 @@ Avaliadas uma a uma (matriz 11, 24, 37-39; rejeitados R06, R19-R21, R25-R26; ach
 | Classe | Quantidade | Onde |
 |---|---:|---|
 | A | 6 | achados 01-05, 19 |
-| B | 14 | achados 06-18, 20 |
-| C | 36 | `rejeitados.md` R01-R36 |
+| B | 16 | achados 06-18, 20-22 |
+| C | 40 | `rejeitados.md` R01-R40 |
 | Linhas da matriz | 41 | `matriz.md` |
 | Superfícies de feature triadas | 113 plugins, 64 tools, 122 rotas, 12 hooks | `censo.md` |
 | Arquivos de código inventariados | 8809 (com dono 4924, sem equivalente 3885) | `inventario.md` |
@@ -128,14 +131,11 @@ Lido (trechos citados ou arquivos inteiros) no OpenCode: `packages/core/src/sess
 (trechos), `packages/ai/src/{cache-policy,tool-updates}.ts`, `CHANGELOG.md` (v2.4.2 e trechos citados), docs `compaction`,
 `permissions`, `snapshots`, `mcp-servers`, `migrate-v1`, `agents`, e a config de agente `.opencode/`.
 
-Não lido (só inventariado por regra de dono): `packages/cli-rs` (1360 arquivos), `packages/app` (1291),
-`packages/gui-plugins` (1264), `packages/desktop`, `packages/session-ui`, `packages/ui`, `packages/data`,
-`services/*`, quase todo `packages/tui`, `packages/server` e `packages/protocol` (handlers), internos de
-`packages/ai/src/providers` e `protocols`, o interpretador `packages/codemode/src`, `packages/core/src/{machine,automation,
-database,persistent-pty,integration,workspace,worktree}`, `session/{projector,inbox,transfer,move}.ts` além das linhas
-citadas. Nenhum achado depende desses arquivos. Para eles vale o `censo.md`: o extrator leu todos os 8809 arquivos (76,7 MB,
-0 erros) e toda feature que registra plugin, tool, hook ou rota foi triada. O que segue sem leitura é lógica interna
-sem registro (helpers, componentes de UI); um mecanismo de economia escondido ali, sem registro, não seria visto.
+Depois da rodada de 2026-11-30 a cobertura do resto está em [leitura.md](leitura.md): censo mecânico de 100% dos 5342
+arquivos de produção, prova de que clientes (app, desktop, TUI, CLI em Rust, site) só chegam ao modelo por
+`session.prompt`, varredura lida de todos os comentários de custo e constantes do lado servidor, e execução dos dois
+harnesses. A leitura linha a linha por workers (camada 5) está preparada e bloqueada por cota dos workers; ver
+`leitura.md`, camada 5, e `STATUS.md`.
 
 ## Verificação desta entrega
 

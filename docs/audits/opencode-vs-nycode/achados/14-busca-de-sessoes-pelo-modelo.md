@@ -14,6 +14,9 @@ sobre um índice SQLite FTS5 preguiçoso (`packages/coding-agent/src/core/sessio
 - `packages/core/src/tool/plugin/session-search.ts:15-30`: tool com `query`, `scope` (`project`/`all`), `sessionID`,
   `directory`, subagentes, `limit` (5 buscando, 20 listando).
 - `packages/core/src/session/search-index.ts:319-322`: índice FTS5 (SQLite) com remoção por rowid.
+- Experimental no OC: a tool só é registrada com o flag `sqlite_fts` (`packages/core/src/tool/plugin/session-search.ts:62`,
+  `packages/schema/src/config/flag.ts:31-32`), desligado em release (`packages/core/src/flag/resolve.ts:21-22`); a
+  requisição de release capturada em `verificacoes.md`, V2, não tem a tool.
 
 ## Como o nycode faz
 

@@ -3,7 +3,7 @@
 Ordem: classe A primeiro (custo zero), depois B por benefício/custo. Esta auditoria não implementou nada; cada item B
 só entra após o eval descrito no achado. Estimativas de tokens: ver cada achado e `README.md`, Medições.
 
-Revalidação contra o main `025eaf3be` (2026-11-30): outras auditorias já entregaram partes de 4 achados (coluna "Main";
+Revalidação contra o main `025eaf3be` (2026-11-30): outras auditorias já entregaram partes de 4 dos 22 achados (coluna "Main";
 detalhe na seção "Estado no main" de cada achado). 06, 09 e 14 existem atrás de flag desligada, então o próximo passo
 deles é o eval que decide ligar, não implementação nova; o 01 ganhou só as sugestões de nome.
 
@@ -29,6 +29,8 @@ deles é o eval que decide ligar, não implementação nova; o 01 ganhou só as 
 | 18 | [17 Tool patch (apply_patch)](achados/17-tool-patch-apply-patch.md) | B | P3 | Hipotético em GPT | +262 tok de descrição | eval em GPT | aberto (Codex R-25) |
 | 19 | [18 Aviso de fork](achados/18-aviso-de-fork.md) | B | P2 | Evita esperar resultado de background que ficou no original | +226 tok por fork (só com background ativo na variante proposta) | eval de fork com subagente | aberto |
 | 20 | [20 Identidade do modelo](achados/20-identidade-do-modelo.md) | B | P3 | Hipotético: escolha de modelo de subagente | +35 tok/req no prefixo | eval de escolha de modelo | aberto |
+| 21 | [21 Trabalho em andamento após compactação](achados/21-trabalho-em-andamento-apos-compactacao.md) | B | P2 | Evita refazer ou esquecer runs em background depois de compactar | ~15-25 tok por run ativo, só após compactação | eval de sessões longas com subagentes | aberto |
+| 22 | [22 Afinidade de cache pai e filhos](achados/22-afinidade-de-cache-pai-e-filhos.md) | B | P3 | Hipotético: hit de cache nos filhos em OpenAI/ChatGPT | 0 tok | medir `cacheRead` dos filhos antes | aberto |
 
 Critério de ordem dentro de B: economia por evento x frequência do evento ÷ manutenção. O 06 vem primeiro porque toda
 sessão longa compacta e a economia por evento é a maior medida/estimada; 13 e 11 são baratos de implementar e testar.

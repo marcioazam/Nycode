@@ -22,6 +22,10 @@ if (replacement.trim().length >= 20 && normalizeForMatch(view).includes(normaliz
   return "newString is already in the file, so this edit may already be applied."
 ```
 
+Confirmado por execução (`verificacoes.md`, V4): `oldString` com a indentação errada em 4 linhas devolve, no OC, o
+erro + "The closest lines in the file:" com as 4 linhas numeradas (61 tok); o nycode devolve só o erro (23 tok). Com texto
+ausente do arquivo nenhum dos dois dá dica.
+
 ## Como o nycode faz
 
 `packages/coding-agent/src/core/tools/edit-diff.ts:299,303`: "Could not find the exact text in ${path}. The old text

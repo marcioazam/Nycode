@@ -76,13 +76,15 @@ exata. Textos medidos:
 
 ## Lacunas
 
-- Execução: nenhum número vem de execução do OpenCode; custos dos achados B são estimativas a confirmar no eval.
-- Esc retira mensagem (achado 03): o código do core que remove a mensagem não foi localizado; evidência = changelog +
-  `packages/tui/src/prompt/restore.ts`.
-- MCP com URL com query string (#66036): não verificado no nycode.
-- Leitura parcial: ver `README.md`, "O que não foi lido".
-- Lanes de subagentes (4 `code-mapper` em paralelo) falharam por cota do provedor (`Devin quota exceeded ... reset at
-  06:21 UTC`); toda a leitura foi feita na sessão principal.
+Estado em 2026-11-30 (lista da rodada 1 com o desfecho de cada item):
+
+- Execução: fechada. Requisições reais dos dois harnesses capturadas (`verificacoes.md`, V2 e V4); custos dos achados B
+  seguem estimativas até o eval de cada um.
+- Esc retira mensagem (achado 03): fechada; o mecanismo está no cliente (TUI e app) sobre o revert do core.
+- MCP com URL com query string (#66036): fechada; nycode não afetado (`verificacoes.md`, V1).
+- Leitura parcial: camadas 1-4 de `leitura.md` feitas; camada 5 (linha a linha por workers) bloqueada por cota.
+- Workers de subagente: na rodada 1, 4 `code-mapper` falharam por cota (`Devin quota exceeded ... reset at 06:21 UTC`);
+  na rodada 2, as 2 lanes piloto e 2 sondagens falharam do mesmo jeito (`leitura.md`, camada 5).
 
 ## Censo mecânico (cobertura de toda a codebase)
 
@@ -91,5 +93,5 @@ exata. Textos medidos:
 - Itens não citados antes foram lidos por inteiro (18 arquivos, ~4,5 mil linhas) e triados em `censo.md`: 2 achados
   novos (19, 20), 10 rejeitados novos (R27-R36), 1 correção (achado 18: no nycode os runs em background seguem para o
   fork).
-- Lacuna remanescente: lógica sem registro de feature (helpers, componentes de UI) em `cli-rs`, `app`, `gui-plugins`,
-  `desktop`, `tui` e handlers do `server`. As 161 flags `OPENCODE_*` estão triadas em `censo-flags.md`.
+- A lacuna "lógica sem registro de feature" passou para `leitura.md` (camadas 1-5). As 161 flags `OPENCODE_*` estão
+  triadas em `censo-flags.md`.

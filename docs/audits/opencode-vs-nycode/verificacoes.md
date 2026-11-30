@@ -417,3 +417,367 @@ Resultado (2026-11-30):
 Counter({('oc', 'ok'): 410, ('ny', 'ok'): 204})
 exit=0
 ```
+
+## V4. Comportamento em vários turnos, por execução (OpenCode e nycode)
+
+Prova: o que cada harness manda ao modelo depois de tool calls reais, um erro de edição e uma parada por `max_tokens`,
+com o mesmo roteiro de respostas falsas dos dois lados. Cobre as transformações do loop que não dependem de onde o
+código mora (truncamento, formato de resultado, dica de erro, continuação, breakpoints de cache, pedidos extras).
+
+Roteiro (`/tmp/oc-work/mock2.ts`): 1) `read big.txt` (3000 linhas de 101 caracteres); 2) shell `seq 1 300000`;
+3) `edit` com texto ausente; 4) texto com `stop_reason: max_tokens`; 5) `done`. Variante `MOCK_SCRIPT=hint`: um `edit`
+cujo `oldString` difere só na indentação de 2 das 4 linhas. OC em contêiner sem rede, canal `latest`, `--auto`; nycode
+`025eaf3be` com `NYCODE_BYPASS_PERMISSIONS=1` (equivalente ao `--auto`; sem ele o modo headless nega `bash` e `edit`).
+
+```ts
+// Scripted mock Anthropic endpoint for a multi-turn run: each main-model request gets the next scripted step
+// (tool calls with large outputs, a failing edit, a max_tokens stop); small-model requests (titles) get "ok".
+// Usage: bun mock2.ts <port> <outdir> <label> <toolset: oc|ny>
+import { mkdirSync, writeFileSync } from "node:fs";
+
+const port = Number(process.argv[2] ?? 8787);
+const outDir = process.argv[3] ?? "/work/out/multi";
+const label = process.argv[4] ?? "run";
+const toolset = process.argv[5] ?? "oc";
+mkdirSync(outDir, { recursive: true });
+let n = 0;
+let step = 0;
+
+const names = toolset === "oc" ? { read: "read", shell: "shell", edit: "edit", path: "path", oldKey: "oldString", newKey: "newString" }
+  : { read: "read", shell: "bash", edit: "edit", path: "path", oldKey: "oldText", newKey: "newText" };
+type Step = { tool?: { name: string; input: Record<string, unknown> }; text?: string; stop: string };
+const SCRIPT: Step[] = process.env.MOCK_SCRIPT === "hint" ? [
+  { tool: { name: names.edit, input: toolset === "oc" ? { path: "hint.txt", oldString: "alpha\nbeta\ngamma\ndelta", newString: "ALPHA\nbeta\ngamma\ndelta" } : { path: "hint.txt", edits: [{ oldText: "alpha\nbeta\ngamma\ndelta", newText: "ALPHA\nbeta\ngamma\ndelta" }] } }, stop: "tool_use" },
+  { text: "done", stop: "end_turn" },
+] : [
+  { tool: { name: names.read, input: toolset === "oc" ? { path: "big.txt" } : { path: "big.txt", offset: null, limit: null } }, stop: "tool_use" },
+  { tool: { name: names.shell, input: toolset === "oc" ? { command: "seq 1 300000" } : { command: "seq 1 300000", timeout: null, run_in_background: false } }, stop: "tool_use" },
+  { tool: { name: names.edit, input: toolset === "oc" ? { path: "small.txt", oldString: "NOT PRESENT", newString: "x" } : { path: "small.txt", edits: [{ oldText: "NOT PRESENT", newText: "x" }] } }, stop: "tool_use" },
+  { text: "Partial answer that was cut by the output limit", stop: "max_tokens" },
+  { text: "done", stop: "end_turn" },
+];
+
+const sse = (events: [string, unknown][]) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
+
+Bun.serve({
+  port,
+  hostname: "127.0.0.1",
+  async fetch(req) {
+    const url = new URL(req.url);
+    const body = req.method === "POST" ? await req.text() : "";
+    const parsed = body ? JSON.parse(body) : {};
+    n++;
+    writeFileSync(`${outDir}/${label}-${String(n).padStart(2, "0")}.json`, JSON.stringify({ method: req.method, path: url.pathname, body: parsed }, null, 1));
+    if (url.pathname.endsWith("/count_tokens")) return Response.json({ input_tokens: 1 });
+    if (!url.pathname.endsWith("/messages")) return new Response("not found", { status: 404 });
+    const model = parsed.model ?? "mock";
+    const small = /haiku/.test(model);
+    const s: Step = small ? { text: "ok", stop: "end_turn" } : (SCRIPT[step++] ?? { text: "done", stop: "end_turn" });
+    const start = ["message_start", { type: "message_start", message: { id: `msg_${n}`, type: "message", role: "assistant", model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } } }] as [string, unknown];
+    const blocks: [string, unknown][] = s.tool
+      ? [
+          ["content_block_start", { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: `toolu_${n}`, name: s.tool.name, input: {} } }],
+          ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: JSON.stringify(s.tool.input) } }],
+          ["content_block_stop", { type: "content_block_stop", index: 0 }],
+        ]
+      : [
+          ["content_block_start", { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }],
+          ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: s.text } }],
+          ["content_block_stop", { type: "content_block_stop", index: 0 }],
+        ];
+    const end: [string, unknown][] = [
+      ["message_delta", { type: "message_delta", delta: { stop_reason: s.stop, stop_sequence: null }, usage: { output_tokens: 1 } }],
+      ["message_stop", { type: "message_stop" }],
+    ];
+    return new Response(sse([start, ...blocks, ...end]), { headers: { "content-type": "text/event-stream" } });
+  },
+});
+console.log(`mock2 listening on ${port}`);
+```
+
+OpenCode (`/tmp/oc-work/run-oc-multi.sh`; a variante `run-oc-hint.sh` troca o diretório, o arquivo e `MOCK_SCRIPT=hint`):
+
+```bash
+#!/usr/bin/env bash
+# Multi-turn scripted run inside the container (no network).
+set -u
+mkdir -p /work/out/multi-oc /work/proj2 /work/home3
+cp /work/proj/bunfig.toml /work/proj2/bunfig.toml
+cd /work/proj2 && git init -q 2>/dev/null || true
+python3 -c "print('\n'.join(f'line {i:05d} ' + 'x'*90 for i in range(1,3001)))" > big.txt 2>/dev/null || awk 'BEGIN{for(i=1;i<=3000;i++){printf "line %05d ",i; for(j=0;j<90;j++) printf "x"; print ""}}' > big.txt
+printf 'hello\n' > small.txt
+bun /work/mock2.ts 8787 /work/out/multi-oc oc oc > /work/out/multi-oc/mock.log 2>&1 &
+MOCK=$!
+sleep 1
+export OPENCODE_CONFIG_CONTENT='{"providers":{"anthropic":{"settings":{"baseURL":"http://127.0.0.1:8787/v1"}}}}'
+export ANTHROPIC_API_KEY=sk-ant-mock HOME=/work/home3
+export OPENCODE_MODELS_PATH=/work/src/packages/core/src/models-dev/snapshot.txt OPENCODE_DISABLE_MODELS_FETCH=1 OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_CLAUDE_CODE=1
+export PWD=/work/proj2
+timeout 240 bun run /work/src/packages/cli/src/index.ts run --standalone --auto --model anthropic/claude-sonnet-4-6 "Inspect big.txt, count lines with seq, then edit small.txt" > /work/out/multi-oc/run.log 2>&1
+echo "exit=$?" >> /work/out/multi-oc/run.log
+kill $MOCK
+ls /work/out/multi-oc
+```
+
+nycode (com e sem `NYCODE_OUTPUT_TOKEN_CONTINUE=1`; mesmo `big.txt`, gerado por `awk`):
+
+```bash
+bun /tmp/oc-work/mock2.ts 8789 /tmp/ny-mock/multi-default ny ny &
+cd /tmp/ny-mock/proj2 && env -i PATH="$PATH" HOME=/tmp/ny-mock/home NYCODE_CODING_AGENT_DIR=/tmp/ny-mock/agent \
+  ANTHROPIC_API_KEY=sk-ant-mock TERM=dumb NYCODE_BYPASS_PERMISSIONS=1 node <worktree>/packages/coding-agent/dist/cli.js \
+  -p --model anthropic/claude-sonnet-4-6 "Inspect big.txt, count lines with seq, then edit small.txt"
+```
+
+Análise: `/tmp/oc-multi-analyze.py <pasta>` (tokens `o200k_base` de cada mensagem nova por requisição).
+
+```python
+#!/usr/bin/env python3
+"""Summarize a multi-turn capture: per request, model, system/tools token totals, cache_control positions, and the
+new messages since the previous main-model request (tool results truncated to their head/tail)."""
+import json, sys
+from pathlib import Path
+import tiktoken
+
+enc = tiktoken.get_encoding("o200k_base")
+tok = lambda s: len(enc.encode(s))
+d = Path(sys.argv[1])
+prev = 0
+for f in sorted(d.glob("*.json")):
+    b = json.load(open(f))["body"]
+    model = b.get("model")
+    sysb = b.get("system") or []
+    if isinstance(sysb, str):
+        sysb = [{"text": sysb}]
+    msgs = b.get("messages", [])
+    cc = []
+    for i, m in enumerate(msgs):
+        if isinstance(m["content"], list):
+            for j, c in enumerate(m["content"]):
+                if c.get("cache_control"):
+                    cc.append(f"m{i}.{j}")
+    print(f"== {f.name} model={model} system={sum(tok(x['text']) for x in sysb)} tools={len(b.get('tools') or [])} msgs={len(msgs)} msg_cache={cc} sys_cache={[i for i,x in enumerate(sysb) if x.get('cache_control')]} max_tokens={b.get('max_tokens')}")
+    if "haiku" in str(model):
+        print("   (small model) user:", json.dumps(msgs[-1])[:300])
+        continue
+    for m in msgs[prev:]:
+        content = m["content"] if isinstance(m["content"], list) else [{"type": "text", "text": m["content"]}]
+        for c in content:
+            if c["type"] == "text":
+                t = c["text"]
+                print(f"   {m['role']}.text ({tok(t)} tok): {t[:200]!r}{' ... ' + repr(t[-200:]) if len(t) > 400 else ''}")
+            elif c["type"] == "tool_use":
+                print(f"   {m['role']}.tool_use {c['name']} {json.dumps(c['input'])[:150]}")
+            elif c["type"] == "tool_result":
+                parts = c["content"] if isinstance(c["content"], list) else [{"type": "text", "text": c["content"]}]
+                t = "".join(p.get("text", "") for p in parts)
+                print(f"   {m['role']}.tool_result is_error={c.get('is_error')} ({tok(t)} tok, {len(t)} chars): {t[:160]!r} ... {t[-260:]!r}")
+            else:
+                print(f"   {m['role']}.{c['type']}")
+    prev = len(msgs)
+```
+
+Resultado (2026-11-30):
+
+| Passo | OpenCode | nycode |
+|---|---|---|
+| `read` de 3000 linhas | 501 linhas (50 KiB), cada uma prefixada pelo número da linha e dois-pontos; 10043 tok; "Continue reading with offset: 502" | 501 linhas (50 KiB) sem prefixo; 9043 tok; "Use offset=502 to continue" |
+| `seq 1 300000` | últimas 2000 linhas + caminho do arquivo completo; 6075 tok | últimas 2000 linhas + caminho do arquivo completo; 6045 tok |
+| `edit` com texto ausente | erro em JSON, sem dica; 33 tok | erro, sem dica; 23 tok |
+| `edit` com indentação errada (`hint`) | erro + "The closest lines in the file:" com as 4 linhas numeradas; 61 tok | erro, sem dica; 23 tok |
+| parada por `max_tokens` sem tool | continua: mensagem `user` de 32 tok ("Your last response hit the output token limit...") | encerra o turno (4 requisições); com `NYCODE_OUTPUT_TOKEN_CONTINUE=1` continua com mensagem `user` de 39 tok |
+| breakpoints de cache por requisição | 3: bloco de sistema 0, bloco de sistema 3, última mensagem | 2: bloco de sistema 0, última mensagem |
+| requisições extras | 1 por sessão: título com `claude-haiku-5-5` (404 tok de sistema + a 1ª mensagem) | nenhuma |
+| custo fixo por requisição ao longo dos turnos | 3144 de sistema + 12 tools, estável | 1373 de sistema + 8 tools, estável |
+
+Leituras: confirma os achados 09 e 11 e a paridade R08; o `read` do OC custa 11% a mais pelo prefixo de linha; nenhum
+outro mecanismo apareceu nas mensagens (sem lembretes, poda ou reescrita de resultados antigos nesses 5 turnos).
+
+## V5. Universo, censo mecânico, varreduras e lanes de leitura
+
+Prova: o universo de leitura (`leitura.md`) é fechado e reproduzível; as camadas 1-3 rodaram sobre ele; as lanes da
+camada 5 estão prontas. Scripts em `/tmp/oc-work/`, rodados a partir de `~/source/opencode-ref` (clone `fc31a485`).
+
+`oc-universe.py` (universo e exclusões):
+
+```python
+#!/usr/bin/env python3
+"""Build the OpenCode reading universe: production code + prompt files, with explicit exclusions."""
+import json, re, subprocess, sys
+from pathlib import Path
+
+ROOT = Path.home() / "source/opencode-ref"
+CODE = re.compile(r"\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|rs|go|py|sh|swift|kt|java|zig|c|h|cpp|lua|luau|nix|bash|ps1|astro|svelte|vue|scm|sql)$")
+PROMPT = re.compile(r"/src/.*\.(txt|md)$")
+RULES = [
+    ("teste", re.compile(r"(^|/)(test|tests|__tests__|e2e|component-tests|perf|bench|stories)/|\.(test|spec|stories|bench|fixture)\.[a-z]+$|_test\.(rs|go)$|(^|/)tests\.rs$|/testing/|(^|/)fixtures?/|__fixtures__/")),
+    ("gerado", re.compile(r"\.gen\.|(^|/)generated/|^(?!.*/script/).*/gen/|\.d\.ts$")),
+    ("dados", re.compile(r"models-dev/snapshot\.txt$")),
+    ("locale", re.compile(r"(^|/)(i18n|locales?|lang)/")),
+    ("vendor", re.compile(r"(^|/)(vendor|public)/|\.min\.js$")),
+]
+GEN_HEADER = re.compile(r"@generated|DO NOT EDIT|auto-?generated|automatically generated|Code generated", re.I)
+
+files = subprocess.run(["git", "-C", str(ROOT), "ls-files"], capture_output=True, text=True, check=True).stdout.splitlines()
+out = {"read": [], "excluded": []}
+for f in files:
+    is_code = bool(CODE.search(f))
+    is_prompt = bool(PROMPT.search(f)) and not f.endswith("README.md")
+    if not (is_code or is_prompt):
+        continue
+    reason = next((name for name, rx in RULES if rx.search(f)), None)
+    p = ROOT / f
+    data = p.read_bytes()
+    if reason is None:
+        head = data[:600].decode("utf-8", "replace")
+        if GEN_HEADER.search(head) and "/script/" not in f:
+            reason = "gerado"
+    lines = data.count(b"\n") + (0 if data.endswith(b"\n") or not data else 1)
+    rec = {"path": f, "bytes": len(data), "lines": lines}
+    if reason:
+        rec["reason"] = reason
+        out["excluded"].append(rec)
+    else:
+        out["read"].append(rec)
+json.dump(out, open("/tmp/oc-work/oc-universe.json", "w"))
+tb = sum(r["bytes"] for r in out["read"])
+print(f"read={len(out['read'])} bytes={tb} lines={sum(r['lines'] for r in out['read'])}")
+from collections import Counter
+print("excluded", len(out["excluded"]), Counter(r["reason"] for r in out["excluded"]))
+```
+
+`oc-scan.py` (camada 1: SHA-256, linhas, última linha, acertos por categoria e manifesto):
+
+```python
+#!/usr/bin/env python3
+"""Mechanical full-text pass over every file of the reading universe: sha256, line count, last non-blank line,
+and hits per harness category. Output: /tmp/oc-work/oc-scan.json."""
+import hashlib, json, re
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path.home() / "source/opencode-ref"
+U = json.load(open("/tmp/oc-work/oc-universe.json"))
+CATS = {
+    "P": r"system ?prompt|systemPrompt|instruction|AGENTS\.md|attachment|mention|paste|resize|downscale|compress|truncat|summar",
+    "T": r"inputSchema|input_schema|toolChoice|tool_choice|tool call|toolCall|tool result|toolResult",
+    "L": r"maxSteps|max_steps|MAX_STEPS|retry|retries|backoff|compact|overflow|continu(e|ation)|abort|interrupt|steer",
+    "C": r"cache_control|cacheControl|prompt.?cache|cache.?key|cacheRead|cache_read|token(s)?\b|usage|cost|price",
+    "M": r"reasoning|effort|verbosity|temperature|thinking|max_?[tT]okens|maxOutputTokens|anthropic|openai",
+    "X": r"subagent|\bmcp\b|MCP|plugin|hook|skill|codemode|Code Mode",
+    "S": r"snapshot|undo|redo|revert|permission|sandbox|approve|approval|secret|redact",
+}
+RX = {k: re.compile(v) for k, v in CATS.items()}
+out = []
+for rec in U["read"]:
+    data = (ROOT / rec["path"]).read_bytes()
+    text = data.decode("utf-8", "replace")
+    lines = text.split("\n")
+    last = next((l.strip() for l in reversed(lines) if l.strip()), "")
+    hits = {k: sum(1 for l in lines if rx.search(l)) for k, rx in RX.items()}
+    out.append({"path": rec["path"], "lines": rec["lines"], "bytes": rec["bytes"], "sha256": hashlib.sha256(data).hexdigest(),
+                "last": last[:60], "hits": hits})
+json.dump(out, open("/tmp/oc-work/oc-scan.json", "w"))
+manifest = "".join(f"{r['path']}\t{r['lines']}\t{r['sha256']}\n" for r in sorted(out, key=lambda r: r["path"]))
+open("/tmp/oc-work/oc-manifest.tsv", "w").write(manifest)
+print("manifest sha256", hashlib.sha256(manifest.encode()).hexdigest())
+pkg = lambda p: "/".join(p.split("/")[:2]) if p.startswith(("packages/", "services/", "sdks/")) else p.split("/")[0]
+zero = Counter(pkg(r["path"]) for r in out if sum(r["hits"].values()) == 0)
+anyh = Counter(pkg(r["path"]) for r in out if sum(r["hits"].values()) > 0)
+print("files", len(out), "zero-hit", sum(zero.values()), "with-hit", sum(anyh.values()))
+for k in sorted(set(zero) | set(anyh), key=lambda k: -(zero[k] + anyh[k]))[:25]:
+    print(f"{k:32} zero={zero[k]:5} hit={anyh[k]:5}")
+```
+
+`oc-sweeps.py` (camadas 2 e 3: grafo de imports, endereços de provedor em clientes, comentários de custo e constantes do
+lado servidor):
+
+```python
+#!/usr/bin/env python3
+"""Layer 2 and layer 3 sweeps over the production universe (run from ~/source/opencode-ref):
+package import graph, provider endpoints in clients, cost/context comment lines and named numeric constants on the
+server side. Writes /tmp/oc-work/{comment-hits,const-hits}.txt and prints the counts."""
+import json, re
+from collections import defaultdict
+
+U = json.load(open("/tmp/oc-work/oc-universe.json"))["read"]
+pkg = lambda p: "/".join(p.split("/")[:2]) if p.startswith(("packages/", "services/", "sdks/")) else p.split("/")[0]
+SERVER = ("packages/core/src", "packages/ai/src", "packages/codemode/src", "packages/plugin/src", "packages/plugins",
+          "packages/plugin-browser", "packages/schema/src", "packages/util/src", "packages/server/src", "packages/protocol/src")
+CLIENTS = ["packages/app", "packages/desktop", "packages/gui-plugins", "packages/session-ui", "packages/ui", "packages/tui",
+           "packages/cli", "packages/client", "packages/cli-rs", "services/site", "packages/data", "packages/stories",
+           "packages/nav-menus", "packages/theme", "packages/latex", "packages/merman", "sdks/vscode"]
+IMPORT = re.compile(r"""from\s+["'](@opencode/[\w-]+(?:/[^"']*)?)["']""")
+PROVIDER = re.compile(r"api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis|openrouter\.ai/api|/v1/messages|/chat/completions|/v1/responses")
+COMMENT = re.compile(r"^\s*(//|\*|/\*\*?)")
+COST = re.compile(r"\b(tokens?|cache[ds]?|prompt|context window|the model|model sees|model gets|model-facing|sent to the model|truncat\w*|resiz\w*|compress\w*|downscal\w*|budget|prefix)\b", re.I)
+CONST = re.compile(r"^\s*(export\s+)?const\s+([A-Z][A-Z0-9_]{2,})\s*(:\s*[^=]+)?=\s*(.{0,120})")
+
+imports, endpoints, comments, consts = defaultdict(set), defaultdict(list), [], []
+for r in U:
+    p = r["path"]
+    text = open(p, errors="replace").read()
+    for m in IMPORT.finditer(text):
+        imports[pkg(p)].add(m.group(1))
+    if PROVIDER.search(text):
+        endpoints[pkg(p)].append(p)
+    if p.startswith(SERVER):
+        for i, line in enumerate(text.split("\n"), 1):
+            if COMMENT.match(line) and COST.search(line):
+                comments.append(f"{p}:{i}: {line.strip()[:200]}")
+            m = CONST.match(line)
+            if m and re.search(r"\d", m.group(4)):
+                consts.append(f"{p}:{i}: {m.group(2)} = {m.group(4).strip()[:100]}")
+open("/tmp/oc-work/comment-hits.txt", "w").write("\n".join(comments) + "\n")
+open("/tmp/oc-work/const-hits.txt", "w").write("\n".join(consts) + "\n")
+print("comment lines", len(comments), "in files", len({c.split(":")[0] for c in comments}))
+print("named numeric constants", len(consts))
+for c in CLIENTS:
+    core_ai = sorted(i for i in imports[c] if i.startswith(("@opencode/ai", "@opencode/core")))
+    print(f"{c}: imports core/ai={core_ai} provider-endpoint-files={endpoints.get(c, [])}")
+```
+
+`oc-partition.py` (camada 5: lanes de até 400 KB, na ordem dos caminhos) e o brief dos workers em
+`/tmp/oc-work/oc-read/BRIEF.md`:
+
+```python
+#!/usr/bin/env python3
+"""Split the reading universe into lanes of at most LIMIT bytes, in path order."""
+import json, sys
+from pathlib import Path
+
+LIMIT = int(sys.argv[1]) if len(sys.argv) > 1 else 400_000
+d = json.load(open("/tmp/oc-work/oc-universe.json"))
+files = sorted(d["read"], key=lambda r: r["path"])
+lanes, cur, size = [], [], 0
+for r in files:
+    if cur and size + r["bytes"] > LIMIT:
+        lanes.append(cur); cur, size = [], 0
+    cur.append(r); size += r["bytes"]
+if cur:
+    lanes.append(cur)
+out = Path("/tmp/oc-work/oc-read/lanes"); out.mkdir(parents=True, exist_ok=True)
+for i, lane in enumerate(lanes, 1):
+    p = out / f"lane-{i:03d}.txt"
+    p.write_text("".join(f"{r['path']}\t{r['lines']}\n" for r in lane))
+print(len(lanes), "lanes; sizes KB:", [sum(r["bytes"] for r in l) // 1000 for l in lanes][:10], "...")
+```
+
+Resultado (2026-11-30):
+
+```text
+read=5342 bytes=37547728 lines=973155
+excluded 3518 Counter({'teste': 2613, 'locale': 834, 'gerado': 58, 'vendor': 12, 'dados': 1})
+manifest sha256 e9ba3f58e42b9855bf72a51224b74657be78ca4f1d57c542d0daa71e42dfac64
+comment lines 769 in files 267
+named numeric constants 406
+packages/tui: imports core/ai=['@opencode/core/util/slug'] provider-endpoint-files=[]
+packages/app: imports core/ai=[] provider-endpoint-files=['packages/app/src/session/story-model.tsx']
+packages/cli-rs: imports core/ai=[] provider-endpoint-files=['packages/cli-rs/crates/cli/src/commands/debug.rs', 'packages/cli-rs/parity/sim/run.ts']
+services/site: imports core/ai=[] provider-endpoint-files=['services/site/src/routes/api/voice/answer.ts']
+(os outros 13 pacotes de cliente: imports core/ai=[] provider-endpoint-files=[])
+98 lanes; sizes KB: [381, 386, 399, 396, 397, 362, 379, 376, 399, 391] ...
+```
+
+Lanes piloto (`lane-005`, `lane-052`) em 2026-11-30 19:49 UTC: as duas falharam antes de ler qualquer arquivo
+("Devin rejected the client version ... usually means the daily or weekly quota is exceeded"); nenhum `out/` foi
+gravado.

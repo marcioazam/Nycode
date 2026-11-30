@@ -7,9 +7,10 @@ Classe: **B**. Prioridade: **P2**.
 **Coberto atrás de flag.** A auditoria ZCode (achado 23) implementou a continuação: com `NYCODE_OUTPUT_TOKEN_CONTINUE=1`
 (desligado por padrão) o loop empurra `OUTPUT_TOKEN_CONTINUE_PROMPT` (`packages/agent/src/agent-loop.ts:120-121`) após
 `length` sem tool calls, até 3 vezes seguidas (`:461-476`; `maxOutputTokenContinuations` em
-`packages/agent/src/types.ts:349-351`). Diferenças que restam frente ao OC: a instrução vai como mensagem `user` (OC:
-sintética), o teto é 3 (OC: 2 e depois falha), e tool calls truncadas continuam falhando sem a instrução de dividir o
-trabalho (`packages/agent/src/agent-loop.ts:427-435`). Resta o eval para ligar por padrão.
+`packages/agent/src/types.ts:349-351`). Diferenças que restam frente ao OC, observadas por execução (`verificacoes.md`, V4): os
+dois mandam a instrução como mensagem `user` (OC 32 tok, nycode 39 tok); o teto do nycode é 3 (OC: 2 e depois falha);
+tool calls truncadas continuam falhando sem a instrução de dividir o trabalho
+(`packages/agent/src/agent-loop.ts:427-435`). Sem o flag o nycode encerra o turno na parada por `max_tokens` (V4). Resta o eval para ligar por padrão.
 
 ## O que o OpenCode faz
 
