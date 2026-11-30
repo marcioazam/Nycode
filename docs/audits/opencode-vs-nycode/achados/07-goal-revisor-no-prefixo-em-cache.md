@@ -2,6 +2,13 @@
 
 Classe: **B**. Prioridade: **P1**.
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** O avaliador continua sendo o modelo pequeno com a transcrição re-renderizada
+(`packages/coding-agent/src/extensions/goal/index.ts:12-19`). O main ganhou orçamento de tokens (`/goal --budget-tokens`, auditoria Codex 18),
+`/guided-goal` (auditoria `ohmypi-vs-nycode` 16) e o escape da condição (`packages/coding-agent/src/extensions/_shared/goal/goal-evaluator.ts:82-89`,
+ZCode 15); nada sobre prefixo em cache nem `next_step`.
+
 ## O que o OpenCode faz
 
 - `packages/core/src/plugin/goal.ts:104-138`: `judge` chama `ctx.session.generate({ sessionID, prompt })`, isto é, o
@@ -9,16 +16,16 @@ Classe: **B**. Prioridade: **P1**.
 - `packages/core/src/plugin/goal/judge.txt` (298 tok medidos): veredito em uma linha JSON `done | continue (+
   next_step) | blocked | paused | wait`; "The assistant claiming the goal is met is not evidence"; objetivo em
   `<untrusted_objective>`.
-- `:126-138`: overflow do juiz → compacta uma vez e julga de novo; segunda vez pausa.
-- `:162-166`: `wait` só quando há shell em background que o objetivo precisa.
+- `plugin/goal.ts:126-138`: overflow do juiz → compacta uma vez e julga de novo; segunda vez pausa.
+- `plugin/goal.ts:162-166`: `wait` só quando há shell em background que o objetivo precisa.
 
 ## Como o nycode faz
 
 - `packages/coding-agent/src/extensions/goal/index.ts:11-18`: avaliador = modelo pequeno (Haiku ou
   `NYCODE_GOAL_MODEL`), thinking desligado, sem tools.
 - `extensions/goal/evaluator-model.ts:6-8,43-44`: transcrição limitada a 50% da janela do avaliador, 4 chars/token.
-- `extensions/_shared/goal/goal-evaluator.ts:238-250`: `renderTranscript` monta blocos do mais novo para o mais antigo
-  e corta os antigos; `:78-82`: `<transcript>…</transcript>` + condição no fim.
+- `extensions/_shared/goal/goal-evaluator.ts:243-255`: `renderTranscript` monta blocos do mais novo para o mais antigo
+  e corta os antigos; `:82-89`: `<transcript>…</transcript>` + condição no fim.
 - `rg -n cacheRetention extensions/goal` vazio.
 
 ## Diferença
@@ -38,7 +45,7 @@ Sessão com 150k de contexto, uma checagem:
 | nycode, Haiku, sessão > 400k chars (orçamento cheio, ~100k tok) | 100k x 1 = US$ 0,10 |
 
 Ou seja: em sessões curtas o nycode é mais barato; em sessões longas o OC é mais barato e o juiz vê tool results
-reais em vez de blocos truncados a `BLOCK_MAX_CHARS` (6000 chars, `goal-evaluator.ts:170`). Não é uma vitória automática: decidir por eval.
+reais em vez de blocos truncados a `BLOCK_MAX_CHARS` (6000 chars, `goal-evaluator.ts:175`). Não é uma vitória automática: decidir por eval.
 
 ## Custo
 

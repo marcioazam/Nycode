@@ -2,6 +2,11 @@
 
 Classe: **B**. Prioridade: **P1**.
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** O teto de estagnação segue 8 (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`, `packages/coding-agent/src/extensions/goal/index.ts:23-25`);
+não há lembrete do objetivo após a compactação.
+
 ## O que o OpenCode faz
 
 - `packages/core/src/plugin/goal.ts:221-238`: no hook `context`, se nenhuma mensagem do usuário contém o bloco do
@@ -14,9 +19,9 @@ event.messages.splice(Math.min(1, event.messages.length), 0, Message.user(render
 ```
 
 - `goal/reminder.txt`: 60 tok medidos (sem o objetivo).
-- `:17,188-191`: `MAX_STALLS = 3`; uma rodada conta como estagnada se o motivo do juiz repete o anterior **ou** o modelo
-  não chamou nenhuma tool desde a última continuação (`usedTools`, `:89-102`).
-- `:16`: `MAX_ROUNDS = 50`; `:159`: pausa ao atingir.
+- `plugin/goal.ts:17,188-191`: `MAX_STALLS = 3`; uma rodada conta como estagnada se o motivo do juiz repete o anterior **ou** o modelo
+  não chamou nenhuma tool desde a última continuação (`usedTools`, `plugin/goal.ts:89-102`).
+- `plugin/goal.ts:16`: `MAX_ROUNDS = 50`; `plugin/goal.ts:159`: pausa ao atingir.
 - Alerta do próprio OC: `CHANGELOG.md:32` (#63669), lembrete do Plan mode reinserido a cada compactação mantinha a
   sessão em loop. O lembrete do goal não persiste e só entra quando o objetivo sumiu.
 

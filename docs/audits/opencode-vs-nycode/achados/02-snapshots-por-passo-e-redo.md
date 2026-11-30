@@ -2,6 +2,11 @@
 
 Classe: **A**. Prioridade: **P1**.
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** `extensions/git-checkpoint/` só ganhou git endurecido (`buildSafeGitArgs`, `cleanGitEnv`, em
+`a58854f91` e `54b85cb0e`); não há `/redo` (`rg -n redo packages/coding-agent/src/extensions/git-checkpoint` vazio) nem captura por passo.
+
 ## O que o OpenCode faz
 
 - `packages/core/src/snapshot.ts:54-64`: repositório git sombra por projeto em `global.data/snapshot/<project>/<hash>`,
@@ -43,7 +48,7 @@ não entram no contexto.
 ## Custo
 
 - Tokens: 0.
-- Latência: `git add`/`write-tree` por passo; no OC é feito em fibra paralela (`step.ts:80`, `forkScoped`).
+- Latência: `git add`/`write-tree` por passo; no OC é feito em fibra paralela (`packages/core/src/session/runner/step.ts:80`, `forkScoped`).
   Medir em repo grande antes de ligar por padrão.
 - Manutenção: média (extensão já existe; ~150-250 linhas).
 

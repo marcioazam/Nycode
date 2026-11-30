@@ -2,6 +2,11 @@
 
 Classe: **B**. Prioridade: **P2** (custo pequeno, só em sessões forkadas).
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** `NYCODE_EXP_SUBAGENT_FORK` (contexto do pai para o subagente) é outra coisa: não avisa sobre runs em
+background no fork da sessão.
+
 ## O que o OpenCode faz
 
 `packages/core/src/plugin/fork-notice.ts:7-15` define `<fork-notice>` (226 tok medidos) e `:18` o injeta como
@@ -20,9 +25,9 @@ keeps going on its own and may be active right now, as may other forks of it.
 
 `packages/coding-agent/src/core/slash-commands.ts:34-35` (`fork`, `clone`) copiam o ramo sem aviso ao modelo:
 `rg -n -i 'fork.?notice|this conversation is a fork|forked from' packages/coding-agent/src` vazio. O aviso existe só
-para o usuário: `extensions/subagent/index.ts:443-449` notifica na UI "N background runs still active; /tasks to
+para o usuário: `extensions/subagent/index.ts:478-484` notifica na UI "N background runs still active; /tasks to
 inspect" quando `event.reason === "fork"`. E a semântica é oposta à do OC: no mesmo processo, os filhos em background
-continuam sob a **nova** sessão (comentário em `extensions/subagent/index.ts:429-433`), então as conclusões chegam ao
+continuam sob a **nova** sessão (comentário em `extensions/subagent/index.ts:464-468`), então as conclusões chegam ao
 fork, não à original.
 
 ## Diferença

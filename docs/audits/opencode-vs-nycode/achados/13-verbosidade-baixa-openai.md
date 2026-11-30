@@ -2,6 +2,10 @@
 
 Classe: **B**. Prioridade: **P1** (uma linha; muda a saída do modelo).
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** `text.verbosity` continua só em `packages/ai/src/api/openai-codex-responses.ts:748`.
+
 ## O que o OpenCode faz
 
 `packages/core/src/plugin/verbosity.ts:10-36`: para OpenAI direto, Azure e gateways (Cloudflare, Vercel) com ids
@@ -11,7 +15,7 @@ conhecidos.
 
 ## Como o nycode faz
 
-`packages/ai/src/api/openai-codex-responses.ts:605`: `text: { verbosity: options?.textVerbosity || "low" }` só no
+`packages/ai/src/api/openai-codex-responses.ts:748`: `text: { verbosity: options?.textVerbosity || "low" }` só no
 provider Codex (assinatura ChatGPT). `rg -n verbosity packages/ai/src/api/openai-responses.ts packages/ai/src/api/openai-responses-shared.ts
 packages/ai/src/api/azure-openai-responses.ts` vazio.
 

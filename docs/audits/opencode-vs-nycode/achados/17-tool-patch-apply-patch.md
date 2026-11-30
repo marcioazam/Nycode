@@ -2,6 +2,12 @@
 
 Classe: **B**. Prioridade: **P3**.
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** A auditoria Codex rejeitou o mesmo item até haver orçamento de bench (R-25,
+`docs/audits/codex-vs-nycode/rejeitados.md:69`). O main ganhou outro formato de edição atrás de flag
+(`NYCODE_EDIT_MODE=hashline`, `packages/coding-agent/src/extensions/hashline-edit/index.ts`). Conclusão mantida: B, só com bench.
+
 ## O que o OpenCode faz
 
 `packages/core/src/tool/plugin/patch.ts:24-30` (`patchText`: "The full patch text describing add, update, and delete
@@ -10,8 +16,8 @@ operations"), descrição em `DESCRIPTION` (`:18,77`, arquivo `packages/core/src
 
 ## Como o nycode faz
 
-`packages/coding-agent/src/core/tools/edit.ts:32` com `edits[]` múltiplos num arquivo por chamada (schema medido 239 tok);
-criação por `write` (`packages/coding-agent/src/core/tools/write.ts:11-12`, 85 tok). Sem formato de patch multi-arquivo (`rg -n apply_patch packages/coding-agent/src/core/tools`
+`packages/coding-agent/src/core/tools/edit.ts:34` com `edits[]` múltiplos num arquivo por chamada (schema medido 239 tok);
+criação por `write` (`packages/coding-agent/src/core/tools/write.ts:12-13`, 85 tok). Sem formato de patch multi-arquivo (`rg -n apply_patch packages/coding-agent/src/core/tools`
 vazio).
 
 ## Diferença
@@ -24,7 +30,7 @@ Possível acerto maior e menos chamadas em GPT para mudanças multi-arquivo.
 
 ## Custo
 
-+1 tool no schema: a descrição do OC (`packages/core/src/tool/patch.txt`, importada em `patch.ts:18`) mede 262 tok, mais
++1 tool no schema: a descrição do OC (`packages/core/src/tool/patch.txt`, importada em `packages/core/src/tool/plugin/patch.ts:18`) mede 262 tok, mais
 o parâmetro `patchText`, ou troca de `edit` por `patch` por família. Manutenção: parser de patch.
 
 ## Riscos

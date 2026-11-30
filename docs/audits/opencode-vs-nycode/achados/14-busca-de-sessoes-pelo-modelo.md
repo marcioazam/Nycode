@@ -2,6 +2,13 @@
 
 Classe: **B**. Prioridade: **P3** (nova tool = schema fixo; ganho só em tarefas de retomada).
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Coberto atrás de flag.** A auditoria DeepSeek-harness (achado 15) implementou `session_search` como tool diferida
+sobre um índice SQLite FTS5 preguiçoso (`packages/coding-agent/src/core/session-search.ts`), registrada em
+`packages/coding-agent/src/extensions/context-usage/index.ts:119-150` e ligada por `experimental.sessionSearch` / `NYCODE_EXP_SESSION_SEARCH`
+(desligado por padrão, `packages/coding-agent/src/core/settings-nycode-schema.ts:123-126`). Resta só o eval para ligar por padrão.
+
 ## O que o OpenCode faz
 
 - `packages/core/src/tool/plugin/session-search.ts:15-30`: tool com `query`, `scope` (`project`/`all`), `sessionID`,
@@ -23,7 +30,7 @@ Retomada de trabalho sem colar histórico manualmente.
 
 ## Custo
 
-Schema novo em toda requisição (~150-250 tok estimados pelo tamanho das descrições de `session-search.ts:15-30`);
+Schema novo em toda requisição (~150-250 tok estimados pelo tamanho das descrições de `packages/core/src/tool/plugin/session-search.ts:15-30`);
 índice de texto sobre JSONL (manutenção média). Pode ser carregada sob demanda via `tool_search`
 (`packages/coding-agent/src/extensions/tool-search/index.ts:14`, registrada com `defaultActive: false`), o que zera o custo fixo.
 
@@ -40,14 +47,17 @@ MIT; reimplementação.
 Extensão `session-search` registrada como tool diferida (carregada por `tool_search`), índice incremental simples
 (ripgrep sobre os JSONL do projeto basta para v1).
 
+No main `025eaf3be` isto já existe, com índice FTS5 em vez de ripgrep (`experimental.sessionSearch`, seção "Estado
+no main"). Resta o eval abaixo para decidir o padrão.
+
 ## Testes
 
 Busca acha mensagem de outra sessão do mesmo projeto; não acha de outro projeto com escopo padrão.
 
 ## Plano de eval
 
-Tarefas de retomada ("continue o que fizemos em X"): acerto e tokens, baseline (sem tool) vs candidato (tool
-diferida).
+Tarefas de retomada ("continue o que fizemos em X"): acerto e tokens, baseline (sem tool) vs candidato
+(`NYCODE_EXP_SESSION_SEARCH=1`).
 
 ## Aceite
 
@@ -55,4 +65,4 @@ Acerto maior em retomada; custo fixo zero (tool diferida).
 
 ## Rollback
 
-Não registrar a extensão.
+`experimental.sessionSearch` desligado (padrão atual).

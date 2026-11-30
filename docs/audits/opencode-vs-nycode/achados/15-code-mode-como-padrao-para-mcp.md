@@ -2,6 +2,12 @@
 
 Classe: **B**. Prioridade: **P2** (decisão do dono já registrada: híbrido com A/B antes de virar padrão).
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto** (decisão do dono, A/B pendente). O codemode segue inativo por padrão (`packages/coding-agent/src/extensions/codemode/index.ts:44`);
+o main só acrescentou a checagem estática prévia de scripts (`packages/coding-agent/src/extensions/codemode/precheck.ts:11`,
+`NYCODE_CODEMODE_PRECHECK`, ZCode 14).
+
 ## O que o OpenCode faz
 
 - MCP entra em Code Mode por padrão (`CHANGELOG.md` v2.0, changelog web v2.2.7); servidores que já são Code Mode
@@ -11,6 +17,12 @@ Classe: **B**. Prioridade: **P2** (decisão do dono já registrada: híbrido com
   inteiro (#62176, `CHANGELOG.md:599`).
 - `packages/core/src/codemode/catalog.ts:146`: resumo por tool com limite (500 chars desde #64341, `CHANGELOG.md:356`).
 - Negar `execute` expõe as tools diretamente (`packages/core/src/tool.ts:427-437`).
+- Medido por execução (`verificacoes.md`, V2, canal `latest`, sem MCP): mesmo sem nenhum servidor MCP, toda requisição
+  leva a tool `execute` (284 tok) e um bloco de sistema de 2648 tok com o catálogo Code Mode das tools próprias do OC
+  (`automation` 5, `generate_image` 1, `generate_video` 1, `opencode` 9), as skills embutidas e o ambiente. Em build
+  local (canal `local`/`dev`) o flag `full_codemode` (`packages/core/src/flag/resolve.ts:21-22`, #64761) também põe
+  read/edit/write/shell no catálogo e a requisição cai de 6203 para 4242 tok. Ou seja: no padrão de release o Code Mode
+  do OC soma custo fixo; a economia só aparece com catálogos MCP grandes, que é o caso que este achado propõe medir.
 
 ## Como o nycode faz
 
@@ -23,7 +35,7 @@ Classe: **B**. Prioridade: **P2** (decisão do dono já registrada: híbrido com
 ## Diferença
 
 O nycode já tem os dois mecanismos; falta o diff de catálogo e o A/B. O diff de catálogo é o único item novo: hoje uma
-mudança de tools MCP no meio da sessão no nycode passa por `declareToolChanges` (`packages/agent/src/agent-loop.ts:342`)
+mudança de tools MCP no meio da sessão no nycode passa por `declareToolChanges` (`packages/agent/src/agent-loop.ts:515`)
 com as definições completas das tools adicionadas.
 
 ## Benefício

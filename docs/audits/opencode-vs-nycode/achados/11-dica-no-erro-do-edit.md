@@ -2,6 +2,10 @@
 
 Classe: **B**. Prioridade: **P1** (barata; muda só a saída de erro).
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** Mesmas mensagens sem dica (`packages/coding-agent/src/core/tools/edit-diff.ts:299,303`).
+
 ## O que o OpenCode faz
 
 `packages/core/src/tool/plugin/edit.ts:188-215` (`missHint`):
@@ -22,7 +26,7 @@ if (replacement.trim().length >= 20 && normalizeForMatch(view).includes(normaliz
 
 `packages/coding-agent/src/core/tools/edit-diff.ts:299,303`: "Could not find the exact text in ${path}. The old text
 must match exactly including all whitespace and newlines." Sem dica. Os níveis de casamento difuso são equivalentes
-(`edit-diff.ts:71-81` vs OC `edit.ts:164-188`; ver matriz linha 15).
+(`packages/coding-agent/src/core/tools/edit-diff.ts:71-81` vs OC `packages/core/src/tool/plugin/edit.ts:164-188`; ver matriz linha 15).
 
 ## Diferença
 

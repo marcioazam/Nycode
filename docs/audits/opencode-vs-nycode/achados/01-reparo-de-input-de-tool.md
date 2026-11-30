@@ -2,6 +2,14 @@
 
 Classe: **A**. Prioridade: **P1** (custo zero, reduz chamadas falhas).
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Parcial.** Desde `cc4d343c2` (auditoria `ohmypi-vs-nycode`) a tool desconhecida devolve até 3 sugestões "Did you mean"
+(`packages/agent/src/tool-not-found.ts:6-10`, chamado em `packages/agent/src/agent-loop.ts:1149-1161`); continua sendo
+erro + nova chamada, sem alias automático. O passe "string JSON → objeto/array" segue ausente
+(`rg -n 'JSON.parse' packages/schema/src/coerce.ts` vazio). Os itens 1 e 2 da proposta seguem válidos; o item 2 pode
+reaproveitar `suggestToolNames` para escolher o alias.
+
 ## O que o OpenCode faz
 
 `packages/core/src/plugin/tool-input-repair.ts:11-29` (v2.4.2, `fc31a485`):
@@ -26,7 +34,7 @@ alias (linhas 33-39), para a resposta dizer como chamar da próxima vez.
   (`rg -n 'JSON.parse' packages/schema/src/coerce.ts` vazio).
 - `packages/ai/src/utils/validation.ts:54-69`: valida após coagir; falha devolve `Validation failed ... Received
   arguments: <json>` ao modelo.
-- Tool desconhecida: `packages/agent/src/agent-loop.ts:729` devolve `Tool ${name} not found`, sem alias.
+- Tool desconhecida: `packages/agent/src/agent-loop.ts:1149-1161` devolve `formatToolNotFoundMessage` (`packages/agent/src/tool-not-found.ts:6-10`): `Tool ${name} not found`, com até 3 sugestões "Did you mean" desde o main `cc4d343c2` (auditoria `ohmypi-vs-nycode`); sem alias automático.
 
 ## Diferença
 
@@ -59,7 +67,7 @@ arquivo ou em `THIRD_PARTY`.
 
 1. `packages/schema/src/coerce.ts`: passe 0 "string JSON → objeto/array" quando o nó do schema é `object`/`array` e o
    valor é string que faz parse; passe "remover chaves fora de `properties`" só em `additionalProperties: false`.
-2. `packages/agent/src/agent-loop.ts:729` (lookup da tool): tabela de aliases usada só quando o nome não existe.
+2. `packages/agent/src/agent-loop.ts:1149-1161` (lookup da tool): tabela de aliases usada só quando o nome não existe.
 3. Changelog de `packages/schema` e `packages/agent`.
 
 ## Testes

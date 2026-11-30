@@ -2,6 +2,10 @@
 
 Classe: **A**. Prioridade: **P2**.
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** `packages/mcp/src/client.ts` não tem `listPrompts` nem `prompts/get`.
+
 ## O que o OpenCode faz
 
 `packages/core/src/plugin/command.ts:55-83` registra cada prompt MCP (`prompts/list`) como comando
@@ -11,9 +15,9 @@ Classe: **A**. Prioridade: **P2**.
 
 ## Como o nycode faz
 
-Não faz: `rg -n 'prompts/(list|get)' packages -g '!**/test/**'` vazio. `packages/mcp/src/client.ts:302` implementa
+Não faz: `rg -n 'prompts/(list|get)' packages -g '!**/test/**'` vazio. `packages/mcp/src/client.ts:347` implementa
 `resources/list`, mas não `prompts/*`. A extensão MCP registra só o comando `/mcp`
-(`packages/coding-agent/src/extensions/mcp/index.ts:1261`).
+(`packages/coding-agent/src/extensions/mcp/index.ts:1301`).
 
 ## Diferença
 

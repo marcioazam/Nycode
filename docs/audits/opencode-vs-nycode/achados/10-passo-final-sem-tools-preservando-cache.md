@@ -2,6 +2,11 @@
 
 Classe: **B**. Prioridade: **P2**.
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** A nota "partial" ficou mais rica (últimas ações e caminho do transcript,
+`packages/coding-agent/src/extensions/subagent/core/run.ts:201-215`), mas o filho continua encerrado no limite, sem passo de resumo.
+
 ## O que o OpenCode faz
 
 `packages/core/src/session/runner/llm.ts:265-285`:
@@ -14,14 +19,14 @@ messages: stepLimitReached ? [...transcript.messages, Message.assistant(MAX_STEP
 toolChoice: stepLimitReached ? "none" : undefined,
 ```
 
-`session/runner/max-steps.ts:1-17`: instrução exigindo resumo do que foi feito, pendências e próximos passos, sem tools.
+`session/runner/max-steps.ts:1-16`: instrução exigindo resumo do que foi feito, pendências e próximos passos, sem tools.
 `session/runner/step.ts:120`: qualquer tool nesse passo falha com "Tools are disabled after the maximum agent steps".
 
 ## Como o nycode faz
 
-`packages/coding-agent/src/extensions/subagent/core/run.ts:459-462`: o filho é encerrado no limite de `maxTurns`;
-`registry/registry-text.ts:47-52` anexa "[Output is partial ... Resume it with {resume: ...}]" e um `partialSummary`
-montado pelo harness (`render/render.ts:202`, "last actions"). A sessão principal não tem limite de passos.
+`packages/coding-agent/src/extensions/subagent/core/run.ts:512-515`: o filho é encerrado no limite de `maxTurns`;
+`registry/registry-text.ts:56-61` anexa "[Output is partial ... Resume it with {resume: ...}]" e um `partialSummary`
+montado pelo harness (`render/render.ts:203`, "last actions"). A sessão principal não tem limite de passos.
 
 ## Diferença
 
@@ -39,7 +44,7 @@ prefixo em cache. Manutenção baixa.
 
 ## Riscos
 
-Modelo que ignora `toolChoice: "none"` em alguns provedores; o OC bloqueia na execução também (`step.ts:120`).
+Modelo que ignora `toolChoice: "none"` em alguns provedores; o OC bloqueia na execução também (`packages/core/src/session/runner/step.ts:119-120`).
 
 ## Licença
 

@@ -2,6 +2,11 @@
 
 Classe: **A**. Prioridade: **P3** (custo de manutenção alto, ganho só para quem configura).
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** Mesma estrutura de `packages/coding-agent/src/core/permissions/` (ver achado 04); o guard só passou a julgar `PowerShell` como
+`Bash` (`packages/coding-agent/src/core/permissions/guard/decide.ts:55-80`). Nenhuma regra declarativa.
+
 ## O que o OpenCode faz
 
 - `packages/core/src/permission/policy.ts:27-37`: política composta de três semânticas: `override` (camadas
@@ -14,10 +19,10 @@ Classe: **A**. Prioridade: **P3** (custo de manutenção alto, ganho só para qu
 
 ## Como o nycode faz
 
-- `packages/coding-agent/src/core/permissions/guard/decide.ts:53-78`: regras codificadas (shell, edição, leitura); um
+- `packages/coding-agent/src/core/permissions/guard/decide.ts:55-80`: regras codificadas (shell, edição, leitura); um
   `deny` vence, depois `ask`, depois o modo.
 - `guard/modes/decide.ts:45-60`: modos default/acceptEdits/plan/bypass.
-- Hooks no formato Claude (`extensions/hooks/decisions.ts:340`: deny > defer > ask > allow).
+- Hooks no formato Claude (`extensions/hooks/decisions.ts:390`: deny > defer > ask > allow).
 - Subagentes: `tools`/`disallowedTools` no frontmatter (`extensions/subagent/registry/agents.ts:274-289`).
 
 ## Diferença

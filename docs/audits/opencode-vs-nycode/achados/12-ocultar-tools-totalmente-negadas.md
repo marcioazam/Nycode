@@ -2,6 +2,10 @@
 
 Classe: **B**. Prioridade: **P2**.
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** Depende do achado 05, também aberto.
+
 ## O que o OpenCode faz
 
 - `packages/core/src/permission/policy.ts:137-170`: `reachableEffects` calcula os efeitos possíveis de uma ação sobre
@@ -14,8 +18,8 @@ Classe: **B**. Prioridade: **P2**.
 
 ## Como o nycode faz
 
-O guard nega na execução (`core/permissions/guard/decide.ts:60`); a tool continua no schema. Só subagentes removem
-tools antes (`extensions/subagent/core/child.ts:209-210`, `--exclude-tools`). No plan mode, `extensions/plan-mode/`
+O guard nega na execução (`core/permissions/guard/decide.ts:62`); a tool continua no schema. Só subagentes removem
+tools antes (`extensions/subagent/core/child.ts:210-211`, `--exclude-tools`). No plan mode, `extensions/plan-mode/`
 troca o conjunto de tools ativo por conta própria.
 
 ## Diferença
@@ -32,7 +36,7 @@ Schema medido das tools default do nycode: read 153, bash 145, edit 239, write 8
 
 Manutenção baixa se houver regras declarativas (achado 05); sem elas, o ganho fica restrito a configs explícitas
 (`--exclude-tools` já cobre). Mudar o conjunto de tools no meio da sessão quebra o cache se não usar
-`tool_addition`/`tool_removal` (o nycode já tem: `ai/src/api/anthropic-messages.ts:1527-1532`).
+`tool_addition`/`tool_removal` (o nycode já tem: `ai/src/api/anthropic-messages.ts:1524-1529`).
 
 ## Riscos
 

@@ -2,7 +2,8 @@
 
 Data: 2026-11-27. Fonte primária de tudo que vira achado: o código e as docs do clone
 `~/source/opencode-ref` (tag `v2.4.2`, SHA `fc31a485317970bcf6be7b431a9830aaef875731`, commit "release: v2.4.2",
-2026-11-25 23:52 UTC) e o nycode em `00fed2ae615016b328ebfb48bfaa49814bf1dbc4`. As páginas web só serviram para
+2026-11-25 23:52 UTC) e o nycode em `00fed2ae615016b328ebfb48bfaa49814bf1dbc4` (refs revalidadas em
+`025eaf3bea0c68732b9eb44df53da46bf8455109` em 2026-11-30, `verificacoes.md`, V3). As páginas web só serviram para
 orientar a leitura; cada afirmação usada foi conferida no clone.
 
 ## Obtenção do código
@@ -48,10 +49,10 @@ aberto como projeto em nycode nem em OpenCode; foi lido como dado a partir do wo
 | <https://github.com/anomalyco/opencode/blob/dev/CHANGELOG.md> | notas 2.x (#65788, #62176, #64341) | verificado | `CHANGELOG.md:107,356,599` |
 | <https://opencode.ai/docs/migrate-v1/> | V2 aceita `lsp` mas não roda servidores | verificado | `services/site/src/docs/content/migrate-v1.mdx:455` |
 | <https://anoma.ly/notes/opencode-2-0/> | 2.0: Code Mode, subagentes e shell em background | verificado (texto via Exa) | `packages/core/src/tool/plugin/subagent.ts:51-57`, `shell.ts:71-74` |
-| <https://opencode.ai/docs/compaction/> | `keep.tokens` 15000, background | verificado | `compaction.mdx:13,35,87-88,129` |
-| <https://opencode.ai/docs/permissions/> | last-match, padrão ask | verificado | `permissions.mdx:25`, `agents.mdx:267` |
-| <https://opencode.ai/docs/snapshots/> | `/undo`, `/redo` | verificado | `snapshots.mdx:11-33` |
-| <https://opencode.ai/docs/mcp-servers/> | OAuth padrão em remotos | verificado | `mcp-servers.mdx:3,23,159` |
+| <https://opencode.ai/docs/compaction/> | `keep.tokens` 15000, background | verificado | `services/site/src/docs/content/compaction.mdx:13,35,87-88,129` |
+| <https://opencode.ai/docs/permissions/> | last-match, padrão ask | verificado | `services/site/src/docs/content/permissions.mdx:25`, `services/site/src/docs/content/agents.mdx:267` |
+| <https://opencode.ai/docs/snapshots/> | `/undo`, `/redo` | verificado | `services/site/src/docs/content/snapshots.mdx:11-33` |
+| <https://opencode.ai/docs/mcp-servers/> | OAuth padrão em remotos | verificado | `services/site/src/docs/content/mcp-servers.mdx:3,23,159` |
 | <https://opencode.ai/changelog/v2.4.2> | Esc devolve mensagem; Always allow por site | verificado | `CHANGELOG.md:11,15` |
 | <https://leanopstech.com/blog/opencode-v2-lsp/> | opinião: LSP substituído por comando de checagem | secundária, não usada como evidência | o motivo real está nos TODOs do código (`rejeitados.md` R14) |
 | <https://www.turboai.dev/blog/opencode-2-versions>, <https://qcode.cc/en/opencode-2-1-breaking-changes>, <https://terminalblog.com/...>, reddit r/opencode | resumos de terceiros | não usadas | — |
@@ -68,6 +69,10 @@ exata. Textos medidos:
   JSON `{name, description, input_schema}`. Não foi possível executar o OpenCode, então é reconstrução textual.
 - nycode: `buildSystemPrompt` e `createAllToolDefinitions` executados pelo próprio código do nycode (checkout principal,
   arquivos idênticos ao HEAD `00fed2ae`, conferido com `git diff --quiet HEAD -- <arquivos>`).
+- Execução (2026-11-30, substitui a reconstrução como fonte dos totais): a primeira requisição real de cada harness,
+  capturada num endpoint Anthropic falso; OC em contêiner sem rede, canal `latest`; nycode `025eaf3be`. Procedimento,
+  scripts e saída em `verificacoes.md`, V2. Confirma 413 (prompt base) e 1013 (read + edit + write + shell) da
+  reconstrução e corrige o total: OC 6203, nycode 3115.
 
 ## Lacunas
 

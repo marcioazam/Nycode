@@ -2,6 +2,10 @@
 
 Classe: **B**. Prioridade: **P3** (engorda o prompt; só com eval por família).
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.**
+
 ## O que o OpenCode faz
 
 - `packages/core/src/plugin/optimize.ts:9-45`: troca o prompt base por família (`gpt.txt`, `gpt-6.2.txt`,
@@ -12,7 +16,7 @@ Classe: **B**. Prioridade: **P3** (engorda o prompt; só com eval por família).
 
 ## Como o nycode faz
 
-Um prompt (`packages/coding-agent/src/core/system-prompt.ts:159-180`), 447 tok medidos com as 4 tools default, mais o
+Um prompt (`packages/coding-agent/src/core/system-prompt.ts:188-209`), 447 tok medidos com as 4 tools default, mais o
 contrato K7 (250 tok) quando ligado.
 
 ## Diferença
@@ -42,7 +46,7 @@ copiar.
 ## Proposta
 
 Não implementar sem eval. Se testar: um único prompt alternativo para GPT via `customPrompt` por modelo
-(`system-prompt.ts:159-161`), sem tocar no padrão.
+(`packages/coding-agent/src/core/system-prompt.ts:188-190`), sem tocar no padrão.
 
 ## Testes
 

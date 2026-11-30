@@ -1,7 +1,7 @@
 # Inventario OpenCode -> nycode
 
 Cada arquivo de codigo do OpenCode v2.4.2 (`fc31a485317970bcf6be7b431a9830aaef875731`) tem uma linha nos arquivos
-`inventario/<grupo>.md`, com o dono no nycode (`00fed2ae615016b328ebfb48bfaa49814bf1dbc4`) ou `sem equivalente`.
+`inventario/<grupo>.md`, com o dono no nycode (`025eaf3bea0c68732b9eb44df53da46bf8455109`; gerado em `00fed2ae`, os 110 donos citados existem no novo SHA) ou `sem equivalente`.
 
 ## Metodo
 

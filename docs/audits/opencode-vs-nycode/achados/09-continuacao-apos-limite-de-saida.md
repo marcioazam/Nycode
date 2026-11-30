@@ -2,6 +2,15 @@
 
 Classe: **B**. Prioridade: **P2**.
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Coberto atrás de flag.** A auditoria ZCode (achado 23) implementou a continuação: com `NYCODE_OUTPUT_TOKEN_CONTINUE=1`
+(desligado por padrão) o loop empurra `OUTPUT_TOKEN_CONTINUE_PROMPT` (`packages/agent/src/agent-loop.ts:120-121`) após
+`length` sem tool calls, até 3 vezes seguidas (`:461-476`; `maxOutputTokenContinuations` em
+`packages/agent/src/types.ts:349-351`). Diferenças que restam frente ao OC: a instrução vai como mensagem `user` (OC:
+sintética), o teto é 3 (OC: 2 e depois falha), e tool calls truncadas continuam falhando sem a instrução de dividir o
+trabalho (`packages/agent/src/agent-loop.ts:427-435`). Resta o eval para ligar por padrão.
+
 ## O que o OpenCode faz
 
 `packages/core/src/session/runner/llm.ts`:
@@ -14,9 +23,9 @@ Classe: **B**. Prioridade: **P2**.
 
 ## Como o nycode faz
 
-`packages/agent/src/agent-loop.ts:270-279`: com `stopReason === "length"` as tool calls da mensagem falham
+`packages/agent/src/agent-loop.ts:427-435`: com `stopReason === "length"` as tool calls da mensagem falham
 (`failToolCallsFromTruncatedMessage`) e o loop continua só porque há resultados de tool. Uma resposta só de texto
-cortada encerra o turno. `packages/coding-agent/src/core/agent-session.ts:1285` só reseta a recuperação de overflow.
+cortada encerra o turno. `packages/coding-agent/src/core/agent-session.ts:1484` só reseta a recuperação de overflow.
 
 ## Diferença
 
@@ -45,6 +54,9 @@ MIT; texto da mensagem curto, reescrever.
 `agent-loop.ts`: após `length` sem tool calls, se as duas últimas assistant não foram `length`, empurrar mensagem
 sintética (tipo `custom`, não `user`) e continuar; com tool calls, anexar a mesma instrução ao resultado de erro.
 
+No main `025eaf3be` o núcleo já existe (`NYCODE_OUTPUT_TOKEN_CONTINUE=1`, seção "Estado no main"). Restam, como
+ajustes opcionais medidos no mesmo eval: instrução nas tool calls truncadas e teto 2 em vez de 3.
+
 ## Testes
 
 `packages/agent/test`: faux com `stopReason: "length"` → uma continuação; três seguidos → erro; tool calls truncadas
@@ -52,7 +64,8 @@ recebem a instrução.
 
 ## Plano de eval
 
-Tarefas de geração longa (arquivos grandes, relatórios) com `maxTokens` baixo forçado. Baseline vs candidato: tarefas
+Tarefas de geração longa (arquivos grandes, relatórios) com `maxTokens` baixo forçado. Baseline (sem flag) vs
+candidato (`NYCODE_OUTPUT_TOKEN_CONTINUE=1`): tarefas
 concluídas sem intervenção, tokens de saída repetidos (diff entre respostas consecutivas).
 
 ## Aceite
@@ -61,4 +74,4 @@ Concluídas sem intervenção sobem; repetição não cresce.
 
 ## Rollback
 
-Flag `agent.continueOnLength` desligada.
+`NYCODE_OUTPUT_TOKEN_CONTINUE` desligado (padrão atual).

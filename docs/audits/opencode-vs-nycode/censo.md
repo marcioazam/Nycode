@@ -42,19 +42,19 @@ Lidos por inteiro nesta etapa (OC) e conferidos no nycode (CA = `packages/coding
 
 | OC (arquivo:linha) | O que faz | nycode (arquivo:linha) | Veredito |
 |---|---|---|---|
-| `core/src/plugin/command.ts:55-83` | prompts MCP viram `/servidor:prompt` | ausente; `packages/mcp/src/client.ts:302` só resources | **A, achado 19** |
+| `core/src/plugin/command.ts:55-83` | prompts MCP viram `/servidor:prompt` | ausente; `packages/mcp/src/client.ts:347` só resources | **A, achado 19** |
 | `core/src/plugin/identity.ts:11-29` | "# Your Model" no sistema, 35 tok | ausente em `CA/core/system-prompt.ts` | **B, achado 20** |
 | `core/src/plugin/command.ts:30,43` | `/init`, `/review` | `CA/extensions/init/index.ts:83`; `packages/coding-agent/resources/commands/code-review.md` | C, R27 |
-| `tui/src/feature-plugins/prompt/btw.tsx:53-70` | `/btw` sem gravar | `CA/extensions/ui/btw.ts:62` | C, R27 |
-| `core/src/plugin/plan.ts:5-40` | agente Plan, nota ao sair, erro reescrito | `CA/extensions/plan-mode/index.ts:275-277` (`PLAN_ENDED_NOTE`); tools removidas em vez de negadas | C, R27 |
-| `core/src/tool/plugin/session-interrupt.ts:30-37` | interrupção em cascata (filhos e jobs) | `CA/extensions/subagent/fleet/source.ts:59-76` (SIGTERM no grupo); `CA/modes/print-mode.ts:55-68` (`killTrackedDetachedChildren` no filho) | C, R27 |
-| `core/src/tool/plugin/mcp-resource.ts:21-58` | `list_mcp_resources`, `read_mcp_resource` | `CA/core/mcp-servers.ts:37`; `CA/extensions/mcp/tools.ts:51` | C, R27 |
-| `core/src/config/plugin/instruction.ts:24-108` | descoberta de AGENTS.md/CLAUDE.md com subida de diretórios | `CA/core/resource-loader.ts:211` | C, R27 |
+| `tui/src/feature-plugins/prompt/btw.tsx:53-70` | `/btw` sem gravar | `CA/extensions/ui/btw.ts:68` | C, R27 |
+| `core/src/plugin/plan.ts:5-40` | agente Plan, nota ao sair, erro reescrito | `CA/extensions/plan-mode/index.ts:284-286` (`PLAN_ENDED_NOTE`); tools removidas em vez de negadas | C, R27 |
+| `core/src/tool/plugin/session-interrupt.ts:30-37` | interrupção em cascata (filhos e jobs) | `CA/extensions/subagent/fleet/source.ts:74-95` (SIGTERM no grupo); `CA/modes/print-mode.ts:69-81` (`killTrackedDetachedChildren` no filho) | C, R27 |
+| `core/src/tool/plugin/mcp-resource.ts:21-58` | `list_mcp_resources`, `read_mcp_resource` | `CA/core/mcp-servers.ts:37`; `CA/extensions/mcp/tools.ts:52` | C, R27 |
+| `core/src/config/plugin/instruction.ts:24-108` | descoberta de AGENTS.md/CLAUDE.md com subida de diretórios | `CA/core/resource-loader.ts:240` | C, R27 |
 | `core/src/config/plugin/compatibility.ts:3-40` | recarrega skills de `.claude/` | `CA/extensions/claude-compat/`, `CA/extensions/skills-compat/` | C, R27 |
 | `core/src/tool/plugin/cd.ts:26-87` | tool `cd` do modelo, com máquinas remotas | `CA/extensions/claude-compat/directory/index.ts:80` (`/cd`); `cd` no bash | C, R28 |
-| `core/src/tool/plugin/glob.ts:47`, `grep.ts:65` | glob, grep | `CA/core/tools/find.ts:77`, `CA/core/tools/grep.ts:88` | C, R27 (matriz, linha de tools) |
-| `core/src/tool/plugin/question.ts:49`, `todo.ts:45` | question, todo | `CA/extensions/question/index.ts:20`; `CA/extensions/todo/index.ts:486` | C, R27 |
-| `core/src/tool/plugin/webfetch.ts:127`, `websearch.ts:39`; `core/src/plugin/websearch/{exa,firecrawl,parallel,tavily,tinyfish}.ts` | fetch e busca com 5 backends | `CA/extensions/web/index.ts:472` (`web_fetch`); busca via MCP diferido | C, R29 |
+| `core/src/tool/plugin/glob.ts:47`, `grep.ts:65` | glob, grep | `CA/core/tools/find.ts:79`, `CA/core/tools/grep.ts:100` | C, R27 (matriz, linha de tools) |
+| `core/src/tool/plugin/question.ts:49`, `todo.ts:45` | question, todo | `CA/extensions/question/index.ts:20`; `CA/extensions/todo/index.ts:491` | C, R27 |
+| `core/src/tool/plugin/webfetch.ts:127`, `websearch.ts:39`; `core/src/plugin/websearch/{exa,firecrawl,parallel,tavily,tinyfish}.ts` | fetch e busca com 5 backends | `CA/extensions/web/index.ts:543` (`web_fetch`); busca via MCP diferido | C, R29 |
 | `core/src/plugin/home-memory.ts:55-120` | memória em `~/` com manutenção diária por LLM | tool `memory` do harness; `knowledge-curator` | C, R30 |
 | `core/src/plugin/mcp-skill.ts:14-99` | skills servidas por MCP (`skills/get`) | `packages/mcp/src/client.ts` sem esse método | C, R31 |
 | `core/src/plugin/provider/opencode-watches.ts:13-26`, `core/src/tool/plugin/artifact.ts:13-35`, `core/src/usage-limits.ts:23-155` | watches, artifacts, orçamento: serviços do OpenCode Console | sem equivalente (serviço proprietário) | C, R32 |
@@ -64,7 +64,7 @@ Lidos por inteiro nesta etapa (OC) e conferidos no nycode (CA = `packages/coding
 | `core/src/plugin/vcs/hg.ts:26` | Mercurial | só git | C, R34 |
 | `core/src/plugin/provider/*.ts` (31 plugins) | quirks por provider | `packages/ai/catalog/providers/` | C, R35 |
 | `core/src/plugin/provider/openai-context-caps.ts:8-50` | janela 272k/500k no plano ChatGPT | `packages/ai/catalog/providers/openai-codex.ts:18-21` (mesmas janelas) | C, R35 |
-| `core/src/plugin/provider/prompt-cache-key.ts:6-35` | `prompt_cache_key` em 12 providers de catálogo | `packages/ai/src/api/openai-codex-responses.ts:607` | C, R35 |
+| `core/src/plugin/provider/prompt-cache-key.ts:6-35` | `prompt_cache_key` em 12 providers de catálogo | `packages/ai/src/api/openai-codex-responses.ts:752` | C, R35 |
 | `tui/src/feature-plugins/system/notifications.ts` | notificações | `CA/extensions/notify/index.ts:198` | C, R27 |
 | `cli-rs/crates/tui/plugins/{home_footer,prompt_footer,sidebar_*}.rs`, `cli-rs/crates/latex/src/lib.rs`, `latex/src/plugin.ts`, `merman/src/plugin.ts` | TUI em Rust, LaTeX, Mermaid | TUI própria (`packages/tui`) | C, R36 |
 | `simulation/src/backend/simulated-provider.ts`, `tui/src/app.tsx` (`opencode.storybook`) | provider simulado, storybook | faux provider em `packages/coding-agent/test/suite/harness.ts` | C, R36 |
@@ -74,7 +74,7 @@ Lidos por inteiro nesta etapa (OC) e conferidos no nycode (CA = `packages/coding
 
 ## Rotas HTTP (93 não citadas), por grupo
 
-nycode não tem servidor HTTP; o equivalente é o modo RPC (`CA/modes/rpc/rpc-types.ts:20-74`). Matriz, linha "server e
+nycode não tem servidor HTTP; o equivalente é o modo RPC (`CA/modes/rpc/rpc-types.ts:20-76`). Matriz, linha "server e
 API".
 
 | Grupo de rotas OC | Equivalente RPC nycode (`rpc-types.ts:linha`) | Veredito |

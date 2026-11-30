@@ -6,7 +6,7 @@ custo x benefício. Só documentação: nenhum código, teste, config ou prompt 
 | | Repositório | Ref | SHA |
 |---|---|---|---|
 | OpenCode | <https://github.com/anomalyco/opencode> | tag `v2.4.2` (2026-11-25) | `fc31a485317970bcf6be7b431a9830aaef875731` |
-| nycode | este repositório | `origin/main` | `00fed2ae615016b328ebfb48bfaa49814bf1dbc4` |
+| nycode | este repositório | `origin/main` | `025eaf3bea0c68732b9eb44df53da46bf8455109` (auditado em `00fed2ae`; refs revalidadas em 2026-11-30) |
 
 ## Índice
 
@@ -36,7 +36,27 @@ custo x benefício. Só documentação: nenhum código, teste, config ou prompt 
 
 ## Medições (o200k_base)
 
-| Item | OpenCode | nycode |
+Por execução (`verificacoes.md`, V2): a primeira requisição real de `run "Say ok"` capturada num endpoint Anthropic
+falso, Claude Sonnet 4.6, diretório vazio, HOME limpo. OpenCode v2.4.2 no canal `latest` (o de release); nycode
+`025eaf3be` (`-p`, sem configuração do usuário).
+
+| Item (execução) | OpenCode | nycode |
+|---|---:|---:|
+| Sistema: total | 3142 (4 blocos) | 1372 (2 blocos) |
+| Sistema: prompt base | 413 | 1357 com contrato headless 219, ponytail 649, regras 211, lista de tools 114, headless 137 |
+| Sistema: catálogo Code Mode + skills embutidas + ambiente | 2648 | — |
+| Sistema: identidade do modelo + nota de worktree | 34 + 47 | — |
+| Tools enviadas | 12: edit 346, glob 161, grep 271, question 357, read 215, shell 325, skill 104, subagent 580, webfetch 196, websearch 95, write 127, execute 284 | 8: read 208, bash 202, edit 283, write 109, monitor 323, task_stop 87, run 371, web_fetch 160 |
+| Tools: total | 3061 | 1743 |
+| **Custo fixo por requisição** | **6203** | **3115** |
+| read + edit + write + shell/bash | 1013 | 802 |
+| Requisição extra por sessão (título, modelo pequeno) | 404 de sistema | — |
+
+Reconstrução textual anterior (2026-11-27, nycode `00fed2ae`), mantida para rastreio: os números do OC batem com a
+execução (prompt base 413; read + edit + write + shell 1013), mas o total ~1426 ignorava as outras 8 tools padrão e o
+bloco do Code Mode.
+
+| Item (reconstrução) | OpenCode | nycode `00fed2ae` |
 |---|---:|---:|
 | Prompt de sistema base com as 4 tools default | 413 | 447 |
 | Contrato embutido K7 (quando ligado) | — | 250 |
@@ -45,8 +65,9 @@ custo x benefício. Só documentação: nenhum código, teste, config ou prompt 
 | Juiz do /goal / lembrete / continuação / kickoff (OC) | 298 / 60 / 122 / 173 | — |
 | Mensagem de continuação por limite de saída (OC) | 32 | — |
 
-O custo fixo por requisição do nycode é menor que o do OpenCode (~1069-1319 vs ~1426). Nenhum achado se justifica
-por "enxugar como o OpenCode".
+O custo fixo por requisição do nycode é metade do do OpenCode (3115 vs 6203 medidos por execução). Num build local
+do OC (canal `local`/`dev`, `full_codemode` ligado por padrão, #64761) a requisição cai para 4242 (4 tools: question,
+skill, subagent, execute), ainda acima do nycode. Nenhum achado se justifica por "enxugar como o OpenCode".
 
 ## Resumo executivo
 
@@ -54,10 +75,12 @@ O OpenCode 2.x não é mais barato por requisição; o que ele tem de melhor est
 gasta tokens:
 
 1. **Compactação (achado 06, B, P0).** O nycode serializa a conversa como texto e pede o resumo sem cache
-   (`packages/coding-agent/src/core/compaction/compaction.ts:618-631,714-735`), bloqueando o turno. O OpenCode pede o
+   (`packages/coding-agent/src/core/compaction/compaction.ts:661-674,757-778`), bloqueando o turno. O OpenCode pede o
    resumo sobre o mesmo prefixo que acabou de ir ao provedor, 60k tokens antes do teto, em background e só com o cache
    vivo (`packages/core/src/session/compaction.ts:156-164,347-400`). Estimativa: ~150k tokens de input cheio viram
-   ~15k equivalentes numa compactação de 150k. Exige eval de qualidade do resumo.
+   ~15k equivalentes numa compactação de 150k. Exige eval de qualidade do resumo. No main `025eaf3be` o resumo sobre o
+   prefixo já existe atrás de `NYCODE_COMPACT_CACHE_REUSE=1` (auditoria ZCode, achado 22); faltam o pré-cálculo em
+   background e o eval.
 2. **/goal (achados 07 e 08, B).** O revisor do OpenCode reaproveita o cache da sessão e devolve `next_step`; o
    objetivo é reinserido após compactação sem mover o breakpoint da cauda; estagnação corta em 3 rodadas (nycode: 8).
 3. **Ergonomia sem tokens (A).** Reparo de input de tool (01), snapshots por passo que pegam mudanças de shell + `/redo`
@@ -92,6 +115,7 @@ Avaliadas uma a uma (matriz 11, 24, 37-39; rejeitados R06, R19-R21, R25-R26; ach
 | Linhas da matriz | 41 | `matriz.md` |
 | Superfícies de feature triadas | 113 plugins, 64 tools, 122 rotas, 12 hooks | `censo.md` |
 | Arquivos de código inventariados | 8809 (com dono 4924, sem equivalente 3885) | `inventario.md` |
+| Achados já entregues no main por outras auditorias | 09 e 14 cobertos atrás de flag; 01 e 06 parciais | seção "Estado no main" de cada achado, `backlog.md` |
 
 ## O que foi lido e o que não foi
 

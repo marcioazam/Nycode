@@ -2,6 +2,11 @@
 
 Classe: **A**. Prioridade: **P3** (o dono usa bypass; vale para modo seguro e para outros usuários).
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.** `packages/coding-agent/src/core/permissions/` tem `bypass-command.ts`, `bypass-state.ts`, `gate.ts`, `global-settings.ts`,
+`guard/` e o novo `os-sandbox.ts` (auditoria Codex); nenhuma aprovação persistida.
+
 ## O que o OpenCode faz
 
 - `packages/core/src/permission/saved.ts:1-14,96`: aprovações persistidas por projeto em SQLite, editáveis (índice
@@ -24,7 +29,7 @@ export function site(url: string) {
 
 Sem aprovação persistida: `rg -n -i 'always allow|allow always|sempre permitir|remember'` em
 `packages/coding-agent/src/core/permissions`, `extensions/hooks` e `extensions/claude-compat/permissions` não acha nada.
-Cada `ask` do guard (`core/permissions/guard/decide.ts:76`) pergunta de novo.
+Cada `ask` do guard (`core/permissions/guard/decide.ts:78`) pergunta de novo.
 
 ## Diferença
 

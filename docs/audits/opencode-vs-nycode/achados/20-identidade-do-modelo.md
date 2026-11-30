@@ -2,6 +2,10 @@
 
 Classe: **B**. Prioridade: **P3** (benefício incerto).
 
+## Estado no main `025eaf3be` (2026-11-30)
+
+**Aberto.**
+
 ## O que o OpenCode faz
 
 `packages/core/src/plugin/identity.ts:11-17` monta:
@@ -13,12 +17,12 @@ Classe: **B**. Prioridade: **P3** (benefício incerto).
 - Model ID: <id>
 ```
 
-e `:25` o insere como segunda parte do sistema (`event.system.splice(1, 0, ...)`) nos hooks `context`, `compaction` e
-`generate` (`:27-29`). Medido: 35 tok (o200k) com um nome típico.
+e `plugin/identity.ts:25` o insere como segunda parte do sistema (`event.system.splice(1, 0, ...)`) nos hooks `context`, `compaction` e
+`generate` (`plugin/identity.ts:27-29`). Medido: 35 tok (o200k) com um nome típico.
 
 ## Como o nycode faz
 
-Não informa: as seções do prompt saem de `packages/coding-agent/src/core/system-prompt.ts:136`
+Não informa: as seções do prompt saem de `packages/coding-agent/src/core/system-prompt.ts:165`
 (`buildSystemPromptSections`) e `rg -n -i 'model\.(name|id)|modelName'` nesse arquivo é vazio. O modelo só sabe quem é
 pelo treino.
 
