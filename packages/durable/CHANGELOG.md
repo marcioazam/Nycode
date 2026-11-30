@@ -4,7 +4,7 @@
 
 ### Added
 
-- AIMD de concorrencia e `ProviderStopError` no codemode: 429 reduz o limite da epoca em 0.75x uma unica vez, recuperacao +1 por janela e fail-fast em erros deterministas com `NYCODE_CODEMODE_PROVIDER_STOP=1` (achado 26 da auditoria ZCode)
+- AIMD de concorrencia e `ProviderStopError` no codemode: 429 reduz o limite da epoca em 0.75x uma unica vez, recuperacao +1 por janela e fail-fast em erros deterministas com a opcao `stopOnModelAuthFailure` de `createCodemodeExtension` (achado 26 da auditoria ZCode)
 
 ## [2.0.3] - 2026-11-26
 

@@ -1,4 +1,5 @@
 import type { Tool } from "../types.ts";
+import { getProviderEnvValue } from "../utils/provider-env.ts";
 
 interface JsonSchemaObject {
 	[key: string]: unknown;
@@ -48,12 +49,13 @@ function normalizeStrictOptions(
 	if (typeof optionsOrCheck === "function") {
 		return {
 			isUnsupportedKeyword: optionsOrCheck,
-			foldUnsupportedKeywords: process.env.NYCODE_STRICT_SCHEMA_FOLD === "1",
+			foldUnsupportedKeywords: getProviderEnvValue("NYCODE_STRICT_SCHEMA_FOLD") === "1",
 		};
 	}
 	return {
 		isUnsupportedKeyword: optionsOrCheck?.isUnsupportedKeyword,
-		foldUnsupportedKeywords: optionsOrCheck?.foldUnsupportedKeywords ?? process.env.NYCODE_STRICT_SCHEMA_FOLD === "1",
+		foldUnsupportedKeywords:
+			optionsOrCheck?.foldUnsupportedKeywords ?? getProviderEnvValue("NYCODE_STRICT_SCHEMA_FOLD") === "1",
 	};
 }
 

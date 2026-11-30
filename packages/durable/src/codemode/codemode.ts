@@ -230,6 +230,11 @@ export type CodemodeToolOptions = {
 	readonly models?: boolean;
 	/** @internal Host functions scripts call as globals. */
 	readonly globals?: readonly CodemodeGlobal[];
+	/**
+	 * End the script at the first `models.*` call that failed on authentication or an unknown model, instead of letting
+	 * the script retry a call that cannot succeed. Default false.
+	 */
+	readonly stopOnModelAuthFailure?: boolean;
 };
 
 /** Outputs bounded by the script's own token budget; the Harness's limits only stop a runaway. */
@@ -861,7 +866,7 @@ class CodemodeCall {
 						? outcome.message
 						: result.diagnostics.map((d) => d.message).join("\n");
 			this.recordModelAimdFeedback(observedEpoch, errText);
-			if (process.env.NYCODE_CODEMODE_PROVIDER_STOP === "1" && isModelCallAuthStop(errText)) {
+			if (this.options.stopOnModelAuthFailure === true && isModelCallAuthStop(errText)) {
 				this.stopOnProviderAuthFailure(errText!);
 			}
 		}

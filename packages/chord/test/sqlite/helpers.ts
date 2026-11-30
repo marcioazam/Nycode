@@ -95,3 +95,14 @@ export async function runChanges(database: SqliteExecutor): Promise<Record<strin
 
 /** What `runChanges` reports on every driver. */
 export const RUN_CHANGES = { insert: 1, update: 1, none: 0, bulk: 10, upsert: 1, delete: 1, bulkDelete: 10 };
+
+/**
+ * The schema `database` holds as canonical DDL: every table first, then its indexes, by name, one statement per block.
+ * A test compares it with a committed `.sql` baseline, so a migration that changes a shipped schema shows in review.
+ */
+export async function dumpSchemaDdl(database: SqliteExecutor): Promise<string> {
+	const rows = await database.all<{ sql: string }>(
+		"SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name",
+	);
+	return `${rows.map((row) => `${row.sql.replace(/\r\n/g, "\n").trim()};`).join("\n\n")}\n`;
+}

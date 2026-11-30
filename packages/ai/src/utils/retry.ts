@@ -298,15 +298,7 @@ export async function retryAssistantCall(
 	}
 }
 
-/**
- * Classifies whether a failed assistant message looks like a transient provider
- * or transport error, so callers can decide if the last assistant turn should be
- * restarted.
- *
- * This does not implement retry policy. Callers should first handle context
- * overflow separately, then apply their own retry budget, backoff, and reporting
- * before restarting the assistant turn.
- */
+/** A structured `code`/`error_code` field of 3-5 digits in a JSON error body. */
 const BUSINESS_CODE_PATTERN = /"(?:error_)?code"\s*:\s*"?([0-9]{3,5})(?![0-9])/gi;
 
 /**
@@ -342,6 +334,8 @@ const PROVIDER_BUSINESS_CODE_RETRYABLE: Readonly<Record<string, boolean>> = {
 	"3007": false,
 };
 
+/** Whether a gateway business code in the error makes it retryable: false on any deterministic code, true on a
+ * transient one, undefined when no known code appears. */
 export function classifyProviderBusinessCode(errorMessage: string): boolean | undefined {
 	let sawRetryable = false;
 	for (const match of errorMessage.matchAll(BUSINESS_CODE_PATTERN)) {
@@ -354,6 +348,15 @@ export function classifyProviderBusinessCode(errorMessage: string): boolean | un
 	return sawRetryable ? true : undefined;
 }
 
+/**
+ * Classifies whether a failed assistant message looks like a transient provider
+ * or transport error, so callers can decide if the last assistant turn should be
+ * restarted.
+ *
+ * This does not implement retry policy. Callers should first handle context
+ * overflow separately, then apply their own retry budget, backoff, and reporting
+ * before restarting the assistant turn.
+ */
 export function isRetryableAssistantError(message: AssistantMessage): boolean {
 	if (message.stopReason !== "error" || !message.errorMessage) return false;
 	const errorMessage = message.errorMessage;

@@ -308,7 +308,7 @@ async function runLoop(
 			hasMoreToolCalls = false;
 			if (toolCalls.length > 0) {
 				outputContinuationsUsed = 0;
-				const loopWarningEnabled = config.enableLoopWarning ?? process.env.NYCODE_DISABLE_LOOP_WARNING !== "1";
+				const loopWarningEnabled = config.enableLoopWarning ?? envFlag("NYCODE_DISABLE_LOOP_WARNING") !== "1";
 				const loopThreshold = Math.max(2, config.loopWarningThreshold ?? 3);
 				const maxLoopWarnings = Math.max(0, config.maxLoopWarnings ?? 3);
 				const streakWarningsById = new Map<string, string>();
@@ -371,7 +371,7 @@ async function runLoop(
 			explicitContinuation = decision?.action === "continue";
 			pendingMessages = (await config.getSteeringMessages?.()) || [];
 			const maxContinuations =
-				config.maxOutputTokenContinuations ?? (process.env.NYCODE_OUTPUT_TOKEN_CONTINUE === "1" ? 3 : 0);
+				config.maxOutputTokenContinuations ?? (envFlag("NYCODE_OUTPUT_TOKEN_CONTINUE") === "1" ? 3 : 0);
 			if (
 				message.stopReason === "length" &&
 				toolCalls.length === 0 &&
@@ -1128,4 +1128,9 @@ function createToolResultMessage(finalized: FinalizedToolCallOutcome, streakWarn
 async function emitToolResultMessage(toolResultMessage: ToolResultMessage, emit: AgentEventSink): Promise<void> {
 	await emit({ type: "message_start", message: toolResultMessage });
 	await emit({ type: "message_end", message: toolResultMessage });
+}
+
+/** An environment flag, or undefined where there is no `process` (browsers, workers). */
+function envFlag(name: string): string | undefined {
+	return typeof process === "undefined" ? undefined : process.env[name];
 }
