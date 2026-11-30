@@ -14,8 +14,8 @@ const SUPPORTED_FIELDS = ["max_output_tokens", "timeout_ms"] as const;
 const SUPPORTED_FIELDS_TEXT = "`max_output_tokens` and `timeout_ms`";
 /** Largest delay `setTimeout` supports, which bounds `timeout_ms`. */
 export const MAX_TIMEOUT_MS = 2_147_483_647;
-/** Upper bound on `@options.max_output_tokens` to prevent multi-megabyte inline output dumps. */
-export const MAX_OUTPUT_TOKENS = 100_000;
+/** Upper bound on `@options.max_output_tokens` to prevent unbounded inline output dumps. */
+export const MAX_OUTPUT_TOKENS = 2_000_000;
 
 /**
  * Lark grammar for providers with grammar-constrained tool input. It only fixes the shape of the

@@ -687,7 +687,7 @@ export async function runForkMode(
 			};
 		}
 		const raw = getFinalOutput(result.messages);
-		const sanitized = raw ? sanitizeSubagentOutput(raw, { agent: "fork" }).text : "(no output)";
+		const sanitized = raw ? sanitizeSubagentOutput(raw, { agent: result.agent }).text : "(no output)";
 		return {
 			content: [{ type: "text", text: capForContext(sanitized) }],
 			details: mode.makeDetails("single")([result]),

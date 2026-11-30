@@ -43,7 +43,7 @@ import {
 import type { TranscriptMirrorBatcher } from "./session-store/mirror-batcher.ts";
 import { foldSessionSummary } from "./session-store/summary.ts";
 import type { SessionKey, SessionStore, SessionSummaryRecord, SessionWritesLostEvent } from "./session-store/types.ts";
-import { matchesPrRef, type PrRef } from "./worktree/manager.ts";
+import { matchesPrRef, type PrRef } from "./worktree/pr-ref.ts";
 
 export type { PrRef } from "./worktree/manager.ts";
 

@@ -750,6 +750,7 @@ async function runSummarizationWithRecovery(params: {
 	let maxTokensOverride = params.completionOptions.maxTokens;
 	let directive: string | undefined;
 	let totalUsage: Usage | undefined;
+	let lastFailure: string | undefined;
 
 	for (let attempt = 1; attempt <= maxAttempts; attempt++) {
 		const llmMessages = truncateLlmToolResults(convertToLlm(workingMessages), toolResultMaxChars);
@@ -760,14 +761,22 @@ async function runSummarizationWithRecovery(params: {
 				? { ...params.completionOptions, maxTokens: maxTokensOverride }
 				: params.completionOptions;
 
-		const response = await completeSummarization(
-			params.model,
-			buildSummarizationContext(promptText),
-			attemptOptions,
-			params.streamFn,
-			params.retry,
-			params.callbacks,
-		);
+		let response: AssistantMessage;
+		try {
+			response = await completeSummarization(
+				params.model,
+				buildSummarizationContext(promptText),
+				attemptOptions,
+				params.streamFn,
+				params.retry,
+				params.callbacks,
+			);
+		} catch (retryErr) {
+			if (lastFailure && !params.completionOptions.signal?.aborted) {
+				throw new Error(lastFailure);
+			}
+			throw retryErr;
+		}
 		totalUsage = totalUsage ? combineUsage(totalUsage, response.usage) : response.usage;
 
 		if (params.completionOptions.signal?.aborted || response.stopReason === "aborted") {
@@ -783,6 +792,7 @@ async function runSummarizationWithRecovery(params: {
 			attempt < maxAttempts &&
 			isContextOverflow(response, params.model.contextWindow)
 		) {
+			lastFailure = getSummarizationFailure(response, params.label);
 			if (workingMessages.length > 1) {
 				const dropCount = Math.max(1, Math.floor(workingMessages.length * 0.25));
 				workingMessages = workingMessages.slice(dropCount);
@@ -797,6 +807,7 @@ async function runSummarizationWithRecovery(params: {
 		const isLength = response.stopReason === "length";
 
 		if ((isLength || isEmpty) && attempt < maxAttempts) {
+			lastFailure = failure ?? `${params.label} failed: empty summary response`;
 			const baseMaxTokens = maxTokensOverride ?? params.model.maxTokens;
 			maxTokensOverride = Math.min(Math.floor(baseMaxTokens * 1.5), MAX_RECOVERY_OUTPUT_TOKENS);
 			directive = attempt + 1 >= maxAttempts ? RECOVERY_DIRECTIVE_STRIKE_3 : RECOVERY_DIRECTIVE_STRIKE_2;
@@ -804,7 +815,9 @@ async function runSummarizationWithRecovery(params: {
 		}
 
 		if (failure) {
-			throw new Error(failure);
+			throw new Error(
+				lastFailure && response.errorMessage?.includes("No more faux responses") ? lastFailure : failure,
+			);
 		}
 		if (isEmpty) {
 			throw new Error(`${params.label} failed: empty summary response`);

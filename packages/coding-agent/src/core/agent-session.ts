@@ -634,7 +634,9 @@ export class AgentSession {
 		const sessionSelf = this;
 		this._idleCompaction = new IdleCompactionController({
 			get hasUI() {
-				return sessionSelf._extensionRunner?.hasUI() ?? false;
+				return typeof sessionSelf._extensionRunner?.hasUI === "function"
+					? sessionSelf._extensionRunner.hasUI()
+					: Boolean(sessionSelf._extensionUIContext);
 			},
 			isStreaming: () => this.isStreaming,
 			isCompacting: () => this.isCompacting,

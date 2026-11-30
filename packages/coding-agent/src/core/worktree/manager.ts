@@ -7,6 +7,9 @@ import { promisify } from "node:util";
 import { errorMessage } from "../../extensions/_shared/util/values.ts";
 import { worktreeHooksSlot } from "../../extensions/hooks/bridge/fs-worktree-events.ts";
 import { copyWorktreeIncludes } from "./include.ts";
+import { matchesPrRef, type PrProvider, type PrRef, parsePrRef } from "./pr-ref.ts";
+
+export { matchesPrRef, type PrProvider, type PrRef, parsePrRef };
 
 const execFileAsync = promisify(execFile);
 
@@ -52,17 +55,6 @@ export interface CreateWorktreeOptions {
 	projectTrusted?: boolean;
 	useTempDir?: boolean;
 	branchPrefix?: string;
-}
-
-export type PrProvider = "github" | "gitlab" | "bitbucket";
-
-export interface PrRef {
-	provider: PrProvider;
-	number?: number;
-	url: string;
-	owner?: string;
-	repo?: string;
-	branch?: string;
 }
 
 export interface PrSessionCandidate {
@@ -346,78 +338,6 @@ export function buildTmuxWorktreeArgs(opts: {
 	command: readonly string[];
 }): string[] {
 	return ["new-window", "-c", opts.worktreeDir, "-n", opts.windowName, "--", ...opts.command];
-}
-
-const GITHUB_PR_URL = /^https?:\/\/(?:www\.)?github\.com\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+)(?:[/?#].*)?$/i;
-const GITLAB_MR_URL = /^https?:\/\/([^/\s]*gitlab[^/\s]*)\/(.+?)\/-\/merge_requests\/(\d+)(?:[/?#].*)?$/i;
-const BITBUCKET_PR_URL =
-	/^https?:\/\/(?:www\.)?bitbucket\.org\/([^/\s]+)\/([^/\s]+)\/pull-requests\/(\d+)(?:[/?#].*)?$/i;
-const BARE_PR_NUMBER = /^#?(\d+)$/;
-
-/** Parses a GitHub PR URL, GitLab MR URL, Bitbucket PR URL, or bare PR number (`123` / `#123`). */
-export function parsePrRef(raw: string): PrRef | undefined {
-	const trimmed = raw.trim();
-	if (!trimmed) return undefined;
-	const gh = GITHUB_PR_URL.exec(trimmed);
-	if (gh) {
-		const num = Number(gh[3]);
-		return {
-			provider: "github",
-			owner: gh[1],
-			repo: gh[2],
-			number: num,
-			url: `https://github.com/${gh[1]}/${gh[2]}/pull/${num}`,
-		};
-	}
-	const gl = GITLAB_MR_URL.exec(trimmed);
-	if (gl) {
-		const num = Number(gl[3]);
-		const parts = gl[2].split("/");
-		return {
-			provider: "gitlab",
-			owner: parts.slice(0, -1).join("/") || undefined,
-			repo: parts.at(-1),
-			number: num,
-			url: `https://${gl[1]}/${gl[2]}/-/merge_requests/${num}`,
-		};
-	}
-	const bb = BITBUCKET_PR_URL.exec(trimmed);
-	if (bb) {
-		const num = Number(bb[3]);
-		return {
-			provider: "bitbucket",
-			owner: bb[1],
-			repo: bb[2],
-			number: num,
-			url: `https://bitbucket.org/${bb[1]}/${bb[2]}/pull-requests/${num}`,
-		};
-	}
-	const bare = BARE_PR_NUMBER.exec(trimmed);
-	if (bare) {
-		return { provider: "github", number: Number(bare[1]), url: `#${bare[1]}` };
-	}
-	return undefined;
-}
-
-/** Returns true when a session's `prRef` matches a PR/MR URL, number, or branch query (used by `--from-pr` and `/resume`). */
-export function matchesPrRef(candidate: PrRef | undefined, query: string): boolean {
-	if (!candidate) return false;
-	const parsed = parsePrRef(query);
-	if (parsed) {
-		if (parsed.url && !parsed.url.startsWith("#") && candidate.url.toLowerCase() === parsed.url.toLowerCase()) {
-			return true;
-		}
-		if (parsed.number !== undefined && candidate.number === parsed.number) {
-			if (parsed.url.startsWith("#")) return true;
-			return candidate.provider === parsed.provider;
-		}
-	}
-	const q = query.trim().toLowerCase();
-	if (!q) return false;
-	return (
-		candidate.url.toLowerCase().includes(q) ||
-		(candidate.branch !== undefined && candidate.branch.toLowerCase() === q)
-	);
 }
 
 /** Resolves `--from-pr [value]` against local sessions (with optional `gh pr view` fallback for current branch / bare numbers). */

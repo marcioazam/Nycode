@@ -385,15 +385,15 @@ export function createShellToolDefinition(
 				const structuredContent: BashToolOutput = { output, truncated: false, exit_code: 0, wall_time_seconds: 0 };
 				return { content: [{ type: "text", text: output }], details: undefined, structuredContent };
 			}
-			// Auto-background on timeout is interactive-only (ctx?.hasUI === true) and never runs in top-level `-p`.
-			const canBackgroundOnTimeout =
+			// Auto-background adopt is interactive-only (ctx?.hasUI === true) and never runs in top-level `-p`.
+			const eligibleForBg =
 				backgroundOnTimeout &&
-				backgroundAllowed(ctx?.hasUI) &&
 				requestedCommand.trim().length > 0 &&
 				!/&\s*$/.test(requestedCommand) &&
 				!/^\s*sleep /.test(requestedCommand);
-			const adoptHook = canBackgroundOnTimeout ? getBackgroundShellAdopt() : undefined;
-			const useShellTrapFallback = canBackgroundOnTimeout && !adoptHook && shellKind === "bash";
+			const adoptHook = eligibleForBg && backgroundAllowed(ctx?.hasUI) ? getBackgroundShellAdopt() : undefined;
+			const useShellTrapFallback =
+				eligibleForBg && (ctx === undefined || backgroundAllowed(ctx.hasUI)) && !adoptHook && shellKind === "bash";
 			// nycode: K8 default 600 s / cap 1800 s timeout policy applied to both bash and powershell
 			const { command, timeout } =
 				shellKind === "bash" || shellKind === "powershell"

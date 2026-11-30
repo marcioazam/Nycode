@@ -178,4 +178,3 @@ só o nativo (`permissions.engine: "native"`), sem `guard.py` nem o motor `scrip
 | Modo vim (normal/insert, motions, text objects) | edição modal completa | partial | setting `editorMode: "vim"`: seis módulos em extensions/claude-compat/vim (modos, movimentos, operadores, visual, objetos, repetição) implementados; verificação pelo gate integrado pendente, sem alegar paridade exata |
 | Teclas contextuais (Autocomplete, Confirm, Tabs, Transcript, Diff, ModelPicker, Footer…) | contextos do keybindings do Claude | partial | cada seletor do nycode tem suas teclas (tui.select.*, app.tree.*); personalizar: /keybindings |
 | keybindings.json do Claude (command:<nome>, chords) | arquivo próprio | unsupported | formato do nycode: ids app.* / tui.*; sem chords |
-

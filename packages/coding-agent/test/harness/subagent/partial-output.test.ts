@@ -31,9 +31,7 @@ writeFileSync(
 const call = (n) => ({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash', arguments: { command: 'step-' + n } }] } })
 const shape = process.env.FAKE_SHAPE || 'tools-last'
 if (shape === 'tools-last') {
-	process.stdout.write(JSON.stringify(text) + '\\n')
-	process.stdout.write(JSON.stringify(call(1)) + '\\n')
-	process.stdout.write(JSON.stringify(call(2)) + '\\n')
+	process.stdout.write([JSON.stringify(text), JSON.stringify(call(1)), JSON.stringify(call(2))].join('\\n') + '\\n')
 	setInterval(() => {}, 1000)
 } else if (shape === 'text-last') {
 	process.stdout.write(JSON.stringify(call(1)) + '\\n')

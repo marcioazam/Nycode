@@ -150,8 +150,12 @@ describe("Deterministic Dynamic Workflows on QuickJS-WASM", () => {
 			},
 		});
 
-		// Give event loop a moment; only leader should have started so far!
-		await new Promise((resolve) => setTimeout(resolve, 60));
+		// Wait deterministically for the QuickJS worker to start the leader before asserting followers are held.
+		const deadline = Date.now() + 3_000;
+		while (timeline.length === 0 && Date.now() < deadline) {
+			await new Promise((resolve) => setTimeout(resolve, 15));
+		}
+		await new Promise((resolve) => setTimeout(resolve, 30));
 		expect(timeline).toEqual(["start:leader"]);
 
 		releaseLeaderStream();

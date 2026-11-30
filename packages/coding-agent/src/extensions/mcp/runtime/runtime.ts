@@ -443,9 +443,10 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			client.onClose(() => this.handleClientClose(client, stdio));
 			// Servers without the tools capability (prompts or resources only) do not answer tools/list.
 			const tools = client.serverCapabilities?.tools ? await client.listTools() : [];
-			const prompts = client.serverCapabilities?.prompts
-				? await withoutTemplates(() => client.listPrompts(), [])
-				: [];
+			const prompts =
+				client.serverCapabilities?.prompts && this.onPrompts
+					? await withoutTemplates(() => client.listPrompts(), []).catch(() => [])
+					: [];
 			if (this.closed) throw new Error("shut down while connecting");
 			if (client.connectionState !== "connected") throw new Error("connection closed during setup");
 			this.client = client;
