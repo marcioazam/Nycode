@@ -40,7 +40,7 @@ clones. O papel de cada arquivo está no [inventário](inventario.md); a compara
 | Hooks | `packages/agent-core-v2/src/features/externalHooks`, `packages/core/src/hook` | `packages/coding-agent/src/extensions/hooks/index.ts:166` | equivalente |
 | MCP | `packages/agent-core-v2/src/mcpCore/connection-manager.ts:176`, `client-http.ts:31` | `packages/mcp/src/client.ts:191` (`McpClient`), `packages/coding-agent/src/extensions/mcp` | equivalente |
 | Prompt de sistema | montado por perfil: `packages/agent-core-v2/src/agent/profile/profileService.ts`, eventos em `agent/prompt` | `packages/coding-agent/src/core/system-prompt.ts:217` (`buildSystemPrompt`) | a comparar na Fase 2 |
-| Servidor (KAP, REST/WS) | `packages/kap-server/src/start.ts:159` (`startServer`), `routes/registerApiV1Routes.ts:81` | `packages/coding-agent/src/modes/rpc/rpc-mode.ts:55` (só stdio JSONL) | o nycode não tem HTTP/WS |
+| Servidor (KAP, REST/WS) | `packages/kap-server/src/start.ts:159` (`startServer`), `routes/registerApiV1Routes.ts:81` | `packages/coding-agent/src/modes/rpc/rpc-mode.ts:55` (stdio JSONL); para HTTP/WS, o protótipo `apps/p2/src/hosts/server.ts:290` (127.0.0.1, token de login) | o núcleo do nycode não tem HTTP/WS; só o `apps/p2`, experimental e fora do check da raiz |
 | ACP | `packages/acp-server/src/start.ts:132` (`runAcpServer`), `session.ts:132` (`AcpSession`) | sem equivalente | só no Kimi |
 | SDK público | `packages/node-sdk/src/kimi-harness.ts:87` (`KimiHarness`), `packages/klient` (cliente por contrato, transporte ipc ou memória) | `packages/coding-agent/src/core/sdk.ts:205`, `packages/coding-agent/src/modes/rpc/rpc-client.ts:56` (`RpcClient`) | equivalente |
 | Execução remota | `packages/agent-core-v2/src/os/backends/remote`, `packages/agent-core-v2/src/remote` (exec-server, askpass SSH em `remote/askpass.ts:3`) | sem equivalente | só no Kimi |
@@ -56,7 +56,7 @@ clones. O papel de cada arquivo está no [inventário](inventario.md); a compara
 |---|---|
 | Motor do agente → `packages/agent` + `packages/coding-agent/src/core` | confirmada; no Kimi o motor é DI por escopos e no nycode é montagem manual |
 | Runtime do loop, LLM, tools, Store → `packages/agent`, `packages/ai` | confirmada; o Store do Kimi (`packages/core/src/store`) corresponde ao `SessionManager` |
-| Servidor KAP → `modes/rpc` + `apps/p3` | corrigida: só `modes/rpc` (stdio JSONL); o nycode não tem servidor REST/WS no núcleo |
+| Servidor KAP → `modes/rpc` + `apps/p3` | corrigida: controle do agente em `modes/rpc` (stdio JSONL); servidor HTTP/WS local só no protótipo `apps/p2` (`apps/p2/src/hosts/server.ts:290`), não no `apps/p3` |
 | ACP → sem equivalente | confirmada |
 | Parser bash → "`tree-sitter` via `packages/coding-agent`" | corrigida: o nycode não usa tree-sitter para bash; o guard tem um lexer próprio (`core/permissions/guard/lex`, `guard/shlex.ts`) |
 | TUI → `packages/tui` | confirmada; 11 arquivos idênticos e 35 divergentes com o mesmo nome |
