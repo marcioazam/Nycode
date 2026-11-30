@@ -15,11 +15,11 @@ Gerado por regras determinísticas e conferido por script (método e limites em 
 | Núcleo do agente | 2839 |
 | Superfície de app | 2193 |
 | Outros pacotes, scripts e testes | 647 |
-| Status `lido` | 947 |
-| Status `parcial` | 2539 |
+| Status `lido` | 1243 |
+| Status `parcial` | 2243 |
 | Status `fora de escopo` | 2193 |
-| Com dono no nycode | 4512 |
-| `sem equivalente` | 1167 |
+| Com dono no nycode | 4422 |
+| `sem equivalente` | 1257 |
 
 Código = extensões `.ts`, `.tsx`, `.vue`, `.mjs`, `.js`, `.cjs`, `.mts`, `.c`, `.h`, `.mm`, `.swift`, `.sh`, `.nsh`. O censo da Fase 0 contou 5.638 arquivos só com `.ts/.tsx/.vue/.mjs/.js`; a recontagem dá 5.636 (5.092 + 103 + 296 + 141 + 4). As outras extensões de código somam 45 arquivos, e 2 manifestos gerados saem: 5.636 + 45 − 2 = 5.679 incluídos.
 
@@ -36,11 +36,11 @@ Um grupo é a unidade de leitura de uma lane (até ~18 mil linhas). Núcleo: `pa
 | [app-kimi-code-01](inventario/app-kimi-code-01.md) | `apps/kimi-code` | núcleo | 122 | 15935 | 122 | 0 | 0 |
 | [app-kimi-code-02](inventario/app-kimi-code-02.md) | `apps/kimi-code` | núcleo | 63 | 13546 | 63 | 0 | 0 |
 | [app-kimi-code-03](inventario/app-kimi-code-03.md) | `apps/kimi-code` | núcleo | 51 | 12651 | 51 | 0 | 0 |
-| [app-kimi-code-04](inventario/app-kimi-code-04.md) | `apps/kimi-code` | núcleo | 49 | 13895 | 0 | 49 | 0 |
-| [app-kimi-code-05](inventario/app-kimi-code-05.md) | `apps/kimi-code` | núcleo | 91 | 16111 | 0 | 91 | 0 |
-| [app-kimi-code-06](inventario/app-kimi-code-06.md) | `apps/kimi-code` | núcleo | 75 | 17358 | 0 | 75 | 0 |
-| [app-kimi-code-07](inventario/app-kimi-code-07.md) | `apps/kimi-code` | núcleo | 29 | 5126 | 0 | 29 | 0 |
-| [app-kimi-code-08](inventario/app-kimi-code-08.md) | `apps/kimi-code` | núcleo | 52 | 13827 | 0 | 52 | 0 |
+| [app-kimi-code-04](inventario/app-kimi-code-04.md) | `apps/kimi-code` | núcleo | 49 | 13895 | 49 | 0 | 0 |
+| [app-kimi-code-05](inventario/app-kimi-code-05.md) | `apps/kimi-code` | núcleo | 91 | 16111 | 91 | 0 | 0 |
+| [app-kimi-code-06](inventario/app-kimi-code-06.md) | `apps/kimi-code` | núcleo | 75 | 17358 | 75 | 0 | 0 |
+| [app-kimi-code-07](inventario/app-kimi-code-07.md) | `apps/kimi-code` | núcleo | 29 | 5126 | 29 | 0 | 0 |
+| [app-kimi-code-08](inventario/app-kimi-code-08.md) | `apps/kimi-code` | núcleo | 52 | 13827 | 52 | 0 | 0 |
 | [app-kimi-code-09](inventario/app-kimi-code-09.md) | `apps/kimi-code` | núcleo | 33 | 10977 | 0 | 33 | 0 |
 | [app-kimi-code-10](inventario/app-kimi-code-10.md) | `apps/kimi-code` | núcleo | 27 | 13764 | 0 | 27 | 0 |
 | [app-kimi-code-11](inventario/app-kimi-code-11.md) | `apps/kimi-code` | núcleo | 21 | 9839 | 0 | 21 | 0 |
