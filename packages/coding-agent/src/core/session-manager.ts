@@ -39,6 +39,7 @@ import { StringDecoder } from "string_decoder";
 import { APP_NAME, getAgentDir as getDefaultAgentDir, getSessionsDir } from "../config.ts";
 import { normalizePath, pathsEqual, resolvePath } from "../utils/paths.ts";
 import { readProcessStartMarker } from "../utils/shell.ts";
+import { sleep } from "../utils/sleep.ts";
 import { encodeSessionDirName, type FinderTarget, installCwdFinders } from "./cwd-switch/finders.ts";
 import {
 	type BashExecutionMessage,
@@ -47,6 +48,13 @@ import {
 	createCompactionSummaryMessage,
 	createCustomMessage,
 } from "./messages.ts";
+import type { TranscriptMirrorBatcher } from "./session-store/mirror-batcher.ts";
+import { foldSessionSummary } from "./session-store/summary.ts";
+import type { SessionKey, SessionStore, SessionSummaryRecord, SessionWritesLostEvent } from "./session-store/types.ts";
+import { matchesPrRef, type PrRef } from "./worktree/pr-ref.ts";
+
+export type { PrRef } from "./worktree/manager.ts";
+
 export const CURRENT_SESSION_VERSION = 3;
 
 export interface SessionHeader {
@@ -56,11 +64,13 @@ export interface SessionHeader {
 	timestamp: string;
 	cwd: string;
 	parentSession?: string;
+	prRef?: PrRef;
 }
 
 export interface NewSessionOptions {
 	id?: string;
 	parentSession?: string;
+	prRef?: PrRef;
 }
 
 export interface SessionEntryBase {
@@ -168,10 +178,11 @@ export class SessionLockError extends Error {
 	}
 }
 
-/** Session metadata entry (e.g., user-defined or auto-generated display name). */
+/** Session metadata entry (e.g., user-defined or auto-generated display name, or linked PR reference). */
 export interface SessionInfoEntry extends SessionEntryBase {
 	type: "session_info";
 	name?: string;
+	prRef?: PrRef;
 	source?: SessionNameSource;
 }
 
@@ -264,6 +275,8 @@ export interface SessionInfo {
 	cwd: string;
 	/** User-defined display name from session_info entries. */
 	name?: string;
+	/** Linked PR/MR reference from the session header or latest session_info entry. */
+	prRef?: PrRef;
 	/** Path to the parent session (if this session was forked). */
 	parentSessionPath?: string;
 	created: Date;
@@ -801,7 +814,7 @@ export function buildSessionContext(
  * Compute the default session directory for a cwd.
  * Encodes cwd into a safe directory name under ~/.nycode/agent/sessions/.
  */
-function getDefaultSessionDirPath(cwd: string, agentDir: string = getDefaultAgentDir()): string {
+export function getDefaultSessionDirPath(cwd: string, agentDir: string = getDefaultAgentDir()): string {
 	const resolvedCwd = resolvePath(cwd);
 	const resolvedAgentDir = resolvePath(agentDir);
 	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- resolvedAgentDir is the configured agent directory and encodeSessionDirName encodes separators into a single safe directory name
@@ -838,50 +851,228 @@ function parseSessionEntryLine(line: string): FileEntry | null {
 	}
 }
 
-/** Exported for testing */
-export function loadEntriesFromFile(filePath: string): FileEntry[] {
+interface EntryByteLocation {
+	byteOffset: number;
+	byteLength: number;
+}
+
+const EVICTED_PAYLOAD_MARKER = "[evicted cold payload]";
+const DEFAULT_EVICT_COLD_MIN_BYTES = 65_536;
+const MAX_SESSION_INFO_ALL_MESSAGES_BYTES = 32_768;
+const FD_RETRY_DELAYS_MS = [50, 150, 400] as const;
+
+function isFdExhaustionError(error: unknown): boolean {
+	if (!error || typeof error !== "object") return false;
+	const code = (error as { code?: unknown }).code;
+	return code === "EMFILE" || code === "ENFILE";
+}
+
+async function withFdRetry<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+	for (let attempt = 0; ; attempt++) {
+		signal?.throwIfAborted();
+		try {
+			return await operation();
+		} catch (error) {
+			if (!isFdExhaustionError(error) || attempt >= FD_RETRY_DELAYS_MS.length) {
+				throw error;
+			}
+			await sleep(FD_RETRY_DELAYS_MS[attempt], signal);
+		}
+	}
+}
+
+function sliceUtf8Bytes(text: string, maxBytes: number): string {
+	if (maxBytes <= 0) return "";
+	const buf = Buffer.from(text, "utf8");
+	if (buf.length <= maxBytes) return text;
+	let end = maxBytes;
+	// Step back over UTF-8 continuation bytes (10xxxxxx) so we never split a multi-byte character.
+	while (end > 0 && (buf[end] & 0xc0) === 0x80) {
+		end--;
+	}
+	return buf.subarray(0, end).toString("utf8");
+}
+
+function evictEntryPayload(entry: SessionEntry): SessionEntry | null {
+	switch (entry.type) {
+		case "message": {
+			const message = entry.message;
+			switch (message.role) {
+				case "toolResult":
+					return {
+						...entry,
+						message: {
+							...message,
+							content: [{ type: "text", text: EVICTED_PAYLOAD_MARKER }],
+							details: undefined,
+						},
+					};
+				case "user":
+					return {
+						...entry,
+						message: {
+							...message,
+							content: EVICTED_PAYLOAD_MARKER,
+						},
+					};
+				case "assistant":
+					return {
+						...entry,
+						message: {
+							...message,
+							content: [],
+						},
+					};
+				case "bashExecution":
+					return {
+						...entry,
+						message: {
+							...message,
+							output: EVICTED_PAYLOAD_MARKER,
+						},
+					};
+				case "custom":
+					return {
+						...entry,
+						message: {
+							...message,
+							content: EVICTED_PAYLOAD_MARKER,
+							details: undefined,
+						},
+					};
+				case "system":
+					return {
+						...entry,
+						message: {
+							...message,
+							content: "",
+							sections: undefined,
+							toolsAdded: undefined,
+							toolsRemoved: undefined,
+						},
+					};
+				case "branchSummary":
+				case "compactionSummary":
+					return {
+						...entry,
+						message: {
+							...message,
+							summary: EVICTED_PAYLOAD_MARKER,
+						},
+					};
+				default:
+					return null;
+			}
+		}
+		case "custom_message":
+			return {
+				...entry,
+				content: EVICTED_PAYLOAD_MARKER,
+				details: undefined,
+			};
+		case "custom":
+			return {
+				...entry,
+				data: undefined,
+			};
+		case "compaction":
+			return {
+				...entry,
+				summary: EVICTED_PAYLOAD_MARKER,
+				details: undefined,
+				systemMessage: undefined,
+			};
+		case "branch_summary":
+			return {
+				...entry,
+				summary: EVICTED_PAYLOAD_MARKER,
+				details: undefined,
+			};
+		default:
+			return null;
+	}
+}
+
+function loadEntriesFromFileWithLocations(filePath: string): {
+	entries: FileEntry[];
+	locations: Map<string, EntryByteLocation>;
+	fileByteSize: number;
+} {
 	const resolvedFilePath = normalizePath(filePath);
-	if (!existsSync(resolvedFilePath)) return [];
+	const locations = new Map<string, EntryByteLocation>();
+	if (!existsSync(resolvedFilePath)) return { entries: [], locations, fileByteSize: 0 };
 
 	const entries: FileEntry[] = [];
-	let pending = "";
+	const pendingChunks: Buffer[] = [];
+	let fileOffset = 0;
+	let lineStartOffset = 0;
+	let hadTrailingWithoutNewline = false;
 	const fd = openSync(resolvedFilePath, "r");
 	try {
-		const decoder = new StringDecoder("utf8");
 		const buffer = Buffer.allocUnsafe(SESSION_READ_BUFFER_SIZE);
 
 		while (true) {
 			const bytesRead = readSync(fd, buffer, 0, buffer.length, null);
 			if (bytesRead === 0) break;
 
-			pending += decoder.write(buffer.subarray(0, bytesRead));
-			let lineStart = 0;
-			let newlineIndex = pending.indexOf("\n", lineStart);
-			while (newlineIndex !== -1) {
-				const entry = parseSessionEntryLine(pending.slice(lineStart, newlineIndex));
-				if (entry) entries.push(entry);
-				lineStart = newlineIndex + 1;
-				newlineIndex = pending.indexOf("\n", lineStart);
+			const chunk = buffer.subarray(0, bytesRead);
+			let pos = 0;
+			while (pos < bytesRead) {
+				const nlIdx = chunk.indexOf(0x0a, pos);
+				if (nlIdx === -1) {
+					pendingChunks.push(Buffer.from(chunk.subarray(pos, bytesRead)));
+					break;
+				}
+				const lineBytes =
+					pendingChunks.length > 0
+						? Buffer.concat([...pendingChunks, chunk.subarray(pos, nlIdx)])
+						: chunk.subarray(pos, nlIdx);
+				pendingChunks.length = 0;
+				const entry = parseSessionEntryLine(lineBytes.toString("utf8"));
+				if (entry) {
+					entries.push(entry);
+					if (entry.type !== "session") {
+						locations.set(entry.id, { byteOffset: lineStartOffset, byteLength: lineBytes.length });
+					}
+				}
+				pos = nlIdx + 1;
+				lineStartOffset = fileOffset + pos;
 			}
-			pending = pending.slice(lineStart);
+			fileOffset += bytesRead;
 		}
 
-		pending += decoder.end();
-		const finalEntry = parseSessionEntryLine(pending);
-		if (finalEntry) entries.push(finalEntry);
+		if (pendingChunks.length > 0) {
+			hadTrailingWithoutNewline = true;
+			const lineBytes = Buffer.concat(pendingChunks);
+			const finalEntry = parseSessionEntryLine(lineBytes.toString("utf8"));
+			if (finalEntry) {
+				entries.push(finalEntry);
+				if (finalEntry.type !== "session") {
+					locations.set(finalEntry.id, { byteOffset: lineStartOffset, byteLength: lineBytes.length });
+				}
+			}
+		}
 	} finally {
 		closeSync(fd);
 	}
 
 	// Validate session header before repairing the file.
-	if (entries.length === 0) return entries;
+	if (entries.length === 0) return { entries, locations: new Map(), fileByteSize: fileOffset };
 	const header = entries[0];
 	if (header.type !== "session" || typeof (header as { id?: unknown }).id !== "string") {
-		return [];
+		return { entries: [], locations: new Map(), fileByteSize: fileOffset };
 	}
 
-	if (pending) appendFileSync(resolvedFilePath, "\n");
-	return entries;
+	if (hadTrailingWithoutNewline) {
+		appendFileSync(resolvedFilePath, "\n");
+		fileOffset += 1;
+	}
+	return { entries, locations, fileByteSize: fileOffset };
+}
+
+/** Exported for testing */
+export function loadEntriesFromFile(filePath: string): FileEntry[] {
+	return loadEntriesFromFileWithLocations(filePath).entries;
 }
 
 /**
@@ -1017,86 +1208,116 @@ async function buildSessionInfo(
 	fileStats?: Stats,
 ): Promise<SessionInfo | null> {
 	try {
-		const stats = fileStats ?? (await stat(filePath));
-		let header: SessionHeader | null = null;
-		let messageCount = 0;
-		let firstMessage = "";
-		const allMessages: string[] = [];
-		let name: string | undefined;
-		let lastActivityTime: number | undefined;
+		return await withFdRetry(async () => {
+			const stats = fileStats ?? (await stat(filePath));
+			let header: SessionHeader | null = null;
+			let messageCount = 0;
+			let firstMessage = "";
+			const allMessages: string[] = [];
+			let allMessagesBytes = 0;
+			let name: string | undefined;
+			let prRef: PrRef | undefined;
+			let lastActivityTime: number | undefined;
 
-		// No signal for the stream: leaving the loop early stops readline from listening for the stream's
-		// errors, so a later abort would destroy it with an 'error' no listener handles (#11956). The loop
-		// checks the signal instead, and the stream is destroyed when reading stops, closing its file.
-		const stream = createReadStream(filePath, { encoding: "utf8" });
-		try {
-			const rl = createInterface({ input: stream, crlfDelay: Infinity });
-			for await (const line of rl) {
-				signal?.throwIfAborted();
-				const entry = parseSessionEntryLine(line);
-				if (!entry) continue;
+			// No signal for the stream: leaving the loop early stops readline from listening for the stream's
+			// errors, so a later abort would destroy it with an 'error' no listener handles (#11956). The loop
+			// checks the signal instead, and the stream is destroyed when reading stops, closing its file.
+			const stream = createReadStream(filePath, { encoding: "utf8" });
+			try {
+				const rl = createInterface({ input: stream, crlfDelay: Infinity });
+				for await (const line of rl) {
+					signal?.throwIfAborted();
+					const entry = parseSessionEntryLine(line);
+					if (!entry) continue;
 
-				if (!header) {
-					if (entry.type !== "session") return null;
-					header = entry;
-					continue;
+					if (!header) {
+						if (entry.type !== "session") return null;
+						header = entry;
+						if (entry.prRef) {
+							prRef = entry.prRef;
+						}
+						continue;
+					}
+
+					// Extract session metadata (use latest, including explicit clears)
+					if (entry.type === "session_info") {
+						if (entry.name !== undefined) {
+							name = entry.name.trim() || undefined;
+						}
+						if (entry.prRef !== undefined) {
+							prRef = entry.prRef;
+						}
+					}
+
+					if (entry.type !== "message") continue;
+					messageCount++;
+
+					const activityTime = getMessageActivityTime(entry);
+					if (typeof activityTime === "number") {
+						lastActivityTime = Math.max(lastActivityTime ?? 0, activityTime);
+					}
+
+					const message = entry.message;
+					if (!isMessageWithContent(message)) continue;
+					if (message.role !== "user" && message.role !== "assistant") continue;
+
+					const textContent = extractTextContent(message);
+					if (!textContent) continue;
+
+					if (!firstMessage && message.role === "user") {
+						firstMessage = textContent;
+					}
+
+					if (allMessagesBytes < MAX_SESSION_INFO_ALL_MESSAGES_BYTES) {
+						const sepBytes = allMessages.length > 0 ? 1 : 0;
+						const textBytes = Buffer.byteLength(textContent, "utf8");
+						if (allMessagesBytes + sepBytes + textBytes <= MAX_SESSION_INFO_ALL_MESSAGES_BYTES) {
+							allMessages.push(textContent);
+							allMessagesBytes += sepBytes + textBytes;
+						} else {
+							const remaining = MAX_SESSION_INFO_ALL_MESSAGES_BYTES - allMessagesBytes - sepBytes;
+							if (remaining > 0) {
+								const truncated = sliceUtf8Bytes(textContent, remaining);
+								if (truncated) {
+									allMessages.push(truncated);
+								}
+							}
+							allMessagesBytes = MAX_SESSION_INFO_ALL_MESSAGES_BYTES;
+						}
+					}
 				}
-
-				// Extract session name (use latest, including explicit clears)
-				if (entry.type === "session_info") {
-					name = entry.name?.trim() || undefined;
-				}
-
-				if (entry.type !== "message") continue;
-				messageCount++;
-
-				const activityTime = getMessageActivityTime(entry);
-				if (typeof activityTime === "number") {
-					lastActivityTime = Math.max(lastActivityTime ?? 0, activityTime);
-				}
-
-				const message = entry.message;
-				if (!isMessageWithContent(message)) continue;
-				if (message.role !== "user" && message.role !== "assistant") continue;
-
-				const textContent = extractTextContent(message);
-				if (!textContent) continue;
-
-				allMessages.push(textContent);
-				if (!firstMessage && message.role === "user") {
-					firstMessage = textContent;
-				}
+			} finally {
+				stream.destroy();
 			}
-		} finally {
-			stream.destroy();
-		}
-		// An abort while readline waited for the end of the file, after the last line.
-		signal?.throwIfAborted();
+			// An abort while readline waited for the end of the file, after the last line.
+			signal?.throwIfAborted();
 
-		if (!header) return null;
+			if (!header) return null;
 
-		const cwd = typeof header.cwd === "string" ? header.cwd : "";
-		const parentSessionPath = header.parentSession;
-		const headerTime = typeof header.timestamp === "string" ? new Date(header.timestamp).getTime() : NaN;
-		const modified =
-			typeof lastActivityTime === "number" && lastActivityTime > 0
-				? new Date(lastActivityTime)
-				: !Number.isNaN(headerTime)
-					? new Date(headerTime)
-					: stats.mtime;
+			const cwd = typeof header.cwd === "string" ? header.cwd : "";
+			const parentSessionPath = header.parentSession;
+			const headerTime = typeof header.timestamp === "string" ? new Date(header.timestamp).getTime() : NaN;
+			const modified =
+				typeof lastActivityTime === "number" && lastActivityTime > 0
+					? new Date(lastActivityTime)
+					: !Number.isNaN(headerTime)
+						? new Date(headerTime)
+						: stats.mtime;
 
-		return {
-			path: filePath,
-			id: header.id,
-			cwd,
-			name,
-			parentSessionPath,
-			created: new Date(header.timestamp),
-			modified,
-			messageCount,
-			firstMessage: firstMessage || "(no messages)",
-			allMessagesText: allMessages.join(" "),
-		};
+			return {
+				path: filePath,
+				id: header.id,
+				cwd,
+				name,
+				...(prRef ? { prRef } : {}),
+				parentSessionPath,
+				created: new Date(header.timestamp),
+				modified,
+				messageCount,
+				firstMessage: firstMessage || "(no messages)",
+				allMessagesText: allMessages.join(" "),
+			};
+		}, signal);
 	} catch {
 		signal?.throwIfAborted();
 		return null;
@@ -1111,7 +1332,7 @@ export type SessionListProgress = (
 ) => void;
 
 const MAX_CONCURRENT_SESSION_INFO_LOADS = 10;
-const MAX_CONCURRENT_SESSION_DISCOVERY_LOADS = 64;
+const MAX_CONCURRENT_SESSION_DISCOVERY_LOADS = 16;
 const CURRENT_SESSION_LIST_PUBLISH_INTERVAL = 10;
 const ALL_SESSION_LIST_PUBLISH_INTERVAL = 100;
 
@@ -1169,7 +1390,7 @@ async function listSessionsFromDir(
 	if (!existsSync(dir)) return [];
 
 	try {
-		const dirEntries = await readdir(dir);
+		const dirEntries = await withFdRetry(() => readdir(dir), signal);
 		const files = dirEntries
 			.filter((file) => file.endsWith(".jsonl"))
 			.sort((a, b) => b.localeCompare(a))
@@ -1217,9 +1438,17 @@ export class SessionManager {
 	private flushed: boolean = false;
 	private fileEntries: FileEntry[] = [];
 	private byId: Map<string, SessionEntry> = new Map();
+	private fileIndexById: Map<string, number> = new Map();
+	private entryByteLocations = new Map<string, { byteOffset: number; byteLength: number }>();
+	private readonly evictedIds = new Set<string>();
+	private fileByteSize = 0;
 	private labelsById: Map<string, string> = new Map();
 	private labelTimestampsById: Map<string, string> = new Map();
 	private leafId: string | null = null;
+	private mirrorBatcher: TranscriptMirrorBatcher | undefined;
+	private mirrorKey: SessionKey | undefined;
+	private mirroredEntryCount = 0;
+	private readonly writesLostListeners = new Set<(event: SessionWritesLostEvent) => void>();
 
 	private constructor(
 		cwd: string,
@@ -1228,6 +1457,8 @@ export class SessionManager {
 		persist: boolean,
 		newSessionOptions?: NewSessionOptions,
 		preloadedFileEntries?: FileEntry[],
+		preloadedLocations?: Map<string, EntryByteLocation>,
+		preloadedFileByteSize?: number,
 		openOptions?: SessionOpenOptions,
 	) {
 		this.cwd = resolvePath(cwd);
@@ -1239,7 +1470,7 @@ export class SessionManager {
 		}
 
 		if (sessionFile) {
-			this._setSessionFile(sessionFile, preloadedFileEntries);
+			this._setSessionFile(sessionFile, preloadedFileEntries, preloadedLocations, preloadedFileByteSize);
 		} else if (preloadedFileEntries?.length) {
 			this._loadEntries(preloadedFileEntries, newSessionOptions);
 		} else {
@@ -1373,14 +1604,26 @@ export class SessionManager {
 		}
 	}
 
-	private _setSessionFile(sessionFile: string, preloadedFileEntries?: FileEntry[]): void {
+	private _setSessionFile(
+		sessionFile: string,
+		preloadedFileEntries?: FileEntry[],
+		preloadedLocations?: Map<string, EntryByteLocation>,
+		preloadedFileByteSize?: number,
+	): void {
 		const nextPath = resolvePath(sessionFile);
 		if (this.lockedSessionFile && this.lockedSessionFile !== nextPath) {
 			this.releaseWriteLock();
 		}
 		this.sessionFile = nextPath;
 		if (existsSync(this.sessionFile)) {
-			const entries = preloadedFileEntries ?? loadEntriesFromFile(this.sessionFile);
+			const loaded = preloadedFileEntries
+				? {
+						entries: preloadedFileEntries,
+						locations: preloadedLocations ?? new Map<string, EntryByteLocation>(),
+						fileByteSize: preloadedFileByteSize ?? 0,
+					}
+				: loadEntriesFromFileWithLocations(this.sessionFile);
+			const entries = loaded.entries;
 
 			// If file was empty, initialize it with a valid session header. If it was
 			// non-empty but did not parse as a nycode session, fail without modifying it.
@@ -1401,6 +1644,9 @@ export class SessionManager {
 			const header = entries.find((e) => e.type === "session") as SessionHeader | undefined;
 			validateSessionHeaderVersion(header, this.sessionFile);
 			this._acquireWriteLock(this.sessionFile, true);
+			this.entryByteLocations = new Map(loaded.locations);
+			this.evictedIds.clear();
+			this.fileByteSize = loaded.fileByteSize;
 			this._loadEntries(entries);
 			this.flushed = true;
 		} else {
@@ -1424,13 +1670,22 @@ export class SessionManager {
 			timestamp,
 			cwd: this.cwd,
 			parentSession: options?.parentSession,
+			...(options?.prRef ? { prRef: options.prRef } : {}),
 		};
 		this.fileEntries = [header];
 		this.byId.clear();
+		this.fileIndexById.clear();
+		this.entryByteLocations.clear();
+		this.evictedIds.clear();
+		this.fileByteSize = 0;
 		this.labelsById.clear();
 		this.labelTimestampsById.clear();
 		this.leafId = null;
 		this.flushed = false;
+		this.mirroredEntryCount = 0;
+		if (this.mirrorKey) {
+			this.mirrorKey = { ...this.mirrorKey, sessionId: this.sessionId };
+		}
 
 		if (this.persist) {
 			const fileTimestamp = timestamp.replace(/[:.]/g, "-");
@@ -1460,12 +1715,15 @@ export class SessionManager {
 
 	private _buildIndex(): void {
 		this.byId.clear();
+		this.fileIndexById.clear();
 		this.labelsById.clear();
 		this.labelTimestampsById.clear();
 		this.leafId = null;
-		for (const entry of this.fileEntries) {
+		for (let i = 0; i < this.fileEntries.length; i++) {
+			const entry = this.fileEntries[i];
 			if (entry.type === "session") continue;
 			this.byId.set(entry.id, entry);
+			this.fileIndexById.set(entry.id, i);
 			this.leafId = entry.id;
 			if (entry.type === "label") {
 				if (entry.label) {
@@ -1482,12 +1740,21 @@ export class SessionManager {
 	private _rewriteFile(backupFromVersion?: number): void {
 		if (!this.persist || !this.sessionFile) return;
 		this._acquireWriteLock(this.sessionFile, true);
+		this._rehydrateAllEvicted();
+		// Byte locations of the new file; they replace the old ones only once the rename succeeded.
+		const locations = new Map<string, EntryByteLocation>();
+		let offset = 0;
 		const tmpPath = `${this.sessionFile}.nycode-tmp-${process.pid}-${randomUUID().slice(0, 8)}`;
 		let fd: number | undefined;
 		try {
 			fd = openSync(tmpPath, "wx", 0o600);
 			for (const entry of this.fileEntries) {
-				writeFileSync(fd, `${JSON.stringify(entry)}\n`);
+				const buf = Buffer.from(`${JSON.stringify(entry)}\n`, "utf8");
+				writeFileSync(fd, buf);
+				if (entry.type !== "session") {
+					locations.set(entry.id, { byteOffset: offset, byteLength: buf.length - 1 });
+				}
+				offset += buf.length;
 			}
 			fsyncSync(fd);
 			closeSync(fd);
@@ -1514,6 +1781,8 @@ export class SessionManager {
 			}
 			throw err;
 		}
+		this.entryByteLocations = locations;
+		this.fileByteSize = offset;
 	}
 
 	isPersisted(): boolean {
@@ -1557,26 +1826,82 @@ export class SessionManager {
 
 		if (!this.flushed) {
 			if (!this._hasConversation()) return;
+			this.entryByteLocations.clear();
+			let offset = 0;
 			const fd = openSync(this.sessionFile, "wx");
 			try {
 				for (const e of this.fileEntries) {
-					writeFileSync(fd, `${JSON.stringify(e)}\n`);
+					const buf = Buffer.from(`${JSON.stringify(e)}\n`, "utf8");
+					writeFileSync(fd, buf);
+					if (e.type !== "session") {
+						this.entryByteLocations.set(e.id, { byteOffset: offset, byteLength: buf.length - 1 });
+					}
+					offset += buf.length;
 				}
 			} finally {
 				closeSync(fd);
 			}
+			this.fileByteSize = offset;
 			this.flushed = true;
 			this._acquireWriteLock(this.sessionFile, true);
 		} else {
 			this._acquireWriteLock(this.sessionFile, true);
-			appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
+			const buf = Buffer.from(`${JSON.stringify(entry)}\n`, "utf8");
+			const byteOffset = existsSync(this.sessionFile) ? statSync(this.sessionFile).size : this.fileByteSize;
+			appendFileSync(this.sessionFile, buf);
+			this.entryByteLocations.set(entry.id, { byteOffset, byteLength: buf.length - 1 });
+			this.fileByteSize = byteOffset + buf.length;
 		}
+	}
+
+	/** Attach an asynchronous `TranscriptMirrorBatcher` to mirror appended transcript entries. */
+	attachMirrorBatcher(batcher: TranscriptMirrorBatcher, key: SessionKey): void {
+		this.mirrorBatcher = batcher;
+		this.mirrorKey = {
+			projectKey: key.projectKey,
+			sessionId: key.sessionId,
+			...(key.subpath !== undefined ? { subpath: key.subpath } : {}),
+		};
+		if (this.fileEntries.length > 1 && this.mirroredEntryCount < this.fileEntries.length) {
+			this._enqueueMirroredEntries();
+		}
+	}
+
+	/** Flush all buffered and in-flight writes on the attached mirror batcher, if any. */
+	async flushMirror(): Promise<void> {
+		if (!this.mirrorBatcher || !this.mirrorKey) return;
+		await this.mirrorBatcher.flush(this.mirrorKey);
+	}
+
+	/** Subscribe to `session_writes_lost` notifications forwarded from an attached mirror batcher. */
+	onWritesLost(listener: (event: SessionWritesLostEvent) => void): () => void {
+		this.writesLostListeners.add(listener);
+		return () => {
+			this.writesLostListeners.delete(listener);
+		};
+	}
+
+	/** Forward a `session_writes_lost` event to registered session listeners. */
+	notifyWritesLost(event: SessionWritesLostEvent): void {
+		for (const listener of this.writesLostListeners) {
+			listener(event);
+		}
+	}
+
+	private _enqueueMirroredEntries(): void {
+		if (!this.mirrorBatcher || !this.mirrorKey) return;
+		if (this.mirroredEntryCount >= this.fileEntries.length) return;
+		const pending = this.fileEntries.slice(this.mirroredEntryCount);
+		this.mirroredEntryCount = this.fileEntries.length;
+		this.mirrorBatcher.enqueue(this.mirrorKey, pending);
 	}
 
 	private _appendEntry(entry: SessionEntry): void {
 		const previousLeafId = this.leafId;
+		const index = this.fileEntries.length;
 		this.fileEntries.push(entry);
 		this.byId.set(entry.id, entry);
+		this.fileIndexById.set(entry.id, index);
 		this.leafId = entry.id;
 		try {
 			this._persist(entry);
@@ -1585,9 +1910,12 @@ export class SessionManager {
 			// parent of later entries, or the file would hold entries pointing to a missing parent.
 			this.fileEntries.pop();
 			this.byId.delete(entry.id);
+			this.fileIndexById.delete(entry.id);
+			this.entryByteLocations.delete(entry.id);
 			this.leafId = previousLeafId;
 			throw error;
 		}
+		this._enqueueMirroredEntries();
 	}
 
 	/** Append a message as child of current leaf, then advance leaf. Returns entry id.
@@ -1710,6 +2038,35 @@ export class SessionManager {
 		return entry.id;
 	}
 
+	/** Append a session info entry linking this session to a PR/MR reference. Returns entry id. */
+	appendPrRef(prRef: PrRef): string {
+		const currentName = this.getSessionName();
+		const entry: SessionInfoEntry = {
+			type: "session_info",
+			id: generateId(this.byId),
+			parentId: this.leafId,
+			timestamp: new Date().toISOString(),
+			...(currentName !== undefined ? { name: currentName } : {}),
+			prRef,
+		};
+		this._appendEntry(entry);
+		return entry.id;
+	}
+
+	/** Get the latest PR/MR reference linked to this session, if any. */
+	getPrRef(): PrRef | undefined {
+		for (let i = this.fileEntries.length - 1; i >= 0; i--) {
+			const entry = this.fileEntries[i];
+			if (entry.type === "session_info" && entry.prRef !== undefined) {
+				return entry.prRef;
+			}
+			if (entry.type === "session" && entry.prRef !== undefined) {
+				return entry.prRef;
+			}
+		}
+		return undefined;
+	}
+
 	/** Get the current session name from the latest session_info entry, if any. */
 	getSessionName(): string | undefined {
 		// Walk entries in reverse to find the latest session_info entry.
@@ -1717,8 +2074,8 @@ export class SessionManager {
 		// calls this on every frame, and getEntries() copies the whole session.
 		for (let i = this.fileEntries.length - 1; i >= 0; i--) {
 			const entry = this.fileEntries[i];
-			if (entry.type === "session_info") {
-				return entry.name?.trim() || undefined;
+			if (entry.type === "session_info" && entry.name !== undefined) {
+				return entry.name.trim() || undefined;
 			}
 		}
 		return undefined;
@@ -1776,7 +2133,7 @@ export class SessionManager {
 		}
 		const target = this.byId.get(targetId);
 		if (!target) throw new Error(`Entry ${targetId} not found`);
-		if (!this.getBranch().some((entry) => entry.id === targetId)) {
+		if (!this._getRawBranch().some((entry) => entry.id === targetId)) {
 			throw new Error(`Entry ${targetId} is not on the active branch`);
 		}
 		const editable =
@@ -1805,6 +2162,127 @@ export class SessionManager {
 		return entry.id;
 	}
 
+	private _getRawEntries(): SessionEntry[] {
+		return this.fileEntries.filter((e): e is SessionEntry => e.type !== "session");
+	}
+
+	private _getRawBranch(fromId?: string): SessionEntry[] {
+		const path: SessionEntry[] = [];
+		const startId = fromId ?? this.leafId;
+		let current = startId ? this.byId.get(startId) : undefined;
+		while (current) {
+			path.push(current);
+			current = current.parentId ? this.byId.get(current.parentId) : undefined;
+		}
+		path.reverse();
+		return path;
+	}
+
+	private _rehydrateAllEvicted(): void {
+		if (this.evictedIds.size === 0) return;
+		for (const id of [...this.evictedIds]) {
+			this.rehydrateEntry(id);
+		}
+	}
+
+	/**
+	 * Evict heavy in-memory payloads for cold entries (strictly before the latest compaction's
+	 * `firstKeptEntryId`, or targeted by a `context_edit`) whose persisted JSONL size is `>= minBytes`.
+	 * Never rewrites disk JSONL; evicted entries rehydrate on demand from their tracked byte offsets.
+	 */
+	evictColdPayloads(minBytes = DEFAULT_EVICT_COLD_MIN_BYTES): number {
+		if (!this.persist || !this.sessionFile || !this.flushed || !existsSync(this.sessionFile)) {
+			return 0;
+		}
+
+		const rawBranch = this._getRawBranch();
+		const coldIds = new Set<string>();
+
+		let latestCompaction: CompactionEntry | undefined;
+		for (let i = rawBranch.length - 1; i >= 0; i--) {
+			const entry = rawBranch[i];
+			if (entry.type === "compaction") {
+				latestCompaction = entry;
+				break;
+			}
+		}
+		if (latestCompaction) {
+			const firstKeptIdx = rawBranch.findIndex((entry) => entry.id === latestCompaction.firstKeptEntryId);
+			if (firstKeptIdx > 0) {
+				for (let i = 0; i < firstKeptIdx; i++) {
+					coldIds.add(rawBranch[i].id);
+				}
+			}
+		}
+
+		for (const entry of rawBranch) {
+			if (entry.type === "context_edit") {
+				coldIds.add(entry.targetId);
+			}
+		}
+
+		let evictedCount = 0;
+		for (const id of coldIds) {
+			if (this.evictedIds.has(id)) continue;
+			const loc = this.entryByteLocations.get(id);
+			if (!loc || loc.byteLength < minBytes) continue;
+			const entry = this.byId.get(id);
+			if (!entry) continue;
+			const stub = evictEntryPayload(entry);
+			if (!stub) continue;
+
+			const fileIdx = this.fileIndexById.get(id);
+			if (fileIdx !== undefined && fileIdx >= 0 && fileIdx < this.fileEntries.length) {
+				this.fileEntries[fileIdx] = stub;
+			}
+			this.byId.set(id, stub);
+			this.evictedIds.add(id);
+			evictedCount++;
+		}
+
+		return evictedCount;
+	}
+
+	/** Rehydrate a previously evicted entry from its exact persisted byte slice on disk. */
+	rehydrateEntry(id: string): SessionEntry | undefined {
+		if (!this.evictedIds.has(id)) {
+			return this.byId.get(id);
+		}
+		const loc = this.entryByteLocations.get(id);
+		if (!loc || !this.sessionFile || !existsSync(this.sessionFile)) {
+			return this.byId.get(id);
+		}
+
+		const buf = Buffer.allocUnsafe(loc.byteLength);
+		const fd = openSync(this.sessionFile, "r");
+		try {
+			let totalRead = 0;
+			while (totalRead < loc.byteLength) {
+				const bytesRead = readSync(fd, buf, totalRead, loc.byteLength - totalRead, loc.byteOffset + totalRead);
+				if (bytesRead === 0) break;
+				totalRead += bytesRead;
+			}
+			if (totalRead !== loc.byteLength) {
+				return this.byId.get(id);
+			}
+		} finally {
+			closeSync(fd);
+		}
+
+		const parsed = parseSessionEntryLine(buf.toString("utf8"));
+		if (!parsed || parsed.type === "session") {
+			return this.byId.get(id);
+		}
+
+		const fileIdx = this.fileIndexById.get(id);
+		if (fileIdx !== undefined && fileIdx >= 0 && fileIdx < this.fileEntries.length) {
+			this.fileEntries[fileIdx] = parsed;
+		}
+		this.byId.set(id, parsed);
+		this.evictedIds.delete(id);
+		return parsed;
+	}
+
 	// =========================================================================
 	// Tree Traversal
 	// =========================================================================
@@ -1814,10 +2292,13 @@ export class SessionManager {
 	}
 
 	getLeafEntry(): SessionEntry | undefined {
-		return this.leafId ? this.byId.get(this.leafId) : undefined;
+		return this.leafId ? this.getEntry(this.leafId) : undefined;
 	}
 
 	getEntry(id: string): SessionEntry | undefined {
+		if (this.evictedIds.has(id)) {
+			return this.rehydrateEntry(id);
+		}
 		return this.byId.get(id);
 	}
 
@@ -1828,7 +2309,7 @@ export class SessionManager {
 		const children: SessionEntry[] = [];
 		for (const entry of this.byId.values()) {
 			if (entry.parentId === parentId) {
-				children.push(entry);
+				children.push(this.evictedIds.has(entry.id) ? (this.rehydrateEntry(entry.id) ?? entry) : entry);
 			}
 		}
 		return children;
@@ -1878,11 +2359,11 @@ export class SessionManager {
 		const path: SessionEntry[] = [];
 		const visited = new Set<string>();
 		const startId = fromId ?? this.leafId;
-		let current = startId ? this.byId.get(startId) : undefined;
+		let current = startId ? this.getEntry(startId) : undefined;
 		while (current && !visited.has(current.id)) {
 			visited.add(current.id);
 			path.push(current);
-			current = current.parentId ? this.byId.get(current.parentId) : undefined;
+			current = current.parentId ? this.getEntry(current.parentId) : undefined;
 		}
 		path.reverse();
 		return path;
@@ -1893,7 +2374,15 @@ export class SessionManager {
 	 * Uses tree traversal from current leaf.
 	 */
 	buildContextEntries(): SessionEntry[] {
-		return buildContextEntries(this.getEntries(), this.leafId, this.byId);
+		const entries = buildContextEntries(this._getRawEntries(), this.leafId, this.byId);
+		if (this.evictedIds.size === 0) return entries;
+		const editedIds = new Set<string>();
+		for (const entry of entries) {
+			if (entry.type === "context_edit") editedIds.add(entry.targetId);
+		}
+		return entries.map((entry) =>
+			this.evictedIds.has(entry.id) && !editedIds.has(entry.id) ? (this.rehydrateEntry(entry.id) ?? entry) : entry,
+		);
 	}
 
 	/**
@@ -1901,7 +2390,19 @@ export class SessionManager {
 	 * Uses tree traversal from current leaf.
 	 */
 	buildSessionProjection(): SessionProjection {
-		return buildSessionProjection(this.getEntries(), this.leafId, this.byId);
+		if (this.evictedIds.size > 0) {
+			const active = buildContextEntries(this._getRawEntries(), this.leafId, this.byId);
+			const editedIds = new Set<string>();
+			for (const entry of active) {
+				if (entry.type === "context_edit") editedIds.add(entry.targetId);
+			}
+			for (const entry of active) {
+				if (this.evictedIds.has(entry.id) && !editedIds.has(entry.id)) {
+					this.rehydrateEntry(entry.id);
+				}
+			}
+		}
+		return buildSessionProjection(this._getRawEntries(), this.leafId, this.byId);
 	}
 
 	buildSessionContext(): SessionContext {
@@ -1928,6 +2429,7 @@ export class SessionManager {
 	 * change the leaf pointer. Entries cannot be modified or deleted.
 	 */
 	getEntries(): SessionEntry[] {
+		this._rehydrateAllEvicted();
 		return this.fileEntries.filter((e): e is SessionEntry => e.type !== "session");
 	}
 
@@ -2156,6 +2658,13 @@ export class SessionManager {
 			// The branch writes a new file; keeping the source locked would block resuming it elsewhere.
 			this.releaseWriteLock();
 			this.sessionFile = newSessionFile;
+			this.evictedIds.clear();
+			this.entryByteLocations.clear();
+			this.fileByteSize = 0;
+			this.mirroredEntryCount = 0;
+			if (this.mirrorKey) {
+				this.mirrorKey = { ...this.mirrorKey, sessionId: newSessionId };
+			}
 			this._buildIndex();
 
 			// Use the same rule as _persist(): write now if the branched path already
@@ -2165,6 +2674,9 @@ export class SessionManager {
 				this.flushed = true;
 			} else {
 				this.flushed = false;
+			}
+			if (this.fileEntries.length > 1) {
+				this._enqueueMirroredEntries();
 			}
 
 			return newSessionFile;
@@ -2187,7 +2699,17 @@ export class SessionManager {
 		}
 		this.fileEntries = [header, ...pathWithoutLabels, ...labelEntries];
 		this.sessionId = newSessionId;
+		this.evictedIds.clear();
+		this.entryByteLocations.clear();
+		this.fileByteSize = 0;
+		this.mirroredEntryCount = 0;
+		if (this.mirrorKey) {
+			this.mirrorKey = { ...this.mirrorKey, sessionId: newSessionId };
+		}
 		this._buildIndex();
+		if (this.fileEntries.length > 1) {
+			this._enqueueMirroredEntries();
+		}
 		return undefined;
 	}
 
@@ -2211,6 +2733,8 @@ export class SessionManager {
 		const resolvedPath = resolvePath(path);
 		let header: SessionHeader | null = null;
 		let preloadedFileEntries: FileEntry[] | undefined;
+		let preloadedLocations: Map<string, EntryByteLocation> | undefined;
+		let preloadedFileByteSize: number | undefined;
 		if (cwdOverride === undefined && existsSync(resolvedPath)) {
 			try {
 				header = readSessionHeader(resolvedPath);
@@ -2218,7 +2742,10 @@ export class SessionManager {
 				if (!(error instanceof SessionHeaderScanLimitError)) throw error;
 				// The bounded scan is only a discovery optimization. A full load remains
 				// authoritative for legacy files with very large headers or prefixes.
-				preloadedFileEntries = loadEntriesFromFile(resolvedPath);
+				const loaded = loadEntriesFromFileWithLocations(resolvedPath);
+				preloadedFileEntries = loaded.entries;
+				preloadedLocations = loaded.locations;
+				preloadedFileByteSize = loaded.fileByteSize;
 				const firstEntry = preloadedFileEntries[0];
 				header = firstEntry?.type === "session" ? firstEntry : null;
 			}
@@ -2226,7 +2753,17 @@ export class SessionManager {
 		const cwd = cwdOverride ?? (header ? getSessionHeaderCwd(header) : undefined) ?? process.cwd();
 		// If no sessionDir provided, derive from file's parent directory
 		const dir = sessionDir ? normalizePath(sessionDir) : resolve(resolvedPath, "..");
-		return new SessionManager(cwd, dir, resolvedPath, true, undefined, preloadedFileEntries, options);
+		return new SessionManager(
+			cwd,
+			dir,
+			resolvedPath,
+			true,
+			undefined,
+			preloadedFileEntries,
+			preloadedLocations,
+			preloadedFileByteSize,
+			options,
+		);
 	}
 
 	/**
@@ -2247,6 +2784,67 @@ export class SessionManager {
 	/** Create an in-memory session (no file persistence), optionally from entries held outside the filesystem. */
 	static inMemory(cwd: string = process.cwd(), options?: NewSessionOptions, entries?: FileEntry[]): SessionManager {
 		return new SessionManager(cwd, "", undefined, false, options, entries);
+	}
+
+	/**
+	 * Load a session from a pluggable `SessionStore` into an in-memory hydrated `SessionManager`,
+	 * optionally attaching a `TranscriptMirrorBatcher` for subsequent writes.
+	 */
+	static async openFromStore(
+		store: SessionStore,
+		key: SessionKey,
+		options?: { cwd?: string; sessionDir?: string; mirrorBatcher?: TranscriptMirrorBatcher },
+	): Promise<SessionManager> {
+		const loaded = await store.load(key);
+		const entries = loaded ?? [];
+		const header = entries.find((e): e is SessionHeader => e.type === "session");
+		const cwd = options?.cwd ?? (header ? getSessionHeaderCwd(header) : undefined) ?? process.cwd();
+		const sessionDir = options?.sessionDir ? normalizePath(options.sessionDir) : "";
+		const manager =
+			entries.length > 0
+				? new SessionManager(cwd, sessionDir, undefined, false, { id: key.sessionId }, entries)
+				: new SessionManager(cwd, sessionDir, undefined, false, { id: key.sessionId });
+		if (entries.length > 0) {
+			manager.mirroredEntryCount = manager.fileEntries.length;
+		}
+		if (options?.mirrorBatcher) {
+			manager.attachMirrorBatcher(options.mirrorBatcher, key);
+		}
+		return manager;
+	}
+
+	/**
+	 * List session summaries for `projectKey` from a pluggable `SessionStore`.
+	 * Uses `listSessionSummaries()` when implemented, falling back to `listSessions()` + `load()` + `foldSessionSummary()`.
+	 */
+	static async listFromStore(store: SessionStore, projectKey: string): Promise<SessionSummaryRecord[]> {
+		if (store.listSessionSummaries) {
+			const summaries = await store.listSessionSummaries(projectKey);
+			return [...summaries].sort((a, b) => b.mtime - a.mtime);
+		}
+		if (store.listSessions) {
+			const items = await store.listSessions(projectKey);
+			const records: SessionSummaryRecord[] = [];
+			for (const item of items) {
+				const key: SessionKey = { projectKey, sessionId: item.sessionId };
+				const entries = await store.load(key);
+				if (!entries) continue;
+				records.push(foldSessionSummary(undefined, key, entries, item.mtime));
+			}
+			return records.sort((a, b) => b.mtime - a.mtime);
+		}
+		return [];
+	}
+
+	/** Find sessions linked to a PR/MR URL, number, or branch query via `matchesPrRef`. */
+	static async findSessionsByPr(query: string | number, cwd?: string, sessionDir?: string): Promise<SessionInfo[]> {
+		const queryStr = String(query);
+		const sessions = cwd
+			? await SessionManager.list(cwd, sessionDir)
+			: sessionDir
+				? await SessionManager.listAll(sessionDir)
+				: await SessionManager.listAll();
+		return sessions.filter((session) => matchesPrRef(session.prRef, queryStr));
 	}
 
 	/**
@@ -2400,7 +2998,7 @@ export class SessionManager {
 
 		try {
 			if (!existsSync(sessionsDir)) return [];
-			const entries = await readdir(sessionsDir, { withFileTypes: true });
+			const entries = await withFdRetry(() => readdir(sessionsDir, { withFileTypes: true }), abortSignal);
 			const dirs = entries
 				.filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
 				.map((entry) => join(sessionsDir, entry.name));
@@ -2410,7 +3008,12 @@ export class SessionManager {
 				MAX_CONCURRENT_SESSION_DISCOVERY_LOADS,
 				async (dir) => {
 					try {
-						return (await readdir(dir)).filter((file) => file.endsWith(".jsonl")).map((file) => join(dir, file));
+						return (
+							(await withFdRetry(() => readdir(dir), abortSignal))
+								.filter((file) => file.endsWith(".jsonl"))
+								// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- `file` is a readdir entry name of `dir` (no separators), so the join stays inside the sessions directory
+								.map((file) => join(dir, file))
+						);
 					} catch {
 						return [];
 					}
@@ -2423,7 +3026,7 @@ export class SessionManager {
 				MAX_CONCURRENT_SESSION_DISCOVERY_LOADS,
 				async (path): Promise<SessionFileCandidate> => {
 					try {
-						return { path, stats: await stat(path) };
+						return { path, stats: await withFdRetry(() => stat(path), abortSignal) };
 					} catch {
 						return { path };
 					}

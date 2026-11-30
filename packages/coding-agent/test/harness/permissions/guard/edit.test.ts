@@ -182,8 +182,7 @@ describe("checkFile symlink containment (S01-006)", () => {
 		if (bashrc.kind === "ask") expect(bashrc.reason).toContain("arquivo sensível");
 
 		const ssh = editCall("Edit", join(project, "ssh-link"), false);
-		expect(ssh.kind).toBe("ask");
-		if (ssh.kind === "ask") expect(ssh.reason).toContain("arquivo sensível");
+		expect(ssh.kind).toBe("deny");
 
 		const dotenv = editCall("Write", join(project, "dotenv-link"), false);
 		expect(dotenv.kind).toBe("ask");
@@ -198,8 +197,7 @@ describe("checkFile symlink containment (S01-006)", () => {
 			if (realBashrc.kind === "ask") expect(realBashrc.reason).toContain("arquivo sensível");
 
 			const realSsh = editCall("Write", `${OUTSIDE_BASE}/.ssh/config`, false, OUTSIDE_BASE);
-			expect(realSsh.kind).toBe("ask");
-			if (realSsh.kind === "ask") expect(realSsh.reason).toContain("arquivo sensível");
+			expect(realSsh.kind).toBe("deny");
 		} finally {
 			process.env.HOME = prevHome;
 		}

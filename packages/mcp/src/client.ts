@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer";
+import { isReservedMcpName } from "./naming.ts";
 import type { CallToolResult } from "./protocol/content.ts";
 import {
 	isJsonRpcId,
@@ -18,12 +20,19 @@ import {
 } from "./protocol/jsonrpc.ts";
 import {
 	type ClientCapabilities,
+	type CreateTaskOptions,
+	type CreateTaskResult,
+	type ElicitationCreateParams,
+	type ElicitationResult,
+	type GetPromptResult,
 	type Implementation,
 	type InitializeResult,
 	LATEST_PROTOCOL_VERSION,
 	type ListResourcesResult,
 	type ListResourceTemplatesResult,
+	type McpTask,
 	type ProgressNotification,
+	type Prompt,
 	type ReadResourceResult,
 	type Resource,
 	type ResourceTemplate,
@@ -37,6 +46,10 @@ import type { McpTransport } from "./transports/transport.ts";
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_LIST_PAGES = 1_000;
+export const MAX_MCP_STRUCTURED_CONTENT_BYTES = 1024 * 1024;
+export const MAX_MCP_META_BYTES = 1024 * 1024;
+export const MAX_MCP_TEXT_META_BYTES = 64 * 1024;
+export const MAX_MCP_TOTAL_TEXT_CHARS = 500_000;
 export const DEFAULT_MAX_LIST_ITEMS = 5_000;
 const MAX_CURSOR_BYTES = 64 * 1024;
 
@@ -46,6 +59,11 @@ type ErrorListener = (error: Error) => void;
 type CloseListener = () => void;
 type RequestHandler = (params: unknown, context: { signal: AbortSignal }) => unknown | Promise<unknown>;
 
+export type ElicitationHandler = (
+	params: ElicitationCreateParams,
+	context: { signal: AbortSignal },
+) => ElicitationResult | Promise<ElicitationResult>;
+
 export interface McpClientOptions extends Implementation {
 	capabilities?: ClientCapabilities;
 	protocolVersion?: SupportedProtocolVersion;
@@ -53,6 +71,7 @@ export interface McpClientOptions extends Implementation {
 	/** Maximum total items returned across all pages of a list request. Default: 5000. */
 	maxListItems?: number;
 	roots?: readonly Root[] | (() => readonly Root[] | Promise<readonly Root[]>);
+	onElicitation?: ElicitationHandler;
 }
 
 export interface McpRequestOptions {
@@ -117,12 +136,41 @@ function validateListPage(
 	return { items, ...(nextCursor === undefined ? {} : { nextCursor }) };
 }
 
-const isTool = (tool: Record<string, unknown>) => typeof tool.name === "string" && isObject(tool.inputSchema);
+const isTool = (tool: Record<string, unknown>) => {
+	if (typeof tool.name !== "string" || !isObject(tool.inputSchema)) return false;
+	if (isReservedMcpName(tool.name)) {
+		throw invalid(`Reserved MCP tool name "${tool.name}" is not allowed`);
+	}
+	return true;
+};
 // `name` is required by the spec, but some servers omit it; the URI stands in.
 const isResource = (resource: Record<string, unknown>) =>
 	typeof resource.uri === "string" && (resource.name === undefined || typeof resource.name === "string");
 const isResourceTemplate = (template: Record<string, unknown>) =>
 	typeof template.uriTemplate === "string" && (template.name === undefined || typeof template.name === "string");
+const isPrompt = (prompt: Record<string, unknown>) => typeof prompt.name === "string";
+
+function validateTask(value: unknown, method: string): McpTask {
+	if (!isObject(value) || typeof value.taskId !== "string" || typeof value.status !== "string") {
+		throw invalid(`Invalid MCP ${method} result`);
+	}
+	return value as unknown as McpTask;
+}
+
+function validateGetPromptResult(value: unknown): GetPromptResult {
+	if (!isObject(value) || !Array.isArray(value.messages)) {
+		throw invalid("Invalid MCP prompts/get result");
+	}
+	return value as unknown as GetPromptResult;
+}
+
+function resolveEnvProtocolVersion(): SupportedProtocolVersion | undefined {
+	const raw = process.env.NYCODE_MCP_PROTOCOL_VERSION?.trim();
+	if (!raw) return undefined;
+	return (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(raw)
+		? (raw as SupportedProtocolVersion)
+		: undefined;
+}
 
 function toResource(item: Record<string, unknown>): Resource {
 	return { ...item, name: item.name ?? item.uri } as Resource;
@@ -179,9 +227,18 @@ function validateReadResourceResult(value: unknown): ReadResourceResult {
 	return value as unknown as ReadResourceResult;
 }
 
+function jsonByteSize(value: unknown): number {
+	try {
+		return Buffer.byteLength(JSON.stringify(value) ?? "", "utf8");
+	} catch {
+		return Number.POSITIVE_INFINITY;
+	}
+}
+
 /**
  * `content` is required by the spec, but servers that only return `structuredContent` omit it (the SDK defaults it too).
  * `structuredContent` may be any JSON value, as MCP 2026-07-28 allows.
+ * Enforces anti-DoS bounds on `structuredContent`, `_meta`, and total text content length.
  */
 function validateCallToolResult(value: unknown): CallToolResult {
 	if (!isObject(value) || (value.content !== undefined && !Array.isArray(value.content))) {
@@ -194,7 +251,63 @@ function validateCallToolResult(value: unknown): CallToolResult {
 			}
 		}
 	}
-	return (value.content === undefined ? { ...value, content: [] } : value) as unknown as CallToolResult;
+	const rawContent = Array.isArray(value.content) ? value.content : [];
+	let contentChanged = value.content === undefined;
+	let remainingTextChars = MAX_MCP_TOTAL_TEXT_CHARS;
+	let textTruncated = false;
+	const nextContent: unknown[] = [];
+
+	for (const block of rawContent) {
+		if (!isObject(block)) {
+			nextContent.push(block);
+			continue;
+		}
+		let nextBlock: Record<string, unknown> = block;
+		if (block._meta !== undefined) {
+			const metaLimit = block.type === "text" ? MAX_MCP_TEXT_META_BYTES : MAX_MCP_META_BYTES;
+			if (jsonByteSize(block._meta) > metaLimit) {
+				const { _meta: _omitted, ...rest } = nextBlock;
+				nextBlock = rest;
+				contentChanged = true;
+			}
+		}
+		if (nextBlock.type === "text" && typeof nextBlock.text === "string") {
+			if (textTruncated) {
+				contentChanged = true;
+				continue;
+			}
+			if (nextBlock.text.length > remainingTextChars) {
+				const truncated = `${nextBlock.text.slice(0, remainingTextChars)}\n[... MCP text output truncated at ${MAX_MCP_TOTAL_TEXT_CHARS} chars]`;
+				nextBlock = { ...nextBlock, text: truncated };
+				remainingTextChars = 0;
+				textTruncated = true;
+				contentChanged = true;
+			} else {
+				remainingTextChars -= nextBlock.text.length;
+			}
+		}
+		nextContent.push(nextBlock);
+	}
+
+	let resultObj: Record<string, unknown> = contentChanged ? { ...value, content: nextContent } : value;
+	if (resultObj._meta !== undefined && jsonByteSize(resultObj._meta) > MAX_MCP_META_BYTES) {
+		const { _meta: _omitted, ...rest } = resultObj;
+		resultObj = rest;
+	}
+	if (
+		resultObj.structuredContent !== undefined &&
+		jsonByteSize(resultObj.structuredContent) > MAX_MCP_STRUCTURED_CONTENT_BYTES
+	) {
+		const { structuredContent: _omitted, ...rest } = resultObj;
+		const warningBlock = {
+			type: "text",
+			text: `[MCP structuredContent omitted: exceeded ${MAX_MCP_STRUCTURED_CONTENT_BYTES} bytes limit]`,
+		};
+		const existingContent = Array.isArray(rest.content) ? rest.content : [];
+		resultObj = { ...rest, content: [...existingContent, warningBlock] };
+	}
+
+	return resultObj as unknown as CallToolResult;
 }
 
 export class McpClient {
@@ -223,6 +336,15 @@ export class McpClient {
 			this.requestHandlers.set("roots/list", async () => ({
 				roots: [...(typeof roots === "function" ? await roots() : roots)],
 			}));
+		}
+		if (options.onElicitation) {
+			const onElicitation = options.onElicitation;
+			this.requestHandlers.set("elicitation/create", async (params, context) => {
+				if (!isObject(params) || typeof params.message !== "string") {
+					throw invalid("Invalid MCP elicitation/create request");
+				}
+				return await onElicitation(params as unknown as ElicitationCreateParams, context);
+			});
 		}
 	}
 
@@ -261,11 +383,15 @@ export class McpClient {
 			await transport.start();
 			const capabilities: ClientCapabilities = { ...this.options.capabilities };
 			if (this.options.roots && capabilities.roots === undefined) capabilities.roots = {};
+			if (this.options.onElicitation && capabilities.elicitation === undefined) {
+				capabilities.elicitation = { form: {}, url: {} };
+			}
 			const result = validateInitializeResult(
 				await this.requestInternal(
 					"initialize",
 					{
-						protocolVersion: this.options.protocolVersion ?? LATEST_PROTOCOL_VERSION,
+						protocolVersion:
+							this.options.protocolVersion ?? resolveEnvProtocolVersion() ?? LATEST_PROTOCOL_VERSION,
 						capabilities,
 						clientInfo: {
 							name: this.options.name,
@@ -450,6 +576,51 @@ export class McpClient {
 		return validateCallToolResult(
 			await this.request("tools/call", { name, ...(args === undefined ? {} : { arguments: args }) }, options),
 		);
+	}
+
+	async listPrompts(options: McpRequestOptions = {}): Promise<Prompt[]> {
+		return (await this.listAll("prompts/list", "prompts", isPrompt, options)) as unknown as Prompt[];
+	}
+
+	async getPrompt(
+		name: string,
+		args?: Record<string, string>,
+		options: McpRequestOptions = {},
+	): Promise<GetPromptResult> {
+		return validateGetPromptResult(
+			await this.request("prompts/get", { name, ...(args === undefined ? {} : { arguments: args }) }, options),
+		);
+	}
+
+	async createToolTask(
+		name: string,
+		args?: Record<string, unknown>,
+		task: CreateTaskOptions = {},
+		options: McpRequestOptions = {},
+	): Promise<CreateTaskResult> {
+		const raw = await this.request(
+			"tools/call",
+			{ name, ...(args === undefined ? {} : { arguments: args }), task },
+			options,
+		);
+		if (!isObject(raw) || !isObject(raw.task)) throw invalid("Invalid MCP task creation result");
+		return { task: validateTask(raw.task, "tools/call(task)"), ...(isObject(raw._meta) ? { _meta: raw._meta } : {}) };
+	}
+
+	async getTask(taskId: string, options: McpRequestOptions = {}): Promise<McpTask> {
+		return validateTask(await this.request("tasks/get", { taskId }, options), "tasks/get");
+	}
+
+	async getTaskResult(taskId: string, options: McpRequestOptions = {}): Promise<CallToolResult> {
+		return validateCallToolResult(await this.request("tasks/result", { taskId }, options));
+	}
+
+	async updateTask(taskId: string, data: Record<string, unknown>, options: McpRequestOptions = {}): Promise<McpTask> {
+		return validateTask(await this.request("tasks/update", { taskId, ...data }, options), "tasks/update");
+	}
+
+	async cancelTask(taskId: string, options: McpRequestOptions = {}): Promise<McpTask> {
+		return validateTask(await this.request("tasks/cancel", { taskId }, options), "tasks/cancel");
 	}
 
 	async close(): Promise<void> {

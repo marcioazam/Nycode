@@ -45,8 +45,53 @@ export const MAX_OUTPUT_ITEMS = 100_000;
 const IMAGE_HELPER_EXPECTS =
 	'image expects a non-empty image URL string, an object with image_url, or an image block { type: "image", data, mimeType }';
 
-export const PRELUDE_SOURCE: string = `(function (bridge, toolsJson, globalsJson, storeJson) {
+export const PRELUDE_SOURCE: string = `(function (bridge, toolsJson, globalsJson, storeJson, forbidNondeterministic) {
 	"use strict";
+
+	if (forbidNondeterministic === true) {
+		class DeterministicWorkflowError extends Error {
+			constructor(message) {
+				super(message);
+				this.name = "DeterministicWorkflowError";
+			}
+		}
+		Object.defineProperty(globalThis, "DeterministicWorkflowError", {
+			value: DeterministicWorkflowError,
+			writable: false,
+			enumerable: false,
+			configurable: false,
+		});
+		const OriginalDate = Date;
+		function DeterministicDate(...args) {
+			if (!new.target || args.length === 0) {
+				throw new DeterministicWorkflowError(
+					"Date() and new Date() without arguments are forbidden in deterministic workflow mode",
+				);
+			}
+			return Reflect.construct(OriginalDate, args, new.target);
+		}
+		Object.setPrototypeOf(DeterministicDate, OriginalDate);
+		DeterministicDate.prototype = OriginalDate.prototype;
+		OriginalDate.prototype.constructor = DeterministicDate;
+		const forbidDateNow = () => {
+			throw new DeterministicWorkflowError("Date.now() is forbidden in deterministic workflow mode");
+		};
+		DeterministicDate.now = forbidDateNow;
+		DeterministicDate.parse = OriginalDate.parse;
+		DeterministicDate.UTC = OriginalDate.UTC;
+		OriginalDate.now = forbidDateNow;
+		globalThis.Date = DeterministicDate;
+		Math.random = () => {
+			throw new DeterministicWorkflowError("Math.random() is forbidden in deterministic workflow mode");
+		};
+		if (typeof performance === "object" && performance !== null && typeof performance.now === "function") {
+			const deterministicPerformance = Object.create(null);
+			deterministicPerformance.now = () => {
+				throw new DeterministicWorkflowError("performance.now() is forbidden in deterministic workflow mode");
+			};
+			globalThis.performance = deterministicPerformance;
+		}
+	}
 
 	// Freeze every object reachable from the built-in globals, plus the intrinsics that are only
 	// reachable from instances (iterator and generator prototypes, %TypedArray%).

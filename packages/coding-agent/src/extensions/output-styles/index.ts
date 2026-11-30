@@ -29,6 +29,7 @@ import { parseClaudeFrontmatter } from "../_shared/commands/frontmatter.ts";
 import { addPromptSection, replaceDefaultInstructions } from "../_shared/commands/prompt-options.ts";
 import { isProjectApproved } from "../_shared/project/project-approval.ts";
 import { ancestorDirs } from "../_shared/project/project-root.ts";
+import { cliSettings } from "../_shared/settings/cli-settings.ts";
 import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { installedPlugins, pluginComponentPath } from "../_shared/settings/plugins.ts";
@@ -93,12 +94,14 @@ function styleText(style: OutputStyle): string {
 	return `## Output Style: ${style.name}\n\n${style.body}`;
 }
 
+export const DEFAULT_STYLE_NAME = "Default";
+
 /** Apply a style per Claude semantics: replace the coding instructions unless the
  * style keeps them; fall back to appending when the marker is absent. */
 export function applyStyle(systemPrompt: string, style: OutputStyle): string {
 	const styleSection = styleText(style);
 	if (!style.keepCodingInstructions) {
-		for (const marker of [CODING_BASE_MARKER, LEGACY_CODING_BASE_MARKER]) {
+		for (const marker of ["</docs>", CODING_BASE_MARKER, LEGACY_CODING_BASE_MARKER]) {
 			const idx = systemPrompt.indexOf(marker);
 			if (idx !== -1) return `${styleSection}${systemPrompt.slice(idx + marker.length)}`;
 		}
@@ -179,13 +182,21 @@ export function settingsFiles(cwd: string, home: string, trusted: boolean): stri
 	return claudeSettingsChain(cwd, home, trusted);
 }
 
+/** The managed `outputStyle` override when set in managed-settings.json (non-empty string). */
+export function readManagedStyleName(managed: Record<string, unknown> = readManagedSettings()): string | undefined {
+	if (typeof managed.outputStyle !== "string") return undefined;
+	const trimmed = managed.outputStyle.trim();
+	return trimmed.length > 0 ? trimmed : undefined;
+}
+
 /** The `outputStyle` recorded in settings, last file winning; a managed policy
  * value wins over every file, per Claude's settings precedence. */
 export function readActiveStyleName(
 	files: string[],
 	managed: Record<string, unknown> = readManagedSettings(),
 ): string | undefined {
-	if (typeof managed.outputStyle === "string") return managed.outputStyle;
+	const managedName = readManagedStyleName(managed);
+	if (managedName !== undefined) return managedName;
 	let name: string | undefined;
 	for (const settings of readSettingsChain(files)) {
 		if (typeof settings.outputStyle === "string") name = settings.outputStyle;
@@ -194,13 +205,14 @@ export function readActiveStyleName(
 }
 
 export function styleForName(styles: OutputStyle[], name: string | undefined): OutputStyle | undefined {
-	return name ? styles.find((style) => style.name === name) : undefined;
+	if (!name || name.toLowerCase() === DEFAULT_STYLE_NAME.toLowerCase()) return undefined;
+	return styles.find((style) => style.name === name);
 }
 
-/** Record the choice in the local settings file, returning a message to show when it
- * cannot be recorded. The file also carries permissions, hooks and env, so a present but
- * unparseable one is left alone rather than replaced by the style choice alone. */
-function persistActiveStyle(file: string, name: string): string | undefined {
+/** Record (or clear when `name === undefined`) the choice in the settings file, returning a message
+ * to show when it cannot be recorded. The file also carries permissions, hooks and env, so a present
+ * but unparseable one is left alone rather than replaced by the style choice alone. */
+function persistActiveStyle(file: string, name: string | undefined): string | undefined {
 	const label = path.basename(file);
 	let raw: string | undefined;
 	try {
@@ -209,6 +221,7 @@ function persistActiveStyle(file: string, name: string): string | undefined {
 		// Only a missing file means start fresh; anything else is the user's file to keep.
 		if ((error as NodeJS.ErrnoException).code !== "ENOENT")
 			return `${label} could not be read; the style applies to this session only`;
+		if (name === undefined) return undefined;
 	}
 	let config: Record<string, unknown> = {};
 	if (raw !== undefined) {
@@ -219,7 +232,8 @@ function persistActiveStyle(file: string, name: string): string | undefined {
 			return `${label} is not valid JSON; the style applies to this session only`;
 		}
 	}
-	config.outputStyle = name;
+	if (name === undefined) delete config.outputStyle;
+	else config.outputStyle = name;
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	atomicWriteFile(file, `${JSON.stringify(config, null, 2)}\n`);
 	return undefined;
@@ -229,31 +243,35 @@ export default function outputStylesExtension(nycode: ExtensionAPI) {
 	let styles: OutputStyle[] = [];
 	let activeName: string | undefined;
 	let localSettingsPath = "";
+	let projectTrusted = false;
 
 	nycode.on("session_start", async (_event, ctx) => {
 		const home = os.homedir();
 		// A project style body is injected verbatim into the system prompt, so only honor
 		// project styles / selection once the project is approved. isProjectTrusted alone
 		// is true for a repo nycode never asked about; see project-approval.
-		const trusted = await isProjectApproved(ctx);
+		projectTrusted = await isProjectApproved(ctx);
 		// Precedence low to high: builtin, plugin, then the user's and project's own
 		// dirs, so a same-named user or project style overrides a plugin's.
-		styles = loadStyles([getBuiltinStylesDir(), ...pluginStyleDirs(home), ...styleDirs(ctx.cwd, trusted)]);
+		styles = loadStyles([getBuiltinStylesDir(), ...pluginStyleDirs(home), ...styleDirs(ctx.cwd, projectTrusted)]);
 		// Persist the choice to the file the read chain reads last, so it is read back:
 		// the nearest local file or .claude directory could sit at an intermediate
 		// ancestor the chain never consults.
 		localSettingsPath = localSettingsFile(ctx.cwd, home);
-		// Claude's force-for-plugin: the first loaded forced plugin style applies
-		// automatically, overriding the outputStyle setting.
+		// Strict precedence: Managed > force-for-plugin > CLI/Local/Project/User settings.
+		const managedName = readManagedStyleName();
 		const forced = forcedPluginStyle(loadStyles(pluginStyleDirs(home)));
-		activeName = forced?.name ?? readActiveStyleName(settingsFiles(ctx.cwd, home, trusted));
+		activeName = managedName ?? forced?.name ?? readActiveStyleName(settingsFiles(ctx.cwd, home, projectTrusted), {});
 		const active = styleForName(styles, activeName);
 		if (active) ctx.ui.notify(`Output style: ${active.name}`, "info");
 	});
 
 	nycode.on("before_agent_start", (event) => {
 		const active = styleForName(styles, activeName);
-		if (!active || active.body.length === 0) return;
+		if (!active || active.body.length === 0) {
+			if (event.systemPromptOptions?.sections) delete event.systemPromptOptions.sections.output_style;
+			return;
+		}
 		const text = styleText(active);
 		if (
 			active.keepCodingInstructions
@@ -264,36 +282,76 @@ export default function outputStylesExtension(nycode: ExtensionAPI) {
 		return { systemPrompt: applyStyle(event.systemPrompt, active) };
 	});
 
-	const activateStyle = (ctx: ExtensionCommandContext, name: string): void => {
+	const activateStyle = (ctx: ExtensionCommandContext, name: string | undefined): void => {
+		const managedName = readManagedStyleName();
+		if (managedName !== undefined) {
+			ctx.ui.notify(
+				`Output style is locked to "${managedName}" by managed policy and cannot be changed.`,
+				"warning",
+			);
+			return;
+		}
 		activeName = name;
-		const failure = persistActiveStyle(localSettingsPath, name);
-		ctx.ui.notify(failure ?? `Output style set to ${name} (applies next turn)`, failure ? "error" : "info");
+		const displayName = name ?? DEFAULT_STYLE_NAME;
+		// Never write into an unapproved repository's `.claude/settings.local.json`.
+		let targetPath: string | undefined;
+		if (projectTrusted) {
+			targetPath = localSettingsPath;
+		} else if (cliSettings().sources.has("user")) {
+			targetPath = path.join(userConfigDir(), "settings.json");
+		}
+		if (!targetPath) {
+			ctx.ui.notify(
+				name === undefined
+					? "Output style reset to Default (applies to this session only)"
+					: `Output style set to ${displayName} (applies to this session only)`,
+				"info",
+			);
+			return;
+		}
+		const failure = persistActiveStyle(targetPath, name);
+		const successMessage =
+			name === undefined
+				? "Output style reset to Default (applies next turn)"
+				: `Output style set to ${displayName} (applies next turn)`;
+		ctx.ui.notify(failure ?? successMessage, failure ? "error" : "info");
 	};
 
 	nycode.registerCommand("output-style", {
 		description: "Choose the active Claude output style (or /output-style <name>)",
-		// /output-style <name> takes a style name, so complete the discovered names by the
-		// typed prefix (case-insensitive, like the handler's own name lookup). An empty
-		// prefix offers every style.
+		// /output-style <name> takes a style name (including "Default" to reset), completed by prefix.
 		getArgumentCompletions: (argumentPrefix) => {
 			const prefix = argumentPrefix.trim().toLowerCase();
-			return styles
+			const items = styles
 				.filter((style) => style.name.toLowerCase().startsWith(prefix))
 				.map((style) => ({
 					value: style.name,
 					label: style.name,
 					...(style.description ? { description: style.description } : {}),
 				}));
+			if (
+				DEFAULT_STYLE_NAME.toLowerCase().startsWith(prefix) &&
+				!styles.some((style) => style.name.toLowerCase() === DEFAULT_STYLE_NAME.toLowerCase())
+			) {
+				items.unshift({
+					value: DEFAULT_STYLE_NAME,
+					label: DEFAULT_STYLE_NAME,
+					description: "Reset to default system prompt",
+				});
+			}
+			return items;
 		},
 		handler: async (args, ctx) => {
 			const requested = args.trim();
 			if (requested) {
+				if (requested.toLowerCase() === DEFAULT_STYLE_NAME.toLowerCase()) {
+					activateStyle(ctx, undefined);
+					return;
+				}
 				const picked = styles.find((style) => style.name.toLowerCase() === requested.toLowerCase());
 				if (!picked) {
-					ctx.ui.notify(
-						`Unknown output style: ${requested}. Available: ${styles.map((style) => style.name).join(", ")}`,
-						"error",
-					);
+					const available = [DEFAULT_STYLE_NAME, ...styles.map((style) => style.name)].join(", ");
+					ctx.ui.notify(`Unknown output style: ${requested}. Available: ${available}`, "error");
 					return;
 				}
 				activateStyle(ctx, picked.name);
@@ -303,17 +361,19 @@ export default function outputStylesExtension(nycode: ExtensionAPI) {
 				ctx.ui.notify("/output-style requires interactive mode", "error");
 				return;
 			}
-			if (styles.length === 0) {
-				ctx.ui.notify("No output styles found in .claude/output-styles", "info");
-				return;
-			}
-			const labels = styles.map((style) =>
-				style.description ? `${style.name} — ${style.description}` : style.name,
-			);
+			const defaultLabel = `${DEFAULT_STYLE_NAME} — Reset to default system prompt`;
+			const labels = [
+				defaultLabel,
+				...styles.map((style) => (style.description ? `${style.name} — ${style.description}` : style.name)),
+			];
 			const choice = await ctx.ui.select("Output style:", labels);
 			if (!choice) return;
-			const picked = styles[labels.indexOf(choice)];
-			activateStyle(ctx, picked.name);
+			if (choice === defaultLabel) {
+				activateStyle(ctx, undefined);
+				return;
+			}
+			const picked = styles[labels.indexOf(choice) - 1];
+			if (picked) activateStyle(ctx, picked.name);
 		},
 	});
 }

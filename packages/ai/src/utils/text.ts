@@ -1,5 +1,12 @@
 import type { ImageContent, SystemMessage, TextContent, ThinkingContent, ToolCall } from "../types.ts";
 
+/**
+ * Explicit boundary dividing static, globally cacheable system prompt content from dynamic,
+ * session- or workspace-specific content. Providers that support multiple system blocks (such as
+ * Anthropic Messages) split on this marker to place independent prompt-cache breakpoints.
+ */
+export const SYSTEM_PROMPT_DYNAMIC_BOUNDARY = "__SYSTEM_PROMPT_DYNAMIC_BOUNDARY__";
+
 type Content = TextContent | ImageContent | ThinkingContent | ToolCall;
 
 /** Extract and join text from message content. */

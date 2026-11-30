@@ -1,4 +1,5 @@
 import * as Diff from "diff";
+import { sanitizeDiffDisplayText } from "../../../utils/ansi.ts";
 import { theme } from "../theme/theme.ts";
 
 /**
@@ -36,10 +37,10 @@ function isDiffSpace(character: string): boolean {
 }
 
 /**
- * Replace tabs with spaces for consistent rendering.
+ * Sanitize untrusted diff text (ANSI, bidi controls, C0/C1, invisible tags) and replace tabs with spaces.
  */
 function replaceTabs(text: string): string {
-	return text.replace(/\t/g, "   ");
+	return sanitizeDiffDisplayText(text).replace(/\t/g, "   ");
 }
 
 /**
@@ -118,7 +119,7 @@ export function renderDiff(diffText: string, _options: RenderDiffOptions = {}): 
 		const parsed = parseDiffLine(line);
 
 		if (!parsed) {
-			result.push(theme.fg("toolDiffContext", line));
+			result.push(theme.fg("toolDiffContext", replaceTabs(line)));
 			i++;
 			continue;
 		}

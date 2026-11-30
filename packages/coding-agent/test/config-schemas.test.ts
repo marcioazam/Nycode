@@ -323,4 +323,42 @@ describe("generated configuration schemas", () => {
 			expect(() => validateThemeJson("invalid", invalid)).toThrow(/additional properties/i);
 		}
 	});
+
+	it("validates all 6 hook variants, statusLine.refreshInterval, and governance settings in settings.schema.json", () => {
+		const validator = Compile(SettingsSchema);
+
+		expect(
+			validator.Check({
+				hooks: {
+					PreToolUse: [
+						{
+							matcher: "Bash",
+							hooks: [
+								{ type: "command", command: "echo hi", args: ["-n"], shell: "bash", timeout: 10, async: false },
+								{
+									type: "http",
+									url: "https://example.com/hook",
+									headers: { X: "1" },
+									allowedEnvVars: ["TOKEN"],
+								},
+								{ type: "prompt", prompt: "Allow? $ARGUMENTS", model: "claude-haiku" },
+								{ type: "agent", prompt: "Verify $ARGUMENTS", systemPrompt: "Be strict" },
+								{ type: "mcp_tool", server: "srv", tool: "check", input: { path: "src/index.ts" } },
+								{ type: "internal", name: "guard", timeout: 5 },
+							],
+						},
+					],
+				},
+				statusLine: { type: "command", command: "echo ok", padding: 1, refreshInterval: 5 },
+				fileCheckpointingEnabled: true,
+				disableBypassPermissionsMode: "disable",
+				allowManagedHooksOnly: true,
+				disableAllHooks: false,
+				httpHookAllowedEnvVars: ["API_TOKEN"],
+			}),
+		).toBe(true);
+
+		expect(validator.Check({ statusLine: { type: "command", command: "echo ok", refreshInterval: 0 } })).toBe(false);
+		expect(validator.Check({ hooks: { PreToolUse: [{ hooks: [{ type: "http" }] }] } })).toBe(false);
+	});
 });

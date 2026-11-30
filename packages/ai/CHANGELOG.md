@@ -4,6 +4,9 @@
 
 ### Added
 
+- Added Anthropic `context_management` wire support (`context-management-2025-06-27`, `clear_tool_uses_20250919`, `clear_thinking_20251015`, opt-in `compact_20260112`) with `applied_edits` diagnostics, thread prefix hashing, and session-scoped HTTP 400 fallback
+- Added `AssistantStopDetails` (`refusal` / `overload`), `fallbackModels` forwarding, and prompt-cache `<= 4` `cache_control` breakpoint enforcement across API key and OAuth paths
+- Re-exported `@nycode/telemetry` and `@nycode/telemetry/render` OTLP serializers from `@nycode/ai`
 - DeepSeek image token estimate (14 px patches, 544 px floor, 1024 token cap) and configurable `charsPerToken` and `imageTokens` in token estimation
 - `foldUnsupportedKeywords`: dobra keywords de schema nao suportadas pelo provedor em strings/descriptions de enum com `NYCODE_STRICT_SCHEMA_FOLD=1` (achado 26 da auditoria ZCode)
 - `sanitizeErrorText` redacts bearer tokens, API keys, cloud credentials, PEM private keys and URL secrets from untrusted error text in linear time (an unterminated PEM key is redacted to the end); telemetry spans use it (ZCode audit finding 18)

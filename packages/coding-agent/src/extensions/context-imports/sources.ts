@@ -1,9 +1,70 @@
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { AGENTS_FILE_NAMES } from "../_shared/project/context-files.ts";
 import { managedSettingsPath } from "../_shared/settings/managed-settings.ts";
+import { claudeSettingsChain, readSettingsChain } from "../_shared/settings/settings-chain.ts";
 import { stripBlockComments } from "../_shared/shell/strip-comments.ts";
+import { isRecord } from "../_shared/util/values.ts";
 import { expandHome, realRoots } from "./imports.ts";
+
+/** Policy governing which repository/user instruction files (CLAUDE.md / AGENTS.md) load. */
+export type InstructionFilesMode = "claude-md-or-agents-md" | "claude-md-and-agents-md" | "claude-md" | "managed-only";
+
+export const INSTRUCTION_FILES_ENV = "NYCODE_INSTRUCTION_FILES";
+
+const INSTRUCTION_FILES_MODES = new Set<InstructionFilesMode>([
+	"claude-md-or-agents-md",
+	"claude-md-and-agents-md",
+	"claude-md",
+	"managed-only",
+]);
+
+/** Tolerant parser for InstructionFilesMode values from env or settings. */
+export function parseInstructionFilesMode(raw: unknown): InstructionFilesMode | undefined {
+	if (typeof raw !== "string") return undefined;
+	const normalized = raw.trim().toLowerCase() as InstructionFilesMode;
+	return INSTRUCTION_FILES_MODES.has(normalized) ? normalized : undefined;
+}
+
+function readModeFromObject(obj: unknown): InstructionFilesMode | undefined {
+	if (!isRecord(obj)) return undefined;
+	const direct = parseInstructionFilesMode(obj.instructionFiles);
+	if (direct) return direct;
+	if (isRecord(obj.harness)) return parseInstructionFilesMode(obj.harness.instructionFiles);
+	return undefined;
+}
+
+/** Resolve instructionFiles mode with precedence: managed-only > managed settings > env > settings chain > default. */
+export function resolveInstructionFilesMode(options: {
+	cwd: string;
+	home: string;
+	trusted: boolean;
+	managed?: Record<string, unknown>;
+	env?: Record<string, string | undefined>;
+	flagManagedOnly?: boolean;
+	nycodeSettings?: unknown;
+}): InstructionFilesMode {
+	if (options.flagManagedOnly) return "managed-only";
+	const managedMode = readModeFromObject(options.managed);
+	if (managedMode === "managed-only") return "managed-only";
+	const envMode = parseInstructionFilesMode((options.env ?? process.env)[INSTRUCTION_FILES_ENV]);
+	if (managedMode) return managedMode;
+	if (envMode) return envMode;
+	const nycodeMode = readModeFromObject(options.nycodeSettings);
+	if (nycodeMode) return nycodeMode;
+	let chainMode: InstructionFilesMode | undefined;
+	for (const settings of readSettingsChain(claudeSettingsChain(options.cwd, options.home, options.trusted))) {
+		const m = readModeFromObject(settings);
+		if (m) chainMode = m;
+	}
+	return chainMode ?? "claude-md-or-agents-md";
+}
+
+/** SHA-256 hash of normalized instruction file body for duplicate-content suppression. */
+export function contentSha256(text: string): string {
+	return createHash("sha256").update(text.trim()).digest("hex");
+}
 
 /** Claude loads a context file (CLAUDE.md and friends) of up to 4 MiB in full and
  * skips a larger one. */
@@ -127,17 +188,12 @@ export function additionalDirExtras(
 	return extras;
 }
 
-/** The CLAUDE.md files nycode passed over.
+/** The sibling CLAUDE.md files alongside AGENTS.md / AGENTS.override.md files nycode loaded natively.
  *
- * Claude Code reads CLAUDE.md and never AGENTS.md, and its documented recipe for a
- * repository that already has an AGENTS.md is a CLAUDE.md that imports it and adds
- * Claude-specific instructions below (memory.md, "AGENTS.md"). nycode loads one context
- * file per directory and prefers AGENTS.md, so on exactly that layout the
- * Claude-specific half never reaches the prompt. Each one found here is loaded like
- * any other project file: exclude-checked, comment-stripped, imports expanded.
- *
- * The `@AGENTS.md` the recipe opens with costs nothing: nycode's own file paths already
- * seed the import seen-set, so the body it names is not injected a second time. */
+ * When a repository carries both AGENTS.md (loaded natively by nycode) and a sibling CLAUDE.md
+ * with Claude-specific instructions (often opening with `@AGENTS.md`), loading the sibling keeps
+ * those additional instructions visible. The `@AGENTS.md` import costs nothing because nycode's own
+ * file paths and SHA-256 content hashes already seed the deduplication sets. */
 export function siblingClaudeMdFiles(
 	native: Array<{ path: string; content: string }>,
 ): Array<{ path: string; content: string }> {

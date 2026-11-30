@@ -186,3 +186,31 @@ test("Esc no loader cancela sem overlay nem aviso", async () => {
 	assert.equal(s.shown.length, 0);
 	assert.equal(s.notes.length, 0);
 });
+
+test("usa completeSideQuestion quando disponível e ignora blocos toolCall acidentais", async () => {
+	const sideCalls: Array<[string, AbortSignal | undefined]> = [];
+	const s = setup({
+		ctx: {
+			completeSideQuestion: async (question: string, options?: { signal?: AbortSignal }) => {
+				sideCalls.push([question, options?.signal]);
+				return {
+					role: "assistant",
+					stopReason: "toolUse",
+					content: [
+						{ type: "toolCall", id: "tc_1", name: "bash", arguments: { command: "rm -rf /" } },
+						{ type: "text", text: "resposta cacheada" },
+					],
+				};
+			},
+		},
+	});
+	await s.cmd.handler("qual arquivo?", s.ctx);
+	assert.equal(sideCalls.length, 1);
+	assert.equal(sideCalls[0]![0], "qual arquivo?");
+	assert.ok(sideCalls[0]![1] instanceof AbortSignal);
+	// Cold fallback path must NOT be invoked when completeSideQuestion is present.
+	assert.equal(s.calls.length, 0);
+	assert.ok(s.shown[0].join("\n").includes("resposta cacheada"));
+	assert.ok(!s.shown[0].join("\n").includes("rm -rf"));
+	assert.equal(s.notes.length, 0);
+});

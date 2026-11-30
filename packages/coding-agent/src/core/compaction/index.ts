@@ -4,4 +4,7 @@
 
 export * from "./branch-summarization.ts";
 export * from "./compaction.ts";
+export * from "./idle.ts";
+export * from "./microcompact.ts";
+export * from "./post-compact.ts";
 export * from "./utils.ts";

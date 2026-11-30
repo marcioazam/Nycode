@@ -17,13 +17,18 @@ import { Readable } from "node:stream";
 
 export interface TransportOptions {
 	signal: AbortSignal;
-	lookup: LookupFunction;
+	lookup?: LookupFunction;
 	userAgent: string;
-	/** Method, extra headers (an API key, Accept) and body; GET with no body by default. */
-	request?: HttpRequestInit;
+	method?: "GET" | "POST";
+	headers?: Record<string, string>;
+	body?: string;
+	/** Caller-acknowledged opt-in for an admin-configured private endpoint (e.g. local SearXNG). */
+	allowPrivateEndpoint?: boolean;
+	/** Caller-acknowledged opt-in to keep an explicit http: URL without upgrading to https:. */
+	skipHttpsUpgrade?: boolean;
 }
 
-/** What a REST call adds to the plain GET (audit finding 18): same pinned lookup either way. */
+/** What a REST call adds to the plain GET (OhMyPi audit finding 18), spread into TransportOptions. */
 export interface HttpRequestInit {
 	method: "GET" | "POST";
 	headers?: Record<string, string>;
@@ -43,29 +48,39 @@ function toHeaders(incoming: IncomingHttpHeaders): Headers {
 	return headers;
 }
 
+function hasHeader(headers: Record<string, string>, lowerName: string): boolean {
+	return Object.keys(headers).some((key) => key.toLowerCase() === lowerName);
+}
+
 /** One request, no redirect following (the caller re-validates and re-pins per hop). */
 export function httpFetch(url: URL, opts: TransportOptions): Promise<Response> {
 	const request = url.protocol === "https:" ? httpsRequest : httpRequest;
+	const method = opts.method ?? "GET";
+	const headers: Record<string, string> = { ...opts.headers };
+	if (!hasHeader(headers, "user-agent")) headers["User-Agent"] = opts.userAgent;
+	if (!hasHeader(headers, "accept")) {
+		// Prefer markdown, as Claude's WebFetch does, so a content-negotiating
+		// server can return markdown directly and skip the lossy HTML conversion.
+		headers.Accept = "text/markdown, text/html;q=0.9, */*;q=0.8";
+	}
+	const bodyBuf = opts.body !== undefined ? Buffer.from(opts.body, "utf8") : undefined;
+	if (bodyBuf !== undefined && !hasHeader(headers, "content-length")) {
+		headers["Content-Length"] = String(bodyBuf.byteLength);
+	}
 	return new Promise((resolve, reject) => {
 		const req = request(
 			url,
 			{
-				method: opts.request?.method ?? "GET",
-				// Prefer markdown, as Claude's WebFetch does, so a content-negotiating
-				// server can return markdown directly and skip the lossy HTML conversion.
-				headers: {
-					"User-Agent": opts.userAgent,
-					Accept: "text/markdown, text/html;q=0.9, */*;q=0.8",
-					...opts.request?.headers,
-				},
+				method,
+				headers,
 				signal: opts.signal,
-				lookup: opts.lookup,
+				...(opts.lookup ? { lookup: opts.lookup } : {}),
 				// servername is left to default to url.hostname, so SNI and certificate
 				// validation use the real host even though the socket connects to the pinned IP.
 			},
 			(res) => {
 				try {
-					const headers = toHeaders(res.headers);
+					const responseHeaders = toHeaders(res.headers);
 					const status = res.statusCode ?? 0;
 					// The Response constructor throws for a non-null body on a null-body status
 					// (204/205/304) and a RangeError for a status outside 200-599, which node's
@@ -74,7 +89,7 @@ export function httpFetch(url: URL, opts: TransportOptions): Promise<Response> {
 					// uncaughtException and nycode exits. Null-body statuses get a null body; anything
 					// else that throws rejects.
 					const body = NULL_BODY_STATUSES.has(status) ? null : (Readable.toWeb(res) as ReadableStream<Uint8Array>);
-					resolve(new Response(body, { status, headers }));
+					resolve(new Response(body, { status, headers: responseHeaders }));
 				} catch (err) {
 					res.resume(); // drain so the socket can close
 					reject(err);
@@ -82,6 +97,7 @@ export function httpFetch(url: URL, opts: TransportOptions): Promise<Response> {
 			},
 		);
 		req.on("error", reject);
-		req.end(opts.request?.body);
+		if (bodyBuf !== undefined) req.end(bodyBuf);
+		else req.end();
 	});
 }

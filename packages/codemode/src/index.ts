@@ -9,7 +9,7 @@ export {
 	schemaToType,
 } from "./declarations.ts";
 export { toCodemodeIdentifier } from "./identifier.ts";
-export { CodemodeSandboxBase } from "./runtime/execution.ts";
+export { CodemodeSandboxBase, DEFAULT_TIMEOUT_MS } from "./runtime/execution.ts";
 export { CodemodeSandbox } from "./runtime/host.ts";
 export {
 	DEFAULT_INTERRUPT_BUDGET,
@@ -38,6 +38,8 @@ export {
 	CODEMODE_SOURCE_GRAMMAR,
 	CodemodeSourceError,
 	type CodemodeSourceOptions,
+	MAX_OUTPUT_TOKENS,
+	MAX_TIMEOUT_MS,
 	type ParsedCodemodeSource,
 	parseCodemodeSource,
 } from "./source.ts";

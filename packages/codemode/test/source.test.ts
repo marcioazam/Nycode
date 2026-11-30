@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CodemodeSourceError, parseCodemodeSource } from "../src/source.ts";
+import { CodemodeSourceError, MAX_OUTPUT_TOKENS, parseCodemodeSource } from "../src/source.ts";
 
 describe("parseCodemodeSource", () => {
 	it("returns plain code unchanged", () => {
@@ -60,6 +60,10 @@ describe("parseCodemodeSource", () => {
 				'// @options: {"max_output_tokens": 1.5}\ntext(1)',
 				"@options field `max_output_tokens` must be a non-negative safe integer",
 			],
+			[
+				`// @options: {"max_output_tokens": ${MAX_OUTPUT_TOKENS + 1}}\ntext(1)`,
+				`@options field \`max_output_tokens\` must be a non-negative safe integer up to ${MAX_OUTPUT_TOKENS}`,
+			],
 			['// @options: {"timeout_ms": 0}\ntext(1)', /@options field `timeout_ms` must be a positive integer/],
 			[
 				'// @options: {"timeout_ms": 1}',
@@ -74,5 +78,11 @@ describe("parseCodemodeSource", () => {
 			expect(() => parseCodemodeSource(input), input).toThrow(CodemodeSourceError);
 			expect(() => parseCodemodeSource(input), input).toThrow(message);
 		}
+	});
+
+	it("accepts max_output_tokens at the MAX_OUTPUT_TOKENS upper bound", () => {
+		expect(parseCodemodeSource(`// @options: {"max_output_tokens": ${MAX_OUTPUT_TOKENS}}\ntext(1)`).options).toEqual({
+			maxOutputTokens: MAX_OUTPUT_TOKENS,
+		});
 	});
 });

@@ -29,6 +29,7 @@ export interface VimHost {
 	/** Entrada nativa do editor (digitação no insert, ↑/↓ no limite do histórico). */
 	send(seq: string): void;
 	undo(count: number): void;
+	redo?(count: number): void;
 	/** Busca reversa no histórico (`/`). */
 	history(): void;
 	/** Ids de marcadores [paste #N] com conteúdo guardado (átomos); literais ficam de fora. */
@@ -75,6 +76,7 @@ const NORMAL_CMDS = new Set([
 	"P",
 	"J",
 	"u",
+	"\x12",
 	".",
 	"i",
 	"I",
@@ -216,7 +218,7 @@ export class VimEngine {
 			else return "pass";
 			return "consumed";
 		}
-		if (!isSingle(data)) {
+		if (data !== "\x12" && !isSingle(data)) {
 			this.keys = [];
 			return "pass";
 		}
@@ -422,6 +424,12 @@ export class VimEngine {
 			}
 			case "u": {
 				this.host.undo(n ?? 1);
+				const nb = this.buf();
+				this.host.moveTo(nb.clamp(this.host.cursor()));
+				return;
+			}
+			case "\x12": {
+				this.host.redo?.(n ?? 1);
 				const nb = this.buf();
 				this.host.moveTo(nb.clamp(this.host.cursor()));
 				return;

@@ -9,6 +9,27 @@ import { createHash } from "node:crypto";
 /** Provider tool names are limited to 64 characters of `[A-Za-z0-9_-]`. */
 const MAX_TOOL_NAME_LENGTH = 64;
 
+/** JavaScript prototype/object keys refused as MCP server or tool names to prevent prototype collisions. */
+export const RESERVED_MCP_NAMES: ReadonlySet<string> = new Set([
+	"__proto__",
+	"constructor",
+	"prototype",
+	"toString",
+	"valueOf",
+	"hasOwnProperty",
+	"isPrototypeOf",
+	"propertyIsEnumerable",
+	"toLocaleString",
+	"__defineGetter__",
+	"__defineSetter__",
+	"__lookupGetter__",
+	"__lookupSetter__",
+]);
+
+export function isReservedMcpName(name: string): boolean {
+	return RESERVED_MCP_NAMES.has(name);
+}
+
 /**
  * `mcp__<server>__<tool>`, sanitized and shortened with a hash suffix when too long. Like Codex,
  * everything but `[A-Za-z0-9_]` becomes `_`, so the name is also the identifier code mode scripts
