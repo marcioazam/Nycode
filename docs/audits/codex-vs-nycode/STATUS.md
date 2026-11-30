@@ -1,57 +1,70 @@
 # Status de implementação (Codex CLI `rust-v0.172.0` -> nycode)
 
-Atualizado em 2026-11-29. Branch `epic/codex-audit-improvements`, worktree `~/source/nycode-epic-codex`, base `origin/main` `34ac275fc`.
+Atualizado em 2026-11-30. Branch `epic/codex-audit-improvements`, worktree `~/source/nycode-epic-codex`, PR [#460](https://github.com/marcioazam/nycode/pull/460).
 
-Este documento registra o que a auditoria [README.md](README.md) / [backlog.md](backlog.md) propôs, o que foi de fato implementado nesta branch e o que continua pendente. O critério de "implementado" é mecânico: existe um marcador de código novo (função, constante ou comportamento) em um arquivo que esta branch alterou em relação a `origin/main`. Onde o marcador já existia em `origin/main`, o item aparece como **pré-existente** e não é reivindicado aqui.
+Os 39 achados estão fechados: **27 implementados** (inteiros ou em parte, com a parte restante rejeitada com evidência) e **12 rejeitados com evidência**. Mudanças que alteram o que o modelo lê ficaram atrás de uma flag `NYCODE_*` desligada por padrão. O relatório consolidado está em [RELATORIO-FINAL.md](RELATORIO-FINAL.md); as rejeições estão em [rejeitados.md](rejeitados.md#rejeitados-na-implementação-2026-11-30-r-01-a-r-31).
 
-## Finalizado
+Os commits de 2026-11-30 (passos 0 a 3 do goal) foram feitos no thread principal: os subagentes `swarm-worker` falharam ao iniciar (o Devin, único modelo da política de roteamento, recusou o cliente: "Your Windsurf version is out of date"), e o `git-delivery` roda no mesmo provedor. Por isso os pushes foram `git push` direto, sem force, na branch da PR.
 
-### Classe A (10 itens) — 3 implementados (1 parcial), 7 pendentes
+## Estado por achado
 
-| Achado | Estado | Evidência |
+Legenda: **feito**; **flag** = implementado atrás da flag indicada (desligada); **rejeitado** = ver o ID `R-xx` em `rejeitados.md`. "Red" é a falha observada no teste antes da correção.
+
+| Achado | Estado | Commit(s) | Testes | Red registrado |
+|---|---|---|---|---|
+| 01 `--mode json` exit 1 + `-o` | feito | `4c6b5d8e4` | `test/print-mode.test.ts` | 3 stop reasons com exit 0; `-o` não gravava |
+| 02 redação de segredos | feito | `bb27d6e05` | `test/redact-secrets.test.ts` | 3 falhas (crash log, JSON livre, hint) |
+| 03 sticky routing | feito (antes) | ver histórico da PR | `packages/ai/test/codex-turn-state-ws-tools-schema.test.ts` | — |
+| 04 lock de escritor | feito; `.jsonl.zst` rejeitado (R-01) | `cc9dc410e` | `test/session-writer-lock.test.ts` | 3 falhas (segundo escritor gravou) |
+| 05 cache BM25 | feito (antes) | ver histórico | testes de `tool-search` | — |
+| 06 sandbox de SO | rejeitado (R-16) | — | — | — |
+| 07 apply_patch freeform | rejeitado (R-25) | — | — | — |
+| 08 escalonamento in-tool | rejeitado (R-15) | — | — | — |
+| 09 execução híbrida | rejeitado (R-21) | — | — | — |
+| 10 compactação/downshift | rejeitado (R-20) | — | — | — |
+| 11 env do shell | flag `NYCODE_SHELL_ENV_FILTER`; tree-sitter rejeitado (R-09) | `d6f621d92` | `test/shell-env-filter.test.ts` | — (opt-in) |
+| 12 `--output-schema` | feito (transporte antes + CLI) | `c4fe4052d` | `test/output-schema.test.ts` | — (feature) |
+| 13 proxy de egresso | rejeitado (R-17) | — | — | — |
+| 14 guardian | rejeitado (R-18) | — | — | — |
+| 15 subagentes in-process | rejeitado (R-22) | — | — | — |
+| 16 orçamento de contexto | flag `NYCODE_CONTEXT_BUDGET`; root markers rejeitado (R-10) | `7ff3ff3cc` | `test/context-budget.test.ts` | — (opt-in) |
+| 17 memória em background | rejeitado (R-23) | — | — | — |
+| 18 orçamento do `/goal` | feito (flags opt-in do comando) | `4767dbed5` | `test/harness/goal/goal-budget.test.ts` | — (feature) |
+| 19 capping MCP | feito (antes); hash de hooks rejeitado (R-26) | ver histórico | `packages/mcp/test/input-schema.test.ts` | — |
+| 20 PTY persistente | rejeitado (R-24) | — | — | — |
+| 21 prewarm WS | feito (antes); índice fuzzy rejeitado (R-27) | ver histórico | `packages/ai/test/codex-turn-state-ws-tools-schema.test.ts` | — |
+| 22 retry + OTEL | feito (antes) | ver histórico | `packages/ai/test/orphan-tool-result-and-retry-decision.test.ts` | — |
+| 23 JWT + escrita atômica | feito | `973f11e32` (atômica) | `test/atomic-config-write.test.ts` | leitor aberto via conteúdo novo (2 falhas) |
+| 24 bypasses do guard/hooks | feito | `c2ae8844f` | `test/harness/permissions/guard-bypasses.test.ts` | 9 falhas; bash falso recebeu `rm -rf /` |
+| 25 blindagem do git interno | feito; rollback de worktree rejeitado (R-02) | `90c0ab008` | `test/internal-git-hardening.test.ts`, `test/footer-data-provider.test.ts`, `test/package-command-paths.test.ts` | hook rodou, `GIT_DIR` desviou, diff externo rodou, 3 MiB lido, self-update no cwd |
+| 26 RPC/SIGINT/CAS | feito | `4c6b5d8e4`, `ba3c6cfbc` | `test/print-mode.test.ts`, `test/rpc-prompt-response-semantics.test.ts`, `test/suite/agent-session-concurrent-prompt.test.ts` | `null` derrubava o RPC; segundo prompt colidia |
+| 27 higiene da TUI | feito; poda de pastes e `drainInput` rejeitados (R-03, R-04) | `3d5a2e9c8` | `packages/tui/test/terminal-hygiene.test.ts`, `test/tui-input-hygiene.test.ts` | paste `!rm -rf ~` chegou ao `handleBashCommand` |
+| 28 trust gate | rejeitado (R-11 a R-14) | — | — | contrato upstream confirmado |
+| 29 órfãos + imagens | feito (órfãos antes + limite de pixels); modalidade e EXIF rejeitados (R-05, R-06) | `70aac7c5a` | `test/image-pixel-limit.test.ts` | 2 falhas (bomba decodificada/repassada) |
+| 30 HTTP/OAuth | feito (antes + `SSL_CERT_FILE` + `!cmd` limitado); `!cmd` assíncrono rejeitado (R-07) | `3c6b91d8d` | `test/ssl-cert-file.test.ts`, `test/config-value-command-limits.test.ts` | 70 KiB aceitos; cache nunca expirava |
+| 31 hooks | feito; spill atrás de `NYCODE_HOOK_OUTPUT_SPILL` | `2e66c6011` | `test/harness/hooks/hook-output-and-stop.test.ts` | — |
+| 32 segurança MCP | feito (antes) | ver histórico | `test/harness/mcp/mcp-security-and-catalog.test.ts` | — |
+| 33 skills/board | feito; paginação de memória rejeitada (R-08) | `eccf3c42a` | `test/skills-scan-hardening.test.ts`, `test/harness/subagent/team/team.test.ts` | ciclo carregou 41 cópias; `: ` descartava a skill |
+| 34 regras de prefixo | rejeitado (R-19) | — | — | — |
+| 35 stdin | feito (BOM, separador) + flag `NYCODE_STDIN_FRAMING`; `doctor` rejeitado (R-28) | `9b2f04190` | `test/initial-message.test.ts` | stdin colava no prompt |
+| 36 SQLite/staging | feito (antes) | ver histórico | `packages/chord/test/sqlite/node.test.ts` | — |
+| 37 startup/busca | cache de versão 20 h; resto rejeitado (R-29) | `d88a5f3b6` | `test/version-check.test.ts` | — |
+| 38 render | limites do highlight; resto rejeitado (R-30) | `3e72acd58` | `test/highlight-limits.test.ts` | — |
+| 39 ergonomia | `$EDITOR` com aspas; resto rejeitado (R-31) | `2c2bf7ac1` | `test/external-editor.test.ts` | — |
+
+## CI da PR #460 (Passo 0)
+
+`0aeebf780` corrigiu os 6 alertas `js/polynomial-redos` do CodeQL (`provider-retry.ts`, `error-body.ts`, `models-store.ts` x2, `auth/resolve.ts`, `openai-codex-responses.ts`) sem suppress, e o `ci-security`, que falhava porque o trufflehog via `https://user:pass@a.example/mcp` em `packages/mcp/test/config.test.ts:62` (a URL agora é montada em tempo de execução). Red medido com as regex antigas em entradas de 200 mil caracteres: 1,1 s a 45 s; as novas rodam em cerca de 20 ms (`packages/ai/test/redos-linear-guards.test.ts`).
+
+## Flags novas (todas desligadas por padrão)
+
+| Flag | Achado | Efeito quando `=1` |
 |---|---|---|
-| 03 sticky routing `x-codex-turn-state` + ordem de campos | Implementado | `packages/ai/src/api/openai-codex-responses.ts` (`CODEX_TURN_STATE_HEADER`, turno limpo em rotação de credencial), `packages/ai/src/api/openai-responses-shared.ts` (`orderResponsesRequestPayload`) |
-| 05 cache do índice BM25 em `tool_search` | Implementado | `packages/coding-agent/src/extensions/tool-search/tool.ts` (`prepareBm25Index`/`PreparedBm25Index`, corpus tokenizado uma vez) |
-| 23 JWT Base64URL/UTF-8 | Implementado (parcial) | `packages/ai/src/utils/jwt.ts` (`decodeBase64UrlUtf8`/`decodeJwtPayload`), usado em `openai-codex-responses.ts` e `auth/oauth/openai-codex.ts`. A escrita atômica `temp + fsync + rename` de `auth.json`/`settings.json` **não** entrou: `auth-storage.ts` e `settings-manager.ts` seguem intocados |
-| 25 blindagem de `git` interno | **Pendente** | `utils/git.ts`, `footer-data-provider.ts` e `ui/diff.ts` intocados; só `git-checkpoint/index.ts` já tinha `core.hooksPath=/dev/null` em `origin/main` |
-| 26 resiliência RPC/`SIGINT`/CAS de turno | **Pendente** | `modes/rpc/rpc-mode.ts`, `modes/print-mode.ts` e `core/agent-session.ts` intocados |
-| 24 fechamento de bypasses do guard | **Pendente** | `core/permissions/` e `extensions/hooks/decisions.ts` intocados |
-| 27 higiene TUI (paste, OSC, máscara) | **Pendente** | `modes/interactive/`, `packages/tui/src/` e `utils/clipboard.ts` intocados |
-| 01 `BoundOutput`/`exit(1)` em `--mode json` | **Pendente** | `modes/print-mode.ts` ainda só marca `exitCode = 1` no ramo `mode === "text"` |
-| 02 redação de segredos em `crash-log.ts` | **Pendente** | `core/crash-log.ts` sem redação; `bug-report.ts` mantém apenas a redação de URL/JSON pré-existente |
-| 04 lock de escritor + `.jsonl.zst` de sessão | **Pendente** | `core/session-manager.ts` intocado (o `zstd` implementado é o fallback SSE do Codex, não o rollout) |
+| `NYCODE_SHELL_ENV_FILTER` | 11 | Remove `*KEY*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*CREDENTIAL*` do ambiente dos comandos |
+| `NYCODE_CONTEXT_BUDGET` | 16 | `AGENTS.md`/`CLAUDE.md` até 32 KiB; catálogo de skills até ~8.000 caracteres de descrição |
+| `NYCODE_HOOK_OUTPUT_SPILL` | 31 | Contexto de hook acima de 10.000 caracteres vira prévia + arquivo temporário |
+| `NYCODE_STDIN_FRAMING` | 35 | Prompt primeiro, stdin depois entre `<stdin>` e `</stdin>` |
 
-### Classe B (29 itens) — 8 implementados, 21 pendentes
+## Verificação
 
-| Achado | Estado | Evidência |
-|---|---|---|
-| 19 capping de schema MCP + paginação limitada | Implementado (capping) | `packages/mcp/src/input-schema.ts` (`compactMcpInputSchema`, `DEFAULT_MAX_MCP_INPUT_SCHEMA_BYTES = 5000`), `client.ts` (`MAX_CURSOR_BYTES`, teto de itens). O hash de confiança de hooks **não** entrou |
-| 21 prewarm de WebSocket + `retry-after` | Implementado (prewarm) | `packages/ai/src/api/openai-codex-responses.ts` (`prewarmOpenAICodexSession`), exportado em `packages/ai/src/index.ts`. O índice fuzzy `nucleo` **não** entrou |
-| 22 política de retry + OTEL | Implementado | `packages/ai/src/utils/provider-retry.ts` (`classifyProviderError`/`retryProviderRequest`), `packages/telemetry/src/index.ts` (`createRetrySpanAttributes`, `createSkillInvocationAttributes`, `createSandboxOutcomeAttributes`, `OPERATIONAL_TELEMETRY_SCHEMA`) |
-| 29 remoção de `toolResult` órfãos | Implementado (órfãos) | `packages/ai/src/api/transform-messages.ts` (`openToolCallIds`). Os guardrails de imagem (pixel-bomb, pré-checagem de modalidade) **não** entraram |
-| 30 resiliência HTTP/WS/401/identidade | Implementado (parcial) | `packages/ai/src/auth/resolve.ts` (`recoverProviderAuthOnUnauthorized`, `isTerminalOAuthRefreshError`), `models-store.ts` (identidade `(baseUrl, credencial)`), `error-body.ts` (leitores limitados + Cloudflare), fallback zstd no 1009. `SSL_CERT_FILE` e `!cmd` assíncrono com TTL **não** entraram |
-| 32 segurança MCP (redirect/OAuth/`.mcp.json`/visibilidade) | Implementado | `packages/mcp/src/transports/redirect.ts` (`createSameOriginFetch`), `oauth/flow.ts` (`OAuthTokenBinding`, retry `invalid_scope`), `coding-agent/src/extensions/mcp/{config,tools,index}.ts` (`.mcp.json` de projeto/plugin, `isMcpToolModelVisible`, coalescência de `list_changed`) |
-| 36 resiliência SQLite + staging + logs | Implementado | `packages/chord/src/sqlite/node.ts` (header, `quick_check(1)`, NFS/FUSE, `wal_autocheckpoint`, sidecars), `packages/chord/src/telemetry-sqlite/index.ts`, `coding-agent/src/core/package-manager.ts` (`renameWithRetrySync`, staging atômico), `apps/p3/src/supervisor.ts` (rotação de `server.log`) |
-| 12 `--output-schema` em `-p` | Implementado (transporte) | `buildResponsesOutputSchemaFormat` + `outputSchema` em `simple-options.ts`/`openai-codex-responses.ts`. A flag de CLI em `print-mode.ts`/`args.ts` **não** foi ligada |
-| 06, 07, 08, 09, 10, 11, 13, 14, 15, 16, 17, 18, 20, 28, 31, 33, 34, 35, 37, 38, 39 | **Pendente** | Nenhuma alteração em `packages/agent/src`, `core/compaction/`, `extensions/{hooks,goal,memory,plan-mode,subagent,run}`, `core/skills.ts`, `core/permissions/`, `cli/`, `utils/shell.ts`, `packages/tui/src/` ou `core/session-manager.ts` |
-
-### Classe C (24 itens)
-
-Todos seguem rejeitados como documentado em [rejeitados.md](rejeitados.md); nenhuma mudança desta branch os reabre.
-
-## Verificação executada
-
-- `npm run check`: **verde** (`CHECK_EXIT=0`) na árvore com todas as mudanças e os CHANGELOGs atualizados.
-- `./test.sh` (suíte não-e2e completa): **verde**, `TEST_EXIT=0`, 2.876 testes, 0 falhas. Duas falhas iniciais eram drift do catálogo vivo `models.dev` em `baseten-models.test.ts` e `qwen-token-plan-models.test.ts` (dados regerados em 2026-11-29 12:21), corrigidas com a mesma asserção tolerante já usada em `docs/zcode-vs-nycode-audit`; nenhum limiar foi afrouxado.
-- `structure.py`: 0 violações nos arquivos desta branch (492 violações pré-existentes no repositório, todas fora do escopo).
-- Testes focados novos: `packages/ai/test/{bounded-body-and-models-identity,codex-turn-state-ws-tools-schema,jwt-and-oauth-validation,orphan-tool-result-and-retry-decision}.test.ts`, `packages/telemetry/test/operational-spans.test.ts`, `packages/coding-agent/test/harness/{mcp/mcp-security-and-catalog,package-manager/staging-and-url-guard}.test.ts`, `apps/p3/test/supervisor.test.ts`, mais `packages/mcp/test/{input-schema,streamable-http,client,config,auth-provider}.test.ts` e `packages/chord/test/{sqlite/node,telemetry-sqlite}.test.ts` ampliados.
-
-## Pendências honestas
-
-1. **28 dos 39 achados estão pendentes**: 7 dos 10 de Classe A (01, 02, 04, 24, 25, 26, 27) e 21 dos 29 de Classe B. O trabalho desta branch concentrou-se em `packages/ai`, `packages/mcp`, `packages/telemetry`, `packages/chord`, `package-manager` e `apps/p3`.
-2. **Quatro achados entraram pela metade** e precisam de uma segunda passada: 23 (falta escrita atômica de `auth.json`/`settings.json`), 29 (falta guardrail de imagem), 30 (falta `SSL_CERT_FILE` e `!cmd` assíncrono), 12 (falta a flag de CLI).
-3. **`scripts/ci/run-static.sh` rodou verde** na HEAD commitada (`STATIC_EXIT=0`); o diff-cover reportou "No lines with coverage information in this diff" porque a mudança é quase toda TypeScript, fora da medição Python do script.
-4. **`bench-pr` foi dispensado pelo dono** (2026-11-29): nenhuma mudança desta branch toca o loop do agente, prompts ou esquemas de ferramenta visíveis ao modelo, então o delta esperado é zero. O status foi publicado com `bench/run.py post-status`.
-5. **PR [#460](https://github.com/marcioazam/nycode/pull/460)** aberta contra `main`, com labels `pkg:*`. Sem merge: o dono decide.
-6. **Sem ADR nova**: as decisões (parciais acima, flags e defaults) estão registradas nesta STATUS.md; nenhuma escolha arquitetural nova foi necessária.
-7. **Próximos passos** em [PROMPT-GOAL.md](PROMPT-GOAL.md): prompt de continuação para os 28 achados restantes.
+Registrada em [RELATORIO-FINAL.md](RELATORIO-FINAL.md#verificação), com comando, resultado e SHA testado.
