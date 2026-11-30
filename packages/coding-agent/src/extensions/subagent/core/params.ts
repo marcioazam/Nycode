@@ -71,6 +71,24 @@ export const SubagentParams = Type.Object({
 				"Live background run id to redirect: the message goes in task. It reaches the run at its next turn boundary, labelled as yours (not the user). Background runs only.",
 		}),
 	),
+	timeout_ms: Type.Optional(
+		Type.Number({
+			description:
+				"Optional wall-time deadline in ms; schedules a handoff checkpoint steer before stopping the child.",
+		}),
+	),
+	structured_output: Type.Optional(
+		Type.Record(Type.String(), Type.Unknown(), {
+			description:
+				"Optional JSON Schema for the child's final output; validated with up to 2 bounded tool-less repair turns.",
+		}),
+	),
+	allowed_edit_surfaces: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Optional relative path/glob write allowlist enforced in the child (rejects absolute paths, '..', and root '.').",
+		}),
+	),
 });
 
 /** Per-spawn routing fields (docs/subagent-routing-2026-11-13.md): in the schema only while a routing policy is saved. */

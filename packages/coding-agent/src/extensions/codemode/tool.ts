@@ -40,6 +40,7 @@ import type { CodemodeMode } from "../../core/settings-manager.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "../../core/tools/tool-definition-wrapper.ts";
 import { loadCodemodeExecutor } from "./execute.lazy.ts";
 import { codemodeRenderers } from "./renderer.ts";
+import type { SpeculativePtcManager } from "./speculation.ts";
 
 export const CODEMODE_TOOL_NAME = "codemode";
 
@@ -76,6 +77,10 @@ export interface CodemodeToolOptions {
 	getMode?: () => CodemodeMode;
 	/** Token budget for tool declarations in the description. Default: {@link DEFAULT_CODEMODE_INLINE_BUDGET}. */
 	getInlineBudget?: () => number | undefined;
+	/** Optional speculative PTC manager (opt-in via `codemode.speculativePtc` / `NYCODE_CODEMODE_SPTC=1`). */
+	speculation?: SpeculativePtcManager;
+	/** Whether speculative PTC is currently enabled. */
+	isSpeculationEnabled?: () => boolean;
 }
 
 const TEXT_OUTPUT_SCHEMA: CodemodeJsonSchema = { type: "string" };
@@ -84,6 +89,12 @@ export const codemodeSchema = Type.Object({
 	code: Type.String({
 		description: "Raw JavaScript source.",
 	}),
+	payloads: Type.Optional(
+		Type.Record(Type.String(), Type.String(), {
+			description:
+				"Optional out-of-band read-only string payloads exposed inside the script as frozen `payloads.<key>` to avoid JSON-in-JS escaping.",
+		}),
+	),
 });
 
 export type CodemodeToolInput = Static<typeof codemodeSchema>;
@@ -130,6 +141,7 @@ function describeGlobals(models: boolean): string {
 		"Globals:",
 		"- `text(value)`, `image(dataUrlOrImageBlock)`, `console.log(...)`, and top-level `return` add output; `exit()` ends the script. With several text items, each starts with a `==> text N/M <==` line, and `console` lines follow the other output in one `<console_output>` block. `image()` also saves the image to a temp file and the result names its path.",
 		"- `store(key, value)` and `load(key)` keep JSON values across codemode calls.",
+		"- `payloads`: frozen read-only map of any out-of-band string `payloads` passed with the call.",
 		"- `ALL_TOOLS`, `await searchTools(query, { limit?, namespace? })`, `await describeTool(name)`, `await describeNamespace(name)`: find unlisted tools, such as MCP tools.",
 	];
 	if (models) {

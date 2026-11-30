@@ -118,6 +118,7 @@ function addedDirs(): string[] {
 }
 
 export default function statusLine(nycode: ExtensionAPI) {
+	if (process.env.NYCODE_SUBAGENT === "1") return;
 	setThinkingSource(() => nycode.getThinkingLevel?.());
 	let turnCount = 0;
 	let config: StatusLineConfig | undefined;

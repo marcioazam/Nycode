@@ -13,7 +13,7 @@ import * as path from "node:path";
 import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
 import { killProcessTree } from "../../_shared/shell/process-tree.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
-import { taskWithStartContext } from "../core/child.ts";
+import { childCacheRetentionEnv, taskWithStartContext } from "../core/child.ts";
 import { spawnChild, utf8Chunks } from "../core/run.ts";
 import { childNestingEnv } from "../nesting/index.ts";
 import { buildCappedRunSummary, type CappedAction, compactArgsLine } from "../render/render.ts";
@@ -404,7 +404,13 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 	// slot with no kill and no eviction for the life of the process.
 	const spawned = spawnChild(invocation.command, invocation.args, {
 		cwd: invocation.cwd,
-		env: { ...process.env, ...childNestingEnv(), ...invocation.env, ...fleetChildEnv(run.id) },
+		env: {
+			...process.env,
+			...childCacheRetentionEnv(),
+			...childNestingEnv(),
+			...invocation.env,
+			...fleetChildEnv(run.id),
+		},
 	});
 	if ("error" in spawned) {
 		run.live = false;

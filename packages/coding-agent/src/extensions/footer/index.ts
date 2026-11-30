@@ -98,6 +98,7 @@ function arcoNoHud(tui: { children?: any[]; requestRender?: () => void }): void 
 }
 
 export default function footerExtension(nycode: ExtensionAPI) {
+	if (process.env.NYCODE_SUBAGENT === "1") return;
 	nycode.on("session_start", (_event, ctx) => {
 		// read once per session (like editorMode): render runs on every frame
 		const showStats = resolveNycodeSettings(nycode.getSettings(), process.env).footer.stats;

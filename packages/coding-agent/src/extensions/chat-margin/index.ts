@@ -165,6 +165,7 @@ function hookDocument(tui: { children: unknown[] }): void {
 }
 
 export default function (nycode: ExtensionAPI) {
+	if (process.env.NYCODE_SUBAGENT === "1") return;
 	restore(); // /reload: tira o embrulho da carga anterior antes de pôr o novo
 	for (const C of CLASSES) wrap(C.prototype as Proto);
 	nycode.on("session_start", (_e, ctx) => {

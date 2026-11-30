@@ -40,11 +40,21 @@ import {
 	agentHooksEnv,
 	agentInvocationArgs,
 	agentMemoryPromptSection,
+	childCacheRetentionEnv,
 	childPromptBody,
 	taskWithStartContext,
 	unresolvedToolsError,
 	withMemoryTools,
 } from "./child.ts";
+import { classifyAttestation } from "./hardening/acceptance.ts";
+import { type DeadlineHandle, scheduleDeadline, sendDeadlineCheckpointSteer } from "./hardening/deadline.ts";
+import {
+	parseAllowedEditSurfacesSection,
+	serializeEditSurfacesEnv,
+	validateEditSurfaces,
+} from "./hardening/edit-surfaces.ts";
+import { createSessionScratchDir, releaseSessionScratchDir, type ScratchLease } from "./hardening/scratch.ts";
+import { lintJsonSchemaUnsatisfiability, resolveStructuredOutput } from "./hardening/structured-output.ts";
 import type { SingleResult, SubagentDetails } from "./types.ts";
 import { type AgentWorktree, cleanupAgentWorktree, createAgentWorktree } from "./worktree.ts";
 export async function writePromptToTempFile(
@@ -121,6 +131,12 @@ export interface RunAgentOptions {
 	projectApproved?: boolean;
 	/** The orchestrator's per-spawn model/effort/tools/skills request (routing policy only). */
 	request?: SpawnRequest;
+	/** Optional wall-time deadline in ms; fires a checkpoint steer before stopping the child. */
+	timeoutMs?: number;
+	/** Optional JSON Schema for the final response; validated with up to 2 bounded tool-less repairs. */
+	structuredOutput?: Record<string, unknown>;
+	/** Optional relative write-scope allowlist enforced inside the child. */
+	allowedEditSurfaces?: readonly string[];
 }
 
 /** Publishes a child run's start/stop for the hooks extension's SubagentStart/Stop.
@@ -331,6 +347,46 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 
 	if (!agent) return unknownAgentResult(agents, agentName, task, step);
 
+	// Fail fast on invalid edit surfaces before creating worktrees or spawning a child.
+	const declaredSurfaces = options.allowedEditSurfaces ?? parseAllowedEditSurfacesSection(task);
+	let validatedSurfaces: readonly string[] | undefined;
+	if (declaredSurfaces !== undefined) {
+		const checked = validateEditSurfaces(declaredSurfaces);
+		if (checked.kind === "invalid") {
+			return {
+				agent: agentName,
+				agentSource: agent.source,
+				task,
+				exitCode: 1,
+				messages: [],
+				stderr: `Invalid allowed_edit_surfaces:\n${checked.diagnostics.join("\n")}`,
+				usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, contextTokens: 0, turns: 0 },
+				step,
+				acceptance: { kind: "none" },
+			};
+		}
+		validatedSurfaces = checked.surfaces;
+	}
+
+	// Fail fast on unsatisfiable structured_output JSON Schema before spawning a child.
+	if (options.structuredOutput !== undefined) {
+		const schemaDiagnostics = lintJsonSchemaUnsatisfiability(options.structuredOutput);
+		if (schemaDiagnostics.length > 0) {
+			return {
+				agent: agentName,
+				agentSource: agent.source,
+				task,
+				exitCode: 1,
+				messages: [],
+				stderr: `Unsatisfiable structured_output schema:\n${schemaDiagnostics.join("\n")}`,
+				usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, contextTokens: 0, turns: 0 },
+				step,
+				structuredOutput: { kind: "schema_unsatisfiable", diagnostics: schemaDiagnostics },
+				acceptance: { kind: "none" },
+			};
+		}
+	}
+
 	const runCwd = cwd ?? defaultCwd;
 	// Claude's isolation: worktree gives the child an isolated copy of the repository.
 	// A boundary that cannot be created fails the run: running against the real
@@ -374,6 +430,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	args.push(...cliSettings().forwardArgs);
 
 	let tmpPrompt: { dir: string; filePath: string } | undefined;
+	let scratchLease: ScratchLease | undefined;
 	// Sessão persistida (zz-subagent-respawn): permite reiniciar o filho com a conversa inteira; removida no finally.
 	let sessionDir: string | undefined;
 	let keepSession = false;
@@ -412,6 +469,11 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	};
 
 	try {
+		try {
+			scratchLease = createSessionScratchDir();
+		} catch {
+			scratchLease = undefined;
+		}
 		sessionDir = makeSessionDir();
 		if (sessionDir) useSessionArgs(args, sessionDir);
 		const promptBody = childPromptBody(routed.agent, options.skillRoots ?? [], memorySection);
@@ -424,23 +486,29 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 
 		args.push(taskWithStartContext(task, options.startContexts ?? []));
 		let wasAborted = false;
+		let timedOut = false;
 		let respawnWhy: string | undefined;
 		let attemptFrom = 0;
 		const respawns: string[] = [];
 
-		const runAttempt = (): Promise<number> =>
+		const childEnv = (): NodeJS.ProcessEnv => ({
+			...process.env,
+			...childCacheRetentionEnv(),
+			...childNestingEnv(),
+			...agentHooksEnv(agent, options.agentId ?? ""),
+			...routed.env,
+			...fleetChildEnv(options.agentId ?? ""),
+			...(scratchLease ? { TMPDIR: scratchLease.dir } : {}),
+			...(validatedSurfaces ? serializeEditSurfacesEnv(validatedSurfaces) : {}),
+		});
+
+		const runAttempt = (overrideArgs?: string[]): Promise<number> =>
 			new Promise<number>((resolve) => {
-				const invocation = getNycodeInvocation(args);
+				const invocation = getNycodeInvocation(overrideArgs ?? args);
 				const spawned = spawnChild(invocation.command, invocation.args, {
 					cwd: worktree?.dir ?? runCwd,
 					// The marker and depth let the child's subagent tool enforce the nesting cap.
-					env: {
-						...process.env,
-						...childNestingEnv(),
-						...agentHooksEnv(agent, options.agentId ?? ""),
-						...routed.env,
-						...fleetChildEnv(options.agentId ?? ""),
-					},
+					env: childEnv(),
 				});
 				if ("error" in spawned) {
 					if (!currentResult.stderr) currentResult.stderr = spawned.error.message;
@@ -481,9 +549,11 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				};
 
 				let killTimer: ReturnType<typeof setTimeout> | undefined;
+				let deadlineHandle: DeadlineHandle | undefined;
 				let onAbort: (() => void) | undefined;
 				const cleanup = () => {
 					if (killTimer) clearTimeout(killTimer);
+					deadlineHandle?.cancel();
 					if (onAbort && signal) signal.removeEventListener("abort", onAbort);
 				};
 
@@ -550,6 +620,21 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				});
 
 				const killGroup = (sig: NodeJS.Signals): void => killProcessTree(proc, sig);
+				if (options.timeoutMs !== undefined && options.timeoutMs > 0 && !overrideArgs) {
+					deadlineHandle = scheduleDeadline({
+						timeoutMs: options.timeoutMs,
+						onCheckpoint: (remainingMs) => {
+							sendDeadlineCheckpointSteer(currentFleetDir(), options.agentId ?? "", remainingMs);
+						},
+						onTimeout: () => {
+							timedOut = true;
+							currentResult.partial = true;
+							currentResult.stopReason = "timeout";
+							killGroup("SIGTERM");
+							killTimer = setTimeout(() => killGroup("SIGKILL"), 5000);
+						},
+					});
+				}
 				if (signal) {
 					onAbort = () => {
 						wasAborted = true;
@@ -596,11 +681,40 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 
 		currentResult.exitCode = exitCode;
 		if (wasAborted) throw new Error("Subagent was aborted");
+		if (timedOut) {
+			appendResultNote(
+				currentResult,
+				`[Subagent reached timeout_ms (${options.timeoutMs}ms) after deadline checkpoint.]`,
+			);
+		}
 		appendPartialNote(currentResult, options.agentId ?? `run-${randomUUID().slice(0, 8)}`);
 		if (routed.note) appendResultNote(currentResult, routed.note);
 		if (respawns.length)
 			appendResultNote(currentResult, `[respawned ${respawns.length} time(s): ${respawns.join(" | ")}]`);
-		if (sessionDir && (exitCode !== 0 || currentResult.stopReason === "error")) {
+		if (options.structuredOutput !== undefined && exitCode === 0 && !timedOut) {
+			const structured = await resolveStructuredOutput({
+				schema: options.structuredOutput,
+				initialOutput: getFinalOutput(currentResult.messages),
+				requestRepair: async (repairPrompt) => {
+					const repairArgs = [...args.slice(0, -1), "--no-tools", repairPrompt];
+					const prevCount = currentResult.messages.length;
+					await runAttempt(repairArgs);
+					return getFinalOutput(currentResult.messages.slice(prevCount));
+				},
+			});
+			currentResult.structuredOutput = structured;
+			if (structured.kind === "validation_failed") {
+				currentResult.exitCode = 1;
+				currentResult.stderr = [
+					currentResult.stderr,
+					`structured_output validation failed after ${structured.repairAttempts} repair attempt(s): ${structured.errors.join("; ")}`,
+				]
+					.filter(Boolean)
+					.join("\n");
+			}
+		}
+		currentResult.acceptance = classifyAttestation(getFinalOutput(currentResult.messages));
+		if (sessionDir && (currentResult.exitCode !== 0 || currentResult.stopReason === "error")) {
 			keepSession = true;
 			appendResultNote(currentResult, `[the child failed; its session is kept at ${sessionDir}]`);
 		}
@@ -614,6 +728,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 			appendWorktreeNote(currentResult, worktree);
 		}
 		removeTmpPrompt(tmpPrompt);
+		releaseSessionScratchDir(scratchLease);
 		if (sessionDir && !keepSession) fs.rmSync(sessionDir, { recursive: true, force: true });
 	}
 }

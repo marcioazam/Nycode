@@ -34,6 +34,11 @@ import {
 	withMemoryTools,
 } from "./child.ts";
 import { MAX_PARALLEL_TASKS, mapWithConcurrencyLimit } from "./concurrency.ts";
+import {
+	parseAllowedEditSurfacesSection,
+	serializeEditSurfacesEnv,
+	validateEditSurfaces,
+} from "./hardening/edit-surfaces.ts";
 import type {
 	ChainStepParam,
 	MakeDetails,
@@ -227,6 +232,18 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	const target = backgroundTarget(params, agents, makeDetails);
 	if ("content" in target) return target;
 	const { task, agent } = target;
+	const declaredSurfaces = params.allowed_edit_surfaces ?? parseAllowedEditSurfacesSection(task);
+	let surfaceEnv: Record<string, string> = {};
+	if (declaredSurfaces !== undefined) {
+		const checked = validateEditSurfaces(declaredSurfaces);
+		if (checked.kind === "invalid") {
+			return {
+				content: [{ type: "text", text: `Invalid allowed_edit_surfaces:\n${checked.diagnostics.join("\n")}` }],
+				details: makeDetails("single")([]),
+			};
+		}
+		surfaceEnv = serializeEditSurfacesEnv(checked.surfaces);
+	}
 	if (backgroundCapReached()) {
 		return backgroundCapResult(makeDetails);
 	}
@@ -283,7 +300,7 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 					command: invocation.command,
 					args: invocation.args,
 					cwd: worktree?.dir ?? runCwd,
-					env: { ...agentHooksEnv(agent, presetId), ...routed.env },
+					env: { ...agentHooksEnv(agent, presetId), ...routed.env, ...surfaceEnv },
 					promptBody: tmpPrompt ? promptBody : undefined,
 					maxTurns: agent.maxTurns,
 				},
@@ -515,7 +532,11 @@ export async function runSingleMode(
 	task: string,
 	cwd: string | undefined,
 	mode: ModeContext,
-	request?: SpawnRequest,
+	request?: SpawnRequest & {
+		timeout_ms?: number;
+		structured_output?: Record<string, unknown>;
+		allowed_edit_surfaces?: string[];
+	},
 ): Promise<ToolResult> {
 	const { agents, defaultCwd, signal, onUpdate, makeDetails } = mode;
 	const result = await runSingleAgent({
@@ -532,6 +553,9 @@ export async function runSingleMode(
 		availableModels: mode.availableModels,
 		projectApproved: mode.projectApproved,
 		request,
+		timeoutMs: request?.timeout_ms,
+		structuredOutput: request?.structured_output,
+		allowedEditSurfaces: request?.allowed_edit_surfaces,
 	});
 	const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
 	if (isError) {

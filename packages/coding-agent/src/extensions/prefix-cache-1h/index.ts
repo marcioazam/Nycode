@@ -16,9 +16,12 @@ import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
 
 type Block = { cache_control?: { type?: string; ttl?: string } };
 
-/** Whether the prefix gets the 1h ttl for this session: the key says on/off/auto, subagents never. */
+/** Whether the prefix gets the 1h ttl for this session: the key says on/off/auto, short/none retention and subagents skip 1h. */
 export function enabled(hasUI: boolean, setting: boolean | "auto", env: Env): boolean {
-	if (setting === false || env.NYCODE_SUBAGENT === "1") return false;
+	if (setting === false) return false;
+	const retention = (env.NYCODE_CACHE_RETENTION ?? "").trim().toLowerCase();
+	if (retention === "short" || retention === "none") return false;
+	if (env.NYCODE_SUBAGENT === "1" && retention !== "long") return false;
 	return setting === true || hasUI;
 }
 

@@ -33,6 +33,8 @@ import { errorMessage } from "../_shared/util/values.ts";
 import { skillDirs } from "../skills-compat/index.ts";
 import { announceExternalFinish } from "../todo/external.ts";
 import { buildHookAgent, forkAgent, setKnownMcpAliases } from "./core/child.ts";
+import { enforceChildEditSurface } from "./core/hardening/edit-surfaces.ts";
+import { sweepOrphanScratchDirs } from "./core/hardening/scratch.ts";
 import {
 	checkProjectAgentGate,
 	type ModeContext,
@@ -60,6 +62,12 @@ import {
 } from "./fleet/background.ts";
 import { raceDetach, reserveAutoBatchSlot } from "./fleet/detach.ts";
 import { startInboxWatcher, stopInboxWatcher } from "./fleet/inbox.ts";
+import { CompletionOutbox } from "./fleet/outbox/outbox.ts";
+import {
+	clearBackgroundHandoff,
+	preserveBackgroundHandoff,
+	reattachBackgroundHandoff,
+} from "./fleet/outbox/reload-handoff.ts";
 import {
 	fleetSourceForUi,
 	getFleetSource,
@@ -72,6 +80,7 @@ import { ensureFleetDir, removeFleetDir, sweepOrphanFleetDirs } from "./fleet/st
 import { laneCorrelation, laneOutcome, setPlanStep, toolCallScope } from "./fleet/tracker.ts";
 import { registerFleetUi } from "./fleet-ui/index.ts";
 import { canSpawnSubagents, claimSpawns, maxSubagentDepth, subagentDepth } from "./nesting/index.ts";
+import { sharedSubagentPool } from "./nesting/pool.ts";
 import { type AgentConfig, type AgentScope, discoverAgents } from "./registry/agents.ts";
 import {
 	agentsListText,
@@ -298,6 +307,38 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	// A background run outlives a session switch, and this instance's nycode throws once its
 	// session is replaced; completions go to whichever instance's session is current.
 	const results = sessionMailbox("subagent-results");
+	const completionOutbox = new CompletionOutbox((batch) => {
+		results.deliver((current, startsTurn) => {
+			current.sendMessage(
+				{ customType: "subagent-background", content: batch.text, display: true },
+				{ triggerTurn: startsTurn },
+			);
+		});
+	});
+
+	nycode.on("agent_before_settle", (_event, ctx) => {
+		if (ctx.hasUI || !completionOutbox.hasPending()) return;
+		const drained = completionOutbox.drainForBeforeSettle();
+		if (!drained) return;
+		return {
+			entries: [
+				{
+					type: "custom_message",
+					customType: "subagent-background",
+					content: drained.text,
+					display: true,
+				},
+			],
+			continue: true,
+		};
+	});
+
+	if (subagentDepth() > 0) {
+		nycode.on("tool_call", (event, ctx) => {
+			const verdict = enforceChildEditSurface(event.toolName, event.input, ctx.cwd);
+			if (verdict.kind === "block") return { block: true, reason: verdict.reason };
+		});
+	}
 
 	const notifyBackgroundCompletion = (
 		run: { id: string; agent: string; state: string; turns: number; output?: string; stderr?: string },
@@ -400,6 +441,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			return getFinalOutput(result.messages);
 		});
 		results.attach(nycode, sessionHasTurns(ctx));
+		reattachBackgroundHandoff(allBackgroundRuns());
 		// The fleet (panel data) exists only for an interactive main session: a headless `nycode -p` at
 		// depth 0 (scripts, hooks) has nobody to show it to, so it writes nothing, unless team mode
 		// (NYCODE_TEAMS=1) needs the dir for the roster, the peer messages and the lead inbox.
@@ -409,6 +451,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			if (!holder[FLEET_SWEPT]) {
 				holder[FLEET_SWEPT] = true;
 				sweepOrphanFleetDirs();
+				sweepOrphanScratchDirs();
 			}
 			getFleetSource({
 				resume: (id, text, fromUser = true) =>
@@ -425,14 +468,19 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	nycode.on("session_shutdown", (event, ctx) => {
 		results.detach(nycode);
 		stopInboxWatcher();
+		completionOutbox.dispose();
 		// On quit nycode is exiting, so a detached background child would keep running (and
 		// spending tokens) with its completion swallowed: SIGTERM every live run, killing the
 		// process group the way a cancel does. On a same-process session switch
 		// (new/resume/fork) the children keep running under the new session, so leave them be
-		// and warn once that they are still spending; /tasks inspects them. reload keeps the
-		// registry (held on globalThis, see background.ts), so its runs stay listed and
-		// cancellable and it neither kills nor warns.
+		// and warn once that they are still spending; /tasks inspects them. reload preserves
+		// live background handles across extension reload via global handoff slot.
+		if (event.reason === "reload") {
+			preserveBackgroundHandoff(allBackgroundRuns());
+			return;
+		}
 		if (event.reason === "quit") {
+			clearBackgroundHandoff();
 			cancelAllBackgroundRuns();
 			if (subagentDepth() === 0) {
 				stopOwnForegroundRuns();
@@ -631,7 +679,29 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 							interactive && batch && params.background !== false,
 						);
 					}
-					return runForegroundMode(params, mode);
+					const depth = subagentDepth();
+					const nestedPool = sharedSubagentPool();
+					let nestedSlotId: string | undefined;
+					if (depth >= 1) {
+						const admitted = nestedPool.tryAcquire({ depth, background: false });
+						if (admitted.kind === "rejected_anti_deadlock") {
+							return {
+								content: [
+									{
+										type: "text",
+										text: `Nested subagent pool exhausted (${admitted.activeNested}/${admitted.maxNested} active at depth ${admitted.depth}); refusing without queueing to prevent deadlock.`,
+									},
+								],
+								details: makeDetails(gateModeOf(hasChain, hasTasks))([]),
+							};
+						}
+						if (admitted.kind === "admitted") nestedSlotId = admitted.slotId;
+					}
+					try {
+						return await runForegroundMode(params, mode);
+					} finally {
+						if (nestedSlotId) nestedPool.release(nestedSlotId);
+					}
 				}),
 
 			renderCall: (args, theme) => renderSubagentCall(args, theme),

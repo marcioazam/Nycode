@@ -8,6 +8,12 @@
 import { maxSubagentDepth, subagentDepth } from "../nesting/index.ts";
 import type { AgentConfig } from "../registry/agents.ts";
 import { ALLOWED_AGENTS_ENV, childAllowedAgents, narrowList, narrowSkills } from "./capabilities.ts";
+import {
+	ceilingChildEnv,
+	clampThinkingLevel,
+	intersectCapabilityCeilings,
+	readInheritedCeiling,
+} from "./ceiling/ceiling.ts";
 import { loadPolicy, policyFile } from "./policy.ts";
 import { type CatalogModel, routeSpawn } from "./route.ts";
 
@@ -61,7 +67,21 @@ export function resolveSpawn(
 	brief: string,
 	env: Env = process.env,
 ): ResolvedSpawn {
-	const base: ResolvedSpawn = { agent, env: { [ALLOWED_AGENTS_ENV]: childAllowedAgents(agent, env) }, args: [] };
+	const inheritedCeiling = readInheritedCeiling(env);
+	const baseCeiling = intersectCapabilityCeilings(inheritedCeiling, {
+		...(agent.tools && agent.tools.length > 0 ? { allowedTools: agent.tools } : {}),
+		...(agent.agents && agent.agents.length > 0 ? { allowedAgents: agent.agents } : {}),
+		denyExtensions: false,
+		sources: [`agent:${agent.name}`],
+	});
+	const base: ResolvedSpawn = {
+		agent,
+		env: {
+			[ALLOWED_AGENTS_ENV]: childAllowedAgents(agent, env),
+			...ceilingChildEnv(baseCeiling),
+		},
+		args: baseCeiling.denyExtensions ? ["--no-extensions"] : [],
+	};
 	if (base.env[ALLOWED_AGENTS_ENV] === "") delete base.env[ALLOWED_AGENTS_ENV];
 	try {
 		const file = policyFile(env, session.trustedCwd);
@@ -79,11 +99,17 @@ export function resolveSpawn(
 		});
 		const tools = narrowList(agent.tools, request?.tools);
 		const skills = narrowSkills(agent.skills, request?.skills);
+		const composedCeiling = intersectCapabilityCeilings(baseCeiling, {
+			...(tools.value ? { allowedTools: tools.value } : {}),
+			denyExtensions: false,
+			sources: ["routing-policy"],
+		});
+		const clampedEffort = clampThinkingLevel(route?.effort ?? agent.effort, composedCeiling.maxThinkingLevel);
 		const atCeiling = degree >= maxSubagentDepth(env);
 		const routed: AgentConfig = {
 			...agent,
-			...(route ? { model: route.model, modelAlias: undefined, effort: route.effort } : {}),
-			...(tools.value ? { tools: tools.value } : {}),
+			...(route ? { model: route.model, modelAlias: undefined, effort: clampedEffort ?? route.effort } : {}),
+			...(composedCeiling.allowedTools ? { tools: [...composedCeiling.allowedTools] } : {}),
 			...(skills.value ? { skills: skills.value } : {}),
 			...(atCeiling ? { disallowedTools: [...(agent.disallowedTools ?? []), "subagent"] } : {}),
 		};
@@ -95,12 +121,13 @@ export function resolveSpawn(
 			agent: routed,
 			env: {
 				...base.env,
+				...ceilingChildEnv(composedCeiling),
 				// The child reads the parent's file even from another cwd, so a nested spawn keeps the project policy.
 				NYCODE_SUBAGENT_ROUTING_FILE: file,
-				...(route ? { [PARENT_MODEL_ENV]: route.model, [PARENT_EFFORT_ENV]: route.effort } : {}),
+				...(route ? { [PARENT_MODEL_ENV]: route.model, [PARENT_EFFORT_ENV]: clampedEffort ?? route.effort } : {}),
 				[NO_SKILLS_ENV]: "1",
 			},
-			args: ["--no-skills"],
+			args: composedCeiling.denyExtensions ? ["--no-skills", "--no-extensions"] : ["--no-skills"],
 			note: route
 				? routingNote(route, ignored)
 				: `route: no allowed model available, agent pin kept${ignored.length ? `; ignored ${ignored.join("; ")}` : ""}`,

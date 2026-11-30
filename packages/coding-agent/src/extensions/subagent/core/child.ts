@@ -27,6 +27,22 @@ import {
 	expandMcpToolPatterns,
 	withPreloadedSkills,
 } from "../registry/agents.ts";
+import { clampThinkingLevel, intersectCapabilityCeilings, readInheritedCeiling } from "../routing/ceiling/ceiling.ts";
+
+export type ChildCacheRetention = "short" | "long" | "none";
+
+const VALID_CACHE_RETENTIONS: ReadonlySet<string> = new Set(["short", "long", "none"]);
+
+/**
+ * Default ephemeral subagents to `cacheRetention: "short"` (5-minute TTL) so short-lived
+ * children do not pay 2x 1-hour cache-write rates. `NYCODE_SUBAGENT_CACHE_RETENTION`
+ * explicitly overrides (`short` | `long` | `none`).
+ */
+export function childCacheRetentionEnv(env: Record<string, string | undefined> = process.env): Record<string, string> {
+	const raw = (env.NYCODE_SUBAGENT_CACHE_RETENTION ?? "").trim().toLowerCase();
+	const retention: ChildCacheRetention = VALID_CACHE_RETENTIONS.has(raw) ? (raw as ChildCacheRetention) : "short";
+	return { NYCODE_CACHE_RETENTION: retention };
+}
 /** The system prompt for Claude's experimental `type: "agent"` hooks: the subagent
  * inspects with read-only tools and returns the same JSON decision a command hook's
  * stdout carries. A hook-supplied `systemPrompt` is appended after it. */
@@ -197,17 +213,27 @@ export function agentInvocationArgs(agent: AgentConfig, aliasModel?: string): st
 	// CLAUDE_CODE_SUBAGENT_MODEL by itself doesn't change the model the built-in Explore and
 	// Plan subagents run on." A model they name themselves, or one the invocation names,
 	// still applies.
+	const inheritedCeiling = readInheritedCeiling();
+	const effectiveCeiling = intersectCapabilityCeilings(inheritedCeiling, {
+		...(agent.tools && agent.tools.length > 0 ? { allowedTools: agent.tools } : {}),
+		...(agent.agents && agent.agents.length > 0 ? { allowedAgents: agent.agents } : {}),
+		denyExtensions: false,
+		sources: [`agent:${agent.name}`],
+	});
+	const effectiveEffort = clampThinkingLevel(agent.effort, effectiveCeiling.maxThinkingLevel);
 	const exemptFromEnvModel = agent.source === "builtin" && (agent.name === "Explore" || agent.name === "Plan");
 	const model = agent.model ?? aliasModel ?? (exemptFromEnvModel ? undefined : process.env.CLAUDE_CODE_SUBAGENT_MODEL);
-	if (model) args.push("--model", agent.effort ? `${model}:${agent.effort}` : model);
-	else if (agent.effort) args.push("--thinking", agent.effort);
+	if (model) args.push("--model", effectiveEffort ? `${model}:${effectiveEffort}` : model);
+	else if (effectiveEffort) args.push("--thinking", effectiveEffort);
 	// Claude's mcp__<server> / mcp__* patterns expand against the parent's MCP roster;
 	// without this a server-level deny removed nothing (fail open) and a server-level
 	// grant granted nothing.
-	if (agent.tools && agent.tools.length > 0)
-		args.push("--tools", expandMcpToolPatterns(agent.tools, knownMcpAliases).join(","));
+	const effectiveTools = effectiveCeiling.allowedTools;
+	if (effectiveTools && effectiveTools.length > 0)
+		args.push("--tools", expandMcpToolPatterns([...effectiveTools], knownMcpAliases).join(","));
 	if (agent.disallowedTools && agent.disallowedTools.length > 0)
 		args.push("--exclude-tools", expandMcpToolPatterns(agent.disallowedTools, knownMcpAliases).join(","));
+	if (effectiveCeiling.denyExtensions) args.push("--no-extensions");
 	// Claude: "Explore and Plan are the only subagents that omit CLAUDE.md" (and no
 	// field or setting changes which agents skip them), to keep research fast.
 	if (agent.source === "builtin" && (agent.name === "Explore" || agent.name === "Plan"))

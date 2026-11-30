@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { planAbortRecovery } from "./abort-recovery.ts";
 
 export const MAX_RESPAWNS = 2;
 /** Espera antes do 1º e do 2º respawn; NYCODE_SUBAGENT_RESPAWN_DELAY_MS substitui ambas (testes). */
@@ -25,6 +26,9 @@ interface Msg {
 
 export interface RespawnInput {
 	wasAborted: boolean;
+	abortSource?: "user" | "provider-or-compaction" | "timeout";
+	hasOpenToolCalls?: boolean;
+	abortRecoveryAttempts?: number;
 	stopBy?: string;
 	partial?: boolean;
 	/** Respawns já feitos. */
@@ -45,8 +49,21 @@ const oneLine = (text: string, max: number): string => text.replace(/\s+/g, " ")
 export function shouldRespawn(i: RespawnInput): string | undefined {
 	try {
 		const env = i.env ?? process.env;
-		if (i.wasAborted || i.stopBy || i.partial || env.NYCODE_SUBAGENT_RESPAWN === "0" || i.attempts >= MAX_RESPAWNS)
-			return undefined;
+		if (i.stopBy || i.partial || env.NYCODE_SUBAGENT_RESPAWN === "0" || i.attempts >= MAX_RESPAWNS) return undefined;
+		if (i.wasAborted) {
+			if (!i.abortSource) return undefined;
+			const hasAssistantText = i.messages.some((m) => m.role === "assistant");
+			const plan = planAbortRecovery({
+				abortSource: i.abortSource,
+				hasOpenToolCalls: i.hasOpenToolCalls ?? false,
+				hasAssistantText,
+				recoveryAttempts: i.abortRecoveryAttempts ?? 0,
+				budgetExhausted: false,
+			});
+			if (plan.kind !== "recover") return undefined;
+			if (i.claimBudget?.()) return undefined;
+			return oneLine(plan.reason, 200);
+		}
 		const last = [...i.messages].reverse().find((m) => m.role === "assistant");
 		let reason: string;
 		if (i.exitCode !== 0) reason = `exit ${i.exitCode === null ? "by signal" : `code ${i.exitCode}`}`;

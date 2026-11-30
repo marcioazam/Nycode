@@ -3,6 +3,7 @@
  * execute.lazy.ts so the sandbox runtime only loads when a script runs.
  */
 
+import { randomUUID } from "node:crypto";
 import type { AgentTool, AgentToolCallOutcome, AgentToolResult } from "@nycode/agent-core";
 import type {
 	AnyModel,
@@ -21,11 +22,14 @@ import {
 	type CodemodeTool,
 	loadQuickJSWasm,
 	parseCodemodeSource,
+	preflightCodemodeSource,
 	renderToolSample,
 	toCodemodeIdentifier,
+	wrapCodemodeSourceWithPayloads,
 } from "@nycode/codemode";
 import { getCodemodeWorkerSpecifier, getQuickJSWasmPath } from "../../config.ts";
 import type { ExtensionToolContext, ToolNamespace } from "../../core/extensions/types.ts";
+import { gateToolCall } from "../../core/permissions/gate.ts";
 import type { SessionEntry } from "../../core/session-manager.ts";
 import { formatSize, sliceHead, sliceTail } from "../../core/tools/truncate.ts";
 import { combineUsage } from "../../core/usage-totals.ts";
@@ -471,18 +475,92 @@ async function truncateOutput(
 	};
 }
 
+/** Lightweight handle passed into QuickJS in place of base64 image data (keeps images out of WASM heap). */
+export interface ImageRefHandle {
+	readonly kind: "image_ref";
+	readonly refId: string;
+	readonly mimeType: string;
+	readonly bytes: number;
+	readonly note?: string;
+}
+
+function isStructuredImageBlock(
+	value: unknown,
+): value is { type: "image"; data: string; mimeType: string; note?: string } {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+	const rec = value as Record<string, unknown>;
+	return rec.type === "image" && typeof rec.data === "string" && typeof rec.mimeType === "string";
+}
+
+function registerHoistedImage(
+	image: ImageContent,
+	hoistedImages: Map<string, ImageContent>,
+	autoAttachRefs: string[],
+	note?: string,
+): ImageRefHandle {
+	const refId = `img-${hoistedImages.size + 1}`;
+	hoistedImages.set(refId, image);
+	autoAttachRefs.push(refId);
+	const bytes = Buffer.from(image.data, "base64").length;
+	return {
+		kind: "image_ref",
+		refId,
+		mimeType: image.mimeType,
+		bytes,
+		...(note !== undefined ? { note } : {}),
+	};
+}
+
 /**
- * The value a script receives for a nested call: a tool that declares
- * `outputSchema` resolves to its `structuredContent`, also for error results that carry one (such
- * as MCP results with `isError`); any other tool resolves to its text content. Other failures
- * reject with the tool's error text.
+ * The value a script receives for a nested call:
+ * - Image blocks from `outputSchema` tools (like `read` on an image) or image-only tools are
+ *   hoisted into host memory (`hoistedImages`) and replaced with `{ kind: "image_ref", refId, mimeType, bytes }`
+ *   so base64 data never enters the QuickJS WASM heap.
+ * - A tool that declares `outputSchema` otherwise resolves to its `structuredContent`.
+ * - Any other tool resolves to its text content. Other failures reject with the tool's error text.
  */
-function toScriptValue(tool: AgentTool<any>, outcome: AgentToolCallOutcome): unknown {
+function toScriptValue(
+	tool: AgentTool<any>,
+	outcome: AgentToolCallOutcome,
+	hoistedImages: Map<string, ImageContent>,
+	autoAttachRefs: string[],
+): unknown {
 	const { result } = outcome;
-	if (tool.outputSchema && result.structuredContent !== undefined) return result.structuredContent;
+	if (tool.outputSchema && result.structuredContent !== undefined) {
+		if (isStructuredImageBlock(result.structuredContent)) {
+			const block = result.structuredContent;
+			return registerHoistedImage(
+				{ type: "image", data: block.data, mimeType: block.mimeType },
+				hoistedImages,
+				autoAttachRefs,
+				typeof block.note === "string" ? block.note : undefined,
+			);
+		}
+		return result.structuredContent;
+	}
 	const text = textOf(result);
 	if (outcome.isError) throw new Error(text || `Tool "${tool.name}" failed`);
+	const imageBlocks = (result.content ?? []).filter((block): block is ImageContent => block.type === "image");
+	if (imageBlocks.length > 0 && text.trim() === "") {
+		const handles = imageBlocks.map((img) => registerHoistedImage(img, hoistedImages, autoAttachRefs));
+		return handles.length === 1 ? handles[0] : handles;
+	}
 	return text;
+}
+
+/**
+ * Wrap script source with frozen `payloads` and a synchronous `image()` shim that turns
+ * `{ kind: "image_ref", refId }` handles into per-run nonce tokens resolved host-side.
+ */
+function wrapScriptForExecution(
+	code: string,
+	payloads: Readonly<Record<string, string>> | undefined,
+	hoistToken: string,
+): string {
+	const withPayloads = wrapCodemodeSourceWithPayloads(code, payloads);
+	const tokenLiteral = JSON.stringify(hoistToken);
+	const imageShim = `const __rawImage = globalThis.image; const __rawText = globalThis.text; const image = (v) => { if (v && typeof v === "object" && v.kind === "image_ref" && typeof v.refId === "string") { __rawText(${tokenLiteral} + v.refId); return; } return __rawImage(v); }; `;
+	return `${imageShim}${withPayloads}`;
 }
 
 /**
@@ -498,8 +576,46 @@ export async function executeCodemode(
 	options: CodemodeToolOptions = {},
 ): Promise<AgentToolResult<CodemodeToolDetails>> {
 	const startedAt = performance.now();
+	const payloadKeys = Object.keys(input.payloads ?? {});
+	const preflight = preflightCodemodeSource(input.code, payloadKeys);
+	if (preflight.kind === "missing_payload_key") {
+		const wallTime = ((performance.now() - startedAt) / 1000).toFixed(1);
+		return {
+			content: [
+				{ type: "text", text: `Script failed\nWall time ${wallTime} seconds\nOutput:\n` },
+				{
+					type: "text",
+					text: `Script error:\nPreflightError: payloads.${preflight.key} was referenced in code but not provided in payloads.\n\nThe script did not start.`,
+				},
+			],
+			details: { calls: [] },
+			isError: true,
+		};
+	}
+	if (preflight.kind === "syntax_error") {
+		// Preserve CodemodeSourceError throw behavior for invalid @options directives if callers expect it,
+		// while failing fast before worker startup on JS syntax errors.
+		const parsedCheck = parseCodemodeSource(input.code);
+		if (parsedCheck) {
+			const wallTime = ((performance.now() - startedAt) / 1000).toFixed(1);
+			return {
+				content: [
+					{ type: "text", text: `Script failed\nWall time ${wallTime} seconds\nOutput:\n` },
+					{
+						type: "text",
+						text: `Script error:\nSyntaxError (line ${preflight.line}, column ${preflight.column}): ${preflight.message}\n\nThe script did not start.`,
+					},
+				],
+				details: { calls: [] },
+				isError: true,
+			};
+		}
+	}
 	const { code, options: sourceOptions } = parseCodemodeSource(input.code);
 	const calls: CodemodeNestedCall[] = [];
+	const hoistedImages = new Map<string, ImageContent>();
+	const autoAttachRefs: string[] = [];
+	const hoistToken = `\0__nycode_hoisted_img_${randomUUID()}:`;
 	// Usage of the script's `models.*` calls. Nested tool calls report theirs through the session.
 	let modelUsage: Usage | undefined;
 	// Images returned by `models.generateImages()`, to notice a script that never shows them.
@@ -537,6 +653,25 @@ export async function executeCodemode(
 			const callStartedAt = performance.now();
 			// Only tools from ctx.tools are callable, so ctx is set here.
 			if (!ctx) throw new Error("Tool calls need a session");
+			if (options.speculation && options.isSpeculationEnabled?.()) {
+				const lookup = await options.speculation.takeSpeculativeResult({
+					toolName: tool.name,
+					args,
+					checkPolicy: async () => {
+						const verdict = await gateToolCall(tool.name, args, {
+							runner: { createContext: () => ctx },
+						});
+						return verdict === undefined;
+					},
+				});
+				if (lookup.kind === "hit") {
+					record.id = `${toolCallId}/speculative`;
+					record.durationMs = performance.now() - callStartedAt;
+					record.status = "ok";
+					publish();
+					return lookup.result;
+				}
+			}
 			const outcome = await ctx.executeTool(tool.name, args, { signal: callSignal });
 			record.id = outcome.toolCall.id;
 			record.durationMs = performance.now() - callStartedAt;
@@ -547,7 +682,7 @@ export async function executeCodemode(
 				record.status = "ok";
 			}
 			publish();
-			return toScriptValue(tool, outcome);
+			return toScriptValue(tool, outcome, hoistedImages, autoAttachRefs);
 		},
 	}));
 
@@ -601,7 +736,8 @@ export async function executeCodemode(
 			},
 		});
 		const store = ctx ? readCodemodeStore(ctx.sessionManager.getBranch()) : {};
-		result = await sandbox.execute(code, { signal, store });
+		const wrappedCode = wrapScriptForExecution(code, input.payloads, hoistToken);
+		result = await sandbox.execute(wrappedCode, { signal, store });
 	} finally {
 		await sandbox?.close();
 		if (reserved) {
@@ -614,7 +750,20 @@ export async function executeCodemode(
 		if (call.status === "running") call.status = "cancelled";
 	}
 
-	const scriptOutput = [...result.output];
+	const attachedHoisted = new Set<string>();
+	const scriptOutput: CodemodeOutputItem[] = [];
+	for (const item of result.output) {
+		if (item.type === "text" && !item.console && item.text.startsWith(hoistToken)) {
+			const refId = item.text.slice(hoistToken.length);
+			const hoisted = hoistedImages.get(refId);
+			if (hoisted) {
+				attachedHoisted.add(refId);
+				scriptOutput.push({ type: "image", data: hoisted.data, mimeType: hoisted.mimeType });
+				continue;
+			}
+		}
+		scriptOutput.push(item);
+	}
 	if (result.ok) {
 		const { set, delete: deleted } = result.storeWrites;
 		if (Object.keys(set).length > 0 || deleted.length > 0) {
@@ -622,6 +771,15 @@ export async function executeCodemode(
 		}
 		// nycode extension: a returned value is appended like text().
 		if (result.value !== undefined) scriptOutput.push({ type: "text", text: valueText(result.value) });
+		// Auto-attach hoisted images that were not explicitly passed to image(ref).
+		for (const refId of autoAttachRefs) {
+			if (attachedHoisted.has(refId)) continue;
+			const hoisted = hoistedImages.get(refId);
+			if (hoisted) {
+				attachedHoisted.add(refId);
+				scriptOutput.push({ type: "image", data: hoisted.data, mimeType: hoisted.mimeType });
+			}
+		}
 	}
 	const items = formatOutput(scriptOutput);
 	if (!result.ok) items.push({ type: "text", text: `Script error:\n${formatError(result, calls)}` });

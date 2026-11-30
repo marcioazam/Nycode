@@ -6,6 +6,8 @@
 import type { Message } from "@nycode/ai";
 
 import type { AgentScope } from "../registry/agents.ts";
+import type { AcceptanceStatus } from "./hardening/acceptance.ts";
+import type { StructuredOutputResult } from "./hardening/structured-output.ts";
 
 export interface UsageStats {
 	input: number;
@@ -31,6 +33,10 @@ export interface SingleResult {
 	step?: number;
 	/** Claude's partial marker: the run stopped at its maxTurns limit. */
 	partial?: boolean;
+	/** Explicit separation between unverified (`none`), self-reported (`attested`), and harness-checked (`verified`). */
+	acceptance?: AcceptanceStatus;
+	/** Validation outcome when `structured_output` JSON Schema was requested. */
+	structuredOutput?: StructuredOutputResult;
 }
 
 export interface SubagentDetails {

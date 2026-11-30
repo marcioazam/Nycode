@@ -4,6 +4,7 @@
  * child carries to its own spawns, and the depth ceiling that removes the `subagent` tool.
  */
 import type { AgentConfig } from "../registry/agents.ts";
+import { readInheritedCeiling } from "./ceiling/ceiling.ts";
 
 export const ALLOWED_AGENTS_ENV = "NYCODE_SUBAGENT_ALLOWED_AGENTS";
 
@@ -61,13 +62,22 @@ export function childAllowedAgents(
 
 /** The names this session may spawn, from the env its parent set; undefined = all. A malformed value restricts nothing. */
 export function allowedAgents(env: Record<string, string | undefined> = process.env): string[] | undefined {
+	const ceilingAgents = readInheritedCeiling(env)?.allowedAgents;
 	const raw = env[ALLOWED_AGENTS_ENV];
-	if (!raw) return undefined;
-	try {
-		return strings(JSON.parse(raw));
-	} catch {
-		return undefined;
+	let envAgents: string[] | undefined;
+	if (raw) {
+		try {
+			envAgents = strings(JSON.parse(raw));
+		} catch {
+			envAgents = undefined;
+		}
 	}
+	if (envAgents && ceilingAgents) {
+		const allowedSet = new Set(ceilingAgents);
+		return envAgents.filter((name) => allowedSet.has(name));
+	}
+	if (ceilingAgents) return [...ceilingAgents];
+	return envAgents;
 }
 
 /** Keep only the agents this session may spawn. */
