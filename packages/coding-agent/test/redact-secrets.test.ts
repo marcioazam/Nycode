@@ -26,7 +26,16 @@ describe("redactSecretsText", () => {
 			`api_key=${fake("s3cr3t", "value")} password: "${fake("hunter", "2222")}"`,
 		].join("\n");
 		const out = redactSecretsText(text);
-		for (const secret of [BEARER_SAMPLE, OPENAI_SAMPLE, ANTHROPIC_SAMPLE, AWS_SAMPLE, GITHUB_SAMPLE, JWT_SAMPLE, "hunter22", "s3cr3tvalue"]) {
+		for (const secret of [
+			BEARER_SAMPLE,
+			OPENAI_SAMPLE,
+			ANTHROPIC_SAMPLE,
+			AWS_SAMPLE,
+			GITHUB_SAMPLE,
+			JWT_SAMPLE,
+			"hunter22",
+			"s3cr3tvalue",
+		]) {
 			expect(out).not.toContain(secret);
 		}
 		expect(out).toContain("Bearer <redacted>");

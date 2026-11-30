@@ -785,7 +785,7 @@ export class AgentSession {
 		const tool = this.agent.state.tools.find((candidate) => candidate.name === toolCall.name);
 		if (!tool) return undefined;
 		try {
-			validateToolArguments(tool, { ...toolCall, arguments: args as Record<string, unknown> });
+			validateToolArguments(tool, { ...toolCall, arguments: args as typeof toolCall.arguments });
 			return undefined;
 		} catch (error) {
 			return { block: true, reason: `Rewritten tool input is invalid: ${(error as Error).message}` };

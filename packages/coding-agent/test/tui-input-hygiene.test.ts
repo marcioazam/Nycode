@@ -78,7 +78,7 @@ describe("notifications inside tmux", () => {
 	it("wrap OSC sequences in DCS passthrough and leave the bell alone", () => {
 		const written: string[] = [];
 		const notifier = criarNotificador((s) => written.push(s), { TMUX: "/tmp/tmux-1/default,1,0" });
-		notifier.enviar("ambos", "pronto", "nycode");
+		notifier.enviar("ambos", "terminou", "nycode");
 		expect(written[0]?.startsWith("\x1bPtmux;\x1b\x1b]777;notify;")).toBe(true);
 		expect(written[0]?.endsWith("\x07\x1b\\")).toBe(true);
 		expect(written.at(-1)).toBe("\x07");

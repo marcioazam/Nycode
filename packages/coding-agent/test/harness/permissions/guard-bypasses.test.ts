@@ -99,7 +99,12 @@ describe("tool name aliases", () => {
 	});
 
 	it("an if filter written with an alias matches the tool", () => {
-		const target = { nycodeName: "todo", claudeName: "TodoWrite", input: {}, anchors: { cwd: PROJECT } };
+		const target = {
+			nycodeName: "todo",
+			claudeName: "TodoWrite",
+			input: {},
+			anchors: { cwd: PROJECT, projectRoot: PROJECT, home: HOME },
+		};
 		expect(passesIfFilter({ type: "command", command: "h", if: "TaskCreate" }, target)).toBe(true);
 		expect(passesIfFilter({ type: "command", command: "h", if: "KillShell" }, target)).toBe(false);
 	});
