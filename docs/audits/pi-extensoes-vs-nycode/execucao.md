@@ -99,6 +99,17 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   teste mudados: `btw.test.ts` reescrito para o fluxo novo; `ui/index.test.ts` lista os comandos `btw:*` e o stub de
   `ctx` ganhou `sessionManager`. Verificação interativa em tmux não rodou: exigiria chamada paga a um provedor real.
 
+- Achado 08: o input mascarado já existia (`Input.mask`, usado pelo login para chaves de API); a lacuna real era o
+  segredo sobrar no desfazer/kill ring do mesmo `Input` reaproveitado num prompt seguinte sem máscara — `Input.clear()`
+  agora descarta valor, histórico e kill ring, e o login o chama ao enviar e ao trocar de prompt (strings JS não podem
+  ser zeradas no lugar; soltar as referências é o possível). Nenhum caminho lê segredo pelo diálogo RPC, então a
+  recusa de RPC em texto puro não tem onde se aplicar. O clique passivo já existe no núcleo (`tui-alt-screen.ts`: `click`
+  só sai sem movimento entre press e release; os `MouseRegion` recolhíveis não reivindicam o `press`). `contentRows`
+  para painéis recortados não foi criado: nenhum painel recortado roteia mouse hoje (seria código especulativo, o
+  mesmo critério da auditoria para o `FloatingFrame`). Mermaid: renderizador próprio, sem dependência, para
+  `graph`/`flowchart` TD/TB/LR em cadeia (caixas com setas) ou árvore; demais formas, cerca aberta ou largura
+  excedida voltam ao bloco de código, e o botão de copiar segue copiando o fonte.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -111,5 +122,5 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
 | 1 | A-06 (02) /btw | feito | `ui/btw/{index,session,overlay}.ts` (antes `ui/btw.ts`), atalhos `app.btw.*`, catálogo da paleta, matriz de compatibilidade; testes `ui/commands/btw`, `ui/index` |
 | 1 | A-07 (07) question/ponytail | feito | `question/{normalize,types,view,overlay,ask,remote,index}.ts`, `_shared/ui/question-nav.ts`, `ponytail/index.ts`; testes `question/question-hardening`, `ponytail/index` |
 | 1 | A-08 (09) edit/SSE | feito | `file-mutation-queue.ts` (`withOrderedFileMutationQueues`, usado pela memória), `utils/git.ts` (`readOnlyGitEnv`) em `/diff` e no `status` do worktree, `withEnvStreamIdleTimeout` em todos os 10 adaptadores de stream; testes `file-mutation-queue`, `internal-git-hardening`, `ui/commands/diff`, `ai/stream-idle-wiring` |
-| 1 | A-09 (08) TUI | pendente | |
+| 1 | A-09 (08) TUI | feito | `tui/components/input.ts` (`clear()`), `login-dialog.ts`, `code-blocks/{mermaid,blocks,index}.ts`; testes `tui/input`, `code-blocks/mermaid` |
 | 2-3 | B-01..B-11 (10-20) | pendente | |

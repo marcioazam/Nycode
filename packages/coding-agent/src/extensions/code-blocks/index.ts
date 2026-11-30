@@ -20,6 +20,7 @@ import { copyToClipboard } from "../../utils/clipboard.ts";
 import { highlightJs as hljs, supportsLanguage } from "../../utils/syntax-highlight.ts";
 import {
 	blockId,
+	codeBlockInnerWidth,
 	detectLang,
 	isDark,
 	type Lang,
@@ -30,6 +31,7 @@ import {
 	renderCodeBlock,
 	resolveLang,
 } from "./blocks.ts";
+import { renderMermaid } from "./mermaid.ts";
 import {
 	fitPalette,
 	hljsToAnsi,
@@ -250,11 +252,14 @@ function install(clickable: () => boolean): void {
 		try {
 			const tag = token.lang || detectLang(token.text);
 			const lang = resolveLang(tag);
-			const id = remember(token.text, this, isOpenFence(token.raw));
+			const open = isOpenFence(token.raw);
+			const id = remember(token.text, this, open);
 			const button = clickable() && getCapabilities().hyperlinks ? osc8(SCHEME + id, "⧉ copiar") : "/copy-code";
+			// A closed mermaid flowchart that fits is drawn; the copy button still copies its source.
+			const diagram = tag === "mermaid" ? renderMermaid(token.text, codeBlockInnerWidth(width), open) : undefined;
 			const lines = renderCodeBlock(
 				{
-					lines: highlighted(this, token.text, lang),
+					lines: diagram?.kind === "rendered" ? [...diagram.lines] : highlighted(this, token.text, lang),
 					lang: lang.name,
 					button,
 					width,
