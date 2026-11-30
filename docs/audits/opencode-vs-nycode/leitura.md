@@ -58,8 +58,9 @@ Lidas por inteiro, uma a uma, na sessão principal:
   `schema`, `util`, `server` e `protocol` (o OC documenta o porquê de cada mecanismo em comentário);
 - as 406 constantes nomeadas com número dos mesmos pacotes (limites, tetos, orçamentos, prazos);
 - o esqueleto (declarações, comentários, constantes e textos longos, com número de linha; `oc-skeleton.py`, V5) de
-  todos os arquivos de `packages/core/src/session` e `packages/core/src/tool`, onde moram o loop, o histórico enviado,
-  a compactação, as tools e o formato dos resultados;
+  todos os arquivos de `packages/core/src/session`, `packages/core/src/tool` e `packages/core/src/plugin` (fora os
+  plugins de provedor em `plugin/provider/`, já triados em R35), onde moram o loop, o histórico enviado, a
+  compactação, as tools, o formato dos resultados e os plugins internos;
 - o código em volta de cada item novo.
 
 Resultado: 2 achados novos (21 e 22), 6 rejeitados novos (R37-R42), 2 complementos (achado 09: instrução nas tool

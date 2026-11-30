@@ -736,7 +736,7 @@ for c in CLIENTS:
     print(f"{c}: imports core/ai={core_ai} provider-endpoint-files={endpoints.get(c, [])}")
 ```
 
-`oc-skeleton.py` (camada 3: esqueleto de `packages/core/src/session` e `packages/core/src/tool`):
+`oc-skeleton.py` (camada 3: esqueleto de `packages/core/src/session`, `packages/core/src/tool` e `packages/core/src/plugin`):
 
 ```python
 #!/usr/bin/env python3
