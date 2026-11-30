@@ -16,6 +16,7 @@
 - `/goal --budget-tokens N --max-minutes M <condition>` sets an optional budget: at 80% the continuation asks the model to wrap up, at 100% the goal ends as failed; the budget survives a resume
 - `NYCODE_SHELL_ENV_FILTER=1` (off by default) removes credential-looking variables (`*KEY*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*CREDENTIAL*`) from the environment of commands the model runs
 - `NYCODE_CONTEXT_BUDGET=1` (off by default) caps each AGENTS.md/CLAUDE.md at 32 KiB and the skills catalog at about 8,000 description characters (later skills keep name and location)
+- `NYCODE_STDIN_FRAMING=1` (off by default) sends the prompt first and the piped stdin after it inside `<stdin>`…`</stdin>`
 
 ### Fixed
 
@@ -35,6 +36,7 @@
 - Every blocking Stop hook's reason reaches the model in one continuation (not only the first), a `mcp_tool` hook input that is exactly one `${path}` keeps the value's type, and at most 8 background hooks run at once
 - Skill discovery visits each real directory once (a symlink back to an ancestor loaded the same skill dozens of times), a SKILL.md whose only YAML error is an unquoted `: ` in a value is repaired with a warning, `plugin_skill` output is capped like other tool results, and the team board is read in pages of about 16 KiB
 - Syntax highlighting skips code over 512 KiB, 10,000 lines or with a line over 4 KiB (shown uncolored) instead of stalling the render
+- Piped stdin is decoded by its byte order mark (UTF-8, UTF-16LE/BE) and no longer runs straight into the prompt without a line break
 
 ## [2.0.3] - 2026-11-26
 

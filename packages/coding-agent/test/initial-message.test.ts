@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Args } from "../src/cli/args.ts";
-import { buildInitialMessage } from "../src/cli/initial-message.ts";
+import { buildInitialMessage, decodeStdinBytes } from "../src/cli/initial-message.ts";
 
 function createArgs(messages: string[] = []): Args {
 	return {
@@ -44,5 +44,34 @@ describe("buildInitialMessage", () => {
 
 		expect(result.initialMessage).toBe("stdin\nfile\nExplain it");
 		expect(parsed.messages).toEqual(["Second message"]);
+	});
+});
+
+// Audit 35: piped stdin is decoded by its BOM, separated from the prompt, and optionally framed.
+describe("piped stdin", () => {
+	test("keeps a line break between trimmed stdin and the prompt", () => {
+		const result = buildInitialMessage({ parsed: createArgs(["Summarize"]), stdinContent: "README contents" });
+		expect(result.initialMessage).toBe("README contents\nSummarize");
+	});
+
+	test("frames stdin after the prompt under NYCODE_STDIN_FRAMING=1", () => {
+		const saved = process.env.NYCODE_STDIN_FRAMING;
+		process.env.NYCODE_STDIN_FRAMING = "1";
+		try {
+			const result = buildInitialMessage({ parsed: createArgs(["xyz"]), stdinContent: "abc" });
+			expect(result.initialMessage).toBe("xyz\n\n<stdin>\nabc\n</stdin>");
+			expect(buildInitialMessage({ parsed: createArgs(), stdinContent: "abc" }).initialMessage).toBe("abc");
+		} finally {
+			if (saved === undefined) delete process.env.NYCODE_STDIN_FRAMING;
+			else process.env.NYCODE_STDIN_FRAMING = saved;
+		}
+	});
+
+	test("decodes UTF-8, UTF-16LE and UTF-16BE by their byte order mark", () => {
+		expect(decodeStdinBytes(Buffer.from([0xef, 0xbb, 0xbf, 0x68, 0x69]))).toBe("hi");
+		expect(decodeStdinBytes(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("olá", "utf16le")]))).toBe("olá");
+		const be = Buffer.from("olá", "utf16le").swap16();
+		expect(decodeStdinBytes(Buffer.concat([Buffer.from([0xfe, 0xff]), be]))).toBe("olá");
+		expect(decodeStdinBytes(Buffer.from("plain"))).toBe("plain");
 	});
 });

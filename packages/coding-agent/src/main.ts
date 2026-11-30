@@ -31,7 +31,7 @@ import { runAuthLogout } from "./cli/auth-logout.ts";
 import { createProcessLoginTerminal } from "./cli/auth-terminal.ts";
 import { resolveCredentialForPrint } from "./cli/credential-print.ts";
 import { processFileArguments } from "./cli/file-processor.ts";
-import { buildInitialMessage } from "./cli/initial-message.ts";
+import { buildInitialMessage, decodeStdinBytes } from "./cli/initial-message.ts";
 import { listModels } from "./cli/list-models.ts";
 import { createProjectTrustContext } from "./cli/project-trust.ts";
 import { selectSession } from "./cli/session-picker.ts";
@@ -91,13 +91,12 @@ async function readPipedStdin(): Promise<string | undefined> {
 	}
 
 	return new Promise((resolve) => {
-		let data = "";
-		process.stdin.setEncoding("utf8");
-		process.stdin.on("data", (chunk) => {
-			data += chunk;
+		const chunks: Buffer[] = [];
+		process.stdin.on("data", (chunk: Buffer) => {
+			chunks.push(chunk);
 		});
 		process.stdin.on("end", () => {
-			resolve(data.trim() || undefined);
+			resolve(decodeStdinBytes(Buffer.concat(chunks)).trim() || undefined);
 		});
 		process.stdin.resume();
 	});
