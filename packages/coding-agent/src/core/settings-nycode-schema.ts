@@ -135,6 +135,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SUBAGENT_FORK",
 		"Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model.",
 	),
+	layeredCompaction: exp(
+		"layeredCompaction",
+		"NYCODE_EXP_LAYERED_COMPACTION",
+		"Compaction keeps a full-text archive of what it summarizes (<session>.archive.ndjson, 0600) searchable with a deferred compaction_archive tool, and its prompt dates the state (TASK AS OF THIS BLOCK), carries open objectives forward and keeps file:line references and errors verbatim.",
+	),
 	codemodeV2: exp(
 		"codemodeV2",
 		"NYCODE_EXP_CODEMODE_V2",

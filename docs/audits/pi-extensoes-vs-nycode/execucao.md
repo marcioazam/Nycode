@@ -207,6 +207,16 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   `packages/durable`, que o agente do nycode não usa (o agente roda `CodemodeSandbox` direto), e o journal desse
   pacote é apagado quando a chamada termina, por projeto.
 
+- Achado 12: feitos o arquivo da compactação (`<sessão>.archive.ndjson`, 0600, `O_NOFOLLOW`, um bloco por
+  compactação com sha256, texto integral das saídas de ferramenta e imagens como marcador), a ferramenta `deferred`
+  `compaction_archive` (busca por palavras ou grava um bloco em arquivo para `read`, sem reinjetar nada na
+  conversa), as regras `TASK AS OF THIS BLOCK:`/`Open objectives:`/literais no campo de instruções do `compact()`
+  e a atribuição de misses de cache (início frio, troca de modelo, compactação, TTL de 5 min ou 1 h, mudança de
+  prefixo) no resumo do `/diagnostico`. Não feito, com motivo: a dobra incremental tier-1 (`compaction-fold`). Dobrar
+  a faixa [a, b] reescreve o prompt a partir de `a`, então o cache depois de `a` se perde do mesmo jeito que na
+  compactação global, e a mudança exigiria uma entrada nova na árvore de sessão e no `buildSessionContext`. O
+  arquivo e as regras resolvem a perda por resumos sucessivos, que é o ganho que resta.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -229,4 +239,5 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
 | 3 | B-05 (15) limites da árvore de subagentes | feito (atrás de `experimental.subagentV2`) | `core/subagents/{deadline,ceiling,surfaces,completion-batch}.ts`, `subagent/nesting/limits.ts`, `routing/apply.ts`, `core/{run,modes,params}.ts`, `tool-guards/surface-guard.ts`; teste `subagent/nesting/tree-limits` (+ 447 da suíte de subagentes) |
 | 3 | B-03 (10) web: extração, PDF, cache paginado | feito (atrás de `experimental.webV2`) | `core/web/{extract,pdf,page-cache,helper-model}.ts`, `web/index.ts`; teste `web/web-v2` (+ 35 dos testes web existentes) |
 | 3 | B-09 (16) codemode: payloads, imagens aninhadas | feito (atrás de `experimental.codemodeV2`) | `core/codemode/payloads.ts`, `codemode/{index,tool,execute,precheck}.ts`; teste `codemode/payloads` (+ 274 dos testes de codemode, MCP e tool-search) |
-| 2-3 | B-10, B-11 | pendente | |
+| 3 | B-10 (12) compactação: arquivo, regras, atribuição de cache | feito (arquivo e regras atrás de `experimental.layeredCompaction`; atribuição sempre ativa no `/diagnostico`) | `core/context-history/{archive,preservation,cache-miss}.ts`, `agent-session.ts`, `contexto/archive-tool.ts`, `diagnostico/{observabilidade/trilha,painel}.ts`; teste `context-history/context-history` (+ 312 de compactação, diagnóstico e contexto) |
+| 2-3 | B-11 | pendente | |

@@ -1066,6 +1066,11 @@
           "description": "Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_FORK takes precedence.",
           "default": false
         },
+        "layeredCompaction": {
+          "type": "boolean",
+          "description": "Compaction keeps a full-text archive of what it summarizes (<session>.archive.ndjson, 0600) searchable with a deferred compaction_archive tool, and its prompt dates the state (TASK AS OF THIS BLOCK), carries open objectives forward and keeps file:line references and errors verbatim. Eval-gated, off by default. NYCODE_EXP_LAYERED_COMPACTION takes precedence.",
+          "default": false
+        },
         "codemodeV2": {
           "type": "boolean",
           "description": "codemode payloads: a payloads field whose strings the script reads as payloads.<key> without escaping (a missing key fails before the script starts), and images returned by nested tools appended to the script result. Eval-gated, off by default. NYCODE_EXP_CODEMODE_V2 takes precedence.",

@@ -115,6 +115,8 @@ import {
 	shouldPruneReads,
 	toolResultText,
 } from "./compaction/tool-result-pruning.ts";
+import { appendArchive, archivePath } from "./context-history/archive.ts";
+import { withPreservationRules } from "./context-history/preservation.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
@@ -3225,6 +3227,17 @@ export class AgentSession {
 		signal: AbortSignal,
 		reason: "manual" | "threshold" | "overflow",
 	): Promise<CompactionResult> {
+		// experimental.layeredCompaction (audit finding 12): archive what is summarized, and add the preservation rules.
+		if (this._experimental("layeredCompaction")) {
+			customInstructions = withPreservationRules(customInstructions);
+			const sessionFile = this.sessionManager.getSessionFile();
+			const archived = [...preparation.messagesToSummarize, ...preparation.turnPrefixMessages];
+			try {
+				if (sessionFile) appendArchive(archivePath(sessionFile), convertToLlm(archived), preparation.tokensBefore);
+			} catch {
+				// The archive is a recovery aid: a write that fails must not cost the compaction.
+			}
+		}
 		// Resolve the request only when Nycode summarizes itself: routing may call models or fail.
 		const request = await this._getSummarizationRequestAuth(model, signal);
 		const retry = this.settingsManager.getRetrySettings();
