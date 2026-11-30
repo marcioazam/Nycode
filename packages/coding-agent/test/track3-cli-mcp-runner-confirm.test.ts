@@ -15,13 +15,8 @@ import { resolvePathScopedModels } from "../src/core/model-resolver.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { resolveToolTimeoutMs, TOOL_TIMEOUTS_MS } from "../src/core/tools/timeouts.ts";
-import {
-	APPROVE_ARM_MS,
-	CartaoConfirmar,
-	consumeLastPermissionSteerNote,
-	installConfirm,
-	labelsFor,
-} from "../src/extensions/folha/confirm.ts";
+import { consumeLastPermissionSteerNote } from "../src/extensions/_shared/ui/permission-steer.ts";
+import { APPROVE_ARM_MS, CartaoConfirmar, installConfirm, labelsFor } from "../src/extensions/folha/confirm.ts";
 import {
 	isRecoverableMcpSessionError,
 	McpOAuthCredentialStore,

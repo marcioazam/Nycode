@@ -1,17 +1,9 @@
 /** Confirmação em cartão: foco inicial seguro, guarda anti-Enter acidental, orientação inline ao recusar e fallback seguro. */
 import { getKeybindings, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
+import { setLastPermissionSteerNote } from "../_shared/ui/permission-steer.ts";
 import type { ThemeLike } from "./sheet.ts";
 
 export const APPROVE_ARM_MS = 250;
-
-let lastPermissionSteerNote: string | undefined;
-
-/** Read and clear any inline user steering note entered while declining the last confirmation card. */
-export function consumeLastPermissionSteerNote(): string | undefined {
-	const note = lastPermissionSteerNote;
-	lastPermissionSteerNote = undefined;
-	return note;
-}
 
 export interface CartaoConfirmarOptions {
 	armMs?: number;
@@ -231,7 +223,7 @@ export function installConfirm(ui: any): void {
 							done: (r: boolean) => void,
 						) => {
 							const risk = riscoDe(title, message);
-							lastPermissionSteerNote = undefined;
+							setLastPermissionSteerNote(undefined);
 							const card = new CartaoConfirmar(
 								t,
 								labelsFor(title),
@@ -242,7 +234,7 @@ export function installConfirm(ui: any): void {
 								{
 									armMs: risk === "text" ? 0 : APPROVE_ARM_MS,
 									onSteerDraft: (draft) => {
-										lastPermissionSteerNote = draft;
+										setLastPermissionSteerNote(draft);
 										ui.setEditorText?.(draft);
 									},
 								},

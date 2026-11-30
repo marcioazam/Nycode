@@ -2,7 +2,7 @@
 // `permissions.engine` only accepts "native". An engine that throws or a value other than "native" denies the call
 // (C-F8-12).
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
-import { consumeLastPermissionSteerNote } from "../../extensions/folha/confirm.ts";
+import { consumeLastPermissionSteerNote } from "../../extensions/_shared/ui/permission-steer.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
 import { isBypassOn } from "./bypass-state.ts";
