@@ -37,6 +37,7 @@ import {
 	holdOf,
 	isAssistantMessage,
 	isCancelled,
+	PLAN_CHILD_ENV,
 	PLAN_ENDED_NOTE,
 	PLAN_MODE_TOOLS,
 	PLAN_STATE_CHANNEL,
@@ -59,9 +60,6 @@ import {
 	todoRowsProgress,
 	todosToItems,
 } from "./utils.ts";
-
-/** Env marker a subagent spawned from plan mode inherits: its bash keeps plan mode's allowlist and edit/write stay off. */
-const PLAN_CHILD_ENV = "NYCODE_PLAN_READONLY";
 
 export default function planModeExtension(nycode: ExtensionAPI): void {
 	let planModeEnabled = false;

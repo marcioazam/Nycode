@@ -4,11 +4,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
-import { registerToolEvents } from "../../../src/extensions/hooks/bridge/tool-events.ts";
-import type { HookCommand, HooksConfig } from "../../../src/extensions/hooks/config.ts";
-import { runPreToolUse, runUserPromptSubmit } from "../../../src/extensions/hooks/decisions.ts";
-import type { HookRunResult } from "../../../src/extensions/hooks/runners.ts";
+import type { ExtensionAPI, ExtensionContext } from "../../../../src/core/extensions/types.ts";
+import { registerToolEvents } from "../../../../src/extensions/hooks/bridge/tool-events.ts";
+import type { HookCommand, HooksConfig } from "../../../../src/extensions/hooks/config.ts";
+import { runPreToolUse, runUserPromptSubmit } from "../../../../src/extensions/hooks/decisions.ts";
+import type { HookRunResult } from "../../../../src/extensions/hooks/runners.ts";
 
 const ENV_KEYS = ["NYCODE_CODING_AGENT_DIR", "NYCODE_BYPASS_PERMISSIONS", "NYCODE_PERMISSION_MODE"] as const;
 const saved = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));

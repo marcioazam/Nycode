@@ -4,7 +4,7 @@
  * Título e mensagem vêm de dados externos (nome da sessão, erro do provedor): nada de ESC, BEL, `;` (OSC 777) nem quebra.
  */
 
-import { movimento } from "../ui/a11y.ts";
+import { movimento } from "../_shared/ui/a11y.ts";
 import type { Canal, Evento } from "./config.ts";
 
 export type Tipo = Evento | "teste";

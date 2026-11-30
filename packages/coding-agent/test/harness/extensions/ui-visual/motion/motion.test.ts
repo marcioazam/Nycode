@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test extensions/ui-visual/motion/test/motion.test.ts
 import assert from "node:assert/strict";
 import { afterAll, afterEach, test } from "vitest";
-import { definirMovimento } from "../../../../../src/extensions/ui/a11y.ts";
+import { definirMovimento } from "../../../../../src/extensions/_shared/ui/a11y.ts";
 import {
 	activeSubscriberCount,
 	anima,

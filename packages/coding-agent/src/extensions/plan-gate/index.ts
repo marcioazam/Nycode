@@ -19,7 +19,7 @@
 import type { Component } from "@nycode/tui";
 import type { ExtensionAPI, MessageRenderOptions, SessionBoundaryDraft } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
-import { sanitizarTextoPlano } from "../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { estadoBg } from "../ui-visual/icons.ts";
 
 type Entry = Record<string, any>;

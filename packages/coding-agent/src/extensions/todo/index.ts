@@ -36,8 +36,8 @@ import {
 	type TodoTurnStateRequest,
 } from "../_shared/events/plan-mode-state.ts";
 import { stringEnum } from "../_shared/model/string-enum.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { setTodoWidgetMode, TODO_WIDGET_MODES, todoWidgetMode } from "../_shared/ui/todo-widget.ts";
-import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import { registerExternal } from "./external.ts";
 import { reconcilePlan } from "./plan-link.ts";
 import { readTodoSyncEnabled, registerStaleReminder } from "./stale-reminder.ts";

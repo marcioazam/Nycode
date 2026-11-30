@@ -8,7 +8,7 @@
  * que aparece ao vivo; o histórico já o mostra pronto; movimento reduzido ou NO_COLOR, também.
  */
 import { visibleWidth } from "@nycode/tui";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { dicaTecla } from "../icons.ts";
 import { fitLine } from "../motion/chrome.ts";
 import { anima, esmaecer, respira, safeAnsi } from "../motion/motion.ts";

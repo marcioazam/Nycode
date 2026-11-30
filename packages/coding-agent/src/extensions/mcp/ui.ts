@@ -22,7 +22,7 @@ import { AuthUrlComponent } from "../../modes/interactive/components/auth-url.ts
 import { DynamicBorder } from "../../modes/interactive/components/dynamic-border.ts";
 import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
 import { getSelectListTheme, type Theme } from "../../modes/interactive/theme/theme.ts";
-import { sanitizarTextoPlano } from "../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 
 const safeLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 

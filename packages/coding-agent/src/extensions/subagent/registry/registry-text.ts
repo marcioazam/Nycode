@@ -4,8 +4,8 @@
  * each is a pure string function the tests can pin directly.
  */
 
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { capForContext } from "../../_shared/web/output-guard.ts";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
 import {
 	allBackgroundRuns,
 	type BackgroundRun,

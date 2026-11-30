@@ -310,7 +310,9 @@ def test_external_matcher_matches_the_source_text() -> None:
     assert trace.EXTERNAL_REMINDER in src
     m = re.search(r"wrapSystemReminder\(\s*`(Todo #[^`]*)`", src)
     assert m
-    body = re.sub(r"\$\{[^}]*\}", "x", f"<system-reminder>{m.group(1)}</system-reminder>")
+    body = re.sub(
+        r"\$\{[^}]*\}", "x", f"<system-reminder>{m.group(1)}</system-reminder>"
+    )
     assert trace.todo_metrics(pi_text(res("1", "run", body)))["external_reminders"] == 1
 
 

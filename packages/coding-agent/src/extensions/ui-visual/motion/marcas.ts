@@ -8,7 +8,7 @@ import { hostname } from "node:os";
 import { isAbsolute, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { getCapabilities, hyperlink } from "@nycode/tui";
-import { noColor, sanitizarExibicao } from "../../ui/a11y.ts";
+import { noColor, sanitizarExibicao } from "../../_shared/ui/a11y.ts";
 import { safeAnsi } from "./motion.ts";
 
 type Env = Record<string, string | undefined>;

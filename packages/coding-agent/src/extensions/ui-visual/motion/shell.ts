@@ -8,7 +8,7 @@
  * Cadência: a barra usa o relógio contínuo (glifo, ~30 fps) e o dissolver o de transição (~60 fps), como mediu o laboratório.
  */
 import { visibleWidth } from "@nycode/tui";
-import { movimento, sanitizarExibicao, sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { movimento, sanitizarExibicao, sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { bgOpen, keepBg } from "../diff.ts";
 import { icon, iconGap } from "../icons.ts";
 import { fitLine } from "./chrome.ts";
