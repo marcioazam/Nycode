@@ -135,6 +135,15 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   caminho em diretório gerado/vendorizado (`node_modules`, `dist`, `build`…) ou com mais de 8 níveis; só corta quando
   os fracos são 80% ou mais da lista. Ligar por padrão depende do eval pareado do achado (bench-pr).
 
+- Achado 14: já existiam `--max-minutes`, retry com backoff de falha transitória separado de pausa, abort do usuário
+  sem avaliação e escaping da condição. Feito: `--verify "<cmd>"` (confiança por diretório+comando em arquivo `0600`
+  após confirmação; guard aplicado; 5 min, 16 KiB; falha volta ao trabalho sem chamar o avaliador), `--audit` (auditor
+  só leitura sobre o `Agent` do agent-core, 8 chamadas, 2 min, veredito na última linha; sem veredito válido decide o
+  avaliador de transcrição), `--max-idle-turns N` (pausa) e escaping da transcrição. Desvios: sem padrão de 120 min nem
+  de 4 turnos ociosos — ambos opt-in, porque um teto padrão encerraria objetivos longos legítimos (como esta própria
+  execução); o item de prompt cache não se aplica: o `/goal` não injeta lembretes no `before_agent_start`. O
+  comentário de 45 linhas do `index.ts` foi para `goal/README.md` (o arquivo estava no teto de 800 linhas).
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -150,4 +159,5 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
 | 1 | A-09 (08) TUI | feito | `tui/components/input.ts` (`clear()`), `login-dialog.ts`, `code-blocks/{mermaid,blocks,index}.ts`; testes `tui/input`, `code-blocks/mermaid` |
 | 2 | B-06 (17) plan-mode | feito | `plan-mode/framing/{index,profile}.ts`, `settings-nycode*.ts` (`plan.profiles`), `docs/settings.md`; teste `plan-mode/framing/plan-framing` |
 | 2 | B-07 (18) find/grep | feito (atrás de `experimental.searchV2`) | `core/tools/search/format.ts`, `grep.ts`, `find.ts`, `agent-session.ts`, settings; teste `harness/search/search-v2` |
-| 2-3 | B-01..B-05, B-08..B-11 | pendente | |
+| 2 | B-01 (14) /goal | feito (opt-in por flag) | `core/goal/{verify,auditor,checks,progress}.ts`, `goal/{index,session}.ts`, `goal/README.md`, `_shared/goal/goal-evaluator.ts`; teste `goal/goal-checks` |
+| 2-3 | B-02..B-05, B-08..B-11 | pendente | |
