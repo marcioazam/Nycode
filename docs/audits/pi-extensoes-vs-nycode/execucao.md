@@ -81,6 +81,15 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   `session_tree`. O stub de teclado dos testes do diálogo passou de `null` para um `KeybindingsManager` mínimo, como o
   host real entrega.
 
+- Achado 09: já existiam a checagem prévia de tamanho do frame WebSocket (`payloadOversizedForWebSocket`, bytes UTF-8),
+  o fallback para SSE no close `1009`, o watchdog de inatividade do WebSocket e o de SSE (`utils/stream-idle.ts`, opt-in
+  `NYCODE_STREAM_IDLE_MS`); o `Retry-After` já dorme por atraso relativo (`setTimeout`, relógio monotônico). Feito: o
+  watchdog de SSE agora cobre os 10 adaptadores (antes só Anthropic e OpenAI-completions), fila ordenada multi-arquivo
+  (a memória passa a travar índice e arquivo da memória juntos) e `GIT_OPTIONAL_LOCKS=0` nos probes só-leitura. O
+  contrato `partial_failure` não se aplica: o nycode não tem ferramenta de lote multi-arquivo e o `edit` é atômico por
+  chamada (todas as edições casam no original e o arquivo é gravado uma vez). `git-checkpoint` ficou fora: a linha
+  citada é `rev-parse --git-path` (não toca o índice) e o `status` roda no repositório sombra privado.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -92,6 +101,6 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
 | 1 | A-05 (01) /context | feito | `context-usage/{breakdown,usage-map,capture}.ts`, `index.ts` (`/context [window|fit|injections]`), `folha/info.ts`; testes `context-usage/context-view`, `zcode-track2` |
 | 1 | A-06 (02) /btw | pendente | |
 | 1 | A-07 (07) question/ponytail | feito | `question/{normalize,types,view,overlay,ask,remote,index}.ts`, `_shared/ui/question-nav.ts`, `ponytail/index.ts`; testes `question/question-hardening`, `ponytail/index` |
-| 1 | A-08 (09) edit/SSE | pendente | |
+| 1 | A-08 (09) edit/SSE | feito | `file-mutation-queue.ts` (`withOrderedFileMutationQueues`, usado pela memória), `utils/git.ts` (`readOnlyGitEnv`) em `/diff` e no `status` do worktree, `withEnvStreamIdleTimeout` em todos os 10 adaptadores de stream; testes `file-mutation-queue`, `internal-git-hardening`, `ui/commands/diff`, `ai/stream-idle-wiring` |
 | 1 | A-09 (08) TUI | pendente | |
 | 2-3 | B-01..B-11 (10-20) | pendente | |

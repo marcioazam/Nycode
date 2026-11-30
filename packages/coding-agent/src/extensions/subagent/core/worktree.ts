@@ -19,6 +19,7 @@ import { randomUUID } from "node:crypto";
 import * as os from "node:os";
 import * as path from "node:path";
 import { execCommand } from "../../../core/exec.ts";
+import { readOnlyGitEnv } from "../../../utils/git.ts";
 import { buildSafeGitArgs, cleanGitEnv } from "../../../utils/safe-git.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
 
@@ -61,6 +62,8 @@ interface GitOptions {
 	extraConfig?: string[];
 	maxBuffer?: number;
 	allowTruncated?: boolean;
+	/** The command only reads (status): it must not take `.git/index.lock` (GIT_OPTIONAL_LOCKS=0). */
+	readOnly?: boolean;
 }
 
 async function runGit(
@@ -73,7 +76,7 @@ async function runGit(
 		buildSafeGitArgs([...SAFE_CONFIG, ...(options.extraConfig ?? []), ...args]),
 		cwd,
 		{
-			env: gitEnv(cleanGitEnv()),
+			env: options.readOnly ? readOnlyGitEnv(gitEnv(cleanGitEnv())) : gitEnv(cleanGitEnv()),
 			timeout: GIT_TIMEOUT_MS,
 			maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
 		},
@@ -184,6 +187,7 @@ export async function cleanupAgentWorktree(repoCwd: string, worktree: AgentWorkt
 		// status that `worktree remove` runs itself) applies the clean filter, so repo-local drivers stay off.
 		const overrides = await localFilterOverrides(repoCwd);
 		const status = await runGit(worktree.dir, ["status", "--porcelain", "-z"], {
+			readOnly: true,
 			extraConfig: overrides,
 			maxBuffer: 4096,
 			allowTruncated: true,

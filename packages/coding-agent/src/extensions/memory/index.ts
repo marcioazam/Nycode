@@ -18,7 +18,7 @@ import { getAgentDir } from "../../config.ts";
 import { StringEnum } from "../../core/extensions/nycode-ai-extension-view.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
-import { withFileMutationQueue } from "../../core/tools/file-mutation-queue.ts";
+import { withOrderedFileMutationQueues } from "../../core/tools/file-mutation-queue.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { repoRoot } from "../_shared/project/project-root.ts";
@@ -208,12 +208,10 @@ function indexReadState(index: string): "ok" | "near" | "over" {
 type MemoryToolResult = { content: Array<{ type: "text"; text: string }>; details: Record<string, never> };
 
 /** Write a memory and its index line, or say why it cannot be written. The whole
- * read-modify-write holds the index's mutation queue: tool calls run in parallel, so
- * two unqueued saves both read the same index and the second silently drops the first's
- * line. The queue keys ONLY on the index, the shared file every save touches, and never
- * also on the memory file: a second nested queue self-deadlocks when a memory name
- * canonicalizes to the same key as the index (e.g. `memory.md` and `MEMORY.md` under a
- * case-insensitive filesystem, since the queue keys on realpath). */
+ * read-modify-write holds the queues of the index and the memory file: tool calls run in parallel, so two unqueued
+ * saves both read the same index and the second silently drops the first's line, and an Edit of the memory file must
+ * not interleave with the save. The ordered queue takes both in one sorted order and once when they resolve to the
+ * same file, so it never deadlocks. */
 async function saveMemory(
 	dir: string,
 	indexPath: string,
@@ -226,9 +224,9 @@ async function saveMemory(
 	if (!name || !description || !content) {
 		return { content: [{ type: "text", text: "save requires name, description, and content." }], details: {} };
 	}
-	return withFileMutationQueue(
-		indexPath,
-		async (): Promise<MemoryToolResult> => /* NOSONAR typescript:S7503 - withFileMutationQueue takes a Promise-returning function */ {
+	return withOrderedFileMutationQueues(
+		[indexPath, path.join(dir, `${name}.md`)],
+		async (): Promise<MemoryToolResult> => /* NOSONAR typescript:S7503 - the queue takes a Promise-returning function */ {
 			const index = readIndex(dir);
 			fs.mkdirSync(dir, { recursive: true });
 			// A memory with frontmatter records its write time; one without is left as-is in Nycode's own store and
@@ -286,16 +284,15 @@ function readMemory(dir: string, name: string): MemoryToolResult {
 	}
 }
 
-/** The delete action: remove a memory's index line and then its file, queued on the index
- * like save (single key, no deadlock). The index moves first because it is what the prompt
+/** The delete action: remove a memory's index line and then its file, holding both queues like save. The index moves first because it is what the prompt
  * and /memory show: a failure before it is written leaves both the file and the index as
  * they were, and a failure after it leaves an orphan file rather than an index line
  * pointing at a file that is gone. Each outcome is reported as what actually happened. */
 async function deleteMemory(dir: string, indexPath: string, name: string): Promise<MemoryToolResult> {
 	try {
-		return await withFileMutationQueue(
-			indexPath,
-			async (): Promise<MemoryToolResult> => /* NOSONAR typescript:S7503 - withFileMutationQueue takes a Promise-returning function */ {
+		return await withOrderedFileMutationQueues(
+			[indexPath, path.join(dir, `${name}.md`)],
+			async (): Promise<MemoryToolResult> => /* NOSONAR typescript:S7503 - the queue takes a Promise-returning function */ {
 				const index = readIndex(dir);
 				const remaining = removeIndexLine(index, name);
 				if (remaining) writeIndex(indexPath, remaining);

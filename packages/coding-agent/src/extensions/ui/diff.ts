@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../utils/git.ts";
+import { readOnlyGitEnv, SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../utils/git.ts";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { rule, teclas } from "../folha/sheet.ts";
 import { ascii } from "../ui-visual/icons.ts";
@@ -29,11 +29,11 @@ const MAX_UNTRACKED_BYTES = 1024 * 1024;
 // Repository-configured diff drivers (`diff.external`, textconv filters) are commands; /diff never runs them.
 const NO_DIFF_DRIVERS = ["--no-ext-diff", "--no-textconv"];
 
-/** git with the repository's hooks, fsmonitor and inherited `GIT_*` redirections disabled. */
+/** git with the repository's hooks, fsmonitor and inherited `GIT_*` redirections disabled; /diff only reads. */
 function safeGit(exec: Exec, cwd: string, args: string[]) {
 	return exec("git", [...SAFE_INTERNAL_GIT_CONFIG_ARGS, "-c", "core.quotepath=off", ...args], {
 		cwd,
-		env: scrubRepoLocalGitEnv(process.env),
+		env: readOnlyGitEnv(scrubRepoLocalGitEnv(process.env)),
 	});
 }
 
