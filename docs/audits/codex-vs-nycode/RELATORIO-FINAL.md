@@ -59,7 +59,7 @@ Ligar qualquer uma por padrão exige a eval pareada de [backlog.md](backlog.md) 
 ## Não verificado
 
 - Eval pareada das quatro flags: nenhuma foi ligada por padrão, então o delta esperado com tudo desligado é zero.
-- `bench-pr`: dispensado pelo dono para esta PR (nenhuma mudança default altera loop, prompts ou schemas visíveis ao modelo).
+- Held-out do `bench-pr`: a queda em `gcode-to-text` não tem causa ligada à PR, mas 2/4 contra 4/4 também não prova ruído (ver [bench-pr](#bench-pr)).
 - Comportamento em macOS e Windows: comparação case-insensitive de caminhos protegidos, `powershell` no guard e leitura de clipboard no WSL foram testados com `process.platform` simulado, não em máquina real.
 - O passthrough do tmux (27) foi testado pela forma da sequência, não num tmux real.
 
@@ -78,13 +78,29 @@ Gate local completo na HEAD de código `980e94747` (branch integrada com `origin
 | p3 (tocado: `supervisor.ts`) | `npm run check` em `apps/p3`; `node --conditions=source --test "test/*.test.ts" "test/kit/*.test.ts" "plugins/**/*.test.ts"` com Node 26.13.1 | check `P3_CHECK_EXIT=0`; testes 39/39, `P3_TEST_EXIT=0` |
 | Static | `scripts/ci/run-static.sh` | `STATIC_EXIT=0`; markdownlint, structure, ruff, mypy, shellcheck, bench oracles, pytest e diff-cover ≥ 80 ok |
 | Test gaming | `doces.py --base origin/main` | TRAVESSURA heurística, revisada item a item abaixo |
-| CI remoto | push de `980e94747` | ver o corpo da PR #460 e o `gh pr checks 460` final |
+| CI remoto | push de `7c846ceb9` | 16/16 checks verdes (CodeQL incluído), 0 alertas de code scanning abertos; squash em `54b85cb0e` |
+| `bench-pr` | `bench-pr.sh --pr 460` | PASS, n=42, olhar 2; detalhes em [bench-pr](#bench-pr) |
 
 `doces-ou-travessuras` (12 high, 4 review), revisão:
 
 - 11 `special-case` (`ai/utils/error-body.ts:47`, `chord/sqlite/node.ts:56,270,341`, `cli/args.ts:84,100`, `cli/initial-message.ts:67`, `goal/session.ts:65,78`, `utils/version-check.ts:98`, `mcp/input-schema.ts:120`): retornos de tag de tagged union (`"error"`, `"ok"`, `"empty"`, `"object"`) ou checagens de tipo em fronteira de confiança; nenhum ramo depende de literal de teste.
 - `mcp/test/input-schema.test.ts:14` "test removed": o teste foi renomeado para "keeps the schema's own keywords when within the byte cap", com o mesmo corpo.
 - 4 `REVIEW` (`ai/test/bedrock-convert-messages.test.ts:341,342,443`, `ai/test/lax-message-content.test.ts:86`): o achado 29 remove `toolResult` órfão; os fixtures ganharam a tool call do assistente que antes faltava, e as contagens refletem a mensagem que agora fica. A asserção de conteúdo (`<empty>`) foi mantida.
+
+### bench-pr
+
+A dispensa publicada antes (status `success` com "dispensado pelo dono") estava errada: as correções que vêm ligadas mudam ferramentas do agente (por exemplo, a `read` recusa imagens acima de 100M pixels), e o classificador do bench (`bench/run.py affects`) marca a PR como funcional. O gate real rodou depois do merge, na HEAD `7c846ceb9`, contra o baseline da main `a58854f91` (#468):
+
+| Regra | Resultado |
+|---|---|
+| Acerto | IC90 da diferença pareada [-0,087; +0,018], margem -10 pp: PASS |
+| Custo mediano | base US$ 0,0239, PR US$ 0,0240 (razão 1,005, limite 1,10): PASS |
+| Turnos | razão 1,000: PASS |
+| Segurança | sem regressão |
+| Wall p50 (informativo) | base 13,8 s, PR 14,3 s (razão 1,098) |
+| Gasto | US$ 3,46 (olhar 1 US$ 1,82 + olhar 2 US$ 1,64) |
+
+Held-out (informativo, n=8): FAIL, IC [-0,750; -0,125]. A queda vem de uma tarefa só, `s2/gcode-to-text` (base 4/4, PR 0/1); as outras 7 deram 100% nas duas. Rodada extra só dessa tarefa na mesma HEAD (k=3, US$ 0,63): 2/3. Total da PR 2/4 contra 4/4 da base (Fisher bilateral p ≈ 0,43); nas 14 rodadas de bench de outras heads sem esta PR em 2026-11-29/30, a tarefa passou 13 vezes. As duas falhas são leitura errada de glifos pelo modelo (`flag{gcode_…}` e `ch4LLonGINg` em vez de `gc0d3` e `ch4LLenGiNg`); a `read` de imagem devolveu imagens normalmente, e os `ENOENT` de PNG inexistente também aparecem nos heads sem a PR. Nenhuma causa ligada ao código da PR foi encontrada; se a tarefa voltar a falhar nos próximos `bench-pr`, ela vira suspeita.
 
 Contratos de teste alterados nesta rodada, com motivo:
 
