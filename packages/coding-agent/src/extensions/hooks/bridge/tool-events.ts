@@ -2,6 +2,7 @@
 import * as os from "node:os";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "../../../core/extensions/types.ts";
 import { gateToolCall } from "../../../core/permissions/gate.ts";
+import { type DeferredToolCallPayload, deferredToolCallSlot } from "../../_shared/hooks/slots.ts";
 import { claudeToolAliases } from "../../_shared/rules/claude-tool-names.ts";
 import { contentText } from "../../_shared/util/values.ts";
 import { claudeToolInput, claudeToolName, claudeToolResponse } from "../claude-tools.ts";
@@ -24,7 +25,7 @@ import {
 import { matchingCommands, passesIfFilter } from "../matcher.ts";
 import type { HookRunner } from "../runners.ts";
 import { timeoutMs } from "../runners.ts";
-import { type DeferredToolCallPayload, deferredToolCallSlot, extendedHooksEnabled } from "./fs-worktree-events.ts";
+import { extendedHooksEnabled } from "./fs-worktree-events.ts";
 
 export interface ToolEventDeps {
 	getConfig: () => HooksConfig;

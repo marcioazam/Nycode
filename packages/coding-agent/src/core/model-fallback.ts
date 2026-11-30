@@ -7,7 +7,7 @@
  */
 
 import { type Api, type AssistantMessage, isContextOverflow, isRetryableAssistantError, type Model } from "@nycode/ai";
-import { chave, deEnv, type Trava } from "../extensions/travar-modelos/trava.ts";
+import { chave, deEnv, type Trava } from "../extensions/_shared/model/trava.ts";
 
 export type FallbackReason = "overload" | "refusal" | "sensitive";
 export type RefusalFallbackPolicy = "off" | "turn" | "session";

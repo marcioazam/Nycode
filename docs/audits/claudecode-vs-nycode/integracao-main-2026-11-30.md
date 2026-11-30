@@ -227,6 +227,30 @@ A #454 entrou no `main` durante a validação do primeiro merge. O segundo merge
   motivo.
 - `settings.schema.json`: regerado.
 
+## Fronteiras de camada (`layer-boundaries`, gate novo do `main`)
+
+O gate achou 14 imports do épico que atravessam camadas. Correções:
+
+- Núcleo lendo extensão privada: os contratos foram para `extensions/_shared/`.
+  - `_shared/hooks/slots.ts` (novo): os slots de hook (`deferredToolCallSlot`, `worktreeHooksSlot`,
+    `permissionDeniedHookSlot`, `elicitationHooksSlot`) e o delta de ambiente de sessão com `applySessionEnvDelta`,
+    usados pelo gate de permissão, pelo gerenciador de worktree e pela tool bash. Só o `recordSessionEnvDelta` do hook
+    grava o delta, e ele já descarta chaves bloqueadas, então a aplicação não refaz o filtro.
+  - `_shared/seams/rewind-files.ts`: o handler de "Resumir até aqui" do `/rewind` virou slot compartilhado. Antes era um
+    `let` de módulo em `git-checkpoint/checkpoints.ts`; como cada extensão carrega o próprio grafo de módulos, a sessão
+    e a extensão podiam ver variáveis diferentes.
+  - `travar-modelos/trava.ts` foi para `_shared/model/trava.ts` (usado pelo núcleo, pelo modelo rápido e pela extensão).
+- Extensão lendo extensão irmã: `subagent/fork/sanitize-output.ts` foi para `_shared/util/sanitize-output.ts`
+  (`skills-compat` o usa e `subagent` já depende de `skills-compat`, o que faria ciclo). As outras dependências entram em
+  `EXTENSION_REQUIRES`, como o `main` já faz com `ui` → `claude-compat` e `monitor` → `run`: `hooks` → `claude-compat`,
+  `env-settings`; `status-line` → `claude-compat`; `mcp` → `run`; `plan-gate` → `completion-gate`, `plan-mode`;
+  `subagent` → `prefix-cache-1h`. Nenhuma delas forma ciclo.
+- Testes que só mudaram o caminho de import: `auto-classifier`, `events-and-env-file`, `defer-and-semaphore`,
+  `rewind-summarize`, `agent-session-wave3-wiring`, `trava`, `fast-model`, `web-fast-and-search`,
+  `fork-and-coalescer`, `subagent-worktree-team-hardening`. `fast-model.test.ts` também ganhou o
+  `getSessionNameSource` no `sessionManager` falso e espera `setSessionName(título, { source: "auto" })`, contrato da
+  #454.
+
 ## Pendências (fora do escopo deste merge)
 
 Duplicações que o merge manteve de propósito porque unificar muda comportamento medido e pede bench próprio:

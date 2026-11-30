@@ -2,12 +2,9 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type DeferredToolCallPayload, deferredToolCallSlot } from "../../../../src/extensions/_shared/hooks/slots.ts";
 import { setAgentRunner } from "../../../../src/extensions/_shared/seams/agent-run.ts";
-import {
-	type DeferredToolCallPayload,
-	deferredToolCallSlot,
-	withStatusMessage,
-} from "../../../../src/extensions/hooks/bridge/fs-worktree-events.ts";
+import { withStatusMessage } from "../../../../src/extensions/hooks/bridge/fs-worktree-events.ts";
 import hooksExtension from "../../../../src/extensions/hooks/index.ts";
 import { createSemaphore, MAX_LLM_HOOK_CONCURRENCY, runAgentHook } from "../../../../src/extensions/hooks/runners.ts";
 

@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBashTool } from "../../../../src/core/tools/bash.ts";
 import {
 	applySessionEnvDelta,
+	permissionDeniedHookSlot,
+	worktreeHooksSlot,
+} from "../../../../src/extensions/_shared/hooks/slots.ts";
+import {
 	clearSessionEnvDelta,
 	createTempEnvFile,
 	isBlockedEnvFileKey,
@@ -12,10 +16,6 @@ import {
 	readAndRemoveEnvFile,
 	recordSessionEnvDelta,
 } from "../../../../src/extensions/hooks/bridge/env-file.ts";
-import {
-	permissionDeniedHookSlot,
-	worktreeHooksSlot,
-} from "../../../../src/extensions/hooks/bridge/fs-worktree-events.ts";
 import { claudeToolInput, nycodeToolInput } from "../../../../src/extensions/hooks/claude-tools.ts";
 import { HOOK_EVENTS } from "../../../../src/extensions/hooks/config.ts";
 import hooksExtension from "../../../../src/extensions/hooks/index.ts";

@@ -2,8 +2,8 @@ import type { Api, AssistantMessage, Model, Usage } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../../src/core/extensions/types.ts";
 import { setCompleteBackend } from "../../../../src/extensions/_shared/model/model-complete.ts";
+import { paraEnv } from "../../../../src/extensions/_shared/model/trava.ts";
 import sessionTitleExtension from "../../../../src/extensions/session-title/index.ts";
-import { paraEnv } from "../../../../src/extensions/travar-modelos/trava.ts";
 
 const USAGE: Usage = {
 	input: 40,
@@ -122,11 +122,13 @@ describe("session-title fast model and headless guard", () => {
 			modelRegistry: { getAvailable: () => [opus, sonnet, haiku] },
 			sessionManager: {
 				getBranch: () => [{ type: "message", message: { role: "user", content: "Fix the parser bug" } }],
+				// No name yet, so not a user-chosen one.
+				getSessionNameSource: () => undefined,
 			},
 		} as unknown as ExtensionContext);
 
 		expect(calledModels).toEqual(["anthropic/claude-haiku-4-5"]);
-		expect(setSessionName).toHaveBeenCalledWith("Fix Parser Bug");
+		expect(setSessionName).toHaveBeenCalledWith("Fix Parser Bug", { source: "auto" });
 		expect(appendUsage).toHaveBeenCalledWith("session-title", "anthropic", "claude-haiku-4-5", USAGE);
 	});
 
@@ -165,11 +167,13 @@ describe("session-title fast model and headless guard", () => {
 			modelRegistry: { getAvailable: () => [sonnet, haiku] },
 			sessionManager: {
 				getBranch: () => [{ type: "message", message: { role: "user", content: "Refactor auth" } }],
+				// No name yet, so not a user-chosen one.
+				getSessionNameSource: () => undefined,
 			},
 		} as unknown as ExtensionContext);
 
 		expect(calledModels).toEqual(["claude-sonnet-4-6"]);
-		expect(setSessionName).toHaveBeenCalledWith("Locked Title");
+		expect(setSessionName).toHaveBeenCalledWith("Locked Title", { source: "auto" });
 		expect(appendUsage).toHaveBeenCalledWith("session-title", "anthropic", "claude-sonnet-4-6", USAGE);
 	});
 });

@@ -30,6 +30,7 @@ import { isSubagentPhaseEvent, PLAN_STATE_CHANNEL, SUBAGENT_CHANNEL } from "../_
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { setAgentRunner } from "../_shared/seams/agent-run.ts";
 import { setBackgroundAgentCounter } from "../_shared/seams/background-agents.ts";
+import { sanitizeSubagentOutput, sanitizeSubagentText } from "../_shared/util/sanitize-output.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import { skillDirs } from "../skills-compat/index.ts";
 import { announceExternalFinish } from "../todo/external.ts";
@@ -77,7 +78,6 @@ import { ensureFleetDir, removeFleetDir, sweepOrphanFleetDirs } from "./fleet/st
 import { laneCorrelation, laneOutcome, setPlanStep, toolCallScope } from "./fleet/tracker.ts";
 import { registerFleetUi } from "./fleet-ui/index.ts";
 import { formatCoalescedNotifications, NotificationCoalescer, resolveCoalesceDebounceMs } from "./fork/coalescer.ts";
-import { sanitizeSubagentOutput, sanitizeSubagentText } from "./fork/sanitize-output.ts";
 import { canSpawnSubagents, claimSpawns, maxSubagentDepth, subagentDepth } from "./nesting/index.ts";
 import { type AgentConfig, type AgentScope, discoverAgents } from "./registry/agents.ts";
 import {

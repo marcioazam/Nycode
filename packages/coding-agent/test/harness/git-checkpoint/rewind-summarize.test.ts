@@ -7,6 +7,7 @@ import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import { prepareCompactionUpTo } from "../../../src/core/compaction/compaction.ts";
 import { SessionManager } from "../../../src/core/session-manager.ts";
+import { setCompactUpToHandler } from "../../../src/extensions/_shared/seams/rewind-files.ts";
 import * as ckpt from "../../../src/extensions/git-checkpoint/checkpoints.ts";
 import gitCheckpointExtension from "../../../src/extensions/git-checkpoint/index.ts";
 
@@ -15,7 +16,7 @@ const AGENT = join(tmp, "agent");
 process.env[ENV_AGENT_DIR] = AGENT;
 mkdirSync(AGENT);
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
-afterEach(() => ckpt.setCompactUpToHandler(undefined));
+afterEach(() => setCompactUpToHandler(undefined));
 
 const SUMMARIZE_TO_HERE =
 	ckpt.RESTORE_CHOICES.find((c) => c.mode === "summarize_to_here")?.label ??
@@ -140,7 +141,7 @@ describe("/rewind summarize_to_here", () => {
 		const u2 = sm.appendMessage({ role: "user", content: "p2", timestamp: 3 });
 
 		const seamCalls: string[] = [];
-		ckpt.setCompactUpToHandler(async (entryId) => {
+		setCompactUpToHandler(async (entryId) => {
 			seamCalls.push(entryId);
 		});
 		const s1 = await setupExtension({ checkpointEntryId: u2, branch: sm.getBranch() });
@@ -148,7 +149,7 @@ describe("/rewind summarize_to_here", () => {
 		await s1.commands.get("rewind")!.handler("", s1.ctx);
 		expect(seamCalls).toEqual([u2]);
 
-		ckpt.setCompactUpToHandler(undefined);
+		setCompactUpToHandler(undefined);
 		const compactCalls: Array<{ firstKeptEntryId?: string; customInstructions?: string }> = [];
 		const s2 = await setupExtension({ checkpointEntryId: u2, branch: sm.getBranch() });
 		s2.ctx.compact = (options) => {

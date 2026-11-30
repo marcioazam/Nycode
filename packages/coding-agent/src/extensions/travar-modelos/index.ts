@@ -7,8 +7,6 @@
 
 import { type Api, type Context, getSupportedThinkingLevels, type Model } from "@nycode/ai";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
-import { hasAnsiCNumericEscape, shellWords, splitSegments } from "../_shared/shell/shell-split.ts";
-import { SetupComponent } from "../subagent/routing/setup-ui.ts";
 import {
 	analisar,
 	chave,
@@ -20,7 +18,9 @@ import {
 	formatar,
 	paraEnv,
 	type Trava,
-} from "./trava.ts";
+} from "../_shared/model/trava.ts";
+import { hasAnsiCNumericEscape, shellWords, splitSegments } from "../_shared/shell/shell-split.ts";
+import { SetupComponent } from "../subagent/routing/setup-ui.ts";
 
 export interface Deps {
 	env?: Record<string, string | undefined>;

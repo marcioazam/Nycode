@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { CONFIG_DIR_NAME } from "../../config.ts";
 import { prepareCompactionUpTo } from "../../core/compaction/compaction.ts";
 import type { CompactOptions, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
+import { type CompactUpToHandler, getCompactUpToHandler } from "../_shared/seams/rewind-files.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { claudeSettingsSources, readSettingsChain, readUserSetting } from "../_shared/settings/settings-chain.ts";
 import { contentText, errorMessage } from "../_shared/util/values.ts";
@@ -244,25 +245,11 @@ export function rewindResult(prompt: string, mode: RestoreMode, promptInEditor: 
 	return `✓ Voltou para “${prompt || "(prompt vazio)"}” · ${RESTORED_TEXT[mode]}${tail}`;
 }
 
-export type CompactUpToHandler = (firstKeptEntryId: string, customInstructions?: string) => Promise<unknown>;
-
 type CompactUpToOptions = CompactOptions & { firstKeptEntryId?: string };
 
 type ExtensionCommandContextWithCompactUpTo = ExtensionCommandContext & {
 	compactUpTo?: CompactUpToHandler;
 };
-
-let compactUpToHandler: CompactUpToHandler | undefined;
-
-/** Register (or clear with undefined) a session-level handler for partial `/rewind` "Summarize up to here". */
-export function setCompactUpToHandler(fn: CompactUpToHandler | undefined): void {
-	compactUpToHandler = fn;
-}
-
-/** Return the active partial compaction handler, if registered. */
-export function getCompactUpToHandler(): CompactUpToHandler | undefined {
-	return compactUpToHandler;
-}
 
 /**
  * Summarize entries strictly before `checkpoint.entryId`, preserving recent messages and code.
@@ -286,7 +273,7 @@ export async function summarizeUpToCheckpoint(
 	}
 
 	const ctxWithCompactUpTo = ctx as ExtensionCommandContextWithCompactUpTo;
-	const directHandler = ctxWithCompactUpTo.compactUpTo ?? compactUpToHandler;
+	const directHandler = ctxWithCompactUpTo.compactUpTo ?? getCompactUpToHandler();
 	try {
 		if (directHandler) {
 			await directHandler(checkpoint.entryId, customInstructions);

@@ -37,9 +37,9 @@ import { runAgent } from "../_shared/seams/agent-run.ts";
 import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { managedSettingsFile } from "../_shared/settings/managed-settings.ts";
 import { claudeSettingsChain, readSettingsChain } from "../_shared/settings/settings-chain.ts";
+import { sanitizeSubagentOutput } from "../_shared/util/sanitize-output.ts";
 import { errorMessage, isDirectory, isRecord } from "../_shared/util/values.ts";
 import { expandCommand, shellExecutionDisabled } from "../commands/expand.ts";
-import { sanitizeSubagentOutput } from "../subagent/fork/sanitize-output.ts";
 import {
 	collectPluginSkillEntries,
 	type ExpandSkill,

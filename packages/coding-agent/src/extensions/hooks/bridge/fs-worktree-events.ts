@@ -8,7 +8,14 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
-import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
+import {
+	type ElicitationHookHandlers,
+	elicitationHooksSlot,
+	type PermissionDeniedHookRunner,
+	permissionDeniedHookSlot,
+	type WorktreeHookHandlers,
+	worktreeHooksSlot,
+} from "../../_shared/hooks/slots.ts";
 import { claudeToolName } from "../claude-tools.ts";
 import type { HooksConfig } from "../config.ts";
 import { jsonBlockVerdict, sanitizeHookContext, surfaceSystemMessages, tryParseJson } from "../decisions.ts";
@@ -21,52 +28,6 @@ const FILE_CHANGE_DEBOUNCE_MS = 250;
 
 export const extendedHooksEnabled = (env: NodeJS.ProcessEnv = process.env): boolean =>
 	env.NYCODE_HOOKS_EXTENDED_EVENTS !== "0";
-
-export interface DeferredToolCallPayload {
-	type: "deferred_tool_call";
-	toolCallId: string;
-	toolName: string;
-	input: unknown;
-	sessionId: string;
-	resumeFlag: string;
-	reason?: string;
-}
-
-export const deferredToolCallSlot = sharedSlot<(payload: DeferredToolCallPayload) => void>("deferred-tool-call");
-
-export type WorktreeCreateResult =
-	| { kind: "created"; worktreePath: string }
-	| { kind: "error"; error: string }
-	| undefined;
-
-export type WorktreeRemoveResult = { kind: "removed" } | { kind: "error"; error: string } | undefined;
-
-export interface WorktreeHookHandlers {
-	create: (opts: { repoCwd: string; agentName: string }) => Promise<WorktreeCreateResult>;
-	remove: (opts: { repoCwd: string; worktreePath: string; branch?: string }) => Promise<WorktreeRemoveResult>;
-}
-
-export const worktreeHooksSlot = sharedSlot<WorktreeHookHandlers>("worktree-hooks");
-
-export interface PermissionDeniedResult {
-	retry: boolean;
-	additionalContext?: string;
-}
-
-export type PermissionDeniedHookRunner = (opts: {
-	toolName: string;
-	toolInput: unknown;
-	reason?: string;
-}) => Promise<PermissionDeniedResult>;
-
-export const permissionDeniedHookSlot = sharedSlot<PermissionDeniedHookRunner>("permission-denied-hook");
-
-export interface ElicitationHookHandlers {
-	onElicitation: (payload: Record<string, unknown>) => Promise<{ blocked: boolean; reason?: string }>;
-	onElicitationResult: (payload: Record<string, unknown>) => Promise<void>;
-}
-
-export const elicitationHooksSlot = sharedSlot<ElicitationHookHandlers>("elicitation-hooks");
 
 const activeStatusMessages = new WeakMap<object, string[]>();
 

@@ -73,7 +73,7 @@ import {
 	type CompactUpToHandler,
 	getCompactUpToHandler,
 	setCompactUpToHandler,
-} from "../extensions/git-checkpoint/checkpoints.ts";
+} from "../extensions/_shared/seams/rewind-files.ts";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import type { RpcContextUsageBreakdown } from "../modes/rpc/rpc-types.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";

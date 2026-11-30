@@ -24,8 +24,8 @@ import {
 	setToolRequiresUserInteraction,
 } from "../../../src/core/permissions/gate.ts";
 import { clearPermissionPolicyCache } from "../../../src/core/permissions/policy.ts";
+import { permissionDeniedHookSlot } from "../../../src/extensions/_shared/hooks/slots.ts";
 import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
-import { permissionDeniedHookSlot } from "../../../src/extensions/hooks/bridge/fs-worktree-events.ts";
 
 let root: string;
 let homeDir: string;

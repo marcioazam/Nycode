@@ -28,7 +28,7 @@ import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import type { Skill } from "../src/core/skills.ts";
 import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
-import { getCompactUpToHandler, setCompactUpToHandler } from "../src/extensions/git-checkpoint/checkpoints.ts";
+import { getCompactUpToHandler, setCompactUpToHandler } from "../src/extensions/_shared/seams/rewind-files.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 

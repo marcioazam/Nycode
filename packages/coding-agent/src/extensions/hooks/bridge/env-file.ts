@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
+import { sessionEnvDeltaSlot } from "../../_shared/hooks/slots.ts";
 import { isRepoHostileEnvKey } from "../../env-settings/index.ts";
 
 export interface ParsedEnvDelta {
@@ -26,9 +26,6 @@ const EXTRA_BLOCKED_ENV_RE =
 const UNQUOTED_SHELL_META_RE = /[`$|&;<>()]/;
 const DOUBLE_QUOTED_SUBST_RE = /(^|[^\\])(?:\$\(|`)/;
 const MAX_ENV_FILE_BYTES = 256 * 1024;
-
-/** Shared session-scoped env delta (`string` = set, `null` = unset) read by bash/powershell spawn context. */
-export const sessionEnvDeltaSlot = sharedSlot<Map<string, string | null>>("session-env-delta");
 
 /** Whether an env key is blocked from being set/unset via hook env files. */
 export function isBlockedEnvFileKey(key: string): boolean {
@@ -190,15 +187,4 @@ export function recordSessionEnvDelta(delta: ParsedEnvDelta): void {
 /** Clear stored session env deltas (on new session or shutdown). */
 export function clearSessionEnvDelta(): void {
 	sessionEnvDeltaSlot.get()?.clear();
-}
-
-/** Merge the session env delta into a child process environment before spawning bash/powershell. */
-export function applySessionEnvDelta(env: NodeJS.ProcessEnv): void {
-	const map = sessionEnvDeltaSlot.get();
-	if (!map || map.size === 0) return;
-	for (const [key, value] of map.entries()) {
-		if (isBlockedEnvFileKey(key)) continue;
-		if (value === null) delete env[key];
-		else env[key] = value;
-	}
 }

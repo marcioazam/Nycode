@@ -4,6 +4,10 @@ import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import type { SessionEntry } from "../../../../src/core/session-manager.ts";
+import {
+	sanitizeSubagentOutput,
+	sanitizeSubagentText,
+} from "../../../../src/extensions/_shared/util/sanitize-output.ts";
 import headlessLeanExtension from "../../../../src/extensions/headless-lean/index.ts";
 import { enabled as prefixCache1hEnabled } from "../../../../src/extensions/prefix-cache-1h/index.ts";
 import { applyCallOverrides, prepareTaskArg } from "../../../../src/extensions/subagent/core/child.ts";
@@ -24,10 +28,6 @@ import {
 	removeForkSnapshot,
 	writeForkSnapshot,
 } from "../../../../src/extensions/subagent/fork/fork-snapshot.ts";
-import {
-	sanitizeSubagentOutput,
-	sanitizeSubagentText,
-} from "../../../../src/extensions/subagent/fork/sanitize-output.ts";
 import { claimSpawns, recordSpawnCost } from "../../../../src/extensions/subagent/nesting/index.ts";
 import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";
 

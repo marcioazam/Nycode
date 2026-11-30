@@ -1,6 +1,6 @@
 /**
- * A one-function seam letting RPC mode invoke file rewind on the git-checkpoint
- * extension without core modes importing extension internals directly.
+ * `/rewind` seams between core and the git-checkpoint extension: RPC mode invokes file rewind, and the session
+ * registers the partial compaction behind "Summarize up to here", without either importing the other's internals.
  */
 
 import { sharedSlot } from "./shared-slot.ts";
@@ -32,4 +32,18 @@ export function setRewindFilesHandler(fn: RewindFilesFn | undefined): void {
 /** Return the active session's rewind_files handler, if registered. */
 export function getRewindFilesHandler(): RewindFilesFn | undefined {
 	return slot.get();
+}
+
+export type CompactUpToHandler = (firstKeptEntryId: string, customInstructions?: string) => Promise<unknown>;
+
+const compactUpToSlot = sharedSlot<CompactUpToHandler>("compact-up-to");
+
+/** Register (or clear with undefined) a session-level handler for partial `/rewind` "Summarize up to here". */
+export function setCompactUpToHandler(fn: CompactUpToHandler | undefined): void {
+	compactUpToSlot.set(fn);
+}
+
+/** Return the active partial compaction handler, if registered. */
+export function getCompactUpToHandler(): CompactUpToHandler | undefined {
+	return compactUpToSlot.get();
 }

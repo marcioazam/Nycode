@@ -3,13 +3,13 @@ import { access as fsAccess } from "node:fs/promises";
 import { constants as osConstants } from "node:os";
 import { type ChildProcess, spawn } from "child_process";
 import { type Static, Type } from "typebox";
+import { applySessionEnvDelta } from "../../extensions/_shared/hooks/slots.ts";
 import {
 	type AdoptedBackgroundProcess,
 	backgroundAllowed,
 	backgroundShell,
 	getBackgroundShellAdopt,
 } from "../../extensions/_shared/seams/background-shell.ts";
-import { applySessionEnvDelta } from "../../extensions/hooks/bridge/env-file.ts";
 import { wrapSpawnWithMemoryLimit } from "../../utils/cgroup-memory.ts";
 import { waitForChildProcess } from "../../utils/child-process.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";

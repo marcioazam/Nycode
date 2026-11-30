@@ -8,10 +8,10 @@
 //   6. Permission mode decision (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`)
 
 import * as os from "node:os";
+import { permissionDeniedHookSlot } from "../../extensions/_shared/hooks/slots.ts";
 import { isProjectApprovedSilently } from "../../extensions/_shared/project/project-approval.ts";
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
 import { consumeLastPermissionSteerNote } from "../../extensions/_shared/ui/permission-steer.ts";
-import { permissionDeniedHookSlot } from "../../extensions/hooks/bridge/fs-worktree-events.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
 import { classifyPermissionAsk } from "./auto-classifier/classifier.ts";
