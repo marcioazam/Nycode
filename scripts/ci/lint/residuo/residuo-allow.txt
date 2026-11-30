@@ -70,3 +70,4 @@ packages/coding-agent/docs/extensions.md | @mariozechner/\*`, `@earendil-works/n
 packages/coding-agent/test/extensions-discovery.test.ts | @mariozechner/\* | compat | proves the legacy module name is not resolved
 apps/p2/docs/plugin-loading.md | `@earendil-works/` | terceiros | scope of the p2 packages
 packages/coding-agent/* | (?<![\w.])\.pi(?![\w-]) | compat | the legacy `.pi` directory: tests assert it is ignored (D-33) and comments name it
+docs/audits/pi-extensoes-vs-nycode/* | * | terceiros | comparative audit of third-party pi packages and extensions against nycode

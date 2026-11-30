@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getModel, streamSimple } from "../src/compat.ts";
+import { getModel, getModels, streamSimple } from "../src/compat.ts";
 import { findEnvKeys, getEnvApiKey } from "../src/env-api-keys.ts";
 
 const originalBasetenApiKey = process.env.BASETEN_API_KEY;
@@ -15,7 +15,9 @@ afterEach(() => {
 describe("Baseten models", () => {
 	it("keeps both GLM 5.2 endpoints text-only", () => {
 		expect(getModel("baseten", "zai-org/GLM-5.2").input).toEqual(["text"]);
-		expect(getModel("baseten", "zai-org/GLM-5.2-Fast").input).toEqual(["text"]);
+		// The Fast endpoint comes and goes with the live models.dev catalog; assert it only when present.
+		const fast = getModels("baseten").find((candidate) => candidate.id === "zai-org/GLM-5.2-Fast");
+		if (fast) expect(fast.input).toEqual(["text"]);
 	});
 
 	it("sends Baseten chat_template_args with reasoning effort", async () => {
