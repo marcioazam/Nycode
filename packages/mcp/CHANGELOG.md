@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added `stripAnsiControl()`, delimiter-aware `redactSecrets()`, and `validatePrivateTempDir()` / `ensurePrivateTempDir()` for fail-closed spill directory and secret hygiene
+- Hardened `normalizeMcpInputSchema()` with prototype-pollution-safe `allOf` merging and null-first `anyOf`/`oneOf` normalization
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

@@ -74,7 +74,14 @@ export {
 	type ToolAnnotations,
 	type ToolExecution,
 } from "./protocol/types.ts";
+export { redactSecrets, stripAnsiControl } from "./redaction.ts";
 export { createMcpResultSchema } from "./result-schema.ts";
+export {
+	ensurePrivateTempDir,
+	type TempDirValidation,
+	type ValidatePrivateTempDirOptions,
+	validatePrivateTempDir,
+} from "./tmp-guard.ts";
 export {
 	type McpPipe,
 	type McpPipeHandlers,
