@@ -89,3 +89,6 @@ export function findLastExecuteIndex(entries: SessionEntry[]): number {
 	}
 	return -1;
 }
+
+/** Env marker a subagent spawned from plan mode inherits: its bash keeps plan mode's allowlist and edit/write stay off. */
+export const PLAN_CHILD_ENV = "NYCODE_PLAN_READONLY";

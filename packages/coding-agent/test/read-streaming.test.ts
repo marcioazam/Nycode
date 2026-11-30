@@ -61,7 +61,7 @@ function referenceRead(
 	let details: { truncation: TruncationResult } | undefined;
 	if (truncation.firstLineExceedsLimit) {
 		const firstLineSize = formatSize(Buffer.byteLength(allLines[startLine], "utf-8"));
-		outputText = `[Line ${startLineDisplay} is ${firstLineSize}, exceeds ${formatSize(DEFAULT_MAX_BYTES)} limit. Use bash: sed -n '${startLineDisplay}p' ${path} | head -c ${DEFAULT_MAX_BYTES}]`;
+		outputText = `[Line ${startLineDisplay} is ${firstLineSize}, exceeds ${formatSize(DEFAULT_MAX_BYTES)} limit. Use bash: sed -n '${startLineDisplay}p' '${path.replace(/'/g, "'\\''")}' | head -c ${DEFAULT_MAX_BYTES}]`;
 		details = { truncation };
 	} else if (truncation.truncated) {
 		const endLineDisplay = startLineDisplay + truncation.outputLines - 1;
@@ -317,7 +317,7 @@ describe("read tool streaming", () => {
 			{ encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] },
 		);
 		expect(output).toBe(
-			`[Line 1 is 200.0MB, exceeds 50.0KB limit. Use bash: sed -n '1p' big.log | head -c ${DEFAULT_MAX_BYTES}]`,
+			`[Line 1 is 200.0MB, exceeds 50.0KB limit. Use bash: sed -n '1p' 'big.log' | head -c ${DEFAULT_MAX_BYTES}]`,
 		);
 	});
 

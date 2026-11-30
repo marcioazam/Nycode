@@ -13,7 +13,7 @@
  */
 
 import type { AgentMessage } from "@nycode/agent-core";
-import type { AssistantMessage, TextContent } from "@nycode/ai";
+import type { AssistantMessage } from "@nycode/ai";
 import type { ExtensionAPI, ExtensionContext } from "@nycode/coding-agent";
 import { Key } from "@nycode/tui";
 import { allStepsComplete, extractTodoItems, isSafeCommand, markCompletedSteps, type TodoItem } from "./utils.ts";
@@ -182,22 +182,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		if (planModeEnabled) return;
 
 		return {
-			messages: event.messages.filter((m) => {
-				const msg = m as AgentMessage & { customType?: string };
-				if (msg.customType === "plan-mode-context") return false;
-				if (msg.role !== "user") return true;
-
-				const content = msg.content;
-				if (typeof content === "string") {
-					return !content.includes("[PLAN MODE ACTIVE]");
-				}
-				if (Array.isArray(content)) {
-					return !content.some(
-						(c) => c.type === "text" && (c as TextContent).text?.includes("[PLAN MODE ACTIVE]"),
-					);
-				}
-				return true;
-			}),
+			messages: event.messages.filter((m) => !(m.role === "custom" && m.customType === "plan-mode-context")),
 		};
 	});
 
@@ -352,10 +337,7 @@ After completing a step, include a [DONE:n] tag in your response.`;
 
 	// Restore state on session start/resume
 	nycode.on("session_start", async (_event, ctx) => {
-		if (nycode.getFlag("plan") === true) {
-			planModeEnabled = true;
-		}
-
+		const planFlagEnabled = nycode.getFlag("plan") === true;
 		const entries = ctx.sessionManager.getEntries();
 
 		// Restore persisted state
@@ -368,6 +350,12 @@ After completing a step, include a [DONE:n] tag in your response.`;
 			todoItems = planModeEntry.data.todos ?? todoItems;
 			executionMode = planModeEntry.data.executing ?? executionMode;
 			toolsBeforePlanMode = planModeEntry.data.toolsBeforePlanMode ?? toolsBeforePlanMode;
+		}
+
+		// CLI --plan flag takes precedence over persisted session state.
+		if (planFlagEnabled) {
+			planModeEnabled = true;
+			executionMode = false;
 		}
 
 		// On resume: re-scan messages to rebuild completion state

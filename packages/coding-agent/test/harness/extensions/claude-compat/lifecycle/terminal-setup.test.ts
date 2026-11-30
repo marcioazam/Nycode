@@ -314,3 +314,26 @@ test("o parser nativo do nycode aceita a sequência instalada como shift+enter",
 	assert.equal(matchesKey(SEQ, "shift+enter"), true);
 	assert.equal(matchesKey(SEQ, "enter"), false);
 });
+
+test("S02R3-10: analyze classifica pela última entrada efetiva (última vence)", () => {
+	const desired = JSON.parse(entryFor("vscode").json);
+	const conflict = { key: "shift+enter", command: "some.other.command", when: "terminalFocus" };
+	const removal = { key: "shift+enter", command: "-some.other.command", when: "terminalFocus" };
+	const nonTerminal = { key: "shift+enter", command: "editor.action.foo", when: "editorTextFocus" };
+
+	// Desired before conflicting -> conflicting wins (collision)
+	assert.deepEqual(analyze("vscode", JSON.stringify([desired, conflict])), {
+		state: "collision",
+		existing: "some.other.command",
+	});
+	// Conflicting before desired -> desired wins (present)
+	assert.deepEqual(analyze("vscode", JSON.stringify([conflict, desired])), { state: "present" });
+	// Removal and non-terminalFocus after desired do not alter result
+	assert.deepEqual(analyze("vscode", JSON.stringify([desired, removal, nonTerminal])), { state: "present" });
+
+	// Zed: desired before conflicting -> collision; conflicting before desired -> present
+	const zedDesired = JSON.parse(entryFor("zed").json);
+	const zedConflict = { context: "Terminal", bindings: { "shift-enter": ["terminal::SendText", "\n"] } };
+	assert.equal(analyze("zed", JSON.stringify([zedDesired, zedConflict])).state, "collision");
+	assert.equal(analyze("zed", JSON.stringify([zedConflict, zedDesired])).state, "present");
+});

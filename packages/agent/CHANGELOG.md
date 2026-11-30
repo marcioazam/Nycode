@@ -5,6 +5,8 @@
 ### Added
 
 - `maxParallelToolCalls` (default 10) bounds concurrent tool execution; a `sequential` tool is a barrier between parallel spans instead of making the whole batch sequential
+- Guarda `model_anomaly` intra-turno: agrupamento contiguo de lotes de tool calls, aviso quando o mesmo tool call se repete >=3 vezes e continuacao automatica em `stopReason="length"` com `NYCODE_OUTPUT_TOKEN_CONTINUE=1` (achado 23 da auditoria ZCode)
+- `AgentLoopConfig` ganhou campos opcionais para controle de anomalia do loop (repeticao, continuacao de length)
 
 ### Fixed
 

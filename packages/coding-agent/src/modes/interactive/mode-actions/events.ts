@@ -412,8 +412,10 @@ export const eventMethods = {
 			}
 
 			case "auto_retry_start": {
-				// Set up escape to abort retry
-				this.retryEscapeHandler = this.defaultEditor.onEscape;
+				// Set up escape to abort retry without overwriting the captured handler on subsequent attempts
+				if (this.retryEscapeHandler === undefined) {
+					this.retryEscapeHandler = this.defaultEditor.onEscape;
+				}
 				this.defaultEditor.onEscape = () => {
 					this.session.abortRetry();
 				};

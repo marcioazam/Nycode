@@ -18,11 +18,12 @@ beforeEach(() => {
 afterEach(() => rmSync(work, { recursive: true }));
 
 const stateFile = () => join(work, ".claude", "ralph-loop.local.md");
-const writeState = (iteration: number, max = 2) => {
+const writeState = (iteration: number, max = 2, completionPromise = "null") => {
 	mkdirSync(join(work, ".claude"), { recursive: true });
+	const promiseYaml = completionPromise === "null" ? "null" : `"${completionPromise}"`;
 	writeFileSync(
 		stateFile(),
-		`---\nactive: true\niteration: ${iteration}\nsession_id: s1\nmax_iterations: ${max}\ncompletion_promise: null\nstarted_at: "x"\n---\nKeep going\n`,
+		`---\nactive: true\niteration: ${iteration}\nsession_id: s1\nmax_iterations: ${max}\ncompletion_promise: ${promiseYaml}\nstarted_at: "x"\n---\nKeep going\n`,
 	);
 };
 
@@ -85,6 +86,14 @@ describe("embedded stop-hook script", () => {
 	const script = join(getBuiltinResourcesRoot(), "ralph-loop", "hooks", "stop-hook.sh");
 	const run = (input: object) =>
 		spawnSync("bash", [script], { cwd: work, input: JSON.stringify(input), encoding: "utf8" });
+	const writeTranscript = (text: string) => {
+		const transcript = join(work, "t.jsonl");
+		writeFileSync(
+			transcript,
+			`${JSON.stringify({ role: "assistant", message: { content: [{ type: "text", text }] } })}\n`,
+		);
+		return transcript;
+	};
 
 	it("exits 0 and prints nothing without a loop state file", () => {
 		const result = run({ session_id: "s1" });
@@ -93,11 +102,7 @@ describe("embedded stop-hook script", () => {
 
 	it("returns the prompt as a block decision, and cancels at the iteration limit", () => {
 		writeState(1);
-		const transcript = join(work, "t.jsonl");
-		writeFileSync(
-			transcript,
-			`${JSON.stringify({ role: "assistant", message: { content: [{ type: "text", text: "x" }] } })}\n`,
-		);
+		const transcript = writeTranscript("x");
 		const first = run({ session_id: "s1", transcript_path: transcript });
 		expect(first.status).toBe(0);
 		expect(JSON.parse(first.stdout)).toMatchObject({ decision: "block", reason: "Keep going" });
@@ -106,6 +111,35 @@ describe("embedded stop-hook script", () => {
 		expect(last.status).toBe(0);
 		expect(last.stdout).toContain("Max iterations (2) reached");
 		expect(last.stdout).not.toContain("decision");
+		expect(existsSync(stateFile())).toBe(false);
+	});
+
+	it("continues the loop when assistant outputs a bare completion phrase without <promise> tags (S02R3-17)", () => {
+		writeState(1, 5, "DONE");
+		const bare = run({ session_id: "s1", transcript_path: writeTranscript("DONE") });
+		expect(bare.status).toBe(0);
+		expect(JSON.parse(bare.stdout)).toMatchObject({ decision: "block", reason: "Keep going" });
+		expect(existsSync(stateFile())).toBe(true);
+
+		const unrelated = run({ session_id: "s1", transcript_path: writeTranscript("still working") });
+		expect(unrelated.status).toBe(0);
+		expect(JSON.parse(unrelated.stdout)).toMatchObject({ decision: "block", reason: "Keep going" });
+		expect(existsSync(stateFile())).toBe(true);
+
+		const tagged = run({ session_id: "s1", transcript_path: writeTranscript("All set <promise>DONE</promise>") });
+		expect(tagged.status).toBe(0);
+		expect(tagged.stdout).toContain("Detected <promise>DONE</promise>");
+		expect(existsSync(stateFile())).toBe(false);
+	});
+
+	it("matches canonical whitespace between stored promise and tagged output (S02R3-7)", () => {
+		writeState(1, 5, "  TASK  COMPLETE  ");
+		const tagged = run({
+			session_id: "s1",
+			transcript_path: writeTranscript("<promise>TASK  COMPLETE</promise>"),
+		});
+		expect(tagged.status).toBe(0);
+		expect(tagged.stdout).toContain("Detected <promise>TASK COMPLETE</promise>");
 		expect(existsSync(stateFile())).toBe(false);
 	});
 });

@@ -1,9 +1,9 @@
-import { mkdir as fsMkdir } from "fs/promises";
+import { mkdir as fsMkdir, stat as fsStat, writeFile as fsWriteFile } from "fs/promises";
 import { dirname } from "path";
 import { type Static, Type } from "typebox";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
-import { atomicWriteFile } from "./atomic-write.ts";
 import { withFileMutationQueue } from "./file-mutation-queue.ts";
+import { type FileStamp, readBeforeEditEnabled, recordWrite, staleReadReason } from "./file-read-state.ts";
 import { resolveToCwd } from "./path-utils.ts";
 import { writeRenderers } from "./renderers/write.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -29,16 +29,37 @@ export interface WriteOperations {
 	writeFile: (absolutePath: string, content: string) => Promise<void>;
 	/** Create directory recursively */
 	mkdir: (dir: string) => Promise<void>;
+	/**
+	 * Modification time and size, or undefined when the file does not exist, for read-before-edit. Without it
+	 * that check is skipped.
+	 */
+	stat?: (absolutePath: string) => Promise<FileStamp | undefined>;
 }
 
 const defaultWriteOperations: WriteOperations = {
-	writeFile: (path, content) => atomicWriteFile(path, content),
+	// Overwriting in place keeps the inode, so an existing file keeps its mode (for example +x) and owner.
+	writeFile: (path, content) => fsWriteFile(path, content, "utf-8"),
 	mkdir: (dir) => fsMkdir(dir, { recursive: true }).then(() => {}),
+	stat: async (path) => {
+		try {
+			const stats = await fsStat(path);
+			return { mtimeMs: stats.mtimeMs, size: stats.size };
+		} catch (error) {
+			if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+			throw error;
+		}
+	},
 };
 
 export interface WriteToolOptions {
 	/** Custom operations for file writing. Default: local filesystem */
 	operations?: WriteOperations;
+	/**
+	 * Refuse to overwrite an existing file not read in this session or changed on disk since the last read
+	 * (ZCode audit finding 24). Default: `NYCODE_READ_BEFORE_EDIT=1`, off until evaluated. The read tool records
+	 * reads only while that flag or read dedup is on.
+	 */
+	requireReadBeforeEdit?: boolean;
 }
 
 export function createWriteToolDefinition(
@@ -46,6 +67,7 @@ export function createWriteToolDefinition(
 	options?: WriteToolOptions,
 ): ToolDefinition<typeof writeSchema, undefined> {
 	const ops = options?.operations ?? defaultWriteOperations;
+	const requireRead = options?.requireReadBeforeEdit ?? readBeforeEditEnabled();
 	return {
 		name: "write",
 		label: "write",
@@ -74,12 +96,24 @@ export function createWriteToolDefinition(
 				};
 
 				throwIfAborted();
+				const sessionManager = ctx?.sessionManager;
+				const readStamp = requireRead && sessionManager ? ops.stat : undefined;
+				if (readStamp && sessionManager) {
+					const stamp = await readStamp(absolutePath);
+					throwIfAborted();
+					// A new file has nothing to read first.
+					const reason = stamp && staleReadReason(sessionManager, absolutePath, stamp);
+					if (reason) throw new Error(`Could not overwrite file: ${path}: ${reason}.`);
+				}
 				// Create parent directories if needed.
 				await ops.mkdir(dir);
 				throwIfAborted();
 
 				// Write the file contents.
 				await ops.writeFile(absolutePath, content);
+				if (sessionManager) {
+					recordWrite(sessionManager, absolutePath, readStamp ? await readStamp(absolutePath) : undefined);
+				}
 				throwIfAborted();
 
 				return {

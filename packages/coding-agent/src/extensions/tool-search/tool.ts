@@ -158,7 +158,7 @@ function isExactNameQuery(query: string, name: string): boolean {
 }
 
 /** A document split into the fields the ranker weighs differently. */
-interface IndexedDocument {
+export interface IndexedDocument {
 	name: string;
 	/** Terms of the name, for example `mcp`, `app`, `thread`, `read` for `mcp__app__thread_read`. */
 	nameTerms: ReadonlySet<string>;
@@ -167,6 +167,20 @@ interface IndexedDocument {
 	textCounts: ReadonlyMap<string, number>;
 	textLength: number;
 	namespaceTerms: ReadonlySet<string>;
+}
+
+/** Precomputed BM25 corpus statistics and tokenized documents for O(1) index reuse across queries. */
+export interface PreparedBm25Index {
+	readonly documents: readonly IndexedDocument[];
+	readonly averageLength: number;
+	readonly idf: ReadonlyMap<string, number>;
+	readonly missingTermIdf: number;
+}
+
+interface DocumentSignature {
+	readonly name: string;
+	readonly text: string;
+	readonly namespaceText: string;
 }
 
 function indexDocument(document: ToolSearchDocument): IndexedDocument {
@@ -181,6 +195,40 @@ function indexDocument(document: ToolSearchDocument): IndexedDocument {
 		textLength: [...textCounts.values()].reduce((sum, count) => sum + count, 0),
 		namespaceTerms: new Set(tokenize(document.namespaceText ?? "")),
 	};
+}
+
+/** Tokenizes a document corpus once and precomputes document frequencies, IDF, and average length. */
+export function prepareBm25Index(documents: readonly ToolSearchDocument[]): PreparedBm25Index {
+	const indexed = documents.map(indexDocument);
+	if (indexed.length === 0) {
+		return { documents: indexed, averageLength: 1, idf: new Map(), missingTermIdf: 0 };
+	}
+	const averageLength = indexed.reduce((sum, document) => sum + document.textLength, 0) / indexed.length || 1;
+	const frequencies = new Map<string, number>();
+	for (const document of indexed) {
+		const terms = new Set<string>(document.nameTerms);
+		for (const term of document.textCounts.keys()) terms.add(term);
+		for (const term of document.namespaceTerms) terms.add(term);
+		for (const term of terms) frequencies.set(term, (frequencies.get(term) ?? 0) + 1);
+	}
+	const idf = new Map<string, number>();
+	for (const [term, frequency] of frequencies) {
+		idf.set(term, Math.log(1 + (indexed.length - frequency + 0.5) / (frequency + 0.5)));
+	}
+	const missingTermIdf = Math.log(1 + (indexed.length + 0.5) / 0.5);
+	return { documents: indexed, averageLength, idf, missingTermIdf };
+}
+
+function documentsMatch(cached: readonly DocumentSignature[], documents: readonly ToolSearchDocument[]): boolean {
+	if (cached.length !== documents.length) return false;
+	for (let i = 0; i < documents.length; i++) {
+		const sig = cached[i];
+		const doc = documents[i];
+		if (sig.name !== doc.name || sig.text !== doc.text || sig.namespaceText !== (doc.namespaceText ?? "")) {
+			return false;
+		}
+	}
+	return true;
 }
 
 /**
@@ -213,31 +261,59 @@ const NAMESPACE_WEIGHT = 0.5;
 export class Bm25Ranker implements ToolRanker {
 	private readonly k1: number;
 	private readonly b: number;
+	private cachedSignatures: DocumentSignature[] | undefined;
+	private cachedIndex: PreparedBm25Index | undefined;
+	private builds = 0;
 
 	constructor(options: { k1?: number; b?: number } = {}) {
 		this.k1 = options.k1 ?? 1.2;
 		this.b = options.b ?? 0.75;
 	}
 
+	/** Number of times this ranker built a fresh BM25 index rather than reusing its memoized index. */
+	get indexBuildCount(): number {
+		return this.builds;
+	}
+
+	prepareIndex(documents: readonly ToolSearchDocument[]): PreparedBm25Index {
+		if (this.cachedIndex && this.cachedSignatures && documentsMatch(this.cachedSignatures, documents)) {
+			return this.cachedIndex;
+		}
+		this.builds++;
+		const index = prepareBm25Index(documents);
+		this.cachedSignatures = documents.map((doc) => ({
+			name: doc.name,
+			text: doc.text,
+			namespaceText: doc.namespaceText ?? "",
+		}));
+		this.cachedIndex = index;
+		return index;
+	}
+
 	rank(query: string, documents: readonly ToolSearchDocument[], limit: number): ToolSearchMatch[] {
 		const queryTerms = new Set(tokenize(query));
 		if (queryTerms.size === 0 || documents.length === 0 || limit <= 0) return [];
-		const indexed = documents.map(indexDocument);
-		const averageLength = indexed.reduce((sum, document) => sum + document.textLength, 0) / indexed.length || 1;
-		const idf = new Map(
-			[...queryTerms].map((term) => {
-				const frequency = indexed.filter(
-					(document) =>
-						document.nameTerms.has(term) || document.textCounts.has(term) || document.namespaceTerms.has(term),
-				).length;
-				return [term, Math.log(1 + (indexed.length - frequency + 0.5) / (frequency + 0.5))] as const;
-			}),
-		);
-		const fullNameBonus = [...idf.values()].reduce((sum, value) => sum + value, 0);
+		return this.rankTerms(query, queryTerms, this.prepareIndex(documents), limit);
+	}
+
+	rankPrepared(query: string, index: PreparedBm25Index, limit: number): ToolSearchMatch[] {
+		const queryTerms = new Set(tokenize(query));
+		if (queryTerms.size === 0 || index.documents.length === 0 || limit <= 0) return [];
+		return this.rankTerms(query, queryTerms, index, limit);
+	}
+
+	private rankTerms(
+		query: string,
+		queryTerms: ReadonlySet<string>,
+		index: PreparedBm25Index,
+		limit: number,
+	): ToolSearchMatch[] {
+		let fullNameBonus = 0;
+		for (const term of queryTerms) fullNameBonus += index.idf.get(term) ?? index.missingTermIdf;
 		const exactQuery = normalizeName(query);
 		const matches: (ToolSearchMatch & { covered: number; exact: boolean })[] = [];
-		for (const document of indexed) {
-			const norm = this.k1 * (1 - this.b + (this.b * document.textLength) / averageLength);
+		for (const document of index.documents) {
+			const norm = this.k1 * (1 - this.b + (this.b * document.textLength) / index.averageLength);
 			let score = 0;
 			let covered = 0;
 			for (const term of queryTerms) {
@@ -247,7 +323,7 @@ export class Bm25Ranker implements ToolRanker {
 					(document.namespaceTerms.has(term) ? NAMESPACE_WEIGHT : 0) +
 					(count * (this.k1 + 1)) / (count + norm);
 				if (weight > 0) covered++;
-				score += (idf.get(term) ?? 0) * weight;
+				score += (index.idf.get(term) ?? index.missingTermIdf) * weight;
 			}
 			if (score === 0) continue;
 			const local = document.localNameTerms;
@@ -286,11 +362,47 @@ export interface ToolSearchToolOptions {
 	 * activates the matches. Without it, the tool finds nothing. An `ExtensionAPI` fits.
 	 */
 	tools?: Pick<ExtensionAPI, "getAllTools" | "getActiveTools" | "setActiveTools">;
+	/** Optional ranker instance to share or inspect BM25 index memoization. */
+	ranker?: Bm25Ranker;
+}
+
+interface CachedCandidateDocument {
+	description: string;
+	parameters: unknown;
+	namespaceName: string | undefined;
+	namespaceDescription: string | undefined;
+	namespaceInstructions: string | undefined;
+	document: ToolSearchDocument;
 }
 
 /** Whether `tool_search` can load a tool with this exposure. */
 function isSearchable(exposure: ToolExposure): boolean {
 	return exposure === "codemode" || exposure === "deferred";
+}
+
+function getCandidateDocument(tool: ToolInfo, documentCache: Map<string, CachedCandidateDocument>): ToolSearchDocument {
+	const cached = documentCache.get(tool.name);
+	const namespace = tool.namespace;
+	if (
+		cached &&
+		cached.description === tool.description &&
+		cached.parameters === tool.parameters &&
+		cached.namespaceName === namespace?.name &&
+		cached.namespaceDescription === namespace?.description &&
+		cached.namespaceInstructions === namespace?.instructions
+	) {
+		return cached.document;
+	}
+	const document = createToolSearchDocument(tool, namespace);
+	documentCache.set(tool.name, {
+		description: tool.description,
+		parameters: tool.parameters,
+		namespaceName: namespace?.name,
+		namespaceDescription: namespace?.description,
+		namespaceInstructions: namespace?.instructions,
+		document,
+	});
+	return document;
 }
 
 /**
@@ -301,11 +413,21 @@ function searchAndLoad(
 	tools: NonNullable<ToolSearchToolOptions["tools"]>,
 	query: string,
 	limit: number,
+	ranker: Bm25Ranker,
+	documentCache: Map<string, CachedCandidateDocument>,
 ): ToolSearchResultTool[] {
 	const active = tools.getActiveTools();
-	const candidates = tools.getAllTools().filter((tool) => isSearchable(tool.exposure) && !active.includes(tool.name));
-	const documents = candidates.map((tool) => createToolSearchDocument(tool, tool.namespace));
-	const matches = new Bm25Ranker().rank(query, documents, limit);
+	const activeSet = new Set(active);
+	const allTools = tools.getAllTools();
+	const candidates = allTools.filter((tool) => isSearchable(tool.exposure) && !activeSet.has(tool.name));
+	if (documentCache.size > allTools.length * 2) {
+		const known = new Set(allTools.map((tool) => tool.name));
+		for (const name of documentCache.keys()) {
+			if (!known.has(name)) documentCache.delete(name);
+		}
+	}
+	const documents = candidates.map((tool) => getCandidateDocument(tool, documentCache));
+	const matches = ranker.rank(query, documents, limit);
 	if (matches.length > 0) tools.setActiveTools([...active, ...matches.map((match) => match.name)]);
 	return matches.map((match) => ({
 		name: match.name,
@@ -322,6 +444,8 @@ export const TOOL_SEARCH_DESCRIPTION = `# Tool discovery\n\nSearches over deferr
 export function createToolSearchToolDefinition(
 	options: ToolSearchToolOptions = {},
 ): ToolDefinition<typeof toolSearchSchema, ToolSearchToolDetails> {
+	const ranker = options.ranker ?? new Bm25Ranker();
+	const documentCache = new Map<string, CachedCandidateDocument>();
 	return {
 		name: TOOL_SEARCH_TOOL_NAME,
 		label: TOOL_SEARCH_TOOL_NAME,
@@ -336,7 +460,7 @@ export function createToolSearchToolDefinition(
 			if (query.trim() === "") throw new Error("query must not be empty");
 			const max = limit ?? DEFAULT_TOOL_SEARCH_LIMIT;
 			if (!Number.isInteger(max) || max <= 0) throw new Error("limit must be a positive integer");
-			const tools = options.tools ? searchAndLoad(options.tools, query, max) : [];
+			const tools = options.tools ? searchAndLoad(options.tools, query, max, ranker, documentCache) : [];
 			const text =
 				tools.length === 0
 					? "No matching tools found."

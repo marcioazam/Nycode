@@ -803,7 +803,22 @@ export function renderImage(
  * @param url - The URL to link to
  */
 export function hyperlink(text: string, url: string): string {
-	return `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
+	return isSafeHyperlinkTarget(url) ? `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\` : text;
+}
+
+const MAX_HYPERLINK_URL_LENGTH = 8192;
+const HYPERLINK_SCHEMES = new Set(["http:", "https:", "file:", "mailto:"]);
+
+/**
+ * Whether `url` may become an OSC 8 target: no control characters (an ESC or BEL would end the sequence and send
+ * the rest to the terminal as commands), bounded length, and a scheme a terminal opens safely. Link targets come
+ * from model output (Markdown), so `javascript:` or custom URL handlers are shown as plain text.
+ */
+export function isSafeHyperlinkTarget(url: string): boolean {
+	if (url.length === 0 || url.length > MAX_HYPERLINK_URL_LENGTH) return false;
+	if (/[\u0000-\u001f\u007f-\u009f]/.test(url)) return false;
+	const scheme = /^([a-z][a-z0-9+.-]*:)/i.exec(url)?.[1]?.toLowerCase();
+	return scheme === undefined || HYPERLINK_SCHEMES.has(scheme);
 }
 
 /** Shorten home-prefixed absolute paths to ~/... for compact display. */

@@ -6,7 +6,7 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { resetCapabilitiesCache, setCapabilities } from "@nycode/tui";
 import { afterEach, test, vi } from "vitest";
-import * as __m3 from "../../../../../src/extensions/ui/a11y.ts";
+import * as __m3 from "../../../../../src/extensions/_shared/ui/a11y.ts";
 import * as __m1 from "../../../../../src/extensions/ui-visual/motion/marcas.ts";
 import * as __m2 from "../../../../../src/extensions/ui-visual/motion/vivo.ts";
 import * as __r4 from "./base.ts";
@@ -58,6 +58,27 @@ test("P13 linkArquivo: OSC 8 com host e linha só quando o terminal entende; sen
 	assert.equal(m.linkArquivo("a.ts", "src/a.ts", "/w", 42), "a.ts");
 	assert.equal(m.primeiraLinhaDiff("  3 ctx\n- 4 old\n+ 4 new"), 4);
 	assert.equal(m.primeiraLinhaDiff(undefined), undefined);
+});
+
+test("S02R4-5 urlArquivo: escapa ?, # e % no caminho via pathToFileURL mantendo host e linha", () => {
+	const uQuery = m.urlArquivo("/tmp/a?b.ts");
+	const parsedQuery = new URL(uQuery);
+	assert.equal(parsedQuery.search, "");
+	assert.equal(decodeURIComponent(parsedQuery.pathname), "/tmp/a?b.ts");
+	assert.equal(uQuery, `file://${hostname()}/tmp/a%3Fb.ts`);
+
+	const uAll = m.urlArquivo("/tmp/100% a?b#c.ts", 42);
+	const parsedAll = new URL(uAll);
+	assert.equal(parsedAll.search, "");
+	assert.equal(parsedAll.hash, "#42");
+	assert.equal(decodeURIComponent(parsedAll.pathname), "/tmp/100% a?b#c.ts");
+	assert.equal(uAll, `file://${hostname()}/tmp/100%25%20a%3Fb%23c.ts#42`);
+
+	comLinks(true);
+	assert.equal(
+		m.linkArquivo("a?b.ts", "/tmp/a?b.ts", "/w", 7),
+		`\x1b]8;;file://${hostname()}/tmp/a%3Fb.ts#7\x1b\\a?b.ts\x1b]8;;\x1b\\`,
+	);
 });
 
 test("P13 ligarCaminhos: liga caminho que existe e #123 do GitHub; respeita cercas e links prontos", () => {

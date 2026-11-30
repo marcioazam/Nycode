@@ -77,8 +77,9 @@ export class EditorHost implements VimHost {
 
 	send(seq: string): void {
 		if (seq === "\x7f") {
-			// backspace semântico: ← e delete-para-frente
+			// backspace semântico: ← e delete-para-frente (no-op no início do texto)
 			const { run } = this.api();
+			if (this.cursor() === 0) return;
 			run("left");
 			run("deleteForward");
 			return;

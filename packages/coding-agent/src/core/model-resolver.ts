@@ -72,6 +72,16 @@ export interface ModelReferenceRequest {
 	text: string;
 	/** Only consider models from this provider. */
 	provider?: string;
+	/** Active session provider used when `preferProviderOrError` guards unqualified lookups. */
+	currentProvider?: string;
+	/**
+	 * When true (or `NYCODE_STRICT_PROVIDER_SCOPE=1`), refuse silent cross-provider fallback:
+	 * - Unqualified model names (`!provider/id`) when `currentProvider` is set resolve only within `currentProvider`,
+	 *   returning `{ status: "not-found", reason: "other_provider", otherProviders }` if matched elsewhere.
+	 * - Explicit `provider/id` references whose named provider is unusable do not fall through to a raw `id` match
+	 *   on another authenticated gateway.
+	 */
+	preferProviderOrError?: boolean;
 	/**
 	 * A trailing `:<suffix>` is only considered when the full text matches no model, since ids such as
 	 * OpenRouter's `qwen/qwen3-coder:exacto` contain colons.
@@ -97,6 +107,9 @@ export type ModelReferenceResult =
 			status: "not-found";
 			/** Set when a provider is explicit or named by a `provider/` prefix, for building a custom model id. */
 			target?: ModelReferenceTarget;
+			/** Set when `preferProviderOrError` blocked a silent switch to another provider. */
+			reason?: "other_provider";
+			otherProviders?: string[];
 	  };
 
 export interface ModelReferenceTarget {
@@ -147,12 +160,52 @@ export function resolveModelReference(
 ): ModelReferenceResult {
 	const text = request.text.trim();
 	if (!text) return { status: "not-found" };
+	const strictScope = request.preferProviderOrError === true || process.env.NYCODE_STRICT_PROVIDER_SCOPE === "1";
+
+	// Guard 1: unqualified model name with active currentProvider under strictProviderScope
+	if (strictScope && !request.provider && request.currentProvider) {
+		const splitCheck = splitProviderPrefix(text, models);
+		if (!splitCheck) {
+			const currentLower = request.currentProvider.toLowerCase();
+			const currentPool = models.filter((model) => model.provider.toLowerCase() === currentLower);
+			if (currentPool.length > 0) {
+				const inCurrent = resolveText(text, request, currentPool, usable, strictScope);
+				if (inCurrent.status !== "not-found") return inCurrent;
+				const inAll = resolveText(text, request, models, usable, false);
+				if (inAll.status === "resolved") {
+					return { status: "not-found", reason: "other_provider", otherProviders: [inAll.model.provider] };
+				}
+				if (inAll.status === "ambiguous") {
+					const otherProviders = [...new Set(inAll.candidates.map((m) => m.provider))].sort((a, b) =>
+						a.localeCompare(b),
+					);
+					return { status: "not-found", reason: "other_provider", otherProviders };
+				}
+			}
+		}
+	}
+
 	const constraint = request.provider?.toLowerCase();
 	const pool = constraint ? models.filter((model) => model.provider.toLowerCase() === constraint) : models;
-	const result = resolveText(text, request, pool, usable);
+	const result = resolveText(text, request, pool, usable, strictScope);
 	if (result.status !== "not-found") return result;
 
 	const split = splitProviderPrefix(text, pool);
+	// Guard 2: explicit `provider/id` whose named provider is unusable while another gateway had a raw `provider/id` match
+	if (strictScope && split && !usable(split.provider)) {
+		const lowerText = text.toLowerCase();
+		const otherRawProviders = [
+			...new Set(
+				pool
+					.filter((m) => m.provider !== split.provider && m.id.toLowerCase() === lowerText && usable(m.provider))
+					.map((m) => m.provider),
+			),
+		].sort((a, b) => a.localeCompare(b));
+		if (otherRawProviders.length > 0) {
+			return { status: "not-found", reason: "other_provider", otherProviders: otherRawProviders };
+		}
+	}
+
 	const anchor = constraint ? pool[0] : pool.find((model) => model.provider === split?.provider);
 	if (!anchor) return result;
 	const modelText = split?.modelText ?? text;
@@ -187,8 +240,9 @@ function resolveText(
 	request: ModelReferenceRequest,
 	pool: readonly Model<Api>[],
 	usable: (provider: string) => boolean,
+	strictScope = false,
 ): ModelReferenceResult {
-	const reference = selectReference(text, pool, request.fuzzy, usable);
+	const reference = selectReference(text, pool, request.fuzzy, usable, strictScope);
 	if (reference) return reference;
 
 	if (request.fuzzy) {
@@ -199,7 +253,7 @@ function resolveText(
 	if (request.thinkingSuffix === "none") return { status: "not-found" };
 	const thinking = splitThinkingSuffix(text);
 	if (thinking) {
-		const inner = resolveText(thinking.base, request, pool, usable);
+		const inner = resolveText(thinking.base, request, pool, usable, strictScope);
 		if (inner.status === "not-found") return inner;
 		// Only use this thinking level if no warning from inner recursion
 		return { ...inner, thinkingLevel: inner.warning ? undefined : thinking.thinkingLevel };
@@ -210,7 +264,7 @@ function resolveText(
 	if (colonIndex === -1) return { status: "not-found" };
 
 	const suffix = text.substring(colonIndex + 1);
-	const inner = resolveText(text.substring(0, colonIndex), request, pool, usable);
+	const inner = resolveText(text.substring(0, colonIndex), request, pool, usable, strictScope);
 	if (inner.status === "not-found") return inner;
 	return {
 		...inner,
@@ -231,6 +285,7 @@ function selectReference(
 	pool: readonly Model<Api>[],
 	fuzzy: boolean,
 	usable: (provider: string) => boolean,
+	strictScope = false,
 ): ResolvedOrAmbiguous | undefined {
 	const lowerText = text.toLowerCase();
 	const raw = pool.filter((model) => model.id.toLowerCase() === lowerText);
@@ -253,6 +308,7 @@ function selectReference(
 		return { status: "resolved", model: candidates[0] };
 	if (named && usable(named.provider)) return { status: "resolved", model: named };
 	const usableOthers = others.filter((model) => usable(model.provider));
+	if (strictScope && split && !usable(split.provider) && usableOthers.length > 0) return undefined;
 	if (usableOthers.length === 1) return { status: "resolved", model: usableOthers[0] };
 	if (usableOthers.length === 0 && named) return { status: "resolved", model: named };
 	return { status: "ambiguous", candidates, usableCount: usableOthers.length };

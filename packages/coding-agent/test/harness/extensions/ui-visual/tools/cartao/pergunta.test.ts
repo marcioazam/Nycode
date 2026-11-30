@@ -98,3 +98,29 @@ test("aberto: lista as opções sob a resposta, com a escolhida marcada; fechado
 		assert.ok(aberto[2]!.includes("<success>●</c>") && aberto[3]!.includes("<dim>○</c>"));
 		assert.match(plain(aberto[0]!), /ctrl\+o fecha/);
 	}));
+
+test("S02R5-1: perguntaBloco sanitiza question, header, options, answer e note preservando SGR do tema", () => {
+	const { perguntaBloco } = __m1;
+	const optA = "Opção A\x1b]52;c;QQ==\x07\x1b[2J";
+	const rows = perguntaBloco(
+		[
+			{
+				header: "Cab\x1b]0;pwn\x07",
+				question: "Pergunta\x1b]52;c;QQ==\x07\x1b[31m?\x1b[0m\r",
+				options: [optA, "Opção B\x1b[2J"],
+				answer: optA,
+				note: "nota\x1b]52;c;QQ==\x07ok",
+			},
+		],
+		th,
+		200,
+		{ hora: "10:00", dica: "fecha", tecla: "ctrl+o", now: 0, aberto: true },
+	);
+	const joined = rows.join("\n");
+	assert.ok(!joined.includes("\x1b") && !joined.includes("\x07") && !joined.includes("\r"), JSON.stringify(joined));
+	assert.ok(!joined.includes("52;c;QQ==") && !joined.includes("pwn"));
+	assert.ok(
+		joined.includes("Cab") && joined.includes("Pergunta?") && joined.includes("Opção A") && joined.includes("notaok"),
+	);
+	assert.ok(rows[2]!.includes("<success>●</c>"), "opção selecionada continua marcada mesmo com payload no valor");
+});

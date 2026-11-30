@@ -19,6 +19,7 @@ import { randomUUID } from "node:crypto";
 import * as os from "node:os";
 import * as path from "node:path";
 import { execCommand } from "../../../core/exec.ts";
+import { buildSafeGitArgs, cleanGitEnv } from "../../../utils/safe-git.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
 
 /** Environment variables that redirect git to another repository, index or config. */
@@ -67,11 +68,16 @@ async function runGit(
 	args: string[],
 	options: GitOptions = {},
 ): Promise<{ stdout: string; truncated: boolean }> {
-	const result = await execCommand("git", [...SAFE_CONFIG, ...(options.extraConfig ?? []), ...args], cwd, {
-		env: gitEnv(),
-		timeout: GIT_TIMEOUT_MS,
-		maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
-	});
+	const result = await execCommand(
+		"git",
+		buildSafeGitArgs([...SAFE_CONFIG, ...(options.extraConfig ?? []), ...args]),
+		cwd,
+		{
+			env: gitEnv(cleanGitEnv()),
+			timeout: GIT_TIMEOUT_MS,
+			maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
+		},
+	);
 	if (result.truncated && options.allowTruncated) return { stdout: result.stdout, truncated: true };
 	if (result.code !== 0 || result.killed) {
 		const detail = result.stderr.trim() || (result.killed ? "timed out" : `exit ${result.code}`);

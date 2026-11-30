@@ -2,6 +2,7 @@
 // reasons; the Python guard is gone).
 import { checkBash } from "./bash/rules.ts";
 import { currentMode, decideMode, type Mode } from "./modes/decide.ts";
+import { checkPowerShell } from "./powershell.ts";
 import { abspath } from "./py-path.ts";
 import { checkFile } from "./rules/edit.ts";
 import { checkGrep, checkRead, readDenied } from "./rules/read.ts";
@@ -9,7 +10,7 @@ import { checkGrep, checkRead, readDenied } from "./rules/read.ts";
 /** What the guard decides: let the call run, ask the user, or block it. */
 export type GuardVerdict = { kind: "allow" } | { kind: "ask"; reason: string } | { kind: "deny"; reason: string };
 
-/** A tool call in Claude's vocabulary (`Bash`, `Edit`, `Write`, `MultiEdit`, `Read`, `Grep`, `run`), as the Python guard read it. */
+/** A tool call in Claude's vocabulary (`Bash`, `PowerShell`, `Edit`, `Write`, `MultiEdit`, `Read`, `Grep`, `run`), as the Python guard read it. */
 export interface GuardCall {
 	tool: string;
 	input: Record<string, unknown>;
@@ -36,6 +37,7 @@ type Found = ReturnType<typeof checkBash>;
 function findings(call: GuardCall, cwd: string, project: string): Found | GuardVerdict | undefined {
 	const abs = abspath(cwd);
 	if (call.tool === "Bash") return checkBash(text(call.input.command), abs);
+	if (call.tool === "PowerShell") return checkPowerShell(text(call.input.command), abs);
 	if (call.tool === "Edit" || call.tool === "Write" || call.tool === "MultiEdit")
 		return checkFile(text(call.input.file_path), abs, abspath(project));
 	if (call.tool === "Read") return checkRead(text(call.input.file_path), abs);
@@ -63,7 +65,7 @@ export function decide(call: GuardCall): GuardVerdict {
 	if (mode !== undefined) {
 		const result = decideMode({
 			mode,
-			tool: call.tool,
+			tool: call.tool === "PowerShell" ? "Bash" : call.tool,
 			input: call.input,
 			cwd: abspath(cwd),
 			project: abspath(project),

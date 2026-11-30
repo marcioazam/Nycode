@@ -4,7 +4,7 @@
 
 use crate::errors::Failure;
 use crate::exec::{
-    Control, Ending, Groups, Launch, Message, kill_group, running, spawn_grouped, spawn_reader,
+    Control, Ending, Groups, Launch, Message, kill_group, running, spawn, spawn_reader,
     start_waiter,
 };
 use crate::frame::{EVENT, Frame};
@@ -103,7 +103,7 @@ pub fn run(
         env: &request.env,
         inherit_env: request.inherit_env,
     };
-    let mut child = spawn_grouped(&program, &request.argv[1..], &launch, Stdio::piped())
+    let mut child = spawn(&program, &request.argv[1..], &launch, Stdio::piped())
         .map_err(|error| Failure::new("spawn_error", error.to_string()))?;
     let pid = child.id();
     groups.lock().unwrap().insert(pid);
@@ -127,6 +127,9 @@ pub fn run(
         Ok(group) => group,
         Err(error) => return Err(abandon(child, error)),
     };
+    if let Err(error) = sys::resume(&child) {
+        return Err(abandon(child, error));
+    }
     // Like a full pipe: a program that writes faster than the link waits.
     let gate = Gate::new(output);
     let stdout = child.stdout.take().unwrap();

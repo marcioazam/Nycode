@@ -5,7 +5,7 @@
  * em ASCII ou estreito, vale o desenho de antes (sem moldura). A imagem é emoldurada por image-open/fundo.ts (mesma regra).
  */
 import { getCapabilities, visibleWidth } from "@nycode/tui";
-import { noColor } from "../../ui/a11y.ts";
+import { noColor } from "../../_shared/ui/a11y.ts";
 import { bgOpen, keepBg } from "../diff.ts";
 import { ascii } from "../icons.ts";
 import { fitLine } from "../motion/chrome.ts";

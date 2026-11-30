@@ -219,3 +219,45 @@ test("espera: com largura, fundo e data de envio, etapa+barra+% colam ao título
 	for (const l of renderDoneTags("PLAN WAITING: x", andamento, ansi, false, 24, true, "18/11 02:45", env).split("\n"))
 		assert.equal([...vis(l).replace(/`/g, "")].length, 24, vis(l));
 });
+
+test("S02R2-3: renderDoneTags sanitiza títulos de etapa, próxima etapa, etapa atual e motivos de espera/bloqueio", () => {
+	const evilSteps = [
+		{ step: 1, text: "passo\x1b]52;c;QQ==\x07\x1b[2J\x1b[31m1\x1b[0m\r", completed: true },
+		{ step: 2, text: "próximo\x1b]0;pwn\x07\x1b[2J\x07", completed: false },
+	];
+	const doneOut = renderDoneTags("[DONE:1]", evilSteps, paint);
+	assert.ok(
+		!doneOut.includes("\x1b") && !doneOut.includes("\x07") && !doneOut.includes("\r"),
+		JSON.stringify(doneOut),
+	);
+	assert.ok(!doneOut.includes("52;c;QQ==") && !doneOut.includes("pwn"));
+	assert.ok(doneOut.includes("passo1") && doneOut.includes("próximo"));
+
+	const blockedOut = renderDoneTags(
+		"PLAN BLOCKED: motivo\x1b]52;c;QQ==\x07\x1b[2J\x1b[31mreal\x1b[0m\r",
+		evilSteps,
+		paint,
+		false,
+		0,
+		true,
+		"",
+		{ TERM: "xterm" },
+	);
+	assert.ok(
+		!blockedOut.includes("\x1b") && !blockedOut.includes("\x07") && !blockedOut.includes("\r"),
+		JSON.stringify(blockedOut),
+	);
+	assert.ok(!blockedOut.includes("52;c;QQ==") && !blockedOut.includes("pwn"));
+	assert.ok(blockedOut.includes("motivoreal") && blockedOut.includes("próximo"));
+});
+
+test("S02R2-4: cercas de código só fecham com o mesmo marcador e comprimento >= abertura", () => {
+	const mixed = "```\n[DONE:1]\n~~~\n[DONE:2]\n```\n[DONE:3]";
+	assert.equal(renderDoneTags(mixed, undefined), "```\n[DONE:1]\n~~~\n[DONE:2]\n```\netapa 3 concluída");
+
+	const shorter = "````\n[DONE:1]\n```\n[DONE:2]\n````\n[DONE:3]";
+	assert.equal(renderDoneTags(shorter, undefined), "````\n[DONE:1]\n```\n[DONE:2]\n````\netapa 3 concluída");
+
+	const tilde = "~~~\n[DONE:1]\n```\n[DONE:2]\n~~~\n[DONE:3]";
+	assert.equal(renderDoneTags(tilde, undefined), "~~~\n[DONE:1]\n```\n[DONE:2]\n~~~\netapa 3 concluída");
+});

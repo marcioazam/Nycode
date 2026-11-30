@@ -7,9 +7,10 @@ import { SEPARATORS, segments } from "../lex/segments.ts";
 import { extractSubstitutions, FETCH_SUBST, PLAIN_SUBST } from "../lex/substitutions.ts";
 import { type Finding, joinContinuations, tokenize } from "../lex/tokens.ts";
 import { fetches, fetchTag, isInterpreter, readsStdin, SHELLS, stripPrefixes } from "../lex/wrappers.ts";
-import { basename } from "../py-path.ts";
+import { basename, join, normpath } from "../py-path.ts";
 import { devBlocked } from "../rules/read.ts";
-import { catastrophicRmTarget, commandFindings } from "./commands.ts";
+import { QUOTED_PUNCT } from "../shlex.ts";
+import { catastrophicRmTarget, commandFindings, secretReadFinding } from "./commands.ts";
 import { checkSelfKill, fullMatchPattern, matchesSelf, selfKillMessage } from "./self-kill.ts";
 
 /** Above MAX_DEPTH: ask, but the analysis goes on (a deny still wins) up to HARD_DEPTH. */
@@ -18,6 +19,8 @@ const HARD_DEPTH = 24;
 /** Above this size the guard asks instead of analysing (never a silent allow). */
 export const MAX_CMD = 262_144;
 const FIND_EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
+/** The terminators of `find -exec`: `;` as the shell passes it, written `\;` or `';'` (a marked literal word). */
+const EXEC_END = new Set([";", `${QUOTED_PUNCT};`]);
 const XARGS_VALUE_OPTS = new Set([
 	"-I",
 	"-L",
@@ -81,7 +84,7 @@ function xargsCommand(args: string[]): string[] {
 function execFindings(tokens: string[], top: string, cwd: string, depth: number): Finding[] {
 	const cmdv: string[] = [];
 	for (const [k, t] of tokens.entries()) {
-		if (FIND_EXEC.has(t) || t === ";" || (t === "+" && k > 0 && tokens[k - 1] === "{}")) break;
+		if (FIND_EXEC.has(t) || EXEC_END.has(t) || (t === "+" && k > 0 && tokens[k - 1] === "{}")) break;
 		cmdv.push(t);
 	}
 	return cmdv.length > 0 ? checkSegment(cmdv, false, new Set(), top, cwd, depth)[0] : [];
@@ -120,6 +123,12 @@ function checkIndirection(name: string, args: string[], top: string, cwd: string
 		if (inner.length > 0) found.push(...checkSegment(inner, false, new Set(), top, cwd, depth)[0]);
 	} else if (name === "find") {
 		found.push(...checkFind(args, top, cwd, depth));
+	} else if (name === "trap") {
+		// `trap ACTION SIGNAL...` runs ACTION later in this shell: judge it like the command it is.
+		const rest = args[0] === "--" ? args.slice(1) : args;
+		const action = rest[0];
+		if (rest.length > 1 && action !== undefined && action !== "-" && !action.startsWith("-"))
+			found.push(...checkBash(action, cwd, depth + 1, top));
 	}
 	const runsText =
 		(isInterpreter(name) && pos.length > 0 && pos[0].includes(FETCH_SUBST)) ||
@@ -129,6 +138,19 @@ function checkIndirection(name: string, args: string[], top: string, cwd: string
 }
 
 const REDIRECTS = new Set([">", ">>", ">|", "&>", ">&", "&>>"]);
+const INPUT_REDIRECTS = new Set(["<", "<>"]);
+const STDIN_PATHS = new Set(["/dev/stdin", "/dev/fd/0", "/proc/self/fd/0", "/proc/thread-self/fd/0"]);
+
+/** True when interpreter args read their program from stdin (no script, `-`, or a stdin device alias). */
+function readsStdinArg(args: string[], cwd: string): boolean {
+	if (readsStdin(args)) return true;
+	for (const arg of args) {
+		if (arg.startsWith("-")) continue;
+		const normalized = normpath(cwd ? join(cwd, arg) : arg).replace(/^\/+/, "/");
+		if (STDIN_PATHS.has(normalized)) return true;
+	}
+	return false;
+}
 
 /** Findings of one segment and the command name (for the pipe-from-download rule). */
 export function checkSegment(
@@ -152,13 +174,17 @@ export function checkSegment(
 	}
 	const name = basename(real[0]);
 	const args = real.slice(1);
-	if (piped && prevNames.has("<fetch>") && (SHELLS.has(name) || (isInterpreter(name) && readsStdin(args))))
+	if (piped && prevNames.has("<fetch>") && (SHELLS.has(name) || (isInterpreter(name) && readsStdinArg(args, cwd))))
 		found.push(["deny", "download com pipe direto para shell"]);
 	if (fetchTag(real)) prevNames.add("<fetch>");
 	found.push(...checkIndirection(name, args, top, cwd, depth));
 	for (const [i, t] of argv.entries()) {
 		if (REDIRECTS.has(t) && i + 1 < argv.length && devBlocked(argv[i + 1]))
 			found.push(["deny", `escrita direta em disco ${argv[i + 1]}`]);
+		if (INPUT_REDIRECTS.has(t) && i + 1 < argv.length) {
+			const hit = secretReadFinding(argv[i + 1], cwd);
+			if (hit) found.push(hit);
+		}
 	}
 	found.push(...commandFindings(name, args, top, cwd));
 	return [found, name];

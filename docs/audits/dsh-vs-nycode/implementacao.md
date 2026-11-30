@@ -112,6 +112,19 @@ Os dois revisores delegados falharam (o provedor recusou a versão do cliente); 
 
 - **Lock de sessão velho, corrida na retomada** (média): dois processos que abriam a mesma sessão sobre um lock abandonado podiam ambos julgá-lo velho; o segundo apagava o lock novo do primeiro e os dois escreviam. Agora o lock velho é tomado por `rename` atômico e só é apagado se o inode for o mesmo que foi julgado; senão volta por `link` e a abertura falha com `SessionLockError`. Limite aceito: com três abridores simultâneos um lock pode se perder. Teste: `session-shutdown-run-hardening.test.ts`.
 
+### Integração com a `main` depois do #459 e do #460 (2026-11-30)
+
+O pedido foi "rebase". A branch já está publicada e o `AGENTS.md` proíbe force push, que o rebase exigiria; o `git-deliver integrate` integra por merge, como a branch já fez em `7d8a87af3`. A integração foi por merge, e os 33 conflitos foram resolvidos assim:
+
+- **`write` e `edit`**: fica a escrita no lugar da `main` (#455 decidiu manter inode, modo e dono do arquivo). O `atomicWriteFile` continua disponível, mas as duas ferramentas não o usam.
+- **Daemon Win32 (`packages/env/daemon`)**: a `main` implementou o mesmo spawn suspenso (`sys::resume`); fica a versão da `main` e sai a duplicata.
+- **Lote de ferramentas (`agent-loop.ts`)**: ficam os spans com limite de concorrência e a recuperação desta PR, com o `mixedBatchGrouping: false` e os avisos de repetição (`streakWarningsById`) da `main`.
+- **Resposta vazia**: o retry único da `main` (ligado por padrão) roda primeiro; o `experimental.emptyResponseRetry` desta PR só age depois dele.
+- **Spill em disco (`output-accumulator.ts`)**: fica a versão desta PR (teto de bytes e desativação no erro), que cobre o caso de erro da `main`.
+- **Proxy HTTP**: a política de proxy desta PR recebe os CAs da `main` (`SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`).
+- **Worktree de subagente**: o `runGit` desta PR passa a usar os helpers centrais da `main` (`buildSafeGitArgs`, `cleanGitEnv`).
+- **Shutdown do RPC**: o controlador desta PR recebe da `main` a ordem "parar a entrada, rejeitar pedidos pendentes de extensão, depois descartar".
+
 ### Pendente
 
 - [ ] **`bench-pr`** no head final: roda no poster da máquina do dono (Docker/Harbor e credencial do plano ou `BENCH_API_KEY_FILE`, nenhum disponível neste contêiner): `bench-pr.sh --pr 454` com `BENCH_PR_BUDGET` explícito, regras em `docs/bench/RUNBOOK.md`, sem reexecutar braços de referência guardados.

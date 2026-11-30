@@ -3,6 +3,7 @@
 // inset; its indicator on the turn in view; choosing another branch's turn switches the session to that branch and
 // shows the turn; the panel follows the switch and offers no actions; the chosen turn stays marked until the reader scrolls.
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
 import { after, before, describe, it } from "node:test";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { Chat } from "../../plugins/chat/contract.ts";
@@ -130,5 +131,42 @@ describe("the tree panel", { skip: !browserTests }, () => {
 		await choose("other");
 		await settled();
 		await marked("other");
+	});
+});
+
+describe("the tree panel async navigation guard", { skip: !browserTests }, () => {
+	it("does not pull the user back when they navigate away while branch selection is in flight", async () => {
+		const server = createServer((_request, response) => {
+			response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+			response.end("<!doctype html><html><body></body></html>");
+		});
+		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const address = server.address();
+		assert(address && typeof address === "object");
+		const browser = await Browser.start();
+		try {
+			await browser.metrics(1280, 900);
+			await browser.open(`http://127.0.0.1:${address.port}/s/s1/c/2`);
+			await browser.loadFixture("tree-panel-race.ts");
+			await browser.wait(`document.querySelectorAll('[data-testid=tree-panel] .tree-toc a').length === 3`);
+			// Start selecting branch 1 ("second"), leaving the RPC unresolved.
+			await browser.click(`[data-testid=tree-panel] .inset > a`);
+			await browser.wait(`window.treeRace.pendingSelects.length === 1`);
+			// User navigates to another session before select resolves.
+			await browser.evaluate(`window.treeRace.navigateTo({ session: "s2", conversation: 2, layers: [] })`);
+			await browser.wait(`window.treeRace.currentRoute().session === "s2"`);
+			// Late completion of select must not replace the user's new route.
+			await browser.evaluate(`window.treeRace.pendingSelects[0].resolve()`);
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			const route = await browser.evaluate<{ session?: string; conversation: number; panel?: string }>(
+				`window.treeRace.currentRoute()`,
+			);
+			assert.equal(route.session, "s2", "late branch select must not pull user back to s1");
+			assert.equal(route.conversation, 2);
+			assert.equal(route.panel, undefined);
+		} finally {
+			await browser.close();
+			server.close();
+		}
 	});
 });

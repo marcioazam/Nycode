@@ -6,6 +6,7 @@
 
 import type { AuthProvider, McpFetch, UnauthorizedContext } from "../auth-provider.ts";
 import { isObject } from "../protocol/jsonrpc.ts";
+import { createSameOriginFetch } from "../transports/redirect.ts";
 import {
 	discoverAuthorizationServerMetadata,
 	discoverOAuthServerInfo,
@@ -27,6 +28,7 @@ import {
 	type OAuthClientInformationMixed,
 	type OAuthClientMetadata,
 	type OAuthDiscoveryState,
+	type OAuthTokenBinding,
 	type OAuthTokens,
 	parseClientInformation,
 	parseOAuthTokens,
@@ -58,7 +60,8 @@ export interface OAuthClientProvider {
 	clientInformation(): OAuthClientInformationMixed | undefined | Promise<OAuthClientInformationMixed | undefined>;
 	saveClientInformation?(information: OAuthClientInformationMixed): void | Promise<void>;
 	tokens(): OAuthTokens | undefined | Promise<OAuthTokens | undefined>;
-	saveTokens(tokens: OAuthTokens): void | Promise<void>;
+	tokenBinding?(): OAuthTokenBinding | undefined | Promise<OAuthTokenBinding | undefined>;
+	saveTokens(tokens: OAuthTokens, binding?: OAuthTokenBinding): void | Promise<void>;
 	redirectToAuthorization(url: URL): void | Promise<void>;
 	saveCodeVerifier(verifier: string): void | Promise<void>;
 	codeVerifier(): string | Promise<string>;
@@ -99,6 +102,12 @@ export interface OAuthFlowOptions {
 	 * sending the code when the flow would send another one (RFC 6749 section 4.1.3 requires the same).
 	 */
 	authorizationRedirectUrl?: string;
+	/** Re-run OAuth discovery instead of reusing `provider.discoveryState()`. */
+	freshDiscovery?: boolean;
+	/** Omit auto-discovered `scopes_supported` (used when retrying after `invalid_scope`). */
+	omitDiscoveredScope?: boolean;
+	/** Internal: set when retrying a refresh after another sign-in replaced the stored client concurrently. */
+	allowReplacedClient?: boolean;
 }
 
 export type OAuthFlowResult = "AUTHORIZED" | "REDIRECT";
@@ -132,8 +141,8 @@ function applicationType(redirectUris: readonly string[]): "native" | "web" {
 
 function secureEndpoint(value: string | URL): URL {
 	const url = new URL(value);
-	if (url.protocol !== "https:" && !loopback(url.hostname)) throw new OAuthInsecureEndpointError(url.href);
-	return url;
+	if (url.protocol === "https:" || (url.protocol === "http:" && loopback(url.hostname))) return url;
+	throw new OAuthInsecureEndpointError(url.href);
 }
 
 function selectClientAuthMethod(information: OAuthClientInformationMixed, supported: string[]): ClientAuthMethod {
@@ -199,6 +208,7 @@ export async function startAuthorization(
 	const url = new URL(metadata?.authorization_endpoint ?? new URL("/authorize", authorizationServerUrl));
 	// Callers open this URL with the platform URL handler, which also launches files and custom protocols.
 	if (!isHttpUrl(url)) throw new Error(`Invalid authorization endpoint ${url.href}`);
+	secureEndpoint(url);
 	const { verifier, challenge } = await pkce();
 	url.searchParams.set("response_type", "code");
 	url.searchParams.set("client_id", options.clientInformation.client_id);
@@ -233,7 +243,8 @@ async function tokenRequest(
 			params,
 		);
 	}
-	const response = await (options.fetch ?? globalThis.fetch)(url, {
+	const safeFetch = createSameOriginFetch(options.fetch ?? globalThis.fetch);
+	const response = await safeFetch(url, {
 		method: "POST",
 		headers,
 		body: params,
@@ -269,20 +280,19 @@ export async function registerClient(
 	const endpoint = options.metadata?.registration_endpoint;
 	if (options.metadata && !endpoint)
 		throw new Error("Authorization server does not support dynamic client registration");
-	const response = await (options.fetch ?? globalThis.fetch)(
-		new URL(endpoint ?? new URL("/register", authorizationServerUrl)),
-		{
-			method: "POST",
-			headers: { Accept: "application/json", "content-type": "application/json" },
-			body: JSON.stringify({
-				...options.clientMetadata,
-				application_type:
-					options.clientMetadata.application_type ?? applicationType(options.clientMetadata.redirect_uris),
-				...(options.scope ? { scope: options.scope } : {}),
-			}),
-			signal: options.signal,
-		},
-	);
+	const url = secureEndpoint(endpoint ?? new URL("/register", authorizationServerUrl));
+	const safeFetch = createSameOriginFetch(options.fetch ?? globalThis.fetch);
+	const response = await safeFetch(url, {
+		method: "POST",
+		headers: { Accept: "application/json", "content-type": "application/json" },
+		body: JSON.stringify({
+			...options.clientMetadata,
+			application_type:
+				options.clientMetadata.application_type ?? applicationType(options.clientMetadata.redirect_uris),
+			...(options.scope ? { scope: options.scope } : {}),
+		}),
+		signal: options.signal,
+	});
 	if (!response.ok) throw new OAuthRegistrationError(response.status, await response.text());
 	return parseClientInformation(await response.json());
 }
@@ -334,6 +344,47 @@ export function stepUpScope(granted: string | undefined, challenged: string | un
 interface FlowUse {
 	/** `client_id` of the stored client the flow used; `undefined` when none was stored. */
 	storedClientId?: string;
+	/** Whether `scope` came from auto-discovered `scopes_supported` rather than explicit configuration. */
+	usedDiscoveredScope?: boolean;
+}
+
+const runtimeTokenBindings = new WeakMap<OAuthClientProvider, Map<string, OAuthTokenBinding>>();
+
+function recordTokenBinding(provider: OAuthClientProvider, tokens: OAuthTokens, binding: OAuthTokenBinding): void {
+	if (!tokens.refresh_token) return;
+	let byToken = runtimeTokenBindings.get(provider);
+	if (!byToken) {
+		byToken = new Map();
+		runtimeTokenBindings.set(provider, byToken);
+	}
+	byToken.set(tokens.refresh_token, binding);
+}
+
+async function resolveTokenBinding(
+	provider: OAuthClientProvider,
+	tokens: OAuthTokens | undefined,
+): Promise<OAuthTokenBinding | undefined> {
+	const explicit = await provider.tokenBinding?.();
+	if (explicit) return explicit;
+	if (!tokens?.refresh_token) return undefined;
+	return runtimeTokenBindings.get(provider)?.get(tokens.refresh_token);
+}
+
+function normalizeIssuer(value: string): string {
+	return value.endsWith("/") ? value.slice(0, -1) : value;
+}
+
+function isInvalidScopeError(error: unknown): boolean {
+	if (error instanceof OAuthError) return error.code === "invalid_scope";
+	if (error instanceof OAuthRegistrationError) {
+		try {
+			const parsed: unknown = JSON.parse(error.body);
+			return isObject(parsed) && parsed.error === "invalid_scope";
+		} catch {
+			return /\binvalid_scope\b/i.test(error.body);
+		}
+	}
+	return false;
 }
 
 async function runFlow(
@@ -341,16 +392,23 @@ async function runFlow(
 	options: OAuthFlowOptions,
 	use: FlowUse = {},
 ): Promise<OAuthFlowResult> {
+	const safeFetch = createSameOriginFetch(options.fetch ?? globalThis.fetch);
 	const metadataUrl = options.authorizationServerMetadataUrl && secureEndpoint(options.authorizationServerMetadataUrl);
-	// With a configured metadata URL, discovery is not cached, so changing the URL applies at once.
-	const cached = metadataUrl ? undefined : await provider.discoveryState?.();
+	// With a configured metadata URL or freshDiscovery, discovery is not cached, so changes apply at once.
+	const rawCached = metadataUrl || options.freshDiscovery ? undefined : await provider.discoveryState?.();
+	const cached =
+		rawCached &&
+		options.resourceMetadataUrl !== undefined &&
+		options.resourceMetadataUrl.href !== rawCached.resourceMetadataUrl
+			? undefined
+			: rawCached;
 	const discovered = cached?.authorizationServerUrl
 		? {
 				authorizationServerUrl: cached.authorizationServerUrl,
 				authorizationServerMetadata:
 					cached.authorizationServerMetadata ??
 					(await discoverAuthorizationServerMetadata(cached.authorizationServerUrl, {
-						fetch: options.fetch,
+						fetch: safeFetch,
 						skipIssuerValidation: options.skipIssuerValidation,
 						signal: options.signal,
 					})),
@@ -359,7 +417,7 @@ async function runFlow(
 		: await discoverOAuthServerInfo(options.serverUrl, {
 				resourceMetadataUrl: options.resourceMetadataUrl,
 				authorizationServerMetadataUrl: metadataUrl,
-				fetch: options.fetch,
+				fetch: safeFetch,
 				skipIssuerValidation: options.skipIssuerValidation,
 				signal: options.signal,
 			});
@@ -370,10 +428,29 @@ async function runFlow(
 		});
 	}
 	const metadata = discovered.authorizationServerMetadata;
+	const currentIssuer = metadata?.issuer ?? discovered.authorizationServerUrl;
 	const resource = selectResource(options.serverUrl, discovered.resourceMetadata);
+	const explicitScope = options.scope || provider.clientMetadata.scope;
+	const discoveredScope =
+		!explicitScope && !options.omitDiscoveredScope
+			? discovered.resourceMetadata?.scopes_supported?.join(" ")
+			: undefined;
 	// `||`, not `??`: an empty scope (for example from `scopes_supported: []`) falls through to the next source.
-	const scope =
-		options.scope || discovered.resourceMetadata?.scopes_supported?.join(" ") || provider.clientMetadata.scope;
+	const scope = explicitScope || discoveredScope;
+	use.usedDiscoveredScope = !explicitScope && Boolean(discoveredScope);
+
+	if (!options.authorizationCode) {
+		const priorTokens = options.skipRefresh ? undefined : await provider.tokens();
+		const priorBinding = await resolveTokenBinding(provider, priorTokens);
+		if (
+			priorBinding?.issuer !== undefined &&
+			normalizeIssuer(priorBinding.issuer) !== normalizeIssuer(currentIssuer)
+		) {
+			await provider.invalidateCredentials?.("tokens");
+			await provider.invalidateCredentials?.("client");
+		}
+	}
+
 	const stored = await provider.clientInformation();
 	use.storedClientId = stored?.client_id;
 	const clientDocument = stored ? undefined : provider.clientMetadataDocument?.(metadata);
@@ -404,7 +481,7 @@ async function runFlow(
 			metadata,
 			clientMetadata: provider.clientMetadata,
 			scope,
-			fetch: options.fetch,
+			fetch: safeFetch,
 			signal: options.signal,
 		});
 		await provider.saveClientInformation(client);
@@ -414,9 +491,10 @@ async function runFlow(
 		clientInformation: client,
 		resource,
 		addClientAuthentication: provider.addClientAuthentication,
-		fetch: options.fetch,
+		fetch: safeFetch,
 		signal: options.signal,
 	};
+	const binding: OAuthTokenBinding = { issuer: currentIssuer, clientId: client.client_id };
 	if (options.authorizationCode) {
 		// RFC 9207: never send a code from another authorization server to this one. Without metadata there
 		// is no issuer to compare with, so any `iss` is rejected.
@@ -432,22 +510,38 @@ async function runFlow(
 		});
 		// A response without `scope` grants the requested scope (RFC 6749 §5.1). Recorded so a step-up can
 		// keep it. Callers pass the options of the authorization request, so `scope` is what was requested.
-		await provider.saveTokens(withScope(tokens, scope));
+		const saved = withScope(tokens, scope);
+		recordTokenBinding(provider, saved, binding);
+		await provider.saveTokens(saved, binding);
 		return "AUTHORIZED";
 	}
 	const existing = options.skipRefresh ? undefined : await provider.tokens();
 	if (existing?.refresh_token) {
-		try {
-			const tokens = await refreshAuthorization(discovered.authorizationServerUrl, {
-				...tokenOptions,
-				refreshToken: existing.refresh_token,
-			});
-			// A refresh without `scope` keeps the scope of the grant (RFC 6749 §6).
-			await provider.saveTokens(withScope(tokens, existing.scope));
-			return "AUTHORIZED";
-		} catch (error) {
-			if (options.signal?.aborted || error instanceof OAuthInsecureEndpointError) throw error;
-			if (error instanceof OAuthError && error.code !== "server_error") throw error;
+		const existingBinding = await resolveTokenBinding(provider, existing);
+		const issuerMatches =
+			existingBinding?.issuer === undefined ||
+			normalizeIssuer(existingBinding.issuer) === normalizeIssuer(currentIssuer);
+		const clientMatches =
+			options.allowReplacedClient === true ||
+			existingBinding?.clientId === undefined ||
+			existingBinding.clientId === client.client_id;
+		if (!issuerMatches || !clientMatches) {
+			await provider.invalidateCredentials?.("tokens");
+		} else {
+			try {
+				const tokens = await refreshAuthorization(discovered.authorizationServerUrl, {
+					...tokenOptions,
+					refreshToken: existing.refresh_token,
+				});
+				// A refresh without `scope` keeps the scope of the grant (RFC 6749 §6).
+				const saved = withScope(tokens, existing.scope);
+				recordTokenBinding(provider, saved, binding);
+				await provider.saveTokens(saved, binding);
+				return "AUTHORIZED";
+			} catch (error) {
+				if (options.signal?.aborted || error instanceof OAuthInsecureEndpointError) throw error;
+				if (error instanceof OAuthError && error.code !== "server_error") throw error;
+			}
 		}
 	}
 	if (options.refreshOnly) return "REDIRECT";
@@ -470,18 +564,26 @@ export async function authorizeMcp(provider: OAuthClientProvider, options: OAuth
 	try {
 		return await runFlow(provider, options, use);
 	} catch (error) {
+		if (isInvalidScopeError(error) && use.usedDiscoveredScope && !options.omitDiscoveredScope) {
+			if (!use.storedClientId) await provider.invalidateCredentials?.("client");
+			await provider.invalidateCredentials?.("verifier");
+			return runFlow(provider, { ...options, omitDiscoveredScope: true });
+		}
 		if (error instanceof OAuthError && ["invalid_client", "unauthorized_client"].includes(error.code)) {
 			// A refresh keeps a pending authorization's `state` and verifier: they are the user's sign-in. A client
 			// stored meanwhile (by a sign-in that completed) is not the one the server rejected, so it stays.
+			let allowReplacedClient = false;
 			if (options.refreshOnly) {
 				if ((await provider.clientInformation())?.client_id === use.storedClientId) {
 					for (const kind of ["client", "tokens", "discovery"] as const)
 						await provider.invalidateCredentials?.(kind);
+				} else {
+					allowReplacedClient = true;
 				}
 			} else {
 				await provider.invalidateCredentials?.("all");
 			}
-			return runFlow(provider, options);
+			return runFlow(provider, allowReplacedClient ? { ...options, allowReplacedClient: true } : options);
 		}
 		if (error instanceof OAuthError && error.code === "invalid_grant") {
 			await provider.invalidateCredentials?.("tokens");
@@ -516,6 +618,7 @@ export function adaptOAuthProvider(provider: OAuthClientProvider): AuthProvider 
 						scope: insufficientScope ? stepUpScope(granted?.scope, challenge.scope) : challenge.scope,
 						fetch: context.fetch,
 						skipRefresh: insufficientScope,
+						freshDiscovery: true,
 					}),
 				)
 				.then((result) => {

@@ -13,7 +13,7 @@ const script = join(dirname(fileURLToPath(import.meta.url)), "preview-packages.m
 const sha = "a".repeat(40);
 const newerSha = "b".repeat(40);
 const mainSha = "c".repeat(40);
-const REPO_API = "/repos/marcioazam/nycode/";
+const REPO_API = "/repos/example/nycode/";
 
 function temporaryDirectory(t) {
 	const directory = mkdtempSync(join(tmpdir(), "nycode-preview-packages-test-"));
@@ -94,7 +94,7 @@ function publish(server, dir, args = ["--event", "pull_request", "--ref", "pr-1"
 			ACTIONS_ID_TOKEN_REQUEST_URL: `${server.url}/token`,
 			ACTIONS_ID_TOKEN_REQUEST_TOKEN: "runner",
 			GITHUB_API_URL: server.url,
-			GITHUB_REPOSITORY: "marcioazam/nycode",
+			GITHUB_REPOSITORY: "example/nycode",
 			GH_TOKEN: "job-token",
 		},
 	});
@@ -260,4 +260,52 @@ test("publish still prints the release when a newer release owns latest", async 
 	const { stdout } = await publish(server, dir, RELEASE_RUN);
 	assert.match(stdout, /@scope\/a@v1\.2\.3/);
 	assert.doesNotMatch(stdout, /@latest/);
+});
+
+test("publish rejects malicious or invalid artifact manifests before any PUT or POST", async (t) => {
+	const cases = [
+		["divergent sha", { sha: newerSha, packages: [{ name: "@scope/a", file: "scope-a-1.0.0.tgz" }] }, /Artifact was packed for/],
+		["missing packages", { sha }, /Artifact has no packages/],
+		["empty packages", { sha, packages: [] }, /Artifact has no packages/],
+		["non-array packages", { sha, packages: "scope-a-1.0.0.tgz" }, /Artifact has no packages/],
+		["parent traversal file", { sha, packages: [{ name: "@scope/a", file: "../scope-a-1.0.0.tgz" }] }, /Invalid tarball name/],
+		["subdirectory file", { sha, packages: [{ name: "@scope/a", file: "sub/dir/x.tgz" }] }, /Invalid tarball name/],
+		["wrong extension file", { sha, packages: [{ name: "@scope/a", file: "x.tar" }] }, /Invalid tarball name/],
+		["non-string file (number)", { sha, packages: [{ name: "@scope/a", file: 123 }] }, /Invalid tarball name/],
+		["non-string file (null)", { sha, packages: [{ name: "@scope/a", file: null }] }, /Invalid tarball name/],
+		[
+			"valid entry followed by traversal entry",
+			{
+				sha,
+				packages: [
+					{ name: "@scope/a", file: "scope-a-1.0.0.tgz" },
+					{ name: "@scope/b", file: "../escape.tgz" },
+				],
+			},
+			/Invalid tarball name/,
+		],
+	];
+
+	for (const [label, manifest, pattern] of cases) {
+		const server = await startServer(t);
+		const root = temporaryDirectory(t);
+		const dir = join(root, "artifact");
+		writeArtifact(dir);
+		// Place decoy tarballs outside the artifact directory so traversal would succeed if unvalidated.
+		writeFileSync(join(root, "scope-a-1.0.0.tgz"), "outside secret");
+		writeFileSync(join(root, "escape.tgz"), "outside secret");
+		writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest));
+
+		await assert.rejects(publish(server, dir), pattern, label);
+		const mutations = server.requests.filter((request) => request.method === "PUT" || request.method === "POST");
+		assert.deepEqual([label, mutations], [label, []]);
+	}
+
+	// Selectivity: a valid artifact still uploads via PUT and updates the ref via POST.
+	const validServer = await startServer(t);
+	const validDir = join(temporaryDirectory(t), "artifact");
+	writeArtifact(validDir);
+	await publish(validServer, validDir);
+	assert.equal(validServer.requests.filter((request) => request.method === "PUT").length, 1);
+	assert.equal(validServer.requests.filter((request) => request.method === "POST").length, 1);
 });

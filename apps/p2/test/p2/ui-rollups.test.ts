@@ -98,7 +98,8 @@ describe("rollups made from code in the sidebar", { skip: !browserTests }, () =>
 				name: "Count",
 				window: "none",
 				refresh: { kind: "manual" },
-				code: `return { layout: "link", members: sessions.filter((s) => !s.archivedAt).map((s) => s.id) }`,
+				code: `if (sessions.some((s) => s.title === "Fail")) throw new Error("broken");
+return { layout: "link", members: sessions.filter((s) => !s.archivedAt).map((s) => s.id) }`,
 			},
 			BACKGROUND_CONTEXT,
 		);
@@ -121,17 +122,17 @@ describe("rollups made from code in the sidebar", { skip: !browserTests }, () =>
 		await browser.wait(
 			`document.querySelector('.sidebar-section[data-key="rollup:count"] .section-count')?.textContent==='${before + 1}'`,
 		);
-		// A failing script: its options say why, and the last good output stays.
-		await rollups.save(
-			{
-				key: "count",
-				name: "Count",
-				window: "none",
-				refresh: { kind: "manual" },
-				code: `throw new Error("broken")`,
-			},
-			BACKGROUND_CONTEXT,
+		// A failing refresh of the saved script: its options say why, and the last good output stays.
+		await sessions.create({ cwd: folder("fail"), title: "Fail" }, BACKGROUND_CONTEXT);
+		await browser.evaluate(
+			`[...document.querySelectorAll('[role=dialog] button')].find(e=>e.textContent.trim()==='Refresh now').click()`,
 		);
 		await browser.wait(`document.querySelector('[role=dialog] .rollup-error')?.textContent.includes('broken')`);
+		// The failed run keeps the last good output both in the sidebar section and in SidebarRollups state.
+		assert.equal(Number(await total()), before + 1);
+		const failedEntry = rollups.rollups.value.find((entry) => entry.definition.key === "count");
+		assert(failedEntry?.error?.includes("broken"), "rollup records the script failure");
+		assert(failedEntry?.output?.layout === "link", "rollup keeps its last good output");
+		assert.equal(failedEntry.output.members.length, before + 1);
 	});
 });

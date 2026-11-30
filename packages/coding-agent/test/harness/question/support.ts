@@ -74,6 +74,7 @@ export interface Detail {
 	question: string;
 	options: string[];
 	answer?: string | null;
+	selectedIndices?: number[];
 	skipped?: boolean;
 	delegated?: boolean;
 	note?: string;

@@ -31,12 +31,22 @@ export function appendBoard(dir: string, self: Self, kind: BoardKind, text: stri
 	return { ok: true, index: readJsonl<BoardEntry>(file, 0).items.length };
 }
 
-/** Entries after the first `since` ones; `next` is the cursor to pass back. */
+// One page of the board returned to the model; `next` resumes after the last entry that fit.
+const BOARD_PAGE_BYTES = 16 * 1024;
+
+/** Entries after the first `since` ones, up to about 16 KiB of JSON (at least one); `next` is the cursor to pass back. */
 export function readBoard(dir: string, since = 0): { entries: BoardEntry[]; next: number } {
 	const td = teamDir(dir);
 	const all = td ? readJsonl<BoardEntry>(path.join(td, "board.jsonl"), 0, 8 * 1024 * 1024).items : [];
 	const from = Math.max(0, Math.floor(Number.isFinite(since) ? since : 0));
-	return { entries: all.slice(from), next: all.length };
+	const entries: BoardEntry[] = [];
+	let bytes = 0;
+	for (const entry of all.slice(from)) {
+		bytes += Buffer.byteLength(JSON.stringify(entry));
+		if (entries.length > 0 && bytes > BOARD_PAGE_BYTES) break;
+		entries.push(entry);
+	}
+	return { entries, next: from + entries.length };
 }
 
 // ---- tasks -------------------------------------------------------------------------
@@ -192,49 +202,126 @@ const open = (t: TeamTask): boolean => t.claimedBy !== undefined && !t.done;
 const numberOf = (id: unknown): string | undefined =>
 	typeof id === "string" && /^t[1-9]\d*$/.test(id) ? id.slice(1) : undefined;
 
+const LOCK_SLEEP = new Int32Array(new SharedArrayBuffer(4));
+const LOCK_WAIT_MS = 2_000;
+const LOCK_STALE_MS = 5_000;
+
+function isPidAlive(pid: number): boolean {
+	if (!Number.isInteger(pid) || pid <= 0) return false;
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
+	}
+}
+
+interface ClaimLock {
+	acquired: boolean;
+	reentrant: boolean;
+	release: () => void;
+}
+
+function acquireClaimLock(td: string): ClaimLock {
+	const lockPath = path.join(td, "claim.lock");
+	const token = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+	const deadline = Date.now() + LOCK_WAIT_MS;
+	for (;;) {
+		if (exclusive(lockPath, { pid: process.pid, token, t: Date.now() })) {
+			return {
+				acquired: true,
+				reentrant: false,
+				release: () => {
+					if (readJson<{ token?: string }>(lockPath)?.token === token) {
+						fs.rmSync(lockPath, { force: true });
+					}
+				},
+			};
+		}
+		const holder = readJson<{ pid?: number; t?: number }>(lockPath);
+		if (holder?.pid === process.pid) {
+			return { acquired: false, reentrant: true, release: () => {} };
+		}
+		let stale = false;
+		if (typeof holder?.pid === "number" && !isPidAlive(holder.pid)) {
+			stale = true;
+		} else {
+			try {
+				if (Date.now() - fs.statSync(lockPath).mtimeMs > LOCK_STALE_MS) stale = true;
+			} catch {
+				// Lock disappeared concurrently; retry immediately.
+				continue;
+			}
+		}
+		if (stale) {
+			fs.rmSync(lockPath, { force: true });
+			continue;
+		}
+		if (Date.now() >= deadline) {
+			return { acquired: false, reentrant: false, release: () => {} };
+		}
+		Atomics.wait(LOCK_SLEEP, 0, 0, 5);
+	}
+}
+
 /** One winner per task (O_EXCL), one open claim per agent, and a claim is refused while another open claim reserves the same files. */
 export function claimTask(dir: string, self: Self, id: string): Result<{ task: TeamTask }> {
 	const td = teamDir(dir);
 	const n = numberOf(id);
 	if (!td || !n) return { ok: false, error: `team: bad task id ${String(id)}` };
-	const tasks = listTasks(dir);
-	const task = tasks.find((t) => t.id === id);
-	if (!task) return { ok: false, error: `team: no task ${id}` };
-	const mine = tasks.find((t) => open(t) && t.claimedBy === self.id);
-	if (mine) return { ok: false, error: `team: you already hold ${mine.id}; finish it with tasks done first` };
-	if (task.claimedBy)
-		return { ok: false, error: `team: ${id} is already claimed by ${task.claimedAgent} (${task.claimedBy})` };
-	// done-N.json is written once with O_EXCL, so "blocker done" never goes back to false.
-	const openBlockers = (task.blockedBy ?? []).filter((b) => !tasks.find((t) => t.id === b)?.done);
-	if (openBlockers.length > 0) return { ok: false, error: `team: ${id} is blocked by ${openBlockers.join(", ")}` };
-	const pre = fileConflict(tasks, task, () => true);
-	if (pre) return pre;
-	const claim = path.join(td, `claim-${n}.json`);
-	if (!exclusive(claim, { by: self.id, agent: self.agent, t: Date.now() }))
-		return { ok: false, error: `team: ${id} was just claimed by another agent` };
-	// Check-then-write race: a concurrent claim on overlapping files may have landed meanwhile. The lower task number
-	// keeps its claim and the other rolls back, so exactly one survives and nobody livelocks.
-	const post = fileConflict(listTasks(dir), task, (other) => Number(numberOf(other.id)) < Number(n));
-	if (post) {
-		fs.rmSync(claim, { force: true });
-		return post;
+	const lock = acquireClaimLock(td);
+	if (!lock.acquired && !lock.reentrant) return { ok: false, error: "team: claim lock busy; retry" };
+	try {
+		const tasks = listTasks(dir);
+		const task = tasks.find((t) => t.id === id);
+		if (!task) return { ok: false, error: `team: no task ${id}` };
+		const mine = tasks.find((t) => open(t) && t.claimedBy === self.id);
+		if (mine) return { ok: false, error: `team: you already hold ${mine.id}; finish it with tasks done first` };
+		if (task.claimedBy)
+			return { ok: false, error: `team: ${id} is already claimed by ${task.claimedAgent} (${task.claimedBy})` };
+		// done-N.json is written once with O_EXCL, so "blocker done" never goes back to false.
+		const openBlockers = (task.blockedBy ?? []).filter((b) => !tasks.find((t) => t.id === b)?.done);
+		if (openBlockers.length > 0) return { ok: false, error: `team: ${id} is blocked by ${openBlockers.join(", ")}` };
+		const pre = fileConflict(td, tasks, task);
+		if (pre) return pre;
+		const claim = path.join(td, `claim-${n}.json`);
+		if (!exclusive(claim, { by: self.id, agent: self.agent, t: Date.now() }))
+			return { ok: false, error: `team: ${id} was just claimed by another agent` };
+		// Re-read after writing and reject on ANY conflicting open claim regardless of task number,
+		// so an overlapping claim that finished before our write can never coexist with ours.
+		const postTasks = listTasks(dir);
+		const otherMine = postTasks.find((t) => open(t) && t.claimedBy === self.id && t.id !== task.id);
+		if (otherMine) {
+			fs.rmSync(claim, { force: true });
+			return { ok: false, error: `team: you already hold ${otherMine.id}; finish it with tasks done first` };
+		}
+		const post = fileConflict(td, postTasks, task);
+		if (post) {
+			fs.rmSync(claim, { force: true });
+			return post;
+		}
+		return { ok: true, task: { ...task, claimedBy: self.id, claimedAgent: self.agent } };
+	} finally {
+		lock.release();
 	}
-	return { ok: true, task: { ...task, claimedBy: self.id, claimedAgent: self.agent } };
 }
 
-function fileConflict(
-	tasks: TeamTask[],
-	task: TeamTask,
-	wins: (other: TeamTask) => boolean,
-): { ok: false; error: string } | undefined {
+function fileConflict(td: string, tasks: TeamTask[], task: TeamTask): { ok: false; error: string } | undefined {
 	for (const other of tasks) {
-		if (!open(other) || other.id === task.id || !wins(other)) continue;
+		if (other.id === task.id || other.done) continue;
+		const otherNum = numberOf(other.id);
+		const hasOpenClaim =
+			other.claimedBy !== undefined ||
+			(otherNum !== undefined && fs.existsSync(path.join(td, `claim-${otherNum}.json`)));
+		if (!hasOpenClaim) continue;
 		const hit = task.files.find((f) => other.files.some((g) => overlaps(f, g)));
-		if (hit)
+		if (hit) {
+			const holder = other.claimedBy ? ` (${other.claimedAgent}, ${other.claimedBy})` : "";
 			return {
 				ok: false,
-				error: `team: file conflict on ${hit}: reserved by ${other.id} (${other.claimedAgent}, ${other.claimedBy})`,
+				error: `team: file conflict on ${hit}: reserved by ${other.id}${holder}`,
 			};
+		}
 	}
 	return undefined;
 }

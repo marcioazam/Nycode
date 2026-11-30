@@ -6,7 +6,7 @@
 // option: refs, URLs and names starting with `-` are refused, and positional arguments follow `--`.
 
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readdir, rename, rm, rmdir, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { Context } from "../../context/index.ts";
 import { isPluginName } from "../../host/staging.ts";
@@ -68,6 +68,7 @@ export async function installPlugin(
 	try {
 		// Hidden: discovery skips it while it is staged; in the root: the rename stays on one file system.
 		staging = await mkdtemp(join(root, STAGING));
+		await writeFile(join(staging, STAGING_PID), String(process.pid));
 		const staged = join(staging, "package");
 		if (source.kind === "git") await clone(source.git, source.ref, staged, context);
 		else await unpack(source.npm, source.version, staged, context, options);
@@ -91,16 +92,35 @@ export async function installPlugin(
 /** The prefix of an install's staging directory in a root (hidden: discovery skips it). */
 const STAGING = ".chord-install-";
 
+/** Marker file recording the live installer's PID inside its staging directory. */
+const STAGING_PID = ".pid";
+
 /** How old a staging directory must be to count as left over by a crashed install. */
 const STALE_MS = 60 * 60 * 1000;
 
-/** Removes staging directories in `root` an install crashed out of (older than an hour). */
+/** Removes staging directories in `root` an install crashed out of (older than an hour and without a live owner). */
 async function removeStaleStaging(root: string): Promise<void> {
 	const names = await readdir(root).catch(() => [] as string[]);
 	for (const name of names.filter((each) => each.startsWith(STAGING))) {
 		const path = join(root, name);
 		const info = await stat(path).catch(() => undefined);
-		if (info !== undefined && Date.now() - info.mtimeMs > STALE_MS) await rm(path, { recursive: true, force: true });
+		if (info !== undefined && Date.now() - info.mtimeMs > STALE_MS && !(await isStagingLive(path))) {
+			await rm(path, { recursive: true, force: true });
+		}
+	}
+}
+
+/** Whether a staging directory's recorded installer PID is still alive. */
+async function isStagingLive(dir: string): Promise<boolean> {
+	const raw = await readFile(join(dir, STAGING_PID), "utf8").catch(() => undefined);
+	if (raw === undefined) return false;
+	const pid = Number(raw.trim());
+	if (!Number.isInteger(pid) || pid <= 0) return false;
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "EPERM";
 	}
 }
 

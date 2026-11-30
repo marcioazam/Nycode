@@ -359,8 +359,8 @@ export class RunSection {
 			this.filter = "";
 			this.filtering = false;
 		} else if (matchesKey(data, "enter")) this.filtering = false;
-		else if (matchesKey(data, "backspace")) this.filter = this.filter.slice(0, -1);
-		else if (data.length === 1 && data >= " " && data !== "\x7f") this.filter += data;
+		else if (matchesKey(data, "backspace")) this.filter = [...this.filter].slice(0, -1).join("");
+		else if (data.length > 0 && !/[\x00-\x1f\x7f-\x9f]/.test(data)) this.filter += data;
 		this.fixSelection();
 		return true;
 	}

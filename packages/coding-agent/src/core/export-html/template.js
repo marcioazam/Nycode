@@ -83,10 +83,39 @@
           });
         }
 
+        // Break any cyclic parentId chains before attaching children
+        const brokenParentIds = new Set();
+        const visitState = new Map();
+        for (const id of nodeMap.keys()) {
+          if (visitState.has(id)) continue;
+          const chain = [];
+          let currId = id;
+          while (currId !== null && currId !== undefined && nodeMap.has(currId)) {
+            const state = visitState.get(currId);
+            if (state === 2) break;
+            if (state === 1) {
+              const cycleBreaker = chain[chain.length - 1];
+              if (cycleBreaker !== undefined) brokenParentIds.add(cycleBreaker);
+              break;
+            }
+            visitState.set(currId, 1);
+            chain.push(currId);
+            const nextParentId = nodeMap.get(currId).entry.parentId;
+            if (nextParentId === currId) {
+              brokenParentIds.add(currId);
+              break;
+            }
+            currId = nextParentId;
+          }
+          for (const visitedId of chain) {
+            visitState.set(visitedId, 2);
+          }
+        }
+
         // Build parent-child relationships
-        for (const entry of entries) {
-          const node = nodeMap.get(entry.id);
-          if (entry.parentId === null || entry.parentId === undefined || entry.parentId === entry.id) {
+        for (const node of nodeMap.values()) {
+          const entry = node.entry;
+          if (entry.parentId === null || entry.parentId === undefined || entry.parentId === entry.id || brokenParentIds.has(entry.id)) {
             roots.push(node);
           } else {
             const parent = nodeMap.get(entry.parentId);
@@ -114,7 +143,7 @@
       function buildActivePathIds(targetId) {
         const ids = new Set();
         let current = byId.get(targetId);
-        while (current) {
+        while (current && !ids.has(current.id)) {
           ids.add(current.id);
           // Stop if no parent or self-referencing (root)
           if (!current.parentId || current.parentId === current.id) {
@@ -130,8 +159,10 @@
        */
       function getPath(targetId) {
         const path = [];
+        const visited = new Set();
         let current = byId.get(targetId);
-        while (current) {
+        while (current && !visited.has(current.id)) {
+          visited.add(current.id);
           path.push(current);
           // Stop if no parent or self-referencing (root)
           if (!current.parentId || current.parentId === current.id) {
@@ -157,6 +188,7 @@
           const stack = [...buildTree()];
           while (stack.length > 0) {
             const node = stack.pop();
+            if (treeNodeMap.has(node.entry.id)) continue;
             treeNodeMap.set(node.entry.id, node);
             for (const child of node.children) stack.push(child);
           }
@@ -166,9 +198,13 @@
         if (!node) return nodeId;
 
         // Follow the newest (last) child at each level
+        const visited = new Set([node.entry.id]);
         let current = node;
         while (current.children.length > 0) {
-          current = current.children[current.children.length - 1];
+          const next = current.children[current.children.length - 1];
+          if (visited.has(next.entry.id)) break;
+          visited.add(next.entry.id);
+          current = next;
         }
         return current.entry.id;
       }
@@ -186,9 +222,12 @@
         // Iterative post-order: long sessions form chains deeper than the JS call stack.
         const containsActive = new Map();
         const postOrder = [];
+        const seenPending = new Set();
         const pending = [...roots];
         while (pending.length > 0) {
           const node = pending.pop();
+          if (seenPending.has(node)) continue;
+          seenPending.add(node);
           postOrder.push(node);
           for (const child of node.children) pending.push(child);
         }
@@ -202,6 +241,7 @@
 
         // Stack: [node, indent, justBranched, showConnector, isLast, gutters, isVirtualRootChild]
         const stack = [];
+        const seenFlatten = new Set();
 
         // Add roots (prioritize branch containing active leaf)
         const orderedRoots = [...roots].sort((a, b) =>
@@ -214,6 +254,8 @@
 
         while (stack.length > 0) {
           const [node, indent, justBranched, showConnector, isLast, gutters, isVirtualRootChild] = stack.pop();
+          if (seenFlatten.has(node)) continue;
+          seenFlatten.add(node);
 
           result.push({ node, indent, showConnector, isLast, gutters, isVirtualRootChild, multipleRoots });
 
@@ -361,8 +403,10 @@
        * patch the prompt, so they render as updates instead of a full prompt.
        */
       function isLeadingSystemEntry(entry) {
+        const visited = new Set([entry.id]);
         let current = entry.parentId && entry.parentId !== entry.id ? byId.get(entry.parentId) : undefined;
-        while (current) {
+        while (current && !visited.has(current.id)) {
+          visited.add(current.id);
           if (carriesSystemState(current)) return false;
           if (!current.parentId || current.parentId === current.id) break;
           current = byId.get(current.parentId);
@@ -518,20 +562,25 @@
 
         const visibleIds = new Set(filteredNodes.map(n => n.node.entry.id));
 
-        // Build entry map for parent lookup (using full tree)
-        const entryMap = new Map();
+        // Build parent lookup from the already-acyclic flattened tree
+        const treeParentById = new Map();
         for (const flatNode of allFlatNodes) {
-          entryMap.set(flatNode.node.entry.id, flatNode);
+          const parentId = flatNode.node.entry.id;
+          for (const child of flatNode.node.children) {
+            treeParentById.set(child.entry.id, parentId);
+          }
         }
 
         // Find nearest visible ancestor for a node
         function findVisibleAncestor(nodeId) {
-          let currentId = entryMap.get(nodeId)?.node.entry.parentId;
-          while (currentId != null) {
+          const visited = new Set([nodeId]);
+          let currentId = treeParentById.get(nodeId) ?? null;
+          while (currentId != null && !visited.has(currentId)) {
+            visited.add(currentId);
             if (visibleIds.has(currentId)) {
               return currentId;
             }
-            currentId = entryMap.get(currentId)?.node.entry.parentId;
+            currentId = treeParentById.get(currentId) ?? null;
           }
           return null;
         }
@@ -565,6 +614,7 @@
         // DFS traversal of visible tree, applying same indentation rules as flattenTree()
         // Stack items: [nodeId, indent, justBranched, showConnector, isLast, gutters, isVirtualRootChild]
         const stack = [];
+        const visitedVisible = new Set();
 
         // Add visible roots in reverse order (to process in forward order via stack)
         for (let i = visibleRootIds.length - 1; i >= 0; i--) {
@@ -582,6 +632,8 @@
 
         while (stack.length > 0) {
           const [nodeId, indent, justBranched, showConnector, isLast, gutters, isVirtualRootChild] = stack.pop();
+          if (visitedVisible.has(nodeId)) continue;
+          visitedVisible.add(nodeId);
 
           const flatNode = filteredNodeMap.get(nodeId);
           if (!flatNode) continue;

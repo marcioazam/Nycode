@@ -2,6 +2,7 @@ import assert from "node:assert";
 import { describe, it } from "node:test";
 import type { Component, TUI } from "../src/tui.ts";
 import { TuiMainScreen } from "../src/tui-main-screen.ts";
+import { visibleWidth } from "../src/utils.ts";
 import { VirtualTerminal } from "./virtual-terminal.ts";
 
 class StaticOverlay implements Component {
@@ -62,13 +63,14 @@ describe("TUI overlay options", () => {
 			tui.start();
 			await renderAndFlush(tui, terminal);
 
-			// Should not crash, and no line should exceed terminal width
 			const viewport = terminal.getViewport();
 			for (const line of viewport) {
-				// visibleWidth not available here, but line length is a rough check
-				// The important thing is it didn't crash
-				assert.ok(line !== undefined);
+				assert.ok(visibleWidth(line) <= 80, `Viewport line exceeded terminal width: ${visibleWidth(line)}`);
 			}
+			const overlayLines = viewport.filter((line) => line.includes("X"));
+			assert.strictEqual(overlayLines.length, 1, "Overlay should occupy only one row without wrapping");
+			assert.strictEqual(overlayLines[0]!.trim(), "X".repeat(20), "Overlay content should be truncated to width 20");
+			assert.strictEqual(visibleWidth(overlayLines[0]!.trim()), 20);
 			tui.stop();
 		});
 

@@ -19,6 +19,7 @@
 import type { Component } from "@nycode/tui";
 import type { ExtensionAPI, MessageRenderOptions, SessionBoundaryDraft } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { estadoBg } from "../ui-visual/icons.ts";
 
 type Entry = Record<string, any>;
@@ -77,7 +78,7 @@ function gapsOf(before: string): string {
 	let start = lines.length;
 	while (start > 0 && /^\s*[-*]\s/.test(lines[start - 1])) start--;
 	const text = start < lines.length ? lines.slice(start).join(" ") : before;
-	return text.replace(/\s+/g, " ").trim().slice(0, GAPS_LIMIT);
+	return sanitizarTextoPlano(text).replace(/\s+/g, " ").trim().slice(0, GAPS_LIMIT);
 }
 
 export function decidePlanGate(entries: Entry[], enabled = true): GateDecision {
@@ -248,7 +249,7 @@ export function gateComponent(
 				: (l: string) => side + l;
 			const frame = (rows: string[]) => (theme?.bg ? [faixa("", 0), ...rows, faixa("", 0)] : rows);
 			if (!!options?.expanded !== virado) {
-				const body = wrap(String(message?.content ?? ""), Math.max(1, iw - 2)).map((l) =>
+				const body = wrap(sanitizarTextoPlano(String(message?.content ?? "")), Math.max(1, iw - 2)).map((l) =>
 					faixa(theme.fg("dim", `  ${l}`), l.length + 2),
 				);
 				return frame([faixa(theme.fg("warning", head.slice(0, iw)), Math.min(head.length, iw)), ...body]);

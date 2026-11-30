@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { type NycodeMessagesOptions, stream, streamSimple } from "../src/api/nycode-messages.ts";
+import { complete as compatComplete, getApiProvider } from "../src/compat.ts";
 import type { Api, AssistantMessageEvent, Context, Model, StopReason } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 
@@ -16,6 +17,7 @@ type ResponderOptions = {
 	headers?: Record<string, string>;
 	events?: unknown[];
 	rawBody?: string;
+	rawChunks?: string[];
 };
 
 let server: Server | undefined;
@@ -50,6 +52,16 @@ async function startServer(options: ResponderOptions): Promise<{ baseUrl: string
 			response.setHeader("content-type", "text/event-stream");
 			for (const [name, value] of Object.entries(options.headers ?? {})) {
 				response.setHeader(name, value);
+			}
+			if (options.rawChunks) {
+				void (async () => {
+					for (const chunk of options.rawChunks!) {
+						response.write(chunk);
+						await new Promise<void>((resolve) => setImmediate(resolve));
+					}
+					response.end();
+				})();
+				return;
 			}
 			for (const event of options.events ?? []) {
 				response.write(`data: ${JSON.stringify(event)}\n\n`);
@@ -310,16 +322,86 @@ describe("nycode-messages", () => {
 		expect(message.stopReason).toBe("error");
 		expect(message.errorMessage).toContain("stream ended without a terminal event");
 	});
+
+	it("parses multi-line SSE data fields and ignores comments and other fields", async () => {
+		const { baseUrl } = await startServer({
+			rawChunks: [
+				': keepalive\nevent: message\nid: 1\ndata: {"type":"start"}\n\n',
+				'data: {"type":"text_start",\ndata: "contentIndex":0}\n\n',
+				'data: {\ndata:   "type": "text_delta",\ndata:   "contentIndex": 0,\ndata:   "delta": "Hello"\ndata: }\n\n',
+				'data:{"type":"text_end","contentIndex":0,"content":"Hello"}\n\n',
+				`data: ${JSON.stringify({ type: "done", reason: "stop", usage })}\n\n`,
+			],
+		});
+		const model = createModel(baseUrl);
+
+		const message = await stream(model, normalizeContext(context), { apiKey: "test-key" }).result();
+
+		expect(message.stopReason).toBe("stop");
+		expect(message.usage).toEqual(usage);
+		expect(message.content).toEqual([{ type: "text", text: "Hello", textSignature: undefined }]);
+	});
+
+	it("parses CR-only line endings and CRLF split across chunk boundaries", async () => {
+		const events = [
+			{ type: "start" },
+			{ type: "text_start", contentIndex: 0 },
+			{ type: "text_delta", contentIndex: 0, delta: "Hello" },
+			{ type: "text_end", contentIndex: 0, content: "Hello" },
+			{ type: "done", reason: "stop", usage },
+		];
+
+		const crOnlyPayload = events.map((event) => `data: ${JSON.stringify(event)}\r\r`).join("");
+		const { baseUrl: crBaseUrl } = await startServer({ rawChunks: [crOnlyPayload] });
+		const crMessage = await stream(createModel(crBaseUrl), normalizeContext(context), {
+			apiKey: "test-key",
+		}).result();
+		server?.close();
+
+		expect(crMessage.stopReason).toBe("stop");
+		expect(crMessage.usage).toEqual(usage);
+		expect(crMessage.content).toEqual([{ type: "text", text: "Hello", textSignature: undefined }]);
+
+		const splitCrlfChunks = [
+			'data: {"type":"start"}\r',
+			"\n\r",
+			'\ndata: {"type":"text_start",\r',
+			'\ndata: "contentIndex":0}\r\n\r\n',
+			'data: {"type":"text_delta","contentIndex":0,"delta":"Hello"}\r\n\r\n',
+			'data: {"type":"text_end","contentIndex":0,"content":"Hello"}\r\n\r\n',
+			`data: ${JSON.stringify({ type: "done", reason: "stop", usage })}\r\n\r\n`,
+		];
+		const { baseUrl: crlfBaseUrl } = await startServer({ rawChunks: splitCrlfChunks });
+		const crlfMessage = await stream(createModel(crlfBaseUrl), normalizeContext(context), {
+			apiKey: "test-key",
+		}).result();
+
+		expect(crlfMessage.stopReason).toBe("stop");
+		expect(crlfMessage.usage).toEqual(usage);
+		expect(crlfMessage.content).toEqual([{ type: "text", text: "Hello", textSignature: undefined }]);
+	});
 });
 
 describe("nycode-messages api registration", () => {
-	it("is registered as a builtin api provider", async () => {
-		const { getApiProvider } = await import("../src/compat.ts");
+	it("is registered as a builtin api provider", () => {
 		expect(getApiProvider("nycode-messages")).toBeDefined();
 	});
 
-	it("is a known api usable on models", () => {
-		const api: Api = "nycode-messages";
-		expect(api).toBe("nycode-messages");
+	it("dispatches models with api nycode-messages through the compat registry", async () => {
+		const { baseUrl } = await startServer({
+			events: [
+				{ type: "start" },
+				{ type: "text_start", contentIndex: 0 },
+				{ type: "text_delta", contentIndex: 0, delta: "via registry" },
+				{ type: "text_end", contentIndex: 0, content: "via registry" },
+				{ type: "done", reason: "stop", usage },
+			],
+		});
+		const model = createModel(baseUrl);
+
+		const message = await compatComplete(model, context, { apiKey: "test-key" });
+
+		expect(message.stopReason).toBe("stop");
+		expect(message.content).toEqual([{ type: "text", text: "via registry", textSignature: undefined }]);
 	});
 });

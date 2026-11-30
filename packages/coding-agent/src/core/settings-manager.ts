@@ -2,10 +2,11 @@ import type { ThinkingLevel } from "@nycode/agent-core";
 import type { Model } from "@nycode/ai";
 import type { ScrollViewScrollbar, TerminalCapabilities, WheelScrollLines } from "@nycode/tui";
 import { randomUUID } from "crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import lockfile from "proper-lockfile";
 import { CONFIG_DIR_NAME, getAgentDir } from "../config.ts";
+import { backupCorruptFileOnceSync, writeFileAtomicSync } from "../utils/atomic-write.ts";
 import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { reserveWithSessionLimit } from "./compaction/session-limit.ts";
@@ -235,22 +236,28 @@ export class FileSettingsStorage implements SettingsStorage {
 
 		let release: (() => void) | undefined;
 		try {
-			// Only create directory and lock if file exists or we need to write
-			const fileExists = existsSync(path);
-			if (fileExists) {
+			if (existsSync(dir)) {
 				release = this.acquireLockSyncWithRetry(path);
+				const current = existsSync(path) ? readFileSync(path, "utf-8") : undefined;
+				const next = fn(current);
+				if (next !== undefined) {
+					writeFileAtomicSync(path, next);
+				}
+				return;
 			}
-			const current = fileExists ? readFileSync(path, "utf-8") : undefined;
-			const next = fn(current);
+
+			// Directory does not exist yet: avoid creating it for read-only calls.
+			let next = fn(undefined);
+			if (next === undefined) {
+				return;
+			}
+			mkdirSync(dir, { recursive: true });
+			release = this.acquireLockSyncWithRetry(path);
+			if (existsSync(path)) {
+				next = fn(readFileSync(path, "utf-8"));
+			}
 			if (next !== undefined) {
-				// Only create directory when we actually need to write
-				if (!existsSync(dir)) {
-					mkdirSync(dir, { recursive: true });
-				}
-				if (!release) {
-					release = this.acquireLockSyncWithRetry(path);
-				}
-				writeFileSync(path, next, "utf-8");
+				writeFileAtomicSync(path, next);
 			}
 		} finally {
 			if (release) {
@@ -345,9 +352,11 @@ export class SettingsManager {
 		const projectLoad = SettingsManager.tryLoadFromStorage(storage, "project", projectTrusted);
 		const initialErrors: SettingsError[] = [];
 		if (globalLoad.error) {
+			if (settingsPaths.global) backupCorruptFileOnceSync(settingsPaths.global);
 			initialErrors.push(toSettingsError("global", globalLoad.error, settingsPaths.global));
 		}
 		if (projectLoad.error) {
+			if (settingsPaths.project) backupCorruptFileOnceSync(settingsPaths.project);
 			initialErrors.push(toSettingsError("project", projectLoad.error, settingsPaths.project));
 		}
 

@@ -43,7 +43,7 @@ use windows_sys::core::BOOL;
 
 #[link(name = "ntdll")]
 unsafe extern "system" {
-    fn NtResumeProcess(ProcessHandle: HANDLE) -> i32;
+    fn NtResumeProcess(process_handle: HANDLE) -> i32;
 }
 
 /// libuv's `uv_translate_sys_error` for the errors file and process operations produce.
@@ -698,7 +698,7 @@ pub fn configure(
     for (key, value) in child_environment(env, inherit_env) {
         command.env(key, value);
     }
-    // Start suspended so Job Object assignment completes before any child process can be spawned.
+    // Start suspended so `after_spawn` and `group` assign Job Objects before the child can spawn descendants.
     command.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
 }
 
@@ -728,27 +728,25 @@ fn job() -> Option<isize> {
     })
 }
 
-fn resume_process(child: &Child) -> io::Result<()> {
-    // SAFETY: `child.as_raw_handle()` is a valid process handle owned by `child`.
-    let status = unsafe { NtResumeProcess(child.as_raw_handle() as _) };
-    if status < 0 {
-        return Err(io::Error::other(format!(
-            "NtResumeProcess failed with NTSTATUS {status:#x}"
-        )));
-    }
-    Ok(())
-}
-
-pub fn after_spawn(child: &Child, defer_resume: bool) {
+pub fn after_spawn(child: &Child) {
     if let Some(job) = job() {
         // SAFETY: both handles are valid for the duration of the call.
         unsafe {
             AssignProcessToJobObject(job as _, child.as_raw_handle() as _);
         }
     }
-    if !defer_resume {
-        let _ = resume_process(child);
+}
+
+/// Resume the initial thread after Job Object assignment completes.
+pub fn resume(child: &Child) -> io::Result<()> {
+    // SAFETY: `child` owns a valid process handle created with `CREATE_SUSPENDED`.
+    let status = unsafe { NtResumeProcess(child.as_raw_handle() as _) };
+    if status < 0 {
+        return Err(io::Error::other(format!(
+            "NtResumeProcess failed: {status:#x}"
+        )));
     }
+    Ok(())
 }
 
 /// Nothing to do: the daemon cannot catch `TerminateProcess`. When it ends, the job object kills each command's own
@@ -773,11 +771,12 @@ pub struct Group {
     job: OwnedHandle,
 }
 
-/// Put a suspended program into a dedicated Job Object and resume it only after assignment succeeds,
-/// closing the child-escape race window before the first instruction executes.
+/// Put a program just started into a job object of its own. The program already runs: a child it starts before this
+/// assignment stays outside the job, as one started before `after_spawn` stays outside the daemon's job. Starting it
+/// suspended would close that gap.
 pub fn group(child: &Child) -> io::Result<Group> {
     // SAFETY: plain Win32 calls with a zeroed, correctly sized information struct; the job handle is owned from here.
-    let group = unsafe {
+    unsafe {
         let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
         if job.is_null() {
             return Err(io::Error::last_os_error());
@@ -798,10 +797,8 @@ pub fn group(child: &Child) -> io::Result<Group> {
         {
             return Err(io::Error::last_os_error());
         }
-        Group { job }
-    };
-    resume_process(child)?;
-    Ok(group)
+        Ok(Group { job })
+    }
 }
 
 impl Group {

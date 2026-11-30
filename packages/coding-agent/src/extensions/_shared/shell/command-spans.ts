@@ -236,7 +236,9 @@ export async function expandDynamicContent(
 	cwd: string,
 	exec: CommandExec,
 	shell: SpanShell = "bash",
+	transformSegment?: (segment: string, kind: "literal" | "span") => string,
 ): Promise<string> {
+	const apply = transformSegment ?? ((segment: string) => segment);
 	const blocks = fenceBlocks(body);
 	const protectedRanges = blocks
 		.filter((block) => !block.exec)
@@ -248,8 +250,16 @@ export async function expandDynamicContent(
 
 	const spans: DynamicSpan[] = [];
 	for (const block of blocks) {
-		if (block.exec)
-			spans.push({ start: block.start, end: block.end, run: () => runSpan(exec, block.content, "```!", shell) });
+		if (block.exec) {
+			spans.push({
+				start: block.start,
+				end: block.end,
+				run: () => {
+					const script = apply(block.content, "span");
+					return runSpan(exec, script, "```!", shell);
+				},
+			});
+		}
 	}
 	// `!` counts only at the start of a line or after whitespace; `KEY=!`cmd`` is literal.
 	const bashPattern = /(^|\s)!`([^`]+)`/g;
@@ -259,7 +269,11 @@ export async function expandDynamicContent(
 		spans.push({
 			start: m.index,
 			end: m.index + span.length,
-			run: async () => lead + (await runSpan(exec, command, `!\`${command}\``, shell)),
+			run: async () => {
+				const expandedLead = apply(lead, "literal");
+				const expandedCommand = apply(command, "span");
+				return expandedLead + (await runSpan(exec, expandedCommand, `!\`${expandedCommand}\``, shell));
+			},
 		});
 	}
 	const atPattern = /(^|\s)@(\S+)/g;
@@ -270,10 +284,11 @@ export async function expandDynamicContent(
 			start: m.index,
 			end: m.index + whole.length,
 			run: async () => /* NOSONAR typescript:S7503 - a span run returns a Promise */ {
-				const content = readReference(cwd, reference);
-				return content === undefined
-					? whole
-					: `${lead}\n<file path="${reference}">\n${content.trimEnd()}\n</file>\n`;
+				const expandedReference = apply(reference, "span");
+				const content = readReference(cwd, expandedReference);
+				if (content === undefined) return apply(whole, "literal");
+				const expandedLead = apply(lead, "literal");
+				return `${expandedLead}\n<file path="${expandedReference}">\n${content.trimEnd()}\n</file>\n`;
 			},
 		});
 	}
@@ -283,8 +298,8 @@ export async function expandDynamicContent(
 	let cursor = 0;
 	for (const span of spans) {
 		if (span.start < cursor) continue; // a rare @/inline overlap: keep the first, skip the nested
-		out += body.slice(cursor, span.start) + (await span.run()); // NOSONAR typescript:S9382 - spans run in document order, as their commands may depend on each other
+		out += apply(body.slice(cursor, span.start), "literal") + (await span.run()); // NOSONAR typescript:S9382 - spans run in document order, as their commands may depend on each other
 		cursor = span.end;
 	}
-	return out + body.slice(cursor);
+	return out + apply(body.slice(cursor), "literal");
 }

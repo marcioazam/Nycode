@@ -1,4 +1,5 @@
 import type { Tool } from "../types.ts";
+import { getProviderEnvValue } from "../utils/provider-env.ts";
 
 interface JsonSchemaObject {
 	[key: string]: unknown;
@@ -11,6 +12,77 @@ class UnsupportedStrictJsonSchemaError extends Error {}
 
 /** Returns true when a provider's strict mode rejects this schema keyword with this value. */
 export type UnsupportedStrictSchemaKeywordCheck = (key: string, value: unknown) => boolean;
+
+export interface StrictJsonSchemaOptions {
+	isUnsupportedKeyword?: UnsupportedStrictSchemaKeywordCheck;
+	/**
+	 * When enabled (or when `NYCODE_STRICT_SCHEMA_FOLD=1`), fold non-structural constraint keywords
+	 * (`minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, `default`, unsupported `format`, etc.)
+	 * deterministically into `description` and remove them from the strict schema clone so constrained
+	 * sampling stays active (`strict: true`) instead of falling back to non-strict mode.
+	 */
+	foldUnsupportedKeywords?: boolean;
+}
+
+type StrictKeywordFormatter = (value: unknown) => string;
+
+const FOLDED_KEYWORD_ENTRIES: ReadonlyArray<readonly [string, StrictKeywordFormatter]> = [
+	["minimum", (v) => `minimum ${String(v)}`],
+	["maximum", (v) => `maximum ${String(v)}`],
+	["exclusiveMinimum", (v) => `exclusiveMinimum ${String(v)}`],
+	["exclusiveMaximum", (v) => `exclusiveMaximum ${String(v)}`],
+	["multipleOf", (v) => `multipleOf ${String(v)}`],
+	["minLength", (v) => `minLength ${String(v)}`],
+	["maxLength", (v) => `maxLength ${String(v)}`],
+	["pattern", (v) => `must match /${String(v)}/`],
+	["minItems", (v) => `minItems ${String(v)}`],
+	["maxItems", (v) => `maxItems ${String(v)}`],
+	["uniqueItems", (v) => `uniqueItems ${String(v)}`],
+	["format", (v) => `format ${String(v)}`],
+	["default", (v) => `default ${JSON.stringify(v)}`],
+];
+
+function normalizeStrictOptions(
+	optionsOrCheck?: UnsupportedStrictSchemaKeywordCheck | StrictJsonSchemaOptions,
+): Required<Pick<StrictJsonSchemaOptions, "foldUnsupportedKeywords">> &
+	Pick<StrictJsonSchemaOptions, "isUnsupportedKeyword"> {
+	if (typeof optionsOrCheck === "function") {
+		return {
+			isUnsupportedKeyword: optionsOrCheck,
+			foldUnsupportedKeywords: getProviderEnvValue("NYCODE_STRICT_SCHEMA_FOLD") === "1",
+		};
+	}
+	return {
+		isUnsupportedKeyword: optionsOrCheck?.isUnsupportedKeyword,
+		foldUnsupportedKeywords:
+			optionsOrCheck?.foldUnsupportedKeywords ?? getProviderEnvValue("NYCODE_STRICT_SCHEMA_FOLD") === "1",
+	};
+}
+
+function foldNodeConstraintKeywords(
+	schema: JsonSchemaObject,
+	isUnsupportedKeyword?: UnsupportedStrictSchemaKeywordCheck,
+): void {
+	const notes: string[] = [];
+	for (const [key, formatValue] of FOLDED_KEYWORD_ENTRIES) {
+		const value = schema[key];
+		if (value === undefined) continue;
+		// Always fold `default` (strict schemas require all properties without defaults) and any keyword
+		// rejected by `isUnsupportedKeyword` (or all FOLDED_KEYWORD_ENTRIES when no provider check is passed
+		// for `default`/numeric/string bounds that strict grammars reject).
+		const shouldFold =
+			key === "default" || (isUnsupportedKeyword ? isUnsupportedKeyword(key, value) : key !== "format");
+		if (!shouldFold) continue;
+		notes.push(formatValue(value));
+		delete schema[key];
+	}
+	if (notes.length === 0) return;
+	const suffix = `(${notes.join(", ")})`;
+	schema.description =
+		typeof schema.description === "string" && schema.description.trim().length > 0
+			? `${schema.description} ${suffix}`
+			: suffix;
+}
 
 const UNSUPPORTED_STRICT_SCHEMA_KEYS = [
 	"$ref",
@@ -53,7 +125,11 @@ function schemaAllowsNull(schema: unknown): boolean {
 	return Array.isArray(schema.anyOf) && schema.anyOf.some((variant) => schemaAllowsNull(variant));
 }
 
-function makeJsonSchemaNodeStrict(schema: unknown, isUnsupportedKeyword?: UnsupportedStrictSchemaKeywordCheck): void {
+function makeJsonSchemaNodeStrict(
+	schema: unknown,
+	isUnsupportedKeyword?: UnsupportedStrictSchemaKeywordCheck,
+	foldUnsupportedKeywords = false,
+): void {
 	if (!isJsonSchemaObject(schema)) {
 		throw new UnsupportedStrictJsonSchemaError("boolean schemas are unsupported");
 	}
@@ -61,6 +137,9 @@ function makeJsonSchemaNodeStrict(schema: unknown, isUnsupportedKeyword?: Unsupp
 		if (schema[key] !== undefined) {
 			throw new UnsupportedStrictJsonSchemaError(`${key} schemas are unsupported`);
 		}
+	}
+	if (foldUnsupportedKeywords) {
+		foldNodeConstraintKeywords(schema, isUnsupportedKeyword);
 	}
 	if (isUnsupportedKeyword) {
 		for (const [key, value] of Object.entries(schema)) {
@@ -83,7 +162,7 @@ function makeJsonSchemaNodeStrict(schema: unknown, isUnsupportedKeyword?: Unsupp
 			if (isStructuredSchema(variant)) {
 				throw new UnsupportedStrictJsonSchemaError("object and array unions are unsupported");
 			}
-			makeJsonSchemaNodeStrict(variant, isUnsupportedKeyword);
+			makeJsonSchemaNodeStrict(variant, isUnsupportedKeyword, foldUnsupportedKeywords);
 		}
 	}
 
@@ -91,7 +170,7 @@ function makeJsonSchemaNodeStrict(schema: unknown, isUnsupportedKeyword?: Unsupp
 		if (Array.isArray(schema.items)) {
 			throw new UnsupportedStrictJsonSchemaError("tuple schemas are unsupported");
 		}
-		makeJsonSchemaNodeStrict(schema.items, isUnsupportedKeyword);
+		makeJsonSchemaNodeStrict(schema.items, isUnsupportedKeyword, foldUnsupportedKeywords);
 	}
 
 	const isObjectSchema = schema.type === "object";
@@ -119,7 +198,7 @@ function makeJsonSchemaNodeStrict(schema: unknown, isUnsupportedKeyword?: Unsupp
 		throw new UnsupportedStrictJsonSchemaError("required contains an unknown property");
 	}
 	for (const [key, property] of Object.entries(properties)) {
-		makeJsonSchemaNodeStrict(property, isUnsupportedKeyword);
+		makeJsonSchemaNodeStrict(property, isUnsupportedKeyword, foldUnsupportedKeywords);
 		if (!required.has(key) && !schemaAllowsNull(property)) {
 			properties[key] = { anyOf: [property, { type: "null" }] };
 		}
@@ -131,13 +210,14 @@ function makeJsonSchemaNodeStrict(schema: unknown, isUnsupportedKeyword?: Unsupp
 /** Convert a tool schema to the strict subset expected by provider constrained sampling. */
 export function makeStrictJsonSchema(
 	schema: Tool["parameters"],
-	isUnsupportedKeyword?: UnsupportedStrictSchemaKeywordCheck,
+	optionsOrCheck?: UnsupportedStrictSchemaKeywordCheck | StrictJsonSchemaOptions,
 ): Record<string, unknown> {
 	const cloned: unknown = structuredClone(schema);
 	if (!isJsonSchemaObject(cloned)) {
 		throw new UnsupportedStrictJsonSchemaError("root schema must have type object");
 	}
-	makeJsonSchemaNodeStrict(cloned, isUnsupportedKeyword);
+	const { isUnsupportedKeyword, foldUnsupportedKeywords } = normalizeStrictOptions(optionsOrCheck);
+	makeJsonSchemaNodeStrict(cloned, isUnsupportedKeyword, foldUnsupportedKeywords);
 	if (cloned.type !== "object") {
 		throw new UnsupportedStrictJsonSchemaError("root schema must have type object");
 	}
@@ -150,8 +230,14 @@ export function prefersJsonSchemaStrictSampling(tool: Tool): boolean {
 	return !!config && config.type === "json_schema" && config.strict === "prefer";
 }
 
-export function getJsonSchemaToolParameters(tool: Tool, strict: boolean | undefined): Tool["parameters"] {
-	return (strict === true ? makeStrictJsonSchema(tool.parameters) : tool.parameters) as Tool["parameters"];
+export function getJsonSchemaToolParameters(
+	tool: Tool,
+	strict: boolean | undefined,
+	optionsOrCheck?: UnsupportedStrictSchemaKeywordCheck | StrictJsonSchemaOptions,
+): Tool["parameters"] {
+	return (
+		strict === true ? makeStrictJsonSchema(tool.parameters, optionsOrCheck) : tool.parameters
+	) as Tool["parameters"];
 }
 
 export interface GrammarConstrainedSampling {
@@ -251,14 +337,14 @@ function inferGrammarInputProperty(tool: Tool): string {
 export function resolveJsonSchemaStrictSampling(
 	tool: Tool,
 	supportsStrictMode: boolean,
-	isUnsupportedKeyword?: UnsupportedStrictSchemaKeywordCheck,
+	optionsOrCheck?: UnsupportedStrictSchemaKeywordCheck | StrictJsonSchemaOptions,
 ): boolean | undefined {
 	const config = tool.constrainedSampling;
 	if (!config || config.type !== "json_schema") return undefined;
 
 	if (supportsStrictMode) {
 		try {
-			makeStrictJsonSchema(tool.parameters, isUnsupportedKeyword);
+			makeStrictJsonSchema(tool.parameters, optionsOrCheck);
 			return true;
 		} catch (error) {
 			if (!(error instanceof UnsupportedStrictJsonSchemaError)) throw error;
@@ -315,6 +401,20 @@ export function createGrammarToolInputProperties(
 ): ReadonlyMap<string, string> {
 	const properties = new Map<string, string>();
 	for (const tool of tools ?? []) {
+		if (tool.customFormat) {
+			const schema = tool.parameters as JsonSchemaObject | undefined;
+			const inferredProperty =
+				schema &&
+				schema.type === "object" &&
+				Array.isArray(schema.required) &&
+				schema.required.length === 1 &&
+				typeof schema.required[0] === "string" &&
+				schema.properties?.[schema.required[0]]?.type === "string"
+					? schema.required[0]
+					: "input";
+			properties.set(tool.name, inferredProperty);
+			continue;
+		}
 		const grammar = resolveGrammarConstrainedSampling(tool, supportsOpenAIGrammarTools);
 		if (grammar) {
 			properties.set(tool.name, grammar.inputProperty);

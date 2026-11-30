@@ -30,8 +30,9 @@ if [[ ! $budget =~ ^[0-9]+([.][0-9]+)?$ ]]; then
   echo "vanilla-retest: --budget-usd B is required (explicit spend ceiling, AC9)" >&2
   exit 2
 fi
-if [[ -z ${BENCH_CC_CREDENTIALS:-} ]]; then
-  echo "vanilla-retest: BENCH_CC_CREDENTIALS is not set (see docs/bench/RUNBOOK.md)" >&2
+# API-key mode (BENCH_API_KEY_FILE, + BENCH_ANTHROPIC_WORKSPACE_ID): run.py preflights the key; no OAuth file needed.
+if [[ -z ${BENCH_API_KEY_FILE:-} && -z ${BENCH_CC_CREDENTIALS:-} ]]; then
+  echo "vanilla-retest: set BENCH_API_KEY_FILE (API-key mode) or BENCH_CC_CREDENTIALS (path of the Claude credentials file); see docs/bench/RUNBOOK.md" >&2
   exit 2
 fi
 

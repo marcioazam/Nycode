@@ -113,11 +113,19 @@ export async function startPage<P extends Principal>(options: PageOptions<P>): P
 		...(options.follow === false ? { follow: false } : {}),
 		onError,
 	});
-	if (recorder !== undefined) sendEvery(sendPageTelemetry(client.host, recorder, BACKGROUND_CONTEXT));
+	const stopTelemetry =
+		recorder === undefined ? undefined : sendEvery(sendPageTelemetry(client.host, recorder, BACKGROUND_CONTEXT));
 	if (themes) await followThemes(client.host, BACKGROUND_CONTEXT);
 	await followLanguage(client.host, (report) => onError({ kind: "messages", report }), BACKGROUND_CONTEXT);
 	options.render(client.host);
-	return client;
+	if (stopTelemetry === undefined) return client;
+	return {
+		host: client.host,
+		stop: async (context) => {
+			stopTelemetry();
+			await client.stop(context);
+		},
+	};
 }
 
 /** How many finished spans a page keeps while it cannot send (past it new ones are dropped). */
@@ -126,12 +134,21 @@ const PAGE_QUEUE = 1000;
 /** How often a page sends its finished spans. */
 const PAGE_SEND_MS = 3000;
 
-/** Sends with `sender` every `PAGE_SEND_MS` and at once when the page is hidden (it may not come back). */
-function sendEvery(sender: TelemetrySender): void {
-	setInterval(() => void sender.send(false), PAGE_SEND_MS);
-	document.addEventListener("visibilitychange", () => {
+/** Sends with `sender` every `PAGE_SEND_MS` and at once when the page is hidden (it may not come back); returns its stop. */
+function sendEvery(sender: TelemetrySender): () => void {
+	const timer = setInterval(() => void sender.send(false), PAGE_SEND_MS);
+	const onVisibility = (): void => {
 		if (document.visibilityState === "hidden") void sender.send(true);
-	});
+	};
+	document.addEventListener("visibilitychange", onVisibility);
+	let stopped = false;
+	return () => {
+		if (stopped) return;
+		stopped = true;
+		clearInterval(timer);
+		document.removeEventListener("visibilitychange", onVisibility);
+		sender.stop();
+	};
 }
 
 /** The server's current base bundle hash (`undefined` when it cannot be asked: offline, restarting). */

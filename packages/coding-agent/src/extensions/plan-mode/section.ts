@@ -334,7 +334,7 @@ export class PlanSection {
 	}
 
 	private refresh(): void {
-		if (this.ctx) this.update(this.ctx, this.raw);
+		if (this.ctx) this.update(this.ctx, this.raw, this.source);
 	}
 
 	/** Session boundary: widget, listener and bridge links go away. */

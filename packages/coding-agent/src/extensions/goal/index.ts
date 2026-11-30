@@ -46,6 +46,7 @@
 import { Text, truncateToWidth, wrapTextWithAnsi } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
+import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
 import { isSubagentPhaseEvent, SUBAGENT_CHANNEL } from "../_shared/events/subagent-events.ts";
 import {
 	checkinIntervalMs,
@@ -75,6 +76,7 @@ import {
 	VERDICT_TOOL_NOTE,
 	verdictFromArgs,
 } from "../_shared/goal/goal-evaluator.ts";
+import { GOAL_STATE_CHANNEL, type GoalStateRequest } from "../_shared/goal/goal-state.ts";
 import {
 	type GoalMessageDetails,
 	type GoalStyle,
@@ -89,12 +91,15 @@ import { evaluatorModel, modelLabel, transcriptBudget } from "./evaluator-model.
 import {
 	type ActiveGoal,
 	branchMessages,
+	budgetStatus,
 	GOAL_ENTRY,
+	type GoalBudget,
 	type GoalEntry,
 	type GoalState,
 	goalUnavailable,
 	lastAssistant,
 	lastGoalEntry,
+	parseGoalArgs,
 	type SessionReader,
 	sessionTokens,
 	type TokenUsage,
@@ -169,6 +174,9 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	let turnRetries = 0;
 	let retryTimer: ReturnType<typeof setTimeout> | undefined;
 	let indicatorTimer: ReturnType<typeof setInterval> | undefined;
+	/** Plan mode's read-only state from its bus channel. Not reset on session_start: plan mode republishes it there,
+	 * possibly before this extension's handler runs. */
+	let planActive = false;
 
 	/** A goal line in the transcript, which the model also reads. A timer can outlive the
 	 * session that armed it, and sendMessage throws on a disposed one. */
@@ -240,8 +248,15 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	}
 
 	/** Make `condition` the active goal with fresh counters; the entry is the caller's. */
-	function activate(ctx: ExtensionContext, condition: string): void {
-		goal = { condition, setAt: Date.now(), iterations: 0, tokensAtStart: sessionTokens(ctx), evaluatorTokens: 0 };
+	function activate(ctx: ExtensionContext, condition: string, budget?: GoalBudget): void {
+		goal = {
+			condition,
+			setAt: Date.now(),
+			iterations: 0,
+			tokensAtStart: sessionTokens(ctx),
+			evaluatorTokens: 0,
+			...(budget ? { budget } : {}),
+		};
 		generation += 1;
 		noProgressStreak = 0;
 		checkinsDelivered = 0;
@@ -431,7 +446,15 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		active.lastReason = verdict.reason;
 		if (verdict.ok) finish(ctx, "achieved", verdict.reason);
 		else if (verdict.impossible) finish(ctx, "failed", verdict.reason);
-		else continueGoal(ctx, active, verdict.reason);
+		else {
+			const spent = sessionTokens(ctx) - active.tokensAtStart + active.evaluatorTokens;
+			const status = budgetStatus(active.budget, spent, Date.now() - active.setAt, active.budgetWarned === true);
+			if (status.kind === "exhausted") finish(ctx, "failed", status.reason);
+			else if (status.kind === "warn") {
+				active.budgetWarned = true;
+				continueGoal(ctx, active, `${verdict.reason}\n\n${status.note}`);
+			} else continueGoal(ctx, active, verdict.reason);
+		}
 	}
 
 	function deliverCheckin(paused: boolean): void {
@@ -578,7 +601,12 @@ export default function goalExtension(nycode: ExtensionAPI) {
 			"Set a goal the session keeps working toward until a separate check confirms it is met; /goal shows status, /goal clear stops",
 		handler: async (args, ctx) => {
 			sessionCtx = ctx;
-			const condition = args.trim();
+			const parsed = parseGoalArgs(args);
+			if (parsed.kind === "error") {
+				tell(ctx, parsed.message, "error");
+				return;
+			}
+			const condition = parsed.condition;
 			if (condition === "") {
 				if (ctx.mode !== "tui") {
 					tell(ctx, statusText(ctx), "info");
@@ -606,10 +634,24 @@ export default function goalExtension(nycode: ExtensionAPI) {
 				tell(ctx, blocked, "error");
 				return;
 			}
+			// A read-only planner and a keep-working loop give contradictory orders (ZCode audit finding 15). Executing
+			// the plan leaves plan mode, so /plan -> execute -> /goal still works.
+			if (planActive) {
+				tell(
+					ctx,
+					"Modo de planejamento ativo: /goal não roda junto com /plan. Saia do plano (executando-o ou com Ctrl+Shift+P) e defina o objetivo depois.",
+					"error",
+				);
+				return;
+			}
 			// A new goal replaces the current one, as Claude documents; the entry written here
 			// is the state a resume restores.
-			activate(ctx, condition);
-			nycode.appendEntry(GOAL_ENTRY, { state: "active", condition } satisfies GoalEntry);
+			activate(ctx, condition, parsed.budget);
+			nycode.appendEntry(GOAL_ENTRY, {
+				state: "active",
+				condition,
+				...(parsed.budget ? { budget: parsed.budget } : {}),
+			} satisfies GoalEntry);
 			if (!ctx.hasUI) tell(ctx, `Objetivo definido: ${condition}`, "info");
 			// Setting a goal starts a turn immediately with the condition as the directive; a
 			// send during streaming queues it as a follow-up turn.
@@ -625,6 +667,15 @@ export default function goalExtension(nycode: ExtensionAPI) {
 			// loop returns to the editor on its own, so it must not block on the loop.
 			if (!ctx.hasUI) await ctx.waitForIdle();
 		},
+	});
+
+	nycode.events.on(PLAN_MODE_CHANNEL, (data) => {
+		if (isPlanModeState(data)) planActive = data.active;
+	});
+
+	// Plan mode asks before entering read-only mode (see goal-state.ts).
+	nycode.events.on(GOAL_STATE_CHANNEL, (data) => {
+		if (goal) (data as GoalStateRequest).reply();
 	});
 
 	nycode.events.on(SUBAGENT_CHANNEL, (data) => {
@@ -651,7 +702,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		const entry = lastGoalEntry(ctx);
 		if (entry?.state !== "active") return;
 		// Claude restores a still-active goal on resume with its counters reset.
-		activate(ctx, entry.condition);
+		activate(ctx, entry.condition, entry.budget);
 		tell(ctx, `Objetivo restaurado: ${entry.condition}`, "info");
 	});
 

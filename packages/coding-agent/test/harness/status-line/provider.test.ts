@@ -8,13 +8,15 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
 import statusLine from "../../../src/extensions/status-line/index.ts";
+import { FOOTER_BRIDGE_CHANNEL } from "../../../src/extensions/status-line/rows.ts";
 
 interface ModelInfo {
 	id: string;
 	name: string;
 	provider: string;
 }
-type Handler = (event: unknown, ctx: unknown) => void;
+type Handler = (event: unknown, ctx: unknown) => void | Promise<void>;
+type EventListener = (data: unknown) => void;
 interface Payload {
 	model: Record<string, unknown>;
 	rate_limits?: { five_hour: { used_percentage: number } };
@@ -32,6 +34,7 @@ const cwd = join(tmp, "cwd");
 const out = join(tmp, "payload.json");
 const savedHome = process.env.HOME;
 const handlers = new Map<string, Handler[]>();
+const eventListeners = new Map<string, EventListener[]>();
 let model: ModelInfo | undefined = ANTHROPIC;
 
 const ctx = {
@@ -57,7 +60,7 @@ const ctx = {
 };
 
 const fire = (name: string, event: unknown = {}): void => {
-	for (const handler of handlers.get(name) ?? []) handler(event, ctx);
+	for (const handler of handlers.get(name) ?? []) void handler(event, ctx);
 };
 
 beforeAll(() => {
@@ -72,7 +75,12 @@ beforeAll(() => {
 	setManagedSettingsPath(join(tmp, "no-managed-settings.json"));
 	const api = {
 		on: (name: string, handler: Handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
-		events: { on: () => () => {} },
+		events: {
+			on: (channel: string, listener: EventListener) => {
+				eventListeners.set(channel, [...(eventListeners.get(channel) ?? []), listener]);
+				return () => {};
+			},
+		},
 		getSettings: () => ({}),
 	};
 	statusLine(api as unknown as ExtensionAPI); // the fake carries only what the extension calls
@@ -157,10 +165,63 @@ describe("status-line provider payload", () => {
 		expect(payload.workspace?.project_dir).toBe(cwd);
 	});
 
-	it("preserva o footer bridge e o evento thinking_level_select", () => {
+	it("preserva o footer bridge e o evento thinking_level_select", async () => {
 		expect(handlers.has("thinking_level_select")).toBe(true);
 		expect(handlers.has("model_select")).toBe(true);
-		const source = readFileSync(new URL("../../../src/extensions/status-line/index.ts", import.meta.url), "utf8");
-		expect(source).toContain("FOOTER_BRIDGE_CHANNEL");
+		expect(eventListeners.has(FOOTER_BRIDGE_CHANNEL)).toBe(true);
+
+		const bridgeHandlers = new Map<string, Handler[]>();
+		const bridgeChannels = new Map<string, EventListener[]>();
+		let widgetFactory:
+			| ((
+					tui: { requestRender(): void },
+					theme: { fg: (c: string, s: string) => string; bold: (s: string) => string },
+			  ) => { render: (width: number) => string[] })
+			| undefined;
+		const bridgeApi = {
+			on: (name: string, handler: Handler) =>
+				bridgeHandlers.set(name, [...(bridgeHandlers.get(name) ?? []), handler]),
+			events: {
+				on: (channel: string, listener: EventListener) => {
+					bridgeChannels.set(channel, [...(bridgeChannels.get(channel) ?? []), listener]);
+					return () => {};
+				},
+			},
+			getSettings: () => ({ statusLine: { type: "command", command: "printf 'row1\\nrow2\\n'" } }),
+		};
+		statusLine(bridgeApi as unknown as ExtensionAPI);
+
+		const absorbed = new Set<string>();
+		const bridgePayload = {
+			footerData: { getExtensionStatuses: () => new Map([["plan-mode", "plan 2/5"]]) },
+			absorbed,
+		};
+		for (const listener of bridgeChannels.get(FOOTER_BRIDGE_CHANNEL) ?? []) listener(bridgePayload);
+
+		const bridgeCtx = {
+			...ctx,
+			hasUI: true,
+			ui: {
+				...ctx.ui,
+				setWidget: (_key: string, factory: typeof widgetFactory) => {
+					widgetFactory = factory;
+				},
+			},
+		};
+		try {
+			await Promise.all((bridgeHandlers.get("session_start") ?? []).map((handler) => handler({}, bridgeCtx)));
+			for (let i = 0; i < 40 && !widgetFactory; i++) {
+				await new Promise((resolve) => setTimeout(resolve, 25));
+			}
+			expect(widgetFactory).toBeDefined();
+			expect(absorbed.has("plan-mode")).toBe(true);
+			const rendered = widgetFactory!({ requestRender() {} }, bridgeCtx.ui.theme)
+				.render(120)
+				.join("\n");
+			expect(rendered).toContain("plan 2/5");
+		} finally {
+			for (const handler of bridgeHandlers.get("session_shutdown") ?? []) await handler({}, bridgeCtx);
+		}
+		expect(absorbed.has("plan-mode")).toBe(false);
 	});
 });

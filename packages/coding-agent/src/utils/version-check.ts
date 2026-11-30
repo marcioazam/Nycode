@@ -1,3 +1,5 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { compare, valid } from "semver";
 import { fetchWithRetry } from "./management-http.ts";
 import { getNycodeUserAgent } from "./nycode-user-agent.ts";
@@ -81,11 +83,44 @@ export async function getLatestNycodeVersion(
 	return (await getLatestNycodeRelease(currentVersion, options))?.version;
 }
 
-export async function checkForNewNycodeVersion(currentVersion: string): Promise<LatestNycodeRelease | undefined> {
+// A startup check at most this often: every launch used to call the GitHub API.
+const VERSION_CHECK_CACHE_TTL_MS = 20 * 60 * 60 * 1000;
+
+/** The latest release, from `cachePath` while it is younger than 20 hours, else from GitHub (then cached). */
+async function cachedLatestRelease(
+	currentVersion: string,
+	cachePath: string | undefined,
+): Promise<LatestNycodeRelease | undefined> {
+	if (cachePath) {
+		try {
+			// Trust boundary: a file on disk that may be stale, partial or hand-edited.
+			const cached = JSON.parse(readFileSync(cachePath, "utf8")) as { checkedAt?: unknown; version?: unknown };
+			if (typeof cached.checkedAt === "number" && Date.now() - cached.checkedAt < VERSION_CHECK_CACHE_TTL_MS)
+				return typeof cached.version === "string" ? { version: cached.version } : undefined;
+		} catch {
+			// No cache yet or unreadable: ask GitHub.
+		}
+	}
+	const latest = await getLatestNycodeRelease(currentVersion);
+	if (cachePath) {
+		try {
+			mkdirSync(dirname(cachePath), { recursive: true });
+			writeFileSync(cachePath, JSON.stringify({ checkedAt: Date.now(), version: latest?.version ?? null }));
+		} catch {
+			// Not caching only costs another request next launch.
+		}
+	}
+	return latest;
+}
+
+export async function checkForNewNycodeVersion(
+	currentVersion: string,
+	cachePath?: string,
+): Promise<LatestNycodeRelease | undefined> {
 	if (process.env.NYCODE_SKIP_VERSION_CHECK) return undefined;
 
 	try {
-		const latestRelease = await getLatestNycodeRelease(currentVersion);
+		const latestRelease = await cachedLatestRelease(currentVersion, cachePath);
 		if (latestRelease && isNewerPackageVersion(latestRelease.version, currentVersion)) {
 			return latestRelease;
 		}

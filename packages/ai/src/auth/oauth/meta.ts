@@ -15,6 +15,7 @@
 
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
 import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
+import { redactOAuthText, stringifyRedactedOAuthPayload } from "./token-validation.ts";
 import { trustedHttpUrl } from "./trusted-url.ts";
 
 // Muse Code CLI client id.
@@ -50,7 +51,7 @@ async function readJson(response: Response): Promise<Record<string, unknown> | n
 function errorDetail(json: Record<string, unknown> | null): string {
 	for (const key of ["error_description", "detail", "message", "error"]) {
 		const value = json?.[key];
-		if (typeof value === "string" && value.trim()) return `: ${value.trim()}`;
+		if (typeof value === "string" && value.trim()) return `: ${redactOAuthText(value.trim())}`;
 	}
 	return "";
 }
@@ -77,7 +78,7 @@ async function startDeviceAuthorization(signal: AbortSignal): Promise<DeviceAuth
 	const userCode = json?.user_code;
 	const verificationUri = trustedHttpUrl(json?.verification_uri_complete) ?? trustedHttpUrl(json?.verification_uri);
 	if (typeof deviceCode !== "string" || !deviceCode || typeof userCode !== "string" || !userCode || !verificationUri) {
-		throw new Error(`Invalid Meta device authorization response: ${JSON.stringify(json)}`);
+		throw new Error(`Invalid Meta device authorization response: ${stringifyRedactedOAuthPayload(json)}`);
 	}
 	return {
 		deviceCode,

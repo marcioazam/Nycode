@@ -277,19 +277,28 @@ export const marcaUsuario = (
 	return `${cima}${" ".repeat(Math.max(0, w - horaW - medir(plano.slice(0, corte))))}${h}${coluna(`\n${linha.slice(corte + extra).trimStart()}${out.slice(fim)}`, teto, medir)}`;
 };
 
+const ABRE_CERCA = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const FECHA_CERCA = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+
 /** Texto do usuário fora da coluna da hora: cada linha comum quebra em `teto` colunas (na palavra; sem
  * espaço, no corte). Cercas de código e linhas de bloco Markdown (lista, título, citação, tabela) ficam como estão. */
 function coluna(texto: string, teto: number, medir: Medir): string {
 	if (teto < 4) return texto;
-	let cerca = false;
+	let cerca: { char: string; len: number } | null = null;
 	return texto
 		.split("\n")
 		.flatMap((l) => {
-			if (/^\s*(```|~~~)/.test(l)) {
-				cerca = !cerca;
+			if (cerca !== null) {
+				const f = FECHA_CERCA.exec(l);
+				if (f && f[1]![0] === cerca.char && f[1]!.length >= cerca.len) cerca = null;
 				return [l];
 			}
-			if (cerca || BLOCO_MD.test(l) || medir(l) <= teto) return [l];
+			const a = ABRE_CERCA.exec(l);
+			if (a && (a[1]![0] === "~" || !a[2]!.includes("`"))) {
+				cerca = { char: a[1]![0]!, len: a[1]!.length };
+				return [l];
+			}
+			if (BLOCO_MD.test(l) || medir(l) <= teto) return [l];
 			const out: string[] = [];
 			let atual = "";
 			const poe = (p: string) => {

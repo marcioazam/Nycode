@@ -1,9 +1,15 @@
 import type { AgentTool } from "@nycode/agent-core";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
-import type { ToolNamespace } from "../src/core/extensions/types.ts";
+import type { ToolInfo, ToolNamespace } from "../src/core/extensions/types.ts";
 import { createCodemodeDescription } from "../src/extensions/codemode/tool.ts";
-import { Bm25Ranker, createToolSearchDocument, tokenize } from "../src/extensions/tool-search/tool.ts";
+import {
+	Bm25Ranker,
+	createToolSearchDocument,
+	createToolSearchToolDefinition,
+	prepareBm25Index,
+	tokenize,
+} from "../src/extensions/tool-search/tool.ts";
 
 function tool(name: string, description: string, properties: Record<string, unknown> = {}): AgentTool {
 	return {
@@ -192,6 +198,101 @@ describe("Bm25Ranker", () => {
 		expect(new Bm25Ranker().rank("kubernetes", [document], 8)).toEqual([
 			{ name: "mcp__x__run", score: expect.any(Number) },
 		]);
+	});
+
+	it("memoizes PreparedBm25Index across queries and invalidates on document changes with bit-for-bit identical scores", () => {
+		const peekaboo = { name: "mcp__peekaboo", instructions: "Peekaboo controls macOS apps." };
+		const corpus = [
+			...documents,
+			createToolSearchDocument(tool("mcp__peekaboo__app", "Launch or focus an application."), peekaboo),
+		];
+		const cachedRanker = new Bm25Ranker();
+		expect(cachedRanker.indexBuildCount).toBe(0);
+
+		for (const query of ["issue", "pull requests", "peekaboo app unknownterm", "closed", "search"]) {
+			const fresh = new Bm25Ranker().rank(query, corpus, 8);
+			const memoized = cachedRanker.rank(query, corpus, 8);
+			expect(memoized).toEqual(fresh);
+			expect(cachedRanker.rankPrepared(query, prepareBm25Index(corpus), 8)).toEqual(fresh);
+		}
+		expect(cachedRanker.indexBuildCount).toBe(1);
+
+		// Changing a document's text invalidates the cached index immediately.
+		const updated = [
+			...corpus.slice(0, -1),
+			createToolSearchDocument(tool("mcp__peekaboo__app", "Manage Kubernetes pods and deployments."), peekaboo),
+		];
+		expect(cachedRanker.rank("kubernetes", updated, 8)).toEqual(new Bm25Ranker().rank("kubernetes", updated, 8));
+		expect(cachedRanker.indexBuildCount).toBe(2);
+	});
+});
+
+describe("tool_search index memoization", () => {
+	function makeToolInfo(
+		name: string,
+		description: string,
+		options: { parameters?: Record<string, unknown>; namespace?: ToolNamespace } = {},
+	): ToolInfo {
+		return {
+			name,
+			description,
+			parameters: Type.Unsafe(options.parameters ?? { type: "object", properties: {} }),
+			exposure: "deferred",
+			...(options.namespace ? { namespace: options.namespace } : {}),
+			sourceInfo: { path: "test", source: "extension", scope: "temporary", origin: "top-level" },
+		};
+	}
+
+	it("reuses the prepared BM25 index across repeated searches and invalidates on activation or metadata updates", async () => {
+		let catalog: ToolInfo[] = [
+			makeToolInfo("mcp__github__list_issues", "List issues in a GitHub repository.", {
+				parameters: { type: "object", properties: { state: { type: "string", description: "open or closed" } } },
+				namespace: { name: "mcp__github", description: "GitHub tools" },
+			}),
+			makeToolInfo("mcp__github__create_pr", "Create a pull request."),
+			makeToolInfo("mcp__linear__list_cycles", "List team sprint cycles."),
+		];
+		let active: string[] = ["tool_search"];
+		const ranker = new Bm25Ranker();
+		const definition = createToolSearchToolDefinition({
+			ranker,
+			tools: {
+				// Simulate AgentSession.getAllTools(), which returns fresh wrapper objects per call.
+				getAllTools: () => catalog.map((entry) => ({ ...entry })),
+				getActiveTools: () => [...active],
+				setActiveTools: (next) => {
+					active = [...next];
+				},
+			},
+		});
+		const run = (query: string) => definition.execute("call-1", { query }, undefined, undefined, {} as never);
+
+		// Two non-matching searches over the unchanged candidate set build the index only once.
+		await run("nonexistent_alpha");
+		expect(ranker.indexBuildCount).toBe(1);
+		await run("nonexistent_beta");
+		expect(ranker.indexBuildCount).toBe(1);
+
+		// Matching search reuses the existing index (still build #1) and activates the matched tool.
+		const loaded = await run("pull request");
+		expect(ranker.indexBuildCount).toBe(1);
+		expect(loaded.details.loaded).toEqual(["mcp__github__create_pr"]);
+		expect(active).toEqual(["tool_search", "mcp__github__create_pr"]);
+
+		// Because active tools changed, the candidate list shrunk, invalidating the index on the next call.
+		const repeat = await run("pull request");
+		expect(ranker.indexBuildCount).toBe(2);
+		expect(repeat.details.loaded).toEqual([]);
+
+		// Updating a remaining candidate's description or namespace invalidates the index immediately.
+		catalog = catalog.map((entry) =>
+			entry.name === "mcp__linear__list_cycles"
+				? { ...entry, description: "Query PagerDuty incident schedules." }
+				: entry,
+		);
+		const afterEdit = await run("pagerduty incident");
+		expect(ranker.indexBuildCount).toBe(3);
+		expect(afterEdit.details.loaded).toEqual(["mcp__linear__list_cycles"]);
 	});
 });
 

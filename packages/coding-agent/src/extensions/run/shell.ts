@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
 import { cancelBackgroundRun } from "../subagent/fleet/background.ts";
-import type { RunRecord, RunRegistry } from "./registry.ts";
+import { MAX_LIVE, type RunRecord, type RunRegistry } from "./registry.ts";
 
 export const TERM_AFTER_MS = 7500;
 export const KILL_AFTER_MS = 2500;
@@ -168,31 +168,36 @@ const label = (command: string): string => command.replace(/\s+/g, " ").trim().s
 /** Starts `bash -lc command` detached in a new process group, stdout+stderr to the log. Throws on a bad cwd or at the live limit. */
 export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 	if (!existsSync(opts.cwd)) throw new Error(`cwd não existe: ${opts.cwd}`);
-	const dir = runsDir();
-	mkdirSync(dir, { recursive: true, mode: 0o700 });
-	const rec = reg.add({
+	const base = {
 		name: opts.name || label(opts.command),
 		command: opts.command,
 		cwd: opts.cwd,
 		awaited: opts.awaited ?? false,
 		repeatable: true,
-	});
-	rec.logPath = join(dir, `${rec.id}.log`);
-	const fd = openSync(rec.logPath, "a", 0o600);
+	};
+	if (reg.liveShells().length >= MAX_LIVE) return reg.add(base);
+	const dir = runsDir();
+	mkdirSync(dir, { recursive: true, mode: 0o700 });
+	const id = reg.newId();
+	const logPath = join(dir, `${id}.log`);
+	const fd = openSync(logPath, "a", 0o600);
+	let rec: RunRecord | undefined;
 	try {
+		rec = reg.add({ ...base, id, logPath });
+		const entry = rec;
 		const child = spawn("bash", ["-lc", opts.command], { cwd: opts.cwd, detached: true, stdio: ["ignore", fd, fd] });
-		rec.pid = rec.pgid = child.pid;
+		entry.pid = entry.pgid = child.pid;
 		child.on("error", (err) => {
-			reg.push(rec, `${err.message}\n`);
-			reg.finish(rec, { exitCode: 127 });
+			reg.push(entry, `${err.message}\n`);
+			reg.finish(entry, { exitCode: 127 });
 		});
 		child.on("exit", (code, sig) => {
-			readNew(reg, rec);
-			reg.finish(rec, { exitCode: code ?? undefined, signal: sig ?? undefined });
+			readNew(reg, entry);
+			reg.finish(entry, { exitCode: code ?? undefined, signal: sig ?? undefined });
 		});
 		child.unref();
 	} catch (e) {
-		reg.finish(rec, { exitCode: 127 });
+		if (rec) reg.finish(rec, { exitCode: 127 });
 		throw e;
 	} finally {
 		closeSync(fd);

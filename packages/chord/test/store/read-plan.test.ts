@@ -397,6 +397,17 @@ describe("what a read was written for, checked when it opens (code review round 
 		expect(refused({ prefix: ["project", "project|"] })).toContain("prefix on host(...) column");
 		expect(refused({ isNull: "project" })).toContain("isNull on host(...) column");
 	});
+
+	it("refuses a projection.reads entry that is no column of the table (S04R2-S3-F)", () => {
+		const q = query(Own);
+		const bindings = new Map<string, never>();
+		expect(() => new ReadPlan(q, "own", { reads: ["naem"] }, "rows", bindings)).toThrow(
+			'table "own" has no column "naem"',
+		);
+		expect(() => new ReadPlan(q, "own", { reads: ["naem"] }, "count", bindings)).toThrow(
+			'table "own" has no column "naem"',
+		);
+	});
 });
 
 describe("a table handle's own reads", () => {

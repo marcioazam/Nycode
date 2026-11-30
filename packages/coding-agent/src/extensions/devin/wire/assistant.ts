@@ -5,6 +5,7 @@ import {
 	type AssistantMessageEventStream,
 	calculateCost,
 	type Model,
+	parseToolCallArguments,
 } from "@nycode/ai";
 import { packThinkingSignature } from "../context/thinking.ts";
 import { type CloudChatEvent, calculateUsageTotal } from "./decode.ts";
@@ -63,8 +64,6 @@ export function createAssistantAssembler(model: Model<Api>, stream: AssistantMes
 	let toolIndex = -1;
 	let thinkingIndex = -1;
 	let partialJson = "";
-	let toolId = "";
-	let toolName = "";
 	// Both usage sources are kept and chosen at the end, so arrival order never matters.
 	let statsUsage: UsageEvent | undefined;
 	let trailerUsage: UsageEvent | undefined;
@@ -96,11 +95,16 @@ export function createAssistantAssembler(model: Model<Api>, stream: AssistantMes
 		if (toolIndex < 0) return;
 		const block = output.content[toolIndex];
 		if (block.type === "toolCall") {
-			block.arguments = parsePartialToolArguments(partialJson);
+			// Streaming previews use tolerant partial parsing; final arguments must parse strictly
+			// so malformed or truncated wire payloads fail validation via argumentsError.
+			const parsed = parseToolCallArguments(partialJson);
+			block.arguments = parsed.arguments;
+			if (parsed.argumentsError !== undefined) block.argumentsError = parsed.argumentsError;
+			else delete block.argumentsError;
 			stream.push({
 				type: "toolcall_end",
 				contentIndex: toolIndex,
-				toolCall: { type: "toolCall", id: toolId, name: toolName, arguments: block.arguments },
+				toolCall: { ...block },
 				partial: output,
 			});
 		}
@@ -145,8 +149,6 @@ export function createAssistantAssembler(model: Model<Api>, stream: AssistantMes
 	};
 	const onToolStart = (id: string, name: string): void => {
 		close();
-		toolId = id;
-		toolName = name;
 		partialJson = "";
 		output.content.push({
 			type: "toolCall",

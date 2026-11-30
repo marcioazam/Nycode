@@ -76,6 +76,8 @@ export function defineState<S extends Schema, K extends KeyedBy>(
 ): StateDefinition<DocumentOf<S>, K, boolean> {
 	checkName(name, "A state name");
 	const { schema, version, initial, migrate, keyed, persist, checkpointWhen } = options;
+	// Declaration policy: version must be a positive safe integer (matches contracts, registries and jobs).
+	if (!Number.isSafeInteger(version) || version < 1) throw new Error(`${name}.version: expected a positive integer`);
 	// Declaration policy: only a declared host kind keys documents (its params decode the keys).
 	if (keyed !== undefined && typeof keyed !== "boolean") kindParams(keyed);
 	return new StateDefinition(

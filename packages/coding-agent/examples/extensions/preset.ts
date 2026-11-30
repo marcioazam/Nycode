@@ -45,6 +45,21 @@ import type { ExtensionAPI, ExtensionContext } from "@nycode/coding-agent";
 import { CONFIG_DIR_NAME, DynamicBorder, getAgentDir } from "@nycode/coding-agent";
 import { Container, Key, type SelectItem, SelectList, Text } from "@nycode/tui";
 
+type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+
+const VALID_THINKING_LEVELS: ReadonlySet<string> = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+
+const TERMINAL_SEQ_RE =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+
+function sanitizeInline(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\n\t]+/g, " ")
+		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
 // Preset configuration
 interface Preset {
 	/** Provider name (e.g., "anthropic", "openai") */
@@ -52,7 +67,7 @@ interface Preset {
 	/** Model ID (e.g., "claude-sonnet-4-5") */
 	model?: string;
 	/** Thinking level */
-	thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+	thinkingLevel?: ThinkingLevel;
 	/** Tools to enable (replaces default set) */
 	tools?: string[];
 	/** Instructions to append to system prompt */
@@ -63,49 +78,140 @@ interface PresetsConfig {
 	[name: string]: Preset;
 }
 
+interface LoadedPresets {
+	presets: PresetsConfig;
+	presetErrors: Map<string, string>;
+	loadErrors: string[];
+}
+
+type PresetValidationResult = { kind: "valid"; preset: Preset } | { kind: "invalid"; error: string };
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validatePresetEntry(name: string, raw: unknown, sourcePath: string): PresetValidationResult {
+	const safeName = sanitizeInline(name);
+	const safePath = sanitizeInline(sourcePath);
+	if (!isPlainRecord(raw)) {
+		return { kind: "invalid", error: `Invalid preset "${safeName}" in ${safePath}: expected an object` };
+	}
+
+	const preset: Preset = {};
+	if (raw.provider !== undefined) {
+		if (typeof raw.provider !== "string") {
+			return {
+				kind: "invalid",
+				error: `Invalid preset "${safeName}" in ${safePath}: "provider" must be a string`,
+			};
+		}
+		preset.provider = raw.provider;
+	}
+	if (raw.model !== undefined) {
+		if (typeof raw.model !== "string") {
+			return {
+				kind: "invalid",
+				error: `Invalid preset "${safeName}" in ${safePath}: "model" must be a string`,
+			};
+		}
+		preset.model = raw.model;
+	}
+	if (raw.thinkingLevel !== undefined) {
+		if (typeof raw.thinkingLevel !== "string" || !VALID_THINKING_LEVELS.has(raw.thinkingLevel)) {
+			return {
+				kind: "invalid",
+				error: `Invalid preset "${safeName}" in ${safePath}: "thinkingLevel" must be one of ${[...VALID_THINKING_LEVELS].join(", ")}`,
+			};
+		}
+		preset.thinkingLevel = raw.thinkingLevel as ThinkingLevel;
+	}
+	if (raw.tools !== undefined) {
+		if (!Array.isArray(raw.tools) || !raw.tools.every((tool): tool is string => typeof tool === "string")) {
+			return {
+				kind: "invalid",
+				error: `Invalid preset "${safeName}" in ${safePath}: "tools" must be an array of strings`,
+			};
+		}
+		preset.tools = raw.tools;
+	}
+	if (raw.instructions !== undefined) {
+		if (typeof raw.instructions !== "string") {
+			return {
+				kind: "invalid",
+				error: `Invalid preset "${safeName}" in ${safePath}: "instructions" must be a string`,
+			};
+		}
+		preset.instructions = raw.instructions;
+	}
+
+	return { kind: "valid", preset };
+}
+
+function loadPresetsFromFile(
+	filePath: string,
+	label: string,
+	targetPresets: PresetsConfig,
+	presetErrors: Map<string, string>,
+	loadErrors: string[],
+): void {
+	if (!existsSync(filePath)) return;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(readFileSync(filePath, "utf-8")) as unknown;
+	} catch (err) {
+		const message = `Failed to load ${label} presets from ${sanitizeInline(filePath)}: ${sanitizeInline(String(err))}`;
+		console.error(message);
+		loadErrors.push(message);
+		return;
+	}
+
+	if (!isPlainRecord(parsed)) {
+		const message = `Invalid ${label} presets in ${sanitizeInline(filePath)}: expected a JSON object`;
+		console.error(message);
+		loadErrors.push(message);
+		return;
+	}
+
+	for (const [name, rawPreset] of Object.entries(parsed)) {
+		const validation = validatePresetEntry(name, rawPreset, filePath);
+		if (validation.kind === "valid") {
+			targetPresets[name] = validation.preset;
+			presetErrors.delete(name);
+		} else {
+			delete targetPresets[name];
+			presetErrors.set(name, validation.error);
+			loadErrors.push(validation.error);
+		}
+	}
+}
+
 /**
  * Load presets from config files.
  * Project-local presets override global presets with the same name.
  */
-function loadPresets(cwd: string): PresetsConfig {
+function loadPresets(cwd: string): LoadedPresets {
 	const globalPath = join(getAgentDir(), "presets.json");
 	const projectPath = join(cwd, CONFIG_DIR_NAME, "presets.json");
 
-	let globalPresets: PresetsConfig = {};
-	let projectPresets: PresetsConfig = {};
+	const presets: PresetsConfig = Object.create(null) as PresetsConfig;
+	const presetErrors = new Map<string, string>();
+	const loadErrors: string[] = [];
 
-	// Load global presets
-	if (existsSync(globalPath)) {
-		try {
-			const content = readFileSync(globalPath, "utf-8");
-			globalPresets = JSON.parse(content);
-		} catch (err) {
-			console.error(`Failed to load global presets from ${globalPath}: ${err}`);
-		}
-	}
+	loadPresetsFromFile(globalPath, "global", presets, presetErrors, loadErrors);
+	loadPresetsFromFile(projectPath, "project", presets, presetErrors, loadErrors);
 
-	// Load project presets
-	if (existsSync(projectPath)) {
-		try {
-			const content = readFileSync(projectPath, "utf-8");
-			projectPresets = JSON.parse(content);
-		} catch (err) {
-			console.error(`Failed to load project presets from ${projectPath}: ${err}`);
-		}
-	}
-
-	// Merge (project overrides global)
-	return { ...globalPresets, ...projectPresets };
+	return { presets, presetErrors, loadErrors };
 }
 
 interface OriginalState {
 	model: Model<Api> | undefined;
-	thinkingLevel: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+	thinkingLevel: ThinkingLevel;
 	tools: string[];
 }
 
 export default function presetExtension(nycode: ExtensionAPI) {
-	let presets: PresetsConfig = {};
+	let presets: PresetsConfig = Object.create(null) as PresetsConfig;
+	let presetErrors = new Map<string, string>();
 	let activePresetName: string | undefined;
 	let activePreset: Preset | undefined;
 	let originalState: OriginalState | undefined;
@@ -120,8 +226,10 @@ export default function presetExtension(nycode: ExtensionAPI) {
 	 * Apply a preset configuration.
 	 */
 	async function applyPreset(name: string, preset: Preset, ctx: ExtensionContext): Promise<boolean> {
-		// Snapshot state before the first preset is applied (i.e. only when transitioning from no-preset)
-		if (activePresetName === undefined) {
+		const safeName = sanitizeInline(name);
+
+		// Snapshot state before the first mutation in this process.
+		if (originalState === undefined) {
 			originalState = {
 				model: ctx.model,
 				thinkingLevel: nycode.getThinkingLevel(),
@@ -131,14 +239,16 @@ export default function presetExtension(nycode: ExtensionAPI) {
 
 		// Apply model if specified
 		if (preset.provider && preset.model) {
+			const safeProvider = sanitizeInline(preset.provider);
+			const safeModel = sanitizeInline(preset.model);
 			const model = ctx.modelRegistry.find(preset.provider, preset.model);
 			if (model) {
 				const success = await nycode.setModel(model);
 				if (!success) {
-					ctx.ui.notify(`Preset "${name}": No API key for ${preset.provider}/${preset.model}`, "warning");
+					ctx.ui.notify(`Preset "${safeName}": No API key for ${safeProvider}/${safeModel}`, "warning");
 				}
 			} else {
-				ctx.ui.notify(`Preset "${name}": Model ${preset.provider}/${preset.model} not found`, "warning");
+				ctx.ui.notify(`Preset "${safeName}": Model ${safeProvider}/${safeModel} not found`, "warning");
 			}
 		}
 
@@ -154,7 +264,10 @@ export default function presetExtension(nycode: ExtensionAPI) {
 			const invalidTools = preset.tools.filter((t) => !allToolNames.includes(t));
 
 			if (invalidTools.length > 0) {
-				ctx.ui.notify(`Preset "${name}": Unknown tools: ${invalidTools.join(", ")}`, "warning");
+				ctx.ui.notify(
+					`Preset "${safeName}": Unknown tools: ${invalidTools.map(sanitizeInline).join(", ")}`,
+					"warning",
+				);
 			}
 
 			if (validTools.length > 0) {
@@ -170,27 +283,54 @@ export default function presetExtension(nycode: ExtensionAPI) {
 	}
 
 	/**
+	 * Clear active preset and restore original state only if a preset previously mutated it.
+	 */
+	async function clearPreset(ctx: ExtensionContext): Promise<void> {
+		activePresetName = undefined;
+		activePreset = undefined;
+		if (originalState) {
+			const stateToRestore = originalState;
+			originalState = undefined;
+			if (stateToRestore.model) {
+				await nycode.setModel(stateToRestore.model);
+			}
+			nycode.setThinkingLevel(stateToRestore.thinkingLevel);
+			nycode.setActiveTools(stateToRestore.tools);
+			ctx.ui.notify("Preset cleared, defaults restored", "info");
+		} else {
+			ctx.ui.notify("Preset cleared", "info");
+		}
+		updateStatus(ctx);
+	}
+
+	/**
 	 * Build description string for a preset.
 	 */
 	function buildPresetDescription(preset: Preset): string {
 		const parts: string[] = [];
 
 		if (preset.provider && preset.model) {
-			parts.push(`${preset.provider}/${preset.model}`);
+			parts.push(`${sanitizeInline(preset.provider)}/${sanitizeInline(preset.model)}`);
 		}
 		if (preset.thinkingLevel) {
-			parts.push(`thinking:${preset.thinkingLevel}`);
+			parts.push(`thinking:${sanitizeInline(preset.thinkingLevel)}`);
 		}
 		if (preset.tools) {
-			parts.push(`tools:${preset.tools.join(",")}`);
+			parts.push(`tools:${preset.tools.map(sanitizeInline).join(",")}`);
 		}
 		if (preset.instructions) {
-			const truncated =
-				preset.instructions.length > 30 ? `${preset.instructions.slice(0, 27)}...` : preset.instructions;
+			const safeInstructions = sanitizeInline(preset.instructions);
+			const truncated = safeInstructions.length > 30 ? `${safeInstructions.slice(0, 27)}...` : safeInstructions;
 			parts.push(`"${truncated}"`);
 		}
 
 		return parts.join(" | ");
+	}
+
+	function notifyNoPresets(ctx: ExtensionContext): void {
+		const globalPath = sanitizeInline(join(getAgentDir(), "presets.json"));
+		const projectPath = sanitizeInline(join(ctx.cwd, CONFIG_DIR_NAME, "presets.json"));
+		ctx.ui.notify(`No presets defined. Add presets to ${globalPath} or ${projectPath}`, "warning");
 	}
 
 	/**
@@ -200,10 +340,7 @@ export default function presetExtension(nycode: ExtensionAPI) {
 		const presetNames = Object.keys(presets);
 
 		if (presetNames.length === 0) {
-			ctx.ui.notify(
-				`No presets defined. Add presets to ${join(getAgentDir(), "presets.json")} or ${join(ctx.cwd, CONFIG_DIR_NAME, "presets.json")}`,
-				"warning",
-			);
+			notifyNoPresets(ctx);
 			return;
 		}
 
@@ -211,9 +348,10 @@ export default function presetExtension(nycode: ExtensionAPI) {
 		const items: SelectItem[] = presetNames.map((name) => {
 			const preset = presets[name];
 			const isActive = name === activePresetName;
+			const safeName = sanitizeInline(name);
 			return {
 				value: name,
-				label: isActive ? `${name} (active)` : name,
+				label: isActive ? `${safeName} (active)` : safeName,
 				description: buildPresetDescription(preset),
 			};
 		});
@@ -270,27 +408,14 @@ export default function presetExtension(nycode: ExtensionAPI) {
 		if (!result) return;
 
 		if (result === "(none)") {
-			// Clear preset and restore original state
-			activePresetName = undefined;
-			activePreset = undefined;
-			if (originalState) {
-				if (originalState.model) {
-					await nycode.setModel(originalState.model);
-				}
-				nycode.setThinkingLevel(originalState.thinkingLevel);
-				nycode.setActiveTools(originalState.tools);
-			} else {
-				nycode.setActiveTools(["read", "bash", "edit", "write"]);
-			}
-			ctx.ui.notify("Preset cleared, defaults restored", "info");
-			updateStatus(ctx);
+			await clearPreset(ctx);
 			return;
 		}
 
 		const preset = presets[result];
 		if (preset) {
 			await applyPreset(result, preset, ctx);
-			ctx.ui.notify(`Preset "${result}" activated`, "info");
+			ctx.ui.notify(`Preset "${sanitizeInline(result)}" activated`, "info");
 			updateStatus(ctx);
 		}
 	}
@@ -300,7 +425,7 @@ export default function presetExtension(nycode: ExtensionAPI) {
 	 */
 	function updateStatus(ctx: ExtensionContext) {
 		if (activePresetName) {
-			ctx.ui.setStatus("preset", ctx.ui.theme.fg("accent", `preset:${activePresetName}`));
+			ctx.ui.setStatus("preset", ctx.ui.theme.fg("accent", `preset:${sanitizeInline(activePresetName)}`));
 		} else {
 			ctx.ui.setStatus("preset", undefined);
 		}
@@ -313,10 +438,7 @@ export default function presetExtension(nycode: ExtensionAPI) {
 	async function cyclePreset(ctx: ExtensionContext): Promise<void> {
 		const presetNames = getPresetOrder();
 		if (presetNames.length === 0) {
-			ctx.ui.notify(
-				`No presets defined. Add presets to ${join(getAgentDir(), "presets.json")} or ${join(ctx.cwd, CONFIG_DIR_NAME, "presets.json")}`,
-				"warning",
-			);
+			notifyNoPresets(ctx);
 			return;
 		}
 
@@ -327,19 +449,7 @@ export default function presetExtension(nycode: ExtensionAPI) {
 		const nextName = cycleList[nextIndex];
 
 		if (nextName === "(none)") {
-			activePresetName = undefined;
-			activePreset = undefined;
-			if (originalState) {
-				if (originalState.model) {
-					await nycode.setModel(originalState.model);
-				}
-				nycode.setThinkingLevel(originalState.thinkingLevel);
-				nycode.setActiveTools(originalState.tools);
-			} else {
-				nycode.setActiveTools(["read", "bash", "edit", "write"]);
-			}
-			ctx.ui.notify("Preset cleared, defaults restored", "info");
-			updateStatus(ctx);
+			await clearPreset(ctx);
 			return;
 		}
 
@@ -347,7 +457,7 @@ export default function presetExtension(nycode: ExtensionAPI) {
 		if (!preset) return;
 
 		await applyPreset(nextName, preset, ctx);
-		ctx.ui.notify(`Preset "${nextName}" activated`, "info");
+		ctx.ui.notify(`Preset "${sanitizeInline(nextName)}" activated`, "info");
 		updateStatus(ctx);
 	}
 
@@ -365,16 +475,21 @@ export default function presetExtension(nycode: ExtensionAPI) {
 			// If preset name provided, apply directly
 			if (args?.trim()) {
 				const name = args.trim();
+				const configError = presetErrors.get(name);
+				if (configError) {
+					ctx.ui.notify(configError, "error");
+					return;
+				}
 				const preset = presets[name];
 
 				if (!preset) {
-					const available = Object.keys(presets).join(", ") || "(none defined)";
-					ctx.ui.notify(`Unknown preset "${name}". Available: ${available}`, "error");
+					const available = Object.keys(presets).map(sanitizeInline).join(", ") || "(none defined)";
+					ctx.ui.notify(`Unknown preset "${sanitizeInline(name)}". Available: ${available}`, "error");
 					return;
 				}
 
 				await applyPreset(name, preset, ctx);
-				ctx.ui.notify(`Preset "${name}" activated`, "info");
+				ctx.ui.notify(`Preset "${sanitizeInline(name)}" activated`, "info");
 				updateStatus(ctx);
 				return;
 			}
@@ -396,18 +511,28 @@ export default function presetExtension(nycode: ExtensionAPI) {
 	// Initialize on session start
 	nycode.on("session_start", async (_event, ctx) => {
 		// Load presets from config files
-		presets = loadPresets(ctx.cwd);
+		const loaded = loadPresets(ctx.cwd);
+		presets = loaded.presets;
+		presetErrors = loaded.presetErrors;
+		for (const loadError of loaded.loadErrors) {
+			ctx.ui.notify(loadError, "warning");
+		}
 
 		// Check for --preset flag
 		const presetFlag = nycode.getFlag("preset");
 		if (typeof presetFlag === "string" && presetFlag) {
-			const preset = presets[presetFlag];
-			if (preset) {
-				await applyPreset(presetFlag, preset, ctx);
-				ctx.ui.notify(`Preset "${presetFlag}" activated`, "info");
+			const configError = presetErrors.get(presetFlag);
+			if (configError) {
+				ctx.ui.notify(configError, "error");
 			} else {
-				const available = Object.keys(presets).join(", ") || "(none defined)";
-				ctx.ui.notify(`Unknown preset "${presetFlag}". Available: ${available}`, "warning");
+				const preset = presets[presetFlag];
+				if (preset) {
+					await applyPreset(presetFlag, preset, ctx);
+					ctx.ui.notify(`Preset "${sanitizeInline(presetFlag)}" activated`, "info");
+				} else {
+					const available = Object.keys(presets).map(sanitizeInline).join(", ") || "(none defined)";
+					ctx.ui.notify(`Unknown preset "${sanitizeInline(presetFlag)}". Available: ${available}`, "warning");
+				}
 			}
 		}
 

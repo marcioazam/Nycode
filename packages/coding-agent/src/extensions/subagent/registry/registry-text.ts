@@ -4,6 +4,7 @@
  * each is a pure string function the tests can pin directly.
  */
 
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { capForContext } from "../../_shared/web/output-guard.ts";
 import {
 	allBackgroundRuns,
@@ -17,6 +18,7 @@ import {
 import { fleetStatusLines, sendEnabled, stopOwnRun } from "../fleet/source.ts";
 import { currentFleetDir, readRecords, requestStop, undeliveredCount } from "../fleet/store.ts";
 import type { LeadSendOutcome } from "../fleet/types.ts";
+import { framedReport } from "../handback/index.ts";
 import type { AgentConfig, AgentSource } from "./agents.ts";
 
 /** AC4: messages sent with `send` that no turn of the run consumed; empty when none or when send is off. */
@@ -47,7 +49,7 @@ export function backgroundCompletionText(
 	const output =
 		run.reportedToParent && run.state === "done" && !run.partial
 			? CLOSING_TEXT_OMITTED
-			: capForContext(run.output ?? "") || "(no output)";
+			: capForContext(framedReport(run.agent, run.output ?? "")) || "(no output)";
 	// A child that dies at boot writes its reason only to stderr; without this the
 	// notice reads "failed after 0 turns ... (no output)" with nothing to act on.
 	const diagnostics = run.state === "failed" && run.stderr ? `\n\nstderr tail:\n${capForContext(run.stderr)}` : "";
@@ -154,6 +156,8 @@ type BackgroundRunView = Pick<BackgroundRun, "id" | "agent" | "task" | "state" |
 const TASK_PREVIEW_CHARS = 60;
 const TAIL_PREVIEW_CHARS = 200;
 
+const safeLine = (text: string): string => sanitizarTextoPlano(text).replace(/\s+/g, " ").trim();
+
 /** Truncate to at most `max` codepoints, iterating by codepoint so a multi-byte
  * character on the boundary is never cut into a lone surrogate. Returns the whole
  * string when it already fits, so a caller can tell it did not clip. */
@@ -166,9 +170,10 @@ function clipCodepoints(text: string, max: number): string {
  * diagnostics a boot failure leaves), the latest assistant text otherwise. */
 function runOutputTail(run: BackgroundRunView): string | undefined {
 	const stderrTail = run.state === "failed" ? run.stderr?.trim() : undefined;
-	const raw = (stderrTail || run.output)?.trim();
+	const raw = sanitizarTextoPlano(stderrTail || run.output || "").trim();
 	if (!raw) return undefined;
-	const last = raw.split("\n").at(-1)?.trim() ?? "";
+	const last = raw.split("\n").at(-1)?.replace(/\s+/g, " ").trim() ?? "";
+	if (!last) return undefined;
 	const shortened = clipCodepoints(last, TAIL_PREVIEW_CHARS);
 	const clipped = shortened === last ? last : `${shortened}...`;
 	return stderrTail ? `stderr: ${clipped}` : clipped;
@@ -181,8 +186,8 @@ export function tasksStatusText(runs: ReadonlyArray<BackgroundRunView>): string 
 	return runs
 		.map((run) => {
 			const plural = run.turns === 1 ? "" : "s";
-			const label = run.state === "running" ? "running" : `${run.state} (${run.turns} turn${plural})`;
-			const head = `${run.id} ${run.agent}: ${label} - ${clipCodepoints(run.task, TASK_PREVIEW_CHARS)}`;
+			const label = run.state === "running" ? "running" : `${safeLine(run.state)} (${run.turns} turn${plural})`;
+			const head = `${safeLine(run.id)} ${safeLine(run.agent)}: ${label} - ${clipCodepoints(safeLine(run.task), TASK_PREVIEW_CHARS)}`;
 			const tail = runOutputTail(run);
 			return tail ? `${head}\n  ${tail}` : head;
 		})
@@ -203,7 +208,7 @@ export function agentsListText(agents: ReadonlyArray<Pick<AgentConfig, "name" | 
 	for (const source of AGENT_SOURCE_ORDER) {
 		const group = agents.filter((agent) => agent.source === source);
 		if (group.length === 0) continue;
-		const lines = group.map((agent) => `  ${agent.name} - ${agent.filePath}`).join("\n");
+		const lines = group.map((agent) => `  ${safeLine(agent.name)} - ${safeLine(agent.filePath)}`).join("\n");
 		sections.push(`${source}:\n${lines}`);
 	}
 	return `${sections.join("\n")}\n\n${AGENTS_DIR_HINT}`;

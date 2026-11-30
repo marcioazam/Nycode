@@ -11,6 +11,7 @@ import type { ThinkingLevel } from "@nycode/agent-core";
 import type { Model } from "@nycode/ai/compat";
 import { type Component, TuiAltScreen } from "@nycode/tui";
 import { APP_NAME } from "../../../config.ts";
+import type { PromptDisposition } from "../../../core/agent-session.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "../../../core/defaults.ts";
 import { configureHttpDispatcher, formatHttpIdleTimeoutMs } from "../../../core/http-dispatcher.ts";
 import { findExactModelReferenceMatch } from "../../../core/model-resolver.ts";
@@ -36,28 +37,38 @@ export const selectorMethods = {
 		this.compactionQueuedMessages = [];
 		this.updatePendingMessagesDisplay();
 
+		const consumed = new Set<number>();
 		const restoreQueue = (error: unknown) => {
 			this.session.clearQueue();
-			this.compactionQueuedMessages = queuedMessages;
+			const restorable = queuedMessages.filter((_, index) => !consumed.has(index));
+			this.compactionQueuedMessages = [...restorable, ...this.compactionQueuedMessages];
 			this.updatePendingMessagesDisplay();
 			this.showError(
-				`Failed to send queued message${queuedMessages.length > 1 ? "s" : ""}: ${
+				`Failed to send queued message${restorable.length > 1 ? "s" : ""}: ${
 					error instanceof Error ? error.message : String(error)
 				}`,
 			);
 		};
 
+		const replayQueuedMessage = async (index: number): Promise<void> => {
+			const message = queuedMessages[index];
+			if (this.isExtensionCommand(message.text)) {
+				await this.session.prompt(message.text);
+				consumed.add(index);
+			} else if (message.mode === "followUp") {
+				if ((await this.session.followUp(message.text)) === "handled") {
+					consumed.add(index);
+				}
+			} else if ((await this.session.steer(message.text)) === "handled") {
+				consumed.add(index);
+			}
+		};
+
 		try {
 			if (options?.willRetry) {
 				// When retry is pending, queue messages for the retry turn
-				for (const message of queuedMessages) {
-					if (this.isExtensionCommand(message.text)) {
-						await this.session.prompt(message.text);
-					} else if (message.mode === "followUp") {
-						await this.session.followUp(message.text);
-					} else {
-						await this.session.steer(message.text);
-					}
+				for (let index = 0; index < queuedMessages.length; index++) {
+					await replayQueuedMessage(index);
 				}
 				this.updatePendingMessagesDisplay();
 				return;
@@ -67,40 +78,69 @@ export const selectorMethods = {
 			const firstPromptIndex = queuedMessages.findIndex((message) => !this.isExtensionCommand(message.text));
 			if (firstPromptIndex === -1) {
 				// All extension commands - execute them all
-				for (const message of queuedMessages) {
-					await this.session.prompt(message.text);
+				for (let index = 0; index < queuedMessages.length; index++) {
+					await this.session.prompt(queuedMessages[index].text);
+					consumed.add(index);
 				}
 				return;
 			}
 
 			// Execute any extension commands before the first prompt
-			const preCommands = queuedMessages.slice(0, firstPromptIndex);
-			const firstPrompt = queuedMessages[firstPromptIndex];
-			const rest = queuedMessages.slice(firstPromptIndex + 1);
-
-			for (const message of preCommands) {
-				await this.session.prompt(message.text);
+			for (let index = 0; index < firstPromptIndex; index++) {
+				await this.session.prompt(queuedMessages[index].text);
+				consumed.add(index);
 			}
+
+			const firstPrompt = queuedMessages[firstPromptIndex];
+			let preflightDisposition: PromptDisposition | undefined;
+			let preflightSettled = false;
+			let resolvePreflight!: () => void;
+			let rejectPreflight!: (error: unknown) => void;
+			const preflightReady = new Promise<void>((resolve, reject) => {
+				resolvePreflight = resolve;
+				rejectPreflight = reject;
+			});
 
 			// Start a prompt when idle, or queue it into a run still finishing compaction.
-			const promptPromise = this.session
-				.prompt(firstPrompt.text, { streamingBehavior: firstPrompt.mode })
-				.catch((error) => {
-					restoreQueue(error);
-				});
+			// Wait for preflight to accept or reject before replaying the rest of the queue.
+			const promptPromise = this.session.prompt(firstPrompt.text, {
+				streamingBehavior: firstPrompt.mode,
+				preflightResult: (disposition) => {
+					if (preflightSettled) return;
+					preflightSettled = true;
+					preflightDisposition = disposition;
+					resolvePreflight();
+				},
+			});
+			void promptPromise.then(
+				() => {
+					if (!preflightSettled) {
+						preflightSettled = true;
+						resolvePreflight();
+					}
+				},
+				(error) => {
+					if (!preflightSettled) {
+						preflightSettled = true;
+						rejectPreflight(error);
+					} else {
+						this.showError(
+							`Failed to send queued message: ${error instanceof Error ? error.message : String(error)}`,
+						);
+					}
+				},
+			);
+
+			await preflightReady;
+			if (preflightDisposition !== "queued") {
+				consumed.add(firstPromptIndex);
+			}
 
 			// Queue remaining messages
-			for (const message of rest) {
-				if (this.isExtensionCommand(message.text)) {
-					await this.session.prompt(message.text);
-				} else if (message.mode === "followUp") {
-					await this.session.followUp(message.text);
-				} else {
-					await this.session.steer(message.text);
-				}
+			for (let index = firstPromptIndex + 1; index < queuedMessages.length; index++) {
+				await replayQueuedMessage(index);
 			}
 			this.updatePendingMessagesDisplay();
-			void promptPromise;
 		} catch (error) {
 			restoreQueue(error);
 		}

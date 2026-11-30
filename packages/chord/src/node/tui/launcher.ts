@@ -68,6 +68,9 @@ const TERMINAL_FILE = /^\/_chord\/tui\/(?:plugin\/)?[\w.~@-]+$/;
 /** The most frames held while a prompt is open: 1 MiB (characters); later ones are dropped. */
 const MAX_HELD = 1024 * 1024;
 
+/** The most bytes queued on the terminal output stream before sandbox frames are dropped until it drains. */
+const MAX_OUTPUT_BUFFER = 1024 * 1024;
+
 /** The most link sockets the sandbox may have open at once. */
 const MAX_SOCKETS = 4;
 
@@ -123,9 +126,13 @@ class Launcher {
 	readonly #input: NonNullable<TerminalOptions["input"]>;
 	readonly #output: NonNullable<TerminalOptions["output"]>;
 	readonly #sockets = new Map<number, WebSocket>();
+	readonly #abort = new AbortController();
 	#sandbox: Sandbox | undefined;
 	/** The running base bundle's hash: an `outdated` sandbox restarts only for another. */
 	#base = "";
+	/** Single in-flight outdated check/restart so concurrent signals never overlap or survive `finish`. */
+	#restarting: Promise<void> | undefined;
+	#outdatedPending = false;
 	/**
 	 * Whether an action is being confirmed (one at a time), from its request to its end: meanwhile the sandbox's frames
 	 * are held (`#held`, at most `MAX_HELD` bytes), so nothing draws over the prompt, even before it appears.
@@ -139,6 +146,8 @@ class Launcher {
 		| undefined;
 	#held: string[] = [];
 	#heldBytes = 0;
+	/** Whether sandbox frames were dropped for output backpressure and a drain redraw is armed. */
+	#outputDraining = false;
 	#finished = false;
 	#exit!: (code: number) => void;
 	readonly exited = new Promise<number>((resolve) => {
@@ -157,6 +166,12 @@ class Launcher {
 	readonly #onResize = (): void => {
 		if (this.#prompt !== undefined) this.#drawPrompt();
 		this.#sandbox?.post({ kind: "resize", columns: this.#columns, rows: this.#rows });
+	};
+	readonly #onDrain = (): void => {
+		this.#outputDraining = false;
+		if (!this.#finished && !this.#confirming) {
+			this.#sandbox?.post({ kind: "resize", columns: this.#columns, rows: this.#rows });
+		}
 	};
 	/** When the last Ctrl-C keys came: three within a second end the client. */
 	#interrupts: number[] = [];
@@ -207,8 +222,11 @@ class Launcher {
 	async finish(code: number): Promise<void> {
 		if (this.#finished) return;
 		this.#finished = true;
+		this.#abort.abort();
 		this.#input.off("data", this.#onInput);
 		this.#output.off("resize", this.#onResize);
+		this.#output.off("drain", this.#onDrain);
+		this.#outputDraining = false;
 		process.off("exit", this.#onExit);
 		if (process.platform !== "win32") process.off("SIGUSR1", ignoreSignal);
 		if (this.#input.isTTY === true) this.#input.setRawMode?.(false);
@@ -216,14 +234,21 @@ class Launcher {
 		this.#prompt = undefined;
 		this.#output.write(RESET_MODES);
 		this.#closeSockets();
-		await this.#sandbox?.terminate();
+		const sandbox = this.#sandbox;
+		this.#sandbox = undefined;
+		await sandbox?.terminate();
+		await this.#restarting;
 		this.#exit(code);
 	}
 
 	/** A new sandbox with what the server serves now. */
 	async #startSandbox(): Promise<void> {
 		const start = JSON.parse(await this.#get(`${PREFIX}start`)) as TuiStart;
-		const [source, combined] = await Promise.all([this.#get(start.script), this.#get(start.combined)]);
+		// Server-supplied bundle paths are wire input: confine them to the terminal surface before fetching.
+		const script = terminalFile(start.script, this.#url);
+		const combinedPath = terminalFile(start.combined, this.#url);
+		const [source, combined] = await Promise.all([this.#get(script), this.#get(combinedPath)]);
+		if (this.#finished) return;
 		this.#base = start.base;
 		const colors =
 			this.#options.colors ?? (/truecolor|24bit/.test(process.env.COLORTERM ?? "") ? "truecolor" : "256");
@@ -237,30 +262,41 @@ class Launcher {
 			locales: this.#options.locales ?? systemLocales(),
 		} as const;
 		this.#requests = 0;
-		this.#sandbox = await Sandbox.start(
+		let sandbox: Sandbox | undefined;
+		sandbox = await Sandbox.start(
 			source,
 			bridge,
-			(message) => this.#message(message),
-			() => void this.finish(1),
+			(message) => {
+				if (!this.#finished && sandbox !== undefined && this.#sandbox === sandbox) this.#message(sandbox, message);
+			},
+			() => {
+				if (!this.#finished && sandbox !== undefined && this.#sandbox === sandbox) void this.finish(1);
+			},
 		);
+		// `finish` may have run while the child was starting: never leave an orphaned sandbox alive.
+		if (this.#finished) {
+			await sandbox.terminate();
+			return;
+		}
+		this.#sandbox = sandbox;
 	}
 
-	/** One message of the sandbox; one the launcher fails on ends the client, never the launcher's process. */
-	#message(message: SandboxMessage): void {
+	/** One message of `sandbox`; one the launcher fails on ends the client, never the launcher's process. */
+	#message(sandbox: Sandbox, message: SandboxMessage): void {
 		try {
-			this.#handle(message);
+			this.#handle(sandbox, message);
 		} catch {
 			void this.finish(1);
 		}
 	}
 
-	#handle(message: SandboxMessage): void {
+	#handle(sandbox: Sandbox, message: SandboxMessage): void {
 		switch (message.kind) {
 			case "write":
 				this.#write(message.data);
 				return;
 			case "socket_open":
-				this.#openSocket(message.socket);
+				this.#openSocket(sandbox, message.socket);
 				return;
 			case "socket_send":
 				this.#send(message.socket, message.bytes);
@@ -269,10 +305,10 @@ class Launcher {
 				this.#sockets.get(message.socket)?.close();
 				return;
 			case "request":
-				void this.#answer(message.id, message.request);
+				void this.#answer(sandbox, message.id, message.request);
 				return;
 			case "outdated":
-				void this.#outdated();
+				this.#outdated();
 				return;
 			case "failed":
 				this.#output.write("terminal: the terminal client failed to start\n");
@@ -283,7 +319,7 @@ class Launcher {
 		}
 	}
 
-	/** Writes the sandbox's frame through the output filter (held while a prompt is open); one over 64 KiB is dropped. */
+	/** Writes the sandbox's frame through the output filter (held while a prompt is open); frames over 64 KiB or past `MAX_OUTPUT_BUFFER` queued bytes are dropped. */
 	#write(data: string): void {
 		if (this.#confirming) {
 			if (typeof data === "string" && this.#heldBytes + data.length <= MAX_HELD) {
@@ -292,32 +328,56 @@ class Launcher {
 			}
 			return;
 		}
+		if (this.#output.writableLength >= MAX_OUTPUT_BUFFER) {
+			this.#armDrain();
+			return;
+		}
 		try {
-			this.#output.write(filterOutput(data));
+			const filtered = filterOutput(data);
+			if (this.#output.writableLength + Buffer.byteLength(filtered) > MAX_OUTPUT_BUFFER) {
+				this.#armDrain();
+				return;
+			}
+			this.#output.write(filtered);
 		} catch {
 			// Over 64 KiB (or no text): dropped, as an escape it could hide would be.
 		}
 	}
 
-	/** Opens socket `socket` to the links endpoint with the launcher's token, relaying it to the sandbox. */
-	#openSocket(socket: number): void {
+	#armDrain(): void {
+		if (this.#outputDraining) return;
+		this.#outputDraining = true;
+		this.#output.once("drain", this.#onDrain);
+	}
+
+	/** Opens socket `socket` to the links endpoint with the launcher's token, relaying it to `sandbox`. */
+	#openSocket(sandbox: Sandbox, socket: number): void {
+		// Duplicate ids are malformed sandbox behaviour: a genuine client allocates each socket id once.
+		if (this.#sockets.has(socket)) {
+			void this.finish(1);
+			return;
+		}
 		// A few at a time: the connection loop needs one; a runaway sandbox gets no more.
 		if (this.#sockets.size >= MAX_SOCKETS) {
-			this.#sandbox?.post({ kind: "socket_closed", socket });
+			sandbox.post({ kind: "socket_closed", socket });
 			return;
 		}
 		const target = new URL("/chord", this.#url);
 		target.protocol = target.protocol === "https:" ? "wss:" : "ws:";
 		const ws = new WebSocket(target, { headers: this.#headers });
 		this.#sockets.set(socket, ws);
-		ws.on("open", () => this.#sandbox?.post({ kind: "socket_opened", socket }));
+		// Every event checks map and sandbox ownership so abandoned sockets never feed a newer generation.
+		const owned = (): boolean => !this.#finished && this.#sandbox === sandbox && this.#sockets.get(socket) === ws;
+		ws.on("open", () => {
+			if (owned()) sandbox.post({ kind: "socket_opened", socket });
+		});
 		ws.on("message", (data: Buffer) => {
-			this.#sandbox?.post({ kind: "socket_message", socket, bytes: new Uint8Array(data) });
+			if (owned()) sandbox.post({ kind: "socket_message", socket, bytes: new Uint8Array(data) });
 		});
 		const closed = (): void => {
 			if (this.#sockets.get(socket) !== ws) return;
 			this.#sockets.delete(socket);
-			this.#sandbox?.post({ kind: "socket_closed", socket });
+			if (!this.#finished && this.#sandbox === sandbox) sandbox.post({ kind: "socket_closed", socket });
 		};
 		ws.on("close", closed);
 		ws.on("error", closed);
@@ -334,11 +394,8 @@ class Launcher {
 		else ws.send(bytes);
 	}
 
-	/** Answers the sandbox's request `id`. */
-	async #answer(id: number, request: BridgeRequest): Promise<void> {
-		// The sandbox that asked: a reply never goes to the one a restart started meanwhile.
-		const sandbox = this.#sandbox;
-		if (sandbox === undefined) return;
+	/** Answers `sandbox`'s request `id`. */
+	async #answer(sandbox: Sandbox, id: number, request: BridgeRequest): Promise<void> {
 		if (this.#requests >= MAX_REQUESTS) {
 			sandbox.post({ kind: "refused", id, message: "terminal: too many requests at once" });
 			return;
@@ -424,34 +481,60 @@ class Launcher {
 		answer(yes);
 	}
 
-	/** The sandbox says its code is outdated: a new sandbox only when the server's base bundle is another. */
-	async #outdated(): Promise<void> {
-		const base = JSON.parse(await this.#get(`${PREFIX}base`).catch(() => "null")) as unknown;
-		if (typeof base === "string" && base !== this.#base) await this.#restart();
+	/** The sandbox says its code is outdated: serialized behind one loop and cancelled on `finish`. */
+	#outdated(): void {
+		if (this.#finished) return;
+		this.#outdatedPending = true;
+		if (this.#restarting !== undefined) return;
+		this.#restarting = this.#drainOutdated().finally(() => {
+			this.#restarting = undefined;
+		});
+	}
+
+	/** Checks `/base` and restarts one sandbox at a time while newer `outdated` signals arrive. */
+	async #drainOutdated(): Promise<void> {
+		while (this.#outdatedPending && !this.#finished) {
+			this.#outdatedPending = false;
+			const base = JSON.parse(await this.#get(`${PREFIX}base`).catch(() => "null")) as unknown;
+			if (this.#finished) return;
+			if (typeof base === "string" && base !== this.#base) await this.#restart();
+		}
 	}
 
 	/** The server has a new base bundle: a new sandbox with it, the old one ended. */
 	async #restart(): Promise<void> {
 		this.#closeSockets();
-		await this.#sandbox?.terminate();
+		const previous = this.#sandbox;
 		this.#sandbox = undefined;
+		await previous?.terminate();
+		if (this.#finished) return;
 		try {
 			await this.#startSandbox();
-			this.#onResize();
+			if (!this.#finished) this.#onResize();
 		} catch {
-			await this.finish(1);
+			// Do not await `finish` here: `finish` awaits `#restarting`, which owns this call.
+			if (!this.#finished) void this.finish(1);
 		}
 	}
 
 	#closeSockets(): void {
-		for (const ws of this.#sockets.values()) ws.close();
+		// Clear ownership before terminating so close/error/message events emitted during teardown are ignored.
+		const sockets = [...this.#sockets.values()];
 		this.#sockets.clear();
+		for (const ws of sockets) ws.terminate();
 	}
 
-	/** The text at `path` on the server, signed in; at most 8 MiB, read no further. */
+	/** The text at `path` on the server, signed in; redirects are refused; at most 8 MiB, read no further. */
 	async #get(path: string): Promise<string> {
-		const response = await fetch(new URL(path, this.#url), { headers: this.#headers });
-		if (!response.ok || response.body === null) throw new Error(`terminal: GET ${path} answered ${response.status}`);
+		const response = await fetch(new URL(path, this.#url), {
+			headers: this.#headers,
+			redirect: "manual",
+			signal: this.#abort.signal,
+		});
+		if (!response.ok || response.body === null) {
+			void response.body?.cancel();
+			throw new Error(`terminal: GET ${path} answered ${response.status}`);
+		}
 		if (Number(response.headers.get("content-length") ?? 0) > MAX_BUNDLE)
 			throw new Error(`terminal: ${path} exceeds 8 MiB`);
 		const chunks: Uint8Array[] = [];

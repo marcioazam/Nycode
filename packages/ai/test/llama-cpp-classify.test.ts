@@ -384,6 +384,50 @@ describe("llama.cpp classifier", () => {
 		expect(llamaServerRoot("http://127.0.0.1:9931")).toBe("http://127.0.0.1:9931");
 	});
 
+	it("retries transient fetch network errors on completion requests", async () => {
+		const server = fakeServer({ next: () => ({ A: -0.1, B: -2.5 }) });
+		let completionCalls = 0;
+		const flakyFetch: typeof globalThis.fetch = async (input, init) => {
+			if (new URL(String(input)).pathname === "/completion") {
+				completionCalls++;
+				if (completionCalls <= 2) {
+					throw new TypeError("fetch failed: connect ECONNREFUSED");
+				}
+			}
+			return server.fetch(input, init);
+		};
+		const questions: ClassifierContext["questions"] = {
+			pick: { type: "choice", instructions: "Pick one", criteria: { a: "", b: "" } },
+		};
+
+		const result = await classify(model(), { state: {}, questions }, { fetch: flakyFetch });
+
+		expect(result.errorMessage).toBeUndefined();
+		expect(result.stopReason).toBe("stop");
+		expect(result.answers.pick).toMatchObject({ type: "choice", choice: "a" });
+		expect(completionCalls).toBe(3);
+	});
+
+	it("does not retry malformed JSON responses from completion requests", async () => {
+		const server = fakeServer();
+		let completionCalls = 0;
+		const badJsonFetch: typeof globalThis.fetch = async (input, init) => {
+			if (new URL(String(input)).pathname === "/completion") {
+				completionCalls++;
+				return new Response("not json", { status: 200, headers: { "content-type": "application/json" } });
+			}
+			return server.fetch(input, init);
+		};
+		const questions: ClassifierContext["questions"] = {
+			pick: { type: "choice", instructions: "Pick one", criteria: { a: "", b: "" } },
+		};
+
+		const result = await classify(model(), { state: {}, questions }, { fetch: badJsonFetch });
+
+		expect(result.stopReason).toBe("error");
+		expect(completionCalls).toBe(1);
+	});
+
 	it("computes TypeSafe's confidence and expected scores", () => {
 		expect(peakConfidence([0.89, 0.06, 0.05])).toBeCloseTo(0.835);
 		expect(peakConfidence([0.5, 0.5])).toBe(0);

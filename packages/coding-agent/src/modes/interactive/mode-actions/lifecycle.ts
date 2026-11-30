@@ -280,8 +280,9 @@ export const lifecycleMethods = {
 		}
 		// If not streaming, Alt+Enter acts like regular Enter (trigger onSubmit)
 		else if (this.editor.onSubmit) {
+			const raw = this.editor.getText().trim();
 			this.editor.setText("");
-			this.editor.onSubmit(text);
+			this.editor.onSubmit(text, raw);
 		}
 	},
 

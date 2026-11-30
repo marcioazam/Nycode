@@ -9,7 +9,7 @@ import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@nycode/ai";
 import { setCapabilityOverrides } from "@nycode/tui";
 import chalk from "chalk";
-import { type Args, type Mode, normalizeSessionName, parseArgs, printHelp } from "./cli/args.ts";
+import { type Args, loadOutputSchema, type Mode, normalizeSessionName, parseArgs, printHelp } from "./cli/args.ts";
 import {
 	type AuthCheckResult,
 	checkProviderAuth,
@@ -31,7 +31,7 @@ import { runAuthLogout } from "./cli/auth-logout.ts";
 import { createProcessLoginTerminal } from "./cli/auth-terminal.ts";
 import { resolveCredentialForPrint } from "./cli/credential-print.ts";
 import { processFileArguments } from "./cli/file-processor.ts";
-import { buildInitialMessage } from "./cli/initial-message.ts";
+import { buildInitialMessage, decodeStdinBytes } from "./cli/initial-message.ts";
 import { listModels } from "./cli/list-models.ts";
 import { createProjectTrustContext } from "./cli/project-trust.ts";
 import { selectSession } from "./cli/session-picker.ts";
@@ -92,13 +92,12 @@ async function readPipedStdin(): Promise<string | undefined> {
 	}
 
 	return new Promise((resolve) => {
-		let data = "";
-		process.stdin.setEncoding("utf8");
-		process.stdin.on("data", (chunk) => {
-			data += chunk;
+		const chunks: Buffer[] = [];
+		process.stdin.on("data", (chunk: Buffer) => {
+			chunks.push(chunk);
 		});
 		process.stdin.on("end", () => {
-			resolve(data.trim() || undefined);
+			resolve(decodeStdinBytes(Buffer.concat(chunks)).trim() || undefined);
 		});
 		process.stdin.resume();
 	});
@@ -120,6 +119,17 @@ function resolveAppMode(parsed: Args, stdinIsTTY: boolean, stdoutIsTTY: boolean)
 		return "print";
 	}
 	return "interactive";
+}
+
+/** Load `--output-schema` before any session work; it is valid only in print and json modes. */
+function resolveOutputSchemaOrExit(parsed: Args, appMode: AppMode): Record<string, unknown> | undefined {
+	if (parsed.outputSchema === undefined) return undefined;
+	const loaded = loadOutputSchema(parsed.outputSchema, appMode);
+	if (loaded.kind === "error") {
+		console.error(chalk.red(`Error: ${loaded.message}`));
+		process.exit(1);
+	}
+	return loaded.schema;
 }
 
 function toPrintOutputMode(appMode: AppMode): Exclude<Mode, "rpc"> {
@@ -714,6 +724,7 @@ export async function main(args: string[], options?: MainOptions) {
 
 	validateForkFlags(parsed);
 	validateSessionIdFlags(parsed);
+	const outputSchema = resolveOutputSchemaOrExit(parsed, appMode);
 
 	// Run migrations (pass cwd for project-local migrations)
 	const { migratedAuthProviders: migratedProviders, deprecationWarnings } = runMigrations(cwd);
@@ -944,6 +955,7 @@ export async function main(args: string[], options?: MainOptions) {
 			excludeTools: sessionOptions.excludeTools,
 			noTools: sessionOptions.noTools,
 			customTools: sessionOptions.customTools,
+			outputSchema,
 		});
 		const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
 		if (created.session.model && cliThinkingOverride) {
@@ -1072,6 +1084,7 @@ export async function main(args: string[], options?: MainOptions) {
 		if (startupBenchmark) {
 			await interactiveMode.init();
 			time("interactiveMode.init");
+			process.stderr.write("NYCODE_STARTUP_BENCHMARK_READY\n");
 			// Give the TUI's stdin handler a brief chance to consume terminal query replies
 			// (Kitty keyboard protocol, device attributes, cell size) before restoring the terminal.
 			await new Promise((resolve) => setTimeout(resolve, 150));
@@ -1097,6 +1110,7 @@ export async function main(args: string[], options?: MainOptions) {
 			messages: parsed.messages,
 			initialMessage,
 			initialImages,
+			outputLastMessage: parsed.outputLastMessage,
 		});
 		stopThemeWatcher();
 		restoreStdout();

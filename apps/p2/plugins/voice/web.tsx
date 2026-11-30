@@ -28,7 +28,7 @@ import {
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Chat } from "../chat/contract.ts";
 import { ChatMode, DEFAULT_AGENT_NAME } from "../chat-mode/contract.ts";
-import { engineLabel, languagesOf, resolved, resolveVoice } from "./choice.ts";
+import { engineLabel, languagesOf, resolved, resolveVoice, written } from "./choice.ts";
 import { VoiceMode, VoiceService } from "./contract.ts";
 import { VoiceEngine, type VoicePhase, type VoiceSettings } from "./engine.ts";
 import { DEFAULT_PAUSE, MAX_PAUSE, MIN_PAUSE, type Voices as VoiceConfig } from "./protocol.ts";
@@ -181,27 +181,31 @@ function useTalker(): { owner: boolean; talker: boolean } {
 	return { owner: useOwner(), talker: useCanWrite(useRoute().session) };
 }
 
+const DEFAULT_VOICE: VoiceSettings = { engine: "", voice: "", speed: 1.05 };
+
 /** The voice mode switch of a conversation (the owner's variant or a guest's) and its shared voice. */
 function useVoiceMode(input: { session: string; conversation: number } | undefined) {
 	const mode = useObject(VoiceMode, input);
 	const ownerMode = liveIn(mode, "owner");
 	const guestMode = liveIn(mode, "participant");
+	const enabled = useReadable(ownerMode?.enabled ?? guestMode?.enabled) ?? false;
 	const voice = useReadable(ownerMode?.voice ?? guestMode?.voice) ?? undefined;
 	const set = useMemo(
 		() =>
 			ownerMode
-				? (enabled: boolean) => ownerMode.set({ enabled }, BACKGROUND_CONTEXT)
+				? (value: boolean) => ownerMode.set({ enabled: value }, BACKGROUND_CONTEXT)
 				: guestMode
-					? (enabled: boolean) => guestMode.set({ enabled }, BACKGROUND_CONTEXT)
+					? (value: boolean) => guestMode.set({ enabled: value }, BACKGROUND_CONTEXT)
 					: undefined,
 		[ownerMode, guestMode],
 	);
-	return { ownerMode, voice: voice ?? undefined, set };
+	return { ownerMode, enabled, voice: voice ?? undefined, set };
 }
 
 function VoiceChip() {
 	const { owner, talker } = useTalker();
 	const config = useVoiceConfig(talker);
+	const fail = useComposerState().fail;
 	const { session, conversation = 1 } = useRoute();
 	const input = useMemo(
 		() => (session && talker ? { session, conversation } : undefined),
@@ -215,7 +219,9 @@ function VoiceChip() {
 	const chatRef = useRef<HeldIn<typeof Chat, "participant">>(undefined);
 	const chatModeRef = useRef({ enabled: false, name: DEFAULT_AGENT_NAME });
 	const orb = useRef<HTMLSpanElement>(null);
-	const settingsRef = useRef<VoiceSettings>(stored.value);
+	const settingsRef = useRef<VoiceSettings>(DEFAULT_VOICE);
+	const pendingModeRef = useRef<boolean | undefined>(undefined);
+	const syncSeqRef = useRef(0);
 
 	// One engine per conversation. It asks for the conversation's current reference, which is replaced after a server
 	// restart; leaving the conversation suspends its voice mode (`remembered`), closing the page ends it.
@@ -245,18 +251,59 @@ function VoiceChip() {
 		);
 	}, [input]);
 	const key = input ? `${input.session}#${input.conversation}` : undefined;
+	const chat = useObject(Chat, input, { variant: "participant" });
+	const { ownerMode, enabled: modeEnabled, voice: shared, set: setMode } = useVoiceMode(input);
+	const modeRef = useRef({ ownerMode, setMode });
+	modeRef.current = { ownerMode, setMode };
+
+	// Flush a queued enable/disable once VoiceMode is live. When the owner turns voice mode on in a conversation
+	// without a persisted voice yet, commit this browser's effective choice first so the prompt, guests and room agree.
+	const flushMode = useCallback(() => {
+		const wanted = pendingModeRef.current;
+		const { ownerMode: currentOwner, setMode: currentSet } = modeRef.current;
+		if (wanted === undefined || !currentSet) return;
+		pendingModeRef.current = undefined;
+		const seq = ++syncSeqRef.current;
+		void (async () => {
+			try {
+				if (wanted && currentOwner && currentOwner.voice.value === null && configRef.current) {
+					const choice = resolved(configRef.current, stored.value);
+					if (choice.engine && choice.voice) {
+						await currentOwner.choose(choice, BACKGROUND_CONTEXT);
+					}
+				}
+				if (syncSeqRef.current !== seq) return;
+				await currentSet(wanted);
+			} catch (error: unknown) {
+				if (syncSeqRef.current === seq) fail(error);
+			}
+		})();
+	}, [fail]);
+
 	useEffect(() => {
 		shown.set(engine);
 		// Back on a conversation whose voice mode was on: it starts again (blocked audio asks for a tap on the orb).
-		if (engine && key && remembered.has(key) && !engine.running) void engine.start();
+		if (engine && key && remembered.has(key) && !engine.running) {
+			void engine.start().then((started) => {
+				if (!started || !engine.running) {
+					remembered.delete(key);
+					return;
+				}
+				if (!ownerRef.current) {
+					pendingModeRef.current = true;
+					flushMode();
+				}
+			});
+		}
 		return () => {
+			syncSeqRef.current++;
+			pendingModeRef.current = undefined;
 			if (shown.engine === engine) shown.set(undefined);
 			// Leaving the conversation suspends its voice mode; it stays remembered and switched on.
 			if (engine?.running) engine.stop();
 		};
-	}, [engine, key]);
-	const chat = useObject(Chat, input, { variant: "participant" });
-	const { voice: shared, set: setMode } = useVoiceMode(input);
+	}, [engine, key, flushMode]);
+
 	const chatMode = useObject(ChatMode, input);
 	chatModeRef.current = {
 		enabled: useReadable(chatMode?.enabled) ?? false,
@@ -265,13 +312,18 @@ function VoiceChip() {
 	chatRef.current = chat;
 	// biome-ignore lint/correctness/useExhaustiveDependencies: the engine reads the new reference through chatRef.
 	useEffect(() => engine?.rebind(), [engine, chat]);
-	// A guest's switch lives with its object, which a suspended voice mode let go: on again once it is back.
+	// Flush a queued mode switch once VoiceMode becomes live; for a guest whose object reconnected while running,
+	// re-enable its ephemeral switch too.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: setMode/ownerMode signal that VoiceMode became live.
 	useEffect(() => {
-		if (!owner && key && remembered.has(key)) void setMode?.(true).catch(() => {});
-	}, [setMode, owner, key]);
-	// The conversation's voice, else (for the owner) this browser's last choice; the service's default fills the rest.
-	const mine = useStored();
-	settingsRef.current = shared ?? mine;
+		if (!owner && engine?.running && key && remembered.has(key) && pendingModeRef.current === undefined) {
+			pendingModeRef.current = true;
+		}
+		flushMode();
+	}, [setMode, ownerMode, owner, engine, key, flushMode]);
+	// Only the persisted conversation voice (or the service default when none is persisted yet) drives the room, so
+	// unpersisted localStorage never diverges from the agent's prompt or what guests see.
+	settingsRef.current = shared ?? DEFAULT_VOICE;
 	const {
 		engine: wantedEngine,
 		voice: wantedVoice,
@@ -310,15 +362,25 @@ function VoiceChip() {
 			engine.interrupt();
 			return;
 		}
-		const enabled = !engine.running;
-		if (key) {
-			if (enabled) remembered.add(key);
-			else remembered.delete(key);
+		// Turning off: either while running, or clearing an error when the durable conversation switch is still on.
+		if (engine.running || (engine.phase === "error" && modeEnabled)) {
+			if (key) remembered.delete(key);
+			engine.stop();
+			pendingModeRef.current = false;
+			flushMode();
+			return;
 		}
-		if (enabled) void engine.start();
-		else engine.stop();
-		void setMode?.(enabled).catch((error: unknown) => console.error("[voice]", error));
-	}, [engine, setMode, key]);
+		// Turning on: enable VoiceMode only once microphone startup succeeds (and commit any default voice first).
+		void engine.start().then((started) => {
+			if (!started || !engine.running) {
+				if (key) remembered.delete(key);
+				return;
+			}
+			if (key) remembered.add(key);
+			pendingModeRef.current = true;
+			flushMode();
+		});
+	}, [engine, key, modeEnabled, flushMode]);
 
 	if (!talker || !config || !engine) return null;
 	const error = engine.error;
@@ -339,9 +401,11 @@ function VoiceChip() {
 				aria-pressed={on}
 				aria-label={
 					!on
-						? error
-							? `Voice error: ${error}. Turn voice mode on`
-							: "Turn voice mode on"
+						? error && modeEnabled
+							? `Voice error: ${error}. Turn voice mode off`
+							: error
+								? `Voice error: ${error}. Turn voice mode on`
+								: "Turn voice mode on"
 						: engine.reading
 							? `${title}. Stop speaking`
 							: `${title}. Turn voice mode off`
@@ -421,7 +485,7 @@ function VoiceSheet({ config, owner, onClose }: { config: VoiceConfig; owner: bo
 
 	/** The owner's choice: the conversation's voice (what everyone hears), and this browser's default for the next. */
 	const update = (change: Partial<VoiceSettings>) => {
-		const next = resolved(config, { ...settings, ...change });
+		const next = written(config, settings, change);
 		sampling.current = next;
 		stored.set(next);
 		if (ownerMode) choose(next, () => ownerMode.choose(next, BACKGROUND_CONTEXT));

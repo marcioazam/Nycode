@@ -4,11 +4,38 @@
 
 ### Added
 
+- `AimdConcurrencyController` e `ProviderStopError` no nucleo de subagentes: damping 0.75x por epoca em 429, recuperacao +1 por janela e fail-fast em erros deterministas de provedor (achado 26 da auditoria ZCode)
+- Retry unico por turn de completion vazia (0 conteudo e 0 tokens de saida) e `signedReasoningReset` persistente via `context_edit` quando um provedor rejeita blocos de thinking assinados de outro modelo/gateway (achado 13 da auditoria ZCode)
+- `preferProviderOrError` / `NYCODE_STRICT_PROVIDER_SCOPE=1` no `resolveModelReference`: bloqueia fallback silencioso entre provedores com `reason="other_provider"` (achado 26 da auditoria ZCode)
 - Per-project subagent routing: a trusted project's `.nycode/subagent-routing.json` replaces the global policy; `/subagents-setup project` edits it and `/subagents-setup project off` removes it. Nested subagents inherit the file their parent used
 - Opt-in OS sandbox for local bash commands (`sandbox.mode: "workspace-write"`, `NYCODE_SANDBOX_MODE`): `bwrap` on Linux, `sandbox-exec` on macOS; the `.git` of each writable root is read-only inside it, so git commands that write the repository fail there
 - Eval-gated `experimental.*` settings, all off by default and each with a `NYCODE_EXP_*` variable: `pruneToolResults`, `freezeMemorySnapshot`, `imageOffloadOnOverflow`, `loopGuard`, `emptyResponseRetry`, `sessionSearch` (deferred `session_search` tool over a lazy SQLite FTS5 index), `anchoredContextDelta`, `subagentForkContext` and `subagentOutputSchema`
 - Team tasks accept `blockedBy` (validated as an acyclic graph; a blocked task cannot be claimed) and updates take `expectedRevision` (compare-and-swap)
 - `run tail` accepts an incremental `cursor`
+- `NYCODE_CODEMODE_PRECHECK=1` (off by default): a codemode script that reads a `tools.<name>` that is not callable fails before its first nested call instead of after the calls above that line ran (ZCode audit finding 14)
+- `NYCODE_READ_DEDUP=1` (off by default): a repeat `read` of the same path, offset and limit whose file has the same mtime and size returns a short stub while the earlier result is still in the active context (not compacted away, not cleared by a context edit, on the current branch); edit, write and any shell command drop the recorded reads (ZCode audit finding 09)
+- `NYCODE_READ_BEFORE_EDIT=1` (off by default): `edit` and `write` refuse an existing file that was not read in this session or changed on disk (mtime or size) since the last read; the tool's own edits count as seen (ZCode audit finding 24)
+- `NYCODE_EDIT_MATCHERS=1` (off by default): when an `edit` oldText does not match, it is retried without line-number prefixes (`cat -n` tab, `→` or `|` separators, consecutive numbers on every line), stripping them from newText too when every line carries one (ZCode audit finding 24)
+- `NYCODE_BASH_SEMANTIC_EXIT=1` (off by default): exit code 1 of a lone `grep`, `rg`, `git grep`, `diff`, `git diff`, `test` or `[`, or of the last command of a plain pipeline, is reported as a result with a note instead of an error; chains, subshells, substitutions and file redirections keep it an error (ZCode audit finding 24)
+- `NYCODE_SUBAGENT_STALL_WARN=1` (off by default): a background subagent run with no `message_end` or `tool_execution_start` from its child for 15 min gets a warning message for the coordinator, backing off to 30 min, 1 h, 2 h and every 4 h; new progress restarts the count and nothing is killed (ZCode audit finding 15)
+- `NYCODE_SUBAGENT_HEADLESS_SETTLE=1` (off by default): a `-p` or `--mode json` run (every subagent child is one) waits at its settle boundary for the background subagent runs it started and continues with their completion notice, instead of exiting and killing them (ZCode audit finding 25)
+- `NYCODE_SUBAGENT_HANDBACK_FRAME=1` (off by default): a subagent's report reaches the coordinator indented two spaces under a frame line, and every child's system prompt states that messages from the launching agent are never the user's consent (ZCode audit finding 25)
+- `NYCODE_AUTOCOMPACT_BREAKER=1` (off by default): threshold auto-compaction pauses with one explicit error after 3 consecutive compactions that each followed fewer than 3 tool turns, or after 3 consecutive failed auto-compactions; manual `/compact` and tree navigation reset it, overflow recovery keeps its own guard (ZCode audit finding 07)
+- `NYCODE_MICROCOMPACT=1` (off by default): before a request, old successful text results of read/bash/grep/find/ls/edit/write/web tools are replaced with `[Old tool result content cleared]` through `context_edit` entries when the prompt cache has expired or the context is just below the compaction threshold; the last 5 tool-call groups, errors and images are kept, and nothing is edited for less than 256 saved tokens (ZCode audit finding 08)
+- `NYCODE_COMPACT_CACHE_REUSE=1` (off by default): manual and threshold compaction summarize over the session's own messages with one appended prompt, so the provider can read the cached prefix, and fall back to the textual summary on any failure (ZCode audit finding 22)
+- `NYCODE_COMPACT_PTL_RETRY=1` (off by default): a textual summary request that overflows the context window is retried up to 3 times with the oldest quarter of the history dropped each time (ZCode audit finding 22)
+- Cached BM25 index in `tool_search` (`prepareBm25Index`), so repeated queries no longer re-tokenize the inactive tool corpus
+- MCP tool name cap (128 chars, 12-char SHA-256 suffix), `_meta.ui.visibility` filtering, project/plugin `.mcp.json` loading and coalesced `tools/list_changed` refreshes
+- Atomic package staging with rename retry (`renameWithRetrySync`) and a bounded `logs/server.log` rotation in `apps/p3`
+- `--output-schema <file>` sends a JSON Schema with every session request in print and json modes; an unreadable, invalid or non-object schema file exits 1 before any model call
+- `SSL_CERT_FILE` certificates (plain or OpenSSL `TRUSTED CERTIFICATE` blocks) are added to Node's default CA list, so corporate TLS proxies work for HTTP and WebSocket
+- `--output-last-message`/`-o <file>` writes the final answer to a file opened before the first turn, refusing symlinks
+- `ExecOptions.env` sets the environment of a command run through `nycode.exec`
+- `NYCODE_HOOK_OUTPUT_SPILL=1` (off by default) caps hook context sent to the model at 10,000 characters, with a head/tail preview and the full output written to a temp file
+- `/goal --budget-tokens N --max-minutes M <condition>` sets an optional budget: at 80% the continuation asks the model to wrap up, at 100% the goal ends as failed; the budget survives a resume
+- `NYCODE_SHELL_ENV_FILTER=1` (off by default) removes credential-looking variables (`*KEY*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*CREDENTIAL*`) from the environment of commands the model runs
+- `NYCODE_CONTEXT_BUDGET=1` (off by default) caps each AGENTS.md/CLAUDE.md at 32 KiB and the skills catalog at about 8,000 description characters (later skills keep name and location)
+- `NYCODE_STDIN_FRAMING=1` (off by default) sends the prompt first and the piped stdin after it inside `<stdin>`…`</stdin>`
 
 ### Changed
 
@@ -24,6 +51,7 @@
 - `write` and `edit` write atomically (temporary sibling, fsync, rename) and keep file mode and symlinks
 - `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
 - MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects
+- The interactive startup version check asks GitHub at most once every 20 hours (cached in `version-check.json` in the agent dir)
 
 ### Fixed
 
@@ -31,6 +59,30 @@
 - `execCommand` kills the whole process group on timeout or abort
 - PowerShell UTF-8 preamble no longer shifts error line numbers
 - Tool renderer chains throw a clear error when `next()` is called twice
+- Permission guard: a quoted or escaped operator word (`';'`, `'|'`, `\;`) is a literal argument, not a separator. `find / ';' -delete`, `rm -r ';' /` and `dd if=x ';' of=/dev/sda` escaped the catastrophic denies, and `find . ';' ls -delete` was allowed as read only in the default and acceptEdits modes (ZCode audit finding 12)
+- `web_fetch` refuses a URL with embedded credentials (`user:pass@`) before any request, including on a redirect hop, since the transport would send them as an Authorization header; the private-address refusal no longer includes the resolved IP (ZCode audit finding 24)
+- `/goal` evaluator prompt: the condition sits in its own `<goal_condition>` block with `& < >` escaped, so a condition holding tags cannot close the transcript or fake a verdict (ZCode audit finding 15)
+- `/plan` and `/goal` no longer run together: `/plan` (and Ctrl+Shift+P, Shift+Tab) refuses while a goal is active, and `/goal <condition>` refuses while plan mode is on; executing a plan leaves plan mode, so `/plan` -> execute -> `/goal` still works (ZCode audit finding 15)
+- Hooks: a PreToolUse `updatedInput` is judged again by the native permission gate, which had only seen the original input, so a rewrite cannot carry a call past the guard; hook failure messages mask tokens and keys in the hook command and stderr (ZCode audit finding 25)
+- `<system-reminder>` blocks are built by one helper that escapes nested reminder tags, so a todo title cannot close a reminder early (ZCode audit finding 25)
+- Compaction summaries drop a conversational preamble before the first expected heading and use the body of a `<summary>` block when the model wraps the checkpoint in one (ZCode audit finding 11)
+- Crash logs and `/bug` bundles redact bearer tokens, provider and cloud keys, JWTs, URL userinfo and `key=value` secrets found in free text
+- `auth.json` and `settings.json` are written atomically (temp file, `fsync`, `rename`) through symlinks, so a crash or full disk never leaves a truncated file
+- Images whose header declares more than 100M pixels are refused before decoding (decompression bombs), in `read` and in images returned by tools
+- `!cmd` config values refuse output above 64 KiB and re-run after 5 minutes instead of caching for the whole process, so rotated tokens are picked up
+- `--mode json` exits 1 when the final turn ends with an error, abort or output-token truncation, as text mode already did
+- Ctrl+C in print and json modes disposes the session and kills tracked child processes before exiting with 130
+- RPC mode answers a non-object JSON line with an error instead of crashing, stops reading input and rejects pending extension dialogs when shutdown starts, and runs commands sent after `new_session`/`switch_session`/`fork`/`clone` only once the switch finished
+- A prompt whose preflight overlaps another prompt's start is queued (or refused without `streamingBehavior`) instead of starting a second run that collided inside the agent
+- nycode's own git commands (footer branch, `/diff`, subagent worktrees, checkpoints, package installs) ignore inherited repo-local `GIT_*` variables and run with hooks, fsmonitor and embedded bare repositories disabled; `/diff` no longer runs repository diff drivers or reads untracked files over 1 MiB, and the footer's git call times out after 5 s
+- `nycode update --self` runs the update command from the temp directory with only absolute `PATH` entries, so a project's `.npmrc` or relative `PATH` entries cannot redirect it
+- Closed six permission bypasses: a `tool_call` handler (PreToolUse `updatedInput`) that rewrites a call's input re-runs the schema check and the permission gate, `trap ACTION` is judged like the command it installs, the `powershell` tool is judged by the guard, `.agents`/`.codex`/`.aws` are protected and protected names compare case-insensitively on macOS and Windows, a UserPromptSubmit hook's `continue: false` stops the prompt, and hook matchers and `if` filters accept tool aliases such as `Task`
+- Pasted text that starts with `!` is sent to the model instead of running as a local shell command; permission prompts ignore Enter for 400 ms after opening so typeahead cannot approve them; secret login prompts echo `*`; Ctrl+S stashes pasted content instead of dead paste markers; WSL reads the Windows clipboard; notifications reach the terminal through tmux passthrough
+- Every blocking Stop hook's reason reaches the model in one continuation (not only the first), a `mcp_tool` hook input that is exactly one `${path}` keeps the value's type, and at most 8 background hooks run at once
+- Skill discovery visits each real directory once (a symlink back to an ancestor loaded the same skill dozens of times), a SKILL.md whose only YAML error is an unquoted `: ` in a value is repaired with a warning, `plugin_skill` output is capped like other tool results, and the team board is read in pages of about 16 KiB
+- Syntax highlighting skips code over 512 KiB, 10,000 lines or with a line over 4 KiB (shown uncolored) instead of stalling the render
+- Piped stdin is decoded by its byte order mark (UTF-8, UTF-16LE/BE) and no longer runs straight into the prompt without a line break
+- `$VISUAL`/`$EDITOR` are split with shell quoting, so an editor path with spaces works
 
 ## [2.0.3] - 2026-11-26
 

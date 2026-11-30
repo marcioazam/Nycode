@@ -22,7 +22,7 @@ export interface ExecOptions {
 	timeout?: number;
 	/** Working directory */
 	cwd?: string;
-	/** Optional environment override for the child process */
+	/** Environment of the command; default: the current process environment. */
 	env?: NodeJS.ProcessEnv;
 	/**
 	 * Combined stdout/stderr byte limit; exceeding it terminates the command with `truncated: true`.

@@ -300,7 +300,7 @@ export function createFauxStreamFn(responses: FauxResponseInput[]): {
 
 	const state: FauxStreamFnState = { callCount: 0, contexts: [] };
 
-	const streamFn = (_model: Model<any>, context: TranscriptContext, _options?: SimpleStreamOptions) => {
+	const streamFn = (_model: Model<any>, context: TranscriptContext, options?: SimpleStreamOptions) => {
 		const index = state.callCount % responses.length;
 		state.callCount++;
 		state.contexts.push(context);
@@ -308,15 +308,54 @@ export function createFauxStreamFn(responses: FauxResponseInput[]): {
 		const resp = normalizeResponse(responses[index]);
 		const message = buildAssistantMessage(resp);
 		const stream = createAssistantMessageEventStream();
+		const signal = options?.signal;
+
+		let settled = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+
+		const cleanup = () => {
+			if (timer !== undefined) {
+				clearTimeout(timer);
+				timer = undefined;
+			}
+			signal?.removeEventListener("abort", emitAborted);
+		};
+
+		const emitAborted = () => {
+			if (settled) return;
+			settled = true;
+			cleanup();
+			const aborted: AssistantMessage = {
+				...message,
+				content: [],
+				stopReason: "aborted",
+				errorMessage: "Request was aborted",
+				timestamp: Date.now(),
+			};
+			stream.push({ type: "error", reason: "aborted", error: aborted });
+			stream.end(aborted);
+		};
 
 		const emit = () => {
+			if (settled) return;
+			if (signal?.aborted) {
+				emitAborted();
+				return;
+			}
+			settled = true;
+			cleanup();
 			streamWithDeltas(stream, message);
 		};
 
-		if (resp.delayMs && resp.delayMs > 0) {
-			setTimeout(emit, resp.delayMs);
+		if (signal?.aborted) {
+			queueMicrotask(emitAborted);
 		} else {
-			queueMicrotask(emit);
+			signal?.addEventListener("abort", emitAborted, { once: true });
+			if (resp.delayMs && resp.delayMs > 0) {
+				timer = setTimeout(emit, resp.delayMs);
+			} else {
+				queueMicrotask(emit);
+			}
 		}
 
 		return stream;

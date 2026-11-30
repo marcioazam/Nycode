@@ -108,3 +108,62 @@ test("ignores tests, declarations, and private packages", async (t) => {
 	});
 	assert.equal(result.status, 0, result.stderr);
 });
+
+test("rejects undeclared dependencies loaded via createRequire aliases and direct calls", async (t) => {
+	const result = await check(
+		t,
+		{},
+		`
+import { createRequire } from "node:module";
+import { createRequire as makeReq } from "module";
+import * as mod from "node:module";
+import modulePkg from "module";
+const req = createRequire(import.meta.url);
+req("undeclared-alias");
+req.resolve("undeclared-alias-resolve");
+const req2 = req;
+req2("undeclared-realiased");
+let lazyReq;
+lazyReq = createRequire(import.meta.url);
+lazyReq("undeclared-assigned");
+const renamed = makeReq(import.meta.url);
+renamed("undeclared-renamed");
+const fromNs = mod.createRequire(import.meta.url);
+fromNs("undeclared-ns");
+const fromDefault = modulePkg.createRequire(import.meta.url);
+fromDefault.resolve("undeclared-default");
+createRequire(import.meta.url)("undeclared-direct");
+createRequire(import.meta.url).resolve("undeclared-direct-resolve");
+`,
+	);
+	assert.equal(result.status, 1);
+	for (const name of [
+		"undeclared-alias",
+		"undeclared-alias-resolve",
+		"undeclared-realiased",
+		"undeclared-assigned",
+		"undeclared-renamed",
+		"undeclared-ns",
+		"undeclared-default",
+		"undeclared-direct",
+		"undeclared-direct-resolve",
+	]) {
+		assert.ok(result.stderr.includes(`${name} is not declared`), result.stderr);
+	}
+});
+
+test("accepts declared dependencies, builtins, and relative paths loaded via createRequire", async (t) => {
+	const result = await check(
+		t,
+		{ dependencies: { declared: "1.0.0" } },
+		`
+import { createRequire } from "node:module";
+const req = createRequire(import.meta.url);
+req("declared");
+req.resolve("declared/subpath");
+req("node:fs");
+req("./local.js");
+`,
+	);
+	assert.equal(result.status, 0, result.stderr);
+});

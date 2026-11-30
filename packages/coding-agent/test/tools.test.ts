@@ -1314,6 +1314,17 @@ describe("Coding Agent Tools", () => {
 			expect(getTextOutput(result)).toContain("No files found matching pattern");
 		});
 
+		it.skipIf(process.platform === "win32")("should preserve trailing spaces in filenames", async () => {
+			writeFileSync(join(testDir, "trailing.txt "), "content");
+
+			const result = await findTool.execute("test-call-find-trailing-space", {
+				pattern: "*",
+				path: testDir,
+			});
+
+			expect(getTextOutput(result)).toBe("trailing.txt ");
+		});
+
 		// #12020: fd matches nothing for a leading "./", so the tool drops it.
 		it("should ignore a leading ./ in the pattern", async () => {
 			mkdirSync(join(testDir, "src"));

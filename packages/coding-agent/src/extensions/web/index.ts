@@ -199,9 +199,10 @@ async function resolveAndPin(url: URL): Promise<LookupFunction> {
 	// An empty list would leave nothing to reject, so the guard would pass vacuously.
 	// Schemes without a host (data:, file:) reach here the same way.
 	if (addresses.length === 0) throw new Error(`${url.hostname || url.protocol} did not resolve to any address`);
+	// The resolved address stays out of the message: it would tell the model, and a page steering it, how an
+	// internal name resolves.
 	for (const { address } of addresses) {
-		if (isPrivateAddress(address))
-			throw new Error(`refusing to fetch private/internal address for ${url.hostname} (${address})`);
+		if (isPrivateAddress(address)) throw new Error(`refusing to fetch private/internal address for ${url.hostname}`);
 	}
 	return pinnedLookup(addresses);
 }
@@ -335,6 +336,10 @@ async function fetchText(
 	for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
 		// Cancelled between hops (a redirect chain), not just mid-request.
 		signal?.throwIfAborted();
+		// node:http turns userinfo into an Authorization header, so a URL (or a redirect) could make the fetch send
+		// credentials. The message leaves the URL out so it does not repeat them.
+		if (url.username || url.password)
+			throw new Error("refusing to fetch a URL with embedded credentials (user:pass@)");
 		// Resolve, validate and pin per hop: a redirect target gets the same guarantee.
 		const lookup = await resolveAndPin(url);
 		const response = await transport(url, {

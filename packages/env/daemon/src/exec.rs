@@ -203,26 +203,6 @@ pub fn spawn(
     launch: &Launch,
     stdin: Stdio,
 ) -> std::io::Result<Child> {
-    spawn_with_resume(program, args, launch, stdin, false)
-}
-
-/// Start `program` keeping its primary thread suspended on Windows until `sys::group(&child)` attaches its Job Object.
-pub fn spawn_grouped(
-    program: &str,
-    args: &[String],
-    launch: &Launch,
-    stdin: Stdio,
-) -> std::io::Result<Child> {
-    spawn_with_resume(program, args, launch, stdin, true)
-}
-
-fn spawn_with_resume(
-    program: &str,
-    args: &[String],
-    launch: &Launch,
-    stdin: Stdio,
-    defer_resume: bool,
-) -> std::io::Result<Child> {
     let mut command = Command::new(program);
     command
         .current_dir(launch.cwd)
@@ -231,7 +211,7 @@ fn spawn_with_resume(
         .stderr(Stdio::piped());
     sys::configure(&mut command, args, launch.env, launch.inherit_env);
     let child = command.spawn()?;
-    sys::after_spawn(&child, defer_resume);
+    sys::after_spawn(&child);
     Ok(child)
 }
 
@@ -415,6 +395,11 @@ pub fn run(
     };
     let mut child = spawn(&program, &args, &launch, stdin)
         .map_err(|error| Failure::new("spawn_error", error.to_string()))?;
+    if let Err(error) = sys::resume(&child) {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(Failure::new("spawn_error", error.to_string()));
+    }
     if let (Some(command), Some(mut stdin)) = (stdin_command, child.stdin.take()) {
         let _ = stdin.write_all(command.as_bytes());
     }

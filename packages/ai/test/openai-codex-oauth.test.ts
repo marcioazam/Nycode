@@ -18,15 +18,16 @@ function getUrl(input: unknown): string {
 	throw new Error(`Unsupported fetch input: ${String(input)}`);
 }
 
-function createAccessToken(accountId: string): string {
-	const header = Buffer.from(JSON.stringify({ alg: "none" })).toString("base64");
+function createAccessToken(accountId: string, extraClaims?: Record<string, unknown>): string {
+	const header = Buffer.from(JSON.stringify({ alg: "none" })).toString("base64url");
 	const payload = Buffer.from(
 		JSON.stringify({
+			...extraClaims,
 			"https://api.openai.com/auth": {
 				chatgpt_account_id: accountId,
 			},
 		}),
-	).toString("base64");
+	).toString("base64url");
 	return `${header}.${payload}.signature`;
 }
 
@@ -555,5 +556,124 @@ describe("OpenAI Codex OAuth", () => {
 		} finally {
 			blocker.close();
 		}
+	});
+	it("a malformed token response does not leak the tokens it carried into the error", async () => {
+		// The endpoint answers a body missing only `expires_in` but still carrying the tokens.
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () =>
+				jsonResponse({
+					access_token: "secret-access-token-value",
+					refresh_token: "secret-refresh-token-value",
+				}),
+			),
+		);
+		const failure = await openaiCodexOAuth
+			.refresh({ type: "oauth", access: "old-access", refresh: "old-refresh", expires: 0 }, neverAbortedSignal)
+			.then(
+				() => undefined,
+				(error: unknown) => error as Error,
+			);
+		expect(failure).toBeInstanceOf(Error);
+		expect(failure?.message).toContain("missing fields");
+		expect(failure?.message).not.toContain("secret-access-token-value");
+		expect(failure?.message).not.toContain("secret-refresh-token-value");
+	});
+
+	it("a malformed token response names which fields are missing", async () => {
+		// On token exchange, refresh_token and expires_in are both required.
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: unknown): Promise<Response> => {
+				const url = getUrl(input);
+				if (url === "https://auth.openai.com/api/accounts/deviceauth/usercode") {
+					return jsonResponse({ device_auth_id: "device-auth-id", user_code: "ABCD-1234", interval: "1" });
+				}
+				if (url === "https://auth.openai.com/api/accounts/deviceauth/token") {
+					return jsonResponse({ authorization_code: "oauth-code", code_verifier: "device-code-verifier" });
+				}
+				return jsonResponse({ access_token: "secret-access-token-value" });
+			}),
+		);
+		const exchangeFailure = await loginOpenAICodexDeviceCodeForTest({ onDeviceCode: () => {} }).then(
+			() => undefined,
+			(error: unknown) => error as Error,
+		);
+		expect(exchangeFailure?.message).toContain("refresh_token");
+		expect(exchangeFailure?.message).toContain("expires_in");
+		expect(exchangeFailure?.message).not.toContain("secret-access-token-value");
+
+		// On token refresh, missing access_token and expires_in are named without leaking refresh_token.
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () => jsonResponse({ refresh_token: "secret-refresh-token-value" })),
+		);
+		const refreshFailure = await openaiCodexOAuth
+			.refresh({ type: "oauth", access: "old-access", refresh: "old-refresh", expires: 0 }, neverAbortedSignal)
+			.then(
+				() => undefined,
+				(error: unknown) => error as Error,
+			);
+		expect(refreshFailure?.message).toContain("access_token");
+		expect(refreshFailure?.message).toContain("expires_in");
+		expect(refreshFailure?.message).not.toContain("secret-refresh-token-value");
+	});
+
+	it("extracts accountId from base64url JWT payloads containing - and _ during login and refresh", async () => {
+		const accessToken = createAccessToken("account-url-123", { name: "José xx>xx?" });
+		const [, payloadSegment] = accessToken.split(".");
+		expect(payloadSegment).toContain("-");
+		expect(payloadSegment).toContain("_");
+		expect(payloadSegment).not.toContain("=");
+
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: unknown): Promise<Response> => {
+				const url = getUrl(input);
+				if (url === "https://auth.openai.com/api/accounts/deviceauth/usercode") {
+					return jsonResponse({ device_auth_id: "device-auth-id", user_code: "ABCD-1234", interval: "1" });
+				}
+				if (url === "https://auth.openai.com/api/accounts/deviceauth/token") {
+					return jsonResponse({ authorization_code: "oauth-code", code_verifier: "device-code-verifier" });
+				}
+				if (url === "https://auth.openai.com/oauth/token") {
+					return jsonResponse({ access_token: accessToken, refresh_token: "refresh-token", expires_in: 3600 });
+				}
+				throw new Error(`Unexpected fetch URL: ${url}`);
+			}),
+		);
+
+		const loggedIn = await loginOpenAICodexDeviceCodeForTest({ onDeviceCode: () => {} });
+		expect(loggedIn.accountId).toBe("account-url-123");
+
+		const refreshed = await openaiCodexOAuth.refresh(
+			{ type: "oauth", access: "old-access", refresh: "old-refresh", expires: 0 },
+			neverAbortedSignal,
+		);
+		expect(refreshed.accountId).toBe("account-url-123");
+	});
+
+	it("retains the existing refresh token when a refresh response omits refresh_token (RFC 6749 section 6)", async () => {
+		const newAccessToken = createAccessToken("account-retained");
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async () =>
+				jsonResponse({
+					access_token: newAccessToken,
+					expires_in: 3600,
+				}),
+			),
+		);
+
+		const refreshed = await openaiCodexOAuth.refresh(
+			{ type: "oauth", access: "old-access", refresh: "existing-refresh-token", expires: 0 },
+			neverAbortedSignal,
+		);
+		expect(refreshed).toMatchObject({
+			type: "oauth",
+			access: newAccessToken,
+			refresh: "existing-refresh-token",
+			accountId: "account-retained",
+		});
 	});
 });

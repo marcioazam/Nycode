@@ -1,6 +1,6 @@
 /** Painel “?”: teclas efetivas em cápsulas, 3 colunas (1 coluna abaixo de 60), ancorado embaixo; setas rolam, Esc ou q fecha. */
 
-import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
+import { KeybindingsManager, TUI_KEYBINDINGS, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionContext } from "../../core/extensions/types.ts";
 import { rule, type ThemeLike } from "../folha/sheet.ts";
 import { ascii } from "../ui-visual/icons.ts";
@@ -90,26 +90,31 @@ export function rotuloTecla(tecla: string, plano = ascii(process.env)): string {
 }
 
 const pad = (s: string, w: number) => s + " ".repeat(Math.max(0, w - visibleWidth(s)));
+const DEFAULT_KB = new KeybindingsManager(TUI_KEYBINDINGS, {});
 
 export class Painel {
 	private readonly t: ThemeLike;
 	private readonly grupos: Grupo[];
 	private readonly done: (v?: string) => void;
+	private readonly kb: Pick<KeybindingsManager, "matches">;
 	private rolagem = 0;
 
-	constructor(t: ThemeLike, grupos: Grupo[], done: (v?: string) => void) {
+	constructor(t: ThemeLike, grupos: Grupo[], done: (v?: string) => void, kb?: KbLike) {
 		this.t = t;
 		this.grupos = grupos;
 		this.done = done;
+		const match = kb?.matches?.bind(kb);
+		this.kb = match ? { matches: match } : DEFAULT_KB;
 	}
 
 	handleInput(data: string): void {
-		if (matchesKey(data, "escape") || data === "q" || matchesKey(data, "ctrl+c")) {
+		// `q` is a panel-local close shortcut for this read-only cheat sheet; cancel and scroll follow TUI keybindings.
+		if (this.kb.matches(data, "tui.select.cancel") || data === "q") {
 			this.done();
 			return;
 		}
-		if (matchesKey(data, "up")) this.rolagem = Math.max(0, this.rolagem - 1);
-		else if (matchesKey(data, "down")) this.rolagem += 1;
+		if (this.kb.matches(data, "tui.select.up")) this.rolagem = Math.max(0, this.rolagem - 1);
+		else if (this.kb.matches(data, "tui.select.down")) this.rolagem += 1;
 	}
 
 	/** Cápsula como a de `teclas()` (fundo customMessageBg); sem fundo no tema, a tecla fica em negrito. */
@@ -157,9 +162,9 @@ export class Painel {
 /** Abre o painel; o caractere digitado para fechá-lo volta ao editor por `inserir`. */
 export async function abrirPainel(ctx: ExtensionContext, inserir: (s: string) => void, kb?: KbLike): Promise<void> {
 	if (!ctx?.hasUI) return;
-	const r: string | undefined = await ctx.ui.custom(
-		(_tui, theme, kbInj, done: (v?: string) => void) => new Painel(theme, painelGrupos(kb ?? kbInj), done),
-		OVERLAY,
-	);
+	const r: string | undefined = await ctx.ui.custom((_tui, theme, kbInj, done: (v?: string) => void) => {
+		const activeKb = kb ?? kbInj;
+		return new Painel(theme, painelGrupos(activeKb), done, activeKb);
+	}, OVERLAY);
 	if (r) inserir(r);
 }

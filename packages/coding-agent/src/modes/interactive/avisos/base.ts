@@ -1,6 +1,6 @@
 // Shared pieces of the pt-BR notices (K17): theme access, color math, the animation clock and the cell painter.
 
-import type { Component } from "@nycode/tui";
+import { type Component, visibleWidth } from "@nycode/tui";
 import type { Theme, ThemeBg, ThemeColor } from "../theme/theme.ts";
 
 export type Rgb = [number, number, number];
@@ -41,8 +41,8 @@ export const tema = (t: Theme): [(cor: ThemeColor, s: string) => string, (s: str
 	(s) => t.bold(s),
 ];
 
-/** Visible width without the tui: SGR and width-1 characters only (the glyphs used here are narrow). */
-export const largura = (s: string): number => [...s.replace(SGR, "")].length;
+/** Visible column width including wide/CJK characters and terminal escape sequences. */
+export const largura = (s: string): number => visibleWidth(s);
 export const hora24 = (ts: number | Date): string =>
 	new Date(ts).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 

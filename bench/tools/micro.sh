@@ -6,14 +6,20 @@ bin=${1:?arm binary}
 shift || true
 paid=""
 if [ "${1:-}" = "--paid" ]; then paid=${2:?model}; fi
+sh_quote() {
+  local s=$1 q="'\\''"
+  printf "'%s'" "${s//\'/$q}"
+}
+qbin=$(sh_quote "$bin")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-hyperfine --warmup 1 --runs 5 --export-json "$tmp/v.json" "$bin --version" >/dev/null
+hyperfine --warmup 1 --runs 5 --export-json "$tmp/v.json" "$qbin --version" >/dev/null
 /usr/bin/time -v -o "$tmp/t.txt" "$bin" --version >/dev/null 2>&1 || true
 rss=$(awk -F': ' '/Maximum resident set size/ {print $2}' "$tmp/t.txt")
 headless=null
 if [ -n "$paid" ]; then
-  hyperfine --runs 3 --export-json "$tmp/h.json" "$bin -p --model $paid 'reply with ok'" >/dev/null
+  qpaid=$(sh_quote "$paid")
+  hyperfine --runs 3 --export-json "$tmp/h.json" "$qbin -p --model $qpaid 'reply with ok'" >/dev/null
   headless=$(jq -c '(.results[0].summary.time_wall_clock // .results[0]) | {mean_s: .mean, min_s: .min, max_s: .max}' "$tmp/h.json")
 fi
 jq -c --argjson rss "${rss:-null}" --argjson headless "$headless" \

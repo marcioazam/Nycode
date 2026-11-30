@@ -171,4 +171,36 @@ describe("scoped models selector", () => {
 
 		expect(models.map((model) => model.enabled)).toEqual([true, false, true]);
 	});
+
+	it("reorders a filtered model without driving selectedIndex negative or crashing render", async () => {
+		const models = [
+			{ id: "a", name: "Model A", enabled: true },
+			{ id: "x", name: "Model X", enabled: true },
+			{ id: "needle", name: "Needle Model", enabled: true },
+		];
+		harness = await createHarness({ models });
+		const provider = harness.models[0].provider;
+		let latestEnabled: string[] | null = models.map((model) => `${provider}/${model.id}`);
+		const selector = new ScopedModelsSelectorComponent(
+			{
+				allModels: [...harness.models],
+				enabledModelIds: [...latestEnabled],
+			},
+			{
+				onChange: (enabledModelIds) => {
+					latestEnabled = enabledModelIds;
+				},
+				onPersist: () => {},
+				onCancel: () => {},
+			},
+		);
+
+		for (const char of "needle") selector.handleInput(char);
+		expect(() => selector.handleInput("\x1b[1;3A")).not.toThrow(); // Alt+Up
+
+		expect(latestEnabled).toEqual([`${provider}/a`, `${provider}/needle`, `${provider}/x`]);
+		const rendered = stripAnsi(selector.render(120).join("\n"));
+		expect(rendered).toContain("→ ✓ needle");
+		expect(rendered).toContain("Model Name: Needle Model");
+	});
 });

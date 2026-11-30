@@ -85,6 +85,91 @@ function createAliens(): Alien[] {
 	return aliens;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+	return typeof value === "number" && Number.isFinite(value);
+}
+
+function parseSavedState(value: unknown): GameState | undefined {
+	if (!isRecord(value)) return undefined;
+	if (!isRecord(value.player)) return undefined;
+	const { x: playerX, lives } = value.player;
+	if (!isFiniteNumber(playerX) || !isFiniteNumber(lives) || !Number.isInteger(lives) || lives < 0) {
+		return undefined;
+	}
+
+	if (!Array.isArray(value.aliens)) return undefined;
+	const aliens: Alien[] = [];
+	for (const rawAlien of value.aliens) {
+		if (!isRecord(rawAlien)) return undefined;
+		const { x, y, type, alive } = rawAlien;
+		if (!isFiniteNumber(x) || !isFiniteNumber(y) || typeof alive !== "boolean") return undefined;
+		if (type !== 0 && type !== 1 && type !== 2) return undefined;
+		aliens.push({ x, y, type, alive });
+	}
+
+	const { alienDirection, alienMoveCounter, alienMoveDelay, alienDropping, alienShootCounter } = value;
+	if (alienDirection !== 1 && alienDirection !== -1) return undefined;
+	if (!isFiniteNumber(alienMoveCounter) || !isFiniteNumber(alienMoveDelay) || typeof alienDropping !== "boolean") {
+		return undefined;
+	}
+	if (!isFiniteNumber(alienShootCounter)) return undefined;
+
+	if (!Array.isArray(value.bullets)) return undefined;
+	const bullets: Bullet[] = [];
+	for (const rawBullet of value.bullets) {
+		if (!isRecord(rawBullet)) return undefined;
+		const { x, y, direction } = rawBullet;
+		if (!isFiniteNumber(x) || !isFiniteNumber(y) || (direction !== -1 && direction !== 1)) return undefined;
+		bullets.push({ x, y, direction });
+	}
+
+	if (!Array.isArray(value.shields)) return undefined;
+	const shields: Shield[] = [];
+	for (const rawShield of value.shields) {
+		if (!isRecord(rawShield)) return undefined;
+		const { x, segments } = rawShield;
+		if (!isFiniteNumber(x) || !Array.isArray(segments) || segments.length !== 3) return undefined;
+		const parsedSegments: boolean[][] = [];
+		for (const row of segments) {
+			if (
+				!Array.isArray(row) ||
+				row.length !== 4 ||
+				!row.every((cell): cell is boolean => typeof cell === "boolean")
+			) {
+				return undefined;
+			}
+			parsedSegments.push([...row]);
+		}
+		shields.push({ x, segments: parsedSegments });
+	}
+
+	const { score, highScore, level, gameOver, victory } = value;
+	if (!isFiniteNumber(score) || score < 0 || !isFiniteNumber(highScore) || highScore < 0) return undefined;
+	if (!isFiniteNumber(level) || !Number.isInteger(level) || level < 1) return undefined;
+	if (typeof gameOver !== "boolean" || typeof victory !== "boolean") return undefined;
+
+	return {
+		player: { x: playerX, lives },
+		aliens,
+		alienDirection,
+		alienMoveCounter,
+		alienMoveDelay,
+		alienDropping,
+		bullets,
+		shields,
+		score,
+		highScore,
+		level,
+		gameOver,
+		victory,
+		alienShootCounter,
+	};
+}
+
 function createInitialState(highScore = 0, level = 1): GameState {
 	return {
 		player: { x: Math.floor(GAME_WIDTH / 2), lives: 3 },
@@ -412,7 +497,7 @@ class SpaceInvadersComponent {
 		const scoreText = `Score: ${bold(yellow(String(this.state.score)))}`;
 		const highText = `Hi: ${bold(yellow(String(this.state.highScore)))}`;
 		const levelText = `Lv: ${bold(cyan(String(this.state.level)))}`;
-		const livesText = `${red("♥".repeat(this.state.player.lives))}`;
+		const livesText = `${red("♥".repeat(Math.max(0, this.state.player.lives)))}`;
 		const header = `${title} │ ${scoreText} │ ${highText} │ ${levelText} │ ${livesText}`;
 		lines.push(this.padLine(boxLine(header), width));
 
@@ -540,7 +625,7 @@ export default function (nycode: ExtensionAPI) {
 			for (let i = entries.length - 1; i >= 0; i--) {
 				const entry = entries[i];
 				if (entry.type === "custom" && entry.customType === INVADERS_SAVE_TYPE) {
-					savedState = entry.data as GameState;
+					savedState = parseSavedState(entry.data);
 					break;
 				}
 			}

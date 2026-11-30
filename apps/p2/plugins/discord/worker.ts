@@ -300,18 +300,27 @@ async function download(
 		let offset = 0;
 		let pending = Buffer.alloc(0);
 		const reader = response.body.getReader();
-		for (;;) {
-			const { done, value: chunk } = await reader.read();
-			if (done) break;
-			pending = Buffer.concat([pending, chunk]);
-			while (pending.length >= FILE_CHUNK) {
-				await files.append({ upload: begun.upload, offset, bytes: pending.subarray(0, FILE_CHUNK) }, ctx);
-				offset += FILE_CHUNK;
-				pending = pending.subarray(FILE_CHUNK);
-				if (offset > MAX_UPLOAD_BYTES) throw new Error("Attachment too large");
+		try {
+			for (;;) {
+				const { done, value: chunk } = await reader.read();
+				if (done) break;
+				if (offset + pending.length + chunk.length > MAX_UPLOAD_BYTES) throw new Error("Attachment too large");
+				pending = Buffer.concat([pending, chunk]);
+				while (pending.length >= FILE_CHUNK) {
+					await files.append({ upload: begun.upload, offset, bytes: pending.subarray(0, FILE_CHUNK) }, ctx);
+					offset += FILE_CHUNK;
+					pending = pending.subarray(FILE_CHUNK);
+				}
 			}
+		} finally {
+			await reader.cancel().catch(() => {
+				// Best-effort stream teardown when aborting an oversized or failed download.
+			});
 		}
-		if (pending.length) await files.append({ upload: begun.upload, offset, bytes: pending }, ctx);
+		if (pending.length) {
+			if (offset + pending.length > MAX_UPLOAD_BYTES) throw new Error("Attachment too large");
+			await files.append({ upload: begun.upload, offset, bytes: pending }, ctx);
+		}
 		await files.finish(begun.upload, ctx);
 		return file.key;
 	} catch (error) {

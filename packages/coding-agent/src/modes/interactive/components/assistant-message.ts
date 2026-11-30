@@ -106,8 +106,12 @@ export class AssistantMessageComponent extends Container {
 		// Container output is shared across frames; copy it once per change instead of mutating it.
 		if (this.zoneLines?.source !== lines) {
 			const zoned = [...lines];
-			zoned[0] = OSC133_ZONE_START + zoned[0];
-			zoned[zoned.length - 1] = OSC133_ZONE_END + OSC133_ZONE_FINAL + zoned[zoned.length - 1];
+			if (zoned.length === 1) {
+				zoned[0] = OSC133_ZONE_START + OSC133_ZONE_END + OSC133_ZONE_FINAL + zoned[0];
+			} else {
+				zoned[0] = OSC133_ZONE_START + zoned[0];
+				zoned[zoned.length - 1] = OSC133_ZONE_END + OSC133_ZONE_FINAL + zoned[zoned.length - 1];
+			}
 			this.zoneLines = { source: lines, lines: zoned };
 		}
 		return this.zoneLines.lines;

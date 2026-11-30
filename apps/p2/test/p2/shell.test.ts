@@ -217,4 +217,17 @@ describe("user shell commands", () => {
 		assert.equal(long.text.length, 50 * 1024);
 		assert.deepEqual(shellTail("short"), { text: "short", truncated: false });
 	});
+
+	it("trims a long multibyte single line in linear time on valid UTF-8 boundaries", () => {
+		const started = performance.now();
+		const tail = shellTail("😀".repeat(30_000));
+		const elapsedMs = performance.now() - started;
+		assert.equal(tail.truncated, true);
+		assert.equal(new TextEncoder().encode(tail.text).length, 50 * 1024);
+		assert.equal(tail.text, "😀".repeat((50 * 1024) / 4));
+		assert.ok(elapsedMs < 200, `expected linear truncation (<200ms), took ${elapsedMs.toFixed(1)}ms`);
+
+		assert.deepEqual(shellTail("😀".repeat(10), 2000, 5), { text: "😀", truncated: true });
+		assert.deepEqual(shellTail("😀", 2000, 3), { text: "", truncated: true });
+	});
 });
