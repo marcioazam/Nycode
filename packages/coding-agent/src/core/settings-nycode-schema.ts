@@ -135,6 +135,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SUBAGENT_FORK",
 		"Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model.",
 	),
+	codemodeV2: exp(
+		"codemodeV2",
+		"NYCODE_EXP_CODEMODE_V2",
+		"codemode payloads: a payloads field whose strings the script reads as payloads.<key> without escaping (a missing key fails before the script starts), and images returned by nested tools appended to the script result.",
+	),
 	webV2: exp(
 		"webV2",
 		"NYCODE_EXP_WEB_V2",

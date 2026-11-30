@@ -22,6 +22,7 @@ export const EXPERIMENTAL_ENV = {
 	subagentOutputSchema: "NYCODE_EXP_SUBAGENT_SCHEMA",
 	subagentV2: "NYCODE_EXP_SUBAGENT_V2",
 	webV2: "NYCODE_EXP_WEB_V2",
+	codemodeV2: "NYCODE_EXP_CODEMODE_V2",
 	searchV2: "NYCODE_EXP_SEARCH_V2",
 	lspV2: "NYCODE_EXP_LSP_V2",
 	contextIndex: "NYCODE_EXP_CONTEXT_INDEX",

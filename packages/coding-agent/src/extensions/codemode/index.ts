@@ -9,6 +9,7 @@
 import type { ExtensionAPI, ExtensionFactory } from "../../core/extensions/types.ts";
 import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
 import type { CodemodeMode } from "../../core/settings-manager.ts";
+import { experimentalEnabled } from "../../core/settings-nycode.ts";
 import { createCodemodeToolDefinition } from "./tool.ts";
 
 export interface CodemodeExtensionOptions {
@@ -31,17 +32,28 @@ function readInlineBudget(nycode: ExtensionAPI): number | undefined {
 
 export function createCodemodeExtension(options: CodemodeExtensionOptions = {}): ExtensionFactory {
 	return (nycode) => {
-		nycode.registerTool({
-			...createCodemodeToolDefinition({
-				appendEntry: (customType, data) => nycode.appendEntry(customType, data),
-				models: options.models ?? true,
-				getToolNamespace: (name) => nycode.getAllTools().find((tool) => tool.name === name)?.namespace,
-				getToolGuidelines: () =>
-					new Map(nycode.getAllTools().map((tool) => [tool.name, tool.promptGuidelines ?? []] as const)),
-				getMode: () => options.mode ?? readMode(nycode),
-				getInlineBudget: () => options.inlineBudget ?? readInlineBudget(nycode),
-			}),
-			defaultActive: false,
+		const register = (payloads: boolean): void =>
+			nycode.registerTool({
+				...createCodemodeToolDefinition({
+					payloads,
+					appendEntry: (customType, data) => nycode.appendEntry(customType, data),
+					models: options.models ?? true,
+					getToolNamespace: (name) => nycode.getAllTools().find((tool) => tool.name === name)?.namespace,
+					getToolGuidelines: () =>
+						new Map(nycode.getAllTools().map((tool) => [tool.name, tool.promptGuidelines ?? []] as const)),
+					getMode: () => options.mode ?? readMode(nycode),
+					getInlineBudget: () => options.inlineBudget ?? readInlineBudget(nycode),
+				}),
+				defaultActive: false,
+			});
+		register(false);
+		// experimental.codemodeV2 changes the schema, and settings are readable only once the session starts.
+		let payloads = false;
+		nycode.on("session_start", () => {
+			const on = experimentalEnabled(nycode.getSettings(), process.env, "codemodeV2");
+			if (on === payloads) return;
+			payloads = on;
+			register(on);
 		});
 	};
 }

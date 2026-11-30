@@ -194,6 +194,19 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   proteção SSRF fica no transporte. Os stubs de `ExtensionAPI` de três testes web ganharam `on`, porque a
   extensão passou a ouvir `session_start` (a API real sempre tem `on`).
 
+- Achado 16: feitos `payloads` (campo do schema só com a flag; o script lê `payloads.<chave>` sem escape, um objeto
+  congelado declarado na primeira linha para manter os números de linha), preflight de chave ausente (leituras
+  com ponto, antes de qualquer chamada aninhada) e imagens de ferramentas aninhadas anexadas ao resultado do script
+  (antes eram descartadas). Correções da auditoria: o duplo escape já não ocorre em modelos com gramática
+  (`constrainedSampling` lark envia o script como texto cru); erro de sintaxe já falha antes de qualquer chamada,
+  porque o QuickJS compila o script inteiro antes de rodar (`test/suite/codemode-precheck.test.ts`), e o preflight
+  de nome de ferramenta já existe (`NYCODE_CODEMODE_PRECHECK`). Não feitos, com motivo: sPTC (pré-execução
+  especulativa de `read`/`grep`/`find` durante o streaming) economiza só o tempo das leituras locais, de 1 a
+  100 ms, contra os segundos de geração do script, e custaria os quatro invariantes (época de mutação, `stat`,
+  consumo único, recheck de política); `resumeFromRunId`/`replay-completed` pertencem ao codemode do
+  `packages/durable`, que o agente do nycode não usa (o agente roda `CodemodeSandbox` direto), e o journal desse
+  pacote é apagado quando a chamada termina, por projeto.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -215,4 +228,5 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
 | 3 | B-08 (19) leitura, encolhimento, busca na memória | feito (atrás de `experimental.contentGuards` e `experimental.memorySearch`) | `core/content-safety/{scan,shrink}.ts`, `core/memory/fts-index.ts`, `tool-guards/content-guards.ts`, `memory/{index,search-tool}.ts`; testes `content-safety/content-safety`, `memory/scanner-standing`, `tool-guards` |
 | 3 | B-05 (15) limites da árvore de subagentes | feito (atrás de `experimental.subagentV2`) | `core/subagents/{deadline,ceiling,surfaces,completion-batch}.ts`, `subagent/nesting/limits.ts`, `routing/apply.ts`, `core/{run,modes,params}.ts`, `tool-guards/surface-guard.ts`; teste `subagent/nesting/tree-limits` (+ 447 da suíte de subagentes) |
 | 3 | B-03 (10) web: extração, PDF, cache paginado | feito (atrás de `experimental.webV2`) | `core/web/{extract,pdf,page-cache,helper-model}.ts`, `web/index.ts`; teste `web/web-v2` (+ 35 dos testes web existentes) |
-| 2-3 | B-09..B-11 | pendente | |
+| 3 | B-09 (16) codemode: payloads, imagens aninhadas | feito (atrás de `experimental.codemodeV2`) | `core/codemode/payloads.ts`, `codemode/{index,tool,execute,precheck}.ts`; teste `codemode/payloads` (+ 274 dos testes de codemode, MCP e tool-search) |
+| 2-3 | B-10, B-11 | pendente | |

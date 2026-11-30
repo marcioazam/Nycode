@@ -1066,6 +1066,11 @@
           "description": "Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_FORK takes precedence.",
           "default": false
         },
+        "codemodeV2": {
+          "type": "boolean",
+          "description": "codemode payloads: a payloads field whose strings the script reads as payloads.<key> without escaping (a missing key fails before the script starts), and images returned by nested tools appended to the script result. Eval-gated, off by default. NYCODE_EXP_CODEMODE_V2 takes precedence.",
+          "default": false
+        },
         "webV2": {
           "type": "boolean",
           "description": "web_fetch v2: main-content extraction without navigation or data: URIs, local PDF text, a disk cache (0600, 15 min) read in slices with offset/limit/find, the prompt step on the cheapest same-provider model over page text fenced as untrusted, and refusal under NYCODE_OFFLINE. Eval-gated, off by default. NYCODE_EXP_WEB_V2 takes precedence.",

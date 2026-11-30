@@ -105,6 +105,7 @@ export const SETTINGS_DEFAULTS = {
 		subagentOutputSchema: false,
 		subagentV2: false,
 		webV2: false,
+		codemodeV2: false,
 		searchV2: false,
 		lspV2: false,
 		contextIndex: false,
