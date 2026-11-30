@@ -4,12 +4,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type ConversationView, type EntryId, ROOT_CONVERSATION_ID } from "@nycode/durable";
+import { stripTerminalSequences } from "@nycode/tui";
 import { Chat, type ModelMeta, SHELL_BUSY, type ShellState } from "../../plugins/chat/contract.ts";
 import chatTui, { ChatSurface } from "../../plugins/chat/tui.ts";
 import statusTui from "../../plugins/status/tui.ts";
 import type { Ctx } from "../../src/runtime/chord.ts";
 import { SHELL_ENTRY, type ShellData } from "../../src/runtime/shell.ts";
+import { BashExecutionComponent } from "../../src/tui/components/bash-execution.ts";
 import { tuiCoreFacet } from "../../src/tui/core-commands.ts";
+import { ThemeRef } from "../../src/tui/theme/ref.ts";
+import { BUILTIN_THEMES, createTheme } from "../../src/tui/theme/theme.ts";
 import { poll } from "./helpers.ts";
 import { SESSION, sessionsStub, topology } from "./tui-fixture.ts";
 
@@ -55,7 +59,7 @@ test("`!` and `!!` run commands; the live one shows at the end; Escape cancels; 
 	const record = (name: string, args: unknown) => {
 		calls[name] = [...(calls[name] ?? []), args];
 	};
-	const { screen, send, runtime } = await topology(t, {
+	const { screen, send, runtime, terminal } = await topology(t, {
 		server: [sessionsStub(SESSION)],
 		worker: [
 			[
@@ -109,13 +113,27 @@ test("`!` and `!!` run commands; the live one shows at the end; Escape cancels; 
 		facets: [tuiCoreFacet, chatTui, statusTui],
 		columns: 100,
 	});
+	// Capture raw bytes written to the terminal before the emulator can consume OSC sequences.
+	const rawWrites: string[] = [];
+	const write = terminal.write.bind(terminal);
+	terminal.write = (data) => {
+		rawWrites.push(data);
+		write(data);
+	};
 	runtime.navigate("chat", "s");
 	// A finished command: nycode's component with the author, its output (sanitized) and how it ended.
 	await poll(async () => (await screen()).includes("$ make test · Alice (guest)"));
 	let shown = await screen();
 	assert.match(shown, /FAIL parser/);
 	assert.match(shown, /\(exit 3\)/);
+	assert.match(shown, /done/);
 	assert.doesNotMatch(shown, /52;c;evil/);
+	const rawStream = rawWrites.join("");
+	assert.equal(
+		rawStream.includes("\x1b]52") || rawStream.includes("52;c;evil"),
+		false,
+		"OSC 52 must never reach the terminal",
+	);
 	// Bash mode: the editor border takes nycode's bash color while the text starts with `!`.
 	const chat = runtime.ctx.surface("chat");
 	assert(chat instanceof ChatSurface);
@@ -151,4 +169,57 @@ test("`!` and `!!` run commands; the live one shows at the end; Escape cancels; 
 	assert.equal((calls.shell?.[1] as { includeInContext: boolean }).includeInContext, false);
 	assert.equal((calls.shell?.[1] as { command: string }).command, "pwd");
 	await poll(() => chat.editor.getText() === "");
+});
+
+test("BashExecutionComponent strips OSC control sequences before rendering and hints visual-line truncation", () => {
+	const ctx = {
+		theme: new ThemeRef(createTheme(BUILTIN_THEMES.dark!, "truecolor")),
+		keyText: (id: string) => (id === "app.tools.expand" ? "ctrl+o" : ""),
+		requestRender: () => {},
+		markdownTransformers: [],
+	};
+	const plain = (lines: readonly string[]) => lines.map((line) => stripTerminalSequences(line).trimEnd()).join("\n");
+
+	// Direct sanitization boundary: raw rendered output must never emit the OSC sequence.
+	const sanitized = new BashExecutionComponent("make test", ctx);
+	sanitized.setOutput("FAIL parser\n\x1b]52;c;evil\x07done", false);
+	sanitized.setComplete(0, false);
+	const rawRendered = sanitized.render(80).join("\n");
+	assert.equal(
+		rawRendered.includes("\x1b]52") || rawRendered.includes("52;c;evil") || rawRendered.includes("\x07"),
+		false,
+	);
+	assert.match(plain(sanitized.render(80)), /FAIL parser[\s\S]*done/);
+
+	// Single very long unwrapped line at narrow width: collapsed preview hints hidden visual lines.
+	const longSingle = new BashExecutionComponent("printf long", ctx);
+	longSingle.setOutput(`HEAD-${"x".repeat(1600)}-TAIL`, false);
+	longSingle.setComplete(0, false);
+	const collapsedLong = plain(longSingle.render(40));
+	assert.match(collapsedLong, /\.\.\. \d+ more lines \(ctrl\+o to expand\)/);
+	assert(collapsedLong.includes("-TAIL"));
+	assert(!collapsedLong.includes("HEAD-"));
+	longSingle.setExpanded(true);
+	const expandedLong = plain(longSingle.render(40));
+	assert(expandedLong.includes("HEAD-"));
+	assert(expandedLong.includes("-TAIL"));
+	assert.match(expandedLong, /\(ctrl\+o to collapse\)/);
+
+	// Ordinary >20 logical lines case still reports hidden count and expands cleanly.
+	const manyLines = new BashExecutionComponent("seq 1 25", ctx);
+	manyLines.setOutput(Array.from({ length: 25 }, (_, i) => `line-${i + 1}`).join("\n"), false);
+	manyLines.setComplete(0, false);
+	const collapsedMany = plain(manyLines.render(80));
+	assert.match(collapsedMany, /\.\.\. 5 more lines \(ctrl\+o to expand\)/);
+	assert(collapsedMany.includes("line-25"));
+	assert(!collapsedMany.includes("line-1\n"));
+
+	// Exactly 20 short lines fits without truncation and shows no false "more lines" hint.
+	const exactTwenty = new BashExecutionComponent("seq 1 20", ctx);
+	exactTwenty.setOutput(Array.from({ length: 20 }, (_, i) => `row-${i + 1}`).join("\n"), false);
+	exactTwenty.setComplete(0, false);
+	const collapsedExact = plain(exactTwenty.render(80));
+	assert.doesNotMatch(collapsedExact, /more lines/);
+	assert(collapsedExact.includes("row-1"));
+	assert(collapsedExact.includes("row-20"));
 });

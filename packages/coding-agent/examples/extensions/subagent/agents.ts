@@ -3,6 +3,7 @@
  */
 
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { CONFIG_DIR_NAME, getAgentDir, parseFrontmatter } from "@nycode/coding-agent";
 
@@ -85,7 +86,15 @@ function loadAgentsFromDir(dir: string, source: "user" | "project"): AgentConfig
 			continue;
 		}
 
-		const { frontmatter, body } = parseFrontmatter<AgentFrontmatter>(content);
+		let parsed: ReturnType<typeof parseFrontmatter<AgentFrontmatter>>;
+		try {
+			parsed = parseFrontmatter<AgentFrontmatter>(content);
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			console.warn(`Ignoring agent file with invalid frontmatter (${filePath}): ${message}`);
+			continue;
+		}
+		const { frontmatter, body } = parsed;
 
 		if (typeof frontmatter.name !== "string" || typeof frontmatter.description !== "string") {
 			continue;
@@ -113,12 +122,30 @@ function isDirectory(p: string): boolean {
 	}
 }
 
-function findNearestProjectAgentsDir(cwd: string): string | null {
-	let currentDir = cwd;
+function findGitRoot(from: string): string | null {
+	let currentDir = path.resolve(from);
 	while (true) {
-		const candidate = path.join(currentDir, CONFIG_DIR_NAME, "agents");
-		if (isDirectory(candidate)) return candidate;
+		if (fs.existsSync(path.join(currentDir, ".git"))) return currentDir;
+		const parentDir = path.dirname(currentDir);
+		if (parentDir === currentDir) return null;
+		currentDir = parentDir;
+	}
+}
 
+function findNearestProjectAgentsDir(cwd: string): string | null {
+	const resolvedCwd = path.resolve(cwd);
+	// Match production project-root rules: walk up to the git root, never above it,
+	// and when outside a repository only check cwd itself. Never treat $HOME as a project.
+	const boundary = findGitRoot(resolvedCwd) ?? resolvedCwd;
+	const homeDir = path.resolve(os.homedir());
+	let currentDir = resolvedCwd;
+	while (true) {
+		if (currentDir !== homeDir) {
+			const candidate = path.join(currentDir, CONFIG_DIR_NAME, "agents");
+			if (isDirectory(candidate)) return candidate;
+		}
+
+		if (currentDir === boundary) return null;
 		const parentDir = path.dirname(currentDir);
 		if (parentDir === currentDir) return null;
 		currentDir = parentDir;

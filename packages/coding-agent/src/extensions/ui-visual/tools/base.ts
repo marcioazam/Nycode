@@ -44,7 +44,7 @@ type Block = { type: string; text?: string };
 // `sintaxe`: posto por extensions/syntax-check no resultado de edit/write (Onda 10, P12).
 export type Result = {
 	content?: Block[];
-	details?: { truncation?: { truncated?: boolean }; diff?: string; sintaxe?: Sintaxe };
+	details?: { truncation?: { truncated?: boolean; outputLines?: number }; diff?: string; sintaxe?: Sintaxe };
 };
 type Options = { expanded?: boolean; isPartial?: boolean };
 export type Renderers = {
@@ -157,8 +157,8 @@ export const describe = (name: ToolName, ctx: Ctx, theme: Theme): { target: stri
 	let meta = "";
 	const { offset, limit } = args;
 	if (name === "read") {
-		if (typeof limit === "number")
-			meta = ` :${typeof offset === "number" ? offset : 1}-${(typeof offset === "number" ? offset : 1) + limit}`;
+		const start = typeof offset === "number" ? offset : 1;
+		if (typeof limit === "number" && limit > 0) meta = ` :${start}-${start + limit - 1}`;
 		else if (typeof offset === "number") meta = ` :${offset}`;
 	}
 	// Caminho clicável (OSC 8, P13); no read aponta para a linha inicial.

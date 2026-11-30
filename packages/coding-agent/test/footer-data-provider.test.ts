@@ -281,4 +281,44 @@ describe("FooterDataProvider reftable branch detection", () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it("discards an in-flight branch refresh when setCwd switches to another repository", async () => {
+		const repoA = join(tempDir, "repo-a");
+		mkdirSync(join(repoA, ".git", "reftable"), { recursive: true });
+		writeFileSync(join(repoA, ".git", "HEAD"), "ref: refs/heads/.invalid\n");
+
+		const repoB = join(tempDir, "repo-b");
+		mkdirSync(join(repoB, ".git"), { recursive: true });
+		writeFileSync(join(repoB, ".git", "HEAD"), "ref: refs/heads/branch-b\n");
+
+		resolvedBranch = "branch-a";
+		let finishRepoARefresh: (() => void) | undefined;
+		const repoARefreshStarted = new Promise<void>((resolve) => {
+			vi.mocked(execFile).mockImplementationOnce(((_cmd: unknown, _args: unknown, _opts: unknown, cb: unknown) => {
+				resolve();
+				finishRepoARefresh = () => {
+					(cb as (error: Error | null, stdout: string, stderr: string) => void)(null, "branch-a\n", "");
+				};
+				return {} as never;
+			}) as unknown as typeof execFile);
+		});
+
+		const provider = new FooterDataProvider(repoA);
+		try {
+			expect(provider.getGitBranch()).toBe("branch-a");
+
+			const refreshPromise = (
+				provider as unknown as { refreshGitBranchAsync: () => Promise<void> }
+			).refreshGitBranchAsync();
+			await repoARefreshStarted;
+
+			provider.setCwd(repoB);
+			finishRepoARefresh?.();
+			await refreshPromise;
+
+			expect(provider.getGitBranch()).toBe("branch-b");
+		} finally {
+			provider.dispose();
+		}
+	});
 });

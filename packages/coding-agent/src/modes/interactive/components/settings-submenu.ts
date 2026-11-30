@@ -70,7 +70,8 @@ export class SelectSubmenu extends Container {
 			this.addChild(new Spacer(1));
 			this.searchInput = new Input();
 			this.searchInput.onSubmit = () => {
-				this.selectList.handleInput("\r");
+				const selected = this.selectList.getSelectedItem();
+				if (selected) this.onSelectCb(selected.value);
 			};
 			this.addChild(this.searchInput);
 		}
@@ -162,6 +163,8 @@ export interface SteppedSubmenuStep {
 	searchable?: boolean;
 	/** Override the select list layout (column widths) for this step. */
 	layout?: SelectListLayoutOptions;
+	/** Optional guard to reject placeholder or non-selectable items. */
+	canSelect?: (value: string, context: Record<string, string>) => boolean;
 }
 
 interface SteppedSubmenuOptions {
@@ -219,6 +222,9 @@ export class SteppedSubmenu extends Container {
 			items,
 			preselect,
 			(value) => {
+				if (step.canSelect && !step.canSelect(value, this.context)) {
+					return;
+				}
 				this.context[step.key] = value;
 
 				if (stepIndex < total - 1) {

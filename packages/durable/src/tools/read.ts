@@ -291,10 +291,11 @@ async function readText(
 		const lineSize = integral ? scan.firstLineBytes : 0;
 		const end = characterEnd(lineBytes, DEFAULT_MAX_BYTES);
 		outputText = new TextDecoder().decode(lineBytes.subarray(0, end));
+		const quotedPath = `'${path.replace(/'/g, "'\\''")}'`;
 		diagnostics.push({
 			severity: "warn",
 			code: "truncated",
-			message: `Line ${startLineDisplay} is ${formatSize(lineSize)}, exceeds the ${formatSize(DEFAULT_MAX_BYTES)} limit; showing its first ${formatSize(end)}. Use bash: sed -n '${startLineDisplay}p' ${path} | tail -c +${end + 1}`,
+			message: `Line ${startLineDisplay} is ${formatSize(lineSize)}, exceeds the ${formatSize(DEFAULT_MAX_BYTES)} limit; showing its first ${formatSize(end)}. Use bash: sed -n '${startLineDisplay}p' ${quotedPath} | tail -c +${end + 1}`,
 		});
 		details = { truncation: { ...truncation, outputBytes: end, outputLines: 1 } };
 	} else if (truncation.truncated) {

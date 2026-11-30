@@ -486,6 +486,70 @@ describe("MCP OAuth", () => {
 		}
 	});
 
+	it("rejects cleartext non-loopback authorization and registration endpoints while allowing loopback and https", async () => {
+		const insecureMetadata = {
+			issuer: "https://idp.example",
+			authorization_endpoint: "http://idp.example/authorize",
+			token_endpoint: "https://idp.example/token",
+			registration_endpoint: "http://idp.example/register",
+			response_types_supported: ["code"],
+		};
+		await expect(
+			startAuthorization("https://idp.example", {
+				metadata: insecureMetadata,
+				clientInformation: { client_id: "client" },
+				redirectUrl: "http://127.0.0.1/callback",
+			}),
+		).rejects.toBeInstanceOf(OAuthInsecureEndpointError);
+		await expect(
+			startAuthorization("http://idp.example", {
+				clientInformation: { client_id: "client" },
+				redirectUrl: "http://127.0.0.1/callback",
+			}),
+		).rejects.toBeInstanceOf(OAuthInsecureEndpointError);
+
+		let registerFetched = false;
+		const stubFetch = async () => {
+			registerFetched = true;
+			return new Response(JSON.stringify({ client_id: "c1" }), {
+				status: 201,
+				headers: { "content-type": "application/json" },
+			});
+		};
+		await expect(
+			registerClient("https://idp.example", {
+				metadata: insecureMetadata,
+				clientMetadata: { redirect_uris: ["http://127.0.0.1/callback"] },
+				fetch: stubFetch,
+			}),
+		).rejects.toBeInstanceOf(OAuthInsecureEndpointError);
+		await expect(
+			registerClient("http://idp.example", {
+				clientMetadata: { redirect_uris: ["http://127.0.0.1/callback"] },
+				fetch: stubFetch,
+			}),
+		).rejects.toBeInstanceOf(OAuthInsecureEndpointError);
+		expect(registerFetched).toBe(false);
+
+		for (const base of [
+			"http://localhost:8080",
+			"http://127.0.0.1:8080",
+			"http://[::1]:8080",
+			"https://idp.example",
+		]) {
+			const { authorizationUrl } = await startAuthorization(base, {
+				clientInformation: { client_id: "client" },
+				redirectUrl: "http://127.0.0.1/callback",
+			});
+			expect(authorizationUrl.origin).toBe(new URL(base).origin);
+			const registered = await registerClient(base, {
+				clientMetadata: { redirect_uris: ["http://127.0.0.1/callback"] },
+				fetch: stubFetch,
+			});
+			expect(registered.client_id).toBe("c1");
+		}
+	});
+
 	// #10172
 	it("uses a configured authorization server metadata document as is", async () => {
 		const origin = await listen(async (request, response, serverOrigin) => {

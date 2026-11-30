@@ -137,6 +137,8 @@ export async function forgetSession(id: string): Promise<void> {
 
 /** Forgets kept conversations of sessions not in `sessions` (the server's list, archived ones included). */
 export async function keepSessions(sessions: ReadonlySet<string>): Promise<void> {
+	for (const key of pending.keys()) if (!sessions.has(key.slice(0, key.lastIndexOf("#")))) pending.delete(key);
+	if (pending.size === 0) clearTimeout(timer);
 	const db = await database();
 	if (!db) return;
 	try {

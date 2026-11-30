@@ -30,7 +30,7 @@ import { AssistantMessageEventStream } from "../utils/event-stream.ts";
 import { sha256Hex } from "../utils/hash.ts";
 import { headersToRecord } from "../utils/headers.ts";
 import { getIdentityHeaders } from "../utils/identity.ts";
-import { decodeJwtPayload } from "../utils/jwt.ts";
+import { extractOpenAICodexAccountId } from "../utils/jwt.ts";
 import { resolveHttpProxyUrlForTarget } from "../utils/node-http-proxy.ts";
 import { getProviderEnvValue } from "../utils/provider-env.ts";
 import { stripTrailingSlashes } from "../utils/text.ts";
@@ -53,7 +53,6 @@ import { buildBaseOptions } from "./simple-options.ts";
 // ============================================================================
 
 const DEFAULT_CODEX_BASE_URL = "https://chatgpt.com/backend-api";
-const JWT_CLAIM_PATH = "https://api.openai.com/auth" as const;
 const DEFAULT_MAX_RETRIES = 0;
 const BASE_DELAY_MS = 1000;
 const DEFAULT_MAX_RETRY_DELAY_MS = 60_000;
@@ -1220,6 +1219,37 @@ function normalizeCodexStatus(status: unknown): CodexResponseStatus | undefined 
 // SSE Parsing
 // ============================================================================
 
+const SSE_EVENT_BOUNDARY = /\r\n\r\n|\r\n\r|\r\n\n|\r\r\n|\n\r\n|\r\r|\n\r|\n\n/u;
+const SSE_LINE_BREAK = /\r\n|\r|\n/u;
+
+function findSSEEventBoundary(buffer: string, done: boolean): { index: number; length: number } | undefined {
+	const match = SSE_EVENT_BOUNDARY.exec(buffer);
+	if (match?.index === undefined) return undefined;
+	// A trailing CR may be the first byte of a CRLF sequence split across chunks.
+	if (!done && match.index + match[0].length === buffer.length && buffer.endsWith("\r")) {
+		return undefined;
+	}
+	return { index: match.index, length: match[0].length };
+}
+
+function parseSSEChunk(chunk: string): Record<string, unknown> | undefined {
+	const dataLines = chunk
+		.split(SSE_LINE_BREAK)
+		.filter((l) => l.startsWith("data:"))
+		.map((l) => l.slice(5).trim());
+	if (dataLines.length === 0) return undefined;
+	const data = dataLines.join("\n").trim();
+	if (!data || data === "[DONE]") return undefined;
+	try {
+		return JSON.parse(data) as Record<string, unknown>;
+	} catch (cause) {
+		throw new CodexProtocolError(`Invalid Codex SSE JSON: ${formatThrownValue(cause)}`, {
+			cause,
+			payload: data,
+		});
+	}
+}
+
 async function* parseSSE(response: Response, signal?: AbortSignal): AsyncGenerator<Record<string, unknown>> {
 	if (!response.body) return;
 
@@ -1241,35 +1271,23 @@ async function* parseSSE(response: Response, signal?: AbortSignal): AsyncGenerat
 				throw new Error("Request was aborted");
 			}
 			buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
-			// Treat EOF as terminating the residual SSE frame.
-			if (done && buffer.trim()) buffer += "\n\n";
 
-			let idx = buffer.indexOf("\n\n");
-			while (idx !== -1) {
-				const chunk = buffer.slice(0, idx);
-				buffer = buffer.slice(idx + 2);
-
-				const dataLines = chunk
-					.split("\n")
-					.filter((l) => l.startsWith("data:"))
-					.map((l) => l.slice(5).trim());
-				if (dataLines.length > 0) {
-					const data = dataLines.join("\n").trim();
-					if (data && data !== "[DONE]") {
-						try {
-							yield JSON.parse(data) as Record<string, unknown>;
-						} catch (cause) {
-							throw new CodexProtocolError(`Invalid Codex SSE JSON: ${formatThrownValue(cause)}`, {
-								cause,
-								payload: data,
-							});
-						}
-					}
-				}
-				idx = buffer.indexOf("\n\n");
+			let boundary = findSSEEventBoundary(buffer, done);
+			while (boundary) {
+				const chunk = buffer.slice(0, boundary.index);
+				buffer = buffer.slice(boundary.index + boundary.length);
+				const parsed = parseSSEChunk(chunk);
+				if (parsed) yield parsed;
+				boundary = findSSEEventBoundary(buffer, done);
 			}
 
-			if (done) break;
+			if (done) {
+				if (buffer.trim()) {
+					const parsed = parseSSEChunk(buffer);
+					if (parsed) yield parsed;
+				}
+				break;
+			}
 		}
 	} finally {
 		signal?.removeEventListener("abort", onAbort);
@@ -2386,11 +2404,8 @@ function parseErrorResponseText(
 // ============================================================================
 
 function extractAccountId(token: string): string {
-	const payload = decodeJwtPayload<{
-		[JWT_CLAIM_PATH]?: { chatgpt_account_id?: unknown };
-	}>(token);
-	const accountId = payload?.[JWT_CLAIM_PATH]?.chatgpt_account_id;
-	if (typeof accountId !== "string" || accountId.length === 0) {
+	const accountId = extractOpenAICodexAccountId(token);
+	if (!accountId) {
 		throw new Error("Failed to extract accountId from token");
 	}
 	return accountId;

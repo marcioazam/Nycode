@@ -1,5 +1,6 @@
 // `fitImage`, `fitImages` and the `fit-images` extension (src/images/fit.ts): images fitted to the model's limits as
 // they enter a conversation, before they are stored.
+import { crc32 } from "node:zlib";
 import type { ImageContent, TextContent, ToolResultMessage } from "@nycode/ai";
 import { fauxAssistantMessage, fauxText, fauxToolCall } from "@nycode/ai";
 import {
@@ -80,6 +81,28 @@ describe("fitImage", () => {
 		expect(await fitImage(encode(8, 6, "png"), "image/png", DEFAULT_IMAGE_LIMITS, failing)).toEqual({
 			kind: "omitted",
 			note: "An image (image/png) cannot be prepared for the model and was left out: worker exited.",
+		});
+	});
+
+	it("omits an animated PNG instead of passing it through unchanged while keeping static PNGs unchanged (S04R4-2)", async () => {
+		const staticPng = encode(8, 6, "png");
+		const actlTypeAndData = new Uint8Array([0x61, 0x63, 0x54, 0x4c, 0, 0, 0, 2, 0, 0, 0, 0]);
+		const actl = new Uint8Array(4 + actlTypeAndData.length + 4);
+		const view = new DataView(actl.buffer);
+		view.setUint32(0, 8, false);
+		actl.set(actlTypeAndData, 4);
+		view.setUint32(4 + actlTypeAndData.length, crc32(actlTypeAndData), false);
+		// Insert acTL immediately after the 8-byte PNG signature + 25-byte IHDR chunk.
+		const apng = new Uint8Array([...staticPng.subarray(0, 33), ...actl, ...staticPng.subarray(33)]);
+
+		expect(await fitImage(apng, "image/png", DEFAULT_IMAGE_LIMITS, photon)).toEqual({
+			kind: "omitted",
+			note: "An image (image/png) cannot be prepared for the model and was left out.",
+		});
+		expect(await fitImage(staticPng, "image/png", DEFAULT_IMAGE_LIMITS, photon)).toEqual({
+			kind: "fitted",
+			image: image(staticPng, "image/png"),
+			notes: [],
 		});
 	});
 });

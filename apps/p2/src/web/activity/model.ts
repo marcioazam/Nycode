@@ -730,6 +730,18 @@ export const parsedArgs = (args: NestedCall["args"]): Record<string, unknown> =>
 	}
 };
 
+/** Comparison key for nested-call arguments: parsed objects compare canonically; unparseable strings compare verbatim. */
+function nestedArgsKey(args: NestedCall["args"]): string {
+	if (typeof args !== "string") return `o:${JSON.stringify(args)}`;
+	try {
+		const value: unknown = JSON.parse(args);
+		if (value && typeof value === "object" && !Array.isArray(value)) return `o:${JSON.stringify(value)}`;
+	} catch {
+		// Unparseable or truncated JSON text stays distinct by its raw string.
+	}
+	return `s:${args}`;
+}
+
 export const callStatus = (status: string): StepStatus =>
 	status === "error" || status === "interrupted" ? "error" : status === "done" ? "done" : "running";
 
@@ -767,7 +779,7 @@ export function groupCalls(calls: readonly NestedCall[], tools: ToolActivityTabl
 			first &&
 			first.depth === call.depth &&
 			first.name === call.name &&
-			JSON.stringify(parsedArgs(first.args)) === JSON.stringify(parsedArgs(call.args))
+			nestedArgsKey(first.args) === nestedArgsKey(call.args)
 		) {
 			last.calls.push(call);
 			continue;

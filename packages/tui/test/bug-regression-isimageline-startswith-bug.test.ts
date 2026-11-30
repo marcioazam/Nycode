@@ -5,71 +5,34 @@
  * it would return false for lines containing image escape sequences, causing TUI to
  * crash with "Rendered line exceeds terminal width" error.
  *
- * Fix: Changed to use includes() to detect escape sequences anywhere in the line.
- *
- * This test demonstrates:
- * 1. The bug scenario with the old implementation
- * 2. That the fix works correctly
+ * Fix: Changed to use includes() to detect escape sequences anywhere in the line,
+ * independent of terminal image capabilities.
  */
 
 import assert from "node:assert";
 import { describe, it } from "node:test";
+import { isImageLine, resetCapabilitiesCache, setCapabilities } from "../src/terminal-image.ts";
 
 describe("Bug regression: isImageLine() crash with image escape sequences", () => {
 	describe("Bug scenario: Terminal without image support", () => {
-		it("old implementation would return false, causing crash", () => {
-			/**
-			 * OLD IMPLEMENTATION (buggy):
-			 * ```typescript
-			 * export function isImageLine(line: string): boolean {
-			 *   const prefix = getImageEscapePrefix();
-			 *   return prefix !== null && line.startsWith(prefix);
-			 * }
-			 * ```
-			 *
-			 * When terminal doesn't support images:
-			 * - getImageEscapePrefix() returns null
-			 * - isImageLine() returns false even for lines containing image sequences
-			 * - TUI performs width check on line containing 300KB+ of base64 data
-			 * - Crash: "Rendered line exceeds terminal width (304401 > 115)"
-			 */
+		it("returns true even when terminal capabilities report no image support", () => {
+			setCapabilities({ images: null, trueColor: false, hyperlinks: false });
+			try {
+				// Line containing image escape sequence with text before it
+				const lineWithImageSequence =
+					"Read image file [image/jpeg]\x1b]1337;File=size=800,600;inline=1:base64data...\x07";
 
-			// Simulate old implementation behavior
-			const oldIsImageLine = (line: string, imageEscapePrefix: string | null): boolean => {
-				return imageEscapePrefix !== null && line.startsWith(imageEscapePrefix);
-			};
-
-			// When terminal doesn't support images, prefix is null
-			const terminalWithoutImageSupport = null;
-
-			// Line containing image escape sequence with text before it (common bug scenario)
-			const lineWithImageSequence =
-				"Read image file [image/jpeg]\x1b]1337;File=size=800,600;inline=1:base64data...\x07";
-
-			// Old implementation would return false (BUG!)
-			const oldResult = oldIsImageLine(lineWithImageSequence, terminalWithoutImageSupport);
-			assert.strictEqual(
-				oldResult,
-				false,
-				"Bug: old implementation returns false for line containing image sequence when terminal has no image support",
-			);
+				assert.strictEqual(
+					isImageLine(lineWithImageSequence),
+					true,
+					"isImageLine must return true for image escape sequences even when terminal images capability is null",
+				);
+			} finally {
+				resetCapabilitiesCache();
+			}
 		});
 
-		it("new implementation returns true correctly", async () => {
-			const { isImageLine } = await import("../src/terminal-image.ts");
-
-			// Line containing image escape sequence with text before it
-			const lineWithImageSequence =
-				"Read image file [image/jpeg]\x1b]1337;File=size=800,600;inline=1:base64data...\x07";
-
-			// New implementation should return true (FIX!)
-			const newResult = isImageLine(lineWithImageSequence);
-			assert.strictEqual(newResult, true, "Fix: new implementation returns true for line containing image sequence");
-		});
-
-		it("new implementation detects Kitty sequences in any position", async () => {
-			const { isImageLine } = await import("../src/terminal-image.ts");
-
+		it("detects Kitty sequences in any position", () => {
 			const scenarios = [
 				"At start: \x1b_Ga=T,f=100,data...\x1b\\",
 				"Prefix \x1b_Ga=T,data...\x1b\\",
@@ -84,9 +47,7 @@ describe("Bug regression: isImageLine() crash with image escape sequences", () =
 			}
 		});
 
-		it("new implementation detects iTerm2 sequences in any position", async () => {
-			const { isImageLine } = await import("../src/terminal-image.ts");
-
+		it("detects iTerm2 sequences in any position", () => {
 			const scenarios = [
 				"At start: \x1b]1337;File=size=100,100:base64...\x07",
 				"Prefix \x1b]1337;File=inline=1:data==\x07",
@@ -120,9 +81,7 @@ describe("Bug regression: isImageLine() crash with image escape sequences", () =
 		 * If isImageLine() doesn't detect them, TUI crashes.
 		 */
 
-		it("detects image sequences in read tool output", async () => {
-			const { isImageLine } = await import("../src/terminal-image.ts");
-
+		it("detects image sequences in read tool output", () => {
 			// Simulate output when read tool processes an image
 			// The line might have text from the read result plus the image escape sequence
 			const toolOutputLine = "Read image file [image/jpeg]\x1b]1337;File=size=800,600;inline=1:base64image...\x07";
@@ -130,18 +89,14 @@ describe("Bug regression: isImageLine() crash with image escape sequences", () =
 			assert.strictEqual(isImageLine(toolOutputLine), true, "Should detect image sequence in tool output line");
 		});
 
-		it("detects Kitty sequences from Image component", async () => {
-			const { isImageLine } = await import("../src/terminal-image.ts");
-
+		it("detects Kitty sequences from Image component", () => {
 			// Kitty image component creates multi-line output with escape sequences
 			const kittyLine = "\x1b_Ga=T,f=100,t=f,d=base64data...\x1b\\\x1b_Gm=i=1;\x1b\\";
 
 			assert.strictEqual(isImageLine(kittyLine), true, "Should detect Kitty image component output");
 		});
 
-		it("handles ANSI codes before image sequences", async () => {
-			const { isImageLine } = await import("../src/terminal-image.ts");
-
+		it("handles ANSI codes before image sequences", () => {
 			// Line might have styling (error, warning, etc.) before image data
 			const lines = [
 				"\x1b[31mError\x1b[0m: \x1b]1337;File=inline=1:base64==\x07",
@@ -160,9 +115,7 @@ describe("Bug regression: isImageLine() crash with image escape sequences", () =
 	});
 
 	describe("Crash scenario simulation", () => {
-		it("does NOT crash on very long lines with image sequences", async () => {
-			const { isImageLine } = await import("../src/terminal-image.ts");
-
+		it("does NOT crash on very long lines with image sequences", () => {
 			/**
 			 * Simulate the exact crash scenario:
 			 * - Line is 304,401 characters (the crash log showed 58649 > 115)
@@ -189,9 +142,7 @@ describe("Bug regression: isImageLine() crash with image escape sequences", () =
 			assert.strictEqual(detected, true, "Should detect image sequence in very long line, preventing TUI crash");
 		});
 
-		it("handles lines exactly matching crash log dimensions", async () => {
-			const { isImageLine } = await import("../src/terminal-image.ts");
-
+		it("handles lines exactly matching crash log dimensions", () => {
 			/**
 			 * Crash log showed: line 58649 chars wide, terminal width 115
 			 * Let's create a line with similar characteristics
@@ -210,18 +161,14 @@ describe("Bug regression: isImageLine() crash with image escape sequences", () =
 	});
 
 	describe("Negative cases: Don't false positive", () => {
-		it("does not detect images in regular long text", async () => {
-			const { isImageLine } = await import("../src/terminal-image.ts");
-
+		it("does not detect images in regular long text", () => {
 			// Very long line WITHOUT image sequences
 			const longText = "A".repeat(100000);
 
 			assert.strictEqual(isImageLine(longText), false, "Should not detect images in plain long text");
 		});
 
-		it("does not detect images in lines with file paths", async () => {
-			const { isImageLine } = await import("../src/terminal-image.ts");
-
+		it("does not detect images in lines with file paths", () => {
 			const filePaths = [
 				"/path/to/1337/image.jpg",
 				"/usr/local/bin/File_converter",

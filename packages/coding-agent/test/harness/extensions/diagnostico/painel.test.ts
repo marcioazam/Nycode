@@ -407,3 +407,83 @@ test("aba saúde: marcadores … linhas acima/abaixo e PgUp/PgDn com a página d
 		assert.ok(p.render(w).join("\n").includes("item 0"));
 	}
 });
+
+test("S02R0-002: sanitizes ESC/CSI/OSC/DCS/C1 in event details, problem details, and log paths", () => {
+	const HAS_CTRL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/;
+	const osc = "\x1b]52;c;QUFB\x07";
+	const csi = "\x1b[2J\x1b[31m";
+	const dcs = "\x1bP+q544e\x1b\\";
+	const c1 = "\u009b31m\u009d0;pwn\u009c";
+	const badSpan = span({
+		nome: `execute_tool ${osc}bash${csi}`,
+		erro: `${dcs}boom${c1}`,
+		attrs: {
+			[`key${osc}1`]: `line1${csi}ok\nline2${dcs}${c1}end`,
+			"nycode.hook.stderr": `err${osc}tail`,
+		},
+	});
+	const badReg = {
+		ts: new Date(2026, 10, 14, 9, 5, 7).getTime(),
+		ultimo: new Date(2026, 10, 14, 9, 5, 7).getTime(),
+		sev: 17,
+		fonte: `hook${osc}`,
+		tipo: `err${csi}`,
+		msg: `failed ${csi}now${osc}`,
+		detalhe: `detail ${dcs}body\nsecond ${c1}line`,
+		traceId: `tr${osc}123456`,
+		spanId: `sp${csi}123456`,
+		n: 1,
+		visto: true,
+		silencioso: false,
+	};
+	const acoes = {
+		lista: () => [badReg as any],
+		silenciar() {},
+		reativar() {},
+		limpar() {},
+		caminhoLog: `/tmp/${osc}x.jsonl`,
+		caminhoTrilha: `/tmp/${csi}traces.jsonl`,
+		eventos: () => [badSpan as any],
+		resumo: () => ({ spans: 1, erros: 1, tokensEntrada: 10, tokensSaida: 5 }),
+		saude: () => [{ id: "cfg", estado: "erro", titulo: `cfg ${osc}bad`, correcao: `fix ${csi}it` }] as any,
+	};
+
+	const pEv = new m.PainelDiagnostico(
+		theme,
+		acoes,
+		() => {},
+		() => {},
+		() => 30,
+		"eventos",
+		{},
+	);
+	const evList = pEv.render(120).join("\n");
+	assert.equal(HAS_CTRL.test(evList), false, `events list leaked control chars: ${JSON.stringify(evList)}`);
+	pEv.handleInput(ENTER);
+	const evDetail = pEv.render(120).join("\n");
+	assert.equal(HAS_CTRL.test(evDetail), false, `event detail leaked control chars: ${JSON.stringify(evDetail)}`);
+	assert.ok(evDetail.includes("key1: line1ok"));
+	assert.ok(evDetail.includes("line2end"));
+	assert.ok(evDetail.includes("erro: boom"));
+
+	const pProb = new m.PainelDiagnostico(
+		theme,
+		acoes,
+		() => {},
+		() => {},
+		() => 30,
+		"problemas",
+		{},
+	);
+	const probSummary = pProb.render(120).join("\n");
+	assert.equal(
+		HAS_CTRL.test(probSummary),
+		false,
+		`problem summary leaked control chars: ${JSON.stringify(probSummary)}`,
+	);
+	pProb.handleInput(ENTER);
+	const probRaw = pProb.render(120).join("\n");
+	assert.equal(HAS_CTRL.test(probRaw), false, `problem raw leaked control chars: ${JSON.stringify(probRaw)}`);
+	assert.ok(probRaw.includes("detail body"));
+	assert.ok(probRaw.includes("second line"));
+});

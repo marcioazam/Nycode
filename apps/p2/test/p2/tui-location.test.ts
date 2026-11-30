@@ -51,8 +51,8 @@ type Calls = Record<string, unknown[]>;
 const TREE: Record<string, { path: string; directories: string[] }> = {
 	"\0/work": { path: "/work", directories: ["/work/docs", "/work/src", "/work/.git"] },
 	"\0/work/src": { path: "/work/src", directories: ["/work/src/lib"] },
-	"\0~": { path: "/home/me", directories: [] },
-	"gpu\0~": { path: "/home/gpu", directories: ["/home/gpu/data"] },
+	"\0~": { path: "/users/me", directories: [] },
+	"gpu\0~": { path: "/users/gpu", directories: ["/users/gpu/data"] },
 	"gpu\0/data": { path: "/data", directories: [] },
 	"gpu\0/work": { path: "/work", directories: [] },
 };
@@ -236,6 +236,15 @@ test("parseLocation reads [env:]path as the footer writes it", () => {
 	});
 	assert.equal(joinPath("C:\\work\\a", "..\\b"), "C:\\work\\b");
 	assert.equal(joinPath("/", ".."), "/");
+	// UNC paths keep both leading backslashes and never climb above \\server\share.
+	assert.equal(joinPath("\\\\server\\share\\dir", "sub"), "\\\\server\\share\\dir\\sub");
+	assert.equal(joinPath("\\\\server\\share\\dir", "..\\other"), "\\\\server\\share\\other");
+	assert.equal(joinPath("\\\\server\\share\\dir", "..\\.."), "\\\\server\\share\\");
+	assert.equal(joinPath("\\\\server\\share", "sub"), "\\\\server\\share\\sub");
+	assert.deepEqual(parseLocation("sub", envs, { env: null, cwd: "\\\\server\\share\\dir" }), {
+		kind: "parsed",
+		location: { env: null, path: "\\\\server\\share\\dir\\sub" },
+	});
 });
 
 test("/cd relocates: folder completion, relative paths, the web's errors, env moves confirmed, footer follows", async (t) => {
@@ -267,8 +276,8 @@ test("/cd relocates: folder completion, relative paths, the web's errors, env mo
 	assert.match(await screen(), /Tools will run on gpu\. The history stays; files are not copied\./);
 	typed(send, "y");
 	await poll(() => (calls.relocate?.length ?? 0) === 2);
-	assert.deepEqual(calls.relocate?.[1], { id: "s", env: "gpu", cwd: "/home/gpu" });
-	await poll(async () => (await screen()).includes("gpu:/home/gpu • Fixture"));
+	assert.deepEqual(calls.relocate?.[1], { id: "s", env: "gpu", cwd: "/users/gpu" });
+	await poll(async () => (await screen()).includes("gpu:/users/gpu • Fixture"));
 	// Without an argument: the prompt; Tab picks this device (starting at ~), its note is the confirmation.
 	typed(send, "/cd");
 	send(ENTER);
@@ -278,7 +287,7 @@ test("/cd relocates: folder completion, relative paths, the web's errors, env mo
 	assert.match(await screen(), /Tools will run on this device\./);
 	send(ENTER);
 	await poll(() => (calls.relocate?.length ?? 0) === 3);
-	assert.deepEqual(calls.relocate?.[2], { id: "s", env: null, cwd: "/home/me" });
+	assert.deepEqual(calls.relocate?.[2], { id: "s", env: null, cwd: "/users/me" });
 	assert(calls.warm?.length, "the environments' connections start with the first use");
 	// /hotkeys documents the forms, the argument hints and the prompts' Tab.
 	const help = hotkeysText(runtime.ctx).join("\n");
@@ -371,7 +380,7 @@ test("/envs moves the session: local → gpu (same path there) → local; home w
 	send(DOWN);
 	send(ENTER);
 	await poll(async () => (await screen()).includes("Working directory · on gpu (remote)"));
-	assert.match(await screen(), /> \/home\/gpu/);
+	assert.match(await screen(), /> \/users\/gpu/);
 	send(ESC);
 	await new Promise((resolve) => setTimeout(resolve, 50));
 	assert.equal(calls.relocate?.length, 3);

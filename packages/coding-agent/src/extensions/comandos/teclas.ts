@@ -2,6 +2,7 @@
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import type { Keybinding } from "@nycode/tui";
 import { validateKeybindings } from "../dev-commands/keybindings.ts";
 import {
 	ACTION_LABELS,
@@ -19,6 +20,7 @@ export interface KbLike {
 	getResolvedBindings(): Record<string, Teclas>;
 	getUserBindings(): Record<string, Teclas>;
 	getDefinition(id: string): { defaultKeys: string | string[]; description?: string };
+	matches?(data: string, keybinding: Keybinding): boolean;
 }
 
 export type Marca = "conflito" | "intencional";

@@ -2,12 +2,47 @@
 // directories reported (no or an invalid package.json, an invalid name, two files of one kind), contracts-only plugins,
 // symlinks, required roots, checkouts of several plugins, packages' chord.plugins manifests, single-file plugins.
 
-import { mkdir, realpath, symlink } from "node:fs/promises";
+import type * as fsPromises from "node:fs/promises";
+import { mkdir, realpath, rm, symlink } from "node:fs/promises";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { discoverPlugins } from "../../../src/node/plugins/index.ts";
 import { KINDS, tempRoot, writeFiles, writePlugin } from "./support.ts";
+
+const fsHooks = vi.hoisted(() => ({
+	afterStat: undefined as ((path: string) => Promise<void>) | undefined,
+	afterReadFile: undefined as ((path: string) => Promise<void>) | undefined,
+	afterReaddir: undefined as ((path: string) => Promise<void>) | undefined,
+}));
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+	const actual = await importOriginal<typeof fsPromises>();
+	return {
+		...actual,
+		stat: async (...args: Parameters<typeof actual.stat>) => {
+			const result = await actual.stat(...args);
+			if (fsHooks.afterStat !== undefined) await fsHooks.afterStat(String(args[0]));
+			return result;
+		},
+		readFile: async (...args: Parameters<typeof actual.readFile>) => {
+			const result = await actual.readFile(...args);
+			if (fsHooks.afterReadFile !== undefined) await fsHooks.afterReadFile(String(args[0]));
+			return result;
+		},
+		readdir: async (...args: Parameters<typeof actual.readdir>) => {
+			const result = await actual.readdir(...args);
+			if (fsHooks.afterReaddir !== undefined) await fsHooks.afterReaddir(String(args[0]));
+			return result;
+		},
+	};
+});
+
+afterEach(() => {
+	fsHooks.afterStat = undefined;
+	fsHooks.afterReadFile = undefined;
+	fsHooks.afterReaddir = undefined;
+});
 
 describe("discovery", () => {
 	it("names a plugin by its package.json, lists its facet files by kind, its dependencies and externals", async () => {
@@ -95,6 +130,52 @@ describe("discovery", () => {
 		const { plugins } = await discoverPlugins([root], { kinds: KINDS }, context);
 		expect(plugins.map((each) => [each.name, each.dir])).toEqual([["@test/linked", await realpath(dir)]]);
 		expect(plugins[0]!.facets).toEqual({ worker: join(await realpath(dir), "worker.ts") });
+	});
+
+	it("skips a plugin directory that vanishes mid-scan between stat/realpath or manifest/readdir (S04R0-S1-F)", async () => {
+		// Case 1: directory removed between stat() and realpath() in entriesOf.
+		const root1 = await tempRoot();
+		await writePlugin(root1, "good", "@test/good", { "worker.ts": "" });
+		const gone1 = await writePlugin(root1, "vanishing", "@test/vanishing", { "worker.ts": "" });
+		fsHooks.afterStat = async (path) => {
+			if (path === gone1) {
+				fsHooks.afterStat = undefined;
+				await rm(gone1, { recursive: true, force: true });
+			}
+		};
+		const r1 = await discoverPlugins([root1], { kinds: KINDS }, context);
+		expect(r1.problems).toEqual([]);
+		expect(r1.plugins.map(({ name }) => name)).toEqual(["@test/good"]);
+
+		// Case 2: directory removed between package.json read and hasFacetFile readdir().
+		const root2 = await tempRoot();
+		await writePlugin(root2, "good", "@test/good", { "worker.ts": "" });
+		const gone2 = await writePlugin(root2, "vanishing", "@test/vanishing", { "worker.ts": "" });
+		const gone2Real = await realpath(gone2);
+		fsHooks.afterReadFile = async (path) => {
+			if (path === join(gone2Real, "package.json")) {
+				fsHooks.afterReadFile = undefined;
+				await rm(gone2Real, { recursive: true, force: true });
+			}
+		};
+		const r2 = await discoverPlugins([root2], { kinds: KINDS }, context);
+		expect(r2.problems).toEqual([]);
+		expect(r2.plugins.map(({ name }) => name)).toEqual(["@test/good"]);
+
+		// Case 3: directory removed between hasFacetFile readdir() and pluginAt readdir().
+		const root3 = await tempRoot();
+		await writePlugin(root3, "good", "@test/good", { "worker.ts": "" });
+		const gone3 = await writePlugin(root3, "vanishing", "@test/vanishing", { "worker.ts": "" });
+		const gone3Real = await realpath(gone3);
+		fsHooks.afterReaddir = async (path) => {
+			if (path === gone3Real) {
+				fsHooks.afterReaddir = undefined;
+				await rm(gone3Real, { recursive: true, force: true });
+			}
+		};
+		const r3 = await discoverPlugins([root3], { kinds: KINDS }, context);
+		expect(r3.problems).toEqual([]);
+		expect(r3.plugins.map(({ name }) => name)).toEqual(["@test/good"]);
 	});
 });
 

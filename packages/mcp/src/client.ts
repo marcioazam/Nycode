@@ -136,14 +136,43 @@ function pageCursor(page: { nextCursor?: string }): { nextCursor?: string } {
 	return page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor };
 }
 
+function isResourceContents(value: unknown): boolean {
+	return (
+		isObject(value) &&
+		typeof value.uri === "string" &&
+		(typeof value.text === "string" || typeof value.blob === "string") &&
+		(value.mimeType === undefined || typeof value.mimeType === "string")
+	);
+}
+
+function isContentBlock(value: unknown): boolean {
+	if (!isObject(value) || typeof value.type !== "string") return false;
+	switch (value.type) {
+		case "text":
+			return typeof value.text === "string";
+		case "image":
+		case "audio":
+			return typeof value.data === "string" && typeof value.mimeType === "string";
+		case "resource_link":
+			return (
+				typeof value.uri === "string" &&
+				typeof value.name === "string" &&
+				(value.title === undefined || typeof value.title === "string") &&
+				(value.description === undefined || typeof value.description === "string") &&
+				(value.mimeType === undefined || typeof value.mimeType === "string") &&
+				(value.size === undefined || typeof value.size === "number")
+			);
+		case "resource":
+			return isResourceContents(value.resource);
+		default:
+			return false;
+	}
+}
+
 function validateReadResourceResult(value: unknown): ReadResourceResult {
 	if (!isObject(value) || !Array.isArray(value.contents)) throw invalid("Invalid MCP resources/read result");
 	for (const contents of value.contents) {
-		if (
-			!isObject(contents) ||
-			typeof contents.uri !== "string" ||
-			(typeof contents.text !== "string" && typeof contents.blob !== "string")
-		) {
+		if (!isResourceContents(contents)) {
 			throw invalid("Invalid contents in MCP resources/read result");
 		}
 	}
@@ -156,7 +185,14 @@ function validateReadResourceResult(value: unknown): ReadResourceResult {
  */
 function validateCallToolResult(value: unknown): CallToolResult {
 	if (!isObject(value) || (value.content !== undefined && !Array.isArray(value.content))) {
-		throw new McpError(JSON_RPC_ERROR_CODES.invalidRequest, "Invalid MCP tools/call result");
+		throw invalid("Invalid MCP tools/call result");
+	}
+	if (value.content !== undefined) {
+		for (const block of value.content) {
+			if (!isContentBlock(block)) {
+				throw invalid("Invalid content block in MCP tools/call result");
+			}
+		}
 	}
 	return (value.content === undefined ? { ...value, content: [] } : value) as unknown as CallToolResult;
 }

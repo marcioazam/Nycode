@@ -82,3 +82,14 @@ export function decodeJwtPayload<T extends Record<string, unknown> = Record<stri
 		return null;
 	}
 }
+
+const OPENAI_AUTH_JWT_CLAIM_PATH = "https://api.openai.com/auth";
+
+/** Extracts `chatgpt_account_id` from an OpenAI Codex OAuth JWT access token. */
+export function extractOpenAICodexAccountId(token: string): string | null {
+	const payload = decodeJwtPayload(token);
+	const auth = payload?.[OPENAI_AUTH_JWT_CLAIM_PATH];
+	if (!auth || typeof auth !== "object" || Array.isArray(auth)) return null;
+	const accountId = (auth as { chatgpt_account_id?: unknown }).chatgpt_account_id;
+	return typeof accountId === "string" && accountId.length > 0 ? accountId : null;
+}

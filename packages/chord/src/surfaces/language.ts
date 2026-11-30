@@ -109,11 +109,59 @@ function baseLanguage(locale: string): string {
 	return locale.split("-")[0]!;
 }
 
-/** The scripts written right to left (ISO 15924), as `Intl.Locale` maximizes a tag's script. */
-const RTL_SCRIPTS = new Set(["Adlm", "Arab", "Hebr", "Mand", "Nkoo", "Rohg", "Samr", "Syrc", "Thaa", "Yezi"]);
+/**
+ * The ISO 15924 scripts written right to left: fallback when the runtime does not expose `Intl.Locale`'s
+ * `getTextInfo` / `textInfo`.
+ */
+const RTL_SCRIPTS = new Set([
+	"Adlm",
+	"Arab",
+	"Armi",
+	"Avst",
+	"Chrs",
+	"Cprt",
+	"Elym",
+	"Gara",
+	"Hatr",
+	"Hebr",
+	"Hung",
+	"Khar",
+	"Lydi",
+	"Mand",
+	"Mani",
+	"Mend",
+	"Merc",
+	"Mero",
+	"Narb",
+	"Nbat",
+	"Nkoo",
+	"Orkh",
+	"Palm",
+	"Phli",
+	"Phlp",
+	"Phnx",
+	"Prti",
+	"Rohg",
+	"Samr",
+	"Sarb",
+	"Sidt",
+	"Sogd",
+	"Sogo",
+	"Syrc",
+	"Thaa",
+	"Yezi",
+]);
+
+/** The `Intl.Locale` text-info extension (ECMA-402 `getTextInfo`, and older engines' `textInfo` getter). */
+type LocaleWithTextInfo = Intl.Locale & {
+	readonly getTextInfo?: () => { readonly direction?: string };
+	readonly textInfo?: { readonly direction?: string };
+};
 
 /** The text direction of `locale`: right to left when its likely script is (Arabic for `ar`, `ur`, `fa`). */
 function directionOf(locale: string): Language["dir"] {
-	const script = new Intl.Locale(locale).maximize().script;
-	return script !== undefined && RTL_SCRIPTS.has(script) ? "rtl" : "ltr";
+	const maximized = new Intl.Locale(locale).maximize() as LocaleWithTextInfo;
+	const direction = maximized.getTextInfo?.().direction ?? maximized.textInfo?.direction;
+	if (direction === "rtl" || direction === "ltr") return direction;
+	return maximized.script !== undefined && RTL_SCRIPTS.has(maximized.script) ? "rtl" : "ltr";
 }

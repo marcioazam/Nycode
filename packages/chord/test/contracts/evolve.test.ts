@@ -180,6 +180,25 @@ describe("keyed edits (slice 7b)", () => {
 		expect(() => evolve(Store, (e) => e.addKeyed("n", Note))).toThrow("already declared");
 		expect(() => evolve(Store, (e) => e.removeKeyed("missing" as "notes"))).toThrow("no such keyed member");
 	});
+
+	it("refuses keyed, addKeyed and removeKeyed on a remote contract at runtime (S04G3R0T-001)", () => {
+		const versionsBefore = contractData(NotesV1).versions.length;
+		type UntypedKeyed = {
+			addKeyed(variant: string, member: string, schema: typeof Note): unknown;
+			keyed(variant: string, member: string, schema: typeof Note): unknown;
+			removeKeyed(variant: string, member: string): unknown;
+		};
+		expect(() =>
+			evolve(NotesV1, (e) => (e as unknown as UntypedKeyed).addKeyed("editor", "rows", Note) as typeof e),
+		).toThrow("keyed members are only in local contracts");
+		expect(() =>
+			evolve(NotesV1, (e) => (e as unknown as UntypedKeyed).keyed("editor", "rows", Note) as typeof e),
+		).toThrow("keyed members are only in local contracts");
+		expect(() =>
+			evolve(NotesV1, (e) => (e as unknown as UntypedKeyed).removeKeyed("editor", "rows") as typeof e),
+		).toThrow("keyed members are only in local contracts");
+		expect(contractData(NotesV1).versions).toHaveLength(versionsBefore);
+	});
 });
 
 describe("kinds and fixed parts", () => {

@@ -91,23 +91,29 @@ export async function privateStore(path: string): Promise<void> {
 	}
 }
 
-/** The directory of the worker at `address`: `workers/<kind>/<its key, encoded>`. */
+/** The directory of the worker at `address`: `workers/<kind, encoded>/<its key, encoded>`. */
 export function workerDirectory(dataDir: string, address: Address): string {
-	return join(dataDir, "workers", address.kind, encodedKey(address.key));
+	return join(dataDir, "workers", encodedSegment(address.kind), encodedSegment(address.key));
 }
 
-/** The longest key kept readable as a directory name; a longer one is named by its hash. */
+/** The base directory of worker kind `kind`: `<workerBases>/<kind, encoded>`. */
+export function workerBaseDirectory(workerBases: string, kind: string): string {
+	return join(workerBases, encodedSegment(kind));
+}
+
+/** The longest name kept readable as a directory name; a longer one is named by its hash. */
 const READABLE_KEY = 160;
 
 /**
- * An address key as one directory name: percent-encoded (`/`, `\`, `.` and every other character a file system might
- * treat specially included), or its SHA-256 when that is longer than `READABLE_KEY`. Capital letters are encoded too:
- * on a case-insensitive file system (macOS) `p|A` and `p|a` would otherwise share a directory.
+ * A logical name (address key or host kind) as one directory name: percent-encoded (`/`, `\`, `.` and every other
+ * character a file system might treat specially included), or its SHA-256 when that is longer than `READABLE_KEY`.
+ * Capital letters are encoded too: on a case-insensitive file system (macOS) `p|A` and `p|a` would otherwise share a
+ * directory.
  */
-function encodedKey(key: string): string {
-	const encoded = encodeURIComponent(key).replace(
+function encodedSegment(value: string): string {
+	const encoded = encodeURIComponent(value).replace(
 		/(%[0-9A-F]{2})|[.!'()*~A-Z]/g,
 		(match, escaped: string | undefined) => escaped ?? `%${match.charCodeAt(0).toString(16).toUpperCase()}`,
 	);
-	return encoded.length <= READABLE_KEY ? encoded : `sha256-${createHash("sha256").update(key).digest("hex")}`;
+	return encoded.length <= READABLE_KEY ? encoded : `sha256-${createHash("sha256").update(value).digest("hex")}`;
 }

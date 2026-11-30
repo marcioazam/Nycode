@@ -141,4 +141,12 @@ describe("credential print commands", () => {
 			resolveCredentialForPrint(parseArgs(["--provider", "openai-codex"]), runtime, "api_key"),
 		).rejects.toThrow("configured with OAuth");
 	});
+
+	test("normalizes uppercase and mixed-case --min-expiry duration units", () => {
+		expect(parseAuthCommand(["auth", "print-bearer-token", "--min-expiry", "500MS"])?.minExpiryMs).toBe(500);
+		expect(parseAuthCommand(["auth", "print-bearer-token", "--min-expiry", "250Ms"])?.minExpiryMs).toBe(250);
+		expect(parseAuthCommand(["auth", "print-bearer-token", "--min-expiry", "30S"])?.minExpiryMs).toBe(30_000);
+		expect(parseAuthCommand(["auth", "print-bearer-token", "--min-expiry", "5M"])?.minExpiryMs).toBe(5 * 60_000);
+		expect(parseAuthCommand(["auth", "print-bearer-token", "--min-expiry", "2H"])?.minExpiryMs).toBe(2 * 3_600_000);
+	});
 });

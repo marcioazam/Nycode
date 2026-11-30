@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	DEFAULT_MAX_LIST_ITEMS,
+	JSON_RPC_ERROR_CODES,
 	type JsonRpcMessage,
 	type JsonRpcRequest,
 	LATEST_PROTOCOL_VERSION,
@@ -288,6 +289,39 @@ describe("McpClient", () => {
 			server.setHandler("tools/call", () => ({ content: [], structuredContent }));
 			expect(await client.callTool("structured")).toEqual({ content: [], structuredContent });
 		}
+		await client.close();
+	});
+
+	it("rejects malformed content blocks in tools/call results with invalidRequest", async () => {
+		const { client, server } = await connect();
+		const malformedBlocks: unknown[] = [
+			null,
+			{ type: "resource" },
+			{ type: "resource", resource: { uri: "file:///a" } },
+			{ type: "text" },
+			{ type: "image", data: "YWJj" },
+			{ type: "audio", mimeType: "audio/wav" },
+			{ type: "resource_link", uri: "file:///a" },
+			{ type: "unknown", value: 1 },
+		];
+		for (const block of malformedBlocks) {
+			server.setHandler("tools/call", () => ({ content: [block] }));
+			await expect(client.callTool("malformed")).rejects.toMatchObject({
+				name: "McpError",
+				code: JSON_RPC_ERROR_CODES.invalidRequest,
+			});
+		}
+
+		const validContent = [
+			{ type: "text", text: "ok" },
+			{ type: "image", data: "YWJj", mimeType: "image/png" },
+			{ type: "audio", data: "YWJj", mimeType: "audio/wav" },
+			{ type: "resource_link", uri: "file:///a", name: "a", size: 12 },
+			{ type: "resource", resource: { uri: "file:///b", text: "hello" } },
+			{ type: "resource", resource: { uri: "file:///c", blob: "YWJj", mimeType: "application/octet-stream" } },
+		];
+		server.setHandler("tools/call", () => ({ content: validContent }));
+		expect(await client.callTool("valid")).toEqual({ content: validContent });
 		await client.close();
 	});
 

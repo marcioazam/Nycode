@@ -292,12 +292,9 @@ def sec_verdicts(
 
 
 def neutral(d: Draw) -> Draw:
-    """The same draw with the security flag cleared, so stats.verdict applies no security rule of its own."""
-
-    def strip(rs: list[Run]) -> list[Run]:
-        return [{**r, "security": False} for r in rs]
-
-    return Draw(strip(d.base), {k: strip(v) for k, v in d.streams.items()}, d.tasks)
+    """The same draw with the security flag cleared on the base, so stats.verdict applies no security rule of its own
+    while gate.decide still sees candidate security tasks as already at k3 in look 2."""
+    return Draw([{**r, "security": False} for r in d.base], d.streams, d.tasks, d.extra)
 
 
 def iterate(

@@ -31,7 +31,7 @@ import { createInterface } from "readline";
 import { StringDecoder } from "string_decoder";
 import { APP_NAME, getAgentDir as getDefaultAgentDir, getSessionsDir } from "../config.ts";
 import { normalizePath, pathsEqual, resolvePath } from "../utils/paths.ts";
-import { type FinderTarget, installCwdFinders } from "./cwd-switch/finders.ts";
+import { encodeSessionDirName, type FinderTarget, installCwdFinders } from "./cwd-switch/finders.ts";
 import {
 	type BashExecutionMessage,
 	type CustomMessage,
@@ -408,8 +408,10 @@ function buildSessionPath(
 	}
 
 	const path: SessionEntry[] = [];
+	const visited = new Set<string>();
 	let current: SessionEntry | undefined = leaf;
-	while (current) {
+	while (current && !visited.has(current.id)) {
+		visited.add(current.id);
 		path.push(current);
 		current = current.parentId ? index.get(current.parentId) : undefined;
 	}
@@ -594,8 +596,8 @@ export function buildSessionContext(
 function getDefaultSessionDirPath(cwd: string, agentDir: string = getDefaultAgentDir()): string {
 	const resolvedCwd = resolvePath(cwd);
 	const resolvedAgentDir = resolvePath(agentDir);
-	const safePath = `--${resolvedCwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`;
-	return join(resolvedAgentDir, "sessions", safePath);
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- resolvedAgentDir is the configured agent directory and encodeSessionDirName encodes separators into a single safe directory name
+	return join(resolvedAgentDir, "sessions", encodeSessionDirName(resolvedCwd));
 }
 
 export function getDefaultSessionDir(cwd: string, agentDir: string = getDefaultAgentDir()): string {
@@ -1503,9 +1505,11 @@ export class SessionManager {
 	 */
 	getBranch(fromId?: string): SessionEntry[] {
 		const path: SessionEntry[] = [];
+		const visited = new Set<string>();
 		const startId = fromId ?? this.leafId;
 		let current = startId ? this.byId.get(startId) : undefined;
-		while (current) {
+		while (current && !visited.has(current.id)) {
+			visited.add(current.id);
 			path.push(current);
 			current = current.parentId ? this.byId.get(current.parentId) : undefined;
 		}
@@ -1573,10 +1577,39 @@ export class SessionManager {
 			nodeMap.set(entry.id, { entry, children: [], label, labelTimestamp });
 		}
 
+		// Break any cyclic parentId chains before attaching children so the tree stays acyclic
+		const brokenParentIds = new Set<string>();
+		const visitState = new Map<string, 1 | 2>();
+		for (const id of nodeMap.keys()) {
+			if (visitState.has(id)) continue;
+			const chain: string[] = [];
+			let currId: string | null | undefined = id;
+			while (currId !== null && currId !== undefined && nodeMap.has(currId)) {
+				const state = visitState.get(currId);
+				if (state === 2) break;
+				if (state === 1) {
+					const cycleBreaker = chain[chain.length - 1];
+					if (cycleBreaker !== undefined) brokenParentIds.add(cycleBreaker);
+					break;
+				}
+				visitState.set(currId, 1);
+				chain.push(currId);
+				const nextParentId: string | null = nodeMap.get(currId)!.entry.parentId;
+				if (nextParentId === currId) {
+					brokenParentIds.add(currId);
+					break;
+				}
+				currId = nextParentId;
+			}
+			for (const visitedId of chain) {
+				visitState.set(visitedId, 2);
+			}
+		}
+
 		// Build tree
-		for (const entry of entries) {
-			const node = nodeMap.get(entry.id)!;
-			if (entry.parentId === null || entry.parentId === entry.id) {
+		for (const node of nodeMap.values()) {
+			const entry = node.entry;
+			if (entry.parentId === null || entry.parentId === entry.id || brokenParentIds.has(entry.id)) {
 				roots.push(node);
 			} else {
 				const parent = nodeMap.get(entry.parentId);
@@ -1591,9 +1624,12 @@ export class SessionManager {
 
 		// Sort children by timestamp (oldest first, newest at bottom)
 		// Use iterative approach to avoid stack overflow on deep trees
+		const visited = new Set<SessionTreeNode>();
 		const stack: SessionTreeNode[] = [...roots];
 		while (stack.length > 0) {
 			const node = stack.pop()!;
+			if (visited.has(node)) continue;
+			visited.add(node);
 			node.children.sort((a, b) => new Date(a.entry.timestamp).getTime() - new Date(b.entry.timestamp).getTime());
 			stack.push(...node.children);
 		}

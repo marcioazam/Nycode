@@ -12,11 +12,13 @@ import { ftsQuery } from "./query.ts";
 const sidebarOrder = (a: Session, b: Session): number =>
 	a.cwd.localeCompare(b.cwd) || Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt;
 
-/** The newest root answer and the owner's read marker per session, mirrored from the database. */
+/** The newest top-level answer (main or `/tree` branch) and the owner's read marker per session. */
 const Markers = defineState("p2.search-index", {
 	schema: obj({ answers: record(num()), reads: record(num()) }),
 	version: 1,
 	initial: () => ({ answers: {}, reads: {} }),
+	persist: true,
+	checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 20,
 });
 
 /** Nycode Mobile's rebuildIndex as a job: a rebuild interrupted by a restart runs again (it starts over). */
@@ -45,10 +47,25 @@ export default defineFacet((host) => {
 		const dbResource = self.open(
 			async (ctx) => {
 				const db = new SearchDb(server.info.value.dataDir);
-				await markers.change((draft) => {
-					draft.answers = db.answers();
-					draft.reads = db.reads();
-				}, ctx);
+				const dbAnswers = db.answers();
+				const dbReads = db.reads();
+				const current = markers.value;
+				const seedAnswers = Object.entries(dbAnswers).some(
+					([session, entryId]) => entryId > (current.answers[session] ?? 0),
+				);
+				const seedReads = Object.entries(dbReads).some(
+					([session, through]) => through > (current.reads[session] ?? 0),
+				);
+				// Seed from SQLite (pre-persistence root answers and persisted reads) without lowering markers from `/tree` branches.
+				if (seedAnswers || seedReads)
+					await markers.change((draft) => {
+						for (const [session, entryId] of Object.entries(dbAnswers)) {
+							if (entryId > (draft.answers[session] ?? 0)) draft.answers[session] = entryId;
+						}
+						for (const [session, through] of Object.entries(dbReads)) {
+							if (through > (draft.reads[session] ?? 0)) draft.reads[session] = through;
+						}
+					}, ctx);
 				return db;
 			},
 			(db) => db.close(),
@@ -101,7 +118,7 @@ export default defineFacet((host) => {
 				if (through <= (markers.value.reads[session] ?? 0)) return null;
 				dbResource.value.markRead(session, through);
 				await markers.change((draft) => {
-					draft.reads[session] = through;
+					if (through > (draft.reads[session] ?? 0)) draft.reads[session] = through;
 				}, ctx);
 				return null;
 			},
@@ -122,7 +139,7 @@ export default defineFacet((host) => {
 					(conversation === row.main || row.branches.some((branch) => branch.conversation === conversation))
 				)
 					await markers.change((draft) => {
-						draft.answers[session] = answer;
+						if (answer > (draft.answers[session] ?? 0)) draft.answers[session] = answer;
 					}, ctx);
 				await catalog.activity(
 					{

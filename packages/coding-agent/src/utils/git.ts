@@ -19,58 +19,96 @@ export type GitSource = {
 };
 
 function splitRef(url: string): { repo: string; ref?: string } {
-	const scpLikeMatch = url.match(/^git@([^:]+):(.+)$/);
+	const hashIndex = url.indexOf("#");
+	const withoutFragment = hashIndex >= 0 ? url.slice(0, hashIndex) : url;
+	const fragmentRef = hashIndex >= 0 ? url.slice(hashIndex + 1) || undefined : undefined;
+
+	const scpLikeMatch = withoutFragment.match(/^git@([^:]+):(.+)$/);
 	if (scpLikeMatch) {
 		const pathWithMaybeRef = scpLikeMatch[2] ?? "";
 		const refSeparator = pathWithMaybeRef.indexOf("@");
-		if (refSeparator < 0) return { repo: url };
+		if (refSeparator < 0) return { repo: withoutFragment, ref: fragmentRef };
 		const repoPath = pathWithMaybeRef.slice(0, refSeparator);
 		const ref = pathWithMaybeRef.slice(refSeparator + 1);
-		if (!repoPath || !ref) return { repo: url };
+		if (!repoPath || !ref) return { repo: withoutFragment, ref: fragmentRef };
 		return {
 			repo: `git@${scpLikeMatch[1] ?? ""}:${repoPath}`,
 			ref,
 		};
 	}
 
-	if (url.includes("://")) {
+	if (withoutFragment.includes("://")) {
 		try {
-			const parsed = new URL(url);
+			const parsed = new URL(withoutFragment);
 			const pathWithMaybeRef = parsed.pathname.replace(/^\/+/, "");
 			const refSeparator = pathWithMaybeRef.indexOf("@");
-			if (refSeparator < 0) return { repo: url };
+			if (refSeparator < 0) return { repo: withoutFragment, ref: fragmentRef };
 			const repoPath = pathWithMaybeRef.slice(0, refSeparator);
 			const ref = pathWithMaybeRef.slice(refSeparator + 1);
-			if (!repoPath || !ref) return { repo: url };
+			if (!repoPath || !ref) return { repo: withoutFragment, ref: fragmentRef };
 			parsed.pathname = `/${repoPath}`;
 			return {
 				repo: parsed.toString().replace(/\/$/, ""),
 				ref,
 			};
 		} catch {
-			return { repo: url };
+			return { repo: withoutFragment, ref: fragmentRef };
 		}
 	}
 
-	const slashIndex = url.indexOf("/");
+	const slashIndex = withoutFragment.indexOf("/");
 	if (slashIndex < 0) {
-		return { repo: url };
+		return { repo: withoutFragment, ref: fragmentRef };
 	}
-	const host = url.slice(0, slashIndex);
-	const pathWithMaybeRef = url.slice(slashIndex + 1);
+	const host = withoutFragment.slice(0, slashIndex);
+	const pathWithMaybeRef = withoutFragment.slice(slashIndex + 1);
 	const refSeparator = pathWithMaybeRef.indexOf("@");
 	if (refSeparator < 0) {
-		return { repo: url };
+		return { repo: withoutFragment, ref: fragmentRef };
 	}
 	const repoPath = pathWithMaybeRef.slice(0, refSeparator);
 	const ref = pathWithMaybeRef.slice(refSeparator + 1);
 	if (!repoPath || !ref) {
-		return { repo: url };
+		return { repo: withoutFragment, ref: fragmentRef };
 	}
 	return {
 		repo: `${host}/${repoPath}`,
 		ref,
 	};
+}
+
+function stripTrailingSlashes(value: string): string {
+	let end = value.length;
+	while (end > 0 && value.charCodeAt(end - 1) === 47) {
+		end--;
+	}
+	return end === value.length ? value : value.slice(0, end);
+}
+
+function canonicalizeHostedRepo(rawRepo: string, host: string, repoPath: string): string {
+	if (!host) return rawRepo;
+	const scpLikeMatch = rawRepo.match(/^git@([^:]+):(.+)$/);
+	if (scpLikeMatch) {
+		const rawPath = stripTrailingSlashes(scpLikeMatch[2] ?? "");
+		const suffix = rawPath === `${repoPath}.git` ? ".git" : "";
+		return `git@${host}:${repoPath}${suffix}`;
+	}
+	if (rawRepo.includes("://")) {
+		try {
+			const parsed = new URL(rawRepo);
+			const rawPath = stripTrailingSlashes(parsed.pathname.replace(/^\/+/, ""));
+			const suffix = rawPath === `${repoPath}.git` ? ".git" : "";
+			parsed.pathname = `/${repoPath}${suffix}`;
+			parsed.search = "";
+			parsed.hash = "";
+			return parsed.toString().replace(/\/$/, "");
+		} catch {
+			return `https://${host}/${repoPath}`;
+		}
+	}
+	const trimmed = stripTrailingSlashes(rawRepo);
+	const suffix = trimmed.endsWith(`/${repoPath}.git`) || trimmed === `${repoPath}.git` ? ".git" : "";
+	return `https://${host}/${repoPath}${suffix}`;
 }
 
 function decodeForValidation(value: string): string | null {
@@ -189,16 +227,12 @@ export function parseGitUrl(source: string): GitSource | null {
 			if (split.ref && info.project?.includes("@")) {
 				continue;
 			}
-			const useHttpsPrefix =
-				!split.repo.startsWith("http://") &&
-				!split.repo.startsWith("https://") &&
-				!split.repo.startsWith("ssh://") &&
-				!split.repo.startsWith("git://") &&
-				!split.repo.startsWith("git@");
+			const host = info.domain || "";
+			const repoPath = `${info.user}/${info.project}`;
 			return buildGitSource({
-				repo: useHttpsPrefix ? `https://${split.repo}` : split.repo,
-				host: info.domain || "",
-				path: `${info.user}/${info.project}`,
+				repo: canonicalizeHostedRepo(split.repo, host, repoPath),
+				host,
+				path: repoPath,
 				ref: info.committish || split.ref || undefined,
 			});
 		}
@@ -213,10 +247,12 @@ export function parseGitUrl(source: string): GitSource | null {
 			if (split.ref && info.project?.includes("@")) {
 				continue;
 			}
+			const host = info.domain || "";
+			const repoPath = `${info.user}/${info.project}`;
 			return buildGitSource({
-				repo: `https://${split.repo}`,
-				host: info.domain || "",
-				path: `${info.user}/${info.project}`,
+				repo: canonicalizeHostedRepo(split.repo, host, repoPath),
+				host,
+				path: repoPath,
 				ref: info.committish || split.ref || undefined,
 			});
 		}

@@ -9,7 +9,14 @@ import * as fs from "node:fs";
 import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage, ImageContent, Model, Usage } from "@nycode/ai/compat";
 import type { AutocompleteItem, EditorComponent } from "@nycode/tui";
-import { type Component, Container, fuzzyFilter, stripTerminalSequences, type Terminal } from "@nycode/tui";
+import {
+	type Component,
+	Container,
+	fuzzyFilter,
+	replaceControlCharacters,
+	stripTerminalSequences,
+	type Terminal,
+} from "@nycode/tui";
 import { APP_NAME } from "../../../config.ts";
 import type { AgentSessionRuntimeDiagnostic } from "../../../core/agent-session-services.ts";
 import { defaultModelPerProvider } from "../../../core/model-resolver.ts";
@@ -173,6 +180,10 @@ export function quoteIfNeeded(value: string): string {
 	return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
+function formatResumeArg(value: string): string {
+	return quoteIfNeeded(replaceControlCharacters(stripTerminalSequences(value)));
+}
+
 export function formatResumeCommand(sessionManager: SessionManager): string | undefined {
 	if (!process.stdout.isTTY) return undefined;
 	if (!sessionManager.isPersisted()) return undefined;
@@ -182,9 +193,9 @@ export function formatResumeCommand(sessionManager: SessionManager): string | un
 
 	const args = [APP_NAME];
 	if (!sessionManager.usesDefaultSessionDir()) {
-		args.push("--session-dir", quoteIfNeeded(sessionManager.getSessionDir()));
+		args.push("--session-dir", formatResumeArg(sessionManager.getSessionDir()));
 	}
-	args.push("--session", sessionManager.getSessionId());
+	args.push("--session", formatResumeArg(sessionManager.getSessionId()));
 	return args.join(" ");
 }
 

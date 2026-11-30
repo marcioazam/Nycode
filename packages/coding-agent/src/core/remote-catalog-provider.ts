@@ -21,11 +21,58 @@ export const REMOTE_CATALOG_REFRESH_INTERVAL_MS = 4 * 60 * 60 * 1000;
  */
 export const REMOTE_CATALOG_MODEL_TYPES: readonly ModelType[] = ["chat", "image", "classifier"];
 
-function isSupportedModelType(model: { type?: unknown }): boolean {
+function isFiniteNumber(value: unknown): value is number {
+	return typeof value === "number" && Number.isFinite(value);
+}
+
+function isValidCost(value: unknown): boolean {
+	if (typeof value !== "object" || value === null) return false;
+	const cost = value as Record<string, unknown>;
 	return (
-		model.type === undefined ||
-		(typeof model.type === "string" && REMOTE_CATALOG_MODEL_TYPES.includes(model.type as ModelType))
+		isFiniteNumber(cost.input) &&
+		isFiniteNumber(cost.output) &&
+		isFiniteNumber(cost.cacheRead) &&
+		isFiniteNumber(cost.cacheWrite)
 	);
+}
+
+function isValidCatalogModel(entry: unknown): entry is Record<string, unknown> {
+	if (typeof entry !== "object" || entry === null) return false;
+	const record = entry as Record<string, unknown>;
+	if (
+		typeof record.id !== "string" ||
+		record.id.length === 0 ||
+		typeof record.name !== "string" ||
+		typeof record.api !== "string" ||
+		record.api.length === 0 ||
+		typeof record.baseUrl !== "string" ||
+		!Array.isArray(record.input) ||
+		!record.input.every((item) => typeof item === "string") ||
+		!isValidCost(record.cost)
+	) {
+		return false;
+	}
+	if (
+		record.type !== undefined &&
+		(typeof record.type !== "string" || !REMOTE_CATALOG_MODEL_TYPES.includes(record.type as ModelType))
+	) {
+		return false;
+	}
+	const candidate = record as unknown as AnyModel;
+	if (isModelType(candidate, "chat")) {
+		return (
+			typeof record.reasoning === "boolean" &&
+			isFiniteNumber(record.contextWindow) &&
+			isFiniteNumber(record.maxTokens)
+		);
+	}
+	if (isModelType(candidate, "image")) {
+		return Array.isArray(record.output) && record.output.every((item) => typeof item === "string");
+	}
+	if (isModelType(candidate, "classifier")) {
+		return isFiniteNumber(record.contextWindow);
+	}
+	return false;
 }
 
 function mergeModels<TModel extends AnyModel>(baseline: readonly TModel[], dynamic: readonly TModel[]): TModel[] {
@@ -43,10 +90,7 @@ function parseCatalog(providerId: string, value: unknown): AnyModel[] {
 				? Object.values(value)
 				: undefined;
 	if (!entries) throw new Error(`Invalid model catalog for provider "${providerId}"`);
-	return entries
-		.filter((entry): entry is Record<string, unknown> => typeof entry === "object" && entry !== null && "id" in entry)
-		.filter(isSupportedModelType)
-		.map((model) => ({ ...model, provider: providerId }) as AnyModel);
+	return entries.filter(isValidCatalogModel).map((model) => ({ ...model, provider: providerId }) as AnyModel);
 }
 
 /** Read a successful catalog response. A missing or invalid Last-Modified header is 0. */
@@ -168,10 +212,13 @@ export function withRemoteCatalog(
 			if (response.status === 404 || response.status === 501) {
 				await context.publish({
 					persist: {
-						...(stored ?? { models: [] }),
+						models: [],
 						checkedAt,
 						lastModified: 0,
 						etag: undefined,
+					},
+					update: () => {
+						dynamicModels = [];
 					},
 				});
 				return;

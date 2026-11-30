@@ -232,7 +232,15 @@ export function prepareBranchEntries(entries: SessionEntry[], tokenBudget: numbe
 	// Second pass: walk from newest to oldest, adding messages until token budget
 	for (let i = entries.length - 1; i >= 0; i--) {
 		const entry = entries[i];
-		const message = getMessageFromEntry(entry, edits.get(entry.id));
+		const edit = edits.get(entry.id);
+		if (entry.type === "message" && entry.message.role === "toolResult") {
+			// Tool results are omitted from serialized branch messages, but still carry
+			// nestedCalls (e.g. codemode file operations) that must be tracked.
+			const projected = edit ? projectContextEntry(entry, edit)[0] : entry.message;
+			if (projected) extractFileOpsFromMessage(projected, fileOps);
+			continue;
+		}
+		const message = getMessageFromEntry(entry, edit);
 		if (!message) continue;
 
 		// Extract file ops from assistant messages (tool calls)

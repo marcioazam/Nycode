@@ -24,13 +24,19 @@ const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 /** Who starts a pairing: the signed-in owner (not counted), or an anonymous client at an address (counted). */
 export type PairingStarter = { readonly kind: "owner" } | { readonly kind: "anonymous"; readonly address: string };
 
-/** One pairing under way: its code, the device's label, who started it, its expiry, its token once approved. */
+/** One pairing's state: waiting for approval, issuing its device sign-in, or approved with its token. */
+type PairingState =
+	| { readonly kind: "waiting" }
+	| { readonly kind: "approving" }
+	| { readonly kind: "approved"; readonly token: string };
+
+/** One pairing under way: its code, the device's label, who started it, its expiry, its state. */
 type Pairing = {
 	readonly code: string;
 	readonly label: string;
 	readonly by: PairingStarter;
 	readonly expires: number;
-	token?: string;
+	state: PairingState;
 };
 
 /** The limits of pairings under way: in all (100 by default) and per client address (10 by default). */
@@ -66,7 +72,7 @@ export class Pairings {
 		do code = `${letters(4)}-${letters(4)}`;
 		while (this.#byCode.has(code));
 		const poll = newToken();
-		const pairing: Pairing = { code, label, by, expires: Date.now() + PAIRING_MS };
+		const pairing: Pairing = { code, label, by, expires: Date.now() + PAIRING_MS, state: { kind: "waiting" } };
 		this.#byCode.set(code, pairing);
 		this.#byPoll.set(hashToken(poll), pairing);
 		return { code, poll };
@@ -76,7 +82,25 @@ export class Pairings {
 	waiting(code: string): Pairing | undefined {
 		this.#expire();
 		const pairing = this.#byCode.get(code.toUpperCase());
-		return pairing?.token === undefined ? pairing : undefined;
+		return pairing?.state.kind === "waiting" ? pairing : undefined;
+	}
+
+	/** Atomically claims a waiting pairing under `code` for approval before asynchronous sign-in issuance. */
+	claim(code: string): Pairing | undefined {
+		const pairing = this.waiting(code);
+		if (pairing === undefined) return undefined;
+		pairing.state = { kind: "approving" };
+		return pairing;
+	}
+
+	/** Marks a claimed `pairing` approved with its single-use device `token`. */
+	approve(pairing: Pairing, token: string): void {
+		pairing.state = { kind: "approved", token };
+	}
+
+	/** Returns an in-progress `pairing` to waiting when sign-in issuance fails before approval completes. */
+	release(pairing: Pairing): void {
+		if (pairing.state.kind === "approving") pairing.state = { kind: "waiting" };
 	}
 
 	/** What a poll with `poll` learns: still waiting, the device's token (once: the pairing ends), or nothing. */
@@ -87,9 +111,9 @@ export class Pairings {
 		const hash = hashToken(poll);
 		const pairing = this.#byPoll.get(hash);
 		if (pairing === undefined) return undefined;
-		if (pairing.token === undefined) return { kind: "waiting" };
+		if (pairing.state.kind !== "approved") return { kind: "waiting" };
 		this.#end(hash, pairing);
-		return { kind: "approved", token: pairing.token };
+		return { kind: "approved", token: pairing.state.token };
 	}
 
 	/** Drops the expired pairings. */
@@ -164,12 +188,21 @@ export function pairingFacet<P extends Principal>(pairings: Pairings, owner: P):
 				},
 				[`POST ${PAIR_PATH}/:code`]: async (request, ctx) => {
 					if (!samePrincipal(ctx.principal, owner, ctx)) return { kind: "error", status: 403 };
-					const pairing = pairings.waiting(request.params.code ?? "");
+					// Claim synchronously before awaiting sign-in issuance so concurrent POSTs cannot issue twice.
+					const pairing = pairings.claim(request.params.code ?? "");
 					if (pairing === undefined)
 						return { kind: "html", status: 404, body: "<p>No such pairing (or it expired).</p>" };
-					const signIns = await ctx.get(SignIns, {});
-					const { token } = await signIns.issue({ principal: owner, label: pairing.label, kind: "device" }, ctx);
-					pairing.token = token;
+					try {
+						const signIns = await ctx.get(SignIns, {});
+						const { token } = await signIns.issue(
+							{ principal: owner, label: pairing.label, kind: "device" },
+							ctx,
+						);
+						pairings.approve(pairing, token);
+					} catch (error) {
+						pairings.release(pairing);
+						throw error;
+					}
 					return {
 						kind: "html",
 						body: `<p>Approved: ${escapeHtml(pairing.label)} is signed in as the owner.</p>`,

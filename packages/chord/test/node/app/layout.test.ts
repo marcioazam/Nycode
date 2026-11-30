@@ -7,7 +7,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { hostKind, str } from "../../../src/contracts/index.ts";
-import { createLayout, defaultDataDir, workerDirectory } from "../../../src/node/app/layout.ts";
+import { createLayout, defaultDataDir, workerBaseDirectory, workerDirectory } from "../../../src/node/app/layout.ts";
 import { tempDir } from "./support.ts";
 
 const Doc = hostKind("doc", { id: str() });
@@ -49,5 +49,25 @@ describe("worker directories", () => {
 	it("names a long key by its hash", () => {
 		const name = basename(workerDirectory("/data", Doc({ id: "x".repeat(200) })));
 		expect(name).toMatch(/^sha256-[0-9a-f]{64}$/);
+	});
+
+	it("encodes the host kind as one directory name so dot-segment kinds cannot escape or collide (S04R4-4)", () => {
+		const Escape = hostKind("../x", { id: str() });
+		const Parent = hostKind("a/..", { id: str() });
+		const Dot = hostKind(".", { id: str() });
+		const escaped = workerDirectory("/data", Escape({ id: "w" }));
+		expect(dirname(dirname(escaped))).toBe("/data/workers");
+		expect(dirname(escaped)).toBe("/data/workers/%2E%2E%2Fx");
+		const parentDir = dirname(workerDirectory("/data", Parent({ id: "w" })));
+		const dotDir = dirname(workerDirectory("/data", Dot({ id: "w" })));
+		expect(dirname(parentDir)).toBe("/data/workers");
+		expect(dirname(dotDir)).toBe("/data/workers");
+		expect(parentDir).not.toBe(dotDir);
+		const escapedBase = workerBaseDirectory("/data/cache/workers", Escape.kind);
+		expect(dirname(escapedBase)).toBe("/data/cache/workers");
+		expect(escapedBase).toBe("/data/cache/workers/%2E%2E%2Fx");
+		expect(workerBaseDirectory("/data/cache/workers", Parent.kind)).not.toBe(
+			workerBaseDirectory("/data/cache/workers", Dot.kind),
+		);
 	});
 });

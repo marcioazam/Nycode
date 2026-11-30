@@ -23,30 +23,39 @@ export function buildInitialMessage({
 	fileImages,
 	stdinContent,
 }: InitialMessageInput): InitialMessageResult {
-	const parts: string[] = [];
-	const prompt = parsed.messages.length > 0 ? parsed.messages.shift() : undefined;
+	let initialMessage: string | undefined;
+	const appendPart = (part: string) => {
+		if (initialMessage === undefined) {
+			initialMessage = part;
+		} else if (initialMessage.length > 0 && part.length > 0 && !initialMessage.endsWith("\n")) {
+			initialMessage += `\n${part}`;
+		} else {
+			initialMessage += part;
+		}
+	};
+
 	// NYCODE_STDIN_FRAMING=1: the prompt first, then the piped data as clearly delimited input (Codex's exec framing).
-	if (stdinContent !== undefined && prompt !== undefined && process.env.NYCODE_STDIN_FRAMING === "1") {
-		parts.push(fileText ?? "", prompt, `\n\n<stdin>\n${stdinContent.replace(/\n$/, "")}\n</stdin>`);
+	if (stdinContent !== undefined && parsed.messages.length > 0 && process.env.NYCODE_STDIN_FRAMING === "1") {
+		const prompt = parsed.messages.shift() ?? "";
 		return {
-			initialMessage: parts.join(""),
+			initialMessage: `${fileText ?? ""}${prompt}\n\n<stdin>\n${stdinContent.replace(/\n$/, "")}\n</stdin>`,
 			initialImages: fileImages && fileImages.length > 0 ? fileImages : undefined,
 		};
 	}
 	if (stdinContent !== undefined) {
-		// The caller trims stdin: without a line break it would run straight into the prompt.
-		const followed = fileText !== undefined || prompt !== undefined;
-		parts.push(followed && !stdinContent.endsWith("\n") ? `${stdinContent}\n` : stdinContent);
+		appendPart(stdinContent);
 	}
 	if (fileText) {
-		parts.push(fileText);
+		appendPart(fileText);
 	}
-	if (prompt !== undefined) {
-		parts.push(prompt);
+
+	if (parsed.messages.length > 0) {
+		appendPart(parsed.messages[0]);
+		parsed.messages.shift();
 	}
 
 	return {
-		initialMessage: parts.length > 0 ? parts.join("") : undefined,
+		initialMessage,
 		initialImages: fileImages && fileImages.length > 0 ? fileImages : undefined,
 	};
 }

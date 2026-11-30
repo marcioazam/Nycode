@@ -276,8 +276,120 @@ describe("InteractiveMode compaction events", () => {
 
 		await flushCompactionQueue.call(fakeThis, { willRetry: false });
 
-		expect(fakeThis.session.prompt).toHaveBeenCalledWith("change direction", { streamingBehavior: "steer" });
+		expect(fakeThis.session.prompt).toHaveBeenCalledWith("change direction", {
+			streamingBehavior: "steer",
+			preflightResult: expect.any(Function),
+		});
 		expect(fakeThis.compactionQueuedMessages).toEqual([]);
 		expect(fakeThis.showError).not.toHaveBeenCalled();
+	});
+
+	test("does not duplicate a slow follow-up or run remaining replay steps when the first prompt fails preflight", async () => {
+		const followUps: string[] = [];
+		let pendingFollowUp: Promise<void> | undefined;
+		const fakeThis = {
+			compactionQueuedMessages: [
+				{ text: "first prompt", mode: "steer" as const },
+				{ text: "slow followup", mode: "followUp" as const },
+			],
+			session: {
+				clearQueue: vi.fn(() => {
+					followUps.length = 0;
+					return { steering: [], followUp: [] };
+				}),
+				prompt: vi.fn(
+					() =>
+						new Promise<void>((_, reject) => {
+							setTimeout(() => reject(new Error("No API key for test/model")), 10);
+						}),
+				),
+				steer: vi.fn().mockResolvedValue("queued"),
+				followUp: vi.fn((text: string) => {
+					pendingFollowUp = new Promise<void>((resolve) => {
+						setTimeout(() => {
+							followUps.push(text);
+							resolve();
+						}, 50);
+					});
+					return pendingFollowUp.then(() => "queued" as const);
+				}),
+			},
+			isExtensionCommand: vi.fn().mockReturnValue(false),
+			updatePendingMessagesDisplay: vi.fn(),
+			showError: vi.fn(),
+		};
+
+		const flushCompactionQueue = Reflect.get(InteractiveMode.prototype, "flushCompactionQueue") as (
+			this: typeof fakeThis,
+			options?: { willRetry?: boolean },
+		) => Promise<void>;
+
+		await flushCompactionQueue.call(fakeThis, { willRetry: false });
+		await pendingFollowUp;
+		// Allow any detached prompt catch or timer to settle.
+		await new Promise((resolve) => setTimeout(resolve, 70));
+
+		expect(fakeThis.session.followUp).not.toHaveBeenCalled();
+		expect(followUps).toEqual([]);
+		expect(fakeThis.compactionQueuedMessages).toEqual([
+			{ text: "first prompt", mode: "steer" },
+			{ text: "slow followup", mode: "followUp" },
+		]);
+		expect(fakeThis.showError).toHaveBeenCalledWith(expect.stringContaining("No API key for test/model"));
+	});
+
+	test("restores only unconsumed messages when a later replay step fails after preflight succeeds", async () => {
+		const followUps: string[] = [];
+		const fakeThis = {
+			compactionQueuedMessages: [
+				{ text: "/pre-cmd", mode: "steer" as const },
+				{ text: "first prompt", mode: "steer" as const },
+				{ text: "queued followup", mode: "followUp" as const },
+				{ text: "/failing-cmd", mode: "steer" as const },
+			],
+			session: {
+				clearQueue: vi.fn(() => {
+					followUps.length = 0;
+					return { steering: [], followUp: [] };
+				}),
+				prompt: vi.fn(
+					async (
+						text: string,
+						options?: { preflightResult?: (disposition: "started" | "queued" | "handled") => void },
+					) => {
+						if (text === "/pre-cmd") return;
+						if (text === "first prompt") {
+							options?.preflightResult?.("started");
+							// Simulate a run still in progress while rest replays.
+							await new Promise((resolve) => setTimeout(resolve, 20));
+							return;
+						}
+						throw new Error("extension command failed");
+					},
+				),
+				steer: vi.fn().mockResolvedValue("queued"),
+				followUp: vi.fn(async (text: string) => {
+					followUps.push(text);
+					return "queued" as const;
+				}),
+			},
+			isExtensionCommand: vi.fn((text: string) => text.startsWith("/")),
+			updatePendingMessagesDisplay: vi.fn(),
+			showError: vi.fn(),
+		};
+
+		const flushCompactionQueue = Reflect.get(InteractiveMode.prototype, "flushCompactionQueue") as (
+			this: typeof fakeThis,
+			options?: { willRetry?: boolean },
+		) => Promise<void>;
+
+		await flushCompactionQueue.call(fakeThis, { willRetry: false });
+
+		expect(followUps).toEqual([]);
+		expect(fakeThis.compactionQueuedMessages).toEqual([
+			{ text: "queued followup", mode: "followUp" },
+			{ text: "/failing-cmd", mode: "steer" },
+		]);
+		expect(fakeThis.showError).toHaveBeenCalledWith(expect.stringContaining("extension command failed"));
 	});
 });

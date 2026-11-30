@@ -308,6 +308,44 @@ function interpolateHeaders(
 	return out;
 }
 
+type CappedBody = { kind: "ok"; text: string } | { kind: "too-large" };
+
+/** Read a response body up to `maxBytes`, cancelling the stream as soon as the cap
+ * is exceeded so a runaway or hostile hook endpoint cannot buffer unbounded memory. */
+async function readCappedBody(response: Response, maxBytes: number): Promise<CappedBody> {
+	const contentLength = Number(response.headers.get("content-length"));
+	if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+		await response.body?.cancel().catch(() => {});
+		return { kind: "too-large" };
+	}
+	const reader = response.body?.getReader();
+	if (!reader) {
+		const bytes = new Uint8Array(await response.arrayBuffer());
+		if (bytes.byteLength > maxBytes) return { kind: "too-large" };
+		return { kind: "ok", text: new TextDecoder("utf-8").decode(bytes) };
+	}
+	const decoder = new TextDecoder("utf-8");
+	let text = "";
+	let read = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			if (!value) continue;
+			if (read + value.byteLength > maxBytes) {
+				await reader.cancel().catch(() => {});
+				return { kind: "too-large" };
+			}
+			text += decoder.decode(value, { stream: true });
+			read += value.byteLength;
+		}
+		text += decoder.decode();
+		return { kind: "ok", text };
+	} finally {
+		reader.releaseLock();
+	}
+}
+
 /**
  * Claude's `type: "http"` hook: the payload POSTs as JSON and only a 2xx response
  * with a valid JSON body renders a decision, read exactly like command stdout.
@@ -340,8 +378,19 @@ export async function runHttpHook(
 			body: JSON.stringify(payload),
 			signal: AbortSignal.timeout(timeoutMs),
 		});
-		const body = (await response.text()).slice(0, MAX_HOOK_OUTPUT);
-		if (!response.ok) return { code: 1, stdout: "", stderr: `HTTP ${response.status} from ${url}`, timedOut: false };
+		if (!response.ok) {
+			await response.body?.cancel().catch(() => {});
+			return { code: 1, stdout: "", stderr: `HTTP ${response.status} from ${url}`, timedOut: false };
+		}
+		const capped = await readCappedBody(response, MAX_HOOK_OUTPUT);
+		if (capped.kind === "too-large")
+			return {
+				code: 1,
+				stdout: "",
+				stderr: `response from ${url} exceeded ${MAX_HOOK_OUTPUT} bytes`,
+				timedOut: false,
+			};
+		const body = capped.text;
 		if (body.trim().length === 0) return { code: 0, stdout: "", stderr: "", timedOut: false };
 		try {
 			JSON.parse(body);

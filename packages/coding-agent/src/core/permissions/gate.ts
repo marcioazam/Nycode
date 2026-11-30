@@ -9,7 +9,7 @@ import { globalPermissionsEngine } from "./global-settings.ts";
 import { decide } from "./guard/decide.ts";
 
 /** The tools the embedded guard judges: its hook matcher in settings-defaults.ts is `Bash|run|Edit|Write|Read|Grep`. */
-const GUARDED_TOOLS = new Set(["Bash", "run", "Edit", "Write", "Read", "Grep"]);
+const GUARDED_TOOLS = new Set(["Bash", "PowerShell", "run", "Edit", "Write", "Read", "Grep"]);
 
 /** What the gate needs from the session: a way to reach the UI. The engine comes from the global settings.json only. */
 export interface GateHost {
@@ -28,12 +28,8 @@ function engineUnavailable(engine: string): string | undefined {
 
 /** The native engine's outcome for one call; throws when the engine does, and the caller denies the call. */
 function nativeOutcome(toolName: string, input: unknown, cwd: string): NativeOutcome {
-	// The powershell tool runs a command like Bash does; judge it with the shell rules rather than let it pass.
-	const call =
-		toolName === "powershell" && typeof (input as { command?: unknown } | null)?.command === "string"
-			? { name: "Bash", input: { command: (input as { command: string }).command } }
-			: claudePreCall(toolName, input, cwd);
-	const tool = call.name ?? (toolName === "run" ? "run" : undefined);
+	const call = claudePreCall(toolName, input, cwd);
+	const tool = toolName === "powershell" ? "PowerShell" : (call.name ?? (toolName === "run" ? "run" : undefined));
 	if (tool === undefined || !GUARDED_TOOLS.has(tool)) return { kind: "pass" };
 	const rawInput = input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
 	const verdict = decide({

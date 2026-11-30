@@ -336,3 +336,32 @@ test("U23: diff de centenas de milhares de linhas não estoura a pilha no cálcu
 	const diff = Array.from({ length: 300_000 }, (_, i) => ` ${i + 1} x`).join("\n");
 	assert.equal(run(diff).length, 300_000);
 });
+
+test("S02R1-4: renderDiff remove OSC, CSI, SGR e C0/C1 do texto do diff antes do realce e em mono", () => {
+	const evil = " 1 ctx\x1b]0;pwn\x07\x1b[2J\x1b[31mred\x1b[0m\r\x07\n+2 add\x1b]52;c;QQ==\x07\x1bPq#0\x1b\\\x9b2Jval";
+	const mono = { ...theme, fg: (_c: string, t: string) => t, bg: undefined };
+	const monoRows = run(evil, mono, {}, 80);
+	for (const r of monoRows) {
+		assert.ok(!r.includes("\x1b"), `mono vazou ESC: ${JSON.stringify(r)}`);
+		assert.ok(
+			!r.includes("\x07") && !r.includes("\r") && !r.includes("\x9b"),
+			`mono vazou controle: ${JSON.stringify(r)}`,
+		);
+		assert.ok(!r.includes("52;c;QQ==") && !r.includes("pwn"), `mono vazou payload: ${JSON.stringify(r)}`);
+	}
+	assert.ok(monoRows[0].includes("ctxred"));
+	assert.ok(monoRows[1].includes("addval"));
+
+	const seenByHl: string[] = [];
+	const hl = (l: string) => {
+		seenByHl.push(l);
+		return `${ESC}35m${l}${ESC}39m`;
+	};
+	const hlRows = run(evil, theme, { highlight: hl }, 80);
+	assert.deepEqual(seenByHl, ["ctxred", "addval"]);
+	for (const r of hlRows) {
+		assert.ok(!r.includes("\x1b]") && !r.includes("\x1b[2J") && !r.includes("\x1b[31m") && !r.includes("\x1bP"), r);
+		assert.ok(!r.includes("\x07") && !r.includes("\r") && !r.includes("\x9b"), r);
+		assert.ok(r.includes(`${ESC}35m`), "SGR gerado pelo highlighter deve permanecer");
+	}
+});

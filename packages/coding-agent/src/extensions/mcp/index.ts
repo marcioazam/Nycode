@@ -41,6 +41,7 @@ import type {
 import type { ModelRegistry } from "../../core/model-registry.ts";
 import { sliceHead } from "../../core/tools/truncate.ts";
 import { openBrowser } from "../../utils/open-browser.ts";
+import { MCP_TOOLS_CHANNEL, type McpToolAlias } from "../_shared/events/mcp-alias.ts";
 import { CODEMODE_TOOL_NAME } from "../codemode/tool.ts";
 import { TOOL_SEARCH_TOOL_NAME } from "../tool-search/tool.ts";
 import {
@@ -380,8 +381,13 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 		const toolOwners = new Map<string, string>();
 		/** Tool names currently offered by each server. */
 		const serverTools = new Map<string, Set<string>>();
+		/** Tool aliases currently offered by each server, published on `MCP_TOOLS_CHANNEL`. */
+		const serverAliases = new Map<string, McpToolAlias[]>();
 		/** Last definition registered under each tool name, to re-register withdrawn tools as hidden. */
 		const definitions = new Map<string, ToolDefinition<TSchema, McpToolDetails>>();
+		const publishToolAliases = () => {
+			nycode.events.emit(MCP_TOOLS_CHANNEL, [...serverAliases.values()].flat());
+		};
 
 		// A resumed session renders calls to MCP tools before their server connected, if it ever does.
 		nycode.registerToolRenderer((toolName, next) => {
@@ -403,6 +409,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			const previous = serverTools.get(server) ?? new Set<string>();
 			const current = new Set<string>();
 			const visibleTools = connection.tools.filter(isMcpToolModelVisible);
+			const aliases: McpToolAlias[] = [];
 			// Like Codex, all tools whose names sanitize to the same name get the hash suffix, so which
 			// one would keep the plain name does not depend on the order of the list.
 			const plain = [...new Set(visibleTools.map((tool) => tool.name))].map((tool) =>
@@ -422,11 +429,12 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				return name;
 			};
 			for (const tool of visibleTools) {
+				const exposure = getMcpToolExposure(entry.config, tool.name);
 				const definition = createMcpToolDefinition({
 					server,
 					tool,
 					name: assignName(tool.name, `${server}\0${tool.name}`),
-					exposure: getMcpToolExposure(entry.config, tool.name),
+					exposure,
 					namespace,
 					timeoutMs: connection.timeoutMs,
 					getClient: async () => {
@@ -449,14 +457,19 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				});
 				definitions.set(definition.name, definition);
 				nycode.registerTool(definition);
+				if (exposure !== "hidden") {
+					aliases.push({ nycode: definition.name, claude: `mcp__${server}__${tool.name}` });
+				}
 			}
 			serverTools.set(server, current);
+			serverAliases.set(server, aliases);
 			// Tools cannot be unregistered, so tools the server dropped are re-registered as hidden. When
 			// the server offers them again they are registered with their configured exposure above.
 			for (const name of previous) {
 				const definition = definitions.get(name);
 				if (!current.has(name) && definition) nycode.registerTool({ ...definition, exposure: "hidden" });
 			}
+			publishToolAliases();
 			syncResourceTools();
 		};
 
@@ -467,6 +480,8 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				if (definition) nycode.registerTool({ ...definition, exposure: "hidden" });
 			}
 			serverTools.set(server, new Set());
+			serverAliases.delete(server);
+			publishToolAliases();
 			syncResourceTools();
 		};
 
@@ -1146,6 +1161,8 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			const registered = registeredServers();
 			overridden = registered.overridden;
 			servers = [...loaded.servers.map((entry) => ({ entry })), ...registered.servers];
+			serverAliases.clear();
+			publishToolAliases();
 			emitChange();
 			// Codemode or tool_search is activated from the config: the first prompt does not wait for
 			// servers whose tools are not declared to the model, and scripts or searches wait for them.
@@ -1273,6 +1290,8 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			session.abort();
 			const closing = connections();
 			servers = [];
+			serverAliases.clear();
+			publishToolAliases();
 			emitChange();
 			await Promise.all([...backgroundActions, ...closing.map((connection) => connection.close())]);
 		});

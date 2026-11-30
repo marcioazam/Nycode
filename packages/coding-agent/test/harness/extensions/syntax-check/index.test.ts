@@ -107,3 +107,49 @@ test("firstError libera árvore e parser: RSS não cresce em parses repetidos", 
 	const growth = mb() - base;
 	assert.ok(growth < 300, `RSS cresceu ${Math.round(growth)} MB em 40 parses`);
 });
+
+test("S02R4-9: snapshots órfãos de tool_call bloqueado são limpos em turn_end/session_shutdown e têm limite", async () => {
+	const cwd = mkdtempSync(join(tmpdir(), "syntax-check-test-"));
+	const h = harness();
+	writeFileSync(join(cwd, "a.py"), "x = 1\n");
+
+	// Simula tool_call bloqueado (sem tool_result) seguido de turn_end
+	await h.tool_call({ toolName: "edit", toolCallId: "blocked-turn", input: { path: "a.py" } }, ctx(cwd));
+	assert.equal(typeof h.turn_end, "function", "deve registrar limpeza em turn_end");
+	await h.turn_end({}, ctx(cwd));
+	writeFileSync(join(cwd, "a.py"), "x = (1 +\n");
+	const afterTurn = await h.tool_result(
+		{ toolName: "edit", toolCallId: "blocked-turn", input: { path: "a.py" }, isError: false, content: [] },
+		ctx(cwd),
+	);
+	assert.equal(afterTurn, undefined);
+
+	// Simula tool_call bloqueado seguido de session_shutdown
+	writeFileSync(join(cwd, "a.py"), "x = 1\n");
+	await h.tool_call({ toolName: "edit", toolCallId: "blocked-shutdown", input: { path: "a.py" } }, ctx(cwd));
+	assert.equal(typeof h.session_shutdown, "function", "deve registrar limpeza em session_shutdown");
+	await h.session_shutdown({}, ctx(cwd));
+	writeFileSync(join(cwd, "a.py"), "x = (1 +\n");
+	const afterShutdown = await h.tool_result(
+		{ toolName: "edit", toolCallId: "blocked-shutdown", input: { path: "a.py" }, isError: false, content: [] },
+		ctx(cwd),
+	);
+	assert.equal(afterShutdown, undefined);
+
+	// Mesmo dentro do mesmo turno (sem turn_end), o mapa de snapshots deve ser limitado (evicção FIFO)
+	writeFileSync(join(cwd, "a.py"), "x = 1\n");
+	for (let i = 0; i < 40; i++) {
+		await h.tool_call({ toolName: "edit", toolCallId: `burst-${i}`, input: { path: "a.py" } }, ctx(cwd));
+	}
+	writeFileSync(join(cwd, "a.py"), "x = (1 +\n");
+	const evicted = await h.tool_result(
+		{ toolName: "edit", toolCallId: "burst-0", input: { path: "a.py" }, isError: false, content: [] },
+		ctx(cwd),
+	);
+	assert.equal(evicted, undefined, "entrada mais antiga deve ter sido descartada pelo limite");
+	const kept = await h.tool_result(
+		{ toolName: "edit", toolCallId: "burst-39", input: { path: "a.py" }, isError: false, content: [] },
+		ctx(cwd),
+	);
+	assert.ok(kept?.details?.sintaxe, "entrada recente ainda deve reportar erro de sintaxe");
+});

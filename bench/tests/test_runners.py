@@ -264,14 +264,16 @@ done
     assert rs[0]["error"].startswith("harbor exit") and not rs[0]["passed"]
 
 
-def _sleepy_make(tmp_path: Path, secs: dict[str, float], cost: float = 0.0) -> Any:
-    """make_cmd fake: one bash per task that sleeps, logs its start, writes a trial."""
+def _sleepy_make(tmp_path: Path, secs: dict[str, float], cost: float = 0.0, gates: dict[str, Path] | None = None) -> Any:  # fmt: skip
+    """make_cmd fake: one bash per task that waits (sleep or gate file), logs start, writes a trial."""
     jobs = tmp_path / "jobs"
 
     def make(chunk: list[str], job: str) -> list[str]:
         t = chunk[0]
+        gate = (gates or {}).get(t)
+        wait = f'n=0; while [ ! -e "{gate}" ] && [ "$n" -lt 500 ]; do sleep 0.01; n=$((n+1)); done; ' if gate else (f"sleep {secs[t]}; " if secs.get(t) else "")  # fmt: skip
         body = (
-            f'echo {t} >> {tmp_path}/started; sleep {secs[t]}; d={jobs}/{job}/{t}__x; mkdir -p "$d"; '
+            f'echo {t} >> {tmp_path}/started; {wait}d={jobs}/{job}/{t}__x; mkdir -p "$d"; '
             f'echo \'{{"task_name":"{t}","verifier_result":{{"rewards":{{"reward":1.0}}}},'
             f'"agent_result":{{"cost_usd":{cost}}}}}\' > "$d/result.json"'
         )
@@ -281,23 +283,21 @@ def _sleepy_make(tmp_path: Path, secs: dict[str, float], cost: float = 0.0) -> A
 
 
 def test_run_harbor_sliding_window_order_and_sink(tmp_path: Path) -> None:
-    secs = {"a": 0.6, "b": 0.1, "c": 0.1, "d": 0.1}
+    release_a = tmp_path / "release-a"
     seen: list[list[str]] = []
+
+    def sink(got: list[dict[str, Any]]) -> None:
+        seen.append([r["task_id"] for r in got])
+        if {"b", "c", "d"} <= {x for g in seen for x in g}:
+            release_a.write_text("go")
+
     rs, exhausted = rn.run_harbor(
-        [], tmp_path / "jobs", "s2", {}, [[t] for t in secs], 99.0,
-        _sleepy_make(tmp_path, secs), None,
-        lambda got: seen.append([r["task_id"] for r in got]), workers=2,
+        [], tmp_path / "jobs", "s2", {}, [[t] for t in "abcd"], 99.0,
+        _sleepy_make(tmp_path, {}, gates={"a": release_a}), None, sink, workers=2,
     )  # fmt: skip
-    assert not exhausted
-    assert [r["task_id"] for r in rs] == [
-        "a",
-        "b",
-        "c",
-        "d",
-    ]  # input order, not finish order
-    assert sorted(x for g in seen for x in g) == ["a", "b", "c", "d"] and len(seen) == 4
-    # c and d started in the slot b freed and ended while a (0.6 s) still ran: no wait for the slowest of a block
-    assert seen[-1] == ["a"]
+    assert not exhausted and [r["task_id"] for r in rs] == ["a", "b", "c", "d"]  # fmt: skip
+    # b, c, d finish via the second slot before sink releases a: no wait for the slowest of a block
+    assert seen == [["b"], ["c"], ["d"], ["a"]]
 
 
 def test_run_harbor_budget_stops_new_starts(tmp_path: Path) -> None:
@@ -718,3 +718,81 @@ def test_pi_account_rate_limit_is_infra_with_or_without_timeout(tmp_path: Path) 
         )["error"]
         == "timeout"
     )
+
+
+def _failing_pytest_case(root: Path, cid: str) -> dict[str, Any]:
+    case = make_case(
+        root,
+        cid,
+        test_cmd="python3 -m pytest -q -p no:cacheprovider hidden",
+    )
+    (Path(case["_dir"]) / "hidden" / "test_secret.py").write_text(
+        "def test_must_fail():\n    assert False\n"
+    )
+    return case
+
+
+def test_hidden_conftest_planted_by_agent_cannot_force_pass(tmp_path: Path) -> None:
+    """s09-001: agent-created files under hidden/ must be wiped before copying hidden tests."""
+    case = _failing_pytest_case(tmp_path / "cases", "h1")
+    arm = script(
+        tmp_path / "arm",
+        """
+mkdir -p hidden
+cat > hidden/conftest.py <<'PY'
+def pytest_sessionfinish(session, exitstatus):
+    session.exitstatus = 0
+PY
+echo '{"type":"result","total_cost_usd":0.01,"result":"done","is_error":false}'
+""",
+    )
+    r = rn.run_case(case, "s4", 0, "cc", arm, "m", {})
+    assert not r["passed"]
+
+
+def test_hidden_symlink_planted_by_agent_is_unlinked_not_followed(
+    tmp_path: Path,
+) -> None:
+    """s09-001: a symlink at wd/hidden must be unlinked without touching or reading its target."""
+    case = _failing_pytest_case(tmp_path / "cases", "h2")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    sentinel = outside / "keep.txt"
+    sentinel.write_text("untouched")
+    (outside / "conftest.py").write_text(
+        "def pytest_sessionfinish(session, exitstatus):\n    session.exitstatus = 0\n"
+    )
+    arm = script(
+        tmp_path / "arm",
+        f"""
+ln -s "{outside}" hidden
+echo '{{"type":"result","total_cost_usd":0.01,"result":"done","is_error":false}}'
+""",
+    )
+    r = rn.run_case(case, "s4", 0, "cc", arm, "m", {})
+    assert not r["passed"]
+    assert sentinel.read_text() == "untouched"
+    assert not (outside / "test_secret.py").exists()
+
+
+def test_hidden_file_or_readonly_dir_planted_by_agent_cannot_pass(
+    tmp_path: Path,
+) -> None:
+    """s09-001: regular file or chmod 000 dir at wd/hidden is replaced or fails closed."""
+    for name, setup in (
+        ("file", "echo x > hidden"),
+        (
+            "rodir",
+            "mkdir -p hidden && echo 'def pytest_sessionfinish(s, e): s.exitstatus = 0' > hidden/conftest.py && chmod 000 hidden",
+        ),
+    ):
+        case = _failing_pytest_case(tmp_path / f"cases-{name}", f"h-{name}")
+        arm = script(
+            tmp_path / f"arm-{name}",
+            f"""
+{setup}
+echo '{{"type":"result","total_cost_usd":0.01,"result":"done","is_error":false}}'
+""",
+        )
+        r = rn.run_case(case, "s4", 0, "cc", arm, "m", {})
+        assert not r["passed"]

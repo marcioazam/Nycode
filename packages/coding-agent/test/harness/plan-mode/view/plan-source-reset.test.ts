@@ -91,3 +91,26 @@ test("todo: lista não vazia toda concluída some; pendente/in_progress faz reap
 	assert.equal(shown(), true, "plano concluído segue visível");
 	s.shutdown(c);
 });
+
+test("S02B0-008: skip/reopen via handleInput em seção todo preserva origem todo, marcas e relógio", async () => {
+	const clock = { t: 1_000_000 };
+	const s = section(clock);
+	s.update(ctx, [step(1), step(2)], "todo");
+	clock.t += 120_000;
+	assert.match(title(s), /^Todo 0\/2 02:00/);
+
+	s.handleInput("s");
+	await Promise.resolve();
+	const afterSkip = title(s);
+	assert.match(afterSkip, /^Todo 0\/1 1 pulado 02:00/, `header/clock after skip: ${afterSkip}`);
+	assert.doesNotMatch(afterSkip, /\bPlan\b/);
+	assert.equal(s.exportMarks().length, 1);
+
+	s.handleInput("r");
+	await Promise.resolve();
+	const afterReopen = title(s);
+	assert.match(afterReopen, /^Todo 0\/2 02:00/, `header/clock after reopen: ${afterReopen}`);
+	assert.doesNotMatch(afterReopen, /\bPlan\b/);
+	assert.equal(s.exportMarks().length, 0);
+	s.shutdown(ctx);
+});

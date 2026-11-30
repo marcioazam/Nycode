@@ -117,6 +117,8 @@ export function message(e: SyntaxError, isNew: boolean): string {
 	return `Syntax check (tree-sitter): parse error at ${e.line}:${e.column} — ${e.text}. ${tail}`;
 }
 
+const MAX_PENDING_BEFORE = 32;
+
 export default function syntaxCheckExtension(nycode: ExtensionAPI) {
 	const before = new Map<string, string | null>();
 	const target = (event: { toolName: string; input?: unknown }, cwd: string): string | undefined => {
@@ -125,9 +127,24 @@ export default function syntaxCheckExtension(nycode: ExtensionAPI) {
 		return typeof p === "string" && langOf(p) ? resolve(cwd, p) : undefined;
 	};
 
+	const clearPending = () => {
+		before.clear();
+	};
+	nycode.on("turn_end", clearPending);
+	nycode.on("agent_end", clearPending);
+	nycode.on("session_shutdown", clearPending);
+
 	nycode.on("tool_call", (event, ctx) => {
 		const path = target(event, ctx.cwd);
-		if (path) before.set(event.toolCallId, existsSync(path) ? readSmall(path) : null);
+		if (path) {
+			before.delete(event.toolCallId);
+			while (before.size >= MAX_PENDING_BEFORE) {
+				const oldest = before.keys().next().value;
+				if (oldest === undefined) break;
+				before.delete(oldest);
+			}
+			before.set(event.toolCallId, existsSync(path) ? readSmall(path) : null);
+		}
 		return undefined;
 	});
 

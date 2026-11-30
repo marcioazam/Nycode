@@ -243,6 +243,45 @@ describe("pass 2: TypeBox's conversion rules on JSON Schema", () => {
 		expect(coerce(schema, { item: { id: "7" } })).toEqual({ item: { id: 7 } });
 	});
 
+	it("coerces draft-2020-12 keywords sibling to $ref while preserving draft-7 replacement", () => {
+		const schema = {
+			type: "object",
+			properties: {
+				x: {
+					$ref: "#/$defs/box",
+					properties: { n: { type: "number" } },
+				},
+			},
+			$defs: {
+				box: { type: "object", properties: { a: { type: "integer" } } },
+			},
+		};
+		const input = { x: { a: "1", n: "2" } };
+		const validator = compile(schema, { coerce: true });
+		expect(validator.check({ x: { a: 1, n: 2 } })).toBe(true);
+		expect(validator.check(input)).toBe(false);
+		expect(validator.coerce(input)).toEqual({ x: { a: 1, n: 2 } });
+		expect(validator.parse(input)).toEqual({ ok: true, value: { x: { a: 1, n: 2 } } });
+		expect(input).toEqual({ x: { a: "1", n: "2" } });
+
+		const draft7Schema = {
+			type: "object",
+			properties: {
+				x: {
+					$ref: "#/definitions/box",
+					properties: { n: { type: "number" } },
+				},
+			},
+			definitions: {
+				box: { type: "object" },
+			},
+		};
+		const draft7Input = { x: { n: "2" } };
+		const draft7 = compile(draft7Schema, { draft: "7", coerce: true });
+		expect(draft7.coerce(draft7Input)).toBe(draft7Input);
+		expect(draft7.parse(draft7Input)).toEqual({ ok: true, value: { x: { n: "2" } } });
+	});
+
 	it("follows a relative $ref from the root $id on the first call of a schema with $dynamicRef", () => {
 		const schema = {
 			$id: "https://example.com/root.json",

@@ -30,6 +30,25 @@ import {
 import { Text } from "@nycode/tui";
 import { homedir } from "os";
 
+const TERMINAL_SEQ_RE =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+
+function sanitizePlainText(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/\t/g, "   ")
+		.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
+function sanitizeInline(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\n\t]+/g, " ")
+		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
 /**
  * Shorten a path by replacing home directory with ~
  */
@@ -63,7 +82,7 @@ export default function (nycode: ExtensionAPI) {
 		...tools.read,
 
 		renderCall(args, theme, _context) {
-			const path = shortenPath(args.path || "");
+			const path = sanitizeInline(shortenPath(args.path || ""));
 			let pathDisplay = path ? theme.fg("accent", path) : theme.fg("toolOutput", "...");
 
 			const lineRange = formatReadLineRange(args.offset, args.limit);
@@ -86,7 +105,7 @@ export default function (nycode: ExtensionAPI) {
 				return new Text("", 0, 0);
 			}
 
-			const lines = textContent.text.split("\n");
+			const lines = sanitizePlainText(textContent.text).split("\n");
 			const output = lines.map((line) => theme.fg("toolOutput", line)).join("\n");
 			return new Text(`\n${output}`, 0, 0);
 		},
@@ -99,9 +118,9 @@ export default function (nycode: ExtensionAPI) {
 		...tools.bash,
 
 		renderCall(args, theme, _context) {
-			const command = args.command || "...";
+			const command = sanitizeInline(args.command || "") || "...";
 			const timeout = args.timeout as number | undefined;
-			const timeoutSuffix = timeout ? theme.fg("muted", ` (timeout ${timeout}s)`) : "";
+			const timeoutSuffix = timeout ? theme.fg("muted", ` (timeout ${sanitizeInline(String(timeout))}s)`) : "";
 
 			return new Text(theme.fg("toolTitle", theme.bold(`$ ${command}`)) + timeoutSuffix, 0, 0);
 		},
@@ -118,15 +137,15 @@ export default function (nycode: ExtensionAPI) {
 				return new Text("", 0, 0);
 			}
 
-			const output = textContent.text
-				.trim()
+			const sanitized = sanitizePlainText(textContent.text).trim();
+			if (!sanitized) {
+				return new Text("", 0, 0);
+			}
+
+			const output = sanitized
 				.split("\n")
 				.map((line) => theme.fg("toolOutput", line))
 				.join("\n");
-
-			if (!output) {
-				return new Text("", 0, 0);
-			}
 
 			return new Text(`\n${output}`, 0, 0);
 		},
@@ -139,7 +158,7 @@ export default function (nycode: ExtensionAPI) {
 		...tools.write,
 
 		renderCall(args, theme, _context) {
-			const path = shortenPath(args.path || "");
+			const path = sanitizeInline(shortenPath(args.path || ""));
 			const pathDisplay = path ? theme.fg("accent", path) : theme.fg("toolOutput", "...");
 			const lineCount = args.content ? args.content.split("\n").length : 0;
 			const lineInfo = lineCount > 0 ? theme.fg("muted", ` (${lineCount} lines)`) : "";
@@ -157,7 +176,7 @@ export default function (nycode: ExtensionAPI) {
 			if (result.content.some((c) => c.type === "text" && c.text)) {
 				const textContent = result.content.find((c) => c.type === "text");
 				if (textContent?.type === "text" && textContent.text) {
-					return new Text(`\n${theme.fg("error", textContent.text)}`, 0, 0);
+					return new Text(`\n${theme.fg("error", sanitizePlainText(textContent.text))}`, 0, 0);
 				}
 			}
 
@@ -173,7 +192,7 @@ export default function (nycode: ExtensionAPI) {
 		renderShell: "default",
 
 		renderCall(args, theme, _context) {
-			const path = shortenPath(args.path || "");
+			const path = sanitizeInline(shortenPath(args.path || ""));
 			const pathDisplay = path ? theme.fg("accent", path) : theme.fg("toolOutput", "...");
 
 			return new Text(`${theme.fg("toolTitle", theme.bold("edit"))} ${pathDisplay}`, 0, 0);
@@ -192,7 +211,7 @@ export default function (nycode: ExtensionAPI) {
 			}
 
 			// For errors, show the error message
-			const text = textContent.text;
+			const text = sanitizePlainText(textContent.text);
 			if (text.includes("Error") || text.includes("error")) {
 				return new Text(`\n${theme.fg("error", text)}`, 0, 0);
 			}
@@ -209,14 +228,14 @@ export default function (nycode: ExtensionAPI) {
 		...tools.find,
 
 		renderCall(args, theme, _context) {
-			const pattern = args.pattern || "";
-			const path = shortenPath(args.path || ".");
+			const pattern = sanitizeInline(args.pattern || "");
+			const path = sanitizeInline(shortenPath(args.path || "."));
 			const limit = args.limit;
 
 			let text = `${theme.fg("toolTitle", theme.bold("find"))} ${theme.fg("accent", pattern)}`;
 			text += theme.fg("toolOutput", ` in ${path}`);
 			if (limit !== undefined) {
-				text += theme.fg("toolOutput", ` (limit ${limit})`);
+				text += theme.fg("toolOutput", ` (limit ${sanitizeInline(String(limit))})`);
 			}
 
 			return new Text(text, 0, 0);
@@ -241,7 +260,7 @@ export default function (nycode: ExtensionAPI) {
 				return new Text("", 0, 0);
 			}
 
-			const output = textContent.text
+			const output = sanitizePlainText(textContent.text)
 				.trim()
 				.split("\n")
 				.map((line) => theme.fg("toolOutput", line))
@@ -258,9 +277,9 @@ export default function (nycode: ExtensionAPI) {
 		...tools.grep,
 
 		renderCall(args, theme, _context) {
-			const pattern = args.pattern || "";
-			const path = shortenPath(args.path || ".");
-			const glob = args.glob;
+			const pattern = sanitizeInline(args.pattern || "");
+			const path = sanitizeInline(shortenPath(args.path || "."));
+			const glob = args.glob ? sanitizeInline(args.glob) : "";
 			const limit = args.limit;
 
 			let text = `${theme.fg("toolTitle", theme.bold("grep"))} ${theme.fg("accent", `/${pattern}/`)}`;
@@ -269,7 +288,7 @@ export default function (nycode: ExtensionAPI) {
 				text += theme.fg("toolOutput", ` (${glob})`);
 			}
 			if (limit !== undefined) {
-				text += theme.fg("toolOutput", ` limit ${limit}`);
+				text += theme.fg("toolOutput", ` limit ${sanitizeInline(String(limit))}`);
 			}
 
 			return new Text(text, 0, 0);
@@ -294,7 +313,7 @@ export default function (nycode: ExtensionAPI) {
 				return new Text("", 0, 0);
 			}
 
-			const output = textContent.text
+			const output = sanitizePlainText(textContent.text)
 				.trim()
 				.split("\n")
 				.map((line) => theme.fg("toolOutput", line))
@@ -311,12 +330,12 @@ export default function (nycode: ExtensionAPI) {
 		...tools.ls,
 
 		renderCall(args, theme, _context) {
-			const path = shortenPath(args.path || ".");
+			const path = sanitizeInline(shortenPath(args.path || "."));
 			const limit = args.limit;
 
 			let text = `${theme.fg("toolTitle", theme.bold("ls"))} ${theme.fg("accent", path)}`;
 			if (limit !== undefined) {
-				text += theme.fg("toolOutput", ` (limit ${limit})`);
+				text += theme.fg("toolOutput", ` (limit ${sanitizeInline(String(limit))})`);
 			}
 
 			return new Text(text, 0, 0);
@@ -341,7 +360,7 @@ export default function (nycode: ExtensionAPI) {
 				return new Text("", 0, 0);
 			}
 
-			const output = textContent.text
+			const output = sanitizePlainText(textContent.text)
 				.trim()
 				.split("\n")
 				.map((line) => theme.fg("toolOutput", line))
