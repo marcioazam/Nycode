@@ -17,6 +17,7 @@ import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
+import { wrapSpawnWithMemoryLimit } from "../../utils/cgroup-memory.ts";
 import { getShellConfig, getShellEnv } from "../../utils/shell.ts";
 import { sessionHasTurns, sessionMailbox } from "../_shared/events/session-mailbox.ts";
 import { type RunRecord, sharedRegistry } from "../run/registry.ts";
@@ -104,16 +105,19 @@ export default function monitor(nycode: ExtensionAPI): void {
 		deadline.unref?.();
 
 		const useSandboxSpawn = prepared?.sandboxed === true;
-		const spawnFile = useSandboxSpawn ? prepared.file : shellConfig.shell;
-		const spawnArgs = useSandboxSpawn
+		const spawnCwd = useSandboxSpawn ? prepared.cwd : cwd;
+		const spawnEnv = prepared ? prepared.env : getShellEnv();
+		const useStdin = !useSandboxSpawn && commandFromStdin;
+		const baseFile = useSandboxSpawn ? prepared.file : shellConfig.shell;
+		const baseArgs = useSandboxSpawn
 			? prepared.args
 			: commandFromStdin
 				? shellConfig.args
 				: [...shellConfig.args, command];
-		const spawnCwd = useSandboxSpawn ? prepared.cwd : cwd;
-		const spawnEnv = prepared ? prepared.env : getShellEnv();
-		const useStdin = !useSandboxSpawn && commandFromStdin;
-		const child = spawn(spawnFile, spawnArgs, {
+		const wrapped = useSandboxSpawn
+			? { command: baseFile, args: baseArgs }
+			: wrapSpawnWithMemoryLimit(baseFile, baseArgs, spawnEnv, { commandText: command });
+		const child = spawn(wrapped.command, wrapped.args, {
 			cwd: spawnCwd,
 			detached: process.platform !== "win32",
 			env: spawnEnv,

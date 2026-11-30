@@ -52,6 +52,8 @@ export interface RunRecord {
 	seenSeq: number;
 	lastOutputAt: number;
 	stopRequested?: boolean;
+	/** Optional reason when stopped automatically (e.g. log size cap exceeded). */
+	stopReason?: string;
 	/** `wait` calls in flight: they deliver the result, so the finish message is skipped. */
 	waiters: number;
 	/** Internal: byte offset read from the log, partial last line, utf-8 decoder. */
@@ -256,21 +258,35 @@ export class RunRegistry {
 	waitFor(id: string, timeoutMs: number, signal?: AbortSignal): Promise<RunRecord | undefined> {
 		const rec = this.get(id);
 		if (!rec) return Promise.resolve(undefined);
+		if (rec.state !== "running") return Promise.resolve(rec);
+		if (signal?.aborted) return Promise.resolve(rec);
 		if (rec.kind === "shell") rec.waiters += 1;
-		const deadline = this.now() + timeoutMs;
 		return new Promise((resolve) => {
+			let settled = false;
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const finishLater = (): void => {
+				queueMicrotask(done);
+			};
+			const offFinish = this.onFinish((finished) => {
+				if (finished.id === id) finishLater();
+			});
+			const offChange = this.onChange(() => {
+				const cur = this.get(id);
+				if (!cur || cur.state !== "running") finishLater();
+			});
 			const done = (): void => {
-				clearInterval(timer);
+				if (settled) return;
+				settled = true;
+				if (timer !== undefined) clearTimeout(timer);
+				offFinish();
+				offChange();
 				signal?.removeEventListener("abort", done);
-				if (rec.kind === "shell") rec.waiters -= 1;
+				if (rec.kind === "shell") rec.waiters = Math.max(0, rec.waiters - 1);
 				resolve(this.get(id));
 			};
-			const timer = setInterval(() => {
-				const cur = this.get(id);
-				if (!cur || cur.state !== "running" || this.now() >= deadline) done();
-			}, 100);
-			signal?.addEventListener("abort", done);
-			if (signal?.aborted) done();
+			timer = setTimeout(done, Math.max(0, timeoutMs));
+			timer.unref?.();
+			signal?.addEventListener("abort", done, { once: true });
 		});
 	}
 }

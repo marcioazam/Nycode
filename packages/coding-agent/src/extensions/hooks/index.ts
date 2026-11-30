@@ -117,6 +117,13 @@ import { installedPlugins, managedForceEnabled } from "../_shared/settings/plugi
 import { watchSettingsFiles } from "../_shared/settings/settings-watch.ts";
 import { resolveEffectivePermissionMode } from "../claude-compat/permissions/slot.ts";
 import { registerCompactionEvents } from "./bridge/compaction-events.ts";
+import {
+	clearSessionEnvDelta,
+	createTempEnvFile,
+	readAndRemoveEnvFile,
+	recordSessionEnvDelta,
+} from "./bridge/env-file.ts";
+import { extendedHooksEnabled, registerFsWorktreeEvents, withStatusMessage } from "./bridge/fs-worktree-events.ts";
 import { registerStopEvents } from "./bridge/stop-events.ts";
 import { registerToolEvents } from "./bridge/tool-events.ts";
 import {
@@ -262,38 +269,51 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 			{ deliverAs: "nextTurn" },
 		);
 	};
+	const ENV_FILE_EVENTS = new Set(["SessionStart", "Setup", "CwdChanged", "FileChanged"]);
 	/** Run one hook entry with its merged payload, by the entry's type. */
-	const dispatchHook = (
+	const dispatchHook = async (
 		ctx: ExtensionContext,
 		hook: HookCommand,
 		merged: Record<string, unknown>,
 		ms: number,
 		onChild?: (kill: () => void) => void,
 	): Promise<HookRunResult> => {
-		if (hook.type === "http") return runHttpHook(hook, merged, ms, allowedHttpHookUrls, httpHookAllowedEnvVars);
-		if (hook.type === "prompt")
-			return runPromptHook(
-				hook,
-				merged,
-				resolveHookModel(ctx, hook.model),
-				ms,
-				ctx.modelRegistry,
-				(provider, modelId, usage) => nycode.appendUsage?.("hook", provider, modelId, usage),
-			);
-		if (hook.type === "agent") return runAgentHook(hook, merged, ms, (ctx.model as { id?: string } | undefined)?.id);
-		if (hook.type === "mcp_tool") return runMcpToolHook(hook, merged, ms);
-		if (hook.type === "internal") return runInternalHook(hook, merged, ms);
-		return runHookCommand(hook.command, merged, ms, {
-			projectDir: hook.projectDir ?? projectDir,
-			args: hook.args,
-			onChild,
-			shell: hook.shell,
-			plugin:
-				hook.pluginRoot !== undefined && hook.pluginDataDir !== undefined
-					? { root: hook.pluginRoot, dataDir: hook.pluginDataDir }
-					: undefined,
-			sessionId: merged.session_id as string | undefined,
-		});
+		const run = async (): Promise<HookRunResult> => {
+			if (hook.type === "http") return runHttpHook(hook, merged, ms, allowedHttpHookUrls, httpHookAllowedEnvVars);
+			if (hook.type === "prompt")
+				return runPromptHook(
+					hook,
+					merged,
+					resolveHookModel(ctx, hook.model),
+					ms,
+					ctx.modelRegistry,
+					(provider, modelId, usage) => nycode.appendUsage?.("hook", provider, modelId, usage),
+				);
+			if (hook.type === "agent")
+				return runAgentHook(hook, merged, ms, (ctx.model as { id?: string } | undefined)?.id);
+			if (hook.type === "mcp_tool") return runMcpToolHook(hook, merged, ms);
+			if (hook.type === "internal") return runInternalHook(hook, merged, ms);
+			const eventName = typeof merged.hook_event_name === "string" ? merged.hook_event_name : "";
+			const useEnvFile = extendedHooksEnabled() && !isBackgroundHook(hook) && ENV_FILE_EVENTS.has(eventName);
+			const envFile = useEnvFile ? createTempEnvFile() : undefined;
+			try {
+				return await runHookCommand(hook.command, merged, ms, {
+					projectDir: hook.projectDir ?? projectDir,
+					args: hook.args,
+					onChild,
+					shell: hook.shell,
+					plugin:
+						hook.pluginRoot !== undefined && hook.pluginDataDir !== undefined
+							? { root: hook.pluginRoot, dataDir: hook.pluginDataDir }
+							: undefined,
+					sessionId: merged.session_id as string | undefined,
+					envFile,
+				});
+			} finally {
+				if (envFile) recordSessionEnvDelta(readAndRemoveEnvFile(envFile));
+			}
+		};
+		return withStatusMessage(ctx, hook.statusMessage, run);
 	};
 	/** A runner bound to the firing context, filling the common fields into each
 	 * payload and dispatching on the entry's type. A background hook (see
@@ -379,6 +399,11 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		queueSessionContext: (items) => {
 			pendingSessionContext.push(...items);
 		},
+	});
+	const fsWorktreeEvents = registerFsWorktreeEvents(nycode, {
+		getConfig: () => config,
+		getSessionCtx: () => sessionCtx,
+		boundRunner,
 	});
 	// Plan-mode state off the shared bus, combined with controller/bypass state in resolveEffectivePermissionMode.
 	let planModeActive = false;
@@ -552,6 +577,8 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		// carry into the next session, so reset before any early return (disableAllHooks below).
 		stopEvents.reset();
 		toolEvents.clearPendingContext();
+		fsWorktreeEvents.dispose();
+		if (event.reason !== "reload") clearSessionEnvDelta();
 		registeredSkillHooks.length = 0;
 		spentOnce.clear();
 		const trusted = await isProjectApproved(ctx);
@@ -573,9 +600,14 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 			path.join(getAgentDir(), "settings.json"),
 			...managedSettingsWatchPaths(),
 		];
-		disposeSettingsWatch = watchSettingsFiles(watchPaths, () =>
-			resolveConfig(watchCwd, trusted && stillApproved(), true),
-		);
+		disposeSettingsWatch = watchSettingsFiles(watchPaths, () => {
+			void fsWorktreeEvents
+				.checkConfigChange("settings", watchPaths[0] ?? path.join(getAgentDir(), "settings.json"))
+				.then((allowed) => {
+					if (allowed) resolveConfig(watchCwd, trusted && stillApproved(), true);
+				})
+				.catch(() => resolveConfig(watchCwd, trusted && stillApproved(), true));
+		});
 		// A disabled or managed-only resolution leaves config empty (or managed-only),
 		// so the SessionStart run below fires exactly what remains active.
 		pendingSessionContext = [];
@@ -589,6 +621,11 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		const results = await Promise.all(commands.map((command) => run(command, payload, timeoutMs(command))));
 		surfaceSystemMessages(results, hookSink(ctx, "SessionStart"));
 		pendingSessionContext = results.map((result) => promptContext(result.stdout)).filter(Boolean);
+		const declaredWatchPaths = results.flatMap((result) => {
+			const wp = tryParseJson(result.stdout)?.hookSpecificOutput?.watchPaths;
+			return Array.isArray(wp) ? wp.filter((p): p is string => typeof p === "string") : [];
+		});
+		if (declaredWatchPaths.length > 0) fsWorktreeEvents.watchFiles(declaredWatchPaths, ctx.cwd);
 	});
 
 	// Claude adds a SessionStart hook's additionalContext (or plain stdout) to the
@@ -649,6 +686,8 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 		// session_start reaches this watcher: left armed, it polls for the life of the process.
 		disposeSettingsWatch();
 		disposeSettingsWatch = () => {};
+		fsWorktreeEvents.dispose();
+		clearSessionEnvDelta();
 		// /new, /resume and /fork emit no input event, so the ending session's pending
 		// idle_prompt would otherwise fire against a disposed context.
 		cancelIdlePrompt();

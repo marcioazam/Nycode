@@ -12,6 +12,7 @@
  */
 
 import * as crypto from "node:crypto";
+import type { PromptOptions } from "../../core/agent-session.ts";
 import type { AgentSessionRuntime } from "../../core/agent-session-runtime.ts";
 import type {
 	ExtensionUIContext,
@@ -413,16 +414,18 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				let preflightSucceeded = false;
 				// Extension commands run inside prompt(); defer shutdown requests until it settles.
 				activeCommands++;
+				const promptOptions: PromptOptions & { verbatim?: boolean } = {
+					images: command.images,
+					streamingBehavior: command.streamingBehavior,
+					source: "rpc",
+					...(command.verbatim !== undefined ? { verbatim: command.verbatim } : {}),
+					preflightResult: (disposition) => {
+						preflightSucceeded = true;
+						output(success(id, "prompt", { disposition }));
+					},
+				};
 				void session
-					.prompt(command.message, {
-						images: command.images,
-						streamingBehavior: command.streamingBehavior,
-						source: "rpc",
-						preflightResult: (disposition) => {
-							preflightSucceeded = true;
-							output(success(id, "prompt", { disposition }));
-						},
-					})
+					.prompt(command.message, promptOptions)
 					.catch((e) => {
 						if (!preflightSucceeded) {
 							output(error(id, "prompt", e.message));

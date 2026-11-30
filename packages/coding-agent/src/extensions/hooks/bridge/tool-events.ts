@@ -22,6 +22,7 @@ import {
 import { matchingCommands, passesIfFilter } from "../matcher.ts";
 import type { HookRunner } from "../runners.ts";
 import { timeoutMs } from "../runners.ts";
+import { type DeferredToolCallPayload, deferredToolCallSlot, extendedHooksEnabled } from "./fs-worktree-events.ts";
 
 export interface ToolEventDeps {
 	getConfig: () => HooksConfig;
@@ -71,10 +72,11 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			deferToolStop(event.toolCallId, decision);
 			return undefined;
 		}
-		// Claude's "ask": prompt the user and let the call through if they approve.
+		// Claude's "ask" (and interactive "defer"): prompt the user and let the call through if they approve.
 		// With no UI (headless) the block stands, which is the safe default.
+		const canConfirm = decision.ask || (decision.defer && extendedHooksEnabled());
 		if (
-			decision.ask &&
+			canConfirm &&
 			ctx.hasUI &&
 			(await ctx.ui.confirm(
 				`Allow ${event.toolName}?`,
@@ -85,6 +87,30 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			toolStartTimes.set(event.toolCallId, Date.now());
 			deferToolStop(event.toolCallId, decision);
 			return undefined;
+		}
+		// Headless PreToolUse "defer": record and publish a resumable deferred_tool_call before pausing the turn.
+		if (decision.defer && !ctx.hasUI && extendedHooksEnabled()) {
+			const sessionId = ctx.sessionManager.getSessionId();
+			const deferredRecord: DeferredToolCallPayload = {
+				type: "deferred_tool_call",
+				toolCallId: event.toolCallId,
+				toolName: event.toolName,
+				input: event.input,
+				sessionId,
+				resumeFlag: `--resume ${sessionId}`,
+				...(decision.reason ? { reason: decision.reason } : {}),
+			};
+			try {
+				nycode.appendEntry?.("nycode:deferred_tool", {
+					...deferredRecord,
+					createdAt: Date.now(),
+					status: "pending",
+				});
+			} catch {
+				// Best-effort persistence on stub contexts.
+			}
+			nycode.events.emit("nycode:deferred_tool_call", deferredRecord);
+			deferredToolCallSlot.get()?.(deferredRecord);
 		}
 		// Stopping here would abort before nycode records the block, and nycode then reports
 		// "Operation aborted" in place of the reason; tool_execution_end stops the run once

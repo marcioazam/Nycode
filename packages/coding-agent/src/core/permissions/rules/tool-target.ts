@@ -12,7 +12,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The tools that name a file nycode acts on. */
-const FILE_TOOLS: ReadonlySet<string> = new Set(["read", "edit", "write"]);
+const FILE_TOOLS: ReadonlySet<string> = new Set(["read", "edit", "write", "notebook_edit"]);
 
 /** The spaces nycode folds to a plain one before resolving (nycode dist/utils/paths). */
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
@@ -39,7 +39,12 @@ export function asNycodeReadsIt(target: string): string {
 export function fileToolTarget(event: { toolName: string; input?: unknown; isError?: boolean }): string | undefined {
 	if (event.isError === true) return undefined;
 	if (!FILE_TOOLS.has(event.toolName)) return undefined;
-	const input = event.input as { path?: unknown; file_path?: unknown } | undefined;
-	const target = typeof input?.path === "string" ? input.path : input?.file_path;
+	const input = event.input as { path?: unknown; file_path?: unknown; notebook_path?: unknown } | undefined;
+	const target =
+		typeof input?.notebook_path === "string"
+			? input.notebook_path
+			: typeof input?.path === "string"
+				? input.path
+				: input?.file_path;
 	return typeof target === "string" && target.length > 0 ? asNycodeReadsIt(target) : undefined;
 }

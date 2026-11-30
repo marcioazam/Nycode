@@ -9,16 +9,21 @@ import { randomUUID } from "node:crypto";
 import * as path from "node:path";
 
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
+import { resolveNycodeSettings } from "../../../core/settings-nycode.ts";
 import type { SessionMailbox } from "../../_shared/events/session-mailbox.ts";
 import { SUBAGENT_CHANNEL } from "../../_shared/events/subagent-events.ts";
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";
 import { isProjectApproved } from "../../_shared/project/project-approval.ts";
 import { cliSettings } from "../../_shared/settings/cli-settings.ts";
 import { capForContext } from "../../_shared/web/output-guard.ts";
+import { enabled as prefixCache1hEnabled } from "../../prefix-cache-1h/index.ts";
 import { announceExternalFinish, announceExternalStart } from "../../todo/external.ts";
 import { activeBackgroundRuns, MAX_BACKGROUND_RUNS, startBackgroundRun } from "../fleet/background.ts";
 import { activeAutoBatchSlots } from "../fleet/detach.ts";
 import { laneCorrelation, laneOutcome } from "../fleet/tracker.ts";
+import type { NotificationCoalescer } from "../fork/coalescer.ts";
+import { formatForkDirective, removeForkSnapshot, writeForkSnapshot } from "../fork/fork-snapshot.ts";
+import { sanitizeSubagentOutput, sanitizeSubagentText } from "../fork/sanitize-output.ts";
 import { parallelConcurrency } from "../nesting/index.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { backgroundCompletionText } from "../registry/registry-text.ts";
@@ -28,8 +33,10 @@ import {
 	agentHooksEnv,
 	agentInvocationArgs,
 	agentMemoryPromptSection,
+	applyCallOverrides,
 	childPromptBody,
-	taskWithStartContext,
+	forkAgent,
+	prepareTaskArg,
 	unresolvedToolsError,
 	withMemoryTools,
 } from "./child.ts";
@@ -223,13 +230,18 @@ export interface BackgroundContext {
 	availableModels: ReadonlyArray<{ id: string }>;
 	projectApproved: boolean;
 	onUsage?: RunAgentOptions["onUsage"];
+	/** Optional debounced coalescer so concurrent background completions wake the parent once. */
+	coalescer?: NotificationCoalescer;
+	/** Returns true when sibling background runs are still live or parent is busy. */
+	shouldCoalesce?: () => boolean;
 }
 
 export async function runBackgroundMode(params: SubagentParamsStatic, context: BackgroundContext): Promise<ToolResult> {
 	const { agents, defaultCwd, nycode, deliver, makeDetails, skillRoots, availableModels, projectApproved } = context;
 	const target = backgroundTarget(params, agents, makeDetails);
 	if ("content" in target) return target;
-	const { task, agent } = target;
+	const task = target.task;
+	const agent = applyCallOverrides(target.agent, { isolation: params.isolation, maxTurns: params.maxTurns });
 	if (backgroundCapReached()) {
 		return backgroundCapResult(makeDetails);
 	}
@@ -274,7 +286,8 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	// will actually carry, and their context lands before the child's first prompt.
 	const presetId = `bg-${randomUUID().slice(0, 8)}`;
 	const startContexts = await runSubagentStartHooks(agent.name, presetId);
-	args.push(taskWithStartContext(task, startContexts));
+	const preparedTask = prepareTaskArg(task, startContexts);
+	args.push(...preparedTask.args);
 	const invocation = getNycodeInvocation(args);
 	// Checked here too, after the awaits above, with no await before the start: automatic batches may have taken the room meanwhile.
 	const id = backgroundCapReached()
@@ -292,17 +305,25 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 				},
 				(run) => {
 					removeTmpPrompt(tmpPrompt);
+					removeTmpPrompt(preparedTask.tmpFile);
 					const finish = (): void => {
 						// A delivery that throws must not escape: driveRun's catch covers the synchronous
 						// path, but the worktree branch reaches here from an async continuation outside it.
 						try {
+							const sanitizedRun = {
+								...run,
+								output: run.output
+									? sanitizeSubagentOutput(run.output, { agent: run.agent, runId: run.id }).text
+									: run.output,
+								stderr: run.stderr ? sanitizeSubagentText(run.stderr).text : run.stderr,
+							};
 							deliver((current) => {
 								current.events.emit(SUBAGENT_CHANNEL, {
 									phase: "stop",
 									agentType: run.agent,
 									agentId: run.id,
 									...laneOutcome(run.id),
-									...(run.output?.trim() ? { lastAssistantMessage: run.output.trim() } : {}),
+									...(sanitizedRun.output?.trim() ? { lastAssistantMessage: sanitizedRun.output.trim() } : {}),
 								});
 								// todo.sync: one reminder line naming the "aguardando" item (undefined when off).
 								const reminder = announceExternalFinish(
@@ -311,15 +332,23 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 									run.state === "done",
 									`${run.agent}, ${run.state}`,
 								);
-								const text = backgroundCompletionText(run);
-								current.sendMessage(
-									{
-										customType: "subagent-background",
-										content: reminder ? `${text}\n${reminder}` : text,
-										display: true,
-									},
-									{ triggerTurn: true },
-								);
+								const text = backgroundCompletionText(sanitizedRun);
+								const content = reminder ? `${text}\n${reminder}` : text;
+								if (context.coalescer) {
+									context.coalescer.enqueue(
+										{ id: run.id, agent: run.agent, state: run.state, content, triggerTurn: true },
+										{ immediate: !(context.shouldCoalesce?.() ?? true) },
+									);
+								} else {
+									current.sendMessage(
+										{
+											customType: "subagent-background",
+											content,
+											display: true,
+										},
+										{ triggerTurn: true },
+									);
+								}
 							});
 						} catch {
 							// The current session refused it; nothing else can take it.
@@ -347,6 +376,7 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 		// Lost the cap race to a parallel batch: the atomic check inside startBackgroundRun
 		// refused. A pristine worktree is removed by the same cleanup a finished run uses.
 		removeTmpPrompt(tmpPrompt);
+		removeTmpPrompt(preparedTask.tmpFile);
 		if (worktree) await cleanupAgentWorktree(runCwd, worktree).catch(() => {});
 		return backgroundCapResult(makeDetails);
 	}
@@ -404,12 +434,16 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 			projectApproved: mode.projectApproved,
 			request: step,
 			onUsage: mode.onUsage,
+			isolation: step.isolation,
+			maxTurns: step.maxTurns,
 		});
 		results.push(result);
 
 		const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
 		if (isError) {
-			const errorMsg = result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)";
+			const errorMsg = sanitizeSubagentText(
+				result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)",
+			).text;
 			return {
 				content: [
 					{ type: "text", text: capForContext(`Chain stopped at step ${i + 1} (${step.agent}): ${errorMsg}`) },
@@ -417,10 +451,15 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 				details: makeDetails("chain")(results),
 			};
 		}
-		previousOutput = capForContext(getFinalOutput(result.messages));
+		previousOutput = capForContext(sanitizeSubagentText(getFinalOutput(result.messages)).text);
 	}
+	const lastResult = results.at(-1);
+	const rawFinal = getFinalOutput(lastResult?.messages ?? []);
+	const finalText = rawFinal
+		? sanitizeSubagentOutput(rawFinal, { agent: lastResult?.agent ?? "chain", wrapXml: false }).text
+		: "(no output)";
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(results.at(-1)?.messages ?? [])) || "(no output)" }],
+		content: [{ type: "text", text: capForContext(finalText) }],
 		details: makeDetails("chain")(results),
 	};
 }
@@ -495,6 +534,8 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 				projectApproved: mode.projectApproved,
 				request: t,
 				onUsage: mode.onUsage,
+				isolation: t.isolation,
+				maxTurns: t.maxTurns,
 				// Per-task update callback
 				onUpdate: (partial) => {
 					const live = partial.details?.results[0];
@@ -515,9 +556,10 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 
 	const successCount = results.filter((r) => r.exitCode === 0).length;
 	const summaries = results.map((r) => {
-		const output = getFinalOutput(r.messages);
+		const raw = getFinalOutput(r.messages);
+		const output = raw ? sanitizeSubagentOutput(raw, { agent: r.agent, wrapXml: false }).text : "(no output)";
 		const status = r.exitCode === 0 ? "completed" : "failed";
-		return `[${r.agent}] ${status}: ${output || "(no output)"}`;
+		return `[${r.agent}] ${status}: ${output}`;
 	});
 	return {
 		content: [
@@ -536,7 +578,7 @@ export async function runSingleMode(
 	task: string,
 	cwd: string | undefined,
 	mode: ModeContext,
-	request?: SpawnRequest,
+	request?: SpawnRequest & { isolation?: "none" | "worktree"; maxTurns?: number },
 ): Promise<ToolResult> {
 	const { agents, defaultCwd, signal, onUpdate, makeDetails } = mode;
 	const result = await runSingleAgent({
@@ -554,17 +596,103 @@ export async function runSingleMode(
 		projectApproved: mode.projectApproved,
 		request,
 		onUsage: mode.onUsage,
+		isolation: request?.isolation,
+		maxTurns: request?.maxTurns,
 	});
 	const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
 	if (isError) {
-		const errorMsg = result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)";
+		const errorMsg = sanitizeSubagentText(
+			result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)",
+		).text;
 		return {
 			content: [{ type: "text", text: capForContext(`Agent ${result.stopReason || "failed"}: ${errorMsg}`) }],
 			details: makeDetails("single")([result]),
 		};
 	}
+	const raw = getFinalOutput(result.messages);
+	const sanitized = raw ? sanitizeSubagentOutput(raw, { agent: result.agent, wrapXml: false }).text : "(no output)";
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(result.messages)) || "(no output)" }],
+		content: [{ type: "text", text: capForContext(sanitized) }],
 		details: makeDetails("single")([result]),
 	};
+}
+
+/** Validate `fork: true` constraints: single mode with task only, incompatible with agent/tasks/chain/resume. */
+export function validateForkParams(params: SubagentParamsStatic): string | undefined {
+	if (process.env.NYCODE_SUBAGENT_FORK === "0") {
+		return "Subagent fork mode is disabled (NYCODE_SUBAGENT_FORK=0).";
+	}
+	if (params.agent) return 'fork: true cannot be combined with "agent"; the forked child inherits the parent session.';
+	if ((params.tasks?.length ?? 0) > 0) return 'fork: true cannot be combined with "tasks" (parallel mode).';
+	if ((params.chain?.length ?? 0) > 0) return 'fork: true cannot be combined with "chain" (sequential mode).';
+	if (params.resume || params.cancel || params.status || params.send) {
+		return "fork: true cannot be combined with resume, cancel, status, or send.";
+	}
+	if (!params.task?.trim()) return 'fork: true requires "task" describing the forked assignment.';
+	return undefined;
+}
+
+/** Run a cache-preserving forked subagent inheriting the parent's exact prefix and history. */
+export async function runForkMode(
+	params: SubagentParamsStatic,
+	ctx: ExtensionContext,
+	toolCallId: string,
+	mode: ModeContext,
+	nycode: ExtensionAPI,
+): Promise<ToolResult> {
+	const invalid = validateForkParams(params);
+	if (invalid) {
+		return { content: [{ type: "text", text: invalid }], details: mode.makeDetails("single")([]) };
+	}
+	const prefix1h = prefixCache1hEnabled(
+		ctx.hasUI,
+		resolveNycodeSettings(nycode.getSettings?.(), process.env).harness.prefixCache1h,
+		process.env,
+	);
+	const snapshot = writeForkSnapshot(ctx, toolCallId, {
+		activeTools: nycode.getActiveTools(),
+		thinkingLevel: nycode.getThinkingLevel?.(),
+		prefixCache1h: prefix1h,
+	});
+	const syntheticAgent = forkAgent({});
+	try {
+		const result = await runSingleAgent({
+			defaultCwd: mode.defaultCwd,
+			agents: [syntheticAgent],
+			agentName: syntheticAgent.name,
+			task: formatForkDirective(params.task ?? ""),
+			cwd: params.cwd,
+			signal: mode.signal,
+			onUpdate: mode.onUpdate,
+			makeDetails: mode.makeDetails("single"),
+			onPhase: mode.onPhase,
+			skillRoots: mode.skillRoots,
+			availableModels: mode.availableModels,
+			projectApproved: mode.projectApproved,
+			onUsage: mode.onUsage,
+			isolation: params.isolation,
+			maxTurns: params.maxTurns,
+			forkSnapshot: { manifestPath: snapshot.manifestPath, manifest: snapshot.manifest },
+		});
+		const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
+		if (isError) {
+			const errorMsg = sanitizeSubagentText(
+				result.errorMessage || result.stderr || getFinalOutput(result.messages) || "(no output)",
+			).text;
+			return {
+				content: [
+					{ type: "text", text: capForContext(`Forked agent ${result.stopReason || "failed"}: ${errorMsg}`) },
+				],
+				details: mode.makeDetails("single")([result]),
+			};
+		}
+		const raw = getFinalOutput(result.messages);
+		const sanitized = raw ? sanitizeSubagentOutput(raw, { agent: "fork" }).text : "(no output)";
+		return {
+			content: [{ type: "text", text: capForContext(sanitized) }],
+			details: mode.makeDetails("single")([result]),
+		};
+	} finally {
+		removeForkSnapshot(snapshot);
+	}
 }

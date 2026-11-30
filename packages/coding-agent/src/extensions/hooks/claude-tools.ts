@@ -78,10 +78,25 @@ const TO_CLAUDE_INPUT: Record<string, InputMapper> = {
 			pattern: raw.pattern,
 			path: raw.path === undefined ? undefined : absolutePath(raw.path, cwd),
 			glob: raw.glob,
+			type: raw.type,
+			output_mode: raw.outputMode ?? raw.output_mode,
+			multiline: raw.multiline === true ? true : undefined,
+			offset: raw.offset,
+			"-A": raw.afterContext,
+			"-B": raw.beforeContext,
 			"-i": raw.ignoreCase === true ? true : undefined,
 		}),
 	find: (raw, cwd) =>
 		pick({ pattern: raw.pattern, path: raw.path === undefined ? undefined : absolutePath(raw.path, cwd) }),
+	notebook_edit: (raw, cwd) =>
+		pick({
+			notebook_path: absolutePath(raw.notebook_path ?? raw.path, cwd),
+			cell_id: raw.cell_id,
+			cell_number: raw.cell_number,
+			new_source: raw.new_source,
+			cell_type: raw.cell_type,
+			edit_mode: raw.edit_mode,
+		}),
 };
 
 /** nycode input -> Claude `tool_input` for the translated built-ins; undefined keeps the
@@ -140,11 +155,28 @@ const FROM_CLAUDE_INPUT: Record<string, RewriteMapper> = {
 					pattern: updated.pattern,
 					path: updated.path,
 					glob: updated.glob,
+					type: updated.type,
+					outputMode: updated.output_mode ?? updated.outputMode,
+					multiline: updated.multiline === true ? true : undefined,
+					offset: updated.offset,
+					afterContext: updated["-A"] ?? updated.afterContext,
+					beforeContext: updated["-B"] ?? updated.beforeContext,
 					ignoreCase: updated["-i"] === true ? true : undefined,
 				})
 			: undefined,
 	find: (updated) =>
 		typeof updated.pattern === "string" ? pick({ pattern: updated.pattern, path: updated.path }) : undefined,
+	notebook_edit: (updated) =>
+		typeof updated.notebook_path === "string" || typeof updated.path === "string"
+			? pick({
+					notebook_path: updated.notebook_path ?? updated.path,
+					cell_id: updated.cell_id,
+					cell_number: updated.cell_number,
+					new_source: updated.new_source,
+					cell_type: updated.cell_type,
+					edit_mode: updated.edit_mode,
+				})
+			: undefined,
 };
 
 /** Claude-shaped `updatedInput` back into nycode's input shape for a translated tool.

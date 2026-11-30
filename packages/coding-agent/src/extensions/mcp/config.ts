@@ -108,7 +108,7 @@ export interface LoadMcpConfigOptions {
 	bare?: boolean;
 }
 
-const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure"];
+const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure", "alwaysLoad"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);

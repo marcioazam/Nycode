@@ -12,6 +12,7 @@ import type { LookupFunction } from "node:net";
 import { TextDecoder } from "node:util";
 import type { Usage } from "@nycode/ai";
 import { Type } from "typebox";
+import { ByteLruCache, DEFAULT_BYTE_LRU_MAX_BYTES } from "../../core/byte-lru-cache.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { type CompletionRegistry, completeText } from "../_shared/model/model-complete.ts";
@@ -320,16 +321,15 @@ function fetchCacheTtlMs(): number {
 	return parsed !== undefined && parsed >= 0 ? parsed : FETCH_CACHE_TTL_DEFAULT_MS;
 }
 const FETCH_CACHE_MAX_ENTRIES = 50;
+const FETCH_CACHE_MAX_BYTES = DEFAULT_BYTE_LRU_MAX_BYTES;
 
-type FetchCache = Map<string, { expires: number; body: string }>;
+type FetchCacheEntry = { expires: number; body: string };
+type FetchCache = ByteLruCache<string, FetchCacheEntry>;
 
-/** Store a freshly fetched body. Drop expired entries first, then evict the oldest
- * live one if still full; deleting before set keeps Map insertion order a true
- * recency order, so a refreshed URL moves to the newest slot instead of keeping its
- * stale one. Only a delivered body reaches here, so a thrown fetch retries next call. */
+/** Store a freshly fetched body under the strict 16 MiB byte-LRU cap and entry cap. */
 function rememberFetch(cache: FetchCache, url: string, body: string, now: number): void {
 	cache.delete(url);
-	for (const [key, entry] of cache) {
+	for (const [key, entry] of [...cache.entries()]) {
 		if (entry.expires <= now) cache.delete(key);
 	}
 	if (cache.size >= FETCH_CACHE_MAX_ENTRIES) {
@@ -402,7 +402,10 @@ function pageBody(text: string, contentType: string): string {
 }
 
 export default function webExtension(nycode: ExtensionAPI) {
-	const fetchCache = new Map<string, { expires: number; body: string }>();
+	const fetchCache: FetchCache = new ByteLruCache<string, FetchCacheEntry>(
+		FETCH_CACHE_MAX_BYTES,
+		(entry) => Buffer.byteLength(entry.body, "utf8") + 64,
+	);
 	let searchRegistered = false;
 	let searchExposure: "direct" | "deferred" | undefined;
 	let searchesThisSession = 0;

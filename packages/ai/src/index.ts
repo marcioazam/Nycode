@@ -3,6 +3,42 @@
 // live under "@nycode/ai/providers/*", API implementations under
 // "@nycode/ai/api/*", the old global API under
 // "@nycode/ai/compat".
+
+export type {
+	AttributeValue,
+	HistogramOptions,
+	InstrumentOptions,
+	SpanAttributes,
+	StoredMetric,
+	TelemetryCounter,
+	TelemetryHistogram,
+	TelemetryMetricAttributeDefinition,
+	TelemetryMetricDefinition,
+	TelemetryMetrics,
+	TelemetrySchemaDefinition,
+	TelemetryUpDownCounter,
+	TypedTelemetryMetrics,
+} from "@nycode/telemetry";
+export {
+	createTypedMetrics,
+	defineTelemetrySchema,
+	NOOP_TELEMETRY_CONTEXT,
+	NOOP_TELEMETRY_METRICS,
+} from "@nycode/telemetry";
+export type {
+	OtlpLogRecord,
+	OtlpMetricInput,
+	OtlpScopeInfo,
+	OtlpSpanEventInput,
+	OtlpSpanInput,
+} from "@nycode/telemetry/render";
+export {
+	parseOtelHeaders,
+	parseOtelResourceAttributes,
+	toOtlpLogs,
+	toOtlpMetrics,
+	toOtlpTraces,
+} from "@nycode/telemetry/render";
 export type { AnthropicEffort, AnthropicOptions, AnthropicThinkingDisplay } from "./api/anthropic-messages.ts";
 export type { AzureOpenAIResponsesOptions } from "./api/azure-openai-responses.ts";
 export type { BedrockOptions, BedrockThinkingDisplay } from "./api/bedrock-converse-stream.ts";

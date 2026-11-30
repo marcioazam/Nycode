@@ -39,7 +39,9 @@ import { managedSettingsFile } from "../_shared/settings/managed-settings.ts";
 import { claudeSettingsChain, readSettingsChain } from "../_shared/settings/settings-chain.ts";
 import { errorMessage, isDirectory, isRecord } from "../_shared/util/values.ts";
 import { expandCommand, shellExecutionDisabled } from "../commands/expand.ts";
+import { sanitizeSubagentOutput } from "../subagent/fork/sanitize-output.ts";
 import {
+	collectPluginSkillEntries,
 	type ExpandSkill,
 	findPluginSkill,
 	pluginSkills,
@@ -47,6 +49,13 @@ import {
 	type SkillExpansion,
 } from "./plugin-skills.ts";
 import { registerPluginsCommand } from "./plugins-command.ts";
+import {
+	collectLocalSkillEntries,
+	createSkillTurnScope,
+	expandSkillDirVar,
+	registerUnifiedSkillTool,
+	type SkillTurnScope,
+} from "./skill-tool.ts";
 
 /** Existing `.claude/skills` directories, user first then project. The project
  * directory is included only for approved projects: nycode's loader surfaces every skill's
@@ -250,12 +259,24 @@ function findClaudeSkill(name: string, roots: string[]): FoundSkill | undefined 
 
 export default function skillsExtension(nycode: ExtensionAPI) {
 	registerPluginsCommand(nycode);
-	const syncPluginSkills = registerPluginSkills(nycode, (text, ctx, options) =>
-		expandSkillInvocation(nycode, text, ctx, options),
-	);
+	const turnScope = createSkillTurnScope(nycode);
+	const expand: ExpandSkill = (text, ctx, options) => expandSkillInvocation(nycode, text, ctx, options, turnScope);
+	const syncPluginSkills = registerPluginSkills(nycode, expand);
+	const syncSkillTool = registerUnifiedSkillTool(nycode, {
+		collectSkills: (ctx) => {
+			const trusted = isProjectApprovedSilently(ctx);
+			const roots = [...shadowingSkillPaths(ctx.cwd, trusted), ...skillDirs(ctx.cwd, os.homedir(), trusted)];
+			const uniqueRoots = [...new Set(roots.filter((dir) => isDirectory(dir)))];
+			return [...collectLocalSkillEntries(uniqueRoots), ...collectPluginSkillEntries()];
+		},
+		expand,
+		skillOverrideFor,
+	});
 	nycode.on("session_start", (_event, ctx) => {
+		turnScope.reset();
 		forkResults.attach(nycode, sessionHasTurns(ctx));
 		syncPluginSkills(ctx);
+		syncSkillTool(ctx);
 	});
 	nycode.on("agent_start", () => forkResults.markPrompted(nycode));
 	nycode.on("session_shutdown", () => forkResults.detach(nycode));
@@ -277,7 +298,7 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 	// `.pi/skills` (or an unknown name) pass through to nycode's plain expansion.
 	nycode.on("input", async (event, ctx) => {
 		if (event.source === "extension") return;
-		return expandSkillInvocation(nycode, event.text, ctx);
+		return expand(event.text, ctx);
 	});
 }
 
@@ -353,9 +374,17 @@ async function runForkedSkill(
 	filePath: string,
 	expanded: string,
 	agentName: string | undefined,
+	model?: string,
 ): Promise<{ action: "transform"; text: string }> {
+	const resolvedAgent = agentName || "general-purpose";
 	try {
-		const output = await runAgent({ prompt: expanded, fullTools: true, ...(agentName ? { agent: agentName } : {}) });
+		const raw = await runAgent({
+			prompt: expanded,
+			fullTools: true,
+			agent: resolvedAgent,
+			...(model && model.toLowerCase() !== "inherit" ? { model } : {}),
+		});
+		const output = sanitizeSubagentOutput(raw, { agent: resolvedAgent }).text;
 		return {
 			action: "transform",
 			text: `<skill name="${name}" location="${filePath}">\nThe skill ran in a forked subagent (no conversation history shared). Its result:\n\n${output}\n</skill>`,
@@ -406,6 +435,7 @@ async function expandSkillInvocation(
 	rawText: string,
 	ctx: ExtensionContext,
 	options: Parameters<ExpandSkill>[2] = {},
+	turnScope?: SkillTurnScope,
 ): Promise<SkillExpansion> {
 	const invocation = parseSkillInvocation(rawText);
 	if (!invocation) return;
@@ -414,10 +444,13 @@ async function expandSkillInvocation(
 	const pluginSkill = invocation.plugin ? findPluginSkill(pluginSkills(), invocation.name) : undefined;
 	if (invocation.plugin && !pluginSkill) return;
 	const name = pluginSkill?.name ?? invocation.name;
+	const searchRoots = options.modelInvocation
+		? [...new Set([...shadowingSkillPaths(ctx.cwd, trusted), ...skillDirs(ctx.cwd, os.homedir(), trusted)])]
+		: skillDirs(ctx.cwd, os.homedir(), trusted);
 	const found = pluginSkill
 		? { filePath: pluginSkill.filePath, baseDir: path.dirname(pluginSkill.filePath) }
-		: findClaudeSkill(name, skillDirs(ctx.cwd, os.homedir(), trusted));
-	if (!found || (!pluginSkill && shadowedByNycode(nycode, name, found.filePath))) return;
+		: findClaudeSkill(name, searchRoots);
+	if (!found || (!pluginSkill && !options.modelInvocation && shadowedByNycode(nycode, name, found.filePath))) return;
 	// Claude: "Plugin skills are not affected by skillOverrides."
 	const refused = pluginSkill ? undefined : refusedByOverride(name, ctx, trusted);
 	if (refused) return refused;
@@ -447,9 +480,18 @@ async function expandSkillInvocation(
 	}
 	let expanded: string;
 	try {
-		expanded = await expandCommand(nycode, parsed, args, { cwd: ctx.cwd }, found.filePath, pluginSkill?.plugin, {
-			allowShell: options.allowShell !== false && !shellExecutionDisabled(ctx.cwd, os.homedir(), trusted),
-		});
+		const rawExpanded = await expandCommand(
+			nycode,
+			parsed,
+			args,
+			{ cwd: ctx.cwd },
+			found.filePath,
+			pluginSkill?.plugin,
+			{
+				allowShell: options.allowShell !== false && !shellExecutionDisabled(ctx.cwd, os.homedir(), trusted),
+			},
+		);
+		expanded = expandSkillDirVar(rawExpanded, found.baseDir);
 	} catch (error) {
 		// A failed injected command aborts the invocation, as it does for a command: nycode logs a
 		// throwing input handler and continues with the raw text, which would send the body
@@ -460,9 +502,10 @@ async function expandSkillInvocation(
 	if (typeof frontmatter.context === "string" && frontmatter.context.trim().toLowerCase() === "fork") {
 		const agentName = typeof frontmatter.agent === "string" ? frontmatter.agent.trim() : undefined;
 		if (options.inlineFork || forkWaits(name, frontmatter, ctx))
-			return runForkedSkill(name, found.filePath, expanded, agentName);
+			return runForkedSkill(name, found.filePath, expanded, agentName, parsed.model);
 		return startForkedSkill(ctx, { name, filePath: found.filePath, expanded, agentName });
 	}
+	await turnScope?.apply(parsed, ctx, found.filePath, pluginSkill?.plugin);
 	return {
 		action: "transform",
 		text: `<skill name="${name}" location="${found.filePath}">\nReferences are relative to ${found.baseDir}.\n\n${expanded}\n</skill>`,

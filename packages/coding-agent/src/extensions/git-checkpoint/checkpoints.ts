@@ -4,7 +4,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { CONFIG_DIR_NAME } from "../../config.ts";
-import type { ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
+import { prepareCompactionUpTo } from "../../core/compaction/compaction.ts";
+import type { CompactOptions, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { claudeSettingsSources, readSettingsChain, readUserSetting } from "../_shared/settings/settings-chain.ts";
 import { contentText, errorMessage } from "../_shared/util/values.ts";
@@ -22,10 +23,12 @@ export const CHECKPOINT_REF_PREFIX = "refs/nycode/checkpoints";
 const PROMPT_SNIPPET_LENGTH = 60;
 
 /** The value the restore logic branches on; the label shown to the user is separate. */
-type RestoreMode = "code-and-conversation" | "conversation" | "code" | "summary";
+export type RewindChoice = "code-and-conversation" | "conversation" | "code" | "summary" | "summarize_to_here";
+type RestoreMode = RewindChoice;
 /** What each mode does (runRestoreMode): navigateTree moves the session leaf, so later messages
  * stay in the session tree on another branch; code restore checks the snapshot out over the
- * edited files only (files created later are left in place). */
+ * edited files only (files created later are left in place); summarize_to_here compacts only
+ * entries before the checkpoint while keeping recent messages and code untouched. */
 export const RESTORE_CHOICES: ReadonlyArray<{ label: string; mode: RestoreMode }> = [
 	{
 		label: "Código e conversa · restaura os arquivos editados e volta a conversa a este ponto",
@@ -37,12 +40,17 @@ export const RESTORE_CHOICES: ReadonlyArray<{ label: string; mode: RestoreMode }
 		label: "Resumir daqui em diante · os arquivos ficam como estão; o que veio depois vira um resumo",
 		mode: "summary",
 	},
+	{
+		label: "Resumir até aqui · comprime o contexto anterior; mantém mensagens recentes e código",
+		mode: "summarize_to_here",
+	},
 ];
 const RESTORED_TEXT: Record<RestoreMode, string> = {
 	"code-and-conversation": "código e conversa",
 	conversation: "só a conversa",
 	code: "só o código",
 	summary: "resumido",
+	summarize_to_here: "contexto anterior resumido",
 };
 export const YES_RESTORE_CODE = "Sim, restaurar os arquivos";
 export const NO_RESTORE_CODE = "Não, manter os arquivos como estão";
@@ -221,8 +229,79 @@ export function checkpointLabel(checkpoint: Checkpoint, index: number): string {
 }
 
 export function rewindResult(prompt: string, mode: RestoreMode, promptInEditor: boolean): string {
+	if (mode === "summarize_to_here") {
+		return `✓ Resumiu até “${prompt || "(prompt vazio)"}” · ${RESTORED_TEXT[mode]}`;
+	}
 	const tail = promptInEditor && mode !== "code" ? " · o prompt está no campo" : "";
 	return `✓ Voltou para “${prompt || "(prompt vazio)"}” · ${RESTORED_TEXT[mode]}${tail}`;
+}
+
+export type CompactUpToHandler = (firstKeptEntryId: string, customInstructions?: string) => Promise<unknown>;
+
+type CompactUpToOptions = CompactOptions & { firstKeptEntryId?: string };
+
+type ExtensionCommandContextWithCompactUpTo = ExtensionCommandContext & {
+	compactUpTo?: CompactUpToHandler;
+};
+
+let compactUpToHandler: CompactUpToHandler | undefined;
+
+/** Register (or clear with undefined) a session-level handler for partial `/rewind` "Summarize up to here". */
+export function setCompactUpToHandler(fn: CompactUpToHandler | undefined): void {
+	compactUpToHandler = fn;
+}
+
+/** Return the active partial compaction handler, if registered. */
+export function getCompactUpToHandler(): CompactUpToHandler | undefined {
+	return compactUpToHandler;
+}
+
+/**
+ * Summarize entries strictly before `checkpoint.entryId`, preserving recent messages and code.
+ * Uses `ctx.compactUpTo`, the registered `compactUpToHandler` seam, or `ctx.compact` fallback.
+ */
+export async function summarizeUpToCheckpoint(
+	ctx: ExtensionCommandContext,
+	checkpoint: Checkpoint,
+): Promise<{ ok: boolean; cancelled: boolean }> {
+	let customInstructions: string | undefined;
+	if (typeof ctx.ui.input === "function") {
+		const raw = await ctx.ui.input("Instruções opcionais para o resumo (Enter para pular):", "");
+		if (raw === undefined) return { ok: false, cancelled: true };
+		customInstructions = raw.trim() || undefined;
+	}
+
+	const branch = ctx.sessionManager.getBranch();
+	if (branch.length > 0 && !prepareCompactionUpTo(branch, checkpoint.entryId)) {
+		ctx.ui.notify("Nada antes deste ponto para resumir", "info");
+		return { ok: false, cancelled: false };
+	}
+
+	const ctxWithCompactUpTo = ctx as ExtensionCommandContextWithCompactUpTo;
+	const directHandler = ctxWithCompactUpTo.compactUpTo ?? compactUpToHandler;
+	try {
+		if (directHandler) {
+			await directHandler(checkpoint.entryId, customInstructions);
+			return { ok: true, cancelled: false };
+		}
+		if (typeof ctx.compact === "function") {
+			await new Promise<void>((resolve, reject) => {
+				const options: CompactUpToOptions = {
+					customInstructions,
+					firstKeptEntryId: checkpoint.entryId,
+					onComplete: () => resolve(),
+					onError: (error) => reject(error),
+				};
+				ctx.compact(options);
+			});
+			return { ok: true, cancelled: false };
+		}
+		ctx.ui.notify("Não foi possível resumir até este ponto: compactação indisponível", "error");
+		return { ok: false, cancelled: false };
+	} catch (error) {
+		ctx.ui.notify(`Não foi possível resumir até este ponto: ${errorMessage(error)}`, "error");
+		return { ok: false, cancelled: false };
+	}
 }
 
 export async function restoreConversation(

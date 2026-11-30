@@ -185,6 +185,11 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	nycode.on("before_provider_request", (event, ctx) => {
 		const api = ctx.model?.api;
 		if (api !== undefined && api !== "anthropic-messages") return undefined;
+		// Fork snapshot children inherit the parent's cached prefix byte-for-byte: skip floor/trimDocs
+		// mutations that would diverge from the parent's system blocks; keep only splitCwd.
+		if (process.env.NYCODE_FORK_SNAPSHOT === "1") {
+			return splitCwd(event.payload);
+		}
 		let changed: unknown;
 		if (isTopLevelHeadless(ctx.hasUI, process.env.NYCODE_SUBAGENT_DEPTH)) {
 			if (floor) {
@@ -200,7 +205,7 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 		return text ? { content: [{ type: "text" as const, text }] } : undefined;
 	});
 	nycode.on("before_agent_start", (event, ctx) => {
-		if (ctx.hasUI) return undefined;
+		if (ctx.hasUI || process.env.NYCODE_FORK_SNAPSHOT === "1") return undefined;
 		if (floor && isTopLevelHeadless(false, process.env.NYCODE_SUBAGENT_DEPTH) && event.systemPromptOptions?.skills) {
 			event.systemPromptOptions.skills = [];
 		}
@@ -211,6 +216,8 @@ export default function headlessLeanExtension(nycode: ExtensionAPI) {
 	nycode.on("session_start", (_event, ctx) => {
 		if (ctx.hasUI) return;
 		process.env.CLAUDE_CODE_DISABLE_TERMINAL_TITLE ??= "1";
+		// Fork snapshot children must keep the parent's exact active tool loadout to preserve prompt cache.
+		if (process.env.NYCODE_FORK_SNAPSHOT === "1") return;
 		const active = nycode.getActiveTools();
 		const kept = headlessTools(active, process.argv);
 		// subagente (depth >= 1) também roda sem UI e precisa de memory/lsp_*: fica fora do corte

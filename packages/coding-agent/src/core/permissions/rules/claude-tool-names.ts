@@ -43,6 +43,7 @@ const TOOL_NAMES: ToolNamePair[] = [
 	// KillShell was renamed TaskStop; both resolve, the payload reports TaskStop.
 	{ claude: "TaskStop", nycode: "task_stop", aliases: ["KillShell"] },
 	{ claude: "Monitor", nycode: "monitor" },
+	{ claude: "NotebookEdit", nycode: "notebook_edit" },
 	// nycode tools the tools reference has no entry for.
 	{ claude: null, nycode: "ls", aliases: ["LS"] },
 ];
@@ -69,11 +70,14 @@ export const CLAUDE_TOOL_MAP: Record<string, string> = Object.fromEntries(
 	]),
 );
 
-const CLAUDE_NAME_BY_TOOL: Record<string, string> = Object.fromEntries(
-	TOOL_NAMES.filter((pair): pair is ToolNamePair & { claude: string } => pair.claude !== null).map(
-		({ claude, nycode }) => [nycode, claude],
+const CLAUDE_NAME_BY_TOOL: Record<string, string> = {
+	...Object.fromEntries(
+		TOOL_NAMES.filter((pair): pair is ToolNamePair & { claude: string } => pair.claude !== null).map(
+			({ claude, nycode }) => [nycode, claude],
+		),
 	),
-);
+	skill: "Skill",
+};
 
 /** nycode built-in -> canonical Claude tool name for hook payloads and matchers, or
  * undefined for a nycode tool the reference has no counterpart for. MCP tools ride the

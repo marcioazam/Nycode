@@ -152,6 +152,136 @@
             }
           },
           "description": "Per-model overrides keyed by exact \"provider/modelId\" strings."
+        },
+        "microcompact": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "off"
+                },
+                {
+                  "type": "string",
+                  "const": "auto"
+                },
+                {
+                  "type": "string",
+                  "const": "server"
+                },
+                {
+                  "type": "string",
+                  "const": "client"
+                }
+              ],
+              "description": "Microcompaction mode: off, auto, server (Anthropic context_management), or client (local ContextEditEntry)."
+            },
+            "triggerTokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "keepRecentToolUses": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "minSavedTokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cooldownTurns": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "excludeTools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "includeMcpTools": {
+              "type": "boolean"
+            },
+            "warmCachePressureRatio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "contextManagement": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "triggerTokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "keepToolUses": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "clearAtLeastTokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "excludeTools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "clearToolInputs": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "clearThinkingKeepTurns": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "const": "all"
+                }
+              ]
+            },
+            "serverCompaction": {
+              "type": "boolean"
+            }
+          }
+        },
+        "idleMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Minutes of inactivity before idle compaction triggers (0 disables)."
+        },
+        "idleThresholdRatio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Fraction of effective context window required before idle compaction triggers."
         }
       }
     },
@@ -1272,6 +1402,28 @@
           "type": "boolean",
           "description": "Block a final answer while the task has unfinished steps. NYCODE_COMPLETION_GATE takes precedence.",
           "default": true
+        },
+        "instructionFiles": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "claude-md-or-agents-md"
+            },
+            {
+              "type": "string",
+              "const": "claude-md-and-agents-md"
+            },
+            {
+              "type": "string",
+              "const": "claude-md"
+            },
+            {
+              "type": "string",
+              "const": "managed-only"
+            }
+          ],
+          "description": "Which instruction files (CLAUDE.md / AGENTS.md) to load (\"claude-md-or-agents-md\", \"claude-md-and-agents-md\", \"claude-md\", or \"managed-only\"). NYCODE_INSTRUCTION_FILES takes precedence.",
+          "default": "claude-md-or-agents-md"
         }
       }
     },
@@ -1335,6 +1487,24 @@
           "type": "boolean",
           "description": "Todo sync: end-of-turn check, items for background work, 30-call reminder. NYCODE_TODO_SYNC_V2 takes precedence.",
           "default": false
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "string",
+              "const": "always"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            }
+          ],
+          "description": "Todo tool exposure mode (\"auto\", \"always\", or \"off\"). NYCODE_TODO_MODE takes precedence.",
+          "default": "auto"
         }
       }
     },
@@ -1905,6 +2075,10 @@
           "minimum": 1
         }
       }
+    },
+    "otelHeadersHelper": {
+      "type": "string",
+      "description": "Shell command returning a JSON object of dynamic HTTP headers for OTLP telemetry export. Global/managed setting only."
     },
     "env": {
       "type": "object",

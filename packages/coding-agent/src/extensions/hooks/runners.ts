@@ -64,6 +64,8 @@ export interface HookSpawnOptions {
 	sessionId?: string;
 	/** Override flood kill threshold in bytes (defaults to MAX_HOOK_FLOOD_BYTES). */
 	maxFloodBytes?: number;
+	/** Temp env file path exposed via CLAUDE_ENV_FILE and NYCODE_ENV_FILE. */
+	envFile?: string;
 }
 
 export type HookCommandRunner = (
@@ -145,6 +147,7 @@ function hookEnv(
 	projectDir: string | undefined,
 	sessionId: string | undefined,
 	plugin: HookSpawnOptions["plugin"],
+	envFile?: string,
 ): NodeJS.ProcessEnv {
 	// CLAUDE_CODE_CHILD_SESSION marks per-call children (hook and status line
 	// commands), never long-lived stdio MCP servers, as Claude documents; COLUMNS
@@ -157,6 +160,10 @@ function hookEnv(
 	// since every hook child qualifies.
 	env.CLAUDE_PID = String(process.pid);
 	if (sessionId) env.CLAUDE_CODE_SESSION_ID = sessionId;
+	if (envFile) {
+		env.CLAUDE_ENV_FILE = envFile;
+		env.NYCODE_ENV_FILE = envFile;
+	}
 	// Claude: "All three are exported as environment variables to hook processes and to
 	// MCP and LSP server subprocesses", so a plugin script can read them rather than
 	// depend on inline substitution. The data directory is "created on first reference",
@@ -212,7 +219,7 @@ export const runHookCommand: HookCommandRunner = (
 	command,
 	payload,
 	timeoutMs,
-	{ projectDir, args, onChild, shell, plugin, sessionId, maxFloodBytes } = {},
+	{ projectDir, args, onChild, shell, plugin, sessionId, maxFloodBytes, envFile } = {},
 ) =>
 	new Promise((resolve0) => {
 		const t0 = Date.now();
@@ -226,7 +233,7 @@ export const runHookCommand: HookCommandRunner = (
 		// timeout can kill the descendants too. CLAUDE_PROJECT_DIR is Claude's documented way for a hook to
 		// reference project files regardless of the shell's cwd. CLAUDECODE=1 marks every
 		// subprocess Claude spawns, so it is set on the child unconditionally.
-		const env = hookEnv(projectDir, sessionId, plugin);
+		const env = hookEnv(projectDir, sessionId, plugin, envFile);
 		// An exec-form hook (an `args` array) spawns the executable directly with those args
 		// and no shell, so shell metacharacters in the args arrive literally; $ARGUMENTS in
 		// each arg is replaced with the event JSON by a replacer function (so $$/$& in the
@@ -528,6 +535,82 @@ function abortAwareFailure(signal: AbortSignal, error: unknown): HookRunResult {
 
 export type HookUsageSink = (provider: string, model: string, usage: Usage) => void;
 
+/** Maximum concurrent LLM-backed (`prompt` and `agent`) hooks in flight. */
+export const MAX_LLM_HOOK_CONCURRENCY = 12;
+
+export interface Semaphore {
+	acquire(signal?: AbortSignal): Promise<() => void>;
+	readonly active: number;
+	readonly pending: number;
+}
+
+/** Abort-aware counting semaphore bounding concurrent async operations. */
+export function createSemaphore(limit: number): Semaphore {
+	const cap = Math.max(1, Math.floor(limit));
+	let inFlight = 0;
+	const queue: Array<{
+		resolve: (release: () => void) => void;
+		reject: (err: Error) => void;
+		signal?: AbortSignal;
+		onAbort?: () => void;
+	}> = [];
+	const release = (): void => {
+		inFlight = Math.max(0, inFlight - 1);
+		while (queue.length > 0 && inFlight < cap) {
+			const next = queue.shift()!;
+			if (next.signal && next.onAbort) next.signal.removeEventListener("abort", next.onAbort);
+			if (next.signal?.aborted) continue;
+			inFlight++;
+			let released = false;
+			next.resolve(() => {
+				if (released) return;
+				released = true;
+				release();
+			});
+		}
+	};
+	return {
+		acquire(signal?: AbortSignal): Promise<() => void> {
+			if (signal?.aborted) {
+				const err = new Error("Aborted while waiting for LLM hook semaphore");
+				err.name = "AbortError";
+				return Promise.reject(err);
+			}
+			if (inFlight < cap) {
+				inFlight++;
+				let released = false;
+				return Promise.resolve(() => {
+					if (released) return;
+					released = true;
+					release();
+				});
+			}
+			return new Promise<() => void>((resolve, reject) => {
+				const entry: (typeof queue)[number] = { resolve, reject, signal };
+				if (signal) {
+					entry.onAbort = () => {
+						const idx = queue.indexOf(entry);
+						if (idx >= 0) queue.splice(idx, 1);
+						const err = new Error("Aborted while waiting for LLM hook semaphore");
+						err.name = "AbortError";
+						reject(err);
+					};
+					signal.addEventListener("abort", entry.onAbort, { once: true });
+				}
+				queue.push(entry);
+			});
+		},
+		get active() {
+			return inFlight;
+		},
+		get pending() {
+			return queue.length;
+		},
+	};
+}
+
+export const llmHookSemaphore = createSemaphore(MAX_LLM_HOOK_CONCURRENCY);
+
 export async function runPromptHook(
 	hook: HookCommand,
 	payload: unknown,
@@ -545,7 +628,9 @@ export async function runPromptHook(
 	const withInput = template.includes("$ARGUMENTS") ? template : `${template}\n\n$ARGUMENTS`;
 	const prompt = substituteArguments(withInput, payload);
 	const signal = AbortSignal.timeout(timeoutMs);
+	let release: (() => void) | undefined;
 	try {
+		release = await llmHookSemaphore.acquire(signal);
 		const { text: answer, usage } = await completeText(model, prompt, {
 			system: PROMPT_HOOK_SYSTEM,
 			// Claude Code sets no output cap here: the model's own limit applies, so a long reason is never
@@ -558,6 +643,8 @@ export async function runPromptHook(
 		return { code: 0, stdout: answer, stderr: "", timedOut: false };
 	} catch (error) {
 		return abortAwareFailure(signal, error);
+	} finally {
+		release?.();
 	}
 }
 
@@ -650,7 +737,9 @@ export async function runAgentHook(
 ): Promise<HookRunResult> {
 	const prompt = substituteArguments(hook.prompt, payload);
 	const signal = AbortSignal.timeout(timeoutMs);
+	let release: (() => void) | undefined;
 	try {
+		release = await llmHookSemaphore.acquire(signal);
 		const answer = await runAgent({
 			prompt,
 			model: hook.model ?? sessionModelId,
@@ -660,6 +749,8 @@ export async function runAgentHook(
 		return { code: 0, stdout: answer, stderr: "", timedOut: false };
 	} catch (error) {
 		return abortAwareFailure(signal, error);
+	} finally {
+		release?.();
 	}
 }
 

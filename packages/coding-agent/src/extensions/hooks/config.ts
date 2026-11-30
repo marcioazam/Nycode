@@ -15,6 +15,43 @@ import { claudeSettingsChain, claudeSettingsSources, readSettingsChain } from ".
 import { errorMessage, escapeRegExp, isRecord } from "../_shared/util/values.ts";
 import { internalHook, internalHookNames } from "./internal/registry.ts";
 
+/** All supported Claude Code / nycode hook lifecycle events. */
+export const HOOK_EVENTS = [
+	"PreToolUse",
+	"PostToolUse",
+	"PostToolUseFailure",
+	"SessionStart",
+	"SessionEnd",
+	"Setup",
+	"UserPromptSubmit",
+	"Stop",
+	"StopFailure",
+	"SubagentStart",
+	"SubagentStop",
+	"PreCompact",
+	"PostCompact",
+	"PostModelSwitch",
+	"PreModelSwitch",
+	"Notification",
+	"InstructionsLoaded",
+	"PermissionRequest",
+	"PermissionDenied",
+	"CwdChanged",
+	"FileChanged",
+	"ConfigChange",
+	"TaskCreated",
+	"TaskCompleted",
+	"Elicitation",
+	"ElicitationResult",
+	"WorktreeCreate",
+	"WorktreeRemove",
+	"PreSkillShellCommand",
+	"PostToolBatch",
+	"UserPromptExpansion",
+] as const;
+
+export type HookEventName = (typeof HOOK_EVENTS)[number];
+
 export interface HookCommand {
 	type?: string;
 	command: string;
@@ -75,6 +112,8 @@ export interface HookCommand {
 	spent?: boolean;
 	/** Names one declared hook of an origin across re-parses (see stampOrigin). */
 	declarationKey?: string;
+	/** Claude's `statusMessage`: text displayed in the UI working spinner while this hook executes. */
+	statusMessage?: string;
 }
 export interface HookMatcher {
 	matcher?: string;

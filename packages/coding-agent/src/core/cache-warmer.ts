@@ -96,6 +96,8 @@ export class CacheWarmer {
 	private readonly decide: (event: CacheWarmingDecisionEvent) => Promise<CacheWarmingAction>;
 	/** Called with the persisted usage entry after each successful refresh. */
 	onWarmed?: (entry: UsageEntry) => void;
+	/** Called when an idle warming run stops (e.g., idle safety limit reached), so idleCompaction can coordinate. */
+	onIdleStopped?: (reason: string) => void;
 
 	constructor(
 		models: Pick<ModelRuntime, "streamSimple">,
@@ -195,6 +197,21 @@ export class CacheWarmer {
 		this.stop("inactive");
 	}
 
+	/**
+	 * Whether idle compaction may proceed without racing an active cache-warming run.
+	 * Returns false while streaming or while an idle warming run is still scheduled/refreshing
+	 * within the idle safety window.
+	 */
+	isIdleCompactionEligible(now = Date.now()): boolean {
+		if (this.getMode() === "off") return true;
+		const run = this.run;
+		if (!run || !run.isCurrent()) return true;
+		if (run.phase === "streaming") return false;
+		const deadline = run.startedAt + CACHE_WARMING_MAX_IDLE_AGE_MS;
+		if (now >= deadline) return true;
+		return this.status.state === "inactive";
+	}
+
 	private clearRun(): void {
 		const run = this.run;
 		if (!run) return;
@@ -204,8 +221,12 @@ export class CacheWarmer {
 	}
 
 	private stop(reason: string, stopped?: Pick<CacheWarmingStatus, "decision" | "extensionOverride">): void {
+		const wasIdle = this.run?.phase === "idle";
 		this.clearRun();
 		this.inactive = { state: "inactive", reason, ...stopped };
+		if (wasIdle && reason !== "inactive") {
+			this.onIdleStopped?.(reason);
+		}
 	}
 
 	private schedule(run: ActiveRun): void {

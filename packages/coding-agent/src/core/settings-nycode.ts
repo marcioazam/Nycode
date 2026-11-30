@@ -9,6 +9,12 @@ import type { Settings } from "./settings-schema.ts";
 export type Env = Readonly<Record<string, string | undefined>>;
 
 export type HeadlessPonytailSetting = "off" | "compact" | "lite" | "full";
+export type InstructionFilesSetting =
+	| "claude-md-or-agents-md"
+	| "claude-md-and-agents-md"
+	| "claude-md"
+	| "managed-only";
+export type TodoModeSetting = "auto" | "always" | "off";
 export type ReadBeforeEditSetting = "strict" | "mtime-only" | "off";
 export type RefusalFallbackSetting = "off" | "turn" | "session";
 export type WebSearchProviderSetting = "tavily" | "brave" | "exa" | "searxng" | "duckduckgo";
@@ -30,6 +36,7 @@ export interface NycodeSettings {
 		prefixCache1h: boolean | "auto";
 		autoResume: boolean;
 		completionGate: boolean;
+		instructionFiles: InstructionFilesSetting;
 	};
 	subagent: { respawn: boolean };
 	tools: {
@@ -51,7 +58,7 @@ export interface NycodeSettings {
 			endpoint?: string;
 		};
 	};
-	todo: { staleReminder: boolean; sync: boolean };
+	todo: { staleReminder: boolean; sync: boolean; mode: TodoModeSetting };
 	plan: { gate: boolean; readOnlyTools: string[] };
 	bash: { mainGuard: { enabled: boolean; timeoutSec: number; capSec: number } };
 	footer: { stats: boolean };
@@ -93,6 +100,31 @@ const HEADLESS_PONYTAIL: Field<HeadlessPonytailSetting> = {
 		return v === "off" || v === "compact" || v === "lite" || v === "full" ? v : undefined;
 	},
 	fromSettings: (raw) => (raw === "off" || raw === "compact" || raw === "lite" || raw === "full" ? raw : undefined),
+};
+const INSTRUCTION_FILES: Field<InstructionFilesSetting> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		return v === "claude-md-or-agents-md" ||
+			v === "claude-md-and-agents-md" ||
+			v === "claude-md" ||
+			v === "managed-only"
+			? v
+			: undefined;
+	},
+	fromSettings: (raw) =>
+		raw === "claude-md-or-agents-md" ||
+		raw === "claude-md-and-agents-md" ||
+		raw === "claude-md" ||
+		raw === "managed-only"
+			? raw
+			: undefined,
+};
+const TODO_MODE: Field<TodoModeSetting> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		return v === "auto" || v === "always" || v === "off" ? v : undefined;
+	},
+	fromSettings: (raw) => (raw === "auto" || raw === "always" || raw === "off" ? raw : undefined),
 };
 const READ_BEFORE_EDIT: Field<ReadBeforeEditSetting> = {
 	fromEnv: (raw) => {
@@ -214,6 +246,12 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 			prefixCache1h: pick(AUTO, env.NYCODE_PREFIX_CACHE_1H, h?.prefixCache1h, d.harness.prefixCache1h),
 			autoResume: pick(BOOLEAN, env.NYCODE_AUTO_RESUME, h?.autoResume, d.harness.autoResume),
 			completionGate: pick(BOOLEAN, env.NYCODE_COMPLETION_GATE, h?.completionGate, d.harness.completionGate),
+			instructionFiles: pick(
+				INSTRUCTION_FILES,
+				env.NYCODE_INSTRUCTION_FILES,
+				h?.instructionFiles,
+				d.harness.instructionFiles,
+			),
 		},
 		subagent: { respawn: pick(BOOLEAN, env.NYCODE_SUBAGENT_RESPAWN, settings.subagent?.respawn, d.subagent.respawn) },
 		tools: {
@@ -257,6 +295,7 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 		todo: {
 			staleReminder: pick(BOOLEAN, env.NYCODE_TODO_SYNC, settings.todo?.staleReminder, d.todo.staleReminder),
 			sync: pick(BOOLEAN, env.NYCODE_TODO_SYNC_V2, settings.todo?.sync, d.todo.sync),
+			mode: pick(TODO_MODE, env.NYCODE_TODO_MODE, settings.todo?.mode, d.todo.mode),
 		},
 		plan: {
 			gate: pick(BOOLEAN, env.NYCODE_PLAN_GATE, settings.plan?.gate, d.plan.gate),

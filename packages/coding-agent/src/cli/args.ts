@@ -69,6 +69,22 @@ export interface Args {
 	permissionPrompts?: boolean;
 	/** Explicit permission mode (--permission-mode <default|acceptEdits|plan|dontAsk|bypassPermissions|auto>). */
 	permissionMode?: "default" | "acceptEdits" | "plan" | "dontAsk" | "bypassPermissions" | "auto";
+	/** Path to a UTF-8 file containing prompt text (--prompt-file <path>). */
+	promptFile?: string;
+	/** Path to a fork snapshot manifest JSON (--fork-from-snapshot <path>). */
+	forkFromSnapshot?: string;
+	/** Restrict instruction files to managed settings/CLAUDE.md only (--managed-only). */
+	managedOnly?: boolean;
+	/** Inline JSON Schema or @path for validated headless structured output (--json-schema <schema>). */
+	jsonSchemaRaw?: string;
+	/** Explicit headless output format (--output-format <text|json|stream-json>). */
+	outputFormat?: "text" | "json" | "stream-json";
+	/** Forward subagent text/thinking deltas in stream-json output (--forward-subagent-text). */
+	forwardSubagentText?: boolean;
+	/** Emit hook lifecycle events in stream-json output (--include-hook-events). */
+	includeHookEvents?: boolean;
+	/** Send prompts verbatim without @file, /command, /skill, or template expansion (--verbatim-prompts). */
+	verbatimPrompts?: boolean;
 	messages: string[];
 	fileArgs: string[];
 	/** Unknown flags (potentially extension flags) - map of flag name to value */
@@ -95,12 +111,23 @@ export function parseArgs(args: string[]): Args {
 		diagnostics: [],
 	};
 
+	// Pre-scan for --verbatim-prompts (stopping at --) so @file tokens appearing before the flag
+	// are also preserved in result.messages instead of being parsed into result.fileArgs.
+	let verbatimPrompts = false;
+	for (const candidate of args) {
+		if (candidate === "--") break;
+		if (candidate === "--verbatim-prompts") {
+			verbatimPrompts = true;
+			break;
+		}
+	}
+
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
 
 		if (arg === "--") {
 			for (const positionalArg of args.slice(i + 1)) {
-				if (positionalArg.startsWith("@")) {
+				if (!verbatimPrompts && positionalArg.startsWith("@")) {
 					result.fileArgs.push(positionalArg.slice(1));
 				} else {
 					result.messages.push(positionalArg);
@@ -204,7 +231,11 @@ export function parseArgs(args: string[]): Args {
 		} else if (arg === "--print" || arg === "-p") {
 			result.print = true;
 			const next = args[i + 1];
-			if (next !== undefined && !next.startsWith("@") && (!next.startsWith("-") || next.startsWith("---"))) {
+			if (
+				next !== undefined &&
+				(verbatimPrompts || !next.startsWith("@")) &&
+				(!next.startsWith("-") || next.startsWith("---"))
+			) {
 				result.messages.push(next);
 				i++;
 			}
@@ -358,8 +389,56 @@ export function parseArgs(args: string[]): Args {
 			}
 		} else if (arg === "--offline") {
 			result.offline = true;
+		} else if (arg === "--prompt-file") {
+			const filePath = args[i + 1];
+			if (filePath === undefined || filePath.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--prompt-file requires a file path" });
+				continue;
+			}
+			result.promptFile = args[++i];
+		} else if (arg === "--fork-from-snapshot") {
+			const snapshotPath = args[i + 1];
+			if (snapshotPath === undefined || snapshotPath.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--fork-from-snapshot requires a manifest path" });
+				continue;
+			}
+			result.forkFromSnapshot = args[++i];
+		} else if (arg === "--managed-only") {
+			result.managedOnly = true;
+		} else if (arg === "--json-schema") {
+			const raw = args[i + 1];
+			if (raw === undefined || raw.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--json-schema requires a JSON schema or @file path" });
+				continue;
+			}
+			result.jsonSchemaRaw = args[++i];
+		} else if (arg === "--output-format") {
+			const fmt = args[i + 1];
+			if (fmt === undefined || fmt.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--output-format requires text, json, or stream-json" });
+				continue;
+			}
+			i++;
+			if (fmt !== "text" && fmt !== "json" && fmt !== "stream-json") {
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --output-format "${fmt}". Valid values: text, json, stream-json`,
+				});
+				continue;
+			}
+			result.outputFormat = fmt;
+		} else if (arg === "--forward-subagent-text") {
+			result.forwardSubagentText = true;
+		} else if (arg === "--include-hook-events") {
+			result.includeHookEvents = true;
+		} else if (arg === "--verbatim-prompts") {
+			result.verbatimPrompts = true;
 		} else if (arg.startsWith("@")) {
-			result.fileArgs.push(arg.slice(1)); // Remove @ prefix
+			if (verbatimPrompts) {
+				result.messages.push(arg);
+			} else {
+				result.fileArgs.push(arg.slice(1)); // Remove @ prefix
+			}
 		} else if (arg.startsWith("--")) {
 			const eqIndex = arg.indexOf("=");
 			if (eqIndex !== -1) {
@@ -378,6 +457,14 @@ export function parseArgs(args: string[]): Args {
 			result.diagnostics.push({ type: "error", message: `Unknown option: ${arg}` });
 		} else if (!arg.startsWith("-")) {
 			result.messages.push(arg);
+		}
+	}
+
+	if (result.outputFormat !== undefined && result.mode === undefined) {
+		if (result.outputFormat === "stream-json" || result.outputFormat === "json") {
+			result.mode = "json";
+		} else if (result.print) {
+			result.mode = "text";
 		}
 	}
 
@@ -434,6 +521,14 @@ ${chalk.bold("Options:")}
   --exclude-dynamic-system-prompt-sections
                                  Move dynamic prompt sections out of the system prompt onto the first user turn
   --mode <mode>                  Output mode: text (default), json, or rpc
+  --output-format <format>       Headless output format: text, json (single JSON result), or stream-json (JSONL stream)
+  --json-schema <schema|@file>   Require structured headless output matching the JSON Schema (exit 2 on retry exhaustion)
+  --forward-subagent-text        Emit subagent_message_delta events in stream-json output
+  --include-hook-events          Emit hook_started and hook_response events in stream-json output
+  --verbatim-prompts             Send prompts verbatim without @file, /command, /skill, or template expansion
+  --prompt-file <path>           Read initial prompt text from a UTF-8 file
+  --fork-from-snapshot <path>    Start from a cache-preserving fork snapshot manifest
+  --managed-only                 Load only managed instruction files (ignore project/user CLAUDE.md and AGENTS.md)
   --print, -p                    Non-interactive mode: process prompt and exit
   --continue, -c                 Continue the most recent session for the current directory
   --resume, -r                   Pick a session to resume

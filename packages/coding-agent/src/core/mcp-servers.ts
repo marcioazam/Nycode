@@ -72,6 +72,8 @@ const MCP_EXPOSURE_ALIASES: Readonly<Record<string, McpExposure>> = { "codemode-
 interface McpServerConfigBase {
 	/** Default: `codemode`. */
 	exposure?: McpExposure;
+	/** When true, promotes tools to `direct` upfront exposure unless overridden by `toolExposure`. */
+	alwaysLoad?: boolean;
 	/**
 	 * What the server offers, in a sentence. The `mcp_servers` system prompt section lists the server
 	 * with it, tool search ranks the server's tools by it, and codemode's `describeNamespace()` returns it.
@@ -153,22 +155,30 @@ function resolveExposureAliases(value: Record<string, unknown>): Record<string, 
 	return resolved;
 }
 
-/** Exposure of one tool of a server: its `toolExposure` entry, else the server's `exposure`. */
-export function getMcpToolExposure(config: McpServerConfig, toolName: string): McpExposure {
+/** Exposure of one tool of a server: `toolExposure`, else `_meta["anthropic/alwaysLoad"]` / `alwaysLoad`, else `exposure`. */
+export function getMcpToolExposure(
+	config: McpServerConfig,
+	toolName: string,
+	toolMeta?: Record<string, unknown>,
+): McpExposure {
 	const overrides = config.toolExposure ?? {};
 	const exact = overrides[toolName];
 	if (exact !== undefined) return exact;
 	for (const [pattern, exposure] of Object.entries(overrides)) {
 		if (pattern.includes("*") && toolPatternRegExp(pattern).test(toolName)) return exposure;
 	}
+	if (toolMeta?.["anthropic/alwaysLoad"] === true) return "direct";
+	if (config.alwaysLoad === true) return "direct";
+	if (config.alwaysLoad === false && config.exposure === undefined) return "deferred";
 	return config.exposure ?? "codemode";
 }
 
-/** Checks `exposure` and `toolExposure`, after aliases were resolved. Returns an error message. */
+/** Checks `exposure`, `alwaysLoad`, and `toolExposure`, after aliases were resolved. Returns an error message. */
 function checkExposures(entry: Record<string, unknown>): string | undefined {
-	const { exposure, toolExposure } = entry;
+	const { exposure, toolExposure, alwaysLoad } = entry;
 	const exposures = MCP_EXPOSURES.map((value) => `"${value}"`).join(", ");
 	if (exposure !== undefined && !isExposure(exposure)) return `exposure must be one of ${exposures}`;
+	if (alwaysLoad !== undefined && typeof alwaysLoad !== "boolean") return "alwaysLoad must be a boolean";
 	if (toolExposure !== undefined) {
 		if (!isRecord(toolExposure)) return "toolExposure must map tool names to exposures";
 		for (const [tool, value] of Object.entries(toolExposure)) {

@@ -65,7 +65,7 @@ const treeDir = (env: Env, root: string): string => path.join(root, `nycode-suba
 /** Claim `count` spawns from the tree budget; an error string when it is spent. One file
  * per spawn (exclusive create) so concurrent processes in the tree never lose a count. */
 // ponytail: check-then-claim across processes can overshoot by the siblings claiming at the same
-// instant, and cost counts finished foreground runs only (background runs report no usage).
+// instant; cost counts both foreground and background finished runs.
 export function claimSpawns(count: number, env: Env = process.env, root = os.tmpdir()): string | undefined {
 	const sessionBudget = env.NYCODE_MAX_BUDGET_USD !== undefined ? Number(env.NYCODE_MAX_BUDGET_USD) : undefined;
 	if (sessionBudget !== undefined && Number.isFinite(sessionBudget) && sessionBudget <= 0) {

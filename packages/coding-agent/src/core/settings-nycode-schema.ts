@@ -120,6 +120,21 @@ const HarnessSettingsSchema = Type.Object({
 		"Block a final answer while the task has unfinished steps. NYCODE_COMPLETION_GATE takes precedence.",
 		true,
 	),
+	instructionFiles: Type.Optional(
+		Type.Union(
+			[
+				Type.Literal("claude-md-or-agents-md"),
+				Type.Literal("claude-md-and-agents-md"),
+				Type.Literal("claude-md"),
+				Type.Literal("managed-only"),
+			],
+			{
+				description:
+					'Which instruction files (CLAUDE.md / AGENTS.md) to load ("claude-md-or-agents-md", "claude-md-and-agents-md", "claude-md", or "managed-only"). NYCODE_INSTRUCTION_FILES takes precedence.',
+				default: SETTINGS_DEFAULTS.harness.instructionFiles,
+			},
+		),
+	),
 });
 
 const SubagentSettingsSchema = Type.Object({
@@ -153,6 +168,12 @@ const TodoSettingsSchema = Type.Object({
 	sync: flag(
 		"Todo sync: end-of-turn check, items for background work, 30-call reminder. NYCODE_TODO_SYNC_V2 takes precedence.",
 		false,
+	),
+	mode: Type.Optional(
+		Type.Union([Type.Literal("auto"), Type.Literal("always"), Type.Literal("off")], {
+			description: 'Todo tool exposure mode ("auto", "always", or "off"). NYCODE_TODO_MODE takes precedence.',
+			default: SETTINGS_DEFAULTS.todo.mode,
+		}),
 	),
 });
 
@@ -429,6 +450,12 @@ export const NycodeSettingsProperties = {
 		Type.Boolean({ description: "Enable shadow git file checkpointing for /rewind (default: true)." }),
 	),
 	statusLine: Type.Optional(StatusLineSettingsSchema),
+	otelHeadersHelper: Type.Optional(
+		Type.String({
+			description:
+				"Shell command returning a JSON object of dynamic HTTP headers for OTLP telemetry export. Global/managed setting only.",
+		}),
+	),
 	env: Type.Optional(
 		Type.Record(Type.String(), Type.String(), {
 			description: "Environment variables exported to hooks and the status line command.",

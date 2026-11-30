@@ -33,6 +33,7 @@ import lspExtension from "./lsp/index.ts";
 import mcpExtension from "./mcp/index.ts";
 import memoryExtension from "./memory/index.ts";
 import monitorExtension from "./monitor/index.ts";
+import notebookEditExtension from "./notebook-edit/index.ts";
 import notifyExtension from "./notify/index.ts";
 import outputStylesExtension from "./output-styles/index.ts";
 import planGateExtension from "./plan-gate/index.ts";
@@ -81,6 +82,7 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "init", factory: initExtension, builtin: true },
 	{ name: "memory", factory: memoryExtension, builtin: true },
 	{ name: "monitor", factory: monitorExtension, builtin: true },
+	{ name: "notebook-edit", factory: notebookEditExtension, builtin: true },
 	{ name: "notify", factory: notifyExtension, builtin: true },
 	{ name: "output-styles", factory: outputStylesExtension, builtin: true },
 	{ name: "plan-mode", factory: planModeExtension, builtin: true },

@@ -20,6 +20,7 @@ import type {
 
 export const TOOL_SEARCH_TOOL_NAME = "tool_search";
 export const DEFAULT_TOOL_SEARCH_LIMIT = 8;
+export const MAX_TOOL_SEARCH_LIMIT = 30;
 
 /** A tool as the ranker sees it: its name and the texts built by {@link createToolSearchDocument}. */
 export interface ToolSearchDocument {
@@ -334,15 +335,20 @@ export function createToolSearchToolDefinition(
 		reachesTools: () => "all",
 		async execute(_toolCallId, { query, limit }) {
 			if (query.trim() === "") throw new Error("query must not be empty");
-			const max = limit ?? DEFAULT_TOOL_SEARCH_LIMIT;
-			if (!Number.isInteger(max) || max <= 0) throw new Error("limit must be a positive integer");
+			const requested = limit ?? DEFAULT_TOOL_SEARCH_LIMIT;
+			if (!Number.isInteger(requested) || requested <= 0) throw new Error("limit must be a positive integer");
+			const clamped = requested > MAX_TOOL_SEARCH_LIMIT;
+			const max = clamped ? MAX_TOOL_SEARCH_LIMIT : requested;
 			const tools = options.tools ? searchAndLoad(options.tools, query, max) : [];
+			const clampNote = clamped
+				? `\n(Note: limit ${requested} exceeded maximum ${MAX_TOOL_SEARCH_LIMIT} and was clamped to ${MAX_TOOL_SEARCH_LIMIT}.)`
+				: "";
 			const text =
 				tools.length === 0
-					? "No matching tools found."
+					? `No matching tools found.${clampNote}`
 					: `Loaded ${tools.length} tool${tools.length === 1 ? "" : "s"}. They are available from your next call:\n${tools
 							.map((tool) => `- ${tool.name}: ${tool.description.trim().split(/\r?\n/)[0]}`)
-							.join("\n")}`;
+							.join("\n")}${clampNote}`;
 			return { content: [{ type: "text", text }], details: { loaded: tools.map((tool) => tool.name) } };
 		},
 	};

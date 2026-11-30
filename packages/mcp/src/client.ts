@@ -20,12 +20,19 @@ import {
 } from "./protocol/jsonrpc.ts";
 import {
 	type ClientCapabilities,
+	type CreateTaskOptions,
+	type CreateTaskResult,
+	type ElicitationCreateParams,
+	type ElicitationResult,
+	type GetPromptResult,
 	type Implementation,
 	type InitializeResult,
 	LATEST_PROTOCOL_VERSION,
 	type ListResourcesResult,
 	type ListResourceTemplatesResult,
+	type McpTask,
 	type ProgressNotification,
+	type Prompt,
 	type ReadResourceResult,
 	type Resource,
 	type ResourceTemplate,
@@ -50,11 +57,17 @@ type ErrorListener = (error: Error) => void;
 type CloseListener = () => void;
 type RequestHandler = (params: unknown, context: { signal: AbortSignal }) => unknown | Promise<unknown>;
 
+export type ElicitationHandler = (
+	params: ElicitationCreateParams,
+	context: { signal: AbortSignal },
+) => ElicitationResult | Promise<ElicitationResult>;
+
 export interface McpClientOptions extends Implementation {
 	capabilities?: ClientCapabilities;
 	protocolVersion?: SupportedProtocolVersion;
 	requestTimeoutMs?: number;
 	roots?: readonly Root[] | (() => readonly Root[] | Promise<readonly Root[]>);
+	onElicitation?: ElicitationHandler;
 }
 
 export interface McpRequestOptions {
@@ -126,6 +139,29 @@ const isResource = (resource: Record<string, unknown>) =>
 	typeof resource.uri === "string" && (resource.name === undefined || typeof resource.name === "string");
 const isResourceTemplate = (template: Record<string, unknown>) =>
 	typeof template.uriTemplate === "string" && (template.name === undefined || typeof template.name === "string");
+const isPrompt = (prompt: Record<string, unknown>) => typeof prompt.name === "string";
+
+function validateTask(value: unknown, method: string): McpTask {
+	if (!isObject(value) || typeof value.taskId !== "string" || typeof value.status !== "string") {
+		throw invalid(`Invalid MCP ${method} result`);
+	}
+	return value as unknown as McpTask;
+}
+
+function validateGetPromptResult(value: unknown): GetPromptResult {
+	if (!isObject(value) || !Array.isArray(value.messages)) {
+		throw invalid("Invalid MCP prompts/get result");
+	}
+	return value as unknown as GetPromptResult;
+}
+
+function resolveEnvProtocolVersion(): SupportedProtocolVersion | undefined {
+	const raw = process.env.NYCODE_MCP_PROTOCOL_VERSION?.trim();
+	if (!raw) return undefined;
+	return (SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(raw)
+		? (raw as SupportedProtocolVersion)
+		: undefined;
+}
 
 function toResource(item: Record<string, unknown>): Resource {
 	return { ...item, name: item.name ?? item.uri } as Resource;
@@ -256,6 +292,15 @@ export class McpClient {
 				roots: [...(typeof roots === "function" ? await roots() : roots)],
 			}));
 		}
+		if (options.onElicitation) {
+			const onElicitation = options.onElicitation;
+			this.requestHandlers.set("elicitation/create", async (params, context) => {
+				if (!isObject(params) || typeof params.message !== "string") {
+					throw invalid("Invalid MCP elicitation/create request");
+				}
+				return await onElicitation(params as unknown as ElicitationCreateParams, context);
+			});
+		}
 	}
 
 	get connectionState(): ClientState {
@@ -293,11 +338,15 @@ export class McpClient {
 			await transport.start();
 			const capabilities: ClientCapabilities = { ...this.options.capabilities };
 			if (this.options.roots && capabilities.roots === undefined) capabilities.roots = {};
+			if (this.options.onElicitation && capabilities.elicitation === undefined) {
+				capabilities.elicitation = { form: {}, url: {} };
+			}
 			const result = validateInitializeResult(
 				await this.requestInternal(
 					"initialize",
 					{
-						protocolVersion: this.options.protocolVersion ?? LATEST_PROTOCOL_VERSION,
+						protocolVersion:
+							this.options.protocolVersion ?? resolveEnvProtocolVersion() ?? LATEST_PROTOCOL_VERSION,
 						capabilities,
 						clientInfo: {
 							name: this.options.name,
@@ -460,6 +509,51 @@ export class McpClient {
 		return validateCallToolResult(
 			await this.request("tools/call", { name, ...(args === undefined ? {} : { arguments: args }) }, options),
 		);
+	}
+
+	async listPrompts(options: McpRequestOptions = {}): Promise<Prompt[]> {
+		return (await this.listAll("prompts/list", "prompts", isPrompt, options)) as unknown as Prompt[];
+	}
+
+	async getPrompt(
+		name: string,
+		args?: Record<string, string>,
+		options: McpRequestOptions = {},
+	): Promise<GetPromptResult> {
+		return validateGetPromptResult(
+			await this.request("prompts/get", { name, ...(args === undefined ? {} : { arguments: args }) }, options),
+		);
+	}
+
+	async createToolTask(
+		name: string,
+		args?: Record<string, unknown>,
+		task: CreateTaskOptions = {},
+		options: McpRequestOptions = {},
+	): Promise<CreateTaskResult> {
+		const raw = await this.request(
+			"tools/call",
+			{ name, ...(args === undefined ? {} : { arguments: args }), task },
+			options,
+		);
+		if (!isObject(raw) || !isObject(raw.task)) throw invalid("Invalid MCP task creation result");
+		return { task: validateTask(raw.task, "tools/call(task)"), ...(isObject(raw._meta) ? { _meta: raw._meta } : {}) };
+	}
+
+	async getTask(taskId: string, options: McpRequestOptions = {}): Promise<McpTask> {
+		return validateTask(await this.request("tasks/get", { taskId }, options), "tasks/get");
+	}
+
+	async getTaskResult(taskId: string, options: McpRequestOptions = {}): Promise<CallToolResult> {
+		return validateCallToolResult(await this.request("tasks/result", { taskId }, options));
+	}
+
+	async updateTask(taskId: string, data: Record<string, unknown>, options: McpRequestOptions = {}): Promise<McpTask> {
+		return validateTask(await this.request("tasks/update", { taskId, ...data }, options), "tasks/update");
+	}
+
+	async cancelTask(taskId: string, options: McpRequestOptions = {}): Promise<McpTask> {
+		return validateTask(await this.request("tasks/cancel", { taskId }, options), "tasks/cancel");
 	}
 
 	async close(): Promise<void> {

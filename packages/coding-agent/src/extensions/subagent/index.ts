@@ -22,6 +22,7 @@ import * as os from "node:os";
 import type { AgentToolResult } from "@nycode/agent-core";
 import { CONFIG_DIR_NAME } from "../../config.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { cleanupOwnTreeDir, pruneOrphanTreeDirs } from "../../utils/tree-cleanup.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isMcpToolAliases, MCP_TOOLS_CHANNEL } from "../_shared/events/mcp-alias.ts";
 import { sessionHasTurns, sessionMailbox } from "../_shared/events/session-mailbox.ts";
@@ -38,8 +39,10 @@ import {
 	type ModeContext,
 	runBackgroundMode,
 	runChainMode,
+	runForkMode,
 	runParallelMode,
 	runSingleMode,
+	validateForkParams,
 	wantsBackground,
 } from "./core/modes.ts";
 import {
@@ -58,7 +61,7 @@ import {
 	MAX_BACKGROUND_RUNS,
 	resumeBackgroundRun,
 } from "./fleet/background.ts";
-import { raceDetach, reserveAutoBatchSlot } from "./fleet/detach.ts";
+import { activeAutoBatchSlots, raceDetach, reserveAutoBatchSlot } from "./fleet/detach.ts";
 import { startInboxWatcher, stopInboxWatcher } from "./fleet/inbox.ts";
 import {
 	fleetSourceForUi,
@@ -71,6 +74,8 @@ import {
 import { ensureFleetDir, removeFleetDir, sweepOrphanFleetDirs } from "./fleet/store.ts";
 import { laneCorrelation, laneOutcome, setPlanStep, toolCallScope } from "./fleet/tracker.ts";
 import { registerFleetUi } from "./fleet-ui/index.ts";
+import { formatCoalescedNotifications, NotificationCoalescer, resolveCoalesceDebounceMs } from "./fork/coalescer.ts";
+import { sanitizeSubagentOutput, sanitizeSubagentText } from "./fork/sanitize-output.ts";
 import { canSpawnSubagents, claimSpawns, maxSubagentDepth, subagentDepth } from "./nesting/index.ts";
 import { type AgentConfig, type AgentScope, discoverAgents } from "./registry/agents.ts";
 import {
@@ -298,33 +303,53 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	// A background run outlives a session switch, and this instance's nycode throws once its
 	// session is replaced; completions go to whichever instance's session is current.
 	const results = sessionMailbox("subagent-results");
+	const coalescer = new NotificationCoalescer({
+		debounceMs: resolveCoalesceDebounceMs(),
+		onFlush: (items) => {
+			const content = formatCoalescedNotifications(items);
+			const triggerTurn = items.some((item) => item.triggerTurn);
+			results.deliver((current, startsTurn) => {
+				current.sendMessage(
+					{ customType: "subagent-background", content, display: true },
+					{ triggerTurn: triggerTurn && startsTurn },
+				);
+			});
+		},
+	});
+	const shouldCoalesce = (): boolean => activeBackgroundRuns() + activeAutoBatchSlots() > 0;
 
 	const notifyBackgroundCompletion = (
 		run: { id: string; agent: string; state: string; turns: number; output?: string; stderr?: string },
 		userResume?: string,
 	): void => {
-		// Runs through driveRun's guard, same as the background-mode callback above.
-		// The stop event fires here too, so SubagentStop hooks see resumed runs end, and it
-		// carries the run's final assistant text: docs/subagents.md states SubagentStop
-		// receives last_assistant_message unconditionally, and a resumed run is no exception.
+		const sanitizedRun = {
+			...run,
+			output: run.output ? sanitizeSubagentOutput(run.output, { agent: run.agent, runId: run.id }).text : run.output,
+			stderr: run.stderr ? sanitizeSubagentText(run.stderr).text : run.stderr,
+		};
 		results.deliver((current, startsTurn) => {
 			current.events.emit(SUBAGENT_CHANNEL, {
 				phase: "stop",
 				agentType: run.agent,
 				agentId: run.id,
-				lastAssistantMessage: run.output,
+				lastAssistantMessage: sanitizedRun.output,
 			});
-			// todo.sync: one reminder line when a todo item waits on this run (nothing when off or no item).
 			const reminder = announceExternalFinish(
 				current,
 				`subagent:${run.id}`,
 				run.state === "done",
 				`${run.agent}, ${run.state}`,
 			);
-			const text = backgroundCompletionText(run, userResume);
-			current.sendMessage(
-				{ customType: "subagent-background", content: reminder ? `${text}\n${reminder}` : text, display: true },
-				{ triggerTurn: startsTurn },
+			const text = backgroundCompletionText(sanitizedRun, userResume);
+			coalescer.enqueue(
+				{
+					id: run.id,
+					agent: run.agent,
+					state: run.state,
+					content: reminder ? `${text}\n${reminder}` : text,
+					triggerTurn: startsTurn,
+				},
+				{ immediate: !shouldCoalesce() },
 			);
 		});
 	};
@@ -402,6 +427,9 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			return getFinalOutput(result.messages);
 		});
 		results.attach(nycode, sessionHasTurns(ctx));
+		if (process.env.NYCODE_SUBAGENT !== "1" && subagentDepth() === 0) {
+			pruneOrphanTreeDirs(os.tmpdir());
+		}
 		// The fleet (panel data) exists only for an interactive main session: a headless `nycode -p` at
 		// depth 0 (scripts, hooks) has nobody to show it to, so it writes nothing, unless team mode
 		// (NYCODE_TEAMS=1) needs the dir for the roster, the peer messages and the lead inbox.
@@ -422,9 +450,14 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		}
 	});
 
-	nycode.on("agent_start", () => results.markPrompted(nycode));
+	nycode.on("agent_start", () => {
+		results.markPrompted(nycode);
+		coalescer.setBusy(true);
+	});
+	nycode.on("agent_settled", () => coalescer.setBusy(false));
 
 	nycode.on("session_shutdown", (event, ctx) => {
+		coalescer.dispose();
 		results.detach(nycode);
 		stopInboxWatcher();
 		// On quit nycode is exiting, so a detached background child would keep running (and
@@ -440,8 +473,11 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 				stopOwnForegroundRuns();
 				removeFleetDir();
 			}
-			return;
 		}
+		if (process.env.NYCODE_SUBAGENT !== "1" && subagentDepth() === 0) {
+			cleanupOwnTreeDir(process.env, os.tmpdir(), { hasLiveBackgroundRuns: activeBackgroundRuns() > 0 });
+		}
+		if (event.reason === "quit") return;
 		if (event.reason === "new" || event.reason === "resume" || event.reason === "fork") {
 			const active = activeBackgroundRuns() + runningLaneCount();
 			if (active > 0)
@@ -532,6 +568,28 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 					const registryResult = backgroundRegistryResult(params, nycode, notifyBackgroundCompletion, makeDetails);
 					if (registryResult) return registryResult;
 
+					if (params.fork === true) {
+						const forkInvalid = validateForkParams(params);
+						if (forkInvalid) {
+							return { content: [{ type: "text", text: forkInvalid }], details: makeDetails("single")([]) };
+						}
+						const budgetError = claimSpawns(1);
+						if (budgetError)
+							return { content: [{ type: "text", text: budgetError }], details: makeDetails("single")([]) };
+						const projectApproved = isProjectApprovedSilently(ctx);
+						const forkMode: ModeContext = {
+							agents,
+							defaultCwd: ctx.cwd,
+							signal,
+							onUpdate,
+							makeDetails,
+							skillRoots: skillDirs(ctx.cwd, os.homedir(), projectApproved),
+							availableModels: ctx.modelRegistry?.getAvailable?.() ?? [],
+							projectApproved,
+						};
+						return runForkMode(params, ctx, toolCallId, forkMode, nycode);
+					}
+
 					if (modeCount !== 1) return invalidModeResult(agents, makeDetails);
 
 					// Gate repo-controlled project agents before any run (background included).
@@ -583,6 +641,8 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 							skillRoots,
 							availableModels,
 							projectApproved,
+							coalescer,
+							shouldCoalesce,
 						});
 
 					const mode: ModeContext = {
@@ -622,11 +682,15 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 					if (subagentDepth() === 0 && ctx.hasUI) {
 						const deliver = (text: string): void => {
 							try {
-								results.deliver((current) =>
-									current.sendMessage(
-										{ customType: "subagent-background", content: text, display: true },
-										{ triggerTurn: true },
-									),
+								coalescer.enqueue(
+									{
+										id: toolCallId,
+										agent: params.agent ?? "batch",
+										state: "done",
+										content: text,
+										triggerTurn: true,
+									},
+									{ immediate: !shouldCoalesce() },
 								);
 							} catch {
 								// The current session refused it; nothing else can take it.

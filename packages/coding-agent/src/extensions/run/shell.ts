@@ -3,25 +3,46 @@
  * a log file so it outlives nycode), follow a log incrementally, watch the liveness of detected pids and stop with the
  * staged signals SIGINT → SIGTERM (7.5 s) → SIGKILL (+2.5 s). Linux (/proc) for the descendant walk.
  */
-import { spawn } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
+import { type ChildProcess, spawn } from "node:child_process";
+import {
+	appendFileSync,
+	closeSync,
+	existsSync,
+	mkdirSync,
+	openSync,
+	readdirSync,
+	readFileSync,
+	readSync,
+	statSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
-import { getShellConfig, getShellEnv } from "../../utils/shell.ts";
+import { wrapSpawnWithMemoryLimit } from "../../utils/cgroup-memory.ts";
+import { getPowerShellConfig, getShellConfig, getShellEnv, type ShellConfig } from "../../utils/shell.ts";
 import { cancelBackgroundRun } from "../subagent/fleet/background.ts";
 import type { RunRecord, RunRegistry } from "./registry.ts";
 
 export const TERM_AFTER_MS = 7500;
 export const KILL_AFTER_MS = 2500;
+export const DEFAULT_RUN_MAX_LOG_BYTES = 1024 * 1024 * 1024; // 1 GiB
 const POLL_MS = 500;
 const LIVENESS_EVERY = 4; // polls: 2 s
 const MAX_READ = 1 << 20;
 
 export const runsDir = (): string => process.env.NYCODE_RUNS_DIR ?? join(homedir(), ".local", "state", "nycode-runs");
+
+/** Resolve max allowed log file size in bytes (`NYCODE_RUN_MAX_LOG_BYTES`; `"0"` disables). */
+export function maxRunLogBytes(env: Record<string, string | undefined> = process.env): number {
+	const raw = env.NYCODE_RUN_MAX_LOG_BYTES?.trim();
+	if (raw === undefined || raw === "") return DEFAULT_RUN_MAX_LOG_BYTES;
+	if (raw === "0") return 0;
+	const parsed = Number(raw);
+	return Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_RUN_MAX_LOG_BYTES;
+}
 
 /** Reads what the log grew by since the last call (bounded per call) into the ring buffer. */
 export function readNew(reg: RunRegistry, rec: RunRecord): void {
@@ -31,13 +52,20 @@ export function readNew(reg: RunRegistry, rec: RunRecord): void {
 		const size = statSync(rec.logPath).size;
 		let offset = rec.offset ?? 0;
 		if (size < offset) offset = 0; // truncated by the process: start over
-		if (size === offset) return;
-		fd = openSync(rec.logPath, "r");
-		const buf = Buffer.alloc(Math.min(size - offset, MAX_READ));
-		const n = readSync(fd, buf, 0, buf.length, offset);
-		rec.offset = offset + n;
-		rec.decoder ??= new StringDecoder("utf8");
-		reg.push(rec, rec.decoder.write(buf.subarray(0, n)));
+		if (size > offset) {
+			fd = openSync(rec.logPath, "r");
+			const buf = Buffer.alloc(Math.min(size - offset, MAX_READ));
+			const n = readSync(fd, buf, 0, buf.length, offset);
+			rec.offset = offset + n;
+			rec.decoder ??= new StringDecoder("utf8");
+			reg.push(rec, rec.decoder.write(buf.subarray(0, n)));
+		}
+		const cap = maxRunLogBytes();
+		if (cap > 0 && size > cap && rec.state === "running" && !rec.stopRequested) {
+			rec.stopReason = `log size (${size} bytes) exceeded NYCODE_RUN_MAX_LOG_BYTES (${cap} bytes)`;
+			reg.push(rec, `\n[nycode] ${rec.stopReason}; stopping process.\n`);
+			stopRun(reg, rec);
+		}
 	} catch {
 		// file not there (yet) or unreadable: no output, no error
 	} finally {
@@ -165,14 +193,20 @@ export interface StartOptions {
 	name?: string;
 	awaited?: boolean;
 	shellPath?: string;
+	shell?: "bash" | "powershell";
 }
 
 const label = (command: string): string => command.replace(/\s+/g, " ").trim().slice(0, 80);
 
+function resolveStartShellConfig(opts: StartOptions): ShellConfig {
+	if (opts.shell === "powershell") return getPowerShellConfig();
+	return getShellConfig(opts.shellPath ?? readGlobalSettings().shellPath);
+}
+
 /** Starts a command via the configured shell detached in a new process group, stdout+stderr to the log. Throws on a bad cwd, bad shellPath, or at the live limit. */
 export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 	if (!existsSync(opts.cwd)) throw new Error(`cwd não existe: ${opts.cwd}`);
-	const shellConfig = getShellConfig(opts.shellPath ?? readGlobalSettings().shellPath);
+	const shellConfig = resolveStartShellConfig(opts);
 	const commandFromStdin = shellConfig.commandTransport === "stdin";
 	const dir = runsDir();
 	mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -213,8 +247,11 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 					});
 					attachChild(child, fd);
 				} else {
-					const args = commandFromStdin ? shellConfig.args : [...shellConfig.args, opts.command];
-					const child = spawn(shellConfig.shell, args, {
+					const rawArgs = commandFromStdin ? shellConfig.args : [...shellConfig.args, opts.command];
+					const wrapped = wrapSpawnWithMemoryLimit(shellConfig.shell, rawArgs, prepared.env, {
+						commandText: opts.command,
+					});
+					const child = spawn(wrapped.command, wrapped.args, {
 						cwd: opts.cwd,
 						detached: process.platform !== "win32",
 						env: prepared.env,
@@ -239,11 +276,13 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 	const fd = openSync(rec.logPath, "a", 0o600);
 	let fdClosed = false;
 	try {
-		const args = commandFromStdin ? shellConfig.args : [...shellConfig.args, opts.command];
-		const child = spawn(shellConfig.shell, args, {
+		const env = getShellEnv();
+		const rawArgs = commandFromStdin ? shellConfig.args : [...shellConfig.args, opts.command];
+		const wrapped = wrapSpawnWithMemoryLimit(shellConfig.shell, rawArgs, env, { commandText: opts.command });
+		const child = spawn(wrapped.command, wrapped.args, {
 			cwd: opts.cwd,
 			detached: process.platform !== "win32",
-			env: getShellEnv(),
+			env,
 			stdio: [commandFromStdin ? "pipe" : "ignore", fd, fd],
 			windowsHide: true,
 		});
@@ -259,6 +298,70 @@ export function startShell(reg: RunRegistry, opts: StartOptions): RunRecord {
 	} finally {
 		if (!fdClosed) closeSync(fd);
 	}
+	ensurePolling(reg);
+	return rec;
+}
+
+export interface AdoptProcessMeta {
+	command: string;
+	cwd: string;
+	name?: string;
+	awaited?: boolean;
+	logPath?: string;
+	existingOutput?: string;
+	pgid?: number;
+}
+
+/**
+ * Adopts an already-running child process (e.g. a foreground command promoted to background)
+ * into `RunRegistry`, persisting subsequent output to a log file under `NYCODE_RUN_MAX_LOG_BYTES`.
+ */
+export function adoptRunningProcess(reg: RunRegistry, child: ChildProcess, meta: AdoptProcessMeta): RunRecord {
+	const dir = runsDir();
+	mkdirSync(dir, { recursive: true, mode: 0o700 });
+	const rec = reg.add({
+		name: meta.name || label(meta.command),
+		command: meta.command,
+		cwd: meta.cwd,
+		pid: child.pid,
+		pgid: meta.pgid ?? child.pid,
+		awaited: meta.awaited ?? false,
+		repeatable: false,
+	});
+	const logPath = meta.logPath ?? join(dir, `${rec.id}.log`);
+	rec.logPath = logPath;
+	let writtenBytes = 0;
+
+	const writeChunk = (chunk: Buffer | string): void => {
+		const buf = typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk;
+		if (buf.byteLength === 0) return;
+		try {
+			appendFileSync(logPath, buf, { mode: 0o600 });
+			writtenBytes += buf.byteLength;
+			rec.offset = writtenBytes;
+		} catch {}
+		rec.decoder ??= new StringDecoder("utf8");
+		reg.push(rec, rec.decoder.write(buf));
+		const cap = maxRunLogBytes();
+		if (cap > 0 && writtenBytes > cap && rec.state === "running" && !rec.stopRequested) {
+			rec.stopReason = `log size (${writtenBytes} bytes) exceeded NYCODE_RUN_MAX_LOG_BYTES (${cap} bytes)`;
+			reg.push(rec, `\n[nycode] ${rec.stopReason}; stopping process.\n`);
+			stopRun(reg, rec);
+		}
+	};
+
+	if (meta.existingOutput) writeChunk(meta.existingOutput);
+	child.stdout?.on("data", writeChunk);
+	child.stderr?.on("data", writeChunk);
+	child.on("error", (err) => {
+		reg.push(rec, `${err.message}\n`);
+		reg.finish(rec, { exitCode: 127 });
+	});
+	child.on("exit", (code, sig) => {
+		readNew(reg, rec);
+		reg.finish(rec, { exitCode: code ?? undefined, signal: sig ?? undefined });
+	});
+	child.unref?.();
 	ensurePolling(reg);
 	return rec;
 }

@@ -633,4 +633,103 @@ describe("parseArgs", () => {
 			expect(missingValue.diagnostics.some((d) => d.type === "error")).toBe(true);
 		});
 	});
+
+	describe("Wave 3 CLI flags", () => {
+		test("parses --prompt-file and rejects missing values", () => {
+			const ok = parseArgs(["--prompt-file", "/tmp/nycode-prompt-1.txt"]);
+			expect(ok.promptFile).toBe("/tmp/nycode-prompt-1.txt");
+			expect(ok.diagnostics).toEqual([]);
+
+			const missing = parseArgs(["--prompt-file"]);
+			expect(missing.promptFile).toBeUndefined();
+			expect(missing.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+
+		test("parses --fork-from-snapshot and rejects missing values", () => {
+			const ok = parseArgs(["--fork-from-snapshot", "/tmp/snapshot/manifest.json"]);
+			expect(ok.forkFromSnapshot).toBe("/tmp/snapshot/manifest.json");
+			expect(ok.diagnostics).toEqual([]);
+
+			const missing = parseArgs(["--fork-from-snapshot", "--print"]);
+			expect(missing.forkFromSnapshot).toBeUndefined();
+			expect(missing.print).toBe(true);
+			expect(missing.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+
+		test("parses --managed-only, --forward-subagent-text, and --include-hook-events", () => {
+			const result = parseArgs(["--managed-only", "--forward-subagent-text", "--include-hook-events"]);
+			expect(result.managedOnly).toBe(true);
+			expect(result.forwardSubagentText).toBe(true);
+			expect(result.includeHookEvents).toBe(true);
+			expect(result.unknownFlags.size).toBe(0);
+			expect(result.diagnostics).toEqual([]);
+		});
+
+		test("parses --json-schema inline JSON and @path and rejects missing values", () => {
+			const inline = parseArgs(["--json-schema", '{"type":"object"}']);
+			expect(inline.jsonSchemaRaw).toBe('{"type":"object"}');
+			expect(inline.diagnostics).toEqual([]);
+
+			const atPath = parseArgs(["--json-schema", "@schema.json"]);
+			expect(atPath.jsonSchemaRaw).toBe("@schema.json");
+			expect(atPath.fileArgs).toEqual([]);
+			expect(atPath.diagnostics).toEqual([]);
+
+			const missing = parseArgs(["--json-schema"]);
+			expect(missing.jsonSchemaRaw).toBeUndefined();
+			expect(missing.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+
+		test("parses --output-format and derives mode appropriately", () => {
+			const streamJson = parseArgs(["--output-format", "stream-json"]);
+			expect(streamJson.outputFormat).toBe("stream-json");
+			expect(streamJson.mode).toBe("json");
+			expect(streamJson.diagnostics).toEqual([]);
+
+			const singleJson = parseArgs(["-p", "--output-format", "json", "hi"]);
+			expect(singleJson.outputFormat).toBe("json");
+			expect(singleJson.mode).toBe("json");
+			expect(singleJson.messages).toEqual(["hi"]);
+			expect(singleJson.diagnostics).toEqual([]);
+
+			const textPrint = parseArgs(["--output-format", "text", "-p", "hi"]);
+			expect(textPrint.outputFormat).toBe("text");
+			expect(textPrint.mode).toBe("text");
+			expect(textPrint.diagnostics).toEqual([]);
+
+			const explicitRpc = parseArgs(["--mode", "rpc", "--output-format", "json"]);
+			expect(explicitRpc.mode).toBe("rpc");
+			expect(explicitRpc.outputFormat).toBe("json");
+
+			const invalid = parseArgs(["--output-format", "yaml"]);
+			expect(invalid.outputFormat).toBeUndefined();
+			expect(invalid.diagnostics.some((d) => d.type === "error")).toBe(true);
+
+			const missing = parseArgs(["--output-format"]);
+			expect(missing.outputFormat).toBeUndefined();
+			expect(missing.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+
+		test("--verbatim-prompts pre-scans before @file tokens and stops at --", () => {
+			const beforeFlag = parseArgs(["@README.md", "explain", "--verbatim-prompts"]);
+			expect(beforeFlag.verbatimPrompts).toBe(true);
+			expect(beforeFlag.fileArgs).toEqual([]);
+			expect(beforeFlag.messages).toEqual(["@README.md", "explain"]);
+
+			const withPrint = parseArgs(["-p", "@README.md", "--verbatim-prompts"]);
+			expect(withPrint.verbatimPrompts).toBe(true);
+			expect(withPrint.fileArgs).toEqual([]);
+			expect(withPrint.messages).toEqual(["@README.md"]);
+
+			const afterDashDash = parseArgs(["--verbatim-prompts", "--", "@README.md"]);
+			expect(afterDashDash.verbatimPrompts).toBe(true);
+			expect(afterDashDash.fileArgs).toEqual([]);
+			expect(afterDashDash.messages).toEqual(["@README.md"]);
+
+			const flagAfterDashDash = parseArgs(["@README.md", "--", "--verbatim-prompts"]);
+			expect(flagAfterDashDash.verbatimPrompts).toBeUndefined();
+			expect(flagAfterDashDash.fileArgs).toEqual(["README.md"]);
+			expect(flagAfterDashDash.messages).toEqual(["--verbatim-prompts"]);
+		});
+	});
 });

@@ -14,6 +14,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { promisify } from "node:util";
 import { errorMessage } from "../../_shared/util/values.ts";
+import { worktreeHooksSlot } from "../../hooks/bridge/fs-worktree-events.ts";
 
 const git = async (cwd: string, ...args: string[]): Promise<string> => {
 	const { stdout } = await promisify(execFile)("git", args, { cwd });
@@ -26,6 +27,8 @@ export interface AgentWorktree {
 	/** The commit the worktree started from; unchanged HEAD plus a clean tree means
 	 * the agent made no changes and the worktree can go. */
 	baseSha: string;
+	/** True when created by a WorktreeCreate hook rather than git worktree. */
+	managedByHook?: boolean;
 }
 
 async function defaultBranch(repoCwd: string): Promise<string> {
@@ -52,6 +55,20 @@ export async function createAgentWorktree(
 	repoCwd: string,
 	agentName: string,
 ): Promise<AgentWorktree | { error: string }> {
+	const hookHandlers = worktreeHooksSlot.get();
+	if (hookHandlers) {
+		const hookResult = await hookHandlers.create({ repoCwd, agentName });
+		if (hookResult) {
+			if (hookResult.kind === "error") return { error: hookResult.error };
+			let baseSha = "";
+			try {
+				baseSha = await git(hookResult.worktreePath, "rev-parse", "HEAD");
+			} catch {
+				// Non-git VCS worktree managed by custom hook.
+			}
+			return { dir: hookResult.worktreePath, branch: "", baseSha, managedByHook: true };
+		}
+	}
 	try {
 		await git(repoCwd, "rev-parse", "--is-inside-work-tree");
 	} catch {
@@ -74,10 +91,27 @@ export async function createAgentWorktree(
  * survive for the parent to inspect. A cleanup that fails keeps the worktree:
  * losing work is the only unacceptable outcome here. */
 export async function cleanupAgentWorktree(repoCwd: string, worktree: AgentWorktree): Promise<"removed" | "kept"> {
+	const hookHandlers = worktreeHooksSlot.get();
+	if (hookHandlers && worktree.managedByHook) {
+		const hookResult = await hookHandlers.remove({
+			repoCwd,
+			worktreePath: worktree.dir,
+			branch: worktree.branch || undefined,
+		});
+		if (hookResult) return hookResult.kind === "removed" ? "removed" : "kept";
+	}
 	try {
 		const status = await git(worktree.dir, "status", "--porcelain");
 		const head = await git(worktree.dir, "rev-parse", "HEAD");
 		if (status.length > 0 || head !== worktree.baseSha) return "kept";
+		if (hookHandlers) {
+			const hookResult = await hookHandlers.remove({
+				repoCwd,
+				worktreePath: worktree.dir,
+				branch: worktree.branch || undefined,
+			});
+			if (hookResult) return hookResult.kind === "removed" ? "removed" : "kept";
+		}
 		await git(repoCwd, "worktree", "remove", worktree.dir);
 		await git(repoCwd, "branch", "-D", worktree.branch);
 		return "removed";

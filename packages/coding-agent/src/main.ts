@@ -5,12 +5,14 @@
  * createAgentSession() options. The SDK does the heavy lifting.
  */
 
-import { join } from "node:path";
+import { readFileSync, unlinkSync } from "node:fs";
+import * as os from "node:os";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@nycode/ai";
 import { setCapabilityOverrides } from "@nycode/tui";
 import chalk from "chalk";
-import { type Args, type Mode, normalizeSessionName, parseArgs, printHelp } from "./cli/args.ts";
+import { type Args, isValidThinkingLevel, type Mode, normalizeSessionName, parseArgs, printHelp } from "./cli/args.ts";
 import {
 	type AuthCheckResult,
 	checkProviderAuth,
@@ -72,11 +74,22 @@ import { printTimings, resetTimings, time } from "./core/timings.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
 import { builtInExtensions } from "./extensions/index.ts";
 import { loadMcpCommand } from "./extensions/mcp/cli/cli.lazy.ts";
+import {
+	FORK_PREFIX_1H_ENV,
+	FORK_SNAPSHOT_ENV,
+	type ForkSnapshotManifest,
+	readForkSnapshot,
+} from "./extensions/subagent/fork/fork-snapshot.ts";
 import { runMigrations, showDeprecationWarnings } from "./migrations.ts";
 import { writeDiagnosticsToStderr } from "./modes/diagnostics-stderr.ts";
 import { InteractiveMode, runPrintMode, runRpcMode } from "./modes/index.ts";
 import { initTheme, setThemeJsonValidator, stopThemeWatcher } from "./modes/interactive/theme/theme.ts";
 import { validateThemeJson } from "./modes/interactive/theme/theme-schema.ts";
+import {
+	createStructuredOutputToolDefinition,
+	parseJsonSchemaInput,
+	preflightJsonSchema,
+} from "./modes/structured-output.ts";
 import { cleanupManagedInstall, handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
 import { isBareMode } from "./utils/bare-mode.ts";
 import { isLocalPath, normalizePath, resolvePath } from "./utils/paths.ts";
@@ -262,7 +275,7 @@ async function prepareInitialMessage(
 	initialMessage?: string;
 	initialImages?: ImageContent[];
 }> {
-	if (parsed.fileArgs.length === 0) {
+	if (parsed.verbatimPrompts || parsed.fileArgs.length === 0) {
 		return buildInitialMessage({ parsed, stdinContent });
 	}
 
@@ -382,14 +395,37 @@ function validateSessionIdFlags(parsed: Args): void {
 	}
 }
 
-function openSessionOrExit(path: string, sessionDir?: string): SessionManager {
+function openSessionOrExit(path: string, sessionDir?: string, cwdOverride?: string): SessionManager {
 	try {
-		return SessionManager.open(path, sessionDir);
+		return SessionManager.open(path, sessionDir, cwdOverride);
 	} catch (error: unknown) {
 		const message = error instanceof Error ? error.message : String(error);
 		console.error(chalk.red(`Error: ${message}`));
 		process.exit(1);
 	}
+}
+
+function readPromptFileOrExit(promptFile: string, cwd: string): string {
+	const resolvedPath = resolvePath(promptFile, cwd);
+	let content: string;
+	try {
+		content = readFileSync(resolvedPath, "utf-8");
+	} catch (error: unknown) {
+		const message = error instanceof Error ? error.message : String(error);
+		console.error(chalk.red(`Error: Failed to read --prompt-file "${promptFile}": ${message}`));
+		process.exit(1);
+	}
+	const tmpRoot = resolve(os.tmpdir());
+	const rel = relative(tmpRoot, resolvedPath);
+	const isInsideTmp = rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+	if (isInsideTmp && basename(resolvedPath).startsWith("nycode-prompt-")) {
+		try {
+			unlinkSync(resolvedPath);
+		} catch {
+			// ignore cleanup errors
+		}
+	}
+	return content;
 }
 
 function forkSessionOrExit(sourcePath: string, cwd: string, sessionDir?: string, sessionId?: string): SessionManager {
@@ -518,6 +554,8 @@ function buildSessionOptions(
 	hasExistingSession: boolean,
 	modelRuntime: ModelRuntime,
 	settingsManager: SettingsManager,
+	forkSnapshot?: ForkSnapshotManifest,
+	parsedJsonSchema?: Record<string, unknown>,
 ): {
 	options: CreateAgentSessionOptions;
 	cliThinkingFromModel: boolean;
@@ -588,6 +626,23 @@ function buildSessionOptions(
 		options.thinkingLevel = parsed.thinking;
 	}
 
+	if (forkSnapshot) {
+		if (!options.model && forkSnapshot.modelProvider && forkSnapshot.modelId) {
+			const forkModel = modelRuntime.getModel(forkSnapshot.modelProvider, forkSnapshot.modelId);
+			if (forkModel) {
+				options.model = forkModel;
+			}
+		}
+		if (
+			!parsed.thinking &&
+			!options.thinkingLevel &&
+			forkSnapshot.thinkingLevel &&
+			isValidThinkingLevel(forkSnapshot.thinkingLevel)
+		) {
+			options.thinkingLevel = forkSnapshot.thinkingLevel;
+		}
+	}
+
 	// Scoped models for Ctrl+P cycling
 	// Keep thinking level undefined when not explicitly set in the model pattern.
 	// Undefined means "inherit current session thinking level" during cycling.
@@ -609,6 +664,15 @@ function buildSessionOptions(
 	}
 	if (parsed.tools) {
 		options.tools = [...parsed.tools];
+	} else if (forkSnapshot && !parsed.noTools && !parsed.noBuiltinTools) {
+		if (forkSnapshot.activeTools.length > 0) {
+			options.tools = [...forkSnapshot.activeTools];
+		} else {
+			options.noTools = "all";
+		}
+	}
+	if (parsedJsonSchema) {
+		options.customTools = [...(options.customTools ?? []), createStructuredOutputToolDefinition(parsedJsonSchema)];
 	}
 	if (parsed.excludeTools) {
 		options.excludeTools = [...parsed.excludeTools];
@@ -757,6 +821,40 @@ export async function main(args: string[], options?: MainOptions) {
 	if (parsed.bare) {
 		process.env.NYCODE_BARE = "1";
 	}
+	if (parsed.managedOnly) {
+		process.env.NYCODE_INSTRUCTION_FILES = "managed-only";
+		parsed.unknownFlags.set("managed-only", true);
+	}
+	if (parsed.forwardSubagentText) {
+		process.env.NYCODE_FORWARD_SUBAGENT_TEXT = "1";
+	}
+	let forkSnapshot: ForkSnapshotManifest | undefined;
+	if (parsed.forkFromSnapshot && !parsed.help && parsed.listModels === undefined) {
+		try {
+			forkSnapshot = readForkSnapshot(resolvePath(parsed.forkFromSnapshot, cwd));
+		} catch (error: unknown) {
+			const message = error instanceof Error ? error.message : String(error);
+			console.error(chalk.red(`Error: ${message}`));
+			process.exit(1);
+		}
+		process.env[FORK_SNAPSHOT_ENV] = "1";
+		process.env[FORK_PREFIX_1H_ENV] = forkSnapshot.prefixCache1h ? "1" : "0";
+	}
+	let parsedJsonSchema: Record<string, unknown> | undefined;
+	if (parsed.jsonSchemaRaw !== undefined && !parsed.help && parsed.listModels === undefined) {
+		try {
+			parsedJsonSchema = parseJsonSchemaInput(parsed.jsonSchemaRaw, cwd);
+			preflightJsonSchema(parsedJsonSchema);
+		} catch (error: unknown) {
+			const message = error instanceof Error ? error.message : String(error);
+			console.error(chalk.red(`Error: ${message}`));
+			process.exit(1);
+		}
+	}
+	if (parsed.promptFile !== undefined && !parsed.help && parsed.listModels === undefined) {
+		const promptFileContent = readPromptFileOrExit(parsed.promptFile, cwd);
+		parsed.messages.unshift(promptFileContent);
+	}
 	if (parsed.restricted) {
 		setBypassDisabledByCli(true);
 		parsed.bypassPermissions = false;
@@ -827,7 +925,9 @@ export async function main(args: string[], options?: MainOptions) {
 		(parsed.sessionDir ? normalizePath(parsed.sessionDir) : undefined) ??
 		(envSessionDir ? expandTildePath(envSessionDir) : undefined) ??
 		startupSettingsManager.getSessionDir();
-	let sessionManager = await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager, appMode);
+	let sessionManager = forkSnapshot
+		? openSessionOrExit(forkSnapshot.sessionFileSnapshotPath, sessionDir, cwd)
+		: await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager, appMode);
 	const missingSessionCwdIssue = getMissingSessionCwdIssue(sessionManager, cwd);
 	if (missingSessionCwdIssue) {
 		if (appMode === "interactive") {
@@ -954,7 +1054,7 @@ export async function main(args: string[], options?: MainOptions) {
 				noPromptTemplates: parsed.noPromptTemplates || bareMode,
 				noThemes: parsed.noThemes || bareMode,
 				noContextFiles: parsed.noContextFiles || bareMode,
-				systemPrompt: parsed.systemPrompt,
+				systemPrompt: forkSnapshot ? forkSnapshot.systemPrompt : parsed.systemPrompt,
 				appendSystemPrompt: parsed.appendSystemPrompt,
 				extensionFactories,
 			},
@@ -994,6 +1094,8 @@ export async function main(args: string[], options?: MainOptions) {
 			sessionManager.buildSessionContext().messages.length > 0,
 			modelRuntime,
 			settingsManager,
+			forkSnapshot,
+			parsedJsonSchema,
 		);
 		diagnostics.push(...sessionOptionDiagnostics);
 
@@ -1024,7 +1126,12 @@ export async function main(args: string[], options?: MainOptions) {
 			fallbackModel: sessionOptions.fallbackModel,
 			excludeDynamicSystemPromptSections: sessionOptions.excludeDynamicSystemPromptSections,
 		});
-		const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
+		const cliThinkingOverride =
+			parsed.thinking !== undefined ||
+			cliThinkingFromModel ||
+			(forkSnapshot !== undefined &&
+				forkSnapshot.thinkingLevel !== "" &&
+				isValidThinkingLevel(forkSnapshot.thinkingLevel));
 		if (created.session.model && cliThinkingOverride) {
 			created.session.setThinkingLevel(created.session.thinkingLevel);
 		}
@@ -1173,6 +1280,11 @@ export async function main(args: string[], options?: MainOptions) {
 		printTimings();
 		const exitCode = await runPrintMode(runtime, {
 			mode: toPrintOutputMode(appMode),
+			outputFormat: parsed.outputFormat,
+			jsonSchema: parsedJsonSchema,
+			forwardSubagentText: parsed.forwardSubagentText,
+			includeHookEvents: parsed.includeHookEvents,
+			verbatimPrompts: parsed.verbatimPrompts,
 			messages: parsed.messages,
 			initialMessage,
 			initialImages,

@@ -59,6 +59,7 @@ import {
 	rewindResult,
 	sessionSlug,
 	storedCheckpoints,
+	summarizeUpToCheckpoint,
 	YES_RESTORE_CODE,
 } from "./checkpoints.ts";
 
@@ -528,6 +529,11 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		);
 		const mode = RESTORE_CHOICES.find((choice) => choice.label === chosen)?.mode;
 		if (!mode) return;
+		if (mode === "summarize_to_here") {
+			const summarized = await summarizeUpToCheckpoint(ctx, checkpoint);
+			if (summarized.ok) ctx.ui.notify(rewindResult(checkpoint.prompt, mode, false), "info");
+			return;
+		}
 		if (mode !== "conversation" && mode !== "summary") {
 			const res = await restoreCode(ctx, checkpoint);
 			if (!res.ok) return;

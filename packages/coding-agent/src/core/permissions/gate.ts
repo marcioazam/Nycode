@@ -10,6 +10,7 @@
 import * as os from "node:os";
 import { isProjectApprovedSilently } from "../../extensions/_shared/project/project-approval.ts";
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
+import { permissionDeniedHookSlot } from "../../extensions/hooks/bridge/fs-worktree-events.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
 import { isBypassOn } from "./bypass-state.ts";
@@ -66,6 +67,7 @@ const failure = (error: unknown): string =>
 const unique = (reasons: string[]): string => [...new Set(reasons)].join("; ");
 
 let permissionPromptsEnabled = true;
+const userInteractionRequiredTools = new Set<string>();
 
 /** Control whether interactive permission prompts are allowed (`--no-permission-prompts` / `--safe-mode`). */
 export function setPermissionPromptsEnabled(enabled: boolean): void {
@@ -74,6 +76,20 @@ export function setPermissionPromptsEnabled(enabled: boolean): void {
 
 export function arePermissionPromptsEnabled(): boolean {
 	return permissionPromptsEnabled;
+}
+
+/** Mark whether a tool declares `_meta["anthropic/requiresUserInteraction"] === true` (immune to bypass). */
+export function setToolRequiresUserInteraction(toolName: string, required: boolean): void {
+	if (required) userInteractionRequiredTools.add(toolName);
+	else userInteractionRequiredTools.delete(toolName);
+}
+
+export function toolRequiresUserInteraction(toolName: string): boolean {
+	return userInteractionRequiredTools.has(toolName);
+}
+
+export interface GateToolCallOptions {
+	toolMeta?: Record<string, unknown>;
 }
 
 async function resolveAsk(
@@ -100,6 +116,16 @@ function resolveGuardedToolName(toolName: string, claudeName: string | undefined
 	return undefined;
 }
 
+function notifyPermissionDenied(toolName: string, toolInput: unknown, reason?: string): void {
+	const runner = permissionDeniedHookSlot.get();
+	if (!runner) return;
+	try {
+		void Promise.resolve(runner({ toolName, toolInput, reason })).catch(() => {});
+	} catch {
+		// Fire-and-forget: hook notification must never alter or fail the permission verdict.
+	}
+}
+
 /**
  * Decides a `tool_call` before extension handlers see it. Returns undefined to let the
  * call continue, or `{ block: true, reason }` to block it.
@@ -108,6 +134,20 @@ export async function gateToolCall(
 	toolName: string,
 	input: unknown,
 	host: GateHost,
+	options?: GateToolCallOptions,
+): Promise<ToolCallEventResult | undefined> {
+	const result = await evaluateGateToolCall(toolName, input, host, options);
+	if (result?.block) {
+		notifyPermissionDenied(toolName, input, result.reason);
+	}
+	return result;
+}
+
+async function evaluateGateToolCall(
+	toolName: string,
+	input: unknown,
+	host: GateHost,
+	options?: GateToolCallOptions,
 ): Promise<ToolCallEventResult | undefined> {
 	try {
 		// Step 1: Engine verification (global-only, fail-closed).
@@ -130,7 +170,8 @@ export async function gateToolCall(
 		const guardInput = tool === "run" ? rawInput : (call.input ?? rawInput);
 		const rawMode = process.env.NYCODE_PERMISSION_MODE?.trim() || policy.defaultMode;
 		const mode = currentMode(rawMode);
-		const bypass = isBypassOn();
+		const requiresInteraction =
+			toolRequiresUserInteraction(toolName) || options?.toolMeta?.["anthropic/requiresUserInteraction"] === true;
 
 		// Step 2: Declarative `deny` rules (immune to bypass and hooks).
 		const ruleMatch = evaluateDeclarativeRules(policy.rules, {
@@ -144,6 +185,7 @@ export async function gateToolCall(
 		}
 
 		// Step 3: Native guard `deny` findings (immune to bypass and declarative allow).
+		const bypass = requiresInteraction ? false : isBypassOn();
 		const native =
 			tool !== undefined && isGuardedTool(tool)
 				? evaluateNativeGuard({
@@ -160,6 +202,13 @@ export async function gateToolCall(
 				: undefined;
 		if (native?.nativeDeny !== undefined) {
 			return { block: true, reason: native.nativeDeny };
+		}
+
+		// Step 3.5: `_meta["anthropic/requiresUserInteraction"] === true` is enforced BEFORE bypass/allow/mode.
+		if (requiresInteraction) {
+			const reason = `Tool "${toolName}" requires explicit user interaction (_meta["anthropic/requiresUserInteraction"]).`;
+			if (!ctx.hasUI) return { block: true, reason };
+			return await resolveAsk(toolName, reason, ctx);
 		}
 
 		// Step 4: Declarative `ask` rules.

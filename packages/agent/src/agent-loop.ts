@@ -589,6 +589,30 @@ async function executeToolCallsSequential(
 	};
 }
 
+function createChildAbortScope(parentSignal: AbortSignal | undefined): {
+	signal: AbortSignal;
+	dispose: () => void;
+} {
+	const controller = new AbortController();
+	if (!parentSignal) {
+		return { signal: controller.signal, dispose: () => {} };
+	}
+	if (parentSignal.aborted) {
+		controller.abort(parentSignal.reason);
+		return { signal: controller.signal, dispose: () => {} };
+	}
+	const onParentAbort = () => {
+		controller.abort(parentSignal.reason);
+	};
+	parentSignal.addEventListener("abort", onParentAbort, { once: true });
+	return {
+		signal: controller.signal,
+		dispose: () => {
+			parentSignal.removeEventListener("abort", onParentAbort);
+		},
+	};
+}
+
 async function executeToolCallsParallel(
 	currentContext: AgentContext,
 	assistantMessage: AssistantMessage,
@@ -629,17 +653,28 @@ async function executeToolCallsParallel(
 				await emitToolExecutionEnd(finalized, emit);
 				return finalized;
 			}
-			const executed = await executePreparedToolCall(preparation, signal, emitToolExecutionUpdate(toolCall, emit));
-			const finalized = await finalizeExecutedToolCall(
-				currentContext,
-				assistantMessage,
-				preparation,
-				executed,
-				config,
-				signal,
-			);
-			await emitToolExecutionEnd(finalized, emit);
-			return finalized;
+			// Give each parallel tool call its own child AbortController linked one-way from the turn
+			// signal so one tool's error or local timeout never aborts sibling parallel tool calls.
+			const childAbort = createChildAbortScope(signal);
+			try {
+				const executed = await executePreparedToolCall(
+					preparation,
+					childAbort.signal,
+					emitToolExecutionUpdate(toolCall, emit),
+				);
+				const finalized = await finalizeExecutedToolCall(
+					currentContext,
+					assistantMessage,
+					preparation,
+					executed,
+					config,
+					childAbort.signal,
+				);
+				await emitToolExecutionEnd(finalized, emit);
+				return finalized;
+			} finally {
+				childAbort.dispose();
+			}
 		});
 	}
 

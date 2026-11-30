@@ -11,17 +11,21 @@ import { pathToFileURL } from "node:url";
 import {
 	type AuthProvider,
 	type CallToolResult,
+	type ElicitationHandler,
+	type GetPromptResult,
 	JSON_RPC_ERROR_CODES,
 	type ListResourcesResult,
 	type ListResourceTemplatesResult,
 	McpAuthRequiredError,
 	McpClient,
+	McpConnectionClosedError,
 	McpError,
 	McpHttpError,
 	type McpRequestOptions,
 	McpSessionExpiredError,
 	type Tool as McpTool,
 	type McpTransport,
+	type Prompt,
 	type ReadResourceResult,
 	type Resource,
 	type ResourceTemplate,
@@ -41,7 +45,7 @@ import type { McpServerEntry } from "../config.ts";
 import type { McpServerLog } from "../log.ts";
 import { createMcpAuthProvider, type McpOAuthCredentialStore } from "../oauth/oauth.ts";
 import type { McpResourceServer } from "../resources.ts";
-import type { McpToolCaller } from "../tools.ts";
+import type { McpCallToolOptions, McpToolCaller } from "../tools.ts";
 
 export { McpSignInCancelledError } from "@nycode/mcp/oauth";
 export { McpServerLog } from "../log.ts";
@@ -151,6 +155,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	state: ServerState = "connecting";
 	error: string | undefined;
 	tools: McpTool[] = [];
+	prompts: Prompt[] = [];
 	/**
 	 * Whether the server offers resources, which the resource tools list and read on demand. They are
 	 * not listed at connect: listing every resource can take long (a large drive, say).
@@ -170,6 +175,8 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private readonly createTransport: McpTransportFactory;
 	private readonly authProvider: McpAuthProvider | undefined;
 	private readonly onTools: (connection: McpServerConnection) => void;
+	private readonly onPrompts: ((connection: McpServerConnection) => void) | undefined;
+	private readonly onElicitation: ElicitationHandler | undefined;
 	private readonly onChange: ((connection: McpServerConnection) => void) | undefined;
 	private readonly log: McpServerLog | undefined;
 	/** Whether a call or resource request reached this server; see UNUSED_CLOSE_MS. */
@@ -185,6 +192,10 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		/** The current token of a nycode provider, for servers with `auth.provider`. */
 		providerToken?: (provider: string) => Promise<string | undefined>;
 		onTools: (connection: McpServerConnection) => void;
+		/** Called when the server's prompt list is discovered or updated. */
+		onPrompts?: (connection: McpServerConnection) => void;
+		/** Handles server-initiated `elicitation/create` requests. */
+		onElicitation?: ElicitationHandler;
 		/** Called when `state`, `error`, or `tools` change. */
 		onChange?: (connection: McpServerConnection) => void;
 		/** Receives the server's log messages (`notifications/message`). */
@@ -197,6 +208,8 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		this.cwd = options.cwd;
 		this.createTransport = options.createTransport;
 		this.onTools = options.onTools;
+		this.onPrompts = options.onPrompts;
+		this.onElicitation = options.onElicitation;
 		this.onChange = options.onChange;
 		this.log = options.log;
 		const url = this.oauthUrl;
@@ -260,8 +273,19 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		return this.opening;
 	}
 
-	callTool(name: string, args: Record<string, unknown>, options: McpRequestOptions): Promise<CallToolResult> {
-		return this.withClient((client) => client.callTool(name, args, options));
+	callTool(name: string, args: Record<string, unknown>, options: McpCallToolOptions = {}): Promise<CallToolResult> {
+		return this.withClient(
+			(client) => client.callTool(name, args, options),
+			() => {
+				if (options.retryOnTransportDrop !== undefined) return options.retryOnTransportDrop;
+				const offered = this.tools.find((tool) => tool.name === name);
+				return Boolean(offered?.annotations?.readOnlyHint || offered?.annotations?.idempotentHint);
+			},
+		);
+	}
+
+	getPrompt(name: string, args?: Record<string, string>, options: McpRequestOptions = {}): Promise<GetPromptResult> {
+		return this.withClient((client) => client.getPrompt(name, args, options), true);
 	}
 
 	readResource(uri: string, options: McpRequestOptions): Promise<ReadResourceResult> {
@@ -292,16 +316,28 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	 * Run a request, reconnecting when needed. `readOnly` requests are retried once after a transient
 	 * HTTP error; tool calls are not, since they may have run.
 	 */
-	private async withClient<T>(run: (client: McpClient) => Promise<T>, readOnly = false): Promise<T> {
+	private async withClient<T>(
+		run: (client: McpClient) => Promise<T>,
+		readOnly: boolean | (() => boolean) = false,
+	): Promise<T> {
 		this.used = true;
 		clearTimeout(this.unusedTimer);
 		for (let attempt = 1; ; attempt++) {
 			const client = await this.getClient();
+			const allowRetry = typeof readOnly === "function" ? readOnly() : readOnly;
 			try {
 				return await run(client);
 			} catch (error) {
-				if (readOnly && attempt === 1 && error instanceof McpHttpError && isTransientError(error)) {
+				if (allowRetry && attempt === 1 && error instanceof McpHttpError && isTransientError(error)) {
 					await new Promise((resolve) => setTimeout(resolve, CONNECT_RETRY_DELAYS_MS[0]));
+					continue;
+				}
+				if (
+					allowRetry &&
+					attempt === 1 &&
+					(error instanceof McpConnectionClosedError || error instanceof TypeError)
+				) {
+					if (this.client === client) this.client = undefined;
 					continue;
 				}
 				if (error instanceof McpSessionExpiredError && attempt === 1) {
@@ -381,6 +417,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			version: VERSION,
 			requestTimeoutMs: this.timeoutMs,
 			roots: [{ uri: pathToFileURL(this.cwd).href, name: basename(this.cwd) }],
+			...(this.onElicitation ? { onElicitation: this.onElicitation } : {}),
 		});
 		const log = this.log;
 		if (log) client.onNotification("notifications/message", (params) => log.write(this.entry.name, params));
@@ -399,19 +436,27 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			client.onNotification("notifications/tools/list_changed", () => {
 				void this.refreshTools(client);
 			});
+			client.onNotification("notifications/prompts/list_changed", () => {
+				void this.refreshPrompts(client);
+			});
 			const stdio = transport instanceof StdioTransport ? transport : undefined;
 			client.onClose(() => this.handleClientClose(client, stdio));
 			// Servers without the tools capability (prompts or resources only) do not answer tools/list.
 			const tools = client.serverCapabilities?.tools ? await client.listTools() : [];
+			const prompts = client.serverCapabilities?.prompts
+				? await withoutTemplates(() => client.listPrompts(), [])
+				: [];
 			if (this.closed) throw new Error("shut down while connecting");
 			if (client.connectionState !== "connected") throw new Error("connection closed during setup");
 			this.client = client;
 			this.tools = tools;
+			this.prompts = prompts;
 			this.hasResources = client.serverCapabilities?.resources !== undefined;
 			this.instructions = client.instructions?.trim() || undefined;
 			this.state = "connected";
 			this.error = undefined;
 			this.onTools(this);
+			if (prompts.length > 0) this.onPrompts?.(this);
 			this.changed();
 			if (!this.used) this.closeWhenUnused(client);
 			return client;
@@ -464,6 +509,18 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			this.onTools(this);
 		} catch (error) {
 			this.error = `Failed to refresh tools: ${errorMessage(error)}`;
+		}
+		this.changed();
+	}
+
+	private async refreshPrompts(client: McpClient): Promise<void> {
+		try {
+			const prompts = await withoutTemplates(() => client.listPrompts(), []);
+			if (this.client !== client || this.closed) return;
+			this.prompts = prompts;
+			this.onPrompts?.(this);
+		} catch (error) {
+			this.error = `Failed to refresh prompts: ${errorMessage(error)}`;
 		}
 		this.changed();
 	}

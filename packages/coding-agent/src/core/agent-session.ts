@@ -37,10 +37,12 @@ import {
 	contentText,
 	getCurrentSystemMessage,
 	getCurrentTools,
+	getPromptCacheTtlMs,
 	type ModelsSimpleStreamOptions,
 	retryDelayMs,
 	type Tool,
 } from "@nycode/ai";
+import { isContextManagementDisabledForSession } from "@nycode/ai/api/anthropic-messages";
 import type {
 	AssistantMessage,
 	AuthResult,
@@ -65,6 +67,11 @@ import {
 	resetApiProviders,
 	streamSimple,
 } from "@nycode/ai/compat";
+import {
+	type CompactUpToHandler,
+	getCompactUpToHandler,
+	setCompactUpToHandler,
+} from "../extensions/git-checkpoint/checkpoints.ts";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
@@ -77,6 +84,9 @@ import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import {
+	applyMicrocompaction,
+	buildAnthropicContextManagementConfig,
+	buildPostCompactionAttachment,
 	type CompactionPreparation,
 	type CompactionResult,
 	calculateContextTokens,
@@ -86,8 +96,16 @@ import {
 	estimateProjectedContextTokens,
 	estimateTokens,
 	generateBranchSummary,
+	IdleCompactionController,
+	POST_COMPACT_CUSTOM_TYPE,
+	type PostCompactSkillInput,
+	type PostCompactTodoItem,
+	planMicrocompaction,
 	prepareCompaction,
+	prepareCompactionUpTo,
+	resolveMicrocompactConfig,
 	shouldCompact,
+	shouldTripAutoCompactCircuitBreaker,
 } from "./compaction/index.ts";
 import { getSessionCompactAt } from "./compaction/session-limit.ts";
 import { compactWhenOverLimit, warnInvalidCompactAt } from "./compaction/threshold.ts";
@@ -328,7 +346,8 @@ export interface AgentSessionConfig {
 	/** Canonical model/auth runtime used by coding-agent internals. */
 	modelRuntime: ModelRuntime;
 	/** Keeps the prompt cache entry of the last session request warm. */
-	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
+	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
+		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
 	/** Initial active built-in tool names. Default: [read, bash, edit, write] */
 	initialActiveToolNames?: string[];
 	/**
@@ -388,6 +407,8 @@ export type PromptDisposition = QueuedInputDisposition | "started";
 export interface PromptOptions {
 	/** Whether to dispatch extension commands and expand skill commands and prompt templates (default: true) */
 	expandPromptTemplates?: boolean;
+	/** When true, skip command dispatch, input transforms, skill expansion, and template expansion, sending text verbatim. */
+	verbatim?: boolean;
 	/** Image attachments */
 	images?: ImageContent[];
 	/** When streaming, how to queue the message: "steer" (interrupt) or "followUp" (wait). Required if streaming. */
@@ -496,6 +517,11 @@ export class AgentSession {
 	private _compactionAbortController: AbortController | undefined = undefined;
 	private _autoCompactionAbortController: AbortController | undefined = undefined;
 	private _overflowRecoveryAttempted = false;
+	private _consecutiveAutoCompactFailures = 0;
+	private _autoCompactCircuitBreakerWarned = false;
+	private readonly _idleCompaction: IdleCompactionController;
+	private _idleReapTimer: ReturnType<typeof setTimeout> | undefined;
+	private _compactUpToHandler: CompactUpToHandler | undefined;
 
 	// Branch summarization state
 	private _branchSummaryAbortController: AbortController | undefined = undefined;
@@ -562,7 +588,8 @@ export class AgentSession {
 	private _extensionsBound = false;
 
 	private _modelRuntime: ModelRuntime;
-	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
+	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
+		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
 
 	// Tool registry for extension getTools/setTools
 	private _toolRegistry: Map<string, AgentTool> = new Map();
@@ -600,8 +627,35 @@ export class AgentSession {
 		this._cwd = config.cwd;
 		this._modelRuntime = config.modelRuntime;
 		this._cacheWarmer = config.cacheWarmer;
+		const sessionSelf = this;
+		this._idleCompaction = new IdleCompactionController({
+			get hasUI() {
+				return sessionSelf._extensionRunner?.hasUI() ?? false;
+			},
+			isStreaming: () => this.isStreaming,
+			isCompacting: () => this.isCompacting,
+			hasPendingMessages: () => this.pendingMessageCount > 0,
+			getContextTokens: () => this.getContextUsage()?.tokens,
+			getEffectiveWindow: () => this._limitsModel()?.contextWindow,
+			getLeafId: () => this.sessionManager.getLeafId(),
+			isCacheWarmerEligible: () => this._cacheWarmer?.isIdleCompactionEligible?.() ?? true,
+			cancelCacheWarmer: () => this._cacheWarmer?.cancel(),
+			compact: () => this.compact(),
+			onCompacted: (notice) => {
+				this._extensionUIContext?.notify(notice, "info");
+			},
+			getConfig: () => {
+				const compaction = this.settingsManager.getSettings().compaction;
+				return {
+					enabled: this.autoCompactionEnabled,
+					idleMinutes: compaction?.idleMinutes,
+					idleThresholdRatio: compaction?.idleThresholdRatio,
+				};
+			},
+		});
 		if (this._cacheWarmer) {
 			this._cacheWarmer.onWarmed = (entry) => this._emit({ type: "entry_appended", entry });
+			this._cacheWarmer.onIdleStopped = () => this._idleCompaction.onCacheWarmerIdleStopped();
 		}
 		this._extensionRunnerRef = config.extensionRunnerRef;
 		this._initialActiveToolNames = config.initialActiveToolNames;
@@ -929,7 +983,54 @@ export class AgentSession {
 		);
 	}
 
+	/** Run client-side stepped microcompaction when enabled and cache-safe; returns true if any edits were applied. */
+	private _runLocalMicrocompaction(): boolean {
+		const compactionSettings = this.settingsManager.getSettings().compaction;
+		const config = resolveMicrocompactConfig(compactionSettings?.microcompact, process.env);
+		if (config.mode === "off" || config.mode === "server") return false;
+
+		const model = this._limitsModel();
+		const branchEntries = this.sessionManager.getBranch();
+		const projection = this.sessionManager.buildSessionProjection();
+		const prefixTtlMs = model ? getPromptCacheTtlMs(model, undefined) : undefined;
+		const serverContextManagementActive =
+			model !== undefined &&
+			!isContextManagementDisabledForSession(this.sessionId) &&
+			buildAnthropicContextManagementConfig({
+				api: model.api,
+				microcompact: compactionSettings?.microcompact,
+				contextManagement: compactionSettings?.contextManagement,
+				env: process.env,
+			}) !== undefined;
+
+		const plan = planMicrocompaction(
+			branchEntries,
+			config,
+			{
+				api: model?.api,
+				provider: model?.provider,
+				contextWindow: model?.contextWindow,
+				prefixTtlMs,
+				serverContextManagementActive,
+			},
+			projection,
+		);
+		if (!plan) return false;
+
+		const applied = applyMicrocompaction(this.sessionManager, plan);
+		if (applied.appliedCount > 0) {
+			for (const editId of applied.editEntryIds) {
+				const entry = this.sessionManager.getEntry(editId);
+				if (entry) this._emit({ type: "entry_appended", entry });
+			}
+			this._refreshFinalizedContext();
+			return true;
+		}
+		return false;
+	}
+
 	private async _compactBeforeNextAssistantResponse(context: AgentContext): Promise<AgentContext> {
+		this._runLocalMicrocompaction();
 		const projection = this.sessionManager.buildSessionProjection();
 		// A virtual selection is checked in prepareRequest, against the model the request is routed to.
 		const model = this.model;
@@ -1277,6 +1378,25 @@ export class AgentSession {
 		});
 	}
 
+	private _cancelIdleReapTimer(): void {
+		if (this._idleReapTimer !== undefined) {
+			clearTimeout(this._idleReapTimer);
+			this._idleReapTimer = undefined;
+		}
+	}
+
+	private _scheduleIdleReapTimer(): void {
+		this._cancelIdleReapTimer();
+		const rawDelay = Number(process.env.NYCODE_IDLE_REAP_MS);
+		const delayMs = Number.isFinite(rawDelay) && rawDelay > 0 ? rawDelay : 30_000;
+		const timer = setTimeout(() => {
+			this._idleReapTimer = undefined;
+			this.sessionManager.evictColdPayloads();
+		}, delayMs);
+		timer.unref?.();
+		this._idleReapTimer = timer;
+	}
+
 	private async _emitAgentSettled(): Promise<void> {
 		this._cacheWarmer?.onAgentSettled();
 		this._isAgentRunActive = false;
@@ -1287,6 +1407,8 @@ export class AgentSession {
 			// nycode: K9 absolute-size compaction safety net, awaited here so `-p` does not exit mid-compaction
 			await this._compactAtThreshold(aborted);
 			this._emit({ type: "agent_settled", aborted });
+			this._idleCompaction.onAgentSettled();
+			this._scheduleIdleReapTimer();
 		} finally {
 			this._isEmittingAgentSettled = false;
 		}
@@ -1305,6 +1427,10 @@ export class AgentSession {
 
 	/** Internal handler for agent events - shared by subscribe and reconnect */
 	private _handleAgentEvent = async (event: AgentEvent): Promise<void> => {
+		if (event.type === "agent_start") {
+			this._cancelIdleReapTimer();
+			this._idleCompaction.onUserActivity();
+		}
 		// An abort requested while the run was starting, e.g. during before_agent_start, stops it
 		// here. agent_start is awaited before the first request.
 		if (event.type === "agent_start" && this._agentRunAbortRequested) this.agent.abort();
@@ -1638,8 +1764,16 @@ export class AgentSession {
 		);
 		this._disconnectFromAgent();
 		this._eventListeners = [];
+		this._cancelIdleReapTimer();
+		this._idleCompaction.onSessionSwitch();
+		this._idleCompaction.dispose();
+		if (this._compactUpToHandler && getCompactUpToHandler() === this._compactUpToHandler) {
+			setCompactUpToHandler(undefined);
+		}
+		this._compactUpToHandler = undefined;
 		if (this._cacheWarmer) {
 			this._cacheWarmer.onWarmed = undefined;
+			this._cacheWarmer.onIdleStopped = undefined;
 			this._cacheWarmer.cancel();
 		}
 		if (this._managedMaxBudgetEnv) {
@@ -2118,6 +2252,8 @@ export class AgentSession {
 	 * @param onStarted Called once the run's messages are prepared, before the first request.
 	 */
 	private async _startRun(trigger: BeforeAgentStartTrigger, onStarted?: () => void): Promise<void> {
+		this._cancelIdleReapTimer();
+		this._idleCompaction.onUserActivity();
 		const initialBudgetError = this._checkBudgetLimit();
 		if (initialBudgetError) {
 			throw new Error(initialBudgetError);
@@ -2192,6 +2328,9 @@ export class AgentSession {
 	 * system patch first when the prompt changed.
 	 */
 	private async _prepareRun(trigger: BeforeAgentStartTrigger): Promise<AgentMessage[]> {
+		// Apply stepped local microcompaction before checking full compaction.
+		this._runLocalMicrocompaction();
+
 		// Check if we need to compact before sending (catches aborted responses).
 		// The starting message is sent below, so do not call agent.continue() here.
 		const lastAssistant = this._findLastAssistantMessage();
@@ -2534,7 +2673,9 @@ export class AgentSession {
 			this._deferredSettledActions.push(async () => await this.prompt(text, options));
 			return;
 		}
-		const expandPromptTemplates = options?.expandPromptTemplates ?? true;
+		this._idleCompaction.onUserActivity();
+		const verbatim = options?.verbatim === true;
+		const expandPromptTemplates = !verbatim && (options?.expandPromptTemplates ?? true);
 		const preflightResult = options?.preflightResult;
 		// Handle extension commands first (execute immediately, even during streaming)
 		// Extension commands manage their own LLM interaction via nycode.sendMessage()
@@ -2570,22 +2711,28 @@ export class AgentSession {
 	 * Returns the run trigger, or undefined when the prompt was handled or queued.
 	 */
 	private async _preparePrompt(text: string, options?: PromptOptions): Promise<BeforeAgentStartTrigger | undefined> {
-		const sanitizedText = stripInvisibleChars(text);
-		const expandPromptTemplates = options?.expandPromptTemplates ?? true;
+		const verbatim = options?.verbatim === true;
+		const sanitizedText = verbatim ? text : stripInvisibleChars(text);
+		const expandPromptTemplates = !verbatim && (options?.expandPromptTemplates ?? true);
 		const preflightResult = options?.preflightResult;
 
-		// Emit input event for extension interception (before skill/template expansion)
-		const processedInput = await this._runInputHandlers(
-			sanitizedText,
-			options?.images,
-			options?.source ?? "interactive",
-			this.isStreaming ? options?.streamingBehavior : undefined,
-		);
-		if (!processedInput) {
-			preflightResult?.("handled");
-			return undefined;
+		let currentText = sanitizedText;
+		let currentImages = options?.images;
+		if (!verbatim) {
+			// Emit input event for extension interception (before skill/template expansion)
+			const processedInput = await this._runInputHandlers(
+				sanitizedText,
+				options?.images,
+				options?.source ?? "interactive",
+				this.isStreaming ? options?.streamingBehavior : undefined,
+			);
+			if (!processedInput) {
+				preflightResult?.("handled");
+				return undefined;
+			}
+			currentText = processedInput.text;
+			currentImages = processedInput.images;
 		}
-		const { text: currentText, images: currentImages } = processedInput;
 
 		// Expand skill commands (/skill:name args) and prompt templates (/template args)
 		let expandedText = currentText;
@@ -2675,7 +2822,7 @@ export class AgentSession {
 		const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1).trim();
 
 		const skill = this.resourceLoader.getSkills().skills.find((s) => s.name === skillName);
-		if (!skill) return text; // Unknown skill, pass through
+		if (!skill || skill.userInvocable === false) return text; // Unknown or non-user-invocable skill, pass through
 
 		try {
 			const content = readFileSync(skill.filePath, "utf-8");
@@ -2699,6 +2846,7 @@ export class AgentSession {
 		behavior: "steer" | "followUp",
 		source: InputSource,
 	): Promise<QueuedInputDisposition> {
+		this._idleCompaction.onUserActivity();
 		if (text.startsWith("/")) {
 			this._throwIfExtensionCommand(text);
 		}
@@ -3018,6 +3166,25 @@ export class AgentSession {
 		}
 
 		const previousModel = this.model;
+		if (
+			previousModel &&
+			this.autoCompactionEnabled &&
+			model.contextWindow > 0 &&
+			previousModel.contextWindow > 0 &&
+			model.contextWindow < previousModel.contextWindow
+		) {
+			const targetSettings = this.settingsManager.getCompactionSettings(model);
+			const projection = this.sessionManager.buildSessionProjection();
+			const currentTokens = estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens;
+			if (currentTokens > model.contextWindow - targetSettings.reserveTokens) {
+				try {
+					await this.compact();
+				} catch {
+					// If compaction cannot run (e.g. session too small or already compacted), continue switching models.
+				}
+			}
+		}
+
 		const thinkingLevel = this._getThinkingLevelForModelSwitch(model);
 		this.agent.state.model = model;
 		this.sessionManager.appendModelChange(model.provider, model.id);
@@ -3276,6 +3443,94 @@ export class AgentSession {
 		this._resolveIdleWaitIfIdle();
 	}
 
+	private _resetAutoCompactCircuitBreaker(): void {
+		this._consecutiveAutoCompactFailures = 0;
+		this._autoCompactCircuitBreakerWarned = false;
+	}
+
+	private _isAutoCompactCircuitBreakerTripped(reason: "overflow" | "threshold"): boolean {
+		if (!shouldTripAutoCompactCircuitBreaker(this._consecutiveAutoCompactFailures)) {
+			return false;
+		}
+		if (!this._autoCompactCircuitBreakerWarned) {
+			this._autoCompactCircuitBreakerWarned = true;
+			const warningMessage =
+				"Auto-compaction paused after 3 consecutive failures. Run /compact manually or start a /new session to reset.";
+			this._extensionUIContext?.notify(warningMessage, "warning");
+			this._emit({
+				type: "compaction_end",
+				reason,
+				result: undefined,
+				aborted: false,
+				willRetry: false,
+				errorMessage: warningMessage,
+			});
+		}
+		return true;
+	}
+
+	/** Append a hidden post-compaction context attachment with recent files, active skills, and active todos. */
+	private _appendPostCompactionAttachment(entriesBeforeCompact: readonly SessionEntry[]): void {
+		const activeSkills: PostCompactSkillInput[] = [];
+		for (let i = 0; i < entriesBeforeCompact.length; i++) {
+			const entry = entriesBeforeCompact[i];
+			if (entry.type !== "message" || entry.message.role !== "user") continue;
+			const parsed = parseSkillBlock(contentText(entry.message.content, ""));
+			if (parsed) {
+				activeSkills.push({
+					name: parsed.name,
+					content: parsed.content,
+					invokedAt: entry.message.timestamp ?? i,
+				});
+			}
+		}
+
+		const activeTodos: PostCompactTodoItem[] = [];
+		const latestTodoEntry = entriesBeforeCompact.findLast(
+			(entry) => entry.type === "custom" && entry.customType === "nycode:todo",
+		);
+		if (
+			latestTodoEntry &&
+			latestTodoEntry.type === "custom" &&
+			latestTodoEntry.data &&
+			typeof latestTodoEntry.data === "object"
+		) {
+			const rawTodos = (latestTodoEntry.data as { todos?: unknown }).todos;
+			if (Array.isArray(rawTodos)) {
+				for (const item of rawTodos) {
+					if (!item || typeof item !== "object") continue;
+					const record = item as { id?: unknown; text?: unknown; content?: unknown; status?: unknown };
+					const content =
+						typeof record.text === "string"
+							? record.text
+							: typeof record.content === "string"
+								? record.content
+								: undefined;
+					const status = typeof record.status === "string" ? record.status : undefined;
+					if (content && status && status !== "completed" && status !== "cancelled") {
+						activeTodos.push({
+							...(record.id !== undefined ? { id: String(record.id) } : {}),
+							content,
+							status,
+						});
+					}
+				}
+			}
+		}
+
+		const attachment = buildPostCompactionAttachment({
+			entriesBeforeCompact,
+			cwd: this._cwd,
+			...(activeSkills.length > 0 ? { activeSkills } : {}),
+			...(activeTodos.length > 0 ? { activeTodos } : {}),
+		});
+		if (!attachment.content) return;
+
+		const entryId = this.sessionManager.appendCustomMessageEntry(POST_COMPACT_CUSTOM_TYPE, attachment.content, false);
+		const entry = this.sessionManager.getEntry(entryId);
+		if (entry) this._emit({ type: "entry_appended", entry });
+	}
+
 	/**
 	 * Manually compact the session context.
 	 *
@@ -3292,6 +3547,21 @@ export class AgentSession {
 	 * @param customInstructions Optional instructions for the compaction summary
 	 */
 	async compact(customInstructions?: string): Promise<CompactionResult> {
+		return this._runManualCompaction(customInstructions);
+	}
+
+	/**
+	 * Partially compact entries strictly before `firstKeptEntryId`, preserving recent
+	 * messages from `firstKeptEntryId` through the current leaf without moving `leafId` backwards.
+	 */
+	async compactUpTo(firstKeptEntryId: string, customInstructions?: string): Promise<CompactionResult> {
+		return this._runManualCompaction(customInstructions, firstKeptEntryId);
+	}
+
+	private async _runManualCompaction(
+		customInstructions?: string,
+		targetFirstKeptEntryId?: string,
+	): Promise<CompactionResult> {
 		await this.abort();
 		this._compactionAbortController = new AbortController();
 		this._emit({ type: "compaction_start", reason: "manual" });
@@ -3307,8 +3577,14 @@ export class AgentSession {
 			const settings = this.settingsManager.getCompactionSettings(model);
 			const pathEntries = this.sessionManager.getBranch();
 
-			const preparation = prepareCompaction(pathEntries, settings);
+			const preparation =
+				targetFirstKeptEntryId !== undefined
+					? prepareCompactionUpTo(pathEntries, targetFirstKeptEntryId, settings)
+					: prepareCompaction(pathEntries, settings);
 			if (!preparation) {
+				if (targetFirstKeptEntryId !== undefined) {
+					throw new Error("Nothing to compact before the selected entry");
+				}
 				// Check why we can't compact
 				const lastEntry = pathEntries[pathEntries.length - 1];
 				if (lastEntry?.type === "compaction") {
@@ -3374,15 +3650,21 @@ export class AgentSession {
 				throw new Error("Compaction cancelled");
 			}
 
-			this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
-			const newEntries = this.sessionManager.getEntries();
+			const compactionEntryId = this.sessionManager.appendCompaction(
+				summary,
+				firstKeptEntryId,
+				tokensBefore,
+				details,
+				fromExtension,
+				usage,
+			);
+			this._resetAutoCompactCircuitBreaker();
+			this._appendPostCompactionAttachment(pathEntries);
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
 
 			// Get the saved compaction entry for the extension event
-			const savedCompactionEntry = newEntries.find((e) => e.type === "compaction" && e.summary === summary) as
-				| CompactionEntry
-				| undefined;
+			const savedCompactionEntry = this.sessionManager.getEntry(compactionEntryId) as CompactionEntry | undefined;
 
 			if (this._extensionRunner && savedCompactionEntry) {
 				await this._extensionRunner.emit({
@@ -3534,6 +3816,9 @@ export class AgentSession {
 		const recoverableLength =
 			sameModel && assistantIsProjected && isRecoverableLength(assistantMessage, messageModel.maxTokens);
 		if (contextOverflow || recoverableLength) {
+			if (this._isAutoCompactCircuitBreakerTripped("overflow")) {
+				return false;
+			}
 			const willRetry = assistantMessage.stopReason !== "stop";
 
 			// Case 2: the response completed successfully. Compact, but do not retry because
@@ -3605,6 +3890,9 @@ export class AgentSession {
 			contextTokens = directContextTokens;
 		}
 		if (shouldCompact(contextTokens, contextWindow, settings)) {
+			if (this._isAutoCompactCircuitBreakerTripped("threshold")) {
+				return false;
+			}
 			return await this._runAutoCompaction("threshold", false);
 		}
 		return false;
@@ -3621,6 +3909,9 @@ export class AgentSession {
 	 * @returns Whether the post-run loop should call `agent.continue()`
 	 */
 	private async _runAutoCompaction(reason: "overflow" | "threshold", willRetry: boolean): Promise<boolean> {
+		if (this._isAutoCompactCircuitBreakerTripped(reason)) {
+			return false;
+		}
 		const model = this.model;
 		const settings = this.settingsManager.getCompactionSettings(model);
 		let abortController: AbortController | undefined;
@@ -3700,15 +3991,21 @@ export class AgentSession {
 			}
 			abortController.signal.throwIfAborted();
 
-			this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
-			const newEntries = this.sessionManager.getEntries();
+			const compactionEntryId = this.sessionManager.appendCompaction(
+				summary,
+				firstKeptEntryId,
+				tokensBefore,
+				details,
+				fromExtension,
+				usage,
+			);
+			this._resetAutoCompactCircuitBreaker();
+			this._appendPostCompactionAttachment(pathEntries);
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
 
 			// Get the saved compaction entry for the extension event
-			const savedCompactionEntry = newEntries.find((e) => e.type === "compaction" && e.summary === summary) as
-				| CompactionEntry
-				| undefined;
+			const savedCompactionEntry = this.sessionManager.getEntry(compactionEntryId) as CompactionEntry | undefined;
 
 			if (this._extensionRunner && savedCompactionEntry) {
 				await this._extensionRunner.emit({
@@ -3739,6 +4036,9 @@ export class AgentSession {
 			const message = error instanceof Error ? error.message : "compaction failed";
 			const aborted = abortController?.signal.aborted === true || cancelledByExtension;
 			if (started) {
+				if (!aborted) {
+					this._consecutiveAutoCompactFailures++;
+				}
 				const errorMessage = aborted
 					? undefined
 					: reason === "overflow"
@@ -3900,12 +4200,15 @@ export class AgentSession {
 				sourceInfo: template.sourceInfo,
 			}));
 
-			const skills: SlashCommandInfo[] = this._resourceLoader.getSkills().skills.map((skill) => ({
-				name: `skill:${skill.name}`,
-				description: skill.description,
-				source: "skill",
-				sourceInfo: skill.sourceInfo,
-			}));
+			const skills: SlashCommandInfo[] = this._resourceLoader
+				.getSkills()
+				.skills.filter((skill) => skill.userInvocable !== false)
+				.map((skill) => ({
+					name: `skill:${skill.name}`,
+					description: skill.description,
+					source: "skill",
+					sourceInfo: skill.sourceInfo,
+				}));
 
 			return [...extensionCommands, ...templates, ...skills];
 		};
@@ -3986,7 +4289,10 @@ export class AgentSession {
 				compact: (options) => {
 					void (async () => {
 						try {
-							const result = await this.compact(options?.customInstructions);
+							const firstKeptEntryId = (options as { firstKeptEntryId?: string } | undefined)?.firstKeptEntryId;
+							const result = firstKeptEntryId
+								? await this.compactUpTo(firstKeptEntryId, options?.customInstructions)
+								: await this.compact(options?.customInstructions);
 							options?.onComplete?.(result);
 						} catch (error) {
 							const err = error instanceof Error ? error : new Error(String(error));
@@ -4208,6 +4514,10 @@ export class AgentSession {
 		}
 		this._bindExtensionCore(this._extensionRunner);
 		this._applyExtensionBindings(this._extensionRunner);
+		const compactUpToHandler: CompactUpToHandler = (firstKeptEntryId, customInstructions) =>
+			this.compactUpTo(firstKeptEntryId, customInstructions);
+		this._compactUpToHandler = compactUpToHandler;
+		setCompactUpToHandler(compactUpToHandler);
 
 		const defaultActiveToolNames = this._baseToolsOverride
 			? Object.keys(this._baseToolsOverride)
@@ -4420,6 +4730,7 @@ export class AgentSession {
 		onChunk?: (chunk: string) => void,
 		options?: { excludeFromContext?: boolean; id?: string; operations?: BashOperations },
 	): Promise<BashResult> {
+		this._idleCompaction.onUserActivity();
 		const abortController = new AbortController();
 		this._bashAbortControllers.add(abortController);
 
@@ -4717,6 +5028,7 @@ export class AgentSession {
 			// Update finalized context from the canonical session projection.
 			this._refreshFinalizedContext();
 			this._restoreToolsFromTranscript();
+			this._idleCompaction.onSessionSwitch();
 
 			// The selected context is installed; session_tree handlers may now prompt or navigate again.
 			this._branchSummaryAbortController = undefined;

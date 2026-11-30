@@ -276,3 +276,80 @@ export function killProcessTree(pid: number): void {
 		}
 	}
 }
+
+function isProcessGroupAlive(pid: number): boolean {
+	try {
+		process.kill(-pid, 0);
+		return true;
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code === "EPERM") return true;
+	}
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (err) {
+		return (err as NodeJS.ErrnoException).code === "EPERM";
+	}
+}
+
+/**
+ * Gracefully terminate a process tree: sends SIGTERM and waits up to `graceMs`
+ * for the process group to exit cleanly (removing locks and flushing buffers),
+ * then escalates to SIGKILL via `killProcessTree`. On Windows sends `taskkill /T`
+ * before escalating to `taskkill /F /T`.
+ */
+export async function killProcessTreeGraceful(pid: number, graceMs = 2000): Promise<void> {
+	if (graceMs <= 0) {
+		killProcessTree(pid);
+		return;
+	}
+	if (process.platform === "win32") {
+		try {
+			const soft = spawn(getTaskkillPath(), ["/T", "/PID", String(pid)], {
+				stdio: "ignore",
+				detached: true,
+				windowsHide: true,
+			});
+			soft.once("error", () => {});
+		} catch {
+			// Fall through to forced kill.
+		}
+		await new Promise<void>((resolve) => {
+			const timer = setTimeout(resolve, Math.min(graceMs, 500));
+			timer.unref?.();
+		});
+		killProcessTree(pid);
+		return;
+	}
+
+	let signaled = false;
+	try {
+		process.kill(-pid, "SIGTERM");
+		signaled = true;
+	} catch {
+		try {
+			process.kill(pid, "SIGTERM");
+			signaled = true;
+		} catch {
+			// Already exited.
+			return;
+		}
+	}
+	if (!signaled) return;
+
+	const deadline = Date.now() + graceMs;
+	const pollMs = 50;
+	while (Date.now() < deadline) {
+		if (!isProcessGroupAlive(pid)) return;
+		const remaining = deadline - Date.now();
+		if (remaining <= 0) break;
+		await new Promise<void>((resolve) => {
+			const timer = setTimeout(resolve, Math.min(pollMs, remaining));
+			timer.unref?.();
+		});
+	}
+
+	if (isProcessGroupAlive(pid)) {
+		killProcessTree(pid);
+	}
+}

@@ -70,6 +70,10 @@ export function tryParseJson(text: string):
 				suppressOriginalPrompt?: boolean;
 				updatedToolOutput?: unknown;
 				updatedMCPToolOutput?: unknown;
+				retry?: boolean;
+				worktreePath?: string;
+				watchPaths?: string[];
+				decision?: { behavior?: string; message?: string };
 			};
 			decision?: string;
 			reason?: string;
@@ -204,15 +208,13 @@ function fieldDecision(parsed: ReturnType<typeof tryParseJson>): HookDecision {
 		};
 	if (specific?.permissionDecision === "deny")
 		return { block: true, reason: specific.permissionDecisionReason ?? "Blocked by hook" };
-	// Claude's "defer" exits gracefully so the tool can be resumed later; nycode cannot
-	// resume a deferred call, so running it now would invert the intent. The block
-	// carries its own explanation (the hook's reason is ignored for defer, as
-	// documented).
 	if (specific?.permissionDecision === "defer")
 		return {
 			block: true,
 			defer: true,
-			reason: "Tool call deferred by hook; nycode cannot resume a deferred call, so it was not run.",
+			reason:
+				specific.permissionDecisionReason ??
+				"Tool call deferred by hook; pause for approval and resume with --resume.",
 		};
 	if (parsed?.decision === "block") return { block: true, reason: parsed.reason ?? "Blocked by hook" };
 	return { block: false };

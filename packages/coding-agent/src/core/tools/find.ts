@@ -1,3 +1,4 @@
+import { stat as fsStat } from "node:fs/promises";
 import { createInterface } from "node:readline";
 import { spawn } from "child_process";
 import { Minimatch } from "minimatch";
@@ -29,7 +30,13 @@ const findSchema = Type.Object({
 			"Glob pattern relative to the search directory, e.g. 'src/**/*.ts'. Without '/', e.g. '*.ts', it matches file names at any depth",
 	}),
 	path: Type.Optional(Type.String({ description: "Directory to search in (default: current directory)" })),
+	offset: Type.Optional(
+		Type.Number({ description: "Skip the first N results before applying limit (0-based, default: 0)" }),
+	),
 	limit: Type.Optional(Type.Number({ description: "Maximum number of results (default: 1000)" })),
+	sortByMtime: Type.Optional(
+		Type.Boolean({ description: "Sort results by modification time descending (default: true)" }),
+	),
 });
 
 export const findToolSystemPromptContribution = {
@@ -40,6 +47,28 @@ export const findToolSystemPromptContribution = {
 export type FindToolInput = Static<typeof findSchema>;
 
 const DEFAULT_LIMIT = 1000;
+const MAX_STAT_CANDIDATES = 5000;
+const STAT_BATCH_SIZE = 32;
+
+async function sortCandidatesByMtime(searchPath: string, candidates: string[]): Promise<string[]> {
+	const entries: Array<{ rel: string; mtimeMs: number }> = new Array(candidates.length);
+	for (let i = 0; i < candidates.length; i += STAT_BATCH_SIZE) {
+		const slice = candidates.slice(i, i + STAT_BATCH_SIZE);
+		const stats = await Promise.all(
+			slice.map(async (rel) => {
+				try {
+					const s = await fsStat(path.resolve(searchPath, rel));
+					return { rel, mtimeMs: s.mtimeMs };
+				} catch {
+					return { rel, mtimeMs: 0 };
+				}
+			}),
+		);
+		for (let j = 0; j < stats.length; j++) entries[i + j] = stats[j];
+	}
+	entries.sort((a, b) => b.mtimeMs - a.mtimeMs || a.rel.localeCompare(b.rel));
+	return entries.map((e) => e.rel);
+}
 
 export interface FindToolDetails {
 	truncation?: TruncationResult;
@@ -81,7 +110,7 @@ export function createFindToolDefinition(
 		parameters: findSchema,
 		async execute(
 			_toolCallId,
-			{ pattern, path: searchDir, limit }: { pattern: string; path?: string; limit?: number },
+			{ pattern, path: searchDir, offset, limit, sortByMtime }: FindToolInput,
 			signal?: AbortSignal,
 			_onUpdate?,
 			ctx?: ExtensionContext,
@@ -112,6 +141,8 @@ export function createFindToolDefinition(
 						const searchPath = resolveToCwd(searchDir || ".", ctx?.cwd || cwd);
 						// fd treats --max-results 0 as unlimited, so a limit below 1 means 1.
 						const effectiveLimit = Math.max(1, Math.floor(limit ?? DEFAULT_LIMIT));
+						const effectiveOffset =
+							offset && offset > 0 ? Math.min(Math.floor(offset), Number.MAX_SAFE_INTEGER) : 0;
 						const ops = customOps ?? defaultFindOperations;
 
 						// If custom operations provide glob(), use that instead of fd.
@@ -124,16 +155,17 @@ export function createFindToolDefinition(
 								settle(() => reject(new Error("Operation aborted")));
 								return;
 							}
-							// One result past the limit tells "exactly N matches" apart from "more than N".
+							// One result past offset + limit tells "exactly N matches" apart from "more than N".
 							const results = await ops.glob(pattern, searchPath, {
 								ignore: ["**/node_modules/**", "**/.git/**"],
-								limit: effectiveLimit + 1,
+								limit: effectiveOffset + effectiveLimit + 1,
 							});
 							if (signal?.aborted) {
 								settle(() => reject(new Error("Operation aborted")));
 								return;
 							}
-							if (results.length === 0) {
+							const sliced = results.slice(effectiveOffset, effectiveOffset + effectiveLimit);
+							if (sliced.length === 0) {
 								settle(() =>
 									resolve({
 										content: [{ type: "text", text: "No files found matching pattern" }],
@@ -143,11 +175,9 @@ export function createFindToolDefinition(
 								return;
 							}
 
-							const resultLimitReached = results.length > effectiveLimit;
+							const resultLimitReached = results.length > effectiveOffset + effectiveLimit;
 							// Relativize paths against the search root for stable output.
-							const relativized = results
-								.slice(0, effectiveLimit)
-								.map((p) => relativizeFindResultPath(p, searchPath));
+							const relativized = sliced.map((p) => relativizeFindResultPath(p, searchPath));
 							const rawOutput = relativized.join("\n");
 							const truncation = truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER });
 							let resultOutput = truncation.content;
@@ -184,7 +214,7 @@ export function createFindToolDefinition(
 							return;
 						}
 
-						const args: string[] = ["--color=never", "--hidden"];
+						const args: string[] = ["--color=never", "--hidden", "--exclude", ".git"];
 
 						// fd normally ignores .gitignore outside git repos, so keep --no-require-git
 						// there. Inside repos, use fd's default git-aware behavior so parent
@@ -216,13 +246,6 @@ export function createFindToolDefinition(
 						// 'src/*.ts' finds 'src/a.ts' but not 'pkg/src/b.ts'; '**/src/*.ts' finds both.
 						// Absolute patterns are matched as given.
 						const isRelativePathPattern = isPathPattern && !path.isAbsolute(effectivePattern);
-						// fd before 10.5.1 never matches --full-path globs on Windows, and workarounds for that
-						// break on fd 10.5.1 (sharkdp/fd#2067). nycode cannot rely on either fd version, so on
-						// Windows fd lists every entry and minimatch matches path patterns against the path
-						// relative to the search path, or the absolute path for absolute patterns. The options
-						// keep fd's glob behavior: `*` matches dotfiles, `+(a|b)` is literal, and smart case.
-						// A trailing '/**' becomes '/**/*' because minimatch's 'src/**' also matches 'src'
-						// itself and fd's does not.
 						const windowsPathMatcher =
 							process.platform === "win32" && isPathPattern
 								? new Minimatch(effectivePattern.replace(/\/\*\*$/, "/**/*"), {
@@ -231,16 +254,18 @@ export function createFindToolDefinition(
 										nocase: ignoreCase,
 									})
 								: undefined;
+						const useMtimeSort = sortByMtime !== false;
+						const scanCap = useMtimeSort
+							? Math.max(MAX_STAT_CANDIDATES, effectiveOffset + effectiveLimit + 1)
+							: effectiveOffset + effectiveLimit + 1;
 						if (windowsPathMatcher) {
 							args.push("--", "", searchPath);
 						} else {
-							// One result past the limit tells "exactly N matches" apart from "more than N" (#7121).
-							args.push("--glob", "--max-results", String(effectiveLimit + 1));
+							// Gather up to MAX_STAT_CANDIDATES before mtime sorting so recently modified files
+							// later in the directory walk are not missed.
+							args.push("--glob", "--max-results", String(scanCap));
 							if (isPathPattern) args.push("--full-path");
 							if (isRelativePathPattern) {
-								// fd matches the absolute path, so the pattern is prefixed with the glob-escaped
-								// search path. Smart case is decided by the user's pattern, not by the search
-								// path's letters, so it is set explicitly.
 								const escapedRoot = searchPath.replace(/\/+$/, "").replace(/[\\*?[\]{}]/g, "\\$&");
 								effectivePattern = `${escapedRoot}/${effectivePattern}`;
 								if (ignoreCase) args.push("--ignore-case");
@@ -254,13 +279,8 @@ export function createFindToolDefinition(
 						const child = spawn(fdPath, args, { stdio: ["ignore", "pipe", "pipe"] });
 						const rl = createInterface({ input: child.stdout });
 						let stderr = "";
-						// Results within the limit, stored only up to the first one past the byte cap:
-						// truncateHead drops the rest anyway, so they are counted but not kept.
-						const storedResults: string[] = [];
-						let resultCount = 0;
-						// Byte size of all results within the limit, each counted with a trailing newline.
-						let outputBytes = 0;
-						let resultLimitReached = false;
+						const candidates: string[] = [];
+						let hitScanCap = false;
 
 						stopChild = () => {
 							if (!child.killed) {
@@ -281,15 +301,12 @@ export function createFindToolDefinition(
 							if (!line) return;
 							const result = relativizeFindResultPath(line, searchPath);
 							if (windowsPathMatcher && !windowsPathMatcher.match(isRelativePathPattern ? result : line)) return;
-							if (resultCount === effectiveLimit) {
-								resultLimitReached = true;
-								// Without --max-results, fd keeps listing after the limit.
+							if (candidates.length >= scanCap) {
+								hitScanCap = true;
 								if (windowsPathMatcher) stopChild?.();
 								return;
 							}
-							resultCount++;
-							if (outputBytes - 1 <= DEFAULT_MAX_BYTES) storedResults.push(result);
-							outputBytes += Buffer.byteLength(result, "utf-8") + 1;
+							candidates.push(result);
 						});
 
 						child.on("error", (error) => {
@@ -299,54 +316,84 @@ export function createFindToolDefinition(
 
 						child.on("close", (code) => {
 							cleanup();
-							if (signal?.aborted) {
-								settle(() => reject(new Error("Operation aborted")));
-								return;
-							}
-							if (code !== 0 && resultCount === 0) {
-								const errorMsg = stderr.trim() || `fd exited with code ${code}`;
-								settle(() => reject(new Error(errorMsg)));
-								return;
-							}
-							if (resultCount === 0) {
-								settle(() =>
-									resolve({
-										content: [{ type: "text", text: "No files found matching pattern" }],
-										details: undefined,
-									}),
-								);
-								return;
-							}
+							void (async () => {
+								try {
+									if (signal?.aborted) {
+										settle(() => reject(new Error("Operation aborted")));
+										return;
+									}
+									if (code !== 0 && candidates.length === 0) {
+										const errorMsg = stderr.trim() || `fd exited with code ${code}`;
+										settle(() => reject(new Error(errorMsg)));
+										return;
+									}
+									if (candidates.length === 0) {
+										settle(() =>
+											resolve({
+												content: [{ type: "text", text: "No files found matching pattern" }],
+												details: undefined,
+											}),
+										);
+										return;
+									}
 
-							// Stored results extend past the byte cap when more exist, so truncateHead decides
-							// truncation as for the full output; only the totals need the unstored rest.
-							const truncation = {
-								...truncateHead(storedResults.join("\n"), { maxLines: Number.MAX_SAFE_INTEGER }),
-								totalLines: resultCount,
-								totalBytes: outputBytes - 1,
-							};
-							let resultOutput = truncation.content;
-							const details: FindToolDetails = {};
-							const notices: string[] = [];
-							if (resultLimitReached) {
-								notices.push(
-									`${effectiveLimit} results limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
-								);
-								details.resultLimitReached = effectiveLimit;
-							}
-							if (truncation.truncated) {
-								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
-								details.truncation = truncation;
-							}
-							if (notices.length > 0) {
-								resultOutput += `\n\n[${notices.join(". ")}]`;
-							}
-							settle(() =>
-								resolve({
-									content: [{ type: "text", text: resultOutput }],
-									details: Object.keys(details).length > 0 ? details : undefined,
-								}),
-							);
+									const ordered = useMtimeSort
+										? await sortCandidatesByMtime(searchPath, candidates)
+										: candidates;
+									if (signal?.aborted) {
+										settle(() => reject(new Error("Operation aborted")));
+										return;
+									}
+									const sliced = ordered.slice(effectiveOffset, effectiveOffset + effectiveLimit);
+									if (sliced.length === 0) {
+										settle(() =>
+											resolve({
+												content: [{ type: "text", text: "No files found matching pattern" }],
+												details: undefined,
+											}),
+										);
+										return;
+									}
+									const resultLimitReached = ordered.length > effectiveOffset + effectiveLimit || hitScanCap;
+
+									const storedResults: string[] = [];
+									let outputBytes = 0;
+									for (const result of sliced) {
+										if (outputBytes - 1 <= DEFAULT_MAX_BYTES) storedResults.push(result);
+										outputBytes += Buffer.byteLength(result, "utf-8") + 1;
+									}
+
+									const truncation = {
+										...truncateHead(storedResults.join("\n"), { maxLines: Number.MAX_SAFE_INTEGER }),
+										totalLines: sliced.length,
+										totalBytes: outputBytes - 1,
+									};
+									let resultOutput = truncation.content;
+									const details: FindToolDetails = {};
+									const notices: string[] = [];
+									if (resultLimitReached) {
+										notices.push(
+											`${effectiveLimit} results limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
+										);
+										details.resultLimitReached = effectiveLimit;
+									}
+									if (truncation.truncated) {
+										notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
+										details.truncation = truncation;
+									}
+									if (notices.length > 0) {
+										resultOutput += `\n\n[${notices.join(". ")}]`;
+									}
+									settle(() =>
+										resolve({
+											content: [{ type: "text", text: resultOutput }],
+											details: Object.keys(details).length > 0 ? details : undefined,
+										}),
+									);
+								} catch (err) {
+									settle(() => reject(err instanceof Error ? err : new Error(String(err))));
+								}
+							})();
 						});
 					} catch (e) {
 						if (signal?.aborted) {

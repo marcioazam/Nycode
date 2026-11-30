@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { Agent, type AgentMessage, setDefaultStreamFn, type ThinkingLevel } from "@nycode/agent-core";
 import type { ModelsSimpleStreamOptions } from "@nycode/ai";
+import { isContextManagementDisabledForSession } from "@nycode/ai/api/anthropic-messages";
 import { clampThinkingLevel, type Message, type Model, streamSimple } from "@nycode/ai/compat";
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
@@ -8,6 +9,7 @@ import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
 import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
 import { CacheWarmer } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
+import { buildAnthropicContextManagementConfig } from "./compaction/index.ts";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
 import type { ExtensionRunner, LoadExtensionsResult, SessionStartEvent, ToolDefinition } from "./extensions/index.ts";
 import { createToolNameMatcher } from "./mcp-servers.ts";
@@ -360,13 +362,29 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		() => settingsManager.getCacheWarmingMode(),
 		async (event) => extensionRunnerRef.current?.emitCacheWarmingDecision(event) ?? event.action,
 	);
-	const buildRequestOptions = (options: ModelsSimpleStreamOptions = {}): ModelsSimpleStreamOptions => {
+	const buildRequestOptions = (
+		model: Model<any>,
+		options: ModelsSimpleStreamOptions = {},
+	): ModelsSimpleStreamOptions => {
 		const providerRetrySettings = settingsManager.getProviderRetrySettings();
 		const httpIdleTimeoutMs = settingsManager.getHttpIdleTimeoutMs();
 		const effectiveTimeoutMs = httpIdleTimeoutMs === 0 ? 2147483647 : httpIdleTimeoutMs;
 		const headerRunner = extensionRunnerRef.current;
+		const compactionSettings = settingsManager.getSettings().compaction;
+		const sessionId = options.sessionId ?? sessionManager.getSessionId();
+		const contextManagement =
+			options.contextManagement ??
+			(isContextManagementDisabledForSession(sessionId)
+				? undefined
+				: buildAnthropicContextManagementConfig({
+						api: model.api,
+						microcompact: compactionSettings?.microcompact,
+						contextManagement: compactionSettings?.contextManagement,
+						env: process.env,
+					}));
 		return {
 			...options,
+			...(contextManagement ? { contextManagement } : {}),
 			timeoutMs: options.timeoutMs ?? providerRetrySettings.timeoutMs ?? effectiveTimeoutMs,
 			websocketConnectTimeoutMs: options.websocketConnectTimeoutMs ?? settingsManager.getWebSocketConnectTimeoutMs(),
 			maxRetries: options.maxRetries ?? providerRetrySettings.maxRetries,
@@ -435,7 +453,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		},
 		convertToLlm: convertToLlmWithBlockImages,
 		streamFn: async (model, context, options) => {
-			let requestOptions = buildRequestOptions(options);
+			let requestOptions = buildRequestOptions(model, options);
 			if (model.api === "anthropic-messages" && requestOptions.fallbackModels === undefined) {
 				const fallbackSettings = settingsManager.getNycodeSettings().fallback;
 				if (fallbackSettings.onOverload) {

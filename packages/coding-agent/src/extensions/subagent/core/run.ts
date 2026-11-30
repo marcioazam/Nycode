@@ -19,12 +19,14 @@ import type { Message, Usage } from "@nycode/ai";
 import { APP_NAME } from "../../../config.ts";
 import { withFileMutationQueue } from "../../../core/tools/file-mutation-queue.ts";
 import { combineUsage } from "../../../core/usage-totals.ts";
+import { emitSubagentTextDelta } from "../../../modes/json-event.ts";
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";
 import { cliSettings } from "../../_shared/settings/cli-settings.ts";
 import { killProcessTree } from "../../_shared/shell/process-tree.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "../fleet/store.ts";
-import { configuredRuntime, finishExitCode, startTracking, stopNote } from "../fleet/tracker.ts";
-import { childNestingEnv, claimSpawns, recordSpawnCost } from "../nesting/index.ts";
+import { configuredRuntime, finishExitCode, startTracking, stopNote, toolCallScope } from "../fleet/tracker.ts";
+import { FORK_PREFIX_1H_ENV, FORK_SNAPSHOT_ENV, type ForkSnapshotManifest } from "../fork/fork-snapshot.ts";
+import { childNestingEnv, claimSpawns, recordSpawnCost, subagentDepth } from "../nesting/index.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { buildCappedRunSummary, getFinalOutput, tailCappedActions } from "../render/render.ts";
 import {
@@ -41,8 +43,10 @@ import {
 	agentHooksEnv,
 	agentInvocationArgs,
 	agentMemoryPromptSection,
+	applyCallOverrides,
 	childPromptBody,
-	taskWithStartContext,
+	forkInvocationArgs,
+	prepareTaskArg,
 	unresolvedToolsError,
 	withMemoryTools,
 } from "./child.ts";
@@ -126,6 +130,12 @@ export interface RunAgentOptions {
 	onUsage?: (provider: string, model: string, usage: Usage, note?: string) => void;
 	/** Invoked once when the child emits its first assistant response (or exits early), to release prefix-staggered peers. */
 	onFirstResponse?: () => void;
+	/** Per-call isolation override ("none" | "worktree"). */
+	isolation?: "none" | "worktree";
+	/** Per-call maxTurns override (1..200). */
+	maxTurns?: number;
+	/** Cache-preserving fork snapshot when `fork: true`. */
+	forkSnapshot?: { manifestPath: string; manifest: ForkSnapshotManifest };
 }
 
 /** Publishes a child run's start/stop for the hooks extension's SubagentStart/Stop.
@@ -240,16 +250,18 @@ export function spawnChild(
 
 /** One line of the child's JSON event stream, or undefined for a blank line, a line
  * that is not JSON, or an event that carries no message. */
-function parseEventLine(line: string): { type?: string; message?: unknown } | undefined {
+function parseEventLine(
+	line: string,
+): { type?: string; message?: unknown; assistantMessageEvent?: { type?: string; delta?: string } } | undefined {
 	if (!line.trim()) return undefined;
-	let event: { type?: string; message?: unknown };
+	let event: { type?: string; message?: unknown; assistantMessageEvent?: { type?: string; delta?: string } };
 	try {
 		event = JSON.parse(line);
 	} catch {
 		return undefined;
 	}
 
-	if (!event.message) return undefined;
+	if (!event.message && !event.assistantMessageEvent) return undefined;
 	return event;
 }
 
@@ -351,9 +363,10 @@ function unknownAgentResult(
 
 async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResult> {
 	const { defaultCwd, agents, agentName, task, cwd, step, signal, onUpdate, makeDetails } = options;
-	const agent = agents.find((a) => a.name === agentName);
+	const foundAgent = agents.find((a) => a.name === agentName);
 
-	if (!agent) return unknownAgentResult(agents, agentName, task, step);
+	if (!foundAgent) return unknownAgentResult(agents, agentName, task, step);
+	const agent = applyCallOverrides(foundAgent, { isolation: options.isolation, maxTurns: options.maxTurns });
 
 	const runCwd = cwd ?? defaultCwd;
 	// Claude's isolation: worktree gives the child an isolated copy of the repository.
@@ -376,28 +389,31 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 		}
 		worktree = created;
 	}
+	const isFork = options.forkSnapshot !== undefined;
 	// Project/local memory is anchored at the SESSION project (defaultCwd), not the
 	// model-supplied runCwd: projectApproved gates the session's repo, so anchoring the
 	// store on a different (possibly unapproved) cwd would inject that repo's memory as
 	// trusted. User-scope memory ignores cwd, so this is safe for it too.
-	const memorySection = agentMemoryPromptSection(agent, defaultCwd, options.projectApproved ?? false);
-	// A memory-enabled child must be able to manage its store files even when the
-	// agent pins a tools allowlist.
+	const memorySection = isFork
+		? undefined
+		: agentMemoryPromptSection(agent, defaultCwd, options.projectApproved ?? false);
 	// The routing policy (docs/subagent-routing-2026-11-13.md) picks model/effort and narrows tools/skills; without one `routed.agent` is `agent`.
-	const routed = resolveSpawn(agent, options.request, task);
+	const routed = isFork
+		? { agent, args: [] as string[], env: {} as Record<string, string>, note: undefined }
+		: resolveSpawn(agent, options.request, task);
 	const invocationAgent = withTeamTool(
 		memorySection ? { ...routed.agent, tools: withMemoryTools(routed.agent.tools) } : routed.agent,
 	);
-	const args = agentInvocationArgs(
-		invocationAgent,
-		resolveModelAlias(routed.agent.modelAlias, options.availableModels ?? []),
-	);
+	const args = options.forkSnapshot
+		? forkInvocationArgs(options.forkSnapshot.manifestPath, options.forkSnapshot.manifest)
+		: agentInvocationArgs(invocationAgent, resolveModelAlias(routed.agent.modelAlias, options.availableModels ?? []));
 	args.push(...routed.args);
 	// Claude's subagents run in-process and see the parent's --settings and
 	// --setting-sources; a child nycode process has to be handed them.
 	args.push(...cliSettings().forwardArgs);
 
 	let tmpPrompt: { dir: string; filePath: string } | undefined;
+	let tmpTaskFile: { dir: string; filePath: string } | undefined;
 	// Sessão persistida (zz-subagent-respawn): permite reiniciar o filho com a conversa inteira; removida no finally.
 	let sessionDir: string | undefined;
 	let keepSession = false;
@@ -436,17 +452,29 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	};
 
 	try {
-		sessionDir = makeSessionDir();
-		if (sessionDir) useSessionArgs(args, sessionDir);
-		const promptBody = childPromptBody(routed.agent, options.skillRoots ?? [], memorySection);
-		if (promptBody.trim()) {
-			tmpPrompt = await writePromptToTempFile(agent.name, promptBody);
-			// Claude: the agent body IS the subagent's system prompt, replacing the
-			// default, not an addition to it (--system-prompt reads a file path too).
-			args.push("--system-prompt", tmpPrompt.filePath);
+		if (!isFork) {
+			sessionDir = makeSessionDir();
+			if (sessionDir) useSessionArgs(args, sessionDir);
+			const promptBody = childPromptBody(routed.agent, options.skillRoots ?? [], memorySection);
+			if (promptBody.trim()) {
+				tmpPrompt = await writePromptToTempFile(agent.name, promptBody);
+				// Claude: the agent body IS the subagent's system prompt, replacing the
+				// default, not an addition to it (--system-prompt reads a file path too).
+				args.push("--system-prompt", tmpPrompt.filePath);
+			}
 		}
 
-		args.push(taskWithStartContext(task, options.startContexts ?? []));
+		const preparedTask = prepareTaskArg(task, options.startContexts ?? [], { raw: isFork });
+		tmpTaskFile = preparedTask.tmpFile;
+		args.push(...preparedTask.args);
+		const forkEnv: Record<string, string> = options.forkSnapshot
+			? {
+					[FORK_SNAPSHOT_ENV]: "1",
+					...(options.forkSnapshot.manifest.prefixCache1h ? { [FORK_PREFIX_1H_ENV]: "1" } : {}),
+				}
+			: {};
+		const parentToolUseId = toolCallScope.getStore();
+		const childDepth = subagentDepth() + 1;
 		let wasAborted = false;
 		let respawnWhy: string | undefined;
 		let attemptFrom = 0;
@@ -464,6 +492,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 						...agentHooksEnv(agent, options.agentId ?? ""),
 						...routed.env,
 						...fleetChildEnv(options.agentId ?? ""),
+						...forkEnv,
 					},
 				});
 				if ("error" in spawned) {
@@ -492,6 +521,25 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				const processLine = (line: string) => {
 					const event = parseEventLine(line);
 					if (!event) return;
+
+					if (event.type === "message_update" && process.env.NYCODE_FORWARD_SUBAGENT_TEXT === "1") {
+						const ame = event.assistantMessageEvent;
+						if (
+							(ame?.type === "text_delta" || ame?.type === "thinking_delta") &&
+							typeof ame.delta === "string" &&
+							ame.delta.length > 0
+						) {
+							emitSubagentTextDelta({
+								runId: options.agentId ?? "",
+								agent: agentName,
+								textDelta: ame.delta,
+								...(parentToolUseId ? { parentToolUseId } : {}),
+								depth: childDepth,
+							});
+						}
+						return;
+					}
+					if (!event.message) return;
 
 					if (event.type === "message_start") {
 						const msg = event.message as { role?: unknown };
@@ -620,7 +668,11 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 			currentResult.stopReason = undefined;
 			currentResult.errorMessage = undefined;
 			currentResult.stderr = "";
-			args[args.length - 1] = respawnTask(reason);
+			if (args.length >= 2 && args[args.length - 2] === "--prompt-file") {
+				args.splice(args.length - 2, 2, respawnTask(reason));
+			} else {
+				args[args.length - 1] = respawnTask(reason);
+			}
 			exitCode = await runAttempt();
 		}
 		// Se um respawn nem chegou a subir o processo, o tracker ainda está aberto (finish é idempotente).
@@ -647,6 +699,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 			appendWorktreeNote(currentResult, worktree);
 		}
 		removeTmpPrompt(tmpPrompt);
+		removeTmpPrompt(tmpTaskFile);
 		if (sessionDir && !keepSession) fs.rmSync(sessionDir, { recursive: true, force: true });
 	}
 }
