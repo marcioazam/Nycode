@@ -4,6 +4,7 @@
 
 ### Added
 
+- DeepSeek image token estimate (14 px patches, 544 px floor, 1024 token cap) and configurable `charsPerToken` and `imageTokens` in token estimation
 - `foldUnsupportedKeywords`: dobra keywords de schema nao suportadas pelo provedor em strings/descriptions de enum com `NYCODE_STRICT_SCHEMA_FOLD=1` (achado 26 da auditoria ZCode)
 - `sanitizeErrorText` redacts bearer tokens, API keys, cloud credentials, PEM private keys and URL secrets from untrusted error text in linear time (an unterminated PEM key is redacted to the end); telemetry spans use it (ZCode audit finding 18)
 - Base64URL/UTF-8 JWT decoding (`decodeJwtPayload`) replacing `atob()`, so tokens with `-`/`_` or non-ASCII claims no longer fail ([#456 audit](docs/audits/codex-vs-nycode/achados/23-jwt-base64url-e-escrita-atomica-auth-settings.md))
@@ -21,6 +22,7 @@
 
 ### Fixed
 
+- `nycode-messages` refuses redirects and base URLs with embedded credentials
 - Fixed quadratic regex backtracking (ReDoS) in base-URL trailing-slash trimming, WebSocket 1009 detection, Cloudflare `cf-ray` extraction and 401 `Bearer` token parsing
 - A `zstd`-encoded Codex SSE response is decompressed transparently instead of being read as text
 

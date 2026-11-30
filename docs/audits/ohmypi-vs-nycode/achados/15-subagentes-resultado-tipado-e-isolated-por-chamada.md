@@ -1,6 +1,6 @@
 # 15 — Subagentes: resultado tipado (`outputSchema`) e isolamento por chamada (`isolated`)
 
-- **Classe**: **B** (altera schema da tool `subagent`, fluxo de validação com retries no filho e flags de worktree — exige eval em `bench/`. *O pool em worker threads `src/thread/` e `crates/iso`/`ovnfs` ficam rejeitados em [rejeitados.md](../rejeitados.md#r02---pool-de-threads-srcthread--isolamento-cratesiso--ovnfs)*).
+- **Classe**: **B** (altera schema da tool `subagent`, fluxo de validação com retries no filho e flags de worktree — exige eval em `bench/`. *O pool em worker threads `src/thread/` e `crates/iso`/`ovnfs` ficam rejeitados em [rejeitados.md](../rejeitados.md)*).
 - **Prioridade**: **P1** (agrega duas capacidades reais em orquestração multi-agente mantendo 100% os subprocessos `nycode` e `git worktree` em TS puro).
 
 ## O que o `omp` faz

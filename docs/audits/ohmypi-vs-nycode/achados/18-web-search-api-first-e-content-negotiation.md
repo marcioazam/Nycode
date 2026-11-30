@@ -1,6 +1,6 @@
 # 18 — `web_search` multi-backend API-first e content negotiation (`llms.txt` / `<link rel="alternate">`)
 
-- **Classe**: **B** (adiciona backends de rede e altera comportamento de `web_search`/`web_fetch`, exigindo validação de segurança SSRF e revisão da decisão D-52; *os 76 scrapers individuais por site ficam rejeitados em [rejeitados.md](../rejeitados.md#r10---76-scrapers-web-específicos-por-site-e-clis-trafilaturalynx)*).
+- **Classe**: **B** (adiciona backends de rede e altera comportamento de `web_search`/`web_fetch`, exigindo validação de segurança SSRF e revisão da decisão D-52; *os 76 scrapers individuais por site ficam rejeitados em [rejeitados.md](../rejeitados.md)*).
 - **Prioridade**: **P2** (conserta a fragilidade do scraping único de DuckDuckGo HTML em `web_search` quando o usuário possui chaves de API configuradas e melhora qualidade de MD em sites modernos).
 
 ## O que o `omp` faz

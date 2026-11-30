@@ -9,9 +9,34 @@ import { resolveToolTimeoutMs } from "./tools/timeouts.ts";
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
+/** Eval-gated features and the variable that overrides each one. */
+export const EXPERIMENTAL_ENV = {
+	pruneToolResults: "NYCODE_EXP_PRUNE_TOOL_RESULTS",
+	freezeMemorySnapshot: "NYCODE_EXP_FREEZE_MEMORY",
+	imageOffloadOnOverflow: "NYCODE_EXP_IMAGE_OFFLOAD",
+	loopGuard: "NYCODE_EXP_LOOP_GUARD",
+	emptyResponseRetry: "NYCODE_EXP_EMPTY_RETRY",
+	sessionSearch: "NYCODE_EXP_SESSION_SEARCH",
+	anchoredContextDelta: "NYCODE_EXP_CONTEXT_DELTA",
+	subagentForkContext: "NYCODE_EXP_SUBAGENT_FORK",
+	subagentOutputSchema: "NYCODE_EXP_SUBAGENT_SCHEMA",
+} as const;
+export type ExperimentalFeature = keyof typeof EXPERIMENTAL_ENV;
+
+/** One eval-gated feature: variable, then settings.json, then the (off) default. */
+export function experimentalEnabled(settings: Settings, env: Env, feature: ExperimentalFeature): boolean {
+	return pick(
+		BOOLEAN,
+		env[EXPERIMENTAL_ENV[feature]],
+		settings.experimental?.[feature],
+		SETTINGS_DEFAULTS.experimental[feature],
+	);
+}
+
 export interface NycodeSettings {
 	/** Kept as written (text) so the permission gate can deny a value it does not know. */
 	permissions: { engine: string };
+	sandbox: { mode: "off" | "workspace-write"; writableRoots: string[]; allowNetwork: boolean };
 	compaction: { maxContextTokens: number };
 	harness: {
 		effortSandwich: { enabled: boolean; turns: number };
@@ -22,6 +47,7 @@ export interface NycodeSettings {
 		completionGate: boolean;
 	};
 	subagent: { respawn: boolean };
+	experimental: Record<ExperimentalFeature, boolean>;
 	/** `timeouts` are in ms, already clamped to the bounds of `TOOL_TIMEOUTS_MS`. */
 	tools: { bash: { backgroundOnTimeout: boolean }; timeouts: Record<ConfigurableToolTimeout, number> };
 	todo: { staleReminder: boolean; sync: boolean };
@@ -62,6 +88,10 @@ const AUTO: Field<boolean | "auto"> = {
 const TOOLS: Field<"lean" | "all"> = {
 	fromEnv: (raw) => (raw === "lean" || raw === "all" ? raw : undefined),
 	fromSettings: (raw) => (raw === "lean" || raw === "all" ? raw : undefined),
+};
+const SANDBOX_MODE: Field<"off" | "workspace-write"> = {
+	fromEnv: (raw) => (raw === "off" || raw === "workspace-write" ? raw : undefined),
+	fromSettings: (raw) => (raw === "off" || raw === "workspace-write" ? raw : undefined),
 };
 /** Unlike the other keys a malformed value is kept as text, never skipped: the permission gate denies what it does not know. */
 const ENGINE: Field<string> = {
@@ -123,6 +153,16 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 	const guard = settings.bash?.mainGuard;
 	return {
 		permissions: { engine: pick(ENGINE, undefined, settings.permissions?.engine, d.permissions.engine) },
+		sandbox: {
+			mode: pick(SANDBOX_MODE, env.NYCODE_SANDBOX_MODE, settings.sandbox?.mode, d.sandbox.mode),
+			writableRoots: pick(NAME_LIST, undefined, settings.sandbox?.writableRoots, [...d.sandbox.writableRoots]),
+			allowNetwork: pick(
+				BOOLEAN,
+				env.NYCODE_SANDBOX_ALLOW_NETWORK,
+				settings.sandbox?.allowNetwork,
+				d.sandbox.allowNetwork,
+			),
+		},
 		compaction: {
 			maxContextTokens: pick(
 				integerAtLeast(1),
@@ -157,6 +197,12 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 			completionGate: pick(BOOLEAN, env.NYCODE_COMPLETION_GATE, h?.completionGate, d.harness.completionGate),
 		},
 		subagent: { respawn: pick(BOOLEAN, env.NYCODE_SUBAGENT_RESPAWN, settings.subagent?.respawn, d.subagent.respawn) },
+		experimental: Object.fromEntries(
+			(Object.keys(EXPERIMENTAL_ENV) as ExperimentalFeature[]).map((key) => [
+				key,
+				experimentalEnabled(settings, env, key),
+			]),
+		) as Record<ExperimentalFeature, boolean>,
 		tools: {
 			bash: {
 				backgroundOnTimeout: pick(

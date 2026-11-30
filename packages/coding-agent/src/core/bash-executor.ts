@@ -7,10 +7,12 @@
  */
 
 import type { WriteStream } from "node:fs";
+import { unlink } from "node:fs/promises";
 import { splitIncompleteAnsiSuffix, stripAnsi } from "../utils/ansi.ts";
 import { createOutputFileStream } from "../utils/output-files.ts";
 import { sanitizeBinaryOutput } from "../utils/shell.ts";
 import type { BashOperations } from "./tools/bash.ts";
+import { DEFAULT_MAX_SPILL_BYTES } from "./tools/output-accumulator.ts";
 import { DEFAULT_MAX_BYTES, truncateTail } from "./tools/truncate.ts";
 
 // ============================================================================
@@ -58,15 +60,63 @@ export async function executeBashWithOperations(
 
 	let tempFilePath: string | undefined;
 	let tempFileStream: WriteStream | undefined;
+	let spilledBytes = 0;
+	let spillCapped = false;
+	let spillDisabled = false;
 	let totalBytes = 0;
 
-	const ensureTempFile = () => {
-		if (tempFilePath) {
+	const disableSpill = () => {
+		spillDisabled = true;
+		const s = tempFileStream;
+		const p = tempFilePath;
+		tempFileStream = undefined;
+		tempFilePath = undefined;
+		if (s) {
+			try {
+				s.destroy();
+			} catch {
+				// Ignore secondary destroy errors.
+			}
+		}
+		if (p) {
+			void unlink(p).catch(() => {});
+		}
+	};
+
+	const writeSpillText = (text: string) => {
+		if (!tempFileStream || spillDisabled || spillCapped || !text) return;
+		const bytes = Buffer.byteLength(text, "utf-8");
+		const remaining = DEFAULT_MAX_SPILL_BYTES - spilledBytes;
+		if (remaining <= 0) {
+			spillCapped = true;
 			return;
 		}
-		({ path: tempFilePath, stream: tempFileStream } = createOutputFileStream("nycode-bash", ".log"));
-		for (const chunk of outputChunks) {
-			tempFileStream.write(chunk);
+		if (bytes <= remaining) {
+			spilledBytes += bytes;
+			tempFileStream.write(text);
+			return;
+		}
+		const buf = Buffer.from(text, "utf-8").subarray(0, remaining);
+		spilledBytes += buf.length;
+		spillCapped = true;
+		tempFileStream.write(buf);
+		tempFileStream.write(`\n[nycode: disk spill truncated at ${DEFAULT_MAX_SPILL_BYTES} bytes]\n`);
+	};
+
+	const ensureTempFile = () => {
+		if (tempFilePath || spillDisabled) {
+			return;
+		}
+		try {
+			const opened = createOutputFileStream("nycode-bash", ".log");
+			opened.stream.on("error", disableSpill);
+			tempFilePath = opened.path;
+			tempFileStream = opened.stream;
+			for (const chunk of outputChunks) {
+				writeSpillText(chunk);
+			}
+		} catch {
+			disableSpill();
 		}
 	};
 
@@ -87,7 +137,7 @@ export async function executeBashWithOperations(
 		}
 
 		if (tempFileStream) {
-			tempFileStream.write(text);
+			writeSpillText(text);
 		}
 
 		// Keep rolling buffer
@@ -137,7 +187,22 @@ export async function executeBashWithOperations(
 	}
 	// wait for the flush: callers read fullOutputPath as soon as this resolves
 	const stream = tempFileStream;
-	if (stream) await new Promise<void>((resolve) => stream.end(resolve));
+	if (stream) {
+		await new Promise<void>((resolve) => {
+			stream.once("error", () => {
+				disableSpill();
+				resolve();
+			});
+			stream.once("finish", resolve);
+			stream.once("close", resolve);
+			try {
+				stream.end();
+			} catch {
+				disableSpill();
+				resolve();
+			}
+		});
+	}
 	const cancelled = options?.signal?.aborted ?? false;
 
 	return {
@@ -145,6 +210,6 @@ export async function executeBashWithOperations(
 		exitCode: cancelled ? undefined : (exitCode ?? undefined),
 		cancelled,
 		truncated: discardedOutput || truncationResult.truncated,
-		fullOutputPath: tempFilePath,
+		fullOutputPath: spillDisabled ? undefined : tempFilePath,
 	};
 }
