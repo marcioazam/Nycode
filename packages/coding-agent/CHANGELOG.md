@@ -30,6 +30,7 @@
 - Pasted text that starts with `!` is sent to the model instead of running as a local shell command; permission prompts ignore Enter for 400 ms after opening so typeahead cannot approve them; secret login prompts echo `*`; Ctrl+S stashes pasted content instead of dead paste markers; WSL reads the Windows clipboard; notifications reach the terminal through tmux passthrough
 - A session file is written by one nycode process at a time: a second live writer fails with a hint to use `--fork` instead of interleaving entries, and the lock of a crashed process is taken over
 - Every blocking Stop hook's reason reaches the model in one continuation (not only the first), a `mcp_tool` hook input that is exactly one `${path}` keeps the value's type, and at most 8 background hooks run at once
+- Skill discovery visits each real directory once (a symlink back to an ancestor loaded the same skill dozens of times), a SKILL.md whose only YAML error is an unquoted `: ` in a value is repaired with a warning, `plugin_skill` output is capped like other tool results, and the team board is read in pages of about 16 KiB
 
 ## [2.0.3] - 2026-11-26
 
