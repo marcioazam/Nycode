@@ -39,7 +39,6 @@ import {
 	createCompactionSummaryMessage,
 	createCustomMessage,
 } from "./messages.ts";
-import { acquireSessionWriterLock, releaseSessionWriterLock } from "./session-writer-lock.ts";
 export const CURRENT_SESSION_VERSION = 3;
 
 export interface SessionHeader {
@@ -1001,8 +1000,6 @@ async function listSessionsFromDir(
 export class SessionManager {
 	private sessionId: string = "";
 	private sessionFile: string | undefined;
-	// The session file this manager holds the cross-process writer lock of.
-	private lockedFile: string | undefined;
 	private sessionDir: string;
 	private cwd: string;
 	private persist: boolean;
@@ -1137,17 +1134,8 @@ export class SessionManager {
 		}
 	}
 
-	/** Hold the writer lock of the current session file before writing it; releases the previous file's lock. */
-	private _lockForWrite(sessionFile: string): void {
-		if (this.lockedFile === sessionFile) return;
-		acquireSessionWriterLock(sessionFile);
-		if (this.lockedFile) releaseSessionWriterLock(this.lockedFile);
-		this.lockedFile = sessionFile;
-	}
-
 	private _rewriteFile(): void {
 		if (!this.persist || !this.sessionFile) return;
-		this._lockForWrite(this.sessionFile);
 		const fd = openSync(this.sessionFile, "w");
 		try {
 			for (const entry of this.fileEntries) {
@@ -1199,7 +1187,6 @@ export class SessionManager {
 
 		if (!this.flushed) {
 			if (!this._hasConversation()) return;
-			this._lockForWrite(this.sessionFile);
 			const fd = openSync(this.sessionFile, "wx");
 			try {
 				for (const e of this.fileEntries) {
@@ -1210,7 +1197,6 @@ export class SessionManager {
 			}
 			this.flushed = true;
 		} else {
-			this._lockForWrite(this.sessionFile);
 			appendFileSync(this.sessionFile, `${JSON.stringify(entry)}\n`);
 		}
 	}
