@@ -32,6 +32,8 @@ type TrustDigestFile = Record<string, string | undefined>;
 
 const TRUST_SCAN_SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", ".venv", "__pycache__", "target"]);
 const MAX_TRUST_SCAN_DEPTH = 8;
+/** Files above this size enter the digest by size and mtime, so a skill with large assets does not slow every check. */
+const MAX_TRUST_HASHED_FILE_BYTES = 1024 * 1024;
 
 const TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES = [
 	"settings.json",
@@ -129,7 +131,11 @@ export function computeProjectTrustDigest(cwd: string): string {
 		.map((filePath) => {
 			try {
 				const rel = relative(rootDir, filePath).split(sep).join("/");
-				const digest = createHash("sha256").update(readFileSync(filePath)).digest("hex");
+				const stats = statSync(filePath);
+				const digest =
+					stats.size > MAX_TRUST_HASHED_FILE_BYTES
+						? `size:${stats.size}:mtime:${stats.mtimeMs}`
+						: createHash("sha256").update(readFileSync(filePath)).digest("hex");
 				return `${rel}\0${digest}`;
 			} catch {
 				return undefined;
@@ -368,7 +374,14 @@ export class ProjectTrustStore {
 		return withTrustFileLock(this.trustPath, () => {
 			const data = readTrustFile(this.trustPath);
 			const digests = readTrustDigestFile(this.digestPath);
-			return findNearestTrustEntry(data, digests, cwd);
+			const entry = findNearestTrustEntry(data, digests, cwd);
+			// A trust saved before digests existed is bound to the configuration as it is now, so a later change to it
+			// asks again instead of staying trusted forever.
+			if (entry?.decision === true && findTrustFileKeys(digests, entry.path).length === 0) {
+				digests[entry.path] = computeProjectTrustDigest(entry.path);
+				writeTrustDigestFile(this.digestPath, digests);
+			}
+			return entry;
 		});
 	}
 

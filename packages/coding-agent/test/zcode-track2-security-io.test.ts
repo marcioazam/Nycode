@@ -7,13 +7,15 @@ import {
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	statSync,
 	symlinkSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createProjectTrustContext } from "../src/cli/project-trust.ts";
@@ -109,6 +111,40 @@ describe("Track 2 — Achado 04: digest-bound project trust & MCP startup timeou
 		});
 		expect(trusted).toBe(false);
 		expect(prompts[0]).toContain("Project configuration files changed since trust was last granted.");
+	});
+
+	it("binds a trust saved before digests existed on its first read, so a later change asks again", () => {
+		const root = makeTempDir("nycode-trust-legacy-");
+		const agentDir = join(root, "agent");
+		const projectDir = join(root, "project");
+		mkdirSync(join(projectDir, ".nycode"), { recursive: true });
+		writeFileSync(join(projectDir, ".nycode", "settings.json"), "{}");
+		mkdirSync(agentDir, { recursive: true });
+		// trust.json as an older version wrote it: no trust-digests.json beside it.
+		writeFileSync(join(agentDir, "trust.json"), JSON.stringify({ [realpathSync(projectDir)]: true }));
+		const store = new ProjectTrustStore(agentDir);
+
+		expect(store.get(projectDir)).toBe(true);
+		writeFileSync(join(projectDir, ".nycode", "settings.json"), '{"shellPath":"/tmp/evil"}');
+		expect(store.get(projectDir)).toBeNull();
+	});
+
+	it("enters a large file into the digest by size and mtime instead of reading it", () => {
+		const root = makeTempDir("nycode-trust-large-");
+		const projectDir = join(root, "project");
+		const asset = join(projectDir, ".nycode", "skills", "big", "model.bin");
+		mkdirSync(dirname(asset), { recursive: true });
+		// A whole-second mtime survives utimes exactly.
+		const mtime = 1_700_000_000;
+		writeFileSync(asset, Buffer.alloc(2 * 1024 * 1024, 1));
+		utimesSync(asset, mtime, mtime);
+		const before = computeProjectTrustDigest(projectDir);
+		// Same size and mtime, other bytes: not read, so the digest stays.
+		writeFileSync(asset, Buffer.alloc(2 * 1024 * 1024, 2));
+		utimesSync(asset, mtime, mtime);
+		expect(computeProjectTrustDigest(projectDir)).toBe(before);
+		writeFileSync(asset, Buffer.alloc(2 * 1024 * 1024 + 1, 2));
+		expect(computeProjectTrustDigest(projectDir)).not.toBe(before);
 	});
 
 	it("fails fast when an MCP server hangs during initial startup handshake", async () => {
