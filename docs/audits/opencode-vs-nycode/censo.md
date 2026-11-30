@@ -31,10 +31,10 @@ rejeitados.
 |---|---|
 | Lido linha a linha | arquivos citados com linha em `matriz.md` e `achados/` (215 caminhos distintos antes deste censo) e os 18 lidos abaixo |
 | Lido pelo extrator | os 8809 arquivos (76,7 MB): toda superfície registrada acima |
-| Não lido por humano/modelo | corpo de `cli-rs` (1360), `app` (1291), `gui-plugins` (1264), `desktop` (260), handlers do `server`, maior parte da `tui`; ver `fontes.md`, lacunas |
+| Lido linha a linha por modelo (2026-11-30) | os 5342 arquivos de produção, inclusive `cli-rs`, `app`, `gui-plugins`, `desktop`, `server` e `tui`, cada um conferido por selo (`leitura.md`, camada 5; `leitura/`) |
 
-O extrator garante que nenhuma feature **registrada** ficou fora da triagem. Não garante leitura de lógica interna de
-arquivos sem registro (helpers, UI); esses ficam na tabela de lacunas.
+O extrator garante que nenhuma feature **registrada** ficou fora da triagem. A lógica interna sem registro (helpers, UI)
+foi coberta depois pela leitura linha a linha de `leitura.md`, camada 5.
 
 ## Triagem dos plugins e tools não cobertos
 
