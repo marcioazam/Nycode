@@ -41,7 +41,7 @@ type Block = { type?: string; text?: string; cache_control?: unknown };
 type Debug = (message: string) => void;
 
 // The cwd section moves out of the cached block, whether a blank line or the end of the text (with any trailing newlines) follows it.
-const CWD = /(?:\n\n)?(<cwd>\n[^\n]*\n<\/cwd>)(?=\n\n|\n*$)/;
+const CWD = /(?:\n\n)?(<cwd>\n[^\n]*\n<\/cwd>)(?:(?=\n\n)|\n*$)/;
 // o core monta cada contrato como <project_instructions path="..."> ...conteúdo... </project_instructions> e a lista de
 // skills como seção <skills> (introdução + <available_skills>); ver system-prompt.ts e skills.ts do core.
 // o título é `(pi)` no Nycode pré-migração e `(nycode)` no contrato embarcado; os dois valem

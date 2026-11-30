@@ -91,15 +91,19 @@ export function formatSanitizedStderrTail(rawStderr: string, maxChars = STDERR_T
  * transparent reconnect + retry safe.
  */
 export function isRecoverableMcpSessionError(error: unknown): boolean {
-	if (error instanceof McpSessionExpiredError) return true;
-	if (error instanceof McpError) {
-		if (error.code === -32001) return true;
-		if (/\b(?:session\s+(?:not\s+found|expired|invalid|closed)|unknown\s+session)\b/i.test(error.message)) {
-			return true;
-		}
-	}
+	if (isExpiredMcpSession(error)) return true;
 	const msg = errorMessage(error);
 	return /\b(?:ECONNRESET|EPIPE|ECONNREFUSED|UND_ERR_SOCKET)\b|(?:transport|connection)\s+(?:is\s+)?closed/i.test(msg);
+}
+
+/** True when the server rejected the request because it no longer knows the session, so the request never ran. */
+function isExpiredMcpSession(error: unknown): boolean {
+	if (error instanceof McpSessionExpiredError) return true;
+	if (!(error instanceof McpError)) return false;
+	return (
+		error.code === -32001 ||
+		/\b(?:session\s+(?:not\s+found|expired|invalid|closed)|unknown\s+session)\b/i.test(error.message)
+	);
 }
 
 /** Delays between attempts to connect to an HTTP server that failed with a transient error. */
@@ -416,9 +420,10 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 					if (this.client === client) this.client = undefined;
 					continue;
 				}
-				if (attempt === 1 && isRecoverableMcpSessionError(error)) {
+				if (attempt === 1 && (allowRetry ? isRecoverableMcpSessionError(error) : isExpiredMcpSession(error))) {
 					// The server no longer knows the session (restart, deploy) or the idle transport dropped
-					// before answering, so retry once on a fresh connection. The old client is detached but not
+					// before answering, so retry once on a fresh connection. A dropped transport may have run a
+					// mutable tool call, so only read-only requests retry it. The old client is detached but not
 					// closed: closing would fail its other in-flight calls, which instead retry the same way.
 					if (this.client === client) this.client = undefined;
 					continue;

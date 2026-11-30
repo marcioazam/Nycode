@@ -481,6 +481,8 @@ describe("webExtension web_search exposure and tool_search auto-activation", () 
 					getAllTools: () => [{ name: "tool_search" }, { name: "web_search" }],
 					getActiveTools: () => ["read", "web_fetch"],
 					setActiveTools: vi.fn(),
+					// web_search reads the web_fetch timeout (tools.timeouts) per call.
+					getSettings: () => ({}),
 				};
 				webExtension(api as unknown as ExtensionAPI);
 				const searchTool = tools.get("web_search")!;

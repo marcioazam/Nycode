@@ -614,7 +614,8 @@ export function createShellToolDefinition(
 					exit_code: exitCode,
 					wall_time_seconds: wallTimeSeconds,
 				};
-				// The prefix may set options such as pipefail, so only a lone command counts then.
+				// The prefix may set options such as pipefail, so only a lone command counts then; the always-on
+				// classifier below reads the prefix for the same reason.
 				const exitOne =
 					semanticExitCodes && exitCode === 1 ? exitOneMeaning(requestedCommand, !commandPrefix) : undefined;
 				if (exitOne) {
@@ -628,7 +629,13 @@ export function createShellToolDefinition(
 				}
 				if (exitCode !== 0) {
 					const classification =
-						shellKind === "bash" ? classifyBashExit(requestedCommand, exitCode, hasStderr) : { isError: true };
+						shellKind === "bash"
+							? classifyBashExit(
+									commandPrefix ? `${commandPrefix}\n${requestedCommand}` : requestedCommand,
+									exitCode,
+									hasStderr,
+								)
+							: { isError: true };
 					if (!classification.isError) {
 						const benignText = snapshot.content
 							? classification.semanticNote

@@ -202,8 +202,10 @@ describe("Anthropic fallbackModels, stopDetails, and dynamic cache boundary", ()
 		expect(payload.system?.[0]?.text).toBe("Static base instructions.");
 		expect(payload.system?.[0]?.cache_control).toEqual({ type: "ephemeral" });
 		expect(payload.system?.[1]?.text).toBe("<cwd>\n/work\n</cwd>");
-		expect(payload.system?.[1]?.cache_control).toEqual({ type: "ephemeral" });
-		expect(countCacheControls(payload)).toBe(4);
+		// The <cwd> block stays uncached so worktrees share the cached prefix (anthropic-cache-prefix-and-checkpoints).
+		expect(payload.system?.[1]?.cache_control).toBeUndefined();
+		// Static system, tools and the last user message; the uncached <cwd> leaves the fourth mark unused.
+		expect(countCacheControls(payload)).toBe(3);
 	});
 
 	it("keeps total cache_control marks <= 4 under OAuth when SYSTEM_PROMPT_DYNAMIC_BOUNDARY splits system", async () => {
@@ -227,8 +229,10 @@ describe("Anthropic fallbackModels, stopDetails, and dynamic cache boundary", ()
 		expect(payload.system?.[1]?.text).toBe("Static base instructions.");
 		expect(payload.system?.[1]?.cache_control).toEqual({ type: "ephemeral" });
 		expect(payload.system?.[2]?.text).toBe("<cwd>\n/work\n</cwd>");
-		expect(payload.system?.[2]?.cache_control).toEqual({ type: "ephemeral" });
-		expect(countCacheControls(payload)).toBe(4);
+		// The <cwd> block stays uncached so worktrees share the cached prefix (anthropic-cache-prefix-and-checkpoints).
+		expect(payload.system?.[2]?.cache_control).toBeUndefined();
+		// Static system, tools and the last user message; the uncached <cwd> leaves the fourth mark unused.
+		expect(countCacheControls(payload)).toBe(3);
 	});
 
 	it("keeps <= 4 cache_control marks under OAuth without boundary and omits empty blocks around boundary", async () => {

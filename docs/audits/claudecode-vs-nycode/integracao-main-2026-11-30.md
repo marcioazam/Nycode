@@ -142,6 +142,41 @@ para ele; quando o recurso do épico é mais amplo e o do `main` é opt-in, o do
   `waitForPublish`; `hasReceived()` do épico também foi portado. As tools mantêm o `runOnDocument` do épico com o `characterOf` por `symbol` do `main`.
 - CHANGELOGs e `docs/specs/0005-core-scope.md`: união das entradas, sem subseções duplicadas.
 
+## Ajustes depois da primeira rodada de testes
+
+A primeira rodada de `./test.sh` no merge achou 36 falhas. Correções de código (comportamento combinado errado):
+
+- `tools/bash.ts`: o classificador sempre ativo do épico (`classifyBashExit`) passa a ler também o `commandPrefix`.
+  Com um prefixo `set -o pipefail`, o código 1 de `cat f | grep foo` pode vir do `cat`, então continua erro (o teste
+  do `main` "keeps a pipeline as an error when a command prefix is set" pegou isso).
+- `mcp/runtime/runtime.ts`: o retry de sessão recuperável do `main` repetia também tool mutável quando o transporte
+  caía no meio da chamada. Agora só sessão expirada (`-32001`, "session not found": o servidor não executou) repete
+  qualquer chamada; queda de transporte repete só pedido só leitura ou idempotente (achado 30 do épico).
+- `permissions/guard/bash/read-scan.ts`: a varredura de leitura do épico recebia a palavra marcada pelo `shlex` do
+  `main` (`QUOTED_PUNCT` + `;`) e o `realpath` falhava com "embedded null byte". Agora tira o marcador antes.
+- `headless-lean/index.ts`: o recorte do `<cwd>` no fim do texto consome as quebras de linha finais (caso do épico).
+
+Testes alterados, cada um porque o contrato combinado mudou a saída que ele fixava:
+
+- `packages/ai/test/anthropic-fallback-and-cache.test.ts` (épico): o segmento dinâmico que só tem `<cwd>` agora fica sem
+  `cache_control` (contrato do `main` em `anthropic-cache-prefix-and-checkpoints.test.ts`), então o total de marcas é 3.
+- `packages/mcp/test/input-schema.test.ts` (`main`): o `allOf` da raiz é achatado antes da compactação
+  (`input-schema-flatten.test.ts`), então `extra_rule` entra nas propriedades.
+- `test/bash-exit-semantics.test.ts` (`main`): "is off without NYCODE_BASH_SEMANTIC_EXIT=1" desliga também o
+  classificador sempre ativo (`NYCODE_BASH_BENIGN_EXIT1=0`) para isolar a camada opt-in que ele testa.
+- `test/file-read-state.test.ts`, `test/structured-read.test.ts` (`main`): a leitura sai numerada (`N\t`, achado 16).
+- `test/web-fetch-guards.test.ts`, `test/harness/web/web-api-first.test.ts` (`main`) e
+  `test/harness/web/web-fast-and-search.test.ts` (épico): as APIs falsas ganharam `on` e `getSettings`, que a extensão
+  combinada chama; `web-api-first` lê `method`/`headers`/`body` direto das opções de transporte.
+- `test/zcode-track2-security-io.test.ts` (`main`): o processo falso ganhou `once`, que o `stop()` do épico usa.
+- `test/harness/lsp/post-edit.test.ts` (épico): usa `waitForPublish` do store único.
+- `test/context-budget.test.ts`, `test/harness/permissions/gate.test.ts`, `test/modes/rpc-bidirectional.test.ts`,
+  `test/harness/hooks/hooks.test.ts`, `test/cli/from-pr.test.ts`: descritos nas seções acima.
+
+`packages/chord/test/jobs/persisted.test.ts` ("an overflow of held ops stores the next change as a base") estourou o
+timeout de 5 s na rodada completa, com uma rodada de bench usando a máquina; o merge não muda o pacote `chord` e o teste
+passa isolado em 0,7 s.
+
 ## Pendências (fora do escopo deste merge)
 
 Duplicações que o merge manteve de propósito porque unificar muda comportamento medido e pede bench próprio:

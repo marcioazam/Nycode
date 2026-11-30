@@ -11,6 +11,7 @@ import type { Finding } from "../lex/tokens.ts";
 import { globPaths } from "../modes/glob.ts";
 import { abspath, basename, expanduser, isabs, join, realpath } from "../py-path.ts";
 import { readDenied } from "../rules/read.ts";
+import { QUOTED_PUNCT } from "../shlex.ts";
 
 const GLOB_LIMIT = 200;
 const INPUT_REDIRECTS = new Set(["<", "<>"]);
@@ -171,7 +172,8 @@ function expandHomeVar(raw: string): string {
 
 /** Checks one candidate file path (plus its realpath and bounded glob matches) against `readDenied`. */
 export function checkReadOperand(raw: string, cwd: string): Finding | undefined {
-	const cleaned = raw.trim();
+	// A quoted punctuation-only word (`';'`) is the literal argument the shell passes, without the shlex marker.
+	const cleaned = (raw.startsWith(QUOTED_PUNCT) ? raw.slice(QUOTED_PUNCT.length) : raw).trim();
 	if (cleaned === "" || cleaned === "-" || /^https?:\/\//i.test(cleaned)) return undefined;
 	const homeExpanded = expandHomeVar(cleaned);
 	const expanded = homeExpanded.startsWith("~") ? expanduser(homeExpanded) : homeExpanded;

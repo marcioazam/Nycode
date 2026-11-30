@@ -18,6 +18,7 @@ function load(): Map<string, ToolDefinition> {
 	webExtension({
 		registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
 		getSettings: () => SETTINGS,
+		on: () => {},
 	} as unknown as ExtensionAPI);
 	return tools;
 }
