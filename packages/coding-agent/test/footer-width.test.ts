@@ -17,9 +17,12 @@ type AssistantUsage = {
 function createSession(options: {
 	sessionName: string;
 	modelId?: string;
+	noModel?: boolean;
 	provider?: string;
 	reasoning?: boolean;
 	thinkingLevel?: string;
+	contextUsage?: { contextWindow: number; percent: number | null } | undefined;
+	hasCustomContextUsage?: boolean;
 	usage?: AssistantUsage;
 	branchUsage?: AssistantUsage;
 	compactionUsage?: AssistantUsage;
@@ -66,12 +69,14 @@ function createSession(options: {
 
 	const session = {
 		state: {
-			model: {
-				id: options.modelId ?? "test-model",
-				provider: options.provider ?? "test",
-				contextWindow: 200_000,
-				reasoning: options.reasoning ?? false,
-			},
+			model: options.noModel
+				? undefined
+				: {
+						id: options.modelId ?? "test-model",
+						provider: options.provider ?? "test",
+						contextWindow: 200_000,
+						reasoning: options.reasoning ?? false,
+					},
 			thinkingLevel: options.thinkingLevel ?? "off",
 		},
 		sessionManager: {
@@ -82,7 +87,8 @@ function createSession(options: {
 			getSessionName: () => options.sessionName,
 			getCwd: () => "/tmp/project",
 		},
-		getContextUsage: () => ({ contextWindow: 200_000, percent: 12.3 }),
+		getContextUsage: () =>
+			options.hasCustomContextUsage ? options.contextUsage : { contextWindow: 200_000, percent: 12.3 },
 		routedModel: options.routedModel,
 		modelRuntime: {
 			isUsingSubscription: () => options.usingSubscription ?? false,
@@ -108,12 +114,12 @@ function createFooterData(providerCount: number): ReadonlyFooterDataProvider {
 
 describe("formatCwdForFooter", () => {
 	it("does not abbreviate sibling paths that share the home prefix", () => {
-		expect(formatCwdForFooter("/home/user2", "/home/user")).toBe("/home/user2");
+		expect(formatCwdForFooter("/users/alice2", "/users/alice")).toBe("/users/alice2");
 	});
 
 	it("abbreviates the home directory and descendants", () => {
-		expect(formatCwdForFooter("/home/user", "/home/user")).toBe("~");
-		expect(formatCwdForFooter("/home/user/project", "/home/user")).toBe("~/project");
+		expect(formatCwdForFooter("/users/alice", "/users/alice")).toBe("~");
+		expect(formatCwdForFooter("/users/alice/project", "/users/alice")).toBe("~/project");
 	});
 });
 
@@ -286,5 +292,43 @@ describe("FooterComponent width handling", () => {
 
 		expect(stats).toContain("$1.234");
 		expect(stats).not.toContain("(sub)");
+	});
+
+	it("renders ? instead of 0.0% when context usage is undefined or percent is null", () => {
+		const noModelFooter = new FooterComponent(
+			createSession({
+				sessionName: "",
+				noModel: true,
+				hasCustomContextUsage: true,
+				contextUsage: undefined,
+			}),
+			createFooterData(1),
+		);
+		const noModelStats = stripAnsi(noModelFooter.render(120)[1]);
+		expect(noModelStats).toContain("?/0");
+		expect(noModelStats).not.toContain("0.0%/0");
+
+		const nullPercentFooter = new FooterComponent(
+			createSession({
+				sessionName: "",
+				hasCustomContextUsage: true,
+				contextUsage: { contextWindow: 200_000, percent: null },
+			}),
+			createFooterData(1),
+		);
+		const nullPercentStats = stripAnsi(nullPercentFooter.render(120)[1]);
+		expect(nullPercentStats).toContain("?/200k");
+		expect(nullPercentStats).not.toContain("0.0%/200k");
+
+		const zeroPercentFooter = new FooterComponent(
+			createSession({
+				sessionName: "",
+				hasCustomContextUsage: true,
+				contextUsage: { contextWindow: 200_000, percent: 0 },
+			}),
+			createFooterData(1),
+		);
+		const zeroPercentStats = stripAnsi(zeroPercentFooter.render(120)[1]);
+		expect(zeroPercentStats).toContain("0.0%/200k");
 	});
 });

@@ -42,11 +42,16 @@ export function isRooted(path: string): boolean {
 export function joinPath(base: string, path: string): string {
 	const windows = /^[A-Za-z]:[\\/]/.test(base) || base.includes("\\");
 	const separator = windows ? "\\" : "/";
-	const root = windows ? (/^[A-Za-z]:/.exec(base)?.[0] ?? "") + separator : "/";
-	const parts = base
-		.slice(windows ? root.length : 0)
-		.split(/[\\/]/)
-		.filter(Boolean);
+	const unc = /^\\\\([^\\/]+)[\\/]([^\\/]+)/.exec(base);
+	const root = unc
+		? `\\\\${unc[1]}\\${unc[2]}\\`
+		: base.startsWith("\\\\")
+			? "\\\\"
+			: windows
+				? (/^[A-Za-z]:/.exec(base)?.[0] ?? "") + separator
+				: "/";
+	const prefixLength = unc ? unc[0].length : windows ? root.length : 0;
+	const parts = base.slice(prefixLength).split(/[\\/]/).filter(Boolean);
 	for (const part of path.split(/[\\/]/)) {
 		if (!part || part === ".") continue;
 		if (part === "..") parts.pop();

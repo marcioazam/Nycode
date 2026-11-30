@@ -15,9 +15,9 @@
  */
 
 import { spawn } from "node:child_process";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { StringDecoder } from "node:string_decoder";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
 	type Component,
 	Container,
@@ -48,7 +48,7 @@ const RESET = "\x1b[0m";
 // Extension UI request type (subset of rpc-types.ts)
 // ============================================================================
 
-interface ExtensionUIRequest {
+export interface ExtensionUIRequest {
 	type: "extension_ui_request";
 	id: string;
 	method: string;
@@ -167,7 +167,7 @@ class PromptInput implements Component {
 // Dialog components: replace the prompt input during interactive requests
 // ============================================================================
 
-class SelectDialog implements Component {
+export class SelectDialog implements Component {
 	private list: SelectList;
 	private title: string;
 	onSelect?: (value: string) => void;
@@ -204,7 +204,7 @@ class SelectDialog implements Component {
 	}
 }
 
-class InputDialog implements Component {
+export class InputDialog implements Component {
 	private dialogInput: Input;
 	private title: string;
 	onCtrlD?: () => void;
@@ -246,6 +246,166 @@ class InputDialog implements Component {
 			`${DIM}Enter to submit, Esc to cancel${RESET}`,
 		];
 	}
+}
+
+export interface ExtensionUIControllerDeps {
+	send: (obj: Record<string, unknown>) => void;
+	showDialog: (dialog: Component, focus?: Component) => void;
+	showPrompt: () => void;
+	appendLog: (line: string) => void;
+	setEditorText: (text: string) => void;
+	requestRender: () => void;
+	onCtrlD: () => void;
+}
+
+export function createExtensionUIController(deps: ExtensionUIControllerDeps) {
+	let dialogOpen = false;
+	const dialogQueue: Array<() => void> = [];
+
+	function enqueueDialog(open: () => void): void {
+		if (dialogOpen) {
+			dialogQueue.push(open);
+			return;
+		}
+		dialogOpen = true;
+		open();
+	}
+
+	function finishDialog(callback?: () => void): void {
+		try {
+			callback?.();
+		} finally {
+			const next = dialogQueue.shift();
+			if (next) {
+				next();
+			} else {
+				dialogOpen = false;
+				deps.showPrompt();
+			}
+		}
+	}
+
+	function showSelectDialog(title: string, options: string[], onDone: (value: string | undefined) => void): void {
+		enqueueDialog(() => {
+			let settled = false;
+			const dialog = new SelectDialog(title, options);
+			dialog.onSelect = (value) => {
+				if (settled) return;
+				settled = true;
+				finishDialog(() => onDone(value));
+			};
+			dialog.onCancel = () => {
+				if (settled) return;
+				settled = true;
+				finishDialog(() => onDone(undefined));
+			};
+			deps.showDialog(dialog);
+		});
+	}
+
+	function showInputDialog(title: string, prefill?: string, onDone?: (value: string | undefined) => void): void {
+		enqueueDialog(() => {
+			let settled = false;
+			const dialog = new InputDialog(title, prefill);
+			dialog.onSubmit = (value) => {
+				if (settled) return;
+				settled = true;
+				finishDialog(() => onDone?.(value.trim() || undefined));
+			};
+			dialog.onEscape = () => {
+				if (settled) return;
+				settled = true;
+				finishDialog(() => onDone?.(undefined));
+			};
+			dialog.onCtrlD = deps.onCtrlD;
+			deps.showDialog(dialog, dialog.inputComponent);
+		});
+	}
+
+	function handleExtensionUI(req: ExtensionUIRequest): void {
+		const { id, method } = req;
+
+		switch (method) {
+			// Dialog methods: replace prompt with interactive component
+			case "select": {
+				showSelectDialog(req.title ?? "Select", req.options ?? [], (value) => {
+					if (value !== undefined) {
+						deps.send({ type: "extension_ui_response", id, value });
+					} else {
+						deps.send({ type: "extension_ui_response", id, cancelled: true });
+					}
+				});
+				break;
+			}
+
+			case "confirm": {
+				const title = req.message ? `${req.title}: ${req.message}` : (req.title ?? "Confirm");
+				showSelectDialog(title, ["Yes", "No"], (value) => {
+					deps.send({ type: "extension_ui_response", id, confirmed: value === "Yes" });
+				});
+				break;
+			}
+
+			case "input": {
+				const title = req.placeholder ? `${req.title} (${req.placeholder})` : (req.title ?? "Input");
+				showInputDialog(title, undefined, (value) => {
+					if (value !== undefined) {
+						deps.send({ type: "extension_ui_response", id, value });
+					} else {
+						deps.send({ type: "extension_ui_response", id, cancelled: true });
+					}
+				});
+				break;
+			}
+
+			case "editor": {
+				const prefill = req.prefill?.replace(/\n/g, " ");
+				showInputDialog(req.title ?? "Editor", prefill, (value) => {
+					if (value !== undefined) {
+						deps.send({ type: "extension_ui_response", id, value });
+					} else {
+						deps.send({ type: "extension_ui_response", id, cancelled: true });
+					}
+				});
+				break;
+			}
+
+			// Fire-and-forget methods: display as notification
+			case "notify": {
+				const notifyType = (req.notifyType as string) ?? "info";
+				const color = notifyType === "error" ? RED : notifyType === "warning" ? YELLOW : MAGENTA;
+				deps.appendLog(`${color}${BOLD}Notification:${RESET} ${req.message}`);
+				deps.requestRender();
+				break;
+			}
+
+			case "setStatus":
+				deps.appendLog(
+					`${MAGENTA}${BOLD}Notification:${RESET} ${DIM}[status: ${req.statusKey}]${RESET} ${req.statusText ?? "(cleared)"}`,
+				);
+				deps.requestRender();
+				break;
+
+			case "setWidget": {
+				const lines = req.widgetLines;
+				if (lines && lines.length > 0) {
+					deps.appendLog(`${MAGENTA}${BOLD}Notification:${RESET} ${DIM}[widget: ${req.widgetKey}]${RESET}`);
+					for (const wl of lines) {
+						deps.appendLog(`  ${DIM}${wl}${RESET}`);
+					}
+					deps.requestRender();
+				}
+				break;
+			}
+
+			case "set_editor_text":
+				deps.setEditorText((req.text as string) ?? "");
+				deps.requestRender();
+				break;
+		}
+	}
+
+	return { showSelectDialog, showInputDialog, handleExtensionUI };
 }
 
 // ============================================================================
@@ -325,9 +485,10 @@ async function main() {
 		tui.setFocus(promptInput.input);
 	}
 
-	function showDialog(dialog: Component): void {
+	function showDialog(dialog: Component, focus?: Component): void {
 		activeDialog = dialog;
 		setBottomComponent(dialog);
+		if (focus) tui.setFocus(focus);
 	}
 
 	function showLoading(): void {
@@ -355,116 +516,15 @@ async function main() {
 
 	// -- Extension UI dialog handling --
 
-	function showSelectDialog(title: string, options: string[], onDone: (value: string | undefined) => void): void {
-		const dialog = new SelectDialog(title, options);
-		dialog.onSelect = (value) => {
-			showPrompt();
-			onDone(value);
-		};
-		dialog.onCancel = () => {
-			showPrompt();
-			onDone(undefined);
-		};
-		showDialog(dialog);
-	}
-
-	function showInputDialog(title: string, prefill?: string, onDone?: (value: string | undefined) => void): void {
-		const dialog = new InputDialog(title, prefill);
-		dialog.onSubmit = (value) => {
-			showPrompt();
-			onDone?.(value.trim() || undefined);
-		};
-		dialog.onEscape = () => {
-			showPrompt();
-			onDone?.(undefined);
-		};
-		dialog.onCtrlD = exit;
-		showDialog(dialog);
-		tui.setFocus(dialog.inputComponent);
-	}
-
-	function handleExtensionUI(req: ExtensionUIRequest): void {
-		const { id, method } = req;
-
-		switch (method) {
-			// Dialog methods: replace prompt with interactive component
-			case "select": {
-				showSelectDialog(req.title ?? "Select", req.options ?? [], (value) => {
-					if (value !== undefined) {
-						send({ type: "extension_ui_response", id, value });
-					} else {
-						send({ type: "extension_ui_response", id, cancelled: true });
-					}
-				});
-				break;
-			}
-
-			case "confirm": {
-				const title = req.message ? `${req.title}: ${req.message}` : (req.title ?? "Confirm");
-				showSelectDialog(title, ["Yes", "No"], (value) => {
-					send({ type: "extension_ui_response", id, confirmed: value === "Yes" });
-				});
-				break;
-			}
-
-			case "input": {
-				const title = req.placeholder ? `${req.title} (${req.placeholder})` : (req.title ?? "Input");
-				showInputDialog(title, undefined, (value) => {
-					if (value !== undefined) {
-						send({ type: "extension_ui_response", id, value });
-					} else {
-						send({ type: "extension_ui_response", id, cancelled: true });
-					}
-				});
-				break;
-			}
-
-			case "editor": {
-				const prefill = req.prefill?.replace(/\n/g, " ");
-				showInputDialog(req.title ?? "Editor", prefill, (value) => {
-					if (value !== undefined) {
-						send({ type: "extension_ui_response", id, value });
-					} else {
-						send({ type: "extension_ui_response", id, cancelled: true });
-					}
-				});
-				break;
-			}
-
-			// Fire-and-forget methods: display as notification
-			case "notify": {
-				const notifyType = (req.notifyType as string) ?? "info";
-				const color = notifyType === "error" ? RED : notifyType === "warning" ? YELLOW : MAGENTA;
-				outputLog.append(`${color}${BOLD}Notification:${RESET} ${req.message}`);
-				tui.requestRender();
-				break;
-			}
-
-			case "setStatus":
-				outputLog.append(
-					`${MAGENTA}${BOLD}Notification:${RESET} ${DIM}[status: ${req.statusKey}]${RESET} ${req.statusText ?? "(cleared)"}`,
-				);
-				tui.requestRender();
-				break;
-
-			case "setWidget": {
-				const lines = req.widgetLines;
-				if (lines && lines.length > 0) {
-					outputLog.append(`${MAGENTA}${BOLD}Notification:${RESET} ${DIM}[widget: ${req.widgetKey}]${RESET}`);
-					for (const wl of lines) {
-						outputLog.append(`  ${DIM}${wl}${RESET}`);
-					}
-					tui.requestRender();
-				}
-				break;
-			}
-
-			case "set_editor_text":
-				promptInput.input.setValue((req.text as string) ?? "");
-				tui.requestRender();
-				break;
-		}
-	}
+	const { showSelectDialog, showInputDialog, handleExtensionUI } = createExtensionUIController({
+		send,
+		showDialog,
+		showPrompt,
+		appendLog: (line) => outputLog.append(line),
+		setEditorText: (text) => promptInput.input.setValue(text),
+		requestRender: () => tui.requestRender(),
+		onCtrlD: exit,
+	});
 
 	// -- Slash commands (local, not sent to agent) --
 
@@ -655,7 +715,9 @@ async function main() {
 	tui.start();
 }
 
-main().catch((err) => {
-	console.error(err);
-	process.exit(1);
-});
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+	main().catch((err) => {
+		console.error(err);
+		process.exit(1);
+	});
+}

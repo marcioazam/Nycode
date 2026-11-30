@@ -22,9 +22,16 @@ function task(id: number, status: "pending" | "running" = "pending"): TaskRecord
 
 class CountingStorage extends MemoryStorage {
 	taskReads = 0;
-	override task(...args: Parameters<MemoryStorage["task"]>) {
+	nextTaskGate: Promise<void> | undefined;
+	override async task(...args: Parameters<MemoryStorage["task"]>) {
 		this.taskReads++;
-		return super.task(...args);
+		const result = await super.task(...args);
+		const gate = this.nextTaskGate;
+		if (gate !== undefined) {
+			this.nextTaskGate = undefined;
+			await gate;
+		}
+		return result;
 	}
 }
 
@@ -53,16 +60,37 @@ describe("cached storage", () => {
 			[
 				{ type: "conversation", value: { id: idFromNumber<ConversationId>(1) } },
 				{ type: "task", value: task(2) },
+				{ type: "task", value: task(3) },
 			],
 			context,
 		);
 		const storage = new CachedStorage(backend);
-		const overlapped = storage.task(idFromNumber<TaskId>(2), context);
-		const written = commit(storage, [{ type: "task", value: task(2, "running") }]);
-		await Promise.all([overlapped, written]);
+		const order: string[] = [];
+		let releaseRead!: () => void;
+		backend.nextTaskGate = new Promise<void>((resolve) => {
+			releaseRead = resolve;
+		});
+		order.push("read:start");
+		const overlapped = storage.task(idFromNumber<TaskId>(2), context).then((record) => {
+			order.push("read:end");
+			return record;
+		});
+		expect(storage.readsInFlight).toBe(1);
+		// Commit and publish while the backend read of task 2 is still in flight.
+		await commit(storage, [{ type: "task", value: task(2, "running") }]);
+		order.push("published");
+		releaseRead();
+		const stale = await overlapped;
+		expect(order).toEqual(["read:start", "published", "read:end"]);
+		expect(stale?.state.status).toBe("pending");
+		expect(storage.readsInFlight).toBe(0);
+		// The stale overlapped read must not overwrite the published record in cache.
 		expect((await storage.task(idFromNumber<TaskId>(2), context))?.state.status).toBe("running");
-		await storage.task(idFromNumber<TaskId>(2), context);
 		expect(backend.taskReads).toBe(1);
+		// A read with no overlapping commit is kept in cache and served without a second backend read.
+		expect((await storage.task(idFromNumber<TaskId>(3), context))?.state.status).toBe("pending");
+		expect((await storage.task(idFromNumber<TaskId>(3), context))?.state.status).toBe("pending");
+		expect(backend.taskReads).toBe(2);
 	});
 
 	it("keeps a bounded number of ended tasks, and every live one until it ends", async () => {

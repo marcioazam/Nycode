@@ -15,6 +15,7 @@ const defaultNodeProfileDir = join(repoRoot, "profiles-node");
 const defaultBunProfileDir = join(repoRoot, "profiles-bun");
 const agentDirEnvName = "NYCODE_CODING_AGENT_DIR";
 const startupBenchmarkEnvName = "NYCODE_STARTUP_BENCHMARK";
+export const startupReadyMarker = "NYCODE_STARTUP_BENCHMARK_READY";
 
 function printHelp() {
 	console.log(`Usage:
@@ -393,7 +394,15 @@ function createBenchmarkEnv(options, isolatedAgentDir) {
 	return env;
 }
 
-async function runTuiBenchmarkRun({ runtime, runIndex, measuredIndex, options, profileDir }) {
+export async function runTuiBenchmarkRun({
+	runtime,
+	runIndex,
+	measuredIndex,
+	options,
+	profileDir,
+	commandOverride,
+	stdio = ["inherit", "inherit", "pipe"],
+}) {
 	const runNumber = runIndex + 1;
 	const suffix = String(runNumber).padStart(3, "0");
 	const profileName = `${options.label}-${suffix}.cpuprofile`;
@@ -404,27 +413,42 @@ async function runTuiBenchmarkRun({ runtime, runIndex, measuredIndex, options, p
 	}
 
 	const nodeEntryPath = options.bundle ? bundledDistCliPath : distCliPath;
-	const command = getRuntimeCommand(runtime, "tui", profileDir, profileName, options.cpuProfile, nodeEntryPath);
+	const command =
+		commandOverride ?? getRuntimeCommand(runtime, "tui", profileDir, profileName, options.cpuProfile, nodeEntryPath);
+	const startedAt = performance.now();
+	// nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true -- local benchmark script; shell is only enabled for bun on win32
 	const child = spawn(command.executable, command.args, {
 		cwd: packageDir,
 		env: createBenchmarkEnv(options, isolatedAgentDir),
-		stdio: ["inherit", "inherit", "pipe"],
+		stdio,
 		shell: process.platform === "win32" && runtime === "bun",
 	});
 
 	let stderr = "";
+	let stderrBuffer = "";
+	let readyElapsedMs;
 	child.stderr.setEncoding("utf8");
 	child.stderr.on("data", (chunk) => {
 		stderr += chunk;
+		stderrBuffer = splitJsonLines(stderrBuffer + chunk, (line) => {
+			if (readyElapsedMs === undefined && line.trim() === startupReadyMarker) {
+				readyElapsedMs = performance.now() - startedAt;
+			}
+		});
 	});
 
-	const startedAt = performance.now();
-	const exitCode = await waitForExit(child, `Benchmark ${measuredIndex === undefined ? `warmup ${runNumber}` : `run ${measuredIndex}`}`);
-	const elapsedMs = performance.now() - startedAt;
+	const exitCode = await waitForExit(
+		child,
+		`Benchmark ${measuredIndex === undefined ? `warmup ${runNumber}` : `run ${measuredIndex}`}`,
+	);
+	const totalElapsedMs = performance.now() - startedAt;
 
 	try {
 		if (exitCode !== 0) {
 			throw new Error(stderr.trim() || `Benchmark child exited with code ${exitCode}`);
+		}
+		if (readyElapsedMs === undefined) {
+			throw new Error("TUI benchmark did not receive startup readiness marker");
 		}
 
 		const profilePath = options.cpuProfile ? join(profileDir, profileName) : undefined;
@@ -432,7 +456,13 @@ async function runTuiBenchmarkRun({ runtime, runIndex, measuredIndex, options, p
 			throw new Error(`CPU profile was not written: ${profilePath}`);
 		}
 
-		return { elapsedMs, profilePath, timings: parseStartupTimings(stderr) };
+		return {
+			elapsedMs: readyElapsedMs,
+			totalElapsedMs,
+			teardownMs: Math.max(0, totalElapsedMs - readyElapsedMs),
+			profilePath,
+			timings: parseStartupTimings(stderr),
+		};
 	} finally {
 		if (tempRoot) {
 			rmSync(tempRoot, { recursive: true, force: true });
@@ -665,8 +695,11 @@ async function main() {
 	}
 }
 
-main().catch((error) => {
-	const message = error instanceof Error ? error.message : String(error);
-	console.error(message);
-	process.exit(1);
-});
+const isDirectExecution = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectExecution) {
+	main().catch((error) => {
+		const message = error instanceof Error ? error.message : String(error);
+		console.error(message);
+		process.exit(1);
+	});
+}

@@ -732,6 +732,28 @@ test("a lease gets servers only on environments its session works on: its own, i
 	assert.deepEqual(s1.errors.value, [`${one.cwd}: not where this session works`]);
 });
 
+test("a remote session's local subagent (env null) gets MCP servers on this machine", async (t) => {
+	const host = await mcpHost(t, (paths) => ({ files: stdio(paths) }));
+	const one = host.at("one");
+	const s1 = await host.worker("s1", 1, { env: "gpu" });
+	await host.subagents("s1", [
+		{
+			name: "local-helper",
+			conversationId: 2,
+			model: "faux",
+			thinkingLevel: "off",
+			tools: [],
+			location: { env: null, cwd: one.cwd },
+			lastEntryId: 0,
+		},
+	]);
+	await s1.setLocations({ locations: [one] }, TEST);
+	const [here] = await until(s1.servers, isUp("files"));
+	assert.equal(here!.location?.env, null);
+	assert.equal(here!.location?.cwd, one.cwd);
+	assert.deepEqual(s1.errors.value, []);
+});
+
 test(
 	"environments: servers start through the environment's nycode-env daemon, on one connection that closes with the last instance",
 	{ skip: existsSync(DAEMON) ? false : `no nycode-env daemon at ${DAEMON} (npm run build:daemon in packages/env)` },

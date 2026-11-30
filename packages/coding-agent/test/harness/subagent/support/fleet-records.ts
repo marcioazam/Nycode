@@ -52,7 +52,11 @@ export const baseRecord = (rid: string, over: Partial<RunRecord> = {}): RunRecor
 export const deadPid = (): number => spawnSync(process.execPath, ["-e", "0"]).pid as number;
 
 export function sleeper(env: Record<string, string | undefined>) {
-	const child = spawn("sleep", ["30"], { detached: true, stdio: "ignore", env });
+	const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30_000)"], {
+		detached: process.platform !== "win32",
+		stdio: "ignore",
+		env,
+	});
 	child.unref();
 	const exited = new Promise<boolean>((resolve) => {
 		child.on("exit", () => resolve(true));

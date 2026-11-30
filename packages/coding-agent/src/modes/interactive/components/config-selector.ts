@@ -263,12 +263,31 @@ class ResourceList implements Component, Focusable {
 
 	setWriteScope(writeScope: ConfigWriteScope): void {
 		this.writeScope = writeScope;
+		if (writeScope === "project") {
+			this.syncProjectInheritedState();
+		}
 		this.buildFlatList();
 		this.filterItems(this.searchInput.getValue());
 	}
 
 	private get groups(): ResourceGroup[] {
 		return this.groupsByScope[this.writeScope];
+	}
+
+	private syncProjectInheritedState(): void {
+		this.inheritedEnabledByKey = this.buildInheritedEnabledMap(this.groupsByScope.global);
+		for (const group of this.groupsByScope.project) {
+			for (const subgroup of group.subgroups) {
+				for (const item of subgroup.items) {
+					if (this.getProjectOverrideState(item) === "inherit") {
+						const inherited = this.inheritedEnabledByKey.get(this.getResourceItemKey(item));
+						if (inherited !== undefined) {
+							item.enabled = inherited;
+						}
+					}
+				}
+			}
+		}
 	}
 
 	private buildInheritedEnabledMap(groups: ResourceGroup[]): Map<string, boolean> {
@@ -368,6 +387,9 @@ class ResourceList implements Component, Focusable {
 
 	updateItem(item: ResourceItem, enabled: boolean): void {
 		item.enabled = enabled;
+		if (this.writeScope === "global") {
+			this.inheritedEnabledByKey.set(this.getResourceItemKey(item), enabled);
+		}
 		// Update in groups too
 		for (const group of this.groups) {
 			for (const subgroup of group.subgroups) {
@@ -489,7 +511,7 @@ class ResourceList implements Component, Focusable {
 			this.onSwitchMode?.();
 			return;
 		}
-		if (data === " " || kb.matches(data, "tui.select.confirm")) {
+		if ((data === " " && this.searchInput.getValue().length === 0) || kb.matches(data, "tui.select.confirm")) {
 			const entry = this.filteredItems[this.selectedIndex];
 			if (entry?.type === "item" && (this.writeScope === "project" || this.getItemScope(entry.item) === "user")) {
 				const newEnabled = this.toggleResource(entry.item);

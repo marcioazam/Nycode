@@ -6,7 +6,7 @@ import { useDragSize } from "./drag-size.ts";
 import { useDrawerSwipe } from "./drawer-swipe.ts";
 import { OwnerNotices } from "./OwnerNotices.tsx";
 import { SettingsSectionSheets } from "./SettingsNav.tsx";
-import { useSidebarCollapsed } from "./sidebar.ts";
+import { useSidebarCollapsed, useSidebarDocked } from "./sidebar.ts";
 
 /** The app's layout with the command menu (Cmd+K) over it: its pages read the new-session and composer state. */
 export function AppLayout() {
@@ -21,7 +21,8 @@ export function AppLayout() {
 function Layout() {
 	const drawer = useDrawer(),
 		route = useRoute(),
-		collapsed = useSidebarCollapsed();
+		collapsed = useSidebarCollapsed(),
+		docked = useSidebarDocked();
 	// Files dropped go to the composer: a list page (`Route.page`) has none.
 	const canDrop = useCanWrite(route.session) && route.page === undefined;
 	const { addFiles, focus } = useComposerState();
@@ -45,7 +46,7 @@ function Layout() {
 	useUnshownLayers();
 	return (
 		<div className={`app ${drawer ? "drawer-open" : ""} ${collapsed ? "sidebar-collapsed" : ""}`}>
-			<aside className="drawer" ref={swipe.drawer} style={width.style}>
+			<aside className="drawer" ref={swipe.drawer} style={width.style} inert={!docked && !drawer}>
 				<Slot name="sidebar" />
 				<button
 					type="button"

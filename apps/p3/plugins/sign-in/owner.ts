@@ -2,7 +2,8 @@
 // fragment, never sent to a server, and gets a browser sign-in), and on this machine the owner token file (a device
 // sign-in, mode 0600) in the data directory, which the command uses to ask for a fresh link.
 
-import { chmod } from "node:fs/promises";
+import { watch } from "node:fs";
+import { chmod, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { contribute, type FacetHost, type P3Principal } from "@nycode/p3/v1";
 import { Http, ServerRuntime } from "@nycode/p3/v1/server";
@@ -18,9 +19,12 @@ export const OWNER_PATH = "/_p3/owner";
 /** The path a signed-in owner posts to for a fresh owner link. */
 export const OWNER_LINK_PATH = "/_p3/owner/link";
 
+/** The owner token file's basename inside a data directory. */
+const OWNER_TOKEN_NAME = "owner-token";
+
 /** The owner token file in a data directory. */
 export function ownerTokenFile(dataDir: string): string {
-	return join(dataDir, "owner-token");
+	return join(dataDir, OWNER_TOKEN_NAME);
 }
 
 /** Serves the owner's routes on `host`, and keeps the owner token file. */
@@ -29,16 +33,62 @@ export function serveOwner(host: FacetHost<P3Principal>): void {
 	contribute(host, "sign-in.owner", (self) => {
 		const runtime = self.registry(ServerRuntime);
 		// The owner token file: kept while its token authenticates as the owner, else a new device sign-in written there.
+		// Watched across both SignIns changes (revocation) and the data directory (deletion, corruption, mode changes).
 		self.onLive(async (ctx) => {
-			const path = ownerTokenFile(runtime.value.dataDir);
+			const dataDir = runtime.value.dataDir;
+			const path = ownerTokenFile(dataDir);
 			const signIns = await ctx.get(SignIns, {});
-			const existing = await readSecret(path);
-			if (existing !== undefined && (await signIns.verify(existing, ctx))?.kind === "owner") {
-				await chmod(path, 0o600);
-				return;
+			let running = false;
+			let again = false;
+			const ensure = async (): Promise<void> => {
+				if (ctx.abortSignal?.aborted) return;
+				const existing = await readSecret(path);
+				if (existing !== undefined && (await signIns.verify(existing, ctx))?.kind === "owner") {
+					const mode = (await stat(path).catch(() => undefined))?.mode;
+					if (mode !== undefined && (mode & 0o777) !== 0o600) await chmod(path, 0o600);
+					return;
+				}
+				if (ctx.abortSignal?.aborted) return;
+				const { token } = await signIns.issue({ principal: OWNER, label: "owner token file", kind: "device" }, ctx);
+				await writeSecret(path, token);
+			};
+			const repair = (): void => {
+				if (ctx.abortSignal?.aborted) return;
+				if (running) {
+					again = true;
+					return;
+				}
+				running = true;
+				void (async () => {
+					try {
+						do {
+							again = false;
+							await ensure();
+						} while (again && !ctx.abortSignal?.aborted);
+					} catch (error) {
+						if (!ctx.abortSignal?.aborted) console.error("p3 sign-in: repairing owner token file failed:", error);
+					} finally {
+						running = false;
+					}
+				})();
+			};
+			await ensure();
+			const listWatch = await signIns.list.watch(ctx);
+			listWatch.start(async () => repair());
+			const fileWatch = watch(dataDir, (_event, filename) => {
+				if (filename === null || filename === OWNER_TOKEN_NAME) repair();
+			});
+			fileWatch.on("error", () => {});
+			try {
+				if (!ctx.abortSignal?.aborted) {
+					await new Promise<void>((resolve) =>
+						ctx.abortSignal?.addEventListener("abort", () => resolve(), { once: true }),
+					);
+				}
+			} finally {
+				fileWatch.close();
+				await listWatch.stop();
 			}
-			const { token } = await signIns.issue({ principal: OWNER, label: "owner token file", kind: "device" }, ctx);
-			await writeSecret(path, token);
 		});
 		self.contribute(Http, {
 			routes: {

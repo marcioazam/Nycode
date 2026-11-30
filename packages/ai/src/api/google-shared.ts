@@ -17,6 +17,7 @@ import type {
 	StopReason,
 	StreamOptions,
 	TextContent,
+	ThinkingContent,
 	ThinkingLevel,
 	Tool,
 	TranscriptContext,
@@ -143,6 +144,27 @@ export function isThinkingPart(part: Pick<Part, "thought" | "thoughtSignature">)
 export function retainThoughtSignature(existing: string | undefined, incoming: string | undefined): string | undefined {
 	if (typeof incoming === "string" && incoming.length > 0) return incoming;
 	return existing;
+}
+
+/**
+ * Whether a streamed Google `Part` with text or thinking content must start a new
+ * internal block instead of coalescing into `currentBlock`.
+ *
+ * Google's thought-signature protocol forbids merging a signed Part with an unsigned Part
+ * or combining two signed Parts.
+ */
+export function shouldStartNewGoogleTextBlock(
+	currentBlock: TextContent | ThinkingContent | null,
+	isThinking: boolean,
+	thoughtSignature: string | undefined,
+): boolean {
+	if (!currentBlock) return true;
+	if (isThinking !== (currentBlock.type === "thinking")) return true;
+	const currentSignature =
+		currentBlock.type === "thinking" ? currentBlock.thinkingSignature : currentBlock.textSignature;
+	const hasCurrentSignature = currentSignature !== undefined && currentSignature.length > 0;
+	const hasIncomingSignature = thoughtSignature !== undefined && thoughtSignature.length > 0;
+	return hasCurrentSignature || hasIncomingSignature;
 }
 
 // Thought signatures must be base64 for Google APIs (TYPE_BYTES).

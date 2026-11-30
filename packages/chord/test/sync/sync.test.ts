@@ -856,6 +856,68 @@ describe("host pieces", () => {
 		await state.delete(SESSION, context);
 		expect(await state.get(SESSION, context)).toBeUndefined();
 	});
+
+	it("isolates concurrent writes with distinct temporary paths (S04R2-3)", async () => {
+		let entered = 0;
+		let release: (() => void) | undefined;
+		const bothStarted = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const tempPaths: string[] = [];
+		const yieldingFiles: SyncFileSystem = {
+			...nodeFiles,
+			writeFile: async (path, content, ctx) => {
+				tempPaths.push(path);
+				const result = await nodeFiles.writeFile(path, content, ctx);
+				if (++entered === 2) release?.();
+				await bothStarted;
+				return result;
+			},
+			appendFile: async (path, content, ctx) => {
+				await new Promise((resolve) => setTimeout(resolve, 0));
+				return nodeFiles.appendFile(path, content, ctx);
+			},
+		};
+		const store = await remote(yieldingFiles);
+		const first = { title: "alpha", count: 1 };
+		const second = { title: "beta", count: 2 };
+		await Promise.all([store.putMeta(SESSION, first, context), store.putMeta(SESSION, second, context)]);
+		expect(new Set(tempPaths).size).toBe(2);
+		const saved = await store.getMeta(SESSION, context);
+		expect([first, second]).toContainEqual(saved);
+
+		// Two concurrent multi-chunk putBatch writes for the same `after` do not interleave bytes or lose a temp file.
+		entered = 0;
+		const batchGate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const batchFiles: SyncFileSystem = {
+			...nodeFiles,
+			writeFile: async (path, content, ctx) => {
+				const result = await nodeFiles.writeFile(path, content, ctx);
+				if (path.includes("batches") && ++entered === 2) release?.();
+				if (path.includes("batches")) await batchGate;
+				return result;
+			},
+			appendFile: async (path, content, ctx) => {
+				await new Promise((resolve) => setTimeout(resolve, 0));
+				return nodeFiles.appendFile(path, content, ctx);
+			},
+		};
+		const batchStore = await remote(batchFiles);
+		const chunks = async function* (parts: readonly string[]) {
+			for (const part of parts) yield new TextEncoder().encode(part);
+		};
+		await Promise.all([
+			batchStore.putBatch(SESSION, LOG_START, 1, "dev-a", chunks(["AAA-", "111"]), context),
+			batchStore.putBatch(SESSION, LOG_START, 1, "dev-b", chunks(["BBB-", "222"]), context),
+		]);
+		const body = await batchStore.getBatch(SESSION, LOG_START, context);
+		expect(body).toBeDefined();
+		const received: Uint8Array[] = [];
+		for await (const chunk of body!) received.push(chunk);
+		expect(["AAA-111", "BBB-222"]).toContain(Buffer.concat(received).toString("utf8"));
+	});
 });
 
 describe("FlushScheduler", () => {

@@ -41,6 +41,16 @@ const run = async (text: string, recentes: string[] = []) => {
 	return prov.getSuggestions([text], 0, text.length, sig);
 };
 
+test("sem NYCODE_UI_STATE, os recentes vivem no ui-state.json do NYCODE_CODING_AGENT_DIR", () => {
+	const dir = mkdtempSync(join(tmpdir(), "paleta-agent-"));
+	vi.stubEnv("NYCODE_CODING_AGENT_DIR", dir);
+	vi.stubEnv("NYCODE_UI_STATE", "");
+	if (p.gravarRecente === undefined) return;
+	p.gravarRecente("/model");
+	const gravado = JSON.parse(readFileSync(join(dir, "ui-state.json"), "utf8"));
+	assert.deepEqual(gravado.recentCommands, ["model"]);
+});
+
 test("“/” vazio: recentes no topo (3), depois grupos na ordem do catálogo, sem duplicar", async () => {
 	const r = await run("/", ["diff", "model", "plan", "init"]);
 	const v = r.items.map((i: any) => i.value);

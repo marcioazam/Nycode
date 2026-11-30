@@ -5,6 +5,7 @@
  */
 
 import { capForContext } from "../../_shared/web/output-guard.ts";
+import { sanitizarTextoPlano } from "../../ui/a11y.ts";
 import {
 	allBackgroundRuns,
 	type BackgroundRun,
@@ -148,6 +149,8 @@ type BackgroundRunView = Pick<BackgroundRun, "id" | "agent" | "task" | "state" |
 const TASK_PREVIEW_CHARS = 60;
 const TAIL_PREVIEW_CHARS = 200;
 
+const safeLine = (text: string): string => sanitizarTextoPlano(text).replace(/\s+/g, " ").trim();
+
 /** Truncate to at most `max` codepoints, iterating by codepoint so a multi-byte
  * character on the boundary is never cut into a lone surrogate. Returns the whole
  * string when it already fits, so a caller can tell it did not clip. */
@@ -160,9 +163,10 @@ function clipCodepoints(text: string, max: number): string {
  * diagnostics a boot failure leaves), the latest assistant text otherwise. */
 function runOutputTail(run: BackgroundRunView): string | undefined {
 	const stderrTail = run.state === "failed" ? run.stderr?.trim() : undefined;
-	const raw = (stderrTail || run.output)?.trim();
+	const raw = sanitizarTextoPlano(stderrTail || run.output || "").trim();
 	if (!raw) return undefined;
-	const last = raw.split("\n").at(-1)?.trim() ?? "";
+	const last = raw.split("\n").at(-1)?.replace(/\s+/g, " ").trim() ?? "";
+	if (!last) return undefined;
 	const shortened = clipCodepoints(last, TAIL_PREVIEW_CHARS);
 	const clipped = shortened === last ? last : `${shortened}...`;
 	return stderrTail ? `stderr: ${clipped}` : clipped;
@@ -175,8 +179,8 @@ export function tasksStatusText(runs: ReadonlyArray<BackgroundRunView>): string 
 	return runs
 		.map((run) => {
 			const plural = run.turns === 1 ? "" : "s";
-			const label = run.state === "running" ? "running" : `${run.state} (${run.turns} turn${plural})`;
-			const head = `${run.id} ${run.agent}: ${label} - ${clipCodepoints(run.task, TASK_PREVIEW_CHARS)}`;
+			const label = run.state === "running" ? "running" : `${safeLine(run.state)} (${run.turns} turn${plural})`;
+			const head = `${safeLine(run.id)} ${safeLine(run.agent)}: ${label} - ${clipCodepoints(safeLine(run.task), TASK_PREVIEW_CHARS)}`;
 			const tail = runOutputTail(run);
 			return tail ? `${head}\n  ${tail}` : head;
 		})
@@ -197,7 +201,7 @@ export function agentsListText(agents: ReadonlyArray<Pick<AgentConfig, "name" | 
 	for (const source of AGENT_SOURCE_ORDER) {
 		const group = agents.filter((agent) => agent.source === source);
 		if (group.length === 0) continue;
-		const lines = group.map((agent) => `  ${agent.name} - ${agent.filePath}`).join("\n");
+		const lines = group.map((agent) => `  ${safeLine(agent.name)} - ${safeLine(agent.filePath)}`).join("\n");
 		sections.push(`${source}:\n${lines}`);
 	}
 	return `${sections.join("\n")}\n\n${AGENTS_DIR_HINT}`;

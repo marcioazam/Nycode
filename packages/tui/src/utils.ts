@@ -589,12 +589,22 @@ function ansiCodeLength(str: string, pos: number): number {
 
 	const next = str[pos + 1];
 
-	// CSI sequence: ESC [ ... m/G/K/H/J
+	// CSI sequence: ESC [ <params 0x30-0x3f>* <intermediates 0x20-0x2f>* <final 0x40-0x7e>
 	if (next === "[") {
-		for (let j = pos + 2; j < str.length; j++) {
+		let j = pos + 2;
+		while (j < str.length) {
 			const c = str.charCodeAt(j);
-			// m, G, K, H, J
-			if (c === 0x6d || c === 0x47 || c === 0x4b || c === 0x48 || c === 0x4a) return j + 1 - pos;
+			if (c >= 0x30 && c <= 0x3f) j++;
+			else break;
+		}
+		while (j < str.length) {
+			const c = str.charCodeAt(j);
+			if (c >= 0x20 && c <= 0x2f) j++;
+			else break;
+		}
+		if (j < str.length) {
+			const c = str.charCodeAt(j);
+			if (c >= 0x40 && c <= 0x7e) return j + 1 - pos;
 		}
 		return 0;
 	}
@@ -1085,12 +1095,14 @@ function wrapSingleLine(line: string, width: number): string[] {
 			if (currentLine) {
 				// Trim before adding the reset, which would otherwise block the final trimEnd()
 				currentLine = currentLine.trimEnd();
-				// Add specific reset for underline only (preserves background)
-				const lineEndReset = tracker.getLineEndReset();
-				if (lineEndReset) {
-					currentLine += lineEndReset;
+				if (!isWhitespaceToken(currentLine)) {
+					// Add specific reset for underline only (preserves background)
+					const lineEndReset = tracker.getLineEndReset();
+					if (lineEndReset) {
+						currentLine += lineEndReset;
+					}
+					wrapped.push(currentLine);
 				}
-				wrapped.push(currentLine);
 				currentLine = "";
 				currentVisibleLength = 0;
 			}
@@ -1214,7 +1226,7 @@ function breakLongWord(word: string, width: number, tracker: AnsiCodeTracker): s
 
 		const graphemeWidth = visibleWidth(grapheme);
 
-		if (currentWidth + graphemeWidth > width) {
+		if (currentWidth > 0 && currentWidth + graphemeWidth > width) {
 			// Add specific reset for underline only (preserves background)
 			const lineEndReset = tracker.getLineEndReset();
 			if (lineEndReset) {

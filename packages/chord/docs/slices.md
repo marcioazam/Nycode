@@ -224,7 +224,6 @@ Rules (owner, 2026-10-22): whoever defers something (this session, a subagent, a
 change; a slice's spec includes every entry of its section, and its build and review check them off; a done entry is
 deleted (the slice's spec and code are the record). Moved here from `carry-over.md` (owner, 2026-10-24).
 
-
 ### Host-keyed data (decision "Documents and table rows can belong to a host"; spec `host-keyed/spec.md` §9)
 
 - **Converting stored string-keyed documents to host keys** needs an explicit one-off store migration (the
@@ -244,6 +243,21 @@ deleted (the slice's spec and code are the record). Moved here from `carry-over.
   it only if a real case needs it. (Slice 3b spec.)
 - No CBOR; revisit only if benchmarks show encoding as a bottleneck (slice 3a's and 4a's do not). (L2 decisions.)
 - **The Durable conversation view's size on re-hold** is a known cost until nycode #11327 (windowed view) lands. (Slice 4.)
+
+### References: contract deviations the nycode audit found (pente-fino, 2026-11-27)
+
+Latent today (commits are synchronous and lifecycle transitions promise-chained, so neither case is reachable);
+both are landmines for a future synchronous lifecycle transition and contract violations of `design.md` either way:
+
+- **Move diffs are computed from the member's current value, not the last delivered one** (`host/reference-source.ts`,
+  `bind()`): `design.md` (the reference-source move semantics, ~line 1055) has the diff base the value the watches
+  last saw. With the base the current value instead, a value changing twice inside one commit window would deliver a
+  diff against a state the remote never had, corrupting the replica. Fix direction: track and use the last delivered
+  value as the diff base. (Audit finding S04F-DIFFBASE.)
+- **`GivenQuery` move callbacks run inside the batch, not after it** (`host/reference.ts` `#toldOfInstance`, in
+  `retarget()`): the documented contract has move callbacks delivered after the batch. Consumers tolerate both today;
+  the contract and the mechanics diverge. Fix direction: defer `moved()` to the batch flush. (Audit finding
+  S04F-GIVENQUERY-BATCH.)
 
 ### Any slice (lifetimes)
 

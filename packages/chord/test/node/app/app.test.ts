@@ -6,7 +6,7 @@
 
 import { execFile, execFileSync } from "node:child_process";
 import { closeSync, constants, openSync, writeSync } from "node:fs";
-import { chmod, mkdir, readdir, readFile, stat, symlink, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,7 @@ import { ChordError } from "../../../src/data/index.ts";
 import { invalid } from "../../../src/data/internal.ts";
 import { addressParam, HostData } from "../../../src/node/app/data.ts";
 import { AppInfo, type AppOptions } from "../../../src/node/app/index.ts";
+import { contentHash } from "../../../src/node/plugins/base-inputs.ts";
 import { PluginWatcher } from "../../../src/node/plugins/watcher.ts";
 import { changesOf, flushed, rejection } from "../../support.ts";
 import { send } from "../http/support.ts";
@@ -302,7 +303,7 @@ describe("applying changes one after another", () => {
 			await built.promise;
 			await edit("v3");
 			const second = app.applyChanges(context);
-			await new Promise((resolve) => setTimeout(resolve, 100));
+			await flushed();
 			expect(events).toEqual(["build 1"]);
 			gate.resolve();
 			await first;
@@ -503,16 +504,35 @@ describe("base code", () => {
 			join(dir, "worker.ts"),
 		];
 		for (const changed of changes) {
-			const { app } = await testApp({ base: [join(dir, "api"), join(dir, "start.ts")], workers: [worker] });
+			const realChanged = await realpath(changed);
+			const mark = PluginWatcher.prototype.mark;
+			let watcher: PluginWatcher | undefined;
+			const spy = vi.spyOn(PluginWatcher.prototype, "mark").mockImplementation(function (this: PluginWatcher, path) {
+				if (path === realChanged) watcher = this;
+				return mark.call(this, path);
+			});
 			try {
-				expect(app.plugins.state.value.base).toBe(false);
-				await writeFile(changed, await readFile(changed));
-				await new Promise((resolve) => setTimeout(resolve, 200));
-				expect(app.plugins.state.value.base).toBe(false);
-				await writeFile(changed, "export const changed = 1;");
-				await vi.waitFor(() => expect(app.plugins.state.value.base).toBe(true), { timeout: 5_000 });
+				const { app } = await testApp({ base: [join(dir, "api"), join(dir, "start.ts")], workers: [worker] });
+				try {
+					await app.baseWatched;
+					expect(app.plugins.state.value.base).toBe(false);
+					const marks = changesOf(await app.plugins.state.watch(context));
+					const bytes = await readFile(changed);
+					watcher = undefined;
+					await writeFile(changed, bytes);
+					await vi.waitFor(() => expect(watcher).toBeDefined(), { timeout: 5_000 });
+					// `recordBase` queues `#compare(realChanged)` behind `mark`'s comparison, so settling flushes it.
+					await watcher!.recordBase(new Map([[realChanged, contentHash(bytes)]]));
+					await flushed();
+					expect(app.plugins.state.value.base).toBe(false);
+					expect(marks.some((entry) => entry.kind === "value" && entry.value.base)).toBe(false);
+					await writeFile(changed, "export const changed = 1;");
+					await vi.waitFor(() => expect(app.plugins.state.value.base).toBe(true), { timeout: 5_000 });
+				} finally {
+					await app.close(context);
+				}
 			} finally {
-				await app.close(context);
+				spy.mockRestore();
 			}
 		}
 	});

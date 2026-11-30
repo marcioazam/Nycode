@@ -50,6 +50,9 @@ export function shellContextText(data: ShellData): string {
 	return text;
 }
 
+const utf8Encoder = new TextEncoder();
+const utf8Decoder = new TextDecoder();
+
 /**
  * The tail of `text` within the limits: whole lines from the end, at most `maxLines` lines and `maxBytes` UTF-8 bytes
  * (a single longer line keeps its end). `truncated` says whether anything was dropped.
@@ -66,24 +69,28 @@ export function shellTail(
 		truncated = true;
 	}
 	let kept = lines.join("\n");
-	const encoder = new TextEncoder();
-	if (encoder.encode(kept).length > maxBytes) {
+	const keptBytes = utf8Encoder.encode(kept);
+	if (keptBytes.length > maxBytes) {
 		truncated = true;
 		let bytes = 0;
 		let start = lines.length;
+		let oversized: Uint8Array | undefined;
 		while (start > 0) {
-			const size = encoder.encode(lines[start - 1]!).length + (start < lines.length ? 1 : 0);
-			if (bytes + size > maxBytes) break;
+			const encoded = lines.length === 1 ? keptBytes : utf8Encoder.encode(lines[start - 1]!);
+			const size = encoded.length + (start < lines.length ? 1 : 0);
+			if (bytes + size > maxBytes) {
+				if (start === lines.length) oversized = encoded;
+				break;
+			}
 			bytes += size;
 			start--;
 		}
 		kept = lines.slice(start).join("\n");
-		// One line longer than the limit: its end.
-		if (start === lines.length) {
-			const last = lines.at(-1) ?? "";
-			let cut = Math.max(0, last.length - maxBytes);
-			while (encoder.encode(last.slice(cut)).length > maxBytes) cut++;
-			kept = last.slice(cut);
+		// One line longer than the limit: keep its UTF-8 tail from the next codepoint boundary.
+		if (oversized !== undefined) {
+			let offset = Math.max(0, oversized.length - Math.max(0, maxBytes));
+			while (offset < oversized.length && (oversized[offset]! & 0xc0) === 0x80) offset++;
+			kept = utf8Decoder.decode(oversized.subarray(offset));
 		}
 	}
 	return { text: kept, truncated };

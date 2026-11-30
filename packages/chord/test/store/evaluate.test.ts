@@ -208,4 +208,36 @@ describe("one semantics: the evaluator agrees with SQLite", () => {
 			await db.close();
 		}
 	});
+
+	it("agrees with SQLite on replacePrefix with astral code points (S04B2-002)", async () => {
+		const subjects: EvaluatedRow[] = [
+			{ id: "1", path: "\u{1F600}abc", n: 1, x: 0, b: true },
+			{ id: "2", path: "\u{1F600}\u{1F680}xyz", n: 2, x: 0, b: true },
+			{ id: "3", path: "\u{1F601}abc", n: 3, x: 0, b: true },
+			{ id: "4", path: "plain", n: 4, x: 0, b: true },
+			{ id: "5", path: "", n: 5, x: 0, b: true, note: "\u{1F600}abc" },
+		];
+		const cases = [
+			{ path: replacePrefix(refs.path, "\u{1F600}", "") },
+			{ path: replacePrefix(refs.path, "\u{1F600}\u{1F680}", "\u{1F389}") },
+			{ path: replacePrefix(refs.path, "", "\u{1F600}") },
+			{ note: replacePrefix(refs.note, "\u{1F600}", "") },
+		];
+		for (const set of cases) {
+			const db = await openNodeSqliteDatabase(":memory:");
+			await db.run(createTableSql("t", T.record, T.key));
+			const sql = new TableSql("t", T.columns, T.rows.physical, T.key);
+			for (const row of subjects) await db.run(sql.put, ...T.rows.put(row, 1).params);
+			const node = compileSet(T, set, "updateWhere");
+			const statement = sql.updateWhere({ and: [] } as WhereNode, node, new Map());
+			await db.run(statement.sql, ...statement.params);
+			const stored = await db.all<{ [column: string]: SqliteValue }>("SELECT * FROM t ORDER BY id");
+			const fromSql = stored.map((row) => T.rows.decode(row, context));
+			const fromJs = subjects.map((row) => applySet(node, row, "t"));
+			expect(fromJs).toEqual(fromSql);
+			await db.close();
+		}
+		const exact = compileSet(T, { path: replacePrefix(refs.path, "\u{1F600}", "") }, "u");
+		expect(applySet(exact, subjects[0]!, "t").path).toBe("abc");
+	});
 });

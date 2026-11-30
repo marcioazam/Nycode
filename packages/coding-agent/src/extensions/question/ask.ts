@@ -11,6 +11,7 @@ import {
 	type QuestionAnswer,
 	type QuestionDetails,
 	type QuestionSpec,
+	readSelectedIndices,
 	shortHeader,
 } from "./types.ts";
 
@@ -129,6 +130,9 @@ export async function askOne(
 			...(result.note ? { note: result.note } : {}),
 		});
 
+	const selectedIndices = multiSelect ? readSelectedIndices(result) : undefined;
+	const selected = selectedIndices !== undefined ? { selectedIndices: [...selectedIndices] } : {};
+
 	if (result.timedOut) {
 		// Claude: "tells Claude you may be away from your keyboard, so Claude proceeds
 		// on its own judgment and can re-ask later." Not framed as a cancel: `answer` is
@@ -137,7 +141,7 @@ export async function askOne(
 		const already = multiSelect && result.answer ? ` Already selected: ${result.answer}.` : "";
 		return out(
 			`No response after the configured idle timeout; the user may be away from the keyboard.${already} Proceed on your own judgment; you can ask again later if needed.`,
-			{ answer: result.answer, timedOut: true },
+			{ answer: result.answer, timedOut: true, ...selected },
 		);
 	}
 
@@ -147,5 +151,5 @@ export async function askOne(
 	const selectionText = multiSelect
 		? `User selected: ${result.answer || "(none)"}`
 		: `User selected: ${result.index}. ${result.answer}`;
-	return out(selectionText + noteText, { answer: result.answer, wasCustom: false, ...note });
+	return out(selectionText + noteText, { answer: result.answer, wasCustom: false, ...note, ...selected });
 }

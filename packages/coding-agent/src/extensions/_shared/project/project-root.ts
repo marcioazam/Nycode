@@ -72,6 +72,44 @@ export function gitRoot(from: string): string | undefined {
 	}
 }
 
+/** Maximum byte size for a `.git` worktree pointer or worktree `gitdir` file.
+ * Both hold a single filesystem path (`gitdir: <path>` or `<path>`), so larger files
+ * are malformed or attacker-planted and must not be read unboundedly into memory. */
+const MAX_GITDIR_BYTES = 4096;
+
+/** First line of a small regular file, or undefined when absent, non-regular, or over MAX_GITDIR_BYTES. */
+function readSmallFirstLine(filePath: string): string | undefined {
+	let fd: number | undefined;
+	try {
+		const pre = fs.statSync(filePath);
+		if (!pre.isFile() || pre.size > MAX_GITDIR_BYTES) return undefined;
+		fd = fs.openSync(filePath, "r");
+		const stat = fs.fstatSync(fd);
+		if (!stat.isFile() || stat.size > MAX_GITDIR_BYTES) return undefined;
+		const buf = Buffer.allocUnsafe(MAX_GITDIR_BYTES + 1);
+		let total = 0;
+		while (total < buf.length) {
+			const n = fs.readSync(fd, buf, total, buf.length - total, total);
+			if (n === 0) break;
+			total += n;
+		}
+		if (total > MAX_GITDIR_BYTES) return undefined;
+		const text = buf.toString("utf-8", 0, total);
+		const nl = text.indexOf("\n");
+		return nl === -1 ? text : text.slice(0, nl);
+	} catch {
+		return undefined;
+	} finally {
+		if (fd !== undefined) {
+			try {
+				fs.closeSync(fd);
+			} catch {
+				// ignore close failure
+			}
+		}
+	}
+}
+
 /** The main checkout for a git directory.
  *
  * A worktree carries a `.git` FILE holding `gitdir: <main>/.git/worktrees/<name>`, so
@@ -82,16 +120,10 @@ export function gitRoot(from: string): string | undefined {
  * the directory as its own root, which is the safe direction. */
 function mainCheckout(root: string): string {
 	const dotGit = path.join(root, ".git");
-	let pointer: string;
-	try {
-		if (!fs.statSync(dotGit).isFile()) return root;
-		pointer = fs.readFileSync(dotGit, "utf-8");
-	} catch {
-		return root;
-	}
+	const firstLine = readSmallFirstLine(dotGit);
+	if (firstLine === undefined) return root;
 	// Parsed rather than matched: the file is one `gitdir: <path>` line, and a regex
 	// over an arbitrary-length path is a backtracking cost for nothing.
-	const [firstLine = ""] = pointer.split("\n");
 	const prefix = "gitdir:";
 	if (!firstLine.startsWith(prefix)) return root;
 	const target = firstLine.slice(prefix.length).trim();
@@ -113,8 +145,9 @@ function mainCheckout(root: string): string {
  * (relative to that directory since git 2.48), and nothing outside an archive can be made
  * to. Compared by realpath: git records the real path, a session cwd may be a symlink. */
 function pointsBackAt(worktreeDir: string, dotGit: string): boolean {
+	const line = readSmallFirstLine(path.join(worktreeDir, "gitdir"));
+	if (line === undefined) return false;
 	try {
-		const [line = ""] = fs.readFileSync(path.join(worktreeDir, "gitdir"), "utf-8").split("\n");
 		return fs.realpathSync(path.resolve(worktreeDir, line.trim())) === fs.realpathSync(dotGit);
 	} catch {
 		return false;

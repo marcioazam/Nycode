@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { dirname, join } from "path";
 import { CONFIG_DIR_NAME, getAgentDir, getBinDir } from "./config.ts";
 import { migrateKeybindingsConfig } from "./core/keybindings.ts";
+import { mergeKeybindings } from "./extensions/claude-compat/shortcuts.ts";
 import { stripBom } from "./utils/text.ts";
 
 const MIGRATION_GUIDE_URL =
@@ -156,7 +157,15 @@ function migrateCommandsToPrompts(baseDir: string, label: string): boolean {
 
 function migrateKeybindingsConfigFile(): void {
 	const configPath = join(getAgentDir(), "keybindings.json");
-	if (!existsSync(configPath)) return;
+	if (!existsSync(configPath)) {
+		try {
+			mkdirSync(dirname(configPath), { recursive: true });
+			writeFileSync(configPath, `${JSON.stringify(mergeKeybindings({}), null, 2)}\n`, "utf-8");
+		} catch {
+			// Ignore write errors during startup migration
+		}
+		return;
+	}
 
 	try {
 		const parsed = JSON.parse(stripBom(readFileSync(configPath, "utf-8"))) as unknown;

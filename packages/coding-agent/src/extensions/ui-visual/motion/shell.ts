@@ -8,7 +8,7 @@
  * Cadência: a barra usa o relógio contínuo (glifo, ~30 fps) e o dissolver o de transição (~60 fps), como mediu o laboratório.
  */
 import { visibleWidth } from "@nycode/tui";
-import { movimento, sanitizarExibicao } from "../../ui/a11y.ts";
+import { movimento, sanitizarExibicao, sanitizarTextoPlano } from "../../ui/a11y.ts";
 import { bgOpen, keepBg } from "../diff.ts";
 import { icon, iconGap } from "../icons.ts";
 import { fitLine } from "./chrome.ts";
@@ -52,7 +52,8 @@ const BRILHO = 0.09;
 const STATUS_LINE = /^Command (exited with code \d+|timed out|aborted)/i;
 const NO_OUTPUT = /^\s*\(no output\)\s*$/; // marcador nativo de saída vazia: não é saída
 // Rodapé da extensão bash-clamp: `[Output clamped: showing S of T lines. Full output: CAMINHO( — read(…))]`.
-const CLAMP = /^\[Output clamped: showing \d+ of (\d+) lines\. Full output: (.+?)(?: — .*)?\]$/;
+const CLAMP =
+	/^\[Output clamped: showing \d+ of (\d+) lines\. Full output: ([^\u0000-\u001f\u007f-\u009f]+?)(?: — [^\u0000-\u001f\u007f-\u009f]*)?\]$/;
 const AVISO = /^\s*(?:warning|warn|aviso)\b[:\s]|\bwarning:/i;
 const FALHA = /\b(?:error|erro|fail(?:ed|ure)?|falh(?:a|ou))\b|✕|✗/i;
 
@@ -287,10 +288,13 @@ export function cartaoShell(theme: Theme, ctx: CtxShell, o: OpcoesShell): Compon
 					nc ? `recebendo o comando · ${plural(nc, "caractere", "caracteres")}` : "recebendo o comando…",
 				);
 		} else if (tipo === "run") {
-			const faz =
-				typeof ctx.args?.description === "string" && ctx.args.description.trim()
-					? ctx.args.description.trim()
-					: "executando";
+			const descricaoLimpa =
+				typeof ctx.args?.description === "string"
+					? sanitizarTextoPlano(ctx.args.description)
+							.replace(/[\n\t]+/g, " ")
+							.trim()
+					: "";
+			const faz = descricaoLimpa || "executando";
 			const tempo = tempoVivo(ctx.toolCallId, now);
 			rodape =
 				barra +
@@ -300,12 +304,17 @@ export function cartaoShell(theme: Theme, ctx: CtxShell, o: OpcoesShell): Compon
 		} else {
 			const dica = ocultas > 0 ? "abre" : o.expandido && total > PREVIA ? "fecha" : "";
 			// O estado já está no título: o rodapé final só traz duração, linhas, ocultas, atalho e log, sem separador inicial.
+			const logLimpo = s?.log
+				? sanitizarTextoPlano(s.log)
+						.replace(/[\n\t]+/g, " ")
+						.trim()
+				: "";
 			const resto = [
 				o.dur,
 				n ? plural(total, "linha", "linhas") : "",
 				ocultas ? `${ocultas} acima` : "",
 				dica ? `${o.tecla} ${dica}` : "",
-				s?.log ? `log ${s.log}` : "",
+				logLimpo ? `log ${logLimpo}` : "",
 			]
 				.filter(Boolean)
 				.join(" · ");

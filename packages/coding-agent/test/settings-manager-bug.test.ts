@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
+import lockfile from "proper-lockfile";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import { FileSettingsStorage, SettingsManager } from "../src/core/settings-manager.ts";
 
 /**
  * Tests for the fix to a bug where external file changes to arrays were overwritten.
@@ -143,5 +144,60 @@ describe("SettingsManager - External Edit Preservation", () => {
 
 		const savedProjectSettings = JSON.parse(readFileSync(projectSettingsPath, "utf-8"));
 		expect(savedProjectSettings.extensions).toEqual(["./in-memory-extension.ts"]);
+	});
+
+	it("holds the lock before invoking the read-modify-write callback when settings.json does not exist yet", () => {
+		const settingsPath = join(agentDir, "settings.json");
+		expect(existsSync(settingsPath)).toBe(false);
+
+		const storage = new FileSettingsStorage(projectDir, agentDir);
+		let lockedDuringCallback = false;
+
+		storage.withLock("global", (current) => {
+			expect(current).toBeUndefined();
+			lockedDuringCallback = lockfile.checkSync(settingsPath, { realpath: false });
+			return JSON.stringify({ a: 1 });
+		});
+
+		expect(lockedDuringCallback).toBe(true);
+		expect(JSON.parse(readFileSync(settingsPath, "utf-8"))).toEqual({ a: 1 });
+	});
+
+	it("re-reads and merges under lock when another writer creates a missing settings directory and file concurrently", () => {
+		rmSync(join(projectDir, ".nycode"), { recursive: true });
+		const projectSettingsPath = join(projectDir, ".nycode", "settings.json");
+		const storage = new FileSettingsStorage(projectDir, agentDir);
+
+		let calls = 0;
+		storage.withLock("project", (current) => {
+			calls++;
+			if (calls === 1) {
+				// Simulate a second process winning the first write before this writer acquires the lock.
+				mkdirSync(join(projectDir, ".nycode"), { recursive: true });
+				writeFileSync(projectSettingsPath, JSON.stringify({ b: 2 }), "utf-8");
+			}
+			const parsed = current ? (JSON.parse(current) as Record<string, unknown>) : {};
+			return JSON.stringify({ ...parsed, a: 1 });
+		});
+
+		expect(JSON.parse(readFileSync(projectSettingsPath, "utf-8"))).toEqual({ b: 2, a: 1 });
+	});
+
+	it("does not create settings.json or missing parent directory for a no-write callback", () => {
+		rmSync(join(projectDir, ".nycode"), { recursive: true });
+		const storage = new FileSettingsStorage(projectDir, agentDir);
+
+		storage.withLock("project", (current) => {
+			expect(current).toBeUndefined();
+			return undefined;
+		});
+		expect(existsSync(join(projectDir, ".nycode"))).toBe(false);
+
+		// Existing directory, absent file: no-write callback must not create settings.json.
+		storage.withLock("global", (current) => {
+			expect(current).toBeUndefined();
+			return undefined;
+		});
+		expect(existsSync(join(agentDir, "settings.json"))).toBe(false);
 	});
 });

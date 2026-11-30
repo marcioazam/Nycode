@@ -8,6 +8,7 @@
 
 import { Container, Markdown, Spacer, Text } from "@nycode/tui";
 import type { getMarkdownTheme, Theme } from "../../../modes/interactive/theme/theme.ts";
+import { sanitizarTextoPlano } from "../../ui/a11y.ts";
 import type { SingleResult } from "../core/types.ts";
 import { formatUsageStats, getDisplayItems, getFinalOutput } from "../render/render.ts";
 import { clip, formatToolCall, LINE_MAX, previewLine, resultStats, statsText, toolParts } from "./format.ts";
@@ -15,6 +16,19 @@ import { Indent, type T, themed, Wrapped } from "./layout.ts";
 
 type MarkdownTheme = ReturnType<typeof getMarkdownTheme>;
 export type State = "running" | "done" | "failed" | "partial";
+
+const safeLine = (text: string): string => sanitizarTextoPlano(text).replace(/\s+/g, " ").trim();
+
+function sanitizeValue(value: unknown): unknown {
+	if (typeof value === "string") return sanitizarTextoPlano(value);
+	if (Array.isArray(value)) return value.map(sanitizeValue);
+	if (value && typeof value === "object") {
+		const out: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(value)) out[sanitizarTextoPlano(k)] = sanitizeValue(v);
+		return out;
+	}
+	return value;
+}
 
 /** A result as drawn: the state already decided (a partial update is running) and the title chosen. */
 export interface Entry {
@@ -50,14 +64,16 @@ function runningDetail(t: T, r: SingleResult): string {
 	const items = getDisplayItems(r.messages);
 	const last = items.findLast((i) => i.type === "toolCall");
 	if (!last) return t.fg("muted", items.length ? "working…" : "starting…");
-	const { verb, arg } = toolParts(last.name, last.args);
-	return t.fg("accent", verb) + t.fg("dim", clip(` ${arg}`, LINE_MAX - verb.length));
+	const { verb, arg } = toolParts(sanitizarTextoPlano(last.name), sanitizeValue(last.args) as Record<string, unknown>);
+	const safeVerb = safeLine(verb);
+	const safeArg = safeLine(arg);
+	return t.fg("accent", safeVerb) + t.fg("dim", clip(` ${safeArg}`, LINE_MAX - safeVerb.length));
 }
 
 /** The whole error, one line of words (Wrapped folds and caps it at the width it gets). */
 function errorText(r: SingleResult): string {
 	const err = r.errorMessage || r.stderr || getFinalOutput(r.messages) || r.stopReason || "";
-	return err.replace(/\s+/g, " ").trim() || "(no output)";
+	return safeLine(err) || "(no output)";
 }
 
 /** The line(s) under a row: the latest tool while running, the error in full after a failure, the output preview after a finish. */
@@ -65,27 +81,32 @@ function detail(t: T, r: SingleResult, state: State, first: string, rest: string
 	if (state === "running") return new Text(`${first}${runningDetail(t, r)}`, 0, 0);
 	if (state === "failed")
 		return new Wrapped(first, rest, t.fg("error", errorText(r)), ERROR_LINES, t.fg("error", "…"));
-	const out = previewLine(getFinalOutput(r.messages));
+	const out = previewLine(sanitizarTextoPlano(getFinalOutput(r.messages)));
 	return new Text(`${first}${out ? t.fg("toolOutput", out) : t.fg("muted", "(no output)")}`, 0, 0);
 }
 
 function addToolList(container: Container, r: SingleResult, t: T): void {
+	const safeFg: Theme["fg"] = (color, text) => t.fg(color, sanitizarTextoPlano(text));
 	for (const item of getDisplayItems(r.messages)) {
 		if (item.type === "toolCall")
 			container.addChild(
-				new Text(`${t.fg("muted", "⎿")} ${formatToolCall(item.name, item.args, t.fg.bind(t))}`, 0, 0),
+				new Text(
+					`${t.fg("muted", "⎿")} ${formatToolCall(sanitizarTextoPlano(item.name), sanitizeValue(item.args) as Record<string, unknown>, safeFg)}`,
+					0,
+					0,
+				),
 			);
 	}
 }
 
 function addOutput(container: Container, r: SingleResult, t: T, mdTheme: MarkdownTheme): void {
-	const finalOutput = getFinalOutput(r.messages);
+	const finalOutput = sanitizarTextoPlano(getFinalOutput(r.messages));
 	if (finalOutput) {
 		container.addChild(new Spacer(1));
 		container.addChild(new Markdown(finalOutput.trim(), 0, 0, mdTheme));
 	} else if (getDisplayItems(r.messages).length === 0)
 		container.addChild(new Text(t.fg("muted", "(no output)"), 0, 0));
-	const usageStr = formatUsageStats(r.usage, r.model);
+	const usageStr = formatUsageStats(r.usage, r.model ? safeLine(r.model) : undefined);
 	if (usageStr) {
 		container.addChild(new Spacer(1));
 		container.addChild(new Text(t.fg("dim", usageStr), 0, 0));
@@ -95,7 +116,7 @@ function addOutput(container: Container, r: SingleResult, t: T, mdTheme: Markdow
 /** Task, tool list, output and usage of one result: the part expanded adds to the collapsed row. */
 function body(r: SingleResult, t: T, mdTheme: MarkdownTheme): Container {
 	const container = new Container();
-	container.addChild(new Text(t.fg("muted", "Task: ") + t.fg("dim", r.task), 0, 0));
+	container.addChild(new Text(t.fg("muted", "Task: ") + t.fg("dim", sanitizarTextoPlano(r.task)), 0, 0));
 	addToolList(container, r, t);
 	addOutput(container, r, t, mdTheme);
 	return container;
@@ -108,11 +129,11 @@ export function renderSingle(e: Entry, expanded: boolean, theme: Theme, mdTheme:
 	const { r, state } = e;
 	const container = new Container();
 	if (expanded) {
-		let header = `${glyph(t, state)} ${t.fg("toolTitle", t.bold(r.agent))}${t.fg("muted", ` (${r.agentSource})`)}`;
-		if (state === "failed" && r.stopReason) header += ` ${t.fg("error", `[${r.stopReason}]`)}`;
+		let header = `${glyph(t, state)} ${t.fg("toolTitle", t.bold(safeLine(r.agent)))}${t.fg("muted", ` (${safeLine(r.agentSource)})`)}`;
+		if (state === "failed" && r.stopReason) header += ` ${t.fg("error", `[${safeLine(r.stopReason)}]`)}`;
 		container.addChild(new Text(header, 0, 0));
 		if (state === "failed" && r.errorMessage)
-			container.addChild(new Text(t.fg("error", `Error: ${r.errorMessage}`), 0, 0));
+			container.addChild(new Text(t.fg("error", `Error: ${sanitizarTextoPlano(r.errorMessage)}`), 0, 0));
 		container.addChild(body(r, t, mdTheme));
 		return container;
 	}
@@ -145,7 +166,7 @@ function rowStats(r: SingleResult, state: State): string {
 function row(t: T, e: Entry, prefix: string, numbered: boolean, index: number): string {
 	const num = numbered ? `${e.step ?? index + 1}. ` : "";
 	const stats = rowStats(e.r, e.state);
-	return `${prefix}${glyph(t, e.state)} ${num}${t.fg("toolTitle", t.bold(e.r.agent))}  ${e.title}${stats ? `   ${t.fg("dim", stats)}` : ""}`;
+	return `${prefix}${glyph(t, e.state)} ${num}${t.fg("toolTitle", t.bold(safeLine(e.r.agent)))}  ${safeLine(e.title)}${stats ? `   ${t.fg("dim", stats)}` : ""}`;
 }
 
 function counts(entries: Entry[]): { text: string; running: number } {

@@ -143,12 +143,18 @@ describe.skipIf(CHROMIUM === undefined)("React bindings", () => {
 			await browser.evaluate('globalThis.beat("a", 2); globalThis.beat("b", 3)');
 			await browser.wait("globalThis.beats.length === 3");
 			expect((await beats()).at(-1)).toBe("second:3");
-			// Unmounted: nothing more.
+			// Unmounted: nothing more. Remounting subscribes fresh to "a", whose delivery orders after "b"'s earlier emit.
 			await browser.evaluate("globalThis.toggleBeats()");
 			await browser.wait('document.getElementById("beats") === null');
 			await browser.evaluate('globalThis.beat("b", 4)');
-			await new Promise((resolve) => setTimeout(resolve, 200));
-			expect(await beats()).toEqual(["first:0", "second:1", "second:3"]);
+			await browser.evaluate("globalThis.toggleBeats()");
+			await browser.wait('document.getElementById("beats")?.dataset.state === "live"');
+			await browser.evaluate(
+				"new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+			);
+			await browser.evaluate('globalThis.beat("a", 5)');
+			await browser.wait('globalThis.beats.includes("first:5")');
+			expect(await beats()).toEqual(["first:0", "second:1", "second:3", "first:5"]);
 		} finally {
 			await app.close(context);
 		}

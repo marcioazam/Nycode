@@ -7,6 +7,7 @@ import { truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
 import { chip, rule, summaryLine } from "../subagent/fleet-ui/style/chrome.ts";
 import { SPINNER, spinnerAt } from "../subagent/fleet-ui/style/palette.ts";
+import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import { displayState, type RunRecord, type RunState } from "./registry.ts";
 import { clock } from "./tool.ts";
 
@@ -56,12 +57,7 @@ export interface View {
 /** Terminal output is data: no escapes or control characters in the lines drawn, only the text after the last `\r`. */
 export function sanitize(line: string): string {
 	const last = line.split("\r").filter(Boolean).pop() ?? "";
-	// eslint-disable-next-line no-control-regex
-	return last
-		.replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?/g, "")
-		.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
-		.replace(/\t/g, "  ")
-		.replace(/[\x00-\x1f\x7f]/g, "");
+	return sanitizarTextoPlano(last).replace(/\t/g, "  ").replace(/\n/g, " ");
 }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -84,7 +80,7 @@ function detail(r: RunRecord, st: RunState, now: number): string {
 		if (st === "stopped") parts.push(`parado · ${since}`);
 		else if (r.capped) parts.push(`parcial · ${since}`);
 		else if (r.exitCode !== undefined) parts.push(`exit ${r.exitCode} · ${since}`);
-		else parts.push(`${r.signal ? `sinal ${r.signal}` : "terminou"} · ${since}`);
+		else parts.push(`${r.signal ? `sinal ${sanitize(r.signal)}` : "terminou"} · ${since}`);
 	}
 	return parts.join(" · ");
 }
@@ -113,7 +109,7 @@ export const KEYS = [
 /** Footer: the keys that fit, most useful first; `esc voltar` always stays. */
 export function footer(theme: UiTheme, width: number, view: View): string {
 	if (view.filtering)
-		return truncateToWidth(theme.fg("dim", `/ filtro: ${view.filter}▮ · ⏎ aplicar · esc limpar`), width);
+		return truncateToWidth(theme.fg("dim", `/ filtro: ${sanitize(view.filter)}▮ · ⏎ aplicar · esc limpar`), width);
 	const keys = KEYS.slice(0, -1);
 	const fit: string[] = [];
 	for (const k of keys) if (visibleWidth([...fit, k, KEYS.at(-1)!].join(" · ")) <= width) fit.push(k);
@@ -130,7 +126,8 @@ export function renderRun(
 ): { lines: string[]; ids: Array<string | undefined>; detail: string } {
 	if (view.total === 0) return { lines: [], ids: [], detail: "" };
 	const { now, rows } = view;
-	const filterNote = view.filter && !view.filtering ? theme.fg("dim", ` · filtro "${view.filter}"`) : "";
+	const filterText = sanitize(view.filter);
+	const filterNote = filterText && !view.filtering ? theme.fg("dim", ` · filtro "${filterText}"`) : "";
 	// Same title as Sub Agents (user request 2026-11-13): `ended/total`, cyan while any runs, red on a failure, green when all ended clean.
 	const st = rows.map((r) => displayState(r, now));
 	const ended = (s: RunState): boolean => s === "done" || s === "failed" || s === "stopped";
@@ -150,7 +147,7 @@ export function renderRun(
 		width,
 	);
 	const head = plainHead;
-	const tabDetail = [spin + summary, view.filter && !view.filtering ? theme.fg("dim", `filtro "${view.filter}"`) : ""]
+	const tabDetail = [spin + summary, filterText && !view.filtering ? theme.fg("dim", `filtro "${filterText}"`) : ""]
 		.filter(Boolean)
 		.join(theme.fg("dim", " · "));
 	if (view.collapsed)
@@ -187,7 +184,7 @@ export function renderRun(
 			for (const t of tail.length ? tail : ["(sem output ainda)"])
 				push(truncateToWidth(bar + theme.fg("dim", sanitize(t)), width), r.id);
 			const state = view.follow ? "seguindo ▮" : "parado de seguir";
-			const logHint = r.logPath ? ` · log completo em ${r.logPath}` : "";
+			const logHint = r.logPath ? ` · log completo em ${sanitize(r.logPath)}` : "";
 			push(
 				truncateToWidth(
 					theme.fg(
@@ -210,7 +207,7 @@ export function renderRun(
 	if (view.focused) {
 		push(rule(theme, width));
 		push(footer(theme, width, view));
-		if (view.flash) push(truncateToWidth(theme.fg("warning", view.flash), width));
+		if (view.flash) push(truncateToWidth(theme.fg("warning", sanitize(view.flash)), width));
 	}
 	return { lines, ids, detail: tabDetail };
 }

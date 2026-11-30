@@ -132,4 +132,37 @@ describe("formatResumeCommand", () => {
 
 		expect(formatResumeCommand(sessionManager)).toBeUndefined();
 	});
+
+	it("shell-quotes session ids containing spaces or shell metacharacters", () => {
+		setStdoutIsTTY(true);
+		const sessionFile = createTempFile();
+
+		expect(formatResumeCommand(createSessionManager({ sessionFile, sessionId: "x y" }))).toBe(
+			`${APP_NAME} --session 'x y'`,
+		);
+		expect(formatResumeCommand(createSessionManager({ sessionFile, sessionId: "a'b;rm -rf /" }))).toBe(
+			`${APP_NAME} --session 'a'\\''b;rm -rf /'`,
+		);
+		expect(formatResumeCommand(createSessionManager({ sessionFile, sessionId: "$(id)" }))).toBe(
+			`${APP_NAME} --session '$(id)'`,
+		);
+	});
+
+	it("sanitizes terminal escape sequences and control characters in session id and session dir", () => {
+		setStdoutIsTTY(true);
+		const sessionFile = createTempFile();
+		const command = formatResumeCommand(
+			createSessionManager({
+				sessionFile,
+				sessionId: "bad\x1b[2J\x1b]52;c;Zm9v\x07\r\nok",
+				sessionDir: "/tmp/dir\x1b[31m\nnext",
+				usesDefaultSessionDir: false,
+			}),
+		);
+
+		expect(command).toBeDefined();
+		expect(command).not.toMatch(/[\u0000-\u001f\u007f-\u009f]/);
+		expect(command).not.toContain("52;c;Zm9v");
+		expect(command).toBe(`${APP_NAME} --session-dir '/tmp/dir next' --session 'bad ok'`);
+	});
 });

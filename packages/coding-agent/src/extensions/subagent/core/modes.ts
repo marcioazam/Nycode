@@ -14,6 +14,7 @@ import { SUBAGENT_CHANNEL } from "../../_shared/events/subagent-events.ts";
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";
 import { isProjectApproved } from "../../_shared/project/project-approval.ts";
 import { cliSettings } from "../../_shared/settings/cli-settings.ts";
+import { errorMessage } from "../../_shared/util/values.ts";
 import { capForContext } from "../../_shared/web/output-guard.ts";
 import { announceExternalFinish, announceExternalStart } from "../../todo/external.ts";
 import { activeBackgroundRuns, MAX_BACKGROUND_RUNS, startBackgroundRun } from "../fleet/background.ts";
@@ -480,31 +481,47 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 		tasks,
 		parallelConcurrency(),
 		async (t, index) => {
-			const result = await runSingleAgent({
-				defaultCwd,
-				agents,
-				agentName: t.agent,
-				task: t.task,
-				cwd: t.cwd,
-				signal,
-				onPhase: mode.onPhase,
-				// Same context single and chain mode pass: without these, an agent's skills
-				// preload and its model tier alias silently do nothing in parallel mode only.
-				skillRoots: mode.skillRoots,
-				availableModels: mode.availableModels,
-				projectApproved: mode.projectApproved,
-				request: t,
-				// Per-task update callback
-				onUpdate: (partial) => {
-					const live = partial.details?.results[0];
-					if (live) {
-						// The streamed result already carries the running sentinel (exitCode -1, run.ts emitUpdate).
-						allResults[index] = live;
-						emitParallelUpdate();
-					}
-				},
-				makeDetails: makeDetails("parallel"),
-			});
+			let result: SingleResult;
+			try {
+				result = await runSingleAgent({
+					defaultCwd,
+					agents,
+					agentName: t.agent,
+					task: t.task,
+					cwd: t.cwd,
+					signal,
+					onPhase: mode.onPhase,
+					// Same context single and chain mode pass: without these, an agent's skills
+					// preload and its model tier alias silently do nothing in parallel mode only.
+					skillRoots: mode.skillRoots,
+					availableModels: mode.availableModels,
+					projectApproved: mode.projectApproved,
+					request: t,
+					// Per-task update callback
+					onUpdate: (partial) => {
+						const live = partial.details?.results[0];
+						if (live) {
+							// The streamed result already carries the running sentinel (exitCode -1, run.ts emitUpdate).
+							allResults[index] = live;
+							emitParallelUpdate();
+						}
+					},
+					makeDetails: makeDetails("parallel"),
+				});
+			} catch (error) {
+				if (signal?.aborted) throw error;
+				const message = errorMessage(error);
+				result = {
+					agent: t.agent,
+					agentSource: agents.find((a) => a.name === t.agent)?.source ?? "unknown",
+					task: t.task,
+					exitCode: 1,
+					messages: [],
+					stderr: message,
+					errorMessage: message,
+					usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, contextTokens: 0, turns: 0 },
+				};
+			}
 			allResults[index] = result;
 			emitParallelUpdate();
 			return result;
@@ -541,7 +558,9 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 	const summaries = results.map((r) => {
 		const output = getFinalOutput(r.messages);
 		const status = r.exitCode === 0 ? "completed" : "failed";
-		return `[${r.agent}] ${status}: ${framedReport(r.agent, output) || "(no output)"}`;
+		const detail =
+			framedReport(r.agent, output) || (r.exitCode !== 0 ? r.errorMessage || r.stderr : "") || "(no output)";
+		return `[${r.agent}] ${status}: ${detail}`;
 	});
 	return {
 		content: [

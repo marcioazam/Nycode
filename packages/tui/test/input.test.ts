@@ -100,6 +100,66 @@ describe("Input component", () => {
 		});
 	});
 
+	describe("handleMouse", () => {
+		const pressAt = (x: number, width = 20) => ({
+			type: "press" as const,
+			button: "left" as const,
+			x,
+			y: 0,
+			screenX: x,
+			screenY: 0,
+			width,
+			height: 1,
+			shift: false,
+			alt: false,
+			ctrl: false,
+		});
+
+		it("positions the cursor relative to the prompt visible width", () => {
+			const cases = [
+				{ label: "empty prompt (width 0)", prompt: "", promptWidth: 0 },
+				{ label: "single-space prompt (width 1)", prompt: " ", promptWidth: 1 },
+				{ label: "default prompt (width 2)", prompt: "> ", promptWidth: 2 },
+				{ label: "wide Unicode prompt (width 3)", prompt: "日 ", promptWidth: 3 },
+				{ label: "ANSI-styled prompt (width 4)", prompt: "\x1b[32m>>> \x1b[0m", promptWidth: 4 },
+			];
+
+			for (const { label, prompt, promptWidth } of cases) {
+				const input = new Input({ prompt });
+				input.setValue("abcdef");
+				input.render(20);
+
+				// Clicking on 'c' (column 2 in value) lands at promptWidth + 2
+				const result = input.handleMouse(pressAt(promptWidth + 2));
+				assert.deepStrictEqual(result, { handled: true, focus: true }, label);
+				input.handleInput("|");
+				assert.strictEqual(input.getValue(), "ab|cdef", label);
+
+				// Clicking within the prompt clamps to column 0
+				if (promptWidth > 0) {
+					const clamped = new Input({ prompt });
+					clamped.setValue("abcdef");
+					clamped.render(20);
+					clamped.handleMouse(pressAt(0));
+					clamped.handleInput("|");
+					assert.strictEqual(clamped.getValue(), "|abcdef", `${label} clamp`);
+				}
+			}
+		});
+
+		it("preserves horizontal scroll offset when clicking with a custom prompt", () => {
+			const input = new Input({ prompt: "" });
+			input.setValue("0123456789abcdefghij");
+			input.handleInput("\x05"); // Move cursor to end so input scrolls right
+			// Width 10, promptWidth 0, cursor at end -> scrollWidth 9, startCol = 20 - 9 = 11 ("bcdefghij")
+			input.render(10);
+
+			input.handleMouse(pressAt(2, 10)); // visibleColumn = 2 -> targetColumn = 13 ('d')
+			input.handleInput("|");
+			assert.strictEqual(input.getValue(), "0123456789abc|defghij");
+		});
+	});
+
 	describe("Kill ring", () => {
 		it("Ctrl+W saves deleted text to kill ring and Ctrl+Y yanks it", () => {
 			const input = new Input();

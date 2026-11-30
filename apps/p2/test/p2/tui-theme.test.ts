@@ -19,6 +19,7 @@ import {
 } from "../../src/tui/preferences.ts";
 import { DARK_THEME, LIGHT_THEME } from "../../src/tui/theme/builtin-themes.ts";
 import { ThemeRef } from "../../src/tui/theme/ref.ts";
+import { generateSystemThemeColors, wcagContrast } from "../../src/tui/theme/system-theme.ts";
 import { createSystemTheme, createTheme, resolveTheme, type TerminalState } from "../../src/tui/theme/theme.ts";
 import { poll, testHost } from "./helpers.ts";
 
@@ -263,3 +264,49 @@ test(
 		assert(!(await seen()).some((item) => item.kind === "input"));
 	},
 );
+
+test("system theme keeps body text at least 4.5:1 on panels even for saturated mid-lightness backgrounds", () => {
+	const parseHex = (hex: string | number) => {
+		if (typeof hex !== "string") assert.fail(`expected hex string, got ${typeof hex}`);
+		assert.match(hex, /^#[0-9a-f]{6}$/i);
+		return {
+			r: Number.parseInt(hex.slice(1, 3), 16),
+			g: Number.parseInt(hex.slice(3, 5), 16),
+			b: Number.parseInt(hex.slice(5, 7), 16),
+		};
+	};
+	const checkBackground = (background: { r: number; g: number; b: number }, label: string) => {
+		const { colors } = generateSystemThemeColors({ background });
+		const pairs: [keyof typeof colors, keyof typeof colors | "background"][] = [
+			["text", "background"],
+			["text", "selectedBg"],
+			["userMessageText", "userMessageBg"],
+			["toolTitle", "toolPendingBg"],
+			["toolTitle", "toolSuccessBg"],
+			["toolTitle", "toolErrorBg"],
+		];
+		for (const [fgToken, bgToken] of pairs) {
+			const fg = parseHex(colors[fgToken]);
+			const bg = bgToken === "background" ? background : parseHex(colors[bgToken]);
+			const contrast = wcagContrast(fg, bg);
+			assert.ok(
+				contrast >= 4.5,
+				`${label}: ${fgToken} (${colors[fgToken]}) on ${bgToken} (${bgToken === "background" ? label : colors[bgToken]}) has contrast ${contrast.toFixed(3)} < 4.5`,
+			);
+		}
+	};
+
+	checkBackground({ r: 189, g: 16, b: 245 }, "#bd10f5");
+	checkBackground({ r: 160, g: 32, b: 240 }, "#a020f0");
+
+	// Deterministic LCG sweep across the full sRGB cube (saturated, dark, light, and mid-luminance colors).
+	let state = 0x12345678;
+	const nextByte = () => {
+		state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+		return (state >>> 24) & 0xff;
+	};
+	for (let index = 0; index < 300; index++) {
+		const bg = { r: nextByte(), g: nextByte(), b: nextByte() };
+		checkBackground(bg, `rgb(${bg.r},${bg.g},${bg.b})`);
+	}
+});

@@ -17,7 +17,8 @@ import type { Settings } from "./settings-manager.ts";
 export const BUG_REPORT_CUSTOM_ENTRY_TYPE = "nycode.bug-report";
 const BUG_REPORT_SCHEMA_VERSION = 1;
 const REDACTED = "<redacted>";
-const SENSITIVE_KEY = /(?:^|[-_])(api[-_]?key|secret|token|password|passwd|credential|authorization|cookie)(?:$|[-_])/i;
+const SENSITIVE_KEY =
+	/(?:^|[-_])(api[-_]?key|secret|token|password|passwd|credential|authorization|cookie|sig|signature|sas)(?:$|[-_])/i;
 
 function isSensitiveKey(key: string): boolean {
 	return SENSITIVE_KEY.test(key.replace(/([a-z0-9])([A-Z])/g, "$1_$2"));
@@ -35,7 +36,7 @@ export function redactUrl(value: string): string {
 			url.password = "";
 			changed = true;
 		}
-		for (const key of url.searchParams.keys()) {
+		for (const key of new Set(url.searchParams.keys())) {
 			if (isSensitiveKey(key)) {
 				url.searchParams.set(key, REDACTED);
 				changed = true;
@@ -104,7 +105,7 @@ function collectEnvironment() {
 		},
 		// Names help diagnose configuration; values never leave the machine.
 		nycodeEnvironmentVariables: Object.keys(process.env)
-			.filter((name) => name.startsWith("PI_"))
+			.filter((name) => name.startsWith("NYCODE_"))
 			.sort(),
 	};
 }

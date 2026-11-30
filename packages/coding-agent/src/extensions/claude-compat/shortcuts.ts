@@ -13,6 +13,7 @@ export const CLAUDE_KEYBINDINGS: Readonly<Record<string, string | string[]>> = {
 	"app.tools.expand": "alt+o", // Ctrl+O abre o transcript (interface/transcript.ts); a expansão de ferramentas muda de tecla
 	"app.tree.filter.cycleForward": "alt+shift+o", // Ctrl+O é o transcript; sem isto o nycode avisa conflito de atalho a cada início (o filtro da árvore usa ctrl+o por padrão)
 	"app.thinking.save": [], // Ctrl+S já é o rascunho do UiEditor (captura antes); sem isto /atalhos mostra conflito
+	"tui.editor.cursorLineEnd": ["end"], // Ctrl+E abre o diagnóstico (diagnostico/base.ts); sem isto o nycode avisa conflito a cada início
 };
 
 /** Padrões do nycode 1.5.2 (docs/keybindings.md) das ações de escopo global/editor, para checar colisões. */
@@ -78,15 +79,25 @@ export function keyConflicts(
 	return out;
 }
 
-/** Chaves cujo valor personalizado do usuário vence o nosso (só o padrão ctrl+o do nycode é trocado). */
-const KEEP_USER_CUSTOM = new Set(["app.tools.expand"]);
+/** Chaves cujo valor personalizado do usuário vence o nosso (só o padrão do nycode é trocado). */
+const KEEP_USER_CUSTOM: Readonly<Record<string, readonly string[]>> = {
+	"app.tools.expand": ["ctrl+o"],
+	"tui.editor.cursorLineEnd": ["end", "ctrl+e"],
+};
+
+function matchesDefaultKeys(keys: readonly string[], defaults: readonly string[]): boolean {
+	if (keys.length !== defaults.length) return false;
+	const normalizedKeys = keys.map(norm).sort();
+	const normalizedDefaults = defaults.map(norm).sort();
+	return normalizedKeys.every((key, i) => key === normalizedDefaults[i]);
+}
 
 /** Merge puro: preserva tudo do usuário que não é chave nossa e não sobrescreve personalização de `KEEP_USER_CUSTOM`. */
 export function mergeKeybindings(existing: Record<string, unknown>): Record<string, unknown> {
 	const out = { ...existing, ...CLAUDE_KEYBINDINGS };
-	for (const id of KEEP_USER_CUSTOM) {
+	for (const [id, defaults] of Object.entries(KEEP_USER_CUSTOM)) {
 		const u = [existing[id]].flat().filter((k): k is string => typeof k === "string");
-		if (id in existing && !(u.length === 1 && norm(u[0]) === norm("ctrl+o"))) out[id] = existing[id];
+		if (id in existing && !matchesDefaultKeys(u, defaults)) out[id] = existing[id];
 	}
 	return out;
 }
