@@ -97,6 +97,13 @@ describe("json", () => {
 		expect(parsePath(".a.b[2]")).toEqual(["a", "b", 2]);
 	});
 
+	// ci-security (semgrep prototype-pollution-loop): a path step only follows the document's own keys.
+	it("does not walk into inherited properties", () => {
+		expect(() => queryJson(doc, ".constructor")).toThrow("no value");
+		expect(() => queryJson(doc, '.meta["__proto__"]')).toThrow("no value");
+		expect(() => queryJson(doc, ".items.length")).toThrow("non-object");
+	});
+
 	it("outlines the document without a query", () => {
 		expect(queryJson(doc, undefined)).toContain("items: array(1)");
 	});

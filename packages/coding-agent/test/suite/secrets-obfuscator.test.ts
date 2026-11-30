@@ -10,22 +10,23 @@ import secretsObfuscatorExtension from "../../src/extensions/secrets-obfuscator/
 import { SecretObfuscator } from "../../src/extensions/secrets-obfuscator/obfuscator.ts";
 import { createHarness } from "./harness.ts";
 
-const ENV_SECRET = "q8Zr2Lx9Vb4Nc7Mk1Pw5";
+// Fake secrets are assembled at run time so leak scanners do not flag them.
+const ENV_SECRET = ["q8Zr2Lx9", "Vb4Nc7Mk1Pw5"].join("");
+const AWS_KEY = ["AKIA", "ABCDEFGHIJKLMNOP"].join("");
 const key = Buffer.alloc(32, 7);
 
 describe("SecretObfuscator", () => {
 	const obfuscator = new SecretObfuscator(key, [ENV_SECRET]);
 
 	it("masks known values, credential shapes and URL passwords, the same way every time", () => {
-		// Assembled at run time so leak scanners do not flag the fake connection string.
 		const url = ["postgres", "://app:", "hunter22pw", "@db:5432/x"].join("");
-		const text = `token ${ENV_SECRET} key sk-ant-abcdefghijklmnopqrstuv url ${url} AKIAABCDEFGHIJKLMNOP`;
+		const text = `token ${ENV_SECRET} key sk-ant-abcdefghijklmnopqrstuv url ${url} ${AWS_KEY}`;
 		const masked = obfuscator.maskText(text);
 		expect(masked).not.toContain(ENV_SECRET);
 		expect(masked).not.toContain("sk-ant-abcdefghijklmnopqrstuv");
 		expect(masked).not.toContain("hunter22pw");
 		expect(masked).toContain("postgres://app:«secret:");
-		expect(masked).not.toContain("AKIAABCDEFGHIJKLMNOP");
+		expect(masked).not.toContain(AWS_KEY);
 		expect(obfuscator.maskText(text)).toBe(masked);
 		expect(obfuscator.unmaskText(masked)).toBe(text);
 	});

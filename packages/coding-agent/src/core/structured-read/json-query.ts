@@ -14,10 +14,14 @@ export function queryJson(text: string, query: string | undefined): string {
 	for (const step of parsePath(query)) {
 		if (typeof step === "number") {
 			if (!Array.isArray(value)) throw new Error(`${query}: [${step}] applied to a non-array`);
+			// nosemgrep: javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop -- read-only lookup of an integer index, nothing is assigned
 			value = value[step < 0 ? value.length + step : step];
 		} else {
 			if (!value || typeof value !== "object" || Array.isArray(value))
 				throw new Error(`${query}: .${step} applied to a non-object`);
+			// Own keys only: `.constructor` or `["__proto__"]` is not part of the document.
+			if (!Object.hasOwn(value, step)) throw new Error(`${query}: no value at this path`);
+			// nosemgrep: javascript.lang.security.audit.prototype-pollution.prototype-pollution-loop.prototype-pollution-loop -- read-only lookup of an own key, nothing is assigned
 			value = (value as Record<string, unknown>)[step];
 		}
 		if (value === undefined) throw new Error(`${query}: no value at this path`);
