@@ -20,6 +20,7 @@ export const EXPERIMENTAL_ENV = {
 	anchoredContextDelta: "NYCODE_EXP_CONTEXT_DELTA",
 	subagentForkContext: "NYCODE_EXP_SUBAGENT_FORK",
 	subagentOutputSchema: "NYCODE_EXP_SUBAGENT_SCHEMA",
+	subagentV2: "NYCODE_EXP_SUBAGENT_V2",
 	searchV2: "NYCODE_EXP_SEARCH_V2",
 	lspV2: "NYCODE_EXP_LSP_V2",
 	contextIndex: "NYCODE_EXP_CONTEXT_INDEX",

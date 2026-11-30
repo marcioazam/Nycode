@@ -103,6 +103,7 @@ export const SETTINGS_DEFAULTS = {
 		anchoredContextDelta: false,
 		subagentForkContext: false,
 		subagentOutputSchema: false,
+		subagentV2: false,
 		searchV2: false,
 		lspV2: false,
 		contextIndex: false,

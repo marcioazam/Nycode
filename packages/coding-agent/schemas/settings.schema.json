@@ -1066,6 +1066,11 @@
           "description": "Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_FORK takes precedence.",
           "default": false
         },
+        "subagentV2": {
+          "type": "boolean",
+          "description": "Subagent tree limits: a timeout_ms field (handoff steer at 80%, stop at 100%), each child's tools capped by its parent's, a brief's '## Allowed edit surfaces' enforced in the child, the files the harness saw change listed in the result, and close background completions grouped into one message. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_V2 takes precedence.",
+          "default": false
+        },
         "subagentOutputSchema": {
           "type": "boolean",
           "description": "Add outputSchema to the subagent tool: the child returns JSON validated by a structured_output tool. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_SCHEMA takes precedence.",

@@ -22,6 +22,7 @@ import { activeAutoBatchSlots } from "../fleet/detach.ts";
 import { laneCorrelation, laneOutcome } from "../fleet/tracker.ts";
 import { framedReport } from "../handback/index.ts";
 import { parallelConcurrency } from "../nesting/index.ts";
+import { type TreeLimits, watchRun } from "../nesting/limits.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { backgroundCompletionText } from "../registry/registry-text.ts";
 import { getFinalOutput } from "../render/render.ts";
@@ -94,6 +95,8 @@ export interface ModeContext {
 	projectApproved: boolean;
 	/** Eval-gated forkContext/outputSchema of a single-mode call (delegation.ts). */
 	delegation?: Delegation;
+	/** experimental.subagentV2: deadline and verified changes per run (nesting/limits.ts). */
+	treeLimits?: TreeLimits;
 }
 
 export async function checkProjectAgentGate(
@@ -232,10 +235,15 @@ export interface BackgroundContext {
 	skillRoots: string[];
 	availableModels: ReadonlyArray<{ id: string }>;
 	projectApproved: boolean;
+	/** experimental.subagentV2: deadline and verified changes (nesting/limits.ts). */
+	treeLimits?: TreeLimits;
+	/** experimental.subagentV2: completion texts go through one batch, so close finishes wake the parent once. */
+	notify?: (text: string) => void;
 }
 
 export async function runBackgroundMode(params: SubagentParamsStatic, context: BackgroundContext): Promise<ToolResult> {
-	const { agents, defaultCwd, nycode, deliver, makeDetails, skillRoots, availableModels, projectApproved } = context;
+	const { agents, defaultCwd, nycode, deliver, makeDetails, skillRoots, availableModels, projectApproved, notify } =
+		context;
 	const target = backgroundTarget(params, agents, makeDetails);
 	if ("content" in target) return target;
 	// Per-call isolation and output contract (audit finding 15), as the foreground path applies them.
@@ -288,6 +296,7 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	const startContexts = await runSubagentStartHooks(agent.name, presetId);
 	args.push(taskWithStartContext(task, startContexts));
 	const invocation = getNycodeInvocation(args);
+	const watch = watchRun(presetId, worktree?.dir ?? runCwd, task, context.treeLimits);
 	// Checked here too, after the awaits above, with no await before the start: automatic batches may have taken the room meanwhile.
 	const id = backgroundCapReached()
 		? null
@@ -304,6 +313,7 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 				},
 				(run) => {
 					removeTmpPrompt(tmpPrompt);
+					for (const note of watch?.finish() ?? []) run.output = `${run.output ?? ""}\n${note}`.trim();
 					if (outputSchema && run.state === "done") {
 						const checked = checkTypedText(run.output ?? "", outputSchema);
 						run.output =
@@ -331,14 +341,13 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 									`${run.agent}, ${run.state}`,
 								);
 								const text = backgroundCompletionText(run);
-								current.sendMessage(
-									{
-										customType: "subagent-background",
-										content: reminder ? `${text}\n${reminder}` : text,
-										display: true,
-									},
-									{ triggerTurn: true },
-								);
+								const content = reminder ? `${text}\n${reminder}` : text;
+								if (notify) notify(content);
+								else
+									current.sendMessage(
+										{ customType: "subagent-background", content, display: true },
+										{ triggerTurn: true },
+									);
 							});
 						} catch {
 							// The current session refused it; nothing else can take it.
@@ -363,6 +372,7 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 				presetId,
 			);
 	if (id === null) {
+		watch?.finish();
 		// Lost the cap race to a parallel batch: the atomic check inside startBackgroundRun
 		// refused. A pristine worktree is removed by the same cleanup a finished run uses.
 		removeTmpPrompt(tmpPrompt);
@@ -421,6 +431,7 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 			skillRoots: mode.skillRoots,
 			availableModels: mode.availableModels,
 			projectApproved: mode.projectApproved,
+			treeLimits: mode.treeLimits,
 			request: step,
 		});
 		results.push(result);
@@ -512,6 +523,7 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 					skillRoots: mode.skillRoots,
 					availableModels: mode.availableModels,
 					projectApproved: mode.projectApproved,
+					treeLimits: mode.treeLimits,
 					request: t,
 					// Per-task update callback
 					onUpdate: (partial) => {
@@ -613,6 +625,7 @@ export async function runSingleMode(
 		skillRoots: mode.skillRoots,
 		availableModels: mode.availableModels,
 		projectApproved: mode.projectApproved,
+		treeLimits: mode.treeLimits,
 		request,
 		delegation: mode.delegation,
 	});

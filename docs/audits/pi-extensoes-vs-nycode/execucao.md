@@ -169,6 +169,18 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   `session_start`). Não feito, por não ter onde se aplicar: a máquina de estados de arquivamento pós-compactação
   (`ArchiveOutcome`) — a memória do nycode não arquiva nada na compactação.
 
+- Achado 15: feitos `timeout_ms` (aviso pela inbox a 80%, parada como no `/tasks` a 100%, resultado parcial com
+  `exitCode` 0 como o teto de `maxTurns`), teto de ferramentas por interseção carregado no env
+  (`NYCODE_SUBAGENT_TOOL_CEILING`; um teto herdado vale mesmo com a flag desligada no filho), `## Allowed edit
+  surfaces` aplicado no filho (`tool_call` bloqueia `edit`/`write` fora dos globs; um processo já confinado nunca
+  amplia o escopo dos netos) e nota `[harness verified]` com os arquivos que o `git status` viu mudar (separada do
+  relato do filho), e conclusões em background próximas (janela de 1,5 s, teto de 10 s) agrupadas numa mensagem.
+  Correções da auditoria: `structured_output` validado por schema já existe (`experimental.subagentOutputSchema` e
+  `NYCODE_SUBAGENT_TYPED`); o deadlock de concorrência aninhada não ocorre, porque cada filho é um processo com o
+  seu próprio pool (`core/concurrency.ts`), e o pai nunca enfileira netos. Não feito: dreno em `agent_before_settle`
+  (o agrupamento já cobre o churn de turnos). Ferramentas acrescentadas pelo harness depois do teto (`memory`, time,
+  `structured_output`) continuam no filho.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -188,4 +200,5 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
 | 2 | B-02 (13) lsp | feito (atrás de `experimental.lspV2`) | `core/lsp/{verdict,budget,cascade,actions}.ts`, `lsp/{index,client,tools,diagnostics}.ts`; teste `lsp/lsp-v2` |
 | 2 | B-04 (11) índice de contexto | feito (atrás de `experimental.contextIndex`) | `core/context-index/{store,replace,journal}.ts`, `contexto/context-index.ts`; teste `context-index/context-index` |
 | 3 | B-08 (19) leitura, encolhimento, busca na memória | feito (atrás de `experimental.contentGuards` e `experimental.memorySearch`) | `core/content-safety/{scan,shrink}.ts`, `core/memory/fts-index.ts`, `tool-guards/content-guards.ts`, `memory/{index,search-tool}.ts`; testes `content-safety/content-safety`, `memory/scanner-standing`, `tool-guards` |
-| 2-3 | B-03, B-05, B-09..B-11 | pendente | |
+| 3 | B-05 (15) limites da árvore de subagentes | feito (atrás de `experimental.subagentV2`) | `core/subagents/{deadline,ceiling,surfaces,completion-batch}.ts`, `subagent/nesting/limits.ts`, `routing/apply.ts`, `core/{run,modes,params}.ts`, `tool-guards/surface-guard.ts`; teste `subagent/nesting/tree-limits` (+ 447 da suíte de subagentes) |
+| 2-3 | B-03, B-09..B-11 | pendente | |

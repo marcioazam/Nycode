@@ -22,6 +22,8 @@ import * as os from "node:os";
 import type { AgentToolResult } from "@nycode/agent-core";
 import { CONFIG_DIR_NAME } from "../../config.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { createCompletionBatch } from "../../core/subagents/completion-batch.ts";
+import { deadlineMs } from "../../core/subagents/deadline.ts";
 import { enterScratch } from "../../core/subagents/scratch.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isMcpToolAliases, MCP_TOOLS_CHANNEL } from "../_shared/events/mcp-alias.ts";
@@ -307,6 +309,15 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	// A background run outlives a session switch, and this instance's nycode throws once its
 	// session is replaced; completions go to whichever instance's session is current.
 	const results = sessionMailbox("subagent-results");
+	// experimental.subagentV2: background completions landing close together reach the parent as one message.
+	const completions = createCompletionBatch((text) =>
+		results.deliver((current, startsTurn) =>
+			current.sendMessage(
+				{ customType: "subagent-background", content: text, display: true },
+				{ triggerTurn: startsTurn },
+			),
+		),
+	);
 
 	const notifyBackgroundCompletion = (
 		run: { id: string; agent: string; state: string; turns: number; output?: string; stderr?: string },
@@ -331,10 +342,13 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 				`${run.agent}, ${run.state}`,
 			);
 			const text = backgroundCompletionText(run, userResume);
-			current.sendMessage(
-				{ customType: "subagent-background", content: reminder ? `${text}\n${reminder}` : text, display: true },
-				{ triggerTurn: startsTurn },
-			);
+			const content = reminder ? `${text}\n${reminder}` : text;
+			if (delegation.v2) completions.push(content);
+			else
+				current.sendMessage(
+					{ customType: "subagent-background", content, display: true },
+					{ triggerTurn: startsTurn },
+				);
 		});
 	};
 
@@ -460,6 +474,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	});
 
 	nycode.on("session_shutdown", (event, ctx) => {
+		completions.flush();
 		results.detach(nycode);
 		stopInboxWatcher();
 		stallWatch?.stop();
@@ -529,6 +544,11 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 						]
 					: []),
 				...(routingPolicy ? [routingDescription(routingPolicy)] : []),
+				...(delegation.v2
+					? [
+							"A task with a '## Allowed edit surfaces' section (one glob per '- ' line) confines the child's edit/write calls to those paths; results end with the files the harness saw change.",
+						]
+					: []),
 			].join(" "),
 			parameters: subagentParams(routingPolicy !== undefined, delegation),
 
@@ -605,7 +625,11 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 						model: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined,
 						effort: nycode.getThinkingLevel?.(),
 						trustedCwd: projectApproved ? ctx.cwd : undefined,
+						treeLimits: delegation.v2 === true,
 					});
+					// Cast: timeout_ms is in the registered schema only under the flag, so the static type cannot carry it.
+					const timeoutMs = deadlineMs((params as SubagentParamsStatic).timeout_ms);
+					const treeLimits = delegation.v2 ? { timeoutMs } : undefined;
 
 					// Root interactive TUI: single, parallel and chain run in the background unless background: false.
 					const interactive = ctx.mode === "tui" && subagentDepth() === 0;
@@ -630,6 +654,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 							skillRoots,
 							availableModels,
 							projectApproved,
+							...(treeLimits ? { treeLimits, notify: completions.push } : {}),
 						});
 
 					const mode: ModeContext = {
@@ -642,6 +667,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 						availableModels,
 						projectApproved,
 						...(delegated ? { delegation: delegated } : {}),
+						...(treeLimits ? { treeLimits } : {}),
 						// D15: a lane ends after /reload, when this instance's `nycode` throws; the event goes through the mailbox (the current instance) and can never fail the lane.
 						onPhase: (phase, agentType, agentId, lastAssistantMessage) => {
 							try {

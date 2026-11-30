@@ -135,6 +135,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SUBAGENT_FORK",
 		"Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model.",
 	),
+	subagentV2: exp(
+		"subagentV2",
+		"NYCODE_EXP_SUBAGENT_V2",
+		"Subagent tree limits: a timeout_ms field (handoff steer at 80%, stop at 100%), each child's tools capped by its parent's, a brief's '## Allowed edit surfaces' enforced in the child, the files the harness saw change listed in the result, and close background completions grouped into one message.",
+	),
 	subagentOutputSchema: exp(
 		"subagentOutputSchema",
 		"NYCODE_EXP_SUBAGENT_SCHEMA",
