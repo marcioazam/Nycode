@@ -99,6 +99,13 @@ export class ReadPlan {
 		const partner = joined === undefined ? undefined : boundPartner(joined, bindings);
 		checkExpected(query.expected, bindings);
 		// A count reads no rows: nothing is mapped and nothing ordered.
+		if (projection.reads !== undefined) {
+			for (const name of projection.reads) {
+				if (!query.table.byName.has(name)) {
+					throw invalid("args", `table "${query.table.name}" has no column "${name}"`);
+				}
+			}
+		}
 		const counted = shape === "count";
 		const reads = counted ? NO_COLUMNS : (projection.reads ?? query.table.columns.map(({ name }) => name));
 		const partnerReads = counted ? NO_COLUMNS : (projection.partnerReads ?? [...(joined?.set.byName.keys() ?? [])]);

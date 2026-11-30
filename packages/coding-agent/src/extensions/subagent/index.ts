@@ -25,7 +25,7 @@ import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isMcpToolAliases, MCP_TOOLS_CHANNEL } from "../_shared/events/mcp-alias.ts";
 import { sessionHasTurns, sessionMailbox } from "../_shared/events/session-mailbox.ts";
-import { PLAN_STATE_CHANNEL, SUBAGENT_CHANNEL } from "../_shared/events/subagent-events.ts";
+import { isSubagentPhaseEvent, PLAN_STATE_CHANNEL, SUBAGENT_CHANNEL } from "../_shared/events/subagent-events.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { setAgentRunner } from "../_shared/seams/agent-run.ts";
 import { setBackgroundAgentCounter } from "../_shared/seams/background-agents.ts";
@@ -43,6 +43,7 @@ import {
 	wantsBackground,
 } from "./core/modes.ts";
 import {
+	type DelegationFlags,
 	type MakeDetails,
 	type SubagentMode,
 	type SubagentParamsStatic,
@@ -51,6 +52,7 @@ import {
 } from "./core/params.ts";
 import { runSingleAgent } from "./core/run.ts";
 import type { SingleResult, SubagentDetails } from "./core/types.ts";
+import { delegationFlags, delegationOf, registerStructuredOutput } from "./delegation.ts";
 import {
 	activeBackgroundRuns,
 	allBackgroundRuns,
@@ -88,6 +90,8 @@ import { filterAllowed } from "./routing/capabilities.ts";
 import { registerRoutingCommand } from "./routing/command.ts";
 import { loadPolicy, policyFile } from "./routing/policy.ts";
 import { routingDescription } from "./routing/text.ts";
+import { registerHeadlessSettle } from "./settle/index.ts";
+import { createStallWatch, type StallWatch, stallText, stallWarnEnabled } from "./stall/index.ts";
 import { registerTeam } from "./team/index.ts";
 import { teamEnabled, withTeamTool } from "./team/types.ts";
 import { renderSubagentCall, renderSubagentResult } from "./transcript/index.ts";
@@ -271,6 +275,8 @@ async function runDetachableForeground(
 }
 
 export default function subagentExtension(nycode: ExtensionAPI) {
+	// Child side of outputSchema: a structured_output tool when the parent passed a schema.
+	registerStructuredOutput(nycode);
 	// Agent panel below the editor, transcript viewer and /tasks browser (main session only).
 	const fleetUi = registerFleetUi(nycode, () => {
 		try {
@@ -329,6 +335,25 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		});
 	};
 
+	// Stall clock (NYCODE_SUBAGENT_STALL_WARN=1, ZCode audit finding 15): a background run quiet for 15 min and more
+	// gets a warning the coordinator reads; armed when a run starts, cleared when the session ends.
+	const stallWatch: StallWatch | undefined = stallWarnEnabled()
+		? createStallWatch(allBackgroundRuns, (run, quietMs) =>
+				results.deliver((current, startsTurn) =>
+					current.sendMessage(
+						{ customType: "subagent-stall", content: stallText(run, quietMs), display: true },
+						{ triggerTurn: startsTurn },
+					),
+				),
+			)
+		: undefined;
+	if (stallWatch)
+		nycode.events?.on(SUBAGENT_CHANNEL, (data) => {
+			if (isSubagentPhaseEvent(data) && data.phase === "start") stallWatch.arm();
+		});
+	// Headless sessions wait for their background runs (NYCODE_SUBAGENT_HEADLESS_SETTLE=1, ZCode audit finding 25).
+	registerHeadlessSettle(nycode);
+
 	// Claude's experimental `type: "agent"` hooks spawn a read-only subagent to verify a
 	// condition. The hooks extension reaches it through the agent-run seam; register a
 	// runner that reuses the same single-run machinery as the subagent tool. cwd and the
@@ -361,9 +386,14 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		hookSkillRoots = skillDirs(ctx.cwd, os.homedir(), hookApproved);
 		routingCwd = hookApproved ? ctx.cwd : undefined;
 		const projectPolicy = loadPolicy(policyFile(process.env, routingCwd));
-		// Re-register only on a change: the tool's description and schema carry the policy.
-		if (JSON.stringify(projectPolicy) !== JSON.stringify(routingPolicy)) {
+		const flags = delegationFlags(nycode);
+		// Re-register only on a change: the tool's description and schema carry the policy and delegation fields.
+		if (
+			JSON.stringify(projectPolicy) !== JSON.stringify(routingPolicy) ||
+			JSON.stringify(flags) !== JSON.stringify(delegation)
+		) {
 			routingPolicy = projectPolicy;
+			delegation = flags;
 			registerSubagentTool();
 		}
 		try {
@@ -400,6 +430,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			return getFinalOutput(result.messages);
 		});
 		results.attach(nycode, sessionHasTurns(ctx));
+		stallWatch?.arm();
 		// The fleet (panel data) exists only for an interactive main session: a headless `nycode -p` at
 		// depth 0 (scripts, hooks) has nobody to show it to, so it writes nothing, unless team mode
 		// (NYCODE_TEAMS=1) needs the dir for the roster, the peer messages and the lead inbox.
@@ -421,10 +452,14 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	});
 
 	nycode.on("agent_start", () => results.markPrompted(nycode));
+	nycode.on("session_tree", () => {
+		results.advanceGeneration();
+	});
 
 	nycode.on("session_shutdown", (event, ctx) => {
 		results.detach(nycode);
 		stopInboxWatcher();
+		stallWatch?.stop();
 		// On quit nycode is exiting, so a detached background child would keep running (and
 		// spending tokens) with its completion swallowed: SIGTERM every live run, killing the
 		// process group the way a cancel does. On a same-process session switch
@@ -473,6 +508,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	});
 
 	let routingPolicy = loadPolicy();
+	let delegation: DelegationFlags = { fork: false, schema: false };
 	// A function so /subagents-setup can re-register it: the description and schema carry the routing policy.
 	const registerSubagentTool = (): void =>
 		nycode.registerTool({
@@ -491,7 +527,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 					: []),
 				...(routingPolicy ? [routingDescription(routingPolicy)] : []),
 			].join(" "),
-			parameters: subagentParams(routingPolicy !== undefined),
+			parameters: subagentParams(routingPolicy !== undefined, delegation),
 
 			// The call id rides an AsyncLocalStorage: every lane the call starts (any mode, fg or bg) records it in its fleet record.
 			execute: (toolCallId, params, signal, onUpdate, ctx) =>
@@ -571,12 +607,22 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 					// Root interactive TUI: single, parallel and chain run in the background unless background: false.
 					const interactive = ctx.mode === "tui" && subagentDepth() === 0;
 					const batch = hasChain || hasTasks;
-					if (!(interactive && batch) && wantsBackground(params, agents, interactive))
+					const delegated = delegationOf(params, delegation, ctx, batch);
+					if (typeof delegated === "string")
+						return {
+							content: [{ type: "text", text: delegated }],
+							details: makeDetails(gateModeOf(hasChain, hasTasks))([]),
+						};
+					const dispatchGeneration = results.generation();
+					// A delegated call needs its result processed here (structured output), so it stays in the foreground.
+					if (!delegated && !(interactive && batch) && wantsBackground(params, agents, interactive))
 						return runBackgroundMode(params, {
 							agents: agents.map(withTeamTool),
 							defaultCwd: ctx.cwd,
 							nycode,
-							deliver: results.deliver,
+							deliver: (delivery) => {
+								results.deliverInGeneration(dispatchGeneration, delivery);
+							},
 							makeDetails,
 							skillRoots,
 							availableModels,
@@ -592,6 +638,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 						skillRoots,
 						availableModels,
 						projectApproved,
+						...(delegated ? { delegation: delegated } : {}),
 						// D15: a lane ends after /reload, when this instance's `nycode` throws; the event goes through the mailbox (the current instance) and can never fail the lane.
 						onPhase: (phase, agentType, agentId, lastAssistantMessage) => {
 							try {
@@ -610,10 +657,10 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 						},
 					};
 
-					if (subagentDepth() === 0 && ctx.hasUI) {
+					if (subagentDepth() === 0 && ctx.hasUI && !delegated) {
 						const deliver = (text: string): void => {
 							try {
-								results.deliver((current) =>
+								results.deliverInGeneration(dispatchGeneration, (current) =>
 									current.sendMessage(
 										{ customType: "subagent-background", content: text, display: true },
 										{ triggerTurn: true },

@@ -46,6 +46,7 @@ export function checkSessionId(sessionId: string): string {
 export class FileSystemSyncRemote implements SessionSyncMaintenance {
 	readonly #fs: SyncFileSystem;
 	readonly #root: string;
+	#writes = 0;
 
 	constructor(fs: SyncFileSystem, root: string) {
 		this.#fs = fs;
@@ -204,15 +205,20 @@ export class FileSystemSyncRemote implements SessionSyncMaintenance {
 			await this.#fs.createDir(await this.#path(context, sessionId, ...directory), { recursive: true }, context),
 		);
 		const path = await this.#path(context, sessionId, ...directory, name);
-		const temporary = await this.#path(context, sessionId, ...directory, `${name}.tmp`);
+		const temporary = await this.#path(
+			context,
+			sessionId,
+			...directory,
+			`${name}.${++this.#writes}.${crypto.randomUUID()}.tmp`,
+		);
 		unwrap(await this.#fs.writeFile(temporary, new Uint8Array(), context));
 		try {
 			for await (const chunk of body) unwrap(await this.#fs.appendFile(temporary, chunk, context));
+			unwrap(await this.#fs.renameFile(temporary, path, context));
 		} catch (error) {
 			await this.#fs.remove(temporary, { force: true }, context);
 			throw error;
 		}
-		unwrap(await this.#fs.renameFile(temporary, path, context));
 	}
 
 	async #path(context: Context, sessionId: string, ...parts: string[]): Promise<string> {

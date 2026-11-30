@@ -1,9 +1,10 @@
 // One session worker as a forked process: forked as a detached process group (its tools' processes die with it), its
 // IPC link made at the fork (it queues the worker's frames), the start message sent at once. It records what the
-// worker reports (`ready`, `closed` when it stopped itself idle, `reloaded`), ships reloads one after another, stops it (`shutdown`, then the
-// group killed after a grace), and resolves `gone` once its exit counts: after the commits its calls queued in the
-// server's store settled (a worker that closed itself finished them already; a crashed one may not have), so nothing
-// it reported lands after it.
+// worker reports (`ready`, `closed` when it stopped itself idle, `reloaded`), ships reloads one after another (one
+// unanswered past its timeout fails and kills the worker: a wedged one answers never, and left alive it would hold its
+// session forever), stops it (`shutdown`, then the group killed after a grace), and resolves `gone` once its exit
+// counts: after the commits its calls queued in the server's store settled (a worker that closed itself finished them
+// already; a crashed one may not have), so nothing it reported lands after it.
 
 import { type ChildProcess, fork } from "node:child_process";
 import { type ChordStore, type IpcPort, ipcLink, type Link, type ReloadReport } from "@nycode/p3/v1";
@@ -15,6 +16,12 @@ const GRACE_MS = 5000;
 
 /** How long a worker may take to be ready before it is killed. */
 const START_MS = 60_000;
+
+/**
+ * How long a reload may go unanswered before the worker counts as wedged: a reload re-evaluates every changed plugin,
+ * the dominant cost of a start, so it gets the start's budget.
+ */
+const RELOAD_MS = 60_000;
 
 /** How a worker process starts. */
 export type WorkerStart = {
@@ -29,6 +36,8 @@ export type WorkerStart = {
 	readonly scripts: readonly PluginScript[];
 	/** The server's store: an exit counts once the commits queued in it settled. */
 	readonly store: ChordStore;
+	/** How long a reload may go unanswered before the worker counts as wedged (`RELOAD_MS`); the tests shorten it. */
+	readonly reloadMs?: number;
 };
 
 /** How a worker's exit ended: asked (a stop, or the worker leaving idle), or a crash with its reason. */
@@ -47,12 +56,14 @@ export class WorkerProcess {
 	shipped: string;
 	readonly #process: ChildProcess;
 	readonly #session: string;
+	readonly #reloadMs: number;
 	#reloaded: ((message: Extract<FromWorker, { readonly kind: "reloaded" | "reload_failed" }>) => void) | undefined;
 	#reloading: Promise<unknown> = Promise.resolve();
 	#grace: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(start: WorkerStart) {
 		this.#session = start.session;
+		this.#reloadMs = start.reloadMs ?? RELOAD_MS;
 		this.shipped = keyOf(start.scripts);
 		this.#process = fork(start.entry, [], {
 			execArgv: [...start.execArgv],
@@ -108,7 +119,8 @@ export class WorkerProcess {
 		const reload = this.#reloading.then(
 			() =>
 				new Promise<Reloaded>((resolve) => {
-					this.#reloaded = (message) => {
+					const answer = (message: Extract<FromWorker, { readonly kind: "reloaded" | "reload_failed" }>): void => {
+						clearTimeout(timer);
 						this.#reloaded = undefined;
 						if (message.kind === "reload_failed")
 							resolve({ kind: "failed", host, error: new Error(message.error) });
@@ -117,6 +129,19 @@ export class WorkerProcess {
 							resolve({ kind: "reloaded", host, report: reportOf(message.failed) });
 						}
 					};
+					// Every answer path goes through `answer`, so the timer never outlives its reload; a late `reloaded`
+					// after the timeout is dropped, and the killed worker's exit settles it for the runner.
+					const timer = setTimeout(() => {
+						console.error(
+							`p3 runner: ${this.#session}: no answer to a reload within ${this.#reloadMs} ms: wedged, killing it`,
+						);
+						answer({
+							kind: "reload_failed",
+							error: `worker: no answer to its reload within ${this.#reloadMs} ms`,
+						});
+						this.#kill();
+					}, this.#reloadMs);
+					this.#reloaded = answer;
 					this.#process.send(workerMessage({ kind: "reload", scripts }), () => {});
 				}),
 		);

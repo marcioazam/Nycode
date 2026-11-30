@@ -13,6 +13,7 @@ Send a user prompt to the agent. The command response is emitted after the promp
 ```
 
 With images:
+
 ```json
 {"type": "prompt", "message": "What's in this image?", "images": [{"type": "image", "data": "base64-encoded-data", "mimeType": "image/png"}]}
 ```
@@ -33,6 +34,7 @@ If the agent is streaming and no `streamingBehavior` is specified, the command r
 **Input expansion**: Skill commands (`/skill:name`) and prompt templates (`/template`) are expanded before sending/queueing.
 
 Response:
+
 ```json
 {"id": "req-1", "type": "response", "command": "prompt", "success": true, "data": {"disposition": "started"}}
 ```
@@ -52,6 +54,7 @@ Queue a steering message while the agent is running. It is delivered after the c
 ```
 
 With images:
+
 ```json
 {"type": "steer", "message": "Look at this instead", "images": [{"type": "image", "data": "base64-encoded-data", "mimeType": "image/png"}]}
 ```
@@ -59,6 +62,7 @@ With images:
 The `images` field is optional. Each image uses `ImageContent` format (same as `prompt`).
 
 Response:
+
 ```json
 {"type": "response", "command": "steer", "success": true, "data": {"disposition": "queued"}}
 ```
@@ -76,6 +80,7 @@ Queue a follow-up message to be processed after the agent finishes. Delivered on
 ```
 
 With images:
+
 ```json
 {"type": "follow_up", "message": "Also check this image", "images": [{"type": "image", "data": "base64-encoded-data", "mimeType": "image/png"}]}
 ```
@@ -83,6 +88,7 @@ With images:
 The `images` field is optional. Each image uses `ImageContent` format (same as `prompt`).
 
 Response:
+
 ```json
 {"type": "response", "command": "follow_up", "success": true, "data": {"disposition": "queued"}}
 ```
@@ -100,6 +106,7 @@ Abort the current operation and wait for the session to become idle before respo
 ```
 
 Response:
+
 ```json
 {"type": "response", "command": "abort", "success": true}
 ```
@@ -113,6 +120,7 @@ Remove queued steering and follow-up messages and return their text.
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -136,16 +144,19 @@ Start a fresh session. Can be canceled by a `session_before_switch` extension ev
 ```
 
 With optional parent session tracking:
+
 ```json
 {"type": "new_session", "parentSession": "/path/to/parent-session.jsonl"}
 ```
 
 Response:
+
 ```json
 {"type": "response", "command": "new_session", "success": true, "data": {"cancelled": false}}
 ```
 
 If an extension canceled:
+
 ```json
 {"type": "response", "command": "new_session", "success": true, "data": {"cancelled": true}}
 ```
@@ -161,6 +172,7 @@ Get current session state.
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -194,6 +206,7 @@ Get all messages in the conversation.
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -216,6 +229,7 @@ Switch to a specific model.
 ```
 
 Response contains the full [Model](#model-object) object:
+
 ```json
 {
   "type": "response",
@@ -234,6 +248,7 @@ Cycle to the next available model. Returns `null` data if only one model availab
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -258,6 +273,7 @@ List all configured models.
 ```
 
 Response contains an array of full [Model](#model-object) objects:
+
 ```json
 {
   "type": "response",
@@ -284,6 +300,7 @@ Levels: `"off"`, `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"`
 `"xhigh"` and `"max"` are exposed only when supported by the selected model. Some models, including GPT-5.6, expose both.
 
 Response:
+
 ```json
 {"type": "response", "command": "set_thinking_level", "success": true}
 ```
@@ -297,6 +314,7 @@ Cycle through available thinking levels. Returns `null` data if model doesn't su
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -315,6 +333,7 @@ List the thinking levels supported by the current model. Returns `["off"]` for a
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -341,8 +360,23 @@ Modes:
 - `"one-at-a-time"`: Deliver one steering message per completed assistant turn (default)
 
 Response:
+
 ```json
 {"type": "response", "command": "set_steering_mode", "success": true}
+```
+
+### set_frame_limit
+
+Cap the size of event frames (one JSONL line, newline included). Without it, frames are unbounded. An event over the cap arrives with its largest strings cut to their first 2,048 characters plus a `…[truncated N chars]` marker and `"truncatedFrame": true`; read the full message with `get_messages`. Responses are never cut. `maxBytes` must be at least 16384; `null` removes the cap.
+
+```json
+{"type": "set_frame_limit", "maxBytes": 1048576}
+```
+
+Response:
+
+```json
+{"type": "response", "command": "set_frame_limit", "success": true}
 ```
 
 ### set_follow_up_mode
@@ -358,6 +392,7 @@ Modes:
 - `"one-at-a-time"`: Deliver one follow-up message per agent completion (default)
 
 Response:
+
 ```json
 {"type": "response", "command": "set_follow_up_mode", "success": true}
 ```
@@ -373,11 +408,13 @@ Manually compact conversation context to reduce token usage.
 ```
 
 With custom instructions:
+
 ```json
 {"type": "compact", "customInstructions": "Focus on code changes"}
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -412,6 +449,7 @@ Enable or disable automatic compaction when context is nearly full.
 ```
 
 Response:
+
 ```json
 {"type": "response", "command": "set_auto_compaction", "success": true}
 ```
@@ -427,6 +465,7 @@ Enable or disable automatic retry on transient errors (overloaded, rate limit, 5
 ```
 
 Response:
+
 ```json
 {"type": "response", "command": "set_auto_retry", "success": true}
 ```
@@ -440,6 +479,7 @@ Abort an in-progress retry (cancel the delay and stop retrying).
 ```
 
 Response:
+
 ```json
 {"type": "response", "command": "abort_retry", "success": true}
 ```
@@ -459,6 +499,7 @@ Set `excludeFromContext` to `true` when the command output should be stored in t
 Include an `id` to associate streamed `bash_execution_update` events with this command.
 
 Response:
+
 ```json
 {
   "id": "req-1",
@@ -475,6 +516,7 @@ Response:
 ```
 
 If output was truncated, includes `fullOutputPath`:
+
 ```json
 {
   "type": "response",
@@ -496,7 +538,7 @@ The `bash` command executes immediately and returns a `BashResult`. Internally, 
 
 When the next `prompt` command is sent, Nycode transforms context messages before sending them to the model. Unless `excludeFromContext` is true, the `BashExecutionMessage` becomes a `UserMessage` with this format:
 
-````
+````text
 Ran `ls -la`
 ```
 total 48
@@ -517,6 +559,7 @@ Abort a running bash command.
 ```
 
 Response:
+
 ```json
 {"type": "response", "command": "abort_bash", "success": true}
 ```
@@ -532,6 +575,7 @@ Get token usage, cost statistics, and current context window usage.
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -575,11 +619,13 @@ Export session to an HTML file.
 ```
 
 With custom path:
+
 ```json
 {"type": "export_html", "outputPath": "/tmp/session.html"}
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -598,11 +644,13 @@ Load a different session file. Can be canceled by a `session_before_switch` exte
 ```
 
 Response:
+
 ```json
 {"type": "response", "command": "switch_session", "success": true, "data": {"cancelled": false}}
 ```
 
 If an extension canceled the switch:
+
 ```json
 {"type": "response", "command": "switch_session", "success": true, "data": {"cancelled": true}}
 ```
@@ -616,6 +664,7 @@ Create a new fork from a previous user message on the active branch. Can be canc
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -626,6 +675,7 @@ Response:
 ```
 
 If an extension canceled the fork:
+
 ```json
 {
   "type": "response",
@@ -644,6 +694,7 @@ Duplicate the current active branch into a new session at the current position. 
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -654,6 +705,7 @@ Response:
 ```
 
 If an extension canceled the clone:
+
 ```json
 {
   "type": "response",
@@ -672,6 +724,7 @@ Get user messages available for forking.
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -695,11 +748,13 @@ Get all session entries in append order (excluding the session header). The sess
 ```
 
 With a cursor:
+
 ```json
 {"type": "get_entries", "since": "abc123"}
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -725,6 +780,7 @@ Get the session as a tree of entries. Each node is `{entry, children, label?, la
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -753,6 +809,7 @@ Get the text content of the last assistant message. Messages without text from a
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -773,6 +830,7 @@ Set a display name for the current session. The name appears in session listings
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -794,6 +852,7 @@ Get available commands (extension commands, prompt templates, and skills). Run o
 ```
 
 Response:
+
 ```json
 {
   "type": "response",
@@ -806,7 +865,7 @@ Response:
         "description": "Fix failing tests",
         "source": "prompt",
         "sourceInfo": {
-          "path": "/home/user/myproject/.nycode/agent/prompts/fix-tests.md",
+          "path": "/path/to/project/.nycode/agent/prompts/fix-tests.md",
           "source": "local",
           "scope": "project",
           "origin": "top-level"

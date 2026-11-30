@@ -646,4 +646,94 @@ describe("a block's steps and active thought", { skip: !browserTests }, () => {
 		await browser.wait("document.querySelectorAll('[data-testid=step]').length===31");
 		assert.equal(await browser.evaluate(`${body}.scrollTop`), 0);
 	});
+
+	it("labels open-ended offset reads without collapsing them to a single-line range", async () => {
+		const entries: ConversationView["entries"][number][] = [];
+		respond(
+			entries,
+			[
+				call("open", "read", { path: "src/a.ts", offset: 101 }),
+				call("bounded", "read", { path: "src/a.ts", offset: 40, limit: 2 }),
+			],
+			"toolUse",
+			{
+				open: { content: [{ type: "text", text: "101\tconst x = 1;\n102\tconst y = 2;\n103\tconst z = 3;" }] },
+				bounded: { content: [{ type: "text", text: "40\tconst a = 1;\n41\tconst b = 2;" }] },
+			},
+		);
+		respond(entries, [{ type: "text", text: "Done." }], "stop");
+		await show({ conversation, entries, docs: {} });
+		await browser.click("[data-testid=activity]");
+		await browser.wait("document.querySelectorAll('[data-testid=step]').length===2");
+		for (const id of ["open", "bounded"])
+			await browser.evaluate(`document.querySelector('${step(id)} > button').click()`);
+		await browser.wait("document.querySelectorAll('[data-testid=step] > .activity-detail').length===2");
+		const openPath = await browser.evaluate<string>(
+			`document.querySelector('${step("open")} .detail-path').textContent`,
+		);
+		assert.equal(openPath, "src/a.ts · from line 101");
+		const openDesc = await browser.evaluate<string>(
+			`document.querySelector('${step("open")} .step-description')?.textContent ?? ''`,
+		);
+		assert.equal(openDesc.includes("101–101"), false);
+		assert.equal(
+			await browser.evaluate(`document.querySelector('${step("bounded")} .detail-path').textContent`),
+			"src/a.ts · lines 40–41",
+		);
+	});
+
+	it("keeps thought slot auto-following after downward wheel or touch at the end", async () => {
+		const working = (text: string): ConversationView => {
+			const entries: ConversationView["entries"][number][] = [];
+			respond(entries, [{ type: "thinking", thinking: text }, call("a", "bash", { command: "npm run build" })]);
+			return {
+				conversation,
+				entries,
+				docs: {
+					"nycode.live": {
+						run: { taskId: 1, inputs: [] },
+						tools: [{ callId: "a", name: "bash", taskId: 1, status: "running", output: "" }],
+					} as unknown as LiveState,
+				} as ConversationView["docs"],
+			};
+		};
+		const base = `**Checking the build**\n\n${"Check the build output before changing anything else. ".repeat(6)}`;
+		await show(working(base), 2, 390);
+		const area = "document.querySelector('.activity-slot-window')";
+		const words = "document.querySelector('[data-testid=activity-slot-words]')";
+		await browser.wait(
+			`(w => w.scrollHeight > w.clientHeight && w.scrollTop >= w.scrollHeight - w.clientHeight - 2)(${area})`,
+		);
+		// Downward wheel at the exact end cannot scroll further, so it must not disable auto-follow.
+		await browser.evaluate(
+			`(w => { w.scrollTop = w.scrollHeight - w.clientHeight; w.dispatchEvent(new WheelEvent("wheel", { deltaY: 40 })); })(${area})`,
+		);
+		const next1 = `${base}${"Additional streaming lines arriving at the end. ".repeat(4)}`;
+		await browser.evaluate(`window.showCodemode(${JSON.stringify(working(next1))}, 2)`);
+		await browser.wait(`${words}?.textContent.endsWith('arriving at the end.')`);
+		await browser.wait(`(w => w.scrollTop >= w.scrollHeight - w.clientHeight - 2)(${area})`);
+		// Downward touch drag (finger moving up toward newer content) at the end also keeps following.
+		await browser.evaluate(`(w => {
+			w.scrollTop = w.scrollHeight - w.clientHeight;
+			const touch = (y) => new Touch({ identifier: 1, target: w, clientX: 20, clientY: y });
+			w.dispatchEvent(new TouchEvent("touchstart", { touches: [touch(200)] }));
+			w.dispatchEvent(new TouchEvent("touchmove", { touches: [touch(160)] }));
+			w.dispatchEvent(new TouchEvent("touchend", { touches: [] }));
+		})(${area})`);
+		const next2 = `${next1}${"More lines after downward touch at the end. ".repeat(4)}`;
+		await browser.evaluate(`window.showCodemode(${JSON.stringify(working(next2))}, 2)`);
+		await browser.wait(`${words}?.textContent.endsWith('touch at the end.')`);
+		await browser.wait(`(w => w.scrollHeight - w.clientHeight - w.scrollTop < 1)(${area})`);
+		// Let any final smooth-scroll frame settle before checking that upward wheel pauses auto-follow.
+		await browser.evaluate("new Promise((resolve) => setTimeout(resolve, 150))");
+		await browser.evaluate(
+			`(w => { w.dispatchEvent(new WheelEvent("wheel", { deltaY: -40 })); w.scrollTo({ top: 0, behavior: "instant" }); })(${area})`,
+		);
+		await browser.wait(`${area}.scrollTop === 0`);
+		const next3 = `${next2}Still paused.`;
+		await browser.evaluate(`window.showCodemode(${JSON.stringify(working(next3))}, 2)`);
+		await browser.wait(`${words}?.textContent.endsWith('Still paused.')`);
+		await browser.evaluate("new Promise((resolve) => setTimeout(resolve, 400))");
+		assert.equal(await browser.evaluate(`${area}.scrollTop`), 0);
+	});
 });

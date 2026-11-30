@@ -7,6 +7,12 @@
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionContext } from "../../../core/extensions/types.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
+import { sanitizarTextoPlano } from "./a11y.ts";
+
+const safeLine = (s: string): string =>
+	sanitizarTextoPlano(s)
+		.replace(/[\t\n]+/g, " ")
+		.trim();
 
 export type Answer = {
 	answer: string;
@@ -225,9 +231,10 @@ export function navFooter(o: { multi: boolean; count: number; batch: boolean; re
 /** ✓ answered, ● current (highlighted), ○ pending, ↷ skipped; [Revisar] once `current` is past the last question. */
 export function tabsLine(tabs: Tab[], current: number, theme: Theme): string {
 	const parts = tabs.map((t, i) => {
-		if (i === current) return theme.fg("accent", theme.bold(`[${t.label} ●]`));
+		const label = safeLine(t.label);
+		if (i === current) return theme.fg("accent", theme.bold(`[${label} ●]`));
 		const mark = t.status === "done" ? theme.fg("success", "✓") : theme.fg("dim", t.status === "skipped" ? "↷" : "○");
-		return `${theme.fg(t.status === "done" ? "success" : "muted", t.label)} ${mark}`;
+		return `${theme.fg(t.status === "done" ? "success" : "muted", label)} ${mark}`;
 	});
 	if (current >= tabs.length) parts.push(theme.fg("accent", theme.bold("[Revisar]")));
 	return parts.join("  ");
@@ -334,15 +341,21 @@ export function rowOf(header: string, raw: Answer | undefined): Row {
 }
 
 export function reviewLines(width: number, theme: Theme, glyph: string, tabs: Tab[], rows: Row[]): string[] {
-	const w = Math.max(...rows.map((r) => visibleWidth(r.header)));
-	const body = rows.map((r, i) => {
+	const safeRows = rows.map((r) => ({
+		...r,
+		header: safeLine(r.header),
+		text: safeLine(r.text),
+		note: r.note ? safeLine(r.note) : undefined,
+	}));
+	const w = Math.max(0, ...safeRows.map((r) => visibleWidth(r.header)));
+	const body = safeRows.map((r, i) => {
 		const text =
 			r.kind === "answer"
 				? theme.fg("success", r.text)
 				: theme.fg("dim", `${r.kind === "skipped" ? "↷" : r.kind === "pending" ? "○" : "→"} ${r.text}`);
 		return ` ${theme.fg("dim", String(i + 1))} ${theme.fg("text", r.header.padEnd(w))}  ${text}${r.note ? `  ${theme.fg("muted", `nota: ${r.note}`)}` : ""}`;
 	});
-	const title = ` ${theme.fg("accent", glyph)} ${theme.bold("pergunta")}`;
+	const title = ` ${theme.fg("accent", safeLine(glyph))} ${theme.bold("pergunta")}`;
 	return fitLines(
 		[
 			rule(width, theme),
@@ -414,7 +427,7 @@ export async function runBatch(
 ): Promise<{ text: string; details: Record<string, unknown>[] }> {
 	const n = specs.length;
 	const slots: (Out | undefined)[] = [];
-	const label = (i: number) => (specs[i].header ?? "").trim().slice(0, 12) || `Q${i + 1}`;
+	const label = (i: number) => safeLine(specs[i].header ?? "").slice(0, 12) || `Q${i + 1}`;
 	const tabs = (): Tab[] => specs.map((_, i) => ({ label: label(i), status: statusOf(slots[i]?.raw) }));
 	let outcome: "send" | "discard" | "dismiss" | "chat" = "send";
 	let chatAnswer: string | undefined;

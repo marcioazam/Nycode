@@ -243,6 +243,23 @@ describe("wrapTextWithAnsi", () => {
 				assert.strictEqual(wrapped[i].endsWith("\x1b[0m"), false);
 			}
 		});
+
+		it("does not emit a leading empty line when the first grapheme exceeds wrap width", () => {
+			assert.deepStrictEqual(wrapTextWithAnsi("\u{1F600}\u{1F600}", 1), ["\u{1F600}", "\u{1F600}"]);
+			assert.deepStrictEqual(wrapTextWithAnsi("\x1b[31m\u{1F600}\u{1F600}\x1b[0m", 1), [
+				"\x1b[31m\u{1F600}",
+				"\x1b[31m\u{1F600}\x1b[0m",
+			]);
+			// Multi-cell cluster (width 3) at width 2
+			const wideCluster = "\u0915\u094D\u0937\u093E";
+			assert.ok(visibleWidth(wideCluster) >= 3);
+			assert.deepStrictEqual(wrapTextWithAnsi(`${wideCluster}${wideCluster}`, 2), [wideCluster, wideCluster]);
+		});
+
+		it("does not emit a leading empty line when leading whitespace precedes an over-width word", () => {
+			assert.deepStrictEqual(wrapTextWithAnsi("  defbc", 4), ["defb", "c"]);
+			assert.deepStrictEqual(wrapTextWithAnsi("\x1b[31m  defbc\x1b[0m", 4), ["\x1b[31mdefb", "\x1b[31mc\x1b[0m"]);
+		});
 	});
 });
 

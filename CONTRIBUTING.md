@@ -53,6 +53,8 @@ npm run check
 
 Both must pass.
 
+Pull requests targeting `main` also require the `bench-pr` status check (`.github/rulesets/main.json`). Whenever a PR changes functional product behavior (classified fail-closed by `bench/classify/affects.py`), `bench-pr` must run and pass on the PR head integrated with `main` before merging; non-functional PRs still require the posted `bench-pr` status (without spending a benchmark round). See `docs/bench/RUNBOOK.md`.
+
 External contributors do not edit any `CHANGELOG.md`: the maintainer records the entry under `## [Unreleased]` when merging. Maintainers and agents edit `[Unreleased]` only, as `AGENTS.md` says.
 
 If you are adding a new provider to `packages/ai`, see `AGENTS.md` for required tests.

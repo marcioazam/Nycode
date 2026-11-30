@@ -1,6 +1,24 @@
-/** Confirmação em cartão: foco inicial seguro, severidade só visual e fallback para seleção segura. */
-import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
+/** Confirmação em cartão: foco inicial seguro, guarda anti-Enter acidental, orientação inline ao recusar e fallback seguro. */
+import { getKeybindings, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
+import { setLastPermissionSteerNote } from "../_shared/ui/permission-steer.ts";
 import type { ThemeLike } from "./sheet.ts";
+
+export const APPROVE_ARM_MS = 250;
+
+export interface CartaoConfirmarOptions {
+	armMs?: number;
+	now?: () => number;
+	onSteerDraft?: (draft: string) => void;
+}
+
+function isPrintableInput(data: string): boolean {
+	if (!data || data.startsWith("\x1b")) return false;
+	for (let i = 0; i < data.length; i++) {
+		const code = data.charCodeAt(i);
+		if (code < 0x20 || code === 0x7f) return false;
+	}
+	return true;
+}
 
 type Opts = { signal?: AbortSignal; timeout?: number } | undefined;
 type Select = (title: string, options: string[], opts?: Opts) => Promise<string | undefined>;
@@ -54,7 +72,12 @@ export function riscoDe(title: string, message: string): "error" | "warning" | "
 export class CartaoConfirmar {
 	private acao = false;
 	private cabe = false;
+	private steerDraft = "";
 	private readonly altura: () => number;
+	private readonly armMs: number;
+	private readonly nowFn: () => number;
+	private readonly openedAt: number;
+	private readonly onSteerDraft: ((draft: string) => void) | undefined;
 	constructor(
 		theme: ThemeLike,
 		labels: Labels,
@@ -62,6 +85,7 @@ export class CartaoConfirmar {
 		done: (v: boolean) => void,
 		redraw: () => void,
 		altura = () => Infinity,
+		options?: CartaoConfirmarOptions,
 	) {
 		this.t = theme;
 		this.l = labels;
@@ -69,6 +93,10 @@ export class CartaoConfirmar {
 		this.done = done;
 		this.redraw = redraw;
 		this.altura = altura;
+		this.armMs = options?.armMs ?? 0;
+		this.nowFn = options?.now ?? Date.now;
+		this.openedAt = this.nowFn();
+		this.onSteerDraft = options?.onSteerDraft;
 	}
 	private readonly t: ThemeLike;
 	private readonly l: Labels;
@@ -76,22 +104,51 @@ export class CartaoConfirmar {
 	private readonly done: (v: boolean) => void;
 	private readonly redraw: () => void;
 
+	private isApprovalArmed(): boolean {
+		return this.armMs <= 0 || this.nowFn() - this.openedAt >= this.armMs;
+	}
+
 	handleInput(data: string): void {
-		if (matchesKey(data, "escape") || matchesKey(data, "ctrl+c")) {
+		const kb = getKeybindings();
+		if (kb.matches(data, "tui.select.cancel")) {
 			this.done(false);
 			return;
 		}
-		if (matchesKey(data, "enter")) {
-			this.done(this.acao && this.cabe);
+		if (kb.matches(data, "tui.select.confirm")) {
+			if (this.acao) {
+				if (!this.cabe || !this.isApprovalArmed()) {
+					this.redraw();
+					return;
+				}
+				this.done(true);
+				return;
+			}
+			const trimmedDraft = this.steerDraft.trim();
+			if (trimmedDraft.length > 0) {
+				this.onSteerDraft?.(trimmedDraft);
+			}
+			this.done(false);
 			return;
 		}
 		if (
-			matchesKey(data, "left") ||
-			matchesKey(data, "right") ||
-			matchesKey(data, "tab") ||
-			matchesKey(data, "shift+tab")
+			kb.matches(data, "tui.editor.cursorLeft") ||
+			kb.matches(data, "tui.editor.cursorRight") ||
+			kb.matches(data, "tui.input.tab") ||
+			data === "\x1b[Z"
 		) {
 			this.acao = !this.acao;
+			this.redraw();
+			return;
+		}
+		if (!this.acao && kb.matches(data, "tui.editor.deleteCharBackward")) {
+			if (this.steerDraft.length > 0) {
+				this.steerDraft = Array.from(this.steerDraft).slice(0, -1).join("");
+				this.redraw();
+			}
+			return;
+		}
+		if (!this.acao && isPrintableInput(data)) {
+			this.steerDraft += data;
 			this.redraw();
 		}
 	}
@@ -122,8 +179,12 @@ export class CartaoConfirmar {
 		// Em largura estreita, não trunca o rótulo da ação selecionada para acomodar o outro.
 		const acoes = visibleWidth(junto) <= w ? [junto] : botoes;
 		const corpo = this.message.trim() ? wrapTextWithAnsi(this.message, w) : [];
+		const draftRows =
+			!this.acao && this.steerDraft.length > 0
+				? [row(t.fg("accent", `Orientação ao recusar: ${this.steerDraft}`))]
+				: [];
 		this.cabe =
-			corpo.length + acoes.length + 4 <= this.altura() &&
+			corpo.length + draftRows.length + acoes.length + 4 <= this.altura() &&
 			[this.l.title, ...acoes].every((s) => visibleWidth(s) <= w);
 		if (!this.cabe)
 			return [row(t.bold(this.l.title)), row(t.fg("warning", "Aumente a janela ou use esc para cancelar."))];
@@ -131,6 +192,7 @@ export class CartaoConfirmar {
 			borda(tl + rg.repeat(Math.max(0, width - 2)) + tr),
 			row(t.bold(this.l.title)),
 			...corpo.map((s: string) => row(t.fg("muted", s))),
+			...draftRows,
 			row(""),
 			...acoes.map((s) => row(" ".repeat(Math.max(0, w - visibleWidth(s))) + s)),
 			borda(bl + rg.repeat(Math.max(0, width - 2)) + br),
@@ -160,6 +222,8 @@ export function installConfirm(ui: any): void {
 							_kb: unknown,
 							done: (r: boolean) => void,
 						) => {
+							const risk = riscoDe(title, message);
+							setLastPermissionSteerNote(undefined);
 							const card = new CartaoConfirmar(
 								t,
 								labelsFor(title),
@@ -167,6 +231,13 @@ export function installConfirm(ui: any): void {
 								done,
 								() => tui.requestRender(),
 								() => tui.terminal?.rows ?? Infinity,
+								{
+									armMs: risk === "text" ? 0 : APPROVE_ARM_MS,
+									onSteerDraft: (draft) => {
+										setLastPermissionSteerNote(draft);
+										ui.setEditorText?.(draft);
+									},
+								},
 							);
 							cancelar = () => done(false);
 							opts?.signal?.addEventListener("abort", cancelar, { once: true });

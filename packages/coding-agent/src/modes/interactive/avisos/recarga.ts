@@ -237,9 +237,11 @@ function divisorTexto(t: Theme, partes: string[]): Component {
 			const ps = [...partes];
 			while (ps.length > 1 && largura(ps.join(" · ")) > w) ps.pop();
 			const texto = ps.join(" · ").slice(0, w);
-			return new Text(" ".repeat(Math.floor((w - largura(texto)) / 2)) + t.fg("dim", texto), 0, 0).render(
-				w,
-			) as string[];
+			return new Text(
+				" ".repeat(Math.max(0, Math.floor((w - largura(texto)) / 2))) + t.fg("dim", texto),
+				0,
+				0,
+			).render(w) as string[];
 		},
 	};
 }

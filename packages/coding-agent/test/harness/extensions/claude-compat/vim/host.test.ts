@@ -70,6 +70,14 @@ class FakeEditor implements EditorLike {
 	}
 	key(seq: string) {
 		this.keys.push(seq);
+		if (seq === "\x7f") {
+			if (this.cur > 0) {
+				const p = this.buf().prev(this.cur);
+				this.text = this.text.slice(0, p) + this.text.slice(this.cur);
+				this.cur = p;
+			}
+			return;
+		}
 		if (seq.startsWith("\x1b") || seq < " ") return;
 		this.text = this.text.slice(0, this.cur) + seq + this.text.slice(this.cur);
 		this.cur += seq.length;
@@ -234,4 +242,16 @@ test("backspace do remap e do replay usa ←/delete semânticos", () => {
 	assert.equal(ed.text, "");
 	assert.deepEqual(ed.actions.filter((a) => a !== "undo").slice(-2), ["left", "deleteForward"]);
 	assert.ok(!ed.keys.includes("\x7f"));
+});
+
+test("S02R4-3: backspace repetido pelo Vim no início do texto é no-op e não apaga o primeiro caractere", () => {
+	const { ed, feed } = rig("|");
+	feed("i\x7fX\x1b.");
+	assert.equal(ed.text, "XX");
+
+	const ed2 = new FakeEditor("|abc");
+	const host = new EditorHost(ed2, () => {});
+	host.send("\x7f");
+	assert.equal(ed2.text, "abc");
+	assert.ok(!ed2.actions.includes("deleteForward"));
 });

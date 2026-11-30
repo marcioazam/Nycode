@@ -4,6 +4,8 @@ Ordenação estrita conforme a regra de classificação: **todos os itens Classe
 
 > [!NOTE]
 > Itens classificados como **C** (`24` áreas já cobertas, piores no custo x benefício, cosméticas ou descontinuadas no próprio Codex) estão documentados em [rejeitados.md](rejeitados.md).
+>
+> **Estado da implementação (2026-11-30)**: os 39 achados estão fechados — 26 implementados (inteiros ou em parte) e 13 rejeitados com evidência. Ver [STATUS.md](STATUS.md), [RELATORIO-FINAL.md](RELATORIO-FINAL.md) e [rejeitados.md](rejeitados.md#rejeitados-na-implementação-2026-11-30-r-01-a-r-32).
 
 ## 1. Classe A — Ganho Direto, Zero Tokens Extras, Zero Mudança de Comportamento (`10` achados)
 

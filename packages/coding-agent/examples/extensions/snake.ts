@@ -3,7 +3,7 @@
  */
 
 import type { ExtensionAPI } from "@nycode/coding-agent";
-import { matchesKey, visibleWidth } from "@nycode/tui";
+import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 
 const GAME_WIDTH = 40;
 const GAME_HEIGHT = 15;
@@ -14,41 +14,47 @@ type Point = { x: number; y: number };
 
 interface GameState {
 	snake: Point[];
-	food: Point;
+	food: Point | null;
 	direction: Direction;
 	nextDirection: Direction;
 	score: number;
 	gameOver: boolean;
+	won?: boolean;
 	highScore: number;
 }
 
 function createInitialState(): GameState {
 	const startX = Math.floor(GAME_WIDTH / 2);
 	const startY = Math.floor(GAME_HEIGHT / 2);
+	const snake: Point[] = [
+		{ x: startX, y: startY },
+		{ x: startX - 1, y: startY },
+		{ x: startX - 2, y: startY },
+	];
 	return {
-		snake: [
-			{ x: startX, y: startY },
-			{ x: startX - 1, y: startY },
-			{ x: startX - 2, y: startY },
-		],
-		food: spawnFood([{ x: startX, y: startY }]),
+		snake,
+		food: spawnFood(snake),
 		direction: "right",
 		nextDirection: "right",
 		score: 0,
 		gameOver: false,
+		won: false,
 		highScore: 0,
 	};
 }
 
-function spawnFood(snake: Point[]): Point {
-	let food: Point;
-	do {
-		food = {
-			x: Math.floor(Math.random() * GAME_WIDTH),
-			y: Math.floor(Math.random() * GAME_HEIGHT),
-		};
-	} while (snake.some((s) => s.x === food.x && s.y === food.y));
-	return food;
+function spawnFood(snake: Point[]): Point | null {
+	const occupied = new Set(snake.map((s) => `${s.x},${s.y}`));
+	const freeCells: Point[] = [];
+	for (let y = 0; y < GAME_HEIGHT; y++) {
+		for (let x = 0; x < GAME_WIDTH; x++) {
+			if (!occupied.has(`${x},${y}`)) {
+				freeCells.push({ x, y });
+			}
+		}
+	}
+	if (freeCells.length === 0) return null;
+	return freeCells[Math.floor(Math.random() * freeCells.length)];
 }
 
 class SnakeComponent {
@@ -136,12 +142,19 @@ class SnakeComponent {
 		this.state.snake.unshift(newHead);
 
 		// Check food collision
-		if (newHead.x === this.state.food.x && newHead.y === this.state.food.y) {
+		if (this.state.food !== null && newHead.x === this.state.food.x && newHead.y === this.state.food.y) {
 			this.state.score += 10;
 			if (this.state.score > this.state.highScore) {
 				this.state.highScore = this.state.score;
 			}
-			this.state.food = spawnFood(this.state.snake);
+			const nextFood = spawnFood(this.state.snake);
+			if (nextFood === null) {
+				this.state.food = null;
+				this.state.won = true;
+				this.state.gameOver = true;
+			} else {
+				this.state.food = nextFood;
+			}
 		} else {
 			this.state.snake.pop();
 		}
@@ -209,11 +222,19 @@ class SnakeComponent {
 			return this.cachedLines;
 		}
 
-		const lines: string[] = [];
-
+		const safeWidth = Math.max(0, width);
 		// Each game cell is 2 chars wide to appear square (terminal cells are ~2:1 aspect)
 		const cellWidth = 2;
-		const effectiveWidth = Math.min(GAME_WIDTH, Math.floor((width - 4) / cellWidth));
+		const effectiveWidth = Math.min(GAME_WIDTH, Math.floor((safeWidth - 4) / cellWidth));
+		if (effectiveWidth < 1) {
+			const narrowLines = [this.padLine("Terminal too narrow", safeWidth)];
+			this.cachedLines = narrowLines;
+			this.cachedWidth = width;
+			this.cachedVersion = this.version;
+			return narrowLines;
+		}
+
+		const lines: string[] = [];
 		const effectiveHeight = GAME_HEIGHT;
 
 		// Colors
@@ -233,16 +254,16 @@ class SnakeComponent {
 		};
 
 		// Top border
-		lines.push(this.padLine(dim(` ╭${"─".repeat(boxWidth)}╮`), width));
+		lines.push(this.padLine(dim(` ╭${"─".repeat(boxWidth)}╮`), safeWidth));
 
 		// Header with score
 		const scoreText = `Score: ${bold(yellow(String(this.state.score)))}`;
 		const highText = `High: ${bold(yellow(String(this.state.highScore)))}`;
 		const title = `${bold(green("SNAKE"))} │ ${scoreText} │ ${highText}`;
-		lines.push(this.padLine(boxLine(title), width));
+		lines.push(this.padLine(boxLine(title), safeWidth));
 
 		// Separator
-		lines.push(this.padLine(dim(` ├${"─".repeat(boxWidth)}┤`), width));
+		lines.push(this.padLine(dim(` ├${"─".repeat(boxWidth)}┤`), safeWidth));
 
 		// Game grid
 		for (let y = 0; y < effectiveHeight; y++) {
@@ -250,7 +271,7 @@ class SnakeComponent {
 			for (let x = 0; x < effectiveWidth; x++) {
 				const isHead = this.state.snake[0].x === x && this.state.snake[0].y === y;
 				const isBody = this.state.snake.slice(1).some((s) => s.x === x && s.y === y);
-				const isFood = this.state.food.x === x && this.state.food.y === y;
+				const isFood = this.state.food !== null && this.state.food.x === x && this.state.food.y === y;
 
 				if (isHead) {
 					row += green("██"); // Snake head (2 chars)
@@ -262,25 +283,27 @@ class SnakeComponent {
 					row += "  "; // Empty cell (2 spaces)
 				}
 			}
-			lines.push(this.padLine(dim(" │") + row + dim("│"), width));
+			lines.push(this.padLine(dim(" │") + row + dim("│"), safeWidth));
 		}
 
 		// Separator
-		lines.push(this.padLine(dim(` ├${"─".repeat(boxWidth)}┤`), width));
+		lines.push(this.padLine(dim(` ├${"─".repeat(boxWidth)}┤`), safeWidth));
 
 		// Footer
 		let footer: string;
 		if (this.paused) {
 			footer = `${yellow(bold("PAUSED"))} Press any key to continue, ${bold("Q")} to quit`;
+		} else if (this.state.won) {
+			footer = `${green(bold("YOU WIN!"))} Press ${bold("R")} to restart, ${bold("Q")} to quit`;
 		} else if (this.state.gameOver) {
 			footer = `${red(bold("GAME OVER!"))} Press ${bold("R")} to restart, ${bold("Q")} to quit`;
 		} else {
 			footer = `↑↓←→ or WASD to move, ${bold("ESC")} pause, ${bold("Q")} quit`;
 		}
-		lines.push(this.padLine(boxLine(footer), width));
+		lines.push(this.padLine(boxLine(footer), safeWidth));
 
 		// Bottom border
-		lines.push(this.padLine(dim(` ╰${"─".repeat(boxWidth)}╯`), width));
+		lines.push(this.padLine(dim(` ╰${"─".repeat(boxWidth)}╯`), safeWidth));
 
 		this.cachedLines = lines;
 		this.cachedWidth = width;
@@ -290,9 +313,12 @@ class SnakeComponent {
 	}
 
 	private padLine(line: string, width: number): string {
-		// Calculate visible length (strip ANSI codes)
-		const visibleLen = line.replace(/\x1b\[[0-9;]*m/g, "").length;
-		const padding = Math.max(0, width - visibleLen);
+		const safeWidth = Math.max(0, width);
+		const visibleLen = visibleWidth(line);
+		if (visibleLen > safeWidth) {
+			return truncateToWidth(line, safeWidth, "", true);
+		}
+		const padding = Math.max(0, safeWidth - visibleLen);
 		return line + " ".repeat(padding);
 	}
 

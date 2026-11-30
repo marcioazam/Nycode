@@ -170,3 +170,59 @@ test("integração: plan_mode_complete sem cartão, sem corpo cru e com a dica d
 		assert.match(plain(call[0]), /Plano · plano enviado para revisão/);
 		assert.ok(!call.join("").includes("plan_mode_complete"));
 	}));
+
+test("S02R5-3: linhasPronto sanitiza tier, etapas, problemas e arquivo preservando SGR do tema", () =>
+	amb(() => {
+		const plainTh = { fg: (_c: string, t: string) => t, bold: (t: string) => t };
+		const evilPlan = "Tier: T1\x1b]0;pwn\x07\x1b[31m (ok)\x1b[0m\r\n1. Etapa\x1b]52;c;QQ==\x07\x1b[2J um";
+		const okRows = linhasPronto(
+			{ plan: evilPlan },
+			{ uiPronto: { ok: true, rotulo: "plano enviado para revisão", arquivo: "/tmp/a\x1b[2J.md", problemas: [] } },
+			plainTh,
+			ctx({ toolCallId: "pp-sec", isPartial: false, expanded: true }),
+			200,
+			"00:26",
+			"alt+o",
+			{ agora: () => 5000 },
+		).join("\n");
+		assert.ok(!okRows.includes("\x1b") && !okRows.includes("\x07") && !okRows.includes("\r"), JSON.stringify(okRows));
+		assert.ok(!okRows.includes("52;c;QQ==") && !okRows.includes("pwn"));
+		assert.ok(okRows.includes("Tier: T1 (ok)") && okRows.includes("Etapa um") && okRows.includes("/tmp/a.md"));
+
+		const sgrTh = { fg: (_c: string, t: string) => `\x1b[36m${t}\x1b[39m`, bold: (t: string) => t };
+		const sgrRows = linhasPronto(
+			{ plan: evilPlan },
+			{ uiPronto: { ok: true, rotulo: "plano enviado para revisão", arquivo: "/tmp/a\x1b[2J.md", problemas: [] } },
+			sgrTh,
+			ctx({ toolCallId: "pp-sec-sgr", isPartial: false, expanded: true }),
+			200,
+			"00:26",
+			"alt+o",
+			{ agora: () => 5000 },
+		).join("\n");
+		assert.ok(sgrRows.includes("\x1b[36mTier: T1 (ok)\x1b[39m"), "SGR do tema deve envolver o tier sanitizado");
+		assert.ok(!sgrRows.includes("\x1b[31m") && !sgrRows.includes("\x1b]52") && !sgrRows.includes("\x1b[2J"));
+
+		const errRows = linhasPronto(
+			{ plan: evilPlan },
+			{
+				uiPronto: {
+					ok: false,
+					rotulo: "plano não aceito",
+					problemas: ["falta\x1b]52;c;QQ==\x07\x1b[2J AC1\r"],
+				},
+			},
+			plainTh,
+			ctx({ toolCallId: "pp-sec2", isPartial: false, expanded: true }),
+			200,
+			"00:26",
+			"alt+o",
+			{ agora: () => 5000 },
+		).join("\n");
+		assert.ok(
+			!errRows.includes("\x1b") && !errRows.includes("\x07") && !errRows.includes("\r"),
+			JSON.stringify(errRows),
+		);
+		assert.ok(!errRows.includes("52;c;QQ=="));
+		assert.ok(errRows.includes("falta AC1"));
+	}));

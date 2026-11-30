@@ -4,11 +4,13 @@
 
 import type { ThinkingLevel } from "@nycode/agent-core";
 import chalk from "chalk";
+import { readFileSync } from "fs";
 import { APP_NAME, CONFIG_DIR_NAME, ENV_AGENT_DIR, ENV_SESSION_DIR } from "../config.ts";
 import type { ExtensionFlag } from "../core/extensions/types.ts";
+import type { AppMode } from "../core/project-trust.ts";
 import { getToolListError, type TuiMode } from "../core/settings-manager.ts";
 
-export type Mode = "text" | "json" | "rpc";
+export type Mode = "text" | "json" | "rpc" | "acp";
 
 export interface Args {
 	provider?: string;
@@ -37,6 +39,10 @@ export interface Args {
 	noExtensions?: boolean;
 	noMcp?: boolean;
 	print?: boolean;
+	/** --output-schema <file>: JSON Schema the final answer must follow (print and json modes). */
+	outputSchema?: string;
+	/** --output-last-message/-o <file>: write the final answer's text to this file (print and json modes). */
+	outputLastMessage?: string;
 	export?: string;
 	noSkills?: boolean;
 	skills?: string[];
@@ -71,7 +77,44 @@ export function normalizeSessionName(value: string): string | undefined {
 	return name.length > 0 ? name : undefined;
 }
 
-export function parseArgs(args: string[]): Args {
+export type OutputSchemaLoad = { kind: "schema"; schema: Record<string, unknown> } | { kind: "error"; message: string };
+
+/** Read and parse an `--output-schema` file for `appMode`; only print and json modes accept a schema object. */
+export function loadOutputSchema(path: string, appMode: AppMode): OutputSchemaLoad {
+	if (appMode !== "print" && appMode !== "json") {
+		return { kind: "error", message: "--output-schema requires --print or --mode json" };
+	}
+	let text: string;
+	try {
+		text = readFileSync(path, "utf-8");
+	} catch (error) {
+		return { kind: "error", message: `--output-schema: cannot read ${path}: ${(error as Error).message}` };
+	}
+	let schema: unknown;
+	try {
+		schema = JSON.parse(text);
+	} catch (error) {
+		return { kind: "error", message: `--output-schema: ${path} is not valid JSON: ${(error as Error).message}` };
+	}
+	// Trust boundary: user-supplied file content.
+	if (typeof schema !== "object" || schema === null || Array.isArray(schema)) {
+		return { kind: "error", message: `--output-schema: ${path} must contain a JSON Schema object` };
+	}
+	return { kind: "schema", schema: schema as Record<string, unknown> };
+}
+export type RegisteredExtensionFlagMap = ReadonlyMap<string, Pick<ExtensionFlag, "type">>;
+
+/** Built-in extension flags declared as boolean so they never consume a following positional prompt. */
+const BUILTIN_BOOLEAN_EXTENSION_FLAGS = new Set(["plan", "strict-mcp-config"]);
+
+function parseBooleanFlagLiteral(raw: string): boolean | undefined {
+	const normalized = raw.trim().toLowerCase();
+	if (normalized === "true" || normalized === "1") return true;
+	if (normalized === "false" || normalized === "0") return false;
+	return undefined;
+}
+
+export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFlagMap): Args {
 	const result: Args = {
 		messages: [],
 		fileArgs: [],
@@ -95,17 +138,18 @@ export function parseArgs(args: string[]): Args {
 			result.help = true;
 		} else if (arg === "--version" || arg === "-v") {
 			result.version = true;
-		} else if (arg === "--mode") {
-			const mode = args[i + 1];
-			if (mode === undefined || mode.startsWith("-")) {
-				result.diagnostics.push({ type: "error", message: "--mode requires text, json, or rpc" });
+		} else if (arg === "--mode" || arg.startsWith("--mode=")) {
+			const hasEquals = arg.startsWith("--mode=");
+			const mode = hasEquals ? arg.slice("--mode=".length) : args[i + 1];
+			if (!hasEquals && (mode === undefined || mode.startsWith("-"))) {
+				result.diagnostics.push({ type: "error", message: "--mode requires text, json, rpc, or acp" });
 				continue;
 			}
-			i++;
-			if (mode !== "text" && mode !== "json" && mode !== "rpc") {
+			if (!hasEquals) i++;
+			if (mode !== "text" && mode !== "json" && mode !== "rpc" && mode !== "acp") {
 				result.diagnostics.push({
 					type: "error",
-					message: `Invalid mode "${mode}". Valid values: text, json, rpc`,
+					message: `Invalid mode "${mode}". Valid values: text, json, rpc, acp`,
 				});
 				continue;
 			}
@@ -183,8 +227,31 @@ export function parseArgs(args: string[]): Args {
 				result.messages.push(next);
 				i++;
 			}
+		} else if (arg === "--output-schema") {
+			const path = args[i + 1];
+			if (path === undefined || path.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--output-schema requires a JSON Schema file path" });
+			} else {
+				result.outputSchema = path;
+				i++;
+			}
+		} else if (arg === "--output-last-message" || arg === "-o") {
+			const path = args[i + 1];
+			if (path === undefined || path.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: `${arg} requires a file path` });
+			} else {
+				result.outputLastMessage = path;
+				i++;
+			}
 		} else if (arg === "--export" && i + 1 < args.length) {
 			result.export = args[++i];
+		} else if (arg.startsWith("--export=")) {
+			const exportPath = arg.slice("--export=".length);
+			if (exportPath.length === 0) {
+				result.diagnostics.push({ type: "error", message: "--export requires a file path" });
+			} else {
+				result.export = exportPath;
+			}
 		} else if ((arg === "--extension" || arg === "-e") && i + 1 < args.length) {
 			result.extensions = result.extensions ?? [];
 			result.extensions.push(args[++i]);
@@ -224,6 +291,9 @@ export function parseArgs(args: string[]): Args {
 			} else {
 				result.listModels = true;
 			}
+		} else if (arg.startsWith("--list-models=")) {
+			const pattern = arg.slice("--list-models=".length);
+			result.listModels = pattern.length > 0 ? pattern : true;
 		} else if (arg === "--tui-mode") {
 			const mode = args[i + 1];
 			if (mode === "regular" || mode === "fullscreen") {
@@ -256,11 +326,36 @@ export function parseArgs(args: string[]): Args {
 		} else if (arg.startsWith("--")) {
 			const eqIndex = arg.indexOf("=");
 			if (eqIndex !== -1) {
-				result.unknownFlags.set(arg.slice(2, eqIndex), arg.slice(eqIndex + 1));
+				const flagName = arg.slice(2, eqIndex);
+				const rawVal = arg.slice(eqIndex + 1);
+				const registered = extensionFlags?.get(flagName);
+				if (registered?.type === "boolean") {
+					const parsedBool = parseBooleanFlagLiteral(rawVal);
+					if (parsedBool === undefined) {
+						result.diagnostics.push({
+							type: "error",
+							message: `Extension flag "--${flagName}" expects true or false, got "${rawVal}"`,
+						});
+					} else {
+						result.unknownFlags.set(flagName, parsedBool);
+					}
+				} else {
+					result.unknownFlags.set(flagName, rawVal);
+				}
 			} else {
 				const flagName = arg.slice(2);
+				const registered = extensionFlags?.get(flagName);
 				const next = args[i + 1];
-				if (next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
+				if (registered ? registered.type === "boolean" : BUILTIN_BOOLEAN_EXTENSION_FLAGS.has(flagName)) {
+					result.unknownFlags.set(flagName, true);
+				} else if (registered?.type === "string") {
+					if (next !== undefined && !next.startsWith("-")) {
+						result.unknownFlags.set(flagName, next);
+						i++;
+					} else {
+						result.unknownFlags.set(flagName, true);
+					}
+				} else if (next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
 					result.unknownFlags.set(flagName, next);
 					i++;
 				} else {
@@ -275,6 +370,34 @@ export function parseArgs(args: string[]): Args {
 	}
 
 	return result;
+}
+
+/**
+ * Second-pass reconciliation after extensions load and register their CLI flag schemas.
+ * Restores trailing positional arguments that Pass 1 greedily attached to boolean extension
+ * flags (e.g. `nycode --plan "Fix the bug"` -> `plan = true`, `messages = ["Fix the bug"]`).
+ */
+export function reconcileExtensionFlags(
+	rawArgs: string[],
+	parsed: Args,
+	extensions: ReadonlyArray<{ flags: ReadonlyMap<string, { type: "boolean" | "string" }> }>,
+): Args {
+	if (parsed.unknownFlags.size === 0) return parsed;
+	const registered = new Map<string, { type: "boolean" | "string" }>();
+	for (const ext of extensions) {
+		for (const [name, flag] of ext.flags) {
+			if (!registered.has(name)) {
+				registered.set(name, { type: flag.type });
+			}
+		}
+	}
+	if (registered.size === 0) return parsed;
+	const reparsed = parseArgs(rawArgs, registered);
+	parsed.messages = reparsed.messages;
+	parsed.fileArgs = reparsed.fileArgs;
+	parsed.unknownFlags = reparsed.unknownFlags;
+	parsed.diagnostics = reparsed.diagnostics;
+	return parsed;
 }
 
 export function printHelp(extensionFlags?: ExtensionFlag[]): void {
@@ -310,8 +433,10 @@ ${chalk.bold("Options:")}
   --api-key <key>                API key (defaults to env vars)
   --system-prompt <text>         System prompt (default: coding assistant prompt)
   --append-system-prompt <text>  Append text or file contents to the system prompt (can be used multiple times)
-  --mode <mode>                  Output mode: text (default), json, or rpc
+  --mode <mode>                  Output mode: text (default), json, rpc, or acp (Agent Client Protocol on stdio)
   --print, -p                    Non-interactive mode: process prompt and exit
+  --output-schema <file>         JSON Schema file the final answer must follow (print and json modes)
+  --output-last-message, -o <file>  Write the final answer to a file (print and json modes; refuses symlinks)
   --continue, -c                 Continue the most recent session for the current directory
   --resume, -r                   Pick a session to resume
   --session <path|id>            Open a session by file path or full/partial ID

@@ -312,6 +312,7 @@ describe("InteractiveMode.showExtensionCustom", () => {
 	// Inline custom components go through the extension dialog stack.
 	const extensionDialogState = () => ({
 		extensionDialogs: [],
+		extensionUIGeneration: 0,
 		extensionOverlays: new Map(),
 		programStatus: { setBlocked: vi.fn() },
 		pushExtensionDialog: (InteractiveMode as any).prototype.pushExtensionDialog,

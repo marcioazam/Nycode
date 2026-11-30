@@ -94,13 +94,158 @@ async function resolveProviderAuthWithSignal(
 
 function overlayEnvAuthContext(base: AuthContext, env: ProviderEnv): AuthContext {
 	return {
-		env: async (name) => env[name] || (await base.env(name)),
+		env: async (name) => (Object.hasOwn(env, name) && env[name] !== undefined ? env[name] : await base.env(name)),
 		fileExists: (path) => base.fileExists(path),
 	};
 }
 
 const DEFAULT_OAUTH_MINIMUM_VALIDITY_MS = 5 * 60 * 1000;
 const DEFAULT_OAUTH_REFRESH_TIMEOUT_MS = 15_000;
+const TERMINAL_OAUTH_GRANT_PATTERN =
+	/invalid_grant|refresh_token_expired|refresh_token_reused|refresh_token_invalidated|token refresh unauthorized|session expired|refresh token revoked/i;
+
+const terminalInvalidGrantSnapshots = new WeakMap<CredentialStore, Map<string, string>>();
+
+function oauthCredentialSnapshot(credential: OAuthCredential): string {
+	return `${credential.access}\0${credential.refresh}`;
+}
+
+function getTerminalGrantSnapshot(credentials: CredentialStore, providerId: string): string | undefined {
+	return terminalInvalidGrantSnapshots.get(credentials)?.get(providerId);
+}
+
+function setTerminalGrantSnapshot(credentials: CredentialStore, providerId: string, snapshot: string): void {
+	let byProvider = terminalInvalidGrantSnapshots.get(credentials);
+	if (!byProvider) {
+		byProvider = new Map<string, string>();
+		terminalInvalidGrantSnapshots.set(credentials, byProvider);
+	}
+	byProvider.set(providerId, snapshot);
+}
+
+function clearTerminalGrantSnapshotIfChanged(
+	credentials: CredentialStore,
+	providerId: string,
+	snapshot: string,
+): boolean {
+	const existing = getTerminalGrantSnapshot(credentials, providerId);
+	if (existing === undefined) return false;
+	if (existing === snapshot) return true;
+	terminalInvalidGrantSnapshots.get(credentials)?.delete(providerId);
+	return false;
+}
+
+export function isTerminalOAuthRefreshError(error: unknown): boolean {
+	let current: unknown = error;
+	for (let depth = 0; depth < 4 && current instanceof Error; depth += 1) {
+		if (TERMINAL_OAUTH_GRANT_PATTERN.test(current.message)) {
+			return true;
+		}
+		current = current.cause;
+	}
+	return false;
+}
+
+export interface UnauthorizedRecoveryOptions {
+	/** Access token or API key used on the request that returned HTTP 401. */
+	readonly failedApiKey?: string;
+	/** Authorization header value used on the request that returned HTTP 401, when `apiKey` is header-carried. */
+	readonly failedAuthorizationHeader?: string;
+	readonly env?: ProviderEnv;
+	readonly signal?: AbortSignal;
+}
+
+function extractBearerToken(headerValue: string | undefined): string | undefined {
+	if (!headerValue) return undefined;
+	// No `\s+(.+)$` regex: its overlapping quantifiers backtrack quadratically on long whitespace runs.
+	if (!/^bearer\s/i.test(headerValue)) return undefined;
+	const token = headerValue.slice(6).trim();
+	return token && !/[\r\n]/.test(token) ? token : undefined;
+}
+
+/**
+ * Reactive 1-shot recovery after an HTTP 401 response:
+ * 1. Reload stored credentials first so a token already rotated by another process is reused immediately.
+ * 2. If the stored OAuth token is unchanged (or expired), refresh it under the credential-store lock.
+ * 3. Cache terminal `invalid_grant` failures against that credential snapshot so dead tokens never loop.
+ */
+export function recoverProviderAuthOnUnauthorized(
+	provider: { id: string; auth: ProviderAuth },
+	credentials: CredentialStore,
+	authContext: AuthContext,
+	options?: UnauthorizedRecoveryOptions,
+): Promise<AuthResult | undefined> {
+	const signal = operationSignal(options?.signal);
+	return raceWithAbortSignal(
+		recoverProviderAuthOnUnauthorizedWithSignal(provider, credentials, authContext, options, signal),
+		signal,
+	);
+}
+
+async function recoverProviderAuthOnUnauthorizedWithSignal(
+	provider: { id: string; auth: ProviderAuth },
+	credentials: CredentialStore,
+	authContext: AuthContext,
+	options: UnauthorizedRecoveryOptions | undefined,
+	signal: AbortSignal,
+): Promise<AuthResult | undefined> {
+	signal.throwIfAborted();
+	const failedToken = options?.failedApiKey ?? extractBearerToken(options?.failedAuthorizationHeader);
+	const stored = await readCredential(credentials, provider.id, signal);
+	if (!stored) {
+		return undefined;
+	}
+
+	if (stored.type === "oauth" && provider.auth.oauth) {
+		const oauth = provider.auth.oauth;
+		const snapshot = oauthCredentialSnapshot(stored);
+		if (clearTerminalGrantSnapshotIfChanged(credentials, provider.id, snapshot)) {
+			return undefined;
+		}
+
+		// Step 1: Reload check — another process may already have rotated the OAuth credential.
+		if (failedToken !== undefined && stored.access !== failedToken && Date.now() < stored.expires) {
+			try {
+				return { auth: await oauth.toAuth(stored), source: "OAuth" };
+			} catch (error) {
+				throw new ModelsError("oauth", `OAuth auth derivation failed for ${provider.id}`, { cause: error });
+			}
+		}
+
+		// Step 2: Refresh under the credential-store lock if still unchanged or expired.
+		let refreshed: OAuthCredential | undefined;
+		try {
+			refreshed = await refreshStoredOAuthCredential(
+				credentials,
+				provider.id,
+				oauth,
+				(current) => failedToken === undefined || current.access === failedToken || Date.now() >= current.expires,
+				signal,
+			);
+		} catch (error) {
+			if (isTerminalOAuthRefreshError(error)) {
+				return undefined;
+			}
+			throw error;
+		}
+		if (!refreshed) return undefined;
+		try {
+			return { auth: await oauth.toAuth(refreshed), source: "OAuth" };
+		} catch (error) {
+			throw new ModelsError("oauth", `OAuth auth derivation failed for ${provider.id}`, { cause: error });
+		}
+	}
+
+	if (stored.type === "api_key" && provider.auth.apiKey) {
+		if (failedToken !== undefined && stored.key !== failedToken) {
+			const requestAuthContext = options?.env ? overlayEnvAuthContext(authContext, options.env) : authContext;
+			const credential = options?.env ? { ...stored, env: { ...stored.env, ...options.env } } : stored;
+			return resolveApiKey(requestAuthContext, provider.auth.apiKey, provider.id, credential, signal);
+		}
+	}
+
+	return undefined;
+}
 
 /**
  * Refresh a stored OAuth credential under the credential-store lock and persist
@@ -135,10 +280,22 @@ export async function refreshStoredOAuthCredential(
 				signal.removeEventListener("abort", cancelLockWait);
 				signal.throwIfAborted();
 				if (current?.type !== "oauth") return undefined; // logged out meanwhile
+				const snapshot = oauthCredentialSnapshot(current);
+				if (clearTerminalGrantSnapshotIfChanged(credentials, providerId, snapshot)) {
+					throw new ModelsError(
+						"oauth",
+						`OAuth refresh previously failed with terminal invalid_grant for ${providerId}`,
+					);
+				}
 				if (!needsRefresh(current)) return undefined; // another process/request refreshed
 				try {
-					return await oauth.refresh(current, AbortSignal.timeout(DEFAULT_OAUTH_REFRESH_TIMEOUT_MS));
+					const updated = await oauth.refresh(current, AbortSignal.timeout(DEFAULT_OAUTH_REFRESH_TIMEOUT_MS));
+					terminalInvalidGrantSnapshots.get(credentials)?.delete(providerId);
+					return updated;
 				} catch (error) {
+					if (isTerminalOAuthRefreshError(error)) {
+						setTerminalGrantSnapshot(credentials, providerId, snapshot);
+					}
 					throw new ModelsError("oauth", `OAuth refresh failed for ${providerId}`, { cause: error });
 				}
 			},

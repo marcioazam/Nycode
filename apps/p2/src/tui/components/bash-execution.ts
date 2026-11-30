@@ -141,71 +141,77 @@ export class BashExecutionComponent extends Container {
 		);
 		this.contentContainer.addChild(header);
 
-		// Output
-		if (availableLines.length > 0) {
-			if (this.expanded) {
-				// Show all lines
-				const displayText = availableLines.map((line) => theme.fg("muted", line)).join("\n");
-				this.contentContainer.addChild(new Text(`\n${displayText}`, this.outputPad, 0));
-			} else {
-				// Use shared visual truncation utility with width-aware caching
-				const styledOutput = previewLogicalLines.map((line) => theme.fg("muted", line)).join("\n");
-				const styledInput = `\n${styledOutput}`;
-				let cachedWidth: number | undefined;
-				let cachedLines: readonly string[] | undefined;
-				this.contentContainer.addChild({
-					render: (width: number) => {
-						if (cachedLines === undefined || cachedWidth !== width) {
-							const result = truncateToVisualLines(styledInput, PREVIEW_LINES, width, this.outputPad);
-							cachedLines = result.visualLines;
-							cachedWidth = width;
-						}
-						return cachedLines ?? [];
-					},
-					invalidate: () => {
-						cachedWidth = undefined;
-						cachedLines = undefined;
-					},
-				});
-			}
-		}
-
-		// Loader or status
-		if (this.status === "running") {
-			if (this.loader) this.contentContainer.addChild(this.loader);
-		} else {
+		// Output and status (width-aware so collapsed visual-line clipping updates the expand hint)
+		const outputPad = this.outputPad;
+		const expanded = this.expanded;
+		const status = this.status;
+		const exitCode = this.exitCode;
+		const error = this.error;
+		const wasTruncated = this.truncated || contextTruncation.truncated;
+		const fullOutputPath = this.fullOutputPath;
+		const renderStatus = (canToggle: boolean, totalHidden: number, width: number): readonly string[] => {
 			const statusParts: string[] = [];
-
-			// Show how many lines are hidden (collapsed preview)
-			if (hiddenLineCount > 0) {
-				if (this.expanded) {
+			if (canToggle) {
+				if (expanded) {
 					statusParts.push(
 						`${theme.fg("muted", "(")}${keyHint(this.ctx, "app.tools.expand", "to collapse")}${theme.fg("muted", ")")}`,
 					);
 				} else {
 					statusParts.push(
-						`${theme.fg("muted", `... ${hiddenLineCount} more lines (`)}${keyHint(this.ctx, "app.tools.expand", "to expand")}${theme.fg("muted", ")")}`,
+						`${theme.fg("muted", `... ${totalHidden} more lines (`)}${keyHint(this.ctx, "app.tools.expand", "to expand")}${theme.fg("muted", ")")}`,
 					);
 				}
 			}
-
-			if (this.status === "cancelled") {
+			if (status === "cancelled") {
 				statusParts.push(theme.fg("warning", "(cancelled)"));
-			} else if (this.status === "error") {
-				statusParts.push(
-					theme.fg("error", this.error !== undefined ? `(${lineText(this.error)})` : `(exit ${this.exitCode})`),
-				);
+			} else if (status === "error") {
+				statusParts.push(theme.fg("error", error !== undefined ? `(${lineText(error)})` : `(exit ${exitCode})`));
 			}
-
 			// Add truncation warning (context truncation, not preview truncation)
-			const wasTruncated = this.truncated || contextTruncation.truncated;
-			if (wasTruncated && this.fullOutputPath) {
-				statusParts.push(theme.fg("warning", `Output truncated. Full output: ${lineText(this.fullOutputPath)}`));
+			if (wasTruncated && fullOutputPath) {
+				statusParts.push(theme.fg("warning", `Output truncated. Full output: ${lineText(fullOutputPath)}`));
 			}
+			return statusParts.length > 0 ? new Text(`\n${statusParts.join("\n")}`, outputPad, 0).render(width) : [];
+		};
 
-			if (statusParts.length > 0) {
-				this.contentContainer.addChild(new Text(`\n${statusParts.join("\n")}`, this.outputPad, 0));
-			}
+		if (availableLines.length > 0 || status !== "running") {
+			const styledAll = expanded ? availableLines.map((line) => theme.fg("muted", line)).join("\n") : "";
+			const styledPreview = expanded ? "" : previewLogicalLines.map((line) => theme.fg("muted", line)).join("\n");
+			let cachedWidth: number | undefined;
+			let cachedLines: readonly string[] | undefined;
+			this.contentContainer.addChild({
+				render: (width: number) => {
+					if (cachedLines === undefined || cachedWidth !== width) {
+						let outputLines: readonly string[] = [];
+						let totalHidden = hiddenLineCount;
+						let canToggle = hiddenLineCount > 0;
+						if (availableLines.length > 0) {
+							if (expanded) {
+								const allVisual = new Text(styledAll, outputPad, 0).render(width);
+								outputLines = ["", ...allVisual];
+								canToggle = hiddenLineCount > 0 || allVisual.length > PREVIEW_LINES;
+							} else {
+								const result = truncateToVisualLines(styledPreview, PREVIEW_LINES, width, outputPad);
+								outputLines = ["", ...result.visualLines];
+								totalHidden = hiddenLineCount + result.skippedCount;
+								canToggle = totalHidden > 0;
+							}
+						}
+						const statusLines = status === "running" ? [] : renderStatus(canToggle, totalHidden, width);
+						cachedLines = [...outputLines, ...statusLines];
+						cachedWidth = width;
+					}
+					return cachedLines;
+				},
+				invalidate: () => {
+					cachedWidth = undefined;
+					cachedLines = undefined;
+				},
+			});
+		}
+
+		if (status === "running" && this.loader) {
+			this.contentContainer.addChild(this.loader);
 		}
 	}
 }

@@ -2,7 +2,7 @@
 // Never executes the command. Port of permissions/shell.py.
 import * as fs from "node:fs";
 import { dirname, expanduser, isabs, join } from "../py-path.ts";
-import { ShlexError, shlexSplit } from "../shlex.ts";
+import { QUOTED_PUNCT, ShlexError, shlexSplit } from "../shlex.ts";
 import { globPaths } from "./glob.ts";
 import { isCritical, noProtectedBelow, resolve, scopedTarget } from "./paths.ts";
 
@@ -117,6 +117,9 @@ export function tokens(cmd: unknown): string[] | undefined {
 	if (typeof cmd !== "string" || [...cmd].some((c) => FORBIDDEN_CHARS.has(c))) return undefined;
 	try {
 		const out = shlexSplit(cmd, true);
+		// A quoted operator (`';'`, `'|'`) fails closed. Read as a separator it let `find . ';' ls -delete` pass as
+		// `find .` and `ls -delete`; read as a plain argument it would turn asks like `grep ';' f` into allows (needs eval).
+		if (out.some((t) => t.startsWith(QUOTED_PUNCT))) return undefined;
 		return out.length > 0 ? out : undefined;
 	} catch (error) {
 		if (error instanceof ShlexError) return undefined;

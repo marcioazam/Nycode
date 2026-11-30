@@ -483,7 +483,7 @@ export const inputMethods = {
 	},
 
 	setupEditorSubmitHandler(this: InteractiveMode): void {
-		this.defaultEditor.onSubmit = async (text: string) => {
+		this.defaultEditor.onSubmit = async (text: string, raw?: string) => {
 			text = text.trim();
 			if (!text) return;
 
@@ -629,8 +629,9 @@ export const inputMethods = {
 				return;
 			}
 
-			// Handle bash command (! for normal, !! for excluded from context)
-			if (text.startsWith("!")) {
+			// Handle bash command (! for normal, !! for excluded from context). Only a typed `!` runs the shell: pasted
+			// text that starts with `!` (collapsed into a [paste #N] marker) is a message, never a local command.
+			if (text.startsWith("!") && (raw ?? text).trimStart().startsWith("!")) {
 				const isExcluded = text.startsWith("!!");
 				const command = isExcluded ? text.slice(2).trim() : text.slice(1).trim();
 				if (command) {

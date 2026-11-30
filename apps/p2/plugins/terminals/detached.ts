@@ -1,7 +1,7 @@
 // Attachments to the detached terminal host: their lifetime is a socket, not ownership of the host process.
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
-import { mkdir, readFile, realpath } from "node:fs/promises";
+import { createHash, randomBytes } from "node:crypto";
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +17,51 @@ export async function terminalHostAddress(directory: string): Promise<string> {
 	if (process.platform === "win32") return `\\\\.\\pipe\\p2-terminals-${key}`;
 	if (process.platform === "linux" || process.platform === "android") return `\0p2-terminals-${key}`;
 	return join(tmpdir(), `p2-${key}-t.sock`);
+}
+
+/**
+ * The shared secret the data directory's terminal host authenticates its clients with, read or created atomically.
+ * Linux abstract sockets and Windows pipes have no filesystem permissions, so the address alone does not protect the
+ * host: the token lives in the private data directory (0600), which only the owner reads. Only the host creates it —
+ * a client never does, or a deleted file would make it authenticate with a secret the running host does not know.
+ */
+export async function terminalHostToken(directory: string): Promise<string> {
+	await mkdir(directory, { recursive: true, mode: 0o700 });
+	const path = join(directory, "terminals-host.token");
+	try {
+		const existing = (await readFile(path, "utf8")).trim();
+		if (/^[0-9a-f]{64}$/.test(existing)) return existing;
+	} catch {
+		// Missing or unreadable: created below.
+	}
+	const token = randomBytes(32).toString("hex");
+	try {
+		await writeFile(path, token, { mode: 0o600, flag: "wx" });
+		return token;
+	} catch {
+		// Another host incarnation won the creation: fall through to reading what it wrote.
+	}
+	const winner = (await readFile(path, "utf8")).trim();
+	if (!/^[0-9a-f]{64}$/.test(winner)) throw new Error("Corrupt terminal host token");
+	return winner;
+}
+
+/** The token as a client reads it: it only ever exists once a host can be connected to (created before it listens). */
+async function readTerminalHostToken(directory: string): Promise<string> {
+	const token = (await readFile(join(directory, "terminals-host.token"), "utf8")).trim();
+	if (!/^[0-9a-f]{64}$/.test(token)) throw new Error("Missing terminal host token");
+	return token;
+}
+
+/** Writes the authentication frame first: every frame the host accepts follows it. */
+async function authenticated(socket: Socket, directory: string): Promise<Socket> {
+	try {
+		socket.write(encodeFrame({ type: "auth", token: await readTerminalHostToken(directory) }));
+		return socket;
+	} catch (error) {
+		socket.destroy();
+		throw error;
+	}
 }
 
 /** The terminal host's code version: a hash of the files it runs, under the p2 app directory `app`. */
@@ -55,7 +100,7 @@ function connectOnce(address: string): Promise<Socket> {
 /** Connects to the data directory's terminal host when one runs; undefined when none does (none is started). */
 export async function connectRunningTerminalHost(directory: string): Promise<Socket | undefined> {
 	try {
-		return await connectOnce(await terminalHostAddress(directory));
+		return await authenticated(await connectOnce(await terminalHostAddress(directory)), directory);
 	} catch {
 		return undefined;
 	}
@@ -64,9 +109,13 @@ export async function connectRunningTerminalHost(directory: string): Promise<Soc
 /** Connects to the data directory's terminal host, starting it from the p2 app directory `app` when none runs. */
 export async function connectTerminalHost(directory: string, app: string): Promise<Socket> {
 	const address = await terminalHostAddress(directory);
+	let existing: Socket | undefined;
 	try {
-		return await connectOnce(address);
-	} catch {}
+		existing = await connectOnce(address);
+	} catch {
+		// No host listening: started below.
+	}
+	if (existing) return authenticated(existing, directory);
 	{
 		const child = spawn(
 			process.execPath,
@@ -88,14 +137,25 @@ export async function connectTerminalHost(directory: string, app: string): Promi
 		child.unref();
 	}
 	const deadline = Date.now() + 10_000;
+	let failure: unknown;
 	for (;;) {
+		let socket: Socket | undefined;
 		try {
-			return await connectOnce(address);
+			socket = await connectOnce(address);
 		} catch (error) {
-			if (Date.now() > deadline)
-				throw new Error("Terminal host did not start (see Terminal host in Logs)", { cause: error });
-			await new Promise((resolve) => setTimeout(resolve, 100));
+			failure = error;
 		}
+		if (socket) {
+			try {
+				return await authenticated(socket, directory);
+			} catch (error) {
+				socket.destroy();
+				throw error;
+			}
+		}
+		if (Date.now() > deadline)
+			throw new Error("Terminal host did not start (see Terminal host in Logs)", { cause: failure });
+		await new Promise((resolve) => setTimeout(resolve, 100));
 	}
 }
 

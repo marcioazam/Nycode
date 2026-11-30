@@ -1,6 +1,6 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
-import { visibleWidth } from "../src/utils.ts";
+import { stripTerminalSequences, visibleWidth } from "../src/utils.ts";
 
 describe("visibleWidth", () => {
 	it("measures styled ASCII without counting escape sequences", () => {
@@ -22,5 +22,12 @@ describe("visibleWidth", () => {
 	it("treats unterminated escape sequences as zero-width control characters", () => {
 		assert.strictEqual(visibleWidth("\x1b[31"), 3);
 		assert.strictEqual(visibleWidth("a\x1b"), 1);
+	});
+
+	it("treats CSI sequences across the full ECMA-48 final-byte range as zero-width", () => {
+		assert.strictEqual(visibleWidth("\x1b[1Ahello\x1b[s"), 5);
+		assert.strictEqual(visibleWidth("\x1b[?25l\x1b[2 qhi\x1b[?25h"), 2);
+		assert.strictEqual(visibleWidth("\x1b[1A日本\x1b[s"), 4);
+		assert.strictEqual(stripTerminalSequences("\x1b[1Ahello\x1b[s"), "hello");
 	});
 });

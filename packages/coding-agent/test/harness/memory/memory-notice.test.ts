@@ -1,9 +1,12 @@
 // Port of patches/nycode/zzzzzzzzzzzzzzzzzz-memory-notice (node:test).
 // "Memory: 11 memories loaded" becomes `◆ memória  11 notas · 7 projeto · … · /memory`.
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
+import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
+import memoryExtension, { memoryDir } from "../../../src/extensions/memory/index.ts";
 import { memoryNotice } from "../../../src/extensions/memory/notice.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "memory-notice-test-"));
@@ -69,9 +72,51 @@ describe("memoryNotice", () => {
 	// The memory notice in a neutral-background box. The notify goes out marked with U+2063 (invisible)
 	// and the core draws the box; without the mark the box is not drawn.
 	it("the start notice goes out marked for the neutral box", () => {
-		const src = readFileSync(join(import.meta.dirname, "../../../src/extensions/memory/index.ts"), "utf8");
-		// Split so the needle is not a template-looking string literal (biome noTemplateCurlyInString).
-		const needle = ["ctx.ui.notify(`\\u2063$", '{notice}`, "info")'].join("");
-		expect(src.includes(needle)).toBe(true);
+		const sessionTmp = mkdtempSync(join(tmpdir(), "memory-notice-session-"));
+		const projectDir = join(sessionTmp, "project");
+		const agentDir = join(sessionTmp, "agent");
+		mkdirSync(projectDir, { recursive: true });
+		mkdirSync(agentDir, { recursive: true });
+		vi.stubEnv("NYCODE_CODING_AGENT_DIR", agentDir);
+		vi.stubEnv("NYCODE_SUBAGENT", "");
+		vi.stubEnv("CLAUDE_CODE_DISABLE_AUTO_MEMORY", "");
+		setManagedSettingsPath(join(sessionTmp, "no-managed.json"));
+		try {
+			const storeDir = memoryDir(projectDir);
+			mkdirSync(storeDir, { recursive: true });
+			writeFileSync(join(storeDir, "a.md"), "---\ntype: project\n---\n# a\n");
+			const indexContent = "# Memory index\n- [a](a.md): resumo\n";
+			writeFileSync(join(storeDir, "MEMORY.md"), indexContent);
+
+			const handlers = new Map<string, (event: unknown, ctx: unknown) => void>();
+			const api = {
+				on: (name: string, fn: (event: unknown, ctx: unknown) => void) => handlers.set(name, fn),
+				registerTool() {},
+				registerCommand() {},
+			};
+			memoryExtension(api as unknown as ExtensionAPI);
+
+			const notifications: Array<{ text: string; level: string }> = [];
+			const ctx = {
+				cwd: projectDir,
+				isProjectTrusted: () => false,
+				ui: {
+					theme,
+					notify: (text: string, level: string) => notifications.push({ text, level }),
+				},
+			};
+			const onStart = handlers.get("session_start");
+			expect(onStart).toBeDefined();
+			onStart?.({}, ctx);
+
+			expect(notifications).toHaveLength(1);
+			expect(notifications[0].level).toBe("info");
+			expect(notifications[0].text.codePointAt(0)).toBe(0x2063);
+			expect(notifications[0].text.slice(1)).toBe(memoryNotice(storeDir, indexContent, theme));
+		} finally {
+			setManagedSettingsPath(undefined);
+			vi.unstubAllEnvs();
+			rmSync(sessionTmp, { recursive: true, force: true });
+		}
 	});
 });

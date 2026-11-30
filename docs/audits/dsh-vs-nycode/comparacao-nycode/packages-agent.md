@@ -1,0 +1,25 @@
+# Comparação reversa `nycode` -> `dsh`: `packages-agent`
+
+- **Escopo no `nycode`**: `packages/agent/` — **17** arquivos (**7122** linhas) nesta página (de **17** arquivos / **7122** linhas no subsistema).
+- **Contraparte no `dsh`**: `packages/core/agent`, `packages/core/agent-loop`, `packages/core/tool-executor-native`.
+- **Síntese arquitetural**: `nycode` mantém núcleo `Agent`/`agentLoop` enxuto e tipado sem Cordis; `dsh` agrega pool limitado (`10`) + barreiras ([01](../achados/01-pool-concorrencia-barreiras-tools.md)) e retry `EMPTY_RESPONSE` ([11](../achados/11-guarda-repeticao-tool-e-retry-resposta-vazia.md)).
+
+| Arquivo `nycode` | LOC | Contraparte `dsh` | Papel verificado (símbolos e linhas) |
+|---|---:|---|---|
+| `packages/agent/examples/mcp-codemode/main.ts` | 50 | `packages/core/agent` | CLI example connecting `McpClient`/`StdioTransport`to an`Agent`with`createMcpTools`and`createCodemodeTool` (L22-L50). |
+| `packages/agent/examples/mcp-codemode/tools.ts` | 168 | `packages/core/agent` | Adapts MCP tools (`createMcpTools`L35-L71), nested agent hook execution (`createNestedToolRunner`L78-L98), and`CodemodeSandbox`tool (`createCodemodeTool` L113-L168). |
+| `packages/agent/src/agent-loop.ts` | 952 | `apps/cli`, `packages/client/ui-settings-agent-loop` (+10) | Core agent loop (`agentLoop`L48-L71,`agentLoopContinue`L81-L110,`runLoop`L173-L331) with dynamic tool deltas (`declareToolChanges`L343-L373), streaming (`streamAssistantResponse`L391-L480), seq/parallel tool dispatch (`executeToolCalls`L519-L534,`prepareToolCall`L709-L779,`runToolCall` L814-L822), and truncation guards (L489-L514). |
+| `packages/agent/src/agent.ts` | 623 | `packages/core/agent`, `packages/core/agent-loop` (+1) | Stateful `Agent`class (L195-L623) managing`AgentState`(`createMutableAgentState`L84-L113),`PendingMessageQueue`steering/follow-ups (L150-L181), lifecycle/abort (`prompt`L383-L391,`continue`L394-L421,`runWithLifecycle`L518-L541), and listener dispatch (`processEvents` L576-L623). |
+| `packages/agent/src/index.ts` | 5 | `packages/core/agent` | Barrel re-exporting agent, loop, proxy, stream-fn, types (L1-L5). |
+| `packages/agent/src/proxy.ts` | 397 | `packages/llm/llm` | Client proxy `streamProxy`(L109-L256) posting to`/api/stream`and reconstructing partial`AssistantMessage`SSE deltas (`ProxyAssistantMessageEvent`L23-L46,`processProxyEvent` L261-L397). |
+| `packages/agent/src/stream-fn.ts` | 20 | `packages/core/agent` | Module-level default `StreamFn`registry (`setDefaultStreamFn`L11-L13,`getDefaultStreamFn` L15-L20). |
+| `packages/agent/src/types.ts` | 551 | `packages/core/agent`, `packages/core/agent-loop` (+3) | Agent contracts: `StreamFn`(L34-L38), hook types (`BeforeToolCallResult`/`AfterToolCallResult`/`FinishTurn`/`PrepareRequest`L67-L190),`AgentLoopConfig`(L194-L343),`AgentState`(L383-L422),`AgentTool`(L479-L512), and`AgentEvent` union (L529-L551). |
+| `packages/agent/test/agent-loop.test.ts` | 2357 | `packages/core/agent` | Vitest suite testing agentLoop, agentLoopContinue, and runToolCall across context transforms, tool execution ordering/aborts, lifecycle hooks (beforeToolCall, afterToolCall, finishTurn, prepareRequest, prepareNextTurn), and schema validation (L132-L2357). |
+| `packages/agent/test/agent-tool-typebox.test.ts` | 65 | `packages/core/agent` | Vitest type-level test verifying AgentTool infers execute and prepareArguments parameter types from TypeBox-shaped TObject/TString/TLiteral/TUnion/TOptional definitions (L7-L65). |
+| `packages/agent/test/agent.test.ts` | 1229 | `packages/core/agent` | Vitest suite covering Agent state mutators, system/tool loadout transcript diffs, async subscribers, abort propagation, late tool update suppression, concurrency guards, steering/follow-up queues, sessionId, and default NYCODE\_ATTRIBUTION identity merging (L92-L1229). |
+| `packages/agent/test/e2e.test.ts` | 416 | `packages/core/agent` | Faux-provider integration tests exercising Agent and Agent.continue() across basic prompts, calculateTool execution and pendingToolCalls tracking, streaming aborts, lifecycle events, multi-turn context, and thinking blocks (L39-L416). |
+| `packages/agent/test/proxy.test.ts` | 171 | `packages/core/agent` | Vitest unit suite for streamProxy with stubbed fetch testing toolcall\_end metadata preservation, unterminated SSE done events, premature close errors, and linear-time partial tool JSON streaming (L32-L171). |
+| `packages/agent/test/utils/calculate.ts` | 42 | `packages/core/agent` | Test utility exporting CalculateResult (L5-L8), calculate (L10-L17), calculateTool (L27-L35), and createCalculateToolWithUsage (L37-L42). |
+| `packages/agent/test/utils/get-current-time.ts` | 46 | `packages/core/agent` | Test utility exporting GetCurrentTimeResult (L4), getCurrentTime (L6-L28), and getCurrentTimeTool (L38-L46). |
+| `packages/agent/test/utils/wait-for-tick.ts` | 3 | `packages/core/agent` | Test helper exporting waitForTick (L1-L3). |
+| `packages/agent/vitest.config.ts` | 27 | `packages/core/agent` | Vitest node config aliasing workspace source packages (L1-L27). |

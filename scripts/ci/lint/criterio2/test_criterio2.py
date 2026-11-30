@@ -125,6 +125,26 @@ def test_search_falls_back_to_git_grep(
     ]
 
 
+@pytest.mark.parametrize("use_rg", [True, False])
+def test_search_handles_colon_in_filename(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, use_rg: bool
+) -> None:
+    if use_rg and not HAS_RG:
+        pytest.skip("rg missing")
+    if not use_rg and not HAS_GIT:
+        pytest.skip("git missing")
+    put(tmp_path, "evil:foo.ts", "x:2:~/.pi/agent\n")
+    if not use_rg:
+        real = shutil.which
+        monkeypatch.setattr(
+            shutil, "which", lambda name: None if name == "rg" else real(name)
+        )
+    hits, _ = criterio2.search(tmp_path)
+    assert [(h.path, h.line, h.text) for h in hits] == [
+        ("evil:foo.ts", 1, "x:2:~/.pi/agent")
+    ]
+
+
 def test_search_without_any_tool_is_an_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

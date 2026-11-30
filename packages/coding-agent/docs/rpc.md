@@ -140,8 +140,8 @@ For maintained TypeScript clients, use the checked [RPC client example](../examp
 - [RPC Extension UI](rpc-extension-ui.md): dialogs, notifications, responses, and limitations
 - [Message Types](message-types.md): messages and content blocks used by responses and events
 - [Session File Format](session-format.md): entries returned by session commands
-- [`rpc-types.ts`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/modes/rpc/rpc-types.ts): exported TypeScript protocol definitions
-- [`RpcClient`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/modes/rpc/rpc-client.ts): subprocess client implementation
+- [`rpc-types.ts`](../src/modes/rpc/rpc-types.ts): exported TypeScript protocol definitions
+- [`RpcClient`](../src/modes/rpc/rpc-client.ts): subprocess client implementation
 
 ## Moved reference anchors
 
@@ -162,6 +162,7 @@ The detailed references formerly on this page now have dedicated pages. These an
 <a id="cycle_thinking_level"></a>
 <a id="get_available_thinking_levels"></a>
 <a id="set_steering_mode"></a>
+<a id="set_frame_limit"></a>
 <a id="set_follow_up_mode"></a>
 <a id="compact"></a>
 <a id="set_auto_compaction"></a>

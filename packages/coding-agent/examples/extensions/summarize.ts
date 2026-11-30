@@ -188,10 +188,36 @@ export default function (nycode: ExtensionAPI) {
 				},
 			);
 
+			if (response.stopReason === "error") {
+				if (ctx.hasUI) {
+					ctx.ui.notify(`Summary failed: ${response.errorMessage || "Unknown error"}`, "error");
+				}
+				return;
+			}
+			if (response.stopReason === "aborted") {
+				if (ctx.hasUI) {
+					ctx.ui.notify("Summary aborted", "warning");
+				}
+				return;
+			}
+			if (response.stopReason === "length") {
+				if (ctx.hasUI) {
+					ctx.ui.notify("Summary was truncated due to output length limit", "error");
+				}
+				return;
+			}
+
 			const summary = response.content
 				.filter((c): c is { type: "text"; text: string } => c.type === "text")
 				.map((c) => c.text)
 				.join("\n");
+
+			if (!summary.trim()) {
+				if (ctx.hasUI) {
+					ctx.ui.notify("Summary response was empty", "warning");
+				}
+				return;
+			}
 
 			await showSummaryUi(summary, ctx);
 		},

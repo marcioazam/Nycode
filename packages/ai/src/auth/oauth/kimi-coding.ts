@@ -10,6 +10,7 @@ import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import { sleep } from "../../utils/sleep.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
 import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
+import { redactOAuthText, stringifyRedactedOAuthPayload, validateOAuthTokenResponse } from "./token-validation.ts";
 import { trustedHttpUrl } from "./trusted-url.ts";
 
 const CLIENT_ID = "17e5f671-d194-4dfb-9706-5516cb48c098";
@@ -68,7 +69,7 @@ async function startDeviceAuthorization(oauthHost: string, signal: AbortSignal):
 	});
 
 	if (!response.ok) {
-		const text = await response.text().catch(() => "");
+		const text = redactOAuthText(await response.text().catch(() => ""));
 		throw new Error(`Kimi Code device authorization failed with status ${response.status}${text ? `: ${text}` : ""}`);
 	}
 
@@ -78,7 +79,7 @@ async function startDeviceAuthorization(oauthHost: string, signal: AbortSignal):
 	const verificationUri = trustedHttpUrl(json?.verification_uri);
 	const verificationUriComplete = trustedHttpUrl(json?.verification_uri_complete);
 	if (typeof deviceCode !== "string" || typeof userCode !== "string" || !verificationUri || !verificationUriComplete) {
-		throw new Error(`Invalid Kimi Code device authorization response: ${JSON.stringify(json)}`);
+		throw new Error(`Invalid Kimi Code device authorization response: ${stringifyRedactedOAuthPayload(json)}`);
 	}
 
 	const interval = json?.interval;
@@ -99,25 +100,20 @@ async function startDeviceAuthorization(oauthHost: string, signal: AbortSignal):
 	};
 }
 
-function parseTokenResponse(json: Record<string, unknown> | null, operation: string): TokenResponse {
-	const accessToken = json?.access_token;
-	const refreshToken = json?.refresh_token;
-	const expiresIn = json?.expires_in;
-	if (
-		typeof accessToken !== "string" ||
-		!accessToken ||
-		typeof refreshToken !== "string" ||
-		!refreshToken ||
-		typeof expiresIn !== "number" ||
-		!Number.isFinite(expiresIn) ||
-		expiresIn <= 0
-	) {
-		throw new Error(`Kimi Code token ${operation} response missing fields: ${JSON.stringify(json)}`);
-	}
+function parseTokenResponse(
+	json: Record<string, unknown> | null,
+	operation: string,
+	previousRefreshToken?: string,
+): TokenResponse {
+	const validated = validateOAuthTokenResponse(json, {
+		provider: "Kimi Code",
+		operation,
+		previousRefreshToken,
+	});
 	return {
-		access: accessToken,
-		refresh: refreshToken,
-		expires: Date.now() + expiresIn * 1000,
+		access: validated.accessToken,
+		refresh: validated.refreshToken,
+		expires: Date.now() + validated.expiresInSeconds * 1000,
 	};
 }
 
@@ -147,7 +143,7 @@ async function pollForToken(
 			});
 
 			if (response.status >= 500) {
-				const text = await response.text().catch(() => "");
+				const text = redactOAuthText(await response.text().catch(() => ""));
 				return {
 					status: "failed",
 					message: `Kimi Code device token request failed with status ${response.status}${text ? `: ${text}` : ""}`,
@@ -225,12 +221,13 @@ async function refreshToken(oauthHost: string, refreshTokenValue: string, signal
 
 		const json = await readJson(response);
 		if (response.ok) {
-			return parseTokenResponse(json, "refresh");
+			return parseTokenResponse(json, "refresh", refreshTokenValue);
 		}
 
 		// Unauthorized: the stored credential is dead; Models clears it and prompts re-login.
 		if (response.status === 401 || response.status === 403 || json?.error === "invalid_grant") {
-			const description = typeof json?.error_description === "string" ? `: ${json.error_description}` : "";
+			const description =
+				typeof json?.error_description === "string" ? `: ${redactOAuthText(json.error_description)}` : "";
 			throw new Error(`Kimi Code token refresh unauthorized (status ${response.status})${description}`);
 		}
 
@@ -239,7 +236,7 @@ async function refreshToken(oauthHost: string, refreshTokenValue: string, signal
 			continue;
 		}
 
-		const text = JSON.stringify(json);
+		const text = stringifyRedactedOAuthPayload(json);
 		throw new Error(`Kimi Code token refresh failed with status ${response.status}${text ? `: ${text}` : ""}`);
 	}
 

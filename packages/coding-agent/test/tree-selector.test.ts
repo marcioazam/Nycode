@@ -803,4 +803,26 @@ describe("TreeSelectorComponent", () => {
 			expect(list.getSelectedNode()?.entry.id).toBe("asst-3a");
 		});
 	});
+
+	describe("search backspace", () => {
+		test("deletes full surrogate-pair characters and grapheme clusters without leaving lone surrogates", () => {
+			const entries = [userMessage("u1", null, "hello \u{1F525} world")];
+			const selector = new TreeSelectorComponent(
+				buildTree(entries),
+				"u1",
+				24,
+				() => {},
+				() => {},
+			);
+
+			selector.handleInput("a");
+			selector.handleInput("\u{1F525}");
+			expect(selector.getTreeList().getSearchQuery()).toBe("a\u{1F525}");
+
+			selector.handleInput("\x7f");
+			const afterBackspace = selector.getTreeList().getSearchQuery();
+			expect(afterBackspace).toBe("a");
+			expect(afterBackspace.isWellFormed()).toBe(true);
+		});
+	});
 });

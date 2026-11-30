@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { chmod, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { join } from "node:path";
 import type { OAuthCredential } from "@nycode/ai";
@@ -241,6 +241,100 @@ type Control =
 	| { version: 2; type: "ping" }
 	| { version: 2; type: "pong" };
 
+type ParsedControl = { kind: "control"; message: Control } | { kind: "reject_channel"; connectionId: string };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parsePrincipal(value: unknown): Principal | undefined {
+	if (!isRecord(value)) return undefined;
+	if (typeof value.kind !== "string" || typeof value.id !== "string" || typeof value.organization_id !== "string")
+		return undefined;
+	if (value.email !== undefined && typeof value.email !== "string") return undefined;
+	return {
+		kind: value.kind,
+		id: value.id,
+		organization_id: value.organization_id,
+		...(value.email === undefined ? {} : { email: value.email }),
+	};
+}
+
+function parseRequestHead(value: unknown): RequestHead | undefined {
+	if (!isRecord(value)) return undefined;
+	if (typeof value.method !== "string" || typeof value.path !== "string" || !Array.isArray(value.headers))
+		return undefined;
+	const headers: [string, string][] = [];
+	for (const entry of value.headers) {
+		if (!Array.isArray(entry) || entry.length !== 2 || typeof entry[0] !== "string" || typeof entry[1] !== "string")
+			return undefined;
+		headers.push([entry[0], entry[1]]);
+	}
+	return { method: value.method, path: value.path, headers };
+}
+
+function parseControl(raw: unknown): ParsedControl {
+	if (!isRecord(raw) || raw.version !== PROTOCOL_VERSION || typeof raw.type !== "string")
+		throw new Error("Invalid Radius control message");
+	if (raw.type === "ping" || raw.type === "pong")
+		return { kind: "control", message: { version: PROTOCOL_VERSION, type: raw.type } };
+	if (typeof raw.connection_id !== "string" || raw.connection_id.length === 0)
+		throw new Error("Invalid Radius control message");
+	const connectionId = raw.connection_id;
+	if (raw.type === "connection_close") {
+		if (raw.code !== undefined && (typeof raw.code !== "number" || !Number.isFinite(raw.code)))
+			throw new Error("Invalid Radius control message");
+		return {
+			kind: "control",
+			message: {
+				version: PROTOCOL_VERSION,
+				type: "connection_close",
+				connection_id: connectionId,
+				...(raw.code === undefined ? {} : { code: raw.code }),
+			},
+		};
+	}
+	if (raw.type === "credit") {
+		if (typeof raw.bytes !== "number" || !Number.isFinite(raw.bytes) || raw.bytes < 0)
+			return { kind: "reject_channel", connectionId };
+		return {
+			kind: "control",
+			message: { version: PROTOCOL_VERSION, type: "credit", connection_id: connectionId, bytes: raw.bytes },
+		};
+	}
+	if (raw.type === "connection_open") {
+		if (raw.kind !== "ws" && raw.kind !== "http" && raw.kind !== "stream")
+			return { kind: "reject_channel", connectionId };
+		if (
+			raw.window !== undefined &&
+			(typeof raw.window !== "number" || !Number.isFinite(raw.window) || raw.window < 0)
+		)
+			return { kind: "reject_channel", connectionId };
+		if (raw.public_origin !== undefined && typeof raw.public_origin !== "string")
+			return { kind: "reject_channel", connectionId };
+		if (raw.forward !== undefined && typeof raw.forward !== "string") return { kind: "reject_channel", connectionId };
+		const principal = raw.principal === undefined ? undefined : parsePrincipal(raw.principal);
+		if (raw.principal !== undefined && !principal) return { kind: "reject_channel", connectionId };
+		const request = raw.request === undefined ? undefined : parseRequestHead(raw.request);
+		if (raw.request !== undefined && !request) return { kind: "reject_channel", connectionId };
+		return {
+			kind: "control",
+			message: {
+				version: PROTOCOL_VERSION,
+				type: "connection_open",
+				connection_id: connectionId,
+				kind: raw.kind,
+				...(principal === undefined ? {} : { principal }),
+				...(raw.public_origin === undefined ? {} : { public_origin: raw.public_origin }),
+				...(request === undefined ? {} : { request }),
+				...(raw.window === undefined ? {} : { window: raw.window }),
+				...(raw.forward === undefined ? {} : { forward: raw.forward }),
+			},
+		};
+	}
+	throw new Error("Invalid Radius control message");
+}
+
 /** Where a channel's loopback connection goes. */
 type Target = {
 	host: string;
@@ -280,8 +374,15 @@ export async function readRadiusConfig(directory: string): Promise<RadiusBrainCo
 
 export async function writeRadiusConfig(directory: string, config: RadiusBrainConfig): Promise<void> {
 	const path = radiusConfigPath(directory);
-	await writeFile(`${path}.tmp`, `${JSON.stringify(config, null, "\t")}\n`, { mode: 0o600 });
-	await rename(`${path}.tmp`, path);
+	const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
+	try {
+		await writeFile(temporary, `${JSON.stringify(config, null, "\t")}\n`, { mode: 0o600 });
+		await chmod(temporary, 0o600);
+		await rename(temporary, path);
+	} catch (error) {
+		await unlink(temporary).catch(() => {});
+		throw error;
+	}
 }
 
 /**
@@ -507,7 +608,7 @@ export class RadiusBrain {
 			lastReceived = Date.now();
 			try {
 				if (isBinary) this.#onData(data);
-				else this.#onControl(socket, owner, JSON.parse(data.toString("utf8")) as Control);
+				else this.#onControl(socket, owner, parseControl(JSON.parse(data.toString("utf8")) as unknown));
 			} catch {
 				failure = new Error("Invalid Radius relay message");
 				socket.terminate();
@@ -629,7 +730,19 @@ export class RadiusBrain {
 		};
 	}
 
-	#onControl(socket: WebSocket, owner: Principal, message: Control): void {
+	#onControl(socket: WebSocket, owner: Principal, parsed: ParsedControl): void {
+		if (parsed.kind === "reject_channel") {
+			this.#channels.get(parsed.connectionId)?.close();
+			this.#channels.delete(parsed.connectionId);
+			this.#sendControl({
+				version: PROTOCOL_VERSION,
+				type: "connection_close",
+				connection_id: parsed.connectionId,
+				code: 1008,
+			});
+			return;
+		}
+		const message = parsed.message;
 		if (message.type === "ping") {
 			socket.send(JSON.stringify({ version: PROTOCOL_VERSION, type: "pong" }));
 			return;

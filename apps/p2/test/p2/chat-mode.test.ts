@@ -1,5 +1,5 @@
 // Chat mode on a bare session host (real Durable, fake provider): chat entries, mentions, the switch's persistence,
-// and each principal's variant over memory links. Also checks the tutorial's code blocks against the code.
+// and each principal's variant over memory links.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -367,5 +367,3 @@ describe("chat-mode on a bare session host", () => {
 		);
 	});
 });
-
-describe("chat-mode tutorial", () => {});

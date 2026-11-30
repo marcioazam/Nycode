@@ -6,8 +6,11 @@
 import { execSync, spawnSync } from "child_process";
 import { getShellConfig } from "../utils/shell.ts";
 
-// Cache for shell command results (persists for process lifetime)
-const commandResultCache = new Map<string, string | undefined>();
+/** How long a `!cmd` result is reused before the command runs again (picks up rotated tokens). */
+export const CONFIG_COMMAND_CACHE_TTL_MS = 300_000;
+// A credential helper printing more than this is broken or hostile; its output is refused.
+const MAX_COMMAND_OUTPUT_BYTES = 64 * 1024;
+const commandResultCache = new Map<string, { value: string | undefined; expiresAt: number }>();
 const ENV_VAR_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const ENV_VAR_NAME_PREFIX_RE = /^[A-Za-z_][A-Za-z0-9_]*/;
 
@@ -158,6 +161,7 @@ function executeWithConfiguredShell(command: string): { executed: boolean; value
 			encoding: "utf-8",
 			input: commandFromStdin ? command : undefined,
 			timeout: 10000,
+			maxBuffer: MAX_COMMAND_OUTPUT_BYTES,
 			stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "ignore"],
 			shell: false,
 			windowsHide: true,
@@ -187,6 +191,7 @@ function executeWithDefaultShell(command: string): string | undefined {
 		const output = execSync(command, {
 			encoding: "utf-8",
 			timeout: 10000,
+			maxBuffer: MAX_COMMAND_OUTPUT_BYTES,
 			stdio: ["ignore", "pipe", "ignore"],
 		});
 		return output.trim() || undefined;
@@ -206,13 +211,14 @@ function executeCommandUncached(commandConfig: string): string | undefined {
 }
 
 function executeCommand(commandConfig: string): string | undefined {
-	if (commandResultCache.has(commandConfig)) {
-		return commandResultCache.get(commandConfig);
+	const cached = commandResultCache.get(commandConfig);
+	if (cached && Date.now() < cached.expiresAt) {
+		return cached.value;
 	}
 
-	const result = executeCommandUncached(commandConfig);
-	commandResultCache.set(commandConfig, result);
-	return result;
+	const value = executeCommandUncached(commandConfig);
+	commandResultCache.set(commandConfig, { value, expiresAt: Date.now() + CONFIG_COMMAND_CACHE_TTL_MS });
+	return value;
 }
 
 /**

@@ -5,6 +5,7 @@
  * Kitty (C=1, o cursor não anda): recuo, sequência e então espaços até a largura; a imagem (z=0) fica sobre o texto.
  * iTerm2 move o cursor: essa linha fica intacta.
  */
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { NASCE_MS, nasce } from "../ui-visual/moldura/nasce.ts";
 import { anima } from "../ui-visual/motion/motion.ts";
 
@@ -87,7 +88,10 @@ export function pintarImagem(
 				const bar = "─".repeat(cols);
 				// Ficha ao lado: 3 colunas depois da moldura.
 				const livre = width - used - 3;
-				const fl = ficha && livre >= 6 ? [...(ficha.linhas[nImg] ?? [])] : [];
+				const fl =
+					ficha && livre >= 6
+						? (ficha.linhas[nImg] ?? []).map((s) => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " "))
+						: [];
 				// Alinhada à moldura: a moldura tem F = rows+2 linhas; a ficha ocupa 3 linhas se F é
 				// ímpar e 2 se é par (as últimas se juntam com ` · `), começando em floor((F-n)/2): o centro do texto é o da moldura. Granularidade
 				// de célula: com F ímpar o centro é uma linha; com F par, entre duas.
@@ -192,15 +196,19 @@ const tamanho = (b64: string) => {
 };
 export function fichaDe(tool: Tool, img: Img): string[] {
 	const p = String(tool.args?.path ?? tool.args?.file_path ?? "");
+	const nome =
+		sanitizarTextoPlano(p.split("/").pop() ?? "")
+			.replace(/[\t\n]+/g, " ")
+			.trim() || "imagem";
 	const d = img.dimensions;
-	const meta = [
-		EXT[img.mimeType ?? ""] ?? img.mimeType ?? "imagem",
-		d ? `${d.widthPx}×${d.heightPx}` : "",
-		img.base64Data ? tamanho(img.base64Data) : "",
-	]
+	const tipo =
+		sanitizarTextoPlano(EXT[img.mimeType ?? ""] ?? img.mimeType ?? "imagem")
+			.replace(/[\t\n]+/g, " ")
+			.trim() || "imagem";
+	const meta = [tipo, d ? `${d.widthPx}×${d.heightPx}` : "", img.base64Data ? tamanho(img.base64Data) : ""]
 		.filter(Boolean)
 		.join(" · ");
-	return [p.split("/").pop() || "imagem", meta, "clique abre"];
+	return [nome, meta, "clique abre"];
 }
 
 /** Envolve ToolExecutionComponent.prototype.render; sem tema ou com erro, devolve o render nativo.

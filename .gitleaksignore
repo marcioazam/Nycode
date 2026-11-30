@@ -25,3 +25,7 @@ f9d688d57766f3c4d72b592cc25ea3881bebf46d:packages/ai/scripts/generate-models.ts:
 6f4a7050374c77f760d3c0b5dfe7c2642dfc205f:import/ny-pi/claude-home/skills/atualizador/scripts/tests/test_core.py:aws-access-token:652
 6f4a7050374c77f760d3c0b5dfe7c2642dfc205f:import/ny-pi/claude-home/skills/atualizador/scripts/tests/test_core.py:aws-access-token:686
 f0fc14ef071fd1755d5e15a8c36fb4ba0964d558:packages/coding-agent/test/harness/migrations/from-pi-fixture.ts:generic-api-key:12
+# Squash commit of the oh-my-pi audit (PR #471): fake keys of the secrets-obfuscator test, now assembled at run time
+67d0ca63c1db28d0a4cd2f47d4ce24c46114d707:packages/coding-agent/test/suite/secrets-obfuscator.test.ts:aws-access-token:22
+67d0ca63c1db28d0a4cd2f47d4ce24c46114d707:packages/coding-agent/test/suite/secrets-obfuscator.test.ts:aws-access-token:28
+67d0ca63c1db28d0a4cd2f47d4ce24c46114d707:packages/coding-agent/test/suite/secrets-obfuscator.test.ts:generic-api-key:13

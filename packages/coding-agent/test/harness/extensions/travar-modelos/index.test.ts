@@ -243,6 +243,36 @@ test("tool_call: bash com NYCODE_MODEL_LOCK só é bloqueado com a trava", async
 	assert.equal(t.h("tool_call", { toolName: "read", input: { path: "NYCODE_MODEL_LOCK" } }, t.ctx), undefined);
 });
 
+// Regression (S02R1-13): shell filter must also block environment clearing (`env -i`,
+// `env --ignore-environment`, `env -`) and variable-name construction via escaping/quoting/concatenation.
+test("S02R1-13: tool_call bloqueia evasão por limpeza de ambiente ou montagem do nome da variável", async () => {
+	const t = cria();
+	await t.cmd("p/a:low");
+	const blocked = [
+		'env -i PATH="$PATH" HOME="$HOME" nycode -p hi',
+		"env --ignore-environment nycode -p hi",
+		"/usr/bin/env - nycode -p hi",
+		'V=NYCODE_MODEL_L\\OCK; env -u "$V" nycode -p hi',
+		`V=NYCODE_MODEL_; env -u "\${V}LOCK" nycode -p hi`,
+		`A=NYCODE; B=MODEL_LOCK; unset "\${A}_\${B}"; nycode`,
+		"env -u NYCODE_MODEL_'LOCK' nycode",
+		"bash -c 'env -i nycode -p hi'",
+		"unset NYCODE_MODEL_LOCK; nycode",
+	];
+	for (const command of blocked) {
+		assert.equal(t.h("tool_call", { toolName: "bash", input: { command } }, t.ctx)?.block, true, command);
+	}
+	assert.equal(
+		t.h("tool_call", { toolName: "run", input: { action: "start", command: "env -i nycode" } }, t.ctx)?.block,
+		true,
+	);
+	// Benign commands that use env/unset safely must remain allowed.
+	const allowed = ["env FOO=1 grep -i pattern file.txt", "env -u NO_COLOR npm test", "unset FOO_BAR", "env"];
+	for (const command of allowed) {
+		assert.equal(t.h("tool_call", { toolName: "bash", input: { command } }, t.ctx), undefined, command);
+	}
+});
+
 test("trava do ambiente no session_start ajusta o próprio modelo", async () => {
 	const t = cria({ NYCODE_MODEL_LOCK: LOCK({ "q/c": ["medium"] }) }, A, "high");
 	await t.start();

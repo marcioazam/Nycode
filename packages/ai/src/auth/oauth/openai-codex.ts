@@ -13,11 +13,13 @@ if (typeof process !== "undefined" && (process.versions?.node || process.version
 	});
 }
 
+import { extractOpenAICodexAccountId } from "../../utils/jwt.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import type { LoginOptions, OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
 import { startOAuthCallbackServer, waitForCallbackOrManualInput } from "./callback-server.ts";
 import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
 import { generatePKCE } from "./pkce.ts";
+import { redactOAuthText, stringifyRedactedOAuthPayload, validateOAuthTokenResponse } from "./token-validation.ts";
 
 const CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";
 const AUTH_BASE_URL = "https://auth.openai.com";
@@ -32,7 +34,6 @@ const DEVICE_CODE_TIMEOUT_SECONDS = 15 * 60;
 const OPENAI_CODEX_BROWSER_LOGIN_METHOD = "browser";
 const OPENAI_CODEX_DEVICE_CODE_LOGIN_METHOD = "device_code";
 const SCOPE = "openid profile email offline_access";
-const JWT_CLAIM_PATH = "https://api.openai.com/auth";
 
 type OAuthToken = { access: string; refresh: string; expires: number };
 type TokenOperation = "exchange" | "refresh";
@@ -50,13 +51,6 @@ type DeviceAuthInfo = {
 type DeviceTokenSuccess = {
 	authorizationCode: string;
 	codeVerifier: string;
-};
-
-type JwtPayload = {
-	[JWT_CLAIM_PATH]?: {
-		chatgpt_account_id?: string;
-	};
-	[key: string]: unknown;
 };
 
 function createState(): string {
@@ -96,18 +90,6 @@ function parseAuthorizationInput(input: string): { code?: string; state?: string
 	return { code: value };
 }
 
-function decodeJwt(token: string): JwtPayload | null {
-	try {
-		const parts = token.split(".");
-		if (parts.length !== 3) return null;
-		const payload = parts[1] ?? "";
-		const decoded = atob(payload);
-		return JSON.parse(decoded) as JwtPayload;
-	} catch {
-		return null;
-	}
-}
-
 async function fetchWithLoginCancellation(input: string, init: RequestInit): Promise<Response> {
 	try {
 		return await fetch(input, init);
@@ -119,26 +101,27 @@ async function fetchWithLoginCancellation(input: string, init: RequestInit): Pro
 	}
 }
 
-async function readTokenResponse(response: Response, operation: TokenOperation): Promise<OAuthToken> {
+async function readTokenResponse(
+	response: Response,
+	operation: TokenOperation,
+	previousRefreshToken?: string,
+): Promise<OAuthToken> {
 	if (!response.ok) {
-		const text = await response.text().catch(() => "");
+		const text = redactOAuthText(await response.text().catch(() => ""));
 		throw new Error(`OpenAI Codex token ${operation} failed (${response.status}): ${text || response.statusText}`);
 	}
 
-	const rawJson = await response.json();
-	const json = rawJson as {
-		access_token?: string;
-		refresh_token?: string;
-		expires_in?: number;
-	} | null;
-	if (!json?.access_token || !json.refresh_token || typeof json.expires_in !== "number") {
-		throw new Error(`OpenAI Codex token ${operation} response missing fields: ${JSON.stringify(json)}`);
-	}
+	const rawJson: unknown = await response.json();
+	const validated = validateOAuthTokenResponse(rawJson, {
+		provider: "OpenAI Codex",
+		operation,
+		previousRefreshToken,
+	});
 
 	return {
-		access: json.access_token,
-		refresh: json.refresh_token,
-		expires: Date.now() + json.expires_in * 1000,
+		access: validated.accessToken,
+		refresh: validated.refreshToken,
+		expires: Date.now() + validated.expiresInSeconds * 1000,
 	};
 }
 
@@ -178,10 +161,12 @@ async function refreshAccessToken(refreshToken: string, signal: AbortSignal): Pr
 			signal,
 		});
 	} catch (error) {
-		throw new Error(`OpenAI Codex token refresh error: ${error instanceof Error ? error.message : String(error)}`);
+		throw new Error(
+			`OpenAI Codex token refresh error: ${redactOAuthText(error instanceof Error ? error.message : String(error))}`,
+		);
 	}
 
-	return readTokenResponse(response, "refresh");
+	return readTokenResponse(response, "refresh", refreshToken);
 }
 
 async function startOpenAICodexDeviceAuth(signal: AbortSignal): Promise<DeviceAuthInfo> {
@@ -198,7 +183,7 @@ async function startOpenAICodexDeviceAuth(signal: AbortSignal): Promise<DeviceAu
 				"OpenAI Codex device code login is not enabled for this server. Use browser login or verify the server URL.",
 			);
 		}
-		const responseBody = await response.text().catch(() => "");
+		const responseBody = redactOAuthText(await response.text().catch(() => ""));
 		throw new Error(
 			`OpenAI Codex device code request failed with status ${response.status}${responseBody ? `: ${responseBody}` : ""}`,
 		);
@@ -218,7 +203,7 @@ async function startOpenAICodexDeviceAuth(signal: AbortSignal): Promise<DeviceAu
 		!Number.isFinite(intervalSeconds) ||
 		intervalSeconds < 0
 	) {
-		throw new Error(`Invalid OpenAI Codex device code response: ${JSON.stringify(json)}`);
+		throw new Error(`Invalid OpenAI Codex device code response: ${stringifyRedactedOAuthPayload(json)}`);
 	}
 
 	return {
@@ -280,7 +265,7 @@ async function pollOpenAICodexDeviceAuth(device: DeviceAuthInfo, signal: AbortSi
 
 			return {
 				status: "failed",
-				message: `OpenAI Codex device auth failed with status ${response.status}${responseBody ? `: ${responseBody}` : ""}`,
+				message: `OpenAI Codex device auth failed with status ${response.status}${responseBody ? `: ${redactOAuthText(responseBody)}` : ""}`,
 			};
 		},
 	});
@@ -307,15 +292,8 @@ async function createAuthorizationFlow(
 	return { verifier, state, url: url.toString() };
 }
 
-function getAccountId(accessToken: string): string | null {
-	const payload = decodeJwt(accessToken);
-	const auth = payload?.[JWT_CLAIM_PATH];
-	const accountId = auth?.chatgpt_account_id;
-	return typeof accountId === "string" && accountId.length > 0 ? accountId : null;
-}
-
 function credentialsFromToken(token: OAuthToken): OAuthCredential {
-	const accountId = getAccountId(token.access);
+	const accountId = extractOpenAICodexAccountId(token.access);
 	if (!accountId) {
 		throw new Error("Failed to extract accountId from token");
 	}

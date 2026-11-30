@@ -235,27 +235,89 @@ async function workLocations(
 	return locations;
 }
 
+/** Chunk size for bounded project `mcp.json` reads. */
+const PROJECT_READ_CHUNK = 64 * 1024;
+
+/** Maximum UTF-8 byte length that can decode to at most `PROJECT_FILE_MAX_CHARS` UTF-16 code units (3 bytes/unit). */
+const PROJECT_FILE_MAX_BYTES = PROJECT_FILE_MAX_CHARS * 3;
+
 /**
  * The project configurations at `locations`: `<cwd>/.nycode/mcp.json` read through each location's environment (the
- * manager checks them). A missing file is none; one too large or unreadable is reported as such.
+ * manager checks them). A missing file is none; one too large or unreadable is reported as such without buffering
+ * unbounded bytes.
  */
-async function projectFiles(
+export async function projectFiles(
 	locations: readonly Location[],
-	environments: ExecutionEnvironments,
+	environments: Pick<ExecutionEnvironments, "at">,
 	context: Context,
 ): Promise<ProjectFile[]> {
 	const files: ProjectFile[] = [];
 	for (const location of locations) {
 		const env = await environments.at(location);
 		const path = await env.joinPath([location.cwd, ".nycode", "mcp.json"], context);
-		const read = path.ok ? await env.readTextFile(path.value, context) : path;
-		if (read.ok)
-			files.push(
-				read.value.length <= PROJECT_FILE_MAX_CHARS
-					? { location, text: read.value }
-					: { location, error: `larger than ${PROJECT_FILE_MAX_CHARS} characters` },
-			);
-		else if (read.error.code !== "not_found") files.push({ location, error: read.error.message.slice(0, 2000) });
+		if (!path.ok) {
+			if (path.error.code !== "not_found") files.push({ location, error: path.error.message.slice(0, 2000) });
+			continue;
+		}
+		const opened = await env.openBinaryReader(path.value, undefined, context);
+		if (!opened.ok) {
+			if (opened.error.code !== "not_found") files.push({ location, error: opened.error.message.slice(0, 2000) });
+			continue;
+		}
+		const reader = opened.value;
+		try {
+			const info = await reader.info(context);
+			if (!info.ok) {
+				files.push({ location, error: info.error.message.slice(0, 2000) });
+				continue;
+			}
+			if (info.value.size > PROJECT_FILE_MAX_BYTES) {
+				files.push({ location, error: `larger than ${PROJECT_FILE_MAX_CHARS} characters` });
+				continue;
+			}
+			const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+			const parts: string[] = [];
+			let chars = 0;
+			let offset = 0;
+			let tooLarge = false;
+			let readError: string | undefined;
+			for (;;) {
+				const toRead = Math.min(PROJECT_READ_CHUNK, Math.max(1, PROJECT_FILE_MAX_CHARS - chars + 1));
+				const chunk = await reader.read(offset, toRead, context);
+				if (!chunk.ok) {
+					readError = chunk.error.message.slice(0, 2000);
+					break;
+				}
+				if (chunk.value.byteLength === 0) {
+					const tail = decoder.decode();
+					if (tail) {
+						chars += tail.length;
+						if (chars > PROJECT_FILE_MAX_CHARS) tooLarge = true;
+						else parts.push(tail);
+					}
+					break;
+				}
+				offset += chunk.value.byteLength;
+				const piece = decoder.decode(chunk.value, { stream: true });
+				if (piece) {
+					chars += piece.length;
+					if (chars > PROJECT_FILE_MAX_CHARS) {
+						tooLarge = true;
+						break;
+					}
+					parts.push(piece);
+				}
+				if (offset > PROJECT_FILE_MAX_BYTES) {
+					tooLarge = true;
+					break;
+				}
+			}
+			if (readError !== undefined) files.push({ location, error: readError });
+			else if (tooLarge) files.push({ location, error: `larger than ${PROJECT_FILE_MAX_CHARS} characters` });
+			else files.push({ location, text: parts.join("") });
+		} finally {
+			await reader.close(context);
+		}
 	}
 	return files;
 }

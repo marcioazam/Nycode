@@ -286,12 +286,14 @@ def _src(name: str) -> str:
 
 def test_reminder_matcher_matches_both_stale_reminder_texts() -> None:
     src = _src("stale-reminder.ts")
-    # strictReminder and reminder: a wording change there must fail here, not zero `reminders` silently
-    assert src.count(f"`{trace.REMINDER} ") == 2
-    samples = re.findall(r"`(<system-reminder>The todo list has[^`]*)`", src)
+    # strictReminder and reminder: a wording change there must fail here, not zero `reminders` silently.
+    # Both go through wrapSystemReminder, which adds the <system-reminder> tag pinned by its own test.
+    wrapper = _src("../_shared/util/system-reminder.ts")
+    assert "return `<system-reminder>${" in wrapper
+    samples = re.findall(r"wrapSystemReminder\(\s*`(The todo list has[^`]*)`", src)
     assert len(samples) == 2
     for sample in samples:
-        body = re.sub(r"\$\{[^}]*\}", "1", sample)
+        body = re.sub(r"\$\{[^}]*\}", "1", f"<system-reminder>{sample}")
         tr = pi_text(res("1", "bash", body))
         assert trace.todo_metrics(tr)["reminders"] == 1
 
@@ -306,12 +308,11 @@ def test_turn_check_matcher_matches_the_source_type() -> None:
 def test_external_matcher_matches_the_source_text() -> None:
     src = _src("status.ts")
     assert trace.EXTERNAL_REMINDER in src
-    line = next(
-        ln
-        for ln in src.splitlines()
-        if ln.lstrip().startswith("return `<system-reminder>Todo #")
+    m = re.search(r"wrapSystemReminder\(\s*`(Todo #[^`]*)`", src)
+    assert m
+    body = re.sub(
+        r"\$\{[^}]*\}", "x", f"<system-reminder>{m.group(1)}</system-reminder>"
     )
-    body = re.sub(r"\$\{[^}]*\}", "x", line)
     assert trace.todo_metrics(pi_text(res("1", "run", body)))["external_reminders"] == 1
 
 

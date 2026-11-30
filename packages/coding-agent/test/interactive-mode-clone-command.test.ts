@@ -69,4 +69,65 @@ describe("InteractiveMode /clone", () => {
 		expect(showStatus).toHaveBeenCalledWith("Nothing to clone yet");
 		expect(showError).not.toHaveBeenCalled();
 	});
+
+	it("requests a render without clearing the editor when fork is cancelled", async () => {
+		const fork = vi.fn(async () => ({ cancelled: true }));
+		const renderCurrentSessionState = vi.fn();
+		const setText = vi.fn();
+		const showStatus = vi.fn();
+		const showError = vi.fn();
+		const requestRender = vi.fn();
+
+		const context: CloneCommandContext = {
+			sessionManager: { getLeafId: () => "leaf-123" },
+			runtimeHost: { fork },
+			renderCurrentSessionState,
+			editor: { setText },
+			showStatus,
+			showError,
+			ui: { requestRender },
+		};
+
+		await interactiveModePrototype.handleCloneCommand.call(context);
+
+		expect(fork).toHaveBeenCalledWith("leaf-123", { position: "at" });
+		expect(requestRender).toHaveBeenCalledTimes(1);
+		expect(setText).not.toHaveBeenCalled();
+		expect(showStatus).not.toHaveBeenCalled();
+		expect(showError).not.toHaveBeenCalled();
+		expect(renderCurrentSessionState).not.toHaveBeenCalled();
+	});
+
+	it("shows an error without clearing the editor when fork rejects", async () => {
+		const fork = vi.fn(async () => {
+			throw new Error("fork failed");
+		});
+		const setText = vi.fn();
+		const showStatus = vi.fn();
+		const showError = vi.fn();
+		const requestRender = vi.fn();
+
+		const context: CloneCommandContext = {
+			sessionManager: { getLeafId: () => "leaf-123" },
+			runtimeHost: { fork },
+			renderCurrentSessionState: vi.fn(),
+			editor: { setText },
+			showStatus,
+			showError,
+			ui: { requestRender },
+		};
+
+		await interactiveModePrototype.handleCloneCommand.call(context);
+
+		expect(fork).toHaveBeenCalledWith("leaf-123", { position: "at" });
+		expect(showError).toHaveBeenCalledWith("fork failed");
+		expect(setText).not.toHaveBeenCalled();
+		expect(showStatus).not.toHaveBeenCalled();
+		expect(requestRender).not.toHaveBeenCalled();
+
+		fork.mockRejectedValueOnce("raw failure");
+		await interactiveModePrototype.handleCloneCommand.call(context);
+		expect(showError).toHaveBeenLastCalledWith("raw failure");
+		expect(setText).not.toHaveBeenCalled();
+	});
 });

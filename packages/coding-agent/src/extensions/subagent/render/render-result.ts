@@ -9,11 +9,31 @@
 
 import { Container, Markdown, Spacer, Text } from "@nycode/tui";
 import type { getMarkdownTheme, Theme } from "../../../modes/interactive/theme/theme.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import type { SingleResult } from "../core/types.ts";
 import type { AgentScope } from "../registry/agents.ts";
 import { type DisplayItem, formatToolCall, formatUsageStats, getDisplayItems, getFinalOutput } from "./render.ts";
 
 const COLLAPSED_ITEM_COUNT = 10;
+
+const safeLine = (text: string): string => sanitizarTextoPlano(text).replace(/\s+/g, " ").trim();
+const safeText = (text: string): string => sanitizarTextoPlano(text);
+
+function sanitizeValue(value: unknown): unknown {
+	if (typeof value === "string") return sanitizarTextoPlano(value);
+	if (Array.isArray(value)) return value.map(sanitizeValue);
+	if (value && typeof value === "object") {
+		const out: Record<string, unknown> = {};
+		for (const [k, v] of Object.entries(value)) out[sanitizarTextoPlano(k)] = sanitizeValue(v);
+		return out;
+	}
+	return value;
+}
+
+function safeFormatToolCall(name: string, args: Record<string, unknown>, theme: Theme): string {
+	const safeFg: Theme["fg"] = (color, text) => theme.fg(color, sanitizarTextoPlano(text));
+	return formatToolCall(sanitizarTextoPlano(name), sanitizeValue(args) as Record<string, unknown>, safeFg);
+}
 
 interface CallItem {
 	agent: string;
@@ -28,10 +48,10 @@ export function renderChainCall(chain: CallItem[], scope: AgentScope | undefined
 	for (let i = 0; i < Math.min(chain.length, 3); i++) {
 		const step = chain[i];
 		// Clean up {previous} placeholder for display
-		const cleanTask = step.task.replaceAll("{previous}", "").trim();
+		const cleanTask = safeLine(step.task.replaceAll("{previous}", ""));
 		const preview = cleanTask.length > 40 ? `${cleanTask.slice(0, 40)}...` : cleanTask;
 		const stepNumber = theme.fg("muted", `${i + 1}.`);
-		const stepLabel = theme.fg("accent", step.agent) + theme.fg("dim", ` ${preview}`);
+		const stepLabel = theme.fg("accent", safeLine(step.agent)) + theme.fg("dim", ` ${preview}`);
 		text += `\n  ${stepNumber} ${stepLabel}`;
 	}
 	if (chain.length > 3) {
@@ -47,8 +67,9 @@ export function renderParallelCall(tasks: CallItem[], scope: AgentScope | undefi
 		theme.fg("accent", `parallel (${tasks.length} tasks)`) +
 		scopeTag(scope, theme);
 	for (const t of tasks.slice(0, 3)) {
-		const preview = t.task.length > 40 ? `${t.task.slice(0, 40)}...` : t.task;
-		const taskLabel = theme.fg("accent", t.agent) + theme.fg("dim", ` ${preview}`);
+		const cleanTask = safeLine(t.task);
+		const preview = cleanTask.length > 40 ? `${cleanTask.slice(0, 40)}...` : cleanTask;
+		const taskLabel = theme.fg("accent", safeLine(t.agent)) + theme.fg("dim", ` ${preview}`);
 		text += `\n  ${taskLabel}`;
 	}
 	if (tasks.length > 3) {
@@ -59,7 +80,7 @@ export function renderParallelCall(tasks: CallItem[], scope: AgentScope | undefi
 }
 
 const scopeTag = (scope: AgentScope | undefined, theme: Theme): string =>
-	scope ? theme.fg("muted", ` [${scope}]`) : "";
+	scope ? theme.fg("muted", ` [${safeLine(scope)}]`) : "";
 
 export function renderSingleCall(
 	agent: string | undefined,
@@ -67,9 +88,12 @@ export function renderSingleCall(
 	scope: AgentScope | undefined,
 	theme: Theme,
 ): Text {
-	const agentName = agent || "...";
+	const agentName = agent ? safeLine(agent) : "...";
 	let preview = "...";
-	if (task) preview = task.length > 60 ? `${task.slice(0, 60)}...` : task;
+	if (task) {
+		const cleanTask = safeLine(task);
+		preview = cleanTask.length > 60 ? `${cleanTask.slice(0, 60)}...` : cleanTask;
+	}
 	let text = theme.fg("toolTitle", theme.bold("subagent ")) + theme.fg("accent", agentName) + scopeTag(scope, theme);
 	text += `\n  ${theme.fg("dim", preview)}`;
 	return new Text(text, 0, 0);
@@ -97,10 +121,11 @@ function renderDisplayItems(items: DisplayItem[], expanded: boolean, theme: Them
 	if (skipped > 0) text += theme.fg("muted", `... ${skipped} earlier items\n`);
 	for (const item of toShow) {
 		if (item.type === "text") {
-			const preview = expanded ? item.text : item.text.split("\n").slice(0, 3).join("\n");
+			const clean = safeText(item.text);
+			const preview = expanded ? clean : clean.split("\n").slice(0, 3).join("\n");
 			text += `${theme.fg("toolOutput", preview)}\n`;
 		} else {
-			text += `${theme.fg("muted", "→ ") + formatToolCall(item.name, item.args, theme.fg.bind(theme))}\n`;
+			text += `${theme.fg("muted", "→ ") + safeFormatToolCall(item.name, item.args, theme)}\n`;
 		}
 	}
 	return text.trimEnd();
@@ -109,9 +134,7 @@ function renderDisplayItems(items: DisplayItem[], expanded: boolean, theme: Them
 function addToolCallNodes(container: Container, items: DisplayItem[], theme: Theme): void {
 	for (const item of items) {
 		if (item.type === "toolCall") {
-			container.addChild(
-				new Text(theme.fg("muted", "→ ") + formatToolCall(item.name, item.args, theme.fg.bind(theme)), 0, 0),
-			);
+			container.addChild(new Text(theme.fg("muted", "→ ") + safeFormatToolCall(item.name, item.args, theme), 0, 0));
 		}
 	}
 }
@@ -133,22 +156,23 @@ function renderSingleExpanded(
 	mdTheme: MarkdownTheme,
 ): Container {
 	const container = new Container();
-	const source = theme.fg("muted", ` (${r.agentSource})`);
-	let header = `${icon} ${theme.fg("toolTitle", theme.bold(r.agent))}${source}`;
+	const source = theme.fg("muted", ` (${safeLine(r.agentSource)})`);
+	let header = `${icon} ${theme.fg("toolTitle", theme.bold(safeLine(r.agent)))}${source}`;
 	if (isError && r.stopReason) {
-		const reason = theme.fg("error", `[${r.stopReason}]`);
+		const reason = theme.fg("error", `[${safeLine(r.stopReason)}]`);
 		header += ` ${reason}`;
 	}
 	container.addChild(new Text(header, 0, 0));
-	if (isError && r.errorMessage) container.addChild(new Text(theme.fg("error", `Error: ${r.errorMessage}`), 0, 0));
+	if (isError && r.errorMessage)
+		container.addChild(new Text(theme.fg("error", `Error: ${safeText(r.errorMessage)}`), 0, 0));
 	container.addChild(new Spacer(1));
 	container.addChild(new Text(theme.fg("muted", "─── Task ───"), 0, 0));
-	container.addChild(new Text(theme.fg("dim", r.task), 0, 0));
+	container.addChild(new Text(theme.fg("dim", safeText(r.task)), 0, 0));
 	container.addChild(new Spacer(1));
 	container.addChild(new Text(theme.fg("muted", "─── Output ───"), 0, 0));
 
 	const displayItems = getDisplayItems(r.messages);
-	const finalOutput = getFinalOutput(r.messages);
+	const finalOutput = safeText(getFinalOutput(r.messages));
 	if (displayItems.length === 0 && !finalOutput) {
 		container.addChild(new Text(theme.fg("muted", "(no output)"), 0, 0));
 	} else {
@@ -159,7 +183,7 @@ function renderSingleExpanded(
 		}
 	}
 
-	const usageStr = formatUsageStats(r.usage, r.model);
+	const usageStr = formatUsageStats(r.usage, r.model ? safeLine(r.model) : undefined);
 	if (usageStr) {
 		container.addChild(new Spacer(1));
 		container.addChild(new Text(theme.fg("dim", usageStr), 0, 0));
@@ -169,21 +193,21 @@ function renderSingleExpanded(
 
 function renderSingleCollapsed(r: SingleResult, isError: boolean, icon: string, theme: Theme, expanded: boolean): Text {
 	const displayItems = getDisplayItems(r.messages);
-	const source = theme.fg("muted", ` (${r.agentSource})`);
-	let text = `${icon} ${theme.fg("toolTitle", theme.bold(r.agent))}${source}`;
+	const source = theme.fg("muted", ` (${safeLine(r.agentSource)})`);
+	let text = `${icon} ${theme.fg("toolTitle", theme.bold(safeLine(r.agent)))}${source}`;
 	if (isError && r.stopReason) {
-		const reason = theme.fg("error", `[${r.stopReason}]`);
+		const reason = theme.fg("error", `[${safeLine(r.stopReason)}]`);
 		text += ` ${reason}`;
 	}
 	if (isError && r.errorMessage) {
-		const errorLine = theme.fg("error", `Error: ${r.errorMessage}`);
+		const errorLine = theme.fg("error", `Error: ${safeText(r.errorMessage)}`);
 		text += `\n${errorLine}`;
 	} else if (displayItems.length === 0) text += `\n${theme.fg("muted", "(no output)")}`;
 	else {
 		text += `\n${renderDisplayItems(displayItems, expanded, theme, COLLAPSED_ITEM_COUNT)}`;
 		if (displayItems.length > COLLAPSED_ITEM_COUNT) text += `\n${theme.fg("muted", "(Ctrl+O to expand)")}`;
 	}
-	const usageStr = formatUsageStats(r.usage, r.model);
+	const usageStr = formatUsageStats(r.usage, r.model ? safeLine(r.model) : undefined);
 	if (usageStr) text += `\n${theme.fg("dim", usageStr)}`;
 	return new Text(text, 0, 0);
 }
@@ -214,12 +238,12 @@ function renderChainExpanded(
 	for (const r of results) {
 		const rIcon = r.exitCode === 0 ? theme.fg("success", "✓") : theme.fg("error", "✗");
 		const displayItems = getDisplayItems(r.messages);
-		const finalOutput = getFinalOutput(r.messages);
+		const finalOutput = safeText(getFinalOutput(r.messages));
 
 		container.addChild(new Spacer(1));
-		const stepLabel = theme.fg("muted", `─── Step ${r.step}: `) + theme.fg("accent", r.agent);
+		const stepLabel = theme.fg("muted", `─── Step ${r.step}: `) + theme.fg("accent", safeLine(r.agent));
 		container.addChild(new Text(`${stepLabel} ${rIcon}`, 0, 0));
-		container.addChild(new Text(theme.fg("muted", "Task: ") + theme.fg("dim", r.task), 0, 0));
+		container.addChild(new Text(theme.fg("muted", "Task: ") + theme.fg("dim", safeText(r.task)), 0, 0));
 
 		addToolCallNodes(container, displayItems, theme);
 
@@ -228,7 +252,7 @@ function renderChainExpanded(
 			container.addChild(new Markdown(finalOutput.trim(), 0, 0, mdTheme));
 		}
 
-		const stepUsage = formatUsageStats(r.usage, r.model);
+		const stepUsage = formatUsageStats(r.usage, r.model ? safeLine(r.model) : undefined);
 		if (stepUsage) container.addChild(new Text(theme.fg("dim", stepUsage), 0, 0));
 	}
 
@@ -249,7 +273,7 @@ function renderChainCollapsed(
 		const rIcon = r.exitCode === 0 ? theme.fg("success", "✓") : theme.fg("error", "✗");
 		const displayItems = getDisplayItems(r.messages);
 		const stepLabel = theme.fg("muted", `─── Step ${r.step}: `);
-		text += `\n\n${stepLabel}${theme.fg("accent", r.agent)} ${rIcon}`;
+		text += `\n\n${stepLabel}${theme.fg("accent", safeLine(r.agent))} ${rIcon}`;
 		if (displayItems.length === 0) text += `\n${theme.fg("muted", "(no output)")}`;
 		else text += `\n${renderDisplayItems(displayItems, expanded, theme, 5)}`;
 	}
@@ -288,12 +312,12 @@ function renderParallelExpanded(
 	for (const r of results) {
 		const rIcon = r.exitCode === 0 ? theme.fg("success", "✓") : theme.fg("error", "✗");
 		const displayItems = getDisplayItems(r.messages);
-		const finalOutput = getFinalOutput(r.messages);
+		const finalOutput = safeText(getFinalOutput(r.messages));
 
 		container.addChild(new Spacer(1));
-		const agentLabel = theme.fg("muted", "─── ") + theme.fg("accent", r.agent);
+		const agentLabel = theme.fg("muted", "─── ") + theme.fg("accent", safeLine(r.agent));
 		container.addChild(new Text(`${agentLabel} ${rIcon}`, 0, 0));
-		container.addChild(new Text(theme.fg("muted", "Task: ") + theme.fg("dim", r.task), 0, 0));
+		container.addChild(new Text(theme.fg("muted", "Task: ") + theme.fg("dim", safeText(r.task)), 0, 0));
 
 		addToolCallNodes(container, displayItems, theme);
 
@@ -302,7 +326,7 @@ function renderParallelExpanded(
 			container.addChild(new Markdown(finalOutput.trim(), 0, 0, mdTheme));
 		}
 
-		const taskUsage = formatUsageStats(r.usage, r.model);
+		const taskUsage = formatUsageStats(r.usage, r.model ? safeLine(r.model) : undefined);
 		if (taskUsage) container.addChild(new Text(theme.fg("dim", taskUsage), 0, 0));
 	}
 
@@ -325,7 +349,7 @@ function renderParallelCollapsed(
 		if (r.exitCode === -1) rIcon = theme.fg("warning", "⏳");
 		else if (r.exitCode === 0) rIcon = theme.fg("success", "✓");
 		const displayItems = getDisplayItems(r.messages);
-		text += `\n\n${theme.fg("muted", "─── ")}${theme.fg("accent", r.agent)} ${rIcon}`;
+		text += `\n\n${theme.fg("muted", "─── ")}${theme.fg("accent", safeLine(r.agent))} ${rIcon}`;
 		if (displayItems.length === 0) {
 			const placeholder = r.exitCode === -1 ? "(running...)" : "(no output)";
 			text += `\n${theme.fg("muted", placeholder)}`;

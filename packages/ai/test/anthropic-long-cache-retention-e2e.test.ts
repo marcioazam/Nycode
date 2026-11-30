@@ -108,11 +108,29 @@ async function expectLongCacheRetentionAccepted(
 }
 
 describe("Anthropic Messages long cache retention E2E", () => {
-	it("covers every generated anthropic-messages model", () => {
-		const expectedModels = getProviders().flatMap((provider) =>
-			getAnthropicMessagesModels(provider).map((model) => `${provider}/${model.id}`),
-		);
-		expect(anthropicMessagesCases.map((testCase) => testCase.name).sort()).toEqual(expectedModels.sort());
+	it("selects one representative anthropic-messages probe per expected provider and respects compat flags", () => {
+		const expectedProviders: BuiltinProvider[] = [
+			"anthropic",
+			"fireworks",
+			"github-copilot",
+			"minimax",
+			"opencode",
+			"openrouter",
+		];
+		const selectedProviders = probeCases.map((testCase) => testCase.provider);
+		expect(new Set(selectedProviders).size).toBe(selectedProviders.length);
+		for (const provider of expectedProviders) {
+			expect(selectedProviders).toContain(provider);
+		}
+		for (const testCase of probeCases) {
+			expect(testCase.model.api).toBe("anthropic-messages");
+		}
+
+		const anthropicCase = probeCases.find((testCase) => testCase.provider === "anthropic");
+		const fireworksCase = probeCases.find((testCase) => testCase.provider === "fireworks");
+		expect(anthropicCase?.model.compat?.supportsLongCacheRetention).not.toBe(false);
+		expect(fireworksCase?.model.compat?.supportsLongCacheRetention).toBe(false);
+		expect(withLongCacheRetention(fireworksCase!.model).compat?.supportsLongCacheRetention).toBe(true);
 	});
 
 	describe("forced long cache retention probe", () => {

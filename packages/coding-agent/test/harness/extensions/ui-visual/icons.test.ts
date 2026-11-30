@@ -282,3 +282,48 @@ test("marcaUsuario: todas as linhas quebram antes da coluna da hora; cerca de c�
 		"palavra sem espaço: corta",
 	);
 });
+
+test("S02R1-12 marcaUsuario: cerca de código segue char, tamanho, info e indentação do CommonMark", () => {
+	const { marcaUsuario } = __r4;
+	const fg = (_c: string, t: string) => t;
+	const longCode = "x".repeat(40);
+	const longProse = "uma linha bem comprida que passaria da hora";
+
+	// 1. Tilde line inside backtick fence does not prematurely close the fence.
+	const tildeInsideTick = ["```", "~~~", longCode, "```"].join("\n");
+	assert.equal(
+		marcaUsuario(`oi\n${tildeInsideTick}`, fg, {}, "16:20", 30),
+		`❯ oi${" ".repeat(21)}16:20\n${tildeInsideTick}`,
+	);
+
+	// 2. Backtick line inside tilde fence does not prematurely close the fence.
+	const tickInsideTilde = ["~~~", "```", longCode, "~~~"].join("\n");
+	assert.equal(
+		marcaUsuario(`oi\n${tickInsideTilde}`, fg, {}, "16:20", 30),
+		`❯ oi${" ".repeat(21)}16:20\n${tickInsideTilde}`,
+	);
+
+	// 3. Shorter 3-backtick fence inside 4-backtick fence does not close it; >=4 closes it so following prose wraps.
+	const nestedTicks = ["````", "```", longCode, "````", longProse].join("\n");
+	assert.equal(
+		marcaUsuario(`oi\n${nestedTicks}`, fg, {}, "16:20", 30),
+		`❯ oi${" ".repeat(21)}16:20\n\`\`\`\`\n\`\`\`\n${longCode}\n\`\`\`\`\numa linha bem comprida\nque passaria da hora`,
+	);
+
+	// 4. Closing fence with trailing non-space text does not close the fence.
+	const trailingInfo = ["```", "``` not-a-closer", longCode, "```"].join("\n");
+	assert.equal(
+		marcaUsuario(`oi\n${trailingInfo}`, fg, {}, "16:20", 30),
+		`❯ oi${" ".repeat(21)}16:20\n${trailingInfo}`,
+	);
+
+	// 5. 4-space indented fence and inline backtick span (```a```) do not open a fenced block.
+	assert.deepEqual(marcaUsuario(`oi\n    \`\`\`\n${longProse}`, fg, {}, "16:20", 30).split("\n").slice(2), [
+		"uma linha bem comprida",
+		"que passaria da hora",
+	]);
+	assert.deepEqual(marcaUsuario(`oi\n\`\`\`inline\`\`\`\n${longProse}`, fg, {}, "16:20", 30).split("\n").slice(2), [
+		"uma linha bem comprida",
+		"que passaria da hora",
+	]);
+});

@@ -120,8 +120,10 @@ test("cabeçalho por ferramenta: ícone, nome, estado por nome, alvo; ícone por
 });
 
 test("read: offset e limit", () => {
-	assert.ok(header("read", { path: "a", offset: 10, limit: 20 }).includes("a :10-30"));
-	assert.ok(header("read", { path: "a", limit: 5 }).includes("a :1-6"));
+	assert.ok(header("read", { path: "a", offset: 10, limit: 20 }).includes("a :10-29"));
+	assert.ok(header("read", { path: "a", offset: 5, limit: 10 }).includes("a :5-14"));
+	assert.ok(header("read", { path: "a", limit: 10 }).includes("a :1-10"));
+	assert.ok(header("read", { path: "a", limit: 5 }).includes("a :1-5"));
 	assert.ok(header("read", { path: "a", offset: 7 }).includes("a :7"));
 });
 
@@ -721,3 +723,42 @@ test("edit: sem cor no tema, sem fundos nem linhas extras (layout anterior)", ()
 });
 
 // Toda tool mostra no chat, à direita, a hora em que foi executada (como a linha "recarregado").
+
+test("ls: entradas entre colchetes contam como resultados, mas o aviso final após linha em branco não conta", () => {
+	assert.ok(row("ls", {}, result("[a]"))[0].endsWith(" · 1 resultado"));
+	assert.ok(row("ls", {}, result("[a]\n[b]\nreal.txt"))[0].endsWith(" · 3 resultados"));
+	assert.ok(
+		row("ls", {}, result("[a]\n[b]\n\n[500 entries limit reached. Use limit=1000 for more]"))[0].endsWith(
+			" · 2 resultados",
+		),
+	);
+});
+
+test("read: aviso final de truncamento ou limite não infla a contagem de linhas", () => {
+	const hundred = Array.from({ length: 100 }, (_, i) => `line ${i + 1}`).join("\n");
+	assert.ok(
+		row(
+			"read",
+			{ path: "a" },
+			result(`${hundred}\n\n[Showing lines 1-100 of 500. Use offset=101 to continue.]`, {
+				truncation: { truncated: true },
+			}),
+		)[0].endsWith(" · 100 linhas · truncado"),
+	);
+	assert.ok(
+		row(
+			"read",
+			{ path: "a" },
+			result("l1\nl2\nl3\n\n[497 more lines in file. Use offset=4 to continue.]"),
+		)[0].endsWith(" · 3 linhas"),
+	);
+	assert.ok(
+		row(
+			"read",
+			{ path: "a" },
+			result("[Line 1 is 60KB, exceeds 50KB limit. Use bash: sed -n '1p' 'a' | head -c 51200]", {
+				truncation: { truncated: true, outputLines: 0 },
+			}),
+		)[0].endsWith(" · 0 linhas · truncado"),
+	);
+});

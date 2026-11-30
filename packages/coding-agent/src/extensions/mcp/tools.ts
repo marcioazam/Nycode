@@ -10,6 +10,7 @@
  * errors (`isError`) are error results for the model, but scripts still resolve to the result.
  */
 
+import { createHash } from "node:crypto";
 import type { AgentToolResult } from "@nycode/agent-core";
 import type { ImageContent, JsonValue, TextContent } from "@nycode/ai";
 import {
@@ -65,6 +66,20 @@ export function saveToTempFile(data: string | Uint8Array, extension: string): Pr
 
 export interface McpToolCaller {
 	callTool(name: string, args: Record<string, unknown>, options: McpRequestOptions): Promise<CallToolResult>;
+	redactErrorText?(text: string): string;
+}
+
+function redactJsonValue(value: JsonValue, redact: (text: string) => string): JsonValue {
+	if (typeof value === "string") return redact(value);
+	if (Array.isArray(value)) return value.map((item) => redactJsonValue(item, redact));
+	if (value !== null && typeof value === "object") {
+		const out: Record<string, JsonValue> = {};
+		for (const [k, v] of Object.entries(value)) {
+			out[k] = redactJsonValue(v as JsonValue, redact);
+		}
+		return out;
+	}
+	return value;
 }
 
 function textOf(content: readonly (TextContent | ImageContent)[]): string {
@@ -79,6 +94,8 @@ export interface ConvertMcpResultOptions {
 	saveOutput?: McpOutputSaver;
 	/** Whether the server's resources can be read with `read_mcp_resource`, which resource links then name. */
 	readableResources?: boolean;
+	/** Optional redactor applied when `result.isError` is true so echoed server secrets never leak to context. */
+	redactError?: (text: string) => string;
 }
 
 /** Convert an MCP result. `isError` results become error results that keep the structured result. */
@@ -93,15 +110,27 @@ export async function convertMcpResult(
 		saveOutput,
 		...(options.readableResources ? { readResourceTool: READ_MCP_RESOURCE_TOOL } : {}),
 	});
+	if (result.isError && options.redactError) {
+		for (let i = 0; i < converted.length; i++) {
+			const block = converted[i]!;
+			if (block.type === "text") {
+				converted[i] = { ...block, text: options.redactError(block.text) };
+			}
+		}
+	}
 	if (result.isError && textOf(converted) === "") {
 		converted.push({ type: "text", text: `MCP tool ${server}/${tool} returned an error` });
 	}
 	const { content, fullOutputPath } = await limitMcpContent(converted, saveOutput);
 	const { _meta: _ignored, ...scriptResult } = result;
+	const structured =
+		result.isError && options.redactError
+			? redactJsonValue(scriptResult as unknown as JsonValue, options.redactError)
+			: (scriptResult as unknown as JsonValue);
 	return {
 		content,
 		details: { server, tool, ...(fullOutputPath ? { fullOutputPath } : {}) },
-		structuredContent: scriptResult as unknown as JsonValue,
+		structuredContent: structured,
 		...(result.isError ? { isError: true } : {}),
 	};
 }
@@ -118,10 +147,50 @@ function toToolAnnotations(tool: McpTool): ToolAnnotations | undefined {
 	return Object.keys(annotations).length > 0 ? annotations : undefined;
 }
 
+/** Upper bound on combined registered MCP tool names, shortened with a 12-char SHA-256 suffix. */
+export const MAX_MCP_TOOL_NAME_LENGTH = 128;
+const MCP_TOOL_NAME_HASH_LENGTH = 12;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Whether an MCP tool should be exposed to the model: tools whose `_meta.ui.visibility` array omits
+ * `"model"` (for example `["ui"]` or `["app"]` widget-only tools) are excluded.
+ */
+export function isMcpToolModelVisible(tool: Pick<McpTool, "_meta">): boolean {
+	const meta = tool._meta;
+	if (!isRecord(meta)) return true;
+	const ui = meta.ui;
+	if (!isRecord(ui)) return true;
+	const visibility = ui.visibility;
+	if (!Array.isArray(visibility)) return true;
+	return visibility.includes("model");
+}
+
+/**
+ * Cap a registered MCP tool name at {@link MAX_MCP_TOOL_NAME_LENGTH} characters of `[A-Za-z0-9_]`,
+ * appending `_${12-char-sha256}` when truncated or when `isTaken` reports a collision.
+ */
+export function capMcpToolName(
+	server: string,
+	tool: string,
+	name = `mcp__${server}__${tool}`,
+	isTaken: (candidate: string) => boolean = () => false,
+): string {
+	const sanitized = name.replace(/[^A-Za-z0-9_]/g, "_");
+	if (sanitized.length <= MAX_MCP_TOOL_NAME_LENGTH && !isTaken(sanitized)) return sanitized;
+	const hash = createHash("sha256").update(`${server}\0${tool}`).digest("hex").slice(0, MCP_TOOL_NAME_HASH_LENGTH);
+	const maxPrefix = MAX_MCP_TOOL_NAME_LENGTH - hash.length - 1;
+	return `${sanitized.slice(0, maxPrefix)}_${hash}`;
+}
+
 export function createMcpToolDefinition(options: {
 	server: string;
 	tool: McpTool;
 	name: string;
+	isNameTaken?: (candidate: string) => boolean;
 	exposure: McpExposure;
 	namespace: ToolNamespace;
 	timeoutMs: number;
@@ -133,8 +202,9 @@ export function createMcpToolDefinition(options: {
 	const title = tool.title ?? tool.annotations?.title;
 	const annotations = toToolAnnotations(tool);
 	const label = `${server}/${tool.name}`;
+	const registeredName = capMcpToolName(server, tool.name, options.name, options.isNameTaken);
 	return {
-		name: options.name,
+		name: registeredName,
 		label,
 		description: tool.description?.trim() || title || `MCP tool ${tool.name} from server ${server}`,
 		// An object schema, which is what TypeBox schemas are at runtime.
@@ -156,7 +226,10 @@ export function createMcpToolDefinition(options: {
 					onUpdate?.({ content: [{ type: "text", text }], details: { server, tool: tool.name } });
 				},
 			});
-			return convertMcpResult(server, tool.name, result, { readableResources: options.readableResources?.() });
+			return convertMcpResult(server, tool.name, result, {
+				readableResources: options.readableResources?.(),
+				redactError: client.redactErrorText ? (text) => client.redactErrorText!(text) : undefined,
+			});
 		},
 	};
 }

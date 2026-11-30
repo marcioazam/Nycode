@@ -6,6 +6,14 @@ import {
 	validateMcpServerConfig,
 } from "../src/index.ts";
 
+/** An MCP URL carrying `username:password` userinfo. */
+function urlWithUserinfo(username: string, password: string): string {
+	const url = new URL("https://a.example/mcp");
+	url.username = username;
+	url.password = password;
+	return url.href;
+}
+
 /** The error of an invalid entry, or the empty string. */
 function errorOf(result: McpServerConfigResult): string {
 	return result.kind === "invalid" ? result.error : "";
@@ -59,6 +67,15 @@ describe("validateMcpServerConfig", () => {
 			["s", { command: "x", cwd: 1 }, 'server "s": cwd must be a string'],
 			["s", { url: "file:///x" }, 'server "s": url must be an http or https URL'],
 			["s", { url: "not a url" }, 'server "s": url must be an http or https URL'],
+			// Built at runtime so the secret scanners do not read the fake userinfo as a leaked credential URL.
+			["s", { url: urlWithUserinfo("user", "fake") }, 'server "s": url must not contain embedded credentials'],
+			["s", { url: "https://user@a.example/mcp" }, 'server "s": url must not contain embedded credentials'],
+			["s", { url: "https://a.example/mcp#section" }, 'server "s": url must not contain a fragment'],
+			[
+				"s",
+				{ url: "https://a.example/mcp", allowCrossOriginRedirects: "yes" },
+				'server "s": allowCrossOriginRedirects must be a boolean',
+			],
 			["s", { url: "https://a.example", headers: { A: 1 } }, 'server "s": headers must map names to strings'],
 			["s", {}, 'server "s" needs either "command" (stdio) or "url" (streamable HTTP)'],
 		];
@@ -71,6 +88,8 @@ describe("validateMcpServerConfig", () => {
 		expect(oauth("x")).toBe('server "s": oauth must be an object');
 		expect(oauth({ clientId: 1 })).toBe('server "s": oauth.clientId must be a string');
 		expect(oauth({ clientSecret: 1 })).toBe('server "s": oauth.clientSecret must be a string');
+		expect(oauth({ clientSecret: "" })).toBe('server "s": oauth.clientSecret must be a non-empty string');
+		expect(oauth({ clientSecret: "   " })).toBe('server "s": oauth.clientSecret must be a non-empty string');
 		expect(oauth({ callbackPort: 70000 })).toBe('server "s": oauth.callbackPort must be a port number');
 		expect(oauth({ callbackUrl: "https://localhost/callback" })).toContain("oauth.callbackUrl must be an http URI");
 		expect(oauth({ callbackUrl: "http://example.com/callback" })).toContain("oauth.callbackUrl must be an http URI");
@@ -89,6 +108,12 @@ describe("validateMcpServerConfig", () => {
 		expect(oauth({ clientRegistration: "dcr", clientName: "app" })).toBe("");
 		expect(oauth({ authServerMetadataUrl: "http://auth.example/.well-known/x" })).toContain(
 			"oauth.authServerMetadataUrl must be an https URL",
+		);
+		expect(oauth({ authServerMetadataUrl: "https://user:pw@auth.example/.well-known/x" })).toContain(
+			"oauth.authServerMetadataUrl must not contain embedded credentials or a fragment",
+		);
+		expect(oauth({ authServerMetadataUrl: "https://auth.example/.well-known/x#frag" })).toContain(
+			"oauth.authServerMetadataUrl must not contain embedded credentials or a fragment",
 		);
 		expect(oauth({ authServerMetadataUrl: "http://127.0.0.1/.well-known/x" })).toBe("");
 	});

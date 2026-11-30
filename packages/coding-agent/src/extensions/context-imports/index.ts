@@ -165,6 +165,42 @@ function buildImportMemoKey(input: {
 	return keyHash.digest("hex");
 }
 
+function optionalStatToken(filePath: string): string {
+	try {
+		return statToken(filePath);
+	} catch {
+		return "missing";
+	}
+}
+
+/** Freshness token for one `--add-dir` directory: covers the root, `.claude`,
+ * `.claude/rules`, the direct memory files, and the sorted `.md` rule entries
+ * so adding, editing, or removing files inside `.claude` invalidates the memo. */
+function addDirToken(dir: string): string {
+	const dotClaude = path.join(dir, ".claude");
+	const rulesDir = path.join(dotClaude, "rules");
+	const parts = [
+		optionalStatToken(dir),
+		optionalStatToken(path.join(dir, "CLAUDE.md")),
+		optionalStatToken(path.join(dir, "CLAUDE.local.md")),
+		optionalStatToken(dotClaude),
+		optionalStatToken(path.join(dotClaude, "CLAUDE.md")),
+		optionalStatToken(rulesDir),
+	];
+	try {
+		const ruleNames = fs
+			.readdirSync(rulesDir)
+			.filter((name) => name.endsWith(".md"))
+			.sort((a, b) => a.localeCompare(b, "en"));
+		for (const name of ruleNames) {
+			parts.push(`${name}=${optionalStatToken(path.join(rulesDir, name))}`);
+		}
+	} catch {
+		parts.push("no-rules");
+	}
+	return parts.join("|");
+}
+
 export default function contextImportsExtension(nycode: ExtensionAPI) {
 	let localContexts: Array<{ path: string; content: string }> = [];
 	// ~/.nycode/agent/CLAUDE.md, the user-scope memory (all projects). The user's own
@@ -224,11 +260,15 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 				imported: ImportedFile[];
 				budget: ImportBudget;
 				tokens: Array<[string, string]>;
+				addDirTokens: Array<[string, string]>;
 		  }
 		| undefined;
 	const memoIsFresh = (memo: NonNullable<typeof importMemo>): boolean => {
 		try {
-			return memo.tokens.every(([file, token]) => statToken(file) === token);
+			return (
+				memo.tokens.every(([file, token]) => statToken(file) === token) &&
+				memo.addDirTokens.every(([dir, token]) => addDirToken(dir) === token)
+			);
 		} catch {
 			return false; // a recorded file vanished: re-expand
 		}
@@ -278,14 +318,15 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 		const budget = createImportBudget();
 		const imported = expandImports(files.context, extras, { ...run, seen: seenSet, budget });
 
-		// Revalidation set: every file the expansion read, plus each add-dir itself
-		// (a directory's mtime moves when a memory file is added or removed there).
+		// Revalidation set: every file the expansion read, plus each add-dir (including
+		// its .claude and .claude/rules subtrees where memory/rule files may appear).
 		const tokens: Array<[string, string]> = [];
+		const addDirTokens: Array<[string, string]> = [];
 		try {
 			for (const file of [...extras.map((extra) => extra.path), ...imported.map((entry) => entry.path)])
 				tokens.push([file, statToken(file)]);
-			for (const dir of addDirs) tokens.push([dir, statToken(dir)]);
-			importMemo = { key: memoKey, extras, budget, imported, tokens };
+			for (const dir of addDirs) addDirTokens.push([dir, addDirToken(dir)]);
+			importMemo = { key: memoKey, extras, budget, imported, tokens, addDirTokens };
 		} catch {
 			importMemo = undefined; // a file moved mid-expansion: just recompute next turn
 		}

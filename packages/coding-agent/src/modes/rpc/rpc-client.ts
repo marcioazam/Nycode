@@ -47,6 +47,13 @@ export interface ModelInfo {
 	reasoning: boolean;
 }
 
+export interface RpcRequestOptions {
+	/** Optional AbortSignal cancelling the pending RPC request wait immediately. */
+	signal?: AbortSignal;
+	/** Per-request timeout in milliseconds (default: 30_000). */
+	timeoutMs?: number;
+}
+
 export type RpcEventListener = (event: JsonAgentSessionEvent) => void;
 
 // ============================================================================
@@ -143,10 +150,14 @@ export class RpcClient {
 	 * Stop the RPC agent process.
 	 */
 	async stop(): Promise<void> {
-		if (!this.process) return;
+		if (!this.process) {
+			this.rejectPendingRequests(new Error("RPC client stopped"));
+			return;
+		}
 
 		this.stopReadingStdout?.();
 		this.stopReadingStdout = null;
+		this.rejectPendingRequests(new Error("RPC client stopped"));
 		this.process.kill("SIGTERM");
 
 		// Wait for process to exit
@@ -163,7 +174,6 @@ export class RpcClient {
 		});
 
 		this.process = null;
-		this.pendingRequests.clear();
 	}
 
 	/**
@@ -309,6 +319,14 @@ export class RpcClient {
 	 */
 	async setSteeringMode(mode: "all" | "one-at-a-time"): Promise<void> {
 		await this.send({ type: "set_steering_mode", mode });
+	}
+
+	/**
+	 * Cap event frames at `maxBytes` (at least 16 KiB): bigger events arrive shrunk with
+	 * `truncatedFrame: true`. `null` restores unbounded frames. Responses are never cut.
+	 */
+	async setFrameLimit(maxBytes: number | null): Promise<void> {
+		await this.send({ type: "set_frame_limit", maxBytes });
 	}
 
 	/**
@@ -489,31 +507,78 @@ export class RpcClient {
 	 * Collect events until agent becomes idle.
 	 */
 	collectEvents(timeout = 60000): Promise<JsonAgentSessionEvent[]> {
-		return new Promise((resolve, reject) => {
-			const events: JsonAgentSessionEvent[] = [];
-			const timer = setTimeout(() => {
-				unsubscribe();
-				reject(new Error(`Timeout collecting events. Stderr: ${this.stderr}`));
-			}, timeout);
-
-			const unsubscribe = this.onEvent((event) => {
-				events.push(event);
-				if (event.type === "agent_settled") {
-					clearTimeout(timer);
-					unsubscribe();
-					resolve(events);
-				}
-			});
-		});
+		return this.startEventCollection(timeout).promise;
 	}
 
 	/**
 	 * Send prompt and wait for completion, returning all events.
+	 * When the prompt disposition is "handled", resolves with events collected so far without waiting for agent_settled.
 	 */
 	async promptAndWait(message: string, images?: ImageContent[], timeout = 60000): Promise<JsonAgentSessionEvent[]> {
-		const eventsPromise = this.collectEvents(timeout);
-		await this.prompt(message, images);
-		return eventsPromise;
+		const collector = this.startEventCollection(timeout);
+		// Prevent unhandled rejection if the collector times out while prompt() is awaiting its response.
+		collector.promise.catch(() => {});
+		try {
+			const disposition = await this.prompt(message, images);
+			if (disposition === "handled") {
+				collector.finish();
+			}
+		} catch (error) {
+			collector.cancel();
+			throw error;
+		}
+		return collector.promise;
+	}
+
+	private startEventCollection(timeout: number): {
+		promise: Promise<JsonAgentSessionEvent[]>;
+		finish: () => void;
+		cancel: () => void;
+	} {
+		const events: JsonAgentSessionEvent[] = [];
+		let settled = false;
+		let timer: ReturnType<typeof setTimeout>;
+		let unsubscribe: () => void = () => {};
+		let resolvePromise!: (events: JsonAgentSessionEvent[]) => void;
+
+		const cleanup = () => {
+			clearTimeout(timer);
+			unsubscribe();
+		};
+
+		const promise = new Promise<JsonAgentSessionEvent[]>((resolve, reject) => {
+			resolvePromise = resolve;
+			timer = setTimeout(() => {
+				if (settled) return;
+				settled = true;
+				unsubscribe();
+				reject(new Error(`Timeout collecting events. Stderr: ${this.stderr}`));
+			}, timeout);
+
+			unsubscribe = this.onEvent((event) => {
+				events.push(event);
+				if (event.type === "agent_settled" && !settled) {
+					settled = true;
+					cleanup();
+					resolve(events);
+				}
+			});
+		});
+
+		return {
+			promise,
+			finish: () => {
+				if (settled) return;
+				settled = true;
+				cleanup();
+				resolvePromise(events);
+			},
+			cancel: () => {
+				if (settled) return;
+				settled = true;
+				cleanup();
+			},
+		};
 	}
 
 	// =========================================================================
@@ -553,7 +618,18 @@ export class RpcClient {
 		this.pendingRequests.clear();
 	}
 
-	private async send(command: RpcCommandBody): Promise<RpcResponse> {
+	/**
+	 * Send a raw typed RPC command with optional cancellation signal or custom timeout.
+	 */
+	async request<T = unknown>(command: RpcCommandBody, options?: RpcRequestOptions): Promise<T> {
+		const response = await this.send(command, options);
+		return this.getData<T>(response);
+	}
+
+	private async send(command: RpcCommandBody, options?: RpcRequestOptions): Promise<RpcResponse> {
+		if (options?.signal?.aborted) {
+			throw options.signal.reason instanceof Error ? options.signal.reason : new Error("RPC request aborted");
+		}
 		const childProcess = this.process;
 		const stdin = childProcess?.stdin;
 		if (!childProcess || !stdin) {
@@ -575,20 +651,35 @@ export class RpcClient {
 
 		const id = `req_${++this.requestId}`;
 		const fullCommand = { ...command, id } as RpcCommand;
+		const timeoutMs = options?.timeoutMs ?? 30000;
 
 		return new Promise((resolve, reject) => {
+			const cleanup = () => {
+				clearTimeout(timeout);
+				options?.signal?.removeEventListener("abort", onAbort);
+			};
+
+			const onAbort = () => {
+				cleanup();
+				this.pendingRequests.delete(id);
+				reject(options?.signal?.reason instanceof Error ? options.signal.reason : new Error("RPC request aborted"));
+			};
+
 			const timeout = setTimeout(() => {
+				cleanup();
 				this.pendingRequests.delete(id);
 				reject(new Error(`Timeout waiting for response to ${command.type}. Stderr: ${this.stderr}`));
-			}, 30000);
+			}, timeoutMs);
+
+			options?.signal?.addEventListener("abort", onAbort, { once: true });
 
 			this.pendingRequests.set(id, {
 				resolve: (response) => {
-					clearTimeout(timeout);
+					cleanup();
 					resolve(response);
 				},
 				reject: (error) => {
-					clearTimeout(timeout);
+					cleanup();
 					reject(error);
 				},
 			});

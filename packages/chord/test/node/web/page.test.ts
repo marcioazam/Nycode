@@ -6,11 +6,17 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { StoredSpan } from "@nycode/telemetry";
 import { renderTrace } from "@nycode/telemetry/render";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
+import { hostKind } from "../../../src/contracts/index.ts";
+import { createHost, defineFacet } from "../../../src/host/index.ts";
+import { type WebSocketLike, webSocketLink } from "../../../src/link/index.ts";
 import { openNodeSqliteDatabase } from "../../../src/sqlite/node.ts";
+import { PageTelemetry, TelemetryRecorder } from "../../../src/telemetry-ingest/index.ts";
 import { createSqliteTelemetry } from "../../../src/telemetry-sqlite/index.ts";
+import { startPage } from "../../../src/web/index.ts";
 import { NOTES_PLUGIN, tempDir } from "../app/support.ts";
 import { Browser, CHROMIUM, poll } from "./browser.ts";
 import { freePort, panelPlugin, signIn, versionedEntry, webApp } from "./support.ts";
@@ -145,4 +151,209 @@ describe.skipIf(CHROMIUM === undefined)("a page", () => {
 			await telemetry.close();
 		}
 	}, 120_000);
+});
+
+/** Two connected in-memory WebSocketLike ends for running `startPage` without a browser. */
+function socketPair(): { readonly client: WebSocketLike; readonly server: WebSocketLike; open(): void } {
+	type Listener = (event: { readonly data: unknown }) => void;
+	interface SocketEnd {
+		readonly socket: WebSocketLike;
+		link(other: SocketEnd): void;
+		markOpen(): void;
+		emitOpen(): void;
+		deliver(buffer: ArrayBuffer): void;
+		remoteClose(): void;
+	}
+	const make = (): SocketEnd => {
+		let state = 0;
+		let peer: SocketEnd | undefined;
+		const listeners = new Map<string, Set<Listener>>();
+		const emit = (type: string, event: { readonly data: unknown } = { data: undefined }) => {
+			for (const listener of [...(listeners.get(type) ?? [])]) listener(event);
+		};
+		const socket: WebSocketLike = {
+			get readyState() {
+				return state;
+			},
+			binaryType: "arraybuffer",
+			send(data) {
+				if (state !== 1 || peer === undefined) return;
+				const copy = new Uint8Array(data).buffer;
+				const target = peer;
+				queueMicrotask(() => target.deliver(copy));
+			},
+			close() {
+				if (state === 3) return;
+				state = 3;
+				emit("close");
+				peer?.remoteClose();
+			},
+			addEventListener(type: string, listener: Listener) {
+				let set = listeners.get(type);
+				if (set === undefined) {
+					set = new Set();
+					listeners.set(type, set);
+				}
+				set.add(listener);
+			},
+			removeEventListener(type: string, listener: Listener) {
+				listeners.get(type)?.delete(listener);
+			},
+		};
+		return {
+			socket,
+			link(other: SocketEnd) {
+				peer = other;
+			},
+			markOpen() {
+				state = 1;
+			},
+			emitOpen() {
+				emit("open");
+			},
+			deliver(buffer: ArrayBuffer) {
+				if (state === 1) emit("message", { data: buffer });
+			},
+			remoteClose() {
+				if (state === 3) return;
+				state = 3;
+				emit("close");
+			},
+		};
+	};
+	const a = make();
+	const b = make();
+	a.link(b);
+	b.link(a);
+	return {
+		client: a.socket,
+		server: b.socket,
+		open() {
+			a.markOpen();
+			b.markOpen();
+			a.emitOpen();
+			b.emitOpen();
+		},
+	};
+}
+
+describe("startPage telemetry cleanup", () => {
+	it("stops its telemetry interval, visibilitychange listener and PageTelemetry hold when client.stop runs (S04R4-1)", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"] });
+		const visibilityListeners = new Set<() => void>();
+		const documentStub = {
+			visibilityState: "visible" as "visible" | "hidden",
+			documentElement: { lang: "", dir: "" },
+			querySelectorAll: () => [],
+			addEventListener: (type: string, listener: () => void) => {
+				if (type === "visibilitychange") visibilityListeners.add(listener);
+			},
+			removeEventListener: (type: string, listener: () => void) => {
+				if (type === "visibilitychange") visibilityListeners.delete(listener);
+			},
+		};
+		const windowStub = {
+			addEventListener: () => {},
+			removeEventListener: () => {},
+		};
+		vi.stubGlobal("chordPage", { base: "b1", styles: {}, links: {}, watching: () => {}, queued: [] });
+		vi.stubGlobal("document", documentStub);
+		vi.stubGlobal("window", windowStub);
+		vi.stubGlobal("addEventListener", () => {});
+		vi.stubGlobal("removeEventListener", () => {});
+		vi.stubGlobal("navigator", { onLine: true, languages: ["en"] });
+
+		const ingested: StoredSpan[] = [];
+		let activeHolds = 0;
+		const errors: unknown[] = [];
+		const server = createHost<{ readonly kind: "owner" }>({
+			address: hostKind("server")(),
+			principal: { kind: "owner" },
+			onError: (error) => errors.push(["server", error]),
+		});
+		const facet = defineFacet<{ readonly kind: "owner" }>((host) => {
+			host.serve(PageTelemetry, (_params, _principal, self) => {
+				self.open(
+					async () => {
+						activeHolds++;
+						return true;
+					},
+					() => {
+						activeHolds--;
+					},
+				);
+				return {
+					variant: "main",
+					members: {
+						ingest: async ({ spans }) => {
+							ingested.push(...spans);
+							return { written: spans.length, dropped: 0 };
+						},
+					},
+				};
+			});
+		});
+		const pair = socketPair();
+		const states: string[] = [];
+		const takeSpy = vi.spyOn(TelemetryRecorder.prototype, "take");
+		try {
+			await server.load([{ name: "test.telemetry", facet }], context);
+			server.accept(webSocketLink(pair.server), { principal: { kind: "owner" } }, context);
+
+			const client = await startPage<{ readonly kind: "owner" }>({
+				connect: () => {
+					queueMicrotask(() => pair.open());
+					return pair.client;
+				},
+				modules: {},
+				telemetry: true,
+				themes: false,
+				follow: false,
+				onConnection: (state) => states.push(state),
+				onError: (error) => errors.push(["client", error]),
+				render: () => {},
+			});
+			const flush = async () => {
+				for (let i = 0; i < 6; i++) await new Promise((resolve) => setImmediate(resolve));
+			};
+			// Flush microtasks so the socket opens, handshakes and binds the PageTelemetry hold on the server.
+			await flush();
+			expect(errors).toEqual([]);
+			expect(states).toEqual(["connecting", "connected"]);
+			expect(activeHolds).toBe(1);
+
+			// Record a span and verify the 3 s interval sends it while running.
+			await client.host.root(async () => {}, context, { trace: { name: "before.stop" } });
+			await vi.advanceTimersByTimeAsync(3000);
+			await flush();
+			expect(ingested.map((span) => span.name)).toContain("before.stop");
+
+			// Queue another span right before stopping, then stop the page client.
+			await client.host.root(async () => {}, context, { trace: { name: "queued.at.stop" } });
+			takeSpy.mockClear();
+
+			await client.stop(context);
+			await flush();
+
+			// The PageTelemetry hold, interval timer and visibilitychange listener must all be gone.
+			expect(activeHolds).toBe(0);
+			expect(vi.getTimerCount()).toBe(0);
+			expect(visibilityListeners.size).toBe(0);
+
+			// Advancing time and firing visibilitychange after stop must not attempt any further sends.
+			await vi.advanceTimersByTimeAsync(10_000);
+			documentStub.visibilityState = "hidden";
+			for (const listener of [...visibilityListeners]) listener();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(takeSpy).not.toHaveBeenCalled();
+
+			// Stopping a second time is idempotent.
+			await expect(client.stop(context)).resolves.toBeUndefined();
+		} finally {
+			takeSpy.mockRestore();
+			vi.unstubAllGlobals();
+			vi.useRealTimers();
+			await server.close(context);
+		}
+	});
 });

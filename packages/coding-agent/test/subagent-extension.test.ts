@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { AgentToolResult } from "@nycode/agent-core";
 import { fauxAssistantMessage, fauxToolCall, type Message } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { discoverAgents } from "../examples/extensions/subagent/agents.ts";
 import subagentExtension from "../examples/extensions/subagent/index.ts";
 import { CONFIG_DIR_NAME } from "../src/config.ts";
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "../src/core/extensions/index.ts";
@@ -24,6 +25,8 @@ const fixtureScenario = {
 	recordArgv: (outputFile: string) => `record-argv:${outputFile}`,
 	recordInvocation: (outputFile: string) => `record-invocation:${outputFile}`,
 	toolWait: (releaseFile: string) => `tool-wait:${releaseFile}`,
+	inheritedStdio: (pidFile: string) => `inherited-stdio:${pidFile}`,
+	inheritedStdioNoisy: (pidFile: string) => `inherited-stdio-noisy:${pidFile}`,
 } as const;
 
 type ChildStatus = "pending" | "running" | "completed" | "failed" | "aborted";
@@ -303,6 +306,7 @@ describe("subagent example extension", () => {
 		});
 
 		it("preserves spawn errors for a nonexistent working directory", async () => {
+			mkdirSync(join(tempDir, ".git"));
 			const result = await executeSubagent(
 				singleTask("spawn-error", { cwd: join(tempDir, "missing-working-directory") }),
 			);
@@ -400,6 +404,70 @@ describe("subagent example extension", () => {
 			if (settled.status === "fulfilled") {
 				expect(detailsOf(settled.result).results).toHaveLength(5);
 				expect(detailsOf(settled.result).results.every((result) => result.status === "aborted")).toBe(true);
+			}
+		});
+
+		it("settles promptly with final output when a descendant inherits stdout/stderr (S02B0-001)", async () => {
+			const pidFile = join(tempDir, "inherited-stdio.json");
+			let descendantPid: number | undefined;
+			try {
+				const execution = executeSubagent(singleTask(fixtureScenario.inheritedStdio(pidFile)));
+				const race = await Promise.race([
+					execution.then((result) => ({ kind: "settled" as const, result })),
+					new Promise<{ kind: "timeout" }>((resolve) => setTimeout(() => resolve({ kind: "timeout" }), 1000)),
+				]);
+				if (existsSync(pidFile)) {
+					descendantPid = (JSON.parse(readFileSync(pidFile, "utf8")) as { descendantPid: number }).descendantPid;
+				}
+
+				expect(race.kind).toBe("settled");
+				if (race.kind === "settled") {
+					expect(detailsOf(race.result).results[0].status).toBe("completed");
+					expect(finalAssistantText(race.result)).toBe("survived-inherited-stdio");
+				}
+			} finally {
+				if (descendantPid !== undefined) {
+					try {
+						process.kill(descendantPid, "SIGKILL");
+					} catch {
+						// already gone
+					}
+				}
+			}
+		});
+
+		it("settles on abort after child exit even while a descendant keeps stdio active (S02B0-001)", async () => {
+			const pidFile = join(tempDir, "inherited-stdio-noisy.json");
+			const controller = new AbortController();
+			let descendantPid: number | undefined;
+			try {
+				const execution = executeSubagent(singleTask(fixtureScenario.inheritedStdioNoisy(pidFile)), {
+					signal: controller.signal,
+				});
+				await waitFor(() => existsSync(pidFile));
+				const pids = JSON.parse(readFileSync(pidFile, "utf8")) as { childPid: number; descendantPid: number };
+				descendantPid = pids.descendantPid;
+				expect(await waitForProcessExit(pids.childPid)).toBe(true);
+
+				controller.abort();
+				const race = await Promise.race([
+					execution.then((result) => ({ kind: "settled" as const, result })),
+					new Promise<{ kind: "timeout" }>((resolve) => setTimeout(() => resolve({ kind: "timeout" }), 1000)),
+				]);
+
+				expect(race.kind).toBe("settled");
+				if (race.kind === "settled") {
+					expect(detailsOf(race.result).results[0].status).toBe("aborted");
+					expect(finalAssistantText(race.result)).toBe("partial-before-exit");
+				}
+			} finally {
+				if (descendantPid !== undefined) {
+					try {
+						process.kill(descendantPid, "SIGKILL");
+					} catch {
+						// already gone
+					}
+				}
 			}
 		});
 	});
@@ -607,6 +675,52 @@ describe("subagent example extension", () => {
 			const sourceB = join(projectB, CONFIG_DIR_NAME, "agents");
 			expect.soft(confirmationText.split(sourceA).length - 1).toBe(1);
 			expect.soft(confirmationText.split(sourceB).length - 1).toBe(1);
+		});
+
+		it("does not climb into ancestor .nycode/agents outside a git repository (S02R4-6)", () => {
+			const parentDir = join(tempDir, "outside-repo");
+			const workDir = join(parentDir, "work");
+			mkdirSync(workDir, { recursive: true });
+			createProjectAgent(parentDir, "planted");
+
+			const result = discoverAgents(workDir, "project");
+			expect(result.projectAgentsDir).toBeNull();
+			expect(result.agents).toEqual([]);
+		});
+
+		it("does not climb above the git repository root for .nycode/agents (S02R4-6)", () => {
+			const outerDir = join(tempDir, "outer-ancestor");
+			const repoDir = join(outerDir, "repo");
+			const subDir = join(repoDir, "sub");
+			mkdirSync(join(repoDir, ".git"), { recursive: true });
+			mkdirSync(subDir, { recursive: true });
+			createProjectAgent(outerDir, "planted");
+
+			const result = discoverAgents(subDir, "project");
+			expect(result.projectAgentsDir).toBeNull();
+			expect(result.agents).toEqual([]);
+		});
+
+		it("still finds .nycode/agents at the git repository root from a subdirectory (S02R4-6)", () => {
+			const repoDir = join(tempDir, "repo-with-agents");
+			const subDir = join(repoDir, "packages", "app");
+			mkdirSync(join(repoDir, ".git"), { recursive: true });
+			mkdirSync(subDir, { recursive: true });
+			createProjectAgent(repoDir, "repo-worker");
+
+			const result = discoverAgents(subDir, "project");
+			expect(result.projectAgentsDir).toBe(join(repoDir, CONFIG_DIR_NAME, "agents"));
+			expect(result.agents.map((a) => a.name)).toEqual(["repo-worker"]);
+		});
+
+		it("skips an agent file with malformed YAML frontmatter and keeps valid agents (S02R4-7)", () => {
+			const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+			createProjectAgent(tempDir, "broken", { raw: "---\nname: [\n---\nbody\n" });
+
+			const result = discoverAgents(tempDir, "project");
+			expect(result.agents.map((a) => a.name)).toEqual(["worker"]);
+			expect(warn).toHaveBeenCalledWith(expect.stringContaining("broken.md"));
+			warn.mockRestore();
 		});
 	});
 

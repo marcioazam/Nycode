@@ -7,6 +7,7 @@ import {
 	Input,
 	replaceControlCharacters,
 	Spacer,
+	stripTerminalSequences,
 	Text,
 	TruncatedText,
 	type TUI,
@@ -100,7 +101,9 @@ export class LoginDialogComponent extends Container implements Focusable {
 
 	private replaceInputWithSubmittedText(value: string): void {
 		this.contentContainer.children = this.contentContainer.children.map((child) =>
-			child === this.input ? new Text(`> ${value}`, 0, 0) : child,
+			child === this.input
+				? new Text(`> ${this.input.mask ? this.input.mask.repeat(value.length) : value}`, 0, 0)
+				: child,
 		);
 	}
 
@@ -131,7 +134,7 @@ export class LoginDialogComponent extends Container implements Focusable {
 		this.contentContainer.clear();
 		this.contentContainer.addChild(new Spacer(1));
 		const target = webUrl(url);
-		this.authUrl = new AuthUrlComponent(this.tui, target ?? replaceControlCharacters(url));
+		this.authUrl = new AuthUrlComponent(this.tui, url);
 		this.contentContainer.addChild(this.authUrl);
 
 		if (instructions) {
@@ -150,6 +153,7 @@ export class LoginDialogComponent extends Container implements Focusable {
 		this.authUrl = undefined;
 		info = {
 			...info,
+			userCode: replaceControlCharacters(stripTerminalSequences(info.userCode)),
 			openBrowserOnConfirm: info.openBrowserOnConfirm ?? true,
 			copyCodeOnConfirm: info.copyCodeOnConfirm ?? true,
 		};
@@ -210,6 +214,7 @@ export class LoginDialogComponent extends Container implements Focusable {
 	showManualInput(prompt: string): Promise<string> {
 		this.clearDeviceCodeAction();
 		this.input.setValue("");
+		this.input.mask = undefined;
 		this.contentContainer.addChild(new Spacer(1));
 		this.contentContainer.addChild(new Text(theme.fg("dim", prompt), 1, 0));
 		this.contentContainer.addChild(this.input);
@@ -226,7 +231,7 @@ export class LoginDialogComponent extends Container implements Focusable {
 	 * Called by onPrompt callback - show prompt and wait for input
 	 * Note: Does NOT clear content, appends to existing (preserves URL from showAuth)
 	 */
-	showPrompt(message: string, placeholder?: string): Promise<string> {
+	showPrompt(message: string, placeholder?: string, secret = false): Promise<string> {
 		this.clearDeviceCodeAction();
 		this.contentContainer.addChild(new Spacer(1));
 		this.contentContainer.addChild(new Text(theme.fg("text", message), 1, 0));
@@ -243,6 +248,8 @@ export class LoginDialogComponent extends Container implements Focusable {
 		);
 
 		this.input.setValue("");
+		// A secret (API key) is echoed as `*` so it never sits on screen or in scrollback.
+		this.input.mask = secret ? "*" : undefined;
 		this.tui.requestRender();
 
 		return new Promise((resolve, reject) => {

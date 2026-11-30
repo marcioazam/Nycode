@@ -276,7 +276,15 @@ function openModelSelector(ctx: TuiContext, initialSearch?: string): void {
 function openThinkingSelector(ctx: TuiContext): void {
 	const state = stateOf(ctx);
 	if (!state || readOnly(ctx, state)) return;
-	const levels = state.model?.thinkingLevels.length ? state.model.thinkingLevels : ["off"];
+	const defaultInfo =
+		!state.model && state.defaultModel
+			? state.catalog.find(
+					(entry) =>
+						entry.provider === state.defaultModel?.provider && entry.modelId === state.defaultModel?.modelId,
+				)
+			: undefined;
+	const available = state.model ? state.model.thinkingLevels : (defaultInfo?.thinkingLevels ?? []);
+	const levels = available.length ? available : ["off"];
 	const current = state.thinkingLevel ?? state.defaultModel?.thinkingLevel ?? "off";
 	const handle = ctx.overlay(
 		"thinking",

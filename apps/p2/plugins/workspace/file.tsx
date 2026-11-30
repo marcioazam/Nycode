@@ -214,7 +214,7 @@ export function WorkspaceFile({
 	useEffect(() => setCurrent(-1), [path, view]);
 	const jump = (step: number) => {
 		if (!mine.length) return;
-		const next = (current + step + mine.length) % mine.length;
+		const next = current < 0 && step < 0 ? mine.length - 1 : (current + step + mine.length) % mine.length;
 		setCurrent(next);
 		const comment = mine[next];
 		if (comment) body.current?.querySelector(`[data-comment="${comment.id}"]`)?.scrollIntoView({ block: "center" });

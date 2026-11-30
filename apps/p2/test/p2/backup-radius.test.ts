@@ -3,6 +3,9 @@
 // session's backup that restores equal to the session, and a refusal (403: the feature off) that stops uploads.
 
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { openStore, type Store, sqliteBackend } from "@nycode/chord";
@@ -12,12 +15,13 @@ import type { ConversationView, LiveState } from "@nycode/durable";
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { Backup } from "../../plugins/backup/contract.ts";
 import { Chat } from "../../plugins/chat/contract.ts";
-import { readRadiusConfig } from "../../plugins/radius/brain.ts";
+import { readRadiusConfig, writeRadiusConfig } from "../../plugins/radius/brain.ts";
 import { Sessions } from "../../plugins/sessions/contract.ts";
 import { RadiusSyncRemote } from "../../plugins/sync/radius-remote.ts";
+import { startServer } from "../../src/hosts/server.ts";
 import { backupFiles } from "../../src/runtime/backup.ts";
 import { clientHost, holdIn, localOwner, until } from "./helpers.ts";
-import { radiusFixture } from "./radius-fixture.ts";
+import { fakeRadius, radiusFixture } from "./radius-fixture.ts";
 
 const answered = (view: ConversationView | null | undefined) =>
 	JSON.stringify(view?.entries ?? []).includes("Echo:") && !(view?.docs["nycode.live"] as LiveState | undefined)?.run;
@@ -118,4 +122,50 @@ test("stops uploading when Radius refuses sync (403: the feature off), instead o
 	const requests = radius.sync.tokens.length;
 	await new Promise((resolve) => setTimeout(resolve, 3000));
 	assert.equal(radius.sync.tokens.length, requests);
+});
+
+test("starts backing up a session whose worker started before Radius signed in", async (t) => {
+	backupToRadius(t);
+	const directory = await mkdtemp(join(tmpdir(), "p2-radius-late-"));
+	const radius = await fakeRadius();
+	t.after(async () => {
+		await radius.close();
+		await rm(directory, { recursive: true, force: true });
+	});
+	const server = await startServer({ dataDir: directory, port: 0, fake: true, web: false });
+	t.after(() => server.close());
+
+	const owner = clientHost(await localOwner(server));
+	t.after(() => owner.close(BACKGROUND_CONTEXT).catch(() => {}));
+	const sessions = await holdIn(owner, Sessions, {}, "owner");
+	t.after(() => sessions.release());
+	const session = await sessions.create({ cwd: directory, title: "Started before sign-in" }, BACKGROUND_CONTEXT);
+	const chat = await holdIn(owner, Chat, { session: session.id, conversation: 1 }, "participant");
+	t.after(() => chat.release());
+	await chat.send({ text: "before radius sign-in", requestId: randomUUID() }, BACKGROUND_CONTEXT);
+	await until(chat.view, answered);
+
+	// Sign in to Radius after the session worker is already running.
+	const serverId = randomUUID();
+	await writeRadiusConfig(directory, {
+		gateway: radius.gateway,
+		serverId,
+		credential: {
+			type: "oauth",
+			access: "fixture-token",
+			refresh: "fixture-refresh",
+			expires: Date.now() + 3_600_000,
+		},
+	});
+
+	const backup = await server.host.get(Backup, {}, BACKGROUND_CONTEXT);
+	t.after(() => backup.release());
+	assert.equal(backup.device.value, serverId);
+	const name = `session-${session.id}`;
+	await until(
+		backup.statuses,
+		(value) => value?.[name]?.state === "synced" && (value[name]?.syncedHead ?? 0) > 0,
+		20_000,
+	);
+	assert.ok(radius.sync.stores.has(name), "the already-running session worker uploaded its store after sign-in");
 });

@@ -25,6 +25,37 @@ paths = [
 regexes = ['''https?://[A-Za-z0-9._-]+:[A-Za-z0-9._-]+@''']
 
 [[allowlists]]
+description = "Fake user:pass URLs in the SSE fault-injection and OTLP export redaction tests"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''packages/ai/test/http-sse-fault-injection\.test\.ts$''',
+  '''packages/coding-agent/test/harness/extensions/diagnostico/obs/exportar\.test\.ts$''',
+]
+regexes = ['''https?://[A-Za-z0-9._-]+:[A-Za-z0-9._-]+@''']
+
+[[allowlists]]
+description = "Fake GitHub token in the OTLP export redaction test (path + literal, stable across rebases unlike a fingerprint)"
+condition = "AND"
+regexTarget = "line"
+paths = ['''packages/coding-agent/test/harness/extensions/diagnostico/obs/exportar\.test\.ts$''']
+regexes = ['''ghp_1234567890abcdef123456''']
+
+[[allowlists]]
+description = "Fake bearer JWT, PEM block and API key the secret-redaction tests assert are masked"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''packages/ai/test/sanitize-error\.test\.ts$''',
+  '''packages/coding-agent/test/zcode-track2-security-io\.test\.ts$''',
+]
+regexes = [
+  '''Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\.abc123def456''',
+  '''-----BEGIN PRIVATE KEY-----\\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC''',
+  '''key=sk-live-0123456789abcdefghijklmnop''',
+]
+
+[[allowlists]]
 description = "Fake PEM block in the p2 fetch test"
 condition = "AND"
 regexTarget = "line"

@@ -76,12 +76,28 @@ export interface CallToolResult {
  */
 export type LlmContent = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 
+/**
+ * Strip a `data:<mime>;base64,` prefix when an MCP server returns a data URI instead of raw base64,
+ * adopting a valid `image/*` media type from the URI when present.
+ */
+export function stripDataUriImagePrefix(data: string, fallbackMimeType: string): { data: string; mimeType: string } {
+	const match = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?;base64,([\s\S]*)$/i.exec(data.trim());
+	if (!match) return { data, mimeType: fallbackMimeType };
+	const declaredMime = match[1]?.toLowerCase();
+	return {
+		data: match[2],
+		mimeType: declaredMime?.startsWith("image/") ? declaredMime : fallbackMimeType,
+	};
+}
+
 function blockToLlmContent(block: ContentBlock): LlmContent {
 	switch (block.type) {
 		case "text":
 			return { type: "text", text: block.text };
-		case "image":
-			return { type: "image", data: block.data, mimeType: block.mimeType };
+		case "image": {
+			const normalized = stripDataUriImagePrefix(block.data, block.mimeType);
+			return { type: "image", data: normalized.data, mimeType: normalized.mimeType };
+		}
 		case "audio":
 			return { type: "text", text: `[audio ${block.mimeType} omitted]` };
 		case "resource_link":
@@ -90,7 +106,8 @@ function blockToLlmContent(block: ContentBlock): LlmContent {
 			const resource = block.resource;
 			if ("text" in resource) return { type: "text", text: resource.text };
 			if (resource.mimeType?.startsWith("image/")) {
-				return { type: "image", data: resource.blob, mimeType: resource.mimeType };
+				const normalized = stripDataUriImagePrefix(resource.blob, resource.mimeType);
+				return { type: "image", data: normalized.data, mimeType: normalized.mimeType };
 			}
 			return {
 				type: "text",

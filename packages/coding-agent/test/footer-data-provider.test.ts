@@ -14,7 +14,7 @@ vi.mock("child_process", () => ({
 			_options: unknown,
 			callback: (error: Error | null, stdout: string, stderr: string) => void,
 		) => {
-			if (args[1] === "symbolic-ref") {
+			if (args.includes("symbolic-ref")) {
 				setTimeout(
 					() =>
 						callback(
@@ -30,7 +30,7 @@ vi.mock("child_process", () => ({
 		},
 	),
 	spawnSync: vi.fn((_command: string, args: readonly string[]) => {
-		if (args[1] === "symbolic-ref") {
+		if (args.includes("symbolic-ref")) {
 			return { status: resolvedBranch ? 0 : 1, stdout: resolvedBranch ? `${resolvedBranch}\n` : "", stderr: "" };
 		}
 		return { status: 1, stdout: "", stderr: "" };
@@ -38,6 +38,7 @@ vi.mock("child_process", () => ({
 }));
 
 import { FooterDataProvider } from "../src/core/footer-data-provider.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../src/utils/git.ts";
 
 type WorktreeFixture = {
 	worktreeDir: string;
@@ -136,13 +137,18 @@ describe("FooterDataProvider reftable branch detection", () => {
 			expect(provider.getGitBranch()).toBe("main");
 			expect(vi.mocked(spawnSync)).toHaveBeenCalledWith(
 				"git",
-				["--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD"],
+				[...SAFE_INTERNAL_GIT_CONFIG_ARGS, "--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD"],
 				expect.objectContaining({
 					cwd: expect.stringMatching(/repo$/),
+					env: expect.objectContaining({ GIT_TERMINAL_PROMPT: "0" }),
 					encoding: "utf8",
 					stdio: ["ignore", "pipe", "ignore"],
+					timeout: 5000,
 				}),
 			);
+			// Audit 25: inherited repo-local GIT_* variables never reach the footer's git.
+			const options = vi.mocked(spawnSync).mock.calls[0]?.[2] as { env?: NodeJS.ProcessEnv } | undefined;
+			expect(options?.env?.GIT_DIR).toBeUndefined();
 		} finally {
 			provider.dispose();
 		}
@@ -274,6 +280,46 @@ describe("FooterDataProvider reftable branch detection", () => {
 		} finally {
 			provider.dispose();
 			vi.useRealTimers();
+		}
+	});
+
+	it("discards an in-flight branch refresh when setCwd switches to another repository", async () => {
+		const repoA = join(tempDir, "repo-a");
+		mkdirSync(join(repoA, ".git", "reftable"), { recursive: true });
+		writeFileSync(join(repoA, ".git", "HEAD"), "ref: refs/heads/.invalid\n");
+
+		const repoB = join(tempDir, "repo-b");
+		mkdirSync(join(repoB, ".git"), { recursive: true });
+		writeFileSync(join(repoB, ".git", "HEAD"), "ref: refs/heads/branch-b\n");
+
+		resolvedBranch = "branch-a";
+		let finishRepoARefresh: (() => void) | undefined;
+		const repoARefreshStarted = new Promise<void>((resolve) => {
+			vi.mocked(execFile).mockImplementationOnce(((_cmd: unknown, _args: unknown, _opts: unknown, cb: unknown) => {
+				resolve();
+				finishRepoARefresh = () => {
+					(cb as (error: Error | null, stdout: string, stderr: string) => void)(null, "branch-a\n", "");
+				};
+				return {} as never;
+			}) as unknown as typeof execFile);
+		});
+
+		const provider = new FooterDataProvider(repoA);
+		try {
+			expect(provider.getGitBranch()).toBe("branch-a");
+
+			const refreshPromise = (
+				provider as unknown as { refreshGitBranchAsync: () => Promise<void> }
+			).refreshGitBranchAsync();
+			await repoARefreshStarted;
+
+			provider.setCwd(repoB);
+			finishRepoARefresh?.();
+			await refreshPromise;
+
+			expect(provider.getGitBranch()).toBe("branch-b");
+		} finally {
+			provider.dispose();
 		}
 	});
 });

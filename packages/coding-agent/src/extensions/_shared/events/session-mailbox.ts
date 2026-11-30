@@ -26,6 +26,8 @@ interface Box {
 	current: ExtensionAPI | undefined;
 	/** Whether the current session has had a turn, so a delivery may start one. */
 	prompted: boolean;
+	/** Monotonic branch epoch incremented on `/tree` navigation to fence stale branch-bound work. */
+	branchGeneration: number;
 	pending: Delivery[];
 }
 
@@ -41,8 +43,14 @@ export interface SessionMailbox {
 	markPrompted: (nycode: ExtensionAPI) => void;
 	/** The instance's session is ending; later deliveries wait for the next attach. */
 	detach: (nycode: ExtensionAPI) => void;
+	/** Current monotonic branch generation for fencing branch-scoped async completions. */
+	generation: () => number;
+	/** Advance the branch generation (e.g. after `/tree` rewinds or switches branches). */
+	advanceGeneration: () => number;
 	/** Run now on the current instance, or hold until one attaches. */
 	deliver: (delivery: Delivery) => void;
+	/** Deliver only if `branchGeneration` still equals `expectedGeneration`; returns false when fenced out. */
+	deliverInGeneration: (expectedGeneration: number, delivery: Delivery) => boolean;
 }
 
 export function sessionMailbox(name: string): SessionMailbox {
@@ -50,7 +58,7 @@ export function sessionMailbox(name: string): SessionMailbox {
 	const box = (): Box => {
 		const existing = slot.get();
 		if (existing) return existing;
-		const created: Box = { current: undefined, prompted: false, pending: [] };
+		const created: Box = { current: undefined, prompted: false, branchGeneration: 0, pending: [] };
 		slot.set(created);
 		return created;
 	};
@@ -75,10 +83,31 @@ export function sessionMailbox(name: string): SessionMailbox {
 			const state = box();
 			if (state.current === nycode) state.current = undefined;
 		},
+		generation() {
+			return box().branchGeneration;
+		},
+		advanceGeneration() {
+			const state = box();
+			state.branchGeneration++;
+			return state.branchGeneration;
+		},
 		deliver(delivery) {
 			const state = box();
 			if (state.current) delivery(state.current, state.prompted);
 			else state.pending.push(delivery);
+		},
+		deliverInGeneration(expectedGeneration, delivery) {
+			const state = box();
+			if (state.branchGeneration !== expectedGeneration) {
+				return false;
+			}
+			const guarded: Delivery = (nycode, startsTurn) => {
+				if (box().branchGeneration !== expectedGeneration) return;
+				delivery(nycode, startsTurn);
+			};
+			if (state.current) guarded(state.current, state.prompted);
+			else state.pending.push(guarded);
+			return true;
 		},
 	};
 }

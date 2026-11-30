@@ -80,6 +80,14 @@ export class OwnQuery extends NamedQueryHandle {
 	) {
 		super();
 		this.label = `${owner}: query "${name}"`;
+		// Declaration policy: report unknown projected columns at declaration, not late in SQLite.
+		if (options.reads !== undefined) {
+			for (const column of options.reads) {
+				if (!handle.definition.byName.has(column)) {
+					throw new Error(`${this.label}: table "${handle.definition.name}" has no column "${column}"`);
+				}
+			}
+		}
 		this.handle = handle;
 		this.#builder = builder;
 		this.#projection = {

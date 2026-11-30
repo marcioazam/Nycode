@@ -624,19 +624,73 @@ let gameState: GameState = createInitialState();
 let component: TicTacToeComponent | null = null;
 let gameActive = false;
 
+function isCell(value: unknown): value is Cell {
+	return value === " " || value === "X" || value === "O";
+}
+
+function isGameStatus(value: unknown): value is GameStatus {
+	return value === "playing" || value === "win_X" || value === "win_O" || value === "draw";
+}
+
+function parseBoardDetails(value: unknown): BoardDetails | undefined {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+	const record = value as Record<string, unknown>;
+	const { board, agentCursorRow, agentCursorCol, status, currentTurn } = record;
+	if (
+		!Array.isArray(board) ||
+		board.length !== 3 ||
+		!board.every((row) => Array.isArray(row) && row.length === 3 && row.every(isCell))
+	) {
+		return undefined;
+	}
+	if (
+		typeof agentCursorRow !== "number" ||
+		!Number.isInteger(agentCursorRow) ||
+		agentCursorRow < 0 ||
+		agentCursorRow > 2
+	) {
+		return undefined;
+	}
+	if (
+		typeof agentCursorCol !== "number" ||
+		!Number.isInteger(agentCursorCol) ||
+		agentCursorCol < 0 ||
+		agentCursorCol > 2
+	) {
+		return undefined;
+	}
+	if (!isGameStatus(status)) return undefined;
+	if (currentTurn !== "X" && currentTurn !== "O") return undefined;
+
+	return {
+		board: (board as Cell[][]).map((row) => [...row]),
+		agentCursorRow,
+		agentCursorCol,
+		status,
+		currentTurn,
+	};
+}
+
 function reconstructState(ctx: ExtensionContext): void {
 	gameState = createInitialState();
 	gameActive = false;
 
 	for (const entry of ctx.sessionManager.getBranch()) {
-		if (entry.type !== "message") continue;
-		const msg = entry.message;
-		if (msg.role !== "toolResult") continue;
-		if (msg.toolName !== "tic_tac_toe" && msg.toolName !== "tic_tac_toe_see_board") continue;
+		let rawDetails: unknown;
+		if (entry.type === "custom" && entry.customType === SAVE_TYPE) {
+			rawDetails = entry.data;
+		} else if (entry.type === "message") {
+			const msg = entry.message;
+			if (msg.role !== "toolResult") continue;
+			if (msg.toolName !== "tic_tac_toe" && msg.toolName !== "tic_tac_toe_see_board") continue;
+			rawDetails = msg.details;
+		} else {
+			continue;
+		}
 
-		const details = msg.details as BoardDetails | undefined;
+		const details = parseBoardDetails(rawDetails);
 		if (details) {
-			gameState.board = details.board.map((row) => [...row]);
+			gameState.board = details.board;
 			gameState.agentCursorRow = details.agentCursorRow;
 			gameState.agentCursorCol = details.agentCursorCol;
 			gameState.status = details.status;
@@ -875,12 +929,13 @@ Decide the target cell first, then dump every action for the turn in one go.
 		executionMode: "sequential" as ToolExecutionMode,
 
 		async execute(_toolCallId, params, _signal, _onUpdate, _ctx) {
-			const actionDelay = ACTION_DELAYS[params.action];
+			const action = params.action as Action;
+			const actionDelay = ACTION_DELAYS[action];
 			if (actionDelay > 0) await delay(actionDelay);
 
 			let result: string;
 
-			switch (params.action) {
+			switch (action) {
 				case "move_up":
 					if (gameState.agentCursorRow > 0) gameState.agentCursorRow--;
 					result = `Moved up. Cursor: (${gameState.agentCursorRow}, ${gameState.agentCursorCol})`;

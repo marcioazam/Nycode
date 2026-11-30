@@ -7,11 +7,14 @@
  * cru em inglês (nycode memory.ts), então a ação vem dos args e o desfecho/contagem do texto.
  */
 import { visibleWidth } from "@nycode/tui";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { icon, nerdFont } from "../icons.ts";
 import { NASCE_MS, nasce } from "../moldura/nasce.ts";
 import { fitLine } from "../motion/chrome.ts";
 import { anima, respira } from "../motion/motion.ts";
 import { idadeFim, tocar } from "../motion/vivo.ts";
+
+const limpo = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
 export type Acao = "save" | "read" | "delete" | "list";
 export type MemVisto = { nome: string; erro?: string; trecho: string[] };
@@ -57,12 +60,13 @@ export function resumoMemoria(result: unknown, args: Record<string, unknown> | u
 		.map((b) => b.text ?? "")
 		.join("\n");
 	const acao = acaoDe(args);
-	const nome =
+	const nome = limpo(
 		acao === "list"
 			? ""
 			: (/^(?:Saved|Deleted) memory (.+?)(?:[.,]| from )/.exec(texto)?.[1] ??
-				(typeof args?.name === "string" ? args.name : ""));
-	const motivo =
+					(typeof args?.name === "string" ? args.name : "")),
+	);
+	const rawMotivo =
 		ERROS.find(([re]) => re.test(texto))?.[1] ??
 		(erro
 			? (texto
@@ -70,6 +74,7 @@ export function resumoMemoria(result: unknown, args: Record<string, unknown> | u
 					.find((l) => l.trim())
 					?.trim() ?? "erro")
 			: undefined);
+	const motivo = rawMotivo ? limpo(rawMotivo) : undefined;
 	if (motivo) return { nome, erro: motivo, trecho: [] };
 	if (acao === "read")
 		return {
@@ -77,12 +82,15 @@ export function resumoMemoria(result: unknown, args: Record<string, unknown> | u
 			trecho: texto
 				.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "")
 				.split("\n")
-				.map((l) => l.trimEnd())
+				.map((l) => limpo(l).trimEnd())
 				.filter((l) => l.trim())
 				.slice(0, 2),
 		};
 	if (acao !== "list") return { nome, trecho: [] };
-	const nomes = texto.split("\n").flatMap((l) => /^- \[([^\]]+)\]/.exec(l)?.[1] ?? []);
+	const nomes = texto.split("\n").flatMap((l) => {
+		const m = /^- \[([^\]]+)\]/.exec(l)?.[1];
+		return m ? [limpo(m)] : [];
+	});
 	return {
 		nome: `${nomes.length} ${nomes.length === 1 ? "memória" : "memórias"}`,
 		trecho: nomes.length
@@ -109,15 +117,16 @@ export function linhaMemoria(
 	const ic = roda ? respira(t, now, mem, "accent") : t.fg("muted", mem);
 	const sep = t.fg("dim", " · ");
 	const chave = roda || !acao ? undefined : v?.erro ? "erro" : acao;
-	const nome = v?.nome ?? (acao === "list" ? "" : typeof args?.name === "string" ? args.name : "");
-	const esq = `${ic} ${t.fg("text", t.bold("Memory"))}${chave ? sep + t.fg(COR[chave], PALAVRA[chave]) : ""}${nome ? sep + t.fg("text", nome) : ""}${!roda && v?.erro ? sep + t.fg("error", v.erro) : ""}`;
+	const nome = limpo(v?.nome ?? (acao === "list" ? "" : typeof args?.name === "string" ? args.name : ""));
+	const erroTexto = v?.erro ? limpo(v.erro) : undefined;
+	const esq = `${ic} ${t.fg("text", t.bold("Memory"))}${chave ? sep + t.fg(COR[chave], PALAVRA[chave]) : ""}${nome ? sep + t.fg("text", nome) : ""}${!roda && erroTexto ? sep + t.fg("error", erroTexto) : ""}`;
 	const dir = hora ? t.fg("dim", hora) : "";
 	const rw = visibleWidth(dir);
 	const e = fitLine(esq, Math.max(1, w - rw - (rw ? 2 : 0)));
 	const linha = e + (rw ? " ".repeat(Math.max(2, w - visibleWidth(e) - rw)) + dir : "");
 	const rows = [
 		fitLine(linha, w),
-		...(roda ? [] : (v?.trecho ?? []).map((l) => `   ${t.fg("muted", fitLine(l, w - 3))}`)),
+		...(roda ? [] : (v?.trecho ?? []).map((l) => `   ${t.fg("muted", fitLine(limpo(l), w - 3))}`)),
 	];
 	return nasce(rows, t, anima() ? idadeFim(ctx, NASCE_MS, o.agora?.()) : undefined);
 }

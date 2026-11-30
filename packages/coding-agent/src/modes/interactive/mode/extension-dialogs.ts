@@ -26,6 +26,9 @@ import type { BlockedStatus } from "../program-status-reporter.ts";
 import { getAvailableThemesWithPaths, getEditorTheme, getThemeByName, Theme, theme } from "../theme/theme.ts";
 import type { ExtensionDialogComponent } from "./helpers.ts";
 
+// Long enough to swallow an Enter already in flight when a permission prompt opens, short enough not to be noticed.
+const PERMISSION_CONFIRM_GUARD_MS = 400;
+
 /** The extension UI context and its dialogs: selector, confirm, input, editor, custom and notify. */
 export const extensionDialogMethods = {
 	createExtensionUIContext(this: InteractiveMode): ExtensionUIContext {
@@ -148,7 +151,13 @@ export const extensionDialogMethods = {
 				options,
 				(option) => finish(option),
 				() => finish(undefined),
-				{ tui: this.ui, timeout: opts?.timeout, onToggleToolsExpanded: () => this.toggleToolOutputExpansion() },
+				{
+					tui: this.ui,
+					timeout: opts?.timeout,
+					onToggleToolsExpanded: () => this.toggleToolOutputExpansion(),
+					// Permission prompts open while the user may still be typing: typeahead must not answer them.
+					confirmGuardMs: blocked.kind === "permission" ? PERMISSION_CONFIRM_GUARD_MS : 0,
+				},
 			);
 			this.pushExtensionDialog(selector, blocked);
 		});
@@ -357,6 +366,7 @@ export const extensionDialogMethods = {
 	): Promise<T> {
 		const savedText = this.editor.getExpandedText?.() ?? this.editor.getText();
 		const isOverlay = options?.overlay ?? false;
+		const uiGeneration = this.extensionUIGeneration;
 
 		return new Promise((resolve, reject) => {
 			let component: ExtensionDialogComponent | undefined;
@@ -368,13 +378,15 @@ export const extensionDialogMethods = {
 
 			const restoreEditor = () => {
 				if (component) this.removeExtensionDialog(component);
-				this.editor.setText(savedText);
-				this.ui.requestRender();
+				if (this.extensionUIGeneration === uiGeneration) {
+					this.editor.setText(savedText);
+					this.ui.requestRender();
+				}
 			};
 
-			const disposeComponent = () => {
+			const disposeComponent = (target: ExtensionDialogComponent | undefined = component) => {
 				try {
-					component?.dispose?.();
+					target?.dispose?.();
 				} catch {
 					/* ignore dispose errors */
 				}
@@ -404,7 +416,10 @@ export const extensionDialogMethods = {
 
 			Promise.resolve(factory(this.ui, theme, this.keybindings, close))
 				.then((c) => {
-					if (closed) return;
+					if (closed || this.extensionUIGeneration !== uiGeneration) {
+						disposeComponent(c);
+						return;
+					}
 					component = c;
 					if (isOverlay) {
 						// Resolve overlay options - can be static or dynamic function
@@ -430,7 +445,7 @@ export const extensionDialogMethods = {
 					}
 				})
 				.catch((err) => {
-					if (closed) return;
+					if (closed || this.extensionUIGeneration !== uiGeneration) return;
 					if (!isOverlay) restoreEditor();
 					reject(err);
 				});

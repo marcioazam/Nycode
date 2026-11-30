@@ -2,7 +2,7 @@
 // value, deleting. Changes apply when the VM starts next.
 import { BACKGROUND_CONTEXT } from "@p2/app/v1";
 import { errorText, useObject } from "@p2/app/v1/web";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { SandboxSecrets, type SecretInfoView } from "./contract.ts";
 import { SECRET_PRESETS } from "./secret-presets.ts";
 
@@ -18,29 +18,58 @@ type Draft = { preset: string; name: string; value: string; hosts: string; exist
 /** Secrets of sandbox `sandbox`; `onChanged` after a change (the VM's configuration is no longer current). */
 export function SecretsSection({ sandbox, onChanged }: { sandbox: string; onChanged: () => void }) {
 	const service = useObject(SandboxSecrets, {});
-	const [secrets, setSecrets] = useState<SecretInfoView[]>();
-	const [draft, setDraft] = useState<Draft>();
-	const [error, setError] = useState<string>();
-	const [busy, setBusy] = useState(false);
-	const load = useCallback(() => {
-		if (!service) return;
-		service
-			.list({ name: sandbox }, BACKGROUND_CONTEXT)
-			.then(setSecrets, (reason: unknown) => setError(errorText(reason)));
-	}, [service, sandbox]);
-	useEffect(() => load(), [load]);
-	const run = async (operation: () => Promise<unknown>) => {
-		setBusy(true);
-		setError(undefined);
+	const [loaded, setLoaded] = useState<{ sandbox: string; list: SecretInfoView[] }>();
+	const [draftState, setDraftState] = useState<{ sandbox: string; draft: Draft }>();
+	const [errorState, setErrorState] = useState<{ sandbox: string; message: string }>();
+	const [busySandbox, setBusySandbox] = useState<string>();
+	const activeSandbox = useRef(sandbox);
+	activeSandbox.current = sandbox;
+	const loadGeneration = useRef(0);
+
+	const secrets = loaded?.sandbox === sandbox ? loaded.list : undefined;
+	const draft = draftState?.sandbox === sandbox ? draftState.draft : undefined;
+	const error = errorState?.sandbox === sandbox ? errorState.message : undefined;
+	const busy = busySandbox === sandbox;
+
+	const setDraft = (next: Draft | undefined) => setDraftState(next ? { sandbox, draft: next } : undefined);
+
+	const load = useCallback(
+		(target: string) => {
+			if (!service) return;
+			const generation = ++loadGeneration.current;
+			service.list({ name: target }, BACKGROUND_CONTEXT).then(
+				(list) => {
+					if (loadGeneration.current !== generation || activeSandbox.current !== target) return;
+					setLoaded({ sandbox: target, list });
+				},
+				(reason: unknown) => {
+					if (loadGeneration.current !== generation || activeSandbox.current !== target) return;
+					setErrorState({ sandbox: target, message: errorText(reason) });
+				},
+			);
+		},
+		[service],
+	);
+	useEffect(() => {
+		load(sandbox);
+		return () => {
+			loadGeneration.current += 1;
+		};
+	}, [load, sandbox]);
+
+	const run = async (target: string, operation: () => Promise<unknown>) => {
+		setBusySandbox(target);
+		setErrorState((current) => (current?.sandbox === target ? undefined : current));
 		try {
 			await operation();
-			setDraft(undefined);
-			load();
 			onChanged();
+			if (activeSandbox.current !== target) return;
+			setDraftState((current) => (current?.sandbox === target ? undefined : current));
+			load(target);
 		} catch (reason) {
-			setError(errorText(reason));
+			if (activeSandbox.current === target) setErrorState({ sandbox: target, message: errorText(reason) });
 		} finally {
-			setBusy(false);
+			setBusySandbox((current) => (current === target ? undefined : current));
 		}
 	};
 	const choose = (id: string) => {
@@ -88,10 +117,11 @@ export function SecretsSection({ sandbox, onChanged }: { sandbox: string; onChan
 					onSubmit={(event) => {
 						event.preventDefault();
 						if (!service) return;
-						void run(() =>
+						const target = sandbox;
+						void run(target, () =>
 							service.set(
 								{
-									sandbox,
+									sandbox: target,
 									name: draft.name.trim(),
 									...(draft.value ? { value: draft.value } : {}),
 									hosts,
@@ -154,9 +184,12 @@ export function SecretsSection({ sandbox, onChanged }: { sandbox: string; onChan
 								type="button"
 								className="text-action danger"
 								disabled={busy}
-								onClick={() =>
-									void run(() => service.delete({ sandbox, name: draft.name }, BACKGROUND_CONTEXT))
-								}
+								onClick={() => {
+									const target = sandbox;
+									void run(target, () =>
+										service.delete({ sandbox: target, name: draft.name }, BACKGROUND_CONTEXT),
+									);
+								}}
 							>
 								Delete secret
 							</button>

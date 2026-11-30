@@ -7,14 +7,20 @@ import { fileURLToPath } from "node:url";
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const variant = process.env.NYCODE_EVAL_VARIANT;
 
-function parseId(name: string): number {
-	const value = Number(process.env[name]);
-	if (!Number.isSafeInteger(value) || value < 1) throw new Error(`${name} must be a positive integer.`);
+export function parseId(name: string, options?: { allowZero?: boolean; env?: NodeJS.ProcessEnv }): number {
+	const raw = (options?.env ?? process.env)[name];
+	const allowZero = options?.allowZero ?? false;
+	const min = allowZero ? 0 : 1;
+	const expected = allowZero ? "non-negative" : "positive";
+	if (raw === undefined || !/^\d+$/.test(raw)) {
+		throw new Error(`${name} must be a ${expected} integer.`);
+	}
+	const value = Number(raw);
+	if (!Number.isSafeInteger(value) || value < min) {
+		throw new Error(`${name} must be a ${expected} integer.`);
+	}
 	return value;
 }
-
-const sandboxUid = parseId("NYCODE_EVAL_SANDBOX_UID");
-const sandboxGid = parseId("NYCODE_EVAL_SANDBOX_GID");
 
 function assertDirectoryEntries(path: string, expectedEntries: readonly string[]): void {
 	const actual = readdirSync(path).sort();
@@ -77,7 +83,7 @@ function assertRootOnly(path: string): void {
 	}
 }
 
-function assertSandboxCannotRead(path: string): void {
+function assertSandboxCannotRead(path: string, sandboxUid: number, sandboxGid: number): void {
 	const method = statSync(path).isDirectory() ? "readdirSync" : "readFileSync";
 	const probe = spawnSync(process.execPath, ["--eval", `require("node:fs").${method}(${JSON.stringify(path)})`], {
 		uid: sandboxUid,
@@ -87,66 +93,79 @@ function assertSandboxCannotRead(path: string): void {
 	if (probe.status === 0) throw new Error(`The model-facing user can read evaluator source: ${path}`);
 }
 
-assertWorkspace();
-const evalRoot = "/repo/packages/evals/evals";
-for (const path of [
-	evalRoot,
-	"/repo/packages/evals/src",
-	"/repo/packages/evals/docker",
-	"/repo/packages/evals/vitest.evals.config.ts",
-	"/repo/vitest.base.ts",
-]) {
-	assertRootOnly(path);
-	assertSandboxCannotRead(path);
+function runEntrypoint(): void {
+	const sandboxUid = parseId("NYCODE_EVAL_SANDBOX_UID");
+	const sandboxGid = parseId("NYCODE_EVAL_SANDBOX_GID");
+
+	assertWorkspace();
+	const evalRoot = "/repo/packages/evals/evals";
+	for (const path of [
+		evalRoot,
+		"/repo/packages/evals/src",
+		"/repo/packages/evals/docker",
+		"/repo/packages/evals/vitest.evals.config.ts",
+		"/repo/vitest.base.ts",
+	]) {
+		assertRootOnly(path);
+		assertSandboxCannotRead(path, sandboxUid, sandboxGid);
+	}
+	const codingAgentEntry = fileURLToPath(import.meta.resolve("@nycode/coding-agent"));
+	if (codingAgentEntry !== "/repo/node_modules/@nycode/coding-agent/dist/index.js") {
+		throw new Error(`Eval does not resolve nycode-coding-agent from dist: ${codingAgentEntry}`);
+	}
+
+	const agentDir = "/tmp/nycode-eval-host-agent";
+	mkdirSync(agentDir, { recursive: true });
+	const authSource = "/run/nycode-eval-secrets/auth.json";
+	if (existsSync(authSource)) copyFileSync(authSource, join(agentDir, "auth.json"));
+	chownTree(agentDir, sandboxUid, sandboxGid);
+	chownTree("/artifacts", sandboxUid, sandboxGid);
+	process.env.HOME = "/tmp/nycode-eval-bootstrap";
+	process.env.USERPROFILE = process.env.HOME;
+	process.env.NYCODE_CODING_AGENT_DIR = agentDir;
+	process.env.NYCODE_EVAL_CONTAINER = "1";
+	process.umask(0o022);
+
+	const require = createRequire(import.meta.url);
+	const vitestCli = resolve(dirname(require.resolve("vitest/package.json")), "vitest.mjs");
+	const inputArgs = process.argv.slice(2);
+	const discover = inputArgs.includes("--discover");
+	const vitestArgs = inputArgs.filter((argument) => argument !== "--discover");
+	const evalFiles = vitestArgs.filter((argument) => argument.endsWith(".eval.ts"));
+	if (evalFiles.length === 0) throw new Error("The container runner requires an explicit eval file.");
+
+	for (const evalFile of evalFiles) {
+		assertRootOnly(evalFile);
+		assertSandboxCannotRead(evalFile, sandboxUid, sandboxGid);
+	}
+
+	const commandArgs = discover
+		? [vitestCli, "list", "--config", "vitest.evals.config.ts", ...vitestArgs, "--json=/artifacts/discovered-tests.json"]
+		: [
+				vitestCli,
+				"run",
+				"--config",
+				"vitest.evals.config.ts",
+				...vitestArgs,
+				"--reporter=vitest-evals/reporter",
+				"--reporter=json",
+				"--outputFile=/artifacts/vitest.json",
+			];
+	const result = spawnSync(process.execPath, commandArgs, { cwd: packageRoot, stdio: "inherit", env: process.env });
+	if (result.error) throw result.error;
+
+	const artifactUid = process.env.NYCODE_EVAL_ARTIFACT_UID;
+	const artifactGid = process.env.NYCODE_EVAL_ARTIFACT_GID;
+	if (artifactUid !== undefined && artifactGid !== undefined) {
+		chownTree(
+			"/artifacts",
+			parseId("NYCODE_EVAL_ARTIFACT_UID", { allowZero: true }),
+			parseId("NYCODE_EVAL_ARTIFACT_GID", { allowZero: true }),
+		);
+	}
+	process.exit(result.status ?? 1);
 }
-const codingAgentEntry = fileURLToPath(import.meta.resolve("@nycode/coding-agent"));
-if (codingAgentEntry !== "/repo/node_modules/@nycode/coding-agent/dist/index.js") {
-	throw new Error(`Eval does not resolve nycode-coding-agent from dist: ${codingAgentEntry}`);
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+	runEntrypoint();
 }
-
-const agentDir = "/tmp/nycode-eval-host-agent";
-mkdirSync(agentDir, { recursive: true });
-const authSource = "/run/nycode-eval-secrets/auth.json";
-if (existsSync(authSource)) copyFileSync(authSource, join(agentDir, "auth.json"));
-chownTree(agentDir, sandboxUid, sandboxGid);
-chownTree("/artifacts", sandboxUid, sandboxGid);
-process.env.HOME = "/tmp/nycode-eval-bootstrap";
-process.env.USERPROFILE = process.env.HOME;
-process.env.NYCODE_CODING_AGENT_DIR = agentDir;
-process.env.NYCODE_EVAL_CONTAINER = "1";
-process.umask(0o022);
-
-const require = createRequire(import.meta.url);
-const vitestCli = resolve(dirname(require.resolve("vitest/package.json")), "vitest.mjs");
-const inputArgs = process.argv.slice(2);
-const discover = inputArgs.includes("--discover");
-const vitestArgs = inputArgs.filter((argument) => argument !== "--discover");
-const evalFiles = vitestArgs.filter((argument) => argument.endsWith(".eval.ts"));
-if (evalFiles.length === 0) throw new Error("The container runner requires an explicit eval file.");
-
-for (const evalFile of evalFiles) {
-	assertRootOnly(evalFile);
-	assertSandboxCannotRead(evalFile);
-}
-
-const commandArgs = discover
-	? [vitestCli, "list", "--config", "vitest.evals.config.ts", ...vitestArgs, "--json=/artifacts/discovered-tests.json"]
-	: [
-			vitestCli,
-			"run",
-			"--config",
-			"vitest.evals.config.ts",
-			...vitestArgs,
-			"--reporter=vitest-evals/reporter",
-			"--reporter=json",
-			"--outputFile=/artifacts/vitest.json",
-		];
-const result = spawnSync(process.execPath, commandArgs, { cwd: packageRoot, stdio: "inherit", env: process.env });
-if (result.error) throw result.error;
-
-const artifactUid = process.env.NYCODE_EVAL_ARTIFACT_UID;
-const artifactGid = process.env.NYCODE_EVAL_ARTIFACT_GID;
-if (artifactUid !== undefined && artifactGid !== undefined) {
-	chownTree("/artifacts", parseId("NYCODE_EVAL_ARTIFACT_UID"), parseId("NYCODE_EVAL_ARTIFACT_GID"));
-}
-process.exit(result.status ?? 1);

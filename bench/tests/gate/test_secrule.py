@@ -84,3 +84,136 @@ def test_clean_base_keeps_the_observed_all_pass_security_base(tmp_path: Path) ->
         for r in gs.draw(m, "a", random.Random(i)).base
         if r["suite"] == "s1"
     )
+
+
+def test_neutral_keeps_security_tasks_at_k3_in_look2_and_neutralises_security_rule() -> (
+    None
+):
+    from collections import Counter
+
+    from bench import gate
+
+    def make_row(
+        suite: str, task_id: str, rep: int, security: bool, cost: float, passed: bool
+    ) -> dict[str, object]:
+        return {
+            "suite": suite,
+            "task_id": task_id,
+            "rep": rep,
+            "passed": passed,
+            "cost_usd": cost,
+            "wall_s": 1.0,
+            "security": security,
+            "turns": 5,
+            "error": None,
+        }
+
+    # 8 common tasks + 1 security task, all passing in base; candidate cost is +8% (COST1=1.05 < 1.08 <= COST_MAX=1.10)
+    # so look 1 continues into look 2, where security tasks must stay at k3 (not be extended to 5 reps).
+    common_tasks = [
+        gs.Task(
+            f"t{i}",
+            "s4",
+            False,
+            12,
+            1.0,
+            tuple(make_row("s4", f"t{i}", r, False, 1.0, True) for r in range(12)),
+            True,
+        )
+        for i in range(8)
+    ]
+    sec_task = gs.Task(
+        "secx",
+        "s1",
+        True,
+        12,
+        1.0,
+        tuple(make_row("s1", "secx", r, True, 1.0, True) for r in range(12)),
+        True,
+    )
+    tasks = [*common_tasks, sec_task]
+    base = [r for t in tasks for r in t.pool]
+
+    # Case 1: all candidate reps pass, cost +8% triggers look 2.
+    streams_pass = {
+        t.id: [
+            make_row(t.suite, t.id, r, t.security, 1.08, True)
+            for r in range(t.stream_len)
+        ]
+        for t in tasks
+    }
+    draw_pass = gs.Draw(base, streams_pass, tasks)
+
+    real_verdict, real_runs, real_usd = gs.flow(draw_pass, True, 200, PRM)
+    neut_draw = gs.neutral(draw_pass)
+    g_neut = neut_draw.grower(True)
+    v_neut, neut_c_runs, _ = gate.decide(
+        neut_draw.base,
+        g_neut.runs,
+        gs.META,
+        gs.META,
+        g_neut,
+        True,
+        n_boot=200,
+        alpha1=PRM[0],
+        cost1=PRM[1],
+        turns1=PRM[2],
+    )
+    counts = Counter(r["task_id"] for r in neut_c_runs)
+    assert real_verdict == "PASS"
+    assert v_neut["verdict"] == "PASS"
+    assert counts["secx"] == 3
+    assert all(counts[f"t{i}"] == 3 for i in range(8))
+    assert (len(neut_c_runs), g_neut.usd) == (real_runs, real_usd)
+
+    # Case 2: security task fails 2 of 3 initial reps with enough passing common tasks that accuracy still passes at
+    # look 2 (real gate fails on security; neutral draw passes without extending secx in look 2).
+    many_common = [
+        gs.Task(
+            f"t{i}",
+            "s4",
+            False,
+            12,
+            1.0,
+            tuple(make_row("s4", f"t{i}", r, False, 1.0, True) for r in range(12)),
+            True,
+        )
+        for i in range(45)
+    ]
+    tasks_sec_fail = [*many_common, sec_task]
+    base_sec_fail = [r for t in tasks_sec_fail for r in t.pool]
+    streams_sec_fail = {
+        t.id: [
+            make_row(
+                t.suite,
+                t.id,
+                r,
+                t.security,
+                1.08,
+                (r >= 2) if t.id == "secx" else True,
+            )
+            for r in range(t.stream_len)
+        ]
+        for t in tasks_sec_fail
+    }
+    draw_sec_fail = gs.Draw(base_sec_fail, streams_sec_fail, tasks_sec_fail)
+    assert gs.flow(draw_sec_fail, True, 200, PRM)[0] == "FAIL"
+    neut_fail_draw = gs.neutral(draw_sec_fail)
+    g_nf = neut_fail_draw.grower(True)
+    v_nf, nf_runs, _ = gate.decide(
+        neut_fail_draw.base,
+        g_nf.runs,
+        gs.META,
+        gs.META,
+        g_nf,
+        True,
+        n_boot=200,
+        alpha1=PRM[0],
+        cost1=PRM[1],
+        turns1=PRM[2],
+    )
+    assert v_nf["verdict"] == "PASS"
+    assert v_nf["look"] == 2
+    assert v_nf["rules"]["security"] == "PASS"
+    assert v_nf["security_regressions"] == []
+    assert Counter(r["task_id"] for r in nf_runs)["secx"] == 3

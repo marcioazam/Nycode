@@ -2,6 +2,8 @@ import { type ExecFileException, execFile, spawnSync } from "child_process";
 import { existsSync, type FSWatcher, readFileSync, type Stats, statSync, unwatchFile, watchFile } from "fs";
 import { dirname, join, resolve } from "path";
 import { closeWatcher, FS_WATCH_RETRY_DELAY_MS, watchWithErrorHandler } from "../utils/fs-watch.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../utils/git.ts";
+import { cleanGitEnv } from "../utils/safe-git.ts";
 
 export type GitPaths = {
 	repoDir: string;
@@ -47,12 +49,25 @@ export function findGitPaths(cwd: string): GitPaths | null {
 	}
 }
 
+const BRANCH_ARGS = [
+	...SAFE_INTERNAL_GIT_CONFIG_ARGS,
+	"--no-optional-locks",
+	"symbolic-ref",
+	"--quiet",
+	"--short",
+	"HEAD",
+];
+// The footer renders on every repaint path: a slow mount must not hang it.
+const BRANCH_TIMEOUT_MS = 5000;
+
 /** Ask git for the current branch. Returns null on detached HEAD or if git is unavailable. */
 function resolveBranchWithGitSync(repoDir: string): string | null {
-	const result = spawnSync("git", ["--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD"], {
+	const result = spawnSync("git", BRANCH_ARGS, {
 		cwd: repoDir,
 		encoding: "utf8",
 		stdio: ["ignore", "pipe", "ignore"],
+		timeout: BRANCH_TIMEOUT_MS,
+		env: cleanGitEnv(),
 	});
 	const branch = result.status === 0 ? result.stdout.trim() : "";
 	return branch || null;
@@ -63,10 +78,12 @@ function resolveBranchWithGitAsync(repoDir: string): Promise<string | null> {
 	return new Promise((resolvePromise) => {
 		execFile(
 			"git",
-			["--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD"],
+			BRANCH_ARGS,
 			{
 				cwd: repoDir,
 				encoding: "utf8",
+				timeout: BRANCH_TIMEOUT_MS,
+				env: cleanGitEnv(),
 			},
 			(error: ExecFileException | null, stdout: string) => {
 				if (error) {
@@ -115,6 +132,7 @@ export class FooterDataProvider {
 	private gitWatcherRetryTimer: ReturnType<typeof setTimeout> | null = null;
 	private refreshInFlight = false;
 	private refreshPending = false;
+	private refreshGeneration = 0;
 	private disposed = false;
 
 	constructor(cwd: string) {
@@ -172,6 +190,9 @@ export class FooterDataProvider {
 		}
 
 		this.cwd = cwd;
+		this.refreshGeneration++;
+		this.refreshInFlight = false;
+		this.refreshPending = false;
 		if (this.refreshTimer) {
 			clearTimeout(this.refreshTimer);
 			this.refreshTimer = null;
@@ -186,6 +207,9 @@ export class FooterDataProvider {
 	/** Internal: cleanup */
 	dispose(): void {
 		this.disposed = true;
+		this.refreshGeneration++;
+		this.refreshInFlight = false;
+		this.refreshPending = false;
 		if (this.refreshTimer) {
 			clearTimeout(this.refreshTimer);
 			this.refreshTimer = null;
@@ -217,10 +241,11 @@ export class FooterDataProvider {
 			return;
 		}
 
+		const generation = this.refreshGeneration;
 		this.refreshInFlight = true;
 		try {
 			const nextBranch = await this.resolveGitBranchAsync();
-			if (this.disposed) return;
+			if (this.disposed || this.refreshGeneration !== generation) return;
 			if (this.cachedBranch !== undefined && this.cachedBranch !== nextBranch) {
 				this.cachedBranch = nextBranch;
 				this.notifyBranchChange();
@@ -228,10 +253,12 @@ export class FooterDataProvider {
 			}
 			this.cachedBranch = nextBranch;
 		} finally {
-			this.refreshInFlight = false;
-			if (this.refreshPending && !this.disposed) {
-				this.refreshPending = false;
-				this.scheduleRefresh();
+			if (this.refreshGeneration === generation) {
+				this.refreshInFlight = false;
+				if (this.refreshPending && !this.disposed) {
+					this.refreshPending = false;
+					this.scheduleRefresh();
+				}
 			}
 		}
 	}

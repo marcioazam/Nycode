@@ -34,6 +34,25 @@ import {
 } from "@nycode/coding-agent";
 import { Text } from "@nycode/tui";
 
+const TERMINAL_SEQ_RE =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+
+function sanitizePlainText(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/\t/g, "   ")
+		.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
+function sanitizeInline(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\n\t]+/g, " ")
+		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
 export default function (nycode: ExtensionAPI) {
 	const cwd = process.cwd();
 
@@ -44,11 +63,11 @@ export default function (nycode: ExtensionAPI) {
 
 		renderCall(args, theme, _context) {
 			let text = theme.fg("toolTitle", theme.bold("read "));
-			text += theme.fg("accent", args.path);
+			text += theme.fg("accent", sanitizeInline(args.path ?? ""));
 			if (args.offset || args.limit) {
 				const parts: string[] = [];
-				if (args.offset) parts.push(`offset=${args.offset}`);
-				if (args.limit) parts.push(`limit=${args.limit}`);
+				if (args.offset) parts.push(`offset=${sanitizeInline(String(args.offset))}`);
+				if (args.limit) parts.push(`limit=${sanitizeInline(String(args.limit))}`);
 				text += theme.fg("dim", ` (${parts.join(", ")})`);
 			}
 			return new Text(text, 0, 0);
@@ -68,7 +87,8 @@ export default function (nycode: ExtensionAPI) {
 				return new Text(theme.fg("error", "No content"), 0, 0);
 			}
 
-			const lineCount = content.text.split("\n").length;
+			const sanitizedLines = sanitizePlainText(content.text).split("\n");
+			const lineCount = sanitizedLines.length;
 			let text = theme.fg("success", `${lineCount} lines`);
 
 			if (details?.truncation?.truncated) {
@@ -76,7 +96,7 @@ export default function (nycode: ExtensionAPI) {
 			}
 
 			if (expanded) {
-				const lines = content.text.split("\n").slice(0, 15);
+				const lines = sanitizedLines.slice(0, 15);
 				for (const line of lines) {
 					text += `\n${theme.fg("dim", line)}`;
 				}
@@ -96,10 +116,11 @@ export default function (nycode: ExtensionAPI) {
 
 		renderCall(args, theme, _context) {
 			let text = theme.fg("toolTitle", theme.bold("$ "));
-			const cmd = args.command.length > 80 ? `${args.command.slice(0, 77)}...` : args.command;
+			const safeCmd = sanitizeInline(args.command ?? "");
+			const cmd = safeCmd.length > 80 ? `${safeCmd.slice(0, 77)}...` : safeCmd;
 			text += theme.fg("accent", cmd);
 			if (args.timeout) {
-				text += theme.fg("dim", ` (timeout: ${args.timeout}s)`);
+				text += theme.fg("dim", ` (timeout: ${sanitizeInline(String(args.timeout))}s)`);
 			}
 			return new Text(text, 0, 0);
 		},
@@ -109,11 +130,12 @@ export default function (nycode: ExtensionAPI) {
 
 			const details = result.details as BashToolDetails | undefined;
 			const content = result.content[0];
-			const output = content?.type === "text" ? content.text : "";
+			const output = content?.type === "text" ? sanitizePlainText(content.text) : "";
 
 			const exitMatch = output.match(/exit code: (\d+)/);
 			const exitCode = exitMatch ? parseInt(exitMatch[1], 10) : null;
-			const lineCount = output.split("\n").filter((l) => l.trim()).length;
+			const allLines = output.split("\n");
+			const lineCount = allLines.filter((l) => l.trim()).length;
 
 			let text = "";
 			if (exitCode === 0 || exitCode === null) {
@@ -128,11 +150,11 @@ export default function (nycode: ExtensionAPI) {
 			}
 
 			if (expanded) {
-				const lines = output.split("\n").slice(0, 20);
+				const lines = allLines.slice(0, 20);
 				for (const line of lines) {
 					text += `\n${theme.fg("dim", line)}`;
 				}
-				if (output.split("\n").length > 20) {
+				if (allLines.length > 20) {
 					text += `\n${theme.fg("muted", "... more output")}`;
 				}
 			}
@@ -148,7 +170,7 @@ export default function (nycode: ExtensionAPI) {
 
 		renderCall(args, theme, _context) {
 			let text = theme.fg("toolTitle", theme.bold("edit "));
-			text += theme.fg("accent", args.path);
+			text += theme.fg("accent", sanitizeInline(args.path ?? ""));
 			return new Text(text, 0, 0);
 		},
 
@@ -159,7 +181,7 @@ export default function (nycode: ExtensionAPI) {
 			const content = result.content[0];
 
 			if (content?.type === "text" && content.text.startsWith("Error")) {
-				return new Text(theme.fg("error", content.text.split("\n")[0]), 0, 0);
+				return new Text(theme.fg("error", sanitizeInline(content.text.split("\n")[0] ?? "")), 0, 0);
 			}
 
 			if (!details?.diff) {
@@ -167,7 +189,7 @@ export default function (nycode: ExtensionAPI) {
 			}
 
 			// Count additions and removals from the diff
-			const diffLines = details.diff.split("\n");
+			const diffLines = sanitizePlainText(details.diff).split("\n");
 			let additions = 0;
 			let removals = 0;
 			for (const line of diffLines) {
@@ -205,7 +227,7 @@ export default function (nycode: ExtensionAPI) {
 
 		renderCall(args, theme, _context) {
 			let text = theme.fg("toolTitle", theme.bold("write "));
-			text += theme.fg("accent", args.path);
+			text += theme.fg("accent", sanitizeInline(args.path ?? ""));
 			const lineCount = args.content.split("\n").length;
 			text += theme.fg("dim", ` (${lineCount} lines)`);
 			return new Text(text, 0, 0);
@@ -216,7 +238,7 @@ export default function (nycode: ExtensionAPI) {
 
 			const content = result.content[0];
 			if (content?.type === "text" && content.text.startsWith("Error")) {
-				return new Text(theme.fg("error", content.text.split("\n")[0]), 0, 0);
+				return new Text(theme.fg("error", sanitizeInline(content.text.split("\n")[0] ?? "")), 0, 0);
 			}
 
 			return new Text(theme.fg("success", "Written"), 0, 0);

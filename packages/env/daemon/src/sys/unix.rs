@@ -3,7 +3,7 @@
 use super::{OpenMode, ShellConfig, path_exists};
 use crate::errors::Failure;
 use serde_json::{Map, Value};
-use std::ffi::{CString, OsStr};
+use std::ffi::{CStr, CString, OsStr};
 use std::fs::{File, Metadata, OpenOptions};
 use std::io;
 use std::os::unix::ffi::OsStrExt;
@@ -85,8 +85,49 @@ pub fn tmpdir() -> String {
     path
 }
 
+fn passwd_home() -> Option<String> {
+    // SAFETY: plain POSIX sysconf/geteuid calls with no pointers.
+    let initial = unsafe { libc::sysconf(libc::_SC_GETPW_R_SIZE_MAX) };
+    let mut buf_len = if initial > 0 { initial as usize } else { 16 * 1024 };
+    let uid = unsafe { libc::geteuid() };
+
+    loop {
+        // SAFETY: `pwd` is zeroed for `getpwuid_r` to fill using `buf`; on success
+        // `result` is either null (not found) or points into `pwd` whose `pw_dir`
+        // points to a NUL-terminated string inside `buf`.
+        unsafe {
+            let mut pwd: libc::passwd = std::mem::zeroed();
+            let mut buf = vec![0u8; buf_len];
+            let mut result: *mut libc::passwd = std::ptr::null_mut();
+            let rc = libc::getpwuid_r(
+                uid,
+                &mut pwd,
+                buf.as_mut_ptr().cast(),
+                buf.len(),
+                &mut result,
+            );
+            if rc == 0 {
+                if result.is_null() || pwd.pw_dir.is_null() {
+                    return None;
+                }
+                let bytes = CStr::from_ptr(pwd.pw_dir).to_bytes();
+                return Some(OsStr::from_bytes(bytes).to_string_lossy().into_owned());
+            }
+            if rc == libc::ERANGE && buf_len < 1024 * 1024 {
+                buf_len *= 2;
+                continue;
+            }
+            return None;
+        }
+    }
+}
+
+/// Node's `os.homedir()`: returns `HOME` verbatim when set (even empty), else the effective user's passwd home.
 pub fn home() -> String {
-    std::env::var("HOME").unwrap_or_default()
+    match std::env::var_os("HOME") {
+        Some(value) => value.to_string_lossy().into_owned(),
+        None => passwd_home().unwrap_or_default(),
+    }
 }
 
 /// `mkdtemp(3)` of `prefix`, as libuv calls it: six random characters from `[A-Za-z0-9]`.
@@ -355,6 +396,10 @@ pub fn configure(
 
 pub fn after_spawn(_child: &Child) {}
 
+pub fn resume(_child: &Child) -> io::Result<()> {
+    Ok(())
+}
+
 /// Run `on_signal` with the signal on its own thread when `SIGTERM`, `SIGINT` or `SIGHUP` arrives, instead of dying
 /// at once. Call before starting any other thread: threads inherit the blocked signals, so only this one receives
 /// them. Commands reset their signal mask before they run.
@@ -497,6 +542,53 @@ mod tests {
         }
         // SAFETY: as above.
         assert_ne!(unsafe { libc::kill(sleeper, 0) }, 0);
+    }
+
+    #[test]
+    fn home_falls_back_to_passwd_when_home_env_is_unset() {
+        if std::env::var_os("NYCODE_ENV_HOME_PROBE").is_some() {
+            println!("HOME_RESULT={}", home());
+            return;
+        }
+        let exe = std::env::current_exe().unwrap();
+        let probe = |configure_env: &dyn Fn(&mut Command)| -> String {
+            let mut command = Command::new(&exe);
+            command
+                .args([
+                    "--exact",
+                    "sys::unix::tests::home_falls_back_to_passwd_when_home_env_is_unset",
+                    "--nocapture",
+                ])
+                .env("NYCODE_ENV_HOME_PROBE", "1");
+            configure_env(&mut command);
+            let output = command.output().unwrap();
+            assert!(output.status.success());
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            stdout
+                .lines()
+                .find_map(|line| line.strip_prefix("HOME_RESULT="))
+                .expect("probe should print HOME_RESULT")
+                .to_string()
+        };
+
+        let expected_passwd_home = passwd_home().expect("effective user should have a passwd entry");
+        assert!(!expected_passwd_home.is_empty());
+        assert!(expected_passwd_home.starts_with('/'));
+
+        let unset = probe(&|cmd| {
+            cmd.env_remove("HOME");
+        });
+        assert_eq!(unset, expected_passwd_home);
+
+        let custom = probe(&|cmd| {
+            cmd.env("HOME", "/custom/dir");
+        });
+        assert_eq!(custom, "/custom/dir");
+
+        let empty = probe(&|cmd| {
+            cmd.env("HOME", "");
+        });
+        assert_eq!(empty, "");
     }
 }
 

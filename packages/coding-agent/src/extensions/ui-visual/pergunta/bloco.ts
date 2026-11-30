@@ -8,12 +8,14 @@
  * que aparece ao vivo; o histórico já o mostra pronto; movimento reduzido ou NO_COLOR, também.
  */
 import { visibleWidth } from "@nycode/tui";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { dicaTecla } from "../icons.ts";
 import { fitLine } from "../motion/chrome.ts";
 import { anima, esmaecer, respira, safeAnsi } from "../motion/motion.ts";
 import { idadeFim, tocar } from "../motion/vivo.ts";
 
 export const NASCE_MS = 450;
+const plano = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 type Tema = {
 	fg: (c: string, t: string) => string;
 	bold: (t: string) => string;
@@ -46,18 +48,20 @@ export function perguntasDe(result: unknown): Pergunta[] | undefined {
 }
 
 function resposta(t: Tema, p: Pergunta, now: number): string {
-	const r = p.answer ?? "";
+	const raw = p.answer ?? "";
+	const r = plano(raw);
+	const note = p.note ? plano(p.note) : "";
 	if (p.skipped) return t.fg("dim", "↷ pulada · o agente decide");
-	if (p.delegated) return t.fg("accent", "decide você") + (p.note ? t.fg("dim", ` · ${p.note}`) : "");
+	if (p.delegated) return t.fg("accent", "decide você") + (note ? t.fg("dim", ` · ${note}`) : "");
 	if (p.pending) return t.fg("dim", "não respondida");
 	if (p.answer === undefined) return respira(t, now, "aguardando resposta");
 	if (p.answer === null) return t.fg("warning", "sem resposta · Esc");
-	if (p.timedOut && r === "") return t.fg("warning", "tempo esgotado · seguiu sem resposta");
+	if (p.timedOut && raw === "") return t.fg("warning", "tempo esgotado · seguiu sem resposta");
 	const mostra = p.wasCustom || p.multiSelect ? r : (LABEL_TAG.exec(r)?.[1] ?? r);
 	return (
 		t.bold(t.fg("success", mostra)) +
 		(p.wasCustom ? t.fg("dim", " (outra)") : "") +
-		(p.note ? t.fg("dim", ` · nota: ${p.note}`) : "")
+		(note ? t.fg("dim", ` · nota: ${note}`) : "")
 	);
 }
 
@@ -71,8 +75,11 @@ export function perguntaBloco(
 	const W = Math.max(1, w);
 	const sep = t.fg("dim", " · ");
 	return ps.flatMap((p, i) => {
-		const q = (p.question ?? "").replace(/\s+/g, " ").trim();
-		const esq = `${[p.header ? t.fg("muted", p.header) : "", q ? t.fg("dim", q) : ""].filter(Boolean).join(sep)}`;
+		const q = sanitizarTextoPlano(p.question ?? "")
+			.replace(/\s+/g, " ")
+			.trim();
+		const header = p.header ? plano(p.header) : "";
+		const esq = `${[header ? t.fg("muted", header) : "", q ? t.fg("dim", q) : ""].filter(Boolean).join(sep)}`;
 		// Atalho e hora à direita, sem pílula, a hora terminando na margem direita (coluna da hora do Read).
 		const dir =
 			i === 0
@@ -95,7 +102,7 @@ export function perguntaBloco(
 		const opcoes = o.aberto
 			? (p.options ?? []).map((l) =>
 					fitLine(
-						`  ${marcado(l) ? t.fg("success", "●") : t.fg("dim", "○")} ${t.fg(marcado(l) ? "text" : "dim", l)}`,
+						`  ${marcado(l) ? t.fg("success", "●") : t.fg("dim", "○")} ${t.fg(marcado(l) ? "text" : "dim", plano(l))}`,
 						W,
 					),
 				)

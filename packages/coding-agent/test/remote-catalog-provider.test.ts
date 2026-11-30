@@ -200,7 +200,7 @@ describe("remote catalog provider", () => {
 		expect(stored?.checkedAt).toBeGreaterThanOrEqual(checkedAt ?? 0);
 	});
 
-	it("drops a stale etag when the overlay becomes unavailable", async () => {
+	it("drops a stale etag and clears in-memory dynamic models when the overlay becomes unavailable", async () => {
 		const responses = [
 			new Response(JSON.stringify({ dynamic: model("dynamic") }), {
 				headers: { "content-type": "application/json", etag: '"catalog-1"' },
@@ -212,9 +212,48 @@ describe("remote catalog provider", () => {
 		const store = new InMemoryModelsStore();
 
 		await refreshProvider(provider, store);
+		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static", "dynamic"]);
+
 		await refreshProvider(provider, store, { force: true });
 
 		expect((await store.read(provider.id))?.etag).toBeUndefined();
+		expect((await store.read(provider.id))?.models).toEqual([]);
+		expect(provider.getModels().map((entry) => entry.id)).toEqual(["static"]);
+	});
+
+	it("discards malformed remote catalog entries so they cannot shadow built-in models", async () => {
+		vi.spyOn(globalThis, "fetch").mockImplementation(
+			async () =>
+				new Response(
+					JSON.stringify({
+						static: { id: "static" },
+						badImage: { type: "image", id: "bad-image", name: "Bad", api: "openrouter-images", baseUrl: "" },
+						badClassifier: {
+							type: "classifier",
+							id: "bad-classifier",
+							name: "Bad",
+							api: "typesafe-system-one",
+							baseUrl: "https://example.test/v1",
+							input: ["text"],
+							cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+						},
+						valid: model("valid-dynamic"),
+					}),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				),
+		);
+		const provider = testProvider();
+		const store = new InMemoryModelsStore();
+
+		await refreshProvider(provider, store);
+
+		const models = provider.getAllModels?.() ?? provider.getModels();
+		expect(models.map((entry) => entry.id)).toEqual(["static", "valid-dynamic"]);
+		expect(models.find((entry) => entry.id === "static")).toMatchObject({
+			baseUrl: "https://example.test/v1",
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		});
 	});
 
 	it("keeps the etag and overlay after a transient failure", async () => {

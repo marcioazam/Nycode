@@ -1,8 +1,10 @@
 // Session finders by the cwd of the HEADER (D11 of /cd): list/continueRecent/findById of the default session directory
 // look at every session folder, because a session moved by /cd keeps its file in the folder of the old cwd.
+import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, opendirSync, openSync, readSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { getAgentDir as getDefaultAgentDir } from "../../config.ts";
+import { getPathComparisonKey, resolvePath } from "../../utils/paths.ts";
 
 export const MAX_FINDER_FILES = 20000;
 /** Scan limits (mutable only for tests): .jsonl files, directory entries, directories, deadline. */
@@ -16,14 +18,15 @@ const incomplete = (why: string) =>
 	});
 const codeOf = (err: unknown) => (err as { code?: string }).code;
 
+/** Encode a resolved cwd into a collision-free session directory name. */
+export function encodeSessionDirName(resolvedCwd: string): string {
+	const slug = resolvedCwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-");
+	const hash = createHash("sha256").update(getPathComparisonKey(resolvedCwd)).digest("hex").slice(0, 12);
+	return `--${slug}-${hash}--`;
+}
+
 const defaultDirOf = (cwd: string) =>
-	join(
-		resolve(getDefaultAgentDir()),
-		"sessions",
-		`--${resolve(cwd)
-			.replace(/^[/\\]/, "")
-			.replace(/[/\\:]/g, "-")}--`,
-	);
+	join(resolvePath(getDefaultAgentDir()), "sessions", encodeSessionDirName(resolvePath(cwd)));
 
 /** 1st line (header) up to HEADER_BYTES, not following links (O_NOFOLLOW) nor opening non-regular files. Invalid content = not a session; I/O error = failure. */
 function headerOf(file: string): { h: { id: string; cwd?: unknown }; mtime: number } | undefined {

@@ -37,6 +37,8 @@ import type { McpTransport } from "./transports/transport.ts";
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_LIST_PAGES = 1_000;
+export const DEFAULT_MAX_LIST_ITEMS = 5_000;
+const MAX_CURSOR_BYTES = 64 * 1024;
 
 type ClientState = "idle" | "connecting" | "connected" | "closed";
 type NotificationListener = (params: unknown) => void;
@@ -48,12 +50,16 @@ export interface McpClientOptions extends Implementation {
 	capabilities?: ClientCapabilities;
 	protocolVersion?: SupportedProtocolVersion;
 	requestTimeoutMs?: number;
+	/** Maximum total items returned across all pages of a list request. Default: 5000. */
+	maxListItems?: number;
 	roots?: readonly Root[] | (() => readonly Root[] | Promise<readonly Root[]>);
 }
 
 export interface McpRequestOptions {
 	signal?: AbortSignal;
 	timeoutMs?: number;
+	/** Maximum total items returned across all pages of a paginated list request. */
+	maxItems?: number;
 	onProgress?: (progress: ProgressNotification) => void;
 }
 
@@ -105,6 +111,9 @@ function validateListPage(
 	// Some servers end pagination with `null` or `""` instead of omitting the cursor.
 	const nextCursor = value.nextCursor === null || value.nextCursor === "" ? undefined : value.nextCursor;
 	if (nextCursor !== undefined && typeof nextCursor !== "string") throw invalid(`Invalid MCP ${method} cursor`);
+	if (nextCursor !== undefined && Buffer.byteLength(nextCursor, "utf8") > MAX_CURSOR_BYTES) {
+		throw invalid(`MCP ${method} cursor exceeds ${MAX_CURSOR_BYTES} bytes`);
+	}
 	return { items, ...(nextCursor === undefined ? {} : { nextCursor }) };
 }
 
@@ -127,14 +136,43 @@ function pageCursor(page: { nextCursor?: string }): { nextCursor?: string } {
 	return page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor };
 }
 
+function isResourceContents(value: unknown): boolean {
+	return (
+		isObject(value) &&
+		typeof value.uri === "string" &&
+		(typeof value.text === "string" || typeof value.blob === "string") &&
+		(value.mimeType === undefined || typeof value.mimeType === "string")
+	);
+}
+
+function isContentBlock(value: unknown): boolean {
+	if (!isObject(value) || typeof value.type !== "string") return false;
+	switch (value.type) {
+		case "text":
+			return typeof value.text === "string";
+		case "image":
+		case "audio":
+			return typeof value.data === "string" && typeof value.mimeType === "string";
+		case "resource_link":
+			return (
+				typeof value.uri === "string" &&
+				typeof value.name === "string" &&
+				(value.title === undefined || typeof value.title === "string") &&
+				(value.description === undefined || typeof value.description === "string") &&
+				(value.mimeType === undefined || typeof value.mimeType === "string") &&
+				(value.size === undefined || typeof value.size === "number")
+			);
+		case "resource":
+			return isResourceContents(value.resource);
+		default:
+			return false;
+	}
+}
+
 function validateReadResourceResult(value: unknown): ReadResourceResult {
 	if (!isObject(value) || !Array.isArray(value.contents)) throw invalid("Invalid MCP resources/read result");
 	for (const contents of value.contents) {
-		if (
-			!isObject(contents) ||
-			typeof contents.uri !== "string" ||
-			(typeof contents.text !== "string" && typeof contents.blob !== "string")
-		) {
+		if (!isResourceContents(contents)) {
 			throw invalid("Invalid contents in MCP resources/read result");
 		}
 	}
@@ -147,7 +185,14 @@ function validateReadResourceResult(value: unknown): ReadResourceResult {
  */
 function validateCallToolResult(value: unknown): CallToolResult {
 	if (!isObject(value) || (value.content !== undefined && !Array.isArray(value.content))) {
-		throw new McpError(JSON_RPC_ERROR_CODES.invalidRequest, "Invalid MCP tools/call result");
+		throw invalid("Invalid MCP tools/call result");
+	}
+	if (value.content !== undefined) {
+		for (const block of value.content) {
+			if (!isContentBlock(block)) {
+				throw invalid("Invalid content block in MCP tools/call result");
+			}
+		}
 	}
 	return (value.content === undefined ? { ...value, content: [] } : value) as unknown as CallToolResult;
 }
@@ -362,9 +407,31 @@ export class McpClient {
 	): Promise<Record<string, unknown>[]> {
 		const items: Record<string, unknown>[] = [];
 		const cursors = new Set<string>();
+		const maxItems = options.maxItems ?? this.options.maxListItems ?? DEFAULT_MAX_LIST_ITEMS;
+		const totalTimeoutMs = options.timeoutMs ?? this.options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+		const deadline = Number.isFinite(totalTimeoutMs) && totalTimeoutMs > 0 ? Date.now() + totalTimeoutMs : undefined;
 		let cursor: string | undefined;
 		for (let pageNumber = 0; pageNumber < MAX_LIST_PAGES; pageNumber++) {
-			const page = await this.listPage(method, key, isItem, cursor, options);
+			const remainingMs = deadline === undefined ? undefined : deadline - Date.now();
+			if (remainingMs !== undefined && remainingMs <= 0) throw new McpTimeoutError(totalTimeoutMs);
+			let page: { items: Record<string, unknown>[]; nextCursor?: string };
+			try {
+				page = await this.listPage(
+					method,
+					key,
+					isItem,
+					cursor,
+					remainingMs === undefined ? options : { ...options, timeoutMs: remainingMs },
+				);
+			} catch (error) {
+				if (error instanceof McpTimeoutError && remainingMs !== undefined) {
+					throw new McpTimeoutError(totalTimeoutMs);
+				}
+				throw error;
+			}
+			if (items.length + page.items.length > maxItems) {
+				throw new Error(`MCP ${method} exceeded ${maxItems} items`);
+			}
 			items.push(...page.items);
 			if (page.nextCursor === undefined) return items;
 			if (cursors.has(page.nextCursor))

@@ -287,6 +287,7 @@ export class TerminalService {
 	readonly #views = new Set<TerminalView>();
 	readonly #tokens = new Map<string, { view: TerminalView; expires: number }>();
 	#calls: Promise<HostCalls> | undefined;
+	#closed = false;
 
 	constructor(directory: string, app: string) {
 		this.directory = directory;
@@ -295,8 +296,11 @@ export class TerminalService {
 
 	/** One call to the terminal host (starting it when none runs); `signal` cancels it. */
 	async call(call: HostCall, signal?: AbortSignal): Promise<HostResult> {
+		if (this.#closed) throw new Error("The terminal service is closed");
 		this.#calls ??= terminalHostVersion(this.app).then((version) => new HostCalls(this.directory, this.app, version));
-		return (await this.#calls).call(call, signal);
+		const calls = await this.#calls;
+		if (this.#closed) throw new Error("The terminal service is closed");
+		return calls.call(call, signal);
 	}
 
 	/**
@@ -358,7 +362,11 @@ export class TerminalService {
 	}
 
 	async close(): Promise<void> {
-		void this.#calls?.then((calls) => calls.close());
+		this.#closed = true;
+		await this.#calls?.then(
+			(calls) => calls.close(),
+			() => undefined,
+		);
 		await Promise.all([...this.#views].map((view) => this.release(view)));
 		await new Promise<void>((resolve) => this.#sockets.close(() => resolve()));
 	}
