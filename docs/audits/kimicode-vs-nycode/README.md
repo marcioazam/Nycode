@@ -4,8 +4,8 @@ Comparação do Kimi Code (MoonshotAI/kimi-code, MIT, TypeScript) com o nycode, 
 piorar o custo x benefício. Só documentação: nenhum código, teste, config ou prompt do nycode é alterado por esta
 auditoria.
 
-Estado: **Fase 0 concluída; Fase 1 parcial** (inventário de todos os arquivos, núcleo lido só no `acp-server`); Fases 2-4 pendentes. O detalhe por fase está em [STATUS.md](STATUS.md) e o prompt de
-continuação para o Claude Code em [PROMPT-GOAL.md](PROMPT-GOAL.md).
+Estado: **Fases 0 e 1 concluídas** (inventário 100%, núcleo 2.839/2.839 `lido`, mais 128 de 5 grupos `outro` selecionados; `check.py` com `erros=0`); Fases 2-4 pendentes. O detalhe por fase está em [STATUS.md](STATUS.md) e o prompt de
+continuação em [PROMPT-GOAL.md](PROMPT-GOAL.md).
 
 | | Repositório | Ref | SHA |
 |---|---|---|---|
@@ -21,9 +21,9 @@ Documentos desta auditoria, com o estado de cada um:
 | Arquivo | Conteúdo | Estado |
 |---|---|---|
 | [STATUS.md](STATUS.md) | fase a fase: o que está finalizado, o que falta, evidência | **pronto** |
-| [PROMPT-GOAL.md](PROMPT-GOAL.md) | prompt de continuação (Claude Code) para fechar as Fases 1-4 | **pronto** |
+| [PROMPT-GOAL.md](PROMPT-GOAL.md) | prompt de continuação para fechar as Fases 1-4 | **pronto** |
 | [arquitetura.md](arquitetura.md) | mapa de camadas lado a lado e o delta kimi-cli → kimi-code | **pronto** |
-| [inventario.md](inventario.md) + `inventario/<grupo>.md` | cada arquivo de código → dono no nycode, status de leitura | **parcial** (todas as linhas; 47 de 2.839 do núcleo lidos) |
+| [inventario.md](inventario.md) + `inventario/<grupo>.md` | cada arquivo de código → dono no nycode, status de leitura | **pronto** (2.839/2.839 núcleo + 128 `outro` `lido`, 519 `parcial`, 2.193 `fora de escopo`; `erros=0`) |
 | `matriz.md` | matriz por área com arquivo:linha dos dois lados | pendente |
 | `comparacoes/<area>.md` | trace ponta a ponta por área | pendente |
 | `achados/NN-<tema>.md` | um por achado, com spec de execução | pendente |
