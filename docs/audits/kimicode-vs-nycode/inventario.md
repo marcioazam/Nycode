@@ -15,11 +15,11 @@ Gerado por regras determinísticas e conferido por script (método e limites em 
 | Núcleo do agente | 2839 |
 | Superfície de app | 2193 |
 | Outros pacotes, scripts e testes | 647 |
-| Status `lido` | 2546 |
-| Status `parcial` | 940 |
+| Status `lido` | 2636 |
+| Status `parcial` | 850 |
 | Status `fora de escopo` | 2193 |
-| Com dono no nycode | 4078 |
-| `sem equivalente` | 1601 |
+| Com dono no nycode | 4065 |
+| `sem equivalente` | 1614 |
 
 Código = extensões `.ts`, `.tsx`, `.vue`, `.mjs`, `.js`, `.cjs`, `.mts`, `.c`, `.h`, `.mm`, `.swift`, `.sh`, `.nsh`. O censo da Fase 0 contou 5.638 arquivos só com `.ts/.tsx/.vue/.mjs/.js`; a recontagem dá 5.636 (5.092 + 103 + 296 + 141 + 4). As outras extensões de código somam 45 arquivos, e 2 manifestos gerados saem: 5.636 + 45 − 2 = 5.679 incluídos.
 
@@ -66,10 +66,10 @@ Um grupo é a unidade de leitura de uma lane (até ~18 mil linhas). Núcleo: `pa
 | [agent-core-v2-14](inventario/agent-core-v2-14.md) | `packages/agent-core-v2` | núcleo | 22 | 13804 | 22 | 0 | 0 |
 | [agent-core-v2-15](inventario/agent-core-v2-15.md) | `packages/agent-core-v2` | núcleo | 25 | 13649 | 25 | 0 | 0 |
 | [agent-core-v2-16](inventario/agent-core-v2-16.md) | `packages/agent-core-v2` | núcleo | 25 | 13975 | 25 | 0 | 0 |
-| [agent-core-v2-17](inventario/agent-core-v2-17.md) | `packages/agent-core-v2` | núcleo | 11 | 6562 | 0 | 11 | 0 |
-| [agent-core-v2-18](inventario/agent-core-v2-18.md) | `packages/agent-core-v2` | núcleo | 31 | 13702 | 0 | 31 | 0 |
-| [agent-core-v2-19](inventario/agent-core-v2-19.md) | `packages/agent-core-v2` | núcleo | 26 | 12210 | 0 | 26 | 0 |
-| [agent-core-v2-20](inventario/agent-core-v2-20.md) | `packages/agent-core-v2` | núcleo | 22 | 8847 | 0 | 22 | 0 |
+| [agent-core-v2-17](inventario/agent-core-v2-17.md) | `packages/agent-core-v2` | núcleo | 11 | 6562 | 11 | 0 | 0 |
+| [agent-core-v2-18](inventario/agent-core-v2-18.md) | `packages/agent-core-v2` | núcleo | 31 | 13702 | 31 | 0 | 0 |
+| [agent-core-v2-19](inventario/agent-core-v2-19.md) | `packages/agent-core-v2` | núcleo | 26 | 12210 | 26 | 0 | 0 |
+| [agent-core-v2-20](inventario/agent-core-v2-20.md) | `packages/agent-core-v2` | núcleo | 22 | 8847 | 22 | 0 | 0 |
 | [agent-core-v2-21](inventario/agent-core-v2-21.md) | `packages/agent-core-v2` | núcleo | 29 | 13691 | 0 | 29 | 0 |
 | [agent-core-v2-22](inventario/agent-core-v2-22.md) | `packages/agent-core-v2` | núcleo | 29 | 11973 | 0 | 29 | 0 |
 | [agent-core-v2-23](inventario/agent-core-v2-23.md) | `packages/agent-core-v2` | núcleo | 8 | 14134 | 0 | 8 | 0 |
