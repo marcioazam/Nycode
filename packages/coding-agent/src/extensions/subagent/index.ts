@@ -20,7 +20,6 @@
  */
 import * as os from "node:os";
 import type { AgentToolResult } from "@nycode/agent-core";
-import { CONFIG_DIR_NAME } from "../../config.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { deadlineMs } from "../../core/subagents/deadline.ts";
 import { enterScratch } from "../../core/subagents/scratch.ts";
@@ -96,11 +95,11 @@ import { setRoutingSession } from "./routing/apply.ts";
 import { filterAllowed } from "./routing/capabilities.ts";
 import { registerRoutingCommand } from "./routing/command.ts";
 import { loadPolicy, policyFile } from "./routing/policy.ts";
-import { routingDescription } from "./routing/text.ts";
 import { registerHeadlessSettle } from "./settle/index.ts";
 import { createStallWatch, type StallWatch, stallText, stallWarnEnabled } from "./stall/index.ts";
 import { registerTeam } from "./team/index.ts";
 import { teamEnabled, withTeamTool } from "./team/types.ts";
+import { subagentToolDescription } from "./tool-description.ts";
 import { renderSubagentCall, renderSubagentResult } from "./transcript/index.ts";
 
 export {
@@ -557,24 +556,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		nycode.registerTool({
 			name: "subagent",
 			label: "Subagent",
-			description: [
-				"Delegate tasks to specialized subagents with isolated context.",
-				"Modes: single (agent + task), parallel (tasks array), chain (sequential with {previous} placeholder).",
-				"In the interactive root session every delegation (single, parallel, chain) runs in the background by default so the user keeps the main prompt: it returns at once and the result arrives as a message when it finishes (do not poll); pass background: false to wait for the result. Elsewhere (nested, non-interactive) calls run in the foreground and background: true is single mode only. {status: true} lists runs.",
-				`Agents come from ~/${CONFIG_DIR_NAME}/agent/agents, plus project .claude/agents and ${CONFIG_DIR_NAME}/agents once the project is trusted.`,
-				'agentScope: "user" or "project" narrows to one source.',
-				...(sendEnabled()
-					? [
-							"{send: <run id>, task: <message>} redirects a live background run (background runs only); the message is delivered at its next turn boundary, not mid tool call, labelled as yours and never as the user's.",
-						]
-					: []),
-				...(routingPolicy ? [routingDescription(routingPolicy)] : []),
-				...(delegation.v2
-					? [
-							"A task with a '## Allowed edit surfaces' section (one glob per '- ' line) confines the child's edit/write calls to those paths; results end with the files the harness saw change.",
-						]
-					: []),
-			].join(" "),
+			description: subagentToolDescription(routingPolicy, delegation),
 			parameters: subagentParams(routingPolicy !== undefined, delegation),
 
 			// The call id rides an AsyncLocalStorage: every lane the call starts (any mode, fg or bg) records it in its fleet record.

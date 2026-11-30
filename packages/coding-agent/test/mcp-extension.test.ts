@@ -103,7 +103,7 @@ describe("MCP config", () => {
 		expect(servers).toEqual([]);
 		expect(errors).toEqual([
 			expect.stringMatching(
-				/server "tools": an override can only set enabled, exposure, toolExposure; server "tools" stays off/,
+				/server "tools": an override can only set enabled, exposure, toolExposure, alwaysLoad; server "tools" stays off/,
 			),
 			expect.stringContaining('server "missing" needs "command" or "url", or a global server to override'),
 		]);
