@@ -33,6 +33,7 @@ import {
 import lockfile from "proper-lockfile";
 import { APP_NAME, getAgentDir } from "../../../config.ts";
 import { type AuthStorageBackend, FileAuthStorageBackend } from "../../../core/auth-storage.ts";
+import { EncryptedAuthStorageBackend, mcpAuthKey } from "./store-crypto.ts";
 
 /** A refresh lock that its holder stopped renewing (the process was killed) is taken over after this. */
 const REFRESH_LOCK_STALE_MS = 20_000;
@@ -61,6 +62,13 @@ function storeKeys(name: string, serverUrl: string): { key: string; legacyKey: s
 	return { key: `${mcpNamespace(name)}|${legacyKey}`, legacyKey };
 }
 
+/** `mcp-auth.json` in the agent directory, encrypted at rest when NYCODE_MCP_AUTH_KEY is set. */
+function defaultBackend(): AuthStorageBackend {
+	const file = new FileAuthStorageBackend(join(getAgentDir(), "mcp-auth.json"));
+	const key = mcpAuthKey();
+	return key ? new EncryptedAuthStorageBackend(file, key, "nycode:mcp-auth.json") : file;
+}
+
 /** Per-server OAuth state (client registration, tokens, pending PKCE verifier) in `mcp-auth.json`. */
 export class McpOAuthCredentialStore {
 	private readonly backend: AuthStorageBackend;
@@ -68,7 +76,7 @@ export class McpOAuthCredentialStore {
 	private readonly lockDir: string | undefined;
 
 	constructor(backend?: AuthStorageBackend, lockDir?: string) {
-		this.backend = backend ?? new FileAuthStorageBackend(join(getAgentDir(), "mcp-auth.json"));
+		this.backend = backend ?? defaultBackend();
 		this.lockDir = backend ? lockDir : getAgentDir();
 	}
 

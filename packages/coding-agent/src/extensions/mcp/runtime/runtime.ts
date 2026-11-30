@@ -524,7 +524,10 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			roots: [{ uri: pathToFileURL(this.cwd).href, name: basename(this.cwd) }],
 		});
 		const log = this.log;
-		if (log) client.onNotification("notifications/message", (params) => log.write(this.entry.name, params));
+		if (log)
+			client.onNotification("notifications/message", (params) =>
+				log.write(this.entry.name, params, (text) => this.redactErrorText(text)),
+			);
 		// Closing the client fails its pending initialize or discovery requests and closes the transport.
 		// Memoized: a second `client.close()` returns before the first finished closing the transport.
 		const refreshState: ToolRefreshState = {

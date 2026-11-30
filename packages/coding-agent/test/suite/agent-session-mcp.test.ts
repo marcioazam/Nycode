@@ -451,7 +451,8 @@ describe("AgentSession MCP integration", () => {
 
 		await harness.session.prompt("go");
 
-		expect(declaredToolNames(harness)).toEqual(["mcp__docs__search", "mcp__docs__fail", "mcp__docs__shot"]);
+		// MCP tools are declared in name order, not the server's listing order (achado 05: a stable cache prefix).
+		expect(declaredToolNames(harness)).toEqual(["mcp__docs__fail", "mcp__docs__search", "mcp__docs__shot"]);
 		expect(harness.session.getActiveToolNames()).not.toContain("codemode");
 		// Boolean annotation hints are passed on for permission extensions.
 		const annotations = new Map(harness.session.getAllTools().map((tool) => [tool.name, tool.annotations]));

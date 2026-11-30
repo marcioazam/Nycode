@@ -57,6 +57,16 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   O `/memory pin` passa só pelos filtros de Unicode invisível e segredos (o texto é do usuário). A linha
   `Standing instructions:` da listagem segue o formato das outras para o parser `folha` (fixture atualizado).
 
+- Achado 05: já cobertos no código: o diretório de spill (`utils/output-files.ts`: um por UID, `0700`, sem symlink,
+  dono conferido) e a herança de credenciais por troca de `url` (override só aceita `enabled`/`exposure`/`toolExposure`,
+  redefinição substitui a config inteira e os tokens OAuth têm chave `nome|url`). A ordenação ficou no núcleo
+  (`_applyToolLoadout`), não no payload: a lista ativa preserva a ordem de propósito e o prompt de sistema também lista
+  as tools, então só ordenar na origem estabiliza os dois. Contratos de teste mudados: tools MCP declaradas em ordem de
+  nome (`agent-session-mcp`, `mcp-security-and-catalog`) e override inválido desliga o servidor global
+  (`mcp-extension` #10277), salvo redefinição válida sem permissão de `auth`, que mantém o global do usuário. O cache
+  de catálogo só liga na extensão carregada pelo nycode (`catalogCachePath`); a cifra de `mcp-auth.json` é opt-in por
+  `NYCODE_MCP_AUTH_KEY` (32 bytes base64), sem keyring do SO (dependência nativa nova).
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -64,7 +74,7 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
 | 1 | A-01 (03) guard | feito | `guard/bash/{git-writes,inline-code}.ts`, `guard/audit.ts`, `explainDecision`; testes `hardening/git-hardening`, `hardening/interpreters-secrets-audit`, `gate.test.ts` (auditoria) |
 | 1 | A-02 (06) subagente/gate | feito | `bypass-state` (época), `gate.ts` (TOCTOU, `child`), `decide.ts` (`CHILD_NON_WAIVABLE`), `nesting` (cache curto), `respawn/abort-recovery.ts`, `scratch/index.ts`; testes em `gate.test.ts`, `git-hardening`, `controller.test.ts`, `nesting/*` |
 | 1 | A-03 (04) memória | feito | `memory/{content-scanner,standing}.ts`, `index.ts` (scan no save, `standing` reservado, `/memory pin|unpin`, seção no prompt), guard `fs.memory-standing` (`rules/edit.ts`, `bash/protected-writes.ts`); testes `memory/scanner-standing`, `folha/info` |
-| 1 | A-04 (05) MCP | pendente | |
+| 1 | A-04 (05) MCP | feito | `core/mcp-servers.ts` (`orderMcpSlots`) + `agent-session.ts` (`_applyToolLoadout`), `mcp/config.ts` (fail-closed), `mcp/log.ts` (`diskSafeText`), `mcp/tools.ts` (spill), `mcp/cache/index.ts`, `mcp/oauth/store-crypto.ts`; teste `harness/mcp/mcp-hardening` |
 | 1 | A-05 (01) /context | pendente | |
 | 1 | A-06 (02) /btw | pendente | |
 | 1 | A-07 (07) question/ponytail | pendente | |

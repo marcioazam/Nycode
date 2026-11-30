@@ -50,6 +50,17 @@ export function isMcpToolName(name: string): boolean {
 }
 
 /**
+ * `names` with the MCP tools' slots sorted by name and every other name left in place. Servers connect in any order
+ * and their tools are activated as they arrive; sorting within the same slots makes the declared tool list and the
+ * system prompt, and so the provider's prompt-cache prefix and its `cache_control` marker, the same in every session.
+ */
+export function orderMcpSlots(names: readonly string[]): string[] {
+	const mcp = names.filter(isMcpToolName).sort();
+	let next = 0;
+	return names.map((name) => (isMcpToolName(name) ? (mcp[next++] as string) : name));
+}
+
+/**
  * - `codemode`: tools are callable from codemode scripts but neither declared to the model nor
  *   listed in the codemode description, which lists only the server's namespace. Scripts find them
  *   with `searchTools()`. `codemode-deferred` is accepted as an alias.
