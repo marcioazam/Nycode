@@ -338,15 +338,55 @@ export function compactMcpInputSchema(
 }
 
 /**
+ * A root `anyOf`/`oneOf`/`allOf` merged into one object schema, for providers that reject combinators at the root of a
+ * tool's input schema: branch properties are unioned, `required` keeps what every branch needs (all of them for
+ * `allOf`), and the alternatives are named in the description so the constraint is not lost.
+ */
+export function flattenRootCombinators(schema: Record<string, unknown>): Record<string, unknown> {
+	const keys = COMPOSITION_KEYS.filter((key) => Array.isArray(schema[key]));
+	if (keys.length === 0) return schema;
+	const strings = (value: unknown): string[] =>
+		Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+	const properties: Record<string, unknown> = { ...(isRecord(schema.properties) ? schema.properties : {}) };
+	const required = new Set(strings(schema.required));
+	const notes: string[] = [];
+	const rest: Record<string, unknown> = { ...schema };
+	for (const key of keys) {
+		delete rest[key];
+		const branches = (schema[key] as unknown[]).filter(isRecord);
+		const sets = branches.map((branch) => strings(branch.required));
+		for (const branch of branches) {
+			if (!isRecord(branch.properties)) continue;
+			for (const [name, sub] of Object.entries(branch.properties)) properties[name] ??= sub;
+		}
+		const kept =
+			key === "allOf" ? sets.flat() : (sets[0] ?? []).filter((name) => sets.every((set) => set.includes(name)));
+		for (const name of kept) required.add(name);
+		if (key !== "allOf" && sets.length > 0)
+			notes.push(
+				`Accepts ${key === "oneOf" ? "exactly one" : "at least one"} of these field sets: ${sets.map((set) => `{${set.join(", ")}}`).join(" | ")}.`,
+			);
+	}
+	const description = [typeof schema.description === "string" ? schema.description : "", ...notes].filter(Boolean);
+	return {
+		...rest,
+		type: "object",
+		properties,
+		...(required.size > 0 ? { required: [...required] } : {}),
+		...(description.length > 0 ? { description: description.join(" ") } : {}),
+	};
+}
+
+/**
  * The tool's input schema as a size-bounded object schema. Tool parameters must be objects, MCP servers
  * may omit `type`, and some providers reject object schemas without `properties`. Schemas exceeding
- * `maxBytes` (default 5000) are progressively compacted.
+ * `maxBytes` (default 5000) are progressively compacted. `flattenRoot` merges root combinators first.
  */
 export function normalizeMcpInputSchema(
 	schema: Record<string, unknown>,
-	options: { maxBytes?: number } = {},
+	options: { maxBytes?: number; flattenRoot?: boolean } = {},
 ): Record<string, unknown> {
-	const projected = projectInputJsonSchema(schema);
+	const projected = projectInputJsonSchema(options.flattenRoot ? flattenRootCombinators(schema) : schema);
 	const normalized: Record<string, unknown> = {
 		...projected,
 		type: projected.type ?? "object",

@@ -13,6 +13,7 @@ export {
 export {
 	compactMcpInputSchema,
 	DEFAULT_MAX_MCP_INPUT_SCHEMA_BYTES,
+	flattenRootCombinators,
 	normalizeMcpInputSchema,
 } from "./input-schema.ts";
 export { type McpModelContentOptions, toMcpModelContent } from "./model-content.ts";

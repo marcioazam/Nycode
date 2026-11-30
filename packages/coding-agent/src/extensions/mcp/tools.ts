@@ -201,6 +201,8 @@ export function createMcpToolDefinition(options: {
 	getClient: () => Promise<McpToolCaller>;
 	/** Whether `read_mcp_resource` can read the server's resources. */
 	readableResources?: () => boolean;
+	/** experimental.mcpFlattenRoot: merge root anyOf/oneOf/allOf into one object schema. */
+	flattenRoot?: boolean;
 }): ToolDefinition<TSchema, McpToolDetails> {
 	const { server, tool } = options;
 	const title = tool.title ?? tool.annotations?.title;
@@ -212,7 +214,7 @@ export function createMcpToolDefinition(options: {
 		label,
 		description: tool.description?.trim() || title || `MCP tool ${tool.name} from server ${server}`,
 		// An object schema, which is what TypeBox schemas are at runtime.
-		parameters: normalizeMcpInputSchema(tool.inputSchema) as unknown as TSchema,
+		parameters: normalizeMcpInputSchema(tool.inputSchema, { flattenRoot: options.flattenRoot }) as unknown as TSchema,
 		// A JSON schema object, which is what TypeBox schemas are at runtime.
 		outputSchema: createMcpResultSchema(tool.outputSchema) as unknown as TSchema,
 		exposure: toToolExposure(options.exposure),

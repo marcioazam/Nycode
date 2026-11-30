@@ -135,6 +135,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SUBAGENT_FORK",
 		"Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model.",
 	),
+	mcpFlattenRoot: exp(
+		"mcpFlattenRoot",
+		"NYCODE_EXP_MCP_FLATTEN_ROOT",
+		"MCP tool input schemas with anyOf/oneOf/allOf at the root are merged into one object schema (properties unioned, the alternatives named in the description), for providers that reject root combinators.",
+	),
 	layeredCompaction: exp(
 		"layeredCompaction",
 		"NYCODE_EXP_LAYERED_COMPACTION",

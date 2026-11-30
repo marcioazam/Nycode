@@ -40,7 +40,7 @@ import type {
 } from "../../core/extensions/types.ts";
 import { readCachedCatalog, writeCachedCatalog } from "../../core/mcp/catalog-cache.ts";
 import type { ModelRegistry } from "../../core/model-registry.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { experimentalEnabled, resolveNycodeSettings } from "../../core/settings-nycode.ts";
 import { sliceHead } from "../../core/tools/truncate.ts";
 import { openBrowser } from "../../utils/open-browser.ts";
 import { MCP_TOOLS_CHANNEL, type McpToolAlias } from "../_shared/events/mcp-alias.ts";
@@ -293,6 +293,14 @@ const MCP_USAGE = "Usage: /mcp, /mcp login [server], /mcp logout [server], /mcp 
 
 export function createMcpExtension(options: McpExtensionOptions = {}): ExtensionFactory {
 	return (nycode: ExtensionAPI) => {
+		// experimental.mcpFlattenRoot (audit finding 20); settings are unreadable while extensions load, so off then.
+		const flattenRootOn = (): boolean => {
+			try {
+				return experimentalEnabled(nycode.getSettings(), process.env, "mcpFlattenRoot");
+			} catch {
+				return false;
+			}
+		};
 		let servers: McpServer[] = [];
 		/** Servers from `mcp.json`, which take precedence over registered servers of the same name. */
 		let configuredEntries: McpServerEntry[] = [];
@@ -447,6 +455,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 					exposure,
 					namespace,
 					timeoutMs: connection.timeoutMs,
+					flattenRoot: flattenRootOn(),
 					getClient: async () => {
 						// A prepared call can outlive this definition's connection while the readiness
 						// hook waits for a disable/re-enable. Resolve the replacement at execution time.

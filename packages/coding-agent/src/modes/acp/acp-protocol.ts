@@ -1,6 +1,7 @@
 // Translation between Agent Client Protocol messages and nycode sessions (audit finding 21, phase 2).
 // Protocol: https://agentclientprotocol.com (version 1, JSON-RPC 2.0, newline-delimited on stdio).
 
+import { isAbsolute, resolve } from "node:path";
 import type { ImageContent } from "@nycode/ai";
 import type { AgentSessionEvent } from "../../core/agent-session.ts";
 import type { McpServerConfig } from "../../core/mcp-servers.ts";
@@ -97,8 +98,12 @@ export function toolKind(toolName: string): string {
 	}
 }
 
-/** The `session/update` payload for a session event, or undefined for events ACP has no use for. */
-export function updateForEvent(event: AgentSessionEvent): Record<string, unknown> | undefined {
+/** The `session/update` payload for a session event, or undefined for events ACP has no use for. `args` are the
+ * arguments the call started with, for the diff an `edit` reports when it ends. */
+export function updateForEvent(
+	event: AgentSessionEvent,
+	call?: { cwd: string; args: unknown },
+): Record<string, unknown> | undefined {
 	if (event.type === "message_update") {
 		const update = event.assistantMessageEvent;
 		if (update.type === "text_delta") return chunk("agent_message_chunk", update.delta);
@@ -118,14 +123,33 @@ export function updateForEvent(event: AgentSessionEvent): Record<string, unknown
 	if (event.type === "tool_execution_end") {
 		const content = (event.result?.content ?? []) as Array<{ type: string; text?: string }>;
 		const text = content.map((block) => (block.type === "text" ? (block.text ?? "") : "")).join("");
+		const diffs = !event.isError && call ? editDiffs(event.toolName, call.args, call.cwd) : [];
 		return {
 			sessionUpdate: "tool_call_update",
 			toolCallId: event.toolCallId,
 			status: event.isError ? "failed" : "completed",
-			content: text ? [{ type: "content", content: { type: "text", text } }] : [],
+			content: [...(text ? [{ type: "content", content: { type: "text", text } }] : []), ...diffs],
 		};
 	}
 	return undefined;
+}
+
+/** ACP `diff` content for an edit call, one per replacement, taken from its arguments (no file read). */
+export function editDiffs(toolName: string, args: unknown, cwd: string): Array<Record<string, unknown>> {
+	if (toolName !== "edit") return [];
+	const input = (args ?? {}) as { path?: unknown; edits?: unknown };
+	if (typeof input.path !== "string" || !Array.isArray(input.edits)) return [];
+	const path = isAbsolute(input.path) ? input.path : resolve(cwd, input.path);
+	return (input.edits as Array<{ oldText?: unknown; newText?: unknown }>).flatMap((edit) =>
+		typeof edit?.oldText === "string" && typeof edit.newText === "string"
+			? [{ type: "diff", path, oldText: edit.oldText, newText: edit.newText }]
+			: [],
+	);
+}
+
+/** Whether a model error means the client must authenticate (ACP `auth_required`). */
+export function isAuthError(message: string): boolean {
+	return /api key|credential|not authenticated|authentication|unauthori[sz]ed|\b401\b|\blog ?in\b/i.test(message);
 }
 
 function chunk(kind: string, text: string): Record<string, unknown> {

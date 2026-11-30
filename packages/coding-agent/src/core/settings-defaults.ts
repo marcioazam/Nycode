@@ -107,6 +107,7 @@ export const SETTINGS_DEFAULTS = {
 		webV2: false,
 		codemodeV2: false,
 		layeredCompaction: false,
+		mcpFlattenRoot: false,
 		searchV2: false,
 		lspV2: false,
 		contextIndex: false,

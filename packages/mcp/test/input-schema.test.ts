@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { compactMcpInputSchema, DEFAULT_MAX_MCP_INPUT_SCHEMA_BYTES, normalizeMcpInputSchema } from "../src/index.ts";
+import {
+	compactMcpInputSchema,
+	DEFAULT_MAX_MCP_INPUT_SCHEMA_BYTES,
+	flattenRootCombinators,
+	normalizeMcpInputSchema,
+} from "../src/index.ts";
 
 function byteLength(value: unknown): number {
 	return Buffer.byteLength(JSON.stringify(value), "utf8");
@@ -173,5 +178,57 @@ describe("compactMcpInputSchema", () => {
 		expect(byteLength(normalizeMcpInputSchema(hugeSchema, { maxBytes: Number.POSITIVE_INFINITY }))).toBeGreaterThan(
 			100_000,
 		);
+	});
+});
+
+// Audit finding 20 (pi extensions): root combinators merged for providers that reject them (experimental.mcpFlattenRoot).
+describe("flattenRootCombinators", () => {
+	it("merges oneOf branches, keeps what every branch requires and names the alternatives", () => {
+		const schema = {
+			description: "Look something up.",
+			properties: { limit: { type: "number" } },
+			oneOf: [
+				{ properties: { id: { type: "string" }, scope: { type: "string" } }, required: ["id", "scope"] },
+				{ properties: { name: { type: "string" }, scope: { type: "number" } }, required: ["name", "scope"] },
+			],
+		};
+		expect(flattenRootCombinators(schema)).toEqual({
+			description: "Look something up. Accepts exactly one of these field sets: {id, scope} | {name, scope}.",
+			type: "object",
+			properties: {
+				limit: { type: "number" },
+				id: { type: "string" },
+				scope: { type: "string" },
+				name: { type: "string" },
+			},
+			required: ["scope"],
+		});
+	});
+
+	it("requires every branch's fields for allOf and words anyOf as at least one", () => {
+		expect(
+			flattenRootCombinators({
+				allOf: [
+					{ properties: { a: {} }, required: ["a"] },
+					{ properties: { b: {} }, required: ["b"] },
+				],
+			}),
+		).toEqual({ type: "object", properties: { a: {}, b: {} }, required: ["a", "b"] });
+		expect(flattenRootCombinators({ anyOf: [{ required: ["x"] }, "junk"] }).description).toBe(
+			"Accepts at least one of these field sets: {x}.",
+		);
+	});
+
+	it("leaves a schema without root combinators alone and runs only when asked", () => {
+		const plain = { type: "object", properties: { q: { type: "string" } } };
+		expect(flattenRootCombinators(plain)).toBe(plain);
+		const rooted = { anyOf: [{ properties: { q: { type: "string" } }, required: ["q"] }] };
+		expect(normalizeMcpInputSchema(rooted)).toHaveProperty("anyOf");
+		expect(normalizeMcpInputSchema(rooted, { flattenRoot: true })).toEqual({
+			type: "object",
+			properties: { q: { type: "string" } },
+			required: ["q"],
+			description: "Accepts at least one of these field sets: {q}.",
+		});
 	});
 });

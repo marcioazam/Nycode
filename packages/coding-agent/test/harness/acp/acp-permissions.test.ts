@@ -1,0 +1,170 @@
+// Audit finding 20 (pi extensions): in ACP mode a confirmation goes to the client as session/request_permission on the
+// running tool call and only an explicit allow passes; an edit reports diff content; credential errors are
+// auth_required. In process, faux provider, stdio replaced by a stream.
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { PassThrough } from "node:stream";
+import { fauxAssistantMessage, fauxToolCall } from "@nycode/ai";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AgentSessionRuntime } from "../../../src/core/agent-session-runtime.ts";
+import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
+import { acpUiContext, permissionAllowed, permissionParams } from "../../../src/modes/acp/acp-permissions.ts";
+import { editDiffs, isAuthError } from "../../../src/modes/acp/acp-protocol.ts";
+import { createHarness } from "../../suite/harness.ts";
+
+const io = vi.hoisted(() => ({ lines: [] as string[] }));
+vi.mock("../../../src/core/output-guard.ts", async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	writeRawStdout: (text: string) => io.lines.push(...text.split("\n").filter(Boolean)),
+}));
+
+const { runAcpMode } = await import("../../../src/modes/acp/acp-mode.ts");
+
+afterEach(() => {
+	io.lines = [];
+});
+
+const messages = () => io.lines.map((line) => JSON.parse(line) as Record<string, any>);
+
+describe("permission helpers", () => {
+	it("names the newest running call of the asked tool and reads only an explicit allow", () => {
+		const open = [
+			{ toolCallId: "a", toolName: "bash" },
+			{ toolCallId: "b", toolName: "write" },
+		];
+		const params = permissionParams("s1", open, "Allow bash?", "rm -r build");
+		expect(params).toMatchObject({
+			sessionId: "s1",
+			toolCall: { toolCallId: "a", title: "Allow bash?" },
+			options: [{ kind: "allow_once" }, { kind: "reject_once" }],
+		});
+		expect(JSON.stringify(params)).toContain("rm -r build");
+		expect(
+			(permissionParams("s1", open, "Overwrite?", "") as { toolCall: { toolCallId: string } }).toolCall.toolCallId,
+		).toBe("b");
+		expect(
+			(permissionParams("s1", [], "Ok?", "") as { toolCall: { toolCallId: string } }).toolCall.toolCallId,
+		).toMatch(/^confirm-/);
+		expect(permissionAllowed({ outcome: { outcome: "selected", optionId: "allow-once" } })).toBe(true);
+		expect(permissionAllowed({ outcome: { outcome: "selected", optionId: "reject-once" } })).toBe(false);
+		expect(permissionAllowed({ outcome: { outcome: "cancelled" } })).toBe(false);
+		expect(permissionAllowed(null)).toBe(false);
+		expect(permissionAllowed("yes")).toBe(false);
+	});
+
+	it("denies on a client error or an aborted dialog and keeps the other dialogs closed", async () => {
+		const ui = acpUiContext(async () => {
+			throw new Error("transport closed");
+		});
+		expect(await ui.confirm("Allow bash?", "x")).toBe(false);
+		const asked = vi.fn(async () => true);
+		const aborted = new AbortController();
+		aborted.abort();
+		expect(await acpUiContext(asked).confirm("t", "m", { signal: aborted.signal })).toBe(false);
+		expect(asked).not.toHaveBeenCalled();
+		expect(await acpUiContext(asked).select("pick", ["a", "b"])).toBeUndefined();
+		expect(await acpUiContext(asked).input("name")).toBeUndefined();
+	});
+
+	it("builds edit diffs from the call's arguments and spots credential errors", () => {
+		expect(
+			editDiffs("edit", { path: "src/a.ts", edits: [{ oldText: "x", newText: "y" }, { oldText: 1 }] }, "/repo"),
+		).toEqual([{ type: "diff", path: "/repo/src/a.ts", oldText: "x", newText: "y" }]);
+		expect(editDiffs("edit", { path: "/abs.ts", edits: "no" }, "/repo")).toEqual([]);
+		expect(editDiffs("write", { path: "a", content: "b" }, "/repo")).toEqual([]);
+		expect(isAuthError('No API key found for provider "anthropic"')).toBe(true);
+		expect(isAuthError("HTTP 401 Unauthorized")).toBe(true);
+		expect(isAuthError("catalog includes nothing")).toBe(false);
+		expect(isAuthError("rate limited")).toBe(false);
+	});
+});
+
+describe("runAcpMode permissions and diffs", () => {
+	async function turn(answer: "allow-once" | "reject-once" | "error"): Promise<{
+		updates: Array<Record<string, unknown>>;
+		permission: Record<string, unknown> | undefined;
+		file: string;
+	}> {
+		const harness = await createHarness();
+		const stdin = new PassThrough();
+		const realStdin = Object.getOwnPropertyDescriptor(process, "stdin");
+		Object.defineProperty(process, "stdin", { value: stdin, configurable: true });
+		try {
+			const runtime = {
+				services: { modelRuntime: harness.session.modelRuntime },
+				session: harness.session,
+			} as unknown as AgentSessionRuntime;
+			const file = join(harness.tempDir, "a.txt");
+			writeFileSync(file, "old line\n");
+			harness.setResponses([
+				fauxAssistantMessage(
+					fauxToolCall(
+						"edit",
+						{ path: "a.txt", edits: [{ oldText: "old line", newText: "new line" }] },
+						{ id: "e1" },
+					),
+					{ stopReason: "toolUse" },
+				),
+				fauxAssistantMessage("done"),
+			]);
+			// A guard that asks before every edit, as the permission gate asks before a risky call.
+			const askingGuard = (nycode: ExtensionAPI): void => {
+				nycode.on("tool_call", async (event, ctx) =>
+					event.toolName === "edit" && !(await ctx.ui.confirm("Allow edit?", "a.txt"))
+						? { block: true, reason: "denied by the client" }
+						: undefined,
+				);
+			};
+			const done = runAcpMode(runtime, {
+				resolveProjectTrust: async () => true,
+				resourceLoaderOptions: { extensionFactories: [{ name: "asking-guard", factory: askingGuard }] },
+			});
+			const write = (message: object) => stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+			write({ id: 1, method: "session/new", params: { cwd: harness.tempDir, mcpServers: [] } });
+			await vi.waitFor(() => expect(messages().some((m) => m.id === 1)).toBe(true), { timeout: 10_000 });
+			const sessionId = messages().find((m) => m.id === 1)?.result.sessionId;
+			write({ id: 2, method: "session/prompt", params: { sessionId, prompt: [{ type: "text", text: "edit" }] } });
+			await vi.waitFor(() => expect(messages().some((m) => m.method === "session/request_permission")).toBe(true), {
+				timeout: 10_000,
+			});
+			const permission = messages().find((m) => m.method === "session/request_permission");
+			write(
+				answer === "error"
+					? { id: permission?.id, error: { code: -32603, message: "client failed" } }
+					: { id: permission?.id, result: { outcome: { outcome: "selected", optionId: answer } } },
+			);
+			await vi.waitFor(() => expect(messages().some((m) => m.id === 2)).toBe(true), { timeout: 10_000 });
+			stdin.end();
+			await done;
+			const updates = messages()
+				.filter((m) => m.method === "session/update")
+				.map((m) => m.params.update as Record<string, unknown>);
+			return { updates, permission: permission?.params, file: readFileSync(file, "utf8") };
+		} finally {
+			if (realStdin) Object.defineProperty(process, "stdin", realStdin);
+			harness.cleanup();
+		}
+	}
+
+	it("asks the client on the running call, applies the edit when allowed and reports its diff", async () => {
+		const { updates, permission, file } = await turn("allow-once");
+		expect(permission).toMatchObject({ toolCall: { toolCallId: "e1", title: "Allow edit?" } });
+		expect(file).toBe("new line\n");
+		const end = updates.find((u) => u.sessionUpdate === "tool_call_update");
+		expect(end?.status).toBe("completed");
+		expect(end?.content).toContainEqual({
+			type: "diff",
+			path: expect.stringMatching(/\/a\.txt$/),
+			oldText: "old line",
+			newText: "new line",
+		});
+	});
+
+	it("blocks the call when the client rejects or answers with an error", async () => {
+		for (const answer of ["reject-once", "error"] as const) {
+			const { updates, file } = await turn(answer);
+			expect(file).toBe("old line\n");
+			expect(updates.find((u) => u.sessionUpdate === "tool_call_update")?.status).toBe("failed");
+		}
+	});
+});

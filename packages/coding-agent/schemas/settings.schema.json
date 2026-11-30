@@ -1066,6 +1066,11 @@
           "description": "Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_FORK takes precedence.",
           "default": false
         },
+        "mcpFlattenRoot": {
+          "type": "boolean",
+          "description": "MCP tool input schemas with anyOf/oneOf/allOf at the root are merged into one object schema (properties unioned, the alternatives named in the description), for providers that reject root combinators. Eval-gated, off by default. NYCODE_EXP_MCP_FLATTEN_ROOT takes precedence.",
+          "default": false
+        },
         "layeredCompaction": {
           "type": "boolean",
           "description": "Compaction keeps a full-text archive of what it summarizes (<session>.archive.ndjson, 0600) searchable with a deferred compaction_archive tool, and its prompt dates the state (TASK AS OF THIS BLOCK), carries open objectives forward and keeps file:line references and errors verbatim. Eval-gated, off by default. NYCODE_EXP_LAYERED_COMPACTION takes precedence.",

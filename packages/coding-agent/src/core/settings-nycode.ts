@@ -24,6 +24,7 @@ export const EXPERIMENTAL_ENV = {
 	webV2: "NYCODE_EXP_WEB_V2",
 	codemodeV2: "NYCODE_EXP_CODEMODE_V2",
 	layeredCompaction: "NYCODE_EXP_LAYERED_COMPACTION",
+	mcpFlattenRoot: "NYCODE_EXP_MCP_FLATTEN_ROOT",
 	searchV2: "NYCODE_EXP_SEARCH_V2",
 	lspV2: "NYCODE_EXP_LSP_V2",
 	contextIndex: "NYCODE_EXP_CONTEXT_INDEX",

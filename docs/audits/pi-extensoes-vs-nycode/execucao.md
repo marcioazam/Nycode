@@ -217,6 +217,21 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   compactação global, e a mudança exigiria uma entrada nova na árvore de sessão e no `buildSessionContext`. O
   arquivo e as regras resolvem a perda por resumos sucessivos, que é o ganho que resta.
 
+- Achado 20: o modo `--mode acp` já existia (auditoria anterior, achado 21, fase 2: `initialize`, `session/new`,
+  `session/prompt`, `session/cancel`, atualizações de mensagem, pensamento e chamada de ferramenta), então o "falha
+  imediatamente" do trace não vale mais. Feito o que faltava: confirmações (pedidos do gate de permissão e perguntas
+  de guardas) viram `session/request_permission` sobre a chamada em curso (fonte primária:
+  agentclientprotocol.com/protocol/tool-calls), e só um `allow_once` explícito libera; recusa, `cancelled`, erro do
+  cliente, conexão fechada ou diálogo abortado negam. As outras janelas (`select`, `input`, `editor`, `custom`)
+  respondem como sessão sem UI. Também: `edit` informa conteúdo `diff` por substituição, tirado dos argumentos
+  (sem ler arquivo); erro de credencial vira `auth_required` (-32000, confirmado no schema do ACP); e o achatamento
+  de `anyOf`/`oneOf`/`allOf` na raiz dos schemas de ferramentas MCP fica atrás de flag, porque a documentação da
+  Anthropic não confirma a restrição e o schema muda o que o modelo vê. Não feitos, com motivo: a ponte genérica de
+  CLI (`sanitizeCliChildEnv`, limites de custo e tempo), porque nenhum provedor do nycode inicia CLI (devin e llama
+  falam HTTP), então seria código sem consumidor. O detector de cache quebrado por mensagens efêmeras já é coberto
+  pela atribuição `prefix_mutation` do B-10. `session/load`, `listSessions` e `setSessionMode` continuam fora: as
+  capacidades anunciam `loadSession: false`, e o cliente não os pede.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -240,4 +255,4 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
 | 3 | B-03 (10) web: extração, PDF, cache paginado | feito (atrás de `experimental.webV2`) | `core/web/{extract,pdf,page-cache,helper-model}.ts`, `web/index.ts`; teste `web/web-v2` (+ 35 dos testes web existentes) |
 | 3 | B-09 (16) codemode: payloads, imagens aninhadas | feito (atrás de `experimental.codemodeV2`) | `core/codemode/payloads.ts`, `codemode/{index,tool,execute,precheck}.ts`; teste `codemode/payloads` (+ 274 dos testes de codemode, MCP e tool-search) |
 | 3 | B-10 (12) compactação: arquivo, regras, atribuição de cache | feito (arquivo e regras atrás de `experimental.layeredCompaction`; atribuição sempre ativa no `/diagnostico`) | `core/context-history/{archive,preservation,cache-miss}.ts`, `agent-session.ts`, `contexto/archive-tool.ts`, `diagnostico/{observabilidade/trilha,painel}.ts`; teste `context-history/context-history` (+ 312 de compactação, diagnóstico e contexto) |
-| 2-3 | B-11 | pendente | |
+| 3 | B-11 (20) ACP: permissões, diffs, `auth_required`; achatamento MCP | feito (achatamento atrás de `experimental.mcpFlattenRoot`) | `modes/acp/{acp-permissions,acp-protocol,acp-mode}.ts`, `core/extensions/runner.ts` (exporta `noOpUIContext`), `packages/mcp/src/input-schema.ts`, `mcp/{index,tools}.ts`; testes `acp/acp-permissions`, `mcp/input-schema`, `mcp/mcp-hardening` (+ `suite/acp-mode`) |
