@@ -123,3 +123,223 @@ export function parseCodemodeSource(input: string): ParsedCodemodeSource {
 	}
 	return { code, options: parseOptions(trimmed.slice(CODEMODE_OPTIONS_PREFIX.length).trim()) };
 }
+
+export type PreflightResult =
+	| { readonly kind: "ok" }
+	| { readonly kind: "syntax_error"; readonly line: number; readonly column: number; readonly message: string }
+	| { readonly kind: "missing_payload_key"; readonly key: string };
+
+const AsyncFunctionCtor = Object.getPrototypeOf(async () => {}).constructor as new (
+	...args: string[]
+) => (...args: unknown[]) => Promise<unknown>;
+
+/** Extract line/column from a SyntaxError or return (1, 1). */
+function parseSyntaxErrorLocation(error: unknown, code: string): { line: number; column: number; message: string } {
+	const message = error instanceof Error ? error.message : String(error);
+	const stack = error instanceof Error ? (error.stack ?? "") : "";
+	const match = /<anonymous>:(\d+):(\d+)/.exec(stack);
+	if (match) {
+		// V8 wraps `new AsyncFunction(...)` with a 2-line header.
+		const rawLine = Number(match[1]);
+		const column = Math.max(1, Number(match[2]));
+		const lineCount = code.split("\n").length;
+		const adjusted = Math.max(1, Math.min(lineCount, rawLine - 2));
+		return { line: adjusted, column, message };
+	}
+	return { line: 1, column: 1, message };
+}
+
+/**
+ * Lexically scan JS source (skipping comments and string literals) for `payloads.<ident>`
+ * and `payloads["<key>"]` / `payloads['<key>']` reads.
+ */
+function findReferencedPayloadKeys(code: string): string[] {
+	const keys: string[] = [];
+	const len = code.length;
+	let i = 0;
+
+	const isIdentStart = (ch: string): boolean => /[A-Za-z_$]/.test(ch);
+	const isIdentPart = (ch: string): boolean => /[A-Za-z0-9_$]/.test(ch);
+	const skipWs = (idx: number): number => {
+		let p = idx;
+		while (p < len && /\s/.test(code[p]!)) p++;
+		return p;
+	};
+	const prevNonWsChar = (idx: number): string => {
+		let p = idx - 1;
+		while (p >= 0 && /\s/.test(code[p]!)) p--;
+		return p >= 0 ? code[p]! : "";
+	};
+
+	while (i < len) {
+		const ch = code[i]!;
+		// Line comment
+		if (ch === "/" && code[i + 1] === "/") {
+			i += 2;
+			while (i < len && code[i] !== "\n") i++;
+			continue;
+		}
+		// Block comment
+		if (ch === "/" && code[i + 1] === "*") {
+			i += 2;
+			while (i < len && !(code[i] === "*" && code[i + 1] === "/")) i++;
+			i += 2;
+			continue;
+		}
+		// Single/double-quoted string
+		if (ch === "'" || ch === '"') {
+			const quote = ch;
+			i++;
+			while (i < len && code[i] !== quote) {
+				if (code[i] === "\\") i += 2;
+				else i++;
+			}
+			i++;
+			continue;
+		}
+		// Template literal (scan outside expressions; expressions inside ${...} are scanned normally)
+		if (ch === "`") {
+			i++;
+			while (i < len && code[i] !== "`") {
+				if (code[i] === "\\") {
+					i += 2;
+				} else if (code[i] === "$" && code[i + 1] === "{") {
+					// Scan embedded expression recursively up to matching `}`
+					i += 2;
+					let depth = 1;
+					const exprStart = i;
+					while (i < len && depth > 0) {
+						const c = code[i]!;
+						if (c === "'" || c === '"') {
+							const q = c;
+							i++;
+							while (i < len && code[i] !== q) i += code[i] === "\\" ? 2 : 1;
+							i++;
+							continue;
+						}
+						if (c === "{") depth++;
+						else if (c === "}") depth--;
+						if (depth > 0) i++;
+					}
+					keys.push(...findReferencedPayloadKeys(code.slice(exprStart, i)));
+					i++; // consume `}`
+				} else {
+					i++;
+				}
+			}
+			i++;
+			continue;
+		}
+		// Identifier
+		if (isIdentStart(ch)) {
+			const start = i;
+			i++;
+			while (i < len && isIdentPart(code[i]!)) i++;
+			const word = code.slice(start, i);
+			if (word !== "payloads") continue;
+			// Ignore property access on another object like `foo.payloads.bar`
+			if (prevNonWsChar(start) === ".") continue;
+
+			const after = skipWs(i);
+			if (code[after] === ".") {
+				const propStart = skipWs(after + 1);
+				if (propStart < len && isIdentStart(code[propStart]!)) {
+					let propEnd = propStart + 1;
+					while (propEnd < len && isIdentPart(code[propEnd]!)) propEnd++;
+					keys.push(code.slice(propStart, propEnd));
+					i = propEnd;
+					continue;
+				}
+			} else if (code[after] === "[") {
+				const quoteIdx = skipWs(after + 1);
+				const quote = code[quoteIdx];
+				if (quote === '"' || quote === "'") {
+					let end = quoteIdx + 1;
+					let literal = "";
+					let closed = false;
+					while (end < len) {
+						const c = code[end]!;
+						if (c === "\\") {
+							if (end + 1 < len) literal += code[end + 1]!;
+							end += 2;
+							continue;
+						}
+						if (c === quote) {
+							closed = true;
+							end++;
+							break;
+						}
+						literal += c;
+						end++;
+					}
+					if (closed && code[skipWs(end)] === "]") {
+						keys.push(literal);
+						i = skipWs(end) + 1;
+						continue;
+					}
+				}
+			}
+			continue;
+		}
+		i++;
+	}
+	return keys;
+}
+
+/**
+ * Lightweight static preflight for codemode scripts before instantiating QuickJS:
+ * validates `@options`, async function-body syntax (without executing code), and checks that
+ * every literal `payloads.<key>` / `payloads["<key>"]` reference exists in `payloadKeys`.
+ */
+export function preflightCodemodeSource(input: string, payloadKeys: readonly string[] = []): PreflightResult {
+	let parsed: ParsedCodemodeSource;
+	try {
+		parsed = parseCodemodeSource(input);
+	} catch (error) {
+		return {
+			kind: "syntax_error",
+			line: 1,
+			column: 1,
+			message: error instanceof Error ? error.message : String(error),
+		};
+	}
+
+	try {
+		// Parse syntax only; never execute the returned function.
+		new AsyncFunctionCtor("tools", "console", "payloads", parsed.code);
+	} catch (error) {
+		const loc = parseSyntaxErrorLocation(error, parsed.code);
+		return {
+			kind: "syntax_error",
+			line: loc.line,
+			column: loc.column,
+			message: loc.message,
+		};
+	}
+
+	const available = new Set(payloadKeys);
+	for (const key of findReferencedPayloadKeys(parsed.code)) {
+		if (!available.has(key)) {
+			return { kind: "missing_payload_key", key };
+		}
+	}
+
+	return { kind: "ok" };
+}
+
+/**
+ * Prefix a parsed codemode script with a frozen, null-prototype `payloads` map (and non-writable
+ * `globalThis.payloads`) on line 1 so line numbers stay unchanged and strings with quotes,
+ * backticks, or backslashes pass safely out-of-band into QuickJS WASM.
+ */
+export function wrapCodemodeSourceWithPayloads(
+	code: string,
+	payloads: Readonly<Record<string, string>> | undefined,
+): string {
+	const json = JSON.stringify(payloads ?? {})
+		.replaceAll("\u2028", "\\u2028")
+		.replaceAll("\u2029", "\\u2029");
+	const literal = JSON.stringify(json);
+	const prelude = `const payloads = Object.freeze(Object.assign(Object.create(null), JSON.parse(${literal}))); Object.defineProperty(globalThis, "payloads", { value: payloads, enumerable: true, writable: false, configurable: false }); `;
+	return `${prelude}${code}`;
+}

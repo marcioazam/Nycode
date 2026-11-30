@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added `resumeFromRunId` and `replayPolicy: "strict" | "replay-completed"` (`CODEMODE_MODULE_VERSION = 3`) in `codemode.ts` to reuse completed sub-calls by `(toolName, canonicalArgsSha256)` across edited workflows and partial `Promise.all` runs
+
 ## [2.0.3] - 2026-11-26
 
 ### Fixed

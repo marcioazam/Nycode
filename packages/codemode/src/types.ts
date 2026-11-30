@@ -251,4 +251,8 @@ export interface CodemodeExecuteOptions {
 	 * `store()` calls come back as `result.storeWrites`; persisting them is up to the caller.
 	 */
 	store?: Readonly<Record<string, unknown>>;
+	/**
+	 * Optional read-only out-of-band string payloads injected as frozen `payloads.<key>`.
+	 */
+	payloads?: Readonly<Record<string, string>>;
 }

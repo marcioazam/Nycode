@@ -48,7 +48,7 @@ import type {
 	CodemodeSandboxBase,
 } from "@nycode/codemode/portable";
 import { CODEMODE_SOURCE_GRAMMAR, parseCodemodeSource } from "@nycode/codemode/source";
-import { obj, type Static, str } from "@nycode/schema";
+import { obj, opt, type Static, str } from "@nycode/schema";
 import { defineDoc } from "../documents.ts";
 import type { ExecutionEnv } from "../env/index.ts";
 import { errorMessage } from "../errors.ts";
@@ -86,7 +86,53 @@ import { DEFAULT_MAX_OUTPUT_TOKENS, formatResult, type OutputFile } from "./outp
  * Version of everything in this module that turns stored results into what a script sees: result mapping, globals,
  * start data. Bump it when that changes, so a call started before an upgrade is not replayed by different code.
  */
-export const CODEMODE_MODULE_VERSION = 2;
+export const CODEMODE_MODULE_VERSION = 3;
+
+export type CodemodeReplayPolicy = "strict" | "replay-completed";
+
+export type DurableReplayMode =
+	| { readonly kind: "fresh" }
+	| { readonly kind: "resume_strict"; readonly runId: string }
+	| { readonly kind: "resume_completed"; readonly runId: string };
+
+/** Recorded completed tool call for `resumeFromRunId` + `replay-completed` / `strict` resumption. */
+export type CompletedCallRecord = {
+	readonly toolName: string;
+	readonly argsHash: string;
+	readonly outcome: JsonObject;
+	readonly isError?: boolean;
+};
+
+/** Resolve `resumeFromRunId` and `replayPolicy` into a discriminated {@link DurableReplayMode}. */
+export function resolveDurableReplayMode(resumeFromRunId?: string, replayPolicy?: string): DurableReplayMode {
+	const runId = resumeFromRunId?.trim();
+	if (!runId) return { kind: "fresh" };
+	if (replayPolicy === "replay-completed") {
+		return { kind: "resume_completed", runId };
+	}
+	return { kind: "resume_strict", runId };
+}
+
+function canonicalJson(value: unknown): string {
+	if (value === null || typeof value !== "object") {
+		return JSON.stringify(value) ?? "null";
+	}
+	if (Array.isArray(value)) {
+		return `[${value.map((item) => canonicalJson(item)).join(",")}]`;
+	}
+	const record = value as Record<string, unknown>;
+	const keys = Object.keys(record)
+		.filter((key) => record[key] !== undefined)
+		.sort();
+	return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(",")}}`;
+}
+
+/** Deterministic SHA-256 hex digest of canonicalized JSON tool arguments (Web Crypto, portable across Node & Workers). */
+export async function canonicalArgsSha256(args: unknown): Promise<string> {
+	const bytes = new TextEncoder().encode(canonicalJson(args ?? {}));
+	const digest = await crypto.subtle.digest("SHA-256", bytes);
+	return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 export const CODEMODE_TOOL_NAME = "codemode";
 
@@ -117,6 +163,9 @@ type Start = {
 	/** `max_output_tokens` of the script's options line, or the default. */
 	maxOutputTokens: number;
 	store: Record<string, JsonValue>;
+	/** Optional resumed replay mode + cached completed calls from `resumeFromRunId`. */
+	replayMode?: DurableReplayMode;
+	resumeCompleted?: CompletedCallRecord[];
 };
 
 type RunState = {
@@ -145,6 +194,8 @@ type JournalEntry = {
 	issuedAfter?: number;
 	/** A global's call and outcome; a tool's result is its nested call's. */
 	global?: { name: string; args?: JsonValue; outcome: JsonObject };
+	/** Completed tool call fingerprint + outcome for cross-run `resumeFromRunId` replay. */
+	completed?: CompletedCallRecord;
 };
 
 type JournalState = {
@@ -174,6 +225,26 @@ export const CodemodeStoreDoc = defineDoc<{ values: Record<string, JsonValue> }>
 	fork: "asOf",
 	initial: () => ({ values: {} }),
 	checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 64,
+});
+
+const MAX_REPLAY_HISTORY_RUNS = 16;
+
+/**
+ * Completed tool-call outcomes per codemode run, persisted at conversation scope so a subsequent
+ * call with `resumeFromRunId` and `replayPolicy: "replay-completed"` can reuse completed branches
+ * even after the prior task settled.
+ */
+export const CodemodeReplayHistoryDoc = defineDoc<{
+	runs: Record<string, CompletedCallRecord[]>;
+	order: string[];
+}>({
+	kind: "nycode.codemode.replayHistory",
+	version: 1,
+	scope: "conversation",
+	history: "rewindable",
+	fork: "asOf",
+	initial: () => ({ runs: {}, order: [] }),
+	checkpointWhen: (_value, _ops, { deltasSinceBase }) => deltasSinceBase >= 32,
 });
 
 /** One tool call a script made, as the code mode call's details show it. */
@@ -215,7 +286,18 @@ export type CodemodeGlobal = {
 	execute(args: unknown, api: ToolExecutionApi, context: Context): Promise<JsonValue | undefined>;
 };
 
-const codemodeSchema = obj({ code: str({ description: "Raw JavaScript source." }) }, { open: true });
+const codemodeSchema = obj(
+	{
+		code: str({ description: "Raw JavaScript source." }),
+		resumeFromRunId: opt(
+			str({ description: "Previous codemode run/call ID whose completed tool calls can be reused." }),
+		),
+		replayPolicy: opt(
+			str({ description: 'Replay policy when resuming from a previous run: "strict" or "replay-completed".' }),
+		),
+	},
+	{ open: true },
+);
 
 export type CodemodeToolInput = Static<typeof codemodeSchema>;
 
@@ -248,7 +330,11 @@ export function createCodemodeTool(options: CodemodeToolOptions): ToolRegistrati
 		constrainedSampling: { type: "grammar", variants: { openai_lark: CODEMODE_SOURCE_GRAMMAR } },
 		callers: ["model"],
 		replay: "safe",
-		execute: (args, api, context) => new CodemodeCall(options, api, context).execute(args.code),
+		execute: (args, api, context) =>
+			new CodemodeCall(options, api, context).execute(args.code, {
+				resumeFromRunId: args.resumeFromRunId,
+				replayPolicy: args.replayPolicy,
+			}),
 	});
 }
 
@@ -344,7 +430,20 @@ class CodemodeCall {
 	/** Replay: calls the journal does not have, admitted once replay is done. */
 	private held: CodemodeHostCall[] = [];
 	/** Live: finished calls waiting for their journal commit. */
-	private queue: { id: number; at: number; outcome: CodemodeOutcome; global?: JournalEntry["global"] }[] = [];
+	private queue: {
+		id: number;
+		at: number;
+		outcome: CodemodeOutcome;
+		global?: JournalEntry["global"];
+		completed?: CompletedCallRecord;
+	}[] = [];
+	/** Completed calls collected during this run (for conversation-scoped replay history). */
+	private readonly completedRecords: CompletedCallRecord[] = [];
+	/** For `resume_completed`: FIFO pool of cached non-error outcomes keyed by `${toolName}:${argsHash}`. */
+	private readonly resumeCompletedPool = new Map<string, CodemodeOutcome[]>();
+	/** For `resume_strict`: ordered completed records from the source run. */
+	private resumeStrictList: CompletedCallRecord[] = [];
+	private resumeStrictCursor = 0;
 	/** Acknowledged counts to record, by result number (0: the script's first run). */
 	private readonly acks = new Map<number, number>();
 	private committing = false;
@@ -371,8 +470,12 @@ class CodemodeCall {
 		});
 	}
 
-	async execute(source: string): Promise<ToolExecutionResult> {
+	async execute(
+		source: string,
+		resumeOptions?: { readonly resumeFromRunId?: string; readonly replayPolicy?: string },
+	): Promise<ToolExecutionResult> {
 		const { code, options: sourceOptions } = parseCodemodeSource(source);
+		const replayMode = resolveDurableReplayMode(resumeOptions?.resumeFromRunId, resumeOptions?.replayPolicy);
 		const { api, context } = this;
 		const agent = await api.agent(context);
 		const tools: DeclaredTool[] = agent.callable.map((tool) => ({
@@ -410,6 +513,22 @@ class CodemodeCall {
 			const rerun = run.start !== undefined;
 			if (run.start === undefined) {
 				const store = await tx.doc(CodemodeStoreDoc, api.conversationId);
+				let resumeCompleted: CompletedCallRecord[] | undefined;
+				if (replayMode.kind !== "fresh") {
+					const history = await tx.doc(CodemodeReplayHistoryDoc, api.conversationId);
+					const fromHistory = history.runs[replayMode.runId];
+					if (fromHistory !== undefined) {
+						resumeCompleted = copyJson(fromHistory as unknown as JsonValue) as unknown as CompletedCallRecord[];
+					} else if (/^\d+$/.test(replayMode.runId)) {
+						const priorJournal = await tx.doc(CodemodeJournalDoc, Number(replayMode.runId) as typeof api.taskId);
+						const extracted = priorJournal.entries
+							.map((entry) => entry.completed)
+							.filter((item): item is CompletedCallRecord => item !== undefined);
+						if (extracted.length > 0) {
+							resumeCompleted = copyJson(extracted as unknown as JsonValue) as unknown as CompletedCallRecord[];
+						}
+					}
+				}
 				const timeout = sourceOptions.timeoutMs;
 				run.start = {
 					version: CODEMODE_MODULE_VERSION,
@@ -421,6 +540,8 @@ class CodemodeCall {
 					globals,
 					maxOutputTokens: sourceOptions.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
 					store: copyJson(store.values as JsonValue) as Record<string, JsonValue>,
+					...(replayMode.kind === "fresh" ? {} : { replayMode }),
+					...(resumeCompleted === undefined ? {} : { resumeCompleted }),
 				};
 			}
 			const journal = await tx.doc(CodemodeJournalDoc, api.taskId);
@@ -440,6 +561,18 @@ class CodemodeCall {
 		this.replaying = found.journal.length > 0;
 		this.rerun = found.rerun;
 		this.firstIssued = found.firstIssued;
+		if (this.start.replayMode?.kind === "resume_completed" && this.start.resumeCompleted) {
+			for (const rec of this.start.resumeCompleted) {
+				if (rec.isError) continue;
+				const key = `${rec.toolName}:${rec.argsHash}`;
+				const list = this.resumeCompletedPool.get(key) ?? [];
+				list.push(rec.outcome as unknown as CodemodeOutcome);
+				this.resumeCompletedPool.set(key, list);
+			}
+		} else if (this.start.replayMode?.kind === "resume_strict" && this.start.resumeCompleted) {
+			this.resumeStrictList = [...this.start.resumeCompleted];
+			this.resumeStrictCursor = 0;
+		}
 		// A loop, not spread arguments: a journal can hold more entries than a call takes arguments.
 		this.durableIssued = found.journal.reduce(
 			(max, entry) => Math.max(max, entry.issuedAfter ?? 0),
@@ -566,6 +699,12 @@ class CodemodeCall {
 			} as unknown as JsonValue,
 		};
 		const writes = result.ok ? result.storeWrites : undefined;
+		const completedToSave =
+			this.completedRecords.length > 0
+				? (copyJson(this.completedRecords as unknown as JsonValue, {
+						omitUndefinedProperties: true,
+					}) as unknown as CompletedCallRecord[])
+				: undefined;
 		return this.api.commit(async (tx) => {
 			const run = await tx.doc(CodemodeRunDoc, this.api.taskId);
 			if (run.result !== undefined) return run.result as ToolExecutionResult;
@@ -574,6 +713,20 @@ class CodemodeCall {
 				const store = await tx.doc(CodemodeStoreDoc, this.api.conversationId);
 				for (const key of writes.delete) delete store.values[key];
 				for (const [key, value] of Object.entries(writes.set)) store.values[key] = value as JsonValue;
+			}
+			if (completedToSave !== undefined) {
+				const history = await tx.doc(CodemodeReplayHistoryDoc, this.api.conversationId);
+				const keys = [...new Set([String(this.api.taskId), this.api.callId])];
+				for (const runKey of keys) {
+					history.runs[runKey] = copyJson(
+						completedToSave as unknown as JsonValue,
+					) as unknown as CompletedCallRecord[];
+					if (!history.order.includes(runKey)) history.order.push(runKey);
+				}
+				while (history.order.length > MAX_REPLAY_HISTORY_RUNS * 2) {
+					const evicted = history.order.shift();
+					if (evicted !== undefined) delete history.runs[evicted];
+				}
 			}
 			return tool;
 		}, this.context);
@@ -791,9 +944,13 @@ class CodemodeCall {
 	/** Run one live call and journal its result. */
 	private launch(call: CodemodeHostCall): void {
 		if (this.stopped) return;
-		const running: Promise<{ outcome: CodemodeOutcome; global?: JournalEntry["global"] }> =
+		const running: Promise<{
+			outcome: CodemodeOutcome;
+			global?: JournalEntry["global"];
+			completed?: CompletedCallRecord;
+		}> =
 			call.target === "tool"
-				? this.callTool(call).then((outcome) => ({ outcome }))
+				? this.callToolWithRecord(call)
 				: this.callGlobal(call).then((outcome) => ({
 						outcome,
 						global: {
@@ -819,9 +976,61 @@ class CodemodeCall {
 		);
 	}
 
-	private async callTool(call: CodemodeHostCall): Promise<CodemodeOutcome> {
+	private async callToolWithRecord(
+		call: CodemodeHostCall,
+	): Promise<{ outcome: CodemodeOutcome; completed: CompletedCallRecord }> {
+		const args = (call.args ?? {}) as JsonObject;
+		const argsHash = await canonicalArgsSha256(args);
+		const outcome = await this.callTool(call, argsHash);
+		const completed: CompletedCallRecord = {
+			toolName: call.name,
+			argsHash,
+			outcome: copyJson(outcome as unknown as JsonValue, { omitUndefinedProperties: true }) as JsonObject,
+			...(!outcome.ok ? { isError: true } : {}),
+		};
+		this.completedRecords.push(completed);
+		return { outcome, completed };
+	}
+
+	private async callTool(call: CodemodeHostCall, precomputedHash?: string): Promise<CodemodeOutcome> {
 		// Passed as the script gave them; validation reports arguments that are not an object.
 		const args = (call.args ?? {}) as JsonObject;
+		const argsHash = precomputedHash ?? (await canonicalArgsSha256(args));
+
+		if (this.start.replayMode?.kind === "resume_completed") {
+			const poolKey = `${call.name}:${argsHash}`;
+			const bucket = this.resumeCompletedPool.get(poolKey);
+			if (bucket && bucket.length > 0) {
+				const cached = bucket.shift()!;
+				if (bucket.length === 0) this.resumeCompletedPool.delete(poolKey);
+				const row = this.rows.get(call.id);
+				if (row !== undefined) {
+					row.status = cached.ok ? "ok" : "error";
+					row.durationMs = 0;
+				}
+				return cached;
+			}
+		} else if (
+			this.start.replayMode?.kind === "resume_strict" &&
+			this.resumeStrictCursor < this.resumeStrictList.length
+		) {
+			const expected = this.resumeStrictList[this.resumeStrictCursor++]!;
+			if (expected.toolName !== call.name || expected.argsHash !== argsHash) {
+				throw new Error(
+					`Strict resume divergence at call ${call.id}: expected ${expected.toolName} (${expected.argsHash.slice(0, 8)}), got ${call.name} (${argsHash.slice(0, 8)})`,
+				);
+			}
+			if (!expected.isError) {
+				const cached = expected.outcome as unknown as CodemodeOutcome;
+				const row = this.rows.get(call.id);
+				if (row !== undefined) {
+					row.status = cached.ok ? "ok" : "error";
+					row.durationMs = 0;
+				}
+				return cached;
+			}
+		}
+
 		const model = call.name.startsWith(CODEMODE_INTERNAL_PREFIX);
 		if (model) {
 			await this.modelSlot();
@@ -981,6 +1190,7 @@ class CodemodeCall {
 						id: item.id,
 						at: item.at,
 						...(item.global === undefined ? {} : { global: item.global }),
+						...(item.completed === undefined ? {} : { completed: item.completed }),
 					};
 					journal.entries.push(
 						copyJson(entry as unknown as JsonValue, { omitUndefinedProperties: true }) as unknown as JournalEntry,

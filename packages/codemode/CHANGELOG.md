@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added `preflightCodemodeSource()` and `wrapCodemodeSourceWithPayloads()` in `source.ts` for out-of-band frozen `payloads` injection and pre-VM syntax/key validation
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

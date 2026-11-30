@@ -39,7 +39,10 @@ export {
 	CodemodeSourceError,
 	type CodemodeSourceOptions,
 	type ParsedCodemodeSource,
+	type PreflightResult,
 	parseCodemodeSource,
+	preflightCodemodeSource,
+	wrapCodemodeSourceWithPayloads,
 } from "./source.ts";
 export type {
 	CodemodeCall,
