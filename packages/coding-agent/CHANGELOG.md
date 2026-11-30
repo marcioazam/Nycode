@@ -9,12 +9,14 @@
 - MCP tool name cap (128 chars, 12-char SHA-256 suffix), `_meta.ui.visibility` filtering, project/plugin `.mcp.json` loading and coalesced `tools/list_changed` refreshes
 - Atomic package staging with rename retry (`renameWithRetrySync`) and a bounded `logs/server.log` rotation in `apps/p3`
 - `--output-schema <file>` sends a JSON Schema with every session request in print and json modes; an unreadable, invalid or non-object schema file exits 1 before any model call
+- `SSL_CERT_FILE` certificates (plain or OpenSSL `TRUSTED CERTIFICATE` blocks) are added to Node's default CA list, so corporate TLS proxies work for HTTP and WebSocket
 
 ### Fixed
 
 - Crash logs and `/bug` bundles redact bearer tokens, provider and cloud keys, JWTs, URL userinfo and `key=value` secrets found in free text
 - `auth.json` and `settings.json` are written atomically (temp file, `fsync`, `rename`) through symlinks, so a crash or full disk never leaves a truncated file
 - Images whose header declares more than 100M pixels are refused before decoding (decompression bombs), in `read` and in images returned by tools
+- `!cmd` config values refuse output above 64 KiB and re-run after 5 minutes instead of caching for the whole process, so rotated tokens are picked up
 
 ## [2.0.3] - 2026-11-26
 
