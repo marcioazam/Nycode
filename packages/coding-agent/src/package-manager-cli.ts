@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { ModelsError } from "@nycode/ai";
 import chalk from "chalk";
 import lockfile from "proper-lockfile";
@@ -714,12 +715,24 @@ async function getSelfUpdatePlan(force: boolean): Promise<SelfUpdatePlan> {
 	return { packageName, installSpec, version: latestRelease.version, shouldRun: false };
 }
 
+/** `PATH` without empty or relative entries, which resolve against whatever directory a command starts in. */
+function absolutePathEntries(path: string | undefined): string | undefined {
+	return path
+		?.split(delimiter)
+		.filter((entry) => isAbsolute(entry))
+		.join(delimiter);
+}
+
 async function runSelfUpdate(command: SelfUpdateCommand): Promise<void> {
 	console.log(chalk.dim(`Updating ${APP_NAME} with ${command.display}...`));
 	for (const step of command.steps ?? [command]) {
 		await new Promise<void>((resolve, reject) => {
+			// Run outside the current project so its .npmrc, node_modules/.bin and relative PATH entries
+			// cannot redirect the install.
 			const child = spawnProcess(step.command, step.args, {
 				stdio: "inherit",
+				cwd: tmpdir(),
+				env: { ...process.env, PATH: absolutePathEntries(process.env.PATH) },
 			});
 			child.on("error", (error) => {
 				reject(error);

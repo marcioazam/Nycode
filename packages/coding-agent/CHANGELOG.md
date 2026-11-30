@@ -11,6 +11,7 @@
 - `--output-schema <file>` sends a JSON Schema with every session request in print and json modes; an unreadable, invalid or non-object schema file exits 1 before any model call
 - `SSL_CERT_FILE` certificates (plain or OpenSSL `TRUSTED CERTIFICATE` blocks) are added to Node's default CA list, so corporate TLS proxies work for HTTP and WebSocket
 - `--output-last-message`/`-o <file>` writes the final answer to a file opened before the first turn, refusing symlinks
+- `ExecOptions.env` sets the environment of a command run through `nycode.exec`
 
 ### Fixed
 
@@ -22,6 +23,8 @@
 - Ctrl+C in print and json modes disposes the session and kills tracked child processes before exiting with 130
 - RPC mode answers a non-object JSON line with an error instead of crashing, stops reading input and rejects pending extension dialogs when shutdown starts, and runs commands sent after `new_session`/`switch_session`/`fork`/`clone` only once the switch finished
 - A prompt whose preflight overlaps another prompt's start is queued (or refused without `streamingBehavior`) instead of starting a second run that collided inside the agent
+- nycode's own git commands (footer branch, `/diff`, subagent worktrees, checkpoints, package installs) ignore inherited repo-local `GIT_*` variables and run with hooks, fsmonitor and embedded bare repositories disabled; `/diff` no longer runs repository diff drivers or reads untracked files over 1 MiB, and the footer's git call times out after 5 s
+- `nycode update --self` runs the update command from the temp directory with only absolute `PATH` entries, so a project's `.npmrc` or relative `PATH` entries cannot redirect it
 
 ## [2.0.3] - 2026-11-26
 

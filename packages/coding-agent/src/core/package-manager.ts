@@ -42,7 +42,7 @@ import { minimatch } from "minimatch";
 import { gt, maxSatisfying, rcompare, satisfies, valid, validRange } from "semver";
 import { CONFIG_DIR_NAME } from "../config.ts";
 import { spawnProcess, spawnProcessSync, waitForChildProcess } from "../utils/child-process.ts";
-import { type GitSource, parseGitUrl } from "../utils/git.ts";
+import { type GitSource, parseGitUrl, SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../utils/git.ts";
 import {
 	canonicalizePath,
 	getPathComparisonKey,
@@ -73,12 +73,17 @@ const GIT_CREDENTIALS_HINT =
 /** Make git and ssh fail instead of prompting on the terminal, which a captured command cannot answer. */
 function getNonInteractiveGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	return {
-		...env,
+		...scrubRepoLocalGitEnv(env),
 		GIT_TERMINAL_PROMPT: "0",
 		// A user-defined GIT_SSH_COMMAND is kept: it may be needed to reach the host at all.
 		GIT_SSH_COMMAND: env.GIT_SSH_COMMAND ?? "ssh -o BatchMode=yes",
 	};
 }
+/** Package git commands run with hooks, fsmonitor and embedded bare repositories disabled. */
+function internalCommandArgs(command: string, args: string[]): string[] {
+	return command === "git" ? [...SAFE_INTERNAL_GIT_CONFIG_ARGS, ...args] : args;
+}
+
 const UPDATE_CHECK_CONCURRENCY = 4;
 const GIT_UPDATE_CONCURRENCY = 4;
 
@@ -3094,8 +3099,8 @@ export class DefaultPackageManager implements PackageManager {
 	}
 
 	private spawnCommand(command: string, args: string[], options?: { cwd?: string }): ChildProcess {
-		const env = getEnv();
-		return spawnProcess(command, args, {
+		const env = scrubRepoLocalGitEnv(getEnv());
+		return spawnProcess(command, internalCommandArgs(command, args), {
 			cwd: options?.cwd,
 			stdio: isStdoutTakenOver() ? ["ignore", 2, 2] : "inherit",
 			env,
@@ -3107,9 +3112,9 @@ export class DefaultPackageManager implements PackageManager {
 		args: string[],
 		options?: { cwd?: string; env?: Record<string, string> },
 	): ChildProcessByStdio<null, Readable, Readable> {
-		const baseEnv = getEnv();
+		const baseEnv = scrubRepoLocalGitEnv(getEnv());
 		const env = options?.env ? { ...baseEnv, ...options.env } : baseEnv;
-		return spawnProcess(command, args, {
+		return spawnProcess(command, internalCommandArgs(command, args), {
 			cwd: options?.cwd,
 			stdio: ["ignore", "pipe", "pipe"],
 			env,
@@ -3182,7 +3187,7 @@ export class DefaultPackageManager implements PackageManager {
 	 * Only the end of the output is kept, for the error message.
 	 */
 	private async runCommandCaptured(command: string, args: string[], options?: { cwd?: string }): Promise<void> {
-		const child = spawnProcess(command, args, {
+		const child = spawnProcess(command, internalCommandArgs(command, args), {
 			cwd: options?.cwd,
 			stdio: ["ignore", "pipe", "pipe"],
 			env: getNonInteractiveGitEnv(getEnv()),

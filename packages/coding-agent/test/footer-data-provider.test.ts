@@ -14,7 +14,7 @@ vi.mock("child_process", () => ({
 			_options: unknown,
 			callback: (error: Error | null, stdout: string, stderr: string) => void,
 		) => {
-			if (args[1] === "symbolic-ref") {
+			if (args.includes("symbolic-ref")) {
 				setTimeout(
 					() =>
 						callback(
@@ -30,7 +30,7 @@ vi.mock("child_process", () => ({
 		},
 	),
 	spawnSync: vi.fn((_command: string, args: readonly string[]) => {
-		if (args[1] === "symbolic-ref") {
+		if (args.includes("symbolic-ref")) {
 			return { status: resolvedBranch ? 0 : 1, stdout: resolvedBranch ? `${resolvedBranch}\n` : "", stderr: "" };
 		}
 		return { status: 1, stdout: "", stderr: "" };
@@ -38,6 +38,7 @@ vi.mock("child_process", () => ({
 }));
 
 import { FooterDataProvider } from "../src/core/footer-data-provider.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../src/utils/git.ts";
 
 type WorktreeFixture = {
 	worktreeDir: string;
@@ -136,13 +137,17 @@ describe("FooterDataProvider reftable branch detection", () => {
 			expect(provider.getGitBranch()).toBe("main");
 			expect(vi.mocked(spawnSync)).toHaveBeenCalledWith(
 				"git",
-				["--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD"],
+				[...SAFE_INTERNAL_GIT_CONFIG_ARGS, "--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD"],
 				expect.objectContaining({
 					cwd: expect.stringMatching(/repo$/),
 					encoding: "utf8",
 					stdio: ["ignore", "pipe", "ignore"],
+					timeout: 5000,
 				}),
 			);
+			// Audit 25: inherited repo-local GIT_* variables never reach the footer's git.
+			const options = vi.mocked(spawnSync).mock.calls[0]?.[2] as { env?: NodeJS.ProcessEnv } | undefined;
+			expect(options?.env?.GIT_DIR).toBeUndefined();
 		} finally {
 			provider.dispose();
 		}
