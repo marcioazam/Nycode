@@ -24,7 +24,7 @@ Escopo: delegação a subagentes, fan-out paralelo, controle de rate limit, work
 
 ## nycode
 
-1. Extensão `subagent` (`packages/coding-agent/src/extensions/subagent/index.ts:273`): modos `single`/`parallel`/`chain`,
+1. Extensão `subagent` (`packages/coding-agent/src/extensions/subagent/index.ts:275`): modos `single`/`parallel`/`chain`,
    `background`, `send`, `resume`; cada filho é um processo separado (`core/run.ts`) com cauda parcial e transcript.
 2. Roteamento determinístico por tier, custo e risco com teto do pai, tolerante a falha
    (`packages/coding-agent/src/extensions/subagent/routing/route.ts:96`, `policy.ts:65`).

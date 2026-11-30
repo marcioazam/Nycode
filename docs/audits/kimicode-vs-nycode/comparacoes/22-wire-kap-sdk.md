@@ -20,10 +20,10 @@ Escopo: como clientes externos dirigem o motor (servidor REST/WS, SDK, RPC), exe
 
 ## nycode
 
-1. Modo RPC JSONL por stdio (`packages/coding-agent/src/modes/rpc/rpc-mode.ts:55`) com comandos `prompt`, `steer`,
+1. Modo RPC JSONL por stdio (`packages/coding-agent/src/modes/rpc/rpc-mode.ts:60`) com comandos `prompt`, `steer`,
    `follow_up`, `abort`, `compact`, `fork`, `clone`, `switch_session`, `get_tree`, `bash` e outros
    (`rpc-types.ts:22` em diante); `id` opcional por comando para casar a resposta, sem idempotência.
-2. `RpcClient` (`rpc-client.ts:56`) e SDK em processo (`packages/coding-agent/src/core/sdk.ts:205`).
+2. `RpcClient` (`rpc-client.ts:63`) e SDK em processo (`packages/coding-agent/src/core/sdk.ts:207`).
 3. Servidor HTTP/WS só no protótipo `apps/p2` (`apps/p2/src/hosts/server.ts:152`), fora do check da raiz.
 4. Execução remota por SSH e daemon Rust em `packages/env` (`RemoteExecutionEnv`, `packages/env/src/remote-env.ts:354`),
    usada por `apps/p2` e `durable`, não pela CLI.

@@ -22,16 +22,16 @@ de bash usado por permissões e pela classificação de comandos só leitura.
 
 ## nycode
 
-1. `bash` (`packages/coding-agent/src/core/tools/bash.ts:16-21`) com `command`, `timeout`, `run_in_background`; 144
+1. `bash` (`packages/coding-agent/src/core/tools/bash.ts:43-48`) com `command`, `timeout`, `run_in_background`; 144
    tokens. Sem `cwd` por chamada.
 2. No timeout, o comando fica em segundo plano por um wrapper de shell (`wrapForBackground`,
    `packages/coding-agent/src/core/tools/bash-timeout.ts:57`) e o modelo recebe a receita `kill -0` + `tail`.
 3. Tarefas longas pela tool `run` (`start`/`list`/`tail`/`stop`/`wait`,
    `packages/coding-agent/src/extensions/run/tool.ts:18-29`); registro só em memória
    (`packages/coding-agent/src/extensions/run/registry.ts`), sem estado `lost` após crash.
-4. Guard com lexer próprio (`packages/coding-agent/src/core/permissions/guard/shlex.ts:11`,
+4. Guard com lexer próprio (`packages/coding-agent/src/core/permissions/guard/shlex.ts:19`,
    `guard/lex/tokens.ts:62`, `guard/lex/segments.ts:54`), teto `MAX_CMD = 262_144` bytes e profundidade 3
-   (`guard/bash/rules.ts:16-19`); classificador só leitura conservador (`guard/modes/classify.ts`) que recusa qualquer
+   (`guard/bash/rules.ts:16-20`); classificador só leitura conservador (`guard/modes/classify.ts`) que recusa qualquer
    redirecionamento e não trata `git`/`gh` de leitura.
 
 ## Diferenças

@@ -19,7 +19,7 @@ Escopo: analytics de produto, tracing, logs locais e redação de segredos.
 ## nycode
 
 1. `packages/telemetry` é contrato vendor-neutral de tracing e métricas tipadas sem exporter nem estado global
-   (`defineTelemetrySchema`, `packages/telemetry/src/index.ts:179`); falso cognato do pacote do Kimi.
+   (`defineTelemetrySchema`, `packages/telemetry/src/index.ts:180`); falso cognato do pacote do Kimi.
 2. Telemetria de instalação opt-in por `NYCODE_TELEMETRY` ou setting (`packages/coding-agent/src/core/telemetry.ts`).
 3. Logs: crash dump (`core/crash-log.ts`, redação desde o #460, codex achado 02), log de MCP
    (`extensions/mcp/log.ts`), diagnóstico local com redação (`extensions/diagnostico`), marcos de partida em

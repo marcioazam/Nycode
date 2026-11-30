@@ -14,7 +14,7 @@ Escopo: entrada no modo plano, entrega do plano, aprovação e lembretes.
 
 ## nycode
 
-1. Extensão `plan-mode` (`packages/coding-agent/src/extensions/plan-mode/index.ts:65`) com `plan_mode_complete`
+1. Extensão `plan-mode` (`packages/coding-agent/src/extensions/plan-mode/index.ts:64`) com `plan_mode_complete`
    (`:432-433`): aceita plano inline ou `@file` e aplica lint estrutural (tier, critérios de aceite, `check:` por tarefa,
    riscos e rollback por tier; `:588`). Rejeição devolve a lista de problemas e manda corrigir no arquivo (`:478`).
 2. `plan-gate` e `plan-reviewer` cobrem a execução do plano aprovado (contrato do harness).

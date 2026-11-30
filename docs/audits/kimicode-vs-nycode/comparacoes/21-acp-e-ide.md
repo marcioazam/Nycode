@@ -18,8 +18,8 @@ Escopo: Agent Client Protocol (ACP) e uso do agente a partir de editores como Ze
 ## nycode
 
 1. Sem ACP. O controle externo é o modo RPC JSONL por stdio
-   (`packages/coding-agent/src/modes/rpc/rpc-mode.ts:55`, tipos em `rpc-types.ts:22-26` e seguintes) e o cliente
-   `RpcClient` (`rpc-client.ts:56`).
+   (`packages/coding-agent/src/modes/rpc/rpc-mode.ts:60`, tipos em `rpc-types.ts:22-26` e seguintes) e o cliente
+   `RpcClient` (`rpc-client.ts:63`).
 2. Integração com editor fica com o LSP do agente (`extensions/lsp`) e com o terminal.
 
 ## Diferenças

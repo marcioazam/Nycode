@@ -25,7 +25,7 @@ Escopo: a biblioteca de TUI (fork comum do `packages/tui` do pi) e a TUI do prod
 1. `packages/tui` à frente do fork em: teclas Kitty F1-F12 e caches (`packages/tui/src/keys.ts`), `stdin-buffer` com
    limites de colagem, grafemas, LaTeX com teto de profundidade, cache incremental de markdown por bloco, remoção de
    comentários HTML, loader sincronizado ao relógio e saneamento de controles na colagem do `input`
-   (`packages/tui/src/components/input.ts:403-418`) (notas de `pi-tui-01` e `pi-tui-02`).
+   (`packages/tui/src/components/input.ts:407-422`) (notas de `pi-tui-01` e `pi-tui-02`).
 2. Linha mais larga que o terminal grava `nycode-tui-crash.log`, para a TUI e lança erro
    (`packages/tui/src/tui-main-screen.ts:521-548`): um componente de extensão com bug derruba a sessão interativa.
 3. OSC 7501 só do estado raiz (`packages/coding-agent/src/modes/interactive/program-status-reporter.ts`); exporta JSONL e
