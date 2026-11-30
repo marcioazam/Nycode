@@ -20,12 +20,12 @@ const dummyModel: Model<"openai-completions"> = {
 describe("sanitizeErrorText and telemetry error redaction", () => {
 	it("masks bearer tokens, API keys, PEM blocks, and URL credentials while bounding length", () => {
 		const raw = [
-			"Upstream failed: Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123def456",
-			"key=sk-proj-abcdefghijklmnopqrstuvwxyz0123456789",
-			"gh=ghp_0123456789abcdefghijklmnopqrstuvwx",
-			"aws=AKIAIOSFODNN7EXAMPLE",
-			"url=https://admin:supersecret@gateway.internal.example/v1/chat?api_key=mysecret123&mode=fast",
-			"-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC\n-----END PRIVATE KEY-----",
+			"Upstream failed: Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc123def456", // gitleaks:allow (fake credential the redaction must mask)
+			"key=sk-proj-abcdefghijklmnopqrstuvwxyz0123456789", // gitleaks:allow (fake credential the redaction must mask)
+			"gh=ghp_0123456789abcdefghijklmnopqrstuvwx", // gitleaks:allow (fake credential the redaction must mask)
+			"aws=AKIAIOSFODNN7EXAMPLE", // gitleaks:allow (fake credential the redaction must mask)
+			"url=https://admin:supersecret@gateway.internal.example/v1/chat?api_key=mysecret123&mode=fast", // gitleaks:allow (fake credential the redaction must mask)
+			"-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC\n-----END PRIVATE KEY-----", // gitleaks:allow (fake credential the redaction must mask)
 		].join(" | ");
 
 		const sanitized = sanitizeErrorText(raw, 400);

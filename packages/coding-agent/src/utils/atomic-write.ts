@@ -1,4 +1,5 @@
 import {
+	chmodSync,
 	copyFileSync,
 	existsSync,
 	mkdirSync,
@@ -40,6 +41,8 @@ export function writeFileAtomicSync(targetPath: string, content: string, options
 	const tempPath = join(dir, `.${basename(resolvedPath)}.tmp.${process.pid}.${++tempCounter}`);
 	try {
 		writeFileSync(tempPath, content, mode === undefined ? { encoding: "utf-8" } : { encoding: "utf-8", mode });
+		// writeFileSync's mode is masked by the umask; chmod sets the preserved or requested mode exactly.
+		if (mode !== undefined) chmodSync(tempPath, mode);
 		renameSync(tempPath, resolvedPath);
 	} catch (error) {
 		try {

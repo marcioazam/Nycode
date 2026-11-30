@@ -14,7 +14,7 @@ vi.mock("child_process", () => ({
 			_options: unknown,
 			callback: (error: Error | null, stdout: string, stderr: string) => void,
 		) => {
-			if (args[1] === "symbolic-ref") {
+			if (args.includes("symbolic-ref")) {
 				setTimeout(
 					() =>
 						callback(
@@ -30,7 +30,7 @@ vi.mock("child_process", () => ({
 		},
 	),
 	spawnSync: vi.fn((_command: string, args: readonly string[]) => {
-		if (args[1] === "symbolic-ref") {
+		if (args.includes("symbolic-ref")) {
 			return { status: resolvedBranch ? 0 : 1, stdout: resolvedBranch ? `${resolvedBranch}\n` : "", stderr: "" };
 		}
 		return { status: 1, stdout: "", stderr: "" };
@@ -136,9 +136,20 @@ describe("FooterDataProvider reftable branch detection", () => {
 			expect(provider.getGitBranch()).toBe("main");
 			expect(vi.mocked(spawnSync)).toHaveBeenCalledWith(
 				"git",
-				["--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD"],
+				[
+					"-c",
+					"core.fsmonitor=false",
+					"-c",
+					"core.hooksPath=/dev/null",
+					"--no-optional-locks",
+					"symbolic-ref",
+					"--quiet",
+					"--short",
+					"HEAD",
+				],
 				expect.objectContaining({
 					cwd: expect.stringMatching(/repo$/),
+					env: expect.objectContaining({ GIT_TERMINAL_PROMPT: "0" }),
 					encoding: "utf8",
 					stdio: ["ignore", "pipe", "ignore"],
 				}),

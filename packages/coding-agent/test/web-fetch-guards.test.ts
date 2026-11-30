@@ -21,7 +21,7 @@ async function failureOf(url: string): Promise<string> {
 
 describe("web_fetch guards", () => {
 	it("refuses a URL with embedded credentials without repeating them", async () => {
-		const message = await failureOf("https://user:secret@example.com/");
+		const message = await failureOf("https://user:secret@example.com/"); // gitleaks:allow (fake credential the guard must refuse)
 		expect(message).toBe("refusing to fetch a URL with embedded credentials (user:pass@)");
 		expect(message).not.toContain("secret");
 	});
