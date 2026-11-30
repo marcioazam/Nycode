@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added OTLP/HTTP JSON serializers (`toOtlpTraces`, `toOtlpMetrics`, `toOtlpLogs`, `parseOtelResourceAttributes`, `parseOtelHeaders`) re-exported from `@nycode/telemetry/render`
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

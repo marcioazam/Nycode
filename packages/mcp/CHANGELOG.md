@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- Updated `LATEST_PROTOCOL_VERSION` to `"2026-07-28"` (keeping backward negotiation through `"2024-11-05"`), adding MCP Tasks (`createToolTask`, `getTask`, `getTaskResult`, `updateTask`, `cancelTask`), Elicitation (`elicitation/create` form/URL), Prompts (`listPrompts`, `getPrompt`), and `StdioMcpServer` (`createStdioMcpServer`)
+- Added root `anyOf`/`oneOf`/`allOf` flattening in `normalizeMcpInputSchema()`, 128-character tool name enforcement, and configurable 500k-char hard cap in `limitMcpContent()`
+
+### Fixed
+
+- Added stdio flood detection, reserved prototype-key filtering, and payload size bounds against untrusted MCP servers
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

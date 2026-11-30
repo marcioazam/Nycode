@@ -99,6 +99,7 @@ Foram avaliadas **61 frentes técnicas concretas**:
 | [rejeitados.md](rejeitados.md) | Os `26` itens Classe C descartados com evidência e justificativa objetiva |
 | [fontes.md](fontes.md) | SHAs, licenças, triagem `presente-de-grego`, stats do `codegraph`, URLs HTTP 200, buscas web, afirmações não verificadas de terceiros e lacunas declaradas |
 | `achados/01..35-*.md` | 35 especificações individuais clean-room prontas para execução futura (ver índices em [backlog.md](backlog.md)) |
+| [STATUS.md](STATUS.md) | Rastreabilidade completa da execução dos `35 / 35` achados (commits, arquivos e suítes de teste) |
 
 ---
 

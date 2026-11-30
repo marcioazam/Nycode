@@ -5,6 +5,22 @@
 ### Added
 
 - Per-project subagent routing: a trusted project's `.nycode/subagent-routing.json` replaces the global policy; `/subagents-setup project` edits it and `/subagents-setup project off` removes it. Nested subagents inherit the file their parent used
+- Clean-room OS sandbox (`src/core/sandbox/`): Linux `bwrap` + `socat` + seccomp-bpf and macOS Seatbelt with anti-SSRF DNS-pinned egress proxy, ephemeral ECDSA P-256 TLS CA, zero-secret credential masking (`mode: "mask"`, JWT `maskClaims`, AWS SigV4 HMAC-SHA256 re-signing), and `/sandbox` command
+- Declarative permission rules (`permissions.{allow,ask,deny}`, `Tool(param:value)`, `allowManagedPermissionRulesOnly`, `additionalDirectories`, `blockWritesOutsideWorkingDirectories`, `workingDirectoriesExclude`), `dontAsk` and opt-in LLM classifier `auto` modes (`--permission-mode`, `nycode auto-mode`), and `gateUserBash` for `!command` / RPC `bash`
+- Automatic model fallback (`--fallback-model`, `fallback.onOverload`, `fallback.onRefusal`), numbered `read` output with binary/FIFO/PDF (`pages`, `allow_large`) guards, atomic `edit` with `replaceAll` and `FileReadState` read-before-edit
+- Local microcompaction (`ContextEditEntry`), Anthropic server `context_management`, `idleCompaction`, model downshift pre-compaction, 3-strike compaction recovery, post-compact active-context re-injection, and `/rewind` "Resumir até aqui"
+- Cache-preserving subagent `fork` snapshots, anti-injection handback wrapping, `NotificationCoalescer`, background cost accounting, and `--prompt-file` for large briefs
+- Unified `skill` tool with full frontmatter (`allowedTools`, `disallowedTools`, `model`, `effort`, `context: "fork"`, `paths`), nested `AGENTS.md` traversal (`harness.instructionFiles`), deferred `notebook_edit`, adaptive Gen 5+ `todo` gating, and `grep`/`find` parity (`outputMode`, `multiline`, `type`, `offset`, `mtime` sorting)
+- Headless governance and automation CLI: `--max-budget-usd`, `--max-turns`, `--bare`, `--safe-mode`, `--restricted`, `--no-permission-prompts`, `--json-schema`, `--output-format`, `--forward-subagent-text`, `--include-hook-events`, `--verbatim-prompts`, `nycode doctor [--json]`, and `nycode purge`
+- 13 additional hook events (`PostCompact`, `StopFailure`, `PermissionDenied`, `CwdChanged`, `FileChanged`, `InstructionsLoaded`, `ConfigChange`, `TaskCreated`, `TaskCompleted`, `Elicitation`, `ElicitationResult`, `WorktreeCreate`, `WorktreeRemove`), `CLAUDE_ENV_FILE`/`NYCODE_ENV_FILE`, headless `PreToolUse` `defer`, and 12-concurrency LLM hook semaphore
+- OTLP `/v1/traces`, `/v1/metrics`, `/v1/logs` export with `otelHeadersHelper` and opt-in `NYCODE_OTEL_RAW_API_BODIES`, idle cold-payload memory reaping, `ByteLruCache`, anti-`EMFILE` backoff, Linux `systemd-run` cgroup memory limits, and MCP `2026-07-28` features (`nycode mcp serve`, `add-json`, `get`, `reset-project-choices`)
+- Bidirectional RPC v2 (`initialize`, `control_request`/`control_response`, `can_use_tool`, `hook_callback`, `WarmRpcClient`, `SpareRpcPool`, `builtInExtensions` export) and pluggable `SessionStore` (`InMemorySessionStore`, `LocalFileSessionStore`, `TranscriptMirrorBatcher`, 14-contract conformance suite)
+- CLI worktrees (`-w`/`--worktree`, `--tmux`, `.worktreeinclude`, `worktree-tools`), detached local `--bg` daemon (`agents`, `attach`, `logs`, `stop`, `rm`, `respawn`, `--from-pr`, `app.bg.detach` keybinding), tiered extension isolation (`prepend..core`, `unregister*`, Node `--permission` Worker), safe SHA-256 marketplace plugin installer (`nycode plugin`), deterministic QuickJS-WASM `workflows`, and opt-in UDS `cross-session` messaging
+
+### Fixed
+
+- Hardened `/diff` against Git flag injection and Trojan Source bidi `U+202E`, connected `--mcp-config`/`--strict-mcp-config`/`managed-mcp.json`, defaulted package installs to `--ignore-scripts`, pinned hostile env vars in `env-settings`, enforced `--mode json` exit code 1 on errors, fixed `git-checkpoint` empty baselines and `/fork`, and closed all 3 native guard breaches (`checkBash` secret reads, hard `edit` deny on credentials/keys, `PowerShell`/`Find`/`LS`/`WebFetch`/`Codemode`/`mcp__*` gating)
+- Fixed headless `-p` idle prefix overhead (`headless-lean`/`adddir` `addPromptSection`, `lsp` gating, deferred `monitor`, `ponytail` default `"off"`), cached `/btw` prefix reuse, benign stderr-free `bash` exit code 1, graceful `SIGTERM` process-tree teardown, and Plan Mode skill path + `plan-gate` bash mutation invalidation
 
 ## [2.0.3] - 2026-11-26
 
