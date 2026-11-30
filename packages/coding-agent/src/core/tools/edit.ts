@@ -1,7 +1,7 @@
 import { constants } from "fs";
 import { access as fsAccess, readFile as fsReadFile, stat as fsStat, writeFile as fsWriteFile } from "fs/promises";
 import { type Static, Type } from "typebox";
-import { splitBom } from "../../utils/text.ts";
+import { splitBom, utf16BomEncoding } from "../../utils/text.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import {
 	applyEditsToNormalizedContent,
@@ -210,7 +210,16 @@ export function createEditToolDefinition(
 
 				// Read the file.
 				const buffer = await ops.readFile(absolutePath);
-				const rawContent = buffer.toString("utf-8");
+				let rawContent: string;
+				try {
+					// Fatal: the file is rewritten whole, so a lossy decode would turn every undecodable byte into U+FFFD.
+					rawContent = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buffer);
+				} catch {
+					const guess = utf16BomEncoding(buffer)?.toUpperCase() ?? "unknown encoding";
+					throw new Error(
+						`Could not edit file: ${path}: file is not valid UTF-8 (${guess}); edit refused to avoid corrupting it. Use bash with iconv if conversion is intended.`,
+					);
+				}
 				throwIfAborted();
 
 				// Strip BOM before matching. The model will not include an invisible BOM in oldText.

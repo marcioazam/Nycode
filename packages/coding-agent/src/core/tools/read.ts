@@ -5,6 +5,7 @@ import { type Static, Type } from "typebox";
 import { TextDecoder } from "util";
 import { processImage } from "../../utils/image-process.ts";
 import { detectSupportedImageMimeTypeFromFile } from "../../utils/mime.ts";
+import { utf16BomEncoding } from "../../utils/text.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { readStructured, structuredReadEnabled } from "../structured-read/index.ts";
 import { type FileStamp, hasVisibleUnchangedRead, readBeforeEditEnabled, recordRead } from "./file-read-state.ts";
@@ -140,6 +141,8 @@ interface SelectedLines {
 	truncation: TruncationResult;
 	/** Bytes of the first selected line, for the notice when it alone exceeds the byte limit. */
 	firstLineBytes: number;
+	/** Set when a UTF-16 byte order mark chose the decoding; otherwise the text was decoded as UTF-8. */
+	utf16?: "utf-16le" | "utf-16be";
 }
 
 /**
@@ -155,11 +158,12 @@ function isStreamableRange(offset: number | undefined, limit: number | undefined
 
 /** Select lines from a whole file in memory: for operations without createReadStream and unusual ranges. */
 function selectLinesFromBuffer(buffer: Buffer, startLine: number, limit: number | undefined): SelectedLines {
-	const allLines = buffer.toString("utf-8").split("\n");
+	const utf16 = utf16BomEncoding(buffer);
+	const allLines = (utf16 ? new TextDecoder(utf16).decode(buffer) : buffer.toString("utf-8")).split("\n");
 	const endLine = limit === undefined ? undefined : Math.min(startLine + limit, allLines.length);
 	const truncation = truncateHead(allLines.slice(startLine, endLine).join("\n"));
 	const firstLineBytes = truncation.firstLineExceedsLimit ? Buffer.byteLength(allLines[startLine], "utf-8") : 0;
-	return { totalFileLines: allLines.length, truncation, firstLineBytes };
+	return { totalFileLines: allLines.length, truncation, firstLineBytes, utf16 };
 }
 
 /**
@@ -173,8 +177,23 @@ async function selectLinesFromStream(
 	signal: AbortSignal | undefined,
 ): Promise<SelectedLines> {
 	const endLine = limit === undefined ? Number.POSITIVE_INFINITY : startLine + limit;
-	// Non-fatal UTF-8 that keeps a byte order mark decodes like Buffer.toString("utf-8").
-	const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+	// Chosen once the first two bytes are known: a UTF-16 byte order mark picks UTF-16 (which drops the mark),
+	// anything else non-fatal UTF-8 that keeps a mark, like Buffer.toString("utf-8").
+	let decoder: TextDecoder | undefined;
+	let utf16: SelectedLines["utf16"];
+	let head: Uint8Array | undefined;
+	const decode = (chunk: Uint8Array): string => {
+		if (decoder) return decoder.decode(chunk, { stream: true });
+		const bytes = head ? Buffer.concat([head, chunk]) : chunk;
+		if (bytes.length < 2) {
+			head = bytes;
+			return "";
+		}
+		head = undefined;
+		utf16 = utf16BomEncoding(bytes);
+		decoder = utf16 ? new TextDecoder(utf16) : new TextDecoder("utf-8", { ignoreBOM: true });
+		return decoder.decode(bytes, { stream: true });
+	};
 	const storedLines: string[] = [];
 	let storedBytes = 0;
 	let storedPastCaps = false;
@@ -240,9 +259,9 @@ async function selectLinesFromStream(
 	for await (const chunk of chunks) {
 		// Leaving the loop closes the stream.
 		if (signal?.aborted) throw new Error("Operation aborted");
-		select(decoder.decode(chunk, { stream: true }));
+		select(decode(chunk));
 	}
-	select(decoder.decode());
+	select(decoder ? decoder.decode() : new TextDecoder("utf-8", { ignoreBOM: true }).decode(head));
 	if (line >= startLine && line < endLine) finishLine();
 	const truncation: TruncationResult = {
 		...truncateHead(storedLines.join("\n")),
@@ -250,7 +269,7 @@ async function selectLinesFromStream(
 		totalLines: selectedBytes === 0 ? 0 : selectedLines - (lastLineEmpty ? 1 : 0),
 		totalBytes: selectedBytes,
 	};
-	return { totalFileLines: line + 1, truncation, firstLineBytes };
+	return { totalFileLines: line + 1, truncation, firstLineBytes, utf16 };
 }
 
 export function createReadToolDefinition(
@@ -357,7 +376,7 @@ export function createReadToolDefinition(
 								// Read text content. Convert offset from 1-indexed input to 0-indexed line access.
 								const startLine = offset ? Math.max(0, offset - 1) : 0;
 								const startLineDisplay = startLine + 1;
-								const { totalFileLines, truncation, firstLineBytes } =
+								const { totalFileLines, truncation, firstLineBytes, utf16 } =
 									ops.createReadStream && isStreamableRange(offset, limit)
 										? await selectLinesFromStream(
 												ops.createReadStream(absolutePath, { signal }),
@@ -410,6 +429,7 @@ export function createReadToolDefinition(
 									};
 									details = { ...details, range };
 								}
+								if (utf16) outputText = `[decoded from ${utf16.toUpperCase()}]\n${outputText}`;
 								content = [{ type: "text", text: outputText }];
 							}
 

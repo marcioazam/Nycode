@@ -39,6 +39,7 @@
 
 ### Fixed
 
+- `edit` refuses a file that is not valid UTF-8 (Latin-1, UTF-16, binary) instead of rewriting it with U+FFFD in every undecodable byte; the error names UTF-16 when a byte order mark shows it and points to `iconv`. `read` decodes UTF-16LE and UTF-16BE files that start with a byte order mark and marks the output `[decoded from UTF-16LE]` (Kimi Code audit finding 01)
 - Permission guard: a quoted or escaped operator word (`';'`, `'|'`, `\;`) is a literal argument, not a separator. `find / ';' -delete`, `rm -r ';' /` and `dd if=x ';' of=/dev/sda` escaped the catastrophic denies, and `find . ';' ls -delete` was allowed as read only in the default and acceptEdits modes (ZCode audit finding 12)
 - `web_fetch` refuses a URL with embedded credentials (`user:pass@`) before any request, including on a redirect hop, since the transport would send them as an Authorization header; the private-address refusal no longer includes the resolved IP (ZCode audit finding 24)
 - `/goal` evaluator prompt: the condition sits in its own `<goal_condition>` block with `& < >` escaped, so a condition holding tags cannot close the transcript or fake a verdict (ZCode audit finding 15)
