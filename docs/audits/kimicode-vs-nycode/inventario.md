@@ -15,11 +15,11 @@ Gerado por regras determinísticas e conferido por script (método e limites em 
 | Núcleo do agente | 2839 |
 | Superfície de app | 2193 |
 | Outros pacotes, scripts e testes | 647 |
-| Status `lido` | 833 |
-| Status `parcial` | 2653 |
+| Status `lido` | 896 |
+| Status `parcial` | 2590 |
 | Status `fora de escopo` | 2193 |
-| Com dono no nycode | 4545 |
-| `sem equivalente` | 1134 |
+| Com dono no nycode | 4530 |
+| `sem equivalente` | 1149 |
 
 Código = extensões `.ts`, `.tsx`, `.vue`, `.mjs`, `.js`, `.cjs`, `.mts`, `.c`, `.h`, `.mm`, `.swift`, `.sh`, `.nsh`. O censo da Fase 0 contou 5.638 arquivos só com `.ts/.tsx/.vue/.mjs/.js`; a recontagem dá 5.636 (5.092 + 103 + 296 + 141 + 4). As outras extensões de código somam 45 arquivos, e 2 manifestos gerados saem: 5.636 + 45 − 2 = 5.679 incluídos.
 
@@ -34,7 +34,7 @@ Um grupo é a unidade de leitura de uma lane (até ~18 mil linhas). Núcleo: `pa
 | [app-desktop-03](inventario/app-desktop-03.md) | `apps/desktop` | superfície de app | 189 | 42095 | 0 | 0 | 189 |
 | [app-desktop-04](inventario/app-desktop-04.md) | `apps/desktop` | superfície de app | 188 | 39288 | 0 | 0 | 188 |
 | [app-kimi-code-01](inventario/app-kimi-code-01.md) | `apps/kimi-code` | núcleo | 122 | 15935 | 122 | 0 | 0 |
-| [app-kimi-code-02](inventario/app-kimi-code-02.md) | `apps/kimi-code` | núcleo | 63 | 13546 | 0 | 63 | 0 |
+| [app-kimi-code-02](inventario/app-kimi-code-02.md) | `apps/kimi-code` | núcleo | 63 | 13546 | 63 | 0 | 0 |
 | [app-kimi-code-03](inventario/app-kimi-code-03.md) | `apps/kimi-code` | núcleo | 51 | 12651 | 0 | 51 | 0 |
 | [app-kimi-code-04](inventario/app-kimi-code-04.md) | `apps/kimi-code` | núcleo | 49 | 13895 | 0 | 49 | 0 |
 | [app-kimi-code-05](inventario/app-kimi-code-05.md) | `apps/kimi-code` | núcleo | 91 | 16111 | 0 | 91 | 0 |
