@@ -17,7 +17,7 @@ custo x benefício. Só documentação: nenhum código, teste, config ou prompt 
 - [censo-flags.md](censo-flags.md): as 161 flags `OPENCODE_*` triadas (1 H, já coberta; 129 I; 31 T).
 - [censo.md](censo.md): extrator sobre os 8809 arquivos; toda feature registrada (plugin, tool, hook, rota) triada.
 - [backlog.md](backlog.md): ordem de execução proposta.
-- [rejeitados.md](rejeitados.md): 42 itens classe C com motivo.
+- [rejeitados.md](rejeitados.md): 42 itens classe C com motivo (41 distintos: R29 repete R24).
 - [fontes.md](fontes.md): buscas, URLs, vetting do clone, método de medição, lacunas.
 - [leitura.md](leitura.md): cobertura de leitura do OC em cinco camadas (censo, fronteira, varredura, execução, linha a
   linha); `leitura/`: uma tabela por pacote com os 5342 arquivos de produção lidos e conferidos por selo e os 1970

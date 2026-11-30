@@ -21,7 +21,7 @@ ZCode 15); nada sobre prefixo em cache nem `next_step`.
 
 ## Como o nycode faz
 
-- `packages/coding-agent/src/extensions/goal/index.ts:11-18`: avaliador = modelo pequeno (Haiku ou
+- `packages/coding-agent/src/extensions/goal/index.ts:12-19`: avaliador = modelo pequeno (Haiku ou
   `NYCODE_GOAL_MODEL`), thinking desligado, sem tools.
 - `extensions/goal/evaluator-model.ts:6-8,43-44`: transcrição limitada a 50% da janela do avaliador, 4 chars/token.
 - `extensions/_shared/goal/goal-evaluator.ts:243-255`: `renderTranscript` monta blocos do mais novo para o mais antigo
