@@ -12,6 +12,7 @@
 ### Fixed
 
 - Crash logs and `/bug` bundles redact bearer tokens, provider and cloud keys, JWTs, URL userinfo and `key=value` secrets found in free text
+- `auth.json` and `settings.json` are written atomically (temp file, `fsync`, `rename`) through symlinks, so a crash or full disk never leaves a truncated file
 
 ## [2.0.3] - 2026-11-26
 
