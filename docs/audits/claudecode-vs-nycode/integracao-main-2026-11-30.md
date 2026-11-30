@@ -251,6 +251,22 @@ O gate achou 14 imports do épico que atravessam camadas. Correções:
   `getSessionNameSource` no `sessionManager` falso e espera `setSessionName(título, { source: "auto" })`, contrato da
   #454.
 
+## Gate local depois das duas integrações
+
+- `./test.sh` em `64c0bf04b`: todas as suítes passaram (coding-agent 867 arquivos, 8481 testes; chord e durable verdes).
+- `structure (changed)`: `subagent/core/run.ts` passou de 800 linhas com o merge. As notas anexadas à saída do filho
+  (`appendResultNote`, `appendWorktreeNote`, `appendPartialNote`, `writeCappedTranscript`) foram para
+  `subagent/handback/result-notes.ts`; `core/` já tem 7 arquivos de código, por isso a pasta `handback/`.
+- `check-leaks --tree` falhava só localmente: os 14 achados do gitleaks e o do trufflehog estão em `packages/*/dist/`
+  (saída de build, ignorada pelo git; o job `ci-security` do CI não compila). Numa exportação de `HEAD` (só arquivos
+  versionados) os três scanners ficam limpos, e `--history` também. `scripts/ci/local.sh` em `7980e3e9e`, com os `dist/`
+  fora da árvore: `ci-static`, `ci-security` e `instruction-budget` ok.
+- Achado fora do escopo (pré-existente no `main`, `bench/` não muda neste PR):
+  `bench/tests/arms/test_arms_nycode.py::test_concurrent_arm_starts_serialize_stage_build` falha em cerca de 1 de 15
+  execuções. Dois `bench/arms/nycode` concorrentes testam `[ ! -e "$agent/mcp.json" ]` fora do `flock` e os dois copiam;
+  o `cp` do coreutils 9.7 cria o destino com `O_EXCL` e o segundo falha com "File exists". Correção sugerida: copiar
+  para um temporário e `mv -f`, como o `.ready`.
+
 ## Pendências (fora do escopo deste merge)
 
 Duplicações que o merge manteve de propósito porque unificar muda comportamento medido e pede bench próprio:
