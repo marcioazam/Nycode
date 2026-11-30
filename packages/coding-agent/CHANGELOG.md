@@ -36,6 +36,19 @@
 - `NYCODE_SHELL_ENV_FILTER=1` (off by default) removes credential-looking variables (`*KEY*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*CREDENTIAL*`) from the environment of commands the model runs
 - `NYCODE_CONTEXT_BUDGET=1` (off by default) caps each AGENTS.md/CLAUDE.md at 32 KiB and the skills catalog at about 8,000 description characters (later skills keep name and location)
 - `NYCODE_STDIN_FRAMING=1` (off by default) sends the prompt first and the piped stdin after it inside `<stdin>`…`</stdin>`
+- Guard hardening (pi extensions audit, finding 03): more forms of lossy git commands, writes to git metadata and hooks, secrets laundered through shell variables or files, and inline interpreter code (`python -c`, `node -e`, heredocs) are judged by rule; every verdict carries rule ids, and `explainDecision` plus an append-only guard audit trail record why
+- Subagent safety (finding 06): children use short prompt-cache retention, the permission gate rechecks the permission mode after a confirmation (a bypass toggled meanwhile no longer approves the call), git rules a child cannot waive, abort recovery for interrupted children, and a per-child scratch `TMPDIR`
+- Memory (finding 04): saves are scanned for hidden characters, prompt injection and secrets before they reach disk; user-only standing instructions in `STANDING.md` managed with `/memory pin` and `/memory unpin`, which the memory tool and file tools cannot write
+- MCP (finding 05): tools keep a stable order by name, a project override that fails to parse disables the server instead of falling back to the global entry, MCP text written to disk is redacted, the tool catalog is cached per config hash (`mcp-cache.json`), and `NYCODE_MCP_AUTH_KEY` opts in to an AES-256-GCM encrypted `mcp-auth.json`
+- `/context [window|fit|injections]` (finding 01): context use by category with a proportional map, what fits before compaction, and the text injected per turn
+- `/btw` side thread (finding 02): streamed answers, follow-ups, persistence on the branch, `/btw:tangent`, `/btw:clear`, `/btw:inject` and `/btw:summarize`, with `alt+/` (focus) and `alt+w` (full width)
+- `question` (finding 07): malformed arguments are repaired before validation, options can show a `preview`, multi-select accepts free text, and `alt+q` collapses the dialog; `ponytail` gains argument completions and follows `/tree` navigation
+- Mermaid flowcharts in code blocks are drawn as text diagrams (finding 08)
+- Plan mode (finding 17): the planning and execution framing is sent once per phase (again after a compaction), an approved plan whose file changes on disk gets a `[PLAN DRIFT]` notice, and `plan.profiles` sets a model and thinking level per phase
+- `/goal --verify <command>` (trusted per directory and command, run through the guard), `--audit` (a read-only auditor that must end with `<approved/>` or `<disapproved/>`) and `--max-idle-turns`; the evaluator's transcript is escaped (finding 14)
+- More eval-gated `experimental.*` settings, off by default, each with its `NYCODE_EXP_*` variable: `searchV2` (grep/find wildcard guard, smart case, `exclude`, `cursor`, grouped rows, weak-result cap; finding 18), `lspV2` (honest diagnostic verdicts, wall budget with late delivery, dependents, rename/code action/navigation tools; finding 13), `contextIndex` (large tool output indexed with SQLite FTS5 and searched with `context_search`; finding 11), `contentGuards` (advisory on read/web_fetch text aimed at the model, stop on a write that wipes most of a curated document; finding 19), `memorySearch` (deferred `memory_search` with `note#section` reads; finding 19), `subagentV2` (`timeout_ms`, tool ceiling down the tree, `## Allowed edit surfaces`, harness-verified changed files, grouped background completions; finding 15), `webV2` (main-content and local PDF extraction, sliced 0600 disk cache, fenced prompt on the cheapest same-provider model, refusal under `NYCODE_OFFLINE`; finding 10), `codemodeV2` (`payloads` read unescaped as `payloads.<key>`, missing-key preflight, nested tool images in the script result; finding 16), `layeredCompaction` (full-text compaction archive with a deferred `compaction_archive` tool and preservation rules in the summary prompt; finding 12) and `mcpFlattenRoot` (root `anyOf`/`oneOf`/`allOf` of MCP tool schemas merged into one object schema; finding 20)
+- `/diagnostico` attributes prompt-cache misses to a model switch, a compaction, an expired TTL or a prefix change (finding 12)
+- ACP mode (finding 20): confirmations go to the client as `session/request_permission` on the running tool call (only an explicit allow passes), `edit` reports `diff` content, and a credential error is `auth_required`
 
 ### Changed
 
@@ -52,6 +65,7 @@
 - `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
 - MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects
 - The interactive startup version check asks GitHub at most once every 20 hours (cached in `version-check.json` in the agent dir)
+- Several files edited by one operation (the memory index and a note) take their mutation queues in path order, so two such operations cannot deadlock; read-only git probes (`/diff`, worktree status) run with `GIT_OPTIONAL_LOCKS=0` (pi extensions audit, finding 09)
 
 ### Fixed
 

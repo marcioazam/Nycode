@@ -8,6 +8,7 @@
 - Same-origin redirect enforcement for MCP HTTP transports (`createSameOriginFetch`), so headers and bodies never leak cross-origin
 - OAuth issuer/client binding for stored tokens (`OAuthTokenBinding`), refusing refresh when the authorization server or `client_id` changes
 - `invalid_scope` retry that omits auto-discovered `scopes_supported`, and bounded pagination (`MAX_CURSOR_BYTES`, item cap) for list requests
+- `flattenRootCombinators` and `normalizeMcpInputSchema(schema, { flattenRoot: true })` merge a root `anyOf`/`oneOf`/`allOf` into one object schema, keeping the alternatives in the description (pi extensions audit, finding 20)
 
 ### Fixed
 

@@ -5,6 +5,7 @@
 ### Added
 
 - `Input.mask` renders a secret as one mask character per grapheme; `Editor.onSubmit` receives the raw text with paste markers as a second argument
+- `Input.clear()` empties the value and drops its undo history, so a cleared secret cannot be brought back with undo (pi extensions audit, finding 08)
 
 ### Changed
 
