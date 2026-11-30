@@ -14,6 +14,10 @@ Classe: **B**. Prioridade: **P3**.
 operations"), descrição em `DESCRIPTION` (`:18,77`, arquivo `packages/core/src/tool/patch.txt`). Add, update e delete de vários arquivos numa chamada. Correção recente:
 `CHANGELOG.md:36` (v2.4.2, #66378) (linha em branco final em arquivo adicionado).
 
+Política por modelo (achada na leitura de 2026-11-30, `leitura.md`): `packages/core/src/tool/model-policy.ts:20-23` esconde
+`edit` e `write` dos modelos GPT-5+ e `patch` de todos os outros, então o OC já faz o que a proposta abaixo descreve
+(alternativa, não ferramenta adicional).
+
 ## Como o nycode faz
 
 `packages/coding-agent/src/core/tools/edit.ts:34` com `edits[]` múltiplos num arquivo por chamada (schema medido 239 tok);

@@ -22,6 +22,10 @@ tool calls truncadas continuam falhando sem a instrução de dividir o trabalho
   falha com "Response still truncated after two output token limit continuations"; senão publica a mensagem sintética e
   segue.
 
+- `packages/core/src/session/runner/publish-llm-event.ts:51-66`: tool call cortada pelo limite de saída vira erro com
+  a instrução "Break large payloads into smaller tool calls and reissue the call with complete arguments" (achada na
+  leitura de 2026-11-30, `leitura.md`); JSON inválido e argumentos incompletos têm mensagens próprias.
+
 ## Como o nycode faz
 
 `packages/agent/src/agent-loop.ts:427-435`: com `stopReason === "length"` as tool calls da mensagem falham

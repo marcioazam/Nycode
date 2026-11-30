@@ -736,6 +736,39 @@ for c in CLIENTS:
     print(f"{c}: imports core/ai={core_ai} provider-endpoint-files={endpoints.get(c, [])}")
 ```
 
+`oc-skeleton.py` (camada 3: esqueleto de `packages/core/src/session` e `packages/core/src/tool`):
+
+```python
+#!/usr/bin/env python3
+"""Skeleton of a source file: comments, declarations, named constants and long string literals, with line numbers.
+Usage: oc-skeleton.py <path-prefix>... ; prints per file `== path (lines)` then the kept lines. Reads the universe
+from /tmp/oc-work/oc-universe.json (production files only)."""
+import json, re, sys
+from pathlib import Path
+
+ROOT = Path.home() / "source/opencode-ref"
+KEEP = re.compile(
+    r"^\s*(//|/\*|\*|#(?!include)|--)"  # comments (TS/JS/Rust/sh/py/luau)
+    r"|^\s*(export\s|pub\s|pub\(|fn\s|async fn\s|impl\s|struct\s|enum\s|trait\s|class\s|interface\s|type\s|def\s)"
+    r"|^\s*(const|let|static)\s+[A-Z_][A-Z0-9_]{2,}\s*[:=]"  # named constants
+    r"|[\"'`][^\"'`]{80,}"  # long string literals (prompts, messages)
+)
+U = json.load(open("/tmp/oc-work/oc-universe.json"))["read"]
+prefixes = sys.argv[1:]
+total_in = total_out = 0
+for rec in U:
+    p = rec["path"]
+    if prefixes and not any(p.startswith(x) for x in prefixes):
+        continue
+    lines = (ROOT / p).read_text(errors="replace").split("\n")
+    kept = [f"{i}: {l.rstrip()[:220]}" for i, l in enumerate(lines, 1) if KEEP.search(l)]
+    out = f"== {p} ({rec['lines']})\n" + "\n".join(kept) + "\n"
+    total_in += rec["bytes"]
+    total_out += len(out)
+    sys.stdout.write(out)
+sys.stderr.write(f"in={total_in} out={total_out} ratio={total_out / max(total_in, 1):.2f}\n")
+```
+
 `oc-partition.py` (camada 5: lanes de até 400 KB, na ordem dos caminhos) e o brief dos workers em
 `/tmp/oc-work/oc-read/BRIEF.md`:
 

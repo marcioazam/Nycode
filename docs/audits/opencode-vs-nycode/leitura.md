@@ -57,9 +57,13 @@ Lidas por inteiro, uma a uma, na sessão principal:
   orçamento, prefixo, "the model") em 267 arquivos de `core`, `ai`, `codemode`, `plugin`, `plugin-browser`, `plugins`,
   `schema`, `util`, `server` e `protocol` (o OC documenta o porquê de cada mecanismo em comentário);
 - as 406 constantes nomeadas com número dos mesmos pacotes (limites, tetos, orçamentos, prazos);
+- o esqueleto (declarações, comentários, constantes e textos longos, com número de linha; `oc-skeleton.py`, V5) de
+  todos os arquivos de `packages/core/src/session` e `packages/core/src/tool`, onde moram o loop, o histórico enviado,
+  a compactação, as tools e o formato dos resultados;
 - o código em volta de cada item novo.
 
-Resultado: 2 achados novos (21 e 22), 4 rejeitados novos (R37-R40) e 2 correções (achado 14 e `censo.md`: busca de
+Resultado: 2 achados novos (21 e 22), 6 rejeitados novos (R37-R42), 2 complementos (achado 09: instrução nas tool
+calls cortadas; achado 17: política de edição por modelo) e 2 correções (achado 14 e `censo.md`: busca de
 sessões, memória do home, skills por MCP, máquinas, Code Mode completo e listas de compactação são flags experimentais,
 desligados em release).
 

@@ -26,7 +26,7 @@ Atualizado em 2026-11-30. Branch `docs/opencode-vs-nycode-audit` (worktree `~/so
 | Achados já entregues por outras auditorias | não sabido | 09 e 14 cobertos atrás de flag; 01 e 06 parciais; os outros abertos | seção "Estado no main" de cada achado; `backlog.md` |
 | Linhas inexistentes no clone | 4 refs a linhas que não existem (`system.txt` até a 19 e `max-steps.ts` até a 17; os arquivos têm 16) | corrigidas | V3 |
 | Leitura do resto do OC | "lógica sem registro não lida" | camadas 1-4 de `leitura.md`: censo de 100% da produção, fronteira cliente/modelo, varredura lida do lado servidor, execução | `leitura.md`; V5 |
-| Achados novos da leitura | — | 21 (trabalho em andamento após compactação, B), 22 (afinidade de cache pai/filhos, B); R37-R40 | `achados/21-*`, `achados/22-*`; `rejeitados.md` |
+| Achados novos da leitura | — | 21 (trabalho em andamento após compactação, B), 22 (afinidade de cache pai/filhos, B); R37-R42 | `achados/21-*`, `achados/22-*`; `rejeitados.md` |
 
 Gates locais da documentação (2026-11-30, nesta pasta): `oc-refs2.py` exit 0 (V3), `residuo.py` exit 0,
 `criterio2.py` exit 0, `check-refs.py` exit 0, `markdownlint-cli2` com `scripts/ci/markdownlint.jsonc` limpo. CI do

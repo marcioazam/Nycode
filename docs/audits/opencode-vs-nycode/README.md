@@ -17,7 +17,7 @@ custo x benefício. Só documentação: nenhum código, teste, config ou prompt 
 - [censo-flags.md](censo-flags.md): as 161 flags `OPENCODE_*` triadas (1 H, já coberta; 129 I; 31 T).
 - [censo.md](censo.md): extrator sobre os 8809 arquivos; toda feature registrada (plugin, tool, hook, rota) triada.
 - [backlog.md](backlog.md): ordem de execução proposta.
-- [rejeitados.md](rejeitados.md): 40 itens classe C com motivo.
+- [rejeitados.md](rejeitados.md): 42 itens classe C com motivo.
 - [fontes.md](fontes.md): buscas, URLs, vetting do clone, método de medição, lacunas.
 - [leitura.md](leitura.md): cobertura de leitura do OC em cinco camadas (censo, fronteira, varredura, execução, linha a
   linha).
@@ -114,7 +114,7 @@ Avaliadas uma a uma (matriz 11, 24, 37-39; rejeitados R06, R19-R21, R25-R26; ach
 |---|---:|---|
 | A | 6 | achados 01-05, 19 |
 | B | 16 | achados 06-18, 20-22 |
-| C | 40 | `rejeitados.md` R01-R40 |
+| C | 42 | `rejeitados.md` R01-R42 |
 | Linhas da matriz | 41 | `matriz.md` |
 | Superfícies de feature triadas | 113 plugins, 64 tools, 122 rotas, 12 hooks | `censo.md` |
 | Arquivos de código inventariados | 8809 (com dono 4924, sem equivalente 3885) | `inventario.md` |

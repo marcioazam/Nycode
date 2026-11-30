@@ -23,6 +23,8 @@ local/dev, desligado em release, `packages/core/src/flag/resolve.ts:21-22`):
 - `packages/core/src/session/runner/to-llm-message.ts:294-331`: o checkpoint enviado ao modelo é uma mensagem `user`
   com `<summary>`, o contexto recente e os blocos `<subagents>` e `<background-work>`, mais uma nota dizendo que,
   se o resumo e a lista divergem, a lista é mais nova.
+- Fora do flag, o relatório de um subagente que termina com trabalho próprio ainda rodando ganha a linha "Background
+  work still running:" com a lista (`packages/core/src/session/subagent-completion.ts:45-63`).
 
 ## Como o nycode faz
 
