@@ -9,6 +9,10 @@
 - MCP tool name cap (128 chars, 12-char SHA-256 suffix), `_meta.ui.visibility` filtering, project/plugin `.mcp.json` loading and coalesced `tools/list_changed` refreshes
 - Atomic package staging with rename retry (`renameWithRetrySync`) and a bounded `logs/server.log` rotation in `apps/p3`
 
+### Fixed
+
+- Crash logs and `/bug` bundles redact bearer tokens, provider and cloud keys, JWTs, URL userinfo and `key=value` secrets found in free text
+
 ## [2.0.3] - 2026-11-26
 
 ### Breaking Changes

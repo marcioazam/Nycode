@@ -16,7 +16,6 @@
 ### Fixed
 
 - Fixed quadratic regex backtracking (ReDoS) in base-URL trailing-slash trimming, WebSocket 1009 detection, Cloudflare `cf-ray` extraction and 401 `Bearer` token parsing
-
 - A `zstd`-encoded Codex SSE response is decompressed transparently instead of being read as text
 
 ## [2.0.3] - 2026-11-26

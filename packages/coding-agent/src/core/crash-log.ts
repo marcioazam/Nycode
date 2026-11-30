@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getAgentDir, VERSION } from "../config.ts";
+import { redactSecretsText } from "../utils/redact-secrets.ts";
 import type { Extension } from "./extensions/types.ts";
 import { isSyntheticPath } from "./source-info.ts";
 
@@ -131,8 +132,8 @@ export function recordCrash(
 			timestamp: new Date().toISOString(),
 			version: VERSION,
 			kind: crash.kind,
-			message: error instanceof Error ? error.message || error.name : String(error),
-			stack: error instanceof Error && error.stack ? error.stack : null,
+			message: redactSecretsText(error instanceof Error ? error.message || error.name : String(error)),
+			stack: error instanceof Error && error.stack ? redactSecretsText(error.stack) : null,
 			sessionFile: crash.sessionFile ?? null,
 			cwd: crash.cwd,
 		};
