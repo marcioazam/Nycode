@@ -40,6 +40,16 @@ describe("sanitizeErrorText and telemetry error redaction", () => {
 		expect(sanitized.length).toBeLessThanOrEqual(400);
 	});
 
+	// CodeQL js/polynomial-redos on #455: repeated BEGIN headers without an END made the PEM pattern quadratic.
+	it("redacts PEM blocks in linear time, unterminated ones included", () => {
+		const start = performance.now();
+		const flood = sanitizeErrorText("-----BEGIN PRIVATE KEY-----".repeat(50_000));
+		expect(performance.now() - start).toBeLessThan(1000);
+		expect(flood).toBe("<redacted-key>");
+		const cut = sanitizeErrorText("failed: -----BEGIN RSA PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC"); // gitleaks:allow (fake credential the redaction must mask)
+		expect(cut).toBe("failed: <redacted-key>");
+	});
+
 	it("redacts secrets in observeModelRequest span error status", () => {
 		const telemetry = new InMemoryTelemetryContext();
 		telemetry.startSpan({ name: "root" }, (parent) => {

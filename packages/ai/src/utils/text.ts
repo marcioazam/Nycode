@@ -80,7 +80,11 @@ function maskUrlCredentials(rawUrl: string): string {
 export function sanitizeErrorText(text: string, maxChars = 500): string {
 	if (!text) return "";
 	const redacted = text
-		.replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, "<redacted-key>")
+		// `|$` closes an unterminated key at the end, so the lazy scan never fails and rescans: linear, not quadratic.
+		.replace(
+			/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+			"<redacted-key>",
+		)
 		.replace(/https?:\/\/[^\s"'<>)\]]+/gi, maskUrlCredentials)
 		.replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, "$1 <redacted>")
 		.replace(

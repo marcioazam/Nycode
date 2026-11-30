@@ -1,5 +1,6 @@
 import { type AssistantMessage, fauxAssistantMessage, type Model } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
+import { isInvalidSignedReasoningText } from "../src/core/agent-session.ts";
 import { resolveModelReference } from "../src/core/model-resolver.ts";
 import {
 	AimdConcurrencyController,
@@ -137,6 +138,39 @@ describe("Track 3 — Achado 13: 1x empty-completion retry & persistent signedRe
 			"Turn 2 succeeded after persistent reasoning reset.",
 			"Turn 3 succeeded with zero extra 400s.",
 		]);
+	});
+});
+
+describe("isInvalidSignedReasoningText", () => {
+	it("matches the signed-reasoning rejections and nothing else", () => {
+		for (const text of [
+			'400 {"error":{"code":"invalid_encrypted_content"}}',
+			"Invalid thinking signature",
+			"signature does not match the thinking block",
+			"redacted_thinking blocks cannot be replayed",
+			"Thinking prefix mismatch",
+			"You cannot modify the thinking content",
+			"invalid `thinking` block in message 3",
+		]) {
+			expect(isInvalidSignedReasoningText(text), text).toBe(true);
+		}
+		for (const text of [
+			"rate limit exceeded",
+			"thinking\nsignature",
+			"modify cannot thinking",
+			"block invalid thinking",
+		]) {
+			expect(isInvalidSignedReasoningText(text), text).toBe(false);
+		}
+	});
+
+	// CodeQL js/polynomial-redos on #455: `thinking[^\n]*signature` rescanned the line from every "thinking".
+	it("runs in linear time on a flood of trigger words", () => {
+		const start = performance.now();
+		for (const word of ["thinking", "signature", "cannot", "invalid"]) {
+			expect(isInvalidSignedReasoningText(word.repeat(40_000))).toBe(false);
+		}
+		expect(performance.now() - start).toBeLessThan(1000);
 	});
 });
 
