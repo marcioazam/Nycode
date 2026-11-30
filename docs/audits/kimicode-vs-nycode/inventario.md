@@ -15,11 +15,11 @@ Gerado por regras determinísticas e conferido por script (método e limites em 
 | Núcleo do agente | 2839 |
 | Superfície de app | 2193 |
 | Outros pacotes, scripts e testes | 647 |
-| Status `lido` | 2745 |
-| Status `parcial` | 741 |
+| Status `lido` | 2839 |
+| Status `parcial` | 647 |
 | Status `fora de escopo` | 2193 |
-| Com dono no nycode | 4059 |
-| `sem equivalente` | 1620 |
+| Com dono no nycode | 4052 |
+| `sem equivalente` | 1627 |
 
 Código = extensões `.ts`, `.tsx`, `.vue`, `.mjs`, `.js`, `.cjs`, `.mts`, `.c`, `.h`, `.mm`, `.swift`, `.sh`, `.nsh`. O censo da Fase 0 contou 5.638 arquivos só com `.ts/.tsx/.vue/.mjs/.js`; a recontagem dá 5.636 (5.092 + 103 + 296 + 141 + 4). As outras extensões de código somam 45 arquivos, e 2 manifestos gerados saem: 5.636 + 45 − 2 = 5.679 incluídos.
 
@@ -74,10 +74,10 @@ Um grupo é a unidade de leitura de uma lane (até ~18 mil linhas). Núcleo: `pa
 | [agent-core-v2-22](inventario/agent-core-v2-22.md) | `packages/agent-core-v2` | núcleo | 29 | 11973 | 29 | 0 | 0 |
 | [agent-core-v2-23](inventario/agent-core-v2-23.md) | `packages/agent-core-v2` | núcleo | 8 | 14134 | 8 | 0 | 0 |
 | [agent-core-v2-24](inventario/agent-core-v2-24.md) | `packages/agent-core-v2` | núcleo | 43 | 14364 | 43 | 0 | 0 |
-| [agent-core-v2-25](inventario/agent-core-v2-25.md) | `packages/agent-core-v2` | núcleo | 30 | 13587 | 0 | 30 | 0 |
-| [agent-core-v2-26](inventario/agent-core-v2-26.md) | `packages/agent-core-v2` | núcleo | 24 | 10766 | 0 | 24 | 0 |
-| [agent-core-v2-27](inventario/agent-core-v2-27.md) | `packages/agent-core-v2` | núcleo | 20 | 10403 | 0 | 20 | 0 |
-| [agent-core-v2-28](inventario/agent-core-v2-28.md) | `packages/agent-core-v2` | núcleo | 20 | 9822 | 0 | 20 | 0 |
+| [agent-core-v2-25](inventario/agent-core-v2-25.md) | `packages/agent-core-v2` | núcleo | 30 | 13587 | 30 | 0 | 0 |
+| [agent-core-v2-26](inventario/agent-core-v2-26.md) | `packages/agent-core-v2` | núcleo | 24 | 10766 | 24 | 0 | 0 |
+| [agent-core-v2-27](inventario/agent-core-v2-27.md) | `packages/agent-core-v2` | núcleo | 20 | 10403 | 20 | 0 | 0 |
+| [agent-core-v2-28](inventario/agent-core-v2-28.md) | `packages/agent-core-v2` | núcleo | 20 | 9822 | 20 | 0 | 0 |
 | [app-client-01](inventario/app-client-01.md) | `packages/app-client` | superfície de app | 135 | 28926 | 0 | 0 | 135 |
 | [app-client-02](inventario/app-client-02.md) | `packages/app-client` | superfície de app | 135 | 48468 | 0 | 0 | 135 |
 | [app-components-01](inventario/app-components-01.md) | `packages/app-components` | superfície de app | 164 | 38071 | 0 | 0 | 164 |
