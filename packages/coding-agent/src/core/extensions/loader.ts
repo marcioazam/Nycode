@@ -26,6 +26,7 @@ import { readNycodeManifest } from "../nycode-manifest.ts";
 import { createSyntheticSourceInfo, getSyntheticPathSource, isSyntheticPath } from "../source-info.ts";
 import { time } from "../timings.ts";
 import type { ModelRouteRequest, VirtualModelDefinition } from "../virtual-models.ts";
+import { ManagedTimers } from "./managed-timers.ts";
 import type {
 	EntryRenderer,
 	Extension,
@@ -283,7 +284,21 @@ function createExtensionAPI(
 		loadingUnsubscribers.length = 0;
 	};
 
+	let timers: ManagedTimers | undefined;
 	const api = {
+		get timers(): ManagedTimers {
+			if (!timers) {
+				const owned = new ManagedTimers();
+				// Registered on the extension directly: the timers must be cleared even when the first
+				// access happens after loading, and their cleanup is not a user handler to report.
+				const list = extension.handlers.get("session_shutdown") ?? [];
+				list.push(async () => owned.clearAll());
+				extension.handlers.set("session_shutdown", list);
+				timers = owned;
+			}
+			return timers;
+		},
+
 		// Registration methods - write to extension
 		on(event: string, handler: HandlerFn): () => void {
 			assertActive();

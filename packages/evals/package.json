@@ -8,6 +8,7 @@
 		"eval": "npm run eval:host && npm run eval:docs --",
 		"eval:host": "vitest run --config vitest.evals.config.ts --project host",
 		"eval:audit": "vitest run --config vitest.evals.config.ts --project audit",
+		"eval:edit": "vitest run --config vitest.evals.config.ts --project edit",
 		"eval:docs": "node --experimental-strip-types src/cli.ts",
 		"test": "vitest run --config vitest.test.config.ts"
 	},
@@ -16,6 +17,7 @@
 		"@nycode/coding-agent": "2.0.3",
 		"@types/node": "22.20.5",
 		"@vitest-evals/core": "0.15.0",
+		"typebox": "1.4.7",
 		"vitest": "4.1.12",
 		"vitest-evals": "0.15.0"
 	}

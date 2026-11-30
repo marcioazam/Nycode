@@ -70,10 +70,11 @@ function harness(hasUI = true) {
 	const sent: { content: string; options: Loose }[] = [];
 	const notes: { text: string; level: string }[] = [];
 	const branch: Loose[] = [];
-	let command: Loose;
+	// The extension registers /goal and /guided-goal (ohmypi audit finding 16).
+	const commands: Record<string, Loose> = {};
 	const nycode: Loose = {
-		registerCommand: (_name: string, def: Loose) => {
-			command = def;
+		registerCommand: (name: string, def: Loose) => {
+			commands[name] = def;
 		},
 		registerMessageRenderer: () => {},
 		on: (event: string, fn: (payload: Loose, ctx: Loose) => unknown) => {
@@ -105,7 +106,7 @@ function harness(hasUI = true) {
 	const fire = async (event: string, payload: Loose = {}) => {
 		for (const fn of handlers[event] ?? []) await fn(payload, ctx);
 	};
-	return { ctx, sent, notes, branch, fire, command: () => command };
+	return { ctx, sent, notes, branch, fire, command: (name = "goal") => commands[name] };
 }
 
 const assistant = (stopReason = "stop", errorMessage?: string) => ({
@@ -332,4 +333,31 @@ test("veredito forçado por ferramenta no Haiku (schema), texto no Opus; ferrame
 		delete process.env.NYCODE_GOAL_MODEL;
 		mc.setCompleteBackend(null);
 	}
+});
+
+// ohmypi audit finding 16: /guided-goal builds a /goal (budget through main's --budget-tokens flag).
+test("guided-goal: the interview becomes a /goal with check, constraints and budget", async () => {
+	const h = harness();
+	await h.fire("session_start");
+	const answers = ["migrar o parser", "npm test verde", "sem tocar na API", "200k"];
+	h.ctx.mode = "tui";
+	h.ctx.ui.input = async () => answers.shift();
+	await h.command("guided-goal").handler("", h.ctx);
+	assert.deepEqual(h.branch.find((e: Loose) => e.type === "custom")?.data, {
+		state: "active",
+		condition: "migrar o parser. Done when: npm test verde. Constraints: sem tocar na API",
+		budget: { tokens: 200_000 },
+	});
+});
+
+test("guided-goal: refused outside the interactive mode, cancelled by an empty goal", async () => {
+	const headless = harness(false);
+	await headless.command("guided-goal").handler("", headless.ctx);
+	assert.match(headless.notes.at(-1)!.text, /só roda no modo interativo/);
+	const h = harness();
+	h.ctx.mode = "tui";
+	h.ctx.ui.input = async () => "";
+	await h.command("guided-goal").handler("", h.ctx);
+	assert.equal(h.branch.length, 0);
+	assert.match(h.notes.at(-1)!.text, /cancelado/);
 });

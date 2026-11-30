@@ -12,7 +12,8 @@ export function createProjectTrustContext(options: {
 }): ProjectTrustContext {
 	return {
 		cwd: options.cwd,
-		mode: options.mode === "interactive" ? "tui" : options.mode,
+		// ACP has no extension UI, like print mode.
+		mode: options.mode === "interactive" ? "tui" : options.mode === "acp" ? "print" : options.mode,
 		hasUI: options.hasUI,
 		ui: {
 			select: async (title, selectOptions) => {

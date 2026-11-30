@@ -26,7 +26,6 @@ import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { claudeSettingsChain, readSettingsChain } from "../_shared/settings/settings-chain.ts";
 import { atomicWriteFile } from "../_shared/util/atomic-write.ts";
-import { statToken } from "../_shared/util/stat-token.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import { capForContext, sliceBytes } from "../_shared/web/output-guard.ts";
 import { claudeFrontmatter, claudeMemoryDir, type MemoryStorage, memoryStorageSetting } from "./claude-store.ts";
@@ -486,24 +485,16 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 	let enabled = true;
 	let storage: MemoryStorage = "nycode";
 
-	// The index is injected every turn but changes only through the tool or an external
-	// edit, so a turn costs one stat instead of a full read. The stat token (mtime plus
-	// size) catches external edits; save and delete drop the cache outright, since a
-	// rename landing within one mtime tick at the same size would slip past the token.
-	let indexCache: { token: string; index: string } | null = null;
+	// Freeze the `<memory>` prompt snapshot once per session so mid-session `memory` saves
+	// or deletes do not mutate `systemPrompt` and bust the 1h prompt cache; the tool result
+	// itself already carries the save/delete confirmation in the active conversation.
+	let sessionPromptIndex: string | null = null;
 
-	const indexStatToken = (): string => {
-		try {
-			return statToken(path.join(dir, INDEX_FILE));
-		} catch {
-			return "missing";
+	const getSessionPromptIndex = (): string => {
+		if (sessionPromptIndex === null) {
+			sessionPromptIndex = readIndexQuietly(dir);
 		}
-	};
-
-	const readIndexCached = (): string => {
-		const token = indexStatToken();
-		if (indexCache?.token !== token) indexCache = { token, index: readIndexQuietly(dir) };
-		return indexCache.index;
+		return sessionPromptIndex;
 	};
 
 	// These extensions also load inside spawned subagent processes, which carry the
@@ -522,16 +513,18 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		const override = typeof settings.autoMemoryDirectory === "string" ? settings.autoMemoryDirectory : undefined;
 		storage = memoryStorageSetting(settings.autoMemoryStorage);
 		dir = enabled ? resolveMemoryDir(ctx.cwd, override, storage) : memoryDir(ctx.cwd);
-		indexCache = null;
+		sessionPromptIndex = null;
 		if (!enabled) return;
-		const notice = memoryNotice(dir, readIndexQuietly(dir), ctx.ui.theme);
+		const currentIndex = readIndexQuietly(dir);
+		sessionPromptIndex = currentIndex;
+		const notice = memoryNotice(dir, currentIndex, ctx.ui.theme);
 		// U+2063 (invisible) asks the harness core patch for a neutral-background box; without it the mark takes no column.
 		if (notice) ctx.ui.notify(`\u2063${notice}`, "info");
 	});
 
 	nycode.on("before_agent_start", (event) => {
 		if (inSubagent() || !enabled) return;
-		const index = readIndexCached();
+		const index = getSessionPromptIndex();
 		if (!index.trim()) return;
 		const text = `Persistent memories from earlier sessions (index):\n\n${capIndexForPrompt(index)}\nUse the memory tool with action "read" to load a memory's full content when relevant.`;
 		if (addPromptSection(event, "memory", text)) return;
@@ -583,20 +576,12 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 				],
 				details: {},
 			};
-		} finally {
-			indexCache = null;
 		}
 	}
 
 	async function deleteAction(indexPath: string, name: string | undefined) {
 		if (!name) return { content: [{ type: "text" as const, text: "delete requires name." }], details: {} };
-		// In a finally like the save path: a delete that throws mid-write must still
-		// drop the cache, or the next turn injects a stale index.
-		try {
-			return await deleteMemory(dir, indexPath, name);
-		} finally {
-			indexCache = null;
-		}
+		return deleteMemory(dir, indexPath, name);
 	}
 
 	nycode.registerTool({

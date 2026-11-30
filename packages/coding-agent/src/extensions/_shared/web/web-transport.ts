@@ -19,6 +19,15 @@ export interface TransportOptions {
 	signal: AbortSignal;
 	lookup: LookupFunction;
 	userAgent: string;
+	/** Method, extra headers (an API key, Accept) and body; GET with no body by default. */
+	request?: HttpRequestInit;
+}
+
+/** What a REST call adds to the plain GET (audit finding 18): same pinned lookup either way. */
+export interface HttpRequestInit {
+	method: "GET" | "POST";
+	headers?: Record<string, string>;
+	body?: string;
 }
 
 /** Statuses the WHATWG Response constructor forbids a body on (per the fetch spec). */
@@ -41,10 +50,14 @@ export function httpFetch(url: URL, opts: TransportOptions): Promise<Response> {
 		const req = request(
 			url,
 			{
-				method: "GET",
+				method: opts.request?.method ?? "GET",
 				// Prefer markdown, as Claude's WebFetch does, so a content-negotiating
 				// server can return markdown directly and skip the lossy HTML conversion.
-				headers: { "User-Agent": opts.userAgent, Accept: "text/markdown, text/html;q=0.9, */*;q=0.8" },
+				headers: {
+					"User-Agent": opts.userAgent,
+					Accept: "text/markdown, text/html;q=0.9, */*;q=0.8",
+					...opts.request?.headers,
+				},
 				signal: opts.signal,
 				lookup: opts.lookup,
 				// servername is left to default to url.hostname, so SNI and certificate
@@ -69,6 +82,6 @@ export function httpFetch(url: URL, opts: TransportOptions): Promise<Response> {
 			},
 		);
 		req.on("error", reject);
-		req.end();
+		req.end(opts.request?.body);
 	});
 }

@@ -44,7 +44,7 @@
  */
 
 import { Text, truncateToWidth, wrapTextWithAnsi } from "@nycode/tui";
-import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
 import { isSubagentPhaseEvent, SUBAGENT_CHANNEL } from "../_shared/events/subagent-events.ts";
@@ -88,6 +88,7 @@ import { canForceTool, completeText, completeToolCall, modelOutputLimit } from "
 import { errorMessage } from "../_shared/util/values.ts";
 import { stopHookBlockCap } from "../hooks/index.ts";
 import { evaluatorModel, modelLabel, transcriptBudget } from "./evaluator-model.ts";
+import { interviewGoal } from "./guided.ts";
 import {
 	type ActiveGoal,
 	branchMessages,
@@ -596,76 +597,95 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		return new Text(lines.join("\n"), options.outputPad, 0);
 	});
 
+	/** `/goal [--budget-tokens N] [--max-minutes M] <condition>`; also the target of `/guided-goal`. */
+	async function handleGoal(args: string, ctx: ExtensionCommandContext): Promise<void> {
+		sessionCtx = ctx;
+		const parsed = parseGoalArgs(args);
+		if (parsed.kind === "error") {
+			tell(ctx, parsed.message, "error");
+			return;
+		}
+		const condition = parsed.condition;
+		if (condition === "") {
+			if (ctx.mode !== "tui") {
+				tell(ctx, statusText(ctx), "info");
+				return;
+			}
+			await showPanel(ctx);
+			return;
+		}
+		if (isClearAlias(condition)) {
+			const cleared = endGoal(ctx, "cleared");
+			if (cleared === undefined) tell(ctx, "Nenhum objetivo definido", "info");
+			else send(`Goal cleared: ${cleared}`, { kind: "cleared", condition: cleared }, { triggerTurn: false });
+			return;
+		}
+		if (condition.length > GOAL_CONDITION_MAX_CHARS) {
+			tell(
+				ctx,
+				`A condição do objetivo é limitada a ${GOAL_CONDITION_MAX_CHARS} caracteres (recebi ${condition.length})`,
+				"error",
+			);
+			return;
+		}
+		const blocked = goalUnavailable(ctx);
+		if (blocked) {
+			tell(ctx, blocked, "error");
+			return;
+		}
+		// A read-only planner and a keep-working loop give contradictory orders (ZCode audit finding 15). Executing
+		// the plan leaves plan mode, so /plan -> execute -> /goal still works.
+		if (planActive) {
+			tell(
+				ctx,
+				"Modo de planejamento ativo: /goal não roda junto com /plan. Saia do plano (executando-o ou com Ctrl+Shift+P) e defina o objetivo depois.",
+				"error",
+			);
+			return;
+		}
+		// A new goal replaces the current one, as Claude documents; the entry written here
+		// is the state a resume restores.
+		activate(ctx, condition, parsed.budget);
+		nycode.appendEntry(GOAL_ENTRY, {
+			state: "active",
+			condition,
+			...(parsed.budget ? { budget: parsed.budget } : {}),
+		} satisfies GoalEntry);
+		if (!ctx.hasUI) tell(ctx, `Objetivo definido: ${condition}`, "info");
+		// Setting a goal starts a turn immediately with the condition as the directive; a
+		// send during streaming queues it as a follow-up turn.
+		send(
+			kickoffPrompt(condition),
+			{ kind: "set", condition },
+			ctx.isIdle() ? { triggerTurn: true } : { triggerTurn: true, deliverAs: "followUp" },
+		);
+		// A headless run (`nycode -p "/goal ..."`) exits as soon as the command returns, before
+		// the kickoff turn runs. nycode marks the run active synchronously on the send, and the
+		// continuations queued at agent_end extend that run, so waiting here holds the
+		// process open until the goal resolves, as Claude's -p mode does. The TUI's main
+		// loop returns to the editor on its own, so it must not block on the loop.
+		if (!ctx.hasUI) await ctx.waitForIdle();
+	}
+
 	nycode.registerCommand("goal", {
 		description:
 			"Set a goal the session keeps working toward until a separate check confirms it is met; /goal shows status, /goal clear stops",
-		handler: async (args, ctx) => {
-			sessionCtx = ctx;
-			const parsed = parseGoalArgs(args);
-			if (parsed.kind === "error") {
-				tell(ctx, parsed.message, "error");
+		handler: handleGoal,
+	});
+
+	nycode.registerCommand("guided-goal", {
+		description: "Build a /goal through a short interview (goal, how to verify, constraints, token budget)",
+		handler: async (_args, ctx) => {
+			if (!ctx.hasUI || ctx.mode !== "tui") {
+				tell(ctx, "/guided-goal só roda no modo interativo; use /goal <condição>.", "error");
 				return;
 			}
-			const condition = parsed.condition;
-			if (condition === "") {
-				if (ctx.mode !== "tui") {
-					tell(ctx, statusText(ctx), "info");
-					return;
-				}
-				await showPanel(ctx);
+			const goalArgs = await interviewGoal(ctx.ui);
+			if (goalArgs === undefined) {
+				tell(ctx, "Objetivo guiado cancelado.", "info");
 				return;
 			}
-			if (isClearAlias(condition)) {
-				const cleared = endGoal(ctx, "cleared");
-				if (cleared === undefined) tell(ctx, "Nenhum objetivo definido", "info");
-				else send(`Goal cleared: ${cleared}`, { kind: "cleared", condition: cleared }, { triggerTurn: false });
-				return;
-			}
-			if (condition.length > GOAL_CONDITION_MAX_CHARS) {
-				tell(
-					ctx,
-					`A condição do objetivo é limitada a ${GOAL_CONDITION_MAX_CHARS} caracteres (recebi ${condition.length})`,
-					"error",
-				);
-				return;
-			}
-			const blocked = goalUnavailable(ctx);
-			if (blocked) {
-				tell(ctx, blocked, "error");
-				return;
-			}
-			// A read-only planner and a keep-working loop give contradictory orders (ZCode audit finding 15). Executing
-			// the plan leaves plan mode, so /plan -> execute -> /goal still works.
-			if (planActive) {
-				tell(
-					ctx,
-					"Modo de planejamento ativo: /goal não roda junto com /plan. Saia do plano (executando-o ou com Ctrl+Shift+P) e defina o objetivo depois.",
-					"error",
-				);
-				return;
-			}
-			// A new goal replaces the current one, as Claude documents; the entry written here
-			// is the state a resume restores.
-			activate(ctx, condition, parsed.budget);
-			nycode.appendEntry(GOAL_ENTRY, {
-				state: "active",
-				condition,
-				...(parsed.budget ? { budget: parsed.budget } : {}),
-			} satisfies GoalEntry);
-			if (!ctx.hasUI) tell(ctx, `Objetivo definido: ${condition}`, "info");
-			// Setting a goal starts a turn immediately with the condition as the directive; a
-			// send during streaming queues it as a follow-up turn.
-			send(
-				kickoffPrompt(condition),
-				{ kind: "set", condition },
-				ctx.isIdle() ? { triggerTurn: true } : { triggerTurn: true, deliverAs: "followUp" },
-			);
-			// A headless run (`nycode -p "/goal ..."`) exits as soon as the command returns, before
-			// the kickoff turn runs. nycode marks the run active synchronously on the send, and the
-			// continuations queued at agent_end extend that run, so waiting here holds the
-			// process open until the goal resolves, as Claude's -p mode does. The TUI's main
-			// loop returns to the editor on its own, so it must not block on the loop.
-			if (!ctx.hasUI) await ctx.waitForIdle();
+			await handleGoal(goalArgs, ctx);
 		},
 	});
 

@@ -39,7 +39,7 @@ import { SettingsManager } from "../../core/settings-manager.ts";
 type Block = { type?: string; text?: string; cache_control?: unknown };
 type Debug = (message: string) => void;
 
-const CWD = /<cwd>\n[^\n]*\n<\/cwd>\n\n?/;
+const CWD = /(?:\n\n)?(<cwd>\n[^\n]*\n<\/cwd>)(?=\n\n|$)/;
 // o core monta cada contrato como <project_instructions path="..."> ...conteúdo... </project_instructions> e a lista de
 // skills como seção <skills> (introdução + <available_skills>); ver system-prompt.ts e skills.ts do core.
 // o título é `(pi)` no Nycode pré-migração e `(nycode)` no contrato embarcado; os dois valem
@@ -75,8 +75,10 @@ export function splitCwd(payload: unknown, debug: Debug = stderrDebug): unknown 
 		if (!b || typeof b !== "object" || typeof b.text !== "string" || !b.cache_control) continue;
 		const m = CWD.exec(b.text);
 		if (!m) continue;
-		b.text = b.text.replace(CWD, "");
-		system.push({ type: "text", text: m[0].trimEnd() });
+		const before = b.text.slice(0, m.index);
+		const after = b.text.slice(m.index + m[0].length);
+		b.text = before.length > 0 ? `${before}${after}` : after.replace(/^\n\n/, "");
+		system.push({ type: "text", text: m[1] });
 		return payload;
 	}
 	debug("no cached system block holds a <cwd> section; payload left unchanged");

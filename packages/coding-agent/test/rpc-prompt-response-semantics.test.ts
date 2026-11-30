@@ -764,3 +764,40 @@ describe("RPC shutdown triggers", () => {
 		}
 	});
 });
+
+// Audit finding 21: opt-in event frame cap.
+describe("RPC set_frame_limit", () => {
+	afterEach(() => {
+		rpcIo.outputLines = [];
+		rpcIo.lineHandler = undefined;
+	});
+
+	it("rejects a cap below the minimum and caps events once set, never responses", async () => {
+		const { lineHandler, cleanup } = await startRpcMode({ withAuth: true, responseDelayMs: 0 });
+		try {
+			lineHandler(JSON.stringify({ id: "f0", type: "set_frame_limit", maxBytes: 10 }));
+			lineHandler(JSON.stringify({ id: "f1", type: "set_frame_limit", maxBytes: 16_384 }));
+			await vi.waitFor(() => {
+				const responses = parseOutputLines(rpcIo.outputLines).filter((line) => line.type === "response");
+				expect(responses.map((r) => [r.id, r.success])).toEqual([
+					["f0", false],
+					["f1", true],
+				]);
+			});
+			const big = "x".repeat(100_000);
+			lineHandler(JSON.stringify({ id: "p1", type: "prompt", message: big }));
+			await vi.waitFor(() =>
+				expect(parseOutputLines(rpcIo.outputLines).some((line) => line.type === "agent_end")).toBe(true),
+			);
+			const lines = rpcIo.outputLines.flatMap((line) => line.split("\n")).filter(Boolean);
+			for (const line of lines) expect(Buffer.byteLength(line) + 1).toBeLessThanOrEqual(16_384);
+			const userStart = parseOutputLines(rpcIo.outputLines).find(
+				(line) =>
+					line.type === "message_start" && (line as { message?: { role?: string } }).message?.role === "user",
+			);
+			expect(userStart?.truncatedFrame).toBe(true);
+		} finally {
+			await cleanup();
+		}
+	});
+});
