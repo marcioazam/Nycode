@@ -126,6 +126,13 @@ O pedido foi "rebase". A branch já está publicada e o `AGENTS.md` proíbe forc
 - **Worktree de subagente**: o `runGit` desta PR passa a usar os helpers centrais da `main` (`buildSafeGitArgs`, `cleanGitEnv`).
 - **Shutdown do RPC**: o controlador desta PR recebe da `main` a ordem "parar a entrada, rejeitar pedidos pendentes de extensão, depois descartar".
 
+### Integração com a `main` depois do #471 (2026-11-30)
+
+- **Lote paralelo de ferramentas**: um só agendador (`scheduleParallelToolRuns`) junta as barreiras `exclusive` do #471 com o limite de concorrência e a regra desta PR (depois da primeira falha nada novo começa, e o erro só sobe quando as que estão rodando terminam).
+- **Índice de memória no prompt**: o #471 congela o índice por sessão sempre. Contrato antigo desta PR: congelado só com `experimental.freezeMemorySnapshot`. Contrato novo: sempre congelado (#471), atualizado depois da compactação (desta PR); a flag passa a controlar só a deduplicação de AGENTS.md e CLAUDE.md. O teste em `experimental-features.test.ts` perdeu o caso "flag desligada lê ao vivo", que contradiz o #471.
+- **`outputSchema` de subagente**: o #471 trouxe `NYCODE_SUBAGENT_TYPED` (`isolated`, `outputSchema`) e esta PR traz `experimental.subagentOutputSchema`. Os dois ficam, ambos desligados por padrão; com os dois ligados, o caminho de delegação desta PR atende primeiro. Unificar os dois fica para uma mudança própria.
+- **Settings e ferramentas**: `tools.timeouts` do #471 convive com `experimental`; o `bash` recebe `sandbox` e `defaultTimeoutMs`.
+
 ### Pendente
 
 - [ ] **`bench-pr`** no head final: roda no poster da máquina do dono (Docker/Harbor e credencial do plano ou `BENCH_API_KEY_FILE`, nenhum disponível neste contêiner): `bench-pr.sh --pr 454` com `BENCH_PR_BUDGET` explícito, regras em `docs/bench/RUNBOOK.md`, sem reexecutar braços de referência guardados.
