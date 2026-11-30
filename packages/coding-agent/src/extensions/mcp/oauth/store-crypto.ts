@@ -7,12 +7,13 @@
  * any GCM tag, IV, ciphertext, or AAD mismatch.
  */
 
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 
 export type AuthStorePayload =
 	| { readonly kind: "plaintext"; readonly entries: Record<string, unknown> }
 	| {
 			readonly kind: "aes-256-gcm";
+			readonly saltBase64: string;
 			readonly ivBase64: string;
 			readonly tagBase64: string;
 			readonly ciphertextBase64: string;
@@ -26,24 +27,19 @@ export interface AuthStoreCryptoOptions {
 }
 
 const ALGORITHM = "aes-256-gcm";
+const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
+const SCRYPT_PARAMS = { N: 16_384, r: 8, p: 1 } as const;
 const DEFAULT_AAD = "nycode:mcp-auth:v1";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Derive a 32-byte AES-256 key from raw bytes, 64-char hex, or an arbitrary passphrase. */
-function deriveAes256Key(keyMaterial: string | Buffer): Buffer {
-	if (Buffer.isBuffer(keyMaterial)) {
-		if (keyMaterial.byteLength === 32) return keyMaterial;
-		return createHash("sha256").update(keyMaterial).digest();
-	}
-	if (/^[0-9a-fA-F]{64}$/.test(keyMaterial)) {
-		return Buffer.from(keyMaterial, "hex");
-	}
-	return createHash("sha256").update(keyMaterial, "utf8").digest();
+/** Derive a 32-byte AES-256 key via scrypt with a per-envelope random salt. */
+function deriveAes256Key(keyMaterial: string | Buffer, salt: Buffer): Buffer {
+	return scryptSync(keyMaterial, salt, 32, SCRYPT_PARAMS);
 }
 
 function resolveKeyMaterial(explicit?: string | Buffer): string | Buffer | undefined {
@@ -61,7 +57,8 @@ export function encryptAuthStore(
 	keyMaterial: string | Buffer,
 	aad: string = DEFAULT_AAD,
 ): Extract<AuthStorePayload, { readonly kind: "aes-256-gcm" }> {
-	const key = deriveAes256Key(keyMaterial);
+	const salt = randomBytes(SALT_BYTES);
+	const key = deriveAes256Key(keyMaterial, salt);
 	const iv = randomBytes(IV_BYTES);
 	const cipher = createCipheriv(ALGORITHM, key, iv, { authTagLength: TAG_BYTES });
 	cipher.setAAD(Buffer.from(aad, "utf8"));
@@ -70,6 +67,7 @@ export function encryptAuthStore(
 	const tag = cipher.getAuthTag();
 	return {
 		kind: "aes-256-gcm",
+		saltBase64: salt.toString("base64"),
 		ivBase64: iv.toString("base64"),
 		tagBase64: tag.toString("base64"),
 		ciphertextBase64: ciphertext.toString("base64"),
@@ -82,16 +80,20 @@ export function decryptAuthStore(
 	keyMaterial: string | Buffer,
 	aad: string = DEFAULT_AAD,
 ): Record<string, unknown> {
+	const salt = Buffer.from(payload.saltBase64, "base64");
 	const iv = Buffer.from(payload.ivBase64, "base64");
 	const tag = Buffer.from(payload.tagBase64, "base64");
 	const ciphertext = Buffer.from(payload.ciphertextBase64, "base64");
+	if (salt.byteLength !== SALT_BYTES) {
+		throw new Error("Invalid encrypted MCP auth store: malformed salt length");
+	}
 	if (iv.byteLength !== IV_BYTES) {
 		throw new Error("Invalid encrypted MCP auth store: malformed IV length");
 	}
 	if (tag.byteLength !== TAG_BYTES) {
 		throw new Error("Invalid encrypted MCP auth store: malformed GCM authentication tag length");
 	}
-	const key = deriveAes256Key(keyMaterial);
+	const key = deriveAes256Key(keyMaterial, salt);
 	const decipher = createDecipheriv(ALGORITHM, key, iv, { authTagLength: TAG_BYTES });
 	decipher.setAAD(Buffer.from(aad, "utf8"));
 	decipher.setAuthTag(tag);
@@ -108,6 +110,7 @@ function isEncryptedEnvelope(
 ): value is Extract<AuthStorePayload, { readonly kind: "aes-256-gcm" }> {
 	return (
 		value.kind === "aes-256-gcm" &&
+		typeof value.saltBase64 === "string" &&
 		typeof value.ivBase64 === "string" &&
 		typeof value.tagBase64 === "string" &&
 		typeof value.ciphertextBase64 === "string"

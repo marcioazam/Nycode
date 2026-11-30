@@ -153,8 +153,99 @@ function parseNodeToken(token: string): FlowNode | undefined {
 	return undefined;
 }
 
-const EDGE_PATTERN =
-	/\s*(?:(-->|==>|\.-\.>|-\.->|---)\s*(?:\|([^|]+)\|)?|--\s+([^-\n]+?)\s+-->|-\.\s+([^-\n]+?)\s+\.->)\s*/g;
+interface ScannedFlowEdge {
+	readonly index: number;
+	readonly length: number;
+	readonly label?: string;
+	readonly dashed: boolean;
+}
+
+const PLAIN_FLOW_OPS = ["-.->", ".-.>", "-->", "==>", "---"] as const;
+
+function isHorizontalWs(ch: string | undefined): boolean {
+	return ch === " " || ch === "\t";
+}
+
+function skipHorizontalWs(text: string, pos: number): number {
+	let p = pos;
+	while (p < text.length && isHorizontalWs(text[p])) p++;
+	return p;
+}
+
+/** Linear scanner for Mermaid flowchart edges (`-->`, `==>`, `-.->`, `---`, `|label|`, `-- label -->`, `-. label .->`). */
+function scanFlowchartEdges(line: string): ScannedFlowEdge[] {
+	const results: ScannedFlowEdge[] = [];
+	let i = 0;
+	while (i < line.length) {
+		const start = i;
+		const opStart = skipHorizontalWs(line, i);
+		if (opStart >= line.length) break;
+
+		// Labeled solid arrow: `-- <label> -->`
+		if (line.startsWith("--", opStart) && isHorizontalWs(line[opStart + 2])) {
+			const labelStart = skipHorizontalWs(line, opStart + 2);
+			const endArrow = line.indexOf("-->", labelStart);
+			if (endArrow > labelStart) {
+				const rawInner = line.slice(labelStart, endArrow);
+				const trimmed = rawInner.trim();
+				if (trimmed.length > 0 && isHorizontalWs(line[endArrow - 1]) && !rawInner.includes("-")) {
+					const endPos = skipHorizontalWs(line, endArrow + 3);
+					results.push({ index: start, length: endPos - start, label: trimmed, dashed: false });
+					i = endPos;
+					continue;
+				}
+			}
+		}
+
+		// Labeled dotted arrow: `-. <label> .->`
+		if (line.startsWith("-.", opStart) && isHorizontalWs(line[opStart + 2])) {
+			const labelStart = skipHorizontalWs(line, opStart + 2);
+			const endArrow = line.indexOf(".->", labelStart);
+			if (endArrow > labelStart) {
+				const rawInner = line.slice(labelStart, endArrow);
+				const trimmed = rawInner.trim();
+				if (trimmed.length > 0 && isHorizontalWs(line[endArrow - 1]) && !rawInner.includes("-")) {
+					const endPos = skipHorizontalWs(line, endArrow + 3);
+					results.push({ index: start, length: endPos - start, label: trimmed, dashed: true });
+					i = endPos;
+					continue;
+				}
+			}
+		}
+
+		// Plain operators with optional `|label|`
+		let matchedOp: string | undefined;
+		for (const candidate of PLAIN_FLOW_OPS) {
+			if (line.startsWith(candidate, opStart)) {
+				matchedOp = candidate;
+				break;
+			}
+		}
+		if (matchedOp) {
+			let afterOp = skipHorizontalWs(line, opStart + matchedOp.length);
+			let label: string | undefined;
+			if (line[afterOp] === "|") {
+				const closePipe = line.indexOf("|", afterOp + 1);
+				if (closePipe > afterOp + 1) {
+					const candidateLabel = line.slice(afterOp + 1, closePipe).trim();
+					label = candidateLabel || undefined;
+					afterOp = skipHorizontalWs(line, closePipe + 1);
+				}
+			}
+			results.push({
+				index: start,
+				length: afterOp - start,
+				label,
+				dashed: matchedOp.includes("."),
+			});
+			i = afterOp;
+			continue;
+		}
+
+		i = opStart + 1;
+	}
+	return results;
+}
 
 function renderFlowchart(lines: readonly string[], direction: FlowDirection): string[] | undefined {
 	const nodes = new Map<string, FlowNode>();
@@ -182,8 +273,7 @@ function renderFlowchart(lines: readonly string[], direction: FlowDirection): st
 			continue;
 		}
 
-		EDGE_PATTERN.lastIndex = 0;
-		const matches = [...line.matchAll(EDGE_PATTERN)];
+		const matches = scanFlowchartEdges(line);
 		if (matches.length === 0) {
 			const single = parseNodeToken(line);
 			if (!single) return undefined;
@@ -195,13 +285,9 @@ function renderFlowchart(lines: readonly string[], direction: FlowDirection): st
 		const edgeMeta: Array<{ label?: string; dashed: boolean }> = [];
 		let lastIndex = 0;
 		for (const m of matches) {
-			const idx = m.index ?? 0;
-			segments.push(line.slice(lastIndex, idx));
-			const arrow = m[1] ?? "";
-			const label = (m[2] ?? m[3] ?? m[4])?.trim();
-			const dashed = arrow.includes(".") || m[4] !== undefined;
-			edgeMeta.push({ label: label || undefined, dashed });
-			lastIndex = idx + m[0].length;
+			segments.push(line.slice(lastIndex, m.index));
+			edgeMeta.push({ label: m.label, dashed: m.dashed });
+			lastIndex = m.index + m.length;
 		}
 		segments.push(line.slice(lastIndex));
 

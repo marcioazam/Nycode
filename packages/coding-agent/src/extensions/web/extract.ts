@@ -140,15 +140,20 @@ function decodeTextBytes(bytes: Uint8Array, contentType: string): string {
 	}
 }
 
+const TITLE_ENTITIES: Readonly<Record<string, string>> = {
+	"&amp;": "&",
+	"&lt;": "<",
+	"&gt;": ">",
+	"&quot;": '"',
+	"&#39;": "'",
+	"&#x27;": "'",
+};
+
 function extractTitle(html: string): string | undefined {
 	const match = /<title\b[^<>]*>([\s\S]*?)<\/title>/i.exec(html);
 	if (!match) return undefined;
 	const cleaned = removeTags(match[1])
-		.replace(/&amp;/g, "&")
-		.replace(/&lt;/g, "<")
-		.replace(/&gt;/g, ">")
-		.replace(/&quot;/g, '"')
-		.replace(/&#39;|&#x27;/g, "'")
+		.replace(/&(?:amp|lt|gt|quot|#39|#x27);/gi, (entity) => TITLE_ENTITIES[entity.toLowerCase()] ?? entity)
 		.replace(/\s+/g, " ")
 		.trim();
 	return cleaned || undefined;
@@ -175,12 +180,39 @@ function isBoilerplateContainer(tag: string, attrs: string): boolean {
 	return NEGATIVE_HINT_RE.test(hint) && !POSITIVE_HINT_RE.test(hint);
 }
 
+function stripHtmlComments(html: string): string {
+	let cursor = 0;
+	const out: string[] = [];
+	while (cursor < html.length) {
+		const start = html.indexOf("<!--", cursor);
+		if (start < 0) {
+			out.push(html.slice(cursor));
+			break;
+		}
+		out.push(html.slice(cursor, start), " ");
+		const endStandard = html.indexOf("-->", start + 4);
+		const endBang = html.indexOf("--!>", start + 4);
+		let end = -1;
+		let closeLen = 0;
+		if (endStandard >= 0 && (endBang < 0 || endStandard <= endBang)) {
+			end = endStandard;
+			closeLen = 3;
+		} else if (endBang >= 0) {
+			end = endBang;
+			closeLen = 4;
+		}
+		if (end < 0) break;
+		cursor = end + closeLen;
+	}
+	return out.join("");
+}
+
 /**
  * Strip comments and boilerplate elements (`script`, `style`, `nav`, `header`, `footer`, `aside`,
  * `svg`, etc., plus obvious sidebar/banner containers) in a single linear pass.
  */
 function stripBoilerplateHtml(html: string): string {
-	const withoutComments = html.replace(/<!--[\s\S]*?-->/g, " ");
+	const withoutComments = stripHtmlComments(html);
 	const tagRe = /<(\/?)([A-Za-z][A-Za-z0-9:-]*)\b([^<>]*)>/g;
 	const out: string[] = [];
 	let cursor = 0;

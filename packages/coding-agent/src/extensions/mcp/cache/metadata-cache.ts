@@ -96,20 +96,8 @@ export function computeMcpConfigHash(name: string, config: McpServerConfig): str
 		if (config.auth) {
 			structural.authProvider = config.auth.provider;
 		}
-		if (config.oauth) {
-			// Include OAuth structural fields only, never clientSecret.
-			structural.oauth = {
-				clientId: config.oauth.clientId,
-				callbackPort: config.oauth.callbackPort,
-				callbackUrl: config.oauth.callbackUrl,
-				scope: config.oauth.scope,
-				clientName: config.oauth.clientName,
-				clientRegistration: config.oauth.clientRegistration,
-				authServerMetadataUrl: config.oauth.authServerMetadataUrl
-					? structuralUrl(config.oauth.authServerMetadataUrl)
-					: undefined,
-			};
-		}
+		// Track OAuth presence as a boolean only; never feed OAuth credentials or config fields into a cache hash.
+		structural.hasOauth = config.oauth !== undefined;
 	} else {
 		structural.transport = "stdio";
 		structural.command = config.command;

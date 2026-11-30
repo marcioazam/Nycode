@@ -190,6 +190,16 @@ export function filterByDomain(
 	return out;
 }
 
+function isDuckDuckGoAdUrl(rawUrl: string): boolean {
+	try {
+		const parsed = new URL(rawUrl);
+		const host = parsed.hostname.toLowerCase();
+		return (host === "duckduckgo.com" || host.endsWith(".duckduckgo.com")) && parsed.pathname === "/y.js";
+	} catch {
+		return false;
+	}
+}
+
 export function parseSearchResults(html: string, limit: number): SearchResult[] {
 	const results: SearchResult[] = [];
 	const anchorPattern = /<a[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g;
@@ -199,7 +209,7 @@ export function parseSearchResults(html: string, limit: number): SearchResult[] 
 		const match = anchors[i];
 		const url = resolveResultUrl(match[1]);
 		const title = stripTags(match[2]);
-		if (!title || url.includes("duckduckgo.com/y.js")) continue;
+		if (!title || isDuckDuckGoAdUrl(url)) continue;
 		const block = html.slice((match.index ?? 0) + match[0].length, anchors[i + 1]?.index ?? html.length);
 		const snippet = snippetPattern.exec(block);
 		results.push({ title, url, snippet: snippet ? stripTags(snippet[1]) : "" });

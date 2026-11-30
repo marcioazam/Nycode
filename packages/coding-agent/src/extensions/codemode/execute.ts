@@ -3,7 +3,7 @@
  * execute.lazy.ts so the sandbox runtime only loads when a script runs.
  */
 
-import { randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import type { AgentTool, AgentToolCallOutcome, AgentToolResult } from "@nycode/agent-core";
 import type {
 	AnyModel,
@@ -555,11 +555,13 @@ function toScriptValue(
 function wrapScriptForExecution(
 	code: string,
 	payloads: Readonly<Record<string, string>> | undefined,
-	hoistToken: string,
+	hoistNonce: string,
 ): string {
+	if (!/^[0-9a-f]{32}$/.test(hoistNonce)) {
+		throw new Error("Invalid codemode hoist nonce");
+	}
 	const withPayloads = wrapCodemodeSourceWithPayloads(code, payloads);
-	const tokenLiteral = JSON.stringify(hoistToken);
-	const imageShim = `const __rawImage = globalThis.image; const __rawText = globalThis.text; const image = (v) => { if (v && typeof v === "object" && v.kind === "image_ref" && typeof v.refId === "string") { __rawText(${tokenLiteral} + v.refId); return; } return __rawImage(v); }; `;
+	const imageShim = `const __rawImage = globalThis.image; const __rawText = globalThis.text; const __hoistPrefix = "\\0__nycode_hoisted_img_${hoistNonce}:"; const image = (v) => { if (v && typeof v === "object" && v.kind === "image_ref" && typeof v.refId === "string") { __rawText(__hoistPrefix + v.refId); return; } return __rawImage(v); }; `;
 	return `${imageShim}${withPayloads}`;
 }
 
@@ -615,7 +617,8 @@ export async function executeCodemode(
 	const calls: CodemodeNestedCall[] = [];
 	const hoistedImages = new Map<string, ImageContent>();
 	const autoAttachRefs: string[] = [];
-	const hoistToken = `\0__nycode_hoisted_img_${randomUUID()}:`;
+	const hoistNonce = randomBytes(16).toString("hex");
+	const hoistToken = `\0__nycode_hoisted_img_${hoistNonce}:`;
 	// Usage of the script's `models.*` calls. Nested tool calls report theirs through the session.
 	let modelUsage: Usage | undefined;
 	// Images returned by `models.generateImages()`, to notice a script that never shows them.
@@ -736,7 +739,7 @@ export async function executeCodemode(
 			},
 		});
 		const store = ctx ? readCodemodeStore(ctx.sessionManager.getBranch()) : {};
-		const wrappedCode = wrapScriptForExecution(code, input.payloads, hoistToken);
+		const wrappedCode = wrapScriptForExecution(code, input.payloads, hoistNonce);
 		result = await sandbox.execute(wrappedCode, { signal, store });
 	} finally {
 		await sandbox?.close();

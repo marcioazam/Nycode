@@ -30,12 +30,14 @@ describe("core/permissions/content-safety — scanUntrustedContent", () => {
 	it("detects unsafe markdown links (javascript:, non-image data:, user:pass@) and allows safe data:image/png", () => {
 		const bad = [
 			"[click](javascript:alert(1))",
+			"[legacy](vbscript:msgbox(1))",
 			"[svg](data:image/svg+xml;base64,PHN2Zz4=)",
 			"[html](data:text/html;base64,PGI+)",
 			["[auth](https://", "admin", ":", "secretpass", "@internal.example.com/path)"].join(""),
 		].join("\n");
 		const findings = scanUntrustedContent(bad);
 		expect(findings).toContainEqual({ kind: "unsafe_markdown_link", scheme: "javascript" });
+		expect(findings).toContainEqual({ kind: "unsafe_markdown_link", scheme: "vbscript" });
 		expect(findings).toContainEqual({ kind: "unsafe_markdown_link", scheme: "data" });
 		expect(findings).toContainEqual({ kind: "unsafe_markdown_link", scheme: "userinfo" });
 

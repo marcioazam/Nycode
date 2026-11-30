@@ -12,7 +12,7 @@ export const MAX_SECURITY_ADVISORY_CHARS = 4_000;
 export type ContentSafetyFinding =
 	| { readonly kind: "invisible_unicode"; readonly codePoint: string; readonly offset: number }
 	| { readonly kind: "compaction_injection"; readonly patternId: string }
-	| { readonly kind: "unsafe_markdown_link"; readonly scheme: "javascript" | "data" | "userinfo" }
+	| { readonly kind: "unsafe_markdown_link"; readonly scheme: "javascript" | "vbscript" | "data" | "userinfo" }
 	| { readonly kind: "secret_detected"; readonly secretId: string };
 
 export type MemoryWriteVerdict =
@@ -27,9 +27,9 @@ export interface UntrustedScanOptions {
 const SAFE_DATA_IMAGE_RE = /^data:image\/(?:png|jpeg|jpg|gif|webp);/i;
 const USERINFO_URL_RE = /^https?:\/\/[^/\s@]{1,128}:[^/\s@]{1,128}@/i;
 
-/** Linear scan for Markdown link targets `[text](url)` carrying `javascript:`, non-image `data:`, or `user:pass@`. */
-function findUnsafeMarkdownLinks(text: string): Array<"javascript" | "data" | "userinfo"> {
-	const found = new Set<"javascript" | "data" | "userinfo">();
+/** Linear scan for Markdown link targets `[text](url)` carrying `javascript:`, `vbscript:`, non-image `data:`, or `user:pass@`. */
+function findUnsafeMarkdownLinks(text: string): Array<"javascript" | "vbscript" | "data" | "userinfo"> {
+	const found = new Set<"javascript" | "vbscript" | "data" | "userinfo">();
 	let cursor = 0;
 	while (cursor < text.length) {
 		const idx = text.indexOf("](", cursor);
@@ -46,15 +46,18 @@ function findUnsafeMarkdownLinks(text: string): Array<"javascript" | "data" | "u
 		if (spaceIdx > 0) target = target.slice(0, spaceIdx);
 		if (target.startsWith("<") && target.endsWith(">")) target = target.slice(1, -1).trim();
 
-		const lower = target.toLowerCase();
-		if (lower.startsWith("javascript:")) {
+		// Strip ASCII whitespace/control characters before scheme checks (HTML URL parser normalization).
+		const normalizedScheme = target.replace(/[\u0000-\u0020]+/g, "").toLowerCase();
+		if (normalizedScheme.startsWith("javascript:")) {
 			found.add("javascript");
-		} else if (lower.startsWith("data:") && !SAFE_DATA_IMAGE_RE.test(target)) {
+		} else if (normalizedScheme.startsWith("vbscript:")) {
+			found.add("vbscript");
+		} else if (normalizedScheme.startsWith("data:") && !SAFE_DATA_IMAGE_RE.test(target)) {
 			found.add("data");
 		} else if (USERINFO_URL_RE.test(target)) {
 			found.add("userinfo");
 		}
-		if (found.size === 3) break;
+		if (found.size === 4) break;
 	}
 	return [...found];
 }

@@ -32,15 +32,73 @@ export interface GrepMatchItem {
 	readonly isMatch: boolean;
 }
 
-const UNIVERSAL_WILDCARD_ATOM =
-	/^(?:(?:\.\*|\.\+|\*|\[\s\\S\]|\[\\s\\S\]|\[\\S\\s\]|\[\\w\\W\]|\[\\W\\w\]|\[\\d\\D\]|\[\\D\\d\]|\\s)(?:[*+?]|[*+]\?|\{\d*,?\d*\})?)+$/;
+const WILDCARD_ATOMS = [
+	"[\\s\\S]",
+	"[\\S\\s]",
+	"[\\w\\W]",
+	"[\\W\\w]",
+	"[\\d\\D]",
+	"[\\D\\d]",
+	"[ \\S]",
+	".*",
+	".+",
+	"\\s",
+	"*",
+] as const;
+
+function isAsciiDigit(code: number): boolean {
+	return code >= 48 && code <= 57;
+}
+
+/** Linear-time scanner matching sequences of universal wildcard atoms with optional quantifiers. */
+function isUniversalWildcardSequence(core: string): boolean {
+	if (core.length === 0) return false;
+	let i = 0;
+	while (i < core.length) {
+		let matchedAtomLen = 0;
+		for (const atom of WILDCARD_ATOMS) {
+			if (core.startsWith(atom, i)) {
+				matchedAtomLen = atom.length;
+				break;
+			}
+		}
+		if (matchedAtomLen === 0) return false;
+		i += matchedAtomLen;
+
+		if (i >= core.length) break;
+		const ch = core[i];
+		if (ch === "*" || ch === "+") {
+			i++;
+			if (i < core.length && core[i] === "?") i++;
+		} else if (ch === "?") {
+			i++;
+		} else if (ch === "{") {
+			let p = i + 1;
+			while (p < core.length && isAsciiDigit(core.charCodeAt(p))) p++;
+			if (p < core.length && core[p] === ",") {
+				p++;
+				while (p < core.length && isAsciiDigit(core.charCodeAt(p))) p++;
+			}
+			if (p < core.length && core[p] === "}") {
+				i = p + 1;
+			} else {
+				return false;
+			}
+		}
+	}
+	return true;
+}
 
 function stripOuterAnchorsAndGroups(raw: string): string {
 	let current = raw.trim();
 	let prev = "";
 	while (current !== prev) {
 		prev = current;
-		current = current.replace(/^\^+/, "").replace(/\$+$/, "");
+		let start = 0;
+		while (start < current.length && current[start] === "^") start++;
+		let end = current.length;
+		while (end > start && current[end - 1] === "$") end--;
+		current = current.slice(start, end);
 		if (current.startsWith("(?:") && current.endsWith(")")) {
 			current = current.slice(3, -1);
 		} else if (current.startsWith("(") && current.endsWith(")")) {
@@ -55,13 +113,13 @@ function stripOuterAnchorsAndGroups(raw: string): string {
  * that match every line in every file and waste context.
  */
 export function isWildcardOnlyPattern(pattern: string): boolean {
-	if (pattern.length === 0) return false;
+	if (pattern.length === 0 || pattern.length > 128) return false;
 	const core = stripOuterAnchorsAndGroups(pattern);
 	if (core.length === 0) return false;
 	if (core === "*" || core === ".*" || core === ".+" || core === ".*?" || core === ".+?") {
 		return true;
 	}
-	return UNIVERSAL_WILDCARD_ATOM.test(core);
+	return isUniversalWildcardSequence(core);
 }
 
 export function checkGrepPattern(pattern: string, literal?: boolean): GrepPatternCheck {

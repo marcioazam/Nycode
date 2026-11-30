@@ -66,7 +66,7 @@ describe("Web search pluggable providers, domain filtering, offline guard, and A
 		});
 		expect(braveResults).toHaveLength(2);
 		expect(braveResults[0]).toEqual({ title: "Docs", url: "https://docs.example.com/a", snippet: "Brave doc hit" });
-		const braveCall = calls.find((c) => c.method === "GET" && c.url.includes("api.search.brave.com"));
+		const braveCall = calls.find((c) => c.method === "GET" && new URL(c.url).hostname === "api.search.brave.com");
 		expect(braveCall?.headers["X-Subscription-Token"]).toBe("brave-test-key");
 
 		// 2. Tavily
@@ -92,7 +92,7 @@ describe("Web search pluggable providers, domain filtering, offline guard, and A
 		expect(tavilyResults).toEqual([
 			{ title: "Allowed", url: "https://sub.example.com/post", snippet: "Tavily content" },
 		]);
-		const tavilyCall = calls.find((c) => c.method === "POST" && c.url.includes("api.tavily.com"));
+		const tavilyCall = calls.find((c) => c.method === "POST" && new URL(c.url).hostname === "api.tavily.com");
 		expect(tavilyCall?.headers.Authorization).toBe("Bearer tavily-key");
 		expect(JSON.parse(tavilyCall?.body ?? "{}")).toMatchObject({
 			query: "readability",
@@ -120,7 +120,7 @@ describe("Web search pluggable providers, domain filtering, offline guard, and A
 			},
 		});
 		expect(exaResults).toEqual([{ title: "Good Exa", url: "https://good.dev/pdf", snippet: "Local PDF details" }]);
-		const exaCall = calls.find((c) => c.method === "POST" && c.url.includes("api.exa.ai"));
+		const exaCall = calls.find((c) => c.method === "POST" && new URL(c.url).hostname === "api.exa.ai");
 		expect(exaCall?.headers["x-api-key"]).toBe("exa-key");
 
 		// 4. SearXNG (local loopback allowed explicitly when configured as localhost)
@@ -143,7 +143,7 @@ describe("Web search pluggable providers, domain filtering, offline guard, and A
 		expect(searxResults).toEqual([
 			{ title: "Local Hit", url: "https://wiki.example.org/page", snippet: "SearXNG snippet" },
 		]);
-		const searxResolve = calls.find((c) => c.method === "RESOLVE" && c.url.includes("127.0.0.1:8888"));
+		const searxResolve = calls.find((c) => c.method === "RESOLVE" && new URL(c.url).host === "127.0.0.1:8888");
 		expect(searxResolve?.allowLoopback).toBe(true);
 
 		// 5. DuckDuckGo

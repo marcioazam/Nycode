@@ -171,7 +171,7 @@ describe("goal verify-command trust store & execution", () => {
 		};
 
 		const failCmd = "node -e 'console.error(\"TESTS_FAILED_42\"); process.exit(1)'";
-		const escapedFailCmd = failCmd.replace(/"/g, '\\"');
+		const escapedFailCmd = failCmd.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 		await goalCmd!.handler(`--verify "${escapedFailCmd}" make tests pass`, ctx);
 		assert.equal(isVerifyCommandTrusted(ws, failCmd, verifyTrustStorePath()), true);
 
