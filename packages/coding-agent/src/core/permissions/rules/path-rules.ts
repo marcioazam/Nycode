@@ -164,15 +164,17 @@ export function globToRegExpSource(pattern: string): string {
 	return `(?:${sources.join("|")})`;
 }
 
-/** A rule resolved to an absolute glob per its anchor form. */
-function resolveRule(rule: string, anchors: PathAnchors): string {
-	if (/^\/?[A-Za-z]:[\\/]/.test(rule)) return rule.replace(/^\//, "");
-	if (rule.startsWith("//")) return rule.slice(1);
-	if (rule.startsWith("~/")) return path.join(anchors.home, rule.slice(2));
-	if (rule.startsWith("/")) return path.join(anchors.projectRoot, rule.slice(1));
+type ResolvedRule = { kind: "absolute"; glob: string } | { kind: "anchored"; anchor: string; glob: string };
+
+/** Split a rule into its literal filesystem anchor (if any) and user-controlled glob suffix. */
+function resolveRule(rule: string, anchors: PathAnchors): ResolvedRule {
+	if (/^\/?[A-Za-z]:[\\/]/.test(rule)) return { kind: "absolute", glob: rule.replace(/^\//, "") };
+	if (rule.startsWith("//")) return { kind: "absolute", glob: rule.slice(1) };
+	if (rule.startsWith("~/")) return { kind: "anchored", anchor: anchors.home, glob: rule.slice(2) };
+	if (rule.startsWith("/")) return { kind: "anchored", anchor: anchors.projectRoot, glob: rule.slice(1) };
 	const rel = rule.startsWith("./") ? rule.slice(2) : rule;
-	if (!rel.includes("/")) return path.join(anchors.cwd, "**", rel);
-	return path.join(anchors.cwd, rel);
+	const glob = !rel.includes("/") ? (rel === "" ? "**" : `**/${rel}`) : rel;
+	return { kind: "anchored", anchor: anchors.cwd, glob };
 }
 
 /** One rule glob precompiled for repeated matching: its anchored regex. */
@@ -226,15 +228,39 @@ export function stripRuleDrive(rule: string, windows: boolean): string {
 	return rule.replace(/^([A-Za-z]):\//, "/").replace(/^\/[A-Za-z]\//, "/");
 }
 
+function anchoredRuleToRegExpSource(anchor: string, glob: string, windows: boolean): string {
+	const base = path.posix.normalize(stripRuleDrive(toPosix(anchor), windows));
+	const segments = base.split("/").filter(Boolean);
+	const rawGlob = glob.split(path.sep).join("/").replace(/^\/+/, "");
+	if (rawGlob === "") return escapeRegExp(`/${segments.join("/")}`);
+	let suffix = path.posix.normalize(rawGlob);
+	while (suffix === ".." || suffix.startsWith("../")) {
+		segments.pop();
+		suffix = suffix === ".." ? "." : suffix.slice(3);
+	}
+	const prefix = `/${segments.join("/")}`;
+	if (suffix === ".") return escapeRegExp(prefix);
+	if (suffix === "") return escapeRegExp(prefix === "/" ? "/" : `${prefix}/`);
+	const globSource = globToRegExpSource(suffix);
+	if (globSource === NEVER_MATCH) return NEVER_MATCH;
+	const sep = prefix === "/" ? "" : "/";
+	return `${escapeRegExp(prefix)}${sep}${globSource}`;
+}
+
 /** Whether the accessed file matches at least one rule. No rules means no match. */
 export function matchesPathRules(filePath: string, rules: string[], anchors: PathAnchors): boolean {
 	const target = toPosix(path.resolve(anchors.cwd, filePath));
+	const windows = path.sep === "\\";
 	return rules.some((rule) => {
 		const trimmed = rule.trim();
 		if (trimmed === "") return false;
 		const normalized = trimmed.endsWith("/") ? `${trimmed}**` : trimmed;
-		const resolved = stripRuleDrive(toPosix(resolveRule(normalized, anchors)), path.sep === "\\");
-		// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- globToRegExpSource escapes every literal glob character
-		return new RegExp(`^${globToRegExpSource(resolved)}$`).test(target);
+		const resolved = resolveRule(normalized, anchors);
+		const source =
+			resolved.kind === "absolute"
+				? globToRegExpSource(stripRuleDrive(toPosix(resolved.glob), windows))
+				: anchoredRuleToRegExpSource(resolved.anchor, resolved.glob, windows);
+		// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- anchor is regex-escaped as literal text and globToRegExpSource escapes every literal glob character
+		return new RegExp(`^${source}$`).test(target);
 	});
 }

@@ -318,7 +318,7 @@ export function registerUnifiedSkillTool(
 					Type.String({ description: 'Optional legacy invocation string, e.g. "/plugin:skill args"' }),
 				),
 			}),
-			async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+			async execute(_toolCallId, params, signal, _onUpdate, ctx) {
 				const { name: typed, args } = parseSkillToolParams(params);
 				if (!typed) throw new Error('skill tool requires "skill" (or "command") naming the skill to invoke.');
 				const entry = findEntry(typed);
@@ -343,6 +343,7 @@ export function registerUnifiedSkillTool(
 						: `/skill:${entry.name}`;
 				const outcome = await deps.expand(rawInvocation, ctx, {
 					allowShell: false,
+					...(signal ? { signal } : {}),
 					inlineFork: true,
 					modelInvocation: true,
 				});
