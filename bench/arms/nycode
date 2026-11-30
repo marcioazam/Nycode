@@ -19,20 +19,28 @@ stage=${BENCH_STAGE:-${BENCH_STAGE_ROOT:-$real/.cache/bench}/bench-nycode-$(git 
 bin=${BENCH_NYCODE_BIN:-$repo/packages/coding-agent/dist/bundle/cli.js}
 agent=$stage/.nycode/agent
 if [ ! -f "$stage/.ready" ] || [ ! -x "$bin" ]; then
-  mkdir -p "$(dirname "$stage")" "$agent"
-  # Same two commands as .github/workflows/ci.yml; dependency lifecycle scripts stay off.
-  (cd "$repo" && npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --loglevel=error </dev/null && npm run build --silent </dev/null) >&2
-  # BENCH_OVERLAY_DIR = a frozen copy of the layer (overlay_freeze), so an edit between two rounds does not make them incomparable.
-  overlay=${BENCH_OVERLAY_DIR:-$real/.nycode/agent}
-  [ -d "$overlay" ] || {
-    echo "bench: overlay dir missing: $overlay" >&2
-    exit 2
-  }
-  overlay_copy "$overlay" "$agent" "$here/overlay-nycode.list"
-  overlay_sha "$agent" "$here/overlay-nycode.list" >"$stage/.overlay-sha"
-  # Warm-up: a first real run must not be the first start of the build.
-  HOME=$stage NYCODE_CODING_AGENT_DIR=$agent NYCODE_SKIP_VERSION_CHECK=1 "$bin" --version >/dev/null
-  touch "$stage/.ready"
+  mkdir -p "$(dirname "$stage")"
+  (
+    flock 9
+    if [ ! -f "$stage/.ready" ] || [ ! -x "$bin" ]; then
+      mkdir -p "$agent"
+      # Same two commands as .github/workflows/ci.yml; dependency lifecycle scripts stay off.
+      (cd "$repo" && npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --loglevel=error </dev/null && npm run build --silent </dev/null) 9>&- >&2
+      # BENCH_OVERLAY_DIR = a frozen copy of the layer (overlay_freeze), so an edit between two rounds does not make them incomparable.
+      overlay=${BENCH_OVERLAY_DIR:-$real/.nycode/agent}
+      [ -d "$overlay" ] || {
+        echo "bench: overlay dir missing: $overlay" >&2
+        exit 2
+      }
+      overlay_copy "$overlay" "$agent" "$here/overlay-nycode.list"
+      overlay_sha "$agent" "$here/overlay-nycode.list" >"$stage/.overlay-sha.tmp.$$"
+      mv -f "$stage/.overlay-sha.tmp.$$" "$stage/.overlay-sha"
+      # Warm-up: a first real run must not be the first start of the build.
+      HOME=$stage NYCODE_CODING_AGENT_DIR=$agent NYCODE_SKIP_VERSION_CHECK=1 "$bin" --version 9>&- >/dev/null
+      : >"$stage/.ready.tmp.$$"
+      mv -f "$stage/.ready.tmp.$$" "$stage/.ready"
+    fi
+  ) 9>"$stage.lock"
 fi
 # mcp.json: the repo's example, byte for byte (placeholders, no secret, no `exposure`, no `enabled`), never the
 # owner's. It is the same file for every round, so every round measures the same

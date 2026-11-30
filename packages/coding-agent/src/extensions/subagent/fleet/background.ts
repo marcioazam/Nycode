@@ -17,6 +17,7 @@ import { taskWithStartContext } from "../core/child.ts";
 import { spawnChild, utf8Chunks } from "../core/run.ts";
 import { childNestingEnv } from "../nesting/index.ts";
 import { buildCappedRunSummary, type CappedAction, compactArgsLine } from "../render/render.ts";
+import { activeAutoBatchSlots } from "./detach.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "./store.ts";
 import { configuredRuntime, startTracking, stopNote } from "./tracker.ts";
 
@@ -94,6 +95,11 @@ export function activeBackgroundRuns(): number {
 	return [...runs.values()].filter((run) => run.live || run.state === "running").length;
 }
 
+/** Background runs plus automatically detached batches share one cap. */
+function backgroundCapReached(): boolean {
+	return activeBackgroundRuns() + activeAutoBatchSlots() >= MAX_BACKGROUND_RUNS;
+}
+
 // state.finishSequence stamps BackgroundRun.finishedAt: a counter rather than a clock, so
 // two runs completing in the same millisecond still evict in their true finish order.
 
@@ -123,6 +129,7 @@ export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
 	flush: () => { text: string; turns: number; actions: CappedAction[]; lastTextBeforeActions: boolean };
 } {
 	let buffer = "";
+	let droppingLine = false;
 	let text = "";
 	let turns = 0;
 	let order = 0;
@@ -161,13 +168,26 @@ export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
 	};
 	return {
 		push(chunk) {
+			if (droppingLine) {
+				const end = chunk.indexOf("\n");
+				if (end === -1) return;
+				droppingLine = false;
+				chunk = chunk.slice(end + 1);
+			}
 			buffer += chunk;
 			const lines = buffer.split("\n");
 			buffer = lines.pop() ?? "";
 			for (const line of lines) takeLine(line);
+			// The stream is line-delimited JSON of the child's own capped output: a line past
+			// 1 MiB is a wedged child, and without the cap it would grow the parent's memory
+			// for as long as the child withholds the newline. Drop it up to its newline.
+			if (buffer.length > 1024 * 1024) {
+				droppingLine = true;
+				buffer = "";
+			}
 		},
 		flush() {
-			takeLine(buffer);
+			if (!droppingLine) takeLine(buffer);
 			buffer = "";
 			const lastActionOrder = tail.length > 0 ? tail[tail.length - 1].order : -1;
 			return {
@@ -251,8 +271,8 @@ export function resumeBackgroundRun(
 	const run = runs.get(id);
 	if (!run) return "unknown";
 	if (run.state === "running" || run.live) return "still-running";
-	// A resume spawns a child like a fresh start does, so it counts against the cap.
-	if (activeBackgroundRuns() >= MAX_BACKGROUND_RUNS) return "at-capacity";
+	// A resume spawns a child like a fresh start does, so it counts against the shared cap.
+	if (backgroundCapReached()) return "at-capacity";
 	// A worktree-isolated run's directory is removed once the run ends without
 	// changes; a resume cannot re-enter it, and spawning in a missing cwd would
 	// only produce an opaque ENOENT.
@@ -337,6 +357,26 @@ function removeRunFiles(run: BackgroundRun): void {
 	run.sessionDir = undefined;
 }
 
+function settleRun(run: BackgroundRun, onComplete: (run: BackgroundRun) => void, deferNotice = false): void {
+	run.finishedAt = ++state.finishSequence;
+	evictFinishedRuns();
+	// A run outlives the session that started it, and nycode's loader wires assertActive()
+	// into every runtime call, so notifying a disposed session throws; callers route the
+	// notice to the current session (session-mailbox), and this guard is the backstop.
+	// This fires from the child's 'close'/'error' listener, where nothing upstream
+	// catches: an escaping error reaches Node as an uncaughtException and takes nycode down
+	// with it. The run state is already recorded by this point.
+	const notify = (): void => {
+		try {
+			onComplete(run);
+		} catch {
+			// no session accepted the notice
+		}
+	};
+	if (deferNotice) queueMicrotask(notify);
+	else notify();
+}
+
 export function startBackgroundRun(
 	agent: string,
 	task: string,
@@ -347,7 +387,7 @@ export function startBackgroundRun(
 	// Checked here, synchronously with registration: callers await temp-file writes
 	// between any check of their own and this call, so a parallel tool-call batch
 	// could otherwise all pass that earlier check and overshoot the cap.
-	if (activeBackgroundRuns() >= MAX_BACKGROUND_RUNS) return null;
+	if (backgroundCapReached()) return null;
 	// A preset id lets the caller run SubagentStart hooks pre-spawn with the same
 	// id the run will carry.
 	const id = presetId ?? `bg-${randomUUID().slice(0, 8)}`;
@@ -356,7 +396,29 @@ export function startBackgroundRun(
 	// project's session dir it would be the newest session there, which `nycode -c` and /resume
 	// offer as the user's previous one. The same args serve the resume, so it finds the file.
 	const sessionId = `nycode-${id}-${randomUUID().slice(0, 8)}`;
-	const sessionDir = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-bg-session-"));
+	let sessionDir: string;
+	try {
+		sessionDir = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-bg-session-"));
+	} catch (error) {
+		// Callers own pre-spawn resources (temp prompt file, git worktree) that are cleaned up in
+		// onComplete: settle as an immediate failed run with a deferred notice, matching driveRun's
+		// synchronous spawn-failure contract, rather than throwing and leaking those resources.
+		const run: BackgroundRun = {
+			id,
+			agent,
+			task,
+			state: "failed",
+			live: false,
+			exitCode: 1,
+			turns: 0,
+			stderr: errorMessage(error),
+			sessionId,
+			spawn: invocation,
+		};
+		runs.set(id, run);
+		settleRun(run, onComplete, true);
+		return id;
+	}
 	const args = invocation.args.map((arg) => (arg === "--no-session" ? "--session-id" : arg));
 	const withSession = args.includes("--session-id")
 		? args.flatMap((arg) =>
@@ -380,23 +442,7 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 	const complete = (deferNotice = false): void => {
 		if (completed) return;
 		completed = true;
-		run.finishedAt = ++state.finishSequence;
-		evictFinishedRuns();
-		// A run outlives the session that started it, and nycode's loader wires assertActive()
-		// into every runtime call, so notifying a disposed session throws; callers route the
-		// notice to the current session (session-mailbox), and this guard is the backstop.
-		// This fires from the child's 'close'/'error' listener, where nothing upstream
-		// catches: an escaping error reaches Node as an uncaughtException and takes nycode down
-		// with it. The run state is already recorded by this point.
-		const notify = (): void => {
-			try {
-				onComplete(run);
-			} catch {
-				// no session accepted the notice
-			}
-		};
-		if (deferNotice) queueMicrotask(notify);
-		else notify();
+		settleRun(run, onComplete, deferNotice);
 	};
 	// The marker and depth in env let the child's subagent tool enforce the nesting cap. The run is
 	// already registered as running by the caller, so a spawn that throws synchronously
@@ -472,13 +518,18 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 	});
 	proc.stderr?.on("error", () => {});
 	proc.on("close", (code) => {
+		// On async spawn failure (ENOENT), Node fires 'error' before 'close' with code -2:
+		// do not overwrite the error handler's exitCode and stderr diagnostic.
+		if (completed) return;
 		const { text, turns, actions, lastTextBeforeActions } = parser.flush();
 		run.kill = undefined;
 		run.live = false;
 		// A cancelled run keeps that state: its non-zero exit is the cancellation. A
 		// maxTurns cap ends cleanly with output preserved, so it counts as done, not failed.
 		if (run.state !== "cancelled") run.state = code === 0 || cappedByMaxTurns ? "done" : "failed";
-		run.exitCode = cappedByMaxTurns ? 0 : (code ?? 0);
+		// Signal death arrives with code=null: mirror foreground run.ts by recording non-zero
+		// so the fleet record cannot mistake an external kill (OOM, SIGKILL) for exit 0.
+		run.exitCode = cappedByMaxTurns ? 0 : (code ?? 1);
 		// Claude marks a maxTurns-capped run's output as partial and offers a resume.
 		// The summary carries the run's last tool calls, like the foreground note: the
 		// streamed text alone says nothing about work done after it.
@@ -503,16 +554,23 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 			exitCode: run.exitCode,
 			cancelled: run.state === "cancelled",
 			partial: run.partial === true && run.state === "done",
-			error: run.state === "failed" ? (run.stderr || "").slice(-300) : undefined,
+			error: run.state === "failed" && run.stderr ? run.stderr.slice(-300) : undefined,
 		});
 		complete();
 	});
 	proc.on("error", (error) => {
+		if (completed) return;
 		run.kill = undefined;
 		run.live = false;
 		run.state = "failed";
 		run.exitCode = 1;
 		run.stderr = stderrTail.trim() || error.message;
+		tracker?.finish({
+			exitCode: run.exitCode,
+			cancelled: false,
+			partial: false,
+			error: run.stderr ? run.stderr.slice(-300) : undefined,
+		});
 		complete();
 	});
 }

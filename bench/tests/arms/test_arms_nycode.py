@@ -137,3 +137,54 @@ def test_arm_builds_with_the_ci_commands() -> None:
     assert "packages/coding-agent/dist/bundle/cli.js" in text
     assert "install.sh" not in text and "PI_CODING_AGENT_DIR" not in text.replace("NYCODE_CODING_AGENT_DIR", "")  # fmt: skip
     assert "bench-nycode-" in text
+
+
+def test_concurrent_arm_starts_serialize_stage_build(tmp_path: Path) -> None:
+    """s09-003: concurrent arm --version calls serialize stage build and run npm ci/build once."""
+    stage = tmp_path / "stage"
+    overlay = tmp_path / "overlay"
+    overlay.mkdir()
+    (overlay / "settings.json").write_text("{}\n")
+    creds = tmp_path / "cred.json"
+    creds.write_text(
+        '{"claudeAiOauth":{"accessToken":"oauth-fake","expiresAt":99999999999999}}'
+    )
+    fake_bin = script(tmp_path / "fake-nycode", 'echo "ok:$*"\n')
+    log_file = tmp_path / "npm.log"
+    fake_bin_dir = tmp_path / "bin"
+    fake_bin_dir.mkdir()
+    script(
+        fake_bin_dir / "npm",
+        f"""
+echo "$1:start:$$" >> "{log_file}"
+sleep 0.25
+echo "$1:end:$$" >> "{log_file}"
+""",
+    )
+    env = {
+        "PATH": f"{fake_bin_dir}:/usr/bin:/bin",
+        "BENCH_STAGE": str(stage),
+        "BENCH_NYCODE_BIN": str(fake_bin),
+        "BENCH_OVERLAY_DIR": str(overlay),
+        "BENCH_CC_CREDENTIALS": str(creds),
+        "BENCH_REAL_HOME": str(tmp_path / "rh"),
+    }
+    procs = [
+        subprocess.Popen(
+            ["bash", str(BENCH / "arms/nycode"), "--version"],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(2)
+    ]
+    results = [p.communicate(timeout=15) for p in procs]
+    for p, (out, err) in zip(procs, results, strict=True):
+        assert p.returncode == 0, err
+        assert "ok:--version" in out
+
+    events = log_file.read_text().splitlines()
+    assert [e.split(":")[0] for e in events] == ["ci", "ci", "run", "run"], events
+    assert (stage / ".ready").is_file()
+    assert (stage / ".overlay-sha").is_file()

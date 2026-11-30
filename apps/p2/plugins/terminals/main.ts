@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { Connection, detectPlatform, openTerminal, type RemoteTerminal } from "@nycode/env";
 import { takeProcessLock } from "../../src/runtime/process-lock.ts";
 import { localSystem, requireTerminalSupport, terminalDaemon } from "./daemon.ts";
-import { terminalHostAddress, terminalHostVersion } from "./detached.ts";
+import { terminalHostAddress, terminalHostToken, terminalHostVersion } from "./detached.ts";
 import { connectionRevision, envConnection, loadEnvs, sandboxHost, sshOptions } from "./envs.ts";
 import {
 	BLINK,
@@ -84,6 +84,8 @@ if (!address.startsWith("\0") && !address.startsWith("\\\\")) await rm(address, 
 /** The envs plugin's sandbox launcher (this host is a separate program, not a facet: no `pluginFile`). */
 const sandboxLauncher = fileURLToPath(new URL("../envs/sandbox/", import.meta.url));
 const version = await terminalHostVersion(fileURLToPath(new URL("../../", import.meta.url)));
+/** The shared secret every connection's first frame must carry; stable in the private data directory. */
+const token = await terminalHostToken(directory);
 const ghostty = await Ghostty.load(await readFile(new URL("vendor/ghostty/ghostty-vt.wasm", import.meta.url)));
 
 /**
@@ -110,6 +112,8 @@ type Client = {
 	session?: string;
 	/** Cancels of its calls still running, by call id. */
 	calls: Map<number, () => void>;
+	/** Frames are dispatched only once the shared secret arrived: anyone may connect to the socket. */
+	authenticated: boolean;
 };
 type Hosted = {
 	info: TerminalInfo;
@@ -815,15 +819,30 @@ const server = createServer((socket) => {
 		snapshotEnd: 0,
 		behind: false,
 		calls: new Map(),
+		authenticated: false,
 	};
 	clients.add(client);
-	send(client, {
-		type: "hello",
-		version,
-		pid: process.pid,
-		running: [...terminals.values()].filter((hosted) => !hosted.info.exited).length,
-	});
 	readFrames(socket, (message) => {
+		if (!client.authenticated) {
+			// Anyone may connect (an abstract socket has no filesystem permissions): the first frame must be the
+			// shared secret, which only readers of the private data directory know. Nothing is sent before it.
+			if (
+				!(message instanceof Uint8Array) &&
+				(message as TerminalRequest).type === "auth" &&
+				(message as Extract<TerminalRequest, { type: "auth" }>).token === token
+			) {
+				client.authenticated = true;
+				send(client, {
+					type: "hello",
+					version,
+					pid: process.pid,
+					running: [...terminals.values()].filter((hosted) => !hosted.info.exited).length,
+				});
+				return;
+			}
+			socket.destroy();
+			return;
+		}
 		try {
 			handle(client, message);
 		} catch (error) {

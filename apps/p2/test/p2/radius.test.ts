@@ -859,3 +859,51 @@ test("Radius status lines as Nycode Mobile logs them, retries with their error",
 	assert.equal(radiusStatusText({ status: "connecting" }), "");
 	assert.equal(radiusStatusText({ status: "signed_out" }), "");
 });
+
+test(
+	"Radius brain rejects a credit control frame missing bytes with connection_close 1008",
+	{ timeout: 30_000 },
+	async (t) => {
+		// Body larger than initial window (1024 bytes) pauses waiting for credit.
+		const f = await fixture(t, Buffer.alloc(4096, 0x61));
+		const id = f.open("/body", { window: 1024 });
+		await f.radius.response(id);
+		// Send malformed credit frame missing `bytes`: must not corrupt window to NaN silently.
+		f.radius.send({ version: 2, type: "credit", connection_id: id });
+		await poll(
+			() =>
+				f.radius.controls.some(
+					(message) =>
+						message.type === "connection_close" && message.connection_id === id && message.code === 1008,
+				),
+			3_000,
+			"brain sends connection_close 1008 for credit without bytes",
+		);
+		// Another healthy channel on the same host socket still works with its flow-control window intact.
+		const healthy = f.open("/body", { window: 1024 });
+		assert.equal((await f.radius.response(healthy)).status, 200);
+		f.radius.send({ version: 2, type: "credit", connection_id: healthy, bytes: 4096 });
+		assert.equal((await f.radius.body(healthy)).length, 4096);
+	},
+);
+
+test("concurrent writeRadiusConfig calls use unique temp paths and never corrupt radius.json", async (t) => {
+	const directory = await mkdtemp(join(tmpdir(), "p2-radius-write-race-"));
+	t.after(() => rm(directory, { recursive: true, force: true }));
+	const writes = Array.from({ length: 24 }, (_, index) =>
+		writeRadiusConfig(directory, {
+			gateway: `https://gateway-${index}.example`,
+			serverId: `srv-${index}`,
+			credential: {
+				type: "oauth",
+				access: `access-${index}-${"x".repeat(index * 17)}`,
+				refresh: `refresh-${index}`,
+				expires: 1_000_000 + index,
+			},
+		}),
+	);
+	await Promise.all(writes);
+	const saved = await readRadiusConfig(directory);
+	assert.ok(saved, "radius.json must remain valid JSON after concurrent writes");
+	assert.match(saved.serverId, /^srv-\d+$/);
+});

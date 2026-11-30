@@ -107,7 +107,13 @@ const rows: Row[] = [
 	["design-sync", "", "S", U, "sem design cloud"],
 	["desktop", "app", "B", U, "sem app desktop"],
 	["diff", "", "B", "exact", "/diff (extensions/ui/diff.ts)"],
-	["doctor", "checkup", "S", U, "sem /doctor; checks locais em resources/bin/doctor"],
+	[
+		"doctor",
+		"checkup",
+		"S",
+		"exact",
+		"/doctor (extensions/diagnostico/index.ts) e /checkup (commands/skills/doctor.ts); checks locais em resources/bin/doctor/nycode-doctor",
+	],
 	[
 		"effort",
 		"",

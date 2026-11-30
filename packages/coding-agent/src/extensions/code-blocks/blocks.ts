@@ -3,6 +3,7 @@
  * (contraste >= 4.5:1 garantido) e botão "⧉ copiar". Lógica pura; index.ts liga ao nycode.
  */
 
+import { createHash } from "node:crypto";
 import { sanitizarExibicao } from "../ui/a11y.ts";
 import { CATALOG } from "./languages.ts";
 
@@ -176,11 +177,9 @@ export const keepBg = (line: string, bg: string): string => line.replace(/\x1b\[
 
 export const osc8 = (url: string, text: string): string => `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\`;
 
-/** Id curto e estável do conteúdo (FNV-1a 32 bits). */
+/** Id estável e resistente a colisões do conteúdo (SHA-256 em base64url). */
 export function blockId(code: string): string {
-	let h = 0x811c9dc5;
-	for (let i = 0; i < code.length; i++) h = Math.imul(h ^ code.charCodeAt(i), 0x01000193);
-	return (h >>> 0).toString(36);
+	return createHash("sha256").update(code).digest("base64url");
 }
 
 export interface RenderInput {

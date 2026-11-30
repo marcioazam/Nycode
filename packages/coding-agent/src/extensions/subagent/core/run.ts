@@ -171,6 +171,17 @@ export function writeCappedTranscript(messages: Message[], runId: string): strin
 	}
 }
 
+/** Characters of one partial stdout line buffered before the rest of the line is
+ * dropped: the stream is line-delimited JSON of the child's own capped output, so a
+ * line past 1 MiB is a wedged child, and without the cap it would grow the parent's
+ * memory for as long as the child withholds the newline. */
+const MAX_LINE_BUFFER_CHARS = 1024 * 1024;
+
+/** Characters of child stderr kept per run. The cause opens the stream (shouldRespawn
+ * matches against it whole), so the start is what is worth keeping; the cap only
+ * bounds a child flooding stderr. */
+const STDERR_CAP_CHARS = 256 * 1024;
+
 /** Claude marks a maxTurns-capped run's output as partial; the note rides the
  * final assistant message like the worktree note, so the parent model sees it
  * with the output. A no-op for uncapped runs. The note carries the run's last
@@ -451,6 +462,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				// Um tracker por execução (criado acima), reaproveitado nos respawns: a linha do painel não fica em 'failed' durante a espera.
 				tracker?.setPid(proc.pid);
 				let buffer = "";
+				let droppingLine = false;
 				let assistantTurns = 0;
 
 				const onAssistantTurn = (msg: AssistantMessage) => {
@@ -461,7 +473,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 					// cut; the returned output is marked partial, as Claude documents.
 					if (agent.maxTurns && assistantTurns >= agent.maxTurns) {
 						currentResult.partial = true;
-						killGroup("SIGTERM");
+						terminateGroup();
 					}
 				};
 
@@ -490,18 +502,35 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				const decodeStdout = utf8Chunks();
 				const decodeStderr = utf8Chunks();
 				proc.stdout.on("data", (data) => {
-					buffer += decodeStdout(data);
+					let text = decodeStdout(data);
+					if (droppingLine) {
+						const end = text.indexOf("\n");
+						if (end === -1) return;
+						droppingLine = false;
+						text = text.slice(end + 1);
+					}
+					buffer += text;
 					const lines = buffer.split("\n");
 					buffer = lines.pop() || "";
 					for (const line of lines) {
 						tracker?.onLine(line);
 						processLine(line);
 					}
+					// A child emitting a giant line or no newline at all would grow `buffer`
+					// without a ceiling; discard an over-cap partial line up to its newline.
+					if (buffer.length > MAX_LINE_BUFFER_CHARS) {
+						droppingLine = true;
+						buffer = "";
+					}
 				});
 				proc.stdout.on("error", () => {});
 
 				proc.stderr.on("data", (data) => {
+					if (currentResult.stderr.length >= STDERR_CAP_CHARS) return;
 					currentResult.stderr += decodeStderr(data);
+					if (currentResult.stderr.length > STDERR_CAP_CHARS) {
+						currentResult.stderr = `${currentResult.stderr.slice(0, STDERR_CAP_CHARS)}\n[stderr truncated after 256 KiB]`;
+					}
 				});
 				proc.stderr.on("error", () => {});
 
@@ -550,13 +579,17 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				});
 
 				const killGroup = (sig: NodeJS.Signals): void => killProcessTree(proc, sig);
+				// proc.killed only reports that the signal was sent, not that the child died:
+				// a child ignoring SIGTERM would run (and spend) forever. Escalate on a timer
+				// that the 'close' handler clears once the child has actually exited.
+				const terminateGroup = (): void => {
+					killGroup("SIGTERM");
+					if (!killTimer) killTimer = setTimeout(() => killGroup("SIGKILL"), 5000);
+				};
 				if (signal) {
 					onAbort = () => {
 						wasAborted = true;
-						killGroup("SIGTERM");
-						// proc.killed only reports that the signal was sent, not that the child died. Escalate
-						// on a timer that the 'close' handler clears once the child has actually exited.
-						killTimer = setTimeout(() => killGroup("SIGKILL"), 5000);
+						terminateGroup();
 					};
 					if (signal.aborted) onAbort();
 					else signal.addEventListener("abort", onAbort, { once: true });

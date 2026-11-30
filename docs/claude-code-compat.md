@@ -52,7 +52,7 @@ só o nativo (`permissions.engine: "native"`), sem `guard.py` nem o motor `scrip
 | /design-sync | – | S | unsupported | sem design cloud |
 | /desktop | /app | B | unsupported | sem app desktop |
 | /diff | – | B | exact | /diff (extensions/ui/diff.ts) |
-| /doctor | /checkup | S | unsupported | sem /doctor; checks locais em resources/bin/doctor |
+| /doctor | /checkup | S | exact | /doctor (extensions/diagnostico/index.ts) e /checkup (commands/skills/doctor.ts); checks locais em resources/bin/doctor/nycode-doctor |
 | /effort | – | B | partial | /effort status\|auto\|off…max (commands/settings/config.ts): esforço de raciocínio da sessão nos níveis do nycode |
 | /exit | /quit | B | alias | /quit nativo; /exit → /quit |
 | /export | – | B | partial | /export do nycode gera HTML/JSONL da sessão; o do Claude grava texto simples |

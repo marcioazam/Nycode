@@ -20,6 +20,8 @@ export type TerminalInfo = {
 };
 export type TerminalTheme = { foreground: number; background: number; scheme: "light" | "dark" };
 export type TerminalRequest =
+	/** The first frame of every connection: the shared secret from the data directory. Anything else first ends it. */
+	| { type: "auth"; token: string }
 	| { type: "list"; sessionId: string }
 	| ({ type: "theme" } & TerminalTheme)
 	| { type: "open"; sessionId: string; cwd: string; env: string | null; cols: number; rows: number }

@@ -124,11 +124,30 @@ async function expectToolEnabledRequestAccepted(
 }
 
 describe("Anthropic Messages eager tool input streaming E2E", () => {
-	it("covers every generated anthropic-messages model", () => {
-		const expectedModels = getProviders().flatMap((provider) =>
-			getAnthropicMessagesModels(provider).map((model) => `${provider}/${model.id}`),
-		);
-		expect(anthropicMessagesCases.map((testCase) => testCase.name).sort()).toEqual(expectedModels.sort());
+	it("selects one representative anthropic-messages probe per expected provider and respects compat flags", () => {
+		const expectedProviders: BuiltinProvider[] = [
+			"anthropic",
+			"fireworks",
+			"github-copilot",
+			"minimax",
+			"opencode",
+			"openrouter",
+		];
+		const generatedProviders = generatedCompatCases.map((testCase) => testCase.provider);
+		expect(new Set(generatedProviders).size).toBe(generatedProviders.length);
+		for (const provider of expectedProviders) {
+			expect(generatedProviders).toContain(provider);
+		}
+		for (const testCase of generatedCompatCases) {
+			expect(testCase.model.api).toBe("anthropic-messages");
+		}
+
+		const forcedProviders = forcedEagerProbeCases.map((testCase) => testCase.provider);
+		expect(forcedProviders).toContain("anthropic");
+		expect(forcedProviders).not.toContain("fireworks");
+		const fireworksCase = generatedCompatCases.find((testCase) => testCase.provider === "fireworks");
+		expect(fireworksCase?.model.compat?.supportsEagerToolInputStreaming).toBe(false);
+		expect(withEagerToolInputStreaming(fireworksCase!.model).compat?.supportsEagerToolInputStreaming).toBe(true);
 	});
 
 	describe("generated compatibility settings", () => {

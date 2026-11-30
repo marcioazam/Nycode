@@ -185,4 +185,32 @@ describe("SettingsSelectorComponent", () => {
 
 		expect(onSelect).toHaveBeenCalledWith("theme-10");
 	});
+
+	it("does not advance past the placeholder when no models are available for per-model thinking", () => {
+		const onModelThinkingLevelChange = vi.fn();
+		const config = {
+			defaultModel: "not set",
+			availableDefaultModels: [],
+			thinkingLevel: "high",
+			modelThinkingLevels: {},
+			availableThemes: [],
+			warnings: {},
+		} as unknown as SettingsConfig;
+		const callbacks = {
+			onModelThinkingLevelChange,
+			onCancel: () => {},
+		} as unknown as SettingsCallbacks;
+		const list = new SettingsSelectorComponent(config, callbacks).getSettingsList();
+
+		list.selectItem("model-thinking");
+		list.handleInput("\r");
+		expect(stripAnsi(list.render(120).join("\n"))).toContain("No models available");
+
+		list.handleInput("\r");
+		const output = stripAnsi(list.render(120).join("\n"));
+		expect(output).toContain("No models available");
+		expect(output).not.toContain("Thinking Level for");
+		expect(output).not.toContain("__none__");
+		expect(onModelThinkingLevelChange).not.toHaveBeenCalled();
+	});
 });

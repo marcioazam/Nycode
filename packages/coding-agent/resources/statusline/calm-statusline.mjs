@@ -212,15 +212,15 @@ export function cacheRatio(p) {
 // Ramo em Nerd Font (nf-dev-git_branch); sem ela (NYCODE_ASCII_ICONS=1, console linux/dumb) o ⎇ de antes.
 const ramo = (env = process.env) => (env.NYCODE_ASCII_ICONS === '1' || /^(?:dumb|linux)$/.test(env.TERM ?? '') ? '⎇' : '\ue725');
 
+const TERMINAL_SEQ = /\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+const cleanText = (v) => String(v ?? '').replace(TERMINAL_SEQ, '').replace(/[\u0000-\u001f\u007f-\u009f]/g, '');
+
 /** Ramo, ↑/↓ e +/−; sujo sem linhas mudadas (só arquivos novos) mostra `*`. */
 function gitText(git) {
   const extra = [git.ahead ? `↑${git.ahead}` : '', git.behind ? `↓${git.behind}` : ''].filter(Boolean).join(' ');
   const linhas = [git.added ? paint('ok', `+${git.added}`) : '', git.removed ? paint('crit', `−${git.removed}`) : ''].filter(Boolean).join(' ');
   const sujo = git.dirty && !git.added && !git.removed ? '*' : '';
-  const branch = String(git.branch)
-    .replace(/\u001b(?:\][\s\S]*?(?:\u0007|\u001b\\)|[P^_][\s\S]*?\u001b\\|\[[0-9:;<=>?]*[ -/]*[@-~])/g, (seq) => (seq.startsWith('\u001b[') && seq.endsWith('m') ? seq : ''))
-    .replace(/\u001b(?!\[[0-9:;<=>?]*m)/g, '')
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001a\u001c-\u001f\u007f-\u009f]/g, '');
+  const branch = cleanText(git.branch);
   return paint('usage', `${ramo()} ${branch}`) + paint('sec', sujo + (extra ? ` ${extra}` : '')) + (linhas ? ` ${linhas}` : '');
 }
 
@@ -229,11 +229,12 @@ const EFFORT_COR = { off: 'sec', minimal: 'sec', low: 'ok', medium: 'usage', hig
 
 function head(p, git) {
   const cwd = p.workspace?.project_dir || p.workspace?.current_dir || p.cwd || '';
-  const dir = cwd === os.homedir() ? '~' : path.basename(cwd);
+  const dir = cwd === os.homedir() ? '~' : cleanText(path.basename(cwd));
   // Effort entre parênteses colado ao modelo, na cor da intensidade (antes `· medium` em cinza).
-  const lv = p.effort?.level;
+  const lv = p.effort?.level ? cleanText(p.effort.level) : '';
   const effort = lv ? ' ' + paint(EFFORT_COR[lv] ?? 'sec', `(${lv})`) : '';
-  const left = bold(paint('text', p.model?.display_name || p.model?.id || '?')) + effort + paint('sec', dir ? ` · ${dir}` : '') + (git ? dot() + gitText(git) : '');
+  const modelName = cleanText(p.model?.display_name) || cleanText(p.model?.id) || '?';
+  const left = bold(paint('text', modelName)) + effort + paint('sec', dir ? ` · ${dir}` : '') + (git ? dot() + gitText(git) : '');
   const cost = p.cost ?? {};
   const spent = [Number.isFinite(cost.total_duration_ms) ? span(cost.total_duration_ms) : '', Number.isFinite(cost.total_cost_usd) ? `$${cost.total_cost_usd.toFixed(2)}` : ''].filter(Boolean).join(' · ');
   // Tempo e custo logo depois da identidade, à esquerda, atrás de um traço vertical.
@@ -305,7 +306,8 @@ function panel(p, ms) {
   const { total_lines_added: add = 0, total_lines_removed: del = 0, total_cost_usd: usd, total_duration_ms: dur } = p.cost ?? {};
   if (add || del) rows.push(row('Alterações', paint('ok', `+${add}`), paint('crit', `−${del}`), paint('sec', 'linhas')));
   const rate = usd > 0 && dur >= 10 * 60_000 ? `$${((usd * 3_600_000) / dur).toFixed(2)} por hora` : '';
-  if (p.session_name || rate) rows.push(row('Sessão', paint('sec', [p.session_name, rate].filter(Boolean).join(' · '))));
+  const sessionName = p.session_name ? cleanText(p.session_name) : '';
+  if (sessionName || rate) rows.push(row('Sessão', paint('sec', [sessionName, rate].filter(Boolean).join(' · '))));
   return rows;
 }
 

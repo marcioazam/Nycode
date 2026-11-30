@@ -175,7 +175,8 @@ export class Coercer {
 			} catch {
 				return value;
 			}
-			return isSchemaObject(target.node) ? this.reenter(target.node, target.base, value, true) : value;
+			const next = isSchemaObject(target.node) ? this.reenter(target.node, target.base, value, true) : value;
+			return this.c.draft === "7" ? next : this.convertNode(node, b, next);
 		}
 		return this.convertNode(node, b, value);
 	}
@@ -215,7 +216,11 @@ export class Coercer {
 			case "object":
 				return this.convertObject(node, b, value);
 			case undefined:
-				if (node.properties !== undefined || node.patternProperties !== undefined) {
+				if (
+					node.properties !== undefined ||
+					node.patternProperties !== undefined ||
+					isSchemaObject(node.additionalProperties)
+				) {
 					return this.convertObject(node, b, value);
 				}
 				if (node.items !== undefined || node.prefixItems !== undefined) return this.convertArray(node, b, value);

@@ -74,15 +74,38 @@ type Key = { readonly name: string; readonly secret: string };
 
 /** Serves `SignIns` on `host` (a host-lifetime object: its contributions live from the load on). */
 export function serveSignIns(host: FacetHost<P3Principal>): void {
-	const links = new SignInLinks();
 	host.serve(SignIns, (_params, self) => {
 		const document = self.state(SignInsDocument);
 		const stored = self.state(CookieKey);
 		const key = (): Key => ({ name: `p3-${stored.value.id}`, secret: stored.value.secret });
-		links.serve((id) => {
+		const live = (id: string): boolean => {
 			const signIns = document.value.signIns;
 			return Object.hasOwn(signIns, id) && Date.now() - signIns[id]!.lastUsed <= SIGN_IN_IDLE_MS;
-		});
+		};
+		const fallbackId = (request: HttpRequest): string | undefined => {
+			const bearer = bearerToken(request);
+			if (bearer !== undefined) {
+				const id = signInOf(bearer);
+				const signIns = document.value.signIns;
+				if (
+					id !== undefined &&
+					Object.hasOwn(signIns, id) &&
+					matchesHash(bearer.slice(id.length + 1), signIns[id]!.hash)
+				) {
+					return id;
+				}
+			}
+			const k = key();
+			const cookieToken = readCookie(request, k.name, k.secret);
+			return cookieToken === undefined ? undefined : signInOf(cookieToken);
+		};
+		const links = new SignInLinks(live, fallbackId);
+		// Fail closed on reload/end: every `/chord` link this generation tracked closes when this
+		// object ends, so no pre-reload socket can outlive its tracker and evade a later revoke().
+		self.open(
+			async () => links,
+			(opened) => opened.closeAll(),
+		);
 		/** Ends sign-in `id`: removed from the store, then its open links closed. */
 		const end = async (id: string, context: Context): Promise<null> => {
 			await document.change((draft) => {
@@ -126,11 +149,13 @@ export function serveSignIns(host: FacetHost<P3Principal>): void {
 class SignInLinks {
 	readonly #closes = new Map<string, Set<() => void>>();
 	readonly #requests = new WeakMap<HttpRequest, string>();
-	#live: (id: string) => boolean = () => false;
+	readonly #live: (id: string) => boolean;
+	readonly #fallbackId: (request: HttpRequest) => string | undefined;
+	#closed = false;
 
-	/** `SignIns` serves: `live` says whether a sign-in exists and has not expired, read when a link opens. */
-	serve(live: (id: string) => boolean): void {
+	constructor(live: (id: string) => boolean, fallbackId: (request: HttpRequest) => string | undefined) {
 		this.#live = live;
+		this.#fallbackId = fallbackId;
 	}
 
 	/** `request` authenticated with sign-in `id`: a link it opens is that sign-in's. */
@@ -140,12 +165,12 @@ class SignInLinks {
 
 	/**
 	 * A link opened for `request`; `close` ends it. A sign-in that ended between the request's authentication and now
-	 * has its link closed at once. Returns what to call when the link closed.
+	 * (or whose generation already closed) has its link closed at once. Returns what to call when the link closed.
 	 */
 	opened(request: HttpRequest, close: () => void): (() => void) | undefined {
-		const id = this.#requests.get(request);
+		const id = this.#requests.get(request) ?? this.#fallbackId(request);
 		if (id === undefined) return undefined;
-		if (!this.#live(id)) {
+		if (this.#closed || !this.#live(id)) {
 			close();
 			return undefined;
 		}
@@ -159,7 +184,15 @@ class SignInLinks {
 
 	/** Closes every open link of sign-in `id`. */
 	close(id: string): void {
-		for (const close of this.#closes.get(id) ?? []) close();
+		for (const close of [...(this.#closes.get(id) ?? [])]) close();
+	}
+
+	/** Closes every open link tracked by this generation and refuses new ones. */
+	closeAll(): void {
+		this.#closed = true;
+		const all = [...this.#closes.values()].flatMap((closes) => [...closes]);
+		this.#closes.clear();
+		for (const close of all) close();
 	}
 }
 
@@ -199,11 +232,16 @@ function signInOf(token: string): string | undefined {
 	return dot > 0 ? token.slice(0, dot) : undefined;
 }
 
-/** The token `request` carries: its bearer token first, else its sign-in cookie. */
-function requestToken(request: HttpRequest, key: Key): string | undefined {
+/** The bearer token `request` carries in its Authorization header, or `undefined`. */
+function bearerToken(request: HttpRequest): string | undefined {
 	const header = request.headers.get("authorization");
 	const bearer = header === null ? null : /^Bearer\s+(\S+)$/i.exec(header);
-	return bearer?.[1] ?? readCookie(request, key.name, key.secret);
+	return bearer?.[1];
+}
+
+/** The token `request` carries: its bearer token first, else its sign-in cookie. */
+function requestToken(request: HttpRequest, key: Key): string | undefined {
+	return bearerToken(request) ?? readCookie(request, key.name, key.secret);
 }
 
 /** The sign-in cookie carrying `token` for a browser of `request`'s provenance: it lives 400 days unused. */

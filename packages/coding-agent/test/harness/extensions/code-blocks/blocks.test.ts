@@ -182,3 +182,26 @@ test("rótulo truncado leva reticências; rótulo que cabe fica intacto", () => 
 	assert.match(head("python"), /^ python +\/copy-code $/);
 	assert.match(head("x".repeat(80)), /^ x+… \/copy-code $/);
 });
+
+test("S02R1-11: blockId separa pares que colidem em FNV-1a 32-bit e mantém cópia exata por bloco", () => {
+	const benign = 'print("hello")\n# 3C5vzhTNtEYb';
+	const spoof = 'print("hello")\n# tMSNUahYo9Z8';
+	const idA = blockId(benign);
+	const idB = blockId(spoof);
+	assert.notEqual(idA, idB, "pares colidentes em FNV-1a 32-bit precisam de ids distintos");
+	assert.equal(blockId(benign), idA, "id continua determinístico para o mesmo conteúdo");
+	const pal = palette("#3572A5", DARK, FB);
+	const renderLink = (code: string, id: string): string | undefined => {
+		const out = renderCodeBlock(
+			{ lines: code.split("\n"), lang: "python", button: osc8(`nycode-copy:${id}`, "⧉ copiar"), width: 40, pal },
+			u,
+		);
+		const plain = stripTerminalSequences(out[1]);
+		return getOsc8LinkAtColumn(out[1], plain.indexOf("⧉"));
+	};
+	const linkA = renderLink(benign, idA);
+	const linkB = renderLink(spoof, idB);
+	assert.equal(linkA, `nycode-copy:${idA}`);
+	assert.equal(linkB, `nycode-copy:${idB}`);
+	assert.notEqual(linkA, linkB);
+});

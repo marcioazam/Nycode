@@ -20,6 +20,8 @@ import { theme } from "../theme/theme.ts";
 import { DynamicBorder } from "./dynamic-border.ts";
 import { formatKeyText, keyHint } from "./keybinding-hints.ts";
 
+const graphemeSegmenter = new Intl.Segmenter();
+
 /** Gutter info: position (displayIndent where connector was) and whether to show │ */
 interface GutterInfo {
 	position: number; // displayIndent level where the connector was shown
@@ -1076,7 +1078,9 @@ class TreeList implements Component {
 			this.applyFilter();
 		} else if (kb.matches(keyData, "tui.editor.deleteCharBackward")) {
 			if (this.searchQuery.length > 0) {
-				this.searchQuery = this.searchQuery.slice(0, -1);
+				const graphemes = [...graphemeSegmenter.segment(this.searchQuery)];
+				const last = graphemes[graphemes.length - 1];
+				this.searchQuery = last ? this.searchQuery.slice(0, last.index) : "";
 				this.foldedNodes.clear();
 				this.applyFilter();
 			}

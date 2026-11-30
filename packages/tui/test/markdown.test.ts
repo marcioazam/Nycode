@@ -914,8 +914,8 @@ after`,
 \[
 A=
 \begin{pmatrix}
-\nycode & 0\\
-0 & \frac{1}{\nycode}
+\pi & 0\\
+0 & \frac{1}{\pi}
 \end{pmatrix}.
 \]`,
 				0,

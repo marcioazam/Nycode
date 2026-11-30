@@ -359,6 +359,7 @@ class Draft {
 	}
 
 	keyed(variant: string, member: string, schema: Schema, key: KindShape | undefined): object {
+		this.#requireLocal(variant, member);
 		if (!this.#variant(variant).keyed.has(member)) {
 			throw new Error(`${this.#path(variant, member, "keyed")}: no such keyed member`);
 		}
@@ -366,11 +367,13 @@ class Draft {
 	}
 
 	addKeyed(variant: string, member: string, schema: Schema, key: KindShape | undefined): object {
+		this.#requireLocal(variant, member);
 		this.#refuseDeclared(variant, member, "keyed");
 		return this.#putKeyed(variant, member, schema, key);
 	}
 
 	removeKeyed(variant: string, member: string): object {
+		this.#requireLocal(variant, member);
 		if (!this.#variant(variant).keyed.delete(member)) {
 			throw new Error(`${this.#path(variant, member, "keyed")}: no such keyed member`);
 		}
@@ -454,6 +457,13 @@ class Draft {
 		const variants = [...this.#variants].filter(([, { methods }]) => methods.has(member)).map(([variant]) => variant);
 		if (variants.length === 0) throw new Error(`${this.path}: no method "${member}"`);
 		return variants;
+	}
+
+	#requireLocal(variant: string, member: string): void {
+		// Declaration policy: JavaScript callers receive Draft directly for remote contracts.
+		if (this.kind !== "local") {
+			throw new Error(`${this.#path(variant, member, "keyed")}: keyed members are only in local contracts`);
+		}
 	}
 
 	#refuseDeclared(variant: string, member: string, kind: MemberKind): void {

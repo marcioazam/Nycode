@@ -76,6 +76,8 @@ import {
 	ReplyTo,
 	RevealEntry,
 	referencedFiles,
+	releaseFilePreviews,
+	retainFilePreviews,
 	revealEntry,
 	revealRequest,
 	rowEstimates,
@@ -149,6 +151,7 @@ import { DraftEditor } from "./draft-editor.tsx";
 import { isDefaultChoice, newSessionChoice, thinkingLevelOf } from "./model-choice.ts";
 import { useModelScreen } from "./model-screens.ts";
 import { type Outgoing, outboxOf } from "./outbox.ts";
+import { RestoredDraftClaimer } from "./restored-drafts.ts";
 import { sessionStart } from "./session-start.ts";
 
 /** An upload the server answered with an error status. */
@@ -186,7 +189,12 @@ function refused(error: unknown): boolean {
 const OWNER_AUTHOR = { kind: "owner", id: "owner", name: "Owner" } as const;
 
 /** A message sent from here as the transcript will show it, until the server shows it (outbox.ts). */
-function outgoingItem(id: string, text: string, author: Outgoing["item"]["author"]): Outgoing["item"] {
+function outgoingItem(
+	id: string,
+	text: string,
+	author: Outgoing["item"]["author"],
+	files: readonly PickedFile[] = [],
+): Outgoing["item"] {
 	return {
 		type: "user",
 		key: `outgoing-${id}`,
@@ -194,7 +202,20 @@ function outgoingItem(id: string, text: string, author: Outgoing["item"]["author
 		images: [],
 		// Its files show where their references are.
 		files: [],
+		...(files.length ? { attachmentIds: files.map((file) => file.key) } : {}),
 		...(author ? { author } : {}),
+	};
+}
+
+/** Retains image preview URLs for a queued message and returns an idempotent releaser for the outbox. */
+function holdOutgoingPreviews(files: readonly PickedFile[]): (() => void) | undefined {
+	if (!files.some((file) => file.preview)) return undefined;
+	retainFilePreviews(files);
+	let released = false;
+	return () => {
+		if (released) return;
+		released = true;
+		releaseFilePreviews(files);
 	};
 }
 
@@ -836,21 +857,49 @@ const joinDraft = (...parts: readonly string[]): string => parts.filter((part) =
  * Inputs of this author withdrawn by someone else (Stop, a queue edit) come back into the composer. Each is
  * claimed once, so only one of the author's tabs gets it.
  */
-function useRestoredDrafts(
+export function useRestoredDrafts(
 	sessionId: string,
 	conversationId: number,
 	participant: boolean,
 	restore: (texts: readonly string[]) => void,
+	onError?: (error: unknown) => void,
 ): void {
 	const drafts = useObject(Drafts, participant ? { session: sessionId, conversation: conversationId } : undefined);
+	const status = useStatus(drafts);
 	const pending = useReadable(drafts?.drafts);
+	const connected = useConnected();
+	const restoreRef = useRef(restore);
+	restoreRef.current = restore;
+	const onErrorRef = useRef(onError);
+	onErrorRef.current = onError;
+	const claimer = useMemo(
+		() =>
+			drafts
+				? new RestoredDraftClaimer({
+						claim: (ids) => drafts.claim({ ids: [...ids] }, BACKGROUND_CONTEXT),
+						restore: (texts) => restoreRef.current(texts),
+						onError: (error) => onErrorRef.current?.(error),
+					})
+				: undefined,
+		[drafts],
+	);
 	useEffect(() => {
-		if (!drafts || !pending?.length) return;
-		drafts
-			.claim({ ids: pending.map((item) => item.id) }, BACKGROUND_CONTEXT)
-			.then(({ texts }) => restore(texts))
-			.catch(() => {});
-	}, [drafts, pending, restore]);
+		if (!claimer) return;
+		const onVisible = () => {
+			if (document.visibilityState === "visible") claimer.retry();
+		};
+		document.addEventListener("visibilitychange", onVisible);
+		return () => {
+			document.removeEventListener("visibilitychange", onVisible);
+			claimer.stop();
+		};
+	}, [claimer]);
+	useEffect(() => {
+		claimer?.observe(status === "live" ? pending : undefined);
+	}, [claimer, status, pending]);
+	useEffect(() => {
+		if (connected && status === "live") claimer?.retry();
+	}, [claimer, connected, status]);
 }
 
 /**
@@ -1064,6 +1113,7 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 		setError,
 		files,
 		setFiles,
+		restoreFiles,
 		viewer,
 		stopped,
 		setStopped,
@@ -1131,7 +1181,7 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 		[setDraft, focus],
 	);
 	// Who may write is known before the chat object is live (`canWrite`): drafts hold at once.
-	useRestoredDrafts(sessionId, conversationId, canWrite, restore);
+	useRestoredDrafts(sessionId, conversationId, canWrite, restore, fail);
 	const [pages, transcriptStore] = useTranscriptPages(cacheKey, chat);
 	// What this device kept starts the transcript; the live view is merged into it when it continues it.
 	useEffect(() => {
@@ -1248,13 +1298,16 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 		lightTap();
 		setStopped(undefined);
 		const id = crypto.randomUUID();
+		const picked = referencedFiles(text, files);
+		const release = holdOutgoingPreviews(picked);
 		outbox.add({
 			id,
 			text,
-			files: referencedFiles(text, files),
+			files: picked,
 			whenBusy,
 			...(replying ? { replyTo: replying } : {}),
-			item: outgoingItem(id, text, author ?? (owner ? OWNER_AUTHOR : undefined)),
+			item: outgoingItem(id, text, author ?? (owner ? OWNER_AUTHOR : undefined), picked),
+			...(release ? { release } : {}),
 		});
 		setDraft("");
 		setFiles([]);
@@ -1271,6 +1324,7 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 		lightTap();
 		setStopped(undefined);
 		const picked = referencedFiles(text, files);
+		const release = holdOutgoingPreviews(picked);
 		setDraft("");
 		setFiles([]);
 		setReplyTo(undefined);
@@ -1289,13 +1343,15 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 					text,
 					files: picked,
 					whenBusy: "steer",
-					item: outgoingItem(id, text, author ?? OWNER_AUTHOR),
+					item: outgoingItem(id, text, author ?? OWNER_AUTHOR, picked),
+					...(release ? { release } : {}),
 				});
 				void nav.replace(conversationRoute(nav.route, sessionId, conversation));
 			})
 			.catch((reason: unknown) => {
 				restore([text]);
-				setFiles((current) => [...picked, ...current]);
+				restoreFiles(picked);
+				release?.();
 				setError(errorText(reason));
 			})
 			.finally(() => held.release());
@@ -1368,13 +1424,13 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 			refused,
 			restore: (message, error) => {
 				restore([message.text]);
-				setFiles((current) => [...message.files, ...current]);
+				restoreFiles(message.files);
 				if (message.replyTo) setReplyTo((current) => current ?? message.replyTo);
 				setError(errorText(error));
 			},
 		});
 		return () => outbox.connect(undefined);
-	}, [live, outbox, started, restore, setFiles, setReplyTo, setError]);
+	}, [live, outbox, started, restore, restoreFiles, setReplyTo, setError]);
 	// Leaving the page loses what the outbox has not delivered: the browser asks first.
 	useEffect(() => {
 		if (outgoing.every((message) => message.sent)) return;
@@ -1386,8 +1442,10 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 		// What the outbox has not sent comes back to the composer, as the server's queued inputs do.
 		const unsent = outbox.takeUnsent();
 		if (unsent.length) {
+			const takenFiles = unsent.flatMap((message) => message.files);
 			restore(unsent.map((message) => message.text));
-			setFiles((current) => [...unsent.flatMap((message) => message.files), ...current]);
+			restoreFiles(takenFiles);
+			for (const message of unsent) message.release?.();
 		}
 		if (!writer) return;
 		perform(
@@ -1548,9 +1606,11 @@ function SessionChat({ sessionId, conversationId }: { sessionId: string; convers
 						className="queue-edit"
 						title="Move back to editor"
 						onClick={() => {
-							if (!outbox.take(message.id)) return;
-							restore([message.text], true);
-							setFiles((current) => [...current, ...message.files]);
+							const taken = outbox.take(message.id);
+							if (!taken) return;
+							restore([taken.text], true);
+							restoreFiles(taken.files, true);
+							taken.release?.();
 						}}
 					>
 						<span>{message.whenBusy === "steer" ? "Steer" : "Queued"}</span> {plainReferences(message.text)}
@@ -1820,7 +1880,7 @@ function NewSession() {
 		(entry) => entry.provider === choice?.model.provider && entry.modelId === choice?.model.modelId,
 	)?.contextWindow;
 	const composer = useComposerState();
-	const { draft, setDraft, files, setFiles, setError, setStopped } = composer;
+	const { draft, setDraft, files, setFiles, restoreFiles, setError, setStopped } = composer;
 	const cwdSheet = useSheet("cwd");
 	const attaching = attachingOf(composer);
 	// The first messages, shown at once while the session is created (session-start.ts).
@@ -1843,13 +1903,16 @@ function NewSession() {
 		lightTap();
 		setStopped(undefined);
 		const id = crypto.randomUUID();
+		const picked = referencedFiles(text, files);
+		const release = holdOutgoingPreviews(picked);
 		sessionStart.add(
 			{
 				id,
 				text,
-				files: referencedFiles(text, files),
+				files: picked,
 				whenBusy: "steer",
-				item: outgoingItem(id, text, OWNER_AUTHOR),
+				item: outgoingItem(id, text, OWNER_AUTHOR, picked),
+				...(release ? { release } : {}),
 			},
 			// The page chooses the session's ID: a retried creation answers the same session.
 			{ session: crypto.randomUUID(), location, choice, ...(join ? { join } : {}) },
@@ -1905,12 +1968,12 @@ function NewSession() {
 			},
 			restore: (messages, error) => {
 				setDraft((current) => joinDraft(...messages.map((message) => message.text), current));
-				setFiles((current) => [...messages.flatMap((message) => message.files), ...current]);
+				restoreFiles(messages.flatMap((message) => message.files));
 				setError(errorText(error));
 			},
 		});
 		return () => sessionStart.connect(undefined);
-	}, [connected, sessions, host, setDraft, setFiles, setError, setJoin, composer.fail]);
+	}, [connected, sessions, host, setDraft, restoreFiles, setError, setJoin, composer.fail]);
 	// Leaving the page loses a session not created yet: the browser asks first.
 	useEffect(() => {
 		if (!start) return;

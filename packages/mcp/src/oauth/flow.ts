@@ -132,8 +132,8 @@ function applicationType(redirectUris: readonly string[]): "native" | "web" {
 
 function secureEndpoint(value: string | URL): URL {
 	const url = new URL(value);
-	if (url.protocol !== "https:" && !loopback(url.hostname)) throw new OAuthInsecureEndpointError(url.href);
-	return url;
+	if (url.protocol === "https:" || (url.protocol === "http:" && loopback(url.hostname))) return url;
+	throw new OAuthInsecureEndpointError(url.href);
 }
 
 function selectClientAuthMethod(information: OAuthClientInformationMixed, supported: string[]): ClientAuthMethod {
@@ -199,6 +199,7 @@ export async function startAuthorization(
 	const url = new URL(metadata?.authorization_endpoint ?? new URL("/authorize", authorizationServerUrl));
 	// Callers open this URL with the platform URL handler, which also launches files and custom protocols.
 	if (!isHttpUrl(url)) throw new Error(`Invalid authorization endpoint ${url.href}`);
+	secureEndpoint(url);
 	const { verifier, challenge } = await pkce();
 	url.searchParams.set("response_type", "code");
 	url.searchParams.set("client_id", options.clientInformation.client_id);
@@ -269,20 +270,18 @@ export async function registerClient(
 	const endpoint = options.metadata?.registration_endpoint;
 	if (options.metadata && !endpoint)
 		throw new Error("Authorization server does not support dynamic client registration");
-	const response = await (options.fetch ?? globalThis.fetch)(
-		new URL(endpoint ?? new URL("/register", authorizationServerUrl)),
-		{
-			method: "POST",
-			headers: { Accept: "application/json", "content-type": "application/json" },
-			body: JSON.stringify({
-				...options.clientMetadata,
-				application_type:
-					options.clientMetadata.application_type ?? applicationType(options.clientMetadata.redirect_uris),
-				...(options.scope ? { scope: options.scope } : {}),
-			}),
-			signal: options.signal,
-		},
-	);
+	const url = secureEndpoint(endpoint ?? new URL("/register", authorizationServerUrl));
+	const response = await (options.fetch ?? globalThis.fetch)(url, {
+		method: "POST",
+		headers: { Accept: "application/json", "content-type": "application/json" },
+		body: JSON.stringify({
+			...options.clientMetadata,
+			application_type:
+				options.clientMetadata.application_type ?? applicationType(options.clientMetadata.redirect_uris),
+			...(options.scope ? { scope: options.scope } : {}),
+		}),
+		signal: options.signal,
+	});
 	if (!response.ok) throw new OAuthRegistrationError(response.status, await response.text());
 	return parseClientInformation(await response.json());
 }

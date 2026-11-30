@@ -32,3 +32,8 @@ export function supervisorLock(dataDir: string): string {
 export function supervisorFile(dataDir: string): string {
 	return join(dataDir, "supervisor-running.json");
 }
+
+/** A session worker's lock on its canonical directory `dir`: one live worker per session directory. */
+export function workerLock(dir: string): string {
+	return `p3-worker:${dir}`;
+}

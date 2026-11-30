@@ -79,10 +79,14 @@ export function ChangesPane({ session, item: below, select }: PaneProps) {
 			.then((result) => {
 				if (!current || result.kind !== "status") return;
 				if (!result.repo) setStatus({ error: result.reason ?? "Not a git repository" });
-				else
+				else {
+					const prefix = below?.replace(/\/+$/, "");
 					setStatus({
-						changes: result.changes.filter((change) => !below || change.path.startsWith(below)),
+						changes: result.changes.filter(
+							(change) => !prefix || change.path === prefix || change.path.startsWith(`${prefix}/`),
+						),
 					});
+				}
 			})
 			.catch((error: unknown) => current && setStatus({ error: errorText(error) }));
 		return () => {

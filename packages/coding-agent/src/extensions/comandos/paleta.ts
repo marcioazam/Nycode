@@ -1,9 +1,9 @@
 /** Paleta do “/”: reescreve descrições, agrupa e esconde aliases; o filtro e o resto vêm do provider `current`. */
 
 import { mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { AutocompleteProvider } from "@nycode/tui";
+import { getAgentDir } from "../../config.ts";
 import { type Cmd, COMMANDS, findCommand, GROUPS, type Group } from "./catalog.ts";
 
 interface Item {
@@ -21,7 +21,7 @@ export interface Opcoes {
 }
 
 // Mesmo arquivo e override de teste de extensions/ui/editor.ts (STATE_PATH / NYCODE_UI_STATE).
-const estado = () => process.env.NYCODE_UI_STATE || join(homedir(), ".nycode", "agent", "ui-state.json");
+const estado = () => process.env.NYCODE_UI_STATE || join(getAgentDir(), "ui-state.json");
 const MAX_RECENTES = 3;
 
 // O autocomplete lê os recentes a cada tecla: memoiza por mtime+tamanho (um stat em vez de read+parse).

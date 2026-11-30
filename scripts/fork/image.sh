@@ -39,14 +39,15 @@ git check-ref-format "refs/heads/$branch" || {
 }
 existing=$(git rev-parse --verify --quiet "refs/heads/$branch" || true)
 
-# Pipeline hash: every input of P (all.sh, biome.sh, post*.sh, rename.py, C-locale order) plus the pinned biome
-# version, so any change to the workflow list, the biome scope or the biome pin changes the trailer.
+# Pipeline hash: every input of P (all.sh, biome.sh, post*.sh, rename.py, update-lock.mjs, C-locale order) plus the
+# pinned biome version, so any change to the workflow list, lock regeneration, biome scope or biome pin changes the
+# trailer.
 biome_version=$("$here/../../node_modules/.bin/biome" --version) || {
   echo "image.sh: biome not found in $here/../../node_modules (run npm ci --ignore-scripts)" >&2
   exit 2
 }
 pipeline=$(cd "$here" && {
-  cat all.sh biome.sh post*.sh rename.py
+  cat all.sh biome.sh post*.sh rename.py update-lock.mjs
   printf '%s\n' "$biome_version"
 } | sha256sum | cut -d' ' -f1)
 

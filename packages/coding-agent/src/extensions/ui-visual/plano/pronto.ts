@@ -9,10 +9,13 @@
  * Entrada Cascata: ao chegar o resultado cada linha se revela da esquerda, 80 ms depois da anterior, 300 ms cada, uma vez.
  */
 import { truncateToWidth, visibleWidth } from "@nycode/tui";
+import { sanitizarTextoPlano } from "../../ui/a11y.ts";
 import { icon, nerdFont } from "../icons.ts";
 import { fitLine } from "../motion/chrome.ts";
 import { anima, respira } from "../motion/motion.ts";
 import { idadeFim, tocar } from "../motion/vivo.ts";
+
+const limpo = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
 type Tema = { fg: (c: string, t: string) => string; bold: (t: string) => string; getFgAnsi?: (c: string) => string };
 type Ctx = { toolCallId?: string; invalidate?: () => void; isError?: boolean; isPartial?: boolean; expanded?: boolean };
@@ -30,25 +33,28 @@ export function resumoPronto(result: unknown, erro: boolean): Pronto {
 		.filter((b) => b.type === "text")
 		.map((b) => b.text ?? "")
 		.join("\n");
-	const arquivo = /(?:saved to|Saved to) (\S+?)(?:\. |\.$|\.\n|\s|$)/.exec(texto)?.[1];
+	const rawArquivo = /(?:saved to|Saved to) (\S+?)(?:\. |\.$|\.\n|\s|$)/.exec(texto)?.[1];
+	const arquivo = rawArquivo ? limpo(rawArquivo) : undefined;
 	if (!erro && /^Plan submitted/.test(texto))
 		return { ok: true, rotulo: "plano enviado para revisão", arquivo, problemas: [] };
 	const rejeitado = /^Plan not accepted/.test(texto);
-	const problemas = rejeitado
-		? texto
-				.split("\n")
-				.filter((l) => l.startsWith("- "))
-				.map((l) => l.slice(2))
-		: [
-				erro || !/^(No plan file|Not in plan mode)/.test(texto)
-					? (texto
-							.split("\n")
-							.find((l) => l.trim())
-							?.trim() ?? "erro")
-					: /^No plan file/.test(texto)
-						? "não há arquivo de plano para enviar"
-						: "o modo plano não está ativo",
-			];
+	const problemas = (
+		rejeitado
+			? texto
+					.split("\n")
+					.filter((l) => l.startsWith("- "))
+					.map((l) => l.slice(2))
+			: [
+					erro || !/^(No plan file|Not in plan mode)/.test(texto)
+						? (texto
+								.split("\n")
+								.find((l) => l.trim())
+								?.trim() ?? "erro")
+						: /^No plan file/.test(texto)
+							? "não há arquivo de plano para enviar"
+							: "o modo plano não está ativo",
+				]
+	).map(limpo);
 	return { ok: false, rotulo: rejeitado ? "plano não aceito" : "plano não enviado", arquivo, problemas };
 }
 
@@ -102,16 +108,16 @@ export function linhasPronto(
 		rw && w - visibleWidth(e) >= rw + 4
 			? `${e} ${t.fg("borderMuted", "─".repeat(Math.max(1, w - visibleWidth(e) - rw - 2)))} ${dir}`
 			: e;
-	const plano = typeof args?.plan === "string" ? args.plan : "";
+	const plano = typeof args?.plan === "string" ? sanitizarTextoPlano(args.plan).replace(/\t/g, " ") : "";
 	const tier = /^Tier:.*$/m.exec(plano)?.[0];
 	const etapas = plano.split("\n").flatMap((l) => /^\d+\.\s+(.+?)\s*$/.exec(l)?.[1] ?? []);
-	const arq = v?.arquivo ? [`   ${t.fg("dim", curto(v.arquivo))}`] : [];
+	const arq = v?.arquivo ? [`   ${t.fg("dim", curto(limpo(v.arquivo)))}`] : [];
 	const corpo = roda
 		? []
 		: !v?.ok
 			? [
 					...(v?.problemas ?? []).flatMap((p) =>
-						quebra(p, Math.max(1, w - 4)).map((l) => `   ${t.fg("error", l)}`),
+						quebra(limpo(p), Math.max(1, w - 4)).map((l) => `   ${t.fg("error", l)}`),
 					),
 					...arq,
 				]

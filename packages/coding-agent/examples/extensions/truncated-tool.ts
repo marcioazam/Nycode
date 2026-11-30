@@ -14,6 +14,7 @@
  * built-in `grep` tool in src/core/tools/grep.ts for a more complete implementation.
  */
 
+import { execFileSync } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import type { ExtensionAPI } from "@nycode/coding-agent";
 import {
@@ -25,7 +26,6 @@ import {
 	withFileMutationQueue,
 } from "@nycode/coding-agent";
 import { Text } from "@nycode/tui";
-import { execSync } from "child_process";
 import { tmpdir } from "os";
 import { join } from "path";
 import { Type } from "typebox";
@@ -45,6 +45,25 @@ interface RgDetails {
 	fullOutputPath?: string;
 }
 
+const TERMINAL_SEQ_RE =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+
+function sanitizePlainText(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/\t/g, "   ")
+		.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
+function sanitizeInline(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\n\t]+/g, " ")
+		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
 export default function (nycode: ExtensionAPI) {
 	nycode.registerTool({
 		name: "rg",
@@ -56,28 +75,28 @@ export default function (nycode: ExtensionAPI) {
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			const { pattern, path: searchPath, glob } = params;
 
-			// Build the ripgrep command
-			const args = ["rg", "--line-number", "--color=never"];
-			if (glob) args.push("--glob", glob);
-			args.push(pattern);
-			args.push(searchPath || ".");
+			// Build the ripgrep arguments (no shell; `--` prevents option injection via pattern/path)
+			const args = ["--line-number", "--color=never"];
+			if (glob) args.push(`--glob=${glob}`);
+			args.push("--", pattern, searchPath || ".");
 
 			let output: string;
 			try {
-				output = execSync(args.join(" "), {
+				output = execFileSync("rg", args, {
 					cwd: ctx.cwd,
 					encoding: "utf-8",
 					maxBuffer: 100 * 1024 * 1024, // 100MB buffer to capture full output
 				});
-			} catch (err: any) {
+			} catch (err: unknown) {
 				// ripgrep exits with 1 when no matches found
-				if (err.status === 1) {
+				if (err && typeof err === "object" && "status" in err && err.status === 1) {
 					return {
 						content: [{ type: "text", text: "No matches found" }],
 						details: { pattern, path: searchPath, glob, matchCount: 0 } as RgDetails,
 					};
 				}
-				throw new Error(`ripgrep failed: ${err.message}`);
+				const message = err instanceof Error ? err.message : String(err);
+				throw new Error(`ripgrep failed: ${message}`);
 			}
 
 			if (!output.trim()) {
@@ -137,12 +156,12 @@ export default function (nycode: ExtensionAPI) {
 		// Custom rendering of the tool call (shown before/during execution)
 		renderCall(args, theme, _context) {
 			let text = theme.fg("toolTitle", theme.bold("rg "));
-			text += theme.fg("accent", `"${args.pattern}"`);
+			text += theme.fg("accent", `"${sanitizeInline(args.pattern ?? "")}"`);
 			if (args.path) {
-				text += theme.fg("muted", ` in ${args.path}`);
+				text += theme.fg("muted", ` in ${sanitizeInline(args.path)}`);
 			}
 			if (args.glob) {
-				text += theme.fg("dim", ` --glob ${args.glob}`);
+				text += theme.fg("dim", ` --glob ${sanitizeInline(args.glob)}`);
 			}
 			return new Text(text, 0, 0);
 		},
@@ -174,18 +193,19 @@ export default function (nycode: ExtensionAPI) {
 				const content = result.content[0];
 				if (content?.type === "text") {
 					// Show first 20 lines in expanded view, or all if fewer
-					const lines = content.text.split("\n").slice(0, 20);
+					const allLines = sanitizePlainText(content.text).split("\n");
+					const lines = allLines.slice(0, 20);
 					for (const line of lines) {
 						text += `\n${theme.fg("dim", line)}`;
 					}
-					if (content.text.split("\n").length > 20) {
+					if (allLines.length > 20) {
 						text += `\n${theme.fg("muted", "... (use read tool to see full output)")}`;
 					}
 				}
 
 				// Show temp file path if truncated
 				if (details.fullOutputPath) {
-					text += `\n${theme.fg("dim", `Full output: ${details.fullOutputPath}`)}`;
+					text += `\n${theme.fg("dim", `Full output: ${sanitizeInline(details.fullOutputPath)}`)}`;
 				}
 			}
 

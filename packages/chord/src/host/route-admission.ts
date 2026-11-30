@@ -7,6 +7,7 @@
 
 import { type Context, type ContextKey, createContextKey, withContextValue } from "../context/index.ts";
 import type { Address } from "../contracts/index.ts";
+import { joinKey } from "../contracts/internal.ts";
 import type { FailureCause, Principal } from "../data/index.ts";
 import { asChordError, sameCause } from "../data/internal.ts";
 import type { Path, PathGate, Upstream } from "../remote/internal.ts";
@@ -171,9 +172,9 @@ export class RouteAdmission {
 		asked.decision.release();
 	}
 
-	/** The key of the decision for `principal` at `address`. */
+	/** The key of the decision for `principal` at `address`, escaped so distinct pairs never collide. */
 	#key(address: Address, principal: Principal): string {
-		return `${address.key}\n${this.#host.principalKeyOf(principal, this.#context)}`;
+		return joinKey([address.key, this.#host.principalKeyOf(principal, this.#context)]);
 	}
 
 	/**

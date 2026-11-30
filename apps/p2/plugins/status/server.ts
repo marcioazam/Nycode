@@ -55,6 +55,9 @@ const STATUS_ACCEPTS: AcceptsTable<typeof SessionStatus> = {
 	},
 };
 
+/** `WorkerControl` 1 (clients built before `stop`): only `restart`. */
+const WORKER_CONTROL_ACCEPTS: AcceptsTable<typeof WorkerControl> = { 1: {} };
+
 export default defineFacet((host) => {
 	// Who looks at a session: one entry per `SessionMetrics` reference (its params name the session and the viewer).
 	const metrics = host.references(SessionMetrics);
@@ -106,21 +109,30 @@ export default defineFacet((host) => {
 		};
 	});
 
-	host.serve(WorkerControl, ({ session }, principal, self) => {
-		if (!isOwner(principal)) throw forbidden("Only owners may retry session workers");
-		const server = serverOf(self);
-		return {
-			variant: "owner",
-			members: {
-				// Answers with the start's outcome: the worker runs, or the call fails with why it could not start.
-				restart: async (ctx) => {
-					const outcome = await server().workers.retry(session, ctx);
-					if (outcome.error !== undefined) throw new PluginError("worker_failed", outcome.error);
-					return null;
+	host.serve(
+		WorkerControl,
+		({ session }, principal, self) => {
+			if (!isOwner(principal)) throw forbidden("Only owners may retry session workers");
+			const server = serverOf(self);
+			return {
+				variant: "owner",
+				members: {
+					// Answers with the start's outcome: the worker runs, or the call fails with why it could not start.
+					restart: async (ctx) => {
+						const outcome = await server().workers.retry(session, ctx);
+						if (outcome.error !== undefined) throw new PluginError("worker_failed", outcome.error);
+						return null;
+					},
+					// Stops the worker without starting a new one when nobody holds the session.
+					stop: async () => {
+						await server().workers.stop(session);
+						return null;
+					},
 				},
-			},
-		};
-	});
+			};
+		},
+		{ accepts: WORKER_CONTROL_ACCEPTS },
+	);
 
 	host.serve(SessionMetrics, ({ session }, principal, self) => {
 		if (!canView(principal, session)) throw forbidden("viewers only");

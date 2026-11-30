@@ -34,7 +34,7 @@ export function AnnotationLayer({
 	const [listOpen, setListOpen] = useState(false);
 	// Strokes drawn and not saved yet, and the one being drawn; `redraw` shows their changes.
 	const strokes = useRef<Point[][]>([]);
-	const drawing = useRef<Point[] | undefined>(undefined);
+	const drawing = useRef<{ pointerId: number; points: Point[] } | undefined>(undefined);
 	const [, setRedraw] = useState(0);
 	const redraw = () => setRedraw((count) => count + 1);
 	const pause = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -114,8 +114,19 @@ export function AnnotationLayer({
 		clearTimeout(pause.current);
 		const drawn = strokes.current;
 		strokes.current = [];
+		drawing.current = undefined;
 		redraw();
 		if (drawn.length) void saveInk(drawn);
+	};
+
+	const finishStroke = (pointerId: number) => {
+		if (!drawing.current || drawing.current.pointerId !== pointerId) return;
+		const stroke = drawing.current.points;
+		drawing.current = undefined;
+		if (stroke.length > 1) strokes.current = [...strokes.current, stroke];
+		redraw();
+		clearTimeout(pause.current);
+		pause.current = setTimeout(flushInk, INK_PAUSE);
 	};
 
 	// Leaving draw mode saves what was drawn.
@@ -125,7 +136,7 @@ export function AnnotationLayer({
 	}, [mode]);
 
 	const origin = container.current?.getBoundingClientRect();
-	const shown = drawing.current ? [...strokes.current, drawing.current] : strokes.current;
+	const shown = drawing.current ? [...strokes.current, drawing.current.points] : strokes.current;
 	return (
 		<>
 			{mode === "draw" && editor && (
@@ -135,24 +146,20 @@ export function AnnotationLayer({
 					aria-label="Drawing surface"
 					onPointerDown={(event) => {
 						event.preventDefault();
+						if (drawing.current) return;
 						event.currentTarget.setPointerCapture(event.pointerId);
 						clearTimeout(pause.current);
-						drawing.current = [{ x: event.clientX, y: event.clientY }];
+						drawing.current = { pointerId: event.pointerId, points: [{ x: event.clientX, y: event.clientY }] };
 						redraw();
 					}}
 					onPointerMove={(event) => {
-						if (!drawing.current) return;
-						drawing.current.push({ x: event.clientX, y: event.clientY });
+						if (!drawing.current || drawing.current.pointerId !== event.pointerId) return;
+						drawing.current.points.push({ x: event.clientX, y: event.clientY });
 						redraw();
 					}}
-					onPointerUp={() => {
-						const stroke = drawing.current;
-						drawing.current = undefined;
-						if (stroke && stroke.length > 1) strokes.current = [...strokes.current, stroke];
-						redraw();
-						clearTimeout(pause.current);
-						pause.current = setTimeout(flushInk, INK_PAUSE);
-					}}
+					onPointerUp={(event) => finishStroke(event.pointerId)}
+					onPointerCancel={(event) => finishStroke(event.pointerId)}
+					onLostPointerCapture={(event) => finishStroke(event.pointerId)}
 				>
 					{shown.map((stroke, index) => (
 						<polyline

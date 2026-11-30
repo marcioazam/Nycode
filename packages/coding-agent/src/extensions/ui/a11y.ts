@@ -26,6 +26,14 @@ export const sanitizarExibicao = (texto: string): string =>
 		.replace(/\u001b(?!\[[0-9:;<=>?]*m)/g, "")
 		.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001a\u001c-\u001f\u007f-\u009f]/g, "");
 
+const SEQ_TERMINAL_TODAS =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|\u009d[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+/** Texto plano de fora da tela: tira todas as sequências de terminal (incl. SGR, OSC, DCS e C1) e C0/C1/DEL, mantendo só `\t` e `\n`. */
+export const sanitizarTextoPlano = (texto: string): string =>
+	String(texto)
+		.replace(SEQ_TERMINAL_TODAS, "")
+		.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
+
 export const MOVIMENTOS = ["normal", "reduzido", "desligado"] as const;
 export type Movimento = (typeof MOVIMENTOS)[number];
 // Cada extensão tem a própria cópia deste módulo (jiti sem cache): a escolha do usuário mora em globalThis.

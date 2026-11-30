@@ -12,6 +12,7 @@
 - [ ] Bug fix: a test that fails before the fix (red) and passes after (green); paste both results
 - [ ] `npm run check` result (code changes): <!-- rc and last line -->
 - [ ] `./test.sh` result, or the specific test files run: <!-- rc and last line -->
+- [ ] `bench-pr` status (required on `main`; runs whenever `bench/classify/affects.py` marks the diff functional, or posts non-functional status otherwise): <!-- PASS / non-functional / pending -->
 - [ ] Checks not run or only verified in CI: <!-- list, or "none" -->
 
 ## Residual risk and rollback

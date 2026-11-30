@@ -104,7 +104,11 @@ export class SessionStart {
 				this.#attempt = 0;
 				const messages = this.#start?.messages ?? [];
 				this.#set(undefined);
-				creator.restore(messages, error);
+				try {
+					creator.restore(messages, error);
+				} finally {
+					for (const message of messages) message.release?.();
+				}
 			} else this.#retry = setTimeout(() => void this.#run(), this.#retryDelay(this.#attempt++));
 		} finally {
 			this.#running = false;
