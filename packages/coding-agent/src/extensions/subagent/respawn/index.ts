@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { abortRecoveryInput, planAbortRecovery } from "./abort-recovery.ts";
 
 export const MAX_RESPAWNS = 2;
 /** Espera antes do 1º e do 2º respawn; NYCODE_SUBAGENT_RESPAWN_DELAY_MS substitui ambas (testes). */
@@ -21,6 +22,7 @@ interface Msg {
 	role?: string;
 	stopReason?: string;
 	errorMessage?: string;
+	content?: unknown;
 }
 
 export interface RespawnInput {
@@ -48,6 +50,10 @@ export function shouldRespawn(i: RespawnInput): string | undefined {
 		if (i.wasAborted || i.stopBy || i.partial || env.NYCODE_SUBAGENT_RESPAWN === "0" || i.attempts >= MAX_RESPAWNS)
 			return undefined;
 		const last = [...i.messages].reverse().find((m) => m.role === "assistant");
+		if (i.exitCode === 0 && last?.stopReason === "aborted") {
+			const plan = planAbortRecovery(abortRecoveryInput(i.messages, last, i.attempts));
+			return plan.kind === "recover" && !i.claimBudget?.() ? plan.reason : undefined;
+		}
 		let reason: string;
 		if (i.exitCode !== 0) reason = `exit ${i.exitCode === null ? "by signal" : `code ${i.exitCode}`}`;
 		else if (last?.stopReason === "error") reason = "error";

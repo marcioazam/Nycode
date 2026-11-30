@@ -7,7 +7,7 @@ import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
 import { consumeLastPermissionSteerNote } from "../../extensions/_shared/ui/permission-steer.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
-import { isBypassOn } from "./bypass-state.ts";
+import { isBypassOn, permissionStateToken } from "./bypass-state.ts";
 import { globalPermissionsEngine } from "./global-settings.ts";
 import { appendGuardAudit } from "./guard/audit.ts";
 import { decide, type GuardVerdict } from "./guard/decide.ts";
@@ -45,6 +45,7 @@ function nativeOutcome(toolName: string, input: unknown, cwd: string): NativeOut
 		cwd,
 		project: checkoutRoot(cwd),
 		bypass: isBypassOn(),
+		child: process.env.NYCODE_SUBAGENT === "1",
 	});
 	if (verdict.kind === "allow") return { kind: "pass" };
 	auditVerdict(verdict, tool, guardInput, cwd);
@@ -83,6 +84,8 @@ function auditVerdict(
 	}
 }
 
+const STATE_CHANGED = "Permission mode changed during confirmation; retry under the current mode.";
+
 /** NYCODE_GUARD_FAIL_OPEN=1, set by whoever launches nycode, lets calls through when the engine itself fails. */
 const failOpen = (): boolean => process.env.NYCODE_GUARD_FAIL_OPEN === "1";
 
@@ -106,7 +109,13 @@ export async function gateToolCall(
 		const outcome = nativeOutcome(toolName, input, ctx.cwd);
 		if (outcome.kind === "pass") return undefined;
 		if (outcome.kind === "block") return { block: true, reason: outcome.reason };
-		if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, outcome.reason))) return undefined;
+		// The answer holds only for the permission state it was asked under: a mode or bypass change while the prompt
+		// was open (TOCTOU) blocks the call, and the model retries it under the current state.
+		const asked = permissionStateToken();
+		if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, outcome.reason))) {
+			if (asked === permissionStateToken()) return undefined;
+			return { block: true, reason: STATE_CHANGED };
+		}
 		const steerNote = ctx.hasUI ? consumeLastPermissionSteerNote() : undefined;
 		if (steerNote) {
 			return { block: true, reason: `${outcome.reason}\nUser feedback: ${steerNote}` };

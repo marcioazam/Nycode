@@ -42,12 +42,22 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
 - Achado 03: `ruleIds` é opcional no veredito; só as regras novas (e a leitura de segredo) têm id, as antigas seguem
   sem id para não mudar o contrato dos testes existentes. A auditoria JSONL grava `subject` (comando ou caminho).
 
+- Achado 06: o curto-circuito de extensões visuais em `NYCODE_SUBAGENT=1` já existia (`ui-visual`, `notify`, `terminal`,
+  `fleet-ui`, `prefix-cache-1h`), e o handoff de runs em background no `/reload` também (registro em `globalThis`,
+  `fleet/background.ts:78`, teste `fleet/sync/reload.test.ts`). Implementado o que faltava: cache curto nos filhos
+  (`NYCODE_SUBAGENT_CACHE_RETENTION=long` mantém o longo), época de permissão com recheck após o `confirm`, regras não
+  renunciáveis em filho sob bypass (git que descarta trabalho e escrita em `.git/`), retomada única de abort vazio e
+  `TMPDIR` por filho com varredura por PID e token de início.
+- Achado 06: `planAbortRecovery` não recebe `abortSource` nem `budgetExhausted`: o cancelamento do pai já sai antes
+  (`wasAborted`), o orçamento do lane é reservado por último porque reservar consome, e prazo (timeout) não existe antes
+  do B-05. O contrato do teste `childNestingEnv` passou a incluir `NYCODE_CACHE_RETENTION` (mudança pedida pelo achado).
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
 |---|---|---|---|
 | 1 | A-01 (03) guard | feito | `guard/bash/{git-writes,inline-code}.ts`, `guard/audit.ts`, `explainDecision`; testes `hardening/git-hardening`, `hardening/interpreters-secrets-audit`, `gate.test.ts` (auditoria) |
-| 1 | A-02 (06) subagente/gate | pendente | |
+| 1 | A-02 (06) subagente/gate | feito | `bypass-state` (época), `gate.ts` (TOCTOU, `child`), `decide.ts` (`CHILD_NON_WAIVABLE`), `nesting` (cache curto), `respawn/abort-recovery.ts`, `scratch/index.ts`; testes em `gate.test.ts`, `git-hardening`, `controller.test.ts`, `nesting/*` |
 | 1 | A-03 (04) memória | pendente | |
 | 1 | A-04 (05) MCP | pendente | |
 | 1 | A-05 (01) /context | pendente | |

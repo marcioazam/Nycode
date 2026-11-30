@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { permissionStateToken } from "../../../../../src/core/permissions/bypass-state.ts";
 import { createController, type Sink } from "../../../../../src/extensions/claude-compat/permissions/controller.ts";
 import { nextMode, parseMode } from "../../../../../src/extensions/claude-compat/permissions/modes.ts";
 import type { PlanControl } from "../../../../../src/extensions/claude-compat/permissions/plan-bridge.ts";
@@ -377,4 +378,18 @@ test("sinkFor: pinta cada parte com a cor do modo e junta com · em dim", async 
 	} finally {
 		if (cor !== undefined) process.env.NO_COLOR = cor;
 	}
+});
+
+// Achado 06 (A-02): the gate rechecks the permission state after a prompt; the controller records each real change.
+test("records a permission change for the gate and nothing for a no-op commit", () => {
+	const env: NodeJS.ProcessEnv = { NYCODE_BYPASS_PERMISSIONS: "1" };
+	const c = createController(env, () => undefined);
+	const start = permissionStateToken();
+	c.bind({ status: () => {}, notify: () => {} });
+	assert.equal(permissionStateToken(), start);
+	c.setBypass(false);
+	assert.notEqual(permissionStateToken(), start);
+	const afterOff = permissionStateToken();
+	c.select("acceptEdits");
+	assert.notEqual(permissionStateToken(), afterOff);
 });

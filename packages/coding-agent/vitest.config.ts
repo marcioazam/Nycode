@@ -39,7 +39,8 @@ export default mergeConfig(
 			exclude: [...configDefaults.exclude, "resources/**", "test/harness/statusline/**"],
 			testTimeout: 30000,
 			// Tests run offline by default; opt in with allowNetwork() from test/test-network-env.ts.
-			env: { NYCODE_OFFLINE: "1", HOME: testHome },
+			// NYCODE_SUBAGENT_SCRATCH=0: a test that loads the subagent extension as a child must not move the worker's TMPDIR.
+			env: { NYCODE_OFFLINE: "1", HOME: testHome, NYCODE_SUBAGENT_SCRATCH: "0" },
 			unstubEnvs: true,
 			reporters: process.env.GITHUB_ACTIONS ? ["dot", "github-actions"] : ["dot"],
 			silent: "passed-only",

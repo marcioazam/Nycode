@@ -31,7 +31,26 @@ export interface GuardCall {
 	bypass: boolean;
 	/** NYCODE_PERMISSION_MODE as set (undefined or empty: the legacy guard without modes). */
 	mode?: string;
+	/** The call comes from a subagent child (NYCODE_SUBAGENT=1): bypass does not waive CHILD_NON_WAIVABLE rules. */
+	child?: boolean;
 }
+
+/**
+ * Asks a subagent may not waive with bypass: they throw away work in the worktree it shares with the parent and other
+ * sessions (the repository's multi-session rule), and a child has no user to confirm them. The parent still may.
+ */
+const CHILD_NON_WAIVABLE: ReadonlySet<GuardRuleId> = new Set([
+	"git.reset-hard",
+	"git.clean-force",
+	"git.checkout-discard",
+	"git.branch-force-delete",
+	"git.stash-drop",
+	"git.restore",
+	"git.switch-discard",
+	"git.worktree-remove-force",
+	"git.reflog-delete",
+	"fs.git-metadata",
+]);
 
 /** Python `x or ""` on a tool input field: falsy is empty, text stays, anything else is a malformed call. */
 function text(value: unknown): string {
@@ -86,6 +105,15 @@ function verdictOf(call: GuardCall, cwd: string, project: string, found: Found):
 	const denies = found.filter(([level]) => level === "deny").map(([, reason]) => reason);
 	if (denies.length > 0)
 		return { kind: "deny", reason: `Bloqueado pelo guard: ${unique(denies)}`, ...ids(found, "deny") };
+	if (call.child && call.bypass) {
+		const kept = found.filter((f) => f[0] === "ask" && f[2] !== undefined && CHILD_NON_WAIVABLE.has(f[2]));
+		if (kept.length > 0)
+			return {
+				kind: "deny",
+				reason: `Bloqueado pelo guard em subagente (bypass não vale): ${unique(kept.map(([, reason]) => reason))}`,
+				...ids(kept, "ask"),
+			};
+	}
 	const asks = found.filter(([level]) => level === "ask").map(([, reason]) => reason);
 	const mode: Mode | undefined = currentMode(call.mode);
 	if (mode !== undefined) {

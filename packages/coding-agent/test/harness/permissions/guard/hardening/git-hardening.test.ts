@@ -152,3 +152,31 @@ describe("explainDecision", () => {
 		expect(bash("git rebase main")).toEqual({ kind: "ask", reason: "Confirmação necessária: git rebase" });
 	});
 });
+
+// Achado 06 (A-02): bypass does not waive, in a subagent child, the asks that throw away shared work.
+describe("subagent child non-waivable rules", () => {
+	const child = (command: string, bypass: boolean): GuardVerdict =>
+		decide({ tool: "Bash", input: { command }, cwd: project, project, bypass, child: true });
+
+	it.each([
+		["git reset --hard", "git.reset-hard"],
+		["git clean -fd", "git.clean-force"],
+		["git checkout -- .", "git.checkout-discard"],
+		["git branch -D old", "git.branch-force-delete"],
+		["git stash drop", "git.stash-drop"],
+		["git restore a.ts", "git.restore"],
+		["git switch -f main", "git.switch-discard"],
+		["git worktree remove --force ../wt", "git.worktree-remove-force"],
+		["git reflog expire --all", "git.reflog-delete"],
+		["rm .git/index.lock", "fs.git-metadata"],
+	])("%s is denied in a child under bypass (%s)", (command, ruleId) => {
+		expect(child(command, true)).toMatchObject({ kind: "deny", ruleIds: [ruleId] });
+	});
+
+	it("keeps other asks waivable and the non-waivable ones as asks without bypass", () => {
+		expect(child("git rebase main", true)).toEqual({ kind: "allow" });
+		expect(child("sudo ls", true)).toEqual({ kind: "allow" });
+		expect(child("git reset --hard", false)).toMatchObject({ kind: "ask", ruleIds: ["git.reset-hard"] });
+		expect(bash("git reset --hard", true)).toEqual({ kind: "allow" });
+	});
+});

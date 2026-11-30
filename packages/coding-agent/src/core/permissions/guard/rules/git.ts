@@ -240,12 +240,13 @@ export function checkGit(args: string[], cwdInput: string): Finding[] {
 	}
 	if (sub === "commit" && skipsHooks(rest, COMMIT_VALUE_SHORT, COMMIT_VALUE_LONG, true)) found.push(skip);
 	if (sub === "merge" && skipsHooks(rest, MERGE_VALUE_SHORT, MERGE_VALUE_LONG, false)) found.push(skip);
-	if (sub === "reset" && rest.includes("--hard")) return [...found, ["ask", "git reset --hard"]];
-	if (sub === "clean" && (flags.has("-f") || flags.has("--force"))) return [...found, ["ask", "git clean -f"]];
+	if (sub === "reset" && rest.includes("--hard")) return [...found, ["ask", "git reset --hard", "git.reset-hard"]];
+	if (sub === "clean" && (flags.has("-f") || flags.has("--force")))
+		return [...found, ["ask", "git clean -f", "git.clean-force"]];
 	if (sub === "rebase") return [...found, ["ask", "git rebase"]];
-	if (sub === "branch" && flags.has("-D")) return [...found, ["ask", "git branch -D"]];
+	if (sub === "branch" && flags.has("-D")) return [...found, ["ask", "git branch -D", "git.branch-force-delete"]];
 	if (sub === "checkout" && (rest.includes("--") || rest.includes(".")))
-		return [...found, ["ask", "git checkout descartando mudanças"]];
+		return [...found, ["ask", "git checkout descartando mudanças", "git.checkout-discard"]];
 	return [...found, ...lossyFindings(sub, rest, flags), ...secretBlobFindings(sub, rest, cwd)];
 }
 

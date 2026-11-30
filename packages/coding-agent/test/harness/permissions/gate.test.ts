@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext } from "../../../src/core/extensions/types.ts";
-import { setBypassState } from "../../../src/core/permissions/bypass-state.ts";
+import {
+	bumpPermissionEpoch,
+	permissionStateToken,
+	setBypassState,
+} from "../../../src/core/permissions/bypass-state.ts";
 import { type GateHost, gateToolCall } from "../../../src/core/permissions/gate.ts";
 import { InMemorySettingsStorage, SettingsManager } from "../../../src/core/settings-manager.ts";
 
@@ -217,6 +221,65 @@ describe("guard audit trail", () => {
 			});
 		} finally {
 			chmodSync(agentDir, 0o700);
+		}
+	});
+});
+
+// Achado 06 (A-02): an approval holds only for the permission state it was asked under (TOCTOU).
+describe("permission state change during a confirmation", () => {
+	it("blocks the call when bypass flips while the prompt is open", async () => {
+		setBypassState(false);
+		const confirm = async () => {
+			setBypassState(true);
+			setBypassState(false);
+			return true;
+		};
+		const result = await gateToolCall("bash", { command: "sudo ls" }, host("native", { hasUI: true, confirm }));
+		expect(result).toEqual({
+			block: true,
+			reason: "Permission mode changed during confirmation; retry under the current mode.",
+		});
+	});
+
+	it("blocks the call when the permission mode changes while the prompt is open", async () => {
+		const saved = process.env.NYCODE_PERMISSION_MODE;
+		const confirm = async () => {
+			process.env.NYCODE_PERMISSION_MODE = "plan";
+			return true;
+		};
+		try {
+			const result = await gateToolCall("bash", { command: "sudo ls" }, host("native", { hasUI: true, confirm }));
+			expect(result).toMatchObject({ block: true, reason: expect.stringContaining("retry under the current mode") });
+		} finally {
+			if (saved === undefined) delete process.env.NYCODE_PERMISSION_MODE;
+			else process.env.NYCODE_PERMISSION_MODE = saved;
+		}
+	});
+
+	it("changes the state token on every recorded change", () => {
+		setBypassState(false);
+		const before = permissionStateToken();
+		bumpPermissionEpoch();
+		expect(permissionStateToken()).not.toBe(before);
+	});
+});
+
+// Achado 06 (A-02): a subagent child does not waive the rules that lose shared work, even under bypass.
+describe("subagent child under bypass", () => {
+	it("denies a lossy git command in a child and lets the parent run it", async () => {
+		setBypassState(true);
+		const saved = process.env.NYCODE_SUBAGENT;
+		try {
+			process.env.NYCODE_SUBAGENT = "1";
+			const child = await gateToolCall("bash", { command: "git reset --hard" }, host("native", { hasUI: false }));
+			expect(child).toMatchObject({ block: true, reason: expect.stringContaining("em subagente") });
+			delete process.env.NYCODE_SUBAGENT;
+			expect(
+				await gateToolCall("bash", { command: "git reset --hard" }, host("native", { hasUI: false })),
+			).toBeUndefined();
+		} finally {
+			if (saved === undefined) delete process.env.NYCODE_SUBAGENT;
+			else process.env.NYCODE_SUBAGENT = saved;
 		}
 	});
 });

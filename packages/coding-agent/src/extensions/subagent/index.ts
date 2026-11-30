@@ -90,6 +90,7 @@ import { filterAllowed } from "./routing/capabilities.ts";
 import { registerRoutingCommand } from "./routing/command.ts";
 import { loadPolicy, policyFile } from "./routing/policy.ts";
 import { routingDescription } from "./routing/text.ts";
+import { enterScratch } from "./scratch/index.ts";
 import { registerHeadlessSettle } from "./settle/index.ts";
 import { createStallWatch, type StallWatch, stallText, stallWarnEnabled } from "./stall/index.ts";
 import { registerTeam } from "./team/index.ts";
@@ -275,6 +276,8 @@ async function runDetachableForeground(
 }
 
 export default function subagentExtension(nycode: ExtensionAPI) {
+	// A child's private TMPDIR, removed on exit and swept when its owner is proven gone (main session: nothing).
+	enterScratch();
 	// Child side of outputSchema: a structured_output tool when the parent passed a schema.
 	registerStructuredOutput(nycode);
 	// Agent panel below the editor, transcript viewer and /tasks browser (main session only).
