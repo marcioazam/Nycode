@@ -18,6 +18,10 @@
 - `NYCODE_CONTEXT_BUDGET=1` (off by default) caps each AGENTS.md/CLAUDE.md at 32 KiB and the skills catalog at about 8,000 description characters (later skills keep name and location)
 - `NYCODE_STDIN_FRAMING=1` (off by default) sends the prompt first and the piped stdin after it inside `<stdin>`…`</stdin>`
 
+### Changed
+
+- The interactive startup version check asks GitHub at most once every 20 hours (cached in `version-check.json` in the agent dir)
+
 ### Fixed
 
 - Crash logs and `/bug` bundles redact bearer tokens, provider and cloud keys, JWTs, URL userinfo and `key=value` secrets found in free text
