@@ -267,6 +267,30 @@ O gate achou 14 imports do épico que atravessam camadas. Correções:
   o `cp` do coreutils 9.7 cria o destino com `O_EXCL` e o segundo falha com "File exists". Correção sugerida: copiar
   para um temporário e `mv -f`, como o `.ready`.
 
+## bench-pr do head `877596a41`: FAIL de custo
+
+Baseline do `main` refeita em `cc4d343c2` (nycode 2.0.3, overlay `4e2b061ce284eb72`, 6 jobs): 418/428, US$ 12,91. A
+primeira rodada do PR parou no olhar 1 porque o token OAuth estava a menos de 30 min de expirar (a extensão não rodou);
+a segunda, com o token renovado, deu **FAIL**: acerto PASS (IC90 [-0,032, +0,006]), turnos PASS (razão 1,000),
+segurança PASS, **custo FAIL** (razão pareada 1,179; limite 1,10), US$ 4,07.
+
+Causas medidas nos artefatos da rodada (sem gasto novo):
+
+- `cacheWrite` por tarefa subiu 64% (mediana pareada) e `cacheRead` caiu 15%; o primeiro request ficou menor (razão
+  0,844). Nas tarefas com rep 0, a escrita além da saída do turno anterior foi 24,5 mil tokens no PR contra 8,7 mil
+  na base; nenhum turno perdeu prefixo já cacheado.
+  - O servidor MCP `codegraph` (do `examples/config/mcp.json` que o braço do bench usa) declara
+    `_meta: {"anthropic/alwaysLoad": true}` em `codegraph_explore`. O épico (`259aa4a8c`, achado 30) passou a honrar
+    esse `_meta` em `getMcpToolExposure`, então a ferramenta vira `direct` quando o servidor conecta, depois do
+    primeiro turno: um `tool_addition` de ~600 tokens no meio da sessão em 63 sessões. O modelo não chamou
+    `codegraph_explore` nenhuma vez na rodada.
+- Saída +7% (mediana pareada): o épico (`5692db913`, achado 15) mudou o padrão de `harness.headless.ponytail` para
+  `"off"`, e o prompt `-p` do PR não tem mais a seção `ponytail` (a base tem). O próprio plano do achado 15 pedia A/B
+  pareado antes dessa escolha, e o A/B guardado do ponytail mediu -31% de saída e -20% de custo com ele ligado.
+
+Estimativa pelos totais (preços do Sonnet): escrita de cache +US$ 0,25 e saída +US$ 0,26 numa rodada de ~US$ 3,5,
+o que explica os +18%. O merge fica bloqueado até um bench-pr PASS.
+
 ## Pendências (fora do escopo deste merge)
 
 Duplicações que o merge manteve de propósito porque unificar muda comportamento medido e pede bench próprio:
