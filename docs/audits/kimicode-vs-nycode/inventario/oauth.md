@@ -5,14 +5,14 @@ Raiz `packages/oauth` (nucleo), 54 arquivos, 16369 linhas. Lidos inteiros na ses
 | Arquivo | Linhas | Papel | Dono no nycode | Status |
 |---|---:|---|---|---|
 | `packages/oauth/tsdown.config.ts` | 9 | config de build ESM com d.ts para index, device e provider-credential | sem equivalente | lido |
-| `packages/oauth/vitest.config.ts` | 8 | config do vitest (test/**/*.test.ts) | sem equivalente | lido |
+| `packages/oauth/vitest.config.ts` | 8 | config do vitest (test/\*\*/\*.test.ts) | sem equivalente | lido |
 | `packages/oauth/examples/kimi-oauth-smoke.ts` | 128 | smoke manual do login device-code real: login, status, token, uso de cota, provisão do modelo padrão e logout | sem equivalente | lido |
 | `packages/oauth/src/api-error.ts` | 66 | extrai mensagem de erro de corpos JSON de API (error_description, message, detail, error aninhado, errors[]) | `packages/ai/src/auth/helpers.ts` | lido |
 | `packages/oauth/src/constants.ts` | 17 | host OAuth padrão auth.kimi.com (sobrescrevível por env) e client_id público do fluxo kimi-code | `packages/ai/src/auth/oauth/kimi-coding.ts` | lido |
 | `packages/oauth/src/custom-registry.ts` | 642 | importa registro de provedores custom (api.json com Bearer): valida entradas, aplica provedores e aliases de modelo na config, preserva api_key_env, upgrade de modelo com data de retirada, remove/repõe default | `packages/coding-agent/src/core/remote-catalog-provider.ts` | lido |
 | `packages/oauth/src/device.ts` | 16 | entrada leve do fluxo device-code (erros e tipos) | `packages/ai/src/auth/oauth/device-code.ts` | lido |
 | `packages/oauth/src/errors.ts` | 48 | hierarquia de erros OAuth (unauthorized, access denied, conexão, device code expirado/timeout, refresh retentável) | `packages/ai/src/auth/oauth/device-code.ts` | lido |
-| `packages/oauth/src/identity.ts` | 161 | identidade do host: device_id persistido (0600), cabeçalhos X-Msh-* (plataforma, versão, device, SO), User-Agent ASCII e cabeçalhos custom por env | `packages/coding-agent/src/core/client-identity.ts` | lido |
+| `packages/oauth/src/identity.ts` | 161 | identidade do host: device_id persistido (0600), cabeçalhos X-Msh-\* (plataforma, versão, device, SO), User-Agent ASCII e cabeçalhos custom por env | `packages/coding-agent/src/core/client-identity.ts` | lido |
 | `packages/oauth/src/index.ts` | 266 | barrel público do pacote oauth | sem equivalente | lido |
 | `packages/oauth/src/managed-feedback-upload.ts` | 133 | upload multipart de anexos do feedback: pede URLs pré-assinadas (upload_url) e conclui com etags (upload_complete) | `packages/coding-agent/src/core/bug-report-upload.ts` | lido |
 | `packages/oauth/src/managed-feedback.ts` | 123 | envia e atualiza feedback do usuário no serviço Kimi (POST com Bearer, timeout 8 s, code≠0 vira erro) | `packages/coding-agent/src/core/bug-report-upload.ts` | lido |
