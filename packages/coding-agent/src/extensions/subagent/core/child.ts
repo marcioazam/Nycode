@@ -9,6 +9,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { isPlanModeState, PLAN_MODE_CHANNEL } from "../../_shared/events/plan-mode-state.ts";
 import { repoRoot } from "../../_shared/project/project-root.ts";
 import type { AgentRunRequest } from "../../_shared/seams/agent-run.ts";
 import { userConfigDir } from "../../_shared/settings/config-dir.ts";
@@ -230,18 +231,63 @@ export function agentInvocationArgs(agent: AgentConfig, aliasModel?: string): st
 	return args;
 }
 
+const PLAN_ACTIVE_SLOT = Symbol.for("nycode.plan-mode-active");
+const PLAN_CONTROLLER_SLOT = Symbol.for("nycode.plan-controller");
+let subscribedPlanModeActive: boolean | undefined;
+
+/** Explicitly tracks parent plan-mode state (e.g., from PLAN_MODE_CHANNEL events or tests). */
+export function setPlanModeActive(active: boolean | undefined): void {
+	subscribedPlanModeActive = active;
+}
+
+/** Subscribes to `PLAN_MODE_CHANNEL` so child spawn env mirrors live parent plan mode without mutating process.env. */
+export function bindPlanModeChannel(events: {
+	on(channel: string, listener: (data: unknown) => void): unknown;
+}): () => void {
+	const off = events.on(PLAN_MODE_CHANNEL, (data: unknown) => {
+		if (isPlanModeState(data)) subscribedPlanModeActive = data.active;
+	});
+	return () => {
+		subscribedPlanModeActive = undefined;
+		if (typeof off === "function") (off as () => void)();
+	};
+}
+
+/** Whether the parent session is currently in read-only plan mode. */
+export function isPlanModeActive(): boolean {
+	if (subscribedPlanModeActive !== undefined) return subscribedPlanModeActive;
+	const g = globalThis as Record<symbol, unknown>;
+	if (typeof g[PLAN_ACTIVE_SLOT] === "boolean") return g[PLAN_ACTIVE_SLOT];
+	const controller = g[PLAN_CONTROLLER_SLOT] as { active?: () => unknown } | undefined;
+	if (typeof controller?.active === "function") {
+		try {
+			if (controller.active() === true) return true;
+		} catch {
+			// Ignore stale controller slot
+		}
+	}
+	return process.env.NYCODE_PLAN_READONLY === "1";
+}
+
+/** Returns child-only env propagating read-only plan mode without mutating the parent process.env. */
+export function planReadOnlyEnv(planActive?: boolean): Record<string, string> {
+	return (planActive ?? isPlanModeActive()) ? { NYCODE_PLAN_READONLY: "1" } : {};
+}
+
 /** Claude's agent-frontmatter hooks ride to the child as env; the child's hooks
  * extension merges them for the run only (they die with the process, matching
  * "only while that subagent is running"). Stop converts to SubagentStop, the
- * event the child fires when it completes, as Claude documents. */
+ * event the child fires when it completes, as Claude documents. Also propagates
+ * NYCODE_PLAN_READONLY to the child env when parent plan mode is active. */
 export function agentHooksEnv(agent: AgentConfig, agentId: string): Record<string, string> {
-	if (!agent.hooks) return {};
+	const planEnv = planReadOnlyEnv();
+	if (!agent.hooks) return planEnv;
 	const hooks: Record<string, unknown> = { ...agent.hooks };
 	const stop = hooks.Stop;
 	delete hooks.Stop;
 	if (Array.isArray(stop))
 		hooks.SubagentStop = [...(Array.isArray(hooks.SubagentStop) ? (hooks.SubagentStop as unknown[]) : []), ...stop];
-	return { NYCODE_AGENT_HOOKS: JSON.stringify({ agent: agent.name, id: agentId, hooks }) };
+	return { ...planEnv, NYCODE_AGENT_HOOKS: JSON.stringify({ agent: agent.name, id: agentId, hooks }) };
 }
 
 /** Briefs larger than 32 KiB are delivered via `--prompt-file <tmpPath>` (0o600) instead

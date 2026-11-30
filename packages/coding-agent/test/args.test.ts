@@ -732,4 +732,62 @@ describe("parseArgs", () => {
 			expect(flagAfterDashDash.messages).toEqual(["--verbatim-prompts"]);
 		});
 	});
+
+	describe("Wave 4 CLI flags", () => {
+		test("parses -w / --worktree bare, with name, with equals, and does not eat multi-word prompts", () => {
+			const bare = parseArgs(["-w"]);
+			expect(bare.worktree).toBe(true);
+			expect(bare.diagnostics).toEqual([]);
+
+			const named = parseArgs(["-w", "feat/auth", "Implement OAuth"]);
+			expect(named.worktree).toBe("feat/auth");
+			expect(named.messages).toEqual(["Implement OAuth"]);
+			expect(named.diagnostics).toEqual([]);
+
+			const withEquals = parseArgs(["--worktree=fix-123", "Run tests"]);
+			expect(withEquals.worktree).toBe("fix-123");
+			expect(withEquals.messages).toEqual(["Run tests"]);
+
+			const withPromptAfterBare = parseArgs(["--worktree", "Fix the bug in auth"]);
+			expect(withPromptAfterBare.worktree).toBe(true);
+			expect(withPromptAfterBare.messages).toEqual(["Fix the bug in auth"]);
+
+			const withFlagAndFile = parseArgs(["-w", "--tmux", "@README.md"]);
+			expect(withFlagAndFile.worktree).toBe(true);
+			expect(withFlagAndFile.tmux).toBe(true);
+			expect(withFlagAndFile.fileArgs).toEqual(["README.md"]);
+		});
+
+		test("parses --bg / --background and --tmux", () => {
+			const bg = parseArgs(["--bg", "-w", "agent-1"]);
+			expect(bg.background).toBe(true);
+			expect(bg.worktree).toBe("agent-1");
+			expect(bg.unknownFlags.size).toBe(0);
+
+			const background = parseArgs(["--background", "--tmux"]);
+			expect(background.background).toBe(true);
+			expect(background.tmux).toBe(true);
+			expect(background.unknownFlags.size).toBe(0);
+		});
+
+		test("parses --from-pr bare, with value, with equals, and preserves multi-word prompts", () => {
+			const bare = parseArgs(["--from-pr"]);
+			expect(bare.fromPr).toBe(true);
+			expect(bare.diagnostics).toEqual([]);
+
+			const byNum = parseArgs(["--from-pr", "42", "Review changes"]);
+			expect(byNum.fromPr).toBe("42");
+			expect(byNum.messages).toEqual(["Review changes"]);
+
+			const byUrl = parseArgs(["--from-pr", "https://github.com/acme/nycode/pull/42"]);
+			expect(byUrl.fromPr).toBe("https://github.com/acme/nycode/pull/42");
+
+			const byEquals = parseArgs(["--from-pr=#99"]);
+			expect(byEquals.fromPr).toBe("#99");
+
+			const bareWithPrompt = parseArgs(["--from-pr", "Check CI status"]);
+			expect(bareWithPrompt.fromPr).toBe(true);
+			expect(bareWithPrompt.messages).toEqual(["Check CI status"]);
+		});
+	});
 });

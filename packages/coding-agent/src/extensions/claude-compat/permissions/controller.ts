@@ -1,5 +1,6 @@
 /** Controlador de modos (Ask/Auto/Plan + bypass ortogonal): dono de NYCODE_PERMISSION_MODE e NYCODE_BYPASS_PERMISSIONS. Decide nada; o motor nativo (core/permissions) autoriza. */
 
+import { isAutoModeDisabledByPolicy } from "../../../core/permissions/auto-classifier/policy.ts";
 import { isBypassDisabledByPolicy } from "../../../core/permissions/bypass-state.ts";
 import { ascii } from "../../ui-visual/icons.ts";
 import {
@@ -52,12 +53,14 @@ export interface Controller extends PermissionModes {
 const ICONE: Record<PermissionMode, [string, string]> = {
 	default: ["⏵", ">"],
 	acceptEdits: ["⏵⏵", ">>"],
+	auto: ["◈", "*"],
 	plan: ["⏸", "||"],
 	dontAsk: ["⊘", "x"],
 };
 const NOME: Record<PermissionMode, string> = {
 	default: "ask",
-	acceptEdits: "auto",
+	acceptEdits: "acceptEdits",
+	auto: "auto",
 	plan: "plan",
 	dontAsk: "dontAsk",
 };
@@ -81,7 +84,9 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	// 'bypassPermissions' legado = default + pedido de bypass. plan nunca nasce do ambiente (o estado real vem do nycode).
 	const rawMode = env[MODE_ENV]?.trim();
 	const parsed = rawMode ? parseMode(rawMode) : undefined;
-	let mode: PermissionMode = parsed?.ok && "mode" in parsed && parsed.mode !== "plan" ? parsed.mode : "default";
+	const initialMode: PermissionMode =
+		parsed?.ok && "mode" in parsed && parsed.mode !== "plan" ? parsed.mode : "default";
+	let mode: PermissionMode = initialMode === "auto" && isAutoModeDisabledByPolicy() ? "default" : initialMode;
 	const legacyBypass = !!parsed && parsed.ok && "bypass" in parsed;
 	let bypass = !isBypassDisabledByPolicy() && (truthy(env[BYPASS_ENV]) || legacyBypass) && bypassAvailable();
 
@@ -175,6 +180,9 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 		if ("bypass" in p) return setBypass(true, opts);
 		reconcile();
 		const target = p.mode;
+		if (target === "auto" && isAutoModeDisabledByPolicy()) {
+			return fail("Modo auto bloqueado pela política administrada (disableAutoMode).");
+		}
 		if (target === mode) return done(mode, " (já ativo)");
 		if (target === "plan" || mode === "plan") {
 			const err = setPlan(target === "plan");

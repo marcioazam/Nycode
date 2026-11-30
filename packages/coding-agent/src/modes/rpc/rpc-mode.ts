@@ -26,26 +26,35 @@ import {
 	waitForRawStdoutBackpressure,
 	writeRawStdout,
 } from "../../core/output-guard.ts";
-import { getRewindFilesHandler } from "../../extensions/_shared/seams/rewind-files.ts";
 import { killTrackedDetachedChildren } from "../../utils/shell.ts";
 import { writeDiagnosticsToStderr } from "../diagnostics-stderr.ts";
 import { type Theme, theme } from "../interactive/theme/theme.ts";
 import { toJsonEvent } from "../json-event.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";
+import { collectSlashCommands, RpcControlPlane } from "./rpc-control.ts";
 import type {
 	RpcCommand,
+	RpcControlCancelRequest,
+	RpcControlRequest,
+	RpcControlResponse,
 	RpcExtensionUIRequest,
 	RpcExtensionUIResponse,
+	RpcPromptErrorEvent,
 	RpcResponse,
 	RpcSessionState,
-	RpcSlashCommand,
 } from "./rpc-types.ts";
 
 // Re-export types for consumers
 export type {
 	RpcCommand,
+	RpcContextUsageBreakdown,
+	RpcControlCancelRequest,
+	RpcControlRequest,
+	RpcControlResponse,
 	RpcExtensionUIRequest,
 	RpcExtensionUIResponse,
+	RpcInitializeData,
+	RpcPromptErrorEvent,
 	RpcResponse,
 	RpcSessionState,
 } from "./rpc-types.ts";
@@ -60,9 +69,13 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	let unsubscribe: (() => void) | undefined;
 	let unsubscribeBackpressure: (() => void) | undefined;
 
-	const output = (obj: RpcResponse | RpcExtensionUIRequest | object) => {
+	const output = (obj: RpcResponse | RpcExtensionUIRequest | RpcControlRequest | RpcPromptErrorEvent | object) => {
 		writeRawStdout(serializeJsonLine(obj));
 	};
+
+	const controlPlane = new RpcControlPlane((req) => {
+		output(req);
+	});
 
 	const success = <T extends RpcCommand["type"]>(
 		id: string | undefined,
@@ -82,7 +95,11 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	// Pending extension UI requests waiting for response
 	const pendingExtensionRequests = new Map<
 		string,
-		{ resolve: (value: any) => void; reject: (error: Error) => void }
+		{
+			resolve: (value: RpcExtensionUIResponse) => void;
+			reject: (error: Error) => void;
+			abortController: AbortController;
+		}
 	>();
 
 	// Extension shutdown requests (ctx.shutdown()) wait until input is attached, no command is
@@ -94,7 +111,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	// SIGTERM/SIGHUP received so far. Only a repeated signal forces exit during shutdown.
 	let signalCount = 0;
 
-	/** Helper for dialog methods with signal/timeout support */
+	/** Helper for dialog methods with signal/timeout and `control_cancel_request` support */
 	function createDialogPromise<T>(
 		opts: ExtensionUIDialogOptions | undefined,
 		defaultValue: T,
@@ -104,37 +121,55 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		if (opts?.signal?.aborted) return Promise.resolve(defaultValue);
 
 		const id = crypto.randomUUID();
+		const abortController = new AbortController();
 		return new Promise((resolve, reject) => {
+			let settled = false;
 			let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
 			const cleanup = () => {
 				if (timeoutId) clearTimeout(timeoutId);
 				opts?.signal?.removeEventListener("abort", onAbort);
+				abortController.signal.removeEventListener("abort", onAbort);
 				pendingExtensionRequests.delete(id);
 			};
 
-			const onAbort = () => {
+			const settle = (value: T) => {
+				if (settled) return;
+				settled = true;
 				cleanup();
-				resolve(defaultValue);
+				resolve(value);
 			};
+
+			const onAbort = () => settle(defaultValue);
 			opts?.signal?.addEventListener("abort", onAbort, { once: true });
+			abortController.signal.addEventListener("abort", onAbort, { once: true });
 
 			if (opts?.timeout) {
-				timeoutId = setTimeout(() => {
-					cleanup();
-					resolve(defaultValue);
-				}, opts.timeout);
+				timeoutId = setTimeout(() => settle(defaultValue), opts.timeout);
 			}
 
 			pendingExtensionRequests.set(id, {
-				resolve: (response: RpcExtensionUIResponse) => {
+				resolve: (response: RpcExtensionUIResponse) => settle(parseResponse(response)),
+				reject: (err: Error) => {
+					if (settled) return;
+					settled = true;
 					cleanup();
-					resolve(parseResponse(response));
+					reject(err);
 				},
-				reject,
+				abortController,
 			});
 			output({ type: "extension_ui_request", id, ...request } as RpcExtensionUIRequest);
 		});
+	}
+
+	/** Cancel an in-flight UI dialog or control-plane callback by request_id. */
+	function cancelPendingRequest(requestId: string): boolean {
+		const pendingUi = pendingExtensionRequests.get(requestId);
+		if (pendingUi) {
+			pendingUi.abortController.abort();
+			return true;
+		}
+		return controlPlane.cancelControlRequest(requestId);
 	}
 
 	/**
@@ -142,16 +177,24 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	 */
 	const createExtensionUIContext = (): ExtensionUIContext => ({
 		select: (title, options, opts) =>
+			// Frozen v1 RpcExtensionUIResponse wire format distinguishes variants by field presence.
 			createDialogPromise(opts, undefined, { method: "select", title, options, timeout: opts?.timeout }, (r) =>
 				"cancelled" in r && r.cancelled ? undefined : "value" in r ? r.value : undefined,
 			),
 
-		confirm: (title, message, opts) =>
-			createDialogPromise(opts, false, { method: "confirm", title, message, timeout: opts?.timeout }, (r) =>
+		confirm: async (title, message, opts) => {
+			const routed = await controlPlane.tryHandleConfirmViaCanUseTool(message, opts?.signal);
+			if (routed.handled) {
+				return routed.confirmed;
+			}
+			// Frozen v1 RpcExtensionUIResponse wire format distinguishes variants by field presence.
+			return createDialogPromise(opts, false, { method: "confirm", title, message, timeout: opts?.timeout }, (r) =>
 				"cancelled" in r && r.cancelled ? false : "confirmed" in r ? r.confirmed : false,
-			),
+			);
+		},
 
 		input: (title, placeholder, opts) =>
+			// Frozen v1 RpcExtensionUIResponse wire format distinguishes variants by field presence.
 			createDialogPromise(opts, undefined, { method: "input", title, placeholder, timeout: opts?.timeout }, (r) =>
 				"cancelled" in r && r.cancelled ? undefined : "value" in r ? r.value : undefined,
 			),
@@ -258,23 +301,11 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			return "";
 		},
 
-		async editor(title: string, prefill?: string): Promise<string | undefined> {
-			const id = crypto.randomUUID();
-			return new Promise((resolve, reject) => {
-				pendingExtensionRequests.set(id, {
-					resolve: (response: RpcExtensionUIResponse) => {
-						if ("cancelled" in response && response.cancelled) {
-							resolve(undefined);
-						} else if ("value" in response) {
-							resolve(response.value);
-						} else {
-							resolve(undefined);
-						}
-					},
-					reject,
-				});
-				output({ type: "extension_ui_request", id, method: "editor", title, prefill } as RpcExtensionUIRequest);
-			});
+		editor(title: string, prefill?: string): Promise<string | undefined> {
+			// Frozen v1 RpcExtensionUIResponse wire format distinguishes variants by field presence.
+			return createDialogPromise(undefined, undefined, { method: "editor", title, prefill }, (r) =>
+				"cancelled" in r && r.cancelled ? undefined : "value" in r ? r.value : undefined,
+			);
 		},
 
 		addAutocompleteProvider(): void {
@@ -325,6 +356,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 
 	const rebindSession = async (): Promise<void> => {
 		session = runtimeHost.session;
+		controlPlane.installToolHooks(session);
 		// Subscribe before binding so events emitted by session_start handlers (e.g. appended entries) reach the client.
 		unsubscribe?.();
 		unsubscribeBackpressure?.();
@@ -405,6 +437,49 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 
 		switch (command.type) {
 			// =================================================================
+			// Handshake & Control Plane (v2)
+			// =================================================================
+
+			case "initialize": {
+				return success(id, "initialize", controlPlane.initialize(session, command.capabilities));
+			}
+
+			case "control_cancel_request": {
+				const cancelled = cancelPendingRequest(command.request_id);
+				return id !== undefined ? success(id, "control_cancel_request", { cancelled }) : undefined;
+			}
+
+			case "set_permission_mode": {
+				const result = controlPlane.setPermissionMode(command.mode, command.bypass);
+				return success(id, "set_permission_mode", result);
+			}
+
+			case "mcp_status": {
+				const servers = await controlPlane.getMcpStatus(session);
+				return success(id, "mcp_status", { servers });
+			}
+
+			case "mcp_reconnect": {
+				const result = await controlPlane.reconnectMcpServer(command.serverName);
+				return success(id, "mcp_reconnect", result);
+			}
+
+			case "mcp_toggle": {
+				const result = await controlPlane.toggleMcpServer(session, command.serverName, command.enabled);
+				return success(id, "mcp_toggle", result);
+			}
+
+			case "stop_task": {
+				const result = controlPlane.stopTask(command.taskId);
+				return success(id, "stop_task", result);
+			}
+
+			case "get_context_usage": {
+				const breakdown = controlPlane.getContextUsage(session);
+				return success(id, "get_context_usage", breakdown);
+			}
+
+			// =================================================================
 			// Prompting
 			// =================================================================
 
@@ -426,9 +501,17 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				};
 				void session
 					.prompt(command.message, promptOptions)
-					.catch((e) => {
+					.catch((e: unknown) => {
+						const message = e instanceof Error ? e.message : String(e);
 						if (!preflightSucceeded) {
-							output(error(id, "prompt", e.message));
+							output(error(id, "prompt", message));
+						} else {
+							const promptError: RpcPromptErrorEvent = {
+								type: "prompt_error",
+								...(id !== undefined ? { id } : {}),
+								error: message,
+							};
+							output(promptError);
 						}
 					})
 					.finally(() => {
@@ -684,18 +767,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 
 			case "rewind_files": {
-				const targetId = command.entryId ?? command.userMessageId;
-				if (!targetId) {
-					return error(id, "rewind_files", "entryId or userMessageId is required");
-				}
-				const handler = getRewindFilesHandler();
-				if (!handler) {
-					return error(id, "rewind_files", "File checkpointing is not available");
-				}
-				const result = await handler(targetId, { dryRun: command.dryRun });
-				if (!result.canRewind) {
-					return error(id, "rewind_files", result.error ?? `No checkpoint found for entry: ${targetId}`);
-				}
+				const result = await controlPlane.rewindFiles(command.entryId, command.userMessageId, command.dryRun);
 				return success(id, "rewind_files", result);
 			}
 
@@ -712,36 +784,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// =================================================================
 
 			case "get_commands": {
-				const commands: RpcSlashCommand[] = [];
-
-				for (const command of session.extensionRunner.getRegisteredCommands()) {
-					commands.push({
-						name: command.invocationName,
-						description: command.description,
-						source: "extension",
-						sourceInfo: command.sourceInfo,
-					});
-				}
-
-				for (const template of session.promptTemplates) {
-					commands.push({
-						name: template.name,
-						description: template.description,
-						source: "prompt",
-						sourceInfo: template.sourceInfo,
-					});
-				}
-
-				for (const skill of session.resourceLoader.getSkills().skills) {
-					commands.push({
-						name: `skill:${skill.name}`,
-						description: skill.description,
-						source: "skill",
-						sourceInfo: skill.sourceInfo,
-					});
-				}
-
-				return success(id, "get_commands", { commands });
+				return success(id, "get_commands", { commands: collectSlashCommands(session) });
 			}
 
 			default: {
@@ -757,6 +800,11 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	async function shutdown(exitCode = 0, signal?: NodeJS.Signals): Promise<void> {
 		if (shuttingDown) return;
 		shuttingDown = true;
+		for (const pending of [...pendingExtensionRequests.values()]) {
+			pending.abortController.abort();
+		}
+		pendingExtensionRequests.clear();
+		controlPlane.dispose();
 		unsubscribe?.();
 		unsubscribeBackpressure?.();
 		await runtimeHost.dispose();
@@ -797,20 +845,34 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			return;
 		}
 
-		// Handle extension UI responses
-		if (
-			typeof parsed === "object" &&
-			parsed !== null &&
-			"type" in parsed &&
-			parsed.type === "extension_ui_response"
-		) {
-			const response = parsed as RpcExtensionUIResponse;
-			const pending = pendingExtensionRequests.get(response.id);
-			if (pending) {
-				pendingExtensionRequests.delete(response.id);
-				pending.resolve(response);
+		// Handle extension UI responses, control responses, and control cancellations without blocking stdin dispatch.
+		if (typeof parsed === "object" && parsed !== null && "type" in parsed) {
+			if (parsed.type === "extension_ui_response") {
+				const response = parsed as RpcExtensionUIResponse;
+				const pending = pendingExtensionRequests.get(response.id);
+				if (pending) {
+					pendingExtensionRequests.delete(response.id);
+					pending.resolve(response);
+				}
+				return;
 			}
-			return;
+			if (parsed.type === "control_response") {
+				const response = parsed as RpcControlResponse;
+				queueMicrotask(() => {
+					controlPlane.handleControlResponse(response);
+				});
+				return;
+			}
+			if (parsed.type === "control_cancel_request") {
+				const cancel = parsed as RpcControlCancelRequest;
+				queueMicrotask(() => {
+					const cancelled = cancelPendingRequest(cancel.request_id);
+					if (cancel.id !== undefined) {
+						output(success(cancel.id, "control_cancel_request", { cancelled }));
+					}
+				});
+				return;
+			}
 		}
 
 		const command = parsed as RpcCommand;

@@ -73,6 +73,7 @@ import {
 	setCompactUpToHandler,
 } from "../extensions/git-checkpoint/checkpoints.ts";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
+import type { RpcContextUsageBreakdown } from "../modes/rpc/rpc-types.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
 import { stripInvisibleChars } from "../utils/sanitize-invisible.ts";
@@ -172,6 +173,7 @@ import {
 	SessionManager,
 	type SessionProjection,
 } from "./session-manager.ts";
+import type { SessionWritesLostEvent } from "./session-store/types.ts";
 import {
 	applyToolModifiers,
 	type CacheWarmingMode,
@@ -317,7 +319,8 @@ export type AgentSessionEvent =
 			scope: "turn" | "session";
 			refusalCategory?: string | null;
 	  }
-	| { type: "bash_execution_update"; id?: string; delta: string };
+	| { type: "bash_execution_update"; id?: string; delta: string }
+	| SessionWritesLostEvent;
 
 /** Listener function for agent session events */
 export type AgentSessionEventListener = (event: AgentSessionEvent) => void;
@@ -495,6 +498,7 @@ export class AgentSession {
 
 	// Event subscription state
 	private _unsubscribeAgent?: () => void;
+	private _unsubscribeWritesLost?: () => void;
 	private _eventListeners: AgentSessionEventListener[] = [];
 	private _isAgentRunActive = false;
 	private _promptPreflightCount = 0;
@@ -682,6 +686,7 @@ export class AgentSession {
 		// Always subscribe to agent events for internal handling
 		// (session persistence, extensions, auto-compaction, retry logic)
 		this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
+		this._unsubscribeWritesLost = this.sessionManager.onWritesLost((event) => this._emit(event));
 		this._installAgentToolHooks();
 		this._installAgentNextTurnRefresh();
 		this._installAgentRequestProjection();
@@ -1763,7 +1768,10 @@ export class AgentSession {
 			"This extension ctx is stale after session replacement or reload. Do not use a captured nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
 		);
 		this._disconnectFromAgent();
+		this._unsubscribeWritesLost?.();
+		this._unsubscribeWritesLost = undefined;
 		this._eventListeners = [];
+		void this.sessionManager.flushMirror();
 		this._cancelIdleReapTimer();
 		this._idleCompaction.onSessionSwitch();
 		this._idleCompaction.dispose();
@@ -5165,6 +5173,62 @@ export class AgentSession {
 			tokens: estimate.tokens,
 			contextWindow,
 			percent,
+		};
+	}
+
+	getContextUsageBreakdown(): RpcContextUsageBreakdown | undefined {
+		const usage = this.getContextUsage();
+		const maxTokens = usage?.contextWindow ?? this._limitsModel()?.contextWindow ?? 0;
+		if (maxTokens <= 0) return undefined;
+
+		const estimateText = (text: string): number => (text.length > 0 ? Math.ceil(text.length / 4) : 0);
+		const systemTokens = estimateText(this.systemPrompt);
+		const activeToolNames = new Set(this.getActiveToolNames());
+		const toolsTokens = this.getAllTools()
+			.filter((tool) => activeToolNames.has(tool.name))
+			.reduce((sum, tool) => {
+				const schema = tool.parameters ? JSON.stringify(tool.parameters) : "";
+				return sum + estimateText(tool.name) + estimateText(tool.description ?? "") + estimateText(schema);
+			}, 0);
+		const skillsTokens = this._resourceLoader
+			.getSkills()
+			.skills.reduce((sum, skill) => sum + estimateText(skill.name) + estimateText(skill.description ?? ""), 0);
+		const projectContextTokens = this._resourceLoader
+			.getAgentsFiles()
+			.agentsFiles.reduce((sum, file) => sum + estimateText(file.content), 0);
+
+		let messagesTokens = 0;
+		let toolResultsTokens = 0;
+		const projection = this.sessionManager.buildSessionProjection();
+		for (const msg of projection.messages) {
+			const est = estimateTokens(msg);
+			if (msg.role === "toolResult") {
+				toolResultsTokens += est;
+			} else {
+				messagesTokens += est;
+			}
+		}
+
+		const autoCompactEnabled = this.autoCompactionEnabled;
+		const compactionSettings = this.settingsManager.getCompactionSettings(this.model);
+		const autoCompactThreshold = autoCompactEnabled
+			? Math.max(0, maxTokens - compactionSettings.reserveTokens)
+			: null;
+
+		return {
+			totalTokens: usage?.tokens ?? null,
+			maxTokens,
+			percentage: usage?.percent ?? null,
+			categories: {
+				system: systemTokens,
+				tools: toolsTokens,
+				projectContext: projectContextTokens,
+				skills: skillsTokens,
+				messages: messagesTokens,
+				toolResults: toolResultsTokens,
+			},
+			autoCompactThreshold,
+			autoCompactEnabled,
 		};
 	}
 

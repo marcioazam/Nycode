@@ -2,13 +2,13 @@
 import { analyze } from "./classify.ts";
 import { scopedTarget, scopeRoots } from "./paths.ts";
 
-export type Mode = "default" | "acceptEdits" | "plan" | "dontAsk" | "bypassPermissions";
+export type Mode = "default" | "acceptEdits" | "auto" | "plan" | "dontAsk" | "bypassPermissions";
 const ALIASES = new Map<string, Mode>([
 	["default", "default"],
 	["manual", "default"],
 	["ask", "default"],
 	["acceptedits", "acceptEdits"],
-	["auto", "acceptEdits"],
+	["auto", "auto"],
 	["plan", "plan"],
 	["dontask", "dontAsk"],
 	["dont-ask", "dontAsk"],
@@ -76,14 +76,14 @@ export function decideMode(call: ModeCall): ["ask" | "deny", string] | undefined
 	if (EDIT_TOOLS.has(call.tool)) {
 		const path = call.input.file_path ?? call.input.path;
 		if (
-			mode === "acceptEdits" &&
+			(mode === "acceptEdits" || mode === "auto") &&
 			asks.length === 0 &&
 			typeof path === "string" &&
 			scopedTarget(path, call.cwd, roots, exclude)
 		)
 			return undefined;
 		const why =
-			mode === "acceptEdits"
+			mode === "acceptEdits" || mode === "auto"
 				? "edição fora do escopo seguro (caminho protegido, externo, excluído ou symlink)"
 				: "edição requer confirmação";
 		return promptOrDeny([...asks, why]);
@@ -93,7 +93,7 @@ export function decideMode(call: ModeCall): ["ask" | "deny", string] | undefined
 		const cmd = call.input.command;
 		const kind = typeof cmd === "string" ? analyze(cmd, call.cwd, roots, call.readDenied) : undefined;
 		const proven = kind === "readonly" || (kind === "edit" && mode === "acceptEdits");
-		const remaining = asks.filter((r) => !(kind === "edit" && r === RM_RECURSIVE_REASON));
+		const remaining = asks.filter((r) => !(kind === "edit" && mode === "acceptEdits" && r === RM_RECURSIVE_REASON));
 		if (proven && remaining.length === 0) return undefined;
 		return promptOrDeny([...remaining, ...(proven ? [] : ["comando não comprovadamente seguro"])]);
 	}

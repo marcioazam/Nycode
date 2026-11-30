@@ -1,6 +1,8 @@
 import type { AssistantMessage, Usage } from "@nycode/ai";
 import type { AgentSessionEvent } from "../core/agent-session.ts";
 
+export type { SessionWritesLostEvent } from "../core/session-store/types.ts";
+
 type WithoutPartial<T> = T extends { partial: unknown } ? Omit<T, "partial"> : T;
 
 type ToJsonAssistantMessageEvent<T> = T extends { type: "toolcall_start"; partial: unknown }
@@ -238,6 +240,19 @@ function toJsonAssistantMessageEvent(
 export function toJsonEvent(event: MessageUpdateEvent): JsonMessageUpdateEvent;
 export function toJsonEvent(event: AgentSessionEvent): JsonAgentSessionEvent;
 export function toJsonEvent(event: AgentSessionEvent): JsonAgentSessionEvent {
+	if (event.type === "session_writes_lost") {
+		return {
+			type: "session_writes_lost",
+			key: {
+				projectKey: event.key.projectKey,
+				sessionId: event.key.sessionId,
+				...(event.key.subpath !== undefined ? { subpath: event.key.subpath } : {}),
+			},
+			droppedCount: event.droppedCount,
+			error: event.error,
+			timestamp: event.timestamp,
+		};
+	}
 	if (event.type !== "message_update") {
 		return event;
 	}

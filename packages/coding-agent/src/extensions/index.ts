@@ -13,6 +13,7 @@ import completionGateExtension from "./completion-gate/index.ts";
 import contextImportsExtension from "./context-imports/index.ts";
 import contextUsageExtension from "./context-usage/index.ts";
 import contextoExtension from "./contexto/index.ts";
+import crossSessionExtension from "./cross-session/index.ts";
 import devCommandsExtension from "./dev-commands/index.ts";
 import devinExtension from "./devin/index.ts";
 import diagnosticoExtension from "./diagnostico/index.ts";
@@ -59,6 +60,8 @@ import uiExtension from "./ui/index.ts";
 import uiVisualExtension from "./ui-visual/index.ts";
 import upDequeueExtension from "./up-dequeue/index.ts";
 import webExtension from "./web/index.ts";
+import workflowsExtension from "./workflows/index.ts";
+import worktreeToolsExtension from "./worktree-tools/index.ts";
 
 export const builtInExtensions: InlineExtension[] = [
 	{ name: "llama.cpp", factory: llamaExtension, builtin: true },
@@ -75,6 +78,7 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "context-imports", factory: contextImportsExtension, builtin: true },
 	{ name: "context-usage", factory: contextUsageExtension, builtin: true },
 	{ name: "contexto", factory: contextoExtension, builtin: true },
+	{ name: "cross-session", factory: crossSessionExtension, builtin: true },
 	{ name: "env-settings", factory: envSettingsExtension, builtin: true },
 	{ name: "git-checkpoint", factory: gitCheckpointExtension, builtin: true },
 	{ name: "goal", factory: goalExtension, builtin: true },
@@ -97,6 +101,8 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "thinking", factory: thinkingExtension, builtin: true },
 	{ name: "todo", factory: todoExtension, builtin: true },
 	{ name: "web", factory: webExtension, builtin: true },
+	{ name: "workflows", factory: workflowsExtension, builtin: true },
+	{ name: "worktree-tools", factory: worktreeToolsExtension, builtin: true },
 	// Embedded nycode-lsp: a settings package listed right after nycode in pre-migration Nycode, so it loads before the pre-migration Nycode extensions.
 	{ name: "lsp", factory: lspExtension, builtin: true },
 	// Embedded ponytail (D-54): the settings package listed after nycode-lsp in pre-migration Nycode, on by default.

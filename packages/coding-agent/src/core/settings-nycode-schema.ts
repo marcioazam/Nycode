@@ -26,6 +26,11 @@ const PermissionsSettingsSchema = Type.Object({
 			description: "Disable bypass permissions mode across CLI, settings, and interactive toggles.",
 		}),
 	),
+	disableAutoMode: Type.Optional(
+		Type.Literal("disable", {
+			description: "Disable opt-in auto permission mode across CLI, settings, and interactive toggles.",
+		}),
+	),
 	defaultMode: Type.Optional(
 		Type.Union(
 			[
@@ -185,6 +190,15 @@ const PlanSettingsSchema = Type.Object({
 				'Tools plan mode allows besides the read-only built-ins and the MCP tools that declare readOnlyHint. Names or simple globs, for example "mcp__docs__*".',
 			default: SETTINGS_DEFAULTS.plan.readOnlyTools,
 		}),
+	),
+	plansDirectory: Type.Optional(
+		Type.String({
+			description: "Directory where plan markdown files are stored (relative to project root or absolute).",
+		}),
+	),
+	showClearContextOnPlanAccept: flag(
+		"Offer the 'Clear context & execute' action when accepting a submitted plan.",
+		true,
 	),
 });
 
@@ -405,12 +419,112 @@ const SandboxSettingsSchema = Type.Object({
 	),
 });
 
+const AutoModeSettingsSchema = Type.Object({
+	environment: Type.Optional(
+		Type.Array(Type.String(), {
+			description: "Trusted hosts, services, or repo conventions passed to the opt-in auto mode classifier.",
+		}),
+	),
+	allow: Type.Optional(
+		Type.Array(Type.String(), {
+			description: 'Natural-language allow rules for opt-in auto mode (supports "$defaults").',
+		}),
+	),
+	soft_deny: Type.Optional(
+		Type.Array(Type.String(), {
+			description: 'Natural-language soft-deny rules for opt-in auto mode (supports "$defaults").',
+		}),
+	),
+	hard_deny: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				'Natural-language or "literal:<substring>" hard-deny rules for opt-in auto mode (supports "$defaults").',
+		}),
+	),
+	classifyAllShell: Type.Optional(
+		Type.Boolean({
+			description: "Classify every shell command in auto mode instead of fast-pathing read-only commands.",
+		}),
+	),
+	model: Type.Optional(
+		Type.String({
+			description: "Optional model pattern used by the opt-in auto mode classifier.",
+		}),
+	),
+});
+
+const WorktreeSettingsSchema = Type.Object({
+	baseRef: Type.Optional(
+		Type.String({
+			description: "Default git ref or branch to branch new worktrees from.",
+		}),
+	),
+	sparsePaths: Type.Optional(
+		Type.Array(Type.String(), {
+			description: "Cone-mode git sparse-checkout paths when creating new worktrees.",
+		}),
+	),
+	symlinkDirectories: Type.Optional(
+		Type.Array(Type.String(), {
+			description: "Repository-relative directories symlinked into new worktrees (e.g. node_modules).",
+		}),
+	),
+});
+
+const CrossSessionInboundSchema = Type.Union([Type.Literal("accept"), Type.Literal("hold"), Type.Literal("refuse")], {
+	description:
+		'Inbound policy for cross-session UDS messages ("accept", "hold", or "refuse"). Defaults to "hold" interactively and "refuse" in headless mode.',
+});
+
+const CrossSessionSettingsSchema = Type.Object({
+	enabled: Type.Optional(
+		Type.Boolean({
+			description: "Opt in to local cross-session UDS messaging (list_agents and send_message).",
+		}),
+	),
+	crossSessionInbound: Type.Optional(CrossSessionInboundSchema),
+});
+
 /** Properties added to `SettingsSchema`, one per block of section 5. */
 export const NycodeSettingsProperties = {
 	permissions: Type.Optional(PermissionsSettingsSchema),
+	autoMode: Type.Optional(AutoModeSettingsSchema),
+	worktree: Type.Optional(WorktreeSettingsSchema),
+	disableWorkflows: Type.Optional(
+		Type.Boolean({ description: "Disable deterministic multi-agent workflows (the workflow tool)." }),
+	),
+	crossSession: Type.Optional(CrossSessionSettingsSchema),
+	crossSessionInbound: Type.Optional(CrossSessionInboundSchema),
 	sandbox: Type.Optional(SandboxSettingsSchema),
 	allowManagedPermissionRulesOnly: Type.Optional(
 		Type.Boolean({ description: "When set in managed settings, ignore permission rules from lower scopes." }),
+	),
+	allowManagedModsOnly: Type.Optional(
+		Type.Boolean({
+			description:
+				"When set in managed settings, allow only built-in, managed, and declarative components (strips third-party executable extensions).",
+		}),
+	),
+	forceHotReloadPrompt: Type.Optional(
+		Type.Boolean({
+			description:
+				"When set in managed settings, require interactive confirmation before hot-reloading modified extensions.",
+		}),
+	),
+	strictKnownMarketplaces: Type.Optional(
+		Type.Array(Type.Unknown(), {
+			description: "When set in managed settings, allow plugin installation only from matching marketplaces.",
+		}),
+	),
+	blockedMarketplaces: Type.Optional(
+		Type.Array(Type.Unknown(), {
+			description: "When set in managed settings, deny plugin installation from matching marketplaces.",
+		}),
+	),
+	extensionsIsolation: Type.Optional(
+		Type.Union([Type.Literal("worker"), Type.Literal("in-process"), Type.Literal("auto")], {
+			description: 'Execution isolation mode for third-party extensions ("worker", "in-process", or "auto").',
+		}),
 	),
 	harness: Type.Optional(HarnessSettingsSchema),
 	subagent: Type.Optional(SubagentSettingsSchema),

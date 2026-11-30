@@ -5,6 +5,8 @@
  * createAgentSession() options. The SDK does the heavy lifting.
  */
 
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync, unlinkSync } from "node:fs";
 import * as os from "node:os";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
@@ -12,7 +14,15 @@ import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@nycode/ai";
 import { setCapabilityOverrides } from "@nycode/tui";
 import chalk from "chalk";
-import { type Args, isValidThinkingLevel, type Mode, normalizeSessionName, parseArgs, printHelp } from "./cli/args.ts";
+import {
+	type Args,
+	isSafeWorktreeNameArg,
+	isValidThinkingLevel,
+	type Mode,
+	normalizeSessionName,
+	parseArgs,
+	printHelp,
+} from "./cli/args.ts";
 import {
 	type AuthCheckResult,
 	checkProviderAuth,
@@ -49,6 +59,9 @@ import {
 } from "./core/agent-session-services.ts";
 import { formatNoModelsAvailableMessage } from "./core/auth-guidance.ts";
 import { AuthStorage, InMemoryAuthStorageBackend, ReadOnlyAuthStorage } from "./core/auth-storage.ts";
+import { attachBgSession, type BgCliSubcommand, runBgCliCommand } from "./core/bg-sessions/client.ts";
+import { BgDaemonServer, spawnDetachedBgProcess } from "./core/bg-sessions/daemon.ts";
+import { type BgSessionWorktree, findLiveBgSessionForSessionFile } from "./core/bg-sessions/store.ts";
 import { exportFromFile } from "./core/export-html/index.ts";
 import type { InlineExtension } from "./core/extensions/types.ts";
 import { applyHttpProxySettings, configureHttpDispatcher } from "./core/http-dispatcher.ts";
@@ -57,8 +70,10 @@ import { resolveCliModel, resolveModelScopeWithDiagnostics, type ScopedModel } f
 import { ModelRuntime } from "./core/model-runtime.ts";
 import { restoreStdout, takeOverStdout } from "./core/output-guard.ts";
 import type { ProgressEvent } from "./core/package-manager.ts";
+import { runAutoModeCommand } from "./core/permissions/auto-classifier/cli.ts";
 import { setBypassDisabledByCli, setBypassState } from "./core/permissions/bypass-state.ts";
 import { setPermissionPromptsEnabled } from "./core/permissions/gate.ts";
+import { runPluginCli } from "./core/plugins/cli.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
 import type { CreateAgentSessionOptions } from "./core/sdk.ts";
 import {
@@ -72,6 +87,15 @@ import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/setti
 import { SettingsManager } from "./core/settings-manager.ts";
 import { printTimings, resetTimings, time } from "./core/timings.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
+import {
+	buildTmuxWorktreeArgs,
+	createWorktree,
+	type ManagedWorktree,
+	type PrRef,
+	type PrSessionCandidate,
+	parsePrRef,
+	resolveFromPr,
+} from "./core/worktree/manager.ts";
 import { builtInExtensions } from "./extensions/index.ts";
 import { loadMcpCommand } from "./extensions/mcp/cli/cli.lazy.ts";
 import {
@@ -96,6 +120,63 @@ import { isLocalPath, normalizePath, resolvePath } from "./utils/paths.ts";
 import { cleanupWindowsSelfUpdateQuarantine } from "./utils/windows-self-update.ts";
 
 const EXTENSION_LOAD_FAILURE_HINT = `Hint: Start without extensions using "${APP_NAME} -ne".`;
+const BG_SUBCOMMANDS: readonly BgCliSubcommand[] = ["agents", "attach", "logs", "stop", "kill", "rm", "respawn"];
+
+function isBgCliSubcommand(value: string | undefined): value is BgCliSubcommand {
+	return value !== undefined && (BG_SUBCOMMANDS as readonly string[]).includes(value);
+}
+
+function stripWorktreeAndTmuxArgs(args: readonly string[]): string[] {
+	const out: string[] = [];
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i];
+		if (arg === "--") {
+			out.push(...args.slice(i));
+			break;
+		}
+		if (arg === "--tmux" || arg.startsWith("--worktree=")) continue;
+		if (arg === "-w" || arg === "--worktree") {
+			const next = args[i + 1];
+			if (next !== undefined && isSafeWorktreeNameArg(next)) i++;
+			continue;
+		}
+		out.push(arg);
+	}
+	return out;
+}
+
+function extractSessionPrRef(session: { name?: string; allMessagesText?: string; prRef?: PrRef }): PrRef | undefined {
+	if (session.prRef) return session.prRef;
+	for (const text of [session.name, session.allMessagesText]) {
+		if (!text) continue;
+		const match = text.match(
+			/https?:\/\/(?:(?:www\.)?github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+|[^/\s]*gitlab[^/\s]*\/.+?\/-\/merge_requests\/\d+|(?:www\.)?bitbucket\.org\/[^/\s]+\/[^/\s]+\/pull-requests\/\d+)/i,
+		);
+		if (match) {
+			const parsed = parsePrRef(match[0]);
+			if (parsed) return parsed;
+		}
+	}
+	return undefined;
+}
+
+function parseBgWorktreeEnv(raw: string | undefined): BgSessionWorktree | undefined {
+	if (!raw) return undefined;
+	try {
+		const parsed = JSON.parse(raw) as Partial<BgSessionWorktree>;
+		if (typeof parsed.dir === "string" && typeof parsed.branch === "string" && typeof parsed.repoRoot === "string") {
+			return {
+				dir: parsed.dir,
+				branch: parsed.branch,
+				repoRoot: parsed.repoRoot,
+				...(typeof parsed.baseSha === "string" ? { baseSha: parsed.baseSha } : {}),
+			};
+		}
+	} catch {
+		// Ignore malformed env
+	}
+	return undefined;
+}
 
 /**
  * Read all content from piped stdin.
@@ -504,6 +585,58 @@ export async function createSessionManager(
 		}
 	}
 
+	if (parsed.fromPr !== undefined) {
+		const localSessions = await SessionManager.list(cwd, sessionDir);
+		const allSessions = await SessionManager.listAll(sessionDir);
+		const seenPaths = new Set<string>();
+		const candidates: PrSessionCandidate[] = [];
+		for (const s of [...localSessions, ...allSessions]) {
+			if (seenPaths.has(s.path)) continue;
+			seenPaths.add(s.path);
+			candidates.push({
+				id: s.id,
+				path: s.path,
+				name: s.name,
+				cwd: s.cwd,
+				prRef: extractSessionPrRef(s as { name?: string; allMessagesText?: string; prRef?: PrRef }),
+			});
+		}
+		const resolved = await resolveFromPr({
+			cwd,
+			value: typeof parsed.fromPr === "string" ? parsed.fromPr : undefined,
+			sessions: candidates,
+		});
+		if (resolved.kind === "matched") {
+			return openSessionOrExit(resolved.session.path, sessionDir);
+		}
+		if (resolved.prRef?.branch) {
+			try {
+				execFileSync("git", ["checkout", resolved.prRef.branch], { cwd, stdio: "inherit" });
+			} catch {
+				if (resolved.prRef.number !== undefined) {
+					try {
+						execFileSync("gh", ["pr", "checkout", String(resolved.prRef.number)], { cwd, stdio: "inherit" });
+					} catch (error: unknown) {
+						const message = error instanceof Error ? error.message : String(error);
+						console.error(chalk.red(`Error: ${resolved.reason} (checkout failed: ${message})`));
+						process.exit(1);
+					}
+				} else {
+					console.error(chalk.red(`Error: ${resolved.reason}`));
+					process.exit(1);
+				}
+			}
+			console.error(
+				chalk.dim(
+					`No existing session linked to PR ${resolved.prRef.url}; checked out branch ${resolved.prRef.branch} for a new session.`,
+				),
+			);
+			return SessionManager.create(cwd, sessionDir, { id: parsed.sessionId });
+		}
+		console.error(chalk.red(`Error: ${resolved.reason}`));
+		process.exit(1);
+	}
+
 	if (parsed.resume) {
 		if (appMode !== "interactive") {
 			console.error(
@@ -785,6 +918,27 @@ export async function main(args: string[], options?: MainOptions) {
 		return;
 	}
 
+	if (args[0] === "plugin") {
+		const res = await runPluginCli(args.slice(1), { cwd, agentDir });
+		if (res.output) console.log(res.output);
+		if (res.error) console.error(chalk.red(`Error: ${res.error}`));
+		process.exitCode = res.exitCode;
+		return;
+	}
+
+	if (args[0] === "auto-mode") {
+		process.exitCode = await runAutoModeCommand(args.slice(1), {
+			cwd,
+			settingsFile: join(agentDir, "settings.json"),
+		});
+		return;
+	}
+
+	if (isBgCliSubcommand(args[0])) {
+		process.exitCode = await runBgCliCommand(args[0], args.slice(1), { agentDir });
+		return;
+	}
+
 	const parsed = parseArgs(args);
 	if (parsed.diagnostics.length > 0) {
 		for (const d of parsed.diagnostics) {
@@ -813,6 +967,76 @@ export async function main(args: string[], options?: MainOptions) {
 			process.exit(1);
 		}
 		console.log(`Exported to: ${result}`);
+		process.exit(0);
+	}
+
+	let createdWorktree: ManagedWorktree | undefined;
+	if (parsed.worktree !== undefined && !parsed.help && parsed.listModels === undefined) {
+		const projectTrusted = parsed.projectTrustOverride === true || new ProjectTrustStore(agentDir).get(cwd) === true;
+		const wtSettings = SettingsManager.create(cwd, agentDir, { projectTrusted }).getSettings().worktree;
+		const wtResult = await createWorktree({
+			repoCwd: cwd,
+			name: typeof parsed.worktree === "string" ? parsed.worktree : undefined,
+			baseRef: wtSettings?.baseRef,
+			sparsePaths: wtSettings?.sparsePaths,
+			symlinkDirectories: wtSettings?.symlinkDirectories,
+			projectTrusted,
+		});
+		if (wtResult.kind === "error") {
+			console.error(chalk.red(`Error: Failed to create worktree: ${wtResult.error}`));
+			process.exit(1);
+		}
+		createdWorktree = wtResult.worktree;
+		if (parsed.tmux) {
+			const windowName = typeof parsed.worktree === "string" ? parsed.worktree : basename(wtResult.worktree.dir);
+			const childArgs = stripWorktreeAndTmuxArgs(args);
+			const command = [process.execPath, process.argv[1] ?? "", ...childArgs].filter(Boolean);
+			const tmuxArgs = buildTmuxWorktreeArgs({
+				worktreeDir: wtResult.worktree.dir,
+				windowName,
+				command,
+			});
+			try {
+				execFileSync("tmux", tmuxArgs, { cwd: wtResult.worktree.dir, stdio: "inherit" });
+			} catch (error: unknown) {
+				const message = error instanceof Error ? error.message : String(error);
+				console.error(chalk.red(`Error: Failed to open tmux window: ${message}`));
+				process.exit(1);
+			}
+			console.log(`Opened worktree ${wtResult.worktree.dir} in tmux window "${windowName}".`);
+			process.exit(0);
+		}
+		cwd = wtResult.worktree.dir;
+		process.chdir(cwd);
+	}
+
+	if (parsed.background && !parsed.help && parsed.listModels === undefined && process.env.NYCODE_BG_DAEMON !== "1") {
+		const bgId = `bg-${randomUUID().slice(0, 8)}`;
+		const childArgs = [process.argv[1] ?? "", ...stripWorktreeAndTmuxArgs(args)].filter(Boolean);
+		const bgWorktree: BgSessionWorktree | undefined = createdWorktree
+			? {
+					dir: createdWorktree.dir,
+					branch: createdWorktree.branch,
+					repoRoot: createdWorktree.repoRoot,
+					baseSha: createdWorktree.baseSha,
+				}
+			: undefined;
+		const spawned = spawnDetachedBgProcess({
+			command: process.execPath,
+			args: childArgs,
+			cwd,
+			env: {
+				...process.env,
+				NYCODE_BG_DAEMON: "1",
+				NYCODE_BG_ID: bgId,
+				...(bgWorktree ? { NYCODE_BG_WORKTREE: JSON.stringify(bgWorktree) } : {}),
+			},
+		});
+		if (spawned.kind === "error") {
+			console.error(chalk.red(`Error: ${spawned.error}`));
+			process.exit(1);
+		}
+		console.log(`Started background session ${bgId} (pid ${spawned.pid})`);
 		process.exit(0);
 	}
 
@@ -928,6 +1152,35 @@ export async function main(args: string[], options?: MainOptions) {
 	let sessionManager = forkSnapshot
 		? openSessionOrExit(forkSnapshot.sessionFileSnapshotPath, sessionDir, cwd)
 		: await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager, appMode);
+	const resolvedSessionFile = sessionManager.getSessionFile();
+	if (
+		resolvedSessionFile &&
+		(parsed.session !== undefined || parsed.resume === true || parsed.fromPr !== undefined) &&
+		appMode === "interactive" &&
+		process.stdin.isTTY &&
+		process.stdout.isTTY &&
+		process.env.NYCODE_BG_DAEMON !== "1"
+	) {
+		const liveBg = findLiveBgSessionForSessionFile(agentDir, resolvedSessionFile);
+		if (liveBg) {
+			console.error(chalk.dim(`Session is owned by live background daemon ${liveBg.id}; attaching...`));
+			const attachResult = await attachBgSession({
+				agentDir,
+				target: liveBg.id,
+				input: process.stdin,
+				output: process.stdout,
+			});
+			stopThemeWatcher();
+			if (attachResult.kind === "error") {
+				console.error(chalk.red(`Error: ${attachResult.error}`));
+				process.exitCode = 1;
+			} else if (attachResult.kind === "rejected") {
+				console.error(chalk.red(`Error: ${attachResult.reason}`));
+				process.exitCode = 1;
+			}
+			return;
+		}
+	}
 	const missingSessionCwdIssue = getMissingSessionCwdIssue(sessionManager, cwd);
 	if (missingSessionCwdIssue) {
 		if (appMode === "interactive") {
@@ -1237,63 +1490,83 @@ export async function main(args: string[], options?: MainOptions) {
 			.finally(() => clearTimeout(timeout));
 	}
 
-	if (appMode === "rpc") {
-		printTimings();
-		await runRpcMode(runtime);
-	} else if (appMode === "interactive") {
-		announcePackageInstalls = false;
-		const interactiveMode = new InteractiveMode(runtime, {
-			migratedProviders,
-			startupDiagnostics,
-			// A fallback to another model is already in startupDiagnostics.
-			modelFallbackMessage: session.model ? undefined : modelFallbackMessage,
-			autoTrustOnReloadCwd,
-			initialMessage,
-			initialImages,
-			initialMessages: parsed.messages,
-			verbose: parsed.verbose,
-			tuiMode: parsed.tuiMode,
-			initialThemeSetting: parsed.useTheme,
+	let bgDaemon: BgDaemonServer | undefined;
+	const bgSessionFile = sessionManager.getSessionFile();
+	if (process.env.NYCODE_BG_DAEMON === "1" && bgSessionFile) {
+		bgDaemon = new BgDaemonServer({
+			agentDir,
+			id: process.env.NYCODE_BG_ID || undefined,
+			name: parsed.name,
+			sessionId: sessionManager.getSessionId(),
+			sessionFile: bgSessionFile,
+			cwd: sessionManager.getCwd(),
+			version: VERSION,
+			worktree: parseBgWorktreeEnv(process.env.NYCODE_BG_WORKTREE),
 		});
-		if (startupBenchmark) {
-			await interactiveMode.init();
-			time("interactiveMode.init");
-			// Give the TUI's stdin handler a brief chance to consume terminal query replies
-			// (Kitty keyboard protocol, device attributes, cell size) before restoring the terminal.
-			await new Promise((resolve) => setTimeout(resolve, 150));
-			interactiveMode.stop();
-			await runtime.dispose();
-			stopThemeWatcher();
+		await bgDaemon.start();
+	}
+
+	try {
+		if (appMode === "rpc") {
 			printTimings();
-			if (process.stdout.writableLength > 0) {
-				await new Promise<void>((resolve) => process.stdout.once("drain", resolve));
+			await runRpcMode(runtime);
+		} else if (appMode === "interactive") {
+			announcePackageInstalls = false;
+			const interactiveMode = new InteractiveMode(runtime, {
+				migratedProviders,
+				startupDiagnostics,
+				// A fallback to another model is already in startupDiagnostics.
+				modelFallbackMessage: session.model ? undefined : modelFallbackMessage,
+				autoTrustOnReloadCwd,
+				initialMessage,
+				initialImages,
+				initialMessages: parsed.messages,
+				verbose: parsed.verbose,
+				tuiMode: parsed.tuiMode,
+				initialThemeSetting: parsed.useTheme,
+			});
+			if (startupBenchmark) {
+				await interactiveMode.init();
+				time("interactiveMode.init");
+				// Give the TUI's stdin handler a brief chance to consume terminal query replies
+				// (Kitty keyboard protocol, device attributes, cell size) before restoring the terminal.
+				await new Promise((resolve) => setTimeout(resolve, 150));
+				interactiveMode.stop();
+				await runtime.dispose();
+				stopThemeWatcher();
+				printTimings();
+				if (process.stdout.writableLength > 0) {
+					await new Promise<void>((resolve) => process.stdout.once("drain", resolve));
+				}
+				if (process.stderr.writableLength > 0) {
+					await new Promise<void>((resolve) => process.stderr.once("drain", resolve));
+				}
+				return;
 			}
-			if (process.stderr.writableLength > 0) {
-				await new Promise<void>((resolve) => process.stderr.once("drain", resolve));
+
+			printTimings();
+			await interactiveMode.run();
+		} else {
+			printTimings();
+			const exitCode = await runPrintMode(runtime, {
+				mode: toPrintOutputMode(appMode),
+				outputFormat: parsed.outputFormat,
+				jsonSchema: parsedJsonSchema,
+				forwardSubagentText: parsed.forwardSubagentText,
+				includeHookEvents: parsed.includeHookEvents,
+				verbatimPrompts: parsed.verbatimPrompts,
+				messages: parsed.messages,
+				initialMessage,
+				initialImages,
+			});
+			stopThemeWatcher();
+			restoreStdout();
+			if (exitCode !== 0) {
+				process.exitCode = exitCode;
 			}
 			return;
 		}
-
-		printTimings();
-		await interactiveMode.run();
-	} else {
-		printTimings();
-		const exitCode = await runPrintMode(runtime, {
-			mode: toPrintOutputMode(appMode),
-			outputFormat: parsed.outputFormat,
-			jsonSchema: parsedJsonSchema,
-			forwardSubagentText: parsed.forwardSubagentText,
-			includeHookEvents: parsed.includeHookEvents,
-			verbatimPrompts: parsed.verbatimPrompts,
-			messages: parsed.messages,
-			initialMessage,
-			initialImages,
-		});
-		stopThemeWatcher();
-		restoreStdout();
-		if (exitCode !== 0) {
-			process.exitCode = exitCode;
-		}
-		return;
+	} finally {
+		await bgDaemon?.stop("Session exited", "exited");
 	}
 }

@@ -20,6 +20,8 @@ import { ModelRuntime } from "./model-runtime.ts";
 import type { ResourceLoader } from "./resource-loader.ts";
 import { DefaultResourceLoader } from "./resource-loader.ts";
 import { getDefaultSessionDir, SessionManager } from "./session-manager.ts";
+import { TranscriptMirrorBatcher } from "./session-store/mirror-batcher.ts";
+import type { SessionStore, SessionStoreFlushMode } from "./session-store/types.ts";
 import {
 	applyToolModifiers,
 	DEFAULT_TOOL_NAMES,
@@ -101,6 +103,10 @@ export interface CreateAgentSessionOptions {
 
 	/** Session manager. Default: SessionManager.create(cwd) */
 	sessionManager?: SessionManager;
+	/** Optional external SessionStore for mirroring transcript entries asynchronously. */
+	sessionStore?: SessionStore;
+	/** Flush policy for mirrored writes to `sessionStore` ("batched" | "eager"). Default: "batched". */
+	sessionStoreFlush?: SessionStoreFlushMode;
 
 	/** Settings manager. Default: SettingsManager.create(cwd, agentDir) */
 	settingsManager?: SettingsManager;
@@ -224,6 +230,19 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 
 	const settingsManager = options.settingsManager ?? SettingsManager.create(cwd, agentDir);
 	const sessionManager = options.sessionManager ?? SessionManager.create(cwd, getDefaultSessionDir(cwd, agentDir));
+	if (options.sessionStore) {
+		const mirrorBatcher = new TranscriptMirrorBatcher({
+			store: options.sessionStore,
+			flushMode: options.sessionStoreFlush ?? "batched",
+			onWritesLost: (event) => {
+				sessionManager.notifyWritesLost(event);
+			},
+		});
+		sessionManager.attachMirrorBatcher(mirrorBatcher, {
+			projectKey: cwd,
+			sessionId: sessionManager.getSessionId(),
+		});
+	}
 
 	if (!resourceLoader) {
 		resourceLoader = new DefaultResourceLoader({ cwd, agentDir, settingsManager });

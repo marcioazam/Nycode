@@ -25,6 +25,7 @@ import {
 	normalizeBuildSystemPromptOptions,
 } from "../system-prompt.ts";
 import type { VirtualModelDefinition } from "../virtual-models.ts";
+import { dispatchTieredToolCall, hasCustomTiers, sortExtensionsByTier } from "./isolation/tiers.ts";
 import type {
 	AgentBeforeSettleEvent,
 	BeforeAgentStartCustomEvent,
@@ -274,7 +275,8 @@ export async function emitSessionShutdownEvent(
 }
 
 function snapshotEventHandlers(extensions: Extension[], event: ExtensionEvent["type"]) {
-	return extensions.map((ext) => ({ ext, handlers: ext.handlers.get(event)?.slice() ?? [] }));
+	const ordered = hasCustomTiers(extensions) ? sortExtensionsByTier(extensions) : extensions;
+	return ordered.map((ext) => ({ ext, handlers: ext.handlers.get(event)?.slice() ?? [] }));
 }
 
 function sameMessages(left: AgentMessage[], right: AgentMessage[]): boolean {
@@ -739,7 +741,16 @@ export class ExtensionRunner {
 		if (!this.staleMessage) {
 			this.staleMessage = message;
 			this.runtime.invalidate(message);
+			void this.disposeIsolatedExtensions().catch(() => undefined);
 		}
+	}
+
+	async disposeIsolatedExtensions(): Promise<void> {
+		const disposers = this.extensions
+			.map((ext) => ext.disposeWorker)
+			.filter((dispose): dispose is () => Promise<void> => dispose !== undefined);
+		if (disposers.length === 0) return;
+		await Promise.allSettled(disposers.map((dispose) => dispose()));
 	}
 
 	private assertActive(): void {
@@ -1269,6 +1280,9 @@ export class ExtensionRunner {
 
 	async emitToolCall(event: ToolCallEvent): Promise<ToolCallEventResult | undefined> {
 		const ctx = this.createContext();
+		if (hasCustomTiers(this.extensions)) {
+			return dispatchTieredToolCall(this.extensions, event, ctx);
+		}
 		let result: ToolCallEventResult | undefined;
 
 		for (const { handlers } of snapshotEventHandlers(this.extensions, "tool_call")) {

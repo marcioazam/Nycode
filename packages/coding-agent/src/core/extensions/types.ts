@@ -1643,12 +1643,59 @@ export interface ResolvedCommand extends RegisteredCommand {
 }
 
 // ============================================================================
+// Extension Tiers, Origin & Isolation Policy
+// ============================================================================
+
+/** Tiers ordered from outermost (highest authority) to innermost. */
+export const EXTENSION_TIERS = ["prepend", "user", "append", "builtin", "core"] as const;
+export type ExtensionTier = (typeof EXTENSION_TIERS)[number];
+
+export type ExtensionOriginSource = "builtin" | "managed" | "user" | "project" | "marketplace";
+
+/** Host-stamped identity of an extension; never supplied by the extension itself. */
+export interface ExtensionOrigin {
+	readonly extensionId: string;
+	readonly tier: ExtensionTier;
+	readonly source: ExtensionOriginSource;
+	readonly isolated: boolean;
+}
+
+/** Middleware control passed as an optional third argument to tiered event handlers. */
+export interface ExtensionMiddlewareControl<TEvent, TResult> {
+	(event?: TEvent): Promise<TResult>;
+	/** Jump directly to targetTier (permitted only for prepend/builtin/core tiers). */
+	to(targetTier: ExtensionTier, event?: TEvent): Promise<TResult>;
+	readonly origin: ExtensionOrigin;
+	readonly budgetMs: number;
+}
+
+/** Matcher for marketplace governance rules (`strictKnownMarketplaces` / `blockedMarketplaces`). */
+export type MarketplaceMatcher =
+	| { kind: "name"; name: string }
+	| { kind: "host"; host: string }
+	| { kind: "prefix"; prefix: string }
+	| { kind: "repo"; repo: string };
+
+/** Enterprise governance policy read from `managed-settings.json`. */
+export interface ManagedExtensionPolicy {
+	allowManagedModsOnly?: boolean;
+	forceHotReloadPrompt?: boolean;
+	strictKnownMarketplaces?: MarketplaceMatcher[];
+	blockedMarketplaces?: MarketplaceMatcher[];
+	extensionsIsolation?: "worker" | "in-process";
+}
+
+// ============================================================================
 // Extension API
 // ============================================================================
 
 /** Handler function type for events */
-// biome-ignore lint/suspicious/noConfusingVoidType: void allows bare return statements
-export type ExtensionHandler<E, R = undefined> = (event: E, ctx: ExtensionContext) => Promise<R | void> | R | void;
+export type ExtensionHandler<E, R = undefined> = (
+	event: E,
+	ctx: ExtensionContext,
+	next?: ExtensionMiddlewareControl<E, R | undefined>,
+	// biome-ignore lint/suspicious/noConfusingVoidType: void allows bare return statements
+) => Promise<R | void> | R | void;
 
 /**
  * ExtensionAPI passed to extension factory functions.
@@ -1732,28 +1779,37 @@ export interface ExtensionAPI {
 	// Tool Registration
 	// =========================================================================
 
-	/** Register a tool that the LLM can call. */
+	/** Register a tool that the LLM can call. Returns a disposer that unregisters it. */
 	registerTool<TParams extends TSchema = TSchema, TDetails = unknown, TState = any>(
 		tool: ToolDefinition<TParams, TDetails, TState>,
-	): void;
+	): () => void;
+
+	/** Unregister a tool previously registered by this extension. Returns true if removed. */
+	unregisterTool(name: string): boolean;
 
 	// =========================================================================
 	// Command, Shortcut, Flag Registration
 	// =========================================================================
 
-	/** Register a custom command. */
-	registerCommand(name: string, options: Omit<RegisteredCommand, "name" | "sourceInfo">): void;
+	/** Register a custom command. Returns a disposer that unregisters it. */
+	registerCommand(name: string, options: Omit<RegisteredCommand, "name" | "sourceInfo">): () => void;
 
-	/** Register a keyboard shortcut. */
+	/** Unregister a command previously registered by this extension. Returns true if removed. */
+	unregisterCommand(name: string): boolean;
+
+	/** Register a keyboard shortcut. Returns a disposer that unregisters it. */
 	registerShortcut(
 		shortcut: KeyId,
 		options: {
 			description?: string;
 			handler: (ctx: ExtensionContext) => Promise<void> | void;
 		},
-	): void;
+	): () => void;
 
-	/** Register a CLI flag. */
+	/** Unregister a keyboard shortcut previously registered by this extension. Returns true if removed. */
+	unregisterShortcut(shortcut: KeyId): boolean;
+
+	/** Register a CLI flag. Returns a disposer that unregisters it. */
 	registerFlag(
 		name: string,
 		options:
@@ -1767,7 +1823,10 @@ export interface ExtensionAPI {
 					type: "string";
 					default?: string;
 			  },
-	): void;
+	): () => void;
+
+	/** Unregister a CLI flag previously registered by this extension. Returns true if removed. */
+	unregisterFlag(name: string): boolean;
 
 	/** Get the value of a registered CLI flag. */
 	getFlag(name: string): boolean | string | undefined;
@@ -2112,8 +2171,8 @@ export interface ProviderClassifierModelConfig extends ProviderModelConfigBase {
 /** Configuration for a model within a provider. */
 export type ProviderModelConfig = ProviderChatModelConfig | ProviderImageModelConfig | ProviderClassifierModelConfig;
 
-/** Extension factory function type. Supports both sync and async initialization. */
-export type ExtensionFactory = (nycode: ExtensionAPI) => void | Promise<void>;
+/** Extension factory function type. Supports both sync and async initialization, and optional disposer return. */
+export type ExtensionFactory = (nycode: ExtensionAPI) => void | (() => void) | Promise<void> | Promise<() => void>;
 
 export type InlineExtension =
 	| ExtensionFactory
@@ -2358,6 +2417,12 @@ export interface Extension {
 	hidden?: boolean;
 	/** See {@link InlineExtension}. */
 	replaceable?: boolean;
+	/** Authority tier assigned by the host loader (`prepend`..`core`). Defaults to `"builtin"` when omitted. */
+	tier?: ExtensionTier;
+	/** Host-stamped origin metadata for anti-spoofing and auditing. */
+	origin?: ExtensionOrigin;
+	/** Disposes an isolated worker backing this extension, if any. */
+	disposeWorker?: () => Promise<void>;
 	sourceInfo: SourceInfo;
 	handlers: Map<string, HandlerFn[]>;
 	tools: Map<string, RegisteredTool>;

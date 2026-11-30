@@ -947,6 +947,11 @@
           "const": "disable",
           "description": "Disable bypass permissions mode across CLI, settings, and interactive toggles."
         },
+        "disableAutoMode": {
+          "type": "string",
+          "const": "disable",
+          "description": "Disable opt-in auto permission mode across CLI, settings, and interactive toggles."
+        },
         "defaultMode": {
           "anyOf": [
             {
@@ -1016,6 +1021,117 @@
           "description": "Gitignore-style path globs excluded from working directory write scope."
         }
       }
+    },
+    "autoMode": {
+      "type": "object",
+      "properties": {
+        "environment": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Trusted hosts, services, or repo conventions passed to the opt-in auto mode classifier."
+        },
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Natural-language allow rules for opt-in auto mode (supports \"$defaults\")."
+        },
+        "soft_deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Natural-language soft-deny rules for opt-in auto mode (supports \"$defaults\")."
+        },
+        "hard_deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Natural-language or \"literal:<substring>\" hard-deny rules for opt-in auto mode (supports \"$defaults\")."
+        },
+        "classifyAllShell": {
+          "type": "boolean",
+          "description": "Classify every shell command in auto mode instead of fast-pathing read-only commands."
+        },
+        "model": {
+          "type": "string",
+          "description": "Optional model pattern used by the opt-in auto mode classifier."
+        }
+      }
+    },
+    "worktree": {
+      "type": "object",
+      "properties": {
+        "baseRef": {
+          "type": "string",
+          "description": "Default git ref or branch to branch new worktrees from."
+        },
+        "sparsePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Cone-mode git sparse-checkout paths when creating new worktrees."
+        },
+        "symlinkDirectories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Repository-relative directories symlinked into new worktrees (e.g. node_modules)."
+        }
+      }
+    },
+    "disableWorkflows": {
+      "type": "boolean",
+      "description": "Disable deterministic multi-agent workflows (the workflow tool)."
+    },
+    "crossSession": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Opt in to local cross-session UDS messaging (list_agents and send_message)."
+        },
+        "crossSessionInbound": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "accept"
+            },
+            {
+              "type": "string",
+              "const": "hold"
+            },
+            {
+              "type": "string",
+              "const": "refuse"
+            }
+          ],
+          "description": "Inbound policy for cross-session UDS messages (\"accept\", \"hold\", or \"refuse\"). Defaults to \"hold\" interactively and \"refuse\" in headless mode."
+        }
+      }
+    },
+    "crossSessionInbound": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "accept"
+        },
+        {
+          "type": "string",
+          "const": "hold"
+        },
+        {
+          "type": "string",
+          "const": "refuse"
+        }
+      ],
+      "description": "Inbound policy for cross-session UDS messages (\"accept\", \"hold\", or \"refuse\"). Defaults to \"hold\" interactively and \"refuse\" in headless mode."
     },
     "sandbox": {
       "type": "object",
@@ -1305,6 +1421,41 @@
       "type": "boolean",
       "description": "When set in managed settings, ignore permission rules from lower scopes."
     },
+    "allowManagedModsOnly": {
+      "type": "boolean",
+      "description": "When set in managed settings, allow only built-in, managed, and declarative components (strips third-party executable extensions)."
+    },
+    "forceHotReloadPrompt": {
+      "type": "boolean",
+      "description": "When set in managed settings, require interactive confirmation before hot-reloading modified extensions."
+    },
+    "strictKnownMarketplaces": {
+      "type": "array",
+      "items": {},
+      "description": "When set in managed settings, allow plugin installation only from matching marketplaces."
+    },
+    "blockedMarketplaces": {
+      "type": "array",
+      "items": {},
+      "description": "When set in managed settings, deny plugin installation from matching marketplaces."
+    },
+    "extensionsIsolation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "worker"
+        },
+        {
+          "type": "string",
+          "const": "in-process"
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        }
+      ],
+      "description": "Execution isolation mode for third-party extensions (\"worker\", \"in-process\", or \"auto\")."
+    },
     "harness": {
       "type": "object",
       "properties": {
@@ -1523,6 +1674,15 @@
           },
           "description": "Tools plan mode allows besides the read-only built-ins and the MCP tools that declare readOnlyHint. Names or simple globs, for example \"mcp__docs__*\".",
           "default": []
+        },
+        "plansDirectory": {
+          "type": "string",
+          "description": "Directory where plan markdown files are stored (relative to project root or absolute)."
+        },
+        "showClearContextOnPlanAccept": {
+          "type": "boolean",
+          "description": "Offer the 'Clear context & execute' action when accepting a submitted plan.",
+          "default": true
         }
       }
     },

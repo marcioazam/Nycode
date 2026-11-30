@@ -179,7 +179,7 @@ interface ExecutionOptions {
 	signal: AbortSignal | undefined;
 	memoryLimitBytes: number | undefined;
 	store: Record<string, string>;
-	deterministic?: { startedAt: number; seed: number };
+	deterministic?: { startedAt: number; seed: number; forbidNondeterministicGlobals?: boolean };
 	control?: Control;
 	launch: VmLauncher;
 }
@@ -550,7 +550,11 @@ export class CodemodeSandboxBase {
 			signal: options.signal,
 			memoryLimitBytes: this.memoryLimitBytes,
 			store: serializeStore(options.store),
-			deterministic: { startedAt: options.startedAt, seed: options.seed },
+			deterministic: {
+				startedAt: options.startedAt,
+				seed: options.seed,
+				...(options.forbidNondeterministicGlobals ? { forbidNondeterministicGlobals: true } : {}),
+			},
 			control: { onStarted: options.onStarted, onCall: options.onCall, onIdle: options.onIdle },
 			launch: this.launch,
 		});

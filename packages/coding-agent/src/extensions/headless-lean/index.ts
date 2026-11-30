@@ -147,7 +147,9 @@ export function headlessTools(active: string[], argv: string[]): string[] {
 	// ponytail: o modo plano é lido do argv (a flag `plan` é do plan-mode e getFlag só enxerga as da própria extensão);
 	// um `/plan` vindo por stdin não é visto. Ler o estado pelo barramento do plan-mode se isso passar a importar.
 	const plan = argv.some((a) => a === "--plan" || /^\/plan(\s|$)/.test(a));
-	return active.filter((t) => t !== "question" && t !== "monitor" && (plan || t !== "plan_mode_complete"));
+	return active.filter(
+		(t) => t !== "question" && t !== "monitor" && t !== "enter_plan_mode" && (plan || t !== "plan_mode_complete"),
+	);
 }
 
 /** Ferramentas sem uso medido na sessão headless de topo (item 7). */

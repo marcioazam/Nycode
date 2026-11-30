@@ -33,7 +33,7 @@ import { setBackgroundAgentCounter } from "../_shared/seams/background-agents.ts
 import { errorMessage } from "../_shared/util/values.ts";
 import { skillDirs } from "../skills-compat/index.ts";
 import { announceExternalFinish } from "../todo/external.ts";
-import { buildHookAgent, forkAgent, setKnownMcpAliases } from "./core/child.ts";
+import { bindPlanModeChannel, buildHookAgent, forkAgent, setKnownMcpAliases } from "./core/child.ts";
 import {
 	checkProjectAgentGate,
 	type ModeContext,
@@ -297,6 +297,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	nycode.events?.on(MCP_TOOLS_CHANNEL, (data) => {
 		if (isMcpToolAliases(data)) setKnownMcpAliases(data);
 	});
+	if (nycode.events) bindPlanModeChannel(nycode.events);
 
 	// The hooks extension holds Claude's idle_prompt while a background run is live.
 	setBackgroundAgentCounter(() => activeBackgroundRuns());
@@ -512,7 +513,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 
 	let routingPolicy = loadPolicy();
 	// A function so /subagents-setup can re-register it: the description and schema carry the routing policy.
-	const registerSubagentTool = (): void =>
+	const registerSubagentTool = (): void => {
 		nycode.registerTool({
 			name: "subagent",
 			label: "Subagent",
@@ -712,6 +713,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 			renderResult: (result, { expanded, isPartial }, theme, context) =>
 				renderSubagentResult(result, { expanded, isPartial }, theme, context.args),
 		});
+	};
 	registerSubagentTool();
 	// /subagents-setup: which models and efforts spawned subagents may use (docs/subagent-routing-2026-11-13.md).
 	registerRoutingCommand(nycode, () => {

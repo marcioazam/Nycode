@@ -1,6 +1,6 @@
-/** Modos locais de permissão (contrato: docs/specs/claude-code-parity/bypass-orthogonal.md, que supera permission-modes.md §4).
- * Ask=default, Auto=acceptEdits, Plan=plan; o bypass é um interruptor independente. A autorização real é só do motor nativo (core/permissions). */
-export const PERMISSION_MODES = ["default", "acceptEdits", "plan", "dontAsk"] as const;
+/** Modos locais de permissão (contrato: docs/specs/claude-code-parity/bypass-orthogonal.md + ADR-0007).
+ * Ask=default, Accept Edits=acceptEdits, Auto (Classifier)=auto (opt-in), Plan=plan; o bypass é um interruptor independente. A autorização real é só do motor nativo (core/permissions). */
+export const PERMISSION_MODES = ["default", "acceptEdits", "auto", "plan", "dontAsk"] as const;
 export type PermissionMode = (typeof PERMISSION_MODES)[number];
 
 export const MODE_ENV = "NYCODE_PERMISSION_MODE";
@@ -18,7 +18,7 @@ const ALIASES: Record<string, PermissionMode> = {
 	manual: "default",
 	ask: "default",
 	acceptedits: "acceptEdits",
-	auto: "acceptEdits",
+	auto: "auto",
 	plan: "plan",
 	dontask: "dontAsk",
 	"dont-ask": "dontAsk",
@@ -35,11 +35,11 @@ export function parseMode(raw: unknown): ParsedMode {
 	if (mode) return { ok: true, mode };
 	return {
 		ok: false,
-		error: `Modo desconhecido "${typeof raw === "string" ? raw.slice(0, 40) : ""}". Use ask, auto, plan, dontAsk (ou bypass on|off).`,
+		error: `Modo desconhecido "${typeof raw === "string" ? raw.slice(0, 40) : ""}". Use ask, acceptEdits, auto, plan, dontAsk (ou bypass on|off).`,
 	};
 }
 
-/** default → acceptEdits → plan → default; bypass e dontAsk nunca entram no ciclo Shift+Tab. */
+/** default → acceptEdits → plan → default; bypass, auto (opt-in) e dontAsk nunca entram no ciclo Shift+Tab. */
 export function nextMode(current: PermissionMode): PermissionMode {
 	if (current === "default") return "acceptEdits";
 	if (current === "acceptEdits") return "plan";
@@ -48,7 +48,8 @@ export function nextMode(current: PermissionMode): PermissionMode {
 
 export const MODE_LABEL: Record<PermissionMode, string> = {
 	default: "Ask",
-	acceptEdits: "Auto",
+	acceptEdits: "Accept Edits",
+	auto: "Auto (Classifier)",
 	plan: "Plan",
 	dontAsk: "Don't Ask",
 };

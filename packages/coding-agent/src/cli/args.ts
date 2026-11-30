@@ -85,6 +85,14 @@ export interface Args {
 	includeHookEvents?: boolean;
 	/** Send prompts verbatim without @file, /command, /skill, or template expansion (--verbatim-prompts). */
 	verbatimPrompts?: boolean;
+	/** Run inside an isolated git worktree (-w / --worktree [name]). */
+	worktree?: string | true;
+	/** Open a --worktree session inside a new tmux window (--tmux). */
+	tmux?: boolean;
+	/** Start the session detached in the background (--bg / --background). */
+	background?: boolean;
+	/** Resume or start a session linked to a PR (--from-pr [url|number|branch]). */
+	fromPr?: string | true;
 	messages: string[];
 	fileArgs: string[];
 	/** Unknown flags (potentially extension flags) - map of flag name to value */
@@ -93,6 +101,11 @@ export interface Args {
 }
 
 const VALID_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+const SAFE_WORKTREE_NAME = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+
+export function isSafeWorktreeNameArg(value: string): boolean {
+	return SAFE_WORKTREE_NAME.test(value);
+}
 
 export function isValidThinkingLevel(level: string): level is ThinkingLevel {
 	return VALID_THINKING_LEVELS.includes(level as ThinkingLevel);
@@ -433,6 +446,30 @@ export function parseArgs(args: string[]): Args {
 			result.includeHookEvents = true;
 		} else if (arg === "--verbatim-prompts") {
 			result.verbatimPrompts = true;
+		} else if (arg.startsWith("--worktree=")) {
+			const val = arg.slice("--worktree=".length).trim();
+			result.worktree = val.length > 0 ? val : true;
+		} else if (arg === "-w" || arg === "--worktree") {
+			const next = args[i + 1];
+			if (next !== undefined && isSafeWorktreeNameArg(next)) {
+				result.worktree = args[++i];
+			} else {
+				result.worktree = true;
+			}
+		} else if (arg === "--tmux") {
+			result.tmux = true;
+		} else if (arg === "--bg" || arg === "--background") {
+			result.background = true;
+		} else if (arg.startsWith("--from-pr=")) {
+			const val = arg.slice("--from-pr=".length).trim();
+			result.fromPr = val.length > 0 ? val : true;
+		} else if (arg === "--from-pr") {
+			const next = args[i + 1];
+			if (next !== undefined && !next.startsWith("-") && !next.startsWith("@") && !/\s/.test(next)) {
+				result.fromPr = args[++i];
+			} else {
+				result.fromPr = true;
+			}
 		} else if (arg.startsWith("@")) {
 			if (verbatimPrompts) {
 				result.messages.push(arg);
@@ -507,6 +544,14 @@ ${chalk.bold("Commands:")}
   ${APP_NAME} config [-l]               Open TUI to enable/disable package resources (Tab switches scope)
   ${APP_NAME} auth <command>            Log in or out, print credentials, or check provider readiness
   ${APP_NAME} mcp <command>             Manage MCP servers
+  ${APP_NAME} plugin <command>          Manage plugins (install/uninstall/update/validate/list/details/prune/configure)
+  ${APP_NAME} auto-mode <command>       Inspect or audit opt-in auto mode (defaults/config/critique/reset)
+  ${APP_NAME} agents [--running|--json] List detached background sessions started with --bg
+  ${APP_NAME} attach <id|name>          Attach terminal to a running background session
+  ${APP_NAME} logs <id|name> [-f] [-n]  Show or follow background session logs
+  ${APP_NAME} stop|kill <id|name>       Stop or force-kill a background session (preserves transcript)
+  ${APP_NAME} rm <id|name> [--force]    Remove a background session and its worktree
+  ${APP_NAME} respawn [<id>|--all]      Restart background session(s) on the current binary
   ${APP_NAME} doctor [--json]           Run passive read-only installation and configuration checks
   ${APP_NAME} purge [path] [options]    Remove local sessions and orphan checkpoints (--older-than, --all, --dry-run, --yes)
   ${APP_NAME} <command> --help          Show help for install/remove/uninstall/update/list/config/auth/mcp/doctor/purge
@@ -577,6 +622,10 @@ ${chalk.bold("Options:")}
                                  Control interactive permission prompts ("none" auto-denies ask verdicts)
   --no-permission-prompts        Auto-deny any tool call that would require an interactive permission prompt
   --permission-mode <mode>       Permission mode: default, acceptEdits, plan, dontAsk, bypassPermissions, auto
+  --worktree, -w [name]          Create and run in an isolated git worktree
+  --tmux                         Open a --worktree session inside a new tmux window
+  --bg, --background             Start detached in the background (manage via agents/attach/logs/stop/rm/respawn)
+  --from-pr [url|number|branch]  Resume or start a session linked to a pull request (defaults to current branch PR)
   --offline                      Disable startup network operations (same as NYCODE_OFFLINE=1)
   --                             End option parsing; treat remaining arguments as messages/files
   --help, -h                     Show this help

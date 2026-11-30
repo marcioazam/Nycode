@@ -19,6 +19,9 @@
 import type { Component } from "@nycode/tui";
 import type { ExtensionAPI, MessageRenderOptions, SessionBoundaryDraft } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { hasSubstitution, splitSegments } from "../_shared/shell/shell-split.ts";
+import { isCheckCommand } from "../completion-gate/index.ts";
+import { isSafeCommand } from "../plan-mode/utils.ts";
 import { estadoBg } from "../ui-visual/icons.ts";
 
 type Entry = Record<string, any>;
@@ -51,9 +54,37 @@ const STATES: Record<string, string> = {
 };
 const INSTRUCTION =
 	'Finish the remaining plan items and the final gate (gate-runner), then call subagent {agent: "plan-reviewer"} with ' +
-	"the plan, the /docs record and the git base; fix every gap through workers, review again. Stop only on " +
+	"the plan, the task record and the git base; fix every gap through workers, review again. Stop only on " +
 	"PLAN_REVIEW: complete, or end with PLAN BLOCKED: <reason> (needs a user decision or authorization), " +
 	"PLAN WAITING: <background work> or PLAN CANCELLED (user cancelled).";
+
+const DEV_NULL_REDIRECT = /(?:&|\d{0,3})>>?[ \t]{0,8}\/dev\/null(?=\s|$)/g;
+const DESCRIPTOR_REDIRECT = /\d{0,3}>&(?:\d{1,3}|-)(?=\s|$)/g;
+const WRITE_REDIRECT = /(?:^|[^<])>(?!>)|>>|<>/;
+const CHECK_MUTATING_FLAG =
+	/(?:^|\s)(?:--write|--fix|--fix-unsafe|--in-place|--update|-u|--update-snapshots)(?=\s|=|$)/i;
+
+/**
+ * Returns true when a bash command may mutate files or repository state (and must
+ * therefore invalidate an earlier `PLAN_REVIEW: complete`), and false for read-only
+ * commands or pure test/lint verification commands.
+ */
+export function isMutatingBashCommand(command: string): boolean {
+	const trimmed = command.trim();
+	if (!trimmed) return false;
+	if (isSafeCommand(trimmed)) return false;
+	if (hasSubstitution(trimmed)) return true;
+	const segments = splitSegments(trimmed);
+	if (segments.length === 0) return false;
+	for (const segment of segments) {
+		if (isSafeCommand(segment)) continue;
+		const stripped = segment.replace(DEV_NULL_REDIRECT, " ").replace(DESCRIPTOR_REDIRECT, " ");
+		if (WRITE_REDIRECT.test(stripped)) return true;
+		if (isCheckCommand(segment) && !CHECK_MUTATING_FLAG.test(segment)) continue;
+		return true;
+	}
+	return false;
+}
 
 const role = (e: Entry): string | undefined => (e.type === "message" ? e.message?.role : undefined);
 const blocks = (e: Entry): Entry[] => (Array.isArray(e.message?.content) ? e.message.content : []);
@@ -80,8 +111,13 @@ function gapsOf(before: string): string {
 	return text.replace(/\s+/g, " ").trim().slice(0, GAPS_LIMIT);
 }
 
-export function decidePlanGate(entries: Entry[], enabled = true): GateDecision {
+export interface PlanGateOptions {
+	bashCheck?: boolean;
+}
+
+export function decidePlanGate(entries: Entry[], enabled = true, options?: PlanGateOptions): GateDecision {
 	if (!enabled) return { action: "none" };
+	const bashCheck = options?.bashCheck ?? process.env.NYCODE_PLAN_GATE_BASH_CHECK !== "0";
 	let approved = -1;
 	for (let i = entries.length - 1; i >= 0; i--) {
 		if (entries[i].type === "custom_message" && entries[i].customType === "plan-mode-execute") {
@@ -111,6 +147,8 @@ export function decidePlanGate(entries: Entry[], enabled = true): GateDecision {
 				if (b?.type !== "toolCall") continue;
 				progress++;
 				if (b.name === "edit" || b.name === "write") lastEdit = i;
+				else if (bashCheck && b.name === "bash" && isMutatingBashCommand(String(b.arguments?.command ?? "")))
+					lastEdit = i;
 				if (b.name === "subagent" && callsReviewer(b.arguments)) reviewerCalls.set(String(b.id), i);
 			}
 		}

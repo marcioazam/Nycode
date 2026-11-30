@@ -49,19 +49,19 @@ function sink() {
 
 const env = (e: Record<string, string> = {}): NodeJS.ProcessEnv => ({ ...e });
 
-test("parseMode: aliases ask/auto, bypassPermissions legado distinto e erro explícito", () => {
+test("parseMode: aliases ask/acceptEdits/auto distintos, bypassPermissions legado e erro explícito", () => {
 	assert.deepEqual(parseMode("Manual"), { ok: true, mode: "default" });
 	assert.deepEqual(parseMode("ask"), { ok: true, mode: "default" });
 	assert.deepEqual(parseMode("acceptEdits"), { ok: true, mode: "acceptEdits" });
-	assert.deepEqual(parseMode("AUTO"), { ok: true, mode: "acceptEdits" });
+	assert.deepEqual(parseMode("AUTO"), { ok: true, mode: "auto" });
 	assert.deepEqual(parseMode("plan"), { ok: true, mode: "plan" });
 	assert.deepEqual(parseMode("dontAsk"), { ok: true, mode: "dontAsk" });
 	assert.deepEqual(parseMode("bypassPermissions"), { ok: true, bypass: true });
 	assert.equal(parseMode("unknownMode").ok, false);
 	assert.equal(parseMode(undefined).ok, false);
 	assert.deepEqual(
-		["default", "acceptEdits", "plan", "dontAsk"].map((m) => nextMode(m as never)),
-		["acceptEdits", "plan", "default", "default"],
+		["default", "acceptEdits", "auto", "plan", "dontAsk"].map((m) => nextMode(m as never)),
+		["acceptEdits", "plan", "default", "default", "default"],
 	);
 });
 
@@ -89,7 +89,7 @@ test("largada: --safe vence ambiente antigo; bypass só com disponibilidade; pla
 		createController(env({ NYCODE_PERMISSION_MODE: "acceptEdits" }), () => undefined).current(),
 		"acceptEdits",
 	);
-	assert.equal(createController(env({ NYCODE_PERMISSION_MODE: "auto" }), () => undefined).current(), "acceptEdits");
+	assert.equal(createController(env({ NYCODE_PERMISSION_MODE: "auto" }), () => undefined).current(), "auto");
 	assert.equal(createController(env({ NYCODE_PERMISSION_MODE: "ask" }), () => undefined).current(), "default");
 });
 
@@ -316,21 +316,24 @@ test("plan controller ilegível não altera o estado", () => {
 	assert.equal(c.current(), "acceptEdits");
 });
 
-test("select(auto) = acceptEdits; modos inválidos: erro honesto, sem mudança", () => {
+test("select(auto) = auto (classificador opt-in), distinto de acceptEdits; modos inválidos: erro honesto", () => {
 	const e = env();
 	const s = sink();
 	const c = createController(e, () => undefined);
 	c.bind(s.s);
+	assert.equal(c.select("acceptEdits").ok, true);
+	assert.equal(e.NYCODE_PERMISSION_MODE, "acceptEdits");
+	assert.equal(c.status().label, "Accept Edits");
 	assert.equal(c.select("auto").ok, true);
-	assert.equal(e.NYCODE_PERMISSION_MODE, "acceptEdits");
+	assert.equal(e.NYCODE_PERMISSION_MODE, "auto");
+	assert.equal(c.status().label, "Auto (Classifier)");
 	assert.equal(c.select("xyz").ok, false);
-	assert.equal(e.NYCODE_PERMISSION_MODE, "acceptEdits");
-	assert.equal(c.status().label, "Auto");
+	assert.equal(e.NYCODE_PERMISSION_MODE, "auto");
 });
 
 // Modo sempre visível junto ao bypass. Antes: `⏵⏵ auto on` e/ou o bypass, e Ask limpava a linha.
-// Agora cada parte leva o tipo (a UI pinta ask verde, auto azul, plan roxo, bypass vermelho) e Ask aparece como `⏵ ask`.
-test("status da UI: o modo sempre aparece (ask, auto) e o bypass junto; sem segredos", () => {
+// Agora cada parte leva o tipo (a UI pinta ask verde, acceptEdits/auto azul, plan roxo, bypass vermelho) e Ask aparece como `⏵ ask`.
+test("status da UI: o modo sempre aparece (ask, acceptEdits) e o bypass junto; sem segredos", () => {
 	const e = env({ NYCODE_BYPASS_ELIGIBLE: "1", ANTHROPIC_API_KEY: "segredo-nao-vazar" });
 	const s = sink();
 	const c = createController(e, () => undefined);
@@ -342,10 +345,10 @@ test("status da UI: o modo sempre aparece (ask, auto) e o bypass junto; sem segr
 	const tail = s.status.slice(-4);
 	const asc = process.env.NYCODE_ASCII_ICONS || ["dumb", "linux"].includes(process.env.TERM ?? "");
 	const w = `bypass:${asc ? "!" : "▲"} bypass ligado`; // onda 12, D4: sem emoji
-	const [auto, ask] = asc ? [">> auto", "> ask"] : ["⏵⏵ auto", "⏵ ask"];
+	const [acceptEdits, ask] = asc ? [">> acceptEdits", "> ask"] : ["⏵⏵ acceptEdits", "⏵ ask"];
 	assert.deepEqual(tail, [
-		`acceptEdits:${auto}`,
-		`acceptEdits:${auto} | ${w}`,
+		`acceptEdits:${acceptEdits}`,
+		`acceptEdits:${acceptEdits} | ${w}`,
 		`default:${ask} | ${w}`,
 		`default:${ask}`,
 	]);
@@ -354,7 +357,7 @@ test("status da UI: o modo sempre aparece (ask, auto) e o bypass junto; sem segr
 	c.select("acceptEdits"); // sem sink: não lança
 });
 
-// Cores dos modos: ask verde (success), auto azul (accent), plan roxo (bashMode), bypass vermelho (error).
+// Cores dos modos: ask verde (success), acceptEdits/auto azul (accent), plan roxo (bashMode), bypass vermelho (error).
 test("sinkFor: pinta cada parte com a cor do modo e junta com · em dim", async () => {
 	let visto: string | undefined = "x";
 	const ctx = {
@@ -378,13 +381,14 @@ test("sinkFor: pinta cada parte com a cor do modo e junta com · em dim", async 
 		assert.equal(visto, "<bashMode>⏸ plan</><dim> · </><error>▲ bypass ligado</>");
 		s.status([{ tipo: "default", texto: "⏵ ask" }]);
 		assert.equal(visto, "<success>⏵ ask</>");
-		s.status([{ tipo: "acceptEdits", texto: "⏵⏵ auto" }]);
-		assert.equal(visto, "<accent>⏵⏵ auto</>");
+		s.status([{ tipo: "acceptEdits", texto: "⏵⏵ acceptEdits" }]);
+		assert.equal(visto, "<accent>⏵⏵ acceptEdits</>");
 		s.status(undefined);
 		assert.equal(visto, undefined);
 		assert.deepEqual(COR, {
 			default: "success",
 			acceptEdits: "accent",
+			auto: "accent",
 			plan: "bashMode",
 			dontAsk: "warning",
 			bypass: "error",
@@ -394,20 +398,27 @@ test("sinkFor: pinta cada parte com a cor do modo e junta com · em dim", async 
 	}
 });
 
-test("disableBypassPermissionsMode impede ativação inicial e setBypass(true) no controller, e resolveEffectivePermissionMode reflete modos", () => {
+test("disableBypassPermissionsMode e disableAutoMode bloqueiam ativação no controller, e resolveEffectivePermissionMode reflete modos", () => {
 	const dir = mkdtempSync(join(tmpdir(), "nycode-ctl-policy-"));
 	const managed = join(dir, "managed-settings.json");
-	writeFileSync(managed, JSON.stringify({ disableBypassPermissionsMode: "disable" }));
+	writeFileSync(
+		managed,
+		JSON.stringify({ disableBypassPermissionsMode: "disable", permissions: { disableAutoMode: "disable" } }),
+	);
 	setManagedSettingsPath(managed);
 	try {
-		const e = env({ NYCODE_BYPASS_ELIGIBLE: "1", NYCODE_BYPASS_PERMISSIONS: "1" });
+		const e = env({ NYCODE_BYPASS_ELIGIBLE: "1", NYCODE_BYPASS_PERMISSIONS: "1", NYCODE_PERMISSION_MODE: "auto" });
 		const c = createController(e, () => undefined);
+		assert.equal(c.current(), "default");
 		assert.equal(c.status().bypass, false);
 		assert.equal(c.status().bypassAvailable, false);
 		assert.equal(e.NYCODE_BYPASS_PERMISSIONS, "0");
 		const res = c.setBypass(true, { explicit: true });
 		assert.equal(res.ok, false);
 		assert.equal(c.status().bypass, false);
+		const autoRes = c.select("auto");
+		assert.equal(autoRes.ok, false);
+		assert.equal(c.current(), "default");
 	} finally {
 		setManagedSettingsPath(undefined);
 		rmSync(dir, { recursive: true, force: true });
@@ -420,6 +431,8 @@ test("disableBypassPermissionsMode impede ativação inicial e setBypass(true) n
 		assert.equal(resolveEffectivePermissionMode(false), "default");
 		c2.select("acceptEdits");
 		assert.equal(resolveEffectivePermissionMode(false), "acceptEdits");
+		c2.select("auto");
+		assert.equal(resolveEffectivePermissionMode(false), "auto");
 		c2.setBypass(true, { explicit: true });
 		assert.equal(resolveEffectivePermissionMode(false), "bypassPermissions");
 		assert.equal(resolveEffectivePermissionMode(true), "plan");

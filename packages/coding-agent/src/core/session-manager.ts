@@ -40,6 +40,13 @@ import {
 	createCompactionSummaryMessage,
 	createCustomMessage,
 } from "./messages.ts";
+import type { TranscriptMirrorBatcher } from "./session-store/mirror-batcher.ts";
+import { foldSessionSummary } from "./session-store/summary.ts";
+import type { SessionKey, SessionStore, SessionSummaryRecord, SessionWritesLostEvent } from "./session-store/types.ts";
+import { matchesPrRef, type PrRef } from "./worktree/manager.ts";
+
+export type { PrRef } from "./worktree/manager.ts";
+
 export const CURRENT_SESSION_VERSION = 3;
 
 export interface SessionHeader {
@@ -49,11 +56,13 @@ export interface SessionHeader {
 	timestamp: string;
 	cwd: string;
 	parentSession?: string;
+	prRef?: PrRef;
 }
 
 export interface NewSessionOptions {
 	id?: string;
 	parentSession?: string;
+	prRef?: PrRef;
 }
 
 export interface SessionEntryBase {
@@ -140,10 +149,11 @@ export interface LabelEntry extends SessionEntryBase {
 	label: string | undefined;
 }
 
-/** Session metadata entry (e.g., user-defined display name). */
+/** Session metadata entry (e.g., user-defined display name or linked PR reference). */
 export interface SessionInfoEntry extends SessionEntryBase {
 	type: "session_info";
 	name?: string;
+	prRef?: PrRef;
 }
 
 /**
@@ -235,6 +245,8 @@ export interface SessionInfo {
 	cwd: string;
 	/** User-defined display name from session_info entries. */
 	name?: string;
+	/** Linked PR/MR reference from the session header or latest session_info entry. */
+	prRef?: PrRef;
 	/** Path to the parent session (if this session was forked). */
 	parentSessionPath?: string;
 	created: Date;
@@ -993,6 +1005,7 @@ async function buildSessionInfo(
 			const allMessages: string[] = [];
 			let allMessagesBytes = 0;
 			let name: string | undefined;
+			let prRef: PrRef | undefined;
 			let lastActivityTime: number | undefined;
 
 			// No signal for the stream: leaving the loop early stops readline from listening for the stream's
@@ -1009,12 +1022,20 @@ async function buildSessionInfo(
 					if (!header) {
 						if (entry.type !== "session") return null;
 						header = entry;
+						if (entry.prRef) {
+							prRef = entry.prRef;
+						}
 						continue;
 					}
 
-					// Extract session name (use latest, including explicit clears)
+					// Extract session metadata (use latest, including explicit clears)
 					if (entry.type === "session_info") {
-						name = entry.name?.trim() || undefined;
+						if (entry.name !== undefined) {
+							name = entry.name.trim() || undefined;
+						}
+						if (entry.prRef !== undefined) {
+							prRef = entry.prRef;
+						}
 					}
 
 					if (entry.type !== "message") continue;
@@ -1077,6 +1098,7 @@ async function buildSessionInfo(
 				id: header.id,
 				cwd,
 				name,
+				...(prRef ? { prRef } : {}),
 				parentSessionPath,
 				created: new Date(header.timestamp),
 				modified,
@@ -1210,6 +1232,10 @@ export class SessionManager {
 	private labelsById: Map<string, string> = new Map();
 	private labelTimestampsById: Map<string, string> = new Map();
 	private leafId: string | null = null;
+	private mirrorBatcher: TranscriptMirrorBatcher | undefined;
+	private mirrorKey: SessionKey | undefined;
+	private mirroredEntryCount = 0;
+	private readonly writesLostListeners = new Set<(event: SessionWritesLostEvent) => void>();
 
 	private constructor(
 		cwd: string,
@@ -1298,6 +1324,7 @@ export class SessionManager {
 			timestamp,
 			cwd: this.cwd,
 			parentSession: options?.parentSession,
+			...(options?.prRef ? { prRef: options.prRef } : {}),
 		};
 		this.fileEntries = [header];
 		this.byId.clear();
@@ -1309,6 +1336,10 @@ export class SessionManager {
 		this.labelTimestampsById.clear();
 		this.leafId = null;
 		this.flushed = false;
+		this.mirroredEntryCount = 0;
+		if (this.mirrorKey) {
+			this.mirrorKey = { ...this.mirrorKey, sessionId: this.sessionId };
+		}
 
 		if (this.persist) {
 			const fileTimestamp = timestamp.replace(/[:.]/g, "-");
@@ -1447,6 +1478,48 @@ export class SessionManager {
 		}
 	}
 
+	/** Attach an asynchronous `TranscriptMirrorBatcher` to mirror appended transcript entries. */
+	attachMirrorBatcher(batcher: TranscriptMirrorBatcher, key: SessionKey): void {
+		this.mirrorBatcher = batcher;
+		this.mirrorKey = {
+			projectKey: key.projectKey,
+			sessionId: key.sessionId,
+			...(key.subpath !== undefined ? { subpath: key.subpath } : {}),
+		};
+		if (this.fileEntries.length > 1 && this.mirroredEntryCount < this.fileEntries.length) {
+			this._enqueueMirroredEntries();
+		}
+	}
+
+	/** Flush all buffered and in-flight writes on the attached mirror batcher, if any. */
+	async flushMirror(): Promise<void> {
+		if (!this.mirrorBatcher || !this.mirrorKey) return;
+		await this.mirrorBatcher.flush(this.mirrorKey);
+	}
+
+	/** Subscribe to `session_writes_lost` notifications forwarded from an attached mirror batcher. */
+	onWritesLost(listener: (event: SessionWritesLostEvent) => void): () => void {
+		this.writesLostListeners.add(listener);
+		return () => {
+			this.writesLostListeners.delete(listener);
+		};
+	}
+
+	/** Forward a `session_writes_lost` event to registered session listeners. */
+	notifyWritesLost(event: SessionWritesLostEvent): void {
+		for (const listener of this.writesLostListeners) {
+			listener(event);
+		}
+	}
+
+	private _enqueueMirroredEntries(): void {
+		if (!this.mirrorBatcher || !this.mirrorKey) return;
+		if (this.mirroredEntryCount >= this.fileEntries.length) return;
+		const pending = this.fileEntries.slice(this.mirroredEntryCount);
+		this.mirroredEntryCount = this.fileEntries.length;
+		this.mirrorBatcher.enqueue(this.mirrorKey, pending);
+	}
+
 	private _appendEntry(entry: SessionEntry): void {
 		const previousLeafId = this.leafId;
 		const index = this.fileEntries.length;
@@ -1466,6 +1539,7 @@ export class SessionManager {
 			this.leafId = previousLeafId;
 			throw error;
 		}
+		this._enqueueMirroredEntries();
 	}
 
 	/** Append a message as child of current leaf, then advance leaf. Returns entry id.
@@ -1587,6 +1661,35 @@ export class SessionManager {
 		return entry.id;
 	}
 
+	/** Append a session info entry linking this session to a PR/MR reference. Returns entry id. */
+	appendPrRef(prRef: PrRef): string {
+		const currentName = this.getSessionName();
+		const entry: SessionInfoEntry = {
+			type: "session_info",
+			id: generateId(this.byId),
+			parentId: this.leafId,
+			timestamp: new Date().toISOString(),
+			...(currentName !== undefined ? { name: currentName } : {}),
+			prRef,
+		};
+		this._appendEntry(entry);
+		return entry.id;
+	}
+
+	/** Get the latest PR/MR reference linked to this session, if any. */
+	getPrRef(): PrRef | undefined {
+		for (let i = this.fileEntries.length - 1; i >= 0; i--) {
+			const entry = this.fileEntries[i];
+			if (entry.type === "session_info" && entry.prRef !== undefined) {
+				return entry.prRef;
+			}
+			if (entry.type === "session" && entry.prRef !== undefined) {
+				return entry.prRef;
+			}
+		}
+		return undefined;
+	}
+
 	/** Get the current session name from the latest session_info entry, if any. */
 	getSessionName(): string | undefined {
 		// Walk entries in reverse to find the latest session_info entry.
@@ -1594,8 +1697,8 @@ export class SessionManager {
 		// calls this on every frame, and getEntries() copies the whole session.
 		for (let i = this.fileEntries.length - 1; i >= 0; i--) {
 			const entry = this.fileEntries[i];
-			if (entry.type === "session_info") {
-				return entry.name?.trim() || undefined;
+			if (entry.type === "session_info" && entry.name !== undefined) {
+				return entry.name.trim() || undefined;
 			}
 		}
 		return undefined;
@@ -2133,6 +2236,10 @@ export class SessionManager {
 			this.evictedIds.clear();
 			this.entryByteLocations.clear();
 			this.fileByteSize = 0;
+			this.mirroredEntryCount = 0;
+			if (this.mirrorKey) {
+				this.mirrorKey = { ...this.mirrorKey, sessionId: newSessionId };
+			}
 			this._buildIndex();
 
 			// Use the same rule as _persist(): write now if the branched path already
@@ -2142,6 +2249,9 @@ export class SessionManager {
 				this.flushed = true;
 			} else {
 				this.flushed = false;
+			}
+			if (this.fileEntries.length > 1) {
+				this._enqueueMirroredEntries();
 			}
 
 			return newSessionFile;
@@ -2167,7 +2277,14 @@ export class SessionManager {
 		this.evictedIds.clear();
 		this.entryByteLocations.clear();
 		this.fileByteSize = 0;
+		this.mirroredEntryCount = 0;
+		if (this.mirrorKey) {
+			this.mirrorKey = { ...this.mirrorKey, sessionId: newSessionId };
+		}
 		this._buildIndex();
+		if (this.fileEntries.length > 1) {
+			this._enqueueMirroredEntries();
+		}
 		return undefined;
 	}
 
@@ -2241,6 +2358,67 @@ export class SessionManager {
 	/** Create an in-memory session (no file persistence), optionally from entries held outside the filesystem. */
 	static inMemory(cwd: string = process.cwd(), options?: NewSessionOptions, entries?: FileEntry[]): SessionManager {
 		return new SessionManager(cwd, "", undefined, false, options, entries);
+	}
+
+	/**
+	 * Load a session from a pluggable `SessionStore` into an in-memory hydrated `SessionManager`,
+	 * optionally attaching a `TranscriptMirrorBatcher` for subsequent writes.
+	 */
+	static async openFromStore(
+		store: SessionStore,
+		key: SessionKey,
+		options?: { cwd?: string; sessionDir?: string; mirrorBatcher?: TranscriptMirrorBatcher },
+	): Promise<SessionManager> {
+		const loaded = await store.load(key);
+		const entries = loaded ?? [];
+		const header = entries.find((e): e is SessionHeader => e.type === "session");
+		const cwd = options?.cwd ?? (header ? getSessionHeaderCwd(header) : undefined) ?? process.cwd();
+		const sessionDir = options?.sessionDir ? normalizePath(options.sessionDir) : "";
+		const manager =
+			entries.length > 0
+				? new SessionManager(cwd, sessionDir, undefined, false, { id: key.sessionId }, entries)
+				: new SessionManager(cwd, sessionDir, undefined, false, { id: key.sessionId });
+		if (entries.length > 0) {
+			manager.mirroredEntryCount = manager.fileEntries.length;
+		}
+		if (options?.mirrorBatcher) {
+			manager.attachMirrorBatcher(options.mirrorBatcher, key);
+		}
+		return manager;
+	}
+
+	/**
+	 * List session summaries for `projectKey` from a pluggable `SessionStore`.
+	 * Uses `listSessionSummaries()` when implemented, falling back to `listSessions()` + `load()` + `foldSessionSummary()`.
+	 */
+	static async listFromStore(store: SessionStore, projectKey: string): Promise<SessionSummaryRecord[]> {
+		if (store.listSessionSummaries) {
+			const summaries = await store.listSessionSummaries(projectKey);
+			return [...summaries].sort((a, b) => b.mtime - a.mtime);
+		}
+		if (store.listSessions) {
+			const items = await store.listSessions(projectKey);
+			const records: SessionSummaryRecord[] = [];
+			for (const item of items) {
+				const key: SessionKey = { projectKey, sessionId: item.sessionId };
+				const entries = await store.load(key);
+				if (!entries) continue;
+				records.push(foldSessionSummary(undefined, key, entries, item.mtime));
+			}
+			return records.sort((a, b) => b.mtime - a.mtime);
+		}
+		return [];
+	}
+
+	/** Find sessions linked to a PR/MR URL, number, or branch query via `matchesPrRef`. */
+	static async findSessionsByPr(query: string | number, cwd?: string, sessionDir?: string): Promise<SessionInfo[]> {
+		const queryStr = String(query);
+		const sessions = cwd
+			? await SessionManager.list(cwd, sessionDir)
+			: sessionDir
+				? await SessionManager.listAll(sessionDir)
+				: await SessionManager.listAll();
+		return sessions.filter((session) => matchesPrRef(session.prRef, queryStr));
 	}
 
 	/**

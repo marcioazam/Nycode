@@ -13,6 +13,8 @@ import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
 import { permissionDeniedHookSlot } from "../../extensions/hooks/bridge/fs-worktree-events.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
+import { classifyPermissionAsk } from "./auto-classifier/classifier.ts";
+import { resolveAutoModePolicy } from "./auto-classifier/policy.ts";
 import { isBypassOn } from "./bypass-state.ts";
 import { globalPermissionsEngine } from "./global-settings.ts";
 import { checkBash } from "./guard/bash/rules.ts";
@@ -158,10 +160,11 @@ async function evaluateGateToolCall(
 		const ctx = host.runner.createContext();
 		const cwd = ctx.cwd || process.cwd();
 		const projectRoot = checkoutRoot(cwd);
+		const projectApproved = isProjectApprovedSilently(ctx);
 		const policy = loadPermissionPolicy({
 			cwd,
 			projectRoot,
-			projectApproved: isProjectApprovedSilently(ctx),
+			projectApproved,
 		});
 
 		const call = claudePreCall(toolName, input, cwd);
@@ -222,11 +225,48 @@ async function evaluateGateToolCall(
 		// Step 5: Declarative `allow` rules (never skips steps 2 or 3).
 		if (ruleMatch.kind === "allow") return undefined;
 
-		// Step 6: Permission mode decision (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`).
-		if (native === undefined || native.modeVerdict.kind === "allow") return undefined;
-		if (native.modeVerdict.kind === "deny") {
+		// Step 6: Permission mode decision (`default`, `acceptEdits`, `auto`, `plan`, `dontAsk`, `bypassPermissions`).
+		if (native !== undefined && native.modeVerdict.kind === "deny") {
 			return { block: true, reason: native.modeVerdict.reason };
 		}
+
+		const isShellCall = tool === "Bash" || tool === "PowerShell" || (tool === "run" && guardInput.action === "start");
+		if (mode === "auto" && !bypass) {
+			const autoPolicy = resolveAutoModePolicy({ cwd, projectApproved });
+			const needsClassifier = native?.modeVerdict.kind === "ask" || (autoPolicy.classifyAllShell && isShellCall);
+			if (needsClassifier) {
+				const askReason =
+					native?.modeVerdict.kind === "ask" ? native.modeVerdict.reason : "autoMode.classifyAllShell enabled";
+				if (autoPolicy.disabledByPolicy) {
+					return await resolveAsk(toolName, `${askReason} (auto mode disabled by managed policy)`, ctx);
+				}
+				const verdict = await classifyPermissionAsk({
+					toolName: tool ?? toolName,
+					input: guardInput,
+					cwd,
+					askReason,
+					policy: autoPolicy,
+					ctx,
+				});
+				switch (verdict.kind) {
+					case "allow":
+						return undefined;
+					case "hard_deny":
+						return { block: true, reason: `Auto mode hard-denied: ${verdict.reason}` };
+					case "soft_deny":
+						return {
+							block: true,
+							reason: verdict.retryHint
+								? `Auto mode denied: ${verdict.reason} (${verdict.retryHint})`
+								: `Auto mode denied: ${verdict.reason}`,
+						};
+					case "fallback_ask":
+						return await resolveAsk(toolName, `${askReason} (${verdict.reason})`, ctx);
+				}
+			}
+		}
+
+		if (native === undefined || native.modeVerdict.kind === "allow") return undefined;
 		return await resolveAsk(toolName, native.modeVerdict.reason, ctx);
 	} catch (error) {
 		if (failOpen()) return undefined;

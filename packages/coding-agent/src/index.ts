@@ -298,6 +298,7 @@ export {
 	migrateSessionEntries,
 	type NewSessionOptions,
 	type ProjectedSessionEntry,
+	type PrRef,
 	parseSessionEntries,
 	type SessionContext,
 	type SessionEntry,
@@ -312,6 +313,28 @@ export {
 	sessionEntryToContextMessages,
 	type ThinkingLevelChangeEntry,
 } from "./core/session-manager.ts";
+export {
+	type ConformanceContractResult,
+	runSessionStoreConformance,
+	type SessionStoreConformanceOptions,
+} from "./core/session-store/conformance.ts";
+export { LocalFileSessionStore, type LocalFileSessionStoreOptions } from "./core/session-store/file-store.ts";
+export { InMemorySessionStore, type InMemorySessionStoreOptions } from "./core/session-store/memory-store.ts";
+export {
+	TranscriptMirrorBatcher,
+	type TranscriptMirrorBatcherOptions,
+} from "./core/session-store/mirror-batcher.ts";
+export { foldSessionSummary } from "./core/session-store/summary.ts";
+export type {
+	SessionKey,
+	SessionListItem,
+	SessionStore,
+	SessionStoreEntry,
+	SessionStoreFlushMode,
+	SessionSummaryData,
+	SessionSummaryRecord,
+	SessionWritesLostEvent,
+} from "./core/session-store/types.ts";
 export {
 	type CacheWarmingMode,
 	type CompactionModelOverride,
@@ -415,6 +438,7 @@ export {
 // Built-in extensions. The CLI loads them; SDK sessions add them to their extension factories.
 export { type CodemodeExtensionOptions, createCodemodeExtension } from "./extensions/codemode/index.ts";
 export type { CodemodeStoreEntryData, CodemodeToolDetails } from "./extensions/codemode/tool.ts";
+export { builtInExtensions } from "./extensions/index.ts";
 export type { LoadedMcpConfig, McpExposure, McpServerConfig, McpServerEntry } from "./extensions/mcp/config.ts";
 export { createMcpExtension, type McpExtensionOptions, type McpTransportFactory } from "./extensions/mcp/index.ts";
 export { createToolSearchExtension } from "./extensions/tool-search/index.ts";
@@ -428,15 +452,43 @@ export {
 	type ModelInfo,
 	type PrintModeOptions,
 	RpcClient,
+	type RpcClientEvent,
 	type RpcClientOptions,
 	type RpcCommand,
+	type RpcCommandType,
+	type RpcContextUsageBreakdown,
+	type RpcControlCancelRequest,
+	type RpcControlHandler,
+	RpcControlPlane,
+	type RpcControlRequest,
+	type RpcControlRequestPayload,
+	type RpcControlResponse,
+	type RpcControlResponsePayload,
 	type RpcEventListener,
 	type RpcExtensionUIRequest,
 	type RpcExtensionUIResponse,
+	type RpcHookEvent,
+	type RpcHookRegistration,
+	type RpcInitializeCapabilities,
+	type RpcInitializeData,
+	type RpcMcpControl,
+	type RpcMcpReconnectResult,
+	type RpcMcpServerStatus,
+	type RpcMcpToggleResult,
+	type RpcPermissionModeResult,
+	type RpcPromptErrorEvent,
 	type RpcResponse,
 	type RpcSessionState,
+	type RpcSlashCommand,
+	type RpcStopTaskResult,
+	type RpcUIHandler,
 	runPrintMode,
 	runRpcMode,
+	type SpareClaimOptions,
+	SpareRpcPool,
+	type SpareRpcPoolOptions,
+	startupRpcClient,
+	WarmRpcClient,
 } from "./modes/index.ts";
 // UI components for extensions
 export {

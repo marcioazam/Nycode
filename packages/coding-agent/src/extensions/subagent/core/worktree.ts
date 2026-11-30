@@ -1,25 +1,10 @@
 /**
- * Claude's subagent `isolation: worktree`: a temporary git worktree giving the
- * child an isolated copy of the repository, branched from the repository's default
- * branch (origin/HEAD, falling back to main/master, then the current HEAD) rather
- * than the parent session's HEAD, and automatically cleaned up when the subagent
- * makes no changes. Divergence, documented in the subagent README: nycode sets the
- * child's working directory into the worktree but does not police commands that
- * navigate back out, which Claude additionally enforces per call.
+ * Claude's subagent `isolation: worktree`: delegates to the shared worktree manager
+ * (`core/worktree/manager.ts`) to create a temporary isolated git worktree branched
+ * from the repository's default branch and clean it up automatically when unchanged.
  */
 
-import { execFile } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import * as os from "node:os";
-import * as path from "node:path";
-import { promisify } from "node:util";
-import { errorMessage } from "../../_shared/util/values.ts";
-import { worktreeHooksSlot } from "../../hooks/bridge/fs-worktree-events.ts";
-
-const git = async (cwd: string, ...args: string[]): Promise<string> => {
-	const { stdout } = await promisify(execFile)("git", args, { cwd });
-	return stdout.trim();
-};
+import { createWorktree, removeWorktree } from "../../../core/worktree/manager.ts";
 
 export interface AgentWorktree {
 	dir: string;
@@ -31,23 +16,6 @@ export interface AgentWorktree {
 	managedByHook?: boolean;
 }
 
-async function defaultBranch(repoCwd: string): Promise<string> {
-	try {
-		return await git(repoCwd, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
-	} catch {
-		// No origin/HEAD (local-only repo, or never fetched): try the conventional names.
-	}
-	for (const name of ["main", "master"]) {
-		try {
-			await git(repoCwd, "show-ref", "--verify", `refs/heads/${name}`);
-			return name;
-		} catch {
-			// Not this one.
-		}
-	}
-	return "HEAD";
-}
-
 /** Create the temporary worktree, or explain why it cannot exist (not a git
  * repository, git failure): the caller must fail the run rather than silently
  * dropping the isolation boundary the agent declared. */
@@ -55,67 +23,31 @@ export async function createAgentWorktree(
 	repoCwd: string,
 	agentName: string,
 ): Promise<AgentWorktree | { error: string }> {
-	const hookHandlers = worktreeHooksSlot.get();
-	if (hookHandlers) {
-		const hookResult = await hookHandlers.create({ repoCwd, agentName });
-		if (hookResult) {
-			if (hookResult.kind === "error") return { error: hookResult.error };
-			let baseSha = "";
-			try {
-				baseSha = await git(hookResult.worktreePath, "rev-parse", "HEAD");
-			} catch {
-				// Non-git VCS worktree managed by custom hook.
-			}
-			return { dir: hookResult.worktreePath, branch: "", baseSha, managedByHook: true };
-		}
-	}
-	try {
-		await git(repoCwd, "rev-parse", "--is-inside-work-tree");
-	} catch {
-		return { error: `${repoCwd} is not a git repository` };
-	}
-	const suffix = randomUUID().slice(0, 8);
-	const safeName = agentName.replace(/[^A-Za-z0-9_-]+/g, "-");
-	const dir = path.join(os.tmpdir(), `nycode-agent-worktree-${safeName}-${suffix}`);
-	const branch = `agent/${safeName}-${suffix}`;
-	try {
-		await git(repoCwd, "worktree", "add", "-b", branch, dir, await defaultBranch(repoCwd));
-		return { dir, branch, baseSha: await git(dir, "rev-parse", "HEAD") };
-	} catch (error) {
-		return { error: errorMessage(error) };
-	}
+	const result = await createWorktree({
+		repoCwd,
+		name: agentName,
+		useTempDir: true,
+		branchPrefix: "agent/",
+		projectTrusted: false,
+	});
+	if (result.kind === "error") return { error: result.error };
+	return {
+		dir: result.worktree.dir,
+		branch: result.worktree.branch,
+		baseSha: result.worktree.baseSha,
+		...(result.worktree.managedByHook ? { managedByHook: true } : {}),
+	};
 }
 
 /** Remove the worktree and its branch when the agent made no changes (clean tree,
- * HEAD still at the base), as Claude documents; keep both otherwise so the changes
- * survive for the parent to inspect. A cleanup that fails keeps the worktree:
- * losing work is the only unacceptable outcome here. */
+ * HEAD still at the base); keep both otherwise so the changes survive for the parent
+ * to inspect. A cleanup that fails keeps the worktree: losing work is never acceptable. */
 export async function cleanupAgentWorktree(repoCwd: string, worktree: AgentWorktree): Promise<"removed" | "kept"> {
-	const hookHandlers = worktreeHooksSlot.get();
-	if (hookHandlers && worktree.managedByHook) {
-		const hookResult = await hookHandlers.remove({
-			repoCwd,
-			worktreePath: worktree.dir,
-			branch: worktree.branch || undefined,
-		});
-		if (hookResult) return hookResult.kind === "removed" ? "removed" : "kept";
-	}
-	try {
-		const status = await git(worktree.dir, "status", "--porcelain");
-		const head = await git(worktree.dir, "rev-parse", "HEAD");
-		if (status.length > 0 || head !== worktree.baseSha) return "kept";
-		if (hookHandlers) {
-			const hookResult = await hookHandlers.remove({
-				repoCwd,
-				worktreePath: worktree.dir,
-				branch: worktree.branch || undefined,
-			});
-			if (hookResult) return hookResult.kind === "removed" ? "removed" : "kept";
-		}
-		await git(repoCwd, "worktree", "remove", worktree.dir);
-		await git(repoCwd, "branch", "-D", worktree.branch);
-		return "removed";
-	} catch {
-		return "kept";
-	}
+	const result = await removeWorktree({
+		repoCwd,
+		worktree,
+		force: false,
+		deleteBranch: true,
+	});
+	return result.kind === "removed" ? "removed" : "kept";
 }
