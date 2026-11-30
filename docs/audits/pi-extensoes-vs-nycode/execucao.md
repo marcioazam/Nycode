@@ -21,7 +21,12 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
    provedor ("Windsurf version is out of date", cota). Mudar a política é decisão do dono; a sessão principal implementa.
 5. Atalhos (A-06/A-07): `app.question.toggleCollapse` usa `alt+q`, não `ctrl+]` como o achado 07 propõe, porque
    `ctrl+]` já é `tui.editor.jumpForward` dentro do campo de texto do diálogo.
-6. CHANGELOG (`packages/*/CHANGELOG.md`, `## [Unreleased]`) é escrito pela sessão principal no fim, não pelos workers.
+6. Núcleo, não extensão (dono, 2026-11-30, durante a execução): "devem implementar como parte do core, reescrevendo no
+   core e não como extensão". Decisão autônoma (preferência de 2026-11-15, sem pergunta): o código novo desta auditoria
+   mora no núcleo (`packages/coding-agent/src/core/…`, `packages/tui`, `packages/ai`); as extensões que já existiam ficam
+   só com a ligação (registrar comandos e hooks que chamam o núcleo). Migrar extensões inteiras preexistentes para o
+   núcleo fica fora: é uma refatoração maior que a auditoria e não foi pedida explicitamente.
+7. CHANGELOG (`packages/*/CHANGELOG.md`, `## [Unreleased]`) é escrito pela sessão principal no fim, não pelos workers.
 
 ## Regras para os workers (verbatim do AGENTS.md do repositório)
 
@@ -110,6 +115,11 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   `graph`/`flowchart` TD/TB/LR em cadeia (caixas com setas) ou árvore; demais formas, cerca aberta ou largura
   excedida voltam ao bloco de código, e o botão de copiar segue copiando o fonte.
 
+- Achado 17: a injeção a cada turno virou uma por fase (trava `FramingLatch`, reaberta em `session_compact`); o aviso de
+  saída do achado já existia (`plan-mode-ended` com `PLAN_ENDED_NOTE` e `plan-complete`), então não foi duplicado. O plano
+  aprovado fica como snapshot com SHA-256 e um arquivo alterado depois gera `[PLAN DRIFT]` uma vez por conteúdo. Perfis
+  por fase em `plan.profiles` (opt-in), restaurando a escolha anterior salvo escolha manual do usuário.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -123,4 +133,5 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
 | 1 | A-07 (07) question/ponytail | feito | `question/{normalize,types,view,overlay,ask,remote,index}.ts`, `_shared/ui/question-nav.ts`, `ponytail/index.ts`; testes `question/question-hardening`, `ponytail/index` |
 | 1 | A-08 (09) edit/SSE | feito | `file-mutation-queue.ts` (`withOrderedFileMutationQueues`, usado pela memória), `utils/git.ts` (`readOnlyGitEnv`) em `/diff` e no `status` do worktree, `withEnvStreamIdleTimeout` em todos os 10 adaptadores de stream; testes `file-mutation-queue`, `internal-git-hardening`, `ui/commands/diff`, `ai/stream-idle-wiring` |
 | 1 | A-09 (08) TUI | feito | `tui/components/input.ts` (`clear()`), `login-dialog.ts`, `code-blocks/{mermaid,blocks,index}.ts`; testes `tui/input`, `code-blocks/mermaid` |
-| 2-3 | B-01..B-11 (10-20) | pendente | |
+| 2 | B-06 (17) plan-mode | feito | `plan-mode/framing/{index,profile}.ts`, `settings-nycode*.ts` (`plan.profiles`), `docs/settings.md`; teste `plan-mode/framing/plan-framing` |
+| 2-3 | B-01..B-05, B-07..B-11 | pendente | |

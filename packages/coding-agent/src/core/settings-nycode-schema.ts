@@ -173,6 +173,19 @@ const TodoSettingsSchema = Type.Object({
 	),
 });
 
+/** A phase's model (`provider/id`) and thinking level. */
+function PhaseProfileSchema(when: string) {
+	return Type.Object({
+		model: Type.Optional(Type.String({ description: `Model to use ${when}, as provider/id.` })),
+		thinking: Type.Optional(
+			Type.Union(
+				["off", "minimal", "low", "medium", "high", "xhigh", "max"].map((level) => Type.Literal(level)),
+				{ description: `Thinking level to use ${when}.` },
+			),
+		),
+	});
+}
+
 const PlanSettingsSchema = Type.Object({
 	gate: flag("Keep plan mode open until the plan is submitted. NYCODE_PLAN_GATE takes precedence.", true),
 	readOnlyTools: Type.Optional(
@@ -181,6 +194,18 @@ const PlanSettingsSchema = Type.Object({
 				'Tools plan mode allows besides the read-only built-ins and the MCP tools that declare readOnlyHint. Names or simple globs, for example "mcp__docs__*".',
 			default: SETTINGS_DEFAULTS.plan.readOnlyTools,
 		}),
+	),
+	profiles: Type.Optional(
+		Type.Object(
+			{
+				planning: Type.Optional(PhaseProfileSchema("while planning")),
+				executing: Type.Optional(PhaseProfileSchema("while executing an approved plan")),
+			},
+			{
+				description:
+					"Optional model and thinking level per plan phase; the pre-plan choice is restored at the end unless you changed it by hand. Unset: no change.",
+			},
+		),
 	),
 });
 

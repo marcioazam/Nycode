@@ -51,7 +51,7 @@ export interface NycodeSettings {
 	/** `timeouts` are in ms, already clamped to the bounds of `TOOL_TIMEOUTS_MS`. */
 	tools: { bash: { backgroundOnTimeout: boolean }; timeouts: Record<ConfigurableToolTimeout, number> };
 	todo: { staleReminder: boolean; sync: boolean };
-	plan: { gate: boolean; readOnlyTools: string[] };
+	plan: { gate: boolean; readOnlyTools: string[]; profiles: PhaseProfileSettings };
 	bash: { mainGuard: { enabled: boolean; timeoutSec: number; capSec: number } };
 	footer: { stats: boolean };
 	editorMode: "normal" | "vim";
@@ -120,6 +120,37 @@ const integerAtLeast = (min: number): Field<number> => {
 		fromSettings: (raw) => valid(typeof raw === "number" ? raw : undefined),
 	};
 };
+const THINKING_LEVELS = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+
+/** The model (`provider/id`) and thinking level a plan phase runs with. */
+export interface PhaseProfileOverride {
+	readonly model?: string;
+	readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+}
+
+/** `plan.profiles`: optional overrides per plan phase. */
+export interface PhaseProfileSettings {
+	readonly planning?: PhaseProfileOverride;
+	readonly executing?: PhaseProfileOverride;
+}
+
+/** The plan phase profiles: a malformed phase entry is dropped, the other kept. */
+function phaseProfiles(raw: unknown): PhaseProfileSettings {
+	if (typeof raw !== "object" || raw === null) return {};
+	const out: { planning?: PhaseProfileOverride; executing?: PhaseProfileOverride } = {};
+	for (const phase of ["planning", "executing"] as const) {
+		const entry = (raw as Record<string, unknown>)[phase];
+		if (typeof entry !== "object" || entry === null) continue;
+		const { model, thinking } = entry as Record<string, unknown>;
+		const override: { model?: string; thinking?: PhaseProfileOverride["thinking"] } = {};
+		if (typeof model === "string" && model.includes("/")) override.model = model;
+		if (typeof thinking === "string" && THINKING_LEVELS.has(thinking))
+			override.thinking = thinking as PhaseProfileOverride["thinking"];
+		if (override.model || override.thinking) out[phase] = override;
+	}
+	return out;
+}
+
 function pickOptional<T>(field: Field<T>, envRaw: string | undefined, settingValue: unknown): T | undefined {
 	return (envRaw === undefined ? undefined : field.fromEnv(envRaw)) ?? field.fromSettings(settingValue);
 }
@@ -226,6 +257,7 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 		plan: {
 			gate: pick(BOOLEAN, env.NYCODE_PLAN_GATE, settings.plan?.gate, d.plan.gate),
 			readOnlyTools: pick(NAME_LIST, undefined, settings.plan?.readOnlyTools, [...d.plan.readOnlyTools]),
+			profiles: phaseProfiles(settings.plan?.profiles),
 		},
 		bash: {
 			mainGuard: {

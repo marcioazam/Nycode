@@ -95,3 +95,29 @@ export function donePaint(ctx: ExtensionContext | undefined, isStreaming: boolea
 	}
 	return paint;
 }
+
+/**
+ * When an assistant message was sent: its own timestamp, or, for a streaming message that has none on the first call,
+ * the time a message mentioning PLAN was first seen, cached by message id (at most 200 entries).
+ */
+export function sentTimestamp(
+	context: { timestamp?: unknown; messageId?: unknown },
+	markdown: string,
+	cache: Map<string, number>,
+): number {
+	const own =
+		typeof context.timestamp === "number"
+			? context.timestamp
+			: context.timestamp
+				? Date.parse(String(context.timestamp))
+				: Number.NaN;
+	if (Number.isFinite(own)) return own;
+	const key = String(context.messageId ?? markdown.slice(0, 120));
+	const seen = cache.get(key);
+	if (seen !== undefined) return seen;
+	if (!/PLAN/i.test(markdown) && !/PLANO/i.test(markdown)) return Number.NaN;
+	if (cache.size >= 200) cache.clear();
+	const now = Date.now();
+	cache.set(key, now);
+	return now;
+}

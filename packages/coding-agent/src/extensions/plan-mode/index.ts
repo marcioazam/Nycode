@@ -19,7 +19,6 @@ import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage } from "@nycode/ai";
 import { Key } from "@nycode/tui";
 import { Type } from "typebox";
-import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { SessionEntry } from "../../core/session-manager.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
@@ -27,6 +26,17 @@ import { PLAN_MODE_CHANNEL, TODO_STEP_DONE_CHANNEL } from "../_shared/events/pla
 import { isGoalActive } from "../_shared/goal/goal-state.ts";
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
 import { hudTheme } from "../subagent/fleet-ui/style/palette.ts";
+import {
+	type ApprovedPlanSnapshot,
+	DriftWatch,
+	executionFraming,
+	FramingLatch,
+	type PlanPhase,
+	planningFraming,
+	readSnapshot,
+	snapshotPlan,
+} from "./framing/index.ts";
+import { createPhaseProfiles } from "./framing/profile.ts";
 import { openPlanFile, planMarkdown } from "./manage.ts";
 import {
 	CANCEL_RULE,
@@ -43,7 +53,7 @@ import {
 	PLAN_STATE_CHANNEL,
 } from "./messages.ts";
 import { PlanModal, planTitle } from "./modal.ts";
-import { donePaint, fmtSent } from "./render/done-paint.ts";
+import { donePaint, fmtSent, sentTimestamp } from "./render/done-paint.ts";
 import { renderDoneTags } from "./render/done-view.ts";
 import { PlanSection, setPlanPath } from "./section.ts";
 import { createStepPublisher } from "./sync/todo-sync.ts";
@@ -122,6 +132,16 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		},
 	};
 	let executionMode = false;
+	const latch = new FramingLatch();
+	const drift = new DriftWatch();
+	let approved: ApprovedPlanSnapshot | undefined;
+	const profiles = createPhaseProfiles(
+		nycode,
+		() => resolveNycodeSettings(nycode.getSettings(), process.env).plan.profiles,
+	);
+	let profilePhase: PlanPhase = "idle";
+	const phase = (): PlanPhase =>
+		planModeEnabled ? "planning" : executionMode && todoItems.length > 0 ? "executing" : "idle";
 	let todoItems: TodoItem[] = [];
 	// Set by a PLAN WAITING / PLAN BLOCKED line of the last reply; cleared when the next prompt starts (D3).
 	let hold: "waiting" | "blocked" | undefined;
@@ -137,21 +157,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	nycode.registerMarkdownTransformer?.(
 		(markdown, context) => {
 			const paint = donePaint(lastCtx, context.isStreaming);
-			let ts =
-				typeof context.timestamp === "number"
-					? context.timestamp
-					: context.timestamp
-						? Date.parse(String(context.timestamp))
-						: Number.NaN;
-			if (!Number.isFinite(ts)) {
-				const key = String(context.messageId ?? markdown.slice(0, 120));
-				ts = sentTimes.get(key) ?? Number.NaN;
-				if (!Number.isFinite(ts) && (/PLAN/i.test(markdown) || /PLANO/i.test(markdown))) {
-					if (sentTimes.size >= 200) sentTimes.clear();
-					ts = Date.now();
-					sentTimes.set(key, ts);
-				}
-			}
+			const ts = sentTimestamp(context, markdown, sentTimes);
 			const sentAt = Number.isFinite(ts) && ts > 0 ? fmtSent(ts) : "";
 			const activeSteps =
 				todoItems.length > 0 ? todoItems : finishedTodos.length > 0 ? finishedTodos : externalTodos;
@@ -224,6 +230,10 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	});
 
 	function updateStatus(ctx: ExtensionContext): void {
+		if (phase() !== profilePhase) {
+			profilePhase = phase();
+			void profiles.enter(profilePhase, ctx);
+		}
 		// Footer status
 		// No plan step counter in the status line while executing (user request 2026-11-13).
 		if (planModeEnabled && !executionMode) {
@@ -298,6 +308,8 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 			enabled: planModeEnabled,
 			todos: todoItems,
 			executing: executionMode,
+			// The exact plan text approved, to report a plan file edited after approval.
+			...(approved ? { approved } : {}),
 			// The pre-plan tool set has to survive with the state that caused it to shrink.
 			// /reload rebuilds this extension with an empty snapshot while nycode carries the
 			// restricted tools into the new runtime, so a restore has no way to work out
@@ -337,6 +349,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	function endExecution(ctx: ExtensionContext, content: string, customType = "plan-complete"): void {
 		nycode.sendMessage({ customType, content, display: true }, { triggerTurn: false });
 		executionMode = false;
+		approved = undefined;
 		finishedTodos = todoItems;
 		todoItems = [];
 		steps.end(lastCtx);
@@ -361,6 +374,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		publishPlanState();
 		updateStatus(ctx);
 
+		approved = planFile ? snapshotPlan(planFile) : undefined;
 		// Persist before the turn: a crash before the first turn_end must resume into
 		// execution, not back into plan mode.
 		persistState();
@@ -571,49 +585,25 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		}
 	});
 
-	// Inject plan/execution context before agent starts
+	// Plan/execution context, once per phase (FramingLatch), plus a notice when an approved plan file drifted.
 	nycode.on("before_agent_start", (_event, ctx) => {
 		if (hold) {
 			hold = undefined;
 			updateStatus(ctx);
 		}
-		if (planModeEnabled) {
-			ensurePlanFile(ctx);
-			return {
-				message: {
-					customType: "plan-mode-context",
-					content: `[PLAN MODE ACTIVE]
-Read-only planning mode. Allowed: read, bash (allowlisted), lsp_*, tool_search with read-only MCP tools, web_fetch, subagent with read-only agents only, question, todo. Use write/edit (bash cannot write) ONLY on the plan file ${planFile}, and only for draft notes in a long session.
-Triage first. T0 = a mechanical edit with no behavior change (typo, rename, comment) and nothing ambiguous: skip the skill, verify with one lookup, submit 1-3 tasks. Anything else: read ${join(getAgentDir(), "skills", "plan-workflow", "SKILL.md")} and follow it (tier, questions, decomposition, checklists).
-Submit the full plan once with plan_mode_complete, which lints it and saves it to the plan file. Lint: first line "Tier: Tn (signals)"; task titles ≤50 chars; every task has ≥1 '-' bullet under it (shown as its description); every A# line has a %; T1+ has "AC1: WHEN … THE SYSTEM SHALL …" lines, each AC cited by a task, and a "check:" per task; T2+ a risks line; T3 a rollback line.
-Only tracked tasks are numbered (1., 2., … globally); phases are headings, steps and checklists are '-' bullets, never numbered.
-Never settle these yourself, ask with the question tool: a contradiction in the request; a choice of data format, public contract, security or deletion.
-Make no other changes.
-${CANCEL_RULE}`,
-					display: false,
-				},
-			};
-		}
-
-		if (executionMode && todoItems.length > 0) {
-			const remaining = todoItems.filter((t) => !t.completed);
-			const todoList = remaining.map((t) => `${t.step}. ${t.text}`).join("\n");
-			return {
-				message: {
-					customType: "plan-execution-context",
-					content: `[EXECUTING PLAN - Full tool access enabled]
-
-Remaining steps:
-${todoList}
-
-Execute each step in order.
-${DONE_RULE}
-${CANCEL_RULE}`,
-					display: false,
-				},
-			};
-		}
+		if (planModeEnabled) ensurePlanFile(ctx);
+		const emission = latch.next(phase());
+		const remaining = todoItems.filter((t) => !t.completed).map((t) => `${t.step}. ${t.text}`);
+		const parts = [
+			emission.kind === "enter_planning" ? planningFraming(planFile) : undefined,
+			emission.kind === "enter_executing" ? executionFraming(remaining.join("\n")) : undefined,
+			phase() === "executing" ? drift.check(approved) : undefined,
+		].filter((part) => part !== undefined);
+		if (parts.length === 0) return;
+		const customType = planModeEnabled ? "plan-mode-context" : "plan-execution-context";
+		return { message: { customType, content: parts.join("\n\n"), display: false } };
 	});
+	nycode.on("session_compact", () => latch.reset());
 
 	// Track progress after each turn
 	nycode.on("turn_end", (event, ctx) => {
@@ -705,6 +695,9 @@ ${CANCEL_RULE}`,
 			finishedTodos = restoredPlanState(withTodos?.data).todos ?? [];
 		}
 		executionMode = restored.executing ?? executionMode;
+		approved = executionMode
+			? readSnapshot((planModeEntry?.data as { approved?: unknown } | undefined)?.approved)
+			: undefined;
 		const savedMarks = (planModeEntry?.data ?? {}) as { marks?: unknown; paused?: unknown };
 		planSection.restore(executionMode ? savedMarks : undefined, executionMode && planModeEntry !== undefined);
 		publishPlanState();
