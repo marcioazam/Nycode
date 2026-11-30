@@ -14,6 +14,7 @@
 
 - Crash logs and `/bug` bundles redact bearer tokens, provider and cloud keys, JWTs, URL userinfo and `key=value` secrets found in free text
 - `auth.json` and `settings.json` are written atomically (temp file, `fsync`, `rename`) through symlinks, so a crash or full disk never leaves a truncated file
+- Images whose header declares more than 100M pixels are refused before decoding (decompression bombs), in `read` and in images returned by tools
 
 ## [2.0.3] - 2026-11-26
 

@@ -43,6 +43,12 @@ export async function normalizeToolResultImages(
 			autoResizeImages,
 			resizeOptions: options?.resizeOptions,
 		});
+		if (!processed.ok && processed.reason === "pixel-limit") {
+			// A decompression bomb is never passed on: providers would decode it too.
+			normalized.push({ type: "text", text: processed.message });
+			changed = true;
+			continue;
+		}
 		if (!processed.ok) {
 			// Unlike `read`, keep the original block. The tool already produced this image and the
 			// failure may just be an unavailable image backend, so passing it through preserves the
