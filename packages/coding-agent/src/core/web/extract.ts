@@ -87,5 +87,5 @@ export function stripDataUris(text: string): string {
 /** Page text for the `<untrusted_page_content>` fence: a tag of that name inside the page is defused, so the page
  * cannot close the fence and speak as the prompt. */
 export function escapeUntrustedFence(text: string): string {
-	return text.replace(/<\/?untrusted_page_content\b[^>]*>/gi, (tag) => tag.replace("<", "&lt;"));
+	return text.replace(/<(\/?untrusted_page_content\b)/gi, "&lt;$1");
 }

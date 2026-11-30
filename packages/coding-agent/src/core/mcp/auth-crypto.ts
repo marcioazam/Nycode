@@ -15,6 +15,7 @@ export interface EncryptedAuthStore {
 
 const KEY_ENV = "NYCODE_MCP_AUTH_KEY";
 const IV_BYTES = 12;
+const GCM_TAG_BYTES = 16;
 
 /** The encryption key from NYCODE_MCP_AUTH_KEY, undefined when unset; a key of the wrong size throws. */
 export function mcpAuthKey(env: NodeJS.ProcessEnv = process.env): Buffer | undefined {
@@ -61,7 +62,7 @@ export class EncryptedAuthStorageBackend implements AuthStorageBackend {
 /** The envelope for `plaintext`. */
 export function sealAuthStore(plaintext: string, key: Buffer, aad: Buffer): string {
 	const iv = randomBytes(IV_BYTES);
-	const cipher = createCipheriv("aes-256-gcm", key, iv);
+	const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: GCM_TAG_BYTES });
 	cipher.setAAD(aad);
 	const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
 	const envelope: EncryptedAuthStore = {
@@ -77,10 +78,15 @@ export function sealAuthStore(plaintext: string, key: Buffer, aad: Buffer): stri
 export function openAuthStore(stored: string, key: Buffer, aad: Buffer): string {
 	const envelope = parseEnvelope(stored);
 	if (envelope === undefined) return stored;
-	const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.ivBase64, "base64"));
+	const tag = Buffer.from(envelope.tagBase64, "base64");
+	// A short tag would let a forged ciphertext pass: only the full 16-byte GCM tag is accepted.
+	const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(envelope.ivBase64, "base64"), {
+		authTagLength: GCM_TAG_BYTES,
+	});
 	decipher.setAAD(aad);
-	decipher.setAuthTag(Buffer.from(envelope.tagBase64, "base64"));
 	try {
+		if (tag.length !== GCM_TAG_BYTES) throw new Error("bad tag length");
+		decipher.setAuthTag(tag);
 		return Buffer.concat([
 			decipher.update(Buffer.from(envelope.ciphertextBase64, "base64")),
 			decipher.final(),

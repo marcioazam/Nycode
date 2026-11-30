@@ -276,6 +276,21 @@ de `origin/main` (`a34c16261`) deu 30 arquivos em conflito. Decisões, uma por s
   teste de pin impossível da memória troca o diretório-isca do arquivo temporário, que o `atomicWriteFile` novo não
   usa mais, por um diretório sem escrita. O stub do teste de extensão do LSP ganhou `getSettings`.
 
+## Achados do `ci-security` no PR #477
+
+O `ci-security` do PR acusou, e foi corrigido:
+
+- `core/mcp/auth-crypto.ts`: o `createDecipheriv` do AES-256-GCM aceitava tag truncada. Reproduzido: com tag de
+  4 bytes, o caminho antigo decifrava. Agora `authTagLength: 16` vale na cifra e na decifra, uma tag de outro
+  tamanho é recusada, e há teste para a tag truncada.
+- `core/lsp/cascade.ts`: a regex era montada com o nome do arquivo editado. Passou a ser um padrão fixo de
+  especificador de import, comparado pelo nome sem extensão.
+- `core/web/extract.ts`: o escape do cercado virou uma única troca global (`<` + nome da tag → `&lt;`).
+- `core/tools/grep.ts`: o `path.resolve` sobre o caminho que o próprio `rg` emitiu, usado só para consultar o
+  conjunto de arquivos modificados, recebeu `nosemgrep` com o motivo, como o vizinho que a `main` já tinha.
+- `test/harness/memory/scanner-standing.test.ts`: a URL Postgres com credencial passou a ser montada em tempo de
+  execução (o `trufflehog` acusava o literal).
+
 ## Mudanças de teste (doces-ou-travessuras)
 
 `doces.py --base 44ce2df6a` deu TRAVESSURA (36 altos, 8 revisões). Todos os altos em código de produção são falsos

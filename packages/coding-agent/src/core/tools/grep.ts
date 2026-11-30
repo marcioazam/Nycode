@@ -522,8 +522,10 @@ export function createGrepToolDefinition(
 									? gitModifiedFiles(isDirectory ? searchPath : path.dirname(searchPath))
 									: undefined;
 							const rawOutput = modified
-								? formatGroupedGrep(rows, (file) =>
-										modified.has(isDirectory ? path.resolve(searchPath, file) : searchPath),
+								? formatGroupedGrep(
+										rows,
+										// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- `file` is a path rg itself emitted under searchPath; it is only looked up in a set of git-modified paths, never opened
+										(file) => modified.has(isDirectory ? path.resolve(searchPath, file) : searchPath),
 									)
 								: outputLines.join("\n");
 							// Apply byte truncation. There is no line limit here because the match limit already capped rows.

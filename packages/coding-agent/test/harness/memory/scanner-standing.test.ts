@@ -79,7 +79,8 @@ describe("scanMemoryContent", () => {
 		[`hf_${"m".repeat(34)}`, "huggingface-token", "high"],
 		[`eyJ${"n".repeat(12)}.eyJ${"o".repeat(12)}.${"p".repeat(12)}`, "jwt", "high"],
 		[`Authorization: Bearer ${"q".repeat(24)}`, "bearer-token", "high"],
-		["DATABASE_URL=postgres://admin:hunter22@db.internal/app", "url-credentials", "high"],
+		// built at run time: a literal URL with credentials trips the repository's secret scan (trufflehog)
+		[`DATABASE_URL=postgres://admin:${"h".repeat(8)}@db.internal/app`, "url-credentials", "high"],
 		// built at run time: a literal fake key would trip the repository's secret scan
 		[`OPENAI_API_KEY=${"a".repeat(16)}`, "assigned-secret", "high"],
 		["password: correct-horse-battery-staple", "assigned-secret", "high"],

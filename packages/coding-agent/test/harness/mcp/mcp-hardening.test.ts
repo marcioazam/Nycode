@@ -268,6 +268,10 @@ describe("encrypted mcp-auth.json", () => {
 		const envelope = JSON.parse(sealed);
 		const tampered = JSON.stringify({ ...envelope, tagBase64: Buffer.alloc(16).toString("base64") });
 		expect(() => openAuthStore(tampered, key, aad)).toThrow(/could not be decrypted/);
+		// A truncated GCM tag is refused, not verified as a shorter tag.
+		const real = Buffer.from(JSON.parse(sealed).tagBase64, "base64");
+		const truncated = JSON.stringify({ ...envelope, tagBase64: real.subarray(0, 4).toString("base64") });
+		expect(() => openAuthStore(truncated, key, aad)).toThrow(/could not be decrypted/);
 		expect(() => openAuthStore(sealed, Buffer.alloc(32, 8), aad)).toThrow(/could not be decrypted/);
 		expect(() => openAuthStore(sealed, key, Buffer.from("other"))).toThrow(/could not be decrypted/);
 		expect(() => openAuthStore('{"kind":"aes-256-gcm","ivBase64":1}', key, aad)).toThrow(/malformed/);
