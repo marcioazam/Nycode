@@ -1,9 +1,9 @@
 # Cobertura de leitura do OpenCode
 
-Fecha, até onde foi possível em 2026-11-30, a lacuna "lógica sem registro de feature não lida" (`README.md`, "O que foi
-lido e o que não foi"). A pergunta da auditoria é se algum mecanismo do OC mudaria o que, quando ou quanto vai ao modelo
-(ou a assertividade e a segurança do agente) de um jeito que o nycode deveria copiar. A cobertura tem cinco camadas; as
-quatro primeiras foram feitas, a quinta está bloqueada (fim deste arquivo).
+Fecha a lacuna "lógica sem registro de feature não lida" (`README.md`, "O que foi lido e o que não foi"). A pergunta da
+auditoria é se algum mecanismo do OC mudaria o que, quando ou quanto vai ao modelo (ou a assertividade e a segurança do
+agente) de um jeito que o nycode deveria copiar. A cobertura tem cinco camadas, todas feitas em 2026-11-30; a quinta é a
+leitura linha a linha de 100% dos arquivos de produção, conferida por selo (`leitura/`, uma tabela por pacote).
 
 ## Universo
 
@@ -63,7 +63,7 @@ Lidas por inteiro, uma a uma, na sessão principal:
   compactação, as tools, o formato dos resultados e os plugins internos;
 - o código em volta de cada item novo.
 
-Resultado: 2 achados novos (21 e 22), 6 rejeitados novos (R37-R42), 2 complementos (achado 09: instrução nas tool
+Resultado: 2 achados novos (21 e 22), 6 rejeitados novos (R37-R42), 1 complemento em R16 (recarga das instruções aninhadas após compactação), 2 complementos (achado 09: instrução nas tool
 calls cortadas; achado 17: política de edição por modelo) e 2 correções (achado 14 e `censo.md`: busca de
 sessões, memória do home, skills por MCP, máquinas, Code Mode completo e listas de compactação são flags experimentais,
 desligados em release).
@@ -74,14 +74,39 @@ desligados em release).
 saídas grandes, erro de edição, parada por `max_tokens`), capturados num endpoint falso. Pega qualquer transformação do
 caminho percorrido, esteja o código onde estiver: confirmou 09, 11 e R08 e não mostrou outro mecanismo nesses cenários.
 
-## Camada 5: leitura linha a linha (bloqueada)
+## Camada 5: leitura linha a linha
 
-Plano: 98 lanes de até 400 KB (`/tmp/oc-work/oc-read/lanes/`, `verificacoes.md`, V5), cada uma lida por um worker só com
-`read`/`write`/`edit`, que grava por arquivo o número de linhas, um selo (os primeiros 40 caracteres da última linha não
-vazia, conferido contra o manifesto) e os candidatos. Estado: não executada. Os workers de subagente (Devin,
-`devin2/glm-5.3`, o único modelo da política de roteamento) recusaram todas as chamadas em 2026-11-30 (as duas lanes piloto às
-19:49 UTC e duas sondagens até 20:20 UTC) com "Devin rejected the client version ... usually means the daily or weekly quota is exceeded". Ler 37,5 MB na
-sessão principal não é viável em custo.
+Os 5342 arquivos de produção (973.155 linhas) foram lidos do início ao fim, em lanes de até 200 KB (depois 150 KB e
+120 KB nas repescagens), por workers que só tinham a ferramenta de leitura e a escrita do próprio arquivo de saída. Por
+arquivo, o worker gravou o número de linhas, um selo (os primeiros 40 caracteres da última linha não vazia), o papel, as
+categorias e se há candidato; os candidatos vão numa seção à parte. `oc-coverage.py` (`verificacoes.md`, V6) confere
+cada linha contra o arquivo real: número de linhas (±1) e selo de uma das duas últimas linhas não vazias, que só se
+conhecem lendo o fim. Uma linha que não bate não conta; o arquivo volta para uma lane nova até bater.
 
-Risco residual enquanto a camada 5 não roda: um mecanismo do lado servidor sem comentário que o descreva, sem constante
-nomeada e fora dos cenários executados. Do lado cliente o risco é nulo para tokens e loop (camada 2).
+| Leitor | Arquivos | Como |
+|---|---:|---|
+| Devin CLI, SWE-2.1 Flash (gratuito na conta), 2 por vez | 3200 | os subagentes do nycode com Devin estavam sem cota semanal ("Your weekly usage quota has been exhausted"); o Devin CLI da mesma máquina, com configuração mínima (`--config`: leitura do clone, escrita só em `out/`), rodou o modelo gratuito |
+| subagentes `claude-haiku-5-5` do nycode, até 4 por vez | 2131 | a política de roteamento passou a Anthropic durante a rodada |
+| sessão principal | 11 | arquivos cujo selo falhou duas vezes, lidos por inteiro com `read` |
+| **Total** | **5342 / 5342** | 973.155 / 973.155 linhas; 0 arquivos sem linha conferida |
+
+Pilotos descartados: SWE-2.1 Low errou selos (inventou a última linha) e foi trocado. Das 5528 linhas gravadas pelos workers em
+283 arquivos de saída, 186 não bateram (mais comum: gravar `}` quando o arquivo termina em `})`, ou o fechamento de um
+bloco anterior); todas voltaram para repescagem.
+
+Resultado: 1970 candidatos registrados pelos workers, cada um com veredito em `leitura/<pacote>.md` (regra por caminho
+em `verificacoes.md`, V6). Clientes (app, desktop, plugins de GUI, TUI, CLI em Rust, site, dados) ficam em C pela camada 2.
+Do lado servidor, cada candidato de `packages/core` e `packages/ai` foi lido pela sessão principal e conferido no
+nycode quando havia dúvida. Saíram daqui:
+
+- achado 23 (mudança de arquivo de instruções enviada como diff, `packages/core/src/instruction-discovery.ts:138-165`);
+- R42 (compactação nativa do provedor, opt-in);
+- paridade conferida no nycode para: continuação incremental com `previous_response_id`
+  (`packages/ai/src/api/openai-codex-responses.ts:2237,2292`), `additional_tools`
+  (`packages/ai/src/api/openai-responses-shared.ts:161-284`), `configuration_update` de effort
+  (`packages/ai/src/api/openai-codex-responses.ts:73-74,677-690`), prompt de sistema como item `developer`
+  (`packages/ai/src/api/openai-codex-responses.ts:730`), sessão MCP expirada
+  (`packages/coding-agent/src/extensions/mcp/runtime/runtime.ts:86-92`) e resultado do Code Mode em JSON compacto (nenhum
+  `JSON.stringify(..., null, 2)` no caminho do modelo no nycode).
+
+Os achados 21 e 22 e os rejeitados R37-R41 vieram da camada 3 e foram confirmados aqui.

@@ -82,9 +82,11 @@ Estado em 2026-11-30 (lista da rodada 1 com o desfecho de cada item):
   seguem estimativas até o eval de cada um.
 - Esc retira mensagem (achado 03): fechada; o mecanismo está no cliente (TUI e app) sobre o revert do core.
 - MCP com URL com query string (#66036): fechada; nycode não afetado (`verificacoes.md`, V1).
-- Leitura parcial: camadas 1-4 de `leitura.md` feitas; camada 5 (linha a linha por workers) bloqueada por cota.
+- Leitura parcial: fechada. As cinco camadas de `leitura.md` foram feitas; a camada 5 leu e conferiu por selo 100% dos
+  5342 arquivos de produção (`verificacoes.md`, V6).
 - Workers de subagente: na rodada 1, 4 `code-mapper` falharam por cota (`Devin quota exceeded ... reset at 06:21 UTC`);
-  na rodada 2, as 2 lanes piloto e 2 sondagens falharam do mesmo jeito (`leitura.md`, camada 5).
+  na rodada 2 a cota semanal acabou de novo; a leitura usou o Devin CLI com o modelo gratuito SWE-2.1 e, depois que a
+  política de roteamento mudou para Anthropic, subagentes `claude-haiku-5-5` (`leitura.md`, camada 5).
 
 ## Censo mecânico (cobertura de toda a codebase)
 

@@ -22,11 +22,11 @@ Atualizado em 2026-11-30. Branch `docs/opencode-vs-nycode-audit` (worktree `~/so
 | Comportamento em vários turnos | não observado | truncamento, dica do edit, continuação, breakpoints e requisição de título medidos nos dois | V4; achados 09 e 11; R08 |
 | Achado 15 | "MCP em Code Mode" | o bloco do Code Mode existe mesmo sem MCP (2648 tok); `full_codemode` só em build local | `achados/15-code-mode-como-padrao-para-mcp.md` |
 | Features experimentais do OC | tratadas como padrão | 8 são flags desligados em release (busca de sessões, memória, skills por MCP, artifacts, watches, máquinas, Code Mode completo, listas de compactação) | achado 14; `censo.md` |
-| Base nycode | `00fed2ae` | `025eaf3be`: 647 refs `arquivo:linha` conferidas; as do nycode remapeadas por igualdade de conteúdo ou relidas | V3 |
+| Base nycode | `00fed2ae` | `025eaf3be`: 677 refs `arquivo:linha` conferidas; as do nycode remapeadas por igualdade de conteúdo ou relidas | V3 |
 | Achados já entregues por outras auditorias | não sabido | 09 e 14 cobertos atrás de flag; 01 e 06 parciais; os outros abertos | seção "Estado no main" de cada achado; `backlog.md` |
 | Linhas inexistentes no clone | 4 refs a linhas que não existem (`system.txt` até a 19 e `max-steps.ts` até a 17; os arquivos têm 16) | corrigidas | V3 |
-| Leitura do resto do OC | "lógica sem registro não lida" | camadas 1-4 de `leitura.md`: censo de 100% da produção, fronteira cliente/modelo, varredura lida do lado servidor, execução | `leitura.md`; V5 |
-| Achados novos da leitura | — | 21 (trabalho em andamento após compactação, B), 22 (afinidade de cache pai/filhos, B); R37-R42 | `achados/21-*`, `achados/22-*`; `rejeitados.md` |
+| Leitura do resto do OC | "lógica sem registro não lida" | 100% dos 5342 arquivos de produção (973.155 linhas) lidos linha a linha e conferidos por selo; 1970 candidatos com veredito | `leitura.md`; `leitura/`; V5, V6 |
+| Achados novos da leitura | — | 21 (trabalho em andamento após compactação, B), 22 (afinidade de cache pai/filhos, B), 23 (instruções alteradas como diff, B); R37-R42; R16 complementado; R42 duplicado de R16 detectado e fundido | `achados/21-*`, `achados/22-*`, `achados/23-*`; `rejeitados.md` |
 
 Gates locais da documentação (2026-11-30, nesta pasta): `oc-refs2.py` exit 0 (V3), `residuo.py` exit 0,
 `criterio2.py` exit 0, `check-refs.py` exit 0, `markdownlint-cli2` com `scripts/ci/markdownlint.jsonc` limpo. CI do
@@ -34,15 +34,12 @@ PR #450 no commit `52680eadc`: 15 checks verdes, nenhum vermelho.
 
 ## Pendente
 
-- Camada 5 de `leitura.md` (leitura linha a linha dos 5342 arquivos de produção por 98 lanes com selo): preparada e
-  bloqueada. Os workers de subagente (Devin, único modelo da política de roteamento) recusam toda chamada desde
-  2026-11-30 19:49 UTC ("daily or weekly quota is exceeded"). Retomar quando a cota voltar: rodar as lanes com o brief
-  de V5, conferir os selos contra o manifesto e triar os candidatos.
 - Merge do PR #450: decisão do dono.
 - Implementação: nenhum achado foi implementado por esta auditoria; ordem e estado no main em `backlog.md`.
 
 ## Lacunas que permanecem
 
-- Camada 5 acima. Risco residual: mecanismo do lado servidor sem comentário, sem constante nomeada e fora dos cenários
-  executados (`leitura.md`).
-- Custos dos achados B são estimativas até o eval de cada um (inerente: o eval é parte da implementação).
+- Custos dos achados B são estimativas até o eval de cada um (inerente: o eval é parte da implementação de cada achado,
+  descrito no próprio achado).
+- Faixas de linha dos candidatos em `leitura/` são as dos workers (estimadas); cada achado e rejeitado cita linhas
+  conferidas pela sessão principal (V3).

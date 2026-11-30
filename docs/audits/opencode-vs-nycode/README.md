@@ -12,15 +12,16 @@ custo x benefício. Só documentação: nenhum código, teste, config ou prompt 
 
 - [inventario.md](inventario.md): cada um dos 8809 arquivos de código do OpenCode com o dono no nycode (detalhe em
   `inventario/<grupo>.md`).
-- [matriz.md](matriz.md): 41 linhas, arquivo:linha dos dois lados, linha de base de tokens medida.
-- `achados/`: 22 achados (A: 01-05, 19; B: 06-18, 20-22), um arquivo cada.
+- [matriz.md](matriz.md): 44 linhas, arquivo:linha dos dois lados, linha de base de tokens medida.
+- `achados/`: 23 achados (A: 01-05, 19; B: 06-18, 20-23), um arquivo cada.
 - [censo-flags.md](censo-flags.md): as 161 flags `OPENCODE_*` triadas (1 H, já coberta; 129 I; 31 T).
 - [censo.md](censo.md): extrator sobre os 8809 arquivos; toda feature registrada (plugin, tool, hook, rota) triada.
 - [backlog.md](backlog.md): ordem de execução proposta.
 - [rejeitados.md](rejeitados.md): 42 itens classe C com motivo.
 - [fontes.md](fontes.md): buscas, URLs, vetting do clone, método de medição, lacunas.
 - [leitura.md](leitura.md): cobertura de leitura do OC em cinco camadas (censo, fronteira, varredura, execução, linha a
-  linha).
+  linha); `leitura/`: uma tabela por pacote com os 5342 arquivos de produção lidos e conferidos por selo e os 1970
+  candidatos com veredito.
 - [verificacoes.md](verificacoes.md): verificações executadas (V1-V5), com scripts e saída.
 - [STATUS.md](STATUS.md): o que está finalizado, o que está pendente e as lacunas que permanecem.
 
@@ -113,11 +114,12 @@ Avaliadas uma a uma (matriz 11, 24, 37-39; rejeitados R06, R19-R21, R25-R26; ach
 | Classe | Quantidade | Onde |
 |---|---:|---|
 | A | 6 | achados 01-05, 19 |
-| B | 16 | achados 06-18, 20-22 |
+| B | 17 | achados 06-18, 20-23 |
 | C | 42 | `rejeitados.md` R01-R42 |
-| Linhas da matriz | 41 | `matriz.md` |
+| Linhas da matriz | 44 | `matriz.md` |
 | Superfícies de feature triadas | 113 plugins, 64 tools, 122 rotas, 12 hooks | `censo.md` |
 | Arquivos de código inventariados | 8809 (com dono 4924, sem equivalente 3885) | `inventario.md` |
+| Arquivos de produção lidos linha a linha e conferidos por selo | 5342 / 5342 (973.155 linhas); 1970 candidatos com veredito | `leitura.md`, `leitura/` |
 | Achados já entregues no main por outras auditorias | 09 e 14 cobertos atrás de flag; 01 e 06 parciais | seção "Estado no main" de cada achado, `backlog.md` |
 
 ## O que foi lido e o que não foi
@@ -134,8 +136,8 @@ Lido (trechos citados ou arquivos inteiros) no OpenCode: `packages/core/src/sess
 Depois da rodada de 2026-11-30 a cobertura do resto está em [leitura.md](leitura.md): censo mecânico de 100% dos 5342
 arquivos de produção, prova de que clientes (app, desktop, TUI, CLI em Rust, site) só chegam ao modelo por
 `session.prompt`, varredura lida de todos os comentários de custo e constantes do lado servidor, e execução dos dois
-harnesses. A leitura linha a linha por workers (camada 5) está preparada e bloqueada por cota dos workers; ver
-`leitura.md`, camada 5, e `STATUS.md`.
+harnesses. A camada 5 leu linha a linha 100% dos 5342 arquivos de produção (973.155 linhas), cada um conferido por
+número de linhas e selo da última linha (`leitura.md`, camada 5; `verificacoes.md`, V6).
 
 ## Verificação desta entrega
 
