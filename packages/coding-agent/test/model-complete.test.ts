@@ -56,6 +56,7 @@ function assistantMessage(text: string, stopReason: AssistantMessage["stopReason
 describe("completeText", () => {
 	afterEach(() => {
 		setCompleteBackend(null);
+		vi.unstubAllEnvs();
 	});
 
 	it("throws instead of returning truncated partial text when stopReason is length", async () => {
@@ -77,6 +78,7 @@ describe("completeText", () => {
 	});
 
 	it("causes web_fetch to fall back to raw markdown when completeText stops on length", async () => {
+		vi.stubEnv("NYCODE_OFFLINE", "");
 		setCompleteBackend(async () => assistantMessage("Truncated partial extraction", "length"));
 
 		let webFetchTool: ToolDefinition | undefined;
