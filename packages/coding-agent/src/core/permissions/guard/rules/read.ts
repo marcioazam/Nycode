@@ -6,7 +6,8 @@ import type { Finding } from "../lex/tokens.ts";
 import { abspath, basename, expanduser, isabs, join, normpath, realpath } from "../py-path.ts";
 
 const GREP_LISTING_LIMIT = 20_000;
-const READ_DENY_DIR_NAMES = [".ssh", ".config/claude-secrets", ".gnupg"];
+// gcloud keeps credentials.db and access_tokens.db in ~/.config/gcloud (older SDKs and some tools in ~/.gcloud).
+const READ_DENY_DIR_NAMES = [".ssh", ".config/claude-secrets", ".gnupg", ".config/gcloud", ".gcloud"];
 const AGENT_DIR_SECRET_FILES = ["auth.json", "mcp-auth.json", ".credentials.json", "local.env"];
 const READ_DENY_FILE_NAMES = [
 	...[".codex/auth.json", ".config/mcp/secrets.env", ".nycode/agent/auth.json", ".nycode/agent/mcp-auth.json"],
@@ -80,7 +81,7 @@ function absolute(path: string, cwd: string): string {
 export function checkRead(path: string, cwd: string): Finding[] {
 	if (path === "") return [];
 	const p = absolute(path, cwd);
-	if (readDenied(p) || readDenied(realpath(p))) return [["deny", `leitura de segredo bloqueada: ${p}`]];
+	if (readDenied(p) || readDenied(realpath(p))) return [["deny", `leitura de segredo bloqueada: ${p}`, "secret.read"]];
 	return [];
 }
 

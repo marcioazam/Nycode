@@ -386,6 +386,18 @@
     "app.tree.filter.cycleBackward": {
       "$ref": "#/$defs/KeybindingValue",
       "description": "Tree filter: cycle backward"
+    },
+    "app.question.toggleCollapse": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Question dialog: collapse to one line or expand"
+    },
+    "app.btw.toggleFocus": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "/btw overlay: move focus between the overlay and the editor"
+    },
+    "app.btw.toggleFullWidth": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "/btw overlay: toggle full-width borderless view for clean copy"
     }
   },
   "additionalProperties": {

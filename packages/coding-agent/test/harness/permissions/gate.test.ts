@@ -1,6 +1,6 @@
 // K11 (C-F8-11): the permission gate that agent-session calls before every tool call: the engine switch, the ask
 // confirmation, bypass, and the hooks the native engine replaces.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -183,5 +183,40 @@ describe("global settings engine", () => {
 		expect(await gateToolCall("bash", { command: "rm -rf /" }, host("native", { hasUI: false }))).toMatchObject({
 			block: true,
 		});
+	});
+});
+
+// Achado 03 (A-01): every ask and deny leaves a JSONL line in <agentDir>/audit/guard/, 0600 in a 0700 directory.
+describe("guard audit trail", () => {
+	it("records a deny with its rule id and the command redacted", async () => {
+		const command = "python -c \"import os; os.system('rm -rf .')\" # token=supersecretvalue123";
+		expect(await gateToolCall("bash", { command }, host("native", { hasUI: false }))).toMatchObject({ block: true });
+		const dir = join(agentDir, "audit", "guard");
+		const [file] = readdirSync(dir);
+		expect(file).toMatch(/^\d{4}-\d{2}-\d{2}\.jsonl$/);
+		expect(statSync(dir).mode & 0o777).toBe(0o700);
+		expect(statSync(join(dir, file)).mode & 0o777).toBe(0o600);
+		const record = JSON.parse(readFileSync(join(dir, file), "utf8").trim());
+		expect(record).toMatchObject({ decision: "deny", tool: "Bash", ruleIds: ["interpreter.shell-exec"] });
+		expect(record.subject).toContain("token=<redacted>");
+		expect(record.subject).not.toContain("supersecretvalue123");
+	});
+
+	it("passes nothing to the trail for an allowed call", async () => {
+		expect(await gateToolCall("bash", { command: "ls" }, host("native", { hasUI: false }))).toBeUndefined();
+		expect(() => readdirSync(join(agentDir, "audit", "guard"))).toThrow();
+	});
+
+	it("keeps the verdict when the trail cannot be written", async () => {
+		const native = host("native", { hasUI: false });
+		chmodSync(agentDir, 0o500);
+		try {
+			expect(await gateToolCall("bash", { command: "rm -rf /" }, native)).toMatchObject({
+				block: true,
+				reason: expect.stringContaining("Bloqueado pelo guard"),
+			});
+		} finally {
+			chmodSync(agentDir, 0o700);
+		}
 	});
 });

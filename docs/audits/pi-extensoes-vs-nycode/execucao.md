@@ -1,0 +1,58 @@
+# Execução da auditoria Pi vs nycode
+
+Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de integração `feat/pi-ext-audit-exec`
+(worktree `~/source/nycode-pi-ext-exec`, base `44ce2df6a`, que é o head do PR #463 com a `main` integrada).
+
+## Objetivo e aceite
+
+- Objetivo (dono, 2026-11-30): "Executar audit completo 100% sem pendencias, gaps ou bugs".
+- Aceite por achado: os critérios de aceite da seção 5 do arquivo do achado, com testes deterministicos verdes.
+- Aceite global: `npm run check` limpo, `./test.sh` verde, cobertura >= 80% nos arquivos próprios
+  (`scripts/ci/run-static.sh`), `plan-reviewer` com `PLAN_REVIEW: complete`, PR aberto (sem merge sem ordem do dono).
+
+## Decisões (autônomas, preferência do dono 2026-11-15)
+
+1. "Executar" = implementar todos os 20 achados, Classe A (01-09) na onda 1, Classe B (10-20) nas ondas 2-3.
+2. Um ramo de integração único; commits de checkpoint locais por onda; uma verificação completa no fim.
+3. Classe B: o eval pareado especificado em cada achado roda no `bench-pr` da CI e nas regras do
+   `docs/bench/RUNBOOK.md` (sem rerodar `cc-vanilla`/`pi-vanilla`); onde o achado muda prompt ou schema,
+   a mudança fica atrás de flag desligada por padrão até o eval aprovar, para não degradar o padrão.
+4. Subagentes indisponíveis (2026-11-30 20:16): a política de roteamento só permite `devin2/glm-5.3`, recusado pelo
+   provedor ("Windsurf version is out of date", cota). Mudar a política é decisão do dono; a sessão principal implementa.
+5. Atalhos (A-06/A-07): `app.question.toggleCollapse` usa `alt+q`, não `ctrl+]` como o achado 07 propõe, porque
+   `ctrl+]` já é `tui.editor.jumpForward` dentro do campo de texto do diálogo.
+6. CHANGELOG (`packages/*/CHANGELOG.md`, `## [Unreleased]`) é escrito pela sessão principal no fim, não pelos workers.
+
+## Regras para os workers (verbatim do AGENTS.md do repositório)
+
+- No `any` unless absolutely necessary. Tagged unions with a `kind` field; never `in` on typed unions.
+- No inline imports. Only erasable TypeScript syntax. Biome formatting (tabs, width 3, line 120).
+- Files created stay under 800 lines each, at most 7 code files per directory.
+- Never run `npm test` nor the full vitest suite. Run specific tests from the package root:
+  `node "$(git rev-parse --show-toplevel)/node_modules/vitest/dist/cli.js" --run test/specific.test.ts`.
+- If you create or modify a test file, run it and iterate until it passes.
+- Tests use no real provider APIs, keys or paid tokens.
+- Never run `git commit`, `git stash`, `git reset --hard`, `git checkout .`, `git clean -fd`, `git add -A`.
+
+## Correções da auditoria descobertas na execução
+
+- Achado 03: `cat .env`, `< .env` e `cp .env /tmp/x` via Bash já eram negados (S01-002, `secretReadFinding`); a lacuna
+  real era `mv`, `~/.gcloud`/`~/.config/gcloud`, `git show REV:.env`, escrita em `.git/` e one-liners de interpretador
+  (sondagem de `decide()` em 25 vetores antes da mudança).
+- Achado 03: `ruleIds` é opcional no veredito; só as regras novas (e a leitura de segredo) têm id, as antigas seguem
+  sem id para não mudar o contrato dos testes existentes. A auditoria JSONL grava `subject` (comando ou caminho).
+
+## Progresso
+
+| Onda | Achado | Estado | Evidência |
+|---|---|---|---|
+| 1 | A-01 (03) guard | feito | `guard/bash/{git-writes,inline-code}.ts`, `guard/audit.ts`, `explainDecision`; testes `hardening/git-hardening`, `hardening/interpreters-secrets-audit`, `gate.test.ts` (auditoria) |
+| 1 | A-02 (06) subagente/gate | pendente | |
+| 1 | A-03 (04) memória | pendente | |
+| 1 | A-04 (05) MCP | pendente | |
+| 1 | A-05 (01) /context | pendente | |
+| 1 | A-06 (02) /btw | pendente | |
+| 1 | A-07 (07) question/ponytail | pendente | |
+| 1 | A-08 (09) edit/SSE | pendente | |
+| 1 | A-09 (08) TUI | pendente | |
+| 2-3 | B-01..B-11 (10-20) | pendente | |

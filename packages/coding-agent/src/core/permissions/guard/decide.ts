@@ -1,14 +1,24 @@
 // The guard's verdict for one tool call: a TypeScript port of the former Python guard's `decide` (same verdicts and
 // reasons; the Python guard is gone).
 import { checkBash } from "./bash/rules.ts";
+import type { Finding, GuardRuleId } from "./lex/tokens.ts";
 import { currentMode, decideMode, type Mode } from "./modes/decide.ts";
 import { checkPowerShell } from "./powershell.ts";
 import { abspath } from "./py-path.ts";
 import { checkFile } from "./rules/edit.ts";
 import { checkGrep, checkRead, readDenied } from "./rules/read.ts";
 
-/** What the guard decides: let the call run, ask the user, or block it. */
-export type GuardVerdict = { kind: "allow" } | { kind: "ask"; reason: string } | { kind: "deny"; reason: string };
+/** What the guard decides: let the call run, ask the user, or block it; `ruleIds` names the rules that fired (when they have ids). */
+export type GuardVerdict =
+	| { kind: "allow" }
+	| { kind: "ask"; reason: string; ruleIds?: readonly GuardRuleId[] }
+	| { kind: "deny"; reason: string; ruleIds?: readonly GuardRuleId[] };
+
+/** A verdict with every finding behind it: the dry-run view of a decision. */
+export interface GuardExplanation {
+	verdict: GuardVerdict;
+	findings: readonly Finding[];
+}
 
 /** A tool call in Claude's vocabulary (`Bash`, `PowerShell`, `Edit`, `Write`, `MultiEdit`, `Read`, `Grep`, `run`), as the Python guard read it. */
 export interface GuardCall {
@@ -33,6 +43,12 @@ function text(value: unknown): string {
 const unique = (reasons: string[]): string => [...new Set(reasons)].join("; ");
 type Found = ReturnType<typeof checkBash>;
 
+/** The ids of `found` at `level`, or nothing when none of those rules has an id (the field stays off the verdict). */
+function ids(found: readonly Finding[], level: "ask" | "deny"): { ruleIds?: readonly GuardRuleId[] } {
+	const list = [...new Set(found.filter((f) => f[0] === level).flatMap((f) => (f[2] === undefined ? [] : [f[2]])))];
+	return list.length > 0 ? { ruleIds: list } : {};
+}
+
 /** The findings of the tool, or a verdict when the call is decided without them (an unknown `run` action). */
 function findings(call: GuardCall, cwd: string, project: string): Found | GuardVerdict | undefined {
 	const abs = abspath(cwd);
@@ -53,13 +69,23 @@ function findings(call: GuardCall, cwd: string, project: string): Found | GuardV
 
 /** The guard's verdict for `call`. Throws on a malformed input; the caller fails closed. */
 export function decide(call: GuardCall): GuardVerdict {
+	return explainDecision(call).verdict;
+}
+
+/** The verdict for `call` and every finding behind it, with no side effect. Throws on a malformed input. */
+export function explainDecision(call: GuardCall): GuardExplanation {
 	const cwd = call.cwd || process.cwd();
 	const project = call.project || cwd;
 	const found = findings(call, cwd, project);
-	if (found === undefined) return { kind: "allow" };
-	if (!Array.isArray(found)) return found as GuardVerdict;
+	if (found === undefined) return { verdict: { kind: "allow" }, findings: [] };
+	if (!Array.isArray(found)) return { verdict: found as GuardVerdict, findings: [] };
+	return { verdict: verdictOf(call, cwd, project, found), findings: found };
+}
+
+function verdictOf(call: GuardCall, cwd: string, project: string, found: Found): GuardVerdict {
 	const denies = found.filter(([level]) => level === "deny").map(([, reason]) => reason);
-	if (denies.length > 0) return { kind: "deny", reason: `Bloqueado pelo guard: ${unique(denies)}` };
+	if (denies.length > 0)
+		return { kind: "deny", reason: `Bloqueado pelo guard: ${unique(denies)}`, ...ids(found, "deny") };
 	const asks = found.filter(([level]) => level === "ask").map(([, reason]) => reason);
 	const mode: Mode | undefined = currentMode(call.mode);
 	if (mode !== undefined) {
@@ -73,8 +99,9 @@ export function decide(call: GuardCall): GuardVerdict {
 			readDenied,
 			bypass: call.bypass,
 		});
-		return result ? { kind: result[0] as "ask", reason: result[1] } : { kind: "allow" };
+		return result ? { kind: result[0] as "ask", reason: result[1], ...ids(found, "ask") } : { kind: "allow" };
 	}
-	if (asks.length > 0 && !call.bypass) return { kind: "ask", reason: `Confirmação necessária: ${unique(asks)}` };
+	if (asks.length > 0 && !call.bypass)
+		return { kind: "ask", reason: `Confirmação necessária: ${unique(asks)}`, ...ids(found, "ask") };
 	return { kind: "allow" };
 }

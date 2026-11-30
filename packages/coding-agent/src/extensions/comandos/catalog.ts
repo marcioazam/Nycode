@@ -317,6 +317,9 @@ app.tree.filter.labeledOnly|Árvore: só rotuladas
 app.tree.filter.all|Árvore: tudo
 app.tree.filter.cycleForward|Árvore: próximo filtro
 app.tree.filter.cycleBackward|Árvore: filtro anterior
+app.question.toggleCollapse|Pergunta: recolher ou expandir
+app.btw.toggleFocus|/btw: alternar o foco
+app.btw.toggleFullWidth|/btw: largura total sem bordas
 app.models.save|Modelos: salvar a seleção
 app.models.enableAll|Modelos: ativar todos
 app.models.clearAll|Modelos: limpar todos

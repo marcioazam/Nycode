@@ -1,13 +1,16 @@
 // K11: the permission gate in front of every tool call. The native engine (the TypeScript guard) decides here;
 // `permissions.engine` only accepts "native". An engine that throws or a value other than "native" denies the call
 // (C-F8-12).
+import { join } from "node:path";
+import { getAgentDir } from "../../config.ts";
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
 import { consumeLastPermissionSteerNote } from "../../extensions/_shared/ui/permission-steer.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
 import { isBypassOn } from "./bypass-state.ts";
 import { globalPermissionsEngine } from "./global-settings.ts";
-import { decide } from "./guard/decide.ts";
+import { appendGuardAudit } from "./guard/audit.ts";
+import { decide, type GuardVerdict } from "./guard/decide.ts";
 
 /** The tools the embedded guard judges: its hook matcher in settings-defaults.ts is `Bash|run|Edit|Write|Read|Grep`. */
 const GUARDED_TOOLS = new Set(["Bash", "PowerShell", "run", "Edit", "Write", "Read", "Grep"]);
@@ -33,18 +36,51 @@ function nativeOutcome(toolName: string, input: unknown, cwd: string): NativeOut
 	const tool = toolName === "powershell" ? "PowerShell" : (call.name ?? (toolName === "run" ? "run" : undefined));
 	if (tool === undefined || !GUARDED_TOOLS.has(tool)) return { kind: "pass" };
 	const rawInput = input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
+	const guardInput = tool === "run" ? rawInput : (call.input ?? {});
 	const verdict = decide({
 		tool,
 		// `run` is judged by its own action (a `start` with a command already came as Bash)
-		input: tool === "run" ? rawInput : (call.input ?? {}),
+		input: guardInput,
 		mode: process.env.NYCODE_PERMISSION_MODE,
 		cwd,
 		project: checkoutRoot(cwd),
 		bypass: isBypassOn(),
 	});
-	return verdict.kind === "allow"
-		? { kind: "pass" }
-		: { kind: verdict.kind === "ask" ? "ask" : "block", reason: verdict.reason };
+	if (verdict.kind === "allow") return { kind: "pass" };
+	auditVerdict(verdict, tool, guardInput, cwd);
+	return { kind: verdict.kind === "ask" ? "ask" : "block", reason: verdict.reason };
+}
+
+/** The command or path a call acts on, for the audit trail. */
+function auditSubject(input: Record<string, unknown>): string {
+	for (const key of ["command", "file_path", "path"]) if (typeof input[key] === "string") return input[key];
+	return "";
+}
+
+/** Records an ask or deny in `<agentDir>/audit/guard/`. Best effort: the trail is diagnostic, so a full disk or a
+ * read-only agent dir must not turn every call into a denial. */
+function auditVerdict(
+	verdict: Exclude<GuardVerdict, { kind: "allow" }>,
+	tool: string,
+	input: Record<string, unknown>,
+	cwd: string,
+): void {
+	try {
+		appendGuardAudit(
+			{
+				ts: new Date().toISOString(),
+				decision: verdict.kind,
+				tool,
+				ruleIds: verdict.ruleIds ?? [],
+				reason: verdict.reason,
+				cwd,
+				subject: auditSubject(input),
+			},
+			join(getAgentDir(), "audit", "guard"),
+		);
+	} catch {
+		// see the doc comment: the verdict stands without its audit line
+	}
 }
 
 /** NYCODE_GUARD_FAIL_OPEN=1, set by whoever launches nycode, lets calls through when the engine itself fails. */

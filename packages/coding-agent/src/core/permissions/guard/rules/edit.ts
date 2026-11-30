@@ -45,6 +45,19 @@ function sensitiveFile(path: string): Finding | undefined {
 	return undefined;
 }
 
+/**
+ * Writing git's own metadata: hooks and config run code or redirect the repository on the next git command, so they
+ * are denied; any other path under `.git/` (refs, HEAD, index, a stale lock) asks.
+ */
+export function gitMetadataFinding(path: string): Finding | undefined {
+	const at = path.lastIndexOf("/.git/");
+	const inGit = at >= 0 ? path.slice(at + "/.git/".length) : path.endsWith("/.git") ? "" : undefined;
+	if (inGit === undefined) return undefined;
+	if (inGit === "config" || inGit === "hooks" || inGit.startsWith("hooks/"))
+		return ["deny", `escrita em .git/${inGit} (hooks/config executam código no próximo git)`, "fs.git-hooks"];
+	return ["ask", `escrita direta em metadados do git: ${path}`, "fs.git-metadata"];
+}
+
 /** Findings for writing `path`; sensitive files ask wherever they are, a protected one is denied. */
 export function checkFile(path: string, cwd: string, project: string): Finding[] {
 	if (path === "") return [];
@@ -52,8 +65,10 @@ export function checkFile(path: string, cwd: string, project: string): Finding[]
 	const p = abspath(expanduser(raw));
 	const real = realpath(p);
 	const candidates = real === p ? [p] : [p, real];
-	const hits = candidates.map(sensitiveFile).filter((hit): hit is Finding => hit !== undefined);
-	if (hits.length > 0) return [[hits.some(([level]) => level === "deny") ? "deny" : "ask", hits[0][1]]];
+	const hits = candidates
+		.flatMap((c) => [gitMetadataFinding(c), sensitiveFile(c)])
+		.filter((hit): hit is Finding => hit !== undefined);
+	if (hits.length > 0) return [hits.find(([level]) => level === "deny") ?? hits[0]];
 	const tmpRoots = [...new Set(["/tmp", tempDir(), "/var/tmp"].flatMap((r) => [r, realpath(r)]))];
 	if (candidates.every((c) => tmpRoots.some((r) => inside(c, r)))) return [];
 	const roots = [...new Set([project, cwd].filter((r) => r !== "").flatMap((r) => [abspath(r), realpath(r)]))];
