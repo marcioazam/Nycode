@@ -10,6 +10,7 @@
 import { getCapabilities, hyperlink, Spacer, TruncatedText } from "@nycode/tui";
 import chalk from "chalk";
 import { APP_NAME } from "../../../config.ts";
+import { PROCESS_SHUTDOWN_TIMEOUT_MS } from "../../../core/process-shutdown.ts";
 import { flushStdout } from "../../../utils/flush-stdout.ts";
 import { killTrackedDetachedChildren } from "../../../utils/shell.ts";
 import { type LatestNycodeRelease, RELEASES_URL } from "../../../utils/version-check.ts";
@@ -50,6 +51,8 @@ export const lifecycleMethods = {
 		// Keep signal handlers registered until terminal cleanup has completed.
 		// `signal-exit` checks the listener list during the same SIGTERM/SIGHUP
 		// dispatch and re-sends the signal if only its own listeners remain.
+		// Bounds a hung dispose. No clearTimeout: every path below ends in process.exit, and a throw must still exit.
+		setTimeout(() => this.forceExitStuckShutdown(0), PROCESS_SHUTDOWN_TIMEOUT_MS).unref();
 
 		if (options?.fromSignal) {
 			// Signal-triggered shutdown (SIGTERM/SIGHUP). Emit extension cleanup
@@ -90,6 +93,18 @@ export const lifecycleMethods = {
 		// exit. After the last await, so it also catches a shell spawned after the abort.
 		killTrackedDetachedChildren();
 		process.exit(0);
+	},
+
+	/** Exit while a graceful shutdown is stuck: kill shell trees and restore the terminal on a best-effort basis. */
+	forceExitStuckShutdown(this: InteractiveMode, code: number): never {
+		killTrackedDetachedChildren();
+		try {
+			// The signal path disposes before stopping the TUI, so raw mode and the hidden cursor may still be active.
+			this.ui.stop();
+		} catch {
+			// A dead terminal cannot be restored; exiting is all that is left.
+		}
+		process.exit(code);
 	},
 
 	emergencyTerminalExit(this: InteractiveMode): never {
@@ -152,14 +167,20 @@ export const lifecycleMethods = {
 		this.unregisterSignalHandlers();
 
 		const signals: NodeJS.Signals[] = ["SIGTERM", "SIGHUP"];
+		let signalCount = 0;
 
 		for (const signal of signals) {
+			const exitCode = signal === "SIGHUP" ? 129 : 143;
 			const handler = () => {
-				// SIGHUP no longer hard-exits: graceful shutdown emits session_shutdown
-				// first, then attempts terminal restore. A genuinely dead terminal
-				// surfaces as an EIO on the restore writes, which the stdout/stderr
-				// error handler converts into emergencyTerminalExit (see #4144, #5080).
+				signalCount += 1;
+				// SIGHUP no longer hard-exits on the first signal: graceful shutdown emits
+				// session_shutdown first, then attempts terminal restore. A repeated signal
+				// while cleanup is already stuck escalates immediately instead of returning
+				// early from `if (this.isShuttingDown) return`.
 				killTrackedDetachedChildren();
+				if (signalCount > 1 && this.isShuttingDown) {
+					this.forceExitStuckShutdown(exitCode);
+				}
 				void this.shutdown({ fromSignal: true });
 			};
 			process.prependListener(signal, handler);

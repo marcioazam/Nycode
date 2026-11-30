@@ -45,10 +45,12 @@ import type { McpServerLog } from "../log.ts";
 import { createMcpAuthProvider, type McpOAuthCredentialStore } from "../oauth/oauth.ts";
 import type { McpResourceServer } from "../resources.ts";
 import type { McpToolCaller } from "../tools.ts";
+import { collectMcpSecrets, redactMcpText } from "./redact.ts";
 
 export { McpSignInCancelledError } from "@nycode/mcp/oauth";
 export { McpServerLog } from "../log.ts";
 export { McpOAuthCredentialStore, signInMcpServer } from "../oauth/oauth.ts";
+export { collectMcpSecrets, redactMcpText } from "./redact.ts";
 
 const DEFAULT_STARTUP_TIMEOUT_MS = 15_000;
 const STDERR_TAIL_CHARS = 2_000;
@@ -174,10 +176,17 @@ export function createDefaultTransport(
 ): McpTransport {
 	const { config, name } = entry;
 	if ("url" in config) {
+		const resolvedHeaders = resolveHeadersOrThrow(config.headers, `MCP server "${name}"`);
+		const clientSecret =
+			config.oauth?.clientSecret === undefined
+				? undefined
+				: resolveConfigValueOrThrow(config.oauth.clientSecret, `MCP server "${name}" oauth.clientSecret`);
+		const secrets = collectMcpSecrets([...Object.values(resolvedHeaders ?? {}), clientSecret]);
 		return new StreamableHttpTransport({
 			url: config.url,
-			headers: resolveHeadersOrThrow(config.headers, `MCP server "${name}"`),
+			headers: resolvedHeaders,
 			authProvider,
+			sanitizeError: (text) => redactMcpText(text, secrets),
 			allowCrossOriginRedirects: config.allowCrossOriginRedirects,
 		});
 	}
@@ -239,6 +248,8 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private used = false;
 	private unusedTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly unusedCloseMs: number;
+	/** Resolved secrets (headers, env, OAuth clientSecret, active token) redacted from errors. */
+	private activeSecrets: string[] = [];
 	private readonly startupTimeoutMs: number | undefined;
 	private readonly toolsRefreshCoalesceMs: number;
 	private readonly defaultTimeoutMs: number;
@@ -276,7 +287,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		this.log = options.log;
 		const url = this.oauthUrl;
 		const provider = "url" in this.entry.config ? this.entry.config.auth?.provider : undefined;
-		this.authProvider = url
+		const baseProvider = url
 			? createMcpAuthProvider({
 					serverUrl: url,
 					store: options.credentials.forServer(this.entry.name, url),
@@ -289,6 +300,56 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 				? // Read on every request, so the provider's refreshes apply; MCP stores no copy.
 					{ token: async () => options.providerToken?.(provider), settled: async () => {} }
 				: undefined;
+		this.authProvider = baseProvider
+			? {
+					...baseProvider,
+					token: async () => {
+						const tok = await baseProvider.token();
+						if (tok) this.recordSecrets([tok]);
+						return tok;
+					},
+				}
+			: undefined;
+		this.refreshConfiguredSecrets();
+	}
+
+	private recordSecrets(extra: Iterable<string | undefined>): void {
+		this.activeSecrets = collectMcpSecrets([...this.activeSecrets, ...extra]);
+	}
+
+	private refreshConfiguredSecrets(): void {
+		const raw: Array<string | undefined> = [];
+		const { config, name } = this.entry;
+		if ("url" in config) {
+			try {
+				const headers = resolveHeadersOrThrow(config.headers, `MCP server "${name}"`);
+				if (headers) raw.push(...Object.values(headers));
+			} catch {
+				// Config resolution errors are surfaced during connect().
+			}
+			if (config.oauth?.clientSecret !== undefined) {
+				try {
+					raw.push(
+						resolveConfigValueOrThrow(config.oauth.clientSecret, `MCP server "${name}" oauth.clientSecret`),
+					);
+				} catch {
+					// Config resolution errors are surfaced during connect()/signIn().
+				}
+			}
+		} else {
+			for (const [key, val] of Object.entries(config.env ?? {})) {
+				try {
+					raw.push(resolveConfigValueOrThrow(val, `MCP server "${name}" env "${key}"`));
+				} catch {
+					// Config resolution errors are surfaced during connect().
+				}
+			}
+		}
+		this.activeSecrets = collectMcpSecrets([...this.activeSecrets, ...raw]);
+	}
+
+	redactErrorText(text: string): string {
+		return redactMcpText(text, this.activeSecrets);
 	}
 
 	get name(): string {
@@ -386,7 +447,12 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 					if (this.client === client) this.client = undefined;
 					continue;
 				}
-				if (!this.needsSignIn(error)) throw error;
+				if (!this.needsSignIn(error)) {
+					if (error instanceof Error) {
+						error.message = this.redactErrorText(error.message);
+					}
+					throw error;
+				}
 				await this.dropClient(client);
 				this.markNeedsAuth();
 				throw new Error(signInRequiredMessage(this.entry));
@@ -537,7 +603,8 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		} catch (error) {
 			await closeClient();
 			if (transport instanceof StdioTransport) {
-				this.stderrTail = formatSanitizedStderrTail(transport.stderr);
+				const tail = formatSanitizedStderrTail(transport.stderr);
+				this.stderrTail = tail === undefined ? undefined : this.redactErrorText(tail);
 			}
 			throw error;
 		} finally {
@@ -556,12 +623,14 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	}
 
 	private connectFailed(error: unknown): Error {
+		this.refreshConfiguredSecrets();
 		if (this.needsSignIn(error) && !this.closed) {
 			this.markNeedsAuth();
 			return new Error(signInRequiredMessage(this.entry));
 		}
 		this.state = this.closed ? "closed" : "failed";
-		this.error = this.stderrTail ? `${errorMessage(error)}\n${this.stderrTail}` : errorMessage(error);
+		const rawError = this.stderrTail ? `${errorMessage(error)}\n${this.stderrTail}` : errorMessage(error);
+		this.error = this.redactErrorText(rawError);
 		this.changed();
 		return new Error(`MCP server "${this.entry.name}" failed to connect: ${this.error}`);
 	}
@@ -571,7 +640,8 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		if (this.client !== client || this.closed) return;
 		this.client = undefined;
 		this.state = "disconnected";
-		const stderr = stdio ? formatSanitizedStderrTail(stdio.stderr) : undefined;
+		const stderrTail = stdio ? formatSanitizedStderrTail(stdio.stderr) : undefined;
+		const stderr = stderrTail === undefined ? undefined : this.redactErrorText(stderrTail);
 		this.error = stderr ? `Connection closed\n${stderr}` : "Connection closed";
 		this.changed();
 	}
@@ -629,7 +699,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			this.onTools(this);
 		} catch (error) {
 			if (state.closed || this.client !== client || this.closed) return;
-			this.error = `Failed to refresh tools: ${errorMessage(error)}`;
+			this.error = `Failed to refresh tools: ${this.redactErrorText(errorMessage(error))}`;
 		}
 		this.changed();
 	}

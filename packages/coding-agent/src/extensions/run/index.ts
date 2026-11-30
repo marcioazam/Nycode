@@ -6,13 +6,27 @@ import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types
 import { backgroundShell } from "../_shared/seams/background-shell.ts";
 import { announceExternalFinish, announceExternalStart } from "../todo/external.ts";
 import { extractPid, type Instrumented, instrument } from "./detect.ts";
-import { type RunRecord, sharedRegistry } from "./registry.ts";
+import { type RunRecord, sharedRegistry, utf8Tail } from "./registry.ts";
 import { RunSection } from "./section.ts";
 import { registerDetected, startShell } from "./shell.ts";
-import { registerRunTool, registerTaskSurface, summary } from "./tool.ts";
+import { line, registerRunTool, registerTaskSurface } from "./tool.ts";
 
-export function finishMessage(r: RunRecord, now: number): { customType: string; content: string; display: boolean } {
-	return { customType: "run-finished", content: `Run terminou:\n${summary(r, now, 20)}`, display: true };
+export const MAX_CONSECUTIVE_AUTO_WAKES = 8;
+export const MAX_FINISH_INLINE_BYTES = 2048;
+
+export function finishMessage(
+	r: RunRecord,
+	now: number,
+	maxInlineBytes = MAX_FINISH_INLINE_BYTES,
+): { customType: string; content: string; display: boolean } {
+	const head = line(r, now);
+	const tailLines = r.tail.slice(-20);
+	const rawTail = tailLines.length ? tailLines.join("\n") : "(sem output)";
+	const body =
+		Buffer.byteLength(rawTail, "utf8") > maxInlineBytes
+			? `… (truncado aos últimos ${maxInlineBytes} B${r.logPath ? `; log: ${r.logPath}` : ""})\n${utf8Tail(rawTail, maxInlineBytes).text}`
+			: rawTail;
+	return { customType: "run-finished", content: `Run terminou:\n${head}\n${body}`, display: true };
 }
 
 export default function run(nycode: ExtensionAPI): void {
@@ -28,7 +42,8 @@ export default function run(nycode: ExtensionAPI): void {
 	/** toolCallId → what tool_call changed, read back by tool_result. */
 	const pending = new Map<string, Instrumented & { cwd: string }>();
 	let offFinish: (() => void) | undefined;
-	/** A reminder without a turn: the finish of a run nobody awaits. */
+	let consecutiveAutoWakes = 0;
+	/** A reminder without a turn: the finish of a run nobody awaits (or stopped by the model / over wakeup budget). */
 	const sendQuiet = (content: string): void => {
 		try {
 			nycode.sendMessage({ customType: "run-finished", content, display: false }, { triggerTurn: false });
@@ -37,8 +52,15 @@ export default function run(nycode: ExtensionAPI): void {
 		}
 	};
 
+	nycode.on("input", (event) => {
+		if (event.source !== "extension") {
+			consecutiveAutoWakes = 0;
+		}
+	});
+
 	nycode.on("session_start", (event, ctx: ExtensionContext) => {
 		if (event.reason !== "reload") reg.resetSession();
+		consecutiveAutoWakes = 0;
 		offFinish?.();
 		offFinish = reg.onFinish((r) => {
 			if (r.kind !== "shell") return;
@@ -59,15 +81,17 @@ export default function run(nycode: ExtensionAPI): void {
 			} catch {
 				// stale session: nobody to tell
 			}
-			if (!r.awaited || r.waiters > 0) {
+			// Suppress automatic turn wakeups when unawaited, actively waited on, or explicitly stopped (`run stop`).
+			if (!r.awaited || r.waiters > 0 || r.stopRequested) {
 				if (reminder) sendQuiet(reminder);
 				return;
 			}
+			consecutiveAutoWakes += 1;
+			// Past the budget, the finish is still recorded but no longer starts a turn on its own.
+			const triggerTurn = consecutiveAutoWakes <= MAX_CONSECUTIVE_AUTO_WAKES;
 			try {
 				const msg = finishMessage(r, reg.now());
-				nycode.sendMessage(reminder ? { ...msg, content: `${msg.content}\n${reminder}` } : msg, {
-					triggerTurn: true,
-				});
+				nycode.sendMessage(reminder ? { ...msg, content: `${msg.content}\n${reminder}` } : msg, { triggerTurn });
 			} catch {
 				// stale session: nobody to tell
 			}
