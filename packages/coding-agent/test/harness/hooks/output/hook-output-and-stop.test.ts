@@ -1,8 +1,8 @@
 // Audit 31: every blocking Stop reason reaches the model, `${path}` keeps its type, and oversized hook context spills.
 import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { capHookContext, combinedStopBlock } from "../../../src/extensions/hooks/decisions.ts";
-import { createConcurrencyLimit, substituteInputPaths } from "../../../src/extensions/hooks/runners.ts";
+import { capHookContext, combinedStopBlock } from "../../../../src/extensions/hooks/decisions.ts";
+import { createConcurrencyLimit, substituteInputPaths } from "../../../../src/extensions/hooks/runners.ts";
 
 afterEach(() => {
 	vi.unstubAllEnvs();

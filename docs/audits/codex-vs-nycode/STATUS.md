@@ -42,9 +42,9 @@ Legenda: **feito**; **flag** = implementado atrás da flag indicada (desligada);
 | 28 trust gate | rejeitado (R-11 a R-14) | — | — | contrato upstream confirmado |
 | 29 órfãos + imagens | feito (órfãos antes + limite de pixels); modalidade e EXIF rejeitados (R-05, R-06) | `70aac7c5a` | `test/image-pixel-limit.test.ts` | 2 falhas (bomba decodificada/repassada) |
 | 30 HTTP/OAuth | feito (antes + `SSL_CERT_FILE` + `!cmd` limitado); `!cmd` assíncrono rejeitado (R-07) | `3c6b91d8d` | `test/ssl-cert-file.test.ts`, `test/config-value-command-limits.test.ts` | 70 KiB aceitos; cache nunca expirava |
-| 31 hooks | feito; spill atrás de `NYCODE_HOOK_OUTPUT_SPILL` | `2e66c6011` | `test/harness/hooks/hook-output-and-stop.test.ts` | — |
+| 31 hooks | feito; spill atrás de `NYCODE_HOOK_OUTPUT_SPILL` | `2e66c6011` | `test/harness/hooks/output/hook-output-and-stop.test.ts` | — |
 | 32 segurança MCP | feito (antes) | ver histórico | `test/harness/mcp/mcp-security-and-catalog.test.ts` | — |
-| 33 skills/board | feito; paginação de memória rejeitada (R-08) | `eccf3c42a` | `test/skills-scan-hardening.test.ts`, `test/harness/subagent/team/team.test.ts` | ciclo carregou 41 cópias; `: ` descartava a skill |
+| 33 skills/board | feito; paginação de memória rejeitada (R-08) | `eccf3c42a` | `test/skills-scan-hardening.test.ts`, `test/harness/subagent/team/team.test.ts` | ciclo carregou 41 cópias; dois-pontos sem aspas descartava a skill |
 | 34 regras de prefixo | rejeitado (R-19) | — | — | — |
 | 35 stdin | feito (BOM, separador) + flag `NYCODE_STDIN_FRAMING`; `doctor` rejeitado (R-28) | `9b2f04190` | `test/initial-message.test.ts` | stdin colava no prompt |
 | 36 SQLite/staging | feito (antes) | ver histórico | `packages/chord/test/sqlite/node.test.ts` | — |
@@ -54,7 +54,7 @@ Legenda: **feito**; **flag** = implementado atrás da flag indicada (desligada);
 
 ## CI da PR #460 (Passo 0)
 
-`0aeebf780` corrigiu os 6 alertas `js/polynomial-redos` do CodeQL (`provider-retry.ts`, `error-body.ts`, `models-store.ts` x2, `auth/resolve.ts`, `openai-codex-responses.ts`) sem suppress, e o `ci-security`, que falhava porque o trufflehog via `https://user:pass@a.example/mcp` em `packages/mcp/test/config.test.ts:62` (a URL agora é montada em tempo de execução). Red medido com as regex antigas em entradas de 200 mil caracteres: 1,1 s a 45 s; as novas rodam em cerca de 20 ms (`packages/ai/test/redos-linear-guards.test.ts`).
+`0aeebf780` corrigiu os 6 alertas `js/polynomial-redos` do CodeQL (`provider-retry.ts`, `error-body.ts`, `models-store.ts` x2, `auth/resolve.ts`, `openai-codex-responses.ts`) sem suppress, e o `ci-security`, que falhava porque o detector URI do trufflehog lia como credencial a URL de teste com usuário e senha embutidos em `packages/mcp/test/config.test.ts:62` (a URL agora é montada em tempo de execução). Red medido com as regex antigas em entradas de 200 mil caracteres: 1,1 s a 45 s; as novas rodam em cerca de 20 ms (`packages/ai/test/redos-linear-guards.test.ts`).
 
 ## Flags novas (todas desligadas por padrão)
 

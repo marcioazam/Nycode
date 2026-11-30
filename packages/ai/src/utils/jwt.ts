@@ -16,7 +16,12 @@ export function decodeBase64UrlUtf8(segment: string, options?: DecodeJwtOptions)
 	}
 
 	const unpadded = segment.replace(/=+$/, "");
+	const padLength = segment.length - unpadded.length;
 	if (unpadded.length === 0 || unpadded.length % 4 === 1) {
+		return null;
+	}
+	// Padding, when present, must complete the last quantum exactly (`x=` where `x==` is needed is malformed).
+	if (padLength > 2 || (padLength > 0 && segment.length % 4 !== 0)) {
 		return null;
 	}
 

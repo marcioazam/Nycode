@@ -95,9 +95,13 @@ export function validateOAuthTokenResponse(raw: unknown, options: ValidateOAuthT
 	const expiresInSeconds = record?.expires_in;
 
 	if (!accessToken || !refreshToken || !isPositiveFiniteSeconds(expiresInSeconds)) {
-		throw new Error(
-			`${options.provider} token ${options.operation} response missing or invalid fields: ${stringifyRedactedOAuthPayload(raw)}`,
-		);
+		// Names only: the payload carries the tokens, and this error reaches logs.
+		const missing = [
+			...(accessToken ? [] : ["access_token"]),
+			...(refreshToken ? [] : ["refresh_token"]),
+			...(isPositiveFiniteSeconds(expiresInSeconds) ? [] : ["expires_in"]),
+		];
+		throw new Error(`${options.provider} token ${options.operation} response missing fields: ${missing.join(", ")}`);
 	}
 
 	const scope = typeof record?.scope === "string" ? record.scope : undefined;

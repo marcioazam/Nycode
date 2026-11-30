@@ -191,12 +191,17 @@ describe("RFC 6749 OAuth validation and token secret redaction (Achado 30)", () 
 		expect(cleaned).not.toContain("leak_bearer_xyz");
 		expect(cleaned).not.toContain("leak_form_tok");
 
-		expect(() =>
-			validateOAuthTokenResponse(rawPayload, {
-				provider: "TestOAuth",
-				operation: "refresh",
-			}),
-		).toThrowError(/\[REDACTED\]/);
+		// The validation error names the bad fields and carries no payload value at all.
+		let validationMessage = "";
+		try {
+			validateOAuthTokenResponse(rawPayload, { provider: "TestOAuth", operation: "refresh" });
+		} catch (error) {
+			validationMessage = (error as Error).message;
+		}
+		expect(validationMessage).toBe("TestOAuth token refresh response missing fields: expires_in");
+		for (const secret of ["secret_access_123", "secret_refresh_456", "secret_id_789", "secret_apikey_000"]) {
+			expect(validationMessage).not.toContain(secret);
+		}
 	});
 
 	it("preserves previous refresh_token on RFC 6749 §6 refresh across OpenAI Codex, Anthropic, Radius, Kimi, and xAI", async () => {
@@ -310,7 +315,8 @@ describe("RFC 6749 OAuth validation and token secret redaction (Achado 30)", () 
 			} catch (error) {
 				caughtMessage = error instanceof Error ? error.message : String(error);
 			}
-			expect(caughtMessage).toContain("missing or invalid fields");
+			expect(caughtMessage).toContain("missing fields");
+			expect(caughtMessage).toContain("expires_in");
 			expect(caughtMessage).not.toContain("leaked_access_value_999");
 			expect(caughtMessage).not.toContain("leaked_refresh_value_888");
 			expect(caughtMessage).not.toContain("leaked_id_value_777");

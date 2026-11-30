@@ -25,7 +25,7 @@ Data: 2026-11-30. Branch `epic/codex-audit-improvements`, PR [#460](https://gith
 | 24 bypasses | `c2ae8844f` | `test/harness/permissions/guard-bypasses.test.ts` | Segurança |
 | 27 TUI | `3d5a2e9c8` | `packages/tui/test/terminal-hygiene.test.ts`, `test/tui-input-hygiene.test.ts` | Segurança/UX |
 | 04 lock de sessão | `cc9dc410e` | `test/session-writer-lock.test.ts` | Integridade da sessão |
-| 31 hooks | `2e66c6011` | `test/harness/hooks/hook-output-and-stop.test.ts` | Todos os motivos de Stop chegam ao modelo; até 8 hooks em background |
+| 31 hooks | `2e66c6011` | `test/harness/hooks/output/hook-output-and-stop.test.ts` | Todos os motivos de Stop chegam ao modelo; até 8 hooks em background |
 | 33 skills/board | `eccf3c42a` | `test/skills-scan-hardening.test.ts`, `test/harness/subagent/team/team.test.ts` | Sem skills duplicadas em ciclo; board paginado |
 | 18 `/goal` budget | `4767dbed5` | `test/harness/goal/goal-budget.test.ts` | Controle de gasto opt-in |
 | 11 env do shell | `d6f621d92` | `test/shell-env-filter.test.ts` | Flag |
