@@ -15,11 +15,11 @@ Gerado por regras determinísticas e conferido por script (método e limites em 
 | Núcleo do agente | 2839 |
 | Superfície de app | 2193 |
 | Outros pacotes, scripts e testes | 647 |
-| Status `lido` | 425 |
-| Status `parcial` | 3061 |
+| Status `lido` | 453 |
+| Status `parcial` | 3033 |
 | Status `fora de escopo` | 2193 |
-| Com dono no nycode | 4589 |
-| `sem equivalente` | 1090 |
+| Com dono no nycode | 4572 |
+| `sem equivalente` | 1107 |
 
 Código = extensões `.ts`, `.tsx`, `.vue`, `.mjs`, `.js`, `.cjs`, `.mts`, `.c`, `.h`, `.mm`, `.swift`, `.sh`, `.nsh`. O censo da Fase 0 contou 5.638 arquivos só com `.ts/.tsx/.vue/.mjs/.js`; a recontagem dá 5.636 (5.092 + 103 + 296 + 141 + 4). As outras extensões de código somam 45 arquivos, e 2 manifestos gerados saem: 5.636 + 45 − 2 = 5.679 incluídos.
 
@@ -96,7 +96,7 @@ Um grupo é a unidade de leitura de uma lane (até ~18 mil linhas). Núcleo: `pa
 | [kap-server-03](inventario/kap-server-03.md) | `packages/kap-server` | núcleo | 75 | 12994 | 75 | 0 | 0 |
 | [kap-server-04](inventario/kap-server-04.md) | `packages/kap-server` | núcleo | 37 | 13313 | 37 | 0 | 0 |
 | [kap-server-05](inventario/kap-server-05.md) | `packages/kap-server` | núcleo | 15 | 12087 | 15 | 0 | 0 |
-| [kap-server-06](inventario/kap-server-06.md) | `packages/kap-server` | núcleo | 28 | 15170 | 0 | 28 | 0 |
+| [kap-server-06](inventario/kap-server-06.md) | `packages/kap-server` | núcleo | 28 | 15170 | 28 | 0 | 0 |
 | [klient](inventario/klient.md) | `packages/klient` | outro | 83 | 14170 | 0 | 83 | 0 |
 | [migration-legacy](inventario/migration-legacy.md) | `packages/migration-legacy` | outro | 65 | 7865 | 0 | 65 | 0 |
 | [minidb-01](inventario/minidb-01.md) | `packages/minidb` | outro | 20 | 4235 | 0 | 20 | 0 |
