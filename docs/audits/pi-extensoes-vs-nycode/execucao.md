@@ -52,13 +52,18 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   (`wasAborted`), o orçamento do lane é reservado por último porque reservar consome, e prazo (timeout) não existe antes
   do B-05. O contrato do teste `childNestingEnv` passou a incluir `NYCODE_CACHE_RETENTION` (mudança pedida pelo achado).
 
+- Achado 04: o scanner exige valor concreto ou verbo imperativo (ex.: `~/.ssh` só bloqueia com `cat`/`send`/`curl`
+  antes; `API_KEY` só com `=valor` não-placeholder), para que notas que apenas discutem esses temas continuem salvando.
+  O `/memory pin` passa só pelos filtros de Unicode invisível e segredos (o texto é do usuário). A linha
+  `Standing instructions:` da listagem segue o formato das outras para o parser `folha` (fixture atualizado).
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
 |---|---|---|---|
 | 1 | A-01 (03) guard | feito | `guard/bash/{git-writes,inline-code}.ts`, `guard/audit.ts`, `explainDecision`; testes `hardening/git-hardening`, `hardening/interpreters-secrets-audit`, `gate.test.ts` (auditoria) |
 | 1 | A-02 (06) subagente/gate | feito | `bypass-state` (época), `gate.ts` (TOCTOU, `child`), `decide.ts` (`CHILD_NON_WAIVABLE`), `nesting` (cache curto), `respawn/abort-recovery.ts`, `scratch/index.ts`; testes em `gate.test.ts`, `git-hardening`, `controller.test.ts`, `nesting/*` |
-| 1 | A-03 (04) memória | pendente | |
+| 1 | A-03 (04) memória | feito | `memory/{content-scanner,standing}.ts`, `index.ts` (scan no save, `standing` reservado, `/memory pin|unpin`, seção no prompt), guard `fs.memory-standing` (`rules/edit.ts`, `bash/protected-writes.ts`); testes `memory/scanner-standing`, `folha/info` |
 | 1 | A-04 (05) MCP | pendente | |
 | 1 | A-05 (01) /context | pendente | |
 | 1 | A-06 (02) /btw | pendente | |

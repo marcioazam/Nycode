@@ -29,7 +29,9 @@ import { atomicWriteFile } from "../_shared/util/atomic-write.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import { capForContext, sliceBytes } from "../_shared/web/output-guard.ts";
 import { claudeFrontmatter, claudeMemoryDir, type MemoryStorage, memoryStorageSetting } from "./claude-store.ts";
+import { scanBlockMessage, scanMemoryContent } from "./content-scanner.ts";
 import { memoryNotice } from "./notice.ts";
+import { readStanding, STANDING_FILE, standingCommand, standingPromptText } from "./standing.ts";
 
 export const INDEX_FILE = "MEMORY.md";
 
@@ -351,8 +353,8 @@ export function capIndexForPrompt(index: string): string {
 /** A memory's file name. Letters and digits of any script survive: an ASCII-only slug
  * reduced every non-Latin name to one fallback, so distinct memories overwrote each
  * other. `memory` is never produced, because on a case-insensitive filesystem memory.md
- * is the MEMORY.md index, and writing one destroys the other. Cut by code point, so a
- * character outside the basic plane is never split. */
+ * is the MEMORY.md index, and writing one destroys the other; nor `standing`, the user-only
+ * STANDING.md. Cut by code point, so a character outside the basic plane is never split. */
 export function slugifyName(name: string): string {
 	const slug = [
 		...name
@@ -363,7 +365,7 @@ export function slugifyName(name: string): string {
 		.slice(0, 64)
 		.join("");
 	if (slug === "") return "untitled";
-	return slug === "memory" ? "memory-note" : slug;
+	return slug === "memory" || slug === "standing" ? `${slug}-note` : slug;
 }
 
 /** The exact key prefix of a memory's index line; matching on a substring would also
@@ -530,8 +532,12 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 	nycode.on("before_agent_start", (event) => {
 		if (inSubagent() || !enabled) return;
 		const index = getSessionPromptIndex();
-		if (!index.trim()) return;
-		const text = `Persistent memories from earlier sessions (index):\n\n${capIndexForPrompt(index)}\nUse the memory tool with action "read" to load a memory's full content when relevant.`;
+		const standing = standingPromptText(readStanding(dir));
+		const memory = index.trim()
+			? `Persistent memories from earlier sessions (index):\n\n${capIndexForPrompt(index)}\nUse the memory tool with action "read" to load a memory's full content when relevant.`
+			: undefined;
+		const text = [standing, memory].filter((part) => part !== undefined).join("\n\n");
+		if (text === "") return;
 		if (addPromptSection(event, "memory", text)) return;
 		return { systemPrompt: `${event.systemPrompt}\n\n## Memory\n\n${text}` };
 	});
@@ -601,7 +607,12 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 			const name = params.name ? slugifyName(params.name) : undefined;
 			const indexPath = path.join(dir, INDEX_FILE);
 
-			if (params.action === "save") return saveAction(indexPath, name, params.description, params.content);
+			if (params.action === "save") {
+				// Memory is injected into every later session: hidden characters, injection and secrets never reach disk.
+				const blocked = scanBlockMessage(scanMemoryContent(`${name}\n${params.description}\n${params.content}`));
+				if (blocked) throw new Error(blocked);
+				return saveAction(indexPath, name, params.description, params.content);
+			}
 
 			if (params.action === "read") {
 				if (!name) return { content: [{ type: "text" as const, text: "read requires name." }], details: {} };
@@ -622,7 +633,8 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 	// auto memory. The listing reads the settings chain live so it reflects a toggle written
 	// in the same session.
 	nycode.registerCommand("memory", {
-		description: "Show memory file locations, open one in your editor, or toggle auto memory (/memory [edit|on|off])",
+		description:
+			"Show memory file locations, open one in your editor, toggle auto memory, or pin standing instructions (/memory [edit|on|off|pin <text>|unpin <n>])",
 		handler: async (
 			args,
 			ctx,
@@ -632,10 +644,16 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 
 			if (arg === "on" || arg === "off") return toggleAutoMemory(ctx, arg === "on");
 
-			if (arg === "edit") return editMemoryFile(ctx);
+			if (arg === "edit") return editMemoryFile(ctx, dir);
+
+			const [verb] = arg.split(/\s+/);
+			if (verb === "pin" || verb === "unpin")
+				return standingCommand(verb, args.trim().slice(verb.length), dir, (message, level) =>
+					ctx.ui.notify(message, level),
+				);
 
 			if (arg.length > 0) {
-				ctx.ui.notify("Usage: /memory [edit|on|off]", "error");
+				ctx.ui.notify("Usage: /memory [edit|on|off|pin <text>|unpin <n>]", "error");
 				return;
 			}
 
@@ -675,8 +693,9 @@ function showMemoryLocations(ctx: ExtensionCommandContext, home: string): void {
 		`  Auto memory: ${isEnabled ? "on" : "off"}`,
 		`  Store:       ${store}`,
 		`  Index:       ${path.join(store, INDEX_FILE)}`,
+		`  Standing instructions: ${path.join(store, STANDING_FILE)}`,
 		...memoryFiles(ctx.cwd).map(({ label, file }) => `  ${label}: ${file}`),
-		"Edit one with /memory edit. Toggle with /memory on or /memory off.",
+		"Edit one with /memory edit. Toggle with /memory on or /memory off. Pin with /memory pin <text>.",
 	];
 	ctx.ui.notify(lines.join("\n"), "info");
 }
@@ -713,12 +732,12 @@ function pickerEntry({ label, file }: { label: string; file: string }): string {
  * normalises CRLF and tabs and trims, and a read-then-write would overwrite a change made
  * meanwhile. The command is nycode's own choice: its externalEditor setting, then VISUAL, EDITOR.
  */
-async function editMemoryFile(ctx: ExtensionCommandContext): Promise<void> {
+async function editMemoryFile(ctx: ExtensionCommandContext, store: string): Promise<void> {
 	if (!ctx.hasUI) {
 		ctx.ui.notify("/memory edit needs the interactive UI", "error");
 		return;
 	}
-	const files = memoryFiles(ctx.cwd);
+	const files = [...memoryFiles(ctx.cwd), { label: "Standing instructions", file: path.join(store, STANDING_FILE) }];
 	const options = files.map(pickerEntry);
 	const choice = await ctx.ui.select("Edit which memory file?", options);
 	const picked = files[options.indexOf(choice ?? "")];

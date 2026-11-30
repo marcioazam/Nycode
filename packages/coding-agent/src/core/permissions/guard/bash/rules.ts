@@ -11,8 +11,8 @@ import { basename, join, normpath } from "../py-path.ts";
 import { devBlocked } from "../rules/read.ts";
 import { QUOTED_PUNCT } from "../shlex.ts";
 import { catastrophicRmTarget, commandFindings, secretReadFinding } from "./commands.ts";
-import { gitWriteFindings } from "./git-writes.ts";
 import { inlineCodeFindings } from "./inline-code.ts";
+import { protectedWriteFindings } from "./protected-writes.ts";
 import { checkSelfKill, fullMatchPattern, matchesSelf, selfKillMessage } from "./self-kill.ts";
 
 /** Above MAX_DEPTH: ask, but the analysis goes on (a deny still wins) up to HARD_DEPTH. */
@@ -190,7 +190,7 @@ export function checkSegment(
 			if (hit) found.push(hit);
 		}
 	}
-	found.push(...commandFindings(name, args, top, cwd), ...gitWriteFindings(name, argv, args, cwd));
+	found.push(...commandFindings(name, args, top, cwd), ...protectedWriteFindings(name, argv, args, cwd));
 	return [found, name];
 }
 

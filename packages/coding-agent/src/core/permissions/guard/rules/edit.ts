@@ -58,6 +58,16 @@ export function gitMetadataFinding(path: string): Finding | undefined {
 	return ["ask", `escrita direta em metadados do git: ${path}`, "fs.git-metadata"];
 }
 
+/**
+ * The memory store's STANDING.md holds directives only the user writes (/memory pin, or the user's own editor):
+ * the agent never edits it. Matched as a STANDING.md under a `memory` directory, so a project file of that name is free.
+ */
+export function standingFinding(path: string): Finding | undefined {
+	if (basename(path) !== "STANDING.md" || !/\/memory(?:\/|$)/.test(path.slice(0, -"/STANDING.md".length)))
+		return undefined;
+	return ["deny", `STANDING.md da memória só o usuário altera (/memory pin): ${path}`, "fs.memory-standing"];
+}
+
 /** Findings for writing `path`; sensitive files ask wherever they are, a protected one is denied. */
 export function checkFile(path: string, cwd: string, project: string): Finding[] {
 	if (path === "") return [];
@@ -66,7 +76,7 @@ export function checkFile(path: string, cwd: string, project: string): Finding[]
 	const real = realpath(p);
 	const candidates = real === p ? [p] : [p, real];
 	const hits = candidates
-		.flatMap((c) => [gitMetadataFinding(c), sensitiveFile(c)])
+		.flatMap((c) => [gitMetadataFinding(c), standingFinding(c), sensitiveFile(c)])
 		.filter((hit): hit is Finding => hit !== undefined);
 	if (hits.length > 0) return [hits.find(([level]) => level === "deny") ?? hits[0]];
 	const tmpRoots = [...new Set(["/tmp", tempDir(), "/var/tmp"].flatMap((r) => [r, realpath(r)]))];
