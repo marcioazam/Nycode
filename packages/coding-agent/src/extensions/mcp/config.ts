@@ -42,12 +42,19 @@ import { type McpExposure, type McpServerConfig, validateMcpServerConfig } from 
 import { writeFileAtomicSync } from "../../utils/atomic-write.ts";
 import { stripBom } from "../../utils/text.ts";
 import { checkoutRoot, isHome } from "../_shared/project/project-root.ts";
+import { managedMcpPath, readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import {
 	type InstalledPlugin,
 	installedPlugins,
 	pluginComponentPath,
 	substitutePluginVars,
 } from "../_shared/settings/plugins.ts";
+import {
+	filterMcpServersByPolicy,
+	loadManagedMcpFile,
+	type ManagedMcpPolicy,
+	parseManagedMcpPolicy,
+} from "./policy.ts";
 
 export type {
 	McpExposure,
@@ -58,16 +65,19 @@ export type {
 } from "../../core/mcp-servers.ts";
 export { getMcpToolExposure } from "../../core/mcp-servers.ts";
 
+export type McpScope = "plugin" | "global" | "project" | "extension" | "cli" | "managed";
+
 export interface McpServerEntry {
 	name: string;
 	config: McpServerConfig;
 	/** Config file that defined the entry, or the path of the extension that registered it. */
 	source: string;
 	/**
-	 * The plugin, global, or project `mcp.json` / `.mcp.json`, or `extension` for servers registered
-	 * with `nycode.registerMcpServer()`. Changes to extension servers are not saved.
+	 * The plugin, global, or project `mcp.json` / `.mcp.json`, `cli` for `--mcp-config`, `managed` for
+	 * `managed-mcp.json`, or `extension` for servers registered with `nycode.registerMcpServer()`.
+	 * Changes to extension servers are not saved.
 	 */
-	scope?: "plugin" | "global" | "project" | "extension";
+	scope?: McpScope;
 	/** User or project `mcp.json` with an override of an earlier server's `enabled`, `exposure`, or `toolExposure`. */
 	override?: string;
 }
@@ -81,9 +91,35 @@ export interface LoadedMcpConfig {
 	errors: string[];
 	/** The project `mcp.json` when the project is trusted, where `/mcp` saves project overrides. */
 	projectConfig?: string;
+	/** True when `managed-mcp.json` is active and exclusively governs MCP servers. */
+	managedExclusive?: boolean;
+	/** True when `--strict-mcp-config` or fail-closed CLI errors exclude non-CLI servers. */
+	strictCli?: boolean;
+	/** Effective managed policy parsed from `managed-settings.json`. */
+	managedPolicy?: ManagedMcpPolicy;
 }
 
-const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure"];
+export interface LoadMcpConfigOptions {
+	agentDir: string;
+	cwd: string;
+	projectTrusted: boolean;
+	/** Custom global MCP config path (from settings.mcp.configPath). */
+	configPath?: string;
+	/** CLI `--mcp-config` / `--strict-mcp-config` payload. */
+	cliMcp?: { servers: Record<string, unknown>; strict: boolean };
+	/** CLI flag validation errors; when non-empty, fail closed. */
+	cliErrors?: readonly string[];
+	/** Allowed settings sources (`--setting-sources`). Defaults to all sources. */
+	settingSources?: ReadonlySet<"user" | "project" | "local">;
+	/** Override path to `managed-mcp.json` (defaults to `managedMcpPath()`). */
+	managedMcpFile?: string;
+	/** Override managed settings object (defaults to `readManagedSettings()`). */
+	managedSettings?: Record<string, unknown>;
+	/** When true (`--bare`), skip user/project MCP auto-discovery while preserving managed and `--mcp-config`. */
+	bare?: boolean;
+}
+
+const OVERRIDE_KEYS = ["enabled", "exposure", "toolExposure", "alwaysLoad"];
 const jsonEscape = (value: string): string => JSON.stringify(value).slice(1, -1);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -100,7 +136,7 @@ interface McpConfigState {
 function applyServerEntries(
 	entries: Record<string, unknown>,
 	path: string,
-	scope: "plugin" | "global" | "project",
+	scope: "plugin" | "global" | "project" | "cli",
 	state: McpConfigState,
 ): void {
 	const { servers, errors } = state;
@@ -141,7 +177,7 @@ function applyServerEntries(
 			continue;
 		}
 		// A valid redefinition that may not carry auth keeps the user's global server: only a broken entry fails closed.
-		if (scope !== "global" && "url" in config && config.auth) {
+		if ((scope === "project" || scope === "plugin") && "url" in config && config.auth) {
 			errors.push(`${path}: server "${name}": auth is only allowed in the global mcp.json`);
 			continue;
 		}
@@ -259,28 +295,86 @@ function projectDotMcpFiles(cwd: string): string[] {
 }
 
 /**
- * Load enabled plugin `.mcp.json` defaults, global `<agentDir>/mcp.json`, and (when trusted) project
- * `.mcp.json` and `.nycode/mcp.json` configuration. Disabled servers are included with `enabled: false`,
- * so they can be enabled again.
+ * Load MCP configuration with full enterprise and CLI precedence:
+ * 1. `managed-mcp.json` (exclusive, fail-closed on parse errors)
+ * 2. CLI flag validation errors (fail-closed)
+ * 3. `--strict-mcp-config` (CLI servers only)
+ * 4. Standard merge: enabled plugin `.mcp.json` defaults -> global `<agentDir>/mcp.json` -> trusted project
+ *    `.mcp.json` files -> trusted `.nycode/mcp.json` -> `--mcp-config`
+ * Finally applies `managed-settings.json` policy (`allowManagedMcpServersOnly`, `allowedMcpServers`, `deniedMcpServers`).
+ * Disabled servers are included with `enabled: false`, so they can be enabled again.
  */
-export function loadMcpConfig(options: { agentDir: string; cwd: string; projectTrusted: boolean }): LoadedMcpConfig {
+export function loadMcpConfig(options: LoadMcpConfigOptions): LoadedMcpConfig {
+	const managedFile = options.managedMcpFile ?? managedMcpPath();
+	const managedSettings = options.managedSettings ?? readManagedSettings();
+	const managedPolicy = parseManagedMcpPolicy(managedSettings);
+	const autoEnableToolSearchEnv = process.env.NYCODE_MCP_TOOL_SEARCH === "1" ? true : undefined;
+
+	const managed = loadManagedMcpFile(managedFile);
+	if (managed.exclusive) {
+		const filtered = filterMcpServersByPolicy(managed.servers, managedPolicy);
+		return {
+			servers: filtered.allowed,
+			...(autoEnableToolSearchEnv === undefined ? {} : { autoEnableToolSearch: autoEnableToolSearchEnv }),
+			errors: managed.errors,
+			managedExclusive: true,
+			managedPolicy,
+		};
+	}
+
+	if (options.cliErrors && options.cliErrors.length > 0) {
+		return {
+			servers: [],
+			...(autoEnableToolSearchEnv === undefined ? {} : { autoEnableToolSearch: autoEnableToolSearchEnv }),
+			errors: [...options.cliErrors],
+			strictCli: true,
+			managedPolicy,
+		};
+	}
+
 	const state: McpConfigState = { servers: new Map(), errors: [] };
-	loadPluginMcpConfigs(options.agentDir, state);
-	readConfigFile(join(options.agentDir, "mcp.json"), "global", state);
-	const projectConfig = options.projectTrusted ? join(options.cwd, CONFIG_DIR_NAME, "mcp.json") : undefined;
-	if (options.projectTrusted) {
+	if (options.cliMcp?.strict === true) {
+		applyServerEntries(options.cliMcp.servers, "--mcp-config", "cli", state);
+		const filtered = filterMcpServersByPolicy([...state.servers.values()], managedPolicy);
+		return {
+			servers: filtered.allowed,
+			...(autoEnableToolSearchEnv === undefined ? {} : { autoEnableToolSearch: autoEnableToolSearchEnv }),
+			errors: state.errors,
+			strictCli: true,
+			managedPolicy,
+		};
+	}
+
+	const allowUser = !options.bare && (options.settingSources === undefined || options.settingSources.has("user"));
+	const allowProject =
+		!options.bare && (options.settingSources === undefined || options.settingSources.has("project"));
+	if (allowUser) {
+		loadPluginMcpConfigs(options.agentDir, state);
+		const globalPath =
+			process.env.NYCODE_MCP_CONFIG?.trim() || options.configPath?.trim() || join(options.agentDir, "mcp.json");
+		readConfigFile(globalPath, "global", state);
+	}
+	const projectConfig =
+		options.projectTrusted && allowProject ? join(options.cwd, CONFIG_DIR_NAME, "mcp.json") : undefined;
+	if (options.projectTrusted && allowProject) {
 		for (const dotMcp of projectDotMcpFiles(options.cwd)) {
 			readConfigFile(dotMcp, "project", state);
 		}
-		if (projectConfig) readConfigFile(projectConfig, "project", state);
 	}
-	const autoEnableToolSearch = process.env.NYCODE_MCP_TOOL_SEARCH === "1" ? true : state.autoEnableToolSearch;
+	if (projectConfig) readConfigFile(projectConfig, "project", state);
+	if (options.cliMcp) {
+		applyServerEntries(options.cliMcp.servers, "--mcp-config", "cli", state);
+	}
+
+	const filtered = filterMcpServersByPolicy([...state.servers.values()], managedPolicy);
+	const autoEnableToolSearch = autoEnableToolSearchEnv ?? state.autoEnableToolSearch;
 	return {
-		servers: [...state.servers.values()],
+		servers: filtered.allowed,
 		...(state.autoEnableCodemode === undefined ? {} : { autoEnableCodemode: state.autoEnableCodemode }),
 		...(autoEnableToolSearch === undefined ? {} : { autoEnableToolSearch }),
 		errors: state.errors,
 		...(projectConfig ? { projectConfig } : {}),
+		managedPolicy,
 	};
 }
 

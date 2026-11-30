@@ -1,6 +1,7 @@
 /** Controlador de modos (Ask/Auto/Plan + bypass ortogonal): dono de NYCODE_PERMISSION_MODE e NYCODE_BYPASS_PERMISSIONS. Decide nada; o motor nativo (core/permissions) autoriza. */
 
-import { bumpPermissionEpoch } from "../../../core/permissions/bypass-state.ts";
+import { isAutoModeDisabledByPolicy } from "../../../core/permissions/auto-classifier/policy.ts";
+import { bumpPermissionEpoch, isBypassDisabledByPolicy } from "../../../core/permissions/bypass-state.ts";
 import { ascii } from "../../ui-visual/icons.ts";
 import {
 	BYPASS_ENV,
@@ -52,9 +53,17 @@ export interface Controller extends PermissionModes {
 const ICONE: Record<PermissionMode, [string, string]> = {
 	default: ["⏵", ">"],
 	acceptEdits: ["⏵⏵", ">>"],
+	auto: ["◈", "*"],
 	plan: ["⏸", "||"],
+	dontAsk: ["⊘", "x"],
 };
-const NOME: Record<PermissionMode, string> = { default: "ask", acceptEdits: "auto", plan: "plan" };
+const NOME: Record<PermissionMode, string> = {
+	default: "ask",
+	acceptEdits: "acceptEdits",
+	auto: "auto",
+	plan: "plan",
+	dontAsk: "dontAsk",
+};
 export function statusPartes(mode: PermissionMode, bypass: boolean): StatusParte[] {
 	const a = ascii(process.env) ? 1 : 0;
 	const partes: StatusParte[] = [{ tipo: mode, texto: `${ICONE[mode][a]} ${NOME[mode]}` }];
@@ -69,15 +78,17 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	let sink: Sink | undefined;
 	let beforePlan: PermissionMode | null = null;
 	let transitioning = false;
-	const bypassAvailable = () => eligible || optIn;
+	const bypassAvailable = () => !isBypassDisabledByPolicy() && (eligible || optIn);
 
 	// Modo ausente/vazio = default; não vazio inválido falha fechado em default (o bypass não muda por isso).
 	// 'bypassPermissions' legado = default + pedido de bypass. plan nunca nasce do ambiente (o estado real vem do nycode).
 	const rawMode = env[MODE_ENV]?.trim();
 	const parsed = rawMode ? parseMode(rawMode) : undefined;
-	let mode: PermissionMode = parsed?.ok && "mode" in parsed && parsed.mode !== "plan" ? parsed.mode : "default";
+	const initialMode: PermissionMode =
+		parsed?.ok && "mode" in parsed && parsed.mode !== "plan" ? parsed.mode : "default";
+	let mode: PermissionMode = initialMode === "auto" && isAutoModeDisabledByPolicy() ? "default" : initialMode;
 	const legacyBypass = !!parsed && parsed.ok && "bypass" in parsed;
-	let bypass = (truthy(env[BYPASS_ENV]) || legacyBypass) && bypassAvailable();
+	let bypass = !isBypassDisabledByPolicy() && (truthy(env[BYPASS_ENV]) || legacyBypass) && bypassAvailable();
 
 	function commit(next: PermissionMode, nextBypass = bypass): void {
 		if (next !== mode || nextBypass !== bypass) bumpPermissionEpoch();
@@ -137,6 +148,10 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	}
 
 	function setBypass(on: boolean, opts?: { explicit?: boolean }): ModeResult {
+		if (on && isBypassDisabledByPolicy()) {
+			if (bypass) commit(mode, false);
+			return fail("Modo bypass bloqueado pela política administrada (disableBypassPermissionsMode).");
+		}
 		if (on && !bypassAvailable() && !opts?.explicit) {
 			return fail(
 				"Bypass indisponível nesta sessão (--safe ou sem opt-in). Opte deliberadamente com /bypass on ou /permissions bypass on.",
@@ -166,6 +181,9 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 		if ("bypass" in p) return setBypass(true, opts);
 		reconcile();
 		const target = p.mode;
+		if (target === "auto" && isAutoModeDisabledByPolicy()) {
+			return fail("Modo auto bloqueado pela política administrada (disableAutoMode).");
+		}
 		if (target === mode) return done(mode, " (já ativo)");
 		if (target === "plan" || mode === "plan") {
 			const err = setPlan(target === "plan");
@@ -192,7 +210,7 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 			return {
 				mode,
 				label: MODE_LABEL[mode],
-				bypass,
+				bypass: isBypassDisabledByPolicy() ? false : bypass,
 				bypassAvailable: bypassAvailable(),
 				planControl: plan() !== undefined,
 			};

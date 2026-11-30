@@ -96,7 +96,9 @@ describe("runAcpMode permissions and diffs", () => {
 			} as unknown as AgentSessionRuntime;
 			const file = join(harness.tempDir, "a.txt");
 			writeFileSync(file, "old line\n");
+			// Since main's #465 an edit needs a read of the file first (tools.edit.requireReadBeforeEdit).
 			harness.setResponses([
+				fauxAssistantMessage(fauxToolCall("read", { path: "a.txt" }, { id: "r1" }), { stopReason: "toolUse" }),
 				fauxAssistantMessage(
 					fauxToolCall(
 						"edit",
@@ -150,7 +152,7 @@ describe("runAcpMode permissions and diffs", () => {
 		const { updates, permission, file } = await turn("allow-once");
 		expect(permission).toMatchObject({ toolCall: { toolCallId: "e1", title: "Allow edit?" } });
 		expect(file).toBe("new line\n");
-		const end = updates.find((u) => u.sessionUpdate === "tool_call_update");
+		const end = updates.find((u) => u.sessionUpdate === "tool_call_update" && u.toolCallId === "e1");
 		expect(end?.status).toBe("completed");
 		expect(end?.content).toContainEqual({
 			type: "diff",
@@ -164,7 +166,9 @@ describe("runAcpMode permissions and diffs", () => {
 		for (const answer of ["reject-once", "error"] as const) {
 			const { updates, file } = await turn(answer);
 			expect(file).toBe("old line\n");
-			expect(updates.find((u) => u.sessionUpdate === "tool_call_update")?.status).toBe("failed");
+			expect(updates.find((u) => u.sessionUpdate === "tool_call_update" && u.toolCallId === "e1")?.status).toBe(
+				"failed",
+			);
 		}
 	});
 });

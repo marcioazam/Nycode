@@ -60,7 +60,7 @@ describe("web_search REST backends", () => {
 		expect(text).toBe("1. Node\n   https://nodejs.org\n   JS runtime");
 		const [url, opts] = fetchMock.mock.calls[0];
 		expect(url.href).toContain("api.search.brave.com");
-		expect(opts.request?.headers?.["X-Subscription-Token"]).toBe("k-brave");
+		expect(opts.headers?.["X-Subscription-Token"]).toBe("k-brave");
 	});
 
 	it("posts to Tavily with a bearer key and JSON body", async () => {
@@ -71,9 +71,9 @@ describe("web_search REST backends", () => {
 		);
 		await run(load().get("web_search"), { query: "q", count: 3 });
 		const opts = fetchMock.mock.calls[0][1];
-		expect(opts.request?.method).toBe("POST");
-		expect(opts.request?.headers?.Authorization).toBe("Bearer k-tav");
-		expect(JSON.parse(opts.request?.body ?? "{}")).toEqual({ query: "q", max_results: 10 });
+		expect(opts.method).toBe("POST");
+		expect(opts.headers?.Authorization).toBe("Bearer k-tav");
+		expect(JSON.parse(opts.body ?? "{}")).toEqual({ query: "q", max_results: 10 });
 	});
 
 	it("never reaches a backend that resolves to a private address", async () => {

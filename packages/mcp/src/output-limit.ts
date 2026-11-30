@@ -7,6 +7,8 @@ import type { LlmContent } from "./protocol/content.ts";
 
 /** Model-facing text of an MCP result beyond this is cut in the middle. */
 export const MCP_OUTPUT_MAX_BYTES = 20 * 1024;
+/** Hard upper bound when a tool requests a larger result ceiling via `_meta["anthropic/maxResultSizeChars"]`. */
+export const MCP_OUTPUT_HARD_MAX_CHARS = 500_000;
 
 /**
  * Saves data the model cannot get in full, such as the full text of a truncated result, and returns
@@ -21,13 +23,22 @@ export interface LimitedMcpContent {
 }
 
 /**
- * Keep model-facing text within {@link MCP_OUTPUT_MAX_BYTES}. Longer text becomes one text block in
+ * Keep model-facing text within `effectiveMaxBytes` (default {@link MCP_OUTPUT_MAX_BYTES},
+ * or `maxBytesOverride` clamped to {@link MCP_OUTPUT_HARD_MAX_CHARS}). Longer text becomes one text block in
  * Codex's truncation format, followed by the path of the file with the full text when `saveOutput`
  * is given; images follow it. Content within the limit is returned as it is.
  */
-export async function limitMcpContent(content: LlmContent[], saveOutput?: McpOutputSaver): Promise<LimitedMcpContent> {
+export async function limitMcpContent(
+	content: LlmContent[],
+	saveOutput?: McpOutputSaver,
+	maxBytesOverride?: number,
+): Promise<LimitedMcpContent> {
+	const effectiveLimit =
+		typeof maxBytesOverride === "number" && Number.isFinite(maxBytesOverride) && maxBytesOverride > 0
+			? Math.min(Math.floor(maxBytesOverride), MCP_OUTPUT_HARD_MAX_CHARS)
+			: MCP_OUTPUT_MAX_BYTES;
 	const combined = content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("\n");
-	const truncation = truncateMiddle(combined, MCP_OUTPUT_MAX_BYTES);
+	const truncation = truncateMiddle(combined, effectiveLimit);
 	if (!truncation) return { content };
 	let fullOutputPath: string | undefined;
 	let where = "";
@@ -63,7 +74,7 @@ function truncateMiddle(text: string, maxBytes: number): MiddleTruncation | unde
 	const buf = Buffer.from(text, "utf-8");
 	if (buf.length <= maxBytes) return undefined;
 	// Continuation bytes (10xxxxxx) are not character starts.
-	const isBoundary = (index: number) => index >= buf.length || (buf[index] & 0xc0) !== 0x80;
+	const isBoundary = (index: number) => index >= buf.length || (buf[index]! & 0xc0) !== 0x80;
 	let headEnd = Math.floor(maxBytes / 2);
 	while (headEnd > 0 && !isBoundary(headEnd)) headEnd--;
 	let tailStart = buf.length - (maxBytes - Math.floor(maxBytes / 2));

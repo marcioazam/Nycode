@@ -4,10 +4,13 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ENV_AGENT_DIR } from "../../../src/config.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CONFIG_DIR_NAME, ENV_AGENT_DIR } from "../../../src/config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
+import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "../../../src/core/tools/truncate.ts";
+import { hasConfiguredLspServers } from "../../../src/extensions/lsp/_shared/config/config.ts";
 import lspExtension from "../../../src/extensions/lsp/index.ts";
+import { formatUnknownResult } from "../../../src/extensions/lsp/render.ts";
 
 const fakeServer = fileURLToPath(new URL("./fixtures/fake-server.mjs", import.meta.url));
 const savedAgentDir = process.env[ENV_AGENT_DIR];
@@ -28,6 +31,9 @@ let ctx: ExtensionContext;
 const handlers = new Map<string, Handler>();
 const tools = new Map<string, Tool>();
 const renderers: string[] = [];
+
+let activeTools: string[];
+let setActiveTools: ReturnType<typeof vi.fn>;
 
 function writeServers(servers: unknown[]) {
 	writeFileSync(path.join(process.env[ENV_AGENT_DIR] ?? "", "lsp.json"), JSON.stringify({ servers }));
@@ -58,10 +64,18 @@ beforeEach(() => {
 	handlers.clear();
 	tools.clear();
 	renderers.length = 0;
+	activeTools = ["read", "bash", "lsp_diagnostics", "lsp_hover", "lsp_definition", "lsp_references", "lsp_symbols"];
+	setActiveTools = vi.fn((next: string[]) => {
+		activeTools = next;
+	});
 	const api = {
 		on: (name: string, fn: Handler) => handlers.set(name, fn),
 		registerTool: (tool: { name: string } & Tool) => tools.set(tool.name, tool),
 		registerMessageRenderer: (type: string) => renderers.push(type),
+		// session_start reads experimental.lspV2 (achado 13); the real API always has getSettings.
+		getSettings: () => ({}),
+		getActiveTools: () => [...activeTools],
+		setActiveTools,
 	};
 	lspExtension(api as unknown as ExtensionAPI);
 });
@@ -85,7 +99,7 @@ const callTool = async (name: string, params: unknown) => {
 };
 
 describe("registration", () => {
-	it("registers the five tools, the tool_result and session_shutdown hooks and the diagnostics renderer", () => {
+	it("registers the five tools, the session_start, tool_result and session_shutdown hooks and the diagnostics renderer", () => {
 		expect([...tools.keys()].sort()).toEqual([
 			"lsp_definition",
 			"lsp_diagnostics",
@@ -93,9 +107,39 @@ describe("registration", () => {
 			"lsp_references",
 			"lsp_symbols",
 		]);
-		// session_start reads experimental.lspV2 (achado 13)
 		expect([...handlers.keys()].sort()).toEqual(["session_shutdown", "session_start", "tool_result"]);
 		expect(renderers).toEqual(["lsp-diagnostics"]);
+	});
+
+	it("deactivates lsp_* tools on session_start when no LSP server is configured", async () => {
+		expect(await hasConfiguredLspServers(workspace)).toBe(false);
+		await handlers.get("session_start")?.({}, ctx);
+		expect(setActiveTools).toHaveBeenCalledWith(["read", "bash"]);
+		expect(activeTools).toEqual(["read", "bash"]);
+	});
+
+	it("keeps lsp_* tools active when an enabled global server exists, and deactivates when all are disabled", async () => {
+		writeServers([fakeServerConfig]);
+		expect(await hasConfiguredLspServers(workspace)).toBe(true);
+		await handlers.get("session_start")?.({}, ctx);
+		expect(setActiveTools).not.toHaveBeenCalled();
+
+		writeServers([{ ...fakeServerConfig, enabled: false }]);
+		expect(await hasConfiguredLspServers(workspace)).toBe(false);
+		await handlers.get("session_start")?.({}, ctx);
+		expect(setActiveTools).toHaveBeenCalledWith(["read", "bash"]);
+	});
+
+	it("detects an untrusted project .nycode/lsp.json without prompting at startup", async () => {
+		const projectDir = path.join(workspace, CONFIG_DIR_NAME);
+		mkdirSync(projectDir, { recursive: true });
+		writeFileSync(path.join(projectDir, "lsp.json"), JSON.stringify({ servers: [fakeServerConfig] }));
+		const select = vi.fn();
+		const uiCtx = { cwd: workspace, hasUI: true, ui: { select } } as unknown as ExtensionContext;
+		expect(await hasConfiguredLspServers(workspace)).toBe(true);
+		await handlers.get("session_start")?.({}, uiCtx);
+		expect(select).not.toHaveBeenCalled();
+		expect(setActiveTools).not.toHaveBeenCalled();
 	});
 });
 
@@ -120,20 +164,41 @@ describe("post-edit diagnostics", () => {
 		writeFileSync(path.join(workspace, "notes.md"), "BAD");
 		expect(await afterWrite("notes.md")).toBeUndefined();
 	});
+	it("resolves promptly after publishDiagnostics instead of sleeping for the full diagnosticsWaitMs", async () => {
+		writeServers([{ ...fakeServerConfig, diagnosticsWaitMs: 1_500 }]);
+		// Warm up the LSP process first so startup time does not skew the post-edit wait.
+		await afterWrite("good.txt");
+		const start = Date.now();
+		const result = (await afterWrite("bad.txt")) as { content: { type: string; text: string }[] };
+		const elapsed = Date.now() - start;
+		expect(result.content[1]?.text ?? "").toContain("error: fake: bad token [7]");
+		expect(elapsed).toBeLessThan(800);
+	});
 });
 
 describe("tools", () => {
 	beforeEach(() => writeServers([fakeServerConfig]));
 
-	it("lsp_diagnostics returns every stored severity after an edit and a no-diagnostics note before", async () => {
-		const file = path.join(workspace, "bad.txt");
-		expect(await callTool("lsp_diagnostics", { path: "bad.txt" })).toBe(
-			`LSP diagnostics:\n\n✅ no diagnostics recorded for ${file}`,
+	it("lsp_diagnostics syncs unedited files on demand and reports clean files with no diagnostics", async () => {
+		const goodFile = path.join(workspace, "good.txt");
+		expect(await callTool("lsp_diagnostics", { path: "good.txt" })).toBe(
+			`LSP diagnostics:\n\n✅ no diagnostics recorded for ${goodFile}`,
 		);
-		await afterWrite("bad.txt");
+		// bad.txt was never edited in this session: lsp_diagnostics must open and sync it on demand.
 		const text = await callTool("lsp_diagnostics", { path: "bad.txt" });
 		expect(text).toContain("error: fake: bad token [7]");
 		expect(text).toContain("warning: fake: just a warning");
+	});
+
+	it("formatUnknownResult truncates oversized LSP payloads within DEFAULT_MAX_LINES and DEFAULT_MAX_BYTES", () => {
+		const hugeReferences = Array.from({ length: 5_000 }, (_, i) => ({
+			uri: `file:///workspace/src/file-${i}.ts`,
+			range: { start: { line: i, character: 0 }, end: { line: i, character: 10 } },
+		}));
+		const out = formatUnknownResult(hugeReferences);
+		expect(out).toContain("[Output truncated:");
+		expect(out.split("\n").length).toBeLessThanOrEqual(DEFAULT_MAX_LINES);
+		expect(Buffer.byteLength(out, "utf-8")).toBeLessThanOrEqual(DEFAULT_MAX_BYTES);
 	});
 
 	it("lsp_hover forwards the request to the matching server", async () => {

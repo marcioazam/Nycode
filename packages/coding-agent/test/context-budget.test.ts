@@ -28,11 +28,13 @@ describe("context budget", () => {
 		expect(capContextFile("small", "AGENTS.md")).toBe("small");
 	});
 
-	it("keeps every skill's name but drops descriptions past the catalog budget", () => {
+	// Merge of the Claude Code audit (finding 26): the catalog budget (1% of the window, capped at 8,000 characters)
+	// is always on and shortens descriptions before dropping them, so NYCODE_CONTEXT_BUDGET no longer changes it.
+	it("keeps every skill's name but keeps the catalog within its budget", () => {
 		vi.stubEnv("NYCODE_CONTEXT_BUDGET", "1");
 		const catalog = formatSkillsForPrompt(Array.from({ length: 20 }, (_, n) => skill(n, "d".repeat(2000))));
 		expect(catalog.match(/<name>/g)).toHaveLength(20);
-		expect(catalog.match(/<description>/g)).toHaveLength(7);
+		expect(catalog.length).toBeLessThanOrEqual(8_001);
 		expect(catalog).not.toContain("d".repeat(1025));
 	});
 });

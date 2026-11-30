@@ -489,6 +489,10 @@ describe("Track 2 — Achado 19 & 20: linear JSONL, RPC abort/stop, image data U
 			on: (event: string, cb: () => void) => {
 				if (event === "exit") setImmediate(cb);
 			},
+			// stop() waits for the exit with once(), as a ChildProcess allows.
+			once: (event: string, cb: () => void) => {
+				if (event === "exit") setImmediate(cb);
+			},
 		};
 
 		const abortController = new AbortController();

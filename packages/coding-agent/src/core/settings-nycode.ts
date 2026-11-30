@@ -9,6 +9,16 @@ import { resolveToolTimeoutMs } from "./tools/timeouts.ts";
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
+export type HeadlessPonytailSetting = "off" | "compact" | "lite" | "full";
+export type InstructionFilesSetting =
+	| "claude-md-or-agents-md"
+	| "claude-md-and-agents-md"
+	| "claude-md"
+	| "managed-only";
+export type TodoModeSetting = "auto" | "always" | "off";
+export type ReadBeforeEditSetting = "strict" | "mtime-only" | "off";
+export type RefusalFallbackSetting = "off" | "turn" | "session";
+export type WebSearchProviderSetting = "tavily" | "brave" | "exa" | "searxng" | "duckduckgo";
 /** Eval-gated features and the variable that overrides each one. */
 export const EXPERIMENTAL_ENV = {
 	pruneToolResults: "NYCODE_EXP_PRUNE_TOOL_RESULTS",
@@ -24,7 +34,6 @@ export const EXPERIMENTAL_ENV = {
 	webV2: "NYCODE_EXP_WEB_V2",
 	codemodeV2: "NYCODE_EXP_CODEMODE_V2",
 	layeredCompaction: "NYCODE_EXP_LAYERED_COMPACTION",
-	mcpFlattenRoot: "NYCODE_EXP_MCP_FLATTEN_ROOT",
 	searchV2: "NYCODE_EXP_SEARCH_V2",
 	lspV2: "NYCODE_EXP_LSP_V2",
 	contextIndex: "NYCODE_EXP_CONTEXT_INDEX",
@@ -50,17 +59,43 @@ export interface NycodeSettings {
 	compaction: { maxContextTokens: number };
 	harness: {
 		effortSandwich: { enabled: boolean; turns: number };
-		headless: { lean: boolean; trim: boolean; tools: "lean" | "all"; floor: boolean };
+		headless: {
+			lean: boolean;
+			trim: boolean;
+			tools: "lean" | "all";
+			floor: boolean;
+			ponytail: HeadlessPonytailSetting;
+		};
 		/** "auto" means on in interactive sessions only. */
 		prefixCache1h: boolean | "auto";
 		autoResume: boolean;
 		completionGate: boolean;
+		instructionFiles: InstructionFilesSetting;
 	};
 	subagent: { respawn: boolean };
 	experimental: Record<ExperimentalFeature, boolean>;
 	/** `timeouts` are in ms, already clamped to the bounds of `TOOL_TIMEOUTS_MS`. */
-	tools: { bash: { backgroundOnTimeout: boolean }; timeouts: Record<ConfigurableToolTimeout, number> };
-	todo: { staleReminder: boolean; sync: boolean };
+	tools: {
+		bash: { backgroundOnTimeout: boolean };
+		edit: { requireReadBeforeEdit: ReadBeforeEditSetting };
+		timeouts: Record<ConfigurableToolTimeout, number>;
+	};
+	fallback: {
+		model?: string;
+		onOverload: boolean;
+		onRefusal: RefusalFallbackSetting;
+		refusalTarget?: string;
+	};
+	web: {
+		fetchModel?: string;
+		rawWhenShort: boolean;
+		search: {
+			provider?: WebSearchProviderSetting;
+			apiKeyEnv?: string;
+			endpoint?: string;
+		};
+	};
+	todo: { staleReminder: boolean; sync: boolean; mode: TodoModeSetting };
 	plan: { gate: boolean; readOnlyTools: string[]; profiles: PhaseProfileSettings };
 	bash: { mainGuard: { enabled: boolean; timeoutSec: number; capSec: number } };
 	footer: { stats: boolean };
@@ -98,6 +133,60 @@ const AUTO: Field<boolean | "auto"> = {
 const TOOLS: Field<"lean" | "all"> = {
 	fromEnv: (raw) => (raw === "lean" || raw === "all" ? raw : undefined),
 	fromSettings: (raw) => (raw === "lean" || raw === "all" ? raw : undefined),
+};
+const HEADLESS_PONYTAIL: Field<HeadlessPonytailSetting> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		return v === "off" || v === "compact" || v === "lite" || v === "full" ? v : undefined;
+	},
+	fromSettings: (raw) => (raw === "off" || raw === "compact" || raw === "lite" || raw === "full" ? raw : undefined),
+};
+const INSTRUCTION_FILES: Field<InstructionFilesSetting> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		return v === "claude-md-or-agents-md" ||
+			v === "claude-md-and-agents-md" ||
+			v === "claude-md" ||
+			v === "managed-only"
+			? v
+			: undefined;
+	},
+	fromSettings: (raw) =>
+		raw === "claude-md-or-agents-md" ||
+		raw === "claude-md-and-agents-md" ||
+		raw === "claude-md" ||
+		raw === "managed-only"
+			? raw
+			: undefined,
+};
+const TODO_MODE: Field<TodoModeSetting> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		return v === "auto" || v === "always" || v === "off" ? v : undefined;
+	},
+	fromSettings: (raw) => (raw === "auto" || raw === "always" || raw === "off" ? raw : undefined),
+};
+const READ_BEFORE_EDIT: Field<ReadBeforeEditSetting> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		return v === "strict" || v === "mtime-only" || v === "off" ? v : undefined;
+	},
+	fromSettings: (raw) => (raw === "strict" || raw === "mtime-only" || raw === "off" ? raw : undefined),
+};
+const REFUSAL_FALLBACK: Field<RefusalFallbackSetting> = {
+	fromEnv: (raw) => {
+		const v = raw.trim().toLowerCase();
+		if (v === "0" || v === "false" || v === "off") return "off";
+		return v === "turn" || v === "session" ? v : undefined;
+	},
+	fromSettings: (raw) => (raw === "off" || raw === "turn" || raw === "session" ? raw : undefined),
+};
+const WEB_SEARCH_PROVIDER: Field<WebSearchProviderSetting> = {
+	fromEnv: () => undefined,
+	fromSettings: (raw) =>
+		raw === "tavily" || raw === "brave" || raw === "exa" || raw === "searxng" || raw === "duckduckgo"
+			? raw
+			: undefined,
 };
 const SANDBOX_MODE: Field<"off" | "workspace-write"> = {
 	fromEnv: (raw) => (raw === "off" || raw === "workspace-write" ? raw : undefined),
@@ -232,10 +321,22 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 				trim: pick(BOOLEAN, env.NYCODE_HEADLESS_TRIM, h?.headless?.trim, d.harness.headless.trim),
 				tools: pick(TOOLS, env.NYCODE_HEADLESS_TOOLS, h?.headless?.tools, d.harness.headless.tools),
 				floor: pick(BOOLEAN, env.NYCODE_HEADLESS_FLOOR, h?.headless?.floor, d.harness.headless.floor),
+				ponytail: pick(
+					HEADLESS_PONYTAIL,
+					env.PONYTAIL_HEADLESS_MODE,
+					h?.headless?.ponytail,
+					d.harness.headless.ponytail,
+				),
 			},
 			prefixCache1h: pick(AUTO, env.NYCODE_PREFIX_CACHE_1H, h?.prefixCache1h, d.harness.prefixCache1h),
 			autoResume: pick(BOOLEAN, env.NYCODE_AUTO_RESUME, h?.autoResume, d.harness.autoResume),
 			completionGate: pick(BOOLEAN, env.NYCODE_COMPLETION_GATE, h?.completionGate, d.harness.completionGate),
+			instructionFiles: pick(
+				INSTRUCTION_FILES,
+				env.NYCODE_INSTRUCTION_FILES,
+				h?.instructionFiles,
+				d.harness.instructionFiles,
+			),
 		},
 		subagent: { respawn: pick(BOOLEAN, env.NYCODE_SUBAGENT_RESPAWN, settings.subagent?.respawn, d.subagent.respawn) },
 		experimental: Object.fromEntries(
@@ -253,6 +354,14 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 					d.tools.bash.backgroundOnTimeout,
 				),
 			},
+			edit: {
+				requireReadBeforeEdit: pick(
+					READ_BEFORE_EDIT,
+					env.NYCODE_EDIT_REQUIRE_READ,
+					settings.tools?.edit?.requireReadBeforeEdit,
+					d.tools.edit.requireReadBeforeEdit,
+				),
+			},
 			timeouts: {
 				bash: toolTimeout("bash", settings),
 				web_fetch: toolTimeout("web_fetch", settings),
@@ -260,9 +369,30 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 				extension_tool_call: toolTimeout("extension_tool_call", settings),
 			},
 		},
+		fallback: {
+			model: pickOptional(TEXT, undefined, settings.fallback?.model),
+			onOverload: pick(BOOLEAN, undefined, settings.fallback?.onOverload, d.fallback.onOverload),
+			onRefusal: pick(
+				REFUSAL_FALLBACK,
+				env.NYCODE_REFUSAL_FALLBACK,
+				settings.fallback?.onRefusal,
+				d.fallback.onRefusal,
+			),
+			refusalTarget: pickOptional(TEXT, undefined, settings.fallback?.refusalTarget),
+		},
+		web: {
+			fetchModel: pickOptional(TEXT, undefined, settings.web?.fetchModel),
+			rawWhenShort: pick(BOOLEAN, undefined, settings.web?.rawWhenShort, d.web.rawWhenShort),
+			search: {
+				provider: pickOptional(WEB_SEARCH_PROVIDER, undefined, settings.web?.search?.provider),
+				apiKeyEnv: pickOptional(TEXT, undefined, settings.web?.search?.apiKeyEnv),
+				endpoint: pickOptional(TEXT, undefined, settings.web?.search?.endpoint),
+			},
+		},
 		todo: {
 			staleReminder: pick(BOOLEAN, env.NYCODE_TODO_SYNC, settings.todo?.staleReminder, d.todo.staleReminder),
 			sync: pick(BOOLEAN, env.NYCODE_TODO_SYNC_V2, settings.todo?.sync, d.todo.sync),
+			mode: pick(TODO_MODE, env.NYCODE_TODO_MODE, settings.todo?.mode, d.todo.mode),
 		},
 		plan: {
 			gate: pick(BOOLEAN, env.NYCODE_PLAN_GATE, settings.plan?.gate, d.plan.gate),

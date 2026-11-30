@@ -46,6 +46,8 @@ function load(slowInit = false) {
 					cwd: "{root}",
 					diagnosticsWaitMs: 200,
 					startupTimeoutMs: 10_000,
+					// A file past this is never opened, which is how lsp_diagnostics meets a not_opened file.
+					maxFileSizeBytes: 4096,
 				},
 			],
 		}),
@@ -158,10 +160,12 @@ describe("pure helpers", () => {
 describe("diagnostics with lspV2", () => {
 	beforeEach(() => load());
 
+	// Since main's #465, lsp_diagnostics opens and syncs a file itself, so not_opened is left for a file it may not
+	// open (over maxFileSizeBytes) and a never-edited small file reads as the server's answer.
 	it("says cold instead of clean when the server did not publish, and not_opened/no_server for lsp_diagnostics", async () => {
 		write("quiet.txt", "SILENT\n");
 		expect(await afterWrite("quiet.txt")).toContain("verdict=cold");
-		write("other.txt", "fine\n");
+		write("other.txt", `${"x".repeat(5000)}\n`);
 		expect(await call("lsp_diagnostics", { path: "other.txt" })).toContain("verdict=not_opened");
 		expect(await call("lsp_diagnostics", { path: "x.md" })).toContain("verdict=no_server");
 		expect(await call("lsp_diagnostics", { path: "quiet.txt" })).toContain("verdict=cold");

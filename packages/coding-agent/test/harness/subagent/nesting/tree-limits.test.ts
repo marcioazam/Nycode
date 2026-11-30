@@ -1,6 +1,6 @@
 // Achado 15 (B-05), experimental.subagentV2: the timeout_ms deadline (steer at 80%, stop at 100%), the tool ceiling that
-// only narrows down the tree, `## Allowed edit surfaces` enforced in the child and checked by the harness after the run,
-// and background completions grouped into one message.
+// only narrows down the tree, and `## Allowed edit surfaces` enforced in the child and checked by the harness after the
+// run. Grouping close background completions came from main's NotificationCoalescer (#465).
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,7 +8,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { applyToolCeiling, ceilingEnv, TOOL_CEILING_ENV, toolCeiling } from "../../../../src/core/subagents/ceiling.ts";
-import { createCompletionBatch } from "../../../../src/core/subagents/completion-batch.ts";
 import { armDeadline, deadlineMs, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS } from "../../../../src/core/subagents/deadline.ts";
 import {
 	changedFiles,
@@ -160,33 +159,6 @@ describe("edit surfaces", () => {
 		expect(line).toContain("outside the allowed edit surfaces: b.md");
 		expect(verifiedChangesLine(before, before)).toBeUndefined();
 		expect(changedFiles(tmpdir() === "/" ? "/nonexistent" : join(tmpdir(), "no-such-dir-xyz"))).toEqual(new Set());
-	});
-});
-
-describe("completion batch", () => {
-	it("groups completions inside the window and caps the wait", () => {
-		vi.useFakeTimers();
-		const out: string[] = [];
-		const batch = createCompletionBatch((t) => out.push(t), 1000, 3000);
-		batch.push("one");
-		vi.advanceTimersByTime(300);
-		batch.push("two");
-		vi.advanceTimersByTime(999);
-		expect(out).toEqual([]);
-		vi.advanceTimersByTime(1);
-		expect(out).toEqual(["2 background runs finished:\n\none\n\ntwo"]);
-		for (let i = 0; i < 5; i++) {
-			batch.push(`r${i}`);
-			vi.advanceTimersByTime(900);
-		}
-		// r0..r3 kept restarting the window; the 3 s cap from r0 delivered them, r4 opened a new batch.
-		expect(out).toHaveLength(2);
-		expect(out[1]).toBe("4 background runs finished:\n\nr0\n\nr1\n\nr2\n\nr3");
-		batch.push("last");
-		batch.flush();
-		expect(out[2]).toBe("2 background runs finished:\n\nr4\n\nlast");
-		batch.flush();
-		expect(out).toHaveLength(3);
 	});
 });
 

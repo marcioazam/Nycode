@@ -8,10 +8,12 @@ import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { DefaultResourceLoader } from "../../../../src/core/resource-loader.ts";
 import { builtInExtensions } from "../../../../src/extensions/index.ts";
 import ponytailExtension from "../../../../src/extensions/ponytail/index.ts";
+import { HEADLESS_COMPACT_INSTRUCTIONS } from "../../../../src/extensions/ponytail/instructions.ts";
 
 const KEYS = [
 	"XDG_CONFIG_HOME",
 	"PONYTAIL_DEFAULT_MODE",
+	"PONYTAIL_HEADLESS_MODE",
 	"PONYTAIL_PARENT_MODE",
 	"PONYTAIL_QUIET_STARTUP",
 	"PONYTAIL_SUBAGENT_MATCHER",
@@ -229,10 +231,51 @@ describe("embedded ponytail extension", () => {
 		await done;
 		expect(finished).toBe(true);
 	});
+
+	it("top-level headless keeps the default level, honors PONYTAIL_HEADLESS_MODE, settings, PONYTAIL_DEFAULT_MODE and branch entries", async () => {
+		// bench-pr of PR #465: a headless default of "off" raised output and failed the cost rule.
+		const headlessDefault = await fake([], { hasUI: false });
+		await headlessDefault.run("session_start");
+		expect(await headlessDefault.prompt()).toContain("level: full");
+
+		const headlessOff = await fake([], { hasUI: false, settings: { harness: { headless: { ponytail: "off" } } } });
+		await headlessOff.run("session_start");
+		expect(await headlessOff.prompt()).toBeUndefined();
+
+		const fromSettings = await fake([], {
+			hasUI: false,
+			settings: { harness: { headless: { ponytail: "compact" } } },
+		});
+		await fromSettings.run("session_start");
+		expect(await fromSettings.prompt()).toBe(HEADLESS_COMPACT_INSTRUCTIONS);
+
+		process.env.PONYTAIL_HEADLESS_MODE = "compact";
+		const fromEnv = await fake([], { hasUI: false, settings: { harness: { headless: { ponytail: "off" } } } });
+		await fromEnv.run("session_start");
+		expect(await fromEnv.prompt()).toBe(HEADLESS_COMPACT_INSTRUCTIONS);
+
+		// Interactive stays full even when PONYTAIL_HEADLESS_MODE is set.
+		const interactive = await fake([], { hasUI: true });
+		await interactive.run("session_start");
+		expect(await interactive.prompt()).toContain("level: full");
+
+		delete process.env.PONYTAIL_HEADLESS_MODE;
+		process.env.PONYTAIL_DEFAULT_MODE = "lite";
+		const fromDefaultEnv = await fake([], { hasUI: false });
+		await fromDefaultEnv.run("session_start");
+		expect(await fromDefaultEnv.prompt()).toContain("level: lite");
+		delete process.env.PONYTAIL_DEFAULT_MODE;
+
+		const fromBranch = await fake([{ type: "custom", customType: "ponytail-mode", data: { mode: "lite" } }], {
+			hasUI: false,
+		});
+		await fromBranch.run("session_start");
+		expect(await fromBranch.prompt()).toContain("level: lite");
+	});
 });
 
 /** The extension on a hand-made API (the loader's runtime refuses actions such as appendEntry). */
-async function fake(branch: unknown[] = []) {
+async function fake(branch: unknown[] = [], options: { hasUI?: boolean; settings?: unknown } = {}) {
 	const handlers = new Map<string, Handler[]>();
 	const commands = new Map<
 		string,
@@ -245,7 +288,7 @@ async function fake(branch: unknown[] = []) {
 	const sent: unknown[] = [];
 	const notify = vi.fn();
 	const baseCtx = {
-		hasUI: true,
+		hasUI: options.hasUI ?? true,
 		isIdle: () => true,
 		ui: { notify, setStatus: vi.fn(), theme: { fg: (_c: string, t: string) => t } },
 		sessionManager: { getBranch: () => branch },
@@ -254,7 +297,8 @@ async function fake(branch: unknown[] = []) {
 		on: (name: string, handler: Handler) => handlers.set(name, [...(handlers.get(name) ?? []), handler]),
 		registerCommand: (name: string, command: never) => commands.set(name, command),
 		appendEntry: (type: string, data: unknown) => entries.push([type, data]),
-		sendUserMessage: (text: string, options?: unknown) => sent.push([text, options]),
+		sendUserMessage: (text: string, sendOptions?: unknown) => sent.push([text, sendOptions]),
+		getSettings: () => options.settings ?? {},
 	} as unknown as ExtensionAPI);
 	const run = async (name: string, event: unknown = {}) => {
 		for (const handler of handlers.get(name) ?? []) await handler(event, baseCtx);

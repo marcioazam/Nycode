@@ -12,9 +12,11 @@ import { errorMessage } from "../_shared/util/values.ts";
 import {
 	DEFAULT_MODE,
 	getDefaultMode,
+	getHeadlessMode,
 	getHideStatus,
 	getQuietStartup,
 	isDeactivationCommand,
+	normalizeHeadlessMode,
 	normalizeMode,
 	normalizePersistedMode,
 	type PonytailMode,
@@ -235,14 +237,28 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 		const entries = ctx.sessionManager.getBranch();
 		configuredDefault = getDefaultMode();
 		hideStatus = getHideStatus();
-		currentMode = resolveSessionMode(entries, configuredDefault);
-		if (process.env.NYCODE_SUBAGENT) {
+		if (process.env.NYCODE_SUBAGENT === "1") {
 			currentMode = childMode({
 				parentMode: process.env.PONYTAIL_PARENT_MODE,
 				matcher: process.env.PONYTAIL_SUBAGENT_MATCHER,
 				argv: process.argv,
-				fallback: currentMode,
+				fallback: resolveSessionMode(entries, configuredDefault),
 			});
+		} else if (!ctx.hasUI) {
+			let settings: unknown;
+			try {
+				settings = nycode.getSettings?.();
+			} catch {
+				settings = undefined;
+			}
+			const headlessFallback =
+				normalizeHeadlessMode(process.env.PONYTAIL_HEADLESS_MODE) ??
+				normalizeMode(process.env.PONYTAIL_DEFAULT_MODE) ??
+				getHeadlessMode(settings) ??
+				configuredDefault;
+			currentMode = resolveSessionMode(entries, headlessFallback);
+		} else {
+			currentMode = resolveSessionMode(entries, configuredDefault);
 		}
 		// Children spawned later inherit the level through the environment.
 		process.env.PONYTAIL_PARENT_MODE = currentMode;

@@ -1,10 +1,11 @@
 // Upstream parity (1.8–1.10): Claude Code's background commands on Nycode. bash run_in_background starts a run of
 // the shared registry, task_stop stops it, Claude's BASH_*_TIMEOUT_MS env vars move the timeout policy, the guard and
 // Bash-matched hooks judge a monitor command as Bash, and the monitor tool shapes stdout lines into rate-limited events.
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getBinDir } from "../../../src/config.ts";
 import type { ExtensionAPI, ExtensionToolContext } from "../../../src/core/extensions/types.ts";
 import { createBashToolDefinition } from "../../../src/core/tools/bash.ts";
 import { applyBashTimeout, decideTimeout } from "../../../src/core/tools/bash-timeout.ts";
@@ -194,6 +195,78 @@ describe("monitor tool", () => {
 		expect(all).toMatch(/Monitor \S+ \("eco"\) output:\none\nthree/);
 		expect(all).not.toContain("two");
 		expect(all).toMatch(/ended: the command exited with code 0/);
+	});
+
+	it("uses getShellConfig(shellPath) from settings and getShellEnv() with getBinDir() on PATH", async () => {
+		const customShell = join(dir, "custom-monitor-shell.sh");
+		writeFileSync(customShell, '#!/bin/sh\nprintf "MON_SHELL:%s:%s\\n" "$*" "$PATH"\n');
+		chmodSync(customShell, 0o755);
+
+		const handlers = new Map<string, (e: unknown, c: unknown) => void>();
+		const messages: string[] = [];
+		let tool:
+			| { execute: (...a: unknown[]) => Promise<{ content: Array<{ type: string; text?: string }> }> }
+			| undefined;
+		const api = {
+			on: (n: string, h: (e: unknown, c: unknown) => void) => handlers.set(n, h),
+			registerTool: (t: typeof tool) => (tool = t),
+			getActiveTools: () => ["bash", "monitor"],
+			setActiveTools: () => {},
+			getSettings: () => ({ shellPath: customShell }),
+			sendMessage: (m: { content: string }) => messages.push(m.content),
+		};
+		monitorExtension(api as unknown as ExtensionAPI);
+		handlers.get("session_start")?.({}, { sessionManager: { getBranch: () => [] } });
+		const run = tool as NonNullable<typeof tool>;
+		await run.execute("i", { description: "custom", command: "watch-cmd" }, undefined, undefined, {
+			hasUI: true,
+			cwd: dir,
+		});
+		for (let i = 0; i < 100 && !messages.some((m) => m.includes("ended")); i++)
+			await new Promise((r) => setTimeout(r, 20));
+		const all = messages.join("\n");
+		expect(all).toContain("MON_SHELL:-c watch-cmd:");
+		expect(all).toContain(getBinDir());
+	});
+
+	it("registers deferred by default, direct with NYCODE_ENABLE_MONITOR=1, and deactivates in headless sessions", () => {
+		const saved = process.env.NYCODE_ENABLE_MONITOR;
+		delete process.env.NYCODE_ENABLE_MONITOR;
+		try {
+			const register = () => {
+				const handlers = new Map<string, (e: unknown, c: unknown) => void>();
+				let registered: { exposure?: string } | undefined;
+				let active = ["bash", "monitor"];
+				const api = {
+					on: (n: string, h: (e: unknown, c: unknown) => void) => handlers.set(n, h),
+					registerTool: (t: { exposure?: string }) => (registered = t),
+					getActiveTools: () => [...active],
+					setActiveTools: (next: string[]) => {
+						active = next;
+					},
+				};
+				monitorExtension(api as unknown as ExtensionAPI);
+				return { handlers, registered, getActive: () => active };
+			};
+
+			const def = register();
+			expect(def.registered?.exposure).toBe("deferred");
+			def.handlers.get("session_start")?.({}, { hasUI: false, sessionManager: { getBranch: () => [] } });
+			expect(def.getActive()).toEqual(["bash"]);
+
+			const ui = register();
+			ui.handlers.get("session_start")?.({}, { hasUI: true, sessionManager: { getBranch: () => [] } });
+			expect(ui.getActive()).toEqual(["bash", "monitor"]);
+
+			process.env.NYCODE_ENABLE_MONITOR = "1";
+			const opted = register();
+			expect(opted.registered?.exposure).toBe("direct");
+			opted.handlers.get("session_start")?.({}, { hasUI: false, sessionManager: { getBranch: () => [] } });
+			expect(opted.getActive()).toEqual(["bash", "monitor"]);
+		} finally {
+			if (saved === undefined) delete process.env.NYCODE_ENABLE_MONITOR;
+			else process.env.NYCODE_ENABLE_MONITOR = saved;
+		}
 	});
 });
 

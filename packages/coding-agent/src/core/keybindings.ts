@@ -30,6 +30,10 @@ const APP_KEYBINDINGS = {
 		defaultKeys: process.platform === "win32" ? [] : "ctrl+z",
 		description: "Suspend to background",
 	},
+	"app.bg.detach": {
+		defaultKeys: "ctrl+]",
+		description: "Detach from background session",
+	},
 	"app.thinking.cycle": {
 		defaultKeys: "shift+tab",
 		description: "Cycle thinking level",

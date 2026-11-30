@@ -13,6 +13,7 @@ import { QUOTED_PUNCT } from "../shlex.ts";
 import { catastrophicRmTarget, commandFindings, secretReadFinding } from "./commands.ts";
 import { inlineCodeFindings } from "./inline-code.ts";
 import { protectedWriteFindings } from "./protected-writes.ts";
+import { scanSegmentReads } from "./read-scan.ts";
 import { checkSelfKill, fullMatchPattern, matchesSelf, selfKillMessage } from "./self-kill.ts";
 
 /** Above MAX_DEPTH: ask, but the analysis goes on (a deny still wins) up to HARD_DEPTH. */
@@ -144,6 +145,8 @@ function checkIndirection(name: string, args: string[], top: string, cwd: string
 const REDIRECTS = new Set([">", ">>", ">|", "&>", ">&", "&>>"]);
 const INPUT_REDIRECTS = new Set(["<", "<>"]);
 const STDIN_PATHS = new Set(["/dev/stdin", "/dev/fd/0", "/proc/self/fd/0", "/proc/thread-self/fd/0"]);
+// Commands whose read operands are parsed with destination/subcommand awareness in commands.ts (`readFileOperands`).
+const TABLE_SCANNED_READ_CMDS = new Set(["cp", "scp", "rsync", "yq"]);
 
 /** True when interpreter args read their program from stdin (no script, `-`, or a stdin device alias). */
 function readsStdinArg(args: string[], cwd: string): boolean {
@@ -168,6 +171,14 @@ export function checkSegment(
 	const found: Finding[] = [];
 	const [real, priv] = stripPrefixes(argv);
 	if (priv) found.push(["ask", "comando com privilégio (sudo/su/doas)"]);
+	const scanReal = real.length > 0 && TABLE_SCANNED_READ_CMDS.has(basename(real[0])) ? [] : real;
+	found.push(...scanSegmentReads(argv, scanReal, cwd));
+	for (const [i, t] of argv.entries()) {
+		if (INPUT_REDIRECTS.has(t) && i + 1 < argv.length) {
+			const hit = secretReadFinding(argv[i + 1], cwd);
+			if (hit) found.push(hit);
+		}
+	}
 	if (real.length === 0) return [found, undefined];
 	if (FIND_EXEC.has(real[0])) return [[...found, ...execFindings(real.slice(1), top, cwd, depth)], undefined];
 	if (EXPANSION_WORD_RE.test(real[0])) {
@@ -185,10 +196,6 @@ export function checkSegment(
 	for (const [i, t] of argv.entries()) {
 		if (REDIRECTS.has(t) && i + 1 < argv.length && devBlocked(argv[i + 1]))
 			found.push(["deny", `escrita direta em disco ${argv[i + 1]}`]);
-		if (INPUT_REDIRECTS.has(t) && i + 1 < argv.length) {
-			const hit = secretReadFinding(argv[i + 1], cwd);
-			if (hit) found.push(hit);
-		}
 	}
 	found.push(...commandFindings(name, args, top, cwd), ...protectedWriteFindings(name, argv, args, cwd));
 	return [found, name];

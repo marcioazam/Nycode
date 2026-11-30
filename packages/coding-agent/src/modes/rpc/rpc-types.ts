@@ -1,25 +1,197 @@
 /**
- * RPC protocol types for headless operation.
+ * RPC protocol types for headless operation (v1 + additive v2 bidirectional control plane).
  *
- * Commands are sent as JSON lines on stdin.
- * Responses and events are emitted as JSON lines on stdout.
+ * Commands and control responses are sent as JSON lines on stdin.
+ * Responses, events, UI requests, and control requests are emitted as JSON lines on stdout.
  */
 
 import type { AgentMessage, ThinkingLevel } from "@nycode/agent-core";
-import type { ImageContent, Model } from "@nycode/ai";
+import type { Api, ImageContent, Model } from "@nycode/ai";
 import type { PromptDisposition, QueuedInputDisposition, SessionStats } from "../../core/agent-session.ts";
 import type { BashResult } from "../../core/bash-executor.ts";
 import type { CompactionResult } from "../../core/compaction/index.ts";
 import type { SessionEntry, SessionTreeNode } from "../../core/session-manager.ts";
 import type { SourceInfo } from "../../core/source-info.ts";
+import type { RewindFilesResult } from "../../extensions/_shared/seams/rewind-files.ts";
+
+// ============================================================================
+// RPC v2 Control Plane Types (tagged unions with explicit `kind` field)
+// ============================================================================
+
+export type RpcHookEvent = "PreToolUse" | "PostToolUse" | "SessionStart" | "SessionEnd" | "Stop";
+
+export interface RpcHookRegistration {
+	readonly callbackId: string;
+	readonly event: RpcHookEvent;
+	/** Optional regex or exact tool name filter for tool hooks. */
+	readonly matcher?: string;
+	/** When `"block"`, host callback failure/timeout fails closed and blocks execution. */
+	readonly onFailure?: "ignore" | "block";
+	/** Per-callback timeout in milliseconds (defaults to 30_000). */
+	readonly timeoutMs?: number;
+}
+
+export interface RpcInitializeCapabilities {
+	readonly canUseTool?: boolean;
+	readonly hooks?: readonly RpcHookRegistration[];
+}
+
+export interface RpcInitializeData {
+	readonly protocolVersion: 2;
+	readonly capabilities: readonly string[];
+	readonly hookOnFailureSupported: boolean;
+	readonly sessionId: string;
+	readonly model?: Model<Api>;
+	readonly commands: readonly RpcSlashCommand[];
+	readonly activeTools: readonly string[];
+}
+
+export interface RpcMcpServerStatus {
+	readonly name: string;
+	readonly enabled: boolean;
+	readonly status: string;
+	readonly transport?: string;
+	readonly toolCount?: number;
+	readonly error?: string;
+}
+
+export interface RpcMcpReconnectResult {
+	readonly serverName: string;
+	readonly reconnected: boolean;
+	readonly status?: string;
+	readonly error?: string;
+}
+
+export interface RpcMcpToggleResult {
+	readonly serverName: string;
+	readonly enabled: boolean;
+}
+
+export interface RpcStopTaskResult {
+	readonly taskId: string;
+	readonly stopped: boolean;
+	readonly status: "stopped" | "not_running" | "not_found";
+}
+
+export interface RpcPermissionModeResult {
+	readonly mode: string;
+	readonly bypass: boolean;
+}
+
+export interface RpcContextUsageBreakdown {
+	readonly totalTokens: number | null;
+	readonly maxTokens: number;
+	readonly percentage: number | null;
+	readonly categories: {
+		readonly system: number;
+		readonly tools: number;
+		readonly projectContext: number;
+		readonly skills: number;
+		readonly messages: number;
+		readonly toolResults: number;
+	};
+	readonly autoCompactThreshold: number | null;
+	readonly autoCompactEnabled: boolean;
+}
+
+/** Control request payload sent from CLI to host (stdout). */
+export type RpcControlRequestPayload =
+	| {
+			readonly kind: "can_use_tool";
+			readonly toolName: string;
+			readonly input: Record<string, unknown>;
+			readonly toolCallId: string;
+			readonly reason: string;
+			readonly blockedPath?: string;
+	  }
+	| {
+			readonly kind: "hook_callback";
+			readonly callbackId: string;
+			readonly event: RpcHookEvent;
+			readonly toolName?: string;
+			readonly toolCallId?: string;
+			readonly input?: Record<string, unknown>;
+			readonly output?: unknown;
+			readonly isError?: boolean;
+	  };
+
+/** Envelope sent from CLI to host when invoking a host control callback. */
+export interface RpcControlRequest {
+	readonly type: "control_request";
+	readonly request_id: string;
+	readonly request: RpcControlRequestPayload;
+}
+
+/** Control response payload sent from host to CLI (stdin). */
+export type RpcControlResponsePayload =
+	| {
+			readonly kind: "allow";
+			readonly updatedInput?: Record<string, unknown>;
+			readonly additionalContext?: string;
+	  }
+	| {
+			readonly kind: "deny";
+			readonly message: string;
+			readonly interrupt?: boolean;
+	  }
+	| {
+			readonly kind: "hook_result";
+			readonly block?: boolean;
+			readonly reason?: string;
+			readonly updatedInput?: Record<string, unknown>;
+			readonly additionalContext?: string;
+			readonly suppressOutput?: boolean;
+	  }
+	| {
+			readonly kind: "error";
+			readonly error: string;
+	  };
+
+/** Envelope sent from host to CLI replying to an `RpcControlRequest`. */
+export interface RpcControlResponse {
+	readonly type: "control_response";
+	readonly request_id: string;
+	readonly response: RpcControlResponsePayload;
+}
+
+/** Bidirectional cancellation signal for an in-flight UI or control request. */
+export interface RpcControlCancelRequest {
+	readonly id?: string;
+	readonly type: "control_cancel_request";
+	readonly request_id: string;
+}
+
+/** Event emitted when an accepted prompt fails asynchronously after preflight succeeded. */
+export interface RpcPromptErrorEvent {
+	readonly type: "prompt_error";
+	readonly id?: string;
+	readonly error: string;
+}
 
 // ============================================================================
 // RPC Commands (stdin)
 // ============================================================================
 
 export type RpcCommand =
+	// Handshake & control plane (v2)
+	| { id?: string; type: "initialize"; capabilities?: RpcInitializeCapabilities }
+	| { id?: string; type: "control_cancel_request"; request_id: string }
+	| { id?: string; type: "set_permission_mode"; mode: string; bypass?: boolean }
+	| { id?: string; type: "mcp_status" }
+	| { id?: string; type: "mcp_reconnect"; serverName: string }
+	| { id?: string; type: "mcp_toggle"; serverName: string; enabled: boolean }
+	| { id?: string; type: "stop_task"; taskId: string }
+	| { id?: string; type: "get_context_usage" }
+
 	// Prompting
-	| { id?: string; type: "prompt"; message: string; images?: ImageContent[]; streamingBehavior?: "steer" | "followUp" }
+	| {
+			id?: string;
+			type: "prompt";
+			message: string;
+			images?: ImageContent[];
+			streamingBehavior?: "steer" | "followUp";
+			verbatim?: boolean;
+	  }
 	| { id?: string; type: "steer"; message: string; images?: ImageContent[] }
 	| { id?: string; type: "follow_up"; message: string; images?: ImageContent[] }
 	| { id?: string; type: "abort" }
@@ -68,6 +240,7 @@ export type RpcCommand =
 	| { id?: string; type: "get_tree" }
 	| { id?: string; type: "get_last_assistant_text" }
 	| { id?: string; type: "set_session_name"; name: string }
+	| { id?: string; type: "rewind_files"; entryId?: string; userMessageId?: string; dryRun?: boolean }
 
 	// Messages
 	| { id?: string; type: "get_messages" }
@@ -96,7 +269,7 @@ export interface RpcSlashCommand {
 // ============================================================================
 
 export interface RpcSessionState {
-	model?: Model<any>;
+	model?: Model<Api>;
 	thinkingLevel: ThinkingLevel;
 	isStreaming: boolean;
 	isCompacting: boolean;
@@ -114,8 +287,59 @@ export interface RpcSessionState {
 // RPC Responses (stdout)
 // ============================================================================
 
-// Success responses with data
 export type RpcResponse =
+	// Handshake & control plane (v2)
+	| { id?: string; type: "response"; command: "initialize"; success: true; data: RpcInitializeData }
+	| {
+			id?: string;
+			type: "response";
+			command: "control_cancel_request";
+			success: true;
+			data: { cancelled: boolean };
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "set_permission_mode";
+			success: true;
+			data: RpcPermissionModeResult;
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "mcp_status";
+			success: true;
+			data: { servers: RpcMcpServerStatus[] };
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "mcp_reconnect";
+			success: true;
+			data: RpcMcpReconnectResult;
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "mcp_toggle";
+			success: true;
+			data: RpcMcpToggleResult;
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "stop_task";
+			success: true;
+			data: RpcStopTaskResult;
+	  }
+	| {
+			id?: string;
+			type: "response";
+			command: "get_context_usage";
+			success: true;
+			data: RpcContextUsageBreakdown | null;
+	  }
+
 	// Prompting
 	| { id?: string; type: "response"; command: "prompt"; success: true; data: { disposition: PromptDisposition } }
 	| { id?: string; type: "response"; command: "steer"; success: true; data: { disposition: QueuedInputDisposition } }
@@ -145,21 +369,21 @@ export type RpcResponse =
 			type: "response";
 			command: "set_model";
 			success: true;
-			data: Model<any>;
+			data: Model<Api>;
 	  }
 	| {
 			id?: string;
 			type: "response";
 			command: "cycle_model";
 			success: true;
-			data: { model: Model<any>; thinkingLevel: ThinkingLevel; isScoped: boolean } | null;
+			data: { model: Model<Api>; thinkingLevel: ThinkingLevel; isScoped: boolean } | null;
 	  }
 	| {
 			id?: string;
 			type: "response";
 			command: "get_available_models";
 			success: true;
-			data: { models: Model<any>[] };
+			data: { models: Model<Api>[] };
 	  }
 
 	// Thinking
@@ -231,6 +455,7 @@ export type RpcResponse =
 			data: { text: string | null };
 	  }
 	| { id?: string; type: "response"; command: "set_session_name"; success: true }
+	| { id?: string; type: "response"; command: "rewind_files"; success: true; data: RewindFilesResult }
 
 	// Messages
 	| { id?: string; type: "response"; command: "get_messages"; success: true; data: { messages: AgentMessage[] } }
@@ -263,7 +488,7 @@ export type RpcExtensionUIRequest =
 			placeholder?: string;
 			timeout?: number;
 	  }
-	| { type: "extension_ui_request"; id: string; method: "editor"; title: string; prefill?: string }
+	| { type: "extension_ui_request"; id: string; method: "editor"; title: string; prefill?: string; timeout?: number }
 	| {
 			type: "extension_ui_request";
 			id: string;
@@ -293,7 +518,9 @@ export type RpcExtensionUIRequest =
 // Extension UI Commands (stdin)
 // ============================================================================
 
-/** Response to an extension UI request */
+/**
+ * Response to an extension UI request (v1 wire format preserved for compatibility).
+ */
 export type RpcExtensionUIResponse =
 	| { type: "extension_ui_response"; id: string; value: string }
 	| { type: "extension_ui_response"; id: string; confirmed: boolean }

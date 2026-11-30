@@ -379,6 +379,10 @@ export class LspClient {
 	}
 
 	/** The documents this client has open, for the dependents of an edited file. */
+	getOpenDocument(file: string): OpenDocument | undefined {
+		return this.documents.get(file);
+	}
+
 	openDocuments(): OpenDocument[] {
 		return this.documents.values();
 	}

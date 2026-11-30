@@ -1,6 +1,6 @@
 // What web_fetch hands the model under experimental.webV2: the page's main content (article/main, without navigation,
 // sidebars, forms and heavy data: URIs), PDFs as their text, anything else binary named instead of decoded, and page
-// text for a helper model wrapped as untrusted content. Converts with the existing linear HTML converter.
+// text for a helper model with the untrusted fence defused. Converts with the existing linear HTML converter.
 import { htmlToMarkdown } from "../../extensions/_shared/web/html-markdown.ts";
 import { pdfText } from "./pdf.ts";
 
@@ -84,8 +84,8 @@ export function stripDataUris(text: string): string {
 		.replace(/\bdata:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{200,}/gi, "[data URI removed]");
 }
 
-/** Page text for a helper model, fenced so the page cannot close the fence and speak as the prompt. */
-export function untrustedPage(url: string, text: string): string {
-	const escaped = text.replace(/<\/?untrusted_page_content\b[^>]*>/gi, (tag) => tag.replace("<", "&lt;"));
-	return `<untrusted_page_content source="${url.replace(/"/g, "%22")}">\n${escaped}\n</untrusted_page_content>`;
+/** Page text for the `<untrusted_page_content>` fence: a tag of that name inside the page is defused, so the page
+ * cannot close the fence and speak as the prompt. */
+export function escapeUntrustedFence(text: string): string {
+	return text.replace(/<\/?untrusted_page_content\b[^>]*>/gi, (tag) => tag.replace("<", "&lt;"));
 }

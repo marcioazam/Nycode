@@ -191,7 +191,14 @@ describe("BtwOverlay", () => {
 describe("/btw commands", () => {
 	type Handler = (args: string, ctx: unknown) => Promise<void>;
 	function setup(
-		options: { deltas?: string[]; stopReason?: string; idle?: boolean; summary?: string; throws?: boolean } = {},
+		options: {
+			deltas?: string[];
+			stopReason?: string;
+			idle?: boolean;
+			summary?: string;
+			throws?: boolean;
+			side?: (question: string, opts?: { signal?: AbortSignal }) => Promise<unknown>;
+		} = {},
 	) {
 		const commands = new Map<string, Handler>();
 		const hooks = new Map<string, (event: unknown, ctx: unknown) => void>();
@@ -211,6 +218,7 @@ describe("/btw commands", () => {
 		let closed = false;
 		const deltas = options.deltas ?? ["resp", "osta"];
 		const ctx = {
+			...(options.side ? { completeSideQuestion: options.side } : {}),
 			model: { provider: "p", id: "m" },
 			isIdle: () => options.idle ?? true,
 			modelRegistry: {
@@ -332,6 +340,34 @@ describe("/btw commands", () => {
 		expect(s.appended.at(-1)?.[0]).toBe(BTW_RESET);
 		await s.commands.get("btw:summarize")?.("", s.ctx);
 		expect(s.notes.pop()).toEqual(["Nenhuma conversa lateral para resumir", "warning"]);
+	});
+
+	// From main (#465): a contextual question uses the session's cache-safe side-question request when the host has it,
+	// and only the answer's text is shown (an accidental tool call never is).
+	it("uses completeSideQuestion for a contextual question and shows only its text", async () => {
+		const sideCalls: Array<[string, AbortSignal | undefined]> = [];
+		const s = setup({
+			side: async (question, opts) => {
+				sideCalls.push([question, opts?.signal]);
+				return {
+					role: "assistant",
+					stopReason: "toolUse",
+					content: [
+						{ type: "toolCall", id: "tc_1", name: "bash", arguments: { command: "rm -rf /" } },
+						{ type: "text", text: "resposta cacheada" },
+					],
+				};
+			},
+		});
+		await s.commands.get("btw")?.("qual arquivo?", s.ctx);
+		expect(sideCalls).toHaveLength(1);
+		expect(sideCalls[0]?.[0]).toContain("qual arquivo?");
+		expect(sideCalls[0]?.[1]).toBeInstanceOf(AbortSignal);
+		expect(s.requests).toEqual([]);
+		const text = s.view()?.render(80).join("\n") ?? "";
+		expect(text).toContain("resposta cacheada");
+		expect(text).not.toContain("rm -rf");
+		expect(s.notes).toEqual([]);
 	});
 
 	it("reports an empty summary", async () => {

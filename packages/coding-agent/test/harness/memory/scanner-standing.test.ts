@@ -1,6 +1,6 @@
 // Achado 04 (A-03): memory writes are scanned for hidden characters, prompt injection and secrets before they reach
 // disk, and STANDING.md holds directives only the user changes (/memory pin|unpin), injected into the prompt.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -294,8 +294,13 @@ describe("memory extension", () => {
 		process.env.NYCODE_SUBAGENT = "1";
 		expect(prompt()).toBeUndefined();
 		delete process.env.NYCODE_SUBAGENT;
-		mkdirSync(join(store, `${STANDING_FILE}.${process.pid}.tmp`));
-		await pin("pin another");
+		// A store the process cannot write to (the atomic write's temp file cannot be created there).
+		chmodSync(store, 0o500);
+		try {
+			await pin("pin another");
+		} finally {
+			chmodSync(store, 0o700);
+		}
 		expect(notes.at(-1)).toEqual([expect.stringContaining("not changed"), "error"]);
 	});
 });

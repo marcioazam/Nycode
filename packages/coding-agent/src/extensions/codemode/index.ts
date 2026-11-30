@@ -32,7 +32,7 @@ function readInlineBudget(nycode: ExtensionAPI): number | undefined {
 
 export function createCodemodeExtension(options: CodemodeExtensionOptions = {}): ExtensionFactory {
 	return (nycode) => {
-		const register = (payloads: boolean): void =>
+		const register = (payloads: boolean) =>
 			nycode.registerTool({
 				...createCodemodeToolDefinition({
 					payloads,

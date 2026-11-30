@@ -33,13 +33,17 @@ import {
 	type ThinkingLevel,
 } from "@nycode/agent-core";
 import {
+	type Context,
 	contentText,
 	getCurrentSystemMessage,
 	getCurrentTools,
 	getPromptCacheTtlMs,
+	type ModelsSimpleStreamOptions,
 	retryDelayMs,
+	type Tool,
 	validateToolArguments,
 } from "@nycode/ai";
+import { isContextManagementDisabledForSession } from "@nycode/ai/api/anthropic-messages";
 import type {
 	AssistantMessage,
 	AuthResult,
@@ -65,18 +69,29 @@ import {
 	resetApiProviders,
 	streamSimple,
 } from "@nycode/ai/compat";
+import {
+	type CompactUpToHandler,
+	getCompactUpToHandler,
+	setCompactUpToHandler,
+} from "../extensions/_shared/seams/rewind-files.ts";
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
+import type { RpcContextUsageBreakdown } from "../modes/rpc/rpc-types.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
 import { writeOutputFile } from "../utils/output-files.ts";
+import { stripInvisibleChars } from "../utils/sanitize-invisible.ts";
 import { sleep } from "../utils/sleep.ts";
 import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
+import { getClientIdentity } from "./client-identity.ts";
 import { AutoCompactBreaker, isAutoCompactBreakerEnabled } from "./compaction/auto-compact-breaker.ts";
 import {
+	applyMicrocompaction,
+	buildAnthropicContextManagementConfig,
+	buildPostCompactionAttachment,
 	type CompactionPreparation,
 	type CompactionResult,
 	type CompactionSettings,
@@ -87,8 +102,16 @@ import {
 	estimateProjectedContextTokens,
 	estimateTokens,
 	generateBranchSummary,
+	IdleCompactionController,
+	POST_COMPACT_CUSTOM_TYPE,
+	type PostCompactSkillInput,
+	type PostCompactTodoItem,
+	planMicrocompaction,
 	prepareCompaction,
+	prepareCompactionUpTo,
+	resolveMicrocompactConfig,
 	shouldCompact,
+	shouldTripAutoCompactCircuitBreaker,
 } from "./compaction/index.ts";
 import {
 	isMicrocompactEnabled,
@@ -134,6 +157,7 @@ import {
 	type MessageEndEvent,
 	type MessageStartEvent,
 	type MessageUpdateEvent,
+	type ModelFallbackEvent,
 	type ReplacedSessionContext,
 	type SessionBeforeCompactResult,
 	type SessionBeforeTreeResult,
@@ -155,12 +179,20 @@ import {
 import { type BeforeAgentStartTrigger, emitSessionShutdownEvent } from "./extensions/runner.ts";
 import { createToolNameMatcher, isMcpToolName, orderMcpSlots } from "./mcp-servers.ts";
 import { type BashExecutionMessage, type CustomMessage, convertToLlm } from "./messages.ts";
+import {
+	decideModelFallback,
+	type FallbackDecision,
+	type FallbackReason,
+	isRecoverableRefusal,
+	resolveFallbackPattern,
+} from "./model-fallback.ts";
 import { ModelRegistry } from "./model-registry.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
-import { gateToolCall } from "./permissions/gate.ts";
+import { gateToolCall, gateUserBash } from "./permissions/gate.ts";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
+import { getActiveSandboxRuntime, SandboxRuntime, setActiveSandboxRuntime } from "./sandbox/runtime.ts";
 import { exportSessionToJsonl } from "./session-export.ts";
 import {
 	type BranchSummaryEntry,
@@ -171,6 +203,7 @@ import {
 	SessionManager,
 	type SessionProjection,
 } from "./session-manager.ts";
+import type { SessionWritesLostEvent } from "./session-store/types.ts";
 import {
 	applyToolModifiers,
 	type CacheWarmingMode,
@@ -181,6 +214,7 @@ import { type ExperimentalFeature, experimentalEnabled } from "./settings-nycode
 import type { SlashCommandInfo } from "./slash-commands.ts";
 import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo, isSyntheticPath, type SourceInfo } from "./source-info.ts";
 import {
+	buildDynamicPromptSections,
 	buildSystemPrompt,
 	buildSystemPromptSections,
 	diffSystemPromptSections,
@@ -189,7 +223,7 @@ import {
 } from "./system-prompt.ts";
 import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts";
 import { withTimeoutHint } from "./tools/bash-timeout.ts";
-import { createAllToolDefinitions } from "./tools/index.ts";
+import { createAllToolDefinitions, FileReadState, type ReadBeforeEditMode } from "./tools/index.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
 import {
 	EMPTY_RESPONSE_MAX_RETRIES,
@@ -197,7 +231,7 @@ import {
 	planImageOffload,
 	ToolLoopGuard,
 } from "./turn-guards.ts";
-import { addUsageToTotals, combineUsage, createUsageTotals } from "./usage-totals.ts";
+import { combineUsage, getTotalSessionUsage } from "./usage-totals.ts";
 import {
 	findLatestResponse,
 	getBranchSelection,
@@ -312,7 +346,18 @@ export type AgentSessionEvent =
 			reason: "manual" | "threshold" | "overflow";
 	  }
 	| { type: "summarization_retry_finished" }
-	| { type: "bash_execution_update"; id?: string; delta: string };
+	| {
+			type: "model_fallback";
+			fromProvider: string;
+			fromModel: string;
+			toProvider: string;
+			toModel: string;
+			reason: FallbackReason;
+			scope: "turn" | "session";
+			refusalCategory?: string | null;
+	  }
+	| { type: "bash_execution_update"; id?: string; delta: string }
+	| SessionWritesLostEvent;
 
 /** Listener function for agent session events */
 export type AgentSessionEventListener = (event: AgentSessionEvent) => void;
@@ -341,7 +386,8 @@ export interface AgentSessionConfig {
 	/** Canonical model/auth runtime used by coding-agent internals. */
 	modelRuntime: ModelRuntime;
 	/** Keeps the prompt cache entry of the last session request warm. */
-	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
+	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
+		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
 	/** Initial active built-in tool names. Default: [read, bash, edit, write] */
 	initialActiveToolNames?: string[];
 	/**
@@ -375,6 +421,14 @@ export interface AgentSessionConfig {
 	extensionRunnerRef?: { current?: ExtensionRunner };
 	/** Session start event metadata emitted when extensions bind to this runtime. */
 	sessionStartEvent?: SessionStartEvent;
+	/** Maximum cumulative session spend in USD before aborting further turns. */
+	maxBudgetUsd?: number;
+	/** Maximum number of assistant turns per prompt run. */
+	maxTurns?: number;
+	/** Fallback model pattern (`provider/id` or `id`) for overload and refusal recovery. */
+	fallbackModel?: string;
+	/** Exclude dynamic sections from the system prompt and prepend them on the first user turn. */
+	excludeDynamicSystemPromptSections?: boolean;
 }
 
 export interface ExtensionBindings {
@@ -393,6 +447,8 @@ export type PromptDisposition = QueuedInputDisposition | "started";
 export interface PromptOptions {
 	/** Whether to dispatch extension commands and expand skill commands and prompt templates (default: true) */
 	expandPromptTemplates?: boolean;
+	/** When true, skip command dispatch, input transforms, skill expansion, and template expansion, sending text verbatim. */
+	verbatim?: boolean;
 	/** Image attachments */
 	images?: ImageContent[];
 	/** When streaming, how to queue the message: "steer" (interrupt) or "followUp" (wait). Required if streaming. */
@@ -506,6 +562,7 @@ export class AgentSession {
 
 	// Event subscription state
 	private _unsubscribeAgent?: () => void;
+	private _unsubscribeWritesLost?: () => void;
 	private _eventListeners: AgentSessionEventListener[] = [];
 	private _activeRunToken: number | undefined;
 	private _nextRunToken = 0;
@@ -530,6 +587,11 @@ export class AgentSession {
 	private _compactionAbortController: AbortController | undefined = undefined;
 	private _autoCompactionAbortController: AbortController | undefined = undefined;
 	private _overflowRecoveryAttempted = false;
+	private _consecutiveAutoCompactFailures = 0;
+	private _autoCompactCircuitBreakerWarned = false;
+	private readonly _idleCompaction: IdleCompactionController;
+	private _idleReapTimer: ReturnType<typeof setTimeout> | undefined;
+	private _compactUpToHandler: CompactUpToHandler | undefined;
 	// Eval-gated turn guards (turn-guards.ts); each acts only when its experimental setting is on.
 	private _emptyResponseRetries = 0;
 	private _imageOffloadAttempted = false;
@@ -603,7 +665,8 @@ export class AgentSession {
 	private _extensionsBound = false;
 
 	private _modelRuntime: ModelRuntime;
-	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed">;
+	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
+		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
 
 	// Tool registry for extension getTools/setTools
 	private _toolRegistry: Map<string, AgentTool> = new Map();
@@ -618,6 +681,18 @@ export class AgentSession {
 	private _baseSystemPromptOptions!: NormalizedBuildSystemPromptOptions;
 	/** Prompt options after before_agent_start mutations for the active run. */
 	private _runSystemPromptOptions?: NormalizedBuildSystemPromptOptions;
+	private _maxBudgetUsd?: number;
+	private _maxTurns?: number;
+	private _runTurnsExecuted = 0;
+	private _runLimitExceeded?: string;
+	private _previousMaxBudgetEnv?: string;
+	private _managedMaxBudgetEnv = false;
+	private readonly _fileReadState = new FileReadState();
+	private _fallbackModelPattern?: string;
+	private _excludeDynamicSystemPromptSections: boolean;
+	private _fallbackUsedThisRun = false;
+	private _turnScopedFallbackRestore?: { model: Model<any>; thinkingLevel: ThinkingLevel };
+	private _sandboxRuntime?: SandboxRuntime;
 
 	constructor(config: AgentSessionConfig) {
 		this.agent = config.agent;
@@ -629,8 +704,37 @@ export class AgentSession {
 		this._cwd = config.cwd;
 		this._modelRuntime = config.modelRuntime;
 		this._cacheWarmer = config.cacheWarmer;
+		const sessionSelf = this;
+		this._idleCompaction = new IdleCompactionController({
+			get hasUI() {
+				return typeof sessionSelf._extensionRunner?.hasUI === "function"
+					? sessionSelf._extensionRunner.hasUI()
+					: Boolean(sessionSelf._extensionUIContext);
+			},
+			isStreaming: () => this.isStreaming,
+			isCompacting: () => this.isCompacting,
+			hasPendingMessages: () => this.pendingMessageCount > 0,
+			getContextTokens: () => this.getContextUsage()?.tokens,
+			getEffectiveWindow: () => this._limitsModel()?.contextWindow,
+			getLeafId: () => this.sessionManager.getLeafId(),
+			isCacheWarmerEligible: () => this._cacheWarmer?.isIdleCompactionEligible?.() ?? true,
+			cancelCacheWarmer: () => this._cacheWarmer?.cancel(),
+			compact: () => this.compact(),
+			onCompacted: (notice) => {
+				this._extensionUIContext?.notify(notice, "info");
+			},
+			getConfig: () => {
+				const compaction = this.settingsManager.getSettings().compaction;
+				return {
+					enabled: this.autoCompactionEnabled,
+					idleMinutes: compaction?.idleMinutes,
+					idleThresholdRatio: compaction?.idleThresholdRatio,
+				};
+			},
+		});
 		if (this._cacheWarmer) {
 			this._cacheWarmer.onWarmed = (entry) => this._emit({ type: "entry_appended", entry });
+			this._cacheWarmer.onIdleStopped = () => this._idleCompaction.onCacheWarmerIdleStopped();
 		}
 		this._extensionRunnerRef = config.extensionRunnerRef;
 		this._initialActiveToolNames = config.initialActiveToolNames;
@@ -644,10 +748,20 @@ export class AgentSession {
 		this._excludedTools = config.excludedToolNames ? createToolNameMatcher(config.excludedToolNames) : undefined;
 		this._baseToolsOverride = config.baseToolsOverride;
 		this._sessionStartEvent = config.sessionStartEvent ?? { type: "session_start", reason: "startup" };
+		this._maxBudgetUsd = config.maxBudgetUsd;
+		this._maxTurns = config.maxTurns;
+		this._fallbackModelPattern = config.fallbackModel;
+		this._excludeDynamicSystemPromptSections = config.excludeDynamicSystemPromptSections ?? false;
+		if (this._maxBudgetUsd !== undefined) {
+			this._previousMaxBudgetEnv = process.env.NYCODE_MAX_BUDGET_USD;
+			this._managedMaxBudgetEnv = true;
+			this._syncRemainingBudgetEnv();
+		}
 
 		// Always subscribe to agent events for internal handling
 		// (session persistence, extensions, auto-compaction, retry logic)
 		this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
+		this._unsubscribeWritesLost = this.sessionManager.onWritesLost((event) => this._emit(event));
 		this._installAgentToolHooks();
 		this._installAgentNextTurnRefresh();
 		this._installAgentRequestProjection();
@@ -824,6 +938,11 @@ export class AgentSession {
 		{ toolCall, args }: BeforeToolCallContext,
 		parentToolCallId?: string,
 	): Promise<BeforeToolCallResult | undefined> {
+		const budgetError = this._checkBudgetLimit();
+		if (budgetError) {
+			this._runLimitExceeded = budgetError;
+			return { block: true, reason: budgetError };
+		}
 		if (!parentToolCallId) {
 			this.sessionManager.flush();
 		}
@@ -975,6 +1094,52 @@ export class AgentSession {
 		);
 	}
 
+	/** Run client-side stepped microcompaction when enabled and cache-safe; returns true if any edits were applied. */
+	private _runLocalMicrocompaction(): boolean {
+		const compactionSettings = this.settingsManager.getSettings().compaction;
+		const config = resolveMicrocompactConfig(compactionSettings?.microcompact, process.env);
+		if (config.mode === "off" || config.mode === "server") return false;
+
+		const model = this._limitsModel();
+		const branchEntries = this.sessionManager.getBranch();
+		const projection = this.sessionManager.buildSessionProjection();
+		const prefixTtlMs = model ? getPromptCacheTtlMs(model, undefined) : undefined;
+		const serverContextManagementActive =
+			model !== undefined &&
+			!isContextManagementDisabledForSession(this.sessionId) &&
+			buildAnthropicContextManagementConfig({
+				api: model.api,
+				microcompact: compactionSettings?.microcompact,
+				contextManagement: compactionSettings?.contextManagement,
+				env: process.env,
+			}) !== undefined;
+
+		const plan = planMicrocompaction(
+			branchEntries,
+			config,
+			{
+				api: model?.api,
+				provider: model?.provider,
+				contextWindow: model?.contextWindow,
+				prefixTtlMs,
+				serverContextManagementActive,
+			},
+			projection,
+		);
+		if (!plan) return false;
+
+		const applied = applyMicrocompaction(this.sessionManager, plan);
+		if (applied.appliedCount > 0) {
+			for (const editId of applied.editEntryIds) {
+				const entry = this.sessionManager.getEntry(editId);
+				if (entry) this._emit({ type: "entry_appended", entry });
+			}
+			this._refreshFinalizedContext();
+			return true;
+		}
+		return false;
+	}
+
 	/**
 	 * Finding 08: clear old tool results through context edits when the prompt cache is cold or the
 	 * context is just below the compaction threshold. Runs before the request projection is built.
@@ -1005,6 +1170,7 @@ export class AgentSession {
 	}
 
 	private async _compactBeforeNextAssistantResponse(context: AgentContext): Promise<AgentContext> {
+		this._runLocalMicrocompaction();
 		const projection = this.sessionManager.buildSessionProjection();
 		// A virtual selection is checked in prepareRequest, against the model the request is routed to.
 		const model = this.model;
@@ -1120,13 +1286,45 @@ export class AgentSession {
 		return boundary.continue;
 	}
 
+	private _syncRemainingBudgetEnv(): void {
+		if (this._maxBudgetUsd === undefined) return;
+		const spent = getTotalSessionUsage(this.sessionManager.getEntries()).cost;
+		process.env.NYCODE_MAX_BUDGET_USD = String(Math.max(0, this._maxBudgetUsd - spent));
+	}
+
+	private _checkBudgetLimit(): string | undefined {
+		if (this._maxBudgetUsd === undefined) return undefined;
+		const spent = getTotalSessionUsage(this.sessionManager.getEntries()).cost;
+		process.env.NYCODE_MAX_BUDGET_USD = String(Math.max(0, this._maxBudgetUsd - spent));
+		if (spent >= this._maxBudgetUsd) {
+			return `Budget limit reached: $${spent.toFixed(4)} / $${this._maxBudgetUsd.toFixed(4)}`;
+		}
+		return undefined;
+	}
+
 	private _installAgentBoundaryHooks(): void {
 		const previousFinishTurn = this.agent.finishTurn;
 		this.agent.finishTurn = async (turn, signal) => {
 			this._boundaryDispatchedMessages.add(turn.message);
+			this._runTurnsExecuted++;
+			const budgetError = this._checkBudgetLimit();
+			if (budgetError) {
+				this._runLimitExceeded = budgetError;
+				await this._dispatchTurnEndBoundary(turn.message, turn.toolResults);
+				return { action: "end" };
+			}
 			const extensionContinue = await this._dispatchTurnEndBoundary(turn.message, turn.toolResults);
 			const previousDecision = await previousFinishTurn?.(turn, signal);
 			if (previousDecision?.action === "end") return previousDecision;
+			const wantsContinue =
+				turn.toolResults.length > 0 ||
+				extensionContinue ||
+				previousDecision?.action === "continue" ||
+				this.agent.hasQueuedMessages();
+			if (this._maxTurns !== undefined && this._runTurnsExecuted >= this._maxTurns && wantsContinue) {
+				this._runLimitExceeded = `Maximum turns reached (${this._maxTurns})`;
+				return { action: "end" };
+			}
 			if (extensionContinue || previousDecision?.action === "continue") return { action: "continue" };
 			return undefined;
 		};
@@ -1376,6 +1574,25 @@ export class AgentSession {
 		});
 	}
 
+	private _cancelIdleReapTimer(): void {
+		if (this._idleReapTimer !== undefined) {
+			clearTimeout(this._idleReapTimer);
+			this._idleReapTimer = undefined;
+		}
+	}
+
+	private _scheduleIdleReapTimer(): void {
+		this._cancelIdleReapTimer();
+		const rawDelay = Number(process.env.NYCODE_IDLE_REAP_MS);
+		const delayMs = Number.isFinite(rawDelay) && rawDelay > 0 ? rawDelay : 30_000;
+		const timer = setTimeout(() => {
+			this._idleReapTimer = undefined;
+			this.sessionManager.evictColdPayloads();
+		}, delayMs);
+		timer.unref?.();
+		this._idleReapTimer = timer;
+	}
+
 	private async _emitAgentSettled(runToken: number): Promise<void> {
 		if (this._activeRunToken !== runToken) return;
 		this._cacheWarmer?.onAgentSettled();
@@ -1387,6 +1604,8 @@ export class AgentSession {
 			// nycode: K9 absolute-size compaction safety net, awaited here so `-p` does not exit mid-compaction
 			await this._compactAtThreshold(aborted);
 			this._emit({ type: "agent_settled", aborted });
+			this._idleCompaction.onAgentSettled();
+			this._scheduleIdleReapTimer();
 		} finally {
 			this._isEmittingAgentSettled = false;
 		}
@@ -1405,6 +1624,10 @@ export class AgentSession {
 
 	/** Internal handler for agent events - shared by subscribe and reconnect */
 	private _handleAgentEvent = async (event: AgentEvent): Promise<void> => {
+		if (event.type === "agent_start") {
+			this._cancelIdleReapTimer();
+			this._idleCompaction.onUserActivity();
+		}
 		// An abort requested while the run was starting, e.g. during before_agent_start, stops it
 		// here. agent_start is awaited before the first request.
 		if (event.type === "agent_start" && this._agentRunAbortRequested) this.agent.abort();
@@ -1512,25 +1735,29 @@ export class AgentSession {
 
 	private _willRetryAfterAgentEnd(event: Extract<AgentEvent, { type: "agent_end" }>): boolean {
 		if (this._agentRunAbortRequested) return false;
-		const settings = this.settingsManager.getRetrySettings();
-
+		let lastAssistant: AssistantMessage | undefined;
 		for (let i = event.messages.length - 1; i >= 0; i--) {
 			const message = event.messages[i];
 			if (message.role === "assistant") {
-				const assistant = message as AssistantMessage;
-				if (!this._emptyCompletionRetried && settings.enabled && this._isAnomalousEmptyCompletion(assistant)) {
-					return true;
-				}
-				if (!this._signedReasoningResetAttempted && this._isInvalidSignedReasoningError(assistant)) {
-					return true;
-				}
-				if (!settings.enabled || this._retryAttempt >= settings.maxRetries) {
-					return false;
-				}
-				return this._isRetryableError(assistant);
+				lastAssistant = message as AssistantMessage;
+				break;
 			}
 		}
-		return false;
+		if (!lastAssistant) return false;
+		const settings = this.settingsManager.getRetrySettings();
+		if (!this._emptyCompletionRetried && settings.enabled && this._isAnomalousEmptyCompletion(lastAssistant)) {
+			return true;
+		}
+		if (!this._signedReasoningResetAttempted && this._isInvalidSignedReasoningError(lastAssistant)) {
+			return true;
+		}
+		if (isRecoverableRefusal(lastAssistant) && this._decideModelFallback(lastAssistant).kind === "switch") {
+			return true;
+		}
+		if (settings.enabled && this._retryAttempt < settings.maxRetries && this._isRetryableError(lastAssistant)) {
+			return true;
+		}
+		return this._decideModelFallback(lastAssistant).kind === "switch";
 	}
 
 	private _findPersistedMessageEntryId(message: AgentMessage): string | undefined {
@@ -1744,10 +1971,37 @@ export class AgentSession {
 			"This extension ctx is stale after session replacement or reload. Do not use a captured nycode or command ctx after ctx.newSession(), ctx.fork(), ctx.switchSession(), or ctx.reload(). For newSession, fork, and switchSession, move post-replacement work into withSession and use the ctx passed to withSession. For reload, do not use the old ctx after await ctx.reload().",
 		);
 		this._disconnectFromAgent();
+		this._unsubscribeWritesLost?.();
+		this._unsubscribeWritesLost = undefined;
 		this._eventListeners = [];
+		void this.sessionManager.flushMirror();
+		this._cancelIdleReapTimer();
+		this._idleCompaction.onSessionSwitch();
+		this._idleCompaction.dispose();
+		if (this._compactUpToHandler && getCompactUpToHandler() === this._compactUpToHandler) {
+			setCompactUpToHandler(undefined);
+		}
+		this._compactUpToHandler = undefined;
 		if (this._cacheWarmer) {
 			this._cacheWarmer.onWarmed = undefined;
+			this._cacheWarmer.onIdleStopped = undefined;
 			this._cacheWarmer.cancel();
+		}
+		if (this._managedMaxBudgetEnv) {
+			if (this._previousMaxBudgetEnv === undefined) {
+				delete process.env.NYCODE_MAX_BUDGET_USD;
+			} else {
+				process.env.NYCODE_MAX_BUDGET_USD = this._previousMaxBudgetEnv;
+			}
+			this._managedMaxBudgetEnv = false;
+		}
+		if (this._sandboxRuntime) {
+			const runtime = this._sandboxRuntime;
+			this._sandboxRuntime = undefined;
+			if (getActiveSandboxRuntime() === runtime) {
+				setActiveSandboxRuntime(undefined);
+			}
+			void runtime.dispose();
 		}
 		this.sessionManager.dispose();
 		cleanupSessionResources(this.sessionId);
@@ -2072,6 +2326,8 @@ export class AgentSession {
 			hiddenTools: [...this._hiddenDeclarations],
 			toolSnippets,
 			toolGuidelines: Object.fromEntries(this._toolPromptGuidelines),
+			includeDynamicBoundary: true,
+			excludeDynamicSections: this._excludeDynamicSystemPromptSections,
 		});
 	}
 
@@ -2213,9 +2469,19 @@ export class AgentSession {
 				"Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.",
 			);
 		}
+		this._cancelIdleReapTimer();
+		this._idleCompaction.onUserActivity();
+		const initialBudgetError = this._checkBudgetLimit();
+		if (initialBudgetError) {
+			throw new Error(initialBudgetError);
+		}
 		const runToken = ++this._nextRunToken;
 		this._activeRunToken = runToken;
 		this._agentRunAbortRequested = false;
+		this._runTurnsExecuted = 0;
+		this._runLimitExceeded = undefined;
+		this._fallbackUsedThisRun = false;
+		this._turnScopedFallbackRestore = undefined;
 		let messages: AgentMessage[];
 		try {
 			messages = await this._prepareRun(trigger);
@@ -2245,18 +2511,26 @@ export class AgentSession {
 		if (readSupersedeEnabled()) this._supersedeRepeatedReads();
 		try {
 			await this.agent.prompt(messages);
-			while (!this._agentRunAbortRequested) {
+			while (!this._agentRunAbortRequested && !this._runLimitExceeded) {
 				if (await this._handlePostAgentRun()) {
-					if (this._agentRunAbortRequested) break;
+					if (this._agentRunAbortRequested || this._runLimitExceeded) break;
 					await this.agent.continue();
 					continue;
 				}
-				if (this._agentRunAbortRequested || !(await this._runBeforeSettleBoundary())) break;
-				if (this._agentRunAbortRequested) break;
+				if (this._agentRunAbortRequested || this._runLimitExceeded || !(await this._runBeforeSettleBoundary()))
+					break;
+				if (this._agentRunAbortRequested || this._runLimitExceeded) break;
 				await this.agent.continue();
 			}
 		} finally {
 			if (this._activeRunToken === runToken) {
+				if (this._turnScopedFallbackRestore) {
+					const { model: primaryModel, thinkingLevel: primaryThinkingLevel } = this._turnScopedFallbackRestore;
+					this._turnScopedFallbackRestore = undefined;
+					this.agent.state.model = primaryModel;
+					this.agent.state.thinkingLevel = primaryThinkingLevel;
+				}
+				this._fallbackUsedThisRun = false;
 				if (this._agentRunAbortRequested) this._finishCancelledRetry();
 				this._failedResponse = undefined;
 				this._runSystemPromptOptions = undefined;
@@ -2264,6 +2538,11 @@ export class AgentSession {
 				this._flushPendingCustomMessages();
 				await this._emitAgentSettled(runToken);
 			}
+		}
+		if (this._runLimitExceeded) {
+			const limitError = this._runLimitExceeded;
+			this._runLimitExceeded = undefined;
+			throw new Error(limitError);
 		}
 	}
 
@@ -2274,6 +2553,9 @@ export class AgentSession {
 	 * system patch first when the prompt changed.
 	 */
 	private async _prepareRun(trigger: BeforeAgentStartTrigger): Promise<AgentMessage[]> {
+		// Apply stepped local microcompaction before checking full compaction.
+		this._runLocalMicrocompaction();
+
 		// Check if we need to compact before sending (catches aborted responses).
 		// The starting message is sent below, so do not call agent.continue() here.
 		const lastAssistant = this._findLastAssistantMessage();
@@ -2298,8 +2580,17 @@ export class AgentSession {
 			// Normalize images after before_agent_start so extension-driven model selection
 			// determines the resize profile used for the request and history.
 			const normalized = await this._normalizePromptImages(trigger.images);
-			const text =
+			let text =
 				normalized.hints.length > 0 ? `${trigger.prompt}\n\n${normalized.hints.join("\n")}` : trigger.prompt;
+			if (
+				result.systemPromptOptions.excludeDynamicSections &&
+				!this.agent.state.messages.some((message) => message.role === "user")
+			) {
+				const dynamicPrefix = buildDynamicPromptSections(result.systemPromptOptions);
+				if (dynamicPrefix) {
+					text = `${dynamicPrefix}\n\n${text}`;
+				}
+			}
 			messages.push({
 				role: "user",
 				content: [{ type: "text", text }, ...normalized.images],
@@ -2324,6 +2615,78 @@ export class AgentSession {
 		this._runSystemPromptOptions = result.systemPromptOptions;
 		if (updateMessage) messages.unshift(updateMessage);
 		return messages;
+	}
+
+	private _decideModelFallback(message: AssistantMessage): FallbackDecision {
+		if (message.stopReason !== "error" || this._fallbackUsedThisRun) return { kind: "none" };
+		const currentModel = this.model;
+		if (!currentModel) return { kind: "none" };
+		const fallbackSettings = this.settingsManager.getNycodeSettings().fallback;
+		const isRefusal = isRecoverableRefusal(message);
+		if (!isRefusal && !fallbackSettings.onOverload) {
+			return { kind: "none" };
+		}
+		const availableModels = this._modelRuntime.getAvailableSnapshot();
+		const configuredPattern = this._fallbackModelPattern ?? fallbackSettings.model;
+		const configuredFallback = configuredPattern
+			? resolveFallbackPattern(configuredPattern, availableModels, currentModel.provider)
+			: undefined;
+		return decideModelFallback({
+			currentModel,
+			message,
+			configuredFallback,
+			refusalPolicy: fallbackSettings.onRefusal,
+			refusalTargetPattern: fallbackSettings.refusalTarget,
+			availableModels,
+			alreadyFellBackThisTurn: this._fallbackUsedThisRun,
+			contextTokens: this.getContextUsage()?.tokens ?? undefined,
+		});
+	}
+
+	private async _applyModelFallback(
+		message: AssistantMessage,
+		decision: Extract<FallbackDecision, { kind: "switch" }>,
+	): Promise<boolean> {
+		const previousModel = this.model;
+		if (!previousModel || this._agentRunAbortRequested) return false;
+		if (!(await this._modelRuntime.checkAuth(decision.target.provider))) {
+			return false;
+		}
+		if (this._agentRunAbortRequested) return false;
+
+		this._fallbackUsedThisRun = true;
+		this._omitRecoveryAttempt(message);
+		this._failedResponse = message;
+
+		const previousThinkingLevel = this.thinkingLevel;
+		const nextThinkingLevel = this._getThinkingLevelForModelSwitch(decision.target);
+		this.agent.state.model = decision.target;
+
+		if (decision.scope === "turn") {
+			this._turnScopedFallbackRestore = {
+				model: previousModel,
+				thinkingLevel: previousThinkingLevel,
+			};
+			this.agent.state.thinkingLevel = nextThinkingLevel;
+		} else {
+			this.sessionManager.appendModelChange(decision.target.provider, decision.target.id);
+			this.setThinkingLevel(nextThinkingLevel);
+			await this._emitModelSelect(decision.target, previousModel, "set");
+		}
+
+		const fallbackEvent: ModelFallbackEvent = {
+			type: "model_fallback",
+			fromProvider: previousModel.provider,
+			fromModel: previousModel.id,
+			toProvider: decision.target.provider,
+			toModel: decision.target.id,
+			reason: decision.reason,
+			scope: decision.scope,
+			...(decision.refusalCategory !== undefined ? { refusalCategory: decision.refusalCategory } : {}),
+		};
+		await this._extensionRunner.emit(fallbackEvent);
+		this._emit(fallbackEvent);
+		return !this._agentRunAbortRequested;
 	}
 
 	private async _handlePostAgentRun(): Promise<boolean> {
@@ -2369,6 +2732,13 @@ export class AgentSession {
 			return !this._agentRunAbortRequested;
 		}
 
+		if (isRecoverableRefusal(message)) {
+			const refusalDecision = this._decideModelFallback(message);
+			if (refusalDecision.kind === "switch") {
+				return await this._applyModelFallback(message, refusalDecision);
+			}
+		}
+
 		if (this._isRetryableError(message) && (await this._prepareRetry(message))) {
 			if (this._agentRunAbortRequested) this._finishCancelledRetry();
 			this._failedResponse = message;
@@ -2387,6 +2757,11 @@ export class AgentSession {
 				finalError: message.errorMessage,
 			});
 			this._retryAttempt = 0;
+		}
+
+		const fallbackDecision = this._decideModelFallback(message);
+		if (fallbackDecision.kind === "switch") {
+			return await this._applyModelFallback(message, fallbackDecision);
 		}
 
 		if (await this._checkCompaction(message)) {
@@ -2465,6 +2840,85 @@ export class AgentSession {
 	}
 
 	/**
+	 * Complete a cache-safe side question (e.g. `/btw`) against the current session prefix
+	 * without mutating session history or server-side continuation threads.
+	 */
+	async completeSideQuestion(question: string, options?: { signal?: AbortSignal }): Promise<AssistantMessage> {
+		const model = this.model;
+		if (!model) {
+			throw new Error(formatNoModelSelectedMessage());
+		}
+
+		const projection = this.sessionManager.buildSessionProjection();
+		const transformed = this.agent.transformContext
+			? await this.agent.transformContext(projection.messages, options?.signal)
+			: projection.messages;
+		const llmMessages = [...(await this.agent.convertToLlm(transformed))];
+		// If invoked while a tool call is in flight, drop any trailing unfulfilled toolCall turn
+		// from this ephemeral copy so providers never reject a user message after an unpaired tool_use.
+		while (llmMessages.length > 0) {
+			const last = llmMessages[llmMessages.length - 1];
+			if (last.role === "assistant" && last.content.some((block) => block.type === "toolCall")) {
+				llmMessages.pop();
+			} else {
+				break;
+			}
+		}
+
+		const sideQuestionMessage: UserMessage = {
+			role: "user",
+			content: [
+				{
+					type: "text",
+					text: `<system-reminder>\nThis is a side question from the user (/btw). Answer briefly and directly based on the conversation above. Do NOT call any tools, do NOT modify files, and do NOT run commands.\n</system-reminder>\n\n${question}`,
+				},
+			],
+			timestamp: Date.now(),
+		};
+
+		const hasLeadingSystem = llmMessages[0]?.role === "system";
+		const activeTools: Tool[] = this.agent.state.tools
+			.filter((tool) => !this._hiddenDeclarations.has(tool.name))
+			.map((tool) => ({
+				name: tool.name,
+				description: tool.description,
+				parameters: tool.parameters,
+			}));
+		const context: Context = hasLeadingSystem
+			? { messages: [...llmMessages, sideQuestionMessage] }
+			: {
+					systemPrompt: this.systemPrompt,
+					tools: activeTools,
+					messages: [...llmMessages, sideQuestionMessage],
+				};
+
+		const reasoning = this.thinkingLevel === "off" ? undefined : this.thinkingLevel;
+		// Never pass toolChoice: "none" when thinking is enabled (Anthropic rejects thinking + tool_choice=none).
+		const requestOptions: ModelsSimpleStreamOptions = {
+			signal: options?.signal,
+			reasoning,
+			thinkingBudgets: this.settingsManager.getThinkingBudgets(),
+			sessionId: this.sessionId,
+			disableContinuation: true,
+			transport: this.settingsManager.getTransport(),
+			identity: getClientIdentity(this.settingsManager),
+		};
+
+		const reply = await this._modelRuntime.streamSimple(model, context, requestOptions).result();
+		if (reply.usage) {
+			const entry = this.sessionManager.appendUsage(
+				"btw",
+				reply.provider || model.provider,
+				reply.model || model.id,
+				reply.usage,
+			);
+			this._emit({ type: "entry_appended", entry });
+			this._syncRemainingBudgetEnv();
+		}
+		return reply;
+	}
+
+	/**
 	 * Send a prompt to the agent.
 	 * - Handles extension commands (registered via nycode.registerCommand) immediately, even during streaming
 	 * - Expands file-based prompt templates by default
@@ -2478,7 +2932,9 @@ export class AgentSession {
 			this._deferredSettledActions.push(async () => await this.prompt(text, options));
 			return;
 		}
-		const expandPromptTemplates = options?.expandPromptTemplates ?? true;
+		this._idleCompaction.onUserActivity();
+		const verbatim = options?.verbatim === true;
+		const expandPromptTemplates = !verbatim && (options?.expandPromptTemplates ?? true);
 		const preflightResult = options?.preflightResult;
 		// Handle extension commands first (execute immediately, even during streaming)
 		// Extension commands manage their own LLM interaction via nycode.sendMessage()
@@ -2550,22 +3006,29 @@ export class AgentSession {
 		signal?: AbortSignal,
 	): Promise<Extract<BeforeAgentStartTrigger, { messageType: "user" }> | undefined> {
 		if (signal?.aborted) return undefined;
-		const expandPromptTemplates = options?.expandPromptTemplates ?? true;
+		const verbatim = options?.verbatim === true;
+		const sanitizedText = verbatim ? text : stripInvisibleChars(text);
+		const expandPromptTemplates = !verbatim && (options?.expandPromptTemplates ?? true);
 		const preflightResult = options?.preflightResult;
 
-		// Emit input event for extension interception (before skill/template expansion)
-		const processedInput = await this._runInputHandlers(
-			text,
-			options?.images,
-			options?.source ?? "interactive",
-			this.isStreaming ? options?.streamingBehavior : undefined,
-		);
-		if (signal?.aborted) return undefined;
-		if (!processedInput) {
-			preflightResult?.("handled");
-			return undefined;
+		let currentText = sanitizedText;
+		let currentImages = options?.images;
+		if (!verbatim) {
+			// Emit input event for extension interception (before skill/template expansion)
+			const processedInput = await this._runInputHandlers(
+				sanitizedText,
+				options?.images,
+				options?.source ?? "interactive",
+				this.isStreaming ? options?.streamingBehavior : undefined,
+			);
+			if (signal?.aborted) return undefined;
+			if (!processedInput) {
+				preflightResult?.("handled");
+				return undefined;
+			}
+			currentText = processedInput.text;
+			currentImages = processedInput.images;
 		}
-		const { text: currentText, images: currentImages } = processedInput;
 
 		// Expand skill commands (/skill:name args) and prompt templates (/template args)
 		let expandedText = currentText;
@@ -2646,7 +3109,7 @@ export class AgentSession {
 		const args = spaceIndex === -1 ? "" : text.slice(spaceIndex + 1).trim();
 
 		const skill = this.resourceLoader.getSkills().skills.find((s) => s.name === skillName);
-		if (!skill) return text; // Unknown skill, pass through
+		if (!skill || skill.userInvocable === false) return text; // Unknown or non-user-invocable skill, pass through
 
 		try {
 			const content = readFileSync(skill.filePath, "utf-8");
@@ -2670,6 +3133,7 @@ export class AgentSession {
 		behavior: "steer" | "followUp",
 		source: InputSource,
 	): Promise<QueuedInputDisposition> {
+		this._idleCompaction.onUserActivity();
 		if (text.startsWith("/")) {
 			this._throwIfExtensionCommand(text);
 		}
@@ -2992,6 +3456,25 @@ export class AgentSession {
 		}
 
 		const previousModel = this.model;
+		if (
+			previousModel &&
+			this.autoCompactionEnabled &&
+			model.contextWindow > 0 &&
+			previousModel.contextWindow > 0 &&
+			model.contextWindow < previousModel.contextWindow
+		) {
+			const targetSettings = this.settingsManager.getCompactionSettings(model);
+			const projection = this.sessionManager.buildSessionProjection();
+			const currentTokens = estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens;
+			if (currentTokens > model.contextWindow - targetSettings.reserveTokens) {
+				try {
+					await this.compact();
+				} catch {
+					// If compaction cannot run (e.g. session too small or already compacted), continue switching models.
+				}
+			}
+		}
+
 		const thinkingLevel = this._getThinkingLevelForModelSwitch(model);
 		this.agent.state.model = model;
 		this.sessionManager.appendModelChange(model.provider, model.id);
@@ -3286,6 +3769,94 @@ export class AgentSession {
 		this._resolveIdleWaitIfIdle();
 	}
 
+	private _resetAutoCompactCircuitBreaker(): void {
+		this._consecutiveAutoCompactFailures = 0;
+		this._autoCompactCircuitBreakerWarned = false;
+	}
+
+	private _isAutoCompactCircuitBreakerTripped(reason: "overflow" | "threshold"): boolean {
+		if (!shouldTripAutoCompactCircuitBreaker(this._consecutiveAutoCompactFailures)) {
+			return false;
+		}
+		if (!this._autoCompactCircuitBreakerWarned) {
+			this._autoCompactCircuitBreakerWarned = true;
+			const warningMessage =
+				"Auto-compaction paused after 3 consecutive failures. Run /compact manually or start a /new session to reset.";
+			this._extensionUIContext?.notify(warningMessage, "warning");
+			this._emit({
+				type: "compaction_end",
+				reason,
+				result: undefined,
+				aborted: false,
+				willRetry: false,
+				errorMessage: warningMessage,
+			});
+		}
+		return true;
+	}
+
+	/** Append a hidden post-compaction context attachment with recent files, active skills, and active todos. */
+	private _appendPostCompactionAttachment(entriesBeforeCompact: readonly SessionEntry[]): void {
+		const activeSkills: PostCompactSkillInput[] = [];
+		for (let i = 0; i < entriesBeforeCompact.length; i++) {
+			const entry = entriesBeforeCompact[i];
+			if (entry.type !== "message" || entry.message.role !== "user") continue;
+			const parsed = parseSkillBlock(contentText(entry.message.content, ""));
+			if (parsed) {
+				activeSkills.push({
+					name: parsed.name,
+					content: parsed.content,
+					invokedAt: entry.message.timestamp ?? i,
+				});
+			}
+		}
+
+		const activeTodos: PostCompactTodoItem[] = [];
+		const latestTodoEntry = entriesBeforeCompact.findLast(
+			(entry) => entry.type === "custom" && entry.customType === "nycode:todo",
+		);
+		if (
+			latestTodoEntry &&
+			latestTodoEntry.type === "custom" &&
+			latestTodoEntry.data &&
+			typeof latestTodoEntry.data === "object"
+		) {
+			const rawTodos = (latestTodoEntry.data as { todos?: unknown }).todos;
+			if (Array.isArray(rawTodos)) {
+				for (const item of rawTodos) {
+					if (!item || typeof item !== "object") continue;
+					const record = item as { id?: unknown; text?: unknown; content?: unknown; status?: unknown };
+					const content =
+						typeof record.text === "string"
+							? record.text
+							: typeof record.content === "string"
+								? record.content
+								: undefined;
+					const status = typeof record.status === "string" ? record.status : undefined;
+					if (content && status && status !== "completed" && status !== "cancelled") {
+						activeTodos.push({
+							...(record.id !== undefined ? { id: String(record.id) } : {}),
+							content,
+							status,
+						});
+					}
+				}
+			}
+		}
+
+		const attachment = buildPostCompactionAttachment({
+			entriesBeforeCompact,
+			cwd: this._cwd,
+			...(activeSkills.length > 0 ? { activeSkills } : {}),
+			...(activeTodos.length > 0 ? { activeTodos } : {}),
+		});
+		if (!attachment.content) return;
+
+		const entryId = this.sessionManager.appendCustomMessageEntry(POST_COMPACT_CUSTOM_TYPE, attachment.content, false);
+		const entry = this.sessionManager.getEntry(entryId);
+		if (entry) this._emit({ type: "entry_appended", entry });
+	}
+
 	/**
 	 * Manually compact the session context.
 	 *
@@ -3302,6 +3873,21 @@ export class AgentSession {
 	 * @param customInstructions Optional instructions for the compaction summary
 	 */
 	async compact(customInstructions?: string): Promise<CompactionResult> {
+		return this._runManualCompaction(customInstructions);
+	}
+
+	/**
+	 * Partially compact entries strictly before `firstKeptEntryId`, preserving recent
+	 * messages from `firstKeptEntryId` through the current leaf without moving `leafId` backwards.
+	 */
+	async compactUpTo(firstKeptEntryId: string, customInstructions?: string): Promise<CompactionResult> {
+		return this._runManualCompaction(customInstructions, firstKeptEntryId);
+	}
+
+	private async _runManualCompaction(
+		customInstructions?: string,
+		targetFirstKeptEntryId?: string,
+	): Promise<CompactionResult> {
 		await this.abort();
 		this._compactionAbortController = new AbortController();
 		this._emit({ type: "compaction_start", reason: "manual" });
@@ -3317,8 +3903,14 @@ export class AgentSession {
 			const settings = this.settingsManager.getCompactionSettings(model);
 			const pathEntries = this.sessionManager.getBranch();
 
-			const preparation = prepareCompaction(pathEntries, settings);
+			const preparation =
+				targetFirstKeptEntryId !== undefined
+					? prepareCompactionUpTo(pathEntries, targetFirstKeptEntryId, settings)
+					: prepareCompaction(pathEntries, settings);
 			if (!preparation) {
+				if (targetFirstKeptEntryId !== undefined) {
+					throw new Error("Nothing to compact before the selected entry");
+				}
 				// Check why we can't compact
 				const lastEntry = pathEntries[pathEntries.length - 1];
 				if (lastEntry?.type === "compaction") {
@@ -3384,15 +3976,21 @@ export class AgentSession {
 				throw new Error("Compaction cancelled");
 			}
 
-			this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
-			const newEntries = this.sessionManager.getEntries();
+			const compactionEntryId = this.sessionManager.appendCompaction(
+				summary,
+				firstKeptEntryId,
+				tokensBefore,
+				details,
+				fromExtension,
+				usage,
+			);
+			this._resetAutoCompactCircuitBreaker();
+			this._appendPostCompactionAttachment(pathEntries);
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
 
 			// Get the saved compaction entry for the extension event
-			const savedCompactionEntry = newEntries.find((e) => e.type === "compaction" && e.summary === summary) as
-				| CompactionEntry
-				| undefined;
+			const savedCompactionEntry = this.sessionManager.getEntry(compactionEntryId) as CompactionEntry | undefined;
 
 			if (this._extensionRunner && savedCompactionEntry) {
 				await this._extensionRunner.emit({
@@ -3545,6 +4143,9 @@ export class AgentSession {
 		const recoverableLength =
 			sameModel && assistantIsProjected && isRecoverableLength(assistantMessage, messageModel.maxTokens);
 		if (contextOverflow || recoverableLength) {
+			if (this._isAutoCompactCircuitBreakerTripped("overflow")) {
+				return false;
+			}
 			const willRetry = assistantMessage.stopReason !== "stop";
 
 			// Case 2: the response completed successfully. Compact, but do not retry because
@@ -3634,6 +4235,9 @@ export class AgentSession {
 			contextTokens = directContextTokens;
 		}
 		if (shouldCompact(contextTokens, contextWindow, settings)) {
+			if (this._isAutoCompactCircuitBreakerTripped("threshold")) {
+				return false;
+			}
 			return await this._runAutoCompaction("threshold", false);
 		}
 		return false;
@@ -3650,6 +4254,9 @@ export class AgentSession {
 	 * @returns Whether the post-run loop should call `agent.continue()`
 	 */
 	private async _runAutoCompaction(reason: "overflow" | "threshold", willRetry: boolean): Promise<boolean> {
+		if (this._isAutoCompactCircuitBreakerTripped(reason)) {
+			return false;
+		}
 		const model = this.model;
 		const settings = this.settingsManager.getCompactionSettings(model);
 		let abortController: AbortController | undefined;
@@ -3746,15 +4353,21 @@ export class AgentSession {
 			}
 			abortController.signal.throwIfAborted();
 
-			this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
-			const newEntries = this.sessionManager.getEntries();
+			const compactionEntryId = this.sessionManager.appendCompaction(
+				summary,
+				firstKeptEntryId,
+				tokensBefore,
+				details,
+				fromExtension,
+				usage,
+			);
+			this._resetAutoCompactCircuitBreaker();
+			this._appendPostCompactionAttachment(pathEntries);
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
 
 			// Get the saved compaction entry for the extension event
-			const savedCompactionEntry = newEntries.find((e) => e.type === "compaction" && e.summary === summary) as
-				| CompactionEntry
-				| undefined;
+			const savedCompactionEntry = this.sessionManager.getEntry(compactionEntryId) as CompactionEntry | undefined;
 
 			if (this._extensionRunner && savedCompactionEntry) {
 				await this._extensionRunner.emit({
@@ -3787,6 +4400,9 @@ export class AgentSession {
 			const aborted = abortController?.signal.aborted === true || cancelledByExtension;
 			if (started && !aborted) this._autoCompactBreaker.recordFailure();
 			if (started) {
+				if (!aborted) {
+					this._consecutiveAutoCompactFailures++;
+				}
 				const errorMessage = aborted
 					? undefined
 					: reason === "overflow"
@@ -3967,12 +4583,15 @@ export class AgentSession {
 				sourceInfo: template.sourceInfo,
 			}));
 
-			const skills: SlashCommandInfo[] = this._resourceLoader.getSkills().skills.map((skill) => ({
-				name: `skill:${skill.name}`,
-				description: skill.description,
-				source: "skill",
-				sourceInfo: skill.sourceInfo,
-			}));
+			const skills: SlashCommandInfo[] = this._resourceLoader
+				.getSkills()
+				.skills.filter((skill) => skill.userInvocable !== false)
+				.map((skill) => ({
+					name: `skill:${skill.name}`,
+					description: skill.description,
+					source: "skill",
+					sourceInfo: skill.sourceInfo,
+				}));
 
 			return [...extensionCommands, ...templates, ...skills];
 		};
@@ -4003,6 +4622,11 @@ export class AgentSession {
 					if (entry) {
 						this._emit({ type: "entry_appended", entry });
 					}
+				},
+				appendUsage: (kind, provider, model, usage, note) => {
+					const entry = this.sessionManager.appendUsage(kind, provider, model, usage, note);
+					this._emit({ type: "entry_appended", entry });
+					this._syncRemainingBudgetEnv();
 				},
 				setSessionName: (name, options) => {
 					this.setSessionName(name, options);
@@ -4048,7 +4672,10 @@ export class AgentSession {
 				compact: (options) => {
 					void (async () => {
 						try {
-							const result = await this.compact(options?.customInstructions);
+							const firstKeptEntryId = (options as { firstKeptEntryId?: string } | undefined)?.firstKeptEntryId;
+							const result = firstKeptEntryId
+								? await this.compactUpTo(firstKeptEntryId, options?.customInstructions)
+								: await this.compact(options?.customInstructions);
 							options?.onComplete?.(result);
 						} catch (error) {
 							const err = error instanceof Error ? error : new Error(String(error));
@@ -4060,6 +4687,7 @@ export class AgentSession {
 				getSystemPromptOptions: () => this._baseSystemPromptOptions,
 				executeTool: (callerId, name, args, options) => this._executeNestedToolCall(callerId, name, args, options),
 				getCallableTools: () => this._getCallableTools(),
+				completeSideQuestion: (question, options) => this.completeSideQuestion(question, options),
 			},
 			{
 				registerProvider: (name, config) => {
@@ -4205,6 +4833,25 @@ export class AgentSession {
 		const autoResizeImages = this.settingsManager.getImageAutoResize();
 		const shellCommandPrefix = this.settingsManager.getShellCommandPrefix();
 		const shellPath = this.settingsManager.getShellPath();
+		const previousSandbox = this._sandboxRuntime;
+		if (previousSandbox) {
+			if (getActiveSandboxRuntime() === previousSandbox) {
+				setActiveSandboxRuntime(undefined);
+			}
+			void previousSandbox.dispose();
+		}
+		this._sandboxRuntime = new SandboxRuntime({
+			cwd: this._cwd,
+			shellPath,
+		});
+		setActiveSandboxRuntime(this._sandboxRuntime);
+		// The runtime sandbox (sandbox.enabled) spawns its own wrapped shell; otherwise the local operations apply the
+		// opt-in bash wrap (sandbox.mode), so the two never nest.
+		const sandboxedBashOperations = this._sandboxRuntime.wrapBashOperations(
+			createLocalBashOperations({ shellPath, sandbox: () => this.settingsManager.getNycodeSettings().sandbox }),
+		);
+		const getReadBeforeEditMode = (): ReadBeforeEditMode =>
+			this.settingsManager.getNycodeSettings().tools.edit.requireReadBeforeEdit;
 		const baseToolDefinitions = this._baseToolsOverride
 			? Object.fromEntries(
 					Object.entries(this._baseToolsOverride).map(([name, tool]) => [
@@ -4213,16 +4860,25 @@ export class AgentSession {
 					]),
 				)
 			: createAllToolDefinitions(this._cwd, {
-					read: { autoResizeImages },
+					read: { autoResizeImages, fileReadState: this._fileReadState },
 					// nycode: K8 background-on-timeout comes from the resolved nycode settings
 					grep: { searchV2: this._experimental("searchV2") },
 					find: { searchV2: this._experimental("searchV2") },
 					bash: {
 						commandPrefix: shellCommandPrefix,
 						shellPath,
+						operations: sandboxedBashOperations,
 						backgroundOnTimeout: this.settingsManager.getNycodeSettings().tools.bash.backgroundOnTimeout,
 						sandbox: () => this.settingsManager.getNycodeSettings().sandbox,
 						defaultTimeoutMs: this.settingsManager.getNycodeSettings().tools.timeouts.bash,
+					},
+					edit: {
+						fileReadState: this._fileReadState,
+						readBeforeEditMode: getReadBeforeEditMode,
+					},
+					write: {
+						fileReadState: this._fileReadState,
+						readBeforeEditMode: getReadBeforeEditMode,
 					},
 				});
 
@@ -4252,6 +4908,10 @@ export class AgentSession {
 		}
 		this._bindExtensionCore(this._extensionRunner);
 		this._applyExtensionBindings(this._extensionRunner);
+		const compactUpToHandler: CompactUpToHandler = (firstKeptEntryId, customInstructions) =>
+			this.compactUpTo(firstKeptEntryId, customInstructions);
+		this._compactUpToHandler = compactUpToHandler;
+		setCompactUpToHandler(compactUpToHandler);
 
 		const defaultActiveToolNames = this._baseToolsOverride
 			? Object.keys(this._baseToolsOverride)
@@ -4528,11 +5188,24 @@ export class AgentSession {
 	 * @param options.id Optional identifier included in bash execution update events
 	 * @param options.operations Custom BashOperations for remote execution
 	 */
+	/**
+	 * Evaluate user-initiated `!command` / RPC `bash` calls against declarative and native deny rules
+	 * before extension hooks run (Achado 20 Breach 3).
+	 */
+	async gateUserBashCall(command: string): Promise<{ block: true; reason?: string } | undefined> {
+		const result = await gateUserBash(command, { runner: this._extensionRunner }, this.sessionManager.getCwd());
+		if (result?.block) {
+			return { block: true, reason: result.reason };
+		}
+		return undefined;
+	}
+
 	async executeBash(
 		command: string,
 		onChunk?: (chunk: string) => void,
 		options?: { excludeFromContext?: boolean; id?: string; operations?: BashOperations },
 	): Promise<BashResult> {
+		this._idleCompaction.onUserActivity();
 		const abortController = new AbortController();
 		this._bashAbortControllers.add(abortController);
 
@@ -4540,12 +5213,15 @@ export class AgentSession {
 		const prefix = this.settingsManager.getShellCommandPrefix();
 		const shellPath = this.settingsManager.getShellPath();
 		const resolvedCommand = prefix ? `${prefix}\n${command}` : command;
+		const localOps = createLocalBashOperations({ shellPath });
+		const effectiveOperations =
+			options?.operations ?? (this._sandboxRuntime ? this._sandboxRuntime.wrapBashOperations(localOps) : localOps);
 
 		try {
 			const result = await executeBashWithOperations(
 				resolvedCommand,
 				this.sessionManager.getCwd(),
-				options?.operations ?? createLocalBashOperations({ shellPath }),
+				effectiveOperations,
 				{
 					onChunk: (delta) => {
 						onChunk?.(delta);
@@ -4828,6 +5504,7 @@ export class AgentSession {
 			// Update finalized context from the canonical session projection.
 			this._refreshFinalizedContext();
 			this._restoreToolsFromTranscript();
+			this._idleCompaction.onSessionSwitch();
 
 			// The selected context is installed; session_tree handlers may now prompt or navigate again.
 			this._branchSummaryAbortController = undefined;
@@ -4882,14 +5559,10 @@ export class AgentSession {
 		let toolResults = 0;
 		let totalMessages = 0;
 		let toolCalls = 0;
-		const usageTotals = createUsageTotals();
+		const entries = this.sessionManager.getEntries();
+		const usageTotals = getTotalSessionUsage(entries);
 
-		for (const entry of this.sessionManager.getEntries()) {
-			if (entry.type === "usage") {
-				addUsageToTotals(usageTotals, entry.usage);
-			} else if ((entry.type === "branch_summary" || entry.type === "compaction") && entry.usage) {
-				addUsageToTotals(usageTotals, entry.usage);
-			}
+		for (const entry of entries) {
 			if (entry.type !== "message") continue;
 			totalMessages++;
 			const message = entry.message;
@@ -4897,16 +5570,12 @@ export class AgentSession {
 				userMessages++;
 			} else if (message.role === "toolResult") {
 				toolResults++;
-				if (message.usage) {
-					addUsageToTotals(usageTotals, message.usage);
-				}
 			} else if (message.role === "assistant") {
 				assistantMessages++;
 				const assistantMsg = message as AssistantMessage;
 				if (Array.isArray(assistantMsg.content)) {
 					toolCalls += assistantMsg.content.filter((c) => c.type === "toolCall").length;
 				}
-				addUsageToTotals(usageTotals, assistantMsg.usage);
 			}
 		}
 
@@ -4974,6 +5643,62 @@ export class AgentSession {
 			tokens: estimate.tokens,
 			contextWindow,
 			percent,
+		};
+	}
+
+	getContextUsageBreakdown(): RpcContextUsageBreakdown | undefined {
+		const usage = this.getContextUsage();
+		const maxTokens = usage?.contextWindow ?? this._limitsModel()?.contextWindow ?? 0;
+		if (maxTokens <= 0) return undefined;
+
+		const estimateText = (text: string): number => (text.length > 0 ? Math.ceil(text.length / 4) : 0);
+		const systemTokens = estimateText(this.systemPrompt);
+		const activeToolNames = new Set(this.getActiveToolNames());
+		const toolsTokens = this.getAllTools()
+			.filter((tool) => activeToolNames.has(tool.name))
+			.reduce((sum, tool) => {
+				const schema = tool.parameters ? JSON.stringify(tool.parameters) : "";
+				return sum + estimateText(tool.name) + estimateText(tool.description ?? "") + estimateText(schema);
+			}, 0);
+		const skillsTokens = this._resourceLoader
+			.getSkills()
+			.skills.reduce((sum, skill) => sum + estimateText(skill.name) + estimateText(skill.description ?? ""), 0);
+		const projectContextTokens = this._resourceLoader
+			.getAgentsFiles()
+			.agentsFiles.reduce((sum, file) => sum + estimateText(file.content), 0);
+
+		let messagesTokens = 0;
+		let toolResultsTokens = 0;
+		const projection = this.sessionManager.buildSessionProjection();
+		for (const msg of projection.messages) {
+			const est = estimateTokens(msg);
+			if (msg.role === "toolResult") {
+				toolResultsTokens += est;
+			} else {
+				messagesTokens += est;
+			}
+		}
+
+		const autoCompactEnabled = this.autoCompactionEnabled;
+		const compactionSettings = this.settingsManager.getCompactionSettings(this.model);
+		const autoCompactThreshold = autoCompactEnabled
+			? Math.max(0, maxTokens - compactionSettings.reserveTokens)
+			: null;
+
+		return {
+			totalTokens: usage?.tokens ?? null,
+			maxTokens,
+			percentage: usage?.percent ?? null,
+			categories: {
+				system: systemTokens,
+				tools: toolsTokens,
+				projectContext: projectContextTokens,
+				skills: skillsTokens,
+				messages: messagesTokens,
+				toolResults: toolResultsTokens,
+			},
+			autoCompactThreshold,
+			autoCompactEnabled,
 		};
 	}
 

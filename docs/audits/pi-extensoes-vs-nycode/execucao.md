@@ -174,7 +174,8 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   (`NYCODE_SUBAGENT_TOOL_CEILING`; um teto herdado vale mesmo com a flag desligada no filho), `## Allowed edit
   surfaces` aplicado no filho (`tool_call` bloqueia `edit`/`write` fora dos globs; um processo já confinado nunca
   amplia o escopo dos netos) e nota `[harness verified]` com os arquivos que o `git status` viu mudar (separada do
-  relato do filho), e conclusões em background próximas (janela de 1,5 s, teto de 10 s) agrupadas numa mensagem.
+  relato do filho). O agrupamento de conclusões em background próximas, feito aqui primeiro, foi substituído na
+  integração pelo `NotificationCoalescer` da `main` (ver "Integração com a `main`").
   Correções da auditoria: `structured_output` validado por schema já existe (`experimental.subagentOutputSchema` e
   `NYCODE_SUBAGENT_TYPED`); o deadlock de concorrência aninhada não ocorre, porque cada filho é um processo com o
   seu próprio pool (`core/concurrency.ts`), e o pai nunca enfileira netos. Não feito: dreno em `agent_before_settle`
@@ -187,8 +188,9 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   `data:` URIs trocados por marcador, acima de 2M chars só o conversor linear), `Accept: text/markdown`, texto de
   PDF local (streams `FlateDecode`, operadores `Tj`/`TJ`, teto de 32 MiB inflados; sem CMaps, então PDFs CJK/CID
   saem vazios e o resultado diz isso), cache em disco `<agentDir>/cache/web` (0700/0600, `O_NOFOLLOW`, checagem
-  `dev`/`ino`, rename atômico, TTL, 128 entradas, 64 MiB) lido em fatias `offset`/`limit`/`find`, `prompt` no
-  modelo mais barato do mesmo provedor sobre texto em `<untrusted_page_content>`, e recusa com `NYCODE_OFFLINE`.
+  `dev`/`ino`, rename atômico, TTL, 128 entradas, 64 MiB) lido em fatias `offset`/`limit`/`find`, `prompt`
+  sobre a parte pedida (na integração, pelo `summarizeWithModel` da `main`, com o escape da tag de fechamento), e
+  recusa com `NYCODE_OFFLINE`.
   Não feito: Readability/linkedom/turndown/unpdf (quatro dependências para o que a heurística de conteúdo
   principal e o leitor de PDF cobrem); `web_fetch` em `GUARDED_TOOLS`, porque o guard não tem regra de rede e a
   proteção SSRF fica no transporte. Os stubs de `ExtensionAPI` de três testes web ganharam `on`, porque a
@@ -224,13 +226,55 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   agentclientprotocol.com/protocol/tool-calls), e só um `allow_once` explícito libera; recusa, `cancelled`, erro do
   cliente, conexão fechada ou diálogo abortado negam. As outras janelas (`select`, `input`, `editor`, `custom`)
   respondem como sessão sem UI. Também: `edit` informa conteúdo `diff` por substituição, tirado dos argumentos
-  (sem ler arquivo); erro de credencial vira `auth_required` (-32000, confirmado no schema do ACP); e o achatamento
-  de `anyOf`/`oneOf`/`allOf` na raiz dos schemas de ferramentas MCP fica atrás de flag, porque a documentação da
-  Anthropic não confirma a restrição e o schema muda o que o modelo vê. Não feitos, com motivo: a ponte genérica de
+  (sem ler arquivo); erro de credencial vira `auth_required` (-32000, confirmado no schema do ACP); o achatamento de
+  `anyOf`/`oneOf`/`allOf` na raiz dos schemas MCP, feito aqui atrás de flag, saiu na integração porque a `main`
+  passou a fazê-lo sempre. Não feitos, com motivo: a ponte genérica de
   CLI (`sanitizeCliChildEnv`, limites de custo e tempo), porque nenhum provedor do nycode inicia CLI (devin e llama
   falam HTTP), então seria código sem consumidor. O detector de cache quebrado por mensagens efêmeras já é coberto
   pela atribuição `prefix_mutation` do B-10. `session/load`, `listSessions` e `setSessionMode` continuam fora: as
   capacidades anunciam `loadSession: false`, e o cliente não os pede.
+
+## Integração com a `main` (#465)
+
+A `main` recebeu o PR #465 (auditoria Claude Code, 35 achados, 496 arquivos) enquanto este ramo andava; o merge
+de `origin/main` (`a34c16261`) deu 30 arquivos em conflito. Decisões, uma por sobreposição:
+
+- MCP: a `main` passou a achatar `anyOf`/`oneOf`/`allOf` na raiz sempre (`flattenRootCombinators` privado em
+  `packages/mcp`). Ficou a versão dela; a flag `experimental.mcpFlattenRoot`, a função exportada e os testes deste
+  ramo saíram.
+- Subagentes: o `NotificationCoalescer` da `main` já agrupa conclusões em background (sempre ativo). Saíram o
+  `core/subagents/completion-batch.ts` e o campo `notify`; `experimental.subagentV2` mantém `timeout_ms`, teto de
+  ferramentas, superfícies de edição e a nota `[harness verified]`.
+- `web_fetch`: a `main` já cercava a página em `<untrusted_page_content>` e mandava o `prompt` ao modelo rápido
+  (`resolveSmallFastModel`, com uso registrado). Saiu `core/web/helper-model.ts`; o caminho v2 usa
+  `summarizeWithModel` da `main`, e o escape de tag de fechamento (`escapeUntrustedFence`) entrou no
+  `answerFromPage` dela, valendo também sem a flag. O transporte recebe os campos da requisição no topo; o teste
+  acompanhou.
+- `/btw`: pergunta contextual vai pelo `completeSideQuestion` da `main` (prefixo exato em cache, sem mexer no
+  histórico) quando o host o oferece, e a resposta chega inteira; tangentes e hosts sem ele continuam em streaming.
+  O uso entra em `appendUsage`, e blocos que não são texto são descartados. O teste novo da `main` foi portado para
+  a suíte reescrita.
+- Guard e gate: o gate da `main` virou um pipeline (regras declarativas, `evaluateNativeGuard`, modos). Por cima dele
+  voltaram o `child` (regras que um subagente não dispensa com bypass), os `ruleIds`, o `explainDecision`, a trilha
+  de auditoria das decisões nativas e a rechecagem do estado de permissão depois da confirmação (TOCTOU, em
+  `resolveAsk`). Em `rules/edit.ts`, `gitMetadataFinding` e `standingFinding` somam-se ao `sensitiveFile` com bypass
+  e aos limites de diretório de trabalho da `main`.
+- `grep`/`find`: a `main` trouxe `offset`, `outputMode`, `multiline`, `type`, contexto antes/depois e ordenação por
+  mtime. O `searchV2` foi reaplicado por cima: o cursor alimenta o `offset` da `main`, e as linhas agrupadas valem
+  no modo `content`.
+- LSP: o `LspClient` ficou em `client.ts` (com o `getOpenDocument` da `main`); o `LspManager` é o da `main`
+  (`syncMatchDiagnostics` devolve cliente e instante para os vereditos), e as ferramentas do `lspV2` entram na
+  lista que a `main` desativa quando não há servidor configurado. Como o `lsp_diagnostics` agora abre o arquivo,
+  `not_opened` vale para arquivo que ele não pode abrir; o teste passou a usar um acima de `maxFileSizeBytes`.
+- Plan mode: o snapshot do plano aprovado foi para o `beginExecutionState` da `main`; `planningFraming` recebe o
+  caminho da skill (`resolvePlanWorkflowSkillPath`); `DONE_RULE` leva o texto novo da `main` ("task record") e,
+  como `CANCEL_RULE`, mora em `core/plan/framing.ts` (`actions/clear-context.ts` importa de lá).
+- Worktree: a `main` moveu o git dos worktrees para `core/worktree/`; a sondagem `status` somente leitura
+  (`GIT_OPTIONAL_LOCKS=0`) foi portada para lá. O `/diff` já usa o `git-safe` da `main`, que faz o mesmo.
+- `registerTool` agora devolve a função de remoção, então as funções que registram de novo perderam a anotação
+  `: void`. A `main` também passou a exigir leitura antes de editar, e o teste do ACP lê o arquivo primeiro. O
+  teste de pin impossível da memória troca o diretório-isca do arquivo temporário, que o `atomicWriteFile` novo não
+  usa mais, por um diretório sem escrita. O stub do teste de extensão do LSP ganhou `getSettings`.
 
 ## Mudanças de teste (doces-ou-travessuras)
 
@@ -267,8 +311,8 @@ teste, com o contrato antigo e o novo:
 | 2 | B-02 (13) lsp | feito (atrás de `experimental.lspV2`) | `core/lsp/{verdict,budget,cascade,actions}.ts`, `lsp/{index,client,tools,diagnostics}.ts`; teste `lsp/v2/lsp-v2` |
 | 2 | B-04 (11) índice de contexto | feito (atrás de `experimental.contextIndex`) | `core/context-index/{store,replace,journal}.ts`, `contexto/context-index.ts`; teste `context-index/context-index` |
 | 3 | B-08 (19) leitura, encolhimento, busca na memória | feito (atrás de `experimental.contentGuards` e `experimental.memorySearch`) | `core/content-safety/{scan,shrink}.ts`, `core/memory/fts-index.ts`, `tool-guards/content-guards.ts`, `memory/{index,search-tool}.ts`; testes `content-safety/content-safety`, `memory/scanner-standing`, `tool-guards` |
-| 3 | B-05 (15) limites da árvore de subagentes | feito (atrás de `experimental.subagentV2`) | `core/subagents/{deadline,ceiling,surfaces,completion-batch}.ts`, `subagent/nesting/limits.ts`, `routing/apply.ts`, `core/{run,modes,params}.ts`, `tool-guards/surface-guard.ts`; teste `subagent/nesting/tree-limits` (+ 447 da suíte de subagentes) |
-| 3 | B-03 (10) web: extração, PDF, cache paginado | feito (atrás de `experimental.webV2`) | `core/web/{extract,pdf,page-cache,helper-model}.ts`, `web/index.ts`; teste `web/web-v2` (+ 35 dos testes web existentes) |
+| 3 | B-05 (15) limites da árvore de subagentes | feito (atrás de `experimental.subagentV2`) | `core/subagents/{deadline,ceiling,surfaces}.ts`, `subagent/nesting/limits.ts`, `routing/apply.ts`, `core/{run,modes,params}.ts`, `tool-guards/surface-guard.ts`; teste `subagent/nesting/tree-limits` (+ 447 da suíte de subagentes) |
+| 3 | B-03 (10) web: extração, PDF, cache paginado | feito (atrás de `experimental.webV2`) | `core/web/{extract,pdf,page-cache}.ts`, `web/index.ts`; teste `web/web-v2` (+ 35 dos testes web existentes) |
 | 3 | B-09 (16) codemode: payloads, imagens aninhadas | feito (atrás de `experimental.codemodeV2`) | `core/codemode/payloads.ts`, `codemode/{index,tool,execute,precheck}.ts`; teste `codemode/payloads` (+ 274 dos testes de codemode, MCP e tool-search) |
 | 3 | B-10 (12) compactação: arquivo, regras, atribuição de cache | feito (arquivo e regras atrás de `experimental.layeredCompaction`; atribuição sempre ativa no `/diagnostico`) | `core/context-history/{archive,preservation,cache-miss}.ts`, `agent-session.ts`, `contexto/archive-tool.ts`, `diagnostico/{observabilidade/trilha,painel}.ts`; teste `context-history/context-history` (+ 312 de compactação, diagnóstico e contexto) |
-| 3 | B-11 (20) ACP: permissões, diffs, `auth_required`; achatamento MCP | feito (achatamento atrás de `experimental.mcpFlattenRoot`) | `modes/acp/{acp-permissions,acp-protocol,acp-mode}.ts`, `core/extensions/runner.ts` (exporta `noOpUIContext`), `packages/mcp/src/input-schema.ts`, `mcp/{index,tools}.ts`; testes `acp/acp-permissions`, `mcp/input-schema`, `mcp/mcp-hardening` (+ `suite/acp-mode`) |
+| 3 | B-11 (20) ACP: permissões, diffs, `auth_required` | feito (o achatamento de combinadores MCP veio da `main`, #465) | `modes/acp/{acp-permissions,acp-protocol,acp-mode}.ts`, `core/extensions/runner.ts` (exporta `noOpUIContext`); teste `acp/acp-permissions` (+ `suite/acp-mode`) |

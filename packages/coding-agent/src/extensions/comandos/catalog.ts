@@ -76,6 +76,7 @@ Agentes|agents|||Lista os subagentes disponíveis
 Agentes|tasks|||Mostra subagentes em segundo plano
 Agentes|ps|||Árvore de processos da sessão (MCP, run, subagentes) com memória e swap; kill <pid> encerra
 Agentes|team|||Liga ou desliga o modo equipe de agentes
+Agentes|workflow|||Executa ou lista workflows determinísticos em sandbox QuickJS
 Agentes|subagents-setup|||Escolhe modelos e esforços dos subagentes
 Agentes|travar-modelos|||Trava a sessão nos modelos e esforços escolhidos
 Arquivos e Git|commit|||Commita só os arquivos que esta sessão editou, sem mexer no resto do staging
@@ -98,6 +99,7 @@ Configuração|devin-refresh|||Atualiza o catálogo de modelos do Devin
 Configuração|logout|||Remove a autenticação do provedor
 Configuração|trust|||Salva a confiança neste projeto
 Configuração|bypass||ext.bypass|Alterna as confirmações do guard
+Configuração|sandbox|||Mostra o estado, liga/desliga ou lista violações da sandbox de SO
 Configuração|hooks|||Mostra os hooks configurados
 Configuração|mcp|||Mostra servidores MCP e suas ferramentas
 Configuração|skills|||Lista as skills carregadas
@@ -329,7 +331,8 @@ app.models.enableAll|Modelos: ativar todos
 app.models.clearAll|Modelos: limpar todos
 app.models.toggleProvider|Modelos: alternar o provedor
 app.models.reorderUp|Modelos: mover para cima
-app.models.reorderDown|Modelos: mover para baixo`;
+app.models.reorderDown|Modelos: mover para baixo
+app.bg.detach|Desanexar da sessão em segundo plano`;
 
 export const ACTION_LABELS: Record<string, string> = {
 	...Object.fromEntries(

@@ -10,7 +10,7 @@ import {
 	permissionStateToken,
 	setBypassState,
 } from "../../../src/core/permissions/bypass-state.ts";
-import { type GateHost, gateToolCall } from "../../../src/core/permissions/gate.ts";
+import { type GateHost, gateToolCall, setPermissionPromptsEnabled } from "../../../src/core/permissions/gate.ts";
 import { InMemorySettingsStorage, SettingsManager } from "../../../src/core/settings-manager.ts";
 
 const { initialAgentDir, initialBypass } = vi.hoisted(() => ({
@@ -47,6 +47,7 @@ function host(
 }
 
 afterEach(() => {
+	setPermissionPromptsEnabled(true);
 	rmSync(agentDir, { recursive: true });
 	if (initialAgentDir === undefined) delete process.env.NYCODE_CODING_AGENT_DIR;
 	else process.env.NYCODE_CODING_AGENT_DIR = initialAgentDir;
@@ -159,6 +160,17 @@ describe("gateToolCall", () => {
 	it("judges file tools by the Claude shape (absolute file_path)", async () => {
 		const result = await gateToolCall("write", { path: "/etc/x", content: "" }, host("native", { hasUI: false }));
 		expect(result?.block).toBe(true);
+	});
+
+	it("auto-denies ask verdicts without invoking UI confirm when permission prompts are disabled", async () => {
+		setPermissionPromptsEnabled(false);
+		const confirm = vi.fn(async () => true);
+		const result = await gateToolCall("bash", { command: "sudo ls" }, host("native", { hasUI: true, confirm }));
+		expect(confirm).not.toHaveBeenCalled();
+		expect(result).toEqual({
+			block: true,
+			reason: expect.stringContaining("--no-permission-prompts"),
+		});
 	});
 
 	// ohmypi audit review: structured read (NYCODE_STRUCTURED_READ) names a file plus a query or member;

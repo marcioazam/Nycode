@@ -20,7 +20,7 @@ import { loadMcpConfig, type McpServerEntry } from "../../../src/extensions/mcp/
 import { createMcpExtension } from "../../../src/extensions/mcp/index.ts";
 import { diskSafeText, McpServerLog } from "../../../src/extensions/mcp/log.ts";
 import { McpOAuthCredentialStore } from "../../../src/extensions/mcp/oauth/oauth.ts";
-import { convertMcpResult, createMcpToolDefinition } from "../../../src/extensions/mcp/tools.ts";
+import { convertMcpResult } from "../../../src/extensions/mcp/tools.ts";
 import { createHarness, createTestUiContext, type Harness } from "../../suite/harness.ts";
 
 const temps: string[] = [];
@@ -294,33 +294,5 @@ describe("encrypted mcp-auth.json", () => {
 		expect(onDisk).not.toContain("tok-xyz");
 		expect((await store.load())?.tokens?.access_token).toBe("tok-xyz");
 		vi.unstubAllEnvs();
-	});
-});
-
-// Audit finding 20 (B-11): experimental.mcpFlattenRoot merges a root anyOf into one object schema.
-describe("MCP root combinators", () => {
-	const definition = (flattenRoot: boolean) =>
-		createMcpToolDefinition({
-			server: "s",
-			tool: {
-				name: "lookup",
-				inputSchema: { anyOf: [{ properties: { id: { type: "string" } }, required: ["id"] }] },
-			},
-			name: "mcp__s__lookup",
-			exposure: "direct",
-			namespace: { name: "mcp__s" },
-			timeoutMs: 5_000,
-			getClient: async () => ({ callTool: async () => ({ content: [] }) }),
-			flattenRoot,
-		}).parameters as unknown as Record<string, unknown>;
-
-	it("flattens only when the flag asks for it", () => {
-		expect(definition(false)).toHaveProperty("anyOf");
-		expect(definition(true)).not.toHaveProperty("anyOf");
-		expect(definition(true)).toMatchObject({
-			type: "object",
-			required: ["id"],
-			properties: { id: { type: "string" } },
-		});
 	});
 });

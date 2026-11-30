@@ -4,7 +4,7 @@ import { CONFIG_DIR_NAME, getAgentDir } from "../../../../config.ts";
 import type { ExtensionContext } from "../../../../core/extensions/types.ts";
 import { findUp } from "../paths.ts";
 import type { ConfigLayer, LoadedConfig, LspConfigFile, LspServerConfig, MatchableConfig } from "../types.ts";
-import { askProjectConfigTrust, sha256 } from "./trust.ts";
+import { askProjectConfigTrust, isHashTrusted, sha256 } from "./trust.ts";
 
 function asObject(value: unknown): Record<string, unknown> | undefined {
 	return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
@@ -157,4 +157,45 @@ export async function loadLspConfig(ctx: ExtensionContext): Promise<LoadedConfig
 	}
 
 	return { items: mergeLayers(layers), layers, warnings };
+}
+
+/**
+ * Checks whether at least one enabled LSP server is configured globally or in the project,
+ * without prompting for project config trust (never blocks startup).
+ */
+export async function hasConfiguredLspServers(cwd: string): Promise<boolean> {
+	const globalPath = path.join(getAgentDir(), "lsp.json");
+	let globalLayer: ConfigLayer<LspServerConfig> | undefined;
+	try {
+		globalLayer = await readJsonLayer({ scope: "global", filePath: globalPath, parseItems: parseLspItems });
+	} catch {
+		globalLayer = undefined;
+	}
+
+	const projectPath = findUp(cwd, path.join(CONFIG_DIR_NAME, "lsp.json"));
+	let projectLayer: ConfigLayer<LspServerConfig> | undefined;
+	if (projectPath) {
+		try {
+			projectLayer = await readJsonLayer({ scope: "project", filePath: projectPath, parseItems: parseLspItems });
+		} catch {
+			projectLayer = undefined;
+		}
+	}
+
+	if (projectLayer) {
+		let trusted = false;
+		try {
+			trusted = await isHashTrusted("lsp", projectLayer.hash);
+		} catch {
+			trusted = false;
+		}
+		if (trusted) {
+			const layers = globalLayer ? [globalLayer, projectLayer] : [projectLayer];
+			return mergeLayers(layers).length > 0;
+		}
+		if (globalLayer && mergeLayers([globalLayer]).length > 0) return true;
+		return projectLayer.items.some((item) => item.enabled !== false && item.bin.trim() !== "");
+	}
+
+	return globalLayer ? mergeLayers([globalLayer]).length > 0 : false;
 }

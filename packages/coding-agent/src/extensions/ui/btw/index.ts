@@ -16,6 +16,7 @@ import {
 	type BtwMode,
 	type BtwThreadEntry,
 	btwRequest,
+	buildWarmBtwPrompt,
 	injectText,
 	restoreThread,
 	summaryRequest,
@@ -77,9 +78,28 @@ export default function (nycode: ExtensionAPI): void {
 			sm.getSessionId?.(),
 		);
 		try {
-			const stream = ctx.modelRegistry.stream(model, context, options);
-			for await (const event of stream) if (event.type === "text_delta") view.overlay.append(event.delta);
-			const result = await stream.result();
+			// Contextual questions go through the session's own side-question request when the host offers it: the exact
+			// cached prefix (system prompt, tools, thinking), no history change. It does not stream, so the answer lands
+			// whole; tangents and hosts without it stream.
+			const completeSideQuestion = mode === "contextual-readonly" ? ctx.completeSideQuestion : undefined;
+			let result: Awaited<ReturnType<typeof ctx.modelRegistry.complete>>;
+			if (completeSideQuestion) {
+				result = await completeSideQuestion(
+					buildWarmBtwPrompt(
+						question,
+						thread.filter((e) => e.mode === mode),
+					),
+					{
+						signal: controller.signal,
+					},
+				);
+				if (!controller.signal.aborted) view.overlay.append(textOf(result.content));
+			} else {
+				const stream = ctx.modelRegistry.stream(model, context, options);
+				for await (const event of stream) if (event.type === "text_delta") view.overlay.append(event.delta);
+				result = await stream.result();
+				if (result.usage) nycode.appendUsage?.("btw", model.provider, model.id, result.usage);
+			}
 			const answer = view.overlay.state.kind === "aborted" ? view.overlay.state.partialText : textOf(result.content);
 			if (result.stopReason === "error" && !controller.signal.aborted) {
 				view.overlay.end(result.errorMessage ?? "erro do modelo");
@@ -202,6 +222,7 @@ export default function (nycode: ExtensionAPI): void {
 			const { context, options } = summaryRequest(thread, new AbortController().signal);
 			try {
 				const result = await ctx.modelRegistry.complete(model, context, options);
+				if (result.usage) nycode.appendUsage?.("btw", model.provider, model.id, result.usage);
 				if (result.stopReason === "error") throw new Error(result.errorMessage ?? "erro do modelo");
 				const summary = textOf(result.content).trim();
 				if (!summary) return ctx.ui.notify("/btw:summarize: resumo vazio", "warning");

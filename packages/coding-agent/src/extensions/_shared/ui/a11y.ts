@@ -9,6 +9,8 @@ import { dirname, join } from "node:path";
 import { getAgentDir } from "../../../config.ts";
 import type { ExtensionAPI } from "../../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../../core/settings-nycode.ts";
+import { escapeBidiControls } from "../../../utils/ansi.ts";
+import { stripHiddenHtmlComments } from "../../../utils/sanitize-invisible.ts";
 
 /** Único spinner (cli-spinners 'dots', 80 ms), usado por working.ts; o título do terminal não anima. */
 export const FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -19,12 +21,17 @@ export const noColor = (env: Env = process.env): boolean => (env.NO_COLOR ?? "")
 
 const SEQ_TERMINAL =
 	/\u001b(?:\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[P^_][^\u001b]*\u001b\\|\[[0-9:;<=>?]*[ -/]*[@-~])/g;
-/** Texto de fora da tela: tira OSC, DCS e C0/C1. SGR (`\\x1b[…m`) fica, porque o realce de código já é nosso. */
+/** Texto de fora da tela: tira OSC, DCS e C0/C1 e escapa controles bidi. SGR (`\\x1b[…m`) fica, porque o realce de código já é nosso. */
 export const sanitizarExibicao = (texto: string): string =>
-	String(texto)
-		.replace(SEQ_TERMINAL, (seq) => (seq.startsWith("\u001b[") && seq.endsWith("m") ? seq : ""))
-		.replace(/\u001b(?!\[[0-9:;<=>?]*m)/g, "")
-		.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001a\u001c-\u001f\u007f-\u009f]/g, "");
+	escapeBidiControls(
+		String(texto)
+			.replace(SEQ_TERMINAL, (seq) => (seq.startsWith("\u001b[") && seq.endsWith("m") ? seq : ""))
+			.replace(/\u001b(?!\[[0-9:;<=>?]*m)/g, "")
+			.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001a\u001c-\u001f\u007f-\u009f]/g, ""),
+	);
+
+/** Remove comentários HTML ocultos fora de blocos de código e aplica sanitização de exibição. */
+export const sanitizarTextoMarkdown = (texto: string): string => sanitizarExibicao(stripHiddenHtmlComments(texto));
 
 const SEQ_TERMINAL_TODAS =
 	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|\u009d[^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;

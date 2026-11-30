@@ -12,7 +12,6 @@ const MAX_NAME_LENGTH = 64;
 
 /** Max description length per spec */
 const MAX_DESCRIPTION_LENGTH = 1024;
-const SKILLS_CATALOG_MAX_DESCRIPTION_CHARS = 8000;
 
 const IGNORE_FILE_NAMES = [".gitignore", ".ignore", ".fdignore"];
 const MAX_SKILL_SCAN_DEPTH = 8;
@@ -70,7 +69,17 @@ function addIgnoreRules(ig: IgnoreMatcher, dir: string, rootDir: string): void {
 export interface SkillFrontmatter {
 	name?: string;
 	description?: string;
-	"disable-model-invocation"?: boolean;
+	"disable-model-invocation"?: boolean | string | number;
+	"user-invocable"?: boolean | string | number;
+	when_to_use?: string;
+	"argument-hint"?: string | string[];
+	"allowed-tools"?: string | string[];
+	"disallowed-tools"?: string | string[];
+	model?: string | number;
+	effort?: string;
+	context?: string;
+	agent?: string;
+	paths?: string | string[];
 	[key: string]: unknown;
 }
 
@@ -81,6 +90,28 @@ export interface Skill {
 	baseDir: string;
 	sourceInfo: SourceInfo;
 	disableModelInvocation: boolean;
+	userInvocable?: boolean;
+	whenToUse?: string;
+	argumentHint?: string;
+	allowedTools?: string[];
+	disallowedTools?: string[];
+	model?: string;
+	effort?: string;
+	context?: "inline" | "fork";
+	agent?: string;
+	paths?: string[];
+}
+
+export type SkillOverrideMode = "on" | "name-only" | "user-invocable-only" | "off";
+
+export interface FormatSkillsOptions {
+	fileReadTool?: "read" | "bash" | "indirect" | "skill";
+	contextWindowTokens?: number;
+	budgetFraction?: number;
+	maxDescChars?: number;
+	skillOverrides?: Record<string, SkillOverrideMode>;
+	useSkillTool?: boolean;
+	activatedPathsSkills?: ReadonlySet<string>;
 }
 
 export interface LoadSkillsResult {
@@ -290,6 +321,72 @@ function loadSkillsFromDirInternal(
 	return { skills, diagnostics };
 }
 
+const SKILL_YAML_TRUE = new Set(["true", "yes", "on", "y", "1"]);
+const SKILL_YAML_FALSE = new Set(["false", "no", "off", "n", "0"]);
+const SKILL_BUDGET_CAP_CHARS = 8000;
+const SKILL_DEFAULT_BUDGET_FRACTION = 0.01;
+const SKILL_DEFAULT_MAX_DESC_CHARS = 1536;
+const SKILL_OVER_BUDGET_DESC_CHARS = 250;
+
+function parseScalarText(value: unknown): string | undefined {
+	if (typeof value === "string") return value.trim() || undefined;
+	if (typeof value === "number" || typeof value === "boolean") return String(value);
+	return undefined;
+}
+
+function parseToolList(raw: unknown): string[] | undefined {
+	if (Array.isArray(raw)) {
+		const list = raw
+			.filter((item): item is string => typeof item === "string")
+			.map((s) => s.trim())
+			.filter(Boolean);
+		return list.length > 0 ? list : undefined;
+	}
+	if (typeof raw !== "string") return undefined;
+	const entries: string[] = [];
+	let current = "";
+	let depth = 0;
+	for (const ch of raw) {
+		if (ch === "(") depth++;
+		else if (ch === ")") depth = Math.max(0, depth - 1);
+		if ((ch === "," || ch === " " || ch === "\t") && depth === 0) {
+			if (current.trim()) entries.push(current.trim());
+			current = "";
+		} else {
+			current += ch;
+		}
+	}
+	if (current.trim()) entries.push(current.trim());
+	return entries.length > 0 ? entries : undefined;
+}
+
+function parsePathsList(raw: unknown): string[] | undefined {
+	if (Array.isArray(raw)) {
+		const list = raw
+			.filter((item): item is string => typeof item === "string")
+			.map((s) => s.trim())
+			.filter(Boolean);
+		return list.length > 0 ? list : undefined;
+	}
+	if (typeof raw === "string") {
+		const list = raw
+			.split(",")
+			.map((s) => s.trim())
+			.filter(Boolean);
+		return list.length > 0 ? list : undefined;
+	}
+	return undefined;
+}
+
+function parseBoolFlag(raw: unknown, defaultValue: boolean): boolean {
+	if (typeof raw === "boolean") return raw;
+	const text = parseScalarText(raw)?.toLowerCase();
+	if (!text) return defaultValue;
+	if (SKILL_YAML_TRUE.has(text)) return true;
+	if (SKILL_YAML_FALSE.has(text)) return false;
+	return defaultValue;
+}
+
 /**
  * The frontmatter of a SKILL.md whose YAML failed to parse, read as one `key: value` per line, as Codex does for
  * the common `description: Deploy AWS: ECS` mistake. Undefined unless every line is such a plain pair, one value holds
@@ -380,6 +477,19 @@ function loadSkillFromFile(
 		return { skill: null, diagnostics };
 	}
 
+	const rawContext = parseScalarText(frontmatter.context)?.toLowerCase();
+	const context: "inline" | "fork" | undefined =
+		rawContext === "fork" ? "fork" : rawContext === "inline" ? "inline" : undefined;
+	const rawHint = frontmatter["argument-hint"];
+	const argumentHint = Array.isArray(rawHint) ? `[${rawHint.map(String).join(", ")}]` : parseScalarText(rawHint);
+	const whenToUse = parseScalarText(frontmatter.when_to_use);
+	const allowedTools = parseToolList(frontmatter["allowed-tools"]);
+	const disallowedTools = parseToolList(frontmatter["disallowed-tools"]);
+	const model = parseScalarText(frontmatter.model);
+	const effort = parseScalarText(frontmatter.effort)?.toLowerCase();
+	const agent = parseScalarText(frontmatter.agent);
+	const paths = parsePathsList(frontmatter.paths);
+
 	return {
 		skill: {
 			name,
@@ -387,10 +497,38 @@ function loadSkillFromFile(
 			filePath,
 			baseDir: skillDir,
 			sourceInfo: createSkillSourceInfo(filePath, skillDir, source),
-			disableModelInvocation: frontmatter["disable-model-invocation"] === true,
+			disableModelInvocation: parseBoolFlag(frontmatter["disable-model-invocation"], false),
+			userInvocable: parseBoolFlag(frontmatter["user-invocable"], true),
+			...(whenToUse ? { whenToUse } : {}),
+			...(argumentHint ? { argumentHint } : {}),
+			...(allowedTools ? { allowedTools } : {}),
+			...(disallowedTools ? { disallowedTools } : {}),
+			...(model ? { model } : {}),
+			...(effort ? { effort } : {}),
+			...(context ? { context } : {}),
+			...(agent ? { agent } : {}),
+			...(paths ? { paths } : {}),
 		},
 		diagnostics,
 	};
+}
+
+function truncateDesc(text: string, maxChars: number): string {
+	if (text.length <= maxChars) return text;
+	if (maxChars <= 1) return text.slice(0, maxChars);
+	return `${text.slice(0, maxChars - 1)}…`;
+}
+
+function renderSkillEntry(skill: Skill, descText: string | undefined, includeLocation: boolean): string {
+	const parts = ["  <skill>", `    <name>${escapeXml(skill.name)}</name>`];
+	if (descText !== undefined) {
+		parts.push(`    <description>${escapeXml(descText)}</description>`);
+	}
+	if (includeLocation) {
+		parts.push(`    <location>${escapeXml(skill.filePath)}</location>`);
+	}
+	parts.push("  </skill>");
+	return parts.join("\n");
 }
 
 /**
@@ -401,46 +539,91 @@ function loadSkillFromFile(
  * Skills with disableModelInvocation=true are excluded from the prompt
  * (they can only be invoked explicitly via /skill:name commands).
  *
- * `fileReadTool` names the tool that loads skill files; `indirect` names none, for a reader that
- * is reachable only through another tool.
+ * `fileReadToolOrOptions` names the tool that loads skill files (`read` | `bash` | `indirect` | `skill`)
+ * or provides structured formatting/budget options. Always preserves the
+ * `The following skills provide...<available_skills>...</available_skills>` structure expected by `headless-lean`.
  */
-export function formatSkillsForPrompt(skills: Skill[], fileReadTool: "read" | "bash" | "indirect" = "read"): string {
-	const visibleSkills = skills.filter((s) => !s.disableModelInvocation);
+export function formatSkillsForPrompt(
+	skills: Skill[],
+	fileReadToolOrOptions: "read" | "bash" | "indirect" | "skill" | FormatSkillsOptions = "read",
+): string {
+	const opts: FormatSkillsOptions =
+		typeof fileReadToolOrOptions === "string" ? { fileReadTool: fileReadToolOrOptions } : fileReadToolOrOptions;
+	const fileReadTool = opts.fileReadTool ?? (opts.useSkillTool ? "skill" : "read");
+	const useSkillTool = opts.useSkillTool === true || fileReadTool === "skill";
+	const overrides = opts.skillOverrides ?? {};
+	const activatedPaths = opts.activatedPathsSkills;
+
+	const visibleSkills = skills.filter((s) => {
+		if (s.disableModelInvocation) return false;
+		const override = overrides[s.name];
+		if (override === "off" || override === "user-invocable-only") return false;
+		if (s.paths && s.paths.length > 0 && !activatedPaths?.has(s.name)) return false;
+		return true;
+	});
 
 	if (visibleSkills.length === 0) {
 		return "";
 	}
 
-	const lines = [
+	const headerLines = [
 		"\n\nThe following skills provide specialized instructions for specific tasks.",
-		fileReadTool === "read"
-			? "Use the read tool to load a skill's file when the task matches its description."
-			: fileReadTool === "bash"
-				? "Use bash to load a skill's file when the task matches its description."
-				: "Load a skill's file when the task matches its description.",
-		"Resolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.",
+		useSkillTool
+			? 'Use the skill tool (skill({ skill: "<name>", args?: "..." })) to invoke a skill when the task matches its description.'
+			: fileReadTool === "read"
+				? "Use the read tool to load a skill's file when the task matches its description."
+				: fileReadTool === "bash"
+					? "Use bash to load a skill's file when the task matches its description."
+					: "Load a skill's file when the task matches its description.",
+		...(useSkillTool
+			? []
+			: [
+					"Resolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.",
+				]),
 		"",
 		"<available_skills>",
 	];
+	const header = headerLines.join("\n");
+	const footer = "\n</available_skills>";
 
-	// Under NYCODE_CONTEXT_BUDGET=1 the catalog stops growing with descriptions past ~8,000 characters: later skills
-	// keep their name and location, so they stay invocable, but drop the description.
-	const budgeted = process.env.NYCODE_CONTEXT_BUDGET === "1";
-	let descriptionChars = 0;
-	for (const skill of visibleSkills) {
-		const description = budgeted ? skill.description.slice(0, MAX_DESCRIPTION_LENGTH) : skill.description;
-		descriptionChars += description.length;
-		lines.push("  <skill>");
-		lines.push(`    <name>${escapeXml(skill.name)}</name>`);
-		if (!budgeted || descriptionChars <= SKILLS_CATALOG_MAX_DESCRIPTION_CHARS)
-			lines.push(`    <description>${escapeXml(description)}</description>`);
-		lines.push(`    <location>${escapeXml(skill.filePath)}</location>`);
-		lines.push("  </skill>");
+	const maxDescChars = opts.maxDescChars ?? SKILL_DEFAULT_MAX_DESC_CHARS;
+	const budgetFraction = opts.budgetFraction ?? SKILL_DEFAULT_BUDGET_FRACTION;
+	const budgetChars =
+		opts.contextWindowTokens && opts.contextWindowTokens > 0
+			? Math.min(Math.floor(opts.contextWindowTokens * budgetFraction), SKILL_BUDGET_CAP_CHARS)
+			: SKILL_BUDGET_CAP_CHARS;
+
+	const combinedDesc = (skill: Skill, cap: number): string | undefined => {
+		if (overrides[skill.name] === "name-only") return undefined;
+		const full = skill.whenToUse ? `${skill.description} ${skill.whenToUse}` : skill.description;
+		return truncateDesc(full, cap);
+	};
+
+	const includeLocation = !useSkillTool;
+	let rendered = visibleSkills.map((skill) =>
+		renderSkillEntry(skill, combinedDesc(skill, maxDescChars), includeLocation),
+	);
+	let body = rendered.join("\n");
+
+	if (header.length + body.length + footer.length > budgetChars) {
+		const tightCap = Math.min(maxDescChars, SKILL_OVER_BUDGET_DESC_CHARS);
+		rendered = visibleSkills.map((skill) => renderSkillEntry(skill, combinedDesc(skill, tightCap), includeLocation));
+		body = rendered.join("\n");
 	}
 
-	lines.push("</available_skills>");
+	if (header.length + body.length + footer.length > budgetChars) {
+		// Degrade trailing entries to name-only so every visible skill name remains discoverable.
+		const degraded = [...rendered];
+		let total = header.length + body.length + footer.length;
+		for (let i = degraded.length - 1; i >= 0 && total > budgetChars; i--) {
+			const nameOnly = renderSkillEntry(visibleSkills[i], undefined, false);
+			total -= degraded[i].length - nameOnly.length;
+			degraded[i] = nameOnly;
+		}
+		body = degraded.join("\n");
+	}
 
-	return lines.join("\n");
+	return `${header}\n${body}${footer}`;
 }
 
 function escapeXml(str: string): string {

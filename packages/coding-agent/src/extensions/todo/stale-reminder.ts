@@ -94,6 +94,9 @@ export function registerStaleReminder(
 		sent = 0;
 	});
 	nycode.on("tool_result", (event, ctx) => {
+		// Never nag a model to call `todo` when the tool is not in its active toolset (e.g. Gen 5+ adaptive gate).
+		const active = typeof nycode.getActiveTools === "function" ? nycode.getActiveTools() : undefined;
+		if (Array.isArray(active) && !active.includes("todo")) return undefined;
 		const cwd = ctx?.cwd ?? process.cwd();
 		enabled ??= readEnabled(cwd);
 		if (!enabled) return undefined;

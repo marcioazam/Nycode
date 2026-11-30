@@ -81,12 +81,12 @@ describe("completeText", () => {
 
 		let webFetchTool: ToolDefinition | undefined;
 		const api = {
+			on: () => {},
 			registerTool: (tool: ToolDefinition) => {
 				if (tool.name === "web_fetch") webFetchTool = tool;
 			},
 			// web_fetch reads tools.timeouts.web_fetch per call; defaults apply.
 			getSettings: () => ({}),
-			on: () => {},
 		} as unknown as ExtensionAPI;
 
 		webExtension(api);

@@ -4,12 +4,10 @@
 // plan file edited after approval is reported to the model instead of followed silently.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { getAgentDir } from "../../config.ts";
 
 /** The tracker reads only this literal tag from the reply text; prose or ☑ checkboxes do not count. */
 export const DONE_RULE =
-	"When you finish step n, complete its todo item or write the literal tag [DONE:n] in the final reply of the turn (the message without a tool call); only the tag counts, not prose or checkboxes. If it ended mid-work, repeat the tag in the final reply. In it tick box n under `## Progresso` of the /docs record.";
+	"When you finish step n, complete its todo item or write the literal tag [DONE:n] in the final reply of the turn (the message without a tool call); only the tag counts, not prose or checkboxes. If it ended mid-work, repeat the tag in the final reply. In it tick box n under `## Progresso` of the task record.";
 
 /** Only the end of the plan or an explicit user request ends plan mode: nothing else, no event, no command. */
 export const CANCEL_RULE =
@@ -28,11 +26,11 @@ export interface ApprovedPlanSnapshot {
 	readonly approvedAt: string;
 }
 
-/** The planning rules, delivered when planning starts. */
-export function planningFraming(planFile: string): string {
+/** The planning rules, delivered when planning starts; `workflowSkill` is the plan-workflow skill file to follow. */
+export function planningFraming(planFile: string, workflowSkill: string): string {
 	return `[PLAN MODE ACTIVE]
 Read-only planning mode. Allowed: read, bash (allowlisted), lsp_*, tool_search with read-only MCP tools, web_fetch, subagent with read-only agents only, question, todo. Use write/edit (bash cannot write) ONLY on the plan file ${planFile}, and only for draft notes in a long session.
-Triage first. T0 = a mechanical edit with no behavior change (typo, rename, comment) and nothing ambiguous: skip the skill, verify with one lookup, submit 1-3 tasks. Anything else: read ${join(getAgentDir(), "skills", "plan-workflow", "SKILL.md")} and follow it (tier, questions, decomposition, checklists).
+Triage first. T0 = a mechanical edit with no behavior change (typo, rename, comment) and nothing ambiguous: skip the skill, verify with one lookup, submit 1-3 tasks. Anything else: read ${workflowSkill} and follow it (tier, questions, decomposition, checklists).
 Submit the full plan once with plan_mode_complete, which lints it and saves it to the plan file. Lint: first line "Tier: Tn (signals)"; task titles ≤50 chars; every task has ≥1 '-' bullet under it (shown as its description); every A# line has a %; T1+ has "AC1: WHEN … THE SYSTEM SHALL …" lines, each AC cited by a task, and a "check:" per task; T2+ a risks line; T3 a rollback line.
 Only tracked tasks are numbered (1., 2., … globally); phases are headings, steps and checklists are '-' bullets, never numbered.
 Never settle these yourself, ask with the question tool: a contradiction in the request; a choice of data format, public contract, security or deletion.

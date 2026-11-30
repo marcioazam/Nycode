@@ -169,6 +169,136 @@
             }
           },
           "description": "Per-model overrides keyed by exact \"provider/modelId\" strings."
+        },
+        "microcompact": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "off"
+                },
+                {
+                  "type": "string",
+                  "const": "auto"
+                },
+                {
+                  "type": "string",
+                  "const": "server"
+                },
+                {
+                  "type": "string",
+                  "const": "client"
+                }
+              ],
+              "description": "Microcompaction mode: off, auto, server (Anthropic context_management), or client (local ContextEditEntry)."
+            },
+            "triggerTokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "keepRecentToolUses": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "minSavedTokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "cooldownTurns": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "excludeTools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "includeMcpTools": {
+              "type": "boolean"
+            },
+            "warmCachePressureRatio": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "contextManagement": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "triggerTokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "keepToolUses": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "clearAtLeastTokens": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "excludeTools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "clearToolInputs": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "clearThinkingKeepTurns": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "const": "all"
+                }
+              ]
+            },
+            "serverCompaction": {
+              "type": "boolean"
+            }
+          }
+        },
+        "idleMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "Minutes of inactivity before idle compaction triggers (0 disables)."
+        },
+        "idleThresholdRatio": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Fraction of effective context window required before idle compaction triggers."
         }
       }
     },
@@ -900,8 +1030,197 @@
           "const": "native",
           "description": "Who decides the permission of each tool call: \"native\" (the TypeScript engine; the only one). Any other value, the removed \"script\" included, denies every tool call. Global setting only.",
           "default": "native"
+        },
+        "disableBypassPermissionsMode": {
+          "type": "string",
+          "const": "disable",
+          "description": "Disable bypass permissions mode across CLI, settings, and interactive toggles."
+        },
+        "disableAutoMode": {
+          "type": "string",
+          "const": "disable",
+          "description": "Disable opt-in auto permission mode across CLI, settings, and interactive toggles."
+        },
+        "defaultMode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "default"
+            },
+            {
+              "type": "string",
+              "const": "acceptEdits"
+            },
+            {
+              "type": "string",
+              "const": "plan"
+            },
+            {
+              "type": "string",
+              "const": "dontAsk"
+            },
+            {
+              "type": "string",
+              "const": "bypassPermissions"
+            },
+            {
+              "type": "string",
+              "const": "auto"
+            }
+          ],
+          "description": "Default permission mode for the session."
+        },
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Declarative allow rules (e.g. Bash(git status), Read(src/**), mcp__docs__*)."
+        },
+        "ask": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Declarative ask rules overriding default allow and prompting interactively (or denying in dontAsk)."
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Declarative deny rules (always take precedence over ask, allow, and bypass)."
+        },
+        "additionalDirectories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Additional directories allowed for reads and edits alongside the workspace root."
+        },
+        "blockWritesOutsideWorkingDirectories": {
+          "type": "boolean",
+          "description": "Hard-deny writes outside working directories and additionalDirectories (immune to bypass)."
+        },
+        "workingDirectoriesExclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Gitignore-style path globs excluded from working directory write scope."
         }
       }
+    },
+    "autoMode": {
+      "type": "object",
+      "properties": {
+        "environment": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Trusted hosts, services, or repo conventions passed to the opt-in auto mode classifier."
+        },
+        "allow": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Natural-language allow rules for opt-in auto mode (supports \"$defaults\")."
+        },
+        "soft_deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Natural-language soft-deny rules for opt-in auto mode (supports \"$defaults\")."
+        },
+        "hard_deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Natural-language or \"literal:<substring>\" hard-deny rules for opt-in auto mode (supports \"$defaults\")."
+        },
+        "classifyAllShell": {
+          "type": "boolean",
+          "description": "Classify every shell command in auto mode instead of fast-pathing read-only commands."
+        },
+        "model": {
+          "type": "string",
+          "description": "Optional model pattern used by the opt-in auto mode classifier."
+        }
+      }
+    },
+    "worktree": {
+      "type": "object",
+      "properties": {
+        "baseRef": {
+          "type": "string",
+          "description": "Default git ref or branch to branch new worktrees from."
+        },
+        "sparsePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Cone-mode git sparse-checkout paths when creating new worktrees."
+        },
+        "symlinkDirectories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Repository-relative directories symlinked into new worktrees (e.g. node_modules)."
+        }
+      }
+    },
+    "disableWorkflows": {
+      "type": "boolean",
+      "description": "Disable deterministic multi-agent workflows (the workflow tool)."
+    },
+    "crossSession": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Opt in to local cross-session UDS messaging (list_agents and send_message)."
+        },
+        "crossSessionInbound": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "accept"
+            },
+            {
+              "type": "string",
+              "const": "hold"
+            },
+            {
+              "type": "string",
+              "const": "refuse"
+            }
+          ],
+          "description": "Inbound policy for cross-session UDS messages (\"accept\", \"hold\", or \"refuse\"). Defaults to \"hold\" interactively and \"refuse\" in headless mode."
+        }
+      }
+    },
+    "crossSessionInbound": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "accept"
+        },
+        {
+          "type": "string",
+          "const": "hold"
+        },
+        {
+          "type": "string",
+          "const": "refuse"
+        }
+      ],
+      "description": "Inbound policy for cross-session UDS messages (\"accept\", \"hold\", or \"refuse\"). Defaults to \"hold\" interactively and \"refuse\" in headless mode."
     },
     "sandbox": {
       "type": "object",
@@ -932,8 +1251,326 @@
           "type": "boolean",
           "description": "Allow outbound network access inside the OS sandbox when mode is workspace-write. NYCODE_SANDBOX_ALLOW_NETWORK takes precedence.",
           "default": true
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Enable OS-level command sandbox (bwrap on Linux, Seatbelt on macOS)."
+        },
+        "autoAllowBashIfSandboxed": {
+          "type": "boolean"
+        },
+        "allowUnsandboxedCommands": {
+          "type": "boolean"
+        },
+        "excludedCommands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "failIfUnavailable": {
+          "type": "boolean"
+        },
+        "enableWeakerNestedSandbox": {
+          "type": "boolean"
+        },
+        "enableWeakerNetworkIsolation": {
+          "type": "boolean"
+        },
+        "bwrapPath": {
+          "type": "string"
+        },
+        "socatPath": {
+          "type": "string"
+        },
+        "filesystem": {
+          "type": "object",
+          "properties": {
+            "disabled": {
+              "type": "boolean"
+            },
+            "allowWrite": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "denyWrite": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "denyRead": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowRead": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowManagedReadPathsOnly": {
+              "type": "boolean"
+            }
+          }
+        },
+        "network": {
+          "type": "object",
+          "properties": {
+            "allowedDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "deniedDomains": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowManagedDomainsOnly": {
+              "type": "boolean"
+            },
+            "strictAllowlist": {
+              "type": "boolean"
+            },
+            "allowLocalBinding": {
+              "type": "boolean"
+            },
+            "allowUnixSockets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowAllUnixSockets": {
+              "type": "boolean"
+            },
+            "httpProxyPort": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            },
+            "socksProxyPort": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65535
+            }
+          }
+        },
+        "tlsTerminate": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "caCertPath": {
+              "type": "string"
+            },
+            "caKeyPath": {
+              "type": "string"
+            }
+          }
+        },
+        "credentials": {
+          "type": "object",
+          "properties": {
+            "allowPlaintextInject": {
+              "type": "boolean"
+            },
+            "env": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "required": [
+                    "mode"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "deny"
+                        },
+                        {
+                          "type": "string",
+                          "const": "mask"
+                        }
+                      ]
+                    },
+                    "injectHosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "extract": {
+                      "type": "string"
+                    },
+                    "onExtractNoMatch": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "deny"
+                        },
+                        {
+                          "type": "string",
+                          "const": "passthrough"
+                        }
+                      ]
+                    },
+                    "decode": {
+                      "type": "string",
+                      "const": "jwt"
+                    },
+                    "maskClaims": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "sigv4": {
+                      "type": "object",
+                      "properties": {
+                        "secretKeyEnv": {
+                          "type": "string"
+                        },
+                        "sessionTokenEnv": {
+                          "type": "string"
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "service": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "files": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "object",
+                  "required": [
+                    "mode"
+                  ],
+                  "properties": {
+                    "mode": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "deny"
+                        },
+                        {
+                          "type": "string",
+                          "const": "mask"
+                        }
+                      ]
+                    },
+                    "injectHosts": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "extract": {
+                      "type": "string"
+                    },
+                    "onExtractNoMatch": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "deny"
+                        },
+                        {
+                          "type": "string",
+                          "const": "passthrough"
+                        }
+                      ]
+                    },
+                    "decode": {
+                      "type": "string",
+                      "const": "jwt"
+                    },
+                    "maskClaims": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "sigv4": {
+                      "type": "object",
+                      "properties": {
+                        "secretKeyEnv": {
+                          "type": "string"
+                        },
+                        "sessionTokenEnv": {
+                          "type": "string"
+                        },
+                        "region": {
+                          "type": "string"
+                        },
+                        "service": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
+    },
+    "allowManagedPermissionRulesOnly": {
+      "type": "boolean",
+      "description": "When set in managed settings, ignore permission rules from lower scopes."
+    },
+    "allowManagedModsOnly": {
+      "type": "boolean",
+      "description": "When set in managed settings, allow only built-in, managed, and declarative components (strips third-party executable extensions)."
+    },
+    "forceHotReloadPrompt": {
+      "type": "boolean",
+      "description": "When set in managed settings, require interactive confirmation before hot-reloading modified extensions."
+    },
+    "strictKnownMarketplaces": {
+      "type": "array",
+      "items": {},
+      "description": "When set in managed settings, allow plugin installation only from matching marketplaces."
+    },
+    "blockedMarketplaces": {
+      "type": "array",
+      "items": {},
+      "description": "When set in managed settings, deny plugin installation from matching marketplaces."
+    },
+    "extensionsIsolation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "worker"
+        },
+        {
+          "type": "string",
+          "const": "in-process"
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        }
+      ],
+      "description": "Execution isolation mode for third-party extensions (\"worker\", \"in-process\", or \"auto\")."
     },
     "harness": {
       "type": "object",
@@ -985,6 +1622,28 @@
               "type": "boolean",
               "description": "Add the headless instruction floor. NYCODE_HEADLESS_FLOOR takes precedence.",
               "default": true
+            },
+            "ponytail": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "off"
+                },
+                {
+                  "type": "string",
+                  "const": "compact"
+                },
+                {
+                  "type": "string",
+                  "const": "lite"
+                },
+                {
+                  "type": "string",
+                  "const": "full"
+                }
+              ],
+              "description": "Ponytail terseness level in top-level headless runs (\"off\", \"compact\", \"lite\", \"full\"); unset keeps the ponytail default level. PONYTAIL_HEADLESS_MODE takes precedence.",
+              "default": "full"
             }
           }
         },
@@ -1010,6 +1669,28 @@
           "type": "boolean",
           "description": "Block a final answer while the task has unfinished steps. NYCODE_COMPLETION_GATE takes precedence.",
           "default": true
+        },
+        "instructionFiles": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "claude-md-or-agents-md"
+            },
+            {
+              "type": "string",
+              "const": "claude-md-and-agents-md"
+            },
+            {
+              "type": "string",
+              "const": "claude-md"
+            },
+            {
+              "type": "string",
+              "const": "managed-only"
+            }
+          ],
+          "description": "Which instruction files (CLAUDE.md / AGENTS.md) to load (\"claude-md-or-agents-md\", \"claude-md-and-agents-md\", \"claude-md\", or \"managed-only\"). NYCODE_INSTRUCTION_FILES takes precedence.",
+          "default": "claude-md-or-agents-md"
         }
       }
     },
@@ -1066,11 +1747,6 @@
           "description": "Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_FORK takes precedence.",
           "default": false
         },
-        "mcpFlattenRoot": {
-          "type": "boolean",
-          "description": "MCP tool input schemas with anyOf/oneOf/allOf at the root are merged into one object schema (properties unioned, the alternatives named in the description), for providers that reject root combinators. Eval-gated, off by default. NYCODE_EXP_MCP_FLATTEN_ROOT takes precedence.",
-          "default": false
-        },
         "layeredCompaction": {
           "type": "boolean",
           "description": "Compaction keeps a full-text archive of what it summarizes (<session>.archive.ndjson, 0600) searchable with a deferred compaction_archive tool, and its prompt dates the state (TASK AS OF THIS BLOCK), carries open objectives forward and keeps file:line references and errors verbatim. Eval-gated, off by default. NYCODE_EXP_LAYERED_COMPACTION takes precedence.",
@@ -1088,7 +1764,7 @@
         },
         "subagentV2": {
           "type": "boolean",
-          "description": "Subagent tree limits: a timeout_ms field (handoff steer at 80%, stop at 100%), each child's tools capped by its parent's, a brief's '## Allowed edit surfaces' enforced in the child, the files the harness saw change listed in the result, and close background completions grouped into one message. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_V2 takes precedence.",
+          "description": "Subagent tree limits: a timeout_ms field (handoff steer at 80%, stop at 100%), each child's tools capped by its parent's, a brief's '## Allowed edit surfaces' enforced in the child, and the files the harness saw change listed in the result. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_V2 takes precedence.",
           "default": false
         },
         "subagentOutputSchema": {
@@ -1160,6 +1836,29 @@
               "default": false
             }
           }
+        },
+        "edit": {
+          "type": "object",
+          "properties": {
+            "requireReadBeforeEdit": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "strict"
+                },
+                {
+                  "type": "string",
+                  "const": "mtime-only"
+                },
+                {
+                  "type": "string",
+                  "const": "off"
+                }
+              ],
+              "description": "Require reading a file before editing and guard against external modifications (\"strict\", \"mtime-only\", or \"off\"). NYCODE_EDIT_REQUIRE_READ takes precedence.",
+              "default": "strict"
+            }
+          }
         }
       }
     },
@@ -1175,6 +1874,24 @@
           "type": "boolean",
           "description": "Todo sync: end-of-turn check, items for background work, 30-call reminder. NYCODE_TODO_SYNC_V2 takes precedence.",
           "default": false
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "auto"
+            },
+            {
+              "type": "string",
+              "const": "always"
+            },
+            {
+              "type": "string",
+              "const": "off"
+            }
+          ],
+          "description": "Todo tool exposure mode (\"auto\", \"always\", or \"off\"). NYCODE_TODO_MODE takes precedence.",
+          "default": "auto"
         }
       }
     },
@@ -1283,6 +2000,15 @@
             }
           },
           "description": "Optional model and thinking level per plan phase; the pre-plan choice is restored at the end unless you changed it by hand. Unset: no change."
+        },
+        "plansDirectory": {
+          "type": "string",
+          "description": "Directory where plan markdown files are stored (relative to project root or absolute)."
+        },
+        "showClearContextOnPlanAccept": {
+          "type": "boolean",
+          "description": "Offer the 'Clear context & execute' action when accepting a submitted plan.",
+          "default": true
         }
       }
     },
@@ -1361,6 +2087,94 @@
         }
       }
     },
+    "fallback": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "description": "Fallback model pattern (`provider/id` or `id`) for overload and refusal recovery."
+        },
+        "onOverload": {
+          "type": "boolean",
+          "description": "Switch to the fallback model on transient overload (529/5xx) when no output was streamed.",
+          "default": true
+        },
+        "onRefusal": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "turn"
+            },
+            {
+              "type": "string",
+              "const": "session"
+            }
+          ],
+          "description": "Automatic fallback scope on provider refusal (\"off\", \"turn\", or \"session\"). NYCODE_REFUSAL_FALLBACK=0 disables it.",
+          "default": "turn"
+        },
+        "refusalTarget": {
+          "type": "string",
+          "description": "Optional model pattern to use specifically for refusal fallbacks instead of the default fallback model."
+        }
+      }
+    },
+    "web": {
+      "type": "object",
+      "properties": {
+        "fetchModel": {
+          "type": "string",
+          "description": "Optional small/fast model pattern used by web_fetch when summarizing pages with a prompt."
+        },
+        "rawWhenShort": {
+          "type": "boolean",
+          "description": "Return raw converted text without calling the summarization model when a fetched page is short.",
+          "default": false
+        },
+        "search": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tavily"
+                },
+                {
+                  "type": "string",
+                  "const": "brave"
+                },
+                {
+                  "type": "string",
+                  "const": "exa"
+                },
+                {
+                  "type": "string",
+                  "const": "searxng"
+                },
+                {
+                  "type": "string",
+                  "const": "duckduckgo"
+                }
+              ],
+              "description": "Structured web search provider for web_search."
+            },
+            "apiKeyEnv": {
+              "type": "string",
+              "description": "Environment variable name holding the search provider API key."
+            },
+            "endpoint": {
+              "type": "string",
+              "description": "Custom endpoint URL for the configured web search provider (for example SearXNG)."
+            }
+          }
+        }
+      }
+    },
     "hooks": {
       "type": "object",
       "patternProperties": {
@@ -1382,7 +2196,6 @@
                     {
                       "type": "object",
                       "required": [
-                        "type",
                         "command"
                       ],
                       "properties": {
@@ -1393,9 +2206,275 @@
                         "command": {
                           "type": "string"
                         },
+                        "onFailure": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "continue"
+                            },
+                            {
+                              "type": "string",
+                              "const": "Context"
+                            },
+                            {
+                              "type": "string",
+                              "const": "Deny"
+                            }
+                          ]
+                        },
+                        "if": {
+                          "type": "string",
+                          "description": "Optional tool-input filter expression for hook execution."
+                        },
                         "timeout": {
                           "type": "number",
                           "minimum": 0
+                        },
+                        "statusMessage": {
+                          "type": "string"
+                        },
+                        "once": {
+                          "type": "boolean"
+                        },
+                        "async": {
+                          "type": "boolean"
+                        },
+                        "asyncRewake": {
+                          "type": "boolean"
+                        },
+                        "shell": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "bash"
+                            },
+                            {
+                              "type": "string",
+                              "const": "powershell"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "url"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "http"
+                        },
+                        "url": {
+                          "type": "string"
+                        },
+                        "headers": {
+                          "type": "object",
+                          "patternProperties": {
+                            "^.*$": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "allowedEnvVars": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "if": {
+                          "type": "string",
+                          "description": "Optional tool-input filter expression for hook execution."
+                        },
+                        "timeout": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "statusMessage": {
+                          "type": "string"
+                        },
+                        "once": {
+                          "type": "boolean"
+                        },
+                        "async": {
+                          "type": "boolean"
+                        },
+                        "asyncRewake": {
+                          "type": "boolean"
+                        },
+                        "shell": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "bash"
+                            },
+                            {
+                              "type": "string",
+                              "const": "powershell"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "prompt"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "prompt"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "if": {
+                          "type": "string",
+                          "description": "Optional tool-input filter expression for hook execution."
+                        },
+                        "timeout": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "statusMessage": {
+                          "type": "string"
+                        },
+                        "once": {
+                          "type": "boolean"
+                        },
+                        "async": {
+                          "type": "boolean"
+                        },
+                        "asyncRewake": {
+                          "type": "boolean"
+                        },
+                        "shell": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "bash"
+                            },
+                            {
+                              "type": "string",
+                              "const": "powershell"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "prompt"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "agent"
+                        },
+                        "prompt": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "if": {
+                          "type": "string",
+                          "description": "Optional tool-input filter expression for hook execution."
+                        },
+                        "timeout": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "statusMessage": {
+                          "type": "string"
+                        },
+                        "once": {
+                          "type": "boolean"
+                        },
+                        "async": {
+                          "type": "boolean"
+                        },
+                        "asyncRewake": {
+                          "type": "boolean"
+                        },
+                        "shell": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "bash"
+                            },
+                            {
+                              "type": "string",
+                              "const": "powershell"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "server",
+                        "tool"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "mcp_tool"
+                        },
+                        "server": {
+                          "type": "string"
+                        },
+                        "tool": {
+                          "type": "string"
+                        },
+                        "arguments": {
+                          "type": "object",
+                          "patternProperties": {
+                            "^.*$": {}
+                          }
+                        },
+                        "if": {
+                          "type": "string",
+                          "description": "Optional tool-input filter expression for hook execution."
+                        },
+                        "timeout": {
+                          "type": "number",
+                          "minimum": 0
+                        },
+                        "statusMessage": {
+                          "type": "string"
+                        },
+                        "once": {
+                          "type": "boolean"
+                        },
+                        "async": {
+                          "type": "boolean"
+                        },
+                        "asyncRewake": {
+                          "type": "boolean"
+                        },
+                        "shell": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "bash"
+                            },
+                            {
+                              "type": "string",
+                              "const": "powershell"
+                            }
+                          ]
                         }
                       }
                     },
@@ -1414,6 +2493,12 @@
                           "type": "string",
                           "description": "A hook of the core, run in-process."
                         },
+                        "options": {
+                          "type": "object",
+                          "patternProperties": {
+                            "^.*$": {}
+                          }
+                        },
                         "timeout": {
                           "type": "number",
                           "minimum": 0
@@ -1428,6 +2513,30 @@
         }
       },
       "description": "Command hooks by event name, read by the hooks extension."
+    },
+    "disableAllHooks": {
+      "type": "boolean",
+      "description": "Disable all user, project, and custom statusLine hooks."
+    },
+    "allowManagedHooksOnly": {
+      "type": "boolean",
+      "description": "When set in managed settings, allow only managed hooks to execute."
+    },
+    "httpHookAllowedEnvVars": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Environment variable allowlist for HTTP hook header expansion."
+    },
+    "disableBypassPermissionsMode": {
+      "type": "string",
+      "const": "disable",
+      "description": "Disable bypass permissions mode globally."
+    },
+    "fileCheckpointingEnabled": {
+      "type": "boolean",
+      "description": "Enable shadow git file checkpointing for /rewind (default: true)."
     },
     "statusLine": {
       "type": "object",
@@ -1446,8 +2555,16 @@
         "padding": {
           "type": "number",
           "minimum": 0
+        },
+        "refreshInterval": {
+          "type": "number",
+          "minimum": 1
         }
       }
+    },
+    "otelHeadersHelper": {
+      "type": "string",
+      "description": "Shell command returning a JSON object of dynamic HTTP headers for OTLP telemetry export. Global/managed setting only."
     },
     "env": {
       "type": "object",

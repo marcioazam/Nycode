@@ -17,6 +17,7 @@ import {
 	type CallToolResult,
 	createMcpResultSchema,
 	limitMcpContent,
+	MCP_OUTPUT_HARD_MAX_CHARS,
 	type McpOutputSaver,
 	type McpRequestOptions,
 	type Tool as McpTool,
@@ -37,6 +38,7 @@ import { formatToolCallWithArgs, getTextOutput, replaceTabs } from "../../core/t
 import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../modes/interactive/components/visual-truncate.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
+import { sharedRegistry } from "../run/registry.ts";
 import type { McpExposure } from "./config.ts";
 import { diskSafeText } from "./log.ts";
 
@@ -65,8 +67,36 @@ export function saveToTempFile(data: string | Uint8Array, extension: string): Pr
 	return writeOutputFile("nycode-mcp", extension, data);
 }
 
+export const DEFAULT_MCP_AUTO_BACKGROUND_MS = 120_000;
+
+/** Interactive-only auto-background threshold (`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`; `"0"` disables). */
+export function resolveMcpAutoBackgroundMs(env: Record<string, string | undefined> = process.env): number {
+	const raw = env.CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS?.trim();
+	if (raw === undefined || raw === "") return DEFAULT_MCP_AUTO_BACKGROUND_MS;
+	if (raw === "0") return 0;
+	const parsed = Number(raw);
+	return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : DEFAULT_MCP_AUTO_BACKGROUND_MS;
+}
+
+/** Extract `_meta["anthropic/maxResultSizeChars"]` clamped to 500,000 chars. */
+export function readMaxResultSizeChars(tool: McpTool): number | undefined {
+	const raw = tool._meta?.["anthropic/maxResultSizeChars"];
+	if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) return undefined;
+	return Math.min(Math.floor(raw), MCP_OUTPUT_HARD_MAX_CHARS);
+}
+
+/** Whether the tool declares `_meta["anthropic/requiresUserInteraction"] === true`. */
+export function readRequiresUserInteraction(tool: McpTool): boolean {
+	return tool._meta?.["anthropic/requiresUserInteraction"] === true;
+}
+
+export interface McpCallToolOptions extends McpRequestOptions {
+	/** Retry once on transport drop (enabled for `readOnlyHint || idempotentHint` tools). */
+	retryOnTransportDrop?: boolean;
+}
+
 export interface McpToolCaller {
-	callTool(name: string, args: Record<string, unknown>, options: McpRequestOptions): Promise<CallToolResult>;
+	callTool(name: string, args: Record<string, unknown>, options: McpCallToolOptions): Promise<CallToolResult>;
 	redactErrorText?(text: string): string;
 }
 
@@ -95,6 +125,8 @@ export interface ConvertMcpResultOptions {
 	saveOutput?: McpOutputSaver;
 	/** Whether the server's resources can be read with `read_mcp_resource`, which resource links then name. */
 	readableResources?: boolean;
+	/** Optional result size override from `_meta["anthropic/maxResultSizeChars"]` (clamped to 500k). */
+	maxResultSizeChars?: number;
 	/** Optional redactor applied when `result.isError` is true so echoed server secrets never leak to context. */
 	redactError?: (text: string) => string;
 }
@@ -125,7 +157,7 @@ export async function convertMcpResult(
 	if (result.isError && textOf(converted) === "") {
 		converted.push({ type: "text", text: `MCP tool ${server}/${tool} returned an error` });
 	}
-	const { content, fullOutputPath } = await limitMcpContent(converted, saveOutput);
+	const { content, fullOutputPath } = await limitMcpContent(converted, saveOutput, options.maxResultSizeChars);
 	const { _meta: _ignored, ...scriptResult } = result;
 	const structured =
 		result.isError && options.redactError
@@ -201,8 +233,6 @@ export function createMcpToolDefinition(options: {
 	getClient: () => Promise<McpToolCaller>;
 	/** Whether `read_mcp_resource` can read the server's resources. */
 	readableResources?: () => boolean;
-	/** experimental.mcpFlattenRoot: merge root anyOf/oneOf/allOf into one object schema. */
-	flattenRoot?: boolean;
 }): ToolDefinition<TSchema, McpToolDetails> {
 	const { server, tool } = options;
 	const title = tool.title ?? tool.annotations?.title;
@@ -214,28 +244,89 @@ export function createMcpToolDefinition(options: {
 		label,
 		description: tool.description?.trim() || title || `MCP tool ${tool.name} from server ${server}`,
 		// An object schema, which is what TypeBox schemas are at runtime.
-		parameters: normalizeMcpInputSchema(tool.inputSchema, { flattenRoot: options.flattenRoot }) as unknown as TSchema,
+		parameters: normalizeMcpInputSchema(tool.inputSchema) as unknown as TSchema,
 		// A JSON schema object, which is what TypeBox schemas are at runtime.
 		outputSchema: createMcpResultSchema(tool.outputSchema) as unknown as TSchema,
 		exposure: toToolExposure(options.exposure),
 		namespace: options.namespace,
 		...(annotations ? { annotations } : {}),
 		...createMcpToolRenderers(label),
-		async execute(_toolCallId, params, signal, onUpdate) {
+		async execute(_toolCallId, params, signal, onUpdate, ctx) {
 			const client = await options.getClient();
-			const result = await client.callTool(tool.name, (params ?? {}) as Record<string, unknown>, {
+			const maxResultSizeChars = readMaxResultSizeChars(tool);
+			const retryOnTransportDrop = Boolean(tool.annotations?.readOnlyHint || tool.annotations?.idempotentHint);
+			const callPromise = client.callTool(tool.name, (params ?? {}) as Record<string, unknown>, {
 				signal,
 				timeoutMs: options.timeoutMs,
+				retryOnTransportDrop,
 				onProgress: (progress) => {
 					const total = progress.total === undefined ? "" : `/${progress.total}`;
 					const text = progress.message ?? `Progress ${progress.progress}${total}`;
 					onUpdate?.({ content: [{ type: "text", text }], details: { server, tool: tool.name } });
 				},
 			});
-			return convertMcpResult(server, tool.name, result, {
-				readableResources: options.readableResources?.(),
-				redactError: client.redactErrorText ? (text) => client.redactErrorText!(text) : undefined,
+
+			const redactError = client.redactErrorText ? (text: string) => client.redactErrorText!(text) : undefined;
+			const autoBgMs = ctx?.hasUI === true ? resolveMcpAutoBackgroundMs() : 0;
+			if (autoBgMs <= 0) {
+				const result = await callPromise;
+				return convertMcpResult(server, tool.name, result, {
+					readableResources: options.readableResources?.(),
+					maxResultSizeChars,
+					redactError,
+				});
+			}
+
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			const raced = await Promise.race([
+				callPromise.then((result) => ({ kind: "done" as const, result })),
+				new Promise<{ kind: "background" }>((resolve) => {
+					timer = setTimeout(() => resolve({ kind: "background" }), autoBgMs);
+					timer.unref?.();
+				}),
+			]);
+			if (timer !== undefined) clearTimeout(timer);
+
+			if (raced.kind === "done") {
+				return convertMcpResult(server, tool.name, raced.result, {
+					readableResources: options.readableResources?.(),
+					maxResultSizeChars,
+					redactError,
+				});
+			}
+
+			const reg = sharedRegistry();
+			const rec = reg.add({
+				name: `${server}/${tool.name}`,
+				command: `mcp call ${server}/${tool.name}`,
+				cwd: ctx?.cwd ?? process.cwd(),
+				awaited: false,
+				repeatable: false,
 			});
+			void callPromise.then(
+				async (result) => {
+					const converted = await convertMcpResult(server, tool.name, result, {
+						readableResources: options.readableResources?.(),
+						maxResultSizeChars,
+						redactError,
+					});
+					reg.push(rec, `${textOf(converted.content)}\n`);
+					reg.finish(rec, { exitCode: result.isError ? 1 : 0 });
+				},
+				(err: unknown) => {
+					reg.push(rec, `${err instanceof Error ? err.message : String(err)}\n`);
+					reg.finish(rec, { exitCode: 1 });
+				},
+			);
+			return {
+				content: [
+					{
+						type: "text",
+						text: `MCP call ${server}/${tool.name} exceeded ${autoBgMs}ms and was moved to background (run id: ${rec.id}).`,
+					},
+				],
+				details: { server, tool: tool.name },
+			};
 		},
 	};
 }

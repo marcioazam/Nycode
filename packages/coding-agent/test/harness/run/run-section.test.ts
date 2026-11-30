@@ -4,11 +4,12 @@
 // when a function runs (never at module load), so they are set in beforeAll; vi.stubEnv would be undone before each
 // test by the vitest config (unstubEnvs).
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { getBinDir } from "../../../src/config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import { extractPid, instrument } from "../../../src/extensions/run/detect.ts";
 import runExtension, { finishMessage } from "../../../src/extensions/run/index.ts";
@@ -250,6 +251,26 @@ describe("processos", () => {
 		// o filho em background ignora SIGINT e fica órfão se o pai morre antes: TERM/KILL ainda o alcançam
 		await until(() => family.every((p) => !alive(p)), 3000);
 		expect(r.exitCode).toBeUndefined(); // exit desconhecido
+	});
+
+	it("startShell usa getShellConfig(shellPath) e getShellEnv() com getBinDir() no PATH", async () => {
+		const reg = mkReg();
+		const rEnv = startShell(reg, { command: 'printf "%s\\n" "$PATH"', cwd: tmp });
+		await until(() => rEnv.state !== "running", 5000);
+		pollOnce(reg, false);
+		expect(rEnv.tail.join("\n")).toContain(getBinDir());
+
+		const customShell = join(tmp, "custom-run-shell.sh");
+		writeFileSync(customShell, '#!/bin/sh\necho "CUSTOM_SHELL:$*"\n');
+		chmodSync(customShell, 0o755);
+		const rCustom = startShell(reg, { command: "hello-world", cwd: tmp, shellPath: customShell });
+		await until(() => rCustom.state !== "running", 5000);
+		pollOnce(reg, false);
+		expect(rCustom.tail.join("\n")).toContain("CUSTOM_SHELL:-c hello-world");
+
+		expect(() => startShell(reg, { command: "true", cwd: tmp, shellPath: join(tmp, "missing-shell") })).toThrow(
+			/Custom shell path not found/,
+		);
 	});
 });
 

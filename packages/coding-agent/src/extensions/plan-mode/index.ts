@@ -12,18 +12,16 @@
  * - Progress tracking widget during execution
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage } from "@nycode/ai";
 import { Key } from "@nycode/tui";
-import { Type } from "typebox";
+import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import {
 	type ApprovedPlanSnapshot,
-	CANCEL_RULE,
-	DONE_RULE,
 	DriftWatch,
 	executionFraming,
 	FramingLatch,
@@ -39,6 +37,9 @@ import { PLAN_MODE_CHANNEL, TODO_STEP_DONE_CHANNEL } from "../_shared/events/pla
 import { isGoalActive } from "../_shared/goal/goal-state.ts";
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
 import { hudTheme } from "../subagent/fleet-ui/style/palette.ts";
+import { type PlanActionHost, promptPlanNextAction } from "./actions/clear-context.ts";
+import { registerEnterPlanModeTool, registerPlanModeCompleteTool } from "./actions/enter-tool.ts";
+import { resolvePlanWorkflowSkillPath } from "./actions/skill-path.ts";
 import { openPlanFile, planMarkdown } from "./manage.ts";
 import {
 	findLast,
@@ -60,16 +61,16 @@ import { createStepPublisher } from "./sync/todo-sync.ts";
 import {
 	isPlanModeToolAllowed,
 	isSafeCommand,
-	lintPlan,
 	markCompletedSteps,
 	type PlanToolPolicy,
 	plansDir,
-	planToTodos,
 	restoredPlanState,
 	type TodoItem,
 	todoRowsProgress,
 	todosToItems,
 } from "./utils.ts";
+
+const PLAN_ACTIVE_SLOT = Symbol.for("nycode.plan-mode-active");
 
 export default function planModeExtension(nycode: ExtensionAPI): void {
 	let planModeEnabled = false;
@@ -175,34 +176,51 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	/** Lint rejections since the last accepted plan or the last entry into plan mode. */
 	let lintRejections = 0;
 
+	function readPlanConfig(): { plansDirectory?: string; showClearContextOnPlanAccept: boolean } {
+		const rawPlan = (nycode.getSettings()?.plan ?? {}) as {
+			plansDirectory?: unknown;
+			showClearContextOnPlanAccept?: unknown;
+		};
+		return {
+			plansDirectory: typeof rawPlan.plansDirectory === "string" ? rawPlan.plansDirectory : undefined,
+			showClearContextOnPlanAccept:
+				typeof rawPlan.showClearContextOnPlanAccept === "boolean" ? rawPlan.showClearContextOnPlanAccept : true,
+		};
+	}
+
+	function effectivePlansDir(ctx?: ExtensionContext): string {
+		return plansDir(readPlanConfig().plansDirectory, ctx?.cwd);
+	}
+
 	function ensurePlanFile(ctx: ExtensionContext): void {
 		if (planFile) return;
 		const sid = (ctx.sessionManager as { getSessionId?: () => string }).getSessionId?.();
 		const id = sid ? sid.slice(0, 8) : `plan-${Date.now()}`;
-		planFile = join(plansDir(), `${new Date().toISOString().slice(0, 10)}-${id}.md`);
+		planFile = join(effectivePlansDir(ctx), `${new Date().toISOString().slice(0, 10)}-${id}.md`);
 		setPlanPath(planFile);
 	}
 
 	/** Registry and user allowlist the plan-mode verdict reads; fresh on each call (MCP servers connect late, settings reload). */
-	const toolPolicy = (): PlanToolPolicy => ({
+	const toolPolicy = (ctx?: ExtensionContext): PlanToolPolicy => ({
 		tools: nycode.getAllTools?.() ?? [],
 		userReadOnly: resolveNycodeSettings(nycode.getSettings(), process.env).plan.readOnlyTools,
+		cwd: ctx?.cwd,
+		activePlanFile: planFile || undefined,
 	});
 
 	const registeredTools = (): Set<string> => new Set((nycode.getAllTools?.() ?? []).map((tool) => tool.name));
 
-	function enterPlanTools(): void {
+	function enterPlanTools(ctx?: ExtensionContext): void {
 		savedTools = nycode.getActiveTools();
 		toolsAtSave = registeredTools();
-		nycode.setActiveTools(planActiveTools());
+		nycode.setActiveTools(planActiveTools(ctx));
 	}
 
 	/** The fixed plan set plus the MCP tools that were active and are read-only (readOnlyHint or the user's list). */
-	function planActiveTools(): string[] {
-		const policy = toolPolicy();
-		const mcp = savedTools.filter(
-			(t) => t.startsWith("mcp__") && isPlanModeToolAllowed(t, {}, plansDir(), policy).ok,
-		);
+	function planActiveTools(ctx?: ExtensionContext): string[] {
+		const policy = toolPolicy(ctx);
+		const dir = effectivePlansDir(ctx);
+		const mcp = savedTools.filter((t) => t.startsWith("mcp__") && isPlanModeToolAllowed(t, {}, dir, policy).ok);
 		return [...PLAN_MODE_TOOLS.filter((t) => savedTools.includes(t)), ...mcp];
 	}
 
@@ -218,8 +236,9 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		toolsAtSave = new Set();
 	}
 
-	/** Hooks report Claude's permission_mode from this bus state. */
+	/** Hooks and subagent spawners read plan-mode state from this bus channel and slot (no global process.env mutation). */
 	function publishPlanState(): void {
+		(globalThis as Record<symbol, unknown>)[PLAN_ACTIVE_SLOT] = planModeEnabled;
 		nycode.events.emit(PLAN_MODE_CHANNEL, { active: planModeEnabled });
 	}
 
@@ -287,7 +306,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 
 		if (planModeEnabled) {
 			ensurePlanFile(ctx);
-			enterPlanTools();
+			enterPlanTools(ctx);
 			ctx.ui.notify(`Plan mode enabled. Tools: ${nycode.getActiveTools().join(", ")}`);
 		} else {
 			restoreTools();
@@ -365,49 +384,32 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		endExecution(ctx, `**Plan Complete!**\n\n${completedList}`);
 	}
 
-	// Leave plan mode and start a turn that executes the plan
-	function startExecution(ctx: ExtensionContext): void {
-		planModeEnabled = false;
-		executionMode = todoItems.length > 0;
-		planFromTool = false;
-		restoreTools();
-		publishPlanState();
-		updateStatus(ctx);
-
-		approved = planFile ? snapshotPlan(planFile) : undefined;
-		// Persist before the turn: a crash before the first turn_end must resume into
-		// execution, not back into plan mode.
-		persistState();
-		const execMessage =
-			todoItems.length > 0
-				? `Execute the plan. Start with: ${todoItems[0].text}\n${DONE_RULE}\nThe plan steps are already in the todo list and follow the tags; do not add them again.\n${CANCEL_RULE}\nFirst materialize the plan file ${planFile} into the repository's /docs record (or the task's existing record) before changing code.\n${PLAN_ENDED_NOTE}`
-				: `Execute the plan you just created.\n${PLAN_ENDED_NOTE}`;
-		nycode.sendMessage(
-			{ customType: "plan-mode-execute", content: execMessage, display: true },
-			{ triggerTurn: true },
-		);
-	}
-
-	// Ask the user how to proceed after a plan is ready
-	async function promptPlanNextAction(ctx: ExtensionContext): Promise<void> {
-		const choice = await ctx.ui.select("Plan mode - what next?", [
-			todoItems.length > 0 ? "Execute the plan (track progress)" : "Execute the plan",
-			"Stay in plan mode",
-			"Refine the plan",
-		]);
-
-		if (choice?.startsWith("Execute")) {
-			startExecution(ctx);
-		} else if (choice === "Refine the plan") {
+	const planActionHost: PlanActionHost = {
+		getTodoItems: () => todoItems,
+		getPlanFile: () => planFile,
+		beginExecutionState: (ctx) => {
+			planModeEnabled = false;
+			executionMode = todoItems.length > 0;
 			planFromTool = false;
-			const refinement = await ctx.ui.editor("Refine the plan:", "");
-			if (refinement?.trim()) {
-				// A bare send throws (and is silently swallowed) while the agent is
-				// streaming, so mid-stream invocations queue as a follow-up turn.
-				nycode.sendUserMessage(refinement.trim(), ctx.isIdle() ? {} : { deliverAs: "followUp" });
-			}
-		}
-	}
+			restoreTools();
+			publishPlanState();
+			updateStatus(ctx);
+			// The approved text, so a later edit of the plan file is reported as drift (achado 17).
+			approved = planFile ? snapshotPlan(planFile) : undefined;
+			persistState();
+		},
+		clearPlanFromTool: () => {
+			planFromTool = false;
+		},
+		shouldShowClearContext: () => readPlanConfig().showClearContextOnPlanAccept,
+	};
+
+	registerEnterPlanModeTool(nycode, {
+		isActive: () => planModeEnabled,
+		enter: (ctx) => {
+			if (!planModeEnabled) togglePlanMode(ctx);
+		},
+	});
 
 	// Rebuild completion state from assistant messages after the last execute marker
 	function rescanCompletion(entries: SessionEntry[]): void {
@@ -443,74 +445,20 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		},
 	});
 
-	nycode.registerTool({
-		name: "plan_mode_complete",
-		label: "Plan complete",
-		description:
-			'Submit the finished plan for user review while in plan mode. Pass the full plan as numbered steps (1. ... 2. ...). Call this exactly once, when the plan is ready. The first line states the tier ("Tier: Tn (signals)"); the plan is linted and saved to the plan file. Pass "@file" to submit the plan file as it is.',
-		parameters: Type.Object({ plan: Type.String({ description: "The complete numbered plan" }) }),
-		async execute(
-			_id,
-			params,
-			_signal,
-			_onUpdate,
-			ctx,
-		) /* NOSONAR typescript:S7503 - nycode types a tool execute as returning a Promise */ {
-			if (!planModeEnabled) {
-				return { content: [{ type: "text", text: "Not in plan mode; tool ignored." }], details: {} };
-			}
+	registerPlanModeCompleteTool(nycode, {
+		isActive: () => planModeEnabled,
+		ensurePlanFile: (ctx) => {
 			if (!planFile) ensurePlanFile(ctx);
-			const fromFile = params.plan.trim() === "@file";
-			let plan = params.plan;
-			if (fromFile) {
-				try {
-					plan = readFileSync(planFile, "utf8");
-				} catch {
-					plan = "";
-				}
-				if (plan.trim() === "") {
-					return { content: [{ type: "text", text: "No plan file to submit; pass the plan text." }], details: {} };
-				}
-			}
-			const problems = lintPlan(plan);
-			const save = (): void => {
-				try {
-					mkdirSync(dirname(planFile), { recursive: true });
-					writeFileSync(planFile, plan);
-				} catch {
-					/* a failed save must not fail the tool */
-				}
-			};
-			if (problems.length > 0 && lintRejections < 2) {
-				lintRejections++;
-				if (!fromFile) save();
-				const list = problems.map((p) => `- ${p}`).join("\n");
-				return {
-					content: [
-						{
-							type: "text",
-							text: `Plan not accepted. It was saved to ${planFile}. Fix these there with the edit tool, then call plan_mode_complete with plan "@file" (do not resend the plan):\n${list}`,
-						},
-					],
-					details: {},
-				};
-			}
-			if (!fromFile) save();
-			lintRejections = 0;
-			todoItems = planToTodos(plan);
+			return planFile;
+		},
+		getLintRejections: () => lintRejections,
+		setLintRejections: (count) => {
+			lintRejections = count;
+		},
+		acceptPlan: (todos) => {
+			todoItems = todos;
 			planFromTool = true;
 			persistState();
-			const unresolved = problems.length > 0 ? ` Unresolved lint: ${problems.join("; ")}` : "";
-			return {
-				content: [
-					{
-						type: "text",
-						text: `Plan submitted and saved to ${planFile}. The user will now review it.${unresolved}`,
-					},
-				],
-				details: {},
-				terminate: true,
-			};
 		},
 	});
 
@@ -540,10 +488,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	// activates tools registered after the restriction was applied (an MCP server
 	// connecting during session_start, or a mid-session list_changed refresh), so the
 	// set alone leaks write-capable tools into plan mode.
-	nycode.on("tool_call", (event, _ctx) => {
-		// children spawn from process.env during the call, so the marker tracks the mode at every call
-		if (planModeEnabled || planChild) process.env[PLAN_CHILD_ENV] = "1";
-		else delete process.env[PLAN_CHILD_ENV];
+	nycode.on("tool_call", (event, ctx) => {
 		if (!planModeEnabled) {
 			if (!planChild) return;
 			if (event.toolName === "edit" || event.toolName === "write")
@@ -564,7 +509,8 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 				reason: `Plan mode: tool blocked (read-only mode). Press Ctrl+Shift+P to leave plan mode first.\nTool: ${event.toolName}`,
 			};
 		}
-		const verdict = isPlanModeToolAllowed(event.toolName, event.input, plansDir(), toolPolicy());
+		ensurePlanFile(ctx);
+		const verdict = isPlanModeToolAllowed(event.toolName, event.input, effectivePlansDir(ctx), toolPolicy(ctx));
 		if (!verdict.ok) {
 			return {
 				block: true,
@@ -595,7 +541,9 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		const emission = latch.next(phase());
 		const remaining = todoItems.filter((t) => !t.completed).map((t) => `${t.step}. ${t.text}`);
 		const parts = [
-			emission.kind === "enter_planning" ? planningFraming(planFile) : undefined,
+			emission.kind === "enter_planning"
+				? planningFraming(planFile, resolvePlanWorkflowSkillPath(getAgentDir()))
+				: undefined,
 			emission.kind === "enter_executing" ? executionFraming(remaining.join("\n")) : undefined,
 			phase() === "executing" ? drift.check(approved) : undefined,
 		].filter((part) => part !== undefined);
@@ -647,7 +595,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		// The menu only follows a plan accepted by plan_mode_complete in a run the user did not interrupt.
 		if (!ctx.hasUI || !planFromTool || last?.stopReason === "aborted") return;
 		planFromTool = false;
-		await promptPlanNextAction(ctx);
+		await promptPlanNextAction(nycode, ctx, planActionHost);
 	});
 
 	// Rebuilds the plan from the current branch: session start/resume (`fromFlag`: the --plan flag applies) and /tree or rewind (D6).
@@ -722,7 +670,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 			// nycode has registered since, so it stays scoped to this branch.
 			savedTools = restored.savedTools ?? nycode.getActiveTools();
 			toolsAtSave = registeredTools();
-			nycode.setActiveTools(planActiveTools());
+			nycode.setActiveTools(planActiveTools(ctx));
 			// --plan enters plan mode without ever toggling, so nothing has persisted yet
 			// and a /reload would find no snapshot to restore from. Record it now, while
 			// the active set still says what was there before the restriction.
@@ -784,7 +732,10 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	nycode.on("session_shutdown", () => {
 		permissionCtx = undefined;
 		const g = globalThis as Record<symbol, unknown>;
-		if (g[PLAN_CONTROLLER_SLOT] === planController) delete g[PLAN_CONTROLLER_SLOT];
+		if (g[PLAN_CONTROLLER_SLOT] === planController) {
+			delete g[PLAN_CONTROLLER_SLOT];
+			delete g[PLAN_ACTIVE_SLOT];
+		}
 	});
 	// nycode permission-control END
 
