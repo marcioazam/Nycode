@@ -251,7 +251,7 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	const { agents, defaultCwd, nycode, deliver, makeDetails, skillRoots, availableModels, projectApproved } = context;
 	const target = backgroundTarget(params, agents, makeDetails);
 	if ("content" in target) return target;
-	// Per-call isolation and turn cap (Claude Code audit) and output contract (oh-my-pi audit finding 15), as the
+	// Per-call isolation and turn cap (Claude Code audit) and output contract (OhMyPi audit finding 15), as the
 	// foreground path applies them.
 	const { outputSchema } = params;
 	const overridden = applyCallOverrides(target.agent, { isolation: params.isolation, maxTurns: params.maxTurns });

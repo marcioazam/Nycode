@@ -28,7 +28,7 @@ export interface TransportOptions {
 	skipHttpsUpgrade?: boolean;
 }
 
-/** What a REST call adds to the plain GET (oh-my-pi audit finding 18), spread into TransportOptions. */
+/** What a REST call adds to the plain GET (OhMyPi audit finding 18), spread into TransportOptions. */
 export interface HttpRequestInit {
 	method: "GET" | "POST";
 	headers?: Record<string, string>;

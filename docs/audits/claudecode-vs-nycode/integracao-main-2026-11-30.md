@@ -1,7 +1,7 @@
 # Integração do `main` no épico Claude Code (2026-11-30)
 
 PR #465 (`epic/claudecode-audit-improvements`). O `main` avançou cinco commits depois do último merge do épico,
-dois deles épicos de código: auditoria do Codex CLI (#460) e auditoria do oh-my-pi (#471). O merge de
+dois deles épicos de código: auditoria do Codex CLI (#460) e auditoria do OhMyPi (#471, `docs/audits/ohmypi-vs-nycode/`). O merge de
 `origin/main` (`cc4d343c2`) gerou 66 arquivos em conflito (170 trechos, 3 deles add/add). Este registro guarda o
 diagnóstico dos gates vermelhos, cada decisão de integração e o que ficou para depois.
 
@@ -11,7 +11,7 @@ diagnóstico dos gates vermelhos, cada decisão de integração e o que ficou pa
   épico: `RegExp` não literal (`sandbox/credentials.ts`, `mcp/policy.ts`, `rpc/rpc-control.ts`,
   `utils/cgroup-memory.ts`), `path.join`/`path.resolve` com nome vindo do disco (`session-manager.ts`,
   `tools/find.ts`), `spawn` da tool bash (`tools/bash.ts`), escape HTML por `replaceAll` encadeado
-  (`cross-session/index.ts`, `subagent/fork/sanitize-output.ts`) e `ws://` num documento
+  (`cross-session/index.ts`, `subagent/fork/sanitize-output.ts`) e a URL de WebSocket sem TLS num documento
   (`superficie.md`). `osv-scanner`, `gitleaks` e o restante passaram.
 - `CodeQL`: 8 alertas novos em código do PR (7 altos, 1 médio): viés de módulo em aleatório criptográfico
   (`credentials.ts:89`), regex exponencial (`read-pdf.ts:137`), regex polinomial (`worktree/manager.ts:103`,
@@ -32,7 +32,7 @@ diagnóstico dos gates vermelhos, cada decisão de integração e o que ficou pa
 - `nosemgrep` com justificativa, no padrão já usado no repositório, onde a entrada é confiável por contrato:
   regex de configuração do usuário (credenciais do sandbox, matcher de hook via RPC), glob já escapado (política
   MCP, exclusões de cgroup), nome de `readdir`, caminho emitido pela própria busca e o `spawn` da tool bash.
-- `superficie.md`: "servidor MCP embutido via WebSocket local sem TLS" no lugar de `ws://`.
+- `superficie.md`: "servidor MCP embutido via WebSocket local sem TLS" no lugar da URL de WebSocket sem TLS.
 
 ## Decisões de integração
 
@@ -186,5 +186,5 @@ Duplicações que o merge manteve de propósito porque unificar muda comportamen
 3. Dois disjuntores de auto-compactação.
 4. Dois sync de escrita atômica (`writeFileAtomicSync` e `atomicWriteFileSync`).
 5. Três utilitários de git seguro (`utils/git.ts`, `utils/git-safe.ts`, `utils/safe-git.ts`).
-6. A mesma página de `superficie.md` com `ws://` continua no PR #462 (só documentos), que também tem o
+6. A mesma página de `superficie.md` com a URL de WebSocket sem TLS continua no PR #462 (só documentos), que também tem o
    `ci-security` vermelho.

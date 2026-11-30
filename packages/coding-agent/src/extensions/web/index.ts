@@ -473,7 +473,7 @@ export default function webExtension(nycode: ExtensionAPI) {
 	);
 	// Read per call: `tools.timeouts.web_fetch` (default 20 s) may change while the session runs.
 	const fetchTimeoutMs = () => resolveNycodeSettings(nycode.getSettings(), process.env).tools.timeouts.web_fetch;
-	// A REST backend configured through the environment (NYCODE_WEB_SEARCH_BACKEND + its key, oh-my-pi audit
+	// A REST backend configured through the environment (NYCODE_WEB_SEARCH_BACKEND + its key, OhMyPi audit
 	// finding 18) answers web_search ahead of the settings provider.
 	const backend = configuredSearchBackend();
 	let searchRegistered = false;

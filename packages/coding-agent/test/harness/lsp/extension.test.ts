@@ -9,7 +9,8 @@ import { CONFIG_DIR_NAME, ENV_AGENT_DIR } from "../../../src/config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES } from "../../../src/core/tools/truncate.ts";
 import { hasConfiguredLspServers } from "../../../src/extensions/lsp/_shared/config/config.ts";
-import lspExtension, { formatUnknownResult } from "../../../src/extensions/lsp/index.ts";
+import lspExtension from "../../../src/extensions/lsp/index.ts";
+import { formatUnknownResult } from "../../../src/extensions/lsp/render.ts";
 
 const fakeServer = fileURLToPath(new URL("./fixtures/fake-server.mjs", import.meta.url));
 const savedAgentDir = process.env[ENV_AGENT_DIR];

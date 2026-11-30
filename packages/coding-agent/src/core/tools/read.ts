@@ -413,7 +413,7 @@ export function createReadToolDefinition(
 
 				(async () => {
 					try {
-						// db.sqlite:table, data.json?q=.path, pkg.zip:member (oh-my-pi audit finding 23, opt-in).
+						// db.sqlite:table, data.json?q=.path, pkg.zip:member (audit finding 23, opt-in).
 						const structured = structuredReadEnabled()
 							? await readStructured(path, (file) => resolveReadPathAsync(file, ctx?.cwd || cwd), {
 									offset,
