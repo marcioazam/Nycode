@@ -69,4 +69,25 @@ Cada achado é um commit independente sobre a base da PR; `git revert <commit>` 
 
 ## Verificação
 
-Preenchida abaixo após o gate na HEAD final.
+Gate local completo na HEAD de código `980e94747` (branch integrada com `origin/main` `a58854f91` no merge `76980335d`). O commit seguinte (`docs(audit): record the final gate`) só altera documentos de `docs/audits/codex-vs-nycode/`; nele rodaram de novo `npm run check` e `scripts/ci/run-static.sh` (os gates que leem docs), e o `./test.sh` de `980e94747` vale pela mesma árvore de código (provenance: nenhum arquivo fora de `docs/` mudou).
+
+| Gate | Comando | Resultado |
+|---|---|---|
+| Check | `npm run check` | `CHECK_EXIT=0`, "Checked 3534 files … No fixes applied", `tsc --noEmit` limpo |
+| Testes não-e2e | `./test.sh` | `TEST_EXIT=0`; 0 falhas (por exemplo, coding-agent 7594 passed / 55 skipped, ai 2033 passed / 885 skipped, tui 8748 passed / 9 expected fail) |
+| p3 (tocado: `supervisor.ts`) | `npm run check` em `apps/p3`; `node --conditions=source --test "test/*.test.ts" "test/kit/*.test.ts" "plugins/**/*.test.ts"` com Node 26.13.1 | check `P3_CHECK_EXIT=0`; testes 39/39, `P3_TEST_EXIT=0` |
+| Static | `scripts/ci/run-static.sh` | `STATIC_EXIT=0`; markdownlint, structure, ruff, mypy, shellcheck, bench oracles, pytest e diff-cover ≥ 80 ok |
+| Test gaming | `doces.py --base origin/main` | TRAVESSURA heurística, revisada item a item abaixo |
+| CI remoto | push de `980e94747` | ver o corpo da PR #460 e o `gh pr checks 460` final |
+
+`doces-ou-travessuras` (12 high, 4 review), revisão:
+
+- 11 `special-case` (`ai/utils/error-body.ts:47`, `chord/sqlite/node.ts:56,270,341`, `cli/args.ts:84,100`, `cli/initial-message.ts:67`, `goal/session.ts:65,78`, `utils/version-check.ts:98`, `mcp/input-schema.ts:120`): retornos de tag de tagged union (`"error"`, `"ok"`, `"empty"`, `"object"`) ou checagens de tipo em fronteira de confiança; nenhum ramo depende de literal de teste.
+- `mcp/test/input-schema.test.ts:14` "test removed": o teste foi renomeado para "keeps the schema's own keywords when within the byte cap", com o mesmo corpo.
+- 4 `REVIEW` (`ai/test/bedrock-convert-messages.test.ts:341,342,443`, `ai/test/lax-message-content.test.ts:86`): o achado 29 remove `toolResult` órfão; os fixtures ganharam a tool call do assistente que antes faltava, e as contagens refletem a mensagem que agora fica. A asserção de conteúdo (`<empty>`) foi mantida.
+
+Contratos de teste alterados nesta rodada, com motivo:
+
+- `test/footer-data-provider.test.ts`: o mock identificava o comando por `args[1]`; os argumentos ganharam o prefixo `-c` do achado 25, e o mock passou a procurar o subcomando. A asserção ficou mais forte (timeout e env sem `GIT_DIR`).
+- `ai/test/jwt-and-oauth-validation.test.ts`: o erro de validação de token agora lista só os nomes dos campos (contrato do #459 em `openai-codex-oauth.test.ts`), em vez do payload redigido; o teste verifica a mensagem exata e a ausência dos quatro segredos.
+- `test/interactive-mode-extension-dialogs.test.ts`: os Enter dos pedidos de permissão chegam depois da guarda de 400 ms do achado 27 (relógio `Date` falso); as asserções de empilhamento não mudaram.

@@ -67,4 +67,4 @@ Legenda: **feito**; **flag** = implementado atrás da flag indicada (desligada);
 
 ## Verificação
 
-Registrada em [RELATORIO-FINAL.md](RELATORIO-FINAL.md#verificação), com comando, resultado e SHA testado.
+Gate local na HEAD de código `980e94747`: `npm run check` (`CHECK_EXIT=0`), `./test.sh` (`TEST_EXIT=0`), p3 check + 39/39 testes (Node 26.13.1), `scripts/ci/run-static.sh` (`STATIC_EXIT=0`, diff-cover ≥ 80) e `doces-ou-travessuras` revisado. Detalhes, contratos de teste alterados e o CI remoto: [RELATORIO-FINAL.md](RELATORIO-FINAL.md#verificação). `bench-pr`: dispensado pelo dono; nenhuma flag nova vem ligada, então o delta esperado no comportamento do modelo é zero.
