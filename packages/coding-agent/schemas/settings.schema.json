@@ -1076,6 +1076,16 @@
           "description": "grep and find: refuse match-everything patterns, smart case, exclude globs, page cursor, grep rows grouped by file with a git mark, weak find results cut to samples. Eval-gated, off by default. NYCODE_EXP_SEARCH_V2 takes precedence.",
           "default": false
         },
+        "contentGuards": {
+          "type": "boolean",
+          "description": "Scan read and web_fetch text for content aimed at the model (hidden characters, directives for summaries, script or credential links) and append an advisory; stop a write that would remove 60% or more of a curated document (docs, plans, agent files) of 40+ lines. Eval-gated, off by default. NYCODE_EXP_CONTENT_GUARDS takes precedence.",
+          "default": false
+        },
+        "memorySearch": {
+          "type": "boolean",
+          "description": "Add a deferred memory_search tool (SQLite FTS5 index beside the memory notes, with hit counts) and note#section reads. Eval-gated, off by default. NYCODE_EXP_MEMORY_SEARCH takes precedence.",
+          "default": false
+        },
         "contextIndex": {
           "type": "boolean",
           "description": "Index tool output above 8 KiB (in-memory SQLite FTS5) and show its head, matching chunks and tail with a handle for a context_search tool; after a compaction, restore a 2 KiB block of recent requests, edited files and open errors. Eval-gated, off by default. NYCODE_EXP_CONTEXT_INDEX takes precedence.",

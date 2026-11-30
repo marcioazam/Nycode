@@ -199,6 +199,7 @@ describe("memory extension", () => {
 				tool = def;
 			},
 			registerCommand: (name: string, def: { handler: CommandHandler }) => commands.set(name, def.handler),
+			getSettings: () => ({}),
 		} as unknown as ExtensionAPI;
 		memoryExtension(api);
 		const notes: Array<[string, string]> = [];
@@ -222,7 +223,17 @@ describe("memory extension", () => {
 			);
 		const prompt = () =>
 			handlers.get("before_agent_start")?.({ systemPrompt: "base" }, ctx) as { systemPrompt: string } | undefined;
-		return { store, save, prompt, notes, ctx, pin: (args: string) => commands.get("memory")?.(args, ctx) };
+		const read = (name: string) =>
+			(tool as ToolDefinition).execute(
+				"c2",
+				{ action: "read", name } as never,
+				undefined,
+				undefined,
+				ctx as never,
+			) as Promise<{
+				content: { text: string }[];
+			}>;
+		return { store, save, read, prompt, notes, ctx, pin: (args: string) => commands.get("memory")?.(args, ctx) };
 	}
 
 	it("refuses a poisoned or secret-bearing save without touching the store", async () => {
@@ -238,6 +249,19 @@ describe("memory extension", () => {
 		expect(existsSync(join(store, INDEX_FILE))).toBe(false);
 		await save({ name: "n", description: "a clean note", content: "The user prefers short answers." });
 		expect(readFileSync(join(store, INDEX_FILE), "utf8")).toContain("a clean note");
+	});
+
+	// Achado 19 (B-08): <private> blocks never reach disk, and memory_search's note#section opens one section.
+	it("redacts private blocks on save and reads one section by note#section", async () => {
+		const { store, save, read } = harness();
+		await save({
+			name: "deploy",
+			description: "deploy notes",
+			content: "# Deploy\nblue-green <private>vpn pw</private>\n## Rollback\nmake rollback",
+		});
+		expect(readFileSync(join(store, "deploy.md"), "utf8")).toContain("blue-green [private]");
+		expect((await read("deploy#rollback")).content[0]?.text).toBe("## Rollback\nmake rollback");
+		expect((await read("deploy#nope")).content[0]?.text).toContain("blue-green");
 	});
 
 	it("never lets the memory tool write STANDING.md", async () => {

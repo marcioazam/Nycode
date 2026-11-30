@@ -10,6 +10,7 @@
 
 import { resolve } from "node:path";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { registerContentGuards } from "./content-guards.ts";
 import { generatedFileReason, isGeneratedFile } from "./generated-guard.ts";
 import { findImpossibleOldText, MAX_STREAM_EDIT_ABORTS, streamEditRedirect } from "./stream-edit-guard.ts";
 
@@ -17,6 +18,7 @@ export default function toolGuardsExtension(
 	nycode: ExtensionAPI,
 	env: Record<string, string | undefined> = process.env,
 ): void {
+	registerContentGuards(nycode);
 	const streamEditEnabled = env.NYCODE_STREAM_EDIT_GUARD === "1";
 	const generatedEnabled = env.NYCODE_GENERATED_GUARD === "1";
 	if (!streamEditEnabled && !generatedEnabled) return;

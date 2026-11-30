@@ -160,6 +160,15 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   (≤ 2 KiB) uma vez depois de cada compactação. Desvio: o banco é em memória por sessão, não um arquivo WAL `0600`
   — nada a limpar em disco e nenhum dado de saída de ferramenta persistido.
 
+- Achado 19: o scanner de escrita da memória já veio no A-03. Feito: aviso `<security_advisory>` em `read`/`web_fetch`
+  com Unicode invisível, diretivas para sobreviver a resumos ou links de script/credencial; bloqueio de `write` que
+  deixa menos de 40% das linhas de documento curado com 40+ linhas (confirmação na TUI; sem UI, bloqueado);
+  `memory_search` (FTS5 trigram em `.index.sqlite` `0600` ao lado das notas, `hit_count`/`last_hit_at`) com exposição
+  `deferred`, leitura `nota#seção` e redação de `<private>`. O teste do `tool-guards` que exigia zero hooks com as
+  flags desligadas passou a aceitar os 3 hooks inertes das guardas de conteúdo (a flag só é legível no
+  `session_start`). Não feito, por não ter onde se aplicar: a máquina de estados de arquivamento pós-compactação
+  (`ArchiveOutcome`) — a memória do nycode não arquiva nada na compactação.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -178,4 +187,5 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
 | 2 | B-01 (14) /goal | feito (opt-in por flag) | `core/goal/{verify,auditor,checks,progress}.ts`, `goal/{index,session}.ts`, `goal/README.md`, `_shared/goal/goal-evaluator.ts`; teste `goal/goal-checks` |
 | 2 | B-02 (13) lsp | feito (atrás de `experimental.lspV2`) | `core/lsp/{verdict,budget,cascade,actions}.ts`, `lsp/{index,client,tools,diagnostics}.ts`; teste `lsp/lsp-v2` |
 | 2 | B-04 (11) índice de contexto | feito (atrás de `experimental.contextIndex`) | `core/context-index/{store,replace,journal}.ts`, `contexto/context-index.ts`; teste `context-index/context-index` |
-| 2-3 | B-03, B-05, B-08..B-11 | pendente | |
+| 3 | B-08 (19) leitura, encolhimento, busca na memória | feito (atrás de `experimental.contentGuards` e `experimental.memorySearch`) | `core/content-safety/{scan,shrink}.ts`, `core/memory/fts-index.ts`, `tool-guards/content-guards.ts`, `memory/{index,search-tool}.ts`; testes `content-safety/content-safety`, `memory/scanner-standing`, `tool-guards` |
+| 2-3 | B-03, B-05, B-09..B-11 | pendente | |

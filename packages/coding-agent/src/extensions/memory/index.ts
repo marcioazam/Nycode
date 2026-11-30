@@ -18,8 +18,10 @@ import { getAgentDir } from "../../config.ts";
 import { StringEnum } from "../../core/extensions/nycode-ai-extension-view.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import { scanBlockMessage, scanMemoryContent } from "../../core/memory/content-scanner.ts";
+import { redactPrivate, sectionOf } from "../../core/memory/fts-index.ts";
 import { readStanding, STANDING_FILE, standingCommand, standingPromptText } from "../../core/memory/standing.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
+import { experimentalEnabled } from "../../core/settings-nycode.ts";
 import { withOrderedFileMutationQueues } from "../../core/tools/file-mutation-queue.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
@@ -32,6 +34,7 @@ import { errorMessage } from "../_shared/util/values.ts";
 import { capForContext, sliceBytes } from "../_shared/web/output-guard.ts";
 import { claudeFrontmatter, claudeMemoryDir, type MemoryStorage, memoryStorageSetting } from "./claude-store.ts";
 import { memoryNotice } from "./notice.ts";
+import { registerMemorySearch } from "./search-tool.ts";
 
 export const INDEX_FILE = "MEMORY.md";
 
@@ -267,10 +270,12 @@ async function saveMemory(
 }
 
 /** The read action: a memory's body, capped for context, or a not-found message. */
-function readMemory(dir: string, name: string): MemoryToolResult {
+function readMemory(dir: string, name: string, section?: string): MemoryToolResult {
 	try {
 		const body = fs.readFileSync(path.join(dir, `${name}.md`), "utf-8");
-		return { content: [{ type: "text", text: capForContext(body) }], details: {} };
+		// `note#section` (from memory_search) reads one section; an unknown heading falls back to the whole note
+		const text = (section ? sectionOf(body, section) : undefined) ?? body;
+		return { content: [{ type: "text", text: capForContext(text) }], details: {} };
 	} catch (error) {
 		// Only a missing file is "no such memory"; anything else (a directory in its place, a
 		// permission problem) sends the model hunting for a name that is actually there.
@@ -503,8 +508,13 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 	// touches the parent store. Read per call so tests can flip the env var.
 	const inSubagent = (): boolean => Boolean(process.env.NYCODE_SUBAGENT);
 
+	let searchRegistered = false;
 	nycode.on("session_start", (_event, ctx) => {
 		if (inSubagent()) return;
+		if (!searchRegistered && experimentalEnabled(nycode.getSettings(), process.env, "memorySearch")) {
+			searchRegistered = true;
+			registerMemorySearch(nycode, () => dir);
+		}
 		migrateLegacyStore(ctx.cwd);
 		const approved = isProjectApprovedSilently(ctx);
 		const settings = readMemorySettings(memorySettingsFiles(ctx.cwd, os.homedir(), approved));
@@ -601,19 +611,20 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		async execute(_id, params) {
 			const unavailable = memoryToolUnavailable();
 			if (unavailable) return unavailable;
-			const name = params.name ? slugifyName(params.name) : undefined;
+			const [rawName, section] = (params.name ?? "").split("#", 2);
+			const name = rawName ? slugifyName(rawName) : undefined;
 			const indexPath = path.join(dir, INDEX_FILE);
 
 			if (params.action === "save") {
 				// Memory is injected into every later session: hidden characters, injection and secrets never reach disk.
 				const blocked = scanBlockMessage(scanMemoryContent(`${name}\n${params.description}\n${params.content}`));
 				if (blocked) throw new Error(blocked);
-				return saveAction(indexPath, name, params.description, params.content);
+				return saveAction(indexPath, name, params.description, params.content && redactPrivate(params.content));
 			}
 
 			if (params.action === "read") {
 				if (!name) return { content: [{ type: "text" as const, text: "read requires name." }], details: {} };
-				return readMemory(dir, name);
+				return readMemory(dir, name, section);
 			}
 
 			if (params.action === "delete") return deleteAction(indexPath, name);

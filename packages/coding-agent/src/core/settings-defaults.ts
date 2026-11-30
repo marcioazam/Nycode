@@ -106,6 +106,8 @@ export const SETTINGS_DEFAULTS = {
 		searchV2: false,
 		lspV2: false,
 		contextIndex: false,
+		memorySearch: false,
+		contentGuards: false,
 	},
 	tools: { bash: { backgroundOnTimeout: false } },
 	todo: { staleReminder: true, sync: false },

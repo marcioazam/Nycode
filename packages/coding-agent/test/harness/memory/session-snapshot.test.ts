@@ -35,6 +35,7 @@ describe("memory extension session-frozen prompt snapshot", () => {
 				tool = def;
 			},
 			registerCommand: () => {},
+			getSettings: () => ({}),
 		} as unknown as ExtensionAPI;
 
 		memoryExtension(api);

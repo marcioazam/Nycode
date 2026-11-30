@@ -145,6 +145,16 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SEARCH_V2",
 		"grep and find: refuse match-everything patterns, smart case, exclude globs, page cursor, grep rows grouped by file with a git mark, weak find results cut to samples.",
 	),
+	contentGuards: exp(
+		"contentGuards",
+		"NYCODE_EXP_CONTENT_GUARDS",
+		"Scan read and web_fetch text for content aimed at the model (hidden characters, directives for summaries, script or credential links) and append an advisory; stop a write that would remove 60% or more of a curated document (docs, plans, agent files) of 40+ lines.",
+	),
+	memorySearch: exp(
+		"memorySearch",
+		"NYCODE_EXP_MEMORY_SEARCH",
+		"Add a deferred memory_search tool (SQLite FTS5 index beside the memory notes, with hit counts) and note#section reads.",
+	),
 	contextIndex: exp(
 		"contextIndex",
 		"NYCODE_EXP_CONTEXT_INDEX",

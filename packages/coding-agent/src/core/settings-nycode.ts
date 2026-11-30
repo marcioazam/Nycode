@@ -23,6 +23,8 @@ export const EXPERIMENTAL_ENV = {
 	searchV2: "NYCODE_EXP_SEARCH_V2",
 	lspV2: "NYCODE_EXP_LSP_V2",
 	contextIndex: "NYCODE_EXP_CONTEXT_INDEX",
+	memorySearch: "NYCODE_EXP_MEMORY_SEARCH",
+	contentGuards: "NYCODE_EXP_CONTENT_GUARDS",
 } as const;
 export type ExperimentalFeature = keyof typeof EXPERIMENTAL_ENV;
 
