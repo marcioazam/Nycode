@@ -223,12 +223,16 @@ function toHeaders(incoming: IncomingHttpHeaders): Headers {
  */
 export function pinnedHttpRequest(url: URL, options: PinnedRequestOptions): Promise<Response> {
 	const method = options.method ?? "GET";
-	const hasCustomHeaders = options.headers !== undefined && Object.keys(options.headers).length > 0;
-	if (method === "GET" && !hasCustomHeaders && options.body === undefined) {
+	const headerKeys = options.headers !== undefined ? Object.keys(options.headers) : [];
+	const onlyAcceptHeader =
+		headerKeys.length === 0 || (headerKeys.length === 1 && headerKeys[0].toLowerCase() === "accept");
+	if (method === "GET" && onlyAcceptHeader && options.body === undefined) {
+		const accept = headerKeys.length === 1 ? options.headers?.[headerKeys[0]] : undefined;
 		return httpFetch(url, {
 			signal: options.signal,
 			lookup: options.lookup,
 			userAgent: options.userAgent,
+			...(accept !== undefined ? { accept } : {}),
 		});
 	}
 

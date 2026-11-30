@@ -19,6 +19,7 @@ export interface TransportOptions {
 	signal: AbortSignal;
 	lookup: LookupFunction;
 	userAgent: string;
+	accept?: string;
 }
 
 /** Statuses the WHATWG Response constructor forbids a body on (per the fetch spec). */
@@ -44,7 +45,10 @@ export function httpFetch(url: URL, opts: TransportOptions): Promise<Response> {
 				method: "GET",
 				// Prefer markdown, as Claude's WebFetch does, so a content-negotiating
 				// server can return markdown directly and skip the lossy HTML conversion.
-				headers: { "User-Agent": opts.userAgent, Accept: "text/markdown, text/html;q=0.9, */*;q=0.8" },
+				headers: {
+					"User-Agent": opts.userAgent,
+					Accept: opts.accept ?? "text/markdown, text/html;q=0.9, application/pdf;q=0.8, */*;q=0.5",
+				},
 				signal: opts.signal,
 				lookup: opts.lookup,
 				// servername is left to default to url.hostname, so SNI and certificate
