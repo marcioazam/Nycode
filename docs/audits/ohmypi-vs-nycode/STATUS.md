@@ -1,50 +1,112 @@
 # Status de implementação (oh-my-pi v19.2.1 -> nycode)
 
-Atualizado em 2026-11-29. Branch `docs/ohmypi-vs-nycode-audit`, PR #452 (OPEN, base `main`).
+Atualizado em 2026-11-30. Branch `docs/ohmypi-vs-nycode-audit`, PR #452 (OPEN, base `main`).
 
 Referência de escopo: [backlog.md](backlog.md) (10 Classe A + 19 Classe B), fichas em `achados/01..29`.
 
-## Finalizado
+**Resultado: os 29 achados acionáveis estão implementados por completo, incluindo os recortes de médio/longo prazo das fichas (servidor ACP do 21, DAP do 23 e o modo hashline no produto do 13).** Os 10 de Classe A estão ligados por padrão. Nos 19 de Classe B, o que muda o comportamento do modelo fica atrás de uma flag `NYCODE_*` desligada por padrão até o eval de adoção (regra em "Decisões de design").
 
-### Trilha 1 — `7d0570d6b` (cache, contexto e memória)
+## Trilhas 1 a 3 (commits já publicados na branch)
 
-- **01** Isolamento de `<cwd>` do prefixo em cache: `buildAnthropicSystemBlocks` separa o bloco volátil em `packages/ai/src/api/anthropic-messages.ts`; vale para TUI, `-p` e subagentes (antes só o headless fazia `splitCwd`).
-- **02** `<memory>` congelado por sessão em `extensions/memory/index.ts` (snapshot no `session_start`), então `memory save` no meio da conversa não invalida o `cacheRead` de 1h.
-- **05** Deduplicação de arquivos de contexto contidos (`dedupeContainedContextFiles`) + prazo de descoberta `CONTEXT_DISCOVERY_DEADLINE_MS = 5s` em `core/resource-loader.ts` e `core/system-prompt.ts`.
-- **12** (pacote): `prewarm` com `maxTokens: 0` e fallback para 1 (`core/cache-warmer.ts`), `/btw` reaproveitando prefixo quente (`core/ephemeral-turn.ts` + `extensions/ui/btw.ts`), checkpoints de mensagem a cada 15 (`ANTHROPIC_CHECKPOINT_INTERVAL`) e `replay-policy` (`packages/agent/src/replay-policy.ts`, ligado em `agent-loop.ts`).
-- **29** (buffer): `withReplaySafeStreamRetry` em `packages/ai/src/utils/stream-replay-retry.ts`.
+| Trilha | Commit | Achados |
+|---|---|---|
+| 1 | `7d0570d6b` | 01, 02, 05, 12, 29 (buffer) |
+| 2 | `505861d9d` | 06, 19, 24 (TS puro), 25, 27 (parte), 29 (parte), 03 (parte) |
+| 3 | `c068564e3` | 26, 04, 07, 28 |
+| Ligação dos helpers | `83a7a38f4`, `874312465` | 03 (`fitOutputTokensToContextWindow` no caminho de requisição), 27 (`NYCODE_STREAM_IDLE_MS`, rejeição de mídia sem retry), 29 (`NYCODE_LEAK_HEAL`), 07 (`tools.timeouts.*` propagado a bash, web, MCP e extensões) |
+| Merge de `main` | `cf95ff453` | #459 integrado; conflitos em `cli/args.ts` e `core/bug-report.ts` resolvidos (ver "Contratos alterados") |
 
-### Trilha 2 — `505861d9d` (resiliência de stream, orçamentos, fallback e credenciais)
+Os quatro helpers que a versão anterior deste arquivo listava como "exportados e não ligados" (03, 27, 29, 07) estão ligados desde `83a7a38f4`/`874312465`.
 
-- **06** `ensureUniqueToolCallIds` ligado no `agent-loop.ts` (IDs `<= 40` chars, `_dupN` sem colisão); `extractRetryAfterMs` em `utils/retry.ts` (headers `Retry-After`/`retry-after-ms` e dica no texto do erro) via callback `getRetryHeaders`.
-- **19** `fallbackChains` declarativo e `retry.provider.maxInFlightRequests` (`extensions/fallback-chains/index.ts` + `ModelRuntime.acquireProviderSlot`), desligados sob `/travar-modelos`, `NYCODE_BENCH=1` e `NYCODE_NO_FALLBACK=1`.
-- **24** (TS puro) `enforceProviderImageBudget` ligado em `transformMessages` (teto por mensagem/requisição e bytes, preserva as imagens mais novas) e `compaction.modelThresholds` (`core/compaction/threshold.ts`). Rust/`ast_grep` seguem rejeitados.
-- **25** Pool multi-conta em `core/auth-storage.ts` (`CredentialPoolEntry`) + afinidade de sessão por hash não reversível (`core/credential-pin.ts`, entrada `nycode.credential-pin` no JSONL).
-- **27** (parte) `isMediaPayloadRejected` separa 413 de mídia/bytes de `ContextOverflow` em `utils/overflow.ts`; `withStreamIdleTimeout` em `utils/stream-idle.ts`.
-- **29** (parte) `healLeakedReasoningText` / `escapeHarmonyControlTokens` em `utils/leaked-thinking.ts` (respeita cercas Markdown).
-- **03** (parte) `fitOutputTokensToContextWindow` em `api/simple-options.ts`.
+## Trilha 4 (esta entrega): os 14 achados que estavam sem código
 
-### Trilha 3 — worktree (CLI, timeouts, MCP, guarda fail-closed)
+| Achado | O que foi implementado | Onde | Liga/desliga | Testes |
+|---|---|---|---|---|
+| **08** read-supersede | `read` grava `details.range` (arquivo, linhas, total). Antes de cada prompt, os resultados de `read` cobertos por uma leitura posterior do mesmo arquivo viram um aviso curto via `appendContextEdit`, só quando compensa: cache de 5 min expirado, ou economia ≥ reescrita do sufixo | `core/tools/read.ts`, `core/compaction/tool-result-pruning.ts`, `core/agent-session.ts` (`_supersedeRepeatedReads`) | `NYCODE_READ_SUPERSEDE=1` | `test/suite/agent-session-read-supersede.test.ts` |
+| **09** minimizador de bash | Filtros para test runners, `cargo`, instalação de pacotes, builds e `git`: linhas de falha sempre mantidas, linhas repetidas colapsadas, comandos com pipe/redirecionamento intocados, saída bruta sempre salva e caminho no rodapé | `core/bash-minimizer.ts`, `core/tools/bash.ts` | `NYCODE_BASH_MINIMIZE=1` | `test/bash-minimizer.test.ts` |
+| **10** shake + handoff | (a) `shake`: na compactação por limite, resultados de texto antigos com 1500+ tokens, fora de `keepRecentTokens`, vão para arquivo e são substituídos por um ponteiro; se isso basta, a sumarização LLM não roda. (b) handoff: o resumo é pedido no fim do prefixo vivo (mesma mensagem de sistema e mesmas tools, cache mantido) quando o modelo do resumo é o da sessão; qualquer falha cai no resumo frio | `core/compaction/tool-result-pruning.ts`, `core/compaction/compaction.ts` (`summarizeInWarmPrefix`), `core/agent-session.ts` | `NYCODE_SHAKE=1`, `NYCODE_COMPACTION_HANDOFF=1` | `test/suite/agent-session-shake-handoff.test.ts` |
+| **11** LSP reativo | (a) A espera pós-edição acaba 100 ms após o `publishDiagnostics`; `diagnosticsWaitMs` passa a ser teto (padrão). (b) `DiagnosticsLedger`: só erros novos por arquivo. (c) Parâmetro opcional `symbol` em `lsp_hover`/`lsp_definition`/`lsp_references` | `extensions/lsp/diagnostics.ts`, `extensions/lsp/index.ts` | (a) padrão; (b) `NYCODE_LSP_LEDGER=1`; (c) `NYCODE_LSP_SYMBOL=1` | `test/harness/lsp/reactive/reactive-diagnostics.test.ts` |
+| **13** hashline + eval | Passo 1: eval pareado `replace` vs `hashline-lite` sobre 3 correções de bug (acerto exato por arquivo, tokens/custo por execução). Passo 2: modo hashline no produto — `read` mostra `N#TAG\|linha`, tool `edit_lines` troca uma faixa conferindo as tags (preserva CRLF, fila de mutação, `exclusive`), prefixos copiados para `edit` são removidos. Formato único em `extensions/hashline-edit/hashline.ts`, reusado pelo eval via `@nycode/coding-agent` | `extensions/hashline-edit/`, `packages/evals/src/hashline-lite.ts`, `packages/evals/evals/edit-format.eval.ts`, projeto `edit` + script `eval:edit` | `NYCODE_EDIT_MODE=hashline`; eval pago sob demanda | `test/harness/extensions/hashline-edit/hashline-edit.test.ts`, `packages/evals/test/hashline-lite.test.ts` |
+| **14** guardas | `ToolCallLoopGuard` (3ª chamada idêntica com o mesmo resultado; polling isento); `StreamingEditGuard` (aborta `edit` em stream quando um `oldText` completo não existe; até 2 por turno do usuário; reinicia o turno com o motivo); guarda de arquivo gerado (recusa a 1ª edição de arquivo com banner; repetir prossegue) | `extensions/tool-guards/` | `NYCODE_LOOP_GUARD=1`, `NYCODE_STREAM_EDIT_GUARD=1`, `NYCODE_GENERATED_GUARD=1` | `test/harness/extensions/tool-guards/tool-guards.test.ts` |
+| **15** subagente tipado | `isolated` (worktree por chamada) e `outputSchema` (resposta final validada com o validador JSON Schema de `@nycode/ai`; inválida = falha), em single, `tasks[]` e background | `extensions/subagent/typed-output/`, `core/params.ts`, `core/run.ts`, `core/modes.ts` | `NYCODE_SUBAGENT_TYPED=1` (schema) | `test/harness/subagent/typed-output.test.ts` |
+| **16** `/guided-goal` + orçamento | `/goal budget=200k <condição>` encerra o objetivo quando os tokens faturáveis (input + cache write + output; sem cache read) atingem o orçamento; o avaliador `VERDICT_TOOL` recebe uso/orçamento como fato; `/guided-goal` monta a condição por entrevista (só TUI). Orçamento persiste no resume | `extensions/goal/budget.ts`, `extensions/goal/guided.ts`, `extensions/goal/index.ts`, `_shared/goal/goal-evaluator.ts` | sintaxe opt-in; zero tokens sem `/goal` | `test/harness/goal/goal-lifecycle.test.ts` (4 casos novos) |
+| **17** turno/loop | Sugestão de até 3 nomes em `Tool X not found`; `concurrency: "shared" \| "exclusive"` no `AgentTool` com barreira no lote paralelo (`edit`/`write` exclusivos); retry de turno `stop` vazio (máx. 2, turno omitido da projeção) | `packages/agent/src/tool-not-found.ts`, `agent-loop.ts`, `types.ts`, `core/empty-stop.ts`, `core/agent-session.ts` | sugestão e barreira: padrão; retry: `NYCODE_EMPTY_STOP_RETRY=1` | `packages/agent/test/tool-concurrency.test.ts`, `test/suite/agent-session-empty-stop.test.ts` |
+| **18** web API-first | `web_search` sobre SearXNG/Brave/Tavily/Exa (GET/POST com chave), pelo mesmo `fetchText` com `resolveAndPin`; `web_fetch` lê o `<link rel="alternate" type="text/markdown">` e, para página SPA vazia, `/llms.txt` | `extensions/web/search-backends.ts`, `extensions/web/index.ts`, `_shared/web/web-transport.ts` | `NYCODE_WEB_SEARCH_BACKEND` + chave; `NYCODE_WEB_ALTERNATE=1` | `test/harness/web/web-api-first.test.ts` (inclui SSRF bloqueado) |
+| **20** ofuscação de segredos | Placeholders HMAC (`«secret:…»`, chave por instalação 0600) no lugar de segredos de ambiente (nome sensível, ≥ 16 chars, entropia ≥ 3) e formatos de alta confiança em toda requisição ao modelo; restauração nos argumentos de tool. Blocos `thinking`, ids e assinaturas intocados; mapeamento determinístico preserva o cache | `extensions/secrets-obfuscator/` | `NYCODE_SECRETS_OBFUSCATE=1` | `test/suite/secrets-obfuscator.test.ts` |
+| **21** RPC + ACP | Fase 1: `set_frame_limit` (opt-in, ≥ 16 KiB): eventos acima do teto chegam encolhidos com `truncatedFrame: true`; respostas nunca são cortadas; `RpcClient.setFrameLimit`. Deltas de `message_update`: já atendido (ver "Correções da auditoria"). Fase 2: `--mode acp`, agente Agent Client Protocol v1 (JSON-RPC por linha no stdio): `initialize`, `authenticate`, `session/new` (cwd absoluto; servidores MCP stdio e HTTP do cliente registrados via `registerMcpServer`), `session/prompt` (text/image/resource/resource_link; `session/update` com mensagem, raciocínio, `tool_call`/`tool_call_update`), `session/cancel` → `stopReason: "cancelled"` | `modes/rpc/frame-limit.ts`, `rpc-*.ts`, `modes/acp/`, `cli/args.ts`, `main.ts`, `docs/rpc-commands.md`, `docs/cli.md` | comando RPC; `--mode acp` | `test/rpc-frame-limit.test.ts`, `test/rpc-prompt-response-semantics.test.ts`, `test/suite/acp-mode.test.ts`, `test/args.test.ts` |
+| **22** `/commit` + conflitos | `/commit <msg>`: só arquivos que a sessão editou com `edit`/`write`, via `git commit --only -- <paths>` (staging alheio intocado, nunca `git add -A`, hooks rodam); `/conflicts [path]`: blocos ours/base/theirs com linhas | `extensions/commit/` | comando (zero tokens até usar) | `test/harness/extensions/commit/commit.test.ts` (repo git real em tmp) |
+| **23** leitores + DAP | `read` entende `db.sqlite[:tabela]` (`node:sqlite`, read-only, paginado), `x.json?q=.a[0]` (dot-path; contorno para JSON grande), `.zip`/`.tar(.gz)[:membro]` (`node:zlib`, limites contra bomba). DAP: tool `debug` (launch com breakpoints, set_breakpoints, continue/next/step_in/step_out, stack, variables, evaluate, stop) sobre cliente DAP em `node:child_process` com framing Content-Length; exposição `deferred` (zero tokens até `tool_search`); adaptadores debugpy, lldb-dap e `<agent dir>/dap.json` (nunca do projeto) | `core/structured-read/`, `core/tools/read.ts`, `extensions/dap/` | `NYCODE_STRUCTURED_READ=1`, `NYCODE_DAP=1` | `test/structured-read.test.ts`, `test/harness/extensions/dap/dap.test.ts` (adaptador DAP falso com o protocolo real) |
 
-- **26** Re-parse em dois estágios das flags de extensão (`reconcileExtensionFlags` em `cli/args.ts`, aplicado em `main.ts`), `--flag=false`/`--flag=0` para booleanas, teto de `@file` (5 MiB texto / 25 MiB imagem) e sniff binário/UTF-8 (`cli/file-processor.ts`), nomes `NYCODE_*`/`PI_*` no bug report (`core/bug-report.ts`).
-- **04** `pathScopedModels` em `settings.json` resolvido por prefixo de diretório mais longo em `core/model-resolver.ts` + `SettingsManager.getEnabledModels(cwd)`.
-- **07** Tabela central de timeouts (`core/tools/timeouts.ts`) consumida por MCP e `ExtensionRunner`; reconexão transparente de sessão MCP (`isRecoverableMcpSessionError`: `-32001`, `ECONNRESET`, `EPIPE`, `UND_ERR_SOCKET`, `Transport is closed`) em `extensions/mcp/runtime/runtime.ts`.
-- **28** `emitToolCall` fail-closed com timeout pausado enquanto um diálogo de UI está aberto (`core/extensions/runner.ts`, escape `NYCODE_GUARD_FAIL_OPEN=1`), `ManagedTimers` (timers `unref` + limpeza no `session_shutdown`), guarda anti-`Enter` de 250 ms no cartão de confirmação e orientação inline ao recusar (`extensions/folha/confirm.ts` + `core/permissions/gate.ts`).
+Todas as variáveis novas estão em `packages/coding-agent/docs/environment-variables.md`. As extensões novas (`tool-guards`, `secrets-obfuscator`, `commit`, `hashline-edit`, `dap`) estão registradas em `extensions/index.ts` e classificadas `optional` em `docs/specs/0005-core-scope.md`.
 
-## Pendente
+## Recortes de médio/longo prazo (antes condicionais, agora implementados)
 
-- **Helpers exportados e ainda não ligados ao caminho de produção** (contrato pronto, testes verdes, zero mudança de comportamento hoje):
-  - **03** `fitOutputTokensToContextWindow` — falta chamar em `api/*.ts`/`agent-session.ts`.
-  - **27** `isMediaPayloadRejected` e `withStreamIdleTimeout` — falta usar em `agent-session.ts` e no loop de stream.
-  - **29** `withReplaySafeStreamRetry` e `healLeakedReasoningText` — falta envolver o stream em `api/*.ts`.
-  - **07** `resolveToolTimeoutMs` — falta ler o setting e propagar para os tools.
-- **Achados sem código**: 08 (`read-supersede`), 09 (minimizador de `bash`), 10 (`shake`/`SessionHandoff`), 11 (`DiagnosticsLedger` LSP), 13 (`hashline`, benchmark primeiro), 14 (guarda de loop/edição em stream), 15 (`outputSchema`/`isolated` em subagente), 16 (`/guided-goal` + `tokenBudget`), 17 (turno vazio + barreiras `shared`/`exclusive`), 18 (`web_search` API-first), 20 (ofuscação de segredos), 21 (RPC v2/ACP), 22 (`/commit` seletivo), 23 (DAP + leitores estruturados).
-- **Gates completos**: `npm run check` verde em 2026-11-29; `./test.sh` e `scripts/ci/run-static.sh` (diff-cover >= 80%) e `bench-pr` ainda não rodados na HEAD final.
-- **CHANGELOGs**: não escritos de propósito — a branch não é `main` e o repositório só aceita entrada de changelog em mudança para `main`.
-- **PR #452**: título/corpo ainda como auditoria documental; falta virar Epic com a tabela achado → commit → teste.
+| Recorte | Entrega | Limite assumido |
+|---|---|---|
+| **21 fase 2: servidor ACP** | `--mode acp` (ver tabela acima) | `session/load`, MCP via SSE (depreciado pelo MCP) e as pontes `fs`/`terminal` do cliente não são oferecidos; as capabilities enviadas no `initialize` dizem isso ao cliente |
+| **23 DAP** | extensão `dap`, tool `debug` `deferred` | uma sessão de depuração por vez; reverse requests (`runInTerminal`) respondidos como não suportados |
+| **13 passo 2: hashline no produto** | `NYCODE_EDIT_MODE=hashline` | desligado por padrão: ligar por padrão continua dependendo de `npm run eval:edit` (pago) mostrar ganho |
+
+## Correções da auditoria (fatos verificados no código atual)
+
+- **21, deltas de RPC**: a ficha afirmava que o `nycode` "emite snapshot acumulado completo no evento `message_update`". O código atual já emite só o delta: `modes/json-event.ts` (`toJsonEvent`) remove `message` e `partial` dos eventos de streaming. O item `messageUpdates: "delta"` não precisava de código.
+- **17, `retainCompletedToolCalls`**: não se aplica. O `nycode` só executa tools depois que a mensagem do assistente termina (`agent-loop.ts`, `executeToolCalls`), então uma mensagem com `stopReason` `error`/`aborted` não tem chamadas já executadas para preservar.
+
+## Contratos alterados (registro de contrato antigo → novo)
+
+- **`read` `details`**: antes `undefined` para leitura sem truncagem; agora `{ range: { absolutePath, startLine, endLine, totalLines } }` (achado 08). `details` não vai ao modelo. `test/tools.test.ts` foi atualizado para o novo contrato.
+- **Nomes no bug report** (merge com #459): `collectNycodeEnvVariableNames` lista só `NYCODE_*`; `PI_*` deixou de entrar, como já exigia `bug-report.test.ts` do `main`. O teste de trilha 3 foi alinhado.
+- **Flags CLI `--plan` e `--strict-mcp-config`** (merge com #459): são booleanas embutidas mesmo sem registro e não consomem o prompt posicional. O teste de reconciliação em dois passos passou a usar uma flag não embutida (`--dry-run`) para continuar testando o mesmo mecanismo.
+- **Teste `model-complete`**: o fake de `ExtensionAPI` ganhou `getSettings`. `web_fetch` lê `tools.timeouts.web_fetch` desde `874312465`, e esse teste falhava na branch antes desta entrega.
+- **Mensagens de `--mode`**: a lista de modos válidos passou a incluir `acp` (`--mode requires text, json, rpc, or acp`); `test/args.test.ts` foi atualizado e ganhou um caso para `--mode acp`.
+- **Bug pré-existente corrigido**: `packages/evals/evals/documentation-audit.eval.ts` importava `Type` de `@nycode/ai`, que não o exporta; passou a importar de `typebox` (declarado em `devDependencies` do `packages/evals`).
+- **Harness de `goal-lifecycle`**: o fake guarda os comandos por nome, porque a extensão agora registra `/goal` e `/guided-goal`.
+
+## Verificação
+
+Tudo local, na árvore de trabalho (sem commit, sem CI, sem rebase), em 2026-11-30:
+
+- `npm run check` (Biome, deps pinadas, imports, install-lock, `tsc` raiz e exemplos, browser smoke): **exit 0**.
+- `npm run build`: **exit 0**.
+- `./test.sh` (todos os `packages/*`, ambiente isolado sem chaves): **exit 0** na 2ª execução.
+  - Por pacote (arquivos de teste / testes, *skipped* = testes e2e/live sem chave):
+    - `agent-core`: 8 arquivos / 108 testes.
+    - `ai`: 179 arquivos (+24 skipped) / 2031 testes.
+    - `chord`: 248 arquivos (+12 skipped) / 3813 testes.
+    - `codemode`: 6 arquivos / 231 testes.
+    - `coding-agent`: 764 arquivos (+6 skipped) / 7612 testes.
+    - `durable`: 106 + 25 + 2 arquivos / 2039 + 555 + 38 testes.
+    - `env`: 8 arquivos / 128 testes.
+    - `evals`: 8 arquivos / 60 testes.
+    - `mcp`: 17 arquivos / 142 testes.
+    - `schema`: 8 arquivos / 8748 testes.
+    - `telemetry`: 6 arquivos / 52 testes.
+    - `tui`: verde.
+  - Depois dela: `npm run check` de novo com exit 0, e os testes acrescentados em seguida (`dap`, `commit`) mais os três arquivos corrigidos passaram (9 arquivos / 84 testes).
+  - A 1ª execução falhou em 3 arquivos, todos causados por esta entrega e corrigidos:
+    - `config-schemas.test.ts`: `schemas/settings.schema.json` estava desatualizado desde as trilhas 2-3 (`modelThresholds`, `fallbackChains`, `pathScopedModels`, `tools.timeouts`); regenerado com `npm run generate:schemas`.
+    - `comandos/catalog.test.ts`: `/commit`, `/conflicts` e `/guided-goal` ganharam entrada pt-BR no catálogo.
+    - `read-streaming.test.ts`: o algoritmo de referência passou a produzir o `details.range` do novo contrato do `read`.
+- Passos do `scripts/ci/run-static.sh` rodados à mão, porque ele só enxerga `BASE..HEAD` commitado:
+  - `skill_lint`, `check-refs`, `core_scope` (91 peças), `criterio2`, `residuo`: todos exit 0.
+  - `structure_changed` sobre os 101 arquivos alterados: 0 problemas.
+  - markdownlint dos `.md` alterados, com a config do repo: 0 erros novos (`rpc-commands.md` mantém os 46 que já tinha).
+  - `ruff`, `mypy`, `shellcheck`, `shfmt`, `pytest + coverage` e `diff-cover` não se aplicam: o `diff-cover` do repo mede só Python, e nenhum arquivo Python ou shell foi alterado. `bench oracles` também não se aplica (`bench/` intocado).
+- Cobertura de linhas dos 30 arquivos TS novos (vitest + v8, testes focados): **todos ≥ 80%**.
+  - Mínimo: `core/structured-read/index.ts` com 80,0%.
+  - Os demais vão de 84% a 100%; `commit/index.ts` 94,0% e `dap/client.ts` 96,1% depois dos testes de caminhos de erro.
+- Fora do escopo desta entrega, por instrução do dono ("não rode CI … nada") e por custo que exige autorização explícita: CI remoto, `bench-pr`, o eval pago `npm run eval:edit` e a validação das flags com modelos reais. Esses são os passos de **adoção** das flags Classe B (ligar por padrão), não de implementação: o código, os testes offline e o eval estão prontos para rodar.
+
+## Estado do git
+
+- Trilha 4 e recortes de médio/longo prazo: na árvore de trabalho, sem commit (101 arquivos). O dono pediu só a implementação, sem CI, rebase ou outras execuções.
+- Leak scan do pre-commit (`scripts/check-leaks.sh --staged`) sobre os 101 arquivos:
+  - `gitleaks` e `trufflehog`: limpos. A URL Postgres falsa do teste do ofuscador passou a ser montada em tempo de execução.
+  - Varredura de identificadores pessoais: 4 ocorrências **já presentes no `HEAD`**, em linhas que esta entrega não escreveu. São o nome do repositório público em `docs/rpc.md:143-144` e `docs/cli.md:296`, e um caminho de exemplo em `docs/rpc-commands.md:823`. O hook bloqueia qualquer commit que inclua esses três arquivos até que o dono decida sobre essas linhas (ajustar a lista de identificadores ou o texto). Contornar o hook (`--no-verify`) é proibido pelas regras do repositório.
 
 ## Decisões de design
 
-- Achado de Classe B que muda comportamento do modelo só entra por padrão se for correção de bug sem custo de token; o resto fica atrás de flag `NYCODE_*` até eval (mesma regra da auditoria ZCode).
-- Nada de Rust/Bazel/`bun:sqlite`: o que dependia disso foi portado em TS puro (24) ou rejeitado (`rejeitados.md`).
+- Achado de Classe B que muda comportamento do modelo só entra por padrão se for correção de bug sem custo de token; o resto fica atrás de flag `NYCODE_*` até eval (mesma regra da auditoria ZCode). Por isso ficaram ligados por padrão só a espera reativa do LSP (11a, só latência), a sugestão em `Tool not found` (17, só no erro) e a barreira `exclusive` de `edit`/`write` (17, correção de ordem sem tokens).
+- Nada de Rust/Bazel/`bun:sqlite`: o que dependia disso foi portado em TS puro (`node:sqlite`, `node:zlib`) ou rejeitado (`rejeitados.md`).
 - O `CacheWarmer` nunca faz `prewarm` quando o endpoint já recusou `maxTokens: 0` (memória por modelo na sessão).
+- CHANGELOGs: não escritos, porque a branch não é `main` e o repositório só aceita entrada de changelog em mudança para `main`.

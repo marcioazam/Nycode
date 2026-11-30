@@ -20,6 +20,7 @@ import {
 } from "@nycode/ai";
 import { filterProviderReplayMessages } from "./replay-policy.ts";
 import { getDefaultStreamFn } from "./stream-fn.ts";
+import { formatToolNotFoundMessage } from "./tool-not-found.ts";
 import type {
 	AgentContext,
 	AgentEvent,
@@ -31,6 +32,7 @@ import type {
 	AgentToolResult,
 	PrepareNextTurnContext,
 	StreamFn,
+	ToolConcurrency,
 } from "./types.ts";
 
 export type AgentEventSink = (event: AgentEvent) => Promise<void> | void;
@@ -692,44 +694,24 @@ async function executeToolCallsParallel(
 		});
 
 		const preparation = await prepareToolCall(currentContext, assistantMessage, toolCall, config, signal);
-		if (preparation.kind === "immediate") {
-			const finalized = {
-				toolCall,
-				result: preparation.result,
-				isError: preparation.isError,
-			} satisfies FinalizedToolCallOutcome;
-			await emitToolExecutionEnd(finalized, emit);
-			finalizedCalls.push(finalized);
+		if (preparation.kind === "prepared") {
+			finalizedCalls.push({
+				kind: "deferred",
+				run: createParallelToolRun(currentContext, assistantMessage, preparation, config, signal, emit),
+				concurrency: preparation.tool.concurrency ?? "shared",
+			});
 			continue;
 		}
-
-		finalizedCalls.push(async () => {
-			if (signal?.aborted) {
-				const finalized = {
-					toolCall,
-					result: createErrorToolResult("Operation aborted"),
-					isError: true,
-				} satisfies FinalizedToolCallOutcome;
-				await emitToolExecutionEnd(finalized, emit);
-				return finalized;
-			}
-			const executed = await executePreparedToolCall(preparation, signal, emitToolExecutionUpdate(toolCall, emit));
-			const finalized = await finalizeExecutedToolCall(
-				currentContext,
-				assistantMessage,
-				preparation,
-				executed,
-				config,
-				signal,
-			);
-			await emitToolExecutionEnd(finalized, emit);
-			return finalized;
-		});
+		const finalized = {
+			toolCall,
+			result: preparation.result,
+			isError: preparation.isError,
+		} satisfies FinalizedToolCallOutcome;
+		await emitToolExecutionEnd(finalized, emit);
+		finalizedCalls.push({ kind: "done", outcome: finalized });
 	}
 
-	const orderedFinalizedCalls = await Promise.all(
-		finalizedCalls.map((entry) => (typeof entry === "function" ? entry() : Promise.resolve(entry))),
-	);
+	const orderedFinalizedCalls = await Promise.all(scheduleParallelToolRuns(finalizedCalls));
 	const messages: ToolResultMessage[] = [];
 	for (const finalized of orderedFinalizedCalls) {
 		const toolResultMessage = createToolResultMessage(finalized);
@@ -740,6 +722,61 @@ async function executeToolCallsParallel(
 	return {
 		messages,
 		terminate: shouldTerminateToolBatch(orderedFinalizedCalls),
+	};
+}
+
+/**
+ * Start every deferred run of a parallel batch once all calls are prepared. Shared runs start
+ * together; an exclusive run waits for every earlier run and holds back every later one.
+ */
+function scheduleParallelToolRuns(entries: FinalizedToolCallEntry[]): Promise<FinalizedToolCallOutcome>[] {
+	let barrier: Promise<unknown> = Promise.resolve();
+	let sinceBarrier: Promise<unknown>[] = [];
+	return entries.map((entry) => {
+		if (entry.kind === "done") return Promise.resolve(entry.outcome);
+		if (entry.concurrency === "exclusive") {
+			const task = Promise.allSettled([barrier, ...sinceBarrier]).then(entry.run);
+			barrier = task.catch(() => undefined);
+			sinceBarrier = [];
+			return task;
+		}
+		const task = barrier.then(entry.run);
+		sinceBarrier.push(task.catch(() => undefined));
+		return task;
+	});
+}
+
+/** The deferred execution of one prepared call of a parallel batch. */
+function createParallelToolRun(
+	currentContext: AgentContext,
+	assistantMessage: AssistantMessage,
+	preparation: PreparedToolCall,
+	config: AgentLoopConfig,
+	signal: AbortSignal | undefined,
+	emit: AgentEventSink,
+): () => Promise<FinalizedToolCallOutcome> {
+	const { toolCall } = preparation;
+	return async () => {
+		if (signal?.aborted) {
+			const finalized = {
+				toolCall,
+				result: createErrorToolResult("Operation aborted"),
+				isError: true,
+			} satisfies FinalizedToolCallOutcome;
+			await emitToolExecutionEnd(finalized, emit);
+			return finalized;
+		}
+		const executed = await executePreparedToolCall(preparation, signal, emitToolExecutionUpdate(toolCall, emit));
+		const finalized = await finalizeExecutedToolCall(
+			currentContext,
+			assistantMessage,
+			preparation,
+			executed,
+			config,
+			signal,
+		);
+		await emitToolExecutionEnd(finalized, emit);
+		return finalized;
 	};
 }
 
@@ -769,7 +806,9 @@ export type ToolCallHooks = Pick<AgentLoopConfig, "beforeToolCall" | "afterToolC
 
 type ToolUpdateSink = (partialResult: AgentToolResult<any>) => Promise<void> | void;
 
-type FinalizedToolCallEntry = FinalizedToolCallOutcome | (() => Promise<FinalizedToolCallOutcome>);
+type FinalizedToolCallEntry =
+	| { kind: "done"; outcome: FinalizedToolCallOutcome }
+	| { kind: "deferred"; run: () => Promise<FinalizedToolCallOutcome>; concurrency: ToolConcurrency };
 
 function shouldTerminateToolBatch(finalizedCalls: FinalizedToolCallOutcome[]): boolean {
 	return finalizedCalls.length > 0 && finalizedCalls.every((finalized) => finalized.result.terminate === true);
@@ -810,7 +849,12 @@ async function prepareToolCall(
 	if (!tool) {
 		return {
 			kind: "immediate",
-			result: createErrorToolResult(`Tool ${toolCall.name} not found`),
+			result: createErrorToolResult(
+				formatToolNotFoundMessage(
+					toolCall.name,
+					tools.map((t) => t.name),
+				),
+			),
 			isError: true,
 		};
 	}

@@ -15,6 +15,7 @@ import type {
 	AgentToolResult,
 	AgentToolUpdateCallback,
 	ThinkingLevel,
+	ToolConcurrency,
 	ToolExecutionMode,
 } from "@nycode/agent-core";
 import type {
@@ -667,6 +668,9 @@ export interface ToolDefinition<TParams extends TSchema = TSchema, TDetails = un
 	 * If omitted, the default execution mode applies.
 	 */
 	executionMode?: ToolExecutionMode;
+
+	/** Ordering inside a parallel batch: "exclusive" is a barrier for tools with side effects. */
+	concurrency?: ToolConcurrency;
 
 	/** Execute the tool. */
 	execute(

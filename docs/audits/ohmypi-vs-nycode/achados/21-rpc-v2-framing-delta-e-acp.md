@@ -23,6 +23,8 @@ export const MAX_RPC_REASSEMBLED_BYTES = 64 * 1024 * 1024;
 - `packages/coding-agent/src/modes/rpc/` (`1.815` LOC em `jsonl.ts`, `rpc-client.ts`, `rpc-mode.ts`, `rpc-types.ts`) preserva quase byte-a-byte o RPC v1 do `pibase`, já protegendo `stdout` via `takeOverStdout()` (`core/output-guard.ts`, `rpc-mode.ts:56-63`) e encerramento limpo de filhos (`killTrackedDetachedChildren()`).
 - **Lacunas concretas**: sem limite de tamanho de frame JSONL / chunking (um `tool_result` enorme ou imagem base64 pode gerar linha JSON > 10 MB travando buffers de cliente), sem `messageUpdates: "delta"` em streaming RPC (reenvia snapshot completo crescente em cada delta), sem `prompt_result`, e sem servidor ACP (`packages/coding-agent/src/extensions/devin/index.ts:2` registra explicitamente ausência de ACP).
 
+> **Correção (2026-11-30)**: o `nycode` já emite `message_update` só com o delta. `modes/json-event.ts` (`toJsonEvent`) remove `message` e `partial` dos eventos de streaming, então o item "snapshot acumulado completo" abaixo não se confirma. O teto de frame foi implementado como `set_frame_limit` opt-in (ver [STATUS.md](../STATUS.md)).
+
 ## Diferença concreta
 
 | Aspecto | `omp` (`v19.2.1`) | `nycode` (`00fed2ae`) |

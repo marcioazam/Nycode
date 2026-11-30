@@ -70,10 +70,11 @@ function harness(hasUI = true) {
 	const sent: { content: string; options: Loose }[] = [];
 	const notes: { text: string; level: string }[] = [];
 	const branch: Loose[] = [];
-	let command: Loose;
+	// The extension registers /goal and /guided-goal (audit finding 16).
+	const commands: Record<string, Loose> = {};
 	const nycode: Loose = {
-		registerCommand: (_name: string, def: Loose) => {
-			command = def;
+		registerCommand: (name: string, def: Loose) => {
+			commands[name] = def;
 		},
 		registerMessageRenderer: () => {},
 		on: (event: string, fn: (payload: Loose, ctx: Loose) => unknown) => {
@@ -105,7 +106,7 @@ function harness(hasUI = true) {
 	const fire = async (event: string, payload: Loose = {}) => {
 		for (const fn of handlers[event] ?? []) await fn(payload, ctx);
 	};
-	return { ctx, sent, notes, branch, fire, command: () => command };
+	return { ctx, sent, notes, branch, fire, command: (name = "goal") => commands[name] };
 }
 
 const assistant = (stopReason = "stop", errorMessage?: string) => ({
@@ -332,4 +333,78 @@ test("veredito forçado por ferramenta no Haiku (schema), texto no Opus; ferrame
 		delete process.env.NYCODE_GOAL_MODEL;
 		mc.setCompleteBackend(null);
 	}
+});
+
+// Audit finding 16: token budget and /guided-goal.
+const billed = (input: number, output: number, cacheRead = 0) => ({
+	type: "message",
+	message: { role: "assistant", usage: { input, output, cacheRead, cacheWrite: 0 } },
+});
+
+test("budget: /goal budget=1k stops once billable tokens (cache reads excluded) reach it", async () => {
+	const calls: Loose[] = [];
+	mc.setCompleteBackend(async (_model: Loose, context: Loose) => {
+		calls.push(JSON.stringify(context));
+		return reply('{"ok": false, "reason": "falta Y"}');
+	});
+	const h = harness();
+	await h.fire("session_start");
+	await h.command().handler("budget=1k X pronto", h.ctx);
+	assert.deepEqual(h.branch.find((e: Loose) => e.type === "custom")?.data, {
+		state: "active",
+		condition: "X pronto",
+		tokenBudget: 1000,
+	});
+	h.branch.push(billed(300, 100, 50_000));
+	await h.fire("agent_start");
+	await h.fire("tool_execution_start");
+	await h.fire("agent_end", { messages: [assistant()] });
+	assert.equal(calls.length, 1, "under budget: the evaluator runs");
+	assert.match(calls[0], /Token budget: 400 of 1000 billable tokens used/);
+	h.branch.push(billed(500, 200));
+	await h.fire("agent_end", { messages: [assistant()] });
+	assert.equal(calls.length, 1, "budget exhausted: no further evaluation");
+	assert.match(h.sent.at(-1)!.content, /Goal could not be achieved .*\n.*token budget exhausted: 1100 of 1000/);
+	mc.setCompleteBackend(null);
+});
+
+test("budget: a goal without budget= keeps the old behaviour", async () => {
+	mc.setCompleteBackend(async () => reply('{"ok": true, "reason": "ok"}'));
+	const h = harness();
+	await h.fire("session_start");
+	await h.command().handler("budget X pronto", h.ctx);
+	assert.deepEqual(h.branch.find((e: Loose) => e.type === "custom")?.data, {
+		state: "active",
+		condition: "budget X pronto",
+	});
+	h.branch.push(billed(10_000_000, 1));
+	await h.fire("agent_end", { messages: [assistant()] });
+	assert.match(h.sent.at(-1)!.content, /Goal achieved/);
+	mc.setCompleteBackend(null);
+});
+
+test("guided-goal: the interview becomes a /goal with check, constraints and budget", async () => {
+	const h = harness();
+	await h.fire("session_start");
+	const answers = ["migrar o parser", "npm test verde", "sem tocar na API", "200k"];
+	h.ctx.mode = "tui";
+	h.ctx.ui.input = async () => answers.shift();
+	await h.command("guided-goal").handler("", h.ctx);
+	assert.deepEqual(h.branch.find((e: Loose) => e.type === "custom")?.data, {
+		state: "active",
+		condition: "migrar o parser. Done when: npm test verde. Constraints: sem tocar na API",
+		tokenBudget: 200_000,
+	});
+});
+
+test("guided-goal: refused outside the interactive mode, cancelled by an empty goal", async () => {
+	const headless = harness(false);
+	await headless.command("guided-goal").handler("", headless.ctx);
+	assert.match(headless.notes.at(-1)!.text, /só roda no modo interativo/);
+	const h = harness();
+	h.ctx.mode = "tui";
+	h.ctx.ui.input = async () => "";
+	await h.command("guided-goal").handler("", h.ctx);
+	assert.equal(h.branch.length, 0);
+	assert.match(h.notes.at(-1)!.text, /cancelado/);
 });

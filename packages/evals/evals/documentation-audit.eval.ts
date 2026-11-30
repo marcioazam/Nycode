@@ -1,7 +1,7 @@
 import { globSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
-import { Type } from "@nycode/ai";
 import { defineTool } from "@nycode/coding-agent";
+import { Type } from "typebox";
 import { expect } from "vitest";
 import { describeEval, toolCalls } from "vitest-evals";
 import { createNycodeCodingAgentHarness } from "../src/harness.ts";

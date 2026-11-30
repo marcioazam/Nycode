@@ -17,6 +17,7 @@ import {
 } from "@nycode/ai";
 import type {
 	AssistantMessage,
+	Message,
 	Model,
 	SimpleStreamOptions,
 	SystemMessage,
@@ -678,6 +679,48 @@ export async function generateSummary(
 	).text;
 }
 
+/**
+ * Handoff summary (audit finding 10, `NYCODE_COMPACTION_HANDOFF=1`): ask for the summary at the end
+ * of the live transcript prefix (same system message and tools) with the prompt cache kept, so the
+ * provider reads the cached prefix instead of a cold serialized copy. Returns undefined on any
+ * failure so the caller falls back to the standalone summary.
+ */
+async function summarizeInWarmPrefix(
+	prefix: Message[],
+	basePrompt: string,
+	model: Model<any>,
+	options: SimpleStreamOptions,
+	streamFn: StreamFn | undefined,
+	retry: RetryPolicy | undefined,
+	callbacks: RetryCallbacks | undefined,
+): Promise<{ text: string; usage: Usage } | undefined> {
+	const request: Message = {
+		role: "user",
+		content: [
+			{
+				type: "text",
+				text: `${basePrompt}\n\nDo not call any tool and do not continue the task: answer only with the summary.`,
+			},
+		],
+		timestamp: Date.now(),
+	};
+	const context = normalizeContext({ messages: [...prefix, request] });
+	const requestOptions: SimpleStreamOptions = { ...options, cacheRetention: "short" };
+	try {
+		const produce = async (): Promise<AssistantMessage> =>
+			streamFn
+				? (await streamFn(model, context, requestOptions)).result()
+				: completeSimple(model, context, requestOptions);
+		const response = await retryAssistantCall(produce, retry, requestOptions.signal, callbacks);
+		if (getSummarizationFailure(response, "Summarization")) return undefined;
+		if (response.content.some((block) => block.type === "toolCall")) return undefined;
+		const text = contentText(response.content);
+		return text.trim() ? { text, usage: response.usage } : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 /** Build the provider context for a standalone summary request. */
 function buildSummarizationContext(promptText: string): TranscriptContext {
 	return normalizeContext({
@@ -709,11 +752,22 @@ export async function generateSummaryWithUsage(
 	retry?: RetryPolicy,
 	callbacks?: RetryCallbacks,
 	sessionId?: string,
+	handoffPrefix?: Message[],
 ): Promise<{ text: string; usage: Usage }> {
 	// Use update prompt if we have a previous summary, otherwise initial prompt
 	let basePrompt = previousSummary ? UPDATE_SUMMARIZATION_PROMPT : SUMMARIZATION_PROMPT;
 	if (customInstructions) {
 		basePrompt = `${basePrompt}\n\nAdditional focus: ${customInstructions}`;
+	}
+
+	if (handoffPrefix && getCurrentSystemMessage(handoffPrefix)) {
+		const options = createSummarizationOptions(model, apiKey, headers, env, signal, thinkingLevel, sessionId);
+		const prompt = previousSummary
+			? `<previous-summary>\n${previousSummary}\n</previous-summary>\n\n${basePrompt}`
+			: basePrompt;
+		const warm = await summarizeInWarmPrefix(handoffPrefix, prompt, model, options, streamFn, retry, callbacks);
+		if (warm) return warm;
+		signal?.throwIfAborted();
 	}
 
 	// Serialize conversation to text so model doesn't try to continue it
@@ -962,6 +1016,8 @@ export async function compact(
 	retry?: RetryPolicy,
 	callbacks?: RetryCallbacks,
 	sessionId?: string,
+	/** Live transcript up to the cut point; when set, the summary is asked in that warm prefix first. */
+	handoffPrefix?: Message[],
 ): Promise<CompactionResult> {
 	const {
 		firstKeptEntryId,
@@ -1034,6 +1090,7 @@ export async function compact(
 			retry,
 			callbacks,
 			sessionId,
+			handoffPrefix,
 		);
 		summary = result.text;
 		summaryUsage = result.usage;

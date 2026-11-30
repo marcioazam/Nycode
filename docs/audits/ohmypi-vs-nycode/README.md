@@ -1,6 +1,6 @@
 # Auditoria técnica: `oh-my-pi` (`omp v19.2.1`) vs `nycode`
 
-Comparação integral, orientada a código citado (`arquivo:linha`) e medição de tokens (`tiktoken` `o200k_base`), entre `can1357/oh-my-pi` (`omp`, MIT) e `nycode`. **Auditoria apenas documental**: nenhum código, teste, prompt ou configuração do `nycode` foi alterado, e nenhum script ou binário do `omp` foi instalado, compilado ou executado.
+Comparação integral, orientada a código citado (`arquivo:linha`) e medição de tokens (`tiktoken` `o200k_base`), entre `can1357/oh-my-pi` (`omp`, MIT) e `nycode`. A auditoria em si foi documental (nenhum script ou binário do `omp` foi instalado, compilado ou executado). A implementação dos 29 achados veio depois, nesta mesma branch: estado, arquivos, flags e testes por achado em [STATUS.md](STATUS.md).
 
 ## Pontos de referência (SHAs e ancestralidade Pi)
 

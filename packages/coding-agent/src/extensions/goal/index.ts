@@ -44,7 +44,7 @@
  */
 
 import { Text, truncateToWidth, wrapTextWithAnsi } from "@nycode/tui";
-import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import { isSubagentPhaseEvent, SUBAGENT_CHANNEL } from "../_shared/events/subagent-events.ts";
 import {
@@ -85,7 +85,9 @@ import {
 import { canForceTool, completeText, completeToolCall, modelOutputLimit } from "../_shared/model/model-complete.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import { stopHookBlockCap } from "../hooks/index.ts";
+import { goalBudgetStatus, parseGoalBudget, sessionBillableTokens } from "./budget.ts";
 import { evaluatorModel, modelLabel, transcriptBudget } from "./evaluator-model.ts";
+import { interviewGoal } from "./guided.ts";
 import {
 	type ActiveGoal,
 	branchMessages,
@@ -240,8 +242,16 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	}
 
 	/** Make `condition` the active goal with fresh counters; the entry is the caller's. */
-	function activate(ctx: ExtensionContext, condition: string): void {
-		goal = { condition, setAt: Date.now(), iterations: 0, tokensAtStart: sessionTokens(ctx), evaluatorTokens: 0 };
+	function activate(ctx: ExtensionContext, condition: string, tokenBudget?: number): void {
+		goal = {
+			condition,
+			setAt: Date.now(),
+			iterations: 0,
+			tokensAtStart: sessionTokens(ctx),
+			evaluatorTokens: 0,
+			tokenBudget,
+			billableAtStart: sessionBillableTokens(ctx),
+		};
 		generation += 1;
 		noProgressStreak = 0;
 		checkinsDelivered = 0;
@@ -319,7 +329,12 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		// Claude runs its evaluator with thinking disabled: the verdict is mechanical.
 		// completeText asks for no thinking, or the lowest level a model that cannot turn it
 		// off accepts.
-		const progress = { turn: active.iterations + 1, elapsedMs: Date.now() - active.setAt };
+		const budget = budgetOf(ctx, active);
+		const progress = {
+			turn: active.iterations + 1,
+			elapsedMs: Date.now() - active.setAt,
+			...(budget ? { tokens: { used: budget.used, budget: budget.budget } } : {}),
+		};
 		const prompt = evaluatorPrompt(transcript, active.condition, progress);
 		// Where the model allows it, the verdict is a forced tool call held to a schema (Claude
 		// pins its evaluator reply with a JSON schema); otherwise it is JSON text.
@@ -573,57 +588,85 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		return new Text(lines.join("\n"), options.outputPad, 0);
 	});
 
+	/** The goal's billable spend against its budget (audit finding 16); undefined without a budget. */
+	function budgetOf(ctx: SessionReader, active: ActiveGoal) {
+		return goalBudgetStatus(active.tokenBudget, sessionBillableTokens(ctx) - active.billableAtStart);
+	}
+
+	async function handleGoal(args: string, ctx: ExtensionCommandContext): Promise<void> {
+		sessionCtx = ctx;
+		const parsed = parseGoalBudget(args.trim());
+		const condition = parsed.condition;
+		if (condition === "") {
+			if (ctx.mode !== "tui") {
+				tell(ctx, statusText(ctx), "info");
+				return;
+			}
+			await showPanel(ctx);
+			return;
+		}
+		if (isClearAlias(condition)) {
+			const cleared = endGoal(ctx, "cleared");
+			if (cleared === undefined) tell(ctx, "Nenhum objetivo definido", "info");
+			else send(`Goal cleared: ${cleared}`, { kind: "cleared", condition: cleared }, { triggerTurn: false });
+			return;
+		}
+		if (condition.length > GOAL_CONDITION_MAX_CHARS) {
+			tell(
+				ctx,
+				`A condição do objetivo é limitada a ${GOAL_CONDITION_MAX_CHARS} caracteres (recebi ${condition.length})`,
+				"error",
+			);
+			return;
+		}
+		const blocked = goalUnavailable(ctx);
+		if (blocked) {
+			tell(ctx, blocked, "error");
+			return;
+		}
+		// A new goal replaces the current one, as Claude documents; the entry written here
+		// is the state a resume restores.
+		activate(ctx, condition, parsed.tokenBudget);
+		nycode.appendEntry(GOAL_ENTRY, {
+			state: "active",
+			condition,
+			...(parsed.tokenBudget ? { tokenBudget: parsed.tokenBudget } : {}),
+		} satisfies GoalEntry);
+		if (!ctx.hasUI) tell(ctx, `Objetivo definido: ${condition}`, "info");
+		// Setting a goal starts a turn immediately with the condition as the directive; a
+		// send during streaming queues it as a follow-up turn.
+		send(
+			kickoffPrompt(condition),
+			{ kind: "set", condition },
+			ctx.isIdle() ? { triggerTurn: true } : { triggerTurn: true, deliverAs: "followUp" },
+		);
+		// A headless run (`nycode -p "/goal ..."`) exits as soon as the command returns, before
+		// the kickoff turn runs. nycode marks the run active synchronously on the send, and the
+		// continuations queued at agent_end extend that run, so waiting here holds the
+		// process open until the goal resolves, as Claude's -p mode does. The TUI's main
+		// loop returns to the editor on its own, so it must not block on the loop.
+		if (!ctx.hasUI) await ctx.waitForIdle();
+	}
+
 	nycode.registerCommand("goal", {
 		description:
-			"Set a goal the session keeps working toward until a separate check confirms it is met; /goal shows status, /goal clear stops",
-		handler: async (args, ctx) => {
-			sessionCtx = ctx;
-			const condition = args.trim();
-			if (condition === "") {
-				if (ctx.mode !== "tui") {
-					tell(ctx, statusText(ctx), "info");
-					return;
-				}
-				await showPanel(ctx);
+			"Set a goal the session keeps working toward until a separate check confirms it is met; /goal budget=200k <condition> caps billable tokens; /goal shows status, /goal clear stops",
+		handler: handleGoal,
+	});
+
+	nycode.registerCommand("guided-goal", {
+		description: "Build a /goal through a short interview (goal, how to verify, constraints, token budget)",
+		handler: async (_args, ctx) => {
+			if (!ctx.hasUI || ctx.mode !== "tui") {
+				tell(ctx, "/guided-goal só roda no modo interativo; use /goal <condição>.", "error");
 				return;
 			}
-			if (isClearAlias(condition)) {
-				const cleared = endGoal(ctx, "cleared");
-				if (cleared === undefined) tell(ctx, "Nenhum objetivo definido", "info");
-				else send(`Goal cleared: ${cleared}`, { kind: "cleared", condition: cleared }, { triggerTurn: false });
+			const goalArgs = await interviewGoal(ctx.ui);
+			if (goalArgs === undefined) {
+				tell(ctx, "Objetivo guiado cancelado.", "info");
 				return;
 			}
-			if (condition.length > GOAL_CONDITION_MAX_CHARS) {
-				tell(
-					ctx,
-					`A condição do objetivo é limitada a ${GOAL_CONDITION_MAX_CHARS} caracteres (recebi ${condition.length})`,
-					"error",
-				);
-				return;
-			}
-			const blocked = goalUnavailable(ctx);
-			if (blocked) {
-				tell(ctx, blocked, "error");
-				return;
-			}
-			// A new goal replaces the current one, as Claude documents; the entry written here
-			// is the state a resume restores.
-			activate(ctx, condition);
-			nycode.appendEntry(GOAL_ENTRY, { state: "active", condition } satisfies GoalEntry);
-			if (!ctx.hasUI) tell(ctx, `Objetivo definido: ${condition}`, "info");
-			// Setting a goal starts a turn immediately with the condition as the directive; a
-			// send during streaming queues it as a follow-up turn.
-			send(
-				kickoffPrompt(condition),
-				{ kind: "set", condition },
-				ctx.isIdle() ? { triggerTurn: true } : { triggerTurn: true, deliverAs: "followUp" },
-			);
-			// A headless run (`nycode -p "/goal ..."`) exits as soon as the command returns, before
-			// the kickoff turn runs. nycode marks the run active synchronously on the send, and the
-			// continuations queued at agent_end extend that run, so waiting here holds the
-			// process open until the goal resolves, as Claude's -p mode does. The TUI's main
-			// loop returns to the editor on its own, so it must not block on the loop.
-			if (!ctx.hasUI) await ctx.waitForIdle();
+			await handleGoal(goalArgs, ctx);
 		},
 	});
 
@@ -651,7 +694,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		const entry = lastGoalEntry(ctx);
 		if (entry?.state !== "active") return;
 		// Claude restores a still-active goal on resume with its counters reset.
-		activate(ctx, entry.condition);
+		activate(ctx, entry.condition, entry.tokenBudget);
 		tell(ctx, `Objetivo restaurado: ${entry.condition}`, "info");
 	});
 
@@ -698,6 +741,11 @@ export default function goalExtension(nycode: ExtensionAPI) {
 			return;
 		}
 		endDeferral();
+		const budget = budgetOf(ctx, goal);
+		if (budget?.exhausted) {
+			finish(ctx, "failed", `token budget exhausted: ${budget.used} of ${budget.budget} billable tokens used`);
+			return;
+		}
 		await evaluate(ctx);
 	});
 

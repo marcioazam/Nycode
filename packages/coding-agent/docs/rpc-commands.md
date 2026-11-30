@@ -345,6 +345,20 @@ Response:
 {"type": "response", "command": "set_steering_mode", "success": true}
 ```
 
+### set_frame_limit
+
+Cap the size of event frames (one JSONL line, newline included). Without it, frames are unbounded. An event over the cap arrives with its largest strings cut to their first 2,048 characters plus a `…[truncated N chars]` marker and `"truncatedFrame": true`; read the full message with `get_messages`. Responses are never cut. `maxBytes` must be at least 16384; `null` removes the cap.
+
+```json
+{"type": "set_frame_limit", "maxBytes": 1048576}
+```
+
+Response:
+
+```json
+{"type": "response", "command": "set_frame_limit", "success": true}
+```
+
 ### set_follow_up_mode
 
 Control how follow-up messages (from `follow_up`) are delivered.
@@ -806,7 +820,7 @@ Response:
         "description": "Fix failing tests",
         "source": "prompt",
         "sourceInfo": {
-          "path": "/home/user/myproject/.nycode/agent/prompts/fix-tests.md",
+          "path": "/path/to/project/.nycode/agent/prompts/fix-tests.md",
           "source": "local",
           "scope": "project",
           "origin": "top-level"

@@ -44,6 +44,8 @@ export interface GoalProgress {
 	/** The turn being judged, 1-based. */
 	turn: number;
 	elapsedMs: number;
+	/** Billable tokens used against the goal's budget, when it has one (audit finding 16). */
+	tokens?: { used: number; budget: number };
 }
 
 /** The verdict as a forced tool call, so a capable evaluator cannot answer off-schema
@@ -77,7 +79,7 @@ export function verdictFromArgs(args: Record<string, unknown> | undefined): Goal
 /** The user turn of the evaluation: the rendered transcript, then Claude's question. */
 export function evaluatorPrompt(transcript: string, condition: string, progress?: GoalProgress): string {
 	const facts = progress
-		? `\nGoal progress (measured by the harness, authoritative): this is turn ${progress.turn} since the goal was set, running for ${formatDuration(progress.elapsedMs)}.`
+		? `\nGoal progress (measured by the harness, authoritative): this is turn ${progress.turn} since the goal was set, running for ${formatDuration(progress.elapsedMs)}.${progress.tokens ? ` Token budget: ${progress.tokens.used} of ${progress.tokens.budget} billable tokens used.` : ""}`
 		: "";
 	return `<transcript>\n${transcript}\n</transcript>\n\nBased on the conversation transcript above, has the following stopping condition been satisfied? Answer based on transcript evidence only.${facts}\nCondition: ${condition}`;
 }

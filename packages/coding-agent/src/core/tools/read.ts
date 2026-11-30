@@ -6,6 +6,7 @@ import { TextDecoder } from "util";
 import { processImage } from "../../utils/image-process.ts";
 import { detectSupportedImageMimeTypeFromFile } from "../../utils/mime.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import { readStructured, structuredReadEnabled } from "../structured-read/index.ts";
 import { resolveReadPathAsync } from "./path-utils.ts";
 import { readRenderers } from "./renderers/read.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -44,6 +45,16 @@ export interface ReadToolDetails {
 	 * the model gets nycode-ai's placeholder per request, so the stored result stays right after a model switch.
 	 */
 	imageUnsupportedByModel?: string;
+	/** Lines shown (1-indexed, inclusive) of a text read; never sent to the model. Used by read-supersede. */
+	range?: ReadRange;
+}
+
+/** Which lines of which file a text read returned. */
+export interface ReadRange {
+	absolutePath: string;
+	startLine: number;
+	endLine: number;
+	totalLines: number;
 }
 
 /**
@@ -264,6 +275,19 @@ export function createReadToolDefinition(
 
 					(async () => {
 						try {
+							// db.sqlite:table, data.json?q=.path, pkg.zip:member (audit finding 23, opt-in).
+							const structured = structuredReadEnabled()
+								? await readStructured(path, (file) => resolveReadPathAsync(file, ctx?.cwd || cwd), {
+										offset,
+										limit,
+									})
+								: undefined;
+							if (structured !== undefined) {
+								if (aborted) return;
+								signal?.removeEventListener("abort", onAbort);
+								resolve({ content: [{ type: "text", text: structured }], details: undefined });
+								return;
+							}
 							const absolutePath = await resolveReadPathAsync(path, ctx?.cwd || cwd);
 							if (aborted) return;
 							// Check if file exists and is readable.
@@ -340,6 +364,15 @@ export function createReadToolDefinition(
 								} else {
 									// No truncation and no remaining user-limited content.
 									outputText = truncation.content;
+								}
+								if (!truncation.firstLineExceedsLimit) {
+									const range: ReadRange = {
+										absolutePath,
+										startLine: startLineDisplay,
+										endLine: startLineDisplay + truncation.outputLines - 1,
+										totalLines: totalFileLines,
+									};
+									details = { ...details, range };
 								}
 								content = [{ type: "text", text: outputText }];
 							}

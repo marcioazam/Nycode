@@ -17,6 +17,8 @@ export type GoalState = "active" | "cleared" | "achieved" | "failed";
 export interface GoalEntry {
 	state: GoalState;
 	condition: string;
+	/** Billable-token budget set with `/goal budget=<N>` (audit finding 16). */
+	tokenBudget?: number;
 }
 
 export interface ActiveGoal {
@@ -30,6 +32,9 @@ export interface ActiveGoal {
 	evaluatorTokens: number;
 	/** provider/id of the model that gave the latest verdict. */
 	evaluator?: string;
+	/** Billable-token budget (input + cache write + output) and the session's billable total at the start. */
+	tokenBudget?: number;
+	billableAtStart: number;
 }
 
 export interface TurnMessage {
@@ -92,9 +97,9 @@ export function lastGoalEntry(ctx: SessionReader): GoalEntry | undefined {
 		const entry = branch[i];
 		if (entry.type !== "custom" || entry.customType !== GOAL_ENTRY) continue;
 		const data = entry.data as Partial<GoalEntry> | undefined;
-		return typeof data?.condition === "string" && typeof data.state === "string"
-			? { state: data.state, condition: data.condition }
-			: undefined;
+		if (typeof data?.condition !== "string" || typeof data.state !== "string") return undefined;
+		const tokenBudget = typeof data.tokenBudget === "number" ? data.tokenBudget : undefined;
+		return { state: data.state, condition: data.condition, ...(tokenBudget ? { tokenBudget } : {}) };
 	}
 	return undefined;
 }

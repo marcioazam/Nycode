@@ -37,6 +37,7 @@ import type {
 	AssistantMessage,
 	AuthResult,
 	ImageContent,
+	Message,
 	Model,
 	ProviderHeaders,
 	SystemMessage,
@@ -61,6 +62,7 @@ import {
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
+import { writeOutputFile } from "../utils/output-files.ts";
 import { sleep } from "../utils/sleep.ts";
 import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
@@ -70,6 +72,7 @@ import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import {
 	type CompactionPreparation,
 	type CompactionResult,
+	type CompactionSettings,
 	calculateContextTokens,
 	collectEntriesForBranchSummary,
 	compact,
@@ -82,7 +85,18 @@ import {
 } from "./compaction/index.ts";
 import { getSessionCompactAt } from "./compaction/session-limit.ts";
 import { compactWhenOverLimit, resolveModelCompactionLimit, warnInvalidCompactAt } from "./compaction/threshold.ts";
+import {
+	findShakeTargets,
+	findSupersededReads,
+	readSupersedeEnabled,
+	SUPERSEDED_NOTICE,
+	shakeEnabled,
+	shakeNotice,
+	shouldPruneReads,
+	toolResultText,
+} from "./compaction/tool-result-pruning.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
+import { EMPTY_STOP_MAX_RETRIES, emptyStopRetryEnabled, isEmptyStopTurn } from "./empty-stop.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
 import {
@@ -467,6 +481,8 @@ export class AgentSession {
 	// Retry state
 	private _retryAbortController: AbortController | undefined = undefined;
 	private _retryAttempt = 0;
+	/** Consecutive empty "stop" turns retried in this run (finding 17, `NYCODE_EMPTY_STOP_RETRY=1`). */
+	private _emptyStopRetries = 0;
 	/**
 	 * Failed response that the next request repeats, set by auto-retry and overflow recovery. The
 	 * retry is routed with it as `failed`, since the context no longer contains it.
@@ -1029,6 +1045,49 @@ export class AgentSession {
 	// Event Subscription
 	// =========================================================================
 
+	/**
+	 * Replace read results that a later read of the same file covers with a short notice, when that
+	 * pays off against the prompt cache (audit finding 8). The raw entries stay in the session file.
+	 */
+	private _supersedeRepeatedReads(): void {
+		const messages = this.agent.state.messages;
+		const superseded = findSupersededReads(messages);
+		if (!shouldPruneReads(messages, superseded, Date.now())) return;
+		let edited = false;
+		for (const message of superseded) {
+			const entryId = this._findPersistedMessageEntryId(message);
+			if (!entryId) continue;
+			const editId = this.sessionManager.appendContextEdit(entryId, { content: SUPERSEDED_NOTICE });
+			const entry = this.sessionManager.getEntry(editId);
+			if (entry) this._emit({ type: "entry_appended", entry });
+			edited = true;
+		}
+		if (edited) this._refreshFinalizedContext();
+	}
+
+	/**
+	 * Spill old large tool results to output files and point to them (audit finding 10). Returns
+	 * true when the context is back under the compaction threshold, so no summary is needed.
+	 */
+	private async _shakeLargeToolResults(model: Model<any>, settings: CompactionSettings): Promise<boolean> {
+		const targets = findShakeTargets(this.agent.state.messages, settings.keepRecentTokens);
+		let edited = false;
+		for (const message of targets) {
+			const entryId = this._findPersistedMessageEntryId(message);
+			if (!entryId) continue;
+			const path = await writeOutputFile("nycode-shake", ".txt", toolResultText(message));
+			const notice = shakeNotice(estimateTokens(message), path);
+			const entry = this.sessionManager.getEntry(
+				this.sessionManager.appendContextEdit(entryId, { content: notice }),
+			);
+			if (entry) this._emit({ type: "entry_appended", entry });
+			edited = true;
+		}
+		if (!edited) return false;
+		this._refreshFinalizedContext();
+		return !this._exceedsCompactionThreshold(model, this.sessionManager.buildSessionProjection());
+	}
+
 	private _refreshFinalizedContext(): void {
 		const projection = this.sessionManager.buildSessionProjection();
 		for (const entry of projection.entries) {
@@ -1292,6 +1351,7 @@ export class AgentSession {
 			if (event.message.role === "assistant") {
 				const assistantMsg = event.message as AssistantMessage;
 				this._lastAssistantMessage = assistantMsg;
+				if (!isEmptyStopTurn(assistantMsg)) this._emptyStopRetries = 0;
 				if (assistantMsg.stopReason !== "error" && assistantMsg.stopReason !== "length") {
 					this._overflowRecoveryAttempted = false;
 				}
@@ -2041,6 +2101,7 @@ export class AgentSession {
 		// The run records the loadout in the transcript; restored tools that did not register by now
 		// are dropped, so a tool that never registers does not stay pending.
 		this._pendingToolNames.clear();
+		if (readSupersedeEnabled()) this._supersedeRepeatedReads();
 		try {
 			await this.agent.prompt(messages);
 			while (!this._agentRunAbortRequested) {
@@ -2137,6 +2198,12 @@ export class AgentSession {
 			if (this._agentRunAbortRequested) this._finishCancelledRetry();
 			this._failedResponse = message;
 			return !this._agentRunAbortRequested;
+		}
+		if (emptyStopRetryEnabled() && isEmptyStopTurn(message) && this._emptyStopRetries < EMPTY_STOP_MAX_RETRIES) {
+			// Drop the empty turn from the projection and ask again instead of ending with no answer.
+			this._emptyStopRetries++;
+			this._omitRecoveryAttempt(message);
+			return true;
 		}
 		if (this._agentRunAbortRequested) {
 			this._finishCancelledRetry();
@@ -2996,7 +3063,24 @@ export class AgentSession {
 			this.settingsManager.getRetrySettings(),
 			this._summarizationRetryCallbacks({ source: "compaction", reason }),
 			undefined, // sessionId
+			this._handoffPrefix(preparation, request.model),
 		);
+	}
+
+	/**
+	 * Live transcript before the first kept entry, for a warm-cache handoff summary (audit finding
+	 * 10, `NYCODE_COMPACTION_HANDOFF=1`). Only when the summary goes to the live model: another
+	 * model has no cached prefix to reuse.
+	 */
+	private _handoffPrefix(preparation: CompactionPreparation, summaryModel: Model<any>): Message[] | undefined {
+		if (process.env.NYCODE_COMPACTION_HANDOFF !== "1" || preparation.isSplitTurn) return undefined;
+		const live = this.model;
+		if (!live || live.provider !== summaryModel.provider || live.id !== summaryModel.id) return undefined;
+		const messages = this.agent.state.messages;
+		const cut = messages.findIndex(
+			(message) => this._findPersistedMessageEntryId(message) === preparation.firstKeptEntryId,
+		);
+		return cut > 0 ? convertToLlm(messages.slice(0, cut)) : undefined;
 	}
 
 	private _clearManualCompactionState(): void {
@@ -3358,6 +3442,10 @@ export class AgentSession {
 
 		try {
 			if (!model) {
+				return false;
+			}
+			// Shake first: when spilling old large tool results is enough, no summary call is paid.
+			if (reason === "threshold" && shakeEnabled() && (await this._shakeLargeToolResults(model, settings))) {
 				return false;
 			}
 

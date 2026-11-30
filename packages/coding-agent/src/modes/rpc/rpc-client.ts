@@ -312,6 +312,14 @@ export class RpcClient {
 	}
 
 	/**
+	 * Cap event frames at `maxBytes` (at least 16 KiB): bigger events arrive shrunk with
+	 * `truncatedFrame: true`. `null` restores unbounded frames. Responses are never cut.
+	 */
+	async setFrameLimit(maxBytes: number | null): Promise<void> {
+		await this.send({ type: "set_frame_limit", maxBytes });
+	}
+
+	/**
 	 * Set follow-up mode.
 	 */
 	async setFollowUpMode(mode: "all" | "one-at-a-time"): Promise<void> {

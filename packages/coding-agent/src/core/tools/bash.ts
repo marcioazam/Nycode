@@ -5,6 +5,7 @@ import { spawn } from "child_process";
 import { type Static, Type } from "typebox";
 import { backgroundAllowed, backgroundShell } from "../../extensions/_shared/seams/background-shell.ts";
 import { waitForChildProcess } from "../../utils/child-process.ts";
+import { writeOutputFile } from "../../utils/output-files.ts";
 import {
 	getShellConfig,
 	getShellEnv,
@@ -13,17 +14,35 @@ import {
 	trackDetachedChildPid,
 	untrackDetachedChildPid,
 } from "../../utils/shell.ts";
+import { minimizeBashOutput } from "../bash-minimizer.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { applyBashTimeout, DEFAULT_TIMEOUT_S } from "./bash-timeout.ts";
 import { OutputAccumulator } from "./output-accumulator.ts";
 import { BASH_UPDATE_THROTTLE_MS, createShellRenderers } from "./renderers/bash.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
-import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize, type TruncationResult } from "./truncate.ts";
+import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize, type TruncationResult, truncateTail } from "./truncate.ts";
 
 const MAX_TIMEOUT_MS = 2_147_483_647;
 /** Output limit of `structuredContent.output`, which programmatic callers such as codemode scripts receive. */
 const STRUCTURED_OUTPUT_MAX_BYTES = 1024 * 1024;
 const MAX_TIMEOUT_SECONDS = MAX_TIMEOUT_MS / 1000;
+
+/**
+ * Condensed model-facing output (`NYCODE_BASH_MINIMIZE=1`, audit finding 9). The raw output is
+ * always on disk and its path is in the footer, so nothing is lost.
+ */
+async function condenseShellOutput(
+	command: string,
+	raw: string,
+	savedPath: string | undefined,
+): Promise<string | undefined> {
+	const minimized = minimizeBashOutput(command, raw);
+	if (!minimized) return undefined;
+	const rawPath = savedPath ?? (await writeOutputFile("nycode-bash", ".log", raw));
+	const shown = truncateTail(minimized.text);
+	const footer = `[Output condensed by the ${minimized.filter} filter: ${formatSize(Buffer.byteLength(raw))} -> ${formatSize(Buffer.byteLength(shown.content))}${shown.truncated ? ", last lines shown" : ""}. Raw output: ${rawPath}]`;
+	return `${shown.content}\n\n${footer}`;
+}
 
 function resolveTimeoutMs(timeout: number | undefined): number | undefined {
 	if (timeout === undefined) return undefined;
@@ -460,12 +479,19 @@ export function createShellToolDefinition(
 				}
 
 				const snapshot = await finishOutput();
-				const { text: outputText, details } = formatOutput(snapshot);
+				const formatted = formatOutput(snapshot);
+				const { details } = formatted;
 				if (exitCode === null) {
-					throw new Error(appendStatus(outputText, "Command terminated without an exit code"));
+					throw new Error(appendStatus(formatted.text, "Command terminated without an exit code"));
 				}
 				const wallTimeSeconds = Math.round((performance.now() - startedAt) / 100) / 10;
 				const fullOutput = await output.readFullOutput(STRUCTURED_OUTPUT_MAX_BYTES);
+				// structuredContent keeps the raw output; only the model-facing text is condensed.
+				const outputText =
+					process.env.NYCODE_BASH_MINIMIZE === "1" && !fullOutput.truncated
+						? ((await condenseShellOutput(command, fullOutput.content, snapshot.fullOutputPath)) ??
+							formatted.text)
+						: formatted.text;
 				const structuredContent: BashToolOutput = {
 					output: fullOutput.content,
 					truncated: fullOutput.truncated,

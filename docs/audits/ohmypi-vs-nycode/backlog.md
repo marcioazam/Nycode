@@ -2,6 +2,8 @@
 
 Ordenação obrigatória (Fase 4): **todos os itens Classe A primeiro** (por prioridade e impacto de cache/confiabilidade), **seguidos pelos itens Classe B** ordenados por relação **benefício / custo** (eval obrigatório em `bench/` ou `packages/evals/` antes de adoção no produto).
 
+Estado de implementação por achado (todos os 29 implementados; Classe B atrás de flag `NYCODE_*` até eval): [STATUS.md](STATUS.md).
+
 Total: **29** achados acionáveis (**10 Classe A**, **19 Classe B**). Itens descartados estão em [rejeitados.md](rejeitados.md) (**32 Classe C**).
 
 ## Classe A — Custo zero e agrega (10 itens)

@@ -48,6 +48,8 @@ export function createWriteToolDefinition(
 	return {
 		name: "write",
 		label: "write",
+		// A read or edit later in the same batch must observe this write, not race it.
+		concurrency: "exclusive",
 		description:
 			"Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
 		promptSnippet: writeToolSystemPromptContribution.snippet,
