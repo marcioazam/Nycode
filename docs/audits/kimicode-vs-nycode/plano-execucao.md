@@ -33,7 +33,7 @@ cobertura de 80% no diff (`scripts/ci/run-static.sh`), TDD para correções, com
 | A | `npm run check`; `./test.sh`; testes novos do achado; cobertura do diff ≥ 80%; `doces-ou-travessuras` quando o diff toca testes |
 | B | os gates de A, mais eval baseline (`origin/main`) × candidato com os mesmos modelos e sementes em `packages/evals` (ou `bench/` com `--budget-usd`, nunca re-rodando braços de referência já guardados); adoção só com acerto igual ou maior e custo dentro do limite do achado; ligar atrás de flag e só virar padrão depois do eval |
 | Mudança de dependência (achado 07, SOCKS) | revisão de licença e versão exata; `npm install --ignore-scripts`; lockfile com `NYCODE_ALLOW_LOCKFILE_CHANGE=1` no commit |
-| Porte de código MIT do Kimi (achados 04, 10, 22, 27) | aviso `Copyright (c) 2026 Moonshot AI` e licença MIT no cabeçalho dos arquivos portados |
+| Porte de código MIT do Kimi (achados 04, 10, 22, 27) | cabeçalho no padrão do repositório (`Adapted from MoonshotAI/kimi-code 2.8.1 <caminho>.` e `Copyright (c) 2026 Moonshot AI. Licensed under MIT; see THIRD_PARTY_NOTICES/.`, como em `packages/mcp/src/oauth/types.ts:2-3`) e a licença copiada para `THIRD_PARTY_NOTICES/` do pacote |
 
 ## Riscos do plano
 

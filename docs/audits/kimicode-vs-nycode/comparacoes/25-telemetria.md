@@ -9,7 +9,7 @@ Escopo: analytics de produto, tracing, logs locais e redação de segredos.
    (`transport.ts:16-18`, `:40`), crash reporter (`crash.ts:20`), métricas de SO (`systemMetrics.ts:19`), opt-out por
    `KIMI_DISABLE_TELEMETRY` (`bootstrap.ts:7`).
 2. Catálogo tipado com mais de 60 eventos, incluindo diagnósticos de harness `cache_break_detected` e
-   `context_projection_repaired` (`packages/agent-core-v2/src/app/telemetry/events.ts:49`), e redação de credenciais e
+   `context_projection_repaired` (`packages/agent-core-v2/src/app/telemetry/events.ts:822`, `:1118`), e redação de credenciais e
    caminhos (`app/telemetry/privacy.ts:2`, `:17`).
 3. Log estruturado rotativo global e por sessão com fila limitada, fsync na rotação e redação recursiva de chaves e
    padrões (`packages/agent-core-v2/src/_base/log/fileLog.ts:37`, `formatter.ts:9`, `:54`, `logService.ts:139`); logs de

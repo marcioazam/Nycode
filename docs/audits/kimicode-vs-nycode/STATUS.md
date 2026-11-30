@@ -4,7 +4,8 @@ O que está feito e o que falta, com evidência. Atualizado em 2026-11-30.
 
 - Repositório: `marcioazam/nycode`, worktree `~/source/nycode-audit-kimicode`, branch `docs/kimicode-vs-nycode-audit`,
   PR #461 (só documentação). A branch inclui o merge de `origin/main` `acfac5cf6` (com o #460, que implementou os achados
-  do Codex, e o #455 do ZCode); `git diff origin/main...HEAD` fora de `docs/audits/kimicode-vs-nycode/` é vazio.
+  do Codex, e o #455 do ZCode); fora de `docs/audits/kimicode-vs-nycode/` o diff contra `origin/main` é só uma linha em
+  `scripts/ci/lint/residuo/residuo-allow.txt` (nomes de pacotes do Kimi Code; ver Verificação executada).
 - Alvo: `~/source/kimi-code-ref`, tag `@moonshot-ai/kimi-code@2.8.1`, SHA `62402f173c5a838a1c1f8fa263b637a22486fa39`.
 - Referência histórica: `~/source/kimi-cli-ref`, tag `1.52.0`, SHA `9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82`. O clone
   da Fase 0 tinha sumido do disco e foi refeito em 2026-11-29 (mesmo SHA).
@@ -104,7 +105,8 @@ dono para cada onda. Os achados B só viram padrão depois de eval baseline × c
 2. **kimi-cli não é alvo de porte**: Apache-2.0 e arquivado, serve só para explicar o que a reescrita abandonou.
 3. **`packages/pi-tui` é fork do `packages/tui` upstream**: 46 dos 48 arquivos de `src/` têm o mesmo nome no `packages/tui` do nycode (11 idênticos), 6 de 18 em `src/components/` são idênticos e `native/*` (8 arquivos) só difere no branding; divergências bilaterais registradas em `inventario/pi-tui-01.md` e `pi-tui-02.md`.
 4. **Nada foi executado do alvo**: nenhum `pnpm install`, teste, build ou script.
-5. **Nenhum código do nycode foi tocado**: o diff desta auditoria fica em `docs/audits/kimicode-vs-nycode/`.
+5. **Nenhum código do nycode foi tocado**: o diff desta auditoria fica em `docs/audits/kimicode-vs-nycode/`, mais uma
+   exceção `terceiros` em `scripts/ci/lint/residuo/residuo-allow.txt`.
 6. **Código** = `.ts/.tsx/.vue/.mjs/.js/.cjs/.mts/.c/.h/.mm/.swift/.sh/.nsh`. Dentro do código só saem os 2 manifestos com cabeçalho "do not edit by hand". Fixtures em `.ts`/`.mjs` são código de teste e ficam.
 7. **Passo 3 (`outro`)**: lidos na íntegra os 5 grupos de alto valor para a Fase 2 (128 arquivos); os 12 restantes (519 arquivos) permanecem `parcial: <motivo>` justificados grupo a grupo.
 
