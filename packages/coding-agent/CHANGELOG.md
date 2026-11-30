@@ -15,6 +15,7 @@
 - `NYCODE_HOOK_OUTPUT_SPILL=1` (off by default) caps hook context sent to the model at 10,000 characters, with a head/tail preview and the full output written to a temp file
 - `/goal --budget-tokens N --max-minutes M <condition>` sets an optional budget: at 80% the continuation asks the model to wrap up, at 100% the goal ends as failed; the budget survives a resume
 - `NYCODE_SHELL_ENV_FILTER=1` (off by default) removes credential-looking variables (`*KEY*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*CREDENTIAL*`) from the environment of commands the model runs
+- `NYCODE_CONTEXT_BUDGET=1` (off by default) caps each AGENTS.md/CLAUDE.md at 32 KiB and the skills catalog at about 8,000 description characters (later skills keep name and location)
 
 ### Fixed
 

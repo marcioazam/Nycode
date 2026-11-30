@@ -207,6 +207,18 @@ function resolvePromptInput(input: string | undefined, description: string): str
 	return input;
 }
 
+// Codex's project_doc_max_bytes default: one context file never takes more of the prompt than this.
+const CONTEXT_FILE_MAX_BYTES = 32 * 1024;
+
+/** A context file's text, cut to 32 KiB (on a character boundary) under NYCODE_CONTEXT_BUDGET=1; off by default. */
+export function capContextFile(content: string, filePath: string): string {
+	if (process.env.NYCODE_CONTEXT_BUDGET !== "1" || Buffer.byteLength(content) <= CONTEXT_FILE_MAX_BYTES)
+		return content;
+	const kept = new TextDecoder().decode(Buffer.from(content).subarray(0, CONTEXT_FILE_MAX_BYTES), { stream: true });
+	console.error(chalk.yellow(`Warning: ${filePath} is over ${CONTEXT_FILE_MAX_BYTES} bytes; the rest is not loaded.`));
+	return `${kept}\n\n[truncated: ${filePath} is over ${CONTEXT_FILE_MAX_BYTES} bytes]`;
+}
+
 function loadContextFileFromDir(dir: string): { path: string; content: string } | null {
 	const candidates = ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"];
 	for (const filename of candidates) {
@@ -218,7 +230,7 @@ function loadContextFileFromDir(dir: string): { path: string; content: string } 
 				}
 				return {
 					path: filePath,
-					content: stripBom(readFileSync(filePath, "utf-8")),
+					content: capContextFile(stripBom(readFileSync(filePath, "utf-8")), filePath),
 				};
 			} catch (error) {
 				console.error(chalk.yellow(`Warning: Could not read ${filePath}: ${error}`));

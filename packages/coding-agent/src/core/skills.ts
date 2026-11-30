@@ -12,6 +12,7 @@ const MAX_NAME_LENGTH = 64;
 
 /** Max description length per spec */
 const MAX_DESCRIPTION_LENGTH = 1024;
+const SKILLS_CATALOG_MAX_DESCRIPTION_CHARS = 8000;
 
 const IGNORE_FILE_NAMES = [".gitignore", ".ignore", ".fdignore"];
 
@@ -412,10 +413,17 @@ export function formatSkillsForPrompt(skills: Skill[], fileReadTool: "read" | "b
 		"<available_skills>",
 	];
 
+	// Under NYCODE_CONTEXT_BUDGET=1 the catalog stops growing with descriptions past ~8,000 characters: later skills
+	// keep their name and location, so they stay invocable, but drop the description.
+	const budgeted = process.env.NYCODE_CONTEXT_BUDGET === "1";
+	let descriptionChars = 0;
 	for (const skill of visibleSkills) {
+		const description = budgeted ? skill.description.slice(0, MAX_DESCRIPTION_LENGTH) : skill.description;
+		descriptionChars += description.length;
 		lines.push("  <skill>");
 		lines.push(`    <name>${escapeXml(skill.name)}</name>`);
-		lines.push(`    <description>${escapeXml(skill.description)}</description>`);
+		if (!budgeted || descriptionChars <= SKILLS_CATALOG_MAX_DESCRIPTION_CHARS)
+			lines.push(`    <description>${escapeXml(description)}</description>`);
 		lines.push(`    <location>${escapeXml(skill.filePath)}</location>`);
 		lines.push("  </skill>");
 	}
