@@ -177,6 +177,14 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 
 	nycode.registerCommand("ponytail", {
 		description: `Set mode: ${RUNTIME_MODES.join("|")}. Commands: status, default <mode>`,
+		getArgumentCompletions: (prefix) => {
+			const [first = "", second] = prefix.trimStart().split(/\s+/);
+			const pool =
+				second === undefined ? [...RUNTIME_MODES, "status", "default"] : first === "default" ? RUNTIME_MODES : [];
+			const typed = second ?? first;
+			const lead = second === undefined ? "" : `${first} `;
+			return pool.filter((v) => v.startsWith(typed)).map((v) => ({ value: `${lead}${v}`, label: v }));
+		},
 		handler: async (args, ctx) => {
 			const parsed = parsePonytailCommand(args, configuredDefault, currentMode);
 			if (parsed.type === "status") {
@@ -214,6 +222,13 @@ export default function ponytailExtension(nycode: ExtensionAPI): void {
 		if (event.source === "extension") return undefined;
 		if (currentMode !== "off" && isDeactivationCommand(event.text)) setMode("off");
 		return undefined;
+	});
+
+	// /tree moves to another branch: its mode is the one recorded on that branch, as on session start.
+	nycode.on("session_tree", async (_event, ctx) => {
+		currentMode = resolveSessionMode(ctx.sessionManager.getBranch(), configuredDefault);
+		process.env.PONYTAIL_PARENT_MODE = currentMode;
+		syncStatus(ctx);
 	});
 
 	nycode.on("session_start", async (_event, ctx) => {

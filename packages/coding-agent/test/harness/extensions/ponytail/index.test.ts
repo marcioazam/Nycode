@@ -173,6 +173,27 @@ describe("embedded ponytail extension", () => {
 		}
 	});
 
+	// Achado 07 (A-07): /tree moves to another branch, whose recorded level replaces the current one.
+	it("session_tree restores the level recorded on the branch it moves to", async () => {
+		const branch: unknown[] = [{ type: "custom", customType: "ponytail-mode", data: { mode: "lite" } }];
+		const { run, prompt } = await fake(branch);
+		await run("session_start");
+		expect(await prompt()).toContain("level: lite");
+		branch.push({ type: "custom", customType: "ponytail-mode", data: { mode: "ultra" } });
+		await run("session_tree");
+		expect(await prompt()).toContain("level: ultra");
+		expect(process.env.PONYTAIL_PARENT_MODE).toBe("ultra");
+	});
+
+	it("/ponytail completes modes, status and default <mode>", async () => {
+		const { complete } = await fake();
+		expect(complete("")).toEqual(expect.arrayContaining(["off", "lite", "full", "ultra", "status", "default"]));
+		expect(complete("st")).toEqual(["status"]);
+		expect(complete("def")).toEqual(["default"]);
+		expect(complete("default u")).toEqual(["default ultra"]);
+		expect(complete("status x")).toEqual([]);
+	});
+
 	it("session_start restores the latest persisted level of the branch", async () => {
 		const { run, prompt } = await fake([{ type: "custom", customType: "ponytail-mode", data: { mode: "lite" } }]);
 		await run("session_start");
@@ -213,7 +234,13 @@ describe("embedded ponytail extension", () => {
 /** The extension on a hand-made API (the loader's runtime refuses actions such as appendEntry). */
 async function fake(branch: unknown[] = []) {
 	const handlers = new Map<string, Handler[]>();
-	const commands = new Map<string, { handler: (args: string, ctx: unknown) => Promise<void> | void }>();
+	const commands = new Map<
+		string,
+		{
+			handler: (args: string, ctx: unknown) => Promise<void> | void;
+			getArgumentCompletions?: (prefix: string) => Array<{ value: string }>;
+		}
+	>();
 	const entries: unknown[] = [];
 	const sent: unknown[] = [];
 	const notify = vi.fn();
@@ -239,5 +266,10 @@ async function fake(branch: unknown[] = []) {
 	};
 	const command = (name: string, args: string, ctx: object = {}) =>
 		commands.get(name)?.handler(args, { ...baseCtx, ...ctx });
-	return { run, prompt, command, entries, sent, notify };
+	const complete = (prefix: string) =>
+		commands
+			.get("ponytail")
+			?.getArgumentCompletions?.(prefix)
+			.map((c) => c.value);
+	return { run, prompt, command, complete, entries, sent, notify };
 }

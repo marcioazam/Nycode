@@ -74,6 +74,13 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   quem não usa); um handler posterior que troca o payload inteiro (em vez de mutá-lo) não é visto. Seções vêm da
   projeção da sessão, então funcionam antes do primeiro turno sem turno sintético.
 
+- Achado 07: ocultar `question` sem UI já existia (`headless-lean`, ligado por padrão, também em subagentes). Feito:
+  `prepareArguments` (listas em string JSON e `\r`), `options[].preview` (lado a lado a partir de 100 colunas, empilhado
+  abaixo; +1 campo no schema, ~15 tokens), "Type something." no multi-select (marcadas + texto; o responder remoto segue
+  só single-select), recolher com `app.question.toggleCollapse` (`alt+q`), `/ponytail` com autocompletar e
+  `session_tree`. O stub de teclado dos testes do diálogo passou de `null` para um `KeybindingsManager` mínimo, como o
+  host real entrega.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -84,7 +91,7 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
 | 1 | A-04 (05) MCP | feito | `core/mcp-servers.ts` (`orderMcpSlots`) + `agent-session.ts` (`_applyToolLoadout`), `mcp/config.ts` (fail-closed), `mcp/log.ts` (`diskSafeText`), `mcp/tools.ts` (spill), `mcp/cache/index.ts`, `mcp/oauth/store-crypto.ts`; teste `harness/mcp/mcp-hardening` |
 | 1 | A-05 (01) /context | feito | `context-usage/{breakdown,usage-map,capture}.ts`, `index.ts` (`/context [window|fit|injections]`), `folha/info.ts`; testes `context-usage/context-view`, `zcode-track2` |
 | 1 | A-06 (02) /btw | pendente | |
-| 1 | A-07 (07) question/ponytail | pendente | |
+| 1 | A-07 (07) question/ponytail | feito | `question/{normalize,types,view,overlay,ask,remote,index}.ts`, `_shared/ui/question-nav.ts`, `ponytail/index.ts`; testes `question/question-hardening`, `ponytail/index` |
 | 1 | A-08 (09) edit/SSE | pendente | |
 | 1 | A-09 (08) TUI | pendente | |
 | 2-3 | B-01..B-11 (10-20) | pendente | |
