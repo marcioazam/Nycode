@@ -5,8 +5,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAgentDir } from "../../../config.ts";
-import { CANCEL_RULE, DONE_RULE } from "../messages.ts";
+import { getAgentDir } from "../../config.ts";
+import { CANCEL_RULE, DONE_RULE } from "../../extensions/plan-mode/messages.ts";
 
 export type PlanPhase = "idle" | "planning" | "executing";
 

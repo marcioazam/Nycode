@@ -2,8 +2,8 @@
 // stages (first stops a streaming answer and keeps what arrived, then closes), focus handed back to the editor and a
 // full-width view without side borders, so a terminal drag copies only the text. Keys come from the keybindings.
 import { Input, type KeybindingsManager, Markdown, truncateToWidth, visibleWidth } from "@nycode/tui";
-import type { Theme } from "../../../modes/interactive/theme/theme.ts";
-import { getMarkdownTheme } from "../../../modes/interactive/theme/theme.ts";
+import type { Theme } from "../../modes/interactive/theme/theme.ts";
+import { getMarkdownTheme } from "../../modes/interactive/theme/theme.ts";
 
 /** Framed (side borders) or full width without them. */
 export type BtwWidthMode = "framed" | "full-borderless";

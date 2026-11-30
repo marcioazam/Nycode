@@ -120,6 +120,15 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   aprovado fica como snapshot com SHA-256 e um arquivo alterado depois gera `[PLAN DRIFT]` uma vez por conteúdo. Perfis
   por fase em `plan.profiles` (opt-in), restaurando a escolha anterior salvo escolha manual do usuário.
 
+## Realocação para o núcleo (decisão 6)
+
+Módulos novos movidos (`git mv`, imports reescritos; 151 arquivos de teste, 2.270 testes verdes depois):
+`core/memory/{content-scanner,standing}.ts`, `core/plan/{framing,phase-profile}.ts`,
+`core/context-view/{breakdown,capture,usage-map}.ts`, `core/btw/{session,overlay}.ts`, `core/render/mermaid.ts`,
+`core/subagents/{scratch,abort-recovery}.ts`, `core/mcp/{catalog-cache,auth-crypto}.ts`, `core/question/normalize.ts`.
+Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila multi-arquivo, `readOnlyGitEnv`,
+`Input.clear`, watchdog de stream. As extensões guardam só a ligação (comandos, hooks, renderização).
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |

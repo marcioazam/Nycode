@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { abortRecoveryInput, planAbortRecovery } from "./abort-recovery.ts";
+import { abortRecoveryInput, planAbortRecovery } from "../../../core/subagents/abort-recovery.ts";
 
 export const MAX_RESPAWNS = 2;
 /** Espera antes do 1º e do 2º respawn; NYCODE_SUBAGENT_RESPAWN_DELAY_MS substitui ambas (testes). */

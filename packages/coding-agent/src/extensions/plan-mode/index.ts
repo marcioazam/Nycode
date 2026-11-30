@@ -20,12 +20,6 @@ import type { AssistantMessage } from "@nycode/ai";
 import { Key } from "@nycode/tui";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import type { SessionEntry } from "../../core/session-manager.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
-import { PLAN_MODE_CHANNEL, TODO_STEP_DONE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
-import { isGoalActive } from "../_shared/goal/goal-state.ts";
-import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
-import { hudTheme } from "../subagent/fleet-ui/style/palette.ts";
 import {
 	type ApprovedPlanSnapshot,
 	DriftWatch,
@@ -35,8 +29,14 @@ import {
 	planningFraming,
 	readSnapshot,
 	snapshotPlan,
-} from "./framing/index.ts";
-import { createPhaseProfiles } from "./framing/profile.ts";
+} from "../../core/plan/framing.ts";
+import { createPhaseProfiles } from "../../core/plan/phase-profile.ts";
+import type { SessionEntry } from "../../core/session-manager.ts";
+import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { PLAN_MODE_CHANNEL, TODO_STEP_DONE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
+import { isGoalActive } from "../_shared/goal/goal-state.ts";
+import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
+import { hudTheme } from "../subagent/fleet-ui/style/palette.ts";
 import { openPlanFile, planMarkdown } from "./manage.ts";
 import {
 	CANCEL_RULE,

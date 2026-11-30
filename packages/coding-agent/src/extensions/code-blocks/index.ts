@@ -15,6 +15,7 @@ import {
 	wrapTextWithAnsi,
 } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { renderMermaid } from "../../core/render/mermaid.ts";
 import type { Theme, ThemeColor } from "../../modes/interactive/theme/theme.ts";
 import { copyToClipboard } from "../../utils/clipboard.ts";
 import { highlightJs as hljs, supportsLanguage } from "../../utils/syntax-highlight.ts";
@@ -31,7 +32,6 @@ import {
 	renderCodeBlock,
 	resolveLang,
 } from "./blocks.ts";
-import { renderMermaid } from "./mermaid.ts";
 import {
 	fitPalette,
 	hljsToAnsi,

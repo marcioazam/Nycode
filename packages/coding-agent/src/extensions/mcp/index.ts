@@ -38,6 +38,7 @@ import type {
 	ExtensionFactory,
 	ToolDefinition,
 } from "../../core/extensions/types.ts";
+import { readCachedCatalog, writeCachedCatalog } from "../../core/mcp/catalog-cache.ts";
 import type { ModelRegistry } from "../../core/model-registry.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
 import { sliceHead } from "../../core/tools/truncate.ts";
@@ -45,7 +46,6 @@ import { openBrowser } from "../../utils/open-browser.ts";
 import { MCP_TOOLS_CHANNEL, type McpToolAlias } from "../_shared/events/mcp-alias.ts";
 import { CODEMODE_TOOL_NAME } from "../codemode/tool.ts";
 import { TOOL_SEARCH_TOOL_NAME } from "../tool-search/tool.ts";
-import { readCachedCatalog, writeCachedCatalog } from "./cache/index.ts";
 import {
 	getMcpToolExposure,
 	type LoadedMcpConfig,

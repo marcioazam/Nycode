@@ -1,8 +1,8 @@
 // Achado 07 (A-07): question arguments fixed before the schema check (JSON-string lists, stray carriage returns),
 // option previews beside or under the options, free text in multi-select, and the collapsed one-line dialog.
 import { describe, expect, it } from "vitest";
+import { normalizeLineTerminators, prepareQuestionArguments } from "../../../src/core/question/normalize.ts";
 import { type SelectState, selectKey } from "../../../src/extensions/_shared/ui/question-nav.ts";
-import { normalizeLineTerminators, prepareQuestionArguments } from "../../../src/extensions/question/normalize.ts";
 import { askViaOverlay } from "../../../src/extensions/question/overlay.ts";
 import { type DisplayOption, readSelectedIndices } from "../../../src/extensions/question/types.ts";
 import { buildQuestionLines, previewLayout } from "../../../src/extensions/question/view.ts";

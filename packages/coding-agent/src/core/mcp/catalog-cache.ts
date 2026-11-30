@@ -4,8 +4,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Tool as McpTool } from "@nycode/mcp";
-import { atomicWriteFile } from "../../_shared/util/atomic-write.ts";
-import type { McpServerEntry } from "../config.ts";
+import { atomicWriteFile } from "../../extensions/_shared/util/atomic-write.ts";
+import type { McpServerEntry } from "../../extensions/mcp/config.ts";
 
 /** One server's cached catalog. */
 export interface McpMetadataCacheEntry {

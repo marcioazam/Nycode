@@ -3,9 +3,9 @@
 // the end, unless the user picked a model or level by hand meanwhile: a deliberate choice is never overwritten. Off
 // when no profile is set. Project settings reach here only for a trusted project (the settings loader's rule).
 import type { Api, Model } from "@nycode/ai";
-import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
-import type { PhaseProfileOverride, PhaseProfileSettings } from "../../../core/settings-nycode.ts";
-import type { PlanPhase } from "./index.ts";
+import type { ExtensionAPI, ExtensionContext } from "../extensions/types.ts";
+import type { PhaseProfileOverride, PhaseProfileSettings } from "../settings-nycode.ts";
+import type { PlanPhase } from "./framing.ts";
 
 type ThinkingLevel = ReturnType<ExtensionAPI["getThinkingLevel"]>;
 

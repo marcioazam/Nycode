@@ -9,15 +9,15 @@ import {
 	abortRecoveryInput,
 	type PlannedMessage,
 	planAbortRecovery,
-} from "../../../../src/extensions/subagent/respawn/abort-recovery.ts";
-import { shouldRespawn } from "../../../../src/extensions/subagent/respawn/index.ts";
+} from "../../../../src/core/subagents/abort-recovery.ts";
 import {
 	createScratch,
 	enterScratch,
 	ownerAlive,
 	processStartToken,
 	sweepScratch,
-} from "../../../../src/extensions/subagent/scratch/index.ts";
+} from "../../../../src/core/subagents/scratch.ts";
+import { shouldRespawn } from "../../../../src/extensions/subagent/respawn/index.ts";
 
 const aborted = (content: unknown[]): PlannedMessage & { stopReason: string } => ({
 	role: "assistant",

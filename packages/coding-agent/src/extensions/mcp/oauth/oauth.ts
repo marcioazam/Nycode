@@ -33,7 +33,7 @@ import {
 import lockfile from "proper-lockfile";
 import { APP_NAME, getAgentDir } from "../../../config.ts";
 import { type AuthStorageBackend, FileAuthStorageBackend } from "../../../core/auth-storage.ts";
-import { EncryptedAuthStorageBackend, mcpAuthKey } from "./store-crypto.ts";
+import { EncryptedAuthStorageBackend, mcpAuthKey } from "../../../core/mcp/auth-crypto.ts";
 
 /** A refresh lock that its holder stopped renewing (the process was killed) is taken over after this. */
 const REFRESH_LOCK_STALE_MS = 20_000;

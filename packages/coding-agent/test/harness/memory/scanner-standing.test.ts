@@ -5,9 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExtensionAPI, ToolDefinition } from "../../../src/core/extensions/types.ts";
-import { decide } from "../../../src/core/permissions/guard/decide.ts";
-import { scanBlockMessage, scanMemoryContent, scanUserText } from "../../../src/extensions/memory/content-scanner.ts";
-import memoryExtension, { INDEX_FILE, memoryDir, slugifyName } from "../../../src/extensions/memory/index.ts";
+import { scanBlockMessage, scanMemoryContent, scanUserText } from "../../../src/core/memory/content-scanner.ts";
 import {
 	addStanding,
 	formatStanding,
@@ -18,7 +16,9 @@ import {
 	STANDING_MAX_CHARS,
 	STANDING_MAX_ENTRIES,
 	standingPromptText,
-} from "../../../src/extensions/memory/standing.ts";
+} from "../../../src/core/memory/standing.ts";
+import { decide } from "../../../src/core/permissions/guard/decide.ts";
+import memoryExtension, { INDEX_FILE, memoryDir, slugifyName } from "../../../src/extensions/memory/index.ts";
 
 const tempDirs: string[] = [];
 const temp = (prefix: string): string => {

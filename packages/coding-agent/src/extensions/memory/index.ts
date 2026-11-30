@@ -17,6 +17,8 @@ import { Type } from "typebox";
 import { getAgentDir } from "../../config.ts";
 import { StringEnum } from "../../core/extensions/nycode-ai-extension-view.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
+import { scanBlockMessage, scanMemoryContent } from "../../core/memory/content-scanner.ts";
+import { readStanding, STANDING_FILE, standingCommand, standingPromptText } from "../../core/memory/standing.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
 import { withOrderedFileMutationQueues } from "../../core/tools/file-mutation-queue.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
@@ -29,9 +31,7 @@ import { atomicWriteFile } from "../_shared/util/atomic-write.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import { capForContext, sliceBytes } from "../_shared/web/output-guard.ts";
 import { claudeFrontmatter, claudeMemoryDir, type MemoryStorage, memoryStorageSetting } from "./claude-store.ts";
-import { scanBlockMessage, scanMemoryContent } from "./content-scanner.ts";
 import { memoryNotice } from "./notice.ts";
-import { readStanding, STANDING_FILE, standingCommand, standingPromptText } from "./standing.ts";
 
 export const INDEX_FILE = "MEMORY.md";
 

@@ -12,9 +12,9 @@
 import { Text } from "@nycode/tui";
 import type { Static } from "typebox";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { prepareQuestionArguments } from "../../core/question/normalize.ts";
 import { askReview, runBatch } from "../_shared/ui/question-nav.ts";
 import { askOne } from "./ask.ts";
-import { prepareQuestionArguments } from "./normalize.ts";
 import { type QuestionDetails, QuestionParams, type QuestionSpec, questionList, shortHeader } from "./types.ts";
 import { blocks, questionGlyph } from "./view.ts";
 

@@ -3,7 +3,7 @@
 // automation or the model cannot rewrite them. At most 20 entries and 2,000 characters, injected into the prompt.
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { atomicWriteFile } from "../_shared/util/atomic-write.ts";
+import { atomicWriteFile } from "../../extensions/_shared/util/atomic-write.ts";
 import { scanBlockMessage, scanUserText } from "./content-scanner.ts";
 
 /** One pinned directive, numbered from 1 as /memory unpin takes it. */

@@ -1,9 +1,9 @@
 // Achado 08 (A-09): closed ```mermaid flowcharts are drawn when they fit; anything else stays the source code block.
 import { Markdown } from "@nycode/tui";
 import { describe, expect, it } from "vitest";
+import { renderMermaid } from "../../../../src/core/render/mermaid.ts";
 import { blockId } from "../../../../src/extensions/code-blocks/blocks.ts";
 import codeBlocks, { recall } from "../../../../src/extensions/code-blocks/index.ts";
-import { renderMermaid } from "../../../../src/extensions/code-blocks/mermaid.ts";
 import { getMarkdownTheme, initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 
 const drawn = (source: string, width = 80) => {

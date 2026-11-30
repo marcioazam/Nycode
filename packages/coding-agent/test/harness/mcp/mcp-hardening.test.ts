@@ -8,18 +8,18 @@ import { type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@nycode/mcp";
 import { createInMemoryTransportPair } from "@nycode/mcp/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LockResult } from "../../../src/core/auth-storage.ts";
-import { orderMcpSlots } from "../../../src/core/mcp-servers.ts";
-import { configHash, readCachedCatalog, writeCachedCatalog } from "../../../src/extensions/mcp/cache/index.ts";
-import { loadMcpConfig, type McpServerEntry } from "../../../src/extensions/mcp/config.ts";
-import { createMcpExtension } from "../../../src/extensions/mcp/index.ts";
-import { diskSafeText, McpServerLog } from "../../../src/extensions/mcp/log.ts";
-import { McpOAuthCredentialStore } from "../../../src/extensions/mcp/oauth/oauth.ts";
 import {
 	EncryptedAuthStorageBackend,
 	mcpAuthKey,
 	openAuthStore,
 	sealAuthStore,
-} from "../../../src/extensions/mcp/oauth/store-crypto.ts";
+} from "../../../src/core/mcp/auth-crypto.ts";
+import { configHash, readCachedCatalog, writeCachedCatalog } from "../../../src/core/mcp/catalog-cache.ts";
+import { orderMcpSlots } from "../../../src/core/mcp-servers.ts";
+import { loadMcpConfig, type McpServerEntry } from "../../../src/extensions/mcp/config.ts";
+import { createMcpExtension } from "../../../src/extensions/mcp/index.ts";
+import { diskSafeText, McpServerLog } from "../../../src/extensions/mcp/log.ts";
+import { McpOAuthCredentialStore } from "../../../src/extensions/mcp/oauth/oauth.ts";
 import { convertMcpResult } from "../../../src/extensions/mcp/tools.ts";
 import { createHarness, createTestUiContext, type Harness } from "../../suite/harness.ts";
 

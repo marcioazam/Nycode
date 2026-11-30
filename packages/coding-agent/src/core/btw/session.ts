@@ -3,7 +3,7 @@
 // request here has tools: a side question reads, it never changes the workspace.
 import type { AgentMessage } from "@nycode/agent-core";
 import type { Api, Context, ModelsApiStreamOptions } from "@nycode/ai";
-import { buildWarmEphemeralRequest, hasWarmSessionPrefix } from "../../../core/ephemeral-turn.ts";
+import { buildWarmEphemeralRequest, hasWarmSessionPrefix } from "../ephemeral-turn.ts";
 
 /** `contextual`: the main conversation is the context; `tangent`: a fresh thread that knows nothing of it. */
 export type BtwMode = "contextual-readonly" | "tangent-readonly";

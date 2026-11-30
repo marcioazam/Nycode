@@ -4,14 +4,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DriftWatch, FramingLatch, readSnapshot, snapshotPlan } from "../../../../src/core/plan/framing.ts";
+import { createPhaseProfiles } from "../../../../src/core/plan/phase-profile.ts";
 import { resolveNycodeSettings } from "../../../../src/core/settings-nycode.ts";
-import {
-	DriftWatch,
-	FramingLatch,
-	readSnapshot,
-	snapshotPlan,
-} from "../../../../src/extensions/plan-mode/framing/index.ts";
-import { createPhaseProfiles } from "../../../../src/extensions/plan-mode/framing/profile.ts";
 import { fakeCtx, fakeNycode, type Loose, startExecution } from "../support.ts";
 
 const dirs: string[] = [];

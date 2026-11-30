@@ -2,21 +2,17 @@
 // lists prompt sections and payload changes other extensions make, keeping only names and sizes.
 import type { AgentMessage } from "@nycode/agent-core";
 import { describe, expect, it } from "vitest";
-import type { ExtensionAPI, ToolInfo } from "../../../../src/core/extensions/types.ts";
-import {
-	type CategoryUsage,
-	contextCategories,
-	usedTokens,
-} from "../../../../src/extensions/context-usage/breakdown.ts";
+import { type CategoryUsage, contextCategories, usedTokens } from "../../../../src/core/context-view/breakdown.ts";
 import {
 	diffShapes,
 	formatInjections,
 	payloadShape,
 	promptSections,
 	SnapshotStore,
-} from "../../../../src/extensions/context-usage/capture.ts";
+} from "../../../../src/core/context-view/capture.ts";
+import { mapLegend, mapScale, usageMap } from "../../../../src/core/context-view/usage-map.ts";
+import type { ExtensionAPI, ToolInfo } from "../../../../src/core/extensions/types.ts";
 import contextUsageExtension, { formatContextUsage } from "../../../../src/extensions/context-usage/index.ts";
-import { mapLegend, mapScale, usageMap } from "../../../../src/extensions/context-usage/usage-map.ts";
 import { parseInfo } from "../../../../src/extensions/folha/info.ts";
 
 const tool = (name: string, source: string): Pick<ToolInfo, "name" | "description" | "parameters" | "sourceInfo"> => ({
