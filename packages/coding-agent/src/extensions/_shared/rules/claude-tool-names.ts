@@ -78,3 +78,12 @@ const CLAUDE_NAME_BY_TOOL: Record<string, string> = Object.fromEntries(
 export function claudeToolName(nycodeName: string): string | undefined {
 	return CLAUDE_NAME_BY_TOOL[nycodeName];
 }
+
+const ALIASES_BY_TOOL: Record<string, readonly string[]> = Object.fromEntries(
+	TOOL_NAMES.map(({ nycode, aliases }) => [nycode, aliases ?? []]),
+);
+
+/** Further Claude spellings of a nycode tool (`Task` for `subagent`), so hook matchers written with them still fire. */
+export function claudeToolAliases(nycodeName: string): readonly string[] {
+	return ALIASES_BY_TOOL[nycodeName] ?? [];
+}

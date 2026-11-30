@@ -32,7 +32,7 @@ import {
 	type StreamFn,
 	type ThinkingLevel,
 } from "@nycode/agent-core";
-import { contentText, getCurrentSystemMessage, getCurrentTools, retryDelayMs } from "@nycode/ai";
+import { contentText, getCurrentSystemMessage, getCurrentTools, retryDelayMs, validateToolArguments } from "@nycode/ai";
 import type {
 	AssistantMessage,
 	AuthResult,
@@ -754,18 +754,41 @@ export class AgentSession {
 		}
 
 		try {
-			return await runner.emitToolCall({
+			const before = JSON.stringify(args);
+			const result = await runner.emitToolCall({
 				type: "tool_call",
 				toolName: toolCall.name,
 				toolCallId: toolCall.id,
 				...(parentToolCallId ? { parentToolCallId } : {}),
 				input: args as Record<string, unknown>,
 			});
+			if (result?.block || JSON.stringify(args) === before) return result;
+			// A handler rewrote the input (a PreToolUse updatedInput): what runs must still pass the schema and the gate.
+			return (
+				this._recheckRewrittenToolCall(toolCall, args) ??
+				(await gateToolCall(toolCall.name, args, { runner })) ??
+				result
+			);
 		} catch (err) {
 			if (err instanceof Error) {
 				throw err;
 			}
 			throw new Error(`Extension failed, blocking execution: ${String(err)}`);
+		}
+	}
+
+	/** A block when rewritten arguments no longer match the tool's schema. */
+	private _recheckRewrittenToolCall(
+		toolCall: BeforeToolCallContext["toolCall"],
+		args: unknown,
+	): BeforeToolCallResult | undefined {
+		const tool = this.agent.state.tools.find((candidate) => candidate.name === toolCall.name);
+		if (!tool) return undefined;
+		try {
+			validateToolArguments(tool, { ...toolCall, arguments: args as Record<string, unknown> });
+			return undefined;
+		} catch (error) {
+			return { block: true, reason: `Rewritten tool input is invalid: ${(error as Error).message}` };
 		}
 	}
 

@@ -13,6 +13,9 @@ const PROTECTED_DIR_NAMES = new Set([
 	".mvn",
 	".claude",
 	".nycode",
+	".agents",
+	".codex",
+	".aws",
 ]);
 const PROTECTED_FILES = new Set([
 	...[
@@ -83,8 +86,12 @@ export const insidePath = (path: string, root: string): boolean =>
 	path === root || path.startsWith(`${root.replace(/\/+$/, "")}/`);
 const inScope = (path: string, roots: string[]): boolean => roots.some((r) => insidePath(path, r));
 
+// macOS (APFS default) and Windows file systems ignore case: `.GIT/hooks` is `.git/hooks` there.
+const caseInsensitiveFs = (): boolean => process.platform === "darwin" || process.platform === "win32";
+
 export function isProtected(path: string): boolean {
-	const parts = path.split("/").filter((p) => p !== "");
+	const folded = caseInsensitiveFs() ? path.toLowerCase() : path;
+	const parts = folded.split("/").filter((p) => p !== "");
 	for (const [i, p] of parts.entries()) {
 		if (PROTECTED_DIR_NAMES.has(p)) {
 			if (p === ".claude" && parts[i + 1] === "worktrees") continue;

@@ -5,6 +5,7 @@
  */
 
 import type { ToolCallEventResult } from "../../core/extensions/types.ts";
+import { claudeToolAliases } from "../_shared/rules/claude-tool-names.ts";
 import type { PathAnchors } from "../_shared/rules/path-rules.ts";
 import { errorMessage, isRecord } from "../_shared/util/values.ts";
 import { claudePreCall, nycodeToolInput } from "./claude-tools.ts";
@@ -306,7 +307,7 @@ export async function runPreToolUse(
 	// A built-in's payload input is the translated Claude shape; MCP and unknown
 	// tools keep the nycode shape (MCP input passes through untranslated in Claude too).
 	const translatedInput = claudeName === undefined ? call.input : undefined;
-	const names = translatedName ? [toolName, translatedName] : [toolName];
+	const names = translatedName ? [toolName, translatedName, ...claudeToolAliases(toolName)] : [toolName];
 	const target = anchors ? { nycodeName: toolName, claudeName: translatedName, input: toolInput, anchors } : undefined;
 	const commands = matchingCommands(config.PreToolUse, names).filter((command) => passesIfFilter(command, target));
 	const payload = {
@@ -412,6 +413,8 @@ export async function runUserPromptSubmit(
 	for (const result of results) {
 		const decision = interpretHookResult(result.code, result.stdout, result.stderr);
 		if (decision.block) return { block: true, reason: decision.reason, context: "" };
+		// continue:false stops the prompt as Claude does, even when the hook did not block it.
+		if (decision.stop) return { block: true, reason: decision.stopReason, context: "" };
 		const context = promptContext(result.stdout);
 		if (context) contexts.push(context);
 	}

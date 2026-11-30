@@ -28,7 +28,11 @@ function engineUnavailable(engine: string): string | undefined {
 
 /** The native engine's outcome for one call; throws when the engine does, and the caller denies the call. */
 function nativeOutcome(toolName: string, input: unknown, cwd: string): NativeOutcome {
-	const call = claudePreCall(toolName, input, cwd);
+	// The powershell tool runs a command like Bash does; judge it with the shell rules rather than let it pass.
+	const call =
+		toolName === "powershell" && typeof (input as { command?: unknown } | null)?.command === "string"
+			? { name: "Bash", input: { command: (input as { command: string }).command } }
+			: claudePreCall(toolName, input, cwd);
 	const tool = call.name ?? (toolName === "run" ? "run" : undefined);
 	if (tool === undefined || !GUARDED_TOOLS.has(tool)) return { kind: "pass" };
 	const rawInput = input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
