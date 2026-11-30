@@ -58,7 +58,8 @@ const CLOUDFLARE_HTML_MARKER_PATTERN =
 	/(?:cloudflare|__cf_chl|cf-ray|cf-error-details|attention required!?\s*\|\s*cloudflare|just a moment\.{3})/i;
 const CLOUDFLARE_CHALLENGE_PATTERN =
 	/(?:__cf_chl|just a moment\.{3}|attention required!?\s*\|\s*cloudflare|enable javascript and cookies to continue|verify you are human)/i;
-const HTML_CF_RAY_PATTERN = /(?:ray id\s*[:#]?\s*|<strong[^>]*>|data-ray=["'])([0-9a-f]{12,32}(?:-[A-Z]{2,6})?)/i;
+// Unambiguous quantifiers: `\s*[:#]?\s*` and `[^>]*` backtrack quadratically on hostile HTML bodies.
+const HTML_CF_RAY_PATTERN = /(?:ray id\s*(?:[:#]\s*)?|<strong[^<>]*>|data-ray=["'])([0-9a-f]{12,32}(?:-[A-Z]{2,6})?)/i;
 
 export interface CloudflareErrorInput {
 	readonly status?: number;

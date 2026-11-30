@@ -6,6 +6,14 @@ import {
 	validateMcpServerConfig,
 } from "../src/index.ts";
 
+/** An MCP URL carrying `username:password` userinfo. */
+function urlWithUserinfo(username: string, password: string): string {
+	const url = new URL("https://a.example/mcp");
+	url.username = username;
+	url.password = password;
+	return url.href;
+}
+
 /** The error of an invalid entry, or the empty string. */
 function errorOf(result: McpServerConfigResult): string {
 	return result.kind === "invalid" ? result.error : "";
@@ -59,7 +67,8 @@ describe("validateMcpServerConfig", () => {
 			["s", { command: "x", cwd: 1 }, 'server "s": cwd must be a string'],
 			["s", { url: "file:///x" }, 'server "s": url must be an http or https URL'],
 			["s", { url: "not a url" }, 'server "s": url must be an http or https URL'],
-			["s", { url: "https://user:pass@a.example/mcp" }, 'server "s": url must not contain embedded credentials'],
+			// Built at runtime so the secret scanners do not read the fake userinfo as a leaked credential URL.
+			["s", { url: urlWithUserinfo("user", "fake") }, 'server "s": url must not contain embedded credentials'],
 			["s", { url: "https://user@a.example/mcp" }, 'server "s": url must not contain embedded credentials'],
 			["s", { url: "https://a.example/mcp#section" }, 'server "s": url must not contain a fragment'],
 			[

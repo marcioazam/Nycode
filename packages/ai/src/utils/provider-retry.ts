@@ -12,7 +12,7 @@ export { CONTENT_FILTER_GUIDANCE, getContentFilterGuidance, type RetryDecision }
 const DEFAULT_MAX_RETRY_DELAY_MS = 60_000;
 
 const WEBSOCKET_OVERSIZE_PATTERN =
-	/WebsocketMessageTooLarge|websocket_message_too_large|message.?too.?(?:big|large)|frame.?too.?large|payload.?too.?large|(?:close\s*code\s*|websocket[^\n]*\b)1009\b/i;
+	/WebsocketMessageTooLarge|websocket_message_too_large|message.?too.?(?:big|large)|frame.?too.?large|payload.?too.?large|close\s*code\s*1009\b/i;
 
 const FATAL_PROVIDER_BODY_PATTERN =
 	/ContextWindowExceeded|context_length_exceeded|context.?window.?exceeded|maximum context length|prompt is too long|input is too long|insufficient_quota|out of budget|quota exceeded|GoUsageLimitError|FreeUsageLimitError|Monthly usage limit reached|"code"\s*:\s*"?1308(?![0-9])|invalid_api_key|authentication_error|invalid_grant|auth.?denial|invalid_json_schema|schema.?validation.?failed|invalid_function_parameters/i;
@@ -65,10 +65,19 @@ function isWebSocketMessageTooLargeError(error: unknown): string | undefined {
 	if (closeCode === 1009 || code === 1009 || code === "WebsocketMessageTooLarge") {
 		return error.message || "WebSocket message exceeded frame size limit (1009)";
 	}
-	if (WEBSOCKET_OVERSIZE_PATTERN.test(error.message)) {
+	if (WEBSOCKET_OVERSIZE_PATTERN.test(error.message) || mentionsWebSocket1009(error.message)) {
 		return error.message;
 	}
 	return undefined;
+}
+
+/** True when a line names a WebSocket and later the 1009 close code; linear, unlike `websocket[^\n]*1009`. */
+function mentionsWebSocket1009(message: string): boolean {
+	for (const line of message.split("\n")) {
+		const at = line.toLowerCase().indexOf("websocket");
+		if (at >= 0 && /\b1009\b/.test(line.slice(at))) return true;
+	}
+	return false;
 }
 
 function validateServerRetryDelayMs(

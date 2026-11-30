@@ -1,5 +1,6 @@
 import type { Credential } from "./auth/types.ts";
 import type { AnyModel } from "./types.ts";
+import { stripTrailingSlashes } from "./utils/text.ts";
 
 type NodeCryptoModule = {
 	createHash(algorithm: string): {
@@ -115,7 +116,7 @@ export function computeModelsStoreIdentityHash(identityHint: ModelsStoreIdentity
 		const trimmed = identityHint.trim();
 		return trimmed ? sha256HexLocal(`v1\0raw\0${trimmed}`) : undefined;
 	}
-	const normalizedBaseUrl = (identityHint.baseUrl ?? "").trim().replace(/\/+$/, "");
+	const normalizedBaseUrl = stripTrailingSlashes((identityHint.baseUrl ?? "").trim());
 	const normalizedFingerprint = (identityHint.credentialFingerprint ?? "").trim();
 	if (!normalizedBaseUrl && !normalizedFingerprint) {
 		return undefined;
@@ -160,7 +161,7 @@ export function createModelsStoreIdentityHint(
 		}
 	}
 
-	const normalizedBaseUrl = effectiveBaseUrl?.trim().replace(/\/+$/, "") || undefined;
+	const normalizedBaseUrl = (effectiveBaseUrl ? stripTrailingSlashes(effectiveBaseUrl.trim()) : "") || undefined;
 	if (!normalizedBaseUrl && !credentialFingerprint) {
 		return undefined;
 	}

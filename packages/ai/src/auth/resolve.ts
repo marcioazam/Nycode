@@ -157,8 +157,10 @@ export interface UnauthorizedRecoveryOptions {
 
 function extractBearerToken(headerValue: string | undefined): string | undefined {
 	if (!headerValue) return undefined;
-	const match = headerValue.match(/^Bearer\s+(.+)$/i);
-	return match?.[1]?.trim() || undefined;
+	// No `\s+(.+)$` regex: its overlapping quantifiers backtrack quadratically on long whitespace runs.
+	if (!/^bearer\s/i.test(headerValue)) return undefined;
+	const token = headerValue.slice(6).trim();
+	return token && !/[\r\n]/.test(token) ? token : undefined;
 }
 
 /**
