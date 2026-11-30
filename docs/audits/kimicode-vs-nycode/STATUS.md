@@ -26,15 +26,15 @@ O que está feito e o que falta, com evidência. Atualizado em 2026-11-29.
 | Papel de cada arquivo | **Finalizado, mecânico** | papel derivado dos `export`, dos títulos de `describe`/`it` e do nome dos componentes Vue; nos 47 arquivos do `acp-server`, papel escrito a partir da leitura |
 | Dono no nycode | **Finalizado, por regra de diretório** | 4.738 arquivos com dono e 941 `sem equivalente`; cada caminho citado existe na worktree (o script de conferência checa) |
 | Superfícies de app (`apps/desktop`, `apps/vis`, `apps/vscode`, `packages/app-*`) | **Finalizado** | 2.193 arquivos `fora de escopo: superfície de app` (decisão 1) |
-| Leitura integral do núcleo | **Parcial: 47 de 2.839** | `packages/acp-server` lido inteiro (47 arquivos, 8.679 linhas, código e testes); os outros 2.792 arquivos do núcleo estão `parcial` |
+| Leitura integral do núcleo | **Parcial: 187 de 2.839** | lidos inteiros: `packages/acp-server` (47), `packages/oauth` (54) e `packages/node-sdk` (86), código e testes, com notas por grupo; os outros 2.652 arquivos do núcleo estão `parcial` |
 | Outros pacotes (`pi-tui`, `minidb`, `klient`, `testkit`, `migration-legacy`, `session-import`, `tree-sitter-bash`, `product`, scripts, testes) | **Parcial** | 647 arquivos com papel mecânico e status `parcial` |
 | `arquitetura.md` | **Finalizado** | camadas lado a lado com `arquivo:linha`, correção de 5 linhas do mapa rascunho e delta kimi-cli → kimi-code com evidência nos dois clones |
 | Correção do censo | **Finalizado** | os arquivos `.ts/.tsx/.vue/.mjs/.js` são 5.636, não 5.638; mais 45 de outras extensões de código, menos 2 manifestos gerados |
 
 ## Fase 1: o que falta
 
-1. **Ler por inteiro os 2.792 arquivos do núcleo que faltam** (cerca de 678 mil linhas): `agent-core-v2` (1.448
-   arquivos), `apps/kimi-code` (682), `kap-server` (266), `core` (258), `node-sdk` (86) e `oauth` (54). Em cada grupo
+1. **Ler por inteiro os 2.652 arquivos do núcleo que faltam**: `agent-core-v2` (1.448 arquivos), `apps/kimi-code`
+   (682), `kap-server` (266) e `core` (258). Em cada grupo
    lido, trocar o papel mecânico pelo papel escrito na leitura, refinar o dono quando a regra de diretório errar, marcar
    `lido` e acrescentar as "Notas da lane".
 2. Decidir para cada grupo de "outros pacotes" se fica `parcial` com motivo (ex.: `minidb` sem equivalente e fora do
@@ -46,8 +46,9 @@ O que está feito e o que falta, com evidência. Atualizado em 2026-11-29.
 **Bloqueio observado em 2026-11-29:** as lanes de leitura (subagentes `swarm-worker`) falharam três vezes com a mensagem
 do Devin `Your Windsurf version is out of date`, que com a identidade da CLI do Devin indica cota diária ou semanal
 esgotada. A política de roteamento permite só `devin2/glm-5.3`, e as contas `devin` e `devin3` estavam ocupadas por
-outras sessões. Sem workers, a sessão principal leu o `acp-server`. Ler o resto do núcleo na sessão principal custaria
-milhões de tokens de modelo caro, então fica para quando houver cota.
+outras sessões. Sem workers, a sessão principal passou a ler o núcleo ela mesma, a pedido do dono em 2026-11-29. Cada
+arquivo entra inteiro, sem linhas em branco e com os imports condensados numa linha (`dump.py`). O papel e o dono de cada
+arquivo são gravados por `apply.py`. O custo é alto: cerca de 150 mil tokens de leitura por grupo de 14 mil linhas.
 
 ## Como continuar a Fase 1
 
@@ -59,6 +60,8 @@ caminhos são fixos:
 | `skel.py` | manifesto (`manifest.json`) e esqueletos dos grupos |
 | `owners.py` | regras de dono por diretório |
 | `fill.py` | preenche só as linhas que ainda têm `?` |
+| `dump.py <grupo>` | fatias legíveis do grupo em `/tmp/kinv/dump/` (arquivo inteiro, sem linhas em branco, imports numa linha) |
+| `apply.py <grupo>` | aplica `roles/<grupo>.tsv` (papel e dono lidos) e `roles/<grupo>.notes.md`; marca `lido` |
 | `check.py <grupo>...` | conferência: cobertura, campos, vocabulário de status, núcleo `lido`, caminhos do nycode existem |
 | `index.py` | regenera `inventario.md` a partir das tabelas |
 | `BRIEF.md` | brief de uma lane de leitura (um ou mais grupos por lane) |
@@ -66,7 +69,7 @@ caminhos são fixos:
 
 Uma lane recebe o `BRIEF.md` e seus grupos. Ela reescreve as linhas dos grupos com papel lido, dono conferido e `lido`,
 e devolve `check.py <grupos>` com `erros=0`. Depois rode `index.py` e `check.py` sem argumentos. A Fase 1 termina quando
-`check.py` imprimir `erros=0` (hoje imprime `erros=2792`, todos "núcleo não lido").
+`check.py` imprimir `erros=0` (hoje imprime `erros=2652`, todos "núcleo não lido").
 
 ## O que a Fase 2 precisa
 
@@ -93,7 +96,7 @@ e devolve `check.py <grupos>` com `erros=0`. Depois rode `index.py` e `check.py`
 ## Verificação executada (2026-11-29)
 
 - `git ls-files | wc -l` no clone = 6.505; o manifesto inclui 5.679 e exclui 826.
-- `check.py` em todos os grupos: `erros=2792 linhas=5679 stats={'lido': 47, 'parcial': 3439, 'fora de escopo': 2193}`.
+- `check.py` em todos os grupos: `erros=2652 linhas=5679 stats={'lido': 187, 'parcial': 3299, 'fora de escopo': 2193}`.
   Todos os erros são "núcleo não lido".
 - `check.py acp-server`: `erros=0 linhas=47 stats={'lido': 47, ...}`.
 - Todo caminho do nycode citado nas tabelas existe na worktree (conferido pelo `check.py`).

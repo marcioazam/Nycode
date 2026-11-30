@@ -15,11 +15,11 @@ Gerado por regras determinísticas e conferido por script (método e limites em 
 | Núcleo do agente | 2839 |
 | Superfície de app | 2193 |
 | Outros pacotes, scripts e testes | 647 |
-| Status `lido` | 47 |
-| Status `parcial` | 3439 |
+| Status `lido` | 187 |
+| Status `parcial` | 3299 |
 | Status `fora de escopo` | 2193 |
-| Com dono no nycode | 4739 |
-| `sem equivalente` | 940 |
+| Com dono no nycode | 4709 |
+| `sem equivalente` | 970 |
 
 Código = extensões `.ts`, `.tsx`, `.vue`, `.mjs`, `.js`, `.cjs`, `.mts`, `.c`, `.h`, `.mm`, `.swift`, `.sh`, `.nsh`. O censo da Fase 0 contou 5.638 arquivos só com `.ts/.tsx/.vue/.mjs/.js`; a recontagem dá 5.636 (5.092 + 103 + 296 + 141 + 4). As outras extensões de código somam 45 arquivos, e 2 manifestos gerados saem: 5.636 + 45 − 2 = 5.679 incluídos.
 
@@ -103,9 +103,9 @@ Um grupo é a unidade de leitura de uma lane (até ~18 mil linhas). Núcleo: `pa
 | [minidb-02](inventario/minidb-02.md) | `packages/minidb` | outro | 44 | 14559 | 0 | 44 | 0 |
 | [minidb-03](inventario/minidb-03.md) | `packages/minidb` | outro | 17 | 4419 | 0 | 17 | 0 |
 | [minidb-04](inventario/minidb-04.md) | `packages/minidb` | outro | 53 | 15751 | 0 | 53 | 0 |
-| [node-sdk-01](inventario/node-sdk-01.md) | `packages/node-sdk` | núcleo | 68 | 13919 | 0 | 68 | 0 |
-| [node-sdk-02](inventario/node-sdk-02.md) | `packages/node-sdk` | núcleo | 18 | 8769 | 0 | 18 | 0 |
-| [oauth](inventario/oauth.md) | `packages/oauth` | núcleo | 54 | 16369 | 0 | 54 | 0 |
+| [node-sdk-01](inventario/node-sdk-01.md) | `packages/node-sdk` | núcleo | 68 | 13919 | 68 | 0 | 0 |
+| [node-sdk-02](inventario/node-sdk-02.md) | `packages/node-sdk` | núcleo | 18 | 8769 | 18 | 0 | 0 |
+| [oauth](inventario/oauth.md) | `packages/oauth` | núcleo | 54 | 16369 | 54 | 0 | 0 |
 | [pi-tui-01](inventario/pi-tui-01.md) | `packages/pi-tui` | outro | 39 | 15666 | 0 | 39 | 0 |
 | [pi-tui-02](inventario/pi-tui-02.md) | `packages/pi-tui` | outro | 18 | 6154 | 0 | 18 | 0 |
 | [pi-tui-03](inventario/pi-tui-03.md) | `packages/pi-tui` | outro | 28 | 13993 | 0 | 28 | 0 |
