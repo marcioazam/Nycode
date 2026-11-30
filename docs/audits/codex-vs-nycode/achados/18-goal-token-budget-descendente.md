@@ -37,7 +37,7 @@ O Codex modela metas de longa duração com orçamento explícito de tokens pers
 
 Quando `token_budget` (ou tempo máximo) atinge o limite, o Codex injeta `budget_limit.md` (`148` tokens medidos em `o200k_base`) e transiciona o status evitando gasto ilimitado em loops noturnos.
 
-*(Importante: rejeitamos no [Rejeitado C-10](../rejeitados.md#c-10-auto-avaliador-do-goal-pelo-proprio-modelo-principal) a auto-avaliação do Codex feita pelo próprio agente via `update_goal`, pois o juiz externo `Haiku` do `nycode` é superior em rigor).*
+*(Importante: rejeitamos no [Rejeitado C-10](../rejeitados.md#resumo-dos-rejeitados-c-01-a-c-24) a auto-avaliação do Codex feita pelo próprio agente via `update_goal`, pois o juiz externo `Haiku` do `nycode` é superior em rigor).*
 
 ## 2. Como o `nycode` faz
 

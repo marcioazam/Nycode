@@ -7,7 +7,6 @@
 
 import { randomUUID } from "node:crypto";
 import * as path from "node:path";
-
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
 import type { SessionMailbox } from "../../_shared/events/session-mailbox.ts";
 import { SUBAGENT_CHANNEL } from "../../_shared/events/subagent-events.ts";
@@ -17,6 +16,7 @@ import { cliSettings } from "../../_shared/settings/cli-settings.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
 import { capForContext } from "../../_shared/web/output-guard.ts";
 import { announceExternalFinish, announceExternalStart } from "../../todo/external.ts";
+import type { Delegation } from "../delegation.ts";
 import { activeBackgroundRuns, MAX_BACKGROUND_RUNS, startBackgroundRun } from "../fleet/background.ts";
 import { activeAutoBatchSlots } from "../fleet/detach.ts";
 import { laneCorrelation, laneOutcome } from "../fleet/tracker.ts";
@@ -92,6 +92,8 @@ export interface ModeContext {
 	skillRoots: string[];
 	availableModels: ReadonlyArray<{ id: string }>;
 	projectApproved: boolean;
+	/** Eval-gated forkContext/outputSchema of a single-mode call (delegation.ts). */
+	delegation?: Delegation;
 }
 
 export async function checkProjectAgentGate(
@@ -612,6 +614,7 @@ export async function runSingleMode(
 		availableModels: mode.availableModels,
 		projectApproved: mode.projectApproved,
 		request,
+		delegation: mode.delegation,
 	});
 	const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
 	if (isError) {

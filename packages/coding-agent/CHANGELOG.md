@@ -8,6 +8,10 @@
 - Retry unico por turn de completion vazia (0 conteudo e 0 tokens de saida) e `signedReasoningReset` persistente via `context_edit` quando um provedor rejeita blocos de thinking assinados de outro modelo/gateway (achado 13 da auditoria ZCode)
 - `preferProviderOrError` / `NYCODE_STRICT_PROVIDER_SCOPE=1` no `resolveModelReference`: bloqueia fallback silencioso entre provedores com `reason="other_provider"` (achado 26 da auditoria ZCode)
 - Per-project subagent routing: a trusted project's `.nycode/subagent-routing.json` replaces the global policy; `/subagents-setup project` edits it and `/subagents-setup project off` removes it. Nested subagents inherit the file their parent used
+- Opt-in OS sandbox for local bash commands (`sandbox.mode: "workspace-write"`, `NYCODE_SANDBOX_MODE`): `bwrap` on Linux, `sandbox-exec` on macOS; the `.git` of each writable root is read-only inside it, so git commands that write the repository fail there
+- Eval-gated `experimental.*` settings, all off by default and each with a `NYCODE_EXP_*` variable: `pruneToolResults`, `freezeMemorySnapshot`, `imageOffloadOnOverflow`, `loopGuard`, `emptyResponseRetry`, `sessionSearch` (deferred `session_search` tool over a lazy SQLite FTS5 index), `anchoredContextDelta`, `subagentForkContext` and `subagentOutputSchema`
+- Team tasks accept `blockedBy` (validated as an acyclic graph; a blocked task cannot be claimed) and updates take `expectedRevision` (compare-and-swap)
+- `run tail` accepts an incremental `cursor`
 - `NYCODE_CODEMODE_PRECHECK=1` (off by default): a codemode script that reads a `tools.<name>` that is not callable fails before its first nested call instead of after the calls above that line ran (ZCode audit finding 14)
 - `NYCODE_READ_DEDUP=1` (off by default): a repeat `read` of the same path, offset and limit whose file has the same mtime and size returns a short stub while the earlier result is still in the active context (not compacted away, not cleared by a context edit, on the current branch); edit, write and any shell command drop the recorded reads (ZCode audit finding 09)
 - `NYCODE_READ_BEFORE_EDIT=1` (off by default): `edit` and `write` refuse an existing file that was not read in this session or changed on disk (mtime or size) since the last read; the tool's own edits count as seen (ZCode audit finding 24)
@@ -35,11 +39,27 @@
 
 ### Changed
 
+- A persisted session file is locked for writing (`<session>.jsonl.lock`, stale locks from dead or recycled pids are reclaimed); a second process opening it for writing fails with a clear error. The session is fsynced before each provider request and top-level tool call
+- Session migrations write a temporary file, fsync it, keep a `.v<N>.bak` copy and rename it into place; a session file from a newer format version is refused without changes
+- Session titles are stripped of terminal escape sequences, control and bidi characters and capped at 160 UTF-8 bytes; automatic titles never replace a name the user set
+- Print, RPC and interactive modes bound shutdown to 5 s, and a second SIGTERM or SIGHUP exits at once
+- `run wait` resolves on completion instead of polling, the run tail is capped at 256 KiB, a run stopped with `run stop` no longer starts a turn when it ends, and after 8 consecutive automatic wakeups a finished run is reported without starting a turn
+- A background subagent that reported to its parent with `team send` right before finishing no longer repeats that text in its completion notice
+- Subagent worktrees run git without inherited `GIT_DIR`/`GIT_WORK_TREE`/`GIT_CONFIG_*`, with hooks, fsmonitor and repository-local filter drivers disabled, and with timeouts
+- Shell commands get `PAGER=cat` and `GIT_PAGER=cat` when those are unset, so a pager never waits for input
+- HTTP proxy policy: loopback always bypasses the proxy, `ALL_PROXY` is honored, and an unsupported `socks*` proxy falls back to a direct connection with a warning
+- `write` and `edit` write atomically (temporary sibling, fsync, rename) and keep file mode and symlinks
+- `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
+- MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects
 - The interactive startup version check asks GitHub at most once every 20 hours (cached in `version-check.json` in the agent dir)
 
 ### Fixed
 
 - `edit` refuses a file that is not valid UTF-8 (Latin-1, UTF-16, binary) instead of rewriting it with U+FFFD in every undecodable byte; the error names UTF-16 when a byte order mark shows it and points to `iconv`. `read` decodes UTF-16LE and UTF-16BE files that start with a byte order mark and marks the output `[decoded from UTF-16LE]` (Kimi Code audit finding 01)
+- A failing spill write stream no longer crashes the process
+- `execCommand` kills the whole process group on timeout or abort
+- PowerShell UTF-8 preamble no longer shifts error line numbers
+- Tool renderer chains throw a clear error when `next()` is called twice
 - Permission guard: a quoted or escaped operator word (`';'`, `'|'`, `\;`) is a literal argument, not a separator. `find / ';' -delete`, `rm -r ';' /` and `dd if=x ';' of=/dev/sda` escaped the catastrophic denies, and `find . ';' ls -delete` was allowed as read only in the default and acceptEdits modes (ZCode audit finding 12)
 - `web_fetch` refuses a URL with embedded credentials (`user:pass@`) before any request, including on a redirect hop, since the transport would send them as an Authorization header; the private-address refusal no longer includes the resolved IP (ZCode audit finding 24)
 - `/goal` evaluator prompt: the condition sits in its own `<goal_condition>` block with `& < >` escaped, so a condition holding tags cannot close the transcript or fake a verdict (ZCode audit finding 15)

@@ -24,7 +24,10 @@ function normalizeScopePrefix(rawPath: string, baseCwd: string): string {
 				? resolve(homedir(), rawPath.slice(2))
 				: resolve(baseCwd, rawPath);
 	const slashNormalized = expanded.replace(/\\/g, "/");
-	return slashNormalized.length > 1 ? slashNormalized.replace(/\/+$/, "") : slashNormalized;
+	// A loop, not /\/+$/: that regex backtracks polynomially on long runs of '/' (CodeQL js/polynomial-redos).
+	let end = slashNormalized.length;
+	while (end > 1 && slashNormalized[end - 1] === "/") end--;
+	return slashNormalized.slice(0, end);
 }
 
 /**

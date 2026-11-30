@@ -1,6 +1,6 @@
 # 16 — `/guided-goal` (entrevista prévia) e orçamento de tokens em `/goal`
 
-- **Classe**: **B** (adiciona comando `/guided-goal` + prompt de entrevista e campo opcional `tokenBudget` no estado do `/goal` — exige validação de custo/comportamento; *o `/goal` sem juiz externo do `omp` fica rejeitado em [rejeitados.md](../rejeitados.md#r04---goal-completo-do-omp-autoavaliação-sem-juiz-externo)*).
+- **Classe**: **B** (adiciona comando `/guided-goal` + prompt de entrevista e campo opcional `tokenBudget` no estado do `/goal` — exige validação de custo/comportamento; *o `/goal` sem juiz externo do `omp` fica rejeitado em [rejeitados.md](../rejeitados.md)*).
 - **Prioridade**: **P2** (melhora definição de critérios binários antes de disparar loops autônomos caros e impede consumo ilimitado quando o usuário define um teto de tokens).
 
 ## O que o `omp` faz

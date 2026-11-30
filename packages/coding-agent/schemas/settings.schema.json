@@ -903,6 +903,38 @@
         }
       }
     },
+    "sandbox": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "workspace-write"
+            }
+          ],
+          "description": "OS kernel sandbox for local bash commands (\"bwrap\" on Linux, \"sandbox-exec\" on macOS). NYCODE_SANDBOX_MODE takes precedence.",
+          "default": "off"
+        },
+        "writableRoots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Additional writable directory roots when sandbox.mode is workspace-write (symbolic links are rejected).",
+          "default": []
+        },
+        "allowNetwork": {
+          "type": "boolean",
+          "description": "Allow outbound network access inside the OS sandbox when mode is workspace-write. NYCODE_SANDBOX_ALLOW_NETWORK takes precedence.",
+          "default": true
+        }
+      }
+    },
     "harness": {
       "type": "object",
       "properties": {
@@ -988,6 +1020,56 @@
           "type": "boolean",
           "description": "Respawn a crashed foreground subagent. NYCODE_SUBAGENT_RESPAWN takes precedence.",
           "default": true
+        }
+      }
+    },
+    "experimental": {
+      "type": "object",
+      "properties": {
+        "pruneToolResults": {
+          "type": "boolean",
+          "description": "Before compacting, replace old large tool results outside the recent tail with a short stub. Eval-gated, off by default. NYCODE_EXP_PRUNE_TOOL_RESULTS takes precedence.",
+          "default": false
+        },
+        "freezeMemorySnapshot": {
+          "type": "boolean",
+          "description": "Load identical AGENTS.md and CLAUDE.md once (the memory index is always frozen per session). Eval-gated, off by default. NYCODE_EXP_FREEZE_MEMORY takes precedence.",
+          "default": false
+        },
+        "imageOffloadOnOverflow": {
+          "type": "boolean",
+          "description": "When a request overflows the context window, drop the oldest images from earlier turns and retry once. Eval-gated, off by default. NYCODE_EXP_IMAGE_OFFLOAD takes precedence.",
+          "default": false
+        },
+        "loopGuard": {
+          "type": "boolean",
+          "description": "Remind the model after 3, 5 and 8 consecutive identical tool calls. Eval-gated, off by default. NYCODE_EXP_LOOP_GUARD takes precedence.",
+          "default": false
+        },
+        "emptyResponseRetry": {
+          "type": "boolean",
+          "description": "Retry up to twice when the model ends a turn with no text and no tool call. Eval-gated, off by default. NYCODE_EXP_EMPTY_RETRY takes precedence.",
+          "default": false
+        },
+        "sessionSearch": {
+          "type": "boolean",
+          "description": "Register a deferred session_search tool backed by a lazy SQLite FTS5 index of past sessions. Eval-gated, off by default. NYCODE_EXP_SESSION_SEARCH takes precedence.",
+          "default": false
+        },
+        "anchoredContextDelta": {
+          "type": "boolean",
+          "description": "After compaction or context edits, project context usage from the last reported usage plus a signed estimate delta. Eval-gated, off by default. NYCODE_EXP_CONTEXT_DELTA takes precedence.",
+          "default": false
+        },
+        "subagentForkContext": {
+          "type": "boolean",
+          "description": "Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_FORK takes precedence.",
+          "default": false
+        },
+        "subagentOutputSchema": {
+          "type": "boolean",
+          "description": "Add outputSchema to the subagent tool: the child returns JSON validated by a structured_output tool. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_SCHEMA takes precedence.",
+          "default": false
         }
       }
     },

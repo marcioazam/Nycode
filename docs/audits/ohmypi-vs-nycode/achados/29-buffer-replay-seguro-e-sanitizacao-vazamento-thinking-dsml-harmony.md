@@ -36,7 +36,7 @@
 ## Riscos
 
 - **Falso positivo em cercas Markdown**: sanitizar `<think>` ou DSML sem checar blocos de código (` ``` `) corrompe respostas legítimas sobre modelos ou parsers — manter sempre restrito a providers não first-party e preservando texto dentro de code fences.
-- **Interação com `EMPTY_STOP` ([achado 17](achados/17-recuperacao-de-turno-vazio-e-stream-interrompido.md))**: evitar retentativa dupla no `ai` e no `agent-loop`; definir apenas um dono claro para recovery de completion vazia.
+- **Interação com `EMPTY_STOP` ([achado 17](17-recuperacao-de-turno-vazio-e-stream-interrompido.md))**: evitar retentativa dupla no `ai` e no `agent-loop`; definir apenas um dono claro para recovery de completion vazia.
 
 ## Licença
 

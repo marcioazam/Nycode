@@ -1,4 +1,4 @@
-import { accessSync, constants, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
 import { delimiter, isAbsolute, join, posix, resolve, sep, win32 } from "node:path";
 import { spawn, spawnSync } from "child_process";
 import { getBinDir } from "../config.ts";
@@ -218,19 +218,28 @@ export function getPowerShellConfig(): ShellConfig {
 	return { shell, args: [...POWERSHELL_ARGS] };
 }
 
-export function getShellEnv(): NodeJS.ProcessEnv {
+export const NON_INTERACTIVE_ENV_DEFAULTS: Readonly<Record<string, string>> = {
+	PAGER: "cat",
+	GIT_PAGER: "cat",
+};
+
+export function getShellEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
 	const binDir = getBinDir();
-	const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "PATH";
-	const currentPath = process.env[pathKey] ?? "";
+	const pathKey = Object.keys(baseEnv).find((key) => key.toLowerCase() === "path") ?? "PATH";
+	const currentPath = baseEnv[pathKey] ?? "";
 	const pathEntries = currentPath.split(delimiter).filter(Boolean);
 	const hasBinDir = pathEntries.includes(binDir);
 	const updatedPath = hasBinDir ? currentPath : [binDir, currentPath].filter(Boolean).join(delimiter);
 
-	const env = process.env.NYCODE_SHELL_ENV_FILTER === "1" ? withoutSecretEnv(process.env) : process.env;
-	return {
+	const env = process.env.NYCODE_SHELL_ENV_FILTER === "1" ? withoutSecretEnv(baseEnv) : baseEnv;
+	const merged: NodeJS.ProcessEnv = {
+		...NON_INTERACTIVE_ENV_DEFAULTS,
 		...env,
 		[pathKey]: updatedPath,
 	};
+	if (baseEnv.PAGER === undefined) merged.PAGER = NON_INTERACTIVE_ENV_DEFAULTS.PAGER;
+	if (baseEnv.GIT_PAGER === undefined) merged.GIT_PAGER = NON_INTERACTIVE_ENV_DEFAULTS.GIT_PAGER;
+	return merged;
 }
 
 // Names that carry credentials (Codex's default shell_environment_policy excludes the same patterns).
@@ -258,38 +267,97 @@ export function sanitizeBinaryOutput(str: string): string {
 }
 
 /**
- * Detached child processes must be tracked so they can be killed on parent
- * shutdown signals (SIGHUP/SIGTERM).
+ * Parse field 22 (`starttime` in clock ticks) from Linux `/proc/<pid>/stat` content.
+ * `comm` is enclosed in `(...)` and may itself contain spaces or parentheses, so split after the last `)`.
  */
-const trackedDetachedChildPids = new Set<number>();
+export function parseLinuxProcStatStartTime(statText: string): string | null {
+	const closeParen = statText.lastIndexOf(")");
+	if (closeParen === -1) return null;
+	const fieldsAfterComm = statText
+		.slice(closeParen + 1)
+		.trim()
+		.split(/\s+/);
+	// Field 3 is state (index 0), so field 22 (`starttime`) is index 19.
+	const startTime = fieldsAfterComm[19];
+	return startTime && /^\d+$/.test(startTime) ? startTime : null;
+}
+
+export function readProcessStartMarker(pid: number): string | null {
+	if (pid <= 0) return null;
+	if (process.platform === "linux") {
+		try {
+			return parseLinuxProcStatStartTime(readFileSync(`/proc/${pid}/stat`, "utf-8"));
+		} catch {
+			return null;
+		}
+	}
+	if (process.platform === "darwin") {
+		try {
+			const res = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+				encoding: "utf-8",
+				timeout: 1000,
+			});
+			const marker = res.status === 0 ? res.stdout.trim() : "";
+			return marker || null;
+		} catch {
+			return null;
+		}
+	}
+	return null;
+}
+
+/**
+ * Detached child processes are tracked alongside their kernel start-time marker (`{ pid, started }`)
+ * so shutdown cleanup never signals an unrelated process if the OS recycled `pid`.
+ */
+const trackedDetachedChildPids = new Map<number, string | null>();
+let processStartReader: (pid: number) => string | null = readProcessStartMarker;
+
+export function setProcessStartReaderForTests(reader?: (pid: number) => string | null): void {
+	processStartReader = reader ?? readProcessStartMarker;
+}
 
 export function trackDetachedChildPid(pid: number): void {
-	trackedDetachedChildPids.add(pid);
+	trackedDetachedChildPids.set(pid, processStartReader(pid));
 }
 
 export function untrackDetachedChildPid(pid: number): void {
 	trackedDetachedChildPids.delete(pid);
 }
 
-/** Kill every tracked shell process tree. On Windows this blocks until taskkill finishes. */
+function isSameTrackedProcess(pid: number, recordedStart: string | null): boolean {
+	if (recordedStart === null) return true;
+	const currentStart = processStartReader(pid);
+	return currentStart === recordedStart;
+}
+
+/** Kill every tracked shell process tree whose start-time marker still matches. */
 export function killTrackedDetachedChildren(): void {
 	if (trackedDetachedChildPids.size === 0) return;
+	const verifiedPids: number[] = [];
+	for (const [pid, recordedStart] of trackedDetachedChildPids.entries()) {
+		if (isSameTrackedProcess(pid, recordedStart)) {
+			verifiedPids.push(pid);
+		}
+	}
+	trackedDetachedChildPids.clear();
+	if (verifiedPids.length === 0) return;
+
 	if (process.platform === "win32") {
 		// Callers exit right after this. Exiting kills the shell (libuv's job object), and taskkill /T
 		// then no longer finds the shell's descendants, so wait for taskkill. windowsHide gives it its own
 		// console, so a console close (SIGHUP) does not end it too.
-		const pidArgs = [...trackedDetachedChildPids].flatMap((pid) => ["/PID", String(pid)]);
+		const pidArgs = verifiedPids.flatMap((pid) => ["/PID", String(pid)]);
 		spawnSync(getTaskkillPath(), ["/F", "/T", ...pidArgs], {
 			stdio: "ignore",
 			timeout: 2000,
 			windowsHide: true,
 		});
 	} else {
-		for (const pid of trackedDetachedChildPids) {
+		for (const pid of verifiedPids) {
 			killProcessTree(pid);
 		}
 	}
-	trackedDetachedChildPids.clear();
 }
 
 // Use the trusted System32 executable so cleanup does not depend on PATH.
