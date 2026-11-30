@@ -79,7 +79,9 @@ export function readGlobalOtelSettings(agentDir: string): GlobalOtelSettings {
 		if (managed && typeof managed.otelHeadersHelper === "string" && managed.otelHeadersHelper.trim()) {
 			return { otelHeadersHelper: managed.otelHeadersHelper.trim() };
 		}
-	} catch {}
+	} catch {
+		// Unreadable or invalid managed settings: no managed headers helper.
+	}
 	try {
 		const userSettingsPath = join(agentDir, "settings.json");
 		if (existsSync(userSettingsPath)) {
@@ -88,7 +90,9 @@ export function readGlobalOtelSettings(agentDir: string): GlobalOtelSettings {
 				return { otelHeadersHelper: parsed.otelHeadersHelper.trim() };
 			}
 		}
-	} catch {}
+	} catch {
+		// Unreadable or invalid settings file: no headers helper from it.
+	}
 	return {};
 }
 

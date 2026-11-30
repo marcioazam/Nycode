@@ -33,9 +33,13 @@ function measureDirBytes(dir: string): number {
 		for (const entry of readdirSync(dir)) {
 			try {
 				total += statSync(join(dir, entry)).size;
-			} catch {}
+			} catch {
+				// The entry vanished or is unreadable: it does not count toward the size.
+			}
 		}
-	} catch {}
+	} catch {
+		// No capture directory yet: the size is zero.
+	}
 	return total;
 }
 

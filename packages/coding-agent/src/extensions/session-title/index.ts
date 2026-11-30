@@ -21,6 +21,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import { sanitizeSessionTitle } from "../../core/session-manager.ts";
 import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { completeText } from "../_shared/model/model-complete.ts";
 import { contentText } from "../_shared/util/values.ts";
@@ -79,7 +80,11 @@ export function cleanTitle(raw: string): string {
 	const line =
 		raw
 			.split("\n")
-			.map((l) => l.trim().replace(/^#+\s*/, ""))
+			.map((l) =>
+				sanitizeSessionTitle(l)
+					.replace(/^#+\s*/, "")
+					.trim(),
+			)
 			.find(Boolean) ?? "";
 	let title = line.replace(/\s+/g, " ");
 	if (title.length > TITLE_MAX_CHARS) {
@@ -92,7 +97,7 @@ export function cleanTitle(raw: string): string {
 		prev = title;
 		title = trimTrailing(trimBothEnds(title, WRAPPING_QUOTES), TRAILING_PUNCTUATION).trim();
 	} while (title !== prev);
-	return title;
+	return sanitizeSessionTitle(title);
 }
 
 function titlingDisabled(): boolean {
@@ -126,7 +131,7 @@ export default function sessionTitleExtension(nycode: ExtensionAPI) {
 		if (titlingDisabled()) return;
 		if (titled) return;
 		// Never clobber an existing name: a user-chosen or resumed name wins.
-		if (nycode.getSessionName?.()) return;
+		if (ctx.sessionManager.getSessionNameSource() === "user" || nycode.getSessionName?.()) return;
 		const model = resolveSmallFastModel(ctx);
 		if (!model) return; // no model available: nothing to name with, and the guard is left unspent
 		const prompt = firstUserText(ctx);
@@ -153,23 +158,29 @@ export default function sessionTitleExtension(nycode: ExtensionAPI) {
 			return; // no model, provider error: leave the session untitled (best-effort)
 		}
 		if (!title) return;
-		applyTitle(title, startedGeneration);
+		applyTitle(title, startedGeneration, ctx);
 	});
 
 	// Post-await ctx getters throw once the session is disposed, and an escaping rejection
 	// from this un-awaited settle can exit nycode; apply the title best-effort. The name read
 	// belongs inside the guard too: nycode's CLI never delivers the next session_start to this
 	// instance, so only that throw reveals a session replaced during the call.
-	function applyTitle(title: string, startedGeneration: number): void {
+	function applyTitle(title: string, startedGeneration: number, ctx: ExtensionContext): void {
 		try {
 			// A /new during the await moved us to a different session, or a name has since been
 			// set; applying this title now would rename the wrong session, so drop it.
-			if (generation !== startedGeneration || nycode.getSessionName?.()) return;
+			if (
+				generation !== startedGeneration ||
+				ctx.sessionManager.getSessionNameSource() === "user" ||
+				nycode.getSessionName?.()
+			) {
+				return;
+			}
 			// nycode.setSessionName refreshes the terminal/tab title natively (nycode changelog), so a
 			// separate ctx.ui.setTitle call would only duplicate that. The guard stays: a
 			// disposed session throws from setSessionName post-await, and an escaping rejection
 			// from this un-awaited settle can exit nycode.
-			nycode.setSessionName(title);
+			nycode.setSessionName(title, { source: "auto" });
 		} catch {
 			// disposed session or a setter failure: leave the session untitled.
 		}

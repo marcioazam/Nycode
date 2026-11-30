@@ -60,7 +60,9 @@ export function cleanupOwnTreeDir(
 			if (stat.isSymbolicLink() || !stat.isDirectory()) continue;
 			rmSync(fullPath, { recursive: true, force: true });
 			removed += 1;
-		} catch {}
+		} catch {
+			// Removed concurrently or not removable now: a later sweep retries.
+		}
 	}
 	return removed;
 }
@@ -100,7 +102,9 @@ export function pruneOrphanTreeDirs(
 			if (checkAlive(dirPid)) continue;
 			rmSync(fullPath, { recursive: true, force: true });
 			removed += 1;
-		} catch {}
+		} catch {
+			// Removed concurrently or not removable now: a later sweep retries.
+		}
 	}
 	return removed;
 }

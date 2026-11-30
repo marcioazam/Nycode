@@ -118,14 +118,18 @@ export async function handleElicitation(
 	const finish = async (result: ElicitationResult): Promise<ElicitationResult> => {
 		try {
 			await options.hooks?.onElicitationResult?.({ server: serverName, params, result });
-		} catch {}
+		} catch {
+			// A failing ElicitationResult hook does not change the answer already given.
+		}
 		return result;
 	};
 
 	try {
 		const hookResult = await options.hooks?.onElicitation?.({ server: serverName, params });
 		if (hookResult) return finish(hookResult);
-	} catch {}
+	} catch {
+		// A failing Elicitation hook falls back to asking the user.
+	}
 
 	const ctx = options.ctx;
 	if (!ctx?.hasUI) {

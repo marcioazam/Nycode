@@ -15,10 +15,29 @@ export type RunState = BaseState | "new-output" | "silent";
 
 export const MAX_LIVE = 8;
 export const TAIL_LINES = 1000;
+export const MAX_TAIL_BYTES = 256 * 1024;
 /** Finished runs stay listed this long (or until `x`). */
 export const KEEP_MS = 30 * 60_000;
 /** A running run with no output for this long reads as silent. */
 export const SILENT_MS = 5 * 60_000;
+
+/**
+ * Return the last `maxBytes` UTF-8 bytes of `text` without splitting multi-byte codepoints
+ * and detaching V8 `SlicedString` references from larger parent buffers.
+ */
+export function utf8Tail(text: string, maxBytes: number): { text: string; bytes: number } {
+	if (!text || maxBytes <= 0) return { text: "", bytes: 0 };
+	const raw = Buffer.from(text, "utf8");
+	if (raw.length <= maxBytes) {
+		return { text: raw.toString("utf8"), bytes: raw.length };
+	}
+	let start = raw.length - maxBytes;
+	while (start < raw.length && ((raw[start] as number) & 0xc0) === 0x80) {
+		start += 1;
+	}
+	const tail = raw.subarray(start);
+	return { text: tail.toString("utf8"), bytes: tail.length };
+}
 
 export interface RunRecord {
 	id: string;
@@ -37,8 +56,12 @@ export interface RunRecord {
 	/** The agent waits for it: a finish message starts a turn (shells), a mark only (agents). */
 	awaited: boolean;
 	logPath?: string;
-	/** Last TAIL_LINES lines, complete lines only. */
+	/** Last TAIL_LINES lines, complete lines only (bounded by MAX_TAIL_BYTES UTF-8). */
 	tail: string[];
+	/** Aggregate UTF-8 byte size of `tail`. */
+	tailBytes?: number;
+	/** Monotonic count of complete lines pushed since start (for incremental `tail` cursors). */
+	totalLines?: number;
 	/** Subagent cost in dollars when known. */
 	cost?: number;
 	turns?: number;
@@ -112,6 +135,8 @@ export class RunRegistry {
 			state: "running",
 			awaited: false,
 			tail: [],
+			tailBytes: 0,
+			totalLines: 0,
 			outputSeq: 0,
 			seenSeq: 0,
 			waiters: 0,
@@ -125,6 +150,29 @@ export class RunRegistry {
 		return rec;
 	}
 
+	private appendTailLines(rec: RunRecord, lines: string[]): void {
+		if (lines.length === 0) return;
+		let tailBytes = rec.tailBytes ?? rec.tail.reduce((sum, l) => sum + Buffer.byteLength(l, "utf8"), 0);
+		let totalLines = rec.totalLines ?? rec.tail.length;
+		for (const rawLine of lines) {
+			const bounded =
+				Buffer.byteLength(rawLine, "utf8") > MAX_TAIL_BYTES
+					? utf8Tail(rawLine, MAX_TAIL_BYTES)
+					: { text: Buffer.from(rawLine, "utf8").toString("utf8"), bytes: Buffer.byteLength(rawLine, "utf8") };
+			rec.tail.push(bounded.text);
+			tailBytes += bounded.bytes;
+			totalLines += 1;
+		}
+		while (rec.tail.length > TAIL_LINES || (rec.tail.length > 1 && tailBytes > MAX_TAIL_BYTES)) {
+			const dropped = rec.tail.shift();
+			if (dropped !== undefined) {
+				tailBytes -= Buffer.byteLength(dropped, "utf8");
+			}
+		}
+		rec.tailBytes = Math.max(0, tailBytes);
+		rec.totalLines = totalLines;
+	}
+
 	/** Appends decoded text: complete lines go to the ring buffer, the unfinished one waits for its newline. */
 	push(rec: RunRecord, text: string): void {
 		if (!text) return;
@@ -134,10 +182,7 @@ export class RunRegistry {
 			parts.push(rec.partial);
 			rec.partial = "";
 		}
-		if (parts.length > 0) {
-			rec.tail.push(...parts);
-			if (rec.tail.length > TAIL_LINES) rec.tail.splice(0, rec.tail.length - TAIL_LINES);
-		}
+		this.appendTailLines(rec, parts);
 		rec.outputSeq += 1;
 		rec.lastOutputAt = this.now();
 		this.emit();
@@ -146,9 +191,9 @@ export class RunRegistry {
 	/** Flushes the unfinished line (the process ended without a newline). */
 	flush(rec: RunRecord): void {
 		if (rec.partial) {
-			rec.tail.push(rec.partial);
+			const last = rec.partial;
 			rec.partial = "";
-			if (rec.tail.length > TAIL_LINES) rec.tail.splice(0, rec.tail.length - TAIL_LINES);
+			this.appendTailLines(rec, [last]);
 		}
 	}
 
@@ -254,16 +299,19 @@ export class RunRegistry {
 		this.emit();
 	}
 
-	/** Resolves with the run once it is no longer running, or with the running one at the timeout/abort. */
+	/** Resolves immediately on run completion via event listeners, or with the current run at timeout/abort. */
 	waitFor(id: string, timeoutMs: number, signal?: AbortSignal): Promise<RunRecord | undefined> {
 		const rec = this.get(id);
 		if (!rec) return Promise.resolve(undefined);
-		if (rec.state !== "running") return Promise.resolve(rec);
-		if (signal?.aborted) return Promise.resolve(rec);
+		if (rec.state !== "running" || signal?.aborted || timeoutMs <= 0) {
+			return Promise.resolve(rec);
+		}
 		if (rec.kind === "shell") rec.waiters += 1;
 		return new Promise((resolve) => {
 			let settled = false;
 			let timer: ReturnType<typeof setTimeout> | undefined;
+			// Agent runs live in the fleet store and never call finish(): poll them at a low rate.
+			let agentPoll: ReturnType<typeof setInterval> | undefined;
 			const finishLater = (): void => {
 				queueMicrotask(done);
 			};
@@ -278,13 +326,21 @@ export class RunRegistry {
 				if (settled) return;
 				settled = true;
 				if (timer !== undefined) clearTimeout(timer);
+				if (agentPoll) clearInterval(agentPoll);
 				offFinish();
 				offChange();
 				signal?.removeEventListener("abort", done);
 				if (rec.kind === "shell") rec.waiters = Math.max(0, rec.waiters - 1);
 				resolve(this.get(id));
 			};
-			timer = setTimeout(done, Math.max(0, timeoutMs));
+			if (rec.kind === "agent") {
+				agentPoll = setInterval(() => {
+					this.fleetChanged();
+					const cur = this.get(id);
+					if (!cur || cur.state !== "running") done();
+				}, 500);
+			}
+			timer = setTimeout(done, timeoutMs);
 			timer.unref?.();
 			signal?.addEventListener("abort", done, { once: true });
 		});

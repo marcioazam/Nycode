@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { promisify } from "node:util";
 import { errorMessage } from "../../extensions/_shared/util/values.ts";
 import { worktreeHooksSlot } from "../../extensions/hooks/bridge/fs-worktree-events.ts";
-import { buildSafeGitArgs, cleanGitEnv } from "../../utils/safe-git.ts";
+import { git, localFilterOverrides, runGit } from "./git.ts";
 import { copyWorktreeIncludes } from "./include.ts";
 import { matchesPrRef, type PrProvider, type PrRef, parsePrRef } from "./pr-ref.ts";
 
@@ -76,12 +76,6 @@ export interface ResolveFromPrOptions {
 export type ResolveFromPrResult =
 	| { kind: "matched"; session: PrSessionCandidate; prRef: PrRef }
 	| { kind: "not_found"; prRef?: PrRef; reason: string };
-
-async function git(cwd: string, ...args: string[]): Promise<string> {
-	// Repository config (fsmonitor, hooks, diff drivers) and inherited GIT_* redirections never run or steer it.
-	const { stdout } = await execFileAsync("git", buildSafeGitArgs(args), { cwd, env: cleanGitEnv() });
-	return stdout.trim();
-}
 
 async function resolveDefaultBaseRef(repoCwd: string, configured?: string): Promise<string> {
 	if (configured?.trim()) return configured.trim();
@@ -179,13 +173,16 @@ export async function createWorktree(opts: CreateWorktreeOptions): Promise<Creat
 
 	try {
 		fs.mkdirSync(path.dirname(dir), { recursive: true });
+		// Create without checkout, then populate with repo-local filter drivers neutralized so none runs while files
+		// are written (hooks are off for every call).
+		await git(repoRoot, "worktree", "add", "--no-checkout", "-b", branch, dir, baseRef);
+		const overrides = await localFilterOverrides(repoRoot);
 		if (opts.sparsePaths && opts.sparsePaths.length > 0) {
-			await git(repoRoot, "worktree", "add", "--no-checkout", "-b", branch, dir, baseRef);
 			await git(dir, "sparse-checkout", "init", "--cone");
 			await git(dir, "sparse-checkout", "set", ...opts.sparsePaths);
-			await git(dir, "checkout", branch);
+			await runGit(dir, ["checkout", branch], { extraConfig: overrides });
 		} else {
-			await git(repoRoot, "worktree", "add", "-b", branch, dir, baseRef);
+			await runGit(dir, ["reset", "--hard", "--no-recurse-submodules", "HEAD"], { extraConfig: overrides });
 		}
 		const baseSha = await git(dir, "rev-parse", "HEAD");
 		const symlinkedDirectories = applySymlinkDirectories(repoRoot, dir, opts.symlinkDirectories);
@@ -216,15 +213,19 @@ export async function isWorktreeDirty(
 	baseSha?: string,
 	ignoredUntracked?: readonly string[],
 ): Promise<{ dirty: boolean; status: string; hasNewCommits: boolean }> {
-	const rawStatus = await git(worktreeDir, "status", "--porcelain");
+	// Status applies the clean filter, so repo-local drivers stay off. Output past the buffer means "dirty"; the
+	// status text then lists only what fit.
+	const overrides = await localFilterOverrides(worktreeDir);
+	const raw = await runGit(worktreeDir, ["status", "--porcelain", "-z"], {
+		extraConfig: overrides,
+		maxBuffer: 64 * 1024,
+		allowTruncated: true,
+	});
 	const ignoreSet = new Set(ignoredUntracked ?? []);
-	const filteredLines = rawStatus.split(/\r?\n/).filter((line) => {
+	const filteredLines = raw.stdout.split("\0").filter((line) => {
 		if (!line) return false;
 		if (line.startsWith("?? ")) {
-			const rel = line
-				.slice(3)
-				.trim()
-				.replace(/^"(.*)"$/, "$1");
+			const rel = line.slice(3);
 			if (ignoreSet.has(rel)) {
 				const st = fs.lstatSync(path.join(worktreeDir, rel), { throwIfNoEntry: false });
 				if (st?.isSymbolicLink()) return false;
@@ -238,7 +239,7 @@ export async function isWorktreeDirty(
 		const head = await git(worktreeDir, "rev-parse", "HEAD");
 		hasNewCommits = head !== baseSha;
 	}
-	return { dirty: status.length > 0 || hasNewCommits, status, hasNewCommits };
+	return { dirty: raw.truncated || status.length > 0 || hasNewCommits, status, hasNewCommits };
 }
 
 /** Removes a worktree and (by default) its branch. Refuses dirty trees unless `force: true`. */
@@ -288,12 +289,13 @@ export async function removeWorktree(opts: {
 			}
 		}
 		const removeArgs = opts.force
-			? ["worktree", "remove", "--force", opts.worktree.dir]
-			: ["worktree", "remove", opts.worktree.dir];
-		await git(opts.repoCwd, ...removeArgs);
+			? ["worktree", "remove", "--force", "--", opts.worktree.dir]
+			: ["worktree", "remove", "--", opts.worktree.dir];
+		// `worktree remove` runs status itself, which applies the clean filter.
+		await runGit(opts.repoCwd, removeArgs, { extraConfig: await localFilterOverrides(opts.repoCwd) });
 		if (opts.deleteBranch !== false && opts.worktree.branch) {
 			try {
-				await git(opts.repoCwd, "branch", "-D", opts.worktree.branch);
+				await git(opts.repoCwd, "branch", "-D", "--", opts.worktree.branch);
 			} catch {
 				// Branch may already be removed or checked out elsewhere
 			}

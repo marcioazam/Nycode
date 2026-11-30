@@ -177,6 +177,56 @@ Testes alterados, cada um porque o contrato combinado mudou a saída que ele fix
 timeout de 5 s na rodada completa, com uma rodada de bench usando a máquina; o merge não muda o pacote `chord` e o teste
 passa isolado em 0,7 s.
 
+## Segunda integração: auditoria deepseek-harness (#454, `025eaf3be`)
+
+A #454 entrou no `main` durante a validação do primeiro merge. O segundo merge teve 31 arquivos em conflito.
+
+- `settings-nycode-schema.ts`, `settings-nycode.ts`, `settings-defaults.ts`: um só objeto `sandbox`. `mode`,
+  `writableRoots` e `allowNetwork` (`main`) ligam o wrap opt-in do bash em `permissions/os-sandbox.ts`; `enabled`,
+  `filesystem`, `network` e o resto (épico) ligam o runtime compatível com o Claude Code em `core/sandbox/`. Os padrões
+  `experimental.*` do `main` entram junto de `tools.edit`, `fallback`, `web` e `todo.mode` do épico.
+- `agent-session.ts`: as operações locais da tool bash recebem o resolvedor de `sandbox.mode` do `main` por baixo do
+  wrapper do runtime do épico. Com o runtime ligado ele mesmo cria o shell isolado e o wrap opt-in não é alcançado, então
+  os dois nunca se aninham. Os guardas de turno opt-in do `main` (retry de resposta vazia, descarte de imagem, guarda de
+  laço) rodam antes do fallback por recusa do épico; a chamada de tool grava o arquivo de sessão (`main`) depois da
+  checagem de orçamento do épico; o `dispose` libera a trava de sessão (`main`) depois da limpeza do orçamento e do
+  sandbox do épico.
+- `tools/bash.ts`: o spawn do épico com limite de memória roda a config de shell já embrulhada pelo sandbox do `main`; o
+  código de saída passa pelo classificador do épico e depois pelo diagnóstico de falha do sandbox do `main`.
+- `agent-loop.ts`: o wrapper de span do `main` (`executeToolCallsParallelSpan`) mantém o abort filho por chamada do
+  épico.
+- `rpc-mode.ts`, `print-mode.ts`: o `createProcessShutdown` do `main` (descarte com prazo, segundo sinal força a saída,
+  stdout descarregado antes) com o abort dos pedidos pendentes, o `controlPlane.dispose()` e as inscrições de texto de
+  subagente e eventos de hook do épico; o erro em `--output-format json` mantém o resultado JSON do épico.
+- `tools/grep.ts`, `tools/find.ts`: grep multilinha e find ordenado por mtime com paginação do épico, com o spill de até
+  16 MiB para arquivo do `main` quando a saída é cortada por bytes.
+- `tools/edit.ts`: escrita atômica do épico (o `main` só comentou a escrita no lugar).
+- `session-title`: modelo pequeno e rápido do épico com a regra do `main` de nunca trocar um nome escolhido pelo usuário.
+- `subagent/core/modes.ts`, `run.ts`, `index.ts`: repasse de uso, isolamento e limite de turnos por chamada e snapshot de
+  fork com cache do épico, junto da delegação opt-in do `main` (`forkContext` e `outputSchema` pela tool de saída
+  estruturada, desligadas em `experimental.*`).
+- `subagent/fleet/background.ts`: o parser reporta o custo por execução do épico e o `reportedToParent` do `main`.
+- `main.ts`: snapshot de fork e anexo a daemon de background vivo do épico com o erro claro de sessão travada
+  (`SessionLockError`) do `main`.
+- `mcp/tools.ts`, `mcp/runtime/runtime.ts`: a redação de segredos do servidor em resultados de erro (`main`) cobre todos
+  os caminhos da corrida de auto-background do épico.
+- `run/registry.ts`: espera por eventos do épico (finish e change) com o retorno imediato para timeout zero e o polling de
+  500 ms para execuções de agente do `main`, que vivem no fleet store e nunca chamam `finish()`.
+- `subagent/core/worktree.ts`, `core/worktree/manager.ts` e o novo `core/worktree/git.ts`: o worktree de subagente
+  continua delegando ao gerenciador compartilhado; o endurecimento de git do `main` (limpeza de seletores `GIT_*`, sem
+  hooks nem fsmonitor, sem prompt, timeout de 30 s, filtros locais neutralizados no checkout, no status e na remoção,
+  `--` antes de caminhos) foi para o gerenciador, então os worktrees da CLI também o recebem. Status que estoura o
+  buffer conta como sujo. `test/subagent-worktree-team-hardening.test.ts` importa `gitEnv` do novo módulo.
+- `session-manager.ts`: trava de escrita de sessão do `main` (`SessionLockError`, donos no mesmo processo, recuperação de
+  trava velha) e reescrita atômica por arquivo temporário, com as posições em bytes e a liberação de entradas do épico.
+  A reescrita calcula as novas posições num mapa local e só as adota depois do rename.
+- `diagnostico/observabilidade/exportar.ts`: endpoints de traces, metrics e logs do épico com a redação de segredos, o
+  teto de 4 MiB por requisição e a recusa de credenciais na URL do `main` (agora em `validarEndpoint`, que também apara
+  espaços). A redação cobre também os logs do épico (corpo e atributos de texto) e o recurso de metrics e logs.
+- `scripts/check-empty-catch.mjs` (novo no `main`): os `catch {}` vazios que o épico trouxe ganharam um comentário com o
+  motivo.
+- `settings.schema.json`: regerado.
+
 ## Pendências (fora do escopo deste merge)
 
 Duplicações que o merge manteve de propósito porque unificar muda comportamento medido e pede bench próprio:
@@ -185,6 +235,9 @@ Duplicações que o merge manteve de propósito porque unificar muda comportamen
 2. Duas trilhas de ler-antes-de-editar (`FileReadState` com padrão `strict` e `NYCODE_READ_BEFORE_EDIT`).
 3. Dois disjuntores de auto-compactação.
 4. Dois sync de escrita atômica (`writeFileAtomicSync` e `atomicWriteFileSync`).
-5. Três utilitários de git seguro (`utils/git.ts`, `utils/git-safe.ts`, `utils/safe-git.ts`).
-6. A mesma página de `superficie.md` com a URL de WebSocket sem TLS continua no PR #462 (só documentos), que também tem o
+5. Utilitários de git seguro em quatro lugares (`utils/git.ts`, `utils/git-safe.ts`, `utils/safe-git.ts`,
+   `core/worktree/git.ts`).
+6. Dois sandboxes de SO (`permissions/os-sandbox.ts` do `main`, `core/sandbox/` do épico) e três caminhos de fork ou
+   saída tipada de subagente (snapshot do épico, `typed-output` da #471, delegação da #454).
+7. A mesma página de `superficie.md` com a URL de WebSocket sem TLS continua no PR #462 (só documentos), que também tem o
    `ci-security` vermelho.

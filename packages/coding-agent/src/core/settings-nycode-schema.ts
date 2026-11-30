@@ -146,6 +146,57 @@ const SubagentSettingsSchema = Type.Object({
 	respawn: flag("Respawn a crashed foreground subagent. NYCODE_SUBAGENT_RESPAWN takes precedence.", true),
 });
 
+const exp = (key: keyof typeof SETTINGS_DEFAULTS.experimental, env: string, description: string) =>
+	flag(`${description} Eval-gated, off by default. ${env} takes precedence.`, SETTINGS_DEFAULTS.experimental[key]);
+
+const ExperimentalSettingsSchema = Type.Object({
+	pruneToolResults: exp(
+		"pruneToolResults",
+		"NYCODE_EXP_PRUNE_TOOL_RESULTS",
+		"Before compacting, replace old large tool results outside the recent tail with a short stub.",
+	),
+	freezeMemorySnapshot: exp(
+		"freezeMemorySnapshot",
+		"NYCODE_EXP_FREEZE_MEMORY",
+		"Load identical AGENTS.md and CLAUDE.md once (the memory index is always frozen per session).",
+	),
+	imageOffloadOnOverflow: exp(
+		"imageOffloadOnOverflow",
+		"NYCODE_EXP_IMAGE_OFFLOAD",
+		"When a request overflows the context window, drop the oldest images from earlier turns and retry once.",
+	),
+	loopGuard: exp(
+		"loopGuard",
+		"NYCODE_EXP_LOOP_GUARD",
+		"Remind the model after 3, 5 and 8 consecutive identical tool calls.",
+	),
+	emptyResponseRetry: exp(
+		"emptyResponseRetry",
+		"NYCODE_EXP_EMPTY_RETRY",
+		"Retry up to twice when the model ends a turn with no text and no tool call.",
+	),
+	sessionSearch: exp(
+		"sessionSearch",
+		"NYCODE_EXP_SESSION_SEARCH",
+		"Register a deferred session_search tool backed by a lazy SQLite FTS5 index of past sessions.",
+	),
+	anchoredContextDelta: exp(
+		"anchoredContextDelta",
+		"NYCODE_EXP_CONTEXT_DELTA",
+		"After compaction or context edits, project context usage from the last reported usage plus a signed estimate delta.",
+	),
+	subagentForkContext: exp(
+		"subagentForkContext",
+		"NYCODE_EXP_SUBAGENT_FORK",
+		"Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model.",
+	),
+	subagentOutputSchema: exp(
+		"subagentOutputSchema",
+		"NYCODE_EXP_SUBAGENT_SCHEMA",
+		"Add outputSchema to the subagent tool: the child returns JSON validated by a structured_output tool.",
+	),
+});
+
 const timeoutMs = (description: string) => Type.Optional(Type.Integer({ minimum: 1, description }));
 
 const ToolsSettingsSchema = Type.Object({
@@ -380,7 +431,27 @@ const SandboxCredentialRuleSchema = Type.Object({
 	),
 });
 
+// One `sandbox` object: `mode`, `writableRoots` and `allowNetwork` drive the opt-in bash wrap (os-sandbox.ts);
+// the other keys drive the Claude Code-compatible runtime (core/sandbox/).
 const SandboxSettingsSchema = Type.Object({
+	mode: Type.Optional(
+		Type.Union([Type.Literal("off"), Type.Literal("workspace-write")], {
+			description:
+				'OS kernel sandbox for local bash commands ("bwrap" on Linux, "sandbox-exec" on macOS). NYCODE_SANDBOX_MODE takes precedence.',
+			default: SETTINGS_DEFAULTS.sandbox.mode,
+		}),
+	),
+	writableRoots: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Additional writable directory roots when sandbox.mode is workspace-write (symbolic links are rejected).",
+			default: SETTINGS_DEFAULTS.sandbox.writableRoots,
+		}),
+	),
+	allowNetwork: flag(
+		"Allow outbound network access inside the OS sandbox when mode is workspace-write. NYCODE_SANDBOX_ALLOW_NETWORK takes precedence.",
+		SETTINGS_DEFAULTS.sandbox.allowNetwork,
+	),
 	enabled: Type.Optional(
 		Type.Boolean({ description: "Enable OS-level command sandbox (bwrap on Linux, Seatbelt on macOS)." }),
 	),
@@ -540,6 +611,7 @@ export const NycodeSettingsProperties = {
 	),
 	harness: Type.Optional(HarnessSettingsSchema),
 	subagent: Type.Optional(SubagentSettingsSchema),
+	experimental: Type.Optional(ExperimentalSettingsSchema),
 	tools: Type.Optional(ToolsSettingsSchema),
 	todo: Type.Optional(TodoSettingsSchema),
 	plan: Type.Optional(PlanSettingsSchema),

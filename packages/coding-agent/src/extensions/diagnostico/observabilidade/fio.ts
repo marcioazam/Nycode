@@ -152,7 +152,9 @@ export function criarFio(d: DepsFio): Fio {
 						});
 					}
 				}
-			} catch {}
+			} catch {
+				// Tracing is best-effort; a malformed event never breaks the agent loop.
+			}
 
 			try {
 				if (registrarLog) {
@@ -178,7 +180,9 @@ export function criarFio(d: DepsFio): Fio {
 						spanId: id,
 					});
 				}
-			} catch {}
+			} catch {
+				// Tracing is best-effort; a malformed event never breaks the agent loop.
+			}
 
 			try {
 				if (bodyCapture) {
@@ -192,7 +196,9 @@ export function criarFio(d: DepsFio): Fio {
 						stopReason: msg?.stopReason,
 					});
 				}
-			} catch {}
+			} catch {
+				// Tracing is best-effort; a malformed event never breaks the agent loop.
+			}
 
 			if (bruto !== undefined) reportarModelo("fio", bruto, "chamada", id);
 		};
@@ -230,7 +236,9 @@ export function criarFio(d: DepsFio): Fio {
 						let fim: Fim | undefined;
 						try {
 							fim = h.obs?.(nome, args[0] as ModeloLike | undefined, args[2] as OpcoesLike | undefined);
-						} catch {}
+						} catch {
+							// An observer that throws leaves the call untraced instead of failing it.
+						}
 						let ret: unknown;
 						try {
 							ret = orig.apply(this, args);

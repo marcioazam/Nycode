@@ -1,6 +1,6 @@
 # 25 — Rotação local multi-conta de credenciais e afinidade de sessão (`credential_pin`)
 
-- **Classe**: **B** (altera `CredentialStore`, resolução de auth em runtime, interação com cache Anthropic ao trocar contas e exige substituir `bun:sqlite` por armazenamento compatível com Node `>=22.19` — *já `auth-broker`, `auth-gateway` e 27 scrapers `/usage` ficam rejeitados em [rejeitados.md](../rejeitados.md#r07---auth-broker-auth-gateway-27-scrapers-usage-e-bunsqlite-de-auth)*).
+- **Classe**: **B** (altera `CredentialStore`, resolução de auth em runtime, interação com cache Anthropic ao trocar contas e exige substituir `bun:sqlite` por armazenamento compatível com Node `>=22.19` — *já `auth-broker`, `auth-gateway` e 27 scrapers `/usage` ficam rejeitados em [rejeitados.md](../rejeitados.md)*).
 - **Prioridade**: **P3** (necessário apenas para usuários com múltiplas contas/assinaturas do mesmo provedor batendo em limites de taxa; sem retorno em benchmarks de chave única).
 
 ## O que o `omp` faz

@@ -1,12 +1,17 @@
 import type { WriteStream } from "node:fs";
-import { open } from "node:fs/promises";
+import { open, unlink } from "node:fs/promises";
 import { createOutputFileStream } from "../../utils/output-files.ts";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, type TruncationResult, truncateTail } from "./truncate.ts";
+
+/** Default disk spill ceiling per command (64 MiB) so runaway loops cannot exhaust disk space. */
+export const DEFAULT_MAX_SPILL_BYTES = 64 * 1024 * 1024;
 
 export interface OutputAccumulatorOptions {
 	maxLines?: number;
 	maxBytes?: number;
+	maxSpillBytes?: number;
 	tempFilePrefix?: string;
+	tempFileDir?: string;
 }
 
 export interface OutputSnapshot {
@@ -25,18 +30,26 @@ function byteLength(text: string): number {
 	return Buffer.byteLength(text, "utf-8");
 }
 
+/** Allocate an independent V8 string so `slice()` never pins a multi-megabyte parent buffer. */
+function detachString(text: string): string {
+	return text.length === 0 ? "" : Buffer.from(text, "utf-8").toString("utf-8");
+}
+
 /**
- * Incrementally tracks streaming output with bounded memory.
+ * Incrementally tracks streaming output with bounded memory and bounded disk spill.
  *
  * Appends decode chunks with a streaming UTF-8 decoder, keeps only a decoded
  * tail for display snapshots, and opens a temp file when the full output needs
- * to be preserved.
+ * to be preserved. WriteStream errors (`ENOSPC`, `EIO`, `ENOENT`) are contained
+ * cleanly without crashing the host process.
  */
 export class OutputAccumulator {
 	private readonly maxLines: number;
 	private readonly maxBytes: number;
 	private readonly maxRollingBytes: number;
+	private readonly maxSpillBytes: number;
 	private readonly tempFilePrefix: string;
+	private readonly tempFileDir: string | undefined;
 	private readonly decoder = new TextDecoder();
 
 	private rawChunks: Buffer[] = [];
@@ -53,13 +66,17 @@ export class OutputAccumulator {
 
 	private tempFilePath: string | undefined;
 	private tempFileStream: WriteStream | undefined;
-	private tempFileError: Error | undefined;
+	private spilledBytes = 0;
+	private spillCapped = false;
+	private spillDisabled = false;
 
 	constructor(options: OutputAccumulatorOptions = {}) {
 		this.maxLines = options.maxLines ?? DEFAULT_MAX_LINES;
 		this.maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
 		this.maxRollingBytes = Math.max(this.maxBytes * 2, 1);
+		this.maxSpillBytes = Math.max(1024, options.maxSpillBytes ?? DEFAULT_MAX_SPILL_BYTES);
 		this.tempFilePrefix = options.tempFilePrefix ?? "nycode-output";
+		this.tempFileDir = options.tempFileDir;
 	}
 
 	append(data: Buffer): void {
@@ -70,11 +87,14 @@ export class OutputAccumulator {
 		this.totalRawBytes += data.length;
 		this.appendDecodedText(this.decoder.decode(data, { stream: true }));
 
+		if (this.spillDisabled) {
+			return;
+		}
 		if (this.tempFileStream || this.shouldUseTempFile()) {
 			this.ensureTempFile();
-			this.writeToTempFile(data);
+			this.writeToSpill(data);
 		} else if (data.length > 0) {
-			this.rawChunks.push(data);
+			this.rawChunks.push(Buffer.from(data));
 		}
 	}
 
@@ -84,7 +104,7 @@ export class OutputAccumulator {
 		}
 		this.finished = true;
 		this.appendDecodedText(this.decoder.decode());
-		if (this.shouldUseTempFile()) {
+		if (!this.spillDisabled && this.shouldUseTempFile()) {
 			this.ensureTempFile();
 		}
 	}
@@ -104,6 +124,7 @@ export class OutputAccumulator {
 			: null;
 		const truncation: TruncationResult = {
 			...tailTruncation,
+			content: detachString(tailTruncation.content),
 			truncated,
 			truncatedBy,
 			totalLines: this.totalLines,
@@ -112,52 +133,48 @@ export class OutputAccumulator {
 			maxBytes: this.maxBytes,
 		};
 
-		if (options.persistIfTruncated && truncation.truncated) {
+		if (options.persistIfTruncated && truncation.truncated && !this.spillDisabled) {
 			this.ensureTempFile();
 		}
 
 		return {
 			content: truncation.content,
 			truncation,
-			fullOutputPath: this.tempFileError ? undefined : this.tempFilePath,
+			fullOutputPath: this.spillDisabled ? undefined : this.tempFilePath,
 		};
 	}
 
 	async closeTempFile(): Promise<void> {
-		const stream = this.tempFileStream;
-		if (!stream) {
+		if (!this.tempFileStream) {
 			return;
 		}
+
+		const stream = this.tempFileStream;
 		this.tempFileStream = undefined;
 
-		if (this.tempFileError || stream.destroyed || stream.writableEnded) {
-			return;
-		}
-
 		await new Promise<void>((resolve) => {
-			let settled = false;
-			const settle = () => {
-				if (settled) return;
-				settled = true;
+			const cleanup = () => {
 				stream.off("error", onError);
 				stream.off("finish", onFinish);
-				stream.off("close", onClose);
+				stream.off("close", onFinish);
+			};
+			const onError = () => {
+				cleanup();
+				this.disableSpill();
 				resolve();
 			};
-			const onError = (error: Error) => {
-				this.handleTempFileError(stream, error);
-				settle();
-			};
 			const onFinish = () => {
-				settle();
-			};
-			const onClose = () => {
-				settle();
+				cleanup();
+				resolve();
 			};
 			stream.once("error", onError);
 			stream.once("finish", onFinish);
-			stream.once("close", onClose);
-			stream.end();
+			stream.once("close", onFinish);
+			try {
+				stream.end();
+			} catch {
+				onError();
+			}
 		});
 	}
 
@@ -167,30 +184,30 @@ export class OutputAccumulator {
 	 * last `maxBytes / 2` bytes around an omission marker.
 	 */
 	async readFullOutput(maxBytes: number): Promise<FullOutput> {
-		if (!this.tempFilePath) {
-			if (this.tempFileError) {
-				const tailBuffer = Buffer.from(this.tailText, "utf-8");
-				if (tailBuffer.length <= maxBytes) {
-					return {
-						content: this.tailText,
-						truncated: tailBuffer.length < this.totalDecodedBytes,
-					};
-				}
-				const tail = tailBuffer.subarray(tailBuffer.length - maxBytes);
-				let tailStart = 0;
-				while (tailStart < tail.length && (tail[tailStart] & 0xc0) === 0x80) tailStart++;
+		if (!this.tempFilePath || this.spillDisabled) {
+			if (this.rawChunks.length > 0) {
 				return {
-					content: new TextDecoder().decode(tail.subarray(tailStart)),
-					truncated: true,
+					content: detachString(new TextDecoder().decode(Buffer.concat(this.rawChunks))),
+					truncated: this.totalDecodedBytes > byteLength(this.tailText),
 				};
 			}
-			return { content: new TextDecoder().decode(Buffer.concat(this.rawChunks)), truncated: false };
+			const truncated = this.totalDecodedBytes > byteLength(this.tailText);
+			return { content: detachString(this.tailText), truncated };
 		}
-		const file = await open(this.tempFilePath, "r");
+		let file: Awaited<ReturnType<typeof open>>;
+		try {
+			file = await open(this.tempFilePath, "r");
+		} catch {
+			this.disableSpill();
+			return { content: detachString(this.tailText), truncated: true };
+		}
 		try {
 			const size = (await file.stat()).size;
+			if (size <= maxBytes && !this.spillCapped) {
+				return { content: detachString(new TextDecoder().decode(await file.readFile())), truncated: false };
+			}
 			if (size <= maxBytes) {
-				return { content: new TextDecoder().decode(await file.readFile()), truncated: false };
+				return { content: detachString(new TextDecoder().decode(await file.readFile())), truncated: true };
 			}
 			const headBytes = Math.floor(maxBytes / 2);
 			const tailBytes = maxBytes - headBytes;
@@ -204,8 +221,11 @@ export class OutputAccumulator {
 			let tailStart = 0;
 			while (tailStart < tail.length && (tail[tailStart] & 0xc0) === 0x80) tailStart++;
 			const tailText = new TextDecoder().decode(tail.subarray(tailStart));
-			const omitted = size - headBytes - tailBytes;
-			return { content: `${headText}\n\n[... ${omitted} bytes omitted ...]\n\n${tailText}`, truncated: true };
+			const omitted = Math.max(this.totalRawBytes, size) - headBytes - tailBytes;
+			return {
+				content: detachString(`${headText}\n\n[... ${omitted} bytes omitted ...]\n\n${tailText}`),
+				truncated: true,
+			};
 		} finally {
 			await file.close();
 		}
@@ -239,7 +259,7 @@ export class OutputAccumulator {
 			this.hasOpenLine = true;
 		} else {
 			this.completedLines += newlines;
-			const tail = text.slice(lastNewline + 1);
+			const tail = detachString(text.slice(lastNewline + 1));
 			this.currentLineBytes = byteLength(tail);
 			this.hasOpenLine = tail.length > 0;
 		}
@@ -259,7 +279,7 @@ export class OutputAccumulator {
 		}
 
 		this.tailStartsAtLineBoundary = start === 0 ? this.tailStartsAtLineBoundary : buffer[start - 1] === 0x0a;
-		this.tailText = buffer.subarray(start).toString("utf-8");
+		this.tailText = Buffer.from(buffer.subarray(start)).toString("utf-8");
 		this.tailBytes = byteLength(this.tailText);
 	}
 
@@ -269,7 +289,7 @@ export class OutputAccumulator {
 		}
 
 		const firstNewline = this.tailText.indexOf("\n");
-		return firstNewline === -1 ? this.tailText : this.tailText.slice(firstNewline + 1);
+		return firstNewline === -1 ? this.tailText : detachString(this.tailText.slice(firstNewline + 1));
 	}
 
 	private shouldUseTempFile(): boolean {
@@ -278,55 +298,63 @@ export class OutputAccumulator {
 		);
 	}
 
-	private ensureTempFile(): void {
-		if (this.tempFilePath || this.tempFileError) {
-			return;
-		}
-		let path: string;
-		let stream: WriteStream;
-		try {
-			({ path, stream } = createOutputFileStream(this.tempFilePrefix, ".log"));
-		} catch (error) {
-			this.tempFileError = error instanceof Error ? error : new Error(String(error));
-			this.rawChunks = [];
-			return;
-		}
-		this.tempFilePath = path;
-		this.tempFileStream = stream;
-		stream.on("error", (error) => {
-			this.handleTempFileError(stream, error);
-		});
-		for (const chunk of this.rawChunks) {
-			if (!this.tempFileStream) {
-				break;
-			}
-			this.writeToTempFile(chunk);
-		}
-		this.rawChunks = [];
-	}
-
-	private handleTempFileError(stream: WriteStream, error: Error): void {
-		if (!this.tempFileError) {
-			this.tempFileError = error;
-		}
-		if (this.tempFileStream === stream) {
-			this.tempFileStream = undefined;
-		}
-		this.tempFilePath = undefined;
-		if (!stream.destroyed) {
-			stream.destroy();
-		}
-	}
-
-	private writeToTempFile(data: Buffer): void {
+	private disableSpill(): void {
+		this.spillDisabled = true;
 		const stream = this.tempFileStream;
-		if (!stream || this.tempFileError) {
+		const path = this.tempFilePath;
+		this.tempFileStream = undefined;
+		this.tempFilePath = undefined;
+		this.rawChunks = [];
+		if (stream) {
+			try {
+				stream.destroy();
+			} catch {
+				// Ignore secondary destroy errors on failed streams.
+			}
+		}
+		if (path) {
+			void unlink(path).catch(() => {});
+		}
+	}
+
+	private writeToSpill(chunk: Buffer): void {
+		if (!this.tempFileStream || this.spillDisabled || this.spillCapped || chunk.length === 0) {
+			return;
+		}
+		const remaining = this.maxSpillBytes - this.spilledBytes;
+		if (remaining <= 0) {
+			this.spillCapped = true;
+			return;
+		}
+		if (chunk.length <= remaining) {
+			this.spilledBytes += chunk.length;
+			this.tempFileStream.write(chunk);
+			return;
+		}
+		const slice = chunk.subarray(0, remaining);
+		this.spilledBytes += slice.length;
+		this.spillCapped = true;
+		this.tempFileStream.write(slice);
+		this.tempFileStream.write(`\n[nycode: disk spill truncated at ${this.maxSpillBytes} bytes]\n`);
+	}
+
+	private ensureTempFile(): void {
+		if (this.tempFilePath || this.spillDisabled) {
 			return;
 		}
 		try {
-			stream.write(data);
-		} catch (error) {
-			this.handleTempFileError(stream, error instanceof Error ? error : new Error(String(error)));
+			const { path, stream } = createOutputFileStream(this.tempFilePrefix, ".log", this.tempFileDir);
+			stream.on("error", () => {
+				this.disableSpill();
+			});
+			this.tempFilePath = path;
+			this.tempFileStream = stream;
+			for (const chunk of this.rawChunks) {
+				this.writeToSpill(chunk);
+			}
+			this.rawChunks = [];
+		} catch {
+			this.disableSpill();
 		}
 	}
 }

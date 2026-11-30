@@ -127,6 +127,7 @@ import {
 	isCompactPtlRetryEnabled,
 } from "./compaction/summary-recovery.ts";
 import { compactWhenOverLimit, resolveModelCompactionLimit, warnInvalidCompactAt } from "./compaction/threshold.ts";
+import { planToolResultPrune } from "./compaction/tool-result-pruner.ts";
 import {
 	findShakeTargets,
 	findSupersededReads,
@@ -207,6 +208,7 @@ import {
 	DEFAULT_TOOL_NAMES,
 	type SettingsManager,
 } from "./settings-manager.ts";
+import { type ExperimentalFeature, experimentalEnabled } from "./settings-nycode.ts";
 import type { SlashCommandInfo } from "./slash-commands.ts";
 import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo, isSyntheticPath, type SourceInfo } from "./source-info.ts";
 import {
@@ -221,6 +223,12 @@ import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts"
 import { withTimeoutHint } from "./tools/bash-timeout.ts";
 import { createAllToolDefinitions, FileReadState, type ReadBeforeEditMode } from "./tools/index.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
+import {
+	EMPTY_RESPONSE_MAX_RETRIES,
+	isEmptyAssistantResponse,
+	planImageOffload,
+	ToolLoopGuard,
+} from "./turn-guards.ts";
 import { combineUsage, getTotalSessionUsage } from "./usage-totals.ts";
 import {
 	findLatestResponse,
@@ -582,6 +590,10 @@ export class AgentSession {
 	private readonly _idleCompaction: IdleCompactionController;
 	private _idleReapTimer: ReturnType<typeof setTimeout> | undefined;
 	private _compactUpToHandler: CompactUpToHandler | undefined;
+	// Eval-gated turn guards (turn-guards.ts); each acts only when its experimental setting is on.
+	private _emptyResponseRetries = 0;
+	private _imageOffloadAttempted = false;
+	private readonly _toolLoopGuard = new ToolLoopGuard();
 	private readonly _autoCompactBreaker = new AutoCompactBreaker();
 
 	// Branch summarization state
@@ -929,6 +941,9 @@ export class AgentSession {
 			this._runLimitExceeded = budgetError;
 			return { block: true, reason: budgetError };
 		}
+		if (!parentToolCallId) {
+			this.sessionManager.flush();
+		}
 		const runner = this._extensionRunner;
 		// nycode: K11 native permission engine (permissions.engine) decides the call before the extension handlers
 		const gated = await gateToolCall(toolCall.name, args, { runner });
@@ -1000,7 +1015,12 @@ export class AgentSession {
 		const effectiveIsError = hookResult?.isError ?? isError;
 		const hookedContent = hookResult?.content ?? result.content ?? [];
 		// nycode: K8 timeout hint as its own block, after the extension hooks (parity with the pre-migration Nycode extension)
-		const content = withTimeoutHint(toolCall.name, effectiveIsError, hookedContent);
+		const hinted = withTimeoutHint(toolCall.name, effectiveIsError, hookedContent);
+		const loopNote =
+			parentToolCallId === undefined && this._experimental("loopGuard")
+				? this._toolLoopGuard.record(toolCall.name, args)
+				: undefined;
+		const content = loopNote ? [...hinted, { type: "text" as const, text: loopNote }] : hinted;
 		// Runs after the extension hook so images injected or replaced by extensions are normalized too.
 		const resizeOptions = this._limitsModel()?.inputLimits?.images?.resize;
 		const normalizedContent = await normalizeToolResultImages(content, {
@@ -1187,7 +1207,10 @@ export class AgentSession {
 			let { previous, context, projection } = await prepare();
 			const model = previous?.model ?? this.agent.state.model;
 			const thinkingLevel = previous?.thinkingLevel ?? this.agent.state.thinkingLevel;
-			if (!isVirtualModel(model)) return { ...previous, context, model, thinkingLevel };
+			if (!isVirtualModel(model)) {
+				this.sessionManager.flush();
+				return { ...previous, context, model, thinkingLevel };
+			}
 
 			// The selection stays in agent state; only this request uses the routed model. A routing
 			// failure rejects, which ends the run with an error response. Only messages the user wrote
@@ -1215,6 +1238,7 @@ export class AgentSession {
 				await this._runAutoCompaction("threshold", false);
 				({ previous, context } = await prepare());
 			}
+			this.sessionManager.flush();
 			return { ...previous, context, model: route.model, thinkingLevel: route.thinkingLevel };
 		};
 	}
@@ -1622,6 +1646,9 @@ export class AgentSession {
 		// This ensures the UI sees the updated queue state
 		if (event.type === "message_start" && event.message.role === "user") {
 			this._overflowRecoveryAttempted = false;
+			this._imageOffloadAttempted = false;
+			this._emptyResponseRetries = 0;
+			this._toolLoopGuard.reset();
 			this._emptyCompletionRetried = false;
 			this._signedReasoningResetAttempted = false;
 			const messageText = contentText(event.message.content, "");
@@ -1974,6 +2001,7 @@ export class AgentSession {
 			}
 			void runtime.dispose();
 		}
+		this.sessionManager.dispose();
 		cleanupSessionResources(this.sessionId);
 	}
 
@@ -2688,6 +2716,18 @@ export class AgentSession {
 			if (this._repairInvalidSignedReasoning(message)) {
 				return !this._agentRunAbortRequested;
 			}
+		}
+
+		if (
+			this._experimental("emptyResponseRetry") &&
+			isEmptyAssistantResponse(message) &&
+			this._emptyResponseRetries < EMPTY_RESPONSE_MAX_RETRIES
+		) {
+			// Drop the empty turn from the model's view and ask again; the counter resets on the next user message.
+			this._emptyResponseRetries++;
+			this._omitRecoveryAttempt(message);
+			this._failedResponse = message;
+			return !this._agentRunAbortRequested;
 		}
 
 		if (isRecoverableRefusal(message)) {
@@ -4101,6 +4141,24 @@ export class AgentSession {
 				return await this._runAutoCompaction("overflow", false);
 			}
 
+			// experimental.imageOffloadOnOverflow: before compacting, drop the images of older turns once.
+			if (contextOverflow && !this._imageOffloadAttempted && this._experimental("imageOffloadOnOverflow")) {
+				const edits = planImageOffload(currentProjection);
+				if (edits.length > 0) {
+					this._imageOffloadAttempted = true;
+					this._omitRecoveryAttempt(assistantMessage);
+					for (const edit of edits) {
+						const entry = this.sessionManager.getEntry(
+							this.sessionManager.appendContextEdit(edit.targetId, { content: edit.content }),
+						);
+						if (entry) this._emit({ type: "entry_appended", entry });
+					}
+					this._refreshFinalizedContext();
+					this._failedResponse = assistantMessage;
+					return true;
+				}
+			}
+
 			if (this._overflowRecoveryAttempted) {
 				const errorMessage = contextOverflow
 					? "Context overflow recovery failed after one compact-and-retry attempt. Try reducing context or switching to a larger-context model."
@@ -4207,6 +4265,11 @@ export class AgentSession {
 			}
 			// Shake first: when spilling old large tool results is enough, no summary call is paid.
 			if (reason === "threshold" && shakeEnabled() && (await this._shakeLargeToolResults(model, settings))) {
+				return false;
+			}
+
+			// experimental.pruneToolResults: cut old large tool results first; skip the summary when that suffices.
+			if (reason === "threshold" && this._experimental("pruneToolResults") && this._pruneOldToolResults(model)) {
 				return false;
 			}
 
@@ -4552,8 +4615,8 @@ export class AgentSession {
 					this._emit({ type: "entry_appended", entry });
 					this._syncRemainingBudgetEnv();
 				},
-				setSessionName: (name) => {
-					this.setSessionName(name);
+				setSessionName: (name, options) => {
+					this.setSessionName(name, options);
 				},
 				getSessionName: () => {
 					return this.sessionManager.getSessionName();
@@ -4769,7 +4832,11 @@ export class AgentSession {
 			shellPath,
 		});
 		setActiveSandboxRuntime(this._sandboxRuntime);
-		const sandboxedBashOperations = this._sandboxRuntime.wrapBashOperations(createLocalBashOperations({ shellPath }));
+		// The runtime sandbox (sandbox.enabled) spawns its own wrapped shell; otherwise the local operations apply the
+		// opt-in bash wrap (sandbox.mode), so the two never nest.
+		const sandboxedBashOperations = this._sandboxRuntime.wrapBashOperations(
+			createLocalBashOperations({ shellPath, sandbox: () => this.settingsManager.getNycodeSettings().sandbox }),
+		);
 		const getReadBeforeEditMode = (): ReadBeforeEditMode =>
 			this.settingsManager.getNycodeSettings().tools.edit.requireReadBeforeEdit;
 		const baseToolDefinitions = this._baseToolsOverride
@@ -4787,6 +4854,7 @@ export class AgentSession {
 						shellPath,
 						operations: sandboxedBashOperations,
 						backgroundOnTimeout: this.settingsManager.getNycodeSettings().tools.bash.backgroundOnTimeout,
+						sandbox: () => this.settingsManager.getNycodeSettings().sandbox,
 						defaultTimeoutMs: this.settingsManager.getNycodeSettings().tools.timeouts.bash,
 					},
 					edit: {
@@ -4887,6 +4955,29 @@ export class AgentSession {
 	// =========================================================================
 	// Auto-Retry
 	// =========================================================================
+
+	/**
+	 * Replace old large tool results with their head and tail (context edits). Returns true when the
+	 * context is under the compaction threshold afterwards, so no summary is needed.
+	 */
+	private _pruneOldToolResults(model: Model<any>): boolean {
+		const settings = this.settingsManager.getCompactionSettings(model);
+		const edits = planToolResultPrune(this.sessionManager.buildSessionProjection(), settings.keepRecentTokens);
+		if (edits.length === 0) return false;
+		for (const edit of edits) {
+			const entry = this.sessionManager.getEntry(
+				this.sessionManager.appendContextEdit(edit.targetId, { content: edit.content }),
+			);
+			if (entry) this._emit({ type: "entry_appended", entry });
+		}
+		this._refreshFinalizedContext();
+		return !this._exceedsCompactionThreshold(model, this.sessionManager.buildSessionProjection());
+	}
+
+	/** Whether an eval-gated feature is on (settings.json `experimental.*` or its NYCODE_EXP_* variable). */
+	private _experimental(feature: ExperimentalFeature): boolean {
+		return experimentalEnabled(this.settingsManager.getSettings(), process.env, feature);
+	}
 
 	/**
 	 * Check if an error is retryable (overloaded, rate limit, server errors).
@@ -5199,8 +5290,8 @@ export class AgentSession {
 	/**
 	 * Set a display name for the current session.
 	 */
-	setSessionName(name: string): void {
-		this.sessionManager.appendSessionInfo(name);
+	setSessionName(name: string, options?: { source?: "auto" | "user" }): void {
+		this.sessionManager.appendSessionInfo(name, { source: options?.source ?? "user" });
 		const event = { type: "session_info_changed", name: this.sessionManager.getSessionName() } as const;
 		this._emit(event);
 		void this._extensionRunner.emit(event);
@@ -5506,8 +5597,10 @@ export class AgentSession {
 		const projection = this.sessionManager.buildSessionProjection();
 		const branch = this.sessionManager.getBranch();
 		const latestCompaction = getLatestCompactionEntry(branch);
+		// experimental.anchoredContextDelta: estimate from the last usage plus a signed delta instead of "unknown".
+		const anchored = experimentalEnabled(this.settingsManager.getSettings(), process.env, "anchoredContextDelta");
 
-		if (latestCompaction) {
+		if (latestCompaction && !anchored) {
 			const projectedAssistants = new Set(
 				projection.entries.flatMap((entry) =>
 					entry.messages.some(
@@ -5528,7 +5621,7 @@ export class AgentSession {
 			if (!hasPostCompactionUsage) return { tokens: null, contextWindow, percent: null };
 		}
 
-		const estimate = estimateProjectedContextTokens(projection, branch);
+		const estimate = estimateProjectedContextTokens(projection, branch, { anchored });
 		const percent = (estimate.tokens / contextWindow) * 100;
 
 		return {

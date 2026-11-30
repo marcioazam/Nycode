@@ -26,6 +26,7 @@ import {
 	waitForRawStdoutBackpressure,
 	writeRawStdout,
 } from "../../core/output-guard.ts";
+import { createProcessShutdown } from "../../core/process-shutdown.ts";
 import { killTrackedDetachedChildren } from "../../utils/shell.ts";
 import { writeDiagnosticsToStderr } from "../diagnostics-stderr.ts";
 import { type Theme, theme } from "../interactive/theme/theme.ts";
@@ -116,11 +117,9 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	// Extension shutdown requests (ctx.shutdown()) wait until input is attached, no command is
 	// being handled, and the session is idle. See checkShutdownRequested().
 	let shutdownRequested = false;
-	let shuttingDown = false;
 	let inputReady = false;
 	let activeCommands = 0;
-	// SIGTERM/SIGHUP received so far. Only a repeated signal forces exit during shutdown.
-	let signalCount = 0;
+	let shutdownSignal: NodeJS.Signals | undefined;
 
 	/** Helper for dialog methods with signal/timeout and `control_cancel_request` support */
 	function createDialogPromise<T>(
@@ -365,6 +364,62 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		writeDiagnosticsToStderr(runtimeHost.takeUnreportedDiagnostics());
 	});
 
+	let detachInput = () => {};
+
+	/** Dispose the runtime within the grace timeout and exit. Runs once; later calls do nothing. */
+	const shutdownController = createProcessShutdown(
+		async () => {
+			// Stop reading first, so no command starts against a runtime that is being disposed.
+			detachInput();
+			for (const [id, pending] of pendingExtensionRequests) {
+				pendingExtensionRequests.delete(id);
+				pending.abortController.abort();
+				pending.reject(new Error("RPC mode is shutting down"));
+			}
+			controlPlane.dispose();
+			unsubscribe?.();
+			unsubscribeBackpressure?.();
+			await runtimeHost.dispose();
+			process.stdin.pause();
+			if (shutdownSignal !== "SIGTERM") {
+				await flushRawStdout();
+			}
+		},
+		{
+			complete: (code) => {
+				// dispose() only starts killing a running `bash` command, which on Windows loses the race with
+				// exit. After the last await, so it also catches a shell spawned after the abort.
+				killTrackedDetachedChildren();
+				process.exit(code);
+			},
+			forceExit: (code) => {
+				killTrackedDetachedChildren();
+				process.exit(code);
+			},
+		},
+	);
+
+	function shutdown(exitCode = 0): Promise<void> {
+		return shutdownController.shutdown(exitCode);
+	}
+
+	/**
+	 * Shut down if an extension requested it and nothing still needs the process: input is attached,
+	 * no command (including a prompt that has not settled) is being handled, and the session is idle.
+	 * Each of those ending calls this again.
+	 */
+	function checkShutdownRequested(): void {
+		if (
+			!shutdownRequested ||
+			shutdownController.isShuttingDown ||
+			!inputReady ||
+			activeCommands > 0 ||
+			!session.isIdle
+		)
+			return;
+		void shutdown();
+	}
+
 	const rebindSession = async (): Promise<void> => {
 		session = runtimeHost.session;
 		controlPlane.installToolHooks(session);
@@ -426,15 +481,11 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			// Handlers stay registered until exit: without one, a signal during shutdown would kill
 			// the process before dispose() finishes (for example a pending MCP token refresh).
 			process.on(signal, () => {
-				signalCount++;
 				killTrackedDetachedChildren();
-				if (!shuttingDown) {
-					void shutdown(exitCode, signal);
-				} else if (signalCount > 1) {
-					// Process managers often close stdin and send SIGTERM together, so one signal
-					// during shutdown is not a request to skip cleanup; a repeated one is.
-					process.exit(exitCode);
+				if (!shutdownController.isShuttingDown) {
+					shutdownSignal = signal;
 				}
+				shutdownController.interrupt(exitCode);
 			});
 		}
 	};
@@ -814,62 +865,12 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		}
 	};
 
-	let detachInput = () => {};
-
-	/** Dispose the runtime and exit. Runs once; later calls (stdin EOF after a signal) do nothing. */
-	async function shutdown(exitCode = 0, signal?: NodeJS.Signals): Promise<void> {
-		if (shuttingDown) return;
-		shuttingDown = true;
-		// Stop reading first, so no command starts against a runtime that is being disposed.
-		detachInput();
-		for (const [id, pending] of pendingExtensionRequests) {
-			pendingExtensionRequests.delete(id);
-			pending.abortController.abort();
-			pending.reject(new Error("RPC mode is shutting down"));
-		}
-		controlPlane.dispose();
-		unsubscribe?.();
-		unsubscribeBackpressure?.();
-		let disposeTimer: ReturnType<typeof setTimeout> | undefined;
-		try {
-			await Promise.race([
-				runtimeHost.dispose(),
-				new Promise<void>((resolve) => {
-					disposeTimer = setTimeout(resolve, 5_000);
-					disposeTimer.unref?.();
-				}),
-			]);
-		} catch {
-			// Best-effort runtime disposal during shutdown.
-		} finally {
-			if (disposeTimer !== undefined) clearTimeout(disposeTimer);
-		}
-		process.stdin.pause();
-		if (signal !== "SIGTERM") {
-			await flushRawStdout();
-		}
-		// dispose() only starts killing a running `bash` command, which on Windows loses the race with
-		// exit. After the last await, so it also catches a shell spawned after the abort.
-		killTrackedDetachedChildren();
-		process.exit(exitCode);
-	}
-
-	/**
-	 * Shut down if an extension requested it and nothing still needs the process: input is attached,
-	 * no command (including a prompt that has not settled) is being handled, and the session is idle.
-	 * Each of those ending calls this again.
-	 */
-	function checkShutdownRequested(): void {
-		if (!shutdownRequested || shuttingDown || !inputReady || activeCommands > 0 || !session.isIdle) return;
-		void shutdown();
-	}
-
 	// Session switches run one at a time and every later command waits for them, so a pipelined
 	// `new_session` + `prompt` never runs the prompt against the session being replaced.
 	let sessionSwitch: Promise<unknown> = Promise.resolve();
 
 	const handleInputLine = async (line: string) => {
-		if (shuttingDown) return;
+		if (shutdownController.isShuttingDown) return;
 		let parsed: unknown;
 		try {
 			parsed = JSON.parse(line);

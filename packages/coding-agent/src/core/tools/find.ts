@@ -4,6 +4,7 @@ import { spawn } from "child_process";
 import { Minimatch } from "minimatch";
 import path from "path";
 import { type Static, Type } from "typebox";
+import { writeOutputFile } from "../../utils/output-files.ts";
 import { ensureTool } from "../../utils/tools-manager.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { pathExists, resolveToCwd } from "./path-utils.ts";
@@ -74,6 +75,7 @@ async function sortCandidatesByMtime(searchPath: string, candidates: string[]): 
 export interface FindToolDetails {
 	truncation?: TruncationResult;
 	resultLimitReached?: number;
+	fullOutputPath?: string;
 }
 
 /**
@@ -189,8 +191,16 @@ export function createFindToolDefinition(
 								details.resultLimitReached = effectiveLimit;
 							}
 							if (truncation.truncated) {
-								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
+								const fullOutputPath = await writeOutputFile("nycode-find", ".txt", rawOutput).catch(
+									() => undefined,
+								);
+								notices.push(
+									fullOutputPath
+										? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
+										: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
+								);
 								details.truncation = truncation;
+								if (fullOutputPath) details.fullOutputPath = fullOutputPath;
 							}
 							if (notices.length > 0) {
 								resultOutput += `\n\n[${notices.join(". ")}]`;
@@ -315,7 +325,7 @@ export function createFindToolDefinition(
 							settle(() => reject(new Error(`Failed to run fd: ${error.message}`)));
 						});
 
-						child.on("close", (code) => {
+						child.on("close", async (code) => {
 							cleanup();
 							void (async () => {
 								try {
@@ -360,12 +370,14 @@ export function createFindToolDefinition(
 									const storedResults: string[] = [];
 									let outputBytes = 0;
 									for (const result of sliced) {
-										if (outputBytes - 1 <= DEFAULT_MAX_BYTES) storedResults.push(result);
+										// Spill bounded full lines up to 16 MiB so byte-truncated results remain inspectable on disk.
+										if (outputBytes - 1 <= 16 * 1024 * 1024) storedResults.push(result);
 										outputBytes += Buffer.byteLength(result, "utf-8") + 1;
 									}
 
+									const rawOutput = storedResults.join("\n");
 									const truncation = {
-										...truncateHead(storedResults.join("\n"), { maxLines: Number.MAX_SAFE_INTEGER }),
+										...truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER }),
 										totalLines: sliced.length,
 										totalBytes: outputBytes - 1,
 									};
@@ -379,8 +391,16 @@ export function createFindToolDefinition(
 										details.resultLimitReached = effectiveLimit;
 									}
 									if (truncation.truncated) {
-										notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
+										const fullOutputPath = await writeOutputFile("nycode-find", ".txt", rawOutput).catch(
+											() => undefined,
+										);
+										notices.push(
+											fullOutputPath
+												? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
+												: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
+										);
 										details.truncation = truncation;
+										if (fullOutputPath) details.fullOutputPath = fullOutputPath;
 									}
 									if (notices.length > 0) {
 										resultOutput += `\n\n[${notices.join(". ")}]`;

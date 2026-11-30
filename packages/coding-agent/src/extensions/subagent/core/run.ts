@@ -13,7 +13,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-
 import type { AgentToolResult } from "@nycode/agent-core";
 import type { Message, Usage } from "@nycode/ai";
 import { APP_NAME } from "../../../config.ts";
@@ -23,6 +22,16 @@ import { emitSubagentTextDelta } from "../../../modes/json-event.ts";
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";
 import { cliSettings } from "../../_shared/settings/cli-settings.ts";
 import { killProcessTree } from "../../_shared/shell/process-tree.ts";
+import {
+	type Delegation,
+	OUTPUT_FILE_ENV,
+	OUTPUT_SCHEMA_ENV,
+	readStructuredOutput,
+	STRUCTURED_OUTPUT_TOOL,
+	withForkModel,
+	withStructuredOutputTool,
+	writeForkSession,
+} from "../delegation.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "../fleet/store.ts";
 import { configuredRuntime, finishExitCode, startTracking, stopNote, toolCallScope } from "../fleet/tracker.ts";
 import { FORK_PREFIX_1H_ENV, FORK_SNAPSHOT_ENV, type ForkSnapshotManifest } from "../fork/fork-snapshot.ts";
@@ -137,6 +146,8 @@ export interface RunAgentOptions {
 	maxTurns?: number;
 	/** Cache-preserving fork snapshot when `fork: true`. */
 	forkSnapshot?: { manifestPath: string; manifest: ForkSnapshotManifest };
+	/** Eval-gated forkContext/outputSchema (delegation.ts). */
+	delegation?: Delegation;
 	/** Run this call in a git worktree even when the agent does not declare it (NYCODE_SUBAGENT_TYPED). */
 	isolated?: boolean;
 	/** JSON Schema the final answer must match; a mismatch fails the run (NYCODE_SUBAGENT_TYPED). */
@@ -424,13 +435,19 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	const routed = isFork
 		? { agent, args: [] as string[], env: {} as Record<string, string>, note: undefined }
 		: resolveSpawn(agent, options.request, task);
-	const invocationAgent = withTeamTool(
+	const outputSchema = options.delegation?.outputSchema;
+	const teamAgent = withTeamTool(
 		memorySection ? { ...routed.agent, tools: withMemoryTools(routed.agent.tools) } : routed.agent,
 	);
-	const args = options.forkSnapshot
+	const invocationAgent = outputSchema ? withStructuredOutputTool(teamAgent) : teamAgent;
+	let args = options.forkSnapshot
 		? forkInvocationArgs(options.forkSnapshot.manifestPath, options.forkSnapshot.manifest)
 		: agentInvocationArgs(invocationAgent, resolveModelAlias(routed.agent.modelAlias, options.availableModels ?? []));
 	args.push(...routed.args);
+	// forkContext: same model as the parent, or the provider prefix the child inherits is cold.
+	const fork = options.delegation?.fork;
+	if (fork?.model) args = withForkModel(args, fork.model);
+	let structuredDir: string | undefined;
 	// Claude's subagents run in-process and see the parent's --settings and
 	// --setting-sources; a child nycode process has to be handed them.
 	args.push(...cliSettings().forwardArgs);
@@ -475,9 +492,20 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	};
 
 	try {
+		const structuredEnv: Record<string, string> = {};
 		if (!isFork) {
 			sessionDir = makeSessionDir();
-			if (sessionDir) useSessionArgs(args, sessionDir);
+			const childSessionId = `nycode-fg-${randomUUID().slice(0, 8)}`;
+			if (sessionDir) useSessionArgs(args, sessionDir, childSessionId);
+			if (fork) {
+				if (!sessionDir) throw new Error("forkContext needs a session directory for the child");
+				writeForkSession(sessionDir, childSessionId, worktree?.dir ?? runCwd, fork.entries);
+			}
+			if (outputSchema) {
+				structuredDir = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-structured-"));
+				structuredEnv[OUTPUT_SCHEMA_ENV] = JSON.stringify(outputSchema);
+				structuredEnv[OUTPUT_FILE_ENV] = path.join(structuredDir, "output.json");
+			}
 			const promptBody = childPromptBody(routed.agent, options.skillRoots ?? [], memorySection);
 			if (promptBody.trim()) {
 				tmpPrompt = await writePromptToTempFile(agent.name, promptBody);
@@ -516,6 +544,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 						...routed.env,
 						...fleetChildEnv(options.agentId ?? ""),
 						...forkEnv,
+						...structuredEnv,
 					},
 				});
 				if ("error" in spawned) {
@@ -725,6 +754,16 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 
 		currentResult.exitCode = exitCode;
 		if (wasAborted) throw new Error("Subagent was aborted");
+		if (outputSchema && structuredEnv[OUTPUT_FILE_ENV]) {
+			const value = readStructuredOutput(structuredEnv[OUTPUT_FILE_ENV]);
+			if (value === undefined) {
+				if (currentResult.exitCode === 0) currentResult.exitCode = 1;
+				// errorMessage is what the parent model reads first; the child's stderr is rarely empty (startup notices).
+				currentResult.errorMessage ||= `the child finished without calling ${STRUCTURED_OUTPUT_TOOL}`;
+			} else {
+				appendResultNote(currentResult, `Structured output (validated):\n${JSON.stringify(value, null, 2)}`);
+			}
+		}
 		appendPartialNote(currentResult, options.agentId ?? `run-${randomUUID().slice(0, 8)}`);
 		if (routed.note) appendResultNote(currentResult, routed.note);
 		if (respawns.length)
@@ -745,6 +784,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 		}
 		removeTmpPrompt(tmpPrompt);
 		removeTmpPrompt(tmpTaskFile);
+		if (structuredDir) fs.rmSync(structuredDir, { recursive: true, force: true });
 		if (sessionDir && !keepSession) fs.rmSync(sessionDir, { recursive: true, force: true });
 	}
 }

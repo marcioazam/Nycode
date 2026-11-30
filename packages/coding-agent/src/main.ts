@@ -85,7 +85,7 @@ import {
 	getMissingSessionCwdOptions,
 	MissingSessionCwdError,
 } from "./core/session-cwd.ts";
-import { assertValidSessionId, SessionManager } from "./core/session-manager.ts";
+import { assertValidSessionId, SessionLockError, SessionManager } from "./core/session-manager.ts";
 import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings-diagnostics.ts";
 import { SettingsManager } from "./core/settings-manager.ts";
 import { printTimings, resetTimings, time } from "./core/timings.ts";
@@ -119,6 +119,7 @@ import {
 } from "./modes/structured-output.ts";
 import { cleanupManagedInstall, handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
 import { isBareMode } from "./utils/bare-mode.ts";
+import { sweepExpiredOutputFiles } from "./utils/output-files.ts";
 import { isLocalPath, normalizePath, resolvePath } from "./utils/paths.ts";
 import { cleanupWindowsSelfUpdateQuarantine } from "./utils/windows-self-update.ts";
 
@@ -886,6 +887,9 @@ export async function main(args: string[], options?: MainOptions) {
 		cleanupWindowsSelfUpdateQuarantine(getPackageDir());
 	}
 	cleanupManagedInstall();
+	setImmediate(() => {
+		void sweepExpiredOutputFiles().catch(() => {});
+	});
 
 	let cwd: string;
 	try {
@@ -1163,9 +1167,17 @@ export async function main(args: string[], options?: MainOptions) {
 		(parsed.sessionDir ? normalizePath(parsed.sessionDir) : undefined) ??
 		(envSessionDir ? expandTildePath(envSessionDir) : undefined) ??
 		startupSettingsManager.getSessionDir();
-	let sessionManager = forkSnapshot
-		? openSessionOrExit(forkSnapshot.sessionFileSnapshotPath, sessionDir, cwd)
-		: await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager, appMode);
+	let sessionManager: SessionManager;
+	try {
+		sessionManager = forkSnapshot
+			? openSessionOrExit(forkSnapshot.sessionFileSnapshotPath, sessionDir, cwd)
+			: await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager, appMode);
+	} catch (error: unknown) {
+		// Another nycode process is writing the chosen session (--continue, --resume, --session-id): say so plainly.
+		if (!(error instanceof SessionLockError)) throw error;
+		console.error(chalk.red(`Error: ${error.message}`));
+		process.exit(1);
+	}
 	const resolvedSessionFile = sessionManager.getSessionFile();
 	if (
 		resolvedSessionFile &&
@@ -1205,13 +1217,20 @@ export async function main(args: string[], options?: MainOptions) {
 				getMissingSessionCwdOptions(missingSessionCwdIssue),
 			);
 			switch (choice) {
-				case "continue":
-					sessionManager = SessionManager.open(sessionFile, sessionDir, cwd);
+				case "continue": {
+					const reopened = SessionManager.open(sessionFile, sessionDir, cwd);
+					// The first manager holds a share of the same file lock; drop it so the lock ends with the session.
+					sessionManager.dispose();
+					sessionManager = reopened;
 					break;
+				}
 				// Fork like `--session <id>` from another project, so the choice sticks without rewriting history (#11060).
-				case "fork":
-					sessionManager = forkSessionOrExit(sessionFile, cwd, sessionDir);
+				case "fork": {
+					const forked = forkSessionOrExit(sessionFile, cwd, sessionDir);
+					sessionManager.dispose();
+					sessionManager = forked;
 					break;
+				}
 				case undefined:
 					process.exit(0);
 			}

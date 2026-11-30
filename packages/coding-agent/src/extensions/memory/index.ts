@@ -529,6 +529,11 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		if (notice) ctx.ui.notify(`\u2063${notice}`, "info");
 	});
 
+	// Compaction rewrites the prompt prefix anyway: pick up memories saved since the session started.
+	nycode.on("session_compact", () => {
+		sessionPromptIndex = null;
+	});
+
 	nycode.on("before_agent_start", (event) => {
 		if (inSubagent() || !enabled) return;
 		const index = getSessionPromptIndex();

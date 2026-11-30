@@ -7,7 +7,9 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 import {
 	criarExportador,
 	lerHeaders,
+	MAX_OTLP_PAYLOAD_BYTES,
 	paraOtlp,
+	redigirTextoTelemetria,
 } from "../../../../../src/extensions/diagnostico/observabilidade/exportar.ts";
 
 // The rendering reads TERM: pin it so the suite does not depend on the shell it runs in.
@@ -242,4 +244,50 @@ test("F14: traces também mantém .1 e .2", async () => {
 	assert.ok(existsSync(`${arquivo}.1`));
 	assert.ok(existsSync(`${arquivo}.2`));
 	assert.ok(!existsSync(`${arquivo}.3`));
+});
+
+test("redação automática em cascata, teto de 4 MiB e rejeição de credenciais na URL OTLP", async () => {
+	assert.equal(MAX_OTLP_PAYLOAD_BYTES, 4 * 1024 * 1024);
+	assert.equal(
+		redigirTextoTelemetria("Authorization: Bearer eyJhbGciOiJIUzI1NiJ9 e sk-abcdef1234567890"),
+		"Authorization: Bearer [redacted] e [redacted]",
+	);
+
+	const msgs: string[] = [];
+	const { f, chamadas } = fakeFetch();
+	const comCred = criarExportador({
+		endpoint: "https://user:secret@collector.local",
+		recurso: {},
+		fetch: f,
+		aoFalhar: (m) => msgs.push(m),
+	});
+	comCred.enfileirar(span());
+	await comCred.descarregar();
+	assert.equal(chamadas.length, 0);
+	assert.equal(msgs.length, 1);
+
+	const e = criarExportador({
+		endpoint: "https://collector.local",
+		recurso: { "service.token": "ghp_1234567890abcdef123456" },
+		maxPayloadBytes: 2048,
+		fetch: f,
+		aoFalhar: (m) => msgs.push(m),
+	});
+	e.registrarRedator((t) => t.replaceAll("MEU_SEGREDO_CUSTOM", "[custom]"));
+	e.enfileirar(span({ attrs: { det: "Bearer secret_token_xyz e MEU_SEGREDO_CUSTOM" } }));
+	await e.descarregar();
+	assert.equal(chamadas.length, 1);
+	assert.equal(chamadas[0].init.redirect, "error");
+	const enviado = chamadas[0].init.body as string;
+	assert.ok(!enviado.includes("secret_token_xyz"));
+	assert.ok(!enviado.includes("MEU_SEGREDO_CUSTOM"));
+	assert.ok(!enviado.includes("ghp_1234567890abcdef123456"));
+	assert.ok(enviado.includes("[custom]"));
+
+	// Payload maior que maxPayloadBytes é descartado sem enviar pela rede.
+	e.enfileirar(span({ attrs: { grande: "x".repeat(4096) } }));
+	await e.descarregar();
+	assert.equal(chamadas.length, 1);
+	assert.equal(msgs.length, 2);
+	assert.match(msgs[1], /payload excedeu teto/);
 });

@@ -115,6 +115,8 @@ export function ensureUniqueToolCallIds(message: AssistantMessage, dispatchedIds
 	return changed ? { ...message, content: nextContent } : message;
 }
 
+/** Default sliding-window concurrency cap for parallel tool spans. */
+export const DEFAULT_MAX_PARALLEL_TOOL_CALLS = 10;
 export const OUTPUT_TOKEN_CONTINUE_PROMPT =
 	"Output token limit hit. Resume directly — no apology, no recap of what you were doing. Pick up mid-thought if that is where the cut happened. Break remaining work into smaller pieces.";
 
@@ -685,6 +687,14 @@ async function failToolCallsFromTruncatedMessage(
 
 /**
  * Execute tool calls from an assistant message.
+ *
+ * In `"parallel"` mode (the default), contiguous parallel-eligible calls form spans bounded by
+ * `maxParallelToolCalls` (default 10), while tools whose `executionMode` is `"sequential"` act as
+ * barriers that execute alone between spans. `executionMode` is resolved dynamically as each span
+ * begins, so mutations to `currentContext.tools` by an earlier span take effect immediately.
+ *
+ * If an unexpected error escapes mid-batch, synthetic `isError: true` tool results are emitted for
+ * every unsettled tool call so the transcript never retains orphaned `toolCall` blocks.
  */
 async function executeToolCalls(
 	currentContext: AgentContext,
@@ -695,102 +705,177 @@ async function executeToolCalls(
 	streakWarningsById?: ReadonlyMap<string, string>,
 ): Promise<ExecutedToolCallBatch> {
 	const toolCalls = assistantMessage.content.filter((c) => c.type === "toolCall");
-	if (config.toolExecution === "sequential") {
-		return executeToolCallsSequential(
-			currentContext,
-			assistantMessage,
-			toolCalls,
-			config,
-			signal,
-			emit,
-			streakWarningsById,
-		);
-	}
-	if (config.mixedBatchGrouping === false) {
-		const hasSequentialToolCall = toolCalls.some(
-			(tc) => currentContext.tools?.find((t) => t.name === tc.name)?.executionMode === "sequential",
-		);
-		return hasSequentialToolCall
-			? executeToolCallsSequential(
-					currentContext,
-					assistantMessage,
-					toolCalls,
-					config,
-					signal,
-					emit,
-					streakWarningsById,
-				)
-			: executeToolCallsParallel(
-					currentContext,
-					assistantMessage,
-					toolCalls,
-					config,
-					signal,
-					emit,
-					streakWarningsById,
-				);
-	}
+	const startedIds = new Set<string>();
+	const endedIds = new Set<string>();
+	const finalizedById = new Map<string, FinalizedToolCallOutcome>();
+	const messagesById = new Map<string, ToolResultMessage>();
 
-	const runs: Array<{ sequential: boolean; calls: AgentToolCall[] }> = [];
-	for (const tc of toolCalls) {
-		const isSeq = currentContext.tools?.find((t) => t.name === tc.name)?.executionMode === "sequential";
-		const prev = runs.at(-1);
-		if (prev && prev.sequential === isSeq) {
-			prev.calls.push(tc);
-		} else {
-			runs.push({ sequential: isSeq, calls: [tc] });
+	const trackedEmit: AgentEventSink = async (event) => {
+		if (event.type === "tool_execution_start") startedIds.add(event.toolCallId);
+		else if (event.type === "tool_execution_end") endedIds.add(event.toolCallId);
+		await emit(event);
+	};
+
+	const recordSpanOutcome = (spanOutcomes: FinalizedToolCallOutcome[], spanMessages: ToolResultMessage[]) => {
+		for (let i = 0; i < spanOutcomes.length; i++) {
+			const outcome = spanOutcomes[i]!;
+			const message = spanMessages[i]!;
+			finalizedById.set(outcome.toolCall.id, outcome);
+			messagesById.set(outcome.toolCall.id, message);
 		}
-	}
+	};
 
-	if (runs.length <= 1) {
-		return runs[0]?.sequential
-			? executeToolCallsSequential(
+	const isSequentialTool = (tc: AgentToolCall): boolean =>
+		currentContext.tools?.find((t) => t.name === tc.name)?.executionMode === "sequential";
+	const maxConcurrency = Math.max(1, Math.trunc(config.maxParallelToolCalls ?? DEFAULT_MAX_PARALLEL_TOOL_CALLS));
+
+	try {
+		// mixedBatchGrouping: false keeps the old rule: one sequential tool makes the whole batch sequential.
+		const wholeBatchParallel = config.mixedBatchGrouping === false && !toolCalls.some(isSequentialTool);
+		if (wholeBatchParallel && toolCalls.length > 1) {
+			return await executeToolCallsParallelSpan(
+				currentContext,
+				assistantMessage,
+				toolCalls,
+				maxConcurrency,
+				config,
+				signal,
+				trackedEmit,
+				streakWarningsById,
+				recordSpanOutcome,
+			);
+		}
+		if (config.toolExecution === "sequential" || config.mixedBatchGrouping === false) {
+			const batch = await executeToolCallsSequentialSpan(
+				currentContext,
+				assistantMessage,
+				toolCalls,
+				config,
+				signal,
+				trackedEmit,
+				streakWarningsById,
+				recordSpanOutcome,
+			);
+			return batch;
+		}
+
+		const allFinalized: FinalizedToolCallOutcome[] = [];
+		const allMessages: ToolResultMessage[] = [];
+
+		let index = 0;
+		while (index < toolCalls.length) {
+			const current = toolCalls[index]!;
+			if (isSequentialTool(current)) {
+				const single = await executeToolCallsSequentialSpan(
 					currentContext,
 					assistantMessage,
-					toolCalls,
+					[current],
 					config,
 					signal,
-					emit,
+					trackedEmit,
 					streakWarningsById,
-				)
-			: executeToolCallsParallel(
-					currentContext,
-					assistantMessage,
-					toolCalls,
-					config,
-					signal,
-					emit,
-					streakWarningsById,
+					recordSpanOutcome,
 				);
-	}
+				allFinalized.push(...single.outcomes);
+				allMessages.push(...single.messages);
+				index += 1;
+				continue;
+			}
 
-	const allMessages: ToolResultMessage[] = [];
-	let allTerminate = true;
-	for (const run of runs) {
-		const batch =
-			run.sequential || run.calls.length === 1
-				? await executeToolCallsSequential(
-						currentContext,
-						assistantMessage,
-						run.calls,
-						config,
-						signal,
-						emit,
-						streakWarningsById,
-					)
-				: await executeToolCallsParallel(
-						currentContext,
-						assistantMessage,
-						run.calls,
-						config,
-						signal,
-						emit,
-						streakWarningsById,
-					);
-		allMessages.push(...batch.messages);
-		if (!batch.terminate) allTerminate = false;
+			const parallelSpan: AgentToolCall[] = [current];
+			index += 1;
+			while (index < toolCalls.length && !isSequentialTool(toolCalls[index]!)) {
+				parallelSpan.push(toolCalls[index]!);
+				index += 1;
+			}
+
+			const spanResult =
+				parallelSpan.length === 1
+					? await executeToolCallsSequentialSpan(
+							currentContext,
+							assistantMessage,
+							parallelSpan,
+							config,
+							signal,
+							trackedEmit,
+							streakWarningsById,
+							recordSpanOutcome,
+						)
+					: await executeToolCallsParallelSpan(
+							currentContext,
+							assistantMessage,
+							parallelSpan,
+							maxConcurrency,
+							config,
+							signal,
+							trackedEmit,
+							streakWarningsById,
+							recordSpanOutcome,
+						);
+			allFinalized.push(...spanResult.outcomes);
+			allMessages.push(...spanResult.messages);
+		}
+
+		return {
+			messages: allMessages,
+			terminate: shouldTerminateToolBatch(allFinalized),
+		};
+	} catch (unexpectedError) {
+		const errText = unexpectedError instanceof Error ? unexpectedError.message : String(unexpectedError);
+		const recoveredOutcomes: FinalizedToolCallOutcome[] = [];
+		const recoveredMessages: ToolResultMessage[] = [];
+
+		for (const toolCall of toolCalls) {
+			const existingOutcome = finalizedById.get(toolCall.id);
+			const existingMessage = messagesById.get(toolCall.id);
+			if (existingOutcome && existingMessage) {
+				recoveredOutcomes.push(existingOutcome);
+				recoveredMessages.push(existingMessage);
+				continue;
+			}
+			const synthetic: FinalizedToolCallOutcome = existingOutcome ?? {
+				toolCall,
+				result: createErrorToolResult(
+					`Tool call "${toolCall.name}" aborted due to unexpected internal error: ${errText}`,
+				),
+				isError: true,
+			};
+			if (!startedIds.has(toolCall.id)) {
+				try {
+					await trackedEmit({
+						type: "tool_execution_start",
+						toolCallId: toolCall.id,
+						toolName: toolCall.name,
+						args: toolCall.arguments,
+					});
+				} catch {
+					// Preserve synthetic transcript recovery even when an event listener fails.
+				}
+			}
+			if (!endedIds.has(toolCall.id)) {
+				try {
+					await emitToolExecutionEnd(synthetic, trackedEmit);
+				} catch {
+					// Preserve synthetic transcript recovery even when an event listener fails.
+				}
+			}
+			const message = existingMessage ?? createToolResultMessage(synthetic, streakWarningsById?.get(toolCall.id));
+			if (!existingMessage) {
+				try {
+					await emitToolResultMessage(message, trackedEmit);
+				} catch {
+					// Preserve synthetic transcript recovery even when an event listener fails.
+				}
+			}
+			recoveredOutcomes.push(synthetic);
+			recoveredMessages.push(message);
+		}
+
+		return {
+			messages: recoveredMessages,
+			terminate: shouldTerminateToolBatch(recoveredOutcomes),
+		};
 	}
-	return { messages: allMessages, terminate: allMessages.length > 0 && allTerminate };
 }
 
 type ExecutedToolCallBatch = {
@@ -798,15 +883,20 @@ type ExecutedToolCallBatch = {
 	terminate: boolean;
 };
 
-async function executeToolCallsSequential(
+type ExecutedToolCallSpan = ExecutedToolCallBatch & {
+	outcomes: FinalizedToolCallOutcome[];
+};
+
+async function executeToolCallsSequentialSpan(
 	currentContext: AgentContext,
 	assistantMessage: AssistantMessage,
 	toolCalls: AgentToolCall[],
 	config: AgentLoopConfig,
 	signal: AbortSignal | undefined,
 	emit: AgentEventSink,
-	streakWarningsById?: ReadonlyMap<string, string>,
-): Promise<ExecutedToolCallBatch> {
+	streakWarningsById: ReadonlyMap<string, string> | undefined,
+	onRecorded?: (outcomes: FinalizedToolCallOutcome[], messages: ToolResultMessage[]) => void,
+): Promise<ExecutedToolCallSpan> {
 	const finalizedCalls: FinalizedToolCallOutcome[] = [];
 	const messages: ToolResultMessage[] = [];
 
@@ -843,9 +933,11 @@ async function executeToolCallsSequential(
 		await emitToolResultMessage(toolResultMessage, emit);
 		finalizedCalls.push(finalized);
 		messages.push(toolResultMessage);
+		onRecorded?.([finalized], [toolResultMessage]);
 	}
 
 	return {
+		outcomes: finalizedCalls,
 		messages,
 		terminate: shouldTerminateToolBatch(finalizedCalls),
 	};
@@ -875,15 +967,17 @@ function createChildAbortScope(parentSignal: AbortSignal | undefined): {
 	};
 }
 
-async function executeToolCallsParallel(
+async function executeToolCallsParallelSpan(
 	currentContext: AgentContext,
 	assistantMessage: AssistantMessage,
 	toolCalls: AgentToolCall[],
+	maxConcurrency: number,
 	config: AgentLoopConfig,
 	signal: AbortSignal | undefined,
 	emit: AgentEventSink,
-	streakWarningsById?: ReadonlyMap<string, string>,
-): Promise<ExecutedToolCallBatch> {
+	streakWarningsById: ReadonlyMap<string, string> | undefined,
+	onRecorded?: (outcomes: FinalizedToolCallOutcome[], messages: ToolResultMessage[]) => void,
+): Promise<ExecutedToolCallSpan> {
 	const finalizedCalls: FinalizedToolCallEntry[] = [];
 
 	for (const toolCall of toolCalls) {
@@ -912,39 +1006,69 @@ async function executeToolCallsParallel(
 		finalizedCalls.push({ kind: "done", outcome: finalized });
 	}
 
-	const orderedFinalizedCalls = await Promise.all(scheduleParallelToolRuns(finalizedCalls));
+	const orderedFinalizedCalls = await scheduleParallelToolRuns(finalizedCalls, maxConcurrency);
 	const messages: ToolResultMessage[] = [];
 	for (const finalized of orderedFinalizedCalls) {
 		const toolResultMessage = createToolResultMessage(finalized, streakWarningsById?.get(finalized.toolCall.id));
 		await emitToolResultMessage(toolResultMessage, emit);
 		messages.push(toolResultMessage);
+		onRecorded?.([finalized], [toolResultMessage]);
 	}
 
 	return {
+		outcomes: orderedFinalizedCalls,
 		messages,
 		terminate: shouldTerminateToolBatch(orderedFinalizedCalls),
 	};
 }
 
 /**
- * Start every deferred run of a parallel batch once all calls are prepared. Shared runs start
- * together; an exclusive run waits for every earlier run and holds back every later one.
+ * Run the deferred calls of a parallel batch, at most `limit` at a time, in batch order. Shared runs overlap;
+ * an exclusive run waits for every earlier run and holds back every later one. After the first failure no new
+ * run starts, and the error is rethrown only once the in-flight runs settle: the caller recovers the batch and
+ * moves on, so no tool may still be running behind it.
  */
-function scheduleParallelToolRuns(entries: FinalizedToolCallEntry[]): Promise<FinalizedToolCallOutcome>[] {
-	let barrier: Promise<unknown> = Promise.resolve();
-	let sinceBarrier: Promise<unknown>[] = [];
-	return entries.map((entry) => {
-		if (entry.kind === "done") return Promise.resolve(entry.outcome);
-		if (entry.concurrency === "exclusive") {
-			const task = Promise.allSettled([barrier, ...sinceBarrier]).then(entry.run);
-			barrier = task.catch(() => undefined);
-			sinceBarrier = [];
-			return task;
+async function scheduleParallelToolRuns(
+	entries: FinalizedToolCallEntry[],
+	limit: number,
+): Promise<FinalizedToolCallOutcome[]> {
+	const results = new Array<FinalizedToolCallOutcome>(entries.length);
+	const inFlight = new Set<Promise<void>>();
+	let failure: { error: unknown } | undefined;
+	const start = (index: number, run: () => Promise<FinalizedToolCallOutcome>): void => {
+		const task: Promise<void> = run()
+			.then(
+				(outcome) => {
+					results[index] = outcome;
+				},
+				(error: unknown) => {
+					failure ??= { error };
+				},
+			)
+			.finally(() => inFlight.delete(task));
+		inFlight.add(task);
+	};
+
+	for (let index = 0; index < entries.length && !failure; index++) {
+		const entry = entries[index]!;
+		if (entry.kind === "done") {
+			results[index] = entry.outcome;
+			continue;
 		}
-		const task = barrier.then(entry.run);
-		sinceBarrier.push(task.catch(() => undefined));
-		return task;
-	});
+		if (entry.concurrency === "exclusive") {
+			await Promise.all(inFlight);
+			if (failure) break;
+			start(index, entry.run);
+			await Promise.all(inFlight);
+			continue;
+		}
+		while (inFlight.size >= Math.max(1, limit)) await Promise.race(inFlight);
+		if (failure) break;
+		start(index, entry.run);
+	}
+	await Promise.all(inFlight);
+	if (failure) throw failure.error;
+	return results;
 }
 
 /** The deferred execution of one prepared call of a parallel batch. */

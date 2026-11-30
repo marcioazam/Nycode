@@ -83,6 +83,7 @@ export const SETTINGS_DEFAULTS = {
 	fullscreenWheelScrollLines: "auto",
 	// nycode keys (docs/migration/nycode-core/02-arquitetura-alvo.md section 5); read by the extensions that own them.
 	permissions: { bypass: false, engine: "native" },
+	sandbox: { mode: "off", writableRoots: [] as string[], allowNetwork: true },
 	harness: {
 		effortSandwich: { enabled: false, turns: 1 },
 		headless: { lean: true, trim: true, tools: "lean", floor: true, ponytail: "off" },
@@ -92,6 +93,18 @@ export const SETTINGS_DEFAULTS = {
 		instructionFiles: "claude-md-or-agents-md",
 	},
 	subagent: { respawn: true },
+	// Eval-gated features (docs/audits/dsh-vs-nycode/backlog.md, class B): all off until a bench round accepts them.
+	experimental: {
+		pruneToolResults: false,
+		freezeMemorySnapshot: false,
+		imageOffloadOnOverflow: false,
+		loopGuard: false,
+		emptyResponseRetry: false,
+		sessionSearch: false,
+		anchoredContextDelta: false,
+		subagentForkContext: false,
+		subagentOutputSchema: false,
+	},
 	tools: { bash: { backgroundOnTimeout: false }, edit: { requireReadBeforeEdit: "strict" } },
 	fallback: { onOverload: true, onRefusal: "turn" },
 	web: { rawWhenShort: false },

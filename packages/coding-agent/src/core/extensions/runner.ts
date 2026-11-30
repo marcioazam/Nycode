@@ -823,8 +823,17 @@ export class ExtensionRunner {
 	/** Renderers of calls to `toolName`: extension resolvers in load order, then `base`. */
 	resolveToolRenderers(toolName: string, base: () => ToolRenderers | undefined): ToolRenderers | undefined {
 		const resolvers = this.extensions.flatMap((ext) => ext.toolRenderers ?? []);
-		const resolve = (index: number): ToolRenderers | undefined =>
-			index < resolvers.length ? resolvers[index](toolName, () => resolve(index + 1)) : base();
+		const resolve = (index: number): ToolRenderers | undefined => {
+			if (index >= resolvers.length) return base();
+			let nextCalled = false;
+			return resolvers[index](toolName, () => {
+				if (nextCalled) {
+					throw new Error("next() called multiple times in tool renderer chain");
+				}
+				nextCalled = true;
+				return resolve(index + 1);
+			});
+		};
 		return resolve(0);
 	}
 

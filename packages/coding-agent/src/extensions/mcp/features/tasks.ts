@@ -138,7 +138,9 @@ export class McpTaskManager {
 			chmodSync(dir, 0o700);
 			writeFileSync(this.storePath, `${JSON.stringify([...this.tasks.values()], null, 2)}\n`, { mode: 0o600 });
 			chmodSync(this.storePath, 0o600);
-		} catch {}
+		} catch {
+			// Persisting the task list is best-effort; the in-memory list stays authoritative.
+		}
 	}
 
 	private registerRunRecord(snapshot: PersistedMcpTask): void {
@@ -153,7 +155,9 @@ export class McpTaskManager {
 				repeatable: false,
 			});
 			this.runRecords.set(snapshot.taskId, rec);
-		} catch {}
+		} catch {
+			// The run registry is display only; the task still runs without its record.
+		}
 	}
 
 	private finishRunRecord(taskId: string, status: McpTaskStatus): void {
@@ -241,7 +245,9 @@ export class McpTaskManager {
 		if (client) {
 			try {
 				await client.cancelTask(taskId);
-			} catch {}
+			} catch {
+				// The server may have finished or dropped the task already; the local state is cancelled anyway.
+			}
 		}
 		current.status = "cancelled";
 		current.updatedAt = this.now();
@@ -276,7 +282,9 @@ export class McpTaskManager {
 					}
 					return;
 				}
-			} catch {}
+			} catch {
+				// Polling stops on a transport error; the task keeps its last known state.
+			}
 			if (!this.disposed && this.tasks.has(taskId) && !isTerminalStatus(this.tasks.get(taskId)!.status)) {
 				this.schedulePoll(taskId, getClient);
 			}

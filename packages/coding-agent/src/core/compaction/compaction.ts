@@ -231,10 +231,44 @@ export function estimateContextTokens(messages: AgentMessage[]): ContextUsageEst
 	};
 }
 
+/** Pure size estimate of a projection: the current system message plus every non-system message. */
+function estimateProjectionMessages(messages: AgentMessage[]): number {
+	const currentSystem = getCurrentSystemMessage(messages);
+	let tokens = currentSystem ? estimateTokens(currentSystem) : 0;
+	for (const message of messages) {
+		if (message.role !== "system") tokens += estimateTokens(message);
+	}
+	return tokens;
+}
+
+/**
+ * Anchor on the last provider-reported usage on the branch, even when a later compaction or context edit
+ * invalidated it, and add the signed estimate delta between the projection the provider saw then and the
+ * projection now. A compaction that shrank the context by ~N estimated tokens moves the figure down by ~N
+ * instead of switching to a raw estimate with a different bias. Undefined when the branch has no usage.
+ */
+export function estimateAnchoredContextTokens(
+	projection: SessionProjection,
+	branchEntries: SessionEntry[],
+): ContextUsageEstimate | undefined {
+	for (let i = branchEntries.length - 1; i >= 0; i--) {
+		const entry = branchEntries[i];
+		if (entry.type !== "message") continue;
+		const usage = getAssistantUsage(entry.message);
+		if (!usage) continue;
+		const usageTokens = calculateContextTokens(usage);
+		const atUsage = buildSessionProjection(branchEntries, entry.id);
+		const delta = estimateProjectionMessages(projection.messages) - estimateProjectionMessages(atUsage.messages);
+		return { tokens: Math.max(0, usageTokens + delta), usageTokens, trailingTokens: delta, lastUsageIndex: null };
+	}
+	return undefined;
+}
+
 /** Estimate projected context without trusting usage captured before a later edit or compaction. */
 export function estimateProjectedContextTokens(
 	projection: SessionProjection,
 	branchEntries: SessionEntry[],
+	options: { anchored?: boolean } = {},
 ): ContextUsageEstimate {
 	const estimate = estimateContextTokens(projection.messages);
 	if (estimate.lastUsageIndex !== null) {
@@ -261,11 +295,11 @@ export function estimateProjectedContextTokens(
 		if (usageEntryIndex > latestInvalidatingEntryIndex) return estimate;
 	}
 
-	const currentSystem = getCurrentSystemMessage(projection.messages);
-	let tokens = currentSystem ? estimateTokens(currentSystem) : 0;
-	for (const message of projection.messages) {
-		if (message.role !== "system") tokens += estimateTokens(message);
+	if (options.anchored) {
+		const anchored = estimateAnchoredContextTokens(projection, branchEntries);
+		if (anchored) return anchored;
 	}
+	const tokens = estimateProjectionMessages(projection.messages);
 	return { tokens, usageTokens: 0, trailingTokens: tokens, lastUsageIndex: null };
 }
 

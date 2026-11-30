@@ -180,11 +180,15 @@ export function atomicWriteFileSync(filePath: string, data: string | Uint8Array,
 		if (fd !== undefined) {
 			try {
 				fs.closeSync(fd);
-			} catch {}
+			} catch {
+				// Already closed or invalid: the original write error is what matters.
+			}
 		}
 		try {
 			fs.rmSync(tmpPath, { force: true });
-		} catch {}
+		} catch {
+			// Best-effort removal of the temp file; the original write error is what matters.
+		}
 		throw error;
 	}
 }

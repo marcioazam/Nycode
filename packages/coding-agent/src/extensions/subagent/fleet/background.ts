@@ -49,6 +49,9 @@ export interface BackgroundRun {
 	live?: boolean;
 	/** The "last actions" block of a maxTurns-capped run, built at close for the completion notice. */
 	partialSummary?: string;
+	/** The run's last tool call was a team message to its parent or the lead, and only closing text followed:
+	 * the completion notice omits that text instead of repeating the report. */
+	reportedToParent?: boolean;
 	/** Last real progress of the child (message_end, tool_execution_start), or its spawn time; the stall clock
 	 * (stall/index.ts) measures quiet time from it. */
 	progressAt: number;
@@ -127,6 +130,13 @@ function evictFinishedRuns(): void {
 	}
 }
 
+/** A `team` send addressed to the run's parent or the lead (the session that receives the completion notice). */
+function isParentSend(name: string, args: Record<string, unknown> | undefined): boolean {
+	if (name !== "team" || args?.action !== "send") return false;
+	const to = typeof args.to === "string" ? args.to.trim().toLowerCase() : "";
+	return to === "parent" || to === "lead" || to === "main";
+}
+
 /** Line-by-line parser keeping only the last assistant text, a turn count and a
  * bounded tail of the newest 10 tool calls (arguments pre-capped one-liners), so a
  * long run's JSONL stdout never accumulates whole in the parent's memory. The tail
@@ -137,7 +147,14 @@ export function createJsonlOutputParser(
 	onProgress?: () => void,
 ): {
 	push: (chunk: string) => void;
-	flush: () => { text: string; turns: number; cost: number; actions: CappedAction[]; lastTextBeforeActions: boolean };
+	flush: () => {
+		text: string;
+		turns: number;
+		cost: number;
+		actions: CappedAction[];
+		lastTextBeforeActions: boolean;
+		reportedToParent: boolean;
+	};
 } {
 	let buffer = "";
 	let droppingLine = false;
@@ -147,6 +164,7 @@ export function createJsonlOutputParser(
 	let order = 0;
 	let lastTextOrder = -1;
 	const tail: Array<{ order: number; name: string; args: string }> = [];
+	let lastToolWasParentSend = false;
 	const takeLine = (raw: string): void => {
 		if (!raw.trim()) return;
 		let event: {
@@ -154,6 +172,7 @@ export function createJsonlOutputParser(
 			message?: {
 				role?: string;
 				usage?: { cost?: { total?: unknown } };
+				toolName?: string;
 				content?: Array<{ type: string; text?: string; name?: string; arguments?: Record<string, unknown> }>;
 			};
 		};
@@ -163,6 +182,12 @@ export function createJsonlOutputParser(
 			return;
 		}
 		if (event.type === "message_end" || event.type === "tool_execution_start") onProgress?.();
+		// A team send that failed (the tool reports errors as text) delivered nothing: the closing text stays.
+		if (event.type === "message_end" && event.message?.role === "toolResult" && event.message.toolName === "team") {
+			const first = event.message.content?.find((p) => p.type === "text")?.text ?? "";
+			if (!first.startsWith("sent to ")) lastToolWasParentSend = false;
+			return;
+		}
 		if (event.type !== "message_end" || event.message?.role !== "assistant") return;
 		turns++;
 		const turnCost = Number(event.message.usage?.cost?.total);
@@ -179,6 +204,7 @@ export function createJsonlOutputParser(
 			else if (part.type === "toolCall" && part.name) {
 				tail.push({ order, name: part.name, args: compactArgsLine(part.arguments ?? {}) });
 				if (tail.length > 10) tail.shift();
+				lastToolWasParentSend = isParentSend(part.name, part.arguments);
 			}
 		}
 	};
@@ -212,6 +238,7 @@ export function createJsonlOutputParser(
 				cost,
 				actions: tail.map(({ name, args }) => ({ name, args })),
 				lastTextBeforeActions: lastTextOrder !== -1 && lastActionOrder !== -1 && lastTextOrder < lastActionOrder,
+				reportedToParent: lastToolWasParentSend && lastActionOrder !== -1 && lastTextOrder > lastActionOrder,
 			};
 		},
 	};
@@ -324,6 +351,7 @@ export function resumeBackgroundRun(
 	run.turns = 0;
 	run.partial = undefined;
 	run.partialSummary = undefined;
+	run.reportedToParent = undefined;
 	driveRun(run, { ...run.spawn, args }, onComplete);
 	return "resumed";
 }
@@ -562,7 +590,7 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 		// On async spawn failure (ENOENT), Node fires 'error' before 'close' with code -2:
 		// do not overwrite the error handler's exitCode and stderr diagnostic.
 		if (completed) return;
-		const { text, turns, cost, actions, lastTextBeforeActions } = parser.flush();
+		const { text, turns, cost, actions, lastTextBeforeActions, reportedToParent } = parser.flush();
 		run.kill = undefined;
 		run.live = false;
 		if (run.resumeTaskDir) {
@@ -590,6 +618,7 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 			});
 		}
 		run.output = text;
+		run.reportedToParent = reportedToParent || undefined;
 		run.turns = turns;
 		run.stderr = stderrTail.trim() || undefined;
 		// The fleet's stop marker: how a parent process learns its child was stopped, and by whom.

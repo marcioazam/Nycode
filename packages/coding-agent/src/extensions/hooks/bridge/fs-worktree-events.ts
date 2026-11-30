@@ -128,7 +128,9 @@ export function registerFsWorktreeEvents(nycode: ExtensionAPI, deps: FsWorktreeD
 		for (const watcher of watchers.values()) {
 			try {
 				watcher.close();
-			} catch {}
+			} catch {
+				// The watcher is already closed or its directory is gone.
+			}
 		}
 		watchers.clear();
 		inFlightFiles.clear();

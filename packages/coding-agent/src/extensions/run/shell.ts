@@ -346,7 +346,9 @@ export function adoptRunningProcess(reg: RunRegistry, child: ChildProcess, meta:
 			appendFileSync(logPath, buf, { mode: 0o600 });
 			writtenBytes += buf.byteLength;
 			rec.offset = writtenBytes;
-		} catch {}
+		} catch {
+			// A failed log write loses output for the log only; the process keeps running.
+		}
 		rec.decoder ??= new StringDecoder("utf8");
 		reg.push(rec, rec.decoder.write(buf));
 		const cap = maxRunLogBytes();

@@ -46,6 +46,7 @@ import {
 	wantsBackground,
 } from "./core/modes.ts";
 import {
+	type DelegationFlags,
 	type MakeDetails,
 	type SubagentMode,
 	type SubagentParamsStatic,
@@ -54,6 +55,7 @@ import {
 } from "./core/params.ts";
 import { runSingleAgent } from "./core/run.ts";
 import type { SingleResult, SubagentDetails } from "./core/types.ts";
+import { delegationFlags, delegationOf, registerStructuredOutput } from "./delegation.ts";
 import {
 	activeBackgroundRuns,
 	allBackgroundRuns,
@@ -278,6 +280,8 @@ async function runDetachableForeground(
 }
 
 export default function subagentExtension(nycode: ExtensionAPI) {
+	// Child side of outputSchema: a structured_output tool when the parent passed a schema.
+	registerStructuredOutput(nycode);
 	// Agent panel below the editor, transcript viewer and /tasks browser (main session only).
 	const fleetUi = registerFleetUi(nycode, () => {
 		try {
@@ -408,9 +412,14 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		hookSkillRoots = skillDirs(ctx.cwd, os.homedir(), hookApproved);
 		routingCwd = hookApproved ? ctx.cwd : undefined;
 		const projectPolicy = loadPolicy(policyFile(process.env, routingCwd));
-		// Re-register only on a change: the tool's description and schema carry the policy.
-		if (JSON.stringify(projectPolicy) !== JSON.stringify(routingPolicy)) {
+		const flags = delegationFlags(nycode);
+		// Re-register only on a change: the tool's description and schema carry the policy and delegation fields.
+		if (
+			JSON.stringify(projectPolicy) !== JSON.stringify(routingPolicy) ||
+			JSON.stringify(flags) !== JSON.stringify(delegation)
+		) {
 			routingPolicy = projectPolicy;
+			delegation = flags;
 			registerSubagentTool();
 		}
 		try {
@@ -538,6 +547,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 	});
 
 	let routingPolicy = loadPolicy();
+	let delegation: DelegationFlags = { fork: false, schema: false };
 	// A function so /subagents-setup can re-register it: the description and schema carry the routing policy.
 	const registerSubagentTool = (): void => {
 		nycode.registerTool({
@@ -556,7 +566,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 					: []),
 				...(routingPolicy ? [routingDescription(routingPolicy)] : []),
 			].join(" "),
-			parameters: subagentParams(routingPolicy !== undefined),
+			parameters: subagentParams(routingPolicy !== undefined, delegation),
 
 			// The call id rides an AsyncLocalStorage: every lane the call starts (any mode, fg or bg) records it in its fleet record.
 			execute: (toolCallId, params, signal, onUpdate, ctx) =>
@@ -658,8 +668,15 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 					// Root interactive TUI: single, parallel and chain run in the background unless background: false.
 					const interactive = ctx.mode === "tui" && subagentDepth() === 0;
 					const batch = hasChain || hasTasks;
+					const delegated = delegationOf(params, delegation, ctx, batch);
+					if (typeof delegated === "string")
+						return {
+							content: [{ type: "text", text: delegated }],
+							details: makeDetails(gateModeOf(hasChain, hasTasks))([]),
+						};
 					const dispatchGeneration = results.generation();
-					if (!(interactive && batch) && wantsBackground(params, agents, interactive))
+					// A delegated call needs its result processed here (structured output), so it stays in the foreground.
+					if (!delegated && !(interactive && batch) && wantsBackground(params, agents, interactive))
 						return runBackgroundMode(params, {
 							agents: agents.map(withTeamTool),
 							defaultCwd: ctx.cwd,
@@ -691,6 +708,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 								nycode.appendUsage?.("subagent", provider, model, usage, note);
 							}
 						},
+						...(delegated ? { delegation: delegated } : {}),
 						// D15: a lane ends after /reload, when this instance's `nycode` throws; the event goes through the mailbox (the current instance) and can never fail the lane.
 						onPhase: (phase, agentType, agentId, lastAssistantMessage) => {
 							try {
@@ -709,7 +727,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 						},
 					};
 
-					if (subagentDepth() === 0 && ctx.hasUI) {
+					if (subagentDepth() === 0 && ctx.hasUI && !delegated) {
 						const deliver = (text: string): void => {
 							try {
 								// A /tree rewind or branch switch since dispatch fences the result out (main's generation guard).

@@ -308,13 +308,21 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 	/**
 	 * Tool execution mode.
 	 * - "sequential": execute tool calls one by one
-	 * - "parallel": preflight tool calls sequentially, then execute allowed tools concurrently;
-	 *   emit `tool_execution_end` in tool completion order after each tool is finalized,
-	 *   then emit tool-result message artifacts later in assistant source order
+	 * - "parallel": preflight tool calls sequentially within each contiguous parallel span, then execute
+	 *   allowed tools concurrently up to `maxParallelToolCalls`; emit `tool_execution_end` in tool
+	 *   completion order after each tool is finalized, and emit tool-result message artifacts in
+	 *   assistant source order per span. Tools with `executionMode === "sequential"` act as barriers
+	 *   between parallel spans rather than forcing the entire batch to run sequentially.
 	 *
 	 * Default: "parallel"
 	 */
 	toolExecution?: ToolExecutionMode;
+
+	/**
+	 * Maximum number of concurrent tool executions within a parallel span.
+	 * Default: 10. Values < 1 are clamped to 1.
+	 */
+	maxParallelToolCalls?: number;
 
 	/**
 	 * Group contiguous runs of parallel-safe vs `executionMode: "sequential"` tool calls within a

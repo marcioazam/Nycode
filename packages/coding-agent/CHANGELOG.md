@@ -19,6 +19,10 @@
 - OTLP `/v1/traces`, `/v1/metrics`, `/v1/logs` export with `otelHeadersHelper` and opt-in `NYCODE_OTEL_RAW_API_BODIES`, idle cold-payload memory reaping, `ByteLruCache`, anti-`EMFILE` backoff, Linux `systemd-run` cgroup memory limits, and MCP `2026-07-28` features (`nycode mcp serve`, `add-json`, `get`, `reset-project-choices`)
 - Bidirectional RPC v2 (`initialize`, `control_request`/`control_response`, `can_use_tool`, `hook_callback`, `WarmRpcClient`, `SpareRpcPool`, `builtInExtensions` export) and pluggable `SessionStore` (`InMemorySessionStore`, `LocalFileSessionStore`, `TranscriptMirrorBatcher`, 14-contract conformance suite)
 - CLI worktrees (`-w`/`--worktree`, `--tmux`, `.worktreeinclude`, `worktree-tools`), detached local `--bg` daemon (`agents`, `attach`, `logs`, `stop`, `rm`, `respawn`, `--from-pr`, `app.bg.detach` keybinding), tiered extension isolation (`prepend..core`, `unregister*`, Node `--permission` Worker), safe SHA-256 marketplace plugin installer (`nycode plugin`), deterministic QuickJS-WASM `workflows`, and opt-in UDS `cross-session` messaging
+- Opt-in OS sandbox for local bash commands (`sandbox.mode: "workspace-write"`, `NYCODE_SANDBOX_MODE`): `bwrap` on Linux, `sandbox-exec` on macOS; the `.git` of each writable root is read-only inside it, so git commands that write the repository fail there
+- Eval-gated `experimental.*` settings, all off by default and each with a `NYCODE_EXP_*` variable: `pruneToolResults`, `freezeMemorySnapshot`, `imageOffloadOnOverflow`, `loopGuard`, `emptyResponseRetry`, `sessionSearch` (deferred `session_search` tool over a lazy SQLite FTS5 index), `anchoredContextDelta`, `subagentForkContext` and `subagentOutputSchema`
+- Team tasks accept `blockedBy` (validated as an acyclic graph; a blocked task cannot be claimed) and updates take `expectedRevision` (compare-and-swap)
+- `run tail` accepts an incremental `cursor`
 - `NYCODE_CODEMODE_PRECHECK=1` (off by default): a codemode script that reads a `tools.<name>` that is not callable fails before its first nested call instead of after the calls above that line ran (ZCode audit finding 14)
 - `NYCODE_READ_DEDUP=1` (off by default): a repeat `read` of the same path, offset and limit whose file has the same mtime and size returns a short stub while the earlier result is still in the active context (not compacted away, not cleared by a context edit, on the current branch); edit, write and any shell command drop the recorded reads (ZCode audit finding 09)
 - `NYCODE_READ_BEFORE_EDIT=1` (off by default): `edit` and `write` refuse an existing file that was not read in this session or changed on disk (mtime or size) since the last read; the tool's own edits count as seen (ZCode audit finding 24)
@@ -46,12 +50,28 @@
 
 ### Changed
 
+- A persisted session file is locked for writing (`<session>.jsonl.lock`, stale locks from dead or recycled pids are reclaimed); a second process opening it for writing fails with a clear error. The session is fsynced before each provider request and top-level tool call
+- Session migrations write a temporary file, fsync it, keep a `.v<N>.bak` copy and rename it into place; a session file from a newer format version is refused without changes
+- Session titles are stripped of terminal escape sequences, control and bidi characters and capped at 160 UTF-8 bytes; automatic titles never replace a name the user set
+- Print, RPC and interactive modes bound shutdown to 5 s, and a second SIGTERM or SIGHUP exits at once
+- `run wait` resolves on completion instead of polling, the run tail is capped at 256 KiB, a run stopped with `run stop` no longer starts a turn when it ends, and after 8 consecutive automatic wakeups a finished run is reported without starting a turn
+- A background subagent that reported to its parent with `team send` right before finishing no longer repeats that text in its completion notice
+- Subagent worktrees run git without inherited `GIT_DIR`/`GIT_WORK_TREE`/`GIT_CONFIG_*`, with hooks, fsmonitor and repository-local filter drivers disabled, and with timeouts
+- Shell commands get `PAGER=cat` and `GIT_PAGER=cat` when those are unset, so a pager never waits for input
+- HTTP proxy policy: loopback always bypasses the proxy, `ALL_PROXY` is honored, and an unsupported `socks*` proxy falls back to a direct connection with a warning
+- `write` and `edit` write atomically (temporary sibling, fsync, rename) and keep file mode and symlinks
+- `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
+- MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects
 - The interactive startup version check asks GitHub at most once every 20 hours (cached in `version-check.json` in the agent dir)
 
 ### Fixed
 
 - Hardened `/diff` against Git flag injection and Trojan Source bidi `U+202E`, connected `--mcp-config`/`--strict-mcp-config`/`managed-mcp.json`, defaulted package installs to `--ignore-scripts`, pinned hostile env vars in `env-settings`, enforced `--mode json` exit code 1 on errors, fixed `git-checkpoint` empty baselines and `/fork`, and closed all 3 native guard breaches (`checkBash` secret reads, hard `edit` deny on credentials/keys, `PowerShell`/`Find`/`LS`/`WebFetch`/`Codemode`/`mcp__*` gating)
 - Fixed headless `-p` idle prefix overhead (`headless-lean`/`adddir` `addPromptSection`, `lsp` gating, deferred `monitor`, `ponytail` default `"off"`), cached `/btw` prefix reuse, benign stderr-free `bash` exit code 1, graceful `SIGTERM` process-tree teardown, and Plan Mode skill path + `plan-gate` bash mutation invalidation
+- A failing spill write stream no longer crashes the process
+- `execCommand` kills the whole process group on timeout or abort
+- PowerShell UTF-8 preamble no longer shifts error line numbers
+- Tool renderer chains throw a clear error when `next()` is called twice
 - Permission guard: a quoted or escaped operator word (`';'`, `'|'`, `\;`) is a literal argument, not a separator. `find / ';' -delete`, `rm -r ';' /` and `dd if=x ';' of=/dev/sda` escaped the catastrophic denies, and `find . ';' ls -delete` was allowed as read only in the default and acceptEdits modes (ZCode audit finding 12)
 - `web_fetch` refuses a URL with embedded credentials (`user:pass@`) before any request, including on a redirect hop, since the transport would send them as an Authorization header; the private-address refusal no longer includes the resolved IP (ZCode audit finding 24)
 - `/goal` evaluator prompt: the condition sits in its own `<goal_condition>` block with `& < >` escaped, so a condition holding tags cannot close the transcript or fake a verdict (ZCode audit finding 15)

@@ -168,7 +168,9 @@ function prepareEditArguments(input: unknown): EditToolInput {
 				editsValue = [parsed];
 				mutated = true;
 			}
-		} catch {}
+		} catch {
+			// Leave invalid JSON string untouched so schema validation reports a clear error.
+		}
 	} else if (isSingleEditInput(editsValue)) {
 		editsValue = [editsValue];
 		mutated = true;

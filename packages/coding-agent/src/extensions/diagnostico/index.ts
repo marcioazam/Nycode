@@ -338,7 +338,9 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		nycode.on("before_provider_request", (e) => {
 			try {
 				bodyCapture.recordRequest(e.payload);
-			} catch {}
+			} catch {
+				// Body capture is best-effort diagnostics; it never fails a provider request.
+			}
 			return undefined;
 		});
 	}
