@@ -1033,7 +1033,7 @@
         },
         "freezeMemorySnapshot": {
           "type": "boolean",
-          "description": "Keep the memory index in the system prompt as it was at session start (refreshed on compaction or reload), and load identical AGENTS.md and CLAUDE.md once. Eval-gated, off by default. NYCODE_EXP_FREEZE_MEMORY takes precedence.",
+          "description": "Load identical AGENTS.md and CLAUDE.md once (the memory index is always frozen per session). Eval-gated, off by default. NYCODE_EXP_FREEZE_MEMORY takes precedence.",
           "default": false
         },
         "imageOffloadOnOverflow": {
