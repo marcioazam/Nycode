@@ -145,6 +145,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SEARCH_V2",
 		"grep and find: refuse match-everything patterns, smart case, exclude globs, page cursor, grep rows grouped by file with a git mark, weak find results cut to samples.",
 	),
+	contextIndex: exp(
+		"contextIndex",
+		"NYCODE_EXP_CONTEXT_INDEX",
+		"Index tool output above 8 KiB (in-memory SQLite FTS5) and show its head, matching chunks and tail with a handle for a context_search tool; after a compaction, restore a 2 KiB block of recent requests, edited files and open errors.",
+	),
 	lspV2: exp(
 		"lspV2",
 		"NYCODE_EXP_LSP_V2",

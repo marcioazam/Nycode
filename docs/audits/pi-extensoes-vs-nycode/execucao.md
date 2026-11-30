@@ -154,6 +154,12 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   SHA-256 de gramáticas WASM do `syntax-check` não foi criada: o `syntax-check` não baixa nem carrega gramática
   externa, então um verificador sem consumidor seria código especulativo.
 
+- Achado 11: tudo atrás de `experimental.contextIndex` (`NYCODE_EXP_CONTEXT_INDEX`). Índice SQLite FTS5 em memória
+  (`porter` + `trigram`, fusão RRF), saída > 8 KiB trocada por início + trechos que casam com o último pedido + fim +
+  handle; `context_search` com exposição `deferred` (0 token até o `tool_search` carregar); `<context_mode_state>`
+  (≤ 2 KiB) uma vez depois de cada compactação. Desvio: o banco é em memória por sessão, não um arquivo WAL `0600`
+  — nada a limpar em disco e nenhum dado de saída de ferramenta persistido.
+
 ## Progresso
 
 | Onda | Achado | Estado | Evidência |
@@ -171,4 +177,5 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
 | 2 | B-07 (18) find/grep | feito (atrás de `experimental.searchV2`) | `core/tools/search/format.ts`, `grep.ts`, `find.ts`, `agent-session.ts`, settings; teste `harness/search/search-v2` |
 | 2 | B-01 (14) /goal | feito (opt-in por flag) | `core/goal/{verify,auditor,checks,progress}.ts`, `goal/{index,session}.ts`, `goal/README.md`, `_shared/goal/goal-evaluator.ts`; teste `goal/goal-checks` |
 | 2 | B-02 (13) lsp | feito (atrás de `experimental.lspV2`) | `core/lsp/{verdict,budget,cascade,actions}.ts`, `lsp/{index,client,tools,diagnostics}.ts`; teste `lsp/lsp-v2` |
-| 2-3 | B-03..B-05, B-08..B-11 | pendente | |
+| 2 | B-04 (11) índice de contexto | feito (atrás de `experimental.contextIndex`) | `core/context-index/{store,replace,journal}.ts`, `contexto/context-index.ts`; teste `context-index/context-index` |
+| 2-3 | B-03, B-05, B-08..B-11 | pendente | |

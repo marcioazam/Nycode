@@ -105,6 +105,7 @@ export const SETTINGS_DEFAULTS = {
 		subagentOutputSchema: false,
 		searchV2: false,
 		lspV2: false,
+		contextIndex: false,
 	},
 	tools: { bash: { backgroundOnTimeout: false } },
 	todo: { staleReminder: true, sync: false },

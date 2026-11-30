@@ -12,6 +12,7 @@
 import { setSessionCompactAt } from "../../core/compaction/session-limit.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { registerContextIndex } from "./context-index.ts";
 
 const ENTRY = "contexto";
 const USAGE = "Uso: /contexto 400k | 600000 | padrao (atual: limite desta sessão)";
@@ -48,6 +49,7 @@ export function condensePrevious(
 }
 
 export default function contextoExtension(nycode: ExtensionAPI): void {
+	registerContextIndex(nycode);
 	const defaultLimit = () => resolveNycodeSettings(nycode.getSettings(), process.env).compaction.maxContextTokens;
 	// Settings are an action method, unavailable while extensions load: the limit is resolved on first use.
 	let limit: number | undefined;

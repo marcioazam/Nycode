@@ -1076,6 +1076,11 @@
           "description": "grep and find: refuse match-everything patterns, smart case, exclude globs, page cursor, grep rows grouped by file with a git mark, weak find results cut to samples. Eval-gated, off by default. NYCODE_EXP_SEARCH_V2 takes precedence.",
           "default": false
         },
+        "contextIndex": {
+          "type": "boolean",
+          "description": "Index tool output above 8 KiB (in-memory SQLite FTS5) and show its head, matching chunks and tail with a handle for a context_search tool; after a compaction, restore a 2 KiB block of recent requests, edited files and open errors. Eval-gated, off by default. NYCODE_EXP_CONTEXT_INDEX takes precedence.",
+          "default": false
+        },
         "lspV2": {
           "type": "boolean",
           "description": "LSP: name cold, missing or failed diagnostics instead of reporting clean, cap the post-edit wait at 4 s (late results follow), report open dependents, and add lsp_rename, lsp_code_action, lsp_implementation, lsp_type_definition and lsp_call_hierarchy. Eval-gated, off by default. NYCODE_EXP_LSP_V2 takes precedence.",

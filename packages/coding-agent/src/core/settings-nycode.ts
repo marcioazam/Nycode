@@ -22,6 +22,7 @@ export const EXPERIMENTAL_ENV = {
 	subagentOutputSchema: "NYCODE_EXP_SUBAGENT_SCHEMA",
 	searchV2: "NYCODE_EXP_SEARCH_V2",
 	lspV2: "NYCODE_EXP_LSP_V2",
+	contextIndex: "NYCODE_EXP_CONTEXT_INDEX",
 } as const;
 export type ExperimentalFeature = keyof typeof EXPERIMENTAL_ENV;
 
