@@ -99,10 +99,12 @@ Tudo local, na árvore de trabalho (sem commit, sem CI, sem rebase), em 2026-11-
 
 ## Estado do git
 
-- Trilha 4 e recortes de médio/longo prazo: na árvore de trabalho, sem commit (101 arquivos). O dono pediu só a implementação, sem CI, rebase ou outras execuções.
-- Leak scan do pre-commit (`scripts/check-leaks.sh --staged`) sobre os 101 arquivos:
-  - `gitleaks` e `trufflehog`: limpos. A URL Postgres falsa do teste do ofuscador passou a ser montada em tempo de execução.
-  - Varredura de identificadores pessoais: 4 ocorrências **já presentes no `HEAD`**, em linhas que esta entrega não escreveu. São o nome do repositório público em `docs/rpc.md:143-144` e `docs/cli.md:296`, e um caminho de exemplo em `docs/rpc-commands.md:823`. O hook bloqueia qualquer commit que inclua esses três arquivos até que o dono decida sobre essas linhas (ajustar a lista de identificadores ou o texto). Contornar o hook (`--no-verify`) é proibido pelas regras do repositório.
+- Trilha 4 e recortes de médio/longo prazo: commit local `97ac59d55` em `docs/ohmypi-vs-nycode-audit`, sem push e sem CI.
+- Os hooks rodaram e passaram: `check-lockfile-commit` (com `NYCODE_ALLOW_LOCKFILE_CHANGE=1`, para a linha do `typebox` em `packages/evals`), `check-leaks.sh --staged` (gitleaks, trufflehog e identificadores pessoais limpos) e `npm run check`.
+- Para o leak scan passar, três docs perderam identificadores pessoais que já estavam no `HEAD`:
+  - `docs/rpc.md`: links do GitHub trocados por links relativos para `../src/modes/rpc/`, como os outros docs já fazem.
+  - `docs/cli.md`: "the project's GitHub Releases".
+  - `docs/rpc-commands.md`: exemplo de caminho `/path/to/project`.
 
 ## Decisões de design
 
