@@ -105,7 +105,7 @@ function applyExtensionFlagValues(
 			continue;
 		}
 		if (flag.type === "boolean") {
-			extensionsResult.runtime.flagValues.set(name, true);
+			extensionsResult.runtime.flagValues.set(name, value !== false && value !== "false" && value !== "0");
 			continue;
 		}
 		if (typeof value === "string") {

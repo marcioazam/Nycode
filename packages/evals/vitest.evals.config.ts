@@ -24,7 +24,18 @@ const evalConfig = defineConfig({
 					test: {
 						name: "host",
 						include: ["evals/**/*.eval.ts"],
-						exclude: ["evals/**/*.docs.eval.ts", "evals/documentation-audit.eval.ts"],
+						exclude: ["evals/**/*.docs.eval.ts", "evals/documentation-audit.eval.ts", "evals/edit-format.eval.ts"],
+						sequence: { concurrent: false },
+						testTimeout: 300_000,
+						hookTimeout: 300_000,
+					},
+				},
+				{
+					extends: true,
+					test: {
+						// Audit finding 13: replace vs hashline-lite edit formats; explicit, like the audit.
+						name: "edit",
+						include: ["evals/edit-format.eval.ts"],
 						sequence: { concurrent: false },
 						testTimeout: 300_000,
 						hookTimeout: 300_000,

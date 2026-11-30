@@ -24,6 +24,7 @@ import {
 	type NormalizedBuildSystemPromptOptions,
 	normalizeBuildSystemPromptOptions,
 } from "../system-prompt.ts";
+import { TOOL_TIMEOUTS_MS } from "../tools/timeouts.ts";
 import type { VirtualModelDefinition } from "../virtual-models.ts";
 import type {
 	AgentBeforeSettleEvent,
@@ -398,6 +399,7 @@ export class ExtensionRunner {
 	private staleMessage: string | undefined;
 	private uiPromptDepth = 0;
 	private activeUIPrompt: { kind: UIPromptKind; title?: string } | undefined;
+	private toolCallTimeoutMs: number = TOOL_TIMEOUTS_MS.extension_tool_call.defaultMs;
 
 	constructor(
 		extensions: Extension[],
@@ -1257,19 +1259,101 @@ export class ExtensionRunner {
 		};
 	}
 
+	setToolCallTimeoutMs(timeoutMs: number): void {
+		this.toolCallTimeoutMs = timeoutMs;
+	}
+
+	private awaitToolCallHandlerWithTimeout<T>(
+		promise: Promise<T>,
+		extensionPath: string,
+	): Promise<{ timedOut: false; value: T } | { timedOut: true; message: string }> {
+		const timeoutMs = this.toolCallTimeoutMs;
+		if (timeoutMs <= 0 || !Number.isFinite(timeoutMs)) {
+			return promise.then((value) => ({ timedOut: false as const, value }));
+		}
+
+		return new Promise((resolve, reject) => {
+			let settled = false;
+			let activeNonUiMs = 0;
+			let lastTick = Date.now();
+			const sliceMs = Math.max(10, Math.min(100, Math.floor(timeoutMs / 4)));
+
+			const timer = setInterval(() => {
+				const now = Date.now();
+				// Pause non-UI watchdog clock while an interactive UI prompt/confirm dialog is open.
+				if (this.uiPromptDepth === 0) {
+					activeNonUiMs += Math.max(0, now - lastTick);
+				}
+				lastTick = now;
+				if (activeNonUiMs >= timeoutMs && !settled) {
+					settled = true;
+					clearInterval(timer);
+					resolve({
+						timedOut: true,
+						message: `Extension "${extensionPath}" tool_call handler timed out after ${timeoutMs}ms`,
+					});
+				}
+			}, sliceMs);
+			timer.unref?.();
+
+			promise.then(
+				(value) => {
+					if (settled) return;
+					settled = true;
+					clearInterval(timer);
+					resolve({ timedOut: false, value });
+				},
+				(err) => {
+					if (settled) return;
+					settled = true;
+					clearInterval(timer);
+					reject(err);
+				},
+			);
+		});
+	}
+
 	async emitToolCall(event: ToolCallEvent): Promise<ToolCallEventResult | undefined> {
 		const ctx = this.createContext();
 		let result: ToolCallEventResult | undefined;
 
-		for (const { handlers } of snapshotEventHandlers(this.extensions, "tool_call")) {
+		for (const { ext, handlers } of snapshotEventHandlers(this.extensions, "tool_call")) {
 			for (const handler of handlers) {
-				const handlerResult = await handler(event, ctx);
-
-				if (handlerResult) {
-					result = handlerResult as ToolCallEventResult;
-					if (result.block) {
-						return result;
+				try {
+					const outcome = await this.awaitToolCallHandlerWithTimeout(
+						Promise.resolve(handler(event, ctx)),
+						ext.path,
+					);
+					if (outcome.timedOut) {
+						this.emitError({
+							extensionPath: ext.path,
+							event: "tool_call",
+							error: outcome.message,
+						});
+						if (process.env.NYCODE_GUARD_FAIL_OPEN === "1") continue;
+						return { block: true, reason: `${outcome.message}; call denied` };
 					}
+					const handlerResult = outcome.value;
+					if (handlerResult) {
+						result = handlerResult as ToolCallEventResult;
+						if (result.block) {
+							return result;
+						}
+					}
+				} catch (err) {
+					const message = err instanceof Error ? err.message : String(err);
+					const stack = err instanceof Error ? err.stack : undefined;
+					this.emitError({
+						extensionPath: ext.path,
+						event: "tool_call",
+						error: message,
+						stack,
+					});
+					if (process.env.NYCODE_GUARD_FAIL_OPEN === "1") continue;
+					return {
+						block: true,
+						reason: `Extension "${ext.path}" tool_call handler failed (${message}); call denied`,
+					};
 				}
 			}
 		}

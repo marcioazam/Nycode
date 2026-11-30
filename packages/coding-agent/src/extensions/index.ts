@@ -9,20 +9,24 @@ import codeBlocksExtension from "./code-blocks/index.ts";
 import codemodeExtension from "./codemode/index.ts";
 import comandosExtension from "./comandos/index.ts";
 import commandsExtension from "./commands/index.ts";
+import commitExtension from "./commit/index.ts";
 import completionGateExtension from "./completion-gate/index.ts";
 import contextImportsExtension from "./context-imports/index.ts";
 import contextUsageExtension from "./context-usage/index.ts";
 import contextoExtension from "./contexto/index.ts";
+import dapExtension from "./dap/index.ts";
 import devCommandsExtension from "./dev-commands/index.ts";
 import devinExtension from "./devin/index.ts";
 import diagnosticoExtension from "./diagnostico/index.ts";
 import docsPointerExtension from "./docs-pointer/index.ts";
 import effortSandwichExtension from "./effort-sandwich/index.ts";
 import envSettingsExtension from "./env-settings/index.ts";
+import fallbackChainsExtension from "./fallback-chains/index.ts";
 import folhaExtension from "./folha/index.ts";
 import footerExtension from "./footer/index.ts";
 import gitCheckpointExtension from "./git-checkpoint/index.ts";
 import goalExtension from "./goal/index.ts";
+import hashlineEditExtension from "./hashline-edit/index.ts";
 import headlessLeanExtension from "./headless-lean/index.ts";
 import hookMsgsExtension from "./hook-msgs/index.ts";
 import hooksExtension from "./hooks/index.ts";
@@ -42,6 +46,7 @@ import prefixCache1hExtension from "./prefix-cache-1h/index.ts";
 import processosExtension from "./processos/index.ts";
 import questionExtension from "./question/index.ts";
 import runExtension from "./run/index.ts";
+import secretsObfuscatorExtension from "./secrets-obfuscator/index.ts";
 import sessionTitleExtension from "./session-title/index.ts";
 import settingsFlagsExtension from "./settings-flags/index.ts";
 import skillsCompatExtension from "./skills-compat/index.ts";
@@ -52,6 +57,7 @@ import syntaxCheckExtension from "./syntax-check/index.ts";
 import thinkingExtension from "./thinking/index.ts";
 import todoExtension from "./todo/index.ts";
 import { registerTurnCheck } from "./todo/turn-check.ts";
+import toolGuardsExtension from "./tool-guards/index.ts";
 import toolSearchExtension from "./tool-search/index.ts";
 import travarModelosExtension from "./travar-modelos/index.ts";
 import uiExtension from "./ui/index.ts";
@@ -108,13 +114,17 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "claude-compat", factory: claudeCompatExtension, builtin: true },
 	{ name: "comandos", factory: comandosExtension, builtin: true },
 	{ name: "code-blocks", factory: codeBlocksExtension, builtin: true },
+	{ name: "commit", factory: commitExtension, builtin: true },
 	{ name: "completion-gate", factory: completionGateExtension, builtin: true },
+	{ name: "dap", factory: dapExtension, builtin: true },
 	{ name: "dev-commands", factory: devCommandsExtension, builtin: true },
 	{ name: "diagnostico", factory: diagnosticoExtension, builtin: true },
 	{ name: "effort-sandwich", factory: effortSandwichExtension, builtin: true },
+	{ name: "fallback-chains", factory: fallbackChainsExtension, builtin: true },
 	{ name: "folha", factory: folhaExtension, builtin: true },
 	{ name: "footer", factory: footerExtension, builtin: true },
 	{ name: "headless-lean", factory: headlessLeanExtension, builtin: true },
+	{ name: "hashline-edit", factory: hashlineEditExtension, builtin: true },
 	{ name: "hook-msgs", factory: hookMsgsExtension, builtin: true },
 	{ name: "docs-pointer", factory: docsPointerExtension, builtin: true },
 	{ name: "image-open", factory: imageOpenExtension, builtin: true },
@@ -122,8 +132,10 @@ export const builtInExtensions: InlineExtension[] = [
 	// After completion-gate and plan-gate: the todo turn check yields to a gate block already drafted in the same settle.
 	{ name: "todo-turn-check", factory: registerTurnCheck, builtin: true },
 	{ name: "prefix-cache-1h", factory: prefixCache1hExtension, builtin: true },
+	{ name: "secrets-obfuscator", factory: secretsObfuscatorExtension, builtin: true },
 	{ name: "sticky-prompt", factory: stickyPromptExtension, builtin: true },
 	{ name: "syntax-check", factory: syntaxCheckExtension, builtin: true },
+	{ name: "tool-guards", factory: toolGuardsExtension, builtin: true },
 	{ name: "travar-modelos", factory: travarModelosExtension, builtin: true },
 	{ name: "ui", factory: uiExtension, builtin: true },
 	{ name: "ui-visual", factory: uiVisualExtension, builtin: true },

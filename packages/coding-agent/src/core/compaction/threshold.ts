@@ -3,6 +3,37 @@
 // Covers models without a compaction.modelOverrides entry. Awaited by the caller so `-p` does not exit mid-compaction.
 // The limit is `compaction.maxContextTokens` (env NYCODE_COMPACT_AT), resolved by settings-nycode.ts.
 import type { Env } from "../settings-nycode.ts";
+import type { CompactionSettings } from "../settings-schema.ts";
+
+/**
+ * Resolve the effective compaction token limit for `model`.
+ * Precedence: valid `NYCODE_COMPACT_AT` env > exact `modelThresholds["provider/id"]` or
+ * `modelOverrides["provider/id"].maxContextTokens` > wildcard `modelThresholds["provider/*"]` > `baseLimit`.
+ */
+export function resolveModelCompactionLimit(
+	model: { provider: string; id: string } | undefined,
+	baseLimit: number,
+	compactionSettings?: Pick<CompactionSettings, "modelThresholds" | "modelOverrides">,
+	env: Env = process.env,
+): number {
+	const rawEnv = env.NYCODE_COMPACT_AT?.trim();
+	if (rawEnv) {
+		const envLimit = Number(rawEnv);
+		if (Number.isSafeInteger(envLimit) && envLimit > 0) return envLimit;
+	}
+	if (!model || !compactionSettings) return baseLimit;
+	const exactKey = `${model.provider}/${model.id}`;
+	const exactThreshold =
+		compactionSettings.modelThresholds?.[exactKey] ?? compactionSettings.modelOverrides?.[exactKey]?.maxContextTokens;
+	if (exactThreshold !== undefined && Number.isSafeInteger(exactThreshold) && exactThreshold > 0) {
+		return exactThreshold;
+	}
+	const wildcardThreshold = compactionSettings.modelThresholds?.[`${model.provider}/*`];
+	if (wildcardThreshold !== undefined && Number.isSafeInteger(wildcardThreshold) && wildcardThreshold > 0) {
+		return wildcardThreshold;
+	}
+	return baseLimit;
+}
 
 /** The slice of ExtensionContext this rule uses. */
 export interface CompactThresholdContext {

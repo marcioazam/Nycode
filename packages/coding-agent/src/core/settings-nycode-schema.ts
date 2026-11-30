@@ -70,7 +70,19 @@ const SubagentSettingsSchema = Type.Object({
 	respawn: flag("Respawn a crashed foreground subagent. NYCODE_SUBAGENT_RESPAWN takes precedence.", true),
 });
 
+const timeoutMs = (description: string) => Type.Optional(Type.Integer({ minimum: 1, description }));
+
 const ToolsSettingsSchema = Type.Object({
+	timeouts: Type.Optional(
+		Type.Object({
+			bash: timeoutMs(
+				"Default bash timeout in ms when a call sets none (1000..1800000). BASH_DEFAULT_TIMEOUT_MS takes precedence.",
+			),
+			web_fetch: timeoutMs("Per-hop timeout of web_fetch and web_search in ms (1000..120000)."),
+			mcp_call: timeoutMs("MCP request timeout in ms for servers without their own `timeout` (1000..3600000)."),
+			extension_tool_call: timeoutMs("Time limit of an extension tool_call guard in ms (50..600000)."),
+		}),
+	),
 	bash: Type.Optional(
 		Type.Object({
 			backgroundOnTimeout: flag(

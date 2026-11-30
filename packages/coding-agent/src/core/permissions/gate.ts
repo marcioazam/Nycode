@@ -2,6 +2,7 @@
 // `permissions.engine` only accepts "native". An engine that throws or a value other than "native" denies the call
 // (C-F8-12).
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
+import { consumeLastPermissionSteerNote } from "../../extensions/_shared/ui/permission-steer.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
 import { isBypassOn } from "./bypass-state.ts";
@@ -70,7 +71,11 @@ export async function gateToolCall(
 		if (outcome.kind === "pass") return undefined;
 		if (outcome.kind === "block") return { block: true, reason: outcome.reason };
 		if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, outcome.reason))) return undefined;
-		// A declined prompt ends the run, with the user there to say what next; without a UI the model sees the reason.
+		const steerNote = ctx.hasUI ? consumeLastPermissionSteerNote() : undefined;
+		if (steerNote) {
+			return { block: true, reason: `${outcome.reason}\nUser feedback: ${steerNote}` };
+		}
+		// A declined prompt without inline steering ends the run, with the user there to say what next; without a UI the model sees the reason.
 		return ctx.hasUI
 			? { block: true, reason: outcome.reason, terminate: true }
 			: { block: true, reason: outcome.reason };

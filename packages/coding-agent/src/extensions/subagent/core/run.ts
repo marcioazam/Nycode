@@ -36,6 +36,7 @@ import {
 } from "../respawn/index.ts";
 import { resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
 import { withTeamTool } from "../team/types.ts";
+import { checkTypedOutput, withIsolation, withOutputContract } from "../typed-output/index.ts";
 import {
 	agentHooksEnv,
 	agentInvocationArgs,
@@ -121,6 +122,10 @@ export interface RunAgentOptions {
 	projectApproved?: boolean;
 	/** The orchestrator's per-spawn model/effort/tools/skills request (routing policy only). */
 	request?: SpawnRequest;
+	/** Run this call in a git worktree even when the agent does not declare it (NYCODE_SUBAGENT_TYPED). */
+	isolated?: boolean;
+	/** JSON Schema the final answer must match; a mismatch fails the run (NYCODE_SUBAGENT_TYPED). */
+	outputSchema?: Record<string, unknown>;
 }
 
 /** Publishes a child run's start/stop for the hooks extension's SubagentStart/Stop.
@@ -273,7 +278,13 @@ export function removeTmpPrompt(tmpPrompt: { dir: string; filePath: string } | u
 	}
 }
 
-export async function runSingleAgent(options: RunAgentOptions): Promise<SingleResult> {
+export async function runSingleAgent(requested: RunAgentOptions): Promise<SingleResult> {
+	const { isolated, outputSchema } = requested;
+	const options: RunAgentOptions = {
+		...requested,
+		agents: isolated ? withIsolation(requested.agents, requested.agentName) : requested.agents,
+		task: outputSchema ? withOutputContract(requested.task, outputSchema) : requested.task,
+	};
 	const agent = options.agents.find((a) => a.name === options.agentName);
 	if (!agent) return runSingleAgentInner(options);
 	// A refused launch (Claude's zero-tools error) never starts, so no
@@ -299,6 +310,7 @@ export async function runSingleAgent(options: RunAgentOptions): Promise<SingleRe
 	let result: SingleResult | undefined;
 	try {
 		result = await runSingleAgentInner({ ...options, agentId, startContexts });
+		if (outputSchema && result.exitCode === 0) result = checkTypedOutput(result, outputSchema);
 		return result;
 	} finally {
 		phase(options, "stop", agent.name, agentId, result ? getFinalOutput(result.messages) || undefined : undefined);

@@ -10,7 +10,7 @@ import type { ExtensionFlag } from "../core/extensions/types.ts";
 import type { AppMode } from "../core/project-trust.ts";
 import { getToolListError, type TuiMode } from "../core/settings-manager.ts";
 
-export type Mode = "text" | "json" | "rpc";
+export type Mode = "text" | "json" | "rpc" | "acp";
 
 export interface Args {
 	provider?: string;
@@ -102,11 +102,19 @@ export function loadOutputSchema(path: string, appMode: AppMode): OutputSchemaLo
 	}
 	return { kind: "schema", schema: schema as Record<string, unknown> };
 }
+export type RegisteredExtensionFlagMap = ReadonlyMap<string, Pick<ExtensionFlag, "type">>;
 
 /** Built-in extension flags declared as boolean so they never consume a following positional prompt. */
 const BUILTIN_BOOLEAN_EXTENSION_FLAGS = new Set(["plan", "strict-mcp-config"]);
 
-export function parseArgs(args: string[], extensionFlags?: ReadonlyMap<string, Pick<ExtensionFlag, "type">>): Args {
+function parseBooleanFlagLiteral(raw: string): boolean | undefined {
+	const normalized = raw.trim().toLowerCase();
+	if (normalized === "true" || normalized === "1") return true;
+	if (normalized === "false" || normalized === "0") return false;
+	return undefined;
+}
+
+export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFlagMap): Args {
 	const result: Args = {
 		messages: [],
 		fileArgs: [],
@@ -134,14 +142,14 @@ export function parseArgs(args: string[], extensionFlags?: ReadonlyMap<string, P
 			const hasEquals = arg.startsWith("--mode=");
 			const mode = hasEquals ? arg.slice("--mode=".length) : args[i + 1];
 			if (!hasEquals && (mode === undefined || mode.startsWith("-"))) {
-				result.diagnostics.push({ type: "error", message: "--mode requires text, json, or rpc" });
+				result.diagnostics.push({ type: "error", message: "--mode requires text, json, rpc, or acp" });
 				continue;
 			}
 			if (!hasEquals) i++;
-			if (mode !== "text" && mode !== "json" && mode !== "rpc") {
+			if (mode !== "text" && mode !== "json" && mode !== "rpc" && mode !== "acp") {
 				result.diagnostics.push({
 					type: "error",
-					message: `Invalid mode "${mode}". Valid values: text, json, rpc`,
+					message: `Invalid mode "${mode}". Valid values: text, json, rpc, acp`,
 				});
 				continue;
 			}
@@ -318,15 +326,36 @@ export function parseArgs(args: string[], extensionFlags?: ReadonlyMap<string, P
 		} else if (arg.startsWith("--")) {
 			const eqIndex = arg.indexOf("=");
 			if (eqIndex !== -1) {
-				result.unknownFlags.set(arg.slice(2, eqIndex), arg.slice(eqIndex + 1));
+				const flagName = arg.slice(2, eqIndex);
+				const rawVal = arg.slice(eqIndex + 1);
+				const registered = extensionFlags?.get(flagName);
+				if (registered?.type === "boolean") {
+					const parsedBool = parseBooleanFlagLiteral(rawVal);
+					if (parsedBool === undefined) {
+						result.diagnostics.push({
+							type: "error",
+							message: `Extension flag "--${flagName}" expects true or false, got "${rawVal}"`,
+						});
+					} else {
+						result.unknownFlags.set(flagName, parsedBool);
+					}
+				} else {
+					result.unknownFlags.set(flagName, rawVal);
+				}
 			} else {
 				const flagName = arg.slice(2);
-				const knownFlag = extensionFlags?.get(flagName);
-				const isBooleanFlag = knownFlag
-					? knownFlag.type === "boolean"
-					: BUILTIN_BOOLEAN_EXTENSION_FLAGS.has(flagName);
+				const registered = extensionFlags?.get(flagName);
 				const next = args[i + 1];
-				if (!isBooleanFlag && next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
+				if (registered ? registered.type === "boolean" : BUILTIN_BOOLEAN_EXTENSION_FLAGS.has(flagName)) {
+					result.unknownFlags.set(flagName, true);
+				} else if (registered?.type === "string") {
+					if (next !== undefined && !next.startsWith("-")) {
+						result.unknownFlags.set(flagName, next);
+						i++;
+					} else {
+						result.unknownFlags.set(flagName, true);
+					}
+				} else if (next !== undefined && !next.startsWith("-") && !next.startsWith("@")) {
 					result.unknownFlags.set(flagName, next);
 					i++;
 				} else {
@@ -341,6 +370,34 @@ export function parseArgs(args: string[], extensionFlags?: ReadonlyMap<string, P
 	}
 
 	return result;
+}
+
+/**
+ * Second-pass reconciliation after extensions load and register their CLI flag schemas.
+ * Restores trailing positional arguments that Pass 1 greedily attached to boolean extension
+ * flags (e.g. `nycode --plan "Fix the bug"` -> `plan = true`, `messages = ["Fix the bug"]`).
+ */
+export function reconcileExtensionFlags(
+	rawArgs: string[],
+	parsed: Args,
+	extensions: ReadonlyArray<{ flags: ReadonlyMap<string, { type: "boolean" | "string" }> }>,
+): Args {
+	if (parsed.unknownFlags.size === 0) return parsed;
+	const registered = new Map<string, { type: "boolean" | "string" }>();
+	for (const ext of extensions) {
+		for (const [name, flag] of ext.flags) {
+			if (!registered.has(name)) {
+				registered.set(name, { type: flag.type });
+			}
+		}
+	}
+	if (registered.size === 0) return parsed;
+	const reparsed = parseArgs(rawArgs, registered);
+	parsed.messages = reparsed.messages;
+	parsed.fileArgs = reparsed.fileArgs;
+	parsed.unknownFlags = reparsed.unknownFlags;
+	parsed.diagnostics = reparsed.diagnostics;
+	return parsed;
 }
 
 export function printHelp(extensionFlags?: ExtensionFlag[]): void {
@@ -376,7 +433,7 @@ ${chalk.bold("Options:")}
   --api-key <key>                API key (defaults to env vars)
   --system-prompt <text>         System prompt (default: coding assistant prompt)
   --append-system-prompt <text>  Append text or file contents to the system prompt (can be used multiple times)
-  --mode <mode>                  Output mode: text (default), json, or rpc
+  --mode <mode>                  Output mode: text (default), json, rpc, or acp (Agent Client Protocol on stdio)
   --print, -p                    Non-interactive mode: process prompt and exit
   --output-schema <file>         JSON Schema file the final answer must follow (print and json modes)
   --output-last-message, -o <file>  Write the final answer to a file (print and json modes; refuses symlinks)

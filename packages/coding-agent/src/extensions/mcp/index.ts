@@ -39,6 +39,7 @@ import type {
 	ToolDefinition,
 } from "../../core/extensions/types.ts";
 import type { ModelRegistry } from "../../core/model-registry.ts";
+import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
 import { sliceHead } from "../../core/tools/truncate.ts";
 import { openBrowser } from "../../utils/open-browser.ts";
 import { MCP_TOOLS_CHANNEL, type McpToolAlias } from "../_shared/events/mcp-alias.ts";
@@ -595,6 +596,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				credentials: getCredentials(runtime),
 				providerToken: async (provider) => modelRegistry?.getApiKeyForProvider(provider),
 				log: getServerLog(runtime),
+				defaultTimeoutMs: resolveNycodeSettings(nycode.getSettings(), process.env).tools.timeouts.mcp_call,
 				onTools: (connection) => {
 					if (isCurrent()) registerTools(connection);
 				},

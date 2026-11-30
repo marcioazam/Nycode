@@ -26,6 +26,7 @@ import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { backgroundCompletionText } from "../registry/registry-text.ts";
 import { getFinalOutput } from "../render/render.ts";
 import { resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
+import { checkTypedText, withOutputContract } from "../typed-output/index.ts";
 import {
 	agentHooksEnv,
 	agentInvocationArgs,
@@ -49,6 +50,7 @@ import type {
 	SubagentParamsStatic,
 	TaskItemParam,
 	ToolResult,
+	TypedCall,
 } from "./params.ts";
 import {
 	getNycodeInvocation,
@@ -234,7 +236,10 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	const { agents, defaultCwd, nycode, deliver, makeDetails, skillRoots, availableModels, projectApproved } = context;
 	const target = backgroundTarget(params, agents, makeDetails);
 	if ("content" in target) return target;
-	const { task, agent } = target;
+	// Per-call isolation and output contract (audit finding 15), as the foreground path applies them.
+	const { outputSchema } = params;
+	const agent: AgentConfig = params.isolated ? { ...target.agent, isolation: "worktree" } : target.agent;
+	const task = outputSchema ? withOutputContract(target.task, outputSchema) : target.task;
 	if (backgroundCapReached()) {
 		return backgroundCapResult(makeDetails);
 	}
@@ -297,6 +302,13 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 				},
 				(run) => {
 					removeTmpPrompt(tmpPrompt);
+					if (outputSchema && run.state === "done") {
+						const checked = checkTypedText(run.output ?? "", outputSchema);
+						run.output =
+							checked.kind === "valid"
+								? checked.text
+								: `${run.output ?? ""}\n[outputSchema: ${checked.reason}]`.trim();
+					}
 					const finish = (): void => {
 						// A delivery that throws must not escape: driveRun's catch covers the synchronous
 						// path, but the worktree branch reaches here from an async continuation outside it.
@@ -490,6 +502,8 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 					task: t.task,
 					cwd: t.cwd,
 					signal,
+					isolated: t.isolated,
+					outputSchema: t.outputSchema,
 					onPhase: mode.onPhase,
 					// Same context single and chain mode pass: without these, an agent's skills
 					// preload and its model tier alias silently do nothing in parallel mode only.
@@ -579,7 +593,7 @@ export async function runSingleMode(
 	task: string,
 	cwd: string | undefined,
 	mode: ModeContext,
-	request?: SpawnRequest,
+	request?: SpawnRequest & TypedCall,
 ): Promise<ToolResult> {
 	const { agents, defaultCwd, signal, onUpdate, makeDetails } = mode;
 	const result = await runSingleAgent({
@@ -589,6 +603,8 @@ export async function runSingleMode(
 		task,
 		cwd,
 		signal,
+		isolated: request?.isolated,
+		outputSchema: request?.outputSchema,
 		onUpdate,
 		makeDetails: makeDetails("single"),
 		onPhase: mode.onPhase,

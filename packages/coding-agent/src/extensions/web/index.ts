@@ -13,11 +13,19 @@ import { TextDecoder } from "node:util";
 import type { Usage } from "@nycode/ai";
 import { Type } from "typebox";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
 import { type CompletionRegistry, completeText } from "../_shared/model/model-complete.ts";
 import { parseNumericEnv } from "../_shared/util/values.ts";
 import { htmlToMarkdown, removeTags } from "../_shared/web/html-markdown.ts";
 import { capForContext } from "../_shared/web/output-guard.ts";
-import { httpFetch } from "../_shared/web/web-transport.ts";
+import { type HttpRequestInit, httpFetch } from "../_shared/web/web-transport.ts";
+import {
+	configuredSearchBackend,
+	llmsTxtUrl,
+	markdownAlternate,
+	type SearchBackend,
+	SPA_SHELL_MAX_CHARS,
+} from "./search-backends.ts";
 
 const SEARCH_ENDPOINT = "https://html.duckduckgo.com/html/?q=";
 const USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) nycode-web/0.1";
@@ -32,8 +40,6 @@ type BodyLimit = { maxBytes: number; overflow: "cut" | "refuse" };
 const FETCH_LIMIT: BodyLimit = { maxBytes: 10 * 1024 * 1024, overflow: "refuse" };
 // The results page is ~35k; a small cut bounds the result regexes' worst case.
 const SEARCH_LIMIT: BodyLimit = { maxBytes: 200_000, overflow: "cut" };
-const FETCH_TIMEOUT_MS = 20_000;
-
 export interface SearchResult {
 	title: string;
 	url: string;
@@ -320,8 +326,8 @@ function redirectTarget(
 /** The per-hop timeout, combined with the caller's own signal (the tool call's, fired on
  * Esc) when there is one: cancelling must not lose the ceiling that keeps a silently
  * hanging host from holding the turn forever, but Esc must not have to wait for it either. */
-function hopSignal(signal: AbortSignal | undefined): AbortSignal {
-	const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
+function hopSignal(timeoutMs: number, signal: AbortSignal | undefined): AbortSignal {
+	const timeout = AbortSignal.timeout(timeoutMs);
 	return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
@@ -329,7 +335,9 @@ async function fetchText(
 	rawUrl: string,
 	crossHost: CrossHost,
 	limit: BodyLimit,
+	timeoutMs: number,
 	signal?: AbortSignal,
+	init?: HttpRequestInit,
 	transport = httpFetch,
 ): Promise<FetchOutcome> {
 	let url = new URL(rawUrl);
@@ -343,9 +351,10 @@ async function fetchText(
 		// Resolve, validate and pin per hop: a redirect target gets the same guarantee.
 		const lookup = await resolveAndPin(url);
 		const response = await transport(url, {
-			signal: hopSignal(signal),
+			signal: hopSignal(timeoutMs, signal),
 			lookup,
 			userAgent: USER_AGENT,
+			request: init,
 		});
 		if (response.status >= 300 && response.status < 400) {
 			const hop = redirectTarget(response, url, rawUrl, crossHost);
@@ -425,20 +434,85 @@ async function answerFromPage(
 	}
 }
 
+/**
+ * Content negotiation (audit finding 18, `NYCODE_WEB_ALTERNATE=1`): an HTML page that links a
+ * markdown alternate is read from it; one that renders to an empty shell falls back to the site's
+ * `/llms.txt`. Both go through fetchText, so the same pinned address guard applies. Undefined
+ * when neither applies or the extra fetch fails.
+ */
+async function negotiatedBody(
+	target: string,
+	html: string,
+	timeoutMs: number,
+	signal: AbortSignal | undefined,
+): Promise<string | undefined> {
+	const alternate = markdownAlternate(html, target);
+	const candidates = alternate
+		? [alternate]
+		: htmlToMarkdown(html).trim().length < SPA_SHELL_MAX_CHARS
+			? [llmsTxtUrl(target)]
+			: [];
+	for (const url of candidates) {
+		try {
+			const outcome = await fetchText(url, "report", FETCH_LIMIT, timeoutMs, signal);
+			if (outcome.kind === "body" && outcome.text.trim() && !outcome.contentType.includes("html"))
+				return capFetchChars(outcome.text);
+		} catch {
+			// The page itself is still there; the alternate was a bonus.
+		}
+	}
+	return undefined;
+}
+
+/** web_search through a configured REST backend (audit finding 18). */
+async function searchWithBackend(
+	backend: SearchBackend,
+	query: string,
+	count: number,
+	timeoutMs: number,
+	signal: AbortSignal | undefined,
+): Promise<SearchResult[]> {
+	const { url, init } = backend.request(query, count);
+	const outcome = await fetchText(url, "report", SEARCH_LIMIT, timeoutMs, signal, init);
+	if (outcome.kind === "redirect") throw new Error(`${backend.name} search redirected to ${outcome.to}`);
+	let json: unknown;
+	try {
+		json = JSON.parse(outcome.text);
+	} catch {
+		throw new Error(`${backend.name} search returned non-JSON`);
+	}
+	return backend.parse(json).filter((r) => r.title && r.url);
+}
+
 /** A fetched page as the capped text web_fetch caches: HTML converted to markdown, anything else as is. */
 function pageBody(text: string, contentType: string): string {
 	return capFetchChars(contentType.includes("html") ? htmlToMarkdown(text) : text);
 }
 
+/** The DuckDuckGo HTML results page for `query`. */
+async function duckDuckGoPage(query: string, timeoutMs: number, signal: AbortSignal | undefined): Promise<string> {
+	const outcome = await fetchText(
+		SEARCH_ENDPOINT + encodeURIComponent(query),
+		"follow",
+		SEARCH_LIMIT,
+		timeoutMs,
+		signal,
+	);
+	return outcome.kind === "body" ? outcome.text : "";
+}
+
 export default function webExtension(nycode: ExtensionAPI) {
 	const fetchCache = new Map<string, { expires: number; body: string }>();
-	// web_search scrapes DuckDuckGo and fails often: off unless NYCODE_KEEP_WEB_SEARCH=1 (D-52).
-	if (process.env.NYCODE_KEEP_WEB_SEARCH === "1") {
+	// Read per call: `tools.timeouts.web_fetch` (default 20 s) may change while the session runs.
+	const fetchTimeoutMs = () => resolveNycodeSettings(nycode.getSettings(), process.env).tools.timeouts.web_fetch;
+	// web_search scrapes DuckDuckGo and fails often: off unless NYCODE_KEEP_WEB_SEARCH=1 (D-52), or
+	// a REST backend is configured (NYCODE_WEB_SEARCH_BACKEND + its key, audit finding 18).
+	const backend = configuredSearchBackend();
+	if (backend || process.env.NYCODE_KEEP_WEB_SEARCH === "1") {
 		nycode.registerTool({
 			name: "web_search",
 			label: "Web search",
-			description:
-				"Search the web (DuckDuckGo). Returns titles, URLs, and snippets. Use web_fetch to read a result in full.",
+			description: `Search the web (${backend ? `${backend.name} API` : "DuckDuckGo"}). Returns titles, URLs, and snippets. Use web_fetch to read a result in full.`,
 			parameters: Type.Object({
 				query: Type.String({ description: "Search query" }),
 				count: Type.Optional(Type.Number({ description: "Max results (default 5)" })),
@@ -451,19 +525,11 @@ export default function webExtension(nycode: ExtensionAPI) {
 			}),
 			async execute(_id, params, signal) {
 				// Claude documents allowed/blocked domains as mutually exclusive; allowed wins.
-				const outcome = await fetchText(
-					SEARCH_ENDPOINT + encodeURIComponent(params.query),
-					"follow",
-					SEARCH_LIMIT,
-					signal,
-				);
-				const text = outcome.kind === "body" ? outcome.text : "";
 				const limit = Math.min(params.count ?? 5, 10);
-				const results = filterByDomain(
-					parseSearchResults(text, 10),
-					params.allowed_domains,
-					params.blocked_domains,
-				).slice(0, limit);
+				const found = backend
+					? await searchWithBackend(backend, params.query, 10, fetchTimeoutMs(), signal)
+					: parseSearchResults(await duckDuckGoPage(params.query, fetchTimeoutMs(), signal), 10);
+				const results = filterByDomain(found, params.allowed_domains, params.blocked_domains).slice(0, limit);
 				if (results.length === 0) {
 					return { content: [{ type: "text" as const, text: "No results found." }], details: {} };
 				}
@@ -503,7 +569,7 @@ export default function webExtension(nycode: ExtensionAPI) {
 			if (cached && cached.expires > now) {
 				body = cached.body;
 			} else {
-				const outcome = await fetchText(target, "report", FETCH_LIMIT, signal);
+				const outcome = await fetchText(target, "report", FETCH_LIMIT, fetchTimeoutMs(), signal);
 				// A cross-host redirect has no body to cache or summarize: the naming result is
 				// the answer, and Claude fetches the target with a second call if it wants it.
 				if (outcome.kind === "redirect") {
@@ -517,7 +583,11 @@ export default function webExtension(nycode: ExtensionAPI) {
 						details: {},
 					};
 				}
-				body = pageBody(outcome.text, outcome.contentType);
+				const negotiated =
+					process.env.NYCODE_WEB_ALTERNATE === "1" && outcome.contentType.includes("html")
+						? await negotiatedBody(target, outcome.text, fetchTimeoutMs(), signal)
+						: undefined;
+				body = negotiated ?? pageBody(outcome.text, outcome.contentType);
 				rememberFetch(fetchCache, target, body, now);
 			}
 

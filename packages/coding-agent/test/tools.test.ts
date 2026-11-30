@@ -98,7 +98,8 @@ describe("Coding Agent Tools", () => {
 			expect(getTextOutput(result)).toBe(content);
 			// No truncation message since file fits within limits
 			expect(getTextOutput(result)).not.toContain("Use offset=");
-			expect(result.details).toBeUndefined();
+			// details carries only the read range (audit finding 8 read-supersede), no truncation.
+			expect(result.details).toEqual({ range: { absolutePath: testFile, startLine: 1, endLine: 3, totalLines: 3 } });
 			expect(result.structuredContent).toBe(content);
 		});
 
