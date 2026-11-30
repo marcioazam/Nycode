@@ -196,7 +196,8 @@ export function extractJsonCandidate(
 		// fall through to fenced blocks and balanced braces
 	}
 
-	const fenceRe = /```(?:json)?\s*\n([\s\S]*?)```/gi;
+	// `[^\S\n]*` (whitespace other than newline) keeps the run before `\n` unambiguous; `\s*\n` was polynomial.
+	const fenceRe = /```(?:json)?[^\S\n]*\n([\s\S]*?)```/gi;
 	let match = fenceRe.exec(trimmed);
 	while (match !== null) {
 		try {

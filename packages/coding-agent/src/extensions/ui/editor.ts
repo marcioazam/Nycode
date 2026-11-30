@@ -410,7 +410,8 @@ export class UiEditor extends CustomEditor {
 			return;
 		}
 		if (matchesKey(data, "ctrl+s")) {
-			const next = stashStep(this.getText(), this.stash);
+			// Stash the expanded text: setText clears the paste registry, so a stashed marker would restore as dead text.
+			const next = stashStep(this.getExpandedText(), this.stash);
 			this.stash = next.stash;
 			this.setText(next.text);
 			this.triggerRuleSweep();

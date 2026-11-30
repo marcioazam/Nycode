@@ -14,6 +14,8 @@ export interface ExtensionSelectorOptions {
 	timeout?: number;
 	onToggleToolsExpanded?: () => void;
 	description?: string;
+	/** Ignore confirm keys for this many ms after the dialog opens, so an Enter typed for the editor cannot approve it. */
+	confirmGuardMs?: number;
 }
 
 export class ExtensionSelectorComponent extends Container {
@@ -26,6 +28,7 @@ export class ExtensionSelectorComponent extends Container {
 	private baseTitle: string;
 	private countdown: CountdownTimer | undefined;
 	private onToggleToolsExpanded: (() => void) | undefined;
+	private confirmAllowedAt: number;
 
 	constructor(
 		title: string,
@@ -41,6 +44,7 @@ export class ExtensionSelectorComponent extends Container {
 		this.onCancelCallback = onCancel;
 		this.onToggleToolsExpanded = opts?.onToggleToolsExpanded;
 		this.baseTitle = title;
+		this.confirmAllowedAt = Date.now() + (opts?.confirmGuardMs ?? 0);
 
 		this.addChild(new DynamicBorder());
 		this.addChild(new Spacer(1));
@@ -118,6 +122,7 @@ export class ExtensionSelectorComponent extends Container {
 			this.selectedIndex = Math.min(this.options.length - 1, this.selectedIndex + 1);
 			this.updateList();
 		} else if (kb.matches(keyData, "tui.select.confirm") || keyData === "\n") {
+			if (Date.now() < this.confirmAllowedAt) return;
 			const selected = this.options[this.selectedIndex];
 			if (selected) this.onSelectCallback(selected);
 		} else if (kb.matches(keyData, "tui.select.cancel")) {

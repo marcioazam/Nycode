@@ -7,7 +7,7 @@
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionContext } from "../../../core/extensions/types.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "./a11y.ts";
 
 const safeLine = (s: string): string =>
 	sanitizarTextoPlano(s)

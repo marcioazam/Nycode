@@ -40,6 +40,7 @@ import type {
 } from "../../core/extensions/types.ts";
 import type { ModelRegistry } from "../../core/model-registry.ts";
 import { setToolRequiresUserInteraction } from "../../core/permissions/gate.ts";
+import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
 import { sliceHead } from "../../core/tools/truncate.ts";
 import { isBareMode } from "../../utils/bare-mode.ts";
 import { openBrowser } from "../../utils/open-browser.ts";
@@ -75,6 +76,7 @@ import type { McpServerConnection, McpServerLog, McpTransportFactory } from "./r
 import {
 	createMcpToolDefinition,
 	createMcpToolRenderers,
+	isMcpToolModelVisible,
 	type McpToolDetails,
 	readRequiresUserInteraction,
 } from "./tools.ts";
@@ -256,7 +258,8 @@ function describeState(server: McpServer, withError = true): string {
 		case "failed":
 			return withError ? `failed: ${firstLine(connection.error ?? "unknown error")}` : "failed";
 		case "connected": {
-			const { tools, hasResources } = connection;
+			const tools = connection.tools.filter(isMcpToolModelVisible);
+			const { hasResources } = connection;
 			return `connected · ${tools.length} tool${tools.length === 1 ? "" : "s"}${hasResources ? " · resources" : ""}`;
 		}
 		case "connecting":
@@ -429,10 +432,11 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			};
 			const previous = serverTools.get(server) ?? new Set<string>();
 			const current = new Set<string>();
+			const visibleTools = connection.tools.filter(isMcpToolModelVisible);
 			const aliases: McpToolAlias[] = [];
 			// Like Codex, all tools whose names sanitize to the same name get the hash suffix, so which
 			// one would keep the plain name does not depend on the order of the list.
-			const plain = [...new Set(connection.tools.map((tool) => tool.name))].map((tool) =>
+			const plain = [...new Set(visibleTools.map((tool) => tool.name))].map((tool) =>
 				createMcpToolName(server, tool),
 			);
 			const assignName = (tool: string, owner: string) => {
@@ -448,7 +452,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				current.add(name);
 				return name;
 			};
-			for (const tool of connection.tools) {
+			for (const tool of visibleTools) {
 				const qualifiedName = assignName(tool.name, `${server}\0${tool.name}`);
 				if (!isValidMcpToolNameLength(qualifiedName)) {
 					current.delete(qualifiedName);
@@ -471,7 +475,8 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 						if (!client) throw new Error(`MCP server "${server}" is still starting.`);
 						if (
 							getMcpToolExposure(current.entry.config, tool.name, tool._meta) === "hidden" ||
-							(client.state === "connected" && !client.tools.some((offered) => offered.name === tool.name))
+							(client.state === "connected" &&
+								!client.tools.some((offered) => offered.name === tool.name && isMcpToolModelVisible(offered)))
 						) {
 							throw new Error(`MCP tool "${server}/${tool.name}" is no longer available.`);
 						}
@@ -625,6 +630,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				credentials: getCredentials(runtime),
 				providerToken: async (provider) => modelRegistry?.getApiKeyForProvider(provider),
 				log: getServerLog(runtime),
+				defaultTimeoutMs: resolveNycodeSettings(nycode.getSettings(), process.env).tools.timeouts.mcp_call,
 				onTools: (connection) => {
 					if (isCurrent()) registerTools(connection);
 				},
@@ -731,7 +737,10 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			if (server.entry.scope === "managed") {
 				return `MCP server "${server.entry.name}" is managed by policy and cannot be modified.`;
 			}
-			const override = inProject ? projectConfig : server.entry.override;
+			const override = inProject
+				? projectConfig
+				: (server.entry.override ??
+					(server.entry.scope === "plugin" ? join(getAgentDir(), "mcp.json") : undefined));
 			const entry = override ? { ...server.entry, override } : server.entry;
 			if (entry.scope !== "extension" && entry.scope !== "cli") {
 				try {
@@ -901,8 +910,9 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 							: entry.scope
 								? `saved to the ${entry.scope} mcp.json`
 								: "saved to mcp.json";
-			// Global servers without an override can be turned on or off for the trusted project alone.
-			const inProject = entry.scope === "global" && !entry.override && projectConfig !== undefined;
+			// Global and plugin servers without an override can be turned on or off for the trusted project alone.
+			const inProject =
+				(entry.scope === "global" || entry.scope === "plugin") && !entry.override && projectConfig !== undefined;
 			const inProjectSaved = "saved to the project mcp.json";
 			const isManaged = entry.scope === "managed";
 			const items: SelectItem[] = [];
@@ -916,7 +926,8 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				if (state === "needs-auth")
 					items.push({ value: "signin", label: "Sign in", description: "opens the browser" });
 				if (state === "connected" && connection) {
-					items.push({ value: "tools", label: "Tools", description: `${connection.tools.length} offered` });
+					const visibleCount = connection.tools.filter(isMcpToolModelVisible).length;
+					items.push({ value: "tools", label: "Tools", description: `${visibleCount} offered` });
 				}
 				if (state === "failed" || state === "disconnected" || state === "connected" || state === "needs-auth") {
 					items.push({ value: "reconnect", label: "Reconnect" });
@@ -958,7 +969,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			await ui.menu(() => ({
 				title: `Tools of ${server.entry.name}`,
 				details: `Exposure ${exposure}: ${exposure === "hidden" ? "unreachable" : EXPOSURE_DESCRIPTIONS[exposure]}${overridden ? "\nSome tools override it with toolExposure." : ""}`,
-				items: (server.connection?.tools ?? []).map((tool) => {
+				items: (server.connection?.tools ?? []).filter(isMcpToolModelVisible).map((tool) => {
 					const toolExposure = getMcpToolExposure(server.entry.config, tool.name);
 					const description = firstLine(tool.description ?? "");
 					return {
@@ -1103,7 +1114,10 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				const connection = server.connection;
 				if (connection?.state === "needs-auth")
 					return `${name}: needs sign-in, run /mcp login ${name} (${exposure})`;
-				const tools = connection?.state === "connected" ? `, ${connection.tools.length} tools` : "";
+				const tools =
+					connection?.state === "connected"
+						? `, ${connection.tools.filter(isMcpToolModelVisible).length} tools`
+						: "";
 				const state = !isEnabled(server)
 					? "disabled"
 					: connection?.state === "disconnected"
@@ -1187,7 +1201,10 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				return;
 			}
 			ensureDiscoveryActive(ctx);
-			ctx.ui.notify(`Signed in to MCP server "${name}" (${server.connection?.tools.length ?? 0} tools).`, "info");
+			ctx.ui.notify(
+				`Signed in to MCP server "${name}" (${server.connection?.tools.filter(isMcpToolModelVisible).length ?? 0} tools).`,
+				"info",
+			);
 		};
 
 		nycode.on("session_start", (_event, ctx) => {

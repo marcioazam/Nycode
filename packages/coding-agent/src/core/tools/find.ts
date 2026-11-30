@@ -57,6 +57,7 @@ async function sortCandidatesByMtime(searchPath: string, candidates: string[]): 
 		const stats = await Promise.all(
 			slice.map(async (rel) => {
 				try {
+					// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- `rel` is a path the search itself emitted under searchPath; only its mtime is read for sorting
 					const s = await fsStat(path.resolve(searchPath, rel));
 					return { rel, mtimeMs: s.mtimeMs };
 				} catch {

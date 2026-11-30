@@ -9,7 +9,7 @@
  */
 
 import { visibleWidth } from "@nycode/tui";
-import { sanitizarExibicao, sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarExibicao, sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { bgOpen, keepBg } from "../diff.ts";
 import { icon, iconGap, nerdFont } from "../icons.ts";
 import { fitLine } from "../motion/chrome.ts";

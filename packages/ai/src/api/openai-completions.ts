@@ -49,6 +49,7 @@ import {
 import { getProviderEnvValue } from "../utils/provider-env.ts";
 import { retryProviderRequest } from "../utils/provider-retry.ts";
 import { sanitizeSurrogates } from "../utils/sanitize-unicode.ts";
+import { withEnvStreamIdleTimeout } from "../utils/stream-idle.ts";
 import { ToolCallArgumentsStream } from "../utils/streaming-json.ts";
 import { getSystemMessageText, renderSystemMessageUpdate } from "../utils/text.ts";
 import {
@@ -347,33 +348,35 @@ export const stream: StreamFunction<"openai-completions", OpenAICompletionsOptio
 		};
 
 		try {
-			const apiKey = getClientApiKey(model.provider, options?.apiKey, options?.headers);
-			const compat = getCompat(model);
+			let activeModel = model;
+			let activeHeaders = options?.headers;
+			let activeApiKey = getClientApiKey(activeModel.provider, options?.apiKey, activeHeaders);
+			const compat = getCompat(activeModel);
 			const grammarToolInputProperties = createGrammarToolInputProperties(
 				getDeclaredTools(normalizedContext.messages),
 				compat.supportsOpenAIGrammarTools,
 			);
 			const cacheRetention = resolveCacheRetention(options?.cacheRetention, options?.env);
 			const cacheSessionId = cacheRetention === "none" ? undefined : options?.sessionId;
-			const client = createClient(
-				model,
+			let client = createClient(
+				activeModel,
 				normalizedContext,
-				apiKey,
-				options?.headers,
+				activeApiKey,
+				activeHeaders,
 				options?.identity,
 				options?.fetch,
 				cacheSessionId,
 				compat,
 			);
 			let params = buildParams(
-				model,
+				activeModel,
 				normalizedContext,
 				options,
 				compat,
 				cacheRetention,
 				grammarToolInputProperties,
 			);
-			const nextParams = await options?.onPayload?.(params, model);
+			const nextParams = await options?.onPayload?.(params, activeModel);
 			if (nextParams !== undefined) {
 				params = nextParams as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming;
 			}
@@ -388,6 +391,34 @@ export const stream: StreamFunction<"openai-completions", OpenAICompletionsOptio
 					maxRetries: options?.maxRetries,
 					maxRetryDelayMs: options?.maxRetryDelayMs,
 					signal: options?.signal,
+					onUnauthorized: options?.onUnauthorized
+						? async (retrySignal) => {
+								const recovered = await options.onUnauthorized?.(retrySignal);
+								if (!recovered) return false;
+								if (recovered.baseUrl) {
+									activeModel = { ...activeModel, baseUrl: recovered.baseUrl };
+								}
+								if (recovered.headers !== undefined) {
+									activeHeaders = recovered.headers;
+								}
+								activeApiKey = getClientApiKey(
+									activeModel.provider,
+									recovered.apiKey ?? options.apiKey,
+									activeHeaders,
+								);
+								client = createClient(
+									activeModel,
+									normalizedContext,
+									activeApiKey,
+									activeHeaders,
+									options?.identity,
+									options?.fetch,
+									cacheSessionId,
+									compat,
+								);
+								return true;
+							}
+						: undefined,
 				},
 			);
 			await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
@@ -542,7 +573,7 @@ export const stream: StreamFunction<"openai-completions", OpenAICompletionsOptio
 				return { block, state };
 			};
 
-			for await (const chunk of openaiStream) {
+			for await (const chunk of withEnvStreamIdleTimeout(openaiStream, options?.env, options?.signal)) {
 				await options?.onProviderStreamEvent?.(chunk, model);
 				if (!chunk || typeof chunk !== "object") continue;
 
@@ -990,6 +1021,17 @@ function buildParams(
 			if (routing.order) gatewayOptions.order = routing.order;
 			(params as any).providerOptions = { gateway: gatewayOptions };
 		}
+	}
+
+	if (options?.outputSchema) {
+		params.response_format = {
+			type: "json_schema",
+			json_schema: {
+				name: "response",
+				strict: true,
+				schema: options.outputSchema,
+			},
+		};
 	}
 
 	// Last so model and request sampling parameters override named request fields.
@@ -1480,6 +1522,23 @@ function convertTools(
 	compat: ResolvedOpenAICompletionsCompat,
 ): OpenAI.Chat.Completions.ChatCompletionTool[] {
 	return tools.map((tool) => {
+		if (tool.customFormat) {
+			return {
+				type: "custom",
+				custom: {
+					name: tool.name,
+					description: tool.description,
+					format: {
+						type: "grammar",
+						grammar: {
+							syntax: tool.customFormat.syntax,
+							definition: tool.customFormat.definition,
+						},
+					},
+				},
+			};
+		}
+
 		const grammar = resolveGrammarConstrainedSampling(tool, compat.supportsOpenAIGrammarTools);
 		if (grammar) {
 			return {

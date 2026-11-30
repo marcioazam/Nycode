@@ -1,4 +1,5 @@
 import { createServer, type Server, type ServerResponse } from "node:http";
+import { OAuthError } from "./errors.ts";
 
 export interface OAuthCallback {
 	code: string;
@@ -147,7 +148,7 @@ export class OAuthCallbackServer {
 		const error = url.searchParams.get("error");
 		if (error) {
 			const description = url.searchParams.get("error_description") ?? error;
-			pending.reject(new Error(description));
+			pending.reject(new OAuthError(error, description, url.searchParams.get("error_uri") ?? undefined));
 			this.reply(response, 200, {
 				ok: false,
 				message: "Authorization failed. You may close this window.",

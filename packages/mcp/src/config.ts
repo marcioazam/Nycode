@@ -82,6 +82,8 @@ export interface McpHttpServerConfig extends McpServerConfigBase {
 	/** Sent with every request. The application decides whether values may reference variables. */
 	headers?: Record<string, string>;
 	oauth?: McpOAuthConfig;
+	/** Opt in to following HTTP redirects across origins (never downgrading https to non-loopback http). Default: false. */
+	allowCrossOriginRedirects?: boolean;
 }
 
 /** One entry of the `mcpServers` shape: a stdio or a Streamable HTTP server. */
@@ -160,7 +162,14 @@ function validateHttpFields(
 	url: string,
 	options: McpServerConfigOptions,
 ): string | undefined {
-	if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) return "url must be an http or https URL";
+	if (!URL.canParse(url)) return "url must be an http or https URL";
+	const parsed = new URL(url);
+	if (!/^https?:$/.test(parsed.protocol)) return "url must be an http or https URL";
+	if (parsed.username !== "" || parsed.password !== "") return "url must not contain embedded credentials";
+	if (parsed.hash !== "") return "url must not contain a fragment";
+	if (entry.allowCrossOriginRedirects !== undefined && typeof entry.allowCrossOriginRedirects !== "boolean") {
+		return "allowCrossOriginRedirects must be a boolean";
+	}
 	if (entry.headers !== undefined && !isStringRecord(entry.headers)) return "headers must map names to strings";
 	return validateOAuth(entry.oauth, options);
 }
@@ -185,8 +194,9 @@ function validateOAuth(value: unknown, options: McpServerConfigOptions): string 
 	if (value === undefined) return undefined;
 	if (!isRecord(value)) return "oauth must be an object";
 	if (value.clientId !== undefined && typeof value.clientId !== "string") return "oauth.clientId must be a string";
-	if (value.clientSecret !== undefined && typeof value.clientSecret !== "string") {
-		return "oauth.clientSecret must be a string";
+	if (value.clientSecret !== undefined) {
+		if (typeof value.clientSecret !== "string") return "oauth.clientSecret must be a string";
+		if (!value.clientSecret.trim()) return "oauth.clientSecret must be a non-empty string";
 	}
 	const port = value.callbackPort;
 	if (port !== undefined && (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535)) {
@@ -225,6 +235,9 @@ function validateOAuth(value: unknown, options: McpServerConfigOptions): string 
 		if (!url || !(url.protocol === "https:" || (url.protocol === "http:" && LOOPBACK_HOSTS.includes(url.hostname)))) {
 			return "oauth.authServerMetadataUrl must be an https URL, or http on localhost, 127.0.0.1, or [::1]";
 		}
+		if (url.username !== "" || url.password !== "" || url.hash !== "") {
+			return "oauth.authServerMetadataUrl must not contain embedded credentials or a fragment";
+		}
 	}
 	return undefined;
 }
@@ -233,7 +246,14 @@ function validateOAuth(value: unknown, options: McpServerConfigOptions): string 
 function isLoopbackRedirectUri(value: string): boolean {
 	if (!URL.canParse(value)) return false;
 	const url = new URL(value);
-	return url.protocol === "http:" && LOOPBACK_HOSTS.includes(url.hostname) && url.search === "" && url.hash === "";
+	return (
+		url.protocol === "http:" &&
+		LOOPBACK_HOSTS.includes(url.hostname) &&
+		url.username === "" &&
+		url.password === "" &&
+		url.search === "" &&
+		url.hash === ""
+	);
 }
 
 /**

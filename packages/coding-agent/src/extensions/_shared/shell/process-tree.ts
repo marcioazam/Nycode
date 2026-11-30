@@ -7,13 +7,42 @@
  */
 
 import { type ChildProcess, spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
+
+/**
+ * Read a process's monotonic start-time token (`starttime`, field 22 of `/proc/<pid>/stat` on Linux)
+ * so delayed `SIGKILL` escalation can verify the PID was not recycled by the OS after exit.
+ */
+export function readProcessStartTime(pid: number | undefined, procRoot = "/proc"): string | undefined {
+	if (!pid || pid <= 0) return undefined;
+	try {
+		const stat = readFileSync(path.join(procRoot, String(pid), "stat"), "utf-8");
+		const commEnd = stat.lastIndexOf(")");
+		if (commEnd === -1) return undefined;
+		// Fields after `(comm)` start at field 3 (`state`); `starttime` is field 22 -> index 19 (0-based).
+		const fields = stat
+			.slice(commEnd + 1)
+			.trim()
+			.split(/\s+/);
+		return fields[19] || undefined;
+	} catch {
+		return undefined;
+	}
+}
 
 export function killProcessTree(
 	child: ChildProcess,
 	signal: NodeJS.Signals,
 	platform: NodeJS.Platform = process.platform,
+	expectedStartTime?: string,
 ): void {
+	if (expectedStartTime !== undefined && child.pid) {
+		const currentStartTime = readProcessStartTime(child.pid);
+		if (currentStartTime !== undefined && currentStartTime !== expectedStartTime) {
+			return;
+		}
+	}
 	if (platform === "win32") {
 		// Windows has no process groups: taskkill /T ends the whole tree, and it has no
 		// graceful signal, so SIGTERM and SIGKILL both force. By absolute path, so a

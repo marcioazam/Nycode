@@ -86,7 +86,8 @@ function randomBase32(len: number): string {
 	const bytes = randomBytes(len);
 	let out = "";
 	for (let i = 0; i < len; i++) {
-		out += BASE32_ALPHABET[bytes[i] % BASE32_ALPHABET.length];
+		// The alphabet has exactly 32 symbols, so the low 5 bits pick one without modulo bias.
+		out += BASE32_ALPHABET[bytes[i] & 31];
 	}
 	return out;
 }
@@ -339,6 +340,7 @@ export class PhantomCredentialStore {
 		if (rule.extract) {
 			let re: RegExp;
 			try {
+				// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `extract` is a regex by contract from the user's sandbox credentials settings, matched once against one env value
 				re = new RegExp(rule.extract);
 			} catch {
 				return { kind: "deny" };

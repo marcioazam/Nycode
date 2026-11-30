@@ -22,6 +22,7 @@ import {
 	memorySettingsFiles,
 	readMemorySettings,
 } from "../../memory/index.ts";
+import { launcherNoteArgs } from "../handback/index.ts";
 import {
 	type AgentConfig,
 	type AgentMemoryScope,
@@ -228,6 +229,7 @@ export function agentInvocationArgs(agent: AgentConfig, aliasModel?: string): st
 	// field or setting changes which agents skip them), to keep research fast.
 	if (agent.source === "builtin" && (agent.name === "Explore" || agent.name === "Plan"))
 		args.push("--no-context-files");
+	args.push(...launcherNoteArgs());
 	return args;
 }
 

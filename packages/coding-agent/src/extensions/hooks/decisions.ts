@@ -4,8 +4,14 @@
  * and shaping the PostToolUse feedback and system messages surfaced to the user.
  */
 
+import { randomUUID } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { sanitizeErrorText } from "@nycode/ai";
 import type { ToolCallEventResult } from "../../core/extensions/types.ts";
 import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
+import { claudeToolAliases } from "../_shared/rules/claude-tool-names.ts";
 import type { PathAnchors } from "../_shared/rules/path-rules.ts";
 import { errorMessage, isRecord } from "../_shared/util/values.ts";
 import { claudePreCall, nycodeToolInput } from "./claude-tools.ts";
@@ -37,6 +43,34 @@ export function sanitizeHookContext(text: string, maxChars: number = MAX_HOOK_CO
 	const clean = escapeSystemReminderTags(text);
 	if (clean.length <= maxChars) return clean;
 	return `${clean.slice(0, maxChars)}\n[... hook output truncated at ${maxChars} chars]`;
+}
+
+// ~2,500 tokens of hook context reach the model; the rest is written to a file the model can read.
+const HOOK_CONTEXT_MAX_CHARS = 10_000;
+const HOOK_CONTEXT_EDGE_CHARS = 4_000;
+
+/**
+ * Hook context (additionalContext, plain stdout) as the model sees it. With NYCODE_HOOK_OUTPUT_SPILL=1 an oversized
+ * text becomes a head and tail preview plus the path of a temp file holding all of it; off by default because it
+ * changes what the model reads.
+ */
+export function capHookContext(text: string): string {
+	if (process.env.NYCODE_HOOK_OUTPUT_SPILL !== "1" || text.length <= HOOK_CONTEXT_MAX_CHARS) return text;
+	const dir = join(tmpdir(), "nycode-hook-outputs");
+	mkdirSync(dir, { recursive: true, mode: 0o700 });
+	const file = join(dir, `${randomUUID()}.txt`);
+	writeFileSync(file, text, { mode: 0o600 });
+	const omitted = text.length - 2 * HOOK_CONTEXT_EDGE_CHARS;
+	return `${text.slice(0, HOOK_CONTEXT_EDGE_CHARS)}\n[… ${omitted} characters omitted; full output: ${file}]\n${text.slice(-HOOK_CONTEXT_EDGE_CHARS)}`;
+}
+
+/** The continuation for a round of Stop verdicts: every blocking reason joined, or none when any hook stops. */
+export function combinedStopBlock(
+	verdicts: ReadonlyArray<{ block: boolean; reason?: string; stop?: boolean }>,
+): { block: true; reason: string } | undefined {
+	if (verdicts.some((verdict) => verdict.stop)) return undefined;
+	const reasons = verdicts.filter((verdict) => verdict.block).map((verdict) => verdict.reason ?? "");
+	return reasons.length > 0 ? { block: true, reason: reasons.join("\n\n") } : undefined;
 }
 
 export interface HookDecision {
@@ -227,19 +261,25 @@ function replaceRecord(target: Record<string, unknown>, next: Record<string, unk
 	Object.assign(target, next);
 }
 
+/** Hook commands and their stderr reach the model and the UI in failure messages; a command line or a traceback can
+ * carry a token or key, so both are masked with the redaction crash logs use, untruncated (ZCode audit finding 25). */
+const redacted = (text: string): string => sanitizeErrorText(text, Number.MAX_SAFE_INTEGER);
+
+/** The first stderr line of a failed hook, masked. */
+const firstStderrLine = (result: HookRunResult): string => redacted(result.stderr.trim().split("\n")[0]);
+
 /** Claude surfaces a hook error notice; on ungated events the action proceeds, while
  * PreToolUse and UserPromptSubmit additionally fail closed on the same results (see
  * their spawnFailed checks). Silence would hide that a guard never ran. */
 function surfaceHookFailures(commands: HookCommand[], results: HookRunResult[], notify?: SystemMessageSink): void {
 	if (!notify) return;
 	for (const [i, result] of results.entries()) {
-		if (result.spawnFailed)
-			notify(`Hook failed to run: ${commands[i].command}: ${result.stderr.trim() || "unknown error"}`);
+		if (result.spawnFailed) notify(spawnFailure(commands[i], result));
 		// Claude shows a `<hook> hook error` notice when {..}-shaped stdout cannot be
 		// read as JSON output (exit 2 still blocks and reads its own channels).
 		const jsonError = result.code === 2 ? undefined : hookJsonError(result.stdout);
 		if (jsonError !== undefined) {
-			notify(`${commands[i].command} hook error: ${jsonError}`);
+			notify(`${redacted(commands[i].command)} hook error: ${jsonError}`);
 			continue;
 		}
 		// A non-zero exit that is neither a block (2) nor a timeout, with nothing parseable
@@ -247,10 +287,10 @@ function surfaceHookFailures(commands: HookCommand[], results: HookRunResult[], 
 		// carries the first line of stderr. Without it a mistyped path in settings.json
 		// leaves a policy hook silently disabled, since the shell exits 127 and says so only
 		// on stderr. A spawn failure is reported above and skipped here.
-		if (!result.spawnFailed && !result.timedOut && result.code !== 0 && result.code !== 2) {
-			const firstLine = result.stderr.trim().split("\n")[0];
-			notify(`${commands[i].command} hook error: Failed with non-blocking status code: ${firstLine || result.code}`);
-		}
+		if (!result.spawnFailed && !result.timedOut && result.code !== 0 && result.code !== 2)
+			notify(
+				`${redacted(commands[i].command)} hook error: Failed with non-blocking status code: ${firstStderrLine(result) || result.code}`,
+			);
 	}
 }
 
@@ -258,19 +298,32 @@ function surfaceHookFailures(commands: HookCommand[], results: HookRunResult[], 
  * the hooks contributed, delivered alongside the eventual tool result. */
 export interface PreToolUseOutcome extends HookDecision {
 	context?: string[];
+	/** A hook's updatedInput replaced the tool input, which the permission gate has not judged yet. */
+	rewritten?: boolean;
 }
 
 /** Apply a hook's updatedInput rewrite in place, translating a built-in rewrite
  * back to the nycode shape; an incomplete built-in rewrite keeps the original input
- * rather than corrupting it. */
-function applyUpdatedInput(toolName: string, toolInput: unknown, translated: boolean, stdout: string): void {
+ * rather than corrupting it. Returns whether the input was replaced. */
+function applyUpdatedInput(toolName: string, toolInput: unknown, translated: boolean, stdout: string): boolean {
 	const updated = tryParseJson(stdout)?.hookSpecificOutput?.updatedInput;
-	if (!isRecord(updated) || !isRecord(toolInput)) return;
+	if (!isRecord(updated) || !isRecord(toolInput)) return false;
 	const replacement = translated ? nycodeToolInput(toolName, updated) : updated;
-	if (!replacement) return;
+	if (!replacement) return false;
 	// run and monitor hand hooks only their command (as Bash): the rewrite replaces that, and their own fields stay.
 	const kept = translated && (toolName === "run" || toolName === "monitor") ? { ...toolInput } : {};
 	replaceRecord(toolInput, { ...kept, ...replacement });
+	return true;
+}
+
+/** The fail-closed reason of a hook that never spawned, masked. */
+function spawnFailure(command: HookCommand, result: HookRunResult): string {
+	return `Hook failed to run: ${redacted(command.command)}: ${redacted(result.stderr.trim()) || "unknown error"}`;
+}
+
+/** The fail-closed reason of a killed hook, masked. */
+function timeoutFailure(command: HookCommand): string {
+	return `Hook timed out after ${timeoutMs(command)}ms: ${redacted(command.command)}`;
 }
 
 /** Claude's `onFailure: "block"`: an exit other than 0 and 2 (2 is the hook's own block) fails the
@@ -278,8 +331,8 @@ function applyUpdatedInput(toolName: string, toolInput: unknown, translated: boo
 function onFailureBlock(command: HookCommand, result: HookRunResult): string | undefined {
 	if (command.onFailure !== "block" || result.timedOut || result.spawnFailed || result.code === 0 || result.code === 2)
 		return undefined;
-	const firstLine = result.stderr.trim().split("\n")[0];
-	return `Hook failed (exit ${result.code}, onFailure: block): ${command.command}${firstLine ? `: ${firstLine}` : ""}`;
+	const firstLine = firstStderrLine(result);
+	return `Hook failed (exit ${result.code}, onFailure: block): ${redacted(command.command)}${firstLine ? `: ${firstLine}` : ""}`;
 }
 
 /** The fail-closed scan for the gated events: a timed-out or never-spawned hook
@@ -288,30 +341,23 @@ function failClosedVerdict(commands: HookCommand[], results: HookRunResult[]): H
 	for (const [i, result] of results.entries()) {
 		// A killed hook never reached its verdict, and SIGKILL leaves a null exit code
 		// that would otherwise read as a clean allow.
-		if (result.timedOut)
-			return { block: true, reason: `Hook timed out after ${timeoutMs(commands[i])}ms: ${commands[i].command}` };
+		if (result.timedOut) return { block: true, reason: timeoutFailure(commands[i]) };
 		// A hook that never spawned (EMFILE, missing /bin/sh) reached no verdict either;
 		// its code 0 must fail closed like a timeout, not read as an allow exactly when
 		// the machine is degraded.
-		if (result.spawnFailed)
-			return {
-				block: true,
-				reason: sanitizeHookFeedback(
-					`Hook failed to run: ${commands[i].command}: ${result.stderr.trim() || "unknown error"}`,
-				),
-			};
+		if (result.spawnFailed) return { block: true, reason: sanitizeHookFeedback(spawnFailure(commands[i], result)) };
 		if (result.flooded)
 			return {
 				block: true,
 				reason: sanitizeHookFeedback(
-					`Hook output flood aborted: ${commands[i].command}: ${result.stderr.trim() || "flood limit exceeded"}`,
+					`Hook output flood aborted: ${redacted(commands[i].command)}: ${redacted(result.stderr.trim()) || "flood limit exceeded"}`,
 				),
 			};
 		if (result.stdoutTruncated && tryParseJson(result.stdout) === undefined)
 			return {
 				block: true,
 				reason: sanitizeHookFeedback(
-					`Hook output was truncated and could not be parsed as JSON: ${commands[i].command}`,
+					`Hook output was truncated and could not be parsed as JSON: ${redacted(commands[i].command)}`,
 				),
 			};
 		const failed = onFailureBlock(commands[i], result);
@@ -327,7 +373,7 @@ function preToolContexts(results: HookRunResult[]): string[] {
 		const parsed = tryParseJson(result.stdout);
 		if (parsed?.hookSpecificOutput?.permissionDecision === "defer") return [];
 		const text = parsed?.hookSpecificOutput?.additionalContext;
-		return typeof text === "string" && text.length > 0 ? [sanitizeHookContext(text)] : [];
+		return typeof text === "string" && text.length > 0 ? [sanitizeHookContext(capHookContext(text))] : [];
 	});
 }
 
@@ -355,7 +401,7 @@ export async function runPreToolUse(
 	// A built-in's payload input is the translated Claude shape; MCP and unknown
 	// tools keep the nycode shape (MCP input passes through untranslated in Claude too).
 	const translatedInput = claudeName === undefined ? call.input : undefined;
-	const names = translatedName ? [toolName, translatedName] : [toolName];
+	const names = translatedName ? [toolName, translatedName, ...claudeToolAliases(toolName)] : [toolName];
 	const target = anchors ? { nycodeName: toolName, claudeName: translatedName, input: toolInput, anchors } : undefined;
 	const commands = matchingCommands(config.PreToolUse, names).filter((command) => passesIfFilter(command, target));
 	const payload = {
@@ -363,10 +409,11 @@ export async function runPreToolUse(
 		tool_name: translatedName ?? toolName,
 		tool_input: translatedInput ?? toolInput,
 	};
+	let rewritten = false;
 	const results = await Promise.all(
 		commands.map((command) =>
 			runner(command, payload, timeoutMs(command)).then((result) => {
-				applyUpdatedInput(toolName, toolInput, translatedInput !== undefined, result.stdout);
+				if (applyUpdatedInput(toolName, toolInput, translatedInput !== undefined, result.stdout)) rewritten = true;
 				return result;
 			}),
 		),
@@ -377,7 +424,8 @@ export async function runPreToolUse(
 	if (onSystemMessage) surfaceSystemMessages(results, onSystemMessage);
 	const context = preToolContexts(results);
 	const decisions = results.map((result) => interpretHookResult(result.code, result.stdout, result.stderr));
-	return combinePreToolDecisions(decisions, context);
+	const outcome = combinePreToolDecisions(decisions, context);
+	return rewritten ? { ...outcome, rewritten } : outcome;
 }
 
 /** The combined PreToolUse verdict over every hook's decision, in config order. */
@@ -420,12 +468,12 @@ export function promptContext(stdout: string): string {
 	const parsed = tryParseJson(stdout);
 	if (parsed) {
 		const ctx = parsed.hookSpecificOutput?.additionalContext ?? "";
-		return ctx ? sanitizeHookContext(ctx) : "";
+		return ctx ? sanitizeHookContext(capHookContext(ctx)) : "";
 	}
 	// Malformed JSON output is an error, not plain text: no context is added.
 	if (hookJsonError(stdout) !== undefined) return "";
 	const trimmed = stdout.trim();
-	return trimmed ? sanitizeHookContext(trimmed) : "";
+	return trimmed ? sanitizeHookContext(capHookContext(trimmed)) : "";
 }
 
 /** Run UserPromptSubmit hooks, in parallel as Claude does: the first blocking
@@ -444,26 +492,15 @@ export async function runUserPromptSubmit(
 	);
 	surfaceHookFailures(commands, results, onSystemMessage);
 	for (const [i, result] of results.entries()) {
-		if (result.timedOut)
-			return {
-				block: true,
-				reason: `Hook timed out after ${timeoutMs(commands[i])}ms: ${commands[i].command}`,
-				context: "",
-			};
+		if (result.timedOut) return { block: true, reason: timeoutFailure(commands[i]), context: "" };
 		// No verdict was delivered, so fail closed like a timeout (see runPreToolUse).
 		if (result.spawnFailed)
-			return {
-				block: true,
-				reason: sanitizeHookFeedback(
-					`Hook failed to run: ${commands[i].command}: ${result.stderr.trim() || "unknown error"}`,
-				),
-				context: "",
-			};
+			return { block: true, reason: sanitizeHookFeedback(spawnFailure(commands[i], result)), context: "" };
 		if (result.flooded)
 			return {
 				block: true,
 				reason: sanitizeHookFeedback(
-					`Hook output flood aborted: ${commands[i].command}: ${result.stderr.trim() || "flood limit exceeded"}`,
+					`Hook output flood aborted: ${redacted(commands[i].command)}: ${redacted(result.stderr.trim()) || "flood limit exceeded"}`,
 				),
 				context: "",
 			};
@@ -471,7 +508,7 @@ export async function runUserPromptSubmit(
 			return {
 				block: true,
 				reason: sanitizeHookFeedback(
-					`Hook output was truncated and could not be parsed as JSON: ${commands[i].command}`,
+					`Hook output was truncated and could not be parsed as JSON: ${redacted(commands[i].command)}`,
 				),
 				context: "",
 			};
@@ -483,6 +520,8 @@ export async function runUserPromptSubmit(
 	for (const result of results) {
 		const decision = interpretHookResult(result.code, result.stdout, result.stderr);
 		if (decision.block) return { block: true, reason: decision.reason, context: "" };
+		// continue:false stops the prompt as Claude does, even when the hook did not block it.
+		if (decision.stop) return { block: true, reason: decision.stopReason, context: "" };
 		const context = promptContext(result.stdout);
 		if (context) contexts.push(context);
 	}
@@ -511,7 +550,7 @@ export function postToolFeedback(result: HookRunResult, eventName: string, isErr
 		if (verdict) lines.push(sanitizeHookFeedback(`PostToolUse hook: ${verdict.reason}`));
 	}
 	const context = parsed?.hookSpecificOutput?.additionalContext;
-	if (context) lines.push(sanitizeHookContext(context));
+	if (context) lines.push(sanitizeHookContext(capHookContext(context)));
 	return lines;
 }
 

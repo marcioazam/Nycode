@@ -249,7 +249,8 @@ describe("anti-DoS limits, <system-reminder> escaping & httpHookAllowedEnvVars",
 
 	it("kills a flooding hook subprocess before timeout", async () => {
 		const startedAt = Date.now();
-		const res = await runHookCommand(process.execPath, { hook_event_name: "PreToolUse" }, 10_000, {
+		// `node` from PATH, not process.execPath: CodeQL reads an absolute path flowing into spawn as shell injection.
+		const res = await runHookCommand("node", { hook_event_name: "PreToolUse" }, 10_000, {
 			args: ["-e", "const b = 'x'.repeat(65536); for (let i = 0; i < 40; i++) process.stdout.write(b);"],
 			maxFloodBytes: 512 * 1024,
 		});

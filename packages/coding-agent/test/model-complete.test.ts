@@ -85,6 +85,8 @@ describe("completeText", () => {
 			registerTool: (tool: ToolDefinition) => {
 				if (tool.name === "web_fetch") webFetchTool = tool;
 			},
+			// web_fetch reads tools.timeouts.web_fetch per call; defaults apply.
+			getSettings: () => ({}),
 		} as unknown as ExtensionAPI;
 
 		webExtension(api);

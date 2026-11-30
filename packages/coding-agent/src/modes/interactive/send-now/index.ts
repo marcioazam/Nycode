@@ -32,7 +32,7 @@ type InputResult = { consume?: boolean; data?: string } | undefined;
 export interface SendNowHost extends QueueHost {
 	session: SessionView;
 	editor: QueueHost["editor"] & { handleInput(data: string): void; handleClaudeChord?(data: string): boolean };
-	defaultEditor: { onSubmit(text: string): unknown };
+	defaultEditor: { onSubmit(text: string, raw?: string): unknown };
 	renderer: { getFocusedComponent(): unknown };
 	keybindings: { matches(data: string, id: string): boolean };
 	clearAllQueues(): unknown;
@@ -116,9 +116,10 @@ export async function sendNow(host: SendNowHost, waitMs = WAIT_MS, options?: Sen
 		host.showError?.(`Enviar agora falhou ao ler as filas (${message(err)}); nada foi retirado.`);
 		return;
 	}
-	const captured = [[...queued.steering, ...queued.followUp].join("\n\n"), editorText(editor)]
-		.filter((t) => t.trim())
-		.join("\n\n");
+	const queuedText = [...queued.steering, ...queued.followUp].join("\n\n");
+	const captured = [queuedText, editorText(editor)].filter((t) => t.trim()).join("\n\n");
+	// What the user saw: paste markers unexpanded, so a pasted `!` is never run as a shell command.
+	const raw = [queuedText, editor.getText()].filter((t) => t.trim()).join("\n\n");
 	if (!captured.trim()) return;
 	inflight.add(host);
 	try {
@@ -146,7 +147,7 @@ export async function sendNow(host: SendNowHost, waitMs = WAIT_MS, options?: Sen
 			return;
 		}
 		try {
-			await host.defaultEditor.onSubmit(captured);
+			await host.defaultEditor.onSubmit(captured, raw);
 		} catch (err) {
 			const where = restore(host, session, editor, captured);
 			host.showError?.(`Enviar agora falhou ao submeter (${message(err)}); rascunho ${where}.`);

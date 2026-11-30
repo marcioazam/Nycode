@@ -48,6 +48,7 @@ Nycode resolves `@path` from the current working directory. The working director
 | `--mode text` | Select text output; still open the terminal UI when stdin and stdout are terminals |
 | `--mode json` | Run the supplied prompts, write JSONL events to stdout, then exit |
 | `--mode rpc` | Read JSONL commands from stdin and write responses and events to stdout until shutdown |
+| `--mode acp` | Serve the [Agent Client Protocol](https://agentclientprotocol.com) on stdin/stdout for editors such as Zed until stdin closes. Supported: `initialize`, `session/new` (absolute `cwd`), `session/prompt` (text, image, resource and resource_link blocks; message, thought and tool-call updates) and `session/cancel`; stdio and HTTP MCP servers sent in `session/new` join the session next to `mcp.json`. Not offered: `session/load`, SSE MCP servers and client file/terminal bridges |
 | `--export <input> [output]` | Export a session file to HTML and exit; derive the destination when `output` is omitted |
 
 RPC mode rejects `@file` arguments. JSON and RPC modes reserve stdout for protocol records. See [JSON Event Stream](json.md) and [RPC Protocol](rpc.md).
@@ -292,7 +293,7 @@ If a wrapper or another package manager provides Nycode, set `NYCODE_SELF_UPDATE
 export NYCODE_SELF_UPDATE_COMMAND="mise use -g npm:{packageName}@{version}"
 ```
 
-`nycode update` runs it only when GitHub Releases of marcioazam/nycode has a newer release, replacing `{packageName}`, `{version}`, and `{installSpec}` (`{packageName}@{version}`) with that release. The value is split on spaces. For arguments with spaces, use the `selfUpdateCommand` setting in `~/.nycode/agent/settings.json` instead, an argv array such as `["nix", "profile", "upgrade", "nycode"]`.
+`nycode update` runs it only when the project's GitHub Releases have a newer release, replacing `{packageName}`, `{version}`, and `{installSpec}` (`{packageName}@{version}`) with that release. The value is split on spaces. For arguments with spaces, use the `selfUpdateCommand` setting in `~/.nycode/agent/settings.json` instead, an argv array such as `["nix", "profile", "upgrade", "nycode"]`.
 
 ### Aliases and command options
 

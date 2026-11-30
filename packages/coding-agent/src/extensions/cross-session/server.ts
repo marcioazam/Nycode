@@ -173,7 +173,8 @@ export class CrossSessionServer {
 			if (!socket.destroyed) socket.write(encodeFrame({ kind: "ack", id, status: "idle" }));
 			return;
 		}
-		const clamped = Math.max(1, Math.min(Math.floor(maxWaitMs), MAX_NOTIFY_IDLE_MS));
+		// An explicit bound check (not Math.min) so the peer-supplied wait is visibly capped; NaN takes the cap.
+		const clamped = maxWaitMs < MAX_NOTIFY_IDLE_MS ? Math.max(1, Math.floor(maxWaitMs)) : MAX_NOTIFY_IDLE_MS;
 		const waiter: IdleWaiter = {
 			socket,
 			id,

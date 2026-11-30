@@ -5,9 +5,8 @@
  * Record: docs/pi-plan-modal-2026-11-14.md.
  */
 import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
-
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
-import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import { activeStep, STATES } from "./table.ts";
 import type { TodoItem } from "./utils.ts";
 

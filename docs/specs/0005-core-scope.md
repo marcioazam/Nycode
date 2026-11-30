@@ -120,16 +120,20 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | diagnostico | core | Registro de erros e avisos internos, trilha de spans (OTel) e `/doctor`; `/diagnostico` ou ctrl+e abre o modal e o rodapé mostra só a contagem (D-56) |
 | extension | code-blocks | core | Blocos de código sem cerca e sem borda, com fundo tingido pela cor da linguagem, realce por highlight.js e botão de copiar clicável (fullscreen) (D-56) |
 | extension | image-open | core | Clicar numa imagem do transcript a abre no visualizador do sistema (`/imagem` abre a última) e a imagem de resultado de tool ganha o fundo da tool (D-56) |
+| extension | hashline-edit | optional | Modo de edição por linha com tags `N#TAG` no `read` e tool `edit_lines` (achado 13 do audit oh-my-pi), opt-in por `NYCODE_EDIT_MODE=hashline` até o eval `eval:edit` |
 | extension | hook-msgs | core | Mensagens de hook, de gate, de subagente em segundo plano e de fim de run no ritmo das tools, com o fundo do estado (D-56) |
 | extension | commands | core | Comandos de barra do Claude Code |
+| extension | commit | optional | `/commit` seletivo (só arquivos que a sessão editou, `git commit --only`) e `/conflicts` com os blocos ours/base/theirs (achado 22 do audit oh-my-pi); zero tokens até ser invocado |
 | extension | completion-gate | core | Verificação antes de encerrar |
 | extension | context-imports | core | Imports @ do CLAUDE.md |
 | extension | context-usage | ui | Uso de contexto |
 | extension | cross-session | optional | Mensagens locais entre sessões via UDS (opt-in por `crossSession.enabled`; `list_agents` e `send_message` diferidas) |
+| extension | dap | optional | Tool `debug` sobre Debug Adapter Protocol (debugpy, lldb-dap, `dap.json` do usuário), exposição `deferred` (zero tokens até o `tool_search`), achado 23 do audit oh-my-pi, opt-in por `NYCODE_DAP=1` |
 | extension | dev-commands | ui | `/copy-code` e `/keybindings` |
 | extension | devin | core | Provider `devin`: modelos da assinatura Devin pelo login do Devin CLI, `/devin-status` e `/devin-refresh` (porte de pi-devin-plus 0.1.3; `docs/harness/devin-provider-2026-11-26.md`) |
 | extension | docs-pointer | core | Prompt menor |
 | extension | effort-sandwich | optional | Raciocínio high só no 1º turno do `pi -p` de topo (opt-in, spec 0009) |
+| extension | fallback-chains | optional | Cadeias declarativas de fallback via modelos virtuais (`retry.fallbackChains`) e semáforo por provedor (`maxInFlightRequests`), opt-in e bloqueadas sob `/travar-modelos` e `bench/` |
 | extension | env-settings | core | Variáveis de ambiente do settings do Claude |
 | extension | folha | core | Confirmações seguras em português, saídas em folha e `/painel` (D-56) |
 | extension | footer | ui | Rodapé só com os status das extensões |
@@ -151,6 +155,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | processos | core | `/ps`: árvore de processos da sessão com memória e `kill` |
 | extension | question | core | Pergunta ao usuário com opções |
 | extension | run | core | Processos em segundo plano e a seção de execução |
+| extension | secrets-obfuscator | optional | Placeholders HMAC no lugar de segredos nas requisições ao modelo e restauração nos argumentos de ferramenta (achado 20 do audit oh-my-pi), opt-in por `NYCODE_SECRETS_OBFUSCATE=1` |
 | extension | session-title | ui | Título da sessão |
 | extension | settings-flags | core | Flags de settings do Claude |
 | extension | skills-compat | core | Skills no formato do Claude Code |
@@ -160,6 +165,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | syntax-check | core | Erro de sintaxe após edição |
 | extension | thinking | ui | Nível de raciocínio |
 | extension | todo | core | Ferramenta de lista de tarefas |
+| extension | tool-guards | optional | Guardas de loop idêntico, `edit` impossível em stream e arquivo gerado (achado 14 do audit oh-my-pi), cada uma opt-in por `NYCODE_*` |
 | extension | travar-modelos | core | Trava global de modelos e esforços (D-56) |
 | extension | ui | ui | Editor, acessibilidade, `/diff` |
 | extension | ui-visual | ui | Cabeçalho e ícones |

@@ -582,6 +582,8 @@ process.stdin.resume();
 		);
 		client = new RpcClient({ cliPath: hangingScript, cwd: tmpDir, requestTimeoutMs: 5_000 });
 		await client.start();
-		await expect(client.send({ type: "get_state" }, 50)).rejects.toThrow(/Timeout waiting for response to get_state/);
+		await expect(client.send({ type: "get_state" }, { timeoutMs: 50 })).rejects.toThrow(
+			/Timeout waiting for response to get_state/,
+		);
 	}, 15_000);
 });

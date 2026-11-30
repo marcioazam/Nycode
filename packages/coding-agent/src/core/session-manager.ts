@@ -2617,9 +2617,12 @@ export class SessionManager {
 				MAX_CONCURRENT_SESSION_DISCOVERY_LOADS,
 				async (dir) => {
 					try {
-						return (await withFdRetry(() => readdir(dir), abortSignal))
-							.filter((file) => file.endsWith(".jsonl"))
-							.map((file) => join(dir, file));
+						return (
+							(await withFdRetry(() => readdir(dir), abortSignal))
+								.filter((file) => file.endsWith(".jsonl"))
+								// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- `file` is a readdir entry name of `dir` (no separators), so the join stays inside the sessions directory
+								.map((file) => join(dir, file))
+						);
 					} catch {
 						return [];
 					}

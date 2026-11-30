@@ -213,6 +213,8 @@ export type RpcCommand =
 
 	// Queue modes
 	| { id?: string; type: "set_steering_mode"; mode: "all" | "one-at-a-time" }
+	/** Cap event frames at `maxBytes` (>= 16 KiB); `null` removes the cap. Responses are never cut. */
+	| { id?: string; type: "set_frame_limit"; maxBytes: number | null }
 	| { id?: string; type: "set_follow_up_mode"; mode: "all" | "one-at-a-time" }
 
 	// Compaction
@@ -403,6 +405,7 @@ export type RpcResponse =
 
 	// Queue modes
 	| { id?: string; type: "response"; command: "set_steering_mode"; success: true }
+	| { id?: string; type: "response"; command: "set_frame_limit"; success: true }
 	| { id?: string; type: "response"; command: "set_follow_up_mode"; success: true }
 
 	// Compaction

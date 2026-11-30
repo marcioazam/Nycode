@@ -10,6 +10,7 @@ export {
 	loadExtensionFromFactory,
 	loadExtensions,
 } from "./loader.ts";
+export { createManagedTimers, ManagedTimers } from "./managed-timers.ts";
 export type {
 	ExtensionErrorListener,
 	ForkHandler,

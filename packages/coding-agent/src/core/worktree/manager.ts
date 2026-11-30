@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { promisify } from "node:util";
 import { errorMessage } from "../../extensions/_shared/util/values.ts";
 import { worktreeHooksSlot } from "../../extensions/hooks/bridge/fs-worktree-events.ts";
+import { buildSafeGitArgs, cleanGitEnv } from "../../utils/safe-git.ts";
 import { copyWorktreeIncludes } from "./include.ts";
 import { matchesPrRef, type PrProvider, type PrRef, parsePrRef } from "./pr-ref.ts";
 
@@ -77,7 +78,8 @@ export type ResolveFromPrResult =
 	| { kind: "not_found"; prRef?: PrRef; reason: string };
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
-	const { stdout } = await execFileAsync("git", args, { cwd });
+	// Repository config (fsmonitor, hooks, diff drivers) and inherited GIT_* redirections never run or steer it.
+	const { stdout } = await execFileAsync("git", buildSafeGitArgs(args), { cwd, env: cleanGitEnv() });
 	return stdout.trim();
 }
 
@@ -100,10 +102,13 @@ async function resolveDefaultBaseRef(repoCwd: string, configured?: string): Prom
 }
 
 function sanitizeWorktreeName(name: string | undefined): string {
-	const cleaned = (name ?? "")
-		.trim()
-		.replace(/[^A-Za-z0-9._-]+/g, "-")
-		.replace(/^-+|-+$/g, "");
+	const dashed = (name ?? "").trim().replace(/[^A-Za-z0-9._-]+/g, "-");
+	// Index scan instead of /^-+|-+$/: the regex retries `-+$` from every dash, quadratic on long dash runs.
+	let start = 0;
+	let end = dashed.length;
+	while (start < end && dashed[start] === "-") start++;
+	while (end > start && dashed[end - 1] === "-") end--;
+	const cleaned = dashed.slice(start, end);
 	if (!cleaned || /^\.+$/.test(cleaned)) return `wt-${randomUUID().slice(0, 8)}`;
 	return cleaned;
 }

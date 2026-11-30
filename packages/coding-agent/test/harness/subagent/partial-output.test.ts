@@ -31,7 +31,9 @@ writeFileSync(
 const call = (n) => ({ type: 'message_end', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash', arguments: { command: 'step-' + n } }] } })
 const shape = process.env.FAKE_SHAPE || 'tools-last'
 if (shape === 'tools-last') {
-	process.stdout.write([JSON.stringify(text), JSON.stringify(call(1)), JSON.stringify(call(2))].join('\\n') + '\\n')
+	// One write (well under PIPE_BUF): the parent reads all three turns together. Three writes could reach it in
+	// separate chunks under load, and the maxTurns kill after turn 2 would then drop step-2 before it arrives.
+	process.stdout.write([text, call(1), call(2)].map((m) => JSON.stringify(m) + '\\n').join(''))
 	setInterval(() => {}, 1000)
 } else if (shape === 'text-last') {
 	process.stdout.write(JSON.stringify(call(1)) + '\\n')

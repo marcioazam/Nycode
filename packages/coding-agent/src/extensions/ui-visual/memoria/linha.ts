@@ -7,7 +7,7 @@
  * cru em inglês (nycode memory.ts), então a ação vem dos args e o desfecho/contagem do texto.
  */
 import { visibleWidth } from "@nycode/tui";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { icon, nerdFont } from "../icons.ts";
 import { NASCE_MS, nasce } from "../moldura/nasce.ts";
 import { fitLine } from "../motion/chrome.ts";

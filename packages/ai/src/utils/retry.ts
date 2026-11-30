@@ -37,6 +37,11 @@ const NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN = buildProviderErrorPattern([
 const RETRYABLE_PROVIDER_ERROR_PATTERN = buildProviderErrorPattern([
 	// Generic provider load, HTTP status, and server-side transient failures.
 	"overloaded",
+	"throttling_exception",
+	"rate_limit_error",
+	"model_overloaded",
+	"high_demand",
+	'"code"\\s*:\\s*"?(?:429|500|502|503|504|529)(?![0-9])',
 	"server_busy",
 	"servers are currently busy",
 	"currently experiencing high demand",
@@ -179,9 +184,150 @@ export interface RetryPolicy {
 	baseDelayMs: number;
 	/** Optional cap for agent-level retry delays in ms. Defaults to 60 seconds. */
 	maxAgentDelayMs?: number;
+	/**
+	 * Optional wall-clock window in ms for pure network/connection drops in long-running
+	 * sessions (`/goal`). Strictly disabled when `NYCODE_OFFLINE=1` or `signal?.aborted`.
+	 */
+	maxConnectionRetryDurationMs?: number;
 }
 
 export const DEFAULT_MAX_AGENT_RETRY_DELAY_MS = 60_000;
+export const MAX_CONNECTION_RETRY_DELAY_MS = 60_000;
+
+export const CONTENT_FILTER_GUIDANCE =
+	"The previous response was blocked by the provider's content safety filter. Rephrase the response or tool arguments in neutral, technical terms without reproducing policy-triggering strings, and continue fulfilling the user's request.";
+
+export type RetryDecision =
+	| { readonly kind: "never"; readonly reason?: string }
+	| { readonly kind: "server-directed"; readonly delayMs: number }
+	| { readonly kind: "backoff"; readonly delayMs: number }
+	| { readonly kind: "fallback-http"; readonly reason: string }
+	| { readonly kind: "content-filter"; readonly guidance: string };
+
+const WEBSOCKET_MESSAGE_TOO_LARGE_PATTERN = buildProviderErrorPattern([
+	"WebsocketMessageTooLarge",
+	"websocket_message_too_large",
+	"message.?too.?(?:big|large)",
+	"frame.?too.?large",
+	"payload.?too.?large",
+	"(?:close\\s*code\\s*|websocket[^\\n]*\\b)1009\\b",
+]);
+
+const CONTENT_FILTER_ERROR_PATTERN = buildProviderErrorPattern([
+	"content_filter",
+	"content.?management.?policy",
+	"output blocked by content filtering",
+	"blocked by[^\\n]*safety.?filter",
+]);
+
+const NON_RETRYABLE_FATAL_ERROR_PATTERN = buildProviderErrorPattern([
+	"ContextWindowExceeded",
+	"context_length_exceeded",
+	"context.?window.?exceeded",
+	"maximum context length",
+	"prompt is too long",
+	"input is too long",
+	"invalid_api_key",
+	"authentication_error",
+	"invalid_grant",
+	"auth.?denial",
+	"invalid_json_schema",
+	"schema.?validation.?failed",
+	"invalid_function_parameters",
+]);
+
+const PURE_CONNECTION_ERROR_PATTERN = buildProviderErrorPattern([
+	"network.?error",
+	"connection.?error",
+	"connection.?refused",
+	"connection.?lost",
+	"connection.?closed",
+	"other side closed",
+	"fetch failed",
+	"getaddrinfo",
+	"(?<![a-z0-9_])(?:ECONNRESET|ECONNABORTED|ECONNREFUSED|ETIMEDOUT|EPIPE)(?![a-z0-9_])",
+	"connection reset by peer",
+	"ENOTFOUND",
+	"EAI_AGAIN",
+	"upstream.?connect",
+	"reset before headers",
+	"socket hang up",
+	"socket connection was closed",
+	"stream was interrupted",
+	"stream disconnected before completion",
+	"websocket.?closed",
+	"websocket.?error",
+	"websocket.?connection.?limit.?reached",
+]);
+
+const SERVER_DIRECTED_HINT_PATTERN = /(?:try again in|retry after)\s+(\d+(?:\.\d+)?)\s*(ms|s|sec|seconds)\b/i;
+
+export function getContentFilterGuidance(errorMessage?: string): string | undefined {
+	if (errorMessage !== undefined && !CONTENT_FILTER_ERROR_PATTERN.test(errorMessage)) {
+		return undefined;
+	}
+	return CONTENT_FILTER_GUIDANCE;
+}
+
+export function isOfflineRetryDisabled(signal?: AbortSignal): boolean {
+	if (signal?.aborted) return true;
+	return typeof process === "object" && process !== null && process.env?.NYCODE_OFFLINE === "1";
+}
+
+export function isPureConnectionErrorText(errorMessage: string): boolean {
+	if (!errorMessage) return false;
+	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage)) return false;
+	if (NON_RETRYABLE_FATAL_ERROR_PATTERN.test(errorMessage)) return false;
+	return PURE_CONNECTION_ERROR_PATTERN.test(errorMessage);
+}
+
+/**
+ * Classify an assistant message outcome into an explicit tagged `RetryDecision`.
+ */
+export function classifyAssistantRetry(
+	message: AssistantMessage,
+	options?: { readonly baseDelayMs?: number; readonly maxDelayMs?: number; readonly attempt?: number },
+): RetryDecision {
+	if (message.stopReason !== "error" || !message.errorMessage) {
+		return { kind: "never", reason: "not-error" };
+	}
+	const text = message.errorMessage;
+	if (WEBSOCKET_MESSAGE_TOO_LARGE_PATTERN.test(text)) {
+		return { kind: "fallback-http", reason: "WebSocket message exceeded frame size limit" };
+	}
+	if (CONTENT_FILTER_ERROR_PATTERN.test(text)) {
+		return { kind: "content-filter", guidance: CONTENT_FILTER_GUIDANCE };
+	}
+	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(text)) {
+		return { kind: "never", reason: "quota-or-limit" };
+	}
+	if (NON_RETRYABLE_FATAL_ERROR_PATTERN.test(text)) {
+		return { kind: "never", reason: "fatal-request-or-auth" };
+	}
+	if (!RETRYABLE_PROVIDER_ERROR_PATTERN.test(text)) {
+		return { kind: "never", reason: "non-retryable" };
+	}
+
+	const serverHintMatch = text.match(SERVER_DIRECTED_HINT_PATTERN);
+	if (serverHintMatch) {
+		const rawAmount = Number.parseFloat(serverHintMatch[1]!);
+		const unit = serverHintMatch[2]!.toLowerCase();
+		const hintedMs = unit === "ms" ? rawAmount : rawAmount * 1000;
+		if (Number.isFinite(hintedMs) && hintedMs >= 0) {
+			const maxDelay = options?.maxDelayMs ?? DEFAULT_MAX_AGENT_RETRY_DELAY_MS;
+			return { kind: "server-directed", delayMs: maxDelay > 0 ? Math.min(hintedMs, maxDelay) : hintedMs };
+		}
+	}
+
+	const delayMs = retryDelayMs(
+		{
+			baseDelayMs: options?.baseDelayMs ?? 1000,
+			maxAgentDelayMs: options?.maxDelayMs ?? DEFAULT_MAX_AGENT_RETRY_DELAY_MS,
+		},
+		options?.attempt ?? 1,
+	);
+	return { kind: "backoff", delayMs };
+}
 
 export function retryDelayMs(policy: Pick<RetryPolicy, "baseDelayMs" | "maxAgentDelayMs">, attempt: number): number {
 	const delay = policy.baseDelayMs * 2 ** Math.max(0, attempt - 1);
@@ -191,6 +337,8 @@ export function retryDelayMs(policy: Pick<RetryPolicy, "baseDelayMs" | "maxAgent
 
 /** Optional callbacks emitted by {@link retryAssistantCall} around each retry. */
 export interface RetryCallbacks {
+	/** Optional response headers lookup for `Retry-After` / `retry-after-ms` hints. */
+	getRetryHeaders?: (response: AssistantMessage) => Record<string, string | undefined> | undefined;
 	/** Emitted before the backoff sleep of each retry attempt (1-indexed). */
 	onRetryScheduled?: (
 		attempt: number,
@@ -202,6 +350,43 @@ export interface RetryCallbacks {
 	onRetryAttemptStart?: () => void | Promise<void>;
 	/** Emitted once when the loop ends: success if a later call completed normally. */
 	onRetryFinished?: (success: boolean, attempt: number, finalError?: string) => void | Promise<void>;
+}
+
+/**
+ * Parse a server-requested retry delay from `retry-after-ms` / `Retry-After` headers
+ * (numeric seconds or HTTP-date) or explicit `retry-after` hints in `errorMessage`.
+ */
+export function extractRetryAfterMs(
+	errorMessage: string | undefined,
+	headers?: Record<string, string | undefined>,
+	now = Date.now(),
+): number | undefined {
+	if (headers) {
+		for (const [key, rawValue] of Object.entries(headers)) {
+			if (rawValue === undefined) continue;
+			const trimmed = rawValue.trim();
+			if (!trimmed) continue;
+			const lower = key.toLowerCase();
+			if (lower === "retry-after-ms") {
+				const ms = Number(trimmed);
+				if (Number.isFinite(ms) && ms >= 0) return Math.ceil(ms);
+			} else if (lower === "retry-after") {
+				if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+					return Math.ceil(Number(trimmed) * 1000);
+				}
+				const parsedDate = Date.parse(trimmed);
+				if (!Number.isNaN(parsedDate)) {
+					return Math.max(0, parsedDate - now);
+				}
+			}
+		}
+	}
+	if (!errorMessage) return undefined;
+	const msMatch = /\bretry-after-ms\s*[:=]\s*(\d+(?:\.\d+)?)\b/i.exec(errorMessage);
+	if (msMatch) return Math.ceil(Number(msMatch[1]));
+	const secMatch = /\bretry[- ]after\s*(?:[:=]\s*|\s+)(\d+(?:\.\d+)?)\s*(?:s|sec|seconds)?\b/i.exec(errorMessage);
+	if (secMatch) return Math.ceil(Number(secMatch[1]) * 1000);
+	return undefined;
 }
 
 class RetrySleepAbortError extends Error {
@@ -253,6 +438,14 @@ export async function retryAssistantCall(
 	callbacks?: RetryCallbacks,
 ): Promise<AssistantMessage> {
 	const maxAttempts = policy?.enabled ? policy.maxRetries : 0;
+	const connectionWindowMs =
+		policy?.enabled &&
+		policy.maxConnectionRetryDurationMs !== undefined &&
+		policy.maxConnectionRetryDurationMs > 0 &&
+		!isOfflineRetryDisabled(signal)
+			? policy.maxConnectionRetryDurationMs
+			: 0;
+	const startedAt = Date.now();
 
 	let attempt = 0;
 	let lastRetry: { attempt: number; errorMessage: string } | undefined;
@@ -271,16 +464,40 @@ export async function retryAssistantCall(
 			return response;
 		}
 
+		const nextAttempt = attempt + 1;
+		const canRetryNormal = attempt < maxAttempts && isRetryableAssistantError(response);
+		const candidateDelayMs = policy ? Math.min(retryDelayMs(policy, nextAttempt), MAX_CONNECTION_RETRY_DELAY_MS) : 0;
+		const canRetryExtendedConnection =
+			!canRetryNormal &&
+			connectionWindowMs > 0 &&
+			!isOfflineRetryDisabled(signal) &&
+			Boolean(response.errorMessage && isPureConnectionErrorText(response.errorMessage)) &&
+			Date.now() - startedAt + candidateDelayMs <= connectionWindowMs;
+
 		// Non-retryable, or budget exhausted: return the final error message.
-		if (attempt >= maxAttempts || !isRetryableAssistantError(response)) {
+		if (!canRetryNormal && !canRetryExtendedConnection) {
 			if (lastRetry) await callbacks?.onRetryFinished?.(false, lastRetry.attempt, response.errorMessage);
 			return response;
 		}
 
-		attempt++;
+		const hintedDelayMs = extractRetryAfterMs(response.errorMessage, callbacks?.getRetryHeaders?.(response));
+		const maxDelay = policy?.maxAgentDelayMs ?? DEFAULT_MAX_AGENT_RETRY_DELAY_MS;
+		if (hintedDelayMs !== undefined && maxDelay > 0 && hintedDelayMs > maxDelay) {
+			if (lastRetry) await callbacks?.onRetryFinished?.(false, lastRetry.attempt, response.errorMessage);
+			return response;
+		}
+
+		attempt = nextAttempt;
 		lastRetry = { attempt, errorMessage: response.errorMessage || "Unknown error" };
-		const delayMs = retryDelayMs(policy!, attempt);
-		await callbacks?.onRetryScheduled?.(attempt, maxAttempts, delayMs, lastRetry.errorMessage);
+		const computedDelayMs = canRetryNormal ? retryDelayMs(policy!, attempt) : candidateDelayMs;
+		const delayMs =
+			hintedDelayMs === undefined
+				? computedDelayMs
+				: maxDelay > 0
+					? Math.min(maxDelay, Math.max(computedDelayMs, hintedDelayMs))
+					: Math.max(computedDelayMs, hintedDelayMs);
+		const effectiveMaxAttempts = canRetryNormal ? maxAttempts : Math.max(maxAttempts, attempt);
+		await callbacks?.onRetryScheduled?.(attempt, effectiveMaxAttempts, delayMs, lastRetry.errorMessage);
 
 		// Normalize aborts during retry backoff to the same AssistantMessage shape as
 		// provider stream aborts, so callers do not need to care when cancellation happened.
@@ -298,6 +515,56 @@ export async function retryAssistantCall(
 	}
 }
 
+/** A structured `code`/`error_code` field of 3-5 digits in a JSON error body. */
+const BUSINESS_CODE_PATTERN = /"(?:error_)?code"\s*:\s*"?([0-9]{3,5})(?![0-9])/gi;
+
+/**
+ * Structured gateway business error codes emitted in JSON bodies by OpenAI/Anthropic-compatible
+ * gateways (Z.ai/BigModel, MiniMax, Qwen, DeepSeek, corporate relays).
+ *
+ * - `true`: transient upstream/rate-limit/network code, safe to retry
+ * - `false`: deterministic auth, quota, parameter, or unknown-model failure, fail immediately
+ */
+const PROVIDER_BUSINESS_CODE_RETRYABLE: Readonly<Record<string, boolean>> = {
+	// Server / upstream internal error wrapped in HTTP 200/400/500 JSON payload
+	"500": true,
+	// Z.ai / BigModel / gateway auth & credential failures
+	"1001": false,
+	"1002": false,
+	"1003": false,
+	"1004": false,
+	"1006": false,
+	// Account arrears / quota / plan exhaustion
+	"1113": false,
+	"1308": false,
+	"1309": false,
+	// Invalid request parameters / unsupported field
+	"1210": false,
+	"1214": false,
+	// Encapsulated upstream network / rate-limit / concurrency / overload
+	"1234": true,
+	"1302": true,
+	"1303": true,
+	"1305": true,
+	// Model not found or offline
+	"3006": false,
+	"3007": false,
+};
+
+/** Whether a gateway business code in the error makes it retryable: false on any deterministic code, true on a
+ * transient one, undefined when no known code appears. */
+export function classifyProviderBusinessCode(errorMessage: string): boolean | undefined {
+	let sawRetryable = false;
+	for (const match of errorMessage.matchAll(BUSINESS_CODE_PATTERN)) {
+		const code = match[1];
+		if (!code) continue;
+		const verdict = PROVIDER_BUSINESS_CODE_RETRYABLE[code];
+		if (verdict === false) return false;
+		if (verdict === true) sawRetryable = true;
+	}
+	return sawRetryable ? true : undefined;
+}
+
 /**
  * Classifies whether a failed assistant message looks like a transient provider
  * or transport error, so callers can decide if the last assistant turn should be
@@ -311,5 +578,8 @@ export function isRetryableAssistantError(message: AssistantMessage): boolean {
 	if (message.stopReason !== "error" || !message.errorMessage) return false;
 	const errorMessage = message.errorMessage;
 	if (NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN.test(errorMessage)) return false;
+	if (NON_RETRYABLE_FATAL_ERROR_PATTERN.test(errorMessage)) return false;
+	const businessVerdict = classifyProviderBusinessCode(errorMessage);
+	if (businessVerdict !== undefined) return businessVerdict;
 	return RETRYABLE_PROVIDER_ERROR_PATTERN.test(errorMessage);
 }

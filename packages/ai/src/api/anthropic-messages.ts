@@ -61,6 +61,7 @@ import {
 import { getProviderEnvValue } from "../utils/provider-env.ts";
 import { retryProviderRequest } from "../utils/provider-retry.ts";
 import { sanitizeSurrogates } from "../utils/sanitize-unicode.ts";
+import { withEnvStreamIdleTimeout } from "../utils/stream-idle.ts";
 import { ToolCallArgumentsStream } from "../utils/streaming-json.ts";
 import { getSystemMessageText, renderSystemMessageUpdate, SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "../utils/text.ts";
 import {
@@ -77,7 +78,7 @@ import {
 	type UnsupportedStrictSchemaKeywordCheck,
 } from "./constrained-sampling.ts";
 import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "./github-copilot-headers.ts";
-import { adjustMaxTokensForThinking, buildBaseOptions, clampMaxTokensToContext } from "./simple-options.ts";
+import { adjustMaxTokensForThinking, buildBaseOptions, fitOutputTokensToContextWindow } from "./simple-options.ts";
 import {
 	hasExceededStrictToolLimits,
 	isStrictToolLimitErrorMessage,
@@ -403,55 +404,6 @@ function resolveEffectivePricingModel(
 		}
 	}
 	return model;
-}
-
-function buildSystemBlocks(
-	initialSystemText: string,
-	isOAuthToken: boolean,
-	cacheControl?: CacheControlEphemeral,
-): MessageCreateParamsStreaming["system"] {
-	const splitIndex = initialSystemText.indexOf(SYSTEM_PROMPT_DYNAMIC_BOUNDARY);
-	const textBlocks: string[] = [];
-	if (splitIndex !== -1) {
-		const staticText = initialSystemText.slice(0, splitIndex).trim();
-		const dynamicText = initialSystemText
-			.slice(splitIndex + SYSTEM_PROMPT_DYNAMIC_BOUNDARY.length)
-			.replaceAll(SYSTEM_PROMPT_DYNAMIC_BOUNDARY, "")
-			.trim();
-		if (staticText) textBlocks.push(sanitizeSurrogates(staticText));
-		if (dynamicText) textBlocks.push(sanitizeSurrogates(dynamicText));
-	} else if (initialSystemText) {
-		textBlocks.push(sanitizeSurrogates(initialSystemText));
-	}
-
-	if (isOAuthToken) {
-		// Anthropic permits at most 4 cache_control blocks per request (tools + system + messages).
-		// When the system prompt splits into static and dynamic blocks, omit cache_control on the
-		// tiny identity block so [identity, static(mark), dynamic(mark)] + tools + messages stays <= 4.
-		const markIdentity = Boolean(cacheControl) && textBlocks.length < 2;
-		const system: NonNullable<MessageCreateParamsStreaming["system"]> = [
-			{
-				type: "text",
-				text: "You are Claude Code, Anthropic's official CLI for Claude.",
-				...(markIdentity && cacheControl ? { cache_control: cacheControl } : {}),
-			},
-		];
-		for (const text of textBlocks) {
-			system.push({
-				type: "text",
-				text,
-				...(cacheControl ? { cache_control: cacheControl } : {}),
-			});
-		}
-		return system;
-	}
-
-	if (textBlocks.length === 0) return undefined;
-	return textBlocks.map((text) => ({
-		type: "text" as const,
-		text,
-		...(cacheControl ? { cache_control: cacheControl } : {}),
-	}));
 }
 
 function getAnthropicCompat(model: Model<"anthropic-messages">) {
@@ -1202,7 +1154,11 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 				return open === undefined ? undefined : { ...open, block: output.content[open.contentIndex]! };
 			};
 
-			for await (const event of iterateAnthropicEvents(response, options?.signal)) {
+			for await (const event of withEnvStreamIdleTimeout(
+				iterateAnthropicEvents(response, options?.signal),
+				options?.env,
+				options?.signal,
+			)) {
 				await options?.onProviderStreamEvent?.(event, model);
 				if (event.type === "message_start") {
 					output.responseId = event.message.id;
@@ -1524,13 +1480,19 @@ export const streamSimple: StreamFunction<"anthropic-messages", SimpleStreamOpti
 		options.thinkingBudgets,
 	);
 
-	const maxTokens = clampMaxTokensToContext(model, context, adjusted.maxTokens);
-
+	const fit = fitOutputTokensToContextWindow(model, context, adjusted.maxTokens, adjusted.thinkingBudget);
+	if (fit.kind !== "thinking") {
+		return stream(model, context, {
+			...base,
+			maxTokens: fit.maxTokens,
+			thinkingEnabled: false,
+		} satisfies AnthropicOptions);
+	}
 	return stream(model, context, {
 		...base,
-		maxTokens,
+		maxTokens: fit.maxTokens,
 		thinkingEnabled: true,
-		thinkingBudgetTokens: Math.min(adjusted.thinkingBudget, Math.max(0, maxTokens - 1024)),
+		thinkingBudgetTokens: fit.thinkingBudgetTokens,
 	} satisfies AnthropicOptions);
 };
 
@@ -1755,6 +1717,15 @@ function buildParams(
 		model.reasoning && options?.thinkingEnabled === false && model.thinkingLevelMap?.off !== null;
 	// Effort cannot change between messages while thinking is disabled, so "off" sends no effort markers.
 	const effortMessages = model.compat?.supportsMidConvoEffort === true && !thinkingDisabled;
+	const toolCacheControl = compat.supportsCacheControlOnTools ? cacheControl : undefined;
+	const requestTools = nativeToolChanges ? initialTools : getCurrentTools(context.messages);
+	const sanitizedInitialSystem = initialSystemText ? sanitizeSurrogates(initialSystemText) : "";
+	const systemBlocks = buildAnthropicSystemBlocks(sanitizedInitialSystem, isOAuthToken, cacheControl);
+	const systemCacheBreakpoints = systemBlocks.filter((block) => block.cache_control !== undefined).length;
+	const toolCacheBreakpoints = toolCacheControl && requestTools.length > 0 ? 1 : 0;
+	const maxMessageCacheBreakpoints = cacheControl
+		? Math.max(0, ANTHROPIC_MAX_CACHE_BREAKPOINTS - systemCacheBreakpoints - toolCacheBreakpoints)
+		: 0;
 	const converted = convertMessages(
 		conversationMessages,
 		isOAuthToken,
@@ -1762,6 +1733,7 @@ function buildParams(
 		compat.allowEmptySignature,
 		effortMessages ? model.provider : undefined,
 		nativeToolChanges ? convertToolDefinitions : undefined,
+		maxMessageCacheBreakpoints,
 	);
 	const activeEffort = options?.effort ?? "high";
 	const contextManagementBuilt = flags.disableContextManagement
@@ -1783,10 +1755,7 @@ function buildParams(
 		...(contextManagementBuilt ? { context_management: contextManagementBuilt.param } : {}),
 	};
 
-	// For OAuth tokens, we MUST include Claude Code identity; split static/dynamic system prompt
-	// blocks on SYSTEM_PROMPT_DYNAMIC_BOUNDARY while staying within Anthropic's 4 cache_control limit.
-	const systemBlocks = buildSystemBlocks(initialSystemText, isOAuthToken, cacheControl);
-	if (systemBlocks) {
+	if (systemBlocks.length > 0) {
 		params.system = systemBlocks;
 	}
 
@@ -1800,18 +1769,14 @@ function buildParams(
 		params.temperature = options.temperature;
 	}
 
-	const toolCacheControl = compat.supportsCacheControlOnTools ? cacheControl : undefined;
 	if (nativeToolChanges) {
 		// Initial tools stay active with the cache breakpoint on the last one, followed by the
 		// placeholder. The list never changes afterwards: later tools are defined by value in
 		// `tool_addition` blocks and withdrawn by `tool_removal`, so the cached prefix survives
 		// every tool change.
 		params.tools = [...convertToolDefinitions(initialTools, toolCacheControl), DEFERRED_TOOL_PLACEHOLDER];
-	} else {
-		const tools = getCurrentTools(context.messages);
-		if (tools.length > 0) {
-			params.tools = convertToolDefinitions(tools, toolCacheControl);
-		}
+	} else if (requestTools.length > 0) {
+		params.tools = convertToolDefinitions(requestTools, toolCacheControl);
 	}
 
 	if (thinkingDisabled) {
@@ -1878,6 +1843,99 @@ function buildParams(
 	};
 }
 
+const ANTHROPIC_MAX_CACHE_BREAKPOINTS = 4;
+const ANTHROPIC_CHECKPOINT_INTERVAL = 15;
+const ANTHROPIC_CHECKPOINT_MIN_MESSAGES = 20;
+const SYSTEM_CWD_SECTION = /(?:\n\n)?(<cwd>\n[^\n]*\n<\/cwd>)(?=\n\n|$)/;
+
+type AnthropicSystemTextBlock = {
+	type: "text";
+	text: string;
+	cache_control?: CacheControlEphemeral;
+};
+
+/**
+ * Build Anthropic `system` blocks. The text splits at SYSTEM_PROMPT_DYNAMIC_BOUNDARY into a static and a dynamic
+ * cached block (Claude Code audit finding 22), and the volatile `<cwd>` section leaves the cached prefix so sessions
+ * in different worktrees share the static `tools + system` cache. With a split the tiny identity block stays
+ * unmarked so the system side spends at most two of Anthropic's four cache breakpoints.
+ */
+function buildAnthropicSystemBlocks(
+	sanitizedSystemText: string,
+	isOAuthToken: boolean,
+	cacheControl?: CacheControlEphemeral,
+): AnthropicSystemTextBlock[] {
+	const boundary = sanitizedSystemText.indexOf(SYSTEM_PROMPT_DYNAMIC_BOUNDARY);
+	const segments = (
+		boundary === -1
+			? [sanitizedSystemText]
+			: [
+					sanitizedSystemText.slice(0, boundary).trim(),
+					sanitizedSystemText
+						.slice(boundary + SYSTEM_PROMPT_DYNAMIC_BOUNDARY.length)
+						.replaceAll(SYSTEM_PROMPT_DYNAMIC_BOUNDARY, "")
+						.trim(),
+				]
+	).filter((segment) => segment.length > 0);
+	const blocks: AnthropicSystemTextBlock[] = [];
+	if (isOAuthToken) {
+		blocks.push({
+			type: "text",
+			text: "You are Claude Code, Anthropic's official CLI for Claude.",
+			...(cacheControl && segments.length < 2 ? { cache_control: cacheControl } : {}),
+		});
+	}
+	for (const segment of segments) blocks.push(...systemSegmentBlocks(segment, cacheControl));
+	return blocks;
+}
+
+/** One system segment as a cached block, with a `<cwd>` section moved out into a trailing uncached block. */
+function systemSegmentBlocks(
+	text: string,
+	cacheControl: CacheControlEphemeral | undefined,
+): AnthropicSystemTextBlock[] {
+	if (!cacheControl) return [{ type: "text", text }];
+	const cwdMatch = SYSTEM_CWD_SECTION.exec(text);
+	if (!cwdMatch) return [{ type: "text", text, cache_control: cacheControl }];
+	const before = text.slice(0, cwdMatch.index);
+	const after = text.slice(cwdMatch.index + cwdMatch[0].length);
+	const staticText = before.length > 0 ? `${before}${after}` : after.replace(/^\n\n/, "");
+	const cwdBlock: AnthropicSystemTextBlock = { type: "text", text: cwdMatch[1] };
+	return staticText.length > 0
+		? [{ type: "text", text: staticText, cache_control: cacheControl }, cwdBlock]
+		: [cwdBlock];
+}
+
+function attachMessageCacheControl(message: MessageParam, cacheControl: CacheControlEphemeral): boolean {
+	if (message.role !== "user" && message.role !== "system") return false;
+	if (Array.isArray(message.content)) {
+		const lastBlock = message.content[message.content.length - 1];
+		if (
+			lastBlock &&
+			(lastBlock.type === "text" ||
+				lastBlock.type === "image" ||
+				lastBlock.type === "tool_result" ||
+				lastBlock.type === "tool_addition" ||
+				lastBlock.type === "tool_removal")
+		) {
+			(lastBlock as { cache_control?: CacheControlEphemeral }).cache_control = cacheControl;
+			return true;
+		}
+		return false;
+	}
+	if (typeof message.content === "string") {
+		message.content = [
+			{
+				type: "text",
+				text: message.content,
+				cache_control: cacheControl,
+			},
+		];
+		return true;
+	}
+	return false;
+}
+
 // Normalize tool call IDs to match Anthropic's required pattern and length
 function normalizeToolCallId(id: string): string {
 	return id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
@@ -1905,6 +1963,7 @@ function convertMessages(
 	managedProvider?: string,
 	/** Converts tool definitions for native `tool_addition` blocks; undefined when tool changes are not native. */
 	convertToolDefinitions?: (tools: Tool[]) => BetaTool[],
+	maxMessageCacheBreakpoints = cacheControl ? 2 : 0,
 ): ConvertedAnthropicMessages {
 	const params: MessageParam[] = [];
 	const assistantLevels = new Map<number, AnthropicEffort>();
@@ -2075,30 +2134,18 @@ function convertMessages(
 
 	flushPendingSystemMessages();
 
-	// Add cache_control to the last user or system message to cache conversation history
-	if (cacheControl && params.length > 0) {
-		const lastMessage = params[params.length - 1];
-		if (lastMessage.role === "user" || lastMessage.role === "system") {
-			if (Array.isArray(lastMessage.content)) {
-				const lastBlock = lastMessage.content[lastMessage.content.length - 1];
-				if (
-					lastBlock &&
-					(lastBlock.type === "text" ||
-						lastBlock.type === "image" ||
-						lastBlock.type === "tool_result" ||
-						lastBlock.type === "tool_addition" ||
-						lastBlock.type === "tool_removal")
-				) {
-					(lastBlock as any).cache_control = cacheControl;
+	// Add cache_control to an optional stable checkpoint (every 15 messages) and the tail message,
+	// staying strictly within Anthropic's 4-breakpoint limit and monotonic TTL order.
+	if (cacheControl && params.length > 0 && maxMessageCacheBreakpoints >= 1) {
+		const tailAttached = attachMessageCacheControl(params[params.length - 1], cacheControl);
+		const remainingSlots = maxMessageCacheBreakpoints - (tailAttached ? 1 : 0);
+		if (remainingSlots >= 1 && params.length >= ANTHROPIC_CHECKPOINT_MIN_MESSAGES) {
+			const baseAnchor =
+				Math.floor((params.length - 2) / ANTHROPIC_CHECKPOINT_INTERVAL) * ANTHROPIC_CHECKPOINT_INTERVAL;
+			for (let index = baseAnchor; index >= Math.max(0, baseAnchor - 3); index--) {
+				if (index < params.length - 1 && attachMessageCacheControl(params[index], cacheControl)) {
+					break;
 				}
-			} else if (typeof lastMessage.content === "string") {
-				lastMessage.content = [
-					{
-						type: "text",
-						text: lastMessage.content,
-						cache_control: cacheControl,
-					},
-				] as any;
 			}
 		}
 	}
@@ -2183,7 +2230,7 @@ function convertTools(
 			disablePreferredStrictTools && prefersJsonSchemaStrictSampling(tool)
 				? undefined
 				: resolveJsonSchemaStrictSampling(tool, supportsStrictTools, isAnthropicStrictUnsupportedKeyword);
-		const parameters = getJsonSchemaToolParameters(tool, strict);
+		const parameters = getJsonSchemaToolParameters(tool, strict, isAnthropicStrictUnsupportedKeyword);
 		const schema = parameters as {
 			properties?: unknown;
 			required?: string[];

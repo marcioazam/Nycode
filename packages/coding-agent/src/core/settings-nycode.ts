@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { getAgentDir } from "../config.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import type { Settings } from "./settings-schema.ts";
+import { resolveToolTimeoutMs } from "./tools/timeouts.ts";
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
@@ -39,9 +40,11 @@ export interface NycodeSettings {
 		instructionFiles: InstructionFilesSetting;
 	};
 	subagent: { respawn: boolean };
+	/** `timeouts` are in ms, already clamped to the bounds of `TOOL_TIMEOUTS_MS`. */
 	tools: {
 		bash: { backgroundOnTimeout: boolean };
 		edit: { requireReadBeforeEdit: ReadBeforeEditSetting };
+		timeouts: Record<ConfigurableToolTimeout, number>;
 	};
 	fallback: {
 		model?: string;
@@ -67,6 +70,9 @@ export interface NycodeSettings {
 	terminal: { uiState: string; reducedMotion: boolean; nerdFont: boolean | "auto"; asciiIcons: boolean };
 	mcp: { configPath: string };
 }
+
+/** Tool timeouts `tools.timeouts` can set. */
+export type ConfigurableToolTimeout = "bash" | "web_fetch" | "mcp_call" | "extension_tool_call";
 
 /** How one key is read: from the variable text and from the settings.json value. Both return undefined when malformed. */
 interface Field<T> {
@@ -271,6 +277,12 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 					d.tools.edit.requireReadBeforeEdit,
 				),
 			},
+			timeouts: {
+				bash: toolTimeout("bash", settings),
+				web_fetch: toolTimeout("web_fetch", settings),
+				mcp_call: toolTimeout("mcp_call", settings),
+				extension_tool_call: toolTimeout("extension_tool_call", settings),
+			},
 		},
 		fallback: {
 			model: pickOptional(TEXT, undefined, settings.fallback?.model),
@@ -327,4 +339,8 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 		},
 		mcp: { configPath: pick(TEXT, env.NYCODE_MCP_CONFIG, settings.mcp?.configPath, join(getAgentDir(), "mcp.json")) },
 	};
+}
+
+function toolTimeout(kind: ConfigurableToolTimeout, settings: Settings): number {
+	return resolveToolTimeoutMs(kind, pickOptional(integerAtLeast(1), undefined, settings.tools?.timeouts?.[kind]));
 }

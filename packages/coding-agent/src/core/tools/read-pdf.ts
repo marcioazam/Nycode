@@ -134,7 +134,9 @@ function extractStreamText(src: string): string {
 	const out: string[] = [];
 	let pending: string | undefined;
 	const re =
-		/\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]*>|\[(?:[^[\]]|\((?:\\.|[^\\()])*\))*\]|\b(?:Tj|TJ|T\*|Td|TD|ET)\b|['"]/g;
+		// Inside `[...]` a parenthesis only opens a string: letting `[^[\]]` also take `(` made the two branches
+		// ambiguous and the scan exponential (CodeQL js/redos).
+		/\((?:\\.|[^\\()])*\)|<[0-9A-Fa-f\s]*>|\[(?:[^[\]()]|\((?:\\.|[^\\()])*\))*\]|\b(?:Tj|TJ|T\*|Td|TD|ET)\b|['"]/g;
 	for (const [t] of src.matchAll(re)) {
 		if (t[0] === "(" || t[0] === "<") pending = decodePdfString(t);
 		else if (t[0] === "[") {

@@ -30,6 +30,7 @@ import { killTrackedDetachedChildren } from "../../utils/shell.ts";
 import { writeDiagnosticsToStderr } from "../diagnostics-stderr.ts";
 import { type Theme, theme } from "../interactive/theme/theme.ts";
 import { toJsonEvent } from "../json-event.ts";
+import { MIN_FRAME_LIMIT_BYTES, serializeLimited } from "./frame-limit.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";
 import { collectSlashCommands, RpcControlPlane } from "./rpc-control.ts";
 import type {
@@ -59,6 +60,11 @@ export type {
 	RpcSessionState,
 } from "./rpc-types.ts";
 
+// Commands that replace the session; they run one at a time and later commands wait for them.
+const SESSION_SWITCH_COMMANDS: ReadonlySet<string> = new Set(["new_session", "switch_session", "fork", "clone"]);
+// Commands that must act at once, even while a session switch is pending.
+const IMMEDIATE_COMMANDS: ReadonlySet<string> = new Set(["abort", "steer", "abort_retry", "abort_bash"]);
+
 /**
  * Run in RPC mode.
  * Listens for JSON commands on stdin, outputs events and responses on stdout.
@@ -71,6 +77,11 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 
 	const output = (obj: RpcResponse | RpcExtensionUIRequest | RpcControlRequest | RpcPromptErrorEvent | object) => {
 		writeRawStdout(serializeJsonLine(obj));
+	};
+	// Event frame cap set by `set_frame_limit` (audit finding 21); undefined keeps v1's unbounded frames.
+	let frameLimit: number | undefined;
+	const outputEvent = (event: object) => {
+		writeRawStdout(frameLimit === undefined ? serializeJsonLine(event) : serializeLimited(event, frameLimit));
 	};
 
 	const controlPlane = new RpcControlPlane((req) => {
@@ -361,7 +372,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		unsubscribe?.();
 		unsubscribeBackpressure?.();
 		unsubscribe = session.subscribe((event) => {
-			output(toJsonEvent(event));
+			outputEvent(toJsonEvent(event));
 			if (event.type === "agent_settled") {
 				checkShutdownRequested();
 			}
@@ -626,6 +637,15 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				return success(id, "set_steering_mode");
 			}
 
+			case "set_frame_limit": {
+				// Wire input: a client may send anything here.
+				const max = command.maxBytes;
+				if (max !== null && (typeof max !== "number" || !Number.isFinite(max) || max < MIN_FRAME_LIMIT_BYTES))
+					return error(id, "set_frame_limit", `maxBytes must be null or a number >= ${MIN_FRAME_LIMIT_BYTES}`);
+				frameLimit = max ?? undefined;
+				return success(id, "set_frame_limit");
+			}
+
 			case "set_follow_up_mode": {
 				session.setFollowUpMode(command.mode);
 				return success(id, "set_follow_up_mode");
@@ -800,15 +820,30 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	async function shutdown(exitCode = 0, signal?: NodeJS.Signals): Promise<void> {
 		if (shuttingDown) return;
 		shuttingDown = true;
-		for (const pending of [...pendingExtensionRequests.values()]) {
+		// Stop reading first, so no command starts against a runtime that is being disposed.
+		detachInput();
+		for (const [id, pending] of pendingExtensionRequests) {
+			pendingExtensionRequests.delete(id);
 			pending.abortController.abort();
+			pending.reject(new Error("RPC mode is shutting down"));
 		}
-		pendingExtensionRequests.clear();
 		controlPlane.dispose();
 		unsubscribe?.();
 		unsubscribeBackpressure?.();
-		await runtimeHost.dispose();
-		detachInput();
+		let disposeTimer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			await Promise.race([
+				runtimeHost.dispose(),
+				new Promise<void>((resolve) => {
+					disposeTimer = setTimeout(resolve, 5_000);
+					disposeTimer.unref?.();
+				}),
+			]);
+		} catch {
+			// Best-effort runtime disposal during shutdown.
+		} finally {
+			if (disposeTimer !== undefined) clearTimeout(disposeTimer);
+		}
 		process.stdin.pause();
 		if (signal !== "SIGTERM") {
 			await flushRawStdout();
@@ -829,7 +864,12 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		void shutdown();
 	}
 
+	// Session switches run one at a time and every later command waits for them, so a pipelined
+	// `new_session` + `prompt` never runs the prompt against the session being replaced.
+	let sessionSwitch: Promise<unknown> = Promise.resolve();
+
 	const handleInputLine = async (line: string) => {
+		if (shuttingDown) return;
 		let parsed: unknown;
 		try {
 			parsed = JSON.parse(line);
@@ -875,12 +915,28 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 			}
 		}
 
+		// Trust boundary: wire input. Anything but an object would crash the handlers below.
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+			output(error(undefined, "parse", "Command must be a JSON object"));
+			await waitForRawStdoutBackpressure();
+			return;
+		}
+
 		const command = parsed as RpcCommand;
 		activeCommands++;
 		try {
 			let response: RpcResponse | undefined;
 			try {
-				response = await handleCommand(command);
+				if (IMMEDIATE_COMMANDS.has(command.type)) {
+					response = await handleCommand(command);
+				} else if (SESSION_SWITCH_COMMANDS.has(command.type)) {
+					const run = sessionSwitch.then(() => handleCommand(command));
+					sessionSwitch = run.catch(() => {});
+					response = await run;
+				} else {
+					await sessionSwitch;
+					response = await handleCommand(command);
+				}
 			} finally {
 				activeCommands--;
 			}

@@ -102,11 +102,28 @@ function isOverflowSpace(character: string): boolean {
  * please wait before trying again." which would match the /too many tokens/i overflow
  * pattern without this exclusion.
  */
+const MEDIA_PAYLOAD_REJECTED_PATTERNS = [
+	/\b(?:image|media|audio|video|pdf|document|attachment)s?\s+(?:payload\s+)?(?:exceeds?|is too large|dimensions?\s+exceed)/i,
+	/\btoo many images\b/i,
+	/\bimage_too_large\b/i,
+];
+
 const NON_OVERFLOW_PATTERNS = [
 	/^(Throttling error|Service unavailable):/i, // AWS Bedrock non-overflow errors (human-readable prefixes from formatBedrockError)
 	/rate limit/i, // Generic rate limiting
 	/too many requests/i, // Generic HTTP 429 style
+	...MEDIA_PAYLOAD_REJECTED_PATTERNS, // Explicit media/image byte, dimension, or count rejections (compacting text will not fix media limits)
 ];
+
+/**
+ * Check whether an assistant error represents a media/image/document payload rejection
+ * (e.g. HTTP 413/400 `image exceeds 5 MB maximum` or `too many images`) rather than a
+ * text token context-window overflow.
+ */
+export function isMediaPayloadRejected(message: AssistantMessage): boolean {
+	if (message.stopReason !== "error" || !message.errorMessage) return false;
+	return MEDIA_PAYLOAD_REJECTED_PATTERNS.some((pattern) => pattern.test(message.errorMessage!));
+}
 
 /**
  * Check if an assistant message represents a context overflow error.

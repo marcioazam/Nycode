@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { AssistantMessage, ImageContent } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionShutdownEvent } from "../src/index.ts";
@@ -255,5 +258,81 @@ describe("runPrintMode", () => {
 		} finally {
 			if (platformDescriptor) Object.defineProperty(process, "platform", platformDescriptor);
 		}
+	});
+});
+
+describe("runPrintMode exit codes and bounded output (audit 01, 26)", () => {
+	it.each([
+		"error",
+		"aborted",
+		"length",
+	] as const)("returns 1 in json mode when the turn ends with %s", async (stopReason) => {
+		const runtimeHost = createRuntimeHost(createAssistantMessage({ stopReason, errorMessage: "boom" }));
+		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+		const exitCode = await runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], {
+			mode: "json",
+			messages: ["hi"],
+		});
+		expect(exitCode).toBe(1);
+		expect(errorSpy).toHaveBeenCalled();
+	});
+
+	it("writes the final answer to --output-last-message and refuses a symlinked target", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "nycode-last-message-"));
+		try {
+			const file = join(dir, "last.txt");
+			writeFileSync(file, "stale content that is longer");
+			const exitCode = await runPrintMode(
+				createRuntimeHost(createAssistantMessage({ text: "final answer" })) as unknown as Parameters<
+					typeof runPrintMode
+				>[0],
+				{ mode: "json", messages: ["hi"], outputLastMessage: file },
+			);
+			expect(exitCode).toBe(0);
+			expect(readFileSync(file, "utf-8")).toBe("final answer\n");
+
+			const target = join(dir, "target.txt");
+			writeFileSync(target, "keep");
+			const link = join(dir, "link.txt");
+			symlinkSync(target, link);
+			const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+			const runtimeHost = createRuntimeHost(createAssistantMessage({ text: "x" }));
+			const refused = await runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], {
+				mode: "text",
+				messages: ["hi"],
+				outputLastMessage: link,
+			});
+			expect(refused).toBe(1);
+			expect(runtimeHost.session.prompt).not.toHaveBeenCalled();
+			expect(readFileSync(target, "utf-8")).toBe("keep");
+			expect(errorSpy).toHaveBeenCalled();
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("disposes and exits with 130 on SIGINT", async () => {
+		const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+		const runtimeHost = createRuntimeHost(createAssistantMessage({ text: "done" }));
+		let finishPrompt = () => {};
+		runtimeHost.session.prompt.mockImplementation(
+			() =>
+				new Promise<void>((resolve) => {
+					finishPrompt = resolve;
+				}),
+		);
+		const listenersBefore = process.listenerCount("SIGINT");
+		const run = runPrintMode(runtimeHost as unknown as Parameters<typeof runPrintMode>[0], {
+			mode: "text",
+			initialMessage: "go",
+		});
+		await vi.waitFor(() => expect(runtimeHost.session.prompt).toHaveBeenCalledTimes(1));
+		expect(process.listenerCount("SIGINT")).toBe(listenersBefore + 1);
+		process.emit("SIGINT");
+		await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(130));
+		expect(runtimeHost.dispose).toHaveBeenCalled();
+		finishPrompt();
+		await run;
+		expect(process.listenerCount("SIGINT")).toBe(listenersBefore);
 	});
 });

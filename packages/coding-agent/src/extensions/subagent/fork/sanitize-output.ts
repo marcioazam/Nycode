@@ -7,6 +7,8 @@
  * untrusted-data envelope (`<subagent_report ...>`).
  */
 
+import { escapeXmlAttr } from "../../_shared/util/xml-escape.ts";
+
 const RESERVED_TAG_RE =
 	/<(\/?)(system-reminder|available-deferred-tools|fast_mode_info|memory|command-message)(\b[^>]*)>/gi;
 
@@ -22,10 +24,6 @@ export interface SanitizeOutputMeta {
 export interface SanitizedOutput {
 	text: string;
 	matchedPatterns: string[];
-}
-
-function escapeXmlAttr(value: string): string {
-	return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
 /** Neutralize reserved harness XML tags and forged role headers in raw subagent text. */

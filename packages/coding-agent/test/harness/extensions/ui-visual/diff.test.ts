@@ -9,7 +9,7 @@ import * as __m1 from "../../../../src/extensions/ui-visual/diff.ts";
 import * as __m2 from "../../../../src/extensions/ui-visual/tools.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "ui-visual-diff-"));
-// motion/ importa ../../ui/a11y.ts (Onda 10, P01): a cópia leva o a11y para o mesmo lugar relativo.
+// motion/ importa ../../_shared/ui/a11y.ts (Onda 10, P01): a cópia leva o a11y para o mesmo lugar relativo.
 writeFileSync(join(tmp, "tui.mjs"), "export * from '@nycode/tui'\n");
 const { renderDiff, mixRgb, TINT, prepareDiff, memoLine } = __m1;
 const { fitLine } = __m2;

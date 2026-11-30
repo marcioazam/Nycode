@@ -2,7 +2,7 @@
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
 import { runningBackgroundAgents } from "../../_shared/seams/background-agents.ts";
 import type { HooksConfig } from "../config.ts";
-import { surfaceSystemMessages } from "../decisions.ts";
+import { combinedStopBlock, surfaceSystemMessages } from "../decisions.ts";
 import {
 	endedByInterrupt,
 	hookAttention,
@@ -194,7 +194,8 @@ export function registerStopEvents(nycode: ExtensionAPI, deps: StopEventDeps): S
 		surfaceSystemMessages(results, hookSink(ctx, "Stop"));
 		const stopMessages: string[] = [];
 		const verdicts = results.filter((result) => !result.timedOut).map((result) => stopVerdict(result, stopMessages));
-		const block = verdicts.some((verdict) => verdict.stop) ? undefined : verdicts.find((verdict) => verdict.block);
+		// Every blocking hook's reason reaches the model in one continuation, not only the first one's.
+		const block = combinedStopBlock(verdicts);
 		for (const message of stopMessages) ctx.ui.notify(hookAttention("Stop interrompeu o turno", message), "warning");
 		if (!block) {
 			// A non-blocking Stop breaks the streak: the next block starts a fresh count.

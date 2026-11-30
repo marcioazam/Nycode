@@ -99,6 +99,18 @@ test("splitCwd não toca tools, messages nem a ordem dos blocos, e é idempotent
 	assert.equal(splitCwd(out), undefined);
 });
 
+test("splitCwd também separa <cwd> quando ele é a última seção do bloco sem quebra de linha final", () => {
+	const trailing = {
+		system: [{ type: "text", text: "rules\n</skills>\n\n<cwd>\n/work/wt\n</cwd>", cache_control: { ...CC } }],
+		messages: [],
+	};
+	const out = splitCwd(trailing) as Sys;
+	assert.equal(out.system.length, 2);
+	assert.equal(out.system[0].text, "rules\n</skills>");
+	assert.deepEqual(out.system[0].cache_control, CC);
+	assert.deepEqual(out.system[1], { type: "text", text: "<cwd>\n/work/wt\n</cwd>" });
+});
+
 test("splitCwd com formato inesperado não faz nada e não lança", () => {
 	const log: string[] = [];
 	const dbg = (m: string) => log.push(m);

@@ -1,5 +1,11 @@
 export type { AuthProvider, McpFetch, UnauthorizedContext } from "./auth-provider.ts";
-export { type ElicitationHandler, McpClient, type McpClientOptions, type McpRequestOptions } from "./client.ts";
+export {
+	DEFAULT_MAX_LIST_ITEMS,
+	type ElicitationHandler,
+	McpClient,
+	type McpClientOptions,
+	type McpRequestOptions,
+} from "./client.ts";
 export {
 	isMcpServerOverride,
 	type McpHttpServerConfig,
@@ -10,7 +16,13 @@ export {
 	type McpStdioServerConfig,
 	validateMcpServerConfig,
 } from "./config.ts";
-export { isValidMcpToolNameLength, MAX_MCP_TOOL_NAME_LENGTH, normalizeMcpInputSchema } from "./input-schema.ts";
+export {
+	compactMcpInputSchema,
+	DEFAULT_MAX_MCP_INPUT_SCHEMA_BYTES,
+	isValidMcpToolNameLength,
+	MAX_MCP_TOOL_NAME_LENGTH,
+	normalizeMcpInputSchema,
+} from "./input-schema.ts";
 export { type McpModelContentOptions, toMcpModelContent } from "./model-content.ts";
 export { createMcpToolName, mcpNamespace, mcpServerSummary } from "./naming.ts";
 export {
@@ -99,6 +111,12 @@ export {
 	PipeTransport,
 	type PipeTransportOptions,
 } from "./transports/pipe.ts";
+export {
+	createSameOriginFetch,
+	DEFAULT_MAX_REDIRECTS,
+	fetchSameOrigin,
+	type SameOriginFetchOptions,
+} from "./transports/redirect.ts";
 export { StdioTransport, type StdioTransportOptions } from "./transports/stdio.ts";
 export {
 	McpAuthRequiredError,

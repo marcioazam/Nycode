@@ -32,6 +32,23 @@ describe("Finding 32: --from-pr and PR/MR session matching", () => {
 		expect(parsePrRef("not-a-pr")).toBeUndefined();
 	});
 
+	it("parses GitLab MRs on self-hosted hosts and rejects near-misses in linear time", () => {
+		expect(parsePrRef("https://gitlab.example.com:8443/team/repo/-/merge_requests/5/diffs?x=1#n")).toEqual({
+			provider: "gitlab",
+			owner: "team",
+			repo: "repo",
+			number: 5,
+			url: "https://gitlab.example.com:8443/team/repo/-/merge_requests/5",
+		});
+		expect(parsePrRef("https://example.com/team/repo/-/merge_requests/5")).toBeUndefined();
+		expect(parsePrRef("https://gitlab.com/-/merge_requests/5")).toBeUndefined();
+		expect(parsePrRef("https://gitlab.com/team/repo/-/merge_requests/5x")).toBeUndefined();
+		// CodeQL js/polynomial-redos input shape: a host repeating "gitlab" with no MR path.
+		const startedAt = Date.now();
+		expect(parsePrRef(`http://${"gitlab".repeat(50_000)}`)).toBeUndefined();
+		expect(Date.now() - startedAt).toBeLessThan(1_000);
+	});
+
 	it("matches sessions by PR URL, number, provider, or branch for /resume filtering", () => {
 		const ghRef = {
 			provider: "github" as const,

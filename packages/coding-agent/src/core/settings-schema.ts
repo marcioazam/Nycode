@@ -14,6 +14,13 @@ function timeoutSetting(options?: TSchemaOptions) {
 const CompactionModelOverrideSchema = Type.Object({
 	reserveTokens: Type.Optional(nonNegativeSafeInteger()),
 	keepRecentTokens: Type.Optional(nonNegativeSafeInteger()),
+	maxContextTokens: Type.Optional(
+		Type.Integer({
+			minimum: 1,
+			maximum: Number.MAX_SAFE_INTEGER,
+			description: "Per-model absolute compaction threshold in tokens.",
+		}),
+	),
 });
 
 const MicrocompactSettingsSchema = Type.Object({
@@ -54,6 +61,11 @@ const CompactionSettingsSchema = Type.Object({
 			description:
 				"Absolute context size in tokens that triggers compaction, whatever the model window. NYCODE_COMPACT_AT takes precedence.",
 			default: SETTINGS_DEFAULTS.compaction.maxContextTokens,
+		}),
+	),
+	modelThresholds: Type.Optional(
+		Type.Record(Type.String(), Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }), {
+			description: 'Per-model compaction thresholds keyed by exact "provider/modelId" or "provider/*".',
 		}),
 	),
 	modelOverrides: Type.Optional(
@@ -101,7 +113,20 @@ const ProviderRetrySettingsSchema = Type.Object({
 			default: SETTINGS_DEFAULTS.retry.provider.maxRetryDelayMs,
 		}),
 	),
+	maxInFlightRequests: Type.Optional(
+		Type.Record(Type.String(), Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }), {
+			description: 'Per-provider in-process concurrency limit keyed by provider id or "*".',
+		}),
+	),
 });
+
+const FallbackChainEntrySchema = Type.Union([
+	Type.Array(Type.String(), { minItems: 1 }),
+	Type.Object({
+		models: Type.Array(Type.String(), { minItems: 1 }),
+		cooldownMs: Type.Optional(nonNegativeSafeInteger()),
+	}),
+]);
 
 const RetrySettingsSchema = Type.Object({
 	enabled: Type.Optional(Type.Boolean({ default: SETTINGS_DEFAULTS.retry.enabled })),
@@ -113,6 +138,12 @@ const RetrySettingsSchema = Type.Object({
 		}),
 	),
 	maxAgentDelayMs: Type.Optional(Type.Number({ default: SETTINGS_DEFAULTS.retry.maxAgentDelayMs })),
+	fallbackChains: Type.Optional(
+		Type.Record(Type.String(), FallbackChainEntrySchema, {
+			description:
+				'Declarative virtual-model fallback chains keyed by "provider/virtualId" or virtualId (under "virtual").',
+		}),
+	),
 	provider: Type.Optional(ProviderRetrySettingsSchema),
 	maxDelayMs: Type.Optional(
 		Type.Number({
@@ -420,6 +451,17 @@ export const SettingsSchema = Type.Object(
 			Type.Array(Type.String(), {
 				description: "Model patterns for cycling, in the same format as the --models CLI flag.",
 			}),
+		),
+		pathScopedModels: Type.Optional(
+			Type.Array(
+				Type.Object({
+					path: Type.String({ description: "Directory prefix (supports ~/ expansion)." }),
+					models: Type.Array(Type.String(), { minItems: 1 }),
+				}),
+				{
+					description: "Directory-scoped enabledModels rules resolved by longest lexical cwd prefix.",
+				},
+			),
 		),
 		defaultTools: Type.Optional(
 			Type.Array(Type.String(), {

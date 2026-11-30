@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { retryProviderRequest } from "../src/utils/provider-retry.ts";
+import { retryProviderRequest, retryWaitJitterSpreadMs } from "../src/utils/provider-retry.ts";
 
 function providerError(status: number | undefined, headers?: Record<string, string>): Error {
 	return Object.assign(new Error(`Provider error: ${status}`), {
@@ -10,11 +10,13 @@ function providerError(status: number | undefined, headers?: Record<string, stri
 
 describe("provider request retries", () => {
 	afterEach(() => {
+		vi.restoreAllMocks();
 		vi.useRealTimers();
 	});
 
 	it("retries retryable provider errors", async () => {
 		vi.useFakeTimers();
+		vi.spyOn(Math, "random").mockReturnValue(0);
 		const request = vi
 			.fn<() => Promise<string>>()
 			.mockRejectedValueOnce(providerError(429, { "retry-after-ms": "1000" }))
@@ -27,6 +29,39 @@ describe("provider request retries", () => {
 
 		await expect(result).resolves.toBe("ok");
 		expect(request).toHaveBeenCalledTimes(2);
+	});
+
+	it("adds positive jitter up to min(waitMs * 0.2, 5000) capped by maxRetryDelayMs", async () => {
+		expect(retryWaitJitterSpreadMs(0)).toBe(0);
+		expect(retryWaitJitterSpreadMs(1000)).toBe(200);
+		expect(retryWaitJitterSpreadMs(60_000)).toBe(5_000);
+
+		vi.useFakeTimers();
+		vi.spyOn(Math, "random").mockReturnValue(0.5);
+		const request = vi
+			.fn<() => Promise<string>>()
+			.mockRejectedValueOnce(providerError(429, { "retry-after-ms": "1000" }))
+			.mockResolvedValue("ok");
+
+		const result = retryProviderRequest(request, { maxRetries: 1 });
+		// 1000ms + 0.5 * 200ms = 1100ms
+		await vi.advanceTimersByTimeAsync(1099);
+		expect(request).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1);
+		await expect(result).resolves.toBe("ok");
+		expect(request).toHaveBeenCalledTimes(2);
+
+		// Capped at maxRetryDelayMs when jitter would exceed the ceiling
+		vi.spyOn(Math, "random").mockReturnValue(1);
+		const cappedReq = vi
+			.fn<() => Promise<string>>()
+			.mockRejectedValueOnce(providerError(429, { "retry-after-ms": "950" }))
+			.mockResolvedValue("capped-ok");
+		const cappedResult = retryProviderRequest(cappedReq, { maxRetries: 1, maxRetryDelayMs: 1000 });
+		await vi.advanceTimersByTimeAsync(999);
+		expect(cappedReq).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1);
+		await expect(cappedResult).resolves.toBe("capped-ok");
 	});
 
 	it("does not retry errors the provider marks as non-retryable", async () => {
@@ -56,6 +91,7 @@ describe("provider request retries", () => {
 
 	it("allows disabling the provider-requested retry delay cap", async () => {
 		vi.useFakeTimers();
+		vi.spyOn(Math, "random").mockReturnValue(0);
 		const request = vi
 			.fn<() => Promise<string>>()
 			.mockRejectedValueOnce(providerError(429, { "retry-after": "2" }))

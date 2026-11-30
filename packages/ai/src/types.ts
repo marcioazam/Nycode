@@ -218,6 +218,19 @@ export interface ProviderRequestOptions<TModel = Model<Api>> {
 	 * Default: 60000 (60 seconds). Set to 0 to disable the cap.
 	 */
 	maxRetryDelayMs?: number;
+	/**
+	 * Optional reactive 1-shot recovery callback invoked when the provider returns HTTP 401.
+	 * Returns refreshed request auth metadata when credentials were rotated/refreshed, or
+	 * undefined when the failure is terminal.
+	 */
+	onUnauthorized?: (signal?: AbortSignal) => Promise<
+		| {
+				apiKey?: string;
+				headers?: ProviderHeaders;
+				baseUrl?: string;
+		  }
+		| undefined
+	>;
 }
 
 export interface StreamOptions extends ProviderRequestOptions<Model<Api>> {
@@ -277,6 +290,11 @@ export interface StreamOptions extends ProviderRequestOptions<Model<Api>> {
 	 * For example, Anthropic uses `user_id` for abuse tracking and rate limiting.
 	 */
 	metadata?: Record<string, unknown>;
+	/**
+	 * Optional JSON Schema enforcing structured JSON output on supported providers
+	 * (OpenAI Responses `text.format` and OpenAI Chat Completions `response_format`).
+	 */
+	outputSchema?: Record<string, unknown>;
 }
 
 export type ProviderStreamOptions = StreamOptions & Record<string, unknown>;
@@ -831,6 +849,12 @@ export type ConstrainedSamplingConfig =
 			variants: GrammarVariants;
 	  };
 
+export interface CustomToolGrammarFormat {
+	type: "grammar";
+	syntax: "lark" | "regex";
+	definition: string;
+}
+
 /**
  * A tool the model may call. `parameters` is the JSON Schema of its arguments: nycode-schema's builders (which also type
  * the arguments, see `Static` in `@nycode/schema`), TypeBox schemas, or any JSON Schema object.
@@ -840,6 +864,11 @@ export interface Tool<TParameters extends object = object> {
 	description: string;
 	parameters: TParameters;
 	constrainedSampling?: false | ConstrainedSamplingConfig;
+	/**
+	 * Optional freeform grammar definition (Lark or regex) serialized as `{ type: "custom", format }`
+	 * in OpenAI Responses / Codex Responses and parsed back from `custom_tool_call` into `{ input }`.
+	 */
+	customFormat?: CustomToolGrammarFormat;
 }
 
 export interface ToolReference {

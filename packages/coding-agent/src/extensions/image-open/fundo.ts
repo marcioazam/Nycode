@@ -5,7 +5,7 @@
  * Kitty (C=1, o cursor não anda): recuo, sequência e então espaços até a largura; a imagem (z=0) fica sobre o texto.
  * iTerm2 move o cursor: essa linha fica intacta.
  */
-import { sanitizarTextoPlano } from "../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { NASCE_MS, nasce } from "../ui-visual/moldura/nasce.ts";
 import { anima } from "../ui-visual/motion/motion.ts";
 

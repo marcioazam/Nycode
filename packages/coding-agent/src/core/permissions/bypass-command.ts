@@ -54,7 +54,7 @@ function render(ctx: ExtensionContext | undefined): void {
 		ctx.ui.setStatus(STATUS_KEY, undefined); // o controlador mostra o estado do modo
 		return;
 	}
-	// Glifo + texto levam o estado; a cor (atenção, não falha) é reforço. Sem NO_COLOR: ui/a11y.ts só troca o tema depois.
+	// Glifo + texto levam o estado; a cor (atenção, não falha) é reforço. Sem NO_COLOR: _shared/ui/a11y.ts só troca o tema depois.
 	// Modo padrão (ask) não ocupa linha.
 	const texto = `${ascii(process.env) ? "!" : "▲"} bypass ligado`; // onda 12, D4: sem emoji
 	const warn = process.env.NO_COLOR ? texto : ctx.ui.theme.fg("error", texto); // vermelho

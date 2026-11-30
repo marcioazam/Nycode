@@ -36,8 +36,15 @@ use windows_sys::Win32::System::JobObjects::{
     JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
 };
 use windows_sys::Win32::System::Pipes::PeekNamedPipe;
-use windows_sys::Win32::System::Threading::{CREATE_NO_WINDOW, CreateEventW, WaitForSingleObject};
+use windows_sys::Win32::System::Threading::{
+    CREATE_NO_WINDOW, CREATE_SUSPENDED, CreateEventW, WaitForSingleObject,
+};
 use windows_sys::core::BOOL;
+
+#[link(name = "ntdll")]
+unsafe extern "system" {
+    fn NtResumeProcess(process_handle: HANDLE) -> i32;
+}
 
 /// libuv's `uv_translate_sys_error` for the errors file and process operations produce.
 pub fn os_error_name(error: &io::Error) -> &'static str {
@@ -691,7 +698,8 @@ pub fn configure(
     for (key, value) in child_environment(env, inherit_env) {
         command.env(key, value);
     }
-    command.creation_flags(CREATE_NO_WINDOW);
+    // Start suspended so `after_spawn` and `group` assign Job Objects before the child can spawn descendants.
+    command.creation_flags(CREATE_NO_WINDOW | CREATE_SUSPENDED);
 }
 
 /// libuv puts every child it starts into one job that ends its processes when the daemon exits.
@@ -727,6 +735,18 @@ pub fn after_spawn(child: &Child) {
             AssignProcessToJobObject(job as _, child.as_raw_handle() as _);
         }
     }
+}
+
+/// Resume the initial thread after Job Object assignment completes.
+pub fn resume(child: &Child) -> io::Result<()> {
+    // SAFETY: `child` owns a valid process handle created with `CREATE_SUSPENDED`.
+    let status = unsafe { NtResumeProcess(child.as_raw_handle() as _) };
+    if status < 0 {
+        return Err(io::Error::other(format!(
+            "NtResumeProcess failed: {status:#x}"
+        )));
+    }
+    Ok(())
 }
 
 /// Nothing to do: the daemon cannot catch `TerminateProcess`. When it ends, the job object kills each command's own

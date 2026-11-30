@@ -3,16 +3,17 @@
  * Lista de arquivos (+N/−M) e visão rolável do diff unificado.
  */
 
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import { isSafePromptPath, sanitizeDiffDisplayText } from "../../utils/ansi.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../utils/git.ts";
 import { isPathInsideRoot, SAFE_GIT_DIFF_ARGS, SAFE_GIT_READONLY_FLAGS, safeGitEnv } from "../../utils/git-safe.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { rule, teclas } from "../folha/sheet.ts";
 import { ascii } from "../ui-visual/icons.ts";
-import { sanitizarTextoPlano } from "./a11y.ts";
 
 export interface FileChange {
 	path: string;
@@ -25,7 +26,8 @@ export interface FileChange {
 type Exec = ExtensionAPI["exec"];
 
 const MAX_LINES = 2000;
-
+// Untracked files above this size are listed but not read: /diff must not load a stray dump into memory.
+const MAX_UNTRACKED_BYTES = 1024 * 1024;
 /** `git diff --numstat`: "add\tdel\tpath"; binários vêm como "-\t-\tpath". */
 export function parseNumstat(out: string): FileChange[] {
 	const files: FileChange[] = [];
@@ -71,8 +73,13 @@ const safeInline = (text: string): string =>
 const safeDiffLine = (text: string): string =>
 	sanitizeDiffDisplayText(sanitizarTextoPlano(text)).replaceAll("\t", "   ");
 
+/** git with hooks, fsmonitor, diff drivers and inherited repo-local `GIT_*` redirections disabled. */
 const git = (exec: Exec, cwd: string, args: string[]) =>
-	exec("git", [...SAFE_GIT_READONLY_FLAGS, ...args], { cwd, timeout: 10_000, env: safeGitEnv() });
+	exec("git", [...SAFE_INTERNAL_GIT_CONFIG_ARGS, ...SAFE_GIT_READONLY_FLAGS, ...args], {
+		cwd,
+		timeout: 10_000,
+		env: safeGitEnv(scrubRepoLocalGitEnv(process.env)),
+	});
 
 async function resolveGitRepo(exec: Exec, cwd: string): Promise<{ gitDir: string; topLevel: string } | undefined> {
 	const res = await git(exec, cwd, ["rev-parse", "--is-inside-work-tree", "--absolute-git-dir", "--show-toplevel"]);
@@ -98,7 +105,16 @@ export async function collectChanges(
 		.split("\n")
 		.filter(Boolean)) {
 		if (!isPathInsideRoot(repo.topLevel, relPath)) continue;
-		const text = await readFile(resolve(repo.topLevel, relPath), "utf8").catch(() => "");
+		const absolutePath = resolve(repo.topLevel, relPath);
+		const size = await stat(absolutePath).then(
+			(info) => info.size,
+			() => 0,
+		);
+		if (size > MAX_UNTRACKED_BYTES) {
+			files.push({ path: relPath, added: 0, removed: 0, binary: true, untracked: true });
+			continue;
+		}
+		const text = await readFile(absolutePath, "utf8").catch(() => "");
 		const binary = isBinary(text);
 		files.push({
 			path: relPath,

@@ -23,6 +23,7 @@ import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types
 import type { SessionEntry } from "../../core/session-manager.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
 import { PLAN_MODE_CHANNEL, TODO_STEP_DONE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
+import { isGoalActive } from "../_shared/goal/goal-state.ts";
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
 import { hudTheme } from "../subagent/fleet-ui/style/palette.ts";
 import { type PlanActionHost, promptPlanNextAction } from "./actions/clear-context.ts";
@@ -38,6 +39,7 @@ import {
 	holdOf,
 	isAssistantMessage,
 	isCancelled,
+	PLAN_CHILD_ENV,
 	PLAN_ENDED_NOTE,
 	PLAN_MODE_TOOLS,
 	PLAN_STATE_CHANNEL,
@@ -59,8 +61,6 @@ import {
 	todosToItems,
 } from "./utils.ts";
 
-/** Env marker a subagent spawned from plan mode inherits: its bash keeps plan mode's allowlist and edit/write stay off. */
-const PLAN_CHILD_ENV = "NYCODE_PLAN_READONLY";
 const PLAN_ACTIVE_SLOT = Symbol.for("nycode.plan-mode-active");
 
 export default function planModeExtension(nycode: ExtensionAPI): void {
@@ -284,6 +284,11 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	});
 
 	function togglePlanMode(ctx: ExtensionContext): void {
+		// Read-only planning under a /goal that keeps the session working gives contradictory orders (ZCode audit finding 15).
+		if (!planModeEnabled && isGoalActive(nycode.events)) {
+			ctx.ui.notify("A /goal is active: plan mode cannot run alongside it. Run /goal clear first.", "warning");
+			return;
+		}
 		planModeEnabled = !planModeEnabled;
 		executionMode = false;
 		todoItems = [];
@@ -420,6 +425,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 					todoItems.length > 0 ? "Already in plan mode." : "Already in plan mode. No plan written yet.",
 					"info",
 				);
+			if (!planModeEnabled) return; // refused (a /goal is active): the task must not run outside plan mode
 			// A bare send throws (and is silently swallowed) while the agent is streaming.
 			if (task) nycode.sendUserMessage(task, ctx.isIdle() ? {} : { deliverAs: "followUp" });
 		},

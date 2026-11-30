@@ -10,6 +10,7 @@
 import * as os from "node:os";
 import { isProjectApprovedSilently } from "../../extensions/_shared/project/project-approval.ts";
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
+import { consumeLastPermissionSteerNote } from "../../extensions/_shared/ui/permission-steer.ts";
 import { permissionDeniedHookSlot } from "../../extensions/hooks/bridge/fs-worktree-events.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
@@ -106,7 +107,9 @@ async function resolveAsk(
 		};
 	}
 	if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, reason))) return undefined;
-	// A declined prompt ends the run, with the user there to say what next; without a UI the model sees the reason.
+	const steerNote = ctx.hasUI ? consumeLastPermissionSteerNote() : undefined;
+	if (steerNote) return { block: true, reason: `${reason}\nUser feedback: ${steerNote}` };
+	// A declined prompt without inline steering ends the run, with the user there to say what next; without a UI the model sees the reason.
 	return ctx.hasUI ? { block: true, reason, terminate: true } : { block: true, reason };
 }
 

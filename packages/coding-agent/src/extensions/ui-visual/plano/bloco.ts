@@ -9,7 +9,7 @@
  * Sem cor (NO_COLOR) o texto sai puro; movimento reduzido ou sem foco: sem pulso.
  */
 import { truncateToWidth, visibleWidth } from "@nycode/tui";
-import { noColor } from "../../ui/a11y.ts";
+import { noColor } from "../../_shared/ui/a11y.ts";
 import { anima, highlightPeak, lerpRgb, parseRgb, safeAnsi } from "../motion/motion.ts";
 
 type Tema = {

@@ -8,6 +8,7 @@
  * - `nycode -p --json-schema <schema> "prompt"` - schema-validated structured output with bounded retries
  */
 
+import { closeSync, constants, ftruncateSync, openSync, writeSync } from "node:fs";
 import type { AssistantMessage, ImageContent } from "@nycode/ai";
 import type { PromptOptions } from "../core/agent-session.ts";
 import type { AgentSessionRuntime } from "../core/agent-session-runtime.ts";
@@ -59,6 +60,13 @@ export interface PrintModeOptions {
 	initialMessage?: string;
 	/** Images to attach to the initial message */
 	initialImages?: ImageContent[];
+	/** `--output-last-message <file>`: write the final answer's text here; opened before the first turn. */
+	outputLastMessage?: string;
+}
+
+/** Open `path` for the final answer before any turn runs, refusing a symlink (`O_NOFOLLOW`) so it cannot be redirected. */
+function openLastMessageFile(path: string): number {
+	return openSync(path, constants.O_WRONLY | constants.O_CREAT | (constants.O_NOFOLLOW ?? 0), 0o644);
 }
 
 function resolveEffectiveFormat(options: PrintModeOptions): OutputFormat {
@@ -106,6 +114,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 		forwardSubagentText,
 		includeHookEvents,
 		verbatimPrompts,
+		outputLastMessage,
 	} = options;
 	const effectiveFormat = resolveEffectiveFormat(options);
 	const isStreamJson = effectiveFormat === "stream-json";
@@ -113,6 +122,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 	const startTime = Date.now();
 
 	let exitCode = 0;
+	let lastMessageFd: number | undefined;
 	let session = runtimeHost.session;
 	let unsubscribe: (() => void) | undefined;
 	let unsubscribeBackpressure: (() => void) | undefined;
@@ -137,10 +147,11 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 	};
 
 	const registerSignalHandlers = (): void => {
-		const signals: NodeJS.Signals[] = ["SIGTERM", "SIGHUP"];
+		const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+		const signalExitCodes: Record<string, number> = { SIGINT: 130, SIGHUP: 129, SIGTERM: 143 };
 
 		for (const signal of signals) {
-			const sigExitCode = signal === "SIGHUP" ? 129 : 143;
+			const sigExitCode = signalExitCodes[signal] ?? 1;
 			const handler = () => {
 				signalCount++;
 				killTrackedDetachedChildren();
@@ -227,6 +238,9 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 	try {
 		if (jsonSchema) {
 			preflightJsonSchema(jsonSchema);
+		}
+		if (outputLastMessage !== undefined) {
+			lastMessageFd = openLastMessageFile(outputLastMessage);
 		}
 
 		if (isStreamJson) {
@@ -339,6 +353,14 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 				console.error("Response was truncated: the model reached its output token limit.");
 				exitCode = 1;
 			}
+			if (lastMessageFd !== undefined && lastAssistant) {
+				const lastText = lastAssistant.content
+					.filter((content) => content.type === "text")
+					.map((content) => `${content.text}\n`)
+					.join("");
+				ftruncateSync(lastMessageFd, 0);
+				writeSync(lastMessageFd, lastText, 0);
+			}
 
 			if (effectiveFormat === "text") {
 				if (structuredOutput !== undefined) {
@@ -397,6 +419,7 @@ export async function runPrintMode(runtimeHost: AgentSessionRuntime, options: Pr
 			if (prevForwardEnv === undefined) delete process.env.NYCODE_FORWARD_SUBAGENT_TEXT;
 			else process.env.NYCODE_FORWARD_SUBAGENT_TEXT = prevForwardEnv;
 		}
+		if (lastMessageFd !== undefined) closeSync(lastMessageFd);
 		// Keep the signal handlers until disposal is done: without one, a signal would kill the
 		// process mid-dispose (for example during a pending MCP token refresh).
 		await disposeRuntime();

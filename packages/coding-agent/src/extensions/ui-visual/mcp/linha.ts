@@ -8,7 +8,7 @@
  * FLASH_MS, uma vez; o histórico (nunca visto rodando) e o movimento reduzido já a mostram assentada.
  */
 import { visibleWidth } from "@nycode/tui";
-import { sanitizarExibicao } from "../../ui/a11y.ts";
+import { sanitizarExibicao } from "../../_shared/ui/a11y.ts";
 import { icon, nerdFont } from "../icons.ts";
 import { fitLine, LEAD } from "../motion/chrome.ts";
 import { anima, esmaecer, respira, safeAnsi } from "../motion/motion.ts";

@@ -1,8 +1,16 @@
 // Port of Python's `shlex.shlex(text, posix=True, punctuation_chars=...)` with `whitespace_split` on and no comment
-// characters, which is how the former Python guard tokenized (`tokenize`) and how `shlex.split` reads a pgrep line. Same state machine.
+// characters, which is how the former Python guard tokenized (`tokenize`) and how `shlex.split` reads a pgrep line. Same state machine,
+// with one deliberate difference: a quoted or escaped word made only of punctuation is marked (QUOTED_PUNCT).
 
 const PUNCTUATION = "();<>|&";
 const WHITESPACE = " \t\r\n";
+
+/**
+ * Prefix of a quoted or escaped word made only of punctuation (`';'`, `"|"`, `\;`). Python returns the bare `;`, so the
+ * guard read a literal argument as an operator: `find / ';' -delete` was cut into `find /` and `-delete` and escaped
+ * the root-delete deny. NUL cannot occur in a shell word, so no real word starts with it.
+ */
+export const QUOTED_PUNCT = "\u0000";
 
 /** An unclosed quote or a trailing escape: Python raises ValueError there. */
 export class ShlexError extends Error {}
@@ -18,6 +26,8 @@ export function shlexSplit(text: string, punctuation: boolean): string[] {
 
 	const readToken = (): string | null => {
 		let quoted = false;
+		// Quoted or escaped somewhere in the word: what makes a punctuation-only word literal (QUOTED_PUNCT).
+		let literal = false;
 		let escapedState = " ";
 		for (;;) {
 			const ch = pushback.length > 0 ? (pushback.pop() as string) : pos < text.length ? text[pos++] : "";
@@ -35,11 +45,13 @@ export function shlexSplit(text: string, punctuation: boolean): string[] {
 				} else if (ch === "\\") {
 					escapedState = "a";
 					state = ch;
+					literal = true;
 				} else if (punct.includes(ch)) {
 					token = ch;
 					state = "c";
 				} else if (ch === "'" || ch === '"') {
 					state = ch;
+					literal = true;
 				} else {
 					token = ch;
 					state = "a";
@@ -79,9 +91,11 @@ export function shlexSplit(text: string, punctuation: boolean): string[] {
 					}
 				} else if (ch === "'" || ch === '"') {
 					state = ch;
+					literal = true;
 				} else if (ch === "\\") {
 					escapedState = "a";
 					state = ch;
+					literal = true;
 				} else if (!punct.includes(ch)) {
 					token += ch;
 				} else {
@@ -93,7 +107,8 @@ export function shlexSplit(text: string, punctuation: boolean): string[] {
 		}
 		const result = token;
 		token = "";
-		return !quoted && result === "" ? null : result;
+		if (!quoted && result === "") return null;
+		return literal && result !== "" && [...result].every((c) => punct.includes(c)) ? QUOTED_PUNCT + result : result;
 	};
 
 	const tokens: string[] = [];

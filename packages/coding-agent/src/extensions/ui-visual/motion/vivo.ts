@@ -3,7 +3,7 @@
  * Dois assinantes do relógio único: um contínuo (shimmer e tempo vivo, P06) e um de transição (assentamento e avanço
  * da barra, até 300 ms). Parado custa zero: sem entrada, nenhum dos dois fica assinado.
  */
-import { movimento } from "../../ui/a11y.ts";
+import { movimento } from "../../_shared/ui/a11y.ts";
 import { assinarQuadro, intervaloContinuo } from "./motion.ts";
 
 type Chamada = { toolCallId?: string; invalidate?: () => void };

@@ -90,6 +90,13 @@ export interface ModelInfo {
 	reasoning: boolean;
 }
 
+export interface RpcRequestOptions {
+	/** Optional AbortSignal cancelling the pending RPC request wait immediately. */
+	signal?: AbortSignal;
+	/** Per-request timeout in milliseconds; 0 waits without one. Default: the client's `requestTimeoutMs`, else 30_000. */
+	timeoutMs?: number;
+}
+
 export type RpcClientEvent = JsonAgentSessionEvent | RpcPromptErrorEvent | RpcExtensionUIRequest;
 export type RpcEventListener = (event: RpcClientEvent) => void;
 
@@ -203,7 +210,10 @@ export class RpcClient {
 	/** Stop the RPC agent process. */
 	async stop(): Promise<void> {
 		const childProcess = this.process;
-		if (!childProcess) return;
+		if (!childProcess) {
+			this.rejectPendingRequests(new Error("RPC client stopped"));
+			return;
+		}
 
 		this.stopReadingStdout?.();
 		this.stopReadingStdout = null;
@@ -225,7 +235,6 @@ export class RpcClient {
 		}
 
 		this.process = null;
-		this.pendingRequests.clear();
 	}
 
 	/** Whether the child process is currently alive. */
@@ -258,7 +267,7 @@ export class RpcClient {
 
 	async initialize(capabilities?: RpcInitializeCapabilities, timeoutMs?: number): Promise<RpcInitializeData> {
 		const cmd: RpcCommandBody = capabilities ? { type: "initialize", capabilities } : { type: "initialize" };
-		const response = await (timeoutMs !== undefined ? this.send(cmd, timeoutMs) : this.send(cmd));
+		const response = await (timeoutMs !== undefined ? this.send(cmd, { timeoutMs }) : this.send(cmd));
 		const data = this.getData<RpcInitializeData>(response);
 		this.initializeResult = data;
 		return data;
@@ -285,7 +294,7 @@ export class RpcClient {
 
 	async reconnectMcpServer(serverName: string, timeoutMs?: number): Promise<RpcMcpReconnectResult> {
 		const cmd: RpcCommandBody = { type: "mcp_reconnect", serverName };
-		const response = await (timeoutMs !== undefined ? this.send(cmd, timeoutMs) : this.send(cmd));
+		const response = await (timeoutMs !== undefined ? this.send(cmd, { timeoutMs }) : this.send(cmd));
 		return this.getData(response);
 	}
 
@@ -383,13 +392,24 @@ export class RpcClient {
 		await this.send({ type: "set_steering_mode", mode });
 	}
 
+	/**
+	 * Cap event frames at `maxBytes` (at least 16 KiB): bigger events arrive shrunk with
+	 * `truncatedFrame: true`. `null` restores unbounded frames. Responses are never cut.
+	 */
+	async setFrameLimit(maxBytes: number | null): Promise<void> {
+		await this.send({ type: "set_frame_limit", maxBytes });
+	}
+
+	/**
+	 * Set follow-up mode.
+	 */
 	async setFollowUpMode(mode: "all" | "one-at-a-time"): Promise<void> {
 		await this.send({ type: "set_follow_up_mode", mode });
 	}
 
 	async compact(customInstructions?: string, timeoutMs?: number): Promise<CompactionResult> {
 		const cmd: RpcCommandBody = { type: "compact", customInstructions };
-		const response = await (timeoutMs !== undefined ? this.send(cmd, timeoutMs) : this.send(cmd));
+		const response = await (timeoutMs !== undefined ? this.send(cmd, { timeoutMs }) : this.send(cmd));
 		return this.getData(response);
 	}
 
@@ -407,7 +427,7 @@ export class RpcClient {
 
 	async bash(command: string, timeoutMs?: number): Promise<BashResult> {
 		const cmd: RpcCommandBody = { type: "bash", command };
-		const response = await (timeoutMs !== undefined ? this.send(cmd, timeoutMs) : this.send(cmd));
+		const response = await (timeoutMs !== undefined ? this.send(cmd, { timeoutMs }) : this.send(cmd));
 		return this.getData(response);
 	}
 
@@ -732,7 +752,18 @@ export class RpcClient {
 		this.pendingRequests.clear();
 	}
 
-	async send(command: RpcCommandBody, timeoutMs?: number): Promise<RpcResponse> {
+	/**
+	 * Send a raw typed RPC command with optional cancellation signal or custom timeout.
+	 */
+	async request<T = unknown>(command: RpcCommandBody, options?: RpcRequestOptions): Promise<T> {
+		const response = await this.send(command, options);
+		return this.getData<T>(response);
+	}
+
+	async send(command: RpcCommandBody, options?: RpcRequestOptions): Promise<RpcResponse> {
+		if (options?.signal?.aborted) {
+			throw options.signal.reason instanceof Error ? options.signal.reason : new Error("RPC request aborted");
+		}
 		const childProcess = this.process;
 		const stdin = childProcess?.stdin;
 		if (!childProcess || !stdin) {
@@ -754,24 +785,38 @@ export class RpcClient {
 
 		const id = `req_${++this.requestId}`;
 		const fullCommand = { ...command, id } as RpcCommand;
-		const effectiveTimeout = timeoutMs ?? this.options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+		const timeoutMs = options?.timeoutMs ?? this.options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
 
 		return new Promise((resolve, reject) => {
+			const cleanup = () => {
+				if (timeout !== undefined) clearTimeout(timeout);
+				options?.signal?.removeEventListener("abort", onAbort);
+			};
+
+			const onAbort = () => {
+				cleanup();
+				this.pendingRequests.delete(id);
+				reject(options?.signal?.reason instanceof Error ? options.signal.reason : new Error("RPC request aborted"));
+			};
+
 			const timeout =
-				effectiveTimeout > 0
+				timeoutMs > 0
 					? setTimeout(() => {
+							cleanup();
 							this.pendingRequests.delete(id);
 							reject(new Error(`Timeout waiting for response to ${command.type}. Stderr: ${this.stderr}`));
-						}, effectiveTimeout)
+						}, timeoutMs)
 					: undefined;
+
+			options?.signal?.addEventListener("abort", onAbort, { once: true });
 
 			this.pendingRequests.set(id, {
 				resolve: (response) => {
-					if (timeout !== undefined) clearTimeout(timeout);
+					cleanup();
 					resolve(response);
 				},
 				reject: (error) => {
-					if (timeout !== undefined) clearTimeout(timeout);
+					cleanup();
 					reject(error);
 				},
 			});

@@ -10,6 +10,7 @@ import {
 	parseJsonRpcMessage,
 	toError,
 } from "../protocol/jsonrpc.ts";
+import { createSameOriginFetch } from "./redirect.ts";
 import {
 	DEFAULT_MAX_MESSAGE_BYTES,
 	type McpTransport,
@@ -154,6 +155,8 @@ export interface StreamableHttpTransportOptions {
 	authProvider?: AuthProvider;
 	/** Reconnection of dropped SSE streams (the GET stream, and response streams that carry event IDs). */
 	reconnect?: StreamableHttpReconnectOptions;
+	/** Allow HTTP redirects across origins (never downgrading https to non-loopback http). Default: false. */
+	allowCrossOriginRedirects?: boolean;
 }
 
 export class McpHttpError extends Error {
@@ -263,9 +266,10 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 		this.options = Object.freeze({ ...options, headers: options.headers ? { ...options.headers } : undefined });
 		this.url = new URL(options.url);
 		const fetch = options.fetch ?? globalThis.fetch;
-		// Call fetch without a receiver. `this.fetch(...)` and `context.fetch(...)` would pass the transport or
-		// the auth context as `this`, which Cloudflare Workers reject for the platform fetch ("Illegal invocation").
-		this.fetch = (input, init) => fetch(input, init);
+		// Call fetch without a receiver and enforce same-origin redirect policy so headers/bodies never leak.
+		this.fetch = createSameOriginFetch(fetch, {
+			allowCrossOriginRedirects: options.allowCrossOriginRedirects,
+		});
 	}
 
 	get sessionId(): string | undefined {

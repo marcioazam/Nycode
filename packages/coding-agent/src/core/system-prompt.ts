@@ -91,6 +91,35 @@ export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOption
 	};
 }
 
+function splitComparablePromptBlocks(content: string): string[] {
+	return content
+		.replace(/\r\n/g, "\n")
+		.trim()
+		.split(/\n{2,}/)
+		.map((block) => block.trim())
+		.filter((block) => block.length > 0);
+}
+
+/**
+ * Drop earlier (less-specific / ancestor) context files whose normalized paragraph blocks are
+ * 100% contained verbatim in a later (more-specific / closer-to-cwd) context file.
+ */
+export function dedupeContainedContextFiles<T extends { path: string; content: string }>(contextFiles: T[]): T[] {
+	if (contextFiles.length <= 1) return contextFiles;
+	const blockSets = contextFiles.map((file) => {
+		const blocks = splitComparablePromptBlocks(file.content);
+		return { blocks, set: new Set(blocks) };
+	});
+	return contextFiles.filter((_file, index) => {
+		const current = blockSets[index];
+		return !blockSets.some((candidate, candidateIndex) => {
+			if (candidateIndex <= index) return false;
+			if (current.blocks.length === 0) return candidate.blocks.length === 0;
+			return current.blocks.every((block) => candidate.set.has(block));
+		});
+	});
+}
+
 function renderProjectContext(contextFiles: Array<{ path: string; content: string }>): string {
 	return [
 		"Project-specific instructions and guidelines:",
@@ -161,7 +190,7 @@ function collectDynamicSections(options: NormalizedBuildSystemPromptOptions): Re
 
 	if (appendSystemPrompt) dynamicSections.addendum = appendSystemPrompt;
 	// nycode: K7 built-in contract as the lowest-precedence context file, before the global and project AGENTS.md
-	const projectContext = withBuiltinInstructions(contextFiles);
+	const projectContext = withBuiltinInstructions(dedupeContainedContextFiles(contextFiles));
 	if (projectContext.length > 0) dynamicSections.project_context = renderProjectContext(projectContext);
 	// A hidden reader is still reachable through another tool, so skills stay but the hint names no tool.
 	const readers = ["read", "bash"] as const;

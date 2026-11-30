@@ -120,6 +120,8 @@ export interface CreateAgentSessionOptions {
 	fallbackModel?: string;
 	/** Exclude dynamic sections from the system prompt and prepend them on the first user turn. */
 	excludeDynamicSystemPromptSections?: boolean;
+	/** JSON Schema sent with every session request so the final answer follows it (`--output-schema`). */
+	outputSchema?: Record<string, unknown>;
 }
 
 /** Result from createAgentSession */
@@ -381,6 +383,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		() => settingsManager.getCacheWarmingMode(),
 		async (event) => extensionRunnerRef.current?.emitCacheWarmingDecision(event) ?? event.action,
 	);
+	const sessionOutputSchema = options.outputSchema;
 	const buildRequestOptions = (
 		model: Model<any>,
 		options: ModelsSimpleStreamOptions = {},
@@ -472,7 +475,13 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		},
 		convertToLlm: convertToLlmWithBlockImages,
 		streamFn: async (model, context, options) => {
-			let requestOptions = buildRequestOptions(model, options);
+			// Only session turns carry the schema; compaction and summaries share this function with other ids.
+			let requestOptions = buildRequestOptions(
+				model,
+				sessionOutputSchema && options?.sessionId === sessionManager.getSessionId()
+					? { ...options, outputSchema: sessionOutputSchema }
+					: options,
+			);
 			if (model.api === "anthropic-messages" && requestOptions.fallbackModels === undefined) {
 				const fallbackSettings = settingsManager.getNycodeSettings().fallback;
 				if (fallbackSettings.onOverload) {

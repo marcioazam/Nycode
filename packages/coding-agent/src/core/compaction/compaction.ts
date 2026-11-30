@@ -38,6 +38,11 @@ import {
 import { sliceHead } from "../tools/truncate.ts";
 import { combineUsage } from "../usage-totals.ts";
 import {
+	extractSummaryCheckpoint,
+	HISTORY_CHECKPOINT_HEADINGS,
+	TURN_PREFIX_CHECKPOINT_HEADINGS,
+} from "./summary-checkpoint.ts";
+import {
 	computeFileLists,
 	createFileOps,
 	extractFileOpsFromMessage,
@@ -327,7 +332,7 @@ export function estimateTokens(message: AgentMessage): number {
 				} else if (block.type === "thinking") {
 					chars += block.thinking.length;
 				} else if (block.type === "toolCall") {
-					chars += block.name.length + JSON.stringify(block.arguments).length;
+					chars += block.name.length + (JSON.stringify(block.arguments ?? {}) ?? "{}").length;
 				}
 			}
 			return Math.ceil(chars / 4);
@@ -507,7 +512,7 @@ export function findCutPoint(
 // Summarization
 // ============================================================================
 
-const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
+export const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
 
 Use this EXACT format:
 
@@ -580,6 +585,9 @@ Keep each section concise. Preserve exact file paths, function names, and error 
 const UPDATE_SUMMARIZATION_PROMPT = `The messages above are NEW conversation messages to incorporate into the existing summary provided in <previous-summary> tags.
 
 ${UPDATE_SUMMARIZATION_INSTRUCTIONS}`;
+
+/** A summary request that overflowed the model's context window; callers may retry with less history. */
+export class SummarizationOverflowError extends Error {}
 
 /**
  * Returns an error message when a summarization response cannot safely be persisted.
@@ -741,6 +749,8 @@ async function runSummarizationWithRecovery(params: {
 	retry?: RetryPolicy;
 	callbacks?: RetryCallbacks;
 	recovery?: SummarizationRecoveryOptions;
+	/** Headings the summary must start at; a conversational preamble before the first one is dropped. */
+	checkpointHeadings: readonly string[];
 }): Promise<{ text: string; usage: Usage }> {
 	const recoveryEnabled = params.recovery?.enabled ?? Boolean(params.retry?.enabled && params.retry.maxRetries > 0);
 	const maxAttempts = recoveryEnabled ? Math.max(1, params.recovery?.maxAttempts ?? 3) : 1;
@@ -815,15 +825,16 @@ async function runSummarizationWithRecovery(params: {
 		}
 
 		if (failure) {
-			throw new Error(
-				lastFailure && response.errorMessage?.includes("No more faux responses") ? lastFailure : failure,
-			);
+			const message =
+				lastFailure && response.errorMessage?.includes("No more faux responses") ? lastFailure : failure;
+			// An overflow the in-loop recovery could not absorb goes to summary-recovery, which trims history and retries.
+			throw isContextOverflow(response) ? new SummarizationOverflowError(message) : new Error(message);
 		}
 		if (isEmpty) {
 			throw new Error(`${params.label} failed: empty summary response`);
 		}
 
-		return { text: textContent, usage: totalUsage };
+		return { text: extractSummaryCheckpoint(textContent, params.checkpointHeadings), usage: totalUsage };
 	}
 
 	throw new Error(`${params.label} failed after ${maxAttempts} attempts`);
@@ -875,6 +886,7 @@ export async function generateSummaryWithUsage(
 		retry,
 		callbacks,
 		recovery,
+		checkpointHeadings: HISTORY_CHECKPOINT_HEADINGS,
 	});
 }
 
@@ -1282,5 +1294,6 @@ async function generateTurnPrefixSummary(
 		retry,
 		callbacks,
 		recovery,
+		checkpointHeadings: TURN_PREFIX_CHECKPOINT_HEADINGS,
 	});
 }

@@ -4,7 +4,7 @@
 // Tema, realce, corte e medida entram por parâmetro, então nada aqui importa o nycode.
 
 import { sanitizeDiffDisplayText } from "../../utils/ansi.ts";
-import { sanitizarTextoPlano } from "../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 
 export type DiffTheme = {
 	fg: (color: string, text: string) => string;

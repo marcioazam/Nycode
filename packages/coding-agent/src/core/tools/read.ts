@@ -7,7 +7,14 @@ import { processImage } from "../../utils/image-process.ts";
 import { detectSupportedImageMimeTypeFromFile, sniffBufferKind, sniffFileKind } from "../../utils/mime.ts";
 import { assertSafeLocalFilePath, isFifoPath, readFileWithFifoGuard } from "../../utils/safe-file-io.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
-import type { FileReadState } from "./file-read-state.ts";
+import { readStructured, structuredReadEnabled } from "../structured-read/index.ts";
+import {
+	type FileReadState,
+	type FileStamp,
+	hasVisibleUnchangedRead,
+	readBeforeEditEnabled,
+	recordRead,
+} from "./file-read-state.ts";
 import { resolveReadPathAsync } from "./path-utils.ts";
 import { readPdfFile } from "./read-pdf.ts";
 import { readRenderers } from "./renderers/read.ts";
@@ -67,6 +74,16 @@ export interface ReadToolDetails {
 	 * the model gets nycode-ai's placeholder per request, so the stored result stays right after a model switch.
 	 */
 	imageUnsupportedByModel?: string;
+	/** Lines shown (1-indexed, inclusive) of a text read; never sent to the model. Used by read-supersede. */
+	range?: ReadRange;
+}
+
+/** Which lines of which file a text read returned. */
+export interface ReadRange {
+	absolutePath: string;
+	startLine: number;
+	endLine: number;
+	totalLines: number;
 }
 
 /**
@@ -86,6 +103,8 @@ export interface ReadOperations {
 	 * the signal aborts; the read tool also stops consuming the stream then.
 	 */
 	createReadStream?: (absolutePath: string, options: { signal?: AbortSignal }) => AsyncIterable<Uint8Array>;
+	/** Modification time and size, for read dedup and read-before-edit. Without it reads are not recorded. */
+	stat?: (absolutePath: string) => Promise<FileStamp>;
 }
 
 const defaultReadOperations: ReadOperations = {
@@ -93,6 +112,10 @@ const defaultReadOperations: ReadOperations = {
 	createReadStream: readLocalFileChunks,
 	access: (path) => fsAccess(path, constants.R_OK),
 	detectImageMimeType: detectSupportedImageMimeTypeFromFile,
+	stat: async (path) => {
+		const stats = await fsStat(path);
+		return { mtimeMs: stats.mtimeMs, size: stats.size };
+	},
 };
 
 /**
@@ -125,6 +148,11 @@ export interface ReadToolOptions {
 	fifoTimeoutMs?: number;
 	/** Optional per-session read tracker shared with edit/write tools. */
 	fileReadState?: FileReadState;
+	/**
+	 * Answer a repeat read of an unchanged file range with a short stub while the earlier result is still in
+	 * context (ZCode audit finding 09). Default: `NYCODE_READ_DEDUP=1`, off until evaluated.
+	 */
+	dedupUnchanged?: boolean;
 }
 
 /**
@@ -176,6 +204,10 @@ function resolveReadLimits(
 	}
 	return { maxLines: ALLOW_LARGE_MAX_LINES, maxBytes: ALLOW_LARGE_MAX_BYTES };
 }
+
+/** Text a repeat read of an unchanged range gets instead of the content. */
+export const READ_UNCHANGED_STUB =
+	"[File unchanged since your earlier read of this path and range (same mtime and size); that result is still in your context. Refer to it instead of reading again.]";
 
 /** The image block and its note, or the text for text files and images that could not be processed. */
 function toReadOutput(content: (TextContent | ImageContent)[]): ReadToolOutput {
@@ -346,6 +378,7 @@ export function createReadToolDefinition(
 	const fifoTimeoutMs = options?.fifoTimeoutMs;
 	const fileReadState = options?.fileReadState;
 	const ops = options?.operations ?? defaultReadOperations;
+	const dedup = options?.dedupUnchanged ?? process.env.NYCODE_READ_DEDUP === "1";
 	return {
 		name: "read",
 		label: "read",
@@ -356,7 +389,7 @@ export function createReadToolDefinition(
 		outputSchema: readOutputSchema,
 		constrainedSampling: { type: "json_schema", strict: "prefer" },
 		async execute(
-			_toolCallId,
+			toolCallId,
 			{ path, offset, limit, pages, allow_large }: ReadToolInput,
 			signal?: AbortSignal,
 			_onUpdate?,
@@ -380,6 +413,23 @@ export function createReadToolDefinition(
 
 				(async () => {
 					try {
+						// db.sqlite:table, data.json?q=.path, pkg.zip:member (oh-my-pi audit finding 23, opt-in).
+						const structured = structuredReadEnabled()
+							? await readStructured(path, (file) => resolveReadPathAsync(file, ctx?.cwd || cwd), {
+									offset,
+									limit,
+								})
+							: undefined;
+						if (structured !== undefined) {
+							if (aborted) return;
+							signal?.removeEventListener("abort", onAbort);
+							resolve({
+								content: [{ type: "text", text: structured }],
+								details: undefined,
+								structuredContent: structured,
+							});
+							return;
+						}
 						const absolutePath = await resolveReadPathAsync(path, ctx?.cwd || cwd);
 						if (aborted) return;
 						let isFifo = false;
@@ -419,6 +469,30 @@ export function createReadToolDefinition(
 							}
 						} else if (!isFifo && ops.detectImageMimeType) {
 							detectedImageMime = await ops.detectImageMimeType(absolutePath);
+						}
+
+						const sessionManager = ctx?.sessionManager;
+						const stamp: FileStamp | undefined =
+							sessionManager && ops.stat && !isFifo && (dedup || readBeforeEditEnabled())
+								? await ops.stat(absolutePath)
+								: undefined;
+						if (aborted) return;
+						// A nested call (id `<calling id>/<n>`, see ExtensionToolContext.executeTool) returns to a
+						// script, not to the model, so it neither gets the stub nor leaves a result to point back to.
+						const dedupView = dedup && !detectedImageMime && !detectedPdf && !toolCallId.includes("/");
+						if (
+							dedupView &&
+							stamp &&
+							sessionManager &&
+							hasVisibleUnchangedRead(sessionManager, absolutePath, offset, limit, stamp)
+						) {
+							signal?.removeEventListener("abort", onAbort);
+							resolve({
+								content: [{ type: "text", text: READ_UNCHANGED_STUB }],
+								details: undefined,
+								structuredContent: READ_UNCHANGED_STUB,
+							});
+							return;
 						}
 
 						let content: (TextContent | ImageContent)[];
@@ -562,6 +636,16 @@ export function createReadToolDefinition(
 								rawOutputText = truncation.content;
 							}
 
+							if (!truncation.firstLineExceedsLimit) {
+								const range: ReadRange = {
+									absolutePath,
+									startLine: startLineDisplay,
+									endLine: startLineDisplay + truncation.outputLines - 1,
+									totalLines: totalFileLines,
+								};
+								details = { ...details, range };
+							}
+
 							if (fileReadState && localStat) {
 								const isFullRead =
 									startLine === 0 &&
@@ -575,6 +659,14 @@ export function createReadToolDefinition(
 						}
 
 						if (aborted) return;
+						if (stamp && sessionManager) {
+							recordRead(
+								sessionManager,
+								absolutePath,
+								stamp,
+								dedupView ? { offset, limit, toolCallId } : undefined,
+							);
+						}
 						signal?.removeEventListener("abort", onAbort);
 						resolve({ content, details, structuredContent });
 					} catch (error: any) {

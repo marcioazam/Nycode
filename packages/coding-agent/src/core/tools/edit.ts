@@ -13,8 +13,10 @@ import {
 	generateEditDiff,
 	normalizeToLF,
 } from "./edit-diff.ts";
+import { stripLineNumberPrefixes } from "./edit-line-prefix.ts";
 import { withFileMutationQueue } from "./file-mutation-queue.ts";
 import type { FileReadState, ReadBeforeEditMode } from "./file-read-state.ts";
+import { type FileStamp, readBeforeEditEnabled, recordWrite, staleReadReason } from "./file-read-state.ts";
 import { resolveToCwd } from "./path-utils.ts";
 import { type EditRenderState, editRenderers } from "./renderers/edit.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -110,6 +112,8 @@ export interface EditOperations {
 	writeBuffer?: (absolutePath: string, content: Uint8Array) => Promise<void>;
 	/** Check if file is readable and writable (throw if not) */
 	access: (absolutePath: string) => Promise<void>;
+	/** Modification time and size, for read-before-edit. Without it that check is skipped. */
+	stat?: (absolutePath: string) => Promise<FileStamp>;
 }
 
 const defaultEditOperations: EditOperations = {
@@ -117,6 +121,10 @@ const defaultEditOperations: EditOperations = {
 	writeFile: (path, content) => atomicWriteFile(path, content),
 	writeBuffer: (path, content) => atomicWriteFile(path, content),
 	access: (path) => fsAccess(path, constants.R_OK | constants.W_OK),
+	stat: async (path) => {
+		const stats = await fsStat(path);
+		return { mtimeMs: stats.mtimeMs, size: stats.size };
+	},
 };
 
 export interface EditToolOptions {
@@ -126,6 +134,17 @@ export interface EditToolOptions {
 	fileReadState?: FileReadState;
 	/** Validation mode when fileReadState is provided. Default: "strict" */
 	readBeforeEditMode?: ReadBeforeEditMode | (() => ReadBeforeEditMode);
+	/**
+	 * Refuse a file not read in this session or changed on disk since the last read (ZCode audit finding 24).
+	 * Default: `NYCODE_READ_BEFORE_EDIT=1`, off until evaluated. The read tool records reads only while that flag
+	 * or read dedup is on.
+	 */
+	requireReadBeforeEdit?: boolean;
+	/**
+	 * When an oldText does not match, retry it without line-number prefixes such as `cat -n` output carries
+	 * (ZCode audit finding 24). Default: `NYCODE_EDIT_MATCHERS=1`, off until evaluated.
+	 */
+	stripLineNumberPrefixes?: boolean;
 }
 
 function prepareEditArguments(input: unknown): EditToolInput {
@@ -265,9 +284,13 @@ export function createEditToolDefinition(
 	const fileReadState = options?.fileReadState;
 	const readBeforeEditMode = options?.readBeforeEditMode;
 	const ops = options?.operations ?? defaultEditOperations;
+	const requireRead = options?.requireReadBeforeEdit ?? readBeforeEditEnabled();
+	const stripPrefixes = options?.stripLineNumberPrefixes ?? process.env.NYCODE_EDIT_MATCHERS === "1";
 	return {
 		name: "edit",
 		label: "edit",
+		// A read or edit later in the same batch must observe this edit, not race it.
+		concurrency: "exclusive",
 		description:
 			"Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file (or set replaceAll: true to replace all non-overlapping occurrences). If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.",
 		promptSnippet: editToolSystemPromptContribution.snippet,
@@ -316,6 +339,15 @@ export function createEditToolDefinition(
 				}
 
 				// Read and decode the file with encoding & binary guards.
+				const sessionManager = ctx?.sessionManager;
+				const readStamp = requireRead && sessionManager ? ops.stat : undefined;
+				if (readStamp && sessionManager) {
+					const reason = staleReadReason(sessionManager, absolutePath, await readStamp(absolutePath));
+					throwIfAborted();
+					if (reason) throw new Error(`Could not edit file: ${path}: ${reason}.`);
+				}
+
+				// Read the file.
 				const buffer = await ops.readFile(absolutePath);
 				const { encoding, rawContent } = decodeEditableBuffer(buffer, path);
 				throwIfAborted();
@@ -325,7 +357,7 @@ export function createEditToolDefinition(
 				const normalizedContent = normalizeToLF(content);
 				const { baseContent, newContent, replacements } = applyEditsToNormalizedContent(
 					normalizedContent,
-					edits,
+					stripPrefixes ? stripLineNumberPrefixes(normalizedContent, edits) : edits,
 					path,
 				);
 				// Diff before writing, so diff computation cannot fail after the write.
@@ -344,6 +376,9 @@ export function createEditToolDefinition(
 					await ops.writeBuffer(absolutePath, encoded);
 				} else {
 					await ops.writeFile(absolutePath, finalContent);
+				}
+				if (sessionManager) {
+					recordWrite(sessionManager, absolutePath, readStamp ? await readStamp(absolutePath) : undefined);
 				}
 				throwIfAborted();
 

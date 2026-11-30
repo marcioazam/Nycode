@@ -80,6 +80,7 @@ function urlPatternMatches(pattern: string, url: string): boolean {
 		.split("*")
 		.map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
 		.join(".*");
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- every literal piece is escaped above; only `*` becomes `.*`
 	return new RegExp(`^${source}$`).test(url);
 }
 

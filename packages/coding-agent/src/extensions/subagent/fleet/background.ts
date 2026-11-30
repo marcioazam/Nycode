@@ -11,7 +11,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
-import { killProcessTree } from "../../_shared/shell/process-tree.ts";
+import { killProcessTree, readProcessStartTime } from "../../_shared/shell/process-tree.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
 import { prepareTaskArg } from "../core/child.ts";
 import { removeTmpPrompt, spawnChild, utf8Chunks } from "../core/run.ts";
@@ -49,6 +49,9 @@ export interface BackgroundRun {
 	live?: boolean;
 	/** The "last actions" block of a maxTurns-capped run, built at close for the completion notice. */
 	partialSummary?: string;
+	/** Last real progress of the child (message_end, tool_execution_start), or its spawn time; the stall clock
+	 * (stall/index.ts) measures quiet time from it. */
+	progressAt: number;
 	/** Monotonic finish order, stamped when the run completes. Eviction drops the
 	 * earliest-finished runs by this, not Map insertion (start) order: a long run
 	 * started first but finished last must not vanish the instant it completes. */
@@ -127,8 +130,12 @@ function evictFinishedRuns(): void {
 /** Line-by-line parser keeping only the last assistant text, a turn count and a
  * bounded tail of the newest 10 tool calls (arguments pre-capped one-liners), so a
  * long run's JSONL stdout never accumulates whole in the parent's memory. The tail
- * feeds the partial note of a maxTurns-capped run, matching the foreground path. */
-export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
+ * feeds the partial note of a maxTurns-capped run, matching the foreground path.
+ * `onProgress` hears each line that is real progress (message_end, tool_execution_start). */
+export function createJsonlOutputParser(
+	onTurn?: (turns: number) => void,
+	onProgress?: () => void,
+): {
 	push: (chunk: string) => void;
 	flush: () => { text: string; turns: number; cost: number; actions: CappedAction[]; lastTextBeforeActions: boolean };
 } {
@@ -155,6 +162,7 @@ export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
 		} catch {
 			return;
 		}
+		if (event.type === "message_end" || event.type === "tool_execution_start") onProgress?.();
 		if (event.type !== "message_end" || event.message?.role !== "assistant") return;
 		turns++;
 		const turnCost = Number(event.message.usage?.cost?.total);
@@ -429,6 +437,7 @@ export function startBackgroundRun(
 			stderr: errorMessage(error),
 			sessionId,
 			spawn: invocation,
+			progressAt: Date.now(),
 		};
 		runs.set(id, run);
 		settleRun(run, onComplete, true);
@@ -441,7 +450,17 @@ export function startBackgroundRun(
 			)
 		: args;
 	const spawnSpec: BackgroundSpawn = { ...invocation, args: withSession };
-	const run: BackgroundRun = { id, agent, task, state: "running", turns: 0, sessionId, sessionDir, spawn: spawnSpec };
+	const run: BackgroundRun = {
+		id,
+		agent,
+		task,
+		state: "running",
+		turns: 0,
+		sessionId,
+		sessionDir,
+		spawn: spawnSpec,
+		progressAt: Date.now(),
+	};
 	runs.set(id, run);
 	driveRun(run, spawnSpec, onComplete);
 	return id;
@@ -451,6 +470,8 @@ export function startBackgroundRun(
 function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (run: BackgroundRun) => void): void {
 	// Node fires both 'error' and 'close' on a spawn failure (ENOENT); complete once.
 	let completed = false;
+	// A resume starts a new quiet stretch: the stall clock measures from the spawn until the first progress.
+	run.progressAt = Date.now();
 	// `deferNotice` holds the notification until the start or resume call has returned: the
 	// caller announces the run after that, and a completion delivered first left listeners
 	// with a run that started and never stopped. The record itself settles at once.
@@ -485,7 +506,9 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 	});
 	tracker?.setPid(proc.pid);
 	run.live = true;
-	const killGroup = (signal: NodeJS.Signals): void => killProcessTree(proc, signal);
+	const procStartTime = readProcessStartTime(proc.pid);
+	const killGroup = (signal: NodeJS.Signals): void =>
+		killProcessTree(proc, signal, process.platform, signal === "SIGKILL" ? procStartTime : undefined);
 	run.kill = () => {
 		killGroup("SIGTERM");
 		// A child ignoring SIGTERM would hold its cap slot and process forever.
@@ -510,6 +533,9 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 					run.kill?.();
 				}
 			: undefined,
+		() => {
+			run.progressAt = Date.now();
+		},
 	);
 	let stderrTail = "";
 	const decodeStdout = utf8Chunks();

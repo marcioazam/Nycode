@@ -50,6 +50,8 @@ export const MAX_MCP_STRUCTURED_CONTENT_BYTES = 1024 * 1024;
 export const MAX_MCP_META_BYTES = 1024 * 1024;
 export const MAX_MCP_TEXT_META_BYTES = 64 * 1024;
 export const MAX_MCP_TOTAL_TEXT_CHARS = 500_000;
+export const DEFAULT_MAX_LIST_ITEMS = 5_000;
+const MAX_CURSOR_BYTES = 64 * 1024;
 
 type ClientState = "idle" | "connecting" | "connected" | "closed";
 type NotificationListener = (params: unknown) => void;
@@ -66,6 +68,8 @@ export interface McpClientOptions extends Implementation {
 	capabilities?: ClientCapabilities;
 	protocolVersion?: SupportedProtocolVersion;
 	requestTimeoutMs?: number;
+	/** Maximum total items returned across all pages of a list request. Default: 5000. */
+	maxListItems?: number;
 	roots?: readonly Root[] | (() => readonly Root[] | Promise<readonly Root[]>);
 	onElicitation?: ElicitationHandler;
 }
@@ -73,6 +77,8 @@ export interface McpClientOptions extends Implementation {
 export interface McpRequestOptions {
 	signal?: AbortSignal;
 	timeoutMs?: number;
+	/** Maximum total items returned across all pages of a paginated list request. */
+	maxItems?: number;
 	onProgress?: (progress: ProgressNotification) => void;
 }
 
@@ -124,6 +130,9 @@ function validateListPage(
 	// Some servers end pagination with `null` or `""` instead of omitting the cursor.
 	const nextCursor = value.nextCursor === null || value.nextCursor === "" ? undefined : value.nextCursor;
 	if (nextCursor !== undefined && typeof nextCursor !== "string") throw invalid(`Invalid MCP ${method} cursor`);
+	if (nextCursor !== undefined && Buffer.byteLength(nextCursor, "utf8") > MAX_CURSOR_BYTES) {
+		throw invalid(`MCP ${method} cursor exceeds ${MAX_CURSOR_BYTES} bytes`);
+	}
 	return { items, ...(nextCursor === undefined ? {} : { nextCursor }) };
 }
 
@@ -524,9 +533,31 @@ export class McpClient {
 	): Promise<Record<string, unknown>[]> {
 		const items: Record<string, unknown>[] = [];
 		const cursors = new Set<string>();
+		const maxItems = options.maxItems ?? this.options.maxListItems ?? DEFAULT_MAX_LIST_ITEMS;
+		const totalTimeoutMs = options.timeoutMs ?? this.options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
+		const deadline = Number.isFinite(totalTimeoutMs) && totalTimeoutMs > 0 ? Date.now() + totalTimeoutMs : undefined;
 		let cursor: string | undefined;
 		for (let pageNumber = 0; pageNumber < MAX_LIST_PAGES; pageNumber++) {
-			const page = await this.listPage(method, key, isItem, cursor, options);
+			const remainingMs = deadline === undefined ? undefined : deadline - Date.now();
+			if (remainingMs !== undefined && remainingMs <= 0) throw new McpTimeoutError(totalTimeoutMs);
+			let page: { items: Record<string, unknown>[]; nextCursor?: string };
+			try {
+				page = await this.listPage(
+					method,
+					key,
+					isItem,
+					cursor,
+					remainingMs === undefined ? options : { ...options, timeoutMs: remainingMs },
+				);
+			} catch (error) {
+				if (error instanceof McpTimeoutError && remainingMs !== undefined) {
+					throw new McpTimeoutError(totalTimeoutMs);
+				}
+				throw error;
+			}
+			if (items.length + page.items.length > maxItems) {
+				throw new Error(`MCP ${method} exceeded ${maxItems} items`);
+			}
 			items.push(...page.items);
 			if (page.nextCursor === undefined) return items;
 			if (cursors.has(page.nextCursor))

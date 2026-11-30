@@ -101,6 +101,7 @@ function matchesHook(matcher: string | undefined, toolName: string | undefined):
 	if (!matcher || matcher === "*" || !toolName) return true;
 	if (matcher === toolName) return true;
 	try {
+		// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- a hook matcher is a regex by contract (Claude Code hooks), registered by the RPC host that owns this process
 		return new RegExp(matcher).test(toolName);
 	} catch {
 		return false;

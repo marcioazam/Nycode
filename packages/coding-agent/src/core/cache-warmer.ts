@@ -81,10 +81,18 @@ interface ActiveRun extends CacheWarmRequest {
 	timer?: ReturnType<typeof setTimeout>;
 }
 
+export interface CacheWarmerOptions {
+	/**
+	 * Attempt zero-output-token `maxTokens: 0` prewarm first, falling back to `maxTokens: 1`
+	 * replay for the rest of the session if the endpoint rejects `maxTokens: 0`.
+	 */
+	allowPrewarm?: boolean;
+}
+
 /**
  * Keeps one prompt cache entry alive by re-sending its request with a
- * one-token output cap before the entry expires. `start` replaces any
- * previous run; warm requests never extend the fixed safety windows.
+ * one-token (or zero-token prewarm) output cap before the entry expires. `start`
+ * replaces any previous run; warm requests never extend the fixed safety windows.
  */
 export class CacheWarmer {
 	private run?: ActiveRun;
@@ -94,6 +102,8 @@ export class CacheWarmer {
 	private readonly getMode: () => CacheWarmingMode;
 	/** Lets extensions override `event.action`; failures fall back to nycode's decision. */
 	private readonly decide: (event: CacheWarmingDecisionEvent) => Promise<CacheWarmingAction>;
+	private readonly allowPrewarm: boolean;
+	private readonly prewarmRefused: Set<string>;
 	/** Called with the persisted usage entry after each successful refresh. */
 	onWarmed?: (entry: UsageEntry) => void;
 	/** Called when an idle warming run stops (e.g., idle safety limit reached), so idleCompaction can coordinate. */
@@ -104,11 +114,14 @@ export class CacheWarmer {
 		sessionManager: Pick<SessionManager, "appendUsage" | "getBranch">,
 		getMode: () => CacheWarmingMode,
 		decide: (event: CacheWarmingDecisionEvent) => Promise<CacheWarmingAction> = async (event) => event.action,
+		options?: CacheWarmerOptions,
 	) {
 		this.models = models;
 		this.sessionManager = sessionManager;
 		this.getMode = getMode;
 		this.decide = decide;
+		this.allowPrewarm = options?.allowPrewarm ?? process.env.NYCODE_CACHE_PREWARM === "1";
+		this.prewarmRefused = new Set();
 		this.inactive = { state: "inactive", reason: "waiting for first request" };
 	}
 
@@ -277,11 +290,28 @@ export class CacheWarmer {
 		}
 
 		run.extensionOverride = extensionOverride;
+		const modelKey = `${run.model.provider}/${run.model.id}`;
+		const tryPrewarm = this.allowPrewarm && !this.prewarmRefused.has(modelKey);
 		try {
-			const message = await this.models
-				.streamSimple(run.model, run.context, getCacheWarmingRequestOptions(run.options, run.controller.signal))
+			let message = await this.models
+				.streamSimple(
+					run.model,
+					run.context,
+					getCacheWarmingRequestOptions(run.options, run.controller.signal, tryPrewarm ? 0 : 1),
+				)
 				.result();
 			if (!this.validateRun(run)) return;
+			if (tryPrewarm && message.stopReason === "error") {
+				this.prewarmRefused.add(modelKey);
+				message = await this.models
+					.streamSimple(
+						run.model,
+						run.context,
+						getCacheWarmingRequestOptions(run.options, run.controller.signal, 1),
+					)
+					.result();
+				if (!this.validateRun(run)) return;
+			}
 			if (message.stopReason !== "error" && message.stopReason !== "aborted") {
 				const entry = this.sessionManager.appendUsage(
 					"cache_warm",
@@ -291,6 +321,10 @@ export class CacheWarmer {
 					extensionOverride ? "extension override" : undefined,
 				);
 				this.onWarmed?.(entry);
+				if (message.usage.input > 0 && message.usage.cacheRead === 0 && message.usage.cacheWrite === 0) {
+					this.stop("refresh missed the cache");
+					return;
+				}
 			}
 		} catch {
 			// Cache warming is best-effort and must not affect the active agent run.

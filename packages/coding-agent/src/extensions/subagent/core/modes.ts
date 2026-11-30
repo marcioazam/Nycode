@@ -25,11 +25,13 @@ import { laneCorrelation, laneOutcome } from "../fleet/tracker.ts";
 import type { NotificationCoalescer } from "../fork/coalescer.ts";
 import { formatForkDirective, removeForkSnapshot, writeForkSnapshot } from "../fork/fork-snapshot.ts";
 import { sanitizeSubagentOutput, sanitizeSubagentText } from "../fork/sanitize-output.ts";
+import { framedReport } from "../handback/index.ts";
 import { parallelConcurrency } from "../nesting/index.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { backgroundCompletionText } from "../registry/registry-text.ts";
 import { getFinalOutput } from "../render/render.ts";
 import { resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
+import { checkTypedText, withOutputContract } from "../typed-output/index.ts";
 import {
 	agentHooksEnv,
 	agentInvocationArgs,
@@ -41,7 +43,14 @@ import {
 	unresolvedToolsError,
 	withMemoryTools,
 } from "./child.ts";
-import { MAX_PARALLEL_TASKS, mapWithConcurrencyAndPrefixStagger, resolvePrefixStaggerMs } from "./concurrency.ts";
+import {
+	classifyProviderStopReason,
+	isRateLimitSignal,
+	MAX_PARALLEL_TASKS,
+	mapWithConcurrencyAndPrefixStagger,
+	ProviderStopError,
+	resolvePrefixStaggerMs,
+} from "./concurrency.ts";
 import type {
 	ChainStepParam,
 	MakeDetails,
@@ -49,6 +58,7 @@ import type {
 	SubagentParamsStatic,
 	TaskItemParam,
 	ToolResult,
+	TypedCall,
 } from "./params.ts";
 import {
 	getNycodeInvocation,
@@ -241,8 +251,12 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	const { agents, defaultCwd, nycode, deliver, makeDetails, skillRoots, availableModels, projectApproved } = context;
 	const target = backgroundTarget(params, agents, makeDetails);
 	if ("content" in target) return target;
-	const task = target.task;
-	const agent = applyCallOverrides(target.agent, { isolation: params.isolation, maxTurns: params.maxTurns });
+	// Per-call isolation and turn cap (Claude Code audit) and output contract (oh-my-pi audit finding 15), as the
+	// foreground path applies them.
+	const { outputSchema } = params;
+	const overridden = applyCallOverrides(target.agent, { isolation: params.isolation, maxTurns: params.maxTurns });
+	const agent: AgentConfig = params.isolated ? { ...overridden, isolation: "worktree" } : overridden;
+	const task = outputSchema ? withOutputContract(target.task, outputSchema) : target.task;
 	if (backgroundCapReached()) {
 		return backgroundCapResult(makeDetails);
 	}
@@ -307,6 +321,13 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 				(run) => {
 					removeTmpPrompt(tmpPrompt);
 					removeTmpPrompt(preparedTask.tmpFile);
+					if (outputSchema && run.state === "done") {
+						const checked = checkTypedText(run.output ?? "", outputSchema);
+						run.output =
+							checked.kind === "valid"
+								? checked.text
+								: `${run.output ?? ""}\n[outputSchema: ${checked.reason}]`.trim();
+					}
 					const finish = (): void => {
 						// A delivery that throws must not escape: driveRun's catch covers the synchronous
 						// path, but the worktree branch reaches here from an async continuation outside it.
@@ -460,7 +481,7 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 		? sanitizeSubagentOutput(rawFinal, { agent: lastResult?.agent ?? "chain", wrapXml: false }).text
 		: "(no output)";
 	return {
-		content: [{ type: "text", text: capForContext(finalText) }],
+		content: [{ type: "text", text: capForContext(framedReport(chain[chain.length - 1].agent, finalText)) }],
 		details: makeDetails("chain")(results),
 	};
 }
@@ -528,6 +549,8 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 					task: t.task,
 					cwd: t.cwd,
 					signal,
+					isolated: t.isolated,
+					outputSchema: t.outputSchema,
 					onFirstResponse,
 					onPhase: mode.onPhase,
 					// Same context single and chain mode pass: without these, an agent's skills
@@ -569,6 +592,32 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 			return result;
 		},
 		signal,
+		{
+			classifyOutcome: (result) => {
+				const errText = `${result.errorMessage ?? ""}\n${result.stderr ?? ""}`;
+				const stopReason = result.exitCode !== 0 ? classifyProviderStopReason(errText) : undefined;
+				if (stopReason) {
+					return {
+						providerStop: new ProviderStopError(
+							stopReason,
+							`Stopped sibling tasks after deterministic provider error (${stopReason}): ${result.errorMessage || result.stderr}`,
+						),
+					};
+				}
+				return { rateLimited: isRateLimitSignal(errText) };
+			},
+			onProviderStopSkipped: (stopError, index) => {
+				const skipped: SingleResult = {
+					...allResults[index],
+					exitCode: 1,
+					stopReason: "error",
+					errorMessage: stopError.message,
+				};
+				allResults[index] = skipped;
+				emitParallelUpdate();
+				return skipped;
+			},
+		},
 	);
 
 	const successCount = results.filter((r) => r.exitCode === 0).length;
@@ -577,7 +626,8 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 		const output = raw ? sanitizeSubagentOutput(raw, { agent: r.agent, wrapXml: false }).text : "";
 		const status = r.exitCode === 0 ? "completed" : "failed";
 		const errFallback = r.exitCode !== 0 ? r.errorMessage || r.stderr : "";
-		const detail = output || (errFallback ? sanitizeSubagentText(errFallback).text : "") || "(no output)";
+		const detail =
+			framedReport(r.agent, output) || (errFallback ? sanitizeSubagentText(errFallback).text : "") || "(no output)";
 		return `[${r.agent}] ${status}: ${detail}`;
 	});
 	return {
@@ -597,7 +647,7 @@ export async function runSingleMode(
 	task: string,
 	cwd: string | undefined,
 	mode: ModeContext,
-	request?: SpawnRequest & { isolation?: "none" | "worktree"; maxTurns?: number },
+	request?: SpawnRequest & TypedCall & { isolation?: "none" | "worktree"; maxTurns?: number },
 ): Promise<ToolResult> {
 	const { agents, defaultCwd, signal, onUpdate, makeDetails } = mode;
 	const result = await runSingleAgent({
@@ -607,6 +657,8 @@ export async function runSingleMode(
 		task,
 		cwd,
 		signal,
+		isolated: request?.isolated,
+		outputSchema: request?.outputSchema,
 		onUpdate,
 		makeDetails: makeDetails("single"),
 		onPhase: mode.onPhase,
@@ -631,7 +683,7 @@ export async function runSingleMode(
 	const raw = getFinalOutput(result.messages);
 	const sanitized = raw ? sanitizeSubagentOutput(raw, { agent: result.agent, wrapXml: false }).text : "(no output)";
 	return {
-		content: [{ type: "text", text: capForContext(sanitized) }],
+		content: [{ type: "text", text: capForContext(framedReport(agentName, sanitized)) }],
 		details: makeDetails("single")([result]),
 	};
 }

@@ -66,6 +66,7 @@ export interface CreateAgentSessionFromServicesOptions {
 	maxTurns?: number;
 	fallbackModel?: string;
 	excludeDynamicSystemPromptSections?: boolean;
+	outputSchema?: CreateAgentSessionOptions["outputSchema"];
 }
 
 /**
@@ -108,7 +109,7 @@ function applyExtensionFlagValues(
 			continue;
 		}
 		if (flag.type === "boolean") {
-			extensionsResult.runtime.flagValues.set(name, true);
+			extensionsResult.runtime.flagValues.set(name, value !== false && value !== "false" && value !== "0");
 			continue;
 		}
 		if (typeof value === "string") {
@@ -232,6 +233,7 @@ export async function createAgentSessionFromServices(
 		excludeTools: options.excludeTools,
 		noTools: options.noTools,
 		customTools: options.customTools,
+		outputSchema: options.outputSchema,
 		sessionStartEvent: options.sessionStartEvent,
 		maxBudgetUsd: options.maxBudgetUsd,
 		maxTurns: options.maxTurns,

@@ -14,7 +14,7 @@ import a11y, {
 	reducedMotion,
 	sanitizarExibicao,
 	sanitizarTextoMarkdown,
-} from "../../../../src/extensions/ui/a11y.ts";
+} from "../../../../src/extensions/_shared/ui/a11y.ts";
 
 // The animations read TERM: pin it so the suite does not depend on the shell it runs in.
 beforeEach(() => {

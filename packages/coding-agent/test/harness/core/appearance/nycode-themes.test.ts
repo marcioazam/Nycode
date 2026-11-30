@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { SettingsManager } from "../../../../src/core/settings-manager.ts";
-import a11y from "../../../../src/extensions/ui/a11y.ts";
+import a11y from "../../../../src/extensions/_shared/ui/a11y.ts";
 import { initialThemeSetting } from "../../../../src/modes/interactive/theme/nycode-themes.ts";
 import { getAvailableThemes, getThemeByName } from "../../../../src/modes/interactive/theme/theme.ts";
 

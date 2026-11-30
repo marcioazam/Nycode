@@ -10,7 +10,7 @@ export interface PrRef {
 }
 
 const GITHUB_PR_URL = /^https?:\/\/(?:www\.)?github\.com\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+)(?:[/?#].*)?$/i;
-const GITLAB_MR_URL = /^https?:\/\/([^/\s]*gitlab[^/\s]*)\/(.+?)\/-\/merge_requests\/(\d+)(?:[/?#].*)?$/i;
+const GITLAB_MR_MARKER = "/-/merge_requests/";
 const BITBUCKET_PR_URL =
 	/^https?:\/\/(?:www\.)?bitbucket\.org\/([^/\s]+)\/([^/\s]+)\/pull-requests\/(\d+)(?:[/?#].*)?$/i;
 const BARE_PR_NUMBER = /^#?(\d+)$/;
@@ -30,18 +30,8 @@ export function parsePrRef(raw: string): PrRef | undefined {
 			url: `https://github.com/${gh[1]}/${gh[2]}/pull/${num}`,
 		};
 	}
-	const gl = GITLAB_MR_URL.exec(trimmed);
-	if (gl) {
-		const num = Number(gl[3]);
-		const parts = gl[2].split("/");
-		return {
-			provider: "gitlab",
-			owner: parts.slice(0, -1).join("/") || undefined,
-			repo: parts.at(-1),
-			number: num,
-			url: `https://${gl[1]}/${gl[2]}/-/merge_requests/${num}`,
-		};
-	}
+	const gl = parseGitlabMr(trimmed);
+	if (gl) return gl;
 	const bb = BITBUCKET_PR_URL.exec(trimmed);
 	if (bb) {
 		const num = Number(bb[3]);
@@ -58,6 +48,34 @@ export function parsePrRef(raw: string): PrRef | undefined {
 		return { provider: "github", number: Number(bare[1]), url: `#${bare[1]}` };
 	}
 	return undefined;
+}
+
+// URL parsing instead of one regex: a host pattern `[^/]*gitlab[^/]*` plus a lazy project path backtracked
+// polynomially on hosts repeating "gitlab" (CodeQL js/polynomial-redos).
+function parseGitlabMr(raw: string): PrRef | undefined {
+	if (!/^https?:\/\//i.test(raw) || /\s/.test(raw)) return undefined;
+	let url: URL;
+	try {
+		url = new URL(raw);
+	} catch {
+		return undefined;
+	}
+	if (!url.hostname.includes("gitlab")) return undefined;
+	const at = url.pathname.indexOf(GITLAB_MR_MARKER);
+	if (at <= 1) return undefined;
+	const project = url.pathname.slice(1, at);
+	const rest = url.pathname.slice(at + GITLAB_MR_MARKER.length);
+	const digits = /^(\d+)(?:\/|$)/.exec(rest);
+	if (!digits) return undefined;
+	const num = Number(digits[1]);
+	const parts = project.split("/");
+	return {
+		provider: "gitlab",
+		owner: parts.slice(0, -1).join("/") || undefined,
+		repo: parts.at(-1),
+		number: num,
+		url: `https://${url.host}/${project}/-/merge_requests/${num}`,
+	};
 }
 
 /** Returns true when a session's `prRef` matches a PR/MR URL, number, or branch query (used by `--from-pr` and `/resume`). */

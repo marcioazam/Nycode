@@ -6,11 +6,11 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { getAgentDir } from "../../config.ts";
-import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
-import { escapeBidiControls } from "../../utils/ansi.ts";
-import { stripHiddenHtmlComments } from "../../utils/sanitize-invisible.ts";
+import { getAgentDir } from "../../../config.ts";
+import type { ExtensionAPI } from "../../../core/extensions/types.ts";
+import { resolveNycodeSettings } from "../../../core/settings-nycode.ts";
+import { escapeBidiControls } from "../../../utils/ansi.ts";
+import { stripHiddenHtmlComments } from "../../../utils/sanitize-invisible.ts";
 
 /** Único spinner (cli-spinners 'dots', 80 ms), usado por working.ts; o título do terminal não anima. */
 export const FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];

@@ -5,6 +5,7 @@
 ### Added
 
 - Added OTLP/HTTP JSON serializers (`toOtlpTraces`, `toOtlpMetrics`, `toOtlpLogs`, `parseOtelResourceAttributes`, `parseOtelHeaders`) re-exported from `@nycode/telemetry/render`
+- Operational span attributes for retry, skill invocation and sandbox outcome (`createRetrySpanAttributes`, `createSkillInvocationAttributes`, `createSandboxOutcomeAttributes`) plus `OPERATIONAL_TELEMETRY_SCHEMA`
 
 ## [2.0.3] - 2026-11-26
 

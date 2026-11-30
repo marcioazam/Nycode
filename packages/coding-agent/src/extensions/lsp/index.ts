@@ -35,7 +35,7 @@ import {
 } from "./_shared/paths.ts";
 import { isExecutableAvailable } from "./_shared/runner.ts";
 import type { LspServerConfig, ResolvedCommand } from "./_shared/types.ts";
-import { DiagnosticsStore } from "./diagnostics-store.ts";
+import { DiagnosticsLedger, DiagnosticsStore } from "./diagnostics.ts";
 // Post-edit text carries errors only (see post-edit.ts).
 import { formatPostEdit, oncePerSession } from "./post-edit.ts";
 import { terminateChild } from "./process.ts";
@@ -499,6 +499,7 @@ class LspClient {
 
 class LspManager {
 	private readonly diagnostics = new DiagnosticsStore();
+	private readonly ledger = process.env.NYCODE_LSP_LEDGER === "1" ? new DiagnosticsLedger() : undefined;
 	private readonly clients = new Map<string, LspClient>();
 	private readonly backoff = new Map<string, { retryAt: number; attempts: number; reason: string }>();
 	// Warnings and failures already shown in this session (see post-edit.ts).
@@ -576,14 +577,16 @@ class LspManager {
 		signal?: AbortSignal,
 	): Promise<void> {
 		const client = await this.getClient(match.server, match.root, file, workspace, signal);
-		const sinceSeq = this.diagnostics.getUpdateSeq(match.server.id, match.root, file);
-		await client.openOrChange(file, languageIdForFile(match.server, file), text, signal);
+		const editedAt = Date.now();
+		const doc = await client.openOrChange(file, languageIdForFile(match.server, file), text, signal);
 		await client.didSave(file);
-		await this.diagnostics.waitForUpdate(
+		// diagnosticsWaitMs is a ceiling: the wait ends 100 ms after the server publishes (oh-my-pi audit finding 11).
+		await this.diagnostics.waitForPublish(
 			match.server.id,
 			match.root,
 			file,
-			sinceSeq,
+			editedAt,
+			doc.version,
 			match.server.diagnosticsWaitMs ?? DEFAULT_DIAGNOSTICS_WAIT_MS,
 			signal,
 		);
@@ -605,8 +608,10 @@ class LspManager {
 				const text = await readTextFile(file);
 				await this.syncMatchDiagnostics(match, file, workspace, text, ctx.signal);
 				const entry = this.diagnostics.get(match.server.id, match.root, file);
-				// Errors only; empty when there is nothing to say.
-				const text2 = formatPostEdit(match.server.id, file, entry?.diagnostics ?? [], match.root);
+				const all = entry?.diagnostics ?? [];
+				// Errors only; empty when there is nothing to say. NYCODE_LSP_LEDGER=1 drops errors already shown.
+				const shown = this.ledger ? this.ledger.filterNew(file, all) : all;
+				const text2 = formatPostEdit(match.server.id, file, shown, match.root);
 				if (text2) lines.push(text2);
 			} catch (error) {
 				// A server failure is reported once per session.
@@ -624,7 +629,7 @@ class LspManager {
 	async ensureDocumentForTool(
 		ctx: ExtensionContext,
 		inputPath: string,
-	): Promise<{ file: string; match: MatchedServer; client: LspClient; workspace: string } | undefined> {
+	): Promise<{ file: string; match: MatchedServer; client: LspClient; workspace: string; text: string } | undefined> {
 		const file = toAbsolutePath(inputPath, ctx.cwd);
 		const { matches, workspace } = await this.matchingServers(ctx, file);
 		const match = matches[0];
@@ -632,7 +637,7 @@ class LspManager {
 		const text = await readTextFile(file);
 		const client = await this.getClient(match.server, match.root, file, workspace, ctx.signal);
 		await client.openOrChange(file, languageIdForFile(match.server, file), text, ctx.signal);
-		return { file, match, client, workspace };
+		return { file, match, client, workspace, text };
 	}
 
 	async diagnosticsForPath(ctx: ExtensionContext, inputPath: string, signal?: AbortSignal): Promise<string> {
@@ -674,26 +679,39 @@ class LspManager {
 	}
 }
 
-const POSITION_PARAMS = Type.Object({
-	path: Type.String({ description: "File path" }),
-	line: Type.Number({ description: "Zero-based line number" }),
-	character: Type.Number({ description: "Zero-based UTF-16 character offset" }),
-});
+/** Position parameters; `symbol` (NYCODE_LSP_SYMBOL=1, audit finding 11) lets the model name the symbol instead of counting columns. */
+function positionParams(withSymbol: boolean) {
+	return Type.Object({
+		path: Type.String({ description: "File path" }),
+		line: Type.Number({ description: "Zero-based line number" }),
+		character: Type.Number({ description: "Zero-based UTF-16 character offset" }),
+		...(withSymbol
+			? { symbol: Type.Optional(Type.String({ description: "Symbol text on that line; overrides character" })) }
+			: {}),
+	});
+}
 
-const REFERENCES_PARAMS = Type.Object({
-	path: Type.String({ description: "File path" }),
-	line: Type.Number({ description: "Zero-based line number" }),
-	character: Type.Number({ description: "Zero-based UTF-16 character offset" }),
-	includeDeclaration: Type.Optional(
-		Type.Boolean({ default: false, description: "Include the declaration in references" }),
-	),
-});
+/** The character of `symbol` on `line` when given and found, else the given character. */
+export function resolveCharacter(text: string, line: number, character: number, symbol?: string): number {
+	if (!symbol) return character;
+	const index = text.split("\n")[line]?.indexOf(symbol) ?? -1;
+	return index >= 0 ? index : character;
+}
 
 const LSP_TOOL_NAMES = new Set(["lsp_diagnostics", "lsp_hover", "lsp_definition", "lsp_references", "lsp_symbols"]);
 
 export default function lspExtension(nycode: ExtensionAPI) {
 	const manager = new LspManager();
 	registerDiagnosticsRenderer(nycode);
+	const POSITION_PARAMS = positionParams(process.env.NYCODE_LSP_SYMBOL === "1");
+	const REFERENCES_PARAMS = Type.Object({
+		...POSITION_PARAMS.properties,
+		includeDeclaration: Type.Optional(
+			Type.Boolean({ default: false, description: "Include the declaration in references" }),
+		),
+	});
+	const characterOf = (target: { text: string }, params: { line: number; character: number }) =>
+		resolveCharacter(target.text, params.line, params.character, (params as { symbol?: string }).symbol);
 
 	nycode.on("session_start", async (_event, ctx) => {
 		if (await hasConfiguredLspServers(ctx.cwd)) return;
@@ -732,7 +750,7 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		ctx: ExtensionContext,
 		filePath: string,
 		signal: AbortSignal | undefined,
-		fn: (target: { client: LspClient; file: string }) => Promise<unknown>,
+		fn: (target: { client: LspClient; file: string; text: string }) => Promise<unknown>,
 	) => {
 		if (signal?.aborted) return textToolResult("Cancelled");
 		const target = await manager.ensureDocumentForTool(ctx, filePath);
@@ -750,7 +768,7 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		],
 		parameters: POSITION_PARAMS,
 		execute: (_id, p, signal, _upd, ctx) =>
-			runOnDocument(ctx, p.path, signal, (t) => t.client.hover(t.file, p.line, p.character)),
+			runOnDocument(ctx, p.path, signal, (t) => t.client.hover(t.file, p.line, characterOf(t, p))),
 	});
 
 	nycode.registerTool({
@@ -763,7 +781,7 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		],
 		parameters: POSITION_PARAMS,
 		execute: (_id, p, signal, _upd, ctx) =>
-			runOnDocument(ctx, p.path, signal, (t) => t.client.definition(t.file, p.line, p.character)),
+			runOnDocument(ctx, p.path, signal, (t) => t.client.definition(t.file, p.line, characterOf(t, p))),
 	});
 
 	nycode.registerTool({
@@ -775,7 +793,7 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		parameters: REFERENCES_PARAMS,
 		execute: (_id, p, signal, _upd, ctx) =>
 			runOnDocument(ctx, p.path, signal, (t) =>
-				t.client.references(t.file, p.line, p.character, p.includeDeclaration ?? false),
+				t.client.references(t.file, p.line, characterOf(t, p), p.includeDeclaration ?? false),
 			),
 	});
 

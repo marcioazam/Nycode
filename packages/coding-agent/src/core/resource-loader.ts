@@ -46,6 +46,7 @@ import {
 	isSyntheticPath,
 	type SourceInfo,
 } from "./source-info.ts";
+import { dedupeContainedContextFiles } from "./system-prompt.ts";
 import { resetTimings } from "./timings.ts";
 
 export interface ResourceExtensionPaths {
@@ -221,6 +222,18 @@ function resolvePromptInput(input: string | undefined, description: string): str
 	return input;
 }
 
+// Codex's project_doc_max_bytes default: one context file never takes more of the prompt than this.
+const CONTEXT_FILE_MAX_BYTES = 32 * 1024;
+
+/** A context file's text, cut to 32 KiB (on a character boundary) under NYCODE_CONTEXT_BUDGET=1; off by default. */
+export function capContextFile(content: string, filePath: string): string {
+	if (process.env.NYCODE_CONTEXT_BUDGET !== "1" || Buffer.byteLength(content) <= CONTEXT_FILE_MAX_BYTES)
+		return content;
+	const kept = new TextDecoder().decode(Buffer.from(content).subarray(0, CONTEXT_FILE_MAX_BYTES), { stream: true });
+	console.error(chalk.yellow(`Warning: ${filePath} is over ${CONTEXT_FILE_MAX_BYTES} bytes; the rest is not loaded.`));
+	return `${kept}\n\n[truncated: ${filePath} is over ${CONTEXT_FILE_MAX_BYTES} bytes]`;
+}
+
 function loadContextFileFromDir(dir: string): { path: string; content: string } | null {
 	const candidates = ["AGENTS.override.md", "AGENTS.md", "AGENTS.MD", "CLAUDE.md", "CLAUDE.MD"];
 	for (const filename of candidates) {
@@ -232,7 +245,7 @@ function loadContextFileFromDir(dir: string): { path: string; content: string } 
 				}
 				return {
 					path: filePath,
-					content: stripBom(readFileSync(filePath, "utf-8")),
+					content: capContextFile(stripBom(readFileSync(filePath, "utf-8")), filePath),
 				};
 			} catch (error) {
 				console.error(chalk.yellow(`Warning: Could not read ${filePath}: ${error}`));
@@ -269,12 +282,19 @@ function findShadowedContextFile(cwd: string): string | undefined {
 	return worktreeContextFile ? join(mainRepoRoot, basename(worktreeContextFile.path)) : undefined;
 }
 
+export const CONTEXT_DISCOVERY_DEADLINE_MS = 5_000;
+
 export function loadProjectContextFiles(options: {
 	cwd: string;
 	agentDir: string;
+	deadlineMs?: number;
+	now?: () => number;
 }): Array<{ path: string; content: string }> {
 	const resolvedCwd = resolvePath(options.cwd);
 	const resolvedAgentDir = resolvePath(options.agentDir);
+	const deadlineMs = options.deadlineMs ?? CONTEXT_DISCOVERY_DEADLINE_MS;
+	const now = options.now ?? (() => performance.now());
+	const startedAt = now();
 
 	const contextFiles: Array<{ path: string; content: string }> = [];
 	const seenPaths = new Set<string>();
@@ -291,6 +311,14 @@ export function loadProjectContextFiles(options: {
 	let currentDir = resolvedCwd;
 
 	while (true) {
+		if (deadlineMs > 0 && now() - startedAt > deadlineMs) {
+			console.error(
+				chalk.yellow(
+					`Warning: Context file discovery exceeded ${deadlineMs}ms at ${currentDir}; skipping remaining ancestor directories.`,
+				),
+			);
+			break;
+		}
 		const contextFile = loadContextFileFromDir(currentDir);
 		// Compare the directory's real path, not the file's: a worktree AGENTS.md that
 		// symlinks to the main repo's file resolves to the shadowed path itself.
@@ -310,7 +338,7 @@ export function loadProjectContextFiles(options: {
 
 	contextFiles.push(...ancestorContextFiles);
 
-	return contextFiles;
+	return dedupeContainedContextFiles(contextFiles);
 }
 
 export interface DefaultResourceLoaderOptions {

@@ -1,6 +1,8 @@
 /** PreToolUse / PostToolUse / PostToolUseFailure and the direct `!` command bridge. */
 import * as os from "node:os";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "../../../core/extensions/types.ts";
+import { gateToolCall } from "../../../core/permissions/gate.ts";
+import { claudeToolAliases } from "../../_shared/rules/claude-tool-names.ts";
 import { contentText } from "../../_shared/util/values.ts";
 import { claudeToolInput, claudeToolName, claudeToolResponse } from "../claude-tools.ts";
 import type { HookCommand, HooksConfig } from "../config.ts";
@@ -62,6 +64,16 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			hookSink(ctx, "PreToolUse", true),
 			anchors,
 		);
+		// agent-session re-gates any rewritten input after the tool_call handlers; an asking hook's rewrite is judged here
+		// first, so the user is never prompted to approve a call the guard denies (ZCode audit finding 25).
+		const regated =
+			decision.rewritten && decision.block && decision.ask
+				? await gateToolCall(event.toolName, event.input, { runner: { createContext: () => ctx } })
+				: undefined;
+		if (regated) {
+			deferToolStop(event.toolCallId, decision);
+			return regated;
+		}
 		if (!decision.block) {
 			// additionalContext is delivered alongside the tool result, so stash it for
 			// this call's tool_result to append.
@@ -143,7 +155,9 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 		ctx: ExtensionContext,
 		translatedName: string | undefined,
 	): HookCommand[] => {
-		const names = translatedName ? [event.toolName, translatedName] : [event.toolName];
+		const names = translatedName
+			? [event.toolName, translatedName, ...claudeToolAliases(event.toolName)]
+			: [event.toolName];
 		const anchors = { cwd: ctx.cwd, projectRoot: getProjectDir() || ctx.cwd, home: os.homedir() };
 		const target = { nycodeName: event.toolName, claudeName: translatedName, input: event.input, anchors };
 		return matchingCommands(event.isError ? getConfig().PostToolUseFailure : getConfig().PostToolUse, names).filter(

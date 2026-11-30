@@ -1,5 +1,5 @@
-import { accessSync, constants } from "node:fs";
-import { delimiter, join, win32 } from "node:path";
+import { accessSync, constants, realpathSync, statSync } from "node:fs";
+import { delimiter, isAbsolute, join, posix, resolve, sep, win32 } from "node:path";
 import { spawn, spawnSync } from "child_process";
 import { getBinDir } from "../config.ts";
 
@@ -40,39 +40,89 @@ function shellPathExists(path: string): boolean {
 	}
 }
 
-function findExecutableOnPath(executable: string): string | null {
-	if (process.platform === "win32") {
-		// Windows: use 'where' and check the returned path.
-		try {
-			const result = spawnSync("where", [executable], {
-				encoding: "utf-8",
-				timeout: 5000,
-				windowsHide: true,
-			});
-			if (result.status === 0 && result.stdout) {
-				const firstMatch = result.stdout.trim().split(/\r?\n/)[0];
-				if (firstMatch && shellPathExists(firstMatch)) {
-					return firstMatch;
+function canonicalPathForPlatform(targetPath: string, plat: NodeJS.Platform): string {
+	if (plat === "win32") {
+		return win32
+			.resolve(targetPath)
+			.replace(/[\\/]+$/, "")
+			.toLowerCase();
+	}
+	try {
+		return realpathSync(targetPath);
+	} catch {
+		return resolve(targetPath);
+	}
+}
+
+function isPathInsideOrEqual(candidateDir: string, blockedRoot: string, plat: NodeJS.Platform): boolean {
+	if (candidateDir === blockedRoot) return true;
+	const separator = plat === "win32" ? "\\" : sep;
+	const prefix = blockedRoot.endsWith(separator) ? blockedRoot : `${blockedRoot}${separator}`;
+	return candidateDir.startsWith(prefix);
+}
+
+/**
+ * Search `PATH` directly in Node without spawning `where`/`which`, skipping empty, relative,
+ * or inside-`cwd` entries so an untrusted repository on `PATH` cannot hijack shell lookup.
+ */
+export function findExecutableOnPath(
+	executable: string,
+	options?: { env?: NodeJS.ProcessEnv; cwd?: string; platform?: NodeJS.Platform },
+): string | null {
+	const env = options?.env ?? process.env;
+	const plat = options?.platform ?? process.platform;
+	const cwd = options?.cwd ?? process.cwd();
+	const pathMod = plat === "win32" ? win32 : posix;
+	const pathDelimiter = plat === "win32" ? ";" : delimiter;
+	const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
+	const rawPath = env[pathKey];
+	if (!rawPath) return null;
+
+	const blockedCwd = canonicalPathForPlatform(cwd, plat);
+	const rawEntries = rawPath.split(pathDelimiter);
+
+	for (const rawEntry of rawEntries) {
+		const trimmed = plat === "win32" ? rawEntry.trim().replace(/^"+|"+$/g, "") : rawEntry.trim();
+		if (!trimmed || trimmed === "." || !pathMod.isAbsolute(trimmed)) {
+			continue;
+		}
+		const canonicalDir = canonicalPathForPlatform(trimmed, plat);
+		if (isPathInsideOrEqual(canonicalDir, blockedCwd, plat)) {
+			continue;
+		}
+
+		if (plat === "win32") {
+			const hasExt = pathMod.extname(executable).length > 0;
+			const exts = hasExt
+				? [""]
+				: (env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD")
+						.split(";")
+						.map((ext) => ext.trim())
+						.filter(Boolean);
+			for (const ext of exts) {
+				const candidate = pathMod.join(trimmed, `${executable}${ext}`);
+				if (!shellPathExists(candidate)) continue;
+				try {
+					if (statSync(candidate).isDirectory()) continue;
+				} catch {
+					// Keep Windows Store execution aliases whose stat reparse may fail while F_OK succeeds.
 				}
+				return candidate;
+			}
+			continue;
+		}
+
+		const candidate = isAbsolute(trimmed) ? join(trimmed, executable) : pathMod.join(trimmed, executable);
+		try {
+			accessSync(candidate, constants.X_OK);
+			if (!statSync(candidate).isDirectory()) {
+				return candidate;
 			}
 		} catch {
-			// Ignore errors
+			// Ignore missing or non-executable candidates.
 		}
-		return null;
 	}
 
-	// Unix: Use 'which' and trust its output (handles Termux and special filesystems)
-	try {
-		const result = spawnSync("which", [executable], { encoding: "utf-8", timeout: 5000 });
-		if (result.status === 0 && result.stdout) {
-			const firstMatch = result.stdout.trim().split(/\r?\n/)[0];
-			if (firstMatch) {
-				return firstMatch;
-			}
-		}
-	} catch {
-		// Ignore errors
-	}
 	return null;
 }
 
@@ -176,10 +226,24 @@ export function getShellEnv(): NodeJS.ProcessEnv {
 	const hasBinDir = pathEntries.includes(binDir);
 	const updatedPath = hasBinDir ? currentPath : [binDir, currentPath].filter(Boolean).join(delimiter);
 
+	const env = process.env.NYCODE_SHELL_ENV_FILTER === "1" ? withoutSecretEnv(process.env) : process.env;
 	return {
-		...process.env,
+		...env,
 		[pathKey]: updatedPath,
 	};
+}
+
+// Names that carry credentials (Codex's default shell_environment_policy excludes the same patterns).
+// Not AUTH: SSH_AUTH_SOCK and XAUTHORITY are sockets and paths the shell needs.
+const SECRET_ENV_NAME = /(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)/i;
+
+/**
+ * `env` without credential-looking variables (`*KEY*`, `*TOKEN*`, `*SECRET*`, ...), so commands the model runs cannot
+ * read the provider keys nycode itself uses. Opt-in through NYCODE_SHELL_ENV_FILTER=1: many workflows (gh, cloud
+ * CLIs, scripts calling APIs) need those variables.
+ */
+export function withoutSecretEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	return Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET_ENV_NAME.test(name)));
 }
 
 /**

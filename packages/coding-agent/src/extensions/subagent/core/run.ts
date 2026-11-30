@@ -39,6 +39,7 @@ import {
 } from "../respawn/index.ts";
 import { resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
 import { withTeamTool } from "../team/types.ts";
+import { checkTypedOutput, withIsolation, withOutputContract } from "../typed-output/index.ts";
 import {
 	agentHooksEnv,
 	agentInvocationArgs,
@@ -136,6 +137,10 @@ export interface RunAgentOptions {
 	maxTurns?: number;
 	/** Cache-preserving fork snapshot when `fork: true`. */
 	forkSnapshot?: { manifestPath: string; manifest: ForkSnapshotManifest };
+	/** Run this call in a git worktree even when the agent does not declare it (NYCODE_SUBAGENT_TYPED). */
+	isolated?: boolean;
+	/** JSON Schema the final answer must match; a mismatch fails the run (NYCODE_SUBAGENT_TYPED). */
+	outputSchema?: Record<string, unknown>;
 }
 
 /** Publishes a child run's start/stop for the hooks extension's SubagentStart/Stop.
@@ -290,7 +295,13 @@ export function removeTmpPrompt(tmpPrompt: { dir: string; filePath: string } | u
 	}
 }
 
-export async function runSingleAgent(options: RunAgentOptions): Promise<SingleResult> {
+export async function runSingleAgent(requested: RunAgentOptions): Promise<SingleResult> {
+	const { isolated, outputSchema } = requested;
+	const options: RunAgentOptions = {
+		...requested,
+		agents: isolated ? withIsolation(requested.agents, requested.agentName) : requested.agents,
+		task: outputSchema ? withOutputContract(requested.task, outputSchema) : requested.task,
+	};
 	let firstResponseNotified = false;
 	const notifyFirstResponse = (): void => {
 		if (firstResponseNotified) return;
@@ -334,6 +345,7 @@ export async function runSingleAgent(options: RunAgentOptions): Promise<SingleRe
 	let result: SingleResult | undefined;
 	try {
 		result = await runSingleAgentInner({ ...options, agentId, startContexts, onFirstResponse: notifyFirstResponse });
+		if (outputSchema && result.exitCode === 0) result = checkTypedOutput(result, outputSchema);
 		return result;
 	} finally {
 		notifyFirstResponse();

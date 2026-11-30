@@ -148,6 +148,7 @@ import {
 	settingsSourceStamps,
 } from "./config.ts";
 import {
+	capHookContext,
 	promptContext,
 	runUserPromptSubmit,
 	sanitizeHookContext,
@@ -165,6 +166,7 @@ import {
 } from "./lifecycle.ts";
 import { matchingCommands, passesIfFilter } from "./matcher.ts";
 import {
+	createConcurrencyLimit,
 	type HookRunner,
 	type HookRunResult,
 	runAgentHook,
@@ -242,6 +244,8 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 	 * so session_shutdown reaps anything left rather than let a hung hook pin the
 	 * event loop past a one-shot run's end. */
 	const backgroundKills = new Set<() => void>();
+	// A tool-heavy turn fires PostToolUse per call: at most 8 background hooks run at once, the rest queue.
+	const backgroundSlot = createConcurrencyLimit(8);
 	/** Claude's background delivery: an asyncRewake exit 2 wakes the model with the
 	 * hook's stderr (stdout when stderr is empty) as a new turn; any other completion
 	 * feeds the JSON response's systemMessage/additionalContext to the model on the
@@ -265,7 +269,7 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 			.map((part) => sanitizeHookContext(part));
 		if (parts.length === 0) return;
 		nycode.sendMessage(
-			{ customType: "claude-async-hook", content: parts.join("\n"), display: false },
+			{ customType: "claude-async-hook", content: capHookContext(parts.join("\n")), display: false },
 			{ deliverAs: "nextTurn" },
 		);
 	};
@@ -343,10 +347,12 @@ export default function hooksExtension(nycode: ExtensionAPI) {
 			};
 			if (!isBackgroundHook(hook)) return markOnce(dispatch());
 			let kill: (() => void) | undefined;
-			void dispatch((registered) => {
-				kill = registered;
-				backgroundKills.add(registered);
-			})
+			void backgroundSlot(() =>
+				dispatch((registered) => {
+					kill = registered;
+					backgroundKills.add(registered);
+				}),
+			)
 				.then((result) => deliverBackgroundResult(hook, result))
 				.catch(() => {
 					// The hook may outlive the session (/new, shutdown): sendMessage asserts

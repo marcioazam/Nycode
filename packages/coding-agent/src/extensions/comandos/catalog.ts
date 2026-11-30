@@ -66,6 +66,7 @@ Plano e tarefas|todos|||Mostra as tarefas do ramo
 Plano e tarefas|todos-widget|||Escolhe como a lista de tarefas aparece (/todos-widget off|compact|full)
 Plano e tarefas|plan-todos|||Mostra as tarefas do plano
 Plano e tarefas|goal|||Define uma meta que a sessão persegue até ser confirmada
+Plano e tarefas|guided-goal|||Monta a meta (/goal) por entrevista: objetivo, verificação, restrições e orçamento de tokens
 Plano e tarefas|loop|||Repete um prompt em intervalos, até parar ou atingir o limite
 Agentes|agents|||Lista os subagentes disponíveis
 Agentes|tasks|||Mostra subagentes em segundo plano
@@ -74,6 +75,8 @@ Agentes|team|||Liga ou desliga o modo equipe de agentes
 Agentes|workflow|||Executa ou lista workflows determinísticos em sandbox QuickJS
 Agentes|subagents-setup|||Escolhe modelos e esforços dos subagentes
 Agentes|travar-modelos|||Trava a sessão nos modelos e esforços escolhidos
+Arquivos e Git|commit|||Commita só os arquivos que esta sessão editou, sem mexer no resto do staging
+Arquivos e Git|conflicts|||Mostra os blocos em conflito (ours/base/theirs) dos arquivos não mesclados
 Arquivos e Git|diff|||Revisa as mudanças do repositório por arquivo
 Arquivos e Git|init|||Cria ou melhora o AGENTS.md do projeto
 Arquivos e Git|cd|||Muda o diretório de trabalho desta sessão

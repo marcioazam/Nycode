@@ -28,6 +28,13 @@ export interface TransportOptions {
 	skipHttpsUpgrade?: boolean;
 }
 
+/** What a REST call adds to the plain GET (oh-my-pi audit finding 18), spread into TransportOptions. */
+export interface HttpRequestInit {
+	method: "GET" | "POST";
+	headers?: Record<string, string>;
+	body?: string;
+}
+
 /** Statuses the WHATWG Response constructor forbids a body on (per the fetch spec). */
 const NULL_BODY_STATUSES = new Set([101, 103, 204, 205, 304]);
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- Daemon children on Windows start suspended until they are assigned to the Job Object, and Linux kills verify the `/proc/<pid>/stat` start time before `SIGKILL` (ZCode audit finding 20)
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

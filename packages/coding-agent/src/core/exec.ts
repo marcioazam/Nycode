@@ -21,7 +21,7 @@ export interface ExecOptions {
 	timeout?: number;
 	/** Working directory */
 	cwd?: string;
-	/** Environment variables for the command */
+	/** Environment of the command; default: the current process environment. */
 	env?: NodeJS.ProcessEnv;
 	/**
 	 * Combined stdout/stderr byte limit; exceeding it terminates the command with `truncated: true`.
@@ -61,7 +61,7 @@ export async function execCommand(
 
 	const proc = spawn(command, args, {
 		cwd,
-		...(options?.env !== undefined ? { env: options.env } : {}),
+		env: options?.env,
 		shell: false,
 		stdio: ["ignore", "pipe", "pipe"],
 	});

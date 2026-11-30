@@ -6,7 +6,12 @@ import { join, resolve } from "path";
 import { pathToFileURL } from "url";
 import type * as util from "util";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createReadToolDefinition, formatNumberedLines, type ReadOperations } from "../src/core/tools/read.ts";
+import {
+	createReadToolDefinition,
+	formatNumberedLines,
+	type ReadOperations,
+	type ReadRange,
+} from "../src/core/tools/read.ts";
 import { DEFAULT_MAX_BYTES, formatSize, type TruncationResult, truncateHead } from "../src/core/tools/truncate.ts";
 
 // Runs when the read tool decodes a chunk: the file is open and partly read, so a test can change it mid-read.
@@ -39,7 +44,7 @@ function referenceRead(
 	path: string,
 	offset: number | undefined,
 	limit: number | undefined,
-): { text: string; details: { truncation: TruncationResult } | undefined } {
+): { text: string; details: { truncation?: TruncationResult; range?: ReadRange } | undefined } {
 	const allLines = textContent.split("\n");
 	const totalFileLines = allLines.length;
 	const startLine = offset ? Math.max(0, offset - 1) : 0;
@@ -58,7 +63,7 @@ function referenceRead(
 	}
 	const truncation = truncateHead(selectedContent);
 	let outputText: string;
-	let details: { truncation: TruncationResult } | undefined;
+	let details: { truncation?: TruncationResult; range?: ReadRange } | undefined;
 	if (truncation.firstLineExceedsLimit) {
 		const firstLineSize = formatSize(Buffer.byteLength(allLines[startLine], "utf-8"));
 		const quotedPath = `'${path.replace(/'/g, "'\\''")}'`;
@@ -80,6 +85,16 @@ function referenceRead(
 		outputText = `${formatNumberedLines(truncation.content, startLineDisplay)}\n\n[${remaining} more lines in file. Use offset=${nextOffset} to continue.]`;
 	} else {
 		outputText = formatNumberedLines(truncation.content, startLineDisplay);
+	}
+	// The shown line range rides on details (audit finding 8, read-supersede), after any truncation.
+	if (!truncation.firstLineExceedsLimit) {
+		const range: ReadRange = {
+			absolutePath: resolve(process.cwd(), path),
+			startLine: startLineDisplay,
+			endLine: startLineDisplay + truncation.outputLines - 1,
+			totalLines: totalFileLines,
+		};
+		details = { ...details, range };
 	}
 	return { text: outputText, details };
 }

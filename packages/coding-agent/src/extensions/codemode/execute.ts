@@ -33,6 +33,7 @@ import { formatSize, sliceHead, sliceTail } from "../../core/tools/truncate.ts";
 import { combineUsage } from "../../core/usage-totals.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
 import { Bm25Ranker, createToolSearchDocument, DEFAULT_TOOL_SEARCH_LIMIT } from "../tool-search/tool.ts";
+import { codemodePrecheckEnabled, precheckToolReads } from "./precheck.ts";
 import {
 	CODEMODE_DOCS_PATH,
 	CODEMODE_STORE_ENTRY_TYPE,
@@ -525,6 +526,23 @@ export async function executeCodemode(
 	publish();
 
 	const callable = ctx ? getCodemodeCallableTools(ctx.tools) : [];
+	const unknownTool = codemodePrecheckEnabled()
+		? precheckToolReads(
+				code,
+				callable.map((tool) => tool.name),
+			)
+		: undefined;
+	if (unknownTool !== undefined) {
+		const waited = ((performance.now() - startedAt) / 1000).toFixed(1);
+		return {
+			content: [
+				{ type: "text", text: `Script failed\nWall time ${waited} seconds\nOutput:\n` },
+				{ type: "text", text: `Script error:\n${unknownTool}\n\nThe script did not start.` },
+			],
+			details: snapshot(),
+			isError: true,
+		};
+	}
 	// ALL_TOOLS entries carry the declaration.
 	const guidelines = options.getToolGuidelines?.();
 	const samples = new Map(

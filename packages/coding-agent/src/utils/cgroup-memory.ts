@@ -43,6 +43,7 @@ function matchesPattern(command: string, pattern: string): boolean {
 		return command === pattern || command.startsWith(`${pattern} `) || command.startsWith(`${pattern}\t`);
 	}
 	const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+	// nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- every literal character is escaped above; only `*` becomes `.*`
 	return new RegExp(`^${escaped}$`).test(command);
 }
 
