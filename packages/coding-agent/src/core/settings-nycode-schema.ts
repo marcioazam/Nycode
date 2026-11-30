@@ -103,7 +103,7 @@ const ExperimentalSettingsSchema = Type.Object({
 	freezeMemorySnapshot: exp(
 		"freezeMemorySnapshot",
 		"NYCODE_EXP_FREEZE_MEMORY",
-		"Keep the memory index in the system prompt as it was at session start (refreshed on compaction or reload), and load identical AGENTS.md and CLAUDE.md once.",
+		"Load identical AGENTS.md and CLAUDE.md once (the memory index is always frozen per session).",
 	),
 	imageOffloadOnOverflow: exp(
 		"imageOffloadOnOverflow",
@@ -142,7 +142,19 @@ const ExperimentalSettingsSchema = Type.Object({
 	),
 });
 
+const timeoutMs = (description: string) => Type.Optional(Type.Integer({ minimum: 1, description }));
+
 const ToolsSettingsSchema = Type.Object({
+	timeouts: Type.Optional(
+		Type.Object({
+			bash: timeoutMs(
+				"Default bash timeout in ms when a call sets none (1000..1800000). BASH_DEFAULT_TIMEOUT_MS takes precedence.",
+			),
+			web_fetch: timeoutMs("Per-hop timeout of web_fetch and web_search in ms (1000..120000)."),
+			mcp_call: timeoutMs("MCP request timeout in ms for servers without their own `timeout` (1000..3600000)."),
+			extension_tool_call: timeoutMs("Time limit of an extension tool_call guard in ms (50..600000)."),
+		}),
+	),
 	bash: Type.Optional(
 		Type.Object({
 			backgroundOnTimeout: flag(

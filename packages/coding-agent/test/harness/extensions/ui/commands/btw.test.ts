@@ -105,6 +105,39 @@ test("responde num overlay sem tools e sem gravar na sessão", async () => {
 	assert.equal(s.notes.length, 0);
 });
 
+test("reaproveita prefixo quente (system + tools + mensagens) quando a sessão tem SystemMessage inicial", async () => {
+	const warmMessages = [
+		{
+			role: "system",
+			content: "",
+			sections: { preamble: "You are nycode." },
+			toolsAdded: [{ name: "read", description: "Read", parameters: { type: "object", properties: {} } }],
+			timestamp: 1,
+		},
+		{ role: "user", content: "pergunta principal", timestamp: 2 },
+	];
+	const s = setup({
+		ctx: {
+			sessionManager: {
+				buildSessionContext: () => ({ messages: warmMessages }),
+				getSessionId: () => "sess-warm-1",
+			},
+		},
+	});
+	await s.cmd.handler("qual o resumo?", s.ctx);
+	assert.equal(s.calls.length, 1);
+	const [, context, opts] = s.calls[0];
+	assert.equal(context.messages[0].role, "system");
+	assert.equal(context.messages[1].role, "user");
+	assert.equal(context.messages[2].role, "user");
+	assert.match(context.messages[2].content[0].text, /qual o resumo\?/);
+	assert.equal(opts.disableContinuation, true);
+	assert.equal(opts.toolChoice, "none");
+	assert.equal(opts.sessionId, "sess-warm-1");
+	assert.equal(opts.cacheRetention, undefined);
+	assert.ok(s.shown[0].join("\n").includes("resposta"));
+});
+
 test("resposta vazia, erro do modelo e exceção viram aviso", async () => {
 	let s = setup({ reply: { stopReason: "stop", content: [] } });
 	await s.cmd.handler("q", s.ctx);

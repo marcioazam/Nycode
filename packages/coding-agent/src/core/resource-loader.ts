@@ -48,6 +48,7 @@ import {
 	isSyntheticPath,
 	type SourceInfo,
 } from "./source-info.ts";
+import { dedupeContainedContextFiles } from "./system-prompt.ts";
 import { resetTimings } from "./timings.ts";
 
 export interface ResourceExtensionPaths {
@@ -299,12 +300,19 @@ export function dedupeContextFiles(
 	});
 }
 
+export const CONTEXT_DISCOVERY_DEADLINE_MS = 5_000;
+
 export function loadProjectContextFiles(options: {
 	cwd: string;
 	agentDir: string;
+	deadlineMs?: number;
+	now?: () => number;
 }): Array<{ path: string; content: string }> {
 	const resolvedCwd = resolvePath(options.cwd);
 	const resolvedAgentDir = resolvePath(options.agentDir);
+	const deadlineMs = options.deadlineMs ?? CONTEXT_DISCOVERY_DEADLINE_MS;
+	const now = options.now ?? (() => performance.now());
+	const startedAt = now();
 
 	const contextFiles: Array<{ path: string; content: string }> = [];
 	const seenPaths = new Set<string>();
@@ -321,6 +329,14 @@ export function loadProjectContextFiles(options: {
 	let currentDir = resolvedCwd;
 
 	while (true) {
+		if (deadlineMs > 0 && now() - startedAt > deadlineMs) {
+			console.error(
+				chalk.yellow(
+					`Warning: Context file discovery exceeded ${deadlineMs}ms at ${currentDir}; skipping remaining ancestor directories.`,
+				),
+			);
+			break;
+		}
 		const contextFile = loadContextFileFromDir(currentDir);
 		// Compare the directory's real path, not the file's: a worktree AGENTS.md that
 		// symlinks to the main repo's file resolves to the shadowed path itself.
@@ -340,7 +356,7 @@ export function loadProjectContextFiles(options: {
 
 	contextFiles.push(...ancestorContextFiles);
 
-	return contextFiles;
+	return dedupeContainedContextFiles(contextFiles);
 }
 
 export interface DefaultResourceLoaderOptions {

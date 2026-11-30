@@ -180,6 +180,10 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `harness.headless.tools` | `"lean" \| "all"` | `"lean"` | `NYCODE_HEADLESS_TOOLS` | `"all"` keeps `subagent`, `memory`, `lsp_*`, and `todo` in headless runs. |
 | `harness.headless.floor` | boolean | `true` | `NYCODE_HEADLESS_FLOOR` | Add the headless instruction floor. |
 | `tools.bash.backgroundOnTimeout` | boolean | `false` | `NYCODE_BASH_TIMEOUT_BG` | Keep a command that hits its timeout running in the background. |
+| `tools.timeouts.bash` | integer (ms) | `600000` | `BASH_DEFAULT_TIMEOUT_MS` | Timeout of a bash call that sets none; clamped to 1000..1800000. |
+| `tools.timeouts.web_fetch` | integer (ms) | `20000` | | Per-hop timeout of `web_fetch` and `web_search`; clamped to 1000..120000. |
+| `tools.timeouts.mcp_call` | integer (ms) | `60000` | | MCP request timeout for servers without their own `timeout`; clamped to 1000..3600000. |
+| `tools.timeouts.extension_tool_call` | integer (ms) | `30000` | | Time an extension `tool_call` handler may take before the call is blocked; clamped to 50..600000. |
 | `todo.staleReminder` | boolean | `true` | `NYCODE_TODO_SYNC` | Remind the model of a stale todo list. |
 | `todo.sync` | boolean | `false` | `NYCODE_TODO_SYNC_V2` | End-of-turn todo check, items for background runs and subagents, rarer stale reminder (disable only the check with `-builtin:todo-turn-check`). |
 | `harness.prefixCache1h` | boolean \| `"auto"` | `"auto"` | `NYCODE_PREFIX_CACHE_1H` | One-hour prompt-prefix cache TTL; `"auto"` enables it in interactive sessions only. |

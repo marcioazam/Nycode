@@ -132,6 +132,17 @@
           "description": "Absolute context size in tokens that triggers compaction, whatever the model window. NYCODE_COMPACT_AT takes precedence.",
           "default": 250000
         },
+        "modelThresholds": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "description": "Per-model compaction thresholds keyed by exact \"provider/modelId\" or \"provider/*\"."
+        },
         "modelOverrides": {
           "type": "object",
           "patternProperties": {
@@ -147,6 +158,12 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "maxContextTokens": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Per-model absolute compaction threshold in tokens."
                 }
               }
             }
@@ -190,6 +207,43 @@
           "type": "number",
           "default": 60000
         },
+        "fallbackChains": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "models"
+                  ],
+                  "properties": {
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    },
+                    "cooldownMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "description": "Declarative virtual-model fallback chains keyed by \"provider/virtualId\" or virtualId (under \"virtual\")."
+        },
         "provider": {
           "type": "object",
           "properties": {
@@ -205,6 +259,17 @@
               "type": "number",
               "description": "Maximum server-requested delay before failing.",
               "default": 60000
+            },
+            "maxInFlightRequests": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "description": "Per-provider in-process concurrency limit keyed by provider id or \"*\"."
             }
           }
         },
@@ -525,6 +590,30 @@
         "type": "string"
       },
       "description": "Model patterns for cycling, in the same format as the --models CLI flag."
+    },
+    "pathScopedModels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "models"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Directory prefix (supports ~/ expansion)."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "description": "Directory-scoped enabledModels rules resolved by longest lexical cwd prefix."
     },
     "defaultTools": {
       "type": "array",
@@ -987,6 +1076,31 @@
     "tools": {
       "type": "object",
       "properties": {
+        "timeouts": {
+          "type": "object",
+          "properties": {
+            "bash": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Default bash timeout in ms when a call sets none (1000..1800000). BASH_DEFAULT_TIMEOUT_MS takes precedence."
+            },
+            "web_fetch": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Per-hop timeout of web_fetch and web_search in ms (1000..120000)."
+            },
+            "mcp_call": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "MCP request timeout in ms for servers without their own `timeout` (1000..3600000)."
+            },
+            "extension_tool_call": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Time limit of an extension tool_call guard in ms (50..600000)."
+            }
+          }
+        },
         "bash": {
           "type": "object",
           "properties": {

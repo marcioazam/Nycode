@@ -184,13 +184,13 @@ describe("prefix cache stability (Achado 08)", () => {
 		expect(dedupeContextFiles(files).map((file) => file.path)).toEqual(["/a/AGENTS.md", "/c/AGENTS.md"]);
 	});
 
-	it("keeps the memory index of the session start until compaction when frozen", async () => {
+	it("keeps the memory index of the session start until compaction", async () => {
+		// The freeze itself is always on since #471; this PR adds the refresh after compaction.
 		const handlers = new Map<string, (event: unknown, ctx?: unknown) => unknown>();
-		let frozen = true;
 		const api = new Proxy(
 			{
 				on: (name: string, handler: (event: unknown, ctx?: unknown) => unknown) => void handlers.set(name, handler),
-				getSettings: () => ({ experimental: { freezeMemorySnapshot: frozen } }),
+				getSettings: () => ({}),
 			},
 			{ get: (target, key) => (key in target ? target[key as keyof typeof target] : () => undefined) },
 		) as unknown as ExtensionAPI;
@@ -211,10 +211,6 @@ describe("prefix cache stability (Achado 08)", () => {
 		expect(await prompt()).not.toContain("second");
 		handlers.get("session_compact")?.({});
 		expect(await prompt()).toContain("second");
-		frozen = false;
-		writeFileSync(index, "- [three](three.md): third\n");
-		utimesSync(index, new Date(), new Date(Date.now() + 10_000));
-		expect(await prompt()).toContain("third");
 		rmSync(dir, { recursive: true, force: true });
 	});
 });

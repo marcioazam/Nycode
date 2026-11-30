@@ -9,7 +9,15 @@ import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@nycode/ai";
 import { setCapabilityOverrides } from "@nycode/tui";
 import chalk from "chalk";
-import { type Args, loadOutputSchema, type Mode, normalizeSessionName, parseArgs, printHelp } from "./cli/args.ts";
+import {
+	type Args,
+	loadOutputSchema,
+	type Mode,
+	normalizeSessionName,
+	parseArgs,
+	printHelp,
+	reconcileExtensionFlags,
+} from "./cli/args.ts";
 import {
 	type AuthCheckResult,
 	checkProviderAuth,
@@ -40,6 +48,7 @@ import { APP_NAME, ENV_SESSION_DIR, expandTildePath, getAgentDir, getPackageDir,
 import { type CreateAgentSessionRuntimeFactory, createAgentSessionRuntime } from "./core/agent-session-runtime.ts";
 import {
 	type AgentSessionRuntimeDiagnostic,
+	type CreateAgentSessionServicesOptions,
 	createAgentSessionFromServices,
 	createAgentSessionServices,
 } from "./core/agent-session-services.ts";
@@ -71,7 +80,7 @@ import { builtInExtensions } from "./extensions/index.ts";
 import { loadMcpCommand } from "./extensions/mcp/cli/cli.lazy.ts";
 import { runMigrations, showDeprecationWarnings } from "./migrations.ts";
 import { writeDiagnosticsToStderr } from "./modes/diagnostics-stderr.ts";
-import { InteractiveMode, runPrintMode, runRpcMode } from "./modes/index.ts";
+import { InteractiveMode, runAcpMode, runPrintMode, runRpcMode } from "./modes/index.ts";
 import { initTheme, setThemeJsonValidator, stopThemeWatcher } from "./modes/interactive/theme/theme.ts";
 import { validateThemeJson } from "./modes/interactive/theme/theme-schema.ts";
 import { cleanupManagedInstall, handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
@@ -109,8 +118,8 @@ function isTruthyEnvFlag(value: string | undefined): boolean {
 }
 
 function resolveAppMode(parsed: Args, stdinIsTTY: boolean, stdoutIsTTY: boolean): AppMode {
-	if (parsed.mode === "rpc") {
-		return "rpc";
+	if (parsed.mode === "rpc" || parsed.mode === "acp") {
+		return parsed.mode;
 	}
 	if (parsed.mode === "json") {
 		return "json";
@@ -132,7 +141,7 @@ function resolveOutputSchemaOrExit(parsed: Args, appMode: AppMode): Record<strin
 	return loaded.schema;
 }
 
-function toPrintOutputMode(appMode: AppMode): Exclude<Mode, "rpc"> {
+function toPrintOutputMode(appMode: AppMode): Exclude<Mode, "rpc" | "acp"> {
 	return appMode === "json" ? "json" : "text";
 }
 
@@ -717,8 +726,8 @@ export async function main(args: string[], options?: MainOptions) {
 		takeOverStdout();
 	}
 
-	if (parsed.mode === "rpc" && parsed.fileArgs.length > 0) {
-		console.error(chalk.red("Error: @file arguments are not supported in RPC mode"));
+	if ((parsed.mode === "rpc" || parsed.mode === "acp") && parsed.fileArgs.length > 0) {
+		console.error(chalk.red(`Error: @file arguments are not supported in ${parsed.mode.toUpperCase()} mode`));
 		process.exit(1);
 	}
 
@@ -830,6 +839,24 @@ export async function main(args: string[], options?: MainOptions) {
 			console.error(chalk.dim(event.message));
 		}
 	};
+	// The CLI's resource flags; ACP sessions (`--mode acp`) get them too.
+	const cliResourceLoaderOptions = {
+		packageCommandOutput,
+		onPackageProgress,
+		additionalExtensionPaths: resolvedExtensionPaths,
+		additionalSkillPaths: resolvedSkillPaths,
+		additionalPromptTemplatePaths: resolvedPromptTemplatePaths,
+		additionalThemePaths: resolvedThemePaths,
+		noExtensions: parsed.noExtensions,
+		disabledBuiltinExtensions: parsed.noMcp ? ["mcp"] : undefined,
+		noSkills: parsed.noSkills,
+		noPromptTemplates: parsed.noPromptTemplates,
+		noThemes: parsed.noThemes,
+		noContextFiles: parsed.noContextFiles,
+		systemPrompt: parsed.systemPrompt,
+		appendSystemPrompt: parsed.appendSystemPrompt,
+		extensionFactories,
+	} satisfies CreateAgentSessionServicesOptions["resourceLoaderOptions"];
 	const createRuntime: CreateAgentSessionRuntimeFactory = async ({
 		cwd,
 		agentDir,
@@ -877,23 +904,7 @@ export async function main(args: string[], options?: MainOptions) {
 						},
 					}
 				: undefined,
-			resourceLoaderOptions: {
-				packageCommandOutput,
-				onPackageProgress,
-				additionalExtensionPaths: resolvedExtensionPaths,
-				additionalSkillPaths: resolvedSkillPaths,
-				additionalPromptTemplatePaths: resolvedPromptTemplatePaths,
-				additionalThemePaths: resolvedThemePaths,
-				noExtensions: parsed.noExtensions,
-				disabledBuiltinExtensions: parsed.noMcp ? ["mcp"] : undefined,
-				noSkills: parsed.noSkills,
-				noPromptTemplates: parsed.noPromptTemplates,
-				noThemes: parsed.noThemes,
-				noContextFiles: parsed.noContextFiles,
-				systemPrompt: parsed.systemPrompt,
-				appendSystemPrompt: parsed.appendSystemPrompt,
-				extensionFactories,
-			},
+			resourceLoaderOptions: cliResourceLoaderOptions,
 		});
 		const { settingsManager, modelRuntime, resourceLoader } = services;
 		const diagnostics: AgentSessionRuntimeDiagnostic[] = [
@@ -910,7 +921,7 @@ export async function main(args: string[], options?: MainOptions) {
 			})),
 		];
 
-		const modelPatterns = parsed.models ?? settingsManager.getEnabledModels();
+		const modelPatterns = parsed.models ?? settingsManager.getEnabledModels(cwd);
 		const { scopedModels, diagnostics: modelScopeDiagnostics } =
 			modelPatterns && modelPatterns.length > 0
 				? await resolveModelScopeWithDiagnostics(modelPatterns, modelRuntime, {
@@ -983,6 +994,15 @@ export async function main(args: string[], options?: MainOptions) {
 	time("createAgentSessionRuntime");
 	const { services, session, modelFallbackMessage } = runtime;
 	const { settingsManager, modelRuntime, resourceLoader } = services;
+	if (parsed.unknownFlags.size > 0) {
+		const loadedExtensions = resourceLoader.getExtensions();
+		reconcileExtensionFlags(args, parsed, loadedExtensions.extensions);
+		for (const [name, val] of parsed.unknownFlags) {
+			if (typeof val === "boolean") {
+				loadedExtensions.runtime.flagValues.set(name, val);
+			}
+		}
+	}
 	setCapabilityOverrides(settingsManager.getTerminalCapabilityOverrides());
 	applyHttpProxySettings(settingsManager.getGlobalSettings().httpProxy);
 	configureHttpDispatcher(settingsManager.getHttpIdleTimeoutMs());
@@ -1012,7 +1032,7 @@ export async function main(args: string[], options?: MainOptions) {
 
 	// Read piped stdin content (if any) - skip for RPC mode which uses stdin for JSON-RPC
 	let stdinContent: string | undefined;
-	if (appMode !== "rpc") {
+	if (appMode !== "rpc" && appMode !== "acp") {
 		stdinContent = await readPipedStdin();
 		if (stdinContent !== undefined && appMode === "interactive") {
 			appMode = "print";
@@ -1054,7 +1074,7 @@ export async function main(args: string[], options?: MainOptions) {
 	}
 
 	// RPC refreshes catalogs here in the background; interactive mode starts its refresh after TUI initialization.
-	if (!offlineMode && appMode === "rpc") {
+	if (!offlineMode && (appMode === "rpc" || appMode === "acp")) {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), 15_000);
 		void modelRuntime
@@ -1063,6 +1083,31 @@ export async function main(args: string[], options?: MainOptions) {
 			.finally(() => clearTimeout(timeout));
 	}
 
+	if (appMode === "acp") {
+		printTimings();
+		await runAcpMode(runtime, {
+			resourceLoaderOptions: cliResourceLoaderOptions,
+			// Same decision as the CLI's own cwd, without a prompt: ACP has no terminal UI.
+			resolveProjectTrust: (acpCwd, extensionsResult) =>
+				resolveProjectTrusted({
+					cwd: acpCwd,
+					trustStore,
+					trustOverride: parsed.projectTrustOverride,
+					defaultProjectTrust: startupSettingsManager.getDefaultProjectTrust(),
+					extensionsResult,
+					projectTrustContext: createProjectTrustContext({
+						cwd: acpCwd,
+						mode: "acp",
+						settingsManager: startupSettingsManager,
+						hasUI: false,
+					}),
+				}),
+		});
+		await runtime.dispose();
+		stopThemeWatcher();
+		restoreStdout();
+		return;
+	}
 	if (appMode === "rpc") {
 		printTimings();
 		await runRpcMode(runtime);

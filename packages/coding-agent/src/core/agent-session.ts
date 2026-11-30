@@ -57,6 +57,7 @@ import {
 	cleanupSessionResources,
 	getSupportedThinkingLevels,
 	isContextOverflow,
+	isMediaPayloadRejected,
 	isRecoverableLength,
 	isRetryableAssistantError,
 	modelsAreEqual,
@@ -67,6 +68,7 @@ import {
 import { getThemeByName, theme } from "../modes/interactive/theme/theme.ts";
 import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
+import { writeOutputFile } from "../utils/output-files.ts";
 import { sleep } from "../utils/sleep.ts";
 import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
@@ -77,6 +79,7 @@ import { AutoCompactBreaker, isAutoCompactBreakerEnabled } from "./compaction/au
 import {
 	type CompactionPreparation,
 	type CompactionResult,
+	type CompactionSettings,
 	calculateContextTokens,
 	collectEntriesForBranchSummary,
 	compact,
@@ -100,8 +103,18 @@ import {
 	isCompactCacheReuseEnabled,
 	isCompactPtlRetryEnabled,
 } from "./compaction/summary-recovery.ts";
-import { compactWhenOverLimit, warnInvalidCompactAt } from "./compaction/threshold.ts";
+import { compactWhenOverLimit, resolveModelCompactionLimit, warnInvalidCompactAt } from "./compaction/threshold.ts";
 import { planToolResultPrune } from "./compaction/tool-result-pruner.ts";
+import {
+	findShakeTargets,
+	findSupersededReads,
+	readSupersedeEnabled,
+	SUPERSEDED_NOTICE,
+	shakeEnabled,
+	shakeNotice,
+	shouldPruneReads,
+	toolResultText,
+} from "./compaction/tool-result-pruning.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
@@ -1157,6 +1170,49 @@ export class AgentSession {
 	// Event Subscription
 	// =========================================================================
 
+	/**
+	 * Replace read results that a later read of the same file covers with a short notice, when that
+	 * pays off against the prompt cache (audit finding 8). The raw entries stay in the session file.
+	 */
+	private _supersedeRepeatedReads(): void {
+		const messages = this.agent.state.messages;
+		const superseded = findSupersededReads(messages);
+		if (!shouldPruneReads(messages, superseded, Date.now())) return;
+		let edited = false;
+		for (const message of superseded) {
+			const entryId = this._findPersistedMessageEntryId(message);
+			if (!entryId) continue;
+			const editId = this.sessionManager.appendContextEdit(entryId, { content: SUPERSEDED_NOTICE });
+			const entry = this.sessionManager.getEntry(editId);
+			if (entry) this._emit({ type: "entry_appended", entry });
+			edited = true;
+		}
+		if (edited) this._refreshFinalizedContext();
+	}
+
+	/**
+	 * Spill old large tool results to output files and point to them (audit finding 10). Returns
+	 * true when the context is back under the compaction threshold, so no summary is needed.
+	 */
+	private async _shakeLargeToolResults(model: Model<any>, settings: CompactionSettings): Promise<boolean> {
+		const targets = findShakeTargets(this.agent.state.messages, settings.keepRecentTokens);
+		let edited = false;
+		for (const message of targets) {
+			const entryId = this._findPersistedMessageEntryId(message);
+			if (!entryId) continue;
+			const path = await writeOutputFile("nycode-shake", ".txt", toolResultText(message));
+			const notice = shakeNotice(estimateTokens(message), path);
+			const entry = this.sessionManager.getEntry(
+				this.sessionManager.appendContextEdit(entryId, { content: notice }),
+			);
+			if (entry) this._emit({ type: "entry_appended", entry });
+			edited = true;
+		}
+		if (!edited) return false;
+		this._refreshFinalizedContext();
+		return !this._exceedsCompactionThreshold(model, this.sessionManager.buildSessionProjection());
+	}
+
 	private _refreshFinalizedContext(): void {
 		const projection = this.sessionManager.buildSessionProjection();
 		for (const entry of projection.entries) {
@@ -1298,12 +1354,19 @@ export class AgentSession {
 	}
 
 	private async _compactAtThreshold(aborted: boolean): Promise<void> {
-		const limit = getSessionCompactAt() ?? this.settingsManager.getNycodeSettings().compaction.maxContextTokens;
+		const limitsModel = this._limitsModel();
+		const baseLimit = resolveModelCompactionLimit(
+			limitsModel,
+			this.settingsManager.getNycodeSettings().compaction.maxContextTokens,
+			this.settingsManager.getSettings().compaction,
+			process.env,
+		);
+		const limit = getSessionCompactAt() ?? baseLimit;
 		warnInvalidCompactAt(process.env, limit);
 		await compactWhenOverLimit({
 			aborted,
 			isCompacting: this.isCompacting,
-			contextWindow: this._limitsModel()?.contextWindow,
+			contextWindow: limitsModel?.contextWindow,
 			getTokens: () => this.getContextUsage()?.tokens,
 			limit,
 			getContext: () => this._extensionRunner.createContext(),
@@ -2177,6 +2240,7 @@ export class AgentSession {
 		// The run records the loadout in the transcript; restored tools that did not register by now
 		// are dropped, so a tool that never registers does not stay pending.
 		this._pendingToolNames.clear();
+		if (readSupersedeEnabled()) this._supersedeRepeatedReads();
 		try {
 			await this.agent.prompt(messages);
 			while (!this._agentRunAbortRequested) {
@@ -3592,6 +3656,10 @@ export class AgentSession {
 					await this._reportAutoCompactBlocked(breakerDecision.message);
 				return false;
 			}
+			// Shake first: when spilling old large tool results is enough, no summary call is paid.
+			if (reason === "threshold" && shakeEnabled() && (await this._shakeLargeToolResults(model, settings))) {
+				return false;
+			}
 
 			// experimental.pruneToolResults: cut old large tool results first; skip the summary when that suffices.
 			if (reason === "threshold" && this._experimental("pruneToolResults") && this._pruneOldToolResults(model)) {
@@ -4139,6 +4207,7 @@ export class AgentSession {
 						shellPath,
 						backgroundOnTimeout: this.settingsManager.getNycodeSettings().tools.bash.backgroundOnTimeout,
 						sandbox: () => this.settingsManager.getNycodeSettings().sandbox,
+						defaultTimeoutMs: this.settingsManager.getNycodeSettings().tools.timeouts.bash,
 					},
 				});
 
@@ -4159,6 +4228,9 @@ export class AgentSession {
 			this._cwd,
 			this.sessionManager,
 			new ModelRegistry(this._modelRuntime),
+		);
+		this._extensionRunner.setToolCallTimeoutMs(
+			this.settingsManager.getNycodeSettings().tools.timeouts.extension_tool_call,
 		);
 		if (this._extensionRunnerRef) {
 			this._extensionRunnerRef.current = this._extensionRunner;
@@ -4254,6 +4326,9 @@ export class AgentSession {
 	private _isRetryableError(message: AssistantMessage): boolean {
 		// Context overflow is handled by compaction, not retry.
 		if (isContextOverflow(message, (this._modelForMessage(message) ?? this.model)?.contextWindow ?? 0)) return false;
+		// A media size/count rejection repeats on every retry of the same payload; compaction does not
+		// help either (isContextOverflow excludes it), so the error goes straight to the user.
+		if (isMediaPayloadRejected(message)) return false;
 		return isRetryableAssistantError(message);
 	}
 

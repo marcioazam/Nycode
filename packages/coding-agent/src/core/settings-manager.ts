@@ -11,6 +11,7 @@ import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { reserveWithSessionLimit } from "./compaction/session-limit.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
+import { resolvePathScopedModels } from "./model-resolver.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import {
 	isBypassEnvUnrecognised,
@@ -62,10 +63,11 @@ export type {
 /** Cache-warming profile. "idle" also warms between agent runs. */
 export const CACHE_WARMING_MODES = ["off", "streaming", "idle"] as const satisfies readonly CacheWarmingMode[];
 
-const DEFAULT_COMPACTION_TOKEN_SETTINGS: Required<CompactionModelOverride> = {
-	reserveTokens: SETTINGS_DEFAULTS.compaction.reserveTokens,
-	keepRecentTokens: SETTINGS_DEFAULTS.compaction.keepRecentTokens,
-};
+const DEFAULT_COMPACTION_TOKEN_SETTINGS: Required<Pick<CompactionModelOverride, "reserveTokens" | "keepRecentTokens">> =
+	{
+		reserveTokens: SETTINGS_DEFAULTS.compaction.reserveTokens,
+		keepRecentTokens: SETTINGS_DEFAULTS.compaction.keepRecentTokens,
+	};
 
 function isMergeableObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -863,7 +865,7 @@ export class SettingsManager {
 	}
 
 	private getCompactionTokenSetting(
-		field: keyof CompactionModelOverride,
+		field: "reserveTokens" | "keepRecentTokens",
 		model?: Pick<Model<string>, "provider" | "id">,
 	): number {
 		const compaction = this.settings.compaction;
@@ -1403,8 +1405,10 @@ export class SettingsManager {
 		this.save();
 	}
 
-	getEnabledModels(): string[] | undefined {
-		return this.settings.enabledModels;
+	getEnabledModels(cwd?: string): string[] | undefined {
+		const effectiveCwd =
+			cwd ?? (this.settingsPaths.project ? dirname(dirname(this.settingsPaths.project)) : process.cwd());
+		return resolvePathScopedModels(effectiveCwd, this.settings.pathScopedModels, this.settings.enabledModels);
 	}
 
 	/** The resolved `defaultTools` selection, or undefined when no settings layer sets it. */
