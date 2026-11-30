@@ -109,6 +109,7 @@ Tudo local, na árvore de trabalho (sem commit, sem CI, sem rebase), em 2026-11-
 
 ## Estado do git
 
+- Épico: [#469](https://github.com/marcioazam/nycode/issues/469), com os 29 achados; o PR #452 o fecha. CI remoto não rodou, a pedido do dono (commit de topo com `[skip ci]`); ele roda antes de qualquer merge.
 - Trilha 4 e recortes de médio/longo prazo: commit local `97ac59d55` em `docs/ohmypi-vs-nycode-audit`, sem push e sem CI.
 - Os hooks rodaram e passaram: `check-lockfile-commit` (com `NYCODE_ALLOW_LOCKFILE_CHANGE=1`, para a linha do `typebox` em `packages/evals`), `check-leaks.sh --staged` (gitleaks, trufflehog e identificadores pessoais limpos) e `npm run check`.
 - Para o leak scan passar, três docs perderam identificadores pessoais que já estavam no `HEAD`:
