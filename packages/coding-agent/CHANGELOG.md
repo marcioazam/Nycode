@@ -8,6 +8,7 @@
 - Cached BM25 index in `tool_search` (`prepareBm25Index`), so repeated queries no longer re-tokenize the inactive tool corpus
 - MCP tool name cap (128 chars, 12-char SHA-256 suffix), `_meta.ui.visibility` filtering, project/plugin `.mcp.json` loading and coalesced `tools/list_changed` refreshes
 - Atomic package staging with rename retry (`renameWithRetrySync`) and a bounded `logs/server.log` rotation in `apps/p3`
+- `--output-schema <file>` sends a JSON Schema with every session request in print and json modes; an unreadable, invalid or non-object schema file exits 1 before any model call
 
 ### Fixed
 
