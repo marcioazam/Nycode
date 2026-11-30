@@ -3,7 +3,7 @@
 // Port of the rules of permissions/rules.py that do not depend on the Bash lexer.
 import * as fs from "node:fs";
 import type { Finding } from "../lex/tokens.ts";
-import { abspath, basename, expanduser, isabs, join, normpath, realpath } from "../py-path.ts";
+import { abspath, basename, expanduser, isabs, join, nativeRealpath, normpath, realpath } from "../py-path.ts";
 
 const GREP_LISTING_LIMIT = 20_000;
 const MAX_BRACE_BRANCHES = 16;
@@ -16,15 +16,32 @@ const READ_DENY_FILE_NAMES = [
 	...[".npmrc", ".pypirc"],
 ];
 const READ_ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
-const READ_DENY_ENV_RE = /^\.env(\.[^\n]+)?\n?$/;
+const READ_DENY_ENV_RE = /^\.env(\.[^\n]+)?\n?$/i;
 const PROC_ENVIRON_RE = /^\/proc\/[^/]+(\/task\/[^/]+)?\/environ\n?$/;
 const DEV_SAFE_RE = /^\/dev\/(null|zero|full|stdout|stderr|stdin|tty|fd\/[^\n]+|pts\/[^\n]+|shm\/[^\n]+)\n?$/;
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const CLAUDE_CREDS_SUFFIX = "/.credentials.json";
+
+function isCaseInsensitivePlatform(platform: NodeJS.Platform): boolean {
+	return platform === "darwin" || platform === "win32";
+}
+
+function normalizeCase(text: string, fold: boolean): string {
+	return fold ? text.toLowerCase() : text;
+}
+
+/** Match `<home>/.claude(-<profile>)?/.credentials.json` (optional trailing newline) in linear time. */
+function isClaudeCredentialsPath(path: string, home: string, fold: boolean): boolean {
+	const candidate = normalizeCase(path.endsWith("\n") ? path.slice(0, -1) : path, fold);
+	const prefix = `${normalizeCase(home, fold)}/.claude`;
+	if (!candidate.startsWith(prefix) || !candidate.endsWith(CLAUDE_CREDS_SUFFIX)) return false;
+	const middle = candidate.slice(prefix.length, candidate.length - CLAUDE_CREDS_SUFFIX.length);
+	return middle === "" || (middle.startsWith("-") && !middle.includes("/"));
+}
 
 /** The home directory and its real path: the list of secrets holds for both. */
 function homes(): string[] {
 	const home = expanduser("~");
-	return [...new Set([home, realpath(home)])];
+	return [...new Set([home, realpath(home), nativeRealpath(home)])];
 }
 
 /** The custom agent directory (`NYCODE_CODING_AGENT_DIR`) and its real path, when configured. */
@@ -32,7 +49,7 @@ function agentDirs(): string[] {
 	const raw = process.env.NYCODE_CODING_AGENT_DIR?.trim();
 	if (!raw) return [];
 	const dir = abspath(expanduser(raw));
-	return [...new Set([dir, realpath(dir)])];
+	return [...new Set([dir, realpath(dir), nativeRealpath(dir)])];
 }
 
 export function inside(path: string, root: string): boolean {
@@ -46,19 +63,31 @@ export function devBlocked(target: string): boolean {
 	return p.startsWith("/dev/") && !DEV_SAFE_RE.test(p);
 }
 
-const envDenied = (base: string): boolean =>
-	READ_DENY_ENV_RE.test(base) && !READ_ENV_SAFE_SUFFIXES.some((s) => base.endsWith(s));
+const envDenied = (base: string): boolean => {
+	const lower = base.toLowerCase();
+	return READ_DENY_ENV_RE.test(lower) && !READ_ENV_SAFE_SUFFIXES.some((s) => lower.endsWith(s));
+};
+
+/**
+ * Canonicalize a path for guard secret checks: resolves existing prefixes via `fs.realpathSync.native`
+ * (with ancestor fallback for non-existent leaves) and folds case on case-insensitive platforms (`darwin`/`win32`).
+ */
+export function canonicalizePathForGuard(targetPath: string, platform: NodeJS.Platform = process.platform): string {
+	const resolved = nativeRealpath(abspath(expanduser(targetPath)));
+	return normalizeCase(resolved, isCaseInsensitivePlatform(platform));
+}
 
 /** `p` is absolute and normalized (the caller tests the real path too). */
-export function readDenied(p: string): boolean {
+export function readDenied(p: string, platform: NodeJS.Platform = process.platform): boolean {
+	const fold = isCaseInsensitivePlatform(platform);
+	const cmp = normalizeCase(p, fold);
 	const hs = homes();
 	const ads = agentDirs();
-	const credentials = new RegExp(`^(${hs.map(escapeRegExp).join("|")})/\\.claude(-[^/]+)?/\\.credentials\\.json\\n?$`);
 	return (
-		hs.some((h) => READ_DENY_FILE_NAMES.some((f) => join(h, f) === p)) ||
-		ads.some((d) => AGENT_DIR_SECRET_FILES.some((f) => join(d, f) === p)) ||
-		hs.some((h) => READ_DENY_DIR_NAMES.some((d) => inside(p, join(h, d)))) ||
-		credentials.test(p) ||
+		hs.some((h) => READ_DENY_FILE_NAMES.some((f) => normalizeCase(join(h, f), fold) === cmp)) ||
+		ads.some((d) => AGENT_DIR_SECRET_FILES.some((f) => normalizeCase(join(d, f), fold) === cmp)) ||
+		hs.some((h) => READ_DENY_DIR_NAMES.some((d) => inside(cmp, normalizeCase(join(h, d), fold)))) ||
+		hs.some((h) => isClaudeCredentialsPath(p, h, fold)) ||
 		envDenied(basename(p)) ||
 		PROC_ENVIRON_RE.test(p)
 	);
@@ -68,9 +97,9 @@ export function readDenied(p: string): boolean {
 export const GREP_DENY_GLOBS: readonly string[] = ["!.env", "!**/.env"];
 
 /** Whether an absolute path (or its realpath target) is a denied secret for Read/Grep. */
-export function isReadDenied(path: string): boolean {
+export function isReadDenied(path: string, platform: NodeJS.Platform = process.platform): boolean {
 	const p = abspath(path);
-	return readDenied(p) || readDenied(realpath(p));
+	return readDenied(p, platform) || readDenied(realpath(p), platform) || readDenied(nativeRealpath(p), platform);
 }
 
 export function resolveGuardPath(path: string, cwd: string): string {
@@ -92,19 +121,25 @@ export function expandBraceCandidates(raw: string): string[] {
 }
 
 /** Returns the resolved path if `path` (or its symlink target) points to a denied secret, else undefined. */
-export function isSecretFile(path: string, cwd: string): string | undefined {
+export function isSecretFile(
+	path: string,
+	cwd: string,
+	platform: NodeJS.Platform = process.platform,
+): string | undefined {
 	if (path === "") return undefined;
 	for (const candidate of expandBraceCandidates(path)) {
 		if (candidate === "") continue;
 		const p = resolveGuardPath(candidate, cwd);
-		if (readDenied(p) || readDenied(realpath(p))) return p;
+		if (readDenied(p, platform) || readDenied(realpath(p), platform) || readDenied(nativeRealpath(p), platform)) {
+			return p;
+		}
 	}
 	return undefined;
 }
 
 /** The Read tool: a secret, or a link to one, is denied. */
-export function checkRead(path: string, cwd: string): Finding[] {
-	const denied = isSecretFile(path, cwd);
+export function checkRead(path: string, cwd: string, platform: NodeJS.Platform = process.platform): Finding[] {
+	const denied = isSecretFile(path, cwd, platform);
 	if (denied !== undefined) {
 		return [
 			["deny", `leitura de segredo bloqueada: ${denied}`, { ruleId: "secret.read-file", nonWaivableInChild: true }],
@@ -148,7 +183,11 @@ function grepDenied(p: string): string {
 			for (let k = 0, e = dir.readSync(); e !== null; k++, e = dir.readSync()) {
 				if (k >= GREP_LISTING_LIMIT) return "diretório grande demais para conferir";
 				const full = join(p, e.name);
-				if (readDenied(full) || (e.isSymbolicLink() && readDenied(realpath(full)))) return `guarda ${e.name}`;
+				if (
+					readDenied(full) ||
+					(e.isSymbolicLink() && (readDenied(realpath(full)) || readDenied(nativeRealpath(full))))
+				)
+					return `guarda ${e.name}`;
 			}
 		} finally {
 			dir.closeSync();
@@ -164,7 +203,7 @@ export function checkGrep(path: string | undefined, cwd: string): Finding[] {
 	const rawList = path ? expandBraceCandidates(path) : [undefined];
 	for (const raw of rawList) {
 		const p = raw ? resolveGuardPath(raw, cwd) : abspath(cwd);
-		for (const cand of new Set([p, realpath(p)])) {
+		for (const cand of new Set([p, realpath(p), nativeRealpath(p)])) {
 			const why = grepDenied(cand);
 			if (why) {
 				return [

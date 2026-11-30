@@ -31,6 +31,7 @@ export type ReplaceOutcome =
 export interface PostReplaceInput {
 	toolName: string;
 	toolCallId: string;
+	parentToolCallId?: string;
 	input: Record<string, unknown>;
 	content: readonly (TextContent | ImageContent)[];
 	isError: boolean;
@@ -106,6 +107,7 @@ export function postReplaceToolResult(
 	getStore: () => ContextIndexStore | undefined,
 	options: PostReplaceOptions = {},
 ): ReplaceOutcome {
+	if (event.parentToolCallId) return { kind: "passthrough" };
 	const excluded = new Set(["context_search", ...(options.excludeTools ?? [])]);
 	if (excluded.has(event.toolName)) return { kind: "passthrough" };
 
@@ -123,6 +125,10 @@ export function postReplaceToolResult(
 		.filter((part): part is TextContent => part.type === "text")
 		.map((part) => part.text)
 		.join("\n");
+
+	if (fullText.trimStart().startsWith("[context-index]")) {
+		return { kind: "passthrough" };
+	}
 
 	const totalBytes = Buffer.byteLength(fullText, "utf-8");
 	if (event.isError && totalBytes < SHORT_ERROR_SKIP_BYTES) {

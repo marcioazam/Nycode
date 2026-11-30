@@ -35,6 +35,13 @@ import {
 } from "../session-manager.ts";
 import { combineUsage } from "../usage-totals.ts";
 import {
+	buildAlgorithmicSummary,
+	DEFAULT_CHARS_PER_TOKEN,
+	estimateCalibratedCharsPerToken,
+	estimateTokensCalibrated,
+	isRecoverableCompactionError,
+} from "./algorithmic-summary.ts";
+import {
 	computeFileLists,
 	createFileOps,
 	extractFileOpsFromMessage,
@@ -48,10 +55,18 @@ import {
 // File Operation Tracking
 // ============================================================================
 
+export type CompactionExecutionMode = "llm" | "algorithmic" | "algorithmic-fallback";
+
 /** Details stored in CompactionEntry.details for file tracking */
 export interface CompactionDetails {
 	readFiles: string[];
 	modifiedFiles: string[];
+	/** Execution mode that produced this compaction summary (defaults to "llm"). */
+	mode?: CompactionExecutionMode;
+	/** Reason algorithmic fallback triggered when LLM compaction failed with a recoverable error. */
+	fallbackReason?: string;
+	/** Calibrated chars-per-token ratio used for cut-point estimation. */
+	charsPerToken?: number;
 }
 
 /**
@@ -121,6 +136,12 @@ export interface CompactionSettings {
 	enabled: boolean;
 	reserveTokens: number;
 	keepRecentTokens: number;
+	/** Compaction summarization mode (default: "llm"). Opt-in "algorithmic" runs 0-LLM deterministic compaction. */
+	mode?: "llm" | "algorithmic";
+	/** Opt-in automatic fallback to deterministic algorithmic compaction on recoverable LLM errors (default: false pending Class B eval). */
+	algorithmicFallback?: boolean;
+	/** Opt-in adaptive chars/token cut-point calibration from observed provider usage (default: false pending Class B eval). */
+	calibrateCharsPerToken?: boolean;
 }
 
 export const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
@@ -291,33 +312,27 @@ function estimateTextAndImageContentChars(content: string | Array<{ type: string
 	return chars;
 }
 
-/**
- * Estimate token count for a message using chars/4 heuristic.
- * This is conservative (overestimates tokens).
- */
-export function estimateTokens(message: AgentMessage): number {
-	let chars = 0;
-
+/** Estimate total character length contributed by a message for token budgeting and calibration. */
+export function estimateMessageChars(message: AgentMessage): number {
 	switch (message.role) {
 		case "system": {
 			const system = message as SystemMessage;
-			chars = estimateTextAndImageContentChars(system.content);
+			let chars = estimateTextAndImageContentChars(system.content);
 			if (system.sections) {
 				for (const section of Object.values(system.sections)) {
 					if (section) chars += section.length;
 				}
 			}
 			if (system.toolsAdded) chars += JSON.stringify(system.toolsAdded).length;
-			return Math.ceil(chars / 4);
+			return chars;
 		}
-		case "user": {
-			chars = estimateTextAndImageContentChars(
+		case "user":
+			return estimateTextAndImageContentChars(
 				(message as { content: string | Array<{ type: string; text?: string }> }).content,
 			);
-			return Math.ceil(chars / 4);
-		}
 		case "assistant": {
 			const assistant = message as AssistantMessage;
+			let chars = 0;
 			for (const block of assistant.content) {
 				if (block.type === "text") {
 					chars += block.text.length;
@@ -327,25 +342,29 @@ export function estimateTokens(message: AgentMessage): number {
 					chars += block.name.length + JSON.stringify(block.arguments).length;
 				}
 			}
-			return Math.ceil(chars / 4);
+			return chars;
 		}
 		case "custom":
-		case "toolResult": {
-			chars = estimateTextAndImageContentChars(message.content);
-			return Math.ceil(chars / 4);
-		}
-		case "bashExecution": {
-			chars = message.command.length + message.output.length;
-			return Math.ceil(chars / 4);
-		}
+		case "toolResult":
+			return estimateTextAndImageContentChars(message.content);
+		case "bashExecution":
+			return message.command.length + message.output.length;
 		case "branchSummary":
-		case "compactionSummary": {
-			chars = message.summary.length;
-			return Math.ceil(chars / 4);
-		}
+		case "compactionSummary":
+			return message.summary.length;
 	}
 
 	return 0;
+}
+
+/**
+ * Estimate token count for a message using `chars / charsPerToken` (defaults to 4).
+ * When calibrated against observed provider usage, `charsPerToken` is clamped to `[2, 6]`.
+ */
+export function estimateTokens(message: AgentMessage, charsPerToken = DEFAULT_CHARS_PER_TOKEN): number {
+	const chars = estimateMessageChars(message);
+	if (chars === 0) return 0;
+	return estimateTokensCalibrated(chars, charsPerToken);
 }
 
 function isCutPointMessage(message: AgentMessage): boolean {
@@ -789,8 +808,10 @@ export interface CompactionPreparation {
 	previousSummary?: string;
 	/** File operations extracted from messagesToSummarize */
 	fileOps: FileOperations;
-	/** Compaction settions from settings.jsonl	*/
+	/** Compaction settings from settings.json */
 	settings: CompactionSettings;
+	/** Calibrated chars/token ratio clamped to [2, 6] derived from observed provider usage (or default 4). */
+	charsPerToken?: number;
 }
 
 function isProjectedTurnStart(entry: ProjectedSessionEntry): boolean {
@@ -810,6 +831,7 @@ function findProjectedCutPoint(
 	startIndex: number,
 	endIndex: number,
 	keepRecentTokens: number,
+	charsPerToken = DEFAULT_CHARS_PER_TOKEN,
 ): CutPointResult {
 	const cutPoints: number[] = [];
 	for (let i = startIndex; i < endIndex; i++) {
@@ -824,7 +846,10 @@ function findProjectedCutPoint(
 	let exceededBudget = false;
 	let cutIndex = cutPoints[0];
 	for (let i = endIndex - 1; i >= startIndex; i--) {
-		const messageTokens = entries[i].messages.reduce((sum, message) => sum + estimateTokens(message), 0);
+		const messageTokens = entries[i].messages.reduce(
+			(sum, message) => sum + estimateTokens(message, charsPerToken),
+			0,
+		);
 		if (messageTokens === 0) continue;
 		accumulatedTokens += messageTokens;
 		if (accumulatedTokens >= keepRecentTokens) {
@@ -900,8 +925,23 @@ export function prepareCompaction(
 		boundaryStart = prevCompactionIndex + 1;
 	}
 	const boundaryEnd = projectedEntries.length;
-	const tokensBefore = estimateProjectedContextTokens(projection, pathEntries).tokens;
-	const cutPoint = findProjectedCutPoint(projectedEntries, boundaryStart, boundaryEnd, settings.keepRecentTokens);
+	const projectedUsage = estimateProjectedContextTokens(projection, pathEntries);
+	const tokensBefore = projectedUsage.tokens;
+	let charsPerToken = DEFAULT_CHARS_PER_TOKEN;
+	if (projectedUsage.usageTokens > 0 && projectedUsage.lastUsageIndex !== null) {
+		let sourceChars = 0;
+		for (let i = 0; i <= projectedUsage.lastUsageIndex && i < projection.messages.length; i++) {
+			sourceChars += estimateMessageChars(projection.messages[i]!);
+		}
+		charsPerToken = estimateCalibratedCharsPerToken(sourceChars, projectedUsage.usageTokens);
+	}
+	const cutPoint = findProjectedCutPoint(
+		projectedEntries,
+		boundaryStart,
+		boundaryEnd,
+		settings.keepRecentTokens,
+		settings.calibrateCharsPerToken === true ? charsPerToken : DEFAULT_CHARS_PER_TOKEN,
+	);
 
 	const firstKeptEntry = projectedEntries[cutPoint.firstKeptEntryIndex]?.sourceEntry;
 	if (!firstKeptEntry?.id) return undefined;
@@ -938,6 +978,7 @@ export function prepareCompaction(
 		previousSummary,
 		fileOps,
 		settings,
+		charsPerToken,
 	};
 }
 
@@ -990,17 +1031,88 @@ export async function compact(
 		tokensBefore,
 		previousSummary,
 		fileOps,
+		settings,
+		charsPerToken,
 	} = preparation;
 
-	// Generate summaries and merge into one
-	let summary: string;
-	let summaryUsage: Usage;
+	if (!firstKeptEntryId) {
+		throw new Error("First kept entry has no UUID - session may need migration");
+	}
 
-	if (isSplitTurn && turnPrefixMessages.length > 0) {
-		let historyText = previousSummary ?? "No prior history.";
-		let historyUsage: Usage | undefined;
-		if (messagesToSummarize.length > 0) {
-			const historyResult = await generateSummaryWithUsage(
+	// Compute file lists up front so both LLM and algorithmic paths append consistent file anchors
+	const { readFiles, modifiedFiles } = computeFileLists(fileOps);
+	const allSummarizedMessages = isSplitTurn ? [...messagesToSummarize, ...turnPrefixMessages] : messagesToSummarize;
+
+	if (settings.mode === "algorithmic") {
+		const algorithmicText =
+			buildAlgorithmicSummary(allSummarizedMessages, {
+				previousSummary,
+				customInstructions,
+				fileOps,
+			}) + formatFileOperations(readFiles, modifiedFiles);
+		return {
+			summary: algorithmicText,
+			firstKeptEntryId,
+			tokensBefore,
+			details: {
+				readFiles,
+				modifiedFiles,
+				mode: "algorithmic",
+				...(charsPerToken !== undefined ? { charsPerToken } : {}),
+			} as CompactionDetails,
+		};
+	}
+
+	// Generate summaries and merge into one (with automatic algorithmic fallback on recoverable provider errors)
+	let summary: string;
+	let summaryUsage: Usage | undefined;
+	let executionMode: CompactionExecutionMode = "llm";
+	let fallbackReason: string | undefined;
+
+	try {
+		if (isSplitTurn && turnPrefixMessages.length > 0) {
+			let historyText = previousSummary ?? "No prior history.";
+			let historyUsage: Usage | undefined;
+			if (messagesToSummarize.length > 0) {
+				const historyResult = await generateSummaryWithUsage(
+					messagesToSummarize,
+					model,
+					undefined,
+					apiKey,
+					headers,
+					signal,
+					customInstructions,
+					previousSummary,
+					thinkingLevel,
+					streamFn,
+					env,
+					retry,
+					callbacks,
+					sessionId,
+				);
+				historyText = historyResult.text;
+				historyUsage = historyResult.usage;
+			}
+			const turnPrefixResult = await generateTurnPrefixSummary(
+				turnPrefixMessages,
+				model,
+				apiKey,
+				headers,
+				env,
+				signal,
+				thinkingLevel,
+				streamFn,
+				retry,
+				callbacks,
+				sessionId,
+				customInstructions,
+			);
+			// Merge into single summary
+			summary = `${historyText}\n\n---\n\n**Turn Context (split turn):**\n\n${turnPrefixResult.text}`;
+			summaryUsage = historyUsage ? combineUsage(historyUsage, turnPrefixResult.usage) : turnPrefixResult.usage;
+		} else {
+			// Just generate history summary
+			const result = await generateSummaryWithUsage(
 				messagesToSummarize,
 				model,
 				undefined,
@@ -1016,62 +1128,37 @@ export async function compact(
 				callbacks,
 				sessionId,
 			);
-			historyText = historyResult.text;
-			historyUsage = historyResult.usage;
+			summary = result.text;
+			summaryUsage = result.usage;
 		}
-		const turnPrefixResult = await generateTurnPrefixSummary(
-			turnPrefixMessages,
-			model,
-			apiKey,
-			headers,
-			env,
-			signal,
-			thinkingLevel,
-			streamFn,
-			retry,
-			callbacks,
-			sessionId,
-			customInstructions,
-		);
-		// Merge into single summary
-		summary = `${historyText}\n\n---\n\n**Turn Context (split turn):**\n\n${turnPrefixResult.text}`;
-		summaryUsage = historyUsage ? combineUsage(historyUsage, turnPrefixResult.usage) : turnPrefixResult.usage;
-	} else {
-		// Just generate history summary
-		const result = await generateSummaryWithUsage(
-			messagesToSummarize,
-			model,
-			undefined,
-			apiKey,
-			headers,
-			signal,
-			customInstructions,
-			previousSummary,
-			thinkingLevel,
-			streamFn,
-			env,
-			retry,
-			callbacks,
-			sessionId,
-		);
-		summary = result.text;
-		summaryUsage = result.usage;
+	} catch (error) {
+		if (settings.algorithmicFallback === true && isRecoverableCompactionError(error, signal)) {
+			executionMode = "algorithmic-fallback";
+			fallbackReason = error instanceof Error ? error.message : String(error);
+			summary = buildAlgorithmicSummary(allSummarizedMessages, {
+				previousSummary,
+				customInstructions,
+				fileOps,
+			});
+		} else {
+			throw error;
+		}
 	}
 
-	// Compute file lists and append to summary
-	const { readFiles, modifiedFiles } = computeFileLists(fileOps);
 	summary += formatFileOperations(readFiles, modifiedFiles);
-
-	if (!firstKeptEntryId) {
-		throw new Error("First kept entry has no UUID - session may need migration");
-	}
 
 	return {
 		summary,
 		firstKeptEntryId,
 		tokensBefore,
-		usage: summaryUsage,
-		details: { readFiles, modifiedFiles } as CompactionDetails,
+		...(summaryUsage ? { usage: summaryUsage } : {}),
+		details: {
+			readFiles,
+			modifiedFiles,
+			...(executionMode !== "llm" ? { mode: executionMode } : {}),
+			...(fallbackReason ? { fallbackReason } : {}),
+			...(charsPerToken !== undefined ? { charsPerToken } : {}),
+		} as CompactionDetails,
 	};
 }
 

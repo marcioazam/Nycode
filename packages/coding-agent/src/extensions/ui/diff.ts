@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
-import { gitReadArgs, gitReadExecOptions } from "../_shared/project/git-read.ts";
+import { gitReadExecOptions, gitSafeProbeArgs } from "../_shared/project/git-read.ts";
 import { rule, teclas } from "../folha/sheet.ts";
 import { ascii } from "../ui-visual/icons.ts";
 import { sanitizarTextoPlano } from "./a11y.ts";
@@ -70,7 +70,7 @@ export async function collectChanges(
 	cwd: string,
 ): Promise<{ files: FileChange[]; hasHead: boolean } | undefined> {
 	const git = (...args: string[]) =>
-		exec("git", gitReadArgs(["-c", "core.quotepath=off", ...args]), gitReadExecOptions(cwd));
+		exec("git", gitSafeProbeArgs(["-c", "core.quotepath=off", ...args]), gitReadExecOptions(cwd));
 	if ((await git("rev-parse", "--is-inside-work-tree")).stdout.trim() !== "true") return undefined;
 	const hasHead = (await git("rev-parse", "--verify", "-q", "HEAD")).code === 0;
 	const files = parseNumstat((await git("diff", hasHead ? "HEAD" : "--cached", "--numstat")).stdout);
@@ -92,7 +92,11 @@ export async function loadDiff(exec: Exec, cwd: string, hasHead: boolean, f: Fil
 	if (f.binary) return "Arquivo binário";
 	if (f.untracked) return untrackedAsDiff(f.path, await readFile(join(cwd, f.path), "utf8").catch(() => ""));
 	const out = (
-		await exec("git", gitReadArgs(["diff", hasHead ? "HEAD" : "--cached", "--", f.path]), gitReadExecOptions(cwd))
+		await exec(
+			"git",
+			gitSafeProbeArgs(["diff", hasHead ? "HEAD" : "--cached", "--", f.path]),
+			gitReadExecOptions(cwd),
+		)
 	).stdout;
 	const lines = out.split("\n");
 	return lines.length > MAX_LINES

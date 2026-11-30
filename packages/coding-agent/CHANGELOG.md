@@ -19,6 +19,12 @@
 - `plan-mode` framing latch (`framingDelivered` + `PLAN_MODE_OFF_NOTICE`), immutable `approvedPlanContent` drift detection, and opt-in phase model/thinking profiles preserving manual overrides
 - `edit` ordered multi-path mutation queues (`withOrderedFileMutationQueues`) + `partial_failure` reporting, `GIT_OPTIONAL_LOCKS=0` on read-only git probes, `grep`/`find` pure-wildcard guard, `exclude`, smart-case + bounded fuzzy fallback, `[modified in git]` grouped formatting, cursor pagination, and `FIND_WEAK_SAMPLE_SIZE = 5`
 - `question` headless omission in `!ctx.hasUI`, double-encoded JSON/`\r` normalization, markdown `preview`, `Type something.` in `multiSelect`, `app.question.toggleCollapse` (`ctrl+]`); `ponytail` command completions and `session_tree` restoration; lazy pure-TS `mermaid` rendering in `code-blocks`
+- Permission guard `fd`/`fdfind -x/-X/--exec/--exec-batch` subcommand inspection, `nativeRealpath` ancestor resolution, and `darwin`/`win32` case-insensitive secret canonicalization
+- Hardened `gitSafeProbeArgs` (`--no-ext-diff`, `--no-textconv`, `-c core.fsmonitor=false`) across `/diff`, `/handoff`, and `calm-statusline.mjs`
+- `context-index` nested `parentToolCallId` bypass (protecting `codemode` intermediate payloads) and `[context-index]` anti-reindexing guard
+- Cross-process `atomicWriteUtf8` (`O_CREAT|O_EXCL` `0o600` sibling staging, permission/hardlink preservation, anti-TOCTOU `FileIdentity` in `edit`/`write`) and transactional multi-file `applyWorkspaceEdit` with strict range/overlap checks and reverse-order rollback in `lsp/actions.ts`
+- Interactive `/handoff [objetivo]` slash command distilling the active branch into a 5-section brief with `content-scanner` validation, mandatory `ctx.ui.editor` human review, and clean `newSession` transfer
+- Opt-in adaptive `charsPerToken` calibration (`compaction.calibrateCharsPerToken`, clamped to `[2, 6]`) and deterministic 0-LLM `compaction.algorithmicFallback` / `compaction.mode: "algorithmic"` compaction recovery (Class B, default off pending paired eval promotion)
 
 ## [2.0.3] - 2026-11-26
 

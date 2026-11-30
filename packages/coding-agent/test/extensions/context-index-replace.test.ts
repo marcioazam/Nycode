@@ -6,6 +6,7 @@ import contextIndexExtension, {
 	formatIndexedReplacement,
 	postReplaceToolResult,
 	resolveContextIndexSettings,
+	shouldSkipContextIndexToolResult,
 } from "../../src/extensions/context-index/index.ts";
 
 const storesToClose: ContextIndexStore[] = [];
@@ -228,6 +229,120 @@ describe("context-index post-replace", () => {
 			ctx as never,
 		);
 		assert.match((searchOut.content[0] as { text: string }).text, /flaky_payment_test/);
+
+		await handlers.session_shutdown[0]!({ type: "session_shutdown", reason: "quit" }, ctx);
+	});
+
+	test("skips nested tool calls (parentToolCallId) and already-indexed [context-index] receipts", async () => {
+		const bigPayload = "codemode intermediate row 0123456789abcdef\n".repeat(600); // > 16 KB
+		const bigReceipt = `[context-index] bash output indexed (20000 B, 500 lines, handle: ctx_bash_abc1234567).\n\n${"snippet line\n".repeat(1200)}`;
+
+		assert.equal(
+			shouldSkipContextIndexToolResult({
+				parentToolCallId: "codemode-call-1",
+				content: [{ type: "text", text: bigPayload }],
+			}),
+			true,
+		);
+		assert.equal(
+			shouldSkipContextIndexToolResult({
+				content: [{ type: "text", text: bigReceipt }],
+			}),
+			true,
+		);
+		assert.equal(
+			shouldSkipContextIndexToolResult({
+				content: [{ type: "text", text: bigPayload }],
+			}),
+			false,
+		);
+
+		let storeRequested = false;
+		assert.deepEqual(
+			postReplaceToolResult(
+				{
+					toolName: "read",
+					toolCallId: "nested-1",
+					parentToolCallId: "codemode-call-1",
+					input: { path: "data.json" },
+					content: [{ type: "text", text: bigPayload }],
+					isError: false,
+				},
+				() => {
+					storeRequested = true;
+					return createStore();
+				},
+			),
+			{ kind: "passthrough" },
+		);
+		assert.equal(storeRequested, false);
+
+		assert.deepEqual(
+			postReplaceToolResult(
+				{
+					toolName: "bash",
+					toolCallId: "receipt-1",
+					input: { command: "echo" },
+					content: [{ type: "text", text: bigReceipt }],
+					isError: false,
+				},
+				() => {
+					storeRequested = true;
+					return createStore();
+				},
+			),
+			{ kind: "passthrough" },
+		);
+		assert.equal(storeRequested, false);
+
+		// End-to-end through the extension's tool_result hook
+		const handlers: Record<string, Array<(event: unknown, ctx: unknown) => unknown>> = {};
+		const tools: Record<string, ToolDefinition> = {};
+		let activeTools = ["read", "bash"];
+		const fakeApi = {
+			on: (event: string, fn: (e: unknown, ctx: unknown) => unknown) => {
+				handlers[event] = [...(handlers[event] ?? []), fn];
+			},
+			registerTool: (tool: ToolDefinition) => {
+				tools[tool.name] = tool;
+			},
+			getSettings: () => ({ contextIndex: { enabled: true } }),
+			getActiveTools: () => activeTools,
+			setActiveTools: (names: string[]) => {
+				activeTools = names;
+			},
+		};
+		contextIndexExtension(fakeApi as unknown as ExtensionAPI, { env: {} });
+		const ctx = { sessionManager: { getSessionId: () => "ext-skip-test-1" } };
+
+		const nestedRes = await handlers.tool_result[0]!(
+			{
+				type: "tool_result",
+				toolName: "read",
+				toolCallId: "nested-call-2",
+				parentToolCallId: "codemode-call-9",
+				input: { path: "big.json" },
+				content: [{ type: "text", text: bigPayload }],
+				isError: false,
+			},
+			ctx,
+		);
+		assert.equal(nestedRes, undefined);
+		assert.equal(activeTools.includes("context_search"), false);
+
+		const receiptRes = await handlers.tool_result[0]!(
+			{
+				type: "tool_result",
+				toolName: "bash",
+				toolCallId: "receipt-call-2",
+				input: { command: "echo" },
+				content: [{ type: "text", text: bigReceipt }],
+				isError: false,
+			},
+			ctx,
+		);
+		assert.equal(receiptRes, undefined);
+		assert.equal(activeTools.includes("context_search"), false);
 
 		await handlers.session_shutdown[0]!({ type: "session_shutdown", reason: "quit" }, ctx);
 	});

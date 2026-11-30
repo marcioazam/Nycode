@@ -81,9 +81,9 @@ const tokens = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Mat
 
 const GIT_TTL_MS = 8_000; // U18: a statusline roda a cada mensagem; o estado do git não precisa ser mais fresco que isso
 const GIT_CACHE_DIRS = 20;
-const gitRun = (cwd) => execFileSync('git', ['--no-optional-locks', '-C', cwd, 'status', '--porcelain=v1', '-b'], { encoding: 'utf8', timeout: 400, stdio: ['ignore', 'pipe', 'ignore'] });
+const gitRun = (cwd) => execFileSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', cwd, 'status', '--porcelain=v1', '-b'], { encoding: 'utf8', timeout: 400, stdio: ['ignore', 'pipe', 'ignore'] });
 
-const diffRun = (cwd) => execFileSync('git', ['--no-optional-locks', '-C', cwd, 'diff', 'HEAD', '--shortstat'], { encoding: 'utf8', timeout: 400, stdio: ['ignore', 'pipe', 'ignore'] });
+const diffRun = (cwd) => execFileSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', cwd, 'diff', '--no-ext-diff', '--no-textconv', 'HEAD', '--shortstat'], { encoding: 'utf8', timeout: 400, stdio: ['ignore', 'pipe', 'ignore'] });
 
 function parseGit(out) {
   const [head = '', ...rest] = out.split('\n').filter(Boolean);

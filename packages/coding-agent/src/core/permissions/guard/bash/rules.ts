@@ -21,6 +21,38 @@ const HARD_DEPTH = 24;
 /** Above this size the guard asks instead of analysing (never a silent allow). */
 export const MAX_CMD = 262_144;
 const FIND_EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
+const FD_BINARIES = new Set(["fd", "fdfind"]);
+const FD_EXEC_FLAGS = new Set(["-x", "--exec", "-X", "--exec-batch"]);
+const FD_EXEC_SHORT_RE = /^-[A-Za-z]*[xX]$/;
+const FD_PLACEHOLDER_RE = /\{(?:\/|\/\/|\.|\/\.)?\}/g;
+const FD_SEARCH_PATH_OPTS = new Set(["--search-path", "--base-directory"]);
+const FD_VALUE_OPTS = new Set([
+	"-d",
+	"--max-depth",
+	"--min-depth",
+	"--exact-depth",
+	"-t",
+	"--type",
+	"-e",
+	"--extension",
+	"-E",
+	"--exclude",
+	"-S",
+	"--size",
+	"--changed-within",
+	"--changed-before",
+	"-c",
+	"--color",
+	"-j",
+	"--threads",
+	"--max-results",
+	"--ignore-file",
+	"--strip-cwd-prefix",
+	"-o",
+	"--owner",
+	"--format",
+	"--and",
+]);
 const XARGS_VALUE_OPTS = new Set([
 	"-I",
 	"-L",
@@ -104,6 +136,74 @@ function checkFind(args: string[], top: string, cwd: string, depth: number): Fin
 	return found;
 }
 
+function isFdExecFlag(token: string): boolean {
+	return FD_EXEC_FLAGS.has(token) || (!token.startsWith("--") && FD_EXEC_SHORT_RE.test(token));
+}
+
+function checkFd(args: string[], top: string, cwd: string, depth: number): Finding[] {
+	const found: Finding[] = [];
+	const positionals: string[] = [];
+	const execCommands: string[][] = [];
+	let endOfOpts = false;
+
+	for (let i = 0; i < args.length; i++) {
+		const a = args[i];
+		if (!endOfOpts && isFdExecFlag(a)) {
+			const cmdv: string[] = [];
+			let j = i + 1;
+			while (j < args.length && args[j] !== ";") {
+				cmdv.push(args[j]);
+				j++;
+			}
+			if (cmdv.length > 0) execCommands.push(cmdv);
+			i = j;
+			continue;
+		}
+		if (endOfOpts || a === "-" || !a.startsWith("-")) {
+			positionals.push(a);
+			continue;
+		}
+		if (a === "--") {
+			endOfOpts = true;
+			continue;
+		}
+		const eqAt = a.indexOf("=");
+		if (eqAt > 0) {
+			const key = a.slice(0, eqAt);
+			if (FD_SEARCH_PATH_OPTS.has(key)) positionals.push(a.slice(eqAt + 1));
+			continue;
+		}
+		if (FD_SEARCH_PATH_OPTS.has(a) && i + 1 < args.length) {
+			positionals.push(args[++i]);
+			continue;
+		}
+		if (FD_VALUE_OPTS.has(a) && i + 1 < args.length) i++;
+	}
+
+	if (execCommands.length === 0) return found;
+
+	const candidates = new Set<string>(positionals);
+	if (positionals.length >= 2) {
+		const pattern = positionals[0];
+		for (const searchPath of positionals.slice(1)) {
+			candidates.add(join(searchPath, pattern));
+		}
+	}
+
+	for (const cmdv of execCommands) {
+		found.push(...checkSegment(cmdv, false, new Set(), top, cwd, depth)[0]);
+		const hasPlaceholder = cmdv.some((token) => FD_PLACEHOLDER_RE.test(token));
+		FD_PLACEHOLDER_RE.lastIndex = 0;
+		for (const candidate of candidates) {
+			const expanded = hasPlaceholder
+				? cmdv.map((token) => token.replace(FD_PLACEHOLDER_RE, candidate))
+				: [...cmdv, candidate];
+			found.push(...checkSegment(expanded, false, new Set(), top, cwd, depth)[0]);
+		}
+	}
+	return found;
+}
+
 function checkIndirection(name: string, args: string[], top: string, cwd: string, depth: number): Finding[] {
 	const found: Finding[] = [];
 	const pos = args.filter((a) => !a.startsWith("-"));
@@ -123,6 +223,8 @@ function checkIndirection(name: string, args: string[], top: string, cwd: string
 		if (inner.length > 0) found.push(...checkSegment(inner, false, new Set(), top, cwd, depth)[0]);
 	} else if (name === "find") {
 		found.push(...checkFind(args, top, cwd, depth));
+	} else if (FD_BINARIES.has(name)) {
+		found.push(...checkFd(args, top, cwd, depth));
 	}
 	const runsText =
 		(isInterpreter(name) && pos.length > 0 && pos[0].includes(FETCH_SUBST)) ||

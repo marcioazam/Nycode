@@ -1,8 +1,9 @@
 import { constants } from "fs";
-import { access as fsAccess, readFile as fsReadFile, writeFile as fsWriteFile } from "fs/promises";
+import { access as fsAccess, readFile as fsReadFile } from "fs/promises";
 import { type Static, Type } from "typebox";
 import { splitBom } from "../../utils/text.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import { atomicWriteUtf8, captureFileIdentity } from "./atomic-write.ts";
 import {
 	applyEditsToNormalizedContent,
 	applyReplacementsToOriginal,
@@ -135,6 +136,8 @@ export async function applyBatchEdits(
 						throw new Error("Edit tool input is invalid. edits must contain at least one replacement.");
 					}
 					await ops.access(target.absolutePath);
+					const identity =
+						ops === defaultEditOperations ? await captureFileIdentity(target.absolutePath) : undefined;
 					const buffer = await ops.readFile(target.absolutePath);
 					const rawContent = buffer.toString("utf-8");
 					const { bom, text: content } = splitBom(rawContent);
@@ -147,7 +150,14 @@ export async function applyBatchEdits(
 					const finalContent =
 						bom +
 						(content === normalizedContent ? newContent : applyReplacementsToOriginal(content, replacements));
-					await ops.writeFile(target.absolutePath, finalContent);
+					if (ops === defaultEditOperations) {
+						await atomicWriteUtf8(target.absolutePath, finalContent, {
+							expectedIdentity: identity,
+							beforeRename: options?.beforeCommit ? () => options.beforeCommit!(target.absolutePath) : undefined,
+						});
+					} else {
+						await ops.writeFile(target.absolutePath, finalContent);
+					}
 					modifiedPaths.push(target.path);
 				} catch (error: unknown) {
 					const message = error instanceof Error ? error.message : String(error);
@@ -183,13 +193,15 @@ export interface EditOperations {
 
 const defaultEditOperations: EditOperations = {
 	readFile: (path) => fsReadFile(path),
-	writeFile: (path, content) => fsWriteFile(path, content, "utf-8"),
+	writeFile: (path, content) => atomicWriteUtf8(path, content),
 	access: (path) => fsAccess(path, constants.R_OK | constants.W_OK),
 };
 
 export interface EditToolOptions {
 	/** Custom operations for file editing. Default: local filesystem */
 	operations?: EditOperations;
+	/** Optional internal hook invoked right before atomic commit (for deterministic concurrency tests). */
+	beforeCommit?: (absolutePath: string) => Promise<void> | void;
 }
 
 function prepareEditArguments(input: unknown): EditToolInput {
@@ -274,7 +286,8 @@ export function createEditToolDefinition(
 				}
 				throwIfAborted();
 
-				// Read the file.
+				// Capture identity and read the file.
+				const identity = ops === defaultEditOperations ? await captureFileIdentity(absolutePath) : undefined;
 				const buffer = await ops.readFile(absolutePath);
 				const rawContent = buffer.toString("utf-8");
 				throwIfAborted();
@@ -295,7 +308,14 @@ export function createEditToolDefinition(
 				// the original is the normalized text, and the normalized result is already final.
 				const finalContent =
 					bom + (content === normalizedContent ? newContent : applyReplacementsToOriginal(content, replacements));
-				await ops.writeFile(absolutePath, finalContent);
+				if (ops === defaultEditOperations) {
+					await atomicWriteUtf8(absolutePath, finalContent, {
+						expectedIdentity: identity,
+						beforeRename: options?.beforeCommit ? () => options.beforeCommit!(absolutePath) : undefined,
+					});
+				} else {
+					await ops.writeFile(absolutePath, finalContent);
+				}
 				throwIfAborted();
 
 				return {

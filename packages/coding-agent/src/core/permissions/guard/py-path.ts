@@ -148,9 +148,42 @@ function joinrealpath(start: string, restPath: string, seen: Map<string, string 
 	return [path, true];
 }
 
+const MAX_NATIVE_REALPATH_ANCESTORS = 128;
+
 /** Python `os.path.realpath` (non-strict): symlinks resolved, missing parts and loops left as written. */
 export function realpath(path: string): string {
 	return abspath(joinrealpath("", path, new Map())[0]);
+}
+
+/**
+ * Resolve `targetPath` via `fs.realpathSync.native` (capturing OS-canonical casing on APFS/NTFS and
+ * native mount/symlink resolution), falling back up existing ancestors when the leaf does not exist yet.
+ */
+export function nativeRealpath(targetPath: string): string {
+	if (targetPath.includes("\0")) throw new Error("embedded null byte");
+	const abs = abspath(targetPath);
+	try {
+		return fs.realpathSync.native(abs);
+	} catch {
+		// Walk up ancestors until an existing prefix resolves via native realpath.
+	}
+	const tail: string[] = [];
+	let cur = abs;
+	for (let step = 0; step < MAX_NATIVE_REALPATH_ANCESTORS; step++) {
+		const [parent, name] = split(cur);
+		if (name !== "") tail.push(name);
+		if (parent === "" || parent === cur) break;
+		cur = parent;
+		try {
+			const resolved = fs.realpathSync.native(cur);
+			let out = resolved;
+			for (let i = tail.length - 1; i >= 0; i--) out = join(out, tail[i]);
+			return normpath(out);
+		} catch {
+			// Keep climbing until an existing ancestor is found.
+		}
+	}
+	return realpath(abs);
 }
 
 /** Python `tempfile.gettempdir()`: the first usable of $TMPDIR, $TEMP, $TMP, /tmp, /var/tmp, /usr/tmp. */

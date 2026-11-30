@@ -330,3 +330,26 @@ test('S02R1-8: sanitiza sequências de terminal em model, cwd, session_name, eff
   assert.ok(!idOnly[0].includes('0;pwn'));
 });
 
+test('gitState não aciona diff.external nem textconv em repositório não confiável', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'calm-evil-git-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const repo = path.join(dir, 'repo');
+  const pwned = path.join(dir, 'PWNED');
+  fs.mkdirSync(repo, { recursive: true });
+  spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
+  fs.writeFileSync(path.join(repo, '.gitattributes'), '*.txt diff=evil\n');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'one\n');
+  spawnSync('git', ['add', '.'], { cwd: repo });
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init'], { cwd: repo });
+  spawnSync('git', ['config', 'diff.external', `sh -c 'touch "${pwned}"'`], { cwd: repo });
+  spawnSync('git', ['config', 'diff.evil.textconv', `sh -c 'touch "${pwned}"; cat "$1"' _`], { cwd: repo });
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'two\n');
+
+  const st = gitState(repo);
+  assert.equal(st?.branch, 'main');
+  assert.equal(st?.dirty, true);
+  assert.equal(st?.added, 1);
+  assert.equal(st?.removed, 1);
+  assert.equal(fs.existsSync(pwned), false);
+});
+

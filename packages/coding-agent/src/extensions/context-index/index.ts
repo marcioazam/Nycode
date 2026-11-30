@@ -96,6 +96,26 @@ export function resolveContextIndexSettings(
 	return { enabled, replaceTriggerBytes, excludeTools, stateBudgetBytes };
 }
 
+export const CONTEXT_INDEX_RECEIPT_PREFIX = "[context-index]";
+
+/**
+ * Decide whether a `tool_result` event must bypass context-index:
+ * - nested tool calls (`parentToolCallId` set, e.g. invoked from `codemode` scripts) must stay intact;
+ * - receipts already formatted with `[context-index]` must not be re-indexed in a loop.
+ */
+export function shouldSkipContextIndexToolResult(event: {
+	parentToolCallId?: string;
+	content: readonly { type: string; text?: string }[];
+}): boolean {
+	if (event.parentToolCallId) return true;
+	const text = event.content
+		.filter((part): part is { type: "text"; text: string } => part.type === "text" && typeof part.text === "string")
+		.map((part) => part.text)
+		.join("\n")
+		.trimStart();
+	return text.startsWith(CONTEXT_INDEX_RECEIPT_PREFIX);
+}
+
 export interface ContextIndexExtensionOptions {
 	storeOptions?: ContextIndexStoreOptions;
 	env?: Readonly<Record<string, string | undefined>>;
@@ -200,6 +220,7 @@ export default function contextIndexExtension(nycode: ExtensionAPI, options: Con
 	nycode.on("tool_result", (event, ctx) => {
 		const cfg = currentConfig();
 		if (!cfg.enabled) return;
+		if (shouldSkipContextIndexToolResult(event)) return;
 
 		const activeStore = getOrCreateStore(ctx);
 		if (activeStore) {

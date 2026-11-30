@@ -1,3 +1,4 @@
+import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Type } from "typebox";
@@ -16,6 +17,13 @@ import type {
 	WorkspaceEdit,
 } from "vscode-languageserver-protocol";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import {
+	atomicWriteUtf8,
+	buildSiblingTempPath,
+	captureFileIdentity,
+	type FileIdentity,
+	sameFileIdentity,
+} from "../../core/tools/atomic-write.ts";
 import { withOrderedFileMutationQueues } from "../../core/tools/file-mutation-queue.ts";
 import { normalizeRelativePath, uriToFilePath } from "./_shared/paths.ts";
 
@@ -142,33 +150,62 @@ export async function validateWorkspaceBoundary(
 	return { kind: "ok" };
 }
 
-function positionToOffset(content: string, line: number, character: number): number {
+function positionToOffsetStrict(content: string, line: number, character: number): number {
+	if (!Number.isInteger(line) || line < 0) {
+		throw new RangeError(`Invalid LSP line ${line}: must be a non-negative integer`);
+	}
+	if (!Number.isInteger(character) || character < 0) {
+		throw new RangeError(`Invalid LSP character ${character}: must be a non-negative integer`);
+	}
 	const lineStarts: number[] = [0];
 	for (let i = 0; i < content.length; i++) {
 		if (content.charCodeAt(i) === 10) {
 			lineStarts.push(i + 1);
 		}
 	}
-	const clampedLine = Math.max(0, Math.min(line, lineStarts.length - 1));
-	const lineStart = lineStarts[clampedLine]!;
-	const nextLineStart = clampedLine + 1 < lineStarts.length ? lineStarts[clampedLine + 1]! : content.length;
+	if (line >= lineStarts.length) {
+		throw new RangeError(`LSP line ${line} is out of bounds (document has ${lineStarts.length} lines)`);
+	}
+	const lineStart = lineStarts[line]!;
+	const nextLineStart = line + 1 < lineStarts.length ? lineStarts[line + 1]! : content.length;
 	let lineEnd = nextLineStart;
 	if (lineEnd > lineStart && content.charCodeAt(lineEnd - 1) === 10) lineEnd--;
 	if (lineEnd > lineStart && content.charCodeAt(lineEnd - 1) === 13) lineEnd--;
-	const clampedChar = Math.max(0, Math.min(character, lineEnd - lineStart));
-	return lineStart + clampedChar;
+	const lineLength = lineEnd - lineStart;
+	if (character > lineLength) {
+		throw new RangeError(`LSP character ${character} exceeds line ${line} length (${lineLength})`);
+	}
+	return lineStart + character;
 }
 
-/** Apply LSP TextEdits to a string (end-to-start order so offsets stay valid). */
+/**
+ * Strictly validate and apply LSP TextEdits to a string:
+ * rejects out-of-bounds positions, inverted ranges (`end < start`), and overlapping edits.
+ */
 export function applyTextEditsToContent(content: string, edits: readonly TextEdit[]): string {
-	const resolved = edits
-		.map((edit, index) => ({
-			index,
-			start: positionToOffset(content, edit.range.start.line, edit.range.start.character),
-			end: positionToOffset(content, edit.range.end.line, edit.range.end.character),
-			newText: edit.newText,
-		}))
-		.sort((a, b) => b.start - a.start || b.end - a.end || b.index - a.index);
+	const resolved = edits.map((edit, index) => {
+		const start = positionToOffsetStrict(content, edit.range.start.line, edit.range.start.character);
+		const end = positionToOffsetStrict(content, edit.range.end.line, edit.range.end.character);
+		if (end < start) {
+			throw new RangeError(
+				`Invalid LSP TextEdit range: end (${edit.range.end.line}:${edit.range.end.character}) precedes start (${edit.range.start.line}:${edit.range.start.character})`,
+			);
+		}
+		return { index, start, end, newText: edit.newText };
+	});
+
+	const ascending = [...resolved].sort((a, b) => a.start - b.start || a.end - b.end || a.index - b.index);
+	for (let i = 1; i < ascending.length; i++) {
+		const prev = ascending[i - 1]!;
+		const curr = ascending[i]!;
+		if (curr.start < prev.end) {
+			throw new RangeError(
+				`Overlapping LSP TextEdits detected: range [${prev.start}, ${prev.end}) overlaps [${curr.start}, ${curr.end})`,
+			);
+		}
+	}
+
+	resolved.sort((a, b) => b.start - a.start || b.end - a.end || b.index - a.index);
 
 	let result = content;
 	for (const edit of resolved) {
@@ -177,29 +214,57 @@ export function applyTextEditsToContent(content: string, edits: readonly TextEdi
 	return result;
 }
 
+export interface ApplyWorkspaceEditOptions {
+	/** Optional internal hook invoked right before committing each staged file (for deterministic rollback tests). */
+	readonly beforeCommitFile?: (filePath: string) => Promise<void> | void;
+}
+
+interface StagedWorkspaceEntry {
+	readonly filePath: string;
+	readonly edits: TextEdit[];
+	readonly originalBuffer: Buffer;
+	readonly identity: FileIdentity | undefined;
+	readonly updated: string;
+	readonly preview: string;
+	tmpPath?: string;
+}
+
 /**
- * Validate workspace boundaries and either preview (`dryRun: true`) or atomically apply
- * a WorkspaceEdit under `withOrderedFileMutationQueues`.
+ * Validate workspace boundaries and either preview (`dryRun: true`) or transactionally apply
+ * a WorkspaceEdit under `withOrderedFileMutationQueues` (staging via sibling `flag: "wx"` temp
+ * files with reverse-order rollback on failure).
  */
 export async function applyWorkspaceEdit(
 	edit: WorkspaceEdit,
 	workspaceRoot: string,
 	dryRun = false,
+	options?: ApplyWorkspaceEditOptions,
 ): Promise<WorkspaceEditApplyResult> {
 	const byFile = extractWorkspaceEditChanges(edit);
 	if (byFile.size === 0) return { kind: "empty" };
 
 	const filePaths = [...byFile.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-	const boundary = await validateWorkspaceBoundary(filePaths, workspaceRoot);
-	if (boundary.kind === "outside_workspace") {
-		return { kind: "rejected_boundary", invalidPaths: boundary.invalidPaths };
+	const initialBoundary = await validateWorkspaceBoundary(filePaths, workspaceRoot);
+	if (initialBoundary.kind === "outside_workspace") {
+		return { kind: "rejected_boundary", invalidPaths: initialBoundary.invalidPaths };
 	}
 
-	const applyAll = async () => {
-		const prepared: Array<{ filePath: string; edits: TextEdit[]; updated: string; preview: string }> = [];
+	const applyAll = async (): Promise<
+		| { readonly kind: "rejected_boundary"; readonly invalidPaths: readonly string[] }
+		| { readonly kind: "staged"; readonly entries: StagedWorkspaceEntry[] }
+	> => {
+		// Re-validate workspace boundaries inside the ordered mutation queue to close TOCTOU windows.
+		const lockedBoundary = await validateWorkspaceBoundary(filePaths, workspaceRoot);
+		if (lockedBoundary.kind === "outside_workspace") {
+			return { kind: "rejected_boundary", invalidPaths: lockedBoundary.invalidPaths };
+		}
+
+		const prepared: StagedWorkspaceEntry[] = [];
 		for (const filePath of filePaths) {
 			const edits = byFile.get(filePath)!;
-			const original = await fs.readFile(filePath, "utf8");
+			const identity = await captureFileIdentity(filePath);
+			const originalBuffer = await fs.readFile(filePath);
+			const original = originalBuffer.toString("utf8");
 			const updated = applyTextEditsToContent(original, edits);
 			const rel = normalizeRelativePath(path.relative(workspaceRoot, filePath));
 			const preview = edits
@@ -208,26 +273,89 @@ export async function applyWorkspaceEdit(
 						`  ${rel}:${e.range.start.line + 1}:${e.range.start.character + 1} -> ${JSON.stringify(e.newText)}`,
 				)
 				.join("\n");
-			prepared.push({ filePath, edits, updated, preview });
+			prepared.push({ filePath, edits, originalBuffer, identity, updated, preview });
 		}
-		if (!dryRun) {
+
+		if (dryRun) return { kind: "staged", entries: prepared };
+
+		// Stage every updated file to a sibling `O_CREAT | O_EXCL` temp file before committing any file.
+		const stagedTemps: string[] = [];
+		const committed: StagedWorkspaceEntry[] = [];
+		try {
 			for (const entry of prepared) {
-				await fs.writeFile(entry.filePath, entry.updated, "utf8");
+				if (entry.identity && entry.identity.nlink > 1) {
+					continue;
+				}
+				const targetPath = entry.identity?.resolvedPath ?? path.resolve(entry.filePath);
+				const tmpPath = buildSiblingTempPath(targetPath);
+				const handle = await fs.open(
+					tmpPath,
+					fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL,
+					0o600,
+				);
+				stagedTemps.push(tmpPath);
+				entry.tmpPath = tmpPath;
+				try {
+					await handle.writeFile(Buffer.from(entry.updated, "utf8"));
+				} finally {
+					await handle.close();
+				}
+				if (entry.identity) {
+					await fs.chmod(tmpPath, entry.identity.mode);
+				}
 			}
+
+			// Commit phase: verify identity, invoke optional hook, and atomically rename (or O_NOFOLLOW write for hardlinks).
+			for (const entry of prepared) {
+				await options?.beforeCommitFile?.(entry.filePath);
+				const targetPath = entry.identity?.resolvedPath ?? path.resolve(entry.filePath);
+				if (entry.identity) {
+					const latest = await captureFileIdentity(targetPath);
+					if (!latest || !sameFileIdentity(entry.identity, latest)) {
+						throw new Error(`File modified concurrently during LSP workspace edit: ${entry.filePath}`);
+					}
+				}
+				if (entry.tmpPath) {
+					await fs.rename(entry.tmpPath, targetPath);
+					const idx = stagedTemps.indexOf(entry.tmpPath);
+					if (idx >= 0) stagedTemps.splice(idx, 1);
+					entry.tmpPath = undefined;
+				} else {
+					await atomicWriteUtf8(targetPath, entry.updated, { expectedIdentity: entry.identity });
+				}
+				committed.push(entry);
+			}
+		} catch (commitError) {
+			for (const tmpPath of stagedTemps) {
+				await fs.unlink(tmpPath).catch(() => {});
+			}
+			// Reverse-order rollback restoring original buffers and file modes for every committed file.
+			for (let i = committed.length - 1; i >= 0; i--) {
+				const entry = committed[i]!;
+				const targetPath = entry.identity?.resolvedPath ?? path.resolve(entry.filePath);
+				await atomicWriteUtf8(targetPath, entry.originalBuffer, { mode: entry.identity?.mode }).catch(() => {});
+			}
+			throw commitError;
 		}
-		return prepared;
+
+		return { kind: "staged", entries: prepared };
 	};
 
 	const applied = dryRun ? await applyAll() : await withOrderedFileMutationQueues(filePaths, applyAll);
-	return {
-		kind: "applied",
-		dryRun,
-		files: applied.map((entry) => ({
-			path: normalizeRelativePath(path.relative(workspaceRoot, entry.filePath)),
-			editCount: entry.edits.length,
-			preview: dryRun ? entry.preview : undefined,
-		})),
-	};
+	switch (applied.kind) {
+		case "rejected_boundary":
+			return applied;
+		case "staged":
+			return {
+				kind: "applied",
+				dryRun,
+				files: applied.entries.map((entry) => ({
+					path: normalizeRelativePath(path.relative(workspaceRoot, entry.filePath)),
+					editCount: entry.edits.length,
+					preview: dryRun ? entry.preview : undefined,
+				})),
+			};
+	}
 }
 
 function isLocationLink(value: Location | LocationLink): value is LocationLink {

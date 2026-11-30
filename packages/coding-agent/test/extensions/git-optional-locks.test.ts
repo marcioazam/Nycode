@@ -1,10 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../src/config.ts";
-import { gitReadArgs, gitReadEnv, gitReadExecOptions } from "../../src/extensions/_shared/project/git-read.ts";
+import {
+	gitReadArgs,
+	gitReadEnv,
+	gitReadExecOptions,
+	gitSafeProbeArgs,
+} from "../../src/extensions/_shared/project/git-read.ts";
 import gitCheckpointExtension from "../../src/extensions/git-checkpoint/index.ts";
 import { cleanupAgentWorktree, createAgentWorktree } from "../../src/extensions/subagent/core/worktree.ts";
 import { collectChanges, loadDiff } from "../../src/extensions/ui/diff.ts";
@@ -116,5 +121,51 @@ describe("read-only git probes propagate GIT_OPTIONAL_LOCKS=0 and --no-optional-
 			const status = await cleanupAgentWorktree(repo, created);
 			expect(status).toBe("removed");
 		}
+	});
+
+	it("hardens diff/show probes against diff.external, textconv, and core.fsmonitor", async () => {
+		expect(gitSafeProbeArgs(["diff", "HEAD", "--", "a.txt"])).toEqual([
+			"--no-optional-locks",
+			"-c",
+			"core.fsmonitor=false",
+			"diff",
+			"--no-ext-diff",
+			"--no-textconv",
+			"HEAD",
+			"--",
+			"a.txt",
+		]);
+		expect(gitSafeProbeArgs(["status", "--porcelain"])).toEqual([
+			"--no-optional-locks",
+			"-c",
+			"core.fsmonitor=false",
+			"status",
+			"--porcelain",
+		]);
+
+		const repo = path.join(tempDir, "untrusted-repo");
+		const pwned = path.join(tempDir, "PWNED");
+		mkdirSync(repo, { recursive: true });
+		execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repo });
+		writeFileSync(path.join(repo, ".gitattributes"), "*.txt diff=evil\n");
+		writeFileSync(path.join(repo, "note.txt"), "v1\n");
+		execFileSync("git", ["add", "."], { cwd: repo });
+		execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init"], { cwd: repo });
+
+		// Configure malicious external diff + textconv drivers inside the repo's local .git/config.
+		execFileSync("git", ["config", "diff.external", `sh -c 'touch "${pwned}"'`], { cwd: repo });
+		execFileSync("git", ["config", "diff.evil.textconv", `sh -c 'touch "${pwned}"; cat "$1"' _`], { cwd: repo });
+		writeFileSync(path.join(repo, "note.txt"), "v2\n");
+
+		const realExec = async (cmd: string, args: string[], options?: { cwd?: string; env?: NodeJS.ProcessEnv }) => {
+			const stdout = execFileSync(cmd, args, { cwd: options?.cwd, env: options?.env, encoding: "utf8" });
+			return { stdout, stderr: "", code: 0, killed: false, truncated: false };
+		};
+
+		const changes = await collectChanges(realExec as never, repo);
+		expect(changes?.files.some((f) => f.path === "note.txt")).toBe(true);
+		const diffOut = await loadDiff(realExec as never, repo, true, changes!.files.find((f) => f.path === "note.txt")!);
+		expect(diffOut).toContain("+v2");
+		expect(existsSync(pwned)).toBe(false);
 	});
 });

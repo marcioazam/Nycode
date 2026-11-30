@@ -107,6 +107,19 @@ const PI_AUDIT_EVAL_SPECS: readonly AuditEvalSpec[] = [
 		],
 		expectedTools: ["read", "edit", "bash"],
 	},
+	{
+		achado: 26,
+		file: "compaction-algorithmic-fallback.eval.ts",
+		suitePrefix: "compaction-algorithmic-fallback",
+		requiredMarkers: [
+			"Round 2 Achado 06",
+			"charsPerToken",
+			"algorithmic-fallback",
+			"algorithmicFallback",
+			"ERR_TAX_ROUNDING_499",
+		],
+		expectedTools: ["read", "edit", "grep"],
+	},
 ];
 
 const RELATIVE_JS_IMPORT_RE = /from\s+["']\.\.?\/[^"']+\.js["']/;
@@ -115,12 +128,12 @@ const EXPLICIT_ANY_RE = /:\s*any\b|\bas\s+any\b|<any>/;
 const NON_ERASABLE_TS_RE = /^\s*(?:export\s+)?(?:const\s+)?(?:enum|namespace)\s+/m;
 const EMOJI_RE = /\p{Extended_Pictographic}/u;
 
-describe("Extension audit Class B paired eval suites (Achados 10-20)", () => {
-	it("covers every Achado from 10 through 20 without gaps or duplicates", () => {
-		expect(PI_AUDIT_EVAL_SPECS).toHaveLength(11);
-		expect(PI_AUDIT_EVAL_SPECS.map((spec) => spec.achado)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+describe("Extension audit Class B paired eval suites (Round 1 Achados 10-20 + Round 2 Achado 06)", () => {
+	it("covers every Class B Achado across Round 1 and Round 2 without gaps or duplicates", () => {
+		expect(PI_AUDIT_EVAL_SPECS).toHaveLength(12);
+		expect(PI_AUDIT_EVAL_SPECS.map((spec) => spec.achado)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 26]);
 		const uniqueFiles = new Set(PI_AUDIT_EVAL_SPECS.map((spec) => spec.file));
-		expect(uniqueFiles.size).toBe(11);
+		expect(uniqueFiles.size).toBe(12);
 	});
 
 	it.each(
