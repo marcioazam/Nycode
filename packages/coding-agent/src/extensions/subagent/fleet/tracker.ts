@@ -5,7 +5,7 @@
  * per-token I/O.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { subagentDepth } from "../nesting/index.ts";
 import { currentForegroundCall } from "./detach.ts";
 import {

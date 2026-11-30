@@ -9,6 +9,7 @@ import { type Finding, joinContinuations, tokenize } from "../lex/tokens.ts";
 import { fetches, fetchTag, isInterpreter, readsStdin, SHELLS, stripPrefixes } from "../lex/wrappers.ts";
 import { basename, join, normpath } from "../py-path.ts";
 import { devBlocked } from "../rules/read.ts";
+import { QUOTED_PUNCT } from "../shlex.ts";
 import { catastrophicRmTarget, commandFindings, secretReadFinding } from "./commands.ts";
 import { checkSelfKill, fullMatchPattern, matchesSelf, selfKillMessage } from "./self-kill.ts";
 
@@ -18,6 +19,8 @@ const HARD_DEPTH = 24;
 /** Above this size the guard asks instead of analysing (never a silent allow). */
 export const MAX_CMD = 262_144;
 const FIND_EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
+/** The terminators of `find -exec`: `;` as the shell passes it, written `\;` or `';'` (a marked literal word). */
+const EXEC_END = new Set([";", `${QUOTED_PUNCT};`]);
 const XARGS_VALUE_OPTS = new Set([
 	"-I",
 	"-L",
@@ -81,7 +84,7 @@ function xargsCommand(args: string[]): string[] {
 function execFindings(tokens: string[], top: string, cwd: string, depth: number): Finding[] {
 	const cmdv: string[] = [];
 	for (const [k, t] of tokens.entries()) {
-		if (FIND_EXEC.has(t) || t === ";" || (t === "+" && k > 0 && tokens[k - 1] === "{}")) break;
+		if (FIND_EXEC.has(t) || EXEC_END.has(t) || (t === "+" && k > 0 && tokens[k - 1] === "{}")) break;
 		cmdv.push(t);
 	}
 	return cmdv.length > 0 ? checkSegment(cmdv, false, new Set(), top, cwd, depth)[0] : [];

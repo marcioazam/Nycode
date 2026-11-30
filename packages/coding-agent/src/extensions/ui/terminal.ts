@@ -8,8 +8,8 @@
 import { basename } from "node:path";
 import { observeTerminalInput } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import { movimento } from "../_shared/ui/a11y.ts";
 import { assinarQuadro, definirFoco } from "../ui-visual/motion/motion.ts";
-import { movimento } from "./a11y.ts";
 
 const TITULO_MS = 160;
 const rodando = () =>

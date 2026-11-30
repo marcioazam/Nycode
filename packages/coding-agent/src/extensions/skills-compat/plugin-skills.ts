@@ -64,9 +64,18 @@ function skillsIn(dir: string, pluginName: string, plugin: CommandPlugin): Plugi
 		return [];
 	}
 	const found: PluginSkill[] = [];
+	const seenRealDirs = new Set<string>();
 	for (const entry of entries) {
 		if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-		const filePath = `${dir}/${entry.name}/SKILL.md`;
+		const subDir = `${dir}/${entry.name}`;
+		try {
+			const realSubDir = fs.realpathSync(subDir);
+			if (seenRealDirs.has(realSubDir)) continue;
+			seenRealDirs.add(realSubDir);
+		} catch {
+			continue;
+		}
+		const filePath = `${subDir}/SKILL.md`;
 		if (!fs.existsSync(filePath)) continue;
 		const own = skillName(filePath, entry.name);
 		const name = own.startsWith(`${pluginName}:`) ? own : `${pluginName}:${own}`;

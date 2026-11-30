@@ -46,6 +46,7 @@
 import { Text, truncateToWidth, wrapTextWithAnsi } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
+import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
 import { isSubagentPhaseEvent, SUBAGENT_CHANNEL } from "../_shared/events/subagent-events.ts";
 import {
 	checkinIntervalMs,
@@ -75,6 +76,7 @@ import {
 	VERDICT_TOOL_NOTE,
 	verdictFromArgs,
 } from "../_shared/goal/goal-evaluator.ts";
+import { GOAL_STATE_CHANNEL, type GoalStateRequest } from "../_shared/goal/goal-state.ts";
 import {
 	type GoalMessageDetails,
 	type GoalStyle,
@@ -172,6 +174,9 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	let turnRetries = 0;
 	let retryTimer: ReturnType<typeof setTimeout> | undefined;
 	let indicatorTimer: ReturnType<typeof setInterval> | undefined;
+	/** Plan mode's read-only state from its bus channel. Not reset on session_start: plan mode republishes it there,
+	 * possibly before this extension's handler runs. */
+	let planActive = false;
 
 	/** A goal line in the transcript, which the model also reads. A timer can outlive the
 	 * session that armed it, and sendMessage throws on a disposed one. */
@@ -629,6 +634,16 @@ export default function goalExtension(nycode: ExtensionAPI) {
 				tell(ctx, blocked, "error");
 				return;
 			}
+			// A read-only planner and a keep-working loop give contradictory orders (ZCode audit finding 15). Executing
+			// the plan leaves plan mode, so /plan -> execute -> /goal still works.
+			if (planActive) {
+				tell(
+					ctx,
+					"Modo de planejamento ativo: /goal não roda junto com /plan. Saia do plano (executando-o ou com Ctrl+Shift+P) e defina o objetivo depois.",
+					"error",
+				);
+				return;
+			}
 			// A new goal replaces the current one, as Claude documents; the entry written here
 			// is the state a resume restores.
 			activate(ctx, condition, parsed.budget);
@@ -652,6 +667,15 @@ export default function goalExtension(nycode: ExtensionAPI) {
 			// loop returns to the editor on its own, so it must not block on the loop.
 			if (!ctx.hasUI) await ctx.waitForIdle();
 		},
+	});
+
+	nycode.events.on(PLAN_MODE_CHANNEL, (data) => {
+		if (isPlanModeState(data)) planActive = data.active;
+	});
+
+	// Plan mode asks before entering read-only mode (see goal-state.ts).
+	nycode.events.on(GOAL_STATE_CHANNEL, (data) => {
+		if (goal) (data as GoalStateRequest).reply();
 	});
 
 	nycode.events.on(SUBAGENT_CHANNEL, (data) => {

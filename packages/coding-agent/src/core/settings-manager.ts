@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import lockfile from "proper-lockfile";
 import { CONFIG_DIR_NAME, getAgentDir } from "../config.ts";
-import { writeFileAtomicSync } from "../utils/atomic-write.ts";
+import { backupCorruptFileOnceSync, writeFileAtomicSync } from "../utils/atomic-write.ts";
 import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { reserveWithSessionLimit } from "./compaction/session-limit.ts";
@@ -352,9 +352,11 @@ export class SettingsManager {
 		const projectLoad = SettingsManager.tryLoadFromStorage(storage, "project", projectTrusted);
 		const initialErrors: SettingsError[] = [];
 		if (globalLoad.error) {
+			if (settingsPaths.global) backupCorruptFileOnceSync(settingsPaths.global);
 			initialErrors.push(toSettingsError("global", globalLoad.error, settingsPaths.global));
 		}
 		if (projectLoad.error) {
+			if (settingsPaths.project) backupCorruptFileOnceSync(settingsPaths.project);
 			initialErrors.push(toSettingsError("project", projectLoad.error, settingsPaths.project));
 		}
 

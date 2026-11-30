@@ -14,7 +14,9 @@ import {
 	untrackDetachedChildPid,
 } from "../../utils/shell.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import { exitOneMeaning } from "./bash-exit-semantics.ts";
 import { applyBashTimeout } from "./bash-timeout.ts";
+import { forgetReads } from "./file-read-state.ts";
 import { OutputAccumulator } from "./output-accumulator.ts";
 import { BASH_UPDATE_THROTTLE_MS, createShellRenderers } from "./renderers/bash.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -260,6 +262,11 @@ export interface BashToolOptions {
 	spawnHook?: BashSpawnHook;
 	/** Keep a command that hits its timeout running in the background (`tools.bash.backgroundOnTimeout`). Default: false */
 	backgroundOnTimeout?: boolean;
+	/**
+	 * Report exit code 1 of a final grep, rg, git grep, diff, git diff, test or `[` as a result, not an error
+	 * (ZCode audit finding 24). Bash only. Default: `NYCODE_BASH_SEMANTIC_EXIT=1`, off until evaluated.
+	 */
+	semanticExitCodes?: boolean;
 }
 
 export type BashRenderState = {
@@ -288,6 +295,8 @@ export function createShellToolDefinition(
 	const exposeSessionEnvironment = options?.exposeSessionEnvironment ?? true;
 	const spawnHook = options?.spawnHook;
 	const backgroundOnTimeout = options?.backgroundOnTimeout ?? false;
+	const semanticExitCodes =
+		config.name === "bash" && (options?.semanticExitCodes ?? process.env.NYCODE_BASH_SEMANTIC_EXIT === "1");
 	return {
 		name: config.name,
 		label: config.label,
@@ -308,6 +317,8 @@ export function createShellToolDefinition(
 			onUpdate?,
 			ctx?: ExtensionContext,
 		) {
+			// Any command may change files, so reads recorded before it no longer prove a file unchanged.
+			if (ctx) forgetReads(ctx.sessionManager);
 			if (run_in_background === true) {
 				const start = backgroundShell.get();
 				// Running it in the foreground instead would block the turn on a command that may never exit.
@@ -466,6 +477,18 @@ export function createShellToolDefinition(
 					exit_code: exitCode,
 					wall_time_seconds: wallTimeSeconds,
 				};
+				// The prefix may set options such as pipefail, so only a lone command counts then.
+				const exitOne =
+					semanticExitCodes && exitCode === 1 ? exitOneMeaning(requestedCommand, !commandPrefix) : undefined;
+				if (exitOne) {
+					return {
+						content: [
+							{ type: "text", text: appendStatus(outputText, `Command exited with code 1 (${exitOne})`) },
+						],
+						details,
+						structuredContent,
+					};
+				}
 				if (exitCode !== 0) {
 					return {
 						content: [{ type: "text", text: appendStatus(outputText, `Command exited with code ${exitCode}`) }],
@@ -477,6 +500,7 @@ export function createShellToolDefinition(
 				return { content: [{ type: "text", text: outputText }], details, structuredContent };
 			} finally {
 				clearUpdateTimer();
+				if (ctx) forgetReads(ctx.sessionManager);
 			}
 		},
 		...createShellRenderers(config.prompt),

@@ -4,7 +4,7 @@
  */
 
 import type { AuthOperationOptions, Credential, CredentialInfo, CredentialStore } from "@nycode/ai";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import lockfile from "proper-lockfile";
 import { setTimeout as sleep } from "timers/promises";
@@ -36,7 +36,6 @@ type LockResult<T> = {
 
 // The mode applies only on creation so administrator-managed modes and ACLs remain intact.
 const AUTH_FILE_MODE = 0o600;
-const AUTH_FILE_WRITE_OPTIONS = { encoding: "utf-8", mode: AUTH_FILE_MODE } as const;
 
 type AuthFileReload = {
 	controller: AbortController;
@@ -76,7 +75,7 @@ export class FileAuthStorageBackend implements AuthStorageBackend {
 
 	private ensureFileExists(): void {
 		if (!existsSync(this.authPath)) {
-			writeFileSync(this.authPath, "{}", AUTH_FILE_WRITE_OPTIONS);
+			writeFileAtomicSync(this.authPath, "{}", AUTH_FILE_MODE);
 		}
 	}
 

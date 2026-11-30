@@ -20,6 +20,7 @@ import { announceExternalFinish, announceExternalStart } from "../../todo/extern
 import { activeBackgroundRuns, MAX_BACKGROUND_RUNS, startBackgroundRun } from "../fleet/background.ts";
 import { activeAutoBatchSlots } from "../fleet/detach.ts";
 import { laneCorrelation, laneOutcome } from "../fleet/tracker.ts";
+import { framedReport } from "../handback/index.ts";
 import { parallelConcurrency } from "../nesting/index.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { backgroundCompletionText } from "../registry/registry-text.ts";
@@ -34,7 +35,13 @@ import {
 	unresolvedToolsError,
 	withMemoryTools,
 } from "./child.ts";
-import { MAX_PARALLEL_TASKS, mapWithConcurrencyLimit } from "./concurrency.ts";
+import {
+	classifyProviderStopReason,
+	isRateLimitSignal,
+	MAX_PARALLEL_TASKS,
+	mapWithConcurrencyLimit,
+	ProviderStopError,
+} from "./concurrency.ts";
 import type {
 	ChainStepParam,
 	MakeDetails,
@@ -417,7 +424,15 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 		previousOutput = capForContext(getFinalOutput(result.messages));
 	}
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(results.at(-1)?.messages ?? [])) || "(no output)" }],
+		content: [
+			{
+				type: "text",
+				text:
+					capForContext(
+						framedReport(chain[chain.length - 1].agent, getFinalOutput(results.at(-1)?.messages ?? [])),
+					) || "(no output)",
+			},
+		],
 		details: makeDetails("chain")(results),
 	};
 }
@@ -462,58 +477,89 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 		}
 	};
 
-	const results = await mapWithConcurrencyLimit(tasks, parallelConcurrency(), async (t, index) => {
-		let result: SingleResult;
-		try {
-			result = await runSingleAgent({
-				defaultCwd,
-				agents,
-				agentName: t.agent,
-				task: t.task,
-				cwd: t.cwd,
-				signal,
-				onPhase: mode.onPhase,
-				// Same context single and chain mode pass: without these, an agent's skills
-				// preload and its model tier alias silently do nothing in parallel mode only.
-				skillRoots: mode.skillRoots,
-				availableModels: mode.availableModels,
-				projectApproved: mode.projectApproved,
-				request: t,
-				// Per-task update callback
-				onUpdate: (partial) => {
-					const live = partial.details?.results[0];
-					if (live) {
-						// The streamed result already carries the running sentinel (exitCode -1, run.ts emitUpdate).
-						allResults[index] = live;
-						emitParallelUpdate();
-					}
-				},
-				makeDetails: makeDetails("parallel"),
-			});
-		} catch (error) {
-			if (signal?.aborted) throw error;
-			const message = errorMessage(error);
-			result = {
-				agent: t.agent,
-				agentSource: agents.find((a) => a.name === t.agent)?.source ?? "unknown",
-				task: t.task,
-				exitCode: 1,
-				messages: [],
-				stderr: message,
-				errorMessage: message,
-				usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, contextTokens: 0, turns: 0 },
-			};
-		}
-		allResults[index] = result;
-		emitParallelUpdate();
-		return result;
-	});
+	const results = await mapWithConcurrencyLimit(
+		tasks,
+		parallelConcurrency(),
+		async (t, index) => {
+			let result: SingleResult;
+			try {
+				result = await runSingleAgent({
+					defaultCwd,
+					agents,
+					agentName: t.agent,
+					task: t.task,
+					cwd: t.cwd,
+					signal,
+					onPhase: mode.onPhase,
+					// Same context single and chain mode pass: without these, an agent's skills
+					// preload and its model tier alias silently do nothing in parallel mode only.
+					skillRoots: mode.skillRoots,
+					availableModels: mode.availableModels,
+					projectApproved: mode.projectApproved,
+					request: t,
+					// Per-task update callback
+					onUpdate: (partial) => {
+						const live = partial.details?.results[0];
+						if (live) {
+							// The streamed result already carries the running sentinel (exitCode -1, run.ts emitUpdate).
+							allResults[index] = live;
+							emitParallelUpdate();
+						}
+					},
+					makeDetails: makeDetails("parallel"),
+				});
+			} catch (error) {
+				if (signal?.aborted) throw error;
+				const message = errorMessage(error);
+				result = {
+					agent: t.agent,
+					agentSource: agents.find((a) => a.name === t.agent)?.source ?? "unknown",
+					task: t.task,
+					exitCode: 1,
+					messages: [],
+					stderr: message,
+					errorMessage: message,
+					usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, contextTokens: 0, turns: 0 },
+				};
+			}
+			allResults[index] = result;
+			emitParallelUpdate();
+			return result;
+		},
+		{
+			classifyOutcome: (result) => {
+				const errText = `${result.errorMessage ?? ""}\n${result.stderr ?? ""}`;
+				const stopReason = result.exitCode !== 0 ? classifyProviderStopReason(errText) : undefined;
+				if (stopReason) {
+					return {
+						providerStop: new ProviderStopError(
+							stopReason,
+							`Stopped sibling tasks after deterministic provider error (${stopReason}): ${result.errorMessage || result.stderr}`,
+						),
+					};
+				}
+				return { rateLimited: isRateLimitSignal(errText) };
+			},
+			onProviderStopSkipped: (stopError, index) => {
+				const skipped: SingleResult = {
+					...allResults[index],
+					exitCode: 1,
+					stopReason: "error",
+					errorMessage: stopError.message,
+				};
+				allResults[index] = skipped;
+				emitParallelUpdate();
+				return skipped;
+			},
+		},
+	);
 
 	const successCount = results.filter((r) => r.exitCode === 0).length;
 	const summaries = results.map((r) => {
 		const output = getFinalOutput(r.messages);
 		const status = r.exitCode === 0 ? "completed" : "failed";
-		const detail = output || (r.exitCode !== 0 ? r.errorMessage || r.stderr : "") || "(no output)";
+		const detail =
+			framedReport(r.agent, output) || (r.exitCode !== 0 ? r.errorMessage || r.stderr : "") || "(no output)";
 		return `[${r.agent}] ${status}: ${detail}`;
 	});
 	return {
@@ -560,7 +606,12 @@ export async function runSingleMode(
 		};
 	}
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(result.messages)) || "(no output)" }],
+		content: [
+			{
+				type: "text",
+				text: capForContext(framedReport(agentName, getFinalOutput(result.messages))) || "(no output)",
+			},
+		],
 		details: makeDetails("single")([result]),
 	};
 }

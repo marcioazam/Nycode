@@ -15,6 +15,8 @@ const MAX_DESCRIPTION_LENGTH = 1024;
 const SKILLS_CATALOG_MAX_DESCRIPTION_CHARS = 8000;
 
 const IGNORE_FILE_NAMES = [".gitignore", ".ignore", ".fdignore"];
+const MAX_SKILL_SCAN_DEPTH = 8;
+const SKIPPED_SKILL_DIRS = new Set(["node_modules", "dist", "build", ".venv", "__pycache__", "target"]);
 
 type IgnoreMatcher = ReturnType<typeof ignore>;
 
@@ -177,18 +179,26 @@ function loadSkillsFromDirInternal(
 	includeRootFiles: boolean,
 	ignoreMatcher?: IgnoreMatcher,
 	rootDir?: string,
-	visitedRealDirs: Set<string> = new Set(),
+	depth = 0,
+	visitedRealpaths = new Set<string>(),
 ): LoadSkillsResult {
 	const skills: Skill[] = [];
 	const diagnostics: ResourceDiagnostic[] = [];
 
-	if (!existsSync(dir)) {
+	if (depth > MAX_SKILL_SCAN_DEPTH || !existsSync(dir)) {
 		return { skills, diagnostics };
 	}
+
 	// A symlinked directory pointing back at an ancestor would otherwise be walked again on every level.
-	const realDir = realpathSync(dir);
-	if (visitedRealDirs.has(realDir)) return { skills, diagnostics };
-	visitedRealDirs.add(realDir);
+	try {
+		const canonicalDir = realpathSync(dir);
+		if (visitedRealpaths.has(canonicalDir)) {
+			return { skills, diagnostics };
+		}
+		visitedRealpaths.add(canonicalDir);
+	} catch {
+		return { skills, diagnostics };
+	}
 
 	const root = rootDir ?? dir;
 	const ig = ignoreMatcher ?? ignore();
@@ -231,8 +241,8 @@ function loadSkillsFromDirInternal(
 				continue;
 			}
 
-			// Skip node_modules to avoid scanning dependencies
-			if (entry.name === "node_modules") {
+			// Skip heavy dependency/build directories
+			if (SKIPPED_SKILL_DIRS.has(entry.name)) {
 				continue;
 			}
 
@@ -259,7 +269,7 @@ function loadSkillsFromDirInternal(
 			}
 
 			if (isDirectory) {
-				const subResult = loadSkillsFromDirInternal(fullPath, source, false, ig, root, visitedRealDirs);
+				const subResult = loadSkillsFromDirInternal(fullPath, source, false, ig, root, depth + 1, visitedRealpaths);
 				skills.push(...subResult.skills);
 				diagnostics.push(...subResult.diagnostics);
 				continue;

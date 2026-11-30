@@ -2,11 +2,11 @@
  * Motor de movimento (Onda 10): um relógio só, cadência adaptativa e efeitos de cor em ANSI 24-bit.
  * - `assinarQuadro` (P02): 16 ms só enquanto há transição curta; contínuos a 33 ms (66 ms em tmux/SSH) e a 1 tique por
  *   segundo sem foco ou em `reduzido`; em `desligado` nada assina. O timer desliga sem assinantes.
- * - Critério único: `movimento()` de ui/a11y.ts (P01). `NO_COLOR` não vazio tira só os efeitos de cor.
+ * - Critério único: `movimento()` de _shared/ui/a11y.ts (P01). `NO_COLOR` não vazio tira só os efeitos de cor.
  * - Sem truecolor no tema (`getFgAnsi` ausente) todo efeito devolve o texto padrão, sem mudar coluna visível.
  */
 import { performance } from "node:perf_hooks";
-import { movimento, noColor } from "../../ui/a11y.ts";
+import { movimento, noColor } from "../../_shared/ui/a11y.ts";
 
 type Env = Record<string, string | undefined>;
 type Rgb = readonly number[];

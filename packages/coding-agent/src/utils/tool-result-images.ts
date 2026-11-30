@@ -21,6 +21,16 @@ export interface NormalizeToolResultImagesOptions {
  *
  * Returns the original array when nothing changed so callers can skip rewriting the result.
  */
+function stripImageDataUri(data: string, fallbackMimeType: string): { data: string; mimeType: string } {
+	const match = /^data:([a-z0-9.+-]+\/[a-z0-9.+-]+)?;base64,([\s\S]*)$/i.exec(data.trim());
+	if (!match) return { data, mimeType: fallbackMimeType };
+	const declaredMime = match[1]?.toLowerCase();
+	return {
+		data: match[2],
+		mimeType: declaredMime?.startsWith("image/") ? declaredMime : fallbackMimeType,
+	};
+}
+
 export async function normalizeToolResultImages(
 	content: ToolResultContent[],
 	options?: NormalizeToolResultImagesOptions,
@@ -39,7 +49,9 @@ export async function normalizeToolResultImages(
 			continue;
 		}
 
-		const processed = await processImage(Buffer.from(block.data, "base64"), block.mimeType, {
+		const stripped = stripImageDataUri(block.data, block.mimeType);
+		const strippedChanged = stripped.data !== block.data || stripped.mimeType !== block.mimeType;
+		const processed = await processImage(Buffer.from(stripped.data, "base64"), stripped.mimeType, {
 			autoResizeImages,
 			resizeOptions: options?.resizeOptions,
 		});
@@ -50,14 +62,22 @@ export async function normalizeToolResultImages(
 			continue;
 		}
 		if (!processed.ok) {
-			// Unlike `read`, keep the original block. The tool already produced this image and the
-			// failure may just be an unavailable image backend, so passing it through preserves the
-			// behavior tools have today instead of silently deleting their output.
-			normalized.push(block);
+			// Unlike `read`, keep the original block (with any data: URI prefix stripped so base64 stays valid).
+			if (strippedChanged) {
+				normalized.push({ type: "image", data: stripped.data, mimeType: stripped.mimeType });
+				changed = true;
+			} else {
+				normalized.push(block);
+			}
 			continue;
 		}
 
-		if (processed.data === block.data && processed.mimeType === block.mimeType && processed.hints.length === 0) {
+		if (
+			!strippedChanged &&
+			processed.data === block.data &&
+			processed.mimeType === block.mimeType &&
+			processed.hints.length === 0
+		) {
 			normalized.push(block);
 			continue;
 		}

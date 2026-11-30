@@ -6,7 +6,7 @@
 // - `em espera` usa cor roxa/lavanda (`wait`), separada do ciano (`run` exclusivo para execução ativa).
 // - `bloqueado` exibe o ícone de warning (`\uf421` / `▲` / `!`) junto de `precisa de você`.
 import { type Fence, fenceMarker, stepFence } from "../../_shared/shell/strip-comments.ts";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 
 export interface DoneStep {
 	step: number;

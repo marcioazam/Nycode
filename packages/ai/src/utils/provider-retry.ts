@@ -10,6 +10,13 @@ import {
 export { CONTENT_FILTER_GUIDANCE, getContentFilterGuidance, type RetryDecision };
 
 const DEFAULT_MAX_RETRY_DELAY_MS = 60_000;
+const RETRY_WAIT_JITTER_RATIO = 0.2;
+const RETRY_WAIT_JITTER_MAX_MS = 5_000;
+
+export function retryWaitJitterSpreadMs(waitMs: number): number {
+	if (!Number.isFinite(waitMs) || waitMs <= 0) return 0;
+	return Math.min(waitMs * RETRY_WAIT_JITTER_RATIO, RETRY_WAIT_JITTER_MAX_MS);
+}
 
 const WEBSOCKET_OVERSIZE_PATTERN =
 	/WebsocketMessageTooLarge|websocket_message_too_large|message.?too.?(?:big|large)|frame.?too.?large|payload.?too.?large|close\s*code\s*1009\b/i;
@@ -92,6 +99,13 @@ function validateServerRetryDelayMs(
 		);
 	}
 	return Math.max(0, delayMs);
+}
+
+/** The wait for a server-directed delay: positive jitter so clients told the same delay do not retry in lockstep. */
+function jitteredServerDelayMs(delayMs: number, maxRetryDelayMs: number | undefined): number {
+	const maxDelayMs = maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS;
+	const jittered = delayMs + Math.random() * retryWaitJitterSpreadMs(delayMs);
+	return maxDelayMs > 0 ? Math.min(jittered, maxDelayMs) : jittered;
 }
 
 function computeBackoffDelayMs(retryIndex: number, capSeconds: number = 8): number {
@@ -322,13 +336,17 @@ export async function retryProviderRequest<T>(
 
 					retriesRemaining -= 1;
 					retryIndex += 1;
+					const waitMs =
+						decision.kind === "server-directed"
+							? jitteredServerDelayMs(decision.delayMs, options.maxRetryDelayMs)
+							: decision.delayMs;
 					options.onRetry?.({
 						attempt: retryIndex,
-						delayMs: decision.delayMs,
+						delayMs: waitMs,
 						decision,
 						statusCode: isProviderError(error) ? error.status : undefined,
 					});
-					await abortableSleep(decision.delayMs, options.signal);
+					await abortableSleep(waitMs, options.signal);
 					break;
 				}
 			}

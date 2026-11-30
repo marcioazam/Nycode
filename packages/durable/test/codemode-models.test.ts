@@ -14,7 +14,7 @@ import type { Context } from "@nycode/chord/context";
 import { CodemodeSandbox } from "@nycode/codemode";
 import { MemoryStorage, ToolResultEntry, UsageDoc } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
-import { createCodemodeExtension } from "../src/codemode/codemode.ts";
+import { type CodemodeToolOptions, createCodemodeExtension } from "../src/codemode/codemode.ts";
 import type { ExecutionEnv } from "../src/env/index.ts";
 import { NodeExecutionEnv } from "../src/env/node.ts";
 import { allEntries, chatSetup, openChat } from "./chat-support.ts";
@@ -33,11 +33,11 @@ const USAGE = {
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 /** A chat whose models also have a classifier and an image model of a test provider, and the code mode extension. */
-function modelsChat() {
+function modelsChat(options: Omit<CodemodeToolOptions, "sandbox"> = {}) {
 	const setup = chatSetup();
 	const calls = { classify: 0, images: 0, inFlight: 0, maxInFlight: 0 };
-	// \`atFour\`: hold classifier calls until four run, then a little longer, so a fifth would show up.
-	const gate = { open: deferred(), atFour: false };
+	// \`atFour\`/\`atThree\`: hold classifier calls until that many run, then a little longer, so one more would show up.
+	const gate = { open: deferred(), atFour: false, atThree: false };
 	gate.open.resolve();
 	(setup.models as MutableModels).setProvider(
 		createProvider({
@@ -72,20 +72,22 @@ function modelsChat() {
 				"test-classifier": {
 					classify: async (model, classifierContext): Promise<ClassifierResult> => {
 						calls.classify++;
-						if ((classifierContext.state as { fail?: boolean }).fail === true) {
+						const failure = (classifierContext.state as { fail?: boolean | string }).fail;
+						if (failure !== undefined && failure !== false) {
 							return {
 								api: model.api,
 								provider: model.provider,
 								model: model.id,
 								answers: {},
 								stopReason: "error",
-								errorMessage: "quota exceeded",
+								errorMessage: failure === true ? "quota exceeded" : failure,
 								timestamp: 0,
 							};
 						}
 						calls.inFlight++;
 						calls.maxInFlight = Math.max(calls.maxInFlight, calls.inFlight);
 						if (gate.atFour && calls.inFlight === 4) setTimeout(() => gate.open.resolve(), 50);
+						if (gate.atThree && calls.inFlight === 3) setTimeout(() => gate.open.resolve(), 50);
 						await gate.open.promise;
 						calls.inFlight--;
 						return {
@@ -117,7 +119,7 @@ function modelsChat() {
 			},
 		}),
 	);
-	setup.registry.install(createCodemodeExtension({ sandbox: new CodemodeSandbox() }));
+	setup.registry.install(createCodemodeExtension({ sandbox: new CodemodeSandbox(), ...options }));
 	return { setup, calls, gate };
 }
 
@@ -217,6 +219,34 @@ describe("code mode models.*", () => {
 		expect(text).toBe("8");
 		expect(chat.calls.classify).toBe(8);
 		expect(chat.calls.maxInFlight).toBe(4);
+	});
+
+	// ZCode audit finding 26: a burst of 429s cuts the window once (4 -> 3), not once per failed call.
+	it("runs fewer model calls at once after a burst of rate-limited calls", async () => {
+		const chat = modelsChat();
+		chat.gate.open = deferred();
+		chat.gate.atThree = true;
+		const { text } = await run(
+			chat,
+			`const model = await models.getModelOfType("classifier", "test", "judge");
+			const ask = (state) => models.classify(model, { state, questions: { good: { type: "bool", instructions: "?", criteria: { true: "y", false: "n" } } } });
+			const limited = await Promise.all(Array.from({ length: 4 }, () => ask({ fail: "429 Too Many Requests" })));
+			const ok = await Promise.all(Array.from({ length: 4 }, () => ask({})));
+			return [limited.filter((r) => r.stopReason === "error").length, ok.filter((r) => r.stopReason === "stop").length];`,
+		);
+		expect(JSON.parse(text)).toEqual([4, 4]);
+		expect(chat.calls.maxInFlight).toBe(3);
+	});
+
+	it("ends the script at a model authentication failure only when stopOnModelAuthFailure is set", async () => {
+		const script = `const model = await models.getModelOfType("classifier", "test", "judge");
+			const result = await models.classify(model, { state: { fail: "401 Unauthorized: invalid api key" }, questions: { good: { type: "bool", instructions: "?", criteria: { true: "y", false: "n" } } } });
+			return "continued " + result.stopReason;`;
+		const kept = await run(modelsChat(), script);
+		expect(kept.text).toBe("continued error");
+		const stopped = await run(modelsChat({ stopOnModelAuthFailure: true }), script);
+		expect(stopped.text).toContain("ProviderStop: unrecoverable model authentication/catalog failure");
+		expect(stopped.text).not.toContain("continued");
 	});
 
 	it("does not start a model call that waited for a slot after the script ended", async () => {

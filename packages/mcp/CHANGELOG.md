@@ -9,6 +9,10 @@
 - OAuth issuer/client binding for stored tokens (`OAuthTokenBinding`), refusing refresh when the authorization server or `client_id` changes
 - `invalid_scope` retry that omits auto-discovered `scopes_supported`, and bounded pagination (`MAX_CURSOR_BYTES`, item cap) for list requests
 
+### Fixed
+
+- Input schemas omit defaulted properties from `required`, and image blocks returned as `data:<mime>;base64,` URIs are normalized to raw base64 with the declared image media type (ZCode audit findings 05 and 19)
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

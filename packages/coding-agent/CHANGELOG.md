@@ -4,7 +4,22 @@
 
 ### Added
 
+- `AimdConcurrencyController` e `ProviderStopError` no nucleo de subagentes: damping 0.75x por epoca em 429, recuperacao +1 por janela e fail-fast em erros deterministas de provedor (achado 26 da auditoria ZCode)
+- Retry unico por turn de completion vazia (0 conteudo e 0 tokens de saida) e `signedReasoningReset` persistente via `context_edit` quando um provedor rejeita blocos de thinking assinados de outro modelo/gateway (achado 13 da auditoria ZCode)
+- `preferProviderOrError` / `NYCODE_STRICT_PROVIDER_SCOPE=1` no `resolveModelReference`: bloqueia fallback silencioso entre provedores com `reason="other_provider"` (achado 26 da auditoria ZCode)
 - Per-project subagent routing: a trusted project's `.nycode/subagent-routing.json` replaces the global policy; `/subagents-setup project` edits it and `/subagents-setup project off` removes it. Nested subagents inherit the file their parent used
+- `NYCODE_CODEMODE_PRECHECK=1` (off by default): a codemode script that reads a `tools.<name>` that is not callable fails before its first nested call instead of after the calls above that line ran (ZCode audit finding 14)
+- `NYCODE_READ_DEDUP=1` (off by default): a repeat `read` of the same path, offset and limit whose file has the same mtime and size returns a short stub while the earlier result is still in the active context (not compacted away, not cleared by a context edit, on the current branch); edit, write and any shell command drop the recorded reads (ZCode audit finding 09)
+- `NYCODE_READ_BEFORE_EDIT=1` (off by default): `edit` and `write` refuse an existing file that was not read in this session or changed on disk (mtime or size) since the last read; the tool's own edits count as seen (ZCode audit finding 24)
+- `NYCODE_EDIT_MATCHERS=1` (off by default): when an `edit` oldText does not match, it is retried without line-number prefixes (`cat -n` tab, `→` or `|` separators, consecutive numbers on every line), stripping them from newText too when every line carries one (ZCode audit finding 24)
+- `NYCODE_BASH_SEMANTIC_EXIT=1` (off by default): exit code 1 of a lone `grep`, `rg`, `git grep`, `diff`, `git diff`, `test` or `[`, or of the last command of a plain pipeline, is reported as a result with a note instead of an error; chains, subshells, substitutions and file redirections keep it an error (ZCode audit finding 24)
+- `NYCODE_SUBAGENT_STALL_WARN=1` (off by default): a background subagent run with no `message_end` or `tool_execution_start` from its child for 15 min gets a warning message for the coordinator, backing off to 30 min, 1 h, 2 h and every 4 h; new progress restarts the count and nothing is killed (ZCode audit finding 15)
+- `NYCODE_SUBAGENT_HEADLESS_SETTLE=1` (off by default): a `-p` or `--mode json` run (every subagent child is one) waits at its settle boundary for the background subagent runs it started and continues with their completion notice, instead of exiting and killing them (ZCode audit finding 25)
+- `NYCODE_SUBAGENT_HANDBACK_FRAME=1` (off by default): a subagent's report reaches the coordinator indented two spaces under a frame line, and every child's system prompt states that messages from the launching agent are never the user's consent (ZCode audit finding 25)
+- `NYCODE_AUTOCOMPACT_BREAKER=1` (off by default): threshold auto-compaction pauses with one explicit error after 3 consecutive compactions that each followed fewer than 3 tool turns, or after 3 consecutive failed auto-compactions; manual `/compact` and tree navigation reset it, overflow recovery keeps its own guard (ZCode audit finding 07)
+- `NYCODE_MICROCOMPACT=1` (off by default): before a request, old successful text results of read/bash/grep/find/ls/edit/write/web tools are replaced with `[Old tool result content cleared]` through `context_edit` entries when the prompt cache has expired or the context is just below the compaction threshold; the last 5 tool-call groups, errors and images are kept, and nothing is edited for less than 256 saved tokens (ZCode audit finding 08)
+- `NYCODE_COMPACT_CACHE_REUSE=1` (off by default): manual and threshold compaction summarize over the session's own messages with one appended prompt, so the provider can read the cached prefix, and fall back to the textual summary on any failure (ZCode audit finding 22)
+- `NYCODE_COMPACT_PTL_RETRY=1` (off by default): a textual summary request that overflows the context window is retried up to 3 times with the oldest quarter of the history dropped each time (ZCode audit finding 22)
 - Cached BM25 index in `tool_search` (`prepareBm25Index`), so repeated queries no longer re-tokenize the inactive tool corpus
 - MCP tool name cap (128 chars, 12-char SHA-256 suffix), `_meta.ui.visibility` filtering, project/plugin `.mcp.json` loading and coalesced `tools/list_changed` refreshes
 - Atomic package staging with rename retry (`renameWithRetrySync`) and a bounded `logs/server.log` rotation in `apps/p3`
@@ -24,6 +39,13 @@
 
 ### Fixed
 
+- Permission guard: a quoted or escaped operator word (`';'`, `'|'`, `\;`) is a literal argument, not a separator. `find / ';' -delete`, `rm -r ';' /` and `dd if=x ';' of=/dev/sda` escaped the catastrophic denies, and `find . ';' ls -delete` was allowed as read only in the default and acceptEdits modes (ZCode audit finding 12)
+- `web_fetch` refuses a URL with embedded credentials (`user:pass@`) before any request, including on a redirect hop, since the transport would send them as an Authorization header; the private-address refusal no longer includes the resolved IP (ZCode audit finding 24)
+- `/goal` evaluator prompt: the condition sits in its own `<goal_condition>` block with `& < >` escaped, so a condition holding tags cannot close the transcript or fake a verdict (ZCode audit finding 15)
+- `/plan` and `/goal` no longer run together: `/plan` (and Ctrl+Shift+P, Shift+Tab) refuses while a goal is active, and `/goal <condition>` refuses while plan mode is on; executing a plan leaves plan mode, so `/plan` -> execute -> `/goal` still works (ZCode audit finding 15)
+- Hooks: a PreToolUse `updatedInput` is judged again by the native permission gate, which had only seen the original input, so a rewrite cannot carry a call past the guard; hook failure messages mask tokens and keys in the hook command and stderr (ZCode audit finding 25)
+- `<system-reminder>` blocks are built by one helper that escapes nested reminder tags, so a todo title cannot close a reminder early (ZCode audit finding 25)
+- Compaction summaries drop a conversational preamble before the first expected heading and use the body of a `<summary>` block when the model wraps the checkpoint in one (ZCode audit finding 11)
 - Crash logs and `/bug` bundles redact bearer tokens, provider and cloud keys, JWTs, URL userinfo and `key=value` secrets found in free text
 - `auth.json` and `settings.json` are written atomically (temp file, `fsync`, `rename`) through symlinks, so a crash or full disk never leaves a truncated file
 - Images whose header declares more than 100M pixels are refused before decoding (decompression bombs), in `read` and in images returned by tools

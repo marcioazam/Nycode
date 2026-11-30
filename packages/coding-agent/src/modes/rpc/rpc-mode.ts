@@ -745,7 +745,20 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		}
 		unsubscribe?.();
 		unsubscribeBackpressure?.();
-		await runtimeHost.dispose();
+		let disposeTimer: ReturnType<typeof setTimeout> | undefined;
+		try {
+			await Promise.race([
+				runtimeHost.dispose(),
+				new Promise<void>((resolve) => {
+					disposeTimer = setTimeout(resolve, 5_000);
+					disposeTimer.unref?.();
+				}),
+			]);
+		} catch {
+			// Best-effort runtime disposal during shutdown.
+		} finally {
+			if (disposeTimer !== undefined) clearTimeout(disposeTimer);
+		}
 		process.stdin.pause();
 		if (signal !== "SIGTERM") {
 			await flushRawStdout();

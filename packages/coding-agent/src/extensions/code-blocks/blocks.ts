@@ -4,7 +4,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { sanitizarExibicao } from "../ui/a11y.ts";
+import { sanitizarExibicao } from "../_shared/ui/a11y.ts";
 import { CATALOG } from "./languages.ts";
 
 export type RGB = [number, number, number];

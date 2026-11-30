@@ -23,6 +23,7 @@ import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { wrapSystemReminder } from "../_shared/util/system-reminder.ts";
 import { isOpen } from "./status.ts";
 
 export type Item = { id: number; text: string; status: string };
@@ -45,7 +46,9 @@ export function strictReminder(items: Item[]): string | undefined {
 	if (open.length === 0) return undefined;
 	const lines = open.slice(0, MAX_ITEMS).map((t) => `#${t.id} [${t.status}] ${t.text.slice(0, 60)}`);
 	if (open.length > MAX_ITEMS) lines.push(`+${open.length - MAX_ITEMS} more`);
-	return `<system-reminder>The todo list has ${open.length} open item(s) and has not changed for several tool calls:\n${lines.join("\n")}\nReconcile the list now with one todo call that changes it: complete finished items, start the item you are actually working on, add untracked work (background runs, PRs waiting on gates). \`todo list\` does not count.</system-reminder>`;
+	return wrapSystemReminder(
+		`The todo list has ${open.length} open item(s) and has not changed for several tool calls:\n${lines.join("\n")}\nReconcile the list now with one todo call that changes it: complete finished items, start the item you are actually working on, add untracked work (background runs, PRs waiting on gates). \`todo list\` does not count.`,
+	);
 }
 
 /** Texto do lembrete, ou undefined quando não há item aberto. */
@@ -54,7 +57,9 @@ export function reminder(items: Item[], calls: number): string | undefined {
 	if (open.length === 0) return undefined;
 	const active = open.find((t) => t.status === "in_progress");
 	const where = active ? `in progress: #${active.id} "${active.text}"` : "none in progress";
-	return `<system-reminder>The todo list has ${open.length} open item(s) (${where}) and the last ${calls} tool calls did not update it. If an item is finished, complete it now; if the work moved to another item, start that one; add what is missing. If the list is accurate, carry on and do not mention this reminder.</system-reminder>`;
+	return wrapSystemReminder(
+		`The todo list has ${open.length} open item(s) (${where}) and the last ${calls} tool calls did not update it. If an item is finished, complete it now; if the work moved to another item, start that one; add what is missing. If the list is accurate, carry on and do not mention this reminder.`,
+	);
 }
 
 /** Lê a chave `todo.staleReminder` (env NYCODE_TODO_SYNC > settings.json > ligado). */

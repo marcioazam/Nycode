@@ -6,9 +6,8 @@
  * Record: docs/nycode-interactive-display-2026-11-13.md ("Plan table").
  */
 import { truncateToWidth, visibleWidth } from "@nycode/tui";
-
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
-import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import type { TodoItem } from "./utils.ts";
 
 /** `mm:ss`, or `h:mm:ss` from one hour. */

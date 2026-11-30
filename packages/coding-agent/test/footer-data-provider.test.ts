@@ -140,6 +140,7 @@ describe("FooterDataProvider reftable branch detection", () => {
 				[...SAFE_INTERNAL_GIT_CONFIG_ARGS, "--no-optional-locks", "symbolic-ref", "--quiet", "--short", "HEAD"],
 				expect.objectContaining({
 					cwd: expect.stringMatching(/repo$/),
+					env: expect.objectContaining({ GIT_TERMINAL_PROMPT: "0" }),
 					encoding: "utf8",
 					stdio: ["ignore", "pipe", "ignore"],
 					timeout: 5000,

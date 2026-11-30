@@ -4,6 +4,8 @@ import { randomBytes } from "node:crypto";
 import {
 	closeSync,
 	constants,
+	copyFileSync,
+	existsSync,
 	fchmodSync,
 	fsyncSync,
 	openSync,
@@ -58,6 +60,24 @@ function resolveTarget(path: string): string {
 function existingMode(path: string): number | undefined {
 	try {
 		return statSync(path).mode & 0o777;
+	} catch {
+		return undefined;
+	}
+}
+
+const backedUpCorruptPaths = new Set<string>();
+
+/**
+ * Save a one-time `.corrupt-<timestamp>` copy when a JSON store fails to parse, preserving the
+ * corrupt payload for user recovery even if the store is later repaired or overwritten.
+ */
+export function backupCorruptFileOnceSync(filePath: string): string | undefined {
+	if (backedUpCorruptPaths.has(filePath) || !existsSync(filePath)) return undefined;
+	backedUpCorruptPaths.add(filePath);
+	const backupPath = `${filePath}.corrupt-${Date.now()}`;
+	try {
+		copyFileSync(filePath, backupPath);
+		return backupPath;
 	} catch {
 		return undefined;
 	}

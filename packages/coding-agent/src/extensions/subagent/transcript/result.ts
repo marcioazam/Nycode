@@ -8,7 +8,7 @@
 
 import { Container, Markdown, Spacer, Text } from "@nycode/tui";
 import type { getMarkdownTheme, Theme } from "../../../modes/interactive/theme/theme.ts";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import type { SingleResult } from "../core/types.ts";
 import { formatUsageStats, getDisplayItems, getFinalOutput } from "../render/render.ts";
 import { clip, formatToolCall, LINE_MAX, previewLine, resultStats, statsText, toolParts } from "./format.ts";

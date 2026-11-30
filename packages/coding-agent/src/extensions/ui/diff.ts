@@ -9,9 +9,9 @@ import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../utils/git.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { rule, teclas } from "../folha/sheet.ts";
 import { ascii } from "../ui-visual/icons.ts";
-import { sanitizarTextoPlano } from "./a11y.ts";
 
 export interface FileChange {
 	path: string;

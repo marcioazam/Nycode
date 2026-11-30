@@ -21,7 +21,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../utils/git.ts";
+import { buildSafeGitArgs, cleanGitEnv } from "../../utils/safe-git.ts";
 import { fileToolTarget } from "../_shared/rules/tool-target.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import {
@@ -79,10 +79,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 
 	/** git with the repository's hooks and fsmonitor off and inherited `GIT_*` redirections dropped. */
 	function git(args: string[], cwd: string): ReturnType<ExtensionAPI["exec"]> {
-		return nycode.exec("git", [...SAFE_INTERNAL_GIT_CONFIG_ARGS, ...args], {
-			cwd,
-			env: scrubRepoLocalGitEnv(process.env),
-		});
+		return nycode.exec("git", buildSafeGitArgs(args), { cwd, env: cleanGitEnv() });
 	}
 
 	function gitShadow(args: string[]): ReturnType<ExtensionAPI["exec"]> {

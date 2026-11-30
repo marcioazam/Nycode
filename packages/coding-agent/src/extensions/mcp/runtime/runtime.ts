@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { sanitizeErrorText } from "@nycode/ai";
 import {
 	type AuthProvider,
 	type CallToolResult,
@@ -37,6 +38,7 @@ import {
 import { VERSION } from "../../../config.ts";
 import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../../core/resolve-config-value.ts";
 import { sliceTail } from "../../../core/tools/truncate.ts";
+import { stripAnsi } from "../../../utils/ansi.ts";
 import type { McpServerEntry } from "../config.ts";
 import type { McpServerLog } from "../log.ts";
 import { createMcpAuthProvider, type McpOAuthCredentialStore } from "../oauth/oauth.ts";
@@ -48,7 +50,35 @@ export { McpServerLog } from "../log.ts";
 export { McpOAuthCredentialStore, signInMcpServer } from "../oauth/oauth.ts";
 
 const DEFAULT_TIMEOUT_SECONDS = 60;
+const DEFAULT_STARTUP_TIMEOUT_MS = 15_000;
 const STDERR_TAIL_CHARS = 2_000;
+
+function resolveStartupTimeoutMs(requestTimeoutMs: number, overrideMs?: number): number {
+	if (overrideMs !== undefined && overrideMs > 0) return overrideMs;
+	const envRaw = process.env.NYCODE_MCP_STARTUP_TIMEOUT_MS;
+	if (envRaw) {
+		const parsed = Number.parseInt(envRaw, 10);
+		if (Number.isFinite(parsed) && parsed > 0) return parsed;
+	}
+	return Math.min(requestTimeoutMs, DEFAULT_STARTUP_TIMEOUT_MS);
+}
+
+/**
+ * Truncate, strip ANSI/VT escapes, drop a cut leading line when truncated, and mask credentials
+ * from stdio server stderr before surfacing it in diagnostics.
+ */
+export function formatSanitizedStderrTail(rawStderr: string, maxChars = STDERR_TAIL_CHARS): string | undefined {
+	const cleaned = stripAnsi(rawStderr).trim();
+	if (!cleaned) return undefined;
+	let tail = sliceTail(cleaned, maxChars);
+	if (tail.length < cleaned.length) {
+		const firstNewline = tail.indexOf("\n");
+		if (firstNewline !== -1 && firstNewline + 1 < tail.length) {
+			tail = tail.slice(firstNewline + 1);
+		}
+	}
+	return sanitizeErrorText(tail.trim(), maxChars) || undefined;
+}
 /** Delays between attempts to connect to an HTTP server that failed with a transient error. */
 const CONNECT_RETRY_DELAYS_MS = [250, 1_000];
 /**
@@ -190,6 +220,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private used = false;
 	private unusedTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly unusedCloseMs: number;
+	private readonly startupTimeoutMs: number | undefined;
 	private readonly toolsRefreshCoalesceMs: number;
 
 	constructor(options: {
@@ -206,10 +237,13 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		log?: McpServerLog;
 		/** Overrides UNUSED_CLOSE_MS (tests). */
 		unusedCloseMs?: number;
+		/** Overrides initial startup discovery timeout in milliseconds (tests). */
+		startupTimeoutMs?: number;
 		/** Coalesce window in milliseconds for `notifications/tools/list_changed` bursts. Default: 250. */
 		toolsRefreshCoalesceMs?: number;
 	}) {
 		this.unusedCloseMs = options.unusedCloseMs ?? UNUSED_CLOSE_MS;
+		this.startupTimeoutMs = options.startupTimeoutMs;
 		this.toolsRefreshCoalesceMs = options.toolsRefreshCoalesceMs ?? DEFAULT_TOOLS_REFRESH_COALESCE_MS;
 		this.entry = options.entry;
 		this.cwd = options.cwd;
@@ -427,23 +461,39 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		};
 		this.shutdown.signal.addEventListener("abort", closeClient, { once: true });
 		let transport: McpTransport | undefined;
+		let startupTimer: ReturnType<typeof setTimeout> | undefined;
 		try {
 			transport = this.createTransport(this.entry, this.cwd, this.authProvider);
-			await client.connect(transport);
 			let finishInitialList = () => {};
-			refreshState.running = new Promise<void>((resolve) => {
-				finishInitialList = resolve;
-			});
-			client.onNotification("notifications/tools/list_changed", () => {
-				this.scheduleToolsRefresh(client, refreshState);
-			});
-			const stdio = transport instanceof StdioTransport ? transport : undefined;
-			client.onClose(() => {
-				stopRefresh();
-				this.handleClientClose(client, stdio);
-			});
-			// Servers without the tools capability (prompts or resources only) do not answer tools/list.
-			const tools = client.serverCapabilities?.tools ? await client.listTools() : [];
+			const runHandshake = async () => {
+				await client.connect(transport!);
+				refreshState.running = new Promise<void>((resolve) => {
+					finishInitialList = resolve;
+				});
+				client.onNotification("notifications/tools/list_changed", () => {
+					this.scheduleToolsRefresh(client, refreshState);
+				});
+				const stdio = transport instanceof StdioTransport ? transport : undefined;
+				client.onClose(() => {
+					stopRefresh();
+					this.handleClientClose(client, stdio);
+				});
+				// Servers without the tools capability (prompts or resources only) do not answer tools/list.
+				return client.serverCapabilities?.tools ? await client.listTools() : [];
+			};
+			const tools = !this.used
+				? await Promise.race([
+						runHandshake(),
+						new Promise<never>((_, reject) => {
+							const budgetMs = resolveStartupTimeoutMs(this.timeoutMs, this.startupTimeoutMs);
+							startupTimer = setTimeout(() => {
+								void closeClient();
+								reject(new Error(`MCP startup timed out after ${budgetMs}ms`));
+							}, budgetMs);
+							startupTimer.unref?.();
+						}),
+					])
+				: await runHandshake();
 			if (this.closed) throw new Error("shut down while connecting");
 			if (client.connectionState !== "connected") throw new Error("connection closed during setup");
 			this.client = client;
@@ -464,10 +514,11 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		} catch (error) {
 			await closeClient();
 			if (transport instanceof StdioTransport) {
-				this.stderrTail = sliceTail(transport.stderr.trim(), STDERR_TAIL_CHARS) || undefined;
+				this.stderrTail = formatSanitizedStderrTail(transport.stderr);
 			}
 			throw error;
 		} finally {
+			if (startupTimer !== undefined) clearTimeout(startupTimer);
 			this.shutdown.signal.removeEventListener("abort", closeClient);
 		}
 	}
@@ -497,7 +548,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		if (this.client !== client || this.closed) return;
 		this.client = undefined;
 		this.state = "disconnected";
-		const stderr = stdio ? sliceTail(stdio.stderr.trim(), STDERR_TAIL_CHARS) : undefined;
+		const stderr = stdio ? formatSanitizedStderrTail(stdio.stderr) : undefined;
 		this.error = stderr ? `Connection closed\n${stderr}` : "Connection closed";
 		this.changed();
 	}

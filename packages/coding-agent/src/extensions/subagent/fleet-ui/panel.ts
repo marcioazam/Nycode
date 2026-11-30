@@ -6,7 +6,7 @@
 import { isKeyRelease, matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 
 import { formatDuration, formatTokens } from "../../_shared/goal/goal-evaluator.ts";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import type { FleetSource, StopOutcome } from "../fleet/types.ts";
 import { nav } from "../section-nav/nav.ts";
 import { unreadCounts } from "../team/ui.ts";

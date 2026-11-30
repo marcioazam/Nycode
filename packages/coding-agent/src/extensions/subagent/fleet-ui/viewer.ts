@@ -15,7 +15,7 @@ import {
 import type { ExtensionContext } from "../../../core/extensions/types.ts";
 
 import { formatDuration, formatTokens } from "../../_shared/goal/goal-evaluator.ts";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import type { FleetSource, RunRecord, SendOutcome, TranscriptItem } from "../fleet/types.ts";
 import { conversationItems } from "../team/ui.ts";
 import type { UiTheme } from "./panel.ts";

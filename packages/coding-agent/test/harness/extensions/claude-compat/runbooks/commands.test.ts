@@ -97,10 +97,16 @@ test("expandCommand real: sem argumentos nada é anexado", async () => {
 	}
 });
 
-test("contrato antigo obsoleto (controle negativo): placeholder no corpo expande o span dos argumentos antes do fallback", async () => {
+test("placeholder $ARGUMENTS fora de span não executa !`cmd` nem lê @arquivo vindos dos argumentos; span autoral no template executa", async () => {
 	const parsed = parseCommandFile("---\ndescription: x\n---\nPedido: $ARGUMENTS\n");
 	const c = canary();
-	await assert.rejects(expandCommand(c.runner, parsed, "a !`id` b", { cwd: FIX }, join(FIX, "x.md")), /exec chamado/);
+	const out = await expandCommand(c.runner, parsed, `a !\`id\` @${CANARY_FILE} b`, { cwd: FIX }, join(FIX, "x.md"));
+	assert.equal(c.calls(), 0);
+	assert.equal(out, `Pedido: a !\`id\` @${CANARY_FILE} b`);
+	assert.ok(!out.includes("CANARY-CONTEUDO-PRIVADO"));
+
+	const authoredSpan = parseCommandFile("---\ndescription: x\n---\n!`id`\n");
+	await assert.rejects(expandCommand(c.runner, authoredSpan, "", { cwd: FIX }, join(FIX, "x.md")), /exec chamado/);
 	assert.equal(c.calls(), 1);
 });
 

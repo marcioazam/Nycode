@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- Guarda `model_anomaly` intra-turno: agrupamento contiguo de lotes de tool calls, aviso quando o mesmo tool call se repete >=3 vezes e continuacao automatica em `stopReason="length"` com `NYCODE_OUTPUT_TOKEN_CONTINUE=1` (achado 23 da auditoria ZCode)
+- `AgentLoopConfig` ganhou campos opcionais para controle de anomalia do loop (repeticao, continuacao de length)
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23
