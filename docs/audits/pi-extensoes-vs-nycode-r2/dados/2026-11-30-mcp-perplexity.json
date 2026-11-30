@@ -1,0 +1,29 @@
+{
+  "collected_at": "2026-11-30T03:17:07.899Z",
+  "server": "perplexity",
+  "status": "ok",
+  "calls": [
+    {
+      "tool": "perplexity_search",
+      "args": {
+        "query": "Niche and recently released Pi coding agent extensions and packages (pi.dev/packages, pi-package, pi-extension) for testing, debugging, git/PR code review, AST refactoring, hashline editing, SQL/databases, OS sandboxing, OpenTelemetry/cost tracking, hooks, multimodal/vision/image/voice, and remote/SSH workflows.\n\nOutput contract (mandatory):\n1. Never write bracketed or superscript citation markers ([1], [2], ¹), not even after a URL.\n2. After each factual sentence write the exact full source URL in angle brackets, e.g. <https://example.org/docs/page>, copied verbatim from the page you read: the deepest page that supports the sentence, no shortener, no search-result or homepage URL.\n3. End with a section titled SOURCES: one line per URL as `URL | page title | verbatim sentence from that page that supports the claim`.\n4. If a claim has no exact URL, write UNSOURCED after it. Never invent or reconstruct a URL.",
+        "max_results": 15
+      },
+      "status": "tool_error",
+      "latency_ms": 411,
+      "text_length": 243,
+      "output": "Error executing tool perplexity_search: No available search model for tier 'unknown'. Perplexity did not recognize the session: the cookies may be expired or invalid; refresh them. Use perplexity_models to check your plan and available models."
+    },
+    {
+      "tool": "perplexity_search",
+      "args": {
+        "query": "Underrated or specialized Pi coding agent extensions beyond pi-subagents and pi-mcp-adapter: pi-permission-system, pi-sandbox, pi-better-edit, pi-rtk-optimizer, pi-otel, langsmith-pi-extension, braintrust pi-extension, pi-codegraph, pi-hashline, pi-vcc, pi-maestro, pi-advisor-flow.\n\nOutput contract (mandatory):\n1. Never write bracketed or superscript citation markers ([1], [2], ¹), not even after a URL.\n2. After each factual sentence write the exact full source URL in angle brackets, e.g. <https://example.org/docs/page>, copied verbatim from the page you read: the deepest page that supports the sentence, no shortener, no search-result or homepage URL.\n3. End with a section titled SOURCES: one line per URL as `URL | page title | verbatim sentence from that page that supports the claim`.\n4. If a claim has no exact URL, write UNSOURCED after it. Never invent or reconstruct a URL.",
+        "max_results": 15
+      },
+      "status": "tool_error",
+      "latency_ms": 3,
+      "text_length": 243,
+      "output": "Error executing tool perplexity_search: No available search model for tier 'unknown'. Perplexity did not recognize the session: the cookies may be expired or invalid; refresh them. Use perplexity_models to check your plan and available models."
+    }
+  ]
+}
