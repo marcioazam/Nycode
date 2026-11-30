@@ -3,7 +3,8 @@
 O que está feito e o que falta, com evidência. Atualizado em 2026-11-30.
 
 - Repositório: `marcioazam/nycode`, worktree `~/source/nycode-audit-kimicode`, branch `docs/kimicode-vs-nycode-audit`,
-  PR #461 (só documentação). A branch inclui o merge de `origin/main` (#459, `a58854f91`).
+  PR #461 (só documentação). A branch inclui o merge de `origin/main` `acfac5cf6` (com o #460, que implementou os achados
+  do Codex, e o #455 do ZCode); `git diff origin/main...HEAD` fora de `docs/audits/kimicode-vs-nycode/` é vazio.
 - Alvo: `~/source/kimi-code-ref`, tag `@moonshot-ai/kimi-code@2.8.1`, SHA `62402f173c5a838a1c1f8fa263b637a22486fa39`.
 - Referência histórica: `~/source/kimi-cli-ref`, tag `1.52.0`, SHA `9ab1286b8fe4e6bcd116949a27ce5e0ac3389c82`. O clone
   da Fase 0 tinha sumido do disco e foi refeito em 2026-11-29 (mesmo SHA).
@@ -14,9 +15,33 @@ O que está feito e o que falta, com evidência. Atualizado em 2026-11-30.
 |---|---|---|
 | 0: fonte, vetting, índice, censo | **Finalizada** | [README.md](README.md), Fase 0 e Censo |
 | 1: inventário 100% e leitura do núcleo | **Finalizada** | [inventario.md](inventario.md), [arquitetura.md](arquitetura.md), `check.py` com `erros=0` |
-| 2: matriz e comparações | Não iniciada (pronta para iniciar) | todos os insumos da Fase 1 entregues |
-| 3: achados e plano | Não iniciada | depende da Fase 2 |
-| 4: entrega final | Não iniciada | depende da Fase 3 |
+| 2: matriz e comparações | **Finalizada** | [matriz.md](matriz.md) (26 áreas), `comparacoes/01..26-*.md`, 111 candidatos `KA`/`KB`/`KC`/`KD` |
+| 3: achados e plano | **Finalizada** | `achados/01..27-*.md`, [backlog.md](backlog.md), [rejeitados.md](rejeitados.md), [plano-execucao.md](plano-execucao.md), [fontes.md](fontes.md) |
+| 4: entrega final | **Finalizada** | commits por unidade na branch, push para a PR #461, sem merge |
+
+## Fases 2 a 4: concluídas (2026-11-30)
+
+| Item | Estado | Evidência |
+|---|---|---|
+| 24 áreas mínimas do goal original | **Finalizado** | as 24 viraram 26 arquivos (tools separadas em edit, read/write, grep/glob, shell, web, todo/goal); cada área tem trace dos dois lados |
+| `arquivo:linha` | **Conferido** | verificador descartável: 0 erros em 26 comparações, matriz e 27 achados (existência e limite de linha); conteúdo das linhas dos achados conferido com `rg -n` |
+| Candidatos | **Finalizado** | 111 ids, cada um com exatamente um destino (script: 0 faltando, 0 duplicados) |
+| Classes | **Finalizado** | 27 achados: 01-16 classe A (o 16 tem itens B), 17-27 classe B; 39 rejeitados C e 12 duplicados de auditorias irmãs |
+| Cruzamento com auditorias irmãs | **Finalizado** | codex e zcode na `origin/main`; `opencode-vs-nycode` e `ohmypi-vs-nycode` não existem na `origin/main` |
+| Pesquisa web | **Finalizado com desvio** | Perplexity falhou (sessão expirada); Parallel + Exa, 11 fatos verificados em `fontes.md` |
+| Changelog das últimas 20 releases | **Finalizado** | lido no clone (`apps/kimi-code/CHANGELOG.md:1-690`) |
+| Medição de tokens | **Finalizado** | o200k_base: system 415 (nycode) × 1.563 (Kimi); 4 tools 618 × ≥921 |
+| Correções da Fase 1 | **Registrado** | 6 notas desatualizadas pelo #460, lista em `rejeitados.md` |
+| `markdownlint` | **Limpo** | `markdownlint-cli2` com `scripts/ci/markdownlint.jsonc` em todos os arquivos da auditoria |
+
+### Desvios da Fase 2
+
+- Os workers Devin (`devin2/glm-5.3`, único modelo da política de subagentes) falharam de novo por cota (`Your Windsurf
+  version is out of date`) nas duas lanes lançadas; nada foi escrito por eles. A sessão principal fez as 26 comparações,
+  usando como insumo as 442 notas de leitura da Fase 1 reclassificadas por área e conferindo as linhas na worktree
+  integrada.
+- A entrega Git (commit e push) foi feita pela sessão principal, não pelo agente `git-delivery`, pelo mesmo bloqueio de
+  subagentes; só commits com caminhos explícitos e push sem força, sem merge.
 
 ## Fase 1: concluída
 
@@ -68,12 +93,10 @@ As ferramentas e os arquivos `roles/*.{tsv,notes.md}` ficam em `~/.local/share/k
 | `BRIEF.md` | brief de uma lane de leitura (um ou mais grupos por lane) |
 | `acp_roles.py` | exemplo de grupo escrito a partir da leitura (o `acp-server`) |
 
-## O que a Fase 2 precisa
+## Próximo passo (fora desta auditoria)
 
-1. Fase 1 concluída (`check.py` com `erros=0`, 2.967 arquivos `lido`, todos os 56 grupos lidos com `## Notas da lane`).
-2. A lista "O que é só do Kimi Code" em [arquitetura.md](arquitetura.md) e as notas das lanes como insumo das 24 áreas da `matriz.md` e de `comparacoes/<area>.md`.
-3. Cruzamento com `docs/audits/opencode-vs-nycode/`, `ohmypi-vs-nycode/` e `codex-vs-nycode/` na `origin/main`.
-4. Pesquisa web (Perplexity mais um provedor independente) sobre docs oficiais, changelog e os modelos Kimi.
+Implementar o backlog na ordem de [plano-execucao.md](plano-execucao.md), um PR por achado ou grupo, com autorização do
+dono para cada onda. Os achados B só viram padrão depois de eval baseline × candidato.
 
 ## Decisões registradas
 
@@ -93,3 +116,6 @@ As ferramentas e os arquivos `roles/*.{tsv,notes.md}` ficam em `~/.local/share/k
 - Todo caminho do nycode citado nas tabelas existe na worktree (conferido pelo `check.py`).
 - `presente-de-grego` no clone do kimi-cli: 2 achados `HIGH` `remote-exec` em `scripts/install.sh:6` e `:11` (instalador do uv para usuário final, não executado).
 - `markdownlint-cli2` com `scripts/ci/markdownlint.jsonc` em todos os arquivos desta auditoria (0 erros).
+- Fases 2-4 (2026-11-30, após integrar `origin/main` `acfac5cf6`): `python3 /tmp/kinv/check.py` de novo com
+  `erros=0 linhas=5679`; verificador de `arquivo:linha` com 0 erros em `comparacoes/`, `matriz.md` e `achados/`; script de
+  destinos com 111 ids, 0 faltando e 0 duplicados; `markdownlint-cli2` limpo em todos os arquivos da auditoria.

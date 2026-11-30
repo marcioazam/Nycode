@@ -4,7 +4,9 @@ Comparação do Kimi Code (MoonshotAI/kimi-code, MIT, TypeScript) com o nycode, 
 piorar o custo x benefício. Só documentação: nenhum código, teste, config ou prompt do nycode é alterado por esta
 auditoria.
 
-Estado: **Fases 0 e 1 concluídas** (inventário 100%, núcleo 2.839/2.839 `lido`, mais 128 de 5 grupos `outro` selecionados; `check.py` com `erros=0`); Fases 2-4 pendentes. O detalhe por fase está em [STATUS.md](STATUS.md) e o prompt de
+Estado: **Fases 0 a 4 concluídas**. Inventário 100% (núcleo 2.839/2.839 `lido`), matriz de 26 áreas, 111 candidatos com
+destino único, 27 achados (16 classe A, 11 classe B; o achado 16 tem itens A e B), 51 rejeitados ou duplicados e plano em
+9 ondas. Nenhum achado foi implementado: a implementação é trabalho futuro com autorização própria. O detalhe por fase está em [STATUS.md](STATUS.md) e o prompt de
 continuação em [PROMPT-GOAL.md](PROMPT-GOAL.md).
 
 | | Repositório | Ref | SHA |
@@ -24,13 +26,13 @@ Documentos desta auditoria, com o estado de cada um:
 | [PROMPT-GOAL.md](PROMPT-GOAL.md) | prompt de continuação para fechar as Fases 1-4 | **pronto** |
 | [arquitetura.md](arquitetura.md) | mapa de camadas lado a lado e o delta kimi-cli → kimi-code | **pronto** |
 | [inventario.md](inventario.md) + `inventario/<grupo>.md` | cada arquivo de código → dono no nycode, status de leitura | **pronto** (2.839/2.839 núcleo + 128 `outro` `lido`, 519 `parcial`, 2.193 `fora de escopo`; `erros=0`) |
-| `matriz.md` | matriz por área com arquivo:linha dos dois lados | pendente |
-| `comparacoes/<area>.md` | trace ponta a ponta por área | pendente |
-| `achados/NN-<tema>.md` | um por achado, com spec de execução | pendente |
-| `plano-execucao.md` | ondas, dependências, PRs propostos, gates | pendente |
-| `backlog.md` | tabela priorizada (A primeiro, depois B por benefício/custo) | pendente |
-| `rejeitados.md` | cada item classe C com motivo | pendente |
-| `fontes.md` | buscas, URLs, método de medição, lacunas | pendente |
+| [matriz.md](matriz.md) | matriz por área com arquivo:linha dos dois lados | **pronto** (26 áreas) |
+| `comparacoes/NN-<area>.md` | trace ponta a ponta por área | **pronto** (26 arquivos) |
+| `achados/NN-<tema>.md` | um por achado, com spec de execução | **pronto** (27 achados) |
+| [plano-execucao.md](plano-execucao.md) | ondas, dependências, PRs propostos, gates | **pronto** (9 ondas) |
+| [backlog.md](backlog.md) | tabela priorizada (A primeiro, depois B por benefício/custo) | **pronto** |
+| [rejeitados.md](rejeitados.md) | cada item classe C com motivo, duplicados e correções da Fase 1 | **pronto** |
+| [fontes.md](fontes.md) | buscas, URLs, método de medição, lacunas | **pronto** |
 
 ## Fase 0 — fonte (concluída)
 
@@ -92,7 +94,8 @@ confirmado ou corrigido linha a linha em [arquitetura.md](arquitetura.md); lá e
 
 1. Leitura do clone, nunca execução: `codegraph explore`/`node`/`callers` primeiro, `rg -n` e `sed -n` para conferir a
    linha citada.
-2. Pesquisa web: Perplexity + um provedor independente; todo fato usado é conferido no clone.
+2. Pesquisa web: Perplexity + um provedor independente (Perplexity falhou em 2026-11-30; usados Parallel e Exa, ver
+   `fontes.md`); todo fato usado é conferido no clone.
 3. Inventário por regras deterministas de dono, conferido contra `git ls-files` (incluídos + excluídos = total).
 4. Matriz por área: leitura das funções correspondentes dos dois lados, `arquivo:linha` em cada célula.
 5. Classes: A = custo zero e não muda o comportamento do modelo; B = gasta tokens ou mexe em prompt, schema ou loop, ou
