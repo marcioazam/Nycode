@@ -443,8 +443,30 @@ function lookupPath(payload: unknown, dotted: string): unknown {
  * hook's JSON input, such as ${tool_input.file_path}. Arrays and nested objects are
  * walked; an unresolvable path stays literal; non-string looked-up values are
  * JSON-encoded into the string. */
-function substituteInputPaths(value: unknown, payload: unknown): unknown {
+/** A gate running at most `max` tasks at once; later ones wait in arrival order. */
+export function createConcurrencyLimit(max: number): <T>(task: () => Promise<T>) => Promise<T> {
+	let running = 0;
+	const waiting: Array<() => void> = [];
+	return async (task) => {
+		if (running >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+		running++;
+		try {
+			return await task();
+		} finally {
+			running--;
+			waiting.shift()?.();
+		}
+	};
+}
+
+/** Fill `${dotted.path}` references from the event payload; a value that is exactly one reference keeps its type. */
+export function substituteInputPaths(value: unknown, payload: unknown): unknown {
 	if (typeof value === "string") {
+		const whole = /^\$\{([\w.]+)\}$/.exec(value);
+		if (whole) {
+			const found = lookupPath(payload, whole[1] ?? "");
+			if (found !== undefined) return found;
+		}
 		return value.replace(/\$\{([\w.]+)\}/g, (matchText, dotted: string) => {
 			const found = lookupPath(payload, dotted);
 			if (found === undefined) return matchText;
