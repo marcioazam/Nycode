@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { constant, openStore, sqliteBackend } from "@nycode/chord";
 import { openNodeSqliteDatabase } from "@nycode/chord/sqlite/node";
-import { BACKGROUND_CONTEXT as context, query } from "@p2/app/v1";
+import { BACKGROUND_CONTEXT as context, query, Session } from "@p2/app/v1";
 import { Shares } from "../../plugins/sharing/contract.ts";
 import { normalizeEmail } from "../../plugins/sharing/server.ts";
 import {
@@ -16,6 +16,7 @@ import {
 	openEmails,
 	peopleOf,
 	ShareStore,
+	type ShareTables,
 	sortedLinks,
 } from "../../plugins/sharing/store.ts";
 import { createHost, defineFacet } from "../../src/runtime/chord.ts";
@@ -28,6 +29,7 @@ async function shareStore() {
 	let found:
 		| {
 				db: ShareStore;
+				tables: ShareTables;
 				read: () => Promise<{
 					links: ReturnType<typeof sortedLinks>;
 					people: ReturnType<typeof peopleOf>;
@@ -50,8 +52,10 @@ async function shareStore() {
 							for await (const item of items) list.push(item);
 							return list;
 						};
+						const tables: ShareTables = { links, guests, grants, tx: (fn, inner) => self.tx(fn, inner) };
 						found = {
-							db: new ShareStore({ links, guests, grants, tx: (fn, inner) => self.tx(fn, inner) }),
+							db: new ShareStore(tables),
+							tables,
 							read: async () => {
 								const guestRows = new Map(
 									(await all(guests.rows(query(GuestRows), context))).map((row) => [row.id, row]),
@@ -172,4 +176,81 @@ test("emails normalize as Radius normalizes them", () => {
 	assert.equal(normalizeEmail(" Ann.Example@GoogleMail.com "), "annexample@gmail.com");
 	assert.equal(normalizeEmail("Bob@Bücher.example"), "bob@xn--bcher-kva.example");
 	assert.equal(normalizeEmail("not an address"), null);
+});
+
+test("bump, grants, link reset, and join handle more than 1,000 grants without truncation", async (t) => {
+	const { db, tables, read, close } = await shareStore();
+	t.after(close);
+
+	await db.link("s-many", "view", false, context);
+	const [viewLink] = (await read()).links;
+	assert(viewLink);
+
+	// 1,005 guests on one session: first 1,000 by email, last 5 through the view link (so they sort past row 1,000).
+	const totalGuests = 1005;
+	await tables.tx((tx) => {
+		for (let i = 0; i < totalGuests; i++) {
+			const id = `g${String(i).padStart(4, "0")}`;
+			tx.put(tables.guests, { id, name: id, revision: 1, lastSeen: 0 });
+			tx.put(tables.grants, {
+				session: Session({ id: "s-many" }),
+				guest: id,
+				mode: "view",
+				...(i >= 1000 ? { linkId: viewLink.id } : {}),
+				removed: false,
+				grantedAt: i,
+			});
+		}
+		// One guest with 1,005 sessions.
+		tx.put(tables.guests, { id: "heavy", name: "Heavy", revision: 1, lastSeen: 0 });
+		for (let i = 0; i < totalGuests; i++) {
+			tx.put(tables.grants, {
+				session: Session({ id: `sess-${String(i).padStart(4, "0")}` }),
+				guest: "heavy",
+				mode: "view",
+				removed: false,
+				grantedAt: i,
+			});
+		}
+	}, context);
+
+	const bumped = await db.bump("s-many", context);
+	assert.equal(bumped.length, totalGuests);
+	assert.equal((await db.guest("g0000", context))?.revision, 2);
+	assert.equal((await db.guest("g1004", context))?.revision, 2);
+
+	const heavyGrants = await db.grants("heavy", context);
+	assert.equal(heavyGrants.length, totalGuests);
+
+	const ended = await db.link("s-many", "view", true, context);
+	assert.deepEqual(ended.sort(), ["g1000", "g1001", "g1002", "g1003", "g1004"]);
+
+	// Join enforces MAX_GUESTS_PER_LINK even when >1,000 non-link grants precede the link's 1,000 grants.
+	await db.link("s-limit", "full", false, context);
+	const fullLink = (await read()).links.find((l) => l.session === "s-limit");
+	assert(fullLink);
+	await tables.tx((tx) => {
+		for (let i = 0; i < 1100; i++) {
+			const id = `a${String(i).padStart(4, "0")}`;
+			tx.put(tables.grants, {
+				session: Session({ id: "s-limit" }),
+				guest: id,
+				mode: "view",
+				removed: false,
+				grantedAt: i,
+			});
+		}
+		for (let i = 0; i < 1000; i++) {
+			const id = `z${String(i).padStart(4, "0")}`;
+			tx.put(tables.grants, {
+				session: Session({ id: "s-limit" }),
+				guest: id,
+				mode: "full",
+				linkId: fullLink.id,
+				removed: false,
+				grantedAt: i,
+			});
+		}
+	}, context);
+	await assert.rejects(db.join(fullLink, "Overflow", undefined, context), /Guest limit reached/);
 });

@@ -227,7 +227,15 @@ export function setCwdTransaction(mgr: CwdSessionManager, newCwd: string): CwdTr
 	return {
 		previous,
 		undo() {
-			if (existsSync(file) && readFileSync(file, "utf8") === text) unlinkSync(file);
+			if (existsSync(file)) {
+				if (readFileSync(file, "utf8") === text) {
+					unlinkSync(file);
+				} else {
+					const back = rewriteHeaderOnDisk(file, header.id, previousHeaderCwd ?? previous);
+					reconcile(file, back.backup, back.reconciled);
+					unlinkQuiet(back.backup);
+				}
+			}
 			setMemory(previous, previousHeaderCwd);
 		},
 		finish() {},

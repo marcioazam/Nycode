@@ -7,6 +7,7 @@
 // Run by hand from packages/chord (not in CI):
 //   node --conditions=source --experimental-strip-types --expose-gc test/bench/events.ts
 import { performance } from "node:perf_hooks";
+import { GCProfiler } from "node:v8";
 import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { type EventSource, evolve, hostKind, num, obj, remote, str } from "../../src/contracts/index.ts";
@@ -146,10 +147,17 @@ async function measure(kind: Kind, holders: number, adapter: Adapter = "in-memor
 	for (let run = 0; run < RUNS; run++) {
 		globalThis.gc?.();
 		const heapBefore = process.memoryUsage().heapUsed;
+		const profiler = new GCProfiler();
+		profiler.start();
 		const started = performance.now();
 		for (let index = 0; index < STEPS; index++) await step(source, counter, holders, index);
 		times.push(((performance.now() - started) * 1000) / STEPS);
-		heaps.push((process.memoryUsage().heapUsed - heapBefore) / STEPS);
+		const heapAfter = process.memoryUsage().heapUsed;
+		let freed = 0;
+		for (const { beforeGC, afterGC } of profiler.stop().statistics) {
+			freed += beforeGC.heapStatistics.usedHeapSize - afterGC.heapStatistics.usedHeapSize;
+		}
+		heaps.push((heapAfter - heapBefore + freed) / STEPS);
 	}
 	const perEmit = telemetry === undefined ? "-" : (encodes(telemetry) - encodesBefore) / (RUNS * STEPS);
 	const label = `${kind}, ${adapter}`;

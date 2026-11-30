@@ -9,7 +9,15 @@ import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@nycode/ai";
 import { setCapabilityOverrides } from "@nycode/tui";
 import chalk from "chalk";
-import { type Args, type Mode, normalizeSessionName, parseArgs, printHelp } from "./cli/args.ts";
+import {
+	type Args,
+	loadOutputSchema,
+	type Mode,
+	normalizeSessionName,
+	parseArgs,
+	printHelp,
+	reconcileExtensionFlags,
+} from "./cli/args.ts";
 import {
 	type AuthCheckResult,
 	checkProviderAuth,
@@ -31,7 +39,7 @@ import { runAuthLogout } from "./cli/auth-logout.ts";
 import { createProcessLoginTerminal } from "./cli/auth-terminal.ts";
 import { resolveCredentialForPrint } from "./cli/credential-print.ts";
 import { processFileArguments } from "./cli/file-processor.ts";
-import { buildInitialMessage } from "./cli/initial-message.ts";
+import { buildInitialMessage, decodeStdinBytes } from "./cli/initial-message.ts";
 import { listModels } from "./cli/list-models.ts";
 import { createProjectTrustContext } from "./cli/project-trust.ts";
 import { selectSession } from "./cli/session-picker.ts";
@@ -40,6 +48,7 @@ import { APP_NAME, ENV_SESSION_DIR, expandTildePath, getAgentDir, getPackageDir,
 import { type CreateAgentSessionRuntimeFactory, createAgentSessionRuntime } from "./core/agent-session-runtime.ts";
 import {
 	type AgentSessionRuntimeDiagnostic,
+	type CreateAgentSessionServicesOptions,
 	createAgentSessionFromServices,
 	createAgentSessionServices,
 } from "./core/agent-session-services.ts";
@@ -62,7 +71,7 @@ import {
 	getMissingSessionCwdOptions,
 	MissingSessionCwdError,
 } from "./core/session-cwd.ts";
-import { assertValidSessionId, SessionManager } from "./core/session-manager.ts";
+import { assertValidSessionId, SessionLockError, SessionManager } from "./core/session-manager.ts";
 import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings-diagnostics.ts";
 import { SettingsManager } from "./core/settings-manager.ts";
 import { printTimings, resetTimings, time } from "./core/timings.ts";
@@ -71,10 +80,11 @@ import { builtInExtensions } from "./extensions/index.ts";
 import { loadMcpCommand } from "./extensions/mcp/cli/cli.lazy.ts";
 import { runMigrations, showDeprecationWarnings } from "./migrations.ts";
 import { writeDiagnosticsToStderr } from "./modes/diagnostics-stderr.ts";
-import { InteractiveMode, runPrintMode, runRpcMode } from "./modes/index.ts";
+import { InteractiveMode, runAcpMode, runPrintMode, runRpcMode } from "./modes/index.ts";
 import { initTheme, setThemeJsonValidator, stopThemeWatcher } from "./modes/interactive/theme/theme.ts";
 import { validateThemeJson } from "./modes/interactive/theme/theme-schema.ts";
 import { cleanupManagedInstall, handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
+import { sweepExpiredOutputFiles } from "./utils/output-files.ts";
 import { isLocalPath, normalizePath, resolvePath } from "./utils/paths.ts";
 import { cleanupWindowsSelfUpdateQuarantine } from "./utils/windows-self-update.ts";
 
@@ -91,13 +101,12 @@ async function readPipedStdin(): Promise<string | undefined> {
 	}
 
 	return new Promise((resolve) => {
-		let data = "";
-		process.stdin.setEncoding("utf8");
-		process.stdin.on("data", (chunk) => {
-			data += chunk;
+		const chunks: Buffer[] = [];
+		process.stdin.on("data", (chunk: Buffer) => {
+			chunks.push(chunk);
 		});
 		process.stdin.on("end", () => {
-			resolve(data.trim() || undefined);
+			resolve(decodeStdinBytes(Buffer.concat(chunks)).trim() || undefined);
 		});
 		process.stdin.resume();
 	});
@@ -109,8 +118,8 @@ function isTruthyEnvFlag(value: string | undefined): boolean {
 }
 
 function resolveAppMode(parsed: Args, stdinIsTTY: boolean, stdoutIsTTY: boolean): AppMode {
-	if (parsed.mode === "rpc") {
-		return "rpc";
+	if (parsed.mode === "rpc" || parsed.mode === "acp") {
+		return parsed.mode;
 	}
 	if (parsed.mode === "json") {
 		return "json";
@@ -121,7 +130,18 @@ function resolveAppMode(parsed: Args, stdinIsTTY: boolean, stdoutIsTTY: boolean)
 	return "interactive";
 }
 
-function toPrintOutputMode(appMode: AppMode): Exclude<Mode, "rpc"> {
+/** Load `--output-schema` before any session work; it is valid only in print and json modes. */
+function resolveOutputSchemaOrExit(parsed: Args, appMode: AppMode): Record<string, unknown> | undefined {
+	if (parsed.outputSchema === undefined) return undefined;
+	const loaded = loadOutputSchema(parsed.outputSchema, appMode);
+	if (loaded.kind === "error") {
+		console.error(chalk.red(`Error: ${loaded.message}`));
+		process.exit(1);
+	}
+	return loaded.schema;
+}
+
+function toPrintOutputMode(appMode: AppMode): Exclude<Mode, "rpc" | "acp"> {
 	return appMode === "json" ? "json" : "text";
 }
 
@@ -625,6 +645,9 @@ export async function main(args: string[], options?: MainOptions) {
 		cleanupWindowsSelfUpdateQuarantine(getPackageDir());
 	}
 	cleanupManagedInstall();
+	setImmediate(() => {
+		void sweepExpiredOutputFiles().catch(() => {});
+	});
 
 	let cwd: string;
 	try {
@@ -703,13 +726,14 @@ export async function main(args: string[], options?: MainOptions) {
 		takeOverStdout();
 	}
 
-	if (parsed.mode === "rpc" && parsed.fileArgs.length > 0) {
-		console.error(chalk.red("Error: @file arguments are not supported in RPC mode"));
+	if ((parsed.mode === "rpc" || parsed.mode === "acp") && parsed.fileArgs.length > 0) {
+		console.error(chalk.red(`Error: @file arguments are not supported in ${parsed.mode.toUpperCase()} mode`));
 		process.exit(1);
 	}
 
 	validateForkFlags(parsed);
 	validateSessionIdFlags(parsed);
+	const outputSchema = resolveOutputSchemaOrExit(parsed, appMode);
 
 	// Run migrations (pass cwd for project-local migrations)
 	const { migratedAuthProviders: migratedProviders, deprecationWarnings } = runMigrations(cwd);
@@ -741,7 +765,15 @@ export async function main(args: string[], options?: MainOptions) {
 		(parsed.sessionDir ? normalizePath(parsed.sessionDir) : undefined) ??
 		(envSessionDir ? expandTildePath(envSessionDir) : undefined) ??
 		startupSettingsManager.getSessionDir();
-	let sessionManager = await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager);
+	let sessionManager: SessionManager;
+	try {
+		sessionManager = await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager);
+	} catch (error: unknown) {
+		// Another nycode process is writing the chosen session (--continue, --resume, --session-id): say so plainly.
+		if (!(error instanceof SessionLockError)) throw error;
+		console.error(chalk.red(`Error: ${error.message}`));
+		process.exit(1);
+	}
 	const missingSessionCwdIssue = getMissingSessionCwdIssue(sessionManager, cwd);
 	if (missingSessionCwdIssue) {
 		if (appMode === "interactive") {
@@ -752,13 +784,20 @@ export async function main(args: string[], options?: MainOptions) {
 				getMissingSessionCwdOptions(missingSessionCwdIssue),
 			);
 			switch (choice) {
-				case "continue":
-					sessionManager = SessionManager.open(sessionFile, sessionDir, cwd);
+				case "continue": {
+					const reopened = SessionManager.open(sessionFile, sessionDir, cwd);
+					// The first manager holds a share of the same file lock; drop it so the lock ends with the session.
+					sessionManager.dispose();
+					sessionManager = reopened;
 					break;
+				}
 				// Fork like `--session <id>` from another project, so the choice sticks without rewriting history (#11060).
-				case "fork":
-					sessionManager = forkSessionOrExit(sessionFile, cwd, sessionDir);
+				case "fork": {
+					const forked = forkSessionOrExit(sessionFile, cwd, sessionDir);
+					sessionManager.dispose();
+					sessionManager = forked;
 					break;
+				}
 				case undefined:
 					process.exit(0);
 			}
@@ -800,6 +839,24 @@ export async function main(args: string[], options?: MainOptions) {
 			console.error(chalk.dim(event.message));
 		}
 	};
+	// The CLI's resource flags; ACP sessions (`--mode acp`) get them too.
+	const cliResourceLoaderOptions = {
+		packageCommandOutput,
+		onPackageProgress,
+		additionalExtensionPaths: resolvedExtensionPaths,
+		additionalSkillPaths: resolvedSkillPaths,
+		additionalPromptTemplatePaths: resolvedPromptTemplatePaths,
+		additionalThemePaths: resolvedThemePaths,
+		noExtensions: parsed.noExtensions,
+		disabledBuiltinExtensions: parsed.noMcp ? ["mcp"] : undefined,
+		noSkills: parsed.noSkills,
+		noPromptTemplates: parsed.noPromptTemplates,
+		noThemes: parsed.noThemes,
+		noContextFiles: parsed.noContextFiles,
+		systemPrompt: parsed.systemPrompt,
+		appendSystemPrompt: parsed.appendSystemPrompt,
+		extensionFactories,
+	} satisfies CreateAgentSessionServicesOptions["resourceLoaderOptions"];
 	const createRuntime: CreateAgentSessionRuntimeFactory = async ({
 		cwd,
 		agentDir,
@@ -847,23 +904,7 @@ export async function main(args: string[], options?: MainOptions) {
 						},
 					}
 				: undefined,
-			resourceLoaderOptions: {
-				packageCommandOutput,
-				onPackageProgress,
-				additionalExtensionPaths: resolvedExtensionPaths,
-				additionalSkillPaths: resolvedSkillPaths,
-				additionalPromptTemplatePaths: resolvedPromptTemplatePaths,
-				additionalThemePaths: resolvedThemePaths,
-				noExtensions: parsed.noExtensions,
-				disabledBuiltinExtensions: parsed.noMcp ? ["mcp"] : undefined,
-				noSkills: parsed.noSkills,
-				noPromptTemplates: parsed.noPromptTemplates,
-				noThemes: parsed.noThemes,
-				noContextFiles: parsed.noContextFiles,
-				systemPrompt: parsed.systemPrompt,
-				appendSystemPrompt: parsed.appendSystemPrompt,
-				extensionFactories,
-			},
+			resourceLoaderOptions: cliResourceLoaderOptions,
 		});
 		const { settingsManager, modelRuntime, resourceLoader } = services;
 		const diagnostics: AgentSessionRuntimeDiagnostic[] = [
@@ -880,7 +921,7 @@ export async function main(args: string[], options?: MainOptions) {
 			})),
 		];
 
-		const modelPatterns = parsed.models ?? settingsManager.getEnabledModels();
+		const modelPatterns = parsed.models ?? settingsManager.getEnabledModels(cwd);
 		const { scopedModels, diagnostics: modelScopeDiagnostics } =
 			modelPatterns && modelPatterns.length > 0
 				? await resolveModelScopeWithDiagnostics(modelPatterns, modelRuntime, {
@@ -925,6 +966,7 @@ export async function main(args: string[], options?: MainOptions) {
 			excludeTools: sessionOptions.excludeTools,
 			noTools: sessionOptions.noTools,
 			customTools: sessionOptions.customTools,
+			outputSchema,
 		});
 		const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
 		if (created.session.model && cliThinkingOverride) {
@@ -952,6 +994,15 @@ export async function main(args: string[], options?: MainOptions) {
 	time("createAgentSessionRuntime");
 	const { services, session, modelFallbackMessage } = runtime;
 	const { settingsManager, modelRuntime, resourceLoader } = services;
+	if (parsed.unknownFlags.size > 0) {
+		const loadedExtensions = resourceLoader.getExtensions();
+		reconcileExtensionFlags(args, parsed, loadedExtensions.extensions);
+		for (const [name, val] of parsed.unknownFlags) {
+			if (typeof val === "boolean") {
+				loadedExtensions.runtime.flagValues.set(name, val);
+			}
+		}
+	}
 	setCapabilityOverrides(settingsManager.getTerminalCapabilityOverrides());
 	applyHttpProxySettings(settingsManager.getGlobalSettings().httpProxy);
 	configureHttpDispatcher(settingsManager.getHttpIdleTimeoutMs());
@@ -981,7 +1032,7 @@ export async function main(args: string[], options?: MainOptions) {
 
 	// Read piped stdin content (if any) - skip for RPC mode which uses stdin for JSON-RPC
 	let stdinContent: string | undefined;
-	if (appMode !== "rpc") {
+	if (appMode !== "rpc" && appMode !== "acp") {
 		stdinContent = await readPipedStdin();
 		if (stdinContent !== undefined && appMode === "interactive") {
 			appMode = "print";
@@ -1023,7 +1074,7 @@ export async function main(args: string[], options?: MainOptions) {
 	}
 
 	// RPC refreshes catalogs here in the background; interactive mode starts its refresh after TUI initialization.
-	if (!offlineMode && appMode === "rpc") {
+	if (!offlineMode && (appMode === "rpc" || appMode === "acp")) {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), 15_000);
 		void modelRuntime
@@ -1032,6 +1083,31 @@ export async function main(args: string[], options?: MainOptions) {
 			.finally(() => clearTimeout(timeout));
 	}
 
+	if (appMode === "acp") {
+		printTimings();
+		await runAcpMode(runtime, {
+			resourceLoaderOptions: cliResourceLoaderOptions,
+			// Same decision as the CLI's own cwd, without a prompt: ACP has no terminal UI.
+			resolveProjectTrust: (acpCwd, extensionsResult) =>
+				resolveProjectTrusted({
+					cwd: acpCwd,
+					trustStore,
+					trustOverride: parsed.projectTrustOverride,
+					defaultProjectTrust: startupSettingsManager.getDefaultProjectTrust(),
+					extensionsResult,
+					projectTrustContext: createProjectTrustContext({
+						cwd: acpCwd,
+						mode: "acp",
+						settingsManager: startupSettingsManager,
+						hasUI: false,
+					}),
+				}),
+		});
+		await runtime.dispose();
+		stopThemeWatcher();
+		restoreStdout();
+		return;
+	}
 	if (appMode === "rpc") {
 		printTimings();
 		await runRpcMode(runtime);
@@ -1053,6 +1129,7 @@ export async function main(args: string[], options?: MainOptions) {
 		if (startupBenchmark) {
 			await interactiveMode.init();
 			time("interactiveMode.init");
+			process.stderr.write("NYCODE_STARTUP_BENCHMARK_READY\n");
 			// Give the TUI's stdin handler a brief chance to consume terminal query replies
 			// (Kitty keyboard protocol, device attributes, cell size) before restoring the terminal.
 			await new Promise((resolve) => setTimeout(resolve, 150));
@@ -1078,6 +1155,7 @@ export async function main(args: string[], options?: MainOptions) {
 			messages: parsed.messages,
 			initialMessage,
 			initialImages,
+			outputLastMessage: parsed.outputLastMessage,
 		});
 		stopThemeWatcher();
 		restoreStdout();

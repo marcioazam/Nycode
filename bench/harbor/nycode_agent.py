@@ -7,6 +7,7 @@ Only install() (ships the bundle of bundle.sh instead of `npm i -g pi`) and the 
 Build the bundle first with bundle.sh. The OAuth token (ANTHROPIC_OAUTH_TOKEN) comes from the harbor process env.
 """
 
+import io
 import os
 import re
 import shlex
@@ -87,6 +88,34 @@ def _resilient_nvm_snippet() -> str:
     return re.sub(r"nvm install \d+", lambda m: _retry_cmd(m.group()), s, count=1)
 
 
+_PRINT = "pi --print --mode json "
+_TAIL = " 2>&1 </dev/null"
+
+
+def _dashdash(command: str) -> str:
+    """Put `-- ` before the trailing quoted instruction of the `pi --print` command (one linear shlex pass)."""
+    if _PRINT not in command or _TAIL not in command:
+        return command
+    head, sep, rest = command.rpartition(_TAIL)
+    head = head.rstrip()
+    src = io.StringIO(head)
+    lex = shlex.shlex(src, posix=True)
+    lex.whitespace_split = True
+    start = -1
+    try:
+        while True:
+            pos = src.tell()
+            if lex.get_token() is None:
+                break
+            start = pos
+    except ValueError:
+        return command
+    if start < 0:
+        return command
+    start += len(head[start:]) - len(head[start:].lstrip())
+    return f"{head[:start]}-- {head[start:]} {sep.lstrip()}{rest}"
+
+
 class NycodeAgent(Pi):  # type: ignore[misc]
     @staticmethod
     @override
@@ -131,8 +160,16 @@ class NycodeAgent(Pi):  # type: ignore[misc]
     async def run(
         self, instruction: str, environment: BaseEnvironment, context: Any
     ) -> None:
-        self._quoted_instruction = shlex.quote(instruction)
-        await super().run(instruction, environment, context)
+        self._in_run = True
+        self._rewrote_run_command = False
+        try:
+            await super().run(instruction, environment, context)
+            if not self._rewrote_run_command:
+                raise RuntimeError(
+                    "Harbor Pi.run() did not invoke expected 'pi --print --mode json' command via exec_as_agent"
+                )
+        finally:
+            self._in_run = False
 
     @override
     async def exec_as_agent(
@@ -145,14 +182,19 @@ class NycodeAgent(Pi):  # type: ignore[misc]
     ) -> Any:
         # The base run() builds `... pi --print --mode json ...`; point it at the bundled cli.js under nvm's node.
         if "pi --print --mode json" in command:
+            # An instruction starting with "-" is parsed as an option: end options before the trailing instruction.
+            command = _dashdash(command)
             command = command.replace(
                 "pi --print --mode json",
                 f"node {shlex.quote(_CLI)} --print --mode json",
                 1,
             )
-            # An instruction starting with "-" is parsed as an option: end options first.
-            quoted = getattr(self, "_quoted_instruction", None)
-            if quoted and f" {quoted} " in command:
-                command = command.replace(f" {quoted} ", f" -- {quoted} ", 1)
             env = {**(env or {}), **_agent_env()}
+            self._rewrote_run_command = True
+        elif getattr(self, "_in_run", False) and re.search(
+            r"(?:^|[;&|]\s*|\s)pi\s+.*(?:--print|--mode\b)", command
+        ):
+            raise RuntimeError(
+                f"Harbor Pi.run() emitted unexpected pi invocation without 'pi --print --mode json': {command}"
+            )
         return await super().exec_as_agent(environment, command, env, cwd, timeout_sec)

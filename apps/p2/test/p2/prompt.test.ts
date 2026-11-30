@@ -1,15 +1,32 @@
 // Prompt resources: the app guide, global and project AGENTS.md and skills reach the model, and edits apply live.
 
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import type { ConversationView } from "@nycode/durable";
-import { BACKGROUND_CONTEXT } from "@p2/app/v1";
+import type { ConversationId, ConversationView } from "@nycode/durable";
+import type { ExecutionEnv } from "@nycode/durable/env";
+import { NodeExecutionEnv } from "@nycode/durable/env/node";
+import { BACKGROUND_CONTEXT, constant, Session } from "@p2/app/v1";
+import { type HarnessParts, type Location, SessionLocation, type WorkerParts } from "@p2/app/v1/worker";
 import { Chat } from "../../plugins/chat/contract.ts";
+import { PromptResources } from "../../plugins/prompt/contract.ts";
+import promptWorker from "../../plugins/prompt/worker.ts";
 import { SessionLock, Sessions } from "../../plugins/sessions/contract.ts";
 import type { RefIn } from "../../src/runtime/chord.ts";
-import { type Fixture, holdIn, startFixture, until } from "./helpers.ts";
+import { SERVER } from "../../src/runtime/principals.ts";
+import {
+	APP,
+	type Fixture,
+	holdIn,
+	memoryLinkPair,
+	startFixture,
+	TEST,
+	testHost,
+	until,
+	workerFacet,
+} from "./helpers.ts";
 
 /** The system sections in effect: the latest value of each, replayed from `nycode.system` entries. */
 function sections(view: ConversationView | null | undefined): Record<string, string> {
@@ -43,6 +60,15 @@ describe("prompt resources (fake provider)", () => {
 			join(fixture.dataDir, "skills", "deploy", "SKILL.md"),
 			"---\nname: deploy\ndescription: Deploys the app.\n---\nRun the deploy script.",
 		);
+		await mkdir(join(fixture.workspace, ".nycode", "skills", "lint"), { recursive: true });
+		await writeFile(
+			join(fixture.workspace, ".nycode", "skills", "lint", "SKILL.md"),
+			"---\nname: lint\ndescription: Lints the project.\n---\nRun the project linter.",
+		);
+		await mkdir(join(fixture.dataDir, "prompts"), { recursive: true });
+		await writeFile(join(fixture.dataDir, "prompts", "global-tpl.md"), "Global template body: $1");
+		await mkdir(join(fixture.workspace, ".nycode", "prompts"), { recursive: true });
+		await writeFile(join(fixture.workspace, ".nycode", "prompts", "project-tpl.md"), "Project template body: $1");
 		const owner = fixture.browser();
 		session = (
 			await (await holdIn(owner, Sessions, {}, "owner")).create({ cwd: fixture.workspace }, BACKGROUND_CONTEXT)
@@ -86,5 +112,172 @@ describe("prompt resources (fake provider)", () => {
 		assert.match(prompt["agents-md"] ?? "", /Project rule/);
 		assert.doesNotMatch(prompt.skills ?? "", /deploy/);
 		await locks.set({ session, lock: null }, BACKGROUND_CONTEXT);
+	});
+
+	it("hides and refuses to expand global skills and templates in a locked session with instructions:false", async () => {
+		const owner = fixture.browser();
+		const locks = await holdIn(owner, SessionLock, {}, "owner");
+		const resources = await holdIn(owner, PromptResources, { session, conversation: 1 }, "participant");
+		try {
+			await until(
+				resources.templates,
+				(items) =>
+					items.some((item) => item.name === "global-tpl") && items.some((item) => item.name === "project-tpl"),
+			);
+			await until(
+				resources.skills,
+				(items) => items.some((item) => item.name === "deploy") && items.some((item) => item.name === "lint"),
+			);
+			assert.equal(
+				(await resources.expand({ text: "/global-tpl hi" }, BACKGROUND_CONTEXT)).text,
+				"Global template body: hi",
+			);
+
+			await locks.set(
+				{ session, lock: { mcp: [], projectMcp: false, instructions: false, capabilities: [] } },
+				BACKGROUND_CONTEXT,
+			);
+			const lockedTemplates = await until(
+				resources.templates,
+				(items) => !items.some((item) => item.name === "global-tpl"),
+			);
+			assert.deepEqual(
+				lockedTemplates.map((item) => item.name),
+				["project-tpl"],
+			);
+			const lockedSkills = await until(resources.skills, (items) => !items.some((item) => item.name === "deploy"));
+			assert.deepEqual(
+				lockedSkills.map((item) => item.name),
+				["lint"],
+			);
+
+			assert.deepEqual(await resources.expand({ text: "/global-tpl secret" }, BACKGROUND_CONTEXT), {
+				text: "/global-tpl secret",
+			});
+			assert.deepEqual(await resources.expand({ text: "/skill:deploy" }, BACKGROUND_CONTEXT), {
+				text: "/skill:deploy",
+			});
+			assert.equal(
+				(await resources.expand({ text: "/project-tpl ok" }, BACKGROUND_CONTEXT)).text,
+				"Project template body: ok",
+			);
+			const lintExpanded = await resources.expand({ text: "/skill:lint" }, BACKGROUND_CONTEXT);
+			assert.deepEqual(lintExpanded.skill, { name: "lint" });
+			assert.match(lintExpanded.text, /Run the project linter\./);
+
+			await locks.set(
+				{ session, lock: { mcp: [], projectMcp: false, instructions: true, capabilities: [] } },
+				BACKGROUND_CONTEXT,
+			);
+			await until(resources.templates, (items) => items.some((item) => item.name === "global-tpl"));
+			assert.equal(
+				(await resources.expand({ text: "/global-tpl back" }, BACKGROUND_CONTEXT)).text,
+				"Global template body: back",
+			);
+		} finally {
+			await locks.set({ session, lock: null }, BACKGROUND_CONTEXT);
+		}
+	});
+});
+
+describe("prompt worker startup load gating", () => {
+	it("waits for the first local prompt-resource load in expand while staying non-blocking for remote conversations", async (t) => {
+		const root = await mkdtemp(join(tmpdir(), "p2-prompt-expand-"));
+		t.after(() => rm(root, { recursive: true, force: true }));
+		const dataDir = join(root, "data");
+		const cwd = join(root, "workspace");
+		await mkdir(join(dataDir, "prompts"), { recursive: true });
+		await mkdir(cwd, { recursive: true });
+		await writeFile(join(dataDir, "prompts", "greet.md"), "Hello $1!");
+
+		let releaseLocal!: () => void;
+		const localGate = new Promise<void>((resolve) => {
+			releaseLocal = resolve;
+		});
+		let localListStarted!: () => void;
+		const localListBegan = new Promise<void>((resolve) => {
+			localListStarted = resolve;
+		});
+		let blockedLocalOnce = false;
+		const realLocal = new NodeExecutionEnv({ cwd });
+		const delayedLocal: ExecutionEnv = Object.create(realLocal, {
+			listDir: {
+				value: async (path: string, context: Parameters<ExecutionEnv["listDir"]>[1]) => {
+					if (!blockedLocalOnce) {
+						blockedLocalOnce = true;
+						localListStarted();
+						await localGate;
+					}
+					return realLocal.listDir(path, context);
+				},
+			},
+		});
+
+		let releaseRemote!: () => void;
+		const remoteGate = new Promise<void>((resolve) => {
+			releaseRemote = resolve;
+		});
+		const delayedRemote: ExecutionEnv = Object.create(realLocal, {
+			absolutePath: {
+				value: async () => {
+					await remoteGate;
+					return { ok: true as const, value: cwd };
+				},
+			},
+		});
+
+		const sessionLocation = { env: null as string | null, cwd };
+		const remoteLocation = { env: "remote-box", cwd: "/remote" };
+		const server = await testHost({
+			facets: [],
+			stubs: [[SessionLock, { variant: "worker", lock: constant(null) }]],
+		});
+		const fixture = await testHost({
+			kind: "worker",
+			address: Session({ id: "s1" }),
+			facets: [
+				workerFacet({
+					worker: {
+						init: { app: APP, dataDir } as WorkerParts["init"],
+						location: new SessionLocation(sessionLocation),
+					},
+					harness: {
+						environments: {
+							session: sessionLocation,
+							locate: async (id: ConversationId) => (id === 2 ? remoteLocation : sessionLocation),
+							at: async (at: Location) => (at.env ? delayedRemote : delayedLocal),
+						},
+					} as unknown as HarnessParts,
+				}),
+				promptWorker,
+			],
+		});
+		const [down, up] = memoryLinkPair();
+		server.host.accept(down, { principal: { kind: "worker", session: "s1", generation: 1 } }, TEST);
+		fixture.host.connect(up, { principal: SERVER }, TEST);
+		t.after(async () => {
+			releaseLocal();
+			releaseRemote();
+			await fixture.close();
+			await server.close();
+		});
+
+		const owner = fixture.client({ kind: "owner", access: "local" });
+		const localResources = await holdIn(owner, PromptResources, { session: "s1", conversation: 1 }, "participant");
+		await localListBegan;
+
+		let settled = false;
+		const expanding = localResources.expand({ text: "/greet world" }, TEST).then((result) => {
+			settled = true;
+			return result;
+		});
+		await new Promise((resolve) => setTimeout(resolve, 30));
+		assert.equal(settled, false, "local expand must wait for the first prompt-resource load");
+		releaseLocal();
+		assert.deepEqual(await expanding, { text: "Hello world!" });
+
+		// Remote environments stay non-blocking: expand resolves immediately even while initial remote load is pending.
+		const remoteResources = await holdIn(owner, PromptResources, { session: "s1", conversation: 2 }, "participant");
+		assert.deepEqual(await remoteResources.expand({ text: "/greet remote" }, TEST), { text: "/greet remote" });
 	});
 });

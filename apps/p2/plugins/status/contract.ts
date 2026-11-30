@@ -123,16 +123,20 @@ export const StatusReport = local("p2.status-report", {
 	members: { push: method() },
 });
 
-/**
- * Owner-only retry of a failed session worker; reading status never starts it. `restart` answers once the new worker
- * runs, or fails with why it could not start (`worker_failed`).
- */
-export const WorkerControl = remote("p2.worker-control", {
+/** Version 1: only `restart` (clients built before `stop` still bind via `accepts`). */
+const WorkerControlV1 = remote("p2.worker-control", {
 	version: 1,
 	params: { session: param.str() },
 	hostAddress: serverHost,
 	variants: { owner: { methods: { restart: method() } } },
 });
+
+/**
+ * Owner-only control of a session worker; reading status never starts it. `restart` answers once the new worker
+ * runs, or fails with why it could not start (`worker_failed`). `stop` stops the worker without starting a new one
+ * when nobody holds it (version 2; version 1 clients still bind via `accepts`).
+ */
+export const WorkerControl = evolve(WorkerControlV1, (e) => e.addMethod("owner", "stop", obj({}), nul()));
 
 /**
  * What a page shows about its session: how many viewers (distinct `viewer` params holding it: a page holds one for its

@@ -15,6 +15,7 @@ import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
 import { startOAuthCallbackServer, waitForCallbackOrManualInput } from "./callback-server.ts";
 import { generatePKCE } from "./pkce.ts";
+import { redactOAuthText } from "./token-validation.ts";
 
 const AUTHORIZE_URL = "https://openrouter.ai/auth";
 const TOKEN_URL = "https://openrouter.ai/api/v1/auth/keys";
@@ -95,7 +96,9 @@ async function exchangeAuthorizationCode(
 
 	if (!response.ok) {
 		const detail = errorDetail(body);
-		throw new Error(`OpenRouter OAuth key exchange failed (HTTP ${response.status})${detail ? `: ${detail}` : ""}`);
+		throw new Error(
+			`OpenRouter OAuth key exchange failed (HTTP ${response.status})${detail ? `: ${redactOAuthText(detail)}` : ""}`,
+		);
 	}
 
 	if (typeof body.key !== "string" || body.key.length === 0) {

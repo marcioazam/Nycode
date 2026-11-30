@@ -653,6 +653,7 @@ export class SettingsSelectorComponent extends Container {
 								}
 								return items;
 							},
+							canSelect: (value) => value !== "__none__",
 							preselect: () => currentModelKey ?? currentDefaultModelKey,
 							searchable: true,
 							layout: MODEL_PICKER_LAYOUT,

@@ -6,6 +6,7 @@
 
 import { createHash } from "node:crypto";
 import type { McpFetch } from "../auth-provider.ts";
+import { createSameOriginFetch } from "../transports/redirect.ts";
 import type { OAuthClientMetadataDocument } from "./flow.ts";
 import { McpOAuthProvider, type McpOAuthStateStore } from "./provider.ts";
 import type { AuthorizationServerMetadata, OAuthClientInformationMixed } from "./types.ts";
@@ -177,11 +178,12 @@ export function registeredRedirectUrls(client: OAuthClientInformationMixed | und
  */
 const OAUTH_REQUEST_TIMEOUT_MS = 15_000;
 
-/** `fetch` with `OAUTH_REQUEST_TIMEOUT_MS` per request, on top of the request's own signal. */
+/** `fetch` with `OAUTH_REQUEST_TIMEOUT_MS` per request and same-origin redirect enforcement, on top of the request's own signal. */
 export function timedFetch(fetch: McpFetch = globalThis.fetch): McpFetch {
+	const safeFetch = createSameOriginFetch(fetch);
 	return (input, init) => {
 		const timeout = AbortSignal.timeout(OAUTH_REQUEST_TIMEOUT_MS);
-		return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
+		return safeFetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout });
 	};
 }
 

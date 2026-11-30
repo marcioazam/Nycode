@@ -168,7 +168,7 @@ describe("parseArgs", () => {
 			expect(result.messages).toEqual([]);
 			expect(result.unknownFlags.size).toBe(0);
 			expect(result.diagnostics).toEqual([
-				{ type: "error", message: `Invalid mode "${mode}". Valid values: text, json, rpc` },
+				{ type: "error", message: `Invalid mode "${mode}". Valid values: text, json, rpc, acp` },
 			]);
 		});
 
@@ -176,7 +176,7 @@ describe("parseArgs", () => {
 			const result = parseArgs(["--mode"]);
 			expect(result.mode).toBeUndefined();
 			expect(result.unknownFlags.size).toBe(0);
-			expect(result.diagnostics).toEqual([{ type: "error", message: "--mode requires text, json, or rpc" }]);
+			expect(result.diagnostics).toEqual([{ type: "error", message: "--mode requires text, json, rpc, or acp" }]);
 		});
 
 		test("does not consume another option as a --mode value", () => {
@@ -184,13 +184,13 @@ describe("parseArgs", () => {
 			expect(result.mode).toBeUndefined();
 			expect(result.version).toBe(true);
 			expect(result.unknownFlags.size).toBe(0);
-			expect(result.diagnostics).toEqual([{ type: "error", message: "--mode requires text, json, or rpc" }]);
+			expect(result.diagnostics).toEqual([{ type: "error", message: "--mode requires text, json, rpc, or acp" }]);
 		});
 
 		test("reports an invalid --mode value after a valid one", () => {
 			const result = parseArgs(["--mode", "json", "--mode", "yaml"]);
 			expect(result.diagnostics).toEqual([
-				{ type: "error", message: 'Invalid mode "yaml". Valid values: text, json, rpc' },
+				{ type: "error", message: 'Invalid mode "yaml". Valid values: text, json, rpc, acp' },
 			]);
 		});
 	});
@@ -545,6 +545,79 @@ describe("parseArgs", () => {
 			const result = parseArgs(["--unknown-flag=value"]);
 			expect(result.unknownFlags.get("unknown-flag")).toBe("value");
 		});
+
+		test("does not let built-in boolean extension flags swallow a following positional prompt", () => {
+			const planResult = parseArgs(["-p", "--plan", "summarize repo"]);
+			expect(planResult.print).toBe(true);
+			expect(planResult.unknownFlags.get("plan")).toBe(true);
+			expect(planResult.messages).toEqual(["summarize repo"]);
+			expect(planResult.diagnostics).toEqual([]);
+
+			const strictMcpResult = parseArgs(["-p", "--strict-mcp-config", "check servers"]);
+			expect(strictMcpResult.print).toBe(true);
+			expect(strictMcpResult.unknownFlags.get("strict-mcp-config")).toBe(true);
+			expect(strictMcpResult.messages).toEqual(["check servers"]);
+			expect(strictMcpResult.diagnostics).toEqual([]);
+		});
+
+		test("preserves positional prompt after custom boolean extension flags when flag types are provided", () => {
+			const extensionFlags = new Map<string, { type: "boolean" | "string" }>([
+				["custom-bool", { type: "boolean" }],
+				["custom-str", { type: "string" }],
+			]);
+			const boolResult = parseArgs(["-p", "--custom-bool", "summarize repo"], extensionFlags);
+			expect(boolResult.print).toBe(true);
+			expect(boolResult.unknownFlags.get("custom-bool")).toBe(true);
+			expect(boolResult.messages).toEqual(["summarize repo"]);
+
+			const strResult = parseArgs(["-p", "--custom-str", "val", "summarize repo"], extensionFlags);
+			expect(strResult.print).toBe(true);
+			expect(strResult.unknownFlags.get("custom-str")).toBe("val");
+			expect(strResult.messages).toEqual(["summarize repo"]);
+		});
+	});
+
+	describe("equals-syntax headless flags", () => {
+		test.each(["text", "json", "rpc"] as const)("parses --mode=%s", (mode) => {
+			const result = parseArgs([`--mode=${mode}`]);
+			expect(result.mode).toBe(mode);
+			expect(result.unknownFlags.size).toBe(0);
+			expect(result.diagnostics).toEqual([]);
+		});
+
+		test.each(["yaml", ""])("rejects invalid --mode=%s", (mode) => {
+			const result = parseArgs([`--mode=${mode}`]);
+			expect(result.mode).toBeUndefined();
+			expect(result.unknownFlags.size).toBe(0);
+			expect(result.diagnostics).toEqual([
+				{ type: "error", message: `Invalid mode "${mode}". Valid values: text, json, rpc, acp` },
+			]);
+		});
+
+		test("parses --export=value and rejects empty --export=", () => {
+			const ok = parseArgs(["--export=session.jsonl", "out.html"]);
+			expect(ok.export).toBe("session.jsonl");
+			expect(ok.messages).toEqual(["out.html"]);
+			expect(ok.unknownFlags.size).toBe(0);
+			expect(ok.diagnostics).toEqual([]);
+
+			const empty = parseArgs(["--export="]);
+			expect(empty.export).toBeUndefined();
+			expect(empty.unknownFlags.size).toBe(0);
+			expect(empty.diagnostics).toEqual([{ type: "error", message: "--export requires a file path" }]);
+		});
+
+		test("parses --list-models=pattern and empty --list-models=", () => {
+			const withPattern = parseArgs(["--list-models=claude"]);
+			expect(withPattern.listModels).toBe("claude");
+			expect(withPattern.unknownFlags.size).toBe(0);
+			expect(withPattern.diagnostics).toEqual([]);
+
+			const empty = parseArgs(["--list-models="]);
+			expect(empty.listModels).toBe(true);
+			expect(empty.unknownFlags.size).toBe(0);
+			expect(empty.diagnostics).toEqual([]);
+		});
 	});
 
 	describe("complex combinations", () => {
@@ -567,5 +640,14 @@ describe("parseArgs", () => {
 			expect(result.fileArgs).toEqual(["prompt.md"]);
 			expect(result.messages).toEqual(["Do the task"]);
 		});
+	});
+});
+
+// Audit finding 21: ACP is a run mode.
+describe("parseArgs --mode acp", () => {
+	test("accepts acp", () => {
+		const result = parseArgs(["--mode", "acp"]);
+		expect(result.mode).toBe("acp");
+		expect(result.diagnostics).toEqual([]);
 	});
 });

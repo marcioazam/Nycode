@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "fs";
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "fs";
 import ignore from "ignore";
 import { basename, dirname, join, relative, resolve, sep } from "path";
 import { CONFIG_DIR_NAME, getAgentDir } from "../config.ts";
@@ -12,8 +12,11 @@ const MAX_NAME_LENGTH = 64;
 
 /** Max description length per spec */
 const MAX_DESCRIPTION_LENGTH = 1024;
+const SKILLS_CATALOG_MAX_DESCRIPTION_CHARS = 8000;
 
 const IGNORE_FILE_NAMES = [".gitignore", ".ignore", ".fdignore"];
+const MAX_SKILL_SCAN_DEPTH = 8;
+const SKIPPED_SKILL_DIRS = new Set(["node_modules", "dist", "build", ".venv", "__pycache__", "target"]);
 
 type IgnoreMatcher = ReturnType<typeof ignore>;
 
@@ -176,11 +179,24 @@ function loadSkillsFromDirInternal(
 	includeRootFiles: boolean,
 	ignoreMatcher?: IgnoreMatcher,
 	rootDir?: string,
+	depth = 0,
+	visitedRealpaths = new Set<string>(),
 ): LoadSkillsResult {
 	const skills: Skill[] = [];
 	const diagnostics: ResourceDiagnostic[] = [];
 
-	if (!existsSync(dir)) {
+	if (depth > MAX_SKILL_SCAN_DEPTH || !existsSync(dir)) {
+		return { skills, diagnostics };
+	}
+
+	// A symlinked directory pointing back at an ancestor would otherwise be walked again on every level.
+	try {
+		const canonicalDir = realpathSync(dir);
+		if (visitedRealpaths.has(canonicalDir)) {
+			return { skills, diagnostics };
+		}
+		visitedRealpaths.add(canonicalDir);
+	} catch {
 		return { skills, diagnostics };
 	}
 
@@ -225,8 +241,8 @@ function loadSkillsFromDirInternal(
 				continue;
 			}
 
-			// Skip node_modules to avoid scanning dependencies
-			if (entry.name === "node_modules") {
+			// Skip heavy dependency/build directories
+			if (SKIPPED_SKILL_DIRS.has(entry.name)) {
 				continue;
 			}
 
@@ -253,7 +269,7 @@ function loadSkillsFromDirInternal(
 			}
 
 			if (isDirectory) {
-				const subResult = loadSkillsFromDirInternal(fullPath, source, false, ig, root);
+				const subResult = loadSkillsFromDirInternal(fullPath, source, false, ig, root, depth + 1, visitedRealpaths);
 				skills.push(...subResult.skills);
 				diagnostics.push(...subResult.diagnostics);
 				continue;
@@ -272,6 +288,30 @@ function loadSkillsFromDirInternal(
 	} catch {}
 
 	return { skills, diagnostics };
+}
+
+/**
+ * The frontmatter of a SKILL.md whose YAML failed to parse, read as one `key: value` per line, as Codex does for
+ * the common `description: Deploy AWS: ECS` mistake. Undefined unless every line is such a plain pair, one value holds
+ * `: `, and `name` and `description` are present.
+ */
+function parseFlatFrontmatter(content: string): SkillFrontmatter | undefined {
+	const normalized = content.replace(/\r\n?/g, "\n");
+	if (!normalized.startsWith("---\n")) return undefined;
+	const end = normalized.indexOf("\n---", 3);
+	if (end === -1) return undefined;
+	const fields: Record<string, string> = {};
+	for (const line of normalized.slice(4, end).split("\n")) {
+		if (line.trim() === "") continue;
+		const match = /^([A-Za-z][\w-]*):[ \t]*(.*)$/.exec(line);
+		if (!match?.[1]) return undefined;
+		const value = (match[2] ?? "").trim();
+		// A value opening a YAML flow, quote, block or tag is genuinely malformed, not the colon mistake.
+		if (/^[[{"'|>&*!%@`]/.test(value)) return undefined;
+		fields[match[1]] = value;
+	}
+	const colonMistake = Object.values(fields).some((value) => value.includes(": "));
+	return colonMistake && fields.name && fields.description ? (fields as SkillFrontmatter) : undefined;
 }
 
 function loadSkillFromFile(
@@ -294,11 +334,20 @@ function loadSkillFromFile(
 	try {
 		({ frontmatter } = parseFrontmatter<SkillFrontmatter>(rawContent));
 	} catch (error) {
-		if (isDeclaredSkill) {
-			const message = error instanceof Error ? error.message : "failed to parse skill file";
-			diagnostics.push({ type: "warning", message, path: filePath });
+		const repaired = parseFlatFrontmatter(rawContent);
+		if (!repaired) {
+			if (isDeclaredSkill) {
+				const message = error instanceof Error ? error.message : "failed to parse skill file";
+				diagnostics.push({ type: "warning", message, path: filePath });
+			}
+			return { skill: null, diagnostics };
 		}
-		return { skill: null, diagnostics };
+		frontmatter = repaired;
+		diagnostics.push({
+			type: "warning",
+			message: "frontmatter is not valid YAML (quote values containing ': '); repaired as one key per line",
+			path: filePath,
+		});
 	}
 
 	const description = frontmatter.description;
@@ -374,10 +423,17 @@ export function formatSkillsForPrompt(skills: Skill[], fileReadTool: "read" | "b
 		"<available_skills>",
 	];
 
+	// Under NYCODE_CONTEXT_BUDGET=1 the catalog stops growing with descriptions past ~8,000 characters: later skills
+	// keep their name and location, so they stay invocable, but drop the description.
+	const budgeted = process.env.NYCODE_CONTEXT_BUDGET === "1";
+	let descriptionChars = 0;
 	for (const skill of visibleSkills) {
+		const description = budgeted ? skill.description.slice(0, MAX_DESCRIPTION_LENGTH) : skill.description;
+		descriptionChars += description.length;
 		lines.push("  <skill>");
 		lines.push(`    <name>${escapeXml(skill.name)}</name>`);
-		lines.push(`    <description>${escapeXml(skill.description)}</description>`);
+		if (!budgeted || descriptionChars <= SKILLS_CATALOG_MAX_DESCRIPTION_CHARS)
+			lines.push(`    <description>${escapeXml(description)}</description>`);
 		lines.push(`    <location>${escapeXml(skill.filePath)}</location>`);
 		lines.push("  </skill>");
 	}

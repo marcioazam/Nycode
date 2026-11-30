@@ -342,6 +342,10 @@ export class TranscriptView implements Component {
 	/** Line count of the last render. */
 	private renderedHeight = 0;
 	private pendingAnchor: TranscriptAnchor | undefined;
+	/** Whether the synced transcript has older entries before the first item. */
+	private earlier = false;
+	/** The oldest rendered item key for which `onTop` already ran while at scrollTop 0 (`null` when empty). */
+	private topRequestedFor: string | null | undefined = undefined;
 	/** Called when the reader reached the top: load older history. */
 	onTop: (() => void) | undefined;
 	/** Called for each gap shown in the viewport: load its entries. */
@@ -382,6 +386,8 @@ export class TranscriptView implements Component {
 		this.views = next;
 		this.order = order;
 		this.keys = items.map((item) => item.key);
+		this.earlier = transcript?.earlier ?? false;
+		if (!this.earlier) this.topRequestedFor = undefined;
 	}
 
 	/** Drops every component, e.g. when renderers changed; the next sync recreates them. */
@@ -390,6 +396,8 @@ export class TranscriptView implements Component {
 		this.views.clear();
 		this.order = [];
 		this.keys = [];
+		this.earlier = false;
+		this.topRequestedFor = undefined;
 	}
 
 	setState(state: Partial<ViewState>): void {
@@ -489,7 +497,14 @@ export class TranscriptView implements Component {
 		const scroll = this.scroll;
 		if (!scroll || scroll.viewportHeight === 0 || this.pendingAnchor) return;
 		// At the top of a laid-out viewport (or everything fits): older history may continue above.
-		if (scroll.scrollTop === 0) this.onTop?.();
+		if (scroll.scrollTop > 0) this.topRequestedFor = undefined;
+		else if (this.earlier) {
+			const topKey = this.rendered[0]?.key ?? null;
+			if (this.topRequestedFor !== topKey) {
+				this.topRequestedFor = topKey;
+				this.onTop?.();
+			}
+		}
 		const rendered = this.rendered;
 		rendered.forEach(({ start, item }, index) => {
 			const end = rendered[index + 1]?.start ?? this.renderedHeight;

@@ -2,6 +2,7 @@
 // `permissions.engine` only accepts "native". An engine that throws or a value other than "native" denies the call
 // (C-F8-12).
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
+import { consumeLastPermissionSteerNote } from "../../extensions/_shared/ui/permission-steer.ts";
 import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
 import { isBypassOn } from "./bypass-state.ts";
@@ -9,7 +10,7 @@ import { globalPermissionsEngine } from "./global-settings.ts";
 import { decide } from "./guard/decide.ts";
 
 /** The tools the embedded guard judges: its hook matcher in settings-defaults.ts is `Bash|run|Edit|Write|Read|Grep`. */
-const GUARDED_TOOLS = new Set(["Bash", "run", "Edit", "Write", "Read", "Grep"]);
+const GUARDED_TOOLS = new Set(["Bash", "PowerShell", "run", "Edit", "Write", "Read", "Grep"]);
 
 /** What the gate needs from the session: a way to reach the UI. The engine comes from the global settings.json only. */
 export interface GateHost {
@@ -29,7 +30,7 @@ function engineUnavailable(engine: string): string | undefined {
 /** The native engine's outcome for one call; throws when the engine does, and the caller denies the call. */
 function nativeOutcome(toolName: string, input: unknown, cwd: string): NativeOutcome {
 	const call = claudePreCall(toolName, input, cwd);
-	const tool = call.name ?? (toolName === "run" ? "run" : undefined);
+	const tool = toolName === "powershell" ? "PowerShell" : (call.name ?? (toolName === "run" ? "run" : undefined));
 	if (tool === undefined || !GUARDED_TOOLS.has(tool)) return { kind: "pass" };
 	const rawInput = input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
 	const verdict = decide({
@@ -70,7 +71,11 @@ export async function gateToolCall(
 		if (outcome.kind === "pass") return undefined;
 		if (outcome.kind === "block") return { block: true, reason: outcome.reason };
 		if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, outcome.reason))) return undefined;
-		// A declined prompt ends the run, with the user there to say what next; without a UI the model sees the reason.
+		const steerNote = ctx.hasUI ? consumeLastPermissionSteerNote() : undefined;
+		if (steerNote) {
+			return { block: true, reason: `${outcome.reason}\nUser feedback: ${steerNote}` };
+		}
+		// A declined prompt without inline steering ends the run, with the user there to say what next; without a UI the model sees the reason.
 		return ctx.hasUI
 			? { block: true, reason: outcome.reason, terminate: true }
 			: { block: true, reason: outcome.reason };

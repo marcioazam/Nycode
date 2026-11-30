@@ -72,11 +72,15 @@ export function isCacheWarmingReplayable(model: Model<Api>, options: SimpleStrea
 }
 
 /**
- * The options of a refresh: the request's own, capped at one output token, without retries, and without replacing the
- * conversation's provider thread state (the refresh repeats the last request).
+ * The options of a refresh: the request's own, capped at `maxTokens` (default 1, or 0 for zero-output prewarm on
+ * endpoints that accept it), without retries, and without replacing the conversation's provider thread state.
  */
-export function getCacheWarmingRequestOptions<T extends SimpleStreamOptions>(options: T, signal: AbortSignal): T {
-	return { ...options, maxTokens: 1, disableContinuation: true, maxRetries: 0, signal };
+export function getCacheWarmingRequestOptions<T extends SimpleStreamOptions>(
+	options: T,
+	signal: AbortSignal,
+	maxTokens = 1,
+): T {
+	return { ...options, maxTokens, disableContinuation: true, maxRetries: 0, signal };
 }
 
 /** Decide whether refreshing the cache entry of a `promptTokens`-token request pays for itself in `phase`. */

@@ -54,6 +54,7 @@ describe("web composer file completion", { skip: !browserTests }, () => {
 		fixture = await startFixture({ web: true });
 		mkdirSync(join(fixture.workspace, "src"));
 		writeFileSync(join(fixture.workspace, "src/parser.ts"), "");
+		writeFileSync(join(fixture.workspace, "nycode.ts"), "");
 		writeFileSync(join(fixture.workspace, "pipe.ts"), "");
 		writeFileSync(join(fixture.workspace, "README.md"), "");
 		id = (
@@ -93,9 +94,13 @@ describe("web composer file completion", { skip: !browserTests }, () => {
 	});
 
 	it("never completes @nycode as a file; out-of-scope prefixes show the hint", async () => {
-		await browser.call("Input.insertText", { text: "ask @nycode" });
-		await new Promise((resolve) => setTimeout(resolve, 400));
-		assert(!(await popover(browser)).includes("pipe.ts"), "@nycode is the agent mention, not pipe.ts");
+		// Prove nycode.ts is indexed and matches a prefix, then completing @nycode suppresses file completion.
+		await browser.call("Input.insertText", { text: "ask @nycod" });
+		await browser.wait(`document.querySelector('.file-completion')?.textContent.includes('nycode.ts')`);
+		await browser.call("Input.insertText", { text: "e" });
+		await browser.wait(`!document.querySelector('.file-completion')`);
+		await new Promise((resolve) => setTimeout(resolve, 250));
+		assert.equal(await popover(browser), "", "@nycode is the agent mention, not nycode.ts");
 		await clear();
 		await browser.call("Input.insertText", { text: "see @../x" });
 		await browser.wait(`document.querySelector('.file-completion-hint')?.textContent.includes('session directory')`);

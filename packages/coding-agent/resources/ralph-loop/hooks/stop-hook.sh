@@ -127,15 +127,18 @@ fi
 
 # Check for completion promise (only if set)
 if [[ "$COMPLETION_PROMISE" != "null" ]] && [[ -n "$COMPLETION_PROMISE" ]]; then
-  # Extract text from <promise> tags using Perl for multiline support
-  # -0777 slurps entire input, s flag makes . match newlines
-  # .*? is non-greedy (takes FIRST tag), whitespace normalized
-  PROMISE_TEXT=$(echo "$LAST_OUTPUT" | perl -0777 -pe 's/.*?<promise>(.*?)<\/promise>.*/$1/s; s/^\s+|\s+$//g; s/\s+/ /g' 2>/dev/null || echo "")
+  NORMALIZED_COMPLETION_PROMISE=$(printf '%s' "$COMPLETION_PROMISE" | perl -0777 -pe 's/^\s+|\s+$//g; s/\s+/ /g' 2>/dev/null || echo "")
+
+  # Extract text from <promise> tags using Perl for multiline support.
+  # -0777 slurps entire input, s flag makes . match newlines.
+  # -ne prints nothing unless a <promise>...</promise> tag actually matched.
+  # .*? is non-greedy (takes FIRST tag), whitespace normalized.
+  PROMISE_TEXT=$(printf '%s' "$LAST_OUTPUT" | perl -0777 -ne 'if (/<promise>(.*?)<\/promise>/s) { my $p = $1; $p =~ s/^\s+|\s+$//g; $p =~ s/\s+/ /g; print $p; }' 2>/dev/null || echo "")
 
   # Use = for literal string comparison (not pattern matching)
   # == in [[ ]] does glob pattern matching which breaks with *, ?, [ characters
-  if [[ -n "$PROMISE_TEXT" ]] && [[ "$PROMISE_TEXT" = "$COMPLETION_PROMISE" ]]; then
-    echo "✅ Ralph loop: Detected <promise>$COMPLETION_PROMISE</promise>"
+  if [[ -n "$PROMISE_TEXT" ]] && [[ -n "$NORMALIZED_COMPLETION_PROMISE" ]] && [[ "$PROMISE_TEXT" = "$NORMALIZED_COMPLETION_PROMISE" ]]; then
+    echo "✅ Ralph loop: Detected <promise>$NORMALIZED_COMPLETION_PROMISE</promise>"
     rm "$RALPH_STATE_FILE"
     exit 0
   fi

@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
+import { sanitizeErrorText } from "@nycode/ai";
 import {
 	type AuthProvider,
 	type CallToolResult,
@@ -36,19 +37,69 @@ import {
 } from "@nycode/mcp/oauth";
 import { VERSION } from "../../../config.ts";
 import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../../core/resolve-config-value.ts";
+import { TOOL_TIMEOUTS_MS } from "../../../core/tools/timeouts.ts";
 import { sliceTail } from "../../../core/tools/truncate.ts";
+import { stripAnsi } from "../../../utils/ansi.ts";
 import type { McpServerEntry } from "../config.ts";
 import type { McpServerLog } from "../log.ts";
 import { createMcpAuthProvider, type McpOAuthCredentialStore } from "../oauth/oauth.ts";
 import type { McpResourceServer } from "../resources.ts";
 import type { McpToolCaller } from "../tools.ts";
+import { collectMcpSecrets, redactMcpText } from "./redact.ts";
 
 export { McpSignInCancelledError } from "@nycode/mcp/oauth";
 export { McpServerLog } from "../log.ts";
 export { McpOAuthCredentialStore, signInMcpServer } from "../oauth/oauth.ts";
+export { collectMcpSecrets, redactMcpText } from "./redact.ts";
 
-const DEFAULT_TIMEOUT_SECONDS = 60;
+const DEFAULT_STARTUP_TIMEOUT_MS = 15_000;
 const STDERR_TAIL_CHARS = 2_000;
+
+function resolveStartupTimeoutMs(requestTimeoutMs: number, overrideMs?: number): number {
+	if (overrideMs !== undefined && overrideMs > 0) return overrideMs;
+	const envRaw = process.env.NYCODE_MCP_STARTUP_TIMEOUT_MS;
+	if (envRaw) {
+		const parsed = Number.parseInt(envRaw, 10);
+		if (Number.isFinite(parsed) && parsed > 0) return parsed;
+	}
+	return Math.min(requestTimeoutMs, DEFAULT_STARTUP_TIMEOUT_MS);
+}
+
+/**
+ * Truncate, strip ANSI/VT escapes, drop a cut leading line when truncated, and mask credentials
+ * from stdio server stderr before surfacing it in diagnostics.
+ */
+export function formatSanitizedStderrTail(rawStderr: string, maxChars = STDERR_TAIL_CHARS): string | undefined {
+	const cleaned = stripAnsi(rawStderr).trim();
+	if (!cleaned) return undefined;
+	let tail = sliceTail(cleaned, maxChars);
+	if (tail.length < cleaned.length) {
+		const firstNewline = tail.indexOf("\n");
+		if (firstNewline !== -1 && firstNewline + 1 < tail.length) {
+			tail = tail.slice(firstNewline + 1);
+		}
+	}
+	return sanitizeErrorText(tail.trim(), maxChars) || undefined;
+}
+
+/**
+ * True when an MCP call failed because the server session expired (`McpSessionExpiredError`,
+ * JSON-RPC `-32001`, `"Session not found"`) or the idle transport dropped (`ECONNRESET`, `EPIPE`,
+ * `UND_ERR_SOCKET`, `"Transport is closed"`) before executing the request, making a single
+ * transparent reconnect + retry safe.
+ */
+export function isRecoverableMcpSessionError(error: unknown): boolean {
+	if (error instanceof McpSessionExpiredError) return true;
+	if (error instanceof McpError) {
+		if (error.code === -32001) return true;
+		if (/\b(?:session\s+(?:not\s+found|expired|invalid|closed)|unknown\s+session)\b/i.test(error.message)) {
+			return true;
+		}
+	}
+	const msg = errorMessage(error);
+	return /\b(?:ECONNRESET|EPIPE|ECONNREFUSED|UND_ERR_SOCKET)\b|(?:transport|connection)\s+(?:is\s+)?closed/i.test(msg);
+}
+
 /** Delays between attempts to connect to an HTTP server that failed with a transient error. */
 const CONNECT_RETRY_DELAYS_MS = [250, 1_000];
 /**
@@ -59,6 +110,19 @@ const CONNECT_RETRY_DELAYS_MS = [250, 1_000];
  * state (an open page, a session) is never lost.
  */
 const UNUSED_CLOSE_MS = 30_000;
+/** Coalesce window for bursts of `notifications/tools/list_changed` per client. */
+const DEFAULT_TOOLS_REFRESH_COALESCE_MS = 250;
+
+interface ToolRefreshState {
+	requestedRevision: number;
+	completedRevision: number;
+	appliedRevision: number;
+	running: Promise<void> | undefined;
+	timer: ReturnType<typeof setTimeout> | undefined;
+	burstCount: number;
+	lastFinishedAt: number;
+	closed: boolean;
+}
 
 /**
  * `disconnected`: the connection dropped (for example the stdio server exited); the next call
@@ -112,10 +176,18 @@ export function createDefaultTransport(
 ): McpTransport {
 	const { config, name } = entry;
 	if ("url" in config) {
+		const resolvedHeaders = resolveHeadersOrThrow(config.headers, `MCP server "${name}"`);
+		const clientSecret =
+			config.oauth?.clientSecret === undefined
+				? undefined
+				: resolveConfigValueOrThrow(config.oauth.clientSecret, `MCP server "${name}" oauth.clientSecret`);
+		const secrets = collectMcpSecrets([...Object.values(resolvedHeaders ?? {}), clientSecret]);
 		return new StreamableHttpTransport({
 			url: config.url,
-			headers: resolveHeadersOrThrow(config.headers, `MCP server "${name}"`),
+			headers: resolvedHeaders,
 			authProvider,
+			sanitizeError: (text) => redactMcpText(text, secrets),
+			allowCrossOriginRedirects: config.allowCrossOriginRedirects,
 		});
 	}
 	const env: Record<string, string> = {};
@@ -176,6 +248,11 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private used = false;
 	private unusedTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly unusedCloseMs: number;
+	/** Resolved secrets (headers, env, OAuth clientSecret, active token) redacted from errors. */
+	private activeSecrets: string[] = [];
+	private readonly startupTimeoutMs: number | undefined;
+	private readonly toolsRefreshCoalesceMs: number;
+	private readonly defaultTimeoutMs: number;
 
 	constructor(options: {
 		entry: McpServerEntry;
@@ -189,10 +266,19 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		onChange?: (connection: McpServerConnection) => void;
 		/** Receives the server's log messages (`notifications/message`). */
 		log?: McpServerLog;
+		/** Request timeout for a server without its own `timeout` (`tools.timeouts.mcp_call`). */
+		defaultTimeoutMs?: number;
 		/** Overrides UNUSED_CLOSE_MS (tests). */
 		unusedCloseMs?: number;
+		/** Overrides initial startup discovery timeout in milliseconds (tests). */
+		startupTimeoutMs?: number;
+		/** Coalesce window in milliseconds for `notifications/tools/list_changed` bursts. Default: 250. */
+		toolsRefreshCoalesceMs?: number;
 	}) {
 		this.unusedCloseMs = options.unusedCloseMs ?? UNUSED_CLOSE_MS;
+		this.startupTimeoutMs = options.startupTimeoutMs;
+		this.toolsRefreshCoalesceMs = options.toolsRefreshCoalesceMs ?? DEFAULT_TOOLS_REFRESH_COALESCE_MS;
+		this.defaultTimeoutMs = options.defaultTimeoutMs ?? TOOL_TIMEOUTS_MS.mcp_call.defaultMs;
 		this.entry = options.entry;
 		this.cwd = options.cwd;
 		this.createTransport = options.createTransport;
@@ -201,7 +287,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		this.log = options.log;
 		const url = this.oauthUrl;
 		const provider = "url" in this.entry.config ? this.entry.config.auth?.provider : undefined;
-		this.authProvider = url
+		const baseProvider = url
 			? createMcpAuthProvider({
 					serverUrl: url,
 					store: options.credentials.forServer(this.entry.name, url),
@@ -214,6 +300,56 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 				? // Read on every request, so the provider's refreshes apply; MCP stores no copy.
 					{ token: async () => options.providerToken?.(provider), settled: async () => {} }
 				: undefined;
+		this.authProvider = baseProvider
+			? {
+					...baseProvider,
+					token: async () => {
+						const tok = await baseProvider.token();
+						if (tok) this.recordSecrets([tok]);
+						return tok;
+					},
+				}
+			: undefined;
+		this.refreshConfiguredSecrets();
+	}
+
+	private recordSecrets(extra: Iterable<string | undefined>): void {
+		this.activeSecrets = collectMcpSecrets([...this.activeSecrets, ...extra]);
+	}
+
+	private refreshConfiguredSecrets(): void {
+		const raw: Array<string | undefined> = [];
+		const { config, name } = this.entry;
+		if ("url" in config) {
+			try {
+				const headers = resolveHeadersOrThrow(config.headers, `MCP server "${name}"`);
+				if (headers) raw.push(...Object.values(headers));
+			} catch {
+				// Config resolution errors are surfaced during connect().
+			}
+			if (config.oauth?.clientSecret !== undefined) {
+				try {
+					raw.push(
+						resolveConfigValueOrThrow(config.oauth.clientSecret, `MCP server "${name}" oauth.clientSecret`),
+					);
+				} catch {
+					// Config resolution errors are surfaced during connect()/signIn().
+				}
+			}
+		} else {
+			for (const [key, val] of Object.entries(config.env ?? {})) {
+				try {
+					raw.push(resolveConfigValueOrThrow(val, `MCP server "${name}" env "${key}"`));
+				} catch {
+					// Config resolution errors are surfaced during connect().
+				}
+			}
+		}
+		this.activeSecrets = collectMcpSecrets([...this.activeSecrets, ...raw]);
+	}
+
+	redactErrorText(text: string): string {
+		return redactMcpText(text, this.activeSecrets);
 	}
 
 	get name(): string {
@@ -225,7 +361,8 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	}
 
 	get timeoutMs(): number {
-		return (this.entry.config.timeout ?? DEFAULT_TIMEOUT_SECONDS) * 1000;
+		const { timeout } = this.entry.config;
+		return timeout === undefined ? this.defaultTimeoutMs : timeout * 1000;
 	}
 
 	/** Server URL when the server authenticates with OAuth. */
@@ -304,14 +441,18 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 					await new Promise((resolve) => setTimeout(resolve, CONNECT_RETRY_DELAYS_MS[0]));
 					continue;
 				}
-				if (error instanceof McpSessionExpiredError && attempt === 1) {
-					// The server no longer knows the session (restart, deploy), so it did not run the request.
-					// Retry once on a new session. The old client is detached but not closed: closing would
-					// fail its other in-flight calls, which instead get the same 404 and retry the same way.
+				if (attempt === 1 && isRecoverableMcpSessionError(error)) {
+					// The server no longer knows the session (restart, deploy) or the idle transport dropped
+					// before answering, so retry once on a fresh connection.
 					if (this.client === client) this.client = undefined;
 					continue;
 				}
-				if (!this.needsSignIn(error)) throw error;
+				if (!this.needsSignIn(error)) {
+					if (error instanceof Error) {
+						error.message = this.redactErrorText(error.message);
+					}
+					throw error;
+				}
 				await this.dropClient(client);
 				this.markNeedsAuth();
 				throw new Error(signInRequiredMessage(this.entry));
@@ -386,23 +527,62 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		if (log) client.onNotification("notifications/message", (params) => log.write(this.entry.name, params));
 		// Closing the client fails its pending initialize or discovery requests and closes the transport.
 		// Memoized: a second `client.close()` returns before the first finished closing the transport.
+		const refreshState: ToolRefreshState = {
+			requestedRevision: 0,
+			completedRevision: 0,
+			appliedRevision: 0,
+			running: undefined,
+			timer: undefined,
+			burstCount: 0,
+			lastFinishedAt: 0,
+			closed: false,
+		};
+		const stopRefresh = () => {
+			refreshState.closed = true;
+			clearTimeout(refreshState.timer);
+			refreshState.timer = undefined;
+		};
 		let closing: Promise<void> | undefined;
 		const closeClient = () => {
+			stopRefresh();
 			closing ??= client.close().catch(() => undefined);
 			return closing;
 		};
 		this.shutdown.signal.addEventListener("abort", closeClient, { once: true });
 		let transport: McpTransport | undefined;
+		let startupTimer: ReturnType<typeof setTimeout> | undefined;
 		try {
 			transport = this.createTransport(this.entry, this.cwd, this.authProvider);
-			await client.connect(transport);
-			client.onNotification("notifications/tools/list_changed", () => {
-				void this.refreshTools(client);
-			});
-			const stdio = transport instanceof StdioTransport ? transport : undefined;
-			client.onClose(() => this.handleClientClose(client, stdio));
-			// Servers without the tools capability (prompts or resources only) do not answer tools/list.
-			const tools = client.serverCapabilities?.tools ? await client.listTools() : [];
+			let finishInitialList = () => {};
+			const runHandshake = async () => {
+				await client.connect(transport!);
+				refreshState.running = new Promise<void>((resolve) => {
+					finishInitialList = resolve;
+				});
+				client.onNotification("notifications/tools/list_changed", () => {
+					this.scheduleToolsRefresh(client, refreshState);
+				});
+				const stdio = transport instanceof StdioTransport ? transport : undefined;
+				client.onClose(() => {
+					stopRefresh();
+					this.handleClientClose(client, stdio);
+				});
+				// Servers without the tools capability (prompts or resources only) do not answer tools/list.
+				return client.serverCapabilities?.tools ? await client.listTools() : [];
+			};
+			const tools = !this.used
+				? await Promise.race([
+						runHandshake(),
+						new Promise<never>((_, reject) => {
+							const budgetMs = resolveStartupTimeoutMs(this.timeoutMs, this.startupTimeoutMs);
+							startupTimer = setTimeout(() => {
+								void closeClient();
+								reject(new Error(`MCP startup timed out after ${budgetMs}ms`));
+							}, budgetMs);
+							startupTimer.unref?.();
+						}),
+					])
+				: await runHandshake();
 			if (this.closed) throw new Error("shut down while connecting");
 			if (client.connectionState !== "connected") throw new Error("connection closed during setup");
 			this.client = client;
@@ -413,15 +593,22 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			this.error = undefined;
 			this.onTools(this);
 			this.changed();
+			refreshState.running = undefined;
+			finishInitialList();
+			if (refreshState.completedRevision < refreshState.requestedRevision) {
+				this.startToolsRefresh(client, refreshState);
+			}
 			if (!this.used) this.closeWhenUnused(client);
 			return client;
 		} catch (error) {
 			await closeClient();
 			if (transport instanceof StdioTransport) {
-				this.stderrTail = sliceTail(transport.stderr.trim(), STDERR_TAIL_CHARS) || undefined;
+				const tail = formatSanitizedStderrTail(transport.stderr);
+				this.stderrTail = tail === undefined ? undefined : this.redactErrorText(tail);
 			}
 			throw error;
 		} finally {
+			if (startupTimer !== undefined) clearTimeout(startupTimer);
 			this.shutdown.signal.removeEventListener("abort", closeClient);
 		}
 	}
@@ -436,12 +623,14 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	}
 
 	private connectFailed(error: unknown): Error {
+		this.refreshConfiguredSecrets();
 		if (this.needsSignIn(error) && !this.closed) {
 			this.markNeedsAuth();
 			return new Error(signInRequiredMessage(this.entry));
 		}
 		this.state = this.closed ? "closed" : "failed";
-		this.error = this.stderrTail ? `${errorMessage(error)}\n${this.stderrTail}` : errorMessage(error);
+		const rawError = this.stderrTail ? `${errorMessage(error)}\n${this.stderrTail}` : errorMessage(error);
+		this.error = this.redactErrorText(rawError);
 		this.changed();
 		return new Error(`MCP server "${this.entry.name}" failed to connect: ${this.error}`);
 	}
@@ -451,19 +640,66 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		if (this.client !== client || this.closed) return;
 		this.client = undefined;
 		this.state = "disconnected";
-		const stderr = stdio ? sliceTail(stdio.stderr.trim(), STDERR_TAIL_CHARS) : undefined;
+		const stderrTail = stdio ? formatSanitizedStderrTail(stdio.stderr) : undefined;
+		const stderr = stderrTail === undefined ? undefined : this.redactErrorText(stderrTail);
 		this.error = stderr ? `Connection closed\n${stderr}` : "Connection closed";
 		this.changed();
 	}
 
-	private async refreshTools(client: McpClient): Promise<void> {
+	private scheduleToolsRefresh(client: McpClient, state: ToolRefreshState): void {
+		if (state.closed || this.closed) return;
+		state.requestedRevision++;
+		if (state.running || state.timer) return;
+		const now = Date.now();
+		if (now - state.lastFinishedAt >= this.toolsRefreshCoalesceMs) {
+			state.burstCount = 0;
+		}
+		if (state.burstCount >= 2 && this.toolsRefreshCoalesceMs > 0) {
+			this.armToolsRefreshTimer(client, state);
+			return;
+		}
+		this.startToolsRefresh(client, state);
+	}
+
+	private armToolsRefreshTimer(client: McpClient, state: ToolRefreshState): void {
+		if (state.timer || state.closed || this.closed) return;
+		state.timer = setTimeout(() => {
+			state.timer = undefined;
+			state.burstCount = 0;
+			if (state.closed || this.closed || this.client !== client) return;
+			if (state.completedRevision < state.requestedRevision && !state.running) {
+				this.startToolsRefresh(client, state);
+			}
+		}, this.toolsRefreshCoalesceMs);
+		state.timer.unref?.();
+	}
+
+	private startToolsRefresh(client: McpClient, state: ToolRefreshState): void {
+		if (state.closed || this.closed) return;
+		const targetRevision = state.requestedRevision;
+		state.running = this.refreshTools(client, state, targetRevision).finally(() => {
+			state.running = undefined;
+			state.completedRevision = Math.max(state.completedRevision, targetRevision);
+			state.lastFinishedAt = Date.now();
+			state.burstCount++;
+			if (state.closed || this.closed || this.client !== client) return;
+			if (state.completedRevision < state.requestedRevision) {
+				if (this.toolsRefreshCoalesceMs > 0) this.armToolsRefreshTimer(client, state);
+				else this.startToolsRefresh(client, state);
+			}
+		});
+	}
+
+	private async refreshTools(client: McpClient, state: ToolRefreshState, revision: number): Promise<void> {
 		try {
 			const tools = await client.listTools();
-			if (this.client !== client || this.closed) return;
+			if (state.closed || this.client !== client || this.closed || revision < state.appliedRevision) return;
+			state.appliedRevision = revision;
 			this.tools = tools;
 			this.onTools(this);
 		} catch (error) {
-			this.error = `Failed to refresh tools: ${errorMessage(error)}`;
+			if (state.closed || this.client !== client || this.closed) return;
+			this.error = `Failed to refresh tools: ${this.redactErrorText(errorMessage(error))}`;
 		}
 		this.changed();
 	}

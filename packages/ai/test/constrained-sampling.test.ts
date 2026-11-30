@@ -164,6 +164,40 @@ describe("constrained tool sampling", () => {
 		expect(convertResponsesTools([tool], { supportsStrictMode: true })[0]).toMatchObject({ strict: true });
 	});
 
+	it("deterministically folds unsupported constraint keywords into description when foldUnsupportedKeywords is enabled", () => {
+		const parameters = Type.Object({
+			limit: Type.Number({ description: "Max rows", minimum: 1, maximum: 500, default: 50 }),
+			query: Type.String({ minLength: 2, pattern: "^[a-z]+$" }),
+		});
+		const rejectNumericBounds = (key: string) => key === "minimum" || key === "maximum";
+		const tool = makeTool({ parameters, constrainedSampling: { type: "json_schema", strict: "prefer" } });
+
+		// Without folding, custom unsupported keyword check causes fallback to undefined
+		expect(resolveJsonSchemaStrictSampling(tool, true, rejectNumericBounds)).toBeUndefined();
+
+		// With folding, strict mode stays active and serialized output is byte-identical across calls
+		expect(
+			resolveJsonSchemaStrictSampling(tool, true, {
+				isUnsupportedKeyword: rejectNumericBounds,
+				foldUnsupportedKeywords: true,
+			}),
+		).toBe(true);
+		const strictA = makeStrictJsonSchema(parameters, {
+			isUnsupportedKeyword: rejectNumericBounds,
+			foldUnsupportedKeywords: true,
+		});
+		const strictB = makeStrictJsonSchema(parameters, {
+			isUnsupportedKeyword: rejectNumericBounds,
+			foldUnsupportedKeywords: true,
+		});
+		expect(JSON.stringify(strictA)).toBe(JSON.stringify(strictB));
+		const props = strictA.properties as Record<string, Record<string, unknown>>;
+		expect(props.limit.minimum).toBeUndefined();
+		expect(props.limit.maximum).toBeUndefined();
+		expect(props.limit.default).toBeUndefined();
+		expect(props.limit.description).toBe("Max rows (minimum 1, maximum 500, default 50)");
+	});
+
 	it("falls back or rejects schemas that cannot be safely converted", () => {
 		const cases: Array<{ parameters: Tool["parameters"]; error: string }> = [
 			{

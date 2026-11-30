@@ -170,7 +170,7 @@ function stringArgument(params: unknown, key: string): string | undefined {
 	const value = (params as Record<string, unknown> | undefined)?.[key];
 	if (value === undefined || value === null) return undefined;
 	if (typeof value !== "string") throw new Error(`${key} must be a string`);
-	return value.trim() || undefined;
+	return value || undefined;
 }
 
 function errorMessage(error: unknown): string {

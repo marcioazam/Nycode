@@ -14,10 +14,22 @@ import type { FindToolDetails } from "../find.ts";
 import { getTextOutput, invalidArgText, shortenPath, str } from "../render-utils.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../truncate.ts";
 
+const TERMINAL_SEQ_RE =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+
+function sanitizeInline(value: string): string {
+	return value
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\n\t]+/g, " ")
+		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
 function formatFindCall(args: { pattern: string; path?: string; limit?: number } | undefined, theme: Theme): string {
-	const pattern = str(args?.pattern);
+	const rawPattern = str(args?.pattern);
+	const pattern = rawPattern !== null ? sanitizeInline(rawPattern) : null;
 	const rawPath = str(args?.path);
-	const path = rawPath !== null ? shortenPath(rawPath || ".") : null;
+	const path = rawPath !== null ? sanitizeInline(shortenPath(rawPath || ".")) : null;
 	const limit = args?.limit;
 	const invalidArg = invalidArgText(theme);
 	let text =
@@ -26,7 +38,7 @@ function formatFindCall(args: { pattern: string; path?: string; limit?: number }
 		(pattern === null ? invalidArg : theme.fg("accent", pattern || "")) +
 		theme.fg("toolOutput", ` in ${path === null ? invalidArg : path}`);
 	if (limit !== undefined) {
-		text += theme.fg("toolOutput", ` (limit ${limit})`);
+		text += theme.fg("toolOutput", ` (limit ${sanitizeInline(String(limit))})`);
 	}
 	return text;
 }

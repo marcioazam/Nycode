@@ -81,7 +81,13 @@ function getRenderablePreviewInput(args: RenderableEditArgs | undefined): { path
 	return null;
 }
 function formatEditCall(args: RenderableEditArgs | undefined, theme: Theme, cwd: string): string {
-	const pathDisplay = renderToolPath(str(args?.file_path ?? args?.path), theme, cwd);
+	const rawPath = str(args?.file_path ?? args?.path);
+	let pathDisplay: string;
+	try {
+		pathDisplay = renderToolPath(rawPath, theme, cwd);
+	} catch {
+		pathDisplay = rawPath ? theme.fg("accent", rawPath) : theme.fg("toolOutput", "...");
+	}
 	return `${theme.fg("toolTitle", theme.bold("edit"))} ${pathDisplay}`;
 }
 function formatEditResult(
@@ -186,12 +192,18 @@ export const editRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "rende
 		if (context.argsComplete && previewInput && !component.preview && !component.previewPending) {
 			component.previewPending = true;
 			const requestKey = argsKey;
-			void computeEditsDiff(previewInput.path, previewInput.edits, context.cwd).then((preview) => {
-				if (component.previewArgsKey === requestKey) {
-					setEditPreview(component, preview, requestKey);
-					context.invalidate();
-				}
-			});
+			void computeEditsDiff(previewInput.path, previewInput.edits, context.cwd)
+				.catch(
+					(error: unknown): EditDiffError => ({
+						error: error instanceof Error ? error.message : String(error),
+					}),
+				)
+				.then((preview) => {
+					if (component.previewArgsKey === requestKey) {
+						setEditPreview(component, preview, requestKey);
+						context.invalidate();
+					}
+				});
 		}
 
 		return buildEditCallComponent(

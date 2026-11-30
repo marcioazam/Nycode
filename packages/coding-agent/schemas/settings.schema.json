@@ -132,6 +132,17 @@
           "description": "Absolute context size in tokens that triggers compaction, whatever the model window. NYCODE_COMPACT_AT takes precedence.",
           "default": 250000
         },
+        "modelThresholds": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "description": "Per-model compaction thresholds keyed by exact \"provider/modelId\" or \"provider/*\"."
+        },
         "modelOverrides": {
           "type": "object",
           "patternProperties": {
@@ -147,6 +158,12 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "maxContextTokens": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Per-model absolute compaction threshold in tokens."
                 }
               }
             }
@@ -190,6 +207,43 @@
           "type": "number",
           "default": 60000
         },
+        "fallbackChains": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "models"
+                  ],
+                  "properties": {
+                    "models": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    },
+                    "cooldownMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "description": "Declarative virtual-model fallback chains keyed by \"provider/virtualId\" or virtualId (under \"virtual\")."
+        },
         "provider": {
           "type": "object",
           "properties": {
@@ -205,6 +259,17 @@
               "type": "number",
               "description": "Maximum server-requested delay before failing.",
               "default": 60000
+            },
+            "maxInFlightRequests": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "description": "Per-provider in-process concurrency limit keyed by provider id or \"*\"."
             }
           }
         },
@@ -526,6 +591,30 @@
       },
       "description": "Model patterns for cycling, in the same format as the --models CLI flag."
     },
+    "pathScopedModels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "models"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Directory prefix (supports ~/ expansion)."
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "description": "Directory-scoped enabledModels rules resolved by longest lexical cwd prefix."
+    },
     "defaultTools": {
       "type": "array",
       "items": {
@@ -814,6 +903,38 @@
         }
       }
     },
+    "sandbox": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "workspace-write"
+            }
+          ],
+          "description": "OS kernel sandbox for local bash commands (\"bwrap\" on Linux, \"sandbox-exec\" on macOS). NYCODE_SANDBOX_MODE takes precedence.",
+          "default": "off"
+        },
+        "writableRoots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Additional writable directory roots when sandbox.mode is workspace-write (symbolic links are rejected).",
+          "default": []
+        },
+        "allowNetwork": {
+          "type": "boolean",
+          "description": "Allow outbound network access inside the OS sandbox when mode is workspace-write. NYCODE_SANDBOX_ALLOW_NETWORK takes precedence.",
+          "default": true
+        }
+      }
+    },
     "harness": {
       "type": "object",
       "properties": {
@@ -902,9 +1023,84 @@
         }
       }
     },
+    "experimental": {
+      "type": "object",
+      "properties": {
+        "pruneToolResults": {
+          "type": "boolean",
+          "description": "Before compacting, replace old large tool results outside the recent tail with a short stub. Eval-gated, off by default. NYCODE_EXP_PRUNE_TOOL_RESULTS takes precedence.",
+          "default": false
+        },
+        "freezeMemorySnapshot": {
+          "type": "boolean",
+          "description": "Load identical AGENTS.md and CLAUDE.md once (the memory index is always frozen per session). Eval-gated, off by default. NYCODE_EXP_FREEZE_MEMORY takes precedence.",
+          "default": false
+        },
+        "imageOffloadOnOverflow": {
+          "type": "boolean",
+          "description": "When a request overflows the context window, drop the oldest images from earlier turns and retry once. Eval-gated, off by default. NYCODE_EXP_IMAGE_OFFLOAD takes precedence.",
+          "default": false
+        },
+        "loopGuard": {
+          "type": "boolean",
+          "description": "Remind the model after 3, 5 and 8 consecutive identical tool calls. Eval-gated, off by default. NYCODE_EXP_LOOP_GUARD takes precedence.",
+          "default": false
+        },
+        "emptyResponseRetry": {
+          "type": "boolean",
+          "description": "Retry up to twice when the model ends a turn with no text and no tool call. Eval-gated, off by default. NYCODE_EXP_EMPTY_RETRY takes precedence.",
+          "default": false
+        },
+        "sessionSearch": {
+          "type": "boolean",
+          "description": "Register a deferred session_search tool backed by a lazy SQLite FTS5 index of past sessions. Eval-gated, off by default. NYCODE_EXP_SESSION_SEARCH takes precedence.",
+          "default": false
+        },
+        "anchoredContextDelta": {
+          "type": "boolean",
+          "description": "After compaction or context edits, project context usage from the last reported usage plus a signed estimate delta. Eval-gated, off by default. NYCODE_EXP_CONTEXT_DELTA takes precedence.",
+          "default": false
+        },
+        "subagentForkContext": {
+          "type": "boolean",
+          "description": "Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_FORK takes precedence.",
+          "default": false
+        },
+        "subagentOutputSchema": {
+          "type": "boolean",
+          "description": "Add outputSchema to the subagent tool: the child returns JSON validated by a structured_output tool. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_SCHEMA takes precedence.",
+          "default": false
+        }
+      }
+    },
     "tools": {
       "type": "object",
       "properties": {
+        "timeouts": {
+          "type": "object",
+          "properties": {
+            "bash": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Default bash timeout in ms when a call sets none (1000..1800000). BASH_DEFAULT_TIMEOUT_MS takes precedence."
+            },
+            "web_fetch": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Per-hop timeout of web_fetch and web_search in ms (1000..120000)."
+            },
+            "mcp_call": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "MCP request timeout in ms for servers without their own `timeout` (1000..3600000)."
+            },
+            "extension_tool_call": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Time limit of an extension tool_call guard in ms (50..600000)."
+            }
+          }
+        },
         "bash": {
           "type": "object",
           "properties": {

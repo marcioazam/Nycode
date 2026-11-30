@@ -458,17 +458,89 @@ function DrawerPage({ title, follow, children, className, ref, onScroll, ...prop
 		[ref],
 	);
 	const atEnd = useRef(true);
+	const following = useRef(false);
+	const lastTop = useRef(0);
 	const followed = useRef(follow);
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const before = followed.current;
 		followed.current = follow;
 		const element = scroller.current;
 		if (Object.is(before, follow) || !element || !atEnd.current) return;
-		element.scrollTo({ top: element.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" });
+		const smooth = !reducedMotion() && element.scrollHeight - element.clientHeight - element.scrollTop > 1;
+		following.current = smooth;
+		lastTop.current = element.scrollTop;
+		element.scrollTo({ top: element.scrollHeight, behavior: smooth ? "smooth" : "auto" });
 	}, [follow]);
+	useEffect(() => {
+		const element = scroller.current;
+		if (!element) return;
+		const endFollow = () => {
+			if (following.current) {
+				following.current = false;
+				return;
+			}
+			atEnd.current = element.scrollHeight - element.clientHeight - element.scrollTop < END;
+		};
+		const interrupt = () => {
+			following.current = false;
+		};
+		const wheel = (event: WheelEvent) => {
+			if (event.deltaY < 0) {
+				following.current = false;
+				atEnd.current = false;
+			}
+		};
+		let touchY: number | undefined;
+		const touchStart = (event: TouchEvent) => {
+			touchY = event.touches[0]?.clientY;
+		};
+		const touchMove = (event: TouchEvent) => {
+			const y = event.touches[0]?.clientY;
+			if (y !== undefined && touchY !== undefined && y > touchY) {
+				following.current = false;
+				atEnd.current = false;
+			}
+			touchY = y;
+		};
+		const touchEnd = () => {
+			touchY = undefined;
+		};
+		element.addEventListener("scrollend", endFollow, { passive: true });
+		element.addEventListener("pointerdown", interrupt, { passive: true });
+		element.addEventListener("keydown", interrupt, { passive: true });
+		element.addEventListener("wheel", wheel, { passive: true });
+		element.addEventListener("touchstart", touchStart, { passive: true });
+		element.addEventListener("touchmove", touchMove, { passive: true });
+		element.addEventListener("touchend", touchEnd, { passive: true });
+		element.addEventListener("touchcancel", touchEnd, { passive: true });
+		return () => {
+			element.removeEventListener("scrollend", endFollow);
+			element.removeEventListener("pointerdown", interrupt);
+			element.removeEventListener("keydown", interrupt);
+			element.removeEventListener("wheel", wheel);
+			element.removeEventListener("touchstart", touchStart);
+			element.removeEventListener("touchmove", touchMove);
+			element.removeEventListener("touchend", touchEnd);
+			element.removeEventListener("touchcancel", touchEnd);
+		};
+	}, []);
 	const handleScroll = (event: UIEvent<HTMLDivElement>) => {
 		const element = event.currentTarget;
-		atEnd.current = element.scrollHeight - element.clientHeight - element.scrollTop < END;
+		const top = element.scrollTop;
+		const nearEnd = element.scrollHeight - element.clientHeight - top < END;
+		if (following.current) {
+			if (top < lastTop.current) {
+				// Moving upward during an auto-scroll means the reader scrolled away.
+				following.current = false;
+				atEnd.current = nearEnd;
+			} else if (element.scrollHeight - element.clientHeight - top < 2) {
+				following.current = false;
+				atEnd.current = true;
+			}
+		} else {
+			atEnd.current = nearEnd;
+		}
+		lastTop.current = top;
 		onScroll?.(event);
 	};
 	return (

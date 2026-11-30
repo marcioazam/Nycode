@@ -55,7 +55,10 @@ const UNUSED = (): never => {
  * An authorization server with an MCP server at `/mcp` that answers only requests with a token it issued and has not
  * revoked: discovery, dynamic client registration, PKCE, rotating refresh tokens.
  */
-async function authorizationServer(t: { after(fn: () => unknown): void }) {
+async function authorizationServer(
+	t: { after(fn: () => unknown): void },
+	options: { readonly onToken?: () => Promise<void> } = {},
+) {
 	const registrations: Record<string, unknown>[] = [];
 	const authorizations: URLSearchParams[] = [];
 	const grants: string[] = [];
@@ -102,6 +105,7 @@ async function authorizationServer(t: { after(fn: () => unknown): void }) {
 				return response.writeHead(302, { location: redirect.href }).end();
 			}
 			case "/token": {
+				await options.onToken?.();
 				const params = new URLSearchParams(body);
 				grants.push(params.get("grant_type") ?? "");
 				if (params.get("grant_type") === "authorization_code") {
@@ -379,4 +383,45 @@ test("guests and anonymous visitors get no sign-in route; unknown servers fail",
 	assert.match(await unknown.text(), /No MCP server &quot;nope&quot; signs in with OAuth/);
 	const owner = await host.owner();
 	await assert.rejects(owner.signIn({ server: "nope" }, TEST), /No MCP server "nope" signs in with OAuth/);
+});
+
+test("signing out while OAuth code exchange is in flight is not undone by late completion", async (t) => {
+	let tokenStarted!: () => void;
+	const tokenInFlight = new Promise<void>((resolve) => {
+		tokenStarted = resolve;
+	});
+	let releaseToken!: () => void;
+	const tokenGate = new Promise<void>((resolve) => {
+		releaseToken = resolve;
+	});
+	const oauth = await authorizationServer(t, {
+		onToken: async () => {
+			tokenStarted();
+			await tokenGate;
+		},
+	});
+	t.after(() => releaseToken());
+	const host = await signInHost(t, oauth);
+	const owner = await host.owner();
+	await until(owner.instances, (list) => docs(list)?.status === "sign-in");
+
+	const start = await owner.signIn({ server: "docs" }, TEST);
+	const back = await redirectOf(start.kind === "redirect" ? start.url : "");
+	const [flow] = await until(owner.signIns, (list) => list.length === 1);
+
+	const completing = assert.rejects(
+		owner.paste({ id: flow!.id, redirectUrl: back.href }, TEST),
+		/unknown, finished or expired/,
+	);
+	await tokenInFlight;
+
+	await owner.signOut({ server: "docs" }, TEST);
+	releaseToken();
+
+	await completing;
+	// Wait briefly to make sure no late reconnect flips the instance back to connected.
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	await until(owner.instances, (list) => docs(list)?.status === "sign-in");
+	assert.deepEqual(owner.signIns.value, []);
+	assert.doesNotMatch(readFileSync(join(host.dataDir, "mcp-auth.json"), "utf8"), /access-/);
 });

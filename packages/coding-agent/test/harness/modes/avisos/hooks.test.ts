@@ -1,7 +1,7 @@
 // K17: the pt-BR notices at the upstream hook points; with NYCODE_AVISOS=0 the upstream texts come back unchanged.
 import assert from "node:assert/strict";
 import type { AssistantMessage } from "@nycode/ai";
-import { Container, type TUI } from "@nycode/tui";
+import { Container, type TUI, visibleWidth } from "@nycode/tui";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import * as avisos from "../../../../src/modes/interactive/avisos/index.ts";
 import { AssistantMessageComponent } from "../../../../src/modes/interactive/components/assistant-message.ts";
@@ -117,4 +117,27 @@ test("retry: início e fim ligados tratam o evento; desligados não tocam na con
 	assert.equal(avisos.retryInicio({ attempt: 1, maxAttempts: 3 }), false);
 	assert.equal(avisos.retryFim(f, { attempt: 3, finalError: "x" }), false);
 	assert.equal(f.chatContainer.children.length, 0);
+});
+
+test("largura respeita colunas visíveis de caracteres CJK/duplos e OSC 8 sem estourar a largura da tela", () => {
+	const larguraTela = 40;
+	const abortado = mensagem({
+		stopReason: "aborted",
+		errorMessage: "日本語テストエラー",
+	});
+	for (const linha of new AssistantMessageComponent(abortado).render(larguraTela)) {
+		assert.ok(visibleWidth(linha) <= larguraTela, `abortado estourou ${larguraTela}: ${visibleWidth(linha)}`);
+	}
+	const h = anfitriao();
+	assert.equal(avisos.caixaNeutra(h, "\u2063日本語の通知", "info"), true);
+	const linhasCaixa = h.chatContainer.render(larguraTela);
+	const conteudoCaixa = linhasCaixa.filter((l) => l.replace(ANSI, "").trim().length > 0);
+	assert.equal(
+		conteudoCaixa.length,
+		1,
+		"caixaNeutra com título CJK curto não deveria quebrar a hora para segunda linha",
+	);
+	for (const linha of linhasCaixa) {
+		assert.ok(visibleWidth(linha) <= larguraTela, `caixaNeutra estourou ${larguraTela}: ${visibleWidth(linha)}`);
+	}
 });

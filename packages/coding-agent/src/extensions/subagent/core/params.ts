@@ -10,6 +10,7 @@ import { type Static, Type } from "typebox";
 import { stringEnum } from "../../_shared/model/string-enum.ts";
 import { sendEnabled } from "../fleet/source.ts";
 import type { SpawnRequest } from "../routing/apply.ts";
+import { typedSubagentsEnabled } from "../typed-output/index.ts";
 import type { SingleResult, SubagentDetails } from "./types.ts";
 
 export const TaskItem = Type.Object({
@@ -105,11 +106,76 @@ const withRouting = (base: typeof SubagentParams): typeof SubagentParams =>
 		...routingProps(),
 	}) as typeof SubagentParams;
 
-/** The schema the tool registers: `send` is part of it only while NYCODE_SUBAGENT_SEND is on; the routing fields only with a routing policy. */
-export const subagentParams = (routing = false): typeof SubagentParams => {
-	const base = sendEnabled() ? SubagentParams : (Type.Omit(SubagentParams, ["send"]) as typeof SubagentParams);
-	return routing ? withRouting(base) : base;
+/** Eval-gated delegation fields (delegation.ts): in the schema only while their experimental setting is on. */
+export interface DelegationFlags {
+	fork: boolean;
+	schema: boolean;
+}
+
+const withDelegation = (base: typeof SubagentParams, flags: DelegationFlags): typeof SubagentParams =>
+	Type.Object({
+		...base.properties,
+		...(flags.fork
+			? {
+					forkContext: Type.Optional(
+						Type.Boolean({
+							description:
+								"Single foreground mode: the child starts from this conversation's completed turns on this model, so it needs no recap in task.",
+						}),
+					),
+				}
+			: {}),
+		...(flags.schema
+			? {
+					outputSchema: Type.Optional(
+						Type.Record(Type.String(), Type.Unknown(), {
+							description:
+								"Single foreground mode: JSON Schema the child's result must match; the result comes back as validated JSON.",
+						}),
+					),
+				}
+			: {}),
+	}) as typeof SubagentParams;
+
+/** Per-call isolation and typed result (audit finding 15): in the schema only under NYCODE_SUBAGENT_TYPED=1. */
+const typedProps = () => ({
+	isolated: Type.Optional(
+		Type.Boolean({ description: "Run in a separate git worktree, so parallel agents can edit without conflicts." }),
+	),
+	outputSchema: Type.Optional(
+		Type.Record(Type.String(), Type.Unknown(), {
+			description: "JSON Schema the agent's final answer must match; the result is that JSON, or a failure.",
+		}),
+	),
+});
+
+const withTyped = (base: typeof SubagentParams): typeof SubagentParams => {
+	// Cast: withRouting may have widened the task item; its properties are kept as they are.
+	const item = base.properties.tasks.items.properties as typeof TaskItem.properties;
+	return Type.Object({
+		...base.properties,
+		tasks: Type.Optional(
+			Type.Array(Type.Object({ ...item, ...typedProps() }), {
+				description: "Array of {agent, task} for parallel execution",
+			}),
+		),
+		...typedProps(),
+	}) as typeof SubagentParams;
 };
+
+/** The schema the tool registers: `send` is part of it only while NYCODE_SUBAGENT_SEND is on; the routing fields only with a routing policy; `isolated`/`outputSchema` only under NYCODE_SUBAGENT_TYPED=1. */
+export const subagentParams = (
+	routing = false,
+	delegation: DelegationFlags = { fork: false, schema: false },
+): typeof SubagentParams => {
+	const base = sendEnabled() ? SubagentParams : (Type.Omit(SubagentParams, ["send"]) as typeof SubagentParams);
+	const routed = routing ? withRouting(base) : base;
+	const typed = typedSubagentsEnabled() ? withTyped(routed) : routed;
+	return delegation.fork || delegation.schema ? withDelegation(typed, delegation) : typed;
+};
+
+/** The per-call typed fields as the tool receives them. */
+export type TypedCall = { isolated?: boolean; outputSchema?: Record<string, unknown> };
 
 /**
  * nycode only sets a tool result's error flag when execute() throws; a returned isError is
@@ -121,6 +187,6 @@ export const subagentParams = (routing = false): typeof SubagentParams => {
 export type ToolResult = AgentToolResult<SubagentDetails>;
 export type SubagentMode = "single" | "parallel" | "chain";
 export type MakeDetails = (mode: SubagentMode) => (results: SingleResult[]) => SubagentDetails;
-export type SubagentParamsStatic = Static<typeof SubagentParams> & SpawnRequest;
+export type SubagentParamsStatic = Static<typeof SubagentParams> & SpawnRequest & TypedCall & { forkContext?: boolean };
 export type ChainStepParam = Static<typeof ChainItem> & SpawnRequest;
-export type TaskItemParam = Static<typeof TaskItem> & SpawnRequest;
+export type TaskItemParam = Static<typeof TaskItem> & SpawnRequest & TypedCall;

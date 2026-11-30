@@ -9,6 +9,7 @@ import type { AgentMessage, StreamFn, ThinkingLevel } from "@nycode/agent-core";
 import {
 	contentText,
 	getCurrentSystemMessage,
+	isContextOverflow,
 	normalizeContext,
 	type RetryCallbacks,
 	type RetryPolicy,
@@ -34,6 +35,11 @@ import {
 	sessionEntryToContextMessages,
 } from "../session-manager.ts";
 import { combineUsage } from "../usage-totals.ts";
+import {
+	extractSummaryCheckpoint,
+	HISTORY_CHECKPOINT_HEADINGS,
+	TURN_PREFIX_CHECKPOINT_HEADINGS,
+} from "./summary-checkpoint.ts";
 import {
 	computeFileLists,
 	createFileOps,
@@ -223,10 +229,44 @@ export function estimateContextTokens(messages: AgentMessage[]): ContextUsageEst
 	};
 }
 
+/** Pure size estimate of a projection: the current system message plus every non-system message. */
+function estimateProjectionMessages(messages: AgentMessage[]): number {
+	const currentSystem = getCurrentSystemMessage(messages);
+	let tokens = currentSystem ? estimateTokens(currentSystem) : 0;
+	for (const message of messages) {
+		if (message.role !== "system") tokens += estimateTokens(message);
+	}
+	return tokens;
+}
+
+/**
+ * Anchor on the last provider-reported usage on the branch, even when a later compaction or context edit
+ * invalidated it, and add the signed estimate delta between the projection the provider saw then and the
+ * projection now. A compaction that shrank the context by ~N estimated tokens moves the figure down by ~N
+ * instead of switching to a raw estimate with a different bias. Undefined when the branch has no usage.
+ */
+export function estimateAnchoredContextTokens(
+	projection: SessionProjection,
+	branchEntries: SessionEntry[],
+): ContextUsageEstimate | undefined {
+	for (let i = branchEntries.length - 1; i >= 0; i--) {
+		const entry = branchEntries[i];
+		if (entry.type !== "message") continue;
+		const usage = getAssistantUsage(entry.message);
+		if (!usage) continue;
+		const usageTokens = calculateContextTokens(usage);
+		const atUsage = buildSessionProjection(branchEntries, entry.id);
+		const delta = estimateProjectionMessages(projection.messages) - estimateProjectionMessages(atUsage.messages);
+		return { tokens: Math.max(0, usageTokens + delta), usageTokens, trailingTokens: delta, lastUsageIndex: null };
+	}
+	return undefined;
+}
+
 /** Estimate projected context without trusting usage captured before a later edit or compaction. */
 export function estimateProjectedContextTokens(
 	projection: SessionProjection,
 	branchEntries: SessionEntry[],
+	options: { anchored?: boolean } = {},
 ): ContextUsageEstimate {
 	const estimate = estimateContextTokens(projection.messages);
 	if (estimate.lastUsageIndex !== null) {
@@ -253,11 +293,11 @@ export function estimateProjectedContextTokens(
 		if (usageEntryIndex > latestInvalidatingEntryIndex) return estimate;
 	}
 
-	const currentSystem = getCurrentSystemMessage(projection.messages);
-	let tokens = currentSystem ? estimateTokens(currentSystem) : 0;
-	for (const message of projection.messages) {
-		if (message.role !== "system") tokens += estimateTokens(message);
+	if (options.anchored) {
+		const anchored = estimateAnchoredContextTokens(projection, branchEntries);
+		if (anchored) return anchored;
 	}
+	const tokens = estimateProjectionMessages(projection.messages);
 	return { tokens, usageTokens: 0, trailingTokens: tokens, lastUsageIndex: null };
 }
 
@@ -324,7 +364,7 @@ export function estimateTokens(message: AgentMessage): number {
 				} else if (block.type === "thinking") {
 					chars += block.thinking.length;
 				} else if (block.type === "toolCall") {
-					chars += block.name.length + JSON.stringify(block.arguments).length;
+					chars += block.name.length + (JSON.stringify(block.arguments ?? {}) ?? "{}").length;
 				}
 			}
 			return Math.ceil(chars / 4);
@@ -504,7 +544,7 @@ export function findCutPoint(
 // Summarization
 // ============================================================================
 
-const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
+export const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
 
 Use this EXACT format:
 
@@ -577,6 +617,9 @@ Keep each section concise. Preserve exact file paths, function names, and error 
 const UPDATE_SUMMARIZATION_PROMPT = `The messages above are NEW conversation messages to incorporate into the existing summary provided in <previous-summary> tags.
 
 ${UPDATE_SUMMARIZATION_INSTRUCTIONS}`;
+
+/** A summary request that overflowed the model's context window; callers may retry with less history. */
+export class SummarizationOverflowError extends Error {}
 
 /**
  * Returns an error message when a summarization response cannot safely be persisted.
@@ -741,15 +784,16 @@ export async function generateSummaryWithUsage(
 
 	const failure = getSummarizationFailure(response, "Summarization");
 	if (failure) {
-		throw new Error(failure);
+		throw isContextOverflow(response) ? new SummarizationOverflowError(failure) : new Error(failure);
 	}
 	if (response.content.some((block) => block.type === "toolCall")) {
 		throw new Error("Summarization attempted to call a tool");
 	}
 
-	const textContent = contentText(response.content);
-
-	return { text: textContent, usage: response.usage };
+	return {
+		text: extractSummaryCheckpoint(contentText(response.content), HISTORY_CHECKPOINT_HEADINGS),
+		usage: response.usage,
+	};
 }
 
 // ============================================================================
@@ -1098,7 +1142,7 @@ async function generateTurnPrefixSummary(
 	}
 
 	return {
-		text: contentText(response.content),
+		text: extractSummaryCheckpoint(contentText(response.content), TURN_PREFIX_CHECKPOINT_HEADINGS),
 		usage: response.usage,
 	};
 }

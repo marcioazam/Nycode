@@ -44,7 +44,11 @@ describe("InteractiveMode /resume with a missing session cwd", () => {
 		}
 	});
 
-	function setup(options: { choice: MissingSessionCwdChoice | undefined; switchCancelled: boolean }) {
+	function setup(options: {
+		choice: MissingSessionCwdChoice | undefined;
+		switchCancelled: boolean;
+		secondSwitchError?: Error;
+	}) {
 		const currentCwd = createTempDir("nycode-resume-missing-cwd");
 		const missingCwd = join(currentCwd, "renamed-away");
 		const oldSessionDir = createTempDir("nycode-resume-missing-cwd-old");
@@ -55,7 +59,12 @@ describe("InteractiveMode /resume with a missing session cwd", () => {
 		const original = `${JSON.stringify({ type: "session", version: 3, id: "orphan", timestamp: new Date().toISOString(), cwd: missingCwd })}\n${JSON.stringify({ type: "message", id: "m1", parentId: null, timestamp: new Date().toISOString(), message: { role: "user", content: "hello", timestamp: 1 } })}\n`;
 		writeFileSync(sessionPath, original);
 
+		let switchCalls = 0;
 		const switchSession = vi.fn<SwitchSession>(async (path, switchOptions) => {
+			switchCalls += 1;
+			if (switchCalls > 1 && options.secondSwitchError) {
+				throw options.secondSwitchError;
+			}
 			if (path === sessionPath && switchOptions?.cwdOverride === undefined) {
 				throw new MissingSessionCwdError({
 					sessionFile: sessionPath,
@@ -144,5 +153,35 @@ describe("InteractiveMode /resume with a missing session cwd", () => {
 		expect(switchSession).toHaveBeenCalledTimes(1);
 		expect(readdirSync(currentSessionDir)).toEqual([]);
 		expect(showStatus).toHaveBeenCalledWith("Resume cancelled");
+	});
+
+	// S06F-BRICK: a failing recovery switch tears the session down and hides the chrome; the error
+	// must go through the fatal handler instead of escaping into the extension-command machinery.
+	it("routes a failing continue-recovery switch through the fatal handler", async () => {
+		const secondSwitchError = new Error("disk full");
+		const { context, sessionPath } = setup({
+			choice: "continue",
+			switchCancelled: false,
+			secondSwitchError,
+		});
+
+		await expect(interactiveModePrototype.handleResumeSession.call(context, sessionPath)).rejects.toThrow(
+			"unexpected fatal error",
+		);
+		expect(context.handleFatalRuntimeError).toHaveBeenCalledWith("Failed to resume session", secondSwitchError);
+	});
+
+	it("routes a failing fork-recovery switch through the fatal handler", async () => {
+		const secondSwitchError = new Error("disk full");
+		const { context, sessionPath } = setup({
+			choice: "fork",
+			switchCancelled: false,
+			secondSwitchError,
+		});
+
+		await expect(interactiveModePrototype.handleResumeSession.call(context, sessionPath)).rejects.toThrow(
+			"unexpected fatal error",
+		);
+		expect(context.handleFatalRuntimeError).toHaveBeenCalledWith("Failed to resume session", secondSwitchError);
 	});
 });

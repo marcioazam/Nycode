@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test, vi } from "vitest";
-import { definirMovimento } from "../../../../../src/extensions/ui/a11y.ts";
+import { definirMovimento } from "../../../../../src/extensions/_shared/ui/a11y.ts";
 import { relogio } from "../../../../../src/extensions/ui-visual/motion/motion.ts";
 import working, {
 	DICAS,
@@ -327,4 +327,20 @@ test("P01 desligado: texto fixo, sem relógio; /dicas desliga e grava", async ()
 	await cmd.handler("", { ui: { notify: (m: string) => avisos.push(m) } });
 	await cmd.handler("", { ui: { notify: (m: string) => avisos.push(m) } });
 	assert.deepEqual(avisos, ["Dicas na espera desligadas", "Dicas na espera ligadas"]);
+});
+
+test("S02R2-9: toolTarget e phaseText removem sequências de controle e C0/C1 antes de truncar", () => {
+	const target = toolTarget({ command: "echo x\x1b]52;c;QQ==\x07\x1b[2J\x1b[31mred\x1b[0m\r\t\x9b2J\nrm -rf /" });
+	assert.ok(!/[\x00-\x1f\x7f-\x9f]/.test(target), `controle vazou: ${JSON.stringify(target)}`);
+	assert.ok(!target.includes("52;c;QQ=="));
+	assert.equal(target, "echo xred ");
+
+	const phase = phaseText({
+		phase: "pensando",
+		tools: [{ name: "bash\x1b]0;pwn\x07", target: "cmd\x1b[2J\x07" }],
+		elapsedMs: 1000,
+	});
+	assert.ok(!/[\x00-\x1f\x7f-\x9f]/.test(phase), `phaseText vazou controle: ${JSON.stringify(phase)}`);
+	assert.ok(!phase.includes("pwn"));
+	assert.equal(phase, "bash · cmd · 1s · esc interrompe");
 });

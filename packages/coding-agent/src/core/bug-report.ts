@@ -1,9 +1,10 @@
 import * as os from "node:os";
 import type { AgentMessage, StreamFn, ThinkingLevel } from "@nycode/agent-core";
-import { contentText, normalizeContext, type RetryPolicy, uuidv7 } from "@nycode/ai";
+import { contentText, normalizeContext, type RetryPolicy, sanitizeErrorText, uuidv7 } from "@nycode/ai";
 import type { Api, Model, Provider, SimpleStreamOptions } from "@nycode/ai/compat";
 import { VERSION } from "../config.ts";
 import { getNycodeUserAgent } from "../utils/nycode-user-agent.ts";
+import { REDACTED, redactSecretsText } from "../utils/redact-secrets.ts";
 import { writeZipArchive } from "../utils/zip.ts";
 import { completeSummarization, estimateTokens, getSummarizationFailure } from "./compaction/compaction.ts";
 import { serializeConversation } from "./compaction/utils.ts";
@@ -16,8 +17,8 @@ import type { Settings } from "./settings-manager.ts";
 
 export const BUG_REPORT_CUSTOM_ENTRY_TYPE = "nycode.bug-report";
 const BUG_REPORT_SCHEMA_VERSION = 1;
-const REDACTED = "<redacted>";
-const SENSITIVE_KEY = /(?:^|[-_])(api[-_]?key|secret|token|password|passwd|credential|authorization|cookie)(?:$|[-_])/i;
+const SENSITIVE_KEY =
+	/(?:^|[-_])(api[-_]?key|secret|token|password|passwd|credential|authorization|cookie|sig|signature|sas)(?:$|[-_])/i;
 
 function isSensitiveKey(key: string): boolean {
 	return SENSITIVE_KEY.test(key.replace(/([a-z0-9])([A-Z])/g, "$1_$2"));
@@ -35,7 +36,7 @@ export function redactUrl(value: string): string {
 			url.password = "";
 			changed = true;
 		}
-		for (const key of url.searchParams.keys()) {
+		for (const key of new Set(url.searchParams.keys())) {
 			if (isSensitiveKey(key)) {
 				url.searchParams.set(key, REDACTED);
 				changed = true;
@@ -53,14 +54,39 @@ export function redactJsonValue(value: unknown): unknown {
 	return JSON.parse(
 		JSON.stringify(value, (key, child: unknown) => {
 			if (child !== null && child !== undefined && isSensitiveKey(key)) return REDACTED;
-			return typeof child === "string" ? redactUrl(child) : child;
+			if (typeof child !== "string") return child;
+			const clean = redactSecretsText(redactUrl(child));
+			return sanitizeErrorText(clean, clean.length + 64);
 		}),
 	);
+}
+
+/** Redact credential values and inline tokens per JSONL record while preserving numeric counters. */
+export function redactSessionJsonl(sessionJsonl: string): string {
+	return sessionJsonl
+		.split("\n")
+		.map((line) => {
+			const trimmed = line.trim();
+			if (!trimmed) return line;
+			try {
+				return JSON.stringify(redactJsonValue(JSON.parse(trimmed)));
+			} catch {
+				return sanitizeErrorText(redactUrl(line), line.length + 64);
+			}
+		})
+		.join("\n");
 }
 
 function redactSettings(settings: Settings): Settings {
 	const { trackingId: _trackingId, deviceId: _deviceId, ...rest } = settings;
 	return redactJsonValue(rest) as Settings;
+}
+
+/** Return sorted `NYCODE_*` and legacy `PI_*` environment variable names without exposing values. */
+export function collectNycodeEnvVariableNames(envRecord: NodeJS.ProcessEnv = process.env): string[] {
+	return Object.keys(envRecord)
+		.filter((name) => name.startsWith("NYCODE_"))
+		.sort();
 }
 
 function collectEnvironment() {
@@ -84,9 +110,7 @@ function collectEnvironment() {
 			ci: Boolean(process.env.CI),
 		},
 		// Names help diagnose configuration; values never leave the machine.
-		nycodeEnvironmentVariables: Object.keys(process.env)
-			.filter((name) => name.startsWith("PI_"))
-			.sort(),
+		nycodeEnvironmentVariables: collectNycodeEnvVariableNames(process.env),
 	};
 }
 
@@ -152,7 +176,7 @@ interface CollectBugReportMetadataOptions {
 }
 
 export function collectBugReportMetadata(options: CollectBugReportMetadataOptions) {
-	const hint = options.hint?.trim() || null;
+	const hint = options.hint?.trim() ? redactSecretsText(options.hint.trim()) : null;
 	const provider = options.model ? options.modelRuntime.getProvider(options.model.provider) : undefined;
 	return {
 		schemaVersion: BUG_REPORT_SCHEMA_VERSION,
@@ -171,7 +195,7 @@ export function collectBugReportMetadata(options: CollectBugReportMetadataOption
 		provider: provider ? describeProvider(options.modelRuntime, provider) : null,
 		thinkingLevel: options.thinkingLevel,
 		extensions: options.extensions.map(describeExtension),
-		extensionErrors: options.extensionErrors.map(({ path, error }) => ({ path, error })),
+		extensionErrors: options.extensionErrors.map(({ path, error }) => ({ path, error: redactSecretsText(error) })),
 		settings: {
 			global: redactSettings(options.globalSettings),
 			project: redactSettings(options.projectSettings),
@@ -208,8 +232,10 @@ export function collectBugReportDiagnostics(
 			api: message.api,
 			stopReason: message.stopReason,
 			...(message.rawStopReason === undefined ? {} : { rawStopReason: message.rawStopReason }),
-			...(message.errorMessage === undefined ? {} : { errorMessage: message.errorMessage }),
-			diagnostics,
+			...(message.errorMessage === undefined
+				? {}
+				: { errorMessage: sanitizeErrorText(redactSecretsText(redactUrl(message.errorMessage)), 2_000) }),
+			diagnostics: redactJsonValue(diagnostics) as typeof diagnostics,
 		});
 	}
 	return {
@@ -218,7 +244,12 @@ export function collectBugReportDiagnostics(
 		entryCount: entries.length,
 		assistantMessageCount,
 		assistant,
-		crashes: crashes.map(({ notified: _notified, ...record }) => record),
+		// Records written before redaction existed are scrubbed again on export.
+		crashes: crashes.map(({ notified: _notified, ...record }) => ({
+			...record,
+			message: sanitizeErrorText(redactSecretsText(redactUrl(record.message)), 2_000),
+			stack: record.stack ? sanitizeErrorText(redactSecretsText(redactUrl(record.stack)), 16_000) : null,
+		})),
 	};
 }
 
@@ -259,7 +290,11 @@ export function bugReportFiles(bundle: BugReportBundle): BugReportFile[] {
 		},
 	];
 	if (bundle.sessionJsonl !== undefined) {
-		files.push({ name: "session.jsonl", contentType: "application/x-ndjson", data: bundle.sessionJsonl });
+		files.push({
+			name: "session.jsonl",
+			contentType: "application/x-ndjson",
+			data: redactSessionJsonl(bundle.sessionJsonl),
+		});
 	}
 	if (bundle.summary !== undefined) {
 		files.push({

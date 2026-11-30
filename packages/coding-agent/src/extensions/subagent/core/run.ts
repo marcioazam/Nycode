@@ -13,7 +13,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-
 import type { AgentToolResult } from "@nycode/agent-core";
 import type { Message } from "@nycode/ai";
 import { APP_NAME } from "../../../config.ts";
@@ -21,6 +20,16 @@ import { withFileMutationQueue } from "../../../core/tools/file-mutation-queue.t
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";
 import { cliSettings } from "../../_shared/settings/cli-settings.ts";
 import { killProcessTree } from "../../_shared/shell/process-tree.ts";
+import {
+	type Delegation,
+	OUTPUT_FILE_ENV,
+	OUTPUT_SCHEMA_ENV,
+	readStructuredOutput,
+	STRUCTURED_OUTPUT_TOOL,
+	withForkModel,
+	withStructuredOutputTool,
+	writeForkSession,
+} from "../delegation.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "../fleet/store.ts";
 import { configuredRuntime, finishExitCode, startTracking, stopNote } from "../fleet/tracker.ts";
 import { childNestingEnv, claimSpawns, recordSpawnCost } from "../nesting/index.ts";
@@ -36,6 +45,7 @@ import {
 } from "../respawn/index.ts";
 import { resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
 import { withTeamTool } from "../team/types.ts";
+import { checkTypedOutput, withIsolation, withOutputContract } from "../typed-output/index.ts";
 import {
 	agentHooksEnv,
 	agentInvocationArgs,
@@ -121,6 +131,12 @@ export interface RunAgentOptions {
 	projectApproved?: boolean;
 	/** The orchestrator's per-spawn model/effort/tools/skills request (routing policy only). */
 	request?: SpawnRequest;
+	/** Eval-gated forkContext/outputSchema (delegation.ts). */
+	delegation?: Delegation;
+	/** Run this call in a git worktree even when the agent does not declare it (NYCODE_SUBAGENT_TYPED). */
+	isolated?: boolean;
+	/** JSON Schema the final answer must match; a mismatch fails the run (NYCODE_SUBAGENT_TYPED). */
+	outputSchema?: Record<string, unknown>;
 }
 
 /** Publishes a child run's start/stop for the hooks extension's SubagentStart/Stop.
@@ -170,6 +186,17 @@ export function writeCappedTranscript(messages: Message[], runId: string): strin
 		return undefined;
 	}
 }
+
+/** Characters of one partial stdout line buffered before the rest of the line is
+ * dropped: the stream is line-delimited JSON of the child's own capped output, so a
+ * line past 1 MiB is a wedged child, and without the cap it would grow the parent's
+ * memory for as long as the child withholds the newline. */
+const MAX_LINE_BUFFER_CHARS = 1024 * 1024;
+
+/** Characters of child stderr kept per run. The cause opens the stream (shouldRespawn
+ * matches against it whole), so the start is what is worth keeping; the cap only
+ * bounds a child flooding stderr. */
+const STDERR_CAP_CHARS = 256 * 1024;
 
 /** Claude marks a maxTurns-capped run's output as partial; the note rides the
  * final assistant message like the worktree note, so the parent model sees it
@@ -262,7 +289,13 @@ export function removeTmpPrompt(tmpPrompt: { dir: string; filePath: string } | u
 	}
 }
 
-export async function runSingleAgent(options: RunAgentOptions): Promise<SingleResult> {
+export async function runSingleAgent(requested: RunAgentOptions): Promise<SingleResult> {
+	const { isolated, outputSchema } = requested;
+	const options: RunAgentOptions = {
+		...requested,
+		agents: isolated ? withIsolation(requested.agents, requested.agentName) : requested.agents,
+		task: outputSchema ? withOutputContract(requested.task, outputSchema) : requested.task,
+	};
 	const agent = options.agents.find((a) => a.name === options.agentName);
 	if (!agent) return runSingleAgentInner(options);
 	// A refused launch (Claude's zero-tools error) never starts, so no
@@ -288,6 +321,7 @@ export async function runSingleAgent(options: RunAgentOptions): Promise<SingleRe
 	let result: SingleResult | undefined;
 	try {
 		result = await runSingleAgentInner({ ...options, agentId, startContexts });
+		if (outputSchema && result.exitCode === 0) result = checkTypedOutput(result, outputSchema);
 		return result;
 	} finally {
 		phase(options, "stop", agent.name, agentId, result ? getFinalOutput(result.messages) || undefined : undefined);
@@ -361,14 +395,20 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	// agent pins a tools allowlist.
 	// The routing policy (docs/subagent-routing-2026-11-13.md) picks model/effort and narrows tools/skills; without one `routed.agent` is `agent`.
 	const routed = resolveSpawn(agent, options.request, task);
-	const invocationAgent = withTeamTool(
+	const outputSchema = options.delegation?.outputSchema;
+	const teamAgent = withTeamTool(
 		memorySection ? { ...routed.agent, tools: withMemoryTools(routed.agent.tools) } : routed.agent,
 	);
-	const args = agentInvocationArgs(
+	const invocationAgent = outputSchema ? withStructuredOutputTool(teamAgent) : teamAgent;
+	let args = agentInvocationArgs(
 		invocationAgent,
 		resolveModelAlias(routed.agent.modelAlias, options.availableModels ?? []),
 	);
 	args.push(...routed.args);
+	// forkContext: same model as the parent, or the provider prefix the child inherits is cold.
+	const fork = options.delegation?.fork;
+	if (fork?.model) args = withForkModel(args, fork.model);
+	let structuredDir: string | undefined;
 	// Claude's subagents run in-process and see the parent's --settings and
 	// --setting-sources; a child nycode process has to be handed them.
 	args.push(...cliSettings().forwardArgs);
@@ -413,7 +453,18 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 
 	try {
 		sessionDir = makeSessionDir();
-		if (sessionDir) useSessionArgs(args, sessionDir);
+		const childSessionId = `nycode-fg-${randomUUID().slice(0, 8)}`;
+		if (sessionDir) useSessionArgs(args, sessionDir, childSessionId);
+		if (fork) {
+			if (!sessionDir) throw new Error("forkContext needs a session directory for the child");
+			writeForkSession(sessionDir, childSessionId, worktree?.dir ?? runCwd, fork.entries);
+		}
+		const structuredEnv: Record<string, string> = {};
+		if (outputSchema) {
+			structuredDir = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-structured-"));
+			structuredEnv[OUTPUT_SCHEMA_ENV] = JSON.stringify(outputSchema);
+			structuredEnv[OUTPUT_FILE_ENV] = path.join(structuredDir, "output.json");
+		}
 		const promptBody = childPromptBody(routed.agent, options.skillRoots ?? [], memorySection);
 		if (promptBody.trim()) {
 			tmpPrompt = await writePromptToTempFile(agent.name, promptBody);
@@ -440,6 +491,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 						...agentHooksEnv(agent, options.agentId ?? ""),
 						...routed.env,
 						...fleetChildEnv(options.agentId ?? ""),
+						...structuredEnv,
 					},
 				});
 				if ("error" in spawned) {
@@ -451,6 +503,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				// Um tracker por execução (criado acima), reaproveitado nos respawns: a linha do painel não fica em 'failed' durante a espera.
 				tracker?.setPid(proc.pid);
 				let buffer = "";
+				let droppingLine = false;
 				let assistantTurns = 0;
 
 				const onAssistantTurn = (msg: AssistantMessage) => {
@@ -461,7 +514,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 					// cut; the returned output is marked partial, as Claude documents.
 					if (agent.maxTurns && assistantTurns >= agent.maxTurns) {
 						currentResult.partial = true;
-						killGroup("SIGTERM");
+						terminateGroup();
 					}
 				};
 
@@ -490,18 +543,35 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				const decodeStdout = utf8Chunks();
 				const decodeStderr = utf8Chunks();
 				proc.stdout.on("data", (data) => {
-					buffer += decodeStdout(data);
+					let text = decodeStdout(data);
+					if (droppingLine) {
+						const end = text.indexOf("\n");
+						if (end === -1) return;
+						droppingLine = false;
+						text = text.slice(end + 1);
+					}
+					buffer += text;
 					const lines = buffer.split("\n");
 					buffer = lines.pop() || "";
 					for (const line of lines) {
 						tracker?.onLine(line);
 						processLine(line);
 					}
+					// A child emitting a giant line or no newline at all would grow `buffer`
+					// without a ceiling; discard an over-cap partial line up to its newline.
+					if (buffer.length > MAX_LINE_BUFFER_CHARS) {
+						droppingLine = true;
+						buffer = "";
+					}
 				});
 				proc.stdout.on("error", () => {});
 
 				proc.stderr.on("data", (data) => {
+					if (currentResult.stderr.length >= STDERR_CAP_CHARS) return;
 					currentResult.stderr += decodeStderr(data);
+					if (currentResult.stderr.length > STDERR_CAP_CHARS) {
+						currentResult.stderr = `${currentResult.stderr.slice(0, STDERR_CAP_CHARS)}\n[stderr truncated after 256 KiB]`;
+					}
 				});
 				proc.stderr.on("error", () => {});
 
@@ -550,13 +620,17 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				});
 
 				const killGroup = (sig: NodeJS.Signals): void => killProcessTree(proc, sig);
+				// proc.killed only reports that the signal was sent, not that the child died:
+				// a child ignoring SIGTERM would run (and spend) forever. Escalate on a timer
+				// that the 'close' handler clears once the child has actually exited.
+				const terminateGroup = (): void => {
+					killGroup("SIGTERM");
+					if (!killTimer) killTimer = setTimeout(() => killGroup("SIGKILL"), 5000);
+				};
 				if (signal) {
 					onAbort = () => {
 						wasAborted = true;
-						killGroup("SIGTERM");
-						// proc.killed only reports that the signal was sent, not that the child died. Escalate
-						// on a timer that the 'close' handler clears once the child has actually exited.
-						killTimer = setTimeout(() => killGroup("SIGKILL"), 5000);
+						terminateGroup();
 					};
 					if (signal.aborted) onAbort();
 					else signal.addEventListener("abort", onAbort, { once: true });
@@ -596,6 +670,16 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 
 		currentResult.exitCode = exitCode;
 		if (wasAborted) throw new Error("Subagent was aborted");
+		if (outputSchema && structuredEnv[OUTPUT_FILE_ENV]) {
+			const value = readStructuredOutput(structuredEnv[OUTPUT_FILE_ENV]);
+			if (value === undefined) {
+				if (currentResult.exitCode === 0) currentResult.exitCode = 1;
+				// errorMessage is what the parent model reads first; the child's stderr is rarely empty (startup notices).
+				currentResult.errorMessage ||= `the child finished without calling ${STRUCTURED_OUTPUT_TOOL}`;
+			} else {
+				appendResultNote(currentResult, `Structured output (validated):\n${JSON.stringify(value, null, 2)}`);
+			}
+		}
 		appendPartialNote(currentResult, options.agentId ?? `run-${randomUUID().slice(0, 8)}`);
 		if (routed.note) appendResultNote(currentResult, routed.note);
 		if (respawns.length)
@@ -614,6 +698,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 			appendWorktreeNote(currentResult, worktree);
 		}
 		removeTmpPrompt(tmpPrompt);
+		if (structuredDir) fs.rmSync(structuredDir, { recursive: true, force: true });
 		if (sessionDir && !keepSession) fs.rmSync(sessionDir, { recursive: true, force: true });
 	}
 }

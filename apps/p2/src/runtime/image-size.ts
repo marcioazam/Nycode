@@ -46,7 +46,7 @@ function sizeOf(bytes: Uint8Array): { width: number; height: number } | undefine
 }
 
 function jpegSize(bytes: Uint8Array, view: DataView): { width: number; height: number } | undefined | "more" {
-	let rotated = false;
+	let rotated: boolean | undefined;
 	let offset = 2;
 	while (true) {
 		if (offset + 9 > bytes.length) return "more";
@@ -72,25 +72,25 @@ function jpegSize(bytes: Uint8Array, view: DataView): { width: number; height: n
 		if (marker === 0xda || marker === 0xd9) return undefined;
 		if (marker === 0xe1) {
 			if (offset + 2 + length > bytes.length) return "more";
-			rotated = exifRotates(bytes, view, offset + 4, offset + 2 + length);
+			if (rotated === undefined) rotated = exifRotates(bytes, view, offset + 4, offset + 2 + length);
 		}
 		offset += 2 + length;
 	}
 }
 
-/** Whether an APP1 segment's EXIF orientation turns the image by 90 degrees (orientations 5 to 8). */
-function exifRotates(bytes: Uint8Array, view: DataView, start: number, end: number): boolean {
-	if (String.fromCharCode(...bytes.subarray(start, start + 4)) !== "Exif") return false;
+/** Whether an APP1 segment's EXIF orientation turns the image by 90 degrees (orientations 5 to 8), or undefined if not EXIF. */
+function exifRotates(bytes: Uint8Array, view: DataView, start: number, end: number): boolean | undefined {
+	if (String.fromCharCode(...bytes.subarray(start, start + 4)) !== "Exif") return undefined;
 	const tiff = start + 6;
-	if (tiff + 8 > end) return false;
+	if (tiff + 8 > end) return undefined;
 	const little = bytes[tiff] === 0x49;
 	const directory = tiff + view.getUint32(tiff + 4, little);
-	if (directory + 2 > end) return false;
+	if (directory + 2 > end) return undefined;
 	const count = view.getUint16(directory, little);
 	for (let index = 0; index < count; index++) {
 		const tag = directory + 2 + index * 12;
-		if (tag + 12 > end) return false;
+		if (tag + 12 > end) return undefined;
 		if (view.getUint16(tag, little) === 0x0112) return view.getUint16(tag + 8, little) >= 5;
 	}
-	return false;
+	return undefined;
 }

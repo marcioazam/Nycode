@@ -6,6 +6,7 @@ import type { ToolView } from "../../web/transcript.ts";
 import type { RenderContext } from "../render-context.ts";
 import { formatToolCallWithArgs, getTextOutput, moreLinesHint } from "../tools/render-utils.ts";
 import type { ToolRenderContext, ToolRenderers, ToolResultView } from "../tools/types.ts";
+import { VisualLinePreview } from "./visual-truncate.ts";
 
 const FALLBACK_PREVIEW_LINES = 10;
 
@@ -136,12 +137,17 @@ export class ToolExecutionComponent extends Container {
 		const theme = this.ctx.theme.current;
 		const output = getTextOutput(result);
 		if (!output) return undefined;
-		const lines = output.split("\n");
-		const displayLines = this.expanded ? lines : lines.slice(0, FALLBACK_PREVIEW_LINES);
-		const remaining = lines.length - displayLines.length;
-		let text = displayLines.map((line) => theme.fg("toolOutput", line)).join("\n");
-		if (remaining > 0) text += `\n${moreLinesHint(this.ctx, theme, remaining)}`;
-		return new Text(text, 0, 0);
+		const styled = output
+			.split("\n")
+			.map((line) => theme.fg("toolOutput", line))
+			.join("\n");
+		if (this.expanded) return new Text(styled, 0, 0);
+		return new VisualLinePreview({
+			text: styled,
+			maxVisualLines: FALLBACK_PREVIEW_LINES,
+			keep: "start",
+			formatHint: (hidden) => moreLinesHint(this.ctx, theme, hidden),
+		});
 	}
 
 	private createResultRegion(component: Component): MouseRegion {

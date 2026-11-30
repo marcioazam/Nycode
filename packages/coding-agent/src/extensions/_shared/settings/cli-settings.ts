@@ -199,11 +199,11 @@ function resolveMcpFlags(
 			forwardArgs: [],
 			errors: ["You cannot dynamically configure MCP servers when an enterprise MCP config is present"],
 		};
-	const servers: Record<string, unknown> = {};
+	const servers: Record<string, unknown> = Object.create(null);
 	for (const value of values) {
 		const resolved = resolveMcpConfigValue(value, cwd);
 		if ("error" in resolved) return { forwardArgs: [], errors: [resolved.error] };
-		Object.assign(servers, resolved.servers);
+		for (const [name, config] of Object.entries(resolved.servers)) servers[name] = config;
 	}
 	const forwardArgs = values.length > 0 ? ["--mcp-config", privateCopy(JSON.stringify({ mcpServers: servers }))] : [];
 	// The `=` form: nycode's parser takes the token after a bare flag as its value, which

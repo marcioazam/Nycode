@@ -1,3 +1,4 @@
+import { getImageDimensions, type ImageDimensions } from "@nycode/tui";
 import { convertImageBytesToPng } from "./image-convert.ts";
 import { formatDimensionNote, type ImageResizeOptions, resizeImage } from "./image-resize.ts";
 
@@ -17,8 +18,24 @@ export type ProcessImageResult =
 	  }
 	| {
 			ok: false;
+			/** `pixel-limit`: refused before decoding; the other reasons may just mean no image backend. */
+			reason: "unsupported-format" | "resize-failed" | "pixel-limit";
 			message: string;
 	  };
+
+// Decoding takes width * height * 4 bytes of WebAssembly memory: 100M pixels is 400 MB, above any real
+// photo (a 48 MP camera frame is 48M) and far below a crafted 30000x30000 decompression bomb (3.6 GB).
+export const MAX_DECODED_IMAGE_PIXELS = 100_000_000;
+// Header bytes scanned for dimensions; JPEG frame headers can follow a large EXIF thumbnail.
+const DIMENSION_PROBE_BYTES = 256 * 1024 - 1;
+
+/** Width and height from the image header, when it is found in the probed prefix. */
+function probeDimensions(bytes: Uint8Array, mimeType: string): ImageDimensions | null {
+	const supported = normalizeSupportedImageMimeType(mimeType);
+	if (!supported) return null;
+	const prefix = Buffer.from(bytes.buffer, bytes.byteOffset, Math.min(bytes.byteLength, DIMENSION_PROBE_BYTES));
+	return getImageDimensions(prefix.toString("base64"), supported);
+}
 
 interface NormalizedImage {
 	bytes: Uint8Array;
@@ -75,10 +92,19 @@ export async function processImage(
 	options?: ProcessImageOptions,
 ): Promise<ProcessImageResult> {
 	const autoResizeImages = options?.autoResizeImages ?? true;
+	const dimensions = probeDimensions(bytes, mimeType);
+	if (dimensions && dimensions.widthPx * dimensions.heightPx > MAX_DECODED_IMAGE_PIXELS) {
+		return {
+			ok: false,
+			reason: "pixel-limit",
+			message: `[Image omitted: ${dimensions.widthPx}x${dimensions.heightPx} exceeds the ${MAX_DECODED_IMAGE_PIXELS.toLocaleString("en-US")} pixel decode limit.]`,
+		};
+	}
 	const normalized = await normalizeImage(bytes, mimeType);
 	if (!normalized) {
 		return {
 			ok: false,
+			reason: "unsupported-format",
 			message: "[Image omitted: could not be converted to a supported inline image format.]",
 		};
 	}
@@ -88,6 +114,7 @@ export async function processImage(
 		if (!resized) {
 			return {
 				ok: false,
+				reason: "resize-failed",
 				message: "[Image omitted: could not be resized below the inline image size limit.]",
 			};
 		}

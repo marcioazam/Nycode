@@ -298,3 +298,22 @@ test("plan-mode: host.show abre overlay no terminal; sem terminal não abre nem 
 	assert.match(text[0], /^┌ PLAN 0\/1 · Contagem /);
 	assert.ok(text.some((l: string) => l.includes("ação: wc -l a.txt")));
 });
+
+test("S02R5-2: planModalLines sanitiza item.text, item.description, item.note, title e file", () => {
+	const evilItems: Loose[] = [
+		{
+			step: 1,
+			text: "Passo\x1b]52;c;QQ==\x07\x1b[2J\x1b[31m 1\x1b[0m\r",
+			completed: false,
+			description: "desc\x1b]0;pwn\x07\x1bPq#0\x1b\\ limpa\nlinha2\x1b[2J",
+			note: "nota\x1b]52;c;QQ==\x07ok",
+		},
+	];
+	const out = planModalLines(evilItems, { title: "Plano\x1b]0;pwn\x07X", file: "/tmp/p\x1b[2J.md" }, theme, 80).join(
+		"\n",
+	);
+	assert.ok(!out.includes("\x1b") && !out.includes("\x07") && !out.includes("\r"), JSON.stringify(out));
+	assert.ok(!out.includes("52;c;QQ==") && !out.includes("pwn"));
+	assert.ok(out.includes("PlanoX") && out.includes("Passo 1") && out.includes("desc limpa") && out.includes("notaok"));
+	assert.ok(out.includes("/tmp/p.md"));
+});

@@ -152,6 +152,26 @@ test("tool cards: nycode's bash, read, edit diff, generic fallback, code mode wi
 	assert.match(generic, /mcp_thing q=1/);
 	assert.match(generic, /5 more lines, ctrl\+o to expand/);
 	assert(!generic.includes("output-14"));
+	// Generic fallback bounds visual lines even for one long unwrapped line (S07R3-3).
+	const longLine = `START-${"x".repeat(1600)}-END`;
+	const genericLong = new ToolExecutionComponent(
+		tool({ name: "mcp_blob", args: {}, output: longLine }),
+		undefined,
+		ctx(),
+	);
+	const genericLongCollapsed = genericLong.render(40);
+	const genericLongCollapsedText = plain(genericLongCollapsed);
+	assert(
+		genericLongCollapsed.length <= 16,
+		`collapsed generic card should stay compact, got ${genericLongCollapsed.length} rows`,
+	);
+	assert.match(genericLongCollapsedText, /more lines, ctrl\+o to expand/);
+	assert(genericLongCollapsedText.includes("START-"));
+	assert(!genericLongCollapsedText.includes("-END"));
+	genericLong.setExpanded(true);
+	const genericLongExpandedText = plain(genericLong.render(40));
+	assert(genericLongExpandedText.includes("START-"));
+	assert(genericLongExpandedText.includes("-END"));
 	// read: path relative to the session cwd; content only when expanded.
 	const read = new ToolExecutionComponent(
 		tool({ name: "read", args: { path: "/work/src/a.ts", offset: 3, limit: 2 }, output: "const a = 1;" }),

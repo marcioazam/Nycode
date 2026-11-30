@@ -15,6 +15,7 @@ import type {
 	AgentToolResult,
 	AgentToolUpdateCallback,
 	ThinkingLevel,
+	ToolConcurrency,
 	ToolExecutionMode,
 } from "@nycode/agent-core";
 import type {
@@ -102,6 +103,7 @@ import type {
 	WriteToolInput,
 } from "../tools/index.ts";
 import type { ModelRoute, ModelRouteRequest, VirtualModelDefinition } from "../virtual-models.ts";
+import type { ManagedTimers } from "./managed-timers.ts";
 
 export type { ExecOptions, ExecResult } from "../exec.ts";
 export type { BuildSystemPromptOptions, NormalizedBuildSystemPromptOptions } from "../system-prompt.ts";
@@ -666,6 +668,9 @@ export interface ToolDefinition<TParams extends TSchema = TSchema, TDetails = un
 	 * If omitted, the default execution mode applies.
 	 */
 	executionMode?: ToolExecutionMode;
+
+	/** Ordering inside a parallel batch: "exclusive" is a barrier for tools with side effects. */
+	concurrency?: ToolConcurrency;
 
 	/** Execute the tool. */
 	execute(
@@ -1800,7 +1805,7 @@ export interface ExtensionAPI {
 	// =========================================================================
 
 	/** Set the session display name (shown in session selector). */
-	setSessionName(name: string): void;
+	setSessionName(name: string, options?: { source?: "auto" | "user" }): void;
 
 	/** Get the current session name, if set. */
 	getSessionName(): string | undefined;
@@ -1964,6 +1969,12 @@ export interface ExtensionAPI {
 
 	/** Shared event bus for extension communication. */
 	events: EventBus;
+
+	/**
+	 * Timers owned by this extension: each is `unref`'d (never keeps the process alive) and all are
+	 * cleared on `session_shutdown`. Created on first access.
+	 */
+	readonly timers: ManagedTimers;
 }
 
 // ============================================================================
@@ -2167,7 +2178,7 @@ export type SendUserMessageHandler = (
 
 export type AppendEntryHandler = <T = unknown>(customType: string, data?: T) => void;
 
-export type SetSessionNameHandler = (name: string) => void;
+export type SetSessionNameHandler = (name: string, options?: { source?: "auto" | "user" }) => void;
 
 export type GetSessionNameHandler = () => string | undefined;
 

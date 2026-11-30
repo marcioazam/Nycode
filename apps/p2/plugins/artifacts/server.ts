@@ -209,11 +209,9 @@ export default defineFacet((host) => {
 	contribute(host, "p2.artifacts-copied", (self) => {
 		const store = self.get(ArtifactStoreHost, {});
 		self.contribute(SessionCopied, {
-			artifacts: (from, to, ctx) =>
-				store
-					.copy({ from, to }, ctx)
-					.then(() => {})
-					.catch((error: unknown) => console.error(`p2 artifacts: session ${to} got no artifacts:`, error)),
+			artifacts: async (from, to, ctx) => {
+				await store.copy({ from, to }, ctx);
+			},
 		});
 	});
 

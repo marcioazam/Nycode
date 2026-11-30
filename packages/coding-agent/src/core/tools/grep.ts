@@ -3,8 +3,10 @@ import { createInterface } from "node:readline";
 import { spawn } from "child_process";
 import path from "path";
 import { type Static, Type } from "typebox";
+import { writeOutputFile } from "../../utils/output-files.ts";
 import { ensureTool } from "../../utils/tools-manager.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import { GREP_DENY_GLOBS, isReadDenied } from "../permissions/guard/rules/read.ts";
 import { resolveToCwd } from "./path-utils.ts";
 import { grepRenderers } from "./renderers/grep.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -48,6 +50,7 @@ export interface GrepToolDetails {
 	truncation?: TruncationResult;
 	matchLimitReached?: number;
 	linesTruncated?: boolean;
+	fullOutputPath?: string;
 }
 
 /**
@@ -72,6 +75,15 @@ function decodeRgText(data: { text?: string; bytes?: string } | undefined): stri
 	if (typeof data?.text === "string") return data.text;
 	if (typeof data?.bytes === "string") return Buffer.from(data.bytes, "base64").toString("utf-8");
 	return "";
+}
+
+/** Fail-closed secret check for paths searched or emitted by ripgrep. */
+function isDeniedPath(absPath: string): boolean {
+	try {
+		return isReadDenied(absPath);
+	} catch {
+		return true;
+	}
 }
 
 export interface GrepToolOptions {
@@ -143,6 +155,12 @@ export function createGrepToolDefinition(
 							settle(() => reject(new Error(`Path not found: ${searchPath}`)));
 							return;
 						}
+						if (isDeniedPath(searchPath)) {
+							settle(() =>
+								resolve({ content: [{ type: "text", text: "No matches found" }], details: undefined }),
+							);
+							return;
+						}
 
 						// Clamp so String() never yields exponent notation, which rg rejects.
 						const contextValue =
@@ -165,6 +183,8 @@ export function createGrepToolDefinition(
 						if (literal) args.push("--fixed-strings");
 						// rg never matches a leading "./" ("./src/*.ts" finds nothing), so drop it; "!" negates.
 						if (glob) args.push("--glob", glob.replace(/^(!?)(?:\.\/)+/, "$1"));
+						// Exclude universally denied secret filenames after any user glob so later rules override it.
+						for (const denyGlob of GREP_DENY_GLOBS) args.push("--glob", denyGlob);
 						// rg emits the surrounding lines as `context` events, so no matched file is ever read here (#9276).
 						if (contextValue > 0) args.push("--context", String(contextValue));
 						// rg roots --glob at its own cwd, so a directory search runs inside searchPath (#11807).
@@ -217,6 +237,15 @@ export function createGrepToolDefinition(
 							done = true;
 							stopChild(true);
 						};
+						const deniedMatches = new Map<string, boolean>();
+						const isDeniedMatch = (filePath: string): boolean => {
+							const cached = deniedMatches.get(filePath);
+							if (cached !== undefined) return cached;
+							// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- resolves ripgrep's emitted path solely to evaluate the fail-closed isDeniedPath check; no file I/O occurs
+							const denied = isDeniedPath(isDirectory ? path.resolve(searchPath, filePath) : searchPath);
+							deniedMatches.set(filePath, denied);
+							return denied;
+						};
 						const pushLine = (filePath: string, lineNumber: number, lineText: string, isMatch: boolean) => {
 							lastFile = filePath;
 							const relativePath = formatPath(filePath);
@@ -228,9 +257,8 @@ export function createGrepToolDefinition(
 							const line = isMatch
 								? `${relativePath}:${lineNumber}: ${truncatedText}`
 								: `${relativePath}-${lineNumber}- ${truncatedText}`;
-							// Byte truncation below drops everything past the cap, so keep counting but stop storing (#9276).
-							// outputBytes counts a newline after every line; the joined output has one fewer.
-							if (outputBytes - 1 <= DEFAULT_MAX_BYTES) outputLines.push(line);
+							// Spill bounded full lines up to 16 MiB so byte-truncated searches remain inspectable on disk.
+							if (outputBytes - 1 <= 16 * 1024 * 1024) outputLines.push(line);
 							outputBytes += Buffer.byteLength(line, "utf-8") + 1;
 							outputLineCount++;
 						};
@@ -248,6 +276,7 @@ export function createGrepToolDefinition(
 							const filePath = decodeRgText(event.data?.path);
 							const lineNumber = event.data?.line_number;
 							if (!filePath || typeof lineNumber !== "number") return;
+							if (isDeniedMatch(filePath)) return;
 							const lineText = decodeRgText(event.data?.lines);
 							if (!limitHit) {
 								pushLine(filePath, lineNumber, lineText, isMatch);
@@ -271,7 +300,7 @@ export function createGrepToolDefinition(
 							cleanup();
 							settle(() => reject(new Error(`Failed to run ripgrep: ${error.message}`)));
 						});
-						child.on("close", (code) => {
+						child.on("close", async (code) => {
 							cleanup();
 							if (aborted) {
 								settle(() => reject(new Error("Operation aborted")));
@@ -305,8 +334,16 @@ export function createGrepToolDefinition(
 								details.matchLimitReached = effectiveLimit;
 							}
 							if (truncation.truncated) {
-								notices.push(`${formatSize(DEFAULT_MAX_BYTES)} limit reached`);
+								const fullOutputPath = await writeOutputFile("nycode-grep", ".txt", rawOutput).catch(
+									() => undefined,
+								);
+								notices.push(
+									fullOutputPath
+										? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
+										: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
+								);
 								details.truncation = truncation;
+								if (fullOutputPath) details.fullOutputPath = fullOutputPath;
 							}
 							if (linesTruncated) {
 								notices.push(

@@ -518,6 +518,53 @@ describe("RPC extension shutdown requests", () => {
 		}
 	});
 
+	it("still triggers pending extension shutdown after a throwing RPC command writes its error response", async () => {
+		const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => {
+			rpcIo.outputLines.push(`${JSON.stringify({ type: "exit" })}\n`);
+		}) as never);
+		let requestShutdown: (() => void) | undefined;
+		const { lineHandler, runtimeHost, cleanup } = await startRpcMode({
+			withAuth: false,
+			responseDelayMs: 0,
+			extensionsResult: await createTestExtensionsResult([
+				(nycode) => {
+					nycode.on("session_start", (_event, ctx) => {
+						requestShutdown = () => ctx.shutdown();
+					});
+				},
+			]),
+		});
+
+		try {
+			await vi.waitFor(() => expect(requestShutdown).toBeDefined());
+			vi.mocked(runtimeHost.newSession).mockImplementationOnce(async () => {
+				requestShutdown!();
+				// Wait past shutdownHandler's setImmediate check while activeCommands > 0.
+				await sleep(10);
+				throw new Error("new session boom");
+			});
+
+			lineHandler(JSON.stringify({ id: "err-quit", type: "new_session" }));
+			await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(0));
+
+			const records = parseOutputLines(rpcIo.outputLines);
+			const errorIndex = records.findIndex(
+				(record) =>
+					record.id === "err-quit" &&
+					record.type === "response" &&
+					record.command === "new_session" &&
+					record.success === false &&
+					record.error === "new session boom",
+			);
+			const exitIndex = records.findIndex((record) => record.type === "exit");
+			expect(errorIndex).toBeGreaterThanOrEqual(0);
+			expect(errorIndex).toBeLessThan(exitIndex);
+			expect(runtimeHost.dispose).toHaveBeenCalledTimes(1);
+		} finally {
+			await cleanup();
+		}
+	});
+
 	it("waits for a command that arrives before an idle shutdown request is processed", async () => {
 		const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => {
 			rpcIo.outputLines.push(`${JSON.stringify({ type: "exit" })}\n`);
@@ -657,6 +704,98 @@ describe("RPC shutdown triggers", () => {
 			process.emit("SIGTERM");
 			expect(exitSpy).toHaveBeenCalledTimes(1);
 			expect(exitSpy).toHaveBeenCalledWith(143);
+		} finally {
+			await cleanup();
+		}
+	});
+	// Audit 26: a JSON line that is not an object used to throw inside the error handler and crash the process.
+	it("answers a non-object JSON line with an error and keeps serving", async () => {
+		const { lineHandler, cleanup } = await startRpcMode({ withAuth: false, responseDelayMs: 0 });
+		try {
+			for (const line of ["null", "42", '"text"', "[1]"]) lineHandler(line);
+			lineHandler(JSON.stringify({ id: "s1", type: "get_state" }));
+			await vi.waitFor(() => {
+				const records = parseOutputLines(rpcIo.outputLines);
+				expect(records.filter((record) => record.command === "parse" && record.success === false)).toHaveLength(4);
+				expect(records.some((record) => record.id === "s1" && record.success === true)).toBe(true);
+			});
+		} finally {
+			await cleanup();
+		}
+	});
+
+	it("runs commands sent after a session switch only once the switch finished", async () => {
+		const { lineHandler, runtimeHost, cleanup } = await startRpcMode({ withAuth: false, responseDelayMs: 0 });
+		let finishSwitch = () => {};
+		vi.mocked(runtimeHost.newSession).mockImplementation(
+			() =>
+				new Promise((resolve) => {
+					finishSwitch = () => resolve({ cancelled: true });
+				}),
+		);
+		try {
+			lineHandler(JSON.stringify({ id: "n1", type: "new_session" }));
+			lineHandler(JSON.stringify({ id: "g1", type: "get_state" }));
+			await sleep(20);
+			expect(parseOutputLines(rpcIo.outputLines).some((record) => record.id === "g1")).toBe(false);
+			finishSwitch();
+			await vi.waitFor(() => {
+				const ids = parseOutputLines(rpcIo.outputLines)
+					.filter((record) => record.type === "response")
+					.map((record) => record.id);
+				expect(ids).toEqual(["n1", "g1"]);
+			});
+		} finally {
+			await cleanup();
+		}
+	});
+
+	it("ignores input lines once shutdown started", async () => {
+		const { lineHandler, runtimeHost, finishDispose, cleanup } = await startWithSlowDispose();
+		try {
+			process.stdin.emit("end");
+			await vi.waitFor(() => expect(runtimeHost.dispose).toHaveBeenCalledTimes(1));
+			lineHandler(JSON.stringify({ id: "late", type: "get_state" }));
+			await sleep(20);
+			expect(parseOutputLines(rpcIo.outputLines).some((record) => record.id === "late")).toBe(false);
+			finishDispose();
+		} finally {
+			await cleanup();
+		}
+	});
+});
+
+// Audit finding 21: opt-in event frame cap.
+describe("RPC set_frame_limit", () => {
+	afterEach(() => {
+		rpcIo.outputLines = [];
+		rpcIo.lineHandler = undefined;
+	});
+
+	it("rejects a cap below the minimum and caps events once set, never responses", async () => {
+		const { lineHandler, cleanup } = await startRpcMode({ withAuth: true, responseDelayMs: 0 });
+		try {
+			lineHandler(JSON.stringify({ id: "f0", type: "set_frame_limit", maxBytes: 10 }));
+			lineHandler(JSON.stringify({ id: "f1", type: "set_frame_limit", maxBytes: 16_384 }));
+			await vi.waitFor(() => {
+				const responses = parseOutputLines(rpcIo.outputLines).filter((line) => line.type === "response");
+				expect(responses.map((r) => [r.id, r.success])).toEqual([
+					["f0", false],
+					["f1", true],
+				]);
+			});
+			const big = "x".repeat(100_000);
+			lineHandler(JSON.stringify({ id: "p1", type: "prompt", message: big }));
+			await vi.waitFor(() =>
+				expect(parseOutputLines(rpcIo.outputLines).some((line) => line.type === "agent_end")).toBe(true),
+			);
+			const lines = rpcIo.outputLines.flatMap((line) => line.split("\n")).filter(Boolean);
+			for (const line of lines) expect(Buffer.byteLength(line) + 1).toBeLessThanOrEqual(16_384);
+			const userStart = parseOutputLines(rpcIo.outputLines).find(
+				(line) =>
+					line.type === "message_start" && (line as { message?: { role?: string } }).message?.role === "user",
+			);
+			expect(userStart?.truncatedFrame).toBe(true);
 		} finally {
 			await cleanup();
 		}

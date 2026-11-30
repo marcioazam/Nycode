@@ -7,9 +7,13 @@ import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { connectRunningTerminalHost, terminalHostAddress } from "../../plugins/terminals/detached.ts";
+import {
+	connectRunningTerminalHost,
+	terminalHostAddress,
+	terminalHostToken,
+} from "../../plugins/terminals/detached.ts";
 import { encodeFrame, readFrames, type TerminalInfo, type TerminalRequest } from "../../plugins/terminals/protocol.ts";
-import { TerminalService } from "../../plugins/terminals/service.ts";
+import { HostCalls, TerminalService } from "../../plugins/terminals/service.ts";
 import { APP } from "./helpers.ts";
 
 const terminal = (id: string, sessionId: string): TerminalInfo => ({
@@ -34,14 +38,24 @@ test("closing a session starts no host, and closes an outdated host's terminals 
 	await service.closeSession("s1");
 	assert.equal(await connectRunningTerminalHost(directory), undefined);
 
-	// A host running older code: it only knows the viewer requests.
+	// A host running older code: it only knows the viewer requests (plus the auth handshake).
+	const token = await terminalHostToken(directory);
 	const terminals = [terminal("a", "s1"), terminal("b", "s1"), terminal("c", "s2")];
 	const requests: TerminalRequest[] = [];
 	const host = createServer((socket: Socket) => {
 		let attached: string | undefined;
-		socket.write(encodeFrame({ type: "hello", version: "older", running: terminals.length, pid: 1 }));
+		let authed = false;
 		readFrames(socket, (frame) => {
 			const request = frame as TerminalRequest;
+			if (!authed) {
+				if (request.type === "auth" && request.token === token) {
+					authed = true;
+					socket.write(encodeFrame({ type: "hello", version: "older", running: terminals.length, pid: 1 }));
+					return;
+				}
+				socket.destroy();
+				return;
+			}
 			requests.push(request);
 			if (request.type === "list")
 				socket.write(
@@ -80,4 +94,37 @@ test("closing a session starts no host, and closes an outdated host's terminals 
 	requests.length = 0;
 	await service.closeSession("s3");
 	assert.deepEqual(requests, [{ type: "list", sessionId: "s3" }]);
+});
+
+test("TerminalService.close produces no unhandled rejection when terminalHostVersion fails and awaits HostCalls cleanup", async (t) => {
+	const directory = await mkdtemp(join(tmpdir(), "p2-terminal-service-close-"));
+	t.after(() => rm(directory, { recursive: true, force: true }));
+	const unhandled: unknown[] = [];
+	const onUnhandled = (reason: unknown) => unhandled.push(reason);
+	process.on("unhandledRejection", onUnhandled);
+	t.after(() => process.off("unhandledRejection", onUnhandled));
+
+	// Missing app directory makes terminalHostVersion reject while close() runs.
+	const broken = new TerminalService(directory, join(directory, "missing-app"));
+	const failedCall = broken.call({ op: "list", sessionId: "s1" });
+	const closePromise = broken.close();
+	await assert.rejects(failedCall);
+	await closePromise;
+	await new Promise((resolve) => setTimeout(resolve, 25));
+	assert.deepEqual(unhandled, [], "close() must not emit an unhandled rejection from #calls");
+
+	// When terminalHostVersion resolves, close() waits for HostCalls.close() to run before resolving.
+	const service = new TerminalService(directory, APP);
+	let hostCallsClosed = false;
+	const originalClose = HostCalls.prototype.close;
+	t.mock.method(HostCalls.prototype, "close", function (this: HostCalls) {
+		hostCallsClosed = true;
+		return originalClose.call(this);
+	});
+	const pending = service.call({ op: "list", sessionId: "s1" });
+	const closing = service.close();
+	await assert.rejects(pending, /closed/i);
+	await closing;
+	assert.equal(hostCallsClosed, true, "close() must await HostCalls.close() before resolving");
+	await assert.rejects(service.call({ op: "list", sessionId: "s1" }), /closed/i);
 });

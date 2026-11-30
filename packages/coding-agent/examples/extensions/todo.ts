@@ -34,6 +34,25 @@ const TodoParams = Type.Object({
 	id: Type.Optional(Type.Number({ description: "Todo ID (for toggle)" })),
 });
 
+const TERMINAL_SEQ_RE =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+
+function sanitizePlainText(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/\t/g, "   ")
+		.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
+function sanitizeInline(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\n\t]+/g, " ")
+		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
 /**
  * UI component for the /todos command
  */
@@ -81,8 +100,9 @@ class TodoListComponent {
 
 			for (const todo of this.todos) {
 				const check = todo.done ? th.fg("success", "✓") : th.fg("dim", "○");
-				const id = th.fg("accent", `#${todo.id}`);
-				const text = todo.done ? th.fg("dim", todo.text) : th.fg("text", todo.text);
+				const id = th.fg("accent", `#${sanitizeInline(String(todo.id))}`);
+				const safeText = sanitizeInline(todo.text);
+				const text = todo.done ? th.fg("dim", safeText) : th.fg("text", safeText);
 				lines.push(truncateToWidth(`  ${check} ${id} ${text}`, width));
 			}
 		}
@@ -107,6 +127,10 @@ export default function (nycode: ExtensionAPI) {
 	let todos: Todo[] = [];
 	let nextId = 1;
 
+	// Session entries retain toolResult.details by reference, so every snapshot
+	// and reconstruction copies each Todo object rather than sharing references.
+	const snapshot = (items: Todo[] = todos): Todo[] => items.map((t) => ({ ...t }));
+
 	/**
 	 * Reconstruct state from session entries.
 	 * Scans tool results for this tool and applies them in order.
@@ -122,7 +146,7 @@ export default function (nycode: ExtensionAPI) {
 
 			const details = msg.details as TodoDetails | undefined;
 			if (details) {
-				todos = details.todos;
+				todos = snapshot(details.todos);
 				nextId = details.nextId;
 			}
 		}
@@ -151,21 +175,21 @@ export default function (nycode: ExtensionAPI) {
 									: "No todos",
 							},
 						],
-						details: { action: "list", todos: [...todos], nextId } as TodoDetails,
+						details: { action: "list", todos: snapshot(), nextId } as TodoDetails,
 					};
 
 				case "add": {
 					if (!params.text) {
 						return {
 							content: [{ type: "text", text: "Error: text required for add" }],
-							details: { action: "add", todos: [...todos], nextId, error: "text required" } as TodoDetails,
+							details: { action: "add", todos: snapshot(), nextId, error: "text required" } as TodoDetails,
 						};
 					}
 					const newTodo: Todo = { id: nextId++, text: params.text, done: false };
 					todos.push(newTodo);
 					return {
 						content: [{ type: "text", text: `Added todo #${newTodo.id}: ${newTodo.text}` }],
-						details: { action: "add", todos: [...todos], nextId } as TodoDetails,
+						details: { action: "add", todos: snapshot(), nextId } as TodoDetails,
 					};
 				}
 
@@ -173,25 +197,28 @@ export default function (nycode: ExtensionAPI) {
 					if (params.id === undefined) {
 						return {
 							content: [{ type: "text", text: "Error: id required for toggle" }],
-							details: { action: "toggle", todos: [...todos], nextId, error: "id required" } as TodoDetails,
+							details: { action: "toggle", todos: snapshot(), nextId, error: "id required" } as TodoDetails,
 						};
 					}
-					const todo = todos.find((t) => t.id === params.id);
-					if (!todo) {
+					const todoIndex = todos.findIndex((t) => t.id === params.id);
+					if (todoIndex === -1) {
 						return {
 							content: [{ type: "text", text: `Todo #${params.id} not found` }],
 							details: {
 								action: "toggle",
-								todos: [...todos],
+								todos: snapshot(),
 								nextId,
 								error: `#${params.id} not found`,
 							} as TodoDetails,
 						};
 					}
-					todo.done = !todo.done;
+					const toggled: Todo = { ...todos[todoIndex], done: !todos[todoIndex].done };
+					todos[todoIndex] = toggled;
 					return {
-						content: [{ type: "text", text: `Todo #${todo.id} ${todo.done ? "completed" : "uncompleted"}` }],
-						details: { action: "toggle", todos: [...todos], nextId } as TodoDetails,
+						content: [
+							{ type: "text", text: `Todo #${toggled.id} ${toggled.done ? "completed" : "uncompleted"}` },
+						],
+						details: { action: "toggle", todos: snapshot(), nextId } as TodoDetails,
 					};
 				}
 
@@ -210,7 +237,7 @@ export default function (nycode: ExtensionAPI) {
 						content: [{ type: "text", text: `Unknown action: ${params.action}` }],
 						details: {
 							action: "list",
-							todos: [...todos],
+							todos: snapshot(),
 							nextId,
 							error: `unknown action: ${params.action}`,
 						} as TodoDetails,
@@ -219,9 +246,10 @@ export default function (nycode: ExtensionAPI) {
 		},
 
 		renderCall(args, theme, _context) {
-			let text = theme.fg("toolTitle", theme.bold("todo ")) + theme.fg("muted", args.action);
-			if (args.text) text += ` ${theme.fg("dim", `"${args.text}"`)}`;
-			if (args.id !== undefined) text += ` ${theme.fg("accent", `#${args.id}`)}`;
+			let text =
+				theme.fg("toolTitle", theme.bold("todo ")) + theme.fg("muted", sanitizeInline(String(args.action ?? "")));
+			if (args.text) text += ` ${theme.fg("dim", `"${sanitizeInline(args.text)}"`)}`;
+			if (args.id !== undefined) text += ` ${theme.fg("accent", `#${sanitizeInline(String(args.id))}`)}`;
 			return new Text(text, 0, 0);
 		},
 
@@ -229,11 +257,11 @@ export default function (nycode: ExtensionAPI) {
 			const details = result.details as TodoDetails | undefined;
 			if (!details) {
 				const text = result.content[0];
-				return new Text(text?.type === "text" ? text.text : "", 0, 0);
+				return new Text(text?.type === "text" ? sanitizePlainText(text.text) : "", 0, 0);
 			}
 
 			if (details.error) {
-				return new Text(theme.fg("error", `Error: ${details.error}`), 0, 0);
+				return new Text(theme.fg("error", `Error: ${sanitizeInline(details.error)}`), 0, 0);
 			}
 
 			const todoList = details.todos;
@@ -247,8 +275,9 @@ export default function (nycode: ExtensionAPI) {
 					const display = expanded ? todoList : todoList.slice(0, 5);
 					for (const t of display) {
 						const check = t.done ? theme.fg("success", "✓") : theme.fg("dim", "○");
-						const itemText = t.done ? theme.fg("dim", t.text) : theme.fg("muted", t.text);
-						listText += `\n${check} ${theme.fg("accent", `#${t.id}`)} ${itemText}`;
+						const safeText = sanitizeInline(t.text);
+						const itemText = t.done ? theme.fg("dim", safeText) : theme.fg("muted", safeText);
+						listText += `\n${check} ${theme.fg("accent", `#${sanitizeInline(String(t.id))}`)} ${itemText}`;
 					}
 					if (!expanded && todoList.length > 5) {
 						listText += `\n${theme.fg("dim", `... ${todoList.length - 5} more`)}`;
@@ -260,9 +289,9 @@ export default function (nycode: ExtensionAPI) {
 					const added = todoList[todoList.length - 1];
 					return new Text(
 						theme.fg("success", "✓ Added ") +
-							theme.fg("accent", `#${added.id}`) +
+							theme.fg("accent", `#${sanitizeInline(String(added.id))}`) +
 							" " +
-							theme.fg("muted", added.text),
+							theme.fg("muted", sanitizeInline(added.text)),
 						0,
 						0,
 					);
@@ -270,7 +299,7 @@ export default function (nycode: ExtensionAPI) {
 
 				case "toggle": {
 					const text = result.content[0];
-					const msg = text?.type === "text" ? text.text : "";
+					const msg = text?.type === "text" ? sanitizePlainText(text.text) : "";
 					return new Text(theme.fg("success", "✓ ") + theme.fg("muted", msg), 0, 0);
 				}
 
@@ -279,7 +308,9 @@ export default function (nycode: ExtensionAPI) {
 
 				default:
 					return new Text(
-						result.content[0]?.type === "text" ? theme.fg("error", result.content[0].text) : "",
+						result.content[0]?.type === "text"
+							? theme.fg("error", sanitizePlainText(result.content[0].text))
+							: "",
 						0,
 						0,
 					);
@@ -297,7 +328,7 @@ export default function (nycode: ExtensionAPI) {
 			}
 
 			await ctx.ui.custom<void>((_tui, theme, _kb, done) => {
-				return new TodoListComponent(todos, theme, () => done());
+				return new TodoListComponent(snapshot(), theme, () => done());
 			});
 		},
 	});

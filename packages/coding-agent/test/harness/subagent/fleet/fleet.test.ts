@@ -223,7 +223,7 @@ test("tracker: scripted event stream fills record and transcript; writes are thr
 	assert.equal(items[0].text, "hello\nworld");
 	assert.equal(items[2].isError, true);
 	assert.equal(items[2].text, "out");
-	assert.equal(items[3].text, "line1\nfinal   \u0007line  \n\n");
+	assert.equal(items[3].text, "line1\nfinal   line  \n\n");
 	tr.finish({ exitCode: 0 });
 	tr.onLine(lineOf({ type: "tool_execution_start", toolName: "x", args: {} }));
 	assert.equal(readRec(dir, rid).toolCalls, 1, "ignored after finish");
@@ -402,71 +402,146 @@ test("a resume the user sent from the panel says so in the completion notice (fa
 	assert.match(registryText.backgroundCompletionText(run, "x".repeat(900)), /"x{500}…"/);
 });
 
-test("stop origin: {cancel} is the agent, the panel is the user (fails before: every stop was recorded as the user)", async () => {
+test.skipIf(process.platform === "win32")(
+	"stop origin: {cancel} is the agent, the panel is the user (fails before: every stop was recorded as the user)",
+	async () => {
+		const dir = mainFleet();
+		const plain = { ...process.env };
+		delete plain.NYCODE_FLEET_RUN_ID;
+		const own = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(50) });
+		try {
+			store.writeRecord(dir, baseRecord(id(50), { pid: own.pid }));
+			assert.equal(sourceMod.stopOwnRun(id(50)), "stopping");
+			assert.equal(store.stopOrigin(dir, id(50)), "agent");
+			assert.equal(await own.exited, true);
+			const t = must(trackerMod.startTracking({ id: id(51), agent: "a", task: "t", background: false }));
+			store.requestStop(dir, id(51), "agent");
+			t.finish({ exitCode: 143 });
+			assert.equal(readRec(dir, id(51)).stoppedBy, "agent");
+			assert.equal(readRec(dir, id(51)).state, "cancelled");
+			assert.equal(trackerMod.stopNote("agent"), trackerMod.AGENT_STOP_NOTE);
+			assert.equal(trackerMod.stopNote("user"), trackerMod.USER_STOP_NOTE);
+			assert.notEqual(trackerMod.AGENT_STOP_NOTE, trackerMod.USER_STOP_NOTE);
+			// panel stop (default) and an empty marker from an older build both read as the user
+			store.requestStop(dir, id(52));
+			assert.equal(store.stopOrigin(dir, id(52)), "user");
+			writeFileSync(join(dir, `${id(53)}.stop`), "");
+			assert.equal(store.stopOrigin(dir, id(53)), "user");
+			assert.equal(store.stopOrigin(dir, id(54)), undefined);
+			assert.equal(store.stopOrigin(undefined, id(54)), undefined);
+		} finally {
+			try {
+				process.kill(-own.pid, "SIGKILL");
+			} catch {
+				// already exited
+			}
+			store.removeFleetDir();
+		}
+	},
+);
+
+test("stopRun: refused when record has no pid", () => {
 	const dir = mainFleet();
-	const plain = { ...process.env };
-	delete plain.NYCODE_FLEET_RUN_ID;
-	const own = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(50) });
-	store.writeRecord(dir, baseRecord(id(50), { pid: own.pid }));
-	assert.equal(sourceMod.stopOwnRun(id(50)), "stopping");
-	assert.equal(store.stopOrigin(dir, id(50)), "agent");
-	assert.equal(await own.exited, true);
-	const t = must(trackerMod.startTracking({ id: id(51), agent: "a", task: "t", background: false }));
-	store.requestStop(dir, id(51), "agent");
-	t.finish({ exitCode: 143 });
-	assert.equal(readRec(dir, id(51)).stoppedBy, "agent");
-	assert.equal(readRec(dir, id(51)).state, "cancelled");
-	assert.equal(trackerMod.stopNote("agent"), trackerMod.AGENT_STOP_NOTE);
-	assert.equal(trackerMod.stopNote("user"), trackerMod.USER_STOP_NOTE);
-	assert.notEqual(trackerMod.AGENT_STOP_NOTE, trackerMod.USER_STOP_NOTE);
-	// panel stop (default) and an empty marker from an older build both read as the user
-	store.requestStop(dir, id(52));
-	assert.equal(store.stopOrigin(dir, id(52)), "user");
-	writeFileSync(join(dir, `${id(53)}.stop`), "");
-	assert.equal(store.stopOrigin(dir, id(53)), "user");
-	assert.equal(store.stopOrigin(dir, id(54)), undefined);
-	assert.equal(store.stopOrigin(undefined, id(54)), undefined);
-	store.removeFleetDir();
+	try {
+		store.writeRecord(dir, baseRecord(id(41)));
+		assert.equal(sourceMod.stopRun(id(41)), "refused", "no pid");
+		assert.equal(store.stopOrigin(dir, id(41)), undefined);
+	} finally {
+		store.removeFleetDir();
+	}
 });
 
-test("stopRun: refused when /proc environ lacks the run id; stopping kills the group when present", async () => {
-	const dir = mainFleet();
-	const plain = { ...process.env };
-	delete plain.NYCODE_FLEET_RUN_ID;
-	const stranger = sleeper(plain);
-	store.writeRecord(dir, baseRecord(id(40), { pid: stranger.pid }));
-	assert.equal(sourceMod.stopRun(id(40)), "refused");
-	assert.equal(store.stopOrigin(dir, id(40)), undefined);
-	store.writeRecord(dir, baseRecord(id(41)));
-	assert.equal(sourceMod.stopRun(id(41)), "refused", "no pid");
-	process.kill(-stranger.pid, "SIGKILL");
-	await stranger.exited;
+test.skipIf(process.platform !== "linux")(
+	"stopRun: refused when /proc environ lacks the run id; stopping kills the group when present",
+	async () => {
+		const dir = mainFleet();
+		const plain = { ...process.env };
+		delete plain.NYCODE_FLEET_RUN_ID;
+		const stranger = sleeper(plain);
+		let own: ReturnType<typeof sleeper> | undefined;
+		try {
+			store.writeRecord(dir, baseRecord(id(40), { pid: stranger.pid }));
+			assert.equal(sourceMod.stopRun(id(40)), "refused");
+			assert.equal(store.stopOrigin(dir, id(40)), undefined);
+			process.kill(-stranger.pid, "SIGKILL");
+			await stranger.exited;
 
-	const own = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(42) });
-	store.writeRecord(dir, baseRecord(id(42), { pid: own.pid }));
-	assert.equal(sourceMod.stopRun(id(42)), "stopping");
-	assert.equal(store.stopOrigin(dir, id(42)), "user");
-	assert.equal(await own.exited, true, "process group died within 2 s");
+			own = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(42) });
+			store.writeRecord(dir, baseRecord(id(42), { pid: own.pid }));
+			assert.equal(sourceMod.stopRun(id(42)), "stopping");
+			assert.equal(store.stopOrigin(dir, id(42)), "user");
+			assert.equal(await own.exited, true, "process group died within 2 s");
 
-	const gone = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(43) });
-	process.kill(-gone.pid, "SIGKILL");
-	await gone.exited;
-	store.writeRecord(dir, baseRecord(id(43), { pid: gone.pid }));
-	assert.equal(sourceMod.stopRun(id(43)), "refused", "reaped pid no longer has the env");
-	store.removeFleetDir();
-});
+			const gone = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(43) });
+			process.kill(-gone.pid, "SIGKILL");
+			await gone.exited;
+			store.writeRecord(dir, baseRecord(id(43), { pid: gone.pid }));
+			assert.equal(sourceMod.stopRun(id(43)), "refused", "reaped pid no longer has the env");
+		} finally {
+			for (const child of [stranger, own]) {
+				if (!child) continue;
+				try {
+					process.kill(-child.pid, "SIGKILL");
+				} catch {
+					// already exited
+				}
+			}
+			store.removeFleetDir();
+		}
+	},
+);
 
-test("stopOwnForegroundRuns stops only this process foreground children", async () => {
-	const dir = mainFleet();
-	const plain = { ...process.env };
-	const mine = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(50) });
-	const other = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(51) });
-	store.writeRecord(dir, baseRecord(id(50), { pid: mine.pid }));
-	store.writeRecord(dir, baseRecord(id(51), { pid: other.pid, ownerPid: process.pid + 1 }));
-	sourceMod.stopOwnForegroundRuns();
-	assert.equal(await mine.exited, true);
-	assert.equal(store.stopOrigin(dir, id(51)), undefined);
-	process.kill(-other.pid, "SIGKILL");
-	store.removeFleetDir();
-	sourceMod.stopOwnForegroundRuns();
-});
+test.skipIf(process.platform === "linux" || process.platform === "win32")(
+	"stopRun (non-Linux POSIX): stopping kills the process group and reports not-running for a reaped pid",
+	async () => {
+		const dir = mainFleet();
+		const plain = { ...process.env };
+		const own = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(44) });
+		try {
+			store.writeRecord(dir, baseRecord(id(44), { pid: own.pid }));
+			assert.equal(sourceMod.stopRun(id(44)), "stopping");
+			assert.equal(store.stopOrigin(dir, id(44)), "user");
+			assert.equal(await own.exited, true, "process group died within 2 s");
+
+			const gone = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(45) });
+			process.kill(-gone.pid, "SIGKILL");
+			await gone.exited;
+			store.writeRecord(dir, baseRecord(id(45), { pid: gone.pid }));
+			assert.equal(sourceMod.stopRun(id(45)), "not-running");
+		} finally {
+			try {
+				process.kill(-own.pid, "SIGKILL");
+			} catch {
+				// already exited
+			}
+			store.removeFleetDir();
+		}
+	},
+);
+
+test.skipIf(process.platform === "win32")(
+	"stopOwnForegroundRuns stops only this process foreground children",
+	async () => {
+		const dir = mainFleet();
+		const plain = { ...process.env };
+		const mine = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(50) });
+		const other = sleeper({ ...plain, NYCODE_FLEET_RUN_ID: id(51) });
+		try {
+			store.writeRecord(dir, baseRecord(id(50), { pid: mine.pid }));
+			store.writeRecord(dir, baseRecord(id(51), { pid: other.pid, ownerPid: process.pid + 1 }));
+			sourceMod.stopOwnForegroundRuns();
+			assert.equal(await mine.exited, true);
+			assert.equal(store.stopOrigin(dir, id(51)), undefined);
+		} finally {
+			for (const child of [mine, other]) {
+				try {
+					process.kill(-child.pid, "SIGKILL");
+				} catch {
+					// already exited
+				}
+			}
+			store.removeFleetDir();
+			sourceMod.stopOwnForegroundRuns();
+		}
+	},
+);

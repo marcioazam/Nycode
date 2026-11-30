@@ -15,6 +15,7 @@ import {
 import type { ExtensionContext } from "../../../core/extensions/types.ts";
 
 import { formatDuration, formatTokens } from "../../_shared/goal/goal-evaluator.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import type { FleetSource, RunRecord, SendOutcome, TranscriptItem } from "../fleet/types.ts";
 import { conversationItems } from "../team/ui.ts";
 import type { UiTheme } from "./panel.ts";
@@ -31,6 +32,8 @@ export const POLL_MS = 500;
 const RESULT_LINES = 3;
 /** Rows of chrome around the body: rule, header (2), outcome, input, hints. */
 const CHROME_ROWS = 6;
+
+const singleLine = (text: string): string => sanitizarTextoPlano(text).replace(/\s+/g, " ").trim();
 
 /** Top edge of both overlays: they draw over the chat, so they need a visible boundary. */
 const rule = (theme: UiTheme, width: number): string => theme.fg("borderAccent", "─".repeat(Math.max(0, width)));
@@ -54,6 +57,7 @@ export function sendOutcomeText(outcome: SendOutcome): string {
 }
 
 export function formatItem(item: TranscriptItem, theme: UiTheme, width: number): string[] {
+	const safeText = sanitizarTextoPlano(item.text);
 	const fitLines = (lines: string[], color: string, indent = ""): string[] =>
 		lines.map((l) => truncateToWidth(indent + theme.fg(color, l), width));
 	const wrap = (text: string): string[] => {
@@ -62,13 +66,13 @@ export function formatItem(item: TranscriptItem, theme: UiTheme, width: number):
 	};
 	switch (item.kind) {
 		case "user":
-			return fitLines(wrap(`› ${item.text}`), "accent");
+			return fitLines(wrap(`› ${safeText}`), "accent");
 		case "assistant":
-			return fitLines(wrap(item.text), "text");
+			return fitLines(wrap(safeText), "text");
 		case "tool_call":
-			return fitLines([`⏺ ${item.text.replace(/\s+/g, " ")}`], "muted");
+			return fitLines([`⏺ ${safeText.replace(/\s+/g, " ")}`], "muted");
 		case "tool_result": {
-			const all = item.text.split("\n");
+			const all = safeText.split("\n");
 			const color = item.isError ? "error" : "dim";
 			const shown = all.slice(0, RESULT_LINES);
 			const out = shown.map((l, i) => truncateToWidth(theme.fg(color, (i === 0 ? "  ⎿ " : "    ") + l), width));
@@ -77,7 +81,7 @@ export function formatItem(item: TranscriptItem, theme: UiTheme, width: number):
 			return out;
 		}
 		default:
-			return fitLines(wrap(item.text), item.tool === "team" ? "warning" : "dim");
+			return fitLines(wrap(safeText), item.tool === "team" ? "warning" : "dim");
 	}
 }
 
@@ -99,7 +103,10 @@ const STATE_COLOR: Partial<Record<RunRecord["state"], string>> = {
 
 export function breadcrumb(records: readonly RunRecord[], id: string): string {
 	const chain = chainOf(records, id);
-	const parts = chain.map((r, i) => (i === 0 ? r.agent : `${r.agent}${superscript(i + 1)}`));
+	const parts = chain.map((r, i) => {
+		const agent = singleLine(r.agent);
+		return i === 0 ? agent : `${agent}${superscript(i + 1)}`;
+	});
 	return ["main", ...parts].join(" › ");
 }
 
@@ -126,10 +133,10 @@ export function headerLines(
 	const first = !right ? left : room >= 1 ? `${left}${gap}${right}` : right;
 	if (!rec) return [truncateToWidth(first, width), ""];
 	const { siblings, children } = neighbours(records, id);
-	const names = (list: RunRecord[]): string => list.map((r) => r.agent).join(", ");
+	const names = (list: RunRecord[]): string => list.map((r) => singleLine(r.agent)).join(", ");
 	const others = siblings.filter((r) => r.id !== id);
 	const second = [
-		runtimeSummary(rec),
+		singleLine(runtimeSummary(rec)),
 		...(others.length ? [`ao lado: ${names(others)}`] : []),
 		...(children.length ? [`filhos: ${names(children)}`] : []),
 	].join(" · ");
@@ -142,7 +149,10 @@ const isReadOnly = (rec: RunRecord): boolean => rec.state !== "running" && !(rec
 export function hintLine(records: readonly RunRecord[], id: string, armed: boolean): { text: string; warn: boolean } {
 	const rec = records.find((r) => r.id === id);
 	if (armed && rec)
-		return { text: `▲ x de novo para parar ${rec.agent} · o trabalho em andamento se perde · esc fecha`, warn: true };
+		return {
+			text: `▲ x de novo para parar ${singleLine(rec.agent)} · o trabalho em andamento se perde · esc fecha`,
+			warn: true,
+		};
 	const nb = neighbours(records, id);
 	const hints = [
 		"↑↓ rolar",
@@ -266,14 +276,16 @@ export class ViewerComponent implements Component {
 		const body = all.slice(Math.max(0, end - h), end);
 		while (body.length < h) body.push("");
 		const readOnly = rec !== undefined && isReadOnly(rec);
-		const outcome = this.outcome || (readOnly ? READ_ONLY_TEXT : "");
+		const outcome = singleLine(this.outcome || (readOnly ? READ_ONLY_TEXT : ""));
 		const hint = hintLine(records, this.id, this.deps.now() < this.armedUntil);
 		return [
 			rule(theme, width),
 			...headerLines(records, this.id, this.deps.now(), theme, width),
 			...body.map(fitTruncated),
 			fitTruncated(theme.fg("dim", outcome)),
-			fitTruncated(`${theme.fg("accent", "❯")} ${this.input || (readOnly ? "" : theme.fg("dim", PLACEHOLDER))}`),
+			fitTruncated(
+				`${theme.fg("accent", "❯")} ${sanitizarTextoPlano(this.input) || (readOnly ? "" : theme.fg("dim", PLACEHOLDER))}`,
+			),
 			fitTruncated(theme.fg(hint.warn ? "warning" : "dim", hint.text)),
 		];
 	}

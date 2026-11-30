@@ -1,13 +1,25 @@
-import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createContext, runInContext, runInNewContext } from "node:vm";
 import { getSystemMessageText, renderSystemMessageUpdate, type SystemMessage } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
+import { exportFromFile } from "../src/core/export-html/index.ts";
+import { CURRENT_SESSION_VERSION, type SessionHeader } from "../src/core/session-manager.ts";
+import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 interface SystemHelpers {
 	getSystemMessageText(message: SystemMessage): string;
 	renderSystemMessageUpdate(message: SystemMessage): string;
 	isLeadingSystemEntry(entry: { id: string; parentId: string | null }): boolean;
 	describeSystemUpdate(message: SystemMessage): string;
+}
+
+interface ExportedViewer {
+	renderEntry(entry: unknown): string;
+	renderHeader(): string;
+	getTreeNodeDisplayHtml(entry: unknown, label?: string): string;
+	entries: unknown[];
 }
 
 const templateJs = readFileSync(new URL("../src/core/export-html/template.js", import.meta.url), "utf-8");
@@ -25,6 +37,61 @@ function loadSystemHelpers(entries: unknown[]): SystemHelpers {
 		context,
 	);
 	return context.helpers!;
+}
+
+function loadExportedViewer(html: string): ExportedViewer {
+	const sessionData = html.match(/<script id="session-data" type="application\/json">([^<]+)<\/script>/)?.[1];
+	const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
+	const viewer = scripts.pop();
+	if (!sessionData || !viewer) throw new Error("Missing exported session data or viewer script");
+
+	const noopClassList = { add() {}, remove() {}, toggle() {} };
+	const stubElement = () => ({
+		addEventListener() {},
+		classList: noopClassList,
+		style: { setProperty() {} },
+		dataset: {},
+		getBoundingClientRect: () => ({ width: 400 }),
+		setAttribute() {},
+	});
+	const context = createContext({
+		atob,
+		TextDecoder,
+		URLSearchParams,
+		getComputedStyle: () => ({ getPropertyValue: () => "" }),
+		localStorage: { getItem: () => null, setItem() {} },
+		document: {
+			getElementById: (id: string) => (id === "session-data" ? { textContent: sessionData } : stubElement()),
+			querySelector: () => null,
+			querySelectorAll: () => [],
+			addEventListener() {},
+			documentElement: { style: { setProperty() {} } },
+			body: { classList: noopClassList },
+		},
+		window: {
+			location: { search: "" },
+			addEventListener() {},
+			removeEventListener() {},
+			matchMedia: () => ({ matches: false }),
+			innerWidth: 1200,
+		},
+	});
+
+	for (const script of scripts) {
+		runInContext(script, context);
+	}
+
+	const sentinel = "// Initial render";
+	if (!viewer.includes(sentinel)) {
+		throw new Error("Expected viewer script to contain initialization marker");
+	}
+	return runInContext(
+		viewer.replace(
+			sentinel,
+			"return { renderEntry, renderHeader, getTreeNodeDisplayHtml, entries };\n// Initial render",
+		),
+		context,
+	) as ExportedViewer;
 }
 
 const initial: SystemMessage = {
@@ -47,9 +114,15 @@ const update: SystemMessage = {
 };
 
 const entries = [
-	{ type: "message", id: "s1", parentId: null, message: initial },
-	{ type: "message", id: "u1", parentId: "s1", message: { role: "user", content: "hi" } },
-	{ type: "message", id: "s2", parentId: "u1", message: update },
+	{ type: "message", id: "s1", parentId: null, timestamp: new Date(1000).toISOString(), message: initial },
+	{
+		type: "message",
+		id: "u1",
+		parentId: "s1",
+		timestamp: new Date(2000).toISOString(),
+		message: { role: "user", content: "hi", timestamp: 2000 },
+	},
+	{ type: "message", id: "s2", parentId: "u1", timestamp: new Date(3000).toISOString(), message: update },
 ];
 
 // Regression tests for #11261: system messages were stored in the export but never rendered.
@@ -75,9 +148,57 @@ describe("export HTML system messages", () => {
 		expect(helpers.isLeadingSystemEntry({ id: "s2", parentId: "c1" })).toBe(false);
 	});
 
-	it("renders system entries in the transcript", () => {
-		expect(templateJs).toMatch(/if \(msg\.role === 'system'\) \{\s*let html = '';/);
-		expect(templateJs).toContain("renderSystemPromptBlock('System Prompt', text)");
-		expect(templateJs).toContain("renderToolsList('Available Tools', msg.toolsAdded)");
+	it("renders system entries in the transcript", async () => {
+		initTheme("dark");
+		const tempDir = mkdtempSync(join(tmpdir(), "nycode-export-system-"));
+		try {
+			const header: SessionHeader = {
+				type: "session",
+				version: CURRENT_SESSION_VERSION,
+				id: "sys-session-1",
+				timestamp: new Date(0).toISOString(),
+				cwd: tempDir,
+			};
+			const sessionPath = join(tempDir, "session.jsonl");
+			const jsonl = [header, ...entries].map((item) => JSON.stringify(item)).join("\n");
+			writeFileSync(sessionPath, `${jsonl}\n`);
+
+			const outPath = await exportFromFile(sessionPath, join(tempDir, "out.html"));
+			const viewer = loadExportedViewer(readFileSync(outPath, "utf-8"));
+
+			const initialHtml = viewer.renderEntry(viewer.entries[0]);
+			expect(initialHtml).toContain('<div class="system-entry" id="entry-s1">');
+			expect(initialHtml).toContain('<div class="system-prompt-header">System Prompt</div>');
+			expect(initialHtml).toContain("You are a helpful assistant.");
+			expect(initialHtml).toContain("&lt;rules&gt;\nbe concise\n&lt;/rules&gt;");
+			expect(initialHtml).toContain('<div class="tools-header">Available Tools</div>');
+			expect(initialHtml).toContain('<span class="tool-item-name">read</span>');
+			expect(initialHtml).toContain('<span class="tool-item-desc">Read a file</span>');
+
+			const updateHtml = viewer.renderEntry(viewer.entries[2]);
+			expect(updateHtml).toContain('<div class="system-entry" id="entry-s2">');
+			expect(updateHtml).toContain(
+				'<div class="system-prompt-header">System Prompt Update: instructions, project_context, -rules, tools +bash -read</div>',
+			);
+			expect(updateHtml).toContain("Extra instructions");
+			expect(updateHtml).toContain("&lt;project_context&gt;\nv2\n&lt;/project_context&gt;");
+			expect(updateHtml).toContain('<div class="tools-header">Tools Added</div>');
+			expect(updateHtml).toContain('<span class="tool-item-name">bash</span>');
+			expect(updateHtml).toContain('<span class="tool-item-desc">Run a command</span>');
+			expect(updateHtml).toContain('<div class="tools-header">Tools Removed</div>');
+			expect(updateHtml).toContain('<span class="tool-item-name">read</span>');
+
+			// Sessions with system entries render them in the transcript, not duplicated in the header.
+			const headerHtml = viewer.renderHeader();
+			expect(headerHtml).not.toContain("System Prompt");
+			expect(headerHtml).not.toContain("Available Tools");
+
+			expect(viewer.getTreeNodeDisplayHtml(viewer.entries[0])).toContain("[system prompt]");
+			expect(viewer.getTreeNodeDisplayHtml(viewer.entries[2])).toContain(
+				"[system update: instructions, project_context, -rules, tools +bash -read]",
+			);
+		} finally {
+			rmSync(tempDir, { recursive: true, force: true });
+		}
 	});
 });

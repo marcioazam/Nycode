@@ -126,5 +126,6 @@ export async function refreshStoredTokens(
 		authorizationServerMetadataUrl: client.settings.authServerMetadataUrl,
 		fetch: timedFetch(options.fetch),
 		refreshOnly: true,
+		freshDiscovery: true,
 	});
 }

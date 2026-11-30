@@ -8,6 +8,7 @@ import { track } from "../../src/delta/index.ts";
 import { defineState, type JsonObject } from "../../src/documents/index.ts";
 import { Persistence, type Stored, storedAfter } from "../../src/documents/persistence.ts";
 import type { AnyDefinition } from "../../src/documents/slot.ts";
+import { createDocument } from "../../src/store/engine.ts";
 import type { StagedWrite } from "../../src/store/step.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { memoryStore, metered } from "../support.ts";
@@ -130,6 +131,13 @@ describe("loads", () => {
 	});
 
 	it("refuse a stored version newer than the code's and the same version with another fingerprint (D9)", async () => {
+		const Newer = defineState("notes.note", {
+			schema: obj({ title: str(), n: int() }),
+			version: 2,
+			initial: () => ({ title: "", n: 0 }),
+			persist: true,
+			checkpointWhen: () => false,
+		});
 		await change(
 			"a",
 			undefined,
@@ -137,15 +145,17 @@ describe("loads", () => {
 				d.title = "x";
 			},
 			undefined,
+			Newer,
 		);
-		const Old = defineState("notes.note", {
-			schema: obj({ title: str(), n: int() }),
-			version: 0,
-			initial: () => ({ title: "", n: 0 }),
-			persist: true,
-			checkpointWhen: () => false,
-		});
-		await expect(load("a", Old, context)).rejects.toThrow("stored at version 1, newer than the code's 0");
+		await expect(load("a", Note, context)).rejects.toThrow("stored at version 2, newer than the code's 1");
+		await change(
+			"b",
+			undefined,
+			(d) => {
+				d.title = "y";
+			},
+			undefined,
+		);
 		const Edited = defineState("notes.note", {
 			schema: obj({ title: str(), n: int(), extra: str() }),
 			version: 1,
@@ -153,7 +163,7 @@ describe("loads", () => {
 			persist: true,
 			checkpointWhen: () => false,
 		});
-		await expect(load("a", Edited, context)).rejects.toThrow("stored with another schema at version 1");
+		await expect(load("b", Edited, context)).rejects.toThrow("stored with another schema at version 1");
 	});
 
 	it("find a live record without loading it, and list keys in code point order by pages", async () => {
@@ -330,5 +340,32 @@ describe("the host discriminator", () => {
 			"stored with addresses of session, declared with string keys",
 		);
 		expect(notes.decode(stored!, Note, context).value).toEqual({ title: "plain", n: 0 });
+	});
+
+	it("refuses a host-keyed record whose host differs from its document key or host kind (S04R2-4)", async () => {
+		const Session = hostKind("session", { id: str() });
+		const hosted = new Persistence(store, "app.store", "chord", "notes.note", Session);
+		const value = { title: "mismatched", n: 1 };
+		const mismatched = createDocument(
+			{ owner: "app.store", namespace: "chord", kind: "notes.note", key: "session|S1", host: "session|S2" },
+			{ version: Note.version, fingerprint: Note.fingerprint, value },
+			JSON.stringify(value),
+		);
+		await store.commit([mismatched], { admit: () => true, adopt: () => {} }, context);
+		const stored = await hosted.read("session|S1", context);
+		expect(() => hosted.decode(stored!, Note, context)).toThrow("host must equal key");
+		expect(() => hosted.checkHost("session|S2", Note, "session|S1")).toThrow("host must equal key");
+		expect(() => hosted.checkHost("other|S1", Note, "other|S1")).toThrow(
+			"stored with addresses of other, declared with addresses of session",
+		);
+		// Positive control: a record whose host equals its key decodes cleanly.
+		const matched = createDocument(
+			{ owner: "app.store", namespace: "chord", kind: "notes.note", key: "session|S3", host: "session|S3" },
+			{ version: Note.version, fingerprint: Note.fingerprint, value },
+			JSON.stringify(value),
+		);
+		await store.commit([matched], { admit: () => true, adopt: () => {} }, context);
+		const valid = await hosted.read("session|S3", context);
+		expect(hosted.decode(valid!, Note, context).value).toEqual(value);
 	});
 });

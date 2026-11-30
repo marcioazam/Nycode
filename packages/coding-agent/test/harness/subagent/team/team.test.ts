@@ -246,6 +246,26 @@ test("board appends and reads from a cursor; validates kind and size", () => {
 	assert.match(appendBoard(dir, lead, "fact", "z".repeat(1001)).error, /limit is 1000/);
 });
 
+// Audit 33: a long board is read in pages that fit the model's context, resuming from `next`.
+test("board pages stay under about 16 KiB and resume from next", () => {
+	const dir = fleet(rec(1, "a"));
+	for (let i = 0; i < 60; i++) appendBoard(dir, lead, "fact", `${i}:${"x".repeat(900)}`);
+	const seen: string[] = [];
+	let next = 0;
+	for (let page = 0; page < 10 && next < 60; page++) {
+		const { entries, next: after } = tasks.readBoard(dir, next);
+		assert.ok(JSON.stringify(entries).length <= 17 * 1024);
+		assert.ok(entries.length > 0);
+		seen.push(...entries.map((e: { text: string }) => e.text.split(":")[0]));
+		next = after;
+	}
+	assert.equal(next, 60);
+	assert.deepEqual(
+		seen,
+		Array.from({ length: 60 }, (_, i) => String(i)),
+	);
+});
+
 test("feed digest: only edit/write/bash of others, capped at 600, once per 20 s, silent when empty", () => {
 	const dir = fleet(rec(1, "me"), rec(2, "peer"));
 	const call = (n: number, tool: string, text: string) =>

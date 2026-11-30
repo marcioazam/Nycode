@@ -355,9 +355,9 @@ export class VoiceEngine {
 		return this.#transcripts.waiting;
 	}
 
-	/** Starts listening; call from a user gesture (microphone permission, audio playback). */
-	async start(): Promise<void> {
-		if (this.#running) return;
+	/** Starts listening; call from a user gesture (microphone permission, audio playback). Returns whether startup succeeded. */
+	async start(): Promise<boolean> {
+		if (this.#running) return true;
 		this.#running = true;
 		this.error = undefined;
 		this.audioBlocked = false;
@@ -374,7 +374,10 @@ export class VoiceEngine {
 			// pibot's startRecognition.
 			const micStream = await navigator.mediaDevices.getUserMedia({ audio: micAudioConstraints, video: false });
 			this.#micStream = micStream;
-			if (!this.#running) return this.#release();
+			if (!this.#running) {
+				this.#release();
+				return false;
+			}
 			const [audioTrack] = micStream.getAudioTracks();
 			await audioTrack?.applyConstraints(micAudioConstraints).catch((error: unknown) => {
 				this.#log(`mic constraint apply failed: ${messageOf(error)}`);
@@ -404,16 +407,23 @@ export class VoiceEngine {
 			this.#wakeLock = await navigator.wakeLock?.request("screen").catch(() => undefined);
 		} catch (error) {
 			this.#fail(messageOf(error));
-			return;
+			return false;
 		}
-		if (!this.#running) return;
+		if (!this.#running) return false;
 		this.rebind();
 		this.#connect();
 		this.#checkContext(this.#micAudioContext);
+		return true;
 	}
 
 	stop(): void {
-		if (!this.#running) return;
+		if (!this.#running) {
+			if (this.phase === "error" || this.error) {
+				this.error = undefined;
+				this.#set("off");
+			}
+			return;
+		}
 		this.#log("stop");
 		this.#running = false;
 		this.#transcripts.clear();

@@ -7,23 +7,26 @@
 
 import { randomUUID } from "node:crypto";
 import * as path from "node:path";
-
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
 import type { SessionMailbox } from "../../_shared/events/session-mailbox.ts";
 import { SUBAGENT_CHANNEL } from "../../_shared/events/subagent-events.ts";
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";
 import { isProjectApproved } from "../../_shared/project/project-approval.ts";
 import { cliSettings } from "../../_shared/settings/cli-settings.ts";
+import { errorMessage } from "../../_shared/util/values.ts";
 import { capForContext } from "../../_shared/web/output-guard.ts";
 import { announceExternalFinish, announceExternalStart } from "../../todo/external.ts";
+import type { Delegation } from "../delegation.ts";
 import { activeBackgroundRuns, MAX_BACKGROUND_RUNS, startBackgroundRun } from "../fleet/background.ts";
 import { activeAutoBatchSlots } from "../fleet/detach.ts";
 import { laneCorrelation, laneOutcome } from "../fleet/tracker.ts";
+import { framedReport } from "../handback/index.ts";
 import { parallelConcurrency } from "../nesting/index.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { backgroundCompletionText } from "../registry/registry-text.ts";
 import { getFinalOutput } from "../render/render.ts";
 import { resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
+import { checkTypedText, withOutputContract } from "../typed-output/index.ts";
 import {
 	agentHooksEnv,
 	agentInvocationArgs,
@@ -33,7 +36,13 @@ import {
 	unresolvedToolsError,
 	withMemoryTools,
 } from "./child.ts";
-import { MAX_PARALLEL_TASKS, mapWithConcurrencyLimit } from "./concurrency.ts";
+import {
+	classifyProviderStopReason,
+	isRateLimitSignal,
+	MAX_PARALLEL_TASKS,
+	mapWithConcurrencyLimit,
+	ProviderStopError,
+} from "./concurrency.ts";
 import type {
 	ChainStepParam,
 	MakeDetails,
@@ -41,6 +50,7 @@ import type {
 	SubagentParamsStatic,
 	TaskItemParam,
 	ToolResult,
+	TypedCall,
 } from "./params.ts";
 import {
 	getNycodeInvocation,
@@ -82,6 +92,8 @@ export interface ModeContext {
 	skillRoots: string[];
 	availableModels: ReadonlyArray<{ id: string }>;
 	projectApproved: boolean;
+	/** Eval-gated forkContext/outputSchema of a single-mode call (delegation.ts). */
+	delegation?: Delegation;
 }
 
 export async function checkProjectAgentGate(
@@ -226,7 +238,10 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	const { agents, defaultCwd, nycode, deliver, makeDetails, skillRoots, availableModels, projectApproved } = context;
 	const target = backgroundTarget(params, agents, makeDetails);
 	if ("content" in target) return target;
-	const { task, agent } = target;
+	// Per-call isolation and output contract (audit finding 15), as the foreground path applies them.
+	const { outputSchema } = params;
+	const agent: AgentConfig = params.isolated ? { ...target.agent, isolation: "worktree" } : target.agent;
+	const task = outputSchema ? withOutputContract(target.task, outputSchema) : target.task;
 	if (backgroundCapReached()) {
 		return backgroundCapResult(makeDetails);
 	}
@@ -289,6 +304,13 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 				},
 				(run) => {
 					removeTmpPrompt(tmpPrompt);
+					if (outputSchema && run.state === "done") {
+						const checked = checkTypedText(run.output ?? "", outputSchema);
+						run.output =
+							checked.kind === "valid"
+								? checked.text
+								: `${run.output ?? ""}\n[outputSchema: ${checked.reason}]`.trim();
+					}
 					const finish = (): void => {
 						// A delivery that throws must not escape: driveRun's catch covers the synchronous
 						// path, but the worktree branch reaches here from an async continuation outside it.
@@ -416,7 +438,15 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 		previousOutput = capForContext(getFinalOutput(result.messages));
 	}
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(results.at(-1)?.messages ?? [])) || "(no output)" }],
+		content: [
+			{
+				type: "text",
+				text:
+					capForContext(
+						framedReport(chain[chain.length - 1].agent, getFinalOutput(results.at(-1)?.messages ?? [])),
+					) || "(no output)",
+			},
+		],
 		details: makeDetails("chain")(results),
 	};
 }
@@ -461,42 +491,92 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 		}
 	};
 
-	const results = await mapWithConcurrencyLimit(tasks, parallelConcurrency(), async (t, index) => {
-		const result = await runSingleAgent({
-			defaultCwd,
-			agents,
-			agentName: t.agent,
-			task: t.task,
-			cwd: t.cwd,
-			signal,
-			onPhase: mode.onPhase,
-			// Same context single and chain mode pass: without these, an agent's skills
-			// preload and its model tier alias silently do nothing in parallel mode only.
-			skillRoots: mode.skillRoots,
-			availableModels: mode.availableModels,
-			projectApproved: mode.projectApproved,
-			request: t,
-			// Per-task update callback
-			onUpdate: (partial) => {
-				const live = partial.details?.results[0];
-				if (live) {
-					// The streamed result already carries the running sentinel (exitCode -1, run.ts emitUpdate).
-					allResults[index] = live;
-					emitParallelUpdate();
+	const results = await mapWithConcurrencyLimit(
+		tasks,
+		parallelConcurrency(),
+		async (t, index) => {
+			let result: SingleResult;
+			try {
+				result = await runSingleAgent({
+					defaultCwd,
+					agents,
+					agentName: t.agent,
+					task: t.task,
+					cwd: t.cwd,
+					signal,
+					isolated: t.isolated,
+					outputSchema: t.outputSchema,
+					onPhase: mode.onPhase,
+					// Same context single and chain mode pass: without these, an agent's skills
+					// preload and its model tier alias silently do nothing in parallel mode only.
+					skillRoots: mode.skillRoots,
+					availableModels: mode.availableModels,
+					projectApproved: mode.projectApproved,
+					request: t,
+					// Per-task update callback
+					onUpdate: (partial) => {
+						const live = partial.details?.results[0];
+						if (live) {
+							// The streamed result already carries the running sentinel (exitCode -1, run.ts emitUpdate).
+							allResults[index] = live;
+							emitParallelUpdate();
+						}
+					},
+					makeDetails: makeDetails("parallel"),
+				});
+			} catch (error) {
+				if (signal?.aborted) throw error;
+				const message = errorMessage(error);
+				result = {
+					agent: t.agent,
+					agentSource: agents.find((a) => a.name === t.agent)?.source ?? "unknown",
+					task: t.task,
+					exitCode: 1,
+					messages: [],
+					stderr: message,
+					errorMessage: message,
+					usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, contextTokens: 0, turns: 0 },
+				};
+			}
+			allResults[index] = result;
+			emitParallelUpdate();
+			return result;
+		},
+		{
+			classifyOutcome: (result) => {
+				const errText = `${result.errorMessage ?? ""}\n${result.stderr ?? ""}`;
+				const stopReason = result.exitCode !== 0 ? classifyProviderStopReason(errText) : undefined;
+				if (stopReason) {
+					return {
+						providerStop: new ProviderStopError(
+							stopReason,
+							`Stopped sibling tasks after deterministic provider error (${stopReason}): ${result.errorMessage || result.stderr}`,
+						),
+					};
 				}
+				return { rateLimited: isRateLimitSignal(errText) };
 			},
-			makeDetails: makeDetails("parallel"),
-		});
-		allResults[index] = result;
-		emitParallelUpdate();
-		return result;
-	});
+			onProviderStopSkipped: (stopError, index) => {
+				const skipped: SingleResult = {
+					...allResults[index],
+					exitCode: 1,
+					stopReason: "error",
+					errorMessage: stopError.message,
+				};
+				allResults[index] = skipped;
+				emitParallelUpdate();
+				return skipped;
+			},
+		},
+	);
 
 	const successCount = results.filter((r) => r.exitCode === 0).length;
 	const summaries = results.map((r) => {
 		const output = getFinalOutput(r.messages);
 		const status = r.exitCode === 0 ? "completed" : "failed";
-		return `[${r.agent}] ${status}: ${output || "(no output)"}`;
+		const detail =
+			framedReport(r.agent, output) || (r.exitCode !== 0 ? r.errorMessage || r.stderr : "") || "(no output)";
+		return `[${r.agent}] ${status}: ${detail}`;
 	});
 	return {
 		content: [
@@ -515,7 +595,7 @@ export async function runSingleMode(
 	task: string,
 	cwd: string | undefined,
 	mode: ModeContext,
-	request?: SpawnRequest,
+	request?: SpawnRequest & TypedCall,
 ): Promise<ToolResult> {
 	const { agents, defaultCwd, signal, onUpdate, makeDetails } = mode;
 	const result = await runSingleAgent({
@@ -525,6 +605,8 @@ export async function runSingleMode(
 		task,
 		cwd,
 		signal,
+		isolated: request?.isolated,
+		outputSchema: request?.outputSchema,
 		onUpdate,
 		makeDetails: makeDetails("single"),
 		onPhase: mode.onPhase,
@@ -532,6 +614,7 @@ export async function runSingleMode(
 		availableModels: mode.availableModels,
 		projectApproved: mode.projectApproved,
 		request,
+		delegation: mode.delegation,
 	});
 	const isError = result.exitCode !== 0 || result.stopReason === "error" || result.stopReason === "aborted";
 	if (isError) {
@@ -542,7 +625,12 @@ export async function runSingleMode(
 		};
 	}
 	return {
-		content: [{ type: "text", text: capForContext(getFinalOutput(result.messages)) || "(no output)" }],
+		content: [
+			{
+				type: "text",
+				text: capForContext(framedReport(agentName, getFinalOutput(result.messages))) || "(no output)",
+			},
+		],
 		details: makeDetails("single")([result]),
 	};
 }

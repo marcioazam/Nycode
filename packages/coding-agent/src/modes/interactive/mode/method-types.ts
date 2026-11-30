@@ -258,6 +258,7 @@ declare module "../interactive-mode.ts" {
 		handleCtrlC(): void;
 		handleCtrlD(): void;
 		shutdown(options?: { fromSignal?: boolean }): Promise<void>;
+		forceExitStuckShutdown(code: number): never;
 		emergencyTerminalExit(): never;
 		uncaughtCrash(error: Error): never;
 		checkShutdownRequested(): Promise<void>;

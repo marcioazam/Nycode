@@ -56,6 +56,7 @@ import {
 	type ProviderRequestOptions,
 	type SimpleStreamOptions,
 	type StreamOptions,
+	withLeakHeal,
 } from "@nycode/ai";
 import * as builtinProviderCatalog from "@nycode/ai/providers/all";
 import { personalizeOpenRouterCatalog } from "@nycode/ai/providers/openrouter";
@@ -72,6 +73,7 @@ import { operationSignal, raceWithAbortSignal } from "../utils/abort.ts";
 import { AuthStorage as DefaultAuthStorage } from "./auth-storage.ts";
 import { ModelConfig } from "./model-config.ts";
 import { FileModelsStore, InMemoryCodingAgentModelsStore } from "./models-store.ts";
+import { isOfflineModeEnabled } from "./package-manager.ts";
 import {
 	type AuthStatus,
 	type CompatibilityRequestConfig,
@@ -201,6 +203,8 @@ export class ModelRuntime implements Models {
 	private readonly providerAvailabilitySeq = new Map<string, number>();
 	private availabilityError: string | undefined;
 	private readonly credentialOperations = new Map<string, Promise<unknown>>();
+	private maxInFlightByProvider = new Map<string, number>();
+	private readonly providerSlots = new Map<string, { active: number; queue: Array<() => void> }>();
 
 	private constructor(
 		credentials: RuntimeCredentials,
@@ -253,7 +257,7 @@ export class ModelRuntime implements Models {
 			modelsPath,
 			modelsStore,
 			providers,
-			process.env.NYCODE_OFFLINE === undefined,
+			!isOfflineModeEnabled(),
 		);
 		runtime.configureRadiusProviders();
 		runtime.rebuildProviders();
@@ -720,6 +724,72 @@ export class ModelRuntime implements Models {
 		};
 	}
 
+	/** Configure per-provider (or `"*"` fallback) in-process request concurrency limits. */
+	setMaxInFlightRequests(limits: Record<string, number> | undefined): void {
+		this.maxInFlightByProvider = new Map();
+		for (const [key, limit] of Object.entries(limits ?? {})) {
+			if (Number.isSafeInteger(limit) && limit >= 1) {
+				this.maxInFlightByProvider.set(key, limit);
+			}
+		}
+	}
+
+	private getProviderInFlightLimit(providerId: string): number | undefined {
+		return this.maxInFlightByProvider.get(providerId) ?? this.maxInFlightByProvider.get("*");
+	}
+
+	/**
+	 * Acquire one FIFO concurrency slot for `providerId` when `maxInFlightRequests` is configured.
+	 * Rejects immediately on abort without leaking slots.
+	 */
+	acquireProviderSlot(providerId: string, signal?: AbortSignal): Promise<() => void> {
+		const limit = this.getProviderInFlightLimit(providerId);
+		if (limit === undefined) return Promise.resolve(() => {});
+		signal?.throwIfAborted();
+
+		let state = this.providerSlots.get(providerId);
+		if (!state) {
+			state = { active: 0, queue: [] };
+			this.providerSlots.set(providerId, state);
+		}
+
+		const makeRelease = (): (() => void) => {
+			let released = false;
+			return () => {
+				if (released) return;
+				released = true;
+				const current = this.providerSlots.get(providerId);
+				if (!current) return;
+				const next = current.queue.shift();
+				if (next) {
+					next();
+				} else {
+					current.active = Math.max(0, current.active - 1);
+					if (current.active === 0) this.providerSlots.delete(providerId);
+				}
+			};
+		};
+
+		if (state.active < limit) {
+			state.active += 1;
+			return Promise.resolve(makeRelease());
+		}
+
+		return new Promise<() => void>((resolve, reject) => {
+			const grant = () => {
+				signal?.removeEventListener("abort", onAbort);
+				resolve(makeRelease());
+			};
+			const onAbort = () => {
+				const idx = state!.queue.indexOf(grant);
+				if (idx !== -1) state!.queue.splice(idx, 1);
+				reject(signal?.reason ?? new DOMException("The operation was aborted.", "AbortError"));
+			};
+			signal?.addEventListener("abort", onAbort, { once: true });
+			state!.queue.push(grant);
+		});
+	}
+
 	stream<TApi extends Api>(
 		model: Model<TApi>,
 		context: Context,
@@ -730,11 +800,23 @@ export class ModelRuntime implements Models {
 			model,
 			async () => {
 				assertChatModel(model);
-				const prepared = await this.prepareRequest(
-					model,
-					options as (StreamOptions & ModelsRequestTransforms) | undefined,
-				);
-				return prepared.provider.stream(prepared.model, transcript, prepared.options as ApiStreamOptions<TApi>);
+				const release = await this.acquireProviderSlot(model.provider, options?.signal);
+				try {
+					const prepared = await this.prepareRequest(
+						model,
+						options as (StreamOptions & ModelsRequestTransforms) | undefined,
+					);
+					const upstream = prepared.provider.stream(
+						prepared.model,
+						transcript,
+						prepared.options as ApiStreamOptions<TApi>,
+					);
+					void upstream.result().finally(release);
+					return upstream;
+				} catch (error) {
+					release();
+					throw error;
+				}
 			},
 			undefined,
 			options?.signal,
@@ -776,15 +858,30 @@ export class ModelRuntime implements Models {
 				options?.signal,
 			);
 		}
-		return lazyStream(
-			model,
-			async () => {
-				assertChatModel(model);
-				const prepared = await this.prepareRequest(model, options);
-				return prepared.provider.streamSimple(prepared.model, transcript, prepared.options as SimpleStreamOptions);
-			},
-			undefined,
-			options?.signal,
+		// Each replay attempt of the leak guard re-acquires the provider slot and re-prepares auth.
+		return withLeakHeal(model, options?.env, options?.signal, () =>
+			lazyStream(
+				model,
+				async () => {
+					assertChatModel(model);
+					const release = await this.acquireProviderSlot(model.provider, options?.signal);
+					try {
+						const prepared = await this.prepareRequest(model, options);
+						const upstream = prepared.provider.streamSimple(
+							prepared.model,
+							transcript,
+							prepared.options as SimpleStreamOptions,
+						);
+						void upstream.result().finally(release);
+						return upstream;
+					} catch (error) {
+						release();
+						throw error;
+					}
+				},
+				undefined,
+				options?.signal,
+			),
 		);
 	}
 

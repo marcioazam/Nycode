@@ -3,9 +3,10 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
+import { defineFacet } from "../../../src/host/index.ts";
 import { SignIns } from "../../../src/node/app/index.ts";
-import { Pairings } from "../../../src/node/app/pairing.ts";
-import { send } from "../http/support.ts";
+import { Pairings, pairingFacet } from "../../../src/node/app/pairing.ts";
+import { send, served, type TestPrincipal } from "../http/support.ts";
 import { bearerFor, testApp, type UserPrincipal, userOwnerApp } from "./support.ts";
 
 /** A JSON post to `path`. */
@@ -66,6 +67,77 @@ describe("pairing over HTTP", () => {
 		expect((await post(port, "/_chord/pair/poll", {})).status).toBe(404);
 		await app.close(context);
 	});
+
+	it("claims a pairing atomically on approval so concurrent POSTs issue only one device sign-in (S04R3-1)", async () => {
+		const pairings = new Pairings();
+		let issued = 0;
+		let gate = Promise.withResolvers<void>();
+		let entered = Promise.withResolvers<void>();
+		let failNext = false;
+		const signInsFacet = defineFacet<TestPrincipal>((host) => {
+			host.serve(SignIns, (_, self) => ({
+				list: self.derive([], () => []),
+				issue: async () => {
+					if (failNext) {
+						failNext = false;
+						throw new Error("sign-in store unavailable");
+					}
+					const n = ++issued;
+					entered.resolve();
+					await gate.promise;
+					return { id: `id-${n}`, token: `id-${n}.secret-${n}`, cookie: "" };
+				},
+				verify: async () => null,
+				revoke: async () => null,
+			}));
+		});
+		const server = await served({
+			"@app/pairing": pairingFacet<TestPrincipal>(pairings, { kind: "owner" }),
+			"@app/sign-ins": signInsFacet,
+		});
+		try {
+			const ownerHeaders = { "x-principal": "owner" };
+			const begun = json(await post(server.port, "/_chord/pair", { label: "laptop" })) as {
+				code: string;
+				poll: string;
+			};
+			// Fire two concurrent approvals while SignIns.issue is gated.
+			const first = send(server.port, "POST", `/_chord/pair/${begun.code}`, { headers: ownerHeaders });
+			await entered.promise;
+			const second = send(server.port, "POST", `/_chord/pair/${begun.code}`, { headers: ownerHeaders });
+			await Promise.race([second, new Promise((resolve) => setTimeout(resolve, 50))]);
+			gate.resolve();
+			const [firstAnswer, secondAnswer] = await Promise.all([first, second]);
+			expect([firstAnswer.status, secondAnswer.status]).toEqual([200, 404]);
+			expect(issued).toBe(1);
+			expect(json(await post(server.port, "/_chord/pair/poll", { poll: begun.poll }))).toEqual({
+				status: "approved",
+				token: "id-1.secret-1",
+			});
+
+			// If issuance fails, the claim rolls back so a subsequent approval can succeed.
+			const begun2 = json(await post(server.port, "/_chord/pair", { label: "phone" })) as {
+				code: string;
+				poll: string;
+			};
+			failNext = true;
+			expect(
+				(await send(server.port, "POST", `/_chord/pair/${begun2.code}`, { headers: ownerHeaders })).status,
+			).toBe(500);
+			gate = Promise.withResolvers<void>();
+			entered = Promise.withResolvers<void>();
+			gate.resolve();
+			expect(
+				(await send(server.port, "POST", `/_chord/pair/${begun2.code}`, { headers: ownerHeaders })).status,
+			).toBe(200);
+			expect(json(await post(server.port, "/_chord/pair/poll", { poll: begun2.poll }))).toEqual({
+				status: "approved",
+				token: "id-2.secret-2",
+			});
+		} finally {
+			await server.close();
+		}
+	});
 });
 
 describe("an owner the app chooses", () => {
@@ -110,8 +182,8 @@ describe("limits", () => {
 		const pairings = new Pairings({ perAddress: 1 });
 		const first = pairings.begin("x", anonymous("a"))!;
 		expect(pairings.begin("x", anonymous("a"))).toBeUndefined();
-		const pairing = pairings.waiting(first.code)!;
-		pairing.token = "t";
+		const pairing = pairings.claim(first.code)!;
+		pairings.approve(pairing, "t");
 		expect(pairings.poll(first.poll)).toEqual({ kind: "approved", token: "t" });
 		expect(pairings.begin("x", anonymous("a"))).toBeDefined();
 	});

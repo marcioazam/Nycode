@@ -251,7 +251,9 @@ export class SessionsSurface implements TuiSurface {
 		const key = `${session}:${latest}`;
 		if (latest <= (this.reads[session] ?? 0) || key === this.marked) return;
 		this.marked = key;
-		void marks.markRead({ session, through: latest }, BACKGROUND_CONTEXT).catch(() => {});
+		void marks.markRead({ session, through: latest }, BACKGROUND_CONTEXT).catch(() => {
+			if (this.marked === key) this.marked = "";
+		});
 	}
 
 	/** Follows the owner's projects (once): new places are probed at once while the selector is shown. */

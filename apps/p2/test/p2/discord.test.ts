@@ -804,6 +804,74 @@ describe("discord relay", () => {
 		assert.deepEqual(chunkText(`${"a".repeat(8)}\n${"b".repeat(8)}`, 10), ["a".repeat(8), "b".repeat(8)]);
 		assert.deepEqual(chunkText("x".repeat(25), 10), ["x".repeat(10), "x".repeat(10), "x".repeat(5)]);
 	});
+
+	it("keeps pending replies when posting fails and resumes multi-chunk replies without duplicating posted chunks", async () => {
+		const { discord, sessions, relay, state } = setup(binding({ cursor: "1" }));
+		const first = discord.say("c1", message(`<@${BOT}> first`));
+		await relay.onMessage("bot-a", first);
+		sessions.turns.set(1, { state: "answered", text: "Answer one.", files: [], answer: 2001 });
+		const realReply = discord.reply.bind(discord);
+		let failCalls = 1;
+		discord.reply = async (channel, replyTo, text, files) => {
+			if (failCalls > 0) {
+				failCalls--;
+				throw new Error("Discord 503");
+			}
+			await realReply(channel, replyTo, text, files);
+		};
+		await relay.checkPending();
+		assert.equal(discord.posted.length, 0);
+		assert.ok(state().pending[first.id], "pending reply survives a transient post failure");
+		await relay.checkPending();
+		assert.deepEqual(discord.posted, [{ channel: "c1", replyTo: first.id, text: "Answer one." }]);
+		assert.deepEqual(state().pending, {});
+
+		// Partial multi-chunk failure: chunk 0 succeeds, chunk 1 fails once, then retry posts only chunk 1.
+		discord.posted.length = 0;
+		const second = discord.say("c1", message(`<@${BOT}> long`));
+		await relay.onMessage("bot-a", second);
+		const longAnswer = `${"word ".repeat(500)}\n${"more ".repeat(300)}`;
+		sessions.turns.set(2, { state: "answered", text: longAnswer, files: [], answer: 2002 });
+		let seen = 0;
+		let failedSecond = false;
+		discord.reply = async (channel, replyTo, text, files) => {
+			seen++;
+			if (seen === 2 && !failedSecond) {
+				failedSecond = true;
+				throw new Error("Discord 502");
+			}
+			await realReply(channel, replyTo, text, files);
+		};
+		await relay.checkPending();
+		assert.equal(discord.posted.length, 1, "first chunk posted before failure");
+		assert.ok(state().pending[second.id], "pending reply survives partial multi-chunk failure");
+		await relay.checkPending();
+		assert.deepEqual(state().pending, {});
+		assert.equal(discord.posted.length, 2, "chunk 0 is not duplicated on retry");
+		assert.equal(discord.posted[0]?.replyTo, second.id);
+		assert.equal(discord.posted[1]?.replyTo, undefined);
+		assert.equal(
+			discord.posted
+				.map((post) => post.text)
+				.join(" ")
+				.replace(/\s+/g, " "),
+			longAnswer.trim().replace(/\s+/g, " "),
+		);
+
+		// A permanently unreachable channel still drops its pending reply once it times out.
+		discord.posted.length = 0;
+		const third = discord.say("c1", message(`<@${BOT}> gone`));
+		await relay.onMessage("bot-a", third);
+		sessions.turns.set(3, { state: "answered", text: "Gone.", files: [], answer: 2003 });
+		discord.reply = async () => {
+			throw new Error("Unknown Channel");
+		};
+		const pending = state().pending[third.id];
+		assert(pending);
+		pending.since -= PENDING_TIMEOUT_MS + 1;
+		await relay.checkPending();
+		assert.deepEqual(state().pending, {}, "expired pending reply is dropped after timeout");
+	});
 });
 
 const texts = (view: ConversationView | null | undefined): string[] =>
@@ -845,6 +913,14 @@ describe("discord ingress (fake provider)", () => {
 	let cdnUrl: string;
 	before(async () => {
 		cdn = createServer((request, response) => {
+			if (request.url === "/exact-limit.bin" || request.url === "/over-limit.bin") {
+				response.writeHead(200, { "content-type": "application/octet-stream" });
+				const chunk = Buffer.alloc(1024 * 1024, 0x61);
+				for (let i = 0; i < 25; i++) response.write(chunk);
+				if (request.url === "/over-limit.bin") response.write(Buffer.from([0x62]));
+				response.end();
+				return;
+			}
 			response.writeHead(200, { "content-type": "text/plain" });
 			response.end(`file at ${request.url}`);
 		});
@@ -891,6 +967,81 @@ describe("discord ingress (fake provider)", () => {
 				(part) => part.type === "text" && /<file name=\[File #1\] path="[^"]+notes\.txt" \/>/.test(part.text),
 			),
 		);
+	});
+
+	it("rejects an attachment whose body exceeds 25 MiB in the final partial chunk, and accepts exact 25 MiB", async () => {
+		const limit = 25 * 1024 * 1024;
+		const ingress = fixture.server.host.hold(DiscordIngress, { session }, BACKGROUND_CONTEXT);
+		const chat = await holdIn(fixture.browser(), Chat, { session, conversation: 1 }, "participant");
+
+		const over = await ingress.deliver(
+			{
+				requestId: "discord:501",
+				author: { id: "u1", name: "Ada" },
+				text: "over-limit attachment",
+				context: { channel: "general", guild: "Guild", messages: 1 },
+				files: [
+					{
+						url: `${cdnUrl}/over-limit.bin`,
+						name: "over-limit.bin",
+						size: limit,
+						key: "discord:501:0",
+						ref: "501",
+					},
+				],
+				lock: NO_LOCK,
+			},
+			BACKGROUND_CONTEXT,
+		);
+		assert.equal((await ended(ingress, over.submissionId)).state, "answered");
+		const overView = await until(chat.view, (value) =>
+			(value?.entries ?? []).some(
+				(entry) =>
+					entry.kind === DISCORD_BATCH && (entry.data as { text?: string })?.text === "over-limit attachment",
+			),
+		);
+		const overEntry = overView?.entries.find(
+			(entry) => entry.kind === DISCORD_BATCH && (entry.data as { text?: string })?.text === "over-limit attachment",
+		);
+		assert.deepEqual(
+			(overEntry?.data as { attachments: { id: string }[] }).attachments,
+			[],
+			"25 MiB + 1 byte body must be cancelled and not attached",
+		);
+
+		const exact = await ingress.deliver(
+			{
+				requestId: "discord:502",
+				author: { id: "u1", name: "Ada" },
+				text: "exact-limit attachment",
+				context: { channel: "general", guild: "Guild", messages: 1 },
+				files: [
+					{
+						url: `${cdnUrl}/exact-limit.bin`,
+						name: "exact-limit.bin",
+						size: limit,
+						key: "discord:502:0",
+						ref: "502",
+					},
+				],
+				lock: NO_LOCK,
+			},
+			BACKGROUND_CONTEXT,
+		);
+		assert.equal((await ended(ingress, exact.submissionId)).state, "answered");
+		const exactView = await until(chat.view, (value) =>
+			(value?.entries ?? []).some(
+				(entry) =>
+					entry.kind === DISCORD_BATCH && (entry.data as { text?: string })?.text === "exact-limit attachment",
+			),
+		);
+		const exactEntry = exactView?.entries.find(
+			(entry) =>
+				entry.kind === DISCORD_BATCH && (entry.data as { text?: string })?.text === "exact-limit attachment",
+		);
+		assert.deepEqual((exactEntry?.data as { attachments: { id: string; name: string }[] }).attachments, [
+			{ id: "discord:502:0", name: "exact-limit.bin" },
+		]);
 	});
 
 	it("a turn's answer lists the files its conversation offered during it, readable through the ingress", async () => {

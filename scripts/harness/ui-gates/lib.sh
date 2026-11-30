@@ -58,3 +58,25 @@ rpc_commands() {
   } |
     HOME=$W/home NYCODE_CODING_AGENT_DIR=$W/agent NYCODE_OFFLINE=1 timeout 60 node "$CLI" --mode rpc --no-session >"$W/rpc.out" 2>"$W/rpc.err")
 }
+
+# tree_digest [dir]: content digest of the git working tree (porcelain status + staged/unstaged binary diffs +
+# non-ignored untracked file contents). Gitignored paths are excluded via --exclude-standard.
+tree_digest() {
+  local dir=${1:-$ROOT} f
+  (
+    cd "$dir" || exit 1
+    git status --porcelain -z
+    printf '\0--staged--\0'
+    git diff --cached --binary
+    printf '\0--unstaged--\0'
+    git diff --binary
+    printf '\0--untracked--\0'
+    while IFS= read -r -d '' f; do
+      if [ -L "$f" ]; then
+        printf 'L\0%s\0%s\0' "$f" "$(readlink "$f")"
+      elif [ -f "$f" ]; then
+        printf 'F\0%s\0%s\0' "$f" "$(sha256sum <"$f" | cut -d' ' -f1)"
+      fi
+    done < <(git ls-files --others --exclude-standard -z | LC_ALL=C sort -z)
+  ) | sha256sum | cut -c1-16
+}

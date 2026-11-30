@@ -4,7 +4,9 @@
  * Comandos de extensão rodam na hora, mesmo durante o streaming (agent-session.js prompt()).
  */
 
+import type { AgentMessage } from "@nycode/agent-core";
 import { Container, Markdown, matchesKey, Text } from "@nycode/tui";
+import { buildWarmEphemeralRequest, hasWarmSessionPrefix } from "../../core/ephemeral-turn.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import { BorderedLoader } from "../../modes/interactive/components/bordered-loader.ts";
 import { DynamicBorder } from "../../modes/interactive/components/dynamic-border.ts";
@@ -58,6 +60,10 @@ export function buildPrompt(parts: string[], question: string): string {
 	return `<conversa>\n${trimContext(parts).join("\n\n")}\n</conversa>\n\nPergunta lateral (responda brevemente, sem ferramentas): ${question}`;
 }
 
+export function buildWarmBtwPrompt(question: string): string {
+	return `<btw>\n${SYSTEM}\n\nPergunta lateral: ${question}\n</btw>`;
+}
+
 export default function (nycode: ExtensionAPI): void {
 	nycode.registerCommand("btw", {
 		description: "Pergunta lateral sobre a conversa, sem gravar na sessão e sem ferramentas <pergunta>",
@@ -71,26 +77,42 @@ export default function (nycode: ExtensionAPI): void {
 			try {
 				// ctx.sessionManager é tipado como ReadonlySessionManager, que não declara buildSessionContext();
 				// em runtime é a própria SessionManager (session-manager.d.ts:329).
-				const sm = ctx.sessionManager as unknown as { buildSessionContext(): { messages: Msg[] } };
-				const parts = transcript(sm.buildSessionContext().messages);
+				const sm = ctx.sessionManager as unknown as {
+					buildSessionContext(): { messages: Msg[] };
+					getSessionId?: () => string;
+				};
+				const rawMessages = sm.buildSessionContext().messages;
+				const useWarmPrefix = hasWarmSessionPrefix(rawMessages);
+				const sessionId = sm.getSessionId?.();
+				const parts = useWarmPrefix ? [] : transcript(rawMessages);
 				const answer = await ctx.ui.custom<string | undefined>((tui, theme, _kb, done) => {
 					const loader = new BorderedLoader(tui, theme, `/btw com ${model.id}… (Esc cancela)`);
 					loader.onAbort = () => done(undefined);
-					ctx.modelRegistry
-						.complete(
-							model,
-							{
-								systemPrompt: SYSTEM,
-								messages: [
-									{
-										role: "user",
-										content: [{ type: "text", text: buildPrompt(parts, question) }],
-										timestamp: Date.now(),
-									},
-								],
-							},
-							{ signal: loader.signal, cacheRetention: "none" },
-						)
+					const requestPromise = useWarmPrefix
+						? (() => {
+								const warm = buildWarmEphemeralRequest({
+									sessionMessages: rawMessages as AgentMessage[],
+									promptText: buildWarmBtwPrompt(question),
+									signal: loader.signal,
+									sessionId,
+								});
+								return ctx.modelRegistry.complete(model, warm.context, warm.options);
+							})()
+						: ctx.modelRegistry.complete(
+								model,
+								{
+									systemPrompt: SYSTEM,
+									messages: [
+										{
+											role: "user",
+											content: [{ type: "text", text: buildPrompt(parts, question) }],
+											timestamp: Date.now(),
+										},
+									],
+								},
+								{ signal: loader.signal, cacheRetention: "none" },
+							);
+					requestPromise
 						.then((r) => {
 							if (loader.signal.aborted) return;
 							if (r.stopReason === "error") throw new Error(r.errorMessage ?? "erro do modelo");

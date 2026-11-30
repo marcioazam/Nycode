@@ -11,6 +11,7 @@ import { oauthErrorHtml, oauthSuccessHtml } from "../../utils/oauth-page.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import type { LoginOptions, OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
 import { generatePKCE } from "./pkce.ts";
+import { redactOAuthText } from "./token-validation.ts";
 
 // every login registers a new client with this ID; OpenAI returns the issued client ID in the callback
 const DYNAMIC_CLIENT_ID = "dynamic_agent_client";
@@ -144,7 +145,7 @@ async function requestToken(body: URLSearchParams, signal: AbortSignal): Promise
 		signal,
 	});
 	if (!response.ok) {
-		const responseBody = await response.text().catch(() => "");
+		const responseBody = redactOAuthText(await response.text().catch(() => ""));
 		throw new Error(`OpenAI OAuth token request failed (${response.status}): ${responseBody || response.statusText}`);
 	}
 	const data: unknown = await response.json();

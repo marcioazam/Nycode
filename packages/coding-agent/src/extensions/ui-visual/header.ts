@@ -1,11 +1,11 @@
-/** Cabeçalho: marca nycode, versão e atalhos; sem NO_COLOR (ui/a11y.ts põe o cabeçalho plano). */
+/** Cabeçalho: marca nycode, versão e atalhos; sem NO_COLOR (_shared/ui/a11y.ts põe o cabeçalho plano). */
 
 import { truncateToWidth, visibleWidth } from "@nycode/tui";
 import { VERSION } from "../../config.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
+import { noColor } from "../_shared/ui/a11y.ts";
 import { statusPendente } from "../status-line/rows.ts";
-import { noColor } from "../ui/a11y.ts";
 import { anima, assinarQuadro, esmaecer, safeAnsi } from "./motion/motion.ts";
 import { ABERTURA_MS, MARCA_W, marcaLinhas } from "./motion/nycode.ts";
 

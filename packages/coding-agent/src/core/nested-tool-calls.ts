@@ -40,6 +40,20 @@ export interface NestedCallSummary {
 	usage: Usage | undefined;
 }
 
+type SerializedArguments = { kind: "ok"; json: string } | { kind: "error"; error: string };
+
+function serializeArguments(args: unknown): SerializedArguments {
+	try {
+		const json = JSON.stringify(args ?? {});
+		if (json === undefined) {
+			return { kind: "error", error: "Arguments are not JSON-serializable" };
+		}
+		return { kind: "ok", json };
+	} catch (error) {
+		return { kind: "error", error: error instanceof Error ? error.message : String(error) };
+	}
+}
+
 /**
  * Collects the nested calls of one model-issued tool call, including calls made by nested tools.
  * The snapshot becomes `nestedCalls` on the tool result message.
@@ -59,17 +73,25 @@ export class NestedCallRecorder {
 			return undefined;
 		}
 		const record: NestedToolCallRecord = { id: toolCall.id, name: toolCall.name, status: "unfinished" };
-		const json = JSON.stringify(toolCall.arguments ?? {});
-		const bytes = encoder.encode(json).length;
-		if (
-			bytes > NESTED_CALL_LIMITS.maxArgumentBytesPerCall ||
-			this.argumentBytes + bytes > NESTED_CALL_LIMITS.maxArgumentBytesTotal
-		) {
-			record.argumentsBytes = bytes;
+		if (toolCall.argumentsError !== undefined) {
 			this.complete = false;
 		} else {
-			record.arguments = JSON.parse(json) as JsonObject;
-			this.argumentBytes += bytes;
+			const serialized = serializeArguments(toolCall.arguments);
+			if (serialized.kind === "error") {
+				this.complete = false;
+			} else {
+				const bytes = encoder.encode(serialized.json).length;
+				if (
+					bytes > NESTED_CALL_LIMITS.maxArgumentBytesPerCall ||
+					this.argumentBytes + bytes > NESTED_CALL_LIMITS.maxArgumentBytesTotal
+				) {
+					record.argumentsBytes = bytes;
+					this.complete = false;
+				} else {
+					record.arguments = JSON.parse(serialized.json) as JsonObject;
+					this.argumentBytes += bytes;
+				}
+			}
 		}
 		this.calls.push(record);
 		this.startedAt.set(record, performance.now());
@@ -143,12 +165,17 @@ export interface NestedToolCallHost {
 	emit(event: NestedToolExecutionEvent): Promise<void>;
 }
 
+/** Exclusive FIFO queue shared by sequential calls within one owner scope. */
+interface ExclusiveQueue {
+	tail: Promise<void>;
+}
+
 /** Calls below one model-issued call share its recorder. */
 interface CallScope {
 	recorder: NestedCallRecorder;
 	nextId: number;
-	/** Set inside a call that holds the exclusive queue, so its own nested calls do not wait on it. */
-	holdsQueue: boolean;
+	/** Exclusive queue serialized by sequential calls made under this scope. */
+	queue: ExclusiveQueue;
 }
 
 function textOf(result: AgentToolResult<unknown>): string {
@@ -162,8 +189,8 @@ export class NestedToolCallRunner {
 	private readonly host: NestedToolCallHost;
 	/** Scopes by the id of the calling tool call. */
 	private readonly scopes = new Map<string, CallScope>();
-	/** Serializes nested calls that must not run concurrently. */
-	private queueTail: Promise<void> = Promise.resolve();
+	/** Serializes top-level nested calls that must not run concurrently. */
+	private readonly rootQueue: ExclusiveQueue = { tail: Promise.resolve() };
 
 	constructor(host: NestedToolCallHost) {
 		this.host = host;
@@ -181,15 +208,25 @@ export class NestedToolCallRunner {
 	): Promise<AgentToolCallOutcome> {
 		let scope = this.scopes.get(callerId);
 		if (!scope) {
-			scope = { recorder: new NestedCallRecorder(), nextId: 1, holdsQueue: false };
+			scope = { recorder: new NestedCallRecorder(), nextId: 1, queue: this.rootQueue };
 			this.scopes.set(callerId, scope);
 		}
-		const toolCall: AgentToolCall = {
-			type: "toolCall",
-			id: `${callerId}/${scope.nextId++}`,
-			name,
-			arguments: (args ?? {}) as AgentToolCall["arguments"],
-		};
+		const serialized = serializeArguments(args);
+		const toolCall: AgentToolCall =
+			serialized.kind === "ok"
+				? {
+						type: "toolCall",
+						id: `${callerId}/${scope.nextId++}`,
+						name,
+						arguments: (args ?? {}) as AgentToolCall["arguments"],
+					}
+				: {
+						type: "toolCall",
+						id: `${callerId}/${scope.nextId++}`,
+						name,
+						arguments: {},
+						argumentsError: serialized.error,
+					};
 		const record = scope.recorder.start(toolCall);
 		await this.host.emit({
 			type: "tool_execution_start",
@@ -199,14 +236,34 @@ export class NestedToolCallRunner {
 			parentToolCallId: callerId,
 		});
 
+		if (serialized.kind === "error") {
+			const outcome: AgentToolCallOutcome = {
+				toolCall,
+				result: {
+					content: [{ type: "text", text: `Invalid arguments for tool "${name}": ${serialized.error}` }],
+					details: {},
+				},
+				isError: true,
+			};
+			scope.recorder.finish(record, true, textOf(outcome.result));
+			await this.host.emit({
+				type: "tool_execution_end",
+				toolCallId: toolCall.id,
+				toolName: name,
+				result: outcome.result,
+				isError: true,
+				parentToolCallId: callerId,
+			});
+			return outcome;
+		}
+
 		const exclusive =
-			!scope.holdsQueue &&
-			(this.host.isSequential() ||
-				this.host.getTools().find((tool) => tool.name === name)?.executionMode === "sequential");
+			this.host.isSequential() ||
+			this.host.getTools().find((tool) => tool.name === name)?.executionMode === "sequential";
 		let release: (() => void) | undefined;
 		if (exclusive) {
-			const previous = this.queueTail;
-			this.queueTail = new Promise((resolve) => {
+			const previous = scope.queue.tail;
+			scope.queue.tail = new Promise((resolve) => {
 				release = resolve;
 			});
 			await previous;
@@ -214,7 +271,9 @@ export class NestedToolCallRunner {
 		this.scopes.set(toolCall.id, {
 			recorder: scope.recorder,
 			nextId: 1,
-			holdsQueue: scope.holdsQueue || exclusive,
+			// An exclusive call owns `scope.queue`; give its descendants a nested queue so
+			// reentrant calls do not deadlock on their ancestor while sibling descendants still serialize.
+			queue: exclusive ? { tail: Promise.resolve() } : scope.queue,
 		});
 		let outcome: AgentToolCallOutcome;
 		try {
