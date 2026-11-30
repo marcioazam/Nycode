@@ -119,7 +119,7 @@ dono para cada onda. Os achados B só viram padrão depois de eval baseline × c
 - Fases 2-4 (2026-11-30, após integrar `origin/main` `acfac5cf6`): `python3 /tmp/kinv/check.py` de novo com
   `erros=0 linhas=5679`; verificador de `arquivo:linha` com 0 erros em `comparacoes/`, `matriz.md` e `achados/`; script de
   destinos com 111 ids, 0 faltando e 0 duplicados; `markdownlint-cli2` limpo em todos os arquivos da auditoria.
-- CI da PR (2026-11-30): `ci-static` falhou em `check-refs` (placeholders `/skill:nome` lidos como skill inexistente,
+- CI da PR (2026-11-30): `ci-static` falhou em `check-refs` (placeholders de nome de skill lidos como skill inexistente,
   reescritos como `/skill:<nome>`) e `residuo` (prosa própria citando o harness de origem, trocada por "upstream"; nomes do
   Kimi como `packages/pi-tui` e `@mariozechner/clipboard` cobertos por uma linha `terceiros` em
   `scripts/ci/lint/residuo/residuo-allow.txt`, único arquivo fora desta pasta tocado pela auditoria).
