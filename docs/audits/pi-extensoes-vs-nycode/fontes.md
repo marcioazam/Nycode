@@ -12,7 +12,7 @@ Registro completo de versões, SHAs, consultas nos 11 servidores MCP, APIs prim�
 
 ## 2. Inventário de Versões, SHAs e Vetting (`presente-de-grego`) das 31 Extensões Auditadas
 
-Todas as 31 extensões foram baixadas via `npm pack --ignore-scripts` (sem scripts de ciclo de vida executados) e submetidas ao scanner `~/.nycode/agent/skills/presente-de-grego/scripts/grego.py --json` **antes** da leitura de código. Relatórios íntegros em [2026-11-29-vetting-grego.json](dados/2026-11-29-vetting-grego.json) e [2026-11-29-inventario-extensoes.json](dados/2026-11-29-inventario-extensoes.json).
+Todas as 31 extensões foram baixadas via `npm pack --ignore-scripts` (sem scripts de ciclo de vida executados) e submetidas ao scanner `~/.nycode/agent/skills/presente-de-grego/scripts/grego.py --json` **antes** da leitura de código. Relatórios íntegros em [2026-11-29-vetting-grego.json](dados/2026-11-29-vetting-grego.json) e 2026-11-29-inventario-extensoes.json.
 
 | # | Pacote | Versão | Tarball SHA-256 (16 hex) | Git HEAD (10 hex) | Arq. tarball | Reconc. | `grego.py` (high/med/low) |
 |---:|---|---|---|---|---:|---|---|
@@ -61,17 +61,17 @@ Todos os 11 servidores MCP configurados em `~/.nycode/agent/mcp.json` foram acio
 
 | Provedor MCP | Ferramentas acionadas | Chamadas OK / Erro | URLs únicas | Raízes únicas | Raízes exclusivas | Status / Falhas e limites | Arquivo bruto |
 |---|---|---:|---:|---:|---:|---|---|
-| `perplexity` | `perplexity_search` (3 queries com contrato de URLs) | `0 / 3` | 0 | 0 | **0** | Falha 3/3: sessão/cookie expirado (`No available search model for tier 'unknown'`). Mitigado pelos 8 provedores web independentes. | [2026-11-29-mcp-perplexity.json](dados/2026-11-29-mcp-perplexity.json) |
-| `brave` | `brave_web_search` (2), `brave_llm_context` (1) | `3 / 0` | 69 | 67 | **50** | OK | [2026-11-29-mcp-brave.json](dados/2026-11-29-mcp-brave.json) |
-| `exa` | `web_search_exa` (2) | `2 / 0` | 38 | 35 | **24** | OK | [2026-11-29-mcp-exa.json](dados/2026-11-29-mcp-exa.json) |
-| `keenable` | `search_web_pages` (2) | `2 / 0` | 133 | 105 | **85** | OK | [2026-11-29-mcp-keenable.json](dados/2026-11-29-mcp-keenable.json) |
-| `octen` | `broad_search` (1), `search` (1) | `2 / 0` | 87 | 77 | **62** | OK | [2026-11-29-mcp-octen.json](dados/2026-11-29-mcp-octen.json) |
-| `parallel` | `web_search` (2 objetivos, 6 sub-queries) | `2 / 0` | 20 | 18 | **13** | OK | [2026-11-29-mcp-parallel.json](dados/2026-11-29-mcp-parallel.json) |
-| `youcom` | `you-search` (2) | `2 / 0` | 58 | 43 | **24** | OK | [2026-11-29-mcp-youcom.json](dados/2026-11-29-mcp-youcom.json) |
-| `nimble` | `nimble_search` (`focus: general`, 2 lookups) | `2 / 0` | 25 | 24 | **12** | OK | [2026-11-29-mcp-nimble.json](dados/2026-11-29-mcp-nimble.json) |
-| `firecrawl` | `firecrawl_credit_usage` (1), `firecrawl_developer_search` (1), `firecrawl_search` (1) | `3 / 0` | 37 | 36 | **23** | OK (`1.025` créditos disponíveis verificados antes das buscas; 2 buscas cirúrgicas). | [2026-11-29-mcp-firecrawl.json](dados/2026-11-29-mcp-firecrawl.json) |
-| `context7` | `resolve-library-id` (2), `query-docs` (1) | `3 / 0` | 2 | 1 | **0** | OK (resolveu docs do ecossistema Pi e retornou `8.337` bytes de referência). | [2026-11-29-mcp-context7.json](dados/2026-11-29-mcp-context7.json) |
-| `package-version-check` | `get_latest_package_versions` (92 pacotes npm em 5 lotes) | `5 / 0` | — | — | — | OK (versões estáveis e datas confirmadas contra o registry npm) | [2026-11-29-mcp-package-version-check.json](dados/2026-11-29-mcp-package-version-check.json) |
+| `perplexity` | `perplexity_search` (3 queries com contrato de URLs) | `0 / 3` | 0 | 0 | **0** | Falha 3/3: sessão/cookie expirado (`No available search model for tier 'unknown'`). Mitigado pelos 8 provedores web independentes. | 2026-11-29-mcp-perplexity.json |
+| `brave` | `brave_web_search` (2), `brave_llm_context` (1) | `3 / 0` | 69 | 67 | **50** | OK | 2026-11-29-mcp-brave.json |
+| `exa` | `web_search_exa` (2) | `2 / 0` | 38 | 35 | **24** | OK | 2026-11-29-mcp-exa.json |
+| `keenable` | `search_web_pages` (2) | `2 / 0` | 133 | 105 | **85** | OK | 2026-11-29-mcp-keenable.json |
+| `octen` | `broad_search` (1), `search` (1) | `2 / 0` | 87 | 77 | **62** | OK | 2026-11-29-mcp-octen.json |
+| `parallel` | `web_search` (2 objetivos, 6 sub-queries) | `2 / 0` | 20 | 18 | **13** | OK | 2026-11-29-mcp-parallel.json |
+| `youcom` | `you-search` (2) | `2 / 0` | 58 | 43 | **24** | OK | 2026-11-29-mcp-youcom.json |
+| `nimble` | `nimble_search` (`focus: general`, 2 lookups) | `2 / 0` | 25 | 24 | **12** | OK | 2026-11-29-mcp-nimble.json |
+| `firecrawl` | `firecrawl_credit_usage` (1), `firecrawl_developer_search` (1), `firecrawl_search` (1) | `3 / 0` | 37 | 36 | **23** | OK (`1.025` créditos disponíveis verificados antes das buscas; 2 buscas cirúrgicas). | 2026-11-29-mcp-firecrawl.json |
+| `context7` | `resolve-library-id` (2), `query-docs` (1) | `3 / 0` | 2 | 1 | **0** | OK (resolveu docs do ecossistema Pi e retornou `8.337` bytes de referência). | 2026-11-29-mcp-context7.json |
+| `package-version-check` | `get_latest_package_versions` (92 pacotes npm em 5 lotes) | `5 / 0` | — | — | — | OK (versões estáveis e datas confirmadas contra o registry npm) | 2026-11-29-mcp-package-version-check.json |
 
 ### 4.1 Achados Exclusivos por Provedor Web (Amostra de Raízes Únicas)
 
@@ -108,7 +108,33 @@ Todas as contagens de tokens desta auditoria foram medidas localmente sem chamad
 1. **Perplexity MCP offline**: todas as 3 chamadas falharam por cookie/sessão expirada no servidor local (`127.0.0.1:6042`). Mitigado pelos 8 demais MCPs web + `context7` + `package-version-check` + `search_web` + APIs oficiais.
 2. **Reddit API pública**: `www.reddit.com/search.json` bloqueou requisições sem OAuth (`0` resultados diretos); menções Reddit foram capturadas indiretamente via índices dos MCPs web.
 3. **Pacotes `#31..#100` fora da vaga `edit` (`69` pacotes)**: avaliados por metadados, manifesto npm, métricas GitHub, downloads e menções no ranking; **não** tiveram tarball baixado nem código lido (fora do corte `Top 30 + vagas de categoria`).
-4. **Arquivos excluídos da leitura linha a linha dentro dos 31 tarballs auditados** (reconciliados em [2026-11-29-inventario-extensoes.json](dados/2026-11-29-inventario-extensoes.json) e detalhados em cada ficha):
+4. **Arquivos excluídos da leitura linha a linha dentro dos 31 tarballs auditados** (reconciliados em `2026-11-29-inventario-extensoes.json` (removido, ver a seção "Coleta bruta mantida fora do repositório") e detalhados em cada ficha):
    - Cópias compiladas redundantes em `dist/` e declarações `.d.ts` quando o código-fonte TypeScript equivalente (`src/` ou raiz) acompanha o mesmo tarball.
    - Binários, imagens, fontes, `.wasm`, `.map`, lockfiles gerados (`package-lock.json`), suites de testes unitários de terceiros (`tests/`, `*.test.*`), bases massivas de regras YAML/gramáticas (`pi-lens/rules/`: `991` arquivos YAML; `@plannotator/pi-extension/generated/`: `261` arquivos gerados), templates Markdown massivos não-runtime (`@opengsd/gsd-core/gsd-core/`: `694` templates) e bundles JS minificados monolíticos de servidores/frontends auxiliares (inspecionados estruturalmente e apontados em cada ficha).
 5. **Execução em runtime e evals pagos**: conforme proibição expressa do escopo, nenhuma extensão foi instalada, compilada ou executada, e nenhuma rodada paga de `bench/` ou `packages/evals/` foi disparada; todos os achados Classe B trazem especificação completa de eval pareado para a fase de implementação.
+
+
+## Coleta bruta mantida fora do repositório
+
+Os dumps brutos da coleta de 2026-11-29 (npm, GitHub, `pi.dev`, `awesome-pi`, HN/Reddit, 11 MCPs e o inventário dos tarballs, cerca de 4 MB) foram removidos de `dados/` para não pesar no repositório. Ficam em `dados/` apenas os conjuntos derivados que o texto cita (`ranking-100.*`, `sensibilidade.json`, `vetting-grego.json`, `familias-colapsadas.csv`, `exclusoes-e-anomalias.csv`, `github-metrics.csv`, `npm-downloads-manifest.csv`, `mcp-summary.json`). Os originais não estão versionados; o SHA-256 abaixo identifica cada arquivo removido, caso a coleta seja refeita ou recuperada do disco do autor.
+
+| Arquivo removido | Bytes | SHA-256 |
+|---|---:|---|
+| `2026-11-29-awesome-pi.json` | 85782 | `aa441db2f314a0d43e44be0f17d364d3672575ac8b4be20b81041547ecc1e8ce` |
+| `2026-11-29-github-metrics.json` | 417957 | `7ab360d209ff2bef0c73334d5cc2b5fb41c782f4fd349206e66c93ea174b9b75` |
+| `2026-11-29-hn-reddit-raw.json` | 150944 | `3ec5c701853d24da1edbff8119be6d427e5410d190de2dfc779ec01626ecfbd1` |
+| `2026-11-29-inventario-extensoes.json` | 1895396 | `52dbd8411b554a0d08b238ab03c5be452c08011dbee7a006b3064042a0659ebf` |
+| `2026-11-29-mcp-brave.json` | 102155 | `16905e459e1dcd58908b70e42e4cb4ae94c7464f2a71a2c55ae7e89675028a2d` |
+| `2026-11-29-mcp-context7.json` | 12497 | `af7856362a16aa1cf3640fdcb251109c2cf51bcf9fe5338863df141af43ffafe` |
+| `2026-11-29-mcp-exa.json` | 94267 | `5cf70f90318777d39f505dc150817bf21fe5a12606a1fb61bcc9772b550d0373` |
+| `2026-11-29-mcp-firecrawl.json` | 42093 | `4c803e5310ff1bf3e684de440ed3db471f99ff6eb76ca38c5ea5b1d7bd200a3a` |
+| `2026-11-29-mcp-keenable.json` | 68765 | `d7fe3809ffc0356a36f2f990a614e020152867d295536e71818bbbcb7859589c` |
+| `2026-11-29-mcp-nimble.json` | 68832 | `5cc6a785a7224daf309a015c89364031ba94e4ad338984979e585b12e19bba92` |
+| `2026-11-29-mcp-octen.json` | 93875 | `11f144eba922dbbf9fdb89213c9d36ada20838bb65d0ca2259ab6c6205aaeb16` |
+| `2026-11-29-mcp-package-version-check.json` | 18047 | `fab31f46d54f976487f9377043c6c8e0bfd249dc5685e068fc8126a2db092369` |
+| `2026-11-29-mcp-parallel.json` | 64510 | `539dcf01c9ce8cdaa9708baaac7d97e143307dcdcd953e7d82cbdaec995f4b39` |
+| `2026-11-29-mcp-perplexity.json` | 4123 | `dcaf70edc3dff8eaf5040ea78700d1a062e5806e7e0d7f3d7f8b34aaa68ea24d` |
+| `2026-11-29-mcp-youcom.json` | 76850 | `f4a251630e5c32e64aece28b8927a6cc77bf680d8272e7e7e0405bb8758ce2b4` |
+| `2026-11-29-npm-downloads-manifest.json` | 329225 | `cf057026391e7d8a53131f5725b5d1417ead40c77f7510d378224072eef3f393` |
+| `2026-11-29-npm-search-raw.json` | 475153 | `3fb8c38d1e208c0244b44077331879a718ddf38efaeb9d83df52c21b7b9e2549` |
+| `2026-11-29-pi-gallery.json` | 146077 | `3a41751500b3b455832dc4c8e8ed9b32ec4d9188d605acea03244cb5b13f52f9` |

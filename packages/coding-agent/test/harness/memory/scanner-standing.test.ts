@@ -82,10 +82,16 @@ describe("scanMemoryContent", () => {
 		// built at run time: a literal URL with credentials trips the repository's secret scan (trufflehog)
 		[`DATABASE_URL=postgres://admin:${"h".repeat(8)}@db.internal/app`, "url-credentials", "high"],
 		// built at run time: a literal fake key would trip the repository's secret scan
-		[`OPENAI_API_KEY=${"a".repeat(16)}`, "assigned-secret", "high"],
-		["password: correct-horse-battery-staple", "assigned-secret", "high"],
+		[`OPENAI_API_KEY=${"a".repeat(15)}1`, "assigned-secret", "high"],
+		// built at run time for the same reason: mixed letters and digits, like a real key
+		[`API_KEY=${"Zx81kQp0".repeat(2)}`, "assigned-secret", "high"],
+		[`password: ${["Correct", "Horse9", "Battery", "Staple"].join("_")}`, "assigned-secret", "high"],
 	])("blocks the secret %j", (text, ruleId, severity) => {
 		expect(scanMemoryContent(text)).toEqual({ kind: "blocked-secret", ruleId, severity });
+	});
+
+	it.each(["token: refresh-endpoint-v2", "password: use-vault-secret-store"])("allows the note %j", (text) => {
+		expect(scanMemoryContent(text)).toEqual({ kind: "ok" });
 	});
 
 	it.each([

@@ -173,6 +173,14 @@ describe("subagent child non-waivable rules", () => {
 		expect(child(command, true)).toMatchObject({ kind: "deny", ruleIds: [ruleId] });
 	});
 
+	it("lets a child in its own isolated worktree use bypass for them, a shared child stays blocked", () => {
+		const isolated = (command: string): GuardVerdict =>
+			decide({ tool: "Bash", input: { command }, cwd: project, project, bypass: true, child: true, isolated: true });
+		expect(isolated("git reset --hard")).toEqual({ kind: "allow" });
+		expect(isolated("git restore a.ts")).toEqual({ kind: "allow" });
+		expect(child("git reset --hard", true)).toMatchObject({ kind: "deny", ruleIds: ["git.reset-hard"] });
+	});
+
 	it("keeps other asks waivable and the non-waivable ones as asks without bypass", () => {
 		expect(child("git rebase main", true)).toEqual({ kind: "allow" });
 		expect(child("sudo ls", true)).toEqual({ kind: "allow" });

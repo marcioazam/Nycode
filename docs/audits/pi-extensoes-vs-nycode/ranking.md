@@ -8,9 +8,9 @@ Todos os dados brutos que reproduzem este ranking estão versionados em [dados/]
 
 | Etapa / Fonte | Contagem | Artefato bruto |
 |---|---:|---|
-| Busca npm (`keywords:pi-package`, `pi-extension`, `pi-coding-agent` + 14 categorias) | 2.711 pacotes únicos vistos (`400` top salvos) | [2026-11-29-npm-search-raw.json](dados/2026-11-29-npm-search-raw.json) |
-| Galeria oficial Pi (`pi.dev/packages` páginas 1..12 + buscas por categoria) | 600 pacotes únicos | [2026-11-29-pi-gallery.json](dados/2026-11-29-pi-gallery.json) |
-| Listas comunitárias (`awesome-pi`) | 145 repos GitHub, 2.492 refs npm | [2026-11-29-awesome-pi.json](dados/2026-11-29-awesome-pi.json) |
+| Busca npm (`keywords:pi-package`, `pi-extension`, `pi-coding-agent` + 14 categorias) | 2.711 pacotes únicos vistos (`400` top salvos) | 2026-11-29-npm-search-raw.json |
+| Galeria oficial Pi (`pi.dev/packages` páginas 1..12 + buscas por categoria) | 600 pacotes únicos | 2026-11-29-pi-gallery.json |
+| Listas comunitárias (`awesome-pi`) | 145 repos GitHub, 2.492 refs npm | 2026-11-29-awesome-pi.json |
 | Enriquecimento npm (downloads 1m + 3m ant. + manifesto `latest`) | 216 pacotes (`87/87` scoped via API oficial, `0` fallbacks) | [2026-11-29-npm-downloads-manifest.csv](dados/2026-11-29-npm-downloads-manifest.csv) |
 | Enriquecimento GitHub GraphQL (`stars`, `forks`, `open_issues`, `commits_90d`) | 427 repositórios únicos | [2026-11-29-github-metrics.csv](dados/2026-11-29-github-metrics.csv) |
 | Pool unificado pré-triagem | 439 registros | — |

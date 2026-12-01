@@ -23,7 +23,8 @@ const MANIFEST = "manifest.json";
 /** Keeps every descendant's scratch under the first base: a child's TMPDIR is already a scratch directory. */
 const BASE_ENV = "NYCODE_SCRATCH_BASE";
 
-/** Gives this child process its scratch TMPDIR (the main session keeps the system one); the lease, or undefined. */
+/** Gives this child process its scratch TMPDIR (the main session keeps the system one); the lease, or undefined.
+ * The directory is deleted when the child exits, so a parent must not ask the child to leave files there. */
 export function enterScratch(env: Env = process.env): ScratchLease | undefined {
 	if (env.NYCODE_SUBAGENT !== "1" || env.NYCODE_SUBAGENT_SCRATCH === "0") return undefined;
 	const base = env[BASE_ENV] || os.tmpdir();

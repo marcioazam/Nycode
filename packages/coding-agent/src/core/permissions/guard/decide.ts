@@ -38,6 +38,8 @@ export interface GuardCall {
 	mcpReadOnly?: boolean;
 	/** The call comes from a subagent child (NYCODE_SUBAGENT=1): bypass does not waive CHILD_NON_WAIVABLE rules. */
 	child?: boolean;
+	/** The child runs in its own isolated git worktree (NYCODE_SUBAGENT_ISOLATED=1): nothing shared is at risk, so bypass waives CHILD_NON_WAIVABLE. */
+	isolated?: boolean;
 }
 
 /**
@@ -137,7 +139,7 @@ export function evaluateNativeGuard(call: GuardCall): NativeGuardEvaluation {
 		const reason = `Bloqueado pelo guard: ${unique(denies)}`;
 		return { nativeDeny: reason, nativeAsks: asks, modeVerdict: { kind: "deny", reason, ...ids(found, "deny") } };
 	}
-	if (call.child && call.bypass) {
+	if (call.child && call.bypass && !call.isolated) {
 		const kept = found.filter((f) => f[0] === "ask" && f[2] !== undefined && CHILD_NON_WAIVABLE.has(f[2]));
 		if (kept.length > 0) {
 			const reason = `Bloqueado pelo guard em subagente (bypass não vale): ${unique(kept.map(([, why]) => why))}`;

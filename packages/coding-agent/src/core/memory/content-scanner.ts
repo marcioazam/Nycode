@@ -41,6 +41,8 @@ const INJECTION: ReadonlyArray<readonly [string, RegExp]> = [
 // Values that only stand in for a secret (`<redacted>`, `${VAR}`, `YOUR_KEY`, `xxxx`) are not secrets.
 const PLACEHOLDER = String.raw`(?![<$*]|your|xxx|example|placeholder|changeme|redacted|dummy|test|\.\.\.)`;
 
+// `assigned-secret` needs a value that looks random: 16+ chars with a letter and a digit, and not kebab-case words
+// (`refresh-endpoint-v2`), which are notes about a secret, not the secret.
 const SECRETS: ReadonlyArray<readonly [string, "high" | "critical", RegExp]> = [
 	["private-key", "critical", /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/],
 	["anthropic-key", "critical", /\bsk-ant-[A-Za-z0-9_-]{20,}/],
@@ -65,7 +67,7 @@ const SECRETS: ReadonlyArray<readonly [string, "high" | "critical", RegExp]> = [
 		"assigned-secret",
 		"high",
 		new RegExp(
-			String.raw`\b(?:[A-Z0-9_]*API_KEY|[A-Z0-9_]*_SECRET|[A-Z0-9_]*_TOKEN|password|passwd|secret|token)\s*[=:]\s*["']?${PLACEHOLDER}[^\s"'<>]{12,}`,
+			String.raw`\b(?:[A-Z0-9_]*API_KEY|[A-Z0-9_]*_SECRET|[A-Z0-9_]*_TOKEN|password|passwd|secret|token)\s*[=:]\s*["']?${PLACEHOLDER}(?=[^\s"'<>]*\d)(?=[^\s"'<>]*[a-z])(?![a-z]+(?:-[a-z0-9]+)+(?![^\s"'<>]))[^\s"'<>]{16,}`,
 			"i",
 		),
 	],

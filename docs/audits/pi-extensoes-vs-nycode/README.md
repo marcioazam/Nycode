@@ -74,13 +74,13 @@ A leitura linha a linha evitou copiar ou recomendar pacotes com altos downloads 
 | [fontes.md](fontes.md) | SHAs, `codegraph`, resumo `presente-de-grego`, todos os `11` MCPs (queries, URLs, exclusivos e falhas), `o200k_base` e lacunas |
 | `fichas/` (`31` arquivos) | Fichas técnicas individuais [01](fichas/01-pi-subagents.md) a [31](fichas/31-howaboua-pi-codex-conversion.md) com prova de leitura, trechos, vetting e veredito |
 | `achados/` (`20` arquivos) | Especificações completas + planos de eval: Classe A ([01](achados/01-context-view-diagnostico-observacional.md) a [09](achados/09-edit-fila-ordenada-git-locks-e-sse.md)) e Classe B ([10](achados/10-web-extracao-cache-e-busca-plugavel.md) a [20](achados/20-modo-servidor-acp-e-ponte-cli-externo.md)) |
-| [dados/](dados/) | CSVs e JSONs brutos datados (`2026-11-29-*`) de npm, GitHub, `pi.dev`, `awesome-pi`, HN, 11 MCPs, ranking, sensibilidade, vetting e inventário |
+| [dados/](dados/) | Conjuntos derivados datados (`2026-11-29-*`): ranking, sensibilidade, vetting, famílias, exclusões, métricas GitHub/npm e resumo MCP; os dumps brutos ficaram fora do repositório (SHA-256 em [fontes.md](fontes.md)) |
 
 ## 5. Lacunas e O Que Não Foi Lido
 
 - **Perplexity MCP offline** (sessão/cookie expirado nos 3 testes) e **Reddit `search.json` bloqueado sem OAuth**: mitigados pelos 8 demais MCPs web + `context7` + `package-version-check` + HN Algolia + APIs oficiais ([fontes.md](fontes.md)).
 - **`69` pacotes do ranking (`#31..#100`, exceto `#59` vaga `edit`)**: ranqueados por metadados/manifesto/API sem download de tarball.
-- **Dentro dos `31` tarballs**: excluídos da leitura linha a linha apenas cópias compiladas redundantes em `dist/` quando `src/` TS está presente, `.d.ts`, binários/imagens/`.wasm`/`.map`, lockfiles, suites de teste de terceiros, `991` YAML de regras em `pi-lens`, `261` gerados em `plannotator`, `694` templates Markdown em `@opengsd/gsd-core` e bundles JS minificados auxiliares (todos reconciliados em [2026-11-29-inventario-extensoes.json](dados/2026-11-29-inventario-extensoes.json) e detalhados em cada ficha).
+- **Dentro dos `31` tarballs**: excluídos da leitura linha a linha apenas cópias compiladas redundantes em `dist/` quando `src/` TS está presente, `.d.ts`, binários/imagens/`.wasm`/`.map`, lockfiles, suites de teste de terceiros, `991` YAML de regras em `pi-lens`, `261` gerados em `plannotator`, `694` templates Markdown em `@opengsd/gsd-core` e bundles JS minificados auxiliares (todos reconciliados em 2026-11-29-inventario-extensoes.json e detalhados em cada ficha).
 - **Runtime/Evals**: zero instalação, compilação ou execução de extensões; zero chamadas pagas de eval.
 
 ## 6. Comandos de Verificação

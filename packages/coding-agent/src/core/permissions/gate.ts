@@ -248,6 +248,7 @@ async function evaluateGateToolCall(
 						blockWritesOutsideWorkingDirectories: policy.blockWritesOutsideWorkingDirectories,
 						workingDirectoriesExclude: policy.workingDirectoriesExclude,
 						child: process.env.NYCODE_SUBAGENT === "1",
+						isolated: process.env.NYCODE_SUBAGENT_ISOLATED === "1",
 					})
 				: undefined;
 		if (tool !== undefined && native !== undefined && native.modeVerdict.kind !== "allow")
