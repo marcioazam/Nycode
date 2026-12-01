@@ -128,6 +128,10 @@
 - `$VISUAL`/`$EDITOR` are split with shell quoting, so an editor path with spaces works
 - `grep` omits files the permission guard treats as secrets (credentials, keys, `.env*`), and the startup keybindings migration only rewrites an existing `keybindings.json` instead of creating one on a fresh install
 
+### Fixed
+
+- Malformed `models-store.json` entries (not an object, or without a `models` array) are dropped on read instead of crashing the provider refresh
+
 ## [2.0.3] - 2026-11-26
 
 ### Breaking Changes
