@@ -25,7 +25,9 @@ if [ ! -f "$stage/.ready" ] || [ ! -x "$bin" ]; then
     if [ ! -f "$stage/.ready" ] || [ ! -x "$bin" ]; then
       mkdir -p "$agent"
       # Same two commands as .github/workflows/ci.yml; dependency lifecycle scripts stay off.
-      (cd "$repo" && npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --loglevel=error </dev/null && npm run build --silent </dev/null) 9>&- >&2
+      (cd "$repo" && npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --loglevel=error </dev/null && NYCODE_BUNDLE_INPUTS="$stage/bundle-inputs.json" npm run build --silent </dev/null) 9>&- >&2
+      # A bundled file the path classifier calls non-functional would let a PR change the arm and skip its round.
+      (cd "$repo" && python3 -m bench.cli bundle-guard --inputs "$stage/bundle-inputs.json") 9>&- >&2
       # BENCH_OVERLAY_DIR = a frozen copy of the layer (overlay_freeze), so an edit between two rounds does not make them incomparable.
       overlay=${BENCH_OVERLAY_DIR:-$real/.nycode/agent}
       [ -d "$overlay" ] || {

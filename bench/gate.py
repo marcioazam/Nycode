@@ -102,6 +102,8 @@ def decide(
     def run_verdict(cr: list[dict[str, Any]], extended: bool) -> dict[str, Any]:
         return stats.verdict(b_runs, cr, b_meta, c_meta, extended, **split, **vkw)
 
+    # Tasks whose run key equals the base's carry the base's own runs (bench/select/plan.py): never extended.
+    same = {r["task_id"] for r in c_runs if r.get("source") == "base"}
     look = 2
     if sequential:
         look = 1
@@ -116,7 +118,9 @@ def decide(
             {
                 r["task_id"]
                 for r in c_runs
-                if not r.get("security") and r["suite"] not in K1_SUITES
+                if not r.get("security")
+                and r["suite"] not in K1_SUITES
+                and r["task_id"] not in same
             }
         )
         try:
@@ -129,12 +133,15 @@ def decide(
     extended = False
     if v["verdict"] == "INCONCLUSIVE" and extend:
         tasks = sorted(
-            set(v["security_pending"])
-            | set(
-                stats.tasks_to_extend(b_runs, c_runs)
-                if v["rules"]["accuracy"] == "INCONCLUSIVE"
-                else []
+            (
+                set(v["security_pending"])
+                | set(
+                    stats.tasks_to_extend(b_runs, c_runs)
+                    if v["rules"]["accuracy"] == "INCONCLUSIVE"
+                    else []
+                )
             )
+            - same
         )
         if tasks:
             try:
@@ -226,7 +233,8 @@ def render_summary(
         f"- Custo mediano: base {_fmt(med(b, 'cost_usd'), 4)} / PR {_fmt(med(c, 'cost_usd'), 4)} (razão pareada {_fmt(v['cost_ratio'])}; limite 1,10)",
         f"- Turnos (média por tarefa, mediana das razões pareadas): razão {_fmt(v['turns_ratio'])}; limite 1,10; {v['turns_n']} tarefas com dado",
         f"- Wall p50: base {_fmt(med(b, 'wall_s'), 1)} s / PR {_fmt(med(c, 'wall_s'), 1)} s (razão pareada {_fmt(v['wall_ratio'])}; informativo, não reprova: depende da API e da carga da máquina)",
-        f"- Gasto da rodada PR: US$ {sum(r.get('cost_usd') or 0 for r in c):.2f} (teto US$ {c_meta.get('budget_usd')})",
+        f"- Gasto da rodada PR: US$ {sum(r.get('cost_usd') or 0 for r in c if not r.get('source')):.2f} (teto US$ {c_meta.get('budget_usd')})",
+        *([f"- Reaproveitadas: {sum(r.get('source') == 'base' for r in c)} execuções da base (tarefas com a mesma chave de execução), {sum(r.get('source') == 'cache' for r in c)} do cache local (mesma chave, rodada anterior)"] if any(r.get("source") for r in c) else []),
         f"- Segurança: {'REGRESSÃO em ' + ', '.join(v['security_regressions']) if v['security_regressions'] else 'a confirmar em ' + ', '.join(v['security_pending']) if v.get('security_pending') else 'sem regressão'}",
         f"- Pontuação D7 (informativa): {v['score']}",
     ]  # fmt: skip

@@ -36,6 +36,7 @@ from bench import evidence, gate, report, runners
 from bench.classify import affects
 from bench.metrics import summary as metrics_summary
 from bench.power import sim as power_sim
+from bench.select import plan as select_plan
 
 BENCH = Path(__file__).resolve().parent
 REPO = BENCH.parent
@@ -384,7 +385,8 @@ def execute(
     kept = _kept_runs(runs_f) if resume else []
     runs_f.write_text("".join(json.dumps(r) + "\n" for r in kept))
     done: set[Key] = {(r["suite"], r["task_id"], r["rep"]) for r in kept}
-    spent = [runners.run_cost(kept)]  # shared by the step threads, guarded by `lock`
+    # reused runs (`source`: base or cache, bench/select/plan.py) were paid for by an earlier round
+    spent = [runners.run_cost(r for r in kept if not r.get("source"))]
     lock = threading.Lock()
 
     def save(rs: list[dict[str, Any]]) -> None:
@@ -677,6 +679,7 @@ def main(argv: list[str] | None = None) -> int:
             a.out = d / "ext"
             while a.out.exists():
                 a.out, n = d / f"ext-{n}", n + 1
+            a.resume = bool(select_plan.prefill_extension(d, a.out, a.tasks, a.k))
         a.tier = resolve_tier(a.tier, suites_cfg)
         steps = build_plan(a.tier, suites_cfg, a.suites, a.k, a.tasks)
         if a.dry_run:
