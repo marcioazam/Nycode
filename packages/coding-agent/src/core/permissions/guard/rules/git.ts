@@ -1,9 +1,12 @@
 // Git rules of the guard: push (force and protected branches), reset --hard, clean -f, rebase, branch -D, checkout
 // that discards changes, an alias defined on the command line, and `--no-verify` on commit, push and merge (always
-// denied: hooks are a gate the agent may not skip). Port of `check_git` of permissions/rules.py.
+// denied: hooks are a gate the agent may not skip). Port of `check_git` of permissions/rules.py, plus the rules that
+// lose work without a trace (stash drop/clear, restore, switch --discard-changes, worktree remove --force, reflog
+// delete/expire) and `git show REV:<secret>`, which reads a secret past the Read guard.
 import * as fs from "node:fs";
-import { type Finding, shortFlags } from "../lex/tokens.ts";
+import { type Finding, longOpt, shortFlags } from "../lex/tokens.ts";
 import { abspath, dirname, expanduser, isabs, join, pyStrip } from "../py-path.ts";
+import { checkRead } from "./read.ts";
 
 export const PROTECTED_BRANCHES = new Set(["main", "master"]);
 const HEADS_PREFIX = "ref: refs/heads/";
@@ -237,11 +240,49 @@ export function checkGit(args: string[], cwdInput: string): Finding[] {
 	}
 	if (sub === "commit" && skipsHooks(rest, COMMIT_VALUE_SHORT, COMMIT_VALUE_LONG, true)) found.push(skip);
 	if (sub === "merge" && skipsHooks(rest, MERGE_VALUE_SHORT, MERGE_VALUE_LONG, false)) found.push(skip);
-	if (sub === "reset" && rest.includes("--hard")) return [...found, ["ask", "git reset --hard"]];
-	if (sub === "clean" && (flags.has("-f") || flags.has("--force"))) return [...found, ["ask", "git clean -f"]];
+	if (sub === "reset" && rest.includes("--hard")) return [...found, ["ask", "git reset --hard", "git.reset-hard"]];
+	if (sub === "clean" && (flags.has("-f") || flags.has("--force")))
+		return [...found, ["ask", "git clean -f", "git.clean-force"]];
 	if (sub === "rebase") return [...found, ["ask", "git rebase"]];
-	if (sub === "branch" && flags.has("-D")) return [...found, ["ask", "git branch -D"]];
+	if (sub === "branch" && flags.has("-D")) return [...found, ["ask", "git branch -D", "git.branch-force-delete"]];
 	if (sub === "checkout" && (rest.includes("--") || rest.includes(".")))
-		return [...found, ["ask", "git checkout descartando mudanças"]];
+		return [...found, ["ask", "git checkout descartando mudanças", "git.checkout-discard"]];
+	return [...found, ...lossyFindings(sub, rest, flags), ...secretBlobFindings(sub, rest, cwd)];
+}
+
+/** Subcommands that drop stashes, worktree changes, worktrees or reflog entries git cannot bring back. */
+function lossyFindings(sub: string, rest: string[], flags: Set<string>): Finding[] {
+	const action = rest.find((a) => !a.startsWith("-"));
+	if (sub === "stash" && (action === "drop" || action === "clear"))
+		return [["ask", `git stash ${action} apaga stash sem volta`, "git.stash-drop"]];
+	if (sub === "restore" && discardsWorktree(flags))
+		return [["ask", "git restore descarta mudanças do working tree", "git.restore"]];
+	if (sub === "switch" && (flags.has("-f") || longOpt(flags, "--force") || longOpt(flags, "--discard-changes")))
+		return [["ask", "git switch descartando mudanças", "git.switch-discard"]];
+	if (sub === "worktree" && action === "remove" && (flags.has("-f") || longOpt(flags, "--force")))
+		return [["ask", "git worktree remove --force apaga mudanças do worktree", "git.worktree-remove-force"]];
+	if (sub === "reflog" && (action === "delete" || action === "expire"))
+		return [["ask", `git reflog ${action} apaga o histórico de recuperação`, "git.reflog-delete"]];
+	return [];
+}
+
+/** `git restore` touches the working tree unless it names only the index (`--staged`/`-S` without `--worktree`/`-W`). */
+function discardsWorktree(flags: Set<string>): boolean {
+	const staged = flags.has("-S") || longOpt(flags, "--staged");
+	const worktree = flags.has("-W") || longOpt(flags, "--worktree");
+	return !staged || worktree;
+}
+
+/** `git show REV:path` and `git cat-file -p REV:path` print a committed file: a secret path is denied like Read. */
+function secretBlobFindings(sub: string, rest: string[], cwd: string): Finding[] {
+	if (sub !== "show" && sub !== "cat-file") return [];
+	const found: Finding[] = [];
+	for (const a of rest) {
+		const colon = a.indexOf(":");
+		if (a.startsWith("-") || colon < 0 || colon === a.length - 1) continue;
+		const path = a.slice(colon + 1).replace(/^\.\//, "");
+		if (checkRead(path, cwd || process.cwd()).length > 0)
+			found.push(["deny", `git ${sub} de arquivo secreto: ${path}`, "secret.git-blob"]);
+	}
 	return found;
 }

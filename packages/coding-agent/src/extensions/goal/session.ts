@@ -21,10 +21,17 @@ export interface GoalEntry {
 	budget?: GoalBudget;
 }
 
-/** Spend limits of a goal: tokens (agent plus evaluator) and wall-clock time. */
+/** Limits and checks of a goal: tokens (agent plus evaluator), wall-clock time, turns without progress, the verify
+ * command run before the evaluator, and the read-only auditor in place of the transcript evaluator. */
 export interface GoalBudget {
 	tokens?: number;
 	timeMs?: number;
+	/** `--max-idle-turns N`: pause after N turns in a row that only inspected or talked. */
+	maxIdleTurns?: number;
+	/** `--verify "<cmd>"`: run before the evaluator (only when the user trusted it for this directory). */
+	verify?: string;
+	/** `--audit`: judge with the read-only auditor (read, grep, find, ls) instead of the transcript evaluator. */
+	audit?: boolean;
 }
 
 export interface ActiveGoal {
@@ -41,27 +48,43 @@ export interface ActiveGoal {
 	budget?: GoalBudget;
 	/** The 80% budget notice was already given. */
 	budgetWarned?: boolean;
+	/** Turns in a row without progress, for `maxIdleTurns`. */
+	idleTurns?: number;
 }
 
 export type ParsedGoalArgs =
 	| { kind: "goal"; condition: string; budget?: GoalBudget }
 	| { kind: "error"; message: string };
 
-const BUDGET_FLAGS = /^--(budget-tokens|max-minutes)\s+(\S+)\s*/;
+const BUDGET_FLAGS = /^--(budget-tokens|max-minutes|max-idle-turns)\s+(\S+)\s*/;
+const VERIFY_FLAG = /^--verify(?:=(\S+)|\s+(?:"((?:[^"\\]|\\.)*)"|'([^']*)'))\s*/;
+const AUDIT_FLAG = /^--audit(?:\s+|$)/;
 
-/** Leading `--budget-tokens N` and `--max-minutes M` flags, then the condition. */
+/** Leading flags (`--budget-tokens N`, `--max-minutes M`, `--max-idle-turns N`, `--verify "<cmd>"`, `--audit`), then the condition. */
 export function parseGoalArgs(args: string): ParsedGoalArgs {
 	let rest = args.trim();
 	const budget: GoalBudget = {};
-	for (let match = BUDGET_FLAGS.exec(rest); match; match = BUDGET_FLAGS.exec(rest)) {
-		const value = Number(match[2]);
-		if (!Number.isFinite(value) || value <= 0)
-			return { kind: "error", message: `--${match[1]} needs a positive number` };
-		if (match[1] === "budget-tokens") budget.tokens = Math.floor(value);
-		else budget.timeMs = value * 60_000;
+	for (;;) {
+		const number = BUDGET_FLAGS.exec(rest);
+		const verify = VERIFY_FLAG.exec(rest);
+		const audit = AUDIT_FLAG.exec(rest);
+		const match = number ?? verify ?? audit;
+		if (!match) break;
+		if (number) {
+			const value = Number(number[2]);
+			if (!Number.isFinite(value) || value <= 0)
+				return { kind: "error", message: `--${number[1]} needs a positive number` };
+			if (number[1] === "budget-tokens") budget.tokens = Math.floor(value);
+			else if (number[1] === "max-idle-turns") budget.maxIdleTurns = Math.floor(value);
+			else budget.timeMs = value * 60_000;
+		} else if (verify) {
+			const command = (verify[1] ?? verify[2]?.replace(/\\(.)/g, "$1") ?? verify[3] ?? "").trim();
+			if (!command) return { kind: "error", message: "--verify needs a command" };
+			budget.verify = command;
+		} else budget.audit = true;
 		rest = rest.slice(match[0].length);
 	}
-	const hasBudget = budget.tokens !== undefined || budget.timeMs !== undefined;
+	const hasBudget = Object.keys(budget).length > 0;
 	if (hasBudget && rest === "") return { kind: "error", message: "/goal budget flags need a condition after them" };
 	return hasBudget ? { kind: "goal", condition: rest, budget } : { kind: "goal", condition: rest };
 }

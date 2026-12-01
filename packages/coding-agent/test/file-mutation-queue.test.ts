@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createEditTool } from "../src/core/tools/edit.ts";
-import { withFileMutationQueue } from "../src/core/tools/file-mutation-queue.ts";
+import { withFileMutationQueue, withOrderedFileMutationQueues } from "../src/core/tools/file-mutation-queue.ts";
 import { createWriteTool } from "../src/core/tools/write.ts";
 
 function delay(ms: number): Promise<void> {
@@ -270,5 +270,60 @@ describe("built-in edit and write tools", () => {
 
 		const content = await readFile(filePath, "utf8");
 		expect(content).toBe("ALPHA\nBETA\n");
+	});
+});
+
+// Achado 09 (A-08): several files held at once, in one sorted order and once per resolved file.
+describe("withOrderedFileMutationQueues", () => {
+	it("lets callers that lock [a, b] and [b, a] at the same time both finish", async () => {
+		const dir = await createTempDir();
+		const a = join(dir, "a");
+		const b = join(dir, "b");
+		const order: string[] = [];
+		const gate = createDeferred();
+		const first = withOrderedFileMutationQueues([a, b], async () => {
+			order.push("first");
+			await gate.promise;
+		});
+		const second = withOrderedFileMutationQueues([b, a], async () => {
+			order.push("second");
+		});
+		await delay(10);
+		expect(order).toEqual(["first"]);
+		gate.resolve();
+		expect(await resolvesWithin(Promise.all([first, second]), 1000)).toBe(true);
+		expect(order).toEqual(["first", "second"]);
+	});
+
+	it("takes a file named twice, or through a link, once instead of waiting on itself", async () => {
+		const dir = await createTempDir();
+		const target = join(dir, "target");
+		await writeFile(target, "x");
+		const link = join(dir, "link");
+		await symlink(target, link);
+		const run = withOrderedFileMutationQueues([target, link, target], async () => "done");
+		expect(await resolvesWithin(run, 1000)).toBe(true);
+		expect(await run).toBe("done");
+	});
+
+	it("excludes a single-file mutation of any held file until it is done", async () => {
+		const dir = await createTempDir();
+		const a = join(dir, "a");
+		const order: string[] = [];
+		const gate = createDeferred();
+		const entered = createDeferred();
+		const held = withOrderedFileMutationQueues([join(dir, "b"), a], async () => {
+			entered.resolve();
+			await gate.promise;
+			order.push("pair");
+		});
+		await entered.promise;
+		const single = withFileMutationQueue(a, async () => {
+			order.push("single");
+		});
+		await delay(10);
+		gate.resolve();
+		await Promise.all([held, single]);
+		expect(order).toEqual(["pair", "single"]);
 	});
 });

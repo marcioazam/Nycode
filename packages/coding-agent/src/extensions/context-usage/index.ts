@@ -1,71 +1,51 @@
 /**
  * Context Usage Command
  *
- * Claude Code's `/context` reports how much of the model's context window the
- * current session occupies. This registers a `context` command that reads nycode's
- * live ContextUsage and renders a concise breakdown through notify. nycode exposes
- * three fields (tokens, contextWindow, percent); the used/window/free lines and
- * the percentage are built from exactly those, with the model's window as a
- * fallback when the usage snapshot does not carry one.
+ * Claude Code's `/context` reports how much of the model's context window the session occupies. `/context` shows the
+ * used, window and free tokens, an estimate per category (breakdown.ts) and a proportional map (usage-map.ts) scaled to
+ * the window (`/context window`, the default) or to what is used (`/context fit`). `/context injections` lists the
+ * prompt sections and, once asked, what other extensions change in the provider payload (capture.ts). No tool, prompt
+ * text or token is added for the model.
  */
 
 import { join } from "node:path";
 import { Type } from "typebox";
 import { getAgentDir } from "../../config.ts";
-import { estimateTokens } from "../../core/compaction/compaction.ts";
-import type { ContextUsage, ExtensionAPI, ExtensionContext, ToolInfo } from "../../core/extensions/types.ts";
+import { type CategoryUsage, contextCategories, usedTokens } from "../../core/context-view/breakdown.ts";
+import { formatInjections, promptSections, SnapshotStore } from "../../core/context-view/capture.ts";
+import { mapLegend, mapScale, type UsageMapMode, usageMap } from "../../core/context-view/usage-map.ts";
+import type { ContextUsage, ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import { SessionSearchIndex } from "../../core/session-search.ts";
+import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
 import { experimentalEnabled } from "../../core/settings-nycode.ts";
 
 const fmt = (n: number): string => n.toLocaleString("en-US");
+const MAP_WIDTH = 40;
 
-export interface ContextCategoryBreakdown {
-	systemTokens: number;
-	toolsTokens: number;
-	skillsTokens: number;
-	messagesTokens: number;
-}
-
+/** The categories of `ctx`'s session now. */
 export function estimateContextBreakdown(
-	ctx: Pick<ExtensionContext, "getSystemPrompt" | "sessionManager">,
-	allTools: ReadonlyArray<Pick<ToolInfo, "name" | "description" | "parameters">>,
-	activeToolNames: readonly string[],
-): ContextCategoryBreakdown {
-	const fullSystemPrompt = ctx.getSystemPrompt() || "";
-	const skillsMatch = /<available_skills>[\s\S]*?<\/available_skills>/.exec(fullSystemPrompt);
-	const skillsChars = skillsMatch ? skillsMatch[0].length : 0;
-	const skillsTokens = skillsChars > 0 ? Math.ceil(skillsChars / 4) : 0;
-	const systemChars = Math.max(0, fullSystemPrompt.length - skillsChars);
-	const systemTokens = Math.ceil(systemChars / 4);
-
-	const activeSet = new Set(activeToolNames);
-	let toolSchemaChars = 0;
-	for (const tool of allTools) {
-		if (!activeSet.has(tool.name)) continue;
-		toolSchemaChars += tool.name.length + (tool.description?.length ?? 0);
-		toolSchemaChars += (JSON.stringify(tool.parameters ?? {}) ?? "{}").length;
-	}
-	const toolsTokens = Math.ceil(toolSchemaChars / 4);
-
-	const projection = ctx.sessionManager.buildSessionProjection();
-	let messagesTokens = 0;
-	for (const message of projection.messages) {
-		if (message.role !== "system") {
-			messagesTokens += estimateTokens(message);
-		}
-	}
-
-	return { systemTokens, toolsTokens, skillsTokens, messagesTokens };
+	ctx: Pick<ExtensionCommandContext, "getSystemPrompt" | "sessionManager">,
+	nycode: Pick<ExtensionAPI, "getAllTools" | "getActiveTools" | "getSettings">,
+): CategoryUsage[] {
+	const reserve = nycode.getSettings().compaction?.reserveTokens ?? SETTINGS_DEFAULTS.compaction.reserveTokens;
+	return contextCategories(
+		ctx.getSystemPrompt() || "",
+		nycode.getAllTools(),
+		nycode.getActiveTools(),
+		ctx.sessionManager.buildSessionProjection().messages,
+		reserve,
+	);
 }
 
-function appendBreakdownLines(lines: string[], breakdown?: ContextCategoryBreakdown): void {
-	if (!breakdown) return;
-	lines.push(
-		`  System:   ${fmt(breakdown.systemTokens)} tokens`,
-		`  Tools:    ${fmt(breakdown.toolsTokens)} tokens`,
-		`  Skills:   ${fmt(breakdown.skillsTokens)} tokens`,
-		`  Messages: ${fmt(breakdown.messagesTokens)} tokens`,
-	);
+function appendBreakdownLines(
+	lines: string[],
+	categories: readonly CategoryUsage[],
+	window: number,
+	mode: UsageMapMode,
+): void {
+	for (const c of categories) if (c.tokens > 0) lines.push(`  ${c.label}: ${fmt(c.tokens)} tokens`);
+	const scale = mapScale(mode, usedTokens(categories), window);
+	lines.push(`  Map (${mode}): ${usageMap(categories, scale, MAP_WIDTH)}`, `  Legend: ${mapLegend(categories)}`);
 }
 
 /** The breakdown text for a usage snapshot, or a friendly line when there is none.
@@ -74,40 +54,26 @@ function appendBreakdownLines(lines: string[], breakdown?: ContextCategoryBreakd
 export function formatContextUsage(
 	usage: ContextUsage | undefined,
 	modelWindow?: number,
-	breakdown?: ContextCategoryBreakdown,
+	categories?: readonly CategoryUsage[],
+	mode: UsageMapMode = "window",
 ): string {
-	if (!usage) {
-		if (!breakdown) {
-			return "Context usage is not available yet. It appears once the model has responded (and resets right after a compaction).";
-		}
-		const estimatedTotal =
-			breakdown.systemTokens + breakdown.toolsTokens + breakdown.skillsTokens + breakdown.messagesTokens;
-		const window = modelWindow || 0;
-		const percent = window > 0 ? (estimatedTotal / window) * 100 : null;
-		const percentSuffix = percent === null ? "" : ` (${percent.toFixed(1)}%)`;
-		const lines = ["Context usage", `  Used:   ${fmt(estimatedTotal)} tokens${percentSuffix}`];
-		if (window > 0) {
-			lines.push(`  Window: ${fmt(window)} tokens`, `  Free:   ${fmt(Math.max(window - estimatedTotal, 0))} tokens`);
-		}
-		appendBreakdownLines(lines, breakdown);
-		return lines.join("\n");
+	const window = usage?.contextWindow || modelWindow || 0;
+	if (!usage && !categories) {
+		return "Context usage is not available yet. It appears once the model has responded (and resets right after a compaction).";
 	}
-	const window = usage.contextWindow || modelWindow || 0;
-	if (usage.tokens === null) {
+	if (usage && usage.tokens === null) {
 		const tail = window > 0 ? ` Window: ${fmt(window)} tokens.` : "";
 		return `Context usage: recalculating the token count (e.g. right after a compaction).${tail}`;
 	}
-	const tokens =
-		usage.tokens > 0 || !breakdown
-			? usage.tokens
-			: breakdown.systemTokens + breakdown.toolsTokens + breakdown.skillsTokens + breakdown.messagesTokens;
-	const percent = window > 0 ? (tokens / window) * 100 : usage.percent;
+	const estimated = categories ? usedTokens(categories) : 0;
+	const tokens = usage?.tokens ? usage.tokens : estimated;
+	const percent = window > 0 ? (tokens / window) * 100 : (usage?.percent ?? null);
 	const percentSuffix = percent === null ? "" : ` (${percent.toFixed(1)}%)`;
 	const lines = ["Context usage", `  Used:   ${fmt(tokens)} tokens${percentSuffix}`];
 	if (window > 0) {
 		lines.push(`  Window: ${fmt(window)} tokens`, `  Free:   ${fmt(Math.max(window - tokens, 0))} tokens`);
 	}
-	appendBreakdownLines(lines, breakdown);
+	if (categories) appendBreakdownLines(lines, categories, window, mode);
 	return lines.join("\n");
 }
 
@@ -151,14 +117,37 @@ function registerSessionSearch(nycode: ExtensionAPI): void {
 
 export default function contextUsageExtension(nycode: ExtensionAPI) {
 	registerSessionSearch(nycode);
+	const store = new SnapshotStore();
+	// Observe only: measures sizes once armed by /context injections and never returns a replacement payload.
+	nycode.on("before_provider_request", (event, ctx) => {
+		store.capture(ctx.model?.api ?? "unknown", ctx.model?.id ?? "unknown", event.payload);
+		return undefined;
+	});
+	nycode.on("session_shutdown", () => store.clear());
 	nycode.registerCommand("context", {
-		description: "Show how much of the model context window this session is using",
+		description: "Show how much of the model context window this session is using (/context [window|fit|injections])",
+		getArgumentCompletions: (prefix) =>
+			["window", "fit", "injections"]
+				.filter((v) => v.startsWith(prefix.trim()))
+				.map((v) => ({ value: v, label: v })),
 		handler: async (
-			_args,
+			args,
 			ctx,
 		) => /* NOSONAR typescript:S7503 - nycode types a command handler as returning Promise<void> */ {
-			const breakdown = estimateContextBreakdown(ctx, nycode.getAllTools(), nycode.getActiveTools());
-			ctx.ui.notify(formatContextUsage(ctx.getContextUsage(), ctx.model?.contextWindow, breakdown), "info");
+			const arg = args.trim().toLowerCase();
+			if (arg === "injections") {
+				store.arm();
+				const sections = promptSections(ctx.sessionManager.buildSessionProjection().messages);
+				ctx.ui.notify(formatInjections(sections, store), "info");
+				return;
+			}
+			if (arg !== "" && arg !== "usage" && arg !== "window" && arg !== "fit") {
+				ctx.ui.notify("Usage: /context [window|fit|injections]", "error");
+				return;
+			}
+			const categories = estimateContextBreakdown(ctx, nycode);
+			const mode: UsageMapMode = arg === "fit" ? "fit" : "window";
+			ctx.ui.notify(formatContextUsage(ctx.getContextUsage(), ctx.model?.contextWindow, categories, mode), "info");
 		},
 	});
 }

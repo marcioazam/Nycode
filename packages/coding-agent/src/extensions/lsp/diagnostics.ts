@@ -39,6 +39,11 @@ export class DiagnosticsStore {
 		return this.diagnostics.get(this.key(serverId, root, file));
 	}
 
+	/** Whether the server published for `file` at or after `since` (a cold server has not). */
+	publishedSince(serverId: string, root: string, file: string, since: number): boolean {
+		return (this.published.get(this.key(serverId, root, file))?.at ?? 0) >= since;
+	}
+
 	getAllForFile(file: string): StoredDiagnostics[] {
 		return [...this.diagnostics.values()].filter((entry) => entry.file === file);
 	}

@@ -5,6 +5,8 @@
  * With no policy the agent is returned untouched. A spawn is never refused for a policy problem.
  */
 
+import { applyToolCeiling, ceilingEnv, toolCeiling } from "../../../core/subagents/ceiling.ts";
+import { childSurfaces, surfacesEnv } from "../../../core/subagents/surfaces.ts";
 import { maxSubagentDepth, subagentDepth } from "../nesting/index.ts";
 import type { AgentConfig } from "../registry/agents.ts";
 import { ALLOWED_AGENTS_ENV, childAllowedAgents, narrowList, narrowSkills } from "./capabilities.ts";
@@ -33,6 +35,8 @@ export interface RoutingSession {
 	effort?: string;
 	/** The cwd when the project is trusted: its own policy file, if any, replaces the global one. */
 	trustedCwd?: string;
+	/** experimental.subagentV2: tool ceiling and edit surfaces carried down the tree. */
+	treeLimits?: boolean;
 }
 
 export interface ResolvedSpawn {
@@ -61,6 +65,24 @@ export function resolveSpawn(
 	brief: string,
 	env: Env = process.env,
 ): ResolvedSpawn {
+	return withTreeLimits(routedSpawn(agent, request, brief, env), brief, env);
+}
+
+/** experimental.subagentV2 (audit finding 15): the child gets at most its parent's tools and carries its own list
+ * down as the ceiling of its children; a brief's edit surfaces confine it. An env ceiling binds even with the flag
+ * off here: the parent that set it decided. */
+function withTreeLimits(resolved: ResolvedSpawn, brief: string, env: Env): ResolvedSpawn {
+	const ceiling = toolCeiling(env);
+	if (!session.treeLimits && ceiling === undefined) return resolved;
+	const tools = applyToolCeiling(resolved.agent.tools, ceiling);
+	return {
+		...resolved,
+		agent: tools ? { ...resolved.agent, tools } : resolved.agent,
+		env: { ...resolved.env, ...ceilingEnv(tools), ...surfacesEnv(childSurfaces(brief, env)) },
+	};
+}
+
+function routedSpawn(agent: AgentConfig, request: SpawnRequest | undefined, brief: string, env: Env): ResolvedSpawn {
 	const base: ResolvedSpawn = { agent, env: { [ALLOWED_AGENTS_ENV]: childAllowedAgents(agent, env) }, args: [] };
 	if (base.env[ALLOWED_AGENTS_ENV] === "") delete base.env[ALLOWED_AGENTS_ENV];
 	try {

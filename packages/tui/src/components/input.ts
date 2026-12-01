@@ -72,6 +72,19 @@ export class Input implements Component, Focusable {
 		this.cursor = Math.min(this.cursor, value.length);
 	}
 
+	/**
+	 * Empties the input and drops its undo history and kill ring, so text typed before (a secret behind `mask`) cannot
+	 * come back by undo or yank into a later, unmasked prompt reusing this input. JS strings cannot be overwritten in
+	 * place: dropping every reference is what clearing can do.
+	 */
+	clear(): void {
+		this.value = "";
+		this.cursor = 0;
+		this.undoStack.clear();
+		this.killRing = new KillRing();
+		this.lastAction = null;
+	}
+
 	handleInput(data: string): void {
 		// Handle bracketed paste mode
 		// Start of paste: \x1b[200~

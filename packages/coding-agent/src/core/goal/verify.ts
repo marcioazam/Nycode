@@ -1,0 +1,130 @@
+// The `/goal --verify "<cmd>"` check: a command run before the LLM evaluator, so a goal whose tests still fail is
+// sent back to work without an evaluator call. It runs only when the user trusted that exact command for that exact
+// directory (a 0600 store of sha256(realpath(cwd) NUL command), written after an explicit confirmation), so a command
+// written into a repository file never runs on its own. Output is capped, the run is timed out and killed as a group.
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { getAgentDir } from "../../config.ts";
+import { atomicWriteFile } from "../../extensions/_shared/util/atomic-write.ts";
+import { decide } from "../permissions/guard/decide.ts";
+
+export type VerifyOutcome =
+	| { kind: "skipped" }
+	| { kind: "untrusted"; command: string }
+	| { kind: "refused"; command: string; reason: string }
+	| { kind: "passed"; durationMs: number; outputExcerpt: string }
+	| { kind: "failed"; exitCode: number | null; timedOut: boolean; outputExcerpt: string };
+
+export const VERIFY_TIMEOUT_MS = 5 * 60_000;
+export const VERIFY_OUTPUT_CAP = 16 * 1024;
+const STORE = "goal-verify-trust.json";
+
+const storePath = (agentDir: string): string => join(agentDir, STORE);
+
+/** The trust key of `command` in `cwd`: its real path, so a link to the directory is the same directory. */
+export function verifyTrustKey(cwd: string, command: string): string {
+	let real = cwd;
+	try {
+		real = realpathSync(cwd);
+	} catch {
+		// a missing directory keys on its path as given
+	}
+	return createHash("sha256").update(`${real}\0${command.trim()}`).digest("hex");
+}
+
+/** The trusted keys; an unreadable, linked or malformed store trusts nothing (fail closed). */
+function readStore(agentDir: string): Set<string> {
+	const file = storePath(agentDir);
+	try {
+		if (lstatSync(file).isSymbolicLink()) return new Set();
+		const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
+		const keys = typeof raw === "object" && raw !== null ? (raw as { trusted?: unknown }).trusted : undefined;
+		return new Set(Array.isArray(keys) ? keys.filter((k): k is string => typeof k === "string") : []);
+	} catch {
+		return new Set();
+	}
+}
+
+export function isVerifyTrusted(cwd: string, command: string, agentDir: string = getAgentDir()): boolean {
+	return readStore(agentDir).has(verifyTrustKey(cwd, command));
+}
+
+/** Records the user's trust in `command` for `cwd` (0600, written atomically). */
+export function trustVerifyCommand(cwd: string, command: string, agentDir: string = getAgentDir()): void {
+	const keys = readStore(agentDir);
+	keys.add(verifyTrustKey(cwd, command));
+	mkdirSync(agentDir, { recursive: true, mode: 0o700 });
+	atomicWriteFile(storePath(agentDir), `${JSON.stringify({ trusted: [...keys] }, null, 2)}\n`, { mode: 0o600 });
+}
+
+/**
+ * Runs the goal's verify command when it is trusted and the permission guard does not deny it. Exit 0 passes; any
+ * other exit, a timeout or an abort fails, with the last 16 KiB of output for the model.
+ */
+export async function runVerifyCommand(
+	command: string | undefined,
+	cwd: string,
+	options: { signal?: AbortSignal; timeoutMs?: number; agentDir?: string } = {},
+): Promise<VerifyOutcome> {
+	if (!command?.trim()) return { kind: "skipped" };
+	if (!isVerifyTrusted(cwd, command, options.agentDir)) return { kind: "untrusted", command };
+	const verdict = decide({ tool: "Bash", input: { command }, cwd, project: cwd, bypass: false });
+	if (verdict.kind === "deny") return { kind: "refused", command, reason: verdict.reason };
+	const started = Date.now();
+	return new Promise((resolve) => {
+		const child = spawn("sh", ["-c", command], { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+		let output = "";
+		let timedOut = false;
+		const keep = (chunk: Buffer) => {
+			output = (output + chunk.toString("utf8")).slice(-VERIFY_OUTPUT_CAP);
+		};
+		child.stdout?.on("data", keep);
+		child.stderr?.on("data", keep);
+		const killGroup = () => {
+			try {
+				if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+			} catch {
+				// already gone
+			}
+		};
+		const timer = setTimeout(() => {
+			timedOut = true;
+			killGroup();
+		}, options.timeoutMs ?? VERIFY_TIMEOUT_MS);
+		const onAbort = () => killGroup();
+		options.signal?.addEventListener("abort", onAbort, { once: true });
+		const done = (exitCode: number | null) => {
+			clearTimeout(timer);
+			options.signal?.removeEventListener("abort", onAbort);
+			const outputExcerpt = output.trim();
+			resolve(
+				exitCode === 0 && !timedOut && !options.signal?.aborted
+					? { kind: "passed", durationMs: Date.now() - started, outputExcerpt }
+					: { kind: "failed", exitCode, timedOut, outputExcerpt },
+			);
+		};
+		child.on("error", (error) => {
+			output += `\n${error.message}`;
+			done(null);
+		});
+		child.on("close", (code) => done(code));
+	});
+}
+
+/** What the model and the evaluator are told about a verify outcome. */
+export function verifyReport(outcome: VerifyOutcome): string | undefined {
+	switch (outcome.kind) {
+		case "skipped":
+			return undefined;
+		case "untrusted":
+			return `Verify command not run: "${outcome.command}" is not trusted for this directory (set it again with /goal --verify to confirm it).`;
+		case "refused":
+			return `Verify command not run: the permission guard denies it (${outcome.reason}).`;
+		case "passed":
+			return `Verify command passed in ${Math.round(outcome.durationMs / 1000)}s.`;
+		case "failed":
+			return `Verify command failed (${outcome.timedOut ? "timed out" : `exit ${outcome.exitCode ?? "signal"}`}). Fix this before the goal can be met:\n${outcome.outputExcerpt}`;
+	}
+}

@@ -281,6 +281,14 @@ const REPO_LOCAL_GIT_ENV: ReadonlySet<string> = new Set([
 	"GIT_COMMON_DIR",
 ]);
 
+/**
+ * `env` for a git command that only reads: GIT_OPTIONAL_LOCKS=0 keeps `status` and `diff` from refreshing the index, so
+ * they never take, or fail on, the `.git/index.lock` a concurrent commit or add holds. Never for a command that writes.
+ */
+export function readOnlyGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	return { ...env, GIT_OPTIONAL_LOCKS: "0" };
+}
+
 /** Copy of `env` without repo-local `GIT_*` variables, including `GIT_CONFIG_KEY_<n>`/`GIT_CONFIG_VALUE_<n>`. */
 export function scrubRepoLocalGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 	const scrubbed: NodeJS.ProcessEnv = {};

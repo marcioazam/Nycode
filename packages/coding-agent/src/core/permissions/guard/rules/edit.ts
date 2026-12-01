@@ -152,6 +152,29 @@ function sensitiveFile(path: string, bypass: boolean): Finding | undefined {
 	return undefined;
 }
 
+/**
+ * Writing git's own metadata: hooks and config run code or redirect the repository on the next git command, so they
+ * are denied; any other path under `.git/` (refs, HEAD, index, a stale lock) asks.
+ */
+export function gitMetadataFinding(path: string): Finding | undefined {
+	const at = path.lastIndexOf("/.git/");
+	const inGit = at >= 0 ? path.slice(at + "/.git/".length) : path.endsWith("/.git") ? "" : undefined;
+	if (inGit === undefined) return undefined;
+	if (inGit === "config" || inGit === "hooks" || inGit.startsWith("hooks/"))
+		return ["deny", `escrita em .git/${inGit} (hooks/config executam código no próximo git)`, "fs.git-hooks"];
+	return ["ask", `escrita direta em metadados do git: ${path}`, "fs.git-metadata"];
+}
+
+/**
+ * The memory store's STANDING.md holds directives only the user writes (/memory pin, or the user's own editor):
+ * the agent never edits it. Matched as a STANDING.md under a `memory` directory, so a project file of that name is free.
+ */
+export function standingFinding(path: string): Finding | undefined {
+	if (basename(path) !== "STANDING.md" || !/\/memory(?:\/|$)/.test(path.slice(0, -"/STANDING.md".length)))
+		return undefined;
+	return ["deny", `STANDING.md da memória só o usuário altera (/memory pin): ${path}`, "fs.memory-standing"];
+}
+
 function allowedWriteRoots(cwd: string, project: string, additionalDirectories: readonly string[]): string[] {
 	const roots = new Set<string>();
 	for (const raw of [cwd, project, ...additionalDirectories]) {
@@ -184,12 +207,10 @@ export function checkFile(path: string, cwd: string, project: string, options: F
 	const { p, real, candidates } = pathForms(path, baseCwd);
 	const bypass = options.bypass === true;
 
-	const hits = candidates.map((c) => sensitiveFile(c, bypass)).filter((hit): hit is Finding => hit !== undefined);
-	if (hits.length > 0) {
-		const denied = hits.find(([level]) => level === "deny");
-		if (denied) return [denied];
-		return [hits[0]];
-	}
+	const hits = candidates
+		.flatMap((c) => [gitMetadataFinding(c), standingFinding(c), sensitiveFile(c, bypass)])
+		.filter((hit): hit is Finding => hit !== undefined);
+	if (hits.length > 0) return [hits.find(([level]) => level === "deny") ?? hits[0]];
 
 	const excludes = options.workingDirectoriesExclude ?? [];
 	const blockOutside = options.blockWritesOutsideWorkingDirectories === true;
@@ -208,7 +229,6 @@ export function checkFile(path: string, cwd: string, project: string, options: F
 	if (blockOutside) {
 		return [["deny", `escrita fora dos diretórios de trabalho bloqueada: ${p}`]];
 	}
-
 	const tmpRoots = [...new Set(["/tmp", tempDir(), "/var/tmp"].flatMap((r) => [r, realpath(r)]))];
 	if (candidates.every((c) => tmpRoots.some((r) => inside(c, r)))) return [];
 	return [["ask", `fora do projeto: ${real === p ? p : `${p} -> ${real}`}`]];
