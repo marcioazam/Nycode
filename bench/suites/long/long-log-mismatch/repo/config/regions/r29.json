@@ -1,0 +1,9 @@
+{
+ "code": "R29",
+ "currency": "SEK",
+ "name": "token-window",
+ "notes": "Maintained by team-stride; last export 2022.",
+ "rounding_scope": "line",
+ "tax_included": true,
+ "tax_rate_bp": 0
+}

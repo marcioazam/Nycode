@@ -1,0 +1,9 @@
+{
+ "code": "R33",
+ "currency": "SEK",
+ "name": "vector-profile",
+ "notes": "Maintained by team-lease; last export 2020.",
+ "rounding": "line",
+ "tax_included": false,
+ "tax_rate_bp": 1900
+}

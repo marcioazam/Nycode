@@ -84,6 +84,7 @@ import {
 	agentsListText,
 	backgroundCompletionText,
 	cancelResultText,
+	formatAgentRoster,
 	resumeResultText,
 	sendResultText,
 	statusWithFleet,
@@ -540,8 +541,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		// An `agents:` allowlist from the parent narrows what this session may spawn (and advertise).
 		const agents = filterAllowed(rosterCache.agents);
 		if (agents.length === 0) return;
-		const line = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, 200);
-		const roster = agents.map((agent) => `- ${agent.name} (${agent.source}): ${line(agent.description)}`).join("\n");
+		const roster = formatAgentRoster(agents, ctx.model?.contextWindow);
 		const text = `Delegate isolated tasks with the subagent tool ({agent, task}). Available agents:\n${roster}`;
 		if (addPromptSection(event, "subagents", text)) return;
 		return { systemPrompt: `${event.systemPrompt}\n\n## Subagents\n\n${text}` };

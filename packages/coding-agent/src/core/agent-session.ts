@@ -116,7 +116,9 @@ import {
 	shouldTripAutoCompactCircuitBreaker,
 } from "./compaction/index.ts";
 import {
+	clearedNotice,
 	isMicrocompactEnabled,
+	isUnifiedPruningActive,
 	MICROCOMPACT_CLEARED_TEXT,
 	microcompactTrigger,
 	planMicrocompact,
@@ -595,6 +597,14 @@ export class AgentSession {
 	private _autoCompactionAbortController: AbortController | undefined = undefined;
 	private _overflowRecoveryAttempted = false;
 	private _consecutiveAutoCompactFailures = 0;
+	/**
+	 * A compaction left the context still above the compaction limit (a small limit, or one large kept result):
+	 * the limit then stops applying between turns, so it cannot compact on every turn. The window threshold and the
+	 * check on settle remain. Cleared by the next context measured at or below the limit.
+	 */
+	private _limitOutOfReach = false;
+	/** An automatic compaction ran and no context has been measured since. */
+	private _limitReachPending = false;
 	private _autoCompactCircuitBreakerWarned = false;
 	private readonly _idleCompaction: IdleCompactionController;
 	/** Background summary held for the next threshold compaction (experimental.compactPrecompute). */
@@ -603,7 +613,13 @@ export class AgentSession {
 		isEnabled: () => this._experimental("compactPrecompute"),
 		isCompacting: () => this.isCompacting,
 		model: () => this.model,
-		contextWindow: () => this._limitsModel()?.contextWindow,
+		contextWindow: () => {
+			const model = this._limitsModel();
+			return (
+				model &&
+				this._compactionWindow(model.contextWindow, this.settingsManager.getCompactionSettings(model).reserveTokens)
+			);
+		},
 		contextTokens: () => this.getContextUsage()?.tokens,
 		compactionSettings: (model) => this.settingsManager.getCompactionSettings(model),
 		hasBeforeCompactHandler: () => this._extensionRunner.hasHandlers("session_before_compact"),
@@ -1130,15 +1146,24 @@ export class AgentSession {
 	/** Whether `projection`, the current session projection, exceeds the compaction threshold of `model`. */
 	private _exceedsCompactionThreshold(model: Model<any>, projection: SessionProjection): boolean {
 		if (model.contextWindow <= 0) return false;
+		const settings = this.settingsManager.getCompactionSettings(this.model);
 		return shouldCompact(
 			estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens,
-			model.contextWindow,
-			this.settingsManager.getCompactionSettings(this.model),
+			this._compactionWindow(model.contextWindow, settings.reserveTokens),
+			settings,
 		);
 	}
 
-	/** Run client-side stepped microcompaction when enabled and cache-safe; returns true if any edits were applied. */
-	private _runLocalMicrocompaction(): boolean {
+	/** Whether the unified pruner is on; the older eval-gated pruning passes then stand down (audit F-04). */
+	private _unifiedPruning(): boolean {
+		return isUnifiedPruningActive(this.settingsManager.getSettings().compaction?.microcompact);
+	}
+
+	/**
+	 * Run client-side stepped microcompaction when enabled and cache-safe; returns true if any edits were applied.
+	 * Text results are written to an output file first, so the cleared result points to the raw text.
+	 */
+	private async _runLocalMicrocompaction(): Promise<boolean> {
 		const compactionSettings = this.settingsManager.getSettings().compaction;
 		const config = resolveMicrocompactConfig(compactionSettings?.microcompact, process.env);
 		if (config.mode === "off" || config.mode === "server") return false;
@@ -1163,7 +1188,8 @@ export class AgentSession {
 			{
 				api: model?.api,
 				provider: model?.provider,
-				contextWindow: model?.contextWindow,
+				// Pressure is measured against what compaction allows, not against a window the session never fills.
+				contextWindow: model && Math.min(model.contextWindow, this._compactionLimit()),
 				prefixTtlMs,
 				serverContextManagementActive,
 			},
@@ -1171,6 +1197,18 @@ export class AgentSession {
 		);
 		if (!plan) return false;
 
+		const results = new Map<string, AgentMessage>();
+		for (const entry of projection.entries) results.set(entry.sourceEntry.id, entry.messages[0]);
+		for (const edit of plan.edits) {
+			const result = results.get(edit.entryId);
+			if (result?.role !== "toolResult" || !result.content.every((block) => block.type === "text")) continue;
+			try {
+				const path = await writeOutputFile("nycode-pruned", ".txt", toolResultText(result));
+				edit.replacementText = clearedNotice(edit.estimatedTokensBefore, path);
+			} catch {
+				// No pointer: the plain marker still tells the model to read or run again.
+			}
+		}
 		const applied = applyMicrocompaction(this.sessionManager, plan);
 		if (applied.appliedCount > 0) {
 			// Context edits change the prefix a held summary was computed from.
@@ -1193,13 +1231,14 @@ export class AgentSession {
 		if (isVirtualModel(model) || model.contextWindow <= 0) return;
 		const branch = this.sessionManager.getBranch();
 		const projection = this.sessionManager.buildSessionProjection();
+		const reserveTokens = this.settingsManager.getCompactionSettings(model).reserveTokens;
 		const trigger = microcompactTrigger({
 			branch,
 			now: Date.now(),
 			cacheTtlMs: getPromptCacheTtlMs(model, undefined),
 			contextTokens: estimateProjectedContextTokens(projection, branch).tokens,
-			contextWindow: model.contextWindow,
-			reserveTokens: this.settingsManager.getCompactionSettings(model).reserveTokens,
+			contextWindow: this._compactionWindow(model.contextWindow, reserveTokens),
+			reserveTokens,
 		});
 		if (trigger.kind === "none") return;
 		const edits = planMicrocompact(projection);
@@ -1216,7 +1255,7 @@ export class AgentSession {
 	}
 
 	private async _compactBeforeNextAssistantResponse(context: AgentContext): Promise<AgentContext> {
-		this._runLocalMicrocompaction();
+		await this._runLocalMicrocompaction();
 		const projection = this.sessionManager.buildSessionProjection();
 		// A virtual selection is checked in prepareRequest, against the model the request is routed to.
 		const model = this.model;
@@ -1232,7 +1271,7 @@ export class AgentSession {
 		this.agent.prepareRequest = async (request, signal) => {
 			const failed = this._failedResponse;
 			this._failedResponse = undefined;
-			if (isMicrocompactEnabled()) this._microcompact(this.agent.state.model);
+			if (isMicrocompactEnabled() && !this._unifiedPruning()) this._microcompact(this.agent.state.model);
 			const prepare = async () => {
 				const projection = this.sessionManager.buildSessionProjection();
 				const canonicalContext = {
@@ -1610,6 +1649,15 @@ export class AgentSession {
 				process.env,
 			)
 		);
+	}
+
+	/**
+	 * The window the native threshold (`window - reserve`) is measured against, capped so the threshold never lies
+	 * past the compaction limit: the limit also holds between the turns of one run (context-economy audit F-08).
+	 */
+	private _compactionWindow(contextWindow: number, reserveTokens: number): number {
+		if (this._limitOutOfReach) return contextWindow;
+		return Math.min(contextWindow, this._compactionLimit() + reserveTokens);
 	}
 
 	private async _compactAtThreshold(aborted: boolean): Promise<void> {
@@ -2382,7 +2430,9 @@ export class AgentSession {
 		this._baseSystemPromptOptions = normalizeBuildSystemPromptOptions({
 			cwd: this._cwd,
 			skills: loadedSkills,
-			contextWindowTokens: this._limitsModel()?.contextWindow,
+			// The selected model, not the routed one: a routed model resolved mid-session would resize the listing
+			// and rewrite the cached prefix.
+			contextWindowTokens: this.model?.contextWindow,
 			contextFiles: loadedContextFiles,
 			customPrompt: loaderSystemPrompt,
 			appendSystemPrompt,
@@ -2581,7 +2631,7 @@ export class AgentSession {
 		// The run records the loadout in the transcript; restored tools that did not register by now
 		// are dropped, so a tool that never registers does not stay pending.
 		this._pendingToolNames.clear();
-		if (readSupersedeEnabled()) this._supersedeRepeatedReads();
+		if (readSupersedeEnabled() && !this._unifiedPruning()) this._supersedeRepeatedReads();
 		try {
 			await this.agent.prompt(messages);
 			while (!this._agentRunAbortRequested && !this._runLimitExceeded) {
@@ -2627,7 +2677,7 @@ export class AgentSession {
 	 */
 	private async _prepareRun(trigger: BeforeAgentStartTrigger): Promise<AgentMessage[]> {
 		// Apply stepped local microcompaction before checking full compaction.
-		this._runLocalMicrocompaction();
+		await this._runLocalMicrocompaction();
 
 		// Check if we need to compact before sending (catches aborted responses).
 		// The starting message is sent below, so do not call agent.continue() here.
@@ -4305,7 +4355,11 @@ export class AgentSession {
 		} else {
 			contextTokens = directContextTokens;
 		}
-		if (shouldCompact(contextTokens, contextWindow, settings)) {
+		// The first context measured after a compaction decides whether the limit is within reach.
+		if (contextTokens <= this._compactionLimit()) this._limitOutOfReach = false;
+		else if (this._limitReachPending) this._limitOutOfReach = true;
+		this._limitReachPending = false;
+		if (shouldCompact(contextTokens, this._compactionWindow(contextWindow, settings.reserveTokens), settings)) {
 			if (this._isAutoCompactCircuitBreakerTripped("threshold")) {
 				return false;
 			}
@@ -4372,12 +4426,13 @@ export class AgentSession {
 				return false;
 			}
 			// Shake first: when spilling old large tool results is enough, no summary call is paid.
-			if (reason === "threshold" && shakeEnabled() && (await this._shakeLargeToolResults(model, settings))) {
+			const olderPasses = reason === "threshold" && !this._unifiedPruning();
+			if (olderPasses && shakeEnabled() && (await this._shakeLargeToolResults(model, settings))) {
 				return false;
 			}
 
 			// experimental.pruneToolResults: cut old large tool results first; skip the summary when that suffices.
-			if (reason === "threshold" && this._experimental("pruneToolResults") && this._pruneOldToolResults(model)) {
+			if (olderPasses && this._experimental("pruneToolResults") && this._pruneOldToolResults(model)) {
 				return false;
 			}
 
@@ -4482,6 +4537,9 @@ export class AgentSession {
 			};
 			this._emit({ type: "compaction_end", reason, result, aborted: false, willRetry });
 			if (breakerDecision?.kind === "allow") this._autoCompactBreaker.recordSuccess(breakerDecision);
+			// What compaction kept is already over the limit: stop before the next request compacts again.
+			this._limitOutOfReach = estimatedTokensAfter > this._compactionLimit();
+			this._limitReachPending = true;
 
 			if (willRetry) return true;
 
@@ -5785,7 +5843,10 @@ export class AgentSession {
 		const autoCompactEnabled = this.autoCompactionEnabled;
 		const compactionSettings = this.settingsManager.getCompactionSettings(this.model);
 		const autoCompactThreshold = autoCompactEnabled
-			? Math.max(0, maxTokens - compactionSettings.reserveTokens)
+			? Math.max(
+					0,
+					this._compactionWindow(maxTokens, compactionSettings.reserveTokens) - compactionSettings.reserveTokens,
+				)
 			: null;
 
 		return {

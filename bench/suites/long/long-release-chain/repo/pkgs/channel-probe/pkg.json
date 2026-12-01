@@ -1,0 +1,8 @@
+{
+ "deps": {
+  "batch-probe": "^0.1.0",
+  "token-fence": "^1.4.0"
+ },
+ "name": "channel-probe",
+ "version": "3.6.6"
+}

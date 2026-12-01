@@ -1,0 +1,9 @@
+{
+ "code": "R13",
+ "currency": "GBP",
+ "name": "window-token",
+ "notes": "Maintained by team-lease; last export 2024.",
+ "rounding_scope": "order",
+ "tax": "8%",
+ "tax_included": false
+}

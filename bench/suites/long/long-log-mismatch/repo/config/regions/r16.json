@@ -1,0 +1,9 @@
+{
+ "code": "R16",
+ "currency": "BRL",
+ "name": "route-stride",
+ "notes": "Maintained by team-manifest; last export 2021.",
+ "rounding_scope": "line",
+ "tax_included": true,
+ "tax_rate_bp": 1900
+}

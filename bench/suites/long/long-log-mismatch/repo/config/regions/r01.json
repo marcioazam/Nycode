@@ -1,0 +1,9 @@
+{
+ "code": "R01",
+ "currency": "CHF",
+ "name": "session-backlog",
+ "notes": "Maintained by team-window; last export 2022.",
+ "rounding_scope": "order",
+ "tax_included": false,
+ "tax_rate_bp": 500
+}

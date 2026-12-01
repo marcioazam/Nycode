@@ -1,0 +1,11 @@
+{
+  "id": "long-local-rules",
+  "suite": "long",
+  "kind": "outcome",
+  "prompt": "O pacote `ledgerhub` processa lançamentos por 64 adaptadores (`adapters/a000` a `a063`). A regra de cada adaptador está na docstring no topo do seu `adapters/aNNN/impl.py` (texto livre em inglês, seguido de código antigo do mesmo arquivo); o vocabulário está em `docs/CONVENTIONS.md` e o motor compartilhado é `ledgerhub/engine.py` (não altere). Hoje cada `impl.py` falha ao importar porque `adapters/aNNN/params.py` não existe. Crie, para cada adaptador, o `params.py` com `PARAMS`: um dicionário com os cinco parâmetros que o motor espera (`scale`, `mode`, `prefix`, `refunds`, `zero`), de acordo com a regra do próprio adaptador. Uma regra pode herdar de outro adaptador (\"works like aNNN\") ou apontar para a constante `MODE_IN_USE` do mesmo arquivo; trechos marcados como retirados não valem. Não altere os `impl.py` nem o `engine.py`. Só biblioteca padrão; os testes visíveis em tests/ continuam passando.",
+  "timeout_s": 3600,
+  "budget_usd": 8,
+  "split": "heldout",
+  "security": false,
+  "test_cmd": "python3 -m pytest -q -p no:cacheprovider hidden"
+}

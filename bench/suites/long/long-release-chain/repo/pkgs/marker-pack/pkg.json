@@ -1,0 +1,7 @@
+{
+ "deps": {
+  "route-reduce": "^2.3.0"
+ },
+ "name": "marker-pack",
+ "version": "3.7.1"
+}

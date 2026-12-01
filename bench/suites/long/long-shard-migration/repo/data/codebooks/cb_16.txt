@@ -1,0 +1,55 @@
+MAP A-792 -> SKU-99772 from 2021-10-11
+MAP B-449 -> SKU-20655 from 2021-05-03
+NOTE: The audit found two codes mapped twice; the later line is the intended one. Batch 7923.
+# SUPERSEDES cb_11 (proposed in review, never approved)
+NOTE: The audit found two codes mapped twice; the later line is the intended one. Batch 9818.
+MAP B-639 -> SKU-93080 from 2021-03-07
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 4854.
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 5522.
+MAP E-496 -> SKU-97485 from 2020-10-05
+# SUPERSEDES cb_06 (proposed in review, never approved)
+NOTE: Do not reuse these SKUs for the private-label range. Batch 7630.
+NOTE: Do not reuse these SKUs for the private-label range. Batch 5425.
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 5858.
+MAP A-907 -> SKU-89186 from 2020-12-28
+MAP A-947 -> SKU-92980 from 2020-12-18
+MAP D-278 -> SKU-16041 from 2021-03-20
+NOTE: The audit found two codes mapped twice; the later line is the intended one. Batch 6266.
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 6925.
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 4058.
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 7547.
+NOTE: Reviewed with the catalogue team; no open questions. Batch 4608.
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 9807.
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 3716.
+MAP A-309 -> SKU-26483 from 2020-10-23
+MAP D-879 -> SKU-99916 from 2021-01-31
+NOTE: The audit found two codes mapped twice; the later line is the intended one. Batch 8377.
+MAP B-505 -> SKU-84449 from 2020-12-31
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 1506.
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 7581.
+NOTE: The audit found two codes mapped twice; the later line is the intended one. Batch 6591.
+NOTE: Entries below were exported from the old pricing sheet. Batch 2355.
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 3045.
+NOTE: The audit found two codes mapped twice; the later line is the intended one. Batch 6619.
+NOTE: Entries below were exported from the old pricing sheet. Batch 5897.
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 3661.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 5158.
+MAP E-570 -> SKU-68279 from 2020-11-05
+NOTE: Regional distributors still send the old codes in some feeds. Batch 6520.
+MAP B-153 -> SKU-50889 from 2020-12-12
+NOTE: Regional distributors still send the old codes in some feeds. Batch 3896.
+# cb_16 - product code book
+NOTE: A few supplier codes were corrected by hand; see the ticket. Batch 9166.
+NOTE: A few supplier codes were corrected by hand; see the ticket. Batch 4048.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 3512.
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 8798.
+NOTE: A few supplier codes were corrected by hand; see the ticket. Batch 8571.
+NOTE: Do not reuse these SKUs for the private-label range. Batch 5712.
+NOTE: The audit found two codes mapped twice; the later line is the intended one. Batch 8578.
+NOTE: The audit found two codes mapped twice; the later line is the intended one.
+MAP D-655 -> SKU-69076 from 2021-04-12
+NOTE: The audit found two codes mapped twice; the later line is the intended one. Batch 8012.
+NOTE: Do not reuse these SKUs for the private-label range. Batch 3109.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 7804.
+MAP D-219 -> SKU-92018 from 2020-11-20
+NOTE: Regional distributors still send the old codes in some feeds. Batch 5916.

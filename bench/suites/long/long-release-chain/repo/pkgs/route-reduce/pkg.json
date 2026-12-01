@@ -1,0 +1,7 @@
+{
+ "deps": {
+  "session-settle": "^1.8.0"
+ },
+ "name": "route-reduce",
+ "version": "2.4.6"
+}

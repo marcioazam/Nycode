@@ -148,3 +148,29 @@ def test_main_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     good = tmp_path / "good"
     make_case(good, "g0")
     assert co.main(["--root", str(good), "--suite", "multi", "--case", "g0"]) == 0
+
+
+def test_long_suite_limits_and_others_keep_theirs(tmp_path: Path) -> None:
+    ok = make_case(
+        tmp_path, "lg", over={"suite": "long", "timeout_s": 3600, "budget_usd": 8}
+    )
+    assert co.check_case(ok, "long") == []
+    bad = make_case(
+        tmp_path, "lg2", over={"suite": "long", "timeout_s": 3601, "budget_usd": 8.5}
+    )
+    problems = co.check_case(bad, "long")
+    assert any("1..3600" in p for p in problems) and any(
+        "budget_usd" in p for p in problems
+    )
+    other = make_case(tmp_path, "hd", over={"timeout_s": 3600})
+    assert any("1..900" in p for p in co.check_case(other, "multi"))
+    assert "long" in co.SUITES and co.MIN_CASES["long"] == 8
+
+
+def test_underscore_and_dot_directories_are_not_cases(tmp_path: Path) -> None:
+    make_case(tmp_path, "c0")
+    gen = tmp_path / "multi" / "_gen"
+    gen.mkdir()
+    (gen / "x.py").write_text("")
+    (tmp_path / "multi" / ".ruff_cache").mkdir()
+    assert co.run(tmp_path, "multi", None, require_counts=False) == []

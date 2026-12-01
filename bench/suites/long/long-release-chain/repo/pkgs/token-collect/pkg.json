@@ -1,0 +1,7 @@
+{
+ "deps": {
+  "batch-merge": "^1.7.0"
+ },
+ "name": "token-collect",
+ "version": "0.5.8"
+}

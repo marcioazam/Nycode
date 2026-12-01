@@ -1,0 +1,9 @@
+{
+ "code": "X02",
+ "currency": "CAD",
+ "name": "cursor-anchor",
+ "notes": "Maintained by team-manifest; last export 2022.",
+ "rounding_scope": "line",
+ "tax_included": true,
+ "tax_rate_bp": 2500
+}

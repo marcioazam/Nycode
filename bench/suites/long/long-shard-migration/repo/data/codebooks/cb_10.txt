@@ -1,0 +1,53 @@
+NOTE: A few supplier codes were corrected by hand; see the ticket.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 5171.
+NOTE: Entries below were exported from the old pricing sheet. Batch 7999.
+MAP A-497 -> SKU-78990 from 2021-03-11
+# SUPERSEDES cb_30 (proposed in review, never approved)
+MAP B-688 -> SKU-69970 from 2021-04-26
+MAP B-281 -> SKU-17341 from 2021-02-19
+NOTE: Reviewed with the catalogue team; no open questions. Batch 3324.
+NOTE: Entries below were exported from the old pricing sheet. Batch 7989.
+NOTE: Reviewed with the catalogue team; no open questions. Batch 6525.
+NOTE: Reviewed with the catalogue team; no open questions. Batch 3305.
+NOTE: Entries below were exported from the old pricing sheet. Batch 9631.
+MAP C-299 -> SKU-77727 from 2020-10-09
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 4495.
+MAP E-390 -> SKU-03106 from 2020-11-30
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 1829.
+MAP C-128 -> SKU-92827 from 2021-05-26
+NOTE: Entries below were exported from the old pricing sheet. Batch 9003.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 6266.
+MAP C-496 -> SKU-21788 from 2021-11-02
+NOTE: The audit found two codes mapped twice; the later line is the intended one. Batch 1072.
+NOTE: Entries below were exported from the old pricing sheet. Batch 3680.
+NOTE: The audit found two codes mapped twice; the later line is the intended one. Batch 8585.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 7573.
+MAP E-103 -> SKU-13067 from 2020-11-07
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 6339.
+NOTE: Do not reuse these SKUs for the private-label range. Batch 3620.
+NOTE: A few supplier codes were corrected by hand; see the ticket. Batch 4104.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 7108.
+NOTE: Entries below were exported from the old pricing sheet. Batch 4163.
+# SUPERSEDES cb_27 (proposed in review, never approved)
+NOTE: Do not reuse these SKUs for the private-label range. Batch 4548.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 3259.
+NOTE: Reviewed with the catalogue team; no open questions. Batch 6109.
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 5457.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 6165.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 3480.
+NOTE: Do not reuse these SKUs for the private-label range. Batch 9833.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 4076.
+NOTE: Reviewed with the catalogue team; no open questions. Batch 6126.
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 3054.
+NOTE: A few supplier codes were corrected by hand; see the ticket. Batch 1667.
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 2823.
+# cb_10 - product code book
+NOTE: Reviewed with the catalogue team; no open questions. Batch 9997.
+NOTE: Entries below were exported from the old pricing sheet. Batch 9754.
+SUPERSEDES cb_05
+MAP C-996 -> SKU-95329 from 2021-09-20
+NOTE: A few supplier codes were corrected by hand; see the ticket. Batch 6925.
+NOTE: Do not reuse these SKUs for the private-label range. Batch 2498.
+NOTE: Entries below were exported from the old pricing sheet. Batch 5564.
+NOTE: Do not reuse these SKUs for the private-label range. Batch 6623.
+NOTE: Regional distributors still send the old codes in some feeds. Batch 3351.

@@ -354,7 +354,13 @@ export class CacheWarmer {
 	}
 
 	private evaluate(run: ActiveRun): CacheWarmingDecision {
-		return evaluateCacheWarming(run.model, lastPromptTokens(this.sessionManager.getBranch()), run.phase);
+		return evaluateCacheWarming(
+			run.model,
+			lastPromptTokens(this.sessionManager.getBranch()),
+			run.phase,
+			// At the refresh this decides: a status read before it must show the same decision.
+			Math.max(Date.now(), run.nextWarmAt) - run.startedAt,
+		);
 	}
 }
 

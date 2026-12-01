@@ -1,0 +1,74 @@
+NOTE: Reviewed with the catalogue team; no open questions. Batch 4121.
+MAP A-201 -> SKU-51471 from 2021-09-30
+NOTE: Reviewed with the catalogue team; no open questions. Batch 3727.
+NOTE: A few supplier codes were corrected by hand; see the ticket. Batch 8581.
+# SUPERSEDES cb_39 (proposed in review, never approved)
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 1408.
+NOTE: The audit found two codes mapped twice; the later line is the intended one.
+MAP C-373 -> SKU-50245 from 2021-09-11
+NOTE: Regional distributors still send the old codes in some feeds. Batch 8897.
+NOTE: Entries below were exported from the old pricing sheet. Batch 4222.
+NOTE: A few supplier codes were corrected by hand; see the ticket. Batch 3356.
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 8870.
+MAP C-373 -> SKU-47235 from 2021-06-14
+NOTE: Do not reuse these SKUs for the private-label range. Batch 9778.
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 5747.
+MAP D-284 -> SKU-58035 from 2021-02-21
+MAP A-748 -> SKU-36596 from 2021-07-06
+NOTE: Entries below were exported from the old pricing sheet. Batch 8339.
+MAP E-735 -> SKU-12696 from 2021-03-12
+NOTE: Reviewed with the catalogue team; no open questions. Batch 1236.
+NOTE: Entries below were exported from the old pricing sheet. Batch 2415.
+NOTE: Do not reuse these SKUs for the private-label range. Batch 5131.
+MAP C-112 -> SKU-26755 from 2021-02-28
+MAP C-298 -> SKU-32284 from 2021-06-16
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 7928.
+MAP B-722 -> SKU-59914 from 2022-02-10
+MAP C-392 -> SKU-52593 from 2021-08-25
+MAP D-742 -> SKU-53301 from 2022-01-29
+MAP A-797 -> SKU-10515 from 2022-03-08
+MAP B-281 -> SKU-66290 from 2022-04-19
+# SUPERSEDES cb_03 (proposed in review, never approved)
+MAP C-979 -> SKU-58728 from 2021-07-10
+NOTE: Regional distributors still send the old codes in some feeds. Batch 9734.
+# cb_22 - product code book
+UNMAP E-713 from 2021-04-01
+MAP C-136 -> SKU-60592 from 2022-08-14
+MAP E-389 -> SKU-89887 from 2021-11-15
+MAP A-478 -> SKU-44812 from 2022-06-17
+MAP D-612 -> SKU-33452 from 2021-03-30
+NOTE: Do not reuse these SKUs for the private-label range. Batch 5445.
+MAP A-648 -> SKU-13065 from 2021-12-06
+NOTE: Do not reuse these SKUs for the private-label range. Batch 5859.
+NOTE: A few supplier codes were corrected by hand; see the ticket. Batch 8200.
+NOTE: Season codes were re-keyed after the warehouse merge. Batch 3946.
+MAP C-377 -> SKU-02296 from 2021-07-16
+NOTE: Regional distributors still send the old codes in some feeds. Batch 5419.
+NOTE: Entries below were exported from the old pricing sheet. Batch 7395.
+MAP D-615 -> SKU-55222 from 2021-12-09
+MAP B-737 -> SKU-42171 from 2021-03-28
+NOTE: Reviewed with the catalogue team; no open questions. Batch 4581.
+NOTE: Reviewed with the catalogue team; no open questions. Batch 8034.
+MAP E-434 -> SKU-69835 from 2021-04-03
+MAP B-454 -> SKU-69345 from 2021-10-07
+NOTE: Regional distributors still send the old codes in some feeds. Batch 8298.
+MAP C-829 -> SKU-34128 from 2021-04-16
+MAP B-266 -> SKU-57195 from 2021-10-01
+NOTE: Do not reuse these SKUs for the private-label range. Batch 5847.
+MAP E-224 -> SKU-64454 from 2021-04-18
+MAP E-263 -> SKU-96754 from 2021-11-05
+NOTE: Finance asked for the cut-over to follow the first of the month. Batch 6138.
+NOTE: A few supplier codes were corrected by hand; see the ticket. Batch 9929.
+MAP E-218 -> SKU-54069 from 2021-04-03
+MAP B-944 -> SKU-24440 from 2021-03-18
+MAP C-299 -> SKU-87014 from 2021-03-26
+NOTE: Entries below were exported from the old pricing sheet. Batch 2098.
+MAP A-422 -> SKU-51764 from 2022-03-15
+MAP A-693 -> SKU-88852 from 2021-04-08
+MAP C-585 -> SKU-74359 from 2021-03-04
+NOTE: Do not reuse these SKUs for the private-label range. Batch 2047.
+MAP D-842 -> SKU-46580 from 2022-08-09
+MAP D-157 -> SKU-16144 from 2022-03-18
+NOTE: Regional distributors still send the old codes in some feeds. Batch 1970.
+NOTE: Entries below were exported from the old pricing sheet. Batch 1177.
+MAP E-277 -> SKU-47642 from 2022-03-19

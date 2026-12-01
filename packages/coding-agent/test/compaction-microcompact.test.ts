@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Agent } from "@nycode/agent-core";
@@ -159,9 +159,10 @@ describe("AgentSession microcompact before a request", () => {
 		if (tempDir && existsSync(tempDir)) rmSync(tempDir, { recursive: true });
 	});
 
-	async function createSession(manager: SessionManager): Promise<AgentSession> {
+	async function createSession(manager: SessionManager, settings?: object): Promise<AgentSession> {
 		tempDir = join(tmpdir(), `nycode-microcompact-${Date.now()}-${Math.random()}`);
 		mkdirSync(tempDir, { recursive: true });
+		if (settings) writeFileSync(join(tempDir, "settings.json"), JSON.stringify(settings));
 		const model = getModel("anthropic", "claude-haiku-4-5")!;
 		const agent = new Agent({ streamFn: streamSimple, initialState: { model, systemPrompt: "Test", tools: [] } });
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
@@ -196,6 +197,20 @@ describe("AgentSession microcompact before a request", () => {
 			(message) => message.role === "toolResult" && contentIs(message, MICROCOMPACT_CLEARED_TEXT),
 		);
 		expect(cleared).toHaveLength(2);
+	});
+
+	// Context-economy audit F-04: one pruner at a time. The unified pruner here has nothing to do (its trigger
+	// is out of reach), and the deterministic pass must not run next to it.
+	it("stands down while the unified pruner is on", async () => {
+		process.env.NYCODE_MICROCOMPACT = "1";
+		const manager = SessionManager.inMemory();
+		manager.appendMessage({ role: "user", content: [{ type: "text", text: "start" }], timestamp: 1 });
+		appendGroups(manager, KEEP_RECENT_TOOL_GROUPS + 2);
+		session = await createSession(manager, {
+			compaction: { microcompact: { mode: "client", triggerTokens: 10_000_000 } },
+		});
+		await prepare(session);
+		expect(manager.getBranch().some((entry) => entry.type === "context_edit")).toBe(false);
 	});
 
 	it("does nothing when the flag is off", async () => {

@@ -1,0 +1,8 @@
+{
+ "deps": {
+  "budget-merge": "^1.8.0",
+  "segment-fold": "^0.5.0"
+ },
+ "name": "index-tally",
+ "version": "0.6.8"
+}

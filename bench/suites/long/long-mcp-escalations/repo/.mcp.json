@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "opsdesk": {
+      "command": "python3",
+      "args": [
+        "tools/opsdesk_server.py"
+      ],
+      "cwd": "."
+    }
+  }
+}

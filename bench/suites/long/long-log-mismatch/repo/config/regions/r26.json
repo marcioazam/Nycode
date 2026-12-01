@@ -1,0 +1,9 @@
+{
+ "code": "R26",
+ "currency": "SEK",
+ "name": "batch-cohort",
+ "notes": "Maintained by team-cohort; last export 2022.",
+ "rounding_scope": "order",
+ "tax_included": true,
+ "tax_rate_bp": 1200
+}

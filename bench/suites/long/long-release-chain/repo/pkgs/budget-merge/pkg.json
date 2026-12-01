@@ -1,0 +1,7 @@
+{
+ "deps": {
+  "session-settle": "^1.6.0"
+ },
+ "name": "budget-merge",
+ "version": "1.4.3"
+}

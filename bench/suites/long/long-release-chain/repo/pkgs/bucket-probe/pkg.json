@@ -1,0 +1,8 @@
+{
+ "deps": {
+  "anchor-trim": "^2.3.0",
+  "lease-settle": "^2.7.0"
+ },
+ "name": "bucket-probe",
+ "version": "1.3.2"
+}

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Agent } from "@nycode/agent-core";
@@ -15,11 +15,7 @@ import { getModel } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentSession } from "../src/core/agent-session.ts";
 import { AuthStorage } from "../src/core/auth-storage.ts";
-import {
-	CLEARED_TOOL_RESULT_MARKER,
-	IDLE_COMPACTED_NOTICE,
-	POST_COMPACT_CUSTOM_TYPE,
-} from "../src/core/compaction/index.ts";
+import { IDLE_COMPACTED_NOTICE, POST_COMPACT_CUSTOM_TYPE } from "../src/core/compaction/index.ts";
 import { createEventBus } from "../src/core/event-bus.ts";
 import { createExtensionRuntime, loadExtensionFromFactory } from "../src/core/extensions/loader.ts";
 import type { ExtensionFactory, ExtensionUIContext } from "../src/core/extensions/types.ts";
@@ -294,7 +290,15 @@ describe("Wave 3 Spine Core Integration", () => {
 		const contextEdits = sm.getEntries().filter((e) => e.type === "context_edit");
 		expect(contextEdits).toHaveLength(3);
 		const toolResults = session.messages.filter((m) => m.role === "toolResult");
-		expect(toolResults[0]?.content).toEqual([{ type: "text", text: CLEARED_TOOL_RESULT_MARKER }]);
+		// Context-economy audit A5: the cleared result points to the raw text kept on disk.
+		const notice = toolResults[0]?.content[0];
+		const pointer =
+			notice?.type === "text"
+				? /^\[Old tool result content cleared \(~\d+ tokens\)\. Full text: (\S+) /.exec(notice.text)
+				: null;
+		expect(pointer).not.toBeNull();
+		expect(readFileSync(pointer![1], "utf8")).toBe(`R0:${"x".repeat(40_000)}`);
+		rmSync(pointer![1]);
 
 		// Warm Anthropic cache (< 5m idle and < 75% of 200k window) must NOT run local microcompaction.
 		const anthropicModel = getModel("anthropic", "claude-haiku-4-5")!;
@@ -336,6 +340,100 @@ describe("Wave 3 Spine Core Integration", () => {
 		});
 		await warmSession.prompt("warm check");
 		expect(warmSm.getEntries().filter((e) => e.type === "context_edit")).toHaveLength(0);
+	});
+
+	// Context-economy audit A5: the pointer is best effort and the pruner is off by default.
+	describe("unified pruner fallbacks", () => {
+		const PRUNE = { triggerTokens: 50_000, keepRecentToolUses: 5, minSavedTokens: 20_000 };
+
+		function sessionWithEightReads(firstResult?: Array<{ type: "image"; data: string; mimeType: string }>) {
+			const model = getModel("openai", "gpt-4o")!;
+			const sm = SessionManager.inMemory(tempDir);
+			const now = Date.now();
+			for (let i = 0; i < 8; i++) {
+				sm.appendMessage({ role: "user", content: `turn ${i}`, timestamp: now - 10_000 + i * 10 });
+				sm.appendMessage(
+					makeAssistant(model, {
+						content: [{ type: "toolCall", id: `tc_${i}`, name: "read", arguments: { path: `f${i}.ts` } }],
+						usage: makeUsage((i + 1) * 10_000, 100),
+						timestamp: now - 10_000 + i * 10 + 1,
+					}),
+				);
+				sm.appendMessage({
+					role: "toolResult",
+					toolCallId: `tc_${i}`,
+					toolName: "read",
+					content: [
+						{ type: "text", text: `R${i}:${"x".repeat(40_000)}` },
+						...(i === 0 ? (firstResult ?? []) : []),
+					],
+					isError: false,
+					timestamp: now - 10_000 + i * 10 + 2,
+				});
+				sm.appendMessage(
+					makeAssistant(model, {
+						content: [{ type: "text", text: `done ${i}` }],
+						usage: makeUsage((i + 1) * 10_000, 100),
+						timestamp: now - 10_000 + i * 10 + 3,
+					}),
+				);
+			}
+			return { model, sm };
+		}
+
+		const notices = (session: AgentSession): string[] =>
+			session.messages
+				.filter((m) => m.role === "toolResult")
+				.map((m) => (m.content[0]?.type === "text" ? m.content[0].text : ""));
+
+		it("leaves every result alone while the mode is off, the default", async () => {
+			const { model, sm } = sessionWithEightReads();
+			const { session } = await createFixture({
+				model,
+				sessionManager: sm,
+				settingsOverrides: { compaction: { enabled: false } },
+			});
+			await session.prompt("next question");
+			expect(sm.getEntries().filter((e) => e.type === "context_edit")).toHaveLength(0);
+			expect(notices(session).every((text) => text.startsWith("R"))).toBe(true);
+		});
+
+		it("keeps the plain marker for a result that is not all text", async () => {
+			const { model, sm } = sessionWithEightReads([{ type: "image", data: "AAAA", mimeType: "image/png" }]);
+			const { session } = await createFixture({
+				model,
+				sessionManager: sm,
+				settingsOverrides: { compaction: { enabled: false, microcompact: { mode: "client", ...PRUNE } } },
+			});
+			await session.prompt("next question");
+			const [withImage, textOnly] = notices(session);
+			expect(withImage).toMatch(/^\[Old tool result content cleared/);
+			expect(withImage).not.toContain("Full text:");
+			const pointer = /Full text: (\S+) /.exec(textOnly);
+			expect(pointer).not.toBeNull();
+			rmSync(pointer![1]);
+		});
+
+		it("keeps the plain marker when the raw text cannot be written", async () => {
+			const { model, sm } = sessionWithEightReads();
+			const { session } = await createFixture({
+				model,
+				sessionManager: sm,
+				settingsOverrides: { compaction: { enabled: false, microcompact: { mode: "client", ...PRUNE } } },
+			});
+			// The output directory would have to be created under a regular file.
+			const blocker = join(tempDir, "not-a-directory");
+			writeFileSync(blocker, "");
+			vi.stubEnv("TMPDIR", blocker);
+			try {
+				await session.prompt("next question");
+			} finally {
+				vi.unstubAllEnvs();
+			}
+			const cleared = notices(session).filter((text) => text.startsWith("[Old tool result content cleared"));
+			expect(cleared).toHaveLength(3);
+			expect(cleared.some((text) => text.includes("Full text:"))).toBe(false);
+		});
 	});
 
 	it("Finding 21: trips 3-strike auto-compact circuit breaker with one warning and resets on manual compact()", async () => {

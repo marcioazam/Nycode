@@ -74,3 +74,87 @@ effort = "settings.json"
 profile = "arm nycode with the 16 experimental flags of the OpenCode audit on (NYCODE_EXP_*)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_EXP_CHECKPOINT_SHELL = "1", NYCODE_EXP_COMPACT_PRECOMPUTE = "1", NYCODE_EXP_GOAL_SESSION_JUDGE = "1", NYCODE_EXP_GOAL_STALL = "1", NYCODE_EXP_OUTPUT_CONTINUE = "1", NYCODE_EXP_MAXTURNS_SUMMARY = "1", NYCODE_EXP_EDIT_MISS_HINT = "1", NYCODE_EXP_HIDE_DENIED_TOOLS = "1", NYCODE_EXP_OPENAI_LOW_VERBOSITY = "1", NYCODE_EXP_GPT_PROMPT = "1", NYCODE_EXP_APPLY_PATCH = "1", NYCODE_EXP_FORK_NOTICE = "1", NYCODE_EXP_MODEL_IDENTITY = "1", NYCODE_EXP_COMPACT_RUNS = "1", NYCODE_EXP_SUBAGENT_CACHE_AFFINITY = "1", NYCODE_EXP_INSTRUCTION_DIFF = "1" }
+
+# Context-economy arms (docs/audits/economia-contexto-2026-12-01, A3): one flag per arm, same stage and build as
+# `nycode`, to be compared with the control `nycode` on the long suite (tier `long`). Never two new flags in one arm.
+
+[nycode-compact-reuse]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_COMPACT_CACHE_REUSE=1 (compact-summary cache reuse; control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_COMPACT_CACHE_REUSE = "1" }
+
+[nycode-prune-unified]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_MICROCOMPACT=client (one client-side pruning mechanism; control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_MICROCOMPACT = "client" }
+
+[nycode-prune-server]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_MICROCOMPACT=server (server-side context_management pruning; control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_MICROCOMPACT = "server" }
+
+[nycode-microcompact]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_MICROCOMPACT=1 (staged microcompact; control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_MICROCOMPACT = "1" }
+
+[nycode-shake]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_SHAKE=1 (tool-result shake with pointers to the raw output; control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_SHAKE = "1" }
+
+[nycode-prune-results]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_EXP_PRUNE_TOOL_RESULTS=1 (old tool-result pruning; control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_EXP_PRUNE_TOOL_RESULTS = "1" }
+
+[nycode-compact-150k]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_COMPACT_AT=150000 (compaction at 150000 tokens; control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_COMPACT_AT = "150000" }
+
+[nycode-bash-minimize]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_BASH_MINIMIZE=1 (bash output minimizer; control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_BASH_MINIMIZE = "1" }
+
+[nycode-plan-keep-tools]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_PLAN_KEEP_TOOLS=1 (plan mode keeps the declared tool set; control: nycode, plan suite s4)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_PLAN_KEEP_TOOLS = "1" }

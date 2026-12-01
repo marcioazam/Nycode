@@ -4,6 +4,7 @@
 
 ### Added
 
+- `plan.keepTools` (`NYCODE_PLAN_KEEP_TOOLS`, default `false`): plan mode leaves the declared tool set unchanged and blocks write tools when they are called, so entering and leaving plan mode do not rewrite the prompt cache
 - `AimdConcurrencyController` e `ProviderStopError` no nucleo de subagentes: damping 0.75x por epoca em 429, recuperacao +1 por janela e fail-fast em erros deterministas de provedor (achado 26 da auditoria ZCode)
 - Retry unico por turn de completion vazia (0 conteudo e 0 tokens de saida) e `signedReasoningReset` persistente via `context_edit` quando um provedor rejeita blocos de thinking assinados de outro modelo/gateway (achado 13 da auditoria ZCode)
 - `preferProviderOrError` / `NYCODE_STRICT_PROVIDER_SCOPE=1` no `resolveModelReference`: bloqueia fallback silencioso entre provedores com `reason="other_provider"` (achado 26 da auditoria ZCode)
@@ -73,6 +74,9 @@
 
 ### Changed
 
+- The cache warmer refreshes an idle session's prompt cache at a lower prompt size during the first two refreshes: the chance that a request follows is taken as 0.30 and 0.20 there (measured 0.33 and 0.21 on 14 days of sessions) instead of 0.15 for every refresh
+- The subagent roster in the system prompt has a budget of 1% of the model's context window (8,000 characters when unknown): over it every description shrinks by the same step, and no agent is left out
+- With `compaction.microcompact.mode` `client` or `auto` (`NYCODE_MICROCOMPACT=client|auto`), a cleared tool result points to a file with its raw text, a warm Anthropic cache is only rewritten near the compaction limit or when the tokens removed outweigh the rewritten suffix, and the older pruning passes (`NYCODE_MICROCOMPACT=1`, `NYCODE_SHAKE`, `experimental.pruneToolResults`, `NYCODE_READ_SUPERSEDE`) stand down. The mode stays `off` by default
 - The skill listing budget is 1% of the session model's context window at four characters per token, and 8,000 characters when the window is unknown. It no longer multiplied tokens by a fraction and compared the result with characters (context-economy audit F-07)
 - Interactive mode shows a warning with the dump path when a component draws a line wider than the terminal, instead of exiting; vitest runs with `NYCODE_TUI_STRICT=1`, so tests still fail on such a line (Kimi Code audit finding 10)
 - A persisted session file is locked for writing (`<session>.jsonl.lock`, stale locks from dead or recycled pids are reclaimed); a second process opening it for writing fails with a clear error. The session is fsynced before each provider request and top-level tool call
@@ -92,6 +96,7 @@
 
 ### Fixed
 
+- `compaction.maxContextTokens` (and `NYCODE_COMPACT_AT`, `/contexto`) now also applies between the turns of one run, as its documentation says. Before, it applied only once the session settled, so a long run on a 1M-window model grew to about 984k tokens before compacting (context-economy audit F-08). A limit that a compaction cannot get under stops applying between turns until the context is measured below it, so it never compacts on every turn; the reported auto-compaction threshold follows the limit
 - The skill listing in the system prompt never drops a skill's `<location>`: over budget it drops descriptions only, so a listed skill can always be opened with `read`. Before, a catalog over 8,000 characters listed its trailing skills by name alone (context-economy audit F-01)
 - Idle compaction fires on models with a window larger than the compaction limit: its threshold is half of the smaller of the model window and `compaction.maxContextTokens`, instead of half the window, which a 1M-window session compacting at 250k tokens never reached (context-economy audit F-03)
 - The `opencode` provider's default model is `kimi-k3`: models.dev retired `kimi-k2.7-code` from that provider on 2026-12-01

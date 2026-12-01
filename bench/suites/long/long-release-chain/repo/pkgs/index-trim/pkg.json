@@ -1,0 +1,8 @@
+{
+ "deps": {
+  "segment-fold": "^0.4.0",
+  "ticket-rebase": "^0.0.0"
+ },
+ "name": "index-trim",
+ "version": "3.6.3"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "long-shard-migration",
+  "suite": "long",
+  "kind": "outcome",
+  "prompt": "O pacote `datamig` migra 40 shards v1 (`data/shards/*.jsonl`) para o formato v2 usando 44 livros de códigos (`data/codebooks/cb_*.txt`). As regras estão em `MIGRATION.md`. Implemente `stage1.discover`, `stage2.build_mapping` e `stage3.migrate` (hoje levantam NotImplementedError); `stage4.summarize` e `run.main` já existem. O resultado deve seguir exatamente o que o `MIGRATION.md` descreve: unidade de cada shard, livros anulados por SUPERSEDES, vigência por data, duplicados e motivos de rejeição. Não altere os dados. Só biblioteca padrão; os testes visíveis em tests/ continuam passando.",
+  "timeout_s": 3600,
+  "budget_usd": 8,
+  "split": "dev",
+  "security": false,
+  "test_cmd": "python3 -m pytest -q -p no:cacheprovider hidden"
+}

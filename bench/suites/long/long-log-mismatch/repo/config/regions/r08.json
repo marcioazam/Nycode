@@ -1,0 +1,9 @@
+{
+ "code": "R08",
+ "currency": "MXN",
+ "name": "profile-quota",
+ "notes": "Maintained by team-session; last export 2019.",
+ "prices": "gross",
+ "rounding_scope": "order",
+ "tax_rate_bp": 1900
+}

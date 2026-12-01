@@ -1,0 +1,9 @@
+{
+ "code": "R03",
+ "currency": "EUR",
+ "name": "bucket-budget",
+ "notes": "Maintained by team-ranking; last export 2022.",
+ "rounding_scope": "line",
+ "tax": "10%",
+ "tax_included": true
+}

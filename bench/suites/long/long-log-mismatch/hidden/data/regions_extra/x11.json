@@ -1,0 +1,9 @@
+{
+ "code": "X11",
+ "currency": "GBP",
+ "name": "channel-budget",
+ "notes": "Maintained by team-profile; last export 2019.",
+ "rounding": "line",
+ "tax_included": true,
+ "tax_rate_bp": 2000
+}

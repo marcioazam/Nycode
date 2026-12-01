@@ -81,14 +81,24 @@ decisão e consequências.
   que o custo real vem do contexto relido e das quebras de cache. Reler do cache custa 0,05x da entrada e reescrever
   custa 1,25x no Opus 5.5, então uma poda que invalida o cache só compensa em casos estreitos.
 - Opções: (a) ligar as flags de poda e baixar o teto de compactação agora; (b) adotar ferramentas de terceiros (RTK,
-  Headroom, Context Mode); (c) corrigir os defeitos, entregar a medição e manter as flags desligadas até haver eval.
-- Decisão: (c). Entram sem flag as duas correções (`core/skills.ts`: a listagem de skills nunca perde o caminho e o
-  orçamento segue a janela do modelo; `core/agent-session.ts`: o limiar da compactação em pausa segue o teto de
-  compactação) e o relatório `scripts/context-cost-stats.ts`. Ficam como estão `NYCODE_MICROCOMPACT`, `NYCODE_SHAKE`,
-  `experimental.pruneToolResults`, `NYCODE_COMPACT_CACHE_REUSE`, `NYCODE_BASH_MINIMIZE`, `NYCODE_READ_DEDUP`,
-  `NYCODE_READ_SUPERSEDE` e o teto de 250 mil tokens. (b) foi rejeitada: há equivalente nativo e quatro medições
-  independentes não acharam economia de custo.
-- Consequências: a reexecução dos planejadores sobre 387 compactações reais mostra efeito pequeno em tokens
-  (mediana de 6,9% do contexto para o microcompact), o que não justifica ligar sem medir acerto. Mudar qualquer um
-  desses padrões pede uma suíte de bench com sessões acima de 100 mil tokens, que ainda não existe. Verificar com
-  `node scripts/context-cost-stats.ts --all-cwds`.
+  Headroom, Context Mode); (c) corrigir os defeitos, entregar a medição e a suíte de sessão longa, e deixar atrás de
+  flag tudo o que muda o que o modelo vê.
+- Decisão: (c). Entram como padrão, por serem defeito contra o contrato documentado ou ajuste medido:
+  - a listagem de skills nunca perde o caminho e o orçamento segue a janela do modelo (`core/skills.ts`);
+  - `compaction.maxContextTokens` vale também entre os turnos de uma execução, como diz a documentação da chave, e
+    a compactação em pausa mede contra esse teto (`core/agent-session.ts`);
+  - a chance de continuação do aquecedor de cache em pausa é 0,30 e 0,20 nos dois primeiros refrescos, medida em
+    0,33 e 0,21 (`packages/ai/src/cache-warming.ts`);
+  - o índice de subagentes do prompt tem orçamento (`extensions/subagent/registry/registry-text.ts`).
+- Ficam atrás de flag, cada uma com seu braço no bench: a poda unificada com ponteiro para o texto bruto
+  (`compaction.microcompact.mode`, que desliga as outras podas enquanto ativa), `NYCODE_COMPACT_CACHE_REUSE`,
+  `NYCODE_COMPACT_AT=150000`, `NYCODE_BASH_MINIMIZE`, `NYCODE_MCP_TOOL_SEARCH` e `plan.keepTools` (modo plano sem
+  trocar o conjunto de ferramentas). `NYCODE_READ_DEDUP` e `NYCODE_READ_SUPERSEDE` ficam desligados e sem braço:
+  releitura idêntica é 4% e o Claude Code removeu o aviso equivalente.
+- Rejeitado: (b), porque há equivalente nativo e quatro medições independentes não acharam economia de custo; e
+  estender o limite de 30 minutos do aquecedor, porque depois de 18 minutos a chance medida de continuação é ~0,08.
+- Consequências: uma execução longa em modelo de 1M passa a compactar a 250 mil tokens em vez de ~984 mil; quem quer
+  o comportamento antigo sobe o teto. As mudanças de padrão são funcionais e pedem `bench-pr`. Ligar qualquer flag
+  pede rodada na suíte `s10` (`bench/suites/long`, tier `long`); a remoção das podas antigas espera essa rodada e a
+  aprovação do dono. Verificar com `node scripts/context-cost-stats.ts --all-cwds`; o registro por ação está em
+  `audits/economia-contexto-2026-12-01/implementacao.md`.

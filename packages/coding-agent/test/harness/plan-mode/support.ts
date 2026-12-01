@@ -14,6 +14,8 @@ export interface FakeOptions {
 	transformer?: boolean;
 	/** `plan.readOnlyTools` of the settings `getSettings` reports. */
 	readOnlyTools?: string[];
+	/** `plan.keepTools` of the settings `getSettings` reports. */
+	keepTools?: boolean;
 	/** `getFlag` result. */
 	flag?: boolean | undefined;
 }
@@ -62,7 +64,7 @@ export function fakeNycode(opts: FakeOptions = {}) {
 			active = names;
 		},
 		getAllTools: () => (opts.allTools ?? active).map((tool) => (typeof tool === "string" ? { name: tool } : tool)),
-		getSettings: () => ({ plan: { readOnlyTools: opts.readOnlyTools } }),
+		getSettings: () => ({ plan: { readOnlyTools: opts.readOnlyTools, keepTools: opts.keepTools } }),
 		events: {
 			emit: (channel: string, data: unknown) => {
 				emitted.push([channel, data]);

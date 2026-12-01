@@ -1,0 +1,8 @@
+{
+ "deps": {
+  "budget-merge": "^0.5.0",
+  "session-settle": "^2.7.0"
+ },
+ "name": "vector-reduce",
+ "version": "0.6.1"
+}

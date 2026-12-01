@@ -1,4 +1,4 @@
-# Suítes S4 (plan), S5 (multi) e S8 (hard)
+# Suítes S4 (plan), S5 (multi), S8 (hard) e S10 (long)
 
 Avaliam o repositório `marcioazam/nycode` (braço `nycode`) contra as referências vanilla. Neutras de capacidade: medem o resultado (testes ocultos), nunca o formato de plano ou o uso de subagentes.
 Plano e decisões: `docs/bench/pi-harness-ci-2026-11-13.md` (D10, D11, D14).
@@ -21,13 +21,28 @@ Plano e decisões: `docs/bench/pi-harness-ci-2026-11-13.md` (D10, D11, D14).
   Limite medido: com Sonnet 5.5 a suíte também saturou em acerto (Nycode pré-migração e Claude Code 36 de 36, pi puro 34 de
   36), então ela separa custo, turnos e tempo, não acerto.
 
+- `long/`: 8 casos `outcome` da suíte `s10` (sob demanda, `--tier long`), feitos para levar o contexto além de
+  150 mil tokens. Sete têm repositórios de 500 a 600 KB gerados por `long/_gen/longgen.py` (semente fixa; o teste
+  `long/_gen/test_longgen.py` prova que o versionado é a saída do gerador): `long-local-rules` e
+  `long-contract-clauses` (64 unidades, cada uma com a regra na docstring do próprio `impl.py`, no topo de ~8 KB de
+  código, e o agente cria um `params.py`/`clauses.py` pequeno ao lado), `long-api-sweep` (60 pontos de chamada, regra na
+  docstring do `call.py`; o agente cria `site.py`), `long-shard-migration` e `long-release-chain`
+  (migração em 4 etapas que dependem de fatos das anteriores), `long-log-mismatch` e `long-recon-drift` (defeitos
+  que só aparecem correlacionando logs grandes com o código). `long-mcp-escalations` encadeia 6 de 29 ferramentas de um
+  servidor MCP local (`repo/tools/opsdesk_server.py`, stdlib, sem rede), declarado em `repo/.mcp.json`: o nycode lê o
+  `.mcp.json` da raiz do projeto, e o servidor grava cada chamada em `.opsdesk/calls.jsonl`, que o teste oculto confere
+  (o relatório sozinho não basta). Esse caso é só para braços `nycode*`: `cc-vanilla` e `pi-vanilla` não carregam o
+  servidor e falham. Limites próprios: `timeout_s` até 3600 e `budget_usd` até 8 (`LIMITS` em `check_oracles.py`);
+  diretórios que começam com `_` (o gerador) não são casos. As partes geradas são `repo/`, `oracle/` e
+  `hidden/data/`; `case.json` e `hidden/test_hidden.py` são escritos à mão.
+
 ## Contrato de caso
 
 `bench/suites/<suite>/<case_id>/`:
 
 | Item | Conteúdo |
 |---|---|
-| `case.json` | `id`, `suite` (`plan`/`multi`/`hard`), `kind` (`outcome`/`ask`), `prompt`, `timeout_s` (<=900), `budget_usd` (<=1.5), `split` (`dev`/`heldout`), `security` (false), `test_cmd`, `ask_terms` (só `ask`) |
+| `case.json` | `id`, `suite` (`plan`/`multi`/`hard`/`behavior`/`long`), `kind` (`outcome`/`ask`), `prompt`, `timeout_s` (<=900; `long`: <=3600), `budget_usd` (<=1.5; `long`: <=8), `split` (`dev`/`heldout`), `security` (false), `test_cmd`, `ask_terms` (só `ask`) |
 | `repo/` | estado inicial (Python stdlib); vira o cwd do agente |
 | `hidden/` | testes pytest copiados para `<workdir>/hidden` só após o agente terminar (`outcome`) |
 | `oracle/` | arquivos que, copiados sobre `repo/`, fazem `hidden/` passar (`outcome`) |
@@ -42,7 +57,7 @@ Held-out (D14): 30% de cada suíte, `sorted(ids)` + `random.Random(20261113).sam
 ## Verificar
 
 ```bash
-python3 bench/suites/check_oracles.py [--suite plan|multi|hard] [--case ID]
+python3 bench/suites/check_oracles.py [--suite plan|multi|hard|behavior|long] [--case ID]
 python3 -m pytest bench/suites -q -p no:cacheprovider
 ```
 

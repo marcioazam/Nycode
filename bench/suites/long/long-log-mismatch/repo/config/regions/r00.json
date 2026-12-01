@@ -1,0 +1,8 @@
+{
+ "code": "R00",
+ "currency": "KWD",
+ "name": "segment-channel",
+ "notes": "Maintained by team-route; last export 2019.",
+ "tax_included": false,
+ "tax_rate_bp": 600
+}

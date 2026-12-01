@@ -1,0 +1,9 @@
+{
+ "code": "R19",
+ "currency": "EUR",
+ "name": "vector-backlog",
+ "notes": "Maintained by team-cursor; last export 2024.",
+ "rounding_scope": "line",
+ "tax_included": false,
+ "tax_rate_bp": 2100
+}

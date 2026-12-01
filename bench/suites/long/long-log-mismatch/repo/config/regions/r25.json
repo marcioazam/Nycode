@@ -1,0 +1,9 @@
+{
+ "code": "R25",
+ "currency": "CHF",
+ "name": "ticket-channel",
+ "notes": "Maintained by team-window; last export 2020.",
+ "rounding_scope": "line",
+ "tax_included": false,
+ "tax_rate_bp": 2100
+}

@@ -1,0 +1,9 @@
+{
+ "code": "R09",
+ "currency": "USD",
+ "name": "stride-window",
+ "notes": "Maintained by team-cursor; last export 2024.",
+ "rounding": "line",
+ "tax_included": true,
+ "tax_rate_bp": 500
+}

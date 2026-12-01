@@ -1,0 +1,8 @@
+{
+ "code": "R34",
+ "currency": "EUR",
+ "name": "record-batch",
+ "notes": "Maintained by team-anchor; last export 2023.",
+ "tax_included": true,
+ "tax_rate_bp": 750
+}

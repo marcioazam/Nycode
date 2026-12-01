@@ -181,3 +181,114 @@ blocks added between requests, misses: {'0-20': 1244} | hits: {'0-20': 59852, '2
   miss rate with 21-40 blocks: 0.0% of 30
   miss rate with >40 blocks: 0.0% of 1
 ```
+
+## Passo 12: relatório nativo, quebras por provedor, aquecedor e reexecução da poda
+
+Saída de `node scripts/context-cost-stats.ts --all-cwds` (14 dias), sem a composição do prompt.
+
+```text
+Sessions: 544  model turns: 64,252  recorded cost: $5106.77
+
+Usage by source (calls, cost, input, cache read, cache write, output):
+  assistant messages            65,012 $  4237.38   110,809,330  11,456,707,356   188,212,531   42,729,713
+  subagent results               1,384 $   403.26    13,340,438   1,124,415,069    62,106,516   14,236,054
+  compaction summaries             391 $   329.00    48,511,048         267,776       285,426    4,848,774
+  usage entries: cache_warm      3,244 $   137.12         7,354     594,449,314     2,581,553        3,244
+  usage entries: btw                 3 $     0.01           104          41,576           604          287
+  usage entries: session-title       2 $     0.00           208               0             0           16
+
+Prompt-cache misses by cause (count, tokens paid again, extra cost):
+  prefix_mutated                 1,262      56,678,590 $   150.74
+  ttl_expired 5-15min              376      48,257,152 $    91.37
+  ttl_expired >=60min              116      17,921,385 $   111.73
+  model_changed                    119      17,102,747 $   109.34
+  ttl_expired 15-30min             109      12,701,646 $    42.55
+  ttl_expired 30-60min              63       8,288,117 $    39.37
+
+Prompt-cache misses by provider and cause (count, tokens paid again, extra cost):
+  anthropic: ttl_expired                 333      44,516,714 $   265.16
+  openai-codex: prefix_mutated           873      20,120,719 $    64.65
+  devin2: ttl_expired                    130      19,549,213 $     0.00
+  devin: ttl_expired                     103      16,249,495 $     0.85
+  anthropic: model_changed                84      13,398,589 $    99.11
+  anthropic: prefix_mutated              113      12,857,577 $    80.30
+  devin: prefix_mutated                  122      12,290,214 $     3.10
+  devin2: prefix_mutated                  71       8,763,372 $     0.01
+  openai-codex: ttl_expired               70       3,180,720 $     8.56
+  devin3: ttl_expired                     17       2,577,730 $    10.44
+  devin3: prefix_mutated                  30       1,832,673 $     2.68
+  openai-codex: model_changed             16       1,501,646 $     6.06
+  devin: model_changed                     9       1,294,856 $     0.99
+  antigravity-acp: ttl_expired             9         771,353 $     0.00
+  antigravity: prefix_mutated             46         575,270 $     0.00
+  devin3: model_changed                    5         482,722 $     2.73
+  antigravity-acp: model_changed           4         422,136 $     0.45
+  antigravity: ttl_expired                 2         323,075 $     0.00
+  antigravity-acp: prefix_mutated          6         237,348 $     0.00
+  antigravity: model_changed               1           2,798 $     0.00
+  faux: prefix_mutated                     1           1,417 $     0.00
+
+Anthropic misses after a pause, by what the cache warmer did (count, tokens paid again, extra cost):
+  >=60min, never refreshed                            54       8,921,896 $    64.16
+  5-15min, never refreshed                            85       7,858,672 $    42.18
+  >=60min, refreshed, then left to expire             41       7,023,811 $    45.82
+  5-15min, refreshed, then left to expire             41       6,456,939 $    36.50
+  30-60min, never refreshed                           27       3,916,852 $    22.72
+  15-30min, refreshed, then left to expire            27       3,643,676 $    19.61
+  15-30min, never refreshed                           34       3,554,793 $    18.09
+  30-60min, refreshed, then left to expire            24       3,140,075 $    16.08
+
+Settled Anthropic turns: chance of a request within one cache lifetime of each idle refresh:
+  idle  4.5 min  still idle  1,475  continued    487  0.330
+  idle  9.0 min  still idle  1,014  continued    216  0.213
+  idle 13.5 min  still idle    812  continued    111  0.137
+  idle 18.0 min  still idle    709  continued     59  0.083
+  idle 22.5 min  still idle    658  continued     56  0.085
+  idle 27.0 min  still idle    608  continued     47  0.077
+Tokens each pruning planner would remove before a summary (391 compactions; median, p90, total):
+  unified                         37,703    92,665    18,352,357
+  microcompact                    33,689    95,017    18,158,173
+  shake                           10,470    59,145     9,016,850
+  pruneToolResults                 4,412    35,777     5,221,143
+```
+
+## Passo 13: quebras em uso ativo, Anthropic e openai-codex
+
+Turnos com menos de 5 minutos desde o anterior e o mesmo modelo; o que há entre as duas requisições.
+
+```text
+Anthropic active turns: 46954; misses: 99 (0.21%), 11,369,270 tokens
+  only the fixed prefix read       45    5,089,782
+  nothing read                     42    5,876,664
+  partial (older breakpoint)       12      402,824
+by what sits between the two requests (misses | tokens | hits with the same entry present):
+    13   1,448,716     17  custom:plan-mode + custom_message:plan-mode-execute + system message
+    13   1,847,335  36870  tool results only
+    11     999,253     12  custom:plan-mode + custom_message:plan-todo-list + system message
+     8     623,728    274  system message
+     8     921,346   1832  user message
+     3     412,394     15  custom:git-checkpoint + custom:plan-mode + custom_message:plan-complete + user message
+     3     397,294    274  custom:git-checkpoint + system message
+     3     421,369     15  custom:plan-gate + custom:plan-mode + custom_message:plan-complete + user message
+     2      30,827     17  custom:git-checkpoint + custom:plan-mode + custom_message:plan-mode-execute + system message
+     2      59,208     15  custom:plan-mode + custom_message:plan-complete + user message
+     2     310,151    119  custom:plan-gate + system message + user message
+     2     373,405    168  custom_message:claude-hook-context + system message + user message
+     2     239,337    274  custom:git-checkpoint + system message + user message
+     1      96,034     62  custom:goal + custom_message:claude-hook-context + custom_message:goal + custom_message:subagent-background + user message
+     1      11,138     15  custom:plan-gate + custom:plan-mode + custom_message:plan-complete + custom_message:plan-mode-context + session_info + system message + user message
+     1       3,465   1832  custom:git-checkpoint + user message
+
+openai-codex active turns: 4661; misses: 875 (18.77%), 20,169,647 tokens
+  partial (older breakpoint)      712   15,340,918
+  only the fixed prefix read      151    3,316,357
+  nothing read                     12    1,512,372
+by what sits between the two requests (misses | tokens | hits with the same entry present):
+   474  10,653,680   2757  tool results only
+    99   2,221,902     38  custom:plan-mode
+    91   1,843,744    113  custom:todo (extensão antiga)
+    66   1,571,712     38  custom:todo (extensão antiga) + custom:plan-mode
+    38     879,445     82  user message
+    34     732,126    133  custom:git-checkpoint
+    15     333,744     20  custom:plan-gate + custom:plan-mode + custom_message:plan-execution-context + custom_message:subagent-background
+```

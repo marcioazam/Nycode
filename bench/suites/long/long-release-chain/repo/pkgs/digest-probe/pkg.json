@@ -1,0 +1,7 @@
+{
+ "deps": {
+  "budget-relabel": "^2.7.0"
+ },
+ "name": "digest-probe",
+ "version": "1.4.3"
+}

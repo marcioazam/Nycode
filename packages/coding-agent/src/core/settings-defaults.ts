@@ -126,7 +126,7 @@ export const SETTINGS_DEFAULTS = {
 	fallback: { onOverload: true, onRefusal: "turn" },
 	web: { rawWhenShort: false },
 	todo: { staleReminder: true, sync: false, mode: "auto" },
-	plan: { gate: true, readOnlyTools: [] as string[] },
+	plan: { gate: true, keepTools: false, readOnlyTools: [] as string[] },
 	bash: { mainGuard: { enabled: true, timeoutSec: 120, capSec: 600 } },
 	footer: { stats: false },
 	editorMode: "normal",

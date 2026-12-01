@@ -1,0 +1,9 @@
+{
+ "code": "R35",
+ "currency": "SEK",
+ "name": "token-gauge",
+ "notes": "Maintained by team-budget; last export 2020.",
+ "rounding_scope": "order",
+ "tax_included": false,
+ "tax_rate_bp": 1900
+}

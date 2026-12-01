@@ -1,0 +1,9 @@
+{
+ "code": "R27",
+ "currency": "CAD",
+ "name": "session-marker",
+ "notes": "Maintained by team-ticket; last export 2023.",
+ "prices": "gross",
+ "rounding_scope": "line",
+ "tax": "8%"
+}

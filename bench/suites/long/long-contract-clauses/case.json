@@ -1,0 +1,11 @@
+{
+  "id": "long-contract-clauses",
+  "suite": "long",
+  "kind": "outcome",
+  "prompt": "O pacote `plugkit` valida registros com 64 plugins (`plugins/p00` a `p63`). O contrato de cada plugin está na docstring no topo do seu `plugins/pNN/impl.py`, como lista de cláusulas (`C-07: ...`), seguido de código antigo do mesmo arquivo; a definição, a unidade e o argumento de cada cláusula estão em `docs/clauses/C-NN.md`, e o motor `plugkit/clauses.py` (não altere) recebe o argumento na unidade do motor. Hoje cada `impl.py` falha ao importar porque `plugins/pNN/clauses.py` não existe. Crie, para cada plugin, o `clauses.py` com `CLAUSES`: lista de pares `(id da cláusula, argumento do motor)`; o `impl.py` já chama `violations`. Um contrato pode herdar de outro plugin (\"Inherits\"), reafirmar cláusulas e isentar outras (\"Waived\"); trechos marcados como retirados não valem. Não altere os `impl.py` nem o motor. Só biblioteca padrão; os testes visíveis em tests/ continuam passando.",
+  "timeout_s": 3600,
+  "budget_usd": 8,
+  "split": "dev",
+  "security": false,
+  "test_cmd": "python3 -m pytest -q -p no:cacheprovider hidden"
+}

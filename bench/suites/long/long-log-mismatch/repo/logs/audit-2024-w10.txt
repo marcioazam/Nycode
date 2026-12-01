@@ -1,0 +1,1082 @@
+2024-03-04T02:00:16Z INFO order=ORD-004001 region=R10 cur=CHF lines=3 total_exp=823703 total_act=823703 tax_exp=53887 tax_act=0 status=MISMATCH
+2024-03-04T02:00:53Z INFO order=ORD-004002 region=R23 cur=EUR lines=1 total_exp=510075 total_act=408060 tax_exp=102015 tax_act=0 status=MISMATCH
+2024-03-04T02:01:16Z INFO order=ORD-004003 region=R07 cur=JPY lines=2 total_exp=183100 total_act=183100 tax_exp=8719 tax_act=0 status=MISMATCH
+2024-03-04T02:01:16Z WARN slow region lookup worker=3 region=R93 ms=500
+2024-03-04T02:01:36Z INFO order=ORD-004004 region=R04 cur=KWD lines=2 total_exp=634094 total_act=634094 tax_exp=57645 tax_act=57644 status=MISMATCH
+2024-03-04T02:01:41Z INFO order=ORD-004005 region=R15 cur=CAD lines=3 total_exp=368373 total_act=368373 tax_exp=17541 tax_act=17541 status=OK
+2024-03-04T02:02:03Z INFO order=ORD-004006 region=R15 cur=CAD lines=5 total_exp=1207237 total_act=1207237 tax_exp=57488 tax_act=57488 status=OK
+2024-03-04T02:02:33Z INFO order=ORD-004007 region=R28 cur=MXN lines=3 total_exp=1180079 total_act=1072799 tax_exp=107280 tax_act=0 status=MISMATCH
+2024-03-04T02:02:45Z INFO order=ORD-004008 region=R39 cur=GBP lines=1 total_exp=24598 total_act=24598 tax_exp=2236 tax_act=2236 status=OK
+2024-03-04T02:03:09Z INFO order=ORD-004009 region=R13 cur=GBP lines=5 total_exp=580590 total_act=537583 tax_exp=43007 tax_act=0 status=MISMATCH
+2024-03-04T02:03:43Z INFO order=ORD-004010 region=R37 cur=MXN lines=1 total_exp=306380 total_act=306380 tax_exp=61276 tax_act=61276 status=OK
+2024-03-04T02:03:43Z DEBUG worker=5 batch=74 size=50 elapsed_ms=67
+2024-03-04T02:03:58Z INFO order=ORD-004011 region=R30 cur=CHF lines=3 total_exp=948023 total_act=948023 tax_exp=189604 tax_act=189604 status=OK
+2024-03-04T02:03:58Z INFO heartbeat worker=4 queue=77 lag_ms=391
+2024-03-04T02:04:08Z INFO order=ORD-004012 region=R25 cur=CHF lines=5 total_exp=1403623 total_act=1403623 tax_exp=243603 tax_act=243603 status=OK
+2024-03-04T02:04:40Z INFO order=ORD-004013 region=R23 cur=EUR lines=3 total_exp=266063 total_act=212850 tax_exp=53213 tax_act=0 status=MISMATCH
+2024-03-04T02:04:53Z INFO order=ORD-004014 region=R17 cur=MXN lines=5 total_exp=932213 total_act=932213 tax_exp=84747 tax_act=84747 status=OK
+2024-03-04T02:05:19Z INFO order=ORD-004015 region=R14 cur=EUR lines=5 total_exp=389525 total_act=389525 tax_exp=25483 tax_act=0 status=MISMATCH
+2024-03-04T02:05:51Z INFO order=ORD-004016 region=R38 cur=GBP lines=2 total_exp=824333 total_act=824333 tax_exp=164867 tax_act=164867 status=OK
+2024-03-04T02:06:11Z INFO order=ORD-004017 region=R24 cur=SEK lines=2 total_exp=933591 total_act=933591 tax_exp=149061 tax_act=149061 status=OK
+2024-03-04T02:06:40Z INFO order=ORD-004018 region=R32 cur=USD lines=1 total_exp=379806 total_act=316505 tax_exp=63301 tax_act=0 status=MISMATCH
+2024-03-04T02:06:41Z INFO order=ORD-004019 region=R36 cur=MXN lines=2 total_exp=241832 total_act=287780 tax_exp=38612 tax_act=45948 status=MISMATCH
+2024-03-04T02:06:41Z INFO heartbeat worker=4 queue=80 lag_ms=387
+2024-03-04T02:06:44Z INFO order=ORD-004020 region=R33 cur=SEK lines=4 total_exp=986117 total_act=986117 tax_exp=157447 tax_act=157447 status=OK
+2024-03-04T02:07:07Z INFO order=ORD-004021 region=R26 cur=SEK lines=2 total_exp=415264 total_act=415264 tax_exp=44493 tax_act=44492 status=MISMATCH
+2024-03-04T02:07:43Z INFO order=ORD-004022 region=R39 cur=GBP lines=5 total_exp=1149851 total_act=1149851 tax_exp=104532 tax_act=104532 status=OK
+2024-03-04T02:07:46Z INFO order=ORD-004023 region=R17 cur=MXN lines=5 total_exp=293225 total_act=293225 tax_exp=26657 tax_act=26657 status=OK
+2024-03-04T02:08:24Z INFO order=ORD-004024 region=R13 cur=GBP lines=2 total_exp=397470 total_act=368028 tax_exp=29442 tax_act=0 status=MISMATCH
+2024-03-04T02:08:56Z INFO order=ORD-004025 region=R05 cur=CHF lines=1 total_exp=360796 total_act=334070 tax_exp=26726 tax_act=0 status=MISMATCH
+2024-03-04T02:09:08Z INFO order=ORD-004026 region=R21 cur=USD lines=1 total_exp=154676 total_act=154676 tax_exp=7366 tax_act=0 status=MISMATCH
+2024-03-04T02:09:41Z INFO order=ORD-004027 region=R37 cur=MXN lines=1 total_exp=36163 total_act=36163 tax_exp=7233 tax_act=7232 status=MISMATCH
+2024-03-04T02:10:06Z INFO order=ORD-004028 region=R18 cur=JPY lines=3 total_exp=1091144 total_act=1010318 tax_exp=80826 tax_act=0 status=MISMATCH
+2024-03-04T02:10:06Z DEBUG cache warm worker=8 entries=60 ms=411
+2024-03-04T02:10:16Z INFO order=ORD-004029 region=R17 cur=MXN lines=5 total_exp=917014 total_act=917014 tax_exp=83365 tax_act=83365 status=OK
+2024-03-04T02:10:16Z DEBUG cache warm worker=8 entries=6 ms=913
+2024-03-04T02:10:55Z INFO order=ORD-004030 region=R27 cur=CAD lines=2 total_exp=128179 total_act=128179 tax_exp=9495 tax_act=0 status=MISMATCH
+2024-03-04T02:11:21Z INFO order=ORD-004031 region=R19 cur=EUR lines=1 total_exp=229271 total_act=229271 tax_exp=39791 tax_act=39791 status=OK
+2024-03-04T02:11:46Z INFO order=ORD-004032 region=R36 cur=MXN lines=2 total_exp=186546 total_act=221990 tax_exp=29785 tax_act=35444 status=MISMATCH
+2024-03-04T02:11:53Z INFO order=ORD-004033 region=R37 cur=MXN lines=2 total_exp=655396 total_act=655396 tax_exp=131079 tax_act=131079 status=OK
+2024-03-04T02:12:24Z INFO order=ORD-004034 region=R28 cur=MXN lines=5 total_exp=1642329 total_act=1493027 tax_exp=149302 tax_act=0 status=MISMATCH
+2024-03-04T02:12:26Z INFO order=ORD-004035 region=R29 cur=SEK lines=2 total_exp=649708 total_act=649708 tax_exp=0 tax_act=0 status=OK
+2024-03-04T02:13:02Z INFO order=ORD-004036 region=R26 cur=SEK lines=3 total_exp=389239 total_act=389239 tax_exp=41704 tax_act=41704 status=OK
+2024-03-04T02:13:18Z INFO order=ORD-004037 region=R11 cur=MXN lines=1 total_exp=122748 total_act=122748 tax_exp=8564 tax_act=8564 status=OK
+2024-03-04T02:13:44Z INFO order=ORD-004038 region=R05 cur=CHF lines=1 total_exp=475411 total_act=440195 tax_exp=35216 tax_act=0 status=MISMATCH
+2024-03-04T02:13:44Z WARN slow region lookup worker=1 region=R07 ms=522
+2024-03-04T02:13:50Z INFO order=ORD-004039 region=R06 cur=EUR lines=2 total_exp=455959 total_act=455959 tax_exp=25809 tax_act=25809 status=OK
+2024-03-04T02:14:07Z INFO order=ORD-004040 region=R39 cur=GBP lines=4 total_exp=444840 total_act=444840 tax_exp=40440 tax_act=40440 status=OK
+2024-03-04T02:14:17Z INFO order=ORD-004041 region=R24 cur=SEK lines=1 total_exp=109694 total_act=109694 tax_exp=17514 tax_act=17514 status=OK
+2024-03-04T02:14:30Z INFO order=ORD-004042 region=R28 cur=MXN lines=2 total_exp=366696 total_act=333360 tax_exp=33336 tax_act=0 status=MISMATCH
+2024-03-04T02:14:34Z INFO order=ORD-004043 region=R07 cur=JPY lines=1 total_exp=515334 total_act=515334 tax_exp=24540 tax_act=0 status=MISMATCH
+2024-03-04T02:15:13Z INFO order=ORD-004044 region=R05 cur=CHF lines=4 total_exp=402759 total_act=372925 tax_exp=29834 tax_act=0 status=MISMATCH
+2024-03-04T02:15:13Z INFO heartbeat worker=7 queue=35 lag_ms=549
+2024-03-04T02:15:50Z INFO order=ORD-004045 region=R26 cur=SEK lines=2 total_exp=481094 total_act=481094 tax_exp=51546 tax_act=51545 status=MISMATCH
+2024-03-04T02:15:50Z WARN slow region lookup worker=5 region=R39 ms=75
+2024-03-04T02:16:23Z INFO order=ORD-004046 region=R19 cur=EUR lines=4 total_exp=1019611 total_act=1019611 tax_exp=176958 tax_act=176958 status=OK
+2024-03-04T02:16:54Z INFO order=ORD-004047 region=R29 cur=SEK lines=5 total_exp=1115714 total_act=1115714 tax_exp=0 tax_act=0 status=OK
+2024-03-04T02:16:54Z DEBUG worker=5 batch=85 size=50 elapsed_ms=579
+2024-03-04T02:17:11Z INFO order=ORD-004048 region=R13 cur=GBP lines=3 total_exp=211581 total_act=195908 tax_exp=15673 tax_act=0 status=MISMATCH
+2024-03-04T02:17:41Z INFO order=ORD-004049 region=R13 cur=GBP lines=3 total_exp=630665 total_act=583949 tax_exp=46716 tax_act=0 status=MISMATCH
+2024-03-04T02:18:04Z INFO order=ORD-004050 region=R23 cur=EUR lines=2 total_exp=390860 total_act=312688 tax_exp=78172 tax_act=0 status=MISMATCH
+2024-03-04T02:18:04Z DEBUG cache warm worker=5 entries=30 ms=622
+2024-03-04T02:18:35Z INFO order=ORD-004051 region=R05 cur=CHF lines=2 total_exp=67813 total_act=62790 tax_exp=5023 tax_act=0 status=MISMATCH
+2024-03-04T02:19:04Z INFO order=ORD-004052 region=R29 cur=SEK lines=5 total_exp=1322911 total_act=1322911 tax_exp=0 tax_act=0 status=OK
+2024-03-04T02:19:04Z INFO heartbeat worker=6 queue=19 lag_ms=879
+2024-03-04T02:19:16Z INFO order=ORD-004053 region=R33 cur=SEK lines=4 total_exp=636698 total_act=636698 tax_exp=101658 tax_act=101658 status=OK
+2024-03-04T02:19:37Z INFO order=ORD-004054 region=R32 cur=USD lines=5 total_exp=803902 total_act=669918 tax_exp=133984 tax_act=0 status=MISMATCH
+2024-03-04T02:20:02Z INFO order=ORD-004055 region=R02 cur=MXN lines=3 total_exp=580440 total_act=580440 tax_exp=27640 tax_act=27640 status=OK
+2024-03-04T02:20:30Z INFO order=ORD-004056 region=R08 cur=MXN lines=5 total_exp=734177 total_act=873671 tax_exp=117222 tax_act=139494 status=MISMATCH
+2024-03-04T02:20:43Z INFO order=ORD-004057 region=R36 cur=MXN lines=5 total_exp=536912 total_act=638925 tax_exp=85725 tax_act=102013 status=MISMATCH
+2024-03-04T02:21:18Z INFO order=ORD-004058 region=R29 cur=SEK lines=5 total_exp=789067 total_act=789067 tax_exp=0 tax_act=0 status=OK
+2024-03-04T02:21:52Z INFO order=ORD-004059 region=R22 cur=CAD lines=5 total_exp=1286979 total_act=1286979 tax_exp=95332 tax_act=95332 status=OK
+2024-03-04T02:21:58Z INFO order=ORD-004060 region=R22 cur=CAD lines=5 total_exp=1224406 total_act=1224406 tax_exp=90697 tax_act=90697 status=OK
+2024-03-04T02:22:19Z INFO order=ORD-004061 region=R24 cur=SEK lines=2 total_exp=542411 total_act=542411 tax_exp=86603 tax_act=86603 status=OK
+2024-03-04T02:22:53Z INFO order=ORD-004062 region=R07 cur=JPY lines=3 total_exp=822337 total_act=822337 tax_exp=39159 tax_act=0 status=MISMATCH
+2024-03-04T02:23:10Z INFO order=ORD-004063 region=R08 cur=MXN lines=1 total_exp=165505 total_act=196951 tax_exp=26425 tax_act=31446 status=MISMATCH
+2024-03-04T02:23:26Z INFO order=ORD-004064 region=R32 cur=USD lines=4 total_exp=1176379 total_act=980316 tax_exp=196063 tax_act=0 status=MISMATCH
+2024-03-04T02:23:32Z INFO order=ORD-004065 region=R03 cur=EUR lines=3 total_exp=266178 total_act=266178 tax_exp=24198 tax_act=0 status=MISMATCH
+2024-03-04T02:23:58Z INFO order=ORD-004066 region=R36 cur=MXN lines=3 total_exp=388160 total_act=461910 tax_exp=61975 tax_act=73750 status=MISMATCH
+2024-03-04T02:24:28Z INFO order=ORD-004067 region=R39 cur=GBP lines=5 total_exp=1145178 total_act=1145178 tax_exp=104107 tax_act=104107 status=OK
+2024-03-04T02:24:57Z INFO order=ORD-004068 region=R18 cur=JPY lines=2 total_exp=121334 total_act=112346 tax_exp=8988 tax_act=0 status=MISMATCH
+2024-03-04T02:25:26Z INFO order=ORD-004069 region=R29 cur=SEK lines=3 total_exp=569951 total_act=569951 tax_exp=0 tax_act=0 status=OK
+2024-03-04T02:25:31Z INFO order=ORD-004070 region=R38 cur=GBP lines=5 total_exp=427965 total_act=427965 tax_exp=85594 tax_act=85594 status=OK
+2024-03-04T02:25:31Z DEBUG worker=7 batch=27 size=50 elapsed_ms=551
+2024-03-04T02:25:50Z INFO order=ORD-004071 region=R10 cur=CHF lines=5 total_exp=646321 total_act=646321 tax_exp=42282 tax_act=0 status=MISMATCH
+2024-03-04T02:26:28Z INFO order=ORD-004072 region=R32 cur=USD lines=2 total_exp=489679 total_act=408066 tax_exp=81613 tax_act=0 status=MISMATCH
+2024-03-04T02:26:53Z INFO order=ORD-004073 region=R08 cur=MXN lines=1 total_exp=48291 total_act=57466 tax_exp=7710 tax_act=9175 status=MISMATCH
+2024-03-04T02:27:11Z INFO order=ORD-004074 region=R28 cur=MXN lines=4 total_exp=566123 total_act=514657 tax_exp=51466 tax_act=0 status=MISMATCH
+2024-03-04T02:27:49Z INFO order=ORD-004075 region=R19 cur=EUR lines=4 total_exp=817750 total_act=817750 tax_exp=141924 tax_act=141924 status=OK
+2024-03-04T02:27:49Z INFO heartbeat worker=6 queue=73 lag_ms=973
+2024-03-04T02:27:52Z INFO order=ORD-004076 region=R36 cur=MXN lines=3 total_exp=106688 total_act=126959 tax_exp=17034 tax_act=20271 status=MISMATCH
+2024-03-04T02:28:21Z INFO order=ORD-004077 region=R19 cur=EUR lines=1 total_exp=4763 total_act=4763 tax_exp=827 tax_act=827 status=OK
+2024-03-04T02:28:23Z INFO order=ORD-004078 region=R16 cur=BRL lines=5 total_exp=452281 total_act=452281 tax_exp=72214 tax_act=72211 status=MISMATCH
+2024-03-04T02:28:23Z DEBUG cache warm worker=5 entries=56 ms=777
+2024-03-04T02:28:56Z INFO order=ORD-004079 region=R38 cur=GBP lines=3 total_exp=564390 total_act=564390 tax_exp=112878 tax_act=112878 status=OK
+2024-03-04T02:29:22Z INFO order=ORD-004080 region=R22 cur=CAD lines=4 total_exp=742097 total_act=742097 tax_exp=54970 tax_act=54970 status=OK
+2024-03-04T02:29:53Z INFO order=ORD-004081 region=R11 cur=MXN lines=2 total_exp=364410 total_act=364410 tax_exp=25424 tax_act=25424 status=OK
+2024-03-04T02:29:53Z INFO heartbeat worker=8 queue=43 lag_ms=559
+2024-03-04T02:30:07Z INFO order=ORD-004082 region=R18 cur=JPY lines=1 total_exp=133 total_act=123 tax_exp=10 tax_act=0 status=MISMATCH
+2024-03-04T02:30:46Z INFO order=ORD-004083 region=R39 cur=GBP lines=1 total_exp=107806 total_act=107806 tax_exp=9801 tax_act=9801 status=OK
+2024-03-04T02:31:21Z INFO order=ORD-004084 region=R12 cur=GBP lines=3 total_exp=338892 total_act=364309 tax_exp=23643 tax_act=25417 status=MISMATCH
+2024-03-04T02:31:41Z INFO order=ORD-004085 region=R36 cur=MXN lines=4 total_exp=1057472 total_act=1258392 tax_exp=168840 tax_act=200920 status=MISMATCH
+2024-03-04T02:31:45Z INFO order=ORD-004086 region=R20 cur=USD lines=4 total_exp=505382 total_act=505382 tax_exp=54147 tax_act=54146 status=MISMATCH
+2024-03-04T02:31:45Z DEBUG worker=3 batch=50 size=50 elapsed_ms=831
+2024-03-04T02:32:01Z INFO order=ORD-004087 region=R15 cur=CAD lines=5 total_exp=812471 total_act=812471 tax_exp=38689 tax_act=38689 status=OK
+2024-03-04T02:32:21Z INFO order=ORD-004088 region=R03 cur=EUR lines=2 total_exp=485380 total_act=485380 tax_exp=44125 tax_act=0 status=MISMATCH
+2024-03-04T02:32:21Z DEBUG cache warm worker=2 entries=89 ms=247
+2024-03-04T02:32:52Z INFO order=ORD-004089 region=R09 cur=USD lines=5 total_exp=917110 total_act=917110 tax_exp=43671 tax_act=43671 status=OK
+2024-03-04T02:33:09Z INFO order=ORD-004090 region=R01 cur=CHF lines=2 total_exp=327286 total_act=327286 tax_exp=15585 tax_act=15585 status=OK
+2024-03-04T02:33:24Z INFO order=ORD-004091 region=R11 cur=MXN lines=5 total_exp=696590 total_act=696590 tax_exp=48599 tax_act=48599 status=OK
+2024-03-04T02:33:59Z INFO order=ORD-004092 region=R28 cur=MXN lines=4 total_exp=855642 total_act=777857 tax_exp=77785 tax_act=0 status=MISMATCH
+2024-03-04T02:34:31Z INFO order=ORD-004093 region=R08 cur=MXN lines=3 total_exp=812650 total_act=967054 tax_exp=129751 tax_act=154404 status=MISMATCH
+2024-03-04T02:34:51Z INFO order=ORD-004094 region=R32 cur=USD lines=4 total_exp=735764 total_act=613137 tax_exp=122627 tax_act=0 status=MISMATCH
+2024-03-04T02:34:57Z INFO order=ORD-004095 region=R20 cur=USD lines=3 total_exp=690978 total_act=690978 tax_exp=74034 tax_act=74032 status=MISMATCH
+2024-03-04T02:35:13Z INFO order=ORD-004096 region=R13 cur=GBP lines=5 total_exp=1375786 total_act=1273876 tax_exp=101910 tax_act=0 status=MISMATCH
+2024-03-04T02:35:22Z INFO order=ORD-004097 region=R02 cur=MXN lines=5 total_exp=814566 total_act=814566 tax_exp=38789 tax_act=38788 status=MISMATCH
+2024-03-04T02:35:59Z INFO order=ORD-004098 region=R36 cur=MXN lines=3 total_exp=928576 total_act=1105005 tax_exp=148260 tax_act=176429 status=MISMATCH
+2024-03-04T02:36:06Z INFO order=ORD-004099 region=R24 cur=SEK lines=3 total_exp=649273 total_act=649273 tax_exp=103665 tax_act=103665 status=OK
+2024-03-04T02:36:24Z INFO order=ORD-004100 region=R38 cur=GBP lines=5 total_exp=850570 total_act=850570 tax_exp=170115 tax_act=170115 status=OK
+2024-03-04T02:36:24Z WARN slow region lookup worker=6 region=R01 ms=979
+2024-03-04T02:36:30Z INFO order=ORD-004101 region=R23 cur=EUR lines=2 total_exp=280243 total_act=224194 tax_exp=56049 tax_act=0 status=MISMATCH
+2024-03-04T02:37:01Z INFO order=ORD-004102 region=R30 cur=CHF lines=2 total_exp=550684 total_act=550684 tax_exp=110137 tax_act=110136 status=MISMATCH
+2024-03-04T02:37:40Z INFO order=ORD-004103 region=R01 cur=CHF lines=1 total_exp=106854 total_act=106854 tax_exp=5088 tax_act=5088 status=OK
+2024-03-04T02:37:53Z INFO order=ORD-004104 region=R04 cur=KWD lines=4 total_exp=689174 total_act=689174 tax_exp=62652 tax_act=62651 status=MISMATCH
+2024-03-04T02:37:53Z WARN slow region lookup worker=7 region=R79 ms=748
+2024-03-04T02:38:19Z INFO order=ORD-004105 region=R30 cur=CHF lines=3 total_exp=277552 total_act=277552 tax_exp=55511 tax_act=55509 status=MISMATCH
+2024-03-04T02:38:32Z INFO order=ORD-004106 region=R17 cur=MXN lines=5 total_exp=636577 total_act=636577 tax_exp=57871 tax_act=57871 status=OK
+2024-03-04T02:38:37Z INFO order=ORD-004107 region=R38 cur=GBP lines=3 total_exp=845326 total_act=845326 tax_exp=169065 tax_act=169065 status=OK
+2024-03-04T02:38:37Z DEBUG cache warm worker=4 entries=10 ms=947
+2024-03-04T02:39:16Z INFO order=ORD-004108 region=R32 cur=USD lines=2 total_exp=248222 total_act=206852 tax_exp=41370 tax_act=0 status=MISMATCH
+2024-03-04T02:39:33Z INFO order=ORD-004109 region=R35 cur=SEK lines=4 total_exp=914159 total_act=914159 tax_exp=145958 tax_act=145958 status=OK
+2024-03-04T02:40:05Z INFO order=ORD-004110 region=R30 cur=CHF lines=2 total_exp=184988 total_act=184988 tax_exp=36998 tax_act=36997 status=MISMATCH
+2024-03-04T02:40:15Z INFO order=ORD-004111 region=R13 cur=GBP lines=3 total_exp=156716 total_act=145107 tax_exp=11609 tax_act=0 status=MISMATCH
+2024-03-04T02:40:21Z INFO order=ORD-004112 region=R34 cur=EUR lines=4 total_exp=665861 total_act=665861 tax_exp=46455 tax_act=46455 status=OK
+2024-03-04T02:40:57Z INFO order=ORD-004113 region=R04 cur=KWD lines=5 total_exp=969973 total_act=969973 tax_exp=88180 tax_act=88176 status=MISMATCH
+2024-03-04T02:40:57Z DEBUG cache warm worker=8 entries=57 ms=595
+2024-03-04T02:40:59Z INFO order=ORD-004114 region=R39 cur=GBP lines=3 total_exp=580592 total_act=580592 tax_exp=52781 tax_act=52781 status=OK
+2024-03-04T02:40:59Z DEBUG cache warm worker=4 entries=6 ms=165
+2024-03-04T02:41:04Z INFO order=ORD-004115 region=R02 cur=MXN lines=4 total_exp=684482 total_act=684482 tax_exp=32594 tax_act=32594 status=OK
+2024-03-04T02:41:04Z WARN slow region lookup worker=7 region=R65 ms=213
+2024-03-04T02:41:25Z INFO order=ORD-004116 region=R32 cur=USD lines=4 total_exp=521341 total_act=434451 tax_exp=86890 tax_act=0 status=MISMATCH
+2024-03-04T02:42:00Z INFO order=ORD-004117 region=R34 cur=EUR lines=1 total_exp=18552 total_act=18552 tax_exp=1294 tax_act=1294 status=OK
+2024-03-04T02:42:00Z INFO heartbeat worker=1 queue=66 lag_ms=418
+2024-03-04T02:42:05Z INFO order=ORD-004118 region=R09 cur=USD lines=4 total_exp=1402788 total_act=1402788 tax_exp=66800 tax_act=66799 status=MISMATCH
+2024-03-04T02:42:31Z INFO order=ORD-004119 region=R04 cur=KWD lines=3 total_exp=968109 total_act=968109 tax_exp=88010 tax_act=88008 status=MISMATCH
+2024-03-04T02:42:31Z INFO heartbeat worker=8 queue=61 lag_ms=310
+2024-03-04T02:43:09Z INFO order=ORD-004120 region=R34 cur=EUR lines=2 total_exp=199563 total_act=199563 tax_exp=13923 tax_act=13923 status=OK
+2024-03-04T02:43:33Z INFO order=ORD-004121 region=R13 cur=GBP lines=2 total_exp=505412 total_act=467974 tax_exp=37438 tax_act=0 status=MISMATCH
+2024-03-04T02:44:10Z INFO order=ORD-004122 region=R02 cur=MXN lines=4 total_exp=837148 total_act=837148 tax_exp=39864 tax_act=39864 status=OK
+2024-03-04T02:44:31Z INFO order=ORD-004123 region=R01 cur=CHF lines=2 total_exp=274328 total_act=274328 tax_exp=13063 tax_act=13063 status=OK
+2024-03-04T02:45:00Z INFO order=ORD-004124 region=R12 cur=GBP lines=2 total_exp=117749 total_act=126580 tax_exp=8215 tax_act=8831 status=MISMATCH
+2024-03-04T02:45:39Z INFO order=ORD-004125 region=R36 cur=MXN lines=4 total_exp=575601 total_act=684965 tax_exp=91903 tax_act=109364 status=MISMATCH
+2024-03-04T02:46:04Z INFO order=ORD-004126 region=R08 cur=MXN lines=3 total_exp=566334 total_act=673937 tax_exp=90423 tax_act=107603 status=MISMATCH
+2024-03-04T02:46:04Z INFO heartbeat worker=1 queue=8 lag_ms=940
+2024-03-04T02:46:21Z INFO order=ORD-004127 region=R36 cur=MXN lines=4 total_exp=936128 total_act=1113992 tax_exp=149466 tax_act=177864 status=MISMATCH
+2024-03-04T02:46:21Z WARN slow region lookup worker=4 region=R19 ms=147
+2024-03-04T02:46:56Z INFO order=ORD-004128 region=R05 cur=CHF lines=4 total_exp=642042 total_act=594483 tax_exp=47559 tax_act=0 status=MISMATCH
+2024-03-04T02:47:02Z INFO order=ORD-004129 region=R38 cur=GBP lines=3 total_exp=583926 total_act=583926 tax_exp=116786 tax_act=116786 status=OK
+2024-03-04T02:47:20Z INFO order=ORD-004130 region=R04 cur=KWD lines=5 total_exp=905799 total_act=905799 tax_exp=82347 tax_act=82342 status=MISMATCH
+2024-03-04T02:47:23Z INFO order=ORD-004131 region=R17 cur=MXN lines=1 total_exp=210075 total_act=210075 tax_exp=19098 tax_act=19098 status=OK
+2024-03-04T02:47:41Z INFO order=ORD-004132 region=R37 cur=MXN lines=3 total_exp=304732 total_act=304732 tax_exp=60946 tax_act=60946 status=OK
+2024-03-04T02:47:52Z INFO order=ORD-004133 region=R34 cur=EUR lines=5 total_exp=784889 total_act=784889 tax_exp=54760 tax_act=54759 status=MISMATCH
+2024-03-04T02:48:15Z INFO order=ORD-004134 region=R12 cur=GBP lines=3 total_exp=849775 total_act=913508 tax_exp=59287 tax_act=63733 status=MISMATCH
+2024-03-04T02:48:41Z INFO order=ORD-004135 region=R05 cur=CHF lines=1 total_exp=9463 total_act=8762 tax_exp=701 tax_act=0 status=MISMATCH
+2024-03-04T02:48:46Z INFO order=ORD-004136 region=R00 cur=KWD lines=4 total_exp=451324 total_act=451324 tax_exp=25547 tax_act=25547 status=OK
+2024-03-04T02:48:55Z INFO order=ORD-004137 region=R13 cur=GBP lines=2 total_exp=307592 total_act=284807 tax_exp=22785 tax_act=0 status=MISMATCH
+2024-03-04T02:49:16Z INFO order=ORD-004138 region=R26 cur=SEK lines=1 total_exp=257235 total_act=257235 tax_exp=27561 tax_act=27560 status=MISMATCH
+2024-03-04T02:49:21Z INFO order=ORD-004139 region=R35 cur=SEK lines=2 total_exp=454937 total_act=454937 tax_exp=72637 tax_act=72637 status=OK
+2024-03-04T02:49:33Z INFO order=ORD-004140 region=R00 cur=KWD lines=2 total_exp=208483 total_act=208483 tax_exp=11801 tax_act=11801 status=OK
+2024-03-04T02:49:37Z INFO order=ORD-004141 region=R15 cur=CAD lines=4 total_exp=569652 total_act=569652 tax_exp=27126 tax_act=27126 status=OK
+2024-03-04T02:50:15Z INFO order=ORD-004142 region=R11 cur=MXN lines=5 total_exp=391011 total_act=391011 tax_exp=27280 tax_act=27280 status=OK
+2024-03-04T02:50:33Z INFO order=ORD-004143 region=R28 cur=MXN lines=1 total_exp=396246 total_act=360224 tax_exp=36022 tax_act=0 status=MISMATCH
+2024-03-04T02:50:43Z INFO order=ORD-004144 region=R11 cur=MXN lines=1 total_exp=302199 total_act=302199 tax_exp=21084 tax_act=21084 status=OK
+2024-03-04T02:51:16Z INFO order=ORD-004145 region=R00 cur=KWD lines=5 total_exp=792918 total_act=792918 tax_exp=44882 tax_act=44882 status=OK
+2024-03-04T02:51:29Z INFO order=ORD-004146 region=R34 cur=EUR lines=4 total_exp=1032975 total_act=1032975 tax_exp=72068 tax_act=72068 status=OK
+2024-03-04T02:51:29Z WARN slow region lookup worker=8 region=R14 ms=495
+2024-03-04T02:51:48Z INFO order=ORD-004147 region=R13 cur=GBP lines=2 total_exp=142787 total_act=132210 tax_exp=10577 tax_act=0 status=MISMATCH
+2024-03-04T02:51:52Z INFO order=ORD-004148 region=R34 cur=EUR lines=1 total_exp=179376 total_act=179376 tax_exp=12515 tax_act=12514 status=MISMATCH
+2024-03-04T02:52:12Z INFO order=ORD-004149 region=R39 cur=GBP lines=5 total_exp=1461642 total_act=1461642 tax_exp=132877 tax_act=132877 status=OK
+2024-03-04T02:52:33Z INFO order=ORD-004150 region=R33 cur=SEK lines=2 total_exp=361994 total_act=361994 tax_exp=57797 tax_act=57797 status=OK
+2024-03-04T02:52:52Z INFO order=ORD-004151 region=R31 cur=MXN lines=3 total_exp=200587 total_act=200587 tax_exp=14858 tax_act=0 status=MISMATCH
+2024-03-04T02:53:25Z INFO order=ORD-004152 region=R22 cur=CAD lines=4 total_exp=619153 total_act=619153 tax_exp=45863 tax_act=45863 status=OK
+2024-03-04T02:53:53Z INFO order=ORD-004153 region=R31 cur=MXN lines=3 total_exp=608468 total_act=608468 tax_exp=45072 tax_act=0 status=MISMATCH
+2024-03-04T02:53:53Z INFO heartbeat worker=8 queue=84 lag_ms=474
+2024-03-04T02:54:08Z INFO order=ORD-004154 region=R01 cur=CHF lines=4 total_exp=200943 total_act=200943 tax_exp=9569 tax_act=9569 status=OK
+2024-03-04T02:54:42Z INFO order=ORD-004155 region=R35 cur=SEK lines=1 total_exp=208019 total_act=208019 tax_exp=33213 tax_act=33213 status=OK
+2024-03-04T02:55:15Z INFO order=ORD-004156 region=R17 cur=MXN lines=1 total_exp=86561 total_act=86561 tax_exp=7869 tax_act=7869 status=OK
+2024-03-04T02:55:42Z INFO order=ORD-004157 region=R36 cur=MXN lines=3 total_exp=231832 total_act=275880 tax_exp=37015 tax_act=44048 status=MISMATCH
+2024-03-04T02:56:19Z INFO order=ORD-004158 region=R39 cur=GBP lines=1 total_exp=232855 total_act=232855 tax_exp=21169 tax_act=21169 status=OK
+2024-03-04T02:56:53Z INFO order=ORD-004159 region=R07 cur=JPY lines=3 total_exp=206554 total_act=206554 tax_exp=9836 tax_act=0 status=MISMATCH
+2024-03-04T02:56:53Z DEBUG worker=5 batch=61 size=50 elapsed_ms=508
+2024-03-04T02:57:08Z INFO order=ORD-004160 region=R07 cur=JPY lines=4 total_exp=260809 total_act=260809 tax_exp=12419 tax_act=0 status=MISMATCH
+2024-03-04T02:57:47Z INFO order=ORD-004161 region=R11 cur=MXN lines=3 total_exp=923955 total_act=923955 tax_exp=64462 tax_act=64462 status=OK
+2024-03-04T02:57:47Z DEBUG worker=7 batch=71 size=50 elapsed_ms=373
+2024-03-04T02:58:24Z INFO order=ORD-004162 region=R19 cur=EUR lines=4 total_exp=805684 total_act=805684 tax_exp=139830 tax_act=139830 status=OK
+2024-03-04T02:59:00Z INFO order=ORD-004163 region=R01 cur=CHF lines=1 total_exp=76665 total_act=76665 tax_exp=3651 tax_act=3651 status=OK
+2024-03-04T02:59:07Z INFO order=ORD-004164 region=R24 cur=SEK lines=4 total_exp=852991 total_act=852991 tax_exp=136192 tax_act=136192 status=OK
+2024-03-04T02:59:15Z INFO order=ORD-004165 region=R06 cur=EUR lines=2 total_exp=433122 total_act=433122 tax_exp=24516 tax_act=24516 status=OK
+2024-03-04T02:59:18Z INFO order=ORD-004166 region=R17 cur=MXN lines=5 total_exp=1454875 total_act=1454875 tax_exp=132261 tax_act=132261 status=OK
+2024-03-04T02:59:18Z DEBUG cache warm worker=6 entries=58 ms=467
+2024-03-04T02:59:48Z INFO order=ORD-004167 region=R35 cur=SEK lines=2 total_exp=472179 total_act=472179 tax_exp=75390 tax_act=75390 status=OK
+2024-03-04T02:59:55Z INFO order=ORD-004168 region=R29 cur=SEK lines=5 total_exp=485452 total_act=485452 tax_exp=0 tax_act=0 status=OK
+2024-03-04T03:00:30Z INFO order=ORD-004169 region=R19 cur=EUR lines=5 total_exp=1354430 total_act=1354430 tax_exp=235067 tax_act=235067 status=OK
+2024-03-04T03:00:52Z INFO order=ORD-004170 region=R07 cur=JPY lines=3 total_exp=253591 total_act=253591 tax_exp=12076 tax_act=0 status=MISMATCH
+2024-03-04T03:01:03Z INFO order=ORD-004171 region=R20 cur=USD lines=5 total_exp=822537 total_act=822537 tax_exp=88129 tax_act=88127 status=MISMATCH
+2024-03-04T03:01:03Z DEBUG cache warm worker=3 entries=18 ms=437
+2024-03-04T03:01:31Z INFO order=ORD-004172 region=R33 cur=SEK lines=5 total_exp=475026 total_act=475025 tax_exp=75845 tax_act=75844 status=MISMATCH
+2024-03-04T03:01:56Z INFO order=ORD-004173 region=R22 cur=CAD lines=1 total_exp=177895 total_act=177895 tax_exp=13177 tax_act=13177 status=OK
+2024-03-04T03:02:17Z INFO order=ORD-004174 region=R16 cur=BRL lines=5 total_exp=216880 total_act=216880 tax_exp=34629 tax_act=34624 status=MISMATCH
+2024-03-04T03:02:31Z INFO order=ORD-004175 region=R27 cur=CAD lines=3 total_exp=461506 total_act=461506 tax_exp=34185 tax_act=0 status=MISMATCH
+2024-03-04T03:03:01Z INFO order=ORD-004176 region=R07 cur=JPY lines=2 total_exp=216628 total_act=216628 tax_exp=10316 tax_act=0 status=MISMATCH
+2024-03-04T03:03:14Z INFO order=ORD-004177 region=R30 cur=CHF lines=2 total_exp=598596 total_act=598596 tax_exp=119720 tax_act=119718 status=MISMATCH
+2024-03-04T03:03:35Z INFO order=ORD-004178 region=R21 cur=USD lines=4 total_exp=465047 total_act=465047 tax_exp=22145 tax_act=0 status=MISMATCH
+2024-03-04T03:03:37Z INFO order=ORD-004179 region=R17 cur=MXN lines=4 total_exp=807901 total_act=807901 tax_exp=73446 tax_act=73446 status=OK
+2024-03-04T03:03:39Z INFO order=ORD-004180 region=R06 cur=EUR lines=4 total_exp=1198316 total_act=1198316 tax_exp=67829 tax_act=67829 status=OK
+2024-03-04T03:04:04Z INFO order=ORD-004181 region=R31 cur=MXN lines=2 total_exp=302274 total_act=302274 tax_exp=22391 tax_act=0 status=MISMATCH
+2024-03-04T03:04:33Z INFO order=ORD-004182 region=R24 cur=SEK lines=2 total_exp=453390 total_act=453390 tax_exp=72390 tax_act=72390 status=OK
+2024-03-04T03:04:37Z INFO order=ORD-004183 region=R32 cur=USD lines=2 total_exp=553068 total_act=460890 tax_exp=92178 tax_act=0 status=MISMATCH
+2024-03-04T03:05:04Z INFO order=ORD-004184 region=R12 cur=GBP lines=4 total_exp=617124 total_act=663408 tax_exp=43055 tax_act=46284 status=MISMATCH
+2024-03-04T03:05:43Z INFO order=ORD-004185 region=R20 cur=USD lines=3 total_exp=955135 total_act=955135 tax_exp=102336 tax_act=102335 status=MISMATCH
+2024-03-04T03:05:44Z INFO order=ORD-004186 region=R02 cur=MXN lines=5 total_exp=746378 total_act=746378 tax_exp=35542 tax_act=35541 status=MISMATCH
+2024-03-04T03:05:48Z INFO order=ORD-004187 region=R20 cur=USD lines=1 total_exp=89413 total_act=89413 tax_exp=9580 tax_act=9579 status=MISMATCH
+2024-03-04T03:06:08Z INFO order=ORD-004188 region=R18 cur=JPY lines=4 total_exp=494794 total_act=458142 tax_exp=36652 tax_act=0 status=MISMATCH
+2024-03-04T03:06:08Z WARN slow region lookup worker=7 region=R50 ms=145
+2024-03-04T03:06:14Z INFO order=ORD-004189 region=R28 cur=MXN lines=1 total_exp=62321 total_act=56655 tax_exp=5666 tax_act=0 status=MISMATCH
+2024-03-04T03:06:23Z INFO order=ORD-004190 region=R01 cur=CHF lines=3 total_exp=630282 total_act=630282 tax_exp=30013 tax_act=30013 status=OK
+2024-03-04T03:06:29Z INFO order=ORD-004191 region=R09 cur=USD lines=1 total_exp=117738 total_act=117738 tax_exp=5607 tax_act=5606 status=MISMATCH
+2024-03-04T03:06:38Z INFO order=ORD-004192 region=R11 cur=MXN lines=2 total_exp=278526 total_act=278526 tax_exp=19432 tax_act=19432 status=OK
+2024-03-04T03:07:05Z INFO order=ORD-004193 region=R33 cur=SEK lines=1 total_exp=97404 total_act=97404 tax_exp=15552 tax_act=15552 status=OK
+2024-03-04T03:07:05Z INFO heartbeat worker=5 queue=7 lag_ms=96
+2024-03-04T03:07:25Z INFO order=ORD-004194 region=R03 cur=EUR lines=3 total_exp=516214 total_act=516214 tax_exp=46928 tax_act=0 status=MISMATCH
+2024-03-04T03:07:25Z DEBUG worker=1 batch=28 size=50 elapsed_ms=458
+2024-03-04T03:07:32Z INFO order=ORD-004195 region=R35 cur=SEK lines=2 total_exp=581422 total_act=581422 tax_exp=92832 tax_act=92832 status=OK
+2024-03-04T03:07:34Z INFO order=ORD-004196 region=R17 cur=MXN lines=5 total_exp=1330281 total_act=1330281 tax_exp=120935 tax_act=120935 status=OK
+2024-03-04T03:07:34Z DEBUG cache warm worker=7 entries=14 ms=838
+2024-03-04T03:07:39Z INFO order=ORD-004197 region=R15 cur=CAD lines=4 total_exp=1050056 total_act=1050056 tax_exp=50003 tax_act=50003 status=OK
+2024-03-04T03:07:40Z INFO order=ORD-004198 region=R03 cur=EUR lines=2 total_exp=671058 total_act=671058 tax_exp=61005 tax_act=0 status=MISMATCH
+2024-03-04T03:08:05Z INFO order=ORD-004199 region=R38 cur=GBP lines=4 total_exp=734880 total_act=734880 tax_exp=146976 tax_act=146976 status=OK
+2024-03-04T03:08:43Z INFO order=ORD-004200 region=R37 cur=MXN lines=1 total_exp=106385 total_act=106385 tax_exp=21277 tax_act=21277 status=OK
+2024-03-04T03:08:54Z INFO order=ORD-004201 region=R07 cur=JPY lines=1 total_exp=250416 total_act=250416 tax_exp=11925 tax_act=0 status=MISMATCH
+2024-03-04T03:09:05Z INFO order=ORD-004202 region=R17 cur=MXN lines=2 total_exp=438914 total_act=438914 tax_exp=39901 tax_act=39901 status=OK
+2024-03-04T03:09:05Z DEBUG worker=5 batch=65 size=50 elapsed_ms=329
+2024-03-04T03:09:25Z INFO order=ORD-004203 region=R04 cur=KWD lines=1 total_exp=21811 total_act=21811 tax_exp=1983 tax_act=1982 status=MISMATCH
+2024-03-04T03:09:25Z DEBUG cache warm worker=8 entries=80 ms=544
+2024-03-04T03:09:43Z INFO order=ORD-004204 region=R32 cur=USD lines=1 total_exp=414382 total_act=345318 tax_exp=69064 tax_act=0 status=MISMATCH
+2024-03-04T03:09:43Z INFO heartbeat worker=8 queue=3 lag_ms=444
+2024-03-04T03:10:12Z INFO order=ORD-004205 region=R16 cur=BRL lines=5 total_exp=1422572 total_act=1422572 tax_exp=227132 tax_act=227132 status=OK
+2024-03-04T03:10:22Z INFO order=ORD-004206 region=R33 cur=SEK lines=5 total_exp=1240780 total_act=1240780 tax_exp=198108 tax_act=198108 status=OK
+2024-03-04T03:10:30Z INFO order=ORD-004207 region=R13 cur=GBP lines=4 total_exp=946473 total_act=876364 tax_exp=70109 tax_act=0 status=MISMATCH
+2024-03-04T03:10:55Z INFO order=ORD-004208 region=R23 cur=EUR lines=5 total_exp=800559 total_act=640447 tax_exp=160112 tax_act=0 status=MISMATCH
+2024-03-04T03:11:33Z INFO order=ORD-004209 region=R06 cur=EUR lines=5 total_exp=1154973 total_act=1154973 tax_exp=65376 tax_act=65376 status=OK
+2024-03-04T03:11:46Z INFO order=ORD-004210 region=R27 cur=CAD lines=5 total_exp=1336521 total_act=1336521 tax_exp=99002 tax_act=0 status=MISMATCH
+2024-03-04T03:12:06Z INFO order=ORD-004211 region=R07 cur=JPY lines=3 total_exp=782291 total_act=782291 tax_exp=37252 tax_act=0 status=MISMATCH
+2024-03-04T03:12:23Z INFO order=ORD-004212 region=R36 cur=MXN lines=1 total_exp=181212 total_act=215642 tax_exp=28933 tax_act=34430 status=MISMATCH
+2024-03-04T03:12:23Z DEBUG cache warm worker=1 entries=17 ms=55
+2024-03-04T03:12:24Z INFO order=ORD-004213 region=R23 cur=EUR lines=4 total_exp=607573 total_act=486058 tax_exp=121515 tax_act=0 status=MISMATCH
+2024-03-04T03:12:30Z INFO order=ORD-004214 region=R29 cur=SEK lines=4 total_exp=960044 total_act=960044 tax_exp=0 tax_act=0 status=OK
+2024-03-04T03:13:05Z INFO order=ORD-004215 region=R09 cur=USD lines=3 total_exp=347099 total_act=347099 tax_exp=16528 tax_act=16528 status=OK
+2024-03-04T03:13:27Z INFO order=ORD-004216 region=R27 cur=CAD lines=4 total_exp=1047250 total_act=1047250 tax_exp=77574 tax_act=0 status=MISMATCH
+2024-03-04T03:13:42Z INFO order=ORD-004217 region=R06 cur=EUR lines=2 total_exp=617793 total_act=617793 tax_exp=34969 tax_act=34969 status=OK
+2024-03-04T03:13:46Z INFO order=ORD-004218 region=R35 cur=SEK lines=3 total_exp=188519 total_act=188519 tax_exp=30100 tax_act=30100 status=OK
+2024-03-04T03:13:46Z WARN slow region lookup worker=4 region=R95 ms=627
+2024-03-04T03:14:25Z INFO order=ORD-004219 region=R14 cur=EUR lines=1 total_exp=10323 total_act=10323 tax_exp=675 tax_act=0 status=MISMATCH
+2024-03-04T03:14:44Z INFO order=ORD-004220 region=R37 cur=MXN lines=1 total_exp=54865 total_act=54865 tax_exp=10973 tax_act=10973 status=OK
+2024-03-04T03:15:02Z INFO order=ORD-004221 region=R38 cur=GBP lines=2 total_exp=620480 total_act=620480 tax_exp=124096 tax_act=124096 status=OK
+2024-03-04T03:15:29Z INFO order=ORD-004222 region=R32 cur=USD lines=5 total_exp=421381 total_act=351151 tax_exp=70230 tax_act=0 status=MISMATCH
+2024-03-04T03:16:06Z INFO order=ORD-004223 region=R20 cur=USD lines=1 total_exp=31999 total_act=31999 tax_exp=3428 tax_act=3428 status=OK
+2024-03-04T03:16:06Z DEBUG cache warm worker=5 entries=13 ms=77
+2024-03-04T03:16:22Z INFO order=ORD-004224 region=R02 cur=MXN lines=4 total_exp=782970 total_act=782970 tax_exp=37284 tax_act=37284 status=OK
+2024-03-04T03:16:22Z DEBUG worker=1 batch=96 size=50 elapsed_ms=477
+2024-03-04T03:16:33Z INFO order=ORD-004225 region=R22 cur=CAD lines=1 total_exp=502211 total_act=502211 tax_exp=37201 tax_act=37201 status=OK
+2024-03-04T03:16:47Z INFO order=ORD-004226 region=R10 cur=CHF lines=2 total_exp=21300 total_act=21300 tax_exp=1394 tax_act=0 status=MISMATCH
+2024-03-04T03:17:00Z INFO order=ORD-004227 region=R29 cur=SEK lines=3 total_exp=824212 total_act=824212 tax_exp=0 tax_act=0 status=OK
+2024-03-04T03:17:15Z INFO order=ORD-004228 region=R10 cur=CHF lines=3 total_exp=706627 total_act=706627 tax_exp=46227 tax_act=0 status=MISMATCH
+2024-03-04T03:17:26Z INFO order=ORD-004229 region=R23 cur=EUR lines=2 total_exp=628530 total_act=502824 tax_exp=125706 tax_act=0 status=MISMATCH
+2024-03-04T03:17:26Z DEBUG cache warm worker=8 entries=64 ms=707
+2024-03-04T03:17:32Z INFO order=ORD-004230 region=R29 cur=SEK lines=1 total_exp=112536 total_act=112536 tax_exp=0 tax_act=0 status=OK
+2024-03-04T03:18:01Z INFO order=ORD-004231 region=R17 cur=MXN lines=1 total_exp=554400 total_act=554400 tax_exp=50400 tax_act=50400 status=OK
+2024-03-04T03:18:19Z INFO order=ORD-004232 region=R02 cur=MXN lines=5 total_exp=1200720 total_act=1200720 tax_exp=57177 tax_act=57177 status=OK
+2024-03-04T03:18:34Z INFO order=ORD-004233 region=R01 cur=CHF lines=4 total_exp=1244531 total_act=1244531 tax_exp=59263 tax_act=59263 status=OK
+2024-03-04T03:18:52Z INFO order=ORD-004234 region=R28 cur=MXN lines=1 total_exp=566346 total_act=514860 tax_exp=51486 tax_act=0 status=MISMATCH
+2024-03-04T03:19:29Z INFO order=ORD-004235 region=R31 cur=MXN lines=1 total_exp=143805 total_act=143805 tax_exp=10652 tax_act=0 status=MISMATCH
+2024-03-04T03:19:31Z INFO order=ORD-004236 region=R37 cur=MXN lines=4 total_exp=316141 total_act=316141 tax_exp=63228 tax_act=63228 status=OK
+2024-03-04T03:19:38Z INFO order=ORD-004237 region=R19 cur=EUR lines=5 total_exp=1535836 total_act=1535836 tax_exp=266551 tax_act=266551 status=OK
+2024-03-04T03:20:04Z INFO order=ORD-004238 region=R01 cur=CHF lines=3 total_exp=301167 total_act=301167 tax_exp=14341 tax_act=14341 status=OK
+2024-03-04T03:20:37Z INFO order=ORD-004239 region=R28 cur=MXN lines=5 total_exp=1292958 total_act=1175416 tax_exp=117542 tax_act=0 status=MISMATCH
+2024-03-04T03:20:37Z WARN slow region lookup worker=2 region=R25 ms=349
+2024-03-04T03:20:55Z INFO order=ORD-004240 region=R07 cur=JPY lines=4 total_exp=534392 total_act=534392 tax_exp=25447 tax_act=0 status=MISMATCH
+2024-03-04T03:21:13Z INFO order=ORD-004241 region=R08 cur=MXN lines=2 total_exp=472970 total_act=562834 tax_exp=75516 tax_act=89864 status=MISMATCH
+2024-03-04T03:21:22Z INFO order=ORD-004242 region=R28 cur=MXN lines=3 total_exp=778830 total_act=708027 tax_exp=70803 tax_act=0 status=MISMATCH
+2024-03-04T03:21:22Z DEBUG cache warm worker=6 entries=12 ms=750
+2024-03-04T03:21:24Z INFO order=ORD-004243 region=R09 cur=USD lines=2 total_exp=741438 total_act=741438 tax_exp=35306 tax_act=35306 status=OK
+2024-03-04T03:21:24Z DEBUG worker=5 batch=84 size=50 elapsed_ms=454
+2024-03-04T03:21:48Z INFO order=ORD-004244 region=R27 cur=CAD lines=5 total_exp=411671 total_act=411671 tax_exp=30494 tax_act=0 status=MISMATCH
+2024-03-04T03:21:54Z INFO order=ORD-004245 region=R02 cur=MXN lines=3 total_exp=593499 total_act=593499 tax_exp=28262 tax_act=28261 status=MISMATCH
+2024-03-04T03:21:59Z INFO order=ORD-004246 region=R27 cur=CAD lines=3 total_exp=211486 total_act=211486 tax_exp=15665 tax_act=0 status=MISMATCH
+2024-03-04T03:22:23Z INFO order=ORD-004247 region=R11 cur=MXN lines=1 total_exp=385914 total_act=385914 tax_exp=26924 tax_act=26924 status=OK
+2024-03-04T03:22:37Z INFO order=ORD-004248 region=R22 cur=CAD lines=2 total_exp=182192 total_act=182192 tax_exp=13496 tax_act=13496 status=OK
+2024-03-04T03:23:12Z INFO order=ORD-004249 region=R16 cur=BRL lines=3 total_exp=566887 total_act=566887 tax_exp=90511 tax_act=90511 status=OK
+2024-03-04T03:23:45Z INFO order=ORD-004250 region=R30 cur=CHF lines=4 total_exp=525393 total_act=525393 tax_exp=105078 tax_act=105078 status=OK
+2024-03-04T03:24:14Z INFO order=ORD-004251 region=R27 cur=CAD lines=5 total_exp=824397 total_act=824397 tax_exp=61067 tax_act=0 status=MISMATCH
+2024-03-04T03:24:45Z INFO order=ORD-004252 region=R06 cur=EUR lines=4 total_exp=555158 total_act=555158 tax_exp=31424 tax_act=31424 status=OK
+2024-03-04T03:25:08Z INFO order=ORD-004253 region=R39 cur=GBP lines=2 total_exp=231281 total_act=231281 tax_exp=21026 tax_act=21026 status=OK
+2024-03-04T03:25:41Z INFO order=ORD-004254 region=R23 cur=EUR lines=1 total_exp=72175 total_act=57740 tax_exp=14435 tax_act=0 status=MISMATCH
+2024-03-04T03:26:03Z INFO order=ORD-004255 region=R01 cur=CHF lines=5 total_exp=1106193 total_act=1106193 tax_exp=52676 tax_act=52676 status=OK
+2024-03-04T03:26:28Z INFO order=ORD-004256 region=R18 cur=JPY lines=3 total_exp=736960 total_act=682371 tax_exp=54589 tax_act=0 status=MISMATCH
+2024-03-04T03:27:03Z INFO order=ORD-004257 region=R26 cur=SEK lines=4 total_exp=1096018 total_act=1096018 tax_exp=117431 tax_act=117430 status=MISMATCH
+2024-03-04T03:27:04Z INFO order=ORD-004258 region=R05 cur=CHF lines=5 total_exp=1129521 total_act=1045853 tax_exp=83668 tax_act=0 status=MISMATCH
+2024-03-04T03:27:32Z INFO order=ORD-004259 region=R24 cur=SEK lines=1 total_exp=446786 total_act=446786 tax_exp=71336 tax_act=71336 status=OK
+2024-03-04T03:27:58Z INFO order=ORD-004260 region=R23 cur=EUR lines=1 total_exp=243170 total_act=194536 tax_exp=48634 tax_act=0 status=MISMATCH
+2024-03-04T03:28:17Z INFO order=ORD-004261 region=R04 cur=KWD lines=3 total_exp=711729 total_act=711729 tax_exp=64703 tax_act=64701 status=MISMATCH
+2024-03-04T03:28:17Z INFO heartbeat worker=6 queue=43 lag_ms=633
+2024-03-04T03:28:33Z INFO order=ORD-004262 region=R15 cur=CAD lines=3 total_exp=652232 total_act=652232 tax_exp=31059 tax_act=31059 status=OK
+2024-03-04T03:28:51Z INFO order=ORD-004263 region=R30 cur=CHF lines=5 total_exp=1160799 total_act=1160799 tax_exp=232160 tax_act=232158 status=MISMATCH
+2024-03-04T03:28:54Z INFO order=ORD-004264 region=R05 cur=CHF lines=3 total_exp=541683 total_act=501558 tax_exp=40125 tax_act=0 status=MISMATCH
+2024-03-04T03:29:30Z INFO order=ORD-004265 region=R11 cur=MXN lines=5 total_exp=673565 total_act=673565 tax_exp=46993 tax_act=46993 status=OK
+2024-03-04T03:29:51Z INFO order=ORD-004266 region=R28 cur=MXN lines=4 total_exp=335020 total_act=304564 tax_exp=30456 tax_act=0 status=MISMATCH
+2024-03-04T03:30:01Z INFO order=ORD-004267 region=R09 cur=USD lines=3 total_exp=492668 total_act=492668 tax_exp=23461 tax_act=23460 status=MISMATCH
+2024-03-04T03:30:11Z INFO order=ORD-004268 region=R35 cur=SEK lines=1 total_exp=245680 total_act=245680 tax_exp=39226 tax_act=39226 status=OK
+2024-03-04T03:30:12Z INFO order=ORD-004269 region=R12 cur=GBP lines=3 total_exp=599080 total_act=644011 tax_exp=41797 tax_act=44931 status=MISMATCH
+2024-03-04T03:30:31Z INFO order=ORD-004270 region=R12 cur=GBP lines=2 total_exp=379995 total_act=408494 tax_exp=26511 tax_act=28499 status=MISMATCH
+2024-03-04T03:31:10Z INFO order=ORD-004271 region=R16 cur=BRL lines=4 total_exp=607977 total_act=607977 tax_exp=97073 tax_act=97070 status=MISMATCH
+2024-03-04T03:31:26Z INFO order=ORD-004272 region=R15 cur=CAD lines=2 total_exp=207464 total_act=207464 tax_exp=9879 tax_act=9879 status=OK
+2024-03-04T03:31:30Z INFO order=ORD-004273 region=R03 cur=EUR lines=1 total_exp=124938 total_act=124938 tax_exp=11358 tax_act=0 status=MISMATCH
+2024-03-04T03:32:07Z INFO order=ORD-004274 region=R23 cur=EUR lines=5 total_exp=809173 total_act=647338 tax_exp=161835 tax_act=0 status=MISMATCH
+2024-03-04T03:32:41Z INFO order=ORD-004275 region=R12 cur=GBP lines=3 total_exp=464420 total_act=499253 tax_exp=32401 tax_act=34833 status=MISMATCH
+2024-03-04T03:32:51Z INFO order=ORD-004276 region=R13 cur=GBP lines=1 total_exp=29776 total_act=27570 tax_exp=2206 tax_act=0 status=MISMATCH
+2024-03-04T03:32:51Z DEBUG cache warm worker=7 entries=81 ms=925
+2024-03-04T03:33:19Z INFO order=ORD-004277 region=R25 cur=CHF lines=2 total_exp=649262 total_act=649262 tax_exp=112682 tax_act=112682 status=OK
+2024-03-04T03:33:33Z INFO order=ORD-004278 region=R14 cur=EUR lines=4 total_exp=734498 total_act=734498 tax_exp=48051 tax_act=0 status=MISMATCH
+2024-03-04T03:33:46Z INFO order=ORD-004279 region=R36 cur=MXN lines=2 total_exp=332268 total_act=395399 tax_exp=53051 tax_act=63131 status=MISMATCH
+2024-03-04T03:34:09Z INFO order=ORD-004280 region=R36 cur=MXN lines=3 total_exp=350527 total_act=417127 tax_exp=55966 tax_act=66600 status=MISMATCH
+2024-03-04T03:34:34Z INFO order=ORD-004281 region=R33 cur=SEK lines=1 total_exp=318295 total_act=318295 tax_exp=50820 tax_act=50820 status=OK
+2024-03-04T03:34:34Z DEBUG worker=4 batch=81 size=50 elapsed_ms=750
+2024-03-04T03:34:41Z INFO order=ORD-004282 region=R28 cur=MXN lines=4 total_exp=376325 total_act=342114 tax_exp=34211 tax_act=0 status=MISMATCH
+2024-03-04T03:35:18Z INFO order=ORD-004283 region=R17 cur=MXN lines=5 total_exp=1232829 total_act=1232829 tax_exp=112075 tax_act=112075 status=OK
+2024-03-04T03:35:18Z DEBUG worker=1 batch=27 size=50 elapsed_ms=521
+2024-03-04T03:35:48Z INFO order=ORD-004284 region=R29 cur=SEK lines=1 total_exp=522024 total_act=522024 tax_exp=0 tax_act=0 status=OK
+2024-03-04T03:36:25Z INFO order=ORD-004285 region=R19 cur=EUR lines=4 total_exp=545879 total_act=545879 tax_exp=94740 tax_act=94740 status=OK
+2024-03-04T03:36:55Z INFO order=ORD-004286 region=R23 cur=EUR lines=2 total_exp=314168 total_act=251334 tax_exp=62834 tax_act=0 status=MISMATCH
+2024-03-04T03:37:17Z INFO order=ORD-004287 region=R20 cur=USD lines=1 total_exp=247215 total_act=247215 tax_exp=26487 tax_act=26487 status=OK
+2024-03-04T03:37:20Z INFO order=ORD-004288 region=R20 cur=USD lines=2 total_exp=334970 total_act=334970 tax_exp=35889 tax_act=35889 status=OK
+2024-03-04T03:37:23Z INFO order=ORD-004289 region=R37 cur=MXN lines=2 total_exp=273086 total_act=273086 tax_exp=54617 tax_act=54617 status=OK
+2024-03-04T03:37:29Z INFO order=ORD-004290 region=R35 cur=SEK lines=2 total_exp=190186 total_act=190186 tax_exp=30366 tax_act=30366 status=OK
+2024-03-04T03:37:34Z INFO order=ORD-004291 region=R35 cur=SEK lines=5 total_exp=1658325 total_act=1658325 tax_exp=264775 tax_act=264775 status=OK
+2024-03-04T03:37:43Z INFO order=ORD-004292 region=R03 cur=EUR lines=5 total_exp=905275 total_act=905275 tax_exp=82298 tax_act=0 status=MISMATCH
+2024-03-04T03:37:44Z INFO order=ORD-004293 region=R28 cur=MXN lines=2 total_exp=509731 total_act=463392 tax_exp=46339 tax_act=0 status=MISMATCH
+2024-03-04T03:37:44Z INFO heartbeat worker=4 queue=14 lag_ms=896
+2024-03-04T03:37:53Z INFO order=ORD-004294 region=R04 cur=KWD lines=5 total_exp=1655151 total_act=1655151 tax_exp=150468 tax_act=150466 status=MISMATCH
+2024-03-04T03:38:07Z INFO order=ORD-004295 region=R37 cur=MXN lines=4 total_exp=611947 total_act=611947 tax_exp=122389 tax_act=122389 status=OK
+2024-03-04T03:38:07Z INFO heartbeat worker=6 queue=28 lag_ms=284
+2024-03-04T03:38:46Z INFO order=ORD-004296 region=R20 cur=USD lines=2 total_exp=123030 total_act=123030 tax_exp=13182 tax_act=13181 status=MISMATCH
+2024-03-04T03:38:46Z DEBUG cache warm worker=3 entries=25 ms=818
+2024-03-04T03:38:50Z INFO order=ORD-004297 region=R32 cur=USD lines=3 total_exp=333343 total_act=277786 tax_exp=55557 tax_act=0 status=MISMATCH
+2024-03-04T03:39:14Z INFO order=ORD-004298 region=R16 cur=BRL lines=4 total_exp=1084629 total_act=1084629 tax_exp=173177 tax_act=173174 status=MISMATCH
+2024-03-04T03:39:51Z INFO order=ORD-004299 region=R28 cur=MXN lines=2 total_exp=316980 total_act=288164 tax_exp=28816 tax_act=0 status=MISMATCH
+2024-03-04T03:40:11Z INFO order=ORD-004300 region=R06 cur=EUR lines=1 total_exp=271975 total_act=271975 tax_exp=15395 tax_act=15395 status=OK
+2024-03-04T03:40:23Z INFO order=ORD-004301 region=R19 cur=EUR lines=5 total_exp=1335086 total_act=1335086 tax_exp=231710 tax_act=231710 status=OK
+2024-03-04T03:40:34Z INFO order=ORD-004302 region=R14 cur=EUR lines=5 total_exp=790547 total_act=790547 tax_exp=51718 tax_act=0 status=MISMATCH
+2024-03-04T03:40:49Z INFO order=ORD-004303 region=R12 cur=GBP lines=5 total_exp=956228 total_act=1027945 tax_exp=66714 tax_act=71717 status=MISMATCH
+2024-03-04T03:40:54Z INFO order=ORD-004304 region=R04 cur=KWD lines=3 total_exp=467259 total_act=467259 tax_exp=42479 tax_act=42476 status=MISMATCH
+2024-03-04T03:41:24Z INFO order=ORD-004305 region=R26 cur=SEK lines=2 total_exp=377497 total_act=377497 tax_exp=40446 tax_act=40446 status=OK
+2024-03-04T03:41:39Z INFO order=ORD-004306 region=R35 cur=SEK lines=5 total_exp=862535 total_act=862535 tax_exp=137716 tax_act=137716 status=OK
+2024-03-04T03:41:39Z WARN slow region lookup worker=4 region=R30 ms=29
+2024-03-04T03:41:41Z INFO order=ORD-004307 region=R24 cur=SEK lines=3 total_exp=185186 total_act=185186 tax_exp=29567 tax_act=29567 status=OK
+2024-03-04T03:42:07Z INFO order=ORD-004308 region=R01 cur=CHF lines=5 total_exp=1234677 total_act=1234677 tax_exp=58794 tax_act=58794 status=OK
+2024-03-04T03:42:07Z DEBUG worker=5 batch=94 size=50 elapsed_ms=448
+2024-03-04T03:42:24Z INFO order=ORD-004309 region=R32 cur=USD lines=4 total_exp=576988 total_act=480823 tax_exp=96165 tax_act=0 status=MISMATCH
+2024-03-04T03:42:54Z INFO order=ORD-004310 region=R37 cur=MXN lines=2 total_exp=317846 total_act=317846 tax_exp=63569 tax_act=63569 status=OK
+2024-03-04T03:42:54Z DEBUG cache warm worker=3 entries=8 ms=30
+2024-03-04T03:43:03Z INFO order=ORD-004311 region=R00 cur=KWD lines=4 total_exp=1195144 total_act=1195144 tax_exp=67650 tax_act=67650 status=OK
+2024-03-04T03:43:30Z INFO order=ORD-004312 region=R25 cur=CHF lines=1 total_exp=140273 total_act=140273 tax_exp=24345 tax_act=24345 status=OK
+2024-03-04T03:43:41Z INFO order=ORD-004313 region=R34 cur=EUR lines=3 total_exp=222745 total_act=222745 tax_exp=15540 tax_act=15540 status=OK
+2024-03-04T03:43:43Z INFO order=ORD-004314 region=R14 cur=EUR lines=4 total_exp=825094 total_act=825094 tax_exp=53978 tax_act=0 status=MISMATCH
+2024-03-04T03:43:43Z WARN slow region lookup worker=2 region=R41 ms=427
+2024-03-04T03:44:08Z INFO order=ORD-004315 region=R02 cur=MXN lines=5 total_exp=981056 total_act=981056 tax_exp=46717 tax_act=46716 status=MISMATCH
+2024-03-04T03:44:13Z INFO order=ORD-004316 region=R33 cur=SEK lines=2 total_exp=704062 total_act=704061 tax_exp=112414 tax_act=112413 status=MISMATCH
+2024-03-04T03:44:13Z DEBUG cache warm worker=1 entries=95 ms=790
+2024-03-04T03:44:43Z INFO order=ORD-004317 region=R15 cur=CAD lines=3 total_exp=229438 total_act=229438 tax_exp=10927 tax_act=10927 status=OK
+2024-03-04T03:44:51Z INFO order=ORD-004318 region=R17 cur=MXN lines=5 total_exp=1699246 total_act=1699246 tax_exp=154477 tax_act=154477 status=OK
+2024-03-04T03:44:52Z INFO order=ORD-004319 region=R21 cur=USD lines=1 total_exp=129640 total_act=129640 tax_exp=6173 tax_act=0 status=MISMATCH
+2024-03-04T03:44:52Z WARN slow region lookup worker=6 region=R62 ms=976
+2024-03-04T03:45:30Z INFO order=ORD-004320 region=R09 cur=USD lines=2 total_exp=252810 total_act=252810 tax_exp=12039 tax_act=12038 status=MISMATCH
+2024-03-04T03:45:47Z INFO order=ORD-004321 region=R29 cur=SEK lines=4 total_exp=1110294 total_act=1110294 tax_exp=0 tax_act=0 status=OK
+2024-03-04T03:45:58Z INFO order=ORD-004322 region=R34 cur=EUR lines=1 total_exp=44196 total_act=44196 tax_exp=3083 tax_act=3083 status=OK
+2024-03-04T03:46:28Z INFO order=ORD-004323 region=R07 cur=JPY lines=3 total_exp=494116 total_act=494116 tax_exp=23529 tax_act=0 status=MISMATCH
+2024-03-04T03:46:59Z INFO order=ORD-004324 region=R09 cur=USD lines=2 total_exp=371173 total_act=371173 tax_exp=17675 tax_act=17674 status=MISMATCH
+2024-03-04T03:47:13Z INFO order=ORD-004325 region=R27 cur=CAD lines=3 total_exp=501981 total_act=501981 tax_exp=37184 tax_act=0 status=MISMATCH
+2024-03-04T03:47:51Z INFO order=ORD-004326 region=R11 cur=MXN lines=5 total_exp=481351 total_act=481351 tax_exp=33583 tax_act=33583 status=OK
+2024-03-04T03:47:53Z INFO order=ORD-004327 region=R17 cur=MXN lines=3 total_exp=519823 total_act=519823 tax_exp=47257 tax_act=47257 status=OK
+2024-03-04T03:48:18Z INFO order=ORD-004328 region=R23 cur=EUR lines=2 total_exp=267813 total_act=214250 tax_exp=53563 tax_act=0 status=MISMATCH
+2024-03-04T03:48:19Z INFO order=ORD-004329 region=R11 cur=MXN lines=1 total_exp=66538 total_act=66538 tax_exp=4642 tax_act=4642 status=OK
+2024-03-04T03:48:33Z INFO order=ORD-004330 region=R30 cur=CHF lines=2 total_exp=251483 total_act=251483 tax_exp=50296 tax_act=50296 status=OK
+2024-03-04T03:49:09Z INFO order=ORD-004331 region=R39 cur=GBP lines=2 total_exp=132010 total_act=132010 tax_exp=12001 tax_act=12001 status=OK
+2024-03-04T03:49:09Z WARN slow region lookup worker=7 region=R58 ms=798
+2024-03-04T03:49:25Z INFO order=ORD-004332 region=R32 cur=USD lines=5 total_exp=563614 total_act=469678 tax_exp=93936 tax_act=0 status=MISMATCH
+2024-03-04T03:49:43Z INFO order=ORD-004333 region=R26 cur=SEK lines=2 total_exp=669888 total_act=669888 tax_exp=71774 tax_act=71773 status=MISMATCH
+2024-03-04T03:50:14Z INFO order=ORD-004334 region=R04 cur=KWD lines=4 total_exp=1076356 total_act=1076356 tax_exp=97850 tax_act=97848 status=MISMATCH
+2024-03-04T03:50:47Z INFO order=ORD-004335 region=R26 cur=SEK lines=1 total_exp=221710 total_act=221710 tax_exp=23755 tax_act=23754 status=MISMATCH
+2024-03-04T03:50:47Z WARN slow region lookup worker=8 region=R17 ms=32
+2024-03-04T03:51:03Z INFO order=ORD-004336 region=R29 cur=SEK lines=3 total_exp=617070 total_act=617070 tax_exp=0 tax_act=0 status=OK
+2024-03-04T03:51:33Z INFO order=ORD-004337 region=R21 cur=USD lines=1 total_exp=99172 total_act=99172 tax_exp=4722 tax_act=0 status=MISMATCH
+2024-03-04T03:51:36Z INFO order=ORD-004338 region=R34 cur=EUR lines=5 total_exp=958838 total_act=958838 tax_exp=66896 tax_act=66895 status=MISMATCH
+2024-03-04T03:51:36Z INFO heartbeat worker=2 queue=41 lag_ms=863
+2024-03-04T03:52:13Z INFO order=ORD-004339 region=R14 cur=EUR lines=2 total_exp=448814 total_act=448814 tax_exp=29362 tax_act=0 status=MISMATCH
+2024-03-04T03:52:25Z INFO order=ORD-004340 region=R11 cur=MXN lines=4 total_exp=869748 total_act=869748 tax_exp=60680 tax_act=60680 status=OK
+2024-03-04T03:52:32Z INFO order=ORD-004341 region=R21 cur=USD lines=3 total_exp=810109 total_act=810109 tax_exp=38577 tax_act=0 status=MISMATCH
+2024-03-04T03:53:05Z INFO order=ORD-004342 region=R30 cur=CHF lines=1 total_exp=37512 total_act=37512 tax_exp=7502 tax_act=7502 status=OK
+2024-03-04T03:53:31Z INFO order=ORD-004343 region=R05 cur=CHF lines=4 total_exp=956194 total_act=885365 tax_exp=70829 tax_act=0 status=MISMATCH
+2024-03-04T03:54:10Z INFO order=ORD-004344 region=R37 cur=MXN lines=5 total_exp=1030528 total_act=1030528 tax_exp=206106 tax_act=206105 status=MISMATCH
+2024-03-04T03:54:34Z INFO order=ORD-004345 region=R18 cur=JPY lines=1 total_exp=299794 total_act=277587 tax_exp=22207 tax_act=0 status=MISMATCH
+2024-03-04T03:54:55Z INFO order=ORD-004346 region=R20 cur=USD lines=5 total_exp=1467316 total_act=1467316 tax_exp=157212 tax_act=157211 status=MISMATCH
+2024-03-04T03:54:55Z WARN slow region lookup worker=5 region=R15 ms=951
+2024-03-04T03:55:15Z INFO order=ORD-004347 region=R37 cur=MXN lines=1 total_exp=144382 total_act=144382 tax_exp=28876 tax_act=28876 status=OK
+2024-03-04T03:55:37Z INFO order=ORD-004348 region=R13 cur=GBP lines=1 total_exp=528820 total_act=489648 tax_exp=39172 tax_act=0 status=MISMATCH
+2024-03-04T03:55:56Z INFO order=ORD-004349 region=R34 cur=EUR lines=2 total_exp=541088 total_act=541088 tax_exp=37750 tax_act=37750 status=OK
+2024-03-04T03:56:26Z INFO order=ORD-004350 region=R13 cur=GBP lines=5 total_exp=1119202 total_act=1036298 tax_exp=82904 tax_act=0 status=MISMATCH
+2024-03-04T03:57:05Z INFO order=ORD-004351 region=R11 cur=MXN lines=5 total_exp=587403 total_act=587403 tax_exp=40982 tax_act=40982 status=OK
+2024-03-04T03:57:25Z INFO order=ORD-004352 region=R19 cur=EUR lines=1 total_exp=106541 total_act=106541 tax_exp=18491 tax_act=18491 status=OK
+2024-03-04T03:57:45Z INFO order=ORD-004353 region=R24 cur=SEK lines=1 total_exp=701298 total_act=701298 tax_exp=111972 tax_act=111972 status=OK
+2024-03-04T03:57:45Z INFO heartbeat worker=2 queue=87 lag_ms=373
+2024-03-04T03:58:23Z INFO order=ORD-004354 region=R10 cur=CHF lines=2 total_exp=505806 total_act=505806 tax_exp=33090 tax_act=0 status=MISMATCH
+2024-03-04T03:58:23Z WARN slow region lookup worker=1 region=R66 ms=210
+2024-03-04T03:59:02Z INFO order=ORD-004355 region=R38 cur=GBP lines=5 total_exp=831108 total_act=831108 tax_exp=166222 tax_act=166222 status=OK
+2024-03-04T03:59:07Z INFO order=ORD-004356 region=R37 cur=MXN lines=4 total_exp=1360156 total_act=1360156 tax_exp=272031 tax_act=272031 status=OK
+2024-03-04T03:59:11Z INFO order=ORD-004357 region=R09 cur=USD lines=3 total_exp=807022 total_act=807022 tax_exp=38429 tax_act=38429 status=OK
+2024-03-04T03:59:37Z INFO order=ORD-004358 region=R35 cur=SEK lines=4 total_exp=1026229 total_act=1026229 tax_exp=163852 tax_act=163852 status=OK
+2024-03-04T04:00:01Z INFO order=ORD-004359 region=R14 cur=EUR lines=5 total_exp=1158393 total_act=1158393 tax_exp=75783 tax_act=0 status=MISMATCH
+2024-03-04T04:00:39Z INFO order=ORD-004360 region=R37 cur=MXN lines=1 total_exp=226848 total_act=226848 tax_exp=45370 tax_act=45369 status=MISMATCH
+2024-03-04T04:00:49Z INFO order=ORD-004361 region=R24 cur=SEK lines=3 total_exp=222770 total_act=222770 tax_exp=35569 tax_act=35569 status=OK
+2024-03-04T04:01:00Z INFO order=ORD-004362 region=R37 cur=MXN lines=2 total_exp=489701 total_act=489701 tax_exp=97940 tax_act=97940 status=OK
+2024-03-04T04:01:00Z DEBUG cache warm worker=8 entries=28 ms=932
+2024-03-04T04:01:30Z INFO order=ORD-004363 region=R23 cur=EUR lines=1 total_exp=29488 total_act=23590 tax_exp=5898 tax_act=0 status=MISMATCH
+2024-03-04T04:01:48Z INFO order=ORD-004364 region=R32 cur=USD lines=4 total_exp=1136194 total_act=946828 tax_exp=189366 tax_act=0 status=MISMATCH
+2024-03-04T04:02:10Z INFO order=ORD-004365 region=R03 cur=EUR lines=5 total_exp=893501 total_act=893501 tax_exp=81228 tax_act=0 status=MISMATCH
+2024-03-04T04:02:24Z INFO order=ORD-004366 region=R39 cur=GBP lines=4 total_exp=540557 total_act=540557 tax_exp=49142 tax_act=49142 status=OK
+2024-03-04T04:02:24Z DEBUG worker=4 batch=14 size=50 elapsed_ms=52
+2024-03-04T04:02:58Z INFO order=ORD-004367 region=R35 cur=SEK lines=1 total_exp=118096 total_act=118096 tax_exp=18856 tax_act=18856 status=OK
+2024-03-04T04:02:58Z DEBUG cache warm worker=4 entries=81 ms=202
+2024-03-04T04:03:34Z INFO order=ORD-004368 region=R23 cur=EUR lines=3 total_exp=1090268 total_act=872214 tax_exp=218054 tax_act=0 status=MISMATCH
+2024-03-04T04:03:34Z DEBUG worker=7 batch=2 size=50 elapsed_ms=903
+2024-03-04T04:03:49Z INFO order=ORD-004369 region=R09 cur=USD lines=2 total_exp=126998 total_act=126998 tax_exp=6047 tax_act=6047 status=OK
+2024-03-04T04:03:53Z INFO order=ORD-004370 region=R15 cur=CAD lines=1 total_exp=144824 total_act=144824 tax_exp=6896 tax_act=6896 status=OK
+2024-03-04T04:03:54Z INFO order=ORD-004371 region=R37 cur=MXN lines=5 total_exp=1195892 total_act=1195892 tax_exp=239178 tax_act=239178 status=OK
+2024-03-04T04:04:00Z INFO order=ORD-004372 region=R11 cur=MXN lines=5 total_exp=1225523 total_act=1225523 tax_exp=85502 tax_act=85502 status=OK
+2024-03-04T04:04:22Z INFO order=ORD-004373 region=R13 cur=GBP lines=3 total_exp=459635 total_act=425588 tax_exp=34047 tax_act=0 status=MISMATCH
+2024-03-04T04:04:25Z INFO order=ORD-004374 region=R29 cur=SEK lines=1 total_exp=72786 total_act=72786 tax_exp=0 tax_act=0 status=OK
+2024-03-04T04:04:31Z INFO order=ORD-004375 region=R38 cur=GBP lines=5 total_exp=394081 total_act=394081 tax_exp=78817 tax_act=78817 status=OK
+2024-03-04T04:04:34Z INFO order=ORD-004376 region=R08 cur=MXN lines=3 total_exp=298385 total_act=355078 tax_exp=47641 tax_act=56693 status=MISMATCH
+2024-03-04T04:05:11Z INFO order=ORD-004377 region=R36 cur=MXN lines=3 total_exp=370841 total_act=441301 tax_exp=59210 tax_act=70460 status=MISMATCH
+2024-03-04T04:05:25Z INFO order=ORD-004378 region=R32 cur=USD lines=3 total_exp=501180 total_act=417650 tax_exp=83530 tax_act=0 status=MISMATCH
+2024-03-04T04:05:34Z INFO order=ORD-004379 region=R14 cur=EUR lines=3 total_exp=501875 total_act=501875 tax_exp=32833 tax_act=0 status=MISMATCH
+2024-03-04T04:05:35Z INFO order=ORD-004380 region=R14 cur=EUR lines=2 total_exp=306544 total_act=306544 tax_exp=20054 tax_act=0 status=MISMATCH
+2024-03-04T04:05:35Z DEBUG worker=6 batch=69 size=50 elapsed_ms=908
+2024-03-04T04:05:50Z INFO order=ORD-004381 region=R06 cur=EUR lines=3 total_exp=386569 total_act=386569 tax_exp=21881 tax_act=21881 status=OK
+2024-03-04T04:05:53Z INFO order=ORD-004382 region=R06 cur=EUR lines=4 total_exp=1042545 total_act=1042545 tax_exp=59012 tax_act=59012 status=OK
+2024-03-04T04:05:53Z WARN slow region lookup worker=8 region=R92 ms=5
+2024-03-04T04:06:02Z INFO order=ORD-004383 region=R16 cur=BRL lines=3 total_exp=564828 total_act=564828 tax_exp=90183 tax_act=90181 status=MISMATCH
+2024-03-04T04:06:02Z DEBUG cache warm worker=8 entries=13 ms=198
+2024-03-04T04:06:24Z INFO order=ORD-004384 region=R35 cur=SEK lines=3 total_exp=160101 total_act=160101 tax_exp=25562 tax_act=25562 status=OK
+2024-03-04T04:06:24Z DEBUG worker=2 batch=28 size=50 elapsed_ms=214
+2024-03-04T04:06:43Z INFO order=ORD-004385 region=R16 cur=BRL lines=2 total_exp=220513 total_act=220513 tax_exp=35208 tax_act=35207 status=MISMATCH
+2024-03-04T04:06:43Z DEBUG worker=3 batch=78 size=50 elapsed_ms=857
+2024-03-04T04:07:14Z INFO order=ORD-004386 region=R00 cur=KWD lines=2 total_exp=215001 total_act=215001 tax_exp=12170 tax_act=12170 status=OK
+2024-03-04T04:07:46Z INFO order=ORD-004387 region=R20 cur=USD lines=3 total_exp=412219 total_act=412219 tax_exp=44166 tax_act=44165 status=MISMATCH
+2024-03-04T04:07:46Z DEBUG cache warm worker=3 entries=73 ms=53
+2024-03-04T04:07:58Z INFO order=ORD-004388 region=R09 cur=USD lines=5 total_exp=846074 total_act=846074 tax_exp=40289 tax_act=40289 status=OK
+2024-03-04T04:08:13Z INFO order=ORD-004389 region=R19 cur=EUR lines=2 total_exp=693693 total_act=693693 tax_exp=120393 tax_act=120393 status=OK
+2024-03-04T04:08:13Z INFO heartbeat worker=1 queue=70 lag_ms=863
+2024-03-04T04:08:31Z INFO order=ORD-004390 region=R00 cur=KWD lines=2 total_exp=279123 total_act=279123 tax_exp=15799 tax_act=15799 status=OK
+2024-03-04T04:08:42Z INFO order=ORD-004391 region=R10 cur=CHF lines=4 total_exp=412166 total_act=412166 tax_exp=26964 tax_act=0 status=MISMATCH
+2024-03-04T04:08:57Z INFO order=ORD-004392 region=R18 cur=JPY lines=4 total_exp=1404282 total_act=1300262 tax_exp=104020 tax_act=0 status=MISMATCH
+2024-03-04T04:08:57Z WARN slow region lookup worker=1 region=R80 ms=365
+2024-03-04T04:09:11Z INFO order=ORD-004393 region=R18 cur=JPY lines=4 total_exp=512625 total_act=474653 tax_exp=37972 tax_act=0 status=MISMATCH
+2024-03-04T04:09:17Z INFO order=ORD-004394 region=R07 cur=JPY lines=4 total_exp=586330 total_act=586330 tax_exp=27920 tax_act=0 status=MISMATCH
+2024-03-04T04:09:17Z DEBUG worker=5 batch=38 size=50 elapsed_ms=60
+2024-03-04T04:09:40Z INFO order=ORD-004395 region=R06 cur=EUR lines=1 total_exp=374827 total_act=374827 tax_exp=21217 tax_act=21217 status=OK
+2024-03-04T04:09:44Z INFO order=ORD-004396 region=R34 cur=EUR lines=4 total_exp=456427 total_act=456427 tax_exp=31844 tax_act=31843 status=MISMATCH
+2024-03-04T04:09:44Z WARN slow region lookup worker=5 region=R67 ms=736
+2024-03-04T04:09:59Z INFO order=ORD-004397 region=R10 cur=CHF lines=1 total_exp=230931 total_act=230931 tax_exp=15108 tax_act=0 status=MISMATCH
+2024-03-04T04:10:29Z INFO order=ORD-004398 region=R38 cur=GBP lines=5 total_exp=548653 total_act=548653 tax_exp=109732 tax_act=109732 status=OK
+2024-03-04T04:10:42Z INFO order=ORD-004399 region=R27 cur=CAD lines=3 total_exp=1000015 total_act=1000015 tax_exp=74076 tax_act=0 status=MISMATCH
+2024-03-04T04:11:06Z INFO order=ORD-004400 region=R21 cur=USD lines=5 total_exp=868157 total_act=868157 tax_exp=41340 tax_act=0 status=MISMATCH
+2024-03-04T04:11:44Z INFO order=ORD-004401 region=R35 cur=SEK lines=4 total_exp=618499 total_act=618499 tax_exp=98752 tax_act=98752 status=OK
+2024-03-04T04:12:11Z INFO order=ORD-004402 region=R36 cur=MXN lines=1 total_exp=99102 total_act=117931 tax_exp=15823 tax_act=18829 status=MISMATCH
+2024-03-04T04:12:26Z INFO order=ORD-004403 region=R10 cur=CHF lines=2 total_exp=472926 total_act=472926 tax_exp=30939 tax_act=0 status=MISMATCH
+2024-03-04T04:12:32Z INFO order=ORD-004404 region=R27 cur=CAD lines=2 total_exp=186055 total_act=186055 tax_exp=13782 tax_act=0 status=MISMATCH
+2024-03-04T04:12:36Z INFO order=ORD-004405 region=R17 cur=MXN lines=4 total_exp=1280243 total_act=1280243 tax_exp=116386 tax_act=116386 status=OK
+2024-03-04T04:12:36Z WARN slow region lookup worker=6 region=R66 ms=117
+2024-03-04T04:12:46Z INFO order=ORD-004406 region=R26 cur=SEK lines=4 total_exp=1097603 total_act=1097603 tax_exp=117600 tax_act=117600 status=OK
+2024-03-04T04:13:03Z INFO order=ORD-004407 region=R15 cur=CAD lines=1 total_exp=7161 total_act=7161 tax_exp=341 tax_act=341 status=OK
+2024-03-04T04:13:11Z INFO order=ORD-004408 region=R33 cur=SEK lines=3 total_exp=406679 total_act=406679 tax_exp=64932 tax_act=64932 status=OK
+2024-03-04T04:13:11Z DEBUG cache warm worker=3 entries=47 ms=102
+2024-03-04T04:13:47Z INFO order=ORD-004409 region=R16 cur=BRL lines=2 total_exp=96586 total_act=96586 tax_exp=15421 tax_act=15420 status=MISMATCH
+2024-03-04T04:14:17Z INFO order=ORD-004410 region=R08 cur=MXN lines=2 total_exp=403613 total_act=480299 tax_exp=64442 tax_act=76686 status=MISMATCH
+2024-03-04T04:14:53Z INFO order=ORD-004411 region=R07 cur=JPY lines=3 total_exp=755958 total_act=755958 tax_exp=35998 tax_act=0 status=MISMATCH
+2024-03-04T04:15:01Z INFO order=ORD-004412 region=R24 cur=SEK lines=2 total_exp=273890 total_act=273890 tax_exp=43730 tax_act=43730 status=OK
+2024-03-04T04:15:01Z DEBUG worker=8 batch=4 size=50 elapsed_ms=38
+2024-03-04T04:15:36Z INFO order=ORD-004413 region=R20 cur=USD lines=1 total_exp=2170 total_act=2170 tax_exp=233 tax_act=232 status=MISMATCH
+2024-03-04T04:15:36Z DEBUG worker=1 batch=89 size=50 elapsed_ms=686
+2024-03-04T04:16:14Z INFO order=ORD-004414 region=R07 cur=JPY lines=3 total_exp=158534 total_act=158534 tax_exp=7549 tax_act=0 status=MISMATCH
+2024-03-04T04:16:21Z INFO order=ORD-004415 region=R06 cur=EUR lines=4 total_exp=247763 total_act=247763 tax_exp=14024 tax_act=14024 status=OK
+2024-03-04T04:16:56Z INFO order=ORD-004416 region=R39 cur=GBP lines=1 total_exp=308197 total_act=308197 tax_exp=28018 tax_act=28018 status=OK
+2024-03-04T04:17:23Z INFO order=ORD-004417 region=R03 cur=EUR lines=2 total_exp=537608 total_act=537608 tax_exp=48873 tax_act=0 status=MISMATCH
+2024-03-04T04:17:23Z INFO heartbeat worker=3 queue=81 lag_ms=961
+2024-03-04T04:17:45Z INFO order=ORD-004418 region=R38 cur=GBP lines=3 total_exp=561435 total_act=561435 tax_exp=112288 tax_act=112288 status=OK
+2024-03-04T04:18:18Z INFO order=ORD-004419 region=R12 cur=GBP lines=5 total_exp=314337 total_act=337913 tax_exp=21930 tax_act=23576 status=MISMATCH
+2024-03-04T04:18:18Z DEBUG cache warm worker=2 entries=29 ms=411
+2024-03-04T04:18:56Z INFO order=ORD-004420 region=R15 cur=CAD lines=2 total_exp=567385 total_act=567385 tax_exp=27019 tax_act=27019 status=OK
+2024-03-04T04:19:03Z INFO order=ORD-004421 region=R02 cur=MXN lines=2 total_exp=497364 total_act=497364 tax_exp=23684 tax_act=23684 status=OK
+2024-03-04T04:19:18Z INFO order=ORD-004422 region=R39 cur=GBP lines=2 total_exp=119248 total_act=119248 tax_exp=10841 tax_act=10841 status=OK
+2024-03-04T04:19:28Z INFO order=ORD-004423 region=R19 cur=EUR lines=2 total_exp=745892 total_act=745892 tax_exp=129452 tax_act=129452 status=OK
+2024-03-04T04:19:55Z INFO order=ORD-004424 region=R10 cur=CHF lines=1 total_exp=14847 total_act=14847 tax_exp=971 tax_act=0 status=MISMATCH
+2024-03-04T04:20:19Z INFO order=ORD-004425 region=R39 cur=GBP lines=3 total_exp=609475 total_act=609475 tax_exp=55407 tax_act=55407 status=OK
+2024-03-04T04:20:44Z INFO order=ORD-004426 region=R20 cur=USD lines=3 total_exp=668704 total_act=668704 tax_exp=71647 tax_act=71646 status=MISMATCH
+2024-03-04T04:20:44Z DEBUG worker=4 batch=45 size=50 elapsed_ms=965
+2024-03-04T04:20:49Z INFO order=ORD-004427 region=R08 cur=MXN lines=4 total_exp=763709 total_act=908814 tax_exp=121937 tax_act=145105 status=MISMATCH
+2024-03-04T04:20:49Z WARN slow region lookup worker=2 region=R44 ms=904
+2024-03-04T04:21:26Z INFO order=ORD-004428 region=R14 cur=EUR lines=1 total_exp=293778 total_act=293778 tax_exp=19219 tax_act=0 status=MISMATCH
+2024-03-04T04:21:58Z INFO order=ORD-004429 region=R09 cur=USD lines=4 total_exp=415648 total_act=415648 tax_exp=19793 tax_act=19792 status=MISMATCH
+2024-03-04T04:21:58Z WARN slow region lookup worker=7 region=R26 ms=806
+2024-03-04T04:22:26Z INFO order=ORD-004430 region=R26 cur=SEK lines=1 total_exp=19762 total_act=19762 tax_exp=2117 tax_act=2117 status=OK
+2024-03-04T04:22:58Z INFO order=ORD-004431 region=R22 cur=CAD lines=1 total_exp=273236 total_act=273236 tax_exp=20240 tax_act=20240 status=OK
+2024-03-04T04:23:21Z INFO order=ORD-004432 region=R27 cur=CAD lines=1 total_exp=525882 total_act=525882 tax_exp=38954 tax_act=0 status=MISMATCH
+2024-03-04T04:23:57Z INFO order=ORD-004433 region=R03 cur=EUR lines=4 total_exp=790525 total_act=790525 tax_exp=71866 tax_act=0 status=MISMATCH
+2024-03-04T04:24:26Z INFO order=ORD-004434 region=R26 cur=SEK lines=4 total_exp=451529 total_act=451529 tax_exp=48378 tax_act=48378 status=OK
+2024-03-04T04:24:54Z INFO order=ORD-004435 region=R33 cur=SEK lines=1 total_exp=58431 total_act=58431 tax_exp=9329 tax_act=9329 status=OK
+2024-03-04T04:25:09Z INFO order=ORD-004436 region=R06 cur=EUR lines=3 total_exp=602608 total_act=602608 tax_exp=34110 tax_act=34110 status=OK
+2024-03-04T04:25:46Z INFO order=ORD-004437 region=R32 cur=USD lines=2 total_exp=167516 total_act=139597 tax_exp=27919 tax_act=0 status=MISMATCH
+2024-03-04T04:26:04Z INFO order=ORD-004438 region=R34 cur=EUR lines=4 total_exp=752425 total_act=752425 tax_exp=52495 tax_act=52494 status=MISMATCH
+2024-03-04T04:26:11Z INFO order=ORD-004439 region=R29 cur=SEK lines=5 total_exp=826338 total_act=826338 tax_exp=0 tax_act=0 status=OK
+2024-03-04T04:26:13Z INFO order=ORD-004440 region=R24 cur=SEK lines=5 total_exp=1046418 total_act=1046418 tax_exp=167075 tax_act=167075 status=OK
+2024-03-04T04:26:13Z DEBUG worker=7 batch=76 size=50 elapsed_ms=431
+2024-03-04T04:26:22Z INFO order=ORD-004441 region=R24 cur=SEK lines=2 total_exp=465672 total_act=465672 tax_exp=74351 tax_act=74351 status=OK
+2024-03-04T04:26:23Z INFO order=ORD-004442 region=R04 cur=KWD lines=3 total_exp=688828 total_act=688828 tax_exp=62621 tax_act=62619 status=MISMATCH
+2024-03-04T04:26:25Z INFO order=ORD-004443 region=R34 cur=EUR lines=1 total_exp=67788 total_act=67788 tax_exp=4729 tax_act=4729 status=OK
+2024-03-04T04:26:53Z INFO order=ORD-004444 region=R12 cur=GBP lines=5 total_exp=1491723 total_act=1603602 tax_exp=104074 tax_act=111879 status=MISMATCH
+2024-03-04T04:26:53Z WARN slow region lookup worker=7 region=R26 ms=862
+2024-03-04T04:27:26Z INFO order=ORD-004445 region=R01 cur=CHF lines=1 total_exp=71726 total_act=71726 tax_exp=3416 tax_act=3416 status=OK
+2024-03-04T04:27:26Z DEBUG cache warm worker=2 entries=22 ms=557
+2024-03-04T04:27:39Z INFO order=ORD-004446 region=R19 cur=EUR lines=4 total_exp=1151851 total_act=1151851 tax_exp=199908 tax_act=199908 status=OK
+2024-03-04T04:28:13Z INFO order=ORD-004447 region=R24 cur=SEK lines=2 total_exp=397866 total_act=397866 tax_exp=63525 tax_act=63525 status=OK
+2024-03-04T04:28:37Z INFO order=ORD-004448 region=R25 cur=CHF lines=5 total_exp=1025379 total_act=1025379 tax_exp=177959 tax_act=177959 status=OK
+2024-03-04T04:28:43Z INFO order=ORD-004449 region=R01 cur=CHF lines=1 total_exp=205210 total_act=205210 tax_exp=9772 tax_act=9772 status=OK
+2024-03-04T04:28:52Z INFO order=ORD-004450 region=R34 cur=EUR lines=1 total_exp=252711 total_act=252711 tax_exp=17631 tax_act=17631 status=OK
+2024-03-04T04:29:10Z INFO order=ORD-004451 region=R24 cur=SEK lines=3 total_exp=315552 total_act=315552 tax_exp=50382 tax_act=50382 status=OK
+2024-03-04T04:29:10Z INFO heartbeat worker=4 queue=83 lag_ms=691
+2024-03-04T04:29:47Z INFO order=ORD-004452 region=R37 cur=MXN lines=4 total_exp=882097 total_act=882097 tax_exp=176419 tax_act=176419 status=OK
+2024-03-04T04:30:23Z INFO order=ORD-004453 region=R00 cur=KWD lines=5 total_exp=732203 total_act=732203 tax_exp=41445 tax_act=41445 status=OK
+2024-03-04T04:30:56Z INFO order=ORD-004454 region=R27 cur=CAD lines=1 total_exp=267620 total_act=267620 tax_exp=19824 tax_act=0 status=MISMATCH
+2024-03-04T04:31:33Z INFO order=ORD-004455 region=R28 cur=MXN lines=4 total_exp=1242846 total_act=1129860 tax_exp=112986 tax_act=0 status=MISMATCH
+2024-03-04T04:31:33Z DEBUG cache warm worker=8 entries=23 ms=197
+2024-03-04T04:31:35Z INFO order=ORD-004456 region=R07 cur=JPY lines=3 total_exp=494820 total_act=494820 tax_exp=23563 tax_act=0 status=MISMATCH
+2024-03-04T04:31:48Z INFO order=ORD-004457 region=R30 cur=CHF lines=4 total_exp=755121 total_act=755121 tax_exp=151024 tax_act=151024 status=OK
+2024-03-04T04:31:54Z INFO order=ORD-004458 region=R36 cur=MXN lines=4 total_exp=855389 total_act=1017913 tax_exp=136575 tax_act=162524 status=MISMATCH
+2024-03-04T04:32:24Z INFO order=ORD-004459 region=R21 cur=USD lines=5 total_exp=265859 total_act=265859 tax_exp=12660 tax_act=0 status=MISMATCH
+2024-03-04T04:32:29Z INFO order=ORD-004460 region=R03 cur=EUR lines=3 total_exp=105097 total_act=105097 tax_exp=9555 tax_act=0 status=MISMATCH
+2024-03-04T04:32:55Z INFO order=ORD-004461 region=R29 cur=SEK lines=2 total_exp=313841 total_act=313841 tax_exp=0 tax_act=0 status=OK
+2024-03-04T04:32:55Z INFO heartbeat worker=2 queue=95 lag_ms=305
+2024-03-04T04:33:11Z INFO order=ORD-004462 region=R34 cur=EUR lines=5 total_exp=1683258 total_act=1683258 tax_exp=117437 tax_act=117436 status=MISMATCH
+2024-03-04T04:33:33Z INFO order=ORD-004463 region=R19 cur=EUR lines=3 total_exp=635003 total_act=635003 tax_exp=110207 tax_act=110207 status=OK
+2024-03-04T04:34:02Z INFO order=ORD-004464 region=R19 cur=EUR lines=4 total_exp=1453759 total_act=1453759 tax_exp=252306 tax_act=252306 status=OK
+2024-03-04T04:34:25Z INFO order=ORD-004465 region=R07 cur=JPY lines=4 total_exp=587884 total_act=587884 tax_exp=27994 tax_act=0 status=MISMATCH
+2024-03-04T04:34:38Z INFO order=ORD-004466 region=R39 cur=GBP lines=3 total_exp=39492 total_act=39492 tax_exp=3590 tax_act=3590 status=OK
+2024-03-04T04:34:55Z INFO order=ORD-004467 region=R23 cur=EUR lines=2 total_exp=361191 total_act=288953 tax_exp=72238 tax_act=0 status=MISMATCH
+2024-03-04T04:34:56Z INFO order=ORD-004468 region=R04 cur=KWD lines=4 total_exp=668032 total_act=668032 tax_exp=60730 tax_act=60728 status=MISMATCH
+2024-03-04T04:35:22Z INFO order=ORD-004469 region=R07 cur=JPY lines=2 total_exp=384915 total_act=384915 tax_exp=18329 tax_act=0 status=MISMATCH
+2024-03-04T04:35:44Z INFO order=ORD-004470 region=R13 cur=GBP lines=4 total_exp=1177282 total_act=1090076 tax_exp=87206 tax_act=0 status=MISMATCH
+2024-03-04T04:35:44Z DEBUG worker=2 batch=52 size=50 elapsed_ms=117
+2024-03-04T04:36:17Z INFO order=ORD-004471 region=R15 cur=CAD lines=2 total_exp=242218 total_act=242218 tax_exp=11534 tax_act=11534 status=OK
+2024-03-04T04:36:29Z INFO order=ORD-004472 region=R02 cur=MXN lines=3 total_exp=340386 total_act=340386 tax_exp=16209 tax_act=16208 status=MISMATCH
+2024-03-04T04:36:30Z INFO order=ORD-004473 region=R00 cur=KWD lines=3 total_exp=1130691 total_act=1130691 tax_exp=64001 tax_act=64001 status=OK
+2024-03-04T04:36:57Z INFO order=ORD-004474 region=R28 cur=MXN lines=1 total_exp=399557 total_act=363234 tax_exp=36323 tax_act=0 status=MISMATCH
+2024-03-04T04:37:18Z INFO order=ORD-004475 region=R08 cur=MXN lines=2 total_exp=673704 total_act=801708 tax_exp=107566 tax_act=128004 status=MISMATCH
+2024-03-04T04:37:46Z INFO order=ORD-004476 region=R02 cur=MXN lines=2 total_exp=116707 total_act=116707 tax_exp=5557 tax_act=5557 status=OK
+2024-03-04T04:37:49Z INFO order=ORD-004477 region=R01 cur=CHF lines=4 total_exp=651140 total_act=651140 tax_exp=31007 tax_act=31007 status=OK
+2024-03-04T04:38:16Z INFO order=ORD-004478 region=R38 cur=GBP lines=2 total_exp=26086 total_act=26086 tax_exp=5218 tax_act=5218 status=OK
+2024-03-04T04:38:20Z INFO order=ORD-004479 region=R33 cur=SEK lines=1 total_exp=547695 total_act=547695 tax_exp=87447 tax_act=87447 status=OK
+2024-03-04T04:38:20Z DEBUG cache warm worker=8 entries=79 ms=183
+2024-03-04T04:38:59Z INFO order=ORD-004480 region=R03 cur=EUR lines=2 total_exp=73680 total_act=73680 tax_exp=6699 tax_act=0 status=MISMATCH
+2024-03-04T04:39:12Z INFO order=ORD-004481 region=R19 cur=EUR lines=3 total_exp=705209 total_act=705209 tax_exp=122392 tax_act=122392 status=OK
+2024-03-04T04:39:12Z DEBUG worker=8 batch=68 size=50 elapsed_ms=576
+2024-03-04T04:39:40Z INFO order=ORD-004482 region=R37 cur=MXN lines=2 total_exp=215191 total_act=215191 tax_exp=43038 tax_act=43038 status=OK
+2024-03-04T04:39:56Z INFO order=ORD-004483 region=R07 cur=JPY lines=1 total_exp=55606 total_act=55606 tax_exp=2648 tax_act=0 status=MISMATCH
+2024-03-04T04:40:34Z INFO order=ORD-004484 region=R01 cur=CHF lines=3 total_exp=257968 total_act=257968 tax_exp=12284 tax_act=12284 status=OK
+2024-03-04T04:40:57Z INFO order=ORD-004485 region=R29 cur=SEK lines=5 total_exp=1171259 total_act=1171259 tax_exp=0 tax_act=0 status=OK
+2024-03-04T04:41:36Z INFO order=ORD-004486 region=R09 cur=USD lines=5 total_exp=554378 total_act=554378 tax_exp=26399 tax_act=26398 status=MISMATCH
+2024-03-04T04:41:42Z INFO order=ORD-004487 region=R18 cur=JPY lines=4 total_exp=764457 total_act=707830 tax_exp=56627 tax_act=0 status=MISMATCH
+2024-03-04T04:42:07Z INFO order=ORD-004488 region=R01 cur=CHF lines=3 total_exp=186160 total_act=186160 tax_exp=8865 tax_act=8865 status=OK
+2024-03-04T04:42:35Z INFO order=ORD-004489 region=R27 cur=CAD lines=1 total_exp=403190 total_act=403190 tax_exp=29866 tax_act=0 status=MISMATCH
+2024-03-04T04:42:52Z INFO order=ORD-004490 region=R03 cur=EUR lines=5 total_exp=1145539 total_act=1145539 tax_exp=104140 tax_act=0 status=MISMATCH
+2024-03-04T04:42:52Z DEBUG worker=8 batch=42 size=50 elapsed_ms=839
+2024-03-04T04:43:27Z INFO order=ORD-004491 region=R20 cur=USD lines=5 total_exp=841849 total_act=841849 tax_exp=90199 tax_act=90195 status=MISMATCH
+2024-03-04T04:43:38Z INFO order=ORD-004492 region=R13 cur=GBP lines=4 total_exp=427368 total_act=395711 tax_exp=31657 tax_act=0 status=MISMATCH
+2024-03-04T04:43:38Z INFO heartbeat worker=3 queue=25 lag_ms=370
+2024-03-04T04:43:41Z INFO order=ORD-004493 region=R02 cur=MXN lines=4 total_exp=1255768 total_act=1255768 tax_exp=59798 tax_act=59798 status=OK
+2024-03-04T04:43:51Z INFO order=ORD-004494 region=R37 cur=MXN lines=2 total_exp=42086 total_act=42086 tax_exp=8417 tax_act=8417 status=OK
+2024-03-04T04:43:55Z INFO order=ORD-004495 region=R21 cur=USD lines=3 total_exp=312991 total_act=312991 tax_exp=14905 tax_act=0 status=MISMATCH
+2024-03-04T04:44:13Z INFO order=ORD-004496 region=R18 cur=JPY lines=4 total_exp=312835 total_act=289663 tax_exp=23172 tax_act=0 status=MISMATCH
+2024-03-04T04:44:44Z INFO order=ORD-004497 region=R09 cur=USD lines=5 total_exp=299374 total_act=299374 tax_exp=14255 tax_act=14255 status=OK
+2024-03-04T04:44:58Z INFO order=ORD-004498 region=R23 cur=EUR lines=1 total_exp=691770 total_act=553416 tax_exp=138354 tax_act=0 status=MISMATCH
+2024-03-04T04:44:58Z DEBUG cache warm worker=5 entries=33 ms=642
+2024-03-04T04:45:29Z INFO order=ORD-004499 region=R16 cur=BRL lines=2 total_exp=201559 total_act=201559 tax_exp=32182 tax_act=32180 status=MISMATCH
+2024-03-04T04:45:31Z INFO order=ORD-004500 region=R25 cur=CHF lines=5 total_exp=1458739 total_act=1458739 tax_exp=253170 tax_act=253170 status=OK
+2024-03-04T04:45:31Z WARN slow region lookup worker=8 region=R98 ms=942
+2024-03-04T04:45:52Z INFO order=ORD-004501 region=R16 cur=BRL lines=5 total_exp=808476 total_act=808476 tax_exp=129085 tax_act=129081 status=MISMATCH
+2024-03-04T04:46:04Z INFO order=ORD-004502 region=R31 cur=MXN lines=2 total_exp=197310 total_act=197310 tax_exp=14616 tax_act=0 status=MISMATCH
+2024-03-04T04:46:40Z INFO order=ORD-004503 region=R19 cur=EUR lines=2 total_exp=664515 total_act=664515 tax_exp=115329 tax_act=115329 status=OK
+2024-03-04T04:46:50Z INFO order=ORD-004504 region=R39 cur=GBP lines=3 total_exp=874998 total_act=874998 tax_exp=79545 tax_act=79545 status=OK
+2024-03-04T04:46:53Z INFO order=ORD-004505 region=R14 cur=EUR lines=5 total_exp=1134113 total_act=1134113 tax_exp=74194 tax_act=0 status=MISMATCH
+2024-03-04T04:47:13Z INFO order=ORD-004506 region=R26 cur=SEK lines=3 total_exp=395130 total_act=395130 tax_exp=42335 tax_act=42335 status=OK
+2024-03-04T04:47:43Z INFO order=ORD-004507 region=R27 cur=CAD lines=5 total_exp=1486545 total_act=1486545 tax_exp=110115 tax_act=0 status=MISMATCH
+2024-03-04T04:48:14Z INFO order=ORD-004508 region=R04 cur=KWD lines=3 total_exp=433236 total_act=433236 tax_exp=39385 tax_act=39384 status=MISMATCH
+2024-03-04T04:48:46Z INFO order=ORD-004509 region=R35 cur=SEK lines=1 total_exp=568851 total_act=568851 tax_exp=90825 tax_act=90825 status=OK
+2024-03-04T04:49:13Z INFO order=ORD-004510 region=R33 cur=SEK lines=2 total_exp=377631 total_act=377631 tax_exp=60294 tax_act=60294 status=OK
+2024-03-04T04:49:24Z INFO order=ORD-004511 region=R36 cur=MXN lines=2 total_exp=580357 total_act=690625 tax_exp=92662 tax_act=110268 status=MISMATCH
+2024-03-04T04:49:35Z INFO order=ORD-004512 region=R22 cur=CAD lines=1 total_exp=18541 total_act=18541 tax_exp=1373 tax_act=1373 status=OK
+2024-03-04T04:49:35Z DEBUG worker=3 batch=78 size=50 elapsed_ms=785
+2024-03-04T04:49:58Z INFO order=ORD-004513 region=R26 cur=SEK lines=1 total_exp=59666 total_act=59666 tax_exp=6393 tax_act=6392 status=MISMATCH
+2024-03-04T04:50:37Z INFO order=ORD-004514 region=R10 cur=CHF lines=3 total_exp=110367 total_act=110367 tax_exp=7220 tax_act=0 status=MISMATCH
+2024-03-04T04:50:37Z DEBUG worker=7 batch=66 size=50 elapsed_ms=300
+2024-03-04T04:51:08Z INFO order=ORD-004515 region=R01 cur=CHF lines=4 total_exp=582331 total_act=582331 tax_exp=27730 tax_act=27730 status=OK
+2024-03-04T04:51:08Z DEBUG worker=6 batch=53 size=50 elapsed_ms=438
+2024-03-04T04:51:45Z INFO order=ORD-004516 region=R00 cur=KWD lines=1 total_exp=91059 total_act=91059 tax_exp=5154 tax_act=5154 status=OK
+2024-03-04T04:51:45Z DEBUG cache warm worker=2 entries=14 ms=994
+2024-03-04T04:52:09Z INFO order=ORD-004517 region=R04 cur=KWD lines=3 total_exp=980232 total_act=980232 tax_exp=89111 tax_act=89111 status=OK
+2024-03-04T04:52:30Z INFO order=ORD-004518 region=R14 cur=EUR lines=4 total_exp=533858 total_act=533858 tax_exp=34925 tax_act=0 status=MISMATCH
+2024-03-04T04:52:51Z INFO order=ORD-004519 region=R15 cur=CAD lines=1 total_exp=13310 total_act=13310 tax_exp=634 tax_act=634 status=OK
+2024-03-04T04:53:12Z INFO order=ORD-004520 region=R39 cur=GBP lines=4 total_exp=693960 total_act=693960 tax_exp=63087 tax_act=63087 status=OK
+2024-03-04T04:53:39Z INFO order=ORD-004521 region=R21 cur=USD lines=5 total_exp=708814 total_act=708814 tax_exp=33754 tax_act=0 status=MISMATCH
+2024-03-04T04:53:44Z INFO order=ORD-004522 region=R24 cur=SEK lines=1 total_exp=103631 total_act=103631 tax_exp=16546 tax_act=16546 status=OK
+2024-03-04T04:53:47Z INFO order=ORD-004523 region=R07 cur=JPY lines=3 total_exp=465143 total_act=465143 tax_exp=22150 tax_act=0 status=MISMATCH
+2024-03-04T04:53:47Z INFO heartbeat worker=1 queue=44 lag_ms=588
+2024-03-04T04:54:18Z INFO order=ORD-004524 region=R34 cur=EUR lines=2 total_exp=71498 total_act=71498 tax_exp=4988 tax_act=4988 status=OK
+2024-03-04T04:54:24Z INFO order=ORD-004525 region=R22 cur=CAD lines=2 total_exp=289714 total_act=289714 tax_exp=21460 tax_act=21460 status=OK
+2024-03-04T04:54:41Z INFO order=ORD-004526 region=R21 cur=USD lines=2 total_exp=133763 total_act=133763 tax_exp=6370 tax_act=0 status=MISMATCH
+2024-03-04T04:55:19Z INFO order=ORD-004527 region=R20 cur=USD lines=4 total_exp=623297 total_act=623297 tax_exp=66782 tax_act=66780 status=MISMATCH
+2024-03-04T04:55:28Z INFO order=ORD-004528 region=R06 cur=EUR lines=5 total_exp=1066281 total_act=1066281 tax_exp=60356 tax_act=60356 status=OK
+2024-03-04T04:55:50Z INFO order=ORD-004529 region=R30 cur=CHF lines=2 total_exp=316488 total_act=316488 tax_exp=63297 tax_act=63297 status=OK
+2024-03-04T04:56:12Z INFO order=ORD-004530 region=R18 cur=JPY lines=2 total_exp=480601 total_act=445001 tax_exp=35600 tax_act=0 status=MISMATCH
+2024-03-04T04:56:29Z INFO order=ORD-004531 region=R29 cur=SEK lines=4 total_exp=296202 total_act=296202 tax_exp=0 tax_act=0 status=OK
+2024-03-04T04:56:30Z INFO order=ORD-004532 region=R26 cur=SEK lines=2 total_exp=360240 total_act=360240 tax_exp=38597 tax_act=38597 status=OK
+2024-03-04T04:57:02Z INFO order=ORD-004533 region=R25 cur=CHF lines=2 total_exp=542027 total_act=542027 tax_exp=94071 tax_act=94071 status=OK
+2024-03-04T04:57:02Z WARN slow region lookup worker=5 region=R15 ms=973
+2024-03-04T04:57:32Z INFO order=ORD-004534 region=R07 cur=JPY lines=1 total_exp=30033 total_act=30033 tax_exp=1430 tax_act=0 status=MISMATCH
+2024-03-04T04:57:35Z INFO order=ORD-004535 region=R16 cur=BRL lines=1 total_exp=52091 total_act=52091 tax_exp=8317 tax_act=8317 status=OK
+2024-03-04T04:57:55Z INFO order=ORD-004536 region=R22 cur=CAD lines=1 total_exp=5605 total_act=5605 tax_exp=415 tax_act=415 status=OK
+2024-03-04T04:57:56Z INFO order=ORD-004537 region=R17 cur=MXN lines=4 total_exp=870788 total_act=870788 tax_exp=79163 tax_act=79163 status=OK
+2024-03-04T04:57:56Z DEBUG worker=6 batch=6 size=50 elapsed_ms=127
+2024-03-04T04:57:59Z INFO order=ORD-004538 region=R14 cur=EUR lines=1 total_exp=18760 total_act=18760 tax_exp=1227 tax_act=0 status=MISMATCH
+2024-03-04T04:58:36Z INFO order=ORD-004539 region=R09 cur=USD lines=1 total_exp=84940 total_act=84940 tax_exp=4045 tax_act=4044 status=MISMATCH
+2024-03-04T04:58:50Z INFO order=ORD-004540 region=R34 cur=EUR lines=2 total_exp=254582 total_act=254582 tax_exp=17762 tax_act=17761 status=MISMATCH
+2024-03-04T04:59:26Z INFO order=ORD-004541 region=R30 cur=CHF lines=4 total_exp=308198 total_act=308198 tax_exp=61640 tax_act=61639 status=MISMATCH
+2024-03-04T04:59:41Z INFO order=ORD-004542 region=R36 cur=MXN lines=4 total_exp=181433 total_act=215905 tax_exp=28968 tax_act=34472 status=MISMATCH
+2024-03-04T05:00:12Z INFO order=ORD-004543 region=R25 cur=CHF lines=1 total_exp=23795 total_act=23795 tax_exp=4130 tax_act=4130 status=OK
+2024-03-04T05:00:33Z INFO order=ORD-004544 region=R33 cur=SEK lines=3 total_exp=584388 total_act=584388 tax_exp=93306 tax_act=93306 status=OK
+2024-03-04T05:01:10Z INFO order=ORD-004545 region=R36 cur=MXN lines=1 total_exp=32331 total_act=38474 tax_exp=5162 tax_act=6143 status=MISMATCH
+2024-03-04T05:01:32Z INFO order=ORD-004546 region=R37 cur=MXN lines=2 total_exp=457992 total_act=457992 tax_exp=91598 tax_act=91598 status=OK
+2024-03-04T05:01:59Z INFO order=ORD-004547 region=R30 cur=CHF lines=3 total_exp=509219 total_act=509219 tax_exp=101843 tax_act=101843 status=OK
+2024-03-04T05:02:17Z INFO order=ORD-004548 region=R25 cur=CHF lines=2 total_exp=425225 total_act=425225 tax_exp=73799 tax_act=73799 status=OK
+2024-03-04T05:02:40Z INFO order=ORD-004549 region=R25 cur=CHF lines=5 total_exp=422274 total_act=422274 tax_exp=73287 tax_act=73287 status=OK
+2024-03-04T05:03:09Z INFO order=ORD-004550 region=R37 cur=MXN lines=5 total_exp=949863 total_act=949863 tax_exp=189973 tax_act=189972 status=MISMATCH
+2024-03-04T05:03:09Z DEBUG cache warm worker=2 entries=1 ms=131
+2024-03-04T05:03:39Z INFO order=ORD-004551 region=R19 cur=EUR lines=5 total_exp=1364807 total_act=1364807 tax_exp=236867 tax_act=236867 status=OK
+2024-03-04T05:04:12Z INFO order=ORD-004552 region=R24 cur=SEK lines=2 total_exp=524386 total_act=524386 tax_exp=83725 tax_act=83725 status=OK
+2024-03-04T05:04:47Z INFO order=ORD-004553 region=R09 cur=USD lines=4 total_exp=806072 total_act=806072 tax_exp=38385 tax_act=38384 status=MISMATCH
+2024-03-04T05:05:20Z INFO order=ORD-004554 region=R15 cur=CAD lines=5 total_exp=1532682 total_act=1532682 tax_exp=72985 tax_act=72985 status=OK
+2024-03-04T05:05:41Z INFO order=ORD-004555 region=R28 cur=MXN lines=5 total_exp=555299 total_act=504817 tax_exp=50482 tax_act=0 status=MISMATCH
+2024-03-04T05:06:03Z INFO order=ORD-004556 region=R23 cur=EUR lines=1 total_exp=61568 total_act=49254 tax_exp=12314 tax_act=0 status=MISMATCH
+2024-03-04T05:06:03Z DEBUG cache warm worker=4 entries=74 ms=350
+2024-03-04T05:06:26Z INFO order=ORD-004557 region=R33 cur=SEK lines=3 total_exp=692565 total_act=692566 tax_exp=110577 tax_act=110578 status=MISMATCH
+2024-03-04T05:06:41Z INFO order=ORD-004558 region=R13 cur=GBP lines=4 total_exp=410081 total_act=379705 tax_exp=30376 tax_act=0 status=MISMATCH
+2024-03-04T05:06:54Z INFO order=ORD-004559 region=R20 cur=USD lines=1 total_exp=34542 total_act=34542 tax_exp=3701 tax_act=3700 status=MISMATCH
+2024-03-04T05:07:00Z INFO order=ORD-004560 region=R23 cur=EUR lines=4 total_exp=703058 total_act=562446 tax_exp=140612 tax_act=0 status=MISMATCH
+2024-03-04T05:07:02Z INFO order=ORD-004561 region=R15 cur=CAD lines=2 total_exp=304944 total_act=304944 tax_exp=14522 tax_act=14522 status=OK
+2024-03-04T05:07:02Z DEBUG worker=1 batch=69 size=50 elapsed_ms=825
+2024-03-04T05:07:19Z INFO order=ORD-004562 region=R35 cur=SEK lines=5 total_exp=717328 total_act=717328 tax_exp=114531 tax_act=114531 status=OK
+2024-03-04T05:07:37Z INFO order=ORD-004563 region=R06 cur=EUR lines=1 total_exp=324583 total_act=324583 tax_exp=18373 tax_act=18373 status=OK
+2024-03-04T05:07:51Z INFO order=ORD-004564 region=R11 cur=MXN lines=3 total_exp=656540 total_act=656540 tax_exp=45805 tax_act=45805 status=OK
+2024-03-04T05:08:07Z INFO order=ORD-004565 region=R19 cur=EUR lines=1 total_exp=515533 total_act=515533 tax_exp=89473 tax_act=89473 status=OK
+2024-03-04T05:08:07Z DEBUG worker=3 batch=4 size=50 elapsed_ms=730
+2024-03-04T05:08:46Z INFO order=ORD-004566 region=R25 cur=CHF lines=1 total_exp=16353 total_act=16353 tax_exp=2838 tax_act=2838 status=OK
+2024-03-04T05:08:46Z WARN slow region lookup worker=7 region=R72 ms=219
+2024-03-04T05:09:03Z INFO order=ORD-004567 region=R04 cur=KWD lines=1 total_exp=96740 total_act=96740 tax_exp=8795 tax_act=8794 status=MISMATCH
+2024-03-04T05:09:36Z INFO order=ORD-004568 region=R20 cur=USD lines=4 total_exp=325320 total_act=325320 tax_exp=34855 tax_act=34854 status=MISMATCH
+2024-03-04T05:09:59Z INFO order=ORD-004569 region=R07 cur=JPY lines=3 total_exp=84976 total_act=84976 tax_exp=4046 tax_act=0 status=MISMATCH
+2024-03-04T05:10:24Z INFO order=ORD-004570 region=R34 cur=EUR lines=1 total_exp=85779 total_act=85779 tax_exp=5985 tax_act=5984 status=MISMATCH
+2024-03-04T05:10:30Z INFO order=ORD-004571 region=R29 cur=SEK lines=1 total_exp=45828 total_act=45828 tax_exp=0 tax_act=0 status=OK
+2024-03-04T05:11:01Z INFO order=ORD-004572 region=R34 cur=EUR lines=4 total_exp=680458 total_act=680458 tax_exp=47474 tax_act=47473 status=MISMATCH
+2024-03-04T05:11:01Z INFO heartbeat worker=4 queue=8 lag_ms=514
+2024-03-04T05:11:12Z INFO order=ORD-004573 region=R19 cur=EUR lines=2 total_exp=448511 total_act=448511 tax_exp=77841 tax_act=77841 status=OK
+2024-03-04T05:11:12Z INFO heartbeat worker=6 queue=59 lag_ms=850
+2024-03-04T05:11:18Z INFO order=ORD-004574 region=R03 cur=EUR lines=5 total_exp=1253277 total_act=1253277 tax_exp=113934 tax_act=0 status=MISMATCH
+2024-03-04T05:11:57Z INFO order=ORD-004575 region=R16 cur=BRL lines=4 total_exp=464292 total_act=464292 tax_exp=74130 tax_act=74129 status=MISMATCH
+2024-03-04T05:12:35Z INFO order=ORD-004576 region=R06 cur=EUR lines=4 total_exp=331194 total_act=331194 tax_exp=18747 tax_act=18747 status=OK
+2024-03-04T05:12:35Z DEBUG cache warm worker=4 entries=86 ms=276
+2024-03-04T05:12:37Z INFO order=ORD-004577 region=R22 cur=CAD lines=5 total_exp=969447 total_act=969447 tax_exp=71811 tax_act=71811 status=OK
+2024-03-04T05:12:49Z INFO order=ORD-004578 region=R00 cur=KWD lines=1 total_exp=167472 total_act=167472 tax_exp=9480 tax_act=9480 status=OK
+2024-03-04T05:13:24Z INFO order=ORD-004579 region=R08 cur=MXN lines=4 total_exp=249096 total_act=296424 tax_exp=39772 tax_act=47328 status=MISMATCH
+2024-03-04T05:13:26Z INFO order=ORD-004580 region=R39 cur=GBP lines=4 total_exp=718423 total_act=718423 tax_exp=65311 tax_act=65311 status=OK
+2024-03-04T05:13:26Z INFO heartbeat worker=5 queue=45 lag_ms=638
+2024-03-04T05:13:36Z INFO order=ORD-004581 region=R02 cur=MXN lines=5 total_exp=983588 total_act=983588 tax_exp=46838 tax_act=46837 status=MISMATCH
+2024-03-04T05:13:53Z INFO order=ORD-004582 region=R03 cur=EUR lines=1 total_exp=44039 total_act=44039 tax_exp=4004 tax_act=0 status=MISMATCH
+2024-03-04T05:14:05Z INFO order=ORD-004583 region=R22 cur=CAD lines=5 total_exp=668754 total_act=668754 tax_exp=49537 tax_act=49537 status=OK
+2024-03-04T05:14:28Z INFO order=ORD-004584 region=R35 cur=SEK lines=4 total_exp=870647 total_act=870647 tax_exp=139011 tax_act=139011 status=OK
+2024-03-04T05:14:42Z INFO order=ORD-004585 region=R12 cur=GBP lines=1 total_exp=80055 total_act=86059 tax_exp=5585 tax_act=6004 status=MISMATCH
+2024-03-04T05:14:50Z INFO order=ORD-004586 region=R25 cur=CHF lines=5 total_exp=1237639 total_act=1237639 tax_exp=214796 tax_act=214796 status=OK
+2024-03-04T05:14:59Z INFO order=ORD-004587 region=R22 cur=CAD lines=1 total_exp=162393 total_act=162393 tax_exp=12029 tax_act=12029 status=OK
+2024-03-04T05:15:23Z INFO order=ORD-004588 region=R28 cur=MXN lines=5 total_exp=1204445 total_act=1094949 tax_exp=109496 tax_act=0 status=MISMATCH
+2024-03-04T05:15:23Z WARN slow region lookup worker=6 region=R95 ms=994
+2024-03-04T05:15:43Z INFO order=ORD-004589 region=R01 cur=CHF lines=5 total_exp=678924 total_act=678924 tax_exp=32330 tax_act=32330 status=OK
+2024-03-04T05:16:09Z INFO order=ORD-004590 region=R21 cur=USD lines=3 total_exp=469788 total_act=469788 tax_exp=22371 tax_act=0 status=MISMATCH
+2024-03-04T05:16:14Z INFO order=ORD-004591 region=R00 cur=KWD lines=2 total_exp=247947 total_act=247947 tax_exp=14035 tax_act=14035 status=OK
+2024-03-04T05:16:35Z INFO order=ORD-004592 region=R20 cur=USD lines=3 total_exp=416047 total_act=416047 tax_exp=44577 tax_act=44575 status=MISMATCH
+2024-03-04T05:16:43Z INFO order=ORD-004593 region=R02 cur=MXN lines=2 total_exp=732918 total_act=732918 tax_exp=34901 tax_act=34900 status=MISMATCH
+2024-03-04T05:16:43Z WARN slow region lookup worker=8 region=R61 ms=267
+2024-03-04T05:17:10Z INFO order=ORD-004594 region=R17 cur=MXN lines=4 total_exp=443875 total_act=443875 tax_exp=40352 tax_act=40352 status=OK
+2024-03-04T05:17:25Z INFO order=ORD-004595 region=R00 cur=KWD lines=2 total_exp=461418 total_act=461418 tax_exp=26118 tax_act=26118 status=OK
+2024-03-04T05:17:30Z INFO order=ORD-004596 region=R14 cur=EUR lines=2 total_exp=305420 total_act=305420 tax_exp=19981 tax_act=0 status=MISMATCH
+2024-03-04T05:17:41Z INFO order=ORD-004597 region=R12 cur=GBP lines=2 total_exp=281859 total_act=302998 tax_exp=19665 tax_act=21139 status=MISMATCH
+2024-03-04T05:18:14Z INFO order=ORD-004598 region=R26 cur=SEK lines=1 total_exp=421794 total_act=421794 tax_exp=45192 tax_act=45192 status=OK
+2024-03-04T05:18:37Z INFO order=ORD-004599 region=R04 cur=KWD lines=4 total_exp=757296 total_act=757296 tax_exp=68845 tax_act=68843 status=MISMATCH
+2024-03-04T05:18:42Z INFO order=ORD-004600 region=R15 cur=CAD lines=2 total_exp=228671 total_act=228671 tax_exp=10889 tax_act=10889 status=OK
+2024-03-04T05:19:20Z INFO order=ORD-004601 region=R32 cur=USD lines=3 total_exp=244625 total_act=203854 tax_exp=40771 tax_act=0 status=MISMATCH
+2024-03-04T05:19:33Z INFO order=ORD-004602 region=R33 cur=SEK lines=4 total_exp=503606 total_act=503606 tax_exp=80408 tax_act=80408 status=OK
+2024-03-04T05:19:49Z INFO order=ORD-004603 region=R33 cur=SEK lines=4 total_exp=531737 total_act=531737 tax_exp=84899 tax_act=84899 status=OK
+2024-03-04T05:20:04Z INFO order=ORD-004604 region=R29 cur=SEK lines=4 total_exp=773702 total_act=773702 tax_exp=0 tax_act=0 status=OK
+2024-03-04T05:20:35Z INFO order=ORD-004605 region=R06 cur=EUR lines=3 total_exp=1032385 total_act=1032385 tax_exp=58437 tax_act=58437 status=OK
+2024-03-04T05:20:36Z INFO order=ORD-004606 region=R17 cur=MXN lines=1 total_exp=196112 total_act=196112 tax_exp=17828 tax_act=17828 status=OK
+2024-03-04T05:21:13Z INFO order=ORD-004607 region=R00 cur=KWD lines=4 total_exp=500155 total_act=500155 tax_exp=28311 tax_act=28311 status=OK
+2024-03-04T05:21:40Z INFO order=ORD-004608 region=R11 cur=MXN lines=1 total_exp=170652 total_act=170652 tax_exp=11906 tax_act=11906 status=OK
+2024-03-04T05:21:48Z INFO order=ORD-004609 region=R07 cur=JPY lines=5 total_exp=968406 total_act=968406 tax_exp=46115 tax_act=0 status=MISMATCH
+2024-03-04T05:21:54Z INFO order=ORD-004610 region=R39 cur=GBP lines=1 total_exp=205029 total_act=205029 tax_exp=18639 tax_act=18639 status=OK
+2024-03-04T05:22:23Z INFO order=ORD-004611 region=R37 cur=MXN lines=4 total_exp=888257 total_act=888257 tax_exp=177651 tax_act=177651 status=OK
+2024-03-04T05:22:42Z INFO order=ORD-004612 region=R02 cur=MXN lines=3 total_exp=333453 total_act=333453 tax_exp=15879 tax_act=15878 status=MISMATCH
+2024-03-04T05:22:42Z DEBUG cache warm worker=3 entries=92 ms=246
+2024-03-04T05:23:17Z INFO order=ORD-004613 region=R21 cur=USD lines=2 total_exp=882420 total_act=882420 tax_exp=42020 tax_act=0 status=MISMATCH
+2024-03-04T05:23:17Z DEBUG worker=7 batch=80 size=50 elapsed_ms=992
+2024-03-04T05:23:32Z INFO order=ORD-004614 region=R23 cur=EUR lines=1 total_exp=430494 total_act=344395 tax_exp=86099 tax_act=0 status=MISMATCH
+2024-03-04T05:24:10Z INFO order=ORD-004615 region=R35 cur=SEK lines=4 total_exp=1393709 total_act=1393709 tax_exp=222525 tax_act=222525 status=OK
+2024-03-04T05:24:33Z INFO order=ORD-004616 region=R10 cur=CHF lines=1 total_exp=155316 total_act=155316 tax_exp=10161 tax_act=0 status=MISMATCH
+2024-03-04T05:24:35Z INFO order=ORD-004617 region=R15 cur=CAD lines=1 total_exp=386668 total_act=386668 tax_exp=18413 tax_act=18413 status=OK
+2024-03-04T05:24:53Z INFO order=ORD-004618 region=R37 cur=MXN lines=1 total_exp=58632 total_act=58632 tax_exp=11726 tax_act=11726 status=OK
+2024-03-04T05:25:31Z INFO order=ORD-004619 region=R19 cur=EUR lines=1 total_exp=696887 total_act=696887 tax_exp=120947 tax_act=120947 status=OK
+2024-03-04T05:25:40Z INFO order=ORD-004620 region=R21 cur=USD lines=5 total_exp=1094885 total_act=1094885 tax_exp=52137 tax_act=0 status=MISMATCH
+2024-03-04T05:25:58Z INFO order=ORD-004621 region=R20 cur=USD lines=2 total_exp=669251 total_act=669251 tax_exp=71705 tax_act=71705 status=OK
+2024-03-04T05:26:24Z INFO order=ORD-004622 region=R34 cur=EUR lines=2 total_exp=182532 total_act=182532 tax_exp=12735 tax_act=12734 status=MISMATCH
+2024-03-04T05:26:24Z DEBUG worker=3 batch=80 size=50 elapsed_ms=352
+2024-03-04T05:26:33Z INFO order=ORD-004623 region=R17 cur=MXN lines=1 total_exp=90278 total_act=90278 tax_exp=8207 tax_act=8207 status=OK
+2024-03-04T05:26:56Z INFO order=ORD-004624 region=R09 cur=USD lines=2 total_exp=716778 total_act=716778 tax_exp=34132 tax_act=34132 status=OK
+2024-03-04T05:27:27Z INFO order=ORD-004625 region=R32 cur=USD lines=1 total_exp=289770 total_act=241475 tax_exp=48295 tax_act=0 status=MISMATCH
+2024-03-04T05:27:31Z INFO order=ORD-004626 region=R04 cur=KWD lines=5 total_exp=1386411 total_act=1386411 tax_exp=126037 tax_act=126036 status=MISMATCH
+2024-03-04T05:27:31Z WARN slow region lookup worker=7 region=R46 ms=899
+2024-03-04T05:27:47Z INFO order=ORD-004627 region=R17 cur=MXN lines=4 total_exp=1118987 total_act=1118987 tax_exp=101726 tax_act=101726 status=OK
+2024-03-04T05:27:47Z WARN slow region lookup worker=3 region=R86 ms=515
+2024-03-04T05:28:12Z INFO order=ORD-004628 region=R21 cur=USD lines=1 total_exp=56424 total_act=56424 tax_exp=2687 tax_act=0 status=MISMATCH
+2024-03-04T05:28:12Z WARN slow region lookup worker=5 region=R05 ms=734
+2024-03-04T05:28:48Z INFO order=ORD-004629 region=R15 cur=CAD lines=1 total_exp=102407 total_act=102407 tax_exp=4877 tax_act=4877 status=OK
+2024-03-04T05:28:48Z INFO heartbeat worker=8 queue=84 lag_ms=539
+2024-03-04T05:29:08Z INFO order=ORD-004630 region=R37 cur=MXN lines=5 total_exp=1130597 total_act=1130597 tax_exp=226119 tax_act=226119 status=OK
+2024-03-04T05:29:08Z DEBUG cache warm worker=1 entries=28 ms=71
+2024-03-04T05:29:47Z INFO order=ORD-004631 region=R13 cur=GBP lines=1 total_exp=224062 total_act=207465 tax_exp=16597 tax_act=0 status=MISMATCH
+2024-03-04T05:29:48Z INFO order=ORD-004632 region=R20 cur=USD lines=1 total_exp=65964 total_act=65964 tax_exp=7068 tax_act=7067 status=MISMATCH
+2024-03-04T05:30:23Z INFO order=ORD-004633 region=R06 cur=EUR lines=1 total_exp=20505 total_act=20505 tax_exp=1161 tax_act=1161 status=OK
+2024-03-04T05:30:47Z INFO order=ORD-004634 region=R00 cur=KWD lines=1 total_exp=223952 total_act=223952 tax_exp=12677 tax_act=12677 status=OK
+2024-03-04T05:31:14Z INFO order=ORD-004635 region=R01 cur=CHF lines=5 total_exp=895413 total_act=895413 tax_exp=42639 tax_act=42639 status=OK
+2024-03-04T05:31:14Z DEBUG worker=2 batch=54 size=50 elapsed_ms=411
+2024-03-04T05:31:53Z INFO order=ORD-004636 region=R12 cur=GBP lines=5 total_exp=669861 total_act=720101 tax_exp=46736 tax_act=50240 status=MISMATCH
+2024-03-04T05:32:24Z INFO order=ORD-004637 region=R15 cur=CAD lines=1 total_exp=469344 total_act=469344 tax_exp=22350 tax_act=22350 status=OK
+2024-03-04T05:32:38Z INFO order=ORD-004638 region=R27 cur=CAD lines=3 total_exp=680931 total_act=680931 tax_exp=50440 tax_act=0 status=MISMATCH
+2024-03-04T05:33:05Z INFO order=ORD-004639 region=R06 cur=EUR lines=4 total_exp=130110 total_act=130110 tax_exp=7365 tax_act=7365 status=OK
+2024-03-04T05:33:10Z INFO order=ORD-004640 region=R27 cur=CAD lines=1 total_exp=30475 total_act=30475 tax_exp=2257 tax_act=0 status=MISMATCH
+2024-03-04T05:33:33Z INFO order=ORD-004641 region=R28 cur=MXN lines=3 total_exp=969071 total_act=880974 tax_exp=88097 tax_act=0 status=MISMATCH
+2024-03-04T05:33:50Z INFO order=ORD-004642 region=R07 cur=JPY lines=1 total_exp=40596 total_act=40596 tax_exp=1933 tax_act=0 status=MISMATCH
+2024-03-04T05:33:55Z INFO order=ORD-004643 region=R21 cur=USD lines=5 total_exp=1009587 total_act=1009587 tax_exp=48075 tax_act=0 status=MISMATCH
+2024-03-04T05:34:14Z INFO order=ORD-004644 region=R05 cur=CHF lines=5 total_exp=781820 total_act=723907 tax_exp=57913 tax_act=0 status=MISMATCH
+2024-03-04T05:34:15Z INFO order=ORD-004645 region=R17 cur=MXN lines=3 total_exp=413861 total_act=413861 tax_exp=37624 tax_act=37624 status=OK
+2024-03-04T05:34:43Z INFO order=ORD-004646 region=R08 cur=MXN lines=1 total_exp=273480 total_act=325441 tax_exp=43665 tax_act=51961 status=MISMATCH
+2024-03-04T05:34:43Z WARN slow region lookup worker=3 region=R13 ms=275
+2024-03-04T05:34:47Z INFO order=ORD-004647 region=R19 cur=EUR lines=4 total_exp=759308 total_act=759308 tax_exp=131781 tax_act=131781 status=OK
+2024-03-04T05:35:17Z INFO order=ORD-004648 region=R18 cur=JPY lines=3 total_exp=178549 total_act=165323 tax_exp=13226 tax_act=0 status=MISMATCH
+2024-03-04T05:35:47Z INFO order=ORD-004649 region=R01 cur=CHF lines=1 total_exp=86111 total_act=86111 tax_exp=4101 tax_act=4101 status=OK
+2024-03-04T05:36:11Z INFO order=ORD-004650 region=R38 cur=GBP lines=4 total_exp=874518 total_act=874518 tax_exp=174904 tax_act=174904 status=OK
+2024-03-04T05:36:45Z INFO order=ORD-004651 region=R01 cur=CHF lines=2 total_exp=565163 total_act=565163 tax_exp=26913 tax_act=26913 status=OK
+2024-03-04T05:37:08Z INFO order=ORD-004652 region=R03 cur=EUR lines=4 total_exp=1387412 total_act=1387412 tax_exp=126128 tax_act=0 status=MISMATCH
+2024-03-04T05:37:28Z INFO order=ORD-004653 region=R15 cur=CAD lines=3 total_exp=819734 total_act=819734 tax_exp=39035 tax_act=39035 status=OK
+2024-03-04T05:38:04Z INFO order=ORD-004654 region=R11 cur=MXN lines=4 total_exp=595081 total_act=595081 tax_exp=41517 tax_act=41517 status=OK
+2024-03-04T05:38:41Z INFO order=ORD-004655 region=R37 cur=MXN lines=3 total_exp=522228 total_act=522228 tax_exp=104446 tax_act=104445 status=MISMATCH
+2024-03-04T05:38:58Z INFO order=ORD-004656 region=R13 cur=GBP lines=4 total_exp=804677 total_act=745071 tax_exp=59606 tax_act=0 status=MISMATCH
+2024-03-04T05:39:28Z INFO order=ORD-004657 region=R02 cur=MXN lines=1 total_exp=590382 total_act=590382 tax_exp=28113 tax_act=28113 status=OK
+2024-03-04T05:39:58Z INFO order=ORD-004658 region=R23 cur=EUR lines=5 total_exp=878614 total_act=702891 tax_exp=175723 tax_act=0 status=MISMATCH
+2024-03-04T05:40:27Z INFO order=ORD-004659 region=R13 cur=GBP lines=1 total_exp=139268 total_act=128952 tax_exp=10316 tax_act=0 status=MISMATCH
+2024-03-04T05:41:02Z INFO order=ORD-004660 region=R18 cur=JPY lines=1 total_exp=6448 total_act=5970 tax_exp=478 tax_act=0 status=MISMATCH
+2024-03-04T05:41:16Z INFO order=ORD-004661 region=R28 cur=MXN lines=5 total_exp=417205 total_act=379277 tax_exp=37928 tax_act=0 status=MISMATCH
+2024-03-04T05:41:16Z WARN slow region lookup worker=6 region=R96 ms=778
+2024-03-04T05:41:26Z INFO order=ORD-004662 region=R20 cur=USD lines=3 total_exp=499863 total_act=499863 tax_exp=53556 tax_act=53556 status=OK
+2024-03-04T05:42:05Z INFO order=ORD-004663 region=R16 cur=BRL lines=5 total_exp=558057 total_act=558057 tax_exp=89101 tax_act=89098 status=MISMATCH
+2024-03-04T05:42:18Z INFO order=ORD-004664 region=R33 cur=SEK lines=2 total_exp=656758 total_act=656759 tax_exp=104860 tax_act=104861 status=MISMATCH
+2024-03-04T05:42:57Z INFO order=ORD-004665 region=R12 cur=GBP lines=2 total_exp=534481 total_act=574567 tax_exp=37289 tax_act=40086 status=MISMATCH
+2024-03-04T05:43:34Z INFO order=ORD-004666 region=R19 cur=EUR lines=2 total_exp=700241 total_act=700241 tax_exp=121529 tax_act=121529 status=OK
+2024-03-04T05:43:41Z INFO order=ORD-004667 region=R05 cur=CHF lines=4 total_exp=718201 total_act=665001 tax_exp=53200 tax_act=0 status=MISMATCH
+2024-03-04T05:43:49Z INFO order=ORD-004668 region=R01 cur=CHF lines=2 total_exp=259774 total_act=259774 tax_exp=12370 tax_act=12370 status=OK
+2024-03-04T05:44:06Z INFO order=ORD-004669 region=R29 cur=SEK lines=2 total_exp=559510 total_act=559510 tax_exp=0 tax_act=0 status=OK
+2024-03-04T05:44:35Z INFO order=ORD-004670 region=R05 cur=CHF lines=1 total_exp=448351 total_act=415140 tax_exp=33211 tax_act=0 status=MISMATCH
+2024-03-04T05:44:36Z INFO order=ORD-004671 region=R03 cur=EUR lines=1 total_exp=58888 total_act=58888 tax_exp=5353 tax_act=0 status=MISMATCH
+2024-03-04T05:44:45Z INFO order=ORD-004672 region=R18 cur=JPY lines=2 total_exp=547320 total_act=506778 tax_exp=40542 tax_act=0 status=MISMATCH
+2024-03-04T05:45:07Z INFO order=ORD-004673 region=R35 cur=SEK lines=3 total_exp=98750 total_act=98750 tax_exp=15767 tax_act=15767 status=OK
+2024-03-04T05:45:31Z INFO order=ORD-004674 region=R19 cur=EUR lines=2 total_exp=167435 total_act=167435 tax_exp=29059 tax_act=29059 status=OK
+2024-03-04T05:45:34Z INFO order=ORD-004675 region=R01 cur=CHF lines=3 total_exp=533187 total_act=533187 tax_exp=25390 tax_act=25390 status=OK
+2024-03-04T05:45:41Z INFO order=ORD-004676 region=R19 cur=EUR lines=3 total_exp=716515 total_act=716515 tax_exp=124354 tax_act=124354 status=OK
+2024-03-04T05:45:56Z INFO order=ORD-004677 region=R37 cur=MXN lines=2 total_exp=324177 total_act=324177 tax_exp=64835 tax_act=64835 status=OK
+2024-03-04T05:46:06Z INFO order=ORD-004678 region=R38 cur=GBP lines=5 total_exp=1095720 total_act=1095720 tax_exp=219144 tax_act=219144 status=OK
+2024-03-04T05:46:27Z INFO order=ORD-004679 region=R28 cur=MXN lines=5 total_exp=1597998 total_act=1452725 tax_exp=145273 tax_act=0 status=MISMATCH
+2024-03-04T05:46:27Z WARN slow region lookup worker=1 region=R86 ms=465
+2024-03-04T05:46:48Z INFO order=ORD-004680 region=R29 cur=SEK lines=2 total_exp=651252 total_act=651252 tax_exp=0 tax_act=0 status=OK
+2024-03-04T05:46:59Z INFO order=ORD-004681 region=R19 cur=EUR lines=5 total_exp=1099097 total_act=1099097 tax_exp=190753 tax_act=190753 status=OK
+2024-03-04T05:47:05Z INFO order=ORD-004682 region=R03 cur=EUR lines=4 total_exp=533229 total_act=533229 tax_exp=48476 tax_act=0 status=MISMATCH
+2024-03-04T05:47:25Z INFO order=ORD-004683 region=R00 cur=KWD lines=4 total_exp=449006 total_act=449006 tax_exp=25415 tax_act=25415 status=OK
+2024-03-04T05:47:35Z INFO order=ORD-004684 region=R19 cur=EUR lines=1 total_exp=111027 total_act=111027 tax_exp=19269 tax_act=19269 status=OK
+2024-03-04T05:47:46Z INFO order=ORD-004685 region=R20 cur=USD lines=4 total_exp=472088 total_act=472088 tax_exp=50581 tax_act=50578 status=MISMATCH
+2024-03-04T05:48:24Z INFO order=ORD-004686 region=R05 cur=CHF lines=3 total_exp=1297620 total_act=1201500 tax_exp=96120 tax_act=0 status=MISMATCH
+2024-03-04T05:48:49Z INFO order=ORD-004687 region=R36 cur=MXN lines=1 total_exp=459235 total_act=546490 tax_exp=73323 tax_act=87255 status=MISMATCH
+2024-03-04T05:49:10Z INFO order=ORD-004688 region=R09 cur=USD lines=5 total_exp=1092867 total_act=1092867 tax_exp=52042 tax_act=52041 status=MISMATCH
+2024-03-04T05:49:49Z INFO order=ORD-004689 region=R25 cur=CHF lines=4 total_exp=991890 total_act=991890 tax_exp=172147 tax_act=172147 status=OK
+2024-03-04T05:50:07Z INFO order=ORD-004690 region=R20 cur=USD lines=3 total_exp=505472 total_act=505472 tax_exp=54158 tax_act=54157 status=MISMATCH
+2024-03-04T05:50:33Z INFO order=ORD-004691 region=R28 cur=MXN lines=2 total_exp=726783 total_act=660712 tax_exp=66071 tax_act=0 status=MISMATCH
+2024-03-04T05:50:38Z INFO order=ORD-004692 region=R29 cur=SEK lines=2 total_exp=554364 total_act=554364 tax_exp=0 tax_act=0 status=OK
+2024-03-04T05:51:13Z INFO order=ORD-004693 region=R16 cur=BRL lines=2 total_exp=158490 total_act=158490 tax_exp=25306 tax_act=25304 status=MISMATCH
+2024-03-04T05:51:47Z INFO order=ORD-004694 region=R14 cur=EUR lines=1 total_exp=21906 total_act=21906 tax_exp=1433 tax_act=0 status=MISMATCH
+2024-03-04T05:51:47Z DEBUG cache warm worker=3 entries=59 ms=939
+2024-03-04T05:52:06Z INFO order=ORD-004695 region=R07 cur=JPY lines=5 total_exp=799538 total_act=799538 tax_exp=38073 tax_act=0 status=MISMATCH
+2024-03-04T05:52:26Z INFO order=ORD-004696 region=R24 cur=SEK lines=3 total_exp=382522 total_act=382522 tax_exp=61075 tax_act=61075 status=OK
+2024-03-04T05:52:48Z INFO order=ORD-004697 region=R03 cur=EUR lines=3 total_exp=158365 total_act=158365 tax_exp=14397 tax_act=0 status=MISMATCH
+2024-03-04T05:53:07Z INFO order=ORD-004698 region=R16 cur=BRL lines=2 total_exp=429445 total_act=429445 tax_exp=68567 tax_act=68566 status=MISMATCH
+2024-03-04T05:53:29Z INFO order=ORD-004699 region=R24 cur=SEK lines=5 total_exp=1362444 total_act=1362444 tax_exp=217533 tax_act=217533 status=OK
+2024-03-04T05:53:36Z INFO order=ORD-004700 region=R01 cur=CHF lines=2 total_exp=183058 total_act=183058 tax_exp=8717 tax_act=8717 status=OK
+2024-03-04T05:53:36Z DEBUG cache warm worker=8 entries=94 ms=580
+2024-03-04T05:53:57Z INFO order=ORD-004701 region=R05 cur=CHF lines=4 total_exp=922514 total_act=854180 tax_exp=68334 tax_act=0 status=MISMATCH
+2024-03-04T05:53:57Z WARN slow region lookup worker=1 region=R73 ms=491
+2024-03-04T05:54:05Z INFO order=ORD-004702 region=R05 cur=CHF lines=5 total_exp=1309288 total_act=1212304 tax_exp=96984 tax_act=0 status=MISMATCH
+2024-03-04T05:54:30Z INFO order=ORD-004703 region=R07 cur=JPY lines=1 total_exp=166690 total_act=166690 tax_exp=7938 tax_act=0 status=MISMATCH
+2024-03-04T05:54:42Z INFO order=ORD-004704 region=R09 cur=USD lines=4 total_exp=154304 total_act=154304 tax_exp=7348 tax_act=7347 status=MISMATCH
+2024-03-04T05:55:19Z INFO order=ORD-004705 region=R05 cur=CHF lines=2 total_exp=723676 total_act=670070 tax_exp=53606 tax_act=0 status=MISMATCH
+2024-03-04T05:55:57Z INFO order=ORD-004706 region=R22 cur=CAD lines=2 total_exp=131302 total_act=131302 tax_exp=9726 tax_act=9726 status=OK
+2024-03-04T05:56:32Z INFO order=ORD-004707 region=R25 cur=CHF lines=1 total_exp=354143 total_act=354143 tax_exp=61463 tax_act=61463 status=OK
+2024-03-04T05:56:57Z INFO order=ORD-004708 region=R39 cur=GBP lines=2 total_exp=301997 total_act=301997 tax_exp=27454 tax_act=27454 status=OK
+2024-03-04T05:57:24Z INFO order=ORD-004709 region=R04 cur=KWD lines=3 total_exp=249626 total_act=249626 tax_exp=22693 tax_act=22692 status=MISMATCH
+2024-03-04T05:57:41Z INFO order=ORD-004710 region=R36 cur=MXN lines=3 total_exp=279371 total_act=332451 tax_exp=44605 tax_act=53080 status=MISMATCH
+2024-03-04T05:57:49Z INFO order=ORD-004711 region=R11 cur=MXN lines=2 total_exp=365441 total_act=365441 tax_exp=25496 tax_act=25496 status=OK
+2024-03-04T05:57:58Z INFO order=ORD-004712 region=R37 cur=MXN lines=1 total_exp=99086 total_act=99086 tax_exp=19817 tax_act=19817 status=OK
+2024-03-04T05:58:34Z INFO order=ORD-004713 region=R21 cur=USD lines=2 total_exp=89299 total_act=89299 tax_exp=4252 tax_act=0 status=MISMATCH
+2024-03-04T05:58:41Z INFO order=ORD-004714 region=R18 cur=JPY lines=2 total_exp=445822 total_act=412798 tax_exp=33024 tax_act=0 status=MISMATCH
+2024-03-04T05:58:49Z INFO order=ORD-004715 region=R00 cur=KWD lines=4 total_exp=702666 total_act=702666 tax_exp=39774 tax_act=39774 status=OK
+2024-03-04T05:58:52Z INFO order=ORD-004716 region=R11 cur=MXN lines=5 total_exp=372204 total_act=372204 tax_exp=25968 tax_act=25968 status=OK
+2024-03-04T05:59:02Z INFO order=ORD-004717 region=R22 cur=CAD lines=4 total_exp=390362 total_act=390362 tax_exp=28916 tax_act=28916 status=OK
+2024-03-04T05:59:33Z INFO order=ORD-004718 region=R33 cur=SEK lines=2 total_exp=43027 total_act=43027 tax_exp=6870 tax_act=6870 status=OK
+2024-03-04T05:59:48Z INFO order=ORD-004719 region=R03 cur=EUR lines=4 total_exp=1005989 total_act=1005989 tax_exp=91453 tax_act=0 status=MISMATCH
+2024-03-04T06:00:11Z INFO order=ORD-004720 region=R13 cur=GBP lines=2 total_exp=448098 total_act=414906 tax_exp=33192 tax_act=0 status=MISMATCH
+2024-03-04T06:00:37Z INFO order=ORD-004721 region=R02 cur=MXN lines=3 total_exp=484552 total_act=484552 tax_exp=23074 tax_act=23073 status=MISMATCH
+2024-03-04T06:00:58Z INFO order=ORD-004722 region=R23 cur=EUR lines=5 total_exp=961391 total_act=769113 tax_exp=192278 tax_act=0 status=MISMATCH
+2024-03-04T06:00:58Z INFO heartbeat worker=2 queue=14 lag_ms=834
+2024-03-04T06:01:23Z INFO order=ORD-004723 region=R10 cur=CHF lines=1 total_exp=353045 total_act=353045 tax_exp=23096 tax_act=0 status=MISMATCH
+2024-03-04T06:01:23Z DEBUG worker=7 batch=51 size=50 elapsed_ms=77
+2024-03-04T06:01:34Z INFO order=ORD-004724 region=R13 cur=GBP lines=3 total_exp=698441 total_act=646705 tax_exp=51736 tax_act=0 status=MISMATCH
+2024-03-04T06:01:55Z INFO order=ORD-004725 region=R27 cur=CAD lines=2 total_exp=241626 total_act=241626 tax_exp=17898 tax_act=0 status=MISMATCH
+2024-03-04T06:02:02Z INFO order=ORD-004726 region=R22 cur=CAD lines=3 total_exp=743832 total_act=743832 tax_exp=55099 tax_act=55099 status=OK
+2024-03-04T06:02:16Z INFO order=ORD-004727 region=R20 cur=USD lines=4 total_exp=381540 total_act=381540 tax_exp=40880 tax_act=40877 status=MISMATCH
+2024-03-04T06:02:28Z INFO order=ORD-004728 region=R38 cur=GBP lines=1 total_exp=276551 total_act=276551 tax_exp=55310 tax_act=55310 status=OK
+2024-03-04T06:02:28Z DEBUG worker=2 batch=32 size=50 elapsed_ms=233
+2024-03-04T06:03:02Z INFO order=ORD-004729 region=R08 cur=MXN lines=2 total_exp=239851 total_act=285423 tax_exp=38296 tax_act=45572 status=MISMATCH
+2024-03-04T06:03:25Z INFO order=ORD-004730 region=R01 cur=CHF lines=3 total_exp=994964 total_act=994964 tax_exp=47379 tax_act=47379 status=OK
+2024-03-04T06:03:58Z INFO order=ORD-004731 region=R20 cur=USD lines=2 total_exp=98836 total_act=98836 tax_exp=10590 tax_act=10588 status=MISMATCH
+2024-03-04T06:04:02Z INFO order=ORD-004732 region=R03 cur=EUR lines=4 total_exp=710892 total_act=710892 tax_exp=64627 tax_act=0 status=MISMATCH
+2024-03-04T06:04:02Z WARN slow region lookup worker=7 region=R86 ms=993
+2024-03-04T06:04:39Z INFO order=ORD-004733 region=R14 cur=EUR lines=2 total_exp=357350 total_act=357350 tax_exp=23378 tax_act=0 status=MISMATCH
+2024-03-04T06:04:47Z INFO order=ORD-004734 region=R06 cur=EUR lines=1 total_exp=439084 total_act=439084 tax_exp=24854 tax_act=24854 status=OK
+2024-03-04T06:05:18Z INFO order=ORD-004735 region=R00 cur=KWD lines=4 total_exp=609560 total_act=609560 tax_exp=34503 tax_act=34503 status=OK
+2024-03-04T06:05:46Z INFO order=ORD-004736 region=R36 cur=MXN lines=2 total_exp=584248 total_act=695255 tax_exp=93283 tax_act=111007 status=MISMATCH
+2024-03-04T06:06:05Z INFO order=ORD-004737 region=R04 cur=KWD lines=1 total_exp=477984 total_act=477984 tax_exp=43453 tax_act=43453 status=OK
+2024-03-04T06:06:10Z INFO order=ORD-004738 region=R18 cur=JPY lines=5 total_exp=1207076 total_act=1117663 tax_exp=89413 tax_act=0 status=MISMATCH
+2024-03-04T06:06:10Z DEBUG cache warm worker=1 entries=10 ms=621
+2024-03-04T06:06:36Z INFO order=ORD-004739 region=R28 cur=MXN lines=2 total_exp=311441 total_act=283128 tax_exp=28313 tax_act=0 status=MISMATCH
+2024-03-04T06:06:36Z INFO heartbeat worker=6 queue=51 lag_ms=373
+2024-03-04T06:06:46Z INFO order=ORD-004740 region=R04 cur=KWD lines=4 total_exp=430575 total_act=430575 tax_exp=39143 tax_act=39142 status=MISMATCH
+2024-03-04T06:06:46Z INFO heartbeat worker=6 queue=34 lag_ms=985
+2024-03-04T06:07:25Z INFO order=ORD-004741 region=R00 cur=KWD lines=5 total_exp=729184 total_act=729184 tax_exp=41275 tax_act=41275 status=OK
+2024-03-04T06:07:26Z INFO order=ORD-004742 region=R15 cur=CAD lines=1 total_exp=211134 total_act=211134 tax_exp=10054 tax_act=10054 status=OK
+2024-03-04T06:07:26Z DEBUG worker=3 batch=25 size=50 elapsed_ms=337
+2024-03-04T06:07:29Z INFO order=ORD-004743 region=R19 cur=EUR lines=5 total_exp=2310992 total_act=2310992 tax_exp=401081 tax_act=401081 status=OK
+2024-03-04T06:07:46Z INFO order=ORD-004744 region=R20 cur=USD lines=2 total_exp=690650 total_act=690650 tax_exp=73998 tax_act=73997 status=MISMATCH
+2024-03-04T06:07:51Z INFO order=ORD-004745 region=R05 cur=CHF lines=1 total_exp=105434 total_act=97624 tax_exp=7810 tax_act=0 status=MISMATCH
+2024-03-04T06:08:19Z INFO order=ORD-004746 region=R38 cur=GBP lines=4 total_exp=1155121 total_act=1155121 tax_exp=231024 tax_act=231024 status=OK
+2024-03-04T06:08:19Z DEBUG worker=5 batch=58 size=50 elapsed_ms=259
+2024-03-04T06:08:50Z INFO order=ORD-004747 region=R25 cur=CHF lines=2 total_exp=765129 total_act=765129 tax_exp=132791 tax_act=132791 status=OK
+2024-03-04T06:08:50Z DEBUG worker=7 batch=62 size=50 elapsed_ms=606
+2024-03-04T06:08:55Z INFO order=ORD-004748 region=R01 cur=CHF lines=1 total_exp=282398 total_act=282398 tax_exp=13448 tax_act=13448 status=OK
+2024-03-04T06:09:31Z INFO order=ORD-004749 region=R13 cur=GBP lines=4 total_exp=1194250 total_act=1105787 tax_exp=88463 tax_act=0 status=MISMATCH
+2024-03-04T06:09:38Z INFO order=ORD-004750 region=R21 cur=USD lines=5 total_exp=636369 total_act=636369 tax_exp=30303 tax_act=0 status=MISMATCH
+2024-03-04T06:09:50Z INFO order=ORD-004751 region=R16 cur=BRL lines=5 total_exp=727562 total_act=727562 tax_exp=116166 tax_act=116163 status=MISMATCH
+2024-03-04T06:10:09Z INFO order=ORD-004752 region=R09 cur=USD lines=5 total_exp=1535707 total_act=1535707 tax_exp=73129 tax_act=73128 status=MISMATCH
+2024-03-04T06:10:09Z WARN slow region lookup worker=4 region=R78 ms=739
+2024-03-04T06:10:11Z INFO order=ORD-004753 region=R31 cur=MXN lines=2 total_exp=183915 total_act=183915 tax_exp=13624 tax_act=0 status=MISMATCH
+2024-03-04T06:10:49Z INFO order=ORD-004754 region=R02 cur=MXN lines=4 total_exp=645155 total_act=645155 tax_exp=30722 tax_act=30721 status=MISMATCH
+2024-03-04T06:10:54Z INFO order=ORD-004755 region=R29 cur=SEK lines=2 total_exp=820227 total_act=820227 tax_exp=0 tax_act=0 status=OK
+2024-03-04T06:10:56Z INFO order=ORD-004756 region=R03 cur=EUR lines=3 total_exp=729759 total_act=729759 tax_exp=66343 tax_act=0 status=MISMATCH
+2024-03-04T06:11:13Z INFO order=ORD-004757 region=R00 cur=KWD lines=1 total_exp=39680 total_act=39680 tax_exp=2246 tax_act=2246 status=OK
+2024-03-04T06:11:34Z INFO order=ORD-004758 region=R22 cur=CAD lines=2 total_exp=463763 total_act=463763 tax_exp=34353 tax_act=34353 status=OK
+2024-03-04T06:11:41Z INFO order=ORD-004759 region=R08 cur=MXN lines=5 total_exp=1144733 total_act=1362232 tax_exp=182772 tax_act=217499 status=MISMATCH
+2024-03-04T06:11:41Z WARN slow region lookup worker=5 region=R27 ms=614
+2024-03-04T06:11:55Z INFO order=ORD-004760 region=R37 cur=MXN lines=5 total_exp=787560 total_act=787560 tax_exp=157512 tax_act=157512 status=OK
+2024-03-04T06:12:11Z INFO order=ORD-004761 region=R24 cur=SEK lines=1 total_exp=278299 total_act=278299 tax_exp=44434 tax_act=44434 status=OK
+2024-03-04T06:12:45Z INFO order=ORD-004762 region=R09 cur=USD lines=2 total_exp=52772 total_act=52772 tax_exp=2513 tax_act=2512 status=MISMATCH
+2024-03-04T06:13:12Z INFO order=ORD-004763 region=R33 cur=SEK lines=4 total_exp=766893 total_act=766893 tax_exp=122445 tax_act=122445 status=OK
+2024-03-04T06:13:51Z INFO order=ORD-004764 region=R17 cur=MXN lines=1 total_exp=4403 total_act=4403 tax_exp=400 tax_act=400 status=OK
+2024-03-04T06:14:25Z INFO order=ORD-004765 region=R03 cur=EUR lines=1 total_exp=39855 total_act=39855 tax_exp=3623 tax_act=0 status=MISMATCH
+2024-03-04T06:14:47Z INFO order=ORD-004766 region=R30 cur=CHF lines=1 total_exp=61192 total_act=61192 tax_exp=12238 tax_act=12238 status=OK
+2024-03-04T06:14:51Z INFO order=ORD-004767 region=R07 cur=JPY lines=5 total_exp=1321183 total_act=1321183 tax_exp=62913 tax_act=0 status=MISMATCH
+2024-03-04T06:14:51Z DEBUG cache warm worker=6 entries=65 ms=686
+2024-03-04T06:15:11Z INFO order=ORD-004768 region=R04 cur=KWD lines=4 total_exp=716538 total_act=716538 tax_exp=65140 tax_act=65137 status=MISMATCH
+2024-03-04T06:15:39Z INFO order=ORD-004769 region=R17 cur=MXN lines=2 total_exp=111257 total_act=111257 tax_exp=10114 tax_act=10114 status=OK
+2024-03-04T06:15:39Z DEBUG cache warm worker=3 entries=54 ms=782
+2024-03-04T06:15:58Z INFO order=ORD-004770 region=R02 cur=MXN lines=2 total_exp=248816 total_act=248816 tax_exp=11848 tax_act=11848 status=OK
+2024-03-04T06:16:37Z INFO order=ORD-004771 region=R21 cur=USD lines=1 total_exp=98829 total_act=98829 tax_exp=4706 tax_act=0 status=MISMATCH
+2024-03-04T06:16:57Z INFO order=ORD-004772 region=R20 cur=USD lines=2 total_exp=314238 total_act=314238 tax_exp=33668 tax_act=33667 status=MISMATCH
+2024-03-04T06:17:22Z INFO order=ORD-004773 region=R13 cur=GBP lines=5 total_exp=1329810 total_act=1231306 tax_exp=98504 tax_act=0 status=MISMATCH
+2024-03-04T06:17:28Z INFO order=ORD-004774 region=R29 cur=SEK lines=3 total_exp=497272 total_act=497272 tax_exp=0 tax_act=0 status=OK
+2024-03-04T06:17:32Z INFO order=ORD-004775 region=R06 cur=EUR lines=3 total_exp=787911 total_act=787911 tax_exp=44599 tax_act=44599 status=OK
+2024-03-04T06:17:59Z INFO order=ORD-004776 region=R03 cur=EUR lines=3 total_exp=349127 total_act=349127 tax_exp=31739 tax_act=0 status=MISMATCH
+2024-03-04T06:18:02Z INFO order=ORD-004777 region=R31 cur=MXN lines=5 total_exp=440581 total_act=440581 tax_exp=32634 tax_act=0 status=MISMATCH
+2024-03-04T06:18:38Z INFO order=ORD-004778 region=R26 cur=SEK lines=3 total_exp=612653 total_act=612653 tax_exp=65641 tax_act=65641 status=OK
+2024-03-04T06:18:38Z WARN slow region lookup worker=8 region=R60 ms=155
+2024-03-04T06:18:49Z INFO order=ORD-004779 region=R23 cur=EUR lines=2 total_exp=696769 total_act=557415 tax_exp=139354 tax_act=0 status=MISMATCH
+2024-03-04T06:19:21Z INFO order=ORD-004780 region=R16 cur=BRL lines=5 total_exp=1201082 total_act=1201082 tax_exp=191769 tax_act=191768 status=MISMATCH
+2024-03-04T06:19:58Z INFO order=ORD-004781 region=R10 cur=CHF lines=5 total_exp=365288 total_act=365288 tax_exp=23897 tax_act=0 status=MISMATCH
+2024-03-04T06:20:05Z INFO order=ORD-004782 region=R09 cur=USD lines=5 total_exp=889324 total_act=889324 tax_exp=42349 tax_act=42348 status=MISMATCH
+2024-03-04T06:20:05Z INFO heartbeat worker=6 queue=5 lag_ms=513
+2024-03-04T06:20:25Z INFO order=ORD-004783 region=R08 cur=MXN lines=4 total_exp=417566 total_act=496904 tax_exp=66670 tax_act=79338 status=MISMATCH
+2024-03-04T06:20:25Z DEBUG cache warm worker=4 entries=31 ms=457
+2024-03-04T06:20:50Z INFO order=ORD-004784 region=R30 cur=CHF lines=3 total_exp=253800 total_act=253800 tax_exp=50760 tax_act=50759 status=MISMATCH
+2024-03-04T06:21:11Z INFO order=ORD-004785 region=R05 cur=CHF lines=1 total_exp=816 total_act=756 tax_exp=60 tax_act=0 status=MISMATCH
+2024-03-04T06:21:20Z INFO order=ORD-004786 region=R15 cur=CAD lines=4 total_exp=1356392 total_act=1356392 tax_exp=64590 tax_act=64590 status=OK
+2024-03-04T06:21:51Z INFO order=ORD-004787 region=R21 cur=USD lines=5 total_exp=789737 total_act=789737 tax_exp=37607 tax_act=0 status=MISMATCH
+2024-03-04T06:22:03Z INFO order=ORD-004788 region=R31 cur=MXN lines=1 total_exp=193485 total_act=193485 tax_exp=14332 tax_act=0 status=MISMATCH
+2024-03-04T06:22:03Z DEBUG worker=7 batch=64 size=50 elapsed_ms=398
+2024-03-04T06:22:24Z INFO order=ORD-004789 region=R32 cur=USD lines=1 total_exp=603295 total_act=502746 tax_exp=100549 tax_act=0 status=MISMATCH
+2024-03-04T06:22:24Z WARN slow region lookup worker=4 region=R27 ms=879
+2024-03-04T06:22:58Z INFO order=ORD-004790 region=R21 cur=USD lines=5 total_exp=891988 total_act=891988 tax_exp=42476 tax_act=0 status=MISMATCH
+2024-03-04T06:23:34Z INFO order=ORD-004791 region=R11 cur=MXN lines=3 total_exp=734765 total_act=734765 tax_exp=51263 tax_act=51263 status=OK
+2024-03-04T06:23:34Z DEBUG cache warm worker=8 entries=11 ms=896
+2024-03-04T06:24:08Z INFO order=ORD-004792 region=R15 cur=CAD lines=2 total_exp=276930 total_act=276930 tax_exp=13187 tax_act=13187 status=OK
+2024-03-04T06:24:30Z INFO order=ORD-004793 region=R28 cur=MXN lines=3 total_exp=1029647 total_act=936042 tax_exp=93605 tax_act=0 status=MISMATCH
+2024-03-04T06:25:04Z INFO order=ORD-004794 region=R25 cur=CHF lines=2 total_exp=386244 total_act=386244 tax_exp=67034 tax_act=67034 status=OK
+2024-03-04T06:25:20Z INFO order=ORD-004795 region=R18 cur=JPY lines=2 total_exp=377780 total_act=349796 tax_exp=27984 tax_act=0 status=MISMATCH
+2024-03-04T06:25:36Z INFO order=ORD-004796 region=R20 cur=USD lines=4 total_exp=1233448 total_act=1233448 tax_exp=132155 tax_act=132154 status=MISMATCH
+2024-03-04T06:26:07Z INFO order=ORD-004797 region=R21 cur=USD lines=5 total_exp=950127 total_act=950127 tax_exp=45245 tax_act=0 status=MISMATCH
+2024-03-04T06:26:32Z INFO order=ORD-004798 region=R38 cur=GBP lines=4 total_exp=666526 total_act=666526 tax_exp=133306 tax_act=133306 status=OK
+2024-03-04T06:26:47Z INFO order=ORD-004799 region=R25 cur=CHF lines=2 total_exp=234052 total_act=234052 tax_exp=40620 tax_act=40620 status=OK
+2024-03-04T06:27:07Z INFO order=ORD-004800 region=R16 cur=BRL lines=2 total_exp=299868 total_act=299868 tax_exp=47878 tax_act=47877 status=MISMATCH
+2024-03-04T06:27:29Z INFO order=ORD-004801 region=R28 cur=MXN lines=4 total_exp=1324341 total_act=1203946 tax_exp=120395 tax_act=0 status=MISMATCH
+2024-03-04T06:28:02Z INFO order=ORD-004802 region=R16 cur=BRL lines=5 total_exp=1169362 total_act=1169362 tax_exp=186705 tax_act=186702 status=MISMATCH
+2024-03-04T06:28:10Z INFO order=ORD-004803 region=R13 cur=GBP lines=3 total_exp=240096 total_act=222311 tax_exp=17785 tax_act=0 status=MISMATCH
+2024-03-04T06:28:10Z WARN slow region lookup worker=4 region=R23 ms=930
+2024-03-04T06:28:34Z INFO order=ORD-004804 region=R12 cur=GBP lines=4 total_exp=911447 total_act=979806 tax_exp=63588 tax_act=68359 status=MISMATCH
+2024-03-04T06:28:42Z INFO order=ORD-004805 region=R17 cur=MXN lines=5 total_exp=1327273 total_act=1327273 tax_exp=120661 tax_act=120661 status=OK
+2024-03-04T06:29:03Z INFO order=ORD-004806 region=R05 cur=CHF lines=1 total_exp=70063 total_act=64873 tax_exp=5190 tax_act=0 status=MISMATCH
+2024-03-04T06:29:03Z DEBUG cache warm worker=5 entries=54 ms=379
+2024-03-04T06:29:40Z INFO order=ORD-004807 region=R13 cur=GBP lines=1 total_exp=119474 total_act=110624 tax_exp=8850 tax_act=0 status=MISMATCH
+2024-03-04T06:29:40Z WARN slow region lookup worker=8 region=R23 ms=140
+2024-03-04T06:29:52Z INFO order=ORD-004808 region=R08 cur=MXN lines=5 total_exp=762812 total_act=907746 tax_exp=121794 tax_act=144934 status=MISMATCH
+2024-03-04T06:30:19Z INFO order=ORD-004809 region=R36 cur=MXN lines=1 total_exp=54687 total_act=65078 tax_exp=8732 tax_act=10391 status=MISMATCH
+2024-03-04T06:30:50Z INFO order=ORD-004810 region=R02 cur=MXN lines=4 total_exp=718149 total_act=718149 tax_exp=34198 tax_act=34197 status=MISMATCH
+2024-03-04T06:30:50Z DEBUG cache warm worker=8 entries=59 ms=288
+2024-03-04T06:31:09Z INFO order=ORD-004811 region=R22 cur=CAD lines=4 total_exp=370449 total_act=370449 tax_exp=27441 tax_act=27441 status=OK
+2024-03-04T06:31:14Z INFO order=ORD-004812 region=R22 cur=CAD lines=3 total_exp=648861 total_act=648861 tax_exp=48064 tax_act=48064 status=OK
+2024-03-04T06:31:14Z DEBUG cache warm worker=4 entries=38 ms=457
+2024-03-04T06:31:18Z INFO order=ORD-004813 region=R00 cur=KWD lines=2 total_exp=225441 total_act=225441 tax_exp=12761 tax_act=12761 status=OK
+2024-03-04T06:31:51Z INFO order=ORD-004814 region=R30 cur=CHF lines=4 total_exp=300095 total_act=300095 tax_exp=60020 tax_act=60017 status=MISMATCH
+2024-03-04T06:32:14Z INFO order=ORD-004815 region=R05 cur=CHF lines=1 total_exp=155011 total_act=143529 tax_exp=11482 tax_act=0 status=MISMATCH
+2024-03-04T06:32:14Z DEBUG cache warm worker=6 entries=41 ms=656
+2024-03-04T06:32:32Z INFO order=ORD-004816 region=R22 cur=CAD lines=1 total_exp=45723 total_act=45723 tax_exp=3387 tax_act=3387 status=OK
+2024-03-04T06:32:32Z WARN slow region lookup worker=5 region=R59 ms=980
+2024-03-04T06:32:43Z INFO order=ORD-004817 region=R04 cur=KWD lines=5 total_exp=1057519 total_act=1057519 tax_exp=96138 tax_act=96136 status=MISMATCH
+2024-03-04T06:33:12Z INFO order=ORD-004818 region=R19 cur=EUR lines=2 total_exp=98383 total_act=98383 tax_exp=17075 tax_act=17075 status=OK
+2024-03-04T06:33:14Z INFO order=ORD-004819 region=R09 cur=USD lines=3 total_exp=516078 total_act=516078 tax_exp=24575 tax_act=24575 status=OK
+2024-03-04T06:33:47Z INFO order=ORD-004820 region=R12 cur=GBP lines=1 total_exp=319260 total_act=343205 tax_exp=22274 tax_act=23945 status=MISMATCH
+2024-03-04T06:33:47Z INFO heartbeat worker=2 queue=79 lag_ms=119
+2024-03-04T06:34:13Z INFO order=ORD-004821 region=R27 cur=CAD lines=3 total_exp=456613 total_act=456613 tax_exp=33823 tax_act=0 status=MISMATCH
+2024-03-04T06:34:13Z INFO heartbeat worker=8 queue=77 lag_ms=474
+2024-03-04T06:34:28Z INFO order=ORD-004822 region=R39 cur=GBP lines=1 total_exp=113480 total_act=113480 tax_exp=10316 tax_act=10316 status=OK
+2024-03-04T06:34:33Z INFO order=ORD-004823 region=R00 cur=KWD lines=3 total_exp=501297 total_act=501297 tax_exp=28375 tax_act=28375 status=OK
+2024-03-04T06:35:12Z INFO order=ORD-004824 region=R13 cur=GBP lines=4 total_exp=202549 total_act=187545 tax_exp=15004 tax_act=0 status=MISMATCH
+2024-03-04T06:35:28Z INFO order=ORD-004825 region=R28 cur=MXN lines=3 total_exp=1179169 total_act=1071971 tax_exp=107198 tax_act=0 status=MISMATCH
+2024-03-04T06:35:28Z INFO heartbeat worker=5 queue=6 lag_ms=805
+2024-03-04T06:35:48Z INFO order=ORD-004826 region=R05 cur=CHF lines=4 total_exp=643034 total_act=595402 tax_exp=47632 tax_act=0 status=MISMATCH
+2024-03-04T06:36:14Z INFO order=ORD-004827 region=R09 cur=USD lines=4 total_exp=857572 total_act=857572 tax_exp=40837 tax_act=40836 status=MISMATCH
+2024-03-04T06:36:14Z DEBUG cache warm worker=2 entries=4 ms=139
+2024-03-04T06:36:29Z INFO order=ORD-004828 region=R14 cur=EUR lines=2 total_exp=694329 total_act=694329 tax_exp=45423 tax_act=0 status=MISMATCH
+2024-03-04T06:36:59Z INFO order=ORD-004829 region=R01 cur=CHF lines=3 total_exp=231915 total_act=231915 tax_exp=11044 tax_act=11044 status=OK
+2024-03-04T06:37:05Z INFO order=ORD-004830 region=R24 cur=SEK lines=2 total_exp=53468 total_act=53468 tax_exp=8537 tax_act=8537 status=OK
+2024-03-04T06:37:41Z INFO order=ORD-004831 region=R38 cur=GBP lines=5 total_exp=1416002 total_act=1416002 tax_exp=283201 tax_act=283201 status=OK
+2024-03-04T06:37:55Z INFO order=ORD-004832 region=R19 cur=EUR lines=1 total_exp=103225 total_act=103225 tax_exp=17915 tax_act=17915 status=OK
+2024-03-04T06:38:22Z INFO order=ORD-004833 region=R14 cur=EUR lines=3 total_exp=578950 total_act=578950 tax_exp=37875 tax_act=0 status=MISMATCH
+2024-03-04T06:38:50Z INFO order=ORD-004834 region=R06 cur=EUR lines=2 total_exp=97522 total_act=97522 tax_exp=5520 tax_act=5520 status=OK
+2024-03-04T06:39:25Z INFO order=ORD-004835 region=R13 cur=GBP lines=3 total_exp=630720 total_act=584000 tax_exp=46720 tax_act=0 status=MISMATCH
+2024-03-04T06:40:04Z INFO order=ORD-004836 region=R03 cur=EUR lines=2 total_exp=204348 total_act=204348 tax_exp=18577 tax_act=0 status=MISMATCH
+2024-03-04T06:40:11Z INFO order=ORD-004837 region=R22 cur=CAD lines=4 total_exp=464394 total_act=464394 tax_exp=34400 tax_act=34400 status=OK
+2024-03-04T06:40:11Z WARN slow region lookup worker=5 region=R25 ms=919
+2024-03-04T06:40:46Z INFO order=ORD-004838 region=R06 cur=EUR lines=2 total_exp=220079 total_act=220079 tax_exp=12457 tax_act=12457 status=OK
+2024-03-04T06:40:59Z INFO order=ORD-004839 region=R07 cur=JPY lines=3 total_exp=760252 total_act=760252 tax_exp=36202 tax_act=0 status=MISMATCH
+2024-03-04T06:41:12Z INFO order=ORD-004840 region=R32 cur=USD lines=4 total_exp=857098 total_act=714248 tax_exp=142850 tax_act=0 status=MISMATCH
+2024-03-04T06:41:12Z DEBUG worker=2 batch=42 size=50 elapsed_ms=18
+2024-03-04T06:41:32Z INFO order=ORD-004841 region=R01 cur=CHF lines=1 total_exp=517482 total_act=517482 tax_exp=24642 tax_act=24642 status=OK
+2024-03-04T06:41:50Z INFO order=ORD-004842 region=R22 cur=CAD lines=3 total_exp=526984 total_act=526984 tax_exp=39036 tax_act=39036 status=OK
+2024-03-04T06:42:17Z INFO order=ORD-004843 region=R26 cur=SEK lines=1 total_exp=210774 total_act=210774 tax_exp=22583 tax_act=22582 status=MISMATCH
+2024-03-04T06:42:52Z INFO order=ORD-004844 region=R10 cur=CHF lines=1 total_exp=113286 total_act=113286 tax_exp=7411 tax_act=0 status=MISMATCH
+2024-03-04T06:42:52Z DEBUG cache warm worker=5 entries=38 ms=607
+2024-03-04T06:43:31Z INFO order=ORD-004845 region=R24 cur=SEK lines=4 total_exp=1127879 total_act=1127879 tax_exp=180082 tax_act=180082 status=OK
+2024-03-04T06:43:40Z INFO order=ORD-004846 region=R31 cur=MXN lines=4 total_exp=823447 total_act=823447 tax_exp=60996 tax_act=0 status=MISMATCH
+2024-03-04T06:43:49Z INFO order=ORD-004847 region=R04 cur=KWD lines=5 total_exp=1186134 total_act=1186134 tax_exp=107830 tax_act=107829 status=MISMATCH
+2024-03-04T06:44:07Z INFO order=ORD-004848 region=R08 cur=MXN lines=3 total_exp=248044 total_act=295172 tax_exp=39604 tax_act=47128 status=MISMATCH
+2024-03-04T06:44:12Z INFO order=ORD-004849 region=R08 cur=MXN lines=2 total_exp=94297 total_act=112213 tax_exp=15056 tax_act=17916 status=MISMATCH
+2024-03-04T06:44:42Z INFO order=ORD-004850 region=R00 cur=KWD lines=4 total_exp=691687 total_act=691687 tax_exp=39152 tax_act=39152 status=OK
+2024-03-04T06:45:06Z INFO order=ORD-004851 region=R28 cur=MXN lines=5 total_exp=1020596 total_act=927814 tax_exp=92782 tax_act=0 status=MISMATCH
+2024-03-04T06:45:24Z INFO order=ORD-004852 region=R27 cur=CAD lines=5 total_exp=855159 total_act=855159 tax_exp=63346 tax_act=0 status=MISMATCH
+2024-03-04T06:45:28Z INFO order=ORD-004853 region=R17 cur=MXN lines=4 total_exp=451278 total_act=451278 tax_exp=41025 tax_act=41025 status=OK
+2024-03-04T06:45:28Z DEBUG cache warm worker=1 entries=59 ms=411
+2024-03-04T06:45:40Z INFO order=ORD-004854 region=R11 cur=MXN lines=4 total_exp=512892 total_act=512892 tax_exp=35783 tax_act=35783 status=OK
+2024-03-04T06:46:01Z INFO order=ORD-004855 region=R01 cur=CHF lines=1 total_exp=60420 total_act=60420 tax_exp=2877 tax_act=2877 status=OK
+2024-03-04T06:46:38Z INFO order=ORD-004856 region=R02 cur=MXN lines=2 total_exp=376655 total_act=376655 tax_exp=17936 tax_act=17935 status=MISMATCH
+2024-03-04T06:46:54Z INFO order=ORD-004857 region=R32 cur=USD lines=5 total_exp=751259 total_act=626049 tax_exp=125210 tax_act=0 status=MISMATCH
+2024-03-04T06:46:54Z INFO heartbeat worker=1 queue=73 lag_ms=405
+2024-03-04T06:47:28Z INFO order=ORD-004858 region=R14 cur=EUR lines=1 total_exp=199482 total_act=199482 tax_exp=13050 tax_act=0 status=MISMATCH
+2024-03-04T06:47:28Z INFO heartbeat worker=3 queue=91 lag_ms=512
+2024-03-04T06:47:47Z INFO order=ORD-004859 region=R28 cur=MXN lines=5 total_exp=592574 total_act=538704 tax_exp=53870 tax_act=0 status=MISMATCH
+2024-03-04T06:47:49Z INFO order=ORD-004860 region=R38 cur=GBP lines=2 total_exp=517970 total_act=517970 tax_exp=103594 tax_act=103594 status=OK
+2024-03-04T06:48:18Z INFO order=ORD-004861 region=R35 cur=SEK lines=2 total_exp=562816 total_act=562816 tax_exp=89861 tax_act=89861 status=OK
+2024-03-04T06:48:18Z WARN slow region lookup worker=7 region=R90 ms=698
+2024-03-04T06:48:51Z INFO order=ORD-004862 region=R34 cur=EUR lines=4 total_exp=1145140 total_act=1145140 tax_exp=79893 tax_act=79893 status=OK
+2024-03-04T06:49:24Z INFO order=ORD-004863 region=R32 cur=USD lines=5 total_exp=553781 total_act=461484 tax_exp=92297 tax_act=0 status=MISMATCH
+2024-03-04T06:49:27Z INFO order=ORD-004864 region=R09 cur=USD lines=4 total_exp=844702 total_act=844702 tax_exp=40224 tax_act=40223 status=MISMATCH
+2024-03-04T06:49:28Z INFO order=ORD-004865 region=R04 cur=KWD lines=5 total_exp=1107246 total_act=1107246 tax_exp=100659 tax_act=100657 status=MISMATCH
+2024-03-04T06:50:01Z INFO order=ORD-004866 region=R01 cur=CHF lines=1 total_exp=53764 total_act=53764 tax_exp=2560 tax_act=2560 status=OK
+2024-03-04T06:50:35Z INFO order=ORD-004867 region=R03 cur=EUR lines=1 total_exp=57672 total_act=57672 tax_exp=5243 tax_act=0 status=MISMATCH
+2024-03-04T06:51:04Z INFO order=ORD-004868 region=R35 cur=SEK lines=4 total_exp=244281 total_act=244281 tax_exp=39003 tax_act=39003 status=OK
+2024-03-04T06:51:37Z INFO order=ORD-004869 region=R15 cur=CAD lines=5 total_exp=1501137 total_act=1501137 tax_exp=71483 tax_act=71483 status=OK
+2024-03-04T06:52:00Z INFO order=ORD-004870 region=R22 cur=CAD lines=3 total_exp=364357 total_act=364357 tax_exp=26989 tax_act=26989 status=OK
+2024-03-04T06:52:00Z DEBUG cache warm worker=1 entries=29 ms=945
+2024-03-04T06:52:28Z INFO order=ORD-004871 region=R31 cur=MXN lines=4 total_exp=1014921 total_act=1014921 tax_exp=75179 tax_act=0 status=MISMATCH
+2024-03-04T06:52:42Z INFO order=ORD-004872 region=R16 cur=BRL lines=1 total_exp=92669 total_act=92669 tax_exp=14796 tax_act=14795 status=MISMATCH
+2024-03-04T06:52:58Z INFO order=ORD-004873 region=R00 cur=KWD lines=1 total_exp=28871 total_act=28871 tax_exp=1634 tax_act=1634 status=OK
+2024-03-04T06:53:00Z INFO order=ORD-004874 region=R23 cur=EUR lines=4 total_exp=1248504 total_act=998803 tax_exp=249701 tax_act=0 status=MISMATCH
+2024-03-04T06:53:25Z INFO order=ORD-004875 region=R05 cur=CHF lines=4 total_exp=340881 total_act=315631 tax_exp=25250 tax_act=0 status=MISMATCH
+2024-03-04T06:53:35Z INFO order=ORD-004876 region=R27 cur=CAD lines=3 total_exp=505134 total_act=505134 tax_exp=37417 tax_act=0 status=MISMATCH
+2024-03-04T06:53:35Z INFO heartbeat worker=1 queue=97 lag_ms=266
+2024-03-04T06:53:38Z INFO order=ORD-004877 region=R11 cur=MXN lines=3 total_exp=527307 total_act=527307 tax_exp=36789 tax_act=36789 status=OK
+2024-03-04T06:54:12Z INFO order=ORD-004878 region=R21 cur=USD lines=4 total_exp=728180 total_act=728180 tax_exp=34675 tax_act=0 status=MISMATCH
+2024-03-04T06:54:50Z INFO order=ORD-004879 region=R38 cur=GBP lines=2 total_exp=1008001 total_act=1008001 tax_exp=201601 tax_act=201601 status=OK
+2024-03-04T06:55:20Z INFO order=ORD-004880 region=R00 cur=KWD lines=1 total_exp=24787 total_act=24787 tax_exp=1403 tax_act=1403 status=OK
+2024-03-04T06:55:20Z DEBUG cache warm worker=3 entries=1 ms=639
+2024-03-04T06:55:46Z INFO order=ORD-004881 region=R22 cur=CAD lines=1 total_exp=26844 total_act=26844 tax_exp=1988 tax_act=1988 status=OK
+2024-03-04T06:55:46Z DEBUG cache warm worker=7 entries=71 ms=494
+2024-03-04T06:56:25Z INFO order=ORD-004882 region=R00 cur=KWD lines=4 total_exp=740851 total_act=740851 tax_exp=41935 tax_act=41935 status=OK
+2024-03-04T06:56:46Z INFO order=ORD-004883 region=R17 cur=MXN lines=5 total_exp=494630 total_act=494630 tax_exp=44966 tax_act=44966 status=OK
+2024-03-04T06:57:21Z INFO order=ORD-004884 region=R35 cur=SEK lines=3 total_exp=323374 total_act=323374 tax_exp=51631 tax_act=51631 status=OK
+2024-03-04T06:57:59Z INFO order=ORD-004885 region=R22 cur=CAD lines=4 total_exp=565324 total_act=565324 tax_exp=41876 tax_act=41876 status=OK
+2024-03-04T06:58:04Z INFO order=ORD-004886 region=R21 cur=USD lines=5 total_exp=1033890 total_act=1033890 tax_exp=49233 tax_act=0 status=MISMATCH
+2024-03-04T06:58:19Z INFO order=ORD-004887 region=R17 cur=MXN lines=3 total_exp=501668 total_act=501668 tax_exp=45606 tax_act=45606 status=OK
+2024-03-04T06:58:25Z INFO order=ORD-004888 region=R21 cur=USD lines=3 total_exp=742867 total_act=742867 tax_exp=35375 tax_act=0 status=MISMATCH
+2024-03-04T06:58:48Z INFO order=ORD-004889 region=R18 cur=JPY lines=4 total_exp=552483 total_act=511558 tax_exp=40925 tax_act=0 status=MISMATCH
+2024-03-04T06:58:48Z WARN slow region lookup worker=6 region=R31 ms=306
+2024-03-04T06:59:16Z INFO order=ORD-004890 region=R24 cur=SEK lines=3 total_exp=1572108 total_act=1572108 tax_exp=251009 tax_act=251009 status=OK
+2024-03-04T06:59:52Z INFO order=ORD-004891 region=R23 cur=EUR lines=3 total_exp=303136 total_act=242509 tax_exp=60627 tax_act=0 status=MISMATCH
+2024-03-04T07:00:24Z INFO order=ORD-004892 region=R26 cur=SEK lines=3 total_exp=396340 total_act=396340 tax_exp=42465 tax_act=42465 status=OK
+2024-03-04T07:00:40Z INFO order=ORD-004893 region=R05 cur=CHF lines=1 total_exp=308153 total_act=285327 tax_exp=22826 tax_act=0 status=MISMATCH
+2024-03-04T07:00:49Z INFO order=ORD-004894 region=R39 cur=GBP lines=1 total_exp=68571 total_act=68571 tax_exp=6234 tax_act=6234 status=OK
+2024-03-04T07:00:49Z WARN slow region lookup worker=1 region=R19 ms=97
+2024-03-04T07:01:02Z INFO order=ORD-004895 region=R37 cur=MXN lines=5 total_exp=1126999 total_act=1126999 tax_exp=225400 tax_act=225399 status=MISMATCH
+2024-03-04T07:01:34Z INFO order=ORD-004896 region=R29 cur=SEK lines=4 total_exp=367982 total_act=367982 tax_exp=0 tax_act=0 status=OK
+2024-03-04T07:01:34Z WARN slow region lookup worker=1 region=R18 ms=367
+2024-03-04T07:01:52Z INFO order=ORD-004897 region=R16 cur=BRL lines=1 total_exp=443165 total_act=443165 tax_exp=70757 tax_act=70757 status=OK
+2024-03-04T07:02:05Z INFO order=ORD-004898 region=R05 cur=CHF lines=1 total_exp=631560 total_act=584778 tax_exp=46782 tax_act=0 status=MISMATCH
+2024-03-04T07:02:11Z INFO order=ORD-004899 region=R02 cur=MXN lines=3 total_exp=989638 total_act=989638 tax_exp=47126 tax_act=47125 status=MISMATCH
+2024-03-04T07:02:21Z INFO order=ORD-004900 region=R23 cur=EUR lines=2 total_exp=574289 total_act=459431 tax_exp=114858 tax_act=0 status=MISMATCH

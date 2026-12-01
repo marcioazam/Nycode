@@ -1,0 +1,8 @@
+{
+ "code": "X09",
+ "currency": "MXN",
+ "name": "index-budget",
+ "notes": "Maintained by team-ledger; last export 2021.",
+ "tax_included": true,
+ "tax_rate_bp": 2500
+}

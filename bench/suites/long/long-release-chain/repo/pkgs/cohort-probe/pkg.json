@@ -1,0 +1,8 @@
+{
+ "deps": {
+  "backlog-ration": "^1.6.0",
+  "bucket-rebase": "^0.6.0"
+ },
+ "name": "cohort-probe",
+ "version": "0.8.1"
+}

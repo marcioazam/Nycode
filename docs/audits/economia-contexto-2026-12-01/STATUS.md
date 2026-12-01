@@ -146,3 +146,16 @@ subagente (a refazer na medição aprofundada).
 - Erro meu corrigido: `fontes.md` falhava no markdownlint do repositório (22 erros); o gerador foi refeito e os sete
   arquivos passam.
 - Estado: auditoria concluída. Nada commitado; decisões do dono listadas no fim do `README.md`, seção 9.
+
+## Implementação (2026-12-01, depois da auditoria)
+
+- O plano foi implementado no branch `feat/context-economy`; o estado por ação está em
+  [implementacao.md](implementacao.md) e a decisão em `docs/ADR.md` (ADR-0010).
+- Padrões alterados: listagem de skills (F-01, F-07), compactação em pausa (F-03), teto de compactação dentro da
+  execução (F-08, achado novo), chance de continuação do aquecedor (A6.1), orçamento do índice de subagentes (A9).
+- Atrás de flag, com braço no bench: poda unificada com ponteiro (A5), reuso de cache no resumo (A4), teto de 150 mil
+  (A7), minimizador de `bash` (A8), MCP híbrido (A10), modo plano sem troca de ferramentas (A6.2).
+- Medição nativa: `scripts/context-cost-stats.ts` (A2). Suíte de sessão longa: `bench/suites/long` (A3).
+- Correção desta auditoria: os totais de quebras de cache de F-05 somavam provedores de assinatura sem preço por
+  token; por provedor, o dinheiro está na Anthropic (US$ 445 em 14 dias) e no `openai-codex` (US$ 79).
+- Não feito: nenhuma rodada paga do bench; a remoção das podas antigas espera a rodada e a aprovação do dono.

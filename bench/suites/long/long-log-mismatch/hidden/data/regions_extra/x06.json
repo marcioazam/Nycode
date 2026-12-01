@@ -1,0 +1,8 @@
+{
+ "code": "X06",
+ "currency": "BRL",
+ "name": "session-payload",
+ "notes": "Maintained by team-digest; last export 2020.",
+ "tax_included": false,
+ "tax_rate_bp": 1900
+}

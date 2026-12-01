@@ -1,0 +1,9 @@
+{
+ "code": "R17",
+ "currency": "MXN",
+ "name": "invoice-index",
+ "notes": "Maintained by team-route; last export 2020.",
+ "rounding_scope": "order",
+ "tax_included": false,
+ "tax_rate_bp": 1000
+}

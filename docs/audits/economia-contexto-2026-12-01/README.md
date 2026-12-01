@@ -288,6 +288,7 @@ Defeitos e lacunas verificados no `main`. Uma linha de causa por achado.
 | F-05 | P1 | Quebras de cache custam metade de toda a escrita de cache e não há relatório agregado da causa | 1.063 quebras, ~147 M tokens em 14 dias; 356 delas em pausas de 5 a 30 min apesar de 3.188 refrescos do aquecedor; o classificador existe só por sessão | `core/cache-stats.ts:14-20`, `modes/interactive/mode-actions/commands.ts:401` |
 | F-06 | P1 | O resumo da compactação reenvia o histórico sem cache | 386 resumos, 47,5 M tokens de entrada, 0,27 M lidos de cache, US$ 322 | `core/compaction/summary-recovery.ts:1-17` (`NYCODE_COMPACT_CACHE_REUSE`, desligado) |
 | F-07 | P3 | `budgetFraction` multiplica tokens e compara com caracteres; nenhum chamador passa `contextWindowTokens`, então está latente | leitura do código | `core/skills.ts:590-594` |
+| F-08 | P1 | Achado na implementação: `compaction.maxContextTokens` (250 mil) só é aplicado quando a sessão para; entre os turnos de uma execução vale a janela do modelo menos a reserva (~984 mil em modelo de 1M), contra o que a documentação da chave diz | prompts de até 999.851 tokens na medição; teste vermelho antes da correção | `core/agent-session.ts` (`_compactAtThreshold`, `_checkCompaction`); corrigido, ver [implementacao.md](implementacao.md) |
 
 Notas (não são defeitos):
 

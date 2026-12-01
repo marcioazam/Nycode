@@ -174,3 +174,69 @@ test("rejects an invalid --days and a missing sessions directory", () => {
 	assert.notEqual(missing.status, 0);
 	assert.match(missing.stderr, /Sessions directory not found/);
 });
+
+test("reports what the warmer did before a pause miss, idle continuation and the unified planner", () => {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-context-cost-"));
+	try {
+		const sessionDir = join(dir, "--proj-demo--");
+		mkdirSync(sessionDir, { recursive: true });
+		const entries: object[] = [
+			// One 100000-character read, then five small results: only the read is older than the five newest.
+			assistant("a0", T0, { cacheWrite: 30_000 }, {}, { id: "c0", name: "read", arguments: { path: "/big.ts" } }),
+			{ ...result("c0", "read", 100_000), id: "r0" },
+		];
+		for (let i = 1; i <= 5; i++) {
+			entries.push(assistant(`a${i}`, T0 + i * 1000, { cacheRead: 30_000 }, {}, { id: `c${i}`, name: "bash", arguments: { command: "ls" } }));
+			entries.push({ ...result(`c${i}`, "bash", 40), id: `r${i}` });
+		}
+		entries.push(
+			// The turn settles; the warmer refreshes once; the next request comes 10 minutes later and misses.
+			assistant("a6", T0 + 60_000, { cacheRead: 30_000 }, {}),
+			{ type: "usage", kind: "cache_warm", provider: "anthropic", model: "claude-test", timestamp: "2026-12-01T10:05:30.000Z", usage: { cacheRead: 30_000 } },
+			assistant("a7", T0 + 660_000, { cacheWrite: 30_000 }, {}),
+			{ type: "compaction", summary: "summary" },
+		);
+		writeFileSync(join(sessionDir, "s4.jsonl"), entries.map((entry) => JSON.stringify(entry)).join("\n"));
+		const report = JSON.parse(run(["--all-cwds", "--json"], dir));
+
+		assert.deepEqual(Object.keys(report.pauseMisses), ["5-15min, refreshed, then left to expire"]);
+		assert.equal(report.pauseMisses["5-15min, refreshed, then left to expire"].count, 1);
+		assert.equal(report.cacheMissesByProvider["anthropic: ttl_expired"].count, 1);
+		// a6 was still idle at 4.5 and 9 minutes; the request at 10 minutes is within one lifetime of the second
+		// refresh only. a7 is followed by nothing: idle at every slot.
+		assert.deepEqual(
+			report.idleContinuation.slice(0, 3).map((slot: { stillIdle: number; continuedWithinCacheLifetime: number }) => [
+				slot.stillIdle,
+				slot.continuedWithinCacheLifetime,
+			]),
+			[
+				[2, 0],
+				[2, 1],
+				[1, 0],
+			],
+		);
+		assert.equal(report.idleContinuation[1].probability, 0.5);
+		// 25000 tokens of read minus the 40-token notice that replaces it.
+		assert.equal(report.pruningReplay.planners.unified.total, 24_960);
+	} finally {
+		rmSync(dir, { recursive: true });
+	}
+});
+
+test("a turn that settled moments ago is not counted as idle in slots that have not passed yet", () => {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-context-cost-"));
+	try {
+		const sessionDir = join(dir, "--proj-demo--");
+		mkdirSync(sessionDir, { recursive: true });
+		// Settled 6 minutes ago with nothing after it: nothing is known yet about any slot (4.5 min + 5 min of cache).
+		const entries = [assistant("a0", Date.now() - 6 * 60_000, { cacheWrite: 30_000 }, {})];
+		writeFileSync(join(sessionDir, "s5.jsonl"), entries.map((entry) => JSON.stringify(entry)).join("\n"));
+		const report = JSON.parse(run(["--all-cwds", "--json"], dir));
+		assert.deepEqual(
+			report.idleContinuation.map((slot: { stillIdle: number }) => slot.stillIdle),
+			[0, 0, 0, 0, 0, 0],
+		);
+	} finally {
+		rmSync(dir, { recursive: true });
+	}
+});

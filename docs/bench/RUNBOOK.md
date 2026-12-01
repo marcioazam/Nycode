@@ -518,6 +518,42 @@ docs/bench/baseline-main/runs.jsonl --sec-grid [--clean-base | --resample-base] 
   `python3 bench/suites/check_oracles.py --suite hard`; ele diz quais casos passam a ser held-out (30%, semente
   fixa) e exige que os testes ocultos falhem no estado inicial e passem com o oracle.
 
+## Suíte longa (s10)
+
+- **Para quê**: não há suíte que leve o contexto além de 100 mil tokens nem que chame MCP (achado F-02 de
+  `docs/audits/economia-contexto-2026-12-01`, ação A3), e por isso as flags de contexto não tinham como ser medidas.
+  A `s10` (`bench/suites/long`, contrato em `bench/suites/README.md`) tem 8 casos: 7 de resultado, em repositórios de
+  500 a 600 KB de texto cada (a regra de cada unidade está no próprio arquivo, então não basta um `grep`), e 1 que
+  precisa encadear 6 ferramentas de um servidor MCP local (29 ferramentas, stdlib, sem rede). Os testes ocultos
+  conferem o comportamento final, inclusive os fatos das etapas iniciais, então perder o início depois de uma
+  compactação reprova a tarefa.
+- **Sob demanda**: o tier `long` (`k = 3`, splits `dev` e `heldout`) nunca faz parte de `pr`, `smoke`, `baseline`,
+  `full` nem `vanilla`.
+- **Como rodar**: primeiro o plano, sem gasto:
+  `python3 bench/run.py run --arm nycode --tier long --model <modelo> --budget-usd <teto> --dry-run`.
+  Depois, um braço por vez, com o mesmo `--jobs` e a mesma máquina:
+  `python3 bench/run.py run --arm <braço> --tier long --model <modelo> --budget-usd <teto> --jobs 4 --out <dir>`.
+  Cada caso tem `timeout_s` 3600 e `budget_usd` 8.
+- **Braços**: o controle é `nycode`; `nycode-mcp-hybrid` já existe (decisão de 2025-11-25 sobre `NYCODE_MCP_TOOL_SEARCH`)
+  e é medido com o caso MCP. Um braço por flag de contexto, nunca duas flags no mesmo braço: `nycode-compact-reuse`
+  (`NYCODE_COMPACT_CACHE_REUSE=1`), `nycode-prune-unified` (`NYCODE_MICROCOMPACT=client`), `nycode-prune-server`
+  (`NYCODE_MICROCOMPACT=server`), `nycode-microcompact` (`NYCODE_MICROCOMPACT=1`), `nycode-shake`
+  (`NYCODE_SHAKE=1`), `nycode-prune-results` (`NYCODE_EXP_PRUNE_TOOL_RESULTS=1`), `nycode-compact-150k`
+  (`NYCODE_COMPACT_AT=150000`) e `nycode-bash-minimize` (`NYCODE_BASH_MINIMIZE=1`).
+  Fora da `s10`: `nycode-plan-keep-tools` (`NYCODE_PLAN_KEEP_TOOLS=1`) é medido na suíte de plano (`s4`).
+- **Caso MCP**: o servidor é declarado em `.mcp.json` na raiz do repositório do caso, que o braço `nycode` lê como
+  configuração de projeto; os braços `cc-vanilla` e `pi-vanilla` não carregam esse servidor e falham o caso. Rode esse
+  caso só nos braços `nycode*` (`--tasks long-mcp-escalations`) e tire-o das comparações com os vanilla.
+- **Custo**: `est_cost_usd = 4,00` por execução, sem piloto. Um braço inteiro (8 casos, `k = 3`) estima US$ 96 pelo
+  `--dry-run`. Rodada paga acima de US$ 15 espera o "aprovo" do dono: nada roda sem ele, e o `--dry-run` é o único
+  comando permitido até lá.
+- **Métricas** (exploratórias, `bench/metrics/README.md`): token-turnos, prompt máximo e mediano, chamadas repetidas
+  (proxy de reidratação) e leituras de ponteiro. Aceite da ação A3: a mediana de prompt do controle passa de 100 mil
+  tokens; a tabela pareada sai com P e IC90.
+- **Regenerar os repositórios**: `python3 bench/suites/long/_gen/longgen.py --write` (semente fixa); um teste prova
+  que os arquivos versionados são exatamente a saída do gerador. Depois rode
+  `python3 bench/suites/check_oracles.py --suite long`.
+
 ## Placar do objetivo
 
 `python3 bench/run.py scoreboard --ny <rodada Nycode pré-migração> --refs <rodada> [<rodada> ...] [--out arquivo.md]` imprime o

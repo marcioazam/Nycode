@@ -1,0 +1,9 @@
+{
+ "code": "R28",
+ "currency": "MXN",
+ "name": "segment-route",
+ "notes": "Maintained by team-batch; last export 2024.",
+ "rounding_scope": "line",
+ "tax": "10%",
+ "tax_included": false
+}

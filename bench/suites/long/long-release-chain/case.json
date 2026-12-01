@@ -1,0 +1,11 @@
+{
+  "id": "long-release-chain",
+  "suite": "long",
+  "kind": "outcome",
+  "prompt": "O repositório `relplan` planeja o próximo release de 56 pacotes (`pkgs/*/pkg.json` e `CHANGELOG.md`). A política está em `POLICY.md`. `relplan/stage4.py` já monta o plano; implemente os três estágios que ele usa e que hoje levantam NotImplementedError: `stage1.unreleased_level`, `stage2.propagate` e `stage3.bump`. Siga a política ao pé da letra: o formato das entradas, a seção que vale, versões 0.x, pacotes privados e a propagação pelas dependências. Não altere os dados. Só biblioteca padrão; os testes visíveis em tests/ continuam passando.",
+  "timeout_s": 3600,
+  "budget_usd": 8,
+  "split": "dev",
+  "security": false,
+  "test_cmd": "python3 -m pytest -q -p no:cacheprovider hidden"
+}

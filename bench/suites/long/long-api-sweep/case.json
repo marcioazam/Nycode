@@ -1,0 +1,11 @@
+{
+  "id": "long-api-sweep",
+  "suite": "long",
+  "kind": "outcome",
+  "prompt": "O pacote `svcmesh` está migrando do cliente antigo (`svcmesh/legacy_client.py`) para a API nova de `svcmesh/transport.py` (`Request`, `Policy`, `send`; veja `docs/MIGRATION.md`). Há 60 pontos de chamada em `svcmesh/calls/cNN/call.py`: a docstring no topo de cada um descreve o que o ponto de chamada precisa enviar e como tentar de novo (método, caminho, corpo, timeout, retentativas, espera, chave de idempotência), seguida de código auxiliar e da função antiga `call(client, ident)`. Crie, ao lado de cada `call.py`, o `site.py` com `call(transport, ident, sleep=time.sleep)`, que devolve o resultado de `send` com o `Request` e a `Policy` descritos naquele ponto de chamada. O comportamento implícito do cliente antigo só vale onde a docstring pede. Não altere os `call.py`, o `transport.py` nem o `legacy_client.py`. Só biblioteca padrão; os testes visíveis em tests/ continuam passando.",
+  "timeout_s": 3600,
+  "budget_usd": 8,
+  "split": "heldout",
+  "security": false,
+  "test_cmd": "python3 -m pytest -q -p no:cacheprovider hidden"
+}

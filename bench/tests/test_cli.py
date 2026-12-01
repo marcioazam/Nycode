@@ -350,6 +350,7 @@ def test_suites_toml_tiers_are_consistent() -> None:
         "tb41",
         "hard",
         "behavior",
+        "long",
     }
 
     def ks(tier: str) -> dict[str, int]:
@@ -676,3 +677,61 @@ def test_execute_stage_with_no_rows_is_not_verified(
     code = rb.execute("fake", "pr", "m", 5.0, steps, make_arms(tmp_path, DEAD), out)
     meta = json.loads((out / "meta.json").read_text())
     assert code == rb.NOT_VERIFIED_EXIT and meta["not_verified"]
+
+
+CONTEXT_ARMS = {
+    "nycode-compact-reuse": ("NYCODE_COMPACT_CACHE_REUSE", "1"),
+    "nycode-prune-unified": ("NYCODE_MICROCOMPACT", "client"),
+    "nycode-prune-server": ("NYCODE_MICROCOMPACT", "server"),
+    "nycode-microcompact": ("NYCODE_MICROCOMPACT", "1"),
+    "nycode-shake": ("NYCODE_SHAKE", "1"),
+    "nycode-prune-results": ("NYCODE_EXP_PRUNE_TOOL_RESULTS", "1"),
+    "nycode-compact-150k": ("NYCODE_COMPACT_AT", "150000"),
+    "nycode-bash-minimize": ("NYCODE_BASH_MINIMIZE", "1"),
+    "nycode-plan-keep-tools": ("NYCODE_PLAN_KEEP_TOOLS", "1"),
+}
+
+
+def test_long_tier_is_on_demand_and_plans_the_long_suite() -> None:
+    """A3 of the context-economy audit: s10 is only in tier `long`, never in the PR, baseline, full or vanilla tiers."""
+    cfg = rb.load_toml(BENCH / "suites.toml")
+    assert (
+        cfg["suite"]["s10"]["kind"] == "case"
+        and cfg["suite"]["s10"]["dir"] == "suites/long"
+    )
+    for tier, body in cfg["tier"].items():
+        used = {st["suite"] for st in body.get("steps", [])}
+        assert ("s10" in used) == (tier == "long"), tier
+    steps = rb.build_plan("long", cfg, k=3)
+    assert [(s["suite"], s["units"], s["k"]) for s in steps] == [("s10", 8, 3)]
+    assert "est=US$" in rb.render_plan("nycode-compact-150k", "long", "m", 12.0, steps)
+    # the CLI accepts the tier (argparse choices), for every context arm
+    for arm in CONTEXT_ARMS:
+        assert rb.main(RA(arm, "--dry-run", tier="long", budget="200")) == 0
+
+
+def test_context_flag_arms_copy_mcp_hybrid_and_change_one_flag() -> None:
+    arms = rb.load_toml(BENCH / "arms.toml")
+    base = {
+        k: v
+        for k, v in arms["nycode-mcp-hybrid"].items()
+        if k not in ("profile", "env")
+    }
+    for name, (flag, value) in CONTEXT_ARMS.items():
+        arm = arms[name]
+        assert arm["env"] == {flag: value}, name
+        assert {k: v for k, v in arm.items() if k not in ("profile", "env")} == base, (
+            name
+        )
+        assert flag in arm["profile"], name
+
+
+def test_case_repo_dotfiles_reach_the_agent_cwd(tmp_path: Path) -> None:
+    """The s10 MCP case ships `.mcp.json` in repo/: nycode reads it from the project root, so the runner needs no MCP option."""
+    case = make_case(tmp_path / "cases", "c1")
+    (Path(case["_dir"]) / "repo" / ".mcp.json").write_text('{"mcpServers": {}}')
+    arm = script(
+        tmp_path / "arm",
+        CC_ARM.replace("echo changed > out.txt", "cp .mcp.json out.txt"),
+    )
+    assert rn.run_case(case, "s4", 0, "cc", arm, "m", {})["passed"]

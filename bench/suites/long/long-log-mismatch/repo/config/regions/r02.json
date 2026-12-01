@@ -1,0 +1,9 @@
+{
+ "code": "R02",
+ "currency": "MXN",
+ "name": "cohort-window",
+ "notes": "Maintained by team-record; last export 2021.",
+ "rounding_scope": "order",
+ "tax_included": true,
+ "tax_rate_bp": 500
+}

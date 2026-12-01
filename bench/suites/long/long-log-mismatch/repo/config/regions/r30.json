@@ -1,0 +1,9 @@
+{
+ "code": "R30",
+ "currency": "CHF",
+ "name": "stride-index",
+ "notes": "Maintained by team-quota; last export 2023.",
+ "rounding_scope": "line",
+ "tax_included": true,
+ "tax_rate_bp": 2500
+}

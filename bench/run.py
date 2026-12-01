@@ -569,6 +569,7 @@ def main(argv: list[str] | None = None) -> int:
             "tb41",
             "hard",
             "behavior",
+            "long",
         ],
     )
     r.add_argument("--model", required=True)

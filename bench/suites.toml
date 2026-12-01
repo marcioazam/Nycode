@@ -112,6 +112,14 @@ kind = "case"
 dir = "suites/behavior"
 est_cost_usd = 0.60
 
+# Long-session suite (A3 of docs/audits/economia-contexto-2026-12-01): eight cases whose repositories (about 0.5 MB of
+# text each) push the prompt above 150k tokens, plus one case that must chain MCP tools. On demand only: never part of the
+# PR, baseline, full or vanilla tiers. The MCP case is nycode-only (see bench/suites/README.md).
+[suite.s10]
+kind = "case"
+dir = "suites/long"
+est_cost_usd = 4.00                # not piloted
+
 # Tiers: list of steps. `subset` picks s1.pr_cases; `n` samples n tasks of a harbor suite by seed;
 # `splits` filters case suites. `k` = repetitions (`k_security`: reps of the S1 security cases).
 # Look 1 of the sequential gate (bench/gate.py decide, docs/bench/RUNBOOK.md "Gate sequencial"): k1 everywhere,
@@ -177,4 +185,10 @@ steps = [
 [tier.behavior]
 steps = [
   { suite = "s9", splits = ["dev", "heldout"], k = 3 },
+]
+
+# Long-session suite (s10), on demand: one arm per context flag against the control (bench/arms.toml).
+[tier.long]
+steps = [
+  { suite = "s10", splits = ["dev", "heldout"], k = 3 },
 ]

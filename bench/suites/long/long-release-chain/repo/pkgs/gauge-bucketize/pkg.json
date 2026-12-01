@@ -1,0 +1,7 @@
+{
+ "deps": {
+  "budget-shift": "^1.0.0"
+ },
+ "name": "gauge-bucketize",
+ "version": "3.4.6"
+}

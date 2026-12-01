@@ -1,0 +1,4 @@
+# The case directories hold agent inputs (repo/, hidden/, oracle/) that are generated or checked by
+# bench/suites/check_oracles.py; like the other suites they are exempt from lint and formatting
+# (scripts/ci/run-static.sh FIXTURE_RE). Only the generator in _gen/ follows the rules.
+extend-exclude = ["long-*"]

@@ -1,0 +1,9 @@
+{
+ "code": "R18",
+ "currency": "JPY",
+ "name": "token-invoice",
+ "notes": "Maintained by team-anchor; last export 2023.",
+ "rounding": "line",
+ "tax": "8%",
+ "tax_included": false
+}

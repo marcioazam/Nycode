@@ -1,0 +1,7 @@
+{
+ "deps": {
+  "budget-relabel": "^0.6.0"
+ },
+ "name": "budget-shift",
+ "version": "1.4.4"
+}

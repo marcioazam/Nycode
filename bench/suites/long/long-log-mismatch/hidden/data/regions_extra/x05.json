@@ -1,0 +1,9 @@
+{
+ "code": "X05",
+ "currency": "BRL",
+ "name": "token-invoice",
+ "notes": "Maintained by team-backlog; last export 2022.",
+ "rounding_scope": "order",
+ "tax_included": true,
+ "tax_rate_bp": 1900
+}

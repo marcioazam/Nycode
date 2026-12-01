@@ -1,0 +1,7 @@
+{
+ "deps": {
+  "batch-probe": "^2.6.0"
+ },
+ "name": "stride-probe",
+ "version": "0.1.5"
+}

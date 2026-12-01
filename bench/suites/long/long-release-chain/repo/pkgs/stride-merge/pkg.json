@@ -1,0 +1,8 @@
+{
+ "deps": {
+  "budget-shift": "^0.2.0",
+  "ticket-rebase": "^2.8.0"
+ },
+ "name": "stride-merge",
+ "version": "1.8.8"
+}

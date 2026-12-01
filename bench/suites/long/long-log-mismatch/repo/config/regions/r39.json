@@ -1,0 +1,9 @@
+{
+ "code": "R39",
+ "currency": "GBP",
+ "name": "window-session",
+ "notes": "Maintained by team-window; last export 2021.",
+ "rounding_scope": "order",
+ "tax_included": false,
+ "tax_rate_bp": 1000
+}

@@ -2,7 +2,8 @@
 
 // Where the context cost of stored sessions comes from: usage outside assistant messages, prompt-cache
 // misses by cause, what the re-read prompt is made of, repeated file reads, and what the eval-gated pruning
-// planners would have removed before each compaction that really happened. Read-only, no model call.
+// planners would have removed before each compaction that really happened, what the cache warmer did before
+// each miss after a pause, and how often a request follows an idle refresh. Read-only, no model call.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -10,7 +11,11 @@ import { join, resolve } from "node:path";
 import type { AgentMessage } from "@nycode/agent-core";
 import { type CacheMissCause, collectCacheMisses } from "../packages/coding-agent/src/core/cache-stats.ts";
 import { estimateTokens } from "../packages/coding-agent/src/core/compaction/compaction.ts";
-import { planMicrocompact } from "../packages/coding-agent/src/core/compaction/microcompact.ts";
+import {
+	planMicrocompact,
+	planMicrocompaction,
+	resolveMicrocompactConfig,
+} from "../packages/coding-agent/src/core/compaction/microcompact.ts";
 import { planToolResultPrune } from "../packages/coding-agent/src/core/compaction/tool-result-pruner.ts";
 import { findShakeTargets, shakeNotice } from "../packages/coding-agent/src/core/compaction/tool-result-pruning.ts";
 import type { SessionProjection } from "../packages/coding-agent/src/core/session-manager.ts";
@@ -34,6 +39,8 @@ interface Block {
 }
 interface Message {
 	role?: string;
+	provider?: string;
+	timestamp?: number;
 	content?: string | Block[];
 	usage?: Usage;
 	toolName?: string;
@@ -111,8 +118,39 @@ let turns = 0;
 let reads = 0;
 let repeatedReads = 0;
 let repeatedReadChars = 0;
-/** Tokens each planner would remove, one sample per compaction: [microcompact, shake, pruneToolResults]. */
-const replay: Record<"microcompact" | "shake" | "pruneToolResults", number[]> = {
+/** Refresh slots of the cache warmer on a 5-minute cache: 90% of the lifetime, repeated up to 30 minutes idle. */
+const WARM_SLOT_MS = 270_000;
+const CACHE_TTL_MS = 300_000;
+const WARM_SLOTS = 6;
+/** Per slot: settled turns still idle at the slot, and how many got their next request within one lifetime. */
+const idleSlots = Array.from({ length: WARM_SLOTS }, () => ({ idle: 0, continued: 0 }));
+const pauseMisses = new Map<string, MissSum>();
+/** Misses per provider and cause: the warmer and the cache breakpoints only act where the provider documents its cache. */
+const missesByProvider = new Map<string, MissSum>();
+const addMiss = (sums: Map<string, MissSum>, key: string, miss: { missedTokens: number; missedCost: number }): void => {
+	const sum = sums.get(key) ?? { count: 0, missedTokens: 0, missedCost: 0 };
+	sum.count += 1;
+	sum.missedTokens += miss.missedTokens;
+	sum.missedCost += miss.missedCost;
+	sums.set(key, sum);
+};
+
+/**
+ * Count one settled turn: `gapMs` to the next request of the session, undefined when none followed. A turn with no
+ * request after it only counts in the slots already observed in full (`observedMs` since it settled).
+ */
+function countIdleSlots(gapMs: number | undefined, observedMs = Number.POSITIVE_INFINITY): void {
+	for (let slot = 0; slot < WARM_SLOTS; slot++) {
+		const at = WARM_SLOT_MS * (slot + 1);
+		if (gapMs !== undefined ? gapMs <= at : observedMs < at + CACHE_TTL_MS) return;
+		idleSlots[slot].idle += 1;
+		if (gapMs !== undefined && gapMs <= at + CACHE_TTL_MS) idleSlots[slot].continued += 1;
+	}
+}
+
+/** Tokens each planner would remove, one sample per compaction. `unified` is the cache-expired stepped plan. */
+const replay: Record<"unified" | "microcompact" | "shake" | "pruneToolResults", number[]> = {
+	unified: [],
 	microcompact: [],
 	shake: [],
 	pruneToolResults: [],
@@ -130,6 +168,15 @@ function replayPruning(segment: Array<{ id: string; message: Message }>): void {
 		model: null,
 	} as unknown as SessionProjection;
 	const sum = (values: number[]): number => values.reduce((a, b) => a + b, 0);
+	const branch = segment.map((item, i) => ({ type: "message", id: item.id, message: messages[i] }));
+	replay.unified.push(
+		planMicrocompaction(
+			branch as unknown as SessionEntry[],
+			resolveMicrocompactConfig({ mode: "client" }, {}),
+			{ idleMs: CACHE_TTL_MS, prefixTtlMs: CACHE_TTL_MS },
+			projection,
+		)?.savedTokensEstimate ?? 0,
+	);
 	replay.microcompact.push(sum(planMicrocompact(projection).map((edit) => edit.savedTokens)));
 	replay.shake.push(
 		sum(findShakeTargets(messages, KEEP_RECENT_TOKENS).map((m) => Math.max(0, estimateTokens(m) - SHAKE_NOTICE_TOKENS))),
@@ -179,6 +226,9 @@ for (const file of files) {
 	const cacheEntries: Entry[] = [];
 	const sessionUsage = new Map<string, Sum>();
 	const segment: Array<{ id: string; message: Message }> = [];
+	const warmsBefore = new Map<Message, number>();
+	let warms = 0;
+	let settledAt: number | undefined;
 	let firstPrompt: number | undefined;
 
 	for (const line of readFileSync(file, "utf8").split("\n")) {
@@ -203,6 +253,7 @@ for (const file of files) {
 		} else if (entry.type === "usage" && entry.usage) {
 			entry.usage = withFullUsage(entry.usage);
 			cacheEntries.push(entry);
+			if (entry.kind === "cache_warm") warms += 1;
 			addUsage(sessionUsage, `usage entries: ${entry.kind ?? "unknown"}`, entry.usage, entry.usage.cost?.total ?? 0);
 		} else if (entry.type === "custom_message") {
 			bump(live, `injected message: ${entry.customType ?? "unknown"}`, tokensOf(entry.content ?? ""));
@@ -220,6 +271,12 @@ for (const file of files) {
 				addUsage(sessionUsage, "assistant messages", usage, usage.cost?.total ?? 0);
 				const blocks = typeof message.content === "string" ? [] : (message.content ?? []);
 				const calls = blocks.filter((block) => block.type === "toolCall");
+				warmsBefore.set(message, warms);
+				warms = 0;
+				// The warmer only runs where the cache lifetime is known: count idle slots on Anthropic turns.
+				if (settledAt !== undefined && message.timestamp) countIdleSlots(message.timestamp - settledAt);
+				settledAt =
+					message.provider === "anthropic" && calls.length === 0 && message.timestamp ? message.timestamp : undefined;
 				if (prompt > 0) {
 					turns += 1;
 					promptTokenTurns += prompt;
@@ -270,6 +327,7 @@ for (const file of files) {
 		}
 	}
 
+	if (settledAt !== undefined) countIdleSlots(undefined, Date.now() - settledAt);
 	// A session that records subagent usage entries already counts those runs; do not count the results too.
 	if (sessionUsage.has("usage entries: subagent")) sessionUsage.delete("subagent results");
 	for (const [source, sum] of sessionUsage) {
@@ -280,13 +338,16 @@ for (const file of files) {
 	// shortcut: without a model catalog a miss on a turn with no cache read is priced at the full paid rate;
 	// pass real prices when this cost has to be exact.
 	const misses = collectCacheMisses(cacheEntries as unknown as SessionEntry[], { getModel: () => undefined });
-	for (const miss of misses.values()) {
-		const bucket = missBucket(miss.cause, miss.idleMs);
-		const sum = missesByCause.get(bucket) ?? { count: 0, missedTokens: 0, missedCost: 0 };
-		sum.count += 1;
-		sum.missedTokens += miss.missedTokens;
-		sum.missedCost += miss.missedCost;
-		missesByCause.set(bucket, sum);
+	for (const [assistant, miss] of misses) {
+		const message = assistant as unknown as Message;
+		const cause = missBucket(miss.cause, miss.idleMs);
+		addMiss(missesByCause, cause, miss);
+		addMiss(missesByProvider, `${message.provider ?? "unknown"}: ${miss.cause}`, miss);
+		// The warmer only runs where the cache lifetime is known: the pause table is Anthropic's.
+		if (miss.cause !== "ttl_expired" || message.provider !== "anthropic") continue;
+		const refreshed = (warmsBefore.get(message) ?? 0) > 0;
+		const what = refreshed ? "refreshed, then left to expire" : "never refreshed";
+		addMiss(pauseMisses, `${cause.slice("ttl_expired ".length)}, ${what}`, miss);
 	}
 }
 
@@ -300,6 +361,14 @@ const report = {
 	usage: Object.fromEntries(sorted(usageBySource, (sum) => sum.cost)),
 	totalCost: [...usageBySource.values()].reduce((sum, source) => sum + source.cost, 0),
 	cacheMisses: Object.fromEntries(sorted(missesByCause, (sum) => sum.missedTokens)),
+	cacheMissesByProvider: Object.fromEntries(sorted(missesByProvider, (sum) => sum.missedTokens)),
+	pauseMisses: Object.fromEntries(sorted(pauseMisses, (sum) => sum.missedTokens)),
+	idleContinuation: idleSlots.map((slot, index) => ({
+		idleMinutes: (WARM_SLOT_MS * (index + 1)) / 60_000,
+		stillIdle: slot.idle,
+		continuedWithinCacheLifetime: slot.continued,
+		probability: slot.idle === 0 ? 0 : slot.continued / slot.idle,
+	})),
 	promptTokenTurns,
 	composition: Object.fromEntries(sorted(tokenTurns, (value) => value)),
 	oldToolResults: Object.fromEntries(sorted(oldResultTokenTurns, (value) => value)),
@@ -331,6 +400,18 @@ if (args.includes("--json")) {
 	console.log("\nPrompt-cache misses by cause (count, tokens paid again, extra cost):");
 	for (const [cause, sum] of Object.entries(report.cacheMisses)) {
 		console.log(`  ${cause.padEnd(28)} ${int(sum.count).padStart(7)} ${int(sum.missedTokens).padStart(15)} $${sum.missedCost.toFixed(2).padStart(9)}`);
+	}
+	console.log("\nPrompt-cache misses by provider and cause (count, tokens paid again, extra cost):");
+	for (const [provider, sum] of Object.entries(report.cacheMissesByProvider)) {
+		console.log(`  ${provider.padEnd(34)} ${int(sum.count).padStart(7)} ${int(sum.missedTokens).padStart(15)} $${sum.missedCost.toFixed(2).padStart(9)}`);
+	}
+	console.log("\nAnthropic misses after a pause, by what the cache warmer did (count, tokens paid again, extra cost):");
+	for (const [what, sum] of Object.entries(report.pauseMisses)) {
+		console.log(`  ${what.padEnd(46)} ${int(sum.count).padStart(7)} ${int(sum.missedTokens).padStart(15)} $${sum.missedCost.toFixed(2).padStart(9)}`);
+	}
+	console.log("\nSettled Anthropic turns: chance of a request within one cache lifetime of each idle refresh:");
+	for (const slot of report.idleContinuation) {
+		console.log(`  idle ${slot.idleMinutes.toFixed(1).padStart(4)} min  still idle ${int(slot.stillIdle).padStart(6)}  continued ${int(slot.continuedWithinCacheLifetime).padStart(6)}  ${slot.probability.toFixed(3)}`);
 	}
 	console.log(`\nWhat the prompts carried, in token-turns (${int(promptTokenTurns)} in all; content is estimated):`);
 	for (const [component, value] of Object.entries(report.composition)) {
