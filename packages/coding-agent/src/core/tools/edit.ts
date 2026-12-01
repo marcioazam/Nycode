@@ -2,7 +2,7 @@ import { constants } from "fs";
 import { access as fsAccess, readFile as fsReadFile, stat as fsStat } from "fs/promises";
 import { type Static, Type } from "typebox";
 import { TextDecoder } from "util";
-import { atomicWriteFile } from "../../utils/atomic-write.ts";
+import { atomicWriteFile, captureFileIdentity } from "../../utils/atomic-write.ts";
 import { assertSafeLocalFilePath } from "../../utils/safe-file-io.ts";
 import { splitBom } from "../../utils/text.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
@@ -130,6 +130,8 @@ const defaultEditOperations: EditOperations = {
 export interface EditToolOptions {
 	/** Custom operations for file editing. Default: local filesystem */
 	operations?: EditOperations;
+	/** Internal hook run right before the atomic commit (deterministic concurrency tests). Default operations only. */
+	beforeCommit?: (absolutePath: string) => Promise<void> | void;
 	/** Optional per-session read tracker for read-before-edit and mtime staleness validation */
 	fileReadState?: FileReadState;
 	/** Validation mode when fileReadState is provided. Default: "strict" */
@@ -349,6 +351,13 @@ export function createEditToolDefinition(
 					if (reason) throw new Error(`Could not edit file: ${path}: ${reason}.`);
 				}
 
+				// Snapshot the on-disk identity before reading: the commit fails if another process changed the file since.
+				const identity = ops === defaultEditOperations ? await captureFileIdentity(absolutePath) : undefined;
+				const commit = {
+					expectedIdentity: identity,
+					beforeRename: options?.beforeCommit ? () => options.beforeCommit?.(absolutePath) : undefined,
+				};
+
 				// Read the file.
 				const buffer = await ops.readFile(absolutePath);
 				const { encoding, rawContent } = decodeEditableBuffer(buffer, path);
@@ -375,7 +384,10 @@ export function createEditToolDefinition(
 					if (!ops.writeBuffer) {
 						throw new Error("Custom EditOperations must implement writeBuffer to edit UTF-16 LE files.");
 					}
-					await ops.writeBuffer(absolutePath, encoded);
+					if (ops === defaultEditOperations) await atomicWriteFile(absolutePath, encoded, commit);
+					else await ops.writeBuffer(absolutePath, encoded);
+				} else if (ops === defaultEditOperations) {
+					await atomicWriteFile(absolutePath, finalContent, commit);
 				} else {
 					await ops.writeFile(absolutePath, finalContent);
 				}
