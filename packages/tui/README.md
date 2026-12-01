@@ -258,7 +258,7 @@ interface Component {
 
 | Method | Description |
 |--------|-------------|
-| `render(width)` | Returns an array of strings, one per line. Each line **must not exceed `width`** or the TUI will error. Use `truncateToWidth()` or manual wrapping to ensure this. The result is read-only: components, including `Container`, `Box`, `Text`, and `Markdown`, return the same cached array while nothing changed. Copy it before modifying it, for example `[...super.render(width)]`. |
+| `render(width)` | Returns an array of strings, one per line. Each line **must not exceed `width`**: a wider line is cut to fit, its frame is dumped to `nycode-tui-crash.log` once and `onRenderOverflow` is called once (with `NYCODE_TUI_STRICT=1`, as in the test suites, the TUI stops and throws instead). Use `truncateToWidth()` or manual wrapping to ensure this. The result is read-only: components, including `Container`, `Box`, `Text`, and `Markdown`, return the same cached array while nothing changed. Copy it before modifying it, for example `[...super.render(width)]`. |
 | `handleInput?(data)` | Called when the component has focus and receives keyboard input. The `data` string contains raw terminal input (may include ANSI escape sequences). |
 | `handleMouse?(event)` | Called by `TuiAltScreen` for normalized pointer input targeted at the component. |
 | `capturesViewportInput?` | If true while the component has focus, `TuiAltScreen` passes its viewport scrolling and prompt-jump keys (`tui.altScreen.*` except search) to it instead of scrolling the viewport, as it does for a focused overlay. Set by `SelectList`, `SettingsList`, and `Editor` while autocomplete is open, so PageUp/PageDown move the selection. Only the focused component is checked: a wrapper that forwards input to a list must expose the list's value itself. Use `getSelectPageIndex(keybindings, data, selectedIndex, itemCount, pageSize)` to compute the new selection. |
@@ -799,7 +799,7 @@ const lines = wrapTextWithAnsi("This is a long line that needs wrapping", 20);
 
 ## Creating Custom Components
 
-When creating custom components, **each line returned by `render()` must not exceed the `width` parameter**. The TUI will error if any line is wider than the terminal.
+When creating custom components, **each line returned by `render()` must not exceed the `width` parameter**. A wider line is cut to fit and reported once through `onRenderOverflow`; with `NYCODE_TUI_STRICT=1` (set by the test scripts) the TUI stops and throws, so tests catch the component.
 
 ### Handling Input
 
@@ -925,6 +925,7 @@ See `test/chat-simple.ts` for a complete chat interface example with:
 - Spacers between messages
 
 Run it:
+
 ```bash
 node test/chat-simple.ts
 ```
