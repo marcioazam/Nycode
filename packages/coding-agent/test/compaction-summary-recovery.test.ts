@@ -36,7 +36,7 @@ import { createTestResourceLoader } from "./utilities.ts";
 
 const ZERO_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
 const USAGE = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: ZERO_COST };
-const model = getModel("anthropic", "claude-sonnet-4-5")!;
+const model = getModel("anthropic", "claude-sonnet-4-6")!;
 
 function user(text: string): UserMessage {
 	return { role: "user", content: [{ type: "text", text }], timestamp: 1 };

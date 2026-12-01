@@ -162,7 +162,7 @@ describe("AgentSession microcompact before a request", () => {
 	async function createSession(manager: SessionManager): Promise<AgentSession> {
 		tempDir = join(tmpdir(), `nycode-microcompact-${Date.now()}-${Math.random()}`);
 		mkdirSync(tempDir, { recursive: true });
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const model = getModel("anthropic", "claude-sonnet-4-6")!;
 		const agent = new Agent({ streamFn: streamSimple, initialState: { model, systemPrompt: "Test", tools: [] } });
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));

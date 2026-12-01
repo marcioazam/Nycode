@@ -134,7 +134,8 @@ describe("Wave 3 Spine Core Integration", () => {
 		extensions?: ExtensionFactory[];
 		prompts?: Array<{ name: string; description: string; content: string; filePath: string }>;
 	}) {
-		const model = options?.model ?? getModel("anthropic", "claude-sonnet-4-5")!;
+		// 200k window, as the retired Sonnet 4.5 had: the idle test needs a window below the 250k proactive-compaction trigger.
+		const model = options?.model ?? { ...getModel("anthropic", "claude-sonnet-4-6")!, contextWindow: 200_000 };
 		const sessionManager = options?.sessionManager ?? SessionManager.inMemory(tempDir);
 		const settingsManager = SettingsManager.create(tempDir, tempDir);
 		if (options?.settingsOverrides) {
@@ -205,7 +206,7 @@ describe("Wave 3 Spine Core Integration", () => {
 	}
 
 	it("Finding 18 (sdk.ts): wires Anthropic contextManagement into stream options when enabled", async () => {
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const model = getModel("anthropic", "claude-sonnet-4-6")!;
 		const authStorage = AuthStorage.create(join(tempDir, "auth.json"));
 		await authStorage.modify("anthropic", async () => ({ type: "api_key", key: "test-key" }));
 		const modelRegistry = await createModelRegistry(authStorage, tempDir);
@@ -297,7 +298,7 @@ describe("Wave 3 Spine Core Integration", () => {
 		expect(toolResults[0]?.content).toEqual([{ type: "text", text: CLEARED_TOOL_RESULT_MARKER }]);
 
 		// Warm Anthropic cache (< 5m idle and < 75% of 200k window) must NOT run local microcompaction.
-		const anthropicModel = getModel("anthropic", "claude-sonnet-4-5")!;
+		const anthropicModel = getModel("anthropic", "claude-sonnet-4-6")!;
 		const warmSm = SessionManager.inMemory(tempDir);
 		for (let i = 0; i < 8; i++) {
 			warmSm.appendMessage({ role: "user", content: `turn ${i}`, timestamp: now - 5_000 + i * 10 });
@@ -408,12 +409,12 @@ describe("Wave 3 Spine Core Integration", () => {
 
 	it("Finding 21: pre-compacts on model downshift in setModel while still on the larger model", async () => {
 		const bigModel: Model<Api> = {
-			...getModel("anthropic", "claude-sonnet-4-5")!,
+			...getModel("anthropic", "claude-sonnet-4-6")!,
 			id: "big-model",
 			contextWindow: 200_000,
 		};
 		const smallModel: Model<Api> = {
-			...getModel("anthropic", "claude-sonnet-4-5")!,
+			...getModel("anthropic", "claude-sonnet-4-6")!,
 			id: "small-model",
 			contextWindow: 40_000,
 		};

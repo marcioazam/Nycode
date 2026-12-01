@@ -317,7 +317,11 @@ describe("openai-completions tool_choice", () => {
 	});
 
 	it("maps Groq Qwen reasoning levels to default reasoning_effort", async () => {
-		const model = getModel("groq", "qwen/qwen3.6-27b")!;
+		// The catalog no longer carries a Groq model with a "default" effort map, so the map is built inline.
+		const model: Model<"openai-completions"> = {
+			...getModel("groq", "qwen/qwen3.8-27b")!,
+			thinkingLevelMap: { minimal: null, low: null, medium: null, high: "default" },
+		};
 		let payload: unknown;
 
 		await streamSimple(
