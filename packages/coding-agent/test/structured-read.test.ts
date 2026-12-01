@@ -136,7 +136,8 @@ describe("read tool wiring", () => {
 		vi.stubEnv("NYCODE_STRUCTURED_READ", "1");
 		expect(await text("app.db:users")).toContain("users: rows 1-50 of 60");
 		writeFileSync(join(dir, "small.json"), '{"a":1}');
-		expect(await text("small.json")).toBe('{"a":1}');
+		// Plain reads are numbered (Claude Code audit finding 16); structured queries are not.
+		expect(await text("small.json")).toBe('1\t{"a":1}');
 		expect(await text("small.json?q=.a")).toBe("1");
 	});
 });

@@ -126,12 +126,32 @@ function formatReadResult(
 	const rawPath = str(args?.file_path ?? args?.path);
 	const output = getTextOutput(result, showImages);
 	const lang = !isError && rawPath ? getLanguageFromPath(rawPath) : undefined;
-	const renderedLines = lang ? highlightCode(replaceTabs(output), lang) : output.split("\n");
-	const lines = trimTrailingEmptyLines(renderedLines);
-	const maxLines = options.expanded ? lines.length : 10;
-	const displayLines = lines.slice(0, maxLines);
-	const remaining = lines.length - maxLines;
-	let text = `\n${displayLines.map((line) => (lang ? replaceTabs(line) : theme.fg("toolOutput", replaceTabs(line)))).join("\n")}`;
+	const rawLines = output.split("\n");
+	const gutters: (string | undefined)[] = [];
+	const bodies: string[] = [];
+	for (const line of rawLines) {
+		const match = /^(\s*\d+)\t(.*)$/.exec(line);
+		if (match) {
+			gutters.push(match[1]);
+			bodies.push(match[2]);
+		} else {
+			gutters.push(undefined);
+			bodies.push(line);
+		}
+	}
+	const trimmedBodies = trimTrailingEmptyLines(bodies);
+	const highlightedBodies = lang ? highlightCode(replaceTabs(trimmedBodies.join("\n")), lang) : trimmedBodies;
+	const maxLines = options.expanded ? trimmedBodies.length : 10;
+	const displayCount = Math.min(trimmedBodies.length, maxLines);
+	const remaining = trimmedBodies.length - displayCount;
+	const renderedLines: string[] = [];
+	for (let i = 0; i < displayCount; i++) {
+		const highlighted = highlightedBodies[i] ?? "";
+		const bodyText = lang ? replaceTabs(highlighted) : theme.fg("toolOutput", replaceTabs(highlighted));
+		const gutter = gutters[i];
+		renderedLines.push(gutter !== undefined ? `${theme.fg("dim", `${gutter} `)}${bodyText}` : bodyText);
+	}
+	let text = `\n${renderedLines.join("\n")}`;
 	if (remaining > 0) {
 		text += `${theme.fg("muted", `\n... (${remaining} more lines,`)} ${keyHint("app.tools.expand", "to expand")}${theme.fg("muted", ")")}`;
 	}

@@ -9,6 +9,7 @@ import chalk from "chalk";
 import { resolveReadPath } from "../core/tools/path-utils.ts";
 import { processImage } from "../utils/image-process.ts";
 import { detectSupportedImageMimeTypeFromFile } from "../utils/mime.ts";
+import { assertSafeLocalFilePath, readFileWithFifoGuard } from "../utils/safe-file-io.ts";
 import { stripBom } from "../utils/text.ts";
 
 export const MAX_CLI_TEXT_FILE_BYTES = 5 * 1024 * 1024;
@@ -60,6 +61,8 @@ export interface ProcessedFiles {
 export interface ProcessFileOptions {
 	/** Whether to auto-resize images. Default: true */
 	autoResizeImages?: boolean;
+	/** Timeout in milliseconds when reading a POSIX named pipe (FIFO). Default: 20000. */
+	fifoTimeoutMs?: number;
 	/** Maximum allowed size for text @file attachments in bytes. Default: 5 MiB */
 	maxTextBytes?: number;
 	/** Maximum allowed size for image @file attachments in bytes. Default: 25 MiB */
@@ -89,6 +92,15 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 		// Expand and resolve path (handles ~ expansion and macOS screenshot Unicode spaces)
 		const absolutePath = resolve(resolveReadPath(fileArg, baseCwd));
 
+		// Validate device/proc/credential safety before opening.
+		try {
+			assertSafeLocalFilePath(absolutePath, "read");
+		} catch (error: unknown) {
+			const message = error instanceof Error ? error.message : String(error);
+			console.error(chalk.red(`Error: ${message}`));
+			process.exit(1);
+		}
+
 		// Check if file exists
 		try {
 			await access(absolutePath);
@@ -96,14 +108,15 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 			return fail(`File not found: ${absolutePath}`);
 		}
 
-		// Check if file is empty
+		// Check if file is empty (FIFOs report size 0 before reading and must not be skipped)
 		const stats = await stat(absolutePath);
-		if (stats.size === 0) {
+		const isFifo = stats.isFIFO();
+		if (stats.size === 0 && !isFifo) {
 			// Skip empty files
 			continue;
 		}
 
-		const mimeType = await detectSupportedImageMimeTypeFromFile(absolutePath);
+		const mimeType = isFifo ? undefined : await detectSupportedImageMimeTypeFromFile(absolutePath);
 
 		if (mimeType) {
 			if (stats.size > maxImageBytes) {
@@ -140,7 +153,9 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 			// Handle text file (with binary/invalid-UTF-8 sniff before decoding)
 			let rawBytes: Buffer;
 			try {
-				rawBytes = await readFile(absolutePath);
+				rawBytes = isFifo
+					? await readFileWithFifoGuard(absolutePath, { fifoTimeoutMs: options?.fifoTimeoutMs })
+					: await readFile(absolutePath);
 			} catch (error: unknown) {
 				const message = error instanceof Error ? error.message : String(error);
 				return fail(`Could not read file ${absolutePath}: ${message}`);

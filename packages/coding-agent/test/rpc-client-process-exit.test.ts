@@ -24,8 +24,34 @@ describe("RpcClient child process failures", () => {
 	test("rejects an in-flight request when the child process exits", async () => {
 		const client = new RpcClient({
 			cliPath: writeChildScript(`
-process.stdin.once("data", () => {
-	process.exit(43);
+let buf = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => {
+	buf += chunk;
+	const lines = buf.split("\\n");
+	buf = lines.pop() ?? "";
+	for (const line of lines) {
+		if (!line.trim()) continue;
+		const msg = JSON.parse(line);
+		if (msg.type === "initialize") {
+			process.stdout.write(JSON.stringify({
+				id: msg.id,
+				type: "response",
+				command: "initialize",
+				success: true,
+				data: {
+					protocolVersion: 2,
+					capabilities: [],
+					hookOnFailureSupported: true,
+					sessionId: "test",
+					commands: [],
+					activeTools: [],
+				},
+			}) + "\\n");
+		} else {
+			process.exit(43);
+		}
+	}
 });
 process.stdin.resume();
 `),

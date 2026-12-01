@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ProjectTrustStore } from "../src/core/trust-manager.ts";
+import { setManagedSettingsPath } from "../src/extensions/_shared/settings/managed-settings.ts";
 import { runMcpCommand } from "../src/extensions/mcp/cli/cli.ts";
 import { startOAuthMcpServer } from "./suite/mcp-oauth-server.ts";
 
@@ -12,6 +13,7 @@ describe("nycode mcp", () => {
 	const dirs: string[] = [];
 
 	afterEach(() => {
+		setManagedSettingsPath(undefined);
 		while (dirs.length > 0) rmSync(dirs.pop() ?? "", { recursive: true, force: true });
 	});
 
@@ -265,5 +267,28 @@ describe("nycode mcp", () => {
 		const missing = await run(["remove", "broken"], undefined, agentDir);
 		expect(missing).toMatchObject({ exitCode: 1 });
 		expect(missing.output).toContain('No global MCP server named "broken"');
+	});
+
+	it("blocks add/remove and shows managed scope when managed-mcp.json is active", async () => {
+		const managedDir = mkdtempSync(join(tmpdir(), "nycode-mcp-managed-"));
+		dirs.push(managedDir);
+		setManagedSettingsPath(join(managedDir, "managed-settings.json"));
+		writeFileSync(
+			join(managedDir, "managed-mcp.json"),
+			JSON.stringify({ mcpServers: { corp: { command: process.execPath, args: [FIXTURE] } } }),
+		);
+
+		const addBlocked = await run(["add", "other", "--", "node", "x.js"], servers);
+		expect(addBlocked.exitCode).toBe(1);
+		expect(addBlocked.output).toContain("managed-mcp.json");
+
+		const removeBlocked = await run(["remove", "corp"], servers);
+		expect(removeBlocked.exitCode).toBe(1);
+		expect(removeBlocked.output).toContain("managed-mcp.json");
+
+		const listed = await run(["list"], servers);
+		expect(listed.exitCode).toBe(0);
+		expect(listed.output).toContain("corp: connected, 1 tool (codemode, managed)");
+		expect(listed.output).not.toContain("fixture:");
 	});
 });

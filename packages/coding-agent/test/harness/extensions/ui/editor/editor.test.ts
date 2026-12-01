@@ -266,17 +266,27 @@ test("Ctrl+C com texto vai ao histórico (↑ devolve); vazio não adiciona", ()
 	e.handleInput("\x1b[A");
 	assert.equal(e.getText(), "rascunho");
 });
-test("Ctrl+R chama openHistory (também no vim normal); sem callback é ignorado", () => {
+test("Ctrl+R chama openHistory fora do vim e em insert; em vim normal faz redo (/ abre histórico); sem callback é ignorado", () => {
 	const { e } = editor({ enabled: true });
 	e.handleInput("\x12");
 	let n = 0;
 	e.openHistory = () => {
 		n++;
 	};
+	e.handleInput("\x12"); // insert mode: abre histórico
+	assert.equal(n, 1);
+	e.handleInput("\x1b"); // normal mode: Ctrl+R vai ao Vim (redo), não abre histórico
 	e.handleInput("\x12");
-	e.handleInput("\x1b");
-	e.handleInput("\x12");
+	assert.equal(n, 1);
+	e.handleInput("/"); // em normal mode, / abre histórico
 	assert.equal(n, 2);
+	const plain = editor({ enabled: false });
+	let m2 = 0;
+	plain.e.openHistory = () => {
+		m2++;
+	};
+	plain.e.handleInput("\x12");
+	assert.equal(m2, 1);
 });
 test("Ctrl+R abre o overlay com o ctx mais novo; Enter põe o prompt sem enviar; Esc não muda", async () => {
 	const s = setup();

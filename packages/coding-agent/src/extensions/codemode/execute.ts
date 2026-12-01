@@ -19,7 +19,9 @@ import {
 	type CodemodeResult,
 	CodemodeSandbox,
 	type CodemodeTool,
+	DEFAULT_TIMEOUT_MS,
 	loadQuickJSWasm,
+	MAX_TIMEOUT_MS,
 	parseCodemodeSource,
 	renderToolSample,
 	toCodemodeIdentifier,
@@ -57,6 +59,12 @@ const MAX_CONCURRENT_MODEL_CALLS = 4;
 const CODEMODE_MEMORY_LIMIT_BYTES = 256 * 1024 * 1024;
 // Shared across calls and sessions. Allow one replacement while a cancelled worker is still exiting.
 const DEFAULT_MAX_CODEMODE_WORKERS = 2;
+
+/** `NYCODE_CODEMODE_TIMEOUT_MS` if it is a positive safe integer up to `MAX_TIMEOUT_MS`, else `DEFAULT_TIMEOUT_MS`. */
+function defaultCodemodeTimeoutMs(): number {
+	const value = Number(process.env.NYCODE_CODEMODE_TIMEOUT_MS);
+	return Number.isSafeInteger(value) && value > 0 && value <= MAX_TIMEOUT_MS ? value : DEFAULT_TIMEOUT_MS;
+}
 
 /** `NYCODE_CODEMODE_MAX_WORKERS` if it is a positive integer. Read per call so SDK hosts can set it at runtime. */
 function maxCodemodeWorkers(): number {
@@ -570,7 +578,7 @@ export async function executeCodemode(
 	}));
 
 	// The wait for a worker counts toward the script's deadline.
-	const deadline = sourceOptions.timeoutMs ?? Number.POSITIVE_INFINITY;
+	const deadline = sourceOptions.timeoutMs ?? defaultCodemodeTimeoutMs();
 	const waitStartedAt = performance.now();
 	const admission = await reserveCodemodeWorker(signal, Math.min(deadline, CODEMODE_WORKER_WAIT_MS));
 	const waitedMs = performance.now() - waitStartedAt;

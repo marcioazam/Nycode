@@ -13,7 +13,9 @@ export const CODEMODE_OPTIONS_PREFIX = "// @options:";
 const SUPPORTED_FIELDS = ["max_output_tokens", "timeout_ms"] as const;
 const SUPPORTED_FIELDS_TEXT = "`max_output_tokens` and `timeout_ms`";
 /** Largest delay `setTimeout` supports, which bounds `timeout_ms`. */
-const MAX_TIMEOUT_MS = 2_147_483_647;
+export const MAX_TIMEOUT_MS = 2_147_483_647;
+/** Upper bound on `@options.max_output_tokens` to prevent unbounded inline output dumps. */
+export const MAX_OUTPUT_TOKENS = 2_000_000;
 
 /**
  * Lark grammar for providers with grammar-constrained tool input. It only fixes the shape of the
@@ -77,8 +79,10 @@ function parseOptions(directive: string): CodemodeSourceOptions {
 	const options: CodemodeSourceOptions = {};
 	const { max_output_tokens, timeout_ms } = fields;
 	if (max_output_tokens !== undefined) {
-		if (!isSafeInteger(max_output_tokens)) {
-			throw new CodemodeSourceError("@options field `max_output_tokens` must be a non-negative safe integer");
+		if (!isSafeInteger(max_output_tokens) || max_output_tokens > MAX_OUTPUT_TOKENS) {
+			throw new CodemodeSourceError(
+				`@options field \`max_output_tokens\` must be a non-negative safe integer up to ${MAX_OUTPUT_TOKENS}`,
+			);
 		}
 		options.maxOutputTokens = max_output_tokens;
 	}

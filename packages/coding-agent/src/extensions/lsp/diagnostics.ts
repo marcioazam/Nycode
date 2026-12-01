@@ -8,7 +8,7 @@ import type { StoredDiagnostics } from "./_shared/types.ts";
 /** Quiet time after a publish before the wait returns; servers often publish twice in a row. */
 export const DIAGNOSTICS_QUIET_MS = 100;
 
-type Waiter = { version: number; notify: () => void };
+type Waiter = { version: number; notify: () => void; settle: () => void };
 
 /** Latest diagnostics per (server, root, file), with a wait for the next publish. */
 export class DiagnosticsStore {
@@ -28,6 +28,11 @@ export class DiagnosticsStore {
 		if (diagnostics.length === 0) this.diagnostics.delete(key);
 		else this.diagnostics.set(key, { serverId, root, file, version, diagnostics, updatedAt: Date.now() });
 		for (const waiter of this.waiters.get(key) ?? []) if (fresh(version, waiter.version)) waiter.notify();
+	}
+
+	/** Whether the server has published for `file` at least once (an empty publish counts). */
+	hasReceived(serverId: string, root: string, file: string): boolean {
+		return this.published.has(this.key(serverId, root, file));
 	}
 
 	get(serverId: string, root: string, file: string): StoredDiagnostics | undefined {
@@ -70,6 +75,7 @@ export class DiagnosticsStore {
 					clearTimeout(quiet);
 					quiet = setTimeout(() => finish(), DIAGNOSTICS_QUIET_MS);
 				},
+				settle: () => finish(),
 			};
 			const abort = () => finish(new Error("aborted"));
 			const ceiling = setTimeout(() => finish(), maxWaitMs);
@@ -81,6 +87,19 @@ export class DiagnosticsStore {
 			const last = this.published.get(key);
 			if (last && last.at >= since && fresh(last.version, version)) waiter.notify();
 		});
+	}
+
+	/** Resolve every pending wait (session shutdown), so no timer or abort listener outlives the servers. */
+	dispose(): void {
+		for (const set of [...this.waiters.values()]) for (const waiter of [...set]) waiter.settle();
+		this.waiters.clear();
+	}
+
+	/** Waits still pending, for tests of the cleanup above. */
+	pendingWaiterCount(): number {
+		let count = 0;
+		for (const set of this.waiters.values()) count += set.size;
+		return count;
 	}
 }
 

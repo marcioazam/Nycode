@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vitest";
+import { registerAddDir } from "../../../../../src/extensions/claude-compat/commands/session/adddir.ts";
 import { registerBranch } from "../../../../../src/extensions/claude-compat/commands/session/branch.ts";
 import { blocksOf, copyCommand } from "../../../../../src/extensions/claude-compat/commands/session/copy.ts";
 import { heapdumpCommand } from "../../../../../src/extensions/claude-compat/commands/session/heapdump.ts";
@@ -152,4 +153,32 @@ test("insights e recap: determinísticos; sessão vazia tratada", () => {
 	assert.match(t, /\$0\.5000/);
 	const r = recapText(mkCtx({ branch }).ctx);
 	assert.match(r, /1\. primeiro pedido[\s\S]*2\. segundo[\s\S]*Última resposta: feito/);
+});
+
+test("add-dir: usa addPromptSection sem forceSystemPrompt e mantém fallback sem systemPromptOptions", async () => {
+	const r = reg();
+	registerAddDir(r.nycode);
+	const dir = tmp();
+	const c = mkCtx({ cwd: dir });
+	await r.commands["add-dir"].handler(dir, c.ctx);
+
+	const sections: Record<string, string> = {};
+	const eventWithOptions = {
+		get systemPrompt() {
+			const rendered = Object.entries(sections)
+				.map(([k, v]) => `<${k}>\n${v}\n</${k}>`)
+				.join("\n\n");
+			return rendered ? `base\n\n${rendered}` : "base";
+		},
+		systemPromptOptions: { sections },
+	};
+	const resultWithOptions = await r.handlers.before_agent_start(eventWithOptions);
+	assert.equal(resultWithOptions, undefined);
+	assert.match(
+		sections["additional-working-directories"] ?? "",
+		new RegExp(dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
+	);
+
+	const fallback = (await r.handlers.before_agent_start({ systemPrompt: "base" })) as { systemPrompt: string };
+	assert.match(fallback.systemPrompt, /<additional-working-directories>[\s\S]*<\/additional-working-directories>/);
 });

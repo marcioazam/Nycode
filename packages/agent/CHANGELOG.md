@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- Isolated per-tool `AbortController` instances linked one-way from the turn signal in `executeToolCallsParallel()` so a single tool failure or local timeout no longer aborts sibling parallel tool calls
 - An exception in the middle of a tool batch no longer leaves tool calls without results: every unsettled call gets an error result
 
 ## [2.0.3] - 2026-11-26

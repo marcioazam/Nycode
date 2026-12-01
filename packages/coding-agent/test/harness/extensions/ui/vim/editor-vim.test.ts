@@ -160,18 +160,48 @@ test("controles do app valem em todos os modos: Ctrl+C ocupado aborta, Ctrl+R hi
 	keys("v");
 	e.handleInput("\x03");
 	assert.equal(aborted, 2);
-	e.handleInput("\x12");
-	assert.equal(hist, 1);
+	e.handleInput("\x12"); // visual mode: Ctrl+R não abre histórico
+	assert.equal(hist, 0);
 	keys(ESC); // sai do visual, não interrompe
 	assert.equal(esc, 0);
+	e.handleInput("\x12"); // normal mode: Ctrl+R vai ao redo do Vim, não abre histórico
+	assert.equal(hist, 0);
 	keys(ESC); // normal sem pendência: o app recebe
 	assert.equal(esc, 1);
 	keys("d");
 	keys(ESC); // cancela o operador pendente
 	assert.equal(esc, 1);
 	assert.equal(e.engine.pending(), "");
+	keys("i");
+	e.handleInput("\x12"); // insert mode: Ctrl+R abre histórico
+	assert.equal(hist, 1);
+	keys(ESC);
 	e.handleInput("\r");
 	assert.deepEqual(submitted, ["texto"]);
+});
+
+test("Ctrl+R em modo normal refaz edições desfeitas por u (legacy e Kitty CSI-u); nova edição limpa pilha de redo", () => {
+	const { e, keys } = make("|abcd");
+	keys("xx");
+	assert.equal(e.getText(), "cd");
+	keys("uu");
+	assert.equal(e.getText(), "abcd");
+	e.handleInput("\x12"); // Ctrl+R legacy
+	assert.equal(e.getText(), "bcd");
+	e.handleInput("\x1b[114;5u"); // Ctrl+R Kitty CSI-u
+	assert.equal(e.getText(), "cd");
+	keys("2u");
+	assert.equal(e.getText(), "abcd");
+	keys("2");
+	e.handleInput("\x12");
+	assert.equal(e.getText(), "cd");
+	keys("u");
+	assert.equal(e.getText(), "bcd");
+	keys("iZ");
+	keys(ESC);
+	assert.equal(e.getText(), "Zbcd");
+	e.handleInput("\x12"); // nova edição em insert invalida redo anterior
+	assert.equal(e.getText(), "Zbcd");
 });
 
 test("/ abre o histórico; j/k no limite navegam o histórico nativo", () => {

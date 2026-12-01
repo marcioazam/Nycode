@@ -15,9 +15,11 @@ export type Mode = "text" | "json" | "rpc" | "acp";
 export interface Args {
 	provider?: string;
 	model?: string;
+	fallbackModel?: string;
 	apiKey?: string;
 	systemPrompt?: string;
 	appendSystemPrompt?: string[];
+	excludeDynamicSystemPromptSections?: boolean;
 	thinking?: ThinkingLevel;
 	continue?: boolean;
 	resume?: boolean;
@@ -59,6 +61,44 @@ export interface Args {
 	projectTrustOverride?: boolean;
 	/** --bypass/--dangerously-skip-permissions (true) or --safe/--no-bypass (false); undefined leaves the variable and settings in charge. */
 	bypassPermissions?: boolean;
+	/** Maximum cumulative session spend in USD before stopping further turns. */
+	maxBudgetUsd?: number;
+	/** Maximum number of assistant turns per prompt run. */
+	maxTurns?: number;
+	/** Minimal deterministic mode skipping user/project auto-discovery and stored auth.json. */
+	bare?: boolean;
+	/** Troubleshooting mode disabling project trust and bypass permissions. */
+	safeMode?: boolean;
+	/** Hardened mode locking bypass permissions off and disabling execution/network tools unless explicitly allowed. */
+	restricted?: boolean;
+	/** Explicit control over interactive permission prompts (--permission-prompts [none|auto] / --no-permission-prompts). */
+	permissionPrompts?: boolean;
+	/** Explicit permission mode (--permission-mode <default|acceptEdits|plan|dontAsk|bypassPermissions|auto>). */
+	permissionMode?: "default" | "acceptEdits" | "plan" | "dontAsk" | "bypassPermissions" | "auto";
+	/** Path to a UTF-8 file containing prompt text (--prompt-file <path>). */
+	promptFile?: string;
+	/** Path to a fork snapshot manifest JSON (--fork-from-snapshot <path>). */
+	forkFromSnapshot?: string;
+	/** Restrict instruction files to managed settings/CLAUDE.md only (--managed-only). */
+	managedOnly?: boolean;
+	/** Inline JSON Schema or @path for validated headless structured output (--json-schema <schema>). */
+	jsonSchemaRaw?: string;
+	/** Explicit headless output format (--output-format <text|json|stream-json>). */
+	outputFormat?: "text" | "json" | "stream-json";
+	/** Forward subagent text/thinking deltas in stream-json output (--forward-subagent-text). */
+	forwardSubagentText?: boolean;
+	/** Emit hook lifecycle events in stream-json output (--include-hook-events). */
+	includeHookEvents?: boolean;
+	/** Send prompts verbatim without @file, /command, /skill, or template expansion (--verbatim-prompts). */
+	verbatimPrompts?: boolean;
+	/** Run inside an isolated git worktree (-w / --worktree [name]). */
+	worktree?: string | true;
+	/** Open a --worktree session inside a new tmux window (--tmux). */
+	tmux?: boolean;
+	/** Start the session detached in the background (--bg / --background). */
+	background?: boolean;
+	/** Resume or start a session linked to a PR (--from-pr [url|number|branch]). */
+	fromPr?: string | true;
 	messages: string[];
 	fileArgs: string[];
 	/** Unknown flags (potentially extension flags) - map of flag name to value */
@@ -67,6 +107,11 @@ export interface Args {
 }
 
 const VALID_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+const SAFE_WORKTREE_NAME = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+
+export function isSafeWorktreeNameArg(value: string): boolean {
+	return SAFE_WORKTREE_NAME.test(value);
+}
 
 export function isValidThinkingLevel(level: string): level is ThinkingLevel {
 	return VALID_THINKING_LEVELS.includes(level as ThinkingLevel);
@@ -122,12 +167,23 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 		diagnostics: [],
 	};
 
+	// Pre-scan for --verbatim-prompts (stopping at --) so @file tokens appearing before the flag
+	// are also preserved in result.messages instead of being parsed into result.fileArgs.
+	let verbatimPrompts = false;
+	for (const candidate of args) {
+		if (candidate === "--") break;
+		if (candidate === "--verbatim-prompts") {
+			verbatimPrompts = true;
+			break;
+		}
+	}
+
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
 
 		if (arg === "--") {
 			for (const positionalArg of args.slice(i + 1)) {
-				if (positionalArg.startsWith("@")) {
+				if (!verbatimPrompts && positionalArg.startsWith("@")) {
 					result.fileArgs.push(positionalArg.slice(1));
 				} else {
 					result.messages.push(positionalArg);
@@ -162,6 +218,13 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 			result.provider = args[++i];
 		} else if (arg === "--model" && i + 1 < args.length) {
 			result.model = args[++i];
+		} else if (arg === "--fallback-model") {
+			const pattern = args[i + 1];
+			if (pattern === undefined || pattern.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--fallback-model requires a model pattern" });
+				continue;
+			}
+			result.fallbackModel = args[++i];
 		} else if (arg === "--api-key" && i + 1 < args.length) {
 			result.apiKey = args[++i];
 		} else if (arg === "--system-prompt" && i + 1 < args.length) {
@@ -169,6 +232,8 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 		} else if (arg === "--append-system-prompt" && i + 1 < args.length) {
 			result.appendSystemPrompt = result.appendSystemPrompt ?? [];
 			result.appendSystemPrompt.push(args[++i]);
+		} else if (arg === "--exclude-dynamic-system-prompt-sections") {
+			result.excludeDynamicSystemPromptSections = true;
 		} else if (arg === "--name" || arg === "-n") {
 			if (i + 1 < args.length) {
 				result.name = args[++i];
@@ -223,7 +288,11 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 		} else if (arg === "--print" || arg === "-p") {
 			result.print = true;
 			const next = args[i + 1];
-			if (next !== undefined && !next.startsWith("@") && (!next.startsWith("-") || next.startsWith("---"))) {
+			if (
+				next !== undefined &&
+				(verbatimPrompts || !next.startsWith("@")) &&
+				(!next.startsWith("-") || next.startsWith("---"))
+			) {
 				result.messages.push(next);
 				i++;
 			}
@@ -319,10 +388,164 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 			result.bypassPermissions = true;
 		} else if (arg === "--safe" || arg === "--no-bypass") {
 			result.bypassPermissions = false;
+		} else if (arg === "--max-budget-usd") {
+			const raw = args[i + 1];
+			if (raw === undefined || raw.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--max-budget-usd requires a positive number" });
+				continue;
+			}
+			i++;
+			const parsedNum = Number(raw);
+			if (!Number.isFinite(parsedNum) || parsedNum <= 0) {
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --max-budget-usd "${raw}". Expected a finite number > 0`,
+				});
+				continue;
+			}
+			result.maxBudgetUsd = parsedNum;
+		} else if (arg === "--max-turns") {
+			const raw = args[i + 1];
+			if (raw === undefined || raw.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--max-turns requires an integer >= 1" });
+				continue;
+			}
+			i++;
+			const parsedInt = Number(raw);
+			if (!Number.isInteger(parsedInt) || parsedInt < 1) {
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --max-turns "${raw}". Expected an integer >= 1`,
+				});
+				continue;
+			}
+			result.maxTurns = parsedInt;
+		} else if (arg === "--bare") {
+			result.bare = true;
+		} else if (arg === "--safe-mode") {
+			result.safeMode = true;
+		} else if (arg === "--restricted") {
+			result.restricted = true;
+		} else if (arg === "--no-permission-prompts") {
+			result.permissionPrompts = false;
+		} else if (arg === "--permission-prompts") {
+			const next = args[i + 1];
+			if (next === undefined || next.startsWith("-") || next.startsWith("@")) {
+				result.permissionPrompts = true;
+			} else if (next === "none") {
+				result.permissionPrompts = false;
+				i++;
+			} else if (next === "auto" || next === "host") {
+				result.permissionPrompts = true;
+				i++;
+			} else {
+				i++;
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --permission-prompts "${next}". Valid values: none, auto, host`,
+				});
+			}
+		} else if (arg === "--permission-mode") {
+			const next = args[i + 1];
+			if (
+				next === "default" ||
+				next === "acceptEdits" ||
+				next === "plan" ||
+				next === "dontAsk" ||
+				next === "bypassPermissions" ||
+				next === "auto"
+			) {
+				result.permissionMode = next;
+				i++;
+			} else if (next === undefined || next.startsWith("-") || next.startsWith("@")) {
+				result.diagnostics.push({
+					type: "error",
+					message:
+						"--permission-mode requires one of: default, acceptEdits, plan, dontAsk, bypassPermissions, auto",
+				});
+			} else {
+				i++;
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --permission-mode "${next}". Valid values: default, acceptEdits, plan, dontAsk, bypassPermissions, auto`,
+				});
+			}
 		} else if (arg === "--offline") {
 			result.offline = true;
+		} else if (arg === "--prompt-file") {
+			const filePath = args[i + 1];
+			if (filePath === undefined || filePath.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--prompt-file requires a file path" });
+				continue;
+			}
+			result.promptFile = args[++i];
+		} else if (arg === "--fork-from-snapshot") {
+			const snapshotPath = args[i + 1];
+			if (snapshotPath === undefined || snapshotPath.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--fork-from-snapshot requires a manifest path" });
+				continue;
+			}
+			result.forkFromSnapshot = args[++i];
+		} else if (arg === "--managed-only") {
+			result.managedOnly = true;
+		} else if (arg === "--json-schema") {
+			const raw = args[i + 1];
+			if (raw === undefined || raw.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--json-schema requires a JSON schema or @file path" });
+				continue;
+			}
+			result.jsonSchemaRaw = args[++i];
+		} else if (arg === "--output-format") {
+			const fmt = args[i + 1];
+			if (fmt === undefined || fmt.startsWith("-")) {
+				result.diagnostics.push({ type: "error", message: "--output-format requires text, json, or stream-json" });
+				continue;
+			}
+			i++;
+			if (fmt !== "text" && fmt !== "json" && fmt !== "stream-json") {
+				result.diagnostics.push({
+					type: "error",
+					message: `Invalid --output-format "${fmt}". Valid values: text, json, stream-json`,
+				});
+				continue;
+			}
+			result.outputFormat = fmt;
+		} else if (arg === "--forward-subagent-text") {
+			result.forwardSubagentText = true;
+		} else if (arg === "--include-hook-events") {
+			result.includeHookEvents = true;
+		} else if (arg === "--verbatim-prompts") {
+			result.verbatimPrompts = true;
+		} else if (arg.startsWith("--worktree=")) {
+			const val = arg.slice("--worktree=".length).trim();
+			result.worktree = val.length > 0 ? val : true;
+		} else if (arg === "-w" || arg === "--worktree") {
+			const next = args[i + 1];
+			if (next !== undefined && isSafeWorktreeNameArg(next)) {
+				result.worktree = args[++i];
+			} else {
+				result.worktree = true;
+			}
+		} else if (arg === "--tmux") {
+			result.tmux = true;
+		} else if (arg === "--bg" || arg === "--background") {
+			result.background = true;
+		} else if (arg.startsWith("--from-pr=")) {
+			const val = arg.slice("--from-pr=".length).trim();
+			result.fromPr = val.length > 0 ? val : true;
+		} else if (arg === "--from-pr") {
+			const next = args[i + 1];
+			if (next !== undefined && !next.startsWith("-") && !next.startsWith("@") && !/\s/.test(next)) {
+				result.fromPr = args[++i];
+			} else {
+				result.fromPr = true;
+			}
 		} else if (arg.startsWith("@")) {
-			result.fileArgs.push(arg.slice(1)); // Remove @ prefix
+			if (verbatimPrompts) {
+				result.messages.push(arg);
+			} else {
+				result.fileArgs.push(arg.slice(1)); // Remove @ prefix
+			}
 		} else if (arg.startsWith("--")) {
 			const eqIndex = arg.indexOf("=");
 			if (eqIndex !== -1) {
@@ -367,6 +590,25 @@ export function parseArgs(args: string[], extensionFlags?: RegisteredExtensionFl
 		} else if (!arg.startsWith("-")) {
 			result.messages.push(arg);
 		}
+	}
+
+	if (result.outputFormat !== undefined && result.mode === undefined) {
+		if (result.outputFormat === "stream-json" || result.outputFormat === "json") {
+			result.mode = "json";
+		} else if (result.print) {
+			result.mode = "text";
+		}
+	}
+
+	if (
+		(result.safeMode || result.restricted) &&
+		(result.bypassPermissions === true || result.permissionMode === "bypassPermissions")
+	) {
+		const modeFlag = result.restricted ? "--restricted" : "--safe-mode";
+		result.diagnostics.push({
+			type: "error",
+			message: `${modeFlag} cannot be combined with --bypass, --dangerously-skip-permissions, or --permission-mode bypassPermissions`,
+		});
 	}
 
 	return result;
@@ -425,15 +667,36 @@ ${chalk.bold("Commands:")}
   ${APP_NAME} config [-l]               Open TUI to enable/disable package resources (Tab switches scope)
   ${APP_NAME} auth <command>            Log in or out, print credentials, or check provider readiness
   ${APP_NAME} mcp <command>             Manage MCP servers
-  ${APP_NAME} <command> --help          Show help for install/remove/uninstall/update/list/config/auth/mcp
+  ${APP_NAME} plugin <command>          Manage plugins (install/uninstall/update/validate/list/details/prune/configure)
+  ${APP_NAME} auto-mode <command>       Inspect or audit opt-in auto mode (defaults/config/critique/reset)
+  ${APP_NAME} agents [--running|--json] List detached background sessions started with --bg
+  ${APP_NAME} attach <id|name>          Attach terminal to a running background session
+  ${APP_NAME} logs <id|name> [-f] [-n]  Show or follow background session logs
+  ${APP_NAME} stop|kill <id|name>       Stop or force-kill a background session (preserves transcript)
+  ${APP_NAME} rm <id|name> [--force]    Remove a background session and its worktree
+  ${APP_NAME} respawn [<id>|--all]      Restart background session(s) on the current binary
+  ${APP_NAME} doctor [--json]           Run passive read-only installation and configuration checks
+  ${APP_NAME} purge [path] [options]    Remove local sessions and orphan checkpoints (--older-than, --all, --dry-run, --yes)
+  ${APP_NAME} <command> --help          Show help for install/remove/uninstall/update/list/config/auth/mcp/doctor/purge
 
 ${chalk.bold("Options:")}
   --provider <name>              Provider to search for --model (requires --model)
   --model <pattern>              Model pattern or ID (supports "provider/id" and optional ":<thinking>")
+  --fallback-model <pattern>     Fallback model pattern for overload and refusal recovery
   --api-key <key>                API key (defaults to env vars)
   --system-prompt <text>         System prompt (default: coding assistant prompt)
   --append-system-prompt <text>  Append text or file contents to the system prompt (can be used multiple times)
+  --exclude-dynamic-system-prompt-sections
+                                 Move dynamic prompt sections out of the system prompt onto the first user turn
   --mode <mode>                  Output mode: text (default), json, rpc, or acp (Agent Client Protocol on stdio)
+  --output-format <format>       Headless output format: text, json (single JSON result), or stream-json (JSONL stream)
+  --json-schema <schema|@file>   Require structured headless output matching the JSON Schema (exit 2 on retry exhaustion)
+  --forward-subagent-text        Emit subagent_message_delta events in stream-json output
+  --include-hook-events          Emit hook_started and hook_response events in stream-json output
+  --verbatim-prompts             Send prompts verbatim without @file, /command, /skill, or template expansion
+  --prompt-file <path>           Read initial prompt text from a UTF-8 file
+  --fork-from-snapshot <path>    Start from a cache-preserving fork snapshot manifest
+  --managed-only                 Load only managed instruction files (ignore project/user CLAUDE.md and AGENTS.md)
   --print, -p                    Non-interactive mode: process prompt and exit
   --output-schema <file>         JSON Schema file the final answer must follow (print and json modes)
   --output-last-message, -o <file>  Write the final answer to a file (print and json modes; refuses symlinks)
@@ -475,6 +738,19 @@ ${chalk.bold("Options:")}
   --bypass, --dangerously-skip-permissions
                                  Auto-approve permission prompts for this run (deny rules still apply)
   --safe, --no-bypass            Keep permission prompts for this run (overrides NYCODE_BYPASS_PERMISSIONS and settings)
+  --max-budget-usd <amount>      Abort further turns once cumulative session spend reaches <amount> USD
+  --max-turns <count>            Maximum number of assistant turns per prompt run
+  --bare                         Minimal mode: skip user/project auto-discovery, auto-memory, non-managed hooks, and auth.json
+  --safe-mode                    Troubleshooting mode: disable project trust and bypass permissions
+  --restricted                   Hardened mode: lock bypass off, disable project trust and execution/network tools
+  --permission-prompts [none|auto]
+                                 Control interactive permission prompts ("none" auto-denies ask verdicts)
+  --no-permission-prompts        Auto-deny any tool call that would require an interactive permission prompt
+  --permission-mode <mode>       Permission mode: default, acceptEdits, plan, dontAsk, bypassPermissions, auto
+  --worktree, -w [name]          Create and run in an isolated git worktree
+  --tmux                         Open a --worktree session inside a new tmux window
+  --bg, --background             Start detached in the background (manage via agents/attach/logs/stop/rm/respawn)
+  --from-pr [url|number|branch]  Resume or start a session linked to a pull request (defaults to current branch PR)
   --offline                      Disable startup network operations (same as NYCODE_OFFLINE=1)
   --                             End option parsing; treat remaining arguments as messages/files
   --help, -h                     Show this help

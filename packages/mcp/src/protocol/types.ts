@@ -1,12 +1,18 @@
-import type { BlobResourceContents, ContentAnnotations, TextResourceContents } from "./content.ts";
+import type { BlobResourceContents, ContentAnnotations, ContentBlock, TextResourceContents } from "./content.ts";
 import type { JsonRpcId } from "./jsonrpc.ts";
 
-export const LATEST_PROTOCOL_VERSION = "2025-11-25";
+export const LATEST_PROTOCOL_VERSION = "2026-07-28";
 /**
  * Versions the client accepts from a server. Servers that do not support the requested version answer
  * with their own latest one, so older versions stay accepted for servers built on older SDKs.
  */
-export const SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+export const SUPPORTED_PROTOCOL_VERSIONS = [
+	LATEST_PROTOCOL_VERSION,
+	"2025-11-25",
+	"2025-06-18",
+	"2025-03-26",
+	"2024-11-05",
+] as const;
 export type SupportedProtocolVersion = (typeof SUPPORTED_PROTOCOL_VERSIONS)[number];
 
 export interface Implementation {
@@ -24,7 +30,8 @@ export interface ClientCapabilities {
 	experimental?: Record<string, unknown>;
 	roots?: { listChanged?: boolean };
 	sampling?: Record<string, unknown>;
-	elicitation?: Record<string, unknown>;
+	elicitation?: { form?: Record<string, unknown>; url?: Record<string, unknown> } | Record<string, unknown>;
+	tasks?: Record<string, unknown>;
 }
 
 export interface ServerCapabilities {
@@ -34,6 +41,7 @@ export interface ServerCapabilities {
 	resources?: { subscribe?: boolean; listChanged?: boolean };
 	tools?: { listChanged?: boolean };
 	completions?: Record<string, unknown>;
+	tasks?: Record<string, unknown>;
 }
 
 export interface InitializeParams {
@@ -127,5 +135,75 @@ export interface ListResourceTemplatesResult {
 
 export interface ReadResourceResult {
 	contents: (TextResourceContents | BlobResourceContents)[];
+	_meta?: Record<string, unknown>;
+}
+
+export type McpTaskStatus = "working" | "input_required" | "completed" | "failed" | "cancelled";
+
+export interface ElicitationCreateParams {
+	mode?: "form" | "url";
+	message: string;
+	requestedSchema?: Record<string, unknown>;
+	url?: string;
+	elicitationId?: string;
+	_meta?: Record<string, unknown>;
+}
+
+export interface ElicitationResult {
+	action: "accept" | "decline" | "cancel";
+	content?: Record<string, unknown>;
+	_meta?: Record<string, unknown>;
+}
+
+export interface McpTask {
+	taskId: string;
+	status: McpTaskStatus;
+	statusMessage?: string;
+	pollIntervalMs?: number;
+	createdAt?: string;
+	lastUpdatedAt?: string;
+	ttl?: number;
+	inputRequest?: ElicitationCreateParams;
+	_meta?: Record<string, unknown>;
+}
+
+export interface CreateTaskOptions {
+	ttl?: number;
+	pollIntervalMs?: number;
+}
+
+export interface CreateTaskResult {
+	task: McpTask;
+	_meta?: Record<string, unknown>;
+}
+
+export interface PromptArgument {
+	name: string;
+	description?: string;
+	required?: boolean;
+}
+
+export interface Prompt {
+	name: string;
+	title?: string;
+	description?: string;
+	arguments?: PromptArgument[];
+	_meta?: Record<string, unknown>;
+}
+
+export interface ListPromptsResult {
+	prompts: Prompt[];
+	nextCursor?: string;
+	_meta?: Record<string, unknown>;
+}
+
+export interface PromptMessage {
+	role: "user" | "assistant";
+	content: ContentBlock;
+}
+
+export interface GetPromptResult {
+	description?: string;
+	messages: PromptMessage[];
 	_meta?: Record<string, unknown>;
 }

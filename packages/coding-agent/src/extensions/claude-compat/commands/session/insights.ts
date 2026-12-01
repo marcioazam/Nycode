@@ -1,5 +1,7 @@
 /** /insights e /recap (determinísticos, sem modelo). /focus não existe: só há alternância de saída de ferramentas, que não é focus view. */
 import type { ExtensionAPI, ExtensionCommandContext } from "../../../../core/extensions/types.ts";
+import type { SessionEntry } from "../../../../core/session-manager.ts";
+import { getTotalSessionUsage } from "../../../../core/usage-totals.ts";
 
 type Ctx = Pick<ExtensionCommandContext, "ui" | "sessionManager">;
 interface Msg {
@@ -26,16 +28,17 @@ export function insightsText(ctx: Ctx): string {
 	if (!ms.length) return "Sessão vazia: sem dados para insights.";
 	const roles = new Map<string, number>();
 	const tools = new Map<string, number>();
-	let input = 0,
-		output = 0,
-		cost = 0;
+	const rawEntries = (ctx.sessionManager as { getEntries?(): SessionEntry[] }).getEntries?.();
+	const allEntries =
+		rawEntries && rawEntries.length > 0 ? rawEntries : (ctx.sessionManager.getBranch() as SessionEntry[]);
+	const totals = getTotalSessionUsage(allEntries);
 	for (const m of ms) {
 		roles.set(m.role ?? "?", (roles.get(m.role ?? "?") ?? 0) + 1);
 		for (const p of parts(m)) if (p.type === "toolCall" && p.name) tools.set(p.name, (tools.get(p.name) ?? 0) + 1);
-		input += m.usage?.input ?? 0;
-		output += m.usage?.output ?? 0;
-		cost += m.usage?.cost?.total ?? 0;
 	}
+	const input = totals.input;
+	const output = totals.output;
+	const cost = totals.cost;
 	const top =
 		[...tools]
 			.sort((a, b) => b[1] - a[1])

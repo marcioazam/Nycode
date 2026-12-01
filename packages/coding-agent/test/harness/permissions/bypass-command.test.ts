@@ -1,8 +1,14 @@
 // Wave 9 bypass: orthogonal to the permission modes (K11, core/permissions). Ported from bypass-permissions/test/index.test.ts.
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Key } from "@nycode/tui";
 import { afterEach, beforeEach, test } from "vitest";
 import bypass from "../../../src/core/permissions/bypass-command.ts";
+import { isBypassOn, setBypassDisabledByCli, setBypassState } from "../../../src/core/permissions/bypass-state.ts";
+import { SettingsManager } from "../../../src/core/settings-manager.ts";
+import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
 
 const VAR = "NYCODE_BYPASS_PERMISSIONS";
 const SLOT = Symbol.for("nycode.permission-modes");
@@ -354,4 +360,39 @@ test("plan mode com controlador: a extensão não chama setBypass nem mexe no en
 	r.plan(false);
 	assert.deepEqual(selects, []);
 	assert.equal(process.env[VAR], "0");
+});
+
+test("disableBypassPermissionsMode: política gerenciada e --restricted bloqueiam bypass em todas as camadas", async () => {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-bypass-policy-"));
+	try {
+		const managed = join(dir, "managed-settings.json");
+		writeFileSync(managed, JSON.stringify({ permissions: { disableBypassPermissionsMode: "disable" } }));
+		setManagedSettingsPath(managed);
+
+		process.env[VAR] = "1";
+		assert.equal(isBypassOn(), false);
+		setBypassState(true);
+		assert.equal(process.env[VAR], "0");
+
+		const sm = SettingsManager.inMemory({ permissions: { bypass: true } });
+		assert.equal(sm.getBypassPermissions(true), false);
+		assert.equal(sm.getBypassPermissions(), false);
+
+		const r = inicia();
+		const { ctx, notifs } = ctxFalso();
+		await r.cmd("on", ctx);
+		assert.equal(process.env[VAR], "0");
+		assert.match(notifs.at(-1)?.[0] ?? "", /disableBypassPermissionsMode/);
+		assert.equal(notifs.at(-1)?.[1], "warning");
+
+		// CLI --restricted lock also blocks bypass even without managed-settings.json
+		setManagedSettingsPath(undefined);
+		setBypassDisabledByCli(true);
+		process.env[VAR] = "1";
+		assert.equal(isBypassOn(), false);
+	} finally {
+		setManagedSettingsPath(undefined);
+		setBypassDisabledByCli(false);
+		rmSync(dir, { recursive: true, force: true });
+	}
 });

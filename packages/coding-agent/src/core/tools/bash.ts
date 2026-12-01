@@ -1,15 +1,22 @@
 import { constants } from "node:fs";
 import { access as fsAccess } from "node:fs/promises";
 import { constants as osConstants } from "node:os";
-import { spawn } from "child_process";
+import { type ChildProcess, spawn } from "child_process";
 import { type Static, Type } from "typebox";
-import { backgroundAllowed, backgroundShell } from "../../extensions/_shared/seams/background-shell.ts";
+import { applySessionEnvDelta } from "../../extensions/_shared/hooks/slots.ts";
+import {
+	type AdoptedBackgroundProcess,
+	backgroundAllowed,
+	backgroundShell,
+	getBackgroundShellAdopt,
+} from "../../extensions/_shared/seams/background-shell.ts";
+import { wrapSpawnWithMemoryLimit } from "../../utils/cgroup-memory.ts";
 import { waitForChildProcess } from "../../utils/child-process.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
 import {
 	getShellConfig,
 	getShellEnv,
-	killProcessTree,
+	killProcessTreeGraceful,
 	type ShellConfig,
 	trackDetachedChildPid,
 	untrackDetachedChildPid,
@@ -21,6 +28,7 @@ import {
 	type OsSandboxSettings,
 	wrapShellConfigWithOsSandbox,
 } from "../permissions/os-sandbox.ts";
+import { classifyBashExit } from "./bash-exit.ts";
 import { exitOneMeaning } from "./bash-exit-semantics.ts";
 import { applyBashTimeout, DEFAULT_TIMEOUT_S } from "./bash-timeout.ts";
 import { forgetReads } from "./file-read-state.ts";
@@ -66,7 +74,12 @@ function resolveTimeoutMs(timeout: number | undefined): number | undefined {
 
 const bashSchema = Type.Object({
 	command: Type.String({ description: "Shell command to execute" }),
-	timeout: Type.Optional(Type.Number({ description: "Timeout in seconds (optional, no default timeout)" })),
+	timeout: Type.Optional(
+		Type.Number({
+			description:
+				"Timeout in seconds (default 120s / max 600s in interactive mode; default 600s / max 1800s in headless/subagent mode)",
+		}),
+	),
 	run_in_background: Type.Optional(
 		Type.Boolean({
 			description:
@@ -77,7 +90,7 @@ const bashSchema = Type.Object({
 
 export const bashToolSystemPromptContribution = {
 	snippet: "Execute bash commands (ls, grep, find, etc.)",
-	guidelines: ["You can inspect PI_* environment variables for current model and session details."],
+	guidelines: ["You can inspect NYCODE_* environment variables for current model and session details."],
 } as const;
 
 export type BashToolInput = Static<typeof bashSchema>;
@@ -122,8 +135,9 @@ export interface BashOperations {
 			signal?: AbortSignal;
 			timeout?: number;
 			env?: NodeJS.ProcessEnv;
+			onTimeoutAdopt?: (child: ChildProcess) => AdoptedBackgroundProcess | undefined;
 		},
-	) => Promise<{ exitCode: number | null }>;
+	) => Promise<{ exitCode: number | null; hasStderr?: boolean; adopted?: AdoptedBackgroundProcess }>;
 }
 
 /**
@@ -147,7 +161,7 @@ export function createLocalShellOperations(
 	resolveSandbox?: () => OsSandboxSettings | undefined,
 ): BashOperations {
 	return {
-		exec: async (command, cwd, { onData, signal, timeout, env }) => {
+		exec: async (command, cwd, { onData, signal, timeout, env, onTimeoutAdopt }) => {
 			const timeoutMs = resolveTimeoutMs(timeout);
 			if (signal?.aborted) {
 				throw new Error("aborted");
@@ -161,11 +175,14 @@ export function createLocalShellOperations(
 			const shellConfig = wrapShellConfigWithOsSandbox(baseShellConfig, cwd, resolveSandbox?.());
 
 			const commandFromStdin = shellConfig.commandTransport === "stdin";
-			// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- the bash tool runs the model's command in a shell by design; cwd was checked with fsAccess above and the OS sandbox is opt-in configuration, not user input
-			const child = spawn(shellConfig.shell, commandFromStdin ? shellConfig.args : [...shellConfig.args, command], {
+			const spawnEnv = env ?? getShellEnv();
+			const rawArgs = commandFromStdin ? shellConfig.args : [...shellConfig.args, command];
+			const wrapped = wrapSpawnWithMemoryLimit(shellConfig.shell, rawArgs, spawnEnv, { commandText: command });
+			// nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- the bash tool runs the model's command by contract; the permission gate and hooks judge it before execute
+			const child = spawn(wrapped.command, wrapped.args, {
 				cwd,
 				detached: process.platform !== "win32",
-				env: env ?? getShellEnv(),
+				env: spawnEnv,
 				stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "pipe"],
 				windowsHide: true,
 			});
@@ -182,34 +199,75 @@ export function createLocalShellOperations(
 				shellExitedAfterMs = performance.now() - startedAt;
 			});
 			let timedOut = false;
+			let hasStderr = false;
+			let adoptedResult: AdoptedBackgroundProcess | undefined;
+			let resolveAdopted: ((adopted: AdoptedBackgroundProcess) => void) | undefined;
+			const adoptedPromise = onTimeoutAdopt
+				? new Promise<AdoptedBackgroundProcess>((resolve) => {
+						resolveAdopted = resolve;
+					})
+				: undefined;
 			let exitedBeforeDeadlineAfterMs: number | undefined;
 			let timeoutHandle: NodeJS.Timeout | undefined;
+			const onStderr = (chunk: Buffer) => {
+				if (chunk.length > 0) hasStderr = true;
+				onData(chunk);
+			};
 			const onAbort = () => {
-				if (child.pid) killProcessTree(child.pid);
+				if (child.pid && !adoptedResult) void killProcessTreeGraceful(child.pid);
 			};
 
 			try {
 				// Set timeout if provided.
 				if (timeoutMs !== undefined) {
 					timeoutHandle = setTimeout(() => {
+						if (
+							onTimeoutAdopt &&
+							child.exitCode === null &&
+							child.signalCode === null &&
+							shellExitedAfterMs === undefined
+						) {
+							const adopted = onTimeoutAdopt(child);
+							if (adopted) {
+								adoptedResult = adopted;
+								child.stdout?.removeListener("data", onData);
+								child.stderr?.removeListener("data", onStderr);
+								if (child.pid) untrackDetachedChildPid(child.pid);
+								resolveAdopted?.(adopted);
+								return;
+							}
+						}
 						timedOut = true;
 						exitedBeforeDeadlineAfterMs = shellExitedAfterMs;
 						// Also when the shell already exited: on Unix the group kill still reaches background
 						// processes holding the pipes. Windows cannot find them once the shell pid is gone.
-						if (child.pid) killProcessTree(child.pid);
+						if (child.pid) void killProcessTreeGraceful(child.pid);
 					}, timeoutMs);
 				}
-				// Stream stdout and stderr.
+				// Stream stdout and stderr while tracking whether stderr produced any bytes.
 				child.stdout?.on("data", onData);
-				child.stderr?.on("data", onData);
-				// Handle abort signal by killing the entire process tree.
+				child.stderr?.on("data", onStderr);
+				// Handle abort signal by gracefully terminating the process tree.
 				if (signal) {
 					if (signal.aborted) onAbort();
 					else signal.addEventListener("abort", onAbort, { once: true });
 				}
 				// Handle shell spawn errors and wait for the process to terminate without hanging
 				// on inherited stdio handles held by detached descendants.
-				const exitCode = await waitForChildProcess(child);
+				const waitPromise = waitForChildProcess(child);
+				waitPromise.catch(() => {});
+				const outcome:
+					| { kind: "exited"; exitCode: number | null }
+					| { kind: "adopted"; adopted: AdoptedBackgroundProcess } = adoptedPromise
+					? await Promise.race([
+							waitPromise.then((exitCode) => ({ kind: "exited" as const, exitCode })),
+							adoptedPromise.then((adopted) => ({ kind: "adopted" as const, adopted })),
+						])
+					: { kind: "exited", exitCode: await waitPromise };
+				if (outcome.kind === "adopted") {
+					return { exitCode: 0, hasStderr, adopted: outcome.adopted };
+				}
+				const exitCode = outcome.exitCode;
 				if (signal?.aborted) {
 					throw new Error("aborted");
 				}
@@ -225,9 +283,9 @@ export function createLocalShellOperations(
 							: undefined,
 					);
 				}
-				return { exitCode: resolvedExitCode };
+				return { exitCode: resolvedExitCode, hasStderr };
 			} finally {
-				if (child.pid) untrackDetachedChildPid(child.pid);
+				if (child.pid && !adoptedResult) untrackDetachedChildPid(child.pid);
 				if (timeoutHandle) clearTimeout(timeoutHandle);
 				if (signal) signal.removeEventListener("abort", onAbort);
 			}
@@ -266,15 +324,19 @@ function resolveSpawnContext(
 	ctx: ExtensionContext | undefined,
 ): BashSpawnContext {
 	const env = { ...getShellEnv() };
+	applySessionEnvDelta(env);
 	delete env.NYCODE_SESSION_ID;
 	delete env.NYCODE_SESSION_FILE;
 	delete env.NYCODE_PROVIDER;
 	delete env.NYCODE_MODEL;
 	delete env.NYCODE_REASONING_LEVEL;
+	delete env.NYCODE_CWD;
 	if (exposeSessionEnvironment && ctx) {
 		const model = ctx.model;
-		env.NYCODE_SESSION_ID = ctx.sessionManager.getSessionId();
-		const sessionFile = ctx.sessionManager.getSessionFile();
+		const sessionId = ctx.sessionManager?.getSessionId?.();
+		if (sessionId) env.NYCODE_SESSION_ID = sessionId;
+		env.NYCODE_CWD = cwd;
+		const sessionFile = ctx.sessionManager?.getSessionFile?.();
 		if (sessionFile) env.NYCODE_SESSION_FILE = sessionFile;
 		if (model) {
 			env.NYCODE_PROVIDER = model.provider;
@@ -293,7 +355,7 @@ export interface BashToolOptions {
 	commandPrefix?: string;
 	/** Optional explicit shell path from settings */
 	shellPath?: string;
-	/** Expose current Nycode session metadata as PI_* environment variables. Default: true */
+	/** Expose current Nycode session metadata as NYCODE_* environment variables. Default: true */
 	exposeSessionEnvironment?: boolean;
 	/** Hook to adjust command, cwd, or env before execution */
 	spawnHook?: BashSpawnHook;
@@ -360,6 +422,7 @@ export function createShellToolDefinition(
 			onUpdate?,
 			ctx?: ExtensionContext,
 		) {
+			const shellKind: "bash" | "powershell" = config.name === "powershell" ? "powershell" : "bash";
 			// Any command may change files, so reads recorded before it no longer prove a file unchanged.
 			if (ctx) forgetReads(ctx.sessionManager);
 			if (run_in_background === true) {
@@ -369,22 +432,30 @@ export function createShellToolDefinition(
 					throw new Error(
 						"Background commands are not available in this session. Run the command in the foreground, with a timeout if it may not exit.",
 					);
-				const run = start(
-					commandPrefix ? `${commandPrefix}\n${requestedCommand}` : requestedCommand,
-					ctx?.cwd || cwd,
-				);
+				const bgCommand = commandPrefix ? `${commandPrefix}\n${requestedCommand}` : requestedCommand;
+				const bgSpawn = resolveSpawnContext(bgCommand, ctx?.cwd || cwd, spawnHook, exposeSessionEnvironment, ctx);
+				const run = start(bgSpawn.command, bgSpawn.cwd, { shell: shellKind, env: bgSpawn.env });
 				const output = `Command running in background with ID: ${run.id}. Output is being written to: ${run.logPath}. You will be notified when it completes; use task_stop to stop it.`;
 				const structuredContent: BashToolOutput = { output, truncated: false, exit_code: 0, wall_time_seconds: 0 };
 				return { content: [{ type: "text", text: output }], details: undefined, structuredContent };
 			}
-			// nycode: K8 default 600 s / cap 1800 s timeout policy, optional background mode, timeout hint (bash only)
+			// Auto-background adopt is interactive-only (ctx?.hasUI === true) and never runs in top-level `-p`.
+			const eligibleForBg =
+				backgroundOnTimeout &&
+				requestedCommand.trim().length > 0 &&
+				!/&\s*$/.test(requestedCommand) &&
+				!/^\s*sleep /.test(requestedCommand);
+			const adoptHook = eligibleForBg && backgroundAllowed(ctx?.hasUI) ? getBackgroundShellAdopt() : undefined;
+			const useShellTrapFallback =
+				eligibleForBg && (ctx === undefined || backgroundAllowed(ctx.hasUI)) && !adoptHook && shellKind === "bash";
+			// nycode: K8 default 600 s / cap 1800 s timeout policy applied to both bash and powershell
 			const { command, timeout } =
-				config.name === "bash"
+				shellKind === "bash" || shellKind === "powershell"
 					? applyBashTimeout(
 							requestedCommand,
 							requestedTimeout,
 							toolCallId,
-							backgroundOnTimeout,
+							useShellTrapFallback,
 							defaultTimeoutSeconds,
 						)
 					: { command: requestedCommand, timeout: requestedTimeout };
@@ -483,14 +554,32 @@ export function createShellToolDefinition(
 
 			try {
 				let exitCode: number | null;
+				let hasStderr = false;
+				let adopted: AdoptedBackgroundProcess | undefined;
 				try {
 					const result = await ops.exec(spawnContext.command, spawnContext.cwd, {
 						onData: handleData,
 						signal,
 						timeout,
 						env: spawnContext.env,
+						...(adoptHook
+							? {
+									onTimeoutAdopt: (child: ChildProcess) => {
+										const initialSnapshot = output.snapshot({ persistIfTruncated: false });
+										return adoptHook({
+											child,
+											command: requestedCommand,
+											cwd: spawnContext.cwd,
+											shell: shellKind,
+											initialOutput: initialSnapshot.content || undefined,
+										});
+									},
+								}
+							: {}),
 					});
 					exitCode = result.exitCode;
+					hasStderr = result.hasStderr === true;
+					adopted = result.adopted;
 				} catch (err) {
 					const snapshot = await finishOutput();
 					const { text } = formatOutput(snapshot, "");
@@ -513,6 +602,18 @@ export function createShellToolDefinition(
 				const snapshot = await finishOutput();
 				const formatted = formatOutput(snapshot);
 				const { details } = formatted;
+				if (adopted) {
+					const wallTimeSeconds = Math.round((performance.now() - startedAt) / 100) / 10;
+					const adoptedNotice = `[bash-timeout] Still running after ${timeout}s: moved to background with ID: ${adopted.id}. Output is being written to: ${adopted.logPath}. You will be notified when it completes; use task_stop to stop it.`;
+					const combined = appendStatus(adopted.tail ?? (snapshot.content ? formatted.text : ""), adoptedNotice);
+					const structuredContent: BashToolOutput = {
+						output: combined,
+						truncated: false,
+						exit_code: 0,
+						wall_time_seconds: wallTimeSeconds,
+					};
+					return { content: [{ type: "text", text: combined }], details, structuredContent };
+				}
 				if (exitCode === null) {
 					throw new Error(appendStatus(formatted.text, "Command terminated without an exit code"));
 				}
@@ -533,7 +634,8 @@ export function createShellToolDefinition(
 					exit_code: exitCode,
 					wall_time_seconds: wallTimeSeconds,
 				};
-				// The prefix may set options such as pipefail, so only a lone command counts then.
+				// The prefix may set options such as pipefail, so only a lone command counts then; the always-on
+				// classifier below reads the prefix for the same reason.
 				const exitOne =
 					semanticExitCodes && exitCode === 1 ? exitOneMeaning(requestedCommand, !commandPrefix) : undefined;
 				if (exitOne) {
@@ -546,6 +648,22 @@ export function createShellToolDefinition(
 					};
 				}
 				if (exitCode !== 0) {
+					const classification =
+						shellKind === "bash"
+							? classifyBashExit(
+									commandPrefix ? `${commandPrefix}\n${requestedCommand}` : requestedCommand,
+									exitCode,
+									hasStderr,
+								)
+							: { isError: true };
+					if (!classification.isError) {
+						const benignText = snapshot.content
+							? classification.semanticNote
+								? appendStatus(outputText, classification.semanticNote)
+								: outputText
+							: (classification.semanticNote ?? outputText);
+						return { content: [{ type: "text", text: benignText }], details, structuredContent };
+					}
 					const sandboxDiag = classifySandboxRunnerFailure(outputText, exitCode);
 					const statusMsg = sandboxDiag
 						? `Command exited with code ${exitCode} (${sandboxDiag})`

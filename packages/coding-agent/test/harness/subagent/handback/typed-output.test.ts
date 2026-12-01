@@ -1,15 +1,15 @@
 // Audit finding 15: per-call `isolated` and `outputSchema` for subagents (NYCODE_SUBAGENT_TYPED=1).
 import type { Message } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { subagentParams } from "../../../src/extensions/subagent/core/params.ts";
-import type { SingleResult } from "../../../src/extensions/subagent/core/types.ts";
-import type { AgentConfig } from "../../../src/extensions/subagent/registry/agents.ts";
+import { subagentParams } from "../../../../src/extensions/subagent/core/params.ts";
+import type { SingleResult } from "../../../../src/extensions/subagent/core/types.ts";
+import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";
 import {
 	checkTypedOutput,
 	checkTypedText,
 	withIsolation,
 	withOutputContract,
-} from "../../../src/extensions/subagent/typed-output/index.ts";
+} from "../../../../src/extensions/subagent/typed-output/index.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 

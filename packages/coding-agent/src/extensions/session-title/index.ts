@@ -22,7 +22,7 @@
 
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { sanitizeSessionTitle } from "../../core/session-manager.ts";
-
+import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { completeText } from "../_shared/model/model-complete.ts";
 import { contentText } from "../_shared/util/values.ts";
 
@@ -127,12 +127,13 @@ export default function sessionTitleExtension(nycode: ExtensionAPI) {
 	});
 
 	nycode.on("agent_settled", async (_event, ctx) => {
+		if (!ctx.hasUI) return;
 		if (titlingDisabled()) return;
 		if (titled) return;
 		// Never clobber an existing name: a user-chosen or resumed name wins.
 		if (ctx.sessionManager.getSessionNameSource() === "user" || nycode.getSessionName?.()) return;
-		const model = ctx.model;
-		if (!model) return; // headless with no model: nothing to name with, and the guard is left unspent
+		const model = resolveSmallFastModel(ctx);
+		if (!model) return; // no model available: nothing to name with, and the guard is left unspent
 		const prompt = firstUserText(ctx);
 		if (!prompt) return; // no user text this run: leave the guard unspent for a later real message
 
@@ -142,7 +143,7 @@ export default function sessionTitleExtension(nycode: ExtensionAPI) {
 		const startedGeneration = generation;
 		let title: string;
 		try {
-			const { text } = await completeText(
+			const { text, usage } = await completeText(
 				model,
 				`First user message of a new coding session:\n\n${prompt.slice(0, MAX_PROMPT_CHARS)}`,
 				{
@@ -151,6 +152,7 @@ export default function sessionTitleExtension(nycode: ExtensionAPI) {
 					registry: ctx.modelRegistry,
 				},
 			);
+			if (usage) nycode.appendUsage?.("session-title", model.provider, model.id, usage);
 			title = cleanTitle(text);
 		} catch {
 			return; // no model, provider error: leave the session untitled (best-effort)
