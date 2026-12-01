@@ -233,6 +233,22 @@ def test_select_cli_prefills_then_reposts_a_cached_verdict(
         json.loads((fresh / "selection.json").read_text())["tasks"]["s4/a"]["source"]
         == "cache"
     )
+    # recording a new base: nothing reused, no verdict reposted, and its selection keys the next rounds
+    new = tmp_path / "new-base"
+    assert cli.main([*args[:-1], str(new), "--fresh"]) == 0
+    sel = json.loads((new / "selection.json").read_text())["tasks"]
+    assert sel["s4/a"]["source"] == "live" and (new / "runs.jsonl").read_text() == ""
+    (new / "runs.jsonl").write_text(json.dumps(row("s4", "a", 0)) + "\n")
+    (new / "meta.json").write_text("{}")
+    keyed = tmp_path / "keyed"
+    assert (
+        cli.main(["select", "--model", "m", "--base", str(new), "--out", str(keyed)])
+        == 0
+    )
+    assert (
+        json.loads((keyed / "selection.json").read_text())["tasks"]["s4/a"]["source"]
+        == "base"
+    )
 
 
 def test_bundle_guard(tmp_path: Path) -> None:

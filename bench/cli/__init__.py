@@ -21,8 +21,13 @@ COMMANDS = ("select", "cache-store", "bundle-guard")
 
 
 def _base_keys(base: Path) -> dict[str, str]:
-    f = base / "keys.json"
-    return json.loads(f.read_text()) if f.exists() else {}
+    """keys.json, else the selection.json of a base recorded with `select --fresh` (RUNBOOK), else none."""
+    f, s = base / "keys.json", base / "selection.json"
+    if f.exists():
+        return dict(json.loads(f.read_text()))
+    if s.exists():
+        return {i: t["key"] for i, t in json.loads(s.read_text())["tasks"].items()}
+    return {}
 
 
 def cmd_select(a: argparse.Namespace) -> int:
@@ -50,7 +55,7 @@ def cmd_select(a: argparse.Namespace) -> int:
     a.out.mkdir(parents=True, exist_ok=True)
     gk = plan.gate_key(ck, a.base)
     (a.out / "gate-key").write_text(gk + "\n")
-    hit = None if a.no_cache else cache.load_verdict(gk)
+    hit = None if a.no_cache or a.fresh else cache.load_verdict(gk)
     if hit:
         v = hit["verdict"]
         (a.out / "verdict.json").write_text(json.dumps(v, indent=2) + "\n")
@@ -64,6 +69,9 @@ def cmd_select(a: argparse.Namespace) -> int:
         "artifact": art,
         "overlay_sha": meta.get("overlay_sha"),
     }
+    if a.fresh:
+        for t in sel["tasks"].values():
+            t.update(source="live", reused=0)
     plan.prefill(a.out, sel, b_runs)
     src = [t["source"] for t in sel["tasks"].values()]
     print(
@@ -110,6 +118,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-cache",
         action="store_true",
         help="ignore a cached verdict (runs stay reusable)",
+    )
+    s.add_argument(
+        "--fresh",
+        action="store_true",
+        help="record a new base: every task live, keys still written to selection.json",
     )
     c = sub.add_parser("cache-store")
     c.add_argument("--out", type=Path, required=True)

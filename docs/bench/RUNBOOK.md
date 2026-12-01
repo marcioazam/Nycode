@@ -88,6 +88,36 @@ Trocar OAuth por API muda o pedido do pi (sem a identidade do Claude Code no sys
 
 Sem baseline main, run que falha ou exit inesperado também viram `error` (fail closed): o merge fica bloqueado.
 
+## Seleção por impacto (2026-12-01)
+
+Problema medido: em 19 PRs com rodada real foram 52 rodadas e US$ 107,60, contra US$ 53,98 só das rodadas finais.
+Cada head novo, mesmo só de docs, refazia as 42 tarefas, e uma rodada NOT_VERIFIED jogava fora as execuções válidas.
+Sempre falha para "rodar": o que não se prova igual roda de novo.
+
+- **L0, caminhos** (`bench/classify/affects.py`): ferramental de desenvolvimento fora do braço (`scripts/fork`,
+  `scripts/harness`, `packages/*/examples`, `packages/*/schemas`, configs do vitest, `biome.json`, `.claude`, `.nycode`,
+  `packages/evals`, `packages/env/daemon`) é não funcional; `packages/coding-agent/examples/config/mcp.json` continua
+  funcional (o braço lê). O build do braço grava as entradas do bundle (`NYCODE_BUNDLE_INPUTS`) e
+  `python3 -m bench.cli bundle-guard` falha se alguma estiver classificada como não funcional.
+- **L1, chave de execução por tarefa** (`bench/select/`): SHA-256 do artefato que o braço executa (`dist`,
+  `resources`, `package.json`, `examples/config/mcp.json`, `bench/arms`, `bench/harbor`, `package.json` dos externos e
+  versão do node), da tarefa (config da suíte sem chaves inertes, árvore do caso, linha do caso e arquivos do runner
+  no S1, dataset e versão do Harbor), do modelo, do `overlay_sha`, de `jobs` e do harness (`bench/runners.py`).
+- **Fontes**, nesta ordem: `base` (chave igual à de `keys.json` da base: a tarefa herda as execuções da base, a
+  diferença pareada é 0 e o gate nunca a estende), `cache` (execuções válidas já medidas com a chave, em
+  `$BENCH_STATE/cache/runs/<chave>.jsonl` ou `BENCH_CACHE_DIR`) e `live`. Execução reaproveitada leva `source`, não
+  conta no orçamento e aparece em "Reaproveitadas" no resumo.
+- **Veredito em cache**: chave do gate = chaves planejadas + árvore da base + código do gate (`bench/gate.py`,
+  `bench/stats.py`, `bench/select`). Só PASS e FAIL ficam guardados; o `select` reposta o veredito com exit
+  20 + código e nada roda.
+- Fluxo no `bench-pr.sh`: `python3 -m bench.cli select` → `bench run --resume` → `gate` → `python3 -m bench.cli
+  cache-store`. Seleção que falha vira `error` sem gasto.
+- Gravar a base com chaves: `python3 -m bench.cli select --fresh --tier baseline --model <modelo> --base
+  docs/bench/baseline-main --out <dir>` e depois `bench run --tier baseline ... --out <dir> --resume`; o
+  `selection.json` da nova base serve de `keys.json`. Base sem chaves (a de 2026-11-30) só reaproveita o cache.
+- Limite: a chave do artefato é global, então toda mudança funcional muda a chave de todas as tarefas; a fonte `base`
+  só vale quando o artefato não muda (mudança só de uma tarefa, rodada repetida do mesmo head).
+
 ## Regra do gate (Precisa)
 
 Decisão do dono; substitui a regra de acerto D6. Constantes em `bench/stats.py`, extensão em `bench/gate.py`.
@@ -533,6 +563,7 @@ docs/bench/baseline-main/runs.jsonl --sec-grid [--clean-base | --resample-base] 
 - `bench/suites.toml` tem o tier `baseline`: as mesmas unidades do tier `pr`, com S1, S4 e S5 em k=12 e S2 em k=4.
 - O `docs/bench/baseline-main/` passa a ser gravado com ele:
   `python3 bench/run.py run --arm nycode --tier baseline --model <modelo> --budget-usd <teto> --out <dir>` na main
+  (com chaves: `select --fresh` antes e `--resume` no run; ver "Seleção por impacto")
   (braço `nycode` desde 2026-11-24; antes, o Nycode pré-migração, o Nycode pré-migração `0ed4943`).
 - O `bench-nightly.sh` continua rodando o tier `full`; ele não grava o baseline do gate.
 - Um baseline antigo (k=2) ainda carrega no gate, mas o intervalo fica mais largo e a taxa de aprovação medida acima
