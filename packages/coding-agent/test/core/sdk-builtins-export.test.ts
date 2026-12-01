@@ -39,7 +39,7 @@ describe("SDK public exports & AgentSession.getContextUsageBreakdown()", () => {
 	});
 
 	it("returns valid numeric category breakdown from AgentSession.getContextUsageBreakdown()", async () => {
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const model = getModel("anthropic", "claude-haiku-4-5")!;
 		const sessionManager = sdkIndex.SessionManager.inMemory(tempDir);
 		sessionManager.appendMessage({
 			role: "user",
