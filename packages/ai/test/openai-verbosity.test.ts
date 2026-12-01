@@ -5,13 +5,13 @@ import { resolveTextVerbosity } from "../src/api/openai-verbosity.ts";
 import type { Model, StreamOptions } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 
-const base = {
+const base: Pick<Model<"openai-responses">, "input" | "reasoning" | "cost" | "contextWindow" | "maxTokens"> = {
 	input: ["text"],
 	reasoning: true,
 	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 	contextWindow: 400000,
 	maxTokens: 128000,
-} as const;
+};
 
 function openaiModel(id: string, provider: "openai" | "xai" | "github-copilot" = "openai"): Model<"openai-responses"> {
 	return { ...base, id, name: id, api: "openai-responses", provider, baseUrl: "https://api.openai.com/v1" };
@@ -35,7 +35,7 @@ const context = normalizeContext({
 });
 
 async function capture<TModel extends Model<"openai-responses" | "azure-openai-responses">>(
-	run: (model: TModel, context: typeof context, options: StreamOptions) => { result(): Promise<unknown> },
+	run: (model: TModel, ctx: typeof context, options: StreamOptions) => { result(): Promise<unknown> },
 	model: TModel,
 	options: StreamOptions,
 ): Promise<Record<string, unknown>> {
