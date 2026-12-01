@@ -73,7 +73,12 @@ async function setup(opts: { checkout?: number; stored?: object[] } = {}) {
 		cwd: tmp,
 		hasUI: true,
 		ui,
-		sessionManager: { getSessionFile: () => join(tmp, "s.jsonl"), getEntries: () => entries, getBranch: () => [] },
+		sessionManager: {
+			getSessionFile: () => join(tmp, "s.jsonl"),
+			getEntries: () => entries,
+			getBranch: () => [],
+			getLeafId: () => null,
+		},
 	};
 	await handlers.get("session_start")!({ reason: "startup" }, ctx);
 	notes.length = 0; // drop session_start's own warnings (the stub exec has no real repo)
@@ -265,7 +270,12 @@ async function real(opts: Opts = {}) {
 		hasUI: true,
 		ui,
 		hasPendingMessages: () => false,
-		sessionManager: { getSessionFile: () => sessionFile, getEntries: () => entries, getBranch: () => branch },
+		sessionManager: {
+			getSessionFile: () => sessionFile,
+			getEntries: () => entries,
+			getBranch: () => branch,
+			getLeafId: () => null,
+		},
 	};
 	const fire = (name: string, event: any = {}, c: any = ctx) => handlers.get(name)!(event, c);
 	const user = (entryId: string, text = `prompt ${entryId}`) => {

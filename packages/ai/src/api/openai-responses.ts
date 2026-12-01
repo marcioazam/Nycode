@@ -33,6 +33,7 @@ import {
 	orderResponsesRequestPayload,
 	processResponsesStream,
 } from "./openai-responses-shared.ts";
+import { resolveTextVerbosity } from "./openai-verbosity.ts";
 import { buildBaseOptions, resolveSamplingParams } from "./simple-options.ts";
 
 const OPENAI_TOOL_CALL_PROVIDERS = new Set(["openai", "openai-codex", "opencode"]);
@@ -445,6 +446,10 @@ function buildParams(
 		}
 		if (model.provider === "xai") params.include = ["reasoning.encrypted_content"];
 	}
+
+	// Sign in with ChatGPT rejects the field like the others above.
+	const verbosity = omitUnsupportedFields ? undefined : resolveTextVerbosity(model, options?.textVerbosity);
+	if (verbosity) params.text = { ...params.text, verbosity };
 
 	if (options?.outputSchema) {
 		params.text = {

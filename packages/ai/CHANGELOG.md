@@ -18,9 +18,13 @@
 - 401 recovery `Reload -> Refresh` (`recoverProviderAuthOnUnauthorized`, `isTerminalOAuthRefreshError`) and per-identity model catalog caching (`computeModelsStoreIdentityHash`)
 - Formal provider retry policy (`classifyProviderError`, `retryProviderRequest`) with an optional wall-clock window for long runs
 - Orphaned/duplicate `toolResult` removal in `transformMessages`, so a strict tool call/output pairing never produces HTTP 400
+- `parseToolCallArguments` unwraps tool arguments that arrive as a JSON string holding an object (a root string), so the call is validated instead of rejected (OpenCode audit finding 01)
+- `textVerbosity` stream option (`text.verbosity`), sent by the OpenAI and Azure OpenAI Responses adapters only on GPT-5 and later models; other providers ignore it. nycode sets it to `low` behind `experimental.openaiLowVerbosity` (`NYCODE_EXP_OPENAI_LOW_VERBOSITY`, off by default) (finding 13)
+- `SystemMessage.sectionUpdates`: request-time notes keyed by section name that stand in for the full text of an updated section when a later system message is sent to the model. Replay ignores them, so `sections` stays the full text and the replayed prompt does not change; a note for a removed or absent section is never sent. nycode uses it for a unified diff of changed project instruction files behind `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default) (finding 23)
 
 ### Changed
 
+- `validateToolArguments` applies `@nycode/schema`'s input repair: unknown keys of a closed object are dropped and a JSON string where an array or object is expected is parsed, when the result validates; before, the first was rejected and the second wrapped as a one-item array (OpenCode audit finding 01)
 - Retry de provedores aplica jitter positivo e classifica codigos de negocio (auth, modelo, quota) antes de decidir retry (achado 03 da auditoria ZCode)
 
 ### Fixed

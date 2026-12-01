@@ -35,6 +35,7 @@ Conversa|fork|||Nova ramificação a partir de uma mensagem anterior
 Conversa|clone|||Duplica a sessão na posição atual
 Conversa|clone-as|||Duplica a conversa no ponto atual com um nome
 Conversa|rewind|||Volta código e/ou conversa a um ponto salvo
+Conversa|redo|||Desfaz o último /rewind: devolve os arquivos e a conversa
 Conversa|stop|||Interrompe o agente; com "agents", cancela também os subagentes
 Conversa|transcript|||Abre a transcrição rolável da conversa
 Conversa|focus|||Alterna o modo foco: último prompt, resumo e resposta final

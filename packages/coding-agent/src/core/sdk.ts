@@ -22,6 +22,7 @@ import { DefaultResourceLoader } from "./resource-loader.ts";
 import { getDefaultSessionDir, SessionManager } from "./session-manager.ts";
 import { TranscriptMirrorBatcher } from "./session-store/mirror-batcher.ts";
 import type { SessionStore, SessionStoreFlushMode } from "./session-store/types.ts";
+import { withoutDeniedTools } from "./session-wiring/hide-denied-tools.ts";
 import {
 	applyToolModifiers,
 	DEFAULT_TOOL_NAMES,
@@ -29,6 +30,7 @@ import {
 	isToolModifier,
 	SettingsManager,
 } from "./settings-manager.ts";
+import { experimentalEnabled } from "./settings-nycode.ts";
 import { time } from "./timings.ts";
 import {
 	createBashTool,
@@ -337,7 +339,11 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		: (options.tools ?? (options.noTools === "all" ? [] : undefined));
 	const excludedToolNames = options.excludeTools;
 	const isExcludedTool = excludedToolNames ? createToolNameMatcher(excludedToolNames) : undefined;
-	const initialActiveToolNames = (selectedToolNames ?? defaultToolNames).filter((name) => !isExcludedTool?.(name));
+	const initialToolCandidates = (selectedToolNames ?? defaultToolNames).filter((name) => !isExcludedTool?.(name));
+	// experimental.hideDeniedTools: a tool a `deny` rule removes entirely never reaches the prompt or the schema.
+	const initialActiveToolNames = experimentalEnabled(settingsManager.getSettings(), process.env, "hideDeniedTools")
+		? withoutDeniedTools(initialToolCandidates, cwd, () => settingsManager.isProjectTrusted())
+		: initialToolCandidates;
 
 	// Create convertToLlm wrapper that filters images if blockImages is enabled (defense-in-depth)
 	const convertToLlmWithBlockImages = (messages: AgentMessage[]): Message[] => {
@@ -384,6 +390,9 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		async (event) => extensionRunnerRef.current?.emitCacheWarmingDecision(event) ?? event.action,
 	);
 	const sessionOutputSchema = options.outputSchema;
+	// A subagent routes its provider requests (cache affinity) with its parent's key; the session keeps its own id.
+	const cacheAffinityKey = process.env.NYCODE_CACHE_AFFINITY_KEY || undefined;
+	const requestSessionId = () => cacheAffinityKey ?? sessionManager.getSessionId();
 	const buildRequestOptions = (
 		model: Model<any>,
 		options: ModelsSimpleStreamOptions = {},
@@ -393,7 +402,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		const effectiveTimeoutMs = httpIdleTimeoutMs === 0 ? 2147483647 : httpIdleTimeoutMs;
 		const headerRunner = extensionRunnerRef.current;
 		const compactionSettings = settingsManager.getSettings().compaction;
-		const sessionId = options.sessionId ?? sessionManager.getSessionId();
+		const sessionId = options.sessionId ?? requestSessionId();
 		const contextManagement =
 			options.contextManagement ??
 			(isContextManagementDisabledForSession(sessionId)
@@ -413,6 +422,11 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 			maxRetryDelayMs: options.maxRetryDelayMs ?? providerRetrySettings.maxRetryDelayMs,
 			// Replaces the agent loop's default identity; read per request so telemetry changes apply at once.
 			identity: getClientIdentity(settingsManager),
+			// experimental.openaiLowVerbosity: absent unless on, so the request is unchanged otherwise.
+			...(options.textVerbosity === undefined &&
+			experimentalEnabled(settingsManager.getSettings(), process.env, "openaiLowVerbosity")
+				? { textVerbosity: "low" as const }
+				: {}),
 			transformHeaders: async (headers) =>
 				headerRunner?.hasHandlers("before_provider_headers")
 					? headerRunner.emitBeforeProviderHeaders(headers)
@@ -478,7 +492,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 			// Only session turns carry the schema; compaction and summaries share this function with other ids.
 			let requestOptions = buildRequestOptions(
 				model,
-				sessionOutputSchema && options?.sessionId === sessionManager.getSessionId()
+				sessionOutputSchema && options?.sessionId === requestSessionId()
 					? { ...options, outputSchema: sessionOutputSchema }
 					: options,
 			);
@@ -500,7 +514,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 			// the current transcript still extends the request's prefix. Agent state may
 			// shallow-copy the messages array or refresh the model object without changing
 			// the provider request, so top-level object identity is not a valid cache key.
-			if (options?.sessionId === sessionManager.getSessionId()) {
+			if (options?.sessionId === requestSessionId()) {
 				cacheWarmer.start({ model, context, options: requestOptions }, cacheContextIsCurrent(model));
 			}
 			return modelRuntime.streamSimple(model, context, requestOptions);
@@ -508,7 +522,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		onPayload: transformProviderPayload,
 		onResponse: handleProviderResponse,
 		onProviderStreamEvent: handleProviderStreamEvent,
-		sessionId: sessionManager.getSessionId(),
+		sessionId: requestSessionId(),
 		transformContext: async (messages) => {
 			const runner = extensionRunnerRef.current;
 			if (!runner) return messages;

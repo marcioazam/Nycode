@@ -2,12 +2,12 @@
 
 import * as os from "node:os";
 import type { ExtensionContext } from "../../core/extensions/types.ts";
+import { GOAL_ENTRY } from "../_shared/goal/active-goal.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { hookFiles, readSettingsDisableAllHooks } from "../hooks/index.ts";
 
-/** Session entry type the goal state persists under. */
-export const GOAL_ENTRY = "goal";
+export { GOAL_ENTRY };
 
 const HOOKS_GATE =
 	"/goal can't run while hooks are restricted (disableAllHooks or allowManagedHooksOnly is set in settings or by policy).";

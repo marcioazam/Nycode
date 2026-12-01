@@ -135,3 +135,11 @@ export function waitForChildProcess(child: ChildProcess): Promise<number | null>
 		child.once("close", onClose);
 	});
 }
+
+/**
+ * True when a multithreaded rg or fd could not start a worker thread (EAGAIN under a process or thread limit);
+ * one retry with a single thread usually succeeds.
+ */
+export function isThreadSpawnEagain(stderr: string): boolean {
+	return /EAGAIN|os error 11|Resource temporarily unavailable/i.test(stderr);
+}

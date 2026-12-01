@@ -11,6 +11,7 @@ import { getCapabilities, hyperlink, Spacer, TruncatedText } from "@nycode/tui";
 import chalk from "chalk";
 import { APP_NAME } from "../../../config.ts";
 import { PROCESS_SHUTDOWN_TIMEOUT_MS } from "../../../core/process-shutdown.ts";
+import type { SessionEntry } from "../../../core/session-manager.ts";
 import { flushStdout } from "../../../utils/flush-stdout.ts";
 import { killTrackedDetachedChildren } from "../../../utils/shell.ts";
 import { type LatestNycodeRelease, RELEASES_URL } from "../../../utils/version-check.ts";
@@ -23,6 +24,43 @@ import type { InteractiveMode } from "../interactive-mode.ts";
 import { formatResumeCommand, isDeadTerminalError, isExpandable } from "../mode/helpers.ts";
 import { theme } from "../theme/theme.ts";
 import { type ControlsHost, installUiControls } from "../ui-controls/index.ts";
+
+/** An assistant reply that was aborted before any text or tool call: thinking blocks do not count as an answer. */
+function isEmptyAbortedReply(entry: SessionEntry | undefined): boolean {
+	if (entry?.type !== "message" || entry.message.role !== "assistant") return false;
+	const { stopReason, content } = entry.message;
+	return (
+		stopReason === "aborted" &&
+		content.every((block) => block.type === "thinking" || (block.type === "text" && block.text.trim() === ""))
+	);
+}
+
+/**
+ * Esc while the model has not answered yet: abort, and when the only thing after the last user message is one
+ * empty aborted reply, step the session leaf back before that message and give its text back to the editor.
+ * The session file stays append-only: the pair remains on a dead branch that /tree can still reach.
+ */
+async function retractUnansweredPrompt(mode: InteractiveMode): Promise<void> {
+	const lastUser = mode.sessionManager
+		.getBranch()
+		.findLast((entry) => entry.type === "message" && entry.message.role === "user");
+	await mode.session.abort();
+	if (!lastUser) return;
+	const branch = mode.sessionManager.getBranch();
+	const after = branch.slice(branch.findIndex((entry) => entry.id === lastUser.id) + 1);
+	if (after.length !== 1 || !isEmptyAbortedReply(after[0])) return;
+	// The user may have started typing while the abort settled.
+	if (mode.editor.getText().trim()) return;
+	try {
+		const result = await mode.session.navigateTree(lastUser.id, { reason: "retract" });
+		if (result.cancelled) return;
+		mode.chatContainer.clear();
+		mode.renderInitialMessages();
+		if (result.editorText) mode.editor.setText(result.editorText);
+	} catch (error) {
+		mode.showError(error instanceof Error ? error.message : String(error));
+	}
+}
 
 /** Ctrl+C/D/Z, shutdown and signals, follow-ups, toggles, notifications and message queues. */
 export const lifecycleMethods = {
@@ -536,7 +574,12 @@ export const lifecycleMethods = {
 		if (allQueued.length === 0) {
 			this.updatePendingMessagesDisplay();
 			if (options?.abort) {
-				void this.session.abort();
+				// Esc with nothing queued: when the model has not answered yet and the editor is empty, retract the prompt.
+				const retract =
+					this.session.isStreaming &&
+					!(options.currentText ?? this.editor.getExpandedText?.() ?? this.editor.getText()).trim();
+				if (retract) void retractUnansweredPrompt(this);
+				else void this.session.abort();
 			}
 			return 0;
 		}

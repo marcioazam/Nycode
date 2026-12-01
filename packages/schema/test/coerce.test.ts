@@ -551,3 +551,115 @@ describe("member keywords across the passes", () => {
 		});
 	}
 });
+
+describe("pass 0: structural repairs", () => {
+	const closed = {
+		type: "object",
+		properties: { limit: { type: "integer" }, tags: { type: "array", items: { type: "string" } } },
+		required: ["limit"],
+		additionalProperties: false,
+	};
+
+	it("parses a root-level string that holds an object", () => {
+		expect(coerce(closed, '{"limit":"20"}')).toEqual({ limit: 20 });
+	});
+
+	it("parses a nested string object and a string array", () => {
+		const schema = { type: "object", properties: { opts: closed, tags: closed.properties.tags } };
+		expect(coerce(schema, { opts: '{"limit":3}', tags: '["a","b"]' })).toEqual({
+			opts: { limit: 3 },
+			tags: ["a", "b"],
+		});
+	});
+
+	it("parses a stringified array whose items still need coercion", () => {
+		expect(coerce({ type: "array", items: { type: "integer" } }, '["1","2"]')).toEqual([1, 2]);
+	});
+
+	it("parses a string nested inside a parsed string", () => {
+		const schema = { type: "object", properties: { a: closed } };
+		expect(coerce(schema, { a: JSON.stringify({ limit: 1, tags: '["x"]' }) })).toEqual({
+			a: { limit: 1, tags: ["x"] },
+		});
+	});
+
+	it("follows $ref and anyOf to find the container node", () => {
+		const viaRef = { $defs: { o: closed }, type: "object", properties: { o: { $ref: "#/$defs/o" } } };
+		expect(coerce(viaRef, { o: '{"limit":"2"}' })).toEqual({ o: { limit: 2 } });
+		const viaUnion = { type: "object", properties: { o: { anyOf: [{ type: "null" }, closed] } } };
+		expect(coerce(viaUnion, { o: '{"limit":"2"}' })).toEqual({ o: { limit: 2 } });
+	});
+
+	it("returns a string intact when its JSON does not validate", () => {
+		expect(coerce(closed, '{"limit":"abc"}')).toBe('{"limit":"abc"}');
+		// Not repaired: pass 2 then wraps the single value, as it did before pass 0 existed.
+		expect(coerce({ type: "array", items: { type: "integer" } }, '["x"]')).toEqual(['["x"]']);
+	});
+
+	it("returns a string intact when it is not JSON or is the wrong container", () => {
+		expect(coerce(closed, "not json")).toBe("not json");
+		expect(coerce(closed, "[1]")).toBe("[1]");
+		expect(coerce({ type: "array", items: {} }, '{"a":1}')).toEqual(['{"a":1}']);
+		expect(coerce(closed, "42")).toBe("42");
+	});
+
+	it("never parses a string where a string is valid", () => {
+		expect(coerce({ type: "string" }, '{"a":1}')).toBe('{"a":1}');
+		expect(coerce({ type: ["string", "object"] }, "{}")).toBe("{}");
+		expect(coerce({ anyOf: [{ type: "string" }, closed] }, '{"limit":1}')).toBe('{"limit":1}');
+		expect(coerce({ enum: ['{"a":1}'] }, '{"a":1}')).toBe('{"a":1}');
+	});
+
+	it("drops keys outside properties in an object with additionalProperties: false", () => {
+		const input = { limit: "20", extra: true };
+		expect(coerce(closed, input)).toEqual({ limit: 20 });
+		expect(input).toEqual({ limit: "20", extra: true });
+	});
+
+	it("keeps pattern properties and drops only unknown keys", () => {
+		const schema = {
+			type: "object",
+			properties: { a: { type: "integer" } },
+			patternProperties: { "^x-": { type: "string" } },
+			additionalProperties: false,
+		};
+		expect(coerce(schema, { a: 1, "x-id": "k", other: 1 })).toEqual({ a: 1, "x-id": "k" });
+	});
+
+	it("keeps extra keys in an open object, whether additionalProperties is absent, true or a schema", () => {
+		const open = { type: "object", properties: { a: { type: "integer" } } };
+		expect(coerce(open, { a: 1, extra: true })).toEqual({ a: 1, extra: true });
+		expect(coerce({ ...open, additionalProperties: true }, { a: 1, extra: 2 })).toEqual({ a: 1, extra: 2 });
+		expect(coerce({ ...open, additionalProperties: { type: "integer" } }, { a: 1, extra: "2" })).toEqual({
+			a: 1,
+			extra: 2,
+		});
+	});
+
+	it("keeps extra keys when dropping them still would not validate", () => {
+		const input = { limit: "abc", extra: 1 };
+		expect(coerce(closed, input)).toBe(input);
+	});
+
+	it("drops extra keys in a nested closed object and in array items", () => {
+		const schema = { type: "array", items: closed };
+		expect(coerce(schema, [{ limit: 1, x: 1 }, { limit: 2 }])).toEqual([{ limit: 1 }, { limit: 2 }]);
+	});
+
+	it("returns the same reference when nothing needs repair", () => {
+		const value = { limit: 1, tags: ["a"] };
+		expect(coerce(closed, value)).toBe(value);
+	});
+
+	it("survives a $ref loop and a union that no branch repairs", () => {
+		expect(coerce({ $ref: "#" }, "x")).toBe("x");
+		expect(coerce({ anyOf: [{ type: "integer" }, closed] }, '{"limit":"z"}')).toBe('{"limit":"z"}');
+	});
+
+	it("parses through allOf and tuple items and repairs by parse()", () => {
+		const schema = { type: "array", prefixItems: [closed, { type: "integer" }], items: false };
+		expect(coerce(schema, ['{"limit":"1"}', "2"])).toEqual([{ limit: 1 }, 2]);
+		expect(coerce({ allOf: [closed] }, { limit: "1", extra: 1 })).toEqual({ limit: 1 });
+		expect(compile(closed, { coerce: true }).parse('{"limit":"20"}')).toEqual({ ok: true, value: { limit: 20 } });
+	});
+});
