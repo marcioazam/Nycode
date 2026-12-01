@@ -111,6 +111,7 @@
 
 ### Fixed
 
+- Hardened the Bash permission guard: `fd -x/-X` over a secret area is denied (not asked), `fd` roots are checked like `find` roots, and `cd`/`pushd`/`popd` tracking expands `$HOME`, `~+` and `~-`, treats unresolvable targets as an unknown directory and keeps `cd` inside subshells, groups, pipelines and background jobs from leaking
 - An extension shortcut that implements a built-in keybinding id (the `/btw` focus key, `alt+/`) no longer warns of a conflict at every start
 - `ws` is pinned to 8.23.0 through a root override (GHSA-37g9-w4hg-h9qr, CVSS 7.5, affected 8.21.0 via `@google/genai` and `miniflare`)
 - `grep` and `find` stop after 20 s (`TOOL_TIMEOUTS_MS.search`) and return the matches found so far with a partial-results notice, instead of waiting on rg/fd indefinitely; when rg or fd cannot spawn worker threads (`EAGAIN`, os error 11) they retry once with `-j 1` (Kimi Code audit finding 13)

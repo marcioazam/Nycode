@@ -12,6 +12,7 @@ import type { ExtensionAPI, ExtensionCommandContext } from "../../../core/extens
 import { scanMemoryContent } from "../../../core/memory/content-scanner.ts";
 import { convertToLlm } from "../../../core/messages.ts";
 import { type SessionEntry, sessionEntryToContextMessages } from "../../../core/session-manager.ts";
+import { BorderedLoader } from "../../../modes/interactive/components/bordered-loader.ts";
 import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../../utils/git.ts";
 import { SAFE_GIT_READONLY_FLAGS, safeGitEnv } from "../../../utils/git-safe.ts";
 import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
@@ -58,6 +59,11 @@ export type HandoffCommandOutcome =
 	| { readonly kind: "aborted" }
 	| { readonly kind: "skipped"; readonly reason: string };
 
+type HandoffGeneration =
+	| { readonly kind: "ok"; readonly text: string }
+	| { readonly kind: "aborted" }
+	| { readonly kind: "error"; readonly message: string };
+
 export type HandoffCompleteFn = (
 	model: Model<Api>,
 	context: Context,
@@ -65,7 +71,6 @@ export type HandoffCompleteFn = (
 ) => Promise<string>;
 
 export interface HandoffRunOptions {
-	readonly signal?: AbortSignal;
 	readonly completeFn?: HandoffCompleteFn;
 }
 
@@ -223,17 +228,8 @@ export async function runHandoffCommand(
 		return { kind: "skipped", reason: "no-auth" };
 	}
 
-	if (options.signal?.aborted) {
-		ctx.ui.notify("Handoff cancelado.", "info");
-		return { kind: "aborted" };
-	}
-
 	const goal = args.trim();
 	const git = await probeGitHandoffState(nycode.exec.bind(nycode), ctx.cwd);
-	if (options.signal?.aborted) {
-		ctx.ui.notify("Handoff cancelado.", "info");
-		return { kind: "aborted" };
-	}
 
 	const userParts = [`<session_transcript>\n${transcript}\n</session_transcript>`];
 	if (git) {
@@ -255,22 +251,34 @@ export async function runHandoffCommand(
 		],
 	};
 
-	let generatedDraft: string;
-	try {
-		generatedDraft = options.completeFn
-			? await options.completeFn(model, context, { cacheRetention: "none", signal: options.signal })
-			: await defaultCompleteHandoff(ctx, model, context, options.signal);
-	} catch (error) {
-		if (options.signal?.aborted || (error instanceof Error && error.message === "Handoff aborted")) {
-			ctx.ui.notify("Handoff cancelado.", "info");
-			return { kind: "aborted" };
-		}
-		ctx.ui.notify(
-			`/handoff falhou: ${sanitizarTextoPlano(error instanceof Error ? error.message : String(error))}`,
-			"error",
+	// The command only runs while idle, so ctx.signal does not exist yet: Escape on the loader is the cancel path.
+	const generation = await ctx.ui.custom<HandoffGeneration>((tui, theme, _keybindings, done) => {
+		const loader = new BorderedLoader(tui, theme, "Gerando brief de /handoff...");
+		loader.onAbort = () => done({ kind: "aborted" });
+		const signal = loader.signal;
+		const draft = options.completeFn
+			? options.completeFn(model, context, { cacheRetention: "none", signal })
+			: defaultCompleteHandoff(ctx, model, context, signal);
+		draft.then(
+			(text) => done(signal.aborted ? { kind: "aborted" } : { kind: "ok", text }),
+			(error: unknown) =>
+				done(
+					signal.aborted || (error instanceof Error && error.message === "Handoff aborted")
+						? { kind: "aborted" }
+						: { kind: "error", message: error instanceof Error ? error.message : String(error) },
+				),
 		);
+		return loader;
+	});
+	if (generation.kind === "aborted") {
+		ctx.ui.notify("Handoff cancelado.", "info");
+		return { kind: "aborted" };
+	}
+	if (generation.kind === "error") {
+		ctx.ui.notify(`/handoff falhou: ${sanitizarTextoPlano(generation.message)}`, "error");
 		return { kind: "skipped", reason: "completion-error" };
 	}
+	const generatedDraft = generation.text;
 
 	if (!generatedDraft.trim()) {
 		ctx.ui.notify("/handoff não recebeu texto do modelo.", "error");
@@ -324,7 +332,7 @@ export default function handoffExtension(nycode: ExtensionAPI): void {
 	nycode.registerCommand("handoff", {
 		description: "Resume o estado atual e transfere para uma sessão nova limpa",
 		handler: async (args: string, ctx: ExtensionCommandContext) => {
-			await runHandoffCommand(nycode, args, ctx, { signal: ctx.signal });
+			await runHandoffCommand(nycode, args, ctx);
 		},
 	});
 }

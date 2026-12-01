@@ -69,6 +69,17 @@ const envDenied = (base: string): boolean => {
 	return READ_DENY_ENV_RE.test(lower) && !READ_ENV_SAFE_SUFFIXES.some((s) => lower.endsWith(s));
 };
 
+const SECRET_NAMES = new Set([
+	...[".netrc", ".git-credentials", ".npmrc", ".pypirc", "credentials", "credentials.json", ".credentials.json"],
+	...["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "auth.json", "mcp-auth.json", "local.env", "secrets.env"],
+	...[".ssh", ".gnupg", ".aws", ".kube", ".gcloud", "claude-secrets"],
+]);
+
+/** Whether one path component is a secret by name alone (`id_rsa`, `.env.local`, `.ssh`): for a cwd the guard lost. */
+export function secretPathName(name: string): boolean {
+	return SECRET_NAMES.has(name.toLowerCase()) || envDenied(name);
+}
+
 /**
  * Canonicalize a path for guard secret checks: resolves existing prefixes via `fs.realpathSync.native`
  * (with ancestor fallback for non-existent leaves) and folds case on case-insensitive platforms (`darwin`/`win32`).

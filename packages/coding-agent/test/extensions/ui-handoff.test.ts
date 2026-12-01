@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import type { ExtensionAPI, ExtensionCommandContext, ReplacedSessionContext } from "../../src/core/extensions/types.ts";
 import type { SessionEntry } from "../../src/core/session-manager.ts";
 import handoffExtension, {
@@ -8,6 +8,7 @@ import handoffExtension, {
 	scanHandoffDraft,
 	serializeBranchForHandoff,
 } from "../../src/extensions/ui/handoff/index.ts";
+import { initTheme } from "../../src/modes/interactive/theme/theme.ts";
 
 function makeSampleBranch(): SessionEntry[] {
 	return [
@@ -48,6 +49,10 @@ function makeSampleBranch(): SessionEntry[] {
 	];
 }
 
+interface LoaderLike {
+	handleInput(data: string): void;
+}
+
 function makeFakeContext(overrides: {
 	hasUI?: boolean;
 	idle?: boolean;
@@ -57,7 +62,7 @@ function makeFakeContext(overrides: {
 	editorResult?: string | undefined;
 	completeText?: string;
 	streamEvents?: unknown[];
-	signal?: AbortSignal;
+	escapeLoader?: boolean;
 	newSessionCancelled?: boolean;
 }) {
 	const notifications: Array<{ text: string; level: string }> = [];
@@ -68,7 +73,6 @@ function makeFakeContext(overrides: {
 
 	const ctx = {
 		cwd: "/tmp/repo",
-		signal: overrides.signal,
 		hasUI: overrides.hasUI ?? true,
 		isIdle: () => overrides.idle ?? true,
 		model:
@@ -111,6 +115,19 @@ function makeFakeContext(overrides: {
 			getSessionFile: () => "/tmp/sessions/sess-1.jsonl",
 		},
 		ui: {
+			// Runs the real BorderedLoader with stub tui/theme; `escapeLoader` presses Escape while it generates.
+			custom: <T>(
+				factory: (tui: unknown, theme: unknown, kb: unknown, done: (result: T) => void) => LoaderLike,
+			): Promise<T> =>
+				new Promise<T>((resolve) => {
+					const loader = factory(
+						{ requestRender: () => {} },
+						{ fg: (_c: string, text: string) => text },
+						{},
+						resolve,
+					);
+					if (overrides.escapeLoader) loader.handleInput("\x1b");
+				}),
 			notify: (text: string, level = "info") => notifications.push({ text, level }),
 			editor: async (_title: string, prefill?: string) => {
 				editorInitialText = prefill;
@@ -145,6 +162,9 @@ function makeFakeContext(overrides: {
 }
 
 describe("/handoff slash command (Achado 05)", () => {
+	// The generation loader reads the global keybindings and theme.
+	beforeAll(() => initTheme("dark"));
+
 	it("registers only a slash command (zero tools) and transfers approved brief to a clean session with cacheRetention=none", async () => {
 		const commands: string[] = [];
 		const tools: string[] = [];
@@ -241,15 +261,14 @@ describe("/handoff slash command (Achado 05)", () => {
 		expect(cancelOutcome.kind).toBe("cancelled");
 		expect(cancelHarness.newSessionCalls).toHaveLength(0);
 
-		const abortController = new AbortController();
-		abortController.abort();
-		const abortHarness = makeFakeContext({});
-		const abortOutcome = await runHandoffCommand(fakeNycode, "", abortHarness.ctx, {
-			signal: abortController.signal,
-		});
+		// Escape on the generation loader cancels before the editor or a new session opens.
+		const abortHarness = makeFakeContext({ escapeLoader: true });
+		const abortOutcome = await runHandoffCommand(fakeNycode, "", abortHarness.ctx);
 		expect(abortOutcome.kind).toBe("aborted");
-		expect(abortHarness.completeCalls).toHaveLength(0);
+		expect(abortHarness.completeCalls[0]?.signal?.aborted).toBe(true);
+		expect(abortHarness.getEditorInitialText()).toBeUndefined();
 		expect(abortHarness.newSessionCalls).toHaveLength(0);
+		expect(abortHarness.notifications.some((n) => n.text.includes("cancelado"))).toBe(true);
 	});
 
 	it("skips cleanly when non-interactive, busy, or empty branch", async () => {
@@ -296,27 +315,5 @@ describe("/handoff slash command (Achado 05)", () => {
 
 		const aborted = makeFakeContext({ streamEvents: [{ type: "error", reason: "aborted", error: {} }] });
 		expect((await runHandoffCommand(fakeNycode, "", aborted.ctx)).kind).toBe("aborted");
-	});
-
-	it("passes the context abort signal from the command handler to the model call", async () => {
-		let handler: ((args: string, ctx: ExtensionCommandContext) => Promise<void>) | undefined;
-		const fakeNycode = {
-			registerCommand: (_name: string, def: { handler: typeof handler }) => {
-				handler = def.handler;
-			},
-			exec: async () => ({ stdout: "", stderr: "", code: 128, killed: false, truncated: false }),
-		} as unknown as ExtensionAPI;
-		handoffExtension(fakeNycode);
-
-		const controller = new AbortController();
-		const harness = makeFakeContext({ signal: controller.signal });
-		await handler?.("", harness.ctx);
-		expect(harness.completeCalls[0]?.signal).toBe(controller.signal);
-
-		controller.abort();
-		const aborted = makeFakeContext({ signal: controller.signal });
-		await handler?.("", aborted.ctx);
-		expect(aborted.completeCalls).toHaveLength(0);
-		expect(aborted.notifications.some((n) => n.text.includes("cancelado"))).toBe(true);
 	});
 });

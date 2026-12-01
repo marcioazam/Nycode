@@ -8,7 +8,7 @@ import { extractSubstitutions, FETCH_SUBST, PLAIN_SUBST } from "../lex/substitut
 import { type Finding, joinContinuations, tokenize } from "../lex/tokens.ts";
 import { fetches, fetchTag, isInterpreter, readsStdin, SHELLS, stripPrefixes } from "../lex/wrappers.ts";
 import { abspath, basename, expanduser, isabs, join, normpath } from "../py-path.ts";
-import { devBlocked, searchRootSecretArea } from "../rules/read.ts";
+import { devBlocked, searchRootSecretArea, secretPathName } from "../rules/read.ts";
 import { QUOTED_PUNCT } from "../shlex.ts";
 import { catastrophicRmTarget, commandFindings, secretReadFinding } from "./commands.ts";
 import { inlineCodeFindings } from "./inline-code.ts";
@@ -80,6 +80,8 @@ const SHELL_C_RE = /^[-+][A-Za-z]*c[A-Za-z]*\n?$/;
 const OPTION_SHAPED_RE = /^[-+][\p{L}\p{N}_=-]*$/u;
 const HEREDOC_MARK_RE = /<<-?[ \t]*['"]?[\p{L}\p{N}_]+['"]?/gu;
 const SSH_AGENT_EVAL_RE = /(?:^|[;&|]\s*)eval\s+"?(?:\$\(ssh-agent(?: -s)?\)|`ssh-agent(?: -s)?`)"?\s*(?:\n?$|[;&|])/;
+/** Stand-in cwd once a `cd` target cannot be resolved: nothing real lives there, and rules look for it by name. */
+export const UNKNOWN_CWD = "/nycode-unknown-cwd";
 const deepAsk: Finding = ["ask", `shell aninhado além de ${MAX_DEPTH} níveis`];
 
 /** The text a shell executes: the argument of `-c` (`-lc` too) or the here-string (`<<< text`). */
@@ -209,12 +211,20 @@ function checkFd(args: string[], top: string, cwd: string, depth: number): Findi
 		if (FD_VALUE_OPTS.has(a) && i + 1 < args.length) i++;
 	}
 
+	// Like `find`, a root that is a secret is denied even when fd only feeds a pipe.
+	for (const root of roots.length > 0 ? roots : ["."]) {
+		const hit = secretReadFinding(root, cwd);
+		if (hit) found.push(hit);
+	}
 	if (execCommands.length === 0) return found;
 
 	// fd runs the command on every file it finds: a root that is or holds a secret area (the cwd when none is given).
+	// Deny, not ask: bypass mode turns an ask into an allow.
 	for (const root of roots.length > 0 ? roots : [undefined]) {
 		const why = searchRootSecretArea(root, cwd);
-		if (why) found.push(["ask", `fd com execução em área de segredos (${why}): ${root ?? cwd}`]);
+		if (why) found.push(["deny", `fd com execução em área de segredos (${why}): ${root ?? cwd}`]);
+		if (cwd === UNKNOWN_CWD && (root === undefined || (!isabs(root) && root.split("/").some(secretPathName))))
+			found.push(["deny", "fd com execução em diretório desconhecido (cd não resolvido)"]);
 	}
 
 	const candidates = new Set<string>(positionals);
@@ -354,12 +364,64 @@ function pkillSelfMatch(tokens: string[], top: string): Finding[] {
 	return found;
 }
 
-/** The directory after `cd`/`pushd` (no argument: home); an unresolvable target (`-`, `$VAR`) keeps `here`. */
-function changedDir(argv: string[], here: string): string {
-	const target = argv.slice(1).find((a) => !a.startsWith("-") || a === "-") ?? "~";
-	if (target === "-" || target.includes("$")) return here;
-	const expanded = expanduser(target);
-	return abspath(isabs(expanded) ? expanded : join(here || process.cwd(), expanded));
+interface DirState {
+	here: string;
+	old: string;
+	stack: string[];
+}
+
+// biome-ignore lint/suspicious/noTemplateCurlyInString: the literal text a shell command may contain
+const HOME_BRACE = "${HOME}";
+const UNRESOLVABLE_RE = /[$`*?[{]/;
+const DOT_PATH_RE = /^\.\.?(\/|$)/;
+const isUnknownDir = (dir: string): boolean => dir === UNKNOWN_CWD || dir.startsWith(`${UNKNOWN_CWD}/`);
+
+/** Where `cd target` leads; `$HOME`, `~+` and `~-` are tracked, any other expansion makes the directory unknown. */
+function resolveDir(target: string, st: DirState, cdpath: boolean): string {
+	if (target === "-") return st.old;
+	let t = target;
+	if (t === "$HOME" || t.startsWith("$HOME/")) t = `~${t.slice("$HOME".length)}`;
+	else if (t === HOME_BRACE || t.startsWith(`${HOME_BRACE}/`)) t = `~${t.slice(HOME_BRACE.length)}`;
+	else if (t === "~-" || t.startsWith("~-/")) t = st.old + t.slice(2);
+	else if (t === "~+" || t.startsWith("~+/")) t = st.here + t.slice(2);
+	if (t.includes(PLAIN_SUBST) || t.includes(FETCH_SUBST) || UNRESOLVABLE_RE.test(t)) return UNKNOWN_CWD;
+	// CDPATH may redirect any bare relative name.
+	if (cdpath && !isabs(t) && !t.startsWith("~") && !DOT_PATH_RE.test(t)) return UNKNOWN_CWD;
+	const expanded = expanduser(t);
+	const dir = abspath(isabs(expanded) ? expanded : join(st.here || process.cwd(), expanded));
+	return isUnknownDir(dir) ? UNKNOWN_CWD : dir;
+}
+
+/** The directory state after `cd`, `pushd` or `popd`; `args` are the words after the command name. */
+function changeDir(name: string, args: string[], st: DirState, cdpath: boolean): DirState {
+	const target = args.find((a) => !a.startsWith("-") || a === "-");
+	const lost = { ...st, here: UNKNOWN_CWD, old: st.here };
+	if (name === "popd") {
+		if (target !== undefined || st.stack.length === 0) return lost;
+		return { here: st.stack[0], old: st.here, stack: st.stack.slice(1) };
+	}
+	if (name === "pushd") {
+		if (args.some((a) => /^[+-]\d+$/.test(a))) return lost;
+		if (target === undefined) {
+			return st.stack.length === 0
+				? lost
+				: { here: st.stack[0], old: st.here, stack: [st.here, ...st.stack.slice(1)] };
+		}
+		return { here: resolveDir(target, st, cdpath), old: st.here, stack: [st.here, ...st.stack] };
+	}
+	return { ...st, here: resolveDir(target ?? "~", st, cdpath), old: st.here };
+}
+
+/** With the cwd lost, a relative operand that is a secret by name could be the real one: deny it. */
+function unknownCwdFindings(argv: string[]): Finding[] {
+	for (const t of argv) {
+		const eq = t.indexOf("=");
+		const v = eq < 0 ? t : t.slice(eq + 1);
+		if ((eq < 0 && t.startsWith("-")) || isabs(v) || v.startsWith("~") || v.includes(PLAIN_SUBST)) continue;
+		if (v.split("/").some(secretPathName))
+			return [["deny", `leitura de segredo possível em diretório desconhecido: ${v}`]];
+	}
+	return [];
 }
 
 /** Findings of a Bash command line; `top` is the outermost line (self-kill rules look at it) and `cwd` the repository. */
@@ -385,13 +447,21 @@ export function checkBash(cmd: string, cwd = "", depth = 0, topInput?: string): 
 	const tokens = tokenize(text);
 	found.push(...pkillSelfMatch(tokens, top));
 	let prevNames = new Set<string>();
-	let here = cwd;
-	for (const [argv, piped] of segments(tokens)) {
+	let st: DirState = { here: cwd, old: UNKNOWN_CWD, stack: [] };
+	const scopes: DirState[] = [];
+	const cdpath = text.includes("CDPATH") || Boolean(process.env.CDPATH);
+	for (const [argv, piped, scope] of segments(tokens)) {
+		for (let n = 0; n < scope.opens; n++) scopes.push({ ...st, stack: [...st.stack] });
 		if (!piped) prevNames = new Set();
-		const [f, name] = checkSegment(argv, piped, prevNames, top, here, depth);
+		const [f, name] = checkSegment(argv, piped, prevNames, top, st.here, depth);
 		found.push(...f);
 		if (name) prevNames.add(name);
-		if (name === "cd" || name === "pushd") here = changedDir(argv, here);
+		if (name === "cd" || name === "pushd" || name === "popd") {
+			// A pipeline or background job runs in a subshell: its cd does not reach the next segment.
+			const next = changeDir(name, stripPrefixes(argv)[0].slice(1), st, cdpath);
+			if (!piped && !scope.detached) st = next;
+		} else if (isUnknownDir(st.here)) found.push(...unknownCwdFindings(argv));
+		for (let n = 0; n < scope.closes; n++) st = scopes.pop() ?? st;
 	}
 	return found;
 }

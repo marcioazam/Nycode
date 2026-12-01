@@ -37,7 +37,7 @@ export function aborted(signal: AbortSignal): Promise<never> {
 	});
 }
 
-/** Flush macrotask turns until `check` holds; gives up after 200 turns and 10 s, so a loaded machine gets time. */
+/** Flush macrotask turns until `check` holds; gives up after 200 turns and 4 s, so a loaded machine gets time. */
 export async function eventually(check: () => boolean | Promise<boolean>): Promise<void> {
 	// Own deadline below vitest's 5 s default so a miss reports "Condition was not reached", not a timeout.
 	const deadline = Date.now() + 4_000;
