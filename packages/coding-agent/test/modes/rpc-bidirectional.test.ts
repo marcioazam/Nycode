@@ -117,7 +117,7 @@ if (opts.withBackgroundShell) {
 	reg.add({ id: "task-shell-1", name: "demo-shell", command: "sleep 60", cwd: workDir, state: "running" });
 }
 
-const model = getModel("anthropic", "claude-sonnet-4-5")!;
+const model = getModel("anthropic", "claude-haiku-4-5")!;
 let turn = 0;
 
 function makeUsage() {

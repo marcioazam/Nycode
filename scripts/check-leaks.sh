@@ -128,10 +128,16 @@ run_all() { # mode; remaining args: targets
   local fail=0 rc
   case "$mode" in
   tree)
-    scan_gitleaks dir "$ROOT" && rc=0 || rc=$?
+    # Scan what can be committed (tracked plus untracked, not ignored): ignored build output (dist/, target/)
+    # is absent from a CI checkout, and its source maps trip generic rules after a local build.
+    TMPD=$(mktemp -d)
+    git ls-files -z -co --exclude-standard | while IFS= read -r -d '' f; do
+      if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi # skip tracked files deleted in the tree
+    done | xargs -0 -r cp -P --parents -t "$TMPD"
+    scan_gitleaks dir "$TMPD" && rc=0 || rc=$?
     summary gitleaks $rc
     fail=$((fail | rc))
-    scan_trufflehog "$ROOT" && rc=0 || rc=$?
+    scan_trufflehog "$TMPD" && rc=0 || rc=$?
     summary trufflehog $rc
     fail=$((fail | rc))
     scan_identifiers . && rc=0 || rc=$?
