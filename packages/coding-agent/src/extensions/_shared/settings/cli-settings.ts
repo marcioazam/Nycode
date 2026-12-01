@@ -142,6 +142,22 @@ function readStrict(file: string): { text: string } | { error: string } {
 
 const MCP_REFUSAL = "Invalid MCP configuration:\n";
 
+const RESERVED_MCP_SERVER_NAMES: ReadonlySet<string> = new Set([
+	"__proto__",
+	"constructor",
+	"prototype",
+	"toString",
+	"valueOf",
+	"hasOwnProperty",
+	"isPrototypeOf",
+	"propertyIsEnumerable",
+	"toLocaleString",
+	"__defineGetter__",
+	"__defineSetter__",
+	"__lookupGetter__",
+	"__lookupSetter__",
+]);
+
 /** Zod's name for the received value's type, as Claude's schema error spells it. */
 function receivedKind(value: unknown): string {
 	if (value === null) return "null";
@@ -199,11 +215,16 @@ function resolveMcpFlags(
 			forwardArgs: [],
 			errors: ["You cannot dynamically configure MCP servers when an enterprise MCP config is present"],
 		};
-	const servers: Record<string, unknown> = {};
+	const servers: Record<string, unknown> = Object.create(null);
 	for (const value of values) {
 		const resolved = resolveMcpConfigValue(value, cwd);
 		if ("error" in resolved) return { forwardArgs: [], errors: [resolved.error] };
-		Object.assign(servers, resolved.servers);
+		for (const [name, entry] of Object.entries(resolved.servers)) {
+			if (RESERVED_MCP_SERVER_NAMES.has(name)) {
+				return { forwardArgs: [], errors: [`${MCP_REFUSAL}reserved server name "${name}" is not allowed`] };
+			}
+			servers[name] = entry;
+		}
 	}
 	const forwardArgs = values.length > 0 ? ["--mcp-config", privateCopy(JSON.stringify({ mcpServers: servers }))] : [];
 	// The `=` form: nycode's parser takes the token after a bare flag as its value, which

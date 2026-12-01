@@ -1,6 +1,6 @@
 // Server host: HTTP + WebSocket accept, routes `session:` hosts to session workers, loads the server facets.
 import { randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync } from "node:fs";
+import { chmodSync, mkdirSync, realpathSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { homedir } from "node:os";
@@ -182,8 +182,14 @@ export async function startServer(options: ServerOptions = {}): Promise<P2Server
 	// stores, mcp.json): a directory made before p2 (another umask) is made private too.
 	chmodSync(dataDir, 0o700);
 	// One server per data directory: a lock another server holds refuses the start after a short wait (a restart's old
-	// server may still be exiting).
-	const unlock = await takeProcessLock(`p2:server:${dataDir}`, 5000).catch((error: unknown) => {
+	// server may still be exiting). Canonicalize with realpathSync so symlinked and real spellings converge on one lock.
+	let canonicalDataDir: string;
+	try {
+		canonicalDataDir = realpathSync(dataDir);
+	} catch {
+		canonicalDataDir = resolve(dataDir);
+	}
+	const unlock = await takeProcessLock(`p2:server:${canonicalDataDir}`, 5000).catch((error: unknown) => {
 		throw new Error(`Another p2 server uses ${dataDir}`, { cause: error });
 	});
 	const allowedHosts = options.allowedHosts ?? parseAllowedHosts(process.env.P2_ALLOWED_HOSTS);

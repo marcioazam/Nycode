@@ -12,7 +12,9 @@ import a11y, {
 	movimentoSalvo,
 	noColor,
 	reducedMotion,
-} from "../../../../src/extensions/ui/a11y.ts";
+	sanitizarExibicao,
+	sanitizarTextoMarkdown,
+} from "../../../../src/extensions/_shared/ui/a11y.ts";
 
 // The animations read TERM: pin it so the suite does not depend on the shell it runs in.
 beforeEach(() => {
@@ -208,4 +210,10 @@ test("/movimento: grava a escolha, troca o indicador e respeita o ambiente mais 
 			if (v === undefined) delete process.env[k];
 			else process.env[k] = v;
 	}
+});
+
+test("sanitizarExibicao escapa controles bidi mantendo SGR e sanitizarTextoMarkdown remove comentários HTML fora de código", () => {
+	assert.equal(sanitizarExibicao("\u001b[32mok\u202Espoof\u001b[0m"), "\u001b[32mok<U+202E>spoof\u001b[0m");
+	const md = "antes <!-- oculto --> depois\n```html\n<!-- visivel -->\n```";
+	assert.equal(sanitizarTextoMarkdown(md), "antes  depois\n```html\n<!-- visivel -->\n```");
 });

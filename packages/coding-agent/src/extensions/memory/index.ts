@@ -19,6 +19,8 @@ import { StringEnum } from "../../core/extensions/nycode-ai-extension-view.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
 import { withFileMutationQueue } from "../../core/tools/file-mutation-queue.ts";
+import { isBareMode } from "../../utils/bare-mode.ts";
+import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { repoRoot } from "../_shared/project/project-root.ts";
@@ -26,9 +28,8 @@ import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { claudeSettingsChain, readSettingsChain } from "../_shared/settings/settings-chain.ts";
 import { atomicWriteFile } from "../_shared/util/atomic-write.ts";
-import { statToken } from "../_shared/util/stat-token.ts";
 import { errorMessage } from "../_shared/util/values.ts";
-import { capForContext } from "../_shared/web/output-guard.ts";
+import { capForContext, sliceBytes } from "../_shared/web/output-guard.ts";
 import { claudeFrontmatter, claudeMemoryDir, type MemoryStorage, memoryStorageSetting } from "./claude-store.ts";
 import { memoryNotice } from "./notice.ts";
 
@@ -100,6 +101,7 @@ export function autoMemoryEnabled(setting: unknown, env: NodeJS.ProcessEnv): boo
 	// Claude: "Set to 0 to force auto memory on even when --bare mode or
 	// autoMemoryEnabled: false would otherwise disable it."
 	if (disable === "0" || disable === "false") return true;
+	if (isBareMode(env)) return false;
 	return setting !== false;
 }
 
@@ -143,6 +145,9 @@ function removeComments(text: string): string {
 	}
 	return out;
 }
+
+const sanitizeMemoryText = (text: string): string =>
+	escapeSystemReminderTags(text).replace(/<(\/?memory\b[^>]*)>/gi, "&lt;$1&gt;");
 
 /** The index content that actually loads: YAML frontmatter and block-level HTML
  * comments are stripped, so they neither show in the prompt nor count toward the
@@ -232,9 +237,10 @@ async function saveMemory(
 			fs.mkdirSync(dir, { recursive: true });
 			// A memory with frontmatter records its write time; one without is left as-is in Nycode's own store and
 			// given Claude Code's frontmatter in Claude's.
-			const file = storage === "claude" ? claudeFrontmatter(content, name, description) : content;
+			const cleanContent = sanitizeMemoryText(content);
+			const file = storage === "claude" ? claudeFrontmatter(cleanContent, name, description) : cleanContent;
 			fs.writeFileSync(path.join(dir, `${name}.md`), stampModified(file, now));
-			const nextIndex = upsertIndexLine(index, name, description);
+			const nextIndex = upsertIndexLine(index, name, sanitizeMemoryText(description));
 			writeIndex(indexPath, nextIndex);
 			// Claude measures the index after the write: over a read limit the write still
 			// succeeds, but an error tells Claude to rewrite the index (everything past
@@ -271,7 +277,7 @@ async function saveMemory(
 function readMemory(dir: string, name: string): MemoryToolResult {
 	try {
 		const body = fs.readFileSync(path.join(dir, `${name}.md`), "utf-8");
-		return { content: [{ type: "text", text: capForContext(body) }], details: {} };
+		return { content: [{ type: "text", text: capForContext(sanitizeMemoryText(body)) }], details: {} };
 	} catch (error) {
 		// Only a missing file is "no such memory"; anything else (a directory in its place, a
 		// permission problem) sends the model hunting for a name that is actually there.
@@ -327,7 +333,7 @@ async function deleteMemory(dir: string, indexPath: string, name: string): Promi
 
 /** The index as injected into the prompt, bounded like Claude's startup load. */
 export function capIndexForPrompt(index: string): string {
-	const loaded = stripNonLoaded(index);
+	const loaded = sanitizeMemoryText(stripNonLoaded(index));
 	const all = indexLines(loaded);
 	const withinLines = all.slice(0, INDEX_MAX_LINES);
 	let dropped = all.length - withinLines.length;
@@ -336,6 +342,14 @@ export function capIndexForPrompt(index: string): string {
 		withinLines.pop();
 		dropped++;
 		text = withinLines.join("\n");
+	}
+	if (Buffer.byteLength(text, "utf-8") > INDEX_MAX_BYTES) {
+		const notice =
+			dropped > 0
+				? `\n(truncated; ${dropped} more memories not shown; use the memory tool with action "list")`
+				: '\n(index truncated to byte limit; use the memory tool with action "list")';
+		const budget = Math.max(0, INDEX_MAX_BYTES - Buffer.byteLength(notice, "utf-8"));
+		return `${sliceBytes(text, budget)}${notice}`;
 	}
 	if (dropped <= 0) return loaded;
 	return `${text}\n(${dropped} more memories not shown; use the memory tool with action "list")`;
@@ -478,24 +492,16 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 	let enabled = true;
 	let storage: MemoryStorage = "nycode";
 
-	// The index is injected every turn but changes only through the tool or an external
-	// edit, so a turn costs one stat instead of a full read. The stat token (mtime plus
-	// size) catches external edits; save and delete drop the cache outright, since a
-	// rename landing within one mtime tick at the same size would slip past the token.
-	let indexCache: { token: string; index: string } | null = null;
+	// Freeze the `<memory>` prompt snapshot once per session so mid-session `memory` saves
+	// or deletes do not mutate `systemPrompt` and bust the 1h prompt cache; the tool result
+	// itself already carries the save/delete confirmation in the active conversation.
+	let sessionPromptIndex: string | null = null;
 
-	const indexStatToken = (): string => {
-		try {
-			return statToken(path.join(dir, INDEX_FILE));
-		} catch {
-			return "missing";
+	const getSessionPromptIndex = (): string => {
+		if (sessionPromptIndex === null) {
+			sessionPromptIndex = readIndexQuietly(dir);
 		}
-	};
-
-	const readIndexCached = (): string => {
-		const token = indexStatToken();
-		if (indexCache?.token !== token) indexCache = { token, index: readIndexQuietly(dir) };
-		return indexCache.index;
+		return sessionPromptIndex;
 	};
 
 	// These extensions also load inside spawned subagent processes, which carry the
@@ -514,16 +520,23 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 		const override = typeof settings.autoMemoryDirectory === "string" ? settings.autoMemoryDirectory : undefined;
 		storage = memoryStorageSetting(settings.autoMemoryStorage);
 		dir = enabled ? resolveMemoryDir(ctx.cwd, override, storage) : memoryDir(ctx.cwd);
-		indexCache = null;
+		sessionPromptIndex = null;
 		if (!enabled) return;
-		const notice = memoryNotice(dir, readIndexQuietly(dir), ctx.ui.theme);
+		const currentIndex = readIndexQuietly(dir);
+		sessionPromptIndex = currentIndex;
+		const notice = memoryNotice(dir, currentIndex, ctx.ui.theme);
 		// U+2063 (invisible) asks the harness core patch for a neutral-background box; without it the mark takes no column.
 		if (notice) ctx.ui.notify(`\u2063${notice}`, "info");
 	});
 
+	// Compaction rewrites the prompt prefix anyway: pick up memories saved since the session started.
+	nycode.on("session_compact", () => {
+		sessionPromptIndex = null;
+	});
+
 	nycode.on("before_agent_start", (event) => {
 		if (inSubagent() || !enabled) return;
-		const index = readIndexCached();
+		const index = getSessionPromptIndex();
 		if (!index.trim()) return;
 		const text = `Persistent memories from earlier sessions (index):\n\n${capIndexForPrompt(index)}\nUse the memory tool with action "read" to load a memory's full content when relevant.`;
 		if (addPromptSection(event, "memory", text)) return;
@@ -575,20 +588,12 @@ export default function memoryExtension(nycode: ExtensionAPI): void {
 				],
 				details: {},
 			};
-		} finally {
-			indexCache = null;
 		}
 	}
 
 	async function deleteAction(indexPath: string, name: string | undefined) {
 		if (!name) return { content: [{ type: "text" as const, text: "delete requires name." }], details: {} };
-		// In a finally like the save path: a delete that throws mid-write must still
-		// drop the cache, or the next turn injects a stale index.
-		try {
-			return await deleteMemory(dir, indexPath, name);
-		} finally {
-			indexCache = null;
-		}
+		return deleteMemory(dir, indexPath, name);
 	}
 
 	nycode.registerTool({

@@ -43,7 +43,8 @@ export function formatUsageStats(
 
 function shortenPath(p: string): string {
 	const home = os.homedir();
-	return p.startsWith(home) ? `~${p.slice(home.length)}` : p;
+	if (!home) return p;
+	return p === home || p.startsWith(`${home}/`) || p.startsWith(`${home}\\`) ? `~${p.slice(home.length)}` : p;
 }
 
 type ToolCallFormatter = (args: Record<string, unknown>, themeFg: Theme["fg"]) => string;

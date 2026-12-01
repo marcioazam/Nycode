@@ -9,7 +9,7 @@ import * as __m1 from "../../../../src/extensions/ui-visual/diff.ts";
 import * as __m2 from "../../../../src/extensions/ui-visual/tools.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "ui-visual-diff-"));
-// motion/ importa ../../ui/a11y.ts (Onda 10, P01): a cópia leva o a11y para o mesmo lugar relativo.
+// motion/ importa ../../_shared/ui/a11y.ts (Onda 10, P01): a cópia leva o a11y para o mesmo lugar relativo.
 writeFileSync(join(tmp, "tui.mjs"), "export * from '@nycode/tui'\n");
 const { renderDiff, mixRgb, TINT, prepareDiff, memoLine } = __m1;
 const { fitLine } = __m2;
@@ -335,4 +335,51 @@ test("U5: memoLine realça cada linha uma vez, entre larguras; clear refaz", () 
 test("U23: diff de centenas de milhares de linhas não estoura a pilha no cálculo da largura dos números", () => {
 	const diff = Array.from({ length: 300_000 }, (_, i) => ` ${i + 1} x`).join("\n");
 	assert.equal(run(diff).length, 300_000);
+});
+
+test("sanitização: escapa controles bidi (U+202E) e remove ANSI, CR e tags invisíveis preservando UTF-8", () => {
+	const rows = run(
+		"+1 \tbidi\u202Eok\r\x1b[31m\u{E0041}été 日本\n-2 \x1b]8;;https://evil\x07link\x1b]8;;\x07\u2066x\u2069\nraw\u202Ebad",
+		theme,
+		{},
+		80,
+	).map(plain);
+	assert.ok(rows[0].includes("   bidi<U+202E>okété 日本"), rows[0]);
+	assert.ok(rows[1].includes("link<U+2066>x<U+2069>"), rows[1]);
+	assert.ok(rows[2].includes("raw<U+202E>bad"), rows[2]);
+	for (const row of rows) {
+		assert.ok(!row.includes("\u202E"));
+		assert.ok(!row.includes("\r"));
+		assert.ok(!row.includes("\u{E0041}"));
+		assert.ok(!row.includes("\x1b"));
+	}
+});
+
+test("S02R1-4: renderDiff remove OSC, CSI, SGR e C0/C1 do texto do diff antes do realce e em mono", () => {
+	const evil = " 1 ctx\x1b]0;pwn\x07\x1b[2J\x1b[31mred\x1b[0m\r\x07\n+2 add\x1b]52;c;QQ==\x07\x1bPq#0\x1b\\\x9b2Jval";
+	const mono = { ...theme, fg: (_c: string, t: string) => t, bg: undefined };
+	const monoRows = run(evil, mono, {}, 80);
+	for (const r of monoRows) {
+		assert.ok(!r.includes("\x1b"), `mono vazou ESC: ${JSON.stringify(r)}`);
+		assert.ok(
+			!r.includes("\x07") && !r.includes("\r") && !r.includes("\x9b"),
+			`mono vazou controle: ${JSON.stringify(r)}`,
+		);
+		assert.ok(!r.includes("52;c;QQ==") && !r.includes("pwn"), `mono vazou payload: ${JSON.stringify(r)}`);
+	}
+	assert.ok(monoRows[0].includes("ctxred"));
+	assert.ok(monoRows[1].includes("addval"));
+
+	const seenByHl: string[] = [];
+	const hl = (l: string) => {
+		seenByHl.push(l);
+		return `${ESC}35m${l}${ESC}39m`;
+	};
+	const hlRows = run(evil, theme, { highlight: hl }, 80);
+	assert.deepEqual(seenByHl, ["ctxred", "addval"]);
+	for (const r of hlRows) {
+		assert.ok(!r.includes("\x1b]") && !r.includes("\x1b[2J") && !r.includes("\x1b[31m") && !r.includes("\x1bP"), r);
+		assert.ok(!r.includes("\x07") && !r.includes("\r") && !r.includes("\x9b"), r);
+		assert.ok(r.includes(`${ESC}35m`), "SGR gerado pelo highlighter deve permanecer");
+	}
 });

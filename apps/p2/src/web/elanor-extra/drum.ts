@@ -36,6 +36,12 @@ const CATCH_UP = 2;
 const WHEEL_SETTLE = 90;
 /** iOS's rubber band constant. */
 const RUBBER_BAND = 0.55;
+/** Approximate line height (px) for normalizing `DOM_DELTA_LINE` wheel events. */
+const LINE_PX = 16;
+/** Extent of one page (px) for normalizing `DOM_DELTA_PAGE` wheel events (three visible items). */
+const PAGE_PX = FACE * 2 * 3;
+const DOM_DELTA_LINE = 1;
+const DOM_DELTA_PAGE = 2;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -135,7 +141,13 @@ export function createDrum(initial: number, onMove: (position: number) => void) 
 		// Like a scroll area inside the page: the wheel turns the drum one to one until it is at its end in that
 		// direction; there the page scrolls.
 		wheel: (event: WheelEvent) => {
-			const delta = event.deltaY / (FACE * 2);
+			const pixels =
+				event.deltaMode === DOM_DELTA_LINE
+					? event.deltaY * LINE_PX
+					: event.deltaMode === DOM_DELTA_PAGE
+						? event.deltaY * PAGE_PX
+						: event.deltaY;
+			const delta = pixels / (FACE * 2);
 			const rest = Math.round(at);
 			if ((delta < 0 && rest <= 0 && at <= 0) || (delta > 0 && rest >= last && at >= last)) return;
 			event.preventDefault();

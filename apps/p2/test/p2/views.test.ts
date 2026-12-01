@@ -6,11 +6,13 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { ToolResultMessage, UserMessage } from "@nycode/ai";
-import type { ConversationView } from "@nycode/durable";
-import { BACKGROUND_CONTEXT } from "@p2/app/v1";
+import type { ConversationView, ToolExecutionApi } from "@nycode/durable";
+import { BACKGROUND_CONTEXT, type JsonValue } from "@p2/app/v1";
 import { Chat } from "../../plugins/chat/contract.ts";
 import { Sessions } from "../../plugins/sessions/contract.ts";
-import { VIEW_INPUT, Views } from "../../plugins/views/contract.ts";
+import { VIEW_INPUT, Views, type ViewsState } from "../../plugins/views/contract.ts";
+import { openView, ViewsDoc } from "../../plugins/views/doc.ts";
+import { createViewsExtension } from "../../plugins/views/tool.ts";
 import type { Host, RefIn } from "../../src/runtime/chord.ts";
 import { type Fixture, holdIn, startFixture, until } from "./helpers.ts";
 
@@ -221,5 +223,50 @@ describe("views (fake provider)", () => {
 			);
 		assert.equal(direct?.isError, true, "the model is not offered it");
 		await until(chat.view, idle);
+	});
+
+	it("view_close replay succeeds idempotently after removeView already committed", async () => {
+		let state: ViewsState = { views: [], annotations: [] };
+		const tool = createViewsExtension().tools?.find((each) => each.name === "view_close");
+		assert.ok(tool);
+		const makeApi = () => {
+			const memos = new Map<string, JsonValue>();
+			return {
+				now: () => 1,
+				snapshot: async (doc: unknown) => (doc === ViewsDoc ? state : undefined),
+				commit: async <T>(fn: (tx: { doc: (d: unknown) => Promise<ViewsState> }) => Promise<T>) => {
+					const draft: ViewsState = structuredClone(state);
+					const result = await fn({ doc: async () => draft });
+					state = draft;
+					return result;
+				},
+				memo: async <T extends JsonValue>(name: string, second: unknown) => {
+					if (memos.has(name)) return memos.get(name) as T;
+					if (second !== BACKGROUND_CONTEXT && second !== undefined) {
+						memos.set(name, second as JsonValue);
+						return second as T;
+					}
+					return undefined;
+				},
+			} as unknown as ToolExecutionApi;
+		};
+		const setupApi = makeApi();
+		await setupApi.commit(
+			(tx) => openView(tx, { id: "diff", kind: "changes", title: "Changes" }, 1),
+			BACKGROUND_CONTEXT,
+		);
+		const replayedApi = makeApi();
+		const first = await tool.execute({ id: "diff" }, replayedApi, BACKGROUND_CONTEXT);
+		assert.equal(first.isError, undefined);
+		assert.deepEqual(first.structuredOutput, { closed: "diff" });
+		assert.equal(state.views.length, 0);
+		// Simulate Durable replaying the interrupted tool call after removeView already committed.
+		const replayed = await tool.execute({ id: "diff" }, replayedApi, BACKGROUND_CONTEXT);
+		assert.equal(replayed.isError, undefined, "replayed view_close must succeed instead of failing with No view");
+		assert.deepEqual(replayed.structuredOutput, { closed: "diff" });
+		assert.deepEqual(replayed.details, first.details);
+		// A genuinely unknown view on a fresh call still fails.
+		const missing = await tool.execute({ id: "never-existed" }, makeApi(), BACKGROUND_CONTEXT);
+		assert.equal(missing.isError, true);
 	});
 });

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext } from "../../../src/core/extensions/types.ts";
 import { setBypassState } from "../../../src/core/permissions/bypass-state.ts";
-import { type GateHost, gateToolCall } from "../../../src/core/permissions/gate.ts";
+import { type GateHost, gateToolCall, setPermissionPromptsEnabled } from "../../../src/core/permissions/gate.ts";
 import { InMemorySettingsStorage, SettingsManager } from "../../../src/core/settings-manager.ts";
 
 const { initialAgentDir, initialBypass } = vi.hoisted(() => ({
@@ -43,6 +43,7 @@ function host(
 }
 
 afterEach(() => {
+	setPermissionPromptsEnabled(true);
 	rmSync(agentDir, { recursive: true });
 	if (initialAgentDir === undefined) delete process.env.NYCODE_CODING_AGENT_DIR;
 	else process.env.NYCODE_CODING_AGENT_DIR = initialAgentDir;
@@ -137,9 +138,54 @@ describe("gateToolCall", () => {
 		expect(await gateToolCall("run", { action: "start", command: "ls" }, native)).toBeUndefined();
 	});
 
+	// ohmypi audit review: the opt-in `debug` tool (NYCODE_DAP) starts a program; its launch is judged as Bash.
+	it("judges a debug launch as the Bash command it starts", async () => {
+		const native = host("native", { hasUI: false });
+		const sudo = await gateToolCall(
+			"debug",
+			{ action: "launch", adapter: "lldb", program: "sudo", args: ["ls"] },
+			native,
+		);
+		expect(sudo).toEqual({ block: true, reason: expect.stringContaining("Confirmação necessária") });
+		expect(
+			await gateToolCall("debug", { action: "launch", adapter: "python", program: "app.py" }, native),
+		).toBeUndefined();
+		expect(await gateToolCall("debug", { action: "stack" }, native)).toBeUndefined();
+	});
+
 	it("judges file tools by the Claude shape (absolute file_path)", async () => {
 		const result = await gateToolCall("write", { path: "/etc/x", content: "" }, host("native", { hasUI: false }));
 		expect(result?.block).toBe(true);
+	});
+
+	it("auto-denies ask verdicts without invoking UI confirm when permission prompts are disabled", async () => {
+		setPermissionPromptsEnabled(false);
+		const confirm = vi.fn(async () => true);
+		const result = await gateToolCall("bash", { command: "sudo ls" }, host("native", { hasUI: true, confirm }));
+		expect(confirm).not.toHaveBeenCalled();
+		expect(result).toEqual({
+			block: true,
+			reason: expect.stringContaining("--no-permission-prompts"),
+		});
+	});
+
+	// ohmypi audit review: structured read (NYCODE_STRUCTURED_READ) names a file plus a query or member;
+	// the guard must judge the file, or `auth.json?q=.x` would read a denied secret.
+	it("judges a structured read by its file, not the query or member suffix", async () => {
+		const native = host("native", { hasUI: false });
+		for (const path of [join(agentDir, "auth.json?q=.anthropic"), join(agentDir, "auth.json")]) {
+			expect((await gateToolCall("read", { path }, native))?.block).toBe(true);
+		}
+		expect(await gateToolCall("read", { path: "data.json?q=.items[0]" }, native)).toBeUndefined();
+	});
+
+	// ohmypi audit review: hashline mode's edit_lines (NYCODE_EDIT_MODE=hashline) writes files like edit.
+	it("judges edit_lines as an Edit of its path", async () => {
+		const native = host("native", { hasUI: false });
+		const outside = { path: "/etc/x", startLine: 1, startTag: "a", endLine: 1, endTag: "a", newText: "" };
+		expect((await gateToolCall("edit_lines", outside, native))?.block).toBe(true);
+		const inside = { ...outside, path: "src/a.ts" };
+		expect(await gateToolCall("edit_lines", inside, native)).toBeUndefined();
 	});
 });
 

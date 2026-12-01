@@ -3,7 +3,11 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type ExternalEditorResult, editInExternalEditor } from "../src/modes/interactive/external-editor.ts";
+import {
+	type ExternalEditorResult,
+	editInExternalEditor,
+	editorCommandWords,
+} from "../src/modes/interactive/external-editor.ts";
 
 const editorFixturePath = fileURLToPath(new URL("./fixtures/fake-external-editor.mjs", import.meta.url));
 
@@ -68,5 +72,17 @@ describe("editInExternalEditor", () => {
 			status: "failed",
 			message: `Failed to launch external editor: ${command}`,
 		});
+	});
+});
+
+// Audit 39: an editor path with spaces, quoted in $EDITOR, stays one word.
+describe("editorCommandWords", () => {
+	it.skipIf(process.platform === "win32")("honors shell quoting and falls back on unbalanced quotes", () => {
+		expect(editorCommandWords('"/Applications/Sublime Text.app/subl" -w')).toEqual([
+			"/Applications/Sublime Text.app/subl",
+			"-w",
+		]);
+		expect(editorCommandWords("code --wait")).toEqual(["code", "--wait"]);
+		expect(editorCommandWords('vim "unclosed')).toEqual(["vim", '"unclosed']);
 	});
 });

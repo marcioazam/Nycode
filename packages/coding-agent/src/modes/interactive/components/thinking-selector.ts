@@ -81,7 +81,10 @@ export class ThinkingSelectorComponent extends Container implements Focusable {
 		this.addChild(new Spacer(1));
 
 		this.searchInput = new Input();
-		this.searchInput.onSubmit = () => this.selectList.handleInput("\r");
+		this.searchInput.onSubmit = () => {
+			const selected = this.selectList.getSelectedItem();
+			if (selected) this.onSelect(selected.value as ThinkingLevel);
+		};
 		this.addChild(this.searchInput);
 		this.addChild(new Spacer(1));
 

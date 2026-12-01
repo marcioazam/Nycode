@@ -1,5 +1,5 @@
-import type { OpenAICompletionsCompat, ThinkingLevelMap } from "../../src/types.ts";
-import { defineProvider, modelsDevModels } from "../define.ts";
+import type { Model, OpenAICompletionsCompat, ThinkingLevelMap } from "../../src/types.ts";
+import { addMissing, defineProvider, modelsDevModels } from "../define.ts";
 import { getEffortThinkingLevelMap } from "../reasoning.ts";
 
 const BASE_COMPAT: OpenAICompletionsCompat = {
@@ -48,41 +48,58 @@ const GLM_52_LEVELS: ThinkingLevelMap = {
 	max: "max",
 };
 const GLM_52_MODEL_IDS = new Set(["zai-org/GLM-5.2", "zai-org/GLM-5.2-Fast"]);
+const GLM_52_FAST_FALLBACK: Model<"openai-completions"> = {
+	id: "zai-org/GLM-5.2-Fast",
+	name: "GLM 5.2 Fast",
+	api: "openai-completions",
+	provider: "baseten",
+	baseUrl: "https://inference.baseten.co/v1",
+	reasoning: true,
+	input: ["text"],
+	cost: { input: 1.4, output: 4.4, cacheRead: 0.14, cacheWrite: 0 },
+	contextWindow: 1048576,
+	maxTokens: 262144,
+	thinkingLevelMap: GLM_52_LEVELS,
+	compat: TOGGLE_REASONING_EFFORT_COMPAT,
+};
 
 export default defineProvider({
 	id: "baseten",
 	models: (ctx) =>
-		modelsDevModels(ctx, "baseten", {
-			api: "openai-completions",
-			baseUrl: "https://inference.baseten.co/v1",
-			skipDeprecated: true,
-			recordReasoning: false,
-			map: (model, source) => {
-				const options = source.reasoningOptions ?? [];
-				const isGlm52 = GLM_52_MODEL_IDS.has(model.id);
-				const supportsToggle = isGlm52 || options.some((option) => option.type === "toggle");
-				const supportsEffort = isGlm52 || options.some((option) => option.type === "effort");
-				const compat =
-					supportsToggle && supportsEffort
-						? TOGGLE_REASONING_EFFORT_COMPAT
+		addMissing(
+			modelsDevModels(ctx, "baseten", {
+				api: "openai-completions",
+				baseUrl: "https://inference.baseten.co/v1",
+				skipDeprecated: true,
+				recordReasoning: false,
+				map: (model, source) => {
+					const options = source.reasoningOptions ?? [];
+					const isGlm52 = GLM_52_MODEL_IDS.has(model.id);
+					const supportsToggle = isGlm52 || options.some((option) => option.type === "toggle");
+					const supportsEffort = isGlm52 || options.some((option) => option.type === "effort");
+					const compat =
+						supportsToggle && supportsEffort
+							? TOGGLE_REASONING_EFFORT_COMPAT
+							: supportsToggle
+								? TOGGLE_REASONING_COMPAT
+								: supportsEffort
+									? REASONING_EFFORT_COMPAT
+									: BASE_COMPAT;
+					const thinkingLevelMap = isGlm52
+						? GLM_52_LEVELS
 						: supportsToggle
-							? TOGGLE_REASONING_COMPAT
-							: supportsEffort
-								? REASONING_EFFORT_COMPAT
-								: BASE_COMPAT;
-				const thinkingLevelMap = isGlm52
-					? GLM_52_LEVELS
-					: supportsToggle
-						? TOGGLE_LEVELS
-						: getEffortThinkingLevelMap(options);
-				return {
-					...model,
-					...(thinkingLevelMap ? { thinkingLevelMap } : {}),
-					// Baseten's GLM-5.2 endpoints are text-only despite models.dev reporting image input.
-					input: !isGlm52 && source.imageInput ? ["text", "image"] : ["text"],
-					compat,
-				};
-			},
-		}),
+							? TOGGLE_LEVELS
+							: getEffortThinkingLevelMap(options);
+					return {
+						...model,
+						...(thinkingLevelMap ? { thinkingLevelMap } : {}),
+						// Baseten's GLM-5.2 endpoints are text-only despite models.dev reporting image input.
+						input: !isGlm52 && source.imageInput ? ["text", "image"] : ["text"],
+						compat,
+					};
+				},
+			}),
+			[structuredClone(GLM_52_FAST_FALLBACK)],
+		),
 	compat: { "openai-completions": { supportsStrictMode: true } },
 });

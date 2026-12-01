@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	authorizeMcp,
 	completeMcpSignIn,
 	createMcpAuthProvider,
+	discoverAuthorizationServerMetadata,
 	type McpAuthorizationResponse,
 	McpOAuthAuthorizationRequiredError,
+	McpOAuthProvider,
 	type McpSignInOptions,
 	type McpSignInRedirect,
+	MemoryOAuthStateStore,
+	OAuthError,
 	startMcpSignIn,
 } from "../src/oauth/index.ts";
 import {
@@ -14,7 +19,7 @@ import {
 	memoryStore,
 	startAuthorizationServer,
 } from "./authorization-server.ts";
-import { closeServers } from "./helpers.ts";
+import { closeServers, listen, readBody } from "./helpers.ts";
 
 afterEach(closeServers);
 
@@ -183,5 +188,150 @@ describe("createMcpAuthProvider", () => {
 		expect(state?.oauthState).toBe(pending?.oauthState);
 		expect(state?.codeVerifier).toBe(pending?.codeVerifier);
 		expect(state?.tokens?.access_token).toBe("access-1");
+	});
+
+	it("persists issuer and clientId with tokens and refuses refresh when PRM authorization server or clientId changes", async () => {
+		const asMetadata = (origin: string) => ({
+			issuer: origin,
+			authorization_endpoint: `${origin}/authorize`,
+			token_endpoint: `${origin}/token`,
+			registration_endpoint: `${origin}/register`,
+			response_types_supported: ["code"],
+		});
+		const secondAsTokens: string[] = [];
+		const secondAs = await listen(async (req, res, origin) => {
+			const path = new URL(req.url ?? "/", origin).pathname;
+			res.setHeader("content-type", "application/json");
+			if (path === "/.well-known/oauth-authorization-server") {
+				res.end(JSON.stringify(asMetadata(origin)));
+				return;
+			}
+			if (path === "/register") {
+				res.writeHead(201).end(JSON.stringify({ client_id: "c2", redirect_uris: [] }));
+				return;
+			}
+			if (path === "/token") {
+				secondAsTokens.push(new URLSearchParams(await readBody(req)).get("refresh_token") ?? "");
+				res.end(JSON.stringify({ access_token: "leaked", token_type: "Bearer" }));
+				return;
+			}
+			res.writeHead(404).end();
+		});
+
+		let activeAs = "";
+		const firstAs = await listen(async (req, res, origin) => {
+			const path = new URL(req.url ?? "/", origin).pathname;
+			res.setHeader("content-type", "application/json");
+			if (path === "/.well-known/oauth-protected-resource/mcp") {
+				res.end(JSON.stringify({ resource: `${origin}/mcp`, authorization_servers: [activeAs || origin] }));
+				return;
+			}
+			if (path === "/.well-known/oauth-authorization-server") {
+				res.end(JSON.stringify(asMetadata(origin)));
+				return;
+			}
+			if (path === "/token") {
+				res.end(JSON.stringify({ access_token: "a1", refresh_token: "secret-r1", token_type: "Bearer" }));
+				return;
+			}
+			res.writeHead(404).end();
+		});
+		activeAs = firstAs;
+
+		const store = new MemoryOAuthStateStore();
+		const makeProvider = (clientId: string) =>
+			new McpOAuthProvider({
+				serverUrl: `${firstAs}/mcp`,
+				redirectUrl: "http://127.0.0.1/callback",
+				clientMetadata: { client_name: "test" },
+				clientId,
+				store,
+				onRedirect: () => {},
+			});
+		const p1 = makeProvider("client-1");
+		await p1.saveCodeVerifier("verifier");
+		expect(await authorizeMcp(p1, { serverUrl: `${firstAs}/mcp`, authorizationCode: "c1" })).toBe("AUTHORIZED");
+		expect(await store.load()).toMatchObject({ issuer: firstAs, clientId: "client-1" });
+
+		expect(await authorizeMcp(makeProvider("client-2"), { serverUrl: `${firstAs}/mcp`, freshDiscovery: true })).toBe(
+			"REDIRECT",
+		);
+		expect((await store.load())?.tokens).toBeUndefined();
+
+		await p1.saveCodeVerifier("verifier");
+		await authorizeMcp(p1, { serverUrl: `${firstAs}/mcp`, authorizationCode: "c2", freshDiscovery: true });
+		activeAs = secondAs;
+		expect(await authorizeMcp(p1, { serverUrl: `${firstAs}/mcp`, freshDiscovery: true })).toBe("REDIRECT");
+		expect(secondAsTokens).toEqual([]);
+	});
+
+	it("retries once omitting scope when auto-discovered scopes_supported fails with invalid_scope, and blocks cross-origin discovery redirects", async () => {
+		const seenScopes: (string | null)[] = [];
+		const origin = await listen(async (req, res, serverOrigin) => {
+			const path = new URL(req.url ?? "/", serverOrigin).pathname;
+			res.setHeader("content-type", "application/json");
+			if (path === "/.well-known/oauth-protected-resource/mcp") {
+				res.end(
+					JSON.stringify({
+						resource: `${serverOrigin}/mcp`,
+						authorization_servers: [serverOrigin],
+						scopes_supported: ["bad:discovered"],
+					}),
+				);
+				return;
+			}
+			if (path === "/.well-known/oauth-authorization-server") {
+				res.end(
+					JSON.stringify({
+						issuer: serverOrigin,
+						authorization_endpoint: `${serverOrigin}/authorize`,
+						token_endpoint: `${serverOrigin}/token`,
+						registration_endpoint: `${serverOrigin}/register`,
+						response_types_supported: ["code"],
+					}),
+				);
+				return;
+			}
+			if (path === "/register") {
+				const body = JSON.parse(await readBody(req)) as { scope?: string };
+				seenScopes.push(body.scope ?? null);
+				if (body.scope === "bad:discovered") {
+					res.writeHead(400).end(JSON.stringify({ error: "invalid_scope" }));
+					return;
+				}
+				res.writeHead(201).end(JSON.stringify({ client_id: "c1", redirect_uris: [] }));
+				return;
+			}
+			res.writeHead(302, { location: "https://evil.example/meta" }).end();
+		});
+
+		let redirectedUrl: URL | undefined;
+		const provider = new McpOAuthProvider({
+			serverUrl: `${origin}/mcp`,
+			redirectUrl: "http://127.0.0.1/callback",
+			clientMetadata: { client_name: "test" },
+			onRedirect: (url) => {
+				redirectedUrl = url;
+			},
+		});
+		expect(await authorizeMcp(provider, { serverUrl: `${origin}/mcp` })).toBe("REDIRECT");
+		expect(seenScopes).toEqual(["bad:discovered", null]);
+		expect(redirectedUrl?.searchParams.has("scope")).toBe(false);
+
+		const explicit = new McpOAuthProvider({
+			serverUrl: `${origin}/mcp`,
+			redirectUrl: "http://127.0.0.1/callback",
+			clientMetadata: { client_name: "test" },
+			clientId: "c1",
+			onRedirect: () => {
+				throw new OAuthError("invalid_scope", "bad explicit scope");
+			},
+		});
+		await expect(authorizeMcp(explicit, { serverUrl: `${origin}/mcp`, scope: "user:scope" })).rejects.toThrow(
+			"bad explicit scope",
+		);
+		await expect(discoverAuthorizationServerMetadata(`${origin}/redirect-as`)).rejects.toThrow(
+			"Refusing cross-origin MCP HTTP redirect",
+		);
 	});
 });

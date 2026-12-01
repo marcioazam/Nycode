@@ -17,8 +17,8 @@ FAIL=0
 . "$HERE/lib.sh"
 unset NYCODE_SUBAGENT
 
-# 14: the gate must not touch the tree; compared before and after.
-B=$(cd "$ROOT" && git status --porcelain | sha256sum | cut -c1-16)
+# 14: the gate must not touch the tree; compared before and after (status + tracked diffs + untracked contents).
+B=$(tree_digest "$ROOT")
 echo "arvore antes: $B"
 
 H=test/harness
@@ -61,7 +61,7 @@ else
 fi
 chk "13 nycode sem aviso (rpc get_commands)" $ec "$info"
 
-D=$(cd "$ROOT" && git status --porcelain | sha256sum | cut -c1-16)
+D=$(tree_digest "$ROOT")
 [ "$B" = "$D" ]
 chk "14 arvore inalterada durante o gate" $? "antes=$B depois=$D"
 echo "GATE_EXIT=$FAIL"

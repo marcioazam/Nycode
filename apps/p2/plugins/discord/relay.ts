@@ -117,6 +117,8 @@ export class Relay {
 	readonly #botStreaks = new Map<string, { turns: number; noticed: boolean }>();
 	/** Answers posted lately (session and entry): a run's other inputs, settled later, post nothing. */
 	readonly #posted: string[] = [];
+	/** Leading chunks already sent for a multi-message reply whose posting failed mid-way, by run key. */
+	readonly #sentPosts = new Map<string, number>();
 	readonly #sessions: SessionPort;
 	readonly #state: StatePort;
 
@@ -442,7 +444,7 @@ export class Relay {
 						: entry.pending.messageId;
 				runs.set(key, [...(runs.get(key) ?? []), entry]);
 			}
-			for (const [key, run] of runs) await this.#post(key, run);
+			for (const [key, run] of runs) await this.#post(key, run, now);
 		} finally {
 			for (const { pending } of settled) this.#checking.delete(pending.messageId);
 		}
@@ -463,8 +465,11 @@ export class Relay {
 		return { state: "unanswered", reason: "the session did not answer in time.", files: [] };
 	}
 
-	/** Posts one run's reply (`run`: its pending replies, all settled) to the newest mention, then drops them all. */
-	async #post(key: string, run: readonly { pending: Pending; turn: TurnState }[]): Promise<void> {
+	/**
+	 * Posts one run's reply (`run`: its pending replies, all settled) to the newest mention, then drops them all.
+	 * On posting failure before `PENDING_TIMEOUT_MS`, keeps the pending records so a later check can retry/resume.
+	 */
+	async #post(key: string, run: readonly { pending: Pending; turn: TurnState }[], now: number): Promise<void> {
 		const ordered = [...run].sort((a, b) => (BigInt(a.pending.messageId) < BigInt(b.pending.messageId) ? -1 : 1));
 		const newest = ordered.at(-1);
 		try {
@@ -479,12 +484,15 @@ export class Relay {
 				for (const { turn } of ordered)
 					if (turn.state !== "stopped" && turn.state !== "pending")
 						for (const file of turn.files) files.set(file.id, file);
-				await this.#reply(port, newest.pending, { ...turn, files: [...files.values()] });
+				await this.#reply(port, newest.pending, { ...turn, files: [...files.values()] }, key);
 				if (turn.state === "answered") this.#remember(key);
 			}
+			this.#sentPosts.delete(key);
 		} catch (error) {
-			// A channel that went away: the reply is dropped, as Discord has nowhere to show it.
 			console.error("p2 discord: posting a reply failed:", error instanceof Error ? error.message : error);
+			if (newest && now - newest.pending.since < PENDING_TIMEOUT_MS) return;
+			// Expired (e.g. a channel that went away): drop the pending records and partial progress.
+			this.#sentPosts.delete(key);
 		}
 		await this.#state.change((draft) => {
 			for (const { pending } of run) delete draft.pending[pending.messageId];
@@ -499,12 +507,13 @@ export class Relay {
 	/**
 	 * Posts a finished turn's reply: its text split at 2000 characters, the first part replying to the waking message,
 	 * and the files the turn offered attached (at most 10 a message, together within the server's limit; larger ones
-	 * named only), the first ones on the last text part.
+	 * named only), the first ones on the last text part. Resumes past chunks already posted for `progressKey`.
 	 */
 	async #reply(
 		port: DiscordPort,
 		pending: Pending,
 		turn: Extract<TurnState, { state: "answered" | "unanswered" }>,
+		progressKey: string,
 	): Promise<void> {
 		let text = turn.state === "answered" ? turn.text : `(No answer: ${turn.reason})`;
 		const limit = turn.files.length ? await port.uploadLimit(pending.replyChannelId) : 0;
@@ -524,7 +533,10 @@ export class Relay {
 			if (index === 0 && last) last.files = group;
 			else posts.push({ text: "", files: group });
 		}
-		for (const [index, post] of posts.entries()) {
+		const sent = this.#sentPosts.get(progressKey) ?? 0;
+		for (let index = sent; index < posts.length; index++) {
+			const post = posts[index];
+			if (!post) continue;
 			const files: { name: string; data: Uint8Array }[] = [];
 			for (const file of post.files) {
 				try {
@@ -536,8 +548,9 @@ export class Relay {
 					);
 				}
 			}
-			if (!post.text && !files.length) continue;
-			await port.reply(pending.replyChannelId, index === 0 ? pending.messageId : undefined, post.text, files);
+			if (post.text || files.length)
+				await port.reply(pending.replyChannelId, index === 0 ? pending.messageId : undefined, post.text, files);
+			this.#sentPosts.set(progressKey, index + 1);
 		}
 	}
 

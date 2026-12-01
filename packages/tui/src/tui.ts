@@ -560,6 +560,8 @@ export interface TUI extends Component {
 	children: Component[];
 	terminal: Terminal;
 	onDebug?: () => void;
+	/** Called once per TUI, after a microtask, when a line wider than the terminal was first cut to fit; the frame is dumped at logPath. */
+	onRenderOverflow?: (logPath: string) => void;
 	readonly fullRedraws: number;
 	addChild(component: Component): void;
 	removeChild(component: Component): void;
@@ -611,6 +613,8 @@ export abstract class TuiBase extends Container implements TUI {
 
 	/** Global callback for debug key (Shift+Ctrl+D). Called before input is forwarded to focused component. */
 	public onDebug?: () => void;
+	/** See TUI.onRenderOverflow. Not called with NYCODE_TUI_STRICT=1, where an overflow stops the TUI and throws. */
+	public onRenderOverflow?: (logPath: string) => void;
 	private suspendSignalHandler: (() => void) | undefined;
 	private readonly suspendSignalListener = (): void => this.suspendSignalHandler?.();
 	// From start() until stop(). Unlike `stopped`, false before the first start().
@@ -880,22 +884,10 @@ export abstract class TuiBase extends Container implements TUI {
 		// Return handle for controlling this overlay
 		return {
 			hide: () => {
-				const index = this.overlayStack.indexOf(entry);
-				if (index !== -1) {
-					this.clearOverlayFocusRestoreFor(entry);
-					this.retargetOverlayPreFocus(entry);
-					this.overlayStack.splice(index, 1);
-					// Restore focus if this overlay had focus
-					if (this.focusedComponent === component) {
-						const topVisible = this.getTopmostVisibleOverlay();
-						this.setFocus(topVisible?.component ?? entry.preFocus);
-					}
-					if (this.overlayStack.length === 0) this.hideTerminalCursor();
-					this.requestRender();
-				}
+				this.removeOverlayEntry(entry);
 			},
 			setHidden: (hidden: boolean) => {
-				if (entry.hidden === hidden) return;
+				if (!this.overlayStack.includes(entry) || entry.hidden === hidden) return;
 				entry.hidden = hidden;
 				// Update focus when hiding/showing
 				if (hidden) {
@@ -960,20 +952,35 @@ export abstract class TuiBase extends Container implements TUI {
 		};
 	}
 
-	/** Hide the topmost overlay and restore previous focus. */
-	hideOverlay(): void {
-		const overlay = this.overlayStack[this.overlayStack.length - 1];
-		if (!overlay) return;
-		this.clearOverlayFocusRestoreFor(overlay);
-		this.retargetOverlayPreFocus(overlay);
-		this.overlayStack.pop();
-		if (this.focusedComponent === overlay.component) {
-			// Find topmost visible overlay, or fall back to preFocus
+	private removeOverlayEntry(entry: OverlayStackEntry): void {
+		const index = this.overlayStack.indexOf(entry);
+		if (index === -1) return;
+		this.clearOverlayFocusRestoreFor(entry);
+		this.retargetOverlayPreFocus(entry);
+		this.overlayStack.splice(index, 1);
+		if (this.focusedComponent === entry.component) {
 			const topVisible = this.getTopmostVisibleOverlay();
-			this.setFocus(topVisible?.component ?? overlay.preFocus);
+			this.setFocus(topVisible?.component ?? entry.preFocus);
 		}
 		if (this.overlayStack.length === 0) this.hideTerminalCursor();
 		this.requestRender();
+	}
+
+	/** Hide the visually topmost overlay and restore previous focus. */
+	hideOverlay(): void {
+		let topVisible: OverlayStackEntry | undefined;
+		let topAny: OverlayStackEntry | undefined;
+		for (const entry of this.overlayStack) {
+			if (!topAny || entry.focusOrder > topAny.focusOrder) {
+				topAny = entry;
+			}
+			if (this.isOverlayVisible(entry) && (!topVisible || entry.focusOrder > topVisible.focusOrder)) {
+				topVisible = entry;
+			}
+		}
+		const overlay = topVisible ?? topAny;
+		if (!overlay) return;
+		this.removeOverlayEntry(overlay);
 	}
 
 	/** Hide the cursor while running. After stop(), the shell owns the cursor and it must stay visible. */
@@ -1061,6 +1068,7 @@ export abstract class TuiBase extends Container implements TUI {
 
 	start(): void {
 		this.stopped = false;
+		this.renderRequested = false;
 		process.off("exit", this.exitRestoreHandler);
 		process.on("exit", this.exitRestoreHandler);
 		this.ownsTerminal = true;
@@ -1136,6 +1144,7 @@ export abstract class TuiBase extends Container implements TUI {
 
 	stop(options: TuiStopOptions = {}): void {
 		this.stopped = true;
+		this.renderRequested = false;
 		process.off("exit", this.exitRestoreHandler);
 		this.cancelRenderTimer();
 		if (this.terminalColorSchemeNotificationsEnabled) {
@@ -1172,7 +1181,7 @@ export abstract class TuiBase extends Container implements TUI {
 
 	/** Request a frame for a change that leaves component output unchanged, such as a scroll position. */
 	protected requestViewRender(): void {
-		if (this.renderRequested) return;
+		if (this.stopped || this.renderRequested) return;
 		this.renderRequested = true;
 		process.nextTick(() => this.scheduleRender());
 	}
@@ -1180,12 +1189,20 @@ export abstract class TuiBase extends Container implements TUI {
 	private requestImmediateRender(): void {
 		this.contentChanged = true;
 		this.cancelRenderTimer();
+		if (this.stopped) {
+			this.renderRequested = false;
+			return;
+		}
 		this.renderRequested = true;
 		if (this.immediateRenderScheduled) return;
 		this.immediateRenderScheduled = true;
 		process.nextTick(() => {
 			this.immediateRenderScheduled = false;
-			if (this.stopped || !this.renderRequested) return;
+			if (this.stopped) {
+				this.renderRequested = false;
+				return;
+			}
+			if (!this.renderRequested) return;
 			// A previously queued scheduleRender() can create a timer before this
 			// callback runs. User input must preempt that throttled frame.
 			this.cancelRenderTimer();
@@ -1202,14 +1219,22 @@ export abstract class TuiBase extends Container implements TUI {
 	}
 
 	private scheduleRender(): void {
-		if (this.stopped || this.renderTimer || !this.renderRequested) {
+		if (this.stopped) {
+			this.renderRequested = false;
+			return;
+		}
+		if (this.renderTimer || !this.renderRequested) {
 			return;
 		}
 		const elapsed = performance.now() - this.lastRenderAt;
 		const delay = Math.max(0, TuiBase.MIN_RENDER_INTERVAL_MS - elapsed);
 		this.renderTimer = setTimeout(() => {
 			this.renderTimer = undefined;
-			if (this.stopped || !this.renderRequested) {
+			if (this.stopped) {
+				this.renderRequested = false;
+				return;
+			}
+			if (!this.renderRequested) {
 				return;
 			}
 			this.renderRequested = false;

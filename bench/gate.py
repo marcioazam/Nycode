@@ -81,7 +81,7 @@ def _extend(
 ) -> None:
     env = {**os.environ, "BENCH_EXTEND_SIDE": side, "BENCH_EXTEND_DIR": str(d), "BENCH_EXTEND_REPS": str(reps),
            "BENCH_EXTEND_TASKS": ",".join(tasks), "BENCH_EXTEND_OUT": str(d / "runs.ext.jsonl")}  # fmt: skip
-    subprocess.run(["bash", "-c", cmd], env=env, check=False)
+    subprocess.run(["bash", "-c", cmd], env=env, check=True)
 
 
 def decide(
@@ -119,7 +119,12 @@ def decide(
                 if not r.get("security") and r["suite"] not in K1_SUITES
             }
         )
-        c_runs, look = extend(tasks, LOOK2_REPS), 2
+        try:
+            c_runs, look = extend(tasks, LOOK2_REPS), 2
+        except subprocess.CalledProcessError as e:
+            v["verdict"], v["look"] = "INCONCLUSIVE", 2
+            v["extend_error"] = f"extension command failed (exit {e.returncode})"
+            return v, c_runs, False
     v = run_verdict(c_runs, False)
     extended = False
     if v["verdict"] == "INCONCLUSIVE" and extend:
@@ -132,7 +137,13 @@ def decide(
             )
         )
         if tasks:
-            c_runs = extend(tasks, EXTEND_REPS)
+            try:
+                c_runs = extend(tasks, EXTEND_REPS)
+            except subprocess.CalledProcessError as e:
+                v["verdict"] = "INCONCLUSIVE"
+                v["look"] = 3 if sequential else None
+                v["extend_error"] = f"extension command failed (exit {e.returncode})"
+                return v, c_runs, False
         extended, look = True, 3
         v = run_verdict(c_runs, True)
     v["look"] = look if sequential else None
@@ -234,6 +245,8 @@ def render_summary(
         L.append(
             "- Orçamento esgotado antes de terminar: não verificado, nunca aprovado (AC6)"
         )
+    if v.get("extend_error"):
+        L.append(f"- Extensão falhou: {v['extend_error']}")
     if v.get("excluded"):
         L.append(
             f"- Tarefas excluídas do pareamento por execução com erro: {v['excluded']}"

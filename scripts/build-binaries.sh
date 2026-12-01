@@ -25,6 +25,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+REPO_ROOT="$(pwd)"
 
 SKIP_INSTALL=false
 SKIP_BUILD=false
@@ -81,6 +82,30 @@ if [[ "$OUTPUT_DIR" != /* ]]; then
     OUTPUT_DIR="$(pwd)/$OUTPUT_DIR"
 fi
 
+OUT_MARKER=".nycode-binaries-out"
+validate_output_dir() {
+    local target="$1"
+    if [[ "$target" == "/" ]]; then
+        echo "Refusing to use root directory as --out target: $target" >&2
+        exit 1
+    fi
+    if [[ -L "$target" ]]; then
+        echo "Refusing to clean symlink --out target: $target" >&2
+        exit 1
+    fi
+    if [[ -e "$target" ]]; then
+        if [[ ! -d "$target" ]]; then
+            echo "Refusing to overwrite non-directory --out target: $target" >&2
+            exit 1
+        fi
+        if [[ ! -f "$target/$OUT_MARKER" ]] && [[ -n "$(ls -A "$target" 2>/dev/null)" ]]; then
+            echo "Refusing to delete non-empty --out directory without $OUT_MARKER marker: $target" >&2
+            exit 1
+        fi
+    fi
+}
+validate_output_dir "$OUTPUT_DIR"
+
 if [[ "$SKIP_INSTALL" == "false" ]]; then
     echo "==> Installing dependencies..."
     npm ci --ignore-scripts
@@ -104,8 +129,10 @@ echo "==> Building binaries..."
 cd packages/coding-agent
 
 # Clean previous builds
-rm -rf "$OUTPUT_DIR"
+validate_output_dir "$OUTPUT_DIR"
+rm -rf -- "$OUTPUT_DIR"
 mkdir -p "$OUTPUT_DIR"/{darwin-arm64,darwin-x64,linux-x64,linux-arm64,windows-x64,windows-arm64}
+touch "$OUTPUT_DIR/$OUT_MARKER"
 
 # Determine which platforms to build
 if [[ -n "$PLATFORM" ]]; then
@@ -137,8 +164,10 @@ for platform in "${PLATFORMS[@]}"; do
     # the Bun that made it; the executable embeds that same Bun (bun docs/bundler/index.mdx, "Bytecode").
     if [[ "$platform" == windows-* ]]; then
         bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode.exe"
+        python3 "$REPO_ROOT/scripts/ci/release/binary_headers.py" verify --platform "$platform" "$OUTPUT_DIR/$platform/nycode.exe"
     else
         bun build --compile --bytecode --format=esm --no-compile-autoload-bunfig --no-compile-autoload-dotenv --compile-autoload-package-json --target="$bun_target" ./dist/bun/cli.js ./src/utils/image-resize-worker.ts ./src/extensions/codemode/worker.ts --outfile "$OUTPUT_DIR/$platform/nycode"
+        python3 "$REPO_ROOT/scripts/ci/release/binary_headers.py" verify --platform "$platform" "$OUTPUT_DIR/$platform/nycode"
     fi
 done
 
@@ -176,9 +205,9 @@ for platform in "${PLATFORMS[@]}"; do
         echo "Creating nycode-$platform.zip..."
         (cd "$platform" && zip -r ../nycode-$platform.zip .)
     else
-        # Unix platforms (tar.gz) - use wrapper directory for mise compatibility
+        # Unix platforms (deterministic tar.gz: mtime=0, uid/gid=0, sorted entries)
         echo "Creating nycode-$platform.tar.gz..."
-        mv "$platform" nycode && tar -czf nycode-$platform.tar.gz nycode && mv nycode "$platform"
+        python3 "$REPO_ROOT/scripts/ci/release/binary_headers.py" tar --source "$platform" --output "nycode-$platform.tar.gz" --prefix nycode
     fi
 done
 

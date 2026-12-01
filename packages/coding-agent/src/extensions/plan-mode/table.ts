@@ -6,7 +6,7 @@
  * Record: docs/nycode-interactive-display-2026-11-13.md ("Plan table").
  */
 import { truncateToWidth, visibleWidth } from "@nycode/tui";
-
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
 import type { TodoItem } from "./utils.ts";
 
@@ -164,7 +164,9 @@ const cut = (text: string, width: number): string => pad(truncateToWidth(text, w
 /** Detail line under a row that carries a `note`: indented to the task column, painted with the state's role.
  * Aligned with the task text so the columns stay straight; null when there is nothing to say or the layout has no room (symbol-only levels). */
 export function tableDetail(item: TodoItem, theme: UiTheme, width: number, active: number | undefined): string | null {
-	const note = item.note?.trim();
+	const note = sanitizarTextoPlano(item.note ?? "")
+		.replace(/[\t\n]+/g, " ")
+		.trim();
 	if (!note) return null;
 	const c = columns(width);
 	if (!c.header) return null;
@@ -273,7 +275,7 @@ export function tableRow(
 			)
 		: "";
 	const state = c.label ? paint(st.label) : "";
-	const text = cut(item.text, c.task);
+	const text = cut(sanitizarTextoPlano(item.text).replace(/[\t\n]+/g, " "), c.task);
 	const line =
 		num +
 		pad(state, c.state) +

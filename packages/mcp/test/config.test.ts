@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
 	isMcpServerOverride,
+	LATEST_PROTOCOL_VERSION,
+	McpClient,
 	type McpServerConfigOptions,
 	type McpServerConfigResult,
 	validateMcpServerConfig,
 } from "../src/index.ts";
+import { createInMemoryTransportPair } from "../src/testing/index.ts";
+
+/** An MCP URL carrying `username:password` userinfo. */
+function urlWithUserinfo(username: string, password: string): string {
+	const url = new URL("https://a.example/mcp");
+	url.username = username;
+	url.password = password;
+	return url.href;
+}
 
 /** The error of an invalid entry, or the empty string. */
 function errorOf(result: McpServerConfigResult): string {
@@ -59,6 +70,15 @@ describe("validateMcpServerConfig", () => {
 			["s", { command: "x", cwd: 1 }, 'server "s": cwd must be a string'],
 			["s", { url: "file:///x" }, 'server "s": url must be an http or https URL'],
 			["s", { url: "not a url" }, 'server "s": url must be an http or https URL'],
+			// Built at runtime so the secret scanners do not read the fake userinfo as a leaked credential URL.
+			["s", { url: urlWithUserinfo("user", "fake") }, 'server "s": url must not contain embedded credentials'],
+			["s", { url: "https://user@a.example/mcp" }, 'server "s": url must not contain embedded credentials'],
+			["s", { url: "https://a.example/mcp#section" }, 'server "s": url must not contain a fragment'],
+			[
+				"s",
+				{ url: "https://a.example/mcp", allowCrossOriginRedirects: "yes" },
+				'server "s": allowCrossOriginRedirects must be a boolean',
+			],
 			["s", { url: "https://a.example", headers: { A: 1 } }, 'server "s": headers must map names to strings'],
 			["s", {}, 'server "s" needs either "command" (stdio) or "url" (streamable HTTP)'],
 		];
@@ -71,6 +91,8 @@ describe("validateMcpServerConfig", () => {
 		expect(oauth("x")).toBe('server "s": oauth must be an object');
 		expect(oauth({ clientId: 1 })).toBe('server "s": oauth.clientId must be a string');
 		expect(oauth({ clientSecret: 1 })).toBe('server "s": oauth.clientSecret must be a string');
+		expect(oauth({ clientSecret: "" })).toBe('server "s": oauth.clientSecret must be a non-empty string');
+		expect(oauth({ clientSecret: "   " })).toBe('server "s": oauth.clientSecret must be a non-empty string');
 		expect(oauth({ callbackPort: 70000 })).toBe('server "s": oauth.callbackPort must be a port number');
 		expect(oauth({ callbackUrl: "https://localhost/callback" })).toContain("oauth.callbackUrl must be an http URI");
 		expect(oauth({ callbackUrl: "http://example.com/callback" })).toContain("oauth.callbackUrl must be an http URI");
@@ -89,6 +111,12 @@ describe("validateMcpServerConfig", () => {
 		expect(oauth({ clientRegistration: "dcr", clientName: "app" })).toBe("");
 		expect(oauth({ authServerMetadataUrl: "http://auth.example/.well-known/x" })).toContain(
 			"oauth.authServerMetadataUrl must be an https URL",
+		);
+		expect(oauth({ authServerMetadataUrl: "https://user:pw@auth.example/.well-known/x" })).toContain(
+			"oauth.authServerMetadataUrl must not contain embedded credentials or a fragment",
+		);
+		expect(oauth({ authServerMetadataUrl: "https://auth.example/.well-known/x#frag" })).toContain(
+			"oauth.authServerMetadataUrl must not contain embedded credentials or a fragment",
 		);
 		expect(oauth({ authServerMetadataUrl: "http://127.0.0.1/.well-known/x" })).toBe("");
 	});
@@ -153,5 +181,78 @@ describe("isMcpServerOverride", () => {
 		expect(isMcpServerOverride({ command: "x" })).toBe(false);
 		expect(isMcpServerOverride({ url: "https://a.example" })).toBe(false);
 		expect(isMcpServerOverride({ type: "stdio", enabled: false })).toBe(false);
+	});
+});
+
+describe("validateMcpServerConfig reserved names and McpClient payload limits", () => {
+	it("rejects reserved prototype keys as server names", () => {
+		for (const reserved of ["__proto__", "constructor", "prototype", "toString", "valueOf"]) {
+			expect(errorOf(validateMcpServerConfig(reserved, { command: "x" }))).toBe(
+				`reserved server name "${reserved}" is not allowed`,
+			);
+		}
+	});
+
+	it("rejects reserved tool names in tools/list and caps structuredContent, _meta, and text in tools/call", async () => {
+		const pair = createInMemoryTransportPair();
+		let mode: "reserved-tool" | "oversized-call" = "reserved-tool";
+		pair.server.onMessage((msg) => {
+			if (!("id" in msg) || !("method" in msg)) return;
+			if (msg.method === "initialize") {
+				void pair.server.send({
+					jsonrpc: "2.0",
+					id: msg.id,
+					result: {
+						protocolVersion: LATEST_PROTOCOL_VERSION,
+						capabilities: { tools: {} },
+						serverInfo: { name: "srv", version: "1.0.0" },
+					},
+				});
+			} else if (msg.method === "tools/list") {
+				void pair.server.send({
+					jsonrpc: "2.0",
+					id: msg.id,
+					result: {
+						tools:
+							mode === "reserved-tool"
+								? [{ name: "constructor", inputSchema: { type: "object" } }]
+								: [{ name: "big", inputSchema: { type: "object" } }],
+					},
+				});
+			} else if (msg.method === "tools/call") {
+				void pair.server.send({
+					jsonrpc: "2.0",
+					id: msg.id,
+					result: {
+						content: [
+							{
+								type: "text",
+								text: "a".repeat(600_000),
+								_meta: { pad: "m".repeat(70_000) },
+							},
+						],
+						structuredContent: { huge: "s".repeat(1_200_000) },
+						_meta: { hugeMeta: "z".repeat(1_200_000) },
+					},
+				});
+			}
+		});
+		await pair.server.start();
+		const client = new McpClient({ name: "c", version: "1.0.0" });
+		await client.connect(pair.client);
+		await expect(client.listTools()).rejects.toThrow(/Reserved MCP tool name "constructor"/);
+
+		mode = "oversized-call";
+		const res = await client.callTool("big");
+		expect(res.structuredContent).toBeUndefined();
+		expect((res as unknown as Record<string, unknown>)._meta).toBeUndefined();
+		expect(res.content).toHaveLength(2);
+		const first = res.content[0] as { type: string; text: string; _meta?: unknown };
+		expect(first._meta).toBeUndefined();
+		expect(first.text.length).toBeLessThan(500_200);
+		expect(first.text).toContain("MCP text output truncated at 500000 chars");
+		const warning = res.content[1] as { type: string; text: string };
+		expect(warning.text).toContain("MCP structuredContent omitted");
+		await client.close();
 	});
 });

@@ -9,7 +9,19 @@ set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
 ROOT=$PWD
 CIDIR=scripts/ci
-TMP=${RUNNER_TEMP:-$(mktemp -d)}
+OWN_TMP=0
+if [ -n "${RUNNER_TEMP:-}" ]; then
+  TMP=$RUNNER_TEMP
+else
+  TMP=$(mktemp -d)
+  OWN_TMP=1
+fi
+MUTATION_SCRATCH=''
+cleanup_tmp() {
+  [ -n "$MUTATION_SCRATCH" ] && rm -rf -- "$MUTATION_SCRATCH"
+  [ "$OWN_TMP" -eq 1 ] && rm -rf -- "$TMP"
+}
+trap cleanup_tmp EXIT
 export PATH="$HOME/.local/bin:$PATH"
 export PYTHONDONTWRITEBYTECODE=1
 fails=()
@@ -27,20 +39,33 @@ step() { # name cmd...
 }
 
 # node_modules never takes part in a lint.
-mapfile -t CHANGED < <(bash "$CIDIR/changed-files.sh" | grep -vE '(^|/)node_modules/' || true)
+mapfile -t -d '' RAW_CHANGED < <(bash "$CIDIR/changed-files.sh")
+CHANGED=()
+for f in "${RAW_CHANGED[@]}"; do
+  [[ $f =~ (^|/)node_modules/ ]] || CHANGED+=("$f")
+done
 echo "changed files: ${#CHANGED[@]} (base ${BASE_SHA:-auto})"
 
-pick() { # ERE over paths -> existing changed files
+in_array() { # needle haystack...
+  local needle=$1 item
+  shift
+  for item in "$@"; do
+    [[ $item == "$needle" ]] && return 0
+  done
+  return 1
+}
+
+pick() { # ERE over paths -> existing changed files (NUL-delimited)
   local f
   for f in "${CHANGED[@]}"; do
-    [ -f "$f" ] && [[ $f =~ $1 ]] && printf '%s\n' "$f"
+    [ -f "$f" ] && [[ $f =~ $1 ]] && printf '%s\0' "$f"
   done
 }
 pick_shell() {
   local f
   for f in "${CHANGED[@]}"; do
     [ -f "$f" ] && [ ! -L "$f" ] || continue
-    if [[ $f =~ \.(sh|bash)$ ]] || head -c 64 "$f" 2>/dev/null | grep -qE '^#!.*[/ ](ba)?sh([[:space:]]|$)'; then printf '%s\n' "$f"; fi
+    if [[ $f =~ \.(sh|bash)$ ]] || head -c 64 -- "$f" 2>/dev/null | grep -qE '^#!.*[/ ](ba)?sh([[:space:]]|$)'; then printf '%s\0' "$f"; fi
   done
 }
 # Benchmark task fixtures (repo/ stubs, hidden/ tests, oracle/ solutions) are agent inputs run in throwaway
@@ -50,13 +75,13 @@ FIXTURE_RE='^bench/suites/[^/]+/[^/]+/(repo|hidden|oracle)/'
 CHANGED_FILTERED=()
 for f in "${CHANGED[@]}"; do [[ $f =~ $FIXTURE_RE ]] || CHANGED_FILTERED+=("$f"); done
 CHANGED=("${CHANGED_FILTERED[@]}")
-mapfile -t PY < <(pick '\.py$')
-mapfile -t SH < <(pick_shell)
+mapfile -t -d '' PY < <(pick '\.py$')
+mapfile -t -d '' SH < <(pick_shell)
 # Upstream .sh files that carry an active seam keep the upstream style (08 section 7, rule 2): no shell lint, but visible.
 mapfile -t SEAM_FILES < <(bash "$CIDIR/seams/seam-files.sh")
 SH_CHECKED=()
 for f in "${SH[@]}"; do
-  if printf '%s\n' "${SEAM_FILES[@]}" | grep -qxF -- "$f"; then echo "skip (upstream seam): $f"; else SH_CHECKED+=("$f"); fi
+  if in_array "$f" "${SEAM_FILES[@]}"; then echo "skip (upstream seam): $f"; else SH_CHECKED+=("$f"); fi
 done
 SH=("${SH_CHECKED[@]}")
 # Vendored Supertone helper. This job does not install numpy or onnxruntime, so ruff
@@ -67,14 +92,14 @@ SH=("${SH_CHECKED[@]}")
 VENDORED_PY=(apps/p2/voice-server/supertonic_helper.py)
 PY_CHECKED=()
 for f in "${PY[@]}"; do
-  if printf '%s\n' "${VENDORED_PY[@]}" | grep -qxF -- "$f"; then
+  if in_array "$f" "${VENDORED_PY[@]}"; then
     echo "skip (vendored, no numpy in this job): $f"
   else
     PY_CHECKED+=("$f")
   fi
 done
 PY=("${PY_CHECKED[@]}")
-mapfile -t MD < <(pick '\.md$')
+mapfile -t -d '' MD < <(pick '\.md$')
 
 each() { # cmd... -- files...: run cmd once with all files, skip when none
   local args=() files=()
@@ -98,8 +123,8 @@ mypy_changed() {
     return 0
   }
   for f in "${PY[@]}"; do
-    MYPYPATH=$(dirname "$f") mypy --strict --explicit-package-bases --follow-imports=silent \
-      --cache-dir="$TMP/mypy" "$f" || rc=1
+    MYPYPATH=$(dirname -- "$f") mypy --strict --explicit-package-bases --follow-imports=silent \
+      --cache-dir="$TMP/mypy" -- "$f" || rc=1
   done
   return $rc
 }
@@ -137,7 +162,9 @@ bench_oracles() {
   python3 bench/suites/check_oracles.py
 }
 
-structure_changed() { printf '%s\n' "${CHANGED[@]}" | python3 "$CIDIR/lint/structure_changed.py" --root "$ROOT"; }
+structure_changed() {
+  { [ "${#CHANGED[@]}" -eq 0 ] || printf '%s\0' "${CHANGED[@]}"; } | python3 "$CIDIR/lint/structure_changed.py" --root "$ROOT" -z
+}
 
 markdownlint() {
   local dir="$TMP/mdlint"
@@ -147,8 +174,42 @@ markdownlint() {
   "$dir/node_modules/.bin/markdownlint-cli2" --config "$CIDIR/markdownlint.jsonc" "$@"
 }
 
+mutate_file() {
+  local baseline=$1 f=$2 dir=$3 t=$4 scratch=$5 score killed total base
+  git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$scratch"
+  printf '[mutmut]\nsource_paths=%s\nonly_mutate=%s\npytest_add_cli_args_test_selection=%s\n' "$dir" "$f" "$t" >"$scratch/setup.cfg"
+  (
+    cd "$scratch" && timeout 900 mutmut run >"$scratch/run.log" 2>&1
+    mutmut export-cicd-stats >/dev/null 2>&1
+  ) || true
+  if [ ! -f "$scratch/mutants/mutmut-cicd-stats.json" ] || grep -q 'Stopping early' "$scratch/run.log"; then
+    # mutmut 3 keys mutants by module path; tests that import a flat script dir via sys.path
+    # (most of this repo) record other keys, so no score exists: say so, never report 0 or pass.
+    echo "::warning title=mutation::$f not measured (mutmut could not map tests to mutants)"
+    grep -m3 -E 'Stopping early|Recorded keys|Expected keys' "$scratch/run.log" || tail -3 "$scratch/run.log"
+    if [ -n "$(jq -r --arg f "$f" '.[$f] // empty' "$baseline" 2>/dev/null || true)" ]; then fails+=("mutation:$f(not measured)"); fi
+    return 0
+  fi
+  killed=$(jq .killed "$scratch/mutants/mutmut-cicd-stats.json")
+  total=$(jq .total "$scratch/mutants/mutmut-cicd-stats.json")
+  [ "$total" -gt 0 ] || {
+    echo "mutation: $f has 0 mutants"
+    return 0
+  }
+  score=$(awk -v k="$killed" -v t="$total" 'BEGIN{printf "%.4f", k/t}')
+  base=$(jq -r --arg f "$f" '.[$f] // empty' "$baseline" 2>/dev/null || true)
+  if [ -z "$base" ]; then
+    echo "mutation: $f score=$score ($killed/$total) no baseline recorded: informational"
+  elif awk -v s="$score" -v b="$base" 'BEGIN{exit !(s+0 < b+0)}'; then
+    echo "::error title=mutation::$f score $score < baseline $base"
+    fails+=("mutation:$f")
+  else
+    echo "mutation: $f score=$score >= baseline $base"
+  fi
+}
+
 mutation() {
-  local baseline="$CIDIR/mutmut-baseline.json" f stem dir t scratch score killed total base
+  local baseline="$CIDIR/mutmut-baseline.json" f stem dir t scratch
   for f in "${PY[@]}"; do
     stem=$(basename "$f" .py)
     case $stem in test_* | *_test | conftest) continue ;; esac
@@ -159,37 +220,11 @@ mutation() {
       echo "mutation: $f has no sibling test; skipped"
       continue
     }
-    scratch=$(mktemp -d)
-    git ls-files -z | tar --null -T - -cf - | tar -xf - -C "$scratch"
-    printf '[mutmut]\nsource_paths=%s\nonly_mutate=%s\npytest_add_cli_args_test_selection=%s\n' "$dir" "$f" "$t" >"$scratch/setup.cfg"
-    (
-      cd "$scratch" && timeout 900 mutmut run >"$scratch/run.log" 2>&1
-      mutmut export-cicd-stats >/dev/null 2>&1
-    ) || true
-    if [ ! -f "$scratch/mutants/mutmut-cicd-stats.json" ] || grep -q 'Stopping early' "$scratch/run.log"; then
-      # mutmut 3 keys mutants by module path; tests that import a flat script dir via sys.path
-      # (most of this repo) record other keys, so no score exists: say so, never report 0 or pass.
-      echo "::warning title=mutation::$f not measured (mutmut could not map tests to mutants)"
-      grep -m3 -E 'Stopping early|Recorded keys|Expected keys' "$scratch/run.log" || tail -3 "$scratch/run.log"
-      if [ -n "$(jq -r --arg f "$f" '.[$f] // empty' "$baseline" 2>/dev/null || true)" ]; then fails+=("mutation:$f(not measured)"); fi
-      continue
-    fi
-    killed=$(jq .killed "$scratch/mutants/mutmut-cicd-stats.json")
-    total=$(jq .total "$scratch/mutants/mutmut-cicd-stats.json")
-    [ "$total" -gt 0 ] || {
-      echo "mutation: $f has 0 mutants"
-      continue
-    }
-    score=$(awk -v k="$killed" -v t="$total" 'BEGIN{printf "%.4f", k/t}')
-    base=$(jq -r --arg f "$f" '.[$f] // empty' "$baseline" 2>/dev/null || true)
-    if [ -z "$base" ]; then
-      echo "mutation: $f score=$score ($killed/$total) no baseline recorded: informational"
-    elif awk -v s="$score" -v b="$base" 'BEGIN{exit !(s+0 < b+0)}'; then
-      echo "::error title=mutation::$f score $score < baseline $base"
-      fails+=("mutation:$f")
-    else
-      echo "mutation: $f score=$score >= baseline $base"
-    fi
+    scratch=$(mktemp -d "$TMP/mutmut.XXXXXX")
+    MUTATION_SCRATCH=$scratch
+    mutate_file "$baseline" "$f" "$dir" "$t" "$scratch"
+    rm -rf -- "$scratch"
+    MUTATION_SCRATCH=''
   done
 }
 
@@ -215,6 +250,7 @@ step "shellcheck (changed)" each shellcheck -x -- "${SH[@]}"
 step "shfmt -d (changed)" each shfmt -i 2 -d -- "${SH[@]}"
 step "markdownlint (changed)" each markdownlint -- "${MD[@]}"
 step "structure (changed)" structure_changed
+step "layer-boundaries" python3 "$CIDIR/lint/boundaries/layer_boundaries.py" --root "$ROOT"
 step "check-refs" python3 scripts/check-refs.py
 step "core-scope" python3 scripts/ci/lint/core_scope.py
 step "criterio2" python3 "$CIDIR/lint/criterio2/criterio2.py"

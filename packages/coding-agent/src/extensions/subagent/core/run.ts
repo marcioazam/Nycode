@@ -3,7 +3,8 @@
  * into messages and usage, and tear the child down on abort or a maxTurns cap.
  *
  * The only place in the subagent extension that owns a process, a temp file or a
- * worktree; everything about how the child was configured lives in child.ts.
+ * worktree (besides the capped-run transcript in handback/result-notes.ts); everything
+ * about how the child was configured lives in child.ts.
  */
 
 import { type ChildProcessByStdio, spawn } from "node:child_process";
@@ -13,19 +14,32 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { Readable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-
 import type { AgentToolResult } from "@nycode/agent-core";
-import type { Message } from "@nycode/ai";
+import type { Message, Usage } from "@nycode/ai";
 import { APP_NAME } from "../../../config.ts";
 import { withFileMutationQueue } from "../../../core/tools/file-mutation-queue.ts";
+import { combineUsage } from "../../../core/usage-totals.ts";
+import { emitSubagentTextDelta } from "../../../modes/json-event.ts";
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";
 import { cliSettings } from "../../_shared/settings/cli-settings.ts";
 import { killProcessTree } from "../../_shared/shell/process-tree.ts";
+import {
+	type Delegation,
+	OUTPUT_FILE_ENV,
+	OUTPUT_SCHEMA_ENV,
+	readStructuredOutput,
+	STRUCTURED_OUTPUT_TOOL,
+	withForkModel,
+	withStructuredOutputTool,
+	writeForkSession,
+} from "../delegation.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "../fleet/store.ts";
-import { configuredRuntime, finishExitCode, startTracking, stopNote } from "../fleet/tracker.ts";
-import { childNestingEnv, claimSpawns, recordSpawnCost } from "../nesting/index.ts";
+import { configuredRuntime, finishExitCode, startTracking, stopNote, toolCallScope } from "../fleet/tracker.ts";
+import { FORK_PREFIX_1H_ENV, FORK_SNAPSHOT_ENV, type ForkSnapshotManifest } from "../fork/fork-snapshot.ts";
+import { appendPartialNote, appendResultNote, appendWorktreeNote } from "../handback/result-notes.ts";
+import { childNestingEnv, claimSpawns, recordSpawnCost, subagentDepth } from "../nesting/index.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
-import { buildCappedRunSummary, getFinalOutput, tailCappedActions } from "../render/render.ts";
+import { getFinalOutput } from "../render/render.ts";
 import {
 	makeSessionDir,
 	respawnDelayMs,
@@ -36,12 +50,15 @@ import {
 } from "../respawn/index.ts";
 import { resolveSpawn, type SpawnRequest } from "../routing/apply.ts";
 import { withTeamTool } from "../team/types.ts";
+import { checkTypedOutput, withIsolation, withOutputContract } from "../typed-output/index.ts";
 import {
 	agentHooksEnv,
 	agentInvocationArgs,
 	agentMemoryPromptSection,
+	applyCallOverrides,
 	childPromptBody,
-	taskWithStartContext,
+	forkInvocationArgs,
+	prepareTaskArg,
 	unresolvedToolsError,
 	withMemoryTools,
 } from "./child.ts";
@@ -121,6 +138,22 @@ export interface RunAgentOptions {
 	projectApproved?: boolean;
 	/** The orchestrator's per-spawn model/effort/tools/skills request (routing policy only). */
 	request?: SpawnRequest;
+	/** Optional usage sink to record child spend into the parent session's unified usage totals. */
+	onUsage?: (provider: string, model: string, usage: Usage, note?: string) => void;
+	/** Invoked once when the child emits its first assistant response (or exits early), to release prefix-staggered peers. */
+	onFirstResponse?: () => void;
+	/** Per-call isolation override ("none" | "worktree"). */
+	isolation?: "none" | "worktree";
+	/** Per-call maxTurns override (1..200). */
+	maxTurns?: number;
+	/** Cache-preserving fork snapshot when `fork: true`. */
+	forkSnapshot?: { manifestPath: string; manifest: ForkSnapshotManifest };
+	/** Eval-gated forkContext/outputSchema (delegation.ts). */
+	delegation?: Delegation;
+	/** Run this call in a git worktree even when the agent does not declare it (NYCODE_SUBAGENT_TYPED). */
+	isolated?: boolean;
+	/** JSON Schema the final answer must match; a mismatch fails the run (NYCODE_SUBAGENT_TYPED). */
+	outputSchema?: Record<string, unknown>;
 }
 
 /** Publishes a child run's start/stop for the hooks extension's SubagentStart/Stop.
@@ -133,59 +166,16 @@ export type SubagentPhaseSink = (
 	lastAssistantMessage?: string,
 ) => void;
 
-/** Append a note to the last assistant message that has text, the one getFinalOutput
- * returns, so the note rides the run's output instead of replacing it: a capped run
- * usually ends on a turn that only calls a tool. With no text anywhere, the last
- * assistant message carries it; with no assistant message, stderr. */
-function appendResultNote(result: SingleResult, note: string): void {
-	const assistants = result.messages.filter((msg): msg is AssistantMessage => msg.role === "assistant").reverse();
-	const target = assistants.find((msg) => msg.content.some((part) => part.type === "text")) ?? assistants[0];
-	if (target) {
-		target.content.push({ type: "text", text: note });
-		return;
-	}
-	result.stderr = result.stderr ? `${result.stderr}\n${note}` : note;
-}
+/** Characters of one partial stdout line buffered before the rest of the line is
+ * dropped: the stream is line-delimited JSON of the child's own capped output, so a
+ * line past 1 MiB is a wedged child, and without the cap it would grow the parent's
+ * memory for as long as the child withholds the newline. */
+const MAX_LINE_BUFFER_CHARS = 1024 * 1024;
 
-/** Tell the parent where a kept worktree lives. */
-function appendWorktreeNote(result: SingleResult, worktree: AgentWorktree): void {
-	appendResultNote(
-		result,
-		`[isolation: worktree kept at ${worktree.dir} (branch ${worktree.branch}); the agent's changes live there]`,
-	);
-}
-
-/** The collected messages of a capped run as JSONL (one per line, mode 0o600) for
- * later diagnosis; the parent only gets a bounded summary. Never throws: a run's
- * output matters more than its transcript, so a write failure just drops the path. */
-export function writeCappedTranscript(messages: Message[], runId: string): string | undefined {
-	try {
-		const filePath = path.join(os.tmpdir(), `nycode-subagent-capped-${runId}.jsonl`);
-		fs.writeFileSync(filePath, `${messages.map((msg) => JSON.stringify(msg)).join("\n")}\n`, {
-			encoding: "utf-8",
-			mode: 0o600,
-		});
-		return filePath;
-	} catch {
-		return undefined;
-	}
-}
-
-/** Claude marks a maxTurns-capped run's output as partial; the note rides the
- * final assistant message like the worktree note, so the parent model sees it
- * with the output. A no-op for uncapped runs. The note carries the run's last
- * tool calls: a capped run usually ends on tool-call-only turns, and without them
- * the parent reads a stale text (or nothing) and loses all trace of the work. */
-function appendPartialNote(result: SingleResult, runId: string): void {
-	if (!result.partial) return;
-	const { actions, lastTextBeforeActions } = tailCappedActions(result.messages);
-	const transcriptPath = writeCappedTranscript(result.messages, runId);
-	const summary = buildCappedRunSummary(actions, { lastTextBeforeActions, transcriptPath });
-	appendResultNote(
-		result,
-		`[Output is partial: the subagent stopped at its maxTurns limit.${summary ? `\n${summary}` : ""}]`,
-	);
-}
+/** Characters of child stderr kept per run. The cause opens the stream (shouldRespawn
+ * matches against it whole), so the start is what is worth keeping; the cap only
+ * bounds a child flooding stderr. */
+const STDERR_CAP_CHARS = 256 * 1024;
 
 /** A decoder for one child stream. A pipe delivers whatever bytes are ready, so a read can
  * end inside a multi-byte character: decoded on its own, each half became U+FFFD. This one
@@ -235,16 +225,18 @@ export function spawnChild(
 
 /** One line of the child's JSON event stream, or undefined for a blank line, a line
  * that is not JSON, or an event that carries no message. */
-function parseEventLine(line: string): { type?: string; message?: unknown } | undefined {
+function parseEventLine(
+	line: string,
+): { type?: string; message?: unknown; assistantMessageEvent?: { type?: string; delta?: string } } | undefined {
 	if (!line.trim()) return undefined;
-	let event: { type?: string; message?: unknown };
+	let event: { type?: string; message?: unknown; assistantMessageEvent?: { type?: string; delta?: string } };
 	try {
 		event = JSON.parse(line);
 	} catch {
 		return undefined;
 	}
 
-	if (!event.message) return undefined;
+	if (!event.message && !event.assistantMessageEvent) return undefined;
 	return event;
 }
 
@@ -262,13 +254,37 @@ export function removeTmpPrompt(tmpPrompt: { dir: string; filePath: string } | u
 	}
 }
 
-export async function runSingleAgent(options: RunAgentOptions): Promise<SingleResult> {
+export async function runSingleAgent(requested: RunAgentOptions): Promise<SingleResult> {
+	const { isolated, outputSchema } = requested;
+	const options: RunAgentOptions = {
+		...requested,
+		agents: isolated ? withIsolation(requested.agents, requested.agentName) : requested.agents,
+		task: outputSchema ? withOutputContract(requested.task, outputSchema) : requested.task,
+	};
+	let firstResponseNotified = false;
+	const notifyFirstResponse = (): void => {
+		if (firstResponseNotified) return;
+		firstResponseNotified = true;
+		try {
+			options.onFirstResponse?.();
+		} catch {
+			// Observer errors must never fail or block the subagent run.
+		}
+	};
+
 	const agent = options.agents.find((a) => a.name === options.agentName);
-	if (!agent) return runSingleAgentInner(options);
+	if (!agent) {
+		try {
+			return await runSingleAgentInner({ ...options, onFirstResponse: notifyFirstResponse });
+		} finally {
+			notifyFirstResponse();
+		}
+	}
 	// A refused launch (Claude's zero-tools error) never starts, so no
 	// SubagentStart/Stop pair fires for it.
 	const toolsError = unresolvedToolsError(agent);
 	if (toolsError) {
+		notifyFirstResponse();
 		return {
 			agent: agent.name,
 			agentSource: agent.source,
@@ -287,9 +303,11 @@ export async function runSingleAgent(options: RunAgentOptions): Promise<SingleRe
 	phase(options, "start", agent.name, agentId);
 	let result: SingleResult | undefined;
 	try {
-		result = await runSingleAgentInner({ ...options, agentId, startContexts });
+		result = await runSingleAgentInner({ ...options, agentId, startContexts, onFirstResponse: notifyFirstResponse });
+		if (outputSchema && result.exitCode === 0) result = checkTypedOutput(result, outputSchema);
 		return result;
 	} finally {
+		notifyFirstResponse();
 		phase(options, "stop", agent.name, agentId, result ? getFinalOutput(result.messages) || undefined : undefined);
 	}
 }
@@ -327,9 +345,10 @@ function unknownAgentResult(
 
 async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResult> {
 	const { defaultCwd, agents, agentName, task, cwd, step, signal, onUpdate, makeDetails } = options;
-	const agent = agents.find((a) => a.name === agentName);
+	const foundAgent = agents.find((a) => a.name === agentName);
 
-	if (!agent) return unknownAgentResult(agents, agentName, task, step);
+	if (!foundAgent) return unknownAgentResult(agents, agentName, task, step);
+	const agent = applyCallOverrides(foundAgent, { isolation: options.isolation, maxTurns: options.maxTurns });
 
 	const runCwd = cwd ?? defaultCwd;
 	// Claude's isolation: worktree gives the child an isolated copy of the repository.
@@ -352,28 +371,37 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 		}
 		worktree = created;
 	}
+	const isFork = options.forkSnapshot !== undefined;
 	// Project/local memory is anchored at the SESSION project (defaultCwd), not the
 	// model-supplied runCwd: projectApproved gates the session's repo, so anchoring the
 	// store on a different (possibly unapproved) cwd would inject that repo's memory as
 	// trusted. User-scope memory ignores cwd, so this is safe for it too.
-	const memorySection = agentMemoryPromptSection(agent, defaultCwd, options.projectApproved ?? false);
-	// A memory-enabled child must be able to manage its store files even when the
-	// agent pins a tools allowlist.
+	const memorySection = isFork
+		? undefined
+		: agentMemoryPromptSection(agent, defaultCwd, options.projectApproved ?? false);
 	// The routing policy (docs/subagent-routing-2026-11-13.md) picks model/effort and narrows tools/skills; without one `routed.agent` is `agent`.
-	const routed = resolveSpawn(agent, options.request, task);
-	const invocationAgent = withTeamTool(
+	const routed = isFork
+		? { agent, args: [] as string[], env: {} as Record<string, string>, note: undefined }
+		: resolveSpawn(agent, options.request, task);
+	const outputSchema = options.delegation?.outputSchema;
+	const teamAgent = withTeamTool(
 		memorySection ? { ...routed.agent, tools: withMemoryTools(routed.agent.tools) } : routed.agent,
 	);
-	const args = agentInvocationArgs(
-		invocationAgent,
-		resolveModelAlias(routed.agent.modelAlias, options.availableModels ?? []),
-	);
+	const invocationAgent = outputSchema ? withStructuredOutputTool(teamAgent) : teamAgent;
+	let args = options.forkSnapshot
+		? forkInvocationArgs(options.forkSnapshot.manifestPath, options.forkSnapshot.manifest)
+		: agentInvocationArgs(invocationAgent, resolveModelAlias(routed.agent.modelAlias, options.availableModels ?? []));
 	args.push(...routed.args);
+	// forkContext: same model as the parent, or the provider prefix the child inherits is cold.
+	const fork = options.delegation?.fork;
+	if (fork?.model) args = withForkModel(args, fork.model);
+	let structuredDir: string | undefined;
 	// Claude's subagents run in-process and see the parent's --settings and
 	// --setting-sources; a child nycode process has to be handed them.
 	args.push(...cliSettings().forwardArgs);
 
 	let tmpPrompt: { dir: string; filePath: string } | undefined;
+	let tmpTaskFile: { dir: string; filePath: string } | undefined;
 	// Sessão persistida (zz-subagent-respawn): permite reiniciar o filho com a conversa inteira; removida no finally.
 	let sessionDir: string | undefined;
 	let keepSession = false;
@@ -412,17 +440,40 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	};
 
 	try {
-		sessionDir = makeSessionDir();
-		if (sessionDir) useSessionArgs(args, sessionDir);
-		const promptBody = childPromptBody(routed.agent, options.skillRoots ?? [], memorySection);
-		if (promptBody.trim()) {
-			tmpPrompt = await writePromptToTempFile(agent.name, promptBody);
-			// Claude: the agent body IS the subagent's system prompt, replacing the
-			// default, not an addition to it (--system-prompt reads a file path too).
-			args.push("--system-prompt", tmpPrompt.filePath);
+		const structuredEnv: Record<string, string> = {};
+		if (!isFork) {
+			sessionDir = makeSessionDir();
+			const childSessionId = `nycode-fg-${randomUUID().slice(0, 8)}`;
+			if (sessionDir) useSessionArgs(args, sessionDir, childSessionId);
+			if (fork) {
+				if (!sessionDir) throw new Error("forkContext needs a session directory for the child");
+				writeForkSession(sessionDir, childSessionId, worktree?.dir ?? runCwd, fork.entries);
+			}
+			if (outputSchema) {
+				structuredDir = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-structured-"));
+				structuredEnv[OUTPUT_SCHEMA_ENV] = JSON.stringify(outputSchema);
+				structuredEnv[OUTPUT_FILE_ENV] = path.join(structuredDir, "output.json");
+			}
+			const promptBody = childPromptBody(routed.agent, options.skillRoots ?? [], memorySection);
+			if (promptBody.trim()) {
+				tmpPrompt = await writePromptToTempFile(agent.name, promptBody);
+				// Claude: the agent body IS the subagent's system prompt, replacing the
+				// default, not an addition to it (--system-prompt reads a file path too).
+				args.push("--system-prompt", tmpPrompt.filePath);
+			}
 		}
 
-		args.push(taskWithStartContext(task, options.startContexts ?? []));
+		const preparedTask = prepareTaskArg(task, options.startContexts ?? [], { raw: isFork });
+		tmpTaskFile = preparedTask.tmpFile;
+		args.push(...preparedTask.args);
+		const forkEnv: Record<string, string> = options.forkSnapshot
+			? {
+					[FORK_SNAPSHOT_ENV]: "1",
+					...(options.forkSnapshot.manifest.prefixCache1h ? { [FORK_PREFIX_1H_ENV]: "1" } : {}),
+				}
+			: {};
+		const parentToolUseId = toolCallScope.getStore();
+		const childDepth = subagentDepth() + 1;
 		let wasAborted = false;
 		let respawnWhy: string | undefined;
 		let attemptFrom = 0;
@@ -440,6 +491,8 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 						...agentHooksEnv(agent, options.agentId ?? ""),
 						...routed.env,
 						...fleetChildEnv(options.agentId ?? ""),
+						...forkEnv,
+						...structuredEnv,
 					},
 				});
 				if ("error" in spawned) {
@@ -451,6 +504,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				// Um tracker por execução (criado acima), reaproveitado nos respawns: a linha do painel não fica em 'failed' durante a espera.
 				tracker?.setPid(proc.pid);
 				let buffer = "";
+				let droppingLine = false;
 				let assistantTurns = 0;
 
 				const onAssistantTurn = (msg: AssistantMessage) => {
@@ -461,7 +515,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 					// cut; the returned output is marked partial, as Claude documents.
 					if (agent.maxTurns && assistantTurns >= agent.maxTurns) {
 						currentResult.partial = true;
-						killGroup("SIGTERM");
+						terminateGroup();
 					}
 				};
 
@@ -469,10 +523,37 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 					const event = parseEventLine(line);
 					if (!event) return;
 
-					if (event.type === "message_end") {
+					if (event.type === "message_update" && process.env.NYCODE_FORWARD_SUBAGENT_TEXT === "1") {
+						const ame = event.assistantMessageEvent;
+						if (
+							(ame?.type === "text_delta" || ame?.type === "thinking_delta") &&
+							typeof ame.delta === "string" &&
+							ame.delta.length > 0
+						) {
+							emitSubagentTextDelta({
+								runId: options.agentId ?? "",
+								agent: agentName,
+								textDelta: ame.delta,
+								...(parentToolUseId ? { parentToolUseId } : {}),
+								depth: childDepth,
+							});
+						}
+						return;
+					}
+					if (!event.message) return;
+
+					if (event.type === "message_start") {
+						const msg = event.message as { role?: unknown };
+						if (msg.role === "assistant") {
+							options.onFirstResponse?.();
+						}
+					} else if (event.type === "message_end") {
 						const msg = event.message as Message;
 						currentResult.messages.push(msg);
-						if (msg.role === "assistant") onAssistantTurn(msg);
+						if (msg.role === "assistant") {
+							options.onFirstResponse?.();
+							onAssistantTurn(msg);
+						}
 						emitUpdate();
 					} else if (event.type === "tool_result_end") {
 						currentResult.messages.push(event.message as Message);
@@ -490,18 +571,35 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				const decodeStdout = utf8Chunks();
 				const decodeStderr = utf8Chunks();
 				proc.stdout.on("data", (data) => {
-					buffer += decodeStdout(data);
+					let text = decodeStdout(data);
+					if (droppingLine) {
+						const end = text.indexOf("\n");
+						if (end === -1) return;
+						droppingLine = false;
+						text = text.slice(end + 1);
+					}
+					buffer += text;
 					const lines = buffer.split("\n");
 					buffer = lines.pop() || "";
 					for (const line of lines) {
 						tracker?.onLine(line);
 						processLine(line);
 					}
+					// A child emitting a giant line or no newline at all would grow `buffer`
+					// without a ceiling; discard an over-cap partial line up to its newline.
+					if (buffer.length > MAX_LINE_BUFFER_CHARS) {
+						droppingLine = true;
+						buffer = "";
+					}
 				});
 				proc.stdout.on("error", () => {});
 
 				proc.stderr.on("data", (data) => {
+					if (currentResult.stderr.length >= STDERR_CAP_CHARS) return;
 					currentResult.stderr += decodeStderr(data);
+					if (currentResult.stderr.length > STDERR_CAP_CHARS) {
+						currentResult.stderr = `${currentResult.stderr.slice(0, STDERR_CAP_CHARS)}\n[stderr truncated after 256 KiB]`;
+					}
 				});
 				proc.stderr.on("error", () => {});
 
@@ -550,13 +648,17 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 				});
 
 				const killGroup = (sig: NodeJS.Signals): void => killProcessTree(proc, sig);
+				// proc.killed only reports that the signal was sent, not that the child died:
+				// a child ignoring SIGTERM would run (and spend) forever. Escalate on a timer
+				// that the 'close' handler clears once the child has actually exited.
+				const terminateGroup = (): void => {
+					killGroup("SIGTERM");
+					if (!killTimer) killTimer = setTimeout(() => killGroup("SIGKILL"), 5000);
+				};
 				if (signal) {
 					onAbort = () => {
 						wasAborted = true;
-						killGroup("SIGTERM");
-						// proc.killed only reports that the signal was sent, not that the child died. Escalate
-						// on a timer that the 'close' handler clears once the child has actually exited.
-						killTimer = setTimeout(() => killGroup("SIGKILL"), 5000);
+						terminateGroup();
 					};
 					if (signal.aborted) onAbort();
 					else signal.addEventListener("abort", onAbort, { once: true });
@@ -588,7 +690,11 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 			currentResult.stopReason = undefined;
 			currentResult.errorMessage = undefined;
 			currentResult.stderr = "";
-			args[args.length - 1] = respawnTask(reason);
+			if (args.length >= 2 && args[args.length - 2] === "--prompt-file") {
+				args.splice(args.length - 2, 2, respawnTask(reason));
+			} else {
+				args[args.length - 1] = respawnTask(reason);
+			}
 			exitCode = await runAttempt();
 		}
 		// Se um respawn nem chegou a subir o processo, o tracker ainda está aberto (finish é idempotente).
@@ -596,6 +702,16 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 
 		currentResult.exitCode = exitCode;
 		if (wasAborted) throw new Error("Subagent was aborted");
+		if (outputSchema && structuredEnv[OUTPUT_FILE_ENV]) {
+			const value = readStructuredOutput(structuredEnv[OUTPUT_FILE_ENV]);
+			if (value === undefined) {
+				if (currentResult.exitCode === 0) currentResult.exitCode = 1;
+				// errorMessage is what the parent model reads first; the child's stderr is rarely empty (startup notices).
+				currentResult.errorMessage ||= `the child finished without calling ${STRUCTURED_OUTPUT_TOOL}`;
+			} else {
+				appendResultNote(currentResult, `Structured output (validated):\n${JSON.stringify(value, null, 2)}`);
+			}
+		}
 		appendPartialNote(currentResult, options.agentId ?? `run-${randomUUID().slice(0, 8)}`);
 		if (routed.note) appendResultNote(currentResult, routed.note);
 		if (respawns.length)
@@ -608,12 +724,43 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 	} finally {
 		tracker?.finish({ exitCode: 1, error: currentResult.errorMessage ?? "ended before the child finished" });
 		recordSpawnCost(currentResult.usage.cost);
+		reportSubagentUsage(options.onUsage, currentResult, agentName);
 		// Cleanup runs on abort too: it only removes a pristine worktree, so an
 		// interrupted agent's changes always survive.
 		if (worktree && (await cleanupAgentWorktree(runCwd, worktree)) === "kept") {
 			appendWorktreeNote(currentResult, worktree);
 		}
 		removeTmpPrompt(tmpPrompt);
+		removeTmpPrompt(tmpTaskFile);
+		if (structuredDir) fs.rmSync(structuredDir, { recursive: true, force: true });
 		if (sessionDir && !keepSession) fs.rmSync(sessionDir, { recursive: true, force: true });
+	}
+}
+
+function reportSubagentUsage(onUsage: RunAgentOptions["onUsage"], result: SingleResult, agentName: string): void {
+	if (!onUsage) return;
+	const u = result.usage;
+	const totalTokens = u.input + u.output + u.cacheRead + u.cacheWrite;
+	if (!(u.cost > 0 || totalTokens > 0)) return;
+	const assistants = result.messages.filter((m): m is AssistantMessage => m.role === "assistant");
+	const lastAssistant = assistants.at(-1);
+	const provider = lastAssistant?.provider ?? "subagent";
+	const model = result.model ?? lastAssistant?.model ?? agentName;
+	const usages = assistants.map((m) => m.usage).filter((usage): usage is Usage => usage !== undefined);
+	const combined: Usage =
+		usages.length > 0
+			? usages.reduce((acc, next) => combineUsage(acc, next))
+			: {
+					input: u.input,
+					output: u.output,
+					cacheRead: u.cacheRead,
+					cacheWrite: u.cacheWrite,
+					totalTokens,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: u.cost },
+				};
+	try {
+		onUsage(provider, model, combined, agentName);
+	} catch {
+		// Accounting must never fail the subagent run it measures.
 	}
 }

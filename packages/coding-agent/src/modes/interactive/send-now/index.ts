@@ -1,6 +1,7 @@
 // nycode: K22 send-now (Ctrl+Enter / Ctrl+X Ctrl+S): aborts the running agent and `!bash`, waits for idle and submits the
 // draft through the native onSubmit; shift+backspace / shift+up / shift+down act on the queued messages. Background
 // subagent children are not touched.
+import { sendNowDetach } from "../../../extensions/_shared/seams/background-shell.ts";
 import {
 	dropLastQueued,
 	editorText,
@@ -31,11 +32,18 @@ type InputResult = { consume?: boolean; data?: string } | undefined;
 export interface SendNowHost extends QueueHost {
 	session: SessionView;
 	editor: QueueHost["editor"] & { handleInput(data: string): void; handleClaudeChord?(data: string): boolean };
-	defaultEditor: { onSubmit(text: string): unknown };
+	defaultEditor: { onSubmit(text: string, raw?: string): unknown };
 	renderer: { getFocusedComponent(): unknown };
 	keybindings: { matches(data: string, id: string): boolean };
 	clearAllQueues(): unknown;
 	addExtensionTerminalInputListener(handler: (data: string) => InputResult): () => void;
+	/** Optional hook to detach long-running foreground tools to background instead of aborting them. */
+	detachLongRunning?: () => Promise<boolean | number> | boolean | number;
+}
+
+export interface SendNowOptions {
+	/** Optional detach callback overriding host/slot detach behavior. */
+	detach?: () => Promise<boolean | number> | boolean | number;
 }
 
 const inflight = new WeakSet<object>();
@@ -57,15 +65,28 @@ function restore(host: SendNowHost, session: SessionView, editor: SendNowHost["e
 	return `recuperável neste aviso local (editor sem histórico):\n${captured}`;
 }
 
-/** Aborts the agent and the `!bash`, waits for idle; rejects on failure or at the limit. */
-async function cancelAndWait(session: SessionView, waitMs: number): Promise<void> {
+/** Detaches long-running work when configured, aborts any remaining run/bash, and waits for idle. */
+async function cancelAndWait(
+	session: SessionView,
+	waitMs: number,
+	detach?: () => Promise<boolean | number> | boolean | number,
+): Promise<void> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const limit = new Promise<never>((_, reject) => {
 		timer = setTimeout(() => reject(new Error(`o agente não ficou ocioso em ${waitMs / 1000}s`)), waitMs);
 	});
 	let stopped = false;
 	const work = (async () => {
-		if (session.isBashRunning) session.abortBash();
+		let detached = false;
+		if (detach && process.env.NYCODE_SEND_NOW_DETACH !== "0") {
+			try {
+				const result = await detach();
+				detached = typeof result === "number" ? result > 0 : Boolean(result);
+			} catch {
+				// Fall back to standard abort when detaching fails.
+			}
+		}
+		if (!detached && session.isBashRunning) session.abortBash();
 		// Usage-limit wait of auto-resume: outside the agent run the core abort does not wake it.
 		try {
 			(globalThis as { __piAutoResumeCancel?: () => void }).__piAutoResumeCancel?.();
@@ -84,8 +105,8 @@ async function cancelAndWait(session: SessionView, waitMs: number): Promise<void
 	}
 }
 
-/** Sends the queue and the draft now: takes the human queues, cancels what runs and submits the captured text. */
-export async function sendNow(host: SendNowHost, waitMs = WAIT_MS): Promise<void> {
+/** Sends the queue and the draft now: takes the human queues, detaches or cancels what runs and submits the captured text. */
+export async function sendNow(host: SendNowHost, waitMs = WAIT_MS, options?: SendNowOptions): Promise<void> {
 	if (inflight.has(host)) return;
 	const { session, editor } = host;
 	let queued: { steering: string[]; followUp: string[] };
@@ -95,9 +116,10 @@ export async function sendNow(host: SendNowHost, waitMs = WAIT_MS): Promise<void
 		host.showError?.(`Enviar agora falhou ao ler as filas (${message(err)}); nada foi retirado.`);
 		return;
 	}
-	const captured = [[...queued.steering, ...queued.followUp].join("\n\n"), editorText(editor)]
-		.filter((t) => t.trim())
-		.join("\n\n");
+	const queuedText = [...queued.steering, ...queued.followUp].join("\n\n");
+	const captured = [queuedText, editorText(editor)].filter((t) => t.trim()).join("\n\n");
+	// What the user saw: paste markers unexpanded, so a pasted `!` is never run as a shell command.
+	const raw = [queuedText, editor.getText()].filter((t) => t.trim()).join("\n\n");
 	if (!captured.trim()) return;
 	inflight.add(host);
 	try {
@@ -109,8 +131,9 @@ export async function sendNow(host: SendNowHost, waitMs = WAIT_MS): Promise<void
 		}
 		editor.setText("");
 		host.updatePendingMessagesDisplay?.();
+		const detach = options?.detach ?? host.detachLongRunning ?? sendNowDetach.get();
 		try {
-			await cancelAndWait(session, waitMs);
+			await cancelAndWait(session, waitMs, detach);
 		} catch (err) {
 			const where = restore(host, session, editor, captured);
 			host.showError?.(
@@ -124,7 +147,7 @@ export async function sendNow(host: SendNowHost, waitMs = WAIT_MS): Promise<void
 			return;
 		}
 		try {
-			await host.defaultEditor.onSubmit(captured);
+			await host.defaultEditor.onSubmit(captured, raw);
 		} catch (err) {
 			const where = restore(host, session, editor, captured);
 			host.showError?.(`Enviar agora falhou ao submeter (${message(err)}); rascunho ${where}.`);

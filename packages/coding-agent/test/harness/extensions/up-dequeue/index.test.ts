@@ -231,3 +231,10 @@ test("fila: item escolhido em destaque; fora da janela de MAX_SHOWN ela rola at�
 	assert.match(longa[0], /<d>3<\/d>/, "a janela começa no 3º");
 	assert.deepEqual(restyleQueue(native("Steering: s1"), 120, tb, 7), restyleQueue(native("Steering: s1"), 120, tb));
 });
+
+test("S02R4-2: restyleQueue preserva linhas ' ↳ ...' de outros componentes enquanto remove apenas a dica nativa", () => {
+	const foreign = " ↳ comando produziu esta linha";
+	const out = restyleQueue([foreign, ...native("Steering: roda os testes")], 90, st);
+	assert.equal(out[0], foreign);
+	assert.ok(!out.some((l) => l.includes("to edit all queued messages")));
+});

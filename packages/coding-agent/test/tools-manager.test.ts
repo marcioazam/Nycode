@@ -1,11 +1,27 @@
 import type * as ChildProcess from "node:child_process";
+import type * as Crypto from "node:crypto";
 import type * as Fs from "node:fs";
 import type * as Os from "node:os";
-import { arch, platform } from "os";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { ensureTool, getLatestVersion, type ToolStatus } from "../src/utils/tools-manager.ts";
+import { spawnSync } from "child_process";
+import { createHash, type Hash } from "crypto";
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "fs";
+import { arch, platform, tmpdir } from "os";
+import { basename, join } from "path";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import type * as Config from "../src/config.ts";
+import { ensureTool, getLatestVersion, PINNED_TOOL_SHA256, type ToolStatus } from "../src/utils/tools-manager.ts";
 
 const originalOffline = process.env.NYCODE_OFFLINE;
+const binDirState = vi.hoisted(() => ({ path: "" }));
+
+vi.mock("../src/config.ts", async (importOriginal) => {
+	const actual = await importOriginal<typeof Config>();
+	binDirState.path = mkdtempSync(join(tmpdir(), "nycode-tools-manager-test-"));
+	return {
+		...actual,
+		getBinDir: () => binDirState.path,
+	};
+});
 
 vi.mock("fs", async (importOriginal) => {
 	const actual = await importOriginal<typeof Fs>();
@@ -13,6 +29,11 @@ vi.mock("fs", async (importOriginal) => {
 		...actual,
 		existsSync: vi.fn(() => false),
 	};
+});
+
+vi.mock("crypto", async (importOriginal) => {
+	const actual = await importOriginal<typeof Crypto>();
+	return { ...actual, createHash: vi.fn(actual.createHash) };
 });
 
 vi.mock("os", async (importOriginal) => {
@@ -38,6 +59,15 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.mocked(arch).mockReturnValue("x64");
 	vi.mocked(platform).mockReturnValue("linux");
+	vi.mocked(existsSync).mockReset().mockReturnValue(false);
+	vi.mocked(createHash).mockRestore();
+	vi.mocked(spawnSync)
+		.mockReset()
+		.mockReturnValue({ error: new Error("not found") } as never);
+});
+
+afterAll(() => {
+	if (binDirState.path) rmSync(binDirState.path, { recursive: true, force: true });
 });
 
 function redirectResponse(location: string): Response {
@@ -171,5 +201,80 @@ describe("ensureTool", () => {
 				message: `ripgrep not found. Automatic download is not supported on linux/${architecture}. Install ripgrep with your system package manager.`,
 			},
 		]);
+	});
+
+	it("serializes concurrent installs of the same tool and uses a unique temp archive path", async () => {
+		delete process.env.NYCODE_OFFLINE;
+
+		let archiveDownloadCount = 0;
+		const archivePathsSeen: string[] = [];
+		let releaseFirstDownload: (() => void) | undefined;
+		const firstDownloadStarted = new Promise<void>((resolve) => {
+			releaseFirstDownload = resolve;
+		});
+		let allowFinishDownload: (() => void) | undefined;
+		const gate = new Promise<void>((resolve) => {
+			allowFinishDownload = resolve;
+		});
+
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(async (input: string | URL) => {
+				const url = String(input);
+				if (url.endsWith("/releases/latest")) {
+					return redirectResponse("https://github.com/sharkdp/fd/releases/tag/v10.4.2");
+				}
+				archiveDownloadCount++;
+				releaseFirstDownload?.();
+				await gate;
+				return new Response(new Uint8Array([1, 2, 3, 4]), { status: 200 });
+			}),
+		);
+
+		let installedPath: string | undefined;
+		vi.mocked(existsSync).mockImplementation((target) => {
+			const p = String(target);
+			if (installedPath && p === installedPath) return true;
+			if (!p.includes("extract_tmp_")) return false;
+			try {
+				statSync(p);
+				return true;
+			} catch {
+				return false;
+			}
+		});
+
+		vi.mocked(spawnSync).mockImplementation(((command: string, args?: readonly string[]) => {
+			if (command === "tar" && args) {
+				const archivePath = args[1];
+				const extractDir = args[3];
+				archivePathsSeen.push(archivePath);
+				// Archive must still exist on disk when tar runs.
+				statSync(archivePath);
+				writeFileSync(join(extractDir, "fd"), "#!/bin/sh\n");
+				return { status: 0, stdout: Buffer.alloc(0), stderr: Buffer.alloc(0) };
+			}
+			return { error: new Error("not found") };
+		}) as never);
+
+		// The fake archive bytes cannot match the pinned digest, so the hash reports it: this test is about the race.
+		const pinned = PINNED_TOOL_SHA256.fd.targets["x86_64-unknown-linux-musl.tar.gz"];
+		vi.mocked(createHash).mockImplementation(() => ({ update: () => ({ digest: () => pinned }) }) as unknown as Hash);
+
+		const firstCall = ensureTool("fd");
+		await firstDownloadStarted;
+		const secondCall = ensureTool("fd");
+		allowFinishDownload?.();
+
+		const [firstResult, secondResult] = await Promise.all([firstCall, secondCall]);
+		installedPath = firstResult;
+
+		expect(firstResult).toBeDefined();
+		expect(secondResult).toBe(firstResult);
+		expect(archiveDownloadCount).toBe(1);
+		expect(archivePathsSeen).toHaveLength(1);
+		expect(basename(archivePathsSeen[0])).not.toBe(
+			`fd-v${PINNED_TOOL_SHA256.fd.version}-x86_64-unknown-linux-musl.tar.gz`,
+		);
 	});
 });

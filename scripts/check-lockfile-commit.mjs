@@ -30,10 +30,30 @@ function packageLabel(lockPath, entry) {
 	return entry?.version ? `${name}@${entry.version}` : name;
 }
 
+const ALLOWED_WORKSPACE_METADATA_FIELDS = new Set(["name", "version", "license", "bin", "engines", "os", "cpu"]);
+const WORKSPACE_DEPENDENCY_MAP_FIELDS = new Set([
+	"dependencies",
+	"devDependencies",
+	"optionalDependencies",
+	"peerDependencies",
+	"peerDependenciesMeta",
+]);
+
+function isPlainObject(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function getLockfilePackageChanges() {
 	const before = readJsonFromGit("HEAD:package-lock.json");
 	const after = readJsonFromGit(":package-lock.json");
 	if (!before?.packages || !after?.packages) return undefined;
+
+	const workspacePackageNames = new Set();
+	for (const [lockPath, entry] of Object.entries(before.packages)) {
+		if (isWorkspacePackagePath(lockPath) && typeof entry?.name === "string" && entry.name.length > 0) {
+			workspacePackageNames.add(entry.name);
+		}
+	}
 
 	const changes = [];
 	const paths = new Set([...Object.keys(before.packages), ...Object.keys(after.packages)]);
@@ -44,15 +64,47 @@ function getLockfilePackageChanges() {
 			changes.push({ lockPath, oldEntry, newEntry });
 		}
 	}
-	return changes;
+	return { changes, workspacePackageNames };
 }
 
 function isWorkspacePackagePath(lockPath) {
-	return lockPath.startsWith("packages/");
+	return lockPath.startsWith("packages/") && !lockPath.includes("node_modules/");
 }
 
-function hasOnlyWorkspacePackageChanges(changes) {
-	return changes.length > 0 && changes.every((change) => isWorkspacePackagePath(change.lockPath));
+function isAllowedWorkspaceDependencySpec(field, spec) {
+	if (spec === undefined) return true;
+	if (field === "peerDependenciesMeta") return isPlainObject(spec);
+	return typeof spec === "string" && !/^(?:npm:|https?:|git\+|github:|file:)/i.test(spec);
+}
+
+function isWorkspaceMetadataOnlyChange(change, workspacePackageNames) {
+	if (!isWorkspacePackagePath(change.lockPath)) return false;
+	if (!isPlainObject(change.oldEntry) || !isPlainObject(change.newEntry)) return false;
+
+	const fields = new Set([...Object.keys(change.oldEntry), ...Object.keys(change.newEntry)]);
+	for (const field of fields) {
+		const oldValue = change.oldEntry[field];
+		const newValue = change.newEntry[field];
+		if (JSON.stringify(oldValue) === JSON.stringify(newValue)) continue;
+		if (ALLOWED_WORKSPACE_METADATA_FIELDS.has(field)) continue;
+		if (!WORKSPACE_DEPENDENCY_MAP_FIELDS.has(field)) return false;
+
+		const oldMap = oldValue === undefined ? {} : oldValue;
+		const newMap = newValue === undefined ? {} : newValue;
+		if (!isPlainObject(oldMap) || !isPlainObject(newMap)) return false;
+
+		const depNames = new Set([...Object.keys(oldMap), ...Object.keys(newMap)]);
+		for (const depName of depNames) {
+			if (JSON.stringify(oldMap[depName]) === JSON.stringify(newMap[depName])) continue;
+			if (!workspacePackageNames.has(depName)) return false;
+			if (!isAllowedWorkspaceDependencySpec(field, newMap[depName])) return false;
+		}
+	}
+	return true;
+}
+
+function hasOnlyWorkspacePackageChanges(changes, workspacePackageNames) {
+	return changes.length > 0 && changes.every((change) => isWorkspaceMetadataOnlyChange(change, workspacePackageNames));
 }
 
 function summarizeLockfileChange(changes) {
@@ -88,8 +140,8 @@ if (allowed) {
 	process.exit(0);
 }
 
-const changes = getLockfilePackageChanges();
-if (changes && hasOnlyWorkspacePackageChanges(changes)) {
+const diff = getLockfilePackageChanges();
+if (diff && hasOnlyWorkspacePackageChanges(diff.changes, diff.workspacePackageNames)) {
 	console.error("package-lock.json only updates workspace package metadata; allowing commit.");
 	process.exit(0);
 }
@@ -102,7 +154,7 @@ console.error("  - confirm npm age gates were active for resolution");
 console.error("  - review any new lifecycle scripts in the dependency tree");
 console.error("  - regenerate/check coding-agent install lock if release deps changed");
 
-const summary = changes ? summarizeLockfileChange(changes) : [];
+const summary = diff ? summarizeLockfileChange(diff.changes) : [];
 if (summary.length > 0) {
 	console.error("");
 	console.error("Detected package version changes:");

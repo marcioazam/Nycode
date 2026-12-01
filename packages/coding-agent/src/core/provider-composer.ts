@@ -376,6 +376,19 @@ function adaptOAuth(config: ExtensionOAuthConfig): OAuthAuth {
 	};
 }
 
+/**
+ * Normalize an API key before placing it in an HTTP `Authorization: Bearer ...` header:
+ * strips surrounding whitespace, duplicate leading `Bearer ` prefixes, and non-token control characters
+ * that would make `undici` throw `Invalid character in header content`.
+ */
+export function normalizeBearerToken(rawKey: string): string {
+	let token = rawKey.trim();
+	while (/^bearer\s+/i.test(token)) {
+		token = token.replace(/^bearer\s+/i, "").trim();
+	}
+	return token.replace(/[^\x21-\x7e]+/g, "");
+}
+
 function withConfiguredAuth(
 	auth: ModelAuth,
 	headers: Record<string, string> | undefined,
@@ -384,8 +397,9 @@ function withConfiguredAuth(
 	let mergedHeaders: ProviderHeaders | undefined =
 		auth.headers || headers ? { ...auth.headers, ...headers } : undefined;
 	if (authHeader) {
-		if (!auth.apiKey) throw new Error("authHeader requires a resolved API key");
-		mergedHeaders = { ...mergedHeaders, Authorization: `Bearer ${auth.apiKey}` };
+		const token = auth.apiKey ? normalizeBearerToken(auth.apiKey) : "";
+		if (!token) throw new Error("authHeader requires a resolved API key");
+		mergedHeaders = { ...mergedHeaders, Authorization: `Bearer ${token}` };
 	}
 	return { ...auth, headers: mergedHeaders };
 }

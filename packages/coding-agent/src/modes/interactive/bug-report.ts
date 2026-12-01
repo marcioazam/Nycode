@@ -132,12 +132,28 @@ async function promptForOptions(
 	}
 	const description = hint.trim();
 	const gatewayUrl = getRadiusGatewayUrl();
+	let gatewayHost: string | undefined;
+	if (gatewayUrl) {
+		try {
+			const parsed = new URL(gatewayUrl);
+			if (parsed.host) {
+				gatewayHost = parsed.host;
+			}
+		} catch {
+			gatewayHost = undefined;
+		}
+	}
 	const exportNote = "Export writes a zip archive to the current directory";
+	const deliveryNote = gatewayHost
+		? `Upload sends the report to ${gatewayHost}. ${exportNote} instead.`
+		: gatewayUrl
+			? `${exportNote}; upload disabled because NYCODE_RADIUS_GATEWAY is not a valid URL.`
+			: `${exportNote}; upload needs NYCODE_RADIUS_GATEWAY.`;
 	const delivery = await choose(
 		context,
 		"Bug report",
-		gatewayUrl ? ["Upload Report", "Export as Zip", "Cancel"] : ["Export as Zip", "Cancel"],
-		`Description: ${description || "none"}\nTranscript: ${includeSession ? "included" : "not included"}\nSummary: ${includeSummary ? `written by ${context.session.model?.name ?? "the current model"}` : "none"}\n\n${gatewayUrl ? `Upload sends the report to ${new URL(gatewayUrl).host}. ${exportNote} instead.` : `${exportNote}; upload needs NYCODE_RADIUS_GATEWAY.`}`,
+		gatewayHost ? ["Upload Report", "Export as Zip", "Cancel"] : ["Export as Zip", "Cancel"],
+		`Description: ${description || "none"}\nTranscript: ${includeSession ? "included" : "not included"}\nSummary: ${includeSummary ? `written by ${context.session.model?.name ?? "the current model"}` : "none"}\n\n${deliveryNote}`,
 	);
 	if (!delivery || delivery === "Cancel") return undefined;
 	return {

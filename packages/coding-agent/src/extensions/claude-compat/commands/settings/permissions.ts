@@ -9,7 +9,7 @@ import { PLAN_MODE_CHANNEL } from "../../permissions/plan-bridge.ts";
 import { installPermissionModes, sinkFor } from "../../permissions/wiring.ts";
 
 export { PLAN_MODE_CHANNEL };
-const MODE_WORDS = ["ask", "default", "manual", "auto", "acceptedits", "plan"];
+const MODE_WORDS = ["ask", "default", "manual", "auto", "acceptedits", "plan", "dontask", "dont-ask"];
 type Events = Pick<ExtensionAPI, "events">;
 
 /** Observa o plan mode pelo barramento do nycode (sem importar o módulo dele). */
@@ -72,7 +72,7 @@ export function createPermissions(
 					`Plan mode: ${planActive() ? "ativo" : "inativo"}${st ? "" : ` | bypass: ${bypass ? "ligado (nycode --safe ou /bypass desliga)" : "desligado"}`}`,
 					`Ferramentas ativas (${active.length}): ${active.join(", ")}`,
 					disabled.size ? `Desligadas por este comando: ${[...disabled].join(", ")}` : "",
-					"Uso: /permissions ask|auto|plan|status · bypass on|off · tools on|off <ferramenta>. Deny, segredos e guardas não mudam em nenhum modo.",
+					"Uso: /permissions ask|auto|plan|dontAsk|status · bypass on|off · tools on|off <ferramenta>. Deny, segredos e guardas não mudam em nenhum modo.",
 				]
 					.filter(Boolean)
 					.join("\n"),
@@ -81,7 +81,7 @@ export function createPermissions(
 		}
 		if (sub !== "tools" || (verb !== "on" && verb !== "off") || !name)
 			return void ctx.ui.notify(
-				"Uso: /permissions [status] | ask|auto|plan | bypass on|off | tools on|off <ferramenta>",
+				"Uso: /permissions [status] | ask|auto|plan|dontAsk | bypass on|off | tools on|off <ferramenta>",
 				"error",
 			);
 		if (planActive()) return void ctx.ui.notify("Plan mode ativo: as ferramentas não podem ser alteradas.", "error");

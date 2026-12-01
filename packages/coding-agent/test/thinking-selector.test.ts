@@ -52,4 +52,16 @@ describe("thinking selector", () => {
 		selector.handleInput("\x12");
 		expect(saveDefault).toHaveBeenCalledWith("medium");
 	});
+
+	it("submits the highlighted item when tui.select.confirm is rebound away from Enter", () => {
+		setKeybindings(new KeybindingsManager({ "tui.select.confirm": "ctrl+y" }));
+		const onSelect = vi.fn();
+		const selector = new ThinkingSelectorComponent("medium", ["medium", "high"], onSelect, () => {});
+
+		selector.handleInput("h");
+		selector.handleInput("i");
+		selector.handleInput("\r");
+
+		expect(onSelect).toHaveBeenCalledWith("high");
+	});
 });

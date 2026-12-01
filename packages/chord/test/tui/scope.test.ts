@@ -21,7 +21,7 @@ import {
 } from "../../src/index.ts";
 import { NO_TRANSLATIONS } from "../../src/surfaces/translations.ts";
 import { TuiScope } from "../../src/tui/scope.ts";
-import { Desk, desk, expectCollected } from "../support.ts";
+import { Desk, delivered, desk, expectCollected, flushed, transported } from "../support.ts";
 
 const Notes = local("test.notes", {
 	version: 1,
@@ -83,8 +83,12 @@ describe("a component's scope", () => {
 		scope.dispose();
 		expect(notes.state.value.kind).toBe("ended");
 		const after = changes;
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		const again = await h.get(Notes, {}, context);
+		await again.write("third", context);
+		await delivered();
+		await flushed();
 		expect(changes).toBe(after);
+		again.release();
 		await h.close(context);
 	});
 
@@ -114,14 +118,16 @@ describe('a scope\'s reference in one variant (decision "C15 stands; the UI bind
 		expect(reader()).toBeUndefined();
 		await until(() => reader() === held);
 		expect(editor()).toBeUndefined();
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await transported();
+		await delivered();
 		const before = changes;
 		// Another allowed value while it is held: loading, then live in the other variant.
 		await admit("editor");
 		await until(() => editor() === held);
 		await editor()!.write("edited", context);
 		expect(reader()).toBeUndefined();
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await transported();
+		await delivered();
 		// One watch of the reference's state, whoever asked for it: a redraw per state.
 		expect(changes - before).toBe(2);
 		await admit("none");
@@ -181,9 +187,15 @@ describe('a scope\'s event subscriptions (decision "Events: fire-and-forget memb
 		expect(changes).toBe(before);
 		scope.dispose();
 		const again = await created.get(Notes, {}, context);
+		const control: string[] = [];
+		await again.written.on(({ value }) => void control.push(value), context);
 		await again.write("b", context);
-		await new Promise((resolve) => setTimeout(resolve, 5));
+		await until(() => control.includes("b"));
+		await delivered();
+		await flushed();
 		expect(seen).toEqual(["a"]);
+		again.release();
+		await created.close(context);
 	});
 });
 

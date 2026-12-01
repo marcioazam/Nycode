@@ -607,6 +607,52 @@ describe("TuiAltScreen", () => {
 		tui.stop();
 	});
 
+	it("ends a scrollbar drag when the release lands on an overlay opened mid-drag", async () => {
+		const terminal = new RecordingTerminal(80, 12);
+		const tui = new TuiAltScreen(terminal);
+		const presses: Array<{ x: number; y: number }> = [];
+		const content = new MouseRegion(
+			new Text(Array.from({ length: 60 }, (_, index) => `line ${index + 1}`).join("\n"), 0, 0),
+			(event) => {
+				if (event.type !== "press") return undefined;
+				presses.push({ x: event.x, y: event.y });
+				return { handled: true };
+			},
+		);
+		const scrollView = new ScrollView(content, { primary: true, scrollbar: "always" });
+		tui.setLayoutRoot(scrollView);
+		tui.start();
+		try {
+			await terminal.waitForRender();
+			assert.strictEqual(scrollView.scrollTop, 0);
+
+			// Start dragging the scrollbar on column 80, row 6.
+			terminal.sendInput("\x1b[<0;80;6M");
+			await terminal.waitForRender();
+			const scrollAfterStart = scrollView.scrollTop;
+			assert.ok(scrollAfterStart > 0);
+
+			// Open transcript search overlay (top-right) mid-drag, then release over it.
+			terminal.sendInput("\x1b[102;6u");
+			await terminal.waitForRender();
+			terminal.sendInput("\x1b[<0;70;2m");
+			await terminal.waitForRender();
+
+			// Plain motion outside the overlay must not keep scrolling.
+			terminal.sendInput("\x1b[<35;5;12M");
+			await terminal.waitForRender();
+			assert.strictEqual(scrollView.scrollTop, scrollAfterStart);
+
+			// Next press outside the overlay must reach the component instead of continuing the drag.
+			terminal.sendInput("\x1b[<0;5;10M");
+			await terminal.waitForRender();
+			assert.strictEqual(scrollView.scrollTop, scrollAfterStart);
+			assert.strictEqual(presses.length, 1);
+		} finally {
+			tui.stop();
+		}
+	});
+
 	// #9758: wheel line counts can change at runtime; Alt keeps its multiplier.
 	it("applies runtime wheel line count updates", async () => {
 		const terminal = new VirtualTerminal(20, 4);
@@ -2416,5 +2462,85 @@ describe("TuiAltScreen", () => {
 		await terminal.waitForRender();
 		assert.ok(tui.viewportTop < topWithoutMenu);
 		tui.stop();
+	});
+
+	it("keeps fullscreen base rows, selection, and jump-to-end aligned with an overlay taller than the terminal (S06G2R1-001)", async () => {
+		const terminal = new VirtualTerminal(80, 24);
+		const copied: string[] = [];
+		const indicator = " ↓ Jump to end ";
+		const tui = new TuiAltScreen(terminal, undefined, undefined, {
+			scrollToEndIndicator: () => indicator,
+			copySelection: async (text) => {
+				copied.push(text);
+				return true;
+			},
+		});
+		const lines = Array.from({ length: 40 }, (_, index) => `row-${String(index + 1).padStart(2, "0")}`);
+		const transcript = new ScrollView(new Text(lines.join("\n"), 0, 0), { follow: "end", primary: true });
+		tui.setLayoutRoot(transcript);
+		tui.start();
+		try {
+			await terminal.waitForRender();
+
+			// Scroll up so the jump-to-end indicator renders on the last viewport row.
+			terminal.sendInput("\x1b[<64;1;1M");
+			await terminal.waitForRender();
+			assert.strictEqual(transcript.isFollowingEnd, false);
+
+			const beforeViewport = terminal.getViewport();
+			const firstBefore = beforeViewport[0]!.slice(0, 6);
+			const lastBefore = beforeViewport[23]!.slice(0, 6);
+			const indicatorCol = beforeViewport[23]!.indexOf(indicator);
+			assert.ok(indicatorCol >= 0, "jump-to-end indicator should be visible on row 23");
+
+			const tallOverlay = {
+				render: (width: number) =>
+					Array.from({ length: 30 }, (_, index) => `ov-${String(index + 1).padStart(2, "0")}`.padEnd(width, " ")),
+				invalidate() {},
+			};
+			// No maxHeight: overlay renders 30 lines on a 24-row terminal.
+			const handle = tui.showOverlay(tallOverlay, { width: "40%", anchor: "right-center" });
+			await terminal.waitForRender();
+
+			const withOverlay = terminal.getViewport();
+			assert.strictEqual(withOverlay[0]!.slice(0, 6), firstBefore, "top transcript row must not shift off screen");
+			assert.strictEqual(
+				withOverlay[23]!.slice(0, 6),
+				lastBefore,
+				"bottom transcript row must stay in place without blank padding rows",
+			);
+			assert.ok(withOverlay[23]!.includes(indicator), "jump-to-end indicator must remain on the bottom visual row");
+			assert.strictEqual(handle.getBounds()?.height, 24, "overlay height must be clamped to terminal rows");
+
+			// Drag-select visible text on row 0 and row 22 outside the overlay (cols 1..6, 1-based).
+			terminal.sendInput("\x1b[<0;1;1M");
+			terminal.sendInput("\x1b[<32;6;1M");
+			terminal.sendInput("\x1b[<0;6;1m");
+			await terminal.waitForRender();
+			terminal.sendInput("\x1b[<0;1;23M");
+			terminal.sendInput("\x1b[<32;6;23M");
+			terminal.sendInput("\x1b[<0;6;23m");
+			await terminal.waitForRender();
+			assert.deepStrictEqual(copied, [withOverlay[0]!.slice(0, 6), withOverlay[22]!.slice(0, 6)]);
+
+			// Clicking the jump-to-end indicator at its displayed row/column scrolls to the end.
+			terminal.sendInput(`\x1b[<0;${indicatorCol + 2};24M`);
+			terminal.sendInput(`\x1b[<0;${indicatorCol + 2};24m`);
+			await terminal.waitForRender();
+			assert.strictEqual(transcript.isFollowingEnd, true);
+
+			// Also verify shrinking the terminal below an overlay's top margin never shifts base content.
+			handle.hide();
+			const marginedHandle = tui.showOverlay(tallOverlay, { width: "40%", margin: 12 });
+			await terminal.waitForRender();
+			terminal.resize(80, 10);
+			await terminal.waitForRender();
+			const shrunkViewport = terminal.getViewport();
+			assert.strictEqual(shrunkViewport.length, 10);
+			assert.strictEqual(shrunkViewport[9]!.slice(0, 6), "row-40");
+			marginedHandle.hide();
+		} finally {
+			tui.stop();
+		}
 	});
 });

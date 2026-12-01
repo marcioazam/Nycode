@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- Updated `LATEST_PROTOCOL_VERSION` to `"2026-07-28"` (keeping backward negotiation through `"2024-11-05"`), adding MCP Tasks (`createToolTask`, `getTask`, `getTaskResult`, `updateTask`, `cancelTask`), Elicitation (`elicitation/create` form/URL), Prompts (`listPrompts`, `getPrompt`), and `StdioMcpServer` (`createStdioMcpServer`)
+- Added root `anyOf`/`oneOf`/`allOf` flattening in `normalizeMcpInputSchema()`, 128-character tool name enforcement, and configurable 500k-char hard cap in `limitMcpContent()`
+- MCP input schema compaction (`compactMcpInputSchema`, `DEFAULT_MAX_MCP_INPUT_SCHEMA_BYTES = 5000`) in four passes with a lossy fallback
+- Same-origin redirect enforcement for MCP HTTP transports (`createSameOriginFetch`), so headers and bodies never leak cross-origin
+- OAuth issuer/client binding for stored tokens (`OAuthTokenBinding`), refusing refresh when the authorization server or `client_id` changes
+- `invalid_scope` retry that omits auto-discovered `scopes_supported`, and bounded pagination (`MAX_CURSOR_BYTES`, item cap) for list requests
+
+### Fixed
+
+- Added stdio flood detection, reserved prototype-key filtering, and payload size bounds against untrusted MCP servers
+- The streamable HTTP transport redacts the active bearer token from error messages
+- Input schemas omit defaulted properties from `required`, and image blocks returned as `data:<mime>;base64,` URIs are normalized to raw base64 with the declared image media type (ZCode audit findings 05 and 19)
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

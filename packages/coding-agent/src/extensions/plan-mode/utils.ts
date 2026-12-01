@@ -130,7 +130,6 @@ const UNSAFE_FLAGS: ReadonlyArray<readonly [head: RegExp, flag: RegExp]> = [
 	[/^\s*find\b/, FIND_ACTIONS],
 	// -o ends a cluster of value-less flags (-ro); in -to, o is -t's separator.
 	[/^\s*sort\b/, /\s(-[bdfghiMnRrsVcCmuz]*o|--output\b|--compress-program\b)/],
-	[/^\s*tree\b/, /\s-[a-zA-Z]*o/],
 	[/^\s*rg\b/, /\s--(pre|hostname-bin)\b/],
 	[/^\s*git\s/, /\s--output(=|\s|$)/],
 	// -x/--exec runs a command per result, -X/--exec-batch once for all; it may end a cluster
@@ -215,6 +214,33 @@ function gitRemoteWrites(args: string[]): boolean {
 	return subcommand !== undefined && !["show", "get-url"].includes(subcommand);
 }
 
+/** `tree` flags that take a separate value operand (so `-I -R` or `-P -o` is a pattern, not a flag). */
+const TREE_VALUE_FLAGS = new Set(["-P", "-I", "-L", "-H", "-T"]);
+
+/** `tree` writes files with `-o`/`--output` or `-R` (which writes `00Tree.html` per level). */
+function treeWrites(args: string[]): boolean {
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i];
+		if (arg === "--") break;
+		if (arg.startsWith("--")) {
+			if (arg === "--output" || arg.startsWith("--output=")) return true;
+			continue;
+		}
+		if (!arg.startsWith("-") || arg === "-") continue;
+		if (TREE_VALUE_FLAGS.has(arg)) {
+			i++;
+			continue;
+		}
+		// Short flag cluster: stop before any value-taking flag whose value is attached (e.g. `-Ifoo`, `-PREADME`).
+		for (let j = 1; j < arg.length; j++) {
+			const ch = arg[j];
+			if (ch === "o" || ch === "R") return true;
+			if (ch === "P" || ch === "I" || ch === "L" || ch === "H" || ch === "T") break;
+		}
+	}
+	return false;
+}
+
 /** Whether an allowlisted command carries a flag or operand that makes it write. */
 function writesThroughOperands(segment: string): boolean {
 	// Flags are read from the words the command receives: bash removes quotes first, so a
@@ -226,6 +252,7 @@ function writesThroughOperands(segment: string): boolean {
 		words.some((word) => word.startsWith("-") && flag.exec(` ${word}`)?.index === 0);
 	if (UNSAFE_FLAGS.some(([head, flag]) => head.test(segment) && flagged(flag))) return true;
 	const [command = "", subcommand = "", ...rest] = words;
+	if (command === "tree") return treeWrites(words.slice(1));
 	if (command === "uniq") return uniqWrites([subcommand, ...rest].filter(Boolean));
 	if (command !== "git") return false;
 	if (subcommand === "branch") return gitBranchWrites(rest);
@@ -607,6 +634,10 @@ export interface PlanToolPolicy {
 	userReadOnly: readonly string[];
 	/** Agent definitions to judge; defaults to the user-scope agents on disk. */
 	agents?: readonly AgentConfig[];
+	/** Session working directory (avoids global process.cwd()). */
+	cwd?: string;
+	/** Active session plan file; when set, write/edit is restricted strictly to this file. */
+	activePlanFile?: string;
 }
 
 const EMPTY_POLICY: PlanToolPolicy = { tools: [], userReadOnly: [] };
@@ -660,8 +691,15 @@ function agentRejection(agent: AgentConfig | undefined, policy: PlanToolPolicy):
 }
 
 /** Directory where plan mode may write its plan files. */
-export function plansDir(): string {
-	return process.env.NYCODE_PLANS_DIR || join(getAgentDir(), "plans");
+export function plansDir(configuredDir?: string, cwd?: string): string {
+	const envDir = process.env.NYCODE_PLANS_DIR?.trim();
+	if (envDir) return envDir;
+	const raw = configuredDir?.trim();
+	if (raw) {
+		const expanded = raw === "~" || raw.startsWith("~/") ? join(homedir(), raw.slice(1)) : raw;
+		return isAbsolute(expanded) ? resolve(expanded) : resolve(cwd ?? process.cwd(), expanded);
+	}
+	return join(getAgentDir(), "plans");
 }
 
 export interface ToolVerdict {
@@ -669,25 +707,43 @@ export interface ToolVerdict {
 	reason?: string;
 }
 
-function planFilePathVerdict(input: Record<string, unknown>, dir: string): ToolVerdict {
+function canonicalTarget(abs: string): { ok: true; real: string } | { ok: false; reason: string } {
+	try {
+		return { ok: true, real: realpathSync(abs) };
+	} catch {
+		// A dangling symlink would let write create its target outside the plans dir.
+		if (lstatSync(abs, { throwIfNoEntry: false })?.isSymbolicLink()) return { ok: false, reason: "dangling symlink" };
+		return { ok: true, real: join(realpathSync(dirname(abs)), abs.slice(dirname(abs).length + 1)) };
+	}
+}
+
+function planFilePathVerdict(
+	input: Record<string, unknown>,
+	dir: string,
+	cwd?: string,
+	activePlanFile?: string,
+): ToolVerdict {
 	const raw = input.path;
 	if (typeof raw !== "string" || raw === "") return { ok: false, reason: "missing path" };
 	const expanded = raw === "~" || raw.startsWith("~/") ? join(homedir(), raw.slice(1)) : raw;
-	const abs = isAbsolute(expanded) ? resolve(expanded) : resolve(process.cwd(), expanded);
+	const abs = isAbsolute(expanded) ? resolve(expanded) : resolve(cwd ?? process.cwd(), expanded);
 	if (!abs.endsWith(".md")) return { ok: false, reason: "only .md plan files" };
 	try {
 		mkdirSync(dir, { recursive: true });
 		const root = realpathSync(dir);
-		let real: string;
-		try {
-			real = realpathSync(abs); // follows a symlink at the leaf
-		} catch {
-			// A dangling symlink would let write create its target outside the plans dir.
-			if (lstatSync(abs, { throwIfNoEntry: false })?.isSymbolicLink())
-				return { ok: false, reason: "dangling symlink" };
-			real = join(realpathSync(dirname(abs)), abs.slice(dirname(abs).length + 1));
+		const target = canonicalTarget(abs);
+		if (!target.ok) return target;
+		if (!target.real.startsWith(root + sep)) {
+			return { ok: false, reason: `only .md files inside ${dir}` };
 		}
-		if (real.startsWith(root + sep)) return { ok: true };
+		if (activePlanFile) {
+			const expected = canonicalTarget(resolve(activePlanFile));
+			if (!expected.ok) return expected;
+			if (target.real !== expected.real) {
+				return { ok: false, reason: `only active plan file ${activePlanFile}` };
+			}
+		}
+		return { ok: true };
 	} catch {
 		// unresolvable parent or unwritable plans dir: refuse below
 	}
@@ -706,7 +762,7 @@ function subagentVerdict(input: Record<string, unknown>, policy: PlanToolPolicy)
 	if (input.agentScope !== undefined && input.agentScope !== "user")
 		return { ok: false, reason: "only agentScope user" };
 	if (names.length === 0) return { ok: true };
-	const agents = policy.agents ?? discoverAgents(process.cwd(), "user").agents;
+	const agents = policy.agents ?? discoverAgents(policy.cwd ?? process.cwd(), "user").agents;
 	const bad = names.flatMap((n) => {
 		const why =
 			typeof n === "string"
@@ -729,6 +785,8 @@ export function isPlanModeToolAllowed(
 ): ToolVerdict {
 	if (toolName.startsWith("mcp__")) return mcpToolVerdict(toolName, policy);
 	if (toolName === "subagent") return subagentVerdict(input ?? {}, policy);
-	if (toolName === "write" || toolName === "edit") return planFilePathVerdict(input ?? {}, dir);
+	if (toolName === "write" || toolName === "edit") {
+		return planFilePathVerdict(input ?? {}, dir, policy.cwd, policy.activePlanFile);
+	}
 	return { ok: true };
 }

@@ -36,11 +36,15 @@ import {
 	type TodoTurnStateRequest,
 } from "../_shared/events/plan-mode-state.ts";
 import { stringEnum } from "../_shared/model/string-enum.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { setTodoWidgetMode, TODO_WIDGET_MODES, todoWidgetMode } from "../_shared/ui/todo-widget.ts";
 import { registerExternal } from "./external.ts";
+import { readTodoMode, shouldExposeTodoTool } from "./model-gate.ts";
 import { reconcilePlan } from "./plan-link.ts";
 import { readTodoSyncEnabled, registerStaleReminder } from "./stale-reminder.ts";
 import { isTerminal, todoProgress, toStatus } from "./status.ts";
+
+const safeLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
 type TodoAction = "add" | "start" | "complete" | "fail" | "block" | "cancel" | "confirm" | "delete" | "clear" | "list";
 /** Actions that close or park an item, and the status each one sets. */
@@ -201,11 +205,12 @@ class TodoListComponent {
 			for (const todo of this.todos) {
 				const glyph = statusName(todo.status, th);
 				const id = th.fg("accent", `#${todo.id}`);
-				const text = isTerminal(todo.status) ? th.fg("dim", todo.text) : th.fg("text", todo.text);
+				const safeText = safeLine(todo.text);
+				const text = isTerminal(todo.status) ? th.fg("dim", safeText) : th.fg("text", safeText);
 				let line = `  ${glyph} ${id} ${text}`;
-				if (todo.reason) line += ` ${th.fg("dim", `(${todo.reason})`)}`;
+				if (todo.reason) line += ` ${th.fg("dim", `(${safeLine(todo.reason)})`)}`;
 				if (todo.status === "in_progress" && todo.activeForm) {
-					const activeFormLabel = `(${todo.activeForm})`;
+					const activeFormLabel = `(${safeLine(todo.activeForm)})`;
 					line += ` ${th.fg("dim", activeFormLabel)}`;
 				}
 				lines.push(truncateToWidth(line, width));
@@ -240,7 +245,8 @@ const renderTodoListResult = (todoList: Todo[], expanded: boolean, theme: Theme)
 	const display = expanded ? todoList : todoList.slice(0, LIST_RESULT_PREVIEW);
 	for (const t of display) {
 		const idLabel = `#${t.id}`;
-		const itemText = isTerminal(t.status) ? theme.fg("dim", t.text) : theme.fg("muted", t.text);
+		const safeText = safeLine(t.text);
+		const itemText = isTerminal(t.status) ? theme.fg("dim", safeText) : theme.fg("muted", safeText);
 		listText += `\n${statusName(t.status, theme)} ${theme.fg("accent", idLabel)} ${itemText}`;
 	}
 	if (!expanded && todoList.length > LIST_RESULT_PREVIEW) {
@@ -284,8 +290,39 @@ export default function todoExtension(nycode: ExtensionAPI) {
 	/** Último estado do plano desta sessão; reaplicado depois de cada replay, que reconstrói a lista do zero. */
 	let plan: PlanStepsEvent | undefined;
 	let session: string | undefined;
+	let currentModelId: string | undefined;
+	let hasUiSession = false;
+	let gatedHidden = false;
 	const sessionOf = (ctx: ExtensionContext): string | undefined =>
 		(ctx.sessionManager as { getSessionId?: () => string }).getSessionId?.();
+
+	const syncTodoToolExposure = (): void => {
+		if (typeof nycode.getActiveTools !== "function" || typeof nycode.setActiveTools !== "function") return;
+		let settings: unknown;
+		try {
+			settings = nycode.getSettings();
+		} catch {
+			return;
+		}
+		const mode = readTodoMode(settings);
+		const expose = shouldExposeTodoTool({
+			mode,
+			modelId: currentModelId,
+			planExecuting: plan?.executing === true,
+			explicitToolsFlag: false,
+		});
+		const active = nycode.getActiveTools();
+		if (!Array.isArray(active)) return;
+		const hasTodo = active.includes(TOOL_NAME);
+		if (!expose && hasTodo && (hasUiSession || mode === "off")) {
+			gatedHidden = true;
+			nycode.setActiveTools(active.filter((name) => name !== TOOL_NAME));
+		} else if (expose && !hasTodo && gatedHidden) {
+			gatedHidden = false;
+			nycode.setActiveTools([...active, TOOL_NAME]);
+		}
+	};
+
 	/** Aplica o plano à lista; grava e publica só quando algo mudou. */
 	const applyPlan = (persist: boolean): void => {
 		if (!plan) return;
@@ -302,6 +339,7 @@ export default function todoExtension(nycode: ExtensionAPI) {
 		plan = data;
 		applyPlan(true);
 		if (!data.executing) plan = undefined; // os itens ligados já saíram; um replay posterior não os traz de volta
+		syncTodoToolExposure();
 	});
 
 	/**
@@ -354,9 +392,18 @@ export default function todoExtension(nycode: ExtensionAPI) {
 		const next = sessionOf(ctx);
 		if (next !== session) plan = plan?.session === next ? plan : undefined;
 		session = next;
+		hasUiSession = ctx.hasUI === true;
+		currentModelId = (ctx.model as { id?: string } | undefined)?.id;
+		gatedHidden = false;
 		reconstructState(ctx);
 		refresh();
 		applyPlan(true);
+		syncTodoToolExposure();
+	});
+	nycode.on("model_select", (event) => {
+		const model = (event as { model?: { id?: string } }).model;
+		currentModelId = model?.id;
+		syncTodoToolExposure();
 	});
 	nycode.on("session_tree", (_event, ctx) => replayAndRefresh(ctx));
 	nycode.on("session_compact", (_event, ctx) => replayAndRefresh(ctx));
@@ -528,17 +575,17 @@ export default function todoExtension(nycode: ExtensionAPI) {
 		},
 
 		renderCall(args, theme, _context) {
-			let text = theme.fg("toolTitle", theme.bold("todo ")) + theme.fg("muted", args.action);
+			let text = theme.fg("toolTitle", theme.bold("todo ")) + theme.fg("muted", safeLine(args.action));
 			if (args.id !== undefined) {
 				const idLabel = `#${args.id}`;
 				text += ` ${theme.fg("accent", idLabel)}`;
 			}
 			if (args.text) {
-				const textLabel = `"${args.text}"`;
+				const textLabel = `"${safeLine(args.text)}"`;
 				text += ` ${theme.fg("dim", textLabel)}`;
 			}
 			if (args.activeForm) {
-				const activeFormLabel = `(${args.activeForm})`;
+				const activeFormLabel = `(${safeLine(args.activeForm)})`;
 				text += ` ${theme.fg("dim", activeFormLabel)}`;
 			}
 			return new Text(text, 0, 0);
@@ -548,11 +595,11 @@ export default function todoExtension(nycode: ExtensionAPI) {
 			const details = result.details as TodoDetails | undefined;
 			if (!details) {
 				const text = result.content[0];
-				return new Text(text?.type === "text" ? text.text : "", 0, 0);
+				return new Text(text?.type === "text" ? sanitizarTextoPlano(text.text) : "", 0, 0);
 			}
 
 			if (details.error) {
-				return new Text(theme.fg("error", `Error: ${details.error}`), 0, 0);
+				return new Text(theme.fg("error", `Error: ${sanitizarTextoPlano(details.error)}`), 0, 0);
 			}
 
 			if (details.action === "list") {
@@ -560,7 +607,7 @@ export default function todoExtension(nycode: ExtensionAPI) {
 			}
 
 			const text = result.content[0];
-			const msg = text?.type === "text" ? text.text : "";
+			const msg = text?.type === "text" ? sanitizarTextoPlano(text.text) : "";
 			const nome =
 				details.action === "start"
 					? "in_progress"
@@ -605,7 +652,7 @@ export default function todoExtension(nycode: ExtensionAPI) {
 			// ui.custom() is terminal-only: with a UI but no terminal (RPC mode) it
 			// resolves undefined without showing anything, so notify the plain list.
 			if (ctx.mode !== "tui") {
-				ctx.ui.notify(plainTodoList(todos), "info");
+				ctx.ui.notify(sanitizarTextoPlano(plainTodoList(todos)), "info");
 				return;
 			}
 

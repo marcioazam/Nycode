@@ -9,6 +9,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { isPlanModeState, PLAN_MODE_CHANNEL } from "../../_shared/events/plan-mode-state.ts";
 import { repoRoot } from "../../_shared/project/project-root.ts";
 import type { AgentRunRequest } from "../../_shared/seams/agent-run.ts";
 import { userConfigDir } from "../../_shared/settings/config-dir.ts";
@@ -21,6 +22,7 @@ import {
 	memorySettingsFiles,
 	readMemorySettings,
 } from "../../memory/index.ts";
+import { launcherNoteArgs } from "../handback/index.ts";
 import {
 	type AgentConfig,
 	type AgentMemoryScope,
@@ -156,6 +158,7 @@ export function setKnownMcpAliases(aliases: ReadonlyArray<{ nycode: string; clau
 const CHILD_TOOL_NAMES = new Set([
 	"read",
 	"bash",
+	"powershell",
 	"edit",
 	"write",
 	"grep",
@@ -170,6 +173,20 @@ const CHILD_TOOL_NAMES = new Set([
 	"memory",
 	"slash_command",
 	"plan_mode_complete",
+	"lsp_diagnostics",
+	"lsp_hover",
+	"lsp_definition",
+	"lsp_references",
+	"lsp_symbols",
+	"codemode",
+	"tool_search",
+	"run",
+	"task_stop",
+	"monitor",
+	"subagent",
+	"team",
+	"plugin_skill",
+	"skill",
 ]);
 
 /** Claude: when no entry in a `tools` list resolves to a tool, the subagent fails
@@ -212,41 +229,151 @@ export function agentInvocationArgs(agent: AgentConfig, aliasModel?: string): st
 	// field or setting changes which agents skip them), to keep research fast.
 	if (agent.source === "builtin" && (agent.name === "Explore" || agent.name === "Plan"))
 		args.push("--no-context-files");
+	args.push(...launcherNoteArgs());
 	return args;
+}
+
+const PLAN_ACTIVE_SLOT = Symbol.for("nycode.plan-mode-active");
+const PLAN_CONTROLLER_SLOT = Symbol.for("nycode.plan-controller");
+let subscribedPlanModeActive: boolean | undefined;
+
+/** Explicitly tracks parent plan-mode state (e.g., from PLAN_MODE_CHANNEL events or tests). */
+export function setPlanModeActive(active: boolean | undefined): void {
+	subscribedPlanModeActive = active;
+}
+
+/** Subscribes to `PLAN_MODE_CHANNEL` so child spawn env mirrors live parent plan mode without mutating process.env. */
+export function bindPlanModeChannel(events: {
+	on(channel: string, listener: (data: unknown) => void): unknown;
+}): () => void {
+	const off = events.on(PLAN_MODE_CHANNEL, (data: unknown) => {
+		if (isPlanModeState(data)) subscribedPlanModeActive = data.active;
+	});
+	return () => {
+		subscribedPlanModeActive = undefined;
+		if (typeof off === "function") (off as () => void)();
+	};
+}
+
+/** Whether the parent session is currently in read-only plan mode. */
+export function isPlanModeActive(): boolean {
+	if (subscribedPlanModeActive !== undefined) return subscribedPlanModeActive;
+	const g = globalThis as Record<symbol, unknown>;
+	if (typeof g[PLAN_ACTIVE_SLOT] === "boolean") return g[PLAN_ACTIVE_SLOT];
+	const controller = g[PLAN_CONTROLLER_SLOT] as { active?: () => unknown } | undefined;
+	if (typeof controller?.active === "function") {
+		try {
+			if (controller.active() === true) return true;
+		} catch {
+			// Ignore stale controller slot
+		}
+	}
+	return process.env.NYCODE_PLAN_READONLY === "1";
+}
+
+/** Returns child-only env propagating read-only plan mode without mutating the parent process.env. */
+export function planReadOnlyEnv(planActive?: boolean): Record<string, string> {
+	return (planActive ?? isPlanModeActive()) ? { NYCODE_PLAN_READONLY: "1" } : {};
 }
 
 /** Claude's agent-frontmatter hooks ride to the child as env; the child's hooks
  * extension merges them for the run only (they die with the process, matching
  * "only while that subagent is running"). Stop converts to SubagentStop, the
- * event the child fires when it completes, as Claude documents. */
+ * event the child fires when it completes, as Claude documents. Also propagates
+ * NYCODE_PLAN_READONLY to the child env when parent plan mode is active. */
 export function agentHooksEnv(agent: AgentConfig, agentId: string): Record<string, string> {
-	if (!agent.hooks) return {};
+	const planEnv = planReadOnlyEnv();
+	if (!agent.hooks) return planEnv;
 	const hooks: Record<string, unknown> = { ...agent.hooks };
 	const stop = hooks.Stop;
 	delete hooks.Stop;
 	if (Array.isArray(stop))
 		hooks.SubagentStop = [...(Array.isArray(hooks.SubagentStop) ? (hooks.SubagentStop as unknown[]) : []), ...stop];
-	return { NYCODE_AGENT_HOOKS: JSON.stringify({ agent: agent.name, id: agentId, hooks }) };
+	return { ...planEnv, NYCODE_AGENT_HOOKS: JSON.stringify({ agent: agent.name, id: agentId, hooks }) };
 }
 
-/** This string becomes the whole of one argv element to the spawned child
- * (run.ts, `spawn(..., { shell: false })`). Linux's MAX_ARG_STRLEN, a per-argument
- * limit distinct from the much larger total ARG_MAX, is 128KiB; confirmed on a real
- * Linux host that a single argv string over it fails execve with E2BIG. Neither the
- * model's task text nor a SubagentStart hook's additionalContext is capped
- * upstream, so this is where the assembled string caps itself. The budget leaves
- * headroom under the hard limit for the "Task: " prefix, the notice below, and
- * platforms whose limit differs from Linux's. */
+/** Briefs larger than 32 KiB are delivered via `--prompt-file <tmpPath>` (0o600) instead
+ * of argv, avoiding Linux's 128 KiB MAX_ARG_STRLEN E2BIG failure without silent truncation. */
+export const PROMPT_FILE_THRESHOLD_BYTES = 32 * 1024;
+/** Hard safety cap on prompt-file briefs (4 MiB). */
+export const PROMPT_FILE_MAX_BYTES = 4 * 1024 * 1024;
+
+/** Keep exported for legacy callers; taskWithStartContext still honors Linux's argv cap. */
 const TASK_ARGV_MAX_BYTES = 96 * 1024;
+
+/** Assemble task text with optional SubagentStart hook contexts ahead of it. */
+export function assembleTaskText(task: string, contexts: string[], raw = false): string {
+	const context = contexts.filter(Boolean).join("\n");
+	if (raw) return context ? `${context}\n\n${task}` : task;
+	return context ? `${context}\n\nTask: ${task}` : `Task: ${task}`;
+}
 
 /** The task argument with any SubagentStart hook context ahead of it, per Claude:
  * "added to the subagent's context at the start of its conversation, before its
  * first prompt". Capped as one combined string, since either the context or the
  * task alone can already be oversized. */
 export function taskWithStartContext(task: string, contexts: string[]): string {
-	const context = contexts.filter(Boolean).join("\n");
-	const assembled = context ? `${context}\n\nTask: ${task}` : `Task: ${task}`;
+	const assembled = assembleTaskText(task, contexts);
 	if (Buffer.byteLength(assembled, "utf-8") <= TASK_ARGV_MAX_BYTES) return assembled;
 	const kept = sliceBytes(assembled, TASK_ARGV_MAX_BYTES);
 	return `${kept}\n\n[truncated: too long for the child process to receive]`;
+}
+
+export interface PreparedTaskArg {
+	args: string[];
+	tmpFile?: { dir: string; filePath: string };
+}
+
+/** Prepare CLI arguments for a child brief: inline positional arg up to 32 KiB, or
+ * `--prompt-file <0o600 temp file>` above that (up to 4 MiB) so large briefs never truncate. */
+export function prepareTaskArg(task: string, contexts: string[], options?: { raw?: boolean }): PreparedTaskArg {
+	const assembled = assembleTaskText(task, contexts, options?.raw === true);
+	const byteLen = Buffer.byteLength(assembled, "utf-8");
+	if (byteLen <= PROMPT_FILE_THRESHOLD_BYTES) {
+		return { args: [assembled] };
+	}
+	const payload =
+		byteLen <= PROMPT_FILE_MAX_BYTES
+			? assembled
+			: `${sliceBytes(assembled, PROMPT_FILE_MAX_BYTES)}\n\n[truncated at 4 MiB safety limit]`;
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "nycode-prompt-"));
+	fs.chmodSync(dir, 0o700);
+	const filePath = path.join(dir, "prompt.txt");
+	fs.writeFileSync(filePath, payload, { encoding: "utf-8", mode: 0o600 });
+	return { args: ["--prompt-file", filePath], tmpFile: { dir, filePath } };
+}
+
+/** Apply per-call `isolation` and `maxTurns` overrides onto a resolved AgentConfig. */
+export function applyCallOverrides(
+	agent: AgentConfig,
+	overrides?: { isolation?: "none" | "worktree"; maxTurns?: number },
+): AgentConfig {
+	if (!overrides || (overrides.isolation === undefined && overrides.maxTurns === undefined)) return agent;
+	const next: AgentConfig = { ...agent };
+	if (overrides.isolation === "none") delete next.isolation;
+	else if (overrides.isolation === "worktree") next.isolation = "worktree";
+	if (typeof overrides.maxTurns === "number" && Number.isFinite(overrides.maxTurns)) {
+		next.maxTurns = Math.min(200, Math.max(1, Math.floor(overrides.maxTurns)));
+	}
+	return next;
+}
+
+/** CLI args for a cache-preserving `fork: true` child process backed by a fork snapshot manifest. */
+export function forkInvocationArgs(
+	manifestPath: string,
+	manifest: { modelProvider: string; modelId: string; thinkingLevel: string },
+): string[] {
+	const args: string[] = ["--mode", "json", "-p", "--no-session", "--fork-from-snapshot", manifestPath];
+	if (manifest.modelProvider && manifest.modelId) {
+		const modelSpec = `${manifest.modelProvider}/${manifest.modelId}`;
+		args.push(
+			"--model",
+			manifest.thinkingLevel && manifest.thinkingLevel !== "off"
+				? `${modelSpec}:${manifest.thinkingLevel}`
+				: modelSpec,
+		);
+	} else if (manifest.thinkingLevel && manifest.thinkingLevel !== "off") {
+		args.push("--thinking", manifest.thinkingLevel);
+	}
+	return args;
 }

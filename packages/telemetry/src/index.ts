@@ -1,3 +1,4 @@
+import { telemetryNow } from "./memory.ts";
 import type { TelemetryMetricDefinition, TelemetryMetrics } from "./metrics.ts";
 
 export type AttributeValue = string | number | boolean | readonly string[] | readonly number[] | readonly boolean[];
@@ -468,3 +469,301 @@ export type {
 	RecordedTelemetrySpan,
 } from "./memory.ts";
 export { InMemoryTelemetryContext, telemetryNow } from "./memory.ts";
+
+const MAX_OPERATIONAL_STRING_LENGTH = 256;
+// Sensitive key filter applied at the arbitrary SpanAttributes boundary in recordStructuredSpan.
+const SENSITIVE_OPERATIONAL_KEY_PATTERN =
+	/(^|[._-])(token|secret|password|authorization|apikey|api_key|cookie|prompt|code|command|patch|body|payload|credential|raw_input|raw_output)([._-]|$)/i;
+
+function sanitizeOperationalLabel(value: string): string {
+	let cleaned = "";
+	for (let index = 0; index < value.length && cleaned.length < MAX_OPERATIONAL_STRING_LENGTH; index += 1) {
+		const code = value.charCodeAt(index);
+		if (code >= 0x20 && code !== 0x7f) cleaned += value[index];
+	}
+	return cleaned.trim();
+}
+
+function sanitizeOperationalAttributes(attributes: SpanAttributes): Readonly<SpanAttributes> {
+	const sanitized: SpanAttributes = {};
+	for (const [key, value] of Object.entries(attributes)) {
+		if (value === undefined || SENSITIVE_OPERATIONAL_KEY_PATTERN.test(key)) continue;
+		if (typeof value === "string") sanitized[key] = sanitizeOperationalLabel(value);
+		else if (typeof value === "number") {
+			if (Number.isFinite(value)) sanitized[key] = value;
+		} else if (typeof value === "boolean") sanitized[key] = value;
+		else if (Array.isArray(value)) {
+			sanitized[key] = Object.freeze(
+				value.map((entry) => (typeof entry === "string" ? sanitizeOperationalLabel(entry) : entry)),
+			) as AttributeValue;
+		}
+	}
+	return Object.freeze(sanitized);
+}
+
+export type RetryTelemetryLayer = "http" | "ws" | "stream";
+
+export interface RetrySpanAttributesInput {
+	readonly attempt: number;
+	readonly delayMs: number;
+	readonly layer: RetryTelemetryLayer;
+	readonly operation: string;
+	readonly decision?: "never" | "server-directed" | "backoff" | "fallback-http" | "content-filter";
+	readonly statusCode?: number;
+}
+
+export interface RetrySpanAttributes extends SpanAttributes {
+	readonly "retry.attempt": number;
+	readonly "retry.delay_ms": number;
+	readonly "retry.layer": RetryTelemetryLayer;
+	readonly "retry.operation": string;
+	readonly "retry.decision"?: "never" | "server-directed" | "backoff" | "fallback-http" | "content-filter";
+	readonly "http.response.status_code"?: number;
+}
+
+export function createRetrySpanAttributes(input: RetrySpanAttributesInput): Readonly<RetrySpanAttributes> {
+	const attempt = Number.isFinite(input.attempt) ? Math.max(1, Math.trunc(input.attempt)) : 1;
+	const delayMs = Number.isFinite(input.delayMs) ? Math.max(0, Math.round(input.delayMs)) : 0;
+	return Object.freeze({
+		"retry.attempt": attempt,
+		"retry.delay_ms": delayMs,
+		"retry.layer": input.layer,
+		"retry.operation": sanitizeOperationalLabel(input.operation),
+		...(input.decision !== undefined ? { "retry.decision": input.decision } : {}),
+		...(input.statusCode !== undefined && Number.isFinite(input.statusCode)
+			? { "http.response.status_code": Math.trunc(input.statusCode) }
+			: {}),
+	});
+}
+
+export type SkillTelemetryScope = "builtin" | "user" | "project" | "workspace" | "plugin" | "extension" | (string & {});
+
+export type SkillInvocationType = "explicit" | "implicit" | "slash" | "tool" | (string & {});
+
+export interface SkillInvocationAttributesInput {
+	readonly name: string;
+	readonly scope: SkillTelemetryScope;
+	readonly invocationType?: SkillInvocationType;
+}
+
+export interface SkillInvocationAttributes extends SpanAttributes {
+	readonly "skill.name": string;
+	readonly "skill.scope": string;
+	readonly "skill.invocation_type"?: string;
+}
+
+export function createSkillInvocationAttributes(
+	input: SkillInvocationAttributesInput,
+): Readonly<SkillInvocationAttributes> {
+	return Object.freeze({
+		"skill.name": sanitizeOperationalLabel(input.name),
+		"skill.scope": sanitizeOperationalLabel(input.scope),
+		...(input.invocationType !== undefined
+			? { "skill.invocation_type": sanitizeOperationalLabel(input.invocationType) }
+			: {}),
+	});
+}
+
+export type SandboxTelemetryMode =
+	| "none"
+	| "read-only"
+	| "workspace-write"
+	| "danger-full-access"
+	| "bwrap"
+	| "seatbelt"
+	| "docker"
+	| (string & {});
+
+export type SandboxTelemetryOutcome = "ok" | "denied" | "timeout" | "violation" | "error" | "fallback";
+
+export interface SandboxOutcomeAttributesInput {
+	readonly mode: SandboxTelemetryMode;
+	readonly outcome: SandboxTelemetryOutcome;
+	readonly exitCode?: number;
+}
+
+export interface SandboxOutcomeAttributes extends SpanAttributes {
+	readonly "sandbox.mode": string;
+	readonly "sandbox.outcome": SandboxTelemetryOutcome;
+	readonly "sandbox.exit_code"?: number;
+}
+
+export function createSandboxOutcomeAttributes(
+	input: SandboxOutcomeAttributesInput,
+): Readonly<SandboxOutcomeAttributes> {
+	return Object.freeze({
+		"sandbox.mode": sanitizeOperationalLabel(input.mode),
+		"sandbox.outcome": input.outcome,
+		...(input.exitCode !== undefined && Number.isFinite(input.exitCode)
+			? { "sandbox.exit_code": Math.trunc(input.exitCode) }
+			: {}),
+	});
+}
+
+export const OPERATIONAL_TELEMETRY_SCHEMA = defineTelemetrySchema({
+	version: 1,
+	spans: {
+		retry: {
+			description: "Provider or transport retry attempt without prompt or credential payloads",
+			parents: { kind: "any" },
+			startAttributes: {
+				"retry.attempt": { type: "number", required: true, description: "1-based retry attempt counter" },
+				"retry.delay_ms": {
+					type: "number",
+					required: true,
+					description: "Scheduled wait duration in milliseconds",
+				},
+				"retry.layer": {
+					type: "string",
+					required: true,
+					values: ["http", "ws", "stream"],
+					description: "Transport layer performing the retry",
+				},
+				"retry.operation": { type: "string", required: true, description: "Logical operation identifier" },
+				"retry.decision": {
+					type: "string",
+					required: false,
+					values: ["never", "server-directed", "backoff", "fallback-http", "content-filter"],
+					description: "Classifier decision that triggered the retry or fallback",
+				},
+				"http.response.status_code": {
+					type: "number",
+					required: false,
+					description: "HTTP status code when available",
+				},
+			},
+			endAttributes: {},
+			status: { default: "ok", errorWhen: "The retry attempt itself fails" },
+		},
+		skill_invocation: {
+			description: "Skill activation metadata without prompt or file contents",
+			parents: { kind: "any" },
+			startAttributes: {
+				"skill.name": { type: "string", required: true, description: "Skill identifier" },
+				"skill.scope": { type: "string", required: true, description: "Skill discovery scope" },
+				"skill.invocation_type": { type: "string", required: false, description: "How the skill was invoked" },
+			},
+			endAttributes: {},
+			status: { default: "ok", errorWhen: "Skill loading or invocation fails" },
+		},
+		sandbox_outcome: {
+			description: "Sandbox execution outcome without command or output payloads",
+			parents: { kind: "any" },
+			startAttributes: {
+				"sandbox.mode": { type: "string", required: true, description: "Active sandbox enforcement mode" },
+				"sandbox.outcome": {
+					type: "string",
+					required: true,
+					values: ["ok", "denied", "timeout", "violation", "error", "fallback"],
+					description: "Terminal outcome of the sandboxed execution",
+				},
+				"sandbox.exit_code": { type: "number", required: false, description: "Process exit code when settled" },
+			},
+			endAttributes: {},
+			status: { default: "ok", errorWhen: "Sandbox execution is denied, violates policy, or errors" },
+		},
+	},
+} as const);
+
+export interface TelemetryCollector {
+	recordSpan(span: StoredSpan): void;
+	getSpans?(): readonly StoredSpan[];
+}
+
+export interface BufferedTelemetryCollector extends Required<TelemetryCollector> {
+	clear(): void;
+}
+
+export function createTelemetryCollector(options?: { readonly maxSpans?: number }): BufferedTelemetryCollector {
+	const maxSpans = options?.maxSpans !== undefined && options.maxSpans > 0 ? Math.trunc(options.maxSpans) : 1000;
+	const spans: StoredSpan[] = [];
+	return {
+		recordSpan(span: StoredSpan): void {
+			if (spans.length >= maxSpans) spans.shift();
+			spans.push(span);
+		},
+		getSpans(): readonly StoredSpan[] {
+			return [...spans];
+		},
+		clear(): void {
+			spans.length = 0;
+		},
+	};
+}
+
+export interface StructuredSpanEventInput {
+	readonly name: string;
+	readonly timeMs?: number;
+	readonly attributes?: SpanAttributes;
+}
+
+export interface StructuredSpanRecordOptions {
+	readonly name: string;
+	readonly attributes: SpanAttributes;
+	readonly id?: string;
+	readonly traceId?: string;
+	readonly parentId?: string;
+	readonly startedMs?: number;
+	readonly endedMs?: number;
+	readonly events?: readonly StructuredSpanEventInput[];
+	readonly links?: StoredSpan["links"];
+	readonly status?: SpanStatus;
+}
+
+/** Build a sanitized `StoredSpan` with non-sensitive operational metadata and record it when `collector` is set. */
+export function recordStructuredSpan(
+	collector: TelemetryCollector | undefined,
+	options: StructuredSpanRecordOptions,
+): StoredSpan {
+	const now = telemetryNow();
+	const startedMs = options.startedMs !== undefined && Number.isFinite(options.startedMs) ? options.startedMs : now;
+	const endedMs =
+		options.endedMs !== undefined && Number.isFinite(options.endedMs)
+			? Math.max(startedMs, options.endedMs)
+			: Math.max(startedMs, now);
+	const status: SpanStatus =
+		options.status === undefined || options.status.status === "ok"
+			? { status: "ok" }
+			: options.status.error
+				? {
+						status: "error",
+						error: {
+							name: sanitizeOperationalLabel(options.status.error.name),
+							message: sanitizeOperationalLabel(options.status.error.message),
+						},
+					}
+				: { status: "error" };
+
+	const events = Object.freeze(
+		(options.events ?? []).map((event) =>
+			Object.freeze({
+				name: sanitizeOperationalLabel(event.name),
+				timeMs: event.timeMs !== undefined && Number.isFinite(event.timeMs) ? Math.max(0, event.timeMs) : 0,
+				attributes: sanitizeOperationalAttributes(event.attributes ?? {}),
+			}),
+		),
+	);
+	const links = Object.freeze(
+		(options.links ?? []).map((link) =>
+			Object.freeze({
+				traceId: sanitizeOperationalLabel(link.traceId),
+				spanId: sanitizeOperationalLabel(link.spanId),
+				...(link.attributes ? { attributes: sanitizeOperationalAttributes(link.attributes) } : {}),
+			}),
+		),
+	);
+	const span: StoredSpan = Object.freeze({
+		id: options.id ? sanitizeOperationalLabel(options.id) : crypto.randomUUID(),
+		traceId: options.traceId ? sanitizeOperationalLabel(options.traceId) : crypto.randomUUID(),
+		...(options.parentId ? { parentId: sanitizeOperationalLabel(options.parentId) } : {}),
+		name: sanitizeOperationalLabel(options.name),
+		startedMs,
+		endedMs,
+		attributes: sanitizeOperationalAttributes(options.attributes),
+		events,
+		links,
+		status,
+	});
+	collector?.recordSpan(span);
+	return span;
+}

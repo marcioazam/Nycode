@@ -1,27 +1,26 @@
 /**
- * Git Checkpoint Extension
+ * Git Checkpoint Extension — Claude Code style /rewind on a per-session shadow git repo.
  *
- * Claude Code style /rewind built on a per-session shadow git repo.
- *
- * Snapshots commit the files this session's edit tools touched (the project's
- * .gitignore and .git/info/exclude are honored) into a bare repo under
- * <agent dir>/checkpoints/<session>, using --git-dir/--work-tree so the
- * project's own git state is never touched. Scope is the edit set, not the
- * working tree: Claude tracks "only files that have been edited within the
- * current session", and a whole-tree snapshot instead sizes every checkpoint
- * by cwd, which has no bound when cwd is $HOME. Each user prompt gets one
- * checkpoint persisted as {entryId, ref, prompt, createdAt} in the session
- * file, so /rewind works across restarts, resumes, and forks. Code restore
- * checks the snapshot out over the working tree, resetting file contents to
- * the checkpoint; a file first edited after the checkpoint is put back from the
- * baseline recorded before that edit, and files created after it are left in place.
+ * Commits files touched by this session's edit tools (honoring .gitignore and .git/info/exclude)
+ * into a bare repo under <agent dir>/checkpoints/<session> without touching the project's git state.
+ * Each user prompt gets one checkpoint {entryId, ref, prompt, createdAt} persisted in the session file.
  */
 
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
+import { buildSafeGitArgs, cleanGitEnv } from "../../utils/safe-git.ts";
+import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { fileToolTarget } from "../_shared/rules/tool-target.ts";
+import {
+	getRewindFilesHandler,
+	type RewindFilesFn,
+	type RewindFilesOptions,
+	type RewindFilesResult,
+	setRewindFilesHandler,
+} from "../_shared/seams/rewind-files.ts";
 import { errorMessage } from "../_shared/util/values.ts";
 import {
 	ADDED_FILES_LOG,
@@ -36,8 +35,12 @@ import {
 	EDIT_TOOLS,
 	findLastUserMessage,
 	firstAdditions,
+	isFileCheckpointingEnabled,
+	isUnsafeCheckpointTarget,
 	MAX_CHECKPOINTS_PER_SESSION,
 	NO_RESTORE_CODE,
+	parseNumstatSummary,
+	partitionSafeCheckpointFiles,
 	pruneCheckpointRepos,
 	RESTORE_CHOICES,
 	recordedWorkTree,
@@ -46,6 +49,7 @@ import {
 	rewindResult,
 	sessionSlug,
 	storedCheckpoints,
+	summarizeUpToCheckpoint,
 	YES_RESTORE_CODE,
 } from "./checkpoints.ts";
 
@@ -58,6 +62,8 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	let runNeedsSnapshot = true;
 	/** Whether the run about to start came from a prompt (see before_agent_start below). */
 	let promptedRun = false;
+	/** Whether the current turn already took (or attempted) a pre-turn snapshot. */
+	let turnSnapshotted = false;
 	let shadowDir: string | undefined;
 	let workTree: string | undefined;
 	// Set in ensureShadow: whether the live session has no session file (--no-session),
@@ -73,6 +79,17 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	// True while /rewind drives navigateTree itself, so session_before_tree does not ask the
 	// code question a second time (the rewind mode already answered it).
 	let rewinding = false;
+	let sessionTrusted = false;
+
+	function checkpointingEnabled(cwd: string, trusted = sessionTrusted): boolean {
+		const fallback = nycode.getSettings?.() as Record<string, unknown> | undefined;
+		return isFileCheckpointingEnabled(cwd, os.homedir(), trusted, fallback);
+	}
+
+	/** git with the repository's hooks and fsmonitor off and inherited `GIT_*` redirections dropped. */
+	function git(args: string[], cwd: string): ReturnType<ExtensionAPI["exec"]> {
+		return nycode.exec("git", buildSafeGitArgs(args), { cwd, env: cleanGitEnv() });
+	}
 
 	function gitShadow(args: string[]): ReturnType<ExtensionAPI["exec"]> {
 		if (!shadowDir || !workTree)
@@ -86,11 +103,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		// A snapshot layer must be byte-faithful: with the host's autocrlf (the
 		// Windows default) the shadow checkout would rewrite every restored file's
 		// line endings, so conversion is pinned off for every shadow operation.
-		return nycode.exec(
-			"git",
-			["-c", "core.autocrlf=false", "--git-dir", shadowDir, "--work-tree", workTree, ...args],
-			{ cwd: workTree },
-		);
+		return git(["-c", "core.autocrlf=false", "--git-dir", shadowDir, "--work-tree", workTree, ...args], workTree);
 	}
 
 	async function ensureShadow(ctx: ExtensionContext): Promise<void> {
@@ -113,21 +126,17 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			);
 		}
 		pruneCheckpointRepos(checkpointsRoot, checkpointRetentionDays(), shadowDir);
-		const check = await nycode.exec("git", ["--git-dir", shadowDir, "rev-parse", "--git-dir"], { cwd: ctx.cwd });
+		const check = await git(["--git-dir", shadowDir, "rev-parse", "--git-dir"], ctx.cwd);
 		if (check.code !== 0) {
-			const init = await nycode.exec("git", ["init", "--bare", "-b", "main", shadowDir], { cwd: ctx.cwd });
+			const init = await git(["init", "--bare", "-b", "main", shadowDir], ctx.cwd);
 			if (init.code !== 0) {
 				// Every later snapshot fails against the missing repo, so without this the
 				// user first learns /rewind is dead at the moment they need it.
 				ctx.ui.notify(`Checkpoints desligados: ${init.stderr.trim() || "git init failed"}`, "warning");
 				return;
 			}
-			await nycode.exec("git", ["--git-dir", shadowDir, "config", "user.email", "checkpoint@nycode"], {
-				cwd: ctx.cwd,
-			});
-			await nycode.exec("git", ["--git-dir", shadowDir, "config", "user.name", "nycode-checkpoint"], {
-				cwd: ctx.cwd,
-			});
+			await git(["--git-dir", shadowDir, "config", "user.email", "checkpoint@nycode"], ctx.cwd);
+			await git(["--git-dir", shadowDir, "config", "user.name", "nycode-checkpoint"], ctx.cwd);
 		}
 		// Written on every start, so repos that predate the sidecar pick it up too.
 		rememberWorkTree(shadowDir, ctx.cwd);
@@ -156,7 +165,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		if (!shadowDir) return;
 		// Resolved through git so a linked worktree maps to its common dir; outside a repo
 		// git exits 128 and there is nothing to mirror.
-		const located = await nycode.exec("git", ["rev-parse", "--git-path", "info/exclude"], { cwd });
+		const located = await git(["rev-parse", "--git-path", "info/exclude"], cwd);
 		const target = path.join(shadowDir, "info", "exclude");
 		try {
 			const source = located.code === 0 ? path.resolve(cwd, located.stdout.trim()) : undefined;
@@ -212,10 +221,13 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	 * the last commit. A pathspec matching neither aborts the entire add, taking the
 	 * checkpoint with it. */
 	async function addablePaths(): Promise<string[]> {
+		if (!workTree) return [];
 		const inside: Array<{ file: string; rel: string }> = [];
 		for (const file of touched) {
 			const rel = workTreePath(file);
-			if (rel !== undefined) inside.push({ file, rel });
+			if (rel !== undefined && !isUnsafeCheckpointTarget(workTree, rel, file)) {
+				inside.push({ file, rel });
+			}
 		}
 		if (inside.length === 0) return [];
 		const committed = await committedPaths();
@@ -255,9 +267,18 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		}
 	}
 
-	async function captureBaseline(file: string): Promise<void> {
+	async function captureBaseline(
+		file: string,
+		rawAbsPath?: string,
+		ctx?: Pick<ExtensionContext, "ui">,
+	): Promise<void> {
 		const rel = workTreePath(file);
-		if (!runRef || rel === undefined || !fs.existsSync(file)) return;
+		if (!workTree || !runRef || rel === undefined || !fs.existsSync(file)) return;
+		const unsafeReason = isUnsafeCheckpointTarget(workTree, rel, rawAbsPath ?? file);
+		if (unsafeReason) {
+			ctx?.ui.notify(`Arquivo ignorado no checkpoint/rewind por ser ${unsafeReason}: ${rel}`, "warning");
+			return;
+		}
 		if ((await withoutIgnored([rel])).length === 0) return;
 		if (!(await addPaths([rel]))) return;
 		// A commit, never an amend: the run's checkpoint can be a commit an earlier
@@ -267,13 +288,6 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		if (commit.code !== 0) return;
 		const sha = await gitShadow(["rev-parse", "HEAD"]);
 		if (sha.code === 0) await gitShadow(["update-ref", runRef, sha.stdout.trim()]);
-	}
-
-	/** `checkout -f <ref> -- .` errors when the ref's tree holds no files, so an empty
-	 * snapshot restores as a no-op rather than vetoing the whole rewind. */
-	async function snapshotIsEmpty(ref: string): Promise<boolean> {
-		const files = await gitShadow(["ls-tree", "-r", "--name-only", ref]);
-		return files.code === 0 && files.stdout.trim() === "";
 	}
 
 	/** Stage what `git add` silently skipped. For a path under another repository (a
@@ -357,43 +371,141 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		]);
 	}
 
-	/** A file the session first edited after this checkpoint was on disk, untouched, when it
-	 * was taken, but the checkpoint's tree does not hold it: only files touched so far are
-	 * snapshotted. The baseline commit that first recorded it after the checkpoint holds that
-	 * content. A file created after the checkpoint first appears in a snapshot commit instead
-	 * and is left in place, as documented. */
-	async function restoreLaterBaselines(ref: string): Promise<void> {
+	/** A file first edited after this checkpoint has its pre-edit content in its baseline commit. */
+	async function collectLaterBaselines(ref: string): Promise<Map<string, string[]>> {
 		const inRef = await gitShadow(["ls-tree", "-r", "-z", "--name-only", ref]);
 		const added = await gitShadow([...ADDED_FILES_LOG, `${ref}..HEAD`]);
-		if (inRef.code !== 0 || added.code !== 0) return;
-		const atCheckpoint = new Set(inRef.stdout.split("\0").filter(Boolean));
 		const bySha = new Map<string, string[]>();
+		if (inRef.code !== 0 || added.code !== 0) return bySha;
+		const atCheckpoint = new Set(inRef.stdout.split("\0").filter(Boolean));
 		for (const [file, commit] of firstAdditions(added.stdout, atCheckpoint)) {
 			if (commit.baseline) bySha.set(commit.sha, [...(bySha.get(commit.sha) ?? []), file]);
 		}
-		for (const [sha, files] of bySha) {
-			// Sequential on purpose: each checkout takes the shadow repo's index lock.
-			await gitShadow(["checkout", "-f", sha, "--", ...files]); // NOSONAR typescript:S9382 - git's index lock forbids parallel checkouts
-		}
+		return bySha;
 	}
 
-	async function restoreCode(ctx: Pick<ExtensionContext, "ui">, checkpoint: Checkpoint): Promise<boolean> {
-		if (!checkpoint.ref) {
-			ctx.ui.notify("Este ponto não tem snapshot de código · o código não foi alterado", "warning");
-			return true;
+	async function restoreLaterBaselines(
+		ref: string,
+		ctx?: Pick<ExtensionContext, "ui">,
+	): Promise<{ restored: number; error?: string }> {
+		const bySha = await collectLaterBaselines(ref);
+		let restored = 0;
+		const notify = ctx ? (m: string, l: "warning") => ctx.ui.notify(m, l) : undefined;
+		for (const [sha, files] of bySha) {
+			const { safeFiles } = partitionSafeCheckpointFiles(workTree, files, notify);
+			if (safeFiles.length === 0) continue;
+			// Sequential on purpose: each checkout takes the shadow repo's index lock.
+			const result = await gitShadow(["checkout", "-f", sha, "--", ...safeFiles]); // NOSONAR typescript:S9382 - git's index lock forbids parallel checkouts
+			if (result.code !== 0) return { restored, error: result.stderr.trim() || "git checkout failed" };
+			restored += safeFiles.length;
 		}
-		if (await snapshotIsEmpty(checkpoint.ref)) {
-			ctx.ui.notify("Este ponto não tem arquivos · o código não foi alterado", "warning");
-			return true;
-		}
-		const result = await gitShadow(["checkout", "-f", checkpoint.ref, "--", "."]);
-		if (result.code !== 0) {
-			ctx.ui.notify(`Não foi possível restaurar o código: ${result.stderr.trim()}`, "warning");
-			return false;
-		}
-		await restoreLaterBaselines(checkpoint.ref);
-		return true;
+		return { restored };
 	}
+
+	async function restoreCode(
+		ctx: Pick<ExtensionContext, "ui"> | undefined,
+		checkpoint: Checkpoint,
+	): Promise<{ ok: boolean; changed: boolean; restoredFiles: number; error?: string }> {
+		if (!checkpoint.ref) {
+			ctx?.ui.notify("Este ponto não tem snapshot de código · o código não foi alterado", "warning");
+			return { ok: true, changed: false, restoredFiles: 0 };
+		}
+		const listed = await gitShadow(["ls-tree", "-r", "-z", "--name-only", checkpoint.ref]);
+		const refFiles = listed.code === 0 ? listed.stdout.split("\0").filter(Boolean) : undefined;
+		const empty = refFiles !== undefined && refFiles.length === 0;
+		const notify = ctx ? (m: string, l: "warning") => ctx.ui.notify(m, l) : undefined;
+		let restoredFiles = 0;
+
+		if (!empty) {
+			let checkoutArgs: string[] | undefined = ["checkout", "-f", checkpoint.ref, "--", "."];
+			let checkedCount = refFiles?.length ?? 1;
+			if (refFiles !== undefined) {
+				const { safeFiles, skippedAny } = partitionSafeCheckpointFiles(workTree, refFiles, notify);
+				if (skippedAny) {
+					checkoutArgs = safeFiles.length > 0 ? ["checkout", "-f", checkpoint.ref, "--", ...safeFiles] : undefined;
+					checkedCount = safeFiles.length;
+				}
+			}
+			if (checkoutArgs) {
+				const result = await gitShadow(checkoutArgs);
+				if (result.code !== 0) {
+					const err = result.stderr.trim() || "git checkout failed";
+					ctx?.ui.notify(`Não foi possível restaurar o código: ${err}`, "warning");
+					return { ok: false, changed: false, restoredFiles: 0, error: err };
+				}
+				restoredFiles += checkedCount;
+			}
+		}
+
+		const later = await restoreLaterBaselines(checkpoint.ref, ctx);
+		if (later.error) {
+			ctx?.ui.notify(`Não foi possível restaurar o código: ${later.error}`, "warning");
+			return { ok: false, changed: false, restoredFiles, error: later.error };
+		}
+		restoredFiles += later.restored;
+
+		if (empty && later.restored === 0) {
+			ctx?.ui.notify("Este ponto não tem arquivos · o código não foi alterado", "warning");
+			return { ok: true, changed: false, restoredFiles: 0 };
+		}
+		return { ok: true, changed: true, restoredFiles };
+	}
+
+	async function diffStatsForRewind(ref: string): Promise<{
+		filesChanged: string[];
+		insertions: number;
+		deletions: number;
+	}> {
+		const filesChanged = new Set<string>();
+		let insertions = 0;
+		let deletions = 0;
+		const collect = (stdout: string) => {
+			const parsed = parseNumstatSummary(stdout);
+			for (const f of parsed.files) filesChanged.add(f);
+			insertions += parsed.insertions;
+			deletions += parsed.deletions;
+		};
+		const refDiff = await gitShadow(["-c", "core.quotepath=off", "diff", "--numstat", ref]);
+		if (refDiff.code === 0) collect(refDiff.stdout);
+		for (const [sha, files] of await collectLaterBaselines(ref)) {
+			const laterDiff = await gitShadow(["-c", "core.quotepath=off", "diff", "--numstat", sha, "--", ...files]);
+			if (laterDiff.code === 0) collect(laterDiff.stdout);
+		}
+		return { filesChanged: [...filesChanged], insertions, deletions };
+	}
+
+	const rewindFiles: RewindFilesFn = async (
+		entryId: string,
+		options?: RewindFilesOptions,
+	): Promise<RewindFilesResult> => {
+		if (!workTree || !shadowDir || !checkpointingEnabled(workTree)) {
+			return { canRewind: false, restored: false, restoredFiles: 0, error: "File checkpointing is disabled" };
+		}
+		const checkpoint = checkpoints.get(entryId);
+		if (!checkpoint?.ref) {
+			return {
+				canRewind: false,
+				restored: false,
+				restoredFiles: 0,
+				error: `No checkpoint found for entry: ${entryId}`,
+			};
+		}
+		const stats = await diffStatsForRewind(checkpoint.ref);
+		if (options?.dryRun) {
+			return { canRewind: true, restored: false, restoredFiles: 0, ...stats };
+		}
+		const res = await restoreCode(undefined, checkpoint);
+		if (!res.ok) {
+			return {
+				canRewind: false,
+				restored: false,
+				restoredFiles: res.restoredFiles,
+				...stats,
+				error: res.error ?? "Failed to restore files",
+			};
+		}
+		return { canRewind: true, restored: res.changed, restoredFiles: res.restoredFiles, ...stats };
+	};
 
 	async function runRestoreMode(ctx: ExtensionCommandContext, checkpoint: Checkpoint): Promise<void> {
 		const chosen = await ctx.ui.select(
@@ -402,7 +514,15 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		);
 		const mode = RESTORE_CHOICES.find((choice) => choice.label === chosen)?.mode;
 		if (!mode) return;
-		if (mode !== "conversation" && mode !== "summary" && !(await restoreCode(ctx, checkpoint))) return;
+		if (mode === "summarize_to_here") {
+			const summarized = await summarizeUpToCheckpoint(ctx, checkpoint);
+			if (summarized.ok) ctx.ui.notify(rewindResult(checkpoint.prompt, mode, false), "info");
+			return;
+		}
+		if (mode !== "conversation" && mode !== "summary") {
+			const res = await restoreCode(ctx, checkpoint);
+			if (!res.ok) return;
+		}
 		let promptInEditor = false;
 		if (mode !== "code") {
 			rewinding = true;
@@ -427,26 +547,48 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		pending = undefined;
 		runNeedsSnapshot = true;
 		promptedRun = false;
+		turnSnapshotted = false;
 		runRef = undefined;
+		sessionTrusted = isProjectApprovedSilently(ctx);
+		workTree = ctx.cwd;
+		setRewindFilesHandler(rewindFiles);
+		checkpoints.clear();
+		touched.clear();
+		if (!checkpointingEnabled(ctx.cwd, sessionTrusted)) {
+			shadowDir = undefined;
+			return;
+		}
 		await ensureShadow(ctx);
 		const forkedFrom = event.reason === "fork" ? event.previousSessionFile : undefined;
 		if (forkedFrom) await inheritCheckpointRefs(forkedFrom);
-		touched.clear();
 		for (const rel of await committedPaths()) touched.add(path.resolve(ctx.cwd, rel));
-		checkpoints.clear();
 		// The same cap the append path enforces: a resumed long session must not
 		// rebuild a rewind list beyond the per-session limit.
 		for (const checkpoint of capCheckpoints(storedCheckpoints(ctx))) checkpoints.set(checkpoint.entryId, checkpoint);
+		if (event.reason === "fork") {
+			const latestUser = findLastUserMessage(ctx);
+			if (latestUser && !checkpoints.has(latestUser.entryId)) {
+				const snap = await snapshot();
+				if (snap) {
+					const checkpoint: Checkpoint = {
+						entryId: latestUser.entryId,
+						ref: snap.ref,
+						prompt: latestUser.prompt,
+						createdAt: snap.createdAt,
+					};
+					checkpoints.set(checkpoint.entryId, checkpoint);
+					nycode.appendEntry(CUSTOM_TYPE, checkpoint);
+				}
+			}
+		}
 	});
 
-	// A --no-session run has no session file, so nothing can ever resume it or run
-	// /rewind from it again once the process exits: its shadow repo, left in place, was
-	// pure waste for the 30 days until the retention sweep reached it. Only a genuine
-	// quit removes it eagerly; 'new', 'resume' and 'reload' keep the process (and this
-	// extension instance) alive, and 'fork' can write a session from the live run's
-	// in-memory entries and then fetch refs from exactly this shadow at its own
-	// session_start, so this one case is left for the retention sweep as before.
+	// Only a real quit eagerly removes an ephemeral (--no-session) shadow repo;
+	// new/resume/reload keep the process alive, and fork fetches refs from it at session_start.
 	nycode.on("session_shutdown", (event) => {
+		if (event.reason === "quit" && getRewindFilesHandler() === rewindFiles) {
+			setRewindFilesHandler(undefined);
+		}
 		if (ephemeralShadow && shadowDir && event.reason === "quit")
 			fs.rmSync(shadowDir, { recursive: true, force: true });
 	});
@@ -486,6 +628,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	}
 
 	nycode.on("turn_start", async (_event, ctx) => {
+		turnSnapshotted = false;
 		if (!runNeedsSnapshot) return;
 		runNeedsSnapshot = false;
 		const prompted = promptedRun;
@@ -493,12 +636,22 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		// Claude: "Set to 1 to disable file checkpointing. The /rewind command will not be
 		// able to restore code changes." No snapshot means turn_end's `if (!snap) return`
 		// always fires, so no checkpoint is ever recorded.
-		if (process.env.CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING === "1") return;
+		if (!checkpointingEnabled(ctx.cwd)) return;
 		const continued = prompted ? undefined : continuedCheckpoint(ctx);
 		if (continued) {
 			runRef = continued.ref;
 			return;
 		}
+		turnSnapshotted = true;
+		pending = await snapshot();
+	});
+
+	// Steering/follow-up user messages arrive mid-run without re-firing agent_start; snapshot before the model acts.
+	nycode.on("message_start", async (event, ctx) => {
+		if (event.message.role !== "user") return;
+		if (turnSnapshotted || pending) return;
+		if (!checkpointingEnabled(ctx.cwd)) return;
+		turnSnapshotted = true;
 		pending = await snapshot();
 	});
 
@@ -507,12 +660,22 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 	// tool has run the pre-edit content is gone.
 	nycode.on("tool_call", async (event, ctx) => {
 		if (!EDIT_TOOLS.has(event.toolName)) return;
+		if (!checkpointingEnabled(ctx.cwd)) return;
 		const target = fileToolTarget(event);
 		if (target === undefined) return;
-		const file = throughSymlinks(path.resolve(ctx.cwd, target));
+		const rawAbsPath = path.resolve(ctx.cwd, target);
+		const file = throughSymlinks(rawAbsPath);
+		const rel = workTreePath(file);
+		if (workTree && rel !== undefined) {
+			const unsafeReason = isUnsafeCheckpointTarget(workTree, rel, rawAbsPath);
+			if (unsafeReason) {
+				ctx.ui.notify(`Arquivo ignorado no checkpoint/rewind por ser ${unsafeReason}: ${rel}`, "warning");
+				return;
+			}
+		}
 		if (touched.has(file)) return;
 		touched.add(file);
-		await captureBaseline(file);
+		await captureBaseline(file, rawAbsPath, ctx);
 	});
 
 	nycode.on("turn_end", (_event, ctx) => {
@@ -580,7 +743,8 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		);
 		if (choice !== YES_RESTORE_CODE) return;
 		try {
-			if (await restoreCode(ctx, checkpoint)) ctx.ui.notify("Código restaurado para este ponto", "info");
+			const res = await restoreCode(ctx, checkpoint);
+			if (res.ok && res.changed) ctx.ui.notify("Código restaurado para este ponto", "info");
 		} catch (error) {
 			ctx.ui.notify(`Não foi possível restaurar o código: ${errorMessage(error)}`, "warning");
 		}
@@ -594,18 +758,12 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			"Restaurar os arquivos para este ponto? As mudanças feitas depois dele se perdem.",
 			[YES_RESTORE_CODE, NO_RESTORE_CODE],
 		);
-		if (choice === YES_RESTORE_CODE) {
-			if (await snapshotIsEmpty(checkpoint.ref)) {
-				ctx.ui.notify("Este ponto não tem arquivos · o código não foi alterado", "warning");
-				return;
-			}
-			const result = await gitShadow(["checkout", "-f", checkpoint.ref, "--", "."]);
-			ctx.ui.notify(
-				result.code === 0
-					? "Código restaurado para este ponto"
-					: `Não foi possível restaurar o código: ${result.stderr.trim()}`,
-				result.code === 0 ? "info" : "warning",
-			);
+		if (choice !== YES_RESTORE_CODE) return;
+		try {
+			const res = await restoreCode(ctx, checkpoint);
+			if (res.ok && res.changed) ctx.ui.notify("Código restaurado para este ponto", "info");
+		} catch (error) {
+			ctx.ui.notify(`Não foi possível restaurar o código: ${errorMessage(error)}`, "warning");
 		}
 	});
 }

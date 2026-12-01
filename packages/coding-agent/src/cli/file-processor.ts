@@ -3,13 +3,55 @@
  */
 
 import { access, readFile, stat } from "node:fs/promises";
+import { resolve } from "node:path";
 import type { ImageContent } from "@nycode/ai";
 import chalk from "chalk";
-import { resolve } from "path";
 import { resolveReadPath } from "../core/tools/path-utils.ts";
 import { processImage } from "../utils/image-process.ts";
 import { detectSupportedImageMimeTypeFromFile } from "../utils/mime.ts";
+import { assertSafeLocalFilePath, readFileWithFifoGuard } from "../utils/safe-file-io.ts";
 import { stripBom } from "../utils/text.ts";
+
+export const MAX_CLI_TEXT_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_CLI_IMAGE_FILE_BYTES = 25 * 1024 * 1024;
+export const BINARY_SNIFF_BYTES = 8192;
+
+const fatalUtf8Decoder = new TextDecoder("utf-8", { fatal: true });
+
+/** Trim a byte slice to a complete UTF-8 sequence boundary so boundary cuts do not trigger false fatal errors. */
+function trimIncompleteTrailingUtf8(bytes: Uint8Array): Uint8Array {
+	if (bytes.length === 0) return bytes;
+	let i = bytes.length - 1;
+	let continuationCount = 0;
+	while (i >= 0 && continuationCount < 3 && (bytes[i]! & 0xc0) === 0x80) {
+		continuationCount++;
+		i--;
+	}
+	if (i < 0) return bytes;
+	const lead = bytes[i]!;
+	if (lead < 0x80) return continuationCount === 0 ? bytes : bytes;
+	const expectedLength = (lead & 0xe0) === 0xc0 ? 2 : (lead & 0xf0) === 0xe0 ? 3 : (lead & 0xf8) === 0xf0 ? 4 : 1;
+	if (expectedLength > 1 && 1 + continuationCount < expectedLength) {
+		return bytes.subarray(0, i);
+	}
+	return bytes;
+}
+
+/**
+ * Inspect up to `BINARY_SNIFF_BYTES` bytes for NUL (`0x00`) or invalid UTF-8 sequences so
+ * non-image binary files (`.sqlite`, `.wasm`, `.zip`, compiled binaries) are rejected cleanly.
+ */
+export function isLikelyBinaryBuffer(buffer: Uint8Array): boolean {
+	const sample = buffer.subarray(0, Math.min(buffer.length, BINARY_SNIFF_BYTES));
+	if (sample.includes(0)) return true;
+	const aligned = sample.length < buffer.length ? trimIncompleteTrailingUtf8(sample) : sample;
+	try {
+		fatalUtf8Decoder.decode(aligned);
+		return false;
+	} catch {
+		return true;
+	}
+}
 
 export interface ProcessedFiles {
 	text: string;
@@ -19,36 +61,67 @@ export interface ProcessedFiles {
 export interface ProcessFileOptions {
 	/** Whether to auto-resize images. Default: true */
 	autoResizeImages?: boolean;
+	/** Timeout in milliseconds when reading a POSIX named pipe (FIFO). Default: 20000. */
+	fifoTimeoutMs?: number;
+	/** Maximum allowed size for text @file attachments in bytes. Default: 5 MiB */
+	maxTextBytes?: number;
+	/** Maximum allowed size for image @file attachments in bytes. Default: 25 MiB */
+	maxImageBytes?: number;
+	/** Working directory for relative @file resolution. Default: process.cwd() */
+	cwd?: string;
+	/** Custom error handler (defaults to stderr + process.exit(1)). */
+	onError?: (message: string) => never;
+}
+
+function defaultFail(message: string): never {
+	console.error(chalk.red(`Error: ${message}`));
+	process.exit(1);
 }
 
 /** Process @file arguments into text content and image attachments */
 export async function processFileArguments(fileArgs: string[], options?: ProcessFileOptions): Promise<ProcessedFiles> {
 	const autoResizeImages = options?.autoResizeImages ?? true;
+	const maxTextBytes = options?.maxTextBytes ?? MAX_CLI_TEXT_FILE_BYTES;
+	const maxImageBytes = options?.maxImageBytes ?? MAX_CLI_IMAGE_FILE_BYTES;
+	const baseCwd = options?.cwd ?? process.cwd();
+	const fail = options?.onError ?? defaultFail;
 	let text = "";
 	const images: ImageContent[] = [];
 
 	for (const fileArg of fileArgs) {
 		// Expand and resolve path (handles ~ expansion and macOS screenshot Unicode spaces)
-		const absolutePath = resolve(resolveReadPath(fileArg, process.cwd()));
+		const absolutePath = resolve(resolveReadPath(fileArg, baseCwd));
+
+		// Validate device/proc/credential safety before opening.
+		try {
+			assertSafeLocalFilePath(absolutePath, "read");
+		} catch (error: unknown) {
+			const message = error instanceof Error ? error.message : String(error);
+			console.error(chalk.red(`Error: ${message}`));
+			process.exit(1);
+		}
 
 		// Check if file exists
 		try {
 			await access(absolutePath);
 		} catch {
-			console.error(chalk.red(`Error: File not found: ${absolutePath}`));
-			process.exit(1);
+			return fail(`File not found: ${absolutePath}`);
 		}
 
-		// Check if file is empty
+		// Check if file is empty (FIFOs report size 0 before reading and must not be skipped)
 		const stats = await stat(absolutePath);
-		if (stats.size === 0) {
+		const isFifo = stats.isFIFO();
+		if (stats.size === 0 && !isFifo) {
 			// Skip empty files
 			continue;
 		}
 
-		const mimeType = await detectSupportedImageMimeTypeFromFile(absolutePath);
+		const mimeType = isFifo ? undefined : await detectSupportedImageMimeTypeFromFile(absolutePath);
 
 		if (mimeType) {
+			if (stats.size > maxImageBytes) {
+				fail(`Image file exceeds maximum size (${stats.size} bytes > ${maxImageBytes} bytes): ${absolutePath}`);
+			}
 			// Handle image file
 			const content = await readFile(absolutePath);
 			const processed = await processImage(content, mimeType, { autoResizeImages });
@@ -72,15 +145,26 @@ export async function processFileArguments(fileArgs: string[], options?: Process
 				text += `<file name="${absolutePath}"></file>\n`;
 			}
 		} else {
-			// Handle text file
+			if (stats.size > maxTextBytes) {
+				fail(
+					`File exceeds maximum text attachment size (${stats.size} bytes > ${maxTextBytes} bytes): ${absolutePath}`,
+				);
+			}
+			// Handle text file (with binary/invalid-UTF-8 sniff before decoding)
+			let rawBytes: Buffer;
 			try {
-				const content = stripBom(await readFile(absolutePath, "utf-8"));
-				text += `<file name="${absolutePath}">\n${content}\n</file>\n`;
+				rawBytes = isFifo
+					? await readFileWithFifoGuard(absolutePath, { fifoTimeoutMs: options?.fifoTimeoutMs })
+					: await readFile(absolutePath);
 			} catch (error: unknown) {
 				const message = error instanceof Error ? error.message : String(error);
-				console.error(chalk.red(`Error: Could not read file ${absolutePath}: ${message}`));
-				process.exit(1);
+				return fail(`Could not read file ${absolutePath}: ${message}`);
 			}
+			if (isLikelyBinaryBuffer(rawBytes)) {
+				fail(`Binary or non-UTF-8 file cannot be attached as text: ${absolutePath}`);
+			}
+			const content = stripBom(rawBytes.toString("utf-8"));
+			text += `<file name="${absolutePath}">\n${content}\n</file>\n`;
 		}
 	}
 

@@ -63,6 +63,25 @@ const QuestionnaireParams = Type.Object({
 	questions: Type.Array(QuestionSchema, { description: "Questions to ask the user" }),
 });
 
+const TERMINAL_SEQ_RE =
+	/\u001b(?:\][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)|[P^_X][^\u001b\u009c]*(?:\u001b\\|\u009c)|\[[0-9:;<=>?]*[ -/]*[@-~])|\u009b[0-9:;<=>?]*[ -/]*[@-~]|[\u0090\u0098\u009d\u009e\u009f][^\u0007\u001b\u009c]*(?:\u0007|\u001b\\|\u009c)/g;
+
+function sanitizePlainText(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/\t/g, "   ")
+		.replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, "");
+}
+
+function sanitizeInline(text: string): string {
+	return text
+		.replace(TERMINAL_SEQ_RE, "")
+		.replace(/\r/g, "")
+		.replace(/[\n\t]+/g, " ")
+		.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
 function errorResult(
 	message: string,
 	questions: Question[] = [],
@@ -87,6 +106,21 @@ export default function questionnaire(nycode: ExtensionAPI) {
 			}
 			if (params.questions.length === 0) {
 				return errorResult("Error: No questions provided");
+			}
+
+			const seenIds = new Set<string>();
+			const duplicateIds = new Set<string>();
+			for (const q of params.questions) {
+				if (seenIds.has(q.id)) {
+					duplicateIds.add(q.id);
+				} else {
+					seenIds.add(q.id);
+				}
+			}
+			if (duplicateIds.size > 0) {
+				return errorResult(
+					`Error: Duplicate question id(s): ${Array.from(duplicateIds).join(", ")}. Each question must have a unique id.`,
+				);
 			}
 
 			// Normalize questions with defaults
@@ -288,7 +322,7 @@ export default function questionnaire(nycode: ExtensionAPI) {
 						for (let i = 0; i < questions.length; i++) {
 							const isActive = i === currentTab;
 							const isAnswered = answers.has(questions[i].id);
-							const lbl = questions[i].label;
+							const lbl = sanitizeInline(questions[i].label);
 							const box = isAnswered ? "■" : "□";
 							const color = isAnswered ? "success" : "muted";
 							const text = ` ${box} ${lbl} `;
@@ -313,19 +347,19 @@ export default function questionnaire(nycode: ExtensionAPI) {
 							const selected = i === optionIndex;
 							const isOther = opt.isOther === true;
 							const prefix = selected ? theme.fg("accent", "> ") : "  ";
-							const label = `${i + 1}. ${opt.label}${isOther && inputMode ? " ✎" : ""}`;
+							const label = `${i + 1}. ${sanitizeInline(opt.label)}${isOther && inputMode ? " ✎" : ""}`;
 							const color = selected || (isOther && inputMode) ? "accent" : "text";
 
 							addWrappedWithPrefix(prefix, theme.fg(color, label));
 							if (opt.description) {
-								addWrappedWithPrefix("     ", theme.fg("muted", opt.description));
+								addWrappedWithPrefix("     ", theme.fg("muted", sanitizePlainText(opt.description)));
 							}
 						}
 					}
 
 					// Content
 					if (inputMode && q) {
-						addWrappedWithPrefix(" ", theme.fg("text", q.prompt));
+						addWrappedWithPrefix(" ", theme.fg("text", sanitizePlainText(q.prompt)));
 						lines.push("");
 						// Show options for reference
 						renderOptions();
@@ -343,7 +377,7 @@ export default function questionnaire(nycode: ExtensionAPI) {
 							const answer = answers.get(question.id);
 							if (answer) {
 								const prefix = answer.wasCustom ? "(wrote) " : "";
-								const summary = `${theme.fg("muted", `${question.label}: `)}${theme.fg("text", prefix + answer.label)}`;
+								const summary = `${theme.fg("muted", `${sanitizeInline(question.label)}: `)}${theme.fg("text", prefix + sanitizeInline(answer.label))}`;
 								addWrappedWithPrefix(" ", summary);
 							}
 						}
@@ -353,12 +387,12 @@ export default function questionnaire(nycode: ExtensionAPI) {
 						} else {
 							const missing = questions
 								.filter((q) => !answers.has(q.id))
-								.map((q) => q.label)
+								.map((q) => sanitizeInline(q.label))
 								.join(", ");
 							addWrappedWithPrefix(" ", theme.fg("warning", `Unanswered: ${missing}`));
 						}
 					} else if (q) {
-						addWrappedWithPrefix(" ", theme.fg("text", q.prompt));
+						addWrappedWithPrefix(" ", theme.fg("text", sanitizePlainText(q.prompt)));
 						lines.push("");
 						renderOptions();
 					}
@@ -409,7 +443,7 @@ export default function questionnaire(nycode: ExtensionAPI) {
 		renderCall(args, theme, _context) {
 			const qs = (args.questions as Question[]) || [];
 			const count = qs.length;
-			const labels = qs.map((q) => q.label || q.id).join(", ");
+			const labels = qs.map((q) => sanitizeInline(q.label || q.id || "")).join(", ");
 			let text = theme.fg("toolTitle", theme.bold("questionnaire "));
 			text += theme.fg("muted", `${count} question${count !== 1 ? "s" : ""}`);
 			if (labels) {
@@ -422,17 +456,19 @@ export default function questionnaire(nycode: ExtensionAPI) {
 			const details = result.details as QuestionnaireResult | undefined;
 			if (!details) {
 				const text = result.content[0];
-				return new Text(text?.type === "text" ? text.text : "", 0, 0);
+				return new Text(text?.type === "text" ? sanitizePlainText(text.text) : "", 0, 0);
 			}
 			if (details.cancelled) {
 				return new Text(theme.fg("warning", "Cancelled"), 0, 0);
 			}
 			const lines = details.answers.map((a) => {
+				const safeId = sanitizeInline(a.id);
+				const safeLabel = sanitizeInline(a.label);
 				if (a.wasCustom) {
-					return `${theme.fg("success", "✓ ")}${theme.fg("accent", a.id)}: ${theme.fg("muted", "(wrote) ")}${a.label}`;
+					return `${theme.fg("success", "✓ ")}${theme.fg("accent", safeId)}: ${theme.fg("muted", "(wrote) ")}${safeLabel}`;
 				}
-				const display = a.index ? `${a.index}. ${a.label}` : a.label;
-				return `${theme.fg("success", "✓ ")}${theme.fg("accent", a.id)}: ${display}`;
+				const display = a.index ? `${a.index}. ${safeLabel}` : safeLabel;
+				return `${theme.fg("success", "✓ ")}${theme.fg("accent", safeId)}: ${display}`;
 			});
 			return new Text(lines.join("\n"), 0, 0);
 		},

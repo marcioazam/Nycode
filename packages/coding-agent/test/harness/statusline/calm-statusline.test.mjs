@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
-import { cacheRatio, cellWidth, ctxLabel, gitState, milhar, render, span, themePalette, turnStats, windowState } from '../../../resources/statusline/calm-statusline.mjs';
+import { cacheRatio, cellWidth, ctxLabel, gitState, milhar, render, reserveTokens, resolveAgentDir, resolveTranscriptPath, span, themePalette, turnStats, windowState } from '../../../resources/statusline/calm-statusline.mjs';
 
 const H = 3_600_000;
 const now = 1_800_000_000_000;
@@ -292,4 +292,94 @@ test('statusline.mjs usa renderer calm por padrão sem config.json', () => {
   const [l1, l2] = r.stdout.split('\n');
   assert.equal(l1, 'Fable 5.2 (medium) · proj │ 12m · $1.08');
   assert.equal(l2, 'ctx ━━━━━━━━ 9%');
+});
+
+test('resolveAgentDir, themePalette, reserveTokens e resolveTranscriptPath respeitam NYCODE_CODING_AGENT_DIR', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'calm-agent-dir-'));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'themes'), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, 'settings.json'),
+    JSON.stringify({
+      theme: 'custom-dark',
+      compaction: {
+        reserveTokens: 32_768,
+        modelOverrides: { 'acme/fable': { reserveTokens: 48_000 } },
+      },
+    }),
+  );
+  fs.writeFileSync(
+    path.join(dir, 'themes', 'custom-dark.json'),
+    JSON.stringify({ colors: { accent: '#abcdef', success: '#123456' } }),
+  );
+
+  assert.equal(resolveAgentDir({ NYCODE_CODING_AGENT_DIR: dir }), dir);
+  assert.equal(resolveAgentDir({ NYCODE_CODING_AGENT_DIR: '~/my-agent' }), path.join(os.homedir(), 'my-agent'));
+  assert.equal(resolveAgentDir({}), path.join(os.homedir(), '.nycode', 'agent'));
+
+  const pal = themePalette({ NYCODE_CODING_AGENT_DIR: dir });
+  assert.equal(pal.usage, '#abcdef');
+  assert.equal(pal.ok, '#123456');
+
+  const saved = process.env.NYCODE_CODING_AGENT_DIR;
+  process.env.NYCODE_CODING_AGENT_DIR = dir;
+  try {
+    assert.equal(reserveTokens({ provider: 'acme', id: 'fable' }), 48_000);
+    assert.equal(reserveTokens({ provider: 'other', id: 'm' }), 32_768);
+  } finally {
+    if (saved === undefined) delete process.env.NYCODE_CODING_AGENT_DIR;
+    else process.env.NYCODE_CODING_AGENT_DIR = saved;
+  }
+
+  const projCwd = path.join(dir, 'work_proj.v2');
+  const encoded = `--${path.resolve(projCwd).replace(/^[/\\]/, '').replace(/[/\\:]/g, '-')}--`;
+  const sessionDir = path.join(dir, 'sessions', encoded);
+  fs.mkdirSync(sessionDir, { recursive: true });
+  const sessionFile = path.join(sessionDir, 'sess-1.jsonl');
+  fs.writeFileSync(sessionFile, '');
+
+  assert.equal(
+    resolveTranscriptPath({ transcript_path: '/explicit/t.jsonl', session_id: 'sess-1', cwd: projCwd }, { NYCODE_CODING_AGENT_DIR: dir }),
+    '/explicit/t.jsonl',
+  );
+  assert.equal(
+    resolveTranscriptPath({ session_id: 'sess-1', cwd: projCwd }, { NYCODE_CODING_AGENT_DIR: dir }),
+    sessionFile,
+  );
+});
+
+test('S02R1-8: sanitiza sequências de terminal em model, cwd, session_name, effort e branch mantendo SGR do tema', () => {
+  const dirty = base({
+    model: { id: 'm\x1b[2J', display_name: 'Fable\x1b]52;c;QQ==\x07\x1b[31m 5.2\x1b[0m\u009b2J' },
+    effort: { level: 'high\x1b]0;eff\x07' },
+    cwd: '/w/proj\x1b]0;title\x07\x1bPq#0\x1b\\\x7f',
+    workspace: { current_dir: '/w/proj\x1b]0;title\x07\x1bPq#0\x1b\\\x7f' },
+    session_name: 'sess\x1b]52;c;QUJD\x07\x1b[2J\u009d0;bad\u009c\r\nok',
+  });
+  const git = { branch: 'feat\x1b]0;git\x07\x1b[31m-1\x1b[0m\r\n', dirty: false };
+  const rawPadrao = render(dirty, { ...opts, columns: 160, git, level: 'padrao' });
+  const rawDetalhe = render(dirty, { ...opts, columns: 160, git, level: 'detalhe' });
+
+  for (const lines of [rawPadrao, rawDetalhe]) {
+    // SGR gerado pelo renderer permanece presente
+    assert.match(lines[0], new RegExp(`\\x1b\\[38;2;${rgb('text')}m`));
+    const stripped = plain(lines).join('\n');
+    // Após remover apenas o SGR válido do renderer, nenhum byte de controle ou payload atacante sobrevive
+    assert.doesNotMatch(stripped, /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/);
+    assert.ok(!stripped.includes('52;c;QQ=='));
+    assert.ok(!stripped.includes('52;c;QUJD'));
+    assert.ok(!stripped.includes('0;title'));
+    assert.ok(!stripped.includes('q#0'));
+    assert.ok(!stripped.includes('0;bad'));
+    assert.ok(!stripped.includes('0;git'));
+    assert.ok(!stripped.includes('0;eff'));
+  }
+
+  assert.match(plain(rawPadrao)[0], /^Fable 5\.2 \(high\) · proj · (?:\ue725|⎇) feat-1 │ 12m · \$1\.08$/);
+  assert.match(plain(rawDetalhe).at(-1), /^Sessão +sessok · \$5\.40 por hora$/);
+
+  // Fallback para model.id também deve ser sanitizado
+  const idOnly = render(base({ model: { id: 'id\x1b]0;pwn\x07x' } }), { ...opts, columns: 120 });
+  assert.ok(plain(idOnly)[0].startsWith('idx (medium)'));
+  assert.ok(!idOnly[0].includes('0;pwn'));
 });

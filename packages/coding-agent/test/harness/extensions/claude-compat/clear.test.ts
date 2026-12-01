@@ -117,6 +117,7 @@ test("registra clear, reset, help, skills, compat e os comandos locais; nunca fo
 		"plugin",
 		"plugins",
 		"recap",
+		"sandbox",
 		"scroll-speed",
 		"security-review",
 		"simplify",
@@ -201,4 +202,13 @@ test("as divergências de semântica estão avisadas na matriz", () => {
 test("docs/claude-code-compat.md contém a matriz gerada", () => {
 	const doc = readFileSync(new URL("../../../../../../docs/claude-code-compat.md", import.meta.url), "utf8");
 	assert.ok(doc.includes(renderMatrix()), 'regere a seção "Matriz completa" com renderMatrix()');
+});
+
+test("S02R0-018: linha /doctor na matriz reflete o comando real /doctor e não aponta para resources/bin/doctor ausente", () => {
+	const row = COMMANDS.find((c) => c.name === "doctor");
+	assert.ok(row, "doctor row missing from matrix");
+	assert.ok(row.status === "exact" || row.status === "alias", `unexpected status: ${row.status}`);
+	assert.doesNotMatch(row.nycode, /sem \/doctor/i);
+	assert.match(row.nycode, /\/doctor/);
+	assert.match(row.nycode, /resources\/bin\/doctor\/nycode-doctor/);
 });

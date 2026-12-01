@@ -1,5 +1,11 @@
 export type { AuthProvider, McpFetch, UnauthorizedContext } from "./auth-provider.ts";
-export { McpClient, type McpClientOptions, type McpRequestOptions } from "./client.ts";
+export {
+	DEFAULT_MAX_LIST_ITEMS,
+	type ElicitationHandler,
+	McpClient,
+	type McpClientOptions,
+	type McpRequestOptions,
+} from "./client.ts";
 export {
 	isMcpServerOverride,
 	type McpHttpServerConfig,
@@ -10,12 +16,19 @@ export {
 	type McpStdioServerConfig,
 	validateMcpServerConfig,
 } from "./config.ts";
-export { normalizeMcpInputSchema } from "./input-schema.ts";
+export {
+	compactMcpInputSchema,
+	DEFAULT_MAX_MCP_INPUT_SCHEMA_BYTES,
+	isValidMcpToolNameLength,
+	MAX_MCP_TOOL_NAME_LENGTH,
+	normalizeMcpInputSchema,
+} from "./input-schema.ts";
 export { type McpModelContentOptions, toMcpModelContent } from "./model-content.ts";
 export { createMcpToolName, mcpNamespace, mcpServerSummary } from "./naming.ts";
 export {
 	type LimitedMcpContent,
 	limitMcpContent,
+	MCP_OUTPUT_HARD_MAX_CHARS,
 	MCP_OUTPUT_MAX_BYTES,
 	type McpOutputSaver,
 } from "./output-limit.ts";
@@ -55,14 +68,25 @@ export {
 export {
 	type CancelledNotification,
 	type ClientCapabilities,
+	type CreateTaskOptions,
+	type CreateTaskResult,
+	type ElicitationCreateParams,
+	type ElicitationResult,
+	type GetPromptResult,
 	type Implementation,
 	type InitializeParams,
 	type InitializeResult,
 	LATEST_PROTOCOL_VERSION,
+	type ListPromptsResult,
 	type ListResourcesResult,
 	type ListResourceTemplatesResult,
 	type ListToolsResult,
+	type McpTask,
+	type McpTaskStatus,
 	type ProgressNotification,
+	type Prompt,
+	type PromptArgument,
+	type PromptMessage,
 	type ReadResourceResult,
 	type Resource,
 	type ResourceTemplate,
@@ -76,11 +100,23 @@ export {
 } from "./protocol/types.ts";
 export { createMcpResultSchema } from "./result-schema.ts";
 export {
+	createStdioMcpServer,
+	type McpServerToolDefinition,
+	StdioMcpServer,
+	type StdioMcpServerOptions,
+} from "./server-stdio.ts";
+export {
 	type McpPipe,
 	type McpPipeHandlers,
 	PipeTransport,
 	type PipeTransportOptions,
 } from "./transports/pipe.ts";
+export {
+	createSameOriginFetch,
+	DEFAULT_MAX_REDIRECTS,
+	fetchSameOrigin,
+	type SameOriginFetchOptions,
+} from "./transports/redirect.ts";
 export { StdioTransport, type StdioTransportOptions } from "./transports/stdio.ts";
 export {
 	McpAuthRequiredError,

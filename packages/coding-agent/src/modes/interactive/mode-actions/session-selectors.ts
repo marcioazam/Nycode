@@ -388,7 +388,12 @@ export const sessionSelectorMethods = {
 						const next = (nextName ?? "").trim();
 						if (!next) return;
 						const mgr = SessionManager.open(sessionFilePath);
-						mgr.appendSessionInfo(next);
+						try {
+							mgr.appendSessionInfo(next);
+						} finally {
+							// The rename opened its own writer: release its lock share so another process can resume it.
+							mgr.dispose();
+						}
 					},
 					showRenameHint: true,
 					keybindings: this.keybindings,
@@ -419,21 +424,29 @@ export const sessionSelectorMethods = {
 			return result;
 		} catch (error: unknown) {
 			if (error instanceof MissingSessionCwdError) {
-				switch (await this.promptForMissingSessionCwd(error)) {
-					case "continue": {
-						const result = await this.runtimeHost.switchSession(sessionPath, {
-							cwdOverride: error.issue.fallbackCwd,
-							withSession: options?.withSession,
-							projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
-						});
-						if (!result.cancelled) this.showStatus(`Resumed session in ${error.issue.fallbackCwd}`);
-						return result;
+				const choice = await this.promptForMissingSessionCwd(error);
+				// The recovery switches below are session replacements like the first one: a failure
+				// after the teardown would otherwise escape into the extension-command machinery and
+				// leave the process alive with the chrome hidden, so they get the same fatal treatment.
+				try {
+					switch (choice) {
+						case "continue": {
+							const result = await this.runtimeHost.switchSession(sessionPath, {
+								cwdOverride: error.issue.fallbackCwd,
+								withSession: options?.withSession,
+								projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
+							});
+							if (!result.cancelled) this.showStatus(`Resumed session in ${error.issue.fallbackCwd}`);
+							return result;
+						}
+						case "fork":
+							return await this.switchToForkedSession(sessionPath, error.issue.fallbackCwd, options);
+						case undefined:
+							this.showStatus("Resume cancelled");
+							return { cancelled: true };
 					}
-					case "fork":
-						return this.switchToForkedSession(sessionPath, error.issue.fallbackCwd, options);
-					case undefined:
-						this.showStatus("Resume cancelled");
-						return { cancelled: true };
+				} catch (recoveryError: unknown) {
+					return this.handleFatalRuntimeError("Failed to resume session", recoveryError);
 				}
 			}
 			return this.handleFatalRuntimeError("Failed to resume session", error);
@@ -449,10 +462,15 @@ export const sessionSelectorMethods = {
 	): Promise<{ cancelled: boolean }> {
 		const fork = SessionManager.forkFrom(sourcePath, cwd, this.sessionManager.getSessionDir());
 		const forkPath = fork.getSessionFile()!;
-		const result = await this.runtimeHost.switchSession(forkPath, {
-			withSession: options?.withSession,
-			projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
-		});
+		const result = await this.runtimeHost
+			.switchSession(forkPath, {
+				withSession: options?.withSession,
+				projectTrustContextFactory: (cwd) => this.createProjectTrustContext(cwd),
+			})
+			.finally(() => {
+				// switchSession opens its own manager on the fork; this one only wrote it and must drop its lock share.
+				fork.dispose();
+			});
 		if (result.cancelled) {
 			// An extension vetoed the switch; drop the fork so cancelling leaves no copy behind.
 			fs.rmSync(forkPath, { force: true });

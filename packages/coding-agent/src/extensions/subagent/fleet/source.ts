@@ -2,8 +2,10 @@
  * The FleetSource the panel and viewer read (contract: types.ts): runs from disk,
  * stop and send for any depth, Ctrl+B detach, and a debounced change feed.
  */
+import * as childProcess from "node:child_process";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
+import * as path from "node:path";
 import { subagentDepth } from "../nesting/index.ts";
 import { backgroundRun, cancelBackgroundRun } from "./background.ts";
 import { detachAll, hasForeground } from "./detach.ts";
@@ -47,12 +49,25 @@ function pidOwnsRun(pid: number, id: string): boolean {
 	}
 }
 
-function killGroup(pid: number, signal: NodeJS.Signals): "ok" | "gone" {
+function killGroup(pid: number, signal: NodeJS.Signals): "ok" | "gone" | "failed" {
+	if (process.platform === "win32") {
+		// Windows has no Unix process groups: taskkill /T /F terminates the tree via the System32 binary.
+		const taskkill = path.win32.join(process.env.SystemRoot ?? String.raw`C:\Windows`, "System32", "taskkill.exe");
+		const res = childProcess.spawnSync(taskkill, ["/PID", String(pid), "/T", "/F"], {
+			stdio: "ignore",
+			windowsHide: true,
+			timeout: KILL_GRACE_MS,
+		});
+		if (res.error) return "failed";
+		if (res.status === 0) return "ok";
+		if (res.status === 128) return "gone";
+		return "failed";
+	}
 	try {
 		process.kill(-pid, signal);
 		return "ok";
 	} catch (error) {
-		return (error as NodeJS.ErrnoException).code === "ESRCH" ? "gone" : "ok";
+		return (error as NodeJS.ErrnoException).code === "ESRCH" ? "gone" : "failed";
 	}
 }
 
@@ -69,16 +84,19 @@ export function stopRun(id: string, by: StopOrigin = "user"): StopOutcome {
 	if (!rec.pid || !pidOwnsRun(rec.pid, id)) return "refused";
 	requestStop(dir, id, by);
 	const pid = rec.pid;
-	if (killGroup(pid, "SIGTERM") === "gone") return "not-running";
-	setTimeout(() => sigkillIfStillOwned(dir, id, pid), KILL_GRACE_MS).unref();
+	const killed = killGroup(pid, "SIGTERM");
+	if (killed === "gone") return "not-running";
+	if (killed === "failed") return "refused";
+	if (process.platform !== "win32") {
+		setTimeout(() => sigkillIfStillOwned(dir, id, pid), KILL_GRACE_MS).unref();
+	}
 	return "stopping";
 }
 
 /** The delayed SIGKILL re-checks: the run may have ended and its pid been reused during the grace. */
 export function sigkillIfStillOwned(dir: string, id: string, pid: number): boolean {
 	if (readRecord(dir, id)?.state !== "running" || !pidOwnsRun(pid, id)) return false;
-	killGroup(pid, "SIGKILL");
-	return true;
+	return killGroup(pid, "SIGKILL") === "ok";
 }
 
 /** The model-facing stop: only runs this process started; the panel keeps the unrestricted stopRun. */

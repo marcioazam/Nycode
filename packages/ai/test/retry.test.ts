@@ -265,6 +265,33 @@ describe("provider retry classification", () => {
 	])("does not retry: %s", (errorMessage) => {
 		expect(isRetryableAssistantError(fauxAssistantMessage("", { stopReason: "error", errorMessage }))).toBe(false);
 	});
+
+	it("classifies structured gateway business codes deterministically", () => {
+		for (const retryablePayload of [
+			'{"error":{"code":"1234","message":"upstream relay anomaly"}}',
+			'{"code":"500","msg":"gateway internal glitch"}',
+			'{"error":{"code":"1302","message":"concurrency burst"}}',
+			'{"error":{"code":"1305","message":"busy"}}',
+		]) {
+			expect(
+				isRetryableAssistantError(
+					fauxAssistantMessage("", { stopReason: "error", errorMessage: retryablePayload }),
+				),
+			).toBe(true);
+		}
+
+		for (const terminalPayload of [
+			'{"error":{"code":"1006","message":"invalid token"}}',
+			'{"error":{"code":"3006","message":"model does not exist"}}',
+			'{"error":{"code":"3007","message":"model offline"}}',
+			'{"error":{"code":"1308","message":"rate limit reached for plan"}}',
+			'{"error":{"code":"1113","message":"arrears"}}',
+		]) {
+			expect(
+				isRetryableAssistantError(fauxAssistantMessage("", { stopReason: "error", errorMessage: terminalPayload })),
+			).toBe(false);
+		}
+	});
 });
 
 describe("retryDelayMs", () => {

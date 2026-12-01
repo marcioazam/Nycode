@@ -37,9 +37,11 @@ import { runAgent } from "../_shared/seams/agent-run.ts";
 import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { managedSettingsFile } from "../_shared/settings/managed-settings.ts";
 import { claudeSettingsChain, readSettingsChain } from "../_shared/settings/settings-chain.ts";
+import { sanitizeSubagentOutput } from "../_shared/util/sanitize-output.ts";
 import { errorMessage, isDirectory, isRecord } from "../_shared/util/values.ts";
 import { expandCommand, shellExecutionDisabled } from "../commands/expand.ts";
 import {
+	collectPluginSkillEntries,
 	type ExpandSkill,
 	findPluginSkill,
 	pluginSkills,
@@ -47,6 +49,13 @@ import {
 	type SkillExpansion,
 } from "./plugin-skills.ts";
 import { registerPluginsCommand } from "./plugins-command.ts";
+import {
+	collectLocalSkillEntries,
+	createSkillTurnScope,
+	expandSkillDirVar,
+	registerUnifiedSkillTool,
+	type SkillTurnScope,
+} from "./skill-tool.ts";
 
 /** Existing `.claude/skills` directories, user first then project. The project
  * directory is included only for approved projects: nycode's loader surfaces every skill's
@@ -80,22 +89,37 @@ export function skillDirs(cwd: string, _home: string, trusted: boolean): string[
 	return dirs;
 }
 
-function directSkillName(filePath: string, fallbackName: string): string {
+/** The name nycode's core loader (`core/skills.ts` `loadSkillFromFile`) assigns to a direct `.md` skill file:
+ * frontmatter `name`, else the container directory basename (`path.basename(path.dirname(filePath))`).
+ * Returns undefined when the loader would skip the file (unreadable, malformed frontmatter, or a non-SKILL.md
+ * file without a non-empty `description`), so non-skill markdown files never shadow real skills. */
+function directSkillName(filePath: string): string | undefined {
+	let content: string;
 	try {
-		const content = fs.readFileSync(filePath, "utf-8");
-		const declared = parseClaudeFrontmatter<Record<string, unknown>>(content).frontmatter.name;
-		if (typeof declared === "string" && declared.trim()) return declared.trim();
+		content = fs.readFileSync(filePath, "utf-8");
 	} catch {
-		// Malformed frontmatter: nycode's loader falls back to the directory/file name too.
+		return undefined;
 	}
-	return fallbackName;
+	let frontmatter: Record<string, unknown>;
+	try {
+		frontmatter = parseClaudeFrontmatter<Record<string, unknown>>(content).frontmatter;
+	} catch {
+		return undefined;
+	}
+	const isDeclaredSkill = path.basename(filePath) === "SKILL.md";
+	const hasDescription = typeof frontmatter.description === "string" && frontmatter.description.trim() !== "";
+	if (!isDeclaredSkill && !hasDescription) return undefined;
+	const declared = frontmatter.name;
+	if (typeof declared === "string" && declared.trim()) return declared.trim();
+	return path.basename(path.dirname(filePath));
 }
 
 function collectDirectSkillNames(roots: string[], target: Set<string>): void {
 	for (const root of roots) {
 		// A settings.json entry may name one skill (its directory or a .md file) instead of a root of skills.
 		if (root.endsWith(".md") && fs.existsSync(root)) {
-			target.add(directSkillName(root, path.basename(root, ".md")));
+			const name = directSkillName(root);
+			if (name !== undefined) target.add(name);
 			continue;
 		}
 		const own = skillAt(path.dirname(root), path.basename(root));
@@ -124,7 +148,8 @@ function collectDirectSkillNames(roots: string[], target: Set<string>): void {
 				}
 			}
 			if (isFile && entry.name.endsWith(".md")) {
-				target.add(directSkillName(fullPath, entry.name.slice(0, -3)));
+				const name = directSkillName(fullPath);
+				if (name !== undefined) target.add(name);
 			} else if (isDir) {
 				const skill = skillAt(root, entry.name);
 				if (skill) target.add(skill.name);
@@ -162,8 +187,8 @@ export function discoverableSkillPaths(dirs: string[], shadowedRoots: string[] =
 				}
 			}
 			if (isFile && entry.name.endsWith(".md")) {
-				const name = directSkillName(fullPath, entry.name.slice(0, -3));
-				if (seen.has(name)) continue;
+				const name = directSkillName(fullPath);
+				if (name === undefined || seen.has(name)) continue;
 				seen.add(name);
 				paths.push(fullPath);
 			} else if (isDir) {
@@ -227,8 +252,8 @@ function skillAt(root: string, dirName: string): { name: string; filePath: strin
 	return { name, filePath };
 }
 
-/** A Claude-contributed skill by the name nycode's loader gives it. One directory
- * level, the standard layout. */
+/** A Claude-contributed skill by the name nycode's loader gives it. Matches both
+ * directory skills (`<root>/<dir>/SKILL.md`) and direct `.md` files (`<root>/<file>.md`). */
 function findClaudeSkill(name: string, roots: string[]): FoundSkill | undefined {
 	for (const root of roots) {
 		let entries: fs.Dirent[];
@@ -238,11 +263,27 @@ function findClaudeSkill(name: string, roots: string[]): FoundSkill | undefined 
 			continue;
 		}
 		for (const entry of entries) {
-			// A link counts: nycode's loader follows it, and skillAt already turns a link that
-			// leads to no SKILL.md (dangling, or to a plain file) into undefined.
-			if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-			const skill = skillAt(root, entry.name);
-			if (skill?.name === name) return { filePath: skill.filePath, baseDir: path.dirname(skill.filePath) };
+			if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
+			const fullPath = path.join(root, entry.name);
+			let isDir = entry.isDirectory();
+			let isFile = entry.isFile();
+			if (entry.isSymbolicLink()) {
+				try {
+					const st = fs.statSync(fullPath);
+					isDir = st.isDirectory();
+					isFile = st.isFile();
+				} catch {
+					continue;
+				}
+			}
+			if (isFile && entry.name.endsWith(".md")) {
+				if (directSkillName(fullPath) === name) {
+					return { filePath: fullPath, baseDir: root };
+				}
+			} else if (isDir) {
+				const skill = skillAt(root, entry.name);
+				if (skill?.name === name) return { filePath: skill.filePath, baseDir: path.dirname(skill.filePath) };
+			}
 		}
 	}
 	return undefined;
@@ -250,12 +291,24 @@ function findClaudeSkill(name: string, roots: string[]): FoundSkill | undefined 
 
 export default function skillsExtension(nycode: ExtensionAPI) {
 	registerPluginsCommand(nycode);
-	const syncPluginSkills = registerPluginSkills(nycode, (text, ctx, options) =>
-		expandSkillInvocation(nycode, text, ctx, options),
-	);
+	const turnScope = createSkillTurnScope(nycode);
+	const expand: ExpandSkill = (text, ctx, options) => expandSkillInvocation(nycode, text, ctx, options, turnScope);
+	const syncPluginSkills = registerPluginSkills(nycode, expand);
+	const syncSkillTool = registerUnifiedSkillTool(nycode, {
+		collectSkills: (ctx) => {
+			const trusted = isProjectApprovedSilently(ctx);
+			const roots = [...shadowingSkillPaths(ctx.cwd, trusted), ...skillDirs(ctx.cwd, os.homedir(), trusted)];
+			const uniqueRoots = [...new Set(roots.filter((dir) => isDirectory(dir)))];
+			return [...collectLocalSkillEntries(uniqueRoots), ...collectPluginSkillEntries()];
+		},
+		expand,
+		skillOverrideFor,
+	});
 	nycode.on("session_start", (_event, ctx) => {
+		turnScope.reset();
 		forkResults.attach(nycode, sessionHasTurns(ctx));
 		syncPluginSkills(ctx);
+		syncSkillTool(ctx);
 	});
 	nycode.on("agent_start", () => forkResults.markPrompted(nycode));
 	nycode.on("session_shutdown", () => forkResults.detach(nycode));
@@ -277,16 +330,22 @@ export default function skillsExtension(nycode: ExtensionAPI) {
 	// `.pi/skills` (or an unknown name) pass through to nycode's plain expansion.
 	nycode.on("input", async (event, ctx) => {
 		if (event.source === "extension") return;
-		return expandSkillInvocation(nycode, event.text, ctx);
+		return expand(event.text, ctx);
 	});
 }
 
 /** Claude's `skillOverrides` value for one skill from the settings chain, later
  * files winning: "off" hides the skill entirely, "name-only" trims its listing
- * (a nycode-loader surface, noted in docs). */
+ * (a nycode-loader surface, noted in docs). The managed-settings.json layer ends
+ * the chain: Claude documents `skillOverrides` as settable in any file and managed
+ * settings as the highest precedence, so an organization turning a skill off cannot
+ * be re-enabled by user, project, local or flag settings. */
 function skillOverrideFor(name: string, cwd: string, trusted: boolean): string | undefined {
 	let value: string | undefined;
-	for (const settings of readSettingsChain(claudeSettingsChain(cwd, os.homedir(), trusted))) {
+	for (const settings of readSettingsChain([
+		...claudeSettingsChain(cwd, os.homedir(), trusted),
+		managedSettingsFile(),
+	])) {
 		const overrides = settings.skillOverrides;
 		if (isRecord(overrides) && typeof overrides[name] === "string") value = overrides[name];
 	}
@@ -353,9 +412,19 @@ async function runForkedSkill(
 	filePath: string,
 	expanded: string,
 	agentName: string | undefined,
+	model?: string,
+	signal?: AbortSignal,
 ): Promise<{ action: "transform"; text: string }> {
+	const resolvedAgent = agentName || "general-purpose";
 	try {
-		const output = await runAgent({ prompt: expanded, fullTools: true, ...(agentName ? { agent: agentName } : {}) });
+		const raw = await runAgent({
+			prompt: expanded,
+			fullTools: true,
+			agent: resolvedAgent,
+			...(model && model.toLowerCase() !== "inherit" ? { model } : {}),
+			...(signal ? { signal } : {}),
+		});
+		const output = sanitizeSubagentOutput(raw, { agent: resolvedAgent }).text;
 		return {
 			action: "transform",
 			text: `<skill name="${name}" location="${filePath}">\nThe skill ran in a forked subagent (no conversation history shared). Its result:\n\n${output}\n</skill>`,
@@ -406,6 +475,7 @@ async function expandSkillInvocation(
 	rawText: string,
 	ctx: ExtensionContext,
 	options: Parameters<ExpandSkill>[2] = {},
+	turnScope?: SkillTurnScope,
 ): Promise<SkillExpansion> {
 	const invocation = parseSkillInvocation(rawText);
 	if (!invocation) return;
@@ -414,10 +484,13 @@ async function expandSkillInvocation(
 	const pluginSkill = invocation.plugin ? findPluginSkill(pluginSkills(), invocation.name) : undefined;
 	if (invocation.plugin && !pluginSkill) return;
 	const name = pluginSkill?.name ?? invocation.name;
+	const searchRoots = options.modelInvocation
+		? [...new Set([...shadowingSkillPaths(ctx.cwd, trusted), ...skillDirs(ctx.cwd, os.homedir(), trusted)])]
+		: skillDirs(ctx.cwd, os.homedir(), trusted);
 	const found = pluginSkill
 		? { filePath: pluginSkill.filePath, baseDir: path.dirname(pluginSkill.filePath) }
-		: findClaudeSkill(name, skillDirs(ctx.cwd, os.homedir(), trusted));
-	if (!found || (!pluginSkill && shadowedByNycode(nycode, name, found.filePath))) return;
+		: findClaudeSkill(name, searchRoots);
+	if (!found || (!pluginSkill && !options.modelInvocation && shadowedByNycode(nycode, name, found.filePath))) return;
 	// Claude: "Plugin skills are not affected by skillOverrides."
 	const refused = pluginSkill ? undefined : refusedByOverride(name, ctx, trusted);
 	if (refused) return refused;
@@ -445,24 +518,46 @@ async function expandSkillInvocation(
 	if (declaredHooks !== null && typeof declaredHooks === "object" && !Array.isArray(declaredHooks)) {
 		nycode.events?.emit(SKILL_HOOKS_CHANNEL, { skillName: name, hooks: declaredHooks });
 	}
+	// A forked skill reserves its name synchronously at invocation time, before the
+	// expansion await: everything the background-or-wait decision needs (the frontmatter,
+	// the UI, the env var, the running set) is already parsed, and Claude's dedupe is
+	// invocation-ordered ("while an earlier invocation of the same skill is still
+	// running"). Reserving after the await would let expansion completion order decide
+	// instead: a fast-expanding duplicate would take the background slot while the first
+	// invocation, still expanding, would either block inline or — once the duplicate
+	// finished and released the name — background a second instance.
+	const fork = typeof frontmatter.context === "string" && frontmatter.context.trim().toLowerCase() === "fork";
+	const backgrounds = fork && !options.inlineFork && !forkWaits(name, frontmatter, ctx);
+	if (backgrounds) runningForks.add(name);
 	let expanded: string;
 	try {
-		expanded = await expandCommand(nycode, parsed, args, { cwd: ctx.cwd }, found.filePath, pluginSkill?.plugin, {
-			allowShell: options.allowShell !== false && !shellExecutionDisabled(ctx.cwd, os.homedir(), trusted),
-		});
+		const rawExpanded = await expandCommand(
+			nycode,
+			parsed,
+			args,
+			{ cwd: ctx.cwd },
+			found.filePath,
+			pluginSkill?.plugin,
+			{
+				allowShell: options.allowShell !== false && !shellExecutionDisabled(ctx.cwd, os.homedir(), trusted),
+			},
+		);
+		expanded = expandSkillDirVar(rawExpanded, found.baseDir);
 	} catch (error) {
 		// A failed injected command aborts the invocation, as it does for a command: nycode logs a
 		// throwing input handler and continues with the raw text, which would send the body
 		// unexpanded. The notify carries the failure message.
+		if (backgrounds) runningForks.delete(name);
 		ctx.ui.notify(errorMessage(error), "error");
 		return { action: "handled" };
 	}
-	if (typeof frontmatter.context === "string" && frontmatter.context.trim().toLowerCase() === "fork") {
+	if (fork) {
 		const agentName = typeof frontmatter.agent === "string" ? frontmatter.agent.trim() : undefined;
-		if (options.inlineFork || forkWaits(name, frontmatter, ctx))
-			return runForkedSkill(name, found.filePath, expanded, agentName);
+		if (!backgrounds) return runForkedSkill(name, found.filePath, expanded, agentName, parsed.model, options.signal);
+		// startForkedSkill takes the reservation over: its completion finally releases it.
 		return startForkedSkill(ctx, { name, filePath: found.filePath, expanded, agentName });
 	}
+	await turnScope?.apply(parsed, ctx, found.filePath, pluginSkill?.plugin);
 	return {
 		action: "transform",
 		text: `<skill name="${name}" location="${found.filePath}">\nReferences are relative to ${found.baseDir}.\n\n${expanded}\n</skill>`,

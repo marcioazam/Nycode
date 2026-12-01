@@ -107,7 +107,13 @@ const rows: Row[] = [
 	["design-sync", "", "S", U, "sem design cloud"],
 	["desktop", "app", "B", U, "sem app desktop"],
 	["diff", "", "B", "exact", "/diff (extensions/ui/diff.ts)"],
-	["doctor", "checkup", "S", U, "sem /doctor; checks locais em resources/bin/doctor"],
+	[
+		"doctor",
+		"checkup",
+		"S",
+		"exact",
+		"/doctor (extensions/diagnostico/index.ts) e /checkup (commands/skills/doctor.ts); checks locais em resources/bin/doctor/nycode-doctor",
+	],
 	[
 		"effort",
 		"",
@@ -248,7 +254,13 @@ const rows: Row[] = [
 		"partial",
 		"workflow de prompt do usuário (resources/commands/run-skill-generator.md, só pelo usuário; não é função nativa nem usa modelo automaticamente). Implementado localmente; verificação integrada pendente (gate); semântica pode diferir do Claude.",
 	],
-	["sandbox", "", "B", U, "sem sandbox do Claude"],
+	[
+		"sandbox",
+		"",
+		"B",
+		"partial",
+		"/sandbox status|on|off|violations (commands/settings/sandbox.ts) sobre core/sandbox/ (bwrap/Seatbelt, proxy egress e credential masking); verificação integrada pendente (gate)",
+	],
 	["schedule", "routines", "B", U, "nuvem do Claude"],
 	[
 		"scroll-speed",

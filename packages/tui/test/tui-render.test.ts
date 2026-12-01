@@ -140,6 +140,61 @@ describe("TUI render scheduling", () => {
 		assert.deepStrictEqual(component.lines, ["typed"]);
 		tui.stop();
 	});
+
+	it("renders after restart when requestRender was called while stopped", async () => {
+		const terminal = new BoundedWriteTerminal();
+		const tui = new TuiMainScreen(terminal);
+		const component = new InputComponent();
+		component.lines = ["initial frame"];
+		tui.addChild(component);
+
+		tui.start();
+		await new Promise((resolve) => setTimeout(resolve, 40));
+		assert.ok(terminal.writes.join("").includes("initial frame"), "initial frame should render");
+		const rendersAfterStart = component.renderCount;
+
+		tui.stop();
+		component.lines = ["restarted frame"];
+		tui.requestRender();
+		await new Promise((resolve) => setTimeout(resolve, 25));
+
+		terminal.writes.length = 0;
+		tui.start();
+		await new Promise((resolve) => setTimeout(resolve, 40));
+
+		assert.ok(component.renderCount > rendersAfterStart, "restart should render the component tree");
+		assert.ok(
+			terminal.writes.join("").includes("restarted frame"),
+			`expected restarted frame to be written after start(), got: ${JSON.stringify(terminal.writes)}`,
+		);
+		tui.stop();
+	});
+
+	it("renders after restart when requestRender(true) was called while stopped", async () => {
+		const terminal = new BoundedWriteTerminal();
+		const tui = new TuiMainScreen(terminal);
+		const component = new InputComponent();
+		component.lines = ["before stop"];
+		tui.addChild(component);
+
+		tui.start();
+		await new Promise((resolve) => setTimeout(resolve, 40));
+		assert.ok(terminal.writes.join("").includes("before stop"));
+
+		tui.stop();
+		tui.requestRender(true);
+		await new Promise((resolve) => setTimeout(resolve, 25));
+
+		terminal.writes.length = 0;
+		tui.start();
+		await new Promise((resolve) => setTimeout(resolve, 40));
+
+		assert.ok(
+			terminal.writes.join("").includes("before stop"),
+			`expected frame after restart following stopped forced render, got: ${JSON.stringify(terminal.writes)}`,
+		);
+		tui.stop();
+	});
 });
 
 describe("TUI debug logging", () => {
@@ -275,6 +330,44 @@ function overrideEnv(names: readonly string[], value: string): () => void {
 	};
 }
 
+describe("TUI line wider than the terminal", () => {
+	// Kimi Code audit finding 10: one buggy component must not end the interactive session.
+	it("cuts the line to fit, logs once and reports once outside strict mode", async () => {
+		const logDir = mkdtempSync(join(tmpdir(), "nycode-tui-overflow-"));
+		const restoreStrict = overrideEnv(["NYCODE_TUI_STRICT"], "0");
+		try {
+			const terminal = new VirtualTerminal(40, 10);
+			const tui = new TuiMainScreen(terminal, undefined, logDir);
+			const reported: string[] = [];
+			tui.onRenderOverflow = (logPath) => reported.push(logPath);
+			const component = new TestComponent();
+			tui.addChild(component);
+			component.lines = ["ok"];
+			tui.start();
+			await terminal.waitForRender();
+
+			component.lines = ["ok", "x".repeat(60)];
+			tui.renderNow();
+			component.lines = ["ok", "y".repeat(70)];
+			tui.renderNow();
+			await Promise.resolve();
+
+			const viewport = await terminal.flushAndGetViewport();
+			assert.ok(viewport[1].startsWith("y"), "the second overflowing line is drawn");
+			assert.ok(viewport[2].trim() === "", "the cut line does not wrap onto the next row");
+			const logPath = join(logDir, "nycode-tui-crash.log");
+			assert.deepStrictEqual(reported, [logPath]);
+			const log = readFileSync(logPath, "utf-8");
+			assert.match(log, /Terminal width: 40/);
+			assert.ok(log.includes("x".repeat(60)), "the dump is the first overflow's frame");
+			tui.stop();
+		} finally {
+			restoreStrict();
+			rmSync(logDir, { recursive: true, force: true });
+		}
+	});
+});
+
 describe("TUI crash dump without configured log directory", () => {
 	it("writes the crash dump to the OS temp directory instead of a home-directory default", async () => {
 		// The TUI falls back to os.tmpdir() when no log directory is configured, so
@@ -284,6 +377,7 @@ describe("TUI crash dump without configured log directory", () => {
 		const crashDir = mkdtempSync(join(tmpdir(), "nycode-tui-crash-"));
 		const crashLogPath = join(crashDir, "nycode-tui-crash.log");
 		const restoreTmpdirEnv = overrideEnv(["TMPDIR", "TEMP", "TMP"], crashDir);
+		const restoreStrict = overrideEnv(["NYCODE_TUI_STRICT"], "1");
 		try {
 			const terminal = new VirtualTerminal(40, 10);
 			const tui: TUI = new TuiMainScreen(terminal);
@@ -305,6 +399,7 @@ describe("TUI crash dump without configured log directory", () => {
 			);
 			assert.match(readFileSync(crashLogPath, "utf-8"), /Terminal width: 40/);
 		} finally {
+			restoreStrict();
 			restoreTmpdirEnv();
 			rmSync(crashDir, { recursive: true, force: true });
 		}
@@ -508,19 +603,19 @@ describe("TUI Kitty image cleanup", () => {
 		tui.stop();
 	});
 
-	it("redraws image lines when an earlier reserved image row changes", async () => {
+	it("redraws image lines when a reserved image row changes", async () => {
 		const terminal = new LoggingVirtualTerminal(40, 10);
 		const tui: TUI = new TuiMainScreen(terminal);
 		const component = new TestComponent();
 		tui.addChild(component);
 
 		const image = encodeKitty("AAAA", { columns: 2, rows: 2, imageId: 88, moveCursor: false });
-		component.lines = ["", image];
+		component.lines = [image, ""];
 		tui.start();
 		await terminal.waitForRender();
 		terminal.clearWrites();
 
-		component.lines = ["covered", image];
+		component.lines = [image, "covered"];
 		tui.requestRender();
 		await terminal.waitForRender();
 
@@ -531,6 +626,31 @@ describe("TUI Kitty image cleanup", () => {
 		assert.ok(drawIndex >= 0, "unchanged image line should be redrawn after deleting the placement");
 		assert.ok(deleteIndex < drawIndex, "old placement must be deleted before the image line is redrawn");
 		assert.ok(!writes.includes("\x1b[2J"), "reserved row changes should not force a full redraw");
+
+		tui.stop();
+	});
+
+	it("does not delete or re-emit Kitty images strictly below the changed range", async () => {
+		const terminal = new LoggingVirtualTerminal(40, 10);
+		const tui: TUI = new TuiMainScreen(terminal);
+		const component = new TestComponent();
+		tui.addChild(component);
+
+		const image = encodeKitty("AAAA", { columns: 2, rows: 2, imageId: 89, moveCursor: false });
+		component.lines = ["status: 1", image, "", "footer"];
+		tui.start();
+		await terminal.waitForRender();
+		terminal.clearWrites();
+
+		component.lines = ["status: 2", image, "", "footer"];
+		tui.requestRender();
+		await terminal.waitForRender();
+
+		const writes = terminal.getWrites();
+		assert.ok(writes.includes("status: 2"), "changed line above image should be rendered");
+		assert.ok(!writes.includes(deleteKittyImage(89)), "unrelated image below change should not be deleted");
+		assert.ok(!writes.includes(image), "unrelated image below change should not be re-emitted");
+		assert.ok(!writes.includes("\x1b[2J"), "single-line update above image should stay differential");
 
 		tui.stop();
 	});

@@ -5,7 +5,7 @@
  * passthrough garantido).
  */
 import { execFileSync } from "node:child_process";
-import { movimento } from "../ui/a11y.ts";
+import { movimento } from "../_shared/ui/a11y.ts";
 
 type Env = Record<string, string | undefined>;
 

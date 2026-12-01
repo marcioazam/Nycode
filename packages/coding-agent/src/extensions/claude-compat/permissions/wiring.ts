@@ -9,7 +9,9 @@ const STATUS_KEY = "permission-mode";
 export const COR: Record<StatusParte["tipo"], string> = {
 	default: "success",
 	acceptEdits: "accent",
+	auto: "accent",
 	plan: "bashMode",
+	dontAsk: "warning",
 	bypass: "error",
 };
 

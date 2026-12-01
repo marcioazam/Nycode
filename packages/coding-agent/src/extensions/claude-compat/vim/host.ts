@@ -31,6 +31,9 @@ export class EditorHost implements VimHost {
 	private readonly ed: EditorLike;
 	private readonly openHistory: () => void;
 	private readonly notify: (message: string) => void;
+	private redoStack: Array<{ text: string; cursor: number }> = [];
+	private lastUndoText: string | undefined;
+	private redoing = false;
 
 	constructor(ed: EditorLike, openHistory: () => void, notify: (message: string) => void = () => {}) {
 		this.ed = ed;
@@ -76,9 +79,12 @@ export class EditorHost implements VimHost {
 	}
 
 	send(seq: string): void {
+		this.redoStack.length = 0;
+		this.lastUndoText = undefined;
 		if (seq === "\x7f") {
-			// backspace semântico: ← e delete-para-frente
+			// backspace semântico: ← e delete-para-frente (no-op no início do texto)
 			const { run } = this.api();
+			if (this.cursor() === 0) return;
 			run("left");
 			run("deleteForward");
 			return;
@@ -128,6 +134,10 @@ export class EditorHost implements VimHost {
 			this.moveTo(cursor);
 			return;
 		}
+		if (!this.redoing) {
+			this.redoStack.length = 0;
+			this.lastUndoText = undefined;
+		}
 		const ids = this.markerIds();
 		const ob = new Buf(old, ids),
 			nb = new Buf(text, ids);
@@ -165,9 +175,42 @@ export class EditorHost implements VimHost {
 		this.verifyCursor(cursor);
 	}
 
-	/** `u`: o undo nativo desfaz o grupo inteiro do comando Vim. */
+	/** `u`: o undo nativo desfaz o grupo inteiro do comando Vim e guarda o estado anterior para Ctrl+R. */
 	undo(count: number): void {
 		const { run } = this.api();
-		for (let i = 0; i < count; i++) run("undo");
+		if (this.lastUndoText !== undefined && this.ed.getText() !== this.lastUndoText) {
+			this.redoStack.length = 0;
+		}
+		for (let i = 0; i < count; i++) {
+			const beforeText = this.ed.getText();
+			const beforeCursor = this.cursor();
+			run("undo");
+			const afterText = this.ed.getText();
+			const afterCursor = this.cursor();
+			if (afterText === beforeText && afterCursor === beforeCursor) break;
+			this.redoStack.push({ text: beforeText, cursor: beforeCursor });
+			this.lastUndoText = afterText;
+		}
+	}
+
+	/** `Ctrl+R`: refaz o último passo desfeito por `u`, agrupado em um único passo de undo nativo. */
+	redo(count: number): void {
+		this.api();
+		if (this.lastUndoText !== undefined && this.ed.getText() !== this.lastUndoText) {
+			this.redoStack.length = 0;
+			this.lastUndoText = undefined;
+			return;
+		}
+		for (let i = 0; i < count; i++) {
+			const snap = this.redoStack.pop();
+			if (!snap) break;
+			this.redoing = true;
+			try {
+				this.edit(snap.text, snap.cursor);
+			} finally {
+				this.redoing = false;
+			}
+			this.lastUndoText = this.ed.getText();
+		}
 	}
 }

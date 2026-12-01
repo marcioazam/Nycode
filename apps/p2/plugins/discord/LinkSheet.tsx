@@ -4,7 +4,7 @@
 // and what it may use there; Link stays disabled, saying what is missing, until every choice is made.
 import { BACKGROUND_CONTEXT, LOCK_CAPABILITIES, type LockCapability, type SessionLock } from "@p2/app/v1";
 import { closeLayers, errorText, openLayer, Sheet, useObject, useReadable } from "@p2/app/v1/web";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Envs } from "../envs/contract.ts";
 import { SessionLock as SessionLockView, Sessions } from "../sessions/contract.ts";
 import { back, botName } from "./BotsSheet.tsx";
@@ -90,7 +90,7 @@ export function LinkSheet({ session }: { session: string }) {
 			{!bindings ? (
 				<p className="empty-note">Loading…</p>
 			) : linked ? (
-				<Linked binding={linked} />
+				<Linked key={linked.session} binding={linked} />
 			) : (
 				<LinkForm session={session} bindings={bindings} />
 			)}
@@ -101,24 +101,31 @@ export function LinkSheet({ session }: { session: string }) {
 /** A server's channels and roles as `bot` sees them (undefined until loaded), and why they could not be read. */
 function useServer(bot: string | undefined, guild: string | undefined) {
 	const discord = useDiscord();
+	const key = bot && guild ? `${bot}/${guild}` : undefined;
 	const [details, setDetails] = useState<{ key: string; value: ServerDetails }>();
-	const [error, setError] = useState<string>();
+	const [error, setError] = useState<{ key: string; message: string }>();
 	useEffect(() => {
-		if (!discord || !bot || !guild) return;
+		setError(undefined);
+		if (!discord || !bot || !guild || !key) return;
 		let current = true;
 		discord.server({ bot, guild }, BACKGROUND_CONTEXT).then(
 			(value) => {
-				if (current) setDetails({ key: `${bot}/${guild}`, value });
+				if (!current) return;
+				setDetails({ key, value });
+				setError(undefined);
 			},
 			(reason: unknown) => {
-				if (current) setError(errorText(reason));
+				if (current) setError({ key, message: errorText(reason) });
 			},
 		);
 		return () => {
 			current = false;
 		};
-	}, [discord, bot, guild]);
-	return { server: details?.key === `${bot}/${guild}` ? details.value : undefined, error };
+	}, [discord, bot, guild, key]);
+	return {
+		server: key && details?.key === key ? details.value : undefined,
+		error: key && error?.key === key ? error.message : undefined,
+	};
 }
 
 /** The MCP servers of mcp.json, for the lock's picks. */
@@ -307,8 +314,9 @@ export function LinkedView({
 	const saved = lock === undefined ? undefined : accessOf(binding.wake, lock ?? undefined);
 	// The edits since the last save; none: the saved access shows.
 	const [edited, setEdited] = useState<Access>();
-	const access = edited ?? saved ?? NO_ACCESS;
-	const changed = edited !== undefined && JSON.stringify(edited) !== JSON.stringify(saved);
+	const editVersion = useRef(0);
+	const access = edited ?? saved;
+	const changed = saved !== undefined && edited !== undefined && JSON.stringify(edited) !== JSON.stringify(saved);
 	const [busy, setBusy] = useState<"saving" | "unlinking">();
 	const [error, setError] = useState<string>();
 	const [note, setNote] = useState<string>();
@@ -320,17 +328,30 @@ export function LinkedView({
 			.then(done, (reason: unknown) => setError(errorText(reason)))
 			.finally(() => setBusy(undefined));
 	};
-	const update = (patch: Partial<Access>) => setEdited({ ...access, ...patch });
+	const update = (patch: Partial<Access>) => {
+		if (!saved) return;
+		editVersion.current += 1;
+		setNote(undefined);
+		setEdited((current) => ({ ...(current ?? saved), ...patch }));
+	};
+	const undo = () => {
+		editVersion.current += 1;
+		setEdited(undefined);
+		setNote(undefined);
+	};
 	return (
 		<form
 			className="stack discord-form"
 			onSubmit={(event) => {
 				event.preventDefault();
-				if (!onSave || !changed || nobody(access)) return;
+				if (!saved || !access || !onSave || busy !== undefined || !changed || nobody(access)) return;
+				const submittedVersion = editVersion.current;
+				const submitted = access;
 				run(
 					"saving",
-					() => onSave(wakeOf(access), lockOf(access)),
+					() => onSave(wakeOf(submitted), lockOf(submitted)),
 					() => {
+						if (editVersion.current !== submittedVersion) return;
 						setEdited(undefined);
 						setNote("Saved: in effect now.");
 					},
@@ -357,30 +378,36 @@ export function LinkedView({
 					<small className="row-value">{sandbox ?? "–"}</small>
 				</div>
 			</div>
-			<WakeFields
-				access={access}
-				update={update}
-				server={server}
-				hint={connected ? "Loading roles…" : "The bot is not connected: roles show by ID."}
-			/>
-			<ResourceFields access={access} update={update} servers={servers} />
+			{access ? (
+				<>
+					<WakeFields
+						access={access}
+						update={update}
+						server={server}
+						hint={connected ? "Loading roles…" : "The bot is not connected: roles show by ID."}
+					/>
+					<ResourceFields access={access} update={update} servers={servers} />
+				</>
+			) : (
+				<p className="empty-note">Loading…</p>
+			)}
 			{error && <output className="notice error">{error}</output>}
 			{note && <output className="notice">{note}</output>}
 			<div className="inline-form">
 				<button
 					type="submit"
 					className="button primary"
-					disabled={busy !== undefined || !changed || nobody(access) || !onSave}
+					disabled={busy !== undefined || !access || !changed || nobody(access) || !onSave}
 				>
 					{busy === "saving" ? "Saving…" : "Save"}
 				</button>
 				{changed && (
-					<button type="button" className="text-action" onClick={() => setEdited(undefined)}>
+					<button type="button" className="text-action" onClick={undo}>
 						Undo changes
 					</button>
 				)}
 			</div>
-			{changed && nobody(access) && <p className="muted small">Pick who may wake Nycode.</p>}
+			{access && changed && nobody(access) && <p className="muted small">Pick who may wake Nycode.</p>}
 			<div className="list">
 				<button
 					type="button"

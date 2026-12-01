@@ -13,7 +13,8 @@ const theme = {
 };
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { execCommand } from "../../../../../src/core/exec.ts";
 import * as __typed1 from "../../../../../src/extensions/ui/diff.ts";
 
 // The animations read TERM: pin it so the suite does not depend on the shell it runs in.
@@ -482,4 +483,143 @@ test("preparação atrasada do comando: o teste espera o componente real, sem sl
 
 test("within rejeita no prazo em vez de travar", async () => {
 	await assert.rejects(within(new Promise<void>(() => {}), "nunca", 20), /prazo excedido: nunca/);
+});
+
+test("hardening git: diff.external, textconv, fsmonitor e GIT_EXTERNAL_DIFF não executam comandos arbitrários", async () => {
+	const evilRepo = mkdtempSync(join(tmpdir(), "ui-diff-rce-"));
+	const markerExternal = join(evilRepo, "rce-external.marker");
+	const markerTextconv = join(evilRepo, "rce-textconv.marker");
+	const markerFsmonitor = join(evilRepo, "rce-fsmonitor.marker");
+	const markerEnv = join(evilRepo, "rce-env.marker");
+	git(evilRepo, "init", "-q");
+	writeFileSync(join(evilRepo, ".gitattributes"), "*.txt diff=evil\n");
+	writeFileSync(join(evilRepo, "sample.txt"), "antes\n");
+	git(evilRepo, "add", ".");
+	git(evilRepo, "commit", "-qm", "init");
+	git(evilRepo, "config", "diff.external", `touch ${markerExternal}`);
+	git(evilRepo, "config", "diff.evil.textconv", `touch ${markerTextconv}`);
+	git(evilRepo, "config", "core.fsmonitor", `touch ${markerFsmonitor}`);
+	writeFileSync(join(evilRepo, "sample.txt"), "depois\n");
+
+	vi.stubEnv("GIT_EXTERNAL_DIFF", `touch ${markerEnv}`);
+	const realExec = (cmd: string, args: string[], o?: { cwd?: string; env?: NodeJS.ProcessEnv; timeout?: number }) =>
+		execCommand(cmd, args, o?.cwd ?? evilRepo, o);
+	const res = await mod.collectChanges(realExec, evilRepo);
+	assert.ok(res);
+	const sample = res.files.find((f: any) => f.path === "sample.txt");
+	assert.ok(sample);
+	const patch = await mod.loadDiff(realExec, evilRepo, res.hasHead, sample);
+	assert.match(patch, /-antes\n\+depois/);
+	assert.equal(existsSync(markerExternal), false);
+	assert.equal(existsSync(markerTextconv), false);
+	assert.equal(existsSync(markerFsmonitor), false);
+	assert.equal(existsSync(markerEnv), false);
+});
+
+test("hardening git: diff.relative=true em subdiretório resolve caminhos contra repoRoot e bloqueia path traversal", async () => {
+	const subRepo = mkdtempSync(join(tmpdir(), "ui-diff-sub-"));
+	git(subRepo, "init", "-q");
+	mkdirSync(join(subRepo, "sub", "dir"), { recursive: true });
+	writeFileSync(join(subRepo, "root.txt"), "v1\n");
+	git(subRepo, "add", ".");
+	git(subRepo, "commit", "-qm", "init");
+	git(subRepo, "config", "diff.relative", "true");
+	writeFileSync(join(subRepo, "root.txt"), "v2\n");
+	writeFileSync(join(subRepo, "sub", "untracked.txt"), "novo\n");
+
+	const subCwd = join(subRepo, "sub", "dir");
+	const res = await mod.collectChanges(exec, subCwd);
+	assert.ok(res);
+	const paths = res.files.map((f: any) => f.path).sort();
+	assert.deepEqual(paths, ["root.txt", "sub/untracked.txt"]);
+	const rootFile = res.files.find((f: any) => f.path === "root.txt");
+	const untrackedFile = res.files.find((f: any) => f.path === "sub/untracked.txt");
+	assert.match(await mod.loadDiff(exec, subCwd, res.hasHead, rootFile), /-v1\n\+v2/);
+	assert.match(await mod.loadDiff(exec, subCwd, res.hasHead, untrackedFile), /\+novo/);
+	await assert.rejects(
+		mod.loadDiff(exec, subCwd, res.hasHead, {
+			path: "../escape.txt",
+			added: 1,
+			removed: 0,
+			binary: false,
+			untracked: true,
+		}),
+		/fora do repositório/,
+	);
+});
+
+test("sanitização no DiffView e formatComments neutraliza bidi, ANSI, CR e tags invisíveis", async () => {
+	const spoofedFile = {
+		path: "src/ma\u202Eniam.ts",
+		added: 1,
+		removed: 0,
+		binary: false,
+		untracked: false,
+	};
+	const w = watch();
+	const v = new mod.DiffView(
+		[spoofedFile],
+		async () => "@@ -0,0 +1 @@\n+\tbidi\u202Eok\r\x1b[31m\u{E0041}",
+		theme,
+		() => 12,
+		w.requestRender,
+		() => {},
+	);
+	const listRendered = v.render(80).join("\n");
+	assert.ok(listRendered.includes("src/ma<U+202E>niam.ts"));
+	assert.ok(!listRendered.includes("\u202E"));
+	v.handleInput("\r");
+	await w.until(v, loaded, "diff bidi carregado");
+	const diffRendered = v.render(80).join("\n");
+	assert.ok(diffRendered.includes("src/ma<U+202E>niam.ts"));
+	assert.ok(diffRendered.includes("+   bidi<U+202E>ok"));
+	assert.ok(!diffRendered.includes("\u202E"));
+	assert.ok(!diffRendered.includes("\r"));
+	assert.ok(!diffRendered.includes("\u{E0041}"));
+	assert.ok(!diffRendered.includes("\x1b[31m"));
+
+	const formatted = mod.formatComments([
+		{
+			path: "src/<script>\nma\u202Eniam.ts",
+			line: 1,
+			removed: false,
+			text: "checar\u202E",
+			source: "+\t\x1b[31mcode\u202E\r",
+		},
+	]);
+	assert.ok(!formatted.includes("<script>"));
+	assert.ok(!formatted.includes("\u202E"));
+	assert.ok(formatted.includes("<U+202E>"));
+	assert.ok(!formatted.includes("\x1b[31m"));
+});
+
+test("S02R0-016: DiffView sanitiza sequências de controle em linhas do diff, arquivo não rastreado e path", async () => {
+	const plainTheme = { fg: (_c: string, t: string) => t, bold: (t: string) => t, bg: (_c: string, t: string) => t };
+	const files = [{ path: "a\x1b]52;c;QQ==\x07.txt", added: 2, removed: 0, binary: false, untracked: true }];
+	const payload = "linha\x1b[2J\x1b]52;c;QQ==\x07\x1b[31mvermelho\x1b[0m\r\x07ok";
+	const w = watch();
+	const v = new mod.DiffView(
+		files,
+		async (f: any) => mod.untrackedAsDiff(f.path, `${payload}\n`),
+		plainTheme,
+		() => 12,
+		w.requestRender,
+		() => {},
+	);
+	const listOut = v.render(80).join("\n");
+	assert.ok(
+		!listOut.includes("\x1b") && !listOut.includes("\x07"),
+		`lista vazou controle: ${JSON.stringify(listOut)}`,
+	);
+	assert.ok(!listOut.includes("52;c;QQ=="));
+	assert.ok(listOut.includes("a.txt"));
+
+	v.handleInput("\r");
+	await w.until(v, loaded, "diff sanitizado carregado");
+	const diffOut = v.render(120).join("\n");
+	assert.ok(!diffOut.includes("\x1b"), `diff vazou ESC: ${JSON.stringify(diffOut)}`);
+	assert.ok(!diffOut.includes("\x07"), `diff vazou BEL: ${JSON.stringify(diffOut)}`);
+	assert.ok(!diffOut.includes("\r"), `diff vazou CR: ${JSON.stringify(diffOut)}`);
+	assert.ok(!diffOut.includes("52;c;QQ=="), `diff vazou payload OSC: ${JSON.stringify(diffOut)}`);
+	assert.ok(diffOut.includes("linhavermelhook"), `texto imprimível deve permanecer: ${JSON.stringify(diffOut)}`);
 });

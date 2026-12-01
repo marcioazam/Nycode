@@ -305,6 +305,7 @@ export async function startVm(options: StartVmOptions): Promise<VmSession> {
 					vm.newString(JSON.stringify(data.tools)),
 					vm.newString(JSON.stringify(data.globals)),
 					vm.newString(JSON.stringify(data.store)),
+					data.deterministic?.forbidNondeterministicGlobals ? vm.true : vm.false,
 				),
 			),
 		);
@@ -314,9 +315,12 @@ export async function startVm(options: StartVmOptions): Promise<VmSession> {
 		if (clock) {
 			const versions = vm.versions;
 			const budget = options.interruptBudget ?? "none";
+			const deterministicTag = data.deterministic?.forbidNondeterministicGlobals
+				? `${DETERMINISTIC_VERSION}-strict`
+				: `${DETERMINISTIC_VERSION}`;
 			post({
 				type: "started",
-				fingerprint: `quickjs-wasi ${versions["quickjs-wasi"]}, quickjs ${versions.quickjs}, prelude ${PRELUDE_HASH}, deterministic ${DETERMINISTIC_VERSION}, stack ${maxStackSize}, heap ${data.memoryLimitBytes ?? "none"}, budget ${budget}`,
+				fingerprint: `quickjs-wasi ${versions["quickjs-wasi"]}, quickjs ${versions.quickjs}, prelude ${PRELUDE_HASH}, deterministic ${deterministicTag}, stack ${maxStackSize}, heap ${data.memoryLimitBytes ?? "none"}, budget ${budget}`,
 			});
 		}
 

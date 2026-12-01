@@ -1,9 +1,14 @@
 /** Checkpoint state, shadow-repo path helpers and rewind text for the git-checkpoint extension. */
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
-import type { ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
-import { readUserSetting } from "../_shared/settings/settings-chain.ts";
+import { CONFIG_DIR_NAME } from "../../config.ts";
+import { prepareCompactionUpTo } from "../../core/compaction/compaction.ts";
+import type { CompactOptions, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
+import { type CompactUpToHandler, getCompactUpToHandler } from "../_shared/seams/rewind-files.ts";
+import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
+import { claudeSettingsSources, readSettingsChain, readUserSetting } from "../_shared/settings/settings-chain.ts";
 import { contentText, errorMessage } from "../_shared/util/values.ts";
 
 export const CUSTOM_TYPE = "git-checkpoint";
@@ -19,10 +24,12 @@ export const CHECKPOINT_REF_PREFIX = "refs/nycode/checkpoints";
 const PROMPT_SNIPPET_LENGTH = 60;
 
 /** The value the restore logic branches on; the label shown to the user is separate. */
-type RestoreMode = "code-and-conversation" | "conversation" | "code" | "summary";
+export type RewindChoice = "code-and-conversation" | "conversation" | "code" | "summary" | "summarize_to_here";
+type RestoreMode = RewindChoice;
 /** What each mode does (runRestoreMode): navigateTree moves the session leaf, so later messages
  * stay in the session tree on another branch; code restore checks the snapshot out over the
- * edited files only (files created later are left in place). */
+ * edited files only (files created later are left in place); summarize_to_here compacts only
+ * entries before the checkpoint while keeping recent messages and code untouched. */
 export const RESTORE_CHOICES: ReadonlyArray<{ label: string; mode: RestoreMode }> = [
 	{
 		label: "Código e conversa · restaura os arquivos editados e volta a conversa a este ponto",
@@ -34,12 +41,17 @@ export const RESTORE_CHOICES: ReadonlyArray<{ label: string; mode: RestoreMode }
 		label: "Resumir daqui em diante · os arquivos ficam como estão; o que veio depois vira um resumo",
 		mode: "summary",
 	},
+	{
+		label: "Resumir até aqui · comprime o contexto anterior; mantém mensagens recentes e código",
+		mode: "summarize_to_here",
+	},
 ];
 const RESTORED_TEXT: Record<RestoreMode, string> = {
 	"code-and-conversation": "código e conversa",
 	conversation: "só a conversa",
 	code: "só o código",
 	summary: "resumido",
+	summarize_to_here: "contexto anterior resumido",
 };
 export const YES_RESTORE_CODE = "Sim, restaurar os arquivos";
 export const NO_RESTORE_CODE = "Não, manter os arquivos como estão";
@@ -59,8 +71,10 @@ export const CHECKPOINT_RETENTION_DAYS = 30;
 /** The message of a commit that records a file's content before its first edit. */
 export const BASELINE_MESSAGE = "baseline";
 
-/** Marks a commit header in ADDED_FILES_LOG output, which no file name can contain. */
-const COMMIT_MARK = "\x01";
+/** Marks a commit header in ADDED_FILES_LOG output. Repo-relative paths from `--name-only`
+ * never start with `/`, so a leading `/\x01` without a separator newline cannot collide with a filename. */
+const COMMIT_MARK = "/\x01";
+const COMMIT_HEADER = /^\/\x01([0-9a-f]{40,64}) (.*)$/;
 
 /** `git log` arguments listing, oldest first, the files each commit added: with -z the
  * names arrive raw and NUL-terminated rather than C-quoted ("caf\303\251.md"), which no
@@ -82,18 +96,24 @@ export function firstAdditions(
 ): Map<string, { sha: string; baseline: boolean }> {
 	const first = new Map<string, { sha: string; baseline: boolean }>();
 	let commit: { sha: string; baseline: boolean } | undefined;
+	let expectFirstFile = false;
 	for (const raw of log.split("\0")) {
-		// git separates a commit's header from its names with a newline.
-		const token = raw.startsWith("\n") ? raw.slice(1) : raw;
-		if (token.startsWith(COMMIT_MARK)) {
-			const header = token.slice(1);
-			const space = header.indexOf(" ");
-			commit =
-				space === -1
-					? undefined
-					: { sha: header.slice(0, space), baseline: header.slice(space + 1) === BASELINE_MESSAGE };
-		} else if (commit !== undefined && token !== "" && !skip.has(token) && !first.has(token))
+		if (raw === "") continue;
+		// git separates a commit's header from its first filename with a leading newline;
+		// a header itself never starts with one.
+		if (!raw.startsWith("\n")) {
+			const header = COMMIT_HEADER.exec(raw);
+			if (header) {
+				commit = { sha: header[1]!, baseline: header[2] === BASELINE_MESSAGE };
+				expectFirstFile = true;
+				continue;
+			}
+		}
+		const token = expectFirstFile && raw.startsWith("\n") ? raw.slice(1) : raw;
+		expectFirstFile = false;
+		if (commit !== undefined && token !== "" && !skip.has(token) && !first.has(token)) {
 			first.set(token, commit);
+		}
 	}
 	return first;
 }
@@ -218,8 +238,65 @@ export function checkpointLabel(checkpoint: Checkpoint, index: number): string {
 }
 
 export function rewindResult(prompt: string, mode: RestoreMode, promptInEditor: boolean): string {
+	if (mode === "summarize_to_here") {
+		return `✓ Resumiu até “${prompt || "(prompt vazio)"}” · ${RESTORED_TEXT[mode]}`;
+	}
 	const tail = promptInEditor && mode !== "code" ? " · o prompt está no campo" : "";
 	return `✓ Voltou para “${prompt || "(prompt vazio)"}” · ${RESTORED_TEXT[mode]}${tail}`;
+}
+
+type CompactUpToOptions = CompactOptions & { firstKeptEntryId?: string };
+
+type ExtensionCommandContextWithCompactUpTo = ExtensionCommandContext & {
+	compactUpTo?: CompactUpToHandler;
+};
+
+/**
+ * Summarize entries strictly before `checkpoint.entryId`, preserving recent messages and code.
+ * Uses `ctx.compactUpTo`, the registered `compactUpToHandler` seam, or `ctx.compact` fallback.
+ */
+export async function summarizeUpToCheckpoint(
+	ctx: ExtensionCommandContext,
+	checkpoint: Checkpoint,
+): Promise<{ ok: boolean; cancelled: boolean }> {
+	let customInstructions: string | undefined;
+	if (typeof ctx.ui.input === "function") {
+		const raw = await ctx.ui.input("Instruções opcionais para o resumo (Enter para pular):", "");
+		if (raw === undefined) return { ok: false, cancelled: true };
+		customInstructions = raw.trim() || undefined;
+	}
+
+	const branch = ctx.sessionManager.getBranch();
+	if (branch.length > 0 && !prepareCompactionUpTo(branch, checkpoint.entryId)) {
+		ctx.ui.notify("Nada antes deste ponto para resumir", "info");
+		return { ok: false, cancelled: false };
+	}
+
+	const ctxWithCompactUpTo = ctx as ExtensionCommandContextWithCompactUpTo;
+	const directHandler = ctxWithCompactUpTo.compactUpTo ?? getCompactUpToHandler();
+	try {
+		if (directHandler) {
+			await directHandler(checkpoint.entryId, customInstructions);
+			return { ok: true, cancelled: false };
+		}
+		if (typeof ctx.compact === "function") {
+			await new Promise<void>((resolve, reject) => {
+				const options: CompactUpToOptions = {
+					customInstructions,
+					firstKeptEntryId: checkpoint.entryId,
+					onComplete: () => resolve(),
+					onError: (error) => reject(error),
+				};
+				ctx.compact(options);
+			});
+			return { ok: true, cancelled: false };
+		}
+		ctx.ui.notify("Não foi possível resumir até este ponto: compactação indisponível", "error");
+		return { ok: false, cancelled: false };
+	} catch (error) {
+		ctx.ui.notify(`Não foi possível resumir até este ponto: ${errorMessage(error)}`, "error");
+		return { ok: false, cancelled: false };
+	}
 }
 
 export async function restoreConversation(
@@ -238,4 +315,127 @@ export async function restoreConversation(
 		ctx.ui.notify(`Não foi possível restaurar a conversa: ${message}`, "error");
 		return undefined;
 	}
+}
+
+/**
+ * Determine whether file checkpointing is enabled under precedence:
+ * 1. Explicit disable env vars (`CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING=1` or `NYCODE_DISABLE_FILE_CHECKPOINTING=1`)
+ * 2. Managed settings (`managed-settings.json` / `managed-settings.d`)
+ * 3. Settings chain (user -> project/local when trusted -> `--settings` flag)
+ * 4. In-memory fallback settings, defaulting to `true`.
+ */
+export function isFileCheckpointingEnabled(
+	cwd: string,
+	home: string = os.homedir(),
+	trusted = false,
+	fallbackSettings?: Record<string, unknown>,
+	env: NodeJS.ProcessEnv = process.env,
+): boolean {
+	if (env.CLAUDE_CODE_DISABLE_FILE_CHECKPOINTING === "1" || env.NYCODE_DISABLE_FILE_CHECKPOINTING === "1") {
+		return false;
+	}
+	const managed = readManagedSettings();
+	if (typeof managed.fileCheckpointingEnabled === "boolean") {
+		return managed.fileCheckpointingEnabled;
+	}
+	const sources = claudeSettingsSources(cwd, home, trusted);
+	const files: string[] = [];
+	let insertedProjectNycode = false;
+	for (const source of sources) {
+		if (trusted && !insertedProjectNycode && source.scope === "flag") {
+			files.push(path.join(cwd, CONFIG_DIR_NAME, "settings.json"));
+			insertedProjectNycode = true;
+		}
+		files.push(source.file);
+	}
+	if (trusted && !insertedProjectNycode) {
+		files.push(path.join(cwd, CONFIG_DIR_NAME, "settings.json"));
+	}
+
+	let declared: boolean | undefined;
+	for (const settings of readSettingsChain(files)) {
+		if (typeof settings.fileCheckpointingEnabled === "boolean") {
+			declared = settings.fileCheckpointingEnabled;
+		}
+	}
+	if (declared !== undefined) return declared;
+	if (typeof fallbackSettings?.fileCheckpointingEnabled === "boolean") {
+		return fallbackSettings.fileCheckpointingEnabled;
+	}
+	return true;
+}
+
+/**
+ * Check whether a work-tree-relative path (or the raw absolute path targeted by an edit tool)
+ * traverses a symlink inside `workTree` or resolves to a hard-linked file (`nlink > 1`).
+ * Returns `"symlink"` or `"hard link"` when unsafe, or `undefined` when safe.
+ */
+export function isUnsafeCheckpointTarget(
+	workTree: string,
+	rel: string,
+	rawAbsPath?: string,
+): "symlink" | "hard link" | undefined {
+	if (rawAbsPath) {
+		try {
+			const rawStat = fs.lstatSync(rawAbsPath);
+			if (rawStat.isSymbolicLink()) return "symlink";
+			if (rawStat.isFile() && rawStat.nlink > 1) return "hard link";
+		} catch {
+			// File may not exist yet (e.g. write creating a new file).
+		}
+	}
+
+	const segments = rel.split("/").filter(Boolean);
+	let current = workTree;
+	for (let i = 0; i < segments.length; i++) {
+		current = path.join(current, segments[i]!);
+		try {
+			const st = fs.lstatSync(current);
+			if (st.isSymbolicLink()) return "symlink";
+			if (i === segments.length - 1 && st.isFile() && st.nlink > 1) return "hard link";
+		} catch {
+			break;
+		}
+	}
+	return undefined;
+}
+
+/** Parse `git diff --numstat` stdout into file list and insertion/deletion totals. */
+export function parseNumstatSummary(stdout: string): {
+	files: string[];
+	insertions: number;
+	deletions: number;
+} {
+	const files: string[] = [];
+	let insertions = 0;
+	let deletions = 0;
+	for (const line of stdout.split("\n")) {
+		const match = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
+		if (!match) continue;
+		files.push(match[3]!);
+		if (match[1] !== "-") insertions += Number(match[1]) || 0;
+		if (match[2] !== "-") deletions += Number(match[2]) || 0;
+	}
+	return { files, insertions, deletions };
+}
+
+/** Partition `files` into safe work-tree paths vs symlink/hard-link paths, notifying for each skipped path. */
+export function partitionSafeCheckpointFiles(
+	workTree: string | undefined,
+	files: readonly string[],
+	notify?: (message: string, level: "warning") => void,
+): { safeFiles: string[]; skippedAny: boolean } {
+	if (!workTree) return { safeFiles: [...files], skippedAny: false };
+	const safeFiles: string[] = [];
+	let skippedAny = false;
+	for (const rel of files) {
+		const reason = isUnsafeCheckpointTarget(workTree, rel);
+		if (reason) {
+			skippedAny = true;
+			notify?.(`Arquivo ignorado no checkpoint/rewind por ser ${reason}: ${rel}`, "warning");
+		} else {
+			safeFiles.push(rel);
+		}
+	}
+	return { safeFiles, skippedAny };
 }

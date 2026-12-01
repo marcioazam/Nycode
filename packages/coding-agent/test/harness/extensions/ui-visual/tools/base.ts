@@ -4,7 +4,7 @@ import { setCapabilities } from "@nycode/tui";
 import * as __m2 from "../../../../../src/extensions/ui-visual/icons.ts";
 import * as __m1 from "../../../../../src/extensions/ui-visual/tools.ts";
 
-// motion/ importa ../../ui/a11y.ts: a cópia mantém a árvore extensions/{ui,ui-visual}.
+// motion/ importa ../../_shared/ui/a11y.ts: a cópia mantém a árvore extensions/{ui,ui-visual}.
 // Ícones e links dependem do terminal (Nerd Font no kitty, OSC 8): os testes de texto fixam um terminal neutro,
 // para darem o mesmo resultado dentro e fora do kitty e do tmux. Nerd Font tem teste próprio em icons.test.ts.
 for (const k of ["KITTY_WINDOW_ID", "NYCODE_NERD_FONT", "NYCODE_ASCII_ICONS", "TMUX"]) delete process.env[k];

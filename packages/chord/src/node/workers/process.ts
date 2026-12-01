@@ -102,13 +102,17 @@ export class WorkerProcess {
 
 	/** Kills the child and every process it spawned. */
 	kill(): void {
+		if (this.#child.pid === undefined || this.#child.pid <= 0) return;
 		if (!this.#killGroup()) this.#child.kill("SIGKILL");
 	}
 
 	/** Kills the process group; `false` when there is none. */
 	#killGroup(): boolean {
+		const pid = this.#child.pid;
+		// POSIX `kill(-pid)` targets a process group only for positive PIDs; 0 signals our own group and -1 signals PID 1.
+		if (pid === undefined || !Number.isInteger(pid) || pid <= 0) return false;
 		try {
-			process.kill(-this.pid, "SIGKILL");
+			process.kill(-pid, "SIGKILL");
 			return true;
 		} catch {
 			return false;

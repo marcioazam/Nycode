@@ -3,6 +3,9 @@
 // Puro: entra o diff no formato do nycode (`+12 texto`, `-12 texto`, ` 12 texto`, `     ...`) e saem linhas ANSI.
 // Tema, realce, corte e medida entram por parâmetro, então nada aqui importa o nycode.
 
+import { sanitizeDiffDisplayText } from "../../utils/ansi.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
+
 export type DiffTheme = {
 	fg: (color: string, text: string) => string;
 	bg?: (color: string, text: string) => string;
@@ -33,11 +36,12 @@ const MIX = 0.3;
 export const TINT = 0.14;
 const NUM_MIN = 1;
 
-const detab = (t: string): string => t.replace(/\t/g, "   ");
+const detab = (t: string): string => sanitizeDiffDisplayText(t).replace(/\t/g, "   ");
 
 const parse = (line: string): Entry => {
-	const m = PARSE.exec(line);
-	if (!m) return { kind: "bad", num: "", text: detab(line) };
+	const safe = sanitizarTextoPlano(line);
+	const m = PARSE.exec(safe);
+	if (!m) return { kind: "bad", num: "", text: detab(safe) };
 	const num = m[2].trim();
 	if (m[1] === " " && num === "" && m[3].trim() === "...") return { kind: "sep", num: "", text: "" };
 	return { kind: m[1] === "+" ? "add" : m[1] === "-" ? "del" : "ctx", num, text: detab(m[3]) };

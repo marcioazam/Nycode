@@ -1,5 +1,5 @@
-import { accessSync, constants } from "node:fs";
-import { delimiter, join, win32 } from "node:path";
+import { accessSync, constants, readFileSync, realpathSync, statSync } from "node:fs";
+import { delimiter, isAbsolute, join, posix, resolve, sep, win32 } from "node:path";
 import { spawn, spawnSync } from "child_process";
 import { getBinDir } from "../config.ts";
 
@@ -40,39 +40,89 @@ function shellPathExists(path: string): boolean {
 	}
 }
 
-function findExecutableOnPath(executable: string): string | null {
-	if (process.platform === "win32") {
-		// Windows: use 'where' and check the returned path.
-		try {
-			const result = spawnSync("where", [executable], {
-				encoding: "utf-8",
-				timeout: 5000,
-				windowsHide: true,
-			});
-			if (result.status === 0 && result.stdout) {
-				const firstMatch = result.stdout.trim().split(/\r?\n/)[0];
-				if (firstMatch && shellPathExists(firstMatch)) {
-					return firstMatch;
+function canonicalPathForPlatform(targetPath: string, plat: NodeJS.Platform): string {
+	if (plat === "win32") {
+		return win32
+			.resolve(targetPath)
+			.replace(/[\\/]+$/, "")
+			.toLowerCase();
+	}
+	try {
+		return realpathSync(targetPath);
+	} catch {
+		return resolve(targetPath);
+	}
+}
+
+function isPathInsideOrEqual(candidateDir: string, blockedRoot: string, plat: NodeJS.Platform): boolean {
+	if (candidateDir === blockedRoot) return true;
+	const separator = plat === "win32" ? "\\" : sep;
+	const prefix = blockedRoot.endsWith(separator) ? blockedRoot : `${blockedRoot}${separator}`;
+	return candidateDir.startsWith(prefix);
+}
+
+/**
+ * Search `PATH` directly in Node without spawning `where`/`which`, skipping empty, relative,
+ * or inside-`cwd` entries so an untrusted repository on `PATH` cannot hijack shell lookup.
+ */
+export function findExecutableOnPath(
+	executable: string,
+	options?: { env?: NodeJS.ProcessEnv; cwd?: string; platform?: NodeJS.Platform },
+): string | null {
+	const env = options?.env ?? process.env;
+	const plat = options?.platform ?? process.platform;
+	const cwd = options?.cwd ?? process.cwd();
+	const pathMod = plat === "win32" ? win32 : posix;
+	const pathDelimiter = plat === "win32" ? ";" : delimiter;
+	const pathKey = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
+	const rawPath = env[pathKey];
+	if (!rawPath) return null;
+
+	const blockedCwd = canonicalPathForPlatform(cwd, plat);
+	const rawEntries = rawPath.split(pathDelimiter);
+
+	for (const rawEntry of rawEntries) {
+		const trimmed = plat === "win32" ? rawEntry.trim().replace(/^"+|"+$/g, "") : rawEntry.trim();
+		if (!trimmed || trimmed === "." || !pathMod.isAbsolute(trimmed)) {
+			continue;
+		}
+		const canonicalDir = canonicalPathForPlatform(trimmed, plat);
+		if (isPathInsideOrEqual(canonicalDir, blockedCwd, plat)) {
+			continue;
+		}
+
+		if (plat === "win32") {
+			const hasExt = pathMod.extname(executable).length > 0;
+			const exts = hasExt
+				? [""]
+				: (env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD")
+						.split(";")
+						.map((ext) => ext.trim())
+						.filter(Boolean);
+			for (const ext of exts) {
+				const candidate = pathMod.join(trimmed, `${executable}${ext}`);
+				if (!shellPathExists(candidate)) continue;
+				try {
+					if (statSync(candidate).isDirectory()) continue;
+				} catch {
+					// Keep Windows Store execution aliases whose stat reparse may fail while F_OK succeeds.
 				}
+				return candidate;
+			}
+			continue;
+		}
+
+		const candidate = isAbsolute(trimmed) ? join(trimmed, executable) : pathMod.join(trimmed, executable);
+		try {
+			accessSync(candidate, constants.X_OK);
+			if (!statSync(candidate).isDirectory()) {
+				return candidate;
 			}
 		} catch {
-			// Ignore errors
+			// Ignore missing or non-executable candidates.
 		}
-		return null;
 	}
 
-	// Unix: Use 'which' and trust its output (handles Termux and special filesystems)
-	try {
-		const result = spawnSync("which", [executable], { encoding: "utf-8", timeout: 5000 });
-		if (result.status === 0 && result.stdout) {
-			const firstMatch = result.stdout.trim().split(/\r?\n/)[0];
-			if (firstMatch) {
-				return firstMatch;
-			}
-		}
-	} catch {
-		// Ignore errors
-	}
 	return null;
 }
 
@@ -168,18 +218,41 @@ export function getPowerShellConfig(): ShellConfig {
 	return { shell, args: [...POWERSHELL_ARGS] };
 }
 
-export function getShellEnv(): NodeJS.ProcessEnv {
+export const NON_INTERACTIVE_ENV_DEFAULTS: Readonly<Record<string, string>> = {
+	PAGER: "cat",
+	GIT_PAGER: "cat",
+};
+
+export function getShellEnv(baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
 	const binDir = getBinDir();
-	const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "PATH";
-	const currentPath = process.env[pathKey] ?? "";
+	const pathKey = Object.keys(baseEnv).find((key) => key.toLowerCase() === "path") ?? "PATH";
+	const currentPath = baseEnv[pathKey] ?? "";
 	const pathEntries = currentPath.split(delimiter).filter(Boolean);
 	const hasBinDir = pathEntries.includes(binDir);
 	const updatedPath = hasBinDir ? currentPath : [binDir, currentPath].filter(Boolean).join(delimiter);
 
-	return {
-		...process.env,
+	const env = process.env.NYCODE_SHELL_ENV_FILTER === "1" ? withoutSecretEnv(baseEnv) : baseEnv;
+	const merged: NodeJS.ProcessEnv = {
+		...NON_INTERACTIVE_ENV_DEFAULTS,
+		...env,
 		[pathKey]: updatedPath,
 	};
+	if (baseEnv.PAGER === undefined) merged.PAGER = NON_INTERACTIVE_ENV_DEFAULTS.PAGER;
+	if (baseEnv.GIT_PAGER === undefined) merged.GIT_PAGER = NON_INTERACTIVE_ENV_DEFAULTS.GIT_PAGER;
+	return merged;
+}
+
+// Names that carry credentials (Codex's default shell_environment_policy excludes the same patterns).
+// Not AUTH: SSH_AUTH_SOCK and XAUTHORITY are sockets and paths the shell needs.
+const SECRET_ENV_NAME = /(?:KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL)/i;
+
+/**
+ * `env` without credential-looking variables (`*KEY*`, `*TOKEN*`, `*SECRET*`, ...), so commands the model runs cannot
+ * read the provider keys nycode itself uses. Opt-in through NYCODE_SHELL_ENV_FILTER=1: many workflows (gh, cloud
+ * CLIs, scripts calling APIs) need those variables.
+ */
+export function withoutSecretEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	return Object.fromEntries(Object.entries(env).filter(([name]) => !SECRET_ENV_NAME.test(name)));
 }
 
 /**
@@ -194,38 +267,97 @@ export function sanitizeBinaryOutput(str: string): string {
 }
 
 /**
- * Detached child processes must be tracked so they can be killed on parent
- * shutdown signals (SIGHUP/SIGTERM).
+ * Parse field 22 (`starttime` in clock ticks) from Linux `/proc/<pid>/stat` content.
+ * `comm` is enclosed in `(...)` and may itself contain spaces or parentheses, so split after the last `)`.
  */
-const trackedDetachedChildPids = new Set<number>();
+export function parseLinuxProcStatStartTime(statText: string): string | null {
+	const closeParen = statText.lastIndexOf(")");
+	if (closeParen === -1) return null;
+	const fieldsAfterComm = statText
+		.slice(closeParen + 1)
+		.trim()
+		.split(/\s+/);
+	// Field 3 is state (index 0), so field 22 (`starttime`) is index 19.
+	const startTime = fieldsAfterComm[19];
+	return startTime && /^\d+$/.test(startTime) ? startTime : null;
+}
+
+export function readProcessStartMarker(pid: number): string | null {
+	if (pid <= 0) return null;
+	if (process.platform === "linux") {
+		try {
+			return parseLinuxProcStatStartTime(readFileSync(`/proc/${pid}/stat`, "utf-8"));
+		} catch {
+			return null;
+		}
+	}
+	if (process.platform === "darwin") {
+		try {
+			const res = spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], {
+				encoding: "utf-8",
+				timeout: 1000,
+			});
+			const marker = res.status === 0 ? res.stdout.trim() : "";
+			return marker || null;
+		} catch {
+			return null;
+		}
+	}
+	return null;
+}
+
+/**
+ * Detached child processes are tracked alongside their kernel start-time marker (`{ pid, started }`)
+ * so shutdown cleanup never signals an unrelated process if the OS recycled `pid`.
+ */
+const trackedDetachedChildPids = new Map<number, string | null>();
+let processStartReader: (pid: number) => string | null = readProcessStartMarker;
+
+export function setProcessStartReaderForTests(reader?: (pid: number) => string | null): void {
+	processStartReader = reader ?? readProcessStartMarker;
+}
 
 export function trackDetachedChildPid(pid: number): void {
-	trackedDetachedChildPids.add(pid);
+	trackedDetachedChildPids.set(pid, processStartReader(pid));
 }
 
 export function untrackDetachedChildPid(pid: number): void {
 	trackedDetachedChildPids.delete(pid);
 }
 
-/** Kill every tracked shell process tree. On Windows this blocks until taskkill finishes. */
+function isSameTrackedProcess(pid: number, recordedStart: string | null): boolean {
+	if (recordedStart === null) return true;
+	const currentStart = processStartReader(pid);
+	return currentStart === recordedStart;
+}
+
+/** Kill every tracked shell process tree whose start-time marker still matches. */
 export function killTrackedDetachedChildren(): void {
 	if (trackedDetachedChildPids.size === 0) return;
+	const verifiedPids: number[] = [];
+	for (const [pid, recordedStart] of trackedDetachedChildPids.entries()) {
+		if (isSameTrackedProcess(pid, recordedStart)) {
+			verifiedPids.push(pid);
+		}
+	}
+	trackedDetachedChildPids.clear();
+	if (verifiedPids.length === 0) return;
+
 	if (process.platform === "win32") {
 		// Callers exit right after this. Exiting kills the shell (libuv's job object), and taskkill /T
 		// then no longer finds the shell's descendants, so wait for taskkill. windowsHide gives it its own
 		// console, so a console close (SIGHUP) does not end it too.
-		const pidArgs = [...trackedDetachedChildPids].flatMap((pid) => ["/PID", String(pid)]);
+		const pidArgs = verifiedPids.flatMap((pid) => ["/PID", String(pid)]);
 		spawnSync(getTaskkillPath(), ["/F", "/T", ...pidArgs], {
 			stdio: "ignore",
 			timeout: 2000,
 			windowsHide: true,
 		});
 	} else {
-		for (const pid of trackedDetachedChildPids) {
+		for (const pid of verifiedPids) {
 			killProcessTree(pid);
 		}
 	}
-	trackedDetachedChildPids.clear();
 }
 
 // Use the trusted System32 executable so cleanup does not depend on PATH.
@@ -274,5 +406,82 @@ export function killProcessTree(pid: number): void {
 				// Process already dead
 			}
 		}
+	}
+}
+
+function isProcessGroupAlive(pid: number): boolean {
+	try {
+		process.kill(-pid, 0);
+		return true;
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code === "EPERM") return true;
+	}
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (err) {
+		return (err as NodeJS.ErrnoException).code === "EPERM";
+	}
+}
+
+/**
+ * Gracefully terminate a process tree: sends SIGTERM and waits up to `graceMs`
+ * for the process group to exit cleanly (removing locks and flushing buffers),
+ * then escalates to SIGKILL via `killProcessTree`. On Windows sends `taskkill /T`
+ * before escalating to `taskkill /F /T`.
+ */
+export async function killProcessTreeGraceful(pid: number, graceMs = 2000): Promise<void> {
+	if (graceMs <= 0) {
+		killProcessTree(pid);
+		return;
+	}
+	if (process.platform === "win32") {
+		try {
+			const soft = spawn(getTaskkillPath(), ["/T", "/PID", String(pid)], {
+				stdio: "ignore",
+				detached: true,
+				windowsHide: true,
+			});
+			soft.once("error", () => {});
+		} catch {
+			// Fall through to forced kill.
+		}
+		await new Promise<void>((resolve) => {
+			const timer = setTimeout(resolve, Math.min(graceMs, 500));
+			timer.unref?.();
+		});
+		killProcessTree(pid);
+		return;
+	}
+
+	let signaled = false;
+	try {
+		process.kill(-pid, "SIGTERM");
+		signaled = true;
+	} catch {
+		try {
+			process.kill(pid, "SIGTERM");
+			signaled = true;
+		} catch {
+			// Already exited.
+			return;
+		}
+	}
+	if (!signaled) return;
+
+	const deadline = Date.now() + graceMs;
+	const pollMs = 50;
+	while (Date.now() < deadline) {
+		if (!isProcessGroupAlive(pid)) return;
+		const remaining = deadline - Date.now();
+		if (remaining <= 0) break;
+		await new Promise<void>((resolve) => {
+			const timer = setTimeout(resolve, Math.min(pollMs, remaining));
+			timer.unref?.();
+		});
+	}
+
+	if (isProcessGroupAlive(pid)) {
+		killProcessTree(pid);
 	}
 }

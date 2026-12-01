@@ -315,3 +315,32 @@ test("aborto não soma ao contador anterior e a parada normal seguinte volta a b
 	]);
 	assert.equal(next.action, "block");
 });
+
+test("S02R1-15: gaps do plan-reviewer e gateComponent expandido removem sequências de controle preservando o veredito", () => {
+	const rawReview = "- faltou\x1b]0;pwn\x07 \x1b[2J\x1b[31mteste\x1b[0m\x9b2J\r\x07\nPLAN_REVIEW: incomplete";
+	const d = decidePlanGate([
+		approve(),
+		call("subagent", { agent: "plan-reviewer", task: "review" }, "rev-sec"),
+		result("rev-sec", "subagent", rawReview),
+		say("feito"),
+	]);
+	assert.equal(d.action, "block");
+	assert.equal(d.why, "review_incomplete");
+	assert.ok(d.message?.includes("faltou teste"), d.message);
+	assert.ok(!/[\x00-\x08\x0b-\x1f\x7f-\x9f]/.test(d.message ?? ""), JSON.stringify(d.message));
+	assert.ok(!(d.message ?? "").includes("pwn"));
+
+	const rendered = gateComponent(
+		{ content: "Gap: \x1b]52;c;QQ==\x07\x1b[2J\x1b[31mok\x1b[0m\r", details: { blocks: 1 } },
+		opts(true),
+		theme,
+	)
+		.render(80)
+		.join("\n");
+	assert.ok(
+		!rendered.includes("\x1b") && !rendered.includes("\x07") && !rendered.includes("\r"),
+		JSON.stringify(rendered),
+	);
+	assert.ok(!rendered.includes("52;c;QQ=="));
+	assert.ok(rendered.includes("Gap: ok"));
+});

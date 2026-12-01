@@ -5,6 +5,7 @@
  * per-token I/O.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { subagentDepth } from "../nesting/index.ts";
 import { currentForegroundCall } from "./detach.ts";
 import {
@@ -25,8 +26,6 @@ export const stopNote = (by: StopOrigin): string => (by === "agent" ? AGENT_STOP
 
 const WRITE_INTERVAL_MS = 250;
 const ACTIVITY_MAX = 120;
-// CSI sequences first: matched by the control-char class alone, ESC would go and leave `[31m` behind.
-const CONTROL_RE = /\u001b\[[0-9;?]*[ -/]*[@-~]|[\u0000-\u001f\u007f]/g;
 
 /** The `subagent` tool call in flight: execute() runs inside it, so every lane it starts (fg, bg, chain, parallel) records the call id. */
 export const toolCallScope = new AsyncLocalStorage<string>();
@@ -125,12 +124,12 @@ export function configuredRuntime(args: readonly string[]): { model?: string; ef
 
 const cleanMeta = (v: unknown): string | undefined =>
 	typeof v === "string" && v.trim()
-		? v.replace(CONTROL_RE, " ").replace(/ +/g, " ").trim().slice(0, META_MAX) || undefined
+		? sanitizarTextoPlano(v).replace(/\s+/g, " ").trim().slice(0, META_MAX) || undefined
 		: undefined;
 
-const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
+const collapse = (text: string): string => sanitizarTextoPlano(text).replace(/\s+/g, " ").trim();
 const cleanActivity = (text: string): string =>
-	text.replace(CONTROL_RE, " ").replace(/ +/g, " ").trim().slice(0, ACTIVITY_MAX);
+	sanitizarTextoPlano(text).replace(/\s+/g, " ").trim().slice(0, ACTIVITY_MAX);
 
 function textOf(content: unknown, join: string): string {
 	if (typeof content === "string") return content;
@@ -162,11 +161,11 @@ function freshRecord(o: TrackOptions, background: boolean): RunRecord {
 		id: o.id,
 		parentId: parentRunId(),
 		depth: subagentDepth() + 1,
-		agent: o.agent,
+		agent: collapse(o.agent),
 		task: collapse(o.task).slice(0, 300),
-		...(o.model ? { model: o.model } : {}),
-		...(o.effort ? { effort: o.effort } : {}),
-		...(o.activity ? { activity: o.activity } : {}),
+		...(o.model ? { model: cleanMeta(o.model) } : {}),
+		...(o.effort ? { effort: cleanMeta(o.effort) } : {}),
+		...(o.activity ? { activity: cleanActivity(o.activity) } : {}),
 		...laneCorrelation(),
 		background,
 		state: "running",
@@ -279,7 +278,7 @@ class Tracker implements RunTracker {
 		this.rec.endedAt = Date.now();
 		this.rec.exitCode = o.exitCode;
 		if (o.partial) this.rec.partial = true;
-		if (o.error) this.rec.error = o.error.slice(0, 300);
+		if (o.error) this.rec.error = collapse(o.error).slice(0, 300);
 		this.write();
 	}
 
@@ -314,7 +313,8 @@ class Tracker implements RunTracker {
 				.find((l) => l.trim());
 			if (last && this.inFlight === 0) this.setActivity(last);
 		}
-		if (msg.stopReason === "error" && msg.errorMessage) this.rec.error = String(msg.errorMessage).slice(0, 300);
+		if (msg.stopReason === "error" && msg.errorMessage)
+			this.rec.error = collapse(String(msg.errorMessage)).slice(0, 300);
 	}
 
 	/** The physical provider/model/level of an assistant message replace what the argv configured. */
@@ -349,7 +349,7 @@ class Tracker implements RunTracker {
 	}
 
 	private note(item: Omit<TranscriptItem, "t">): void {
-		appendTranscript(this.dir, this.rec.id, { t: Date.now(), ...item });
+		appendTranscript(this.dir, this.rec.id, { t: Date.now(), ...item, text: sanitizarTextoPlano(item.text) });
 	}
 
 	private schedule(): void {

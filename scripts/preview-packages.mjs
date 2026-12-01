@@ -193,13 +193,16 @@ async function publish(argv) {
 	const manifest = JSON.parse(await readFile(join(dir, "manifest.json"), "utf8"));
 	if (manifest.sha !== sha) throw new Error(`Artifact was packed for ${manifest.sha}, expected ${sha}`);
 	if (!Array.isArray(manifest.packages) || manifest.packages.length === 0) throw new Error("Artifact has no packages");
+	for (const entry of manifest.packages) {
+		const file = entry?.file;
+		if (typeof file !== "string" || basename(file) !== file || !file.endsWith(".tgz")) {
+			throw new Error(`Invalid tarball name in artifact: ${file}`);
+		}
+	}
 
 	const token = await getOidcToken();
 	const names = [];
 	for (const { name, file } of manifest.packages) {
-		if (typeof file !== "string" || basename(file) !== file || !file.endsWith(".tgz")) {
-			throw new Error(`Invalid tarball name in artifact: ${file}`);
-		}
 		const url = `${baseUrl}/_/upload/${sha}/${encodeURIComponent(name)}?event=${event}`;
 		const result = await call("PUT", url, token, await readFile(join(dir, file)));
 		names.push(result.name);

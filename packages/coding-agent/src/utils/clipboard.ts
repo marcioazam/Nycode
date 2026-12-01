@@ -55,6 +55,8 @@ async function copyViaWindowsClipboard(text: string): Promise<boolean> {
 	}
 }
 
+const WSL_READ_CLIPBOARD = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw";
+
 /** Read plain text from the system clipboard. */
 export async function readClipboardText(): Promise<string | null> {
 	const commands: [string, string[]][] = [];
@@ -65,10 +67,15 @@ export async function readClipboardText(): Promise<string | null> {
 		if (process.env.DISPLAY) {
 			commands.push(["xclip", ["-selection", "clipboard", "-out"]], ["xsel", ["--clipboard", "--output"]]);
 		}
+		// WSL without WSLg has no X or Wayland clipboard: read the Windows one, as UTF-8.
+		if (isWSL()) commands.push(["powershell.exe", ["-NoProfile", "-Command", WSL_READ_CLIPBOARD]]);
 	}
 	for (const [command, args] of commands) {
 		const bytes = await runClipboardCommand(command, args, { timeoutMs: 5000 });
-		if (bytes !== undefined) return bytes.toString("utf8") || null;
+		if (bytes === undefined) continue;
+		const text = bytes.toString("utf8");
+		// PowerShell ends its output with CRLF and uses CRLF line breaks.
+		return (command === "powershell.exe" ? text.replace(/\r\n/g, "\n").replace(/\n$/, "") : text) || null;
 	}
 	try {
 		return (await getNativeClipboard()?.getText()) || null;

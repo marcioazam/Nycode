@@ -62,9 +62,23 @@ Take the first option that fully works:
 Never cut: validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs, anything the user asked for.`;
 }
 
+/** Concise single-turn coding rules for headless runs (no slash commands, no interactive choices). */
+export const HEADLESS_COMPACT_INSTRUCTIONS = `PONYTAIL MODE ACTIVE — level: compact
+
+Solve the task with the smallest complete change. No unrequested features, abstractions, wrappers, options, or boilerplate.
+
+Before editing: read the task and the code it touches, trace every caller, test, fixture, config, and export affected, and reuse existing helpers, conventions, and installed dependencies.
+
+When editing: fix root causes once in shared code; preserve validation at trust boundaries, error handling, and security; prefer the option that handles edge cases cleanly.
+
+Before finishing: verify non-trivial logic with a focused test or self-check, and note any residual risk or unchecked item in one line.`;
+
 /** The text injected into the system prompt for `mode`. */
 export function getPonytailInstructions(mode: unknown, skillPath = defaultSkillPath()): string {
 	const configured = normalizePersistedMode(mode) ?? DEFAULT_MODE;
+	if (configured === "compact") {
+		return HEADLESS_COMPACT_INSTRUCTIONS;
+	}
 	if (configured === "review") {
 		return `PONYTAIL MODE ACTIVE — level: review. Behavior defined by /ponytail-review skill.`;
 	}

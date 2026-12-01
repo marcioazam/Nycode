@@ -7,7 +7,6 @@
 
 import { type Api, type Context, getSupportedThinkingLevels, type Model } from "@nycode/ai";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
-import { SetupComponent } from "../subagent/routing/setup-ui.ts";
 import {
 	analisar,
 	chave,
@@ -19,7 +18,9 @@ import {
 	formatar,
 	paraEnv,
 	type Trava,
-} from "./trava.ts";
+} from "../_shared/model/trava.ts";
+import { hasAnsiCNumericEscape, shellWords, splitSegments } from "../_shared/shell/shell-split.ts";
+import { SetupComponent } from "../subagent/routing/setup-ui.ts";
 
 export interface Deps {
 	env?: Record<string, string | undefined>;
@@ -225,11 +226,11 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	nycode.on("tool_call", (e) => {
 		try {
 			if (!trava || (e.toolName !== "bash" && e.toolName !== "run")) return undefined;
-			if (JSON.stringify(e.input ?? "").includes("NYCODE_MODEL_LOCK")) {
+			if (inputEvadesModelLock(e.input)) {
 				return {
 					block: true,
 					reason:
-						"travar-modelos: comandos que mexem em NYCODE_MODEL_LOCK são bloqueados enquanto a trava está ligada",
+						"travar-modelos: comandos que limpam o ambiente ou mexem em NYCODE_MODEL_LOCK são bloqueados enquanto a trava está ligada",
 				};
 			}
 		} catch {}
@@ -316,6 +317,160 @@ const resolverEm = (ctx: ExtensionCommandContext, k: string): boolean => {
 	const [p, id] = separar(k);
 	return !!ctx.modelRegistry.find(p, id);
 };
+
+const LOCK_ENV_VAR = "NYCODE_MODEL_LOCK";
+const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const SHELL_WRAPPERS = new Set(["command", "builtin", "exec", "nohup", "time"]);
+const SHELL_BINARIES = new Set(["sh", "bash", "zsh", "dash", "ash", "ksh"]);
+
+const commandBasename = (word: string): string => {
+	const slash = word.lastIndexOf("/");
+	return slash === -1 ? word : word.slice(slash + 1);
+};
+
+const isDynamicShellVar = (value: string, ansiCEscape: boolean): boolean =>
+	ansiCEscape || value.includes("$") || value.includes("`");
+
+function inspectEnvCommand(
+	words: string[],
+	startIndex: number,
+	ansiCEscape: boolean,
+	depth: number,
+): { evades: boolean; nextIndex?: number } {
+	if (ansiCEscape) return { evades: true };
+	for (let i = startIndex; i < words.length; i++) {
+		const arg = words[i];
+		if (arg === "--") return { evades: false, nextIndex: i + 1 < words.length ? i + 1 : undefined };
+		if (arg === "-" || arg === "--ignore-environment") return { evades: true };
+		if (arg.startsWith("--unset=")) {
+			const target = arg.slice("--unset=".length);
+			if (target.includes(LOCK_ENV_VAR) || isDynamicShellVar(target, ansiCEscape)) return { evades: true };
+			continue;
+		}
+		if (arg === "--unset") {
+			const target = words[++i] ?? "";
+			if (target.includes(LOCK_ENV_VAR) || isDynamicShellVar(target, ansiCEscape)) return { evades: true };
+			continue;
+		}
+		if (arg.startsWith("--split-string=")) {
+			if (shellCommandEvadesLock(arg.slice("--split-string=".length), depth + 1)) return { evades: true };
+			continue;
+		}
+		if (arg === "--split-string" || arg === "-S") {
+			const nested = words[++i] ?? "";
+			if (shellCommandEvadesLock(nested, depth + 1)) return { evades: true };
+			continue;
+		}
+		if (arg === "--chdir" || arg === "-C") {
+			i++;
+			continue;
+		}
+		if (arg.startsWith("--")) continue;
+		if (arg.startsWith("-")) {
+			const flags = arg.slice(1);
+			for (let j = 0; j < flags.length; j++) {
+				const flag = flags[j];
+				if (flag === "i") return { evades: true };
+				if (flag === "u") {
+					const inline = flags.slice(j + 1);
+					const target = inline.length > 0 ? inline : (words[++i] ?? "");
+					if (target.includes(LOCK_ENV_VAR) || isDynamicShellVar(target, ansiCEscape)) return { evades: true };
+					break;
+				}
+				if (flag === "S") {
+					const inline = flags.slice(j + 1);
+					const nested = inline.length > 0 ? inline : (words[++i] ?? "");
+					if (shellCommandEvadesLock(nested, depth + 1)) return { evades: true };
+					break;
+				}
+				if (flag === "C") {
+					if (j + 1 === flags.length) i++;
+					break;
+				}
+			}
+			continue;
+		}
+		if (ENV_ASSIGNMENT.test(arg)) continue;
+		return { evades: false, nextIndex: i };
+	}
+	return { evades: false };
+}
+
+function unsetCommandEvadesLock(words: string[], startIndex: number, ansiCEscape: boolean): boolean {
+	let parsingFlags = true;
+	for (let i = startIndex; i < words.length; i++) {
+		const arg = words[i];
+		if (parsingFlags) {
+			if (arg === "--") {
+				parsingFlags = false;
+				continue;
+			}
+			if (arg.startsWith("-")) continue;
+			parsingFlags = false;
+		}
+		if (arg.includes(LOCK_ENV_VAR) || isDynamicShellVar(arg, ansiCEscape)) return true;
+	}
+	return false;
+}
+
+function segmentWordsEvadeLock(words: string[], start: number, ansiCEscape: boolean, depth: number): boolean {
+	let idx = start;
+	while (idx < words.length && (ENV_ASSIGNMENT.test(words[idx]) || SHELL_WRAPPERS.has(words[idx]))) {
+		idx++;
+	}
+	if (idx >= words.length) return false;
+	const cmd = commandBasename(words[idx]);
+	if (cmd === "env") {
+		const result = inspectEnvCommand(words, idx + 1, ansiCEscape, depth);
+		if (result.evades) return true;
+		return result.nextIndex !== undefined && segmentWordsEvadeLock(words, result.nextIndex, ansiCEscape, depth);
+	}
+	if (cmd === "unset") return unsetCommandEvadesLock(words, idx + 1, ansiCEscape);
+	if (cmd === "eval") return shellCommandEvadesLock(words.slice(idx + 1).join(" "), depth + 1);
+	if (SHELL_BINARIES.has(cmd)) {
+		for (let j = idx + 1; j < words.length; j++) {
+			const arg = words[j];
+			if (arg === "--" || !arg.startsWith("-")) break;
+			if (arg.includes("c") && j + 1 < words.length) {
+				return shellCommandEvadesLock(words[j + 1], depth + 1);
+			}
+		}
+	}
+	return false;
+}
+
+function shellCommandEvadesLock(command: string, depth = 0): boolean {
+	if (command.includes(LOCK_ENV_VAR)) return true;
+	if (depth > 3) return false;
+	for (const segment of splitSegments(command)) {
+		const ansiCEscape = hasAnsiCNumericEscape(segment);
+		const words = shellWords(segment);
+		if (words.some((w) => w.includes(LOCK_ENV_VAR))) return true;
+		if (segmentWordsEvadeLock(words, 0, ansiCEscape, depth)) return true;
+	}
+	return false;
+}
+
+function collectInputStrings(value: unknown, out: string[]): void {
+	if (typeof value === "string") {
+		out.push(value);
+		return;
+	}
+	if (Array.isArray(value)) {
+		for (const item of value) collectInputStrings(item, out);
+		return;
+	}
+	if (value !== null && typeof value === "object") {
+		for (const item of Object.values(value)) collectInputStrings(item, out);
+	}
+}
+
+function inputEvadesModelLock(input: unknown): boolean {
+	if (JSON.stringify(input ?? "").includes(LOCK_ENV_VAR)) return true;
+	const texts: string[] = [];
+	collectInputStrings(input, texts);
+	return texts.some((text) => shellCommandEvadesLock(text));
+}
 
 /** Marca invisível lida pelo patch de avisos do core (caixaNeutra): caixa com fundo de aviso. */
 const CAIXA_AVISO = "\u2063\u2063";

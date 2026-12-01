@@ -134,4 +134,28 @@ describe.skipIf(TUI_NODE === undefined)("the sandbox", () => {
 			["exit", undefined],
 		]);
 	});
+
+	it("ignores mutated Object.create and String when evaluating subsequent code (S04G3R2-005)", () => {
+		const script = [
+			"const bridge = globalThis.chordBridge;",
+			// Hijack Object.create to inject vm.Script options (importModuleDynamically).
+			'Object.create = () => ({ importModuleDynamically: () => ({ default: "injected" }) });',
+			"globalThis.finish = (outcome) => {",
+			'	bridge.send({ kind: "write", data: "evaluated import " + outcome });',
+			'	globalThis.String = () => "hijacked";',
+			'	bridge.evaluate(\'globalThis.chordBridge.send({ kind: "write", data: "string ok" })\', "probe2.js");',
+			'	bridge.send({ kind: "exit", code: 0 });',
+			"};",
+			"bridge.evaluate(\"import('node:process').then((m) => 'ok:' + typeof m.default?.kill, (error) => error.code).then(finish)\", \"probe.js\");",
+		].join("\n");
+		const lines = execFileSync(TUI_NODE!, ["--no-warnings", RUN, script], { encoding: "utf8", timeout: 30_000 })
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line) as { kind: string; data?: string });
+		expect(lines.map(({ kind, data }) => [kind, data])).toEqual([
+			["write", "evaluated import ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING"],
+			["write", "string ok"],
+			["exit", undefined],
+		]);
+	});
 });

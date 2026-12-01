@@ -41,6 +41,34 @@ export function referencedFiles(draft: string, files: readonly PickedFile[]): Pi
 	}
 	return [...picked];
 }
+const previewRefs = new Map<string, number>();
+
+function retainUrl(url: string): void {
+	const count = previewRefs.get(url);
+	if (count !== undefined) previewRefs.set(url, count + 1);
+}
+
+function releaseUrl(url: string): void {
+	const count = previewRefs.get(url);
+	if (count === undefined) return;
+	if (count <= 1) {
+		previewRefs.delete(url);
+		URL.revokeObjectURL(url);
+	} else {
+		previewRefs.set(url, count - 1);
+	}
+}
+
+/** Retains preview object URLs of `files` while another owner (such as an outbox) holds them across composer clears. */
+export function retainFilePreviews(files: readonly PickedFile[]): void {
+	for (const file of files) if (file.preview) retainUrl(file.preview);
+}
+
+/** Releases preview object URLs of `files`, revoking any composer-created URL whose last owner let go. */
+export function releaseFilePreviews(files: readonly PickedFile[]): void {
+	for (const file of files) if (file.preview) releaseUrl(file.preview);
+}
+
 /** The message the next send answers: an entry of the current conversation, and whose it is (for display only). */
 export type ReplyTarget = { entryId: number; name: string };
 type State = {
@@ -48,6 +76,8 @@ type State = {
 	setDraft: Dispatch<SetStateAction<string>>;
 	files: PickedFile[];
 	setFiles: Dispatch<SetStateAction<PickedFile[]>>;
+	/** Puts files from a refused or recalled send back into the composer while keeping their preview URLs alive. */
+	restoreFiles: (files: readonly PickedFile[], after?: boolean) => void;
 	error: string | undefined;
 	setError: Dispatch<SetStateAction<string | undefined>>;
 	/** Shows a failed call's error in the app's toast (an optimistic guess rolled back, an action refused). */
@@ -79,6 +109,7 @@ export function ComposerState({ children }: { children: ReactNode }) {
 	const route = useRoute();
 	const [draft, setDraft] = useState("");
 	const [files, setFiles] = useState<PickedFile[]>([]);
+	const ownedPreviews = useRef(new Set<string>());
 	const [error, setError] = useState<string>();
 	const fail = useCallback((failure: unknown) => setError(errorText(failure)), []);
 	const [stopped, setStopped] = useState<State["stopped"]>();
@@ -94,6 +125,29 @@ export function ComposerState({ children }: { children: ReactNode }) {
 			composerFocus.register(element);
 		},
 		[composerFocus],
+	);
+	// Release preview object URLs once their file leaves the composer (and nothing else holds them).
+	useEffect(() => {
+		const live = new Set(files.flatMap((file) => (file.preview ? [file.preview] : [])));
+		for (const url of live) {
+			if (!ownedPreviews.current.has(url)) {
+				ownedPreviews.current.add(url);
+				retainUrl(url);
+			}
+		}
+		for (const url of [...ownedPreviews.current]) {
+			if (!live.has(url)) {
+				ownedPreviews.current.delete(url);
+				releaseUrl(url);
+			}
+		}
+	}, [files]);
+	useEffect(
+		() => () => {
+			for (const url of [...ownedPreviews.current]) releaseUrl(url);
+			ownedPreviews.current.clear();
+		},
+		[],
 	);
 	// Whether the person's last press was a touch, for the opens that focus a composer.
 	useEffect(() => composerFocus.listen(), [composerFocus]);
@@ -121,16 +175,33 @@ export function ComposerState({ children }: { children: ReactNode }) {
 			else sessionStorage.removeItem("p2-draft");
 		} catch {}
 	}, [draft, key]);
+	const restoreFiles = useCallback((restored: readonly PickedFile[], after = false) => {
+		if (!restored.length) return;
+		for (const file of restored) {
+			if (file.preview && !ownedPreviews.current.has(file.preview)) {
+				ownedPreviews.current.add(file.preview);
+				retainUrl(file.preview);
+			}
+		}
+		setFiles((current) => (after ? [...current, ...restored] : [...restored, ...current]));
+	}, []);
 	const addFiles = (chosen: File[], at?: { readonly x: number; readonly y: number }) => {
 		const large = chosen.find((file) => file.size > 25 * 1024 * 1024);
 		if (large) setError(`${large.name} is larger than 25 MB`);
 		const picked: PickedFile[] = chosen
 			.filter((file) => file.size <= 25 * 1024 * 1024)
-			.map((file) => ({
-				key: crypto.randomUUID(),
-				file,
-				...(file.type.startsWith("image/") ? { preview: URL.createObjectURL(file) } : {}),
-			}));
+			.map((file) => {
+				const preview = file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+				if (preview) {
+					previewRefs.set(preview, 1);
+					ownedPreviews.current.add(preview);
+				}
+				return {
+					key: crypto.randomUUID(),
+					file,
+					...(preview ? { preview } : {}),
+				};
+			});
 		if (!picked.length) return;
 		setFiles((current) => [...current, ...picked]);
 		// Without a composer on screen the references go at the draft's end.
@@ -144,6 +215,7 @@ export function ComposerState({ children }: { children: ReactNode }) {
 				setDraft,
 				files,
 				setFiles,
+				restoreFiles,
 				error,
 				setError,
 				fail,

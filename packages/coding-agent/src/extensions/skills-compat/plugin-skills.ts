@@ -7,14 +7,13 @@
 
 import * as fs from "node:fs";
 import * as os from "node:os";
-import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { parseCommandFile } from "../_shared/commands/command-file.ts";
 import { parseClaudeFrontmatter } from "../_shared/commands/frontmatter.ts";
 import { type InstalledPlugin, installedPlugins, pluginComponentPath } from "../_shared/settings/plugins.ts";
 import { errorMessage, isDirectory } from "../_shared/util/values.ts";
 import { type CommandPlugin, pluginCommands } from "../commands/expand.ts";
-import { slashCommandBudget, slashCommandToolDescription } from "../commands/index.ts";
+import { parseSkillPaths, type UnifiedSkillEntry } from "./skill-tool.ts";
 
 export interface PluginSkill {
 	/** Claude's plugin skill name, `plugin:skill`. */
@@ -63,9 +62,18 @@ function skillsIn(dir: string, pluginName: string, plugin: CommandPlugin): Plugi
 		return [];
 	}
 	const found: PluginSkill[] = [];
+	const seenRealDirs = new Set<string>();
 	for (const entry of entries) {
 		if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
-		const filePath = `${dir}/${entry.name}/SKILL.md`;
+		const subDir = `${dir}/${entry.name}`;
+		try {
+			const realSubDir = fs.realpathSync(subDir);
+			if (seenRealDirs.has(realSubDir)) continue;
+			seenRealDirs.add(realSubDir);
+		} catch {
+			continue;
+		}
+		const filePath = `${subDir}/SKILL.md`;
 		if (!fs.existsSync(filePath)) continue;
 		const own = skillName(filePath, entry.name);
 		const name = own.startsWith(`${pluginName}:`) ? own : `${pluginName}:${own}`;
@@ -113,29 +121,41 @@ export type SkillExpansion = { action: "transform"; text: string } | { action: "
 export type ExpandSkill = (
 	text: string,
 	ctx: ExtensionContext,
-	options?: { allowShell?: boolean; inlineFork?: boolean; modelInvocation?: boolean },
+	options?: { allowShell?: boolean; inlineFork?: boolean; modelInvocation?: boolean; signal?: AbortSignal },
 ) => Promise<SkillExpansion>;
 
-type Invocable = Map<string, { description: string; argumentHint?: string; alias?: string }>;
+/** Collect plugin skills as UnifiedSkillEntry items for the unified `skill` tool. */
+export function collectPluginSkillEntries(home: string = os.homedir()): UnifiedSkillEntry[] {
+	const entries: UnifiedSkillEntry[] = [];
+	for (const skill of pluginSkills(home)) {
+		let parsed: ReturnType<typeof parseCommandFile>;
+		try {
+			parsed = parseCommandFile(fs.readFileSync(skill.filePath, "utf-8"));
+		} catch (error) {
+			warnOnce(`nycode-skills: ignoring ${skill.filePath}: ${errorMessage(error)}`);
+			continue;
+		}
+		const paths = parseSkillPaths(skill.filePath);
+		entries.push({
+			name: skill.name,
+			...(skill.alias ? { alias: skill.alias } : {}),
+			description: parsed.description,
+			...(parsed.argumentHint ? { argumentHint: parsed.argumentHint } : {}),
+			...(parsed.whenToUse ? { whenToUse: parsed.whenToUse } : {}),
+			filePath: skill.filePath,
+			plugin: skill.plugin,
+			isPlugin: true,
+			...(paths ? { paths } : {}),
+			disableModelInvocation: parsed.disableModelInvocation,
+		});
+	}
+	return entries;
+}
 
-/** Registers the plugin skills per session: a command per user-invocable skill (once per process: a command
- * cannot be unregistered) and, once anything is model-invocable, the `plugin_skill` tool. */
+/** Registers plugin skills' user slash commands (`/<plugin>:<skill>`) per session.
+ * Model invocation is served through the unified `skill` tool (`skill-tool.ts`). */
 export function registerPluginSkills(nycode: ExtensionAPI, expand: ExpandSkill): (ctx: ExtensionContext) => void {
 	const registered = new Set<string>();
-	const invocable: Invocable = new Map();
-	let toolRegistered = false;
-	const describe = (contextWindow: number | undefined): string =>
-		slashCommandToolDescription(
-			[...invocable].map(([name, skill]) => ({
-				name,
-				description: skill.description,
-				argumentHint: skill.argumentHint,
-			})),
-			slashCommandBudget(contextWindow),
-		).replace(
-			"Execute a custom slash command",
-			"Run a skill shipped by an enabled Claude Code plugin. Its name includes the plugin",
-		);
 
 	const registerCommand = (skill: PluginSkill, parsed: ReturnType<typeof parseCommandFile>): void => {
 		if (registered.has(skill.name)) return;
@@ -155,38 +175,7 @@ export function registerPluginSkills(nycode: ExtensionAPI, expand: ExpandSkill):
 		});
 	};
 
-	const registerTool = (contextWindow: number | undefined): void => {
-		nycode.registerTool({
-			name: "plugin_skill",
-			label: "PluginSkill",
-			description: describe(contextWindow),
-			// The listing changes per session (enabled plugins, edited frontmatter); the tool registers once.
-			prepareLoadout: () => ({ descriptions: { plugin_skill: describe(contextWindow) } }),
-			parameters: Type.Object({
-				command: Type.String({ description: 'The plugin skill to run with args, e.g. "/plugin:skill the change"' }),
-			}),
-			async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-				const invocation = params.command.trim().replace(/^\//, "");
-				const typed = invocation.split(/\s/, 1)[0];
-				const name = invocable.has(typed) ? typed : [...invocable].find(([, skill]) => skill.alias === typed)?.[0];
-				if (name === undefined)
-					throw new Error(
-						`Unknown plugin skill: /${typed || params.command}. It is not available in this session.`,
-					);
-				// A model call never runs injected shell, and a forked skill returns its result through this tool.
-				const outcome = await expand(`/${name}${invocation.slice(typed.length)}`, ctx, {
-					allowShell: false,
-					inlineFork: true,
-					modelInvocation: true,
-				});
-				if (!outcome || outcome.action === "handled") throw new Error(`/${name} was not run.`);
-				return { content: [{ type: "text" as const, text: outcome.text }], details: {} };
-			},
-		});
-	};
-
-	return (ctx) => {
-		invocable.clear();
+	return () => {
 		// Claude: "Plugin skills are not affected by skillOverrides. Manage those through /plugin instead."
 		for (const skill of pluginSkills()) {
 			let parsed: ReturnType<typeof parseCommandFile>;
@@ -196,17 +185,7 @@ export function registerPluginSkills(nycode: ExtensionAPI, expand: ExpandSkill):
 				warnOnce(`nycode-skills: ignoring ${skill.filePath}: ${errorMessage(error)}`);
 				continue;
 			}
-			if (!parsed.disableModelInvocation)
-				invocable.set(skill.name, {
-					description: parsed.description,
-					...(parsed.argumentHint ? { argumentHint: parsed.argumentHint } : {}),
-					...(skill.alias ? { alias: skill.alias } : {}),
-				});
 			if (parsed.userInvocable) registerCommand(skill, parsed);
-		}
-		if (!toolRegistered && invocable.size > 0) {
-			toolRegistered = true;
-			registerTool((ctx as { model?: { contextWindow?: number } }).model?.contextWindow);
 		}
 	};
 }

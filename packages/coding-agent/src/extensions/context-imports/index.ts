@@ -123,6 +123,8 @@ import {
 import {
 	additionalDirExtras,
 	additionalDirsClaudeMdEnabled,
+	contentSha256,
+	type InstructionFilesMode,
 	keptDotClaudeMd,
 	keptMemoryFile,
 	managedClaudeMdPath,
@@ -130,6 +132,7 @@ import {
 	presentFile,
 	readContextFile,
 	readProjectMemory,
+	resolveInstructionFilesMode,
 	siblingClaudeMdFiles,
 } from "./sources.ts";
 
@@ -146,6 +149,7 @@ function buildImportMemoKey(input: {
 	externalApproved: boolean;
 	addDirsRaw: string;
 	excludeGlobs: string[];
+	instructionFiles: InstructionFilesMode;
 	native: Array<{ path: string; content: string }>;
 	localContexts: Array<{ path: string; content: string }>;
 	userContext: { path: string; content: string } | undefined;
@@ -155,7 +159,7 @@ function buildImportMemoKey(input: {
 }): string {
 	const keyHash = createHash("sha256");
 	keyHash.update(
-		`${input.cwd}\0${input.home}\0${input.projectApproved}\0${input.externalApproved}\0${input.addDirsRaw}\0${input.excludeGlobs.join(",")}\0`,
+		`${input.cwd}\0${input.home}\0${input.projectApproved}\0${input.externalApproved}\0${input.addDirsRaw}\0${input.instructionFiles}\0${input.excludeGlobs.join(",")}\0`,
 	);
 	for (const file of [...input.native, ...input.localContexts]) keyHash.update(`${file.path}\0`);
 	if (input.userContext !== undefined) keyHash.update(`${input.userContext.path}\0`);
@@ -163,6 +167,42 @@ function buildImportMemoKey(input: {
 	keyHash.update(`${input.managedFile}\0`);
 	for (const file of input.contextFiles) keyHash.update(`${file.path}\0${file.content}\0`);
 	return keyHash.digest("hex");
+}
+
+function optionalStatToken(filePath: string): string {
+	try {
+		return statToken(filePath);
+	} catch {
+		return "missing";
+	}
+}
+
+/** Freshness token for one `--add-dir` directory: covers the root, `.claude`,
+ * `.claude/rules`, the direct memory files, and the sorted `.md` rule entries
+ * so adding, editing, or removing files inside `.claude` invalidates the memo. */
+function addDirToken(dir: string): string {
+	const dotClaude = path.join(dir, ".claude");
+	const rulesDir = path.join(dotClaude, "rules");
+	const parts = [
+		optionalStatToken(dir),
+		optionalStatToken(path.join(dir, "CLAUDE.md")),
+		optionalStatToken(path.join(dir, "CLAUDE.local.md")),
+		optionalStatToken(dotClaude),
+		optionalStatToken(path.join(dotClaude, "CLAUDE.md")),
+		optionalStatToken(rulesDir),
+	];
+	try {
+		const ruleNames = fs
+			.readdirSync(rulesDir)
+			.filter((name) => name.endsWith(".md"))
+			.sort((a, b) => a.localeCompare(b, "en"));
+		for (const name of ruleNames) {
+			parts.push(`${name}=${optionalStatToken(path.join(rulesDir, name))}`);
+		}
+	} catch {
+		parts.push("no-rules");
+	}
+	return parts.join("|");
 }
 
 export default function contextImportsExtension(nycode: ExtensionAPI) {
@@ -185,13 +225,15 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 	// Every context file the last turn put in the system prompt, so a nested file's
 	// @import cannot pay for a body that is already there.
 	let launchLoadedPaths: string[] = [];
-	// Nested CLAUDE.md/CLAUDE.local.md files already attached this session, so a second
+	let launchLoadedHashes = new Set<string>();
+	// Nested CLAUDE.md/CLAUDE.local.md/AGENTS.md files already attached this session, so a second
 	// read in the same subtree does not repeat them. Emptied when compaction or /tree takes
-	// the tool results that carried them out of context: Claude reloads them "as Claude
-	// reads files they apply to".
+	// the tool results that carried them out of context.
 	const nestedLoaded = new Set<string>();
+	const nestedLoadedHashes = new Set<string>();
 	const forgetNested = (): void => {
 		nestedLoaded.clear();
+		nestedLoadedHashes.clear();
 	};
 	nycode.on("session_compact", forgetNested);
 	nycode.on("session_tree", forgetNested);
@@ -215,7 +257,13 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 	// @import is picked up when any recorded stat token moves (or next session),
 	// which is already fresher than Claude, which loads context once at session start.
 	let envCache:
-		| { cwd: string; managed: Record<string, unknown>; excludeGlobs: string[]; projectRoot: string }
+		| {
+				cwd: string;
+				managed: Record<string, unknown>;
+				excludeGlobs: string[];
+				projectRoot: string;
+				instructionFiles: InstructionFilesMode;
+		  }
 		| undefined;
 	let importMemo:
 		| {
@@ -224,11 +272,15 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 				imported: ImportedFile[];
 				budget: ImportBudget;
 				tokens: Array<[string, string]>;
+				addDirTokens: Array<[string, string]>;
 		  }
 		| undefined;
 	const memoIsFresh = (memo: NonNullable<typeof importMemo>): boolean => {
 		try {
-			return memo.tokens.every(([file, token]) => statToken(file) === token);
+			return (
+				memo.tokens.every(([file, token]) => statToken(file) === token) &&
+				memo.addDirTokens.every(([dir, token]) => addDirToken(dir) === token)
+			);
 		} catch {
 			return false; // a recorded file vanished: re-expand
 		}
@@ -278,14 +330,15 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 		const budget = createImportBudget();
 		const imported = expandImports(files.context, extras, { ...run, seen: seenSet, budget });
 
-		// Revalidation set: every file the expansion read, plus each add-dir itself
-		// (a directory's mtime moves when a memory file is added or removed there).
+		// Revalidation set: every file the expansion read, plus each add-dir (including
+		// its .claude and .claude/rules subtrees where memory/rule files may appear).
 		const tokens: Array<[string, string]> = [];
+		const addDirTokens: Array<[string, string]> = [];
 		try {
 			for (const file of [...extras.map((extra) => extra.path), ...imported.map((entry) => entry.path)])
 				tokens.push([file, statToken(file)]);
-			for (const dir of addDirs) tokens.push([dir, statToken(dir)]);
-			importMemo = { key: memoKey, extras, budget, imported, tokens };
+			for (const dir of addDirs) addDirTokens.push([dir, addDirToken(dir)]);
+			importMemo = { key: memoKey, extras, budget, imported, tokens, addDirTokens };
 		} catch {
 			importMemo = undefined; // a file moved mid-expansion: just recompute next turn
 		}
@@ -319,6 +372,15 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 		projectDotClaude?: { path: string; content: string };
 	}> {
 		if (process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS === "1") return { localContexts: [] };
+		const initialMode = resolveInstructionFilesMode({
+			cwd: ctx.cwd,
+			home: os.homedir(),
+			trusted: isProjectApprovedSilently(ctx),
+			managed: readManagedSettings(),
+			flagManagedOnly: nycode.getFlag?.("managed-only") === true,
+			nycodeSettings: nycode.getSettings?.(),
+		});
+		if (initialMode === "managed-only") return { localContexts: [] };
 
 		// ~/.nycode/agent/CLAUDE.md, the user-scope memory. The user's own file, so no
 		// project approval is required; a missing file simply leaves it unset.
@@ -404,13 +466,22 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 		additionalDirsClaudeMdEnabled() ? String(nycode.getFlag?.("add-dir") ?? "") : "";
 
 	const environmentFor = (cwd: string, home: string): NonNullable<typeof envCache> => {
-		if (envCache?.cwd !== cwd) {
-			const managedNow = readManagedSettings();
+		const managedNow = readManagedSettings();
+		const instructionFiles = resolveInstructionFilesMode({
+			cwd,
+			home,
+			trusted: projectApproved,
+			managed: managedNow,
+			flagManagedOnly: nycode.getFlag?.("managed-only") === true,
+			nycodeSettings: nycode.getSettings?.(),
+		});
+		if (envCache?.cwd !== cwd || envCache.instructionFiles !== instructionFiles) {
 			envCache = {
 				cwd,
 				managed: managedNow,
 				excludeGlobs: readClaudeMdExcludes(claudeMdExcludeFiles(cwd, home, projectApproved), managedNow),
 				projectRoot: checkoutRoot(cwd),
+				instructionFiles,
 			};
 		}
 		return envCache;
@@ -421,14 +492,15 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 		const cwd = event.systemPromptOptions?.cwd ?? process.cwd();
 		const native: Array<{ path: string; content: string }> = event.systemPromptOptions?.contextFiles ?? [];
 
-		const { managed, excludeGlobs, projectRoot } = environmentFor(cwd, home);
-		// CLAUDE_CODE_DISABLE_CLAUDE_MDS also covers nycode's own auto-discovered native context
-		// files ("including... auto memory files"), which session_start's gate cannot reach
-		// since nycode loads them itself. Routing through the exclusion path already used for
-		// claudeMdExcludes drops the block, strips the InstructionsLoaded event, and skips
-		// import expansion for it, exactly as an excluded file already does.
-		const excluded = (absPath: string): boolean =>
-			process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS === "1" || isExcludedPath(absPath, excludeGlobs, home);
+		const { managed, excludeGlobs, projectRoot, instructionFiles } = environmentFor(cwd, home);
+		// CLAUDE_CODE_DISABLE_CLAUDE_MDS and instructionFiles="managed-only" drop all non-managed
+		// instruction files; instructionFiles="claude-md" drops AGENTS.md/AGENTS.override.md files.
+		const excluded = (absPath: string): boolean => {
+			if (process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS === "1") return true;
+			if (instructionFiles === "managed-only") return true;
+			if (instructionFiles === "claude-md" && AGENTS_FILE_NAMES.has(path.basename(absPath))) return true;
+			return isExcludedPath(absPath, excludeGlobs, home);
+		};
 
 		// claudeMdExcludes drops an excluded file's block from the assembled prompt and
 		// from import expansion; surviving blocks get block-level comments stripped.
@@ -468,9 +540,16 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 		// Repo-controlled text, so gated on the same approval as the locals and the
 		// ./.claude/CLAUDE.md; read here rather than at session start because only the
 		// turn's contextFiles say which file nycode actually chose per directory.
+		const keptHashes = new Set(rewrite.kept.map((file) => contentSha256(file.content)));
 		const keptSiblings = (projectApproved ? siblingClaudeMdFiles(native) : [])
 			.filter((sibling) => !excluded(sibling.path))
-			.map((sibling) => ({ path: sibling.path, content: stripBlockComments(sibling.content) }));
+			.map((sibling) => ({ path: sibling.path, content: stripBlockComments(sibling.content) }))
+			.filter((sibling) => {
+				const h = contentSha256(sibling.content);
+				if (keptHashes.has(h)) return false;
+				keptHashes.add(h);
+				return true;
+			});
 
 		// Its @imports resolve at project roots (rootsForImporter).
 		const keptProjectDotClaude = keptDotClaudeMd(projectDotClaude, native, keptSiblings, excluded);
@@ -497,6 +576,7 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 				externalApproved,
 				addDirsRaw,
 				excludeGlobs,
+				instructionFiles,
 				native,
 				localContexts,
 				userContext,
@@ -517,6 +597,10 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 		// files nycode actually loaded. Once per project: the answer is remembered either way.
 		const { extras, budget, imported } = await expandAskingAboutExternals(cwd, ctx, expandWith);
 		launchLoadedPaths = realRoots([...contextFiles.map((file) => file.path), ...imported.map((entry) => entry.path)]);
+		launchLoadedHashes = new Set([
+			...contextFiles.map((file) => contentSha256(file.content)),
+			...imported.map((entry) => contentSha256(stripBlockComments(entry.body))),
+		]);
 
 		// Project memory precedes local memory, so the ./.claude/CLAUDE.md block leads the
 		// additions, ahead of the CLAUDE.local.md bodies.
@@ -539,6 +623,7 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 				locals: keptLocals,
 				extras,
 				imported,
+				instructionFiles,
 			},
 			{ config: userConfigDir(), cwd },
 		);
@@ -572,11 +657,19 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 		if (touchedDir === undefined) return;
 
 		const home = os.homedir();
+		const managedNow = readManagedSettings();
+		const instructionFiles = resolveInstructionFilesMode({
+			cwd: ctx.cwd,
+			home,
+			trusted: projectApproved,
+			managed: managedNow,
+			flagManagedOnly: nycode.getFlag?.("managed-only") === true,
+			nycodeSettings: nycode.getSettings?.(),
+		});
+		if (instructionFiles === "managed-only") return;
 		const projectRoot = checkoutRoot(ctx.cwd);
-		const excludeGlobs = readClaudeMdExcludes(
-			claudeMdExcludeFiles(ctx.cwd, home, projectApproved),
-			readManagedSettings(),
-		);
+		const excludeGlobs = readClaudeMdExcludes(claudeMdExcludeFiles(ctx.cwd, home, projectApproved), managedNow);
+		for (const h of launchLoadedHashes) nestedLoadedHashes.add(h);
 		const load: NestedLoadContext = {
 			home,
 			cwd: ctx.cwd,
@@ -585,6 +678,8 @@ export default function contextImportsExtension(nycode: ExtensionAPI) {
 			excludeGlobs,
 			touched,
 			launchLoaded: launchLoadedPaths,
+			instructionFiles,
+			loadedHashes: nestedLoadedHashes,
 		};
 		const { bodies, events } = nestedContextAttachments(touchedDir, load, nestedLoaded, gatedFilesApproved);
 		for (const loaded of events) announce(loaded);

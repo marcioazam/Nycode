@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { deleteKittyImage, isImageLine } from "./terminal-image.ts";
 import { type TUI, TuiBase, type TuiStopOptions } from "./tui.ts";
-import { visibleWidth } from "./utils.ts";
+import { truncateToWidth, visibleWidth } from "./utils.ts";
 
 /** OSC 133 prompt markers at the start of a rendered line. Fullscreen uses them for prompt navigation. */
 const OSC133_ZONE_PREFIX = /^(?:\x1b\]133;[ABC](?:\x07|\x1b\\))+/;
@@ -130,6 +130,8 @@ export class TuiMainScreen extends TuiBase implements TUI {
 	private previousKittyImageIds = new Set<number>();
 	private previousWidth = 0;
 	private previousHeight = 0;
+	// The first line wider than the terminal was dumped and reported; later ones are only cut.
+	private renderOverflowLogged = false;
 	private cursorRow = 0;
 	private hardwareCursorRow = 0;
 	private maxLinesRendered = 0;
@@ -221,7 +223,7 @@ export class TuiMainScreen extends TuiBase implements TUI {
 			for (let i = 0; i < lines.length; i++) {
 				if (extractKittyImageIds(lines[i]).length === 0) continue;
 				const blockEnd = i + this.getKittyImageReservedRows(lines, i) - 1;
-				if (i >= firstChanged || (i <= lastChanged && blockEnd >= firstChanged)) {
+				if (i <= expandedLastChanged && blockEnd >= expandedFirstChanged) {
 					expandedFirstChanged = Math.min(expandedFirstChanged, i);
 					expandedLastChanged = Math.max(expandedLastChanged, blockEnd);
 				}
@@ -520,10 +522,16 @@ export class TuiMainScreen extends TuiBase implements TUI {
 
 			output.append("\x1b[2K"); // Clear current line
 			if (!isImage && visibleWidth(line) > width) {
-				// Log all lines to crash file for debugging
+				// Strict (tests, NYCODE_TUI_STRICT=1) fails loud to catch the component; otherwise one buggy
+				// component must not end the session: cut the line and dump only the first overflowing frame.
+				const strict = process.env.NYCODE_TUI_STRICT === "1";
 				const crashLogPath = path.join(this.logDirectory ?? os.tmpdir(), "nycode-tui-crash.log");
+				if (!strict && this.renderOverflowLogged) {
+					output.append(truncateToWidth(line, width));
+					continue;
+				}
 				const crashData = [
-					`Crash at ${new Date().toISOString()}`,
+					`${strict ? "Crash" : "Render overflow"} at ${new Date().toISOString()}`,
 					`Terminal width: ${width}`,
 					`Line ${i} visible width: ${visibleWidth(line)}`,
 					"",
@@ -533,6 +541,14 @@ export class TuiMainScreen extends TuiBase implements TUI {
 				].join("\n");
 				fs.mkdirSync(path.dirname(crashLogPath), { recursive: true });
 				fs.writeFileSync(crashLogPath, crashData);
+				if (!strict) {
+					this.renderOverflowLogged = true;
+					// After the frame: the handler may render (a warning) and must not re-enter this one.
+					const report = this.onRenderOverflow;
+					if (report) queueMicrotask(() => report(crashLogPath));
+					output.append(truncateToWidth(line, width));
+					continue;
+				}
 
 				// Clean up terminal state before throwing
 				this.stop();

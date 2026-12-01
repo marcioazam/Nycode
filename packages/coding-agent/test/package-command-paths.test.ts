@@ -687,7 +687,9 @@ if (process.platform !== "win32") fs.chmodSync(nycodePath, 0o755);
 
 			const stderr = errorSpy.mock.calls.map(([message]) => String(message)).join("\n");
 			expect(stderr).toContain('Unknown option --unknown for "install".');
-			expect(stderr).toContain('Use "nycode --help" or "nycode install <source> [-l] [--approve|--no-approve]".');
+			expect(stderr).toContain(
+				'Use "nycode --help" or "nycode install <source> [-l] [--allow-scripts] [--approve|--no-approve]".',
+			);
 			expect(process.exitCode).toBe(1);
 		} finally {
 			errorSpy.mockRestore();
@@ -975,6 +977,36 @@ process.exit(${exitCode});
 		expect(errorSpy).not.toHaveBeenCalled();
 		expect(process.exitCode).toBeUndefined();
 	});
+
+	// Audit 25: a self-update run from inside a hostile project must not pick up its .npmrc or relative PATH entries.
+	it.skipIf(process.platform === "win32")(
+		"runs the self-update command outside the project with only absolute PATH entries",
+		async () => {
+			const targetVersion = getNewerPatchVersion();
+			prepareManagedInstall(targetVersion);
+			prepareSelfUpdateCommand(targetVersion);
+			const probePath = join(tempDir, "probe.cjs");
+			const probeRecord = join(tempDir, "probe-record.json");
+			writeFileSync(
+				probePath,
+				`require("node:fs").writeFileSync(${JSON.stringify(probeRecord)}, JSON.stringify({ cwd: process.cwd(), path: process.env.PATH }));\n`,
+			);
+			process.env.PATH = `.${delimiter}relative-bin${delimiter}${process.env.PATH ?? ""}`;
+			vi.stubEnv("NYCODE_SELF_UPDATE_COMMAND", `${originalExecPath} ${probePath}`);
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async () => Response.json({ tag_name: `v${targetVersion}` })),
+			);
+			vi.spyOn(console, "log").mockImplementation(() => {});
+			vi.spyOn(console, "error").mockImplementation(() => {});
+
+			await runPackageCommandDirectly(["update", "--self"]);
+
+			const record = JSON.parse(readFileSync(probeRecord, "utf8")) as { cwd: string; path: string };
+			expect(realpathSync(record.cwd)).toBe(realpathSync(tmpdir()));
+			expect(record.path.split(delimiter).every((entry) => entry.startsWith("/"))).toBe(true);
+		},
+	);
 
 	it("runs the global selfUpdateCommand setting only when a newer release exists", async () => {
 		const targetVersion = getNewerPatchVersion();

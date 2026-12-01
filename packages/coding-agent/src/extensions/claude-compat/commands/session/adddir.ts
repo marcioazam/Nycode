@@ -6,6 +6,7 @@ import { realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../../../core/extensions/types.ts";
+import { addPromptSection } from "../../../_shared/commands/prompt-options.ts";
 import { agentDir } from "../settings/store.ts";
 
 export const ENTRY = "claude-add-dir";
@@ -71,8 +72,10 @@ export function registerAddDir(nycode: Api): void {
 	});
 	nycode.on("before_agent_start", async (event) => {
 		if (!dirs.length) return undefined;
+		const body = `O usuário adicionou estes diretórios de trabalho (além do cwd):\n${dirs.map((d) => `- ${d}`).join("\n")}`;
+		if (addPromptSection(event, "additional-working-directories", body)) return undefined;
 		return {
-			systemPrompt: `${event.systemPrompt}\n\n<additional-working-directories>\nO usuário adicionou estes diretórios de trabalho (além do cwd):\n${dirs.map((d) => `- ${d}`).join("\n")}\n</additional-working-directories>`,
+			systemPrompt: `${event.systemPrompt}\n\n<additional-working-directories>\n${body}\n</additional-working-directories>`,
 		};
 	});
 	nycode.registerCommand("add-dir", {

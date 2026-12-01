@@ -3,8 +3,11 @@
  * (background.ts formatStatus e fleet/source.ts fleetStatusLines): o cabeçalho ganha a contagem por estado e cada run vira
  * `├ agente · estado · fatos · id · tarefa`. Linha não reconhecida segue como texto (o chamador a põe sob `│`); nada inventado.
  */
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { fitLine } from "../motion/chrome.ts";
 import type { SubE } from "./chips.ts";
+
+const limpo = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
 type Tema = { fg: (c: string, t: string) => string };
 export type RunStatus = { id: string; agente: string; e: SubE; fatos: string[]; tarefa: string };
@@ -28,7 +31,8 @@ export function statusDe(texto: string): Status | undefined {
 	const runs: RunStatus[] = [],
 		resto: string[] = [];
 	let viu = false;
-	for (const l of texto.split("\n")) {
+	for (const raw of texto.split("\n")) {
+		const l = limpo(raw);
 		if (!l.trim() || l.trim() === "Agent lanes:") continue;
 		if (VAZIO.test(l.trim())) {
 			viu = true;
@@ -71,14 +75,15 @@ export function linhasStatus(t: Tema, s: Status, col: number, w: number, sep: st
 	const pre = " ".repeat(col);
 	const runs = s.runs.map((r, i) => {
 		const ult = i === s.runs.length - 1 && !s.resto.length;
+		const tarefa = limpo(r.tarefa);
 		const partes = [
-			t.fg("text", r.agente),
+			t.fg("text", limpo(r.agente)),
 			t.fg(TOK[r.e], NOME[r.e]),
-			...r.fatos.map((x) => t.fg("dim", x)),
-			t.fg("dim", r.id),
-			r.tarefa ? t.fg("dim", r.tarefa) : "",
+			...r.fatos.map((x) => t.fg("dim", limpo(x))),
+			t.fg("dim", limpo(r.id)),
+			tarefa ? t.fg("dim", tarefa) : "",
 		].filter(Boolean);
 		return fitLine(`${pre}${t.fg("borderMuted", ult ? "└" : "├")} ${partes.join(sep)}`, w);
 	});
-	return [...runs, ...s.resto.map((l) => fitLine(`${pre}${t.fg("dim", "│")} ${l.trim()}`, w))];
+	return [...runs, ...s.resto.map((l) => fitLine(`${pre}${t.fg("dim", "│")} ${limpo(l).trim()}`, w))];
 }

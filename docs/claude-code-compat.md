@@ -52,7 +52,7 @@ só o nativo (`permissions.engine: "native"`), sem `guard.py` nem o motor `scrip
 | /design-sync | – | S | unsupported | sem design cloud |
 | /desktop | /app | B | unsupported | sem app desktop |
 | /diff | – | B | exact | /diff (extensions/ui/diff.ts) |
-| /doctor | /checkup | S | unsupported | sem /doctor; checks locais em resources/bin/doctor |
+| /doctor | /checkup | S | exact | /doctor (extensions/diagnostico/index.ts) e /checkup (commands/skills/doctor.ts); checks locais em resources/bin/doctor/nycode-doctor |
 | /effort | – | B | partial | /effort status\|auto\|off…max (commands/settings/config.ts): esforço de raciocínio da sessão nos níveis do nycode |
 | /exit | /quit | B | alias | /quit nativo; /exit → /quit |
 | /export | – | B | partial | /export do nycode gera HTML/JSONL da sessão; o do Claude grava texto simples |
@@ -103,7 +103,7 @@ só o nativo (`permissions.engine: "native"`), sem `guard.py` nem o motor `scrip
 | /rewind | /checkpoint /undo | B | exact | /rewind do nycode (checkpoints de código e conversa); /checkpoint e /undo → /rewind |
 | /run | – | S | partial | workflow de prompt do usuário (resources/commands/run.md, só pelo usuário; não é função nativa nem usa modelo automaticamente). Implementado localmente; verificação integrada pendente (gate); semântica pode diferir do Claude. |
 | /run-skill-generator | – | S | partial | workflow de prompt do usuário (resources/commands/run-skill-generator.md, só pelo usuário; não é função nativa nem usa modelo automaticamente). Implementado localmente; verificação integrada pendente (gate); semântica pode diferir do Claude. |
-| /sandbox | – | B | unsupported | sem sandbox do Claude |
+| /sandbox | – | B | partial | /sandbox status\|on\|off\|violations (commands/settings/sandbox.ts) sobre core/sandbox/ (bwrap/Seatbelt, proxy egress e credential masking); verificação integrada pendente (gate) |
 | /schedule | /routines | B | unsupported | nuvem do Claude |
 | /scroll-speed | – | B | partial | /scroll-speed registrado (commands/settings/config.ts). Implementado localmente; verificação integrada pendente (gate); semântica pode diferir do Claude. |
 | /security-review | – | B | partial | skill security-audit (pedido explícito) |
