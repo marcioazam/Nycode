@@ -77,7 +77,8 @@ const XARGS_VALUE_OPTS = new Set([
 	"--arg-file",
 	"--process-slot-var",
 ]);
-const EXPANSION_WORD_RE = /^(\$[\p{L}\p{N}_]+|\$\{[^}]*\}|__SUBST__|__FETCHSUBST__)\n?$/u;
+const EXPANSION_WORD_RE = new RegExp(`^(\\$[\\p{L}\\p{N}_]+|\\$\\{[^}]*\\}|${PLAIN_SUBST}|${FETCH_SUBST})\\n?$`, "u");
+const MARKER_TEXT_RE = /__(FETCH)?SUBST/;
 const IFS_RE = /\$\{IFS[^}]*\}|\$IFS(?![\p{L}\p{N}_])/gu;
 const SHELL_C_RE = /^[-+][A-Za-z]*c[A-Za-z]*\n?$/;
 const OPTION_SHAPED_RE = /^[-+][\p{L}\p{N}_=-]*$/u;
@@ -122,19 +123,19 @@ function xargsCommand(args: string[]): string[] {
 	return args.slice(i);
 }
 
-function execFindings(tokens: string[], top: string, cwd: string, depth: number): Finding[] {
+function execFindings(tokens: string[], top: string, cwd: string, depth: number, hu: boolean): Finding[] {
 	const cmdv: string[] = [];
 	for (const [k, t] of tokens.entries()) {
 		if (FIND_EXEC.has(t) || EXEC_END.has(t) || (t === "+" && k > 0 && tokens[k - 1] === "{}")) break;
 		cmdv.push(t);
 	}
-	return cmdv.length > 0 ? checkSegment(cmdv, false, new Set(), top, cwd, depth)[0] : [];
+	return cmdv.length > 0 ? checkSegment(cmdv, false, new Set(), top, cwd, depth, false, hu)[0] : [];
 }
 
 const namePatternSecret = (pattern: string): boolean =>
 	pattern.split("/").some((c) => secretPathName(c) || secretGlobComponent(c));
 
-function checkFind(args: string[], top: string, cwd: string, depth: number, feeds: boolean): Finding[] {
+function checkFind(args: string[], top: string, cwd: string, depth: number, feeds: boolean, hu: boolean): Finding[] {
 	const found: Finding[] = [];
 	const roots: string[] = [];
 	for (const a of args) {
@@ -144,7 +145,7 @@ function checkFind(args: string[], top: string, cwd: string, depth: number, feed
 	if (args.includes("-delete") && roots.some(catastrophicRmTarget))
 		found.push(["deny", "find -delete em diretório raiz, home ou sistema"]);
 	for (const [k, a] of args.entries())
-		if (FIND_EXEC.has(a)) found.push(...execFindings(args.slice(k + 1), top, cwd, depth));
+		if (FIND_EXEC.has(a)) found.push(...execFindings(args.slice(k + 1), top, cwd, depth, hu));
 	if (feeds) {
 		// The names go to a stdin consumer (`xargs cat`): judge them like an exec over every file under the roots.
 		for (const root of roots.length > 0 ? roots : [undefined]) {
@@ -178,7 +179,7 @@ function fdExecFlag(token: string): { attached: string } | undefined {
 	return undefined;
 }
 
-function checkFd(args: string[], top: string, cwd: string, depth: number, feeds: boolean): Finding[] {
+function checkFd(args: string[], top: string, cwd: string, depth: number, feeds: boolean, hu: boolean): Finding[] {
 	const found: Finding[] = [];
 	const positionals: string[] = [];
 	const roots: string[] = [];
@@ -255,14 +256,14 @@ function checkFd(args: string[], top: string, cwd: string, depth: number, feeds:
 	}
 
 	for (const cmdv of execCommands) {
-		found.push(...checkSegment(cmdv, false, new Set(), top, cwd, depth)[0]);
+		found.push(...checkSegment(cmdv, false, new Set(), top, cwd, depth, false, hu)[0]);
 		const hasPlaceholder = cmdv.some((token) => FD_PLACEHOLDER_RE.test(token));
 		FD_PLACEHOLDER_RE.lastIndex = 0;
 		for (const candidate of candidates) {
 			const expanded = hasPlaceholder
 				? cmdv.map((token) => token.replace(FD_PLACEHOLDER_RE, candidate))
 				: [...cmdv, candidate];
-			found.push(...checkSegment(expanded, false, new Set(), top, cwd, depth)[0]);
+			found.push(...checkSegment(expanded, false, new Set(), top, cwd, depth, false, hu)[0]);
 		}
 	}
 	return found;
@@ -275,35 +276,37 @@ function checkIndirection(
 	cwd: string,
 	depth: number,
 	feeds: boolean,
+	hu: boolean,
 ): Finding[] {
 	const found: Finding[] = [];
 	const pos = args.filter((a) => !a.startsWith("-"));
 	if (SHELLS.has(name)) {
 		const script = shellScript(args);
 		if (script !== undefined) {
-			found.push(...checkBash(script, cwd, depth + 1, top));
-			if (script.includes("<<")) found.push(...checkBash(script.replace(HEREDOC_MARK_RE, ""), cwd, depth + 1, top));
+			found.push(...checkBash(script, cwd, depth + 1, top, hu));
+			if (script.includes("<<"))
+				found.push(...checkBash(script.replace(HEREDOC_MARK_RE, ""), cwd, depth + 1, top, hu));
 		}
 	} else if (name === "eval") {
 		if (!(args.length === 1 && args[0] === PLAIN_SUBST && SSH_AGENT_EVAL_RE.test(top))) {
-			found.push(...checkBash(args.join(" "), cwd, depth + 1, top));
+			found.push(...checkBash(args.join(" "), cwd, depth + 1, top, hu));
 			if (args.some((a) => a.includes(PLAIN_SUBST))) found.push(["ask", "eval de texto montado por substituição"]);
 		}
 	} else if (name === "xargs") {
 		const inner = xargsCommand(args);
-		if (inner.length > 0) found.push(...checkSegment(inner, false, new Set(), top, cwd, depth)[0]);
+		if (inner.length > 0) found.push(...checkSegment(inner, false, new Set(), top, cwd, depth, false, hu)[0]);
 	} else if (name === "find") {
-		found.push(...checkFind(args, top, cwd, depth, feeds));
+		found.push(...checkFind(args, top, cwd, depth, feeds, hu));
 	} else if (name === "trap") {
 		// `trap ACTION SIGNAL...` runs ACTION later in this shell: judge it like the command it is.
 		const rest = args[0] === "--" ? args.slice(1) : args;
 		const action = rest[0];
 		if (rest.length > 1 && action !== undefined && action !== "-" && !action.startsWith("-"))
-			found.push(...checkBash(action, cwd, depth + 1, top));
+			found.push(...checkBash(action, cwd, depth + 1, top, hu));
 	} else if (isInterpreter(name)) {
-		found.push(...inlineCodeFindings(name, args, cwd, (text) => checkBash(text, cwd, depth + 1, top)));
+		found.push(...inlineCodeFindings(name, args, cwd, (text) => checkBash(text, cwd, depth + 1, top, hu)));
 	} else if (FD_BINARIES.has(name)) {
-		found.push(...checkFd(args, top, cwd, depth, feeds));
+		found.push(...checkFd(args, top, cwd, depth, feeds, hu));
 	}
 	const runsText =
 		(isInterpreter(name) && pos.length > 0 && pos[0].includes(FETCH_SUBST)) ||
@@ -338,6 +341,7 @@ export function checkSegment(
 	cwd: string,
 	depth: number,
 	feeds = false,
+	hu = false,
 ): [Finding[], string | undefined] {
 	const found: Finding[] = [];
 	const [real, priv] = stripPrefixes(argv);
@@ -351,9 +355,9 @@ export function checkSegment(
 		}
 	}
 	if (real.length === 0) return [found, undefined];
-	if (FIND_EXEC.has(real[0])) return [[...found, ...execFindings(real.slice(1), top, cwd, depth)], undefined];
+	if (FIND_EXEC.has(real[0])) return [[...found, ...execFindings(real.slice(1), top, cwd, depth, hu)], undefined];
 	if (EXPANSION_WORD_RE.test(real[0])) {
-		for (const f of checkSegment(["rm", ...real.slice(1)], false, new Set(), top, cwd, depth)[0])
+		for (const f of checkSegment(["rm", ...real.slice(1)], false, new Set(), top, cwd, depth, false, hu)[0])
 			if (f[0] === "deny") found.push(f);
 		found.push(["ask", "palavra de comando vem de expansão ($VAR, $( ), $IFS)"]);
 		return [found, undefined];
@@ -363,7 +367,7 @@ export function checkSegment(
 	if (piped && prevNames.has("<fetch>") && (SHELLS.has(name) || (isInterpreter(name) && readsStdinArg(args, cwd))))
 		found.push(["deny", "download com pipe direto para shell"]);
 	if (fetchTag(real)) prevNames.add("<fetch>");
-	found.push(...checkIndirection(name, args, top, cwd, depth, feeds));
+	found.push(...checkIndirection(name, args, top, cwd, depth, feeds, hu));
 	for (const [i, t] of argv.entries()) {
 		if (REDIRECTS.has(t) && i + 1 < argv.length && devBlocked(argv[i + 1]))
 			found.push(["deny", `escrita direta em disco ${argv[i + 1]}`]);
@@ -460,8 +464,26 @@ function unknownCwdFindings(argv: string[]): Finding[] {
 	return [];
 }
 
+const HOME_REL_RE = /^(~[^/]*|\$HOME|\$\{HOME\})\//;
+
+/** With HOME reassigned, `~/x` and `$HOME/x` may point anywhere: a secret component name after them is denied. */
+function homeRelativeFindings(argv: string[]): Finding[] {
+	for (const t of argv) {
+		const v = t.slice(t.indexOf("=") + 1);
+		if (
+			HOME_REL_RE.test(v) &&
+			v
+				.split("/")
+				.slice(1)
+				.some((c) => secretPathName(c) || secretGlobComponent(c))
+		)
+			return [["deny", `leitura de segredo possível com HOME reatribuído: ${v}`]];
+	}
+	return [];
+}
+
 /** Findings of a Bash command line; `top` is the outermost line (self-kill rules look at it) and `cwd` the repository. */
-export function checkBash(cmd: string, cwd = "", depth = 0, topInput?: string): Finding[] {
+export function checkBash(cmd: string, cwd = "", depth = 0, topInput?: string, homeUnknown = false): Finding[] {
 	const top = topInput ?? cmd;
 	if (depth > HARD_DEPTH) return [deepAsk];
 	if (cmd.length > MAX_CMD) return [["ask", `comando maior que ${MAX_CMD / 1024} KB: não analisado`]];
@@ -475,19 +497,23 @@ export function checkBash(cmd: string, cwd = "", depth = 0, topInput?: string): 
 	}
 	const [outer, inners] = extractSubstitutions(text, (s) => fetches(s));
 	text = outer;
-	for (const inner of inners) {
-		found.push(...checkBash(inner, cwd, depth + 1, top));
-		if (inner.includes("<<") && maskHeredocs(text) === text)
-			found.push(...checkBash(inner.replace(HEREDOC_MARK_RE, ""), cwd, depth + 1, top));
-	}
 	const tokens = tokenize(text);
+	// An assignment to HOME/OLDPWD/PWD on the line (or in an enclosing one) changes what `cd`, `~` and `cd -` mean.
+	const homeAssigned = homeUnknown || tokens.some((t) => DIR_VAR_ASSIGN_RE.test(t));
+	for (const inner of inners) {
+		found.push(...checkBash(inner, cwd, depth + 1, top, homeAssigned));
+		if (inner.includes("<<") && maskHeredocs(text) === text)
+			found.push(...checkBash(inner.replace(HEREDOC_MARK_RE, ""), cwd, depth + 1, top, homeAssigned));
+	}
+	// Defense in depth: literal marker text in the command could still skew the body count, so judge bodies blind.
+	const markerText = MARKER_TEXT_RE.test(cmd);
 	found.push(...pkillSelfMatch(tokens, top));
 	let prevNames = new Set<string>();
 	let st: DirState = { here: cwd, old: UNKNOWN_CWD, stack: [] };
 	const scopes: Array<{ kind: string; saved: DirState }> = [];
 	const env: CdEnv = {
 		cdpath: text.includes("CDPATH") || Boolean(process.env.CDPATH),
-		homeAssigned: tokens.some((t) => DIR_VAR_ASSIGN_RE.test(t)),
+		homeAssigned,
 	};
 	const segs = segments(tokens);
 	let nextInner = 0;
@@ -497,13 +523,14 @@ export function checkBash(cmd: string, cwd = "", depth = 0, topInput?: string): 
 		if (!piped) prevNames = new Set();
 		const next = segs[idx + 1];
 		const feeds = next?.[1] && PATH_CONSUMERS.has(basename(stripPrefixes(next[0])[0][0] ?? ""));
-		const [f, name] = checkSegment(argv, piped, prevNames, top, st.here, depth, feeds);
+		const [f, name] = checkSegment(argv, piped, prevNames, top, st.here, depth, feeds, homeAssigned);
+		if (homeAssigned) found.push(...homeRelativeFindings(argv));
 		found.push(...f);
 		// A substitution body runs where the segment runs: after a `cd` that is not the line's own cwd.
 		const markers = argv.reduce((n, t) => n + t.split(PLAIN_SUBST).length + t.split(FETCH_SUBST).length - 2, 0);
 		for (let m = 0; m < markers && nextInner < inners.length; m++) {
 			const body = inners[nextInner++];
-			if (st.here !== cwd) found.push(...checkBash(body, st.here, depth + 1, top));
+			if (st.here !== cwd) found.push(...checkBash(body, st.here, depth + 1, top, homeAssigned));
 		}
 		if (name) prevNames.add(name);
 		if (name === "cd" || name === "pushd" || name === "popd") {
@@ -519,7 +546,7 @@ export function checkBash(cmd: string, cwd = "", depth = 0, topInput?: string): 
 		}
 	}
 	// A segment dropped by the parser (a `for` line) shifts the marker count: judge every body in a lost directory.
-	if (cdSeen && nextInner !== inners.length)
-		for (const body of inners) found.push(...checkBash(body, UNKNOWN_CWD, depth + 1, top));
+	if ((cdSeen && nextInner !== inners.length) || markerText)
+		for (const body of inners) found.push(...checkBash(body, UNKNOWN_CWD, depth + 1, top, homeAssigned));
 	return found;
 }

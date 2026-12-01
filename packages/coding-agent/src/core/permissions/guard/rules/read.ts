@@ -2,6 +2,7 @@
 // path too), a Grep may not reach an area of secrets, and a write to /dev/* is denied outside a short list.
 // Port of the rules of permissions/rules.py that do not depend on the Bash lexer.
 import * as fs from "node:fs";
+import { Minimatch } from "minimatch";
 import type { Finding } from "../lex/tokens.ts";
 import { abspath, basename, expanduser, isabs, join, nativeRealpath, normpath, realpath } from "../py-path.ts";
 
@@ -80,12 +81,13 @@ export function secretPathName(name: string): boolean {
 	return SECRET_NAMES.has(name.toLowerCase()) || envDenied(name);
 }
 
-/** A glob component (`id_*`) whose literal prefix (2+ chars) starts a secret name: it may expand to one. */
+const SECRET_GLOB_CANDIDATES = [...SECRET_NAMES, ".env", ".env.local", ".env.production", ".env.development"];
+
+/** A glob component (`id_*`) with a 2+ char literal prefix that really matches a secret name (`id*.ts` does not). */
 export function secretGlobComponent(name: string): boolean {
-	const cut = name.search(/[*?[]/);
-	if (cut < 2) return false;
-	const prefix = name.slice(0, cut).toLowerCase();
-	return prefix.startsWith(".env") || [...SECRET_NAMES, ".env"].some((n) => n.startsWith(prefix));
+	if (name.search(/[*?[]/) < 2) return false;
+	const glob = new Minimatch(name, { dot: true, nocase: true });
+	return SECRET_GLOB_CANDIDATES.some((n) => glob.match(n));
 }
 
 /**

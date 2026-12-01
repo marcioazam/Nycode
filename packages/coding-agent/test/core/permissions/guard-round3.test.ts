@@ -108,6 +108,37 @@ describe("guard round 3", () => {
 		expect(denied("cd $d; cat src/*.ts")).toBe(false);
 	});
 
+	it("F1: literal marker text in the command cannot desync substitution bodies", () => {
+		for (const cmd of [
+			"echo __SUBST__; cd ~/.ssh; echo $(cat id_rsa)",
+			"echo \\__SUBST__; cd ~/.ssh; echo $(cat id_rsa)",
+			"echo __FETCHSUBST__; cd ~/.ssh; echo $(cat id_rsa)",
+		])
+			expect(denied(cmd), cmd).toBe(true);
+		expect(denied("cd ~/.ssh; echo $(cat id_rsa)")).toBe(true);
+		expect(free("echo __SUBST__ $(echo hi)")).toBe(true);
+	});
+
+	it("F2: an outer HOME/PWD assignment makes ~ and bare cd unknown in nested shells", () => {
+		const home = process.env.HOME;
+		for (const cmd of [
+			`env HOME=${home}/.ssh sh -c "cat ~/id_rsa"`,
+			'HOME=~/.ssh bash -c "cd; cat id_rsa"',
+			"HOME=/x; echo $(cat ~/id_rsa)",
+		])
+			expect(denied(cmd), cmd).toBe(true);
+		expect(denied('env HOME=/tmp sh -c "cat ~/notes.txt"')).toBe(false);
+	});
+
+	it("FD3: find/fd name patterns are matched as globs against secret names", () => {
+		expect(denied("find . -name 'id*.ts' | xargs wc -l")).toBe(false);
+		expect(denied("fd 'id*.ts' | xargs wc -l")).toBe(false);
+		expect(denied("find . -name 'id_*' | xargs cat")).toBe(true);
+		expect(denied("find . -iname 'ID_R*' | xargs cat")).toBe(true);
+		expect(denied("cd $d; cat id*.ts")).toBe(false);
+		expect(denied("cd $d; cat id_*")).toBe(true);
+	});
+
 	it("keeps the documented fail-closed deny of fd -x without a root under an unknown cwd", () => {
 		// Deliberate: `cd $d && fd -x echo` cannot be proven safe, so it is denied rather than asked.
 		expect(denied("cd $d && fd -x echo")).toBe(true);
