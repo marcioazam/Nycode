@@ -87,7 +87,7 @@ def apply_rule(record, params):
 
 REGISTRY_SRC = '''"""Loads the `process` function of every adapter by name."""
 
-import importlib
+import pkgutil
 
 ADAPTER_COUNT = 64
 
@@ -98,7 +98,7 @@ def adapter_names():
 
 def load_all():
     """Map adapter name -> process function."""
-    return {name: importlib.import_module(f"adapters.{name}.impl").process for name in adapter_names()}
+    return {name: pkgutil.resolve_name(f"adapters.{name}.impl:process") for name in adapter_names()}
 '''
 
 MODE_NAMES = ("half_up", "half_even", "truncate", "away", "floor", "ceiling")
