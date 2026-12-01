@@ -243,6 +243,28 @@ describe("ExtensionRunner", () => {
 			warnSpy.mockRestore();
 		});
 
+		// Audit finding 02 (/btw): a shortcut that implements its own keybinding id is no conflict (the warning showed at
+		// every start for app.btw.toggleFocus).
+		it("does not warn when the shortcut implements the keybinding its key is bound to", async () => {
+			const extCode = `
+				export default function(nycode) {
+					nycode.registerShortcut("alt+/", {
+						description: "Implements app.btw.toggleFocus",
+						keybinding: "app.btw.toggleFocus",
+						handler: async () => {},
+					});
+				}
+			`;
+			fs.writeFileSync(path.join(extensionsDir, "owns-binding.ts"), extCode);
+			const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+			const result = await discoverAndLoadExtensions([], tempDir, tempDir);
+			const runner = new ExtensionRunner(result.extensions, result.runtime, tempDir, sessionManager, modelRegistry);
+			const shortcuts = runner.getShortcuts(defaultKeybindings);
+			expect(shortcuts.has("alt+/" as KeyId)).toBe(true);
+			expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining("app.btw.toggleFocus"));
+			warnSpy.mockRestore();
+		});
+
 		it("blocks shortcuts for reserved actions even when rebound", async () => {
 			const extCode = `
 				export default function(nycode) {

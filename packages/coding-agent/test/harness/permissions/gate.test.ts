@@ -1,11 +1,25 @@
 // K11 (C-F8-11): the permission gate that agent-session calls before every tool call: the engine switch, the ask
 // confirmation, bypass, and the hooks the native engine replaces.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext } from "../../../src/core/extensions/types.ts";
-import { setBypassState } from "../../../src/core/permissions/bypass-state.ts";
+import {
+	bumpPermissionEpoch,
+	permissionStateToken,
+	setBypassState,
+} from "../../../src/core/permissions/bypass-state.ts";
 import { type GateHost, gateToolCall, setPermissionPromptsEnabled } from "../../../src/core/permissions/gate.ts";
 import { clearPermissionPolicyCache } from "../../../src/core/permissions/policy.ts";
 import { persistAllowRule, savedRuleFor } from "../../../src/core/permissions/saved.ts";
@@ -197,6 +211,100 @@ describe("global settings engine", () => {
 		expect(await gateToolCall("bash", { command: "rm -rf /" }, host("native", { hasUI: false }))).toMatchObject({
 			block: true,
 		});
+	});
+});
+
+// Achado 03 (A-01): every ask and deny leaves a JSONL line in <agentDir>/audit/guard/, 0600 in a 0700 directory.
+describe("guard audit trail", () => {
+	it("records a deny with its rule id and the command redacted", async () => {
+		const command = "python -c \"import os; os.system('rm -rf .')\" # token=supersecretvalue123";
+		expect(await gateToolCall("bash", { command }, host("native", { hasUI: false }))).toMatchObject({ block: true });
+		const dir = join(agentDir, "audit", "guard");
+		const [file] = readdirSync(dir);
+		expect(file).toMatch(/^\d{4}-\d{2}-\d{2}\.jsonl$/);
+		expect(statSync(dir).mode & 0o777).toBe(0o700);
+		expect(statSync(join(dir, file)).mode & 0o777).toBe(0o600);
+		const record = JSON.parse(readFileSync(join(dir, file), "utf8").trim());
+		expect(record).toMatchObject({ decision: "deny", tool: "Bash", ruleIds: ["interpreter.shell-exec"] });
+		expect(record.subject).toContain("token=<redacted>");
+		expect(record.subject).not.toContain("supersecretvalue123");
+	});
+
+	it("passes nothing to the trail for an allowed call", async () => {
+		expect(await gateToolCall("bash", { command: "ls" }, host("native", { hasUI: false }))).toBeUndefined();
+		expect(() => readdirSync(join(agentDir, "audit", "guard"))).toThrow();
+	});
+
+	it("keeps the verdict when the trail cannot be written", async () => {
+		const native = host("native", { hasUI: false });
+		chmodSync(agentDir, 0o500);
+		try {
+			expect(await gateToolCall("bash", { command: "rm -rf /" }, native)).toMatchObject({
+				block: true,
+				reason: expect.stringContaining("Bloqueado pelo guard"),
+			});
+		} finally {
+			chmodSync(agentDir, 0o700);
+		}
+	});
+});
+
+// Achado 06 (A-02): an approval holds only for the permission state it was asked under (TOCTOU).
+describe("permission state change during a confirmation", () => {
+	it("blocks the call when bypass flips while the prompt is open", async () => {
+		setBypassState(false);
+		const confirm = async () => {
+			setBypassState(true);
+			setBypassState(false);
+			return true;
+		};
+		const result = await gateToolCall("bash", { command: "sudo ls" }, host("native", { hasUI: true, confirm }));
+		expect(result).toEqual({
+			block: true,
+			reason: "Permission mode changed during confirmation; retry under the current mode.",
+		});
+	});
+
+	it("blocks the call when the permission mode changes while the prompt is open", async () => {
+		const saved = process.env.NYCODE_PERMISSION_MODE;
+		const confirm = async () => {
+			process.env.NYCODE_PERMISSION_MODE = "plan";
+			return true;
+		};
+		try {
+			const result = await gateToolCall("bash", { command: "sudo ls" }, host("native", { hasUI: true, confirm }));
+			expect(result).toMatchObject({ block: true, reason: expect.stringContaining("retry under the current mode") });
+		} finally {
+			if (saved === undefined) delete process.env.NYCODE_PERMISSION_MODE;
+			else process.env.NYCODE_PERMISSION_MODE = saved;
+		}
+	});
+
+	it("changes the state token on every recorded change", () => {
+		setBypassState(false);
+		const before = permissionStateToken();
+		bumpPermissionEpoch();
+		expect(permissionStateToken()).not.toBe(before);
+	});
+});
+
+// Achado 06 (A-02): a subagent child does not waive the rules that lose shared work, even under bypass.
+describe("subagent child under bypass", () => {
+	it("denies a lossy git command in a child and lets the parent run it", async () => {
+		setBypassState(true);
+		const saved = process.env.NYCODE_SUBAGENT;
+		try {
+			process.env.NYCODE_SUBAGENT = "1";
+			const child = await gateToolCall("bash", { command: "git reset --hard" }, host("native", { hasUI: false }));
+			expect(child).toMatchObject({ block: true, reason: expect.stringContaining("em subagente") });
+			delete process.env.NYCODE_SUBAGENT;
+			expect(
+				await gateToolCall("bash", { command: "git reset --hard" }, host("native", { hasUI: false })),
+			).toBeUndefined();
+		} finally {
+			if (saved === undefined) delete process.env.NYCODE_SUBAGENT;
+			else process.env.NYCODE_SUBAGENT = saved;
+		}
 	});
 });
 

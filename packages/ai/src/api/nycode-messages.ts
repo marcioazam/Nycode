@@ -29,6 +29,7 @@ import { AssistantMessageEventStream } from "../utils/event-stream.ts";
 import { headersToRecord, providerHeadersToRecord } from "../utils/headers.ts";
 import { getIdentityHeaders } from "../utils/identity.ts";
 import { getProviderEnvValue } from "../utils/provider-env.ts";
+import { withEnvStreamIdleTimeout } from "../utils/stream-idle.ts";
 import { ToolCallArgumentsStream } from "../utils/streaming-json.ts";
 import { ownedSlice } from "../utils/text.ts";
 
@@ -481,7 +482,11 @@ export const stream: StreamFunction<"nycode-messages", NycodeMessagesOptions> = 
 				throw new Error(`${model.provider} response has no body`);
 			}
 
-			for await (const nycodeEvent of readNycodeMessagesEvents(response.body)) {
+			for await (const nycodeEvent of withEnvStreamIdleTimeout(
+				readNycodeMessagesEvents(response.body),
+				options?.env,
+				options?.signal,
+			)) {
 				await options?.onProviderStreamEvent?.(nycodeEvent, model);
 				const event = convertEvent(nycodeEvent);
 				eventStream.push(event);

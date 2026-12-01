@@ -60,7 +60,18 @@ export class FileModelsStore implements ModelsStore {
 	}
 
 	private parse(content: string | undefined): StoredModels {
-		return content ? (JSON.parse(stripBom(content)) as StoredModels) : {};
+		if (!content) return {};
+		// Trust boundary: manual edits and older writes can leave entries that are not objects
+		// or lack a `models` array; drop them so consumers never see a malformed entry.
+		const raw: unknown = JSON.parse(stripBom(content));
+		const data: StoredModels = {};
+		if (typeof raw !== "object" || raw === null) return data;
+		for (const [providerId, entry] of Object.entries(raw)) {
+			if (typeof entry === "object" && entry !== null && "models" in entry && Array.isArray(entry.models)) {
+				data[providerId] = entry as ModelsStoreEntry;
+			}
+		}
+		return data;
 	}
 
 	private updateReadState(readState: ModelsFileReadState, data: StoredModels, revision?: string): void {

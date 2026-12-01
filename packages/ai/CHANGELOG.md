@@ -18,6 +18,7 @@
 - 401 recovery `Reload -> Refresh` (`recoverProviderAuthOnUnauthorized`, `isTerminalOAuthRefreshError`) and per-identity model catalog caching (`computeModelsStoreIdentityHash`)
 - Formal provider retry policy (`classifyProviderError`, `retryProviderRequest`) with an optional wall-clock window for long runs
 - Orphaned/duplicate `toolResult` removal in `transformMessages`, so a strict tool call/output pairing never produces HTTP 400
+- Every streaming adapter honors the stream idle timeout from the environment (`withEnvStreamIdleTimeout`), so a provider stream that goes silent ends with an error instead of hanging (extensions audit, finding 09)
 - `parseToolCallArguments` unwraps tool arguments that arrive as a JSON string holding an object (a root string), so the call is validated instead of rejected (OpenCode audit finding 01)
 - `textVerbosity` stream option (`text.verbosity`), sent by the OpenAI and Azure OpenAI Responses adapters only on GPT-5 and later models; other providers ignore it. nycode sets it to `low` behind `experimental.openaiLowVerbosity` (`NYCODE_EXP_OPENAI_LOW_VERBOSITY`, off by default) (finding 13)
 - `SystemMessage.sectionUpdates`: request-time notes keyed by section name that stand in for the full text of an updated section when a later system message is sent to the model. Replay ignores them, so `sections` stays the full text and the replayed prompt does not change; a note for a removed or absent section is never sent. nycode uses it for a unified diff of changed project instruction files behind `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default) (finding 23)
@@ -29,6 +30,7 @@
 
 ### Fixed
 
+- Models models.dev stopped listing on 2026-12-01 (Claude Sonnet 4.5, Vertex Gemini 2.5 Flash, Groq Qwen3.6 27B, Z.ai China GLM-4.6V and GLM-5.3 Highspeed) stay in the built-in catalog with their last definition
 - `nycode-messages` refuses redirects and base URLs with embedded credentials
 - Fixed quadratic regex backtracking (ReDoS) in base-URL trailing-slash trimming, WebSocket 1009 detection, Cloudflare `cf-ray` extraction and 401 `Bearer` token parsing
 - A `zstd`-encoded Codex SSE response is decompressed transparently instead of being read as text

@@ -58,7 +58,7 @@ export function askViaOverlay(
 		(
 			tui: Parameters<Parameters<ExtensionContext["ui"]["custom"]>[0]>[0],
 			theme: Theme,
-			_kb: unknown,
+			kb: Parameters<Parameters<ExtensionContext["ui"]["custom"]>[0]>[2],
 			done: (value: Answer) => void,
 		) => {
 			// The "Chat about this" row is the overlay's own: the remote responder and the dialogs never offer it.
@@ -71,6 +71,8 @@ export function askViaOverlay(
 				exit: 0,
 			};
 			let draftKind: EditKind | undefined;
+			// Collapsed to one line (app.question.toggleCollapse) so the transcript can be read; checks and draft are kept.
+			let collapsed = false;
 			let cachedLines: string[] | undefined;
 			let cachedWidth: number | undefined;
 
@@ -202,7 +204,16 @@ export function askViaOverlay(
 							? { answer: selectedLabels(allOptions, st.checked), wasCustom: false, ...note }
 							: { answer: allOptions[st.index].label, wasCustom: false, index: st.index + 1, ...note },
 					);
-				else if (text) finish({ answer: text, wasCustom: true });
+				else if (text && multiSelect) {
+					// multi-select: the checked options plus the typed answer, the checks kept as indices
+					const picked = selectedLabels(allOptions, st.checked);
+					const value = { answer: picked ? `${picked}, ${text}` : text, wasCustom: true };
+					recordSelectedIndices(
+						value,
+						allOptions.flatMap((o, i) => (!o.isChat && !o.isOther && st.checked[i] ? [i] : [])),
+					);
+					finish(value);
+				} else if (text) finish({ answer: text, wasCustom: true });
 				// Enter on a blank answer field cancels, as Esc does.
 				else cancel();
 			};
@@ -239,6 +250,12 @@ export function askViaOverlay(
 				// them, including the ones (arrow keys, space) that never reach `finish`.
 				resetIdleTimer();
 
+				if (kb.matches(data, "app.question.toggleCollapse")) {
+					collapsed = !collapsed;
+					refresh();
+					return;
+				}
+				if (collapsed) return;
 				if (st.edit) handleEditInput(data);
 				else apply(selectKey(data, st, allOptions, multiSelect, batch));
 			}
@@ -267,6 +284,9 @@ export function askViaOverlay(
 									expanded: st.expanded,
 									editKind: st.edit,
 									confirmed,
+									...(collapsed
+										? { collapsed: { key: kb.getKeys("app.question.toggleCollapse").join("/") } }
+										: {}),
 								});
 				return cachedLines;
 			}
@@ -306,7 +326,7 @@ export async function askViaDialogs(
 	if (choice === undefined) return null;
 	const index = labels.indexOf(choice);
 	const chosen = allOptions[index];
-	if (!multiSelect && chosen?.isOther === true) {
+	if (chosen?.isOther === true) {
 		const typed = await ctx.ui.input(params.question, "Your answer");
 		// A dismissed dialog cancels; a submitted empty answer is an (empty) answer, not a
 		// cancel, so one accidental blank Enter does not abort the rest of a question batch.

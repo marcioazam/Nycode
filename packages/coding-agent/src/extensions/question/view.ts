@@ -64,6 +64,29 @@ export interface QuestionView {
 	editKind?: EditKind;
 	/** The row of the answer already confirmed (a revisited batch question): green with ✔. */
 	confirmed?: number;
+	/** Collapsed to one line while the user scrolls the transcript; the key that expands it again. */
+	collapsed?: { key: string };
+}
+
+/** How a focused option's preview is placed: beside the options from 100 columns, under them below that. */
+export type PreviewLayoutMode = "side-by-side" | "stacked";
+const SIDE_BY_SIDE_MIN_WIDTH = 100;
+const PREVIEW_MAX_ROWS = 12;
+
+/** The preview layout for `width`, or undefined when no option has a preview. */
+export function previewLayout(width: number, options: readonly DisplayOption[]): PreviewLayoutMode | undefined {
+	if (!options.some((o) => o.preview)) return undefined;
+	return width >= SIDE_BY_SIDE_MIN_WIDTH ? "side-by-side" : "stacked";
+}
+
+/** The focused option's preview as rows of `width`, padded to the tallest preview so the dialog does not jump. */
+function previewRows(options: readonly DisplayOption[], index: number, width: number): string[] {
+	const panels = options.map((o) =>
+		o.preview ? wrapTextWithAnsi(safeText(o.preview), Math.max(1, width)).slice(0, PREVIEW_MAX_ROWS) : [],
+	);
+	const height = Math.max(...panels.map((p) => p.length));
+	const rows = panels[index] ?? [];
+	return Array.from({ length: height }, (_, r) => rows[r] ?? "");
 }
 
 export function buildQuestionLines(view: QuestionView): string[] {
@@ -86,6 +109,17 @@ export function buildQuestionLines(view: QuestionView): string[] {
 	} = view;
 	const lines: string[] = [];
 	const add = (s: string) => lines.push(truncateToWidth(s, width));
+	if (view.collapsed) {
+		add(theme.fg("accent", "─".repeat(width)));
+		add(
+			` ${theme.fg("accent", questionGlyph())} ${theme.fg("text", safeLine(question))}${theme.fg("dim", ` · ${view.collapsed.key} expande`)}`,
+		);
+		return lines;
+	}
+	const layout = previewLayout(width, options);
+	// side by side: the options take the left 45%, the preview the rest after a 3-column divider
+	const rowWidth = layout === "side-by-side" ? Math.floor(width * 0.45) : width;
+	const optionRows: string[] = [];
 
 	// Variant B: a short numbered list (title only), the recommended option marked with a star at the
 	// right, and a detail panel with the full description of the focused option only. The panel keeps the height of
@@ -137,8 +171,8 @@ export function buildQuestionLines(view: QuestionView): string[] {
 		const head = ` ${focus ? theme.fg(tone, theme.bold(`❯ ${i + 1}`)) : `  ${theme.fg("dim", String(i + 1))}`}  ${focus ? theme.fg(tone, theme.bold(label)) : theme.fg(done ? "success" : "text", label)}`;
 		const left = head;
 		const row = truncateToWidth(
-			tag ? `${left}${" ".repeat(Math.max(2, width - visibleWidth(left) - visibleWidth(tag) - 1))}${tag}` : left,
-			width,
+			tag ? `${left}${" ".repeat(Math.max(2, rowWidth - visibleWidth(left) - visibleWidth(tag) - 1))}${tag}` : left,
+			rowWidth,
 		);
 		// Recommended option: system-palette cyan (theme token syntaxType = vars.cyan) on the bluish toolPendingBg across the whole row, focused or not. A reset inside the
 		// row (truncation closes colors) would drop it, so it is reopened.
@@ -146,15 +180,31 @@ export function buildQuestionLines(view: QuestionView): string[] {
 			parts[i].tag.startsWith("recomendada") && typeof theme.bg === "function"
 				? (x: string) => theme.bg("toolPendingBg", x)
 				: undefined;
-		if (!paint) lines.push(row);
+		if (!paint) optionRows.push(row);
 		else {
 			const open = paint("\u0000").split("\u0000")[0] ?? "";
-			lines.push(
+			optionRows.push(
 				paint(
-					row.replace(/\x1b\[(?:0|49)?m/g, (m) => m + open) + " ".repeat(Math.max(0, width - visibleWidth(row))),
+					row.replace(/\x1b\[(?:0|49)?m/g, (m) => m + open) +
+						" ".repeat(Math.max(0, rowWidth - visibleWidth(row))),
 				),
 			);
 		}
+	}
+	if (layout === "side-by-side") {
+		const preview = previewRows(options, optionIndex, width - rowWidth - 3);
+		for (let r = 0; r < Math.max(optionRows.length, preview.length); r++) {
+			const left = optionRows[r] ?? "";
+			const gap = " ".repeat(Math.max(0, rowWidth - visibleWidth(left)));
+			add(`${left}${gap}${theme.fg("dim", " │ ")}${theme.fg("text", preview[r] ?? "")}`);
+		}
+	} else {
+		lines.push(...optionRows);
+	}
+	if (layout === "stacked") {
+		lines.push("");
+		add(` ${theme.fg("dim", "─── preview ")}${theme.fg("dim", "─".repeat(Math.max(0, width - 14)))}`);
+		for (const row of previewRows(options, optionIndex, width - 1)) lines.push(theme.fg("text", ` ${row}`));
 	}
 
 	if (anyDescription && expanded) {
