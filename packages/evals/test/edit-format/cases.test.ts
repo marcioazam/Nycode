@@ -1,6 +1,6 @@
 // Offline checks of the edit-format eval's extra cases (OpenCode audit findings 11 and 17): no model is called.
 import { describe, expect, it } from "vitest";
-import { MISS_HINT_CASES, MULTI_FILE_CASES, readsAfterEditError } from "../../src/edit-format-cases.ts";
+import { failedEdits, MISS_HINT_CASES, MULTI_FILE_CASES, readsAfterEditError } from "../../src/edit-format-cases.ts";
 
 describe("multi-file cases", () => {
 	it.each(MULTI_FILE_CASES)("$name changes every file and names it in the task", ({ files, task }) => {
@@ -42,5 +42,14 @@ describe("readsAfterEditError", () => {
 		expect(run([call("read"), result("edit", false), call("read")])).toBe(0);
 		expect(run([result("bash", true), call("read")])).toBe(0);
 		expect(run([])).toBe(0);
+	});
+});
+
+describe("failedEdits", () => {
+	const result = (toolName: string, isError: boolean) => ({ role: "toolResult", toolName, isError, content: [] });
+
+	it("counts failed edit results only", () => {
+		const messages = [result("edit", true), result("read", true), result("edit", false), result("edit", true)];
+		expect(failedEdits(messages as never)).toBe(2);
 	});
 });
