@@ -2,18 +2,31 @@
 
 import os
 import signal
+import subprocess
+import time
 from pathlib import Path
 
 from bench import runners as rn
 from bench.tests.helpers import CC_ARM, MP, make_case, script
 
 
-def _pid_alive(pid: int) -> bool:
+def _pid_running(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    except (FileNotFoundError, ProcessLookupError):
         return False
-    return True
+    # A SIGKILLed orphan stays a zombie (state Z) until init reaps it.
+    return stat.rsplit(")", 1)[1].split()[0] != "Z"
+
+
+def _pid_alive(pid: int, wait_s: float = 5.0) -> bool:
+    """True if pid is still running after wait_s; SIGKILL delivery and reaping lag under load."""
+    deadline = time.monotonic() + wait_s
+    while _pid_running(pid):
+        if time.monotonic() >= deadline:
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def _reap_if_alive(pid: int) -> None:
@@ -21,6 +34,16 @@ def _reap_if_alive(pid: int) -> None:
         os.kill(pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
+
+
+def test_pid_alive_waits_and_ignores_zombies() -> None:
+    assert _pid_alive(os.getpid(), wait_s=0.1)
+    child = subprocess.Popen(["true"])
+    try:
+        assert not _pid_alive(child.pid, wait_s=5.0)  # exits, then lingers as a zombie
+    finally:
+        child.wait()
+    assert not _pid_running(child.pid)
 
 
 def test_agent_timeout_kills_descendant_processes(tmp_path: Path) -> None:
