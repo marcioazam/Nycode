@@ -253,3 +253,49 @@ def test_cli_against_real_git(
     bad = ["affects", "--repo", str(tmp_path), "--base", "nope", "--head", "pr"]
     assert rb.main(bad) == 0
     assert capsys.readouterr().out.splitlines()[0] == "functional"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "packages/coding-agent/src/extensions/subagent/agents/worker.md",
+        "packages/coding-agent/src/extensions/_shared/builtin-styles/terse.md",
+        "packages/ai/src/prompts/x.txt",
+    ],
+)
+def test_src_assets_of_any_extension_are_functional(path: str) -> None:
+    assert affects.classify_path(path)[0] is True
+
+
+def test_src_tests_and_ui_stay_non_functional() -> None:
+    assert affects.classify_path("packages/ai/src/x.test.ts")[0] is False
+    assert (
+        affects.classify_path("packages/coding-agent/src/extensions/ui/a.md")[0]
+        is False
+    )
+
+
+def test_copy_asset_sources_follow_the_package_script(tmp_path: Path) -> None:
+    pkg = tmp_path / "packages/p"
+    (pkg / "src/a").mkdir(parents=True)
+    (pkg / "src/a/x.md").write_text("x")
+    (pkg / "src/a/y.txt").write_text("y")
+    (pkg / "package.json").write_text(
+        json.dumps(
+            {
+                "scripts": {
+                    "copy-assets": 'node s/package-files.mjs copy "src/a/*.md" dist/a && node s/package-files.mjs copy src/a/y.txt dist/a'
+                }
+            }
+        )
+    )
+    assert affects.copy_asset_sources(tmp_path) == [
+        "packages/p/src/a/x.md",
+        "packages/p/src/a/y.txt",
+    ]
+
+
+def test_copy_asset_sources_of_this_repo_are_all_functional() -> None:
+    srcs = affects.copy_asset_sources(rb.REPO)
+    assert any(s.endswith("subagent/agents/" + Path(s).name) for s in srcs)
+    assert affects.misclassified_inputs(srcs) == []

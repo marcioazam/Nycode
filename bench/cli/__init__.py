@@ -3,7 +3,7 @@ bench/run.py subcommand (anything not listed in COMMANDS goes to bench.run.main)
 
   select        build the arm, fingerprint every planned task, prefill reused runs, or repost a cached verdict
   cache-store   store the runs a gated round measured and its final verdict in the local cache
-  bundle-guard  fail when a bundle input is classified non-functional (bench/arms/nycode runs it after the build)
+  bundle-guard  fail when a bundle input is classified non-functional (bench/arms/nycode runs it on every select; bundle inputs and copy-assets sources)
 """
 
 import argparse
@@ -50,6 +50,7 @@ def cmd_select(a: argparse.Namespace) -> int:
         meta.get("overlay_sha"),
         max(1, a.jobs),
         fingerprint.harness(run.REPO),
+        arms[a.arm].get("env", {}),
     )
     b_runs, _ = gate.load_round(a.base)
     a.out.mkdir(parents=True, exist_ok=True)
@@ -93,7 +94,15 @@ def cmd_cache_store(a: argparse.Namespace) -> int:
 
 
 def cmd_bundle_guard(a: argparse.Namespace) -> int:
-    bad = affects.misclassified_inputs(json.loads(a.inputs.read_text()))
+    inputs: list[str] = []
+    if a.inputs.exists():
+        inputs = json.loads(a.inputs.read_text())
+    else:
+        print(
+            f"bundle-guard: {a.inputs} missing, checking copy-assets only",
+            file=sys.stderr,
+        )
+    bad = affects.misclassified_inputs([*inputs, *affects.copy_asset_sources(run.REPO)])
     for b in bad:
         print(
             f"bundle-guard: bundled but classified non-functional: {b}", file=sys.stderr

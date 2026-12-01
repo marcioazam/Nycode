@@ -47,7 +47,11 @@ cat >"$T/bin/python3" <<'STUB'
 #!/usr/bin/env bash
 echo "$PWD :: $*" >>"$STUB_DIR/calls"
 case "$2" in
-bench.cli) case "$3" in select) exit "${STUB_SELECT_RC:-0}" ;; esac ;;
+bench.cli) case "$3" in select)
+  [ -n "${STUB_VERDICT:-}" ] && echo "{\"verdict\":\"$STUB_VERDICT\"}" >"${@: -1}/verdict.json"
+  exit "${STUB_SELECT_RC:-0}"
+  ;;
+esac ;;
 run) exit "${STUB_RUN_RC:-0}" ;;
 gate) echo "## bench-pr"; exit "${STUB_GATE_RC:-0}" ;;
 affects) cat "$STUB_DIR/affects" 2>/dev/null || echo functional ;;
@@ -126,12 +130,23 @@ check "run falho -> error sem gate" bash -c "! grep -q ' gate ' '$T/calls' && gr
 
 # 3b. cached verdict: reposted without run nor gate; a failed selection is an error without spend
 reset
-STUB_SELECT_RC=21 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+STUB_VERDICT=FAIL STUB_SELECT_RC=21 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "veredito em cache: sem run nem gate" bash -c "[ \"\$(grep -c ':: bench/run.py run \\|:: bench/run.py gate ' '$T/calls')\" = 0 ]"
 check "veredito em cache FAIL -> failure" test "$(sed -n 's/^\([a-z]*\)|.*/\1/p' "$T/posts" | tail -1)" = failure
 reset
 STUB_SELECT_RC=2 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "seleção falha -> error sem run" bash -c "[ \"\$(grep -c ':: bench/run.py run ' '$T/calls')\" = 0 ] && grep -q '^error|seleção falhou' '$T/posts'"
+
+for c in "21 PASS" "30 FAIL" "21 BOGUS" "21 -"; do
+  reset
+  v=${c#* }
+  [ "$v" = - ] && v=""
+  STUB_VERDICT=$v STUB_SELECT_RC=${c% *} bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+  check "exit/verdict.json incoerente ($c) -> error sem run" bash -c "[ \"\$(grep -c ':: bench/run.py run ' '$T/calls')\" = 0 ] && grep -q '^error|seleção falhou' '$T/posts'"
+done
+reset
+STUB_VERDICT=PASS STUB_SELECT_RC=20 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "veredito em cache PASS -> success" test "$(sed -n 's/^\([a-z]*\)|.*/\1/p' "$T/posts" | tail -1)" = success
 
 # 4. fail closed without baseline
 reset
