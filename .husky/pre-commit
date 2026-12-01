@@ -1,73 +1,80 @@
-#!/bin/sh
+#!/usr/bin/env bash
+# bash: NUL-delimited `read -d ''` keeps staged paths that contain spaces.
+set -euo pipefail
 
-# Get list of staged files before running check
-STAGED_FILES=$(git diff --cached --name-only)
+# Staged paths captured before formatting. NUL-separated so names with spaces survive.
+staged=()
+while IFS= read -r -d '' file; do
+  staged+=("$file")
+done < <(git diff --cached --name-only -z)
 
-node scripts/check-lockfile-commit.mjs
-if [ $? -ne 0 ]; then
+acmr=()
+while IFS= read -r -d '' file; do
+  acmr+=("$file")
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if ! node scripts/check-lockfile-commit.mjs; then
   exit 1
 fi
 
-# Leak scan of the staged files (added, copied, modified, renamed); NUL-separated so names with spaces survive.
-if [ -n "$(git diff --cached --name-only --diff-filter=ACMR)" ]; then
+# Leak scan of the staged files (added, copied, modified, renamed).
+if ((${#acmr[@]} > 0)); then
   echo "Scanning staged files for leaks..."
-  git diff --cached --name-only --diff-filter=ACMR -z | xargs -0 bash scripts/check-leaks.sh --staged
-  if [ $? -ne 0 ]; then
-    echo "❌ Leak scan failed."
+  if ! printf '%s\0' "${acmr[@]}" | xargs -0 bash scripts/check-leaks.sh --staged; then
+    echo "Leak scan failed." >&2
     exit 1
   fi
 fi
 
 # Run the check script (formatting, linting, and type checking)
 echo "Running formatting, linting, and type checking..."
-npm run check
-if [ $? -ne 0 ]; then
-  echo "❌ Checks failed. Please fix the errors before committing."
+if ! npm run check; then
+  echo "Checks failed. Please fix the errors before committing." >&2
   exit 1
 fi
 
 # p2 has its own check (own biome.json, TypeScript 5.9; apps/ is outside the root Biome and tsc configs).
 # apps/ exists only in nycode-private.
-if [ -d apps/p2 ]; then
-  for file in $STAGED_FILES; do
+need_p2=0
+need_browser=0
+if ((${#staged[@]} > 0)); then
+  for file in "${staged[@]}"; do
     case "$file" in
-      apps/p2/*|packages/*|package.json|package-lock.json|tsconfig.json|tsconfig.base.json)
-        echo "Checking apps/p2..."
-        npm --prefix apps/p2 run check
-        if [ $? -ne 0 ]; then
-          echo "❌ apps/p2 checks failed."
-          exit 1
-        fi
-        break
-        ;;
+    apps/p2/* | packages/* | package.json | package-lock.json | tsconfig.json | tsconfig.base.json)
+      need_p2=1
+      ;;
+    esac
+    case "$file" in
+    packages/ai/* | packages/web-ui/* | package.json | package-lock.json)
+      need_browser=1
+      ;;
     esac
   done
 fi
 
-RUN_BROWSER_SMOKE=0
-for file in $STAGED_FILES; do
-  case "$file" in
-    packages/ai/*|packages/web-ui/*|package.json|package-lock.json)
-      RUN_BROWSER_SMOKE=1
-      break
-      ;;
-  esac
-done
-
-if [ $RUN_BROWSER_SMOKE -eq 1 ]; then
-  echo "Running browser smoke check..."
-  npm run check:browser-smoke
-  if [ $? -ne 0 ]; then
-    echo "❌ Browser smoke check failed."
+if [[ "$need_p2" -eq 1 && -d apps/p2 ]]; then
+  echo "Checking apps/p2..."
+  if ! npm --prefix apps/p2 run check; then
+    echo "apps/p2 checks failed." >&2
     exit 1
   fi
 fi
 
-# Restage files that were previously staged and may have been modified by formatting
-for file in $STAGED_FILES; do
-  if [ -f "$file" ]; then
-    git add "$file"
+if [[ "$need_browser" -eq 1 ]]; then
+  echo "Running browser smoke check..."
+  if ! npm run check:browser-smoke; then
+    echo "Browser smoke check failed." >&2
+    exit 1
   fi
-done
+fi
 
-echo "✅ All pre-commit checks passed!"
+# Restage files that were previously staged and may have been modified by formatting.
+if ((${#staged[@]} > 0)); then
+  for file in "${staged[@]}"; do
+    if [[ -f "$file" ]]; then
+      git add -- "$file"
+    fi
+  done
+fi
+
+echo "All pre-commit checks passed."
