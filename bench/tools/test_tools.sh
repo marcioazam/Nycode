@@ -39,6 +39,7 @@ case "$*" in
 "api repos/"*) echo repo-owner ;;
 "pr list"*) cat "$STUB_DIR/prs.json" ;;
 "pr view"*"--json state"*) cat "$STUB_DIR/prstate" 2>/dev/null || echo OPEN ;;
+"pr view"*"--json headRefName"*) echo pr ;;
 "pr view"*) jq '.[0]' "$STUB_DIR/prs.json" ;;
 "pr comment"*) echo "$*" >>"$STUB_DIR/comments" ;;
 esac
@@ -47,7 +48,14 @@ cat >"$T/bin/python3" <<'STUB'
 #!/usr/bin/env bash
 echo "$PWD :: $*" >>"$STUB_DIR/calls"
 case "$2" in
-bench.cli) case "$3" in select) exit "${STUB_SELECT_RC:-0}" ;; esac ;;
+bench.cli) case "$3" in
+  select)
+    # a data-commit head reposts the cached PASS, as the real fingerprint does
+    git log -1 --format=%s | grep -q '^docs(bench): bench-pr data' && exit 20
+    exit "${STUB_SELECT_RC:-0}"
+    ;;
+  publish) mkdir -p docs/bench/rounds && echo '{}' >docs/bench/rounds/r.json && echo docs/bench/rounds/r.json ;;
+  esac ;;
 run) exit "${STUB_RUN_RC:-0}" ;;
 gate) echo "## bench-pr"; exit "${STUB_GATE_RC:-0}" ;;
 affects) cat "$STUB_DIR/affects" 2>/dev/null || echo functional ;;
@@ -57,6 +65,7 @@ STUB
 chmod +x "$T/bin/gh" "$T/bin/python3"
 
 export STUB_DIR=$T PATH="$T/bin:$PATH" BENCH_REPO=repo-owner/nycode BENCH_REPO_URL="$T/origin.git" BENCH_STATE="$T/state" BENCH_CC_CREDENTIALS=/dev/null
+export BENCH_PR_PUBLISH=0 GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 unset BENCH_BASELINE_MAIN
 
 prs() { # extra jq-ish entries appended to a single eligible PR
@@ -132,6 +141,20 @@ check "veredito em cache FAIL -> failure" test "$(sed -n 's/^\([a-z]*\)|.*/\1/p'
 reset
 STUB_SELECT_RC=2 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "seleção falha -> error sem run" bash -c "[ \"\$(grep -c ':: bench/run.py run ' '$T/calls')\" = 0 ] && grep -q '^error|seleção falhou' '$T/posts'"
+
+# 3c. data commit after a PASS: pushed to the PR branch, its head reposts the cached verdict, published once
+reset
+prs
+BENCH_PR_PUBLISH=1 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "dados: commit de dados na branch da PR" test "$(git -C "$T/origin.git" log -1 --format=%s pr)" = "docs(bench): bench-pr data for #1 (${SHA:0:12})"
+check "dados: arquivo da rodada no commit" bash -c "git -C '$T/origin.git' show --name-only --format= pr | grep -qx docs/bench/rounds/r.json"
+check "dados: novo head com success pelo veredito em cache, sem rodar de novo" bash -c "[ \"\$(grep -c '^success|PASS' '$T/posts')\" = 2 ] && [ $(runs) = 1 ]"
+check "dados: resumo comentado uma vez" test "$(wc -l <"$T/comments")" = 1
+check "dados: publica uma vez só" test "$(git -C "$T/origin.git" rev-list --count "$SHA..pr")" = 1
+git -C "$T/origin.git" update-ref refs/heads/pr "$SHA"
+reset
+STUB_GATE_RC=1 BENCH_PR_PUBLISH=1 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "dados: FAIL não publica" test "$(git -C "$T/origin.git" rev-parse pr)" = "$SHA"
 
 # 4. fail closed without baseline
 reset
@@ -361,6 +384,19 @@ check "bench-nightly sem credenciais falha" bash -c "! env -u BENCH_CC_CREDENTIA
 reset
 BENCH_STATE="$T/state-nightly" BENCH_API_KEY_FILE=/dev/null bash -c "unset BENCH_CC_CREDENTIALS; bash '$here/bench-nightly.sh'" >/dev/null 2>&1
 check "bench-nightly: modo API dispensa BENCH_CC_CREDENTIALS" grep -q ':: bench/run.py run --arm nycode --tier full ' "$T/calls"
+check "bench-nightly: sem tag de release não checa deriva" bash -c "! grep -q ' gate ' '$T/calls'"
+
+# --- drift guard: the nightly round is gated against the baseline of the last release tag
+git -C "$T/origin.git" tag v0.0.1 main
+reset
+BENCH_STATE="$T/state-drift" bash "$here/bench-nightly.sh" >/dev/null 2>&1
+check "deriva: gate contra a baseline da última tag" grep -q ":: bench/run.py gate --base $T/state-drift/anchor/v0.0.1/docs/bench/baseline-main --cand $T/state-drift/nightly/" "$T/calls"
+drc=0
+STUB_GATE_RC=1 BENCH_STATE="$T/state-drift" bash "$here/bench-nightly.sh" >/dev/null 2>&1 || drc=$?
+check "deriva: FAIL contra a âncora sai com 6" test "$drc" = 6
+drc=0
+STUB_GATE_RC=4 BENCH_STATE="$T/state-drift" bash "$here/bench-nightly.sh" >/dev/null 2>&1 || drc=$?
+check "deriva: gate não comparável não vira alerta" test "$drc" = 0
 
 check "vanilla-retest sem credenciais falha" bash -c "! env -u BENCH_CC_CREDENTIALS -u BENCH_API_KEY_FILE bash '$here/vanilla-retest.sh' --budget-usd 10 >/dev/null 2>&1"
 reset

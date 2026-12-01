@@ -12,6 +12,9 @@ STATE=${BENCH_STATE:-$HOME/.local/state/bench}
 MODEL=${BENCH_MODEL:-claude-sonnet-5-5}
 BUDGET=${BENCH_PR_BUDGET:-12}
 EXT_BUDGET=${BENCH_PR_EXT_BUDGET:-6}
+PUBLISH=${BENCH_PR_PUBLISH:-1}
+DATA_SUBJECT="docs(bench): bench-pr data"
+NEXT_SHA=
 
 mode=${1:-}
 pr_arg=${2:-}
@@ -57,9 +60,27 @@ baseline_dir() {
   echo "$d/docs/bench/baseline-main"
 }
 
+# After a PASS (RUNBOOK "Publicação na PR"): commit the round file, the per-task base and the README blocks to the
+# PR branch, so the merge carries them. The data commit changes no input of the run keys, so the round of its head
+# reposts the cached verdict; a head that is already a data commit never publishes again.
+# $1 pr number, $2 head sha, $3 worktree, $4 round dir; sets NEXT_SHA to the pushed head.
+publish_data() {
+  local n=$1 sha=$2 wt=$3 out=$4 branch paths
+  local -a files
+  [[ $PUBLISH == 1 ]] || return 0
+  [[ $(git -C "$wt" log -1 --format=%s) != "$DATA_SUBJECT"* ]] || return 0
+  branch=$(gh pr view "$n" --repo "$REPO" --json headRefName -q .headRefName) || return 1
+  paths=$(cd "$wt" && python3 -m bench.cli publish --cand "$out" --pr "$n" --sha "$sha") || return 1
+  mapfile -t files <<<"$paths"
+  git -C "$wt" add -- "${files[@]}" || return 1
+  git -C "$wt" commit --quiet -m "$DATA_SUBJECT for #$n (${sha:0:12})" || return 1
+  git -C "$wt" push --quiet origin "HEAD:refs/heads/$branch" || return 1
+  NEXT_SHA=$(git -C "$wt" rev-parse HEAD)
+}
+
 # $1 pr number, $2 head sha
 run_pr() {
-  local n=$1 sha=$2 wt=$STATE/wt/$2 out=$STATE/runs/$2 base rc=0 state desc
+  local n=$1 sha=$2 wt=$STATE/wt/$2 out=$STATE/runs/$2 base rc=0 state desc cached=0
   git -C "$STATE/repo" fetch --quiet origin "$sha"
   git -C "$STATE/repo" worktree add --quiet --detach "$wt" "$sha"
   post() { (cd "$wt" && python3 bench/run.py post-status --pr "$n" --state "$1" --description "$2"); }
@@ -105,7 +126,7 @@ run_pr() {
   # the runs it may reuse (base or local cache) or, when the same evidence was already gated, reposts that verdict.
   (cd "$wt" && python3 -m bench.cli select --model "$MODEL" --base "$base" --out "$out") >"$out/select.log" || rc=$?
   if [[ $rc -ge 20 ]]; then
-    rc=$((rc - 20))
+    rc=$((rc - 20)) cached=1
   elif [[ $rc -ne 0 ]]; then
     post error "seleção falhou (exit $rc)" || true
     cleanup
@@ -139,8 +160,13 @@ run_pr() {
     desc="$desc $(jq -r '"n=\(.n) olhar=\(.look // "-")"' "$out/verdict.json" 2>/dev/null || true)"
   fi
   post "$state" "$desc" || true
-  # The full summary goes on the PR; the status description stays short and without local paths.
-  [[ -s $out/summary.md ]] && { gh pr comment "$n" --repo "$REPO" --body-file "$out/summary.md" >/dev/null || true; }
+  # The full summary goes on the PR once; a reposted verdict was already commented on an earlier head.
+  if [[ $cached == 0 && -s $out/summary.md ]]; then
+    gh pr comment "$n" --repo "$REPO" --body-file "$out/summary.md" >/dev/null || true
+  fi
+  if [[ $state == success && $cached == 0 ]]; then
+    publish_data "$n" "$sha" "$wt" "$out" || echo "bench-pr: PR #$n: data commit not pushed" >&2
+  fi
   cleanup
 }
 
@@ -164,5 +190,11 @@ while read -r n sha; do
     [[ $(gh pr view "$n" --repo "$REPO" --json state -q .state) == OPEN ]] || continue
   fi
   echo "bench-pr: PR #$n @ ${sha:0:12}"
+  NEXT_SHA=
   run_pr "$n" "$sha" || echo "bench-pr: PR #$n failed to run" >&2
+  if [[ -n $NEXT_SHA ]]; then
+    echo "bench-pr: PR #$n data commit @ ${NEXT_SHA:0:12}"
+    next=$NEXT_SHA NEXT_SHA=
+    run_pr "$n" "$next" || echo "bench-pr: PR #$n failed to run on the data commit" >&2
+  fi
 done < <(jq -r --arg o "$owner" '.[] | select(.isCrossRepository == false and .author.login == $o) | "\(.number) \(.headRefOid)"' <<<"$prs")
