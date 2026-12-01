@@ -28,6 +28,7 @@ import type { NotificationCoalescer } from "../fork/coalescer.ts";
 import { formatForkDirective, removeForkSnapshot, writeForkSnapshot } from "../fork/fork-snapshot.ts";
 import { framedReport } from "../handback/index.ts";
 import { parallelConcurrency } from "../nesting/index.ts";
+import { type TreeLimits, watchRun } from "../nesting/limits.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { backgroundCompletionText } from "../registry/registry-text.ts";
 import { getFinalOutput } from "../render/render.ts";
@@ -105,6 +106,8 @@ export interface ModeContext {
 	onUsage?: RunAgentOptions["onUsage"];
 	/** Eval-gated forkContext/outputSchema of a single-mode call (delegation.ts). */
 	delegation?: Delegation;
+	/** experimental.subagentV2: deadline and verified changes per run (nesting/limits.ts). */
+	treeLimits?: TreeLimits;
 }
 
 export async function checkProjectAgentGate(
@@ -243,6 +246,8 @@ export interface BackgroundContext {
 	skillRoots: string[];
 	availableModels: ReadonlyArray<{ id: string }>;
 	projectApproved: boolean;
+	/** experimental.subagentV2: deadline and verified changes (nesting/limits.ts). */
+	treeLimits?: TreeLimits;
 	onUsage?: RunAgentOptions["onUsage"];
 	/** Optional debounced coalescer so concurrent background completions wake the parent once. */
 	coalescer?: NotificationCoalescer;
@@ -307,6 +312,7 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 	const preparedTask = prepareTaskArg(task, startContexts);
 	args.push(...preparedTask.args);
 	const invocation = getNycodeInvocation(args);
+	const watch = watchRun(presetId, worktree?.dir ?? runCwd, task, context.treeLimits);
 	// Checked here too, after the awaits above, with no await before the start: automatic batches may have taken the room meanwhile.
 	const id = backgroundCapReached()
 		? null
@@ -324,6 +330,7 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 				(run) => {
 					removeTmpPrompt(tmpPrompt);
 					removeTmpPrompt(preparedTask.tmpFile);
+					for (const note of watch?.finish() ?? []) run.output = `${run.output ?? ""}\n${note}`.trim();
 					if (outputSchema && run.state === "done") {
 						const checked = checkTypedText(run.output ?? "", outputSchema);
 						run.output =
@@ -398,6 +405,7 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 				presetId,
 			);
 	if (id === null) {
+		watch?.finish();
 		// Lost the cap race to a parallel batch: the atomic check inside startBackgroundRun
 		// refused. A pristine worktree is removed by the same cleanup a finished run uses.
 		removeTmpPrompt(tmpPrompt);
@@ -457,6 +465,7 @@ export async function runChainMode(chain: ChainStepParam[], mode: ModeContext): 
 			skillRoots: mode.skillRoots,
 			availableModels: mode.availableModels,
 			projectApproved: mode.projectApproved,
+			treeLimits: mode.treeLimits,
 			request: step,
 			onUsage: mode.onUsage,
 			isolation: step.isolation,
@@ -561,6 +570,7 @@ export async function runParallelMode(tasks: TaskItemParam[], mode: ModeContext)
 					skillRoots: mode.skillRoots,
 					availableModels: mode.availableModels,
 					projectApproved: mode.projectApproved,
+					treeLimits: mode.treeLimits,
 					request: t,
 					onUsage: mode.onUsage,
 					isolation: t.isolation,
@@ -668,6 +678,7 @@ export async function runSingleMode(
 		skillRoots: mode.skillRoots,
 		availableModels: mode.availableModels,
 		projectApproved: mode.projectApproved,
+		treeLimits: mode.treeLimits,
 		request,
 		onUsage: mode.onUsage,
 		isolation: request?.isolation,

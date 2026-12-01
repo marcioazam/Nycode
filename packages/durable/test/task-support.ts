@@ -37,10 +37,12 @@ export function aborted(signal: AbortSignal): Promise<never> {
 	});
 }
 
-/** Flush macrotask turns until `check` holds. */
+/** Flush macrotask turns until `check` holds; gives up after 200 turns and 10 s, so a loaded machine gets time. */
 export async function eventually(check: () => boolean | Promise<boolean>): Promise<void> {
-	for (let attempt = 0; attempt < 200; attempt++) {
+	const deadline = Date.now() + 10_000;
+	for (let attempt = 0; ; attempt++) {
 		if (await check()) return;
+		if (attempt >= 200 && Date.now() > deadline) break;
 		await flush();
 	}
 	throw new Error("Condition was not reached");

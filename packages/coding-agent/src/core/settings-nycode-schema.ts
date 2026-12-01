@@ -190,10 +190,55 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SUBAGENT_FORK",
 		"Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model.",
 	),
+	layeredCompaction: exp(
+		"layeredCompaction",
+		"NYCODE_EXP_LAYERED_COMPACTION",
+		"Compaction keeps a full-text archive of what it summarizes (<session>.archive.ndjson, 0600) searchable with a deferred compaction_archive tool, and its prompt dates the state (TASK AS OF THIS BLOCK), carries open objectives forward and keeps file:line references and errors verbatim.",
+	),
+	codemodeV2: exp(
+		"codemodeV2",
+		"NYCODE_EXP_CODEMODE_V2",
+		"codemode payloads: a payloads field whose strings the script reads as payloads.<key> without escaping (a missing key fails before the script starts), and images returned by nested tools appended to the script result.",
+	),
+	webV2: exp(
+		"webV2",
+		"NYCODE_EXP_WEB_V2",
+		"web_fetch v2: main-content extraction without navigation or data: URIs, local PDF text, a disk cache (0600, 15 min) read in slices with offset/limit/find, the prompt step on the cheapest same-provider model over page text fenced as untrusted, and refusal under NYCODE_OFFLINE.",
+	),
+	subagentV2: exp(
+		"subagentV2",
+		"NYCODE_EXP_SUBAGENT_V2",
+		"Subagent tree limits: a timeout_ms field (handoff steer at 80%, stop at 100%), each child's tools capped by its parent's, a brief's '## Allowed edit surfaces' enforced in the child, and the files the harness saw change listed in the result.",
+	),
 	subagentOutputSchema: exp(
 		"subagentOutputSchema",
 		"NYCODE_EXP_SUBAGENT_SCHEMA",
 		"Add outputSchema to the subagent tool: the child returns JSON validated by a structured_output tool.",
+	),
+	searchV2: exp(
+		"searchV2",
+		"NYCODE_EXP_SEARCH_V2",
+		"grep and find: refuse match-everything patterns, smart case, exclude globs, page cursor, grep rows grouped by file with a git mark, weak find results cut to samples.",
+	),
+	contentGuards: exp(
+		"contentGuards",
+		"NYCODE_EXP_CONTENT_GUARDS",
+		"Scan read and web_fetch text for content aimed at the model (hidden characters, directives for summaries, script or credential links) and append an advisory; stop a write that would remove 60% or more of a curated document (docs, plans, agent files) of 40+ lines.",
+	),
+	memorySearch: exp(
+		"memorySearch",
+		"NYCODE_EXP_MEMORY_SEARCH",
+		"Add a deferred memory_search tool (SQLite FTS5 index beside the memory notes, with hit counts) and note#section reads.",
+	),
+	contextIndex: exp(
+		"contextIndex",
+		"NYCODE_EXP_CONTEXT_INDEX",
+		"Index tool output above 8 KiB (in-memory SQLite FTS5) and show its head, matching chunks and tail with a handle for a context_search tool; after a compaction, restore a 2 KiB block of recent requests, edited files and open errors.",
+	),
+	lspV2: exp(
+		"lspV2",
+		"NYCODE_EXP_LSP_V2",
+		"LSP: name cold, missing or failed diagnostics instead of reporting clean, cap the post-edit wait at 4 s (late results follow), report open dependents, and add lsp_rename, lsp_code_action, lsp_implementation, lsp_type_definition and lsp_call_hierarchy.",
 	),
 	checkpointShellChanges: exp(
 		"checkpointShellChanges",
@@ -325,6 +370,19 @@ const TodoSettingsSchema = Type.Object({
 	),
 });
 
+/** A phase's model (`provider/id`) and thinking level. */
+function PhaseProfileSchema(when: string) {
+	return Type.Object({
+		model: Type.Optional(Type.String({ description: `Model to use ${when}, as provider/id.` })),
+		thinking: Type.Optional(
+			Type.Union(
+				["off", "minimal", "low", "medium", "high", "xhigh", "max"].map((level) => Type.Literal(level)),
+				{ description: `Thinking level to use ${when}.` },
+			),
+		),
+	});
+}
+
 const PlanSettingsSchema = Type.Object({
 	gate: flag("Keep plan mode open until the plan is submitted. NYCODE_PLAN_GATE takes precedence.", true),
 	readOnlyTools: Type.Optional(
@@ -333,6 +391,18 @@ const PlanSettingsSchema = Type.Object({
 				'Tools plan mode allows besides the read-only built-ins and the MCP tools that declare readOnlyHint. Names or simple globs, for example "mcp__docs__*".',
 			default: SETTINGS_DEFAULTS.plan.readOnlyTools,
 		}),
+	),
+	profiles: Type.Optional(
+		Type.Object(
+			{
+				planning: Type.Optional(PhaseProfileSchema("while planning")),
+				executing: Type.Optional(PhaseProfileSchema("while executing an approved plan")),
+			},
+			{
+				description:
+					"Optional model and thinking level per plan phase; the pre-plan choice is restored at the end unless you changed it by hand. Unset: no change.",
+			},
+		),
 	),
 	plansDirectory: Type.Optional(
 		Type.String({

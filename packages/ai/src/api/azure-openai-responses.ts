@@ -7,6 +7,7 @@ import { AssistantMessageEventStream } from "../utils/event-stream.ts";
 import { headersToRecord } from "../utils/headers.ts";
 import { getIdentityHeaders } from "../utils/identity.ts";
 import { retryProviderRequest } from "../utils/provider-retry.ts";
+import { withEnvStreamIdleTimeout } from "../utils/stream-idle.ts";
 import { getDeclaredTools, resolveTranscript, resolveTranscriptTools } from "../utils/transcript.ts";
 import { type AzureEndpointOptions, resolveAzureConfig, resolveDeploymentName } from "./azure-openai-config.ts";
 import { createGrammarToolInputProperties } from "./constrained-sampling.ts";
@@ -115,10 +116,16 @@ export const stream: StreamFunction<"azure-openai-responses", AzureOpenAIRespons
 			await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
 			stream.push({ type: "start", partial: output });
 
-			await processResponsesStream(openaiStream, output, stream, model, {
-				onProviderStreamEvent: options?.onProviderStreamEvent,
-				grammarToolInputProperties,
-			});
+			await processResponsesStream(
+				withEnvStreamIdleTimeout(openaiStream, options?.env, options?.signal),
+				output,
+				stream,
+				model,
+				{
+					onProviderStreamEvent: options?.onProviderStreamEvent,
+					grammarToolInputProperties,
+				},
+			);
 
 			if (options?.signal?.aborted) {
 				throw new Error("Request was aborted");

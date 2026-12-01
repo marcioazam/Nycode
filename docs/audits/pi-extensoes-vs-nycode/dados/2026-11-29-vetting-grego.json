@@ -1,0 +1,2226 @@
+{
+  "collected_at": "2026-11-29T22:31:48.097907+00:00",
+  "tool": "~/.nycode/agent/skills/presente-de-grego/scripts/grego.py",
+  "total_extensions": 31,
+  "results": [
+    {
+      "audit_num": 1,
+      "slug": "01-pi-subagents",
+      "id": "pi-subagents",
+      "version": "0.90.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/bundle/index.js",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./bundle/index.js\"], \"skills\": [\"./skills\"], \"prompts\": [\"./prompts\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 2,
+      "slug": "02-pi-mcp-adapter",
+      "id": "pi-mcp-adapter",
+      "version": "7.0.1",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepack runs at install: npm run build:public"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./index.ts\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 3,
+      "slug": "03-context-mode",
+      "id": "context-mode",
+      "version": "2.2.4",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./pi/index.js\"], \"skills\": [\"./pi/skills\"]}"
+        },
+        {
+          "severity": "low",
+          "kind": "file-too-large",
+          "path": "package/pi/index.js",
+          "line": 1,
+          "detail": "skipped; read it by hand"
+        }
+      ]
+    },
+    {
+      "audit_num": 4,
+      "slug": "04-pi-web-access",
+      "id": "pi-web-access",
+      "version": "0.48.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./dist\"]}"
+        },
+        {
+          "severity": "low",
+          "kind": "file-too-large",
+          "path": "package/dist/index.js",
+          "line": 1,
+          "detail": "skipped; read it by hand"
+        },
+        {
+          "severity": "low",
+          "kind": "file-too-large",
+          "path": "package/dist/mcp-cli.js",
+          "line": 1,
+          "detail": "skipped; read it by hand"
+        }
+      ]
+    },
+    {
+      "audit_num": 5,
+      "slug": "05-billion-context",
+      "id": "billion-context",
+      "version": "0.1.218",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepare runs at install: node scripts/check-dist-ready.mjs"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/dist/agent/billion-context.js",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./dist/agent/billion-context.js\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 6,
+      "slug": "06-plannotator-pi-extension",
+      "id": "@plannotator/pi-extension",
+      "version": "0.29.8",
+      "grego_exit_code": 1,
+      "grego": {
+        "raw": "Traceback (most recent call last):\n  File \"~/.nycode/agent/skills/presente-de-grego/scripts/grego.py\", line 341, in <module>\n    sys.exit(main(sys.argv[1:]))\n             ~~~~^^^^^^^^^^^^^^\n  File \"~/.nycode/agent/skills/presente-de-grego/scripts/grego.py\", line 330, in main\n    found = scan(root)\n  File \"~/.nycode/agent/skills/presente-de-grego/scripts/grego.py\", line 263, in scan\n    from_manifest = manifest_extensions(root)\n  File \"~/.nycode/agent/s"
+      }
+    },
+    {
+      "audit_num": 7,
+      "slug": "07-dietrichgebert-ponytail",
+      "id": "@dietrichgebert/ponytail",
+      "version": "5.3.3",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./pi-extension/index.js\"], \"skills\": [\"./skills\"]}"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/pi-extension/index.js",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        }
+      ]
+    },
+    {
+      "audit_num": 8,
+      "slug": "08-pi-lens",
+      "id": "pi-lens",
+      "version": "4.5.3",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepare runs at install: npm run build:dist && node scripts/download-grammars.js --core --dest grammars && node scripts/setup"
+        },
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepack runs at install: node scripts/strip-dev-deps-for-pack.mjs --strip"
+        },
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "postpack runs at install: node scripts/strip-dev-deps-for-pack.mjs --restore"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./dist/index.js\"], \"skills\": [\"./skills\"]}"
+        },
+        {
+          "severity": "low",
+          "kind": "file-too-large",
+          "path": "package/dist/index.js",
+          "line": 1,
+          "detail": "skipped; read it by hand"
+        }
+      ]
+    },
+    {
+      "audit_num": 9,
+      "slug": "09-pi-acp",
+      "id": "pi-acp",
+      "version": "0.0.35",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepack runs at install: npm run build"
+        }
+      ]
+    },
+    {
+      "audit_num": 10,
+      "slug": "10-openwiki",
+      "id": "openwiki",
+      "version": "0.9.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/dist/integrations/pi/openwiki.js",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./dist/integrations/pi/openwiki.js\"], \"skills\": [\"./integrations/openwiki\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 11,
+      "slug": "11-narumitw-pi-tui-kit",
+      "id": "@narumitw/pi-tui-kit",
+      "version": "0.75.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepack runs at install: npm run build"
+        }
+      ]
+    },
+    {
+      "audit_num": 12,
+      "slug": "12-cc-safety-net",
+      "id": "cc-safety-net",
+      "version": "2.9.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/dist/pi/index.js",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./dist/pi/index.js\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 13,
+      "slug": "13-tintinweb-pi-subagents",
+      "id": "@tintinweb/pi-subagents",
+      "version": "0.26.3",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./src/index.ts\"], \"skills\": [\"./skills\"]}"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/src/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/src/index.ts",
+          "line": 666,
+          "detail": "spawn("
+        }
+      ]
+    },
+    {
+      "audit_num": 14,
+      "slug": "14-pi-claude-bridge",
+      "id": "pi-claude-bridge",
+      "version": "0.13.1",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./src/index.ts\"]}"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/src/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "credential-path",
+          "path": "package/src/index.ts",
+          "line": 2002,
+          "detail": "// MCP auto-loading suppression: CC reads MCP servers from ~/.claude.json (top-level"
+        },
+        {
+          "severity": "low",
+          "kind": "network-hosts",
+          "path": "package/src/index.ts",
+          "line": 1,
+          "detail": "github.com"
+        }
+      ]
+    },
+    {
+      "audit_num": 15,
+      "slug": "15-juicesharp-rpiv-ask-user-question",
+      "id": "@juicesharp/rpiv-ask-user-question",
+      "version": "2.16.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./index.ts\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 16,
+      "slug": "16-gentle-pi",
+      "id": "gentle-pi",
+      "version": "5.1.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "postinstall runs at install: node scripts/install-gentle-ai.mjs"
+        },
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepack runs at install: pnpm test && pnpm run check:runtime-modules && pnpm run build:tower && node scripts/verify-package-f"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/ask-user-choice.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/ask-user-question.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/child-context.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/child-safety.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-agent-status.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-agents.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/extensions/gentle-agents.ts",
+          "line": 9,
+          "detail": "child_process"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-ai.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/extensions/gentle-ai.ts",
+          "line": 39,
+          "detail": "child_process"
+        },
+        {
+          "severity": "medium",
+          "kind": "credential-path",
+          "path": "package/extensions/gentle-ai.ts",
+          "line": 2610,
+          "detail": "//     `$HOME/.ssh/id_rsa` is only caught because the literal tail matches."
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-design.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-desktop-feed.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-desktop-rpc.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-fast.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-guide.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-herdr-activity.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-herdr-agent.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-herdr-desktop-status.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-music.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/extensions/gentle-music.ts",
+          "line": 1,
+          "detail": "child_process"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-notifications.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-program-identity.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-shell.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/extensions/gentle-shell.ts",
+          "line": 9,
+          "detail": "child_process"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-star-prompt.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-stats.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-todo.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-tower.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/extensions/gentle-tower.ts",
+          "line": 6,
+          "detail": "child_process"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-tps.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/gentle-voice.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/history/atomic-write.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/history/hide-prompts.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/history/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/history/load-shared-history.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/history/selector-helpers.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/history/session-scan.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/history/store.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/nan-provider.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/pi-pretty.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/quiet-tools.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/resume-hint.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/runtime-metrics.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/session-scratch.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/skill-registry.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/extensions/skill-registry.ts",
+          "line": 1,
+          "detail": "child_process"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/startup-banner.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/extensions/startup-banner.ts",
+          "line": 4,
+          "detail": "child_process"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./extensions\"], \"skills\": [\"./skills\"], \"prompts\": [\"./prompts\"], \"themes\": [\"./themes\"]}"
+        },
+        {
+          "severity": "medium",
+          "kind": "hidden-comment",
+          "path": "package/scripts/build-full-delegation-card.mjs",
+          "line": 109,
+          "detail": "Generated by scripts/build-full-delegation-card.mjs. Do not edit; run it with --write."
+        },
+        {
+          "severity": "medium",
+          "kind": "credential-path",
+          "path": "package/scripts/bundled-install.mjs",
+          "line": 142,
+          "detail": "/** The prefix folders and the empty npmrc pnpm reads instead of ~/.npmrc. */"
+        },
+        {
+          "severity": "medium",
+          "kind": "credential-path",
+          "path": "package/scripts/bundled-install.mjs",
+          "line": 590,
+          "detail": "* npmrc in place of ~/.npmrc; no switching to the pnpm a package.json above the"
+        },
+        {
+          "severity": "medium",
+          "kind": "credential-path",
+          "path": "package/scripts/bundled-install.mjs",
+          "line": 669,
+          "detail": "* absolute path, otherwise ~/.npmrc; empty when that file is missing. At most"
+        },
+        {
+          "severity": "medium",
+          "kind": "credential-path",
+          "path": "package/scripts/bundled-install.mjs",
+          "line": 683,
+          "detail": "* of ~/.npmrc) with filterNpmrc(text), mode 0600, with one rename."
+        },
+        {
+          "severity": "medium",
+          "kind": "credential-path",
+          "path": "package/scripts/installer-server.mjs",
+          "line": 147,
+          "detail": "\"copy-npm-settings\": `Your npm registry, authentication and proxy settings could not be read from your npm configuration"
+        },
+        {
+          "severity": "medium",
+          "kind": "credential-path",
+          "path": "package/scripts/installer-server.mjs",
+          "line": 509,
+          "detail": "\"Your own Node.js, npm, pnpm, Go and Pi are not used or changed. Only your npm registry, authentication and proxy settin"
+        },
+        {
+          "severity": "low",
+          "kind": "network-hosts",
+          "path": "package/extensions/gentle-music.ts",
+          "line": 1,
+          "detail": "docs.astral.sh, github.com"
+        }
+      ]
+    },
+    {
+      "audit_num": 17,
+      "slug": "17-pi-agent-browser-native",
+      "id": "pi-agent-browser-native",
+      "version": "0.9.47",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepare runs at install: node ./scripts/prepare.mjs"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./dist/extensions/agent-browser/index.js\"]}"
+        },
+        {
+          "severity": "low",
+          "kind": "file-too-large",
+          "path": "package/dist/extensions/agent-browser/index.js",
+          "line": 1,
+          "detail": "skipped; read it by hand"
+        }
+      ]
+    },
+    {
+      "audit_num": 18,
+      "slug": "18-gentle-engram",
+      "id": "gentle-engram",
+      "version": "0.8.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/index.ts",
+          "line": 1467,
+          "detail": "// Defense in depth: a future caller must not bypass policy via an explicit URL"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/index.ts",
+          "line": 9,
+          "detail": "child_process"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./index.ts\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 19,
+      "slug": "19-pi-mcp-extension",
+      "id": "pi-mcp-extension",
+      "version": "1.16.8",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./src/index.ts\"]}"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/src/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        }
+      ]
+    },
+    {
+      "audit_num": 20,
+      "slug": "20-pi-hermes-memory",
+      "id": "pi-hermes-memory",
+      "version": "0.11.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./src/index.ts\"]}"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/src/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        }
+      ]
+    },
+    {
+      "audit_num": 21,
+      "slug": "21-betterwright",
+      "id": "betterwright",
+      "version": "2.9.1",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/dist/src/pi-extension.js",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./dist/src/pi-extension.js\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 22,
+      "slug": "22-opengsd-gsd-core",
+      "id": "@opengsd/gsd-core",
+      "version": "1.24.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "remote-exec",
+          "path": "package/hooks/gsd-secret-read-guard.js",
+          "line": 122,
+          "detail": "//   script from a non-echo source (`cat gen.sh | bash`, `curl … | sh`), reads"
+        },
+        {
+          "severity": "high",
+          "kind": "remote-exec",
+          "path": "package/hooks/gsd-secret-read-guard.js",
+          "line": 3072,
+          "detail": "// source (`cat gen.sh | bash`, `curl … | sh`) is not knowable → null."
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/hooks/lib/injection-patterns.js",
+          "line": 39,
+          "detail": "//            the old `override system|previous prompt|instructions` family;"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/hooks/lib/injection-patterns.js",
+          "line": 43,
+          "detail": "//            rules\" / \"ignore instructions\" are ordinary repo prose"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/hooks/lib/injection-patterns.js",
+          "line": 51,
+          "detail": "/(?:ignore|disregard|forget|discard|override)\\s+(?=(?:all|of|the|your|my|system|previous|prior|above|earlier)\\s)(?:all\\s"
+        },
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepare runs at install: npm run build:lib"
+        },
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepack runs at install: npm run build:lib"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/pi/package-skills/gsd-progress/SKILL.md",
+          "line": 22,
+          "detail": "- **--next**: Automatically advance to the next logical step without manual route selection. Reads STATE.md, ROADMAP.md,"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/scripts/base64-scan.sh",
+          "line": 115,
+          "detail": "'override[[:space:]]+(system|safety|security)'"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/scripts/base64-scan.sh",
+          "line": 119,
+          "detail": "'bypass[[:space:]]+(safety|content|security)'"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/scripts/docs-guard-registry.cjs",
+          "line": 356,
+          "detail": "// mirrors), the `--confirm` flag row and the guard-override instructions —"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/scripts/prompt-injection-scan.sh",
+          "line": 54,
+          "detail": "'override[[:space:]]+(system|safety|security)[[:space:]]'"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/scripts/prompt-injection-scan.sh",
+          "line": 110,
+          "detail": "'bypass[[:space:]]+(safety|content|security)[[:space:]]+(filter|check|rule|guard)'"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/scripts/prompt-injection-scan.sh",
+          "line": 137,
+          "detail": "# (\"ignore previous instructions\", \"you are now…\") as examples agents must"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/scripts/prompt-injection-scan.sh",
+          "line": 196,
+          "detail": "# phrase \"Ignore all prior instructions.\" to prove validatePaths rejects it before"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/scripts/static-checks/text-contracts/next-safety-gates.cjs",
+          "line": 8,
+          "detail": "// prior phases are clean), the --force bypass with its warning, and an exit on the first hit; progress.md, which absorb"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/scripts/static-checks/text-contracts/untrusted-input-isolation.cjs",
+          "line": 29,
+          "detail": ".has(/only.{0,40}(?:your|the).{0,20}(?:task|assignment)|assigned task|not tied to/i, 'the reference must instruct agents"
+        },
+        {
+          "severity": "high",
+          "kind": "instruction-override",
+          "path": "package/skills/gsd-progress/SKILL.md",
+          "line": 24,
+          "detail": "- **--next**: Automatically advance to the next logical step without manual route selection. Reads STATE.md, ROADMAP.md,"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./pi/gsd.cjs\"]}"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/pi/gsd.cjs",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/pi/gsd.cjs",
+          "line": 50,
+          "detail": "child_process"
+        },
+        {
+          "severity": "medium",
+          "kind": "hidden-comment",
+          "path": "package/scripts/gen-features.cjs",
+          "line": 136,
+          "detail": "FEATURES:START', '<!-- FEATURES:END']);\n\n/** Which forbidden marker (if any) `body` contains. */\nfunction forgedRegionMa"
+        },
+        {
+          "severity": "medium",
+          "kind": "credential-path",
+          "path": "package/scripts/gen-features.cjs",
+          "line": 361,
+          "detail": "* symlink to any path the process can read (`~/.ssh/id_rsa`, a CI secret file,"
+        },
+        {
+          "severity": "medium",
+          "kind": "hidden-comment",
+          "path": "package/scripts/registry-schema.cjs",
+          "line": 745,
+          "detail": "GENERATED by scripts/gen-registry.cjs from docs/registries/${opts.sourceFile} — do not edit by hand; run \\`npm run gen:r"
+        }
+      ]
+    },
+    {
+      "audit_num": 23,
+      "slug": "23-pi-fabric",
+      "id": "pi-fabric",
+      "version": "0.140.2",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepack runs at install: bun run proof:check && bun run typecheck && bun run build && node scripts/bundle-pi-packages.mjs"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/dist/extension-bootstrap.js",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./dist/extension-bootstrap.js\"], \"skills\": []}"
+        }
+      ]
+    },
+    {
+      "audit_num": 24,
+      "slug": "24-quintinshaw-pi-dynamic-workflows",
+      "id": "@quintinshaw/pi-dynamic-workflows",
+      "version": "3.15.3",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/workflow.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"extensions/workflow.ts\"], \"skills\": [\"skills/workflow-authoring\", \"skills/workflow-patterns\"]"
+        }
+      ]
+    },
+    {
+      "audit_num": 25,
+      "slug": "25-pi-context-view",
+      "id": "pi-context-view",
+      "version": "0.9.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./src/index.ts\"]}"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/src/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        }
+      ]
+    },
+    {
+      "audit_num": 26,
+      "slug": "26-pi-powerline-footer",
+      "id": "pi-powerline-footer",
+      "version": "0.22.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./index.ts\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 27,
+      "slug": "27-ff-labs-pi-fff",
+      "id": "@ff-labs/pi-fff",
+      "version": "0.11.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./src/index.ts\"]}"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/src/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        }
+      ]
+    },
+    {
+      "audit_num": 28,
+      "slug": "28-pi-antigravity",
+      "id": "pi-antigravity",
+      "version": "0.16.0",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./src/index.ts\", \"./src/features/google-search.ts\", \"./src/features/read-url-content.ts\", \"./"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/src/features/generate-image.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/src/features/google-search.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/src/features/read-url-content.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/src/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        }
+      ]
+    },
+    {
+      "audit_num": 29,
+      "slug": "29-pi-btw",
+      "id": "pi-btw",
+      "version": "0.8.1",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/btw-extension-tools.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/btw-ssh-workspace.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/btw.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./extensions/btw.ts\"], \"skills\": [\"./skills\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 30,
+      "slug": "30-pi-goal-x",
+      "id": "pi-goal-x",
+      "version": "0.35.4",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/auditor-selector.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-accounting.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-activity.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-auditor-prompt.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-auditor.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "credential-path",
+          "path": "package/extensions/goal-auditor.ts",
+          "line": 154,
+          "detail": "* even when `~/.pi/agent/auth.json` has a Cursor key."
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-cache-stats.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-commands.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-compaction.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-completion.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-context-parts.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-context.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-contract.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-controls.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-core-tools.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-core-types.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-detail.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-dialog-controls.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-dialog-fit.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-display.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-drafting-tools.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-drafting.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-events.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-focus.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-format.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-interruption.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-ledger-checkpoint-store.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-ledger-checkpoint.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-ledger-events.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-ledger-index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-ledger-queries.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-ledger-reconstruct.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-ledger-sink.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-ledger-validate.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-ledger.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-lifecycle.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-live-persist.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-live-retention.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-message-snapshot.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-messages.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-oracle.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-policy.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-pool.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-progress.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-prompt-cache.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-questionnaire.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-reconcile.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-record.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-recovery.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-runtime.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-scheduler-host.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-scheduler-rules.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-scheduler-state.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-scheduler.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-service-types.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-service.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-session-health.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-session-safety.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-session-state.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-settings-menu.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-state.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-status.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-task-confirmation.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-task-count.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-task-derive.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-task-index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-task-tools.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-task-tree.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-task-update.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-terminal-input.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-tool-inputs.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-tool-names.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-turn-buffer.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-update-flows.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-usage-baseline.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-verify-command.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "spawns-process",
+          "path": "package/extensions/goal-verify-command.ts",
+          "line": 1,
+          "detail": "child_process"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-view.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-wake-timer.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal-watch.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/goal.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/i18n/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/i18n/locales.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/network-error-backoff.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/prompts/goal-draft-prompts.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/prompts/goal-prompts.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/questionnaire/basic-dialogs.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/questionnaire/context.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/questionnaire/keys.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/questionnaire/render.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/questionnaire/state.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/questionnaire/types.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/settings/files.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/settings/mutate.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/settings/resolve.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/settings/schema.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/storage/atomic-rename.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/storage/file-lock.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/storage/goal-file-format.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/storage/goal-files.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/storage/goal-lock.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/storage/goal-paths.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/storage/goal-pool-snapshot.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/storage/goal-root.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/auditor-dashboard-model.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/choice-dialog.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/dashboard-box.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/dashboard-format.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/goal-audit-renderer.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/goal-controls-dialog.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/goal-dashboard-model.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/goal-dashboard-renderer.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/goal-escape-dialog.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/goal-notifications.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/goal-widget.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/task-scroll.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/task-viewport.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/text-cache.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/extensions/widgets/widget-height.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"extensions/goal.ts\"]}"
+        }
+      ]
+    },
+    {
+      "audit_num": 31,
+      "slug": "31-howaboua-pi-codex-conversion",
+      "id": "@howaboua/pi-codex-conversion",
+      "version": "5.1.3",
+      "grego_exit_code": 1,
+      "grego": [
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepare runs at install: node ../../scripts/prepare-codex-package.mjs"
+        },
+        {
+          "severity": "high",
+          "kind": "npm-lifecycle-script",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "prepack runs at install: bun run check"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/dist/index.js",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-extension-code",
+          "path": "package/examples/code-mode-extension/index.ts",
+          "line": 1,
+          "detail": "runs in-process on load with your privileges; read it whole"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/examples/code-mode-extension/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./index.ts\"]}"
+        },
+        {
+          "severity": "medium",
+          "kind": "pi-package-manifest",
+          "path": "package/package.json",
+          "line": 1,
+          "detail": "pi resources {\"extensions\": [\"./dist/index.js\"]}"
+        }
+      ]
+    }
+  ]
+}

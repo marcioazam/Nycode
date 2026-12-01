@@ -10,6 +10,8 @@
 // "Always allow" saves a narrow allow rule (saved.ts) from the final native ask and the classifier fallback only.
 
 import * as os from "node:os";
+import { join } from "node:path";
+import { getAgentDir } from "../../config.ts";
 import { permissionDeniedHookSlot } from "../../extensions/_shared/hooks/slots.ts";
 import { isProjectApprovedSilently } from "../../extensions/_shared/project/project-approval.ts";
 import { checkoutRoot } from "../../extensions/_shared/project/project-root.ts";
@@ -18,10 +20,11 @@ import { claudePreCall } from "../../extensions/hooks/claude-tools.ts";
 import type { ExtensionContext, ToolCallEventResult } from "../extensions/types.ts";
 import { classifyPermissionAsk } from "./auto-classifier/classifier.ts";
 import { resolveAutoModePolicy } from "./auto-classifier/policy.ts";
-import { isBypassOn } from "./bypass-state.ts";
+import { isBypassOn, permissionStateToken } from "./bypass-state.ts";
 import { globalPermissionsEngine } from "./global-settings.ts";
+import { appendGuardAudit } from "./guard/audit.ts";
 import { checkBash } from "./guard/bash/rules.ts";
-import { evaluateNativeGuard } from "./guard/decide.ts";
+import { evaluateNativeGuard, type GuardVerdict } from "./guard/decide.ts";
 import { currentMode } from "./guard/modes/decide.ts";
 import { abspath } from "./guard/py-path.ts";
 import { clearPermissionPolicyCache, type EffectivePermissionPolicy, loadPermissionPolicy } from "./policy.ts";
@@ -71,6 +74,40 @@ const failure = (error: unknown): string =>
 	`The permission engine failed, call denied: ${error instanceof Error ? error.message : String(error)}`;
 
 const unique = (reasons: string[]): string => [...new Set(reasons)].join("; ");
+
+/** The command or path a call acts on, for the audit trail. */
+function auditSubject(input: Record<string, unknown>): string {
+	for (const key of ["command", "file_path", "path"]) if (typeof input[key] === "string") return input[key];
+	return "";
+}
+
+/** Records a native-guard ask or deny in `<agentDir>/audit/guard/`. Best effort: the trail is diagnostic, so a full
+ * disk or a read-only agent dir must not turn every call into a denial. */
+function auditVerdict(
+	verdict: Exclude<GuardVerdict, { kind: "allow" }>,
+	tool: string,
+	input: Record<string, unknown>,
+	cwd: string,
+): void {
+	try {
+		appendGuardAudit(
+			{
+				ts: new Date().toISOString(),
+				decision: verdict.kind,
+				tool,
+				ruleIds: verdict.ruleIds ?? [],
+				reason: verdict.reason,
+				cwd,
+				subject: auditSubject(input),
+			},
+			join(getAgentDir(), "audit", "guard"),
+		);
+	} catch {
+		// see the doc comment: the verdict stands without its audit line
+	}
+}
+
+const STATE_CHANGED = "Permission mode changed during confirmation; retry under the current mode.";
 
 let permissionPromptsEnabled = true;
 const userInteractionRequiredTools = new Set<string>();
@@ -142,7 +179,12 @@ async function resolveAsk(
 			reason: `Permission prompt suppressed (--no-permission-prompts): ${reason}`,
 		};
 	}
-	if (ctx.hasUI && (await promptAllow(toolName, reason, ctx, always))) return undefined;
+	// The answer holds only for the permission state it was asked under: a mode or bypass change while the prompt was
+	// open (TOCTOU) blocks the call, and the model retries it under the current state.
+	const asked = permissionStateToken();
+	if (ctx.hasUI && (await promptAllow(toolName, reason, ctx, always))) {
+		return asked === permissionStateToken() ? undefined : { block: true, reason: STATE_CHANGED };
+	}
 	const steerNote = ctx.hasUI ? consumeLastPermissionSteerNote() : undefined;
 	if (steerNote) return { block: true, reason: `${reason}\nUser feedback: ${steerNote}` };
 	// A declined prompt without inline steering ends the run, with the user there to say what next; without a UI the model sees the reason.
@@ -258,8 +300,12 @@ async function evaluateGateToolCall(
 						additionalDirectories: policy.additionalDirectories,
 						blockWritesOutsideWorkingDirectories: policy.blockWritesOutsideWorkingDirectories,
 						workingDirectoriesExclude: policy.workingDirectoriesExclude,
+						child: process.env.NYCODE_SUBAGENT === "1",
+						isolated: process.env.NYCODE_SUBAGENT_ISOLATED === "1",
 					})
 				: undefined;
+		if (tool !== undefined && native !== undefined && native.modeVerdict.kind !== "allow")
+			auditVerdict(native.modeVerdict, tool, guardInput, cwd);
 		if (native?.nativeDeny !== undefined) {
 			return { block: true, reason: native.nativeDeny };
 		}

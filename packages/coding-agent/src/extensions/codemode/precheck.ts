@@ -54,7 +54,7 @@ const comparable = (name: string): string => name.toLowerCase().replace(/[^a-z0-
  * matched. `${ }` expressions inside templates stay code. Regular expression literals are not recognized; a `tools.x`
  * inside one is read as code, which only matters for a name that is not a tool.
  */
-function blankLiterals(code: string): string {
+export function blankLiterals(code: string): string {
 	const out: string[] = [];
 	// One entry per open template: the brace depth of its current `${ }` expression, or -1 while in its text.
 	const templates: number[] = [];

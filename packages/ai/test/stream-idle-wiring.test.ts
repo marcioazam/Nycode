@@ -1,7 +1,10 @@
 // NYCODE_STREAM_IDLE_MS watchdog in the Anthropic and OpenAI-completions adapters (audit finding 27).
+
+import { readdirSync, readFileSync } from "node:fs";
 import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
 import { stream as streamAnthropic } from "../src/api/anthropic-messages.ts";
+import { stream as streamNycodeMessages } from "../src/api/nycode-messages.ts";
 import { completeSimple, getModel, normalizeContext } from "../src/compat.ts";
 import type { Model } from "../src/types.ts";
 import { streamIdleTimeoutMsFromEnv, withEnvStreamIdleTimeout } from "../src/utils/stream-idle.ts";
@@ -100,5 +103,48 @@ describe("adapter stream idle watchdog", () => {
 		);
 		expect(result.stopReason).toBe("error");
 		expect(result.errorMessage).toMatch(/Stream idle timeout after 50ms/);
+	});
+});
+
+// Achado 09 (A-08): every provider stream reader applies the same watchdog, not only Anthropic and OpenAI-completions.
+describe("NYCODE_STREAM_IDLE_MS in every streaming adapter", () => {
+	it("ends a stalled nycode-messages SSE body with the idle timeout", async () => {
+		const body = new ReadableStream<Uint8Array>({ start() {} });
+		const fetchStub = async () =>
+			new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+		const model = {
+			...openAIModel,
+			api: "nycode-messages",
+			provider: "nycode",
+		} as unknown as Model<"nycode-messages">;
+		const events = streamNycodeMessages(model, normalizeContext({ messages: [] }), {
+			apiKey: "k",
+			fetch: fetchStub as unknown as typeof fetch,
+			env: { NYCODE_STREAM_IDLE_MS: "50" },
+		});
+		const result = await events.result();
+		expect(result.stopReason).toBe("error");
+		expect(result.errorMessage).toMatch(/Stream timed out waiting for first event after 50ms/);
+	});
+
+	it("wraps each adapter's stream loop", () => {
+		const dir = new URL("../src/api/", import.meta.url);
+		const readers = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".lazy.ts"));
+		const adapters = [
+			"anthropic-messages.ts",
+			"openai-completions.ts",
+			"openai-responses.ts",
+			"azure-openai-responses.ts",
+			"openai-codex-responses.ts",
+			"google-generative-ai.ts",
+			"google-vertex.ts",
+			"bedrock-converse-stream.ts",
+			"mistral-conversations.ts",
+			"nycode-messages.ts",
+		];
+		for (const file of adapters) {
+			expect(readers).toContain(file);
+			expect(readFileSync(new URL(file, dir), "utf8"), file).toContain("withEnvStreamIdleTimeout(");
+		}
 	});
 });

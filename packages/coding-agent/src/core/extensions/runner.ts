@@ -13,6 +13,7 @@ import {
 import type { KeyId } from "@nycode/tui";
 import { type Theme, theme } from "../../modes/interactive/theme/theme.ts";
 import type { CacheWarmingAction } from "../cache-warmer.ts";
+import { CacheBustTracker } from "../cli-bridge/cache-bust.ts";
 import type { ResourceDiagnostic } from "../diagnostics.ts";
 import type { KeybindingsConfig } from "../keybindings.ts";
 import type { ModelRegistry } from "../model-registry.ts";
@@ -331,7 +332,8 @@ export async function emitProjectTrustEvent(
 	return { errors };
 }
 
-const noOpUIContext: ExtensionUIContext = {
+/** The UI of a session without one; a host with a partial UI spreads it and overrides what it has. */
+export const noOpUIContext: ExtensionUIContext = {
 	select: async () => undefined,
 	confirm: async () => false,
 	input: async () => undefined,
@@ -389,6 +391,8 @@ export class ExtensionRunner {
 	private executeToolFn: ExtensionContextActions["executeTool"];
 	private getCallableToolsFn: () => readonly AgentTool[] = () => [];
 	private completeSideQuestionFn: ExtensionContextActions["completeSideQuestion"];
+	/** Names a `context` handler that injects unsaved messages into the history (audit finding 20). */
+	private readonly cacheBust = new CacheBustTracker();
 	/** Registered MCP servers already reported as unhandled. */
 	private readonly reportedMcpServers = new Set<string>();
 	private newSessionHandler: NewSessionHandler = async () => ({ cancelled: false });
@@ -713,7 +717,8 @@ export class ExtensionRunner {
 					continue;
 				}
 
-				if (builtInKeybinding?.restrictOverride === false) {
+				// A shortcut that implements the keybinding bound to its key (its own keybindings.json entry) is no conflict.
+				if (builtInKeybinding?.restrictOverride === false && builtInKeybinding.keybinding !== shortcut.keybinding) {
 					addDiagnostic(
 						`Extension shortcut conflict: '${key}' is built-in shortcut for ${builtInKeybinding.keybinding} and ${shortcut.extensionPath}. Using ${shortcut.extensionPath}.`,
 						shortcut.extensionPath,
@@ -1447,6 +1452,8 @@ export class ExtensionRunner {
 						handlerResult?.messages ??
 						(sameMessages(visibleMessages, visibleSnapshot) ? undefined : visibleMessages);
 					if (!returned) continue;
+					const bust = this.cacheBust.check(ext.path, visibleSnapshot, returned);
+					if (bust) this.emitError({ extensionPath: ext.path, event: "context", error: bust });
 					currentMessages = restoreSystemMessages(currentMessages, visibleSnapshot, returned);
 				} catch (err) {
 					const message = err instanceof Error ? err.message : String(err);

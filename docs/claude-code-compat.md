@@ -28,7 +28,7 @@ só o nativo (`permissions.engine: "native"`), sem `guard.py` nem o motor `scrip
 | /background | /bg | B | partial | /background e /bg (background/): condicional, só em sessão iniciada por um supervisor tmux privado (opt-in; fora do core, D-56): desanexa o único cliente sem abortar; [prompt] é enfileirado uma vez como followUp literal. Fora do transporte, subagente ou sem UI recusa com instrução. Não cria sessão em background separada nem fork |
 | /batch | – | S | partial | workflow de prompt do usuário (resources/commands/batch.md, só pelo usuário; não é função nativa nem usa modelo automaticamente). Implementado localmente; verificação integrada pendente (gate); semântica pode diferir do Claude. |
 | /branch | – | B | partial | /branch → /clone; /branch <nome> → /clone-as <nome>. NÃO é o /fork do Claude |
-| /btw | – | B | exact | /btw (extensions/ui/btw.ts) |
+| /btw | – | B | exact | /btw (extensions/ui/btw/index.ts) |
 | /bug | /share | B | unsupported | O /bug e /share do Claude enviam feedback/bug report; NÃO são o /bug (relatório aos devs do nycode) nem o /share (upload da sessão) do nycode, que mantêm a semântica do nycode |
 | /cd | – | B | partial | extensions/claude-compat/directory + patch session-cwd do core (ainda não portados): muda o cwd da mesma sessão/arquivo; sem o patch recusa explicitamente; verificação integrada pendente (gate) |
 | /chrome | – | B | unsupported | sem integração Claude in Chrome |

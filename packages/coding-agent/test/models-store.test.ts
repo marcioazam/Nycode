@@ -53,6 +53,19 @@ describe("FileModelsStore", () => {
 		expect((await reloaded.read("two"))?.models.map((entry) => entry.id)).toEqual(["m2"]);
 	});
 
+	it("drops malformed stored entries and keeps valid ones", async () => {
+		const path = join(sharedTempDir, "malformed.json");
+		const valid = { models: [model("ok", "m1")], checkedAt: 1 };
+		writeFileSync(path, JSON.stringify({ dynamic: {}, x: null, str: "s", bad: { models: "no" }, ok: valid }));
+		const store = new FileModelsStore(path);
+
+		expect(await store.read("dynamic")).toBeUndefined();
+		expect(await store.read("x")).toBeUndefined();
+		expect(await store.read("str")).toBeUndefined();
+		expect(await store.read("bad")).toBeUndefined();
+		expect(await store.read("ok")).toEqual(valid);
+	});
+
 	it.skipIf(process.platform === "win32")("preserves the mode of an existing models file", async () => {
 		const managedModelsPath = join(sharedTempDir, "managed-mode.json");
 		writeFileSync(managedModelsPath, "{}");

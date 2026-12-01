@@ -84,7 +84,9 @@ describe("streaming edit guard", () => {
 		expect(JSON.stringify(sent[0])).toContain("missing text");
 	});
 
-	it("registers nothing when every flag is off", () => {
-		expect(Object.keys(load({}).handlers)).toEqual([]);
+	// Achado 19 (B-08): the content guards read experimental.contentGuards at session_start (settings do not exist
+	// while extensions load), so their three hooks are always there and do nothing while the flag is off.
+	it("registers only the inert content-guard hooks when every flag is off", () => {
+		expect(Object.keys(load({}).handlers).sort()).toEqual(["session_start", "tool_call", "tool_result"]);
 	});
 });

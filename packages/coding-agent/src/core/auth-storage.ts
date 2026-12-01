@@ -70,7 +70,7 @@ function getRetryableLockErrorCode(error: unknown): "ELOCKED" | "EPERM" | undefi
 	return undefined;
 }
 
-type LockResult<T> = {
+export type LockResult<T> = {
 	result: T;
 	next?: string;
 };

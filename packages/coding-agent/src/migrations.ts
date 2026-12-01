@@ -6,8 +6,9 @@ import chalk from "chalk";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { CONFIG_DIR_NAME, getAgentDir, getBinDir } from "./config.ts";
+import { encodeSessionDirName } from "./core/cwd-switch/finders.ts";
 import { migrateKeybindingsConfig } from "./core/keybindings.ts";
-import { mergeKeybindings } from "./extensions/claude-compat/shortcuts.ts";
+import { resolvePath } from "./utils/paths.ts";
 import { stripBom } from "./utils/text.ts";
 
 const MIGRATION_GUIDE_URL =
@@ -110,8 +111,7 @@ export function migrateSessionsFromAgentRoot(): void {
 			const cwd: string = header.cwd;
 
 			// Compute the correct session directory (same encoding as session-manager.ts)
-			const safePath = `--${cwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`;
-			const correctDir = join(agentDir, "sessions", safePath);
+			const correctDir = join(agentDir, "sessions", encodeSessionDirName(resolvePath(cwd)));
 
 			// Create directory if needed
 			if (!existsSync(correctDir)) {
@@ -157,15 +157,7 @@ function migrateCommandsToPrompts(baseDir: string, label: string): boolean {
 
 function migrateKeybindingsConfigFile(): void {
 	const configPath = join(getAgentDir(), "keybindings.json");
-	if (!existsSync(configPath)) {
-		try {
-			mkdirSync(dirname(configPath), { recursive: true });
-			writeFileSync(configPath, `${JSON.stringify(mergeKeybindings({}), null, 2)}\n`, "utf-8");
-		} catch {
-			// Ignore write errors during startup migration
-		}
-		return;
-	}
+	if (!existsSync(configPath)) return; // never create the file on a fresh install
 
 	try {
 		const parsed = JSON.parse(stripBom(readFileSync(configPath, "utf-8"))) as unknown;

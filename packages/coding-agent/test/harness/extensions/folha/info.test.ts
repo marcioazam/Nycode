@@ -22,11 +22,12 @@ const MEMORY = [
 	"  Auto memory: on",
 	"  Store:       /home/u/.claude/projects/p/memory",
 	"  Index:       /home/u/.claude/projects/p/memory/MEMORY.md",
+	"  Standing instructions: /home/u/.claude/projects/p/memory/STANDING.md",
 	"  User memory (CLAUDE.md): /home/u/.claude/CLAUDE.md",
 	"  Project memory (CLAUDE.md): /srv/app/CLAUDE.md",
 	"  Project memory (CLAUDE.local.md): /srv/app/CLAUDE.local.md",
 	"  Project memory (alternate): /srv/app/.claude/CLAUDE.md",
-	"Edit one with /memory edit. Toggle with /memory on or /memory off.",
+	"Edit one with /memory edit. Toggle with /memory on or /memory off. Pin with /memory pin <text>.",
 ].join("\n");
 // subagent/registry-text.ts:151 agentsListText
 const AGENTS =
@@ -53,9 +54,10 @@ test("memória", () => {
 	assert.equal(r.title, "Memória");
 	assert.equal(r.right, "● automática ligada");
 	assert.deepEqual(r.lines[0], { kind: "row", left: "MEMORY.md", right: "~/.claude/projects/p/memory" });
-	assert.deepEqual(r.lines[1], { kind: "row", left: "CLAUDE.md", right: "~/.claude" });
-	assert.deepEqual(r.lines[4], { kind: "row", left: "CLAUDE.md", right: "/srv/app/.claude" });
-	assert.equal(r.lines.length, 5);
+	assert.deepEqual(r.lines[1], { kind: "row", left: "STANDING.md", right: "~/.claude/projects/p/memory" });
+	assert.deepEqual(r.lines[2], { kind: "row", left: "CLAUDE.md", right: "~/.claude" });
+	assert.deepEqual(r.lines[5], { kind: "row", left: "CLAUDE.md", right: "/srv/app/.claude" });
+	assert.equal(r.lines.length, 6);
 	assert.equal(parse(MEMORY.replace("on", "off"), HOME).right, "○ automática desligada");
 });
 
