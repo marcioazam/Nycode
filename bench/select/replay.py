@@ -40,21 +40,36 @@ def deadline_s() -> float:
         return DEADLINE_S
 
 
+SECRET_SUFFIXES = (
+    "_API_KEY",
+    "_TOKEN",
+    "_SECRET",
+    "_AUTH",
+    "_CREDENTIALS",
+    "_AUTH_TOKEN",
+)
+SECRET_MARKERS = ("_SECRET", "_AUTH", "_CREDENTIALS", "OAUTH", "PASSWORD", "_PASS")
+# Credential names the arms read (bench/arms/*.sh), dummied even when unset in this process.
+KNOWN_SECRETS = (
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_OAUTH_TOKEN",
+    "ANTHROPIC_AUTH_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+)
+BASE_URL_VARS = ("BENCH_API_BASE_URL", "ANTHROPIC_BASE_URL")
+
+
+def is_secret(name: str) -> bool:
+    return name.endswith(SECRET_SUFFIXES) or any(m in name for m in SECRET_MARKERS)
+
+
 def offline_env(url: str) -> dict[str, str]:
-    """Env of a replay run: the proxy as base URL and a dummy value over every credential-looking variable, so a
-    candidate that ignores the proxy's base URL cannot reach a provider with the owner's keys.
+    """Env overlay of a replay run: a dummy over every secret-bearing variable (by name) so a candidate that ignores
+    the proxy cannot reach a provider with the owner's keys, and the proxy as every base URL. Non-secret variables
+    (ANTHROPIC_MODEL, ...) are left alone so the replay sees what the recording saw.
     BENCH_REPLAY_OFFLINE=1 makes the arms skip reading real credentials."""
-    secret = ("ANTHROPIC_", "OPENAI_", "GEMINI_", "GOOGLE_", "CLAUDE_CODE_OAUTH")
-    dummy = {
-        k: DUMMY
-        for k in os.environ
-        if k.startswith(secret) or k.endswith(("_API_KEY", "_TOKEN", "_AUTH_TOKEN"))
-    }
-    return dummy | {
-        "ANTHROPIC_API_KEY": DUMMY,
-        "BENCH_API_BASE_URL": url,
-        "BENCH_REPLAY_OFFLINE": "1",
-    }
+    dummy = {k: DUMMY for k in (*os.environ, *KNOWN_SECRETS) if is_secret(k)}
+    return dummy | dict.fromkeys(BASE_URL_VARS, url) | {"BENCH_REPLAY_OFFLINE": "1"}
 
 
 def state() -> Path:

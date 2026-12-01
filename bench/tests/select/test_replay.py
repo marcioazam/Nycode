@@ -332,24 +332,60 @@ def test_arm_base_url_set_and_removed(tmp_path: Path) -> None:
     assert "baseUrl" not in json.loads(f.read_text())["providers"]["anthropic"]
 
 
-def test_offline_env_replaces_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("ANTHROPIC_OAUTH_TOKEN", "real")
-    monkeypatch.setenv("OPENAI_API_KEY", "real")
-    monkeypatch.setenv("HOME_TOKEN", "real")
-    monkeypatch.setenv("PATH_X", "keep")
-    env = replay.offline_env("http://127.0.0.1:1")
-    assert env["BENCH_API_BASE_URL"] == "http://127.0.0.1:1"
-    assert env["BENCH_REPLAY_OFFLINE"] == "1"
-    assert {
-        env[k]
-        for k in (
-            "ANTHROPIC_OAUTH_TOKEN",
-            "OPENAI_API_KEY",
-            "HOME_TOKEN",
-            "ANTHROPIC_API_KEY",
-        )
-    } == {replay.DUMMY}
-    assert "PATH_X" not in env and "real" not in env.values()
+def test_offline_env_child_sees_dummy_secrets_and_proxy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for k, v in {
+        "ANTHROPIC_OAUTH_TOKEN": "real",
+        "OPENAI_API_KEY": "real",
+        "GOOGLE_APPLICATION_CREDENTIALS": "real",
+        "MY_SERVICE_SECRET_KEY": "real",
+        "HOME_TOKEN": "real",
+        "ANTHROPIC_MODEL": "claude-keep",
+        "ANTHROPIC_BASE_URL": "http://real.example",
+        "OPENAI_ORG": "keep",
+        "GEMINI_REGION": "keep",
+        "PATH_X": "keep",
+    }.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
+    names = [
+        "ANTHROPIC_OAUTH_TOKEN",
+        "OPENAI_API_KEY",
+        "GOOGLE_APPLICATION_CREDENTIALS",
+        "MY_SERVICE_SECRET_KEY",
+        "HOME_TOKEN",
+        "ANTHROPIC_API_KEY",
+        "CLAUDE_CODE_OAUTH_TOKEN",
+        "ANTHROPIC_BASE_URL",
+        "BENCH_API_BASE_URL",
+        "BENCH_REPLAY_OFFLINE",
+        "ANTHROPIC_MODEL",
+        "OPENAI_ORG",
+        "GEMINI_REGION",
+        "PATH_X",
+    ]
+    url = "http://127.0.0.1:1"
+    # Same merge and spawn helper run_case uses.
+    out, rc, _, _ = rn._run_in_pgrp(
+        [
+            "python3",
+            "-c",
+            "import json,os,sys;print(json.dumps({k:os.environ.get(k) for k in sys.argv[1:]}))",
+            *names,
+        ],
+        tmp_path,
+        30,
+        {**os.environ, **replay.offline_env(url)},
+    )
+    assert rc == 0
+    seen = json.loads(out)
+    assert {seen[k] for k in names[:7]} == {replay.DUMMY}
+    assert seen["ANTHROPIC_BASE_URL"] == seen["BENCH_API_BASE_URL"] == url
+    assert seen["BENCH_REPLAY_OFFLINE"] == "1"
+    assert seen["ANTHROPIC_MODEL"] == "claude-keep"
+    assert seen["OPENAI_ORG"] == seen["GEMINI_REGION"] == seen["PATH_X"] == "keep"
+    assert "real" not in out
 
 
 def test_replay_deadline_cuts_runs(
