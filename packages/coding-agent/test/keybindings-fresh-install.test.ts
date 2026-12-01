@@ -33,7 +33,7 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 		return dir;
 	}
 
-	it("initializes keybindings.json on fresh install so ctrl+o and ctrl+e register with zero conflict warnings", async () => {
+	it("does not create keybindings.json on fresh install; once written, ctrl+o and ctrl+e register with zero conflict warnings", async () => {
 		const agentDir = createEmptyAgentDir();
 		const keybindingsPath = path.join(agentDir, "keybindings.json");
 		expect(fs.existsSync(keybindingsPath)).toBe(false);
@@ -41,7 +41,9 @@ describe("fresh install keybindings migration and builtin shortcuts (s06-001)", 
 		process.env[ENV_AGENT_DIR] = agentDir;
 		runMigrations(agentDir);
 
-		expect(fs.existsSync(keybindingsPath)).toBe(true);
+		// The migration never creates the file; the claude-compat command writes it (simulated here).
+		expect(fs.existsSync(keybindingsPath)).toBe(false);
+		fs.writeFileSync(keybindingsPath, `${JSON.stringify(mergeKeybindings({}), null, 2)}\n`, "utf-8");
 		const saved = JSON.parse(fs.readFileSync(keybindingsPath, "utf-8")) as Record<string, unknown>;
 		expect(saved["app.tools.expand"]).toBe("alt+o");
 		expect(saved["app.tree.filter.cycleForward"]).toBe("alt+shift+o");

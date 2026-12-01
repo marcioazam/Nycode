@@ -87,11 +87,12 @@
 - `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
 - MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects
 - The interactive startup version check asks GitHub at most once every 20 hours (cached in `version-check.json` in the agent dir)
+- Session directories are named `--<slug>-<sha256 first 12 hex of the cwd>--` so two working directories with the same slug no longer share a folder; sessions in the old `--<slug>--` folder are still found (including headers without a cwd), resume hints do not add `--session-dir` for them, and `migrate-sessions` writes the new name
 - `TreePreparation.reason` is `"retract"` when Esc retracts a prompt, so git-checkpoint skips the file question (finding 03)
 
 ### Fixed
 
-- The `opencode` provider's default model is `kimi-k3`: models.dev retired `kimi-k2.7-code` from that provider on 2026-12-01
+- `grep` and `find` stop after 20 s (`TOOL_TIMEOUTS_MS.search`) and return the matches found so far with a partial-results notice, instead of waiting on rg/fd indefinitely; when rg or fd cannot spawn worker threads (`EAGAIN`, os error 11) they retry once with `-j 1` (Kimi Code audit finding 13)
 - Hardened `/diff` against Git flag injection and Trojan Source bidi `U+202E`, connected `--mcp-config`/`--strict-mcp-config`/`managed-mcp.json`, defaulted package installs to `--ignore-scripts`, pinned hostile env vars in `env-settings`, enforced `--mode json` exit code 1 on errors, fixed `git-checkpoint` empty baselines and `/fork`, and closed all 3 native guard breaches (`checkBash` secret reads, hard `edit` deny on credentials/keys, `PowerShell`/`Find`/`LS`/`WebFetch`/`Codemode`/`mcp__*` gating)
 - Fixed headless `-p` idle prefix overhead (`headless-lean`/`adddir` `addPromptSection`, `lsp` gating, deferred `monitor`), cached `/btw` prefix reuse, benign stderr-free `bash` exit code 1, graceful `SIGTERM` process-tree teardown, and Plan Mode skill path + `plan-gate` bash mutation invalidation
 - A failing spill write stream no longer crashes the process
@@ -124,6 +125,7 @@
 - Syntax highlighting skips code over 512 KiB, 10,000 lines or with a line over 4 KiB (shown uncolored) instead of stalling the render
 - Piped stdin is decoded by its byte order mark (UTF-8, UTF-16LE/BE) and no longer runs straight into the prompt without a line break
 - `$VISUAL`/`$EDITOR` are split with shell quoting, so an editor path with spaces works
+- `grep` omits files the permission guard treats as secrets (credentials, keys, `.env*`), and the startup keybindings migration only rewrites an existing `keybindings.json` instead of creating one on a fresh install
 
 ## [2.0.3] - 2026-11-26
 

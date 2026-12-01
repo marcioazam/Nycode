@@ -25,6 +25,14 @@ export function encodeSessionDirName(resolvedCwd: string): string {
 	return `--${slug}-${hash}--`;
 }
 
+/** Pre-hash directory name (`--slug--`): sessions written before the hash suffix still live there and stay readable. */
+export function encodeLegacySessionDirName(resolvedCwd: string): string {
+	return `--${resolvedCwd.replace(/^[/\\]/, "").replace(/[/\\:]/g, "-")}--`;
+}
+
+const legacyDirOf = (cwd: string) =>
+	join(resolvePath(getDefaultAgentDir()), "sessions", encodeLegacySessionDirName(resolvePath(cwd)));
+
 const defaultDirOf = (cwd: string) =>
 	join(resolvePath(getDefaultAgentDir()), "sessions", encodeSessionDirName(resolvePath(cwd)));
 
@@ -125,6 +133,7 @@ export interface ScannedSession {
 export function scanForCwd(cwd: string, { signal }: { signal?: AbortSignal } = {}): ScannedSession[] {
 	const want = resolve(cwd);
 	const home = defaultDirOf(want);
+	const legacyHome = legacyDirOf(want);
 	const root = join(resolve(getDefaultAgentDir()), "sessions");
 	const L = scanLimits;
 	const start = Date.now();
@@ -154,7 +163,7 @@ export function scanForCwd(cwd: string, { signal }: { signal?: AbortSignal } = {
 			if (!r) continue;
 			const { h, mtime } = r;
 			const hc = typeof h.cwd === "string" && h.cwd !== "" ? resolve(h.cwd) : undefined;
-			if (hc ? hc !== want : dir !== home) continue;
+			if (hc ? hc !== want : dir !== home && dir !== legacyHome) continue;
 			const prev = found.get(h.id);
 			if (!prev || mtime > prev.mtime) found.set(h.id, { path, dir, id: h.id, mtime });
 		}
