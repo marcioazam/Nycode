@@ -84,13 +84,61 @@ ficam com a sessão principal.
 
 ## Evals
 
-Preenchido ao rodar.
+Rodados em 2026-12-01 na assinatura (OAuth), sem custo por token. Saídas brutas em `/tmp/oc-impl/` (máquina local).
+
+### `eval:edit` (`packages/evals/evals/edit-format.eval.ts`): achados 11 e 17
+
+Comando: `NYCODE_PROVIDER=<p> NYCODE_MODEL=<m> npm run eval:edit -w packages/evals`, uma execução por caso.
+
+| Modelo | Braço | Acertos | Tokens totais (soma) | Chamadas de tool |
+|---|---|---|---|---|
+| `anthropic/claude-haiku-5-5` | `edit` (oldText/newText) | 5/5 | 60.021 | 16 |
+| `anthropic/claude-haiku-5-5` | `apply_patch` | 5/5 | 65.564 | 15 |
+| `openai-codex/gpt-5.6-luna` | `edit` (oldText/newText) | 5/5 | 33.526 | 16 |
+| `openai-codex/gpt-5.6-luna` | `apply_patch` | 5/5 | 37.030 | 14 |
+
+Os 5 casos são os 3 de um arquivo e os 2 de vários arquivos (rodada 2 no Haiku, rodada 3 no GPT).
+
+- **17 (`apply_patch`)**: mesmo acerto do `edit` nos dois modelos e 9-10% a mais de tokens; menos chamadas só nos casos de
+  vários arquivos. Sem ganho medido: `experimental.applyPatch` fica desligada.
+- **11 (dica no erro do `edit`)**: não exercitado. Nos dois modelos o modelo leu o arquivo antes e nenhum `edit` falhou
+  (0 erros de tool, 0 leituras após erro, com a dica ligada ou não). Uma variante só com `edit` não serve: o `edit`
+  recusa arquivo não lido. `experimental.editMissHint` fica desligada até haver um caso que provoque o erro.
+- **Defeitos achados pelo eval e corrigidos**: o caso de renomear em três arquivos não dizia quais arquivos (o braço
+  não tem busca); e o `edit_lines` do protótipo hashline-lite perdia uma edição quando o modelo mandava duas para o
+  mesmo arquivo em paralelo (agora passa pela `withFileMutationQueue`, com teste de regressão).
+
+### Bench s9 (comportamento): pacote das 16 flags B
+
+`nycode` contra `nycode-opencode-b` (as 16 `NYCODE_EXP_*` ligadas, `bench/arms.toml`), suíte s9, k=1,
+`claude-sonnet-5-5`, cabeça `49bf54258`, US$ 0,50 no total. Rodadas em
+`~/.local/state/bench/runs/opencode-b-49bf54258/`.
+
+| Braço | Acertos | Custo (US$) | Turnos | Erros de tool | Parede (mediana) |
+|---|---|---|---|---|---|
+| `nycode` | 5/6 | 0,274 | 26 | 1 | 14,8 s |
+| `nycode-opencode-b` | 5/6 | 0,222 | 25 | 0 | 17,3 s |
+
+A tarefa que falhou é a mesma nos dois braços (`beh-short-contract`). Pareado por tarefa: custo 0,81x (cache hit
++13 pp), parede 1,12x (tempo de modelo), 1ª requisição +1% (6,1 mil tokens). Com k=1 e 6 tarefas é um teste de
+fumaça: o pacote não quebrou tarefa nem aumentou custo. As tarefas s9 não usam subagente, não compactam e não rodam
+GPT, então não medem os achados 06, 07, 08, 10, 13, 16, 17, 18, 21 e 22.
+
+### Decisão de padrão
+
+Nenhuma flag B muda para ligada nesta entrega: nenhum eval mostrou ganho por flag com poder estatístico. Cada uma
+pede ablação própria (braço com só aquela flag, tier `hard` ou `behavior` com k=3), na fila do bench e dentro do teto
+de custo da noite. A 13 (`openaiLowVerbosity`) não pode ser medida na assinatura: ela não vale para o login ChatGPT
+(`openai-codex`) e só se aplica com chave de API OpenAI ou Azure.
 
 ## Checkpoint
 
 - [x] Revalidação contra `a34c16261`.
-- [ ] Onda 0 (flags).
-- [ ] Ondas 1-3.
-- [ ] Evals.
+- [x] Onda 0 (flags): `c095a91e2`.
+- [x] Ondas 1-3: `d0937caec`, `b304fb5be`, `b05bb703c` (camadas de permissão de agente encadeadas no 05 e ligação
+  de 01 e 09 no `Agent` feitas pela sessão principal).
+- [x] Deriva do catálogo: o models.dev retirou 23 modelos em 2026-12-01 (entre eles `anthropic/claude-sonnet-4-5`);
+  os testes que dependiam deles passaram para os sucessores (`c5ebbd047`).
+- [x] Evals.
 - [ ] Gate final, revisão, docs e CHANGELOGs.
 - [ ] PR aberto (sem merge), `bench-pr`, CI.

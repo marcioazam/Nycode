@@ -7,6 +7,10 @@ Revalidação contra o main `025eaf3be` (2026-11-30): outras auditorias já entr
 detalhe na seção "Estado no main" de cada achado). 06, 09 e 14 existem atrás de flag desligada, então o próximo passo
 deles é o eval que decide ligar, não implementação nova; o 01 ganhou só as sugestões de nome.
 
+Implementação (2026-12-01, branch `epic/opencode-audit-improvements`): os 23 achados estão no código. Os de classe A
+entram ligados; os de classe B entram desligados atrás de `experimental.*` até a ablação de cada um. Decisões, flags,
+evals e commits: [`implementacao.md`](implementacao.md). As colunas abaixo guardam o estado da auditoria.
+
 | Ordem | Achado | Classe | Prioridade | Benefício | Custo (tokens / manutenção) | Bloqueio | Main `025eaf3be` |
 |---|---|---|---|---|---|---|---|
 | 1 | [01 Reparo de input de tool](achados/01-reparo-de-input-de-tool.md) | A | P1 | Menos retries por input malformado | 0 tok; ~200 linhas em `packages/schema` | nenhum | parcial: sugestões de nome |
