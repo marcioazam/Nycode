@@ -68,6 +68,8 @@ seed = 20261113
 heldout_pct = 30
 tasks_file = "tasks/tb2.json"      # {"dataset","version","tasks","heldout"} (a plain list also loads)
 excluded_file = "tasks/tb2.excluded.json"
+cpus = "limit"                      # Harbor --cpus/--memory: the task's own resources as hard limits (docker's
+memory = "limit"                    # `auto`), pinned so a Harbor default change cannot move scores; meta records it
 
 [suite.s6]
 kind = "harbor"
@@ -80,6 +82,9 @@ excluded_file = "tasks/tb41.excluded.json"
 agent_timeout_multiplier = 0.125   # 8 h -> 1 h per task: bounds wall and spend; not leaderboard-comparable
 
 [suite.s3]
+# Obsolete (2026-12-01): OpenAI found about 30% of SWE-bench Pro V1 tasks broken. Tiers skip it; `--only s3` still
+# runs it. Replace with V2 only once Harbor ships that dataset.
+status = "obsolete"
 kind = "harbor"
 dataset = "swebenchpro"                      # L2; network lock (D13) is not expressible in `harbor run` flags: gap
 est_cost_usd = 1.50

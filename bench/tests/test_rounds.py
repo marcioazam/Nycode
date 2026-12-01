@@ -1,6 +1,8 @@
 """Offline tests of what reads finished rounds: gate and PR status, report, scoreboard, evidence. No spend."""
 
+import fnmatch
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -205,22 +207,34 @@ def test_suite_ratio_for_plan_and_multi() -> None:
 
 def test_coverage_map_suggestions_ac8() -> None:
     cmap = json.loads((BENCH.parent / "docs/bench/coverage-map.json").read_text())
-    assert bg.suggestions(["claude-home/hooks/guard.py"], cmap) == [
+    ext = "packages/coding-agent/src/extensions"
+    assert bg.suggestions([f"{ext}/hooks/index.ts"], cmap) == [
         "sugestão: re-testar vanilla para hooks"
     ]
-    assert bg.suggestions(["extensions/plan-gate.ts"], cmap) == [
-        "sugestão: re-testar vanilla para extensions"
-    ]  # plan_mode is covered by S4; the generic extensions glob still matches
+    assert bg.suggestions([f"{ext}/plan-mode/index.ts"], cmap) == []  # covered by S4
     assert bg.suggestions(["README.md"], cmap) == []
-    assert (
-        bg.suggestions(["claude-home/agents/x.md"], cmap) == []
-    )  # subagents covered by S5
+    assert bg.suggestions([f"{ext}/subagent/x.ts"], cmap) == []  # covered by S5
     assert bg.suggestions([], {}) == []
+
+
+def test_coverage_map_globs_match_tracked_files() -> None:
+    cmap = json.loads((BENCH.parent / "docs/bench/coverage-map.json").read_text())
+    files = subprocess.run(
+        ["git", "-C", str(BENCH.parent), "ls-files"],
+        capture_output=True, text=True, check=True,
+    ).stdout.splitlines()  # fmt: skip
+    dead = [
+        g for d in cmap["capabilities"].values() for g in d["paths"]
+        if not any(fnmatch.fnmatch(f, g) for f in files)
+    ]  # fmt: skip
+    assert dead == []
 
 
 def test_gate_appends_suggestion_from_diff(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(
-        bg, "changed_paths", lambda *_: ["claude-home/skills/x/SKILL.md"]
+        bg,
+        "changed_paths",
+        lambda *_: ["packages/coding-agent/resources/skills/x/SKILL.md"],
     )
     cmap = json.loads((BENCH.parent / "docs/bench/coverage-map.json").read_text())
     base = write_round(tmp_path / "b", tasks(6))

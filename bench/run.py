@@ -97,9 +97,10 @@ def build_plan(
 ) -> list[Step]:
     steps: list[Step] = []
     for st in suites_cfg["tier"][tier]["steps"]:
-        if only and st["suite"] not in only:
-            continue
         s = suites_cfg["suite"][st["suite"]]
+        # status "obsolete": out of every tier; `--only <suite>` still runs it (s3, SWE-bench Pro V1).
+        if (only and st["suite"] not in only) or (not only and s.get("status") == "obsolete"):  # fmt: skip
+            continue
         kk = k or st["k"]
         step: Step = {
             "suite": st["suite"],
@@ -331,8 +332,11 @@ def _harbor_step(
     n = max(4, jobs_n)  # sliding window: n single-task `harbor run` at once
     chunks = [[t] for t in tasks] if tasks else [[]]  # [[]]: harbor picks the dataset
 
+    # cpus/memory: Harbor's enforcement policy, pinned per suite (resources alone move TB 2.0 scores).
+    pinned = [f for r in ("cpus", "memory") if cfg.get(r) for f in (f"--{r}", str(cfg[r]))]  # fmt: skip
+
     def make(chunk: list[str], job: str) -> list[str]:
-        return runners.harbor_cmd(
+        cmd = runners.harbor_cmd(
             cfg["dataset"],
             agent_args,
             job,
@@ -346,6 +350,8 @@ def _harbor_step(
             else n,  # one trial per process; no list = whole dataset
             timeout_mult=cfg.get("agent_timeout_multiplier"),
         )
+        cmd += pinned
+        return cmd
 
     return runners.run_harbor(
         [], jobs, s["suite"], env, chunks, left, make, splits, sink, workers=n
@@ -375,11 +381,15 @@ def execute(
     comparable between rounds with the same `jobs` (recorded in meta, checked by the gate)."""
     kind, bin_ = arm_info(arm, arms)
     out.mkdir(parents=True, exist_ok=True)
+    host = {"cpus": os.cpu_count(), "mem_mb": os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") >> 20}  # fmt: skip
+    resources = {s["suite"]: {r: s["cfg"].get(r) for r in ("cpus", "memory")} for s in steps if s["kind"] == "harbor"}  # fmt: skip
     meta = arm_meta(arm, arms, kind, bin_, model, budget) | {
         "tier": tier,
         "jobs": jobs,
         "not_verified": False,
         "errors": [],
+        "host": host,
+        "harbor_resources": resources,
     }
     runs_f = out / "runs.jsonl"
     kept = _kept_runs(runs_f) if resume else []

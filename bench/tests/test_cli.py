@@ -166,6 +166,7 @@ def test_execute_s1_and_harbor_steps(
     fake = script(
         tmp_path / "harbor",
         f"""
+echo "$*" >> {tmp_path}/harbor_args
 job=""; while [ $# -gt 0 ]; do case "$1" in --job-name) job=$2; shift;; esac; shift; done
 d={tmp_path}/o/harbor/$job/t__x; mkdir -p "$d"
 echo '{{"task_name":"tb","verifier_result":{{"rewards":{{"reward":1.0}}}},"agent_result":{{"cost_usd":0.3}}}}' > "$d/result.json"
@@ -184,6 +185,14 @@ echo '{{"task_name":"tb","verifier_result":{{"rewards":{{"reward":1.0}}}},"agent
         for x in (tmp_path / "o/runs.jsonl").read_text().splitlines()
     }
     assert suites == {"s1", "s2"}
+    args = (tmp_path / "harbor_args").read_text()
+    assert "--cpus limit" in args and "--memory limit" in args
+    meta = json.loads((tmp_path / "o/meta.json").read_text())
+    assert meta["harbor_resources"] == {"s2": {"cpus": "limit", "memory": "limit"}}
+    assert meta["host"] == {
+        "cpus": os.cpu_count(),
+        "mem_mb": os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") >> 20,
+    }
 
 
 def test_nycode_harbor_bundle_is_per_round(tmp_path: Path, monkeypatch: MP) -> None:
@@ -373,6 +382,10 @@ def test_suites_toml_tiers_are_consistent() -> None:
     assert all(t.startswith("terminal-bench/") for t in tb41["tasks"])
     assert not set(tb41["tasks"]) & set(tb41["dropped"])
     assert os.access(BENCH / "tools/micro.sh", os.X_OK)
+    # s3 stays listed (the dataset is still there) but leaves every plan unless named
+    assert "s3" in ks("full") and cfg["suite"]["s3"]["status"] == "obsolete"
+    assert "s3" not in {s["suite"] for s in rb.build_plan("full", cfg)}
+    assert rb.build_plan("full", cfg, ["s3"])[0]["suite"] == "s3"
 
 
 def test_nycode_stage_default_is_outside_tmp() -> None:
