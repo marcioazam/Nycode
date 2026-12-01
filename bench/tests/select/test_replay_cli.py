@@ -175,3 +175,25 @@ def test_record_and_replay_aa(tmp_path: Path, monkeypatch: MP) -> None:
     assert cli.main(aa) == 0 and store.aa() == {"a": False}
     monkeypatch.setattr(cli, "_head", lambda: "cd" * 20)
     assert cli.main(aa) == 2
+
+
+def test_shadow_replay_failure_never_fails_select(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    args, _ = setup(tmp_path, monkeypatch, ("a",))
+    monkeypatch.delenv("BENCH_REPLAY", raising=False)
+    (replay.state() / "audits.jsonl").write_text("{not json\n")
+    assert cli.main([*args, str(tmp_path / "o1")]) == 0
+    rp = tasks(tmp_path / "o1")["replay"]
+    assert "replay failed" in rp["why"] and rp["skipping"] is False
+    assert all(t["source"] == "live" for t in tasks(tmp_path / "o1")["tasks"].values())
+    (replay.state() / "audits.jsonl").unlink()
+    (replay.root(SHA) / "diffs.json").write_text("{corrupt")
+    assert cli.main([*args, str(tmp_path / "o2")]) == 0
+    assert "replay failed" in tasks(tmp_path / "o2")["replay"]["why"]
+    monkeypatch.setenv("BENCH_REPLAY", "on")  # only shadow is fail-safe
+    try:
+        cli.main([*args, str(tmp_path / "o3")])
+        raise AssertionError("mode on must raise")
+    except ValueError:
+        pass

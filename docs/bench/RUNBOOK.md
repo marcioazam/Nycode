@@ -136,7 +136,10 @@ mesmo quando a PR não muda nada do que essas tarefas exercitam.
 - **Replay no `select`** (S4 e S5, tarefas que não vêm da base): cada trajetória gravada roda de novo contra o proxy,
   sem modelo. Vereditos: `same` (nenhum pedido sem resposta gravada, ao menos um acerto e diff final igual a um diff
   gravado), `diverged`, `unreproducible` (A/A falhou), `absent` (nada gravado) e `deps` (`package-lock.json` mudou
-  desde a base, ou o commit da base não existe aqui). Resultado em `selection.json` (`replay`) e no `select.log`.
+  desde a base, ou o commit da base não existe aqui), `infra` (nenhum pedido chegou ao proxy) e `deadline` (o prazo
+  `BENCH_REPLAY_DEADLINE_S`, padrão 600 s, cortou execuções; no máximo 4 em paralelo). O replay roda com chaves
+  falsas (`BENCH_REPLAY_OFFLINE=1`, braço `nycode`): nunca usa credenciais reais. No modo `shadow` qualquer erro do
+  replay ou do registro de auditorias só grava o motivo em `replay.why`; o `select` não falha. Resultado em `selection.json` (`replay`) e no `select.log`.
 - **Modos** (`BENCH_REPLAY`): `shadow` (padrão: tudo roda, cada `same` vira auditoria), `on` e `off`. Em `on`, uma
   tarefa `same` herda as execuções da base (fonte `base`, diferença 0, razão de custo 1) só depois de 46 auditorias
   informativas com zero erros: com 0 erros em N, o limite superior de 90% da taxa de erro é ln(10)/N = 2,3/N, abaixo
@@ -144,7 +147,9 @@ mesmo quando a PR não muda nada do que essas tarefas exercitam.
   verdade.
 - **Auditoria** (`bench/select/audit.py`, `$BENCH_STATE/replay/audits.jsonl`, uma vez por chave do gate, gravada no
   `cache-store`): informativa quando a base passou em todas as repetições; erro quando a rodada real falha alguma
-  repetição válida. Um erro desliga o pulo até o dono revisar e arquivar o registro.
+  repetição válida. O limite ln(10)/N supõe auditorias independentes; as linhas são por chave do gate e tarefa, e a
+  mesma tarefa repetida entre rodadas não é independente: antes do modo `on`, `enabled()` deve contar tarefas
+  distintas. Um erro desliga o pulo até o dono revisar e arquivar o registro.
 - S1 (runner externo) e S2 (Harbor) não passam pelo proxy: rodam sempre que a chave muda.
 - Limites: o replay prova igualdade só nas trajetórias gravadas (no máximo 12 por tarefa); a normalização de datas e
   horas também apaga essas sequências dentro de saídas de ferramenta, então uma mudança só nelas passa por `same`. O
@@ -156,7 +161,9 @@ A Anthropic mediu cerca de 6 pontos de diferença no Terminal-Bench 2.0 só por 
 0.25.0 trata `auto` como `limit` no Docker, mas o padrão pode mudar. `suite.s2` fixa `cpus = "limit"` e
 `memory = "limit"`: o `harbor run` recebe `--cpus limit --memory limit`, e o `meta.json` da rodada grava essa
 política em `harbor_resources` mais `host.cpus` e `host.mem_mb` da máquina. `cpus` e `memory` entram na chave da
-tarefa (não são chaves inertes), então a primeira rodada depois desta mudança mede o S2 de novo.
+tarefa (não são chaves inertes), então a primeira rodada depois desta mudança mede o S2 de novo. `harbor_resources`
+também está em `META_KEYS`: o gate trata outra política de recursos como `NOT_COMPARABLE`; uma base gravada antes
+desta mudança (sem a chave) também, até a próxima rodada de base.
 
 `suite.s3` (SWE-bench Pro V1) fica `status = "obsolete"`: a OpenAI achou cerca de 30% das tarefas quebradas. O tier
 `full` ainda lista a suíte, e o plano a pula; `bench run --only s3` continua rodando. Trocar pelo V2 só quando o

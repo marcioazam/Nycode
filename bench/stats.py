@@ -40,7 +40,8 @@ Z = NormalDist().inv_cdf(1 - ALPHA / 2)  # normal quantile of the two-sided inte
 ALPHA1, COST1, TURNS1 = 0.01, 1.05, 1.05
 # The arm version is not a key (2026-12-01): a version bump with the same requests is the same experiment, and the
 # run keys of bench/select (artifact hash per task) decide what is reused; the arm itself still blocks.
-META_KEYS = ("model", "arm", "overlay_sha")
+# harbor_resources: CPU/memory policy moves S2 scores (~6 points, RUNBOOK), so it is not inert like INERT_CFG keys
+META_KEYS = ("model", "arm", "overlay_sha", "harbor_resources")
 # Parity mode (`bench gate --parity`, D-28): two different arms never share arm or overlay_sha, so those
 # two stop blocking; model (and jobs, below) still do. The cost margin is the same 1.10 as COST_MAX, stated here
 # so the verdict records the number the parity rule used.

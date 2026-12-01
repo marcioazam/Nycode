@@ -330,3 +330,55 @@ def test_arm_base_url_set_and_removed(tmp_path: Path) -> None:
     )
     subprocess.run(["bash", "-c", cmd], env=env, check=True)
     assert "baseUrl" not in json.loads(f.read_text())["providers"]["anthropic"]
+
+
+def test_offline_env_replaces_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANTHROPIC_OAUTH_TOKEN", "real")
+    monkeypatch.setenv("OPENAI_API_KEY", "real")
+    monkeypatch.setenv("HOME_TOKEN", "real")
+    monkeypatch.setenv("PATH_X", "keep")
+    env = replay.offline_env("http://127.0.0.1:1")
+    assert env["BENCH_API_BASE_URL"] == "http://127.0.0.1:1"
+    assert env["BENCH_REPLAY_OFFLINE"] == "1"
+    assert {
+        env[k]
+        for k in (
+            "ANTHROPIC_OAUTH_TOKEN",
+            "OPENAI_API_KEY",
+            "HOME_TOKEN",
+            "ANTHROPIC_API_KEY",
+        )
+    } == {replay.DUMMY}
+    assert "PATH_X" not in env and "real" not in env.values()
+
+
+def test_replay_deadline_cuts_runs(
+    tmp_path: Path, arm: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case = make_case(tmp_path / "cases", "a")
+    store = _record(tmp_path, arm, case, 2)
+    store.set_aa({"a": True})
+    monkeypatch.setenv("BENCH_REPLAY_DEADLINE_S", "-1")
+    todo = [("s4/a", case)]
+    res = replay.run(store, todo, "pi", arm, "m", tmp_path / "out")
+    assert res["s4/a"]["cut"] == 2 and res["s4/a"]["diffs"] == []
+    assert replay.verdicts(store, todo, res, False) == {"s4/a": "deadline"}
+
+
+def test_no_request_is_infra_not_diverged(
+    tmp_path: Path, arm: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case = make_case(tmp_path / "cases", "a")
+    store = _record(tmp_path, arm, case, 1)
+    store.set_aa({"a": True})
+    res = {
+        "s4/a": {
+            "runs": 1,
+            "misses": 0,
+            "hits": 0,
+            "unrouted": 0,
+            "diffs": [""],
+            "cut": 0,
+        }
+    }
+    assert replay.verdicts(store, [("s4/a", case)], res, False) == {"s4/a": "infra"}

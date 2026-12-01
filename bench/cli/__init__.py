@@ -71,7 +71,19 @@ def cmd_select(a: argparse.Namespace) -> int:
         for t in sel["tasks"].values():
             t.update(source="live", reused=0)
     elif audit.mode() != "off":
-        sel = _replay(a, steps, sel, b_runs, kind, bin_, gk)
+        try:
+            sel = _replay(a, steps, sel, b_runs, kind, bin_, gk)
+        except Exception as e:
+            if audit.mode() != "shadow":
+                raise
+            # Shadow is an observation: a replay or ledger error must not fail select (that posts a bench-pr error).
+            sel["replay"] = {
+                "mode": "shadow",
+                "skipping": False,
+                "why": f"replay failed: {type(e).__name__}: {e}"[:300],
+                "verdicts": {},
+                "audit": [],
+            }
     plan.prefill(a.out, sel, b_runs)
     src = [t["source"] for t in sel["tasks"].values()]
     print(

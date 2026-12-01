@@ -6,13 +6,17 @@ Verdict per task:
   diverged        a miss, a new diff, or a request the proxy could not attribute;
   unreproducible  the base does not replay against its own recording (A/A), so equality there proves nothing;
   absent          nothing recorded for the task;
-  deps            the dependency lockfile changed since the base: replay of the bundle alone is not trusted.
+  deps            the dependency lockfile changed since the base: replay of the bundle alone is not trusted;
+  infra           no request reached the proxy (hits == 0, nothing diverged: the candidate did not talk to it);
+  deadline        the replay deadline (BENCH_REPLAY_DEADLINE_S) cut some of the task's runs.
+The replay never holds real credentials: its environment carries dummy keys (see `offline_env`).
 S1 (external runner) and S2 (Harbor) do not go through the proxy: they keep running whenever their key changes.
 """
 
 import hashlib
 import os
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -24,6 +28,33 @@ from bench.select.proxy import Proxy, Store
 Step = dict[str, Any]
 DEPS = ("package-lock.json",)
 MAX_TRAJECTORIES = 12
+MAX_JOBS = 4  # replay jobs cap, whatever --jobs says
+DEADLINE_S = 600.0  # default of BENCH_REPLAY_DEADLINE_S: wall time of the whole replay
+DUMMY = "bench-replay-dummy"
+
+
+def deadline_s() -> float:
+    try:
+        return float(os.environ.get("BENCH_REPLAY_DEADLINE_S", DEADLINE_S))
+    except ValueError:
+        return DEADLINE_S
+
+
+def offline_env(url: str) -> dict[str, str]:
+    """Env of a replay run: the proxy as base URL and a dummy value over every credential-looking variable, so a
+    candidate that ignores the proxy's base URL cannot reach a provider with the owner's keys.
+    BENCH_REPLAY_OFFLINE=1 makes the arms skip reading real credentials."""
+    secret = ("ANTHROPIC_", "OPENAI_", "GEMINI_", "GOOGLE_", "CLAUDE_CODE_OAUTH")
+    dummy = {
+        k: DUMMY
+        for k in os.environ
+        if k.startswith(secret) or k.endswith(("_API_KEY", "_TOKEN", "_AUTH_TOKEN"))
+    }
+    return dummy | {
+        "ANTHROPIC_API_KEY": DUMMY,
+        "BENCH_API_BASE_URL": url,
+        "BENCH_REPLAY_OFFLINE": "1",
+    }
 
 
 def state() -> Path:
@@ -84,26 +115,34 @@ def run(
 ) -> dict[str, dict[str, Any]]:  # fmt: skip
     """Replay every recorded trajectory of each task; task id -> {runs, misses, hits, diffs (hashes)}."""
     arts = out / "replay-artifacts"
+    stop = time.monotonic() + deadline_s()
     res: dict[str, dict[str, Any]] = {}
     units = []
     for i, c in todo:
         n = min(MAX_TRAJECTORIES, store.trajectories(c["id"]))
-        res[i] = {"runs": n, "diffs": []}
+        res[i] = {"runs": n, "diffs": [], "cut": 0}
         units += [(i, c, rep) for rep in range(n)]
     with Proxy(store, "replay") as px:
-        env = {"BENCH_API_BASE_URL": px.url}
+        env = offline_env(px.url)
 
-        def one(u: tuple[str, dict[str, Any], int]) -> tuple[str, str]:
+        def one(u: tuple[str, dict[str, Any], int]) -> tuple[str, str | None]:
             i, c, rep = u
+            left = stop - time.monotonic()
+            if left <= 0:
+                return i, None
+            c = {**c, "timeout_s": min(c.get("timeout_s", 600), max(1, int(left)))}
             r = runners.run_case(
                 c, i.split("/", 1)[0], rep, kind, bin_, model, env, None, arts
             )
             f = arts / f"{r['suite']}-{c['id']}-{rep}.diff"
             return i, diff_hash(f.read_text()) if f.exists() else ""
 
-        with ThreadPoolExecutor(max(1, jobs)) as ex:
+        with ThreadPoolExecutor(max(1, min(jobs, MAX_JOBS))) as ex:
             for i, h in ex.map(one, units):
-                res[i]["diffs"].append(h)
+                if h is None:
+                    res[i]["cut"] += 1
+                else:
+                    res[i]["diffs"].append(h)
         for i, c in todo:
             res[i] |= {
                 "misses": px.misses.get(c["id"], 0),
@@ -130,6 +169,10 @@ def verdicts(
             out[i] = "absent"
         elif not aa and not ok.get(c["id"], False):
             out[i] = "unreproducible"
+        elif r.get("cut"):
+            out[i] = "deadline"
+        elif not r["hits"] and not r["misses"] and not r["unrouted"]:
+            out[i] = "infra"
         elif (
             r["misses"] or r["unrouted"] or not r["hits"]
             or any(h not in rec.get(c["id"], []) for h in r["diffs"])

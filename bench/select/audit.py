@@ -36,6 +36,8 @@ def load(f: Path | None = None) -> list[dict[str, Any]]:
 
 
 def enabled(rows: list[dict[str, Any]]) -> tuple[bool, str]:
+    # ln(10)/N holds only for N independent audits. Rows are per (gate key, task): audits of one task across rounds
+    # repeat the same case, so before mode `on` this must count distinct tasks (see RUNBOOK, Replay).
     n, bad = len(rows), sum(1 for r in rows if r["error"])
     if bad:
         return False, f"{bad} audit error(s) in {n}: skipping stays off until reviewed"
