@@ -293,6 +293,8 @@ export function createFindToolDefinition(
 						// An abort during the .git lookup above already rejected the call, but there was no
 						// child to stop yet. Do not start fd.
 						if (signal?.aborted) return;
+						// One deadline for both attempts: the EAGAIN retry only gets the time left.
+						const deadline = Date.now() + timeoutMs;
 						const runFd = (singleThreaded: boolean): void => {
 							const child = spawn(fdPath, singleThreaded ? ["-j", "1", ...args] : args, {
 								stdio: ["ignore", "pipe", "pipe"],
@@ -309,10 +311,15 @@ export function createFindToolDefinition(
 								}
 							};
 
-							const timer = setTimeout(() => {
-								timedOut = true;
-								stopChild?.();
-							}, timeoutMs);
+							const timer = setTimeout(
+								() => {
+									// Already killed (scan cap): the stop was not caused by the timeout.
+									if (child.killed) return;
+									timedOut = true;
+									stopChild?.();
+								},
+								Math.max(0, deadline - Date.now()),
+							);
 							const cleanup = () => {
 								clearTimeout(timer);
 								rl.close();
@@ -351,6 +358,11 @@ export function createFindToolDefinition(
 										}
 										if (code !== 0 && candidates.length === 0 && !timedOut) {
 											if (!singleThreaded && isThreadSpawnEagain(stderr)) {
+												if (Date.now() >= deadline) {
+													const text = `No files found before ${timeoutNotice}`;
+													settle(() => resolve({ content: [{ type: "text", text }], details: undefined }));
+													return;
+												}
 												runFd(true);
 												return;
 											}

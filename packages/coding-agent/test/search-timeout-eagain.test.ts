@@ -61,6 +61,22 @@ describe("grep", () => {
 		const result = await createGrepTool(dir, { timeoutMs: 300 }).execute("g4", { pattern: "needle" });
 		expect(text(result)).toMatch(/^No matches found before the search timed out after 0.3s/);
 	});
+
+	// pr-review: finish() kills the child for the match limit; a timer firing before 'close' must not add a notice.
+	it("does not report a timeout when the match limit already stopped the search", async () => {
+		fake.rg = script(`trap '' TERM\necho '${RG_MATCH}'\necho '${RG_MATCH}'\nsleep 1\nexit 0`);
+		const result = await createGrepTool(dir, { timeoutMs: 300 }).execute("g5", { pattern: "needle", limit: 1 });
+		expect(text(result)).not.toContain("Partial results");
+	});
+
+	// pr-review: the EAGAIN retry shares the first attempt's deadline instead of getting a fresh timeout.
+	it("keeps one deadline across the single-thread retry", async () => {
+		fake.rg = script(`if [ "$1" = "-j" ]; then exec sleep 30; fi\nsleep 0.7\n${EAGAIN}\nexit 2`);
+		const started = Date.now();
+		const result = await createGrepTool(dir, { timeoutMs: 1000 }).execute("g6", { pattern: "needle" });
+		expect(Date.now() - started).toBeLessThan(1500);
+		expect(text(result)).toMatch(/^No matches found before the search timed out/);
+	});
 });
 
 describe("find", () => {
@@ -81,5 +97,13 @@ describe("find", () => {
 		fake.fd = script("exec sleep 30");
 		const result = await createFindTool(dir, { timeoutMs: 300 }).execute("f3", { pattern: "*.ts" });
 		expect(text(result)).toMatch(/^No files found before the search timed out after 0.3s/);
+	});
+	// pr-review: the EAGAIN retry shares the first attempt's deadline instead of getting a fresh timeout.
+	it("keeps one deadline across the single-thread retry", async () => {
+		fake.fd = script(`if [ "$1" = "-j" ]; then exec sleep 30; fi\nsleep 0.7\n${EAGAIN}\nexit 1`);
+		const started = Date.now();
+		const result = await createFindTool(dir, { timeoutMs: 1000 }).execute("f4", { pattern: "*.ts" });
+		expect(Date.now() - started).toBeLessThan(1500);
+		expect(text(result)).toMatch(/^No files found before the search timed out/);
 	});
 });

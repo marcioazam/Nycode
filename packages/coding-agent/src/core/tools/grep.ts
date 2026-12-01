@@ -233,6 +233,8 @@ export function createGrepToolDefinition(
 						// searchPath (macOS /tmp) would no longer lie under the glob root.
 						args.push("--", pattern, isDirectory ? "." : searchPath);
 
+						// One deadline for both attempts: the EAGAIN retry only gets the time left.
+						const deadline = Date.now() + timeoutMs;
 						const runRg = (singleThreaded: boolean): void => {
 							const child = spawn(rgPath, singleThreaded ? ["-j", "1", ...args] : args, {
 								cwd: isDirectory ? searchPath : undefined,
@@ -265,10 +267,15 @@ export function createGrepToolDefinition(
 								stopChild();
 							};
 							signal?.addEventListener("abort", onAbort, { once: true });
-							const timer = setTimeout(() => {
-								timedOut = true;
-								stopChild();
-							}, timeoutMs);
+							const timer = setTimeout(
+								() => {
+									// Already killed (match limit, abort): the stop was not caused by the timeout.
+									if (child.killed) return;
+									timedOut = true;
+									stopChild();
+								},
+								Math.max(0, deadline - Date.now()),
+							);
 							child.stderr?.on("data", (chunk) => {
 								stderr += chunk.toString();
 							});
@@ -422,6 +429,11 @@ export function createGrepToolDefinition(
 								}
 								if (!killedDueToLimit && !timedOut && code !== 0 && code !== 1) {
 									if (!singleThreaded && matchCount === 0 && isThreadSpawnEagain(stderr)) {
+										if (Date.now() >= deadline) {
+											const text = `No matches found before ${timeoutNotice}`;
+											settle(() => resolve({ content: [{ type: "text", text }], details: undefined }));
+											return;
+										}
 										runRg(true);
 										return;
 									}
