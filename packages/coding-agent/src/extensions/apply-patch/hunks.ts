@@ -7,7 +7,7 @@ import {
 	type TextReplacement,
 } from "../../core/tools/edit-diff.ts";
 import { splitBom } from "../../utils/text.ts";
-import type { Chunk, HunkLine } from "./parser.ts";
+import type { Chunk, HunkLine } from "../_shared/patch/parser.ts";
 
 /** Ways two lines count as equal, strictest first: a hunk written with drifted whitespace or quotes still lands. */
 const LINE_MATCHERS: Array<(a: string, b: string) => boolean> = [

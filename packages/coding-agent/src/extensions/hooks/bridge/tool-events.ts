@@ -3,9 +3,9 @@ import * as os from "node:os";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "../../../core/extensions/types.ts";
 import { gateToolCall } from "../../../core/permissions/gate.ts";
 import { type DeferredToolCallPayload, deferredToolCallSlot } from "../../_shared/hooks/slots.ts";
+import { patchFileCalls } from "../../_shared/patch/calls.ts";
 import { claudeToolAliases } from "../../_shared/rules/claude-tool-names.ts";
 import { contentText } from "../../_shared/util/values.ts";
-import { patchFileCalls } from "../../apply-patch/calls.ts";
 import { claudeToolInput, claudeToolName, claudeToolResponse } from "../claude-tools.ts";
 import type { HookCommand, HooksConfig } from "../config.ts";
 import {

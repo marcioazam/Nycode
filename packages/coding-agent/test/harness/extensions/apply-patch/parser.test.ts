@@ -1,6 +1,6 @@
 // OpenCode audit finding 17: the `*** Begin Patch` parser of the apply_patch tool.
 import { describe, expect, it } from "vitest";
-import { parsePatch } from "../../../../src/extensions/apply-patch/parser.ts";
+import { parsePatch } from "../../../../src/extensions/_shared/patch/parser.ts";
 
 const wrap = (body: string) => `*** Begin Patch\n${body}\n*** End Patch`;
 

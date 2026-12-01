@@ -28,7 +28,7 @@ Both use closely related structured formats and track file operations cumulative
 
 Auto-compaction triggers when:
 
-```
+```text
 contextTokens > contextWindow - reserveTokens
 ```
 
@@ -48,7 +48,7 @@ You can also trigger manually with `/compact [instructions]`, where optional ins
 4. **Append entry**: Save `CompactionEntry` with summary and `firstKeptEntryId`
 5. **Rebuilds context**: Session rebuilds the context for the next request, using summary + messages from `firstKeptEntryId` onwards
 
-```
+```text
 Before compaction:
 
   entry:  0     1     2     3      4     5     6      7      8     9
@@ -118,7 +118,7 @@ A user-message span starts with a user message and includes all turns until the 
 
 When one user-message span exceeds `keepRecentTokens`, the cut point lands within that span at an assistant message. This is a split user-message span:
 
-```
+```text
 Split user-message span (one span exceeds budget):
 
   entry:  0     1     2      3     4      5      6     7      8
@@ -195,7 +195,7 @@ When you use `/tree` to navigate to a different branch, Nycode offers to summari
 4. **Generate summary**: Call LLM with structured format
 5. **Append entry**: Save `BranchSummaryEntry` at navigation point
 
-```
+```text
 Tree before navigation:
 
          ┌─ B ─ C ─ D (old leaf, being abandoned)
@@ -292,7 +292,7 @@ path/to/changed.ts
 
 Before summarization, messages are serialized to text via [`serializeConversation()`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/compaction/utils.ts):
 
-```
+```text
 [User]: What they said
 [Assistant]: Response text
 [Assistant tool calls]: read(path="foo.ts"); edit(path="bar.ts", ...)

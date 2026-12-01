@@ -3,9 +3,15 @@
 
 import { realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
-import { resolveToCwd } from "../../core/tools/path-utils.ts";
-import type { ResolvedOp } from "./apply.ts";
+import { resolveToCwd } from "../../../core/tools/path-utils.ts";
 import { type PatchOp, parsePatch } from "./parser.ts";
+
+/** A patch operation with its paths resolved to absolute ones; `display` paths are as the patch wrote them. */
+export interface ResolvedOp {
+	op: PatchOp;
+	abs: string;
+	moveAbs: string | undefined;
+}
 
 /** One file of a patch as the `edit` or `write` call it is judged as (nycode input shape, absolute real path). */
 export type FileCall =

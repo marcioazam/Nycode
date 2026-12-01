@@ -12,6 +12,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
 import { experimentalEnabled } from "../../core/settings-nycode.ts";
+import { parsePatch } from "../_shared/patch/parser.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { fileToolTarget } from "../_shared/rules/tool-target.ts";
 import {
@@ -22,7 +23,6 @@ import {
 	setRewindFilesHandler,
 } from "../_shared/seams/rewind-files.ts";
 import { errorMessage } from "../_shared/util/values.ts";
-import { parsePatch } from "../apply-patch/parser.ts";
 import { removeShellCreated, ShellChanges } from "./bash-changes.ts";
 import {
 	type Checkpoint,

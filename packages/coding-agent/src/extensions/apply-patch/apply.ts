@@ -6,15 +6,8 @@ import { dirname } from "node:path";
 import { TextDecoder } from "node:util";
 import type { FileStamp } from "../../core/tools/file-read-state.ts";
 import { atomicWriteFile } from "../../utils/atomic-write.ts";
+import type { ResolvedOp } from "../_shared/patch/calls.ts";
 import { applyChunks } from "./hunks.ts";
-import type { PatchOp } from "./parser.ts";
-
-/** A patch operation with its paths resolved to absolute ones; `display` paths are as the patch wrote them. */
-export interface ResolvedOp {
-	op: PatchOp;
-	abs: string;
-	moveAbs: string | undefined;
-}
 
 /** One file-system effect of a patch; `before` is what the file held, for rollback. */
 export type FileChange =

@@ -8,9 +8,9 @@ import { gateToolCall } from "../../core/permissions/gate.ts";
 import { withFileMutationQueue } from "../../core/tools/file-mutation-queue.ts";
 import { readBeforeEditEnabled, recordWrite, staleReadReason } from "../../core/tools/file-read-state.ts";
 import { assertSafeLocalFilePath } from "../../utils/safe-file-io.ts";
-import { commitChanges, planPatch, type ResolvedOp } from "./apply.ts";
-import { canonical, fileCalls, resolveOp } from "./calls.ts";
-import { parsePatch } from "./parser.ts";
+import { canonical, fileCalls, type ResolvedOp, resolveOp } from "../_shared/patch/calls.ts";
+import { parsePatch } from "../_shared/patch/parser.ts";
+import { commitChanges, planPatch } from "./apply.ts";
 
 const DESCRIPTION = `Add, update, move and delete files with one patch. The patch text is:
 
