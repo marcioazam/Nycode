@@ -386,9 +386,11 @@
         const text = systemContentText(msg.content);
         if (text.length > 0) parts.push(text);
         for (const [name, value] of Object.entries(msg.sections || {})) {
-          parts.push(value === null
-            ? `Removed system prompt section "${name}".`
-            : `Updated system prompt section "${name}":\n\n${value}`);
+          const note = msg.sectionUpdates && msg.sectionUpdates[name];
+          if (value === null) parts.push(`Removed system prompt section "${name}".`);
+          else if (note === undefined) parts.push(`Updated system prompt section "${name}":\n\n${value}`);
+          // A note describes the change; the model still holds the section as it last saw it.
+          else parts.push(`Changes to system prompt section "${name}" (apply them to the section as you last saw it):\n\n${note}`);
         }
         return parts.join('\n\n');
       }

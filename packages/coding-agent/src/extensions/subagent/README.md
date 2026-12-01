@@ -140,8 +140,10 @@ prompt, since a child nycode process does not inherit the parent's skill discove
 a name that resolves to nothing is reported in the prompt rather than dropped.
 nycode-only fields: `permissions: { allow, ask, deny: [rules], mode: default|dontAsk|plan }`
 rides to the child as `NYCODE_AGENT_PERMISSIONS` (JSON) for its permission policy; it
-narrows only, is ignored for plugin agents, and a malformed value rejects the
-definition. `summarizeOnMaxTurns: true` (or `experimental.subagentMaxTurnsSummary`)
+narrows only (a restricted agent that starts another passes both layers, and each
+restricting layer must allow a call by itself; an unreadable value fails closed), is
+ignored for plugin agents, and a malformed value rejects the definition (contract in
+`docs/settings.md`, "Per-agent permissions"). `summarizeOnMaxTurns: true` (or `experimental.subagentMaxTurnsSummary`)
 lets a `maxTurns` child take one more, tool-less turn that summarizes done, pending and
 next steps (`NYCODE_SUBAGENT_MAX_TURNS`, `NYCODE_SUBAGENT_MAX_TURNS_SUMMARY`; the parent
 ends the run after turn N+1). `experimental.subagentCacheAffinity` hands the child the
