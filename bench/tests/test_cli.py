@@ -12,6 +12,7 @@ import pytest
 from bench import gate as bg
 from bench import run as rb
 from bench import runners as rn
+from bench import stage as stage_mod
 from bench.tests.helpers import (
     BENCH,
     CC_ARM,
@@ -284,7 +285,7 @@ def test_arm_info_and_overlay_sha(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setenv("BENCH_STAGE_ROOT", str(tmp_path))
     # A build that failed halfway leaves .overlay-sha but no .ready: not a stage, and the round stops before any
     # run (timer gate of 2026-11-15: 52 runs raced to rebuild it; NOT_VERIFIED came 20 minutes later).
-    assert rb.overlay_sha("abc123") is None
+    assert stage_mod.overlay_sha("abc123") is None
     monkeypatch.setenv("BENCH_STAGE", str(stage))
     arm = script(tmp_path / "arm", "echo 'install: ERROR: npm ci failed' >&2\nexit 1\n")
     with pytest.raises(
@@ -293,10 +294,10 @@ def test_arm_info_and_overlay_sha(tmp_path: Path, monkeypatch: MP) -> None:
         rb.arm_meta("nycode", {"nycode": {}}, "pi", arm, "m", 1.0)
     monkeypatch.delenv("BENCH_STAGE")
     (stage / ".ready").touch()
-    assert rb.overlay_sha("abc123") == "deadbeef"
-    assert rb.overlay_sha("zzz") is None
+    assert stage_mod.overlay_sha("abc123") == "deadbeef"
+    assert stage_mod.overlay_sha("zzz") is None
     monkeypatch.setenv("BENCH_STAGE", str(stage))
-    assert rb.overlay_sha("zzz") == "deadbeef"
+    assert stage_mod.overlay_sha("zzz") == "deadbeef"
     sha = rb.arm_meta(
         "nycode",
         {"nycode": {"version": "v"}},
