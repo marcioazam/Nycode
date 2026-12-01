@@ -6,6 +6,7 @@ import { atomicWriteFile } from "../../utils/atomic-write.ts";
 import { assertSafeLocalFilePath } from "../../utils/safe-file-io.ts";
 import { splitBom } from "../../utils/text.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import { experimentalEnabled } from "../settings-nycode.ts";
 import {
 	applyEditsToNormalizedContent,
 	applyReplacementsToOriginal,
@@ -145,6 +146,12 @@ export interface EditToolOptions {
 	 * (ZCode audit finding 24). Default: `NYCODE_EDIT_MATCHERS=1`, off until evaluated.
 	 */
 	stripLineNumberPrefixes?: boolean;
+	/**
+	 * Append a hint to the "could not find" error: newText is already in the file, or the closest lines
+	 * (experimental.editMissHint). Default: `NYCODE_EXP_EDIT_MISS_HINT`; the settings.json key reaches the tool only
+	 * where the session passes this option.
+	 */
+	missHint?: boolean;
 }
 
 function prepareEditArguments(input: unknown): EditToolInput {
@@ -288,6 +295,7 @@ export function createEditToolDefinition(
 	const ops = options?.operations ?? defaultEditOperations;
 	const requireRead = options?.requireReadBeforeEdit ?? readBeforeEditEnabled();
 	const stripPrefixes = options?.stripLineNumberPrefixes ?? process.env.NYCODE_EDIT_MATCHERS === "1";
+	const withMissHint = options?.missHint ?? experimentalEnabled({}, process.env, "editMissHint");
 	return {
 		name: "edit",
 		label: "edit",
@@ -361,6 +369,7 @@ export function createEditToolDefinition(
 					normalizedContent,
 					stripPrefixes ? stripLineNumberPrefixes(normalizedContent, edits) : edits,
 					path,
+					{ missHint: withMissHint },
 				);
 				// Diff before writing, so diff computation cannot fail after the write.
 				const editDiff = generateEditDiff(path, baseContent, newContent, replacements);

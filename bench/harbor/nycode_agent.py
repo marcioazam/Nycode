@@ -29,7 +29,12 @@ _AGENT_ENV = {
 }
 # Arm switches (bench/arms.toml `env`): run.py sets them in its own env, the container only sees what is forwarded here.
 # Allowlist, never a blanket copy of os.environ: the host env holds secrets.
-_ARM_ENV = ("NYCODE_TODO_SYNC_V2", "NYCODE_MCP_TOOL_SEARCH", "NYCODE_HEADLESS_TRIM")
+_ARM_ENV = (
+    "NYCODE_TODO_SYNC_V2",
+    "NYCODE_MCP_TOOL_SEARCH",
+    "NYCODE_MCP_AUTO_CODEMODE",
+    "NYCODE_HEADLESS_TRIM",
+)
 
 
 def _agent_env() -> dict[str, str]:

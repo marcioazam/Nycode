@@ -27,13 +27,29 @@ import { isRecord } from "../../extensions/_shared/util/values.ts";
 import { globalPermissionsEngine } from "./global-settings.ts";
 import { abspath, expanduser, isabs, join, realpath } from "./guard/py-path.ts";
 import { inside } from "./guard/rules/read.ts";
-import { type CompiledPermissionRules, compilePermissionRules } from "./rules/evaluate.ts";
+import { AGENT_PERMISSIONS_ENV, parseAgentPermissions } from "./rules/agent-layer.ts";
+import { claudeToolName } from "./rules/claude-tool-names.ts";
+import { type CompiledPermissionRules, compilePermissionRules, isToolFullyDenied } from "./rules/evaluate.ts";
 
 export type PermissionDefaultMode = "default" | "acceptEdits" | "plan" | "dontAsk" | "bypassPermissions";
+
+/** What the agent layer (`NYCODE_AGENT_PERMISSIONS`) does beyond its rules: it can only narrow the session. */
+export interface AgentRestriction {
+	/** Overrides the session mode and switches bypass off for this process. */
+	mode?: "dontAsk" | "plan";
+	/** The value was unreadable: allow rules are ignored so that only reads and read-only commands pass. */
+	failClosed: boolean;
+	/**
+	 * One allow list per agent layer that restricts (`dontAsk` or `plan`). A call any of them does not allow gets no
+	 * allow from the merged rules either, so a user's broad allow or a nested agent's wider list cannot widen it.
+	 */
+	allowGates: CompiledPermissionRules[];
+}
 
 export interface EffectivePermissionPolicy {
 	engine: string;
 	rules: CompiledPermissionRules;
+	agent: AgentRestriction;
 	defaultMode?: PermissionDefaultMode;
 	additionalDirectories: string[];
 	blockWritesOutsideWorkingDirectories: boolean;
@@ -290,6 +306,7 @@ export function loadPermissionPolicy(options: LoadPolicyOptions): EffectivePermi
 		files.flag.map((f) => [f, fileToken(f)]),
 		addDirRaw ?? "",
 		sessionDirs,
+		process.env[AGENT_PERMISSIONS_ENV] ?? "",
 	]);
 
 	const cached = policyCache.get(cacheKey);
@@ -306,13 +323,36 @@ export function loadPermissionPolicy(options: LoadPolicyOptions): EffectivePermi
 	const allowManagedPermissionRulesOnly = managed.allowManagedPermissionRulesOnly === true;
 	const disableBypassPermissionsMode = managed.disableBypassPermissionsMode === true;
 
+	// The agent layer sits between flag and managed. Managed-only drops its allow/ask/deny lists from the merged
+	// rules but keeps `mode` and the allow gates, which only narrow; an unreadable value still fails closed.
+	const agentLayer = parseAgentPermissions(process.env[AGENT_PERMISSIONS_ENV]);
+	const agentLayers = agentLayer.kind === "layers" ? agentLayer.layers : [];
+	const restricting = agentLayers.filter((layer) => layer.mode !== undefined);
+	const agent: AgentRestriction =
+		agentLayer.kind === "invalid"
+			? { mode: "dontAsk", failClosed: true, allowGates: [] }
+			: {
+					// plan is stricter than dontAsk; the strictest layer sets the mode.
+					mode: restricting.some((layer) => layer.mode === "plan") ? "plan" : restricting[0]?.mode,
+					failClosed: false,
+					allowGates: restricting.map((layer) =>
+						compilePermissionRules({ deny: [], ask: [], allow: layer.allow }),
+					),
+				};
+
 	// Declarative rules: when managed-only is enabled, discard all non-managed rules.
-	const ruleLayers = allowManagedPermissionRulesOnly ? [managed] : [user, project, local, flag, managed];
+	const ruleLayers: Pick<ParsedLayer, "allow" | "ask" | "deny">[] = allowManagedPermissionRulesOnly
+		? [managed]
+		: [user, project, local, flag, ...agentLayers, managed];
 	const rules = compilePermissionRules({
 		deny: ruleLayers.flatMap((l) => l.deny),
 		ask: ruleLayers.flatMap((l) => l.ask),
 		allow: ruleLayers.flatMap((l) => l.allow),
 	});
+	if (agentLayer.kind === "invalid") {
+		rules.diagnostics.push(`${agentLayer.reason}: failing closed`);
+		console.warn(`nycode-permissions: ${agentLayer.reason}: failing closed`);
+	}
 
 	// defaultMode: managed > flag > local > project > user.
 	let defaultMode: PermissionDefaultMode | undefined =
@@ -361,6 +401,7 @@ export function loadPermissionPolicy(options: LoadPolicyOptions): EffectivePermi
 	const policy: EffectivePermissionPolicy = {
 		engine,
 		rules,
+		agent,
 		defaultMode,
 		additionalDirectories: [...additionalSet],
 		blockWritesOutsideWorkingDirectories,
@@ -372,4 +413,13 @@ export function loadPermissionPolicy(options: LoadPolicyOptions): EffectivePermi
 	if (policyCache.size >= POLICY_CACHE_MAX) policyCache.clear();
 	policyCache.set(cacheKey, policy);
 	return policy;
+}
+
+/** The registered tool names that a `deny` rule without a specifier removes entirely (`Edit`, `mcp__srv`, `mcp__*`). */
+export function fullyDeniedToolNames(
+	options: { cwd: string; projectApproved: boolean },
+	names: readonly string[],
+): string[] {
+	const { rules } = loadPermissionPolicy(options);
+	return names.filter((name) => isToolFullyDenied(rules, { nycodeName: name, claudeName: claudeToolName(name) }));
 }

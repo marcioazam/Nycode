@@ -19,6 +19,7 @@ import {
 	orderResponsesRequestPayload,
 	processResponsesStream,
 } from "./openai-responses-shared.ts";
+import { resolveTextVerbosity } from "./openai-verbosity.ts";
 import { buildBaseOptions, resolveSamplingParams } from "./simple-options.ts";
 
 const AZURE_TOOL_CALL_PROVIDERS = new Set(["openai", "openai-codex", "opencode", "azure"]);
@@ -260,6 +261,9 @@ function buildParams(
 			};
 		}
 	}
+
+	const verbosity = resolveTextVerbosity(model, options?.textVerbosity);
+	if (verbosity) params.text = { ...params.text, verbosity };
 
 	if (options?.outputSchema) {
 		params.text = {
