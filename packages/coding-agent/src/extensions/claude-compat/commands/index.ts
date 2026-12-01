@@ -11,6 +11,7 @@ import { registerInsights } from "./session/insights.ts";
 import { registerConfig } from "./settings/config.ts";
 import { registerPermissions, trackPlanMode } from "./settings/permissions.ts";
 import { registerPlugin } from "./settings/plugin.ts";
+import { registerSandbox } from "./settings/sandbox.ts";
 import { registerDoctor } from "./skills/doctor.ts";
 import { registerSkillPrompts } from "./skills/prompts.ts";
 
@@ -19,6 +20,7 @@ export default function registerLocalCommands(nycode: ExtensionAPI): void {
 	registerConfig(nycode);
 	registerPermissions(nycode, planActive);
 	registerPlugin(nycode);
+	registerSandbox(nycode);
 	registerAddDir(nycode);
 	registerBranch(nycode);
 	registerCopy(nycode);

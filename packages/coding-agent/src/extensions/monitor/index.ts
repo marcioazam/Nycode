@@ -15,6 +15,10 @@ import { join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import { Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
+import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
+import { wrapSpawnWithMemoryLimit } from "../../utils/cgroup-memory.ts";
+import { getShellConfig, getShellEnv } from "../../utils/shell.ts";
 import { sessionHasTurns, sessionMailbox } from "../_shared/events/session-mailbox.ts";
 import { type RunRecord, sharedRegistry } from "../run/registry.ts";
 import { ensurePolling, runsDir, stopRun } from "../run/shell.ts";
@@ -63,7 +67,14 @@ export default function monitor(nycode: ExtensionAPI): void {
 		);
 	const watches = new Set<RunRecord>();
 
-	function start(description: string, command: string, limitMs: number, cwd: string): RunRecord {
+	async function start(description: string, command: string, limitMs: number, cwd: string): Promise<RunRecord> {
+		const settingsShellPath = (nycode as { getSettings?: () => { shellPath?: string } }).getSettings?.().shellPath;
+		const shellConfig = getShellConfig(settingsShellPath ?? readGlobalSettings().shellPath);
+		const commandFromStdin = shellConfig.commandTransport === "stdin";
+		const sandbox = getActiveSandboxRuntime();
+		const prepared = sandbox?.getStatus().enabled
+			? await sandbox.prepareCommandSpawn(command, cwd, getShellEnv())
+			: undefined;
 		mkdirSync(runsDir(), { recursive: true, mode: 0o700 });
 		const rec = reg.add({ name: `monitor: ${description}`, command, cwd, repeatable: false });
 		rec.logPath = join(runsDir(), `${rec.id}.log`);
@@ -93,14 +104,37 @@ export default function monitor(nycode: ExtensionAPI): void {
 		);
 		deadline.unref?.();
 
-		const child = spawn("bash", ["-c", command], { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+		const useSandboxSpawn = prepared?.sandboxed === true;
+		const spawnCwd = useSandboxSpawn ? prepared.cwd : cwd;
+		const spawnEnv = prepared ? prepared.env : getShellEnv();
+		const useStdin = !useSandboxSpawn && commandFromStdin;
+		const baseFile = useSandboxSpawn ? prepared.file : shellConfig.shell;
+		const baseArgs = useSandboxSpawn
+			? prepared.args
+			: commandFromStdin
+				? shellConfig.args
+				: [...shellConfig.args, command];
+		const wrapped = useSandboxSpawn
+			? { command: baseFile, args: baseArgs }
+			: wrapSpawnWithMemoryLimit(baseFile, baseArgs, spawnEnv, { commandText: command });
+		const child = spawn(wrapped.command, wrapped.args, {
+			cwd: spawnCwd,
+			detached: process.platform !== "win32",
+			env: spawnEnv,
+			stdio: [useStdin ? "pipe" : "ignore", "pipe", "pipe"],
+			windowsHide: true,
+		});
+		if (useStdin) {
+			child.stdin?.on("error", () => {});
+			child.stdin?.end(`${command}\n`);
+		}
 		rec.pid = rec.pgid = child.pid;
 		watches.add(rec);
-		child.stdout.on("data", (data: Buffer) => {
+		child.stdout?.on("data", (data: Buffer) => {
 			record(data);
 			if (!rec.stopRequested) batcher.push(decoder.write(data));
 		});
-		child.stderr.on("data", record);
+		child.stderr?.on("data", record);
 		const finish = (exitCode: number | undefined, signal: string | undefined, error?: Error): void => {
 			if (rec.state !== "running") return;
 			clearTimeout(deadline);
@@ -131,6 +165,7 @@ export default function monitor(nycode: ExtensionAPI): void {
 	nycode.registerTool({
 		name: "monitor",
 		label: "monitor",
+		exposure: process.env.NYCODE_ENABLE_MONITOR === "1" ? "direct" : "deferred",
 		description: `Run a command in the background and receive each line it prints as an event, so you can react to log entries, file changes, or polled status while the conversation continues. Only stdout lines are events; stderr goes to the output file. Lines within ${BATCH_WINDOW_MS} ms of the first arrive together as one event. A monitor may send ${FLOOD_BURST} events at once and one more every ${FLOOD_REFILL_MS / 1000} seconds; events past that are suppressed and counted, and a monitor suppressed for ${SUPPRESSION_LIMIT_MS / 1000} seconds without a break is stopped, so filter the command down to the lines worth reacting to. The watch ends at its deadline (${DEFAULT_DEADLINE_MS / 60_000} minutes by default, at most ${MAX_DEADLINE_MS / 60_000}) with one notice; stop it earlier with task_stop.`,
 		promptSnippet: "Watch a background command and react to each line it prints",
 		promptGuidelines: [
@@ -145,7 +180,7 @@ export default function monitor(nycode: ExtensionAPI): void {
 			if (params.command.trim() === "") throw new Error("command must not be empty");
 			if (params.description.trim() === "") throw new Error("description must not be empty");
 			const limitMs = deadlineMs(params.timeout_ms);
-			const rec = start(params.description, params.command, limitMs, ctx.cwd);
+			const rec = await start(params.description, params.command, limitMs, ctx.cwd);
 			return {
 				content: [
 					{
@@ -158,14 +193,15 @@ export default function monitor(nycode: ExtensionAPI): void {
 		},
 	});
 
-	/** Claude Code: with Bash off, there is no Monitor (it runs shell commands under Bash's rules). */
-	const followBash = (): void => {
+	/** Claude Code: with Bash off (or headless without explicit opt-in), keep monitor out of active tools. */
+	const followAvailability = (ctx: ExtensionContext): void => {
 		const active = nycode.getActiveTools();
-		if (active.includes("monitor") && !active.includes("bash"))
+		if (!active.includes("monitor")) return;
+		if (!active.includes("bash") || (!ctx.hasUI && process.env.NYCODE_ENABLE_MONITOR !== "1"))
 			nycode.setActiveTools(active.filter((name) => name !== "monitor"));
 	};
 	nycode.on("session_start", (_event, ctx: ExtensionContext) => {
-		followBash();
+		followAvailability(ctx);
 		events.attach(nycode, sessionHasTurns(ctx));
 	});
 	nycode.on("agent_start", () => events.markPrompted(nycode));

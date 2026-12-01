@@ -20,11 +20,32 @@ export function createUsageTotals(): UsageTotals {
 }
 
 export function addUsageToTotals(totals: UsageTotals, usage: Usage): void {
-	totals.input += usage.input;
-	totals.output += usage.output;
-	totals.cacheRead += usage.cacheRead;
-	totals.cacheWrite += usage.cacheWrite;
-	totals.cost += usage.cost.total;
+	totals.input += usage.input ?? 0;
+	totals.output += usage.output ?? 0;
+	totals.cacheRead += usage.cacheRead ?? 0;
+	totals.cacheWrite += usage.cacheWrite ?? 0;
+	totals.cost += usage.cost?.total ?? 0;
+}
+
+/**
+ * Single canonical aggregation of cumulative token and USD usage across all session entries:
+ * assistant turns, auxiliary `usage` entries (`/btw`, `/goal`, `session-title`, hooks, subagents),
+ * `toolResult.usage`, and `compaction`/`branch_summary` summaries.
+ */
+export function getTotalSessionUsage(entries: readonly SessionEntry[]): UsageTotals {
+	const totals = createUsageTotals();
+	for (const entry of entries) {
+		if (entry.type === "usage") {
+			addUsageToTotals(totals, entry.usage);
+		} else if (entry.type === "message" && entry.message.role === "assistant") {
+			addUsageToTotals(totals, entry.message.usage);
+		} else if (entry.type === "message" && entry.message.role === "toolResult" && entry.message.usage) {
+			addUsageToTotals(totals, entry.message.usage);
+		} else if ((entry.type === "branch_summary" || entry.type === "compaction") && entry.usage) {
+			addUsageToTotals(totals, entry.usage);
+		}
+	}
+	return totals;
 }
 
 /** Sum of two usages, keeping the optional token splits when either side reports them. */

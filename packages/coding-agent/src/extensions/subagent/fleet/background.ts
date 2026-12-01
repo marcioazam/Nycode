@@ -13,9 +13,9 @@ import * as path from "node:path";
 import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
 import { killProcessTree, readProcessStartTime } from "../../_shared/shell/process-tree.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
-import { taskWithStartContext } from "../core/child.ts";
-import { spawnChild, utf8Chunks } from "../core/run.ts";
-import { childNestingEnv } from "../nesting/index.ts";
+import { prepareTaskArg } from "../core/child.ts";
+import { removeTmpPrompt, spawnChild, utf8Chunks } from "../core/run.ts";
+import { childNestingEnv, recordSpawnCost } from "../nesting/index.ts";
 import { buildCappedRunSummary, type CappedAction, compactArgsLine } from "../render/render.ts";
 import { activeAutoBatchSlots } from "./detach.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "./store.ts";
@@ -29,6 +29,10 @@ export interface BackgroundRun {
 	exitCode?: number;
 	output?: string;
 	turns: number;
+	/** Accumulated USD cost across this run (and any resumes), charged against NYCODE_SUBAGENT_COST_BUDGET. */
+	cost?: number;
+	/** Temp dir holding a prompt-file brief created for a resume; removed on close or eviction. */
+	resumeTaskDir?: string;
 	/** Last stderr bytes of a failed child; the only diagnostics a boot failure leaves. */
 	stderr?: string;
 	/** Claude's partial marker: the run stopped at its maxTurns limit. */
@@ -146,6 +150,7 @@ export function createJsonlOutputParser(
 	flush: () => {
 		text: string;
 		turns: number;
+		cost: number;
 		actions: CappedAction[];
 		lastTextBeforeActions: boolean;
 		reportedToParent: boolean;
@@ -155,6 +160,7 @@ export function createJsonlOutputParser(
 	let droppingLine = false;
 	let text = "";
 	let turns = 0;
+	let cost = 0;
 	let order = 0;
 	let lastTextOrder = -1;
 	const tail: Array<{ order: number; name: string; args: string }> = [];
@@ -165,6 +171,7 @@ export function createJsonlOutputParser(
 			type?: string;
 			message?: {
 				role?: string;
+				usage?: { cost?: { total?: unknown } };
 				toolName?: string;
 				content?: Array<{ type: string; text?: string; name?: string; arguments?: Record<string, unknown> }>;
 			};
@@ -183,6 +190,8 @@ export function createJsonlOutputParser(
 		}
 		if (event.type !== "message_end" || event.message?.role !== "assistant") return;
 		turns++;
+		const turnCost = Number(event.message.usage?.cost?.total);
+		if (Number.isFinite(turnCost) && turnCost > 0) cost += turnCost;
 		onTurn?.(turns);
 		// The complete text of the last assistant message, matching getFinalOutput on the
 		// foreground path so a multi-part message reads the same in both.
@@ -226,6 +235,7 @@ export function createJsonlOutputParser(
 			return {
 				text,
 				turns,
+				cost,
 				actions: tail.map(({ name, args }) => ({ name, args })),
 				lastTextBeforeActions: lastTextOrder !== -1 && lastActionOrder !== -1 && lastTextOrder < lastActionOrder,
 				reportedToParent: lastToolWasParentSend && lastActionOrder !== -1 && lastTextOrder > lastActionOrder,
@@ -316,14 +326,19 @@ export function resumeBackgroundRun(
 	const rebuilt = withRebuiltPrompt(run.spawn, run.agent);
 	run.spawn = { ...run.spawn, args: rebuilt.args };
 	if (rebuilt.dir) run.rebuiltPromptDir = rebuilt.dir;
-	// The task prompt is always the final argument: both spawn paths push it last and the
-	// invocation helper only prepends. A 'Task: ' prefix match is wrong whenever
-	// SubagentStart hooks placed their context ahead of it.
-	// Capped as a fresh start caps it: one argv string over Linux's per-argument limit
-	// fails the spawn with E2BIG.
-	const args = rebuilt.args.map((arg, index) =>
-		index === rebuilt.args.length - 1 ? taskWithStartContext(task, []) : arg,
-	);
+	// Replace the trailing prompt (either a `--prompt-file <path>` pair or a single positional
+	// argument) with the follow-up task, using `--prompt-file` when the brief exceeds 32 KiB.
+	const baseArgs =
+		rebuilt.args.length >= 2 && rebuilt.args[rebuilt.args.length - 2] === "--prompt-file"
+			? rebuilt.args.slice(0, -2)
+			: rebuilt.args.slice(0, -1);
+	if (run.resumeTaskDir) {
+		fs.rmSync(run.resumeTaskDir, { recursive: true, force: true });
+		run.resumeTaskDir = undefined;
+	}
+	const preparedTask = prepareTaskArg(task, []);
+	if (preparedTask.tmpFile) run.resumeTaskDir = preparedTask.tmpFile.dir;
+	const args = [...baseArgs, ...preparedTask.args];
 	run.state = "running";
 	run.task = task;
 	run.output = undefined;
@@ -385,11 +400,12 @@ function copySessionTranscript(run: BackgroundRun): string | undefined {
 /** A run's temp files (the rebuilt prompt, its session) live as long as the run can be
  * resumed, so they go when it leaves the registry: eviction, quit, or the test reset. */
 function removeRunFiles(run: BackgroundRun): void {
-	for (const dir of [run.rebuiltPromptDir, run.sessionDir]) {
+	for (const dir of [run.rebuiltPromptDir, run.sessionDir, run.resumeTaskDir]) {
 		if (dir) fs.rmSync(dir, { recursive: true, force: true });
 	}
 	run.rebuiltPromptDir = undefined;
 	run.sessionDir = undefined;
+	run.resumeTaskDir = undefined;
 }
 
 function settleRun(run: BackgroundRun, onComplete: (run: BackgroundRun) => void, deferNotice = false): void {
@@ -574,9 +590,17 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 		// On async spawn failure (ENOENT), Node fires 'error' before 'close' with code -2:
 		// do not overwrite the error handler's exitCode and stderr diagnostic.
 		if (completed) return;
-		const { text, turns, actions, lastTextBeforeActions, reportedToParent } = parser.flush();
+		const { text, turns, cost, actions, lastTextBeforeActions, reportedToParent } = parser.flush();
 		run.kill = undefined;
 		run.live = false;
+		if (run.resumeTaskDir) {
+			removeTmpPrompt({ dir: run.resumeTaskDir, filePath: path.join(run.resumeTaskDir, "prompt.txt") });
+			run.resumeTaskDir = undefined;
+		}
+		if (cost > 0) {
+			run.cost = (run.cost ?? 0) + cost;
+			recordSpawnCost(cost);
+		}
 		// A cancelled run keeps that state: its non-zero exit is the cancellation. A
 		// maxTurns cap ends cleanly with output preserved, so it counts as done, not failed.
 		if (run.state !== "cancelled") run.state = code === 0 || cappedByMaxTurns ? "done" : "failed";

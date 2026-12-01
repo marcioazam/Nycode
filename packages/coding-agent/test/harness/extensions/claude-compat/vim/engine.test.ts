@@ -11,6 +11,7 @@ class Fake implements VimHost {
 	t: string;
 	cur: number;
 	snaps: Array<[string, number]> = [];
+	redoSnaps: Array<[string, number]> = [];
 	sent: string[] = [];
 	clock = 0;
 	ids: ReadonlySet<string> = new Set();
@@ -43,7 +44,10 @@ class Fake implements VimHost {
 			this.failNext = undefined;
 			throw new VimError(m);
 		}
-		if (text !== this.t) this.snaps.push([this.t, this.cur]);
+		if (text !== this.t) {
+			this.snaps.push([this.t, this.cur]);
+			this.redoSnaps.length = 0;
+		}
 		this.t = text;
 		this.cur = cursor;
 	}
@@ -56,7 +60,19 @@ class Fake implements VimHost {
 	undo(n: number) {
 		for (let i = 0; i < n; i++) {
 			const s = this.snaps.pop();
-			if (s) [this.t, this.cur] = s;
+			if (s) {
+				this.redoSnaps.push([this.t, this.cur]);
+				[this.t, this.cur] = s;
+			}
+		}
+	}
+	redo(n: number) {
+		for (let i = 0; i < n; i++) {
+			const s = this.redoSnaps.pop();
+			if (s) {
+				this.snaps.push([this.t, this.cur]);
+				[this.t, this.cur] = s;
+			}
 		}
 	}
 	send(seq: string) {
@@ -240,4 +256,22 @@ test("F5: replay do `.` com contagem enorme também é barrado", () => {
 	const before = f.sent.length;
 	feed(".");
 	assert.ok(f.sent.length - before <= 20_000, `replay enviou ${f.sent.length - before}`);
+});
+
+test("Ctrl+R em normal refaz undo (com contagem); em visual é consumido sem abrir histórico", () => {
+	const { e, f, feed } = setup("|abcd");
+	feed("xx");
+	assert.equal(f.t, "cd");
+	feed("2u");
+	assert.equal(f.t, "abcd");
+	feed("\x12");
+	assert.equal(f.t, "bcd");
+	feed("\x12");
+	assert.equal(f.t, "cd");
+	feed("2u2\x12");
+	assert.equal(f.t, "cd");
+	feed("v");
+	assert.equal(e.handle("\x12", false), "consumed");
+	assert.equal(f.histCalls, 0);
+	assert.equal(f.t, "cd");
 });

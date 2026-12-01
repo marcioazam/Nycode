@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createMcpToolName, mcpNamespace, mcpServerSummary } from "../src/index.ts";
+import { isReservedMcpName, RESERVED_MCP_NAMES } from "../src/naming.ts";
 
 describe("createMcpToolName", () => {
 	it("joins server and tool and replaces characters outside [A-Za-z0-9_]", () => {
@@ -44,5 +45,16 @@ describe("mcpServerSummary", () => {
 		);
 		expect(mcpServerSummary("  ", "From instructions.")).toBe("From instructions.");
 		expect(mcpServerSummary(undefined, undefined)).toBe("");
+	});
+});
+
+describe("isReservedMcpName", () => {
+	it("rejects JavaScript prototype keys and allows normal names", () => {
+		for (const key of ["__proto__", "constructor", "prototype", "toString", "valueOf", "hasOwnProperty"]) {
+			expect(isReservedMcpName(key)).toBe(true);
+			expect(RESERVED_MCP_NAMES.has(key)).toBe(true);
+		}
+		expect(isReservedMcpName("docs")).toBe(false);
+		expect(isReservedMcpName("search_files")).toBe(false);
 	});
 });

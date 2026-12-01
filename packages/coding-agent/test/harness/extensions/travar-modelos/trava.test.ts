@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import type { Effort, Trava } from "../../../../src/extensions/travar-modelos/trava.ts";
-import * as t from "../../../../src/extensions/travar-modelos/trava.ts";
+import type { Effort, Trava } from "../../../../src/extensions/_shared/model/trava.ts";
+import * as t from "../../../../src/extensions/_shared/model/trava.ts";
 
 const T = (models: Record<string, string[]>): Trava => ({ version: 1, models: models as Record<string, Effort[]> });
 

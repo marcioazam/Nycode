@@ -16,7 +16,11 @@ import {
 	readAgentDefs,
 	registerListing,
 } from "../../../../../src/extensions/claude-compat/commands/agents/listing.ts";
-import { parseInterval, registerLoop } from "../../../../../src/extensions/claude-compat/commands/agents/loop.ts";
+import {
+	effectiveLoopDelayMs,
+	parseInterval,
+	registerLoop,
+} from "../../../../../src/extensions/claude-compat/commands/agents/loop.ts";
 import { mkCtx, tmp } from "./helpers.ts";
 
 function reg(extra: object = {}) {
@@ -271,6 +275,33 @@ test("loop: intervalo mínimo, limites, só dispara ocioso, para em plan mode/st
 	await h("2m z", c.ctx);
 	await r.handlers.session_shutdown();
 	assert.equal(clock.timers.at(-1)!.live, false);
+});
+
+test("loop: 5m aplica jitter cache-safe (4m45s menos duração do turno, piso 60s) sem alterar outros intervalos", async () => {
+	assert.equal(parseInterval("5m"), 300_000);
+	assert.equal(effectiveLoopDelayMs(300_000), 285_000);
+	assert.equal(effectiveLoopDelayMs(300_000, 15_000), 270_000);
+	assert.equal(effectiveLoopDelayMs(300_000, 250_000), 60_000);
+	assert.equal(effectiveLoopDelayMs(120_000, 20_000), 120_000);
+	assert.equal(effectiveLoopDelayMs(3_600_000, 20_000), 3_600_000);
+
+	let now = 1_000_000;
+	const clock = { ...fakeClock(), now: () => now };
+	const r = reg();
+	registerLoop(r.nycode, () => false, clock as any);
+	const c = mkCtx();
+	c.ctx.isIdle = () => true;
+	const h = r.commands.loop.handler;
+
+	await h("5m --max 3 checar", c.ctx);
+	assert.equal(clock.timers[0]!.ms, 285_000);
+
+	// Simula turno de 10s entre agent_start e agent_settled; próximo disparo ajusta para 275_000ms.
+	clock.timers[0]!.fn();
+	await r.handlers.agent_start({}, c.ctx);
+	now += 10_000;
+	await r.handlers.agent_settled({}, c.ctx);
+	assert.equal(clock.timers[1]!.ms, 275_000);
 });
 
 test("list-agents sem diretório fixo lista os agentes que o subagent resolve (embutidos e do projeto)", async () => {

@@ -2,7 +2,7 @@ import * as path from "node:path";
 import { stripBlockComments } from "../_shared/shell/strip-comments.ts";
 import { type ImportBudget, type ImportedFile, isUnder } from "./imports.ts";
 import { budgetNotice } from "./prompt-blocks.ts";
-import { MANAGED_CLAUDE_MD_PATH, managedClaudeMdPath } from "./sources.ts";
+import { type InstructionFilesMode, MANAGED_CLAUDE_MD_PATH, managedClaudeMdPath } from "./sources.ts";
 
 interface ContextFile {
 	path: string;
@@ -90,12 +90,18 @@ interface LoadedMemory {
 	locals: ContextFile[];
 	extras: ContextFile[];
 	imported: ImportedFile[];
+	instructionFiles?: InstructionFilesMode;
 }
 
 /** The memory as context files in Claude's order, for a runtime that builds the prompt
  * from its options. */
 export function memoryEntries(memory: LoadedMemory, where: { config: string; cwd: string }): ContextFile[] {
 	const managedKey = typeof memory.managedKey === "string" ? stripBlockComments(memory.managedKey) : "";
+	const managedEntries = [
+		...entryFor({ path: managedClaudeMdPath(), content: memory.managedFile }),
+		...entryFor({ path: MANAGED_CLAUDE_MD_PATH, content: managedKey }),
+	];
+	if (memory.instructionFiles === "managed-only") return managedEntries;
 	const ordered = inClaudeOrder([
 		...memory.native.map((file) => placeByPath(file, where)),
 		...memory.siblings.flatMap(entryFor).map((file) => place(file, path.dirname(file.path), RANK.sibling, where)),
@@ -105,11 +111,7 @@ export function memoryEntries(memory: LoadedMemory, where: { config: string; cwd
 		...memory.locals.flatMap(entryFor).map((file) => place(file, path.dirname(file.path), RANK.local, where)),
 	]);
 	const extras = memory.extras.map((extra) => ({ path: extra.path, content: extra.content }));
-	return [
-		...entryFor({ path: managedClaudeMdPath(), content: memory.managedFile }),
-		...entryFor({ path: MANAGED_CLAUDE_MD_PATH, content: managedKey }),
-		...withImports([...entryFor(memory.user), ...ordered, ...extras], memory.imported),
-	];
+	return [...managedEntries, ...withImports([...entryFor(memory.user), ...ordered, ...extras], memory.imported)];
 }
 
 /** What is said about the imports that did not load. Not a file, so it travels as

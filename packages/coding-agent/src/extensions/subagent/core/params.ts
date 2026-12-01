@@ -13,16 +13,30 @@ import type { SpawnRequest } from "../routing/apply.ts";
 import { typedSubagentsEnabled } from "../typed-output/index.ts";
 import type { SingleResult, SubagentDetails } from "./types.ts";
 
+const IsolationSchema = stringEnum(["none", "worktree"] as const, {
+	description: 'Override agent isolation for this call ("none" or "worktree").',
+});
+
+const MaxTurnsSchema = Type.Integer({
+	minimum: 1,
+	maximum: 200,
+	description: "Maximum assistant turns for this subagent run (1-200; overrides agent frontmatter).",
+});
+
 export const TaskItem = Type.Object({
 	agent: Type.String({ description: "Name of the agent to invoke" }),
 	task: Type.String({ description: "Task to delegate to the agent" }),
 	cwd: Type.Optional(Type.String({ description: "Working directory for the agent process" })),
+	isolation: Type.Optional(IsolationSchema),
+	maxTurns: Type.Optional(MaxTurnsSchema),
 });
 
 export const ChainItem = Type.Object({
 	agent: Type.String({ description: "Name of the agent to invoke" }),
 	task: Type.String({ description: "Task with optional {previous} placeholder for prior output" }),
 	cwd: Type.Optional(Type.String({ description: "Working directory for the agent process" })),
+	isolation: Type.Optional(IsolationSchema),
+	maxTurns: Type.Optional(MaxTurnsSchema),
 });
 
 const AgentScopeSchema = stringEnum(["user", "project", "both"] as const, {
@@ -33,6 +47,14 @@ const AgentScopeSchema = stringEnum(["user", "project", "both"] as const, {
 export const SubagentParams = Type.Object({
 	agent: Type.Optional(Type.String({ description: "Name of the agent to invoke (for single mode)" })),
 	task: Type.Optional(Type.String({ description: "Task to delegate (for single mode)" })),
+	fork: Type.Optional(
+		Type.Boolean({
+			description:
+				"Fork the current conversation (inheriting parent prompt, tools and history to reuse prompt cache). Single mode with task only; incompatible with agent, tasks, chain or resume.",
+		}),
+	),
+	isolation: Type.Optional(IsolationSchema),
+	maxTurns: Type.Optional(MaxTurnsSchema),
 	tasks: Type.Optional(Type.Array(TaskItem, { description: "Array of {agent, task} for parallel execution" })),
 	chain: Type.Optional(Type.Array(ChainItem, { description: "Array of {agent, task} for sequential execution" })),
 	agentScope: Type.Optional(AgentScopeSchema),

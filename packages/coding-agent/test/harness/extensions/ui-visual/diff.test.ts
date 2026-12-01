@@ -337,6 +337,24 @@ test("U23: diff de centenas de milhares de linhas não estoura a pilha no cálcu
 	assert.equal(run(diff).length, 300_000);
 });
 
+test("sanitização: escapa controles bidi (U+202E) e remove ANSI, CR e tags invisíveis preservando UTF-8", () => {
+	const rows = run(
+		"+1 \tbidi\u202Eok\r\x1b[31m\u{E0041}été 日本\n-2 \x1b]8;;https://evil\x07link\x1b]8;;\x07\u2066x\u2069\nraw\u202Ebad",
+		theme,
+		{},
+		80,
+	).map(plain);
+	assert.ok(rows[0].includes("   bidi<U+202E>okété 日本"), rows[0]);
+	assert.ok(rows[1].includes("link<U+2066>x<U+2069>"), rows[1]);
+	assert.ok(rows[2].includes("raw<U+202E>bad"), rows[2]);
+	for (const row of rows) {
+		assert.ok(!row.includes("\u202E"));
+		assert.ok(!row.includes("\r"));
+		assert.ok(!row.includes("\u{E0041}"));
+		assert.ok(!row.includes("\x1b"));
+	}
+});
+
 test("S02R1-4: renderDiff remove OSC, CSI, SGR e C0/C1 do texto do diff antes do realce e em mono", () => {
 	const evil = " 1 ctx\x1b]0;pwn\x07\x1b[2J\x1b[31mred\x1b[0m\r\x07\n+2 add\x1b]52;c;QQ==\x07\x1bPq#0\x1b\\\x9b2Jval";
 	const mono = { ...theme, fg: (_c: string, t: string) => t, bg: undefined };

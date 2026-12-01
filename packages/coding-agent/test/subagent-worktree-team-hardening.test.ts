@@ -3,7 +3,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanupAgentWorktree, createAgentWorktree, gitEnv } from "../src/extensions/subagent/core/worktree.ts";
+import { gitEnv } from "../src/core/worktree/git.ts";
+import { cleanupAgentWorktree, createAgentWorktree } from "../src/extensions/subagent/core/worktree.ts";
 import { createJsonlOutputParser } from "../src/extensions/subagent/fleet/background.ts";
 import { backgroundCompletionText, CLOSING_TEXT_OMITTED } from "../src/extensions/subagent/registry/registry-text.ts";
 import {

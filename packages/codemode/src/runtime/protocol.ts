@@ -24,7 +24,7 @@ export interface VmStartData {
 	 * the epoch) that moves only with delivered results, randomness from `seed`, no `WeakRef`, results applied in
 	 * `seq` order, and `started`/`idle` messages.
 	 */
-	deterministic?: { startedAt: number; seed: number };
+	deterministic?: { startedAt: number; seed: number; forbidNondeterministicGlobals?: boolean };
 }
 
 export interface WorkerData extends VmStartData {

@@ -32,8 +32,10 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { exportResourcesRoot } from "../../core/builtin-resources.ts";
+import { computePromptCacheSummary } from "../../core/cache-stats.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
+import { getTotalSessionUsage } from "../../core/usage-totals.ts";
 import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
 import { claudeEffortLevel } from "../_shared/model/effort.ts";
 import { approvalRecheck, isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
@@ -41,6 +43,7 @@ import { gitRoot } from "../_shared/project/project-root.ts";
 import { addDirFlagValue } from "../_shared/seams/add-dir-flag.ts";
 import { watchSettingsFiles } from "../_shared/settings/settings-watch.ts";
 import { PACKAGE_VERSION } from "../_shared/util/package-version.ts";
+import { resolveEffectivePermissionMode } from "../claude-compat/permissions/slot.ts";
 import { hookFiles, runHookCommand } from "../hooks/index.ts";
 import { readActiveStyleName, settingsFiles } from "../output-styles/index.ts";
 import { bridge as sectionBridge } from "../subagent/fleet-ui/section.ts";
@@ -87,19 +90,14 @@ function gitWorktreeName(cwd: string): string | undefined {
 	}
 }
 
-interface UsageEntry {
-	type: string;
-	message?: { usage?: { cost?: { total?: number } } };
+function sessionEntries(ctx: ExtensionContext) {
+	const entries = ctx.sessionManager.getEntries?.();
+	return entries && entries.length > 0 ? entries : ctx.sessionManager.getBranch();
 }
 
-/** Full branch walk: used only to (re)seed the running total, at session start
- * and on the events that reshape the branch. Renders read the total instead. */
-function sessionCost(ctx: ExtensionContext): number {
-	let total = 0;
-	for (const entry of ctx.sessionManager.getBranch() as UsageEntry[]) {
-		total += entry.message?.usage?.cost?.total ?? 0;
-	}
-	return total;
+/** Unified session usage totals across all entries (assistant, usage, toolResult, summaries). */
+function sessionUsageTotals(ctx: ExtensionContext) {
+	return getTotalSessionUsage(sessionEntries(ctx));
 }
 
 function formatCost(cost: number): string {
@@ -125,10 +123,11 @@ export default function statusLine(nycode: ExtensionAPI) {
 	let sessionCtx: ExtensionContext | undefined;
 	let commandLine: string | undefined;
 	let widgetShown = false;
-	let permissionMode = "default";
+	let planActive = false;
 	let sessionStartMs = Date.now();
-	// Running session cost; seeded and reseeded by sessionCost(), see below.
+	// Running session cost and cumulative output tokens; seeded via getTotalSessionUsage().
 	let costTotal = 0;
+	let totalOutputTokens = 0;
 	// The output-style settings chain and active style name, resolved once at
 	// session start: the chain's upward walk and per-file reads are too costly for
 	// every refresh tick. /output-style persists a choice straight to settings with
@@ -265,6 +264,9 @@ export default function statusLine(nycode: ExtensionAPI) {
 	function buildPayload(ctx: ExtensionContext): Record<string, unknown> {
 		const usage = ctx.getContextUsage() ?? { tokens: null, contextWindow: 0, percent: null };
 		const model = ctx.model as { id?: string; name?: string; provider?: string } | undefined;
+		const liveTotals = sessionUsageTotals(ctx);
+		if (liveTotals.cost > costTotal) costTotal = liveTotals.cost;
+		if (liveTotals.output > totalOutputTokens) totalOutputTokens = liveTotals.output;
 		// Refresh the cached style name only when a turn boundary may have changed it.
 		if (styleDirty) {
 			styleName = readActiveStyleName(styleFiles);
@@ -303,7 +305,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 			context_window: contextWindowField(usage),
 			// The true combined total when a message usage is known, else the input-side estimate.
 			exceeds_200k_tokens: (lastUsage?.totalTokens ?? usage.tokens ?? 0) > 200_000,
-			permission_mode: permissionMode,
+			permission_mode: resolveEffectivePermissionMode(planActive),
 		};
 		addOptionalFields(ctx, payload);
 		return payload;
@@ -319,11 +321,10 @@ export default function statusLine(nycode: ExtensionAPI) {
 			used_percentage: usage.percent,
 			remaining_percentage: usage.percent === null ? null : 100 - usage.percent,
 			total_input_tokens: usage.tokens,
-			// The per-component breakdown from the last message's usage, which
-			// ctx.getContextUsage() (input-side estimate only) cannot provide.
+			// Cumulative session output tokens; current_usage carries the latest turn's breakdown.
 			// Present before the first response too, as Claude sends them: a script
 			// reading current_usage gets null rather than undefined.
-			total_output_tokens: lastUsage?.output ?? 0,
+			total_output_tokens: totalOutputTokens,
 			current_usage: lastUsage
 				? {
 						input_tokens: lastUsage.input,
@@ -356,6 +357,18 @@ export default function statusLine(nycode: ExtensionAPI) {
 		if (rateLimits) {
 			const live = liveRateLimits(rateLimits);
 			if (live) payload.rate_limits = live;
+		}
+		if (ctx.modelRegistry && ctx.sessionManager.getEntries) {
+			const summary = computePromptCacheSummary(ctx.sessionManager.getEntries(), {
+				getModel: (provider, modelId) => ctx.modelRegistry.find(provider, modelId),
+			});
+			if (summary.hitRate !== undefined || summary.missCount > 0) {
+				payload.prompt_cache = {
+					hit_rate: summary.hitRate ?? null,
+					miss_count: summary.missCount,
+					last_miss_cause: summary.lastMissCause ?? null,
+				};
+			}
 		}
 	}
 
@@ -447,7 +460,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 
 	nycode.events.on(PLAN_MODE_CHANNEL, (data) => {
 		if (!isPlanModeState(data)) return;
-		permissionMode = data.active ? "plan" : "default";
+		planActive = data.active;
 		scheduleRefresh();
 	});
 
@@ -503,6 +516,7 @@ export default function statusLine(nycode: ExtensionAPI) {
 		if (!usage) return;
 		lastUsage = usage;
 		costTotal += usage.cost?.total ?? 0;
+		totalOutputTokens += usage.output ?? 0;
 		// Claude re-runs the status line after each assistant message.
 		scheduleRefresh();
 	});
@@ -535,9 +549,11 @@ export default function statusLine(nycode: ExtensionAPI) {
 		rateLimitsProvider = undefined;
 		rateLimitWarned = false;
 		clearInterval(refreshTimer);
-		// Seed the running cost from the branch: a resumed or forked session starts
-		// with history, and message_end only accumulates from here on.
-		costTotal = sessionCost(ctx);
+		// Seed running totals from all session entries: a resumed or forked session starts
+		// with history, and message_end accumulates from here on.
+		const initialTotals = sessionUsageTotals(ctx);
+		costTotal = initialTotals.cost;
+		totalOutputTokens = initialTotals.output;
 		// Reading config must never open a trust dialog: several extensions resolve
 		// approval at session start, and a second prompt stacks over the first and eats
 		// the keys meant for it. An undecided project simply skips project settings.
@@ -653,17 +669,21 @@ export default function statusLine(nycode: ExtensionAPI) {
 	});
 
 	nycode.on("session_compact", (_event, ctx) => {
-		// Compaction replaces the branch entries; reseed the total from what remains. The last
+		// Compaction replaces the branch entries; reseed totals from full session history. The last
 		// response's usage describes the context that was just replaced: Claude sends
 		// current_usage null until the next API call.
-		costTotal = sessionCost(ctx);
+		const totals = sessionUsageTotals(ctx);
+		costTotal = totals.cost;
+		totalOutputTokens = totals.output;
 		lastUsage = undefined;
 		scheduleRefresh();
 	});
 
 	nycode.on("session_tree", (_event, ctx) => {
 		// Tree navigation swaps the branch wholesale with no message_end events.
-		costTotal = sessionCost(ctx);
+		const totals = sessionUsageTotals(ctx);
+		costTotal = totals.cost;
+		totalOutputTokens = totals.output;
 	});
 
 	nycode.on("session_shutdown", () => {

@@ -1,9 +1,20 @@
-/** Exportação OTLP JSON: TracesData em JSON Lines (arquivo com rotação) e POST OTLP/HTTP opcional. Puro (sem nycode). */
+/** Exportação OTLP JSON: TracesData em JSON Lines (arquivo com rotação) e POST OTLP/HTTP para traces, metrics e logs. */
 
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import {
+	type OtlpLogRecord,
+	type OtlpMetricInput,
+	type OtlpSpanInput,
+	parseOtelHeaders,
+	toOtlpLogs,
+	toOtlpMetrics,
+	toOtlpTraces,
+} from "@nycode/ai";
 import { rotacionar } from "../registro.ts";
 import type { Attrs, Span } from "./trilha.ts";
+
+const SCOPE = { name: "nycode.diagnostico" } as const;
 
 /** Limite máximo de bytes por requisição HTTP OTLP exportada (4 MiB). */
 export const MAX_OTLP_PAYLOAD_BYTES = 4 * 1024 * 1024;
@@ -48,62 +59,55 @@ function redigirSpan(s: Span, extras: readonly RedatorTelemetria[]): Span {
 	};
 }
 
-type Valor = { stringValue: string } | { intValue: string } | { doubleValue: number } | { boolValue: boolean };
-
-const valor = (v: Attrs[string]): Valor => {
-	if (typeof v === "boolean") return { boolValue: v };
-	if (typeof v === "number") {
-		if (!Number.isFinite(v)) return { stringValue: String(v) }; // JSON não representa NaN/Infinity
-		return Number.isInteger(v) ? { intValue: String(v) } : { doubleValue: v };
+/** Redige o corpo e os atributos de texto de um registro de log exportado. */
+function redigirLog(r: OtlpLogRecord, extras: readonly RedatorTelemetria[]): OtlpLogRecord {
+	if (!r.attributes) return { ...r, body: redigirTextoTelemetria(r.body, extras) };
+	const attributes: NonNullable<OtlpLogRecord["attributes"]> & Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(r.attributes)) {
+		attributes[k] = typeof v === "string" ? redigirTextoTelemetria(v, extras) : v;
 	}
-	return { stringValue: String(v) };
-};
-const attrs = (a: Record<string, string | number | boolean>) =>
-	Object.entries(a).map(([key, v]) => ({ key, value: valor(v) }));
-const nanos = (ms: number) => (BigInt(Math.trunc(ms)) * 1_000_000n).toString();
+	return { ...r, body: redigirTextoTelemetria(r.body, extras), attributes };
+}
+
+function toSpanInput(s: Span): OtlpSpanInput {
+	return {
+		traceId: s.traceId,
+		spanId: s.spanId,
+		parentSpanId: s.parentId,
+		name: s.nome,
+		kind: s.nome.startsWith("chat ") ? 3 : 1,
+		startTimeMs: s.inicio,
+		endTimeMs: s.tipo === "evento" ? s.inicio : (s.fim ?? s.inicio),
+		attributes: s.attrs,
+		status: s.erro !== undefined ? { code: 2, message: s.erro } : { code: 1 },
+	};
+}
 
 /** TracesData do OTLP/JSON; evento tem fim = início; kind 3 (CLIENT) para `chat …`, senão 1 (INTERNAL). */
 export function paraOtlp(spans: Span[], recurso: Record<string, string>): object {
-	return {
-		resourceSpans: [
-			{
-				resource: { attributes: Object.entries(recurso).map(([key, v]) => ({ key, value: { stringValue: v } })) },
-				scopeSpans: [
-					{
-						scope: { name: "nycode.diagnostico" },
-						spans: spans.map((s) => ({
-							traceId: s.traceId,
-							spanId: s.spanId,
-							...(s.parentId ? { parentSpanId: s.parentId } : {}),
-							name: s.nome,
-							kind: s.nome.startsWith("chat ") ? 3 : 1,
-							startTimeUnixNano: nanos(s.inicio),
-							endTimeUnixNano: nanos(s.tipo === "evento" ? s.inicio : (s.fim ?? s.inicio)),
-							attributes: attrs(s.attrs),
-							status: s.erro !== undefined ? { code: 2, message: s.erro } : { code: 1 },
-						})),
-					},
-				],
-			},
-		],
-	};
+	return toOtlpTraces(spans.map(toSpanInput), recurso, SCOPE);
 }
 
 /** `OTEL_EXPORTER_OTLP_HEADERS`: `k=v,k2=v2`; pares sem `=` ou sem chave são ignorados. */
 export function lerHeaders(v: string | undefined): Record<string, string> {
-	const r: Record<string, string> = {};
-	for (const par of (v ?? "").split(",")) {
-		const i = par.indexOf("=");
-		const k = i > 0 ? par.slice(0, i).trim() : "";
-		if (k) r[k] = par.slice(i + 1).trim();
-	}
-	return r;
+	return parseOtelHeaders(v);
 }
 
 export interface OpcoesExportador {
 	arquivo?: string;
 	endpoint?: string;
+	endpoints?: {
+		traces?: string;
+		metrics?: string;
+		logs?: string;
+	};
 	headers?: Record<string, string>;
+	signalHeaders?: {
+		traces?: Record<string, string>;
+		metrics?: Record<string, string>;
+		logs?: Record<string, string>;
+	};
+	headersProvider?: () => Promise<Record<string, string>>;
 	recurso: Record<string, string>;
 	fetch?: typeof fetch;
 	lote?: number;
@@ -113,6 +117,21 @@ export interface OpcoesExportador {
 	redatores?: readonly RedatorTelemetria[];
 	aoFalhar?: (msg: string) => void;
 	filtro?: (s: Span) => Span;
+	coletarMetricas?: () => OtlpMetricInput[];
+}
+
+function validarEndpoint(raw: string | undefined, falhar: (msg: string) => void): string | undefined {
+	const trimmed = raw?.trim();
+	if (!trimmed) return undefined;
+	try {
+		const u = new URL(trimmed);
+		if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error(u.protocol);
+		if (u.username || u.password) throw new Error("credentials-in-url");
+		return trimmed;
+	} catch {
+		falhar("endpoint OTLP inválido (só http: e https:, sem credenciais na URL)");
+		return undefined;
+	}
 }
 
 export function criarExportador(o: OpcoesExportador) {
@@ -123,6 +142,7 @@ export function criarExportador(o: OpcoesExportador) {
 	const redatores: RedatorTelemetria[] = [...(o.redatores ?? [])];
 	const dito = new Set<string>();
 	let fila: Span[] = [];
+	let filaLogs: OtlpLogRecord[] = [];
 	let preparado = false;
 
 	const falhar = (msg: string) => {
@@ -135,18 +155,14 @@ export function criarExportador(o: OpcoesExportador) {
 		}
 	};
 
-	const endpointTrimmed = o.endpoint?.trim();
-	let url: string | undefined;
-	if (endpointTrimmed) {
-		try {
-			const u = new URL(endpointTrimmed);
-			if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error(u.protocol);
-			if (u.username || u.password) throw new Error("credentials-in-url");
-			url = `${endpointTrimmed.replace(/\/+$/, "")}/v1/traces`;
-		} catch {
-			falhar("endpoint OTLP inválido (só http: e https:, sem credenciais na URL)");
-		}
-	}
+	const legacyBase = o.endpoint ? validarEndpoint(o.endpoint, falhar) : undefined;
+	const tracesUrl = o.endpoints
+		? validarEndpoint(o.endpoints.traces, falhar)
+		: legacyBase
+			? `${legacyBase.replace(/\/+$/, "")}/v1/traces`
+			: undefined;
+	const metricsUrl = o.endpoints ? validarEndpoint(o.endpoints.metrics, falhar) : undefined;
+	const logsUrl = o.endpoints ? validarEndpoint(o.endpoints.logs, falhar) : undefined;
 
 	const gravar = (linha: string) => {
 		const a = o.arquivo;
@@ -163,25 +179,26 @@ export function criarExportador(o: OpcoesExportador) {
 		}
 	};
 
-	const enviar = async (corpo: string) => {
-		if (!url) return;
+	const enviar = async (targetUrl: string, corpo: string, extraHeaders: Record<string, string>) => {
 		const payloadBytes = Buffer.byteLength(corpo, "utf-8");
 		if (payloadBytes > maxPayloadBytes) {
-			falhar(`OTLP ${url}: payload excedeu teto de ${maxPayloadBytes} bytes (${payloadBytes} bytes descartados)`);
+			falhar(
+				`OTLP ${targetUrl}: payload excedeu teto de ${maxPayloadBytes} bytes (${payloadBytes} bytes descartados)`,
+			);
 			return;
 		}
 		try {
 			const f = o.fetch ?? globalThis.fetch;
-			const r = await f(url, {
+			const r = await f(targetUrl, {
 				method: "POST",
-				headers: { ...o.headers, "content-type": "application/json" },
+				headers: { ...o.headers, ...extraHeaders, "content-type": "application/json" },
 				body: corpo,
 				redirect: "error",
 				signal: AbortSignal.timeout(5000),
 			});
-			if (!r.ok) falhar(`OTLP ${url}: HTTP ${r.status}`);
+			if (!r.ok) falhar(`OTLP ${targetUrl}: HTTP ${r.status}`);
 		} catch (e) {
-			falhar(`OTLP ${url}: ${e instanceof Error ? e.message : String(e)}`);
+			falhar(`OTLP ${targetUrl}: ${e instanceof Error ? e.message : String(e)}`);
 		}
 	};
 
@@ -193,9 +210,29 @@ export function criarExportador(o: OpcoesExportador) {
 			fila.push(s);
 			if (fila.length > limite) fila = fila.slice(fila.length - limite);
 		},
+		enfileirarLog(record: OtlpLogRecord): void {
+			filaLogs.push(record);
+			if (filaLogs.length > limite) filaLogs = filaLogs.slice(filaLogs.length - limite);
+		},
 		async descarregar(): Promise<void> {
 			const pegos = fila; // troca síncrona: chamadas concorrentes veem a fila vazia
 			fila = [];
+			const logsPegos = filaLogs;
+			filaLogs = [];
+			const metricasPegas = metricsUrl && o.coletarMetricas ? o.coletarMetricas() : [];
+
+			const needsNetwork =
+				(tracesUrl !== undefined && pegos.length > 0) ||
+				(metricsUrl !== undefined && metricasPegas.length > 0) ||
+				(logsUrl !== undefined && logsPegos.length > 0);
+
+			let dynamicHeaders: Record<string, string> = {};
+			if (needsNetwork && o.headersProvider) {
+				try {
+					dynamicHeaders = await o.headersProvider();
+				} catch {}
+			}
+
 			try {
 				const recursoRedigido: Record<string, string> = {};
 				for (const [k, v] of Object.entries(o.recurso)) {
@@ -204,8 +241,8 @@ export function criarExportador(o: OpcoesExportador) {
 				for (let i = 0; i < pegos.length; i += lote) {
 					const parte = pegos.slice(i, i + lote);
 					gravar(JSON.stringify(paraOtlp(parte, o.recurso)));
-					if (url) {
-						const filtrados = o.filtro
+					if (tracesUrl) {
+						const rede = o.filtro
 							? parte.map((s) => {
 									try {
 										return o.filtro!(s);
@@ -214,8 +251,34 @@ export function criarExportador(o: OpcoesExportador) {
 									}
 								})
 							: parte;
-						const redigidos = filtrados.map((s) => redigirSpan(s, redatores));
-						await enviar(JSON.stringify(paraOtlp(redigidos, recursoRedigido)));
+						await enviar(
+							tracesUrl,
+							JSON.stringify(
+								paraOtlp(
+									rede.map((sp) => redigirSpan(sp, redatores)),
+									recursoRedigido,
+								),
+							),
+							{
+								...o.signalHeaders?.traces,
+								...dynamicHeaders,
+							},
+						);
+					}
+				}
+				if (metricsUrl && metricasPegas.length > 0) {
+					await enviar(metricsUrl, JSON.stringify(toOtlpMetrics(metricasPegas, recursoRedigido, SCOPE)), {
+						...o.signalHeaders?.metrics,
+						...dynamicHeaders,
+					});
+				}
+				if (logsUrl && logsPegos.length > 0) {
+					for (let i = 0; i < logsPegos.length; i += lote) {
+						const parteLogs = logsPegos.slice(i, i + lote).map((r) => redigirLog(r, redatores));
+						await enviar(logsUrl, JSON.stringify(toOtlpLogs(parteLogs, recursoRedigido, SCOPE)), {
+							...o.signalHeaders?.logs,
+							...dynamicHeaders,
+						});
 					}
 				}
 			} catch (e) {
