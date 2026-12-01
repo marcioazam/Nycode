@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 import type { Skill } from "../src/core/skills.ts";
 import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
-import { buildSystemPrompt } from "../src/core/system-prompt.ts";
+import {
+	buildDynamicPromptSections,
+	buildSystemPrompt,
+	buildSystemPromptSections,
+	SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
+} from "../src/core/system-prompt.ts";
 
 const testSkill: Skill = {
 	name: "test-skill",
@@ -250,6 +255,60 @@ describe("buildSystemPrompt", () => {
 			expect(build(["read", "bash"])).toContain("\nLoad a skill's file when the task matches its description.");
 			expect(build(["read"])).toContain("Use bash to load a skill's file");
 			expect(build([])).toContain("Use the read tool to load a skill's file");
+		});
+	});
+
+	describe("dynamic boundary and excluded dynamic sections", () => {
+		test("omits SYSTEM_PROMPT_DYNAMIC_BOUNDARY by default and emits it only when includeDynamicBoundary is true", () => {
+			const baseOpts = {
+				selectedTools: ["read"],
+				contextFiles: [{ path: "/tmp/AGENTS.md", content: "Project rule." }],
+				skills: [testSkill],
+				cwd: "/tmp/work",
+			};
+			const withoutBoundary = buildSystemPrompt(baseOpts);
+			expect(withoutBoundary).not.toContain(SYSTEM_PROMPT_DYNAMIC_BOUNDARY);
+
+			const withBoundary = buildSystemPrompt({ ...baseOpts, includeDynamicBoundary: true });
+			const boundaryIdx = withBoundary.indexOf(SYSTEM_PROMPT_DYNAMIC_BOUNDARY);
+			expect(boundaryIdx).toBeGreaterThan(0);
+			expect(withBoundary.indexOf("<docs>")).toBeLessThan(boundaryIdx);
+			expect(withBoundary.indexOf("<project_context>")).toBeGreaterThan(boundaryIdx);
+			expect(withBoundary.indexOf("<skills>")).toBeGreaterThan(boundaryIdx);
+			expect(withBoundary.indexOf("<cwd>")).toBeGreaterThan(boundaryIdx);
+		});
+
+		test("omits dynamic sections when excludeDynamicSections is true and formats them via buildDynamicPromptSections", () => {
+			const opts = {
+				selectedTools: ["read"],
+				appendSystemPrompt: "Extra user note.",
+				contextFiles: [{ path: "/tmp/AGENTS.md", content: "Project rule." }],
+				skills: [testSkill],
+				sections: { custom_note: "Session-specific." },
+				cwd: "/tmp/work",
+				includeDynamicBoundary: true,
+				excludeDynamicSections: true,
+			};
+			const sections = buildSystemPromptSections(opts);
+			expect(Object.keys(sections)).toEqual(["preamble", "tools", "rules", "docs"]);
+
+			const prompt = buildSystemPrompt(opts);
+			expect(prompt).not.toContain(SYSTEM_PROMPT_DYNAMIC_BOUNDARY);
+			expect(prompt).not.toContain("<addendum>");
+			expect(prompt).not.toContain("<project_context>");
+			expect(prompt).not.toContain("<skills>");
+			expect(prompt).not.toContain("<cwd>");
+			expect(prompt).not.toContain("<custom_note>");
+
+			const reminder = buildDynamicPromptSections(opts);
+			expect(reminder).toBeDefined();
+			expect(reminder?.startsWith("<system-reminder>\n")).toBe(true);
+			expect(reminder?.endsWith("\n</system-reminder>")).toBe(true);
+			expect(reminder).toContain("<addendum>\nExtra user note.\n</addendum>");
+			expect(reminder).toContain("<project_context>");
+			expect(reminder).toContain("<skills>");
+			expect(reminder).toContain("<cwd>\n/tmp/work\n</cwd>");
+			expect(reminder).toContain("<custom_note>\nSession-specific.\n</custom_note>");
 		});
 	});
 });

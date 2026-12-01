@@ -90,7 +90,7 @@ describe("http dispatcher", () => {
 		vi.restoreAllMocks();
 	});
 
-	it("tunnels proxied HTTP origins", async () => {
+	it("tunnels proxied HTTP origins and sends loopback origins direct even with HTTP_PROXY", async () => {
 		const origin = http.createServer((_request, response) => {
 			response.end("origin");
 		});
@@ -128,15 +128,20 @@ describe("http dispatcher", () => {
 		configureHttpDispatcher();
 		const dispatcher = undici.getGlobalDispatcher();
 		try {
-			const originUrl = `http://127.0.0.1:${originAddress.port}/v1/chat/completions`;
+			// Loopback targets always bypass the proxy (http-proxy-policy.ts); a non-loopback name goes through it,
+			// and the test proxy connects every CONNECT to the local origin, so no DNS lookup happens.
+			const originUrl = `http://origin.test:${originAddress.port}/v1/chat/completions`;
 			await expect(undici.fetch(originUrl).then((response) => response.text())).resolves.toBe("origin");
 			await expect(undici.fetch(originUrl).then((response) => response.text())).resolves.toBe("origin");
 			expect(proxyRequestLines).not.toHaveLength(0);
 			expect(proxyRequestLines).toEqual(
-				expect.arrayContaining([
-					expect.stringMatching(`^CONNECT 127\\.0\\.0\\.1:${originAddress.port} HTTP/1\\.1$`),
-				]),
+				expect.arrayContaining([expect.stringMatching(`^CONNECT origin\\.test:${originAddress.port} HTTP/1\\.1$`)]),
 			);
+			// Achado 26 contract: a loopback target never goes through the proxy, NO_PROXY or not.
+			const proxiedRequests = proxyRequestLines.length;
+			const loopbackUrl = `http://127.0.0.1:${originAddress.port}/v1/chat/completions`;
+			await expect(undici.fetch(loopbackUrl).then((response) => response.text())).resolves.toBe("origin");
+			expect(proxyRequestLines).toHaveLength(proxiedRequests);
 		} finally {
 			await dispatcher.close();
 			undici.setGlobalDispatcher(originalDispatcher);

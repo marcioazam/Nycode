@@ -83,6 +83,8 @@ describe("bash tool semantic exit codes", () => {
 	});
 
 	it("is off without NYCODE_BASH_SEMANTIC_EXIT=1", async () => {
+		// The always-on classifier (bash-exit.ts) also reads exit 1 of rg as a result; its rollback switch isolates this layer.
+		vi.stubEnv("NYCODE_BASH_BENIGN_EXIT1", "0");
 		expect((await run("rg nonexistent", 1, {})).isError).toBe(true);
 	});
 

@@ -15,7 +15,18 @@ import {
 } from "../lifecycle.ts";
 import { allCommands, matchingCommands, passesIfFilter } from "../matcher.ts";
 import { type HookRunner, timeoutMs } from "../runners.ts";
+import { extendedHooksEnabled } from "./fs-worktree-events.ts";
 import { ralphStopMatchers } from "./ralph-stop.ts";
+
+function classifyStopFailure(errorMessage: string | undefined): string {
+	const msg = (errorMessage ?? "").toLowerCase();
+	if (/rate.?limit|429|too many requests|overloaded/.test(msg)) return "rate_limit";
+	if (/auth|401|403|api.?key|unauthorized|forbidden/.test(msg)) return "authentication_failed";
+	if (/billing|credit|quota|payment|402/.test(msg)) return "billing_error";
+	if (/payload|too large|413|context|invalid.?request|400/.test(msg)) return "invalid_request";
+	if (/5\d\d|internal|server.?error|service unavailable/.test(msg)) return "server_error";
+	return "unknown";
+}
 
 export interface StopEventDeps {
 	getConfig: () => HooksConfig;
@@ -135,6 +146,26 @@ export function registerStopEvents(nycode: ExtensionAPI, deps: StopEventDeps): S
 
 		// Stop is the main agent's event; the child's completion was handled above.
 		if (inSubagentChild()) return;
+		const turnMessages =
+			(event as { messages?: Array<{ role: string; content: unknown; stopReason?: string; errorMessage?: string }> })
+				.messages ?? [];
+		const lastAssistant = [...turnMessages].reverse().find((message) => message.role === "assistant");
+		if (extendedHooksEnabled() && lastAssistant?.stopReason === "error") {
+			const errorType = classifyStopFailure(lastAssistant.errorMessage);
+			const failCmds = matchingCommands(getConfig().StopFailure, [errorType]);
+			if (failCmds.length > 0) {
+				const lastText = lastAssistantText(turnMessages);
+				const failPayload = {
+					hook_event_name: "StopFailure",
+					error: errorType,
+					...(lastAssistant.errorMessage ? { error_details: lastAssistant.errorMessage } : {}),
+					...(lastText ? { last_assistant_message: lastText } : {}),
+				};
+				await runNotifyHooks(failCmds, failPayload, boundRunner(ctx)).catch(() => {});
+			}
+			stopHookActive = false;
+			return;
+		}
 		// Stop has no matcher support (a stray matcher is ignored, as Claude documents)
 		// and an `if`-carrying hook never runs on a non-tool event.
 		const stop = [...(getConfig().Stop ?? []), ...(userHooksAllowed() ? ralphStopMatchers(ctx.cwd) : [])];

@@ -26,6 +26,7 @@ import {
 } from "../system-prompt.ts";
 import { TOOL_TIMEOUTS_MS } from "../tools/timeouts.ts";
 import type { VirtualModelDefinition } from "../virtual-models.ts";
+import { dispatchTieredToolCall, hasCustomTiers, sortExtensionsByTier } from "./isolation/tiers.ts";
 import type {
 	AgentBeforeSettleEvent,
 	BeforeAgentStartCustomEvent,
@@ -275,7 +276,8 @@ export async function emitSessionShutdownEvent(
 }
 
 function snapshotEventHandlers(extensions: Extension[], event: ExtensionEvent["type"]) {
-	return extensions.map((ext) => ({ ext, handlers: ext.handlers.get(event)?.slice() ?? [] }));
+	const ordered = hasCustomTiers(extensions) ? sortExtensionsByTier(extensions) : extensions;
+	return ordered.map((ext) => ({ ext, handlers: ext.handlers.get(event)?.slice() ?? [] }));
 }
 
 function sameMessages(left: AgentMessage[], right: AgentMessage[]): boolean {
@@ -386,6 +388,7 @@ export class ExtensionRunner {
 		normalizeBuildSystemPromptOptions({ cwd: this.cwd });
 	private executeToolFn: ExtensionContextActions["executeTool"];
 	private getCallableToolsFn: () => readonly AgentTool[] = () => [];
+	private completeSideQuestionFn: ExtensionContextActions["completeSideQuestion"];
 	/** Registered MCP servers already reported as unhandled. */
 	private readonly reportedMcpServers = new Set<string>();
 	private newSessionHandler: NewSessionHandler = async () => ({ cancelled: false });
@@ -435,6 +438,7 @@ export class ExtensionRunner {
 		this.runtime.sendMessage = actions.sendMessage;
 		this.runtime.sendUserMessage = actions.sendUserMessage;
 		this.runtime.appendEntry = actions.appendEntry;
+		this.runtime.appendUsage = actions.appendUsage ?? (() => {});
 		this.runtime.setSessionName = actions.setSessionName;
 		this.runtime.getSessionName = actions.getSessionName;
 		this.runtime.setLabel = actions.setLabel;
@@ -465,6 +469,7 @@ export class ExtensionRunner {
 			contextActions.getSystemPromptOptions ?? (() => normalizeBuildSystemPromptOptions({ cwd: this.cwd }));
 		this.executeToolFn = contextActions.executeTool;
 		this.getCallableToolsFn = contextActions.getCallableTools ?? (() => []);
+		this.completeSideQuestionFn = contextActions.completeSideQuestion;
 
 		// Servers registered from now on reach the extension that connects them right away. Servers
 		// registered during loading are read on session_start.
@@ -738,7 +743,16 @@ export class ExtensionRunner {
 		if (!this.staleMessage) {
 			this.staleMessage = message;
 			this.runtime.invalidate(message);
+			void this.disposeIsolatedExtensions().catch(() => undefined);
 		}
+	}
+
+	async disposeIsolatedExtensions(): Promise<void> {
+		const disposers = this.extensions
+			.map((ext) => ext.disposeWorker)
+			.filter((dispose): dispose is () => Promise<void> => dispose !== undefined);
+		if (disposers.length === 0) return;
+		await Promise.allSettled(disposers.map((dispose) => dispose()));
 	}
 
 	private assertActive(): void {
@@ -809,8 +823,17 @@ export class ExtensionRunner {
 	/** Renderers of calls to `toolName`: extension resolvers in load order, then `base`. */
 	resolveToolRenderers(toolName: string, base: () => ToolRenderers | undefined): ToolRenderers | undefined {
 		const resolvers = this.extensions.flatMap((ext) => ext.toolRenderers ?? []);
-		const resolve = (index: number): ToolRenderers | undefined =>
-			index < resolvers.length ? resolvers[index](toolName, () => resolve(index + 1)) : base();
+		const resolve = (index: number): ToolRenderers | undefined => {
+			if (index >= resolvers.length) return base();
+			let nextCalled = false;
+			return resolvers[index](toolName, () => {
+				if (nextCalled) {
+					throw new Error("next() called multiple times in tool renderer chain");
+				}
+				nextCalled = true;
+				return resolve(index + 1);
+			});
+		};
 		return resolve(0);
 	}
 
@@ -1043,6 +1066,13 @@ export class ExtensionRunner {
 			this.assertActive();
 			return this.reloadHandler();
 		};
+		if (this.completeSideQuestionFn) {
+			const completeSideQuestion = this.completeSideQuestionFn;
+			context.completeSideQuestion = (question, options) => {
+				this.assertActive();
+				return completeSideQuestion(question, options);
+			};
+		}
 		return context;
 	}
 
@@ -1315,6 +1345,9 @@ export class ExtensionRunner {
 
 	async emitToolCall(event: ToolCallEvent): Promise<ToolCallEventResult | undefined> {
 		const ctx = this.createContext();
+		if (hasCustomTiers(this.extensions)) {
+			return dispatchTieredToolCall(this.extensions, event, ctx);
+		}
 		let result: ToolCallEventResult | undefined;
 
 		for (const { ext, handlers } of snapshotEventHandlers(this.extensions, "tool_call")) {

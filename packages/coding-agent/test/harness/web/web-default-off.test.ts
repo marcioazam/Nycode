@@ -11,11 +11,19 @@ import { builtInExtensions } from "../../../src/extensions/index.ts";
 let root: string;
 let cwd: string;
 let agentDir: string;
-let savedKeep: string | undefined;
+const SEARCH_ENV_KEYS = [
+	"NYCODE_KEEP_WEB_SEARCH",
+	"NYCODE_OFFLINE",
+	"TAVILY_API_KEY",
+	"BRAVE_SEARCH_API_KEY",
+	"EXA_API_KEY",
+	"SEARXNG_URL",
+] as const;
+let savedEnv: Record<string, string | undefined>;
 
 beforeEach(() => {
-	savedKeep = process.env.NYCODE_KEEP_WEB_SEARCH;
-	delete process.env.NYCODE_KEEP_WEB_SEARCH;
+	savedEnv = Object.fromEntries(SEARCH_ENV_KEYS.map((key) => [key, process.env[key]]));
+	for (const key of SEARCH_ENV_KEYS) delete process.env[key];
 	root = mkdtempSync(join(tmpdir(), "nycode-web-"));
 	cwd = join(root, "project");
 	agentDir = join(root, "agent");
@@ -24,8 +32,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	if (savedKeep === undefined) delete process.env.NYCODE_KEEP_WEB_SEARCH;
-	else process.env.NYCODE_KEEP_WEB_SEARCH = savedKeep;
+	for (const key of SEARCH_ENV_KEYS) {
+		const value = savedEnv[key];
+		if (value === undefined) delete process.env[key];
+		else process.env[key] = value;
+	}
 	vi.unstubAllGlobals();
 	rmSync(root, { recursive: true });
 });

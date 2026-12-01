@@ -1,6 +1,9 @@
 import { constants } from "fs";
-import { access as fsAccess, readFile as fsReadFile, stat as fsStat, writeFile as fsWriteFile } from "fs/promises";
+import { access as fsAccess, readFile as fsReadFile, stat as fsStat } from "fs/promises";
 import { type Static, Type } from "typebox";
+import { TextDecoder } from "util";
+import { atomicWriteFile } from "../../utils/atomic-write.ts";
+import { assertSafeLocalFilePath } from "../../utils/safe-file-io.ts";
 import { splitBom } from "../../utils/text.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import {
@@ -12,6 +15,7 @@ import {
 } from "./edit-diff.ts";
 import { stripLineNumberPrefixes } from "./edit-line-prefix.ts";
 import { withFileMutationQueue } from "./file-mutation-queue.ts";
+import type { FileReadState, ReadBeforeEditMode } from "./file-read-state.ts";
 import { type FileStamp, readBeforeEditEnabled, recordWrite, staleReadReason } from "./file-read-state.ts";
 import { resolveToCwd } from "./path-utils.ts";
 import { type EditRenderState, editRenderers } from "./renderers/edit.ts";
@@ -21,9 +25,14 @@ const replaceEditSchema = Type.Object(
 	{
 		oldText: Type.String({
 			description:
-				"Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call.",
+				"Exact text for one targeted replacement. It must be unique in the original file (unless replaceAll is true) and must not overlap with any other edits[].oldText in the same call.",
 		}),
 		newText: Type.String({ description: "Replacement text for this targeted edit." }),
+		replaceAll: Type.Optional(
+			Type.Boolean({
+				description: "Replace every non-overlapping occurrence of oldText in the file (default: false)",
+			}),
+		),
 	},
 	{},
 );
@@ -43,17 +52,13 @@ export const editToolSystemPromptContribution = {
 	snippet: "Make precise file edits with exact text replacement, including multiple disjoint edits in one call",
 	guidelines: [
 		"Use edit for targeted changes. Batch changes to one file in a single call.",
-		"Each edits[].oldText must exactly and uniquely match the original file. Keep matches short and non-overlapping; merge nearby changes without including large unchanged regions.",
+		"Each edits[].oldText must exactly and uniquely match the original file (or set replaceAll: true to replace every occurrence). Keep matches short and non-overlapping; merge nearby changes without including large unchanged regions.",
 	],
 } as const;
 
 export type EditToolInput = Static<typeof editSchema>;
-type LegacyEditToolInput = EditToolInput & {
-	oldText?: unknown;
-	newText?: unknown;
-};
 
-type SingleEditInput = { oldText: string; newText: string };
+type SingleEditInput = { oldText: string; newText: string; replaceAll?: boolean };
 
 function isSingleEditInput(value: unknown): value is SingleEditInput {
 	if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -61,7 +66,28 @@ function isSingleEditInput(value: unknown): value is SingleEditInput {
 	}
 
 	const edit = value as Record<string, unknown>;
-	return typeof edit.oldText === "string" && typeof edit.newText === "string";
+	const hasCanonical = typeof edit.oldText === "string" && typeof edit.newText === "string";
+	const hasSnake = typeof edit.old_string === "string" && typeof edit.new_string === "string";
+	return hasCanonical || hasSnake;
+}
+
+function normalizeEditItem(value: unknown): { changed: boolean; value: unknown } {
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		return { changed: false, value };
+	}
+	const item = value as Record<string, unknown>;
+	const hasAlias = "old_string" in item || "new_string" in item || "replace_all" in item;
+	if (!hasAlias) {
+		return { changed: false, value };
+	}
+	const oldText = item.oldText ?? item.old_string;
+	const newText = item.newText ?? item.new_string;
+	const replaceAll = item.replaceAll ?? item.replace_all;
+	const normalized: Record<string, unknown> = { oldText, newText };
+	if (replaceAll !== undefined) {
+		normalized.replaceAll = replaceAll;
+	}
+	return { changed: true, value: normalized };
 }
 
 export interface EditToolDetails {
@@ -80,8 +106,10 @@ export interface EditToolDetails {
 export interface EditOperations {
 	/** Read file contents as a Buffer */
 	readFile: (absolutePath: string) => Promise<Buffer>;
-	/** Write content to a file */
+	/** Write UTF-8 content to a file */
 	writeFile: (absolutePath: string, content: string) => Promise<void>;
+	/** Optional raw buffer writer for non-UTF-8 encodings such as UTF-16 LE with BOM */
+	writeBuffer?: (absolutePath: string, content: Uint8Array) => Promise<void>;
 	/** Check if file is readable and writable (throw if not) */
 	access: (absolutePath: string) => Promise<void>;
 	/** Modification time and size, for read-before-edit. Without it that check is skipped. */
@@ -90,7 +118,8 @@ export interface EditOperations {
 
 const defaultEditOperations: EditOperations = {
 	readFile: (path) => fsReadFile(path),
-	writeFile: (path, content) => fsWriteFile(path, content, "utf-8"),
+	writeFile: (path, content) => atomicWriteFile(path, content),
+	writeBuffer: (path, content) => atomicWriteFile(path, content),
 	access: (path) => fsAccess(path, constants.R_OK | constants.W_OK),
 	stat: async (path) => {
 		const stats = await fsStat(path);
@@ -101,6 +130,10 @@ const defaultEditOperations: EditOperations = {
 export interface EditToolOptions {
 	/** Custom operations for file editing. Default: local filesystem */
 	operations?: EditOperations;
+	/** Optional per-session read tracker for read-before-edit and mtime staleness validation */
+	fileReadState?: FileReadState;
+	/** Validation mode when fileReadState is provided. Default: "strict" */
+	readBeforeEditMode?: ReadBeforeEditMode | (() => ReadBeforeEditMode);
 	/**
 	 * Refuse a file not read in this session or changed on disk since the last read (ZCode audit finding 24).
 	 * Default: `NYCODE_READ_BEFORE_EDIT=1`, off until evaluated. The read tool records reads only while that flag
@@ -120,31 +153,94 @@ function prepareEditArguments(input: unknown): EditToolInput {
 	}
 
 	const args = input as Record<string, unknown>;
+	let mutated = false;
+	let editsValue: unknown = args.edits;
 
 	// Some models (Opus 4.6, GLM-5.1) send edits as a JSON string instead of an array.
 	// Others send a single edit object instead of a one-element edits array.
-	if (typeof args.edits === "string") {
+	if (typeof editsValue === "string") {
 		try {
-			const parsed = JSON.parse(args.edits);
+			const parsed = JSON.parse(editsValue);
 			if (Array.isArray(parsed)) {
-				args.edits = parsed;
+				editsValue = parsed;
+				mutated = true;
 			} else if (isSingleEditInput(parsed)) {
-				args.edits = [parsed];
+				editsValue = [parsed];
+				mutated = true;
 			}
-		} catch {}
-	} else if (isSingleEditInput(args.edits)) {
-		args.edits = [args.edits];
+		} catch {
+			// Leave invalid JSON string untouched so schema validation reports a clear error.
+		}
+	} else if (isSingleEditInput(editsValue)) {
+		editsValue = [editsValue];
+		mutated = true;
 	}
 
-	const legacy = args as LegacyEditToolInput;
-	if (typeof legacy.oldText !== "string" || typeof legacy.newText !== "string") {
-		return args as EditToolInput;
+	if (Array.isArray(editsValue)) {
+		let itemsChanged = false;
+		const normalizedItems = editsValue.map((item) => {
+			const res = normalizeEditItem(item);
+			if (res.changed) itemsChanged = true;
+			return res.value;
+		});
+		if (itemsChanged) {
+			editsValue = normalizedItems;
+			mutated = true;
+		}
 	}
 
-	const edits = Array.isArray(legacy.edits) ? [...legacy.edits] : [];
-	edits.push({ oldText: legacy.oldText, newText: legacy.newText });
-	const { oldText: _oldText, newText: _newText, ...rest } = legacy;
-	return { ...rest, edits } as EditToolInput;
+	const topOld =
+		typeof args.oldText === "string"
+			? args.oldText
+			: typeof args.old_string === "string"
+				? args.old_string
+				: undefined;
+	const topNew =
+		typeof args.newText === "string"
+			? args.newText
+			: typeof args.new_string === "string"
+				? args.new_string
+				: undefined;
+	const topReplaceAll =
+		typeof args.replaceAll === "boolean"
+			? args.replaceAll
+			: typeof args.replace_all === "boolean"
+				? args.replace_all
+				: undefined;
+
+	if (topOld !== undefined && topNew !== undefined) {
+		const edits = Array.isArray(editsValue) ? [...editsValue] : [];
+		const entry: Record<string, unknown> = { oldText: topOld, newText: topNew };
+		if (topReplaceAll !== undefined) entry.replaceAll = topReplaceAll;
+		edits.push(entry);
+		const {
+			oldText: _oldText,
+			newText: _newText,
+			old_string: _oldString,
+			new_string: _newString,
+			replaceAll: _replaceAll,
+			replace_all: _replaceAllSnake,
+			...rest
+		} = args;
+		return { ...rest, edits } as EditToolInput;
+	}
+
+	if (topReplaceAll !== undefined) {
+		const edits = Array.isArray(editsValue) ? [...editsValue] : [];
+		if (edits.length > 0 && edits[0] && typeof edits[0] === "object" && !Array.isArray(edits[0])) {
+			const first = edits[0] as Record<string, unknown>;
+			if (first.replaceAll === undefined) {
+				edits[0] = { ...first, replaceAll: topReplaceAll };
+			}
+		}
+		const { replaceAll: _replaceAll, replace_all: _replaceAllSnake, ...rest } = args;
+		return { ...rest, edits } as EditToolInput;
+	}
+
+	if (!mutated) {
+		return input as EditToolInput;
+	}
+	return { ...args, edits: editsValue } as EditToolInput;
 }
 
 function validateEditInput(input: EditToolInput): { path: string; edits: Edit[] } {
@@ -154,10 +250,41 @@ function validateEditInput(input: EditToolInput): { path: string; edits: Edit[] 
 	return { path: input.path, edits: input.edits };
 }
 
+type DecodedEditableFile = { encoding: "utf8" | "utf16le"; rawContent: string };
+
+function decodeEditableBuffer(buffer: Buffer, path: string): DecodedEditableFile {
+	if (buffer.length >= 4 && buffer[0] === 0xff && buffer[1] === 0xfe && buffer[2] === 0x00 && buffer[3] === 0x00) {
+		throw new Error(`Cannot edit binary file ${path} (UTF-32 LE encoding).`);
+	}
+	if (buffer.length >= 4 && buffer[0] === 0x00 && buffer[1] === 0x00 && buffer[2] === 0xfe && buffer[3] === 0xff) {
+		throw new Error(`Cannot edit binary file ${path} (UTF-32 BE encoding).`);
+	}
+	if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
+		return { encoding: "utf16le", rawContent: buffer.subarray(2).toString("utf16le") };
+	}
+	if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
+		throw new Error("File uses UTF-16 BE encoding; convert to UTF-8 before editing.");
+	}
+	if (buffer.includes(0x00)) {
+		throw new Error(`Cannot edit binary file ${path} (contains null bytes).`);
+	}
+	try {
+		return {
+			encoding: "utf8",
+			rawContent: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buffer),
+		};
+	} catch {
+		throw new Error(`Cannot edit non-UTF-8 file: ${path}`);
+	}
+}
+
 export function createEditToolDefinition(
 	cwd: string,
 	options?: EditToolOptions,
 ): ToolDefinition<typeof editSchema, EditToolDetails | undefined, EditRenderState> {
+	const useLocalGuards = options?.operations === undefined;
+	const fileReadState = options?.fileReadState;
+	const readBeforeEditMode = options?.readBeforeEditMode;
 	const ops = options?.operations ?? defaultEditOperations;
 	const requireRead = options?.requireReadBeforeEdit ?? readBeforeEditEnabled();
 	const stripPrefixes = options?.stripLineNumberPrefixes ?? process.env.NYCODE_EDIT_MATCHERS === "1";
@@ -167,7 +294,7 @@ export function createEditToolDefinition(
 		// A read or edit later in the same batch must observe this edit, not race it.
 		concurrency: "exclusive",
 		description:
-			"Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file. If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.",
+			"Edit a single file using exact text replacement. Every edits[].oldText must match a unique, non-overlapping region of the original file (or set replaceAll: true to replace all non-overlapping occurrences). If two changes affect the same block or nearby lines, merge them into one edit instead of emitting overlapping edits. Do not include large unchanged regions just to connect distant changes.",
 		promptSnippet: editToolSystemPromptContribution.snippet,
 		promptGuidelines: [...editToolSystemPromptContribution.guidelines],
 		parameters: editSchema,
@@ -188,6 +315,7 @@ export function createEditToolDefinition(
 				};
 
 				throwIfAborted();
+				if (useLocalGuards) assertSafeLocalFilePath(absolutePath, "write");
 
 				// Check if file exists.
 				try {
@@ -200,6 +328,19 @@ export function createEditToolDefinition(
 				}
 				throwIfAborted();
 
+				// Validate read-before-edit and mtime staleness when session read state is attached.
+				if (fileReadState && useLocalGuards) {
+					const st = await fsStat(absolutePath);
+					const mode: ReadBeforeEditMode =
+						typeof readBeforeEditMode === "function" ? readBeforeEditMode() : (readBeforeEditMode ?? "strict");
+					const validation = fileReadState.validateBeforeEdit(absolutePath, st.mtimeMs, mode);
+					if (!validation.ok) {
+						throw new Error(validation.message);
+					}
+					throwIfAborted();
+				}
+
+				// Read and decode the file with encoding & binary guards.
 				const sessionManager = ctx?.sessionManager;
 				const readStamp = requireRead && sessionManager ? ops.stat : undefined;
 				if (readStamp && sessionManager) {
@@ -210,7 +351,7 @@ export function createEditToolDefinition(
 
 				// Read the file.
 				const buffer = await ops.readFile(absolutePath);
-				const rawContent = buffer.toString("utf-8");
+				const { encoding, rawContent } = decodeEditableBuffer(buffer, path);
 				throwIfAborted();
 
 				// Strip BOM before matching. The model will not include an invisible BOM in oldText.
@@ -229,11 +370,24 @@ export function createEditToolDefinition(
 				// the original is the normalized text, and the normalized result is already final.
 				const finalContent =
 					bom + (content === normalizedContent ? newContent : applyReplacementsToOriginal(content, replacements));
-				await ops.writeFile(absolutePath, finalContent);
+				if (encoding === "utf16le") {
+					const encoded = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(finalContent, "utf16le")]);
+					if (!ops.writeBuffer) {
+						throw new Error("Custom EditOperations must implement writeBuffer to edit UTF-16 LE files.");
+					}
+					await ops.writeBuffer(absolutePath, encoded);
+				} else {
+					await ops.writeFile(absolutePath, finalContent);
+				}
 				if (sessionManager) {
 					recordWrite(sessionManager, absolutePath, readStamp ? await readStamp(absolutePath) : undefined);
 				}
 				throwIfAborted();
+
+				if (fileReadState && useLocalGuards) {
+					const updatedStat = await fsStat(absolutePath);
+					fileReadState.recordWrite(absolutePath, updatedStat.mtimeMs);
+				}
 
 				return {
 					content: [

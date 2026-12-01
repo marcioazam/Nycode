@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { constants as osConstants } from "node:os";
 import { StringDecoder } from "node:string_decoder";
 import { waitForChildProcess } from "../utils/child-process.ts";
+import { killProcessTree, trackDetachedChildPid, untrackDetachedChildPid } from "../utils/shell.ts";
 
 const DEFAULT_EXEC_MAX_BUFFER = Math.min(256 * 1024 * 1024, bufferConstants.MAX_STRING_LENGTH);
 const FORCE_KILL_DELAY_MS = 5000;
@@ -46,7 +47,7 @@ export interface ExecResult {
 
 /**
  * Execute a shell command and return stdout/stderr/code.
- * Supports timeout, abort signal, and an output cap (`maxBuffer`).
+ * Supports timeout, abort signal, process-group cleanup, and an output cap (`maxBuffer`).
  */
 export async function execCommand(
 	command: string,
@@ -62,9 +63,12 @@ export async function execCommand(
 	const proc = spawn(command, args, {
 		cwd,
 		env: options?.env,
+		detached: process.platform !== "win32",
 		shell: false,
 		stdio: ["ignore", "pipe", "pipe"],
+		windowsHide: true,
 	});
+	if (proc.pid) trackDetachedChildPid(proc.pid);
 
 	let stdout = "";
 	let stderr = "";
@@ -81,10 +85,24 @@ export async function execCommand(
 	const killProcess = () => {
 		if (killed) return;
 		killed = true;
-		proc.kill("SIGTERM");
+		if (process.platform === "win32") {
+			if (proc.pid) killProcessTree(proc.pid);
+			else proc.kill("SIGTERM");
+			return;
+		}
+		if (proc.pid) {
+			try {
+				process.kill(-proc.pid, "SIGTERM");
+			} catch {
+				proc.kill("SIGTERM");
+			}
+		} else {
+			proc.kill("SIGTERM");
+		}
 		forceKillId = setTimeout(() => {
-			// `proc.killed` only says a signal was sent, so check whether the child actually exited.
-			if (proc.exitCode === null && proc.signalCode === null) {
+			if (proc.pid && proc.exitCode === null && proc.signalCode === null) {
+				killProcessTree(proc.pid);
+			} else if (proc.exitCode === null && proc.signalCode === null) {
 				proc.kill("SIGKILL");
 			}
 		}, FORCE_KILL_DELAY_MS);
@@ -139,6 +157,7 @@ export async function execCommand(
 		code = 1;
 		if (!stderr) stderr = error.message;
 	} finally {
+		if (proc.pid) untrackDetachedChildPid(proc.pid);
 		clearTimeout(timeoutId);
 		clearTimeout(forceKillId);
 		options?.signal?.removeEventListener("abort", killProcess);

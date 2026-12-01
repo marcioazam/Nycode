@@ -72,4 +72,39 @@ describe("JsonRpcLineReader", () => {
 		reader.end();
 		expect(errors).toEqual(["MCP stdio server closed with an incomplete JSON-RPC message"]);
 	});
+
+	it("triggers onFatalFlood after consecutive protocol errors and resets counter on valid message", () => {
+		const fatal: Error[] = [];
+		const messages: JsonRpcMessage[] = [];
+		const reader = new JsonRpcLineReader({
+			maxConsecutiveProtocolErrors: 3,
+			onMessage: (m) => messages.push(m),
+			onError: () => {},
+			onFatalFlood: (err) => fatal.push(err),
+		});
+		feed(reader, Buffer.from("bad1\nbad2\n"), 64);
+		expect(fatal).toHaveLength(0);
+		feed(reader, Buffer.from(`${JSON.stringify({ jsonrpc: "2.0", id: 1, result: {} })}\n`), 64);
+		expect(messages).toHaveLength(1);
+		feed(reader, Buffer.from("bad3\nbad4\nbad5\n"), 64);
+		expect(fatal).toHaveLength(1);
+		expect(fatal[0]?.message).toContain("consecutive protocol errors");
+		// Further valid messages are ignored once flood-tripped.
+		feed(reader, Buffer.from(`${JSON.stringify({ jsonrpc: "2.0", id: 2, result: {} })}\n`), 64);
+		expect(messages).toHaveLength(1);
+	});
+
+	it("triggers onFatalFlood when oversized line without newline exceeds maxOversizedDropBytes", () => {
+		const fatal: Error[] = [];
+		const reader = new JsonRpcLineReader({
+			maxMessageBytes: 32,
+			maxOversizedDropBytes: 128,
+			onMessage: () => {},
+			onError: () => {},
+			onFatalFlood: (err) => fatal.push(err),
+		});
+		feed(reader, Buffer.from("x".repeat(200)), 40);
+		expect(fatal).toHaveLength(1);
+		expect(fatal[0]?.message).toContain("oversized bytes");
+	});
 });

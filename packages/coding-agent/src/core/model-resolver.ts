@@ -24,7 +24,10 @@ function normalizeScopePrefix(rawPath: string, baseCwd: string): string {
 				? resolve(homedir(), rawPath.slice(2))
 				: resolve(baseCwd, rawPath);
 	const slashNormalized = expanded.replace(/\\/g, "/");
-	return slashNormalized.length > 1 ? slashNormalized.replace(/\/+$/, "") : slashNormalized;
+	// A loop, not /\/+$/: that regex backtracks polynomially on long runs of '/' (CodeQL js/polynomial-redos).
+	let end = slashNormalized.length;
+	while (end > 1 && slashNormalized[end - 1] === "/") end--;
+	return slashNormalized.slice(0, end);
 }
 
 /**
@@ -87,7 +90,7 @@ export const defaultModelPerProvider: Partial<Record<KnownProvider, string>> = {
 	fireworks: "accounts/fireworks/models/kimi-k3",
 	together: "moonshotai/Kimi-K3",
 	baseten: "zai-org/GLM-5.3",
-	opencode: "kimi-k2.7-code",
+	opencode: "kimi-k3.1-pro",
 	"opencode-go": "kimi-k3.1-pro",
 	"kimi-coding": "kimi-for-coding",
 	meta: "muse-spark-1.3",

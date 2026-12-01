@@ -8,6 +8,21 @@
 - Retry unico por turn de completion vazia (0 conteudo e 0 tokens de saida) e `signedReasoningReset` persistente via `context_edit` quando um provedor rejeita blocos de thinking assinados de outro modelo/gateway (achado 13 da auditoria ZCode)
 - `preferProviderOrError` / `NYCODE_STRICT_PROVIDER_SCOPE=1` no `resolveModelReference`: bloqueia fallback silencioso entre provedores com `reason="other_provider"` (achado 26 da auditoria ZCode)
 - Per-project subagent routing: a trusted project's `.nycode/subagent-routing.json` replaces the global policy; `/subagents-setup project` edits it and `/subagents-setup project off` removes it. Nested subagents inherit the file their parent used
+- Clean-room OS sandbox (`src/core/sandbox/`): Linux `bwrap` + `socat` + seccomp-bpf and macOS Seatbelt with anti-SSRF DNS-pinned egress proxy, ephemeral ECDSA P-256 TLS CA, zero-secret credential masking (`mode: "mask"`, JWT `maskClaims`, AWS SigV4 HMAC-SHA256 re-signing), and `/sandbox` command
+- Declarative permission rules (`permissions.{allow,ask,deny}`, `Tool(param:value)`, `allowManagedPermissionRulesOnly`, `additionalDirectories`, `blockWritesOutsideWorkingDirectories`, `workingDirectoriesExclude`), `dontAsk` and opt-in LLM classifier `auto` modes (`--permission-mode`, `nycode auto-mode`), and `gateUserBash` for `!command` / RPC `bash`
+- Automatic model fallback (`--fallback-model`, `fallback.onOverload`, `fallback.onRefusal`), numbered `read` output with binary/FIFO/PDF (`pages`, `allow_large`) guards, atomic `edit` with `replaceAll` and `FileReadState` read-before-edit
+- Local microcompaction (`ContextEditEntry`), Anthropic server `context_management`, `idleCompaction`, model downshift pre-compaction, 3-strike compaction recovery, post-compact active-context re-injection, and `/rewind` "Resumir até aqui"
+- Cache-preserving subagent `fork` snapshots, anti-injection handback wrapping, `NotificationCoalescer`, background cost accounting, and `--prompt-file` for large briefs
+- Unified `skill` tool with full frontmatter (`allowedTools`, `disallowedTools`, `model`, `effort`, `context: "fork"`, `paths`), nested `AGENTS.md` traversal (`harness.instructionFiles`), deferred `notebook_edit`, adaptive Gen 5+ `todo` gating, and `grep`/`find` parity (`outputMode`, `multiline`, `type`, `offset`, `mtime` sorting)
+- Headless governance and automation CLI: `--max-budget-usd`, `--max-turns`, `--bare`, `--safe-mode`, `--restricted`, `--no-permission-prompts`, `--json-schema`, `--output-format`, `--forward-subagent-text`, `--include-hook-events`, `--verbatim-prompts`, `nycode doctor [--json]`, and `nycode purge`
+- 13 additional hook events (`PostCompact`, `StopFailure`, `PermissionDenied`, `CwdChanged`, `FileChanged`, `InstructionsLoaded`, `ConfigChange`, `TaskCreated`, `TaskCompleted`, `Elicitation`, `ElicitationResult`, `WorktreeCreate`, `WorktreeRemove`), `CLAUDE_ENV_FILE`/`NYCODE_ENV_FILE`, headless `PreToolUse` `defer`, and 12-concurrency LLM hook semaphore
+- OTLP `/v1/traces`, `/v1/metrics`, `/v1/logs` export with `otelHeadersHelper` and opt-in `NYCODE_OTEL_RAW_API_BODIES`, idle cold-payload memory reaping, `ByteLruCache`, anti-`EMFILE` backoff, Linux `systemd-run` cgroup memory limits, and MCP `2026-07-28` features (`nycode mcp serve`, `add-json`, `get`, `reset-project-choices`)
+- Bidirectional RPC v2 (`initialize`, `control_request`/`control_response`, `can_use_tool`, `hook_callback`, `WarmRpcClient`, `SpareRpcPool`, `builtInExtensions` export) and pluggable `SessionStore` (`InMemorySessionStore`, `LocalFileSessionStore`, `TranscriptMirrorBatcher`, 14-contract conformance suite)
+- CLI worktrees (`-w`/`--worktree`, `--tmux`, `.worktreeinclude`, `worktree-tools`), detached local `--bg` daemon (`agents`, `attach`, `logs`, `stop`, `rm`, `respawn`, `--from-pr`, `app.bg.detach` keybinding), tiered extension isolation (`prepend..core`, `unregister*`, Node `--permission` Worker), safe SHA-256 marketplace plugin installer (`nycode plugin`), deterministic QuickJS-WASM `workflows`, and opt-in UDS `cross-session` messaging
+- Opt-in OS sandbox for local bash commands (`sandbox.mode: "workspace-write"`, `NYCODE_SANDBOX_MODE`): `bwrap` on Linux, `sandbox-exec` on macOS; the `.git` of each writable root is read-only inside it, so git commands that write the repository fail there
+- Eval-gated `experimental.*` settings, all off by default and each with a `NYCODE_EXP_*` variable: `pruneToolResults`, `freezeMemorySnapshot`, `imageOffloadOnOverflow`, `loopGuard`, `emptyResponseRetry`, `sessionSearch` (deferred `session_search` tool over a lazy SQLite FTS5 index), `anchoredContextDelta`, `subagentForkContext` and `subagentOutputSchema`
+- Team tasks accept `blockedBy` (validated as an acyclic graph; a blocked task cannot be claimed) and updates take `expectedRevision` (compare-and-swap)
+- `run tail` accepts an incremental `cursor`
 - `NYCODE_CODEMODE_PRECHECK=1` (off by default): a codemode script that reads a `tools.<name>` that is not callable fails before its first nested call instead of after the calls above that line ran (ZCode audit finding 14)
 - `NYCODE_READ_DEDUP=1` (off by default): a repeat `read` of the same path, offset and limit whose file has the same mtime and size returns a short stub while the earlier result is still in the active context (not compacted away, not cleared by a context edit, on the current branch); edit, write and any shell command drop the recorded reads (ZCode audit finding 09)
 - `NYCODE_READ_BEFORE_EDIT=1` (off by default): `edit` and `write` refuse an existing file that was not read in this session or changed on disk (mtime or size) since the last read; the tool's own edits count as seen (ZCode audit finding 24)
@@ -35,10 +50,31 @@
 
 ### Changed
 
+- Interactive mode shows a warning with the dump path when a component draws a line wider than the terminal, instead of exiting; vitest runs with `NYCODE_TUI_STRICT=1`, so tests still fail on such a line (Kimi Code audit finding 10)
+- A persisted session file is locked for writing (`<session>.jsonl.lock`, stale locks from dead or recycled pids are reclaimed); a second process opening it for writing fails with a clear error. The session is fsynced before each provider request and top-level tool call
+- Session migrations write a temporary file, fsync it, keep a `.v<N>.bak` copy and rename it into place; a session file from a newer format version is refused without changes
+- Session titles are stripped of terminal escape sequences, control and bidi characters and capped at 160 UTF-8 bytes; automatic titles never replace a name the user set
+- Print, RPC and interactive modes bound shutdown to 5 s, and a second SIGTERM or SIGHUP exits at once
+- `run wait` resolves on completion instead of polling, the run tail is capped at 256 KiB, a run stopped with `run stop` no longer starts a turn when it ends, and after 8 consecutive automatic wakeups a finished run is reported without starting a turn
+- A background subagent that reported to its parent with `team send` right before finishing no longer repeats that text in its completion notice
+- Subagent worktrees run git without inherited `GIT_DIR`/`GIT_WORK_TREE`/`GIT_CONFIG_*`, with hooks, fsmonitor and repository-local filter drivers disabled, and with timeouts
+- Shell commands get `PAGER=cat` and `GIT_PAGER=cat` when those are unset, so a pager never waits for input
+- HTTP proxy policy: loopback always bypasses the proxy, `ALL_PROXY` is honored, and an unsupported `socks*` proxy falls back to a direct connection with a warning
+- `write` and `edit` write atomically (temporary sibling, fsync, rename) and keep file mode and symlinks
+- `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
+- MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects
 - The interactive startup version check asks GitHub at most once every 20 hours (cached in `version-check.json` in the agent dir)
 
 ### Fixed
 
+- Hardened `/diff` against Git flag injection and Trojan Source bidi `U+202E`, connected `--mcp-config`/`--strict-mcp-config`/`managed-mcp.json`, defaulted package installs to `--ignore-scripts`, pinned hostile env vars in `env-settings`, enforced `--mode json` exit code 1 on errors, fixed `git-checkpoint` empty baselines and `/fork`, and closed all 3 native guard breaches (`checkBash` secret reads, hard `edit` deny on credentials/keys, `PowerShell`/`Find`/`LS`/`WebFetch`/`Codemode`/`mcp__*` gating)
+- Fixed headless `-p` idle prefix overhead (`headless-lean`/`adddir` `addPromptSection`, `lsp` gating, deferred `monitor`), cached `/btw` prefix reuse, benign stderr-free `bash` exit code 1, graceful `SIGTERM` process-tree teardown, and Plan Mode skill path + `plan-gate` bash mutation invalidation
+- A failing spill write stream no longer crashes the process
+- The default OpenCode model is `kimi-k3.1-pro` (as for OpenCode Go); `kimi-k2.7-code` left the OpenCode catalog
+- `cross-spawn` 7.1.2 (also in the install lock) fixes GHSA-ghv9-86vm-4v8m, command injection on Windows when spawning batch files
+- `execCommand` kills the whole process group on timeout or abort
+- PowerShell UTF-8 preamble no longer shifts error line numbers
+- Tool renderer chains throw a clear error when `next()` is called twice
 - Permission guard: a quoted or escaped operator word (`';'`, `'|'`, `\;`) is a literal argument, not a separator. `find / ';' -delete`, `rm -r ';' /` and `dd if=x ';' of=/dev/sda` escaped the catastrophic denies, and `find . ';' ls -delete` was allowed as read only in the default and acceptEdits modes (ZCode audit finding 12)
 - `web_fetch` refuses a URL with embedded credentials (`user:pass@`) before any request, including on a redirect hop, since the transport would send them as an Authorization header; the private-address refusal no longer includes the resolved IP (ZCode audit finding 24)
 - `/goal` evaluator prompt: the condition sits in its own `<goal_condition>` block with `& < >` escaped, so a condition holding tags cannot close the transcript or fake a verdict (ZCode audit finding 15)

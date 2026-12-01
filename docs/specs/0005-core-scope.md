@@ -127,6 +127,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | completion-gate | core | Verificação antes de encerrar |
 | extension | context-imports | core | Imports @ do CLAUDE.md |
 | extension | context-usage | ui | Uso de contexto |
+| extension | cross-session | optional | Mensagens locais entre sessões via UDS (opt-in por `crossSession.enabled`; `list_agents` e `send_message` diferidas) |
 | extension | dap | optional | Tool `debug` sobre Debug Adapter Protocol (debugpy, lldb-dap, `dap.json` do usuário), exposição `deferred` (zero tokens até o `tool_search`), achado 23 do audit oh-my-pi, opt-in por `NYCODE_DAP=1` |
 | extension | dev-commands | ui | `/copy-code` e `/keybindings` |
 | extension | devin | core | Provider `devin`: modelos da assinatura Devin pelo login do Devin CLI, `/devin-status` e `/devin-refresh` (porte de pi-devin-plus 0.1.3; `docs/harness/devin-provider-2026-11-26.md`) |
@@ -144,6 +145,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | lsp | core | Diagnósticos e navegação por servidor de linguagem, para qualquer linguagem |
 | extension | memory | core | Memória do projeto |
 | extension | monitor | core | Ferramenta `monitor` do Claude Code: cada linha de um comando em segundo plano volta ao modelo como evento |
+| extension | notebook-edit | core | Edição estrutural de células em notebooks Jupyter (`.ipynb`), diferida até o uso |
 | extension | notify | core | Dono único dos sinais de fim de turno: notificação desktop, som, progresso na aba do terminal e o painel `/notifications` (apelido `/avisos`); som e notificação desligam por `notify.sound` e `notify.desktop` (B9) |
 | extension | output-styles | core | Estilos de saída |
 | extension | plan-gate | core | Plano aprovado vai ao fim |
@@ -169,6 +171,8 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | ui-visual | ui | Cabeçalho e ícones |
 | extension | up-dequeue | ui | Fila de mensagens em português (Variante C: editar, excluir, enviar agora); a seta para cima fica só com o histórico |
 | extension | web | core | `web_fetch` ligado por padrão como no harness Nycode; `web_search` só com `NYCODE_KEEP_WEB_SEARCH=1` (D-52; era `optional`, desligada, e o `no-web-search` do harness Nycode, que a 03 listava como `core`, foi removido pela D-10 e substituído por essa regra) |
+| extension | workflows | optional | Fluxos determinísticos multiagente em QuickJS-WASM (`/workflow` e ferramenta `workflow` diferida) |
+| extension | worktree-tools | optional | Ferramentas diferidas `enter_worktree` e `exit_worktree` para trabalho isolado em git worktree |
 | command | cancel-ralph | core | Laço de prompt (par do `/loop` do Claude Code) |
 | command | claude-hud-configure | optional | Plugin `claude-hud` |
 | command | claude-hud-setup | optional | Plugin `claude-hud` |

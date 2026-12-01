@@ -62,6 +62,10 @@ export interface TeamTask {
 	files: string[];
 	by: string;
 	t: number;
+	/** Task ids that must be done before this one can be claimed (an acyclic graph). */
+	blockedBy?: string[];
+	/** Bumped on every update; updates must name the revision they read (compare-and-swap). */
+	revision?: number;
 	claimedBy?: string;
 	claimedAgent?: string;
 	done?: { by: string; note: string };

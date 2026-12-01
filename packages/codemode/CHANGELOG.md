@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added optional `forbidNondeterministicGlobals` deterministic-workflow mode throwing `DeterministicWorkflowError` on wall-clock `Date.now()` / `Date()` / `new Date()` / `Math.random()` / `performance.now()` while preserving explicit `new Date(ms)`
+
+### Changed
+
+- Applied bounded `DEFAULT_TIMEOUT_MS` and `MAX_OUTPUT_TOKENS` defaults to codemode executions
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

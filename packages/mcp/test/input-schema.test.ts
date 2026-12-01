@@ -165,7 +165,11 @@ describe("compactMcpInputSchema", () => {
 		const compacted = normalizeMcpInputSchema(hugeSchema);
 		expect(byteLength(compacted)).toBeLessThanOrEqual(DEFAULT_MAX_MCP_INPUT_SCHEMA_BYTES);
 		expect(compacted.type).toBe("object");
-		expect(Object.keys(compacted.properties as Record<string, unknown>)).toEqual(Object.keys(properties));
+		// The root allOf branch is flattened into the root first (input-schema-flatten.test.ts), so its property stays.
+		expect(Object.keys(compacted.properties as Record<string, unknown>)).toEqual([
+			...Object.keys(properties),
+			"extra_rule",
+		]);
 		expect(compacted.required).toEqual(required);
 		// Deterministic across repeated invocations.
 		expect(normalizeMcpInputSchema(hugeSchema)).toEqual(compacted);

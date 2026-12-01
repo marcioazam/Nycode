@@ -11,13 +11,15 @@ export PATH="$HOME/.local/bin:$PATH"
 CFG="$ROOT/.gitleaks.toml"
 IDFILE=${NYCODE_IDENTIFIERS:-$HOME/.config/nycode/identifiers}
 # Path regexes trufflehog must skip (it has no allowlist): fixtures, the known fake AWS key test and the
-# fake user:pass URL and PEM fixtures of the p2, bug-report, redaction and web_fetch guard tests (same files as the
-# .gitleaks.toml allowlists).
+# fake user:pass URL and PEM fixtures of the p2, bug-report, redaction, web_fetch guard, SSE fault-injection and OTLP
+# export tests (same files as the .gitleaks.toml allowlists).
 TH_EXCL=$(mktemp)
 trap 'rm -rf "$TH_EXCL" "${TMPD:-}"' EXIT
 printf '%s\n' 'scripts/fixtures/leak/' 'atualizador/scripts/tests/test_core\.py$' '(^|/)\.git/' '(^|/)node_modules/' \
   'apps/p2/test/p2/(logs|tui|tui-actions|fetch)\.test\.ts$' 'packages/coding-agent/test/bug-report\.test\.ts$' \
-  'packages/ai/test/sanitize-error\.test\.ts$' 'packages/coding-agent/test/web-fetch-guards\.test\.ts$' >"$TH_EXCL"
+  'packages/ai/test/sanitize-error\.test\.ts$' 'packages/coding-agent/test/web-fetch-guards\.test\.ts$' \
+  'packages/ai/test/http-sse-fault-injection\.test\.ts$' \
+  'packages/coding-agent/test/harness/extensions/diagnostico/obs/exportar\.test\.ts$' >"$TH_EXCL"
 
 install_trufflehog() {
   command -v trufflehog >/dev/null 2>&1 && return 0
@@ -126,10 +128,16 @@ run_all() { # mode; remaining args: targets
   local fail=0 rc
   case "$mode" in
   tree)
-    scan_gitleaks dir "$ROOT" && rc=0 || rc=$?
+    # Scan what can be committed (tracked plus untracked, not ignored): ignored build output (dist/, target/)
+    # is absent from a CI checkout, and its source maps trip generic rules after a local build.
+    TMPD=$(mktemp -d)
+    git ls-files -z -co --exclude-standard | while IFS= read -r -d '' f; do
+      if [ -e "$f" ] || [ -L "$f" ]; then printf '%s\0' "$f"; fi # skip tracked files deleted in the tree
+    done | xargs -0 -r cp -P --parents -t "$TMPD"
+    scan_gitleaks dir "$TMPD" && rc=0 || rc=$?
     summary gitleaks $rc
     fail=$((fail | rc))
-    scan_trufflehog "$ROOT" && rc=0 || rc=$?
+    scan_trufflehog "$TMPD" && rc=0 || rc=$?
     summary trufflehog $rc
     fail=$((fail | rc))
     scan_identifiers . && rc=0 || rc=$?

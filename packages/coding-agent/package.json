@@ -51,7 +51,7 @@
 		"@vscode/tree-sitter-wasm": "0.3.1",
 		"brace-expansion": "5.0.13",
 		"chalk": "6.0.1",
-		"cross-spawn": "7.0.6",
+		"cross-spawn": "7.1.2",
 		"diff": "8.0.4",
 		"highlight.js": "10.7.3",
 		"hosted-git-info": "9.0.3",

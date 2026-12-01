@@ -2,7 +2,7 @@
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
-import { setCliSettingsReader } from "../../../src/extensions/_shared/settings/cli-settings.ts";
+import { resolveCliSettings, setCliSettingsReader } from "../../../src/extensions/_shared/settings/cli-settings.ts";
 import settingsFlagsExtension from "../../../src/extensions/settings-flags/index.ts";
 
 afterEach(() => {
@@ -49,5 +49,11 @@ describe("settings-flags extension", () => {
 		const notify = vi.fn();
 		handlers.get("session_start")?.({}, { ui: { notify }, hasUI: false } as unknown as ExtensionContext);
 		expect(notify).not.toHaveBeenCalled();
+	});
+
+	it("rejects reserved prototype keys in --mcp-config", () => {
+		const res = resolveCliSettings({ mcpConfig: ['{"mcpServers":{"__proto__":{"command":"x"}}}'] }, process.cwd());
+		expect(res.errors[0]).toContain('reserved server name "__proto__"');
+		expect(res.mcp).toEqual({ servers: {}, strict: true });
 	});
 });

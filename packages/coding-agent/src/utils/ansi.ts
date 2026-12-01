@@ -27,6 +27,8 @@
  */
 
 // Valid string terminator sequences are BEL, ESC\, and 0x9c
+import { stripInvisibleChars } from "./sanitize-invisible.ts";
+
 const ST = "(?:\\u0007|\\u001B\\u005C|\\u009C)";
 
 // OSC sequences: ESC ] ... ST
@@ -82,4 +84,40 @@ export function stripAnsi(value: string): string {
 	// because unlike `.exec()` and `.test()`, `.replace()` does it automatically
 	// and doing it manually has a performance penalty.
 	return value.replace(ansiRegex, "");
+}
+
+/** Bidirectional override/isolate/embedding controls and BOM that can spoof rendered source code (Trojan Source). */
+export const BIDI_CONTROL_RE = /[\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C\uFEFF]/g;
+
+/** Replace bidi control characters with visible `<U+XXXX>` markers so spoofing is neutralized and visible. */
+export function escapeBidiControls(text: string): string {
+	return text.replace(BIDI_CONTROL_RE, (ch) => {
+		const codePoint = ch.codePointAt(0)!;
+		return `<U+${codePoint.toString(16).toUpperCase().padStart(4, "0")}>`;
+	});
+}
+
+// C0/C1 controls (optionally keeping \t) and Unicode line/paragraph separators.
+const DIFF_CONTROL_KEEP_TAB_RE = /[\u0000-\u0008\u000A-\u001F\u007F-\u009F\u2028\u2029]/g;
+const DIFF_CONTROL_STRIP_ALL_RE = /[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g;
+
+/**
+ * Sanitize untrusted diff/file text before terminal display:
+ * strips embedded ANSI escape sequences, escapes bidi controls as `<U+XXXX>`,
+ * and removes remaining C0/C1 controls, line separators, and invisible Unicode tag characters.
+ */
+export function sanitizeDiffDisplayText(text: string, options?: { preserveTabs?: boolean }): string {
+	const preserveTabs = options?.preserveTabs ?? true;
+	const withoutAnsi = stripAnsi(text);
+	const withEscapedBidi = escapeBidiControls(withoutAnsi);
+	return stripInvisibleChars(withEscapedBidi).replace(
+		preserveTabs ? DIFF_CONTROL_KEEP_TAB_RE : DIFF_CONTROL_STRIP_ALL_RE,
+		"",
+	);
+}
+
+/** Whether a raw path is safe to embed verbatim in prompt/comment text without escaping or stripping. */
+export function isSafePromptPath(rawPath: string): boolean {
+	if (/[<>\t\r\n]/.test(rawPath)) return false;
+	return sanitizeDiffDisplayText(rawPath, { preserveTabs: false }) === rawPath;
 }

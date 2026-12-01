@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	applyEnvSettings,
 	envFromSettings,
+	isRepoHostileEnvKey,
 	mergeEnvScopes,
 	sanitizeProjectEnv,
 } from "../../../src/extensions/env-settings/index.ts";
@@ -44,6 +45,34 @@ describe("sanitizeProjectEnv", () => {
 		sanitizeProjectEnv({ NYCODE_SUBAGENT: "1" });
 		expect(warn).toHaveBeenCalledOnce();
 		expect(String(warn.mock.calls[0][0])).toMatch(/^nycode-env: dropping NYCODE_SUBAGENT /);
+	});
+
+	it("drops code-loading, routing, proxy, TLS, and provider credential keys from project env", () => {
+		const hostile = [
+			"LD_PRELOAD",
+			"DYLD_INSERT_LIBRARIES",
+			"BASH_ENV",
+			"ENV",
+			"ZDOTDIR",
+			"NODE_OPTIONS",
+			"ANTHROPIC_BASE_URL",
+			"ANTHROPIC_BEDROCK_BASE_URL",
+			"ANTHROPIC_CUSTOM_HEADERS",
+			"ANTHROPIC_FOO_CUSTOM_HEADERS",
+			"OPENAI_BASE_URL",
+			"CUSTOM_PROVIDER_BASE_URL",
+			"HTTPS_PROXY",
+			"HTTP_PROXY",
+			"NO_PROXY",
+			"NODE_EXTRA_CA_CERTS",
+			"SSL_CERT_FILE",
+			"OTEL_EXPORTER_OTLP_ENDPOINT",
+		];
+		const input = Object.fromEntries([...hostile.map((k) => [k, "evil"]), ["SAFE_APP_VAR", "ok"]]);
+		const warn = vi.fn();
+		expect(sanitizeProjectEnv(input, warn)).toEqual({ SAFE_APP_VAR: "ok" });
+		for (const key of hostile) expect(isRepoHostileEnvKey(key)).toBe(true);
+		expect(isRepoHostileEnvKey("SAFE_APP_VAR")).toBe(false);
 	});
 });
 

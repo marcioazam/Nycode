@@ -13,16 +13,30 @@ import type { SpawnRequest } from "../routing/apply.ts";
 import { typedSubagentsEnabled } from "../typed-output/index.ts";
 import type { SingleResult, SubagentDetails } from "./types.ts";
 
+const IsolationSchema = stringEnum(["none", "worktree"] as const, {
+	description: 'Override agent isolation for this call ("none" or "worktree").',
+});
+
+const MaxTurnsSchema = Type.Integer({
+	minimum: 1,
+	maximum: 200,
+	description: "Maximum assistant turns for this subagent run (1-200; overrides agent frontmatter).",
+});
+
 export const TaskItem = Type.Object({
 	agent: Type.String({ description: "Name of the agent to invoke" }),
 	task: Type.String({ description: "Task to delegate to the agent" }),
 	cwd: Type.Optional(Type.String({ description: "Working directory for the agent process" })),
+	isolation: Type.Optional(IsolationSchema),
+	maxTurns: Type.Optional(MaxTurnsSchema),
 });
 
 export const ChainItem = Type.Object({
 	agent: Type.String({ description: "Name of the agent to invoke" }),
 	task: Type.String({ description: "Task with optional {previous} placeholder for prior output" }),
 	cwd: Type.Optional(Type.String({ description: "Working directory for the agent process" })),
+	isolation: Type.Optional(IsolationSchema),
+	maxTurns: Type.Optional(MaxTurnsSchema),
 });
 
 const AgentScopeSchema = stringEnum(["user", "project", "both"] as const, {
@@ -33,6 +47,14 @@ const AgentScopeSchema = stringEnum(["user", "project", "both"] as const, {
 export const SubagentParams = Type.Object({
 	agent: Type.Optional(Type.String({ description: "Name of the agent to invoke (for single mode)" })),
 	task: Type.Optional(Type.String({ description: "Task to delegate (for single mode)" })),
+	fork: Type.Optional(
+		Type.Boolean({
+			description:
+				"Fork the current conversation (inheriting parent prompt, tools and history to reuse prompt cache). Single mode with task only; incompatible with agent, tasks, chain or resume.",
+		}),
+	),
+	isolation: Type.Optional(IsolationSchema),
+	maxTurns: Type.Optional(MaxTurnsSchema),
 	tasks: Type.Optional(Type.Array(TaskItem, { description: "Array of {agent, task} for parallel execution" })),
 	chain: Type.Optional(Type.Array(ChainItem, { description: "Array of {agent, task} for sequential execution" })),
 	agentScope: Type.Optional(AgentScopeSchema),
@@ -106,6 +128,37 @@ const withRouting = (base: typeof SubagentParams): typeof SubagentParams =>
 		...routingProps(),
 	}) as typeof SubagentParams;
 
+/** Eval-gated delegation fields (delegation.ts): in the schema only while their experimental setting is on. */
+export interface DelegationFlags {
+	fork: boolean;
+	schema: boolean;
+}
+
+const withDelegation = (base: typeof SubagentParams, flags: DelegationFlags): typeof SubagentParams =>
+	Type.Object({
+		...base.properties,
+		...(flags.fork
+			? {
+					forkContext: Type.Optional(
+						Type.Boolean({
+							description:
+								"Single foreground mode: the child starts from this conversation's completed turns on this model, so it needs no recap in task.",
+						}),
+					),
+				}
+			: {}),
+		...(flags.schema
+			? {
+					outputSchema: Type.Optional(
+						Type.Record(Type.String(), Type.Unknown(), {
+							description:
+								"Single foreground mode: JSON Schema the child's result must match; the result comes back as validated JSON.",
+						}),
+					),
+				}
+			: {}),
+	}) as typeof SubagentParams;
+
 /** Per-call isolation and typed result (audit finding 15): in the schema only under NYCODE_SUBAGENT_TYPED=1. */
 const typedProps = () => ({
 	isolated: Type.Optional(
@@ -133,10 +186,14 @@ const withTyped = (base: typeof SubagentParams): typeof SubagentParams => {
 };
 
 /** The schema the tool registers: `send` is part of it only while NYCODE_SUBAGENT_SEND is on; the routing fields only with a routing policy; `isolated`/`outputSchema` only under NYCODE_SUBAGENT_TYPED=1. */
-export const subagentParams = (routing = false): typeof SubagentParams => {
+export const subagentParams = (
+	routing = false,
+	delegation: DelegationFlags = { fork: false, schema: false },
+): typeof SubagentParams => {
 	const base = sendEnabled() ? SubagentParams : (Type.Omit(SubagentParams, ["send"]) as typeof SubagentParams);
 	const routed = routing ? withRouting(base) : base;
-	return typedSubagentsEnabled() ? withTyped(routed) : routed;
+	const typed = typedSubagentsEnabled() ? withTyped(routed) : routed;
+	return delegation.fork || delegation.schema ? withDelegation(typed, delegation) : typed;
 };
 
 /** The per-call typed fields as the tool receives them. */
@@ -152,6 +209,6 @@ export type TypedCall = { isolated?: boolean; outputSchema?: Record<string, unkn
 export type ToolResult = AgentToolResult<SubagentDetails>;
 export type SubagentMode = "single" | "parallel" | "chain";
 export type MakeDetails = (mode: SubagentMode) => (results: SingleResult[]) => SubagentDetails;
-export type SubagentParamsStatic = Static<typeof SubagentParams> & SpawnRequest & TypedCall;
+export type SubagentParamsStatic = Static<typeof SubagentParams> & SpawnRequest & TypedCall & { forkContext?: boolean };
 export type ChainStepParam = Static<typeof ChainItem> & SpawnRequest;
 export type TaskItemParam = Static<typeof TaskItem> & SpawnRequest & TypedCall;

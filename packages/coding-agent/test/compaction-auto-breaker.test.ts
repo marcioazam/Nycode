@@ -73,7 +73,7 @@ describe("AgentSession threshold auto-compaction breaker", () => {
 	beforeEach(async () => {
 		tempDir = join(tmpdir(), `nycode-auto-breaker-${Date.now()}-${Math.random()}`);
 		mkdirSync(tempDir, { recursive: true });
-		const model = getModel("anthropic", "claude-sonnet-4-5")!;
+		const model = getModel("anthropic", "claude-haiku-4-5")!;
 		const agent = new Agent({ streamFn: streamSimple, initialState: { model, systemPrompt: "Test", tools: [] } });
 		sessionManager = SessionManager.inMemory();
 		const settingsManager = SettingsManager.create(tempDir, tempDir);

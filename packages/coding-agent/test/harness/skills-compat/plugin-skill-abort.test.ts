@@ -72,7 +72,7 @@ describe("S02R3-5: plugin_skill forked cancellation", () => {
 		};
 		await handlers.get("session_start")?.({}, ctx);
 
-		const tool = tools.find((t) => t.name === "plugin_skill");
+		const tool = tools.find((t) => t.name === "skill");
 		expect(tool).toBeDefined();
 
 		let receivedRequest: AgentRunRequest | undefined;

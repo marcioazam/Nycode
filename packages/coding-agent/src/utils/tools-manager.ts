@@ -369,10 +369,14 @@ async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 		// Resilient cleanup (Windows antivirus handles can briefly fail unlink with EPERM/EBUSY).
 		try {
 			rmSync(archivePath, { force: true, maxRetries: 5, retryDelay: 100 });
-		} catch {}
+		} catch {
+			// Best-effort cleanup: a leftover archive in the temp dir must not fail an installed binary.
+		}
 		try {
 			rmSync(extractDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-		} catch {}
+		} catch {
+			// Best-effort cleanup: a leftover extract dir must not fail an installed binary.
+		}
 	}
 
 	return binaryPath;
