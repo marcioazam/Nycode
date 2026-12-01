@@ -1,7 +1,6 @@
-#!/usr/bin/env bash
-# bash: NUL-delimited `read -d ''` keeps staged paths that contain spaces.
-set -euo pipefail
-
+#!/bin/sh
+# husky runs this file with sh. The path walk needs bash for NUL-delimited read.
+exec bash -eu -o pipefail -s <<'END_HOOK'
 # Staged paths captured before formatting. NUL-separated so names with spaces survive.
 staged=()
 while IFS= read -r -d '' file; do
@@ -78,3 +77,4 @@ if ((${#staged[@]} > 0)); then
 fi
 
 echo "All pre-commit checks passed."
+END_HOOK
