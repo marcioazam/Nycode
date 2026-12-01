@@ -63,6 +63,24 @@ const CompactionSettingsSchema = Type.Object({
 			default: SETTINGS_DEFAULTS.compaction.maxContextTokens,
 		}),
 	),
+	mode: Type.Optional(
+		Type.Union([Type.Literal("llm"), Type.Literal("algorithmic")], {
+			description: 'Compaction summarization mode: "llm" (default) or deterministic 0-LLM "algorithmic".',
+			default: SETTINGS_DEFAULTS.compaction.mode,
+		}),
+	),
+	algorithmicFallback: Type.Optional(
+		Type.Boolean({
+			description: "Fall back to algorithmic compaction when LLM compaction fails with a recoverable error.",
+			default: SETTINGS_DEFAULTS.compaction.algorithmicFallback,
+		}),
+	),
+	calibrateCharsPerToken: Type.Optional(
+		Type.Boolean({
+			description: "Calibrate the chars/token ratio of the compaction cut point from observed provider usage.",
+			default: SETTINGS_DEFAULTS.compaction.calibrateCharsPerToken,
+		}),
+	),
 	modelThresholds: Type.Optional(
 		Type.Record(Type.String(), Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }), {
 			description: 'Per-model compaction thresholds keyed by exact "provider/modelId" or "provider/*".',

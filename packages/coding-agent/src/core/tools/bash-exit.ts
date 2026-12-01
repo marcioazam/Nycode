@@ -24,7 +24,7 @@ const HARMLESS_PRECEDING_COMMANDS = new Set(["cd", "pushd", "export", "unset", "
 
 const GIT_GLOBAL_VALUE_OPTS = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix"]);
 
-function hasStrictShellOption(allSegments: Array<[string[], boolean]>): boolean {
+function hasStrictShellOption(allSegments: ReturnType<typeof segments>): boolean {
 	for (const [argv] of allSegments) {
 		const [real] = stripPrefixes(argv);
 		if (real.length === 0 || basename(real[0]) !== "set") continue;

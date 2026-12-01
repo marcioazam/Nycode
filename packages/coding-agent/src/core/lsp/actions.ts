@@ -2,9 +2,10 @@
 // server's WorkspaceEdit (rename, code action) checked before anything is written. An edit is refused whole when it
 // reaches outside the workspace, creates, renames or deletes files, or touches a file the permission guard would not
 // let the agent write; otherwise it is shown as a dry run or applied file by file under the mutation queues.
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { atomicWriteFile, captureFileIdentity, type FileIdentity } from "../../utils/atomic-write.ts";
 import { decide } from "../permissions/guard/decide.ts";
 import { withOrderedFileMutationQueues } from "../tools/file-mutation-queue.ts";
 
@@ -86,14 +87,51 @@ export function planWorkspaceEdit(edit: unknown, root: string): EditPlan {
 	return { kind: "ok", files: [...byFile].map(([file, edits]) => ({ file, edits })) };
 }
 
-/** `text` with `edits` applied (positions in UTF-16 code units, as LSP counts them). */
+/** Offset of an LSP position in `content`: a character past the line end clamps to it (LSP spec), a line == the line count to the end of the document; any line beyond is an error. */
+function positionToOffset(content: string, line: number, character: number): number {
+	if (!Number.isInteger(line) || line < 0)
+		throw new RangeError(`Invalid LSP line ${line}: must be a non-negative integer`);
+	if (!Number.isInteger(character) || character < 0)
+		throw new RangeError(`Invalid LSP character ${character}: must be a non-negative integer`);
+	const lineStarts = [0];
+	for (let i = 0; i < content.length; i++) if (content.charCodeAt(i) === 10) lineStarts.push(i + 1);
+	if (line === lineStarts.length) return content.length;
+	if (line > lineStarts.length)
+		throw new RangeError(`LSP line ${line} is out of bounds (document has ${lineStarts.length} lines)`);
+	const lineStart = lineStarts[line] ?? 0;
+	let lineEnd = lineStarts[line + 1] ?? content.length;
+	if (lineEnd > lineStart && content.charCodeAt(lineEnd - 1) === 10) lineEnd--;
+	if (lineEnd > lineStart && content.charCodeAt(lineEnd - 1) === 13) lineEnd--;
+	return lineStart + Math.min(character, lineEnd - lineStart);
+}
+
+/**
+ * `text` with `edits` applied (positions in UTF-16 code units, as LSP counts them). Out-of-bounds positions,
+ * inverted ranges (end before start) and overlapping edits throw, so nothing is half-applied.
+ */
 export function applyTextEdits(text: string, edits: readonly TextEdit[]): string {
-	const starts = [0];
-	for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1);
-	const offset = (p: Position) => Math.min(text.length, (starts[p.line] ?? text.length) + p.character);
-	const sorted = [...edits].sort((a, b) => offset(b.range.start) - offset(a.range.start));
+	const resolved = edits.map((e, index) => {
+		const start = positionToOffset(text, e.range.start.line, e.range.start.character);
+		const end = positionToOffset(text, e.range.end.line, e.range.end.character);
+		if (end < start) {
+			const { start: s, end: t } = e.range;
+			throw new RangeError(
+				`Invalid LSP TextEdit range: end (${t.line}:${t.character}) precedes start (${s.line}:${s.character})`,
+			);
+		}
+		return { index, start, end, newText: e.newText };
+	});
+	const ascending = [...resolved].sort((a, b) => a.start - b.start || a.end - b.end || a.index - b.index);
+	for (let i = 1; i < ascending.length; i++) {
+		const prev = ascending[i - 1];
+		const curr = ascending[i];
+		if (prev && curr && curr.start < prev.end)
+			throw new RangeError(
+				`Overlapping LSP TextEdits detected: range [${prev.start}, ${prev.end}) overlaps [${curr.start}, ${curr.end})`,
+			);
+	}
 	let out = text;
-	for (const e of sorted) out = out.slice(0, offset(e.range.start)) + e.newText + out.slice(offset(e.range.end));
+	for (const e of ascending.reverse()) out = out.slice(0, e.start) + e.newText + out.slice(e.end);
 	return out;
 }
 
@@ -117,12 +155,54 @@ export async function describePlan(plan: Extract<EditPlan, { kind: "ok" }>, root
 	return lines.join("\n");
 }
 
-/** Writes the plan, every file held under its mutation queue so no concurrent edit interleaves. */
-export async function applyPlan(plan: Extract<EditPlan, { kind: "ok" }>, root: string): Promise<string> {
+export interface ApplyPlanOptions {
+	/** Hook run right before each file is committed (deterministic rollback tests). */
+	readonly beforeCommitFile?: (file: string) => Promise<void> | void;
+}
+
+/**
+ * Writes the plan, every file held under its mutation queue so no concurrent edit interleaves. Every file is
+ * validated and computed before the first write; a commit that fails (or finds the file changed by another process
+ * since it was read) restores the files already written, in reverse order, with their original content and mode.
+ */
+export async function applyPlan(
+	plan: Extract<EditPlan, { kind: "ok" }>,
+	root: string,
+	options?: ApplyPlanOptions,
+): Promise<string> {
 	const files = plan.files.map((f) => f.file);
 	await withOrderedFileMutationQueues(files, async () => {
-		for (const { file, edits } of plan.files)
-			await writeFile(file, applyTextEdits(await readFile(file, "utf8"), edits));
+		const prepared: Array<{ file: string; identity: FileIdentity | undefined; original: Buffer; updated: string }> =
+			[];
+		for (const { file, edits } of plan.files) {
+			const identity = await captureFileIdentity(file);
+			const original = await readFile(file);
+			prepared.push({ file, identity, original, updated: applyTextEdits(original.toString("utf8"), edits) });
+		}
+		const committed: typeof prepared = [];
+		try {
+			for (const entry of prepared) {
+				await options?.beforeCommitFile?.(entry.file);
+				await atomicWriteFile(entry.file, entry.updated, { expectedIdentity: entry.identity });
+				committed.push(entry);
+			}
+		} catch (error) {
+			const unrestored: string[] = [];
+			for (const entry of committed.reverse()) {
+				try {
+					await atomicWriteFile(entry.file, entry.original, { mode: entry.identity?.mode });
+				} catch {
+					unrestored.push(rel(entry.file, root));
+				}
+			}
+			if (unrestored.length === 0) throw error;
+			throw new Error(
+				`Edit failed and these files were not restored to their original content: ${unrestored.join(", ")}`,
+				{
+					cause: error,
+				},
+			);
+		}
 	});
 	const count = plan.files.reduce((n, f) => n + f.edits.length, 0);
 	return `Applied ${count} edit(s) in ${files.length} file(s): ${files.map((f) => rel(f, root)).join(", ")}`;

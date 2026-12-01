@@ -2,8 +2,9 @@
 // path too), a Grep may not reach an area of secrets, and a write to /dev/* is denied outside a short list.
 // Port of the rules of permissions/rules.py that do not depend on the Bash lexer.
 import * as fs from "node:fs";
+import { Minimatch } from "minimatch";
 import type { Finding } from "../lex/tokens.ts";
-import { abspath, basename, expanduser, isabs, join, normpath, realpath } from "../py-path.ts";
+import { abspath, basename, expanduser, isabs, join, nativeRealpath, normpath, realpath } from "../py-path.ts";
 
 const GREP_LISTING_LIMIT = 20_000;
 // gcloud keeps credentials.db and access_tokens.db in ~/.config/gcloud (older SDKs and some tools in ~/.gcloud).
@@ -17,15 +18,32 @@ const READ_DENY_FILE_NAMES = [
 	...[".npmrc", ".pypirc"],
 ];
 const READ_ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
-const READ_DENY_ENV_RE = /^\.env(\.[^\n]+)?\n?$/;
+const READ_DENY_ENV_RE = /^\.env(\.[^\n]+)?\n?$/i;
 const PROC_ENVIRON_RE = /^\/proc\/[^/]+(\/task\/[^/]+)?\/environ\n?$/;
 const DEV_SAFE_RE = /^\/dev\/(null|zero|full|stdout|stderr|stdin|tty|fd\/[^\n]+|pts\/[^\n]+|shm\/[^\n]+)\n?$/;
-const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const CLAUDE_CREDS_SUFFIX = "/.credentials.json";
+
+function isCaseInsensitivePlatform(platform: NodeJS.Platform): boolean {
+	return platform === "darwin" || platform === "win32";
+}
+
+function normalizeCase(text: string, fold: boolean): string {
+	return fold ? text.toLowerCase() : text;
+}
+
+/** Match `<home>/.claude(-<profile>)?/.credentials.json` (optional trailing newline) in linear time. */
+function isClaudeCredentialsPath(path: string, home: string, fold: boolean): boolean {
+	const candidate = normalizeCase(path.endsWith("\n") ? path.slice(0, -1) : path, fold);
+	const prefix = `${normalizeCase(home, fold)}/.claude`;
+	if (!candidate.startsWith(prefix) || !candidate.endsWith(CLAUDE_CREDS_SUFFIX)) return false;
+	const middle = candidate.slice(prefix.length, candidate.length - CLAUDE_CREDS_SUFFIX.length);
+	return middle === "" || (middle.startsWith("-") && !middle.includes("/"));
+}
 
 /** The home directory and its real path: the list of secrets holds for both. */
 function homes(): string[] {
 	const home = expanduser("~");
-	return [...new Set([home, realpath(home)])];
+	return [...new Set([home, realpath(home), nativeRealpath(home)])];
 }
 
 /** The custom agent directory (`NYCODE_CODING_AGENT_DIR`) and its real path, when configured. */
@@ -33,7 +51,7 @@ function agentDirs(): string[] {
 	const raw = process.env.NYCODE_CODING_AGENT_DIR?.trim();
 	if (!raw) return [];
 	const dir = abspath(expanduser(raw));
-	return [...new Set([dir, realpath(dir)])];
+	return [...new Set([dir, realpath(dir), nativeRealpath(dir)])];
 }
 
 export function inside(path: string, root: string): boolean {
@@ -47,19 +65,51 @@ export function devBlocked(target: string): boolean {
 	return p.startsWith("/dev/") && !DEV_SAFE_RE.test(p);
 }
 
-const envDenied = (base: string): boolean =>
-	READ_DENY_ENV_RE.test(base) && !READ_ENV_SAFE_SUFFIXES.some((s) => base.endsWith(s));
+const envDenied = (base: string): boolean => {
+	const lower = base.toLowerCase();
+	return READ_DENY_ENV_RE.test(lower) && !READ_ENV_SAFE_SUFFIXES.some((s) => lower.endsWith(s));
+};
+
+const SECRET_NAMES = new Set([
+	...[".netrc", ".git-credentials", ".npmrc", ".pypirc", "credentials", "credentials.json", ".credentials.json"],
+	...["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "auth.json", "mcp-auth.json", "local.env", "secrets.env"],
+	...[".ssh", ".gnupg", ".aws", ".kube", ".gcloud", "claude-secrets"],
+]);
+
+/** Whether one path component is a secret by name alone (`id_rsa`, `.env.local`, `.ssh`): for a cwd the guard lost. */
+export function secretPathName(name: string): boolean {
+	return SECRET_NAMES.has(name.toLowerCase()) || envDenied(name);
+}
+
+const SECRET_GLOB_CANDIDATES = [...SECRET_NAMES, ".env", ".env.local", ".env.production", ".env.development"];
+
+/** A glob component (`id_*`) with a 2+ char literal prefix that really matches a secret name (`id*.ts` does not). */
+export function secretGlobComponent(name: string): boolean {
+	if (name.search(/[*?[]/) < 2) return false;
+	const glob = new Minimatch(name, { dot: true, nocase: true });
+	return SECRET_GLOB_CANDIDATES.some((n) => glob.match(n));
+}
+
+/**
+ * Canonicalize a path for guard secret checks: resolves existing prefixes via `fs.realpathSync.native`
+ * (with ancestor fallback for non-existent leaves) and folds case on case-insensitive platforms (`darwin`/`win32`).
+ */
+export function canonicalizePathForGuard(targetPath: string, platform: NodeJS.Platform = process.platform): string {
+	const resolved = nativeRealpath(abspath(expanduser(targetPath)));
+	return normalizeCase(resolved, isCaseInsensitivePlatform(platform));
+}
 
 /** `p` is absolute and normalized (the caller tests the real path too). */
-export function readDenied(p: string): boolean {
+export function readDenied(p: string, platform: NodeJS.Platform = process.platform): boolean {
+	const fold = isCaseInsensitivePlatform(platform);
+	const cmp = normalizeCase(p, fold);
 	const hs = homes();
 	const ads = agentDirs();
-	const credentials = new RegExp(`^(${hs.map(escapeRegExp).join("|")})/\\.claude(-[^/]+)?/\\.credentials\\.json\\n?$`);
 	return (
-		hs.some((h) => READ_DENY_FILE_NAMES.some((f) => join(h, f) === p)) ||
-		ads.some((d) => AGENT_DIR_SECRET_FILES.some((f) => join(d, f) === p)) ||
-		hs.some((h) => READ_DENY_DIR_NAMES.some((d) => inside(p, join(h, d)))) ||
-		credentials.test(p) ||
+		hs.some((h) => READ_DENY_FILE_NAMES.some((f) => normalizeCase(join(h, f), fold) === cmp)) ||
+		ads.some((d) => AGENT_DIR_SECRET_FILES.some((f) => normalizeCase(join(d, f), fold) === cmp)) ||
+		hs.some((h) => READ_DENY_DIR_NAMES.some((d) => inside(cmp, normalizeCase(join(h, d), fold)))) ||
+		hs.some((h) => isClaudeCredentialsPath(p, h, fold)) ||
 		envDenied(basename(p)) ||
 		PROC_ENVIRON_RE.test(p)
 	);
@@ -69,9 +119,9 @@ export function readDenied(p: string): boolean {
 export const GREP_DENY_GLOBS: readonly string[] = ["!.env", "!**/.env"];
 
 /** Whether an absolute path (or its realpath target) is a denied secret for Read/Grep. */
-export function isReadDenied(path: string): boolean {
+export function isReadDenied(path: string, platform: NodeJS.Platform = process.platform): boolean {
 	const p = abspath(path);
-	return readDenied(p) || readDenied(realpath(p));
+	return readDenied(p, platform) || readDenied(realpath(p), platform) || readDenied(nativeRealpath(p), platform);
 }
 
 function absolute(path: string, cwd: string): string {
@@ -79,10 +129,10 @@ function absolute(path: string, cwd: string): string {
 }
 
 /** The Read tool: a secret, or a link to one, is denied. */
-export function checkRead(path: string, cwd: string): Finding[] {
+export function checkRead(path: string, cwd: string, platform: NodeJS.Platform = process.platform): Finding[] {
 	if (path === "") return [];
 	const p = absolute(path, cwd);
-	if (readDenied(p) || readDenied(realpath(p))) return [["deny", `leitura de segredo bloqueada: ${p}`, "secret.read"]];
+	if (isReadDenied(p, platform)) return [["deny", `leitura de segredo bloqueada: ${p}`, "secret.read"]];
 	return [];
 }
 
@@ -121,7 +171,11 @@ function grepDenied(p: string): string {
 			for (let k = 0, e = dir.readSync(); e !== null; k++, e = dir.readSync()) {
 				if (k >= GREP_LISTING_LIMIT) return "diretório grande demais para conferir";
 				const full = join(p, e.name);
-				if (readDenied(full) || (e.isSymbolicLink() && readDenied(realpath(full)))) return `guarda ${e.name}`;
+				if (
+					readDenied(full) ||
+					(e.isSymbolicLink() && (readDenied(realpath(full)) || readDenied(nativeRealpath(full))))
+				)
+					return `guarda ${e.name}`;
 			}
 		} finally {
 			dir.closeSync();
@@ -135,7 +189,7 @@ function grepDenied(p: string): string {
 /** The Grep tool (no path means the cwd): the Read denial, for a file, a tree or a directory. */
 export function checkGrep(path: string | undefined, cwd: string): Finding[] {
 	const p = path ? absolute(path, cwd) : abspath(cwd);
-	for (const cand of new Set([p, realpath(p)])) {
+	for (const cand of new Set([p, realpath(p), nativeRealpath(p)])) {
 		const why = grepDenied(cand);
 		if (why) return [["deny", `Grep em área de segredos bloqueado (${why}): ${p}`]];
 	}
@@ -167,9 +221,23 @@ export function checkDirListing(path: string | undefined, cwd: string, label: st
 	const fromPattern = pattern ? patternPathPrefix(pattern) : undefined;
 	if (fromPattern) targets.push(absolute(fromPattern, cwd));
 	for (const p of targets) {
-		for (const cand of new Set([p, realpath(p)])) {
+		for (const cand of new Set([p, realpath(p), nativeRealpath(p)])) {
 			if (dirListingDenied(cand)) return [["deny", `${label} em área de segredos bloqueado: ${p}`]];
 		}
 	}
 	return [];
+}
+
+/**
+ * Why running a command over every file under `path` could reach a secret (the root is a secret, is inside a
+ * secret area, or holds one: home, `/`, an ancestor of `~/.ssh`, a directory with a `.env*`); empty when it is free.
+ */
+export function searchRootSecretArea(path: string | undefined, cwd: string): string {
+	const p = path ? absolute(path, cwd) : abspath(cwd);
+	for (const cand of new Set([p, realpath(p), nativeRealpath(p)])) {
+		if (dirListingDenied(cand)) return "segredo";
+		const why = grepDenied(cand);
+		if (why) return why;
+	}
+	return "";
 }

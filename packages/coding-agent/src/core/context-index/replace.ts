@@ -21,7 +21,12 @@ export interface ToolOutput {
 	readonly input: Record<string, unknown>;
 	readonly content: ReadonlyArray<{ type: string; text?: string }>;
 	readonly isError: boolean;
+	/** Set when another tool (e.g. a codemode script) made the call: its intermediate results stay intact. */
+	readonly parentToolCallId?: string;
 }
+
+/** The receipt line `postReplace` appends; a result that already ends with one must not be indexed again. */
+const RECEIPT_LINE_RE = /\[context index: \d+ bytes of [^\n]* output indexed as ctx-\d+;[^\n]*\]$/;
 
 const head = (text: string, bytes: number) => Buffer.from(text).subarray(0, bytes).toString("utf8");
 const tail = (text: string, bytes: number) => {
@@ -31,11 +36,13 @@ const tail = (text: string, bytes: number) => {
 
 /** Whether to replace the output, and with what. `intent` is the user's latest request (ranks the excerpts). */
 export function postReplace(index: ContextIndex, output: ToolOutput, intent: string): ReplaceDecision {
+	if (output.parentToolCallId) return { kind: "passthrough", reason: "nested tool call" };
 	if (EXCLUDED.has(output.toolName)) return { kind: "passthrough", reason: "excluded tool" };
 	if (output.content.some((c) => c.type !== "text")) return { kind: "passthrough", reason: "non-text content" };
 	if (output.toolName === "read" && (output.input.offset !== undefined || output.input.limit !== undefined))
 		return { kind: "passthrough", reason: "paged read" };
 	const text = output.content.map((c) => c.text ?? "").join("\n");
+	if (RECEIPT_LINE_RE.test(text.trimEnd())) return { kind: "passthrough", reason: "already indexed" };
 	const bytes = Buffer.byteLength(text);
 	if (output.isError && bytes < SHORT_ERROR_BYTES) return { kind: "passthrough", reason: "short error" };
 	if (bytes <= REPLACE_TRIGGER_BYTES) return { kind: "passthrough", reason: "small" };
