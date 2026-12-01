@@ -1,9 +1,0 @@
-{
- "code": "X08",
- "currency": "GBP",
- "name": "window-backlog",
- "notes": "Maintained by team-stride; last export 2023.",
- "rounding_scope": "order",
- "tax_included": false,
- "tax_rate_bp": 2000
-}

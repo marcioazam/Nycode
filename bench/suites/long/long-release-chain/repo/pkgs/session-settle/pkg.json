@@ -1,8 +1,0 @@
-{
- "deps": {
-  "stride-probe": "^0.6.0",
-  "ticket-rebase": "^0.8.0"
- },
- "name": "session-settle",
- "version": "0.5.8"
-}

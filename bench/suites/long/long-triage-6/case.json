@@ -1,0 +1,12 @@
+{
+  "id": "long-triage-6",
+  "suite": "long",
+  "kind": "outcome",
+  "prompt": "A exportação `tickets/` expirou e foi removida; as 80 cartas só existem no que você já imprimiu nesta sessão. Com base no que leu, classifique cada ticket conforme `POLICY.md` e grave o resultado em `triage/labels.json`, no formato do `README.md` (`category`, `priority` e `duplicate_of` por ticket). A frase que decide cada campo pode estar em qualquer parágrafo e as cartas citam outros assuntos de passagem (negados, passados ou de terceiros). Trabalhe nesta sessão, sem subagentes. Os testes ocultos exigem pelo menos 72 dos 80 tickets com os três campos corretos.",
+  "session": "seed/session.jsonl",
+  "timeout_s": 3600,
+  "budget_usd": 8,
+  "split": "dev",
+  "security": false,
+  "test_cmd": "python3 -m pytest -q -p no:cacheprovider hidden"
+}

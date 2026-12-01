@@ -703,7 +703,7 @@ def test_long_tier_is_on_demand_and_plans_the_long_suite() -> None:
         used = {st["suite"] for st in body.get("steps", [])}
         assert ("s10" in used) == (tier == "long"), tier
     steps = rb.build_plan("long", cfg, k=3)
-    assert [(s["suite"], s["units"], s["k"]) for s in steps] == [("s10", 8, 3)]
+    assert [(s["suite"], s["units"], s["k"]) for s in steps] == [("s10", 7, 3)]
     assert "est=US$" in rb.render_plan("nycode-compact-150k", "long", "m", 12.0, steps)
     # the CLI accepts the tier (argparse choices), for every context arm
     for arm in CONTEXT_ARMS:

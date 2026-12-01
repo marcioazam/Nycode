@@ -1,9 +1,0 @@
-{
- "code": "X07",
- "currency": "EUR",
- "name": "marker-token",
- "notes": "Maintained by team-anchor; last export 2019.",
- "rounding_scope": "line",
- "tax_included": true,
- "tax_rate_bp": 1200
-}

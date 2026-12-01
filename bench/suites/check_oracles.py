@@ -23,7 +23,7 @@ SUITES = ("plan", "multi", "hard", "behavior", "long")
 KINDS = ("outcome", "ask")
 SEED = 20261113
 HELDOUT_SHARE = 0.3
-MIN_CASES = {"plan": 12, "multi": 10, "hard": 12, "behavior": 5, "long": 8}
+MIN_CASES = {"plan": 12, "multi": 10, "hard": 12, "behavior": 5, "long": 7}
 # (timeout_s máximo, budget_usd máximo) por suíte; as demais usam LIMITS_DEFAULT
 LIMITS = {"long": (3600, 8.0)}
 LIMITS_DEFAULT = (900, 1.5)
@@ -89,6 +89,11 @@ def validate_fields(case_dir: Path, suite: str) -> tuple[dict[str, Any], list[st
             out.append("ask_terms deve ser lista não vazia de textos")
     elif terms is not None:
         out.append("ask_terms só vale para kind=ask")
+    session = data.get("session")
+    if session is not None and not (
+        isinstance(session, str) and (case_dir / session).is_file()
+    ):
+        out.append("session deve ser o caminho de um arquivo do caso")
     if not any(p.is_file() for p in (case_dir / "repo").rglob("*")):
         out.append("repo/ ausente ou vazio")
     if kind == "outcome":

@@ -1,8 +1,0 @@
-{
- "deps": {
-  "record-probe": "^1.6.0"
- },
- "name": "lease-settle",
- "private": true,
- "version": "1.2.0"
-}

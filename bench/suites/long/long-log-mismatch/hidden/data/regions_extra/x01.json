@@ -1,9 +1,0 @@
-{
- "code": "X01",
- "currency": "BRL",
- "name": "bucket-channel",
- "notes": "Maintained by team-segment; last export 2022.",
- "rounding_scope": "line",
- "tax_included": false,
- "tax_rate_bp": 500
-}

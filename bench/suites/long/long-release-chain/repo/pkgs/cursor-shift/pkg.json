@@ -1,7 +1,0 @@
-{
- "deps": {
-  "token-fence": "^2.0.0"
- },
- "name": "cursor-shift",
- "version": "1.5.2"
-}

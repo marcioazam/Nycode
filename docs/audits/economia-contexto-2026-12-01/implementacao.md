@@ -10,7 +10,7 @@ está o código e como foi verificado. O que depende de rodada paga do bench est
 | A0 (gate verde) | resolvido no `main` | os PRs #479, #480 e #481 foram integrados enquanto este trabalho rodava; `cross-spawn` está em 7.1.2 nos dois lockfiles | `main` em `0f301c5c5` | gate deste branch |
 | A1 (F-01, F-07) | implementado, padrão | a listagem de skills nunca corta o `<location>`; o orçamento cobre nomes e descrições e vale 1% da janela do modelo a quatro caracteres por token (8.000 caracteres sem janela conhecida) | `core/skills.ts`, `core/system-prompt.ts`, `core/agent-session.ts` | 4 testes novos, vermelhos antes; catálogo real do dono (48 skills): 48 com caminho, 21 com descrição em janela de 200 mil, as 48 em janela de 1M |
 | A2 (F-05) | implementado | relatório nativo: uso por origem, quebras de cache por causa e por provedor, o que o aquecedor fez antes de cada quebra após pausa, chance medida de continuação por tempo parado, composição do prompt, releituras e a reexecução dos planejadores de poda | `scripts/context-cost-stats.ts`; `scripts/stats.ts` passa a somar o uso das entradas de compactação, aquecimento e subagente, antes fora do total | 7 testes em `scripts/context-cost-stats.test.ts` e 1 em `scripts/stats.test.ts` (vermelho antes); o relatório e o parser da auditoria contam as mesmas 393 compactações nas sessões reais |
-| A3 (F-02) | implementado, sem rodada paga | suíte `s10` de sessão longa, tier `long`, tarefa com MCP e métricas de transcrição | ver "Suíte longa" | oráculos, testes do bench e `--dry-run` |
+| A3 (F-02) | implementado e pilotado | suíte `s10`: seis casos que continuam uma sessão guardada de 120 a 155 mil tokens e um caso MCP; a primeira versão (repositórios grandes) foi reprovada no piloto e removida | ver "Suíte longa" | oráculos, 425 testes do bench, pilotos pagos (cerca de US$ 5 no total) |
 | A4 (F-06) | braço pronto, padrão inalterado | `NYCODE_COMPACT_CACHE_REUSE` já estava implementado; ganhou o braço `nycode-compact-reuse` | `bench/arms.toml` | espera rodada |
 | A5 (F-04) | implementado atrás da flag existente | poda unificada: o plano escalonado (`compaction.microcompact.mode`, `NYCODE_MICROCOMPACT=client`) grava o texto bruto em disco e deixa o caminho no lugar; com cache quente só poda perto do teto ou quando o que sai supera o sufixo reescrito; enquanto está ligado, as outras quatro podas não rodam | `core/compaction/microcompact.ts`, `core/agent-session.ts` | 5 testes novos; braços `nycode-prune-unified` e `nycode-prune-server` |
 | A6.1 | implementado, padrão | a chance de continuação em pausa deixou de ser 0,15 fixo: 0,30 no primeiro refresco, 0,20 no segundo, 0,15 depois | `packages/ai/src/cache-warming.ts`, `core/cache-warmer.ts` | teste novo, vermelho antes; números em "Aquecedor de cache" |
@@ -152,35 +152,77 @@ para remover na hora do resumo. Os dois medem tokens, não acerto.
 
 ## Suíte longa (A3, A10)
 
-Em `bench/suites/long`, suíte `s10`, tier `long` (sob demanda; fora de `pr`, `smoke`, `baseline`, `full` e `vanilla`).
+Em `bench/suites/long`, suíte `s10`, tier `long` (sob demanda; fora de `pr`, `smoke`, `baseline`, `full` e
+`vanilla`; só braços `nycode*`).
 
-| caso | split | repositório | o que exige |
+### O que os pilotos mostraram
+
+A primeira versão da suíte tinha sete repositórios de 0,5 MB e foi reprovada no próprio aceite de A3. Três
+desenhos foram pilotados com `claude-sonnet-5-5`, braço `nycode`, `k = 1`:
+
+| desenho | resultado | prompt mediano por execução |
+|:-|:-|:-|
+| 6 casos com repositórios de 0,5 MB (regras em arquivos, migrações, logs) | 5 de 6 passaram, em 4 a 5 comandos de `bash` cada | 9 a 13 mil tokens |
+| 160 cartas em prosa em arquivos, com instrução de ler cada uma | não passou; o modelo contou frases repetidas e classificou por expressão regular | 13 mil (máximo 33 mil) |
+| sessão guardada: as cartas só existem na conversa | passou | 154 mil |
+
+Conclusão: com os dados em disco o modelo resolve por script e o contexto não cresce, mesmo quando o enunciado pede
+leitura. O que força contexto longo é o dado estar só na conversa. Os sete casos antigos e seus geradores foram
+removidos; a suíte agora tem 7 casos:
+
+| caso | split | sessão guardada | o que exige |
 |:-|:-|:-|:-|
-| `long-local-rules` | heldout | 524 kB | 64 unidades, cada uma com a regra no próprio arquivo |
-| `long-contract-clauses` | dev | 539 kB | idem, com cláusulas de contrato |
-| `long-api-sweep` | heldout | 532 kB | 60 pontos de chamada a adaptar |
-| `long-shard-migration` | dev | 525 kB | migração em 4 etapas que dependem de fatos das anteriores |
-| `long-release-chain` | dev | 601 kB | idem |
-| `long-log-mismatch` | dev | 548 kB | defeito que só aparece cruzando logs grandes com o código |
-| `long-recon-drift` | dev | 594 kB | idem |
-| `long-mcp-escalations` | dev | 8 kB | encadear 6 de 29 ferramentas de um servidor MCP local (stdlib, sem rede) |
+| `long-triage-1` | heldout | 503 kB (~152 mil tokens) | classificar 100 cartas por `POLICY.md`; 90% com os três campos certos |
+| `long-triage-2` a `long-triage-4` | dev | ~502 kB | idem, outras cartas |
+| `long-triage-5`, `long-triage-6` | dev | ~401 kB (~122 mil tokens) | idem, 80 cartas |
+| `long-mcp-escalations` | heldout | não tem | encadear 6 de 29 ferramentas de um servidor MCP local |
 
-- Os repositórios saem de um gerador de semente fixa (`bench/suites/long/_gen/longgen.py`); um teste prova que o
-  versionado é a saída do gerador. São 998 arquivos e 4,5 MB de texto.
-- Os testes ocultos conferem o resultado final, inclusive fatos das etapas iniciais: perder o começo depois de uma
-  compactação reprova a tarefa. No caso MCP o servidor grava cada chamada e o teste confere o registro.
-- Métricas novas em `bench/metrics` (exploratórias): `token_turns`, `max_prompt_tokens`, `median_prompt_tokens`,
-  `repeat_calls` (chamada idêntica a uma anterior: sinal de reidratação) e `pointer_reads` (leituras de arquivo
-  deixado pela poda).
-- Verificado sem gasto: `longgen.py --check` (0), `check_oracles.py --suite long` (0: oráculo passa, repositório
-  intocado falha), 421 testes do bench, `ruff` e `mypy --strict` nos arquivos alterados, e o plano:
-  `bench/run.py run --arm nycode-prune-unified --tier long ... --dry-run` estima US$ 96 por braço (8 casos, `k = 3`,
-  US$ 4 por execução, sem piloto).
-- Não verificado: que o prompt mediano do controle passa de 100 mil tokens (aceite de A3) e que o braço `nycode`
-  carrega o `.mcp.json` do caso no stage do bench. Pela leitura do código carrega (projeto sem `.nycode/` é confiável
-  por padrão, `core/project-trust.ts`), mas só uma execução confirma. Sugestão: piloto de 1 caso com `k = 1`
-  (~US$ 4 a 8) antes de qualquer rodada inteira.
-- O caso MCP é só para braços `nycode*`; os braços de referência não carregam o servidor.
+- O runner ganhou o campo `session` do `case.json`: a execução continua a sessão com `--fork`, gravada fora do
+  repositório do caso. Braço que não é `nycode` recebe erro sem rodar.
+- O custo de uma execução passou a incluir a chamada de resumo da compactação (`compaction_end`), que ficava de
+  fora: um braço que compacta mais parecia mais barato.
+- São 56 arquivos e 3,2 MB (antes 998 arquivos e 4,5 MB), gerados com semente fixa.
+
+### Primeira leitura das flags (um caso, `k = 1`, não é veredito)
+
+| braço | passou | chamadas | prompt mediano | custo | o que aconteceu |
+|:-|:-|:-|:-|:-|:-|
+| `nycode` (controle) | sim | 3 | 154 mil | US$ 0,49 | respondeu do contexto |
+| `nycode-prune-unified` | sim | 8 | 53 mil | US$ 0,26 | a poda trocou 15 resultados por ponteiros; o modelo releu os arquivos de ponteiro |
+| `nycode-compact-150k` | sim | 11 | 45 mil | US$ 0,23 mais US$ 0,04 do resumo | compactou no primeiro turno (153 mil para 18 mil) |
+
+- A poda unificada com ponteiro funcionou como desenhada: o texto bruto continuou recuperável.
+- **Limite do caso:** depois da compactação, o modelo procurou as cartas com `grep` em `/tmp`, achou a sessão
+  bifurcada em disco e as recuperou dali. O caso mede custo e caminho de recuperação, não o que o resumo sozinho
+  preserva. Em uso real a sessão também fica em disco, mas isso precisa ser lido na transcrição antes de qualquer
+  conclusão sobre A7.
+- A chamada de resumo recebeu só 13 mil tokens de entrada para um contexto de 153 mil. Não investiguei por quê; é
+  o primeiro ponto a olhar em A4.
+
+### Rodada de controle da suíte nova
+
+Braço `nycode`, `claude-sonnet-5-5`, os 7 casos, `k = 1`: custo total US$ 2,92.
+
+| caso | passou | chamadas | prompt mediano | prompt máximo | custo |
+|:-|:-|:-|:-|:-|:-|
+| `long-triage-1` | sim | 3 | 154 mil | 165 mil | US$ 0,55 |
+| `long-triage-2` | sim | 3 | 154 mil | 161 mil | US$ 0,51 |
+| `long-triage-3` | sim | 3 | 153 mil | 161 mil | US$ 0,52 |
+| `long-triage-4` | sim | 3 | 153 mil | 160 mil | US$ 0,49 |
+| `long-triage-5` | sim | 3 | 124 mil | 129 mil | US$ 0,40 |
+| `long-triage-6` | sim | 3 | 125 mil | 129 mil | US$ 0,39 |
+| `long-mcp-escalations` | sim | 7 | 13 mil | 16 mil | US$ 0,06 |
+
+Aceite de A3 atingido: a mediana dos prompts medianos do controle é de 153 mil tokens (meta: acima de 100 mil), sem
+nenhuma compactação. A carga do `.mcp.json` no stage do bench também ficou confirmada: o caso MCP passou e o teste
+oculto confere o registro de chamadas do servidor.
+
+### O que falta medir
+
+- A4 (reuso de cache no resumo) só aparece quando o controle compacta. Com sessões de 120 a 155 mil tokens o
+  controle não compacta; A4 precisa de um braço que combine o reuso com um teto menor, ou de sessões guardadas
+  acima do teto.
+- A7 e A5 precisam de `k = 3` nos sete casos, por braço.
 
 ## O que depende de rodada paga
 
@@ -198,7 +240,8 @@ flag, contra o braço `nycode`:
 | `nycode-mcp-hybrid` | `NYCODE_MCP_TOOL_SEARCH=1` | `s10` (tarefa MCP) | A10 |
 | `nycode-plan-keep-tools` | `NYCODE_PLAN_KEEP_TOOLS=1` | `s4` (plano) | A6.2 |
 
-Rodada acima de US$ 15 espera o "aprovo" do dono. As mudanças de padrão deste branch (A1, F-03, F-08, A6.1, A9)
+Um braço inteiro na `s10` (7 casos, `k = 3`) estima US$ 10,50 pelo `--dry-run`; a primeira estimativa, sem piloto,
+era de US$ 96. Rodada acima de US$ 15 espera o "aprovo" do dono. As mudanças de padrão deste branch (A1, F-03, F-08, A6.1, A9)
 alteram prompt ou laço: o PR precisa do `bench-pr` antes de qualquer merge.
 
 A remoção das quatro podas antigas (A5) não foi feita: remover código intencional pede aprovação do dono e a

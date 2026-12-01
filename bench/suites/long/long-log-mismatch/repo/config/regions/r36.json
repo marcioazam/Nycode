@@ -1,9 +1,0 @@
-{
- "code": "R36",
- "currency": "MXN",
- "name": "cursor-ledger",
- "notes": "Maintained by team-window; last export 2022.",
- "prices": "gross",
- "rounding_scope": "order",
- "tax_rate_bp": 1900
-}

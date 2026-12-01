@@ -1,9 +1,0 @@
-{
- "code": "R20",
- "currency": "USD",
- "name": "segment-gauge",
- "notes": "Maintained by team-session; last export 2023.",
- "rounding_scope": "line",
- "tax_included": true,
- "tax_rate_bp": 1200
-}

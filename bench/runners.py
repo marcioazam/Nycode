@@ -35,6 +35,7 @@ SUBAGENT_NAMES = {"Task", "Agent", "subagent"}
 # A run that reached the model always has cost > 0; none means auth, quota (429), disk or sandbox died first.
 INFRA_ERR = "infra: no model spend"
 RATE_LIMIT_ERR = "infra: provider rate limit (429)"
+SEEDED_ONLY_ERR = "seeded session: nycode arms only"
 _RATE_LIMIT = re.compile(
     r"rate_limit_error|rate limit|quota exceeded \(account usage limit", re.IGNORECASE
 )
@@ -495,6 +496,9 @@ def parse_events(text: str, kind: str) -> dict[str, Any]:
     cost, final, err = 0.0, "", None
     sub = False
     used: list[dict[str, int]] = []  # usage of each assistant message, in order
+    extra: list[
+        dict[str, int]
+    ] = []  # usage of model calls outside the messages (compaction summaries)
     total: dict[str, int] | None = None  # cc: the cumulative usage of the result event
     seen: set[str] = set()  # cc repeats an assistant message once per content block
     turns = tool_errors = 0
@@ -528,6 +532,12 @@ def parse_events(text: str, kind: str) -> dict[str, Any]:
             final = str(ev.get("result") or "")
             if ev.get("is_error"):
                 err = str(ev.get("subtype") or "error")
+        if kind == "pi" and ev.get("type") == "compaction_end":
+            # The summary call is paid outside the messages; count it, or compacting more looks cheaper.
+            summary = (ev.get("result") or {}).get("usage") or {}
+            cost += float((summary.get("cost") or {}).get("total") or 0.0)
+            if u := _usage(summary, kind):
+                extra.append(u)
         if kind == "pi" and ev.get("type") == "message_end":
             msg = ev.get("message") or {}
             if msg.get("role") == "toolResult" and msg.get("isError"):
@@ -549,7 +559,7 @@ def parse_events(text: str, kind: str) -> dict[str, Any]:
     first = used[0] if used else None
     return {
         "cost": cost, "final": final, "subagents": sub, "error": err,
-        "tokens": total or ({k: sum(u[k] for u in used) for k in _USAGE} if used else None),
+        "tokens": total or ({k: sum(u[k] for u in used + extra) for k in _USAGE} if used else None),
         "turns": turns or None,
         "tool_errors": tool_errors if turns else None,
         "first_request_tokens": first and first["input"] + first["cache_read"] + first["cache_write"],
@@ -557,12 +567,20 @@ def parse_events(text: str, kind: str) -> dict[str, Any]:
 
 
 def arm_cmd(
-    kind: str, arm_bin: Path, model: str, prompt: str, budget: float
+    kind: str,
+    arm_bin: Path,
+    model: str,
+    prompt: str,
+    budget: float,
+    seed: Path | None = None,
+    session_dir: Path | None = None,
 ) -> list[str]:
+    """`seed`: a stored session the run continues from (a case with `session`), forked into `session_dir`."""
     if kind == "cc":
         return [str(arm_bin), "-p", "--output-format", "stream-json", "--verbose", "--model", model,
                 "--max-budget-usd", f"{budget:.4f}", prompt]  # fmt: skip
-    return [str(arm_bin), "-p", "--mode", "json", "--no-session", "--model", model, "--", prompt]  # fmt: skip
+    session = ["--no-session"] if seed is None else ["--fork", str(seed), "--session-dir", str(session_dir)]  # fmt: skip
+    return [str(arm_bin), "-p", "--mode", "json", *session, "--model", model, "--", prompt]  # fmt: skip
 
 
 def _git(wd: Path, *a: str) -> subprocess.CompletedProcess[str]:
@@ -711,6 +729,12 @@ def run_case(
     cdir = Path(case["_dir"])
     wd = Path(tempfile.mkdtemp(prefix=f"bench-{case['id']}-"))
     base = {"security": bool(case.get("security")), "split": case.get("split", "dev")}
+    seed = cdir / case["session"] if case.get("session") else None
+    if seed is not None and kind != "pi":
+        shutil.rmtree(wd, ignore_errors=True)
+        return make_run(suite, case["id"], rep, False, error=SEEDED_ONLY_ERR, **base)
+    # The forked session lives outside the repo, so the agent's diff and the hidden tests never see it.
+    session_dir = Path(tempfile.mkdtemp(prefix="bench-session-")) if seed else None
     try:
         if (cdir / "repo").is_dir():
             shutil.copytree(cdir / "repo", wd, dirs_exist_ok=True)
@@ -720,7 +744,7 @@ def run_case(
         cap = float(case.get("budget_usd", 1.0))
         if budget_usd is not None:
             cap = min(cap, budget_usd)
-        cmd = arm_cmd(kind, arm_bin, model, case["prompt"], cap)
+        cmd = arm_cmd(kind, arm_bin, model, case["prompt"], cap, seed, session_dir)
         run_env = {**os.environ, **env}
         if kind == "pi":
             run_env["BENCH_BUDGET_USD"] = f"{cap:.4f}"
@@ -796,3 +820,5 @@ def run_case(
         return done(passed, err)
     finally:
         shutil.rmtree(wd, ignore_errors=True)
+        if session_dir is not None:
+            shutil.rmtree(session_dir, ignore_errors=True)

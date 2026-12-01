@@ -1,9 +1,0 @@
-{
- "code": "R21",
- "currency": "USD",
- "name": "gauge-cohort",
- "notes": "Maintained by team-backlog; last export 2022.",
- "rounding_scope": "line",
- "tax": "5%",
- "tax_included": true
-}

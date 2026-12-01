@@ -1,9 +1,0 @@
-{
- "code": "R32",
- "currency": "USD",
- "name": "segment-ticket",
- "notes": "Maintained by team-window; last export 2024.",
- "prices": "net",
- "rounding_scope": "order",
- "tax": "20%"
-}

@@ -21,20 +21,22 @@ Plano e decisões: `docs/bench/pi-harness-ci-2026-11-13.md` (D10, D11, D14).
   Limite medido: com Sonnet 5.5 a suíte também saturou em acerto (Nycode pré-migração e Claude Code 36 de 36, pi puro 34 de
   36), então ela separa custo, turnos e tempo, não acerto.
 
-- `long/`: 8 casos `outcome` da suíte `s10` (sob demanda, `--tier long`), feitos para levar o contexto além de
-  150 mil tokens. Sete têm repositórios de 500 a 600 KB gerados por `long/_gen/longgen.py` (semente fixa; o teste
-  `long/_gen/test_longgen.py` prova que o versionado é a saída do gerador): `long-local-rules` e
-  `long-contract-clauses` (64 unidades, cada uma com a regra na docstring do próprio `impl.py`, no topo de ~8 KB de
-  código, e o agente cria um `params.py`/`clauses.py` pequeno ao lado), `long-api-sweep` (60 pontos de chamada, regra na
-  docstring do `call.py`; o agente cria `site.py`), `long-shard-migration` e `long-release-chain`
-  (migração em 4 etapas que dependem de fatos das anteriores), `long-log-mismatch` e `long-recon-drift` (defeitos
-  que só aparecem correlacionando logs grandes com o código). `long-mcp-escalations` encadeia 6 de 29 ferramentas de um
-  servidor MCP local (`repo/tools/opsdesk_server.py`, stdlib, sem rede), declarado em `repo/.mcp.json`: o nycode lê o
-  `.mcp.json` da raiz do projeto, e o servidor grava cada chamada em `.opsdesk/calls.jsonl`, que o teste oculto confere
-  (o relatório sozinho não basta). Esse caso é só para braços `nycode*`: `cc-vanilla` e `pi-vanilla` não carregam o
-  servidor e falham. Limites próprios: `timeout_s` até 3600 e `budget_usd` até 8 (`LIMITS` em `check_oracles.py`);
-  diretórios que começam com `_` (o gerador) não são casos. As partes geradas são `repo/`, `oracle/` e
-  `hidden/data/`; `case.json` e `hidden/test_hidden.py` são escritos à mão.
+- `long/`: 7 casos `outcome` da suíte `s10` (sob demanda, `--tier long`, só braços `nycode*`). Seis
+  (`long-triage-1` a `long-triage-6`) continuam uma sessão guardada (`seed/session.jsonl`, 120 a 155 mil tokens): o
+  agente já imprimiu 80 ou 100 cartas de suporte com `cat` e a exportação foi removida do repositório, então as cartas
+  só existem na conversa. A tarefa é classificá-las por uma política escrita (`repo/POLICY.md`); o teste oculto exige
+  90% das cartas com os três campos certos. O que a poda ou o resumo da compactação tiram do contexto precisa ser
+  recuperado de outro jeito. `long-mcp-escalations` encadeia 6 de 29 ferramentas de um servidor MCP local
+  (`repo/tools/opsdesk_server.py`, stdlib, sem rede), declarado em `repo/.mcp.json`; o servidor grava cada chamada em
+  `.opsdesk/calls.jsonl`, que o teste oculto confere. Os seis casos de triagem saem inteiros de
+  `long/_gen/longgen.py` (semente fixa; `long/_gen/test_longgen.py` prova que o versionado é a saída do gerador); o
+  caso MCP é escrito à mão. Limites próprios: `timeout_s` até 3600 e `budget_usd` até 8 (`LIMITS` em
+  `check_oracles.py`); diretórios que começam com `_` (o gerador) não são casos.
+  Limite conhecido: a sessão bifurcada fica gravada em disco fora do repositório do caso; num piloto, depois de uma
+  compactação, o agente a encontrou com `grep` em `/tmp` e recuperou as cartas dali. O caso mede custo e caminho de
+  recuperação, não o que o resumo sozinho preserva.
+  Por que sessão guardada: com os dados em disco (repositórios de 0,5 MB e, depois, 160 cartas em arquivos) o modelo
+  resolveu tudo por script, com prompts de 9 a 33 mil tokens.
 
 ## Contrato de caso
 
@@ -44,6 +46,7 @@ Plano e decisões: `docs/bench/pi-harness-ci-2026-11-13.md` (D10, D11, D14).
 |---|---|
 | `case.json` | `id`, `suite` (`plan`/`multi`/`hard`/`behavior`/`long`), `kind` (`outcome`/`ask`), `prompt`, `timeout_s` (<=900; `long`: <=3600), `budget_usd` (<=1.5; `long`: <=8), `split` (`dev`/`heldout`), `security` (false), `test_cmd`, `ask_terms` (só `ask`) |
 | `repo/` | estado inicial (Python stdlib); vira o cwd do agente |
+| `seed/` | opcional, com `"session": "seed/session.jsonl"` no `case.json`: sessão guardada que o agente continua (`--fork`, gravada fora do repositório); só braços `nycode*`, os demais recebem erro sem rodar |
 | `hidden/` | testes pytest copiados para `<workdir>/hidden` só após o agente terminar (`outcome`) |
 | `oracle/` | arquivos que, copiados sobre `repo/`, fazem `hidden/` passar (`outcome`) |
 

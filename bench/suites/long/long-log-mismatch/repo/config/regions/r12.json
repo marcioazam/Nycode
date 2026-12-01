@@ -1,9 +1,0 @@
-{
- "code": "R12",
- "currency": "GBP",
- "name": "bucket-quota",
- "notes": "Maintained by team-ticket; last export 2024.",
- "prices": "gross",
- "rounding_scope": "line",
- "tax_rate_bp": 750
-}

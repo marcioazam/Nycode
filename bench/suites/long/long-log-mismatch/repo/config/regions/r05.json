@@ -1,9 +1,0 @@
-{
- "code": "R05",
- "currency": "CHF",
- "name": "token-marker",
- "notes": "Maintained by team-token; last export 2022.",
- "rounding_scope": "order",
- "tax": "8%",
- "tax_included": false
-}

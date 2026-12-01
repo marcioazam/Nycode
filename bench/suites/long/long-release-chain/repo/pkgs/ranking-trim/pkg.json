@@ -1,8 +1,0 @@
-{
- "deps": {
-  "digest-probe": "^1.7.0"
- },
- "name": "ranking-trim",
- "private": true,
- "version": "1.5.4"
-}

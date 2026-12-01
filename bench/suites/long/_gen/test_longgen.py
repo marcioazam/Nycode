@@ -16,7 +16,7 @@ from gencommon import Tree
 
 SUITE = longgen.SUITE_DIR
 CASE_IDS = sorted(longgen.BUILDERS)
-MIN_REPO_BYTES = 500_000
+MIN_SEED_BYTES = 400_000  # about 120k tokens
 MAX_SUITE_BYTES = 6_000_000
 MCP_CASE = SUITE / "long-mcp-escalations"
 
@@ -43,14 +43,11 @@ def test_generated_python_parses(built: dict[str, Tree]) -> None:
                 ast.parse(text, filename=f"{case_id}/{rel}")
 
 
-def test_every_repo_is_big_enough_and_the_suite_stays_small(
+def test_every_seed_is_a_long_session_and_the_suite_stays_small(
     built: dict[str, Tree],
 ) -> None:
     for case_id, tree in built.items():
-        size = sum(
-            len(t.encode()) for rel, t in tree.items() if rel.startswith("repo/")
-        )
-        assert size >= MIN_REPO_BYTES, (case_id, size)
+        assert len(tree["seed/session.jsonl"].encode()) >= MIN_SEED_BYTES, case_id
     total = sum(
         p.stat().st_size
         for p in SUITE.rglob("*")
@@ -59,17 +56,51 @@ def test_every_repo_is_big_enough_and_the_suite_stays_small(
     assert total < MAX_SUITE_BYTES, total
 
 
+def test_seed_is_a_session_the_agent_can_continue(built: dict[str, Tree]) -> None:
+    """The stored session is the only place the letters exist: a header, then a parent-linked chain of messages
+    where every tool call has its result, and the last usage tells the harness how large the context is."""
+    for case_id, tree in built.items():
+        lines = [json.loads(line) for line in tree["seed/session.jsonl"].splitlines()]
+        header, entries = lines[0], lines[1:]
+        assert header["type"] == "session" and header["version"] == 3, case_id
+        assert [e["parentId"] for e in entries] == [
+            None,
+            *(e["id"] for e in entries[:-1]),
+        ]
+        messages = [e["message"] for e in entries]
+        calls = [
+            block["id"]
+            for m in messages
+            if m["role"] == "assistant"
+            for block in m["content"]
+            if block["type"] == "toolCall"
+        ]
+        results = [m["toolCallId"] for m in messages if m["role"] == "toolResult"]
+        assert calls == results and len(calls) * 5 == len(
+            json.loads(tree["oracle/triage/labels.json"])
+        )
+        letters = sum(
+            len(m["content"][0]["text"]) for m in messages if m["role"] == "toolResult"
+        )
+        assert not any(rel.startswith("repo/tickets") for rel in tree), case_id
+        # about 3.3 characters per token, measured on the pilot
+        assert abs(messages[-1]["usage"]["input"] - letters * 10 // 33) < 2000, case_id
+        case = json.loads(tree["case.json"])
+        assert case["session"] == "seed/session.jsonl" and case["id"] == case_id
+
+
 def test_write_then_diff_and_detects_changes(tmp_path: Path) -> None:
-    case_id = "long-recon-drift"
+    case_id = "long-triage-5"
     assert longgen.write(case_id, tmp_path) > 0
     assert longgen.diff(case_id, tmp_path) == []
     case = tmp_path / case_id
     (case / "repo/README.md").write_text("changed")
-    (case / "oracle/recon/apply.py").unlink()
+    (case / "oracle/triage/labels.json").unlink()
     (case / "repo/extra.txt").write_text("x")
+    (case / "case.json").write_text("{}")
     problems = " ".join(longgen.diff(case_id, tmp_path))
-    assert "differs repo/README.md" in problems
-    assert "missing oracle/recon/apply.py" in problems
+    assert "differs repo/README.md" in problems and "differs case.json" in problems
+    assert "missing oracle/triage/labels.json" in problems
     assert "unexpected repo/extra.txt" in problems
     longgen.write(
         case_id, tmp_path
@@ -80,13 +111,13 @@ def test_write_then_diff_and_detects_changes(tmp_path: Path) -> None:
 def test_main_check_and_write_exit_codes(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert longgen.main(["--check", "--case", "long-recon-drift"]) == 0
+    assert longgen.main(["--check", "--case", "long-triage-5"]) == 0
     monkeypatch.setattr(longgen, "diff", lambda case_id: [f"{case_id}: differs repo/x"])
-    assert longgen.main(["--check", "--case", "long-recon-drift"]) == 1
-    assert "PROBLEM: long-recon-drift: differs repo/x" in capsys.readouterr().err
+    assert longgen.main(["--check", "--case", "long-triage-5"]) == 1
+    assert "PROBLEM: long-triage-5: differs repo/x" in capsys.readouterr().err
     monkeypatch.setattr(longgen, "write", lambda case_id: 3)
-    assert longgen.main(["--write", "--case", "long-recon-drift"]) == 0
-    assert "long-recon-drift: wrote 3 files" in capsys.readouterr().out
+    assert longgen.main(["--write", "--case", "long-triage-5"]) == 0
+    assert "long-triage-5: wrote 3 files" in capsys.readouterr().out
 
 
 class Server:

@@ -1,9 +1,0 @@
-{
- "code": "R11",
- "currency": "MXN",
- "name": "route-backlog",
- "notes": "Maintained by team-record; last export 2022.",
- "rounding_scope": "order",
- "tax_included": false,
- "tax_rate_bp": 750
-}

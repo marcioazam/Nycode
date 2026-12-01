@@ -1,9 +1,0 @@
-{
- "code": "R37",
- "currency": "MXN",
- "name": "index-token",
- "notes": "Maintained by team-vector; last export 2019.",
- "rounding_scope": "order",
- "tax_included": true,
- "tax_rate_bp": 2500
-}

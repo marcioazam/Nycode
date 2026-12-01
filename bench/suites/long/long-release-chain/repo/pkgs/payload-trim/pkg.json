@@ -1,7 +1,0 @@
-{
- "deps": {
-  "channel-probe": "^2.2.0"
- },
- "name": "payload-trim",
- "version": "2.1.4"
-}

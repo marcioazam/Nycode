@@ -1,9 +1,0 @@
-{
- "code": "R14",
- "currency": "EUR",
- "name": "index-channel",
- "notes": "Maintained by team-route; last export 2023.",
- "rounding_scope": "order",
- "tax": "7%",
- "tax_included": true
-}

@@ -1,9 +1,0 @@
-{
- "code": "X00",
- "currency": "EUR",
- "name": "segment-frame",
- "notes": "Maintained by team-payload; last export 2022.",
- "prices": "net",
- "rounding": "line",
- "tax_rate_bp": 2100
-}

@@ -1,9 +1,0 @@
-{
- "code": "R10",
- "currency": "CHF",
- "name": "channel-token",
- "notes": "Maintained by team-index; last export 2024.",
- "rounding_scope": "line",
- "tax": "7%",
- "tax_included": true
-}

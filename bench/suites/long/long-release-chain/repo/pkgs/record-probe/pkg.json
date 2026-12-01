@@ -1,7 +1,0 @@
-{
- "deps": {
-  "batch-probe": "^2.1.0"
- },
- "name": "record-probe",
- "version": "0.1.6"
-}

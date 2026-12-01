@@ -1,9 +1,0 @@
-{
- "code": "R24",
- "currency": "SEK",
- "name": "cohort-ticket",
- "notes": "Maintained by team-invoice; last export 2021.",
- "rounding_scope": "line",
- "tax_included": false,
- "tax_rate_bp": 1900
-}

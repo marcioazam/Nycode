@@ -1,10 +1,9 @@
 """Builds, writes and checks the committed fixtures of the long suite (s10).
 
-    python3 bench/suites/long/_gen/longgen.py --write [--case ID]   regenerate repo/, oracle/ and hidden/data/
+    python3 bench/suites/long/_gen/longgen.py --write [--case ID]   regenerate the long-triage-N cases
     python3 bench/suites/long/_gen/longgen.py --check [--case ID]   fail when the committed files differ
 
-A case directory holds generated parts (repo/, oracle/, hidden/data/) and hand-written parts (case.json,
-hidden/test_*.py). Only the generated parts are written or compared here.
+Every file of a generated case (case.json, repo/, oracle/, hidden/, seed/) is generator output.
 """
 
 from __future__ import annotations
@@ -12,31 +11,26 @@ from __future__ import annotations
 import argparse
 import sys
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
-from gen_bugs import build_log_mismatch, build_recon_drift
-from gen_migrate import build_release_chain, build_shard_migration
-from gen_rules import build_contract_clauses, build_local_rules
-from gen_sweep import build_api_sweep
+from gen_triage import CASES, build_triage
 from gencommon import Tree
 
 SUITE_DIR = Path(__file__).resolve().parent.parent
-GENERATED_ROOTS = ("repo", "oracle", "hidden/data")
+# Everything of a generated case is generator output; the MCP case (long-mcp-escalations) is hand-written.
+GENERATED_ROOTS = ("repo", "oracle", "hidden", "seed")
 
 BUILDERS: dict[str, Callable[[], Tree]] = {
-    "long-local-rules": build_local_rules,
-    "long-contract-clauses": build_contract_clauses,
-    "long-shard-migration": build_shard_migration,
-    "long-release-chain": build_release_chain,
-    "long-log-mismatch": build_log_mismatch,
-    "long-recon-drift": build_recon_drift,
-    "long-api-sweep": build_api_sweep,
+    case_id: partial(build_triage, case_id) for case_id in CASES
 }
 
 
 def committed_tree(case_dir: Path) -> Tree:
     """The generated parts of a case as they are on disk."""
     tree: Tree = {}
+    if (case_dir / "case.json").is_file():
+        tree["case.json"] = (case_dir / "case.json").read_text(encoding="utf-8")
     for root in GENERATED_ROOTS:
         base = case_dir / root
         if base.is_dir():

@@ -1,9 +1,0 @@
-{
- "code": "X03",
- "currency": "JPY",
- "name": "ledger-vector",
- "notes": "Maintained by team-token; last export 2023.",
- "prices": "gross",
- "rounding_scope": "line",
- "tax_rate_bp": 2500
-}

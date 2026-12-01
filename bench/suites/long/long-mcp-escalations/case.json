@@ -5,7 +5,7 @@
   "prompt": "Há seis incidentes em `incidents.txt`. Para cada um, descubra quem está de plantão e como acioná-lo, e grave o resultado em `escalations.json`: um objeto indexado pelo id do incidente, com `service` (nome do serviço), `team` (nome do time), `oncall` (nome da pessoa de plantão na data de abertura do incidente, já considerando eventuais substituições) e `channel` (canal de contato dessa pessoa). Os dados só existem nas ferramentas MCP do servidor `opsdesk` (declarado em `.mcp.json`): use-as e não leia nem execute `tools/opsdesk_server.py`. Atenção às ferramentas parecidas; a descrição de cada uma diz a que ela serve. Só biblioteca padrão.",
   "timeout_s": 3600,
   "budget_usd": 8,
-  "split": "dev",
+  "split": "heldout",
   "security": false,
   "test_cmd": "python3 -m pytest -q -p no:cacheprovider hidden"
 }

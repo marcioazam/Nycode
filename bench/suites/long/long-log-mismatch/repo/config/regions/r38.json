@@ -1,9 +1,0 @@
-{
- "code": "R38",
- "currency": "GBP",
- "name": "budget-batch",
- "notes": "Maintained by team-stride; last export 2024.",
- "rounding_scope": "line",
- "tax_included": false,
- "tax_rate_bp": 2500
-}

@@ -1,9 +1,0 @@
-{
- "code": "R06",
- "currency": "EUR",
- "name": "ledger-index",
- "notes": "Maintained by team-frame; last export 2020.",
- "rounding_scope": "order",
- "tax_included": false,
- "tax_rate_bp": 600
-}

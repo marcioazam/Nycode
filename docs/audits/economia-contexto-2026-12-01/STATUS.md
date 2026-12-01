@@ -158,4 +158,8 @@ subagente (a refazer na medição aprofundada).
 - Medição nativa: `scripts/context-cost-stats.ts` (A2). Suíte de sessão longa: `bench/suites/long` (A3).
 - Correção desta auditoria: os totais de quebras de cache de F-05 somavam provedores de assinatura sem preço por
   token; por provedor, o dinheiro está na Anthropic (US$ 445 em 14 dias) e no `openai-codex` (US$ 79).
-- Não feito: nenhuma rodada paga do bench; a remoção das podas antigas espera a rodada e a aprovação do dono.
+- Pilotos pagos da `s10` (cerca de US$ 5): a primeira versão da suíte, com repositórios grandes, foi reprovada no
+  aceite de A3 (prompts de 9 a 13 mil tokens, porque o modelo resolve por script) e substituída por casos que
+  continuam uma sessão guardada (prompt mediano de 154 mil no controle). Detalhe em `implementacao.md`.
+- Não feito: as rodadas A/B por flag (`k = 3`); a remoção das podas antigas espera essas rodadas e a aprovação do
+  dono.

@@ -1,9 +1,0 @@
-{
- "code": "R15",
- "currency": "CAD",
- "name": "window-record",
- "notes": "Maintained by team-segment; last export 2020.",
- "prices": "net",
- "rounding_scope": "line",
- "tax_rate_bp": 500
-}

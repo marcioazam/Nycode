@@ -81,6 +81,7 @@ def test_noop_that_passes_is_reported(tmp_path: Path) -> None:
         ({"prompt": "  "}, "prompt vazio"),
         ({"ask_terms": ["x"]}, "ask_terms"),
         ({"timeout_s": True}, "timeout_s"),
+        ({"session": "seed/missing.jsonl"}, "session"),
     ],
 )
 def test_invalid_fields(tmp_path: Path, over: dict[str, object], fragment: str) -> None:
@@ -164,7 +165,7 @@ def test_long_suite_limits_and_others_keep_theirs(tmp_path: Path) -> None:
     )
     other = make_case(tmp_path, "hd", over={"timeout_s": 3600})
     assert any("1..900" in p for p in co.check_case(other, "multi"))
-    assert "long" in co.SUITES and co.MIN_CASES["long"] == 8
+    assert "long" in co.SUITES and co.MIN_CASES["long"] == 7
 
 
 def test_underscore_and_dot_directories_are_not_cases(tmp_path: Path) -> None:

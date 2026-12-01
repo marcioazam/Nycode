@@ -1,9 +1,0 @@
-{
- "code": "R23",
- "currency": "EUR",
- "name": "ledger-route",
- "notes": "Maintained by team-window; last export 2024.",
- "rounding_scope": "order",
- "tax": "25%",
- "tax_included": false
-}

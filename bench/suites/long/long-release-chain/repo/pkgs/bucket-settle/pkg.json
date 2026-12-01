@@ -1,8 +1,0 @@
-{
- "deps": {
-  "ranking-trim": "^1.5.0",
-  "segment-fold": "^1.1.0"
- },
- "name": "bucket-settle",
- "version": "1.7.8"
-}

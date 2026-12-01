@@ -1,8 +1,0 @@
-{
- "deps": {
-  "bucket-rebase": "^1.2.0",
-  "token-fence": "^2.2.0"
- },
- "name": "segment-fold",
- "version": "2.6.4"
-}

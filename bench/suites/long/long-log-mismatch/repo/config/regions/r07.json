@@ -1,9 +1,0 @@
-{
- "code": "R07",
- "currency": "JPY",
- "name": "lease-batch",
- "notes": "Maintained by team-route; last export 2024.",
- "prices": "gross",
- "rounding_scope": "order",
- "tax": "5%"
-}

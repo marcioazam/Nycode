@@ -1,9 +1,0 @@
-{
- "code": "R04",
- "currency": "KWD",
- "name": "lease-ticket",
- "notes": "Maintained by team-cursor; last export 2021.",
- "rounding_scope": "line",
- "tax_included": true,
- "tax_rate_bp": 1000
-}

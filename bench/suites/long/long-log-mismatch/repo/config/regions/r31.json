@@ -1,9 +1,0 @@
-{
- "code": "R31",
- "currency": "MXN",
- "name": "cohort-bucket",
- "notes": "Maintained by team-batch; last export 2022.",
- "rounding_scope": "line",
- "tax": "8%",
- "tax_included": true
-}
