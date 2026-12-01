@@ -34,6 +34,7 @@ if __package__ in (None, ""):
 
 from bench import evidence, gate, report, runners
 from bench.classify import affects
+from bench.cli.stage import STAGE_PREFIX, STAGED_ARMS, harness_stage, overlay_sha
 from bench.metrics import summary as metrics_summary
 from bench.power import sim as power_sim
 from bench.select import plan as select_plan
@@ -45,15 +46,6 @@ NOT_VERIFIED_EXIT = 5
 MAX_ERROR_SHARE = (
     0.10  # a stage with more errored runs than this ends the round (infra, not a score)
 )
-# Arms that build a stage from this checkout (arms.toml `stage_prefix` names it; `bench-nycode` is the default).
-STAGED_ARMS = (
-    "nycode",
-    "nycode-todo-v1",
-    "nycode-todo-v2",
-    "nycode-mcp-hybrid",
-    "nycode-exp-audit",
-)
-STAGE_PREFIX = "bench-nycode"
 Key = tuple[str, str, int]  # (suite, task_id, rep)
 Step = dict[str, Any]
 
@@ -236,32 +228,6 @@ def arm_meta(
             # --version builds the stage; without .ready every parallel run would rebuild it.
             raise RuntimeError(f"{arm} stage not built: {err or 'no .ready'}")
     return meta
-
-
-def stage_root() -> Path:
-    """Where arms/nycode builds its stage; never /tmp (the eval sandbox hides it behind a private tmpfs)."""
-    return Path(os.environ.get("BENCH_STAGE_ROOT", Path.home() / ".cache/bench"))
-
-
-def harness_stage(short: str, prefix: str = STAGE_PREFIX) -> Path | None:
-    """The stage built from this checkout by arms/nycode (`prefix` = the arm's stage_prefix),
-    identified by its .overlay-sha. Only a complete one counts (.ready): a build that failed halfway leaves
-    .overlay-sha behind."""
-    stage = os.environ.get("BENCH_STAGE")
-    cands = [Path(stage)] if stage else sorted(stage_root().glob(f"{prefix}-{short}*"))
-    return next(
-        (
-            c
-            for c in reversed(cands)
-            if (c / ".ready").exists() and (c / ".overlay-sha").exists()
-        ),
-        None,
-    )
-
-
-def overlay_sha(short: str, prefix: str = STAGE_PREFIX) -> str | None:
-    stage = harness_stage(short, prefix)
-    return (stage / ".overlay-sha").read_text().strip() if stage else None
 
 
 def _harbor_step(
