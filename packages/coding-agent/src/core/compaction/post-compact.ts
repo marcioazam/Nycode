@@ -1,7 +1,7 @@
 /**
  * Post-compaction active context re-injection: restores up to 5 most recently
- * modified/read files from disk, active invoked skills, active todos, and active plan
- * under strict per-item and total token budgets.
+ * modified/read files from disk, active invoked skills, active todos, active plan, and the
+ * condition of the active /goal under strict per-item and total token budgets.
  */
 
 import * as fs from "node:fs";
@@ -18,6 +18,7 @@ export const DEFAULT_POST_COMPACT_BUDGETS: Required<PostCompactBudgets> = {
 	maxTokensPerSkill: 5_000,
 	maxTotalSkillTokens: 15_000,
 	maxPlanTokens: 5_000,
+	maxGoalTokens: 1_000,
 };
 
 export interface PostCompactBudgets {
@@ -27,6 +28,7 @@ export interface PostCompactBudgets {
 	maxTokensPerSkill?: number;
 	maxTotalSkillTokens?: number;
 	maxPlanTokens?: number;
+	maxGoalTokens?: number;
 }
 
 export interface PostCompactSkillInput {
@@ -47,6 +49,8 @@ export interface PostCompactAttachmentOptions {
 	activeSkills?: readonly PostCompactSkillInput[];
 	activeTodos?: readonly PostCompactTodoItem[];
 	activePlan?: string;
+	/** Condition of the active /goal (see `activeGoalCondition`); the goal's own messages may be summarized away. */
+	activeGoal?: string;
 	budgets?: PostCompactBudgets;
 	isPathAllowed?: (absPath: string, relPath: string) => boolean;
 }
@@ -140,7 +144,7 @@ export function collectRecentFilesFromEntries(
 	return selected;
 }
 
-/** Build a single post-compaction context attachment with recent files, skills, todos, and plan. */
+/** Build a single post-compaction context attachment with recent files, skills, todos, plan, and goal. */
 export function buildPostCompactionAttachment(options: PostCompactAttachmentOptions): PostCompactAttachmentResult {
 	const budgets: Required<PostCompactBudgets> = { ...DEFAULT_POST_COMPACT_BUDGETS, ...options.budgets };
 	const sections: string[] = [];
@@ -232,6 +236,17 @@ export function buildPostCompactionAttachment(options: PostCompactAttachmentOpti
 				? `${sliceHead(options.activePlan, maxPlanChars)}\n[... truncated]`
 				: options.activePlan.trim();
 		sections.push(`<active-plan>\n${planBody}\n</active-plan>`);
+	}
+
+	if (options.activeGoal?.trim()) {
+		const maxGoalChars = budgets.maxGoalTokens * 4;
+		const goalBody =
+			options.activeGoal.length > maxGoalChars
+				? `${sliceHead(options.activeGoal, maxGoalChars)}\n[... truncated]`
+				: options.activeGoal.trim();
+		sections.push(
+			`<active-goal>\nThe /goal still being worked toward (judged after each turn):\n${goalBody}\n</active-goal>`,
+		);
 	}
 
 	if (sections.length === 0) {

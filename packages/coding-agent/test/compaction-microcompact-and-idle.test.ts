@@ -33,6 +33,7 @@ import {
 } from "../src/core/compaction/index.ts";
 import { type SessionEntry, SessionManager } from "../src/core/session-manager.ts";
 import { SettingsSchema } from "../src/core/settings-schema.ts";
+import { activeGoalCondition, GOAL_ENTRY } from "../src/extensions/_shared/goal/active-goal.ts";
 
 const zeroCost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
 
@@ -602,5 +603,89 @@ describe("Post-compaction re-injection and CompactionSettingsSchema", () => {
 		expect(compactionProps.contextManagement).toBeDefined();
 		expect(compactionProps.idleMinutes).toBeDefined();
 		expect(compactionProps.idleThresholdRatio).toBeDefined();
+	});
+});
+
+// OpenCode audit finding 08: the post-compaction attachment restates the active /goal condition, once.
+describe("active /goal in the post-compaction attachment", () => {
+	const noFiles = { cwd: os.tmpdir() };
+
+	it("finds the condition only while the newest goal entry is active", () => {
+		const sm = SessionManager.inMemory();
+		expect(activeGoalCondition(sm.getBranch())).toBeUndefined();
+		sm.appendCustomEntry(GOAL_ENTRY, { state: "active", condition: "tests pass" });
+		sm.appendCustomEntry("other", { state: "active", condition: "not a goal" });
+		expect(activeGoalCondition(sm.getBranch())).toBe("tests pass");
+		sm.appendCustomEntry(GOAL_ENTRY, { state: "active", condition: "docs updated" });
+		expect(activeGoalCondition(sm.getBranch())).toBe("docs updated");
+		sm.appendCustomEntry(GOAL_ENTRY, { state: "achieved", condition: "docs updated" });
+		expect(activeGoalCondition(sm.getBranch())).toBeUndefined();
+	});
+
+	it("ignores goal entries without a usable condition", () => {
+		const sm = SessionManager.inMemory();
+		sm.appendCustomEntry(GOAL_ENTRY, { state: "active", condition: "   " });
+		expect(activeGoalCondition(sm.getBranch())).toBeUndefined();
+		sm.appendCustomEntry(GOAL_ENTRY, { state: "active" });
+		expect(activeGoalCondition(sm.getBranch())).toBeUndefined();
+	});
+
+	it("emits one <active-goal> section with the condition and nothing without a goal", () => {
+		const withGoal = buildPostCompactionAttachment({
+			entriesBeforeCompact: [],
+			...noFiles,
+			activeGoal: "all tests pass & lint is clean",
+		});
+		expect(withGoal.content.match(/<active-goal>/g)).toHaveLength(1);
+		expect(withGoal.content).toContain("all tests pass & lint is clean");
+		expect(buildPostCompactionAttachment({ entriesBeforeCompact: [], ...noFiles }).content).toBe("");
+		expect(buildPostCompactionAttachment({ entriesBeforeCompact: [], ...noFiles, activeGoal: "  " }).content).toBe(
+			"",
+		);
+	});
+
+	it("cuts a condition above the goal budget", () => {
+		const res = buildPostCompactionAttachment({
+			entriesBeforeCompact: [],
+			...noFiles,
+			activeGoal: "g".repeat(10_000),
+			budgets: { maxGoalTokens: 100 },
+		});
+		expect(res.content).toContain("[... truncated]");
+		expect(res.content.length).toBeLessThan(1_000);
+	});
+});
+
+describe("IdleCompactionController applies a precomputed summary", () => {
+	const host = (overrides: Partial<ConstructorParameters<typeof IdleCompactionController>[0]>) => ({
+		hasUI: true,
+		isStreaming: () => false,
+		isCompacting: () => false,
+		hasPendingMessages: () => false,
+		getContextTokens: () => 120_000,
+		getEffectiveWindow: () => 200_000,
+		getLeafId: () => "leaf-1",
+		compact: async () => {},
+		getConfig: () => ({ idleMinutes: 54 }),
+		env: {},
+		...overrides,
+	});
+
+	it("skips the new summary request when a held summary was applied", async () => {
+		const compact = vi.fn(async () => {});
+		const notices: string[] = [];
+		const controller = new IdleCompactionController(
+			host({ compact, applyPrecomputed: async () => true, onCompacted: (n) => notices.push(n) }),
+		);
+		expect(await controller.checkAndRunNow()).toBe(true);
+		expect(compact).not.toHaveBeenCalled();
+		expect(notices).toEqual([IDLE_COMPACTED_NOTICE]);
+	});
+
+	it("compacts the usual way when nothing was held", async () => {
+		const compact = vi.fn(async () => {});
+		const controller = new IdleCompactionController(host({ compact, applyPrecomputed: async () => false }));
+		expect(await controller.checkAndRunNow()).toBe(true);
+		expect(compact).toHaveBeenCalledTimes(1);
 	});
 });

@@ -1,5 +1,6 @@
 import type { InlineExtension } from "../core/extensions/types.ts";
 import bypassPermissionsExtension from "../core/permissions/bypass-command.ts";
+import applyPatchExtension from "./apply-patch/index.ts";
 import autoResumeExtension from "./auto-resume/index.ts";
 import bashMainGuardExtension from "./bash-main-guard/index.ts";
 import chatMarginExtension from "./chat-margin/index.ts";
@@ -37,6 +38,8 @@ import llamaExtension from "./llama/index.ts";
 import lspExtension from "./lsp/index.ts";
 import mcpExtension from "./mcp/index.ts";
 import memoryExtension from "./memory/index.ts";
+import modelIdentityExtension from "./model-identity/index.ts";
+import modelPromptExtension from "./model-prompt/index.ts";
 import monitorExtension from "./monitor/index.ts";
 import notebookEditExtension from "./notebook-edit/index.ts";
 import notifyExtension from "./notify/index.ts";
@@ -148,4 +151,9 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "ui", factory: uiExtension, builtin: true },
 	{ name: "ui-visual", factory: uiVisualExtension, builtin: true },
 	{ name: "up-dequeue", factory: upDequeueExtension, builtin: true },
+	// OpenCode audit extensions, each a no-op until its `experimental.*` flag is on. Last, so they act on the final
+	// tool set (apply-patch) and on the prompt options after an output style has set its own (model-prompt yields to it).
+	{ name: "apply-patch", factory: applyPatchExtension, builtin: true },
+	{ name: "model-identity", factory: modelIdentityExtension, builtin: true },
+	{ name: "model-prompt", factory: modelPromptExtension, builtin: true },
 ];

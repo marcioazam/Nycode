@@ -30,6 +30,23 @@ export const EXPERIMENTAL_ENV = {
 	anchoredContextDelta: "NYCODE_EXP_CONTEXT_DELTA",
 	subagentForkContext: "NYCODE_EXP_SUBAGENT_FORK",
 	subagentOutputSchema: "NYCODE_EXP_SUBAGENT_SCHEMA",
+	// OpenCode audit (docs/audits/opencode-vs-nycode/implementacao.md), class B.
+	checkpointShellChanges: "NYCODE_EXP_CHECKPOINT_SHELL",
+	compactPrecompute: "NYCODE_EXP_COMPACT_PRECOMPUTE",
+	goalSessionJudge: "NYCODE_EXP_GOAL_SESSION_JUDGE",
+	goalStallOnRepeat: "NYCODE_EXP_GOAL_STALL",
+	outputTokenContinue: "NYCODE_EXP_OUTPUT_CONTINUE",
+	subagentMaxTurnsSummary: "NYCODE_EXP_MAXTURNS_SUMMARY",
+	editMissHint: "NYCODE_EXP_EDIT_MISS_HINT",
+	hideDeniedTools: "NYCODE_EXP_HIDE_DENIED_TOOLS",
+	openaiLowVerbosity: "NYCODE_EXP_OPENAI_LOW_VERBOSITY",
+	gptPrompt: "NYCODE_EXP_GPT_PROMPT",
+	applyPatch: "NYCODE_EXP_APPLY_PATCH",
+	forkNotice: "NYCODE_EXP_FORK_NOTICE",
+	modelIdentity: "NYCODE_EXP_MODEL_IDENTITY",
+	compactRunsCheckpoint: "NYCODE_EXP_COMPACT_RUNS",
+	subagentCacheAffinity: "NYCODE_EXP_SUBAGENT_CACHE_AFFINITY",
+	instructionDiff: "NYCODE_EXP_INSTRUCTION_DIFF",
 } as const;
 export type ExperimentalFeature = keyof typeof EXPERIMENTAL_ENV;
 

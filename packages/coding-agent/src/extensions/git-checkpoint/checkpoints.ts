@@ -55,12 +55,19 @@ const RESTORED_TEXT: Record<RestoreMode, string> = {
 };
 export const YES_RESTORE_CODE = "Sim, restaurar os arquivos";
 export const NO_RESTORE_CODE = "Não, manter os arquivos como estão";
+/** Answers of the dialogs that delete files (created by bash, or recreated by /rewind). */
+export const YES_REMOVE_FILES = "Sim, remover os arquivos";
+export const NO_KEEP_FILES = "Não, manter os arquivos";
 
 export interface Checkpoint {
 	entryId: string;
 	ref: string;
 	prompt: string;
 	createdAt: string;
+	/** Work-tree-relative files a bash command created during this run (experimental.checkpointShellChanges). */
+	shellCreated?: string[];
+	/** `fileStamp` of each shellCreated file right after the command that made it: removal needs it unchanged. */
+	shellStamps?: Record<string, string>;
 }
 
 /** Claude deletes checkpoints after 30 days (cleanupPeriodDays). Shadow repos hold a
@@ -438,4 +445,26 @@ export function partitionSafeCheckpointFiles(
 		}
 	}
 	return { safeFiles, skippedAny };
+}
+
+/** Stat stamp of a file (`absent`, or kind:mode:size:mtime): equal stamps mean nobody touched it in between. */
+export function fileStamp(file: string): string {
+	try {
+		const st = fs.lstatSync(file);
+		const kind = st.isFile() ? "f" : st.isSymbolicLink() ? "l" : "o";
+		return `${kind}:${(st.mode & 0o111) !== 0 ? "100755" : "100644"}:${st.size}:${st.mtimeMs}`;
+	} catch {
+		return "absent";
+	}
+}
+
+/**
+ * Why a file a checkpoint attributed to nycode must NOT be deleted now, or undefined when it may go: a symlink on its
+ * path (the delete would land elsewhere), or content changed since `stamp` (another session or the user edited it).
+ */
+export function removalBlocker(workTree: string, rel: string, stamp: string | undefined): string | undefined {
+	const unsafe = isUnsafeCheckpointTarget(workTree, rel);
+	if (unsafe) return unsafe;
+	if (stamp === undefined) return "sem registro de criação";
+	return fileStamp(path.join(workTree, rel)) === stamp ? undefined : "alterado depois de criado";
 }

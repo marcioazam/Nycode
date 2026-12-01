@@ -86,6 +86,10 @@ These variables are read by Nycode itself:
 | `NYCODE_SELF_UPDATE_COMMAND` | Command `nycode update` runs to update Nycode itself, split on whitespace, with `{packageName}`, `{version}`, and `{installSpec}` placeholders. Takes precedence over the `selfUpdateCommand` setting. See [Custom update command](cli.md#custom-update-command) |
 | `NYCODE_TELEMETRY` | Override provider attribution headers (there is no install report): `1`/`true`/`yes` or `0`/`false`/`no` |
 | `NYCODE_CODEMODE_MAX_WORKERS` | Maximum codemode workers alive at once across all sessions in the process; default `2`. Each worker's script may use up to 256 MB. Raise it when one process runs several sessions, such as in-process subagents. Further scripts wait for a free worker. See [Codemode](codemode.md) |
+| `NYCODE_AGENT_PERMISSIONS` | Per-agent permission layer, written by the subagent extension from an agent's `permissions:` frontmatter into its child's environment: a JSON object or an array of objects `{allow, ask, deny, mode}` with `mode` `default`, `dontAsk` or `plan`. It only narrows the session; an unreadable value fails closed. See [Settings](settings.md#per-agent-permissions-nycode_agent_permissions) |
+| `NYCODE_SUBAGENT_MAX_TURNS`, `NYCODE_SUBAGENT_MAX_TURNS_SUMMARY` | Set by the parent on a subagent child whose agent has `maxTurns` and asks for the final summary (`summarizeOnMaxTurns: true` or `experimental.subagentMaxTurnsSummary`): the cap `N` and `1`. Turn N+1 then has tools disabled and writes a done / pending / next steps summary. Not meant to be set by hand |
+| `NYCODE_CACHE_AFFINITY_KEY` | Set by the parent on subagent children with `experimental.subagentCacheAffinity`: the root session id the child sends as its prompt cache key instead of its own session id |
+| `NYCODE_MCP_AUTO_CODEMODE` | Set to `0` to turn `autoEnableCodemode` off over the MCP config files for one run; with `NYCODE_MCP_TOOL_SEARCH=1` it gives the `tool_search`-only arm. Any other value leaves the setting as it is. See [MCP](mcp.md) |
 | `NYCODE_CACHE_RETENTION` | Set to `long` for extended provider prompt caching where supported |
 | `NYCODE_STREAM_IDLE_MS` | Abort an Anthropic or OpenAI-completions response stream that sends nothing for this many ms; the error is retried like other timeouts. Off by default |
 | `NYCODE_LEAK_HEAL` | Set to `1` to retry an empty or failed response before any content and to move leaked `<think>`/DSML markup out of the answer text, for providers other than `anthropic` and `openai`. Off by default |
@@ -137,6 +141,36 @@ Every variable below overrides the `settings.json` key in the second column; the
 | `NYCODE_SOUND_NOTIFY` | `notify.sound` |
 | `NYCODE_UI_STATE`, `NYCODE_REDUCED_MOTION`, `NYCODE_NERD_FONT`, `NYCODE_ASCII_ICONS` | `terminal.uiState`, `.reducedMotion`, `.nerdFont`, `.asciiIcons` |
 | `NYCODE_MCP_CONFIG` | `mcp.configPath` |
+
+Experimental flags (all off by default; the variable wins over the file; described in [Settings](settings.md#experimental-flags)):
+
+| Variable | Setting |
+|----------|---------|
+| `NYCODE_EXP_PRUNE_TOOL_RESULTS` | `experimental.pruneToolResults` |
+| `NYCODE_EXP_FREEZE_MEMORY` | `experimental.freezeMemorySnapshot` |
+| `NYCODE_EXP_IMAGE_OFFLOAD` | `experimental.imageOffloadOnOverflow` |
+| `NYCODE_EXP_LOOP_GUARD` | `experimental.loopGuard` |
+| `NYCODE_EXP_EMPTY_RETRY` | `experimental.emptyResponseRetry` |
+| `NYCODE_EXP_SESSION_SEARCH` | `experimental.sessionSearch` |
+| `NYCODE_EXP_CONTEXT_DELTA` | `experimental.anchoredContextDelta` |
+| `NYCODE_EXP_SUBAGENT_FORK` | `experimental.subagentForkContext` |
+| `NYCODE_EXP_SUBAGENT_SCHEMA` | `experimental.subagentOutputSchema` |
+| `NYCODE_EXP_CHECKPOINT_SHELL` | `experimental.checkpointShellChanges` |
+| `NYCODE_EXP_COMPACT_PRECOMPUTE` | `experimental.compactPrecompute` |
+| `NYCODE_EXP_GOAL_SESSION_JUDGE` | `experimental.goalSessionJudge` |
+| `NYCODE_EXP_GOAL_STALL` | `experimental.goalStallOnRepeat` |
+| `NYCODE_EXP_OUTPUT_CONTINUE` | `experimental.outputTokenContinue` |
+| `NYCODE_EXP_MAXTURNS_SUMMARY` | `experimental.subagentMaxTurnsSummary` |
+| `NYCODE_EXP_EDIT_MISS_HINT` | `experimental.editMissHint` |
+| `NYCODE_EXP_HIDE_DENIED_TOOLS` | `experimental.hideDeniedTools` |
+| `NYCODE_EXP_OPENAI_LOW_VERBOSITY` | `experimental.openaiLowVerbosity` |
+| `NYCODE_EXP_GPT_PROMPT` | `experimental.gptPrompt` |
+| `NYCODE_EXP_APPLY_PATCH` | `experimental.applyPatch` |
+| `NYCODE_EXP_FORK_NOTICE` | `experimental.forkNotice` |
+| `NYCODE_EXP_MODEL_IDENTITY` | `experimental.modelIdentity` |
+| `NYCODE_EXP_COMPACT_RUNS` | `experimental.compactRunsCheckpoint` |
+| `NYCODE_EXP_SUBAGENT_CACHE_AFFINITY` | `experimental.subagentCacheAffinity` |
+| `NYCODE_EXP_INSTRUCTION_DIFF` | `experimental.instructionDiff` |
 
 `NYCODE_DISABLE_TERMINAL_TITLE`, `NYCODE_SUBAGENT`, `NYCODE_SUBAGENT_DEPTH` and `NYCODE_PLAN_READONLY` have no settings key: the first is a switch for automation and the others mark child processes (`NYCODE_PLAN_READONLY=1`: spawned from plan mode, so bash keeps the plan allowlist and edit/write are blocked).
 
