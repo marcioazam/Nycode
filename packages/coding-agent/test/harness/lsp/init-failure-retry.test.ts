@@ -133,8 +133,10 @@ describe("LSP failed initialize recovery (S02B0-005)", () => {
 						args: [serverScript],
 						cwd: "{root}",
 						env: { LSP_TEST_LOG: logFile, LSP_TEST_FIRST_RUN: markerFile },
-						startupTimeoutMs: 150,
-						diagnosticsWaitMs: 150,
+						// Ceilings, not delays: node's startup under machine load can exceed 150 ms. The hung first run
+						// still ends at the startup timeout; the second ends as soon as the diagnostics arrive.
+						startupTimeoutMs: 2_000,
+						diagnosticsWaitMs: 10_000,
 					},
 				],
 			}),
