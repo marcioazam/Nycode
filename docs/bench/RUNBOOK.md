@@ -558,6 +558,40 @@ docs/bench/baseline-main/runs.jsonl --sec-grid [--clean-base | --resample-base] 
   mais estritos que o limite final e por só PASS exigir C1/T1.
 - Não houve rodada real do gate sequencial; a simulação é offline.
 
+## Publicação na PR (2026-12-01)
+
+Problema: os números do `README.md` eram prosa escrita à mão e a base só mudava por PR manual. Agora a rodada grava
+os dados na própria PR, e o merge leva os dados atuais.
+
+- Depois de um PASS que não veio do cache, o `bench-pr.sh` roda `python3 -m bench.cli publish --cand <rodada> --pr N
+  --sha <head>` na worktree do head, faz um commit `docs(bench): bench-pr data for #N (<sha>)` só com os arquivos
+  que o comando lista e dá push na branch da PR (`headRefName`). Push recusado (a branch andou) só registra no log.
+- Arquivos do commit:
+  - `docs/bench/rounds/<data>-pr<N>-<sha12>.json`: um arquivo novo por rodada (duas PRs nunca editam o mesmo):
+    veredito, olhar, IC, razões, execuções ao vivo e reaproveitadas, gasto, tarefas medidas, sem caminho local;
+  - `docs/bench/baseline-main/` por tarefa (`bench/ledger/base.py`): uma tarefa que a rodada mediu substitui a da
+    base só quando a rodada tem pelo menos tantas repetições válidas quanto a base, sem erro de infraestrutura;
+    `keys.json` recebe a chave dela e `meta.json` registra `tasks_updated`. Com k4 no primeiro estágio, quase
+    sempre só a tarefa que foi ao segundo estágio (18 repetições) é substituída; o resto espera a próxima base;
+  - os blocos `<!-- bench:base -->` e `<!-- bench:rounds -->` do `README.md`, gerados por `bench/publish/readme.py`:
+    a base com IC90 (bootstrap por tarefa, semente fixa) e as últimas 10 rodadas. O texto diz o que o número estima:
+    acerto neste conjunto fixo de tarefas, não acerto geral (NIST AI 800-3).
+- O head do commit de dados roda logo em seguida na mesma passada: nenhuma entrada das chaves mudou, então o
+  `select` reposta o PASS em cache e o status `success` sai no novo head sem execução nova e sem segundo
+  comentário. Um head que já é commit de dados nunca publica de novo (sem laço se o cache falhar).
+- `BENCH_PR_PUBLISH=0` desliga a publicação. O commit usa a identidade git da máquina do dono e o push usa a
+  credencial do `BENCH_REPO_URL` (`gh auth setup-git`).
+- CI: `python3 -m bench.cli publish --check` no `ci-static` falha quando o README diverge de `docs/bench`;
+  `publish --render` regrava os blocos.
+
+### Guarda de deriva
+
+Cada PR pode perder um pouco dentro da margem de -10 pp, e a base por tarefa acompanha. Depois de uma rodada noturna
+completa, o `bench-nightly.sh` faz o gate dela contra o `docs/bench/baseline-main` da última tag `v*` de release
+(`$BENCH_STATE/anchor/<tag>`). FAIL ou INCONCLUSIVE saem com exit 6 (`DRIFT_EXIT`) e o resumo vai para
+`$BENCH_STATE/nightly/<data>/drift.md`; NOT_COMPARABLE ou NOT_VERIFIED só são registrados. Sem tag com base, a
+deriva não é checada.
+
 ## Tier baseline
 
 - `bench/suites.toml` tem o tier `baseline`: as mesmas unidades do tier `pr`, com S1, S4 e S5 em k=12 e S2 em k=4.
@@ -635,6 +669,7 @@ Faça isso só depois do primeiro `bench-pr` verde e do baseline main commitado;
 `BENCH_NIGHTLY_BUDGET`, saída em `$BENCH_STATE/nightly/<data>`. Ele não atualiza o baseline: ao terminar com sucesso
 imprime os comandos para preparar o PR de atualização de `docs/bench/baseline-main/` (veja `journalctl --user -u
 bench-nightly`). Revise o veredito antes de abrir esse PR.
+Depois do sucesso ela roda a guarda de deriva (seção "Guarda de deriva"); exit 6 é deriva contra a última release.
 
 ## Re-teste vanilla
 
@@ -654,8 +689,9 @@ existente nunca é sobrescrito (outra data ou sufixo de hora). Quando um PR toca
 
 ## NOT_COMPARABLE
 
-O overlay, o modelo ou a versão do braço mudou entre o baseline e o PR. Rode o baseline main de novo com o novo
-contexto: `bench run --arm nycode --tier baseline` na main (veja "Tier baseline"), proponha o novo
+O overlay, o modelo ou o braço mudou entre o baseline e o PR (`stats.META_KEYS`). Desde 2026-12-01 a versão do braço
+não bloqueia: um bump de versão é o mesmo experimento, e as chaves de execução por tarefa decidem o que se reaproveita.
+Rode o baseline main de novo com o novo contexto: `bench run --arm nycode --tier baseline` na main (veja "Tier baseline"), proponha o novo
 `docs/bench/baseline-main/` por PR, e só então reroda o PR com `bench-pr.sh --pr N`.
 
 Para a camada pessoal não mudar entre o baseline e os PRs, o braço `nycode` lê uma cópia congelada quando
