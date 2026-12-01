@@ -191,3 +191,17 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: o modo sombra custa só o tempo local do replay e junta as auditorias; o pulo, quando ligado, troca
   execuções reais por diferença 0 nas tarefas `same`, com taxa de erro abaixo de 5% a 90% de confiança. Gravar a base
   custa cerca de US$ 13 por commit de base. S1 e S2 continuam rodando sempre que a chave muda.
+
+## ADR-0014: recursos do S2 fixados, s3 obsoleta, mapa de cobertura nos caminhos atuais (2026-12-01, aceita)
+
+- Contexto: CPU e memória do contêiner movem o Terminal-Bench 2.0 em cerca de 6 pontos (medida da Anthropic) e o
+  padrão do Harbor pode mudar; o SWE-bench Pro V1 tem cerca de 30% de tarefas quebradas (OpenAI); o
+  `coverage-map.json` apontava para `claude-home/` e `extensions/`, que não existem neste monorepo, então a
+  sugestão de re-teste vanilla nunca disparava.
+- Opções: (a) deixar o padrão do Harbor e o S3 no tier `full`; (b) fixar a política de recursos, tirar o S3 dos
+  planos e regravar o mapa.
+- Decisão: (b). `suite.s2` usa `cpus`/`memory` = `limit` (o que o Docker do Harbor 0.25.0 já faz com `auto`),
+  gravados no `meta.json`. `status = "obsolete"` sai de todo plano, salvo `--only`. O mapa lista os caminhos
+  `packages/`, e um teste falha quando um glob não casa arquivo nenhum.
+- Consequências: a primeira rodada depois do merge mede o S2 de novo, porque a política entra na chave da tarefa.
+  A noturna deixa de pagar o S3. A sugestão de re-teste vanilla volta a apontar capacidade sem cobertura.

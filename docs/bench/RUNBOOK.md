@@ -150,6 +150,21 @@ mesmo quando a PR não muda nada do que essas tarefas exercitam.
   horas também apaga essas sequências dentro de saídas de ferramenta, então uma mudança só nelas passa por `same`. O
   risco restante é o que a auditoria mede, não zero. Ativar o pulo é decisão do dono, depois do modo sombra.
 
+## Recursos do S2 e suíte s3 (2026-12-01)
+
+A Anthropic mediu cerca de 6 pontos de diferença no Terminal-Bench 2.0 só por CPU e memória do contêiner. O Harbor
+0.25.0 trata `auto` como `limit` no Docker, mas o padrão pode mudar. `suite.s2` fixa `cpus = "limit"` e
+`memory = "limit"`: o `harbor run` recebe `--cpus limit --memory limit`, e o `meta.json` da rodada grava essa
+política em `harbor_resources` mais `host.cpus` e `host.mem_mb` da máquina. `cpus` e `memory` entram na chave da
+tarefa (não são chaves inertes), então a primeira rodada depois desta mudança mede o S2 de novo.
+
+`suite.s3` (SWE-bench Pro V1) fica `status = "obsolete"`: a OpenAI achou cerca de 30% das tarefas quebradas. O tier
+`full` ainda lista a suíte, e o plano a pula; `bench run --only s3` continua rodando. Trocar pelo V2 só quando o
+Harbor tiver esse dataset. A rodada noturna (tier `full`) deixa de gastar o S3.
+
+`docs/bench/coverage-map.json` foi regravado para os caminhos deste monorepo. Um glob que não casa nenhum arquivo
+rastreado falha `test_coverage_map_globs_match_tracked_files`.
+
 ## Regra do gate (Precisa)
 
 Decisão do dono; substitui a regra de acerto D6. Constantes em `bench/stats.py`, extensão em `bench/gate.py`.
@@ -697,7 +712,8 @@ Faça isso só depois do primeiro `bench-pr` verde e do baseline main commitado;
 
 ## Nightly
 
-`bench-nightly.timer` roda às 03:30 `bench-nightly.sh`: tier full do Nycode pré-migração na `origin/main` atual, teto
+`bench-nightly.timer` roda às 03:30 `bench-nightly.sh`: tier full do Nycode pré-migração na `origin/main` atual (a suíte
+obsoleta `s3` fica de fora), teto
 `BENCH_NIGHTLY_BUDGET`, saída em `$BENCH_STATE/nightly/<data>`. Ele não atualiza o baseline: ao terminar com sucesso
 imprime os comandos para preparar o PR de atualização de `docs/bench/baseline-main/` (veja `journalctl --user -u
 bench-nightly`). Revise o veredito antes de abrir esse PR.
