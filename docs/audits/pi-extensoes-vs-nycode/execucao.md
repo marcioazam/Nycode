@@ -313,6 +313,18 @@ Mudanças de teste desta rodada (para o doces-ou-travessuras):
 - `test/harness/context-history/fold.test.ts`: o tamanho do contexto vem do `usage` da última resposta, então o
   teste de sessão dá 45k de `usage` a ela.
 
+## Catálogo de modelos no gate final (2026-12-01)
+
+O gate final do head `dab841ac` falhou fora do código da auditoria: o `npm run build` regenera os dados de modelos a
+partir do models.dev, que entre 00:33Z (último CI verde do #463) e 03:05Z deixou de listar `claude-sonnet-4-5`
+(e `-20250929`) na Anthropic, `gemini-2.5-flash` no Vertex, `qwen/qwen3.6-27b` no Groq e `glm-4.6v`/`glm-5.3-highspeed`
+no plano de código chinês da Z.ai. 65 erros de tipo em testes e exemplos que fixam esses ids, e o teste
+`scripts/session-context-stats.test.mjs`. A `main` quebra do mesmo jeito no próximo build. Correção, pela regra do
+`catalog/README.md` (uma atualização de catálogo não remove o que clientes antigos usam): `catalog/retained.ts` guarda
+a última definição gerada desses seis modelos e o `build.ts` os acrescenta quando a fonte não os traz
+(`addMissing`, cópia, as regras de `finalize` rodam igual). Conferido: as seis definições regeneradas são idênticas às
+do snapshot de 2026-11-29. Nenhum teste foi mudado.
+
 ## Integração com a `main` (#465)
 
 A `main` recebeu o PR #465 (auditoria Claude Code, 35 achados, 496 arquivos) enquanto este ramo andava; o merge
