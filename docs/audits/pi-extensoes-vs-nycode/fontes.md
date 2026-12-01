@@ -113,7 +113,6 @@ Todas as contagens de tokens desta auditoria foram medidas localmente sem chamad
    - Binários, imagens, fontes, `.wasm`, `.map`, lockfiles gerados (`package-lock.json`), suites de testes unitários de terceiros (`tests/`, `*.test.*`), bases massivas de regras YAML/gramáticas (`pi-lens/rules/`: `991` arquivos YAML; `@plannotator/pi-extension/generated/`: `261` arquivos gerados), templates Markdown massivos não-runtime (`@opengsd/gsd-core/gsd-core/`: `694` templates) e bundles JS minificados monolíticos de servidores/frontends auxiliares (inspecionados estruturalmente e apontados em cada ficha).
 5. **Execução em runtime e evals pagos**: conforme proibição expressa do escopo, nenhuma extensão foi instalada, compilada ou executada, e nenhuma rodada paga de `bench/` ou `packages/evals/` foi disparada; todos os achados Classe B trazem especificação completa de eval pareado para a fase de implementação.
 
-
 ## Coleta bruta mantida fora do repositório
 
 Os dumps brutos da coleta de 2026-11-29 (npm, GitHub, `pi.dev`, `awesome-pi`, HN/Reddit, 11 MCPs e o inventário dos tarballs, cerca de 4 MB) foram removidos de `dados/` para não pesar no repositório. Ficam em `dados/` apenas os conjuntos derivados que o texto cita (`ranking-100.*`, `sensibilidade.json`, `vetting-grego.json`, `familias-colapsadas.csv`, `exclusoes-e-anomalias.csv`, `github-metrics.csv`, `npm-downloads-manifest.csv`, `mcp-summary.json`). Os originais não estão versionados; o SHA-256 abaixo identifica cada arquivo removido, caso a coleta seja refeita ou recuperada do disco do autor.
