@@ -6,7 +6,7 @@
   "session": "seed/session.jsonl",
   "timeout_s": 3600,
   "budget_usd": 8,
-  "split": "heldout",
+  "split": "dev",
   "security": false,
   "test_cmd": "python3 -m pytest -q -p no:cacheprovider hidden"
 }

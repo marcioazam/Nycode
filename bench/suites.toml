@@ -112,13 +112,14 @@ kind = "case"
 dir = "suites/behavior"
 est_cost_usd = 0.60
 
-# Long-session suite (A3 of docs/audits/economia-contexto-2026-12-01): six cases that continue a stored session of
-# 120k to 155k tokens (the data exists only in the conversation), plus one case that must chain MCP tools. On demand
+# Long-session suite (A3 of docs/audits/economia-contexto-2026-12-01): eight cases that continue a stored session of
+# 120k to 255k tokens (the data exists only in the conversation; two start above the default compaction limit), plus
+# one case that must chain MCP tools. On demand
 # only: never part of the PR, baseline, full or vanilla tiers. nycode arms only (see bench/suites/README.md).
 [suite.s10]
 kind = "case"
 dir = "suites/long"
-est_cost_usd = 0.50                # piloted 2026-12-01: US$ 0.23 to 0.57 per seeded run, 0.06 for the MCP case
+est_cost_usd = 0.50                # piloted 2026-12-01: mean of the 9 control runs (US$ 0.06 to 0.84)
 
 # Tiers: list of steps. `subset` picks s1.pr_cases; `n` samples n tasks of a harbor suite by seed;
 # `splits` filters case suites. `k` = repetitions (`k_security`: reps of the S1 security cases).

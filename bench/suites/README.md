@@ -21,14 +21,15 @@ Plano e decisões: `docs/bench/pi-harness-ci-2026-11-13.md` (D10, D11, D14).
   Limite medido: com Sonnet 5.5 a suíte também saturou em acerto (Nycode pré-migração e Claude Code 36 de 36, pi puro 34 de
   36), então ela separa custo, turnos e tempo, não acerto.
 
-- `long/`: 7 casos `outcome` da suíte `s10` (sob demanda, `--tier long`, só braços `nycode*`). Seis
-  (`long-triage-1` a `long-triage-6`) continuam uma sessão guardada (`seed/session.jsonl`, 120 a 155 mil tokens): o
-  agente já imprimiu 80 ou 100 cartas de suporte com `cat` e a exportação foi removida do repositório, então as cartas
-  só existem na conversa. A tarefa é classificá-las por uma política escrita (`repo/POLICY.md`); o teste oculto exige
+- `long/`: 9 casos `outcome` da suíte `s10` (sob demanda, `--tier long`, só braços `nycode*`). Oito
+  (`long-triage-1` a `long-triage-8`) continuam uma sessão guardada (`seed/session.jsonl`, 120 a 255 mil tokens): o
+  agente já imprimiu 80, 100 ou 170 cartas de suporte com `cat` e a exportação foi removida do repositório, então as
+  cartas só existem na conversa. Os dois de 170 cartas começam acima do teto de compactação de 250 mil, então o
+  próprio controle compacta. A tarefa é classificá-las por uma política escrita (`repo/POLICY.md`); o teste oculto exige
   90% das cartas com os três campos certos. O que a poda ou o resumo da compactação tiram do contexto precisa ser
   recuperado de outro jeito. `long-mcp-escalations` encadeia 6 de 29 ferramentas de um servidor MCP local
   (`repo/tools/opsdesk_server.py`, stdlib, sem rede), declarado em `repo/.mcp.json`; o servidor grava cada chamada em
-  `.opsdesk/calls.jsonl`, que o teste oculto confere. Os seis casos de triagem saem inteiros de
+  `.opsdesk/calls.jsonl`, que o teste oculto confere. Os oito casos de triagem saem inteiros de
   `long/_gen/longgen.py` (semente fixa; `long/_gen/test_longgen.py` prova que o versionado é a saída do gerador); o
   caso MCP é escrito à mão. Limites próprios: `timeout_s` até 3600 e `budget_usd` até 8 (`LIMITS` em
   `check_oracles.py`); diretórios que começam com `_` (o gerador) não são casos.

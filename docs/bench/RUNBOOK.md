@@ -522,9 +522,9 @@ docs/bench/baseline-main/runs.jsonl --sec-grid [--clean-base | --resample-base] 
 
 - **Para quê**: nenhuma outra suíte leva o contexto além de 100 mil tokens nem chama MCP (achado F-02 de
   `docs/audits/economia-contexto-2026-12-01`, ação A3), e por isso as flags de contexto não tinham como ser medidas.
-- **Casos** (`bench/suites/long`, contrato em `bench/suites/README.md`): seis casos `long-triage-N` continuam uma
-  sessão guardada de 120 a 155 mil tokens, em que as cartas a classificar só existem na conversa, e um caso encadeia
-  6 ferramentas de um servidor MCP local. Dados em disco não servem para isso: nos pilotos o modelo resolveu por
+- **Casos** (`bench/suites/long`, contrato em `bench/suites/README.md`): oito casos `long-triage-N` continuam uma
+  sessão guardada de 120 a 255 mil tokens, em que as cartas a classificar só existem na conversa (dois começam acima
+  do teto de 250 mil, então o controle compacta), e um caso encadeia 6 ferramentas de um servidor MCP local. Dados em disco não servem para isso: nos pilotos o modelo resolveu por
   script, com prompts de 9 a 33 mil tokens.
 - **Sob demanda**: o tier `long` (`k = 3`, splits `dev` e `heldout`) nunca faz parte de `pr`, `smoke`, `baseline`,
   `full` nem `vanilla`. Só braços `nycode*`: os de referência não continuam sessão guardada nem carregam o servidor
@@ -541,9 +541,12 @@ docs/bench/baseline-main/runs.jsonl --sec-grid [--clean-base | --resample-base] 
   (`NYCODE_EXP_PRUNE_TOOL_RESULTS=1`), `nycode-compact-150k` (`NYCODE_COMPACT_AT=150000`) e `nycode-bash-minimize`
   (`NYCODE_BASH_MINIMIZE=1`).
   Fora da `s10`: `nycode-plan-keep-tools` (`NYCODE_PLAN_KEEP_TOOLS=1`) é medido na suíte de plano (`s4`).
-- **Custo**: `est_cost_usd = 0,50` por execução (pilotado em 2026-12-01: US$ 0,23 a 0,57 nos casos de triagem e
-  US$ 0,06 no caso MCP, com `claude-sonnet-5-5`). Um braço inteiro (7 casos, `k = 3`) estima US$ 10,50 pelo
-  `--dry-run`. O custo de cada execução inclui a chamada de resumo da compactação.
+- **Custo**: `est_cost_usd = 0,50` por execução (média das 9 execuções de controle pilotadas em 2026-12-01, de
+  US$ 0,06 a 0,84, com `claude-sonnet-5-5`). Um braço inteiro (9 casos, `k = 3`) estima US$ 13,50 pelo `--dry-run`.
+  O custo de cada execução inclui a chamada de resumo da compactação.
+- **Compare tokens, não só custo, ou intercale os braços**: a sessão guardada é idêntica entre braços e execuções,
+  então quem roda depois, dentro de 5 minutos, lê do cache do provedor o que o anterior escreveu e sai mais barato
+  sem mérito.
 - **Métricas** (exploratórias, `bench/metrics/README.md`): token-turnos, prompt máximo e mediano, chamadas repetidas
   (proxy de reidratação) e leituras de ponteiro.
 - **Limite conhecido**: a sessão bifurcada fica em disco, fora do repositório do caso. Num piloto com

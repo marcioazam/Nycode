@@ -10,8 +10,8 @@ está o código e como foi verificado. O que depende de rodada paga do bench est
 | A0 (gate verde) | resolvido no `main` | os PRs #479, #480 e #481 foram integrados enquanto este trabalho rodava; `cross-spawn` está em 7.1.2 nos dois lockfiles | `main` em `0f301c5c5` | gate deste branch |
 | A1 (F-01, F-07) | implementado, padrão | a listagem de skills nunca corta o `<location>`; o orçamento cobre nomes e descrições e vale 1% da janela do modelo a quatro caracteres por token (8.000 caracteres sem janela conhecida) | `core/skills.ts`, `core/system-prompt.ts`, `core/agent-session.ts` | 4 testes novos, vermelhos antes; catálogo real do dono (48 skills): 48 com caminho, 21 com descrição em janela de 200 mil, as 48 em janela de 1M |
 | A2 (F-05) | implementado | relatório nativo: uso por origem, quebras de cache por causa e por provedor, o que o aquecedor fez antes de cada quebra após pausa, chance medida de continuação por tempo parado, composição do prompt, releituras e a reexecução dos planejadores de poda | `scripts/context-cost-stats.ts`; `scripts/stats.ts` passa a somar o uso das entradas de compactação, aquecimento e subagente, antes fora do total | 7 testes em `scripts/context-cost-stats.test.ts` e 1 em `scripts/stats.test.ts` (vermelho antes); o relatório e o parser da auditoria contam as mesmas 393 compactações nas sessões reais |
-| A3 (F-02) | implementado e pilotado | suíte `s10`: seis casos que continuam uma sessão guardada de 120 a 155 mil tokens e um caso MCP; a primeira versão (repositórios grandes) foi reprovada no piloto e removida | ver "Suíte longa" | oráculos, 425 testes do bench, pilotos pagos (cerca de US$ 5 no total) |
-| A4 (F-06) | braço pronto, padrão inalterado | `NYCODE_COMPACT_CACHE_REUSE` já estava implementado; ganhou o braço `nycode-compact-reuse` | `bench/arms.toml` | espera rodada |
+| A3 (F-02) | implementado e pilotado | suíte `s10`: oito casos que continuam uma sessão guardada de 120 a 255 mil tokens e um caso MCP; a primeira versão (repositórios grandes) foi reprovada no piloto e removida | ver "Suíte longa" | oráculos, 426 testes do bench, pilotos pagos (cerca de US$ 7 no total) |
+| A4 (F-06) | braço pronto e primeira leitura feita, padrão inalterado | `NYCODE_COMPACT_CACHE_REUSE` já estava implementado; ganhou o braço `nycode-compact-reuse` e dois casos em que o controle compacta | `bench/arms.toml`, `bench/suites/long` | piloto `k = 1` em dois casos; ver "Primeira leitura de A4" e o achado F-09 |
 | A5 (F-04) | implementado atrás da flag existente | poda unificada: o plano escalonado (`compaction.microcompact.mode`, `NYCODE_MICROCOMPACT=client`) grava o texto bruto em disco e deixa o caminho no lugar; com cache quente só poda perto do teto ou quando o que sai supera o sufixo reescrito; enquanto está ligado, as outras quatro podas não rodam | `core/compaction/microcompact.ts`, `core/agent-session.ts` | 5 testes novos; braços `nycode-prune-unified` e `nycode-prune-server` |
 | A6.1 | implementado, padrão | a chance de continuação em pausa deixou de ser 0,15 fixo: 0,30 no primeiro refresco, 0,20 no segundo, 0,15 depois | `packages/ai/src/cache-warming.ts`, `core/cache-warmer.ts` | teste novo, vermelho antes; números em "Aquecedor de cache" |
 | A6.2 | causa achada na Anthropic; correção atrás de flag | `plan.keepTools` (`NYCODE_PLAN_KEEP_TOOLS`): o modo plano não troca o conjunto de ferramentas declarado e bloqueia na chamada | `extensions/plan-mode/index.ts`, settings | teste novo; ver "Quebras em uso ativo" |
@@ -168,20 +168,20 @@ desenhos foram pilotados com `claude-sonnet-5-5`, braço `nycode`, `k = 1`:
 
 Conclusão: com os dados em disco o modelo resolve por script e o contexto não cresce, mesmo quando o enunciado pede
 leitura. O que força contexto longo é o dado estar só na conversa. Os sete casos antigos e seus geradores foram
-removidos; a suíte agora tem 7 casos:
+removidos; a suíte agora tem 9 casos:
 
 | caso | split | sessão guardada | o que exige |
 |:-|:-|:-|:-|
-| `long-triage-1` | heldout | 503 kB (~152 mil tokens) | classificar 100 cartas por `POLICY.md`; 90% com os três campos certos |
-| `long-triage-2` a `long-triage-4` | dev | ~502 kB | idem, outras cartas |
-| `long-triage-5`, `long-triage-6` | dev | ~401 kB (~122 mil tokens) | idem, 80 cartas |
+| `long-triage-1` a `long-triage-4` | dev (o 2 é heldout) | ~502 kB (~152 mil tokens) | classificar 100 cartas por `POLICY.md`; 90% com os três campos certos |
+| `long-triage-5`, `long-triage-6` | dev (o 6 é heldout) | ~401 kB (~122 mil tokens) | idem, 80 cartas |
+| `long-triage-7`, `long-triage-8` | dev | ~853 kB (~249 mil tokens, 255 mil com o prefixo) | idem, 170 cartas; começa acima do teto de 250 mil, então o controle compacta |
 | `long-mcp-escalations` | heldout | não tem | encadear 6 de 29 ferramentas de um servidor MCP local |
 
 - O runner ganhou o campo `session` do `case.json`: a execução continua a sessão com `--fork`, gravada fora do
   repositório do caso. Braço que não é `nycode` recebe erro sem rodar.
 - O custo de uma execução passou a incluir a chamada de resumo da compactação (`compaction_end`), que ficava de
   fora: um braço que compacta mais parecia mais barato.
-- São 56 arquivos e 3,2 MB (antes 998 arquivos e 4,5 MB), gerados com semente fixa.
+- São 70 arquivos e 4,8 MB (antes 998 arquivos e 4,5 MB), gerados com semente fixa.
 
 ### Primeira leitura das flags (um caso, `k = 1`, não é veredito)
 
@@ -196,8 +196,11 @@ removidos; a suíte agora tem 7 casos:
   bifurcada em disco e as recuperou dali. O caso mede custo e caminho de recuperação, não o que o resumo sozinho
   preserva. Em uso real a sessão também fica em disco, mas isso precisa ser lido na transcrição antes de qualquer
   conclusão sobre A7.
-- A chamada de resumo recebeu só 13 mil tokens de entrada para um contexto de 153 mil. Não investiguei por quê; é
-  o primeiro ponto a olhar em A4.
+- A chamada de resumo recebeu só 13 mil tokens de entrada para um contexto de 153 mil. É o desenho do resumo
+  textual: ele reescreve a conversa num texto novo e corta cada resultado de ferramenta em 2.000 caracteres
+  (`TOOL_RESULT_MAX_CHARS`, `core/compaction/utils.ts`). Depois de compactar, o conteúdo dos resultados não está
+  mais no contexto nem no resumo. O reuso de cache (A4) faz a chamada de resumo sobre a conversa inteira, lida do
+  cache: é isso que a comparação de A4 mede.
 
 ### Rodada de controle da suíte nova
 
@@ -217,12 +220,38 @@ Aceite de A3 atingido: a mediana dos prompts medianos do controle é de 153 mil 
 nenhuma compactação. A carga do `.mcp.json` no stage do bench também ficou confirmada: o caso MCP passou e o teste
 oculto confere o registro de chamadas do servidor.
 
+### Primeira leitura de A4 (dois casos acima do teto, `k = 1`, não é veredito)
+
+Os casos `long-triage-7` e `long-triage-8` começam com 255 mil tokens. O primeiro pedido sai inteiro e a
+compactação vem logo depois dele, pelo teto de 250 mil dentro da execução (F-08 visto numa execução real: de 256 mil
+para 18 mil tokens).
+
+| braço | caso | chamada de resumo | passou | como |
+|:-|:-|:-|:-|:-|
+| `nycode` (controle) | 7 | 22,6 mil tokens sem cache, US$ 0,06 | não | não gravou o arquivo: as cartas não estavam mais no contexto nem no resumo |
+| `nycode` (controle) | 8 | 22,7 mil sem cache, US$ 0,06 | sim | achou a sessão em disco e recuperou as cartas |
+| `nycode-compact-reuse` | 7 | 4 tokens sem cache, 255 mil lidos do cache, US$ 0,18 | sim | respondeu a partir do resumo, sem ir ao disco |
+| `nycode-compact-reuse` | 8 | 22,7 mil sem cache, US$ 0,06 | não | o reuso não foi usado: caiu no resumo textual |
+
+O que isso diz, com a ressalva de serem quatro execuções:
+
+- Quando o reuso entra, a entrada sem cache do resumo cai de 22,6 mil para 4 tokens (o aceite de A4 pede queda acima
+  de 80%) e o resumo, feito sobre a conversa inteira, guardou o bastante para a tarefa passar.
+- O resumo com reuso custou mais que o textual (US$ 0,18 contra US$ 0,06), não menos: o textual é barato porque
+  corta os resultados de ferramenta, e o reuso gerou 15 mil tokens de saída. A premissa da auditoria, de que o
+  resumo paga o contexto inteiro sem cache, não vale para sessões cheias de resultados de ferramenta.
+- **Achado F-09 (novo):** numa das duas execuções o reuso falhou e o código caiu no resumo textual sem deixar
+  rastro (`_runDefaultCompaction` em `core/agent-session.ts` engole o erro; `compactWithCacheReuse` falha se o
+  modelo chama uma ferramenta ou não devolve o formato pedido). A tentativa perdida não aparece em evento nem em
+  custo. Antes de ligar A4 por padrão é preciso registrar por que o reuso caiu e quanto a tentativa custou. Não
+  alterado neste branch: pede um evento ou campo novo, que é superfície pública.
+- O custo por execução não serve para comparar estes dois braços: o segundo rodou minutos depois do primeiro e leu
+  do cache do provedor a sessão guardada que o primeiro escreveu (US$ 0,15 a 0,30 contra US$ 0,77 a 0,84).
+
 ### O que falta medir
 
-- A4 (reuso de cache no resumo) só aparece quando o controle compacta. Com sessões de 120 a 155 mil tokens o
-  controle não compacta; A4 precisa de um braço que combine o reuso com um teto menor, ou de sessões guardadas
-  acima do teto.
-- A7 e A5 precisam de `k = 3` nos sete casos, por braço.
+- A4, A5 e A7 com `k = 3` nos nove casos, por braço, com os braços intercalados ou comparados por tokens.
+- A4 depende antes de F-09: sem saber quando o reuso cai, a taxa de sucesso do braço mistura dois caminhos.
 
 ## O que depende de rodada paga
 
@@ -240,7 +269,7 @@ flag, contra o braço `nycode`:
 | `nycode-mcp-hybrid` | `NYCODE_MCP_TOOL_SEARCH=1` | `s10` (tarefa MCP) | A10 |
 | `nycode-plan-keep-tools` | `NYCODE_PLAN_KEEP_TOOLS=1` | `s4` (plano) | A6.2 |
 
-Um braço inteiro na `s10` (7 casos, `k = 3`) estima US$ 10,50 pelo `--dry-run`; a primeira estimativa, sem piloto,
+Um braço inteiro na `s10` (9 casos, `k = 3`) estima US$ 13,50 pelo `--dry-run`; a primeira estimativa, sem piloto,
 era de US$ 96. Rodada acima de US$ 15 espera o "aprovo" do dono. As mudanças de padrão deste branch (A1, F-03, F-08, A6.1, A9)
 alteram prompt ou laço: o PR precisa do `bench-pr` antes de qualquer merge.
 

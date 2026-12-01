@@ -1,6 +1,6 @@
 """long-triage-N: label support letters that exist only in the conversation.
 
-A case starts from a stored session (`seed/session.jsonl`, 120k to 155k tokens): the agent has already printed the
+A case starts from a stored session (`seed/session.jsonl`, 120k to 265k tokens): the agent has already printed the
 letters with `cat`, 5 per call, and the export has since been removed from the repository. The answer has to come from
 what is in the context, so no script over the repository can stand in for reading, and what pruning or a compaction
 summary drops has to be recovered some other way. Pilots of earlier designs with the data on disk were solved by
@@ -22,9 +22,12 @@ CASES = {
     "long-triage-4": 100,
     "long-triage-5": 80,
     "long-triage-6": 80,
+    # Above the default compaction limit of 250k tokens: the control arm compacts before its first request.
+    "long-triage-7": 170,
+    "long-triage-8": 170,
 }
 # 30% of the suite, as bench/suites/check_oracles.py expects (`expected_heldout` over the sorted ids).
-HELDOUT = frozenset({"long-triage-1"})
+HELDOUT = frozenset({"long-triage-2", "long-triage-6"})
 BATCH = 5
 FILLER_SENTENCES = 58
 SEED_MODEL = {

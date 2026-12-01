@@ -1,0 +1,852 @@
+{
+ "t001": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t002": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t003": {
+  "category": "outage",
+  "duplicate_of": "t001",
+  "priority": "normal"
+ },
+ "t004": {
+  "category": "outage",
+  "duplicate_of": "t001",
+  "priority": "normal"
+ },
+ "t005": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t006": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t007": {
+  "category": "outage",
+  "duplicate_of": "t005",
+  "priority": "normal"
+ },
+ "t008": {
+  "category": "outage",
+  "duplicate_of": "t002",
+  "priority": "normal"
+ },
+ "t009": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t010": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t011": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t012": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t013": {
+  "category": "outage",
+  "duplicate_of": "t001",
+  "priority": "normal"
+ },
+ "t014": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t015": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t016": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t017": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t018": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t019": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t020": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t021": {
+  "category": "outage",
+  "duplicate_of": "t015",
+  "priority": "normal"
+ },
+ "t022": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t023": {
+  "category": "hardware",
+  "duplicate_of": "t022",
+  "priority": "normal"
+ },
+ "t024": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t025": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t026": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t027": {
+  "category": "outage",
+  "duplicate_of": "t017",
+  "priority": "normal"
+ },
+ "t028": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t029": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t030": {
+  "category": "account",
+  "duplicate_of": "t026",
+  "priority": "normal"
+ },
+ "t031": {
+  "category": "cancel",
+  "duplicate_of": "t028",
+  "priority": "normal"
+ },
+ "t032": {
+  "category": "outage",
+  "duplicate_of": "t015",
+  "priority": "normal"
+ },
+ "t033": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t034": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t035": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t036": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t037": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t038": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t039": {
+  "category": "cancel",
+  "duplicate_of": "t028",
+  "priority": "normal"
+ },
+ "t040": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t041": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t042": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t043": {
+  "category": "outage",
+  "duplicate_of": "t005",
+  "priority": "urgent"
+ },
+ "t044": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t045": {
+  "category": "billing",
+  "duplicate_of": "t041",
+  "priority": "urgent"
+ },
+ "t046": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t047": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t048": {
+  "category": "outage",
+  "duplicate_of": "t002",
+  "priority": "normal"
+ },
+ "t049": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t050": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t051": {
+  "category": "billing",
+  "duplicate_of": "t041",
+  "priority": "normal"
+ },
+ "t052": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t053": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t054": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t055": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t056": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t057": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t058": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t059": {
+  "category": "hardware",
+  "duplicate_of": "t057",
+  "priority": "normal"
+ },
+ "t060": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t061": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t062": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t063": {
+  "category": "account",
+  "duplicate_of": "t050",
+  "priority": "normal"
+ },
+ "t064": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t065": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t066": {
+  "category": "outage",
+  "duplicate_of": "t005",
+  "priority": "urgent"
+ },
+ "t067": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t068": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t069": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t070": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t071": {
+  "category": "cancel",
+  "duplicate_of": "t055",
+  "priority": "normal"
+ },
+ "t072": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t073": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t074": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t075": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t076": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t077": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t078": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t079": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t080": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t081": {
+  "category": "hardware",
+  "duplicate_of": "t072",
+  "priority": "normal"
+ },
+ "t082": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t083": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t084": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t085": {
+  "category": "cancel",
+  "duplicate_of": "t056",
+  "priority": "normal"
+ },
+ "t086": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t087": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t088": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t089": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t090": {
+  "category": "account",
+  "duplicate_of": "t042",
+  "priority": "normal"
+ },
+ "t091": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t092": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t093": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t094": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t095": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t096": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t097": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t098": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t099": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t100": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t101": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t102": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t103": {
+  "category": "hardware",
+  "duplicate_of": "t024",
+  "priority": "normal"
+ },
+ "t104": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t105": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t106": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t107": {
+  "category": "billing",
+  "duplicate_of": "t073",
+  "priority": "normal"
+ },
+ "t108": {
+  "category": "billing",
+  "duplicate_of": "t094",
+  "priority": "normal"
+ },
+ "t109": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t110": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t111": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t112": {
+  "category": "hardware",
+  "duplicate_of": "t029",
+  "priority": "urgent"
+ },
+ "t113": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t114": {
+  "category": "outage",
+  "duplicate_of": "t038",
+  "priority": "normal"
+ },
+ "t115": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t116": {
+  "category": "hardware",
+  "duplicate_of": "t060",
+  "priority": "normal"
+ },
+ "t117": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t118": {
+  "category": "account",
+  "duplicate_of": "t009",
+  "priority": "urgent"
+ },
+ "t119": {
+  "category": "hardware",
+  "duplicate_of": "t057",
+  "priority": "normal"
+ },
+ "t120": {
+  "category": "outage",
+  "duplicate_of": "t105",
+  "priority": "normal"
+ },
+ "t121": {
+  "category": "hardware",
+  "duplicate_of": "t061",
+  "priority": "normal"
+ },
+ "t122": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t123": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t124": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t125": {
+  "category": "cancel",
+  "duplicate_of": "t058",
+  "priority": "normal"
+ },
+ "t126": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t127": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t128": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t129": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t130": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t131": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t132": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t133": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t134": {
+  "category": "hardware",
+  "duplicate_of": "t040",
+  "priority": "normal"
+ },
+ "t135": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t136": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t137": {
+  "category": "cancel",
+  "duplicate_of": "t019",
+  "priority": "normal"
+ },
+ "t138": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t139": {
+  "category": "billing",
+  "duplicate_of": "t080",
+  "priority": "normal"
+ },
+ "t140": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t141": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t142": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t143": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t144": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t145": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t146": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t147": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t148": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t149": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t150": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t151": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t152": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t153": {
+  "category": "billing",
+  "duplicate_of": "t014",
+  "priority": "urgent"
+ },
+ "t154": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t155": {
+  "category": "account",
+  "duplicate_of": "t096",
+  "priority": "normal"
+ },
+ "t156": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t157": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t158": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t159": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t160": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t161": {
+  "category": "hardware",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t162": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t163": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t164": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t165": {
+  "category": "billing",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t166": {
+  "category": "account",
+  "duplicate_of": null,
+  "priority": "urgent"
+ },
+ "t167": {
+  "category": "outage",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t168": {
+  "category": "hardware",
+  "duplicate_of": "t024",
+  "priority": "urgent"
+ },
+ "t169": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ },
+ "t170": {
+  "category": "cancel",
+  "duplicate_of": null,
+  "priority": "normal"
+ }
+}
