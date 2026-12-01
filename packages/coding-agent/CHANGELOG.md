@@ -50,6 +50,7 @@
 
 ### Changed
 
+- Interactive mode shows a warning with the dump path when a component draws a line wider than the terminal, instead of exiting; vitest runs with `NYCODE_TUI_STRICT=1`, so tests still fail on such a line (Kimi Code audit finding 10)
 - A persisted session file is locked for writing (`<session>.jsonl.lock`, stale locks from dead or recycled pids are reclaimed); a second process opening it for writing fails with a clear error. The session is fsynced before each provider request and top-level tool call
 - Session migrations write a temporary file, fsync it, keep a `.v<N>.bak` copy and rename it into place; a session file from a newer format version is refused without changes
 - Session titles are stripped of terminal escape sequences, control and bidi characters and capped at 160 UTF-8 bytes; automatic titles never replace a name the user set

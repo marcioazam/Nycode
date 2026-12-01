@@ -299,6 +299,7 @@ export const autocompleteMethods = {
 		const showHardwareCursor = previousUi.getShowHardwareCursor();
 		const clearOnShrink = previousUi.getClearOnShrink();
 		const onDebug = previousUi.onDebug;
+		const onRenderOverflow = previousUi.onRenderOverflow;
 		if (previousUi instanceof TuiMainScreen) {
 			this.mainScreenRenderState = previousUi.captureRenderState();
 		}
@@ -319,6 +320,7 @@ export const autocompleteMethods = {
 		});
 		nextUi.setClearOnShrink(clearOnShrink);
 		nextUi.onDebug = onDebug;
+		nextUi.onRenderOverflow = onRenderOverflow;
 		nextUi.setSuspendSignalHandler(() => this.handleCtrlZ());
 		if (nextUi instanceof TuiMainScreen && this.mainScreenRenderState) {
 			nextUi.restoreRenderState(this.mainScreenRenderState);
@@ -391,6 +393,10 @@ export const inputMethods = {
 
 		// Global debug handler on TUI (works regardless of focus)
 		this.ui.onDebug = () => this.handleDebugCommand();
+		this.ui.onRenderOverflow = (logPath) =>
+			this.showWarning(
+				`A component drew a line wider than the terminal; it was cut to fit. Frame dumped to ${logPath}`,
+			);
 		this.defaultEditor.onAction("app.model.select", () => this.showModelSelector());
 		this.defaultEditor.onAction("app.tools.expand", () => this.toggleToolOutputExpansion());
 		this.defaultEditor.onAction("app.thinking.toggle", () => this.toggleThinkingBlockVisibility());

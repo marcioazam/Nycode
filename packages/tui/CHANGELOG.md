@@ -8,6 +8,7 @@
 
 ### Changed
 
+- A rendered line wider than the terminal no longer stops the TUI: it is cut to fit, the first overflowing frame is dumped to `nycode-tui-crash.log` and `TUI.onRenderOverflow` is called once. `NYCODE_TUI_STRICT=1` keeps the old stop-and-throw; the package's test script sets it (Kimi Code audit finding 10)
 - Fuzzy search folds diacritics and stroked letters (`ø`, `ł`, `ß`, ...) and scores CJK and Hangul word boundaries
 
 ### Fixed
