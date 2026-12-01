@@ -81,6 +81,7 @@ describe("completeText", () => {
 
 		let webFetchTool: ToolDefinition | undefined;
 		const api = {
+			on: () => {},
 			registerTool: (tool: ToolDefinition) => {
 				if (tool.name === "web_fetch") webFetchTool = tool;
 			},

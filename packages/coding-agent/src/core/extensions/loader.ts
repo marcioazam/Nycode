@@ -26,15 +26,26 @@ import { readNycodeManifest } from "../nycode-manifest.ts";
 import { createSyntheticSourceInfo, getSyntheticPathSource, isSyntheticPath } from "../source-info.ts";
 import { time } from "../timings.ts";
 import type { ModelRouteRequest, VirtualModelDefinition } from "../virtual-models.ts";
+import {
+	filterExtensionsByManagedPolicy,
+	readManagedExtensionPolicy,
+	resolveThirdPartyIsolationMode,
+} from "./isolation/policy.ts";
+import { createExtensionOrigin } from "./isolation/tiers.ts";
+import { loadIsolatedExtension, type WorkerOpInterceptor } from "./isolation/worker-host.ts";
 import { ManagedTimers } from "./managed-timers.ts";
 import type {
 	EntryRenderer,
 	Extension,
 	ExtensionAPI,
+	ExtensionContext,
 	ExtensionFactory,
+	ExtensionOriginSource,
 	ExtensionRuntime,
+	ExtensionTier,
 	ExtensionVirtualModel,
 	LoadExtensionsResult,
+	ManagedExtensionPolicy,
 	MarkdownMessageType,
 	MarkdownTransformer,
 	MarkdownTransformerOptions,
@@ -172,6 +183,7 @@ export function createExtensionRuntime(): ExtensionRuntime {
 		sendMessage: notInitialized,
 		sendUserMessage: notInitialized,
 		appendEntry: notInitialized,
+		appendUsage: () => {},
 		setSessionName: notInitialized,
 		getSessionName: notInitialized,
 		setLabel: notInitialized,
@@ -317,7 +329,7 @@ function createExtensionAPI(
 			};
 		},
 
-		registerTool(tool: ToolDefinition): void {
+		registerTool(tool: ToolDefinition): () => void {
 			assertActive();
 			if (typeof tool.parameters !== "object" || tool.parameters === null || Array.isArray(tool.parameters)) {
 				throw new Error(
@@ -329,9 +341,21 @@ function createExtensionAPI(
 				sourceInfo: extension.sourceInfo,
 			});
 			runtime.refreshTools();
+			return () => {
+				api.unregisterTool(tool.name);
+			};
 		},
 
-		registerCommand(name: string, options: Omit<RegisteredCommand, "name" | "sourceInfo">): void {
+		unregisterTool(name: string): boolean {
+			assertActive();
+			const deleted = extension.tools.delete(name);
+			if (deleted) {
+				runtime.refreshTools();
+			}
+			return deleted;
+		},
+
+		registerCommand(name: string, options: Omit<RegisteredCommand, "name" | "sourceInfo">): () => void {
 			assertActive();
 			if (typeof name !== "string" || name.length === 0) {
 				throw new Error(
@@ -346,23 +370,39 @@ function createExtensionAPI(
 				sourceInfo: extension.sourceInfo,
 				...options,
 			});
+			return () => {
+				api.unregisterCommand(name);
+			};
+		},
+
+		unregisterCommand(name: string): boolean {
+			assertActive();
+			return extension.commands.delete(name);
 		},
 
 		registerShortcut(
 			shortcut: KeyId,
 			options: {
 				description?: string;
-				handler: (ctx: import("./types.ts").ExtensionContext) => Promise<void> | void;
+				handler: (ctx: ExtensionContext) => Promise<void> | void;
 			},
-		): void {
+		): () => void {
 			assertActive();
 			extension.shortcuts.set(shortcut, { shortcut, extensionPath: extension.path, ...options });
+			return () => {
+				api.unregisterShortcut(shortcut);
+			};
+		},
+
+		unregisterShortcut(shortcut: KeyId): boolean {
+			assertActive();
+			return extension.shortcuts.delete(shortcut);
 		},
 
 		registerFlag(
 			name: string,
 			options: { description?: string; type: "boolean" | "string"; default?: boolean | string },
-		): void {
+		): () => void {
 			assertActive();
 			if (options.default !== undefined && typeof options.default !== options.type) {
 				throw new Error(
@@ -377,6 +417,19 @@ function createExtensionAPI(
 					runtime.flagValues.set(name, options.default);
 				}
 			}
+			return () => {
+				api.unregisterFlag(name);
+			};
+		},
+
+		unregisterFlag(name: string): boolean {
+			assertActive();
+			const deleted = extension.flags.delete(name);
+			if (deleted) {
+				pendingFlagValues.delete(name);
+				runtime.flagValues.delete(name);
+			}
+			return deleted;
 		},
 
 		registerMessageRenderer<T>(customType: string, renderer: MessageRenderer<T>): void {
@@ -425,6 +478,11 @@ function createExtensionAPI(
 		appendEntry(customType: string, data?: unknown): void {
 			assertActive();
 			runtime.appendEntry(customType, data);
+		},
+
+		appendUsage(kind, provider, model, usage, note): void {
+			assertActive();
+			runtime.appendUsage?.(kind, provider, model, usage, note);
 		},
 
 		setSessionName(name: string, options?: { source?: "auto" | "user" }): void {
@@ -641,16 +699,35 @@ async function loadExtensionModule(extensionPath: string, cacheToken?: Extension
 	return factory;
 }
 
+export interface ExtensionLoadMetadata {
+	tier?: ExtensionTier;
+	source?: ExtensionOriginSource;
+	isolated?: boolean;
+	onOpCall?: WorkerOpInterceptor;
+}
+
 /**
  * Create an Extension object with empty collections.
  */
-function createExtension(extensionPath: string, resolvedPath: string): Extension {
+function createExtension(extensionPath: string, resolvedPath: string, metadata?: ExtensionLoadMetadata): Extension {
 	const source = getSyntheticPathSource(extensionPath) ?? "local";
 	const baseDir = isSyntheticPath(extensionPath) ? undefined : path.dirname(resolvedPath);
+	const tier = metadata?.tier;
+	const origin =
+		metadata?.tier !== undefined || metadata?.source !== undefined
+			? createExtensionOrigin({
+					extensionId: extensionPath,
+					tier: metadata.tier ?? (extensionPath.startsWith("builtin:") ? "builtin" : "user"),
+					source: metadata.source ?? (extensionPath.startsWith("builtin:") ? "builtin" : "user"),
+					isolated: metadata.isolated === true,
+				})
+			: undefined;
 
 	return {
 		path: extensionPath,
 		resolvedPath,
+		...(tier !== undefined ? { tier } : {}),
+		...(origin !== undefined ? { origin } : {}),
 		sourceInfo: createSyntheticSourceInfo(extensionPath, { source, baseDir }),
 		handlers: new Map(),
 		tools: new Map(),
@@ -669,8 +746,9 @@ async function initializeExtension(
 	cwd: string,
 	eventBus: EventBus,
 	runtime: ExtensionRuntime,
+	metadata?: ExtensionLoadMetadata,
 ): Promise<Extension> {
-	const extension = createExtension(extensionPath, resolvedPath);
+	const extension = createExtension(extensionPath, resolvedPath, metadata);
 	const load = createExtensionAPI(extension, runtime, cwd, eventBus);
 	try {
 		await factory(load.api);
@@ -689,17 +767,38 @@ async function loadExtension(
 	eventBus: EventBus,
 	runtime: ExtensionRuntime,
 	cacheToken?: ExtensionCacheToken,
+	metadata?: ExtensionLoadMetadata,
 ): Promise<{ extension: Extension | null; error: string | null }> {
 	const resolvedPath = resolvePath(extensionPath, cwd, { normalizeUnicodeSpaces: true });
 
 	try {
+		if (metadata?.isolated === true) {
+			const extension = await loadIsolatedExtension({
+				extensionPath,
+				resolvedPath,
+				source: metadata.source ?? "marketplace",
+				tier: metadata.tier ?? "user",
+				runtime,
+				onOpCall: metadata.onOpCall,
+			});
+			return { extension, error: null };
+		}
+
 		const factory = await loadExtensionModule(resolvedPath, cacheToken);
 		time(`${extensionPath} module import`, "extensions");
 		if (!factory) {
 			return { extension: null, error: `Extension does not export a valid factory function: ${extensionPath}` };
 		}
 
-		const extension = await initializeExtension(factory, extensionPath, resolvedPath, cwd, eventBus, runtime);
+		const extension = await initializeExtension(
+			factory,
+			extensionPath,
+			resolvedPath,
+			cwd,
+			eventBus,
+			runtime,
+			metadata,
+		);
 
 		return { extension, error: null };
 	} catch (err) {
@@ -717,9 +816,10 @@ export async function loadExtensionFromFactory(
 	eventBus: EventBus,
 	runtime: ExtensionRuntime,
 	extensionPath = "<inline>",
+	metadata?: ExtensionLoadMetadata,
 ): Promise<Extension> {
 	const resolvedCwd = resolvePath(cwd);
-	return initializeExtension(factory, extensionPath, extensionPath, resolvedCwd, eventBus, runtime);
+	return initializeExtension(factory, extensionPath, extensionPath, resolvedCwd, eventBus, runtime, metadata);
 }
 
 /**
@@ -874,6 +974,12 @@ function discoverExtensionsInDir(dir: string): string[] {
 	return discovered;
 }
 
+export interface DiscoverExtensionsOptions {
+	policy?: ManagedExtensionPolicy;
+	sandboxThirdParty?: boolean;
+	onOpCall?: WorkerOpInterceptor;
+}
+
 /**
  * Discover and load extensions from standard locations.
  */
@@ -882,47 +988,90 @@ export async function discoverAndLoadExtensions(
 	cwd: string,
 	agentDir: string = getAgentDir(),
 	eventBus?: EventBus,
+	options?: DiscoverExtensionsOptions,
 ): Promise<LoadExtensionsResult> {
 	const resolvedCwd = resolvePath(cwd);
 	const resolvedAgentDir = resolvePath(agentDir);
-	const allPaths: string[] = [];
+	const candidates: Array<{ path: string; source: ExtensionOriginSource }> = [];
 	const seen = new Set<string>();
 
-	const addPaths = (paths: string[]) => {
+	const addPaths = (paths: string[], source: ExtensionOriginSource) => {
 		for (const p of paths) {
 			const resolved = path.resolve(p);
 			if (!seen.has(resolved)) {
 				seen.add(resolved);
-				allPaths.push(p);
+				candidates.push({ path: p, source });
 			}
 		}
 	};
 
 	// 1. Project-local extensions: cwd/${CONFIG_DIR_NAME}/extensions/
 	const localExtDir = path.join(resolvedCwd, CONFIG_DIR_NAME, "extensions");
-	addPaths(discoverExtensionsInDir(localExtDir));
+	addPaths(discoverExtensionsInDir(localExtDir), "project");
 
 	// 2. Global extensions: agentDir/extensions/
 	const globalExtDir = path.join(resolvedAgentDir, "extensions");
-	addPaths(discoverExtensionsInDir(globalExtDir));
+	addPaths(discoverExtensionsInDir(globalExtDir), "user");
 
 	// 3. Explicitly configured paths
 	for (const p of configuredPaths) {
 		const resolved = resolvePath(p, resolvedCwd, { normalizeUnicodeSpaces: true });
 		if (fs.existsSync(resolved) && fs.statSync(resolved).isDirectory()) {
-			// Check for package.json with nycode manifest or index.ts
 			const entries = resolveExtensionEntries(resolved);
 			if (entries) {
-				addPaths(entries);
+				addPaths(entries, "user");
 				continue;
 			}
-			// No explicit entries - discover individual files in directory
-			addPaths(discoverExtensionsInDir(resolved));
+			addPaths(discoverExtensionsInDir(resolved), "user");
 			continue;
 		}
 
-		addPaths([resolved]);
+		addPaths([resolved], "user");
 	}
 
-	return loadExtensions(allPaths, resolvedCwd, eventBus);
+	const policy = options?.policy ?? readManagedExtensionPolicy();
+	const { allowed, stripped } = filterExtensionsByManagedPolicy(candidates, policy);
+	const isolationMode = resolveThirdPartyIsolationMode(policy);
+	const isolateProject = options?.sandboxThirdParty === true && isolationMode === "worker";
+
+	const extensions: Extension[] = [];
+	const errors: Array<{ path: string; error: string }> = [];
+	const warnings: Array<{ path: string; warning: string }> = stripped.map((item) => ({
+		path: item.path,
+		warning: "Extension stripped by managed policy (allowManagedModsOnly)",
+	}));
+	const resolvedEventBus = eventBus ?? createEventBus();
+	const resolvedRuntime = createExtensionRuntime();
+
+	for (const item of allowed) {
+		const isolated =
+			item.source === "marketplace" ? isolationMode === "worker" : item.source === "project" && isolateProject;
+		const { extension, error } = await loadExtension(
+			item.path,
+			resolvedCwd,
+			resolvedEventBus,
+			resolvedRuntime,
+			undefined,
+			{
+				source: item.source,
+				tier: "user",
+				isolated,
+				onOpCall: options?.onOpCall,
+			},
+		);
+		if (error) {
+			errors.push({ path: item.path, error });
+			continue;
+		}
+		if (extension) {
+			extensions.push(extension);
+		}
+	}
+
+	return {
+		extensions,
+		errors,
+		warnings,
+		runtime: resolvedRuntime,
+	};
 }

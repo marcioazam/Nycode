@@ -244,6 +244,30 @@ test("backspace do remap e do replay usa ←/delete semânticos", () => {
 	assert.ok(!ed.keys.includes("\x7f"));
 });
 
+test("Ctrl+R refaz passos desfeitos por u, pode ser desfeito de novo, e limpa ao editar", () => {
+	const { ed, feed } = rig("|abcd");
+	feed("xx");
+	assert.equal(ed.text, "cd");
+	feed("uu");
+	assert.equal(ed.text, "abcd");
+	feed("\x12");
+	assert.equal(ed.text, "bcd");
+	feed("\x12");
+	assert.equal(ed.text, "cd");
+	feed("u");
+	assert.equal(ed.text, "bcd");
+	feed("u");
+	assert.equal(ed.text, "abcd");
+	feed("2\x12");
+	assert.equal(ed.text, "cd");
+	feed("u");
+	assert.equal(ed.text, "bcd");
+	feed("rZ");
+	assert.equal(ed.text, "Zcd");
+	feed("\x12"); // edição nova limpou a pilha de redo
+	assert.equal(ed.text, "Zcd");
+});
+
 test("S02R4-3: backspace repetido pelo Vim no início do texto é no-op e não apaga o primeiro caractere", () => {
 	const { ed, feed } = rig("|");
 	feed("i\x7fX\x1b.");

@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe("S02R1-14: resolveCliSettings --mcp-config prototype-safe merge", () => {
-	it("preserves a server named __proto__ as an own property without mutating the target prototype", () => {
+	it("rejects reserved prototype key __proto__ fail-closed without mutating Object.prototype", () => {
 		const dir = mkTmpDir();
 		const missingManaged = path.join(dir, "managed-settings.json");
 		const res = resolveCliSettings(
@@ -31,24 +31,16 @@ describe("S02R1-14: resolveCliSettings --mcp-config prototype-safe merge", () =>
 			missingManaged,
 		);
 
-		expect(res.errors).toEqual([]);
-		expect(res.mcp).toBeDefined();
-		const servers = res.mcp!.servers;
-		expect(Object.getPrototypeOf(servers)).toBeNull();
-		expect(Object.hasOwn(servers, "__proto__")).toBe(true);
-		expect(Object.keys(servers).sort()).toEqual(["__proto__", "alpha"]);
-		expect(Object.getOwnPropertyDescriptor(servers, "__proto__")?.value).toEqual({ command: "second" });
-		expect(servers.alpha).toEqual({ command: "a" });
+		expect(res.errors.length).toBeGreaterThan(0);
+		expect(res.errors.some((e) => e.includes("__proto__"))).toBe(true);
+		expect(({} as Record<string, unknown>).command).toBeUndefined();
+		expect(res.mcp).toEqual({ servers: {}, strict: true });
+		expect(res.forwardArgs).toEqual([]);
 
-		// Forwarded private copy must also preserve the __proto__ server in serialized JSON.
-		const copyIndex = res.forwardArgs.indexOf("--mcp-config");
-		expect(copyIndex).toBeGreaterThanOrEqual(0);
-		const copyPath = res.forwardArgs[copyIndex + 1]!;
-		const forwarded = JSON.parse(fs.readFileSync(copyPath, "utf-8")) as {
-			mcpServers: Record<string, unknown>;
-		};
-		expect(Object.hasOwn(forwarded.mcpServers, "__proto__")).toBe(true);
-		expect(Object.getOwnPropertyDescriptor(forwarded.mcpServers, "__proto__")?.value).toEqual({ command: "second" });
-		expect(forwarded.mcpServers.alpha).toEqual({ command: "a" });
+		// Valid configs still merge into a null-prototype map.
+		const ok = resolveCliSettings({ mcpConfig: ['{"mcpServers":{"alpha":{"command":"a"}}}'] }, dir, missingManaged);
+		expect(ok.errors).toEqual([]);
+		expect(Object.getPrototypeOf(ok.mcp!.servers)).toBeNull();
+		expect(ok.mcp!.servers.alpha).toEqual({ command: "a" });
 	});
 });

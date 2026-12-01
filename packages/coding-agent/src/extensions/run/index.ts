@@ -3,12 +3,12 @@
  * One registry for shells and background subagents (registry.ts); the finish of a run the agent awaits starts a turn.
  */
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import { backgroundShell } from "../_shared/seams/background-shell.ts";
+import { backgroundShell, backgroundShellAdopt } from "../_shared/seams/background-shell.ts";
 import { announceExternalFinish, announceExternalStart } from "../todo/external.ts";
 import { extractPid, type Instrumented, instrument } from "./detect.ts";
 import { type RunRecord, sharedRegistry, utf8Tail } from "./registry.ts";
 import { RunSection } from "./section.ts";
-import { registerDetected, startShell } from "./shell.ts";
+import { adoptRunningProcess, registerDetected, startShell } from "./shell.ts";
 import { line, registerRunTool, registerTaskSurface } from "./tool.ts";
 
 export const MAX_CONSECUTIVE_AUTO_WAKES = 8;
@@ -35,9 +35,23 @@ export default function run(nycode: ExtensionAPI): void {
 	registerTaskSurface(nycode, reg);
 	registerRunTool(nycode, reg);
 	// bash run_in_background starts here: the registry owns the process, the Run section shows it, the finish starts a turn.
-	backgroundShell.set((command, cwd) => {
-		const rec = startShell(reg, { command, cwd, awaited: true });
+	backgroundShell.set((command, cwd, opts) => {
+		const rec = startShell(reg, { command, cwd, awaited: true, shell: opts?.shell });
 		return { id: rec.id, logPath: rec.logPath ?? "" };
+	});
+	backgroundShellAdopt.set((input) => {
+		const rec = adoptRunningProcess(reg, input.child, {
+			command: input.command,
+			cwd: input.cwd,
+			awaited: true,
+			logPath: input.logPath,
+			existingOutput: input.initialOutput,
+		});
+		return {
+			id: rec.id,
+			logPath: rec.logPath ?? "",
+			...(rec.tail.length > 0 ? { tail: rec.tail.join("\n") } : {}),
+		};
 	});
 	/** toolCallId → what tool_call changed, read back by tool_result. */
 	const pending = new Map<string, Instrumented & { cwd: string }>();

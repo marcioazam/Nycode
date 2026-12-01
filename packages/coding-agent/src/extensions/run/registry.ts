@@ -75,6 +75,8 @@ export interface RunRecord {
 	seenSeq: number;
 	lastOutputAt: number;
 	stopRequested?: boolean;
+	/** Optional reason when stopped automatically (e.g. log size cap exceeded). */
+	stopReason?: string;
 	/** `wait` calls in flight: they deliver the result, so the finish message is skipped. */
 	waiters: number;
 	/** Internal: byte offset read from the log, partial last line, utf-8 decoder. */
@@ -307,22 +309,30 @@ export class RunRegistry {
 		if (rec.kind === "shell") rec.waiters += 1;
 		return new Promise((resolve) => {
 			let settled = false;
-			let offFinish: (() => void) | undefined;
+			let timer: ReturnType<typeof setTimeout> | undefined;
 			// Agent runs live in the fleet store and never call finish(): poll them at a low rate.
 			let agentPoll: ReturnType<typeof setInterval> | undefined;
+			const finishLater = (): void => {
+				queueMicrotask(done);
+			};
+			const offFinish = this.onFinish((finished) => {
+				if (finished.id === id) finishLater();
+			});
+			const offChange = this.onChange(() => {
+				const cur = this.get(id);
+				if (!cur || cur.state !== "running") finishLater();
+			});
 			const done = (): void => {
 				if (settled) return;
 				settled = true;
-				clearTimeout(timer);
+				if (timer !== undefined) clearTimeout(timer);
 				if (agentPoll) clearInterval(agentPoll);
-				offFinish?.();
+				offFinish();
+				offChange();
 				signal?.removeEventListener("abort", done);
-				if (rec.kind === "shell") rec.waiters -= 1;
+				if (rec.kind === "shell") rec.waiters = Math.max(0, rec.waiters - 1);
 				resolve(this.get(id));
 			};
-			offFinish = this.onFinish((finished) => {
-				if (finished.id === id) done();
-			});
 			if (rec.kind === "agent") {
 				agentPoll = setInterval(() => {
 					this.fleetChanged();
@@ -330,9 +340,9 @@ export class RunRegistry {
 					if (!cur || cur.state !== "running") done();
 				}, 500);
 			}
-			const timer = setTimeout(done, timeoutMs);
+			timer = setTimeout(done, timeoutMs);
+			timer.unref?.();
 			signal?.addEventListener("abort", done, { once: true });
-			if (signal?.aborted) done();
 		});
 	}
 }

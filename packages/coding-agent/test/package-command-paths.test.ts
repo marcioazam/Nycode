@@ -687,7 +687,9 @@ if (process.platform !== "win32") fs.chmodSync(nycodePath, 0o755);
 
 			const stderr = errorSpy.mock.calls.map(([message]) => String(message)).join("\n");
 			expect(stderr).toContain('Unknown option --unknown for "install".');
-			expect(stderr).toContain('Use "nycode --help" or "nycode install <source> [-l] [--approve|--no-approve]".');
+			expect(stderr).toContain(
+				'Use "nycode --help" or "nycode install <source> [-l] [--allow-scripts] [--approve|--no-approve]".',
+			);
 			expect(process.exitCode).toBe(1);
 		} finally {
 			errorSpy.mockRestore();

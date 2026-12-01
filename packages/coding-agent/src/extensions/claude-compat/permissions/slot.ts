@@ -1,5 +1,8 @@
 /** Slot global do controlador de modos: o UiEditor/outras extensões chamam current()/cycle()/select()/setBypass(). */
+import { isBypassOn } from "../../../core/permissions/bypass-state.ts";
 import type { ModeResult, PermissionModes } from "./controller.ts";
+
+export type EffectivePermissionMode = "plan" | "bypassPermissions" | "dontAsk" | "auto" | "acceptEdits" | "default";
 
 export const PERMISSION_MODES_SLOT = Symbol.for("nycode.permission-modes");
 const g = globalThis as Record<symbol, unknown>;
@@ -36,4 +39,15 @@ export function cyclePermissionMode(): ModeResult | undefined {
 	} catch (e) {
 		return { ok: false, error: `Falha ao trocar o modo de permissão: ${e instanceof Error ? e.message : String(e)}` };
 	}
+}
+
+/** Resolves the live effective permission mode across plan mode, bypass permissions, dontAsk, auto, and acceptEdits. */
+export function resolveEffectivePermissionMode(planActive: boolean): EffectivePermissionMode {
+	const status = getPermissionModes()?.status();
+	if (planActive || status?.mode === "plan") return "plan";
+	if (status?.bypass || isBypassOn()) return "bypassPermissions";
+	if (status?.mode === "dontAsk") return "dontAsk";
+	if (status?.mode === "auto") return "auto";
+	if (status?.mode === "acceptEdits") return "acceptEdits";
+	return "default";
 }

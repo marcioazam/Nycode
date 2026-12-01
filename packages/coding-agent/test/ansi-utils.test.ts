@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { splitIncompleteAnsiSuffix, stripAnsi } from "../src/utils/ansi.ts";
+import {
+	BIDI_CONTROL_RE,
+	escapeBidiControls,
+	isSafePromptPath,
+	sanitizeDiffDisplayText,
+	splitIncompleteAnsiSuffix,
+	stripAnsi,
+} from "../src/utils/ansi.ts";
 
 function referenceAnsiRegex(): RegExp {
 	const ST = "(?:\\u0007|\\u001B\\u005C|\\u009C)";
@@ -131,5 +138,29 @@ describe("splitIncompleteAnsiSuffix", () => {
 	it("holds back unfinished private-parameter CSI sequences", () => {
 		expect(splitIncompleteAnsiSuffix("x\x1b[<35;59")).toEqual({ complete: "x", pending: "\x1b[<35;59" });
 		expect(splitIncompleteAnsiSuffix("x\x1b=")).toEqual({ complete: "x\x1b=", pending: "" });
+	});
+});
+
+describe("bidi and diff display sanitization", () => {
+	it("escapes bidi control characters to visible <U+XXXX> markers", () => {
+		const input = "a\u202Eb\u2066c\u2069d\u200Ee\u200Ff\u061Cg\uFEFFh";
+		const out = escapeBidiControls(input);
+		expect(out).toBe("a<U+202E>b<U+2066>c<U+2069>d<U+200E>e<U+200F>f<U+061C>g<U+FEFF>h");
+		expect(BIDI_CONTROL_RE.test(out)).toBe(false);
+	});
+
+	it("strips ANSI, controls, CR, line separators, and Unicode tags while preserving tabs and UTF-8", () => {
+		const input =
+			"\t\x1b[31mred\x1b[0m\x1b]8;;https://evil\x07link\x1b]8;;\x07\u202Eok\r\u2028\u2029\u{E0041}src/été 日本.ts";
+		expect(sanitizeDiffDisplayText(input)).toBe("\tredlink<U+202E>oksrc/été 日本.ts");
+		expect(sanitizeDiffDisplayText(input, { preserveTabs: false })).toBe("redlink<U+202E>oksrc/été 日本.ts");
+	});
+
+	it("detects unsafe prompt paths while allowing clean UTF-8 paths", () => {
+		expect(isSafePromptPath("src/été 日本.ts")).toBe(true);
+		expect(isSafePromptPath("src/ma\u202Eniam.ts")).toBe(false);
+		expect(isSafePromptPath("src/<script>.ts")).toBe(false);
+		expect(isSafePromptPath("src/a\nb.ts")).toBe(false);
+		expect(isSafePromptPath("src/a\tb.ts")).toBe(false);
 	});
 });

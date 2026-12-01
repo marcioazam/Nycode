@@ -2,10 +2,12 @@
  * System prompt construction and project context loading
  */
 
-import { getSystemMessageText } from "@nycode/ai";
+import { getSystemMessageText, SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "@nycode/ai";
 import { getDocsPath, getExamplesPath, getReadmePath } from "../config.ts";
 import { withBuiltinInstructions } from "./builtin-instructions.ts";
 import { formatSkillsForPrompt, type Skill } from "./skills.ts";
+
+export { SYSTEM_PROMPT_DYNAMIC_BOUNDARY };
 
 export interface BuildSystemPromptOptions {
 	/** Custom system prompt (replaces the default prefix). */
@@ -35,6 +37,16 @@ export interface BuildSystemPromptOptions {
 	contextFiles?: Array<{ path: string; content: string }>;
 	/** Pre-loaded skills. */
 	skills?: Skill[];
+	/**
+	 * When true, emit `SYSTEM_PROMPT_DYNAMIC_BOUNDARY` between static and dynamic sections
+	 * so providers such as Anthropic can place independent prompt-cache breakpoints.
+	 */
+	includeDynamicBoundary?: boolean;
+	/**
+	 * When true, omit dynamic sections (`addendum`, `project_context`, `skills`, `cwd`, custom
+	 * `sections`) from the system prompt so they can be sent via `buildDynamicPromptSections()`.
+	 */
+	excludeDynamicSections?: boolean;
 }
 
 export type NormalizedBuildSystemPromptOptions = BuildSystemPromptOptions & {
@@ -74,6 +86,8 @@ export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOption
 		cwd: input.cwd,
 		contextFiles: (input.contextFiles ?? []).map((file) => ({ ...file })),
 		skills: (input.skills ?? []).map((skill) => ({ ...skill })),
+		includeDynamicBoundary: input.includeDynamicBoundary,
+		excludeDynamicSections: input.excludeDynamicSections,
 	};
 }
 
@@ -161,6 +175,61 @@ function buildRules(
 	return rules.map((rule) => `- ${rule}`).join("\n");
 }
 
+function collectDynamicSections(options: NormalizedBuildSystemPromptOptions): Record<string, string> {
+	const {
+		selectedTools,
+		hiddenTools,
+		appendSystemPrompt,
+		sections: customSections,
+		cwd,
+		contextFiles,
+		skills,
+	} = options;
+	const declaredTools = selectedTools.filter((name) => !hiddenTools.includes(name));
+	const dynamicSections: Record<string, string> = {};
+
+	if (appendSystemPrompt) dynamicSections.addendum = appendSystemPrompt;
+	// nycode: K7 built-in contract as the lowest-precedence context file, before the global and project AGENTS.md
+	const projectContext = withBuiltinInstructions(dedupeContainedContextFiles(contextFiles));
+	if (projectContext.length > 0) dynamicSections.project_context = renderProjectContext(projectContext);
+	// A hidden reader is still reachable through another tool, so skills stay but the hint names no tool.
+	const readers = ["read", "bash"] as const;
+	const skillFileReadTool =
+		readers.find((tool) => declaredTools.includes(tool)) ??
+		(readers.some((tool) => selectedTools.includes(tool)) ? "indirect" : undefined);
+	if (skillFileReadTool && skills.length > 0) {
+		const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool).trim();
+		if (skillsPrompt) dynamicSections.skills = skillsPrompt;
+	}
+	if (cwd) dynamicSections.cwd = cwd.replace(/\\/g, "/");
+	for (const [name, content] of Object.entries(customSections)) {
+		if (content) dynamicSections[name] = content;
+	}
+	return dynamicSections;
+}
+
+function validateCustomSections(customSections: Record<string, string>): void {
+	for (const name of Object.keys(customSections)) {
+		if (!SYSTEM_PROMPT_SECTION_NAME.test(name) || name === "preamble" || name === "dynamic_boundary") {
+			throw new Error(`Invalid system prompt section name: ${name}`);
+		}
+	}
+}
+
+/**
+ * Format the dynamic prompt sections (`addendum`, `project_context`, `skills`, `cwd`, custom
+ * `sections`) as a `<system-reminder>` block suitable for prepending to the first user turn
+ * when `excludeDynamicSections: true` is used.
+ */
+export function buildDynamicPromptSections(input: BuildSystemPromptOptions): string | undefined {
+	const options = normalizeBuildSystemPromptOptions(input);
+	validateCustomSections(options.sections);
+	const dynamicSections = collectDynamicSections(options);
+	const rendered = Object.entries(dynamicSections).map(([name, content]) => `<${name}>\n${content}\n</${name}>`);
+	if (rendered.length === 0) return undefined;
+	return `<system-reminder>\n${rendered.join("\n\n")}\n</system-reminder>`;
+}
+
 /** Build the ordered, independently replaceable sections of the structured system prompt. */
 export function buildSystemPromptSections(input: BuildSystemPromptOptions): SystemPromptSections {
 	const options = normalizeBuildSystemPromptOptions(input);
@@ -171,32 +240,26 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 		toolSnippets,
 		toolGuidelines,
 		promptGuidelines,
-		appendSystemPrompt,
 		sections: customSections,
-		cwd,
-		contextFiles,
-		skills,
+		includeDynamicBoundary,
+		excludeDynamicSections,
 	} = options;
 
-	for (const name of Object.keys(customSections)) {
-		if (!SYSTEM_PROMPT_SECTION_NAME.test(name) || name === "preamble") {
-			throw new Error(`Invalid system prompt section name: ${name}`);
-		}
-	}
+	validateCustomSections(customSections);
 
 	const declaredTools = selectedTools.filter((name) => !hiddenTools.includes(name));
-	const promptSections: Record<string, string> = {};
+	const staticSections: Record<string, string> = {};
 	if (customPrompt) {
-		promptSections.preamble = customPrompt;
+		staticSections.preamble = customPrompt;
 	} else {
-		promptSections.preamble =
+		staticSections.preamble =
 			"You are a coding assistant running inside nycode, a coding agent harness. Help users inspect files, run commands, and modify code.";
 		const visibleTools = declaredTools.filter((name) => !!toolSnippets[name]);
 		const tools =
 			visibleTools.length > 0 ? visibleTools.map((name) => `- ${name}: ${toolSnippets[name]}`).join("\n") : "(none)";
-		promptSections.tools = `${tools}\n\nAdditional tools may be available.`;
-		promptSections.rules = buildRules(declaredTools, toolGuidelines, promptGuidelines);
-		promptSections.docs = `Nycode documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
+		staticSections.tools = `${tools}\n\nAdditional tools may be available.`;
+		staticSections.rules = buildRules(declaredTools, toolGuidelines, promptGuidelines);
+		staticSections.docs = `Nycode documentation (read only when the user asks about the harness itself, its SDK, extensions, themes, skills, or TUI):
 - Main documentation: ${getReadmePath()}
 - Additional docs: ${getDocsPath()}
 - Examples: ${getExamplesPath()} (extensions, custom tools, SDK)
@@ -205,28 +268,22 @@ export function buildSystemPromptSections(input: BuildSystemPromptOptions): Syst
 - Before implementing harness changes, read the relevant docs and examples in full, following related cross-references.`;
 	}
 
-	if (appendSystemPrompt) promptSections.addendum = appendSystemPrompt;
-	// nycode: K7 built-in contract as the lowest-precedence context file, before the global and project AGENTS.md
-	const projectContext = withBuiltinInstructions(dedupeContainedContextFiles(contextFiles));
-	if (projectContext.length > 0) promptSections.project_context = renderProjectContext(projectContext);
-	// A hidden reader is still reachable through another tool, so skills stay but the hint names no tool.
-	const readers = ["read", "bash"] as const;
-	const skillFileReadTool =
-		readers.find((tool) => declaredTools.includes(tool)) ??
-		(readers.some((tool) => selectedTools.includes(tool)) ? "indirect" : undefined);
-	if (skillFileReadTool && skills.length > 0) {
-		const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool).trim();
-		if (skillsPrompt) promptSections.skills = skillsPrompt;
-	}
-	promptSections.cwd = cwd.replace(/\\/g, "/");
-	for (const [name, content] of Object.entries(customSections)) {
-		if (content) promptSections[name] = content;
-	}
-
-	const sections: SystemPromptSections = { preamble: promptSections.preamble };
-	for (const [name, content] of Object.entries(promptSections)) {
+	const sections: SystemPromptSections = { preamble: staticSections.preamble };
+	for (const [name, content] of Object.entries(staticSections)) {
 		if (name !== "preamble") sections[name] = `<${name}>\n${content}\n</${name}>`;
 	}
+
+	if (!excludeDynamicSections) {
+		const dynamicSections = collectDynamicSections(options);
+		const dynamicEntries = Object.entries(dynamicSections);
+		if (includeDynamicBoundary === true && dynamicEntries.length > 0) {
+			sections.dynamic_boundary = SYSTEM_PROMPT_DYNAMIC_BOUNDARY;
+		}
+		for (const [name, content] of dynamicEntries) {
+			sections[name] = `<${name}>\n${content}\n</${name}>`;
+		}
+	}
+
 	return sections;
 }
 

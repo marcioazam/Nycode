@@ -39,6 +39,7 @@ const textOf = (result: { content: Array<{ type: string }> }): string =>
 		.join("");
 
 /** Run a read and, like the agent loop, store its result in the session under the call id. */
+// Read output is numbered (`N\t`, Claude Code audit finding 16); a trailing newline shows as an empty last line.
 async function readAndStore(
 	tool: ReturnType<typeof createReadToolDefinition>,
 	toolCallId: string,
@@ -59,14 +60,14 @@ async function readAndStore(
 describe("read dedup", () => {
 	it("answers a repeat read of an unchanged range with the stub", async () => {
 		const read = createReadToolDefinition(dir, { dedupUnchanged: true });
-		expect((await readAndStore(read, "call-1")).text).toBe("one\ntwo\nthree\n");
+		expect((await readAndStore(read, "call-1")).text).toBe("1\tone\n2\ttwo\n3\tthree\n4\t");
 		expect((await readAndStore(read, "call-2")).text).toBe(READ_UNCHANGED_STUB);
 	});
 
 	it("is off without NYCODE_READ_DEDUP=1", async () => {
 		const read = createReadToolDefinition(dir);
 		await readAndStore(read, "call-1");
-		expect((await readAndStore(read, "call-2")).text).toBe("one\ntwo\nthree\n");
+		expect((await readAndStore(read, "call-2")).text).toBe("1\tone\n2\ttwo\n3\tthree\n4\t");
 	});
 
 	it("follows NYCODE_READ_DEDUP=1", async () => {
@@ -79,20 +80,20 @@ describe("read dedup", () => {
 	it("reads again when the earlier result is not in the session", async () => {
 		const read = createReadToolDefinition(dir, { dedupUnchanged: true });
 		await read.execute("call-1", { path: "a.txt" }, undefined, undefined, ctx);
-		expect((await readAndStore(read, "call-2")).text).toBe("one\ntwo\nthree\n");
+		expect((await readAndStore(read, "call-2")).text).toBe("1\tone\n2\ttwo\n3\tthree\n4\t");
 	});
 
 	it("reads again a different range", async () => {
 		const read = createReadToolDefinition(dir, { dedupUnchanged: true });
 		await readAndStore(read, "call-1");
-		expect((await readAndStore(read, "call-2", { path: "a.txt", offset: 2 })).text).toBe("two\nthree\n");
+		expect((await readAndStore(read, "call-2", { path: "a.txt", offset: 2 })).text).toBe("2\ttwo\n3\tthree\n4\t");
 	});
 
 	it("reads again after the file changed on disk", async () => {
 		const read = createReadToolDefinition(dir, { dedupUnchanged: true });
 		await readAndStore(read, "call-1");
 		writeFileSync(file, "one\ntwo\nthree\nfour\n");
-		expect((await readAndStore(read, "call-2")).text).toBe("one\ntwo\nthree\nfour\n");
+		expect((await readAndStore(read, "call-2")).text).toBe("1\tone\n2\ttwo\n3\tthree\n4\tfour\n5\t");
 	});
 
 	it("reads again after a same-size change that moved the mtime", async () => {
@@ -100,7 +101,7 @@ describe("read dedup", () => {
 		await readAndStore(read, "call-1");
 		writeFileSync(file, "ONE\ntwo\nthree\n");
 		utimesSync(file, new Date(), new Date(Date.now() + 5000));
-		expect((await readAndStore(read, "call-2")).text).toBe("ONE\ntwo\nthree\n");
+		expect((await readAndStore(read, "call-2")).text).toBe("1\tONE\n2\ttwo\n3\tthree\n4\t");
 	});
 
 	it("reads again after compaction summarized the earlier result", async () => {
@@ -108,7 +109,7 @@ describe("read dedup", () => {
 		await readAndStore(read, "call-1");
 		const keptId = session.appendMessage({ role: "user", content: "next", timestamp: Date.now() });
 		session.appendCompaction("summary", keptId, 1000);
-		expect((await readAndStore(read, "call-2")).text).toBe("one\ntwo\nthree\n");
+		expect((await readAndStore(read, "call-2")).text).toBe("1\tone\n2\ttwo\n3\tthree\n4\t");
 	});
 
 	it("still answers with the stub when compaction kept the earlier result", async () => {
@@ -122,7 +123,7 @@ describe("read dedup", () => {
 		const read = createReadToolDefinition(dir, { dedupUnchanged: true });
 		const { entryId } = await readAndStore(read, "call-1");
 		session.appendContextEdit(entryId, { content: "[Old tool result cleared]" });
-		expect((await readAndStore(read, "call-2")).text).toBe("one\ntwo\nthree\n");
+		expect((await readAndStore(read, "call-2")).text).toBe("1\tone\n2\ttwo\n3\tthree\n4\t");
 	});
 
 	it("reads again on a branch without the earlier result", async () => {
@@ -130,7 +131,7 @@ describe("read dedup", () => {
 		const rootId = session.appendMessage({ role: "user", content: "start", timestamp: Date.now() });
 		await readAndStore(read, "call-1");
 		session.branch(rootId);
-		expect((await readAndStore(read, "call-2")).text).toBe("one\ntwo\nthree\n");
+		expect((await readAndStore(read, "call-2")).text).toBe("1\tone\n2\ttwo\n3\tthree\n4\t");
 	});
 
 	it("reads again after any bash command", async () => {
@@ -141,7 +142,7 @@ describe("read dedup", () => {
 		});
 		await readAndStore(read, "call-1");
 		await bash.execute("call-2", { command: "true" }, undefined, undefined, ctx);
-		expect((await readAndStore(read, "call-3")).text).toBe("one\ntwo\nthree\n");
+		expect((await readAndStore(read, "call-3")).text).toBe("1\tone\n2\ttwo\n3\tthree\n4\t");
 	});
 
 	it("forgets the reads of a path the model edited or wrote", () => {
@@ -164,7 +165,7 @@ describe("read dedup", () => {
 		const read = createReadToolDefinition(dir, { dedupUnchanged: true });
 		await readAndStore(read, "call-1");
 		const nested = await read.execute("call-2/1", { path: "a.txt" }, undefined, undefined, ctx);
-		expect(textOf(nested)).toBe("one\ntwo\nthree\n");
+		expect(textOf(nested)).toBe("1\tone\n2\ttwo\n3\tthree\n4\t");
 	});
 
 	it("starts over when the manager switches to another session", async () => {
@@ -204,7 +205,7 @@ describe("read before edit", () => {
 			undefined,
 			ctx,
 		);
-		expect((await readAndStore(read, "call-4")).text).toBe("one\nTWO\nTHREE\n");
+		expect((await readAndStore(read, "call-4")).text).toBe("1\tone\n2\tTWO\n3\tTHREE\n4\t");
 	});
 
 	it("refuses to edit a file that changed on disk since the read", async () => {
@@ -236,7 +237,7 @@ describe("read before edit", () => {
 		const write = createWriteToolDefinition(dir);
 		await readAndStore(read, "call-1");
 		await write.execute("call-2", { path: "a.txt", content: "replaced" }, undefined, undefined, ctx);
-		expect((await readAndStore(read, "call-3")).text).toBe("replaced");
+		expect((await readAndStore(read, "call-3")).text).toBe("1\treplaced");
 	});
 
 	it("is off without NYCODE_READ_BEFORE_EDIT=1", async () => {

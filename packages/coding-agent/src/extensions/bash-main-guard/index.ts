@@ -42,7 +42,7 @@ export default function bashMainGuardExtension(
 				);
 			return undefined;
 		}
-		if (event.toolName !== "bash") return undefined;
+		if (event.toolName !== "bash" && event.toolName !== "powershell") return undefined;
 		const input = event.input as { command?: string; timeout?: number };
 		if (waitsInForeground(String(input.command ?? "")))
 			return {

@@ -6,6 +6,58 @@
  */
 
 export const MAX_PARALLEL_TASKS = 8;
+export const DEFAULT_PREFIX_STAGGER_MS = 5_000;
+
+export function resolvePrefixStaggerMs(env: NodeJS.ProcessEnv = process.env): number {
+	const raw = env.NYCODE_SUBAGENT_PREFIX_STAGGER_MS;
+	if (raw === undefined || raw.trim() === "") return DEFAULT_PREFIX_STAGGER_MS;
+	const parsed = Number(raw);
+	if (!Number.isFinite(parsed) || parsed < 0) return DEFAULT_PREFIX_STAGGER_MS;
+	return Math.floor(parsed);
+}
+
+export interface PrefixStaggerCallbacks {
+	/** Signal that this item received its first assistant response (or exited) to release same-prefix peers. */
+	onFirstResponse: () => void;
+}
+
+interface PrefixGate {
+	promise: Promise<void>;
+	release: () => void;
+}
+
+function createPrefixGate(): PrefixGate {
+	let released = false;
+	let resolveGate!: () => void;
+	const promise = new Promise<void>((resolve) => {
+		resolveGate = resolve;
+	});
+	return {
+		promise,
+		release: () => {
+			if (released) return;
+			released = true;
+			resolveGate();
+		},
+	};
+}
+
+function waitForGateOrTimeout(gate: Promise<void>, timeoutMs: number, signal?: AbortSignal): Promise<void> {
+	if (signal?.aborted) return Promise.resolve();
+	return new Promise<void>((resolve) => {
+		let settled = false;
+		const finish = () => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			if (signal) signal.removeEventListener("abort", finish);
+			resolve();
+		};
+		const timer = setTimeout(finish, timeoutMs);
+		if (signal) signal.addEventListener("abort", finish, { once: true });
+		void gate.then(finish);
+	});
+}
 
 const DEFAULT_IDLE_RESET_MS = 5 * 60_000;
 const AIMD_MULTIPLICATIVE_FACTOR = 0.75;
@@ -279,4 +331,51 @@ export async function mapWithConcurrencyLimit<TIn, TOut>(
 	});
 	await Promise.all(workers);
 	return results;
+}
+
+/**
+ * Bounded fan-out with prompt-cache prefix stagger: the first item for each `groupKey` starts
+ * immediately and warms the shared prefix cache; subsequent items sharing the same `groupKey`
+ * wait until the leader signals `onFirstResponse()` (or exits) or `staggerMs` elapses, whichever
+ * happens first. Items in different groups never block each other. `staggerMs <= 0` disables stagger.
+ */
+export async function mapWithConcurrencyAndPrefixStagger<TIn, TOut>(
+	items: TIn[],
+	concurrency: number,
+	getGroupKey: (item: TIn, index: number) => string,
+	staggerMs: number,
+	fn: (item: TIn, index: number, callbacks: PrefixStaggerCallbacks) => Promise<TOut>,
+	signal?: AbortSignal,
+	options?: MapWithConcurrencyOptions<TOut>,
+): Promise<TOut[]> {
+	if (staggerMs <= 0) {
+		return mapWithConcurrencyLimit(
+			items,
+			concurrency,
+			(item, index) => fn(item, index, { onFirstResponse: () => {} }),
+			options,
+		);
+	}
+	// The stagger runs inside the AIMD pool, so rate-limit damping and provider stops still apply to every item.
+	const groupGates = new Map<string, PrefixGate>();
+	return mapWithConcurrencyLimit(
+		items,
+		concurrency,
+		async (item, index) => {
+			const groupKey = getGroupKey(item, index);
+			const existingGate = groupGates.get(groupKey);
+			if (!existingGate) {
+				const gate = createPrefixGate();
+				groupGates.set(groupKey, gate);
+				try {
+					return await fn(item, index, { onFirstResponse: gate.release });
+				} finally {
+					gate.release();
+				}
+			}
+			await waitForGateOrTimeout(existingGate.promise, staggerMs, signal);
+			return fn(item, index, { onFirstResponse: () => {} });
+		},
+		options,
+	);
 }

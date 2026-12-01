@@ -6,6 +6,7 @@ import {
 	type CodemodeSandboxBase,
 	type CodemodeSandboxBaseOptions,
 	type CodemodeTool,
+	DEFAULT_TIMEOUT_MS,
 	InlineCodemodeSandbox,
 	loadQuickJSWasm,
 	MAX_OUTPUT_CHARS,
@@ -67,6 +68,11 @@ const WEBP = "UklGRgAAAABXRUJQ";
 describe("embedded sources", () => {
 	it("parse as JavaScript", () => {
 		expect(() => new vm.Script(PRELUDE_SOURCE, { filename: "prelude.js" })).not.toThrow();
+	});
+
+	it("exports a finite DEFAULT_TIMEOUT_MS of 300_000 ms", () => {
+		expect(DEFAULT_TIMEOUT_MS).toBe(300_000);
+		expect(Number.isFinite(DEFAULT_TIMEOUT_MS)).toBe(true);
 	});
 });
 

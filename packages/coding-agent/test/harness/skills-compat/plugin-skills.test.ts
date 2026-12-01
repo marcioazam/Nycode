@@ -45,13 +45,17 @@ describe("plugin skills", () => {
 		expect(skillDirs(tmp, join(tmp, "home"), false).some((dir) => dir.startsWith(root))).toBe(false);
 	});
 
-	it("register /plugin:skill, expand with the plugin variables, and list model-invocable ones in plugin_skill", async () => {
+	it("register /plugin:skill, expand with the plugin variables, and list model-invocable ones in unified skill tool", async () => {
 		const commands = new Map<string, { handler: (args: string, ctx: unknown) => Promise<void> }>();
 		const tools: Array<{ name: string; description: string; execute: (...a: unknown[]) => Promise<unknown> }> = [];
 		const sent: string[] = [];
-		const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
+		const handlers = new Map<string, Array<(event: unknown, ctx: unknown) => unknown>>();
 		const api = {
-			on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => handlers.set(name, handler),
+			on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => {
+				const list = handlers.get(name) ?? [];
+				list.push(handler);
+				handlers.set(name, list);
+			},
 			events: { on: () => () => {}, emit: () => {} },
 			registerCommand: (name: string, spec: { handler: (args: string, ctx: unknown) => Promise<void> }) =>
 				commands.set(name, spec),
@@ -69,7 +73,7 @@ describe("plugin skills", () => {
 			sessionManager: { getEntries: () => [], getBranch: () => [] },
 			isProjectTrusted: () => false,
 		};
-		await handlers.get("session_start")?.({}, ctx);
+		for (const h of handlers.get("session_start") ?? []) await h({}, ctx);
 		expect([...commands.keys()].filter((name) => name.includes(":")).sort()).toEqual([
 			"demo:hello",
 			"demo:own-name",
@@ -77,12 +81,16 @@ describe("plugin skills", () => {
 		]);
 		await commands.get("demo:hello")?.handler("mundo", ctx);
 		expect(sent[0]).toContain(`Oi mundo de ${root}`);
-		const tool = tools.find((t) => t.name === "plugin_skill");
+		const tool = tools.find((t) => t.name === "skill");
 		expect(tool?.description).toContain("/demo:hello");
 		expect(tool?.description).not.toContain("/demo:private");
-		const result = (await tool?.execute("id", { command: "/demo:dir-name" }, undefined, undefined, ctx)) as {
+		const viaCommand = (await tool?.execute("id", { command: "/demo:dir-name" }, undefined, undefined, ctx)) as {
 			content: Array<{ text: string }>;
 		};
-		expect(result.content[0].text).toContain("corpo");
+		expect(viaCommand.content[0].text).toContain("corpo");
+		const viaSkill = (await tool?.execute("id2", { skill: "demo:dir-name" }, undefined, undefined, ctx)) as {
+			content: Array<{ text: string }>;
+		};
+		expect(viaSkill.content[0].text).toContain("corpo");
 	});
 });

@@ -3,7 +3,7 @@ import { ModelThinkingLevelSchema } from "./nycode-ai-schemas.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import { NycodeSettingsProperties } from "./settings-nycode-schema.ts";
 
-function nonNegativeSafeInteger(options: { default?: number } = {}) {
+function nonNegativeSafeInteger(options: { default?: number; description?: string } = {}) {
 	return Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER, ...options });
 }
 
@@ -21,6 +21,33 @@ const CompactionModelOverrideSchema = Type.Object({
 			description: "Per-model absolute compaction threshold in tokens.",
 		}),
 	),
+});
+
+const MicrocompactSettingsSchema = Type.Object({
+	mode: Type.Optional(
+		Type.Union([Type.Literal("off"), Type.Literal("auto"), Type.Literal("server"), Type.Literal("client")], {
+			description:
+				"Microcompaction mode: off, auto, server (Anthropic context_management), or client (local ContextEditEntry).",
+		}),
+	),
+	triggerTokens: Type.Optional(nonNegativeSafeInteger()),
+	keepRecentToolUses: Type.Optional(nonNegativeSafeInteger()),
+	minSavedTokens: Type.Optional(nonNegativeSafeInteger()),
+	cooldownTurns: Type.Optional(nonNegativeSafeInteger()),
+	excludeTools: Type.Optional(Type.Array(Type.String())),
+	includeMcpTools: Type.Optional(Type.Boolean()),
+	warmCachePressureRatio: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
+});
+
+const ContextManagementSettingsSchema = Type.Object({
+	enabled: Type.Optional(Type.Boolean()),
+	triggerTokens: Type.Optional(nonNegativeSafeInteger()),
+	keepToolUses: Type.Optional(nonNegativeSafeInteger()),
+	clearAtLeastTokens: Type.Optional(nonNegativeSafeInteger()),
+	excludeTools: Type.Optional(Type.Array(Type.String())),
+	clearToolInputs: Type.Optional(Type.Union([Type.Boolean(), Type.Array(Type.String())])),
+	clearThinkingKeepTurns: Type.Optional(Type.Union([nonNegativeSafeInteger(), Type.Literal("all")])),
+	serverCompaction: Type.Optional(Type.Boolean()),
 });
 
 const CompactionSettingsSchema = Type.Object({
@@ -44,6 +71,20 @@ const CompactionSettingsSchema = Type.Object({
 	modelOverrides: Type.Optional(
 		Type.Record(Type.String(), CompactionModelOverrideSchema, {
 			description: 'Per-model overrides keyed by exact "provider/modelId" strings.',
+		}),
+	),
+	microcompact: Type.Optional(MicrocompactSettingsSchema),
+	contextManagement: Type.Optional(ContextManagementSettingsSchema),
+	idleMinutes: Type.Optional(
+		nonNegativeSafeInteger({
+			description: "Minutes of inactivity before idle compaction triggers (0 disables).",
+		}),
+	),
+	idleThresholdRatio: Type.Optional(
+		Type.Number({
+			minimum: 0,
+			maximum: 1,
+			description: "Fraction of effective context window required before idle compaction triggers.",
 		}),
 	),
 });
@@ -552,6 +593,8 @@ export const SettingsSchema = Type.Object(
 type SettingsInput = Static<typeof SettingsSchema>;
 
 export interface CompactionModelOverride extends Static<typeof CompactionModelOverrideSchema> {}
+export interface MicrocompactSettings extends Static<typeof MicrocompactSettingsSchema> {}
+export interface ContextManagementSettings extends Static<typeof ContextManagementSettingsSchema> {}
 export interface CompactionSettings extends Static<typeof CompactionSettingsSchema> {}
 export interface BranchSummarySettings extends Static<typeof BranchSummarySettingsSchema> {}
 export interface ProviderRetrySettings extends Static<typeof ProviderRetrySettingsSchema> {}
