@@ -15,6 +15,8 @@ export const TOOL_TIMEOUTS_MS = {
 	// Same default and cap as the bash timeout policy (bash-timeout.ts: 600 s / 1800 s).
 	bash: { defaultMs: 600_000, minMs: 1_000, maxMs: 1_800_000 },
 	web_fetch: { defaultMs: 20_000, minMs: 1_000, maxMs: 120_000 },
+	// grep (rg) and find (fd): past it the tool returns what it found so far.
+	search: { defaultMs: 20_000, minMs: 100, maxMs: 600_000 },
 	web_search: { defaultMs: 20_000, minMs: 1_000, maxMs: 120_000 },
 	mcp_startup: { defaultMs: 10_000, minMs: 500, maxMs: 120_000 },
 	mcp_call: { defaultMs: 60_000, minMs: 1_000, maxMs: 3_600_000 },

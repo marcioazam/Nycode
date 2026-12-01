@@ -1,0 +1,99 @@
+# Inventário: app-i18n
+
+Raiz `packages/app-i18n` (app), 93 arquivos, 7109 linhas.
+
+| Arquivo | Linhas | Papel | Dono no nycode | Status |
+|---|---:|---|---|---|
+| `packages/app-i18n/src/KimiI18nKey.ts` | 25 | define interface KimiI18nApi, KimiI18nKey, useKimiI18n | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/browser.ts` | 2 | barrel: reexporta locales/en/browser, locales/zh/browser | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/createKimiI18n.ts` | 31 | define messages, detect, tipo KimiI18n, createKimiI18n | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/index.ts` | 2 | barrel: reexporta createKimiI18n, KimiI18nKey | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en.ts` | 89 | módulo sem exports nomeados (en.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/account.ts` | 8 | módulo sem exports nomeados (account.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/admin.ts` | 61 | módulo sem exports nomeados (admin.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/app.ts` | 41 | módulo sem exports nomeados (app.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/approval.ts` | 47 | módulo sem exports nomeados (approval.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/browser.ts` | 302 | módulo sem exports nomeados (browser.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/browserReference.ts` | 26 | módulo sem exports nomeados (browserReference.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/commands.ts` | 31 | módulo sem exports nomeados (commands.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/common.ts` | 12 | módulo sem exports nomeados (common.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/composer.ts` | 79 | módulo sem exports nomeados (composer.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/conversation.ts` | 159 | módulo sem exports nomeados (conversation.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/devices.ts` | 28 | módulo sem exports nomeados (devices.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/diff.ts` | 14 | módulo sem exports nomeados (diff.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/feedback.ts` | 70 | módulo sem exports nomeados (feedback.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/filePreview.ts` | 39 | módulo sem exports nomeados (filePreview.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/fileTree.ts` | 24 | módulo sem exports nomeados (fileTree.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/header.ts` | 41 | módulo sem exports nomeados (header.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/inspector.ts` | 77 | módulo sem exports nomeados (inspector.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/layout.ts` | 5 | módulo sem exports nomeados (layout.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/login.ts` | 89 | módulo sem exports nomeados (login.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/mediaPreview.ts` | 13 | módulo sem exports nomeados (mediaPreview.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/mention.ts` | 22 | módulo sem exports nomeados (mention.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/mobile.ts` | 19 | módulo sem exports nomeados (mobile.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/model.ts` | 33 | módulo sem exports nomeados (model.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/onboarding.ts` | 27 | módulo sem exports nomeados (onboarding.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/panel.ts` | 84 | módulo sem exports nomeados (panel.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/providers.ts` | 147 | módulo sem exports nomeados (providers.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/question.ts` | 11 | módulo sem exports nomeados (question.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/remoteControl.ts` | 45 | módulo sem exports nomeados (remoteControl.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/selection.ts` | 8 | módulo sem exports nomeados (selection.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/serverAuth.ts` | 7 | módulo sem exports nomeados (serverAuth.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/sessions.ts` | 3 | módulo sem exports nomeados (sessions.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/settings.ts` | 414 | módulo sem exports nomeados (settings.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/shortcuts.ts` | 57 | módulo sem exports nomeados (shortcuts.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/sideChat.ts` | 11 | módulo sem exports nomeados (sideChat.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/sidebar.ts` | 142 | módulo sem exports nomeados (sidebar.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/status.ts` | 77 | módulo sem exports nomeados (status.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/tasks.ts` | 27 | módulo sem exports nomeados (tasks.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/terminal.ts` | 22 | módulo sem exports nomeados (terminal.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/theme.ts` | 6 | módulo sem exports nomeados (theme.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/thinking.ts` | 4 | módulo sem exports nomeados (thinking.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/tools.ts` | 838 | módulo sem exports nomeados (tools.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/warnings.ts` | 90 | módulo sem exports nomeados (warnings.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/en/workspace.ts` | 140 | módulo sem exports nomeados (workspace.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh.ts` | 89 | módulo sem exports nomeados (zh.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/account.ts` | 8 | módulo sem exports nomeados (account.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/admin.ts` | 61 | módulo sem exports nomeados (admin.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/app.ts` | 39 | módulo sem exports nomeados (app.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/approval.ts` | 47 | módulo sem exports nomeados (approval.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/browser.ts` | 302 | módulo sem exports nomeados (browser.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/browserReference.ts` | 26 | módulo sem exports nomeados (browserReference.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/commands.ts` | 31 | módulo sem exports nomeados (commands.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/common.ts` | 12 | módulo sem exports nomeados (common.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/composer.ts` | 79 | módulo sem exports nomeados (composer.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/conversation.ts` | 159 | módulo sem exports nomeados (conversation.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/devices.ts` | 28 | módulo sem exports nomeados (devices.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/diff.ts` | 14 | módulo sem exports nomeados (diff.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/feedback.ts` | 70 | módulo sem exports nomeados (feedback.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/filePreview.ts` | 39 | módulo sem exports nomeados (filePreview.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/fileTree.ts` | 24 | módulo sem exports nomeados (fileTree.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/header.ts` | 41 | módulo sem exports nomeados (header.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/inspector.ts` | 77 | módulo sem exports nomeados (inspector.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/layout.ts` | 5 | módulo sem exports nomeados (layout.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/login.ts` | 89 | módulo sem exports nomeados (login.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/mediaPreview.ts` | 13 | módulo sem exports nomeados (mediaPreview.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/mention.ts` | 22 | módulo sem exports nomeados (mention.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/mobile.ts` | 19 | módulo sem exports nomeados (mobile.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/model.ts` | 33 | módulo sem exports nomeados (model.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/onboarding.ts` | 27 | módulo sem exports nomeados (onboarding.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/panel.ts` | 84 | módulo sem exports nomeados (panel.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/providers.ts` | 147 | módulo sem exports nomeados (providers.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/question.ts` | 11 | módulo sem exports nomeados (question.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/remoteControl.ts` | 45 | módulo sem exports nomeados (remoteControl.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/selection.ts` | 8 | módulo sem exports nomeados (selection.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/serverAuth.ts` | 7 | módulo sem exports nomeados (serverAuth.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/sessions.ts` | 3 | módulo sem exports nomeados (sessions.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/settings.ts` | 414 | módulo sem exports nomeados (settings.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/shortcuts.ts` | 57 | módulo sem exports nomeados (shortcuts.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/sideChat.ts` | 11 | módulo sem exports nomeados (sideChat.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/sidebar.ts` | 141 | módulo sem exports nomeados (sidebar.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/status.ts` | 76 | módulo sem exports nomeados (status.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/tasks.ts` | 27 | módulo sem exports nomeados (tasks.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/terminal.ts` | 22 | módulo sem exports nomeados (terminal.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/theme.ts` | 6 | módulo sem exports nomeados (theme.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/thinking.ts` | 4 | módulo sem exports nomeados (thinking.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/tools.ts` | 837 | módulo sem exports nomeados (tools.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/warnings.ts` | 86 | módulo sem exports nomeados (warnings.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/src/locales/zh/workspace.ts` | 139 | módulo sem exports nomeados (workspace.ts) | sem equivalente | fora de escopo: superfície de app |
+| `packages/app-i18n/test/i18n.test.ts` | 81 | teste: createKimiI18n; useKimiI18n (8 casos) | sem equivalente | fora de escopo: superfície de app |
