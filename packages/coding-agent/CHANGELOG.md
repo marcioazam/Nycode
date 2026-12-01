@@ -6,6 +6,10 @@
 
 - Per-project subagent routing: a trusted project's `.nycode/subagent-routing.json` replaces the global policy; `/subagents-setup project` edits it and `/subagents-setup project off` removes it. Nested subagents inherit the file their parent used
 
+### Fixed
+
+- Malformed `models-store.json` entries (not an object, or without a `models` array) are dropped on read instead of crashing the provider refresh
+
 ## [2.0.3] - 2026-11-26
 
 ### Breaking Changes
