@@ -140,7 +140,7 @@ def test_paired_p_ahead_direction_and_neutral_metrics(tmp_path: Path) -> None:
     assert rows["give_up"]["p_ahead"] is None and rows["asks_user"]["p_ahead"] is None
     md = summary.render(out)
     assert "P(à frente)" in md and f"à frente ({stats.AHEAD_LABEL})?" in md
-    assert "| não |" in md and "| – |" in md and "| exploratório |" in md
+    assert "| não demonstrado |" in md and "| – |" in md and "| exploratório |" in md
 
 
 def test_paired_p_ahead_lower_is_better_for_cost(tmp_path: Path) -> None:

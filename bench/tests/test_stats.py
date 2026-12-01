@@ -444,14 +444,14 @@ def test_prob_superior_is_reproducible_and_seed_dependent() -> None:
 
 
 def test_ahead_label_applies_the_0_90_rule() -> None:
-    assert [stats.ahead(p) for p in (None, 0.89, 0.90, 1.0)] == ["–", "não", "sim", "sim"]  # fmt: skip
+    assert [stats.ahead(p) for p in (None, 0.89, 0.90, 1.0)] == ["–", "não demonstrado", "sim", "sim"]  # fmt: skip
 
 
 def test_one_win_among_zeros_is_not_ahead() -> None:
     d = [0.0] * 42
     d[0] = 1 / 3
     assert stats.prob_superior(d) < stats.AHEAD_P
-    assert stats.ahead(stats.prob_superior(d)) == "não"
+    assert stats.ahead(stats.prob_superior(d)) == "não demonstrado"
 
 
 def test_p_ahead_is_calibrated_under_h0_on_sparse_data() -> None:

@@ -166,10 +166,14 @@ PREREGISTERED = ("pass_rate", "cost", "wall")
 
 
 def ahead(p: float | None, preregistered: bool = True) -> str:
-    """Column "à frente (P≥0,90)?": sim / não / – (no paired data); "exploratório" off the pre-registered list."""
+    """Column "à frente (P≥0,90)?": sim / não demonstrado / – (no paired data); "exploratório" off the pre-registered list."""
     if p is None:
         return "–"
-    return ("sim" if p >= AHEAD_P else "não") if preregistered else "exploratório"
+    return (
+        ("sim" if p >= AHEAD_P else "não demonstrado")
+        if preregistered
+        else "exploratório"
+    )
 
 
 def _ratio(

@@ -564,7 +564,7 @@ def test_scoreboard_p_ahead_per_metric(tmp_path: Path) -> None:
     )  # lower is better
     assert by["pi-vanilla"]["p_wall"] == 1.0
     assert "P(à frente)" in md and f"à frente ({stats.AHEAD_LABEL})?" in md
-    assert "| 0.000 | não |" in md and "| 1.000 | sim |" in md
+    assert "| 0.000 | não demonstrado |" in md and "| 1.000 | sim |" in md
     assert "pré-registrada" in md and "Tarefas descartadas" in md
     tie = rp.scoreboard(ny, [write_round(tmp_path / "same", tasks(10, cost=1.0, wall=5.0), arm="same")])[0]  # fmt: skip
     assert (
