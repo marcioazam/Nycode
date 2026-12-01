@@ -2491,9 +2491,9 @@ export class AgentSession {
 		this._baseSystemPromptOptions = normalizeBuildSystemPromptOptions({
 			cwd: this._cwd,
 			skills: loadedSkills,
-			// The selected model, not the routed one: a routed model resolved mid-session would resize the listing
-			// and rewrite the cached prefix.
-			contextWindowTokens: this.model?.contextWindow,
+			// No contextWindowTokens: the skill listing keeps its fixed 8,000-character budget on every model. Scaling it
+			// with a 1M window added about 2,600 tokens to every request with no measured gain (owner rule 2026-12-01:
+			// only changes that pay for themselves).
 			contextFiles: loadedContextFiles,
 			customPrompt: loaderSystemPrompt,
 			appendSystemPrompt,

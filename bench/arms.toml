@@ -167,3 +167,12 @@ effort = "settings.json"
 profile = "arm nycode with NYCODE_PLAN_KEEP_TOOLS=1 (plan mode keeps the declared tool set; control: nycode, plan suite s4)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_PLAN_KEEP_TOOLS = "1" }
+
+[nycode-compact-1m]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with NYCODE_COMPACT_AT=1000000 (no compaction limit inside a run, as main before F-08; control: nycode)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_COMPACT_AT = "1000000" }

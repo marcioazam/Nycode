@@ -689,6 +689,7 @@ CONTEXT_ARMS = {
     "nycode-compact-150k": ("NYCODE_COMPACT_AT", "150000"),
     "nycode-bash-minimize": ("NYCODE_BASH_MINIMIZE", "1"),
     "nycode-plan-keep-tools": ("NYCODE_PLAN_KEEP_TOOLS", "1"),
+    "nycode-compact-1m": ("NYCODE_COMPACT_AT", "1000000"),
 }
 
 

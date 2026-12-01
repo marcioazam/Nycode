@@ -23,6 +23,28 @@ está o código e como foi verificado. O que depende de rodada paga do bench est
 | A10 | braço e tarefa prontos | `nycode-mcp-hybrid` já existia; a `s10` tem a tarefa que exige MCP | `bench/suites/long` | espera rodada |
 | A11 | conferido, sem mudança | o `openai-codex` envia `prompt_cache_key` com o id da sessão e nenhum campo de retenção: vale o padrão do provedor | `packages/ai/src/api/openai-codex-responses.ts:333, 752` | ver "OpenAI" |
 
+## Revisão de custo x benefício (2026-12-01, regra do dono)
+
+Regra do dono: nada vai para o `main` sem ganho de economia medido, nem com perda de acerto ou perda grande de
+desempenho e velocidade. Três rodadas `bench-pr` deram empate: acerto igual, custo com razão de 0,99 a 1,04, a
+primeira requisição igual à do `main` (6,2 mil tokens). A suíte curta do `bench-pr` não chega à compactação, então ela
+não mostra ganho nenhum deste PR; o ganho, se existir, aparece só em sessão longa (`s10`).
+
+| parte | ganho medido | perda medida ou provável | decisão |
+|:-|:-|:-|:-|
+| F-01 `<location>` sempre presente | skills abríveis (defeito) | nenhuma: o caminho custa ~500 tokens só para quem tem catálogo grande | mantém |
+| F-07 orçamento de skills pela janela | nenhum | +2.600 tokens por requisição em modelo de 1M (catálogo do dono) | **ajustado**: o orçamento fica fixo em 8.000 caracteres em todo modelo |
+| F-08 teto dentro da execução | prompt de 255 mil para 18 mil nos casos acima do teto | o piloto perdeu acerto: o resumo textual não guarda as cartas (1 de 2 falhou, o outro só passou relendo a sessão em disco) | **em julgamento**: braço `nycode-compact-1m` reproduz o `main` na rodada A/B |
+| F-03 compactação em pausa em janela de 1M | depende de F-08 | idem | junto com F-08 |
+| A6.1 aquecedor | valor esperado positivo pela medição de 14 dias | refrescos extras quando o usuário não volta | mantém; o `bench-pr` não exercita pausa |
+| A9 índice de subagentes | nenhum hoje (catálogo do dono cabe) | nenhuma | mantém |
+| poda unificada, reuso no resumo, teto de 150 mil, `plan.keepTools` | desligados | nenhuma enquanto desligados | só ligam por padrão se a rodada A/B mostrar economia sem perda de acerto; o que não mostrar sai do PR |
+| `s10`, métricas, custo do resumo no bench, relatório de custo | medição | nenhuma no produto | mantém |
+
+Rodada A/B agendada (k = 3, nove casos, braços intercalados, teto de US$ 30 por noite, a partir de 2026-12-02):
+`nycode` (este branch), `nycode-compact-1m` (compactação do `main`), `nycode-compact-reuse`, `nycode-prune-unified` e
+`nycode-compact-150k`. Script e resultados: `~/.local/state/bench/ab-context-2026-12-02/`.
+
 ## O que muda para quem usa (sem flag)
 
 - **Skills.** Em modelo de 200 mil a listagem do dono passa de 8.000 para ~11.900 caracteres e as 48 skills ficam
