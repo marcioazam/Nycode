@@ -1,6 +1,7 @@
 // Hardened git calls for worktree management: no inherited repository selectors, hooks, fsmonitor or prompts, a
 // timeout on every call, and repo-local filter drivers neutralized where files are written or compared.
 
+import { readOnlyGitEnv } from "../../utils/git.ts";
 import { buildSafeGitArgs, cleanGitEnv } from "../../utils/safe-git.ts";
 import { execCommand } from "../exec.ts";
 
@@ -45,6 +46,8 @@ export interface GitOptions {
 	maxBuffer?: number;
 	/** Return truncated output instead of failing when it exceeds `maxBuffer`. */
 	allowTruncated?: boolean;
+	/** The command only reads (status): it must not take `.git/index.lock` (GIT_OPTIONAL_LOCKS=0). */
+	readOnly?: boolean;
 }
 
 /** Run one hardened git command; throws on a nonzero exit or a timeout. */
@@ -58,7 +61,7 @@ export async function runGit(
 		buildSafeGitArgs([...SAFE_CONFIG, ...(options.extraConfig ?? []), ...args]),
 		cwd,
 		{
-			env: gitEnv(cleanGitEnv()),
+			env: options.readOnly ? readOnlyGitEnv(gitEnv(cleanGitEnv())) : gitEnv(cleanGitEnv()),
 			timeout: GIT_TIMEOUT_MS,
 			maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
 		},

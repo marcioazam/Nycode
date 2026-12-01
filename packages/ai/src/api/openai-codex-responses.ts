@@ -33,6 +33,7 @@ import { getIdentityHeaders } from "../utils/identity.ts";
 import { extractOpenAICodexAccountId } from "../utils/jwt.ts";
 import { resolveHttpProxyUrlForTarget } from "../utils/node-http-proxy.ts";
 import { getProviderEnvValue } from "../utils/provider-env.ts";
+import { withEnvStreamIdleTimeout } from "../utils/stream-idle.ts";
 import { stripTrailingSlashes } from "../utils/text.ts";
 import { getDeclaredTools, normalizeContext, resolveTranscript, resolveTranscriptTools } from "../utils/transcript.ts";
 import { uuidv7 } from "../utils/uuid.ts";
@@ -859,7 +860,12 @@ async function processStream(
 	options?: OpenAICodexResponsesOptions,
 ): Promise<void> {
 	await processResponsesStream(
-		mapCodexEvents(parseSSE(response, options?.signal), output, model, options?.onProviderStreamEvent),
+		mapCodexEvents(
+			withEnvStreamIdleTimeout(parseSSE(response, options?.signal), options?.env, options?.signal),
+			output,
+			model,
+			options?.onProviderStreamEvent,
+		),
 		output,
 		stream,
 		model,

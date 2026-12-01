@@ -121,7 +121,8 @@ export function offerRemoteQuestion(
 			...(description === undefined ? {} : { description }),
 		})),
 		multiSelect,
-		allowFreeText: allOptions.some((option) => option.isOther === true),
+		// a remote free-text reply is single-select only (parseReply), so multi-select does not offer it
+		allowFreeText: !multiSelect && allOptions.some((option) => option.isOther === true),
 		signal: controller.signal,
 		claim: () => {
 			if (claimed || controller.signal.aborted) return undefined;

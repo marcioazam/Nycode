@@ -20,8 +20,9 @@
  */
 import * as os from "node:os";
 import type { AgentToolResult } from "@nycode/agent-core";
-import { CONFIG_DIR_NAME } from "../../config.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { deadlineMs } from "../../core/subagents/deadline.ts";
+import { enterScratch } from "../../core/subagents/scratch.ts";
 import { cleanupOwnTreeDir, pruneOrphanTreeDirs } from "../../utils/tree-cleanup.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isMcpToolAliases, MCP_TOOLS_CHANNEL } from "../_shared/events/mcp-alias.ts";
@@ -95,12 +96,12 @@ import { setRoutingSession } from "./routing/apply.ts";
 import { filterAllowed } from "./routing/capabilities.ts";
 import { registerRoutingCommand } from "./routing/command.ts";
 import { loadPolicy, policyFile } from "./routing/policy.ts";
-import { routingDescription } from "./routing/text.ts";
 import { registerSessionNotices } from "./session-notices.ts";
 import { registerHeadlessSettle } from "./settle/index.ts";
 import { createStallWatch, type StallWatch, stallText, stallWarnEnabled } from "./stall/index.ts";
 import { registerTeam } from "./team/index.ts";
 import { teamEnabled, withTeamTool } from "./team/types.ts";
+import { subagentToolDescription } from "./tool-description.ts";
 import { renderSubagentCall, renderSubagentResult } from "./transcript/index.ts";
 
 export {
@@ -282,6 +283,8 @@ async function runDetachableForeground(
 }
 
 export default function subagentExtension(nycode: ExtensionAPI) {
+	// A child's private TMPDIR, removed on exit and swept when its owner is proven gone (main session: nothing).
+	enterScratch();
 	// Child side of outputSchema: a structured_output tool when the parent passed a schema.
 	registerStructuredOutput(nycode);
 	// Agent panel below the editor, transcript viewer and /tasks browser (main session only).
@@ -554,19 +557,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		nycode.registerTool({
 			name: "subagent",
 			label: "Subagent",
-			description: [
-				"Delegate tasks to specialized subagents with isolated context.",
-				"Modes: single (agent + task), parallel (tasks array), chain (sequential with {previous} placeholder).",
-				"In the interactive root session every delegation (single, parallel, chain) runs in the background by default so the user keeps the main prompt: it returns at once and the result arrives as a message when it finishes (do not poll); pass background: false to wait for the result. Elsewhere (nested, non-interactive) calls run in the foreground and background: true is single mode only. {status: true} lists runs.",
-				`Agents come from ~/${CONFIG_DIR_NAME}/agent/agents, plus project .claude/agents and ${CONFIG_DIR_NAME}/agents once the project is trusted.`,
-				'agentScope: "user" or "project" narrows to one source.',
-				...(sendEnabled()
-					? [
-							"{send: <run id>, task: <message>} redirects a live background run (background runs only); the message is delivered at its next turn boundary, not mid tool call, labelled as yours and never as the user's.",
-						]
-					: []),
-				...(routingPolicy ? [routingDescription(routingPolicy)] : []),
-			].join(" "),
+			description: subagentToolDescription(routingPolicy, delegation),
 			parameters: subagentParams(routingPolicy !== undefined, delegation),
 
 			// The call id rides an AsyncLocalStorage: every lane the call starts (any mode, fg or bg) records it in its fleet record.
@@ -664,7 +655,11 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 						model: ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined,
 						effort: nycode.getThinkingLevel?.(),
 						trustedCwd: projectApproved ? ctx.cwd : undefined,
+						treeLimits: delegation.v2 === true,
 					});
+					// Cast: timeout_ms is in the registered schema only under the flag, so the static type cannot carry it.
+					const timeoutMs = deadlineMs((params as SubagentParamsStatic).timeout_ms);
+					const treeLimits = delegation.v2 ? { timeoutMs } : undefined;
 
 					// Root interactive TUI: single, parallel and chain run in the background unless background: false.
 					const interactive = ctx.mode === "tui" && subagentDepth() === 0;
@@ -691,6 +686,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 							projectApproved,
 							coalescer,
 							shouldCoalesce,
+							...(treeLimits ? { treeLimits } : {}),
 						});
 
 					const mode: ModeContext = {
@@ -710,6 +706,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 							}
 						},
 						...(delegated ? { delegation: delegated } : {}),
+						...(treeLimits ? { treeLimits } : {}),
 						// D15: a lane ends after /reload, when this instance's `nycode` throws; the event goes through the mailbox (the current instance) and can never fail the lane.
 						onPhase: (phase, agentType, agentId, lastAssistantMessage) => {
 							try {

@@ -5,6 +5,8 @@ import { readManagedSettings } from "../../extensions/_shared/settings/managed-s
 import { isRecord } from "../../extensions/_shared/util/values.ts";
 
 const VAR = "NYCODE_BYPASS_PERMISSIONS";
+const MODE_VAR = "NYCODE_PERMISSION_MODE";
+let epoch = 0;
 
 let bypassDisabledByCli = false;
 
@@ -36,4 +38,18 @@ export function setBypassState(on: boolean): void {
 		return;
 	}
 	process.env[VAR] = on ? "1" : "0";
+	epoch++;
+}
+
+/** Records that the permission mode or the bypass changed (the mode controller calls it on every real change). */
+export function bumpPermissionEpoch(): void {
+	epoch++;
+}
+
+/**
+ * The permission state as one comparable value: the change counter plus the two variables, so a change made through
+ * the environment alone is caught too. The gate compares it across a confirmation prompt (TOCTOU).
+ */
+export function permissionStateToken(): string {
+	return `${epoch}|${process.env[MODE_VAR] ?? ""}|${process.env[VAR] ?? ""}`;
 }

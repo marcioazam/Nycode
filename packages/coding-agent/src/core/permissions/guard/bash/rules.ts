@@ -11,6 +11,8 @@ import { basename, join, normpath } from "../py-path.ts";
 import { devBlocked } from "../rules/read.ts";
 import { QUOTED_PUNCT } from "../shlex.ts";
 import { catastrophicRmTarget, commandFindings, secretReadFinding } from "./commands.ts";
+import { inlineCodeFindings } from "./inline-code.ts";
+import { protectedWriteFindings } from "./protected-writes.ts";
 import { scanSegmentReads } from "./read-scan.ts";
 import { checkSelfKill, fullMatchPattern, matchesSelf, selfKillMessage } from "./self-kill.ts";
 
@@ -130,6 +132,8 @@ function checkIndirection(name: string, args: string[], top: string, cwd: string
 		const action = rest[0];
 		if (rest.length > 1 && action !== undefined && action !== "-" && !action.startsWith("-"))
 			found.push(...checkBash(action, cwd, depth + 1, top));
+	} else if (isInterpreter(name)) {
+		found.push(...inlineCodeFindings(name, args, cwd, (text) => checkBash(text, cwd, depth + 1, top)));
 	}
 	const runsText =
 		(isInterpreter(name) && pos.length > 0 && pos[0].includes(FETCH_SUBST)) ||
@@ -193,7 +197,7 @@ export function checkSegment(
 		if (REDIRECTS.has(t) && i + 1 < argv.length && devBlocked(argv[i + 1]))
 			found.push(["deny", `escrita direta em disco ${argv[i + 1]}`]);
 	}
-	found.push(...commandFindings(name, args, top, cwd));
+	found.push(...commandFindings(name, args, top, cwd), ...protectedWriteFindings(name, argv, args, cwd));
 	return [found, name];
 }
 

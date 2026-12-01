@@ -1809,6 +1809,8 @@ export interface ExtensionAPI {
 		shortcut: KeyId,
 		options: {
 			description?: string;
+			/** The keybinding id (keybindings.json) this shortcut implements: its own default key is then no conflict. */
+			keybinding?: string;
 			handler: (ctx: ExtensionContext) => Promise<void> | void;
 		},
 	): () => void;
@@ -2243,6 +2245,8 @@ export interface ExtensionFlag {
 export interface ExtensionShortcut {
 	shortcut: KeyId;
 	description?: string;
+	/** The keybinding id this shortcut implements (see registerShortcut). */
+	keybinding?: string;
 	handler: (ctx: ExtensionContext) => Promise<void> | void;
 	extensionPath: string;
 }

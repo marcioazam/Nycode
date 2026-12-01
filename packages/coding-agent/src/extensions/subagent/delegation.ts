@@ -164,6 +164,7 @@ export function delegationFlags(nycode: ExtensionAPI): DelegationFlags {
 		return {
 			fork: experimentalEnabled(settings, process.env, "subagentForkContext"),
 			schema: experimentalEnabled(settings, process.env, "subagentOutputSchema"),
+			...(experimentalEnabled(settings, process.env, "subagentV2") ? { v2: true } : {}),
 		};
 	} catch {
 		return { fork: false, schema: false };

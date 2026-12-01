@@ -17,6 +17,11 @@ export const ansi = asTheme({
 	bold: (x: string) => `\x1b[1m${x}\x1b[22m`,
 });
 export const fakeEditor = { render: () => ["[editor]"] } as unknown as Editor;
+/** The host's keybindings as the overlay reads them: alt+q toggles the collapsed view (app.question.toggleCollapse). */
+export const fakeKb = {
+	matches: (data: string, id: string) => id === "app.question.toggleCollapse" && data === "\u001bq",
+	getKeys: (id: string) => (id === "app.question.toggleCollapse" ? ["alt+q"] : []),
+};
 
 /** Removes theme tags until none are left; one pass could leave a new tag behind (CodeQL js/incomplete-multi-character-sanitization). */
 export function stripTags(lines: string[]): string {

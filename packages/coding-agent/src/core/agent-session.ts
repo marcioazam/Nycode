@@ -105,6 +105,7 @@ import {
 	estimateProjectedContextTokens,
 	estimateTokens,
 	generateBranchSummary,
+	generateSummary,
 	IdleCompactionController,
 	POST_COMPACT_CUSTOM_TYPE,
 	type PostCompactSkillInput,
@@ -145,6 +146,9 @@ import {
 	shouldPruneReads,
 	toolResultText,
 } from "./compaction/tool-result-pruning.ts";
+import { archiveNote, archivePath, recordArchive } from "./context-history/archive.ts";
+import { foldBlockText, planFold } from "./context-history/fold.ts";
+import { withPreservationRules } from "./context-history/preservation.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
 import { createToolHtmlRenderer } from "./export-html/tool-renderer.ts";
@@ -183,7 +187,7 @@ import {
 } from "./extensions/index.ts";
 import { type BeforeAgentStartTrigger, emitSessionShutdownEvent } from "./extensions/runner.ts";
 import { createMaxTurnsSummary, type MaxTurnsSummary } from "./max-turns-summary.ts";
-import { createToolNameMatcher, isMcpToolName } from "./mcp-servers.ts";
+import { createToolNameMatcher, isMcpToolName, orderMcpSlots } from "./mcp-servers.ts";
 import { type BashExecutionMessage, type CustomMessage, convertToLlm } from "./messages.ts";
 import {
 	decideModelFallback,
@@ -1154,6 +1158,61 @@ export class AgentSession {
 			this._compactionWindow(model.contextWindow, settings.reserveTokens),
 			settings,
 		);
+	}
+
+	/**
+	 * experimental.layeredCompaction (audit finding 12): fold the oldest whole turns into one summary block through
+	 * context edits once the context passes 60% of the compaction threshold, archiving the originals. Best effort: a
+	 * failed summary leaves the context as it was, and the global compaction still runs at the threshold.
+	 */
+	private async _foldOldTurns(): Promise<void> {
+		const model = this.model;
+		if (!model || isVirtualModel(model) || model.contextWindow <= 0 || !this._experimental("layeredCompaction"))
+			return;
+		const settings = this.settingsManager.getCompactionSettings(model);
+		if (!settings.enabled) return;
+		const projection = this.sessionManager.buildSessionProjection();
+		const plan = planFold({
+			entries: projection.entries,
+			contextTokens: estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens,
+			// The compaction threshold as the run applies it, the compaction limit included (context-economy F-08).
+			thresholdTokens: this._compactionWindow(model.contextWindow, settings.reserveTokens) - settings.reserveTokens,
+			estimate: estimateTokens,
+		});
+		if (plan.kind !== "fold") return;
+		let summary: string;
+		try {
+			const request = await this._getSummarizationRequestAuth(model);
+			summary = await generateSummary(
+				plan.messages,
+				request.model,
+				undefined,
+				request.apiKey,
+				request.headers,
+				undefined,
+				withPreservationRules(undefined),
+				undefined,
+				request.thinkingLevel,
+				this.agent.streamFunction,
+				request.env,
+			);
+		} catch {
+			return; // see the doc comment: no fold this turn
+		}
+		const file = this.sessionManager.getSessionFile();
+		const outcome = recordArchive(file && archivePath(file), convertToLlm(plan.messages), plan.estimatedTokens);
+		const [first, ...rest] = plan.entryIds;
+		if (first === undefined) return;
+		const block = foldBlockText(outcome.kind === "confirmed" ? outcome.foldId : undefined, summary);
+		const editIds = [
+			this.sessionManager.appendContextEdit(first, { content: [{ type: "text", text: block }] }),
+			...rest.map((id) => this.sessionManager.appendContextEdit(id, null)),
+		];
+		for (const editId of editIds) {
+			const entry = this.sessionManager.getEntry(editId);
+			if (entry) this._emit({ type: "entry_appended", entry });
+		}
+		this._refreshFinalizedContext();
 	}
 
 	/** Whether the unified pruner is on; the older eval-gated pruning passes then stand down (audit F-04). */
@@ -2285,7 +2344,7 @@ export class AgentSession {
 	private _applyToolLoadout(toolNames: string[]): AgentTool[] {
 		const requested = new Set(toolNames);
 		const kept = this.getActiveToolNames().filter((name) => requested.has(name));
-		const tools = [...new Set([...kept, ...requested])].flatMap((name) => {
+		const tools = orderMcpSlots([...new Set([...kept, ...requested])]).flatMap((name) => {
 			const tool = this._toolRegistry.get(name);
 			return tool && this._getToolExposure(name) !== "hidden" && this._isActivatable(name) ? [tool] : [];
 		});
@@ -2680,6 +2739,7 @@ export class AgentSession {
 	private async _prepareRun(trigger: BeforeAgentStartTrigger): Promise<AgentMessage[]> {
 		// Apply stepped local microcompaction before checking full compaction.
 		await this._runLocalMicrocompaction();
+		await this._foldOldTurns();
 
 		// Check if we need to compact before sending (catches aborted responses).
 		// The starting message is sent below, so do not call agent.continue() here.
@@ -3831,6 +3891,26 @@ export class AgentSession {
 
 	/** Generate Nycode's built-in compaction summary for manual and automatic compaction. */
 	private async _runDefaultCompaction(
+		preparation: CompactionPreparation,
+		model: Model<any>,
+		customInstructions: string | undefined,
+		signal: AbortSignal,
+		reason: "manual" | "threshold" | "overflow",
+	): Promise<CompactionResult> {
+		// experimental.layeredCompaction (audit findings 12 and 19): archive what is summarized, add the preservation
+		// rules, and end the summary with the archive's outcome so a later recovery knows what it can rely on.
+		if (!this._experimental("layeredCompaction"))
+			return this._summarizeForCompaction(preparation, model, customInstructions, signal, reason);
+		const sessionFile = this.sessionManager.getSessionFile();
+		const archived = convertToLlm([...preparation.messagesToSummarize, ...preparation.turnPrefixMessages]);
+		const outcome = recordArchive(sessionFile && archivePath(sessionFile), archived, preparation.tokensBefore);
+		const rules = withPreservationRules(customInstructions);
+		const result = await this._summarizeForCompaction(preparation, model, rules, signal, reason);
+		return { ...result, summary: `${result.summary}\n\n${archiveNote(outcome)}` };
+	}
+
+	/** The summary of a compaction, from the cached prefix when that is on and possible, else as text. */
+	private async _summarizeForCompaction(
 		preparation: CompactionPreparation,
 		model: Model<any>,
 		customInstructions: string | undefined,
@@ -5031,6 +5111,8 @@ export class AgentSession {
 			: createAllToolDefinitions(this._cwd, {
 					read: { autoResizeImages, fileReadState: this._fileReadState },
 					// nycode: K8 background-on-timeout comes from the resolved nycode settings
+					grep: { searchV2: this._experimental("searchV2") },
+					find: { searchV2: this._experimental("searchV2") },
 					bash: {
 						commandPrefix: shellCommandPrefix,
 						shellPath,

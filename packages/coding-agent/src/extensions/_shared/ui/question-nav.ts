@@ -132,8 +132,8 @@ export function selectKey(data: string, st: SelectState, opts: Opt[], multi: boo
 	const confirm = (): Effect => {
 		if (opts[st.index].isChat)
 			return { done: { answer: multi ? selectedLabels(opts, st.checked) : "", wasCustom: false, chat: true } };
-		if (multi) return { done: { answer: selectedLabels(opts, st.checked), wasCustom: false } };
 		if (opts[st.index].isOther) return { edit: "free" };
+		if (multi) return { done: { answer: selectedLabels(opts, st.checked), wasCustom: false } };
 		return { done: { answer: opts[st.index].label, wasCustom: false, index: st.index + 1 } };
 	};
 	if (matchesKey(data, "up")) return go(st.index === 0 ? last : st.index - 1);
@@ -149,18 +149,20 @@ export function selectKey(data: string, st: SelectState, opts: Opt[], multi: boo
 		st.index = Number(data) - 1;
 		return multi && !opts[st.index].isOther && !opts[st.index].isChat ? toggle(st.index) : confirm();
 	}
-	if (multi && data === " ") return opts[st.index].isChat ? undefined : toggle(st.index);
+	// The chat and free-text rows are actions, never checkboxes.
+	const checkable = (o: Opt) => !o.isChat && !o.isOther;
+	if (multi && data === " ") return checkable(opts[st.index]) ? toggle(st.index) : undefined;
 	if (multi && data === "a") {
-		const all = opts.every((o, i) => o.isChat || st.checked[i]);
-		st.checked = opts.map((o) => !o.isChat && !all);
+		const all = opts.every((o, i) => !checkable(o) || st.checked[i]);
+		st.checked = opts.map((o) => checkable(o) && !all);
 		return "redraw";
 	}
 	if (multi && data === "i") {
-		st.checked = opts.map((o, i) => !o.isChat && !st.checked[i]);
+		st.checked = opts.map((o, i) => checkable(o) && !st.checked[i]);
 		return "redraw";
 	}
 	if (data === "o" || data === "0") {
-		const other = multi ? -1 : opts.findIndex((o) => o.isOther);
+		const other = opts.findIndex((o) => o.isOther);
 		if (other < 0) return undefined;
 		st.index = other;
 		return { edit: "free" };
@@ -178,9 +180,8 @@ export function selectKey(data: string, st: SelectState, opts: Opt[], multi: boo
 	}
 	if (data === "d") return { edit: "delegate" };
 	if (data === "n") {
-		if (opts[st.index].isChat) return undefined;
+		if (opts[st.index].isChat || opts[st.index].isOther) return undefined;
 		if (multi) st.checked[st.index] = true;
-		else if (opts[st.index].isOther) return undefined;
 		return { edit: "note" };
 	}
 	if (data === "e") {

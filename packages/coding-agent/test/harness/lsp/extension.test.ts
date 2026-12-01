@@ -72,6 +72,8 @@ beforeEach(() => {
 		on: (name: string, fn: Handler) => handlers.set(name, fn),
 		registerTool: (tool: { name: string } & Tool) => tools.set(tool.name, tool),
 		registerMessageRenderer: (type: string) => renderers.push(type),
+		// session_start reads experimental.lspV2 (achado 13); the real API always has getSettings.
+		getSettings: () => ({}),
 		getActiveTools: () => [...activeTools],
 		setActiveTools,
 	};

@@ -15,12 +15,21 @@ const num = (s: string) => Number(s.replace(/,/g, ""));
 const brNum = (n: number) => n.toLocaleString("pt-BR");
 const footer = (lines: Line[]) => (lines.length > MAX_ROWS ? "↑↓ rolar · esc fechar" : "esc fechar");
 
+// context-usage/breakdown.ts CATEGORY_LABELS
 const CONTEXT_BREAKDOWN_LABELS: Record<string, string> = {
 	System: "Sistema",
-	Tools: "Ferramentas",
+	"Project docs": "Docs do projeto",
 	Skills: "Skills",
-	Messages: "Mensagens",
+	"Tools (built-in)": "Ferramentas (embutidas)",
+	"Tools (MCP)": "Ferramentas (MCP)",
+	"Tools (extensions)": "Ferramentas (extensões)",
+	"User messages": "Mensagens do usuário",
+	Assistant: "Assistente",
+	Thinking: "Raciocínio",
+	"Tool I/O": "E/S de ferramentas",
+	"Compaction reserve": "Reserva de compactação",
 };
+const MAP_MODES: Record<string, string> = { window: "janela", fit: "ajuste" };
 
 // context-usage.ts:19 formatContextUsage
 function parseContext(lines: string[], t: ThemeLike): SheetModel | undefined {
@@ -41,13 +50,20 @@ function parseContext(lines: string[], t: ThemeLike): SheetModel | undefined {
 	if (win) rows.push({ kind: "row", left: "Janela", right: `${brNum(num(win[1]!))} tokens` });
 	if (free) rows.push({ kind: "row", left: "Livre", right: `${brNum(num(free[1]!))} tokens` });
 	for (const extraLine of rest.slice(headerCount)) {
-		const category = /^ {2}(System|Tools|Skills|Messages): +([\d,]+) tokens$/.exec(extraLine);
-		if (!category) return undefined;
-		rows.push({
-			kind: "row",
-			left: CONTEXT_BREAKDOWN_LABELS[category[1]!]!,
-			right: `${brNum(num(category[2]!))} tokens`,
-		});
+		const map = /^ {2}Map \((window|fit)\): (\S+)$/.exec(extraLine);
+		if (map) {
+			rows.push({ kind: "text", text: `Mapa (${MAP_MODES[map[1]!]}): ${map[2]}` });
+			continue;
+		}
+		const legend = /^ {2}Legend: (.+)$/.exec(extraLine);
+		if (legend) {
+			rows.push({ kind: "text", text: legend[1]! });
+			continue;
+		}
+		const category = /^ {2}([^:]+): +([\d,]+) tokens$/.exec(extraLine);
+		const label = category ? CONTEXT_BREAKDOWN_LABELS[category[1]!] : undefined;
+		if (!category || !label) return undefined;
+		rows.push({ kind: "row", left: label, right: `${brNum(num(category[2]!))} tokens` });
 	}
 	return { title: "Contexto", lines: rows, footer: footer(rows) };
 }

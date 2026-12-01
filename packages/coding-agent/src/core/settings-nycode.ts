@@ -30,6 +30,15 @@ export const EXPERIMENTAL_ENV = {
 	anchoredContextDelta: "NYCODE_EXP_CONTEXT_DELTA",
 	subagentForkContext: "NYCODE_EXP_SUBAGENT_FORK",
 	subagentOutputSchema: "NYCODE_EXP_SUBAGENT_SCHEMA",
+	subagentV2: "NYCODE_EXP_SUBAGENT_V2",
+	webV2: "NYCODE_EXP_WEB_V2",
+	codemodeV2: "NYCODE_EXP_CODEMODE_V2",
+	layeredCompaction: "NYCODE_EXP_LAYERED_COMPACTION",
+	searchV2: "NYCODE_EXP_SEARCH_V2",
+	lspV2: "NYCODE_EXP_LSP_V2",
+	contextIndex: "NYCODE_EXP_CONTEXT_INDEX",
+	memorySearch: "NYCODE_EXP_MEMORY_SEARCH",
+	contentGuards: "NYCODE_EXP_CONTENT_GUARDS",
 	// OpenCode audit (docs/audits/opencode-vs-nycode/implementacao.md), class B.
 	checkpointShellChanges: "NYCODE_EXP_CHECKPOINT_SHELL",
 	compactPrecompute: "NYCODE_EXP_COMPACT_PRECOMPUTE",
@@ -104,7 +113,7 @@ export interface NycodeSettings {
 		};
 	};
 	todo: { staleReminder: boolean; sync: boolean; mode: TodoModeSetting };
-	plan: { gate: boolean; keepTools: boolean; readOnlyTools: string[] };
+	plan: { gate: boolean; keepTools: boolean; readOnlyTools: string[]; profiles: PhaseProfileSettings };
 	bash: { mainGuard: { enabled: boolean; timeoutSec: number; capSec: number } };
 	footer: { stats: boolean };
 	editorMode: "normal" | "vim";
@@ -227,6 +236,37 @@ const integerAtLeast = (min: number): Field<number> => {
 		fromSettings: (raw) => valid(typeof raw === "number" ? raw : undefined),
 	};
 };
+const THINKING_LEVELS = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+
+/** The model (`provider/id`) and thinking level a plan phase runs with. */
+export interface PhaseProfileOverride {
+	readonly model?: string;
+	readonly thinking?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+}
+
+/** `plan.profiles`: optional overrides per plan phase. */
+export interface PhaseProfileSettings {
+	readonly planning?: PhaseProfileOverride;
+	readonly executing?: PhaseProfileOverride;
+}
+
+/** The plan phase profiles: a malformed phase entry is dropped, the other kept. */
+function phaseProfiles(raw: unknown): PhaseProfileSettings {
+	if (typeof raw !== "object" || raw === null) return {};
+	const out: { planning?: PhaseProfileOverride; executing?: PhaseProfileOverride } = {};
+	for (const phase of ["planning", "executing"] as const) {
+		const entry = (raw as Record<string, unknown>)[phase];
+		if (typeof entry !== "object" || entry === null) continue;
+		const { model, thinking } = entry as Record<string, unknown>;
+		const override: { model?: string; thinking?: PhaseProfileOverride["thinking"] } = {};
+		if (typeof model === "string" && model.includes("/")) override.model = model;
+		if (typeof thinking === "string" && THINKING_LEVELS.has(thinking))
+			override.thinking = thinking as PhaseProfileOverride["thinking"];
+		if (override.model || override.thinking) out[phase] = override;
+	}
+	return out;
+}
+
 function pickOptional<T>(field: Field<T>, envRaw: string | undefined, settingValue: unknown): T | undefined {
 	return (envRaw === undefined ? undefined : field.fromEnv(envRaw)) ?? field.fromSettings(settingValue);
 }
@@ -375,6 +415,7 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 			gate: pick(BOOLEAN, env.NYCODE_PLAN_GATE, settings.plan?.gate, d.plan.gate),
 			keepTools: pick(BOOLEAN, env.NYCODE_PLAN_KEEP_TOOLS, settings.plan?.keepTools, d.plan.keepTools),
 			readOnlyTools: pick(NAME_LIST, undefined, settings.plan?.readOnlyTools, [...d.plan.readOnlyTools]),
+			profiles: phaseProfiles(settings.plan?.profiles),
 		},
 		bash: {
 			mainGuard: {
