@@ -90,7 +90,42 @@ test("reports usage by source, cache misses by cause, prompt composition and rep
 		assert.deepEqual(report.oldToolResults, { bash: 1000, read: 200, subagent: 10 });
 		assert.deepEqual(report.toolCallsPerTurn, { "0": 1, "1": 3 });
 		assert.deepEqual(report.reads, { reads: 2, repeated: 1, repeatedChars: 400 });
+		// Three tool-call turns: every result is inside the protected recent groups, so nothing would be pruned.
+		assert.equal(report.pruningReplay.compactions, 1);
+		assert.equal(report.pruningReplay.planners.microcompact.total, 0);
 	});
+});
+
+test("replays the pruning planners over the messages held before a compaction", () => {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-context-cost-"));
+	try {
+		const sessionDir = join(dir, "--proj-demo--");
+		mkdirSync(sessionDir, { recursive: true });
+		// One 40000-character read, eight bash turns of 12000 characters each, then a compaction.
+		const entries: object[] = [
+			assistant("a0", T0, { cacheWrite: 1000 }, {}, { id: "c0", name: "read", arguments: { path: "/big.ts" } }),
+			{ ...result("c0", "read", 40_000), id: "r0" },
+		];
+		for (let i = 1; i <= 8; i++) {
+			entries.push(assistant(`a${i}`, T0 + i * 1000, { cacheRead: 1000 }, {}, { id: `c${i}`, name: "bash", arguments: { command: "ls" } }));
+			entries.push({ ...result(`c${i}`, "bash", 12_000), id: `r${i}` });
+		}
+		entries.push({ type: "compaction", summary: "summary" });
+		writeFileSync(join(sessionDir, "s3.jsonl"), entries.map((entry) => JSON.stringify(entry)).join("\n"));
+		const { pruningReplay } = JSON.parse(run(["--all-cwds", "--json"], dir));
+
+		assert.equal(pruningReplay.compactions, 1);
+		// The five newest tool-call groups are protected: the read and the three oldest bash results go.
+		// Each cleared result keeps a 9-token marker: (10000 - 9) + 3 * (3000 - 9).
+		assert.equal(pruningReplay.planners.microcompact.total, 9991 + 3 * 2991);
+		// Before the newest 20000 tokens lie the read and the first bash result (13000 tokens). The pruner keeps
+		// 5120 characters and a marker line of each; shake keeps a one-line notice of each.
+		const inRange = (value: number, low: number, high: number) => assert.ok(value >= low && value <= high, String(value));
+		inRange(pruningReplay.planners.pruneToolResults.total, 10_350, 10_440);
+		inRange(pruningReplay.planners.shake.total, 12_900, 12_990);
+	} finally {
+		rmSync(dir, { recursive: true });
+	}
 });
 
 test("selects one cwd and prints the text report", () => {

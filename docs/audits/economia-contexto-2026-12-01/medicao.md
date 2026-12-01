@@ -162,3 +162,22 @@ subagent em segundo plano: chamadas=547 tarefas lançadas=1501; mensagens subage
 outros resultados de subagent (status, erro, cancelamento): 2315
 estimativa do custo em segundo plano, supondo o mesmo custo médio por execução: US$ 438
 ```
+
+## Passo 11: forma das perdas de cache em uso ativo
+
+```text
+active same-model misses by what was still read (count | tokens paid again):
+  partial (older breakpoint)       792    16,702,755
+  nothing read                     234    28,920,421
+  only the prefix read             218     9,871,673
+by what came between the two requests:
+  tool results only                888    22,003,721
+  custom_message                   158    18,197,879
+  system message                   119    11,131,289
+  user message                      71     3,473,447
+  thinking_level_change              8       688,513
+blocks added between requests, misses: {'0-20': 1244} | hits: {'0-20': 59852, '21-40': 30, '>40': 1}
+  miss rate with 0-20 blocks: 2.0% of 61096
+  miss rate with 21-40 blocks: 0.0% of 30
+  miss rate with >40 blocks: 0.0% of 1
+```

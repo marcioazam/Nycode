@@ -4,7 +4,8 @@ Data: 2026-12-01. Código auditado: `main` em `17d117a78` (worktree `feat/contex
 [relatorio-origem.md](relatorio-origem.md). Evidência: [fontes.md](fontes.md) (web), [medicao.md](medicao.md) (uso real) e
 [mapa-codigo.md](mapa-codigo.md) (código por camada e verificações por execução) e [alegacoes.md](alegacoes.md) (as 67
 alegações do relatório sobre as 38 ferramentas, cada uma com estado e fonte).
-Escopo: auditoria e plano. Nenhum código do produto foi alterado e nada foi instalado.
+Escopo deste arquivo: auditoria e plano, escritos sobre `17d117a78`. O que foi implementado depois, o que ficou de
+fora e o achado F-08 estão em [implementacao.md](implementacao.md).
 
 ## 1. Resultado
 

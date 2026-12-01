@@ -1,12 +1,20 @@
 #!/usr/bin/env node
 
 // Where the context cost of stored sessions comes from: usage outside assistant messages, prompt-cache
-// misses by cause, what the re-read prompt is made of, and repeated file reads. Read-only.
+// misses by cause, what the re-read prompt is made of, repeated file reads, and what the eval-gated pruning
+// planners would have removed before each compaction that really happened. Read-only, no model call.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+import type { AgentMessage } from "@nycode/agent-core";
 import { type CacheMissCause, collectCacheMisses } from "../packages/coding-agent/src/core/cache-stats.ts";
+import { estimateTokens } from "../packages/coding-agent/src/core/compaction/compaction.ts";
+import { planMicrocompact } from "../packages/coding-agent/src/core/compaction/microcompact.ts";
+import { planToolResultPrune } from "../packages/coding-agent/src/core/compaction/tool-result-pruner.ts";
+import { findShakeTargets, shakeNotice } from "../packages/coding-agent/src/core/compaction/tool-result-pruning.ts";
+import type { SessionProjection } from "../packages/coding-agent/src/core/session-manager.ts";
+import { SETTINGS_DEFAULTS } from "../packages/coding-agent/src/core/settings-defaults.ts";
 import type { SessionEntry } from "../packages/coding-agent/src/core/session-manager.ts";
 
 interface Usage {
@@ -34,6 +42,7 @@ interface Message {
 }
 interface Entry {
 	type?: string;
+	id?: string;
 	kind?: string;
 	customType?: string;
 	content?: unknown;
@@ -102,6 +111,33 @@ let turns = 0;
 let reads = 0;
 let repeatedReads = 0;
 let repeatedReadChars = 0;
+/** Tokens each planner would remove, one sample per compaction: [microcompact, shake, pruneToolResults]. */
+const replay: Record<"microcompact" | "shake" | "pruneToolResults", number[]> = {
+	microcompact: [],
+	shake: [],
+	pruneToolResults: [],
+};
+const KEEP_RECENT_TOKENS = SETTINGS_DEFAULTS.compaction.keepRecentTokens;
+const SHAKE_NOTICE_TOKENS = Math.ceil(shakeNotice(99_999, "/tmp/nycode-shake/00000000.txt").length / CHARS_PER_TOKEN);
+
+/** Run the planners over the messages the model held since the previous compaction. */
+function replayPruning(segment: Array<{ id: string; message: Message }>): void {
+	const messages = segment.map((item) => item.message) as unknown as AgentMessage[];
+	const projection = {
+		entries: segment.map((item, i) => ({ sourceEntry: { type: "message", id: item.id }, messages: [messages[i]] })),
+		messages,
+		thinkingLevel: "medium",
+		model: null,
+	} as unknown as SessionProjection;
+	const sum = (values: number[]): number => values.reduce((a, b) => a + b, 0);
+	replay.microcompact.push(sum(planMicrocompact(projection).map((edit) => edit.savedTokens)));
+	replay.shake.push(
+		sum(findShakeTargets(messages, KEEP_RECENT_TOKENS).map((m) => Math.max(0, estimateTokens(m) - SHAKE_NOTICE_TOKENS))),
+	);
+	replay.pruneToolResults.push(
+		Math.round(sum(planToolResultPrune(projection, KEEP_RECENT_TOKENS).map((edit) => edit.savedChars)) / CHARS_PER_TOKEN),
+	);
+}
 
 const bump = (map: Map<string, number>, key: string, amount: number): void => {
 	map.set(key, (map.get(key) ?? 0) + amount);
@@ -142,6 +178,7 @@ for (const file of files) {
 	const readKeys = new Set<string>();
 	const cacheEntries: Entry[] = [];
 	const sessionUsage = new Map<string, Sum>();
+	const segment: Array<{ id: string; message: Message }> = [];
 	let firstPrompt: number | undefined;
 
 	for (const line of readFileSync(file, "utf8").split("\n")) {
@@ -156,6 +193,8 @@ for (const file of files) {
 			cacheEntries.push(entry);
 			if (entry.type !== "compaction") continue;
 			if (entry.usage) addUsage(sessionUsage, "compaction summaries", entry.usage, entry.usage.cost?.total ?? 0);
+			if (segment.length > 0) replayPruning(segment);
+			segment.length = 0;
 			live.clear();
 			oldResults.clear();
 			recent.length = 0;
@@ -169,6 +208,10 @@ for (const file of files) {
 			bump(live, `injected message: ${entry.customType ?? "unknown"}`, tokensOf(entry.content ?? ""));
 		} else if (entry.type === "message" && entry.message) {
 			const message = entry.message;
+			if (typeof message.content === "string") message.content = [{ type: "text", text: message.content }];
+			if (message.role === "user" || message.role === "assistant" || message.role === "toolResult") {
+				segment.push({ id: entry.id ?? String(segment.length), message });
+			}
 			if (message.role === "assistant" && message.usage) {
 				const usage = withFullUsage(message.usage);
 				message.usage = usage;
@@ -249,6 +292,8 @@ for (const file of files) {
 
 const sorted = <T>(map: Map<string, T>, weight: (value: T) => number): Array<[string, T]> =>
 	[...map].sort((a, b) => weight(b[1]) - weight(a[1]));
+const quantile = (values: number[], q: number): number =>
+	values.length === 0 ? 0 : [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * q))];
 const report = {
 	sessions: files.length,
 	turns,
@@ -260,6 +305,15 @@ const report = {
 	oldToolResults: Object.fromEntries(sorted(oldResultTokenTurns, (value) => value)),
 	toolCallsPerTurn: Object.fromEntries(callsPerTurn),
 	reads: { reads, repeated: repeatedReads, repeatedChars: repeatedReadChars },
+	pruningReplay: {
+		compactions: replay.microcompact.length,
+		planners: Object.fromEntries(
+			Object.entries(replay).map(([name, values]) => [
+				name,
+				{ median: quantile(values, 0.5), p90: quantile(values, 0.9), total: values.reduce((a, b) => a + b, 0) },
+			]),
+		),
+	},
 };
 
 if (args.includes("--json")) {
@@ -288,4 +342,8 @@ if (args.includes("--json")) {
 	}
 	console.log(`\nTool calls per model turn: ${JSON.stringify(report.toolCallsPerTurn)}`);
 	console.log(`File reads: ${int(reads)}, repeated with no edit between: ${int(repeatedReads)} (${int(repeatedReadChars)} characters)`);
+	console.log(`\nTokens each pruning planner would remove before a summary (${report.pruningReplay.compactions} compactions; median, p90, total):`);
+	for (const [name, stat] of Object.entries(report.pruningReplay.planners)) {
+		console.log(`  ${name.padEnd(28)} ${int(stat.median).padStart(9)} ${int(stat.p90).padStart(9)} ${int(stat.total).padStart(13)}`);
+	}
 }

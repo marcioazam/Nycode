@@ -73,6 +73,7 @@
 
 ### Changed
 
+- The skill listing budget is 1% of the session model's context window at four characters per token, and 8,000 characters when the window is unknown. It no longer multiplied tokens by a fraction and compared the result with characters (context-economy audit F-07)
 - Interactive mode shows a warning with the dump path when a component draws a line wider than the terminal, instead of exiting; vitest runs with `NYCODE_TUI_STRICT=1`, so tests still fail on such a line (Kimi Code audit finding 10)
 - A persisted session file is locked for writing (`<session>.jsonl.lock`, stale locks from dead or recycled pids are reclaimed); a second process opening it for writing fails with a clear error. The session is fsynced before each provider request and top-level tool call
 - Session migrations write a temporary file, fsync it, keep a `.v<N>.bak` copy and rename it into place; a session file from a newer format version is refused without changes
@@ -91,6 +92,8 @@
 
 ### Fixed
 
+- The skill listing in the system prompt never drops a skill's `<location>`: over budget it drops descriptions only, so a listed skill can always be opened with `read`. Before, a catalog over 8,000 characters listed its trailing skills by name alone (context-economy audit F-01)
+- Idle compaction fires on models with a window larger than the compaction limit: its threshold is half of the smaller of the model window and `compaction.maxContextTokens`, instead of half the window, which a 1M-window session compacting at 250k tokens never reached (context-economy audit F-03)
 - The `opencode` provider's default model is `kimi-k3`: models.dev retired `kimi-k2.7-code` from that provider on 2026-12-01
 - Hardened `/diff` against Git flag injection and Trojan Source bidi `U+202E`, connected `--mcp-config`/`--strict-mcp-config`/`managed-mcp.json`, defaulted package installs to `--ignore-scripts`, pinned hostile env vars in `env-settings`, enforced `--mode json` exit code 1 on errors, fixed `git-checkpoint` empty baselines and `/fork`, and closed all 3 native guard breaches (`checkBash` secret reads, hard `edit` deny on credentials/keys, `PowerShell`/`Find`/`LS`/`WebFetch`/`Codemode`/`mcp__*` gating)
 - Fixed headless `-p` idle prefix overhead (`headless-lean`/`adddir` `addPromptSection`, `lsp` gating, deferred `monitor`), cached `/btw` prefix reuse, benign stderr-free `bash` exit code 1, graceful `SIGTERM` process-tree teardown, and Plan Mode skill path + `plan-gate` bash mutation invalidation

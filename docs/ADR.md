@@ -73,3 +73,22 @@ decisão e consequências.
   (`workflows`, `cross-session`, `worktree-tools`) entram como `optional` e `exposure: "deferred"` (`0` tokens no prefixo padrão).
 - Consequências: zero novas dependências npm; fronteira de segurança verificável para extensões de terceiros e escala
   determinística em workflows. Ver `achados/33` e `achados/34`.
+
+## ADR-0010: economia de contexto: corrigir o que é defeito, medir o resto antes de ligar (2026-12-01, aceita)
+
+- Contexto: um relatório de terceiros propôs camadas de economia de tokens. A auditoria
+  (`audits/economia-contexto-2026-12-01/README.md`) mostrou que o `main` já tem os mecanismos, desligados até eval, e
+  que o custo real vem do contexto relido e das quebras de cache. Reler do cache custa 0,05x da entrada e reescrever
+  custa 1,25x no Opus 5.5, então uma poda que invalida o cache só compensa em casos estreitos.
+- Opções: (a) ligar as flags de poda e baixar o teto de compactação agora; (b) adotar ferramentas de terceiros (RTK,
+  Headroom, Context Mode); (c) corrigir os defeitos, entregar a medição e manter as flags desligadas até haver eval.
+- Decisão: (c). Entram sem flag as duas correções (`core/skills.ts`: a listagem de skills nunca perde o caminho e o
+  orçamento segue a janela do modelo; `core/agent-session.ts`: o limiar da compactação em pausa segue o teto de
+  compactação) e o relatório `scripts/context-cost-stats.ts`. Ficam como estão `NYCODE_MICROCOMPACT`, `NYCODE_SHAKE`,
+  `experimental.pruneToolResults`, `NYCODE_COMPACT_CACHE_REUSE`, `NYCODE_BASH_MINIMIZE`, `NYCODE_READ_DEDUP`,
+  `NYCODE_READ_SUPERSEDE` e o teto de 250 mil tokens. (b) foi rejeitada: há equivalente nativo e quatro medições
+  independentes não acharam economia de custo.
+- Consequências: a reexecução dos planejadores sobre 387 compactações reais mostra efeito pequeno em tokens
+  (mediana de 6,9% do contexto para o microcompact), o que não justifica ligar sem medir acerto. Mudar qualquer um
+  desses padrões pede uma suíte de bench com sessões acima de 100 mil tokens, que ainda não existe. Verificar com
+  `node scripts/context-cost-stats.ts --all-cwds`.
