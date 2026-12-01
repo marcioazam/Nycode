@@ -59,7 +59,7 @@ bench.cli) case "$3" in
 run) exit "${STUB_RUN_RC:-0}" ;;
 gate) echo "## bench-pr"; exit "${STUB_GATE_RC:-0}" ;;
 affects) cat "$STUB_DIR/affects" 2>/dev/null || echo functional ;;
-post-status) echo "$*" | sed -n 's/.*--state \([a-z]*\) --description \(.*\)/\1|\2/p' >>"$STUB_DIR/posts" ;;
+post-status) echo "$*" | sed -n 's/.*--sha \([0-9a-f]*\) .*/\1/p' >>"$STUB_DIR/postshas"; echo "$*" | sed -n 's/.*--state \([a-z]*\) --description \(.*\)/\1|\2/p' >>"$STUB_DIR/posts" ;;
 esac
 STUB
 chmod +x "$T/bin/gh" "$T/bin/python3"
@@ -79,7 +79,7 @@ prs() { # extra jq-ish entries appended to a single eligible PR
 ]
 JSON
 }
-reset() { rm -f "$T/calls" "$T/posts" "$T/status" "$T/prstate" "$T/comments"; }
+reset() { rm -f "$T/calls" "$T/posts" "$T/postshas" "$T/status" "$T/prstate" "$T/comments"; }
 runs() { if [ -e "$T/calls" ]; then grep -c ':: bench/run.py run ' "$T/calls"; else echo 0; fi; }
 
 # 1. eligibility: fork and foreign author ignored (only PR 1 runs)
@@ -151,6 +151,7 @@ BENCH_PR_PUBLISH=1 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "dados: commit de dados na branch da PR" test "$(git -C "$T/origin.git" log -1 --format=%s pr)" = "docs(bench): bench-pr data for #1 (${SHA:0:12})"
 check "dados: arquivo da rodada no commit" bash -c "git -C '$T/origin.git' show --name-only --format= pr | grep -qx docs/bench/rounds/r.json"
 check "dados: novo head com success pelo veredito em cache, sem rodar de novo" bash -c "[ \"\$(grep -c '^success|PASS' '$T/posts')\" = 2 ] && [ $(runs) = 1 ]"
+check "dados: status do round no head julgado, repost no head de dados" bash -c "[ \"\$(sed -n 1p '$T/postshas')\" = $SHA ] && [ \"\$(sed -n 3p '$T/postshas')\" = \"\$(git -C '$T/origin.git' rev-parse pr)\" ]"
 check "dados: resumo comentado uma vez" test "$(wc -l <"$T/comments")" = 1
 check "dados: identidade explícita sem GIT_AUTHOR_*" test "$(git -C "$T/origin.git" log -1 --format='%an <%ae>' pr)" = "nycode-bench <nycode-bench@users.noreply.github.com>"
 check "dados: novo head não roda de novo (um select só)" test "$(grep -c 'bench.cli select' "$T/calls")" = 1

@@ -98,7 +98,7 @@ run_pr() {
   local n=$1 sha=$2 wt=$STATE/wt/$2 out=$STATE/runs/$2 base rc=0 state desc cached=0
   git -C "$STATE/repo" fetch --quiet origin "$sha"
   git -C "$STATE/repo" worktree add --quiet --detach "$wt" "$sha"
-  post() { (cd "$wt" && python3 bench/run.py post-status --pr "$n" --state "$1" --description "$2"); }
+  post() { (cd "$wt" && python3 bench/run.py post-status --pr "$n" --sha "${3:-$sha}" --state "$1" --description "$2"); }
   cleanup() { git -C "$STATE/repo" worktree remove --force "$wt" || true; }
 
   # Declared policy (owner, 2026-11-17; D-21): the benchmark runs only for PRs that change the product's functional behavior.
@@ -186,9 +186,9 @@ run_pr() {
       # commit touched nothing but the published paths.
       echo "bench-pr: PR #$n data commit @ ${NEXT_SHA:0:12}"
       if [[ -z $(comm -23 <(git -C "$STATE/repo" diff --name-only "$sha" "$NEXT_SHA" | sort) <(printf '%s\n' "${PUBLISHED[@]}" | sort)) ]]; then
-        post "$state" "$desc" || true
+        post "$state" "$desc" "$NEXT_SHA" || true
       else
-        post error "commit de dados toca outros caminhos" || true
+        post error "commit de dados toca outros caminhos" "$NEXT_SHA" || true
       fi
     fi
   fi
