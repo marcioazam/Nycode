@@ -34,10 +34,10 @@ if __package__ in (None, ""):
 
 from bench import evidence, gate, report, runners
 from bench.classify import affects
-from bench.stage import STAGE_PREFIX, STAGED_ARMS, harness_stage, overlay_sha
 from bench.metrics import summary as metrics_summary
 from bench.power import sim as power_sim
 from bench.select import plan as select_plan
+from bench.stage import STAGE_PREFIX, STAGED_ARMS, harness_stage, overlay_sha
 
 BENCH = Path(__file__).resolve().parent
 REPO = BENCH.parent
