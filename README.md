@@ -138,11 +138,22 @@ Nycode `main` at `0d39431` (nycode 2.0.x, no task-specific change), Claude Sonne
 
 - **Accuracy:** tie with Claude Code (+0.4 points on 42 tasks, 90% interval -4.4 to +7.9; -1 run in 36 on the harder suite). Against Pi Vanilla: -2.0 points on 42 tasks (-6.3 to +3.2, not shown) and +8.3 points on the harder suite (0.0 to +13.9).
 - **Cost:** 0.47x of Claude Code on 42 tasks and 0.65x on the harder suite; 0.96x of Pi Vanilla on the harder suite and about 1.0x on the local suites (1.2x overall, driven by 4 single-run Terminal-Bench tasks).
-- **Current `main` baseline (2026-11-30, nycode 2.0.3):** 417 of 428 runs pass (97.4%) for US$ 12.76 over the four `bench-pr` suites; the `bench-pr` gate compares every pull request against it ([docs/bench/baseline-main-2026-11-30.md](docs/bench/baseline-main-2026-11-30.md)).
+
+<!-- bench:base -->
+- **Current `main` baseline (2026-11-30, nycode 2.0.3, `a58854f`):** 417 of 428 runs pass; mean per-task pass rate 97.8% (90% interval 95.0% to 99.8%, task bootstrap) on 42 tasks, US$ 12.76 in total. It estimates accuracy on this fixed task set, not general accuracy. The `bench-pr` gate compares every pull request against it.
+<!-- /bench:base -->
+
+Baseline notes: [docs/bench/baseline-main-2026-11-30.md](docs/bench/baseline-main-2026-11-30.md).
 
 ### `bench-pr` rounds of recently merged pull requests
 
-Each round runs 42 tasks: 16 internal behavior and security cases (S1), 12 planning cases (S4), 10 multi-module cases (S5) and 4 Terminal-Bench 2.0 tasks (S2, the only external suite; its task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte). S4 and S5 are in `bench/suites/` with oracles checked by `bench/suites/check_oracles.py`. Ratios are paired against the 2026-11-30 baseline; D7 is an informative composite score.
+Each round runs 42 tasks: 16 internal behavior and security cases (S1), 12 planning cases (S4), 10 multi-module cases (S5) and 4 Terminal-Bench 2.0 tasks (S2, the only external suite; its task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte). S4 and S5 are in `bench/suites/` with oracles checked by `bench/suites/check_oracles.py`. Ratios are paired against the `main` baseline. After a PASS, `bench-pr` commits the round to the pull request itself (`docs/bench/rounds/`, this table and the baseline line above), so the merge carries current data; `python3 -m bench.cli publish --check` fails CI when this README drifts from those files.
+
+<!-- bench:rounds -->
+No round recorded by `bench-pr` yet; the hand-written table below lists the earlier ones.
+<!-- /bench:rounds -->
+
+Rounds before the generator (hand-written; D7 is an informative composite score):
 
 | PR | Verdict | D7 | Cost vs base | Turns vs base | Wall vs base | Round spend |
 |---|---|---|---|---|---|---|

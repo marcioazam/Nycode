@@ -38,11 +38,13 @@ Z = NormalDist().inv_cdf(1 - ALPHA / 2)  # normal quantile of the two-sided inte
 # ratios than the final rule; anything else goes on to the current rule at k3. Values: docs/bench/RUNBOOK.md
 # ("Gate sequencial"), calibrated by bench/tools/gate_sim.py.
 ALPHA1, COST1, TURNS1 = 0.01, 1.05, 1.05
-META_KEYS = ("model", "arm_version", "overlay_sha")
-# Parity mode (`bench gate --parity`, D-28): two different arms never share arm_version or overlay_sha, so those
+# The arm version is not a key (2026-12-01): a version bump with the same requests is the same experiment, and the
+# run keys of bench/select (artifact hash per task) decide what is reused; the arm itself still blocks.
+META_KEYS = ("model", "arm", "overlay_sha")
+# Parity mode (`bench gate --parity`, D-28): two different arms never share arm or overlay_sha, so those
 # two stop blocking; model (and jobs, below) still do. The cost margin is the same 1.10 as COST_MAX, stated here
 # so the verdict records the number the parity rule used.
-PARITY_IGNORED_META = ("arm_version", "overlay_sha")
+PARITY_IGNORED_META = ("arm", "overlay_sha")
 PARITY_COST_MAX = 1.10
 EXIT = {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 3, "NOT_COMPARABLE": 4, "NOT_VERIFIED": 5}
 # ">90%" rule (owner, 2026-12-01; RUNBOOK "Regra de 90% pré-registrada"), two stages per task, calibrated on the

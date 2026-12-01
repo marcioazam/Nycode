@@ -607,7 +607,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument(
         "--parity",
         action="store_true",
-        help="compare two different arms: ignore arm_version and overlay_sha (model and jobs still must match), cost margin 1.10",
+        help="compare two different arms: ignore arm and overlay_sha (model and jobs still must match), cost margin 1.10",
     )
     af = sub.add_parser("affects")
     af.add_argument("--base", required=True)

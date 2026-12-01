@@ -4,9 +4,11 @@ bench/run.py subcommand (anything not listed in COMMANDS goes to bench.run.main)
   select        build the arm, fingerprint every planned task, prefill reused runs, or repost a cached verdict
   cache-store   store the runs a gated round measured and its final verdict in the local cache
   bundle-guard  fail when a bundle input is classified non-functional (bench/arms/nycode runs it after the build)
+  publish       after a PASS: write the round file, update the per-task base and the README blocks (--check: CI)
 """
 
 import argparse
+import datetime
 import json
 import os
 import sys
@@ -14,20 +16,12 @@ from pathlib import Path
 
 from bench import gate, run, stats
 from bench.classify import affects
+from bench.ledger import base as ledger
+from bench.publish import readme, rounds
 from bench.select import cache, fingerprint, plan
 
 CACHED_EXIT = 20  # select: the verdict is cached; exit CACHED_EXIT + stats.EXIT code
-COMMANDS = ("select", "cache-store", "bundle-guard")
-
-
-def _base_keys(base: Path) -> dict[str, str]:
-    """keys.json, else the selection.json of a base recorded with `select --fresh` (RUNBOOK), else none."""
-    f, s = base / "keys.json", base / "selection.json"
-    if f.exists():
-        return dict(json.loads(f.read_text()))
-    if s.exists():
-        return {i: t["key"] for i, t in json.loads(s.read_text())["tasks"].items()}
-    return {}
+COMMANDS = ("select", "cache-store", "bundle-guard", "publish")
 
 
 def cmd_select(a: argparse.Namespace) -> int:
@@ -65,7 +59,7 @@ def cmd_select(a: argparse.Namespace) -> int:
         return CACHED_EXIT + (
             5 if v["verdict"] == "NOT_VERIFIED" else stats.EXIT[v["verdict"]]
         )
-    sel = plan.select(steps, ck, b_runs, _base_keys(a.base)) | {
+    sel = plan.select(steps, ck, b_runs, ledger.load_keys(a.base)) | {
         "artifact": art,
         "overlay_sha": meta.get("overlay_sha"),
     }
@@ -101,6 +95,43 @@ def cmd_bundle_guard(a: argparse.Namespace) -> int:
     return 1 if bad else 0
 
 
+def cmd_publish(a: argparse.Namespace) -> int:
+    if a.check:
+        bad = readme.check(a.repo)
+        for n in bad:
+            print(
+                f"publish --check: README.md block `{n}` differs from docs/bench; run `python3 -m bench.cli publish --render`",
+                file=sys.stderr,
+            )
+        return 1 if bad else 0
+    if a.render:
+        readme.write(a.repo)
+        return 0
+    if not (a.cand and a.pr and a.sha):
+        print("publish: --cand, --pr and --sha are required", file=sys.stderr)
+        return 2
+    v = json.loads((a.cand / "verdict.json").read_text())
+    if v["verdict"] != "PASS":
+        print(
+            f"publish: only a PASS is published (got {v['verdict']})", file=sys.stderr
+        )
+        return 1
+    base = a.repo / readme.BASE
+    base_sha = json.loads((base / "meta.json").read_text()).get("git_sha")
+    date = a.date or datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d")
+    f = rounds.write(a.repo, rounds.record(a.cand, a.pr, a.sha, date, base_sha))
+    done = ledger.update(base, a.cand, a.pr, a.sha)
+    readme.write(a.repo)
+    changed = [f.relative_to(a.repo).as_posix(), readme.README.as_posix()]
+    changed += (
+        [(readme.BASE / n).as_posix() for n in ("runs.jsonl", "keys.json", "meta.json")]
+        if done
+        else []
+    )
+    print("\n".join(changed))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if not args or args[0] not in COMMANDS:
@@ -128,9 +159,26 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--out", type=Path, required=True)
     g = sub.add_parser("bundle-guard")
     g.add_argument("--inputs", type=Path, required=True)
+    u = sub.add_parser("publish")
+    u.add_argument("--repo", type=Path, default=Path("."))
+    u.add_argument(
+        "--check",
+        action="store_true",
+        help="fail when the README blocks differ from docs/bench",
+    )
+    u.add_argument(
+        "--render",
+        action="store_true",
+        help="rewrite the README blocks from docs/bench",
+    )
+    u.add_argument("--cand", type=Path, help="the gated round directory (verdict PASS)")
+    u.add_argument("--pr", type=int)
+    u.add_argument("--sha", help="the PR head the round measured")
+    u.add_argument("--date", help="YYYY-MM-DD (default: today, UTC)")
     a = p.parse_args(args)
     return {
         "select": cmd_select,
         "cache-store": cmd_cache_store,
         "bundle-guard": cmd_bundle_guard,
+        "publish": cmd_publish,
     }[a.cmd](a)
