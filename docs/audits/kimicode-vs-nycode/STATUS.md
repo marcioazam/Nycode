@@ -99,13 +99,19 @@ As ferramentas e os arquivos `roles/*.{tsv,notes.md}` ficam em `~/.local/share/k
 Implementar o backlog na ordem de [plano-execucao.md](plano-execucao.md), um PR por achado ou grupo, com autorização do
 dono para cada onda. Os achados B só viram padrão depois de eval baseline × candidato.
 
-### Onda 1 (autorizada em 2026-11-30, PRs abertos, sem merge)
+### Onda 1 (autorizada em 2026-11-30; merge autorizado após bench-pr verde)
 
 | Achado | PR | Branch | Estado |
 |---|---|---|---|
-| 01 (edit recusa não UTF-8, read decodifica UTF-16) | #474 | `fix/edit-refuse-non-utf8` | gates locais verdes, CI 15/15; bench-pr na fila |
-| 10 item 1 (TUI corta linha larga) | #476 | `fix/tui-wide-line-no-crash` | gates locais verdes; CI rodando |
-| 13 item 1 (timeout parcial e `EAGAIN` em grep/find) | #475 | `fix/search-timeout-eagain` | gates locais verdes; CI rodando; bench-pr na fila |
+| 01 (edit recusa não UTF-8, read decodifica UTF-16) | #474 | `fix/edit-refuse-non-utf8` | fechado sem merge: coberto pelo #465 (`a34c16261`) |
+| 10 item 1 (TUI corta linha larga) | #476 | `fix/tui-wide-line-no-crash` | gates e CI verdes; bench-pr refeito após limite de uso |
+| 13 item 1 (timeout parcial e `EAGAIN` em grep/find) | #475 | `fix/search-timeout-eagain` | gates verdes; integra `main` e roda bench-pr depois do #476 |
+
+O #465 (auditoria do Claude Code) entrou em `main` antes do merge do #474 e implementa o achado 01 de forma mais
+completa: `edit` recusa não UTF-8 (`decodeEditableBuffer`) e também edita UTF-16 LE com BOM; `read` decodifica UTF-16 LE
+e BE (`decodeTextBuffer`). O #474 passou no bench-pr nos dois heads medidos e foi fechado para não duplicar código.
+Como o #454 e o #465 mudaram `grep.ts` e `find.ts`, a mudança do achado 13 foi reaplicada sobre cada versão nova de
+`main`.
 
 Cada PR tem teste vermelho antes da correção e verde depois (TDD). Ficam para PRs próprios os itens 2 e 3 do achado 13
 (teto central de resultado e retry de erro estrutural), porque mudam o loop do agente, e os itens 2 e seguintes do
