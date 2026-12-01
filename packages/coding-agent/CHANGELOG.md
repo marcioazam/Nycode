@@ -64,6 +64,8 @@
 - `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
 - MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects
 - The interactive startup version check asks GitHub at most once every 20 hours (cached in `version-check.json` in the agent dir)
+- Session directories are named `--<slug>-<sha256 first 12 hex of the cwd>--` so two working directories with the same slug no longer share a folder; sessions in the old `--<slug>--` folder are still found (including headers without a cwd), resume hints do not add `--session-dir` for them, and `migrate-sessions` writes the new name
+
 
 ### Fixed
 
@@ -97,6 +99,7 @@
 - Syntax highlighting skips code over 512 KiB, 10,000 lines or with a line over 4 KiB (shown uncolored) instead of stalling the render
 - Piped stdin is decoded by its byte order mark (UTF-8, UTF-16LE/BE) and no longer runs straight into the prompt without a line break
 - `$VISUAL`/`$EDITOR` are split with shell quoting, so an editor path with spaces works
+- `grep` omits files the permission guard treats as secrets (credentials, keys, `.env*`), and the startup keybindings migration only rewrites an existing `keybindings.json` instead of creating one on a fresh install
 
 ## [2.0.3] - 2026-11-26
 

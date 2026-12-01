@@ -73,3 +73,15 @@ decisão e consequências.
   (`workflows`, `cross-session`, `worktree-tools`) entram como `optional` e `exposure: "deferred"` (`0` tokens no prefixo padrão).
 - Consequências: zero novas dependências npm; fronteira de segurança verificável para extensões de terceiros e escala
   determinística em workflows. Ver `achados/33` e `achados/34`.
+
+## ADR-0010: nome do diretório de sessões com hash do cwd (2026-11-29, aceita)
+
+- Contexto: o diretório de sessões era `--<slug>--`, onde o slug troca `/`, `\` e `:` por `-`. Dois cwds distintos com o mesmo
+  slug (`/a/b-c` e `/a/b/c`) caíam na mesma pasta e misturavam sessões.
+- Opções: (a) manter o slug e aceitar a colisão; (b) acrescentar o prefixo de 12 hex do SHA-256 do cwd resolvido
+  (`--<slug>-<hash>--`), com leitura também do nome antigo.
+- Decisão: (b). `encodeSessionDirName` (`core/cwd-switch/finders.ts`) é a única codificação; `SessionManager` e `migrations.ts`
+  a reutilizam; `scripts/cost.ts` mantém cópia própria que lê as duas codificações.
+- Compatibilidade: a pasta legada `--<slug>--` continua lida. `scanForCwd` trata a pasta legada do cwd como "home" (sessões
+  sem cwd no cabeçalho), e `usesDefaultSessionDir` a conta como diretório padrão, então a dica de retomada não acrescenta
+  `--session-dir`. Novas sessões são gravadas apenas no nome novo; nada é movido automaticamente.

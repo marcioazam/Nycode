@@ -40,7 +40,12 @@ import { APP_NAME, getAgentDir as getDefaultAgentDir, getSessionsDir } from "../
 import { normalizePath, pathsEqual, resolvePath } from "../utils/paths.ts";
 import { readProcessStartMarker } from "../utils/shell.ts";
 import { sleep } from "../utils/sleep.ts";
-import { encodeSessionDirName, type FinderTarget, installCwdFinders } from "./cwd-switch/finders.ts";
+import {
+	encodeLegacySessionDirName,
+	encodeSessionDirName,
+	type FinderTarget,
+	installCwdFinders,
+} from "./cwd-switch/finders.ts";
 import {
 	type BashExecutionMessage,
 	type CustomMessage,
@@ -1798,7 +1803,13 @@ export class SessionManager {
 	}
 
 	usesDefaultSessionDir(): boolean {
-		return pathsEqual(this.sessionDir, getDefaultSessionDirPath(this.cwd));
+		return (
+			pathsEqual(this.sessionDir, getDefaultSessionDirPath(this.cwd)) ||
+			pathsEqual(
+				this.sessionDir,
+				join(resolvePath(getDefaultAgentDir()), "sessions", encodeLegacySessionDirName(resolvePath(this.cwd))),
+			)
+		);
 	}
 
 	getSessionId(): string {
