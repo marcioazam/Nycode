@@ -6,6 +6,8 @@
 //   4. Declarative `ask` rules (confirm interactively, or block in dontAsk / headless)
 //   5. Declarative `allow` rules
 //   6. Permission mode decision (`default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`)
+// The agent layer (NYCODE_AGENT_PERMISSIONS) adds rules and may force `dontAsk`/`plan` with bypass off.
+// "Always allow" saves a narrow allow rule (saved.ts) from the final native ask and the classifier fallback only.
 
 import * as os from "node:os";
 import { permissionDeniedHookSlot } from "../../extensions/_shared/hooks/slots.ts";
@@ -22,8 +24,9 @@ import { checkBash } from "./guard/bash/rules.ts";
 import { evaluateNativeGuard } from "./guard/decide.ts";
 import { currentMode } from "./guard/modes/decide.ts";
 import { abspath } from "./guard/py-path.ts";
-import { loadPermissionPolicy } from "./policy.ts";
+import { clearPermissionPolicyCache, type EffectivePermissionPolicy, loadPermissionPolicy } from "./policy.ts";
 import { evaluateDeclarativeRules } from "./rules/evaluate.ts";
+import { persistAllowRule, savedRuleFor } from "./saved.ts";
 
 /** Built-in tools judged by the native guard (plus every `mcp__*` tool). */
 const GUARDED_TOOLS = new Set([
@@ -95,10 +98,43 @@ export interface GateToolCallOptions {
 	toolMeta?: Record<string, unknown>;
 }
 
+const ALLOW_ONCE = "Permitir";
+const ALLOW_ALWAYS = "Permitir sempre (neste projeto)";
+const DENY = "Negar";
+
+/** The prompt: allow / allow always / deny when a rule can be saved, else the plain confirmation. */
+async function promptAllow(
+	toolName: string,
+	reason: string,
+	ctx: ExtensionContext,
+	always: SavedRuleOffer | undefined,
+): Promise<boolean> {
+	// Extension UI contexts built outside the interactive mode (tests, embedders) may only implement `confirm`.
+	if (always === undefined || ctx.ui.select === undefined) return ctx.ui.confirm(`Allow ${toolName}?`, reason);
+	const choice = await ctx.ui.select(`Allow ${toolName}? ${reason}\nSaved rule: ${always.rule}`, [
+		ALLOW_ONCE,
+		ALLOW_ALWAYS,
+		DENY,
+	]);
+	if (choice === ALLOW_ALWAYS) {
+		const saved = persistAllowRule(always.cwd, always.rule);
+		if (saved.kind === "failed") ctx.ui.notify(`Could not save ${always.rule}: ${saved.reason}`, "warning");
+		else clearPermissionPolicyCache();
+	}
+	return choice === ALLOW_ONCE || choice === ALLOW_ALWAYS;
+}
+
+/** A rule the prompt may save with "always allow", and the project directory that keeps it. */
+interface SavedRuleOffer {
+	rule: string;
+	cwd: string;
+}
+
 async function resolveAsk(
 	toolName: string,
 	reason: string,
 	ctx: ExtensionContext,
+	always?: SavedRuleOffer,
 ): Promise<ToolCallEventResult | undefined> {
 	if (!permissionPromptsEnabled) {
 		return {
@@ -106,11 +142,20 @@ async function resolveAsk(
 			reason: `Permission prompt suppressed (--no-permission-prompts): ${reason}`,
 		};
 	}
-	if (ctx.hasUI && (await ctx.ui.confirm(`Allow ${toolName}?`, reason))) return undefined;
+	if (ctx.hasUI && (await promptAllow(toolName, reason, ctx, always))) return undefined;
 	const steerNote = ctx.hasUI ? consumeLastPermissionSteerNote() : undefined;
 	if (steerNote) return { block: true, reason: `${reason}\nUser feedback: ${steerNote}` };
 	// A declined prompt without inline steering ends the run, with the user there to say what next; without a UI the model sees the reason.
 	return ctx.hasUI ? { block: true, reason, terminate: true } : { block: true, reason };
+}
+
+/**
+ * The mode the call is judged in. The agent layer only narrows: `plan` always applies, `dontAsk` applies unless the
+ * session is already in plan mode (which asks for more than dontAsk allows).
+ */
+function effectiveMode(agent: EffectivePermissionPolicy["agent"], sessionMode: string | undefined): string | undefined {
+	if (agent.mode === undefined) return sessionMode;
+	return agent.mode === "plan" || currentMode(sessionMode) !== "plan" ? agent.mode : sessionMode;
 }
 
 function resolveGuardedToolName(toolName: string, claudeName: string | undefined): string | undefined {
@@ -175,24 +220,32 @@ async function evaluateGateToolCall(
 		const tool = resolveGuardedToolName(toolName, call.name);
 		const rawInput = input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
 		const guardInput = tool === "run" ? rawInput : (call.input ?? rawInput);
-		const rawMode = process.env.NYCODE_PERMISSION_MODE?.trim() || policy.defaultMode;
+		const rawMode = effectiveMode(policy.agent, process.env.NYCODE_PERMISSION_MODE?.trim() || policy.defaultMode);
 		const mode = currentMode(rawMode);
 		const requiresInteraction =
 			toolRequiresUserInteraction(toolName) || options?.toolMeta?.["anthropic/requiresUserInteraction"] === true;
 
 		// Step 2: Declarative `deny` rules (immune to bypass and hooks).
-		const ruleMatch = evaluateDeclarativeRules(policy.rules, {
+		const ruleInput = { ...rawInput, ...guardInput };
+		const ruleCall = {
 			nycodeName: toolName,
 			claudeName: tool,
-			input: { ...rawInput, ...guardInput },
+			input: ruleInput,
 			anchors: { cwd, projectRoot, home: os.homedir() },
-		});
+		};
+		const matched = evaluateDeclarativeRules(policy.rules, ruleCall);
+		// An unreadable agent layer allows nothing by rule, and each restricting agent layer must allow the call by
+		// itself: otherwise only the mode decides (the dontAsk safe set, or plan's read-only set).
+		const agentRefuses =
+			policy.agent.failClosed ||
+			policy.agent.allowGates.some((gate) => evaluateDeclarativeRules(gate, ruleCall).kind !== "allow");
+		const ruleMatch = agentRefuses && matched.kind === "allow" ? { kind: "none" as const } : matched;
 		if (ruleMatch.kind === "deny") {
 			return { block: true, reason: `Bloqueado por regra declarativa (${ruleMatch.rule})` };
 		}
 
 		// Step 3: Native guard `deny` findings (immune to bypass and declarative allow).
-		const bypass = requiresInteraction ? false : isBypassOn();
+		const bypass = requiresInteraction || policy.agent.mode !== undefined ? false : isBypassOn();
 		const native =
 			tool !== undefined && isGuardedTool(tool)
 				? evaluateNativeGuard({
@@ -231,8 +284,25 @@ async function evaluateGateToolCall(
 
 		// Step 6: Permission mode decision (`default`, `acceptEdits`, `auto`, `plan`, `dontAsk`, `bypassPermissions`).
 		if (native !== undefined && native.modeVerdict.kind === "deny") {
-			return { block: true, reason: native.modeVerdict.reason };
+			const why = policy.agent.failClosed ? ` (${policy.rules.diagnostics.at(-1)})` : "";
+			return { block: true, reason: `${native.modeVerdict.reason}${why}` };
 		}
+
+		// "Always allow" is offered only on the final native ask and the classifier's fallback: a declarative ask
+		// would beat the saved allow, and an allow rule outranks plan mode.
+		const askNative = (reason: string) => {
+			const rule =
+				mode === "plan"
+					? undefined
+					: savedRuleFor({
+							tool: tool ?? toolName,
+							input: ruleInput,
+							cwd,
+							projectRoot,
+							projectApproved,
+						});
+			return resolveAsk(toolName, reason, ctx, rule === undefined ? undefined : { rule, cwd });
+		};
 
 		const isShellCall = tool === "Bash" || tool === "PowerShell" || (tool === "run" && guardInput.action === "start");
 		if (mode === "auto" && !bypass) {
@@ -265,13 +335,13 @@ async function evaluateGateToolCall(
 								: `Auto mode denied: ${verdict.reason}`,
 						};
 					case "fallback_ask":
-						return await resolveAsk(toolName, `${askReason} (${verdict.reason})`, ctx);
+						return await askNative(`${askReason} (${verdict.reason})`);
 				}
 			}
 		}
 
 		if (native === undefined || native.modeVerdict.kind === "allow") return undefined;
-		return await resolveAsk(toolName, native.modeVerdict.reason, ctx);
+		return await askNative(native.modeVerdict.reason);
 	} catch (error) {
 		if (failOpen()) return undefined;
 		return { block: true, reason: failure(error) };

@@ -46,6 +46,9 @@ const TOOL_NAMES: ToolNamePair[] = [
 	{ claude: "NotebookEdit", nycode: "notebook_edit" },
 	// nycode tools the tools reference has no entry for.
 	{ claude: null, nycode: "ls", aliases: ["LS"] },
+	// apply_patch (experimental.applyPatch) judges each file it touches as an Edit or Write itself; this only lets a
+	// rule, hook matcher or `allowed-tools` entry name the tool.
+	{ claude: null, nycode: "apply_patch", aliases: ["ApplyPatch"] },
 ];
 
 const fold = (name: string): string => name.trim().toLowerCase();

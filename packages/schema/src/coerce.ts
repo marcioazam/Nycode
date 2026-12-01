@@ -2,7 +2,9 @@
 // schema most likely meant, before it is checked. Only validators compiled with `{ coerce: true }` have it, and they
 // build it on their first coerce() or parse(); the check path never runs it.
 //
-// Three passes, in this order:
+// Pass 0 (coerce-repair.ts) first repairs structure: a string holding a JSON object or array where the schema wants
+// one is parsed, and an object with an explicit `additionalProperties: false` loses its unknown keys; a repair is
+// kept only when the result validates. Then three passes, in this order:
 // 1. Optional nulls: a `null` in an optional property whose schema rejects null is dropped, as if omitted.
 // 2. Conversion rules ported from TypeBox 1.3.27's Value.Convert (MIT), keyed on JSON Schema structure (`$ref`, `const`,
 //    `enum`, `anyOf`/`oneOf`, `allOf`, `type`, `items`/`prefixItems`, `properties`/`patternProperties`) instead of
@@ -17,6 +19,7 @@
 // members: `properties`, then `patternProperties`, then `additionalProperties` for keys neither names; tuple items by
 // `prefixItems` (or a draft-7 `items` array), the rest by `items`. Draft 7's `additionalItems` is not coerced.
 
+import { type RepairHost, repairValue } from "./coerce-repair.ts";
 import type { Compiler } from "./compiler.ts";
 import { isSchemaObject } from "./resolver.ts";
 import { sharedRegex } from "./shared.ts";
@@ -42,16 +45,41 @@ export class Coercer {
 	 */
 	private memo: Map<object, Map<unknown, unknown>> | undefined = undefined;
 
+	private readonly repairHost: RepairHost;
+
 	constructor(compiler: Compiler, schema: unknown) {
 		this.c = compiler;
 		this.schema = schema;
+		this.repairHost = {
+			passes: (node, base, value) => this.passes(node, base, value),
+			baseOf: (node, base) => this.baseOf(node, base),
+			resolve: (ref, base) => {
+				try {
+					return this.c.r.resolve(ref, base);
+				} catch {
+					return undefined;
+				}
+			},
+			coerceNode: (node, base, value) => this.coerceNode(node, base, value),
+			draft7: compiler.draft === "7",
+		};
 	}
 
 	/** `value` coerced: a copy along the changed paths only, or `value` itself when nothing changes. */
 	coerce(value: unknown): unknown {
 		const base = this.c.r.rootBase;
-		const withoutNulls = this.dropOptionalNulls(value, this.schema, base);
-		return this.coerceTypes(this.convertOnly(withoutNulls), this.schema, base);
+		return this.coerceNode(this.schema, base, repairValue(this.repairHost, value, this.schema, base));
+	}
+
+	/** Passes 1 to 3 for `value` under `node`. */
+	private coerceNode(node: unknown, base: string, value: unknown): unknown {
+		const withoutNulls = this.dropOptionalNulls(value, node, base);
+		try {
+			return this.coerceTypes(this.convert(node, base, withoutNulls), node, base);
+		} finally {
+			this.memo = undefined;
+			this.cuts = 0;
+		}
 	}
 
 	/** Pass 2 alone, as TypeBox's `Value.Convert` (the TypeBox conformance tests run it). */

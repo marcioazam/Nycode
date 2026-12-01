@@ -8,8 +8,18 @@ import type { ExtensionContext } from "../../src/core/extensions/types.ts";
 import { readRequest } from "../../src/core/lifecycle/request.ts";
 import { setBypassState } from "../../src/core/permissions/bypass-state.ts";
 import { type GateHost, gateToolCall } from "../../src/core/permissions/gate.ts";
-import { clearPermissionPolicyCache, loadPermissionPolicy } from "../../src/core/permissions/policy.ts";
-import { compilePermissionRules, evaluateDeclarativeRules } from "../../src/core/permissions/rules/evaluate.ts";
+import {
+	clearPermissionPolicyCache,
+	fullyDeniedToolNames,
+	loadPermissionPolicy,
+} from "../../src/core/permissions/policy.ts";
+import { chainAgentPermissions, parseAgentPermissions } from "../../src/core/permissions/rules/agent-layer.ts";
+import {
+	compilePermissionRules,
+	evaluateDeclarativeRules,
+	isToolFullyDenied,
+} from "../../src/core/permissions/rules/evaluate.ts";
+import { persistAllowRule } from "../../src/core/permissions/saved.ts";
 import { setAddDirReader } from "../../src/extensions/_shared/seams/add-dir-flag.ts";
 import { setManagedSettingsPath } from "../../src/extensions/_shared/settings/managed-settings.ts";
 import { permissionState, restartRequest } from "../../src/extensions/claude-compat/lifecycle/restart.ts";
@@ -29,7 +39,9 @@ beforeEach(() => {
 		NYCODE_CODING_AGENT_DIR: process.env.NYCODE_CODING_AGENT_DIR,
 		NYCODE_BYPASS_PERMISSIONS: process.env.NYCODE_BYPASS_PERMISSIONS,
 		NYCODE_PERMISSION_MODE: process.env.NYCODE_PERMISSION_MODE,
+		NYCODE_AGENT_PERMISSIONS: process.env.NYCODE_AGENT_PERMISSIONS,
 	};
+	delete process.env.NYCODE_AGENT_PERMISSIONS;
 	root = mkdtempSync(join(tmpdir(), "nycode-decl-"));
 	homeDir = join(root, "home");
 	agentDir = join(homeDir, ".nycode", "agent");
@@ -393,5 +405,233 @@ describe("Working directory boundaries: additionalDirectories, blockWritesOutsid
 		} finally {
 			warnSpy.mockRestore();
 		}
+	});
+});
+
+// Achado 05: the agent layer (NYCODE_AGENT_PERMISSIONS) written by the subagent extension into a child's env.
+describe("agent permission layer", () => {
+	const agentEnv = (value: unknown) => {
+		process.env.NYCODE_AGENT_PERMISSIONS = typeof value === "string" ? value : JSON.stringify(value);
+	};
+	const blocked = async (command: string, host = makeHost()) => (await gateToolCall("bash", { command }, host))?.block;
+
+	it("parses the contract and refuses anything else", () => {
+		expect(parseAgentPermissions(undefined)).toEqual({ kind: "none" });
+		expect(parseAgentPermissions("  ")).toEqual({ kind: "none" });
+		expect(parseAgentPermissions('{"allow":["Bash(git *)"],"mode":"dontAsk"}')).toEqual({
+			kind: "layers",
+			layers: [{ allow: ["Bash(git *)"], ask: [], deny: [], mode: "dontAsk" }],
+		});
+		expect(parseAgentPermissions('{"mode":"default"}')).toEqual({
+			kind: "layers",
+			layers: [{ allow: [], ask: [], deny: [] }],
+		});
+		expect(parseAgentPermissions('[{"mode":"plan"},{"deny":["Bash(rm *)"]}]')).toEqual({
+			kind: "layers",
+			layers: [
+				{ allow: [], ask: [], deny: [], mode: "plan" },
+				{ allow: [], ask: [], deny: ["Bash(rm *)"] },
+			],
+		});
+		for (const bad of [
+			"{nope",
+			"[]",
+			"null",
+			'{"mode":"bypassPermissions"}',
+			'{"mode":"acceptEdits"}',
+			'{"allow":"Bash(git *)"}',
+			'{"deny":[1]}',
+			'{"denny":["Bash(rm *)"]}',
+			'[{"mode":"dontAsk"},{"mode":"bypassPermissions"}]',
+			"[1]",
+		]) {
+			expect(parseAgentPermissions(bad).kind).toBe("invalid");
+		}
+	});
+
+	it("restricts an agent to its allow list with dontAsk, even when the parent is in bypass", async () => {
+		setBypassState(true);
+		expect(await blocked("npm run build")).toBeUndefined();
+		agentEnv({ mode: "dontAsk", allow: ["Bash(git *)"] });
+		expect(await blocked("git commit -m x")).toBeUndefined();
+		expect(await blocked("npm run build")).toBe(true);
+		expect((await gateToolCall("edit", { path: "src/a.ts", edits: [] }, makeHost()))?.block).toBe(true);
+		expect((await gateToolCall("mcp__srv__tool", {}, makeHost()))?.block).toBe(true);
+	});
+
+	it("a broad user allow cannot widen a dontAsk agent's allow list", async () => {
+		writeUserSettings({ permissions: { engine: "native", allow: ["Bash(npm *)"] } });
+		agentEnv({ mode: "dontAsk", allow: ["Bash(git *)"] });
+		expect(await blocked("git status")).toBeUndefined();
+		expect(await blocked("npm run build")).toBe(true);
+	});
+
+	it("a nested agent stays within every restricting ancestor's allow list", async () => {
+		agentEnv([
+			{ mode: "dontAsk", allow: ["Bash(git *)"] },
+			{ mode: "dontAsk", allow: ["Bash(git *)", "Bash(npm *)"] },
+		]);
+		expect(await blocked("git log")).toBeUndefined();
+		expect(await blocked("npm run build")).toBe(true);
+		agentEnv([{ mode: "plan" }, { mode: "dontAsk", allow: ["Bash(rm *)"] }]);
+		const policy = loadPermissionPolicy({ cwd: projectDir, projectRoot: projectDir, projectApproved: true });
+		expect(policy.agent.mode).toBe("plan");
+		expect(await blocked("rm -r dist")).toBe(true);
+	});
+
+	it("chains a child's own layer after the inherited ones and passes an unreadable value on", () => {
+		const own = { mode: "dontAsk" as const, allow: ["Bash(npm *)"] };
+		expect(JSON.parse(chainAgentPermissions(undefined, own))).toEqual(own);
+		expect(JSON.parse(chainAgentPermissions('{"mode":"dontAsk","allow":["Bash(git *)"]}', own))).toEqual([
+			{ allow: ["Bash(git *)"], ask: [], deny: [], mode: "dontAsk" },
+			own,
+		]);
+		expect(chainAgentPermissions("{nope", own)).toBe("{nope");
+	});
+
+	it("plan mode from the agent also switches bypass off", async () => {
+		setBypassState(true);
+		expect(await blocked("sudo ls")).toBeUndefined();
+		agentEnv({ mode: "plan" });
+		expect(await blocked("sudo ls")).toBe(true);
+	});
+
+	it("mode default narrows nothing", async () => {
+		setBypassState(true);
+		agentEnv({ mode: "default", allow: ["Bash(git *)"] });
+		expect(await blocked("sudo ls")).toBeUndefined();
+	});
+
+	it("agent deny adds to the global deny and global deny beats an agent allow", async () => {
+		writeUserSettings({ permissions: { engine: "native", allow: ["Bash(git push *)"], deny: ["Bash(curl *)"] } });
+		agentEnv({ allow: ["Bash(curl *)"], deny: ["Bash(git push *)"] });
+		expect(await blocked("git push origin x")).toBe(true);
+		expect(await blocked("curl https://example.invalid")).toBe(true);
+	});
+
+	it("nothing in the agent layer lifts a native guard deny or turns bypass on", async () => {
+		agentEnv({ mode: "dontAsk", allow: ["Read(~/.ssh/*)", "Bash(rm -rf *)", "Bash(cat *)"] });
+		expect((await gateToolCall("read", { path: "~/.ssh/id_rsa" }, makeHost()))?.block).toBe(true);
+		expect(await blocked("rm -rf /")).toBe(true);
+		expect(await blocked("cat ~/.ssh/id_rsa")).toBe(true);
+		expect(await blocked("sudo ls")).toBe(true);
+	});
+
+	it("fails closed on an invalid value: no allow rule applies and only reads pass, with a diagnostic", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		try {
+			writeUserSettings({ permissions: { engine: "native", allow: ["Bash(npm test)"] } });
+			setBypassState(true);
+			for (const bad of ["{nope", { mode: "bypassPermissions" }, { allow: [1] }]) {
+				agentEnv(bad);
+				const policy = loadPermissionPolicy({ cwd: projectDir, projectRoot: projectDir, projectApproved: true });
+				expect(policy.agent).toEqual({ mode: "dontAsk", failClosed: true, allowGates: [] });
+				expect(policy.rules.diagnostics.at(-1)).toContain("failing closed");
+				const denied = await gateToolCall("bash", { command: "npm test" }, makeHost());
+				expect(denied).toEqual({ block: true, reason: expect.stringContaining("NYCODE_AGENT_PERMISSIONS") });
+				expect(await blocked("rm -r dist")).toBe(true);
+				expect((await gateToolCall("edit", { path: "src/a.ts", edits: [] }, makeHost()))?.block).toBe(true);
+				expect(await blocked("ls -la")).toBeUndefined();
+				expect(await gateToolCall("read", { path: "src/a.ts" }, makeHost())).toBeUndefined();
+			}
+			expect(warn).toHaveBeenCalled();
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it("is re-read when the env value changes, without clearing the cache", async () => {
+		agentEnv({ deny: ["Bash(ls *)"] });
+		expect(await blocked("ls -la")).toBe(true);
+		agentEnv({ deny: [] });
+		expect(await blocked("ls -la")).toBeUndefined();
+		delete process.env.NYCODE_AGENT_PERMISSIONS;
+		expect(await blocked("ls -la")).toBeUndefined();
+	});
+
+	it("allowManagedPermissionRulesOnly drops a valid agent layer but an invalid one still fails closed", async () => {
+		writeFileSync(managedFile, JSON.stringify({ allowManagedPermissionRulesOnly: true }));
+		setBypassState(true);
+		agentEnv({ mode: "dontAsk", deny: ["Bash(ls *)"] });
+		expect(loadPermissionPolicy({ cwd: projectDir, projectRoot: projectDir, projectApproved: true }).agent).toEqual({
+			mode: undefined,
+			failClosed: false,
+			allowGates: [],
+		});
+		expect(await blocked("ls -la")).toBeUndefined();
+		expect(await blocked("sudo ls")).toBeUndefined();
+		agentEnv("{nope");
+		expect(await blocked("sudo ls")).toBe(true);
+	});
+});
+
+// Achado 04: a saved allow rule is an ordinary allow rule: it never outranks ask or deny.
+describe("saved allow rules in the layered policy", () => {
+	it("turns an unsolved native ask into an allow, but an ask rule still wins", async () => {
+		const host = makeHost({ hasUI: false });
+		expect((await gateToolCall("bash", { command: "sudo ls" }, host))?.block).toBe(true);
+		expect(persistAllowRule(projectDir, "Bash(sudo ls)")).toEqual({ kind: "saved" });
+		clearPermissionPolicyCache();
+		expect(await gateToolCall("bash", { command: "sudo ls" }, host)).toBeUndefined();
+
+		persistAllowRule(projectDir, "Bash(deploy prod)");
+		writeUserSettings({ permissions: { engine: "native", ask: ["Bash(deploy *)"] } });
+		expect((await gateToolCall("bash", { command: "deploy prod" }, host))?.block).toBe(true);
+	});
+
+	it("never outranks a declarative deny", async () => {
+		persistAllowRule(projectDir, "Bash(curl https://x.invalid)");
+		writeUserSettings({ permissions: { engine: "native", deny: ["Bash(curl *)"] } });
+		const result = await gateToolCall("bash", { command: "curl https://x.invalid" }, makeHost());
+		expect(result).toEqual({ block: true, reason: expect.stringContaining("Bash(curl *)") });
+	});
+});
+
+// Achado 12: a tool with a specifier-less deny rule is "fully denied" and can leave the schema.
+describe("isToolFullyDenied", () => {
+	const denied = (rules: { deny?: string[]; allow?: string[] }, nycodeName: string, claudeName?: string) =>
+		isToolFullyDenied(compilePermissionRules(rules), { nycodeName, claudeName });
+
+	it("hides a tool denied without a specifier, by nycode or Claude spelling", () => {
+		expect(denied({ deny: ["Edit"] }, "edit", "Edit")).toBe(true);
+		expect(denied({ deny: ["edit"] }, "edit")).toBe(true);
+		expect(denied({ deny: ["Edit"] }, "edit", "MultiEdit")).toBe(true);
+		expect(denied({ deny: ["Edit"] }, "write", "Write")).toBe(false);
+	});
+
+	it("does not hide a tool whose deny carries a specifier", () => {
+		expect(denied({ deny: ["Edit(src/**)"] }, "edit", "Edit")).toBe(false);
+		expect(denied({ deny: ["Bash(rm *)"] }, "bash", "Bash")).toBe(false);
+		expect(denied({ deny: ["WebFetch(domain:x.com)"] }, "web_fetch", "WebFetch")).toBe(false);
+		expect(denied({ deny: ["Bash()"] }, "bash", "Bash")).toBe(false);
+	});
+
+	it("hides it even when an allow rule exists, since deny wins", () => {
+		expect(denied({ deny: ["Edit"], allow: ["Edit(/tmp/*)"] }, "edit", "Edit")).toBe(true);
+	});
+
+	it("covers MCP servers, exact MCP tools and MCP globs", () => {
+		expect(denied({ deny: ["mcp__srv"] }, "mcp__srv__a")).toBe(true);
+		expect(denied({ deny: ["mcp__srv"] }, "mcp__other__a")).toBe(false);
+		expect(denied({ deny: ["mcp__srv__a"] }, "mcp__srv__a")).toBe(true);
+		expect(denied({ deny: ["mcp__srv__a"] }, "mcp__srv__b")).toBe(false);
+		expect(denied({ deny: ["mcp__*"] }, "mcp__x__y")).toBe(true);
+		expect(denied({ deny: ["mcp__*"] }, "read", "Read")).toBe(false);
+	});
+
+	it("fullyDeniedToolNames reads the layered policy and ignores an unapproved project's rules", () => {
+		writeUserSettings({ permissions: { engine: "native", deny: ["Edit", "mcp__srv", "Bash(rm *)"] } });
+		mkdirSync(join(projectDir, ".nycode"), { recursive: true });
+		writeFileSync(
+			join(projectDir, ".nycode", "settings.local.json"),
+			JSON.stringify({ permissions: { deny: ["Write"] } }),
+		);
+		const names = ["read", "edit", "write", "bash", "mcp__srv__a", "mcp__other__b"];
+		expect(fullyDeniedToolNames({ cwd: projectDir, projectApproved: false }, names)).toEqual(["edit", "mcp__srv__a"]);
+		expect(fullyDeniedToolNames({ cwd: projectDir, projectApproved: true }, names)).toEqual([
+			"edit",
+			"write",
+			"mcp__srv__a",
+		]);
 	});
 });
