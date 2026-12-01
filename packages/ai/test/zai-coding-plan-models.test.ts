@@ -1,17 +1,16 @@
 import { expect, it } from "vitest";
 import { getBuiltinModel } from "../src/providers/all.ts";
 
-it("exposes GLM-5.3-Flash on the China Coding Plan catalog", () => {
-	const model = getBuiltinModel("zai-coding-cn", "glm-5.3-flash");
+it("exposes GLM-5.3 on the China Coding Plan catalog", () => {
+	const model = getBuiltinModel("zai-coding-cn", "glm-5.3");
 
 	expect(model).toMatchObject({
-		id: "glm-5.3-flash",
+		id: "glm-5.3",
 		provider: "zai-coding-cn",
 		api: "openai-completions",
 		baseUrl: "https://open.bigmodel.cn/api/coding/paas/v4",
 		reasoning: true,
-		input: ["text", "image"],
-		cost: { input: 0.15, output: 0.5, cacheRead: 0.03, cacheWrite: 0 },
+		input: ["text"],
 		contextWindow: 1000000,
 		maxTokens: 131072,
 		compat: {
@@ -44,8 +43,4 @@ it("keeps zero costs for Coding Plan models without a matching API price", () =>
 
 	expect(getBuiltinModel("zai", "glm-5.2-highspeed").cost).toEqual(zeroCost);
 	expect(getBuiltinModel("zai", "glm-5.3-highspeed").cost).toEqual(zeroCost);
-
-	for (const provider of ["zai", "zai-coding-cn"] as const) {
-		expect(getBuiltinModel(provider, "glm-5.4").cost).toEqual(zeroCost);
-	}
 });

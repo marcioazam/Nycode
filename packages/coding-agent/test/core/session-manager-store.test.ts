@@ -124,7 +124,7 @@ describe("SessionManager SessionStore integration & PR linking", () => {
 			},
 		};
 
-		const model = getModel("anthropic", "claude-sonnet-4-6")!;
+		const model = getModel("anthropic", "claude-haiku-4-5")!;
 		const authStorage = AuthStorage.inMemory({ anthropic: { type: "api_key", key: "test-key" } });
 		const modelRegistry = await createInMemoryModelRegistry(authStorage);
 

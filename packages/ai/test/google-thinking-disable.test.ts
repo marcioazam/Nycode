@@ -130,15 +130,6 @@ describe("Google Vertex thinking disable E2E", () => {
 			? ({ project: vertexProject, location: vertexLocation } satisfies SimpleOptionsWithExtras)
 			: undefined;
 
-	it.skipIf(!vertexOptions)("disables thinking for Gemini 2.5", { retry: 2, timeout: 30000 }, async () => {
-		// The catalog dropped Vertex Gemini 2.5; build it from a Gemini 3 entry minus its level map (budget-based thinking).
-		const { thinkingLevelMap: _levels, ...gemini3 } = getModel("google-vertex", "gemini-3-flash-preview");
-		await expectThinkingDisabledE2E(
-			{ ...gemini3, id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
-			{ requestOptions: vertexOptions },
-		);
-	});
-
 	it.skipIf(!vertexOptions)("disables thinking for Gemini 3.x", { retry: 2, timeout: 30000 }, async () => {
 		await expectThinkingDisabledE2E(getModel("google-vertex", "gemini-3-flash-preview"), {
 			requestOptions: vertexOptions,

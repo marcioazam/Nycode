@@ -155,7 +155,7 @@ describe("OpenAI Responses reasoning replay payload transformation", () => {
 	});
 
 	it("replays Anthropic tool calls without fc_* pairing ids on cross-provider handoff", () => {
-		const anthropicModel = getModel("anthropic", "claude-sonnet-4-6");
+		const anthropicModel = getModel("anthropic", "claude-haiku-4-5");
 		const codexModel = getModel("openai", "gpt-5.5");
 		const userMessage: Message = {
 			role: "user",
@@ -387,7 +387,7 @@ describe.skipIf(!process.env.OPENAI_API_KEY || !process.env.ANTHROPIC_API_KEY)(
 		});
 
 		it("handles cross-provider handoff from Anthropic to OpenAI Codex", async () => {
-			const anthropicModel = getModel("anthropic", "claude-sonnet-4-6");
+			const anthropicModel = getModel("anthropic", "claude-haiku-4-5");
 			const codexModel = getModel("openai", "gpt-5.5");
 
 			const anthropicApiKey = getEnvApiKey("anthropic");
