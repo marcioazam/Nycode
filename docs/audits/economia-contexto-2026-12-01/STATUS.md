@@ -150,7 +150,7 @@ subagente (a refazer na medição aprofundada).
 ## Implementação (2026-12-01, depois da auditoria)
 
 - O plano foi implementado no branch `feat/context-economy`; o estado por ação está em
-  [implementacao.md](implementacao.md) e a decisão em `docs/ADR.md` (ADR-0010).
+  [implementacao.md](implementacao.md) e a decisão em `docs/ADR.md` (ADR-0011).
 - Padrões alterados: listagem de skills (F-01, F-07), compactação em pausa (F-03), teto de compactação dentro da
   execução (F-08, achado novo), chance de continuação do aquecedor (A6.1), orçamento do índice de subagentes (A9).
 - Atrás de flag, com braço no bench: poda unificada com ponteiro (A5), reuso de cache no resumo (A4), teto de 150 mil

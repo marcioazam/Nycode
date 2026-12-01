@@ -213,7 +213,7 @@ function isContentBlock(value: unknown): boolean {
 		case "resource":
 			return isResourceContents(value.resource);
 		default:
-			return false;
+			return true; // unknown block types from third-party servers pass through untouched
 	}
 }
 
