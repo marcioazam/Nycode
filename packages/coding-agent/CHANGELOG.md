@@ -71,6 +71,7 @@
 - Fixed headless `-p` idle prefix overhead (`headless-lean`/`adddir` `addPromptSection`, `lsp` gating, deferred `monitor`), cached `/btw` prefix reuse, benign stderr-free `bash` exit code 1, graceful `SIGTERM` process-tree teardown, and Plan Mode skill path + `plan-gate` bash mutation invalidation
 - A failing spill write stream no longer crashes the process
 - The default OpenCode model is `kimi-k3.1-pro` (as for OpenCode Go); `kimi-k2.7-code` left the OpenCode catalog
+- `cross-spawn` 7.1.2 (also in the install lock) fixes GHSA-ghv9-86vm-4v8m, command injection on Windows when spawning batch files
 - `execCommand` kills the whole process group on timeout or abort
 - PowerShell UTF-8 preamble no longer shifts error line numbers
 - Tool renderer chains throw a clear error when `next()` is called twice
