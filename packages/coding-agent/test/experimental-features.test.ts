@@ -9,7 +9,12 @@ import type { ExtensionAPI, ExtensionContext } from "../src/core/extensions/type
 import { dedupeContextFiles } from "../src/core/resource-loader.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SessionSearchIndex, toFtsQuery } from "../src/core/session-search.ts";
-import { experimentalEnabled, resolveNycodeSettings } from "../src/core/settings-nycode.ts";
+import {
+	EXPERIMENTAL_ENV,
+	type ExperimentalFeature,
+	experimentalEnabled,
+	resolveNycodeSettings,
+} from "../src/core/settings-nycode.ts";
 import type { Settings } from "../src/core/settings-schema.ts";
 import {
 	canonicalJson,
@@ -86,6 +91,13 @@ describe("experimental settings", () => {
 		expect(experimentalEnabled({} as Settings, { NYCODE_EXP_SESSION_SEARCH: "1" }, "sessionSearch")).toBe(true);
 		const all = resolveNycodeSettings({} as Settings, {}).experimental;
 		expect(Object.values(all).every((value) => value === false)).toBe(true);
+	});
+
+	it("turns each feature on through its own variable only", () => {
+		for (const [feature, variable] of Object.entries(EXPERIMENTAL_ENV) as [ExperimentalFeature, string][]) {
+			const resolved = resolveNycodeSettings({} as Settings, { [variable]: "1" }).experimental;
+			expect(Object.entries(resolved).filter(([, on]) => on)).toEqual([[feature, true]]);
+		}
 	});
 });
 

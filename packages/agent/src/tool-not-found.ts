@@ -9,6 +9,16 @@ export function formatToolNotFoundMessage(name: string, available: readonly stri
 	return `Tool ${name} not found. Did you mean ${suggestions.join(", ")}?`;
 }
 
+/** The registered tool an alias names for `name`, or undefined when there is no alias or its target is not registered. */
+export function resolveToolAlias(
+	name: string,
+	available: readonly string[],
+	aliases: ReadonlyMap<string, string> | undefined,
+): string | undefined {
+	const target = aliases?.get(name);
+	return target !== undefined && target !== name && available.includes(target) ? target : undefined;
+}
+
 /**
  * Rank registered names by closeness: a shared last segment (`mcp__server__foo` vs `foo`) first,
  * then a case-insensitive substring match, then edit distance within a third of the name length.

@@ -101,6 +101,7 @@ def _no_arm_env(monkeypatch: MP) -> None:
     for k in (
         "NYCODE_TODO_SYNC_V2",
         "NYCODE_MCP_TOOL_SEARCH",
+        "NYCODE_MCP_AUTO_CODEMODE",
         "NYCODE_HEADLESS_TRIM",
         "NYCODE_SECRET_TOKEN",
     ):
@@ -207,6 +208,7 @@ def test_run_invokes_the_bundled_cli_with_the_agent_env(na: Any) -> None:
 ARM_ENV = {
     "NYCODE_TODO_SYNC_V2": "1",
     "NYCODE_MCP_TOOL_SEARCH": "1",
+    "NYCODE_MCP_AUTO_CODEMODE": "0",
     "NYCODE_HEADLESS_TRIM": "0",
 }
 

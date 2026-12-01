@@ -220,7 +220,10 @@ export function compilePermissionRules(raw: {
 	};
 }
 
-function toolMatchesCall(matcher: ToolMatcher, call: RuleCall): boolean {
+function toolMatchesCall(
+	matcher: ToolMatcher,
+	call: Pick<RuleCall, "nycodeName" | "claudeName" | "mcpAlias">,
+): boolean {
 	const foldedNycode = foldToolName(call.nycodeName);
 	const foldedClaude = call.claudeName ? foldToolName(call.claudeName) : undefined;
 	const foldedAlias = call.mcpAlias ? foldToolName(call.mcpAlias) : undefined;
@@ -301,6 +304,14 @@ function matchList(rules: readonly CompiledRule[], call: RuleCall): string | und
 		if (specifierMatchesCall(rule, call)) return rule.raw;
 	}
 	return undefined;
+}
+
+/** Whether a `deny` rule with no specifier names this tool, so no call to it can ever pass (`Bash(rm *)` does not). */
+export function isToolFullyDenied(
+	compiled: CompiledPermissionRules,
+	tool: { nycodeName: string; claudeName?: string },
+): boolean {
+	return compiled.deny.some((rule) => rule.specifier.kind === "any" && toolMatchesCall(rule.tool, tool));
 }
 
 /**

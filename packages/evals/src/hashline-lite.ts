@@ -4,7 +4,7 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { applyLineEdit, defineTool, formatTagged } from "@nycode/coding-agent";
+import { applyLineEdit, defineTool, formatTagged, withFileMutationQueue } from "@nycode/coding-agent";
 import { Type } from "typebox";
 
 /** The two tools of the hashline-lite arm: `read_tagged` and `edit_lines`, rooted at the session cwd. */
@@ -37,7 +37,10 @@ export function hashlineTools() {
 		),
 		async execute(_id, params, _signal, _onUpdate, ctx) {
 			const file = resolve(ctx.cwd, params.path);
-			await writeFile(file, applyLineEdit(await readFile(file, "utf8"), params));
+			// Parallel calls for one file must not read the same text and overwrite each other's edit.
+			await withFileMutationQueue(file, async () =>
+				writeFile(file, applyLineEdit(await readFile(file, "utf8"), params)),
+			);
 			return { content: [{ type: "text", text: `Edited ${params.path}` }], details: undefined };
 		},
 	});

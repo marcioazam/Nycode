@@ -106,7 +106,18 @@ export function parseJsonWithRepair<T>(json: string): T {
 export function parseToolCallArguments(json: string | undefined): Pick<ToolCall, "arguments" | "argumentsError"> {
 	if (!json?.trim()) return { arguments: {} };
 	try {
-		const parsed = parseJsonWithRepair<ToolCall["arguments"] | null>(json);
+		let parsed = parseJsonWithRepair<ToolCall["arguments"] | string | null>(json);
+		// Some models send the whole object as a JSON string: unwrap one level, and only when it holds an object.
+		if (typeof parsed === "string") {
+			try {
+				const inner: unknown = JSON.parse(parsed);
+				if (typeof inner === "object" && inner !== null && !Array.isArray(inner)) {
+					parsed = inner as ToolCall["arguments"];
+				}
+			} catch {
+				// Not JSON: the check below rejects the string as before.
+			}
+		}
 		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
 			throw new Error("Tool arguments must be a JSON object");
 		}

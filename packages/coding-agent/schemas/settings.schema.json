@@ -1751,6 +1751,86 @@
           "type": "boolean",
           "description": "Add outputSchema to the subagent tool: the child returns JSON validated by a structured_output tool. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_SCHEMA takes precedence.",
           "default": false
+        },
+        "checkpointShellChanges": {
+          "type": "boolean",
+          "description": "Include files changed by bash in git-checkpoint snapshots (git repositories only). Eval-gated, off by default. NYCODE_EXP_CHECKPOINT_SHELL takes precedence.",
+          "default": false
+        },
+        "compactPrecompute": {
+          "type": "boolean",
+          "description": "Compute the compaction summary in the background over the cached prefix before the threshold is reached. Eval-gated, off by default. NYCODE_EXP_COMPACT_PRECOMPUTE takes precedence.",
+          "default": false
+        },
+        "goalSessionJudge": {
+          "type": "boolean",
+          "description": "Judge /goal conditions with the session model over the session's cached prefix instead of a small model. Eval-gated, off by default. NYCODE_EXP_GOAL_SESSION_JUDGE takes precedence.",
+          "default": false
+        },
+        "goalStallOnRepeat": {
+          "type": "boolean",
+          "description": "Pause a /goal after 3 consecutive verdicts with the same reason. Eval-gated, off by default. NYCODE_EXP_GOAL_STALL takes precedence.",
+          "default": false
+        },
+        "outputTokenContinue": {
+          "type": "boolean",
+          "description": "Continue up to twice when a reply stops at the output token limit. Eval-gated, off by default. NYCODE_EXP_OUTPUT_CONTINUE takes precedence.",
+          "default": false
+        },
+        "subagentMaxTurnsSummary": {
+          "type": "boolean",
+          "description": "Give a subagent that reaches maxTurns one final tool-less turn to summarize its work. Eval-gated, off by default. NYCODE_EXP_MAXTURNS_SUMMARY takes precedence.",
+          "default": false
+        },
+        "editMissHint": {
+          "type": "boolean",
+          "description": "When edit cannot find oldText, add the likely matching lines or note that newText is already present. Eval-gated, off by default. NYCODE_EXP_EDIT_MISS_HINT takes precedence.",
+          "default": false
+        },
+        "hideDeniedTools": {
+          "type": "boolean",
+          "description": "Leave tools denied by a permissions.deny rule without specifier out of the tools sent to the model. Eval-gated, off by default. NYCODE_EXP_HIDE_DENIED_TOOLS takes precedence.",
+          "default": false
+        },
+        "openaiLowVerbosity": {
+          "type": "boolean",
+          "description": "Send text.verbosity low to GPT-5 and later models on the OpenAI and Azure OpenAI Responses APIs. Eval-gated, off by default. NYCODE_EXP_OPENAI_LOW_VERBOSITY takes precedence.",
+          "default": false
+        },
+        "gptPrompt": {
+          "type": "boolean",
+          "description": "Use the GPT-tuned base instructions when the session model is a GPT model. Eval-gated, off by default. NYCODE_EXP_GPT_PROMPT takes precedence.",
+          "default": false
+        },
+        "applyPatch": {
+          "type": "boolean",
+          "description": "Give GPT-5 and later models an apply_patch tool in place of edit and write. Eval-gated, off by default. NYCODE_EXP_APPLY_PATCH takes precedence.",
+          "default": false
+        },
+        "forkNotice": {
+          "type": "boolean",
+          "description": "After a fork with background subagent runs still active, tell the model where their results will arrive. Eval-gated, off by default. NYCODE_EXP_FORK_NOTICE takes precedence.",
+          "default": false
+        },
+        "modelIdentity": {
+          "type": "boolean",
+          "description": "State the session model's provider and id in a dynamic system prompt section. Eval-gated, off by default. NYCODE_EXP_MODEL_IDENTITY takes precedence.",
+          "default": false
+        },
+        "compactRunsCheckpoint": {
+          "type": "boolean",
+          "description": "After compaction, list the background subagent runs still active with their ids. Eval-gated, off by default. NYCODE_EXP_COMPACT_RUNS takes precedence.",
+          "default": false
+        },
+        "subagentCacheAffinity": {
+          "type": "boolean",
+          "description": "Send subagent requests with the parent session's prompt cache key. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_CACHE_AFFINITY takes precedence.",
+          "default": false
+        },
+        "instructionDiff": {
+          "type": "boolean",
+          "description": "When project instruction files change mid-session, send the model a unified diff instead of the whole section. Eval-gated, off by default. NYCODE_EXP_INSTRUCTION_DIFF takes precedence.",
+          "default": false
         }
       }
     },

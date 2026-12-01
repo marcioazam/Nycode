@@ -5,6 +5,7 @@ import { SettingsManager } from "../src/core/settings-manager.ts";
 import type { StatusIndicator } from "../src/modes/interactive/components/status-indicator.ts";
 import type { TreeSelectorComponent } from "../src/modes/interactive/components/tree-selector.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
+import { lifecycleMethods } from "../src/modes/interactive/mode-actions/lifecycle.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 import { assistantMsg, userMsg } from "./utilities.ts";
 
@@ -140,5 +141,139 @@ describe("InteractiveMode tree navigation availability", () => {
 		expect(ui.clearStatusIndicator).not.toHaveBeenCalled();
 		expect(ui.defaultEditor.onEscape).toBe(onEscape);
 		expect(ui.session.navigateTree).not.toHaveBeenCalled();
+	});
+});
+
+// Esc retracts an unanswered prompt only when nothing but one empty aborted reply follows it (finding 03).
+describe("InteractiveMode Esc retract guards", () => {
+	const abortedReply = (content: ReturnType<typeof assistantMsg>["content"] = []) => ({
+		...assistantMsg(""),
+		content,
+		stopReason: "aborted" as const,
+	});
+
+	function createEscUI(options: { streaming?: boolean; editor?: string; after?: (sm: SessionManager) => void }) {
+		const sessionManager = SessionManager.inMemory();
+		const userId = sessionManager.appendMessage(userMsg("question"));
+		options.after?.(sessionManager);
+		let editorText = options.editor ?? "";
+		const ui = {
+			sessionManager,
+			session: {
+				isStreaming: options.streaming ?? true,
+				abort: vi.fn(async () => {}),
+				navigateTree: vi.fn(async () => ({ cancelled: false, editorText: "question" })),
+			},
+			editor: { getText: () => editorText, setText: vi.fn((text: string) => (editorText = text)) },
+			chatContainer: { clear: vi.fn() },
+			renderInitialMessages: vi.fn(),
+			showError: vi.fn(),
+			clearAllQueues: () => ({ steering: [], followUp: [] }),
+			updatePendingMessagesDisplay: vi.fn(),
+		};
+		const esc = async () => {
+			lifecycleMethods.restoreQueuedMessagesToEditor.call(ui as never, { abort: true });
+			await vi.waitFor(() => expect(ui.session.abort).toHaveBeenCalled());
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		};
+		return { ui, userId, esc, typeDuringAbort: (text: string) => (editorText = text) };
+	}
+
+	it("retracts the user message when one empty aborted reply follows it", async () => {
+		const { ui, userId, esc } = createEscUI({ after: (sm) => sm.appendMessage(abortedReply()) });
+		await esc();
+		expect(ui.session.navigateTree).toHaveBeenCalledWith(userId, { reason: "retract" });
+		expect(ui.editor.setText).toHaveBeenCalledWith("question");
+		expect(ui.chatContainer.clear).toHaveBeenCalled();
+	});
+
+	it("counts thinking-only output as no answer", async () => {
+		const thinking = [{ type: "thinking" as const, thinking: "hmm" }];
+		const { ui, esc } = createEscUI({
+			after: (sm) =>
+				sm.appendMessage(abortedReply(thinking as unknown as ReturnType<typeof assistantMsg>["content"])),
+		});
+		await esc();
+		expect(ui.session.navigateTree).toHaveBeenCalled();
+	});
+
+	it.each([
+		["partial text", (sm: SessionManager) => sm.appendMessage(abortedReply(assistantMsg("par").content))],
+		["a completed reply", (sm: SessionManager) => sm.appendMessage(assistantMsg("done"))],
+		[
+			"a tool call",
+			(sm: SessionManager) =>
+				sm.appendMessage(
+					abortedReply([{ type: "toolCall", id: "1", name: "read", arguments: {} }] as unknown as ReturnType<
+						typeof assistantMsg
+					>["content"]),
+				),
+		],
+		[
+			"a bash execution after the aborted reply",
+			(sm: SessionManager) => {
+				sm.appendMessage(abortedReply());
+				sm.appendMessage({
+					role: "bashExecution",
+					command: "ls",
+					output: "",
+					exitCode: 0,
+					cancelled: false,
+					truncated: false,
+					timestamp: Date.now(),
+				});
+			},
+		],
+		[
+			"two replies",
+			(sm: SessionManager) => {
+				sm.appendMessage(abortedReply());
+				sm.appendMessage(abortedReply());
+			},
+		],
+		["no reply at all", () => {}],
+	])("does nothing with %s", async (_name, after) => {
+		const { ui, esc } = createEscUI({ after });
+		await esc();
+		expect(ui.session.abort).toHaveBeenCalled();
+		expect(ui.session.navigateTree).not.toHaveBeenCalled();
+		expect(ui.editor.setText).not.toHaveBeenCalled();
+	});
+
+	it("does nothing when the editor has text", async () => {
+		const { ui, esc } = createEscUI({ editor: "draft", after: (sm) => sm.appendMessage(abortedReply()) });
+		await esc();
+		expect(ui.session.abort).toHaveBeenCalled();
+		expect(ui.session.navigateTree).not.toHaveBeenCalled();
+	});
+
+	it("does nothing when the user typed while the abort settled", async () => {
+		const { ui, esc, typeDuringAbort } = createEscUI({ after: (sm) => sm.appendMessage(abortedReply()) });
+		ui.session.abort.mockImplementation(async () => {
+			typeDuringAbort("typed meanwhile");
+		});
+		await esc();
+		expect(ui.session.navigateTree).not.toHaveBeenCalled();
+		expect(ui.editor.setText).not.toHaveBeenCalled();
+	});
+
+	it("only aborts when nothing is streaming (second Esc)", async () => {
+		const { ui, esc } = createEscUI({ streaming: false, after: (sm) => sm.appendMessage(abortedReply()) });
+		await esc();
+		expect(ui.session.navigateTree).not.toHaveBeenCalled();
+	});
+
+	it("keeps the editor and shows the error when navigation fails or is cancelled", async () => {
+		const failing = createEscUI({ after: (sm) => sm.appendMessage(abortedReply()) });
+		failing.ui.session.navigateTree.mockRejectedValue(new Error("busy"));
+		await failing.esc();
+		expect(failing.ui.showError).toHaveBeenCalledWith("busy");
+		expect(failing.ui.editor.setText).not.toHaveBeenCalled();
+
+		const cancelled = createEscUI({ after: (sm) => sm.appendMessage(abortedReply()) });
+		cancelled.ui.session.navigateTree.mockResolvedValue({ cancelled: true, editorText: "" });
+		await cancelled.esc();
+		expect(cancelled.ui.editor.setText).not.toHaveBeenCalled();
+		expect(cancelled.ui.chatContainer.clear).not.toHaveBeenCalled();
 	});
 });

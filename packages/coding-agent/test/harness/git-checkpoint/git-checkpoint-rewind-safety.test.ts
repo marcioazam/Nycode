@@ -108,6 +108,7 @@ async function startSession(opts: SessionOpts = {}) {
 			getSessionFile: () => sessionFile,
 			getEntries: () => entries,
 			getBranch: () => branch,
+			getLeafId: () => (branch.at(-1) as { id: string } | undefined)?.id ?? null,
 		},
 	};
 
