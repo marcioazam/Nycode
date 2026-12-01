@@ -25,7 +25,10 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
    core e não como extensão". Decisão autônoma (preferência de 2026-11-15, sem pergunta): o código novo desta auditoria
    mora no núcleo (`packages/coding-agent/src/core/…`, `packages/tui`, `packages/ai`); as extensões que já existiam ficam
    só com a ligação (registrar comandos e hooks que chamam o núcleo). Migrar extensões inteiras preexistentes para o
-   núcleo fica fora: é uma refatoração maior que a auditoria e não foi pedida explicitamente.
+   núcleo fica fora: é uma refatoração maior que a auditoria e não foi pedida explicitamente. Revisto na rodada de
+   fechamento (2026-12-01): a regra vale para todo código desta auditoria, inclusive o da rodada de fechamento (ver
+   "Rodada de fechamento"); as extensões preexistentes que esta auditoria não tocou continuam onde estão, e mover cada
+   uma é trabalho próprio, sem achado que o peça.
 7. CHANGELOG (`packages/*/CHANGELOG.md`, `## [Unreleased]`) é escrito pela sessão principal no fim, não pelos workers.
 
 ## Regras para os workers (verbatim do AGENTS.md do repositório)
@@ -102,7 +105,7 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   `appendEntry` (entradas que nunca vão ao modelo, então o filtro no hook `context` não é necessário) e volta em
   `session_start`/`session_tree`. O prefixo quente da sessão continua reaproveitado no modo contextual. Contratos de
   teste mudados: `btw.test.ts` reescrito para o fluxo novo; `ui/index.test.ts` lista os comandos `btw:*` e o stub de
-  `ctx` ganhou `sessionManager`. Verificação interativa em tmux não rodou: exigiria chamada paga a um provedor real.
+  `ctx` ganhou `sessionManager`. Verificação interativa em tmux feita na rodada de fechamento (ver lá).
 
 - Achado 08: o input mascarado já existia (`Input.mask`, usado pelo login para chaves de API); a lacuna real era o
   segredo sobrar no desfazer/kill ring do mesmo `Input` reaproveitado num prompt seguinte sem máscara — `Input.clear()`
@@ -166,8 +169,8 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   `memory_search` (FTS5 trigram em `.index.sqlite` `0600` ao lado das notas, `hit_count`/`last_hit_at`) com exposição
   `deferred`, leitura `nota#seção` e redação de `<private>`. O teste do `tool-guards` que exigia zero hooks com as
   flags desligadas passou a aceitar os 3 hooks inertes das guardas de conteúdo (a flag só é legível no
-  `session_start`). Não feito, por não ter onde se aplicar: a máquina de estados de arquivamento pós-compactação
-  (`ArchiveOutcome`) — a memória do nycode não arquiva nada na compactação.
+  `session_start`). A máquina de estados do arquivamento pós-compactação (`ArchiveOutcome`) entrou na rodada de
+  fechamento, aplicada ao arquivo da compactação do achado 12 (ver lá).
 
 - Achado 15: feitos `timeout_ms` (aviso pela inbox a 80%, parada como no `/tasks` a 100%, resultado parcial com
   `exitCode` 0 como o teto de `maxTurns`), teto de ferramentas por interseção carregado no env
@@ -233,6 +236,82 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   falam HTTP), então seria código sem consumidor. O detector de cache quebrado por mensagens efêmeras já é coberto
   pela atribuição `prefix_mutation` do B-10. `session/load`, `listSessions` e `setSessionMode` continuam fora: as
   capacidades anunciam `loadSession: false`, e o cliente não os pede.
+
+## Rodada de fechamento (2026-12-01)
+
+O avaliador do objetivo ("audit completo 100% sem pendências, gaps ou bugs") recusou os "não feitos" da primeira
+passada. Cada um foi refeito ou revisto contra o código atual. Todo código novo mora no núcleo (decisão 6), atrás da
+flag do achado quando muda prompt ou schema.
+
+Feitos (commits `cf98ed1a5`, `9102e3c7c`, `35f57298f`):
+
+- `ArchiveOutcome` (achados 12 e 19): `core/context-history/archive.ts` `recordArchive()` devolve
+  `confirmed`/`failed`/`unknown`/`unavailable` e nunca lança (disco cheio dá `unknown`; symlink com `O_NOFOLLOW`
+  dá `failed`); `archiveNote()` põe o estado no resumo da compactação, para o modelo saber se o texto integral pode
+  ser buscado no `compaction_archive`. Atrás de `experimental.layeredCompaction`.
+- Dobra tier-1 (achado 12), antes recusada: `core/context-history/fold.ts` `planFold` (gatilho a 60% do limiar de
+  compactação, mínimo de 8k tokens dobrados, mantém os 20k tokens mais recentes, nunca o turno 0 nem um bloco já
+  dobrado). `agent-session.ts` `_foldOldTurns()` roda depois da microcompactação local: resume a faixa com as regras
+  de preservação, arquiva o original e grava `context_edit` (a entrada que a microcompactação já usa, então não
+  precisou de entrada nova na sessão). O argumento antigo (o cache depois do ponto dobrado se perde) continua
+  verdadeiro; o ganho é adiar a compactação global, que perde o cache inteiro. Atrás de `layeredCompaction`.
+- sPTC (achado 16), antes recusado: `core/codemode/speculation.ts`. Só chamadas de `read`/`grep`/`find`/`ls` com
+  argumentos literais (no máximo 8 por script) começam antes de o script rodar; o resultado só é usado se os quatro
+  invariantes valem: época de mutação (qualquer chamada que não é só-leitura invalida tudo), política (o `decide` do
+  guard e o token de estado de permissão iguais aos da especulação), `stat` do arquivo igual e consumo único. Atrás
+  de `experimental.codemodeV2`.
+- Ponte de CLI (achado 20), antes recusada por não ter consumidor: o consumidor real é o transporte stdio do MCP,
+  que herdava o `process.env` inteiro. `core/cli-bridge/env.ts` `sanitizeCliChildEnv` tira segredos, marcadores de
+  sessão (`NYCODE_SUBAGENT*`, `NYCODE_PERMISSION_MODE`, `NYCODE_BYPASS_*`, `NYCODE_PLAN_*`, `NYCODE_PARENT_*`,
+  `NYCODE_MAX_BUDGET_USD`) e desvios de armazenamento; ligado por `NYCODE_MCP_ENV_FILTER=1` (opt-in: servidores que
+  dependem de uma variável herdada precisam declará-la no `env` do servidor). `core/cli-bridge/cache-bust.ts`
+  `CacheBustTracker`: uma extensão cujo hook `context` injeta mensagens antes da última mensagem do usuário quebra o
+  cache do prefixo; o runner avisa uma vez por extensão. Os limites de custo e tempo da ponte já existem por outro
+  caminho: `NYCODE_MAX_BUDGET_USD` (sessão e filhos) e `timeout_ms` dos subagentes (B-05); um filho MCP não gasta
+  tokens.
+- PDF (achado 10), no lugar do `unpdf`: strings hex e `ToUnicode` CMaps (`bfchar`, `bfrange` com destino ou lista,
+  largura do código pelo `codespacerange`). PDFs de LaTeX, Word e navegadores (fontes CID) agora dão texto.
+  Atalho registrado no código: os mapas de todas as fontes são unidos (o primeiro vence), não resolvidos por fonte.
+  Readability/linkedom/turndown continuam fora: o achado 10 os cita para HTML, que o extrator de conteúdo principal
+  cobre sem as três dependências.
+- ACP (achado 20): `session/load` (reabre a sessão salva pelo id, repete a conversa como `user_message_chunk`,
+  `agent_message_chunk`, `agent_thought_chunk`, `tool_call` e `tool_call_update` concluídos; avisos só ao vivo não
+  são repetidos, como pede o protocolo) e `session/set_mode` (`default`, `acceptEdits`, `plan`; muda
+  `NYCODE_PERMISSION_MODE` do processo, sobe a época de permissão e manda `current_mode_update`). `loadSession`
+  passou a `true`. Fontes: agentclientprotocol.com/protocol/session-setup e /protocol/session-modes (consultadas
+  2026-12-01; a página de modos avisa que os métodos de modo serão trocados por Session Config Options).
+- `/btw` em tmux (achado 02): sessão `btw-e2e`, `claude-haiku-4-5` por OAuth, num diretório com `notes.txt`. Passaram
+  a pergunta, o seguimento na thread, `alt+w`, `Esc`, `/btw:tangent`, `alt+/` e `/btw:clear`. O E2E achou um bug: a
+  cada início, "Extension shortcut conflict: 'alt+/' is built-in shortcut for app.btw.toggleFocus". Corrigido:
+  `registerShortcut` aceita `keybinding` (o id que o atalho implementa), e o runner não avisa quando o id é o mesmo
+  do atalho nativo; teste em `test/extensions-runner.test.ts`.
+
+Revistos, já cobertos no código (o registro anterior estava errado ou incompleto):
+
+- `web_fetch` no gate: já é guardado. `claude-tool-names.ts` mapeia `web_fetch` para `WebFetch`, que está em
+  `GUARDED_TOOLS` (`gate.ts`), e as regras `WebFetch(domain:...)` são avaliadas em `rules/evaluate.ts`.
+- Dreno em `agent_before_settle` (achado 15): o dreno headless existe (`subagent/settle/index.ts`,
+  `NYCODE_SUBAGENT_HEADLESS_SETTLE=1`, auditoria ZCode, achado 25), e o agrupamento de conclusões é o
+  `NotificationCoalescer` da `main`.
+- `contentRows` (achado 08): o único painel recortado que recebe mouse, o `SettingsList`, já traduz `y` para o item
+  pela sua janela visível (`getVisibleRange`, `packages/tui/src/components/settings-list.ts`).
+
+Continuam fora, sem onde se aplicar (cada um seria código sem chamador, o que o contrato do repositório proíbe):
+
+- `partial_failure` (achado 09): o nycode não tem ferramenta de lote; o `edit` grava o arquivo uma vez, ou nada.
+- Proveniência SHA-256 de gramáticas WASM (achado 13): o próprio achado diz "caso passe a baixar no futuro"; o
+  `syntax-check` não baixa gramática.
+- `resumeFromRunId`/replay (achado 16): pertencem ao codemode do `packages/durable`, que o agente não usa.
+
+Mudanças de teste desta rodada (para o doces-ou-travessuras):
+
+- `test/suite/acp-mode.test.ts`: `loadSession: false` passou a `true`, porque agora o `session/load` existe.
+- `test/harness/acp/acp-permissions.test.ts`: o helper `turn()` zera as linhas de saída no começo. Sem isso, o
+  segundo turno do mesmo teste achava o `id: 1` do turno anterior, mandava o prompt para uma sessão já descartada e
+  a criação da sessão nova terminava dentro do teste seguinte (achado ao rodar o teste novo de `session/load`).
+  As asserções ficaram iguais; agora elas medem o turno certo.
+- `test/harness/context-history/fold.test.ts`: o tamanho do contexto vem do `usage` da última resposta, então o
+  teste de sessão dá 45k de `usage` a ela.
 
 ## Integração com a `main` (#465)
 
@@ -331,3 +410,5 @@ teste, com o contrato antigo e o novo:
 | 3 | B-09 (16) codemode: payloads, imagens aninhadas | feito (atrás de `experimental.codemodeV2`) | `core/codemode/payloads.ts`, `codemode/{index,tool,execute,precheck}.ts`; teste `codemode/payloads` (+ 274 dos testes de codemode, MCP e tool-search) |
 | 3 | B-10 (12) compactação: arquivo, regras, atribuição de cache | feito (arquivo e regras atrás de `experimental.layeredCompaction`; atribuição sempre ativa no `/diagnostico`) | `core/context-history/{archive,preservation,cache-miss}.ts`, `agent-session.ts`, `contexto/archive-tool.ts`, `diagnostico/{observabilidade/trilha,painel}.ts`; teste `context-history/context-history` (+ 312 de compactação, diagnóstico e contexto) |
 | 3 | B-11 (20) ACP: permissões, diffs, `auth_required` | feito (o achatamento de combinadores MCP veio da `main`, #465) | `modes/acp/{acp-permissions,acp-protocol,acp-mode}.ts`, `core/extensions/runner.ts` (exporta `noOpUIContext`); teste `acp/acp-permissions` (+ `suite/acp-mode`) |
+| 4 | Fechamento (12, 16, 19, 20, 10, 02) | feito | `core/context-history/{archive,fold}.ts`, `core/codemode/speculation.ts`, `core/cli-bridge/{env,cache-bust}.ts`, `mcp/runtime/runtime.ts`, `core/web/pdf.ts`, `modes/acp/{acp-mode,acp-protocol}.ts`, `core/extensions/{runner,types,loader}.ts`; testes `context-history/{context-history,fold}`, `codemode/speculation`, `cli-bridge/cli-bridge`, `web/web-v2`, `acp/acp-permissions`, `suite/acp-mode`, `extensions-runner`; E2E `/btw` em tmux |
+| 4 | Eval pareado das flags B | ver "Eval pareado" | braço `nycode-exp-audit` (`bench/arms.toml`), tier `pr` contra a baseline da `main` |

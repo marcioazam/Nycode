@@ -104,7 +104,7 @@ describe("runAcpMode", () => {
 			const byId = (id: number) => messages().find((m) => m.id === id);
 			expect(byId(0)?.result).toMatchObject({
 				protocolVersion: 1,
-				// session/load is offered since audit finding 20 (pi extensions): sessions can be reopened and replayed.
+				// session/load is offered since the extensions audit, finding 20: sessions can be reopened and replayed.
 				agentCapabilities: { loadSession: true },
 				authMethods: [],
 			});

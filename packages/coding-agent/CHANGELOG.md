@@ -60,6 +60,11 @@
 - More eval-gated `experimental.*` settings, off by default, each with its `NYCODE_EXP_*` variable: `searchV2` (grep/find wildcard guard, smart case, `exclude`, `cursor`, grouped rows, weak-result cap; finding 18), `lspV2` (honest diagnostic verdicts, wall budget with late delivery, dependents, rename/code action/navigation tools; finding 13), `contextIndex` (large tool output indexed with SQLite FTS5 and searched with `context_search`; finding 11), `contentGuards` (advisory on read/web_fetch text aimed at the model, stop on a write that wipes most of a curated document; finding 19), `memorySearch` (deferred `memory_search` with `note#section` reads; finding 19), `subagentV2` (`timeout_ms`, tool ceiling down the tree, `## Allowed edit surfaces`, harness-verified changed files; finding 15), `webV2` (main-content and local PDF extraction, sliced 0600 disk cache, the prompt step over the requested part with closing fence tags defused, refusal under `NYCODE_OFFLINE`; finding 10), `codemodeV2` (`payloads` read unescaped as `payloads.<key>`, missing-key preflight, nested tool images in the script result; finding 16), and `layeredCompaction` (full-text compaction archive with a deferred `compaction_archive` tool and preservation rules in the summary prompt; finding 12)
 - `/diagnostico` attributes prompt-cache misses to a model switch, a compaction, an expired TTL or a prefix change (finding 12)
 - ACP mode (finding 20): confirmations go to the client as `session/request_permission` on the running tool call (only an explicit allow passes), `edit` reports `diff` content, and a credential error is `auth_required`
+- ACP `session/load` (reopens a saved session and replays its conversation) and `session/set_mode` (`default`, `acceptEdits`, `plan`); `loadSession` is now advertised (finding 20)
+- With `experimental.layeredCompaction`, the oldest whole turns are folded into one summary block before a global compaction is due, and each compaction summary states whether its archive was written (finding 12, 19)
+- With `experimental.codemodeV2`, literal `read`/`grep`/`find`/`ls` calls of a codemode script start before the script runs; a result is used only if no mutation, policy change or file change happened in between (finding 16)
+- `NYCODE_MCP_ENV_FILTER=1` starts stdio MCP servers without inherited secrets and session markers (only their declared `env` added), and an extension whose `context` hook injects messages before the last user message is reported once as breaking the prompt cache (finding 20)
+- With `experimental.webV2`, PDFs with CID fonts (LaTeX, Word, browsers) yield text through their ToUnicode maps (finding 10)
 
 ### Changed
 
@@ -80,6 +85,7 @@
 
 ### Fixed
 
+- An extension shortcut that implements a built-in keybinding id (the `/btw` focus key, `alt+/`) no longer warns of a conflict at every start
 - Hardened `/diff` against Git flag injection and Trojan Source bidi `U+202E`, connected `--mcp-config`/`--strict-mcp-config`/`managed-mcp.json`, defaulted package installs to `--ignore-scripts`, pinned hostile env vars in `env-settings`, enforced `--mode json` exit code 1 on errors, fixed `git-checkpoint` empty baselines and `/fork`, and closed all 3 native guard breaches (`checkBash` secret reads, hard `edit` deny on credentials/keys, `PowerShell`/`Find`/`LS`/`WebFetch`/`Codemode`/`mcp__*` gating)
 - Fixed headless `-p` idle prefix overhead (`headless-lean`/`adddir` `addPromptSection`, `lsp` gating, deferred `monitor`), cached `/btw` prefix reuse, benign stderr-free `bash` exit code 1, graceful `SIGTERM` process-tree teardown, and Plan Mode skill path + `plan-gate` bash mutation invalidation
 - A failing spill write stream no longer crashes the process
