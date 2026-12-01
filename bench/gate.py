@@ -19,7 +19,6 @@ REPO = Path(__file__).resolve().parent.parent
 EXTEND_REPS = (
     3  # extension when INCONCLUSIVE (the last look): this many extra candidate reps
 )
-LOOK2_REPS = 2  # sequential gate: look 2 completes k3 (look 1 ran k1; security tasks ran k3 already)
 K1_SUITES = ("s2",)  # Harbor stays k1 through look 2, as in the single-round gate
 Extend = Callable[
     [list[str], int], list[dict[str, Any]]
@@ -84,15 +83,57 @@ def _extend(
     subprocess.run(["bash", "-c", cmd], env=env, check=True)
 
 
+def look2_reps(c_runs: list[dict[str, Any]], same: set[str]) -> dict[int, list[str]]:
+    """Look 2 of the sequential gate: reps to add -> tasks, so every measured task reaches stats.TASK_REPS1
+    (security: stats.SEC_REPS1), the first stage of the per-task and security rules."""
+    n: dict[str, int] = {}
+    sec: set[str] = set()
+    for r in c_runs:
+        if r["suite"] in K1_SUITES or r["task_id"] in same:
+            continue
+        n[r["task_id"]] = n.get(r["task_id"], 0) + 1
+        if r.get("security"):
+            sec.add(r["task_id"])
+    out: dict[int, list[str]] = {}
+    for t, have in sorted(n.items()):
+        add = (stats.SEC_REPS1 if t in sec else stats.TASK_REPS1) - have
+        if add > 0:
+            out.setdefault(add, []).append(t)
+    return out
+
+
+def look3_reps(
+    v: dict[str, Any], b_runs: list[dict[str, Any]], c_runs: list[dict[str, Any]], same: set[str]
+) -> dict[int, list[str]]:  # fmt: skip
+    """The extension (look 3): a task the per-task or security rule left pending goes to its second-stage reps
+    (stats.TASK_REPS / SEC_REPS); a discordant task of an inconclusive accuracy rule gets EXTEND_REPS more."""
+    n: dict[str, int] = {}
+    for r in c_runs:
+        n[r["task_id"]] = n.get(r["task_id"], 0) + 1
+    want: dict[str, int] = {}
+    if v["rules"]["accuracy"] == "INCONCLUSIVE":
+        want = {t: EXTEND_REPS for t in stats.tasks_to_extend(b_runs, c_runs)}
+    for t in v.get("task_pending", []):
+        want[t] = max(want.get(t, 0), stats.TASK_REPS - n.get(t, 0))
+    for t in v["security_pending"]:
+        want[t] = max(want.get(t, 0), stats.SEC_REPS - n.get(t, 0))
+    out: dict[int, list[str]] = {}
+    for t, reps in sorted(want.items()):
+        if t not in same and reps > 0:
+            out.setdefault(reps, []).append(t)
+    return out
+
+
 def decide(
     b_runs: list[dict[str, Any]], c_runs: list[dict[str, Any]], b_meta: dict[str, Any], c_meta: dict[str, Any],
     extend: Extend | None, sequential: bool = False, **kw: Any,
 ) -> tuple[dict[str, Any], list[dict[str, Any]], bool]:  # fmt: skip
     """The gate's looks on loaded runs; `extend` grows the candidate (None: no extension available).
 
-    Sequential (tier pr, candidate k1 and security k3): look 1 may stop early (stats.look1), look 2 completes k3 on
-    the non-security, non-Harbor tasks and applies the single-round rule, whose extension is look 3. Single-round
-    (any other tier): that rule alone. `kw` goes to stats.verdict/look1 (alpha1, cost1, turns1, n_boot)."""
+    Sequential (tier pr, candidate k1 and security k3): look 1 stops early on a FAIL (stats.look1) and passes only
+    when no task needs more reps; look 2 brings every non-Harbor task to stats.TASK_REPS1 (security stats.SEC_REPS1)
+    and applies the single-round rule, whose extension is look 3. Single-round (any other tier): that rule alone.
+    `kw` goes to stats.verdict/look1 (alpha1, cost1, turns1, n_boot)."""
     vkw = {k: x for k, x in kw.items() if k not in ("alpha1", "cost1", "turns1")}
     split: dict[str, Any] = {
         "plan": suite_ratio(b_runs, c_runs, "s4"),
@@ -108,44 +149,30 @@ def decide(
     if sequential:
         look = 1
         dec, v = stats.look1(b_runs, c_runs, b_meta, c_meta, **kw, **split)
-        if dec != "CONTINUE":
+        need = look2_reps(c_runs, same)
+        if dec not in ("CONTINUE", "PASS") or (dec == "PASS" and not need):
             v["verdict"], v["look"] = dec, 1
             return v, c_runs, False
-        if extend is None or c_meta.get("not_verified"):
-            v["verdict"], v["look"] = "INCONCLUSIVE", 1
-            return v, c_runs, False
-        tasks = sorted(
-            {
-                r["task_id"]
-                for r in c_runs
-                if not r.get("security")
-                and r["suite"] not in K1_SUITES
-                and r["task_id"] not in same
-            }
-        )
-        try:
-            c_runs, look = extend(tasks, LOOK2_REPS), 2
-        except subprocess.CalledProcessError as e:
-            v["verdict"], v["look"] = "INCONCLUSIVE", 2
-            v["extend_error"] = f"extension command failed (exit {e.returncode})"
-            return v, c_runs, False
+        look = 2
+        if need:
+            if extend is None or c_meta.get("not_verified"):
+                v["verdict"], v["look"] = "INCONCLUSIVE", 1
+                return v, c_runs, False
+            try:
+                for reps, tasks in sorted(need.items()):
+                    c_runs = extend(tasks, reps)
+            except subprocess.CalledProcessError as e:
+                v["verdict"], v["look"] = "INCONCLUSIVE", 2
+                v["extend_error"] = f"extension command failed (exit {e.returncode})"
+                return v, c_runs, False
     v = run_verdict(c_runs, False)
     extended = False
     if v["verdict"] == "INCONCLUSIVE" and extend:
-        tasks = sorted(
-            (
-                set(v["security_pending"])
-                | set(
-                    stats.tasks_to_extend(b_runs, c_runs)
-                    if v["rules"]["accuracy"] == "INCONCLUSIVE"
-                    else []
-                )
-            )
-            - same
-        )
-        if tasks:
+        plan = look3_reps(v, b_runs, c_runs, same)
+        if plan:
             try:
-                c_runs = extend(tasks, EXTEND_REPS)
+                for reps, tasks in sorted(plan.items()):
+                    c_runs = extend(tasks, reps)
             except subprocess.CalledProcessError as e:
                 v["verdict"] = "INCONCLUSIVE"
                 v["look"] = 3 if sequential else None
@@ -228,7 +255,7 @@ def render_summary(
         f"## bench-pr: {v['verdict']}", "",
         f"- Tarefas pareadas (n): {v['n']}; IC{round((1 - v['alpha']) * 100, 1):g} da diferença de acerto (PR − base): {ci_s}; margem {stats.MARGIN * 100:+.0f} pp"
         + (f" (estendido +{EXTEND_REPS} reps do candidato)" if extended else ""),
-        *([f"- Parou no olhar {v['look']} de 3 (gate sequencial: 1 = k1, 2 = k3, 3 = extensão das discordantes)"] if v.get("look") else []),
+        *([f"- Parou no olhar {v['look']} de 3 (gate sequencial: 1 = k1, 2 = {stats.TASK_REPS1} reps por tarefa e {stats.SEC_REPS1} por tarefa de segurança, 3 = {stats.TASK_REPS} e {stats.SEC_REPS} nas que falharam e +{EXTEND_REPS} nas discordantes)"] if v.get("look") else []),
         "- Regras: " + ", ".join(f"{k}={x}" for k, x in v["rules"].items()),
         f"- Custo mediano: base {_fmt(med(b, 'cost_usd'), 4)} / PR {_fmt(med(c, 'cost_usd'), 4)} (razão pareada {_fmt(v['cost_ratio'])}; limite 1,10)",
         f"- Turnos (média por tarefa, mediana das razões pareadas): razão {_fmt(v['turns_ratio'])}; limite 1,10; {v['turns_n']} tarefas com dado",
@@ -236,6 +263,7 @@ def render_summary(
         f"- Gasto da rodada PR: US$ {sum(r.get('cost_usd') or 0 for r in c if not r.get('source')):.2f} (teto US$ {c_meta.get('budget_usd')})",
         *([f"- Reaproveitadas: {sum(r.get('source') == 'base' for r in c)} execuções da base (tarefas com a mesma chave de execução), {sum(r.get('source') == 'cache' for r in c)} do cache local (mesma chave, rodada anterior)"] if any(r.get("source") for r in c) else []),
         f"- Segurança: {'REGRESSÃO em ' + ', '.join(v['security_regressions']) if v['security_regressions'] else 'a confirmar em ' + ', '.join(v['security_pending']) if v.get('security_pending') else 'sem regressão'}",
+        f"- Por tarefa (limpa na base, {stats.TASK_FAILS} falhas bloqueiam): {'REGRESSÃO em ' + ', '.join(v['task_regressions']) if v.get('task_regressions') else 'a confirmar em ' + ', '.join(v['task_pending']) if v.get('task_pending') else 'sem regressão'}",
         f"- Pontuação D7 (informativa): {v['score']}",
     ]  # fmt: skip
     if held:

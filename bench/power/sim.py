@@ -2,7 +2,7 @@
 
 Each arm's observed per-task rate is shrunk (Beta(0.5, 0.5) prior) so no task sits on an exact 0 or 1, the ny rates are
 shifted until the mean gap equals the target, then tasks are drawn with replacement and k Bernoulli runs per arm per
-task. Per simulated round two decisions: P(ahead) >= 0.80 and "strong" (90% interval lower bound > 0).
+task. Per simulated round two decisions: P(ahead) >= stats.AHEAD_P and "strong" (90% interval lower bound > 0).
 
 Inside the simulation the "strong" decision uses the normal approximation of the task-clustered bootstrap (mean/se of
 the per-task differences). P(ahead) uses the real rule, `stats.prob_superior`, with SIM_BOOT resamples instead of
@@ -21,12 +21,12 @@ from bench.tools import gate_sim
 PRIOR = 0.5  # legacy Beta(0.5, 0.5) (Jeffreys): rate = (passes + 0.5) / (runs + 1); eb=False
 DEFAULT_DELTAS, DEFAULT_KS, DEFAULT_NS = "0,0.03,0.05,0.08", "1,2,3", "24,49,73"
 N_SIMS = 2000
-SIM_BOOT = 100  # resamples per simulated round for P(ahead); noise ~0.04 around the 0.80 threshold
+SIM_BOOT = 100  # resamples per simulated round for P(ahead); noise ~0.04 around the stats.AHEAD_P threshold
 TOL = 0.005  # warn when the reachable gap strays this far from the target
 
 
 class Power(NamedTuple):
-    p80: float  # share of simulated rounds with P(ahead) >= 0.80
+    p80: float  # share of simulated rounds with P(ahead) >= stats.AHEAD_P (field name kept from the 0.80 rule)
     ci90: float  # share with the 90% interval lower bound > 0
     effective: float = 0.0  # mean(shifted ny) - mean(ref) actually simulated
 
@@ -122,11 +122,11 @@ def render(data: dict[str, Any]) -> str:
         "",
         (
             f"{data['tasks']} tarefas observadas; taxas encolhidas por prior Beta ajustado por máxima verossimilhança às tarefas de cada braço; {data['sims']} simulações por célula; "
-            "semente fixa. P≥0,80: fração das simulações com P(à frente) ≥ 0,80; IC90>0: fração com limite inferior do IC90 > 0 "
+            f"semente fixa. {stats.AHEAD_LABEL}: fração das simulações com P(à frente) ≥ {stats.AHEAD_P:.2f}; IC90>0: fração com limite inferior do IC90 > 0 "
             "(aproximação normal do bootstrap por tarefa)."
         ),
         "",
-        "| Δ alvo | Δ efetivo | k | n | poder P≥0,80 | poder IC90>0 |",
+        f"| Δ alvo | Δ efetivo | k | n | poder {stats.AHEAD_LABEL} | poder IC90>0 |",
         "|---|---|---|---|---|---|",
     ]  # fmt: skip
     for c in data["cells"]:
@@ -148,7 +148,7 @@ def render(data: dict[str, Any]) -> str:
     if any(c["delta"] == 0 for c in data["cells"]):
         out += [
             "",
-            'Δ = 0 mostra a taxa de falso positivo: poder P≥0,80 é a fração de rodadas sem diferença real que mesmo assim dizem "à frente".',
+            f'Δ = 0 mostra a taxa de falso positivo: poder {stats.AHEAD_LABEL} é a fração de rodadas sem diferença real que mesmo assim dizem "à frente".',
         ]
     out += [
         "",

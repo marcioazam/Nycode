@@ -21,12 +21,13 @@ geometric mean).
 
 ## Regra de afirmação e poder
 
-- **À frente** numa métrica: P(Nycode pré-migração melhor que a referência | dados) ≥ 0,80. P vem de `stats.prob_superior`:
+- **À frente** numa métrica: P(Nycode pré-migração melhor que a referência | dados) ≥ `stats.AHEAD_P` = 0,90 (0,80 até
+  2026-12-01; RUNBOOK "Regra de 90% pré-registrada"). P vem de `stats.prob_superior`:
   bootstrap pareado agrupado por tarefa (reamostra tarefas; dentro da tarefa vale a média das k repetições),
   semente fixa, 10 000 reamostras. Só médias estritamente melhores contam: empate vale 0, não 0,5 (com meio
   ponto, 1 vitória entre 41 zeros dava P≈0,82 e, sob H0 em dados esparsos, a taxa de P≥0,80 chegava a 26–29%
   contra 20% nominal); empate exato total dá P = 0. Aparece ao lado do IC90 BCa em `metrics` e no placar
-  (`scoreboard`, Markdown e JSON: `p_rate`, `p_cost`, `p_wall`), coluna "à frente (P≥0,80)?" sim/não/–.
+  (`scoreboard`, Markdown e JSON: `p_rate`, `p_cost`, `p_wall`), coluna "à frente (P≥0,90)?" sim/não/–.
   Em custo, tempo, tokens, falso sucesso e erro de ferramenta menor é melhor (razões entram como log). Métricas
   neutras (desistência honesta, pergunta ao usuário) não têm veredito (–).
 - **Multiplicidade**: com dezenas de métricas a 80% cada, algumas passam por acaso. Pré-registradas, as únicas com

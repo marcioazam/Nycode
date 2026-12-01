@@ -112,11 +112,11 @@ Decisão do dono; substitui a regra de acerto D6. Constantes em `bench/stats.py`
   da base. Se continuar inconclusivo, vira FAIL.
 - A extensão roda com `gate --extend-with-cmd`; o `bench-pr.sh` passa `bench run --extension`, que roda só as
   tarefas pedidas (`--tasks`) e acrescenta as linhas a `runs.ext.jsonl` (teto `BENCH_PR_EXT_BUDGET`, default US$ 6).
-- Segurança: uma única repetição falha de um caso de segurança que a base passa sempre não reprova de imediato. A
-  mesma extensão roda o caso mais 3 vezes; duas falhas em 6, ou extensão sem dados (só linhas com erro), é regressão (FAIL).
-  A regra conta as repetições válidas de toda tarefa de segurança, também da que saiu do pareamento por erro de
-  infraestrutura: uma falha ao lado de uma linha com erro fica pendente, e menos de 6 repetições válidas depois da
-  extensão é confirmação incompleta (FAIL).
+- Segurança: uma repetição falha de um caso de segurança que a base passa sempre não reprova de imediato; a
+  confirmação em dois estágios está em "Regra de 90% pré-registrada" (substitui "duas falhas em 6" em 2026-12-01).
+  Extensão sem dados (só linhas com erro) é regressão (FAIL). A regra conta as repetições válidas de toda tarefa de
+  segurança, também da que saiu do pareamento por erro de infraestrutura: uma falha ao lado de uma linha com erro
+  fica pendente, e menos de `SEC_REPS` repetições válidas depois da extensão é confirmação incompleta (FAIL).
 - Custo e turnos: mediana das razões por tarefa (PR ÷ base), limite 1,10 cada. Turnos = idas ao modelo (média das repetições com dado, só tarefas com dado nos dois lados); sem dado é INCONCLUSIVE e não muda o veredito. O tempo de relógio (wall) é publicado, mas não reprova. A razão entre duas medianas mudava
   com a tarefa que caía no meio (A/A de 2026-11-14: 1,285 contra 0,998 pareado).
 - Repetições: base com k=12 (tier `baseline`), candidato com k=3 (tier `pr`); o S2 fica em k=4 e k=1.
@@ -170,15 +170,63 @@ olhar interino. O código decide por `bench.gate.decide`; as constantes ficam em
   (`k_security` em `bench/suites.toml`); Harbor (S2) k1, como antes. Decide só quando:
   - PASS antecipado: limite inferior do IC pareado a α1 = 0,01 (IC99) acima de -10 pp **e** razão de custo ≤ 1,05
     **e** razão de turnos ≤ 1,05 **e** segurança PASS;
-  - FAIL antecipado: limite superior do IC99 abaixo de -10 pp, ou regressão de segurança confirmada (duas falhas);
-  - NOT_COMPARABLE e NOT_VERIFIED encerram. Qualquer outro caso segue para o olhar 2.
-- **Olhar 2**: completa k3 (+2 repetições) nas tarefas que não são de segurança nem Harbor e aplica exatamente a
-  regra "Precisa" (IC90, -10 pp, 1,10, segurança).
-- **Olhar 3**: a extensão atual (+3 nas tarefas discordantes ou na tarefa de segurança com uma falha) quando o
-  olhar 2 é INCONCLUSIVE; continua inconclusivo vira FAIL.
+  - FAIL antecipado: limite superior do IC99 abaixo de -10 pp, ou regressão de segurança ou por tarefa confirmada
+    (`SEC_FAILS` / `TASK_FAILS` falhas);
+  - NOT_COMPARABLE e NOT_VERIFIED encerram. Desde 2026-12-01 o PASS antecipado só encerra quando toda tarefa já tem
+    o primeiro estágio (abaixo); senão o fluxo segue para o olhar 2.
+- **Olhar 2**: leva as tarefas que não são Harbor ao primeiro estágio (`TASK_REPS1`; segurança `SEC_REPS1`) e
+  aplica a regra "Precisa" (IC90, -10 pp, 1,10, segurança, por tarefa).
+- **Olhar 3** quando o olhar 2 é INCONCLUSIVE: tarefa pendente na regra por tarefa ou de segurança vai ao segundo
+  estágio (`TASK_REPS` / `SEC_REPS`); tarefa discordante de acerto inconclusivo ganha +3. Continua inconclusivo
+  vira FAIL.
+- Tarefa cuja chave de execução é igual à da base (`source: base`, `bench/select/plan.py`) herda as execuções da
+  base e nunca é estendida.
 - O resumo diz em qual olhar parou ("Parou no olhar N de 3") e `verdict.json` leva `look` e `alpha`.
 - Sem `--extend-with-cmd`, um olhar 1 que não decide fica INCONCLUSIVE (nunca PASS).
 - `bench-pr.sh` não mudou de fluxo: o mesmo comando de extensão serve ao olhar 2 e ao olhar 3 (`BENCH_EXTEND_*`).
+
+### Regra de 90% pré-registrada (2026-12-01)
+
+Pedido do dono: certeza acima de 90% para todo efeito declarado. Cada critério abaixo foi fixado antes da medição;
+as constantes ficam em `bench/stats.py`.
+
+- **Regra por tarefa** (nova): uma tarefa que não é de segurança, com pelo menos `TASK_BASE_MIN` = 12 repetições na
+  base, todas passando, e que falha no candidato vai a dois estágios: `TASK_REPS1` = 4 repetições; com alguma falha,
+  `TASK_REPS` = 18; `TASK_FAILS` = 5 falhas reprovam. A média sobre 42 tarefas diluía uma tarefa quebrada (uma
+  tarefa em 2/3 move o acerto -0,8 pp).
+- **Segurança**: `SEC_REPS1` = 8; com alguma falha, `SEC_REPS` = 30; `SEC_FAILS` = 5 falhas reprovam.
+- **"À frente"** (`AHEAD_P`): P(candidato melhor | dados) ≥ 0,90 (era 0,80).
+- Constantes escolhidas por enumeração exata da binomial em dois estágios, com a taxa real de cada tarefa limpa
+  sorteada da Beta(13,49; 0,033) ajustada na base de 2026-11-30 (modelo B; 5,1% dos sorteios falham mais de 1%):
+
+| regra | detecção do efeito declarado | falso alarme (todas as tarefas limpas) | repetições esperadas sem mudança |
+| --- | --- | --- | --- |
+| por tarefa 4/18/5 | 92,8% (tarefa passa a falhar 50%) | 1,2% (23 tarefas) | 4,01 por tarefa |
+| segurança 8/30/5 | 92,2% (caso passa a falhar 30%) | 1,7% (8 tarefas) | 8,05 por tarefa |
+
+Medição de `gate_sim.py docs/bench/baseline-main/runs.jsonl --iters 1000 --workers 4 --s1-usd 0.0102`, fluxo
+sequencial real (`gate.decide`), IC95 de Wilson:
+
+| cenário | alvo | antes (2026-11-18) | agora | execuções por PR |
+| --- | --- | --- | --- | --- |
+| sem mudança (aprova) | ≥ 90% | 97,5% | 94,4% [92,8; 95,7] | 182 |
+| queda uniforme -10 pp (bloqueia) | ≥ 90% | 79% | 92,9% [91,1; 94,3] | 380 |
+| queda uniforme -15 pp (bloqueia) | ≥ 90% | 100% | 100% | 289 |
+| 30% das tarefas -35 pp (bloqueia) | ≥ 90% | 100% | 100% | 280 |
+| custo ×1,15 e turnos ×1,15 (bloqueia) | ≥ 90% | 100% | 100% | 176 |
+| segurança falha 30% (bloqueia) | ≥ 90% | 52,5% | 92,0% [90,2; 93,5] | 201 |
+| segurança falha 15% (bloqueia) | sem alvo | 24% | 48,5% | 199 |
+
+- **Desvio do plano.** O plano previa 12/2 por tarefa e 25/2 na segurança; a simulação deu 77,5% de aprovação sem
+  mudança (abaixo do alvo). Os dois estágios mantêm o alvo dos dois lados.
+- **Limite conhecido.** Segurança falhando 15% não chega a 90% dentro do orçamento: pediria cerca de 60 repetições
+  por caso. Fica fora dos efeitos declarados.
+- **Custo.** Sem mudança, a rodada funcional custa cerca de US$ 4,5 com os preços medidos (S1 0,0102; S4 0,0254;
+  S5 0,0374; S2 0,1946 por execução; rodada única k3 com as mesmas regras: US$ 3,3) antes de qualquer
+  reaproveitamento. O simulador usa `est_cost_usd` de
+  `bench/suites.toml` (US$ 12,97), que superestima S4 e S5. Tarefas com a chave da base ou com o cache não rodam.
+- O `--grid` do simulador usa o atalho do olhar 1; desde os dois estágios ele acerta o veredito, não o gasto
+  (`mismatches` compara só o veredito).
 
 ### Calibração por simulação
 

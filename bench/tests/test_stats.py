@@ -98,8 +98,13 @@ def test_no_turns_data_is_inconclusive_rule_only() -> None:
 
 def test_fail_security() -> None:
     base = mk(T, security={"t1"})
-    two = mk(dict(T, t1=1), security={"t1"})  # two failed reps: a regression at once
-    v = stats.verdict(base, two, META, META)
+    many = mk(dict(T, t1=3 - stats.SEC_FAILS), security={"t1"}, reps=stats.SEC_FAILS)
+    many = [r for r in many if r["task_id"] == "t1"] + [
+        r for r in mk(T) if r["task_id"] != "t1"
+    ]
+    v = stats.verdict(
+        base, many, META, META
+    )  # SEC_FAILS failed reps: a regression at once
     assert v["security_regressions"] == ["t1"]
     assert v["verdict"] == "FAIL" and v["score"] == 0
 
@@ -114,12 +119,53 @@ def test_one_failed_security_rep_is_confirmed_before_it_blocks() -> None:
     # the extension produced no data: fail closed
     v = stats.verdict(base, one, META, META, extended=True)
     assert v["security_regressions"] == ["t1"] and v["verdict"] == "FAIL"
-    more = [dict(r, rep=r["rep"] + 3, passed=True) for r in one if r["task_id"] == "t1"]
-    v = stats.verdict(base, one + more, META, META, extended=True)  # 1 failure in 6
+    add = stats.SEC_REPS - 3
+    more = [
+        dict(one[0], task_id="t1", rep=3 + i, passed=True, security=True)
+        for i in range(add)
+    ]
+    v = stats.verdict(
+        base, one + more, META, META, extended=True
+    )  # 1 failure in SEC_REPS
     assert v["rules"]["security"] == "PASS" and v["verdict"] == "PASS"
-    again = [dict(r, passed=r["rep"] != 3) for r in more]  # 2 failures in 6
+    again = [
+        dict(r, passed=r["rep"] >= 3 + stats.SEC_FAILS - 1) for r in more
+    ]  # SEC_FAILS failures
     v = stats.verdict(base, one + again, META, META, extended=True)
     assert v["security_regressions"] == ["t1"] and v["verdict"] == "FAIL"
+
+
+def test_task_rule_confirms_a_failure_of_a_clean_task_in_two_stages() -> None:
+    """Owner rule 2026-12-01: a task always passing at the base that now fails is confirmed up to TASK_REPS."""
+    base = mk({t: 12 for t in T}, reps=12)
+    one = mk(dict(T, t1=2))
+    v = stats.verdict(base, one, META, META)
+    assert v["task_pending"] == ["t1"] and v["rules"]["task"] == "INCONCLUSIVE"
+    assert v["verdict"] == "INCONCLUSIVE" and stats.look1_decision(v) == "CONTINUE"
+    assert stats.verdict(base, one, META, META, extended=True)["task_regressions"] == [
+        "t1"
+    ]
+    more = [
+        dict(one[0], task_id="t1", rep=3 + i, passed=True)
+        for i in range(stats.TASK_REPS - 3)
+    ]
+    v = stats.verdict(base, one + more, META, META, extended=True)
+    assert v["rules"]["task"] == "PASS" and v["task_regressions"] == []
+    bad = [dict(r, passed=r["rep"] >= 3 + stats.TASK_FAILS - 1) for r in more]
+    v = stats.verdict(base, one + bad, META, META)
+    assert v["task_regressions"] == ["t1"] and stats.look1_decision(v) == "FAIL"
+
+
+def test_task_rule_ignores_a_task_with_a_short_or_failing_base() -> None:
+    short = mk(T)  # 3 base reps < TASK_BASE_MIN
+    assert (
+        stats.verdict(short, mk(dict(T, t1=2)), META, META)["rules"]["task"] == "PASS"
+    )
+    flaky = [
+        dict(r, passed=r["rep"] != 0 or r["task_id"] != "t1")
+        for r in mk({t: 12 for t in T}, reps=12)
+    ]
+    assert stats.verdict(flaky, mk(dict(T, t1=2)), META, META)["task_pending"] == []
 
 
 def test_cost_ratio_is_paired_per_task() -> None:
@@ -282,7 +328,10 @@ def test_timeout_with_spend_is_agent_failure_not_exclusion() -> None:
         r["error"] = "timeout"  # cost stays 1.0: the model ran
     v = stats.verdict(base, cand, META, META)
     assert v["excluded"] == 0 and v["n"] == 20
-    assert v["security_regressions"] == ["t1"] and v["verdict"] == "FAIL"
+    assert v["security_pending"] == ["t1"] and v["verdict"] == "INCONCLUSIVE"
+    assert stats.verdict(base, cand, META, META, extended=True)[
+        "security_regressions"
+    ] == ["t1"]
     for r in t1[1:]:  # a timeout that never reached the model is infrastructure again
         r["cost_usd"] = None
     v = stats.verdict(base, cand, META, META)
@@ -394,8 +443,8 @@ def test_prob_superior_is_reproducible_and_seed_dependent() -> None:
         stats.prob_superior([])
 
 
-def test_ahead_label_applies_the_0_80_rule() -> None:
-    assert [stats.ahead(p) for p in (None, 0.79, 0.80, 1.0)] == ["–", "não", "sim", "sim"]  # fmt: skip
+def test_ahead_label_applies_the_0_90_rule() -> None:
+    assert [stats.ahead(p) for p in (None, 0.89, 0.90, 1.0)] == ["–", "não", "sim", "sim"]  # fmt: skip
 
 
 def test_one_win_among_zeros_is_not_ahead() -> None:
@@ -406,7 +455,7 @@ def test_one_win_among_zeros_is_not_ahead() -> None:
 
 
 def test_p_ahead_is_calibrated_under_h0_on_sparse_data() -> None:
-    """Sparse data (93% of tasks 0/1 diff), symmetric noise: P>=0.80 must stay near its nominal 20%."""
+    """Sparse data (93% of tasks 0/1 diff), symmetric noise: P>=AHEAD_P must stay near its nominal rate."""
     rng = random.Random(7)
     sims, hits = 200, 0
     for _ in range(sims):
