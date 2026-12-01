@@ -12,7 +12,8 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 cache=${CI_LOCAL_CACHE:-$HOME/.cache/nycode-ci}
 max=${CI_LOCAL_MAX_S:-900}
-base=${BASE_SHA:-origin/main}
+# A SHA, not a ref: run-security.sh scans a clone of the common git dir, where `origin/main` names the local `main`.
+base=$(git rev-parse --verify "${BASE_SHA:-origin/main}^{commit}")
 export TOOLS_BIN=$cache/bin
 mkdir -p "$cache"
 
