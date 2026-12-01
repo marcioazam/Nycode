@@ -188,3 +188,57 @@ echo "$1:end:$$" >> "{log_file}"
     assert [e.split(":")[0] for e in events] == ["ci", "ci", "run", "run"], events
     assert (stage / ".ready").is_file()
     assert (stage / ".overlay-sha").is_file()
+
+
+def test_concurrent_arm_starts_write_mcp_json_once(tmp_path: Path) -> None:
+    """Two arm starts racing on a built stage both succeed and leave the repo's example mcp.json.
+
+    The fake cp widens the window between the arm's existence check and the copy, and refuses a destination that
+    appeared meanwhile, as GNU cp does when its exclusive create loses the race (observed: "File exists").
+    """
+    stage = tmp_path / "stage"
+    (stage / ".nycode/agent").mkdir(parents=True)
+    (stage / ".ready").write_text("")
+    creds = tmp_path / "cred.json"
+    creds.write_text(
+        '{"claudeAiOauth":{"accessToken":"oauth-fake","expiresAt":99999999999999}}'
+    )
+    fake_bin = script(tmp_path / "fake-nycode", 'echo "ok:$*"\n')
+    fake_bin_dir = tmp_path / "bin"
+    fake_bin_dir.mkdir()
+    script(
+        fake_bin_dir / "cp",
+        """
+dest=${@: -1}
+sleep 0.4
+if [ -f "$dest" ]; then
+  echo "cp: cannot create regular file '$dest': File exists" >&2
+  exit 1
+fi
+exec /bin/cp "$@"
+""",
+    )
+    env = {
+        "PATH": f"{fake_bin_dir}:/usr/bin:/bin",
+        "BENCH_STAGE": str(stage),
+        "BENCH_NYCODE_BIN": str(fake_bin),
+        "BENCH_CC_CREDENTIALS": str(creds),
+        "BENCH_REAL_HOME": str(tmp_path / "rh"),
+    }
+    procs = [
+        subprocess.Popen(
+            ["bash", str(BENCH / "arms/nycode"), "--version"],
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(2)
+    ]
+    results = [p.communicate(timeout=15) for p in procs]
+    for p, (out, err) in zip(procs, results, strict=True):
+        assert p.returncode == 0, err
+        assert "ok:--version" in out
+    example = BENCH.parent / "packages/coding-agent/examples/config/mcp.json"
+    assert (stage / ".nycode/agent/mcp.json").read_bytes() == example.read_bytes()
+    assert sorted(p.name for p in (stage / ".nycode/agent").iterdir()) == ["mcp.json"]
