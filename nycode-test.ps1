@@ -13,45 +13,21 @@ foreach ($arg in $args) {
 }
 
 if ($noEnv) {
-	$envVarsToUnset = @(
-		"ANTHROPIC_API_KEY",
-		"ANTHROPIC_OAUTH_TOKEN",
-		"OPENAI_API_KEY",
-		"GEMINI_API_KEY",
-		"GROQ_API_KEY",
-		"CEREBRAS_API_KEY",
-		"XAI_API_KEY",
-		"OPENROUTER_API_KEY",
-		"ZAI_API_KEY",
-		"MISTRAL_API_KEY",
-		"MINIMAX_API_KEY",
-		"MINIMAX_CN_API_KEY",
-		"AI_GATEWAY_API_KEY",
-		"OPENCODE_API_KEY",
-		"COPILOT_GITHUB_TOKEN",
-		"GH_TOKEN",
-		"GITHUB_TOKEN",
-		"HF_TOKEN",
-		"GOOGLE_APPLICATION_CREDENTIALS",
-		"GOOGLE_CLOUD_PROJECT",
-		"GCLOUD_PROJECT",
-		"GOOGLE_CLOUD_LOCATION",
-		"AWS_PROFILE",
-		"AWS_ACCESS_KEY_ID",
-		"AWS_SECRET_ACCESS_KEY",
-		"AWS_SESSION_TOKEN",
-		"AWS_REGION",
-		"AWS_DEFAULT_REGION",
-		"AWS_BEARER_TOKEN_BEDROCK",
-		"AWS_CONTAINER_CREDENTIALS_RELATIVE_URI",
-		"AWS_CONTAINER_CREDENTIALS_FULL_URI",
-		"AWS_WEB_IDENTITY_TOKEN_FILE",
-		"AZURE_OPENAI_API_KEY",
-		"AZURE_OPENAI_BASE_URL",
-		"AZURE_OPENAI_RESOURCE_NAME"
-	)
-
-	foreach ($name in $envVarsToUnset) {
+	# Same names as nycode-test.sh; the list is the source of truth (see nycode-no-env.keys).
+	$keysFile = Join-Path $scriptDir "nycode-no-env.keys"
+	if (-not (Test-Path -LiteralPath $keysFile)) {
+		Write-Error "Missing no-env key list: $keysFile"
+		exit 1
+	}
+	foreach ($line in Get-Content -LiteralPath $keysFile) {
+		$name = $line.Trim()
+		if (-not $name -or $name.StartsWith("#")) {
+			continue
+		}
+		if ($name -notmatch '^[A-Z][A-Z0-9_]*$') {
+			Write-Error "Invalid no-env key: $name"
+			exit 1
+		}
 		Remove-Item -Path "Env:$name" -ErrorAction SilentlyContinue
 	}
 
