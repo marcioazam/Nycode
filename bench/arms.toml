@@ -54,3 +54,12 @@ effort = "settings.json"
 profile = "arm nycode with NYCODE_MCP_TOOL_SEARCH=1 (MCP autoEnableToolSearch: tool_search next to codemode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_MCP_TOOL_SEARCH = "1" }
+
+[nycode-exp-audit]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with every class B flag of the extensions audit on (docs/audits/pi-extensoes-vs-nycode/execucao.md)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_EXP_SEARCH_V2 = "1", NYCODE_EXP_LSP_V2 = "1", NYCODE_EXP_CONTEXT_INDEX = "1", NYCODE_EXP_CONTENT_GUARDS = "1", NYCODE_EXP_MEMORY_SEARCH = "1", NYCODE_EXP_SUBAGENT_V2 = "1", NYCODE_EXP_WEB_V2 = "1", NYCODE_EXP_CODEMODE_V2 = "1", NYCODE_EXP_LAYERED_COMPACTION = "1" }
