@@ -10,7 +10,7 @@ import pytest
 
 from bench import stats
 
-META = {"model": "m", "arm": "nycode", "arm_version": "1", "overlay_sha": "abc"}
+META = {"model": "m", "arm_version": "1", "overlay_sha": "abc"}
 
 
 def mk(
@@ -180,14 +180,9 @@ def test_cost_ratio_is_paired_per_task() -> None:
 
 
 def test_not_comparable() -> None:
-    for k in stats.META_KEYS:
+    for k in META:
         v = stats.verdict(mk(T), mk(T), META, dict(META, **{k: "x"}))
         assert v["verdict"] == "NOT_COMPARABLE"
-    # a version bump is the same experiment: the run keys decide what is reused, not the version
-    assert (
-        stats.verdict(mk(T), mk(T), META, dict(META, arm_version="2"))["verdict"]
-        == "PASS"
-    )
     # a different parallelism is another wall-time measurement; rounds without the key ran with 1
     assert (
         stats.verdict(mk(T), mk(T), META, dict(META, jobs=4))["verdict"]

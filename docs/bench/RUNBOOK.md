@@ -576,11 +576,17 @@ os dados na própria PR, e o merge leva os dados atuais.
   - os blocos `<!-- bench:base -->` e `<!-- bench:rounds -->` do `README.md`, gerados por `bench/publish/readme.py`:
     a base com IC90 (bootstrap por tarefa, semente fixa) e as últimas 10 rodadas. O texto diz o que o número estima:
     acerto neste conjunto fixo de tarefas, não acerto geral (NIST AI 800-3).
-- O head do commit de dados roda logo em seguida na mesma passada: nenhuma entrada das chaves mudou, então o
-  `select` reposta o PASS em cache e o status `success` sai no novo head sem execução nova e sem segundo
-  comentário. Um head que já é commit de dados nunca publica de novo (sem laço se o cache falhar).
-- `BENCH_PR_PUBLISH=0` desliga a publicação. O commit usa a identidade git da máquina do dono e o push usa a
-  credencial do `BENCH_REPO_URL` (`gh auth setup-git`).
+- O commit de dados não muda nenhuma entrada das chaves: o novo head recebe o mesmo status do head medido, sem
+  rodada nova e sem segundo comentário, só se `git diff --name-only <head> <novo head>` listar apenas os caminhos
+  publicados; senão sai `error` no novo head. Um head que já é commit de dados nunca publica de novo.
+- Só publica quando a branch da PR já contém a `main` atual (`main` é ancestral do head) e não altera
+  `docs/bench/baseline-main`: a base atualizada é a que o gate usou. Caso contrário registra o motivo no log e não
+  publica (atualize a branch e rode de novo). Recusa a branch padrão (`main`).
+- `BENCH_PR_PUBLISH=0` desliga a publicação. O commit usa a identidade explícita `BENCH_GIT_NAME` /
+  `BENCH_GIT_EMAIL` (padrão `nycode-bench` / `nycode-bench@users.noreply.github.com`) e `GIT_TERMINAL_PROMPT=0`.
+  O push usa a credencial do `BENCH_REPO_URL` (`gh auth setup-git`): o token precisa de escrita no conteúdo do
+  repositório (fine-grained: Contents read/write; classic: `repo`) e das branches das PRs do dono; a branch
+  protegida da `main` não é alvo. Sem credencial o push falha, o log registra e o status do head medido já saiu.
 - CI: `python3 -m bench.cli publish --check` no `ci-static` falha quando o README diverge de `docs/bench`;
   `publish --render` regrava os blocos.
 
