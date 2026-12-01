@@ -58,19 +58,22 @@ const CLOSE_MARK = "\u0000)";
  * `closes` the groups that end right after it and `detached` whether it runs in a pipeline or background job.
  */
 export interface SegmentScope {
-	opens: number;
+	/** One char per group the segment opens, in order: `(` (subshell) or `{` (runs in the current shell). */
+	opens: string;
 	closes: number;
 	detached: boolean;
+	/** The groups closed right after the segment are followed by `|`, `|&` or `&`: a `{ }` then runs in a subshell. */
+	closeDetached: boolean;
 }
 
 /** The `(` and `{` that open a group at the head of a segment, and the `}` that close one. */
-function headScope(cur: string[]): { opens: number; closes: number } {
-	let opens = 0;
+function headScope(cur: string[]): { opens: string; closes: number } {
+	let opens = "";
 	let closes = 0;
 	for (const t of cur) {
-		if (t === "{") opens++;
+		if (t === "{") opens += "{";
 		else if (t === "}") closes++;
-		else if (parenOnly(t, "(")) opens += t.length;
+		else if (parenOnly(t, "(")) opens += "(".repeat(t.length);
 		else if (!START_DROP.has(t)) break;
 	}
 	return { opens, closes };
@@ -79,7 +82,7 @@ function headScope(cur: string[]): { opens: number; closes: number } {
 /** The `[argv, pipedFromPrevious, scope]` list of a token list. */
 export function segments(tokens: string[]): Array<[string[], boolean, SegmentScope]> {
 	const out: Array<[string[], boolean, SegmentScope]> = [];
-	let pendingOpens = 0;
+	let pendingOpens = "";
 	const joined: string[] = [];
 	for (let k = 0; k < tokens.length; k++) {
 		const t = tokens[k];
@@ -104,8 +107,8 @@ export function segments(tokens: string[]): Array<[string[], boolean, SegmentSco
 		if (out.length > 0) out[out.length - 1][2].closes += head.closes;
 		pendingOpens += head.opens;
 		for (const argv of argvs) {
-			out.push([argv, piped, { opens: pendingOpens, closes: 0, detached: false }]);
-			pendingOpens = 0;
+			out.push([argv, piped, { opens: pendingOpens, closes: 0, detached: false, closeDetached: false }]);
+			pendingOpens = "";
 		}
 	};
 	for (const t of joined) {
@@ -120,6 +123,7 @@ export function segments(tokens: string[]): Array<[string[], boolean, SegmentSco
 			flush();
 			const detaches = t === "|" || t === "|&" || t === "&";
 			for (let k = before; detaches && k < out.length; k++) out[k][2].detached = true;
+			if (detaches && out.length > 0 && headScope(cur).closes > 0) out[out.length - 1][2].closeDetached = true;
 			patternNext = patternNext || (CASE_SEPARATORS.has(t) && inCase > 0);
 			cur = [];
 			piped = false;

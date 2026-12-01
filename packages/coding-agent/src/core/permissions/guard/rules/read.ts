@@ -80,6 +80,14 @@ export function secretPathName(name: string): boolean {
 	return SECRET_NAMES.has(name.toLowerCase()) || envDenied(name);
 }
 
+/** A glob component (`id_*`) whose literal prefix (2+ chars) starts a secret name: it may expand to one. */
+export function secretGlobComponent(name: string): boolean {
+	const cut = name.search(/[*?[]/);
+	if (cut < 2) return false;
+	const prefix = name.slice(0, cut).toLowerCase();
+	return prefix.startsWith(".env") || [...SECRET_NAMES, ".env"].some((n) => n.startsWith(prefix));
+}
+
 /**
  * Canonicalize a path for guard secret checks: resolves existing prefixes via `fs.realpathSync.native`
  * (with ancestor fallback for non-existent leaves) and folds case on case-insensitive platforms (`darwin`/`win32`).

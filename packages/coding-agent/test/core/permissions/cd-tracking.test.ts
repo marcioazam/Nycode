@@ -112,11 +112,11 @@ describe("guard fd as path producer (F3)", () => {
 });
 
 describe("guard cd scope (F4)", () => {
-	it("does not leak cd out of subshells, groups, pipelines and background jobs", () => {
+	it("does not leak cd out of subshells, detached groups, pipelines and background jobs", () => {
 		for (const cmd of [
 			"(cd ~/.ssh) ; cat id_rsa",
 			"(cd ~/.ssh); cat id_rsa",
-			"{ cd ~/.ssh; } ; cat id_rsa",
+			"{ cd ~/.ssh; } & cat id_rsa",
 			"echo a | cd ~/.ssh; cat id_rsa",
 			"cd ~/.ssh & cat id_rsa",
 			"cd ~/.ssh | cat; cat id_rsa",
