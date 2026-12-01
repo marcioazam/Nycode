@@ -16,9 +16,10 @@ function stableJson(value: unknown): string {
 }
 
 export function hashToolDefinition(tool: McpTool): string {
-	const { name, description, inputSchema, outputSchema, annotations } = tool;
+	// `title` is shown to the model when a tool has no description.
+	const { name, title, description, inputSchema, outputSchema, annotations } = tool;
 	return createHash("sha256")
-		.update(stableJson({ name, description, inputSchema, outputSchema, annotations }))
+		.update(stableJson({ name, title, description, inputSchema, outputSchema, annotations }))
 		.digest("hex");
 }
 

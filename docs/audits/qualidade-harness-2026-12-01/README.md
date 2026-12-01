@@ -3,7 +3,7 @@
 Data: 2026-12-01. Base: `main` em `17d117a78` no início; achados e referências reconferidos em `cff75d524` (`main`
 às 15:20, 8 commits depois). Relatório auditado: [`relatorio-origem.md`](relatorio-origem.md)
 ("Engenharia de qualidade para AI Agent Harnesses", datado de 2026-11-30), complemento do relatório de economia de
-contexto auditado em [`../economia-contexto-2026-12-01/`](../economia-contexto-2026-12-01/README.md).
+contexto auditado em `docs/audits/economia-contexto-2026-12-01/` (pasta da PR #484, ainda fora do `main`).
 
 Escopo: somente auditoria e plano. Nenhum código do produto foi alterado, nada foi instalado, nenhum commit.
 

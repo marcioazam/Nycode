@@ -75,7 +75,7 @@
 ### Changed
 
 - The completion gate judges a check by its evidence: a check whose exit status is masked (pipe without `pipefail`, `|| true`, `$?`) and whose output shows a failure line, or a `gate-runner` report with a non-zero exit, no longer counts as passing, and the block message names the check and the reason. Code files in a temp directory outside the session directory are not counted as edits (quality audit Q-01)
-- MCP tool results, `web_fetch` and `web_search` escape `<system-reminder>` tags, so external text cannot forge a harness reminder (quality audit Q-02)
+- MCP tool results (text and structured content), `web_fetch` and `web_search` escape `<system-reminder>` tags, so external text cannot forge a harness reminder; text without the tag is unchanged (quality audit Q-02)
 - Interactive mode shows a warning with the dump path when a component draws a line wider than the terminal, instead of exiting; vitest runs with `NYCODE_TUI_STRICT=1`, so tests still fail on such a line (Kimi Code audit finding 10)
 - A persisted session file is locked for writing (`<session>.jsonl.lock`, stale locks from dead or recycled pids are reclaimed); a second process opening it for writing fails with a clear error. The session is fsynced before each provider request and top-level tool call
 - Session migrations write a temporary file, fsync it, keep a `.v<N>.bak` copy and rename it into place; a session file from a newer format version is refused without changes

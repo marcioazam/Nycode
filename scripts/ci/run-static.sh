@@ -259,11 +259,11 @@ mutation_ts() {
   [ -z "${STRYKER_MUTATE:-}" ] || extra=(--mutate "$STRYKER_MUTATE")
   (
     cd "$scratch/$agent" && NODE_PATH="$TMP/stryker-tools/node_modules" timeout "${STRYKER_TIMEOUT_S:-900}" \
-      "$TMP/stryker-tools/node_modules/.bin/stryker" run stryker.config.json "${extra[@]}" 2>&1 | tail -n 80
+      "$TMP/stryker-tools/node_modules/.bin/stryker" run stryker.config.json ${extra[@]+"${extra[@]}"} 2>&1 | tail -n 80
   ) || echo "::warning title=mutation-ts::stryker exited non-zero or timed out (informational)"
   json="$scratch/$agent/reports/mutation/mutation.json"
-  if [ ! -f "$json" ]; then
-    echo "::warning title=mutation-ts::no report produced; not measured"
+  if [ ! -f "$json" ] || ! command -v jq >/dev/null; then
+    echo "::warning title=mutation-ts::no report produced or jq missing; not measured"
     return 0
   fi
   killed=$(jq '[.files[].mutants[].status | select(. == "Killed" or . == "Timeout")] | length' "$json")

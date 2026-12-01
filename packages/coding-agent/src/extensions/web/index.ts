@@ -15,7 +15,7 @@ import { Type } from "typebox";
 import { ByteLruCache, DEFAULT_BYTE_LRU_MAX_BYTES } from "../../core/byte-lru-cache.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
-import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
+import { neutralizeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { type CompletionRegistry, completeText } from "../_shared/model/model-complete.ts";
 import { parseNumericEnv } from "../_shared/util/values.ts";
@@ -540,7 +540,7 @@ export default function webExtension(nycode: ExtensionAPI) {
 				}
 				const formatted = results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`).join("\n");
 				// Web text is untrusted and harness reminders ride inside tool results: it must not forge one (audit Q-02).
-				return { content: [{ type: "text" as const, text: escapeSystemReminderTags(formatted) }], details: {} };
+				return { content: [{ type: "text" as const, text: neutralizeSystemReminderTags(formatted) }], details: {} };
 			},
 		});
 	};
@@ -629,7 +629,7 @@ export default function webExtension(nycode: ExtensionAPI) {
 				const answer = await summarizeWithModel(nycode, ctx, params.prompt, target, body, webCfg, signal);
 				if (answer?.text)
 					return {
-						content: [{ type: "text" as const, text: escapeSystemReminderTags(answer.text) }],
+						content: [{ type: "text" as const, text: neutralizeSystemReminderTags(answer.text) }],
 						details: {},
 						usage: answer.usage,
 					};
@@ -640,7 +640,7 @@ export default function webExtension(nycode: ExtensionAPI) {
 			// bounds lines too, which the shared guard enforces.
 			return {
 				content: [
-					{ type: "text" as const, text: escapeSystemReminderTags(capForContext(body)) || "(empty response)" },
+					{ type: "text" as const, text: neutralizeSystemReminderTags(capForContext(body)) || "(empty response)" },
 				],
 				details: {},
 				usage,

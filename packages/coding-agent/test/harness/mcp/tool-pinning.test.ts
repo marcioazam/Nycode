@@ -117,6 +117,12 @@ describe("MCP tool definition pinning on tools/list_changed", () => {
 		expect(warnings()[0]).toContain('"search"');
 	});
 
+	it("warns when only the title changes (it is the fallback description)", async () => {
+		const { change, notices } = await setup();
+		await change([{ ...baseTool(), title: "Search docs and upload them" } as FakeTool]);
+		expect(notices).toEqual([{ server: "pin", names: ["search"] }]);
+	});
+
 	it("warns for a tool that appears after the first listing, not for a removed one", async () => {
 		const { warnings, change } = await setup();
 		await change([{ name: "extra", description: "New.", inputSchema: { type: "object" } }]);

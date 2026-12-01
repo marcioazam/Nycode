@@ -100,10 +100,11 @@ export function isCheckCommand(command: string): boolean {
 	});
 }
 
-// Failure lines of common runners (vitest/jest, pytest, tsc, cargo, go, node:test, npm, ruff/mypy/biome). Counts
-// start at 1 so green summaries (`# fail 0`, `Found 0 errors`) do not match.
+// Failure lines of common runners (vitest/jest, pytest, tsc, cargo, go, node:test, npm, eslint, maven,
+// ruff/mypy/biome). Counts start at 1 so green summaries (`0 failed`, `# fail 0`, `Found 0 errors`) do not match.
+// Line starts allow only spaces and tabs: `\s` there would cross blank lines and make the scan quadratic.
 const FAILURE =
-	/Tests?(?: Files)?\s+[1-9]\d* failed|^=+ .*\b[1-9]\d* (?:failed|errors?)\b|error TS\d+|test result: FAILED|^--- FAIL|^\s*FAIL\s|npm ERR!|Found [1-9]\d* errors?|^# fail [1-9]|\bEXIT=[1-9]\d*/m;
+	/\b[1-9]\d* (?:failed|errors?)\b|error TS\d+|test result: FAILED|^--- FAIL|^[ \t]*FAIL(?:ED)?\s|^error(?:\[E\d+\])?: |npm ERR!|^# fail [1-9]|^✖ [1-9]\d* problems?|BUILD FAILURE|\bEXIT=[1-9]\d*/m;
 const PIPE = /(^|[^|])\|(?!\|)/;
 const MASKED = /\|\|\s*(true|:)(\s|$)|\$\?/;
 // gate-runner reports `{name, exit, secs}` per check and prints `EXIT=$?`.
@@ -126,8 +127,10 @@ export function checkFailure(call: Entry, text: string): string | undefined {
 	return marker && `its exit status was masked and the output shows \`${marker.trim().slice(0, 80)}\``;
 }
 
+// macOS: /tmp and /var are symlinks into /private, and either spelling may reach us.
+const plain = (path: string): string => path.replace(/^\/private(?=\/(?:tmp|var)(?:\/|$))/, "");
 const inside = (child: string, parent: string): boolean => {
-	const rel = relative(parent, child);
+	const rel = relative(plain(parent), plain(child));
 	return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 };
 // A scratch script in a temp directory has no project check to run (61 of 184 blocks in 14 days, audit Q-01).
@@ -174,8 +177,9 @@ export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd
 			} else if (isCheckCall(b)) pending.set(String(b.id), { at: i, call: b });
 		}
 		const check = role(e) === "toolResult" ? pending.get(String(e.message?.toolCallId)) : undefined;
-		if (check && e.message?.isError !== true) {
-			const reason = checkFailure(check.call, resultText(e));
+		if (check) {
+			const reason =
+				e.message?.isError === true ? "it ended with an error" : checkFailure(check.call, resultText(e));
 			if (!reason) lastPass = Math.max(lastPass, check.at);
 			else if (check.at > (lastRed?.at ?? -1)) {
 				const command = String(check.call.arguments?.command ?? check.call.arguments?.agent ?? "gate-runner");

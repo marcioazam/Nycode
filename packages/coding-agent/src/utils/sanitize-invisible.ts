@@ -23,6 +23,16 @@ export function escapeSystemReminderTags(text: string): string {
 }
 
 /**
+ * `escapeSystemReminderTags` for tool output (MCP, web): text without a reminder tag comes back unchanged, so a
+ * BOM or a zero-width joiner the model must reproduce in a later edit survives.
+ */
+export function neutralizeSystemReminderTags(text: string): string {
+	const stripped = stripInvisibleChars(text);
+	const escaped = stripped.replace(SYSTEM_REMINDER_TAG_RE, "&lt;$1&gt;");
+	return escaped === stripped ? text : escaped;
+}
+
+/**
  * Strip `<!-- ... -->` HTML comments from markdown text while preserving comments
  * inside fenced code blocks (``` or ~~~) and inline backtick code spans.
  */

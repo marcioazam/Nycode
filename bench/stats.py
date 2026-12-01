@@ -155,8 +155,9 @@ def prob_superior(
 
 # Pre-registered metrics (owner, multiplicity): primary = accuracy, co-primary = cost per task and time. Only these
 # get a yes/no "ahead"; the rest show P but are exploratory (many metrics, 80% each: some will cross by chance).
-# `claimed_failed` (false success + declared with caveat) is the metric of rounds that evaluate completion-gate
-# changes (audit 2026-12-01, B5); it only has power on tasks the agent fails often (see `bench/run.py power`).
+# `claimed_failed` (false success + declared with caveat) is pre-registered for completion-gate changes (audit
+# 2026-12-01, B5). The tuple is global, so every report gives it a yes/no; it only has power on tasks the agent
+# fails often (see `bench/run.py power`).
 PREREGISTERED = ("pass_rate", "cost", "wall", "claimed_failed")
 
 

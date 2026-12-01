@@ -163,7 +163,7 @@ describe("completion-gate", () => {
 			]);
 			assert.equal(d.action, "block");
 			assert.match(d.message ?? "", /npx vitest --run 2>&1 \| tail -20/);
-			assert.match(d.message ?? "", /Tests? (Files )?\s*\d+ failed/);
+			assert.match(d.message ?? "", /output shows `1 failed`/);
 		});
 
 		it("failure markers of the common runners count when the status is masked", () => {
@@ -176,6 +176,14 @@ describe("completion-gate", () => {
 				"Found 4 errors in 2 files.",
 				"# pass 3\n# fail 1",
 				"npm ERR! code ELIFECYCLE",
+				// Code review of the audit PR: quiet and non-vitest summaries were not recognised.
+				"1 failed, 2 passed in 0.03s",
+				"FAILED tests/x.py::test_a - assert 1 == 2",
+				"Tests:       1 failed, 1 total",
+				"error[E0425]: cannot find value `x` in this scope",
+				"error: could not compile `app` (bin) due to 1 previous error",
+				"✖ 3 problems (3 errors, 0 warnings)",
+				"[INFO] BUILD FAILURE",
 			])
 				assert.equal(
 					decideCompletionGate([user(), edit("a.py"), ...checked("make check 2>&1 | tail -5", text)]).action,
@@ -190,6 +198,9 @@ describe("completion-gate", () => {
 				"# tests 4\n# pass 4\n# fail 0",
 				"Found 0 errors. Watching for file changes.",
 				"==== 10 passed in 1.20s ====",
+				"Tests:       0 failed, 4 passed, 4 total",
+				"test result: ok. 3 passed; 0 failed; 0 ignored",
+				"✖ 0 problems",
 			])
 				assert.equal(
 					decideCompletionGate([user(), edit("a.py"), ...checked("npm test 2>&1 | tail -5", text)]).action,
@@ -241,6 +252,19 @@ describe("completion-gate", () => {
 			assert.equal(green.action, "none");
 		});
 
+		it("scanning a huge blank output of a masked check stays linear", () => {
+			const start = performance.now();
+			const d = decideCompletionGate([user(), edit("a.ts"), ...checked("npm test | tail", " \n".repeat(200_000))]);
+			assert.equal(d.action, "none");
+			assert.ok(performance.now() - start < 200);
+		});
+
+		it("a check that failed with an error status is named in the message", () => {
+			const d = decideCompletionGate([user(), edit("a.ts"), ...checked("npm run typecheck", "boom", true)]);
+			assert.equal(d.action, "block");
+			assert.match(d.message ?? "", /`npm run typecheck` did not pass/);
+		});
+
 		it("a later passing check after a red one releases", () => {
 			const d = decideCompletionGate([
 				user(),
@@ -262,6 +286,11 @@ describe("completion-gate", () => {
 		it("inside a session that runs in the temp directory it still counts", () => {
 			const d = decideCompletionGate([user(), edit("/tmp/work/src/a.py"), say("ok")], "/tmp/work");
 			assert.equal(d.action, "block");
+		});
+
+		it("macOS /private aliases of the temp directories are the same directory", () => {
+			assert.equal(decideCompletionGate([user(), edit("/private/tmp/probe/a.py")], "/Users/u/repo").action, "none");
+			assert.equal(decideCompletionGate([user(), edit("/tmp/p/src/a.ts")], "/private/tmp/p").action, "block");
 		});
 
 		it("another checkout and relative paths still count", () => {

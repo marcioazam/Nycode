@@ -38,7 +38,7 @@ import { formatToolCallWithArgs, getTextOutput, replaceTabs } from "../../core/t
 import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../modes/interactive/components/visual-truncate.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
-import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
+import { neutralizeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import { sharedRegistry } from "../run/registry.ts";
 import type { McpExposure } from "./config.ts";
 
@@ -100,6 +100,7 @@ export interface McpToolCaller {
 	redactErrorText?(text: string): string;
 }
 
+/** `value` with `redact` applied to every string in it. */
 function redactJsonValue(value: JsonValue, redact: (text: string) => string): JsonValue {
 	if (typeof value === "string") return redact(value);
 	if (Array.isArray(value)) return value.map((item) => redactJsonValue(item, redact));
@@ -144,22 +145,23 @@ export async function convertMcpResult(
 		...(options.readableResources ? { readResourceTool: READ_MCP_RESOURCE_TOOL } : {}),
 	});
 	// Server text is untrusted and harness reminders ride inside tool results: it must not forge one (audit Q-02).
+	// Tags are neutralized before redaction, so a secret split by an invisible character is still redacted.
+	const redactError = result.isError ? options.redactError : undefined;
+	const clean = (text: string): string => {
+		const safe = neutralizeSystemReminderTags(text);
+		return redactError ? redactError(safe) : safe;
+	};
 	for (let i = 0; i < converted.length; i++) {
 		const block = converted[i]!;
-		if (block.type === "text") {
-			const text = result.isError && options.redactError ? options.redactError(block.text) : block.text;
-			converted[i] = { ...block, text: escapeSystemReminderTags(text) };
-		}
+		if (block.type === "text") converted[i] = { ...block, text: clean(block.text) };
 	}
 	if (result.isError && textOf(converted) === "") {
 		converted.push({ type: "text", text: `MCP tool ${server}/${tool} returned an error` });
 	}
 	const { content, fullOutputPath } = await limitMcpContent(converted, saveOutput, options.maxResultSizeChars);
 	const { _meta: _ignored, ...scriptResult } = result;
-	const structured =
-		result.isError && options.redactError
-			? redactJsonValue(scriptResult as unknown as JsonValue, options.redactError)
-			: (scriptResult as unknown as JsonValue);
+	// codemode scripts read this copy, and their output goes back to the model.
+	const structured = redactJsonValue(scriptResult as unknown as JsonValue, clean);
 	return {
 		content,
 		details: { server, tool, ...(fullOutputPath ? { fullOutputPath } : {}) },
