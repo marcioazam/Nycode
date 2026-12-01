@@ -92,6 +92,7 @@
 
 ### Fixed
 
+- `ws` is pinned to 8.23.0 through a root override (GHSA-37g9-w4hg-h9qr, CVSS 7.5, affected 8.21.0 via `@google/genai` and `miniflare`)
 - `grep` and `find` stop after 20 s (`TOOL_TIMEOUTS_MS.search`) and return the matches found so far with a partial-results notice, instead of waiting on rg/fd indefinitely; when rg or fd cannot spawn worker threads (`EAGAIN`, os error 11) they retry once with `-j 1` (Kimi Code audit finding 13)
 - Hardened `/diff` against Git flag injection and Trojan Source bidi `U+202E`, connected `--mcp-config`/`--strict-mcp-config`/`managed-mcp.json`, defaulted package installs to `--ignore-scripts`, pinned hostile env vars in `env-settings`, enforced `--mode json` exit code 1 on errors, fixed `git-checkpoint` empty baselines and `/fork`, and closed all 3 native guard breaches (`checkBash` secret reads, hard `edit` deny on credentials/keys, `PowerShell`/`Find`/`LS`/`WebFetch`/`Codemode`/`mcp__*` gating)
 - Fixed headless `-p` idle prefix overhead (`headless-lean`/`adddir` `addPromptSection`, `lsp` gating, deferred `monitor`), cached `/btw` prefix reuse, benign stderr-free `bash` exit code 1, graceful `SIGTERM` process-tree teardown, and Plan Mode skill path + `plan-gate` bash mutation invalidation

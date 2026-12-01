@@ -2,18 +2,33 @@
 
 import os
 import signal
+import time
 from pathlib import Path
 
 from bench import runners as rn
 from bench.tests.helpers import CC_ARM, MP, make_case, script
 
 
-def _pid_alive(pid: int) -> bool:
+def _pid_running(pid: int) -> bool:
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    return True
+    try:
+        state = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0]
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    return state != "Z"  # a SIGKILLed orphan stays a zombie until init reaps it
+
+
+def _pid_alive(pid: int, wait_s: float = 5.0) -> bool:
+    """True if pid is still running after wait_s; SIGKILL delivery and reaping lag under load."""
+    deadline = time.monotonic() + wait_s
+    while _pid_running(pid):
+        if time.monotonic() >= deadline:
+            return True
+        time.sleep(0.05)
+    return False
 
 
 def _reap_if_alive(pid: int) -> None:
