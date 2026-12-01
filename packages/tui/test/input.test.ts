@@ -721,4 +721,34 @@ describe("Input component", () => {
 			assert.strictEqual(input.getValue(), "");
 		});
 	});
+
+	// Achado 08 (A-09): a masked secret must not come back by undo or yank in a later prompt reusing the input.
+	describe("clear", () => {
+		it("drops the value, the undo history and the kill ring", () => {
+			const input = new Input();
+			input.mask = "*";
+			for (const ch of "sk-secret") input.handleInput(ch);
+			input.handleInput("\x17"); // Ctrl+W kills the word into the kill ring
+			for (const ch of "again") input.handleInput(ch);
+			input.clear();
+			input.mask = undefined;
+			assert.strictEqual(input.getValue(), "");
+			input.handleInput("\x1b[45;5u"); // Ctrl+- (undo)
+			assert.strictEqual(input.getValue(), "");
+			input.handleInput("\x19"); // Ctrl+Y (yank)
+			assert.strictEqual(input.getValue(), "");
+			input.handleInput("o");
+			input.handleInput("k");
+			assert.strictEqual(input.getValue(), "ok");
+		});
+
+		it("renders a masked value as mask characters only", () => {
+			const input = new Input();
+			input.mask = "*";
+			for (const ch of "abc") input.handleInput(ch);
+			const shown = stripTerminalSequences(input.render(20).join(""));
+			assert.ok(shown.includes("***"));
+			assert.ok(!shown.includes("abc"));
+		});
+	});
 });

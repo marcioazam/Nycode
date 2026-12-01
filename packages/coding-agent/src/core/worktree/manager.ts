@@ -217,6 +217,7 @@ export async function isWorktreeDirty(
 	// status text then lists only what fit.
 	const overrides = await localFilterOverrides(worktreeDir);
 	const raw = await runGit(worktreeDir, ["status", "--porcelain", "-z"], {
+		readOnly: true,
 		extraConfig: overrides,
 		maxBuffer: 64 * 1024,
 		allowTruncated: true,

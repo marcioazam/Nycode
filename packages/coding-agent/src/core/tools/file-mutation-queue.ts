@@ -26,6 +26,18 @@ async function getMutationQueueKey(filePath: string): Promise<string> {
 }
 
 /**
+ * Run `fn` while holding the queue of every path in `filePaths`. The paths are resolved, deduplicated and taken in one
+ * sorted order: two callers locking the same files in opposite orders cannot deadlock, and two names that resolve to
+ * one file take its queue once instead of waiting on themselves.
+ */
+export async function withOrderedFileMutationQueues<T>(filePaths: readonly string[], fn: () => Promise<T>): Promise<T> {
+	const keys = [...new Set(await Promise.all(filePaths.map(getMutationQueueKey)))].sort();
+	const hold = (i: number): Promise<T> =>
+		i === keys.length ? fn() : withFileMutationQueue(keys[i] as string, () => hold(i + 1));
+	return hold(0);
+}
+
+/**
  * Serialize file mutation operations targeting the same file.
  * Operations for different files still run in parallel.
  */

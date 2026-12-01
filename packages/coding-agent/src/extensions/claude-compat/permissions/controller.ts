@@ -1,7 +1,7 @@
 /** Controlador de modos (Ask/Auto/Plan + bypass ortogonal): dono de NYCODE_PERMISSION_MODE e NYCODE_BYPASS_PERMISSIONS. Decide nada; o motor nativo (core/permissions) autoriza. */
 
 import { isAutoModeDisabledByPolicy } from "../../../core/permissions/auto-classifier/policy.ts";
-import { isBypassDisabledByPolicy } from "../../../core/permissions/bypass-state.ts";
+import { bumpPermissionEpoch, isBypassDisabledByPolicy } from "../../../core/permissions/bypass-state.ts";
 import { ascii } from "../../ui-visual/icons.ts";
 import {
 	BYPASS_ENV,
@@ -91,6 +91,7 @@ export function createController(env: NodeJS.ProcessEnv, plan: () => PlanControl
 	let bypass = !isBypassDisabledByPolicy() && (truthy(env[BYPASS_ENV]) || legacyBypass) && bypassAvailable();
 
 	function commit(next: PermissionMode, nextBypass = bypass): void {
+		if (next !== mode || nextBypass !== bypass) bumpPermissionEpoch();
 		mode = next;
 		bypass = nextBypass;
 		env[MODE_ENV] = mode;

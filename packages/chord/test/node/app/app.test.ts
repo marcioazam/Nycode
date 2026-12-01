@@ -6,7 +6,7 @@
 
 import { execFile, execFileSync } from "node:child_process";
 import { closeSync, constants, openSync, writeSync } from "node:fs";
-import { chmod, mkdir, readdir, readFile, realpath, stat, symlink, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, realpath, rename, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -519,7 +519,10 @@ describe("base code", () => {
 					const marks = changesOf(await app.plugins.state.watch(context));
 					const bytes = await readFile(changed);
 					watcher = undefined;
-					await writeFile(changed, bytes);
+					// Atomic (rename): `writeFile` truncates first, and a comparison reading in between sees an empty file
+					// (base true until the next one), a transient state of the test's own writer, not of the watcher.
+					await writeFile(`${changed}.tmp`, bytes);
+					await rename(`${changed}.tmp`, changed);
 					await vi.waitFor(() => expect(watcher).toBeDefined(), { timeout: 5_000 });
 					// `recordBase` queues `#compare(realChanged)` behind `mark`'s comparison, so settling flushes it.
 					await watcher!.recordBase(new Map([[realChanged, contentHash(bytes)]]));
