@@ -182,6 +182,14 @@ On native Windows, `app.suspend` has no default because Windows terminals do not
 | `app.tree.filter.cycleForward` | `ctrl+o` | Cycle tree filter forward |
 | `app.tree.filter.cycleBackward` | `shift+ctrl+o` | Cycle tree filter backward |
 
+### Question Dialog and /btw Overlay
+
+| Keybinding id | Default | Description |
+|--------|---------|-------------|
+| `app.question.toggleCollapse` | `alt+q` | Collapse the question dialog to one line or expand it |
+| `app.btw.toggleFocus` | `alt+/` | Move focus between the `/btw` overlay and the editor |
+| `app.btw.toggleFullWidth` | `alt+w` | Toggle the full-width borderless `/btw` view for clean copy |
+
 ### Scoped Models Selector
 
 Used inside the scoped models selector (opened via `/scoped-models`).

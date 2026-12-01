@@ -24,12 +24,25 @@ export interface Acoes {
 	caminhoLog: string;
 	caminhoTrilha?: string; // padrão: traces.jsonl ao lado do registro
 	eventos?(): Span[]; // mais novo primeiro
-	resumo?(): { spans: number; erros: number; tokensEntrada: number; tokensSaida: number };
+	resumo?(): {
+		spans: number;
+		erros: number;
+		tokensEntrada: number;
+		tokensSaida: number;
+		/** Misses de cache por causa (core/context-history/cache-miss.ts). */
+		cache?: Record<string, number>;
+	};
 	saude?(): Achado[] | undefined; // undefined = /doctor ainda não rodou
 	copiar?(texto: string): void; // sem ela a tecla `c` não existe
 }
 
 export type Aba = "problemas" | "eventos" | "saúde";
+const CAUSA_CACHE: Record<string, string> = {
+	ttl_expired: "TTL expirado",
+	model_switched: "troca de modelo",
+	compaction_or_fold: "compactação",
+	prefix_mutation: "prefixo mudou",
+};
 /** `[tecla, verbo]`: a tecla sai em `accent`, o verbo em `dim`. */
 export type Dica = [string, string];
 const DIV = "\u0000div"; // marca a divisória ├───┤ entre a lista e o detalhe
@@ -606,8 +619,12 @@ export class PainelDiagnostico {
 				iw >= 60
 					? `tokens ${r.tokensEntrada} entrada / ${r.tokensSaida} saída`
 					: `tok ${r.tokensEntrada}/${r.tokensSaida}`;
+			const misses = Object.entries(r.cache ?? {});
+			const cache = misses.length
+				? ` · cache miss: ${misses.map(([causa, n]) => `${n} ${CAUSA_CACHE[causa] ?? causa}`).join(", ")}`
+				: "";
 			corpo = [
-				fitLine(dim(` ${pl(r.spans, "evento", "eventos")} · ${r.erros} com erro · ${tokens}`)),
+				fitLine(dim(` ${pl(r.spans, "evento", "eventos")} · ${r.erros} com erro · ${tokens}${cache}`)),
 				...this.lista(itens, B - 1, fitLine, (x, sel) => this.linhaEvento(x, sel, iw)),
 			];
 		} else corpo = this.lista(itens, B, fitLine, (x, sel) => this.linhaEvento(x, sel, iw));

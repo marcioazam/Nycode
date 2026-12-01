@@ -40,6 +40,7 @@ import {
 	type OAuthChallenge,
 } from "@nycode/mcp/oauth";
 import { VERSION } from "../../../config.ts";
+import { mcpEnvFilterEnabled, sanitizeCliChildEnv } from "../../../core/cli-bridge/env.ts";
 import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../../core/resolve-config-value.ts";
 import { TOOL_TIMEOUTS_MS } from "../../../core/tools/timeouts.ts";
 import { sliceTail } from "../../../core/tools/truncate.ts";
@@ -202,11 +203,14 @@ export function createDefaultTransport(
 	for (const [key, value] of Object.entries(config.env ?? {})) {
 		env[key] = resolveConfigValueOrThrow(value, `MCP server "${name}" env "${key}"`);
 	}
+	// NYCODE_MCP_ENV_FILTER=1 (audit finding 20): the server gets the sanitized environment plus its declared `env`.
+	const filtered = mcpEnvFilterEnabled();
 	return new StdioTransport({
 		command: expandHome(config.command),
 		args: config.args?.map(expandHome),
 		cwd: resolve(cwd, expandHome(config.cwd ?? ".")),
-		env,
+		env: filtered ? { ...sanitizeCliChildEnv(process.env), ...env } : env,
+		...(filtered ? { inheritEnv: false } : {}),
 		stderr: "pipe",
 	});
 }
@@ -567,7 +571,10 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			...(this.onElicitation ? { onElicitation: this.onElicitation } : {}),
 		});
 		const log = this.log;
-		if (log) client.onNotification("notifications/message", (params) => log.write(this.entry.name, params));
+		if (log)
+			client.onNotification("notifications/message", (params) =>
+				log.write(this.entry.name, params, (text) => this.redactErrorText(text)),
+			);
 		// Closing the client fails its pending initialize or discovery requests and closes the transport.
 		// Memoized: a second `client.close()` returns before the first finished closing the transport.
 		const refreshState: ToolRefreshState = {

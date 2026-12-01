@@ -22,6 +22,7 @@ import {
 	type Factory,
 	fakeCtx,
 	fakeEditor,
+	fakeKb,
 	K,
 	limpo,
 	other,
@@ -49,7 +50,7 @@ function harness(keys: string[]) {
 		(f: Factory) =>
 			new Promise((resolve) => {
 				let closed = false;
-				const c: Component = f({ requestRender() {}, terminal: { rows: 24, columns: 80 } }, theme, null, (v) => {
+				const c: Component = f({ requestRender() {}, terminal: { rows: 24, columns: 80 } }, theme, fakeKb, (v) => {
 					closed = true;
 					resolve(v);
 				});

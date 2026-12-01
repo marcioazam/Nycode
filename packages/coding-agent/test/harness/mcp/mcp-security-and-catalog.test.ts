@@ -531,7 +531,8 @@ describe("Serialized tools/list_changed refresh and UI-only tool filtering in se
 
 		await vi.waitFor(
 			() => {
-				expect(harness.session.getActiveToolNames()).toEqual(["mcp__uiapp__model_tool", "mcp__uiapp__hybrid_tool"]);
+				// name order (achado 05): MCP slots are sorted so the declared list is the same in every session
+				expect(harness.session.getActiveToolNames()).toEqual(["mcp__uiapp__hybrid_tool", "mcp__uiapp__model_tool"]);
 			},
 			{ timeout: 5_000 },
 		);

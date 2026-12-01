@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
-import { CANCEL_RULE, DONE_RULE, PLAN_ENDED_NOTE } from "../messages.ts";
+import { CANCEL_RULE, DONE_RULE } from "../../../core/plan/framing.ts";
+import { PLAN_ENDED_NOTE } from "../messages.ts";
 import type { TodoItem } from "../utils.ts";
 
 export interface PlanActionHost {

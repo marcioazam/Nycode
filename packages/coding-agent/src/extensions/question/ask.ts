@@ -91,10 +91,8 @@ export async function askOne(
 	}
 
 	const multiSelect = params.multiSelect === true;
-	// The free-text option does not compose with checkbox selection, so it is single-select only.
-	const allOptions: DisplayOption[] = multiSelect
-		? [...params.options]
-		: [...params.options, { label: "Type something.", isOther: true }];
+	// Free text in multi-select too: the answer is the checked options plus what was typed.
+	const allOptions: DisplayOption[] = [...params.options, { label: "Type something.", isOther: true }];
 
 	const result = await collectAnswer(params, ctx, allOptions, multiSelect, events, signal, batch);
 

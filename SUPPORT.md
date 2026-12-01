@@ -4,7 +4,7 @@ Nycode is in beta. The latest GitHub Release is the current beta, and that is th
 
 | You want to | Do this |
 | --- | --- |
-| Ask a question | Use [Discussions](../../discussions) (Q&A). |
+| Ask a question | Use [Discussions](https://github.com/marcioazam/nycode/discussions) (Q&A). |
 | Propose an idea | Use Discussions (Ideas); open a feature request issue once it is concrete. |
 | Report a bug | Open an issue with the **Bug report** form. |
 | Report a security vulnerability | Follow [SECURITY.md](SECURITY.md). Never use a public issue. |

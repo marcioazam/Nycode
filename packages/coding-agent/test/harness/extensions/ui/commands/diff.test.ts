@@ -623,3 +623,20 @@ test("S02R0-016: DiffView sanitiza sequências de controle em linhas do diff, ar
 	assert.ok(!diffOut.includes("52;c;QQ=="), `diff vazou payload OSC: ${JSON.stringify(diffOut)}`);
 	assert.ok(diffOut.includes("linhavermelhook"), `texto imprimível deve permanecer: ${JSON.stringify(diffOut)}`);
 });
+
+// Achado 09 (A-08): /diff only reads, so its git probes never take `.git/index.lock` (GIT_OPTIONAL_LOCKS=0).
+test("/diff runs every git probe with GIT_OPTIONAL_LOCKS=0", async () => {
+	const repo = mkdtempSync(join(tmpdir(), "diff-optional-locks-"));
+	execFileSync("git", ["init", "-q"], { cwd: repo });
+	writeFileSync(join(repo, "a.txt"), "a\n");
+	const envs: Array<NodeJS.ProcessEnv | undefined> = [];
+	const recording = async (cmd: string, args: string[], o: { cwd: string; env?: NodeJS.ProcessEnv }) => {
+		envs.push(o.env);
+		return exec(cmd, args, o);
+	};
+	const changes = await mod.collectChanges(recording, repo);
+	assert.ok(changes, "a git repository has changes to list");
+	await mod.loadDiff(recording, repo, changes.hasHead, changes.files[0]);
+	assert.ok(envs.length >= 3);
+	for (const env of envs) assert.equal(env?.GIT_OPTIONAL_LOCKS, "0");
+});

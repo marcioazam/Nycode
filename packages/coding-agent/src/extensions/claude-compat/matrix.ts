@@ -53,7 +53,7 @@ const rows: Row[] = [
 		"workflow de prompt do usuário (resources/commands/batch.md, só pelo usuário; não é função nativa nem usa modelo automaticamente). Implementado localmente; verificação integrada pendente (gate); semântica pode diferir do Claude.",
 	],
 	["branch", "", "B", P, "/branch → /clone; /branch <nome> → /clone-as <nome>. NÃO é o /fork do Claude"],
-	["btw", "", "B", "exact", "/btw (extensions/ui/btw.ts)"],
+	["btw", "", "B", "exact", "/btw (extensions/ui/btw/index.ts)"],
 	[
 		"bug",
 		"share",

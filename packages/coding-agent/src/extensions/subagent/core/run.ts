@@ -39,6 +39,7 @@ import { configuredRuntime, finishExitCode, startTracking, stopNote, toolCallSco
 import { FORK_PREFIX_1H_ENV, FORK_SNAPSHOT_ENV, type ForkSnapshotManifest } from "../fork/fork-snapshot.ts";
 import { appendPartialNote, appendResultNote, appendWorktreeNote } from "../handback/result-notes.ts";
 import { childNestingEnv, claimSpawns, recordSpawnCost, subagentDepth } from "../nesting/index.ts";
+import { type TreeLimits, watchRun } from "../nesting/limits.ts";
 import { type AgentConfig, resolveModelAlias } from "../registry/agents.ts";
 import { getFinalOutput } from "../render/render.ts";
 import {
@@ -155,6 +156,8 @@ export interface RunAgentOptions {
 	isolated?: boolean;
 	/** JSON Schema the final answer must match; a mismatch fails the run (NYCODE_SUBAGENT_TYPED). */
 	outputSchema?: Record<string, unknown>;
+	/** experimental.subagentV2: deadline and verified changes (nesting/limits.ts). */
+	treeLimits?: TreeLimits;
 }
 
 /** Publishes a child run's start/stop for the hooks extension's SubagentStart/Stop.
@@ -303,11 +306,21 @@ export async function runSingleAgent(requested: RunAgentOptions): Promise<Single
 	const startContexts = await runSubagentStartHooks(agent.name, agentId);
 	phase(options, "start", agent.name, agentId);
 	let result: SingleResult | undefined;
+	const watch = watchRun(agentId, options.cwd ?? options.defaultCwd, options.task, options.treeLimits);
 	try {
 		result = await runSingleAgentInner({ ...options, agentId, startContexts, onFirstResponse: notifyFirstResponse });
+		if (watch?.deadlineHit) {
+			// Like a maxTurns cap: the work done so far is the result, not a failure to report.
+			result.partial = true;
+			result.exitCode = 0;
+			result.stopReason = undefined;
+			result.errorMessage = undefined;
+		}
+		for (const note of watch?.finish() ?? []) appendResultNote(result, note);
 		if (outputSchema && result.exitCode === 0) result = checkTypedOutput(result, outputSchema);
 		return result;
 	} finally {
+		watch?.finish();
 		notifyFirstResponse();
 		phase(options, "stop", agent.name, agentId, result ? getFinalOutput(result.messages) || undefined : undefined);
 	}
@@ -491,6 +504,8 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 					env: {
 						...process.env,
 						...childNestingEnv(),
+						// Lets the child's guard waive its non-waivable git asks: its worktree is not shared.
+						...(worktree ? { NYCODE_SUBAGENT_ISOLATED: "1" } : {}),
 						...agentHooksEnv(agent, options.agentId ?? ""),
 						...childRunEnv(agent),
 						...routed.env,

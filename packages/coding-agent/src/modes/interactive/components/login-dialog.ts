@@ -82,6 +82,8 @@ export class LoginDialogComponent extends Container implements Focusable {
 			if (this.inputResolver) {
 				const value = this.input.getValue();
 				this.replaceInputWithSubmittedText(value);
+				// a submitted key must not survive in the input's undo or kill ring for the next prompt
+				this.input.clear();
 				this.inputResolver(value);
 				this.inputResolver = undefined;
 				this.inputRejecter = undefined;
@@ -213,7 +215,7 @@ export class LoginDialogComponent extends Container implements Focusable {
 	 */
 	showManualInput(prompt: string): Promise<string> {
 		this.clearDeviceCodeAction();
-		this.input.setValue("");
+		this.input.clear();
 		this.input.mask = undefined;
 		this.contentContainer.addChild(new Spacer(1));
 		this.contentContainer.addChild(new Text(theme.fg("dim", prompt), 1, 0));
@@ -247,7 +249,7 @@ export class LoginDialogComponent extends Container implements Focusable {
 			),
 		);
 
-		this.input.setValue("");
+		this.input.clear();
 		// A secret (API key) is echoed as `*` so it never sits on screen or in scrollback.
 		this.input.mask = secret ? "*" : undefined;
 		this.tui.requestRender();

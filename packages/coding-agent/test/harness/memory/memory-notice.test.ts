@@ -93,6 +93,7 @@ describe("memoryNotice", () => {
 				on: (name: string, fn: (event: unknown, ctx: unknown) => void) => handlers.set(name, fn),
 				registerTool() {},
 				registerCommand() {},
+				getSettings: () => ({}),
 			};
 			memoryExtension(api as unknown as ExtensionAPI);
 
