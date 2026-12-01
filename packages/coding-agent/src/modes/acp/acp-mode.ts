@@ -11,8 +11,9 @@
  * Confirmations (the permission gate's asks, guards' questions) go to the client as
  * `session/request_permission` (audit finding 20); anything but an explicit allow is a denial. An edit
  * reports its replacements as `diff` content, and a model error that needs credentials is `auth_required`.
- * Not offered (capabilities say so): `session/load`, SSE MCP servers and client fs/terminal bridges
- * (tools run locally, as in the CLI).
+ * `session/load` reopens a saved session and replays its conversation; `session/set_mode` switches the permission
+ * mode (default, acceptEdits, plan), which is the agent process's, as in the CLI.
+ * Not offered (capabilities say so): SSE MCP servers and client fs/terminal bridges (tools run locally, as in the CLI).
  */
 
 import { isAbsolute } from "node:path";
@@ -26,19 +27,30 @@ import {
 } from "../../core/agent-session-services.ts";
 import type { LoadExtensionsResult } from "../../core/extensions/types.ts";
 import { writeRawStdout } from "../../core/output-guard.ts";
+import { bumpPermissionEpoch } from "../../core/permissions/bypass-state.ts";
+import { currentMode } from "../../core/permissions/guard/modes/decide.ts";
 import { SessionManager } from "../../core/session-manager.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
 import { attachJsonlLineReader } from "../rpc/jsonl.ts";
 import { acpUiContext, type OpenCall, permissionAllowed, permissionParams } from "./acp-permissions.ts";
 import {
+	ACP_MODES,
 	ACP_PROTOCOL_VERSION,
 	type AcpContentBlock,
+	type AcpModeState,
 	isAuthError,
 	mcpServersFromAcp,
 	promptFromBlocks,
+	replayUpdates,
 	stopReasonFor,
 	updateForEvent,
 } from "./acp-protocol.ts";
+
+/** The permission mode now, as an ACP mode state (an unknown or unset mode reads as "default"). */
+function modeState(): AcpModeState {
+	const mode = currentMode(process.env.NYCODE_PERMISSION_MODE) ?? "default";
+	return { currentModeId: ACP_MODES.some((m) => m.id === mode) ? mode : "default", availableModes: ACP_MODES };
+}
 
 type JsonRpcId = string | number;
 type Incoming = {
@@ -87,11 +99,55 @@ export async function runAcpMode(runtime: AgentSessionRuntime, options: AcpModeO
 			send({ id, method, params });
 		});
 
-	async function newSession(params: Record<string, unknown>): Promise<{ sessionId: string }> {
+	async function newSession(params: Record<string, unknown>): Promise<{ sessionId: string; modes: AcpModeState }> {
+		const cwd = absoluteCwd(params);
+		const { sessionId } = await openSession(cwd, params.mcpServers, SessionManager.create(cwd));
+		return { sessionId, modes: modeState() };
+	}
+
+	/** session/load (audit finding 20): reopens a saved session of `cwd` and replays its conversation as updates. */
+	async function loadSession(params: Record<string, unknown>): Promise<{ modes: AcpModeState }> {
+		const cwd = absoluteCwd(params);
+		const file = typeof params.sessionId === "string" ? SessionManager.findById(cwd, params.sessionId) : undefined;
+		if (!file) throw new AcpError(INVALID_PARAMS, `unknown sessionId ${String(params.sessionId)} for ${cwd}`);
+		// Loading a session this process already serves replaces that copy (one writer per session file).
+		sessions.get(params.sessionId as string)?.session.dispose();
+		const sessionManager = SessionManager.open(file);
+		const { sessionId } = await openSession(cwd, params.mcpServers, sessionManager);
+		for (const update of replayUpdates(sessionManager.buildSessionContext().messages, cwd))
+			send({ method: "session/update", params: { sessionId, update } });
+		return { modes: modeState() };
+	}
+
+	/** session/set_mode: the permission mode is the agent process's (as in the CLI), so every session is told. */
+	function setMode(params: Record<string, unknown>): Record<string, never> {
+		const modeId = params.modeId;
+		if (typeof modeId !== "string" || !ACP_MODES.some((mode) => mode.id === modeId))
+			throw new AcpError(INVALID_PARAMS, `unknown modeId ${String(modeId)}`);
+		process.env.NYCODE_PERMISSION_MODE = modeId;
+		// A confirmation still open was asked under the old mode: the gate re-checks this token (TOCTOU).
+		bumpPermissionEpoch();
+		for (const sessionId of sessions.keys())
+			send({
+				method: "session/update",
+				params: { sessionId, update: { sessionUpdate: "current_mode_update", currentModeId: modeId } },
+			});
+		return {};
+	}
+
+	function absoluteCwd(params: Record<string, unknown>): string {
 		const cwd = params.cwd;
 		if (typeof cwd !== "string" || !isAbsolute(cwd))
 			throw new AcpError(INVALID_PARAMS, "cwd must be an absolute path");
-		const mcpServers = mcpServersFromAcp(params.mcpServers);
+		return cwd;
+	}
+
+	async function openSession(
+		cwd: string,
+		mcpServersParam: unknown,
+		sessionManager: SessionManager,
+	): Promise<{ sessionId: string; session: AgentSession }> {
+		const mcpServers = mcpServersFromAcp(mcpServersParam);
 		const services = await createAgentSessionServices({
 			cwd,
 			modelRuntime: runtime.services.modelRuntime,
@@ -116,7 +172,7 @@ export async function runAcpMode(runtime: AgentSessionRuntime, options: AcpModeO
 		});
 		const { session } = await createAgentSessionFromServices({
 			services,
-			sessionManager: SessionManager.create(cwd),
+			sessionManager,
 			model: runtime.session.model,
 			thinkingLevel: runtime.session.thinkingLevel,
 		});
@@ -140,7 +196,7 @@ export async function runAcpMode(runtime: AgentSessionRuntime, options: AcpModeO
 			const update = updateForEvent(event, started ? { cwd, args: started.args } : undefined);
 			if (update) send({ method: "session/update", params: { sessionId, update } });
 		});
-		return { sessionId };
+		return { sessionId, session };
 	}
 
 	async function prompt(params: Record<string, unknown>): Promise<{ stopReason: string }> {
@@ -168,7 +224,7 @@ export async function runAcpMode(runtime: AgentSessionRuntime, options: AcpModeO
 				return {
 					protocolVersion: ACP_PROTOCOL_VERSION,
 					agentCapabilities: {
-						loadSession: false,
+						loadSession: true,
 						promptCapabilities: { image: true, audio: false, embeddedContext: true },
 						mcpCapabilities: { http: true, sse: false },
 					},
@@ -179,6 +235,10 @@ export async function runAcpMode(runtime: AgentSessionRuntime, options: AcpModeO
 				return {};
 			case "session/new":
 				return newSession(params);
+			case "session/load":
+				return loadSession(params);
+			case "session/set_mode":
+				return setMode(params);
 			case "session/prompt":
 				return prompt(params);
 			case "session/cancel": {

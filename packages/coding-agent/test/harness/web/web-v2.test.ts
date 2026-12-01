@@ -109,6 +109,30 @@ describe("pdfText", () => {
 		expect(doc).toMatchObject({ kind: "pdf-text", pages: 2 });
 	});
 
+	// CID fonts (LaTeX, Word, browsers) show glyph codes, not characters: the ToUnicode CMap turns them back into text.
+	it("decodes hex and literal strings of CID fonts through the ToUnicode CMap", () => {
+		const cmap = [
+			"/CIDInit /ProcSet findresource begin 12 dict begin begincmap",
+			"1 begincodespacerange <0000> <FFFF> endcodespacerange",
+			"2 beginbfchar <0001> <0048> <0002> <0069> endbfchar",
+			"2 beginbfrange <0010> <0012> <0041> <0020> <0021> [<00E9> <00E7>] endbfrange",
+			"endcmap",
+		].join("\n");
+		const content = "BT [<00010002>] TJ T* <001000110012> Tj T* <0020 0021> Tj T* (\\000\\001\\000\\002) Tj ET";
+		const compressed = deflateSync(Buffer.from(content, "latin1"));
+		const pdf = Buffer.concat([
+			Buffer.from("%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n"),
+			Buffer.from(`2 0 obj << /Length ${cmap.length} >> stream\n${cmap}\nendstream endobj\n`),
+			Buffer.from(`3 0 obj << /Length ${compressed.length} /Filter /FlateDecode >> stream\n`),
+			compressed,
+			Buffer.from("\nendstream endobj\n%%EOF"),
+		]);
+		expect(pdfText(pdf).text).toBe("Hi\nABC\néç\nHi");
+		// Without a CMap, a hex string is its bytes.
+		const plain = Buffer.from("%PDF-1.4\n<< /Length 20 >> stream\nBT <48656c6c6f> Tj ET\nendstream\n");
+		expect(pdfText(plain).text).toBe("Hello");
+	});
+
 	it("reports a PDF without extractable text instead of showing bytes", () => {
 		const doc = extractDocument(samplePdf("q 1 0 0 1 0 0 cm Q", false).toString("latin1"), "application/pdf");
 		expect(doc.text).toContain("no text could be extracted locally");

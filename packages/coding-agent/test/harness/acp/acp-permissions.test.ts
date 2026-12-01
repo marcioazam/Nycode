@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentSessionRuntime } from "../../../src/core/agent-session-runtime.ts";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { acpUiContext, permissionAllowed, permissionParams } from "../../../src/modes/acp/acp-permissions.ts";
-import { editDiffs, isAuthError } from "../../../src/modes/acp/acp-protocol.ts";
+import { editDiffs, isAuthError, replayUpdates } from "../../../src/modes/acp/acp-protocol.ts";
 import { createHarness } from "../../suite/harness.ts";
 
 const io = vi.hoisted(() => ({ lines: [] as string[] }));
@@ -85,6 +85,8 @@ describe("runAcpMode permissions and diffs", () => {
 		permission: Record<string, unknown> | undefined;
 		file: string;
 	}> {
+		// One test may run several turns: lines of an earlier turn must not answer this one's waits.
+		io.lines = [];
 		const harness = await createHarness();
 		const stdin = new PassThrough();
 		const realStdin = Object.getOwnPropertyDescriptor(process, "stdin");
@@ -169,6 +171,130 @@ describe("runAcpMode permissions and diffs", () => {
 			expect(updates.find((u) => u.sessionUpdate === "tool_call_update" && u.toolCallId === "e1")?.status).toBe(
 				"failed",
 			);
+		}
+	});
+});
+
+// Audit finding 20: a saved session reopens with session/load (its conversation replayed as updates), and
+// session/set_mode switches the agent's permission mode and tells every session.
+describe("session/load and session/set_mode", () => {
+	it("replays saved messages as chunks and finished tool calls", () => {
+		const updates = replayUpdates(
+			[
+				{ role: "user", content: "hello", timestamp: 1 },
+				{
+					...fauxAssistantMessage([
+						fauxToolCall("edit", { path: "a.ts", edits: [{ oldText: "a", newText: "b" }] }, { id: "c1" }),
+					]),
+					content: [
+						{ type: "thinking", thinking: "plan" },
+						{ type: "text", text: "editing" },
+						{
+							type: "toolCall",
+							id: "c1",
+							name: "edit",
+							arguments: { path: "a.ts", edits: [{ oldText: "a", newText: "b" }] },
+						},
+					],
+				} as never,
+				{
+					role: "toolResult",
+					toolCallId: "c1",
+					toolName: "edit",
+					content: [{ type: "text", text: "ok" }],
+					isError: false,
+					timestamp: 3,
+				},
+				{ role: "custom", customType: "notice", content: "live only", display: true, timestamp: 4 } as never,
+			],
+			"/repo",
+		);
+		expect(updates.map((u) => u.sessionUpdate)).toEqual([
+			"user_message_chunk",
+			"agent_thought_chunk",
+			"agent_message_chunk",
+			"tool_call",
+			"tool_call_update",
+		]);
+		expect(updates[4]).toMatchObject({
+			status: "completed",
+			content: [{ type: "content" }, { type: "diff", path: "/repo/a.ts", oldText: "a", newText: "b" }],
+		});
+	});
+
+	it("reloads a session it created and switches modes for all sessions", async () => {
+		const harness = await createHarness();
+		const stdin = new PassThrough();
+		const realStdin = Object.getOwnPropertyDescriptor(process, "stdin");
+		Object.defineProperty(process, "stdin", { value: stdin, configurable: true });
+		const savedMode = process.env.NYCODE_PERMISSION_MODE;
+		try {
+			const runtime = {
+				services: { modelRuntime: harness.session.modelRuntime },
+				session: harness.session,
+			} as unknown as AgentSessionRuntime;
+			harness.setResponses([fauxAssistantMessage("first answer")]);
+			const done = runAcpMode(runtime, { resolveProjectTrust: async () => true });
+			const write = (message: object) => stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+			write({ id: 1, method: "session/new", params: { cwd: harness.tempDir, mcpServers: [] } });
+			await vi.waitFor(() => expect(messages().some((m) => m.id === 1)).toBe(true), { timeout: 10_000 });
+			const created = messages().find((m) => m.id === 1)?.result;
+			expect(created.modes.availableModes.map((m: { id: string }) => m.id)).toEqual([
+				"default",
+				"acceptEdits",
+				"plan",
+			]);
+			write({
+				id: 2,
+				method: "session/prompt",
+				params: { sessionId: created.sessionId, prompt: [{ type: "text", text: "remember me" }] },
+			});
+			await vi.waitFor(() => expect(messages().some((m) => m.id === 2)).toBe(true), { timeout: 10_000 });
+			io.lines = [];
+			write({
+				id: 3,
+				method: "session/load",
+				params: { sessionId: created.sessionId, cwd: harness.tempDir, mcpServers: [] },
+			});
+			write({ id: 4, method: "session/load", params: { sessionId: "nope", cwd: harness.tempDir, mcpServers: [] } });
+			await vi.waitFor(() => expect(messages().some((m) => m.id === 4)).toBe(true), { timeout: 10_000 });
+			await vi.waitFor(() => expect(messages().some((m) => m.id === 3)).toBe(true), { timeout: 10_000 });
+			const replayed = messages()
+				.filter((m) => m.method === "session/update")
+				.map((m) => m.params.update);
+			expect(replayed).toContainEqual({
+				sessionUpdate: "user_message_chunk",
+				content: { type: "text", text: "remember me" },
+			});
+			expect(replayed).toContainEqual({
+				sessionUpdate: "agent_message_chunk",
+				content: { type: "text", text: "first answer" },
+			});
+			expect(messages().find((m) => m.id === 3)?.result.modes.currentModeId).toBeTypeOf("string");
+			expect(messages().find((m) => m.id === 4)?.error.code).toBe(-32602);
+			io.lines = [];
+			write({ id: 5, method: "session/set_mode", params: { sessionId: created.sessionId, modeId: "plan" } });
+			write({ id: 6, method: "session/set_mode", params: { sessionId: created.sessionId, modeId: "yolo" } });
+			await vi.waitFor(() => expect(messages().some((m) => m.id === 6)).toBe(true), { timeout: 10_000 });
+			expect(messages().find((m) => m.id === 5)?.result).toEqual({});
+			expect(messages().find((m) => m.id === 6)?.error.code).toBe(-32602);
+			expect(process.env.NYCODE_PERMISSION_MODE).toBe("plan");
+			// Reloading replaced the first copy of the session, so one session is told.
+			expect(messages().filter((m) => m.params?.update?.sessionUpdate === "current_mode_update")).toEqual([
+				expect.objectContaining({
+					params: {
+						sessionId: created.sessionId,
+						update: { sessionUpdate: "current_mode_update", currentModeId: "plan" },
+					},
+				}),
+			]);
+			stdin.end();
+			await done;
+		} finally {
+			if (savedMode === undefined) delete process.env.NYCODE_PERMISSION_MODE;
+			else process.env.NYCODE_PERMISSION_MODE = savedMode;
+			if (realStdin) Object.defineProperty(process, "stdin", realStdin);
+			harness.cleanup();
 		}
 	});
 });

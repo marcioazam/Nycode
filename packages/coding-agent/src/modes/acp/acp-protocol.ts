@@ -2,6 +2,7 @@
 // Protocol: https://agentclientprotocol.com (version 1, JSON-RPC 2.0, newline-delimited on stdio).
 
 import { isAbsolute, resolve } from "node:path";
+import type { AgentMessage } from "@nycode/agent-core";
 import type { ImageContent } from "@nycode/ai";
 import type { AgentSessionEvent } from "../../core/agent-session.ts";
 import type { McpServerConfig } from "../../core/mcp-servers.ts";
@@ -160,6 +161,73 @@ function toolTitle(toolName: string, args: unknown): string {
 	const input = (args ?? {}) as Record<string, unknown>;
 	const subject = input.path ?? input.command ?? input.url ?? input.pattern ?? input.query;
 	return typeof subject === "string" ? `${toolName} ${subject.slice(0, 120)}` : toolName;
+}
+
+/** The permission modes a client can pick (session/set_mode), named as nycode's `NYCODE_PERMISSION_MODE` values. */
+export const ACP_MODES: ReadonlyArray<{ id: string; name: string; description: string }> = [
+	{ id: "default", name: "Ask", description: "Asks before risky actions" },
+	{
+		id: "acceptEdits",
+		name: "Accept edits",
+		description: "Edits files without asking; other risky actions still ask",
+	},
+	{ id: "plan", name: "Plan", description: "Read-only: no edits and no commands that change files" },
+];
+
+/** The `modes` of a session/new or session/load response. */
+export interface AcpModeState {
+	currentModeId: string;
+	availableModes: ReadonlyArray<{ id: string; name: string; description: string }>;
+}
+
+/** The session/update notifications that replay a saved conversation (session/load): what was said and done, with
+ * tool calls already finished. Live-only notices (custom messages) are not replayed. */
+export function replayUpdates(messages: readonly AgentMessage[], cwd: string): Array<Record<string, unknown>> {
+	const updates: Array<Record<string, unknown>> = [];
+	const calls = new Map<string, { name: string; args: unknown }>();
+	for (const message of messages) {
+		if (message.role === "user") {
+			const blocks: ReadonlyArray<{ type: "text"; text: string } | ImageContent> =
+				typeof message.content === "string" ? [{ type: "text", text: message.content }] : message.content;
+			for (const block of blocks)
+				if (block.type === "text")
+					updates.push({ sessionUpdate: "user_message_chunk", content: { type: "text", text: block.text } });
+				else if (block.type === "image")
+					updates.push({
+						sessionUpdate: "user_message_chunk",
+						content: { type: "image", data: block.data, mimeType: block.mimeType },
+					});
+		} else if (message.role === "assistant") {
+			for (const block of message.content) {
+				if (block.type === "text") updates.push(chunk("agent_message_chunk", block.text));
+				else if (block.type === "thinking") updates.push(chunk("agent_thought_chunk", block.thinking));
+				else if (block.type === "toolCall") {
+					calls.set(block.id, { name: block.name, args: block.arguments });
+					updates.push({
+						sessionUpdate: "tool_call",
+						toolCallId: block.id,
+						title: toolTitle(block.name, block.arguments),
+						kind: toolKind(block.name),
+						status: "in_progress",
+						rawInput: block.arguments,
+					});
+				}
+			}
+		} else if (message.role === "toolResult") {
+			const call = calls.get(message.toolCallId);
+			const text = message.content.map((block) => (block.type === "text" ? block.text : "")).join("");
+			updates.push({
+				sessionUpdate: "tool_call_update",
+				toolCallId: message.toolCallId,
+				status: message.isError ? "failed" : "completed",
+				content: [
+					...(text ? [{ type: "content", content: { type: "text", text } }] : []),
+					...(call && !message.isError ? editDiffs(call.name, call.args, cwd) : []),
+				],
+			});
+		}
+	}
+	return updates;
 }
 
 /** ACP stop reason for a finished prompt turn. */
