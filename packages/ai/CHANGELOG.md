@@ -24,6 +24,7 @@
 
 ### Changed
 
+- `validateToolArguments` applies `@nycode/schema`'s input repair: unknown keys of a closed object are dropped and a JSON string where an array or object is expected is parsed, when the result validates; before, the first was rejected and the second wrapped as a one-item array (OpenCode audit finding 01)
 - Retry de provedores aplica jitter positivo e classifica codigos de negocio (auth, modelo, quota) antes de decidir retry (achado 03 da auditoria ZCode)
 
 ### Fixed

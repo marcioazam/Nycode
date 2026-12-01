@@ -131,6 +131,17 @@ pede ablação própria (braço com só aquela flag, tier `hard` ou `behavior` c
 de custo da noite. A 13 (`openaiLowVerbosity`) não pode ser medida na assinatura: ela não vale para o login ChatGPT
 (`openai-codex`) e só se aplica com chave de API OpenAI ou Azure.
 
+## Contratos de teste alterados
+
+- `packages/ai/test/validation-probes.test.ts` (sondas de revisão do `validateToolArguments`): quatro saídas mudaram
+  porque o achado 01 pede o reparo. Antes, chave desconhecida em objeto fechado (`additionalProperties: false`) era
+  rejeitada e uma string JSON no lugar de array virava array de um item; agora a chave cai e a string vira o array,
+  só quando o resultado valida. O caso `filter bad leaf` passa pelo mesmo motivo: sem a chave `x`, o `eq: 1` converte
+  para `"1"` como já convertia em `filter valid`. Os casos que ainda não validam depois do reparo seguem rejeitados
+  (`filter deep bad`). Risco registrado no achado 01: uma chave inventada pelo modelo some sem aviso.
+- Testes que usavam modelos retirados do models.dev em 2026-12-01 passaram para o sucessor da mesma família, sem
+  mudar asserções; o modelo padrão do provedor `opencode` passou de `kimi-k2.7-code` (retirado) para `kimi-k3`.
+
 ## Checkpoint
 
 - [x] Revalidação contra `a34c16261`.
