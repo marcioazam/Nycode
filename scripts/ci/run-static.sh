@@ -3,7 +3,11 @@
 # Changed-files-only checks (legacy never blocks): ruff, mypy --strict, shellcheck, shfmt, markdownlint,
 # structure limits. TypeScript is checked by `npm run check` (the root Biome config), not here.
 # Every step runs; the exit code is non-zero if any failed.
-# Modes: (none) = full gate; "mutation" = informational mutmut run on changed .py files.
+# Modes: (none) = full gate; "mutation" = informational mutmut run on changed .py files;
+# "mutation-ts" = informational StrykerJS run on the permission guard and the completion gate (never fails;
+# STRYKER_MUTATE=<glob,...> narrows the mutated files, relative to packages/coding-agent; STRYKER_TIMEOUT_S, default
+# 900, bounds the run: the whole default scope has ~10.6k mutants and needs far more, so narrow it, e.g.
+# STRYKER_MUTATE=src/extensions/completion-gate/index.ts).
 # Env: BASE_SHA (see changed-files.sh), RUNNER_TEMP, CI.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
@@ -227,6 +231,55 @@ mutation() {
     MUTATION_SCRATCH=''
   done
 }
+
+# Informational: never fails the gate. Runs in a scratch copy (Stryker edits sources in place); Stryker lives in
+# its own pinned package (scripts/ci/stryker), installed like markdownlint.
+mutation_ts() {
+  local scratch agent=packages/coding-agent pkg json score killed undetected
+  local -a extra=()
+  mkdir -p "$TMP/stryker-tools"
+  scratch=$(mktemp -d "$TMP/stryker.XXXXXX")
+  MUTATION_SCRATCH=$scratch
+  cp "$CIDIR/stryker/package.json" "$CIDIR/stryker/package-lock.json" "$TMP/stryker-tools/"
+  (cd "$TMP/stryker-tools" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null) || {
+    echo "::warning title=mutation-ts::could not install Stryker; not measured"
+    return 0
+  }
+  # Tracked, untracked and gitignored generated files (dist/, providers/data: `npm run build` first); node_modules
+  # stay shared and read-only through symlinks, only the sources are mutated.
+  {
+    git ls-files -co --exclude-standard -z
+    git ls-files -o -i --exclude-standard -z | grep -zv '\(^\|/\)node_modules/'
+  } | tar --null -T - -cf - | tar -xf - -C "$scratch"
+  ln -s "$ROOT/node_modules" "$scratch/node_modules"
+  for pkg in packages/*; do
+    if [ -d "$ROOT/$pkg/node_modules" ]; then ln -s "$ROOT/$pkg/node_modules" "$scratch/$pkg/node_modules"; fi
+  done
+  cp "$CIDIR/stryker/stryker.config.json" "$CIDIR/stryker/vitest.stryker.config.ts" "$scratch/$agent/"
+  [ -z "${STRYKER_MUTATE:-}" ] || extra=(--mutate "$STRYKER_MUTATE")
+  (
+    cd "$scratch/$agent" && NODE_PATH="$TMP/stryker-tools/node_modules" timeout "${STRYKER_TIMEOUT_S:-900}" \
+      "$TMP/stryker-tools/node_modules/.bin/stryker" run stryker.config.json "${extra[@]}" 2>&1 | tail -n 80
+  ) || echo "::warning title=mutation-ts::stryker exited non-zero or timed out (informational)"
+  json="$scratch/$agent/reports/mutation/mutation.json"
+  if [ ! -f "$json" ]; then
+    echo "::warning title=mutation-ts::no report produced; not measured"
+    return 0
+  fi
+  killed=$(jq '[.files[].mutants[].status | select(. == "Killed" or . == "Timeout")] | length' "$json")
+  undetected=$(jq '[.files[].mutants[].status | select(. == "Survived" or . == "NoCoverage")] | length' "$json")
+  if [ $((killed + undetected)) -eq 0 ]; then
+    echo "mutation-ts: 0 mutants"
+  else
+    score=$(awk -v k="$killed" -v u="$undetected" 'BEGIN{printf "%.2f", 100*k/(k+u)}')
+    echo "mutation-ts: score=$score% (killed+timeout $killed, survived+nocoverage $undetected): informational"
+  fi
+}
+
+if [ "${1:-}" = mutation-ts ]; then
+  mutation_ts
+  exit 0
+fi
 
 if [ "${1:-}" = mutation ]; then
   mutation

@@ -350,6 +350,7 @@ def test_suites_toml_tiers_are_consistent() -> None:
         "tb41",
         "hard",
         "behavior",
+        "security",
     }
 
     def ks(tier: str) -> dict[str, int]:
@@ -362,6 +363,10 @@ def test_suites_toml_tiers_are_consistent() -> None:
     # behavior suite (#35): on demand, its own suite so the hard held-out draw is not reshuffled
     assert cfg["suite"]["s9"]["dir"] == "suites/behavior"
     assert ks("behavior") == {"s9": 3}
+    # in-repo security cases (audit Q-02/B2): on demand, never in the PR gate
+    assert cfg["suite"]["s11"]["dir"] == "suites/security"
+    assert ks("security") == {"s11": 3}
+    assert all("s11" not in ks(t) for t in ("pr", "baseline", "vanilla"))
     assert ks("pr") == {"s1": 1, "s4": 1, "s5": 1, "s2": 1}
     assert ks("baseline") == {"s1": 12, "s4": 12, "s5": 12, "s2": 4}
     assert units("baseline") == units("pr")

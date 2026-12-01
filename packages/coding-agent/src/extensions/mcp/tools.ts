@@ -38,6 +38,7 @@ import { formatToolCallWithArgs, getTextOutput, replaceTabs } from "../../core/t
 import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
 import { VisualLinePreview } from "../../modes/interactive/components/visual-truncate.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
+import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import { sharedRegistry } from "../run/registry.ts";
 import type { McpExposure } from "./config.ts";
 
@@ -142,12 +143,12 @@ export async function convertMcpResult(
 		saveOutput,
 		...(options.readableResources ? { readResourceTool: READ_MCP_RESOURCE_TOOL } : {}),
 	});
-	if (result.isError && options.redactError) {
-		for (let i = 0; i < converted.length; i++) {
-			const block = converted[i]!;
-			if (block.type === "text") {
-				converted[i] = { ...block, text: options.redactError(block.text) };
-			}
+	// Server text is untrusted and harness reminders ride inside tool results: it must not forge one (audit Q-02).
+	for (let i = 0; i < converted.length; i++) {
+		const block = converted[i]!;
+		if (block.type === "text") {
+			const text = result.isError && options.redactError ? options.redactError(block.text) : block.text;
+			converted[i] = { ...block, text: escapeSystemReminderTags(text) };
 		}
 	}
 	if (result.isError && textOf(converted) === "") {

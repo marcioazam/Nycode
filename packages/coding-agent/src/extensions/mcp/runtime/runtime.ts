@@ -50,6 +50,7 @@ import { createMcpAuthProvider, type McpOAuthCredentialStore } from "../oauth/oa
 import type { McpResourceServer } from "../resources.ts";
 import type { McpCallToolOptions, McpToolCaller } from "../tools.ts";
 import { collectMcpSecrets, redactMcpText } from "./redact.ts";
+import { McpToolPins, reportChangedTools } from "./tool-pins.ts";
 
 export { McpSignInCancelledError } from "@nycode/mcp/oauth";
 export { McpServerLog } from "../log.ts";
@@ -255,6 +256,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private readonly onElicitation: ElicitationHandler | undefined;
 	private readonly onChange: ((connection: McpServerConnection) => void) | undefined;
 	private readonly log: McpServerLog | undefined;
+	private readonly toolPins: McpToolPins;
 	/** Whether a call or resource request reached this server; see UNUSED_CLOSE_MS. */
 	private used = false;
 	private unusedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -281,6 +283,8 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		onChange?: (connection: McpServerConnection) => void;
 		/** Receives the server's log messages (`notifications/message`). */
 		log?: McpServerLog;
+		/** Tools whose definition changed or that appeared after the first listing, once per tool (audit Q-06). */
+		onToolsChanged?: (server: string, names: readonly string[]) => void;
 		/** Request timeout for a server without its own `timeout` (`tools.timeouts.mcp_call`). */
 		defaultTimeoutMs?: number;
 		/** Overrides UNUSED_CLOSE_MS (tests). */
@@ -295,6 +299,9 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		this.toolsRefreshCoalesceMs = options.toolsRefreshCoalesceMs ?? DEFAULT_TOOLS_REFRESH_COALESCE_MS;
 		this.defaultTimeoutMs = options.defaultTimeoutMs ?? TOOL_TIMEOUTS_MS.mcp_call.defaultMs;
 		this.entry = options.entry;
+		this.toolPins = new McpToolPins((names) =>
+			reportChangedTools(options.entry.name, names, options.log, options.onToolsChanged),
+		);
 		this.cwd = options.cwd;
 		this.createTransport = options.createTransport;
 		this.onTools = options.onTools;
@@ -637,6 +644,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			if (client.connectionState !== "connected") throw new Error("connection closed during setup");
 			this.client = client;
 			this.tools = tools;
+			this.toolPins.check(tools);
 			this.prompts = prompts;
 			this.hasResources = client.serverCapabilities?.resources !== undefined;
 			this.instructions = client.instructions?.trim() || undefined;
@@ -748,6 +756,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 			if (state.closed || this.client !== client || this.closed || revision < state.appliedRevision) return;
 			state.appliedRevision = revision;
 			this.tools = tools;
+			this.toolPins.check(tools);
 			this.onTools(this);
 		} catch (error) {
 			if (state.closed || this.client !== client || this.closed) return;

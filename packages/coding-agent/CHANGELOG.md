@@ -4,6 +4,7 @@
 
 ### Added
 
+- MCP tool definitions are pinned by a SHA-256 of the whole definition at the first listing; a tool that changes or appears after it (`notifications/tools/list_changed`) gets one warning per tool per session, in the UI and `mcp.log`, without blocking (quality audit Q-06)
 - `AimdConcurrencyController` e `ProviderStopError` no nucleo de subagentes: damping 0.75x por epoca em 429, recuperacao +1 por janela e fail-fast em erros deterministas de provedor (achado 26 da auditoria ZCode)
 - Retry unico por turn de completion vazia (0 conteudo e 0 tokens de saida) e `signedReasoningReset` persistente via `context_edit` quando um provedor rejeita blocos de thinking assinados de outro modelo/gateway (achado 13 da auditoria ZCode)
 - `preferProviderOrError` / `NYCODE_STRICT_PROVIDER_SCOPE=1` no `resolveModelReference`: bloqueia fallback silencioso entre provedores com `reason="other_provider"` (achado 26 da auditoria ZCode)
@@ -73,6 +74,8 @@
 
 ### Changed
 
+- The completion gate judges a check by its evidence: a check whose exit status is masked (pipe without `pipefail`, `|| true`, `$?`) and whose output shows a failure line, or a `gate-runner` report with a non-zero exit, no longer counts as passing, and the block message names the check and the reason. Code files in a temp directory outside the session directory are not counted as edits (quality audit Q-01)
+- MCP tool results, `web_fetch` and `web_search` escape `<system-reminder>` tags, so external text cannot forge a harness reminder (quality audit Q-02)
 - Interactive mode shows a warning with the dump path when a component draws a line wider than the terminal, instead of exiting; vitest runs with `NYCODE_TUI_STRICT=1`, so tests still fail on such a line (Kimi Code audit finding 10)
 - A persisted session file is locked for writing (`<session>.jsonl.lock`, stale locks from dead or recycled pids are reclaimed); a second process opening it for writing fails with a clear error. The session is fsynced before each provider request and top-level tool call
 - Session migrations write a temporary file, fsync it, keep a `.v<N>.bak` copy and rename it into place; a session file from a newer format version is refused without changes

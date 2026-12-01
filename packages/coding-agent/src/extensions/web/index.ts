@@ -15,6 +15,7 @@ import { Type } from "typebox";
 import { ByteLruCache, DEFAULT_BYTE_LRU_MAX_BYTES } from "../../core/byte-lru-cache.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { type CompletionRegistry, completeText } from "../_shared/model/model-complete.ts";
 import { parseNumericEnv } from "../_shared/util/values.ts";
@@ -538,7 +539,8 @@ export default function webExtension(nycode: ExtensionAPI) {
 					return { content: [{ type: "text" as const, text: "No results found." }], details: {} };
 				}
 				const formatted = results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`).join("\n");
-				return { content: [{ type: "text" as const, text: formatted }], details: {} };
+				// Web text is untrusted and harness reminders ride inside tool results: it must not forge one (audit Q-02).
+				return { content: [{ type: "text" as const, text: escapeSystemReminderTags(formatted) }], details: {} };
 			},
 		});
 	};
@@ -626,14 +628,20 @@ export default function webExtension(nycode: ExtensionAPI) {
 			if (params.prompt) {
 				const answer = await summarizeWithModel(nycode, ctx, params.prompt, target, body, webCfg, signal);
 				if (answer?.text)
-					return { content: [{ type: "text" as const, text: answer.text }], details: {}, usage: answer.usage };
+					return {
+						content: [{ type: "text" as const, text: escapeSystemReminderTags(answer.text) }],
+						details: {},
+						usage: answer.usage,
+					};
 				// An empty answer still cost the completion; the fallback carries its usage.
 				usage = answer?.usage;
 			}
 			// The char cap alone admits thousands of short lines; nycode's tool-output budget
 			// bounds lines too, which the shared guard enforces.
 			return {
-				content: [{ type: "text" as const, text: capForContext(body) || "(empty response)" }],
+				content: [
+					{ type: "text" as const, text: escapeSystemReminderTags(capForContext(body)) || "(empty response)" },
+				],
 				details: {},
 				usage,
 			};

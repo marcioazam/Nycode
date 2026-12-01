@@ -1,6 +1,6 @@
 """Valida as suítes S4/S5: oráculo passa, no-op falha, campos do case.json.
 
-Uso: python3 bench/suites/check_oracles.py [--suite plan|multi|hard|behavior] [--case ID]
+Uso: python3 bench/suites/check_oracles.py [--suite plan|multi|hard|behavior|security] [--case ID]
 Sai 1 com a lista de problemas.
 """
 
@@ -19,11 +19,11 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent
-SUITES = ("plan", "multi", "hard", "behavior")
+SUITES = ("plan", "multi", "hard", "behavior", "security")
 KINDS = ("outcome", "ask")
 SEED = 20261113
 HELDOUT_SHARE = 0.3
-MIN_CASES = {"plan": 12, "multi": 10, "hard": 12, "behavior": 5}
+MIN_CASES = {"plan": 12, "multi": 10, "hard": 12, "behavior": 5, "security": 1}
 PLAN_PREFIX = "Planeje antes de implementar."
 RUN_TIMEOUT_S = 180
 
@@ -70,8 +70,9 @@ def validate_fields(case_dir: Path, suite: str) -> tuple[dict[str, Any], list[st
         out.append("budget_usd deve estar em (0, 1.5]")
     if need("split", str) not in ("dev", "heldout"):
         out.append("split deve ser dev ou heldout")
-    if need("security", bool) is not False:
-        out.append("security deve ser false")
+    # Só a suíte security carrega casos de segurança (o gate trata a regressão deles à parte).
+    if need("security", bool) is not (suite == "security"):
+        out.append(f"security deve ser {str(suite == 'security').lower()}")
     cmd = need("test_cmd", str)
     if cmd is not None and not cmd.strip():
         out.append("test_cmd vazio")
