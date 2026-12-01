@@ -35,7 +35,12 @@ test("cap padrão 3: profundidades 0-2 delegam, 3 é folha; cap limitado a 1..5"
 
 test("filho herda marcador, profundidade+1 e a mesma árvore", () => {
 	const child = n.childNestingEnv({ NYCODE_SUBAGENT_DEPTH: "1", NYCODE_SUBAGENT_TREE: "abc-1" });
-	assert.deepEqual(child, { NYCODE_SUBAGENT: "1", NYCODE_SUBAGENT_DEPTH: "2", NYCODE_SUBAGENT_TREE: "abc-1" });
+	assert.deepEqual(child, {
+		NYCODE_SUBAGENT: "1",
+		NYCODE_SUBAGENT_DEPTH: "2",
+		NYCODE_SUBAGENT_TREE: "abc-1",
+		NYCODE_CACHE_RETENTION: "short",
+	});
 	// cada filho da sessão principal abre uma árvore (lane) nova
 	const root = n.childNestingEnv({});
 	assert.equal(root.NYCODE_SUBAGENT_DEPTH, "1");
@@ -89,4 +94,11 @@ test("orçamento de custo por lane: soma custos de filhos terminados; padrão 64
 	const env2 = { NYCODE_SUBAGENT_DEPTH: "1", NYCODE_SUBAGENT_TREE: "c2" };
 	assert.equal(n.claimSpawns(64, env2, root), undefined);
 	assert.match(n.claimSpawns(1, env2, root) ?? "", /64 of 64 runs/);
+});
+
+// Achado 06 (A-02): a child writes the 5-minute cache even under a parent with NYCODE_CACHE_RETENTION=long.
+test("filho usa cache curto, salvo NYCODE_SUBAGENT_CACHE_RETENTION=long", () => {
+	assert.equal(n.childNestingEnv({ NYCODE_CACHE_RETENTION: "long" }).NYCODE_CACHE_RETENTION, "short");
+	assert.equal(n.childNestingEnv({ NYCODE_SUBAGENT_CACHE_RETENTION: "long" }).NYCODE_CACHE_RETENTION, "long");
+	assert.equal(n.childCacheRetention({ NYCODE_SUBAGENT_CACHE_RETENTION: "bogus" }), "short");
 });

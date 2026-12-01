@@ -170,7 +170,7 @@ export function catastrophicRmTarget(input: string): boolean {
 }
 
 const ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
-const ENV_GLOB_RE = /^\.env(?=[*?[])/;
+const ENV_GLOB_RE = /^\.env(?=[*?[])/i;
 const GLOB_MAGIC_RE = /[*?[]/;
 const DIGITS_RE = /^\d+$/;
 const SHELL_C_OPT_RE = /^[-+][A-Za-z]*c[A-Za-z]*$/;
@@ -389,6 +389,7 @@ const COPY_VALUE_OPTS = new Map<string, Set<string>>([
 		"cp",
 		new Set(["-t", "--target-directory", "-S", "--suffix", "--sparse", "--preserve", "--no-preserve", "--context"]),
 	],
+	["mv", new Set(["-S", "--suffix"])],
 	["scp", new Set(["-c", "-F", "-i", "-J", "-l", "-o", "-P", "-S"])],
 	[
 		"rsync",
@@ -437,20 +438,21 @@ function resolveSecretReadPath(raw: string, cwd: string): string | undefined {
 export function secretReadFinding(raw: string, cwd: string): Finding | undefined {
 	const abs = resolveSecretReadPath(raw, cwd);
 	if (abs === undefined) return undefined;
-	if (isReadDenied(abs)) return ["deny", `leitura de segredo bloqueada: ${abs}`];
+	if (isReadDenied(abs)) return ["deny", `leitura de segredo bloqueada: ${abs}`, "secret.bash-read"];
 	if (GLOB_MAGIC_RE.test(abs)) {
-		const base = basename(abs);
+		const base = basename(abs).toLowerCase();
 		if (ENV_GLOB_RE.test(base) && !ENV_SAFE_SUFFIXES.some((s) => base.endsWith(s))) {
-			return ["deny", `leitura de segredo bloqueada: ${abs}`];
+			return ["deny", `leitura de segredo bloqueada: ${abs}`, "secret.bash-read"];
 		}
 		for (const match of globPaths(abs)) {
-			if (isReadDenied(match)) return ["deny", `leitura de segredo bloqueada: ${match}`];
+			if (isReadDenied(match)) return ["deny", `leitura de segredo bloqueada: ${match}`, "secret.bash-read"];
 		}
 	}
 	return undefined;
 }
 
-function stripRedirects(args: string[]): string[] {
+/** `args` without redirection operators and their targets. */
+export function stripRedirects(args: string[]): string[] {
 	const out: string[] = [];
 	for (let i = 0; i < args.length; i++) {
 		const token = args[i];
@@ -595,7 +597,7 @@ function copyReadOperands(name: string, args: string[]): string[] {
 			dd = true;
 			continue;
 		}
-		if (name === "cp") {
+		if (name === "cp" || name === "mv") {
 			if (a === "--target-directory" || a.startsWith("--target-directory=")) {
 				hasTargetDir = true;
 				if (!a.includes("=") && i + 1 < args.length) i++;
@@ -618,7 +620,7 @@ function copyReadOperands(name: string, args: string[]): string[] {
 		}
 		if (valueOpts.has(a) && i + 1 < args.length) i++;
 	}
-	if (name === "cp" && hasTargetDir) return [...files, ...positionals];
+	if ((name === "cp" || name === "mv") && hasTargetDir) return [...files, ...positionals];
 	return [...files, ...(positionals.length >= 2 ? positionals.slice(0, -1) : [])];
 }
 
@@ -645,7 +647,8 @@ function readFileOperands(name: string, rawArgs: string[]): string[] {
 	if (name === "dd") return args.filter((a) => a.startsWith("if=")).map((a) => a.slice(3));
 	const patternSpec = PATTERN_CMDS.get(name);
 	if (patternSpec) return patternCmdOperands(args, patternSpec);
-	if (name === "cp" || name === "scp" || name === "rsync") return copyReadOperands(name, args);
+	// mv moves a secret out of the Read guard's reach as cp copies it: both read their sources.
+	if (name === "cp" || name === "mv" || name === "scp" || name === "rsync") return copyReadOperands(name, args);
 	if (DIRECT_READ_CMDS.has(name)) return directReadOperands(name, args);
 	return [];
 }

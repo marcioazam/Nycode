@@ -193,6 +193,19 @@ const APP_KEYBINDINGS = {
 		defaultKeys: "shift+ctrl+o",
 		description: "Tree filter: cycle backward",
 	},
+	// alt+q, not ctrl+]: ctrl+] is tui.editor.jumpForward inside the dialog's text input.
+	"app.question.toggleCollapse": {
+		defaultKeys: "alt+q",
+		description: "Question dialog: collapse to one line or expand",
+	},
+	"app.btw.toggleFocus": {
+		defaultKeys: "alt+/",
+		description: "/btw overlay: move focus between the overlay and the editor",
+	},
+	"app.btw.toggleFullWidth": {
+		defaultKeys: "alt+w",
+		description: "/btw overlay: toggle full-width borderless view for clean copy",
+	},
 } as const satisfies KeybindingDefinitions;
 
 export type AppKeybinding = keyof typeof APP_KEYBINDINGS;

@@ -132,6 +132,30 @@
           "description": "Absolute context size in tokens that triggers compaction, whatever the model window. NYCODE_COMPACT_AT takes precedence.",
           "default": 250000
         },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "llm"
+            },
+            {
+              "type": "string",
+              "const": "algorithmic"
+            }
+          ],
+          "description": "Compaction summarization mode: \"llm\" (default) or deterministic 0-LLM \"algorithmic\".",
+          "default": "llm"
+        },
+        "algorithmicFallback": {
+          "type": "boolean",
+          "description": "Fall back to algorithmic compaction when LLM compaction fails with a recoverable error.",
+          "default": false
+        },
+        "calibrateCharsPerToken": {
+          "type": "boolean",
+          "description": "Calibrate the chars/token ratio of the compaction cut point from observed provider usage.",
+          "default": false
+        },
         "modelThresholds": {
           "type": "object",
           "patternProperties": {
@@ -1747,9 +1771,54 @@
           "description": "Add forkContext to the subagent tool: the child starts from the parent's completed turns on the same model. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_FORK takes precedence.",
           "default": false
         },
+        "layeredCompaction": {
+          "type": "boolean",
+          "description": "Compaction keeps a full-text archive of what it summarizes (<session>.archive.ndjson, 0600) searchable with a deferred compaction_archive tool, and its prompt dates the state (TASK AS OF THIS BLOCK), carries open objectives forward and keeps file:line references and errors verbatim. Eval-gated, off by default. NYCODE_EXP_LAYERED_COMPACTION takes precedence.",
+          "default": false
+        },
+        "codemodeV2": {
+          "type": "boolean",
+          "description": "codemode payloads: a payloads field whose strings the script reads as payloads.<key> without escaping (a missing key fails before the script starts), and images returned by nested tools appended to the script result. Eval-gated, off by default. NYCODE_EXP_CODEMODE_V2 takes precedence.",
+          "default": false
+        },
+        "webV2": {
+          "type": "boolean",
+          "description": "web_fetch v2: main-content extraction without navigation or data: URIs, local PDF text, a disk cache (0600, 15 min) read in slices with offset/limit/find, the prompt step on the cheapest same-provider model over page text fenced as untrusted, and refusal under NYCODE_OFFLINE. Eval-gated, off by default. NYCODE_EXP_WEB_V2 takes precedence.",
+          "default": false
+        },
+        "subagentV2": {
+          "type": "boolean",
+          "description": "Subagent tree limits: a timeout_ms field (handoff steer at 80%, stop at 100%), each child's tools capped by its parent's, a brief's '## Allowed edit surfaces' enforced in the child, and the files the harness saw change listed in the result. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_V2 takes precedence.",
+          "default": false
+        },
         "subagentOutputSchema": {
           "type": "boolean",
           "description": "Add outputSchema to the subagent tool: the child returns JSON validated by a structured_output tool. Eval-gated, off by default. NYCODE_EXP_SUBAGENT_SCHEMA takes precedence.",
+          "default": false
+        },
+        "searchV2": {
+          "type": "boolean",
+          "description": "grep and find: refuse match-everything patterns, smart case, exclude globs, page cursor, grep rows grouped by file with a git mark, weak find results cut to samples. Eval-gated, off by default. NYCODE_EXP_SEARCH_V2 takes precedence.",
+          "default": false
+        },
+        "contentGuards": {
+          "type": "boolean",
+          "description": "Scan read and web_fetch text for content aimed at the model (hidden characters, directives for summaries, script or credential links) and append an advisory; stop a write that would remove 60% or more of a curated document (docs, plans, agent files) of 40+ lines. Eval-gated, off by default. NYCODE_EXP_CONTENT_GUARDS takes precedence.",
+          "default": false
+        },
+        "memorySearch": {
+          "type": "boolean",
+          "description": "Add a deferred memory_search tool (SQLite FTS5 index beside the memory notes, with hit counts) and note#section reads. Eval-gated, off by default. NYCODE_EXP_MEMORY_SEARCH takes precedence.",
+          "default": false
+        },
+        "contextIndex": {
+          "type": "boolean",
+          "description": "Index tool output above 8 KiB (in-memory SQLite FTS5) and show its head, matching chunks and tail with a handle for a context_search tool; after a compaction, restore a 2 KiB block of recent requests, edited files and open errors. Eval-gated, off by default. NYCODE_EXP_CONTEXT_INDEX takes precedence.",
+          "default": false
+        },
+        "lspV2": {
+          "type": "boolean",
+          "description": "LSP: name cold, missing or failed diagnostics instead of reporting clean, cap the post-edit wait at 4 s (late results follow), report open dependents, and add lsp_rename, lsp_code_action, lsp_implementation, lsp_type_definition and lsp_call_hierarchy. Eval-gated, off by default. NYCODE_EXP_LSP_V2 takes precedence.",
           "default": false
         },
         "checkpointShellChanges": {
@@ -1945,6 +2014,96 @@
           },
           "description": "Tools plan mode allows besides the read-only built-ins and the MCP tools that declare readOnlyHint. Names or simple globs, for example \"mcp__docs__*\".",
           "default": []
+        },
+        "profiles": {
+          "type": "object",
+          "properties": {
+            "planning": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "description": "Model to use while planning, as provider/id."
+                },
+                "thinking": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "off"
+                    },
+                    {
+                      "type": "string",
+                      "const": "minimal"
+                    },
+                    {
+                      "type": "string",
+                      "const": "low"
+                    },
+                    {
+                      "type": "string",
+                      "const": "medium"
+                    },
+                    {
+                      "type": "string",
+                      "const": "high"
+                    },
+                    {
+                      "type": "string",
+                      "const": "xhigh"
+                    },
+                    {
+                      "type": "string",
+                      "const": "max"
+                    }
+                  ],
+                  "description": "Thinking level to use while planning."
+                }
+              }
+            },
+            "executing": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string",
+                  "description": "Model to use while executing an approved plan, as provider/id."
+                },
+                "thinking": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "off"
+                    },
+                    {
+                      "type": "string",
+                      "const": "minimal"
+                    },
+                    {
+                      "type": "string",
+                      "const": "low"
+                    },
+                    {
+                      "type": "string",
+                      "const": "medium"
+                    },
+                    {
+                      "type": "string",
+                      "const": "high"
+                    },
+                    {
+                      "type": "string",
+                      "const": "xhigh"
+                    },
+                    {
+                      "type": "string",
+                      "const": "max"
+                    }
+                  ],
+                  "description": "Thinking level to use while executing an approved plan."
+                }
+              }
+            }
+          },
+          "description": "Optional model and thinking level per plan phase; the pre-plan choice is restored at the end unless you changed it by hand. Unset: no change."
         },
         "plansDirectory": {
           "type": "string",

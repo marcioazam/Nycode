@@ -30,7 +30,11 @@ Conversa|copy||app.message.copy|Copia a última resposta do agente
 Conversa|copy-code|||Copia um bloco de código da última resposta
 Conversa|imagem|||Abre a última imagem do transcript no visualizador
 Conversa|copy-pick|||Copia a N-ésima resposta, só o texto ou um bloco escolhido
-Conversa|btw|||Pergunta lateral, sem gravar na sessão
+Conversa|btw|||Pergunta lateral em streaming, sem ferramentas; aceita seguimentos
+Conversa|btw:tangent|||Pergunta lateral sem o contexto da sessão
+Conversa|btw:inject|||Entrega a conversa lateral ao agente principal
+Conversa|btw:summarize|||Resume a conversa lateral para o agente principal
+Conversa|btw:clear|||Apaga a conversa lateral deste ramo
 Conversa|fork|||Nova ramificação a partir de uma mensagem anterior
 Conversa|clone|||Duplica a sessão na posição atual
 Conversa|clone-as|||Duplica a conversa no ponto atual com um nome
@@ -53,6 +57,7 @@ Modelo e raciocínio|context|||Mostra o uso da janela de contexto
 Modelo e raciocínio|contexto|||Define o limite de compactação automática desta sessão
 Modelo e raciocínio|autocompact|||Liga ou desliga a compactação automática
 Sessão|resume|||Retoma outra sessão
+Sessão|handoff|||Resume o estado atual e transfere para uma sessão nova limpa
 Sessão|rename|name||Renomeia a sessão atual
 Sessão|session|||Mostra informações e estatísticas da sessão
 Sessão|insights|||Mostra estatísticas locais da sessão atual
@@ -320,6 +325,9 @@ app.tree.filter.labeledOnly|Árvore: só rotuladas
 app.tree.filter.all|Árvore: tudo
 app.tree.filter.cycleForward|Árvore: próximo filtro
 app.tree.filter.cycleBackward|Árvore: filtro anterior
+app.question.toggleCollapse|Pergunta: recolher ou expandir
+app.btw.toggleFocus|/btw: alternar o foco
+app.btw.toggleFullWidth|/btw: largura total sem bordas
 app.models.save|Modelos: salvar a seleção
 app.models.enableAll|Modelos: ativar todos
 app.models.clearAll|Modelos: limpar todos

@@ -2,7 +2,15 @@
 // Port of the first half of permissions/parse.py; every loop is linear in the size of the command.
 import { shlexSplit } from "../shlex.ts";
 
-export type Finding = readonly ["ask" | "deny", string];
+/** Stable id of a guard rule, reported in the verdict and the audit log (rules older than the ids carry none). */
+export type GuardRuleId =
+	| `git.${string}`
+	| `secret.${string}`
+	| `interpreter.${string}`
+	| `fs.${string}`
+	| `process.${string}`;
+
+export type Finding = readonly ["ask" | "deny", string, GuardRuleId?];
 
 /** Removes a backslash-newline outside single quotes; inside them the backslash is literal. */
 export function joinContinuations(cmd: string): string {
@@ -58,10 +66,18 @@ function newlinesToSeparators(cmd: string): string {
 	return out.join("");
 }
 
+const GLUED_GROUP_RE = /^[();&|]+$/;
+
+/** shlex glues punctuation runs (`);`, `)&&`, `;)`): cut the parentheses off the operators so segments() sees both. */
+function splitGluedGroups(token: string): string[] {
+	if (token.length < 2 || !GLUED_GROUP_RE.test(token) || !/[()]/.test(token) || !/[;&|]/.test(token)) return [token];
+	return token.match(/\)+|\(+|[^()]+/g) ?? [token];
+}
+
 /** The words of the guard's tokenizer: POSIX shlex with punctuation runs; unbalanced quotes fall back to a rough cut. */
 export function tokenize(cmd: string): string[] {
 	try {
-		return shlexSplit(newlinesToSeparators(cmd), true);
+		return shlexSplit(newlinesToSeparators(cmd), true).flatMap(splitGluedGroups);
 	} catch {
 		return cmd.replaceAll("\n", " ; ").match(/\|\||&&|[;|&]|[^\s;|&]+/g) ?? [];
 	}

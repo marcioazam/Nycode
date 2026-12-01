@@ -384,6 +384,7 @@ function createExtensionAPI(
 			shortcut: KeyId,
 			options: {
 				description?: string;
+				keybinding?: string;
 				handler: (ctx: ExtensionContext) => Promise<void> | void;
 			},
 		): () => void {

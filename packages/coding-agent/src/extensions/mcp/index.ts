@@ -38,6 +38,7 @@ import type {
 	ExtensionFactory,
 	ToolDefinition,
 } from "../../core/extensions/types.ts";
+import { readCachedCatalog, writeCachedCatalog } from "../../core/mcp/catalog-cache.ts";
 import type { ModelRegistry } from "../../core/model-registry.ts";
 import { setToolRequiresUserInteraction } from "../../core/permissions/gate.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
@@ -106,9 +107,17 @@ export interface McpExtensionOptions {
 	 * waited for when a script or search needs them. Default: 10000.
 	 */
 	startupWaitMs?: number;
+	/**
+	 * File of the tool catalog cache: a server's cached tools register before it connects and the live list replaces
+	 * them. Off when unset; the extension nycode loads uses `mcp-cache.json` in the agent directory.
+	 */
+	catalogCachePath?: () => string;
 }
 
 const DEFAULT_STARTUP_WAIT_MS = 10_000;
+
+/** What registering a server's tools needs: a live connection, or the catalog cached from the last one. */
+type ToolSource = Pick<McpServerConnection, "entry" | "tools" | "instructions" | "timeoutMs">;
 
 const RESOURCE_TOOL_NAMES: ReadonlySet<string> = new Set([
 	LIST_MCP_RESOURCES_TOOL,
@@ -419,7 +428,7 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			return next() ?? (match ? createMcpToolRenderers(`${match[1]}/${match[2]}`) : undefined);
 		});
 
-		const registerTools = (connection: McpServerConnection) => {
+		const registerTools = (connection: ToolSource) => {
 			const server = connection.entry.name;
 			const entry = findServer(server)?.entry ?? connection.entry;
 			const description = entry.config.description?.trim();
@@ -637,7 +646,10 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 					),
 				defaultTimeoutMs: resolveNycodeSettings(nycode.getSettings(), process.env).tools.timeouts.mcp_call,
 				onTools: (connection) => {
-					if (isCurrent()) registerTools(connection);
+					if (!isCurrent()) return;
+					registerTools(connection);
+					const cache = options.catalogCachePath?.();
+					if (cache) writeCachedCatalog(cache, connection.entry, connection.tools, connection.instructions);
 				},
 				onPrompts: (connection) => {
 					if (isCurrent()) {
@@ -676,6 +688,21 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 			server.attempt = attempt;
 			const isCurrent = () =>
 				!signal.aborted && server.attempt === attempt && isEnabled(server) && servers.includes(server);
+			const cache = options.catalogCachePath?.();
+			const cached = cache && !server.connection ? readCachedCatalog(cache, server.entry) : undefined;
+			if (cached) {
+				const { timeout } = server.entry.config;
+				const timeoutMs =
+					timeout === undefined
+						? resolveNycodeSettings(nycode.getSettings(), process.env).tools.timeouts.mcp_call
+						: timeout * 1000;
+				registerTools({
+					entry: server.entry,
+					tools: [...cached.tools],
+					instructions: cached.instructions,
+					timeoutMs,
+				});
+			}
 			const ready = (async () => {
 				await after;
 				if (!isCurrent()) return;
@@ -1486,4 +1513,4 @@ function defaultLoadConfig(ctx: ExtensionContext, nycode?: ExtensionAPI): Loaded
 	});
 }
 
-export default createMcpExtension();
+export default createMcpExtension({ catalogCachePath: () => join(getAgentDir(), "mcp-cache.json") });

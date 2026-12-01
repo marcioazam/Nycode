@@ -38,9 +38,7 @@ If the issue is real and written well, a maintainer will triage it. Issues that 
 
 ## Blocking
 
-If you ignore this document twice, or if you spam the tracker with agent-generated issues, your GitHub account will be permanently blocked.
-
-If you send a large volume of issues through automation, your GitHub account will be permanently blocked. No taksies backsies.
+If you ignore this document twice, spam the tracker with agent-generated issues, or send a large volume of issues through automation, your GitHub account will be permanently blocked.
 
 ## Before Submitting a PR
 
@@ -55,7 +53,7 @@ Both must pass.
 
 Pull requests targeting `main` also require the `bench-pr` status check (`.github/rulesets/main.json`). Whenever a PR changes functional product behavior (classified fail-closed by `bench/classify/affects.py`), `bench-pr` must run and pass on the PR head integrated with `main` before merging; non-functional PRs still require the posted `bench-pr` status (without spending a benchmark round). See `docs/bench/RUNBOOK.md`.
 
-External contributors do not edit any `CHANGELOG.md`: the maintainer records the entry under `## [Unreleased]` when merging. Maintainers and agents edit `[Unreleased]` only, as `AGENTS.md` says.
+Changelog rules are in [AGENTS.md](AGENTS.md). External contributors do not edit any `CHANGELOG.md`; the maintainer records the entry under `## [Unreleased]` when merging.
 
 If you are adding a new provider to `packages/ai`, see `AGENTS.md` for required tests.
 
@@ -66,7 +64,7 @@ If you are adding a new provider to `packages/ai`, see `AGENTS.md` for required 
 - Third-party code enters in one of three ways: an exact-version dependency, an optional package pinned to a full commit SHA, or imported code recorded in `NOTICE` with its origin, commit and license. Never patch a third-party component at run time.
 - Every shipped skill, agent, extension, hook, command or plugin has a class: `core`, `ui` or `optional`, listed in [`docs/specs/0005-core-scope.md`](docs/specs/0005-core-scope.md). `core` serves coding in any language, project type and domain, works with the shipped tools and the model provider alone (no specific MCP, SaaS, account or personal setup), is not a personal preference, and passed the cost x benefit rule against Claude Code and plain nycode. Terminal-only pieces are `ui`; everything else is `optional` (kept out of the model's context by default) or stays out of the repository (narrow domains such as marketing, visual design or one cloud).
 - Text for the model follows [`docs/specs/0006-instruction-format.md`](docs/specs/0006-instruction-format.md): Markdown for instructions and skills, an XML tag around pasted material (documents, logs, examples, inputs) with long material before the task, JSON only where code parses it, and no format migration without the gate.
-- Code files created by nycode stay under 800 lines, with at most 7 code files per directory (the exact scope is in `AGENTS.md`).
+- Code files created by nycode stay within the size limits in [AGENTS.md](AGENTS.md).
 - Claims in the README and in pull request descriptions follow the honesty rule: every number points to a measurement in this repository with its sample size and interval, and numbers about nycode come only from a measurement of the `nycode` arm (until then the text says "measured as pre-migration Nycode on upstream 1.5.2"); a loss is written next to the win it offsets; an interval that crosses zero is "not shown", never a win; what was not measured is called unmeasured; a newer measurement replaces the old number.
 
 ## Questions?

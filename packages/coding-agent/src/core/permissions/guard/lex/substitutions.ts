@@ -1,10 +1,13 @@
 // Command substitutions: `$( )`, backticks and `<( )`/`>( )` are replaced by a marker and their inside is judged apart.
+import { randomBytes } from "node:crypto";
 import { commentStart, type LineIndex, matchParen } from "./heredoc.ts";
 
+// Random per process: command text cannot contain a marker it cannot guess, so it cannot fake the marker count.
+const NONCE = randomBytes(8).toString("hex");
 /** Marker of a substitution in the outer text. */
-export const PLAIN_SUBST = "__SUBST__";
+export const PLAIN_SUBST = `__SUBST_${NONCE}__`;
 /** Marker of a substitution whose inside downloads or decodes data (fed to an interpreter it is a deny). */
-export const FETCH_SUBST = "__FETCHSUBST__";
+export const FETCH_SUBST = `__FETCHSUBST_${NONCE}__`;
 
 /** Replaces each substitution outside single quotes by a marker; returns the new text and the insides. */
 export function extractSubstitutions(cmd: string, isFetch: (inner: string) => boolean): [string, string[]] {

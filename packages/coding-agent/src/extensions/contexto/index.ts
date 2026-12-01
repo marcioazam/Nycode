@@ -11,7 +11,9 @@
 
 import { setSessionCompactAt } from "../../core/compaction/session-limit.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { experimentalEnabled, resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { registerArchiveTool } from "./archive-tool.ts";
+import { registerContextIndex } from "./context-index.ts";
 
 const ENTRY = "contexto";
 const USAGE = "Uso: /contexto 400k | 600000 | padrao (atual: limite desta sessão)";
@@ -48,6 +50,7 @@ export function condensePrevious(
 }
 
 export default function contextoExtension(nycode: ExtensionAPI): void {
+	registerContextIndex(nycode);
 	const defaultLimit = () => resolveNycodeSettings(nycode.getSettings(), process.env).compaction.maxContextTokens;
 	// Settings are an action method, unavailable while extensions load: the limit is resolved on first use.
 	let limit: number | undefined;
@@ -57,7 +60,12 @@ export default function contextoExtension(nycode: ExtensionAPI): void {
 	};
 
 	// Each session (new, resumed, fork, reload) restores the last /contexto of its branch; none gives the default.
+	let archiveTool = false;
 	nycode.on("session_start", async (_event, ctx) => {
+		if (!archiveTool && experimentalEnabled(nycode.getSettings(), process.env, "layeredCompaction")) {
+			archiveTool = true;
+			registerArchiveTool(nycode);
+		}
 		const base = defaultLimit();
 		const last = ctx.sessionManager.getBranch().findLast((e) => e.type === "custom" && e.customType === ENTRY) as
 			| { data?: { limit?: unknown } }

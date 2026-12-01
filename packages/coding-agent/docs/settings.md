@@ -74,6 +74,9 @@ CLI tool options override this setting for one invocation. `--tools` with only `
 | `compaction.reserveTokens` | number | `16384` | Free context tokens below which automatic compaction starts. |
 | `compaction.keepRecentTokens` | number | `20000` | Recent tokens retained without summarization. |
 | `compaction.maxContextTokens` | number | `250000` | Absolute context size in tokens that triggers compaction, whatever the model window. `NYCODE_COMPACT_AT` takes precedence. |
+| `compaction.mode` | `"llm" \| "algorithmic"` | `"llm"` | Summarization mode. `llm` asks the model for the summary; `algorithmic` builds it deterministically with no model call. |
+| `compaction.algorithmicFallback` | boolean | `false` | Fall back to algorithmic compaction when LLM compaction fails with a recoverable error. |
+| `compaction.calibrateCharsPerToken` | boolean | `false` | Calibrate the chars/token ratio used for the compaction cut point from the usage the provider reports. |
 | `compaction.modelOverrides` | object | None | Per-model token settings keyed by exact `provider/modelId`. |
 
 <a id="per-model-compaction-overrides"></a>
@@ -190,6 +193,7 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `harness.autoResume` | boolean | `true` | `NYCODE_AUTO_RESUME` | Resume a turn cut short by a transient failure. |
 | `plan.gate` | boolean | `true` | `NYCODE_PLAN_GATE` | Keep plan mode open until the plan is submitted. |
 | `plan.readOnlyTools` | `string[]` | `[]` | none | Tools plan mode allows besides the read-only built-ins and the MCP tools that declare `readOnlyHint`. Tool names or simple globs, for example `"mcp__docs__*"`. |
+| `plan.profiles` | `{ planning?, executing? }` | none | none | Optional model (`provider/id`) and thinking level per plan phase, for example `{"planning": {"thinking": "xhigh"}, "executing": {"model": "anthropic/claude-sonnet-5-5", "thinking": "medium"}}`. The pre-plan model and level come back when the plan ends, unless you changed them by hand. |
 | `harness.completionGate` | boolean | `true` | `NYCODE_COMPLETION_GATE` | Block a final answer while the task has unfinished steps. |
 | `bash.mainGuard.enabled` | boolean | `true` | none | In the main interactive session only: cap the `bash` timeout and refuse `sleep` of 30 s or more and polling loops, so control returns to you (`run wait` is capped at 30 s). Subagents and print mode are not affected. |
 | `bash.mainGuard.timeoutSec` | integer ≥ 1 | `120` | none | Timeout in seconds of a `bash` call that sets none, in the main session. |
