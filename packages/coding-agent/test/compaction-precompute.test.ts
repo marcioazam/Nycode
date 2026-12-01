@@ -39,7 +39,7 @@ function setup(overrides: Partial<Control> = {}) {
 		tokens: THRESHOLD - 10_000,
 		leafId: "leaf-1",
 		branch: new Set(["leaf-1", "kept-1"]),
-		modelKey: "anthropic/claude",
+		modelKey: "model-a",
 		enabled: true,
 		compacting: false,
 		virtualModel: false,
@@ -204,7 +204,7 @@ describe("CompactionPrecompute take", () => {
 		keptGone.control.branch.delete("kept-1");
 		expect(keptGone.precompute.take(keptGone.host)).toBeUndefined();
 		const modelSwitched = await readyPrecompute();
-		modelSwitched.control.modelKey = "anthropic/other";
+		modelSwitched.control.modelKey = "model-b";
 		expect(modelSwitched.precompute.take(modelSwitched.host)).toBeUndefined();
 	});
 });
