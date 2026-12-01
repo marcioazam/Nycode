@@ -1,7 +1,11 @@
 // Offline checks of the hashline format (audit finding 13) the edit-format eval and NYCODE_EDIT_MODE use.
 
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { applyLineEdit, formatTagged, lineTag } from "@nycode/coding-agent";
 import { describe, expect, it } from "vitest";
+import { hashlineTools } from "../src/hashline-lite.ts";
 
 describe("hashline-lite", () => {
 	const text = "alpha\nbeta  \ngamma";
@@ -25,5 +29,29 @@ describe("hashline-lite", () => {
 		// "N#TAG|" is 7-9 characters per line: about 2-3 tokens per line, the cost the eval must beat.
 		expect(overhead / 300).toBeGreaterThanOrEqual(7);
 		expect(overhead / 300).toBeLessThanOrEqual(9);
+	});
+
+	// Seen in the edit-format eval (2026-12-01): a model sent two edit_lines for one file in the same turn, the
+	// parallel calls read the same text and the second write dropped the first edit.
+	it("applies parallel edits to one file one after the other", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "hashline-lite-"));
+		try {
+			writeFileSync(join(dir, "a.ts"), "one\ntwo\nthree\n");
+			const editLines = hashlineTools()[1];
+			// The tool reads only cwd from its context.
+			const ctx = { cwd: dir } as Parameters<typeof editLines.execute>[4];
+			const edit = (line: number, old: string, newText: string) =>
+				editLines.execute(
+					"id",
+					{ path: "a.ts", startLine: line, startTag: lineTag(old), endLine: line, endTag: lineTag(old), newText },
+					undefined,
+					undefined,
+					ctx,
+				);
+			await Promise.all([edit(1, "one", "ONE"), edit(3, "three", "THREE")]);
+			expect(readFileSync(join(dir, "a.ts"), "utf8")).toBe("ONE\ntwo\nTHREE\n");
+		} finally {
+			rmSync(dir, { recursive: true });
+		}
 	});
 });

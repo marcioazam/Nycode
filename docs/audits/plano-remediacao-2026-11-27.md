@@ -1,6 +1,6 @@
 # Plano de remediação — auditoria pente-fino (2026-11-27)
 
-Documento de trabalho derivado de `pente-fino-2026-11-26.md` (a evidência completa de cada finding — descrição, prova, callers verificados — está lá, seção por ID). Aqui está a organização acionável: o que já foi corrigido, o que falta, agrupado em batches temáticos prontos para lanes, com fix mínimo e teste de regressão por item.
+Documento de trabalho derivado da auditoria pente-fino de 2026-11-26 (o relatório completo, com a evidência de cada finding por ID, fica fora do repositório público até a remediação ser concluída). Aqui está a organização acionável: o que já foi corrigido, o que falta, agrupado em batches temáticos prontos para lanes, com fix mínimo e teste de regressão por item.
 
 **Estado da árvore**: batch 1 implementado e verificado na working tree, NÃO commitado (21 ficheiros modificados + 8 testes novos). Verificação na árvore exata: `npm run check` exit 0, `apps/p2` check exit 0, `test.sh` 3821 passados/1 flake ambiental confirmado (chord workers SIGTERM, 4/4 isolado), p3 4/4, todos os focused verdes. Cobertura de diff não mensurável sem commit — declarado unverified.
 

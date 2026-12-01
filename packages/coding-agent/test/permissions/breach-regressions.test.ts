@@ -8,6 +8,7 @@ import { setBypassState } from "../../src/core/permissions/bypass-state.ts";
 import { type GateHost, gateToolCall, gateUserBash } from "../../src/core/permissions/gate.ts";
 import { decide } from "../../src/core/permissions/guard/decide.ts";
 import { clearPermissionPolicyCache } from "../../src/core/permissions/policy.ts";
+import { persistAllowRule } from "../../src/core/permissions/saved.ts";
 import { setManagedSettingsPath } from "../../src/extensions/_shared/settings/managed-settings.ts";
 
 let root: string;
@@ -352,5 +353,28 @@ describe("Breach 3: PowerShell, Find, LS, and gateUserBash coverage", () => {
 		expect((await gateUserBash("curl https://example.invalid", host))?.block).toBe(true);
 		expect(await gateUserBash("deploy prod", host)).toBeUndefined();
 		expect(confirm).toHaveBeenCalledTimes(1);
+	});
+});
+
+// Achado 04: a saved allow rule is declarative allow: it never pierces the native guard.
+describe("Saved allow rules never pierce native guard denies", () => {
+	it("keeps denying catastrophic commands and secret reads, in default mode and under bypass", async () => {
+		for (const rule of [
+			"Bash(rm -rf /)",
+			"Bash(cat ~/.ssh/id_rsa)",
+			"Bash(head .env)",
+			`Read(/${join(homeDir, ".ssh", "id_rsa")})`,
+		]) {
+			expect(persistAllowRule(projectDir, rule)).toEqual({ kind: "saved" });
+		}
+		clearPermissionPolicyCache();
+		for (const bypass of [false, true]) {
+			setBypassState(bypass);
+			const host = makeHost();
+			for (const command of ["rm -rf /", "cat ~/.ssh/id_rsa", "head .env"]) {
+				expect((await gateToolCall("bash", { command }, host))?.block).toBe(true);
+			}
+			expect((await gateToolCall("read", { path: join(homeDir, ".ssh", "id_rsa") }, host))?.block).toBe(true);
+		}
 	});
 });

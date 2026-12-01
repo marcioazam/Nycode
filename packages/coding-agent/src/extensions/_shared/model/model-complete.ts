@@ -18,7 +18,9 @@
 import type {
 	Api,
 	AssistantMessage,
+	CacheRetention,
 	Context,
+	Message,
 	Model,
 	ModelsSimpleStreamOptions,
 	StopReason,
@@ -207,4 +209,53 @@ export async function completeText(
 	if (message.stopReason === "error" || message.stopReason === "aborted" || message.stopReason === "length")
 		throw new Error(message.errorMessage ?? `completion ${message.stopReason}`);
 	return { text: assistantText(message), usage: message.usage, stopReason: message.stopReason };
+}
+
+/** What {@link completeInSession} adds to the one-off options: the session's identity for cache routing. */
+export interface SessionCompleteOptions extends Omit<CompleteOptions, "system"> {
+	sessionId?: string;
+	/** Omitted means the provider default, which is what the session itself sends. */
+	cacheRetention?: CacheRetention;
+}
+
+/**
+ * Ask `question` as the last user turn of the session's own request, so the provider reads the session's
+ * cached prefix instead of a re-rendered transcript. `messages` is the provider-visible transcript with its
+ * system messages: they carry the same system prompt and tool declarations the session sends (tools, then
+ * system, then messages is the order the cache hashes). The request never sets `toolChoice` and takes its
+ * thinking level from `options.reasoning`: Anthropic keys the messages cache on both
+ * (https://platform.claude.com/docs/en/build-with-claude/prompt-caching, "What invalidates the cache").
+ * A model that answers with a tool call instead of text is reported through `toolCalled`; the caller decides.
+ * Throws on error, abort and output-cap truncation.
+ */
+export async function completeInSession(
+	model: Model<Api>,
+	messages: Message[],
+	question: string,
+	options: SessionCompleteOptions = {},
+): Promise<{ text: string; usage: Usage; stopReason: StopReason; toolCalled: boolean }> {
+	const context: Context = {
+		messages: [...messages, { role: "user", content: [{ type: "text", text: question }], timestamp: Date.now() }],
+	};
+	const streamOptions: ModelsSimpleStreamOptions = {
+		maxTokens: options.maxTokens ?? 1024,
+		signal: options.signal,
+		reasoning: options.reasoning,
+		sessionId: options.sessionId,
+		cacheRetention: options.cacheRetention,
+		// The question must not extend the provider's server-side continuation of the session.
+		disableContinuation: true,
+	};
+	const message =
+		options.registry && !backendOverridden
+			? await options.registry.streamSimple(model, context, streamOptions).result()
+			: await (await standaloneBackend())(model, context, streamOptions);
+	if (message.stopReason === "error" || message.stopReason === "aborted" || message.stopReason === "length")
+		throw new Error(message.errorMessage ?? `completion ${message.stopReason}`);
+	return {
+		text: assistantText(message),
+		usage: message.usage,
+		stopReason: message.stopReason,
+		toolCalled: message.content.some((part) => part.type === "toolCall"),
+	};
 }

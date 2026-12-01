@@ -138,6 +138,18 @@ is authenticated for, falling back to the session's default model when that tier
 unavailable; `inherit` is the session model by definition. `skills` names skills to preload: their bodies are inlined into the child's
 prompt, since a child nycode process does not inherit the parent's skill discovery, and
 a name that resolves to nothing is reported in the prompt rather than dropped.
+nycode-only fields: `permissions: { allow, ask, deny: [rules], mode: default|dontAsk|plan }`
+rides to the child as `NYCODE_AGENT_PERMISSIONS` (JSON) for its permission policy; it
+narrows only (a restricted agent that starts another passes both layers, and each
+restricting layer must allow a call by itself; an unreadable value fails closed), is
+ignored for plugin agents, and a malformed value rejects the definition (contract in
+`docs/settings.md`, "Per-agent permissions"). `summarizeOnMaxTurns: true` (or `experimental.subagentMaxTurnsSummary`)
+lets a `maxTurns` child take one more, tool-less turn that summarizes done, pending and
+next steps (`NYCODE_SUBAGENT_MAX_TURNS`, `NYCODE_SUBAGENT_MAX_TURNS_SUMMARY`; the parent
+ends the run after turn N+1). `experimental.subagentCacheAffinity` hands the child the
+parent's session id as `NYCODE_CACHE_AFFINITY_KEY`. `experimental.forkNotice` and
+`experimental.compactRunsCheckpoint` append a `fork-notice` / `subagents-checkpoint` custom
+message listing the running background runs after a fork / a compaction.
 Fields with no nycode seam are ignored, each verified against nycode's CLI rather than
 assumed: `mcpServers` (a child reads MCP config from files, and writing config
 into the workspace to fake it would be worse than the gap). `maxTurns` and

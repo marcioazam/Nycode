@@ -19,7 +19,10 @@ packages/ai/src/providers/.model-generation-*/
 .vscode/
 .zed/
 .idea/
-.claude/
+# .claude/ is local state, except the repo harness's shared hooks and path-scoped rules
+.claude/*
+!.claude/settings.json
+!.claude/rules/
 *.swp
 *.swo
 *~

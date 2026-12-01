@@ -6,6 +6,7 @@ import * as Diff from "diff";
 import { constants } from "fs";
 import { access, readFile } from "fs/promises";
 import { splitBom } from "../../utils/text.ts";
+import { missHint } from "./edit-miss-hint.ts";
 import { resolveToCwd } from "./path-utils.ts";
 
 export function normalizeToLF(text: string): string {
@@ -301,14 +302,15 @@ function findAllOccurrences(content: string, needle: string): number[] {
 	return indices;
 }
 
-function getNotFoundError(path: string, editIndex: number, totalEdits: number): Error {
+function getNotFoundError(path: string, editIndex: number, totalEdits: number, hint?: string): Error {
+	const suffix = hint ? `\n${hint}` : "";
 	if (totalEdits === 1) {
 		return new Error(
-			`Could not find the exact text in ${path}. The old text must match exactly including all whitespace and newlines.`,
+			`Could not find the exact text in ${path}. The old text must match exactly including all whitespace and newlines.${suffix}`,
 		);
 	}
 	return new Error(
-		`Could not find edits[${editIndex}] in ${path}. The oldText must match exactly including all whitespace and newlines.`,
+		`Could not find edits[${editIndex}] in ${path}. The oldText must match exactly including all whitespace and newlines.${suffix}`,
 	);
 }
 
@@ -363,6 +365,7 @@ export function applyEditsToNormalizedContent(
 	normalizedContent: string,
 	edits: Edit[],
 	path: string,
+	options?: { missHint?: boolean },
 ): AppliedEditsResult {
 	const normalizedEdits = edits.map((edit) => ({
 		oldText: normalizeToLF(edit.oldText),
@@ -375,6 +378,17 @@ export function applyEditsToNormalizedContent(
 			throw getEmptyOldTextError(path, i, normalizedEdits.length);
 		}
 	}
+
+	// experimental.editMissHint: what the model needs to retry without re-reading the file.
+	const notFound = (i: number): Error =>
+		getNotFoundError(
+			path,
+			i,
+			normalizedEdits.length,
+			options?.missHint
+				? missHint(normalizedContent, normalizedEdits[i].oldText, normalizedEdits[i].newText)
+				: undefined,
+		);
 
 	let cachedFuzzyContent: string | undefined;
 	const getFuzzyContent = (): string => {
@@ -401,11 +415,11 @@ export function applyEditsToNormalizedContent(
 		const fuzzyContent = getFuzzyContent();
 		const fuzzyOldText = normalizeForFuzzyMatch(edit.oldText);
 		if (fuzzyOldText.length === 0) {
-			throw getNotFoundError(path, i, normalizedEdits.length);
+			throw notFound(i);
 		}
 		const fuzzyHits = findAllOccurrences(fuzzyContent, fuzzyOldText);
 		if (fuzzyHits.length === 0) {
-			throw getNotFoundError(path, i, normalizedEdits.length);
+			throw notFound(i);
 		}
 		if (!edit.replaceAll && fuzzyHits.length > 1) {
 			throw getDuplicateError(path, i, normalizedEdits.length, fuzzyHits.length);

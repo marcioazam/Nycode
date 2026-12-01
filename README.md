@@ -40,7 +40,7 @@ What has been measured so far (same model, Claude Sonnet 5.5, on the pre-migrati
 | Pi Agent (pi with no harness) | **More**: +3.8 points on 42 tasks, +7.9 on 72 Terminal-Bench 2.0 tasks (both intervals above zero) | Higher: 1.2x to 1.3x |
 | Claude Code (no configuration) | **Not inferior** on Terminal-Bench 2.0 (+1.4 points, 90% interval -3.2 to +6.0), **not shown ahead** | Lower: 0.57x to 0.82x |
 
-These figures come from the harness before it moved into the core. The post-migration binary has not been benchmarked yet; see [Benchmarks](#benchmarks) for intervals, losses and limits.
+These figures come from the harness before it moved into the core. The post-migration binary was measured on 2026-11-25 (statistical tie with Claude Code at 0.47x to 0.65x its cost; see [Post-migration binary](#post-migration-binary-2026-11-25)); see [Benchmarks](#benchmarks) for intervals, losses and limits.
 
 ## What is built in
 
@@ -123,7 +123,42 @@ The **native TypeScript permission engine** (`permissions.engine: "native"`, the
 
 ## Benchmarks
 
-Every number here was measured on **pre-migration Nycode** (on pi 1.5.2 with pi-code 1.7.0, frozen by hash), not on the post-migration binary (pending by owner decision D-29 / D-49). A post-migration round will replace these figures. A difference whose interval crosses zero is reported as "not shown", never as a win.
+A difference whose interval crosses zero is reported as "not shown", never as a win. Every pull request that changes agent behavior must pass the `bench-pr` gate (accuracy not worse than `main`, cost at most 10% higher) before it merges; see [docs/bench/RUNBOOK.md](docs/bench/RUNBOOK.md).
+
+### Post-migration binary (2026-11-25)
+
+Nycode `main` at `0d39431` (nycode 2.0.x, no task-specific change), Claude Sonnet 5.5. Claude Code 2.1.323 and pi 1.5.2 are the stored references, not re-run (not paired in time: 10 days apart). Source: [docs/bench/sota-2026-11-25.md](docs/bench/sota-2026-11-25.md).
+
+| Suite | Nycode | Pi Vanilla | Claude Code |
+|---|---|---|---|
+| 42 tasks: solved | 95.6% | **97.6%** | 95.2% |
+| 42 tasks: cost (sum of per-task means) | US$ 1.58 | **US$ 1.32** | US$ 3.38 |
+| 12 harder tasks (36 runs): solved | 35 of 36 | 32 of 36 | **36 of 36** |
+| 12 harder tasks: cost | **US$ 1.70** | US$ 1.77 | US$ 2.62 |
+
+- **Accuracy:** tie with Claude Code (+0.4 points on 42 tasks, 90% interval -4.4 to +7.9; -1 run in 36 on the harder suite). Against Pi Vanilla: -2.0 points on 42 tasks (-6.3 to +3.2, not shown) and +8.3 points on the harder suite (0.0 to +13.9).
+- **Cost:** 0.47x of Claude Code on 42 tasks and 0.65x on the harder suite; 0.96x of Pi Vanilla on the harder suite and about 1.0x on the local suites (1.2x overall, driven by 4 single-run Terminal-Bench tasks).
+- **Current `main` baseline (2026-11-30, nycode 2.0.3):** 417 of 428 runs pass (97.4%) for US$ 12.76 over the four `bench-pr` suites; the `bench-pr` gate compares every pull request against it ([docs/bench/baseline-main-2026-11-30.md](docs/bench/baseline-main-2026-11-30.md)).
+
+### `bench-pr` rounds of recently merged pull requests
+
+Each round runs 42 tasks: 16 internal behavior and security cases (S1), 12 planning cases (S4), 10 multi-module cases (S5) and 4 Terminal-Bench 2.0 tasks (S2, the only external suite; its task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte). S4 and S5 are in `bench/suites/` with oracles checked by `bench/suites/check_oracles.py`. Ratios are paired against the 2026-11-30 baseline; D7 is an informative composite score.
+
+| PR | Verdict | D7 | Cost vs base | Turns vs base | Wall vs base | Round spend |
+|---|---|---|---|---|---|---|
+| #475 search timeout and EAGAIN | PASS | 99.37 | 1.030x | 1.00x | 1.005x | US$ 1.63 |
+| #480 OpenCode audit improvements | PASS | 98.68 | 1.042x | 1.00x | 0.999x | US$ 3.44 |
+| #479 retired models, cross-spawn | PASS | 97.49 | 1.015x | 1.00x | 1.010x | US$ 3.89 |
+| #476 TUI wide line | PASS | 97.80 | 0.994x | 1.00x | 1.059x | US$ 3.24 |
+| #465 Claude Code audit | PASS | 98.81 | 1.030x | 1.00x | 0.916x | US$ 3.16 |
+| #454 deepseek-harness audit | PASS | 98.45 | 1.005x | 1.00x | 1.057x | US$ 3.38 |
+| #471 oh-my-pi audit | PASS | 98.69 | 1.048x | 1.00x | 1.042x | US$ 1.84 |
+
+No merged change lost accuracy or security; every one costs 0.99x to 1.05x the baseline. Limits: 38 of the 42 tasks are this project's own, S4 and S5 are saturated (every arm above 90%), so the gate separates cost and turns better than accuracy.
+
+### Pre-migration harness (2026-11-15 to 2026-11-18)
+
+The numbers below were measured on **pre-migration Nycode** (on pi 1.5.2 with pi-code 1.7.0, frozen by hash).
 
 | Suite | Nycode | Pi Vanilla | Claude Code |
 |---|---|---|---|
