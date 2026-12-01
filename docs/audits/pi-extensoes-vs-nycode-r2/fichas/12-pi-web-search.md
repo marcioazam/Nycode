@@ -7,7 +7,7 @@
 - **Categoria / score de triagem:** `web` (score `59.61`)
 - **Licença declarada:** `MIT` (`package/package.json`)
 - **SHA-256 do tarball:** `f8abb81deb35ddc37fa6a0343737fe80b105f765f6f2ed1775bb9fd4ddfeb88d`
-- **Reconciliação de arquivos:** `17/17` arquivos extraídos (`100%` reconciliado com `dados/2026-11-30-inventario-50.json`); `15` arquivos de código (`2.212` LOC), `1` doc (`package/README.md`), `1` pulado (`package.json`).
+- **Reconciliação de arquivos:** `17/17` arquivos extraídos (`100%` reconciliado com `2026-11-30-inventario-50.json`); `15` arquivos de código (`2.212` LOC), `1` doc (`package/README.md`), `1` pulado (`package.json`).
 - **Prova de leitura:** Lidos 100% dos 15 arquivos `.ts` em `package/src/` e `package/src/providers/` (`index.ts`, `config.ts`, `search.ts`, `url-context.ts`, `providers/anthropic.ts`, `providers/openai.ts`, `providers/gemini.ts`, `providers/config.ts`, `providers/codex.ts`, `providers/perplexity.ts`, `providers/openrouter.ts`, `providers/exa.ts`, `providers/tavily.ts`, `providers/brave.ts`, `providers/types.ts`), além de `package/package.json` e `package/README.md`.
 
 ## 2. Função, Arquitetura e Superfície Pi

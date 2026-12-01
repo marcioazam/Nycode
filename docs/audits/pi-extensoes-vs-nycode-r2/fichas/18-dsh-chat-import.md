@@ -7,7 +7,7 @@
 - **Categoria / score de triagem:** `sql-dados` (score `57.42`)
 - **Licença declarada:** `MIT` (`package/package.json`)
 - **SHA-256 do tarball:** `118d6f2e2ee8727c6512bb5023f48765ea4d1ee5699af26f013524ebe994a771`
-- **Reconciliação de arquivos:** `223/223` arquivos extraídos (`100%` reconciliado com `dados/2026-11-30-inventario-50.json`); `163` arquivos de código (`41.883` LOC), `15` docs, `45` pulados (SVGs, PNGs, `.d.ts`, configs).
+- **Reconciliação de arquivos:** `223/223` arquivos extraídos (`100%` reconciliado com `2026-11-30-inventario-50.json`); `163` arquivos de código (`41.883` LOC), `15` docs, `45` pulados (SVGs, PNGs, `.d.ts`, configs).
 - **Prova de leitura:** Lidos `package/package.json`, `package/README.md`, `package/lib/index.mjs`, `package/bin/dsh-chat-import.mjs`, `package/lib/tools.mjs`, `package/lib/convert/pi.mjs` e `package/lib/session-actions.mjs`, além de varredura completa nos 164 arquivos JS/MJS/TS para `child_process`, rede, `eval`/`vm`, SQLite, deleção de arquivos, credenciais e chamadas de API Pi.
 
 ## 2. Função, Arquitetura e Superfície Pi

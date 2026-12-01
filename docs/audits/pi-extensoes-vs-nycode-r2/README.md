@@ -57,4 +57,4 @@ A barra anti-bloat rejeitou **`43/50` (`86%`)** dos pacotes (já cobertos melhor
 | [backlog.md](backlog.md) | Backlog priorizado (`5` Classe A primeiro, `1` Classe B com eval obrigatório) |
 | [rejeitados.md](rejeitados.md) | Todos os `43` pacotes `Classe C` + `7` embalagens descartadas dos conceitos clean-room |
 | [fontes.md](fontes.md) | SHAs de tarballs, `presente-de-grego`, `codegraph`, todos os `11` MCPs, `o200k_base` e lacunas |
-| [dados/](dados/) | JSONs e CSVs datados (`2026-11-30-*`) reproduzindo seleção, MCPs, inventário e vetting |
+| [dados/](dados/) | CSVs e JSONs derivados (`2026-11-30-*`): seleção, exclusões, famílias, sensibilidade e resumo MCP; coletas brutas ficam fora do repositório (SHA-256 em `fontes.md` §3.1) |

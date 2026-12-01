@@ -7,7 +7,7 @@
 - **Categoria / score de triagem:** `subagentes-orquestracao` (score `59.68`)
 - **Licença declarada:** `Apache-2.0` (`package/package.json`, `package/LICENSE`)
 - **SHA-256 do tarball:** `2248227b4f028471c6302ddf30a752c1fc2dfcc16e503ca97c385cdd9802a274`
-- **Reconciliação de arquivos:** `55/55` arquivos extraídos (`100%` reconciliado com `dados/2026-11-30-inventario-50.json`); `6` arquivos de código (`517` LOC formatadas em bundles minificados), `1` doc (`package/README.md`, 102 LOC), `48` arquivos pulados (`.d.ts`, `.d.ts.map`, `LICENSE`, `package.json` e `2` binários gzipados `dist/docs-index.bin` e `dist/docs-bundle.bin`).
+- **Reconciliação de arquivos:** `55/55` arquivos extraídos (`100%` reconciliado com `2026-11-30-inventario-50.json`); `6` arquivos de código (`517` LOC formatadas em bundles minificados), `1` doc (`package/README.md`, 102 LOC), `48` arquivos pulados (`.d.ts`, `.d.ts.map`, `LICENSE`, `package.json` e `2` binários gzipados `dist/docs-index.bin` e `dist/docs-bundle.bin`).
 - **Prova de leitura:** Inspecionados `package/package.json`, `package/README.md`, `package/LICENSE`, todos os `.d.ts`, `package/dist/spawn-discovery.js`, `package/dist/spawn-entry.js`, `package/dist/trust-entry.js`, `package/dist/trust.js`, cabeçalhos descomprimidos de `dist/docs-index.bin` (738 KB comprimido / 3,1 MB bruto) e `dist/docs-bundle.bin` (1,52 MB comprimido / 4,6 MB bruto), além de auditoria de símbolos, hooks, ferramentas e sinks em `package/dist/index.js` (1,21 MB) e `package/dist/standalone.js` (2,47 MB).
 
 ## 2. Função, Arquitetura e Superfície Pi

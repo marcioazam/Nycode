@@ -13,7 +13,7 @@ Registro reproduzível de versões, SHAs, reconciliação `100%` de tarballs, co
 
 ## 2. Inventário de Versões, SHAs e Vetting (`presente-de-grego`) dos 50 Pacotes
 
-Todos os 50 pacotes foram baixados sem executar scripts de ciclo de vida e submetidos a `~/.nycode/agent/skills/presente-de-grego/scripts/grego.py --json` **antes** da leitura de código. Relatórios integrais em [2026-11-30-vetting-grego-50.json](dados/2026-11-30-vetting-grego-50.json) e [2026-11-30-inventario-50.json](dados/2026-11-30-inventario-50.json).
+Todos os 50 pacotes foram baixados sem executar scripts de ciclo de vida e submetidos a `~/.nycode/agent/skills/presente-de-grego/scripts/grego.py --json` **antes** da leitura de código. Relatórios integrais em `2026-11-30-vetting-grego-50.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) e `2026-11-30-inventario-50.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)).
 
 | # | Pacote | Versão | Modo | Tarball SHA-256 (16 hex) | Arq. tarball | Código (arqs / LOC) | `grego.py` (H/M/L) |
 |---:|---|---|---|---|---:|---:|---|
@@ -73,23 +73,44 @@ Todos os 50 pacotes foram baixados sem executar scripts de ciclo de vida e subme
 - `codegraph sync ~/source/nycode`: `Already up to date`.
 - `10` consultas `codegraph explore` executadas antes de qualquer `rg`, cobrindo: `permissions guard sandbox bash policy`, `edit tool patch file mutation queue`, `telemetry otel trace cost diagnostico`, `hooks extension lifecycle runner matcher`, `git checkpoint worktree diff review`, `image open multimodal vision audio`, `session import export tree fork`, `compaction microcompact context pruning archive`, `subagent background fleet outbox advisor`, `oauth provider anthropic litellm cursor` (`5.778` linhas de mapeamento de símbolos e raio de impacto).
 
+### 3.1 Coleta Bruta Mantida Fora do Repositório
+
+Os despejos brutos abaixo (respostas integrais dos MCPs, APIs npm/galeria, inventário de arquivos e relatórios `presente-de-grego`) **não são publicados**: contêm metadados de terceiros do npm (inclusive e-mails de autores). Ficam fora do repositório e são identificados por SHA-256 calculado antes da remoção. Os conjuntos derivados citados pelo texto permanecem em [dados/](dados/).
+
+| Arquivo (fora do repositório) | SHA-256 |
+|---|---|
+| `2026-11-30-inventario-50.json` | `76285a01a287af6ea6fbada299a9a17404de52cbed589db6fd8f38aa1b977089` |
+| `2026-11-30-mcp-brave.json` | `25b36fa3488cf7c454bfc3c5b765a81bbb6e2a98d4a84c7d4732f2c2f43b18c4` |
+| `2026-11-30-mcp-context7.json` | `23a76203a2f484a22dc8a694f79688d482b58c27e48e7f294759d49580eb59ad` |
+| `2026-11-30-mcp-exa.json` | `593fbb3fc7623458c04247c939623b9cccbf882251c51020a866ed326d257037` |
+| `2026-11-30-mcp-firecrawl.json` | `f2bead27a738a1a10b469a4d943cde8d6f76d569ec38b726441fa5b812226261` |
+| `2026-11-30-mcp-keenable.json` | `4170b1fb6557006f3738dd84eb0ef9472daaacae6bb656bf9fbf16eff693b7d7` |
+| `2026-11-30-mcp-nimble.json` | `b78b0e44f174d88c43bf869ece69c0b33854f735f39a17b19167de81d0db4248` |
+| `2026-11-30-mcp-octen.json` | `cb12ddec72e781e81311690d16eb45afc67ef4b8de52629d8118b9c33806a489` |
+| `2026-11-30-mcp-package-version-check.json` | `70b038988dd53b97f052f5e5ecbe0f6c1371711e46a7f7e6d393be7e9510d913` |
+| `2026-11-30-mcp-parallel.json` | `0321c13be0a3e910c0fdfcb0c794263f6798f980a401caed01b2217819267b62` |
+| `2026-11-30-mcp-perplexity.json` | `5c3d6a109f2b47fdf9609ce2fdf24be121e41034219e4f1a714dedee76f4b881` |
+| `2026-11-30-mcp-youcom.json` | `276c98cdc5fc81755230870f84d263cb116888a0fb180ab367c7719c823fb2e4` |
+| `2026-11-30-niche-apis-raw.json` | `b66edb8f8205a0527dc3f45186b9008a296a4b4daffc11623f4c7f19bbfc1523` |
+| `2026-11-30-vetting-grego-50.json` | `5177b5a79d173265cf956d9720059814dd7837cb35589687389e5ff221c7c712` |
+
 ## 4. Coleta em Todos os 11 Servidores MCP
 
 Todos os 11 servidores MCP configurados em `~/.nycode/agent/mcp.json` foram acionados na Onda 2 (`Perplexity` 1º, demais 9 em paralelo, e `package-version-check` sobre os 49 candidatos npm selecionados).
 
 | Provedor MCP | Chamadas OK / Erro | URLs únicas | Raízes únicas | Raízes exclusivas | Observação | Arquivo bruto |
 |---|---:|---:|---:|---:|---|---|
-| `perplexity` | `0 / 2` | 0 | 0 | **0** | Sessão/cookie expirado (2/2 tool_error); mitigado pelos demais 8 buscadores. | [2026-11-30-mcp-perplexity.json](dados/2026-11-30-mcp-perplexity.json) |
-| `brave` | `3 / 0` | 50 | 50 | **33** | OK | [2026-11-30-mcp-brave.json](dados/2026-11-30-mcp-brave.json) |
-| `exa` | `2 / 0` | 35 | 32 | **20** | OK | [2026-11-30-mcp-exa.json](dados/2026-11-30-mcp-exa.json) |
-| `keenable` | `2 / 0` | 50 | 48 | **41** | OK | [2026-11-30-mcp-keenable.json](dados/2026-11-30-mcp-keenable.json) |
-| `octen` | `2 / 0` | 80 | 73 | **64** | OK | [2026-11-30-mcp-octen.json](dados/2026-11-30-mcp-octen.json) |
-| `parallel` | `2 / 0` | 20 | 18 | **14** | OK | [2026-11-30-mcp-parallel.json](dados/2026-11-30-mcp-parallel.json) |
-| `youcom` | `2 / 0` | 71 | 59 | **44** | OK | [2026-11-30-mcp-youcom.json](dados/2026-11-30-mcp-youcom.json) |
-| `nimble` | `2 / 0` | 23 | 22 | **7** | OK | [2026-11-30-mcp-nimble.json](dados/2026-11-30-mcp-nimble.json) |
-| `firecrawl` | `3 / 0` | 26 | 26 | **21** | OK | [2026-11-30-mcp-firecrawl.json](dados/2026-11-30-mcp-firecrawl.json) |
-| `context7` | `2 / 0` | 2 | 2 | **0** | OK | [2026-11-30-mcp-context7.json](dados/2026-11-30-mcp-context7.json) |
-| `package-version-check` | `3 / 0` | — | — | — | Verificou `49` pacotes npm em `3` lotes | [2026-11-30-mcp-package-version-check.json](dados/2026-11-30-mcp-package-version-check.json) |
+| `perplexity` | `0 / 2` | 0 | 0 | **0** | Sessão/cookie expirado (2/2 tool_error); mitigado pelos demais 8 buscadores. | `2026-11-30-mcp-perplexity.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| `brave` | `3 / 0` | 50 | 50 | **33** | OK | `2026-11-30-mcp-brave.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| `exa` | `2 / 0` | 35 | 32 | **20** | OK | `2026-11-30-mcp-exa.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| `keenable` | `2 / 0` | 50 | 48 | **41** | OK | `2026-11-30-mcp-keenable.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| `octen` | `2 / 0` | 80 | 73 | **64** | OK | `2026-11-30-mcp-octen.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| `parallel` | `2 / 0` | 20 | 18 | **14** | OK | `2026-11-30-mcp-parallel.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| `youcom` | `2 / 0` | 71 | 59 | **44** | OK | `2026-11-30-mcp-youcom.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| `nimble` | `2 / 0` | 23 | 22 | **7** | OK | `2026-11-30-mcp-nimble.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| `firecrawl` | `3 / 0` | 26 | 26 | **21** | OK | `2026-11-30-mcp-firecrawl.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| `context7` | `2 / 0` | 2 | 2 | **0** | OK | `2026-11-30-mcp-context7.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| `package-version-check` | `3 / 0` | — | — | — | Verificou `49` pacotes npm em `3` lotes | `2026-11-30-mcp-package-version-check.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
 
 ### 4.1 Amostra de Raízes Exclusivas por Provedor Web
 

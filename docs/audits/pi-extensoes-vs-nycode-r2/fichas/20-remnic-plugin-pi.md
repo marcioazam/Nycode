@@ -7,7 +7,7 @@
 - **Categoria / score de triagem:** `memoria` (score `56.26`)
 - **Licença declarada:** `MIT` (`package/package.json`)
 - **SHA-256 do tarball:** `3508f009db22c8619560b150dea3843541fe3e4331acf8aa28fe8911138fb6c9`
-- **Reconciliação de arquivos:** `11/11` arquivos extraídos (`100%` reconciliado com `dados/2026-11-30-inventario-50.json`); `3` arquivos de código (`2.634` LOC), `1` doc (`package/README.md`, 180 LOC), `7` pulados.
+- **Reconciliação de arquivos:** `11/11` arquivos extraídos (`100%` reconciliado com `2026-11-30-inventario-50.json`); `3` arquivos de código (`2.634` LOC), `1` doc (`package/README.md`, 180 LOC), `7` pulados.
 - **Prova de leitura:** Lidos 100% dos arquivos do pacote (`package/package.json`, `package/README.md`, `package/dist/index.js` [1.443 LOC], `package/dist/publisher.js` [917 LOC], `package/dist/chunk-C6JW4C3O.js` [274 LOC]).
 
 ## 2. Função, Arquitetura e Superfície Pi

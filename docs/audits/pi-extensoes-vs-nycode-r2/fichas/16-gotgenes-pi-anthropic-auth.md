@@ -7,7 +7,7 @@
 - **Categoria / score de triagem:** `provedores-auth` (score `58.5`)
 - **Licença declarada:** `MIT` (`package/package.json`)
 - **SHA-256 do tarball:** `348131a40307394e9e873c9d6ec935244d79e3995be2cca4ce3fa121de53170a`
-- **Reconciliação de arquivos:** `23/23` arquivos extraídos (`100%` reconciliado com `dados/2026-11-30-inventario-50.json`); `19` arquivos de código (`2.946` LOC), `2` docs, `2` pulados.
+- **Reconciliação de arquivos:** `23/23` arquivos extraídos (`100%` reconciliado com `2026-11-30-inventario-50.json`); `19` arquivos de código (`2.946` LOC), `2` docs, `2` pulados.
 - **Prova de leitura:** Lidos 100% dos 19 arquivos `.ts` em `package/src/` (`index.ts`, `billing-header.ts`, `billing-version-sync.ts`, `system-prompt-shaping.ts`, `account-profile.ts`, `constants.ts`, `oauth.ts`, `headers.ts`, `status.ts`, entre outros), além de `package/package.json` e `package/README.md`.
 
 ## 2. Função, Arquitetura e Superfície Pi

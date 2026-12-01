@@ -7,7 +7,7 @@
 - **Categoria / score de triagem:** `ui-tui` (score `56.81`)
 - **Licença declarada:** `MIT` (`package/package.json`)
 - **SHA-256 do tarball:** `97afa2f3fa50feb4e9d76efc15c156e1b5f078e83c65a15005ac64c2f46d830a`
-- **Reconciliação de arquivos:** `29/29` arquivos extraídos (`100%` reconciliado com `dados/2026-11-30-inventario-50.json`); `19` arquivos de código (`6.054` LOC), `6` docs, `4` pulados.
+- **Reconciliação de arquivos:** `29/29` arquivos extraídos (`100%` reconciliado com `2026-11-30-inventario-50.json`); `19` arquivos de código (`6.054` LOC), `6` docs, `4` pulados.
 - **Prova de leitura:** Lidos 100% dos 19 arquivos `.ts` em `package/extensions/open-tui/` (`index.ts`, `chrome.ts`, `copy-buttons.ts`, `diff-view.ts`, `footer.ts`, `git.ts`, `header.ts`, `icons.ts`, `peek.ts`, `runtime.ts`, `session-lifecycle.ts`, `settings-command.ts`, `state.ts`, `telemetry.ts`, `tool-preview.ts`, `tool-view.ts`, `utils.ts`, entre outros), além de `package/package.json` e `package/README.md`.
 
 ## 2. Função, Arquitetura e Superfície Pi

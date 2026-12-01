@@ -7,7 +7,7 @@
 - **Categoria / score de triagem:** `edit-ast` (score `58.91`)
 - **Licença declarada:** `MIT` (`package/package.json`)
 - **SHA-256 do tarball:** `194a0045f05815a381fed40d95e305518413e84b1f6077ca142c461ab60df53f`
-- **Reconciliação de arquivos:** `246/246` arquivos extraídos (`100%` reconciliado com `dados/2026-11-30-inventario-50.json`); `74` arquivos de código (`22.681` LOC), `18` docs, `154` pulados (`.d.ts`, mapas, assets, configs).
+- **Reconciliação de arquivos:** `246/246` arquivos extraídos (`100%` reconciliado com `2026-11-30-inventario-50.json`); `74` arquivos de código (`22.681` LOC), `18` docs, `154` pulados (`.d.ts`, mapas, assets, configs).
 - **Prova de leitura:** Lidos `package/package.json`, `package/README.md`, `package/src/execution.ts`, `package/src/validation.ts`, `package/subagents/src/index.ts`, `package/skills/pi-extensible-workflows/SKILL.md`, `package/trajectory/src/export.ts`, `package/trajectory/src/server.ts`, inspecionados os dois pontos `vm.Script` sinalizados pelo `grego.py` em `package/dist/src/index.js:4048` e `package/dist/subagents/index.js:3021`, além de varredura completa de segurança sobre os 74 arquivos de código.
 
 ## 2. Função, Arquitetura e Superfície Pi

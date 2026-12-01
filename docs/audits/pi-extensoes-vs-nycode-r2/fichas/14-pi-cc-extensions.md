@@ -7,7 +7,7 @@
 - **Categoria / score de triagem:** `ui-tui` (score `59.09`)
 - **Licença declarada:** `MIT` (`package/package.json`)
 - **SHA-256 do tarball:** `beeb7ae0619ce80644001a23c8367b90abc9d307f50157af590724473117a64f`
-- **Reconciliação de arquivos:** `85/85` arquivos extraídos (`100%` reconciliado com `dados/2026-11-30-inventario-50.json`); `74` arquivos de código (`25.040` LOC), `4` docs, `7` pulados (4 temas JSON, `package.json`, assets/configs).
+- **Reconciliação de arquivos:** `85/85` arquivos extraídos (`100%` reconciliado com `2026-11-30-inventario-50.json`); `74` arquivos de código (`25.040` LOC), `4` docs, `7` pulados (4 temas JSON, `package.json`, assets/configs).
 - **Prova de leitura:** Lidos `package/package.json`, `package/README.md`, `package/extensions/index.ts`, `package/extensions/feature/shell/git-stats.ts`, `package/extensions/feature/reference/{index,session,subagent}.ts`, `package/extensions/feature/agent-summary/index.ts`, `package/extensions/feature/compact-thinking.ts`, `package/extensions/feature/context.ts`, `package/extensions/renderer/mouse/sticky-prompt.ts`, `package/extensions/renderer/table-copy.ts`, `package/extensions/renderer/markdown-enhance.ts`, `package/extensions/renderer/tool/diff/{index,shiki-highlight}.ts`, além de varredura automatizada sobre todos os 74 arquivos `.ts` (25.040 LOC) para hooks, patches de protótipo, subprocessos e rede.
 
 ## 2. Função, Arquitetura e Superfície Pi

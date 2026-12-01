@@ -7,7 +7,7 @@
 - **Categoria / score de triagem:** `subagentes-orquestracao` (score `57.78`)
 - **Licença declarada:** `MIT` (`package/package.json`)
 - **SHA-256 do tarball:** `dae221bbf32e15a4dd62d45650b4df1b00e6ae63d7e629e3b3486ba06d5da0f1`
-- **Reconciliação de arquivos:** `154/154` arquivos extraídos (`100%` reconciliado com `dados/2026-11-30-inventario-50.json`); `133` arquivos de código (`24.778` LOC), `9` docs, `12` pulados.
+- **Reconciliação de arquivos:** `154/154` arquivos extraídos (`100%` reconciliado com `2026-11-30-inventario-50.json`); `133` arquivos de código (`24.778` LOC), `9` docs, `12` pulados.
 - **Prova de leitura:** Lidos `package/package.json`, `package/README.md`, `package/scripts/check-bun-version.mjs`, `package/extensions/index.ts`, `package/src/git.ts`, `package/src/jev/client.ts`, `package/src/attachments.ts`, `package/src/redaction.ts`, `package/src/session-state.ts`, `package/src/tools/loop-gate.ts`, `package/src/tools/consultation.ts`, `package/src/tools/register-ask-advisor.ts`, `package/src/tools/register-lifecycle.ts`, `package/src/tools/gate-policy.ts` e `package/skills/pi-advisor-flow/SKILL.md`, além de varredura completa de segurança sobre os 133 arquivos.
 
 ## 2. Função, Arquitetura e Superfície Pi

@@ -2,7 +2,7 @@
 
 Data da coleta: `2026-11-30` | Base `nycode`: `origin/main` (`a58854f91`) + PR #464 (`d16d45b01`, 20 achados da Onda 1).
 
-Todos os dados brutos que reproduzem esta seleção estão versionados em [dados/](dados/).
+Os conjuntos derivados que reproduzem esta seleção estão em [dados/](dados/); as coletas brutas (MCPs, APIs npm, inventário, vetting) ficam fora do repositório, sem publicar dados pessoais de terceiros, com SHA-256 em [fontes.md §3.1](fontes.md).
 
 ## 1. Funil de Triagem e Exclusões da Onda 1
 
@@ -10,8 +10,8 @@ Todos os dados brutos que reproduzem esta seleção estão versionados em [dados
 |---|---:|---|
 | Exclusões da Onda 1 (auditados `01..31` + repositórios + irmãos colapsados) | 31 pacotes, 31 repos, 11 irmãos | PR #463 (`2026-11-29-ranking-100.json`, `2026-11-29-familias-colapsadas.csv`) |
 | Cauda ranqueada da Onda 1 reaproveitada (`#31..#100`, menos `#59`) | 69 candidatos | PR #463 (`2026-11-29-ranking-100.json`) |
-| Busca incremental npm nichos (`12` queries `pi-package`/`pi-extension`) | 165 pacotes únicos | [2026-11-30-niche-apis-raw.json](dados/2026-11-30-niche-apis-raw.json) |
-| Galeria `pi.dev/packages` (`18` nichos) | 59 pacotes únicos | [2026-11-30-niche-apis-raw.json](dados/2026-11-30-niche-apis-raw.json) |
+| Busca incremental npm nichos (`12` queries `pi-package`/`pi-extension`) | 165 pacotes únicos | `2026-11-30-niche-apis-raw.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
+| Galeria `pi.dev/packages` (`18` nichos) | 59 pacotes únicos | `2026-11-30-niche-apis-raw.json` (fora do repositório; SHA-256 em [fontes.md §3.1](fontes.md)) |
 | Descoberta web nos 10 MCPs (`8` buscadores + `context7` + `perplexity`) | 279 raízes web, 74 pistas npm | [2026-11-30-mcp-summary.json](dados/2026-11-30-mcp-summary.json) |
 | Excluídos na Onda 2 (não-Pi, apenas habilidades Markdown, arquivados, anomalia CI/bot, repo Onda 1) | 12 registros | [2026-11-30-exclusoes-r2.csv](dados/2026-11-30-exclusoes-r2.csv) |
 | Colapsados por normalização `1/família (autor/suíte)` | 46 pacotes-irmãos | [2026-11-30-familias-colapsadas-r2.csv](dados/2026-11-30-familias-colapsadas-r2.csv) |

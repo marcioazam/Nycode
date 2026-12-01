@@ -7,7 +7,7 @@
 - **Categoria / score de triagem:** `memoria` (score `59.32`)
 - **Licença declarada:** `MIT` (`package/package.json`)
 - **SHA-256 do tarball:** `7c21ecb065b8685b5146a17365fa7b8060fd02740b029051ae8f4d622ec0cc65`
-- **Reconciliação de arquivos:** `46/46` arquivos extraídos (`100%` reconciliado com `dados/2026-11-30-inventario-50.json`); `38` arquivos de código (`14.779` LOC), `3` docs, `5` pulados.
+- **Reconciliação de arquivos:** `46/46` arquivos extraídos (`100%` reconciliado com `2026-11-30-inventario-50.json`); `38` arquivos de código (`14.779` LOC), `3` docs, `5` pulados.
 - **Prova de leitura:** Lida 100% da camada Pi (`package/.pi/extensions/confluence-cli.ts` e todos os 6 arquivos em `package/lib/pi/`), módulos de segurança/credenciais/telemetria (`package/lib/keychain.js`, `package/lib/netrc.js`, `package/lib/request-gate.js`, `package/lib/analytics.js`, `package/bin/commands/api.js`), habilidade `confluence` (`package/plugins/confluence/skills/confluence/SKILL.md`), `package/package.json`, além de varredura completa de sinks nos 38 arquivos JS/TS.
 
 ## 2. Função, Arquitetura e Superfície Pi

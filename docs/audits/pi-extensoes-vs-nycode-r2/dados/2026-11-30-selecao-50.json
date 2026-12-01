@@ -806,7 +806,7 @@
         "pi-package",
         "sqlite"
       ],
-      "author": "Scott Spence <me@scottspence.com>",
+      "author": "Scott Spence",
       "dl_1m": 4000,
       "dl_3m_monthly": 0.0,
       "stars": 141,
@@ -2711,7 +2711,7 @@
         "pi-package",
         "sqlite"
       ],
-      "author": "Scott Spence <me@scottspence.com>",
+      "author": "Scott Spence",
       "dl_1m": 4000,
       "dl_3m_monthly": 0.0,
       "stars": 141,
