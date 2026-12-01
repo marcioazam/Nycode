@@ -135,6 +135,22 @@ custam US$ 8,56 em 14 dias: a retenção não é a alavanca. A entrada sem cache
 (33,4 milhões de tokens de entrada contra 761 milhões lidos de cache); o aceite de A11 (abaixo de 3%) não foi
 atingido, e o que falta vem das perdas parciais em uso ativo descritas acima.
 
+### Causa das quebras do `openai-codex` (medição de 2026-12-01)
+
+Por modelo, em turnos ativos só com resultados de ferramenta entre as requisições (14 dias): `gpt-6.1-sol` 4 quebras
+em 1.099 turnos (0,4%), `gpt-6.2-sol` 337 em 1.847 (18,2%), `gpt-6.2-astra` 133 em 318 (41,8%). Em 428 de 474
+quebras a leitura de cache não corresponde a nenhum prompt anterior da sessão.
+
+Os modelos foram usados em datas diferentes, então foi feito um A/B ao vivo no mesmo build deste branch: 12 leituras
+sequenciais, duas execuções por modelo, assinatura do dono. As quebras aparecem nos dois modelos (2 de 24 pares no
+6.1, 2 de 24 no 6.2). A mais clara: no `gpt-6.2-sol`, a chamada 12 leu só 10.496 tokens de 16.859 e a chamada 13 voltou
+a ler 16.640. Como o pedido só cresce no fim, o prefixo da chamada 12 era o mesmo que a 13 leu inteiro: a perda foi do
+cache do provedor (roteamento ou despejo), não de mudança de prefixo do harness.
+
+Conclusão: o aceite de A11 (abaixo de 3%) não é alcançável no harness. O nycode já envia `prompt_cache_key` com o id
+da sessão, `session-id` e a continuação por WebSocket; a parte que falta é cache de melhor esforço do provedor e
+varia por modelo. Nenhuma mudança de código.
+
 ## Poda: o que cada planejador removeria
 
 Reexecução sobre as 391 compactações reais, sem chamada de modelo, tokens removidos logo antes do resumo:
