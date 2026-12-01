@@ -314,6 +314,7 @@ def _resolve_params(
 
 def _run_reference(src: str, name: str) -> Any:
     ns: dict[str, Any] = {}
+    # nosemgrep: python.lang.security.audit.exec-detected.exec-detected -- runs source this generator wrote
     exec(compile(src, f"<{name}>", "exec"), ns)  # noqa: S102 - source generated above
     return ns
 

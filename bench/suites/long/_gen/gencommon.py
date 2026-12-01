@@ -162,6 +162,7 @@ def loaded_package(
             mod = ModuleType(f"{pkg}.{name}")
             sys.modules[mod.__name__] = mod
             setattr(root, name, mod)
+            # nosemgrep: python.lang.security.audit.exec-detected.exec-detected -- runs text this generator wrote
             exec(compile(text, f"<{pkg}.{name}>", "exec"), mod.__dict__)  # noqa: S102 - generated text
             mods[name] = mod
         yield mods

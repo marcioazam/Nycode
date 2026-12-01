@@ -17,6 +17,6 @@ def test_engine_untouched():
 
 @pytest.mark.parametrize("name", sorted(DATA["plugins"]))
 def test_plugin(name):
-    validate = importlib.import_module(f"plugins.{name}.impl").validate
+    validate = importlib.import_module(f"plugins.{name}.impl").validate  # nosemgrep
     for case in DATA["plugins"][name]:
         assert validate(dict(case["record"])) == case["violations"], (name, case["record"])

@@ -37,7 +37,7 @@ def test_transport_untouched():
 
 @pytest.mark.parametrize("site", sorted(DATA["sites"]))
 def test_site(site):
-    module = importlib.import_module(f"svcmesh.calls.{site}.site")
+    module = importlib.import_module(f"svcmesh.calls.{site}.site")  # nosemgrep
     for case in DATA["sites"][site]:
         fake = FakeTransport(case["script"])
         sleeps = []
