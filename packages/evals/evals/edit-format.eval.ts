@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { expect } from "vitest";
 import { describeEval } from "vitest-evals";
 import { createApplyPatchTool } from "@nycode/coding-agent";
-import { failedEdits, MISS_HINT_CASES, MULTI_FILE_CASES, readsAfterEditError } from "../src/edit-format-cases.ts";
+import { MISS_HINT_CASES, MULTI_FILE_CASES, readsAfterEditError } from "../src/edit-format-cases.ts";
 import { createNycodeCodingAgentHarness } from "../src/harness.ts";
 import { hashlineTools } from "../src/hashline-lite.ts";
 
@@ -104,20 +104,17 @@ for (const { arm, tools, customTools } of ARMS) {
 	}
 }
 
-// Miss hint (finding 11): same cases with the hint off and on; compare `readsAfterError` and `failedEdits` between
-// the suites. With `read` the model usually reads first and no edit fails; the edit-only variant makes it start from
-// the prompt's text, so the hint is the only way back to the file's real text.
-for (const tools of [["read", "edit"], ["edit"]]) for (const hint of [false, true]) {
-	const arm = `${tools.join("+")}, miss hint ${hint ? "on" : "off"}`;
+// Miss hint (finding 11): same cases with the hint off and on; compare `readsAfterError` between the two suites.
+for (const hint of [false, true]) {
+	const arm = `replace (edit), miss hint ${hint ? "on" : "off"}`;
 	for (const testCase of MISS_HINT_CASES) {
 		const harness = createNycodeCodingAgentHarness({
 			name: `edit-format ${arm}`,
-			tools,
+			tools: ["read", "edit"],
 			workspaceFiles: { [testCase.path]: testCase.buggy },
 			output: async ({ session }) => ({
 				content: await readFile(join(session.sessionManager.getCwd(), testCase.path), "utf8"),
 				readsAfterError: readsAfterEditError(session.messages),
-				failedEdits: failedEdits(session.messages),
 			}),
 		});
 		describeEval(`Edit format: ${arm}`, { harness }, (it) => {

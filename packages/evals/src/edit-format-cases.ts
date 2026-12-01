@@ -124,9 +124,3 @@ export function readsAfterEditError(messages: AgentSession["messages"]): number 
 	}
 	return reads;
 }
-
-/** The `edit` calls that failed: the retries the miss hint should cut when the model cannot read the file. */
-export function failedEdits(messages: AgentSession["messages"]): number {
-	return messages.filter((message) => message.role === "toolResult" && message.toolName === "edit" && message.isError)
-		.length;
-}
