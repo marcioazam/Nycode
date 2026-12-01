@@ -73,6 +73,14 @@ def test_normalize_ignores_run_dir_dates_and_metadata() -> None:
     )
     assert proxy.normalize(turn2.encode())[3] is False
     assert proxy.normalize(b"not json")[0] == proxy.UNROUTED
+    # The suffix is exactly 8 chars; a longer token and a body of `/-` are not run directories.
+    assert proxy.run_dirs("/tmp/bench-a-abcd1234.txt") == [
+        (0, len("/tmp/bench-a-abcd1234"), "a")
+    ]
+    assert (
+        proxy.normalize(json.dumps({"system": "/-/" * 20000}).encode())[0]
+        == proxy.UNROUTED
+    )
 
 
 def test_store_dedups_variants_and_keeps_files_private(tmp_path: Path) -> None:

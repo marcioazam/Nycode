@@ -26,9 +26,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Self
 
-WD = re.compile(
-    r"(?:/[A-Za-z0-9._-]+)*/bench-([A-Za-z0-9_.-]+)-[a-z0-9_]{8}(?![A-Za-z0-9_])"
-)
+# A run directory is `/…/bench-<case>-<8 chars>` (tempfile.mkdtemp). Found by scanning, not by a regex:
+# the path regex backtracks polynomially on a body full of `/-`, and the body is the model's own output.
 VOLATILE = (
     (re.compile(r"\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"), "<uuid>"),
     (re.compile(r"\b\d{4}-\d{2}-\d{2}\b"), "<date>"),
@@ -38,6 +37,54 @@ DROPPED = ("metadata",)  # per-session ids the client sends with every request
 HOP = {"host", "content-length", "connection", "accept-encoding", "transfer-encoding"}
 UPSTREAM = "https://api.anthropic.com"
 UNROUTED = ""
+
+
+def _suffix_char(c: str) -> bool:
+    return c == "_" or c.isdigit() or ("a" <= c <= "z")
+
+
+def _case_char(c: str) -> bool:
+    return c.isalnum() or c in "._-"
+
+
+def _case_span(text: str, base: int) -> tuple[int, str] | None:
+    """End index and case id when `text[base:]` is `<case>-<8 suffix chars>`."""
+    k = base
+    while k < len(text) and _case_char(text[k]):
+        if text[k] == "-":
+            suf = text[k + 1 : k + 9]
+            nxt = text[k + 9] if k + 9 < len(text) else ""
+            if (
+                len(suf) == 8
+                and text[base:k]
+                and all(_suffix_char(c) for c in suf)
+                and not _suffix_char(nxt)
+            ):
+                return k + 9, text[base:k]
+        k += 1
+    return None
+
+
+def run_dirs(text: str) -> list[tuple[int, int, str]]:
+    """Spans `(start, end, case id)` of every run directory. One pass, no backtracking."""
+    out: list[tuple[int, int, str]] = []
+    pos = 0
+    needle = "/bench-"
+    while True:
+        i = text.find(needle, pos)
+        if i < 0:
+            return out
+        pos = i + 1
+        found = _case_span(text, i + len(needle))
+        if found is None:
+            continue
+        end, case = found
+        left = i
+        while left > 0 and (text[left - 1].isalnum() or text[left - 1] in "._-/"):
+            left -= 1
+        while left < i and text[left] != "/":
+            left += 1
+        out.append((left, end, case))
 
 
 def normalize(raw: bytes) -> tuple[str, str, str, bool]:
@@ -54,11 +101,14 @@ def normalize(raw: bytes) -> tuple[str, str, str, bool]:
             isinstance(m, dict) and m.get("role") == "assistant" for m in msgs
         )
     text = json.dumps(body, sort_keys=True, separators=(",", ":"))
-    m = WD.search(text)
-    text = WD.sub("<wd>", text)
+    spans = run_dirs(text)
+    case, run = (
+        (spans[0][2], text[spans[0][0] : spans[0][1]]) if spans else (UNROUTED, "")
+    )
+    for start, end, _ in reversed(spans):
+        text = text[:start] + "<wd>" + text[end:]
     for pat, rep in VOLATILE:
         text = pat.sub(rep, text)
-    case, run = (m.group(1), m.group(0)) if m else (UNROUTED, "")
     return case, run, hashlib.sha256(text.encode()).hexdigest(), first
 
 
