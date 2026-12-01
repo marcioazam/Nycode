@@ -7,7 +7,8 @@ non-functional = docs, repo tooling (CI, hooks, release checks), the benchmark's
 `apps/**` (outside the gates, D-23), pure-UI paths (themes, statusline, the TUI package, interactive mode, HTML
 export, visual extensions; D-64) and developer tooling the arm never loads (`DEV`, checked against the esbuild
 metafile of every arm build by `misclassified_inputs`).
-functional on purpose = `packages/*/src/**` (minus the UI extensions), everything under
+functional on purpose = `packages/*/src/**` of any extension, markdown included (copy-assets copies src/**/*.md
+prompts into dist and config.ts reads them at run time), minus tests and the UI extensions, everything under
 `packages/*/resources/{agents,skills,commands,rules,instructions,hooks}/` (prompts, even markdown), package.json and
 the lockfile (dependencies). A package.json diff that only adds or removes `files` entries is non-functional when
 every touched entry is (the `files` field replaces the old publish.list).
@@ -16,6 +17,8 @@ every touched entry is (the `files` field replaces the old publish.list).
 import fnmatch
 import json
 import posixpath
+import re
+import shlex
 import subprocess
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -67,6 +70,7 @@ REPO = (
     "NOTICE",
 )
 APPS = ("apps/*",)  # D-23: outside the gates
+SRC = ("packages/*/src/*",)
 TESTS = ("packages/*/test/*",)
 TEST_NAMES = ("*.test.ts", "*.test.mjs", "test_*.py", "*_test.py", "test_*.sh")
 # Developer tooling the benchmarked arm never loads: not a bundle input (bench/arms/nycode fails the build when one
@@ -121,7 +125,7 @@ def classify_path(p: str) -> tuple[bool, str]:
         return False, "ui"
     if _any(p, TESTS) or _any(pp.name, TEST_NAMES) or "tests" in pp.parts[:-1]:
         return False, "test"
-    if _any(p, DOCS):
+    if _seg_any(p, DOCS):  # segment-based: packages/x/src/docs/a.ts is source, not docs
         return False, "docs"
     if _any(p, REPO):
         return False, "repo tooling"
@@ -129,11 +133,40 @@ def classify_path(p: str) -> tuple[bool, str]:
         return False, "apps outside the gates"
     if _seg_any(p, DEV):
         return False, "developer tooling outside the arm"
+    if _any(
+        p, SRC
+    ):  # any extension: copy-assets ships src/**/*.md prompts into dist, config.ts reads them
+        return True, "package source or runtime asset"
     if p.endswith(".md"):
         return False, "docs"
     if pp.name in ("package.json", "package-lock.json"):
         return True, "dependencies and package contents"
     return True, "not proven non-functional"
+
+
+_COPY = re.compile(r"package-files\.mjs copy (.+?)(?= && |$)")
+
+
+def copy_asset_sources(repo: Path) -> list[str]:
+    """Repo-relative files the `copy-assets` script of every packages/*/package.json copies into dist (all but the
+    last argument of each `package-files.mjs copy`, globs expanded; a script that does not parse raises). They are read at run time but are not bundle
+    inputs, so bundle-guard checks them too."""
+    out: list[str] = []
+    for pkg in sorted(repo.glob("packages/*/package.json")):
+        script = json.loads(pkg.read_text()).get("scripts", {}).get("copy-assets", "")
+        matches = list(_COPY.finditer(script))
+        if (
+            script and not matches
+        ):  # fail closed: an unparsed script could ship unchecked files
+            raise ValueError(f"{pkg}: copy-assets script not understood: {script!r}")
+        for m in matches:
+            for src in shlex.split(m.group(1))[:-1]:
+                out += [
+                    f.relative_to(repo).as_posix()
+                    for f in sorted(pkg.parent.glob(src))
+                    if f.is_file()
+                ]
+    return out
 
 
 def _sources(inp: str) -> list[str]:

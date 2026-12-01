@@ -50,8 +50,12 @@ echo "$PWD :: $*" >>"$STUB_DIR/calls"
 case "$2" in
 bench.cli) case "$3" in
   select)
+    [ -n "${STUB_VERDICT:-}" ] && echo "{\"verdict\":\"$STUB_VERDICT\"}" >"${@: -1}/verdict.json"
     # a data-commit head reposts the cached PASS, as the real fingerprint does
-    git log -1 --format=%s | grep -q '^docs(bench): bench-pr data' && exit 20
+    if git log -1 --format=%s | grep -q '^docs(bench): bench-pr data'; then
+      echo '{"verdict":"PASS"}' >"${@: -1}/verdict.json"
+      exit 20
+    fi
     exit "${STUB_SELECT_RC:-0}"
     ;;
   publish) mkdir -p docs/bench/rounds && echo '{}' >docs/bench/rounds/r.json && echo docs/bench/rounds/r.json ;;
@@ -137,7 +141,7 @@ check "run falho -> error sem gate" bash -c "! grep -q ' gate ' '$T/calls' && gr
 
 # 3b. cached verdict: reposted without run nor gate; a failed selection is an error without spend
 reset
-STUB_SELECT_RC=21 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+STUB_VERDICT=FAIL STUB_SELECT_RC=21 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "veredito em cache: sem run nem gate" bash -c "[ \"\$(grep -c ':: bench/run.py run \\|:: bench/run.py gate ' '$T/calls')\" = 0 ]"
 check "veredito em cache FAIL -> failure" test "$(sed -n 's/^\([a-z]*\)|.*/\1/p' "$T/posts" | tail -1)" = failure
 reset
@@ -185,6 +189,17 @@ BENCH_PR_PUBLISH=1 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "dados: commit com outro caminho -> error no novo head" grep -q '^error|commit de dados toca outros caminhos' "$T/posts"
 rm "$T/state/repo/hooks/pre-commit"
 git -C "$T/origin.git" update-ref refs/heads/pr "$SHA"
+
+for c in "21 PASS" "30 FAIL" "21 BOGUS" "21 -"; do
+  reset
+  v=${c#* }
+  [ "$v" = - ] && v=""
+  STUB_VERDICT=$v STUB_SELECT_RC=${c% *} bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+  check "exit/verdict.json incoerente ($c) -> error sem run" bash -c "[ \"\$(grep -c ':: bench/run.py run ' '$T/calls')\" = 0 ] && grep -q '^error|seleção falhou' '$T/posts'"
+done
+reset
+STUB_VERDICT=PASS STUB_SELECT_RC=20 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "veredito em cache PASS -> success" test "$(sed -n 's/^\([a-z]*\)|.*/\1/p' "$T/posts" | tail -1)" = success
 
 # 4. fail closed without baseline
 reset

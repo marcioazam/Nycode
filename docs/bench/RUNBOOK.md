@@ -97,8 +97,13 @@ Sempre falha para "rodar": o que não se prova igual roda de novo.
 - **L0, caminhos** (`bench/classify/affects.py`): ferramental de desenvolvimento fora do braço (`scripts/fork`,
   `scripts/harness`, `packages/*/examples`, `packages/*/schemas`, configs do vitest, `biome.json`, `.claude`, `.nycode`,
   `packages/evals`, `packages/env/daemon`) é não funcional; `packages/coding-agent/examples/config/mcp.json` continua
-  funcional (o braço lê). O build do braço grava as entradas do bundle (`NYCODE_BUNDLE_INPUTS`) e
-  `python3 -m bench.cli bundle-guard` falha se alguma estiver classificada como não funcional.
+  funcional (o braço lê). Qualquer arquivo de `packages/*/src/**` que não seja teste é funcional, inclusive `.md`
+  (o `copy-assets` copia `src/**/*.md`, como os prompts de subagentes, para o `dist` e `src/config.ts` os lê).
+  O build do braço grava as entradas do bundle (`NYCODE_BUNDLE_INPUTS`, em `<stage>/bundle-inputs.json`) e
+  `python3 -m bench.cli bundle-guard` falha se alguma, ou algum arquivo do script `copy-assets` de
+  `packages/*/package.json`, estiver classificada como não funcional. O guard roda em toda partida do braço, também
+  com stage reaproveitado; com `BENCH_STAGE` ou `BENCH_NYCODE_BIN` o `bundle-inputs.json` guardado pode ser mais
+  antigo que o binário (só as fontes do `copy-assets` são sempre verificadas).
 - **L1, chave de execução por tarefa** (`bench/select/`): SHA-256 do artefato que o braço executa (`dist`,
   `resources`, `package.json`, `examples/config/mcp.json`, `bench/arms`, `bench/harbor`, `package.json` dos externos e
   versão do node), da tarefa (config da suíte sem chaves inertes, árvore do caso, linha do caso e arquivos do runner

@@ -141,7 +141,23 @@ run_pr() {
   # the runs it may reuse (base or local cache) or, when the same evidence was already gated, reposts that verdict.
   (cd "$wt" && python3 -m bench.cli select --model "$MODEL" --base "$base" --out "$out") >"$out/select.log" || rc=$?
   if [[ $rc -ge 20 ]]; then
-    rc=$((rc - 20)) cached=1
+    # Cached verdict: only 20..25 with a verdict.json that agrees; any other exit (a crash, a signal) is an error.
+    local cv=""
+    [[ $rc -le 25 && -f $out/verdict.json ]] && cv=$(jq -r '.verdict // empty' "$out/verdict.json" 2>/dev/null)
+    case $cv in
+    PASS) cv=0 ;;
+    FAIL) cv=1 ;;
+    INCONCLUSIVE) cv=3 ;;
+    NOT_COMPARABLE) cv=4 ;;
+    NOT_VERIFIED) cv=5 ;;
+    *) cv=-1 ;;
+    esac
+    if [[ $cv -lt 0 || $((rc - 20)) -ne $cv ]]; then
+      post error "seleção falhou (exit $rc)" || true
+      cleanup
+      return 0
+    fi
+    rc=$cv cached=1
   elif [[ $rc -ne 0 ]]; then
     post error "seleção falhou (exit $rc)" || true
     cleanup
