@@ -3,7 +3,7 @@ import { ModelThinkingLevelSchema } from "./nycode-ai-schemas.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import { NycodeSettingsProperties } from "./settings-nycode-schema.ts";
 
-function nonNegativeSafeInteger(options: { default?: number } = {}) {
+function nonNegativeSafeInteger(options: { default?: number; description?: string } = {}) {
 	return Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER, ...options });
 }
 
@@ -14,6 +14,40 @@ function timeoutSetting(options?: TSchemaOptions) {
 const CompactionModelOverrideSchema = Type.Object({
 	reserveTokens: Type.Optional(nonNegativeSafeInteger()),
 	keepRecentTokens: Type.Optional(nonNegativeSafeInteger()),
+	maxContextTokens: Type.Optional(
+		Type.Integer({
+			minimum: 1,
+			maximum: Number.MAX_SAFE_INTEGER,
+			description: "Per-model absolute compaction threshold in tokens.",
+		}),
+	),
+});
+
+const MicrocompactSettingsSchema = Type.Object({
+	mode: Type.Optional(
+		Type.Union([Type.Literal("off"), Type.Literal("auto"), Type.Literal("server"), Type.Literal("client")], {
+			description:
+				"Microcompaction mode: off, auto, server (Anthropic context_management), or client (local ContextEditEntry).",
+		}),
+	),
+	triggerTokens: Type.Optional(nonNegativeSafeInteger()),
+	keepRecentToolUses: Type.Optional(nonNegativeSafeInteger()),
+	minSavedTokens: Type.Optional(nonNegativeSafeInteger()),
+	cooldownTurns: Type.Optional(nonNegativeSafeInteger()),
+	excludeTools: Type.Optional(Type.Array(Type.String())),
+	includeMcpTools: Type.Optional(Type.Boolean()),
+	warmCachePressureRatio: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
+});
+
+const ContextManagementSettingsSchema = Type.Object({
+	enabled: Type.Optional(Type.Boolean()),
+	triggerTokens: Type.Optional(nonNegativeSafeInteger()),
+	keepToolUses: Type.Optional(nonNegativeSafeInteger()),
+	clearAtLeastTokens: Type.Optional(nonNegativeSafeInteger()),
+	excludeTools: Type.Optional(Type.Array(Type.String())),
+	clearToolInputs: Type.Optional(Type.Union([Type.Boolean(), Type.Array(Type.String())])),
+	clearThinkingKeepTurns: Type.Optional(Type.Union([nonNegativeSafeInteger(), Type.Literal("all")])),
+	serverCompaction: Type.Optional(Type.Boolean()),
 });
 
 const CompactionSettingsSchema = Type.Object({
@@ -29,9 +63,28 @@ const CompactionSettingsSchema = Type.Object({
 			default: SETTINGS_DEFAULTS.compaction.maxContextTokens,
 		}),
 	),
+	modelThresholds: Type.Optional(
+		Type.Record(Type.String(), Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }), {
+			description: 'Per-model compaction thresholds keyed by exact "provider/modelId" or "provider/*".',
+		}),
+	),
 	modelOverrides: Type.Optional(
 		Type.Record(Type.String(), CompactionModelOverrideSchema, {
 			description: 'Per-model overrides keyed by exact "provider/modelId" strings.',
+		}),
+	),
+	microcompact: Type.Optional(MicrocompactSettingsSchema),
+	contextManagement: Type.Optional(ContextManagementSettingsSchema),
+	idleMinutes: Type.Optional(
+		nonNegativeSafeInteger({
+			description: "Minutes of inactivity before idle compaction triggers (0 disables).",
+		}),
+	),
+	idleThresholdRatio: Type.Optional(
+		Type.Number({
+			minimum: 0,
+			maximum: 1,
+			description: "Fraction of effective context window required before idle compaction triggers.",
 		}),
 	),
 });
@@ -60,7 +113,20 @@ const ProviderRetrySettingsSchema = Type.Object({
 			default: SETTINGS_DEFAULTS.retry.provider.maxRetryDelayMs,
 		}),
 	),
+	maxInFlightRequests: Type.Optional(
+		Type.Record(Type.String(), Type.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }), {
+			description: 'Per-provider in-process concurrency limit keyed by provider id or "*".',
+		}),
+	),
 });
+
+const FallbackChainEntrySchema = Type.Union([
+	Type.Array(Type.String(), { minItems: 1 }),
+	Type.Object({
+		models: Type.Array(Type.String(), { minItems: 1 }),
+		cooldownMs: Type.Optional(nonNegativeSafeInteger()),
+	}),
+]);
 
 const RetrySettingsSchema = Type.Object({
 	enabled: Type.Optional(Type.Boolean({ default: SETTINGS_DEFAULTS.retry.enabled })),
@@ -72,6 +138,12 @@ const RetrySettingsSchema = Type.Object({
 		}),
 	),
 	maxAgentDelayMs: Type.Optional(Type.Number({ default: SETTINGS_DEFAULTS.retry.maxAgentDelayMs })),
+	fallbackChains: Type.Optional(
+		Type.Record(Type.String(), FallbackChainEntrySchema, {
+			description:
+				'Declarative virtual-model fallback chains keyed by "provider/virtualId" or virtualId (under "virtual").',
+		}),
+	),
 	provider: Type.Optional(ProviderRetrySettingsSchema),
 	maxDelayMs: Type.Optional(
 		Type.Number({
@@ -380,6 +452,17 @@ export const SettingsSchema = Type.Object(
 				description: "Model patterns for cycling, in the same format as the --models CLI flag.",
 			}),
 		),
+		pathScopedModels: Type.Optional(
+			Type.Array(
+				Type.Object({
+					path: Type.String({ description: "Directory prefix (supports ~/ expansion)." }),
+					models: Type.Array(Type.String(), { minItems: 1 }),
+				}),
+				{
+					description: "Directory-scoped enabledModels rules resolved by longest lexical cwd prefix.",
+				},
+			),
+		),
 		defaultTools: Type.Optional(
 			Type.Array(Type.String(), {
 				description:
@@ -510,6 +593,8 @@ export const SettingsSchema = Type.Object(
 type SettingsInput = Static<typeof SettingsSchema>;
 
 export interface CompactionModelOverride extends Static<typeof CompactionModelOverrideSchema> {}
+export interface MicrocompactSettings extends Static<typeof MicrocompactSettingsSchema> {}
+export interface ContextManagementSettings extends Static<typeof ContextManagementSettingsSchema> {}
 export interface CompactionSettings extends Static<typeof CompactionSettingsSchema> {}
 export interface BranchSummarySettings extends Static<typeof BranchSummarySettingsSchema> {}
 export interface ProviderRetrySettings extends Static<typeof ProviderRetrySettingsSchema> {}

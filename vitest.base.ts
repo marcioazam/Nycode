@@ -1,6 +1,27 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+const AMBIENT_PROXY_ENV_NAMES = [
+	"HTTP_PROXY",
+	"HTTPS_PROXY",
+	"ALL_PROXY",
+	"NO_PROXY",
+	"http_proxy",
+	"https_proxy",
+	"all_proxy",
+	"no_proxy",
+	"NODE_USE_ENV_PROXY",
+] as const;
+
+export function scrubAmbientTestProxyEnv(env: NodeJS.ProcessEnv = process.env): void {
+	if (env.NYCODE_TEST_LIVE) return;
+	for (const key of AMBIENT_PROXY_ENV_NAMES) {
+		delete env[key];
+	}
+}
+
+scrubAmbientTestProxyEnv();
+
 export const workspaceSourcePaths = {
 	chordIndex: fileURLToPath(new URL("./packages/chord/src/index.ts", import.meta.url)),
 	chordContext: fileURLToPath(new URL("./packages/chord/src/context/index.ts", import.meta.url)),

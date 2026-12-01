@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, test } from "vitest";
 import * as utils from "../../../../src/extensions/plan-mode/utils.ts";
+import { bindPlanModeChannel, planReadOnlyEnv } from "../../../../src/extensions/subagent/core/child.ts";
 import { fakeCtx, fakeNycode, type Loose } from "../support.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "plan-sota-test-"));
@@ -43,7 +44,16 @@ function setup() {
 	const ctx = fakeCtx({
 		sessionManager: { getEntries: () => [], getBranch: () => [], getSessionId: () => "abcdef12-3456" },
 	});
-	return { on: fake.on, cmds: fake.cmds, tools: fake.tools, sent: fake.sent, shortcuts: fake.shortcuts, ctx };
+	return {
+		nycode: fake.nycode,
+		on: fake.on,
+		handlers: fake.handlers,
+		cmds: fake.cmds,
+		tools: fake.tools,
+		sent: fake.sent,
+		shortcuts: fake.shortcuts,
+		ctx,
+	};
 }
 
 test("AC1: ferramentas fixas de leitura passam", () => {
@@ -203,16 +213,24 @@ test("AC3 pelo handler: subagent read-only roda com agentScope user; o com edit 
 
 test("subagente de plan mode herda a marca: bash só da allowlist, edit/write bloqueados; fora de plan mode a marca sai", async () => {
 	const saved = process.env.NYCODE_PLAN_READONLY;
+	let unbind: (() => void) | undefined;
+	const parent = setup();
 	try {
 		delete process.env.NYCODE_PLAN_READONLY;
-		const parent = setup();
+		unbind = bindPlanModeChannel(parent.nycode.events);
+		for (const handler of parent.handlers.session_start ?? []) await handler({}, parent.ctx);
 		await parent.on.tool_call({ toolName: "read", input: {} }, parent.ctx);
 		assert.equal(process.env.NYCODE_PLAN_READONLY, undefined);
+		assert.deepEqual(planReadOnlyEnv(), {});
 		await parent.cmds.plan.handler("", parent.ctx);
 		await parent.on.tool_call({ toolName: "subagent", input: { task: "x" } }, parent.ctx);
-		assert.equal(process.env.NYCODE_PLAN_READONLY, "1", "the child spawned by this call inherits the marker");
+		assert.equal(process.env.NYCODE_PLAN_READONLY, undefined, "parent process.env is not mutated globally");
+		const childEnv = planReadOnlyEnv();
+		assert.equal(childEnv.NYCODE_PLAN_READONLY, "1", "child spawn env inherits the marker");
 		// the child: a fresh extension that loads with the inherited marker and is not in plan mode itself
+		process.env.NYCODE_PLAN_READONLY = childEnv.NYCODE_PLAN_READONLY;
 		const child = setup();
+		delete process.env.NYCODE_PLAN_READONLY;
 		assert.equal(
 			(await child.on.tool_call({ toolName: "bash", input: { command: "rm -r src" } }, child.ctx))?.block,
 			true,
@@ -227,8 +245,10 @@ test("subagente de plan mode herda a marca: bash só da allowlist, edit/write bl
 		// leave plan mode (Ctrl+Shift+P; /plan only enters)
 		await parent.shortcuts.find((s: Loose) => s.description === "Toggle plan mode").handler(parent.ctx);
 		await parent.on.tool_call({ toolName: "subagent", input: { task: "x" } }, parent.ctx);
-		assert.equal(process.env.NYCODE_PLAN_READONLY, undefined, "children spawned after plan mode run unrestricted");
+		assert.deepEqual(planReadOnlyEnv(), {}, "children spawned after plan mode run unrestricted");
 	} finally {
+		for (const handler of parent.handlers.session_shutdown ?? []) await handler({}, parent.ctx);
+		unbind?.();
 		if (saved === undefined) delete process.env.NYCODE_PLAN_READONLY;
 		else process.env.NYCODE_PLAN_READONLY = saved;
 	}

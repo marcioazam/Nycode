@@ -6,14 +6,28 @@ import type { ExtensionAPI } from "../../../../core/extensions/types.ts";
 
 export const MIN_MS = 60_000;
 export const MAX_RUNS = 20;
+const FIVE_MINUTES_MS = 300_000;
+const CACHE_SAFE_5M_TARGET_MS = 285_000;
+
 export interface Clock {
 	setTimeout(fn: () => void, ms: number): unknown;
 	clearTimeout(t: unknown): void;
+	now?: () => number;
 }
 
 export function parseInterval(raw: string): number | undefined {
 	const m = /^(\d{1,4})(s|m|h)$/.exec(raw);
 	return m ? Number(m[1]) * { s: 1000, m: 60_000, h: 3_600_000 }[m[2] as "s" | "m" | "h"] : undefined;
+}
+
+/**
+ * Cache-safe delay for `/loop`: for `5m` (`300_000 ms`), fires at `285_000 ms - lastTurnDurationMs`
+ * (clamped at `60_000 ms`) so wall-clock spacing stays below Anthropic's 5-minute prompt-cache TTL.
+ * All other intervals are returned unchanged.
+ */
+export function effectiveLoopDelayMs(intervalMs: number, lastTurnDurationMs = 0): number {
+	if (intervalMs !== FIVE_MINUTES_MS) return intervalMs;
+	return Math.max(MIN_MS, CACHE_SAFE_5M_TARGET_MS - Math.max(0, lastTurnDurationMs));
 }
 
 export function registerLoop(
@@ -25,6 +39,9 @@ export function registerLoop(
 	let st: { prompt: string; ms: number; left: number; timer?: unknown; due: boolean } | undefined;
 	let notify: (m: string, t?: "info" | "warning" | "error") => void = () => {};
 	let idle: (() => boolean) | undefined;
+	let turnStartedAt: number | undefined;
+	let lastTurnDurationMs = 0;
+	const now = () => clock.now?.() ?? Date.now();
 	const stop = (why: string) => {
 		if (st?.timer !== undefined) clock.clearTimeout(st.timer);
 		if (st) notify(`/loop encerrado: ${why}`, "info");
@@ -44,15 +61,23 @@ export function registerLoop(
 	};
 	const arm = () => {
 		if (!st || st.timer !== undefined) return;
+		const delayMs = effectiveLoopDelayMs(st.ms, lastTurnDurationMs);
 		st.timer = clock.setTimeout(() => {
 			if (st) st.timer = undefined;
 			if (st) st.due = true;
 			fire();
-		}, st.ms);
+		}, delayMs);
 	};
+	nycode.on("agent_start", async () => {
+		turnStartedAt = now();
+	});
 	nycode.on("agent_settled", async (_e, ctx) => {
 		notify = ctx.ui.notify.bind(ctx.ui);
 		idle = () => ctx.isIdle();
+		if (turnStartedAt !== undefined) {
+			lastTurnDurationMs = Math.max(0, now() - turnStartedAt);
+			turnStartedAt = undefined;
+		}
 		if (!st) return;
 		if (st.due) fire();
 		arm();
@@ -87,8 +112,15 @@ export function registerLoop(
 			if (planActive()) return ctx.ui.notify("Plan mode ativo: /loop recusado.", "error");
 			if (!ctx.isIdle()) return ctx.ui.notify("Agente ocupado: aguarde antes de iniciar /loop.", "warning");
 			if (st) stop("substituído por novo loop");
+			lastTurnDurationMs = 0;
+			turnStartedAt = undefined;
 			st = { prompt: m[3]!.trim(), ms, left: max, due: false };
-			ctx.ui.notify(`Loop iniciado: a cada ${ms / 1000}s, até ${max} execuções. /loop stop encerra.`, "info");
+			const effectiveMs = effectiveLoopDelayMs(ms, 0);
+			const spacing =
+				effectiveMs !== ms
+					? `a cada ${ms / 1000}s (efetivo ${effectiveMs / 1000}s para manter cache)`
+					: `a cada ${ms / 1000}s`;
+			ctx.ui.notify(`Loop iniciado: ${spacing}, até ${max} execuções. /loop stop encerra.`, "info");
 			fire();
 			arm();
 		},

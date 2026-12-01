@@ -2,12 +2,12 @@
 
 import * as os from "node:os";
 import type { ExtensionContext } from "../../core/extensions/types.ts";
+import { GOAL_ENTRY } from "../_shared/goal/active-goal.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { hookFiles, readSettingsDisableAllHooks } from "../hooks/index.ts";
 
-/** Session entry type the goal state persists under. */
-export const GOAL_ENTRY = "goal";
+export { GOAL_ENTRY };
 
 const HOOKS_GATE =
 	"/goal can't run while hooks are restricted (disableAllHooks or allowManagedHooksOnly is set in settings or by policy).";
@@ -17,6 +17,14 @@ export type GoalState = "active" | "cleared" | "achieved" | "failed";
 export interface GoalEntry {
 	state: GoalState;
 	condition: string;
+	/** Optional limits from `/goal --budget-tokens N --max-minutes M`; persisted so a resume keeps them. */
+	budget?: GoalBudget;
+}
+
+/** Spend limits of a goal: tokens (agent plus evaluator) and wall-clock time. */
+export interface GoalBudget {
+	tokens?: number;
+	timeMs?: number;
 }
 
 export interface ActiveGoal {
@@ -30,6 +38,58 @@ export interface ActiveGoal {
 	evaluatorTokens: number;
 	/** provider/id of the model that gave the latest verdict. */
 	evaluator?: string;
+	budget?: GoalBudget;
+	/** The 80% budget notice was already given. */
+	budgetWarned?: boolean;
+}
+
+export type ParsedGoalArgs =
+	| { kind: "goal"; condition: string; budget?: GoalBudget }
+	| { kind: "error"; message: string };
+
+const BUDGET_FLAGS = /^--(budget-tokens|max-minutes)\s+(\S+)\s*/;
+
+/** Leading `--budget-tokens N` and `--max-minutes M` flags, then the condition. */
+export function parseGoalArgs(args: string): ParsedGoalArgs {
+	let rest = args.trim();
+	const budget: GoalBudget = {};
+	for (let match = BUDGET_FLAGS.exec(rest); match; match = BUDGET_FLAGS.exec(rest)) {
+		const value = Number(match[2]);
+		if (!Number.isFinite(value) || value <= 0)
+			return { kind: "error", message: `--${match[1]} needs a positive number` };
+		if (match[1] === "budget-tokens") budget.tokens = Math.floor(value);
+		else budget.timeMs = value * 60_000;
+		rest = rest.slice(match[0].length);
+	}
+	const hasBudget = budget.tokens !== undefined || budget.timeMs !== undefined;
+	if (hasBudget && rest === "") return { kind: "error", message: "/goal budget flags need a condition after them" };
+	return hasBudget ? { kind: "goal", condition: rest, budget } : { kind: "goal", condition: rest };
+}
+
+export type BudgetStatus = { kind: "ok" } | { kind: "warn"; note: string } | { kind: "exhausted"; reason: string };
+
+/** Where a goal stands against its budget: under 80%, past 80% (warn once), or at 100% (stop). */
+export function budgetStatus(
+	budget: GoalBudget | undefined,
+	spentTokens: number,
+	elapsedMs: number,
+	warned: boolean,
+): BudgetStatus {
+	if (!budget) return { kind: "ok" };
+	const tokenShare = budget.tokens ? spentTokens / budget.tokens : 0;
+	const timeShare = budget.timeMs ? elapsedMs / budget.timeMs : 0;
+	if (tokenShare >= 1)
+		return { kind: "exhausted", reason: `Token budget exhausted: ${spentTokens} of ${budget.tokens} tokens used.` };
+	if (timeShare >= 1)
+		return { kind: "exhausted", reason: `Time budget exhausted: ${Math.round(elapsedMs / 60_000)} min elapsed.` };
+	if (!warned && Math.max(tokenShare, timeShare) >= 0.8) {
+		const share = Math.round(Math.max(tokenShare, timeShare) * 100);
+		return {
+			kind: "warn",
+			note: `Budget: ${share}% of this goal's budget is used. Finish the most important remaining work and wrap up.`,
+		};
+	}
+	return { kind: "ok" };
 }
 
 export interface TurnMessage {

@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+### Added
+
+- `maxParallelToolCalls` (default 10) bounds concurrent tool execution; a `sequential` tool is a barrier between parallel spans instead of making the whole batch sequential
+- Guarda `model_anomaly` intra-turno: agrupamento contiguo de lotes de tool calls, aviso quando o mesmo tool call se repete >=3 vezes e continuacao automatica em `stopReason="length"` com `NYCODE_OUTPUT_TOKEN_CONTINUE=1` (achado 23 da auditoria ZCode)
+- `AgentLoopConfig` ganhou campos opcionais para controle de anomalia do loop (repeticao, continuacao de length)
+- `Agent` options and fields `toolNameAliases` and `maxOutputTokenContinuations`, passed to every loop run (OpenCode audit findings 01 and 09)
+- `AgentLoopConfig.toolNameAliases`: names other harnesses use for a registered tool (`Bash` -> `bash`), tried only when no tool has the exact name of the call. The call runs with the resolved tool, the result says which name was used, and the transcript keeps the original name and id (OpenCode audit finding 01)
+- `AgentRequestUpdate.toolChoice`: tool selection for one request only; `"none"` keeps the tool definitions, and so the provider's cached prefix, but forbids calls. nycode uses it for the tool-less summary turn of a subagent that reaches `maxTurns` (finding 10)
+
+### Fixed
+
+- Isolated per-tool `AbortController` instances linked one-way from the turn signal in `executeToolCallsParallel()` so a single tool failure or local timeout no longer aborts sibling parallel tool calls
+- An exception in the middle of a tool batch no longer leaves tool calls without results: every unsettled call gets an error result
+- The output-token continuation counter resets on any stop that is not `length`, so the cap counts only consecutive truncated replies (OpenCode audit finding 09)
+
+### Changed
+
+- Automatic continuation after an output-token (`length`) stop defaults to 2 turns instead of 3 and is a setting: `experimental.outputTokenContinue` (`NYCODE_EXP_OUTPUT_CONTINUE`, off by default; `NYCODE_OUTPUT_TOKEN_CONTINUE=1` still turns it on). When the cap is reached the run ends with an `errorMessage` saying the response is still truncated. The error for a tool call cut off by the limit now also asks the model to break large payloads into smaller calls (OpenCode audit finding 09)
+
 ## [2.0.3] - 2026-11-26
 
 ## [2.0.2] - 2026-11-23

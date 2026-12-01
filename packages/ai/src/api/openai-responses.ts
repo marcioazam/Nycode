@@ -26,11 +26,14 @@ import { createGrammarToolInputProperties } from "./constrained-sampling.ts";
 import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "./github-copilot-headers.ts";
 import { clampOpenAIPromptCacheKey } from "./openai-prompt-cache.ts";
 import {
+	buildResponsesOutputSchemaFormat,
 	convertResponsesMessages,
 	convertResponsesTools,
 	getResponsesToolSupport,
+	orderResponsesRequestPayload,
 	processResponsesStream,
 } from "./openai-responses-shared.ts";
+import { resolveTextVerbosity } from "./openai-verbosity.ts";
 import { buildBaseOptions, resolveSamplingParams } from "./simple-options.ts";
 
 const OPENAI_TOOL_CALL_PROVIDERS = new Set(["openai", "openai-codex", "opencode"]);
@@ -185,33 +188,35 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 
 		try {
 			// Create OpenAI client
-			const apiKey = getClientApiKey(model.provider, options?.apiKey, options?.headers);
+			let activeModel = model;
+			let activeHeaders = options?.headers;
+			let activeApiKey = getClientApiKey(activeModel.provider, options?.apiKey, activeHeaders);
 			const cacheRetention = resolveCacheRetention(options?.cacheRetention, options?.env);
 			const cacheSessionId = cacheRetention === "none" ? undefined : options?.sessionId;
 			const grammarToolInputProperties = createGrammarToolInputProperties(
 				getDeclaredTools(normalizedContext.messages),
 				compat.supportsOpenAIGrammarTools,
 			);
-			const client = createClient(
-				model,
+			let client = createClient(
+				activeModel,
 				normalizedContext,
-				apiKey,
-				options?.headers,
+				activeApiKey,
+				activeHeaders,
 				options?.identity,
 				options?.fetch,
 				cacheSessionId,
 			);
 			let params = buildParams(
-				model,
+				activeModel,
 				normalizedContext,
 				options,
 				compat,
 				grammarToolInputProperties,
 				configurationUpdateEffort,
 			);
-			const nextParams = await options?.onPayload?.(params, model);
+			const nextParams = await options?.onPayload?.(params, activeModel);
 			if (nextParams !== undefined) {
-				params = nextParams as ResponseCreateParamsStreaming;
+				params = orderResponsesRequestPayload(nextParams as ResponseCreateParamsStreaming);
 			}
 			const requestOptions = {
 				...(options?.signal ? { signal: options.signal } : {}),
@@ -224,6 +229,33 @@ export const stream: StreamFunction<"openai-responses", OpenAIResponsesOptions> 
 					maxRetries: options?.maxRetries,
 					maxRetryDelayMs: options?.maxRetryDelayMs,
 					signal: options?.signal,
+					onUnauthorized: options?.onUnauthorized
+						? async (retrySignal) => {
+								const recovered = await options.onUnauthorized?.(retrySignal);
+								if (!recovered) return false;
+								if (recovered.baseUrl) {
+									activeModel = { ...activeModel, baseUrl: recovered.baseUrl };
+								}
+								if (recovered.headers !== undefined) {
+									activeHeaders = recovered.headers;
+								}
+								activeApiKey = getClientApiKey(
+									activeModel.provider,
+									recovered.apiKey ?? options.apiKey,
+									activeHeaders,
+								);
+								client = createClient(
+									activeModel,
+									normalizedContext,
+									activeApiKey,
+									activeHeaders,
+									options?.identity,
+									options?.fetch,
+									cacheSessionId,
+								);
+								return true;
+							}
+						: undefined,
 				},
 			);
 			await options?.onResponse?.({ status: response.status, headers: headersToRecord(response.headers) }, model);
@@ -415,13 +447,24 @@ function buildParams(
 		if (model.provider === "xai") params.include = ["reasoning.encrypted_content"];
 	}
 
+	// Sign in with ChatGPT rejects the field like the others above.
+	const verbosity = omitUnsupportedFields ? undefined : resolveTextVerbosity(model, options?.textVerbosity);
+	if (verbosity) params.text = { ...params.text, verbosity };
+
+	if (options?.outputSchema) {
+		params.text = {
+			...params.text,
+			format: buildResponsesOutputSchemaFormat(options.outputSchema),
+		};
+	}
+
 	// Last so model and request sampling parameters override named request fields.
 	const samplingParams = resolveSamplingParams(model, reasoningEffort ?? "off", options?.samplingParams);
 	if (samplingParams) {
 		Object.assign(params, samplingParams);
 	}
 
-	return params;
+	return orderResponsesRequestPayload(params);
 }
 
 function getServiceTierCostMultiplier(

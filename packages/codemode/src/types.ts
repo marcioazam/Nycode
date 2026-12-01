@@ -208,6 +208,11 @@ export interface CodemodeRunOptions {
 	startedAt: number;
 	/** Seeds `Math.random()` and the VM's other randomness. A 32-bit unsigned integer. */
 	seed: number;
+	/**
+	 * When true, `Date.now()`, `Date()` / `new Date()` without arguments, `Math.random()`, and
+	 * `performance.now()` throw `DeterministicWorkflowError` inside the script.
+	 */
+	forbidNondeterministicGlobals?: boolean;
 	tools?: CodemodeDeclaredTool[];
 	globals?: CodemodeDeclaredGlobal[];
 	store?: Readonly<Record<string, unknown>>;

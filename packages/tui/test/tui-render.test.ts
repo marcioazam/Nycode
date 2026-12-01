@@ -330,6 +330,44 @@ function overrideEnv(names: readonly string[], value: string): () => void {
 	};
 }
 
+describe("TUI line wider than the terminal", () => {
+	// Kimi Code audit finding 10: one buggy component must not end the interactive session.
+	it("cuts the line to fit, logs once and reports once outside strict mode", async () => {
+		const logDir = mkdtempSync(join(tmpdir(), "nycode-tui-overflow-"));
+		const restoreStrict = overrideEnv(["NYCODE_TUI_STRICT"], "0");
+		try {
+			const terminal = new VirtualTerminal(40, 10);
+			const tui = new TuiMainScreen(terminal, undefined, logDir);
+			const reported: string[] = [];
+			tui.onRenderOverflow = (logPath) => reported.push(logPath);
+			const component = new TestComponent();
+			tui.addChild(component);
+			component.lines = ["ok"];
+			tui.start();
+			await terminal.waitForRender();
+
+			component.lines = ["ok", "x".repeat(60)];
+			tui.renderNow();
+			component.lines = ["ok", "y".repeat(70)];
+			tui.renderNow();
+			await Promise.resolve();
+
+			const viewport = await terminal.flushAndGetViewport();
+			assert.ok(viewport[1].startsWith("y"), "the second overflowing line is drawn");
+			assert.ok(viewport[2].trim() === "", "the cut line does not wrap onto the next row");
+			const logPath = join(logDir, "nycode-tui-crash.log");
+			assert.deepStrictEqual(reported, [logPath]);
+			const log = readFileSync(logPath, "utf-8");
+			assert.match(log, /Terminal width: 40/);
+			assert.ok(log.includes("x".repeat(60)), "the dump is the first overflow's frame");
+			tui.stop();
+		} finally {
+			restoreStrict();
+			rmSync(logDir, { recursive: true, force: true });
+		}
+	});
+});
+
 describe("TUI crash dump without configured log directory", () => {
 	it("writes the crash dump to the OS temp directory instead of a home-directory default", async () => {
 		// The TUI falls back to os.tmpdir() when no log directory is configured, so
@@ -339,6 +377,7 @@ describe("TUI crash dump without configured log directory", () => {
 		const crashDir = mkdtempSync(join(tmpdir(), "nycode-tui-crash-"));
 		const crashLogPath = join(crashDir, "nycode-tui-crash.log");
 		const restoreTmpdirEnv = overrideEnv(["TMPDIR", "TEMP", "TMP"], crashDir);
+		const restoreStrict = overrideEnv(["NYCODE_TUI_STRICT"], "1");
 		try {
 			const terminal = new VirtualTerminal(40, 10);
 			const tui: TUI = new TuiMainScreen(terminal);
@@ -360,6 +399,7 @@ describe("TUI crash dump without configured log directory", () => {
 			);
 			assert.match(readFileSync(crashLogPath, "utf-8"), /Terminal width: 40/);
 		} finally {
+			restoreStrict();
 			restoreTmpdirEnv();
 			rmSync(crashDir, { recursive: true, force: true });
 		}

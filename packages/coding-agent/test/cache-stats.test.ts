@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
 	collectCacheMisses,
 	computeCacheWaste,
+	computePromptCacheSummary,
 	detectCacheMiss,
 	type ModelPriceSource,
 } from "../src/core/cache-stats.ts";
@@ -173,5 +174,32 @@ describe("detectCacheMiss", () => {
 
 	it("returns undefined for the first turn of a session", () => {
 		expect(detectCacheMiss([], turn1, models)).toBeUndefined();
+	});
+});
+
+describe("computePromptCacheSummary", () => {
+	it("computes hitRate and classifies model_changed, ttl_expired, and prefix_mutated causes", () => {
+		expect(computePromptCacheSummary([], models).hitRate).toBeUndefined();
+
+		const ttlMiss = assistant({ cacheWrite: 110_000, cost: { cacheWrite: 0.4125 }, timestamp: 600_000 });
+		const ttlSummary = computePromptCacheSummary([entry(turn1), entry(turn2), entry(ttlMiss)], models);
+		expect(ttlSummary.missCount).toBe(1);
+		expect(ttlSummary.lastMissCause).toBe("ttl_expired");
+		expect(ttlSummary.hitRate).toBeCloseTo(100_000 / (100_000 + 105_000 + 110_000), 5);
+
+		const modelMiss = assistant({
+			cacheWrite: 110_000,
+			cost: { cacheWrite: 0.4125 },
+			model: "other-model",
+			timestamp: 90_000,
+		});
+		expect(computePromptCacheSummary([entry(turn1), entry(turn2), entry(modelMiss)], models).lastMissCause).toBe(
+			"model_changed",
+		);
+
+		const prefixMiss = assistant({ cacheWrite: 110_000, cost: { cacheWrite: 0.4125 }, timestamp: 90_000 });
+		expect(computePromptCacheSummary([entry(turn1), entry(turn2), entry(prefixMiss)], models).lastMissCause).toBe(
+			"prefix_mutated",
+		);
 	});
 });

@@ -21,7 +21,7 @@ process.env.NYCODE_NERD_FONT = "";
 delete process.env.KITTY_WINDOW_ID;
 process.env.TERM = "xterm"; // glifos Unicode, determinístico
 const _tmp = mkdtempSync(join(tmpdir(), "hook-msgs-test-"));
-// O fim do run desenha o cartão do Bash (ui-visual/motion/shell.ts), que puxa o resto do ui-visual e ui/a11y.ts.
+// O fim do run desenha o cartão do Bash (ui-visual/motion/shell.ts), que puxa o resto do ui-visual e _shared/ui/a11y.ts.
 const { classify, render, summarize } = __m1;
 
 const HOOK = `[lint-hook@1] Findings may predate this session; do not treat them as regressions.

@@ -15,6 +15,7 @@ type ShutdownThis = {
 	ui: { terminal: { drainInput: (ms: number) => Promise<void> } };
 	themeController: { disableAutoSync: () => void };
 	stop: () => void;
+	forceExitStuckShutdown: (code: number) => void;
 };
 
 type InteractiveModePrototypeWithShutdown = {
@@ -78,6 +79,8 @@ describe("InteractiveMode SIGTERM shutdown with signal-exit (#5724)", () => {
 			stop: vi.fn(() => {
 				order.push("stop");
 			}),
+			// The 5 s shutdown bound must not exit the test worker after the mocks are restored.
+			forceExitStuckShutdown: vi.fn(),
 		};
 
 		const shutdownPromise = callShutdown(context, { fromSignal: true });

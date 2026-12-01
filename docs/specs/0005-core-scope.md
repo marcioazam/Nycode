@@ -120,15 +120,23 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | diagnostico | core | Registro de erros e avisos internos, trilha de spans (OTel) e `/doctor`; `/diagnostico` ou ctrl+e abre o modal e o rodapé mostra só a contagem (D-56) |
 | extension | code-blocks | core | Blocos de código sem cerca e sem borda, com fundo tingido pela cor da linguagem, realce por highlight.js e botão de copiar clicável (fullscreen) (D-56) |
 | extension | image-open | core | Clicar numa imagem do transcript a abre no visualizador do sistema (`/imagem` abre a última) e a imagem de resultado de tool ganha o fundo da tool (D-56) |
+| extension | apply-patch | optional | Tool `apply_patch` (formato `*** Begin Patch`, vários arquivos numa chamada) no lugar de `edit` e `write` em GPT-5+ (achado 17 do audit OpenCode), opt-in por `experimental.applyPatch` até um eval mostrar ganho |
+| extension | model-identity | optional | Linha com o id do modelo e do provedor no prompt de sistema (achado 20 do audit OpenCode), opt-in por `experimental.modelIdentity` |
+| extension | model-prompt | optional | Prompt base próprio para a família GPT (achado 16 do audit OpenCode), opt-in por `experimental.gptPrompt` |
+| extension | hashline-edit | optional | Modo de edição por linha com tags `N#TAG` no `read` e tool `edit_lines` (achado 13 do audit oh-my-pi), opt-in por `NYCODE_EDIT_MODE=hashline` até o eval `eval:edit` |
 | extension | hook-msgs | core | Mensagens de hook, de gate, de subagente em segundo plano e de fim de run no ritmo das tools, com o fundo do estado (D-56) |
 | extension | commands | core | Comandos de barra do Claude Code |
+| extension | commit | optional | `/commit` seletivo (só arquivos que a sessão editou, `git commit --only`) e `/conflicts` com os blocos ours/base/theirs (achado 22 do audit oh-my-pi); zero tokens até ser invocado |
 | extension | completion-gate | core | Verificação antes de encerrar |
 | extension | context-imports | core | Imports @ do CLAUDE.md |
 | extension | context-usage | ui | Uso de contexto |
+| extension | cross-session | optional | Mensagens locais entre sessões via UDS (opt-in por `crossSession.enabled`; `list_agents` e `send_message` diferidas) |
+| extension | dap | optional | Tool `debug` sobre Debug Adapter Protocol (debugpy, lldb-dap, `dap.json` do usuário), exposição `deferred` (zero tokens até o `tool_search`), achado 23 do audit oh-my-pi, opt-in por `NYCODE_DAP=1` |
 | extension | dev-commands | ui | `/copy-code` e `/keybindings` |
 | extension | devin | core | Provider `devin`: modelos da assinatura Devin pelo login do Devin CLI, `/devin-status` e `/devin-refresh` (porte de pi-devin-plus 0.1.3; `docs/harness/devin-provider-2026-11-26.md`) |
 | extension | docs-pointer | core | Prompt menor |
 | extension | effort-sandwich | optional | Raciocínio high só no 1º turno do `pi -p` de topo (opt-in, spec 0009) |
+| extension | fallback-chains | optional | Cadeias declarativas de fallback via modelos virtuais (`retry.fallbackChains`) e semáforo por provedor (`maxInFlightRequests`), opt-in e bloqueadas sob `/travar-modelos` e `bench/` |
 | extension | env-settings | core | Variáveis de ambiente do settings do Claude |
 | extension | folha | core | Confirmações seguras em português, saídas em folha e `/painel` (D-56) |
 | extension | footer | ui | Rodapé só com os status das extensões |
@@ -140,6 +148,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | lsp | core | Diagnósticos e navegação por servidor de linguagem, para qualquer linguagem |
 | extension | memory | core | Memória do projeto |
 | extension | monitor | core | Ferramenta `monitor` do Claude Code: cada linha de um comando em segundo plano volta ao modelo como evento |
+| extension | notebook-edit | core | Edição estrutural de células em notebooks Jupyter (`.ipynb`), diferida até o uso |
 | extension | notify | core | Dono único dos sinais de fim de turno: notificação desktop, som, progresso na aba do terminal e o painel `/notifications` (apelido `/avisos`); som e notificação desligam por `notify.sound` e `notify.desktop` (B9) |
 | extension | output-styles | core | Estilos de saída |
 | extension | plan-gate | core | Plano aprovado vai ao fim |
@@ -149,6 +158,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | processos | core | `/ps`: árvore de processos da sessão com memória e `kill` |
 | extension | question | core | Pergunta ao usuário com opções |
 | extension | run | core | Processos em segundo plano e a seção de execução |
+| extension | secrets-obfuscator | optional | Placeholders HMAC no lugar de segredos nas requisições ao modelo e restauração nos argumentos de ferramenta (achado 20 do audit oh-my-pi), opt-in por `NYCODE_SECRETS_OBFUSCATE=1` |
 | extension | session-title | ui | Título da sessão |
 | extension | settings-flags | core | Flags de settings do Claude |
 | extension | skills-compat | core | Skills no formato do Claude Code |
@@ -158,11 +168,14 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | syntax-check | core | Erro de sintaxe após edição |
 | extension | thinking | ui | Nível de raciocínio |
 | extension | todo | core | Ferramenta de lista de tarefas |
+| extension | tool-guards | optional | Guardas de loop idêntico, `edit` impossível em stream e arquivo gerado (achado 14 do audit oh-my-pi), cada uma opt-in por `NYCODE_*` |
 | extension | travar-modelos | core | Trava global de modelos e esforços (D-56) |
 | extension | ui | ui | Editor, acessibilidade, `/diff` |
 | extension | ui-visual | ui | Cabeçalho e ícones |
 | extension | up-dequeue | ui | Fila de mensagens em português (Variante C: editar, excluir, enviar agora); a seta para cima fica só com o histórico |
 | extension | web | core | `web_fetch` ligado por padrão como no harness Nycode; `web_search` só com `NYCODE_KEEP_WEB_SEARCH=1` (D-52; era `optional`, desligada, e o `no-web-search` do harness Nycode, que a 03 listava como `core`, foi removido pela D-10 e substituído por essa regra) |
+| extension | workflows | optional | Fluxos determinísticos multiagente em QuickJS-WASM (`/workflow` e ferramenta `workflow` diferida) |
+| extension | worktree-tools | optional | Ferramentas diferidas `enter_worktree` e `exit_worktree` para trabalho isolado em git worktree |
 | command | cancel-ralph | core | Laço de prompt (par do `/loop` do Claude Code) |
 | command | claude-hud-configure | optional | Plugin `claude-hud` |
 | command | claude-hud-setup | optional | Plugin `claude-hud` |

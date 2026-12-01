@@ -21,9 +21,12 @@ const CONTEXT_SAFETY_RATIO = 0.15;
 // output is capped at this size so an OpenRouter overcount still fits for a while before compaction.
 const MIN_OUTPUT_WITH_RATIO_MARGIN = 32768;
 const MIN_MAX_TOKENS = 1;
+// Anthropic and Bedrock reject budget-based thinking below this budget.
+export const MIN_THINKING_BUDGET_TOKENS = 1024;
 
 /** Fit maxTokens into the context window, leaving room for the input being counted higher than estimated. */
 export function clampMaxTokensToContext(model: Model<Api>, context: TranscriptContext, maxTokens: number): number {
+	if (maxTokens <= 0) return 0;
 	if (model.contextWindow <= 0) return Math.max(MIN_MAX_TOKENS, maxTokens);
 	const input = estimateContextTokens(context).tokens;
 	const margin = Math.max(CONTEXT_SAFETY_TOKENS, Math.ceil(input * CONTEXT_SAFETY_RATIO));
@@ -32,6 +35,31 @@ export function clampMaxTokensToContext(model: Model<Api>, context: TranscriptCo
 		room = Math.min(MIN_OUTPUT_WITH_RATIO_MARGIN, model.contextWindow - input - CONTEXT_SAFETY_TOKENS);
 	}
 	return Math.min(maxTokens, Math.max(MIN_MAX_TOKENS, room));
+}
+
+/** Output budget of one request after fitting it into the remaining context window. */
+export type OutputFit =
+	| { kind: "plain"; maxTokens: number }
+	| { kind: "thinking"; maxTokens: number; thinkingBudgetTokens: number }
+	// The window leaves no room for a valid thinking budget plus an answer: send the request without
+	// thinking instead of a budget the provider rejects with HTTP 400.
+	| { kind: "thinking-dropped"; maxTokens: number };
+
+/**
+ * Fit `requestedMaxTokens` into the context window (same margin as `clampMaxTokensToContext`) and,
+ * when a thinking budget is given, shrink it so `MIN_ANSWER_TOKENS` stay for the answer.
+ */
+export function fitOutputTokensToContextWindow(
+	model: Model<Api>,
+	context: TranscriptContext,
+	requestedMaxTokens: number,
+	thinkingBudgetTokens?: number,
+): OutputFit {
+	const maxTokens = clampMaxTokensToContext(model, context, requestedMaxTokens);
+	if (thinkingBudgetTokens === undefined) return { kind: "plain", maxTokens };
+	const budget = Math.min(thinkingBudgetTokens, maxTokens - MIN_ANSWER_TOKENS);
+	if (budget < MIN_THINKING_BUDGET_TOKENS) return { kind: "thinking-dropped", maxTokens };
+	return { kind: "thinking", maxTokens, thinkingBudgetTokens: budget };
 }
 
 export function resolveSamplingParams(
@@ -56,7 +84,7 @@ export function buildBaseOptions(
 	return {
 		temperature: options?.temperature,
 		samplingParams,
-		maxTokens: clampMaxTokensToContext(model, context, options?.maxTokens ?? model.maxTokens),
+		maxTokens: fitOutputTokensToContextWindow(model, context, options?.maxTokens ?? model.maxTokens).maxTokens,
 		signal: options?.signal,
 		telemetry: options?.telemetry,
 		apiKey: apiKey || options?.apiKey,
@@ -74,7 +102,10 @@ export function buildBaseOptions(
 		websocketConnectTimeoutMs: options?.websocketConnectTimeoutMs,
 		maxRetries: options?.maxRetries,
 		maxRetryDelayMs: options?.maxRetryDelayMs,
+		onUnauthorized: options?.onUnauthorized,
 		metadata: options?.metadata,
+		outputSchema: options?.outputSchema,
+		textVerbosity: options?.textVerbosity,
 		env: options?.env,
 	};
 }

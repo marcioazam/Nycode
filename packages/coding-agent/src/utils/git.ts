@@ -260,3 +260,49 @@ export function parseGitUrl(source: string): GitSource | null {
 
 	return parseGenericGitUrl(url);
 }
+
+// `git rev-parse --local-env-vars`: variables that select or reconfigure a repository. Inherited from the
+// user's shell they would point nycode's own git commands at another repository, index or config.
+const REPO_LOCAL_GIT_ENV: ReadonlySet<string> = new Set([
+	"GIT_ALTERNATE_OBJECT_DIRECTORIES",
+	"GIT_CONFIG",
+	"GIT_CONFIG_PARAMETERS",
+	"GIT_CONFIG_COUNT",
+	"GIT_OBJECT_DIRECTORY",
+	"GIT_DIR",
+	"GIT_WORK_TREE",
+	"GIT_IMPLICIT_WORK_TREE",
+	"GIT_GRAFT_FILE",
+	"GIT_INDEX_FILE",
+	"GIT_NO_REPLACE_OBJECTS",
+	"GIT_REPLACE_REF_BASE",
+	"GIT_PREFIX",
+	"GIT_SHALLOW_FILE",
+	"GIT_COMMON_DIR",
+]);
+
+/** Copy of `env` without repo-local `GIT_*` variables, including `GIT_CONFIG_KEY_<n>`/`GIT_CONFIG_VALUE_<n>`. */
+export function scrubRepoLocalGitEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+	const scrubbed: NodeJS.ProcessEnv = {};
+	for (const [name, value] of Object.entries(env)) {
+		if (REPO_LOCAL_GIT_ENV.has(name) || name.startsWith("GIT_CONFIG_KEY_") || name.startsWith("GIT_CONFIG_VALUE_")) {
+			continue;
+		}
+		scrubbed[name] = value;
+	}
+	return scrubbed;
+}
+
+/**
+ * `-c` options for git commands nycode runs on its own (footer, /diff, worktrees, checkpoints, packages):
+ * no embedded bare repositories, no repository hooks and no fsmonitor command, so opening a hostile
+ * checkout never runs code it ships.
+ */
+export const SAFE_INTERNAL_GIT_CONFIG_ARGS: readonly string[] = [
+	"-c",
+	"safe.bareRepository=explicit",
+	"-c",
+	`core.hooksPath=${process.platform === "win32" ? "NUL" : "/dev/null"}`,
+	"-c",
+	"core.fsmonitor=false",
+];

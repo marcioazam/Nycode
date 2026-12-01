@@ -20,7 +20,7 @@ export interface RestartDeps {
 export type RestartResult = "requested" | "refused";
 
 export interface PermissionState {
-	mode: "default" | "acceptEdits";
+	mode: "default" | "acceptEdits" | "auto" | "dontAsk";
 	bypass: boolean;
 	eligible: boolean;
 	optin: boolean;

@@ -48,7 +48,7 @@ test("loads built-in model contextWindow values without user models.json overrid
 				message: {
 					role: "assistant",
 					provider: "anthropic",
-					model: "claude-sonnet-4-5",
+					model: "claude-haiku-4-5",
 					content: [{ type: "text", text: "ok" }],
 					usage: { totalTokens: 170_000 },
 				},
@@ -72,11 +72,11 @@ test("loads built-in model contextWindow values without user models.json overrid
 		assert.equal(summary.totals.over80, 1);
 		assert.equal(summary.totals.over90, 0);
 
-		const sonnet = summary.byModel.find((group) => group.key === "anthropic/claude-sonnet-4-5");
-		assert.ok(sonnet, "expected anthropic/claude-sonnet-4-5 in byModel");
-		assert.deepEqual(sonnet.contextWindows, [200_000]);
-		assert.equal(sonnet.avgMaxContextUsagePercent, 85);
-		assert.equal(sonnet.over80, 1);
+		const haiku = summary.byModel.find((group) => group.key === "anthropic/claude-haiku-4-5");
+		assert.ok(haiku, "expected anthropic/claude-haiku-4-5 in byModel");
+		assert.deepEqual(haiku.contextWindows, [200_000]);
+		assert.equal(haiku.avgMaxContextUsagePercent, 85);
+		assert.equal(haiku.over80, 1);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

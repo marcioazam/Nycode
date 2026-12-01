@@ -168,7 +168,7 @@ describe("parseArgs", () => {
 			expect(result.messages).toEqual([]);
 			expect(result.unknownFlags.size).toBe(0);
 			expect(result.diagnostics).toEqual([
-				{ type: "error", message: `Invalid mode "${mode}". Valid values: text, json, rpc` },
+				{ type: "error", message: `Invalid mode "${mode}". Valid values: text, json, rpc, acp` },
 			]);
 		});
 
@@ -176,7 +176,7 @@ describe("parseArgs", () => {
 			const result = parseArgs(["--mode"]);
 			expect(result.mode).toBeUndefined();
 			expect(result.unknownFlags.size).toBe(0);
-			expect(result.diagnostics).toEqual([{ type: "error", message: "--mode requires text, json, or rpc" }]);
+			expect(result.diagnostics).toEqual([{ type: "error", message: "--mode requires text, json, rpc, or acp" }]);
 		});
 
 		test("does not consume another option as a --mode value", () => {
@@ -184,13 +184,13 @@ describe("parseArgs", () => {
 			expect(result.mode).toBeUndefined();
 			expect(result.version).toBe(true);
 			expect(result.unknownFlags.size).toBe(0);
-			expect(result.diagnostics).toEqual([{ type: "error", message: "--mode requires text, json, or rpc" }]);
+			expect(result.diagnostics).toEqual([{ type: "error", message: "--mode requires text, json, rpc, or acp" }]);
 		});
 
 		test("reports an invalid --mode value after a valid one", () => {
 			const result = parseArgs(["--mode", "json", "--mode", "yaml"]);
 			expect(result.diagnostics).toEqual([
-				{ type: "error", message: 'Invalid mode "yaml". Valid values: text, json, rpc' },
+				{ type: "error", message: 'Invalid mode "yaml". Valid values: text, json, rpc, acp' },
 			]);
 		});
 	});
@@ -590,7 +590,7 @@ describe("parseArgs", () => {
 			expect(result.mode).toBeUndefined();
 			expect(result.unknownFlags.size).toBe(0);
 			expect(result.diagnostics).toEqual([
-				{ type: "error", message: `Invalid mode "${mode}". Valid values: text, json, rpc` },
+				{ type: "error", message: `Invalid mode "${mode}". Valid values: text, json, rpc, acp` },
 			]);
 		});
 
@@ -640,5 +640,236 @@ describe("parseArgs", () => {
 			expect(result.fileArgs).toEqual(["prompt.md"]);
 			expect(result.messages).toEqual(["Do the task"]);
 		});
+	});
+
+	describe("governance flags", () => {
+		test("parses valid --max-budget-usd and --max-turns", () => {
+			const result = parseArgs(["--max-budget-usd", "2.5", "--max-turns", "4"]);
+			expect(result.maxBudgetUsd).toBe(2.5);
+			expect(result.maxTurns).toBe(4);
+			expect(result.diagnostics).toEqual([]);
+		});
+
+		test("rejects invalid --max-budget-usd and --max-turns values", () => {
+			for (const bad of [
+				["--max-budget-usd", "0"],
+				["--max-budget-usd", "-1"],
+				["--max-budget-usd", "abc"],
+				["--max-turns", "0"],
+				["--max-turns", "1.5"],
+				["--max-turns", "-2"],
+			]) {
+				const result = parseArgs(bad);
+				expect(result.diagnostics.some((d) => d.type === "error")).toBe(true);
+			}
+		});
+
+		test("parses --bare, --safe-mode, --restricted, and permission prompt flags", () => {
+			const a = parseArgs(["--bare", "--safe-mode", "--no-permission-prompts"]);
+			expect(a.bare).toBe(true);
+			expect(a.safeMode).toBe(true);
+			expect(a.permissionPrompts).toBe(false);
+			expect(a.diagnostics).toEqual([]);
+
+			const b = parseArgs(["--restricted", "--permission-prompts", "none"]);
+			expect(b.restricted).toBe(true);
+			expect(b.permissionPrompts).toBe(false);
+			expect(b.diagnostics).toEqual([]);
+
+			const c = parseArgs(["--permission-prompts", "auto"]);
+			expect(c.permissionPrompts).toBe(true);
+			expect(c.diagnostics).toEqual([]);
+
+			const bad = parseArgs(["--permission-prompts", "invalid"]);
+			expect(bad.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+
+		test("rejects contradictory --safe-mode or --restricted with --bypass / --dangerously-skip-permissions", () => {
+			expect(parseArgs(["--safe-mode", "--bypass"]).diagnostics.some((d) => d.type === "error")).toBe(true);
+			expect(
+				parseArgs(["--restricted", "--dangerously-skip-permissions"]).diagnostics.some((d) => d.type === "error"),
+			).toBe(true);
+		});
+
+		test("parses --fallback-model and --exclude-dynamic-system-prompt-sections", () => {
+			const result = parseArgs([
+				"--fallback-model",
+				"anthropic/claude-sonnet-4-6",
+				"--exclude-dynamic-system-prompt-sections",
+			]);
+			expect(result.fallbackModel).toBe("anthropic/claude-sonnet-4-6");
+			expect(result.excludeDynamicSystemPromptSections).toBe(true);
+			expect(result.diagnostics).toEqual([]);
+
+			const missingValue = parseArgs(["--fallback-model"]);
+			expect(missingValue.fallbackModel).toBeUndefined();
+			expect(missingValue.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+	});
+
+	describe("Wave 3 CLI flags", () => {
+		test("parses --prompt-file and rejects missing values", () => {
+			const ok = parseArgs(["--prompt-file", "/tmp/nycode-prompt-1.txt"]);
+			expect(ok.promptFile).toBe("/tmp/nycode-prompt-1.txt");
+			expect(ok.diagnostics).toEqual([]);
+
+			const missing = parseArgs(["--prompt-file"]);
+			expect(missing.promptFile).toBeUndefined();
+			expect(missing.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+
+		test("parses --fork-from-snapshot and rejects missing values", () => {
+			const ok = parseArgs(["--fork-from-snapshot", "/tmp/snapshot/manifest.json"]);
+			expect(ok.forkFromSnapshot).toBe("/tmp/snapshot/manifest.json");
+			expect(ok.diagnostics).toEqual([]);
+
+			const missing = parseArgs(["--fork-from-snapshot", "--print"]);
+			expect(missing.forkFromSnapshot).toBeUndefined();
+			expect(missing.print).toBe(true);
+			expect(missing.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+
+		test("parses --managed-only, --forward-subagent-text, and --include-hook-events", () => {
+			const result = parseArgs(["--managed-only", "--forward-subagent-text", "--include-hook-events"]);
+			expect(result.managedOnly).toBe(true);
+			expect(result.forwardSubagentText).toBe(true);
+			expect(result.includeHookEvents).toBe(true);
+			expect(result.unknownFlags.size).toBe(0);
+			expect(result.diagnostics).toEqual([]);
+		});
+
+		test("parses --json-schema inline JSON and @path and rejects missing values", () => {
+			const inline = parseArgs(["--json-schema", '{"type":"object"}']);
+			expect(inline.jsonSchemaRaw).toBe('{"type":"object"}');
+			expect(inline.diagnostics).toEqual([]);
+
+			const atPath = parseArgs(["--json-schema", "@schema.json"]);
+			expect(atPath.jsonSchemaRaw).toBe("@schema.json");
+			expect(atPath.fileArgs).toEqual([]);
+			expect(atPath.diagnostics).toEqual([]);
+
+			const missing = parseArgs(["--json-schema"]);
+			expect(missing.jsonSchemaRaw).toBeUndefined();
+			expect(missing.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+
+		test("parses --output-format and derives mode appropriately", () => {
+			const streamJson = parseArgs(["--output-format", "stream-json"]);
+			expect(streamJson.outputFormat).toBe("stream-json");
+			expect(streamJson.mode).toBe("json");
+			expect(streamJson.diagnostics).toEqual([]);
+
+			const singleJson = parseArgs(["-p", "--output-format", "json", "hi"]);
+			expect(singleJson.outputFormat).toBe("json");
+			expect(singleJson.mode).toBe("json");
+			expect(singleJson.messages).toEqual(["hi"]);
+			expect(singleJson.diagnostics).toEqual([]);
+
+			const textPrint = parseArgs(["--output-format", "text", "-p", "hi"]);
+			expect(textPrint.outputFormat).toBe("text");
+			expect(textPrint.mode).toBe("text");
+			expect(textPrint.diagnostics).toEqual([]);
+
+			const explicitRpc = parseArgs(["--mode", "rpc", "--output-format", "json"]);
+			expect(explicitRpc.mode).toBe("rpc");
+			expect(explicitRpc.outputFormat).toBe("json");
+
+			const invalid = parseArgs(["--output-format", "yaml"]);
+			expect(invalid.outputFormat).toBeUndefined();
+			expect(invalid.diagnostics.some((d) => d.type === "error")).toBe(true);
+
+			const missing = parseArgs(["--output-format"]);
+			expect(missing.outputFormat).toBeUndefined();
+			expect(missing.diagnostics.some((d) => d.type === "error")).toBe(true);
+		});
+
+		test("--verbatim-prompts pre-scans before @file tokens and stops at --", () => {
+			const beforeFlag = parseArgs(["@README.md", "explain", "--verbatim-prompts"]);
+			expect(beforeFlag.verbatimPrompts).toBe(true);
+			expect(beforeFlag.fileArgs).toEqual([]);
+			expect(beforeFlag.messages).toEqual(["@README.md", "explain"]);
+
+			const withPrint = parseArgs(["-p", "@README.md", "--verbatim-prompts"]);
+			expect(withPrint.verbatimPrompts).toBe(true);
+			expect(withPrint.fileArgs).toEqual([]);
+			expect(withPrint.messages).toEqual(["@README.md"]);
+
+			const afterDashDash = parseArgs(["--verbatim-prompts", "--", "@README.md"]);
+			expect(afterDashDash.verbatimPrompts).toBe(true);
+			expect(afterDashDash.fileArgs).toEqual([]);
+			expect(afterDashDash.messages).toEqual(["@README.md"]);
+
+			const flagAfterDashDash = parseArgs(["@README.md", "--", "--verbatim-prompts"]);
+			expect(flagAfterDashDash.verbatimPrompts).toBeUndefined();
+			expect(flagAfterDashDash.fileArgs).toEqual(["README.md"]);
+			expect(flagAfterDashDash.messages).toEqual(["--verbatim-prompts"]);
+		});
+	});
+
+	describe("Wave 4 CLI flags", () => {
+		test("parses -w / --worktree bare, with name, with equals, and does not eat multi-word prompts", () => {
+			const bare = parseArgs(["-w"]);
+			expect(bare.worktree).toBe(true);
+			expect(bare.diagnostics).toEqual([]);
+
+			const named = parseArgs(["-w", "feat/auth", "Implement OAuth"]);
+			expect(named.worktree).toBe("feat/auth");
+			expect(named.messages).toEqual(["Implement OAuth"]);
+			expect(named.diagnostics).toEqual([]);
+
+			const withEquals = parseArgs(["--worktree=fix-123", "Run tests"]);
+			expect(withEquals.worktree).toBe("fix-123");
+			expect(withEquals.messages).toEqual(["Run tests"]);
+
+			const withPromptAfterBare = parseArgs(["--worktree", "Fix the bug in auth"]);
+			expect(withPromptAfterBare.worktree).toBe(true);
+			expect(withPromptAfterBare.messages).toEqual(["Fix the bug in auth"]);
+
+			const withFlagAndFile = parseArgs(["-w", "--tmux", "@README.md"]);
+			expect(withFlagAndFile.worktree).toBe(true);
+			expect(withFlagAndFile.tmux).toBe(true);
+			expect(withFlagAndFile.fileArgs).toEqual(["README.md"]);
+		});
+
+		test("parses --bg / --background and --tmux", () => {
+			const bg = parseArgs(["--bg", "-w", "agent-1"]);
+			expect(bg.background).toBe(true);
+			expect(bg.worktree).toBe("agent-1");
+			expect(bg.unknownFlags.size).toBe(0);
+
+			const background = parseArgs(["--background", "--tmux"]);
+			expect(background.background).toBe(true);
+			expect(background.tmux).toBe(true);
+			expect(background.unknownFlags.size).toBe(0);
+		});
+
+		test("parses --from-pr bare, with value, with equals, and preserves multi-word prompts", () => {
+			const bare = parseArgs(["--from-pr"]);
+			expect(bare.fromPr).toBe(true);
+			expect(bare.diagnostics).toEqual([]);
+
+			const byNum = parseArgs(["--from-pr", "42", "Review changes"]);
+			expect(byNum.fromPr).toBe("42");
+			expect(byNum.messages).toEqual(["Review changes"]);
+
+			const byUrl = parseArgs(["--from-pr", "https://github.com/acme/nycode/pull/42"]);
+			expect(byUrl.fromPr).toBe("https://github.com/acme/nycode/pull/42");
+
+			const byEquals = parseArgs(["--from-pr=#99"]);
+			expect(byEquals.fromPr).toBe("#99");
+
+			const bareWithPrompt = parseArgs(["--from-pr", "Check CI status"]);
+			expect(bareWithPrompt.fromPr).toBe(true);
+			expect(bareWithPrompt.messages).toEqual(["Check CI status"]);
+		});
+	});
+});
+
+// Audit finding 21: ACP is a run mode.
+describe("parseArgs --mode acp", () => {
+	test("accepts acp", () => {
+		const result = parseArgs(["--mode", "acp"]);
+		expect(result.mode).toBe("acp");
+		expect(result.diagnostics).toEqual([]);
 	});
 });

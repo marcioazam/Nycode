@@ -40,7 +40,11 @@ test("sessão ainda sem arquivo: undo após append preserva entrada e reverte ca
 	assert.equal(JSON.parse(readFileSync(file, "utf8").split("\n")[0]).cwd, a);
 	assert.match(readFileSync(file, "utf8"), /"id":"m1"/);
 	assert.equal(sm.getCwd(), a);
-	assert.equal(SessionManager.open(file).getCwd(), a);
+	const reopened = SessionManager.open(file);
+	assert.equal(reopened.getCwd(), a);
+	// Open sessions hold `<file>.lock` by design; once both close, nothing but the session file may remain.
+	reopened.dispose();
+	sm.dispose();
 	assert.deepEqual(
 		readdirSync(dir).filter((n) => !n.endsWith(".jsonl")),
 		[],

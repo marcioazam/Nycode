@@ -10,6 +10,7 @@ import {
 	parseJsonRpcMessage,
 	toError,
 } from "../protocol/jsonrpc.ts";
+import { createSameOriginFetch } from "./redirect.ts";
 import {
 	DEFAULT_MAX_MESSAGE_BYTES,
 	type McpTransport,
@@ -154,6 +155,10 @@ export interface StreamableHttpTransportOptions {
 	authProvider?: AuthProvider;
 	/** Reconnection of dropped SSE streams (the GET stream, and response streams that carry event IDs). */
 	reconnect?: StreamableHttpReconnectOptions;
+	/** Optional sanitizer applied to HTTP error response snippets and transport failure messages. */
+	sanitizeError?: (text: string) => string;
+	/** Allow HTTP redirects across origins (never downgrading https to non-loopback http). Default: false. */
+	allowCrossOriginRedirects?: boolean;
 }
 
 export class McpHttpError extends Error {
@@ -263,9 +268,10 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 		this.options = Object.freeze({ ...options, headers: options.headers ? { ...options.headers } : undefined });
 		this.url = new URL(options.url);
 		const fetch = options.fetch ?? globalThis.fetch;
-		// Call fetch without a receiver. `this.fetch(...)` and `context.fetch(...)` would pass the transport or
-		// the auth context as `this`, which Cloudflare Workers reject for the platform fetch ("Illegal invocation").
-		this.fetch = (input, init) => fetch(input, init);
+		// Call fetch without a receiver and enforce same-origin redirect policy so headers/bodies never leak.
+		this.fetch = createSameOriginFetch(fetch, {
+			allowCrossOriginRedirects: options.allowCrossOriginRedirects,
+		});
 	}
 
 	get sessionId(): string | undefined {
@@ -336,7 +342,9 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 					signal: AbortSignal.timeout(1_000),
 				});
 				await discard(response);
-			} catch {}
+			} catch {
+				// Best-effort session DELETE on close; session expires on the server regardless.
+			}
 		}
 		this.emitClose();
 	}
@@ -393,10 +401,28 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 		if (sessionId) this.sessionIdValue = sessionId;
 	}
 
+	private sanitizeText(text: string): string {
+		let result = text;
+		if (this.lastToken && this.lastToken.length >= 6) {
+			result = result.replaceAll(this.lastToken, "[redacted]");
+			const encoded = encodeURIComponent(this.lastToken);
+			if (encoded !== this.lastToken) result = result.replaceAll(encoded, "[redacted]");
+		}
+		if (this.options.sanitizeError) {
+			try {
+				result = this.options.sanitizeError(result);
+			} catch {
+				// Keep built-in token redaction if a custom sanitizer throws.
+			}
+		}
+		return result;
+	}
+
 	private async checkResponse(response: Response): Promise<void> {
 		if (response.ok) return;
 		// Reads only the excerpt the error keeps and cancels the rest, so a huge error body is never buffered.
-		const body = (await readBodyText(response, MAX_ERROR_BODY_BYTES).catch(() => ({ text: "" }))).text;
+		const rawBody = (await readBodyText(response, MAX_ERROR_BODY_BYTES).catch(() => ({ text: "" }))).text;
+		const body = this.sanitizeText(rawBody);
 		if (response.status === 401) throw new McpAuthRequiredError(response, body);
 		if (response.status === 404 && this.sessionIdValue) throw new McpSessionExpiredError(body);
 		throw new McpHttpError(response.status, describeHttpFailure(response.status, body), body);
@@ -469,7 +495,8 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 			}
 		}
 		if (this.closed) return;
-		const reason = failure === undefined ? "stream ended without a response" : toError(failure).message;
+		const reason =
+			failure === undefined ? "stream ended without a response" : this.sanitizeText(toError(failure).message);
 		this.emitMessage({
 			jsonrpc: "2.0",
 			id: requestId,

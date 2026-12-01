@@ -1,6 +1,10 @@
 /** PreToolUse / PostToolUse / PostToolUseFailure and the direct `!` command bridge. */
 import * as os from "node:os";
 import type { ExtensionAPI, ExtensionContext, ToolResultEvent } from "../../../core/extensions/types.ts";
+import { gateToolCall } from "../../../core/permissions/gate.ts";
+import { type DeferredToolCallPayload, deferredToolCallSlot } from "../../_shared/hooks/slots.ts";
+import { patchFileCalls } from "../../_shared/patch/calls.ts";
+import { claudeToolAliases } from "../../_shared/rules/claude-tool-names.ts";
 import { contentText } from "../../_shared/util/values.ts";
 import { claudeToolInput, claudeToolName, claudeToolResponse } from "../claude-tools.ts";
 import type { HookCommand, HooksConfig } from "../config.ts";
@@ -22,12 +26,27 @@ import {
 import { matchingCommands, passesIfFilter } from "../matcher.ts";
 import type { HookRunner } from "../runners.ts";
 import { timeoutMs } from "../runners.ts";
+import { extendedHooksEnabled } from "./fs-worktree-events.ts";
 
 export interface ToolEventDeps {
 	getConfig: () => HooksConfig;
 	getProjectDir: () => string;
 	boundRunner: (ctx: ExtensionContext, extra?: Record<string, unknown>) => HookRunner;
 	mcpAliases: ReadonlyMap<string, string>;
+}
+
+/** The fields of a `tool_call` the hooks read; a patch's per-file calls are synthetic ones of this shape. */
+interface HookedCall {
+	toolName: string;
+	toolCallId: string;
+	input: Record<string, unknown>;
+}
+
+/** The fields of a `tool_result` the hooks read, likewise. */
+interface HookedResult extends HookedCall {
+	content: ToolResultEvent["content"];
+	details?: unknown;
+	isError: boolean;
 }
 
 export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): { clearPendingContext: () => void } {
@@ -50,7 +69,7 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 		if (decision.stop) pendingStops.set(toolCallId, decision.stopReason ?? "Stopped by hook");
 	};
 
-	nycode.on("tool_call", async (event, ctx) => {
+	const onToolCall = async (event: HookedCall, ctx: ExtensionContext) => {
 		const anchors = { cwd: ctx.cwd, projectRoot: getProjectDir() || ctx.cwd, home: os.homedir() };
 		const decision = await runPreToolUse(
 			getConfig(),
@@ -61,6 +80,16 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			hookSink(ctx, "PreToolUse", true),
 			anchors,
 		);
+		// agent-session re-gates any rewritten input after the tool_call handlers; an asking hook's rewrite is judged here
+		// first, so the user is never prompted to approve a call the guard denies (ZCode audit finding 25).
+		const regated =
+			decision.rewritten && decision.block && decision.ask
+				? await gateToolCall(event.toolName, event.input, { runner: { createContext: () => ctx } })
+				: undefined;
+		if (regated) {
+			deferToolStop(event.toolCallId, decision);
+			return regated;
+		}
 		if (!decision.block) {
 			// additionalContext is delivered alongside the tool result, so stash it for
 			// this call's tool_result to append.
@@ -71,10 +100,11 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			deferToolStop(event.toolCallId, decision);
 			return undefined;
 		}
-		// Claude's "ask": prompt the user and let the call through if they approve.
+		// Claude's "ask" (and interactive "defer"): prompt the user and let the call through if they approve.
 		// With no UI (headless) the block stands, which is the safe default.
+		const canConfirm = decision.ask || (decision.defer && extendedHooksEnabled());
 		if (
-			decision.ask &&
+			canConfirm &&
 			ctx.hasUI &&
 			(await ctx.ui.confirm(
 				`Allow ${event.toolName}?`,
@@ -85,6 +115,30 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			toolStartTimes.set(event.toolCallId, Date.now());
 			deferToolStop(event.toolCallId, decision);
 			return undefined;
+		}
+		// Headless PreToolUse "defer": record and publish a resumable deferred_tool_call before pausing the turn.
+		if (decision.defer && !ctx.hasUI && extendedHooksEnabled()) {
+			const sessionId = ctx.sessionManager.getSessionId();
+			const deferredRecord: DeferredToolCallPayload = {
+				type: "deferred_tool_call",
+				toolCallId: event.toolCallId,
+				toolName: event.toolName,
+				input: event.input,
+				sessionId,
+				resumeFlag: `--resume ${sessionId}`,
+				...(decision.reason ? { reason: decision.reason } : {}),
+			};
+			try {
+				nycode.appendEntry?.("nycode:deferred_tool", {
+					...deferredRecord,
+					createdAt: Date.now(),
+					status: "pending",
+				});
+			} catch {
+				// Best-effort persistence on stub contexts.
+			}
+			nycode.events.emit("nycode:deferred_tool_call", deferredRecord);
+			deferredToolCallSlot.get()?.(deferredRecord);
 		}
 		// Stopping here would abort before nycode records the block, and nycode then reports
 		// "Operation aborted" in place of the reason; tool_execution_end stops the run once
@@ -97,6 +151,23 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 			decision.reason,
 			decision.stop === true || decision.defer === true || (decision.ask === true && ctx.hasUI),
 		);
+	};
+
+	// apply_patch changes several files behind one tool_call whose input is only the patch text, so a hook matched on
+	// Edit or Write would never see them. Each file of the patch is also judged as the edit or write it stands for;
+	// one block refuses the whole patch before anything is written. A rewrite (updatedInput) of such a synthetic
+	// call has no patch to apply to and is dropped.
+	nycode.on("tool_call", async (event, ctx) => {
+		const own = await onToolCall(event, ctx);
+		if (own?.block || event.toolName !== "apply_patch" || typeof event.input.patchText !== "string") return own;
+		for (const call of await patchFileCalls(event.input.patchText, ctx.cwd)) {
+			const verdict = await onToolCall(
+				{ toolName: call.tool, toolCallId: event.toolCallId, input: call.input },
+				ctx,
+			);
+			if (verdict?.block) return verdict;
+		}
+		return own;
 	});
 
 	// A call these hooks allowed can still be blocked by a later extension (the first block
@@ -113,11 +184,13 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 	/** The PostToolUse or PostToolUseFailure hooks that match this tool result, under
 	 * the nycode name and its Claude spelling. */
 	const postToolCommands = (
-		event: ToolResultEvent,
+		event: HookedResult,
 		ctx: ExtensionContext,
 		translatedName: string | undefined,
 	): HookCommand[] => {
-		const names = translatedName ? [event.toolName, translatedName] : [event.toolName];
+		const names = translatedName
+			? [event.toolName, translatedName, ...claudeToolAliases(event.toolName)]
+			: [event.toolName];
 		const anchors = { cwd: ctx.cwd, projectRoot: getProjectDir() || ctx.cwd, home: os.homedir() };
 		const target = { nycodeName: event.toolName, claudeName: translatedName, input: event.input, anchors };
 		return matchingCommands(event.isError ? getConfig().PostToolUseFailure : getConfig().PostToolUse, names).filter(
@@ -127,7 +200,7 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 	/** The PostToolUse/PostToolUseFailure payload for one tool result. Reading it consumes
 	 * the call's start time. */
 	const postToolPayload = (
-		event: ToolResultEvent,
+		event: HookedResult,
 		ctx: ExtensionContext,
 		eventName: string,
 		alias: string | undefined,
@@ -162,7 +235,7 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 	// Payloads report the Claude vocabulary (names, input shapes, and the documented
 	// Bash/Write response shapes; see claude-tools), and a schema-valid
 	// updatedToolOutput replaces the output the model sees.
-	nycode.on("tool_result", async (event, ctx) => {
+	const onToolResult = async (event: HookedResult, ctx: ExtensionContext) => {
 		const alias = mcpAliases.get(event.toolName);
 		const translatedName = alias ?? claudeToolName(event.toolName);
 		const eventName = event.isError ? "PostToolUseFailure" : "PostToolUse";
@@ -189,6 +262,22 @@ export function registerToolEvents(nycode: ExtensionAPI, deps: ToolEventDeps): {
 		const replacement = event.isError ? undefined : updatedToolOutput(results, event.toolName, alias !== undefined);
 		const feedback = [...pending, ...results.flatMap((result) => postToolFeedback(result, eventName, event.isError))];
 		return postToolContent(event.content, replacement, feedback);
+	};
+
+	// The PostToolUse side of the per-file view of an apply_patch (see tool_call above): after the patch applied, the
+	// hooks matched on Edit or Write run once per file, and each one's feedback lands next to the patch's result.
+	nycode.on("tool_result", async (event, ctx) => {
+		const own = await onToolResult(event, ctx);
+		if (event.toolName !== "apply_patch" || event.isError || typeof event.input.patchText !== "string") return own;
+		let content = own?.content ?? event.content;
+		for (const call of await patchFileCalls(event.input.patchText, ctx.cwd)) {
+			const result = await onToolResult(
+				{ toolName: call.tool, toolCallId: event.toolCallId, input: call.input, content, isError: false },
+				ctx,
+			);
+			content = result?.content ?? content;
+		}
+		return content === event.content ? own : { content };
 	});
 
 	// Claude's PreToolUse for Bash, extended to a command the user runs directly with the

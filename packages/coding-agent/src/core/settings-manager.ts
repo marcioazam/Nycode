@@ -2,14 +2,17 @@ import type { ThinkingLevel } from "@nycode/agent-core";
 import type { Model } from "@nycode/ai";
 import type { ScrollViewScrollbar, TerminalCapabilities, WheelScrollLines } from "@nycode/tui";
 import { randomUUID } from "crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, mkdirSync, readFileSync } from "fs";
 import { dirname, join } from "path";
 import lockfile from "proper-lockfile";
 import { CONFIG_DIR_NAME, getAgentDir } from "../config.ts";
+import { backupCorruptFileOnceSync, writeFileAtomicSync } from "../utils/atomic-write.ts";
 import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { reserveWithSessionLimit } from "./compaction/session-limit.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
+import { resolvePathScopedModels } from "./model-resolver.ts";
+import { isBypassDisabledByPolicy } from "./permissions/bypass-state.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import {
 	isBypassEnvUnrecognised,
@@ -61,10 +64,11 @@ export type {
 /** Cache-warming profile. "idle" also warms between agent runs. */
 export const CACHE_WARMING_MODES = ["off", "streaming", "idle"] as const satisfies readonly CacheWarmingMode[];
 
-const DEFAULT_COMPACTION_TOKEN_SETTINGS: Required<CompactionModelOverride> = {
-	reserveTokens: SETTINGS_DEFAULTS.compaction.reserveTokens,
-	keepRecentTokens: SETTINGS_DEFAULTS.compaction.keepRecentTokens,
-};
+const DEFAULT_COMPACTION_TOKEN_SETTINGS: Required<Pick<CompactionModelOverride, "reserveTokens" | "keepRecentTokens">> =
+	{
+		reserveTokens: SETTINGS_DEFAULTS.compaction.reserveTokens,
+		keepRecentTokens: SETTINGS_DEFAULTS.compaction.keepRecentTokens,
+	};
 
 function isMergeableObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -240,7 +244,7 @@ export class FileSettingsStorage implements SettingsStorage {
 				const current = existsSync(path) ? readFileSync(path, "utf-8") : undefined;
 				const next = fn(current);
 				if (next !== undefined) {
-					writeFileSync(path, next, "utf-8");
+					writeFileAtomicSync(path, next);
 				}
 				return;
 			}
@@ -256,7 +260,7 @@ export class FileSettingsStorage implements SettingsStorage {
 				next = fn(readFileSync(path, "utf-8"));
 			}
 			if (next !== undefined) {
-				writeFileSync(path, next, "utf-8");
+				writeFileAtomicSync(path, next);
 			}
 		} finally {
 			if (release) {
@@ -351,9 +355,11 @@ export class SettingsManager {
 		const projectLoad = SettingsManager.tryLoadFromStorage(storage, "project", projectTrusted);
 		const initialErrors: SettingsError[] = [];
 		if (globalLoad.error) {
+			if (settingsPaths.global) backupCorruptFileOnceSync(settingsPaths.global);
 			initialErrors.push(toSettingsError("global", globalLoad.error, settingsPaths.global));
 		}
 		if (projectLoad.error) {
+			if (settingsPaths.project) backupCorruptFileOnceSync(settingsPaths.project);
 			initialErrors.push(toSettingsError("project", projectLoad.error, settingsPaths.project));
 		}
 
@@ -860,7 +866,7 @@ export class SettingsManager {
 	}
 
 	private getCompactionTokenSetting(
-		field: keyof CompactionModelOverride,
+		field: "reserveTokens" | "keepRecentTokens",
 		model?: Pick<Model<string>, "provider" | "id">,
 	): number {
 		const compaction = this.settings.compaction;
@@ -947,6 +953,7 @@ export class SettingsManager {
 	 * global settings.json, then false. Global only: a project file must not disable its own prompts.
 	 */
 	getBypassPermissions(cliFlag?: boolean): boolean {
+		if (isBypassDisabledByPolicy()) return false;
 		if (cliFlag === undefined && !this.bypassEnvWarned && isBypassEnvUnrecognised(process.env)) {
 			this.bypassEnvWarned = true;
 			this.recordError(
@@ -1400,8 +1407,10 @@ export class SettingsManager {
 		this.save();
 	}
 
-	getEnabledModels(): string[] | undefined {
-		return this.settings.enabledModels;
+	getEnabledModels(cwd?: string): string[] | undefined {
+		const effectiveCwd =
+			cwd ?? (this.settingsPaths.project ? dirname(dirname(this.settingsPaths.project)) : process.cwd());
+		return resolvePathScopedModels(effectiveCwd, this.settings.pathScopedModels, this.settings.enabledModels);
 	}
 
 	/** The resolved `defaultTools` selection, or undefined when no settings layer sets it. */

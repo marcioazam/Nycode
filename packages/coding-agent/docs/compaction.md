@@ -28,7 +28,7 @@ Both use closely related structured formats and track file operations cumulative
 
 Auto-compaction triggers when:
 
-```
+```text
 contextTokens > contextWindow - reserveTokens
 ```
 
@@ -48,7 +48,7 @@ You can also trigger manually with `/compact [instructions]`, where optional ins
 4. **Append entry**: Save `CompactionEntry` with summary and `firstKeptEntryId`
 5. **Rebuilds context**: Session rebuilds the context for the next request, using summary + messages from `firstKeptEntryId` onwards
 
-```
+```text
 Before compaction:
 
   entry:  0     1     2     3      4     5     6      7      8     9
@@ -82,6 +82,21 @@ What the LLM sees:
 
 On repeated compactions, the summarized span starts at the previous compaction's kept boundary (`firstKeptEntryId`), not at the compaction entry itself, falling back to the entry after the previous compaction if that kept entry cannot be found in the path. A retain-none compaction records its own ID as `firstKeptEntryId`; repeated compaction starts after that entry. This preserves messages that survived the earlier compaction by including them in the next summarization pass as well. Nycode also recalculates `tokensBefore` from the rebuilt, context-edited session projection before writing the new `CompactionEntry`, so the token count reflects the actual pre-compaction context being replaced. Omitted raw entries remain stored but do not affect cut selection, summaries, checkpoints, or token estimates.
 
+### Background precompute
+
+With `experimental.compactPrecompute` (`NYCODE_EXP_COMPACT_PRECOMPUTE`, off by default) the summary of a threshold compaction can be ready before the threshold is crossed. Problem: the request that summarizes the session blocks the end of the turn that crosses the threshold, often for 30 to 60 seconds. Example: with a 200k window and the default reserve, compaction starts at 183.6k tokens, and a turn that ends at 184k waits for the whole summary.
+
+Nycode starts the summary in the background when the context is within 60,000 tokens of the threshold (at most 25% of the window) and the prompt cache written by the last response is still alive (30 s of margin). The request is the cache-reuse form: the session's own prefix plus one appended prompt, so the provider reads the cache. The result is held and applied only when compaction is due, so `session_before_compact` handlers and the visible compaction still happen at that point. The held summary is dropped, and the normal request runs, when:
+
+- the branch moved (`/tree`, a rewind, a new session), the model changed, or a microcompaction ran;
+- the context grew by 40% of `keepRecentTokens` or more since the summary started.
+
+It never starts while a compaction is running, for a virtual model, or while an extension handles `session_before_compact` (that hook must fire only when the summary is applied). After two failures in a row it turns itself off for the session. Idle compaction uses the held summary too.
+
+### After compaction
+
+Compaction appends one `post-compact-context` message with the active context the summary may have lost: recent modified and read files read from disk, invoked skills, active todos, the active plan and, for an active `/goal`, an `<active-goal>` block with its condition (capped at about 1,000 tokens). Two extra messages exist for background subagent runs: `fork-notice` after a fork (`experimental.forkNotice`) and `subagents-checkpoint` after a compaction (`experimental.compactRunsCheckpoint`) list the runs still working, with their ids, so the model does not start the same work again.
+
 ### Overflow and Length Recovery Ordering
 
 Recovery preserves the existing lifecycle and queue order. The completed attempt remains visible to `turn_end` and `agent_end`; post-run recovery then repairs persisted model context before a fresh retry:
@@ -103,7 +118,7 @@ A user-message span starts with a user message and includes all turns until the 
 
 When one user-message span exceeds `keepRecentTokens`, the cut point lands within that span at an assistant message. This is a split user-message span:
 
-```
+```text
 Split user-message span (one span exceeds budget):
 
   entry:  0     1     2      3     4      5      6     7      8
@@ -180,7 +195,7 @@ When you use `/tree` to navigate to a different branch, Nycode offers to summari
 4. **Generate summary**: Call LLM with structured format
 5. **Append entry**: Save `BranchSummaryEntry` at navigation point
 
-```
+```text
 Tree before navigation:
 
          ┌─ B ─ C ─ D (old leaf, being abandoned)
@@ -277,7 +292,7 @@ path/to/changed.ts
 
 Before summarization, messages are serialized to text via [`serializeConversation()`](https://github.com/marcioazam/nycode/blob/main/packages/coding-agent/src/core/compaction/utils.ts):
 
-```
+```text
 [User]: What they said
 [Assistant]: Response text
 [Assistant tool calls]: read(path="foo.ts"); edit(path="bar.ts", ...)
@@ -395,6 +410,7 @@ nycode.on("session_before_tree", async (event, ctx) => {
   // preparation.commonAncestorId - shared ancestor
   // preparation.entriesToSummarize - entries that would be summarized
   // preparation.userWantsSummary - whether user chose to summarize
+  // preparation.reason - "retract" when Esc dropped a prompt the model never answered (no files to restore)
 
   // Cancel navigation entirely:
   return { cancel: true };

@@ -38,6 +38,7 @@ describe("InteractiveMode.handleBashCommand concurrency", () => {
 				extensionRunner: {
 					emitUserBash: vi.fn(async () => undefined),
 				},
+				gateUserBashCall: vi.fn(async () => undefined),
 				executeBash: vi.fn(
 					(command: string, onData: (chunk: string) => void) =>
 						new Promise<BashResult>((resolve) => {

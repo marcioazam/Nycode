@@ -1,5 +1,6 @@
 import type { InlineExtension } from "../core/extensions/types.ts";
 import bypassPermissionsExtension from "../core/permissions/bypass-command.ts";
+import applyPatchExtension from "./apply-patch/index.ts";
 import autoResumeExtension from "./auto-resume/index.ts";
 import bashMainGuardExtension from "./bash-main-guard/index.ts";
 import chatMarginExtension from "./chat-margin/index.ts";
@@ -9,20 +10,25 @@ import codeBlocksExtension from "./code-blocks/index.ts";
 import codemodeExtension from "./codemode/index.ts";
 import comandosExtension from "./comandos/index.ts";
 import commandsExtension from "./commands/index.ts";
+import commitExtension from "./commit/index.ts";
 import completionGateExtension from "./completion-gate/index.ts";
 import contextImportsExtension from "./context-imports/index.ts";
 import contextUsageExtension from "./context-usage/index.ts";
 import contextoExtension from "./contexto/index.ts";
+import crossSessionExtension from "./cross-session/index.ts";
+import dapExtension from "./dap/index.ts";
 import devCommandsExtension from "./dev-commands/index.ts";
 import devinExtension from "./devin/index.ts";
 import diagnosticoExtension from "./diagnostico/index.ts";
 import docsPointerExtension from "./docs-pointer/index.ts";
 import effortSandwichExtension from "./effort-sandwich/index.ts";
 import envSettingsExtension from "./env-settings/index.ts";
+import fallbackChainsExtension from "./fallback-chains/index.ts";
 import folhaExtension from "./folha/index.ts";
 import footerExtension from "./footer/index.ts";
 import gitCheckpointExtension from "./git-checkpoint/index.ts";
 import goalExtension from "./goal/index.ts";
+import hashlineEditExtension from "./hashline-edit/index.ts";
 import headlessLeanExtension from "./headless-lean/index.ts";
 import hookMsgsExtension from "./hook-msgs/index.ts";
 import hooksExtension from "./hooks/index.ts";
@@ -32,7 +38,10 @@ import llamaExtension from "./llama/index.ts";
 import lspExtension from "./lsp/index.ts";
 import mcpExtension from "./mcp/index.ts";
 import memoryExtension from "./memory/index.ts";
+import modelIdentityExtension from "./model-identity/index.ts";
+import modelPromptExtension from "./model-prompt/index.ts";
 import monitorExtension from "./monitor/index.ts";
+import notebookEditExtension from "./notebook-edit/index.ts";
 import notifyExtension from "./notify/index.ts";
 import outputStylesExtension from "./output-styles/index.ts";
 import planGateExtension from "./plan-gate/index.ts";
@@ -42,6 +51,7 @@ import prefixCache1hExtension from "./prefix-cache-1h/index.ts";
 import processosExtension from "./processos/index.ts";
 import questionExtension from "./question/index.ts";
 import runExtension from "./run/index.ts";
+import secretsObfuscatorExtension from "./secrets-obfuscator/index.ts";
 import sessionTitleExtension from "./session-title/index.ts";
 import settingsFlagsExtension from "./settings-flags/index.ts";
 import skillsCompatExtension from "./skills-compat/index.ts";
@@ -52,12 +62,15 @@ import syntaxCheckExtension from "./syntax-check/index.ts";
 import thinkingExtension from "./thinking/index.ts";
 import todoExtension from "./todo/index.ts";
 import { registerTurnCheck } from "./todo/turn-check.ts";
+import toolGuardsExtension from "./tool-guards/index.ts";
 import toolSearchExtension from "./tool-search/index.ts";
 import travarModelosExtension from "./travar-modelos/index.ts";
 import uiExtension from "./ui/index.ts";
 import uiVisualExtension from "./ui-visual/index.ts";
 import upDequeueExtension from "./up-dequeue/index.ts";
 import webExtension from "./web/index.ts";
+import workflowsExtension from "./workflows/index.ts";
+import worktreeToolsExtension from "./worktree-tools/index.ts";
 
 export const builtInExtensions: InlineExtension[] = [
 	{ name: "llama.cpp", factory: llamaExtension, builtin: true },
@@ -74,6 +87,7 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "context-imports", factory: contextImportsExtension, builtin: true },
 	{ name: "context-usage", factory: contextUsageExtension, builtin: true },
 	{ name: "contexto", factory: contextoExtension, builtin: true },
+	{ name: "cross-session", factory: crossSessionExtension, builtin: true },
 	{ name: "env-settings", factory: envSettingsExtension, builtin: true },
 	{ name: "git-checkpoint", factory: gitCheckpointExtension, builtin: true },
 	{ name: "goal", factory: goalExtension, builtin: true },
@@ -81,6 +95,7 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "init", factory: initExtension, builtin: true },
 	{ name: "memory", factory: memoryExtension, builtin: true },
 	{ name: "monitor", factory: monitorExtension, builtin: true },
+	{ name: "notebook-edit", factory: notebookEditExtension, builtin: true },
 	{ name: "notify", factory: notifyExtension, builtin: true },
 	{ name: "output-styles", factory: outputStylesExtension, builtin: true },
 	{ name: "plan-mode", factory: planModeExtension, builtin: true },
@@ -95,6 +110,8 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "thinking", factory: thinkingExtension, builtin: true },
 	{ name: "todo", factory: todoExtension, builtin: true },
 	{ name: "web", factory: webExtension, builtin: true },
+	{ name: "workflows", factory: workflowsExtension, builtin: true },
+	{ name: "worktree-tools", factory: worktreeToolsExtension, builtin: true },
 	// Embedded nycode-lsp: a settings package listed right after nycode in pre-migration Nycode, so it loads before the pre-migration Nycode extensions.
 	{ name: "lsp", factory: lspExtension, builtin: true },
 	// Embedded ponytail (D-54): the settings package listed after nycode-lsp in pre-migration Nycode, on by default.
@@ -108,13 +125,17 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "claude-compat", factory: claudeCompatExtension, builtin: true },
 	{ name: "comandos", factory: comandosExtension, builtin: true },
 	{ name: "code-blocks", factory: codeBlocksExtension, builtin: true },
+	{ name: "commit", factory: commitExtension, builtin: true },
 	{ name: "completion-gate", factory: completionGateExtension, builtin: true },
+	{ name: "dap", factory: dapExtension, builtin: true },
 	{ name: "dev-commands", factory: devCommandsExtension, builtin: true },
 	{ name: "diagnostico", factory: diagnosticoExtension, builtin: true },
 	{ name: "effort-sandwich", factory: effortSandwichExtension, builtin: true },
+	{ name: "fallback-chains", factory: fallbackChainsExtension, builtin: true },
 	{ name: "folha", factory: folhaExtension, builtin: true },
 	{ name: "footer", factory: footerExtension, builtin: true },
 	{ name: "headless-lean", factory: headlessLeanExtension, builtin: true },
+	{ name: "hashline-edit", factory: hashlineEditExtension, builtin: true },
 	{ name: "hook-msgs", factory: hookMsgsExtension, builtin: true },
 	{ name: "docs-pointer", factory: docsPointerExtension, builtin: true },
 	{ name: "image-open", factory: imageOpenExtension, builtin: true },
@@ -122,10 +143,17 @@ export const builtInExtensions: InlineExtension[] = [
 	// After completion-gate and plan-gate: the todo turn check yields to a gate block already drafted in the same settle.
 	{ name: "todo-turn-check", factory: registerTurnCheck, builtin: true },
 	{ name: "prefix-cache-1h", factory: prefixCache1hExtension, builtin: true },
+	{ name: "secrets-obfuscator", factory: secretsObfuscatorExtension, builtin: true },
 	{ name: "sticky-prompt", factory: stickyPromptExtension, builtin: true },
 	{ name: "syntax-check", factory: syntaxCheckExtension, builtin: true },
+	{ name: "tool-guards", factory: toolGuardsExtension, builtin: true },
 	{ name: "travar-modelos", factory: travarModelosExtension, builtin: true },
 	{ name: "ui", factory: uiExtension, builtin: true },
 	{ name: "ui-visual", factory: uiVisualExtension, builtin: true },
 	{ name: "up-dequeue", factory: upDequeueExtension, builtin: true },
+	// OpenCode audit extensions, each a no-op until its `experimental.*` flag is on. Last, so they act on the final
+	// tool set (apply-patch) and on the prompt options after an output style has set its own (model-prompt yields to it).
+	{ name: "apply-patch", factory: applyPatchExtension, builtin: true },
+	{ name: "model-identity", factory: modelIdentityExtension, builtin: true },
+	{ name: "model-prompt", factory: modelPromptExtension, builtin: true },
 ];

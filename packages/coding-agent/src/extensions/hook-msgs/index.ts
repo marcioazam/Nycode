@@ -5,7 +5,7 @@
 
 import { truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { sanitizarTextoPlano } from "../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { dicaTecla, type Estado, estadoBg, estadoNome, icon, iconGap } from "../ui-visual/icons.ts";
 import { anima, esmaecer, safeAnsi } from "../ui-visual/motion/motion.ts";
 import { cartaoShell, PREVIA, saidaShell } from "../ui-visual/motion/shell.ts";

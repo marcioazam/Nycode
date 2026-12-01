@@ -16,7 +16,9 @@
  *   window plus the harness-measured turn and elapsed time, and cannot run tools, so the
  *   condition must be provable from output. An unreadable or failed verdict is retried
  *   (larger budget when cut off, session model when the evaluator is unreachable, brief
- *   backoff otherwise) before the goal pauses.
+ *   backoff otherwise) before the goal pauses. `experimental.goalSessionJudge` first asks
+ *   the session model on its own cached prefix (session-prefix.ts); `goalStallOnRepeat` also
+ *   pauses after 3 verdicts in a row with the same reason (stall.ts).
  * - A failed turn whose error leaves the goal set is retried automatically up to three
  *   times (15/30/60 s) in an interactive session, then pauses; a rate or usage limit or a
  *   hook pauses at once (Claude 2.1.269 behavior).
@@ -44,8 +46,10 @@
  */
 
 import { Text, truncateToWidth, wrapTextWithAnsi } from "@nycode/tui";
-import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
+import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
+import { experimentalEnabled } from "../../core/settings-nycode.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
+import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
 import { isSubagentPhaseEvent, SUBAGENT_CHANNEL } from "../_shared/events/subagent-events.ts";
 import {
 	checkinIntervalMs,
@@ -75,6 +79,7 @@ import {
 	VERDICT_TOOL_NOTE,
 	verdictFromArgs,
 } from "../_shared/goal/goal-evaluator.ts";
+import { GOAL_STATE_CHANNEL, type GoalStateRequest } from "../_shared/goal/goal-state.ts";
 import {
 	type GoalMessageDetails,
 	type GoalStyle,
@@ -86,26 +91,30 @@ import { canForceTool, completeText, completeToolCall, modelOutputLimit } from "
 import { errorMessage } from "../_shared/util/values.ts";
 import { stopHookBlockCap } from "../hooks/index.ts";
 import { evaluatorModel, modelLabel, transcriptBudget } from "./evaluator-model.ts";
+import { evaluationSignal, sleep, TruncatedVerdict } from "./evaluator-retry.ts";
+import { interviewGoal } from "./guided.ts";
 import {
 	type ActiveGoal,
 	branchMessages,
+	budgetStatus,
 	GOAL_ENTRY,
+	type GoalBudget,
 	type GoalEntry,
 	type GoalState,
 	goalUnavailable,
 	lastAssistant,
 	lastGoalEntry,
+	parseGoalArgs,
 	type SessionReader,
 	sessionTokens,
 	type TokenUsage,
 	usageTokens,
 } from "./session.ts";
+import { judgeInSession, sessionJudgeEnabled } from "./session-prefix.ts";
+import { NO_STREAK, nextReasonStreak, REPEAT_STALL_CAP } from "./stall.ts";
 
 /** Custom message type the goal's transcript lines (kickoff, verdicts, check-ins) carry. */
 const GOAL_MESSAGE = "goal";
-/** Claude's prompt hooks allow 30 s, but the evaluator reads up to half a 1M-token window;
- * a slow evaluator is still an error, not a stall. */
-const EVALUATOR_TIMEOUT_MS = 90_000;
 /** One retry with this cap when a reply was cut off before its verdict. Only a model without a declared
  * output limit needs it: the others get their own limit, as in Claude Code, which sets no evaluator cap. */
 const EVALUATOR_RETRY_MAX_TOKENS = 4096;
@@ -114,33 +123,6 @@ const EVALUATOR_ATTEMPTS = 3;
 const EVALUATOR_BACKOFF_MS = 2_000;
 /** The `◎ goal <elapsed>` indicator re-renders on this cadence while a goal is active. */
 const INDICATOR_REFRESH_MS = 60_000;
-
-/** The evaluator's reply hit its token cap before a verdict could be read. */
-class TruncatedVerdict extends Error {
-	constructor(text: string) {
-		super(
-			text
-				? `verdict cut off at the token cap: ${text.slice(0, 200)}`
-				: "verdict cut off at the token cap before any text",
-		);
-	}
-}
-
-/** Resolves after `ms`, or rejects at once when the signal fires. */
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-	return new Promise((resolve, reject) => {
-		if (signal?.aborted) return reject(signal.reason);
-		const timer = setTimeout(resolve, ms);
-		signal?.addEventListener(
-			"abort",
-			() => {
-				clearTimeout(timer);
-				reject(signal.reason);
-			},
-			{ once: true },
-		);
-	});
-}
 
 export default function goalExtension(nycode: ExtensionAPI) {
 	let goal: ActiveGoal | undefined;
@@ -155,6 +137,8 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	let turnUsedTools = false;
 	/** Not-met verdicts in a row on turns that used no tool. */
 	let noProgressStreak = 0;
+	/** Not-met verdicts in a row with the same reason (`experimental.goalStallOnRepeat`). */
+	let reasonStreak = NO_STREAK;
 	/** The error the last run ended on, judged once the run settles (past nycode's retries). */
 	let lastTurnError: string | undefined;
 	/** Subagents still running, by id, from the subagent extension's bus events. */
@@ -169,6 +153,9 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	let turnRetries = 0;
 	let retryTimer: ReturnType<typeof setTimeout> | undefined;
 	let indicatorTimer: ReturnType<typeof setInterval> | undefined;
+	/** Plan mode's read-only state from its bus channel. Not reset on session_start: plan mode republishes it there,
+	 * possibly before this extension's handler runs. */
+	let planActive = false;
 
 	/** A goal line in the transcript, which the model also reads. A timer can outlive the
 	 * session that armed it, and sendMessage throws on a disposed one. */
@@ -240,10 +227,18 @@ export default function goalExtension(nycode: ExtensionAPI) {
 	}
 
 	/** Make `condition` the active goal with fresh counters; the entry is the caller's. */
-	function activate(ctx: ExtensionContext, condition: string): void {
-		goal = { condition, setAt: Date.now(), iterations: 0, tokensAtStart: sessionTokens(ctx), evaluatorTokens: 0 };
+	function activate(ctx: ExtensionContext, condition: string, budget?: GoalBudget): void {
+		goal = {
+			condition,
+			setAt: Date.now(),
+			iterations: 0,
+			tokensAtStart: sessionTokens(ctx),
+			evaluatorTokens: 0,
+			...(budget ? { budget } : {}),
+		};
 		generation += 1;
 		noProgressStreak = 0;
+		reasonStreak = NO_STREAK;
 		checkinsDelivered = 0;
 		idleCheckins = 0;
 		endDeferral();
@@ -286,6 +281,20 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		noProgressStreak = turnUsedTools ? 0 : noProgressStreak + 1;
 		const cap = stopHookBlockCap();
 		showIndicator(ctx);
+		// Judged on the verdict's own reason: `reason` may carry the budget note.
+		if (experimentalEnabled(nycode.getSettings(), process.env, "goalStallOnRepeat")) {
+			reasonStreak = nextReasonStreak(reasonStreak, active.lastReason ?? reason);
+			if (reasonStreak.count >= REPEAT_STALL_CAP) {
+				reasonStreak = NO_STREAK;
+				noProgressStreak = 0;
+				tell(
+					ctx,
+					`Objetivo pausado após ${REPEAT_STALL_CAP} vereditos seguidos com o mesmo motivo; continua definido e a checagem volta após o seu próximo prompt.`,
+					"warning",
+				);
+				return;
+			}
+		}
 		if (noProgressStreak >= cap) {
 			noProgressStreak = 0;
 			tell(
@@ -312,10 +321,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		structured: boolean,
 	): Promise<GoalVerdict> {
 		const transcript = renderTranscript(branchMessages(ctx), transcriptBudget(model));
-		// Esc during the evaluation aborts the run's signal; the call must die with it, or
-		// a late verdict would queue the next goal turn into a run the user just stopped.
-		const deadline = AbortSignal.timeout(EVALUATOR_TIMEOUT_MS);
-		const signal = ctx.signal ? AbortSignal.any([ctx.signal, deadline]) : deadline;
+		const signal = evaluationSignal(ctx);
 		// Claude runs its evaluator with thinking disabled: the verdict is mechanical.
 		// completeText asks for no thinking, or the lowest level a model that cannot turn it
 		// off accepts.
@@ -339,6 +345,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 					})),
 					args: undefined,
 				};
+		if (usage) nycode.appendUsage?.("goal", model.provider, model.id, usage);
 		active.evaluatorTokens += usageTokens(usage as TokenUsage | undefined);
 		const verdict = verdictFromArgs(args) ?? parseVerdict(text);
 		if (verdict) return verdict;
@@ -355,6 +362,14 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		first: NonNullable<ExtensionContext["model"]>,
 		startedGeneration: number,
 	): Promise<GoalVerdict> {
+		// Finding 07: the session model judges on its cached prefix; undefined falls through to the small judge.
+		if (sessionJudgeEnabled(nycode)) {
+			const verdict = await judgeInSession(nycode, ctx, active, evaluationSignal(ctx));
+			if (verdict) {
+				active.evaluator = modelLabel(ctx.model);
+				return verdict;
+			}
+		}
 		let model = first;
 		let maxTokens = modelOutputLimit(first);
 		/** Off once a forced-tool call fails, so a provider that rejects it still gets a verdict as text. */
@@ -431,7 +446,15 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		active.lastReason = verdict.reason;
 		if (verdict.ok) finish(ctx, "achieved", verdict.reason);
 		else if (verdict.impossible) finish(ctx, "failed", verdict.reason);
-		else continueGoal(ctx, active, verdict.reason);
+		else {
+			const spent = sessionTokens(ctx) - active.tokensAtStart + active.evaluatorTokens;
+			const status = budgetStatus(active.budget, spent, Date.now() - active.setAt, active.budgetWarned === true);
+			if (status.kind === "exhausted") finish(ctx, "failed", status.reason);
+			else if (status.kind === "warn") {
+				active.budgetWarned = true;
+				continueGoal(ctx, active, `${verdict.reason}\n\n${status.note}`);
+			} else continueGoal(ctx, active, verdict.reason);
+		}
 	}
 
 	function deliverCheckin(paused: boolean): void {
@@ -573,58 +596,105 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		return new Text(lines.join("\n"), options.outputPad, 0);
 	});
 
+	/** `/goal [--budget-tokens N] [--max-minutes M] <condition>`; also the target of `/guided-goal`. */
+	async function handleGoal(args: string, ctx: ExtensionCommandContext): Promise<void> {
+		sessionCtx = ctx;
+		const parsed = parseGoalArgs(args);
+		if (parsed.kind === "error") {
+			tell(ctx, parsed.message, "error");
+			return;
+		}
+		const condition = parsed.condition;
+		if (condition === "") {
+			if (ctx.mode !== "tui") {
+				tell(ctx, statusText(ctx), "info");
+				return;
+			}
+			await showPanel(ctx);
+			return;
+		}
+		if (isClearAlias(condition)) {
+			const cleared = endGoal(ctx, "cleared");
+			if (cleared === undefined) tell(ctx, "Nenhum objetivo definido", "info");
+			else send(`Goal cleared: ${cleared}`, { kind: "cleared", condition: cleared }, { triggerTurn: false });
+			return;
+		}
+		if (condition.length > GOAL_CONDITION_MAX_CHARS) {
+			tell(
+				ctx,
+				`A condição do objetivo é limitada a ${GOAL_CONDITION_MAX_CHARS} caracteres (recebi ${condition.length})`,
+				"error",
+			);
+			return;
+		}
+		const blocked = goalUnavailable(ctx);
+		if (blocked) {
+			tell(ctx, blocked, "error");
+			return;
+		}
+		// A read-only planner and a keep-working loop give contradictory orders (ZCode audit finding 15). Executing
+		// the plan leaves plan mode, so /plan -> execute -> /goal still works.
+		if (planActive) {
+			tell(
+				ctx,
+				"Modo de planejamento ativo: /goal não roda junto com /plan. Saia do plano (executando-o ou com Ctrl+Shift+P) e defina o objetivo depois.",
+				"error",
+			);
+			return;
+		}
+		// A new goal replaces the current one, as Claude documents; the entry written here
+		// is the state a resume restores.
+		activate(ctx, condition, parsed.budget);
+		nycode.appendEntry(GOAL_ENTRY, {
+			state: "active",
+			condition,
+			...(parsed.budget ? { budget: parsed.budget } : {}),
+		} satisfies GoalEntry);
+		if (!ctx.hasUI) tell(ctx, `Objetivo definido: ${condition}`, "info");
+		// Setting a goal starts a turn immediately with the condition as the directive; a
+		// send during streaming queues it as a follow-up turn.
+		send(
+			kickoffPrompt(condition),
+			{ kind: "set", condition },
+			ctx.isIdle() ? { triggerTurn: true } : { triggerTurn: true, deliverAs: "followUp" },
+		);
+		// A headless run (`nycode -p "/goal ..."`) exits as soon as the command returns, before
+		// the kickoff turn runs. nycode marks the run active synchronously on the send, and the
+		// continuations queued at agent_end extend that run, so waiting here holds the
+		// process open until the goal resolves, as Claude's -p mode does. The TUI's main
+		// loop returns to the editor on its own, so it must not block on the loop.
+		if (!ctx.hasUI) await ctx.waitForIdle();
+	}
+
 	nycode.registerCommand("goal", {
 		description:
 			"Set a goal the session keeps working toward until a separate check confirms it is met; /goal shows status, /goal clear stops",
-		handler: async (args, ctx) => {
-			sessionCtx = ctx;
-			const condition = args.trim();
-			if (condition === "") {
-				if (ctx.mode !== "tui") {
-					tell(ctx, statusText(ctx), "info");
-					return;
-				}
-				await showPanel(ctx);
+		handler: handleGoal,
+	});
+
+	nycode.registerCommand("guided-goal", {
+		description: "Build a /goal through a short interview (goal, how to verify, constraints, token budget)",
+		handler: async (_args, ctx) => {
+			if (!ctx.hasUI || ctx.mode !== "tui") {
+				tell(ctx, "/guided-goal só roda no modo interativo; use /goal <condição>.", "error");
 				return;
 			}
-			if (isClearAlias(condition)) {
-				const cleared = endGoal(ctx, "cleared");
-				if (cleared === undefined) tell(ctx, "Nenhum objetivo definido", "info");
-				else send(`Goal cleared: ${cleared}`, { kind: "cleared", condition: cleared }, { triggerTurn: false });
+			const goalArgs = await interviewGoal(ctx.ui);
+			if (goalArgs === undefined) {
+				tell(ctx, "Objetivo guiado cancelado.", "info");
 				return;
 			}
-			if (condition.length > GOAL_CONDITION_MAX_CHARS) {
-				tell(
-					ctx,
-					`A condição do objetivo é limitada a ${GOAL_CONDITION_MAX_CHARS} caracteres (recebi ${condition.length})`,
-					"error",
-				);
-				return;
-			}
-			const blocked = goalUnavailable(ctx);
-			if (blocked) {
-				tell(ctx, blocked, "error");
-				return;
-			}
-			// A new goal replaces the current one, as Claude documents; the entry written here
-			// is the state a resume restores.
-			activate(ctx, condition);
-			nycode.appendEntry(GOAL_ENTRY, { state: "active", condition } satisfies GoalEntry);
-			if (!ctx.hasUI) tell(ctx, `Objetivo definido: ${condition}`, "info");
-			// Setting a goal starts a turn immediately with the condition as the directive; a
-			// send during streaming queues it as a follow-up turn.
-			send(
-				kickoffPrompt(condition),
-				{ kind: "set", condition },
-				ctx.isIdle() ? { triggerTurn: true } : { triggerTurn: true, deliverAs: "followUp" },
-			);
-			// A headless run (`nycode -p "/goal ..."`) exits as soon as the command returns, before
-			// the kickoff turn runs. nycode marks the run active synchronously on the send, and the
-			// continuations queued at agent_end extend that run, so waiting here holds the
-			// process open until the goal resolves, as Claude's -p mode does. The TUI's main
-			// loop returns to the editor on its own, so it must not block on the loop.
-			if (!ctx.hasUI) await ctx.waitForIdle();
+			await handleGoal(goalArgs, ctx);
 		},
+	});
+
+	nycode.events.on(PLAN_MODE_CHANNEL, (data) => {
+		if (isPlanModeState(data)) planActive = data.active;
+	});
+
+	// Plan mode asks before entering read-only mode (see goal-state.ts).
+	nycode.events.on(GOAL_STATE_CHANNEL, (data) => {
+		if (goal) (data as GoalStateRequest).reply();
 	});
 
 	nycode.events.on(SUBAGENT_CHANNEL, (data) => {
@@ -643,6 +713,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		generation += 1;
 		turnUsedTools = false;
 		noProgressStreak = 0;
+		reasonStreak = NO_STREAK;
 		lastTurnError = undefined;
 		checkinsDelivered = 0;
 		idleCheckins = 0;
@@ -651,7 +722,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		const entry = lastGoalEntry(ctx);
 		if (entry?.state !== "active") return;
 		// Claude restores a still-active goal on resume with its counters reset.
-		activate(ctx, entry.condition);
+		activate(ctx, entry.condition, entry.budget);
 		tell(ctx, `Objetivo restaurado: ${entry.condition}`, "info");
 	});
 
@@ -676,6 +747,7 @@ export default function goalExtension(nycode: ExtensionAPI) {
 		// check-in allowance on the user's next prompt.
 		if (event.source === "extension") return;
 		noProgressStreak = 0;
+		reasonStreak = NO_STREAK;
 		idleCheckins = 0;
 		// The user's prompt starts the next turn itself; a pending automatic retry would
 		// only stack another one behind it.

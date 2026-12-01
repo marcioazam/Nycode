@@ -1,5 +1,6 @@
 import type { OAuthCredential } from "../auth/types.ts";
 import type { Model, ThinkingLevelMap } from "../types.ts";
+import { MAX_CATALOG_RESPONSE_BYTES, readBoundedErrorResponse, readBoundedResponseJson } from "../utils/error-body.ts";
 import { ownedSlice } from "../utils/text.ts";
 
 export type RadiusGatewayModel = {
@@ -94,11 +95,11 @@ export async function loadRadiusGatewayConfig(
 	if (apiKey) headers.authorization = `Bearer ${apiKey}`;
 	const response = await fetch(new URL("/v1/config", gateway), { headers, signal });
 	if (!response.ok) {
-		throw new Error(
-			`Could not load Radius config from ${gateway}: ${response.status}: ${truncateHttpBody(await response.text())}`,
-		);
+		const detail = await readBoundedErrorResponse(response, { signal });
+		throw new Error(`Could not load Radius config from ${gateway}: ${response.status}: ${truncateHttpBody(detail)}`);
 	}
-	const config = sanitizeRadiusGatewayConfig(await response.json());
+	const rawConfig = await readBoundedResponseJson(response, { maxBytes: MAX_CATALOG_RESPONSE_BYTES, signal });
+	const config = sanitizeRadiusGatewayConfig(rawConfig);
 	if (!config) throw new Error(`Invalid Radius config from ${gateway}`);
 	return config;
 }

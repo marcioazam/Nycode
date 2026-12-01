@@ -180,6 +180,10 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `harness.headless.tools` | `"lean" \| "all"` | `"lean"` | `NYCODE_HEADLESS_TOOLS` | `"all"` keeps `subagent`, `memory`, `lsp_*`, and `todo` in headless runs. |
 | `harness.headless.floor` | boolean | `true` | `NYCODE_HEADLESS_FLOOR` | Add the headless instruction floor. |
 | `tools.bash.backgroundOnTimeout` | boolean | `false` | `NYCODE_BASH_TIMEOUT_BG` | Keep a command that hits its timeout running in the background. |
+| `tools.timeouts.bash` | integer (ms) | `600000` | `BASH_DEFAULT_TIMEOUT_MS` | Timeout of a bash call that sets none; clamped to 1000..1800000. |
+| `tools.timeouts.web_fetch` | integer (ms) | `20000` | | Per-hop timeout of `web_fetch` and `web_search`; clamped to 1000..120000. |
+| `tools.timeouts.mcp_call` | integer (ms) | `60000` | | MCP request timeout for servers without their own `timeout`; clamped to 1000..3600000. |
+| `tools.timeouts.extension_tool_call` | integer (ms) | `30000` | | Time an extension `tool_call` handler may take before the call is blocked; clamped to 50..600000. |
 | `todo.staleReminder` | boolean | `true` | `NYCODE_TODO_SYNC` | Remind the model of a stale todo list. |
 | `todo.sync` | boolean | `false` | `NYCODE_TODO_SYNC_V2` | End-of-turn todo check, items for background runs and subagents, rarer stale reminder (disable only the check with `-builtin:todo-turn-check`). |
 | `harness.prefixCache1h` | boolean \| `"auto"` | `"auto"` | `NYCODE_PREFIX_CACHE_1H` | One-hour prompt-prefix cache TTL; `"auto"` enables it in interactive sessions only. |
@@ -251,6 +255,79 @@ The default `statusLine` runs `node "${NYCODE_RESOURCES}/statusline/statusline.m
 the built-in `calm` HUD; the claude-hud renderer (`"renderer": "claude-hud"`) is looked up only under
 `~/.nycode/agent/plugins/cache` (`/claude-hud-setup`). A `statusLine` in a project settings file replaces the default,
 and one in nycode's `settings.json` replaces both. `"statusLine": { "type": "command", "command": "" }` turns it off.
+
+## Agent permissions, saved rules, and rewind
+
+### Per-agent permissions (`NYCODE_AGENT_PERMISSIONS`)
+
+A subagent definition can narrow what its child process may do with a `permissions:` key in its frontmatter (see the [subagent extension README](../src/extensions/subagent/README.md)):
+
+```yaml
+permissions:
+  allow: ["Read", "Bash(git diff *)"]
+  deny: ["Write"]
+  mode: dontAsk
+```
+
+The subagent extension writes the value to the child's `NYCODE_AGENT_PERMISSIONS` variable as JSON. The variable is also a plain environment variable you can set yourself. Its contract:
+
+- The value is one JSON object, or an array of objects (one per restricted ancestor). Each object takes `allow`, `ask` and `deny` (arrays of rule strings, written as in `permissions.allow`) and `mode`. Any other key makes the value unreadable.
+- `mode` is `default`, `dontAsk` or `plan`. `default` narrows nothing. `dontAsk` and `plan` also switch bypass off for that process, whatever `NYCODE_BYPASS_PERMISSIONS` says. `plan` is stricter than `dontAsk`, and the strictest layer wins. No value turns bypass on.
+- The rules join the other rule sources (user, project, local, flag, managed) and follow the same `deny > ask > allow` precedence. The lists count as rules of the settings file the agent comes from (a user agent as user settings, a project agent, read only in a trusted project, as project settings), so an agent grants no more than its source could. `mode` only narrows: each layer that sets `dontAsk` or `plan` must itself allow a call, otherwise a broader `allow` from the user's settings or from a nested agent does not apply to it. A restricted agent that starts another restricted agent passes both layers, so the grandchild is never wider than its parent.
+- A value that cannot be read (invalid JSON, wrong types, unknown key, unknown `mode`) fails closed: the process runs in `dontAsk` with no allow rules from any source, so only reads and read-only commands pass, and nycode logs why.
+- With `allowManagedPermissionRulesOnly` set in managed settings, the agent layer's `allow`, `ask` and `deny` lists are dropped like every non-managed rule, but its `mode` and its allow gates stay, because they only narrow; an unreadable value still fails closed.
+
+A malformed `permissions:` in the frontmatter rejects the agent definition with a warning, so a broken grant never runs unrestricted. The key is ignored for plugin agents.
+
+### Allow always and `/permissions rules`
+
+When a call needs confirmation, the prompt offers `Permitir`, `Permitir sempre (neste projeto)` and `Negar`. The second choice saves the narrowest `permissions.allow` rule that matches exactly the call to `.nycode/settings.local.json` in the working directory, without duplicates, and applies it at once. The rule is `Bash(<command>)` (or `PowerShell(...)`), `WebFetch(domain:<host>)`, `Edit(//<absolute path>)` or `Write(//<absolute path>)` for one file, or the name of one MCP tool (`mcp__<server>__<tool>`).
+
+- The option appears only for the final native confirmation and the classifier fallback, never in plan mode, and only in approved projects outside your home directory (and with local project settings enabled). It does not appear when a declarative `ask` rule asked, because an `ask` rule outranks `allow`.
+- A command containing `*` or a newline, a host or MCP tool name with `*`, or a path with glob characters (`* ? [ ] { } \`) or a trailing `/`, is never offered: the matcher would read it as a wildcard and the saved rule would be broader than the call.
+- `/permissions rules` lists the rules in `.nycode/settings.local.json` numbered; `/permissions rules remove <n>` deletes number `n`.
+
+### Rewind, redo, and Esc
+
+- `/rewind` returns the code and/or the conversation to an earlier checkpoint. `/redo` undoes the last `/rewind` (one level): before a rewind replaces the files and the conversation leaf, nycode saves their current state, and `/redo` restores it. A new checkpoint discards the saved state.
+- With `experimental.checkpointShellChanges`, files that a `bash` command changed inside a git repository also enter the checkpoint, so `/rewind` restores them. A file the command created is only listed, and `/rewind` removes it after you confirm. Nothing restores a whole work tree, because another session may be editing the same directory.
+- Esc while the model has not answered yet, with an empty editor, aborts the run and retracts the prompt: the session steps back to before your last message and puts its text back in the editor. It happens only when nothing but one empty aborted reply follows that message. The messages stay on a dead branch that `/tree` can still reach, and the checkpoint extension does not ask about files because the run edited none.
+
+### MCP Code Mode switch
+
+`NYCODE_MCP_AUTO_CODEMODE=0` turns `autoEnableCodemode` off over the MCP config files, for one run. Together with `NYCODE_MCP_TOOL_SEARCH=1` it gives the `tool_search`-only arm used by the bench. Any other value leaves the setting as it is. See [MCP](mcp.md).
+
+## Experimental flags
+
+Every flag under `experimental` in `settings.json` is eval-gated and off by default. Its variable takes precedence over the file and accepts `1`/`true` and `0`/`false`. A disabled flag adds no tokens to the request. The names come from `EXPERIMENTAL_ENV` in `src/core/settings-nycode.ts`.
+
+| Key | Variable | Effect |
+|---|---|---|
+| `pruneToolResults` | `NYCODE_EXP_PRUNE_TOOL_RESULTS` | Before compacting, replace old large tool results outside the recent tail with a short stub. |
+| `freezeMemorySnapshot` | `NYCODE_EXP_FREEZE_MEMORY` | Load identical `AGENTS.md` and `CLAUDE.md` once. |
+| `imageOffloadOnOverflow` | `NYCODE_EXP_IMAGE_OFFLOAD` | On a context overflow, drop the oldest images and retry once. |
+| `loopGuard` | `NYCODE_EXP_LOOP_GUARD` | Remind the model after 3, 5 and 8 identical tool calls in a row. |
+| `emptyResponseRetry` | `NYCODE_EXP_EMPTY_RETRY` | Retry up to twice after a turn with no text and no tool call. |
+| `sessionSearch` | `NYCODE_EXP_SESSION_SEARCH` | Register a deferred `session_search` tool. |
+| `anchoredContextDelta` | `NYCODE_EXP_CONTEXT_DELTA` | Project context usage from the last reported usage plus an estimated delta. |
+| `subagentForkContext` | `NYCODE_EXP_SUBAGENT_FORK` | Add `forkContext` to the `subagent` tool. |
+| `subagentOutputSchema` | `NYCODE_EXP_SUBAGENT_SCHEMA` | Add `outputSchema` to the `subagent` tool. |
+| `checkpointShellChanges` | `NYCODE_EXP_CHECKPOINT_SHELL` | Files changed by `bash` enter git-checkpoint snapshots. |
+| `compactPrecompute` | `NYCODE_EXP_COMPACT_PRECOMPUTE` | Summarize in the background before the compaction threshold; see [Compaction](compaction.md#background-precompute). |
+| `goalSessionJudge` | `NYCODE_EXP_GOAL_SESSION_JUDGE` | Judge `/goal` with the session model over the session's cached prefix. |
+| `goalStallOnRepeat` | `NYCODE_EXP_GOAL_STALL` | Pause a `/goal` after 3 verdicts in a row with the same reason. |
+| `outputTokenContinue` | `NYCODE_EXP_OUTPUT_CONTINUE` | Continue up to twice when a reply stops at the output token limit (the older `NYCODE_OUTPUT_TOKEN_CONTINUE=1` still works). |
+| `subagentMaxTurnsSummary` | `NYCODE_EXP_MAXTURNS_SUMMARY` | A subagent that reaches `maxTurns` takes one more, tool-less turn to summarize. An agent opts in alone with `summarizeOnMaxTurns: true`. |
+| `editMissHint` | `NYCODE_EXP_EDIT_MISS_HINT` | A failed `edit` says when `newText` is already present or names the closest lines. |
+| `hideDeniedTools` | `NYCODE_EXP_HIDE_DENIED_TOOLS` | Leave tools that a `deny` rule without specifier removes out of the request. |
+| `openaiLowVerbosity` | `NYCODE_EXP_OPENAI_LOW_VERBOSITY` | `text.verbosity: low` for GPT-5 and later on the OpenAI and Azure OpenAI Responses APIs. |
+| `gptPrompt` | `NYCODE_EXP_GPT_PROMPT` | GPT-tuned base instructions when the model is a GPT model. |
+| `applyPatch` | `NYCODE_EXP_APPLY_PATCH` | `apply_patch` replaces `edit` and `write` on GPT-5 and later. |
+| `forkNotice` | `NYCODE_EXP_FORK_NOTICE` | After a fork, tell the model about background subagent runs still active. |
+| `modelIdentity` | `NYCODE_EXP_MODEL_IDENTITY` | State `provider/id` of the session model in a dynamic prompt section. |
+| `compactRunsCheckpoint` | `NYCODE_EXP_COMPACT_RUNS` | After compaction, list the background subagent runs still active. |
+| `subagentCacheAffinity` | `NYCODE_EXP_SUBAGENT_CACHE_AFFINITY` | Subagent children use the root session id as prompt cache key (`NYCODE_CACHE_AFFINITY_KEY`). |
+| `instructionDiff` | `NYCODE_EXP_INSTRUCTION_DIFF` | Send a diff, not the whole section, when project instruction files change mid-session. |
 
 ## Updates, telemetry, and warnings
 

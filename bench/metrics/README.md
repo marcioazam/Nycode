@@ -157,15 +157,17 @@ The Todo table shows them as `bloqueios de fim de turno` and `lembretes de event
 zeroing a column.
 
 The arms reach Harbor containers through `bench/harbor/nycode_agent.py`, which forwards `NYCODE_TODO_SYNC_V2`,
-`NYCODE_MCP_TOOL_SEARCH` and `NYCODE_HEADLESS_TRIM` from the host env (allowlist; nothing else).
+`NYCODE_MCP_TOOL_SEARCH`, `NYCODE_MCP_AUTO_CODEMODE` and `NYCODE_HEADLESS_TRIM` from the host env (allowlist; nothing else).
 
-Three arm variants in `bench/arms.toml` share the stage of `nycode` and differ only in env:
+Five arm variants in `bench/arms.toml` share the stage of `nycode` and differ only in env:
 
 | arm | env | tests |
 |---|---|---|
 | `nycode-todo-v1` | `NYCODE_HEADLESS_TRIM=0` | control: headless runs drop `todo` (headless-lean item 8); this keeps it |
 | `nycode-todo-v2` | `NYCODE_HEADLESS_TRIM=0`, `NYCODE_TODO_SYNC_V2=1` | `todo.sync` (turn-end check, external items, new reminder cadence) |
 | `nycode-mcp-hybrid` | `NYCODE_MCP_TOOL_SEARCH=1` | MCP `autoEnableToolSearch` (`tool_search` next to `codemode`) |
+| `nycode-mcp-toolsearch` | `NYCODE_MCP_TOOL_SEARCH=1`, `NYCODE_MCP_AUTO_CODEMODE=0` | MCP tools only through `tool_search` (codemode not auto-enabled); compare with `nycode-mcp-hybrid` |
+| `nycode-opencode-b` | the 16 `NYCODE_EXP_*` flags of the OpenCode audit | smoke of the bundle (case suites only: the Harbor allowlist does not pass these) |
 
 ```bash
 # same tasks, tier and k for every arm; add --model etc. as for any round
@@ -173,8 +175,10 @@ python3 bench/run.py run --arm nycode --tier <tier> --out <dir>/base
 python3 bench/run.py run --arm nycode-todo-v1 --tier <tier> --out <dir>/todo-base
 python3 bench/run.py run --arm nycode-todo-v2 --tier <tier> --out <dir>/todo
 python3 bench/run.py run --arm nycode-mcp-hybrid --tier <tier> --out <dir>/mcp
+python3 bench/run.py run --arm nycode-mcp-toolsearch --tier <tier> --out <dir>/mcp-ts
 python3 bench/run.py metrics --rounds <dir>/todo-base <dir>/todo --focus nycode-todo-v2
 python3 bench/run.py metrics --rounds <dir>/base <dir>/mcp --focus nycode-mcp-hybrid
+python3 bench/run.py metrics --rounds <dir>/base <dir>/mcp-ts --focus nycode-mcp-toolsearch
 ```
 
 Pass rule, pre-registered (before any run) for turning the option on by default:

@@ -5,11 +5,26 @@
  * createAgentSession() options. The SDK does the heavy lifting.
  */
 
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readFileSync, unlinkSync } from "node:fs";
+import * as os from "node:os";
+import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { type ImageContent, modelsAreEqual } from "@nycode/ai";
 import { setCapabilityOverrides } from "@nycode/tui";
 import chalk from "chalk";
-import { type Args, type Mode, normalizeSessionName, parseArgs, printHelp } from "./cli/args.ts";
+import {
+	type Args,
+	isSafeWorktreeNameArg,
+	isValidThinkingLevel,
+	loadOutputSchema,
+	type Mode,
+	normalizeSessionName,
+	parseArgs,
+	printHelp,
+	reconcileExtensionFlags,
+} from "./cli/args.ts";
 import {
 	type AuthCheckResult,
 	checkProviderAuth,
@@ -31,7 +46,8 @@ import { runAuthLogout } from "./cli/auth-logout.ts";
 import { createProcessLoginTerminal } from "./cli/auth-terminal.ts";
 import { resolveCredentialForPrint } from "./cli/credential-print.ts";
 import { processFileArguments } from "./cli/file-processor.ts";
-import { buildInitialMessage } from "./cli/initial-message.ts";
+import { handleGovernanceCommand } from "./cli/governance-commands.ts";
+import { buildInitialMessage, decodeStdinBytes } from "./cli/initial-message.ts";
 import { listModels } from "./cli/list-models.ts";
 import { createProjectTrustContext } from "./cli/project-trust.ts";
 import { selectSession } from "./cli/session-picker.ts";
@@ -40,11 +56,15 @@ import { APP_NAME, ENV_SESSION_DIR, expandTildePath, getAgentDir, getPackageDir,
 import { type CreateAgentSessionRuntimeFactory, createAgentSessionRuntime } from "./core/agent-session-runtime.ts";
 import {
 	type AgentSessionRuntimeDiagnostic,
+	type CreateAgentSessionServicesOptions,
 	createAgentSessionFromServices,
 	createAgentSessionServices,
 } from "./core/agent-session-services.ts";
 import { formatNoModelsAvailableMessage } from "./core/auth-guidance.ts";
-import { AuthStorage, ReadOnlyAuthStorage } from "./core/auth-storage.ts";
+import { AuthStorage, InMemoryAuthStorageBackend, ReadOnlyAuthStorage } from "./core/auth-storage.ts";
+import { attachBgSession, type BgCliSubcommand, runBgCliCommand } from "./core/bg-sessions/client.ts";
+import { BgDaemonServer, spawnDetachedBgProcess } from "./core/bg-sessions/daemon.ts";
+import { type BgSessionWorktree, findLiveBgSessionForSessionFile } from "./core/bg-sessions/store.ts";
 import { exportFromFile } from "./core/export-html/index.ts";
 import type { InlineExtension } from "./core/extensions/types.ts";
 import { applyHttpProxySettings, configureHttpDispatcher } from "./core/http-dispatcher.ts";
@@ -53,7 +73,10 @@ import { resolveCliModel, resolveModelScopeWithDiagnostics, type ScopedModel } f
 import { ModelRuntime } from "./core/model-runtime.ts";
 import { restoreStdout, takeOverStdout } from "./core/output-guard.ts";
 import type { ProgressEvent } from "./core/package-manager.ts";
-import { setBypassState } from "./core/permissions/bypass-state.ts";
+import { runAutoModeCommand } from "./core/permissions/auto-classifier/cli.ts";
+import { setBypassDisabledByCli, setBypassState } from "./core/permissions/bypass-state.ts";
+import { setPermissionPromptsEnabled } from "./core/permissions/gate.ts";
+import { runPluginCli } from "./core/plugins/cli.ts";
 import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
 import type { CreateAgentSessionOptions } from "./core/sdk.ts";
 import {
@@ -62,23 +85,102 @@ import {
 	getMissingSessionCwdOptions,
 	MissingSessionCwdError,
 } from "./core/session-cwd.ts";
-import { assertValidSessionId, SessionManager } from "./core/session-manager.ts";
+import { assertValidSessionId, SessionLockError, SessionManager } from "./core/session-manager.ts";
 import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings-diagnostics.ts";
 import { SettingsManager } from "./core/settings-manager.ts";
 import { printTimings, resetTimings, time } from "./core/timings.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
+import {
+	buildTmuxWorktreeArgs,
+	createWorktree,
+	type ManagedWorktree,
+	type PrRef,
+	type PrSessionCandidate,
+	parsePrRef,
+	resolveFromPr,
+} from "./core/worktree/manager.ts";
 import { builtInExtensions } from "./extensions/index.ts";
 import { loadMcpCommand } from "./extensions/mcp/cli/cli.lazy.ts";
+import {
+	FORK_PREFIX_1H_ENV,
+	FORK_SNAPSHOT_ENV,
+	type ForkSnapshotManifest,
+	readForkSnapshot,
+} from "./extensions/subagent/fork/fork-snapshot.ts";
 import { runMigrations, showDeprecationWarnings } from "./migrations.ts";
 import { writeDiagnosticsToStderr } from "./modes/diagnostics-stderr.ts";
-import { InteractiveMode, runPrintMode, runRpcMode } from "./modes/index.ts";
+import { InteractiveMode, runAcpMode, runPrintMode, runRpcMode } from "./modes/index.ts";
 import { initTheme, setThemeJsonValidator, stopThemeWatcher } from "./modes/interactive/theme/theme.ts";
 import { validateThemeJson } from "./modes/interactive/theme/theme-schema.ts";
+import {
+	createStructuredOutputToolDefinition,
+	parseJsonSchemaInput,
+	preflightJsonSchema,
+} from "./modes/structured-output.ts";
 import { cleanupManagedInstall, handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
+import { isBareMode } from "./utils/bare-mode.ts";
+import { sweepExpiredOutputFiles } from "./utils/output-files.ts";
 import { isLocalPath, normalizePath, resolvePath } from "./utils/paths.ts";
 import { cleanupWindowsSelfUpdateQuarantine } from "./utils/windows-self-update.ts";
 
 const EXTENSION_LOAD_FAILURE_HINT = `Hint: Start without extensions using "${APP_NAME} -ne".`;
+const BG_SUBCOMMANDS: readonly BgCliSubcommand[] = ["agents", "attach", "logs", "stop", "kill", "rm", "respawn"];
+
+function isBgCliSubcommand(value: string | undefined): value is BgCliSubcommand {
+	return value !== undefined && (BG_SUBCOMMANDS as readonly string[]).includes(value);
+}
+
+function stripWorktreeAndTmuxArgs(args: readonly string[]): string[] {
+	const out: string[] = [];
+	for (let i = 0; i < args.length; i++) {
+		const arg = args[i];
+		if (arg === "--") {
+			out.push(...args.slice(i));
+			break;
+		}
+		if (arg === "--tmux" || arg.startsWith("--worktree=")) continue;
+		if (arg === "-w" || arg === "--worktree") {
+			const next = args[i + 1];
+			if (next !== undefined && isSafeWorktreeNameArg(next)) i++;
+			continue;
+		}
+		out.push(arg);
+	}
+	return out;
+}
+
+function extractSessionPrRef(session: { name?: string; allMessagesText?: string; prRef?: PrRef }): PrRef | undefined {
+	if (session.prRef) return session.prRef;
+	for (const text of [session.name, session.allMessagesText]) {
+		if (!text) continue;
+		const match = text.match(
+			/https?:\/\/(?:(?:www\.)?github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+|[^/\s]*gitlab[^/\s]*\/.+?\/-\/merge_requests\/\d+|(?:www\.)?bitbucket\.org\/[^/\s]+\/[^/\s]+\/pull-requests\/\d+)/i,
+		);
+		if (match) {
+			const parsed = parsePrRef(match[0]);
+			if (parsed) return parsed;
+		}
+	}
+	return undefined;
+}
+
+function parseBgWorktreeEnv(raw: string | undefined): BgSessionWorktree | undefined {
+	if (!raw) return undefined;
+	try {
+		const parsed = JSON.parse(raw) as Partial<BgSessionWorktree>;
+		if (typeof parsed.dir === "string" && typeof parsed.branch === "string" && typeof parsed.repoRoot === "string") {
+			return {
+				dir: parsed.dir,
+				branch: parsed.branch,
+				repoRoot: parsed.repoRoot,
+				...(typeof parsed.baseSha === "string" ? { baseSha: parsed.baseSha } : {}),
+			};
+		}
+	} catch {
+		// Ignore malformed env
+	}
+	return undefined;
+}
 
 /**
  * Read all content from piped stdin.
@@ -91,13 +193,12 @@ async function readPipedStdin(): Promise<string | undefined> {
 	}
 
 	return new Promise((resolve) => {
-		let data = "";
-		process.stdin.setEncoding("utf8");
-		process.stdin.on("data", (chunk) => {
-			data += chunk;
+		const chunks: Buffer[] = [];
+		process.stdin.on("data", (chunk: Buffer) => {
+			chunks.push(chunk);
 		});
 		process.stdin.on("end", () => {
-			resolve(data.trim() || undefined);
+			resolve(decodeStdinBytes(Buffer.concat(chunks)).trim() || undefined);
 		});
 		process.stdin.resume();
 	});
@@ -109,8 +210,8 @@ function isTruthyEnvFlag(value: string | undefined): boolean {
 }
 
 function resolveAppMode(parsed: Args, stdinIsTTY: boolean, stdoutIsTTY: boolean): AppMode {
-	if (parsed.mode === "rpc") {
-		return "rpc";
+	if (parsed.mode === "rpc" || parsed.mode === "acp") {
+		return parsed.mode;
 	}
 	if (parsed.mode === "json") {
 		return "json";
@@ -121,7 +222,18 @@ function resolveAppMode(parsed: Args, stdinIsTTY: boolean, stdoutIsTTY: boolean)
 	return "interactive";
 }
 
-function toPrintOutputMode(appMode: AppMode): Exclude<Mode, "rpc"> {
+/** Load `--output-schema` before any session work; it is valid only in print and json modes. */
+function resolveOutputSchemaOrExit(parsed: Args, appMode: AppMode): Record<string, unknown> | undefined {
+	if (parsed.outputSchema === undefined) return undefined;
+	const loaded = loadOutputSchema(parsed.outputSchema, appMode);
+	if (loaded.kind === "error") {
+		console.error(chalk.red(`Error: ${loaded.message}`));
+		process.exit(1);
+	}
+	return loaded.schema;
+}
+
+function toPrintOutputMode(appMode: AppMode): Exclude<Mode, "rpc" | "acp"> {
 	return appMode === "json" ? "json" : "text";
 }
 
@@ -258,7 +370,7 @@ async function prepareInitialMessage(
 	initialMessage?: string;
 	initialImages?: ImageContent[];
 }> {
-	if (parsed.fileArgs.length === 0) {
+	if (parsed.verbatimPrompts || parsed.fileArgs.length === 0) {
 		return buildInitialMessage({ parsed, stdinContent });
 	}
 
@@ -378,14 +490,37 @@ function validateSessionIdFlags(parsed: Args): void {
 	}
 }
 
-function openSessionOrExit(path: string, sessionDir?: string): SessionManager {
+function openSessionOrExit(path: string, sessionDir?: string, cwdOverride?: string): SessionManager {
 	try {
-		return SessionManager.open(path, sessionDir);
+		return SessionManager.open(path, sessionDir, cwdOverride);
 	} catch (error: unknown) {
 		const message = error instanceof Error ? error.message : String(error);
 		console.error(chalk.red(`Error: ${message}`));
 		process.exit(1);
 	}
+}
+
+function readPromptFileOrExit(promptFile: string, cwd: string): string {
+	const resolvedPath = resolvePath(promptFile, cwd);
+	let content: string;
+	try {
+		content = readFileSync(resolvedPath, "utf-8");
+	} catch (error: unknown) {
+		const message = error instanceof Error ? error.message : String(error);
+		console.error(chalk.red(`Error: Failed to read --prompt-file "${promptFile}": ${message}`));
+		process.exit(1);
+	}
+	const tmpRoot = resolve(os.tmpdir());
+	const rel = relative(tmpRoot, resolvedPath);
+	const isInsideTmp = rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+	if (isInsideTmp && basename(resolvedPath).startsWith("nycode-prompt-")) {
+		try {
+			unlinkSync(resolvedPath);
+		} catch {
+			// ignore cleanup errors
+		}
+	}
+	return content;
 }
 
 function forkSessionOrExit(sourcePath: string, cwd: string, sessionDir?: string, sessionId?: string): SessionManager {
@@ -403,6 +538,7 @@ export async function createSessionManager(
 	cwd: string,
 	sessionDir: string | undefined,
 	settingsManager: SettingsManager,
+	appMode: AppMode = "interactive",
 ): Promise<SessionManager> {
 	if (parsed.noSession || parsed.help || parsed.listModels !== undefined) {
 		return SessionManager.inMemory(cwd, parsed.sessionId !== undefined ? { id: parsed.sessionId } : undefined);
@@ -440,10 +576,18 @@ export async function createSessionManager(
 				return openSessionOrExit(resolved.path, sessionDir);
 
 			case "global": {
-				console.log(chalk.yellow(`Session found in different project: ${resolved.cwd}`));
+				if (appMode !== "interactive") {
+					console.error(
+						chalk.red(
+							`Session '${parsed.session}' belongs to a different project (${resolved.cwd}). Pass --fork ${parsed.session} to fork it into the current directory in non-interactive mode.`,
+						),
+					);
+					process.exit(1);
+				}
+				console.error(chalk.yellow(`Session found in different project: ${resolved.cwd}`));
 				const shouldFork = await promptConfirm("Fork this session into current directory?");
 				if (!shouldFork) {
-					console.log(chalk.dim("Aborted."));
+					console.error(chalk.dim("Aborted."));
 					process.exit(0);
 				}
 				return forkSessionOrExit(resolved.path, cwd, sessionDir);
@@ -455,7 +599,67 @@ export async function createSessionManager(
 		}
 	}
 
+	if (parsed.fromPr !== undefined) {
+		const localSessions = await SessionManager.list(cwd, sessionDir);
+		const allSessions = await SessionManager.listAll(sessionDir);
+		const seenPaths = new Set<string>();
+		const candidates: PrSessionCandidate[] = [];
+		for (const s of [...localSessions, ...allSessions]) {
+			if (seenPaths.has(s.path)) continue;
+			seenPaths.add(s.path);
+			candidates.push({
+				id: s.id,
+				path: s.path,
+				name: s.name,
+				cwd: s.cwd,
+				prRef: extractSessionPrRef(s as { name?: string; allMessagesText?: string; prRef?: PrRef }),
+			});
+		}
+		const resolved = await resolveFromPr({
+			cwd,
+			value: typeof parsed.fromPr === "string" ? parsed.fromPr : undefined,
+			sessions: candidates,
+		});
+		if (resolved.kind === "matched") {
+			return openSessionOrExit(resolved.session.path, sessionDir);
+		}
+		if (resolved.prRef?.branch) {
+			try {
+				execFileSync("git", ["checkout", resolved.prRef.branch], { cwd, stdio: "inherit" });
+			} catch {
+				if (resolved.prRef.number !== undefined) {
+					try {
+						execFileSync("gh", ["pr", "checkout", String(resolved.prRef.number)], { cwd, stdio: "inherit" });
+					} catch (error: unknown) {
+						const message = error instanceof Error ? error.message : String(error);
+						console.error(chalk.red(`Error: ${resolved.reason} (checkout failed: ${message})`));
+						process.exit(1);
+					}
+				} else {
+					console.error(chalk.red(`Error: ${resolved.reason}`));
+					process.exit(1);
+				}
+			}
+			console.error(
+				chalk.dim(
+					`No existing session linked to PR ${resolved.prRef.url}; checked out branch ${resolved.prRef.branch} for a new session.`,
+				),
+			);
+			return SessionManager.create(cwd, sessionDir, { id: parsed.sessionId });
+		}
+		console.error(chalk.red(`Error: ${resolved.reason}`));
+		process.exit(1);
+	}
+
 	if (parsed.resume) {
+		if (appMode !== "interactive") {
+			console.error(
+				chalk.red(
+					"Error: --resume requires an interactive terminal. Use --session <id> or --continue in non-interactive mode.",
+				),
+			);
+			process.exit(1);
+		}
 		try {
 			const selectedPath = await selectSession(
 				(onProgress, signal) => SessionManager.list(cwd, sessionDir, onProgress, signal),
@@ -497,6 +701,8 @@ function buildSessionOptions(
 	hasExistingSession: boolean,
 	modelRuntime: ModelRuntime,
 	settingsManager: SettingsManager,
+	forkSnapshot?: ForkSnapshotManifest,
+	parsedJsonSchema?: Record<string, unknown>,
 ): {
 	options: CreateAgentSessionOptions;
 	cliThinkingFromModel: boolean;
@@ -567,6 +773,23 @@ function buildSessionOptions(
 		options.thinkingLevel = parsed.thinking;
 	}
 
+	if (forkSnapshot) {
+		if (!options.model && forkSnapshot.modelProvider && forkSnapshot.modelId) {
+			const forkModel = modelRuntime.getModel(forkSnapshot.modelProvider, forkSnapshot.modelId);
+			if (forkModel) {
+				options.model = forkModel;
+			}
+		}
+		if (
+			!parsed.thinking &&
+			!options.thinkingLevel &&
+			forkSnapshot.thinkingLevel &&
+			isValidThinkingLevel(forkSnapshot.thinkingLevel)
+		) {
+			options.thinkingLevel = forkSnapshot.thinkingLevel;
+		}
+	}
+
 	// Scoped models for Ctrl+P cycling
 	// Keep thinking level undefined when not explicitly set in the model pattern.
 	// Undefined means "inherit current session thinking level" during cycling.
@@ -588,9 +811,48 @@ function buildSessionOptions(
 	}
 	if (parsed.tools) {
 		options.tools = [...parsed.tools];
+	} else if (forkSnapshot && !parsed.noTools && !parsed.noBuiltinTools) {
+		if (forkSnapshot.activeTools.length > 0) {
+			options.tools = [...forkSnapshot.activeTools];
+		} else {
+			options.noTools = "all";
+		}
+	}
+	if (parsedJsonSchema) {
+		options.customTools = [...(options.customTools ?? []), createStructuredOutputToolDefinition(parsedJsonSchema)];
 	}
 	if (parsed.excludeTools) {
 		options.excludeTools = [...parsed.excludeTools];
+	}
+	if (parsed.restricted && !parsed.tools) {
+		const restrictedExcluded = [
+			"bash",
+			"powershell",
+			"run",
+			"task_stop",
+			"monitor",
+			"codemode",
+			"web_fetch",
+			"web_search",
+		];
+		options.excludeTools = [...new Set([...(options.excludeTools ?? []), ...restrictedExcluded])];
+	}
+	if (parsed.maxBudgetUsd !== undefined) {
+		options.maxBudgetUsd = parsed.maxBudgetUsd;
+	} else if (process.env.NYCODE_MAX_BUDGET_USD !== undefined) {
+		const envBudget = Number(process.env.NYCODE_MAX_BUDGET_USD);
+		if (Number.isFinite(envBudget) && envBudget >= 0) {
+			options.maxBudgetUsd = envBudget;
+		}
+	}
+	if (parsed.maxTurns !== undefined) {
+		options.maxTurns = parsed.maxTurns;
+	}
+	if (parsed.fallbackModel) {
+		options.fallbackModel = parsed.fallbackModel;
+	}
+	if (parsed.excludeDynamicSystemPromptSections) {
+		options.excludeDynamicSystemPromptSections = true;
 	}
 
 	return { options, cliThinkingFromModel, diagnostics };
@@ -625,6 +887,9 @@ export async function main(args: string[], options?: MainOptions) {
 		cleanupWindowsSelfUpdateQuarantine(getPackageDir());
 	}
 	cleanupManagedInstall();
+	setImmediate(() => {
+		void sweepExpiredOutputFiles().catch(() => {});
+	});
 
 	let cwd: string;
 	try {
@@ -666,6 +931,31 @@ export async function main(args: string[], options?: MainOptions) {
 		return;
 	}
 
+	if (await handleGovernanceCommand(args, { cwd, agentDir })) {
+		return;
+	}
+
+	if (args[0] === "plugin") {
+		const res = await runPluginCli(args.slice(1), { cwd, agentDir });
+		if (res.output) console.log(res.output);
+		if (res.error) console.error(chalk.red(`Error: ${res.error}`));
+		process.exitCode = res.exitCode;
+		return;
+	}
+
+	if (args[0] === "auto-mode") {
+		process.exitCode = await runAutoModeCommand(args.slice(1), {
+			cwd,
+			settingsFile: join(agentDir, "settings.json"),
+		});
+		return;
+	}
+
+	if (isBgCliSubcommand(args[0])) {
+		process.exitCode = await runBgCliCommand(args[0], args.slice(1), { agentDir });
+		return;
+	}
+
 	const parsed = parseArgs(args);
 	if (parsed.diagnostics.length > 0) {
 		for (const d of parsed.diagnostics) {
@@ -697,19 +987,155 @@ export async function main(args: string[], options?: MainOptions) {
 		process.exit(0);
 	}
 
+	let createdWorktree: ManagedWorktree | undefined;
+	if (parsed.worktree !== undefined && !parsed.help && parsed.listModels === undefined) {
+		const projectTrusted = parsed.projectTrustOverride === true || new ProjectTrustStore(agentDir).get(cwd) === true;
+		const wtSettings = SettingsManager.create(cwd, agentDir, { projectTrusted }).getSettings().worktree;
+		const wtResult = await createWorktree({
+			repoCwd: cwd,
+			name: typeof parsed.worktree === "string" ? parsed.worktree : undefined,
+			baseRef: wtSettings?.baseRef,
+			sparsePaths: wtSettings?.sparsePaths,
+			symlinkDirectories: wtSettings?.symlinkDirectories,
+			projectTrusted,
+		});
+		if (wtResult.kind === "error") {
+			console.error(chalk.red(`Error: Failed to create worktree: ${wtResult.error}`));
+			process.exit(1);
+		}
+		createdWorktree = wtResult.worktree;
+		if (parsed.tmux) {
+			const windowName = typeof parsed.worktree === "string" ? parsed.worktree : basename(wtResult.worktree.dir);
+			const childArgs = stripWorktreeAndTmuxArgs(args);
+			const command = [process.execPath, process.argv[1] ?? "", ...childArgs].filter(Boolean);
+			const tmuxArgs = buildTmuxWorktreeArgs({
+				worktreeDir: wtResult.worktree.dir,
+				windowName,
+				command,
+			});
+			try {
+				execFileSync("tmux", tmuxArgs, { cwd: wtResult.worktree.dir, stdio: "inherit" });
+			} catch (error: unknown) {
+				const message = error instanceof Error ? error.message : String(error);
+				console.error(chalk.red(`Error: Failed to open tmux window: ${message}`));
+				process.exit(1);
+			}
+			console.log(`Opened worktree ${wtResult.worktree.dir} in tmux window "${windowName}".`);
+			process.exit(0);
+		}
+		cwd = wtResult.worktree.dir;
+		process.chdir(cwd);
+	}
+
+	if (parsed.background && !parsed.help && parsed.listModels === undefined && process.env.NYCODE_BG_DAEMON !== "1") {
+		const bgId = `bg-${randomUUID().slice(0, 8)}`;
+		const childArgs = [process.argv[1] ?? "", ...stripWorktreeAndTmuxArgs(args)].filter(Boolean);
+		const bgWorktree: BgSessionWorktree | undefined = createdWorktree
+			? {
+					dir: createdWorktree.dir,
+					branch: createdWorktree.branch,
+					repoRoot: createdWorktree.repoRoot,
+					baseSha: createdWorktree.baseSha,
+				}
+			: undefined;
+		const spawned = spawnDetachedBgProcess({
+			command: process.execPath,
+			args: childArgs,
+			cwd,
+			env: {
+				...process.env,
+				NYCODE_BG_DAEMON: "1",
+				NYCODE_BG_ID: bgId,
+				...(bgWorktree ? { NYCODE_BG_WORKTREE: JSON.stringify(bgWorktree) } : {}),
+			},
+		});
+		if (spawned.kind === "error") {
+			console.error(chalk.red(`Error: ${spawned.error}`));
+			process.exit(1);
+		}
+		console.log(`Started background session ${bgId} (pid ${spawned.pid})`);
+		process.exit(0);
+	}
+
 	let appMode = resolveAppMode(parsed, process.stdin.isTTY, process.stdout.isTTY);
+	const bareMode = parsed.bare === true || isBareMode();
+	if (parsed.bare) {
+		process.env.NYCODE_BARE = "1";
+	}
+	if (parsed.managedOnly) {
+		process.env.NYCODE_INSTRUCTION_FILES = "managed-only";
+		parsed.unknownFlags.set("managed-only", true);
+	}
+	if (parsed.forwardSubagentText) {
+		process.env.NYCODE_FORWARD_SUBAGENT_TEXT = "1";
+	}
+	let forkSnapshot: ForkSnapshotManifest | undefined;
+	if (parsed.forkFromSnapshot && !parsed.help && parsed.listModels === undefined) {
+		try {
+			forkSnapshot = readForkSnapshot(resolvePath(parsed.forkFromSnapshot, cwd));
+		} catch (error: unknown) {
+			const message = error instanceof Error ? error.message : String(error);
+			console.error(chalk.red(`Error: ${message}`));
+			process.exit(1);
+		}
+		process.env[FORK_SNAPSHOT_ENV] = "1";
+		process.env[FORK_PREFIX_1H_ENV] = forkSnapshot.prefixCache1h ? "1" : "0";
+	}
+	let parsedJsonSchema: Record<string, unknown> | undefined;
+	if (parsed.jsonSchemaRaw !== undefined && !parsed.help && parsed.listModels === undefined) {
+		try {
+			parsedJsonSchema = parseJsonSchemaInput(parsed.jsonSchemaRaw, cwd);
+			preflightJsonSchema(parsedJsonSchema);
+		} catch (error: unknown) {
+			const message = error instanceof Error ? error.message : String(error);
+			console.error(chalk.red(`Error: ${message}`));
+			process.exit(1);
+		}
+	}
+	if (parsed.promptFile !== undefined && !parsed.help && parsed.listModels === undefined) {
+		const promptFileContent = readPromptFileOrExit(parsed.promptFile, cwd);
+		parsed.messages.unshift(promptFileContent);
+	}
+	if (parsed.restricted) {
+		setBypassDisabledByCli(true);
+		parsed.bypassPermissions = false;
+		parsed.projectTrustOverride = false;
+	}
+	if (parsed.safeMode) {
+		parsed.bypassPermissions = false;
+		parsed.projectTrustOverride = false;
+	}
+	if (parsed.permissionMode !== undefined) {
+		if (parsed.permissionMode === "bypassPermissions") {
+			parsed.bypassPermissions = true;
+			process.env.NYCODE_PERMISSION_MODE = "bypassPermissions";
+		} else if (parsed.permissionMode === "plan") {
+			parsed.unknownFlags.set("plan", true);
+			process.env.NYCODE_PERMISSION_MODE = "plan";
+		} else {
+			process.env.NYCODE_PERMISSION_MODE = parsed.permissionMode;
+		}
+	}
+	if (parsed.permissionPrompts !== undefined) {
+		setPermissionPromptsEnabled(parsed.permissionPrompts);
+	} else if (parsed.safeMode && appMode !== "interactive") {
+		setPermissionPromptsEnabled(false);
+	} else {
+		setPermissionPromptsEnabled(true);
+	}
 	const shouldTakeOverStdout = appMode !== "interactive" && !isPlainRuntimeMetadataCommand(parsed);
 	if (shouldTakeOverStdout) {
 		takeOverStdout();
 	}
 
-	if (parsed.mode === "rpc" && parsed.fileArgs.length > 0) {
-		console.error(chalk.red("Error: @file arguments are not supported in RPC mode"));
+	if ((parsed.mode === "rpc" || parsed.mode === "acp") && parsed.fileArgs.length > 0) {
+		console.error(chalk.red(`Error: @file arguments are not supported in ${parsed.mode.toUpperCase()} mode`));
 		process.exit(1);
 	}
 
 	validateForkFlags(parsed);
 	validateSessionIdFlags(parsed);
+	const outputSchema = resolveOutputSchemaOrExit(parsed, appMode);
 
 	// Run migrations (pass cwd for project-local migrations)
 	const { migratedAuthProviders: migratedProviders, deprecationWarnings } = runMigrations(cwd);
@@ -741,7 +1167,46 @@ export async function main(args: string[], options?: MainOptions) {
 		(parsed.sessionDir ? normalizePath(parsed.sessionDir) : undefined) ??
 		(envSessionDir ? expandTildePath(envSessionDir) : undefined) ??
 		startupSettingsManager.getSessionDir();
-	let sessionManager = await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager);
+	let sessionManager: SessionManager;
+	try {
+		sessionManager = forkSnapshot
+			? openSessionOrExit(forkSnapshot.sessionFileSnapshotPath, sessionDir, cwd)
+			: await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager, appMode);
+	} catch (error: unknown) {
+		// Another nycode process is writing the chosen session (--continue, --resume, --session-id): say so plainly.
+		if (!(error instanceof SessionLockError)) throw error;
+		console.error(chalk.red(`Error: ${error.message}`));
+		process.exit(1);
+	}
+	const resolvedSessionFile = sessionManager.getSessionFile();
+	if (
+		resolvedSessionFile &&
+		(parsed.session !== undefined || parsed.resume === true || parsed.fromPr !== undefined) &&
+		appMode === "interactive" &&
+		process.stdin.isTTY &&
+		process.stdout.isTTY &&
+		process.env.NYCODE_BG_DAEMON !== "1"
+	) {
+		const liveBg = findLiveBgSessionForSessionFile(agentDir, resolvedSessionFile);
+		if (liveBg) {
+			console.error(chalk.dim(`Session is owned by live background daemon ${liveBg.id}; attaching...`));
+			const attachResult = await attachBgSession({
+				agentDir,
+				target: liveBg.id,
+				input: process.stdin,
+				output: process.stdout,
+			});
+			stopThemeWatcher();
+			if (attachResult.kind === "error") {
+				console.error(chalk.red(`Error: ${attachResult.error}`));
+				process.exitCode = 1;
+			} else if (attachResult.kind === "rejected") {
+				console.error(chalk.red(`Error: ${attachResult.reason}`));
+				process.exitCode = 1;
+			}
+			return;
+		}
+	}
 	const missingSessionCwdIssue = getMissingSessionCwdIssue(sessionManager, cwd);
 	if (missingSessionCwdIssue) {
 		if (appMode === "interactive") {
@@ -752,13 +1217,20 @@ export async function main(args: string[], options?: MainOptions) {
 				getMissingSessionCwdOptions(missingSessionCwdIssue),
 			);
 			switch (choice) {
-				case "continue":
-					sessionManager = SessionManager.open(sessionFile, sessionDir, cwd);
+				case "continue": {
+					const reopened = SessionManager.open(sessionFile, sessionDir, cwd);
+					// The first manager holds a share of the same file lock; drop it so the lock ends with the session.
+					sessionManager.dispose();
+					sessionManager = reopened;
 					break;
+				}
 				// Fork like `--session <id>` from another project, so the choice sticks without rewriting history (#11060).
-				case "fork":
-					sessionManager = forkSessionOrExit(sessionFile, cwd, sessionDir);
+				case "fork": {
+					const forked = forkSessionOrExit(sessionFile, cwd, sessionDir);
+					sessionManager.dispose();
+					sessionManager = forked;
 					break;
+				}
 				case undefined:
 					process.exit(0);
 			}
@@ -800,6 +1272,24 @@ export async function main(args: string[], options?: MainOptions) {
 			console.error(chalk.dim(event.message));
 		}
 	};
+	// The CLI's resource flags; ACP sessions (`--mode acp`) get them too.
+	const cliResourceLoaderOptions = {
+		packageCommandOutput,
+		onPackageProgress,
+		additionalExtensionPaths: resolvedExtensionPaths,
+		additionalSkillPaths: resolvedSkillPaths,
+		additionalPromptTemplatePaths: resolvedPromptTemplatePaths,
+		additionalThemePaths: resolvedThemePaths,
+		noExtensions: parsed.noExtensions,
+		disabledBuiltinExtensions: parsed.noMcp ? ["mcp"] : undefined,
+		noSkills: parsed.noSkills || bareMode,
+		noPromptTemplates: parsed.noPromptTemplates || bareMode,
+		noThemes: parsed.noThemes || bareMode,
+		noContextFiles: parsed.noContextFiles || bareMode,
+		systemPrompt: forkSnapshot ? forkSnapshot.systemPrompt : parsed.systemPrompt,
+		appendSystemPrompt: parsed.appendSystemPrompt,
+		extensionFactories,
+	} satisfies CreateAgentSessionServicesOptions["resourceLoaderOptions"];
 	const createRuntime: CreateAgentSessionRuntimeFactory = async ({
 		cwd,
 		agentDir,
@@ -817,10 +1307,18 @@ export async function main(args: string[], options?: MainOptions) {
 			? false
 			: (cachedProjectTrust ?? parsed.projectTrustOverride ?? trustStore.get(cwd) ?? !hasTrustRequiringResources);
 		const runtimeSettingsManager = SettingsManager.create(cwd, agentDir, { projectTrusted });
+		const bareModelRuntime = bareMode
+			? await ModelRuntime.create({
+					credentials: AuthStorage.fromStorage(new InMemoryAuthStorageBackend()),
+					modelsPath: join(agentDir, "models.json"),
+					signal: AbortSignal.timeout(15_000),
+				})
+			: undefined;
 		const services = await createAgentSessionServices({
 			cwd,
 			agentDir,
 			settingsManager: runtimeSettingsManager,
+			...(bareModelRuntime ? { modelRuntime: bareModelRuntime } : {}),
 			modelRuntimeSignal: AbortSignal.timeout(15_000),
 			extensionFlagValues: parsed.unknownFlags,
 			resourceLoaderReloadOptions: shouldResolveProjectTrust
@@ -847,23 +1345,7 @@ export async function main(args: string[], options?: MainOptions) {
 						},
 					}
 				: undefined,
-			resourceLoaderOptions: {
-				packageCommandOutput,
-				onPackageProgress,
-				additionalExtensionPaths: resolvedExtensionPaths,
-				additionalSkillPaths: resolvedSkillPaths,
-				additionalPromptTemplatePaths: resolvedPromptTemplatePaths,
-				additionalThemePaths: resolvedThemePaths,
-				noExtensions: parsed.noExtensions,
-				disabledBuiltinExtensions: parsed.noMcp ? ["mcp"] : undefined,
-				noSkills: parsed.noSkills,
-				noPromptTemplates: parsed.noPromptTemplates,
-				noThemes: parsed.noThemes,
-				noContextFiles: parsed.noContextFiles,
-				systemPrompt: parsed.systemPrompt,
-				appendSystemPrompt: parsed.appendSystemPrompt,
-				extensionFactories,
-			},
+			resourceLoaderOptions: cliResourceLoaderOptions,
 		});
 		const { settingsManager, modelRuntime, resourceLoader } = services;
 		const diagnostics: AgentSessionRuntimeDiagnostic[] = [
@@ -880,7 +1362,7 @@ export async function main(args: string[], options?: MainOptions) {
 			})),
 		];
 
-		const modelPatterns = parsed.models ?? settingsManager.getEnabledModels();
+		const modelPatterns = parsed.models ?? settingsManager.getEnabledModels(cwd);
 		const { scopedModels, diagnostics: modelScopeDiagnostics } =
 			modelPatterns && modelPatterns.length > 0
 				? await resolveModelScopeWithDiagnostics(modelPatterns, modelRuntime, {
@@ -900,6 +1382,8 @@ export async function main(args: string[], options?: MainOptions) {
 			sessionManager.buildSessionContext().messages.length > 0,
 			modelRuntime,
 			settingsManager,
+			forkSnapshot,
+			parsedJsonSchema,
 		);
 		diagnostics.push(...sessionOptionDiagnostics);
 
@@ -925,8 +1409,18 @@ export async function main(args: string[], options?: MainOptions) {
 			excludeTools: sessionOptions.excludeTools,
 			noTools: sessionOptions.noTools,
 			customTools: sessionOptions.customTools,
+			maxBudgetUsd: sessionOptions.maxBudgetUsd,
+			maxTurns: sessionOptions.maxTurns,
+			fallbackModel: sessionOptions.fallbackModel,
+			excludeDynamicSystemPromptSections: sessionOptions.excludeDynamicSystemPromptSections,
+			outputSchema,
 		});
-		const cliThinkingOverride = parsed.thinking !== undefined || cliThinkingFromModel;
+		const cliThinkingOverride =
+			parsed.thinking !== undefined ||
+			cliThinkingFromModel ||
+			(forkSnapshot !== undefined &&
+				forkSnapshot.thinkingLevel !== "" &&
+				isValidThinkingLevel(forkSnapshot.thinkingLevel));
 		if (created.session.model && cliThinkingOverride) {
 			created.session.setThinkingLevel(created.session.thinkingLevel);
 		}
@@ -952,6 +1446,15 @@ export async function main(args: string[], options?: MainOptions) {
 	time("createAgentSessionRuntime");
 	const { services, session, modelFallbackMessage } = runtime;
 	const { settingsManager, modelRuntime, resourceLoader } = services;
+	if (parsed.unknownFlags.size > 0) {
+		const loadedExtensions = resourceLoader.getExtensions();
+		reconcileExtensionFlags(args, parsed, loadedExtensions.extensions);
+		for (const [name, val] of parsed.unknownFlags) {
+			if (typeof val === "boolean") {
+				loadedExtensions.runtime.flagValues.set(name, val);
+			}
+		}
+	}
 	setCapabilityOverrides(settingsManager.getTerminalCapabilityOverrides());
 	applyHttpProxySettings(settingsManager.getGlobalSettings().httpProxy);
 	configureHttpDispatcher(settingsManager.getHttpIdleTimeoutMs());
@@ -981,7 +1484,7 @@ export async function main(args: string[], options?: MainOptions) {
 
 	// Read piped stdin content (if any) - skip for RPC mode which uses stdin for JSON-RPC
 	let stdinContent: string | undefined;
-	if (appMode !== "rpc") {
+	if (appMode !== "rpc" && appMode !== "acp") {
 		stdinContent = await readPipedStdin();
 		if (stdinContent !== undefined && appMode === "interactive") {
 			appMode = "print";
@@ -1023,7 +1526,7 @@ export async function main(args: string[], options?: MainOptions) {
 	}
 
 	// RPC refreshes catalogs here in the background; interactive mode starts its refresh after TUI initialization.
-	if (!offlineMode && appMode === "rpc") {
+	if (!offlineMode && (appMode === "rpc" || appMode === "acp")) {
 		const controller = new AbortController();
 		const timeout = setTimeout(() => controller.abort(), 15_000);
 		void modelRuntime
@@ -1032,59 +1535,110 @@ export async function main(args: string[], options?: MainOptions) {
 			.finally(() => clearTimeout(timeout));
 	}
 
-	if (appMode === "rpc") {
-		printTimings();
-		await runRpcMode(runtime);
-	} else if (appMode === "interactive") {
-		announcePackageInstalls = false;
-		const interactiveMode = new InteractiveMode(runtime, {
-			migratedProviders,
-			startupDiagnostics,
-			// A fallback to another model is already in startupDiagnostics.
-			modelFallbackMessage: session.model ? undefined : modelFallbackMessage,
-			autoTrustOnReloadCwd,
-			initialMessage,
-			initialImages,
-			initialMessages: parsed.messages,
-			verbose: parsed.verbose,
-			tuiMode: parsed.tuiMode,
-			initialThemeSetting: parsed.useTheme,
+	let bgDaemon: BgDaemonServer | undefined;
+	const bgSessionFile = sessionManager.getSessionFile();
+	if (process.env.NYCODE_BG_DAEMON === "1" && bgSessionFile) {
+		bgDaemon = new BgDaemonServer({
+			agentDir,
+			id: process.env.NYCODE_BG_ID || undefined,
+			name: parsed.name,
+			sessionId: sessionManager.getSessionId(),
+			sessionFile: bgSessionFile,
+			cwd: sessionManager.getCwd(),
+			version: VERSION,
+			worktree: parseBgWorktreeEnv(process.env.NYCODE_BG_WORKTREE),
 		});
-		if (startupBenchmark) {
-			await interactiveMode.init();
-			time("interactiveMode.init");
-			process.stderr.write("NYCODE_STARTUP_BENCHMARK_READY\n");
-			// Give the TUI's stdin handler a brief chance to consume terminal query replies
-			// (Kitty keyboard protocol, device attributes, cell size) before restoring the terminal.
-			await new Promise((resolve) => setTimeout(resolve, 150));
-			interactiveMode.stop();
+		await bgDaemon.start();
+	}
+
+	try {
+		if (appMode === "acp") {
+			printTimings();
+			await runAcpMode(runtime, {
+				resourceLoaderOptions: cliResourceLoaderOptions,
+				// Same decision as the CLI's own cwd, without a prompt: ACP has no terminal UI.
+				resolveProjectTrust: (acpCwd, extensionsResult) =>
+					resolveProjectTrusted({
+						cwd: acpCwd,
+						trustStore,
+						trustOverride: parsed.projectTrustOverride,
+						defaultProjectTrust: startupSettingsManager.getDefaultProjectTrust(),
+						extensionsResult,
+						projectTrustContext: createProjectTrustContext({
+							cwd: acpCwd,
+							mode: "acp",
+							settingsManager: startupSettingsManager,
+							hasUI: false,
+						}),
+					}),
+			});
 			await runtime.dispose();
 			stopThemeWatcher();
+			restoreStdout();
+			return;
+		}
+		if (appMode === "rpc") {
 			printTimings();
-			if (process.stdout.writableLength > 0) {
-				await new Promise<void>((resolve) => process.stdout.once("drain", resolve));
+			await runRpcMode(runtime);
+		} else if (appMode === "interactive") {
+			announcePackageInstalls = false;
+			const interactiveMode = new InteractiveMode(runtime, {
+				migratedProviders,
+				startupDiagnostics,
+				// A fallback to another model is already in startupDiagnostics.
+				modelFallbackMessage: session.model ? undefined : modelFallbackMessage,
+				autoTrustOnReloadCwd,
+				initialMessage,
+				initialImages,
+				initialMessages: parsed.messages,
+				verbose: parsed.verbose,
+				tuiMode: parsed.tuiMode,
+				initialThemeSetting: parsed.useTheme,
+			});
+			if (startupBenchmark) {
+				await interactiveMode.init();
+				time("interactiveMode.init");
+				process.stderr.write("NYCODE_STARTUP_BENCHMARK_READY\n");
+				// Give the TUI's stdin handler a brief chance to consume terminal query replies
+				// (Kitty keyboard protocol, device attributes, cell size) before restoring the terminal.
+				await new Promise((resolve) => setTimeout(resolve, 150));
+				interactiveMode.stop();
+				await runtime.dispose();
+				stopThemeWatcher();
+				printTimings();
+				if (process.stdout.writableLength > 0) {
+					await new Promise<void>((resolve) => process.stdout.once("drain", resolve));
+				}
+				if (process.stderr.writableLength > 0) {
+					await new Promise<void>((resolve) => process.stderr.once("drain", resolve));
+				}
+				return;
 			}
-			if (process.stderr.writableLength > 0) {
-				await new Promise<void>((resolve) => process.stderr.once("drain", resolve));
+
+			printTimings();
+			await interactiveMode.run();
+		} else {
+			printTimings();
+			const exitCode = await runPrintMode(runtime, {
+				mode: toPrintOutputMode(appMode),
+				outputFormat: parsed.outputFormat,
+				jsonSchema: parsedJsonSchema,
+				forwardSubagentText: parsed.forwardSubagentText,
+				includeHookEvents: parsed.includeHookEvents,
+				verbatimPrompts: parsed.verbatimPrompts,
+				messages: parsed.messages,
+				initialMessage,
+				initialImages,
+				outputLastMessage: parsed.outputLastMessage,
+			});
+			stopThemeWatcher();
+			restoreStdout();
+			if (exitCode !== 0) {
+				process.exitCode = exitCode;
 			}
 			return;
 		}
-
-		printTimings();
-		await interactiveMode.run();
-	} else {
-		printTimings();
-		const exitCode = await runPrintMode(runtime, {
-			mode: toPrintOutputMode(appMode),
-			messages: parsed.messages,
-			initialMessage,
-			initialImages,
-		});
-		stopThemeWatcher();
-		restoreStdout();
-		if (exitCode !== 0) {
-			process.exitCode = exitCode;
-		}
-		return;
+	} finally {
+		await bgDaemon?.stop("Session exited", "exited");
 	}
 }

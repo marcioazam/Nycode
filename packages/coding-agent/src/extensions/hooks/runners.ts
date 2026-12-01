@@ -6,7 +6,7 @@
 
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs";
-import type { Api, Model } from "@nycode/ai";
+import type { Api, Model, Usage } from "@nycode/ai";
 import { type CompletionRegistry, completeText, modelOutputLimit } from "../_shared/model/model-complete.ts";
 import { runAgent } from "../_shared/seams/agent-run.ts";
 import { callMcpTool } from "../_shared/seams/mcp-call.ts";
@@ -16,19 +16,10 @@ import { errorMessage } from "../_shared/util/values.ts";
 import { type HookCommand, httpUrlAllowed, isBackgroundHook } from "./config.ts";
 import { internalHook } from "./internal/registry.ts";
 
-// Claude's defaults vary by type and event (600s for command/http/mcp_tool, 30s
-// for prompt, 60s for agent, lowered to 30s on UserPromptSubmit and to a shared
-// 1.5s budget on SessionEnd) and a timed-out hook proceeds; here one flat default
-// applies and a timed-out PreToolUse or UserPromptSubmit hook fails closed (nycode
-// has no permission prompt to fall back on), so ten minutes of default budget
-// would wedge the turn on a hung hook. Hooks that legitimately run long can
-// raise their own per-hook `timeout`.
+// Flat 60s default (unlike Claude's 600s) because timed-out gated hooks fail closed here.
 const DEFAULT_TIMEOUT_S = 60;
 
-/** Claude's per-type defaults where they are safe to mirror: 30s for `prompt`
- * hooks and 60s for `agent` hooks. Command/http/mcp_tool keep the flat 60s
- * documented divergence from Claude's 600 (a gated hook fails closed here, so ten
- * minutes of default budget would wedge the turn). */
+/** Per-type defaults: 30s for `prompt`, 60s for `agent`; others use DEFAULT_TIMEOUT_S. */
 const TYPE_DEFAULT_TIMEOUT_S: Record<string, number> = { prompt: 30, agent: 60 };
 
 export interface HookRunResult {
@@ -39,6 +30,11 @@ export interface HookRunResult {
 	timedOut: boolean;
 	/** The process errored before delivering a verdict (spawn failure, EIO). */
 	spawnFailed?: boolean;
+	/** Output exceeded MAX_HOOK_OUTPUT_BYTES and was truncated. */
+	stdoutTruncated?: boolean;
+	stderrTruncated?: boolean;
+	/** Process exceeded MAX_HOOK_FLOOD_BYTES and was killed to prevent host DoS. */
+	flooded?: boolean;
 }
 /** Runs one configured hook entry, whatever its type; boundRunner dispatches. */
 export type HookRunner = (hook: HookCommand, payload: unknown, timeoutMs: number) => Promise<HookRunResult>;
@@ -57,6 +53,10 @@ export interface HookSpawnOptions {
 	 * subprocesses ... this matches the session_id field in the hook JSON input and
 	 * is updated on /clear." Absent in a stub context with no session manager. */
 	sessionId?: string;
+	/** Override flood kill threshold in bytes (defaults to MAX_HOOK_FLOOD_BYTES). */
+	maxFloodBytes?: number;
+	/** Temp env file path exposed via CLAUDE_ENV_FILE and NYCODE_ENV_FILE. */
+	envFile?: string;
 }
 
 export type HookCommandRunner = (
@@ -95,8 +95,14 @@ export function sessionEndTimeoutMs(command: HookCommand): number {
 	return 1500;
 }
 
-/** Memory backstop for a runaway hook. A decision payload is orders of magnitude smaller. */
-const MAX_HOOK_OUTPUT = 1_000_000;
+/** Memory backstop per stream for a runaway hook (1 MiB). */
+export const MAX_HOOK_OUTPUT_BYTES = 1_048_576;
+/** Hard flood limit across stdout + stderr (4 MiB): kills flooding subprocesses even when async. */
+export const MAX_HOOK_FLOOD_BYTES = 4 * 1024 * 1024;
+/** Maximum characters of hook error/block feedback forwarded to model or UI. */
+export const HOOK_FEEDBACK_MAX_CHARS = 50_000;
+/** Maximum characters of hook additionalContext injected into model context. */
+export const MAX_HOOK_CONTEXT_CHARS = 10_000;
 
 /** Conventional exit code for a killed-on-timeout command, as `timeout(1)` reports it. */
 const TIMEOUT_EXIT_CODE = 124;
@@ -132,6 +138,7 @@ function hookEnv(
 	projectDir: string | undefined,
 	sessionId: string | undefined,
 	plugin: HookSpawnOptions["plugin"],
+	envFile?: string,
 ): NodeJS.ProcessEnv {
 	// CLAUDE_CODE_CHILD_SESSION marks per-call children (hook and status line
 	// commands), never long-lived stdio MCP servers, as Claude documents; COLUMNS
@@ -144,6 +151,10 @@ function hookEnv(
 	// since every hook child qualifies.
 	env.CLAUDE_PID = String(process.pid);
 	if (sessionId) env.CLAUDE_CODE_SESSION_ID = sessionId;
+	if (envFile) {
+		env.CLAUDE_ENV_FILE = envFile;
+		env.NYCODE_ENV_FILE = envFile;
+	}
 	// Claude: "All three are exported as environment variables to hook processes and to
 	// MCP and LSP server subprocesses", so a plugin script can read them rather than
 	// depend on inline substitution. The data directory is "created on first reference",
@@ -199,7 +210,7 @@ export const runHookCommand: HookCommandRunner = (
 	command,
 	payload,
 	timeoutMs,
-	{ projectDir, args, onChild, shell, plugin, sessionId } = {},
+	{ projectDir, args, onChild, shell, plugin, sessionId, maxFloodBytes, envFile } = {},
 ) =>
 	new Promise((resolve0) => {
 		const t0 = Date.now();
@@ -213,7 +224,7 @@ export const runHookCommand: HookCommandRunner = (
 		// timeout can kill the descendants too. CLAUDE_PROJECT_DIR is Claude's documented way for a hook to
 		// reference project files regardless of the shell's cwd. CLAUDECODE=1 marks every
 		// subprocess Claude spawns, so it is set on the child unconditionally.
-		const env = hookEnv(projectDir, sessionId, plugin);
+		const env = hookEnv(projectDir, sessionId, plugin, envFile);
 		// An exec-form hook (an `args` array) spawns the executable directly with those args
 		// and no shell, so shell metacharacters in the args arrive literally; $ARGUMENTS in
 		// each arg is replaced with the event JSON by a replacer function (so $$/$& in the
@@ -254,12 +265,49 @@ export const runHookCommand: HookCommandRunner = (
 		onChild?.(() => killTree(child));
 		let stdout = "";
 		let stderr = "";
+		let stdoutBytes = 0;
+		let stderrBytes = 0;
+		let totalBytesSeen = 0;
+		let stdoutTruncated = false;
+		let stderrTruncated = false;
+		const floodLimit = maxFloodBytes ?? MAX_HOOK_FLOOD_BYTES;
 		let settled = false;
 		const finish = (result: HookRunResult): void => {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
 			resolve(result);
+		};
+		const appendBounded = (
+			current: string,
+			currentBytes: number,
+			chunk: string,
+		): { next: string; bytes: number; truncated: boolean } => {
+			const chunkBytes = Buffer.byteLength(chunk, "utf8");
+			if (currentBytes >= MAX_HOOK_OUTPUT_BYTES) {
+				return { next: current, bytes: currentBytes, truncated: true };
+			}
+			const remaining = MAX_HOOK_OUTPUT_BYTES - currentBytes;
+			if (chunkBytes <= remaining) {
+				return { next: current + chunk, bytes: currentBytes + chunkBytes, truncated: false };
+			}
+			const clipped = Buffer.from(chunk, "utf8").subarray(0, remaining).toString("utf8");
+			return { next: current + clipped, bytes: MAX_HOOK_OUTPUT_BYTES, truncated: true };
+		};
+		const abortOnFlood = (): void => {
+			killTree(child);
+			child.stdout?.destroy();
+			child.stderr?.destroy();
+			const floodNotice = `Hook output exceeded flood limit (${floodLimit} bytes) and was terminated.`;
+			finish({
+				code: 1,
+				stdout,
+				stderr: stderr ? `${stderr}\n${floodNotice}` : floodNotice,
+				timedOut: false,
+				stdoutTruncated: true,
+				stderrTruncated,
+				flooded: true,
+			});
 		};
 		// Resolve from the timer itself rather than waiting for `close`: `close` fires only
 		// once every stdio pipe is closed, and a grandchild that inherited them can hold the
@@ -274,12 +322,33 @@ export const runHookCommand: HookCommandRunner = (
 		child.stdout?.setEncoding("utf8");
 		child.stderr?.setEncoding("utf8");
 		child.stdout?.on("data", (chunk: string) => {
-			if (stdout.length < MAX_HOOK_OUTPUT) stdout += chunk;
+			if (settled) return;
+			totalBytesSeen += Buffer.byteLength(chunk, "utf8");
+			const updated = appendBounded(stdout, stdoutBytes, chunk);
+			stdout = updated.next;
+			stdoutBytes = updated.bytes;
+			if (updated.truncated) stdoutTruncated = true;
+			if (totalBytesSeen > floodLimit) abortOnFlood();
 		});
 		child.stderr?.on("data", (chunk: string) => {
-			if (stderr.length < MAX_HOOK_OUTPUT) stderr += chunk;
+			if (settled) return;
+			totalBytesSeen += Buffer.byteLength(chunk, "utf8");
+			const updated = appendBounded(stderr, stderrBytes, chunk);
+			stderr = updated.next;
+			stderrBytes = updated.bytes;
+			if (updated.truncated) stderrTruncated = true;
+			if (totalBytesSeen > floodLimit) abortOnFlood();
 		});
-		child.on("close", (code) => finish({ code: code ?? 0, stdout, stderr, timedOut: false }));
+		child.on("close", (code) =>
+			finish({
+				code: code ?? 0,
+				stdout,
+				stderr,
+				timedOut: false,
+				...(stdoutTruncated ? { stdoutTruncated: true } : {}),
+				...(stderrTruncated ? { stderrTruncated: true } : {}),
+			}),
+		);
 		// Marked rather than silently read as a clean run: under fd exhaustion a
 		// deny-list guard that never spawned would otherwise pass as an allow.
 		child.on("error", (error) =>
@@ -348,20 +417,16 @@ async function readCappedBody(response: Response, maxBytes: number): Promise<Cap
 
 /**
  * Claude's `type: "http"` hook: the payload POSTs as JSON and only a 2xx response
- * with a valid JSON body renders a decision, read exactly like command stdout.
- * Everything else, including non-2xx statuses and connection failures, is a
- * non-blocking error by contract; a timeout alone reports `timedOut`, so a gated event
- * fails closed on it as it does for a command hook that ran out of time. Claude's `allowedHttpHookUrls`
- * allowlist gates the fetch itself: a URL matching no entry is never contacted,
- * so a settings file cannot point a hook at an arbitrary endpoint and exfiltrate
- * the payload; when the setting is absent there are no restrictions, as Claude
- * documents. A blocked hook renders no decision, like every other http failure.
+ * with a valid JSON body renders a decision, read like command stdout. Non-2xx and
+ * connection failures are non-blocking; timeout reports `timedOut` so gated events
+ * fail closed. `allowedHttpHookUrls` gates the fetch itself.
  */
 export async function runHttpHook(
 	hook: { type?: string; command: string; url?: string; headers?: Record<string, string>; allowedEnvVars?: string[] },
 	payload: unknown,
 	timeoutMs: number,
 	allowedUrls?: string[],
+	globalAllowedEnvVars?: string[],
 ): Promise<HookRunResult> {
 	const url = hook.url ?? hook.command;
 	if (!httpUrlAllowed(url, allowedUrls))
@@ -371,10 +436,17 @@ export async function runHttpHook(
 			stderr: `${url} does not match allowedHttpHookUrls; the hook was not called`,
 			timedOut: false,
 		};
+	const effectiveAllowedEnvVars =
+		globalAllowedEnvVars === undefined
+			? hook.allowedEnvVars
+			: (hook.allowedEnvVars ?? []).filter((name) => new Set(globalAllowedEnvVars).has(name));
 	try {
 		const response = await fetch(url, {
 			method: "POST",
-			headers: { "content-type": "application/json", ...interpolateHeaders(hook.headers, hook.allowedEnvVars) },
+			headers: {
+				"content-type": "application/json",
+				...interpolateHeaders(hook.headers, effectiveAllowedEnvVars),
+			},
 			body: JSON.stringify(payload),
 			signal: AbortSignal.timeout(timeoutMs),
 		});
@@ -382,13 +454,14 @@ export async function runHttpHook(
 			await response.body?.cancel().catch(() => {});
 			return { code: 1, stdout: "", stderr: `HTTP ${response.status} from ${url}`, timedOut: false };
 		}
-		const capped = await readCappedBody(response, MAX_HOOK_OUTPUT);
+		const capped = await readCappedBody(response, MAX_HOOK_OUTPUT_BYTES);
 		if (capped.kind === "too-large")
 			return {
 				code: 1,
 				stdout: "",
-				stderr: `response from ${url} exceeded ${MAX_HOOK_OUTPUT} bytes`,
+				stderr: `HTTP response from ${url} exceeded ${MAX_HOOK_OUTPUT_BYTES} bytes`,
 				timedOut: false,
+				stdoutTruncated: true,
 			};
 		const body = capped.text;
 		if (body.trim().length === 0) return { code: 0, stdout: "", stderr: "", timedOut: false };
@@ -421,16 +494,7 @@ const PROMPT_HOOK_SYSTEM = [
 	'Use "allow" to let the action proceed, "deny" to block it, "ask" to require the user to confirm.',
 ].join("\n");
 
-/**
- * Claude's `type: "prompt"` hook: the prompt (with `$ARGUMENTS` replaced by the
- * event JSON) is evaluated by the model, which returns a JSON decision. nycode runs it
- * in-process via completeText and returns the reply as stdout so the existing
- * decision parser handles it. No model (headless) or a provider error is
- * non-blocking; only an abort at the timeout fails closed, like the other hooks.
- */
-/** Replace `$ARGUMENTS` with the event JSON via a replacer function, so `$`-sequences
- * in the payload (`$$`, `$&`, `` $` ``, `$'`) are inserted literally, not read as
- * `String.replace` patterns. Prompt and agent hooks feed the result to the model. */
+/** Replace `$ARGUMENTS` with the event JSON via a replacer function so `$`-sequences stay literal. */
 function substituteArguments(prompt: string | undefined, payload: unknown): string {
 	const json = JSON.stringify(payload);
 	return (prompt ?? "").replaceAll("$ARGUMENTS", () => json);
@@ -446,12 +510,91 @@ function abortAwareFailure(signal: AbortSignal, error: unknown): HookRunResult {
 	return { code: aborted ? TIMEOUT_EXIT_CODE : 1, stdout: "", stderr: errorMessage(error), timedOut: aborted };
 }
 
+export type HookUsageSink = (provider: string, model: string, usage: Usage) => void;
+
+/** Maximum concurrent LLM-backed (`prompt` and `agent`) hooks in flight. */
+export const MAX_LLM_HOOK_CONCURRENCY = 12;
+
+export interface Semaphore {
+	acquire(signal?: AbortSignal): Promise<() => void>;
+	readonly active: number;
+	readonly pending: number;
+}
+
+/** Abort-aware counting semaphore bounding concurrent async operations. */
+export function createSemaphore(limit: number): Semaphore {
+	const cap = Math.max(1, Math.floor(limit));
+	let inFlight = 0;
+	const queue: Array<{
+		resolve: (release: () => void) => void;
+		reject: (err: Error) => void;
+		signal?: AbortSignal;
+		onAbort?: () => void;
+	}> = [];
+	const release = (): void => {
+		inFlight = Math.max(0, inFlight - 1);
+		while (queue.length > 0 && inFlight < cap) {
+			const next = queue.shift()!;
+			if (next.signal && next.onAbort) next.signal.removeEventListener("abort", next.onAbort);
+			if (next.signal?.aborted) continue;
+			inFlight++;
+			let released = false;
+			next.resolve(() => {
+				if (released) return;
+				released = true;
+				release();
+			});
+		}
+	};
+	return {
+		acquire(signal?: AbortSignal): Promise<() => void> {
+			if (signal?.aborted) {
+				const err = new Error("Aborted while waiting for LLM hook semaphore");
+				err.name = "AbortError";
+				return Promise.reject(err);
+			}
+			if (inFlight < cap) {
+				inFlight++;
+				let released = false;
+				return Promise.resolve(() => {
+					if (released) return;
+					released = true;
+					release();
+				});
+			}
+			return new Promise<() => void>((resolve, reject) => {
+				const entry: (typeof queue)[number] = { resolve, reject, signal };
+				if (signal) {
+					entry.onAbort = () => {
+						const idx = queue.indexOf(entry);
+						if (idx >= 0) queue.splice(idx, 1);
+						const err = new Error("Aborted while waiting for LLM hook semaphore");
+						err.name = "AbortError";
+						reject(err);
+					};
+					signal.addEventListener("abort", entry.onAbort, { once: true });
+				}
+				queue.push(entry);
+			});
+		},
+		get active() {
+			return inFlight;
+		},
+		get pending() {
+			return queue.length;
+		},
+	};
+}
+
+export const llmHookSemaphore = createSemaphore(MAX_LLM_HOOK_CONCURRENCY);
+
 export async function runPromptHook(
 	hook: HookCommand,
 	payload: unknown,
 	model: Model<Api> | undefined,
 	timeoutMs: number,
 	registry?: CompletionRegistry,
+	onUsage?: HookUsageSink,
 ): Promise<HookRunResult> {
 	if (!model) return { code: 1, stdout: "", stderr: "no model available for prompt hook", timedOut: false };
 	// A replacer function, so `$$`/`$&`/`` $` ``/`$'` inside the payload JSON are inserted
@@ -462,8 +605,10 @@ export async function runPromptHook(
 	const withInput = template.includes("$ARGUMENTS") ? template : `${template}\n\n$ARGUMENTS`;
 	const prompt = substituteArguments(withInput, payload);
 	const signal = AbortSignal.timeout(timeoutMs);
+	let release: (() => void) | undefined;
 	try {
-		const { text: answer } = await completeText(model, prompt, {
+		release = await llmHookSemaphore.acquire(signal);
+		const { text: answer, usage } = await completeText(model, prompt, {
 			system: PROMPT_HOOK_SYSTEM,
 			// Claude Code sets no output cap here: the model's own limit applies, so a long reason is never
 			// cut off mid-JSON.
@@ -471,9 +616,12 @@ export async function runPromptHook(
 			signal,
 			registry,
 		});
+		if (usage) onUsage?.(model.provider, model.id, usage);
 		return { code: 0, stdout: answer, stderr: "", timedOut: false };
 	} catch (error) {
 		return abortAwareFailure(signal, error);
+	} finally {
+		release?.();
 	}
 }
 
@@ -492,8 +640,30 @@ function lookupPath(payload: unknown, dotted: string): unknown {
  * hook's JSON input, such as ${tool_input.file_path}. Arrays and nested objects are
  * walked; an unresolvable path stays literal; non-string looked-up values are
  * JSON-encoded into the string. */
-function substituteInputPaths(value: unknown, payload: unknown): unknown {
+/** A gate running at most `max` tasks at once; later ones wait in arrival order. */
+export function createConcurrencyLimit(max: number): <T>(task: () => Promise<T>) => Promise<T> {
+	let running = 0;
+	const waiting: Array<() => void> = [];
+	return async (task) => {
+		if (running >= max) await new Promise<void>((resolve) => waiting.push(resolve));
+		running++;
+		try {
+			return await task();
+		} finally {
+			running--;
+			waiting.shift()?.();
+		}
+	};
+}
+
+/** Fill `${dotted.path}` references from the event payload; a value that is exactly one reference keeps its type. */
+export function substituteInputPaths(value: unknown, payload: unknown): unknown {
 	if (typeof value === "string") {
+		const whole = /^\$\{([\w.]+)\}$/.exec(value);
+		if (whole) {
+			const found = lookupPath(payload, whole[1] ?? "");
+			if (found !== undefined) return found;
+		}
 		return value.replace(/\$\{([\w.]+)\}/g, (matchText, dotted: string) => {
 			const found = lookupPath(payload, dotted);
 			if (found === undefined) return matchText;
@@ -566,7 +736,9 @@ export async function runAgentHook(
 ): Promise<HookRunResult> {
 	const prompt = substituteArguments(hook.prompt, payload);
 	const signal = AbortSignal.timeout(timeoutMs);
+	let release: (() => void) | undefined;
 	try {
+		release = await llmHookSemaphore.acquire(signal);
 		const answer = await runAgent({
 			prompt,
 			model: hook.model ?? sessionModelId,
@@ -576,6 +748,8 @@ export async function runAgentHook(
 		return { code: 0, stdout: answer, stderr: "", timedOut: false };
 	} catch (error) {
 		return abortAwareFailure(signal, error);
+	} finally {
+		release?.();
 	}
 }
 

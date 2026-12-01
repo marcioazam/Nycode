@@ -28,15 +28,32 @@ export function setManagedSettingsPath(file?: string): void {
 	managedSettingsFileOverride = file;
 }
 
-/** The managed-settings.json path in effect, honoring the test-seam override. */
+/** The managed-settings.json path in effect, honoring the test-seam override and env override. */
 export function managedSettingsFile(): string {
-	return managedSettingsFileOverride ?? managedSettingsPath();
+	return managedSettingsFileOverride ?? process.env.NYCODE_TEST_MANAGED_SETTINGS_FILE ?? managedSettingsPath();
+}
+
+/** The managed-settings.d drop-in directory alongside managed-settings.json. */
+export function managedSettingsDropInDir(managedFile: string = managedSettingsFile()): string {
+	return path.join(path.dirname(managedFile), "managed-settings.d");
+}
+
+/** Paths to watch for managed settings changes (base file and drop-in directory). */
+export function managedSettingsWatchPaths(managedFile: string = managedSettingsFile()): string[] {
+	return [managedFile, managedSettingsDropInDir(managedFile)];
 }
 
 /** The managed-mcp.json path: a sibling of managed-settings.json (same directory). Derived
  * through the same test seam so a test can write both into one temp dir. */
-export function managedMcpPath(managedFile: string = managedSettingsFile()): string {
-	return path.join(path.dirname(managedFile), "managed-mcp.json");
+export function managedMcpPath(managedFile?: string): string {
+	if (
+		managedFile === undefined &&
+		managedSettingsFileOverride === undefined &&
+		process.env.NYCODE_TEST_MANAGED_MCP_FILE
+	) {
+		return process.env.NYCODE_TEST_MANAGED_MCP_FILE;
+	}
+	return path.join(path.dirname(managedFile ?? managedSettingsFile()), "managed-mcp.json");
 }
 
 /** Files already reported as unparsable. Managed settings are read from sixteen call
@@ -83,11 +100,9 @@ function mergeManagedKey(base: unknown, next: unknown): unknown {
 /** The parsed managed settings object, or {} when absent or malformed. Claude also
  * merges an optional managed-settings.d/ directory next to the file: every *.json
  * in alphabetical order after the base file, hidden files and non-json ignored. */
-export function readManagedSettings(
-	file: string = managedSettingsFileOverride ?? managedSettingsPath(),
-): Record<string, unknown> {
+export function readManagedSettings(file: string = managedSettingsFile()): Record<string, unknown> {
 	let merged = readOneSettingsFile(file);
-	const dropInDir = path.join(path.dirname(file), "managed-settings.d");
+	const dropInDir = managedSettingsDropInDir(file);
 	let entries: string[];
 	try {
 		entries = fs.readdirSync(dropInDir);

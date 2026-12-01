@@ -11,11 +11,11 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { sharedSlot } from "../../_shared/seams/shared-slot.ts";
-import { killProcessTree } from "../../_shared/shell/process-tree.ts";
+import { killProcessTree, readProcessStartTime } from "../../_shared/shell/process-tree.ts";
 import { errorMessage } from "../../_shared/util/values.ts";
-import { taskWithStartContext } from "../core/child.ts";
-import { spawnChild, utf8Chunks } from "../core/run.ts";
-import { childNestingEnv } from "../nesting/index.ts";
+import { prepareTaskArg } from "../core/child.ts";
+import { removeTmpPrompt, spawnChild, utf8Chunks } from "../core/run.ts";
+import { childNestingEnv, recordSpawnCost } from "../nesting/index.ts";
 import { buildCappedRunSummary, type CappedAction, compactArgsLine } from "../render/render.ts";
 import { activeAutoBatchSlots } from "./detach.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "./store.ts";
@@ -29,6 +29,10 @@ export interface BackgroundRun {
 	exitCode?: number;
 	output?: string;
 	turns: number;
+	/** Accumulated USD cost across this run (and any resumes), charged against NYCODE_SUBAGENT_COST_BUDGET. */
+	cost?: number;
+	/** Temp dir holding a prompt-file brief created for a resume; removed on close or eviction. */
+	resumeTaskDir?: string;
 	/** Last stderr bytes of a failed child; the only diagnostics a boot failure leaves. */
 	stderr?: string;
 	/** Claude's partial marker: the run stopped at its maxTurns limit. */
@@ -45,6 +49,12 @@ export interface BackgroundRun {
 	live?: boolean;
 	/** The "last actions" block of a maxTurns-capped run, built at close for the completion notice. */
 	partialSummary?: string;
+	/** The run's last tool call was a team message to its parent or the lead, and only closing text followed:
+	 * the completion notice omits that text instead of repeating the report. */
+	reportedToParent?: boolean;
+	/** Last real progress of the child (message_end, tool_execution_start), or its spawn time; the stall clock
+	 * (stall/index.ts) measures quiet time from it. */
+	progressAt: number;
 	/** Monotonic finish order, stamped when the run completes. Eviction drops the
 	 * earliest-finished runs by this, not Map insertion (start) order: a long run
 	 * started first but finished last must not vanish the instant it completes. */
@@ -120,27 +130,49 @@ function evictFinishedRuns(): void {
 	}
 }
 
+/** A `team` send addressed to the run's parent or the lead (the session that receives the completion notice). */
+function isParentSend(name: string, args: Record<string, unknown> | undefined): boolean {
+	if (name !== "team" || args?.action !== "send") return false;
+	const to = typeof args.to === "string" ? args.to.trim().toLowerCase() : "";
+	return to === "parent" || to === "lead" || to === "main";
+}
+
 /** Line-by-line parser keeping only the last assistant text, a turn count and a
  * bounded tail of the newest 10 tool calls (arguments pre-capped one-liners), so a
  * long run's JSONL stdout never accumulates whole in the parent's memory. The tail
- * feeds the partial note of a maxTurns-capped run, matching the foreground path. */
-export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
+ * feeds the partial note of a maxTurns-capped run, matching the foreground path.
+ * `onProgress` hears each line that is real progress (message_end, tool_execution_start). */
+export function createJsonlOutputParser(
+	onTurn?: (turns: number) => void,
+	onProgress?: () => void,
+): {
 	push: (chunk: string) => void;
-	flush: () => { text: string; turns: number; actions: CappedAction[]; lastTextBeforeActions: boolean };
+	flush: () => {
+		text: string;
+		turns: number;
+		cost: number;
+		actions: CappedAction[];
+		lastTextBeforeActions: boolean;
+		reportedToParent: boolean;
+	};
 } {
 	let buffer = "";
 	let droppingLine = false;
 	let text = "";
 	let turns = 0;
+	let cost = 0;
 	let order = 0;
 	let lastTextOrder = -1;
 	const tail: Array<{ order: number; name: string; args: string }> = [];
+	let lastToolWasParentSend = false;
 	const takeLine = (raw: string): void => {
 		if (!raw.trim()) return;
 		let event: {
 			type?: string;
 			message?: {
 				role?: string;
+				usage?: { cost?: { total?: unknown } };
+				toolName?: string;
 				content?: Array<{ type: string; text?: string; name?: string; arguments?: Record<string, unknown> }>;
 			};
 		};
@@ -149,8 +181,17 @@ export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
 		} catch {
 			return;
 		}
+		if (event.type === "message_end" || event.type === "tool_execution_start") onProgress?.();
+		// A team send that failed (the tool reports errors as text) delivered nothing: the closing text stays.
+		if (event.type === "message_end" && event.message?.role === "toolResult" && event.message.toolName === "team") {
+			const first = event.message.content?.find((p) => p.type === "text")?.text ?? "";
+			if (!first.startsWith("sent to ")) lastToolWasParentSend = false;
+			return;
+		}
 		if (event.type !== "message_end" || event.message?.role !== "assistant") return;
 		turns++;
+		const turnCost = Number(event.message.usage?.cost?.total);
+		if (Number.isFinite(turnCost) && turnCost > 0) cost += turnCost;
 		onTurn?.(turns);
 		// The complete text of the last assistant message, matching getFinalOutput on the
 		// foreground path so a multi-part message reads the same in both.
@@ -163,6 +204,7 @@ export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
 			else if (part.type === "toolCall" && part.name) {
 				tail.push({ order, name: part.name, args: compactArgsLine(part.arguments ?? {}) });
 				if (tail.length > 10) tail.shift();
+				lastToolWasParentSend = isParentSend(part.name, part.arguments);
 			}
 		}
 	};
@@ -193,8 +235,10 @@ export function createJsonlOutputParser(onTurn?: (turns: number) => void): {
 			return {
 				text,
 				turns,
+				cost,
 				actions: tail.map(({ name, args }) => ({ name, args })),
 				lastTextBeforeActions: lastTextOrder !== -1 && lastActionOrder !== -1 && lastTextOrder < lastActionOrder,
+				reportedToParent: lastToolWasParentSend && lastActionOrder !== -1 && lastTextOrder > lastActionOrder,
 			};
 		},
 	};
@@ -282,14 +326,19 @@ export function resumeBackgroundRun(
 	const rebuilt = withRebuiltPrompt(run.spawn, run.agent);
 	run.spawn = { ...run.spawn, args: rebuilt.args };
 	if (rebuilt.dir) run.rebuiltPromptDir = rebuilt.dir;
-	// The task prompt is always the final argument: both spawn paths push it last and the
-	// invocation helper only prepends. A 'Task: ' prefix match is wrong whenever
-	// SubagentStart hooks placed their context ahead of it.
-	// Capped as a fresh start caps it: one argv string over Linux's per-argument limit
-	// fails the spawn with E2BIG.
-	const args = rebuilt.args.map((arg, index) =>
-		index === rebuilt.args.length - 1 ? taskWithStartContext(task, []) : arg,
-	);
+	// Replace the trailing prompt (either a `--prompt-file <path>` pair or a single positional
+	// argument) with the follow-up task, using `--prompt-file` when the brief exceeds 32 KiB.
+	const baseArgs =
+		rebuilt.args.length >= 2 && rebuilt.args[rebuilt.args.length - 2] === "--prompt-file"
+			? rebuilt.args.slice(0, -2)
+			: rebuilt.args.slice(0, -1);
+	if (run.resumeTaskDir) {
+		fs.rmSync(run.resumeTaskDir, { recursive: true, force: true });
+		run.resumeTaskDir = undefined;
+	}
+	const preparedTask = prepareTaskArg(task, []);
+	if (preparedTask.tmpFile) run.resumeTaskDir = preparedTask.tmpFile.dir;
+	const args = [...baseArgs, ...preparedTask.args];
 	run.state = "running";
 	run.task = task;
 	run.output = undefined;
@@ -302,6 +351,7 @@ export function resumeBackgroundRun(
 	run.turns = 0;
 	run.partial = undefined;
 	run.partialSummary = undefined;
+	run.reportedToParent = undefined;
 	driveRun(run, { ...run.spawn, args }, onComplete);
 	return "resumed";
 }
@@ -350,11 +400,12 @@ function copySessionTranscript(run: BackgroundRun): string | undefined {
 /** A run's temp files (the rebuilt prompt, its session) live as long as the run can be
  * resumed, so they go when it leaves the registry: eviction, quit, or the test reset. */
 function removeRunFiles(run: BackgroundRun): void {
-	for (const dir of [run.rebuiltPromptDir, run.sessionDir]) {
+	for (const dir of [run.rebuiltPromptDir, run.sessionDir, run.resumeTaskDir]) {
 		if (dir) fs.rmSync(dir, { recursive: true, force: true });
 	}
 	run.rebuiltPromptDir = undefined;
 	run.sessionDir = undefined;
+	run.resumeTaskDir = undefined;
 }
 
 function settleRun(run: BackgroundRun, onComplete: (run: BackgroundRun) => void, deferNotice = false): void {
@@ -414,6 +465,7 @@ export function startBackgroundRun(
 			stderr: errorMessage(error),
 			sessionId,
 			spawn: invocation,
+			progressAt: Date.now(),
 		};
 		runs.set(id, run);
 		settleRun(run, onComplete, true);
@@ -426,7 +478,17 @@ export function startBackgroundRun(
 			)
 		: args;
 	const spawnSpec: BackgroundSpawn = { ...invocation, args: withSession };
-	const run: BackgroundRun = { id, agent, task, state: "running", turns: 0, sessionId, sessionDir, spawn: spawnSpec };
+	const run: BackgroundRun = {
+		id,
+		agent,
+		task,
+		state: "running",
+		turns: 0,
+		sessionId,
+		sessionDir,
+		spawn: spawnSpec,
+		progressAt: Date.now(),
+	};
 	runs.set(id, run);
 	driveRun(run, spawnSpec, onComplete);
 	return id;
@@ -436,6 +498,8 @@ export function startBackgroundRun(
 function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (run: BackgroundRun) => void): void {
 	// Node fires both 'error' and 'close' on a spawn failure (ENOENT); complete once.
 	let completed = false;
+	// A resume starts a new quiet stretch: the stall clock measures from the spawn until the first progress.
+	run.progressAt = Date.now();
 	// `deferNotice` holds the notification until the start or resume call has returned: the
 	// caller announces the run after that, and a completion delivered first left listeners
 	// with a run that started and never stopped. The record itself settles at once.
@@ -470,7 +534,9 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 	});
 	tracker?.setPid(proc.pid);
 	run.live = true;
-	const killGroup = (signal: NodeJS.Signals): void => killProcessTree(proc, signal);
+	const procStartTime = readProcessStartTime(proc.pid);
+	const killGroup = (signal: NodeJS.Signals): void =>
+		killProcessTree(proc, signal, process.platform, signal === "SIGKILL" ? procStartTime : undefined);
 	run.kill = () => {
 		killGroup("SIGTERM");
 		// A child ignoring SIGTERM would hold its cap slot and process forever.
@@ -495,6 +561,9 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 					run.kill?.();
 				}
 			: undefined,
+		() => {
+			run.progressAt = Date.now();
+		},
 	);
 	let stderrTail = "";
 	const decodeStdout = utf8Chunks();
@@ -521,9 +590,17 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 		// On async spawn failure (ENOENT), Node fires 'error' before 'close' with code -2:
 		// do not overwrite the error handler's exitCode and stderr diagnostic.
 		if (completed) return;
-		const { text, turns, actions, lastTextBeforeActions } = parser.flush();
+		const { text, turns, cost, actions, lastTextBeforeActions, reportedToParent } = parser.flush();
 		run.kill = undefined;
 		run.live = false;
+		if (run.resumeTaskDir) {
+			removeTmpPrompt({ dir: run.resumeTaskDir, filePath: path.join(run.resumeTaskDir, "prompt.txt") });
+			run.resumeTaskDir = undefined;
+		}
+		if (cost > 0) {
+			run.cost = (run.cost ?? 0) + cost;
+			recordSpawnCost(cost);
+		}
 		// A cancelled run keeps that state: its non-zero exit is the cancellation. A
 		// maxTurns cap ends cleanly with output preserved, so it counts as done, not failed.
 		if (run.state !== "cancelled") run.state = code === 0 || cappedByMaxTurns ? "done" : "failed";
@@ -541,6 +618,7 @@ function driveRun(run: BackgroundRun, invocation: BackgroundSpawn, onComplete: (
 			});
 		}
 		run.output = text;
+		run.reportedToParent = reportedToParent || undefined;
 		run.turns = turns;
 		run.stderr = stderrTail.trim() || undefined;
 		// The fleet's stop marker: how a parent process learns its child was stopped, and by whom.

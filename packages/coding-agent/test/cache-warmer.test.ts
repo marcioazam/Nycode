@@ -35,7 +35,7 @@ const adaptiveModel: Model<Api> = {
 	promptCache: { short: 300, long: 3600 },
 };
 const budgetModel: Model<Api> = {
-	...getBuiltinModel("anthropic", "claude-sonnet-4-5"),
+	...getBuiltinModel("anthropic", "claude-haiku-4-5"),
 	promptCache: { short: 300, long: 3600 },
 };
 const openaiModel: Model<Api> = {
@@ -312,6 +312,59 @@ describe("cache warming", () => {
 		await vi.advanceTimersByTimeAsync(270_000);
 		expect(failed.appendUsage).not.toHaveBeenCalled();
 		failed.warmer.cancel();
+	});
+
+	it("supports zero-token prewarm with automatic session fallback to 1-token replay and stops on uncached misses", async () => {
+		vi.useFakeTimers();
+		const calls: Array<{ maxTokens?: number }> = [];
+		const usageManager = SessionManager.inMemory();
+		const appendUsage = vi.fn(usageManager.appendUsage.bind(usageManager));
+		let attempt = 0;
+		const warmer = new CacheWarmer(
+			{
+				streamSimple: (model, _ctx, opts) => {
+					calls.push({ maxTokens: opts?.maxTokens });
+					attempt++;
+					// First attempt (maxTokens: 0) rejected with error; fallback (maxTokens: 1) succeeds
+					const msg =
+						attempt === 1
+							? response(model, "error")
+							: {
+									...response(model, "length"),
+									usage: { ...warmUsage, output: opts?.maxTokens ?? 1 },
+								};
+					return { result: async () => msg } as unknown as AssistantMessageEventStream;
+				},
+			},
+			{ appendUsage, getBranch: () => branchWithPrompt(100_000) },
+			() => "idle",
+			undefined,
+			{ allowPrewarm: true },
+		);
+
+		warmer.start(request(adaptiveModel), current);
+		await vi.advanceTimersByTimeAsync(270_000);
+		expect(calls).toEqual([{ maxTokens: 0 }, { maxTokens: 1 }]);
+		expect(appendUsage).toHaveBeenCalledTimes(1);
+
+		// Subsequent warm goes straight to maxTokens: 1 because prewarm refusal was memoized
+		await vi.advanceTimersByTimeAsync(270_000);
+		expect(calls).toEqual([{ maxTokens: 0 }, { maxTokens: 1 }, { maxTokens: 1 }]);
+		warmer.cancel();
+
+		// When a refresh reads and writes 0 cache tokens on non-empty input, stop further warms
+		const missRuntime = fakeRuntime({
+			result: async (model) => ({
+				...response(model),
+				usage: { ...warmUsage, input: 50_000, cacheRead: 0, cacheWrite: 0 },
+			}),
+		});
+		missRuntime.warmer.start(request(), current);
+		await vi.advanceTimersByTimeAsync(270_000);
+		expect(missRuntime.warmer.status).toMatchObject({
+			state: "inactive",
+			reason: "refresh missed the cache",
+		});
 	});
 
 	it("formats status and usage entries", () => {

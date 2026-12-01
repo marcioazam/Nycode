@@ -546,7 +546,7 @@ export class InteractiveMode {
 		}
 
 		// Start version check asynchronously
-		checkForNewNycodeVersion(this.version).then((newRelease) => {
+		checkForNewNycodeVersion(this.version, path.join(getAgentDir(), "version-check.json")).then((newRelease) => {
 			if (newRelease) {
 				this.showNewVersionNotification(newRelease);
 			}

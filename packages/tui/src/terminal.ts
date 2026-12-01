@@ -25,6 +25,18 @@ export type KeyboardProtocolNegotiationSequence =
 	| { type: "kitty-flags"; flags: number }
 	| { type: "device-attributes" };
 
+const MAX_TITLE_LENGTH = 240;
+// Bidi overrides and isolates, directional marks, zero-width characters and BOM: in a window title they can
+// reorder or hide text (session names come from files a repository may ship).
+const INVISIBLE_FORMAT_CHARACTERS = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
+/** A window title safe for OSC 0: control and invisible format characters removed, at most 240 characters. */
+export function sanitizeTitle(title: string): string {
+	return [...replaceControlCharacters(title).replace(INVISIBLE_FORMAT_CHARACTERS, "")]
+		.slice(0, MAX_TITLE_LENGTH)
+		.join("");
+}
+
 export function parseKeyboardProtocolNegotiationSequence(
 	sequence: string,
 ): KeyboardProtocolNegotiationSequence | undefined {
@@ -600,7 +612,7 @@ export class ProcessTerminal implements Terminal {
 	setTitle(title: string): void {
 		// OSC 0;title BEL - set terminal window title. A BEL or ESC in the title would end the sequence early and
 		// send the rest to the terminal as escape sequences (session names come from session files).
-		process.stdout.write(`\x1b]0;${replaceControlCharacters(title)}\x07`);
+		process.stdout.write(`\x1b]0;${sanitizeTitle(title)}\x07`);
 	}
 
 	setProgramStatus(status: ProgramStatus): void {

@@ -4,10 +4,10 @@
  * state in, lines out. Glyph and text always go together (never color alone); NO_COLOR/theme decide the colors.
  */
 import { truncateToWidth, visibleWidth } from "@nycode/tui";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";
 import { chip, rule, summaryLine } from "../subagent/fleet-ui/style/chrome.ts";
 import { SPINNER, spinnerAt } from "../subagent/fleet-ui/style/palette.ts";
-import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import { displayState, type RunRecord, type RunState } from "./registry.ts";
 import { clock } from "./tool.ts";
 

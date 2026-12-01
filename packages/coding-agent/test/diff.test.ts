@@ -32,4 +32,22 @@ describe("renderDiff", () => {
 		expect(rendered.indexOf("+83   ")).toBeLessThan(rendered.indexOf(inverseInsertion));
 		expect(rendered).toContain(inverseInsertion);
 	});
+
+	it("sanitizes bidi overrides, embedded ANSI, CR, and invisible tags across parsed and unparsed lines", () => {
+		const diff = [
+			"-1 \tbidi\u202Eold\r\x1b[31m\u{E0041}",
+			"+1 \tbidi\u202Enew\r\x1b]8;;https://evil\x07link\x1b]8;;\x07",
+			"unparsed\u202E\x1b[32mraw\u{E0041}",
+		].join("\n");
+
+		const plain = stripAnsi(renderDiff(diff)).split("\n");
+		expect(plain[0]).toBe("-1    bidi<U+202E>old");
+		expect(plain[1]).toBe("+1    bidi<U+202E>newlink");
+		expect(plain[2]).toBe("unparsed<U+202E>raw");
+		for (const line of plain) {
+			expect(line).not.toContain("\u202E");
+			expect(line).not.toContain("\r");
+			expect(line).not.toContain("\u{E0041}");
+		}
+	});
 });

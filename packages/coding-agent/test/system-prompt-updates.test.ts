@@ -17,6 +17,8 @@ import { createAgentSession } from "../src/core/sdk.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 import {
+	buildProjectContextUpdate,
+	buildSectionUpdates,
 	buildSystemPromptSections,
 	buildSystemPromptState,
 	diffSystemPromptSections,
@@ -45,7 +47,14 @@ describe("system prompt updates", () => {
 			const head = harness.session.messages[0];
 			if (head?.role !== "system") throw new Error("expected system message");
 			expect(head.content).toBe("");
-			expect(Object.keys(head.sections ?? {})).toEqual(["preamble", "tools", "rules", "docs", "cwd"]);
+			expect(Object.keys(head.sections ?? {})).toEqual([
+				"preamble",
+				"tools",
+				"rules",
+				"docs",
+				"dynamic_boundary",
+				"cwd",
+			]);
 			expect(head.toolsAdded?.map((tool) => tool.name)).toEqual(["read", "bash", "edit", "write"]);
 			expect(getSystemMessageText(head)).toBe(harness.session.systemPrompt);
 		} finally {
@@ -78,7 +87,7 @@ describe("system prompt updates", () => {
 			const created = await createAgentSession({
 				cwd: tempDir,
 				agentDir: join(tempDir, "agent"),
-				model: getModel("anthropic", "claude-sonnet-4-5")!,
+				model: getModel("anthropic", "claude-haiku-4-5")!,
 				settingsManager: SettingsManager.inMemory(),
 				sessionManager,
 				noTools: "all",
@@ -316,5 +325,93 @@ describe("system prompt updates", () => {
 		} finally {
 			harness.cleanup();
 		}
+	});
+});
+
+describe("project context update notes", () => {
+	const lines = (prefix: string, count: number) =>
+		Array.from({ length: count }, (_, index) => `${prefix} rule ${index} that is a full sentence`).join("\n");
+	const context = (files: Array<{ path: string; content: string }>) =>
+		buildSystemPromptSections({ cwd: "/tmp", contextFiles: files }).project_context as string;
+
+	test("sends a unified diff when one line of a large file changes", () => {
+		const body = lines("alpha", 40);
+		const before = context([{ path: "/p/AGENTS.md", content: body }]);
+		const after = context([{ path: "/p/AGENTS.md", content: body.replace("alpha rule 20", "alpha RULE 20") }]);
+		const note = buildProjectContextUpdate(before, after);
+		expect(note).toContain("The instructions from /p/AGENTS.md changed. Here's the diff:");
+		expect(note).toContain("-alpha rule 20 that is a full sentence");
+		expect(note).toContain("+alpha RULE 20 that is a full sentence");
+		expect(note!.length).toBeLessThan(after.length);
+	});
+
+	test("sends the new text of a small file when the diff is not smaller", () => {
+		const big = lines("beta", 40);
+		const before = context([
+			{ path: "/p/AGENTS.md", content: big },
+			{ path: "/p/small.md", content: "one" },
+		]);
+		const after = context([
+			{ path: "/p/AGENTS.md", content: big },
+			{ path: "/p/small.md", content: "two" },
+		]);
+		const note = buildProjectContextUpdate(before, after);
+		expect(note).toBe("The instructions from /p/small.md changed. Here is the new text:\ntwo");
+	});
+
+	test("says explicitly when a file is new or removed", () => {
+		const big = lines("gamma", 60);
+		const before = context([
+			{ path: "/p/keep.md", content: big },
+			{ path: "/p/old.md", content: "old rules" },
+		]);
+		const after = context([
+			{ path: "/p/keep.md", content: big },
+			{ path: "/p/new.md", content: "new rules" },
+		]);
+		const note = buildProjectContextUpdate(before, after);
+		expect(note).toContain("New instructions from /p/new.md:\nnew rules");
+		expect(note).toContain("The instructions from /p/old.md were removed.");
+		expect(note).not.toContain("keep.md");
+	});
+
+	test("returns undefined when the note would not save tokens or nothing changed", () => {
+		// Removing many files costs a sentence each, more than the small section that remains.
+		const files = Array.from({ length: 8 }, (_, i) => ({ path: `/dir/file-${i}.md`, content: `rules ${i}` }));
+		const before = context(files);
+		const after = context(files.slice(0, 1));
+		expect(buildProjectContextUpdate(before, after)).toBeUndefined();
+		expect(buildProjectContextUpdate(before, before)).toBeUndefined();
+	});
+
+	test("returns undefined without a previous section or for text that is not a project context", () => {
+		const after = context([{ path: "/p/AGENTS.md", content: lines("delta", 30) }]);
+		expect(buildProjectContextUpdate(undefined, after)).toBeUndefined();
+		expect(buildProjectContextUpdate(null, after)).toBeUndefined();
+		expect(buildProjectContextUpdate("free text", after)).toBeUndefined();
+		expect(buildProjectContextUpdate(after, `${after}\n\ntrailing text`)).toBeUndefined();
+	});
+
+	test("buildSectionUpdates covers project_context only", () => {
+		const body = lines("epsilon", 40);
+		const previous = buildSystemPromptSections({
+			cwd: "/tmp",
+			contextFiles: [{ path: "/p/AGENTS.md", content: body }],
+			sections: { plan_mode: "Plan only." },
+		});
+		const current = buildSystemPromptSections({
+			cwd: "/tmp",
+			contextFiles: [{ path: "/p/AGENTS.md", content: `${body}\nextra line` }],
+			sections: { plan_mode: "Implementation allowed." },
+		});
+		const patch = diffSystemPromptSections(previous, current);
+		const updates = buildSectionUpdates(previous, patch!);
+		expect(Object.keys(updates ?? {})).toEqual(["project_context"]);
+		expect(updates?.project_context).toContain("+extra line");
+		// The patch itself still carries the full section, so replay is unchanged.
+		expect(patch?.project_context).toBe(current.project_context);
+		expect(buildSectionUpdates(previous, { plan_mode: "x" })).toBeUndefined();
+		expect(buildSectionUpdates(previous, { project_context: null })).toBeUndefined();
+		expect(buildSectionUpdates({}, { project_context: current.project_context })).toBeUndefined();
 	});
 });

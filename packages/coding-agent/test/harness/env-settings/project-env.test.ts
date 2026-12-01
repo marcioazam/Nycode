@@ -62,4 +62,27 @@ describe("project env in the nycode settings", () => {
 		stop();
 		warn.mockRestore();
 	});
+
+	it("hot-reloads global settings.json deletions and restores process.env without leaking stale keys", async () => {
+		const origWatch = process.env.NYCODE_SETTINGS_WATCH_INTERVAL_MS;
+		const origHot = process.env.HOT_TEST_KEY;
+		process.env.NYCODE_SETTINGS_WATCH_INTERVAL_MS = "25";
+		delete process.env.HOT_TEST_KEY;
+		const stop = start({ env: { HOT_TEST_KEY: "v1" } }, { env: { HOT_TEST_KEY: "v1" } });
+		try {
+			expect(process.env.HOT_TEST_KEY).toBe("v1");
+			writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ env: {} }));
+			const deadline = Date.now() + 1_500;
+			while (process.env.HOT_TEST_KEY !== undefined && Date.now() < deadline) {
+				await new Promise((r) => setTimeout(r, 20));
+			}
+			expect(process.env.HOT_TEST_KEY).toBeUndefined();
+		} finally {
+			stop();
+			if (origWatch === undefined) delete process.env.NYCODE_SETTINGS_WATCH_INTERVAL_MS;
+			else process.env.NYCODE_SETTINGS_WATCH_INTERVAL_MS = origWatch;
+			if (origHot === undefined) delete process.env.HOT_TEST_KEY;
+			else process.env.HOT_TEST_KEY = origHot;
+		}
+	});
 });

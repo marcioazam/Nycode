@@ -86,7 +86,27 @@ These variables are read by Nycode itself:
 | `NYCODE_SELF_UPDATE_COMMAND` | Command `nycode update` runs to update Nycode itself, split on whitespace, with `{packageName}`, `{version}`, and `{installSpec}` placeholders. Takes precedence over the `selfUpdateCommand` setting. See [Custom update command](cli.md#custom-update-command) |
 | `NYCODE_TELEMETRY` | Override provider attribution headers (there is no install report): `1`/`true`/`yes` or `0`/`false`/`no` |
 | `NYCODE_CODEMODE_MAX_WORKERS` | Maximum codemode workers alive at once across all sessions in the process; default `2`. Each worker's script may use up to 256 MB. Raise it when one process runs several sessions, such as in-process subagents. Further scripts wait for a free worker. See [Codemode](codemode.md) |
+| `NYCODE_AGENT_PERMISSIONS` | Per-agent permission layer, written by the subagent extension from an agent's `permissions:` frontmatter into its child's environment: a JSON object or an array of objects `{allow, ask, deny, mode}` with `mode` `default`, `dontAsk` or `plan`. It only narrows the session; an unreadable value fails closed. See [Settings](settings.md#per-agent-permissions-nycode_agent_permissions) |
+| `NYCODE_SUBAGENT_MAX_TURNS`, `NYCODE_SUBAGENT_MAX_TURNS_SUMMARY` | Set by the parent on a subagent child whose agent has `maxTurns` and asks for the final summary (`summarizeOnMaxTurns: true` or `experimental.subagentMaxTurnsSummary`): the cap `N` and `1`. Turn N+1 then has tools disabled and writes a done / pending / next steps summary. Not meant to be set by hand |
+| `NYCODE_CACHE_AFFINITY_KEY` | Set by the parent on subagent children with `experimental.subagentCacheAffinity`: the root session id the child sends as its prompt cache key instead of its own session id |
+| `NYCODE_MCP_AUTO_CODEMODE` | Set to `0` to turn `autoEnableCodemode` off over the MCP config files for one run; with `NYCODE_MCP_TOOL_SEARCH=1` it gives the `tool_search`-only arm. Any other value leaves the setting as it is. See [MCP](mcp.md) |
 | `NYCODE_CACHE_RETENTION` | Set to `long` for extended provider prompt caching where supported |
+| `NYCODE_STREAM_IDLE_MS` | Abort an Anthropic or OpenAI-completions response stream that sends nothing for this many ms; the error is retried like other timeouts. Off by default |
+| `NYCODE_LEAK_HEAL` | Set to `1` to retry an empty or failed response before any content and to move leaked `<think>`/DSML markup out of the answer text, for providers other than `anthropic` and `openai`. Off by default |
+| `NYCODE_BASH_MINIMIZE` | Set to `1` to condense verbose output of test runners, `cargo`, package installs, builds and `git` (passing and progress lines dropped, failure lines always kept, repeated lines collapsed) before the model sees it; the raw output is saved and its path shown. Commands with a pipe or redirect are left alone. Off by default |
+| `NYCODE_READ_SUPERSEDE` | Set to `1` to replace, before each prompt, `read` results whose lines a later read of the same file covers with a short notice, when the 5-minute message cache has expired or the saving outweighs rewriting the cached suffix. The session file keeps the original results. Off by default |
+| `NYCODE_SHAKE` | Set to `1` so threshold compaction first moves old text tool results of 1500+ estimated tokens (outside `keepRecentTokens`) to output files and points to them; when that brings the context under the threshold, no summary is requested. Off by default |
+| `NYCODE_LSP_LEDGER` | Set to `1` so the post-edit LSP text reports only errors not already shown for that file; a fixed error is forgotten and reported again if it returns. Off by default |
+| `NYCODE_LSP_SYMBOL` | Set to `1` to add an optional `symbol` parameter to `lsp_hover`, `lsp_definition` and `lsp_references`: the symbol's offset on the given line replaces `character`. Off by default |
+| `NYCODE_SUBAGENT_TYPED` | Set to `1` to add `isolated` (run that call in a git worktree) and `outputSchema` (JSON Schema the final answer must match; the result becomes that JSON or a failure) to the `subagent` tool, in single mode and per `tasks[]` item. Off by default |
+| `NYCODE_WEB_SEARCH_BACKEND` | `searxng`, `brave`, `tavily` or `exa`: registers `web_search` on that REST API instead of DuckDuckGo, when its key is set (`BRAVE_API_KEY`, `TAVILY_API_KEY`, `EXA_API_KEY`) or, for SearXNG, `NYCODE_SEARXNG_URL` (a public instance: private addresses stay blocked). Unset by default |
+| `NYCODE_WEB_ALTERNATE` | Set to `1` so `web_fetch` reads the markdown a page links with `<link rel="alternate" type="text/markdown">`, and the site's `/llms.txt` when the page renders to an empty shell. Off by default |
+| `NYCODE_SECRETS_OBFUSCATE` | Set to `1` so requests to the model carry `«secret:…»` placeholders instead of secrets (long random values of sensitive-looking environment variables, collected once per session, plus `sk-…`, `ghp_…`, `github_pat_…`, `xox…-`, `AKIA…`, `AIza…`, private key blocks and URL passwords) and tool arguments get the real values back before the tool runs. Placeholders are keyed by `<agent dir>/secret-placeholder.key`. Off by default |
+| `NYCODE_STRUCTURED_READ` | Set to `1` so `read` understands `db.sqlite` (schema and row counts) and `db.sqlite:<table>` (rows, paged by offset/limit, read-only through `node:sqlite`), `data.json?q=.a[0].b` (the value at that path; a JSON file over the read limit without `?q=` gets an outline), and `pkg.zip` / `x.tar(.gz)` (member list) or `pkg.zip:<member>` (that member's text). Off by default |
+| `NYCODE_EDIT_MODE` | Set to `hashline` so `read` shows each line as `N#TAG\|text` (line number and a 4-hex hash) and an `edit_lines` tool replaces a line range checked against those tags; tags copied into `edit` text are stripped. Unset by default (the `edit` tool's oldText/newText) until `npm run eval:edit -w packages/evals` shows the extra input pays off |
+| `NYCODE_DAP` | Set to `1` to register the `debug` tool (Debug Adapter Protocol: launch, breakpoints, step, stack, variables, evaluate). It is `deferred`, so it costs no tokens until `tool_search` loads it. Adapters: `python` (`python3 -m debugpy.adapter`), `lldb` (`lldb-dap`) and those in `<agent dir>/dap.json` (`{"adapters": {name: {command, args, launch}}}`); project files cannot add adapters. Off by default |
+| `NYCODE_STREAM_EDIT_GUARD` | Set to `1` to stop an `edit` while it streams once a complete `oldText` is absent from the file, then restart the turn with the reason (twice per user turn). Off by default |
+| `NYCODE_GENERATED_GUARD` | Set to `1` to refuse the first `edit`/`write` of a file whose first lines carry a generated-file banner (`@generated`, `DO NOT EDIT`); repeating the call proceeds. Off by default |
 | `NYCODE_MODEL_CATALOG_URL` | Base URL of a model catalog server (`/api/models/providers/<provider>`). Unset by default: nycode uses only the bundled model data and requests no remote catalog |
 | `NYCODE_SHARE_VIEWER_URL` | Viewer base URL for `/share`; unset by default, so `/share` returns only the gist link |
 | `NYCODE_RADIUS_GATEWAY` | Origin of the Radius gateway. There is no default gateway: without it the built-in `radius` provider does not exist and `/bug` offers only the zip export. Custom gateways can also be configured in `models.json` |
@@ -121,6 +141,36 @@ Every variable below overrides the `settings.json` key in the second column; the
 | `NYCODE_SOUND_NOTIFY` | `notify.sound` |
 | `NYCODE_UI_STATE`, `NYCODE_REDUCED_MOTION`, `NYCODE_NERD_FONT`, `NYCODE_ASCII_ICONS` | `terminal.uiState`, `.reducedMotion`, `.nerdFont`, `.asciiIcons` |
 | `NYCODE_MCP_CONFIG` | `mcp.configPath` |
+
+Experimental flags (all off by default; the variable wins over the file; described in [Settings](settings.md#experimental-flags)):
+
+| Variable | Setting |
+|----------|---------|
+| `NYCODE_EXP_PRUNE_TOOL_RESULTS` | `experimental.pruneToolResults` |
+| `NYCODE_EXP_FREEZE_MEMORY` | `experimental.freezeMemorySnapshot` |
+| `NYCODE_EXP_IMAGE_OFFLOAD` | `experimental.imageOffloadOnOverflow` |
+| `NYCODE_EXP_LOOP_GUARD` | `experimental.loopGuard` |
+| `NYCODE_EXP_EMPTY_RETRY` | `experimental.emptyResponseRetry` |
+| `NYCODE_EXP_SESSION_SEARCH` | `experimental.sessionSearch` |
+| `NYCODE_EXP_CONTEXT_DELTA` | `experimental.anchoredContextDelta` |
+| `NYCODE_EXP_SUBAGENT_FORK` | `experimental.subagentForkContext` |
+| `NYCODE_EXP_SUBAGENT_SCHEMA` | `experimental.subagentOutputSchema` |
+| `NYCODE_EXP_CHECKPOINT_SHELL` | `experimental.checkpointShellChanges` |
+| `NYCODE_EXP_COMPACT_PRECOMPUTE` | `experimental.compactPrecompute` |
+| `NYCODE_EXP_GOAL_SESSION_JUDGE` | `experimental.goalSessionJudge` |
+| `NYCODE_EXP_GOAL_STALL` | `experimental.goalStallOnRepeat` |
+| `NYCODE_EXP_OUTPUT_CONTINUE` | `experimental.outputTokenContinue` |
+| `NYCODE_EXP_MAXTURNS_SUMMARY` | `experimental.subagentMaxTurnsSummary` |
+| `NYCODE_EXP_EDIT_MISS_HINT` | `experimental.editMissHint` |
+| `NYCODE_EXP_HIDE_DENIED_TOOLS` | `experimental.hideDeniedTools` |
+| `NYCODE_EXP_OPENAI_LOW_VERBOSITY` | `experimental.openaiLowVerbosity` |
+| `NYCODE_EXP_GPT_PROMPT` | `experimental.gptPrompt` |
+| `NYCODE_EXP_APPLY_PATCH` | `experimental.applyPatch` |
+| `NYCODE_EXP_FORK_NOTICE` | `experimental.forkNotice` |
+| `NYCODE_EXP_MODEL_IDENTITY` | `experimental.modelIdentity` |
+| `NYCODE_EXP_COMPACT_RUNS` | `experimental.compactRunsCheckpoint` |
+| `NYCODE_EXP_SUBAGENT_CACHE_AFFINITY` | `experimental.subagentCacheAffinity` |
+| `NYCODE_EXP_INSTRUCTION_DIFF` | `experimental.instructionDiff` |
 
 `NYCODE_DISABLE_TERMINAL_TITLE`, `NYCODE_SUBAGENT`, `NYCODE_SUBAGENT_DEPTH` and `NYCODE_PLAN_READONLY` have no settings key: the first is a switch for automation and the others mark child processes (`NYCODE_PLAN_READONLY=1`: spawned from plan mode, so bash keeps the plan allowlist and edit/write are blocked).
 

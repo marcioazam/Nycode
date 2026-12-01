@@ -18,7 +18,9 @@ import {
 	toToolDeclaration,
 	validateToolArguments,
 } from "@nycode/ai";
+import { filterProviderReplayMessages } from "./replay-policy.ts";
 import { getDefaultStreamFn } from "./stream-fn.ts";
+import { formatToolNotFoundMessage, resolveToolAlias } from "./tool-not-found.ts";
 import type {
 	AgentContext,
 	AgentEvent,
@@ -30,6 +32,7 @@ import type {
 	AgentToolResult,
 	PrepareNextTurnContext,
 	StreamFn,
+	ToolConcurrency,
 } from "./types.ts";
 
 export type AgentEventSink = (event: AgentEvent) => Promise<void> | void;
@@ -39,6 +42,115 @@ export type AgentEventSink = (event: AgentEvent) => Promise<void> | void;
  * overrides it field by field.
  */
 export const DEFAULT_AGENT_IDENTITY: ClientIdentity = { attribution: NYCODE_ATTRIBUTION };
+export const MAX_TOOL_CALL_ID_LENGTH = 40;
+
+let mintedToolCallCounter = 0;
+
+function mintToolCallId(): string {
+	mintedToolCallCounter += 1;
+	return `call_${Date.now().toString(36)}_${mintedToolCallCounter.toString(36)}`.slice(0, MAX_TOOL_CALL_ID_LENGTH);
+}
+
+function appendDuplicateSuffix(baseId: string, suffix: string, maxLength = MAX_TOOL_CALL_ID_LENGTH): string {
+	const safeBase = baseId.replace(/[^a-zA-Z0-9_-]/g, "_") || "call";
+	const maxBaseLen = Math.max(1, maxLength - suffix.length);
+	return `${safeBase.slice(0, maxBaseLen)}${suffix}`;
+}
+
+function collectExistingToolCallIds(messages: readonly AgentMessage[]): Set<string> {
+	const ids = new Set<string>();
+	for (const msg of messages) {
+		if (msg.role !== "assistant" || !Array.isArray(msg.content)) continue;
+		for (const block of msg.content) {
+			if (block.type === "toolCall" && block.id.trim().length > 0) {
+				ids.add(block.id);
+			}
+		}
+	}
+	return ids;
+}
+
+/**
+ * Ensure every `toolCall` in `message` has a non-empty ID that does not collide within
+ * the batch or with any `dispatchedIds` from earlier turns, keeping IDs `<= 40` chars
+ * when minting or appending `_dupN`. Leaves well-formed unique IDs completely untouched.
+ */
+export function ensureUniqueToolCallIds(message: AssistantMessage, dispatchedIds: Set<string>): AssistantMessage {
+	const reservedInBatch = new Set<string>();
+	for (const block of message.content) {
+		if (block.type === "toolCall" && block.id.trim().length > 0) {
+			reservedInBatch.add(block.id);
+		}
+	}
+	const seen = new Set<string>();
+	let changed = false;
+	const nextContent = message.content.map((block) => {
+		if (block.type !== "toolCall") return block;
+		const trimmed = block.id.trim();
+		if (trimmed.length > 0 && !seen.has(trimmed) && !dispatchedIds.has(trimmed)) {
+			seen.add(trimmed);
+			dispatchedIds.add(trimmed);
+			if (trimmed === block.id) return block;
+			changed = true;
+			return { ...block, id: trimmed };
+		}
+		changed = true;
+		let candidate: string;
+		if (trimmed.length > 0) {
+			let suffixNum = 1;
+			candidate = appendDuplicateSuffix(trimmed, `_dup${suffixNum}`);
+			while (seen.has(candidate) || reservedInBatch.has(candidate) || dispatchedIds.has(candidate)) {
+				suffixNum += 1;
+				candidate = appendDuplicateSuffix(trimmed, `_dup${suffixNum}`);
+			}
+		} else {
+			do {
+				candidate = mintToolCallId();
+			} while (seen.has(candidate) || reservedInBatch.has(candidate) || dispatchedIds.has(candidate));
+		}
+		seen.add(candidate);
+		dispatchedIds.add(candidate);
+		return { ...block, id: candidate };
+	});
+	return changed ? { ...message, content: nextContent } : message;
+}
+
+/** Default sliding-window concurrency cap for parallel tool spans. */
+export const DEFAULT_MAX_PARALLEL_TOOL_CALLS = 10;
+/** Automatic continuations after a `length` stop when `NYCODE_OUTPUT_TOKEN_CONTINUE=1` and the config sets no cap. */
+export const DEFAULT_OUTPUT_CONTINUATIONS = 2;
+export const OUTPUT_TOKEN_CONTINUE_PROMPT =
+	"Output token limit hit. Resume directly — no apology, no recap of what you were doing. Pick up mid-thought if that is where the cut happened. Break remaining work into smaller pieces.";
+
+const POLLING_EXEMPT_TOOLS = new Set(["wait", "sleep", "poll"]);
+
+function canonicalJsonString(value: unknown): string {
+	if (value === null || typeof value !== "object") {
+		return JSON.stringify(value) ?? "null";
+	}
+	if (Array.isArray(value)) {
+		return `[${value.map((item) => canonicalJsonString(item)).join(",")}]`;
+	}
+	const record = value as Record<string, unknown>;
+	const keys = Object.keys(record).sort();
+	return `{${keys
+		.filter((k) => record[k] !== undefined)
+		.map((k) => `${JSON.stringify(k)}:${canonicalJsonString(record[k])}`)
+		.join(",")}}`;
+}
+
+function isExemptFromLoopStreak(toolName: string, args: unknown): boolean {
+	if (POLLING_EXEMPT_TOOLS.has(toolName.toLowerCase())) return true;
+	if (
+		toolName === "subagent" &&
+		typeof args === "object" &&
+		args !== null &&
+		(args as Record<string, unknown>).status === true
+	) {
+		return true;
+	}
+	return false;
+}
 
 /**
  * Start an agent loop with a new prompt message.
@@ -181,6 +293,11 @@ async function runLoop(
 	let config = initialConfig;
 	let lastCompletedTurn: PrepareNextTurnContext | undefined;
 	let explicitContinuation = false;
+	let lastToolCallSig: string | undefined;
+	let identicalToolCallStreak = 0;
+	let loopWarningsEmitted = 0;
+	let outputContinuationsUsed = 0;
+	const dispatchedToolCallIds = collectExistingToolCallIds(initialContext.messages);
 	// Check for steering messages at start (user may have typed while waiting)
 	let pendingMessages: AgentMessage[] = (await config.getSteeringMessages?.()) || [];
 
@@ -248,7 +365,26 @@ async function runLoop(
 			}
 
 			// Stream assistant response
-			const message = await streamAssistantResponse(currentContext, config, signal, emit, streamFunction);
+			// `toolChoice` applies to this request only, unlike the model and thinking level.
+			const requestConfig =
+				requestUpdate?.toolChoice === undefined ? config : { ...config, toolChoice: requestUpdate.toolChoice };
+			const streamedMessage = await streamAssistantResponse(
+				currentContext,
+				requestConfig,
+				signal,
+				emit,
+				streamFunction,
+			);
+			const message =
+				streamedMessage.stopReason === "error" || streamedMessage.stopReason === "aborted"
+					? streamedMessage
+					: ensureUniqueToolCallIds(streamedMessage, dispatchedToolCallIds);
+			if (
+				message !== streamedMessage &&
+				currentContext.messages[currentContext.messages.length - 1] === streamedMessage
+			) {
+				currentContext.messages[currentContext.messages.length - 1] = message;
+			}
 			newMessages.push(message);
 
 			if (message.stopReason === "error" || message.stopReason === "aborted") {
@@ -269,14 +405,44 @@ async function runLoop(
 
 			const toolResults: ToolResultMessage[] = [];
 			hasMoreToolCalls = false;
+			// Only consecutive `length` stops count toward the continuation cap.
+			if (message.stopReason !== "length") outputContinuationsUsed = 0;
 			if (toolCalls.length > 0) {
+				const loopWarningEnabled = config.enableLoopWarning ?? envFlag("NYCODE_DISABLE_LOOP_WARNING") !== "1";
+				const loopThreshold = Math.max(2, config.loopWarningThreshold ?? 3);
+				const maxLoopWarnings = Math.max(0, config.maxLoopWarnings ?? 3);
+				const streakWarningsById = new Map<string, string>();
+				if (loopWarningEnabled && message.stopReason !== "length") {
+					for (const tc of toolCalls) {
+						if (isExemptFromLoopStreak(tc.name, tc.arguments)) {
+							lastToolCallSig = undefined;
+							identicalToolCallStreak = 0;
+							continue;
+						}
+						const sig = `${tc.name}:${canonicalJsonString(tc.arguments ?? {})}`;
+						if (sig === lastToolCallSig) {
+							identicalToolCallStreak++;
+						} else {
+							lastToolCallSig = sig;
+							identicalToolCallStreak = 1;
+						}
+						if (identicalToolCallStreak >= loopThreshold && loopWarningsEmitted < maxLoopWarnings) {
+							loopWarningsEmitted++;
+							streakWarningsById.set(
+								tc.id,
+								`<system-reminder>Repeated identical tool call "${tc.name}" (${identicalToolCallStreak}x in a row with identical arguments). Verify whether state changed or adjust your strategy instead of repeating the same call.</system-reminder>`,
+							);
+						}
+					}
+				}
+
 				// A "length" stop means the output was cut off by the token limit, so
 				// every tool call in the message may carry truncated arguments. Fail
 				// them all instead of executing potentially borked calls.
 				const executedToolBatch =
 					message.stopReason === "length"
 						? await failToolCallsFromTruncatedMessage(toolCalls, emit)
-						: await executeToolCalls(currentContext, message, config, signal, emit);
+						: await executeToolCalls(currentContext, message, config, signal, emit, streakWarningsById);
 				toolResults.push(...executedToolBatch.messages);
 				hasMoreToolCalls = !executedToolBatch.terminate;
 
@@ -302,6 +468,26 @@ async function runLoop(
 
 			explicitContinuation = decision?.action === "continue";
 			pendingMessages = (await config.getSteeringMessages?.()) || [];
+			const maxContinuations =
+				config.maxOutputTokenContinuations ??
+				(envFlag("NYCODE_OUTPUT_TOKEN_CONTINUE") === "1" ? DEFAULT_OUTPUT_CONTINUATIONS : 0);
+			const truncatedText =
+				message.stopReason === "length" && toolCalls.length === 0 && pendingMessages.length === 0;
+			if (truncatedText && maxContinuations > 0 && outputContinuationsUsed >= maxContinuations) {
+				// At the cap the turn ends with a cut-off answer; say so on the message, in place so that `turn_end` and
+				// `agent_end` carry it (the message was already streamed and persisted without it).
+				message.errorMessage = `Response still truncated after ${maxContinuations} output token limit continuations`;
+			}
+			if (truncatedText && outputContinuationsUsed < maxContinuations) {
+				outputContinuationsUsed++;
+				pendingMessages = [
+					{
+						role: "user",
+						content: [{ type: "text", text: OUTPUT_TOKEN_CONTINUE_PROMPT }],
+						timestamp: Date.now(),
+					},
+				];
+			}
 			if (hasMoreToolCalls || pendingMessages.length > 0) {
 				explicitContinuation = false;
 			}
@@ -401,7 +587,7 @@ async function streamAssistantResponse(
 	}
 
 	// Convert to LLM-compatible messages (AgentMessage[] → Message[])
-	const llmMessages = await config.convertToLlm(messages);
+	const llmMessages = filterProviderReplayMessages(await config.convertToLlm(messages));
 
 	const llmContext = normalizeContext({ messages: llmMessages });
 
@@ -500,7 +686,7 @@ async function failToolCallsFromTruncatedMessage(
 		const finalized: FinalizedToolCallOutcome = {
 			toolCall,
 			result: createErrorToolResult(
-				`Tool call "${toolCall.name}" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.`,
+				`Tool call "${toolCall.name}" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments. Break large payloads into smaller tool calls.`,
 			),
 			isError: true,
 		};
@@ -514,6 +700,14 @@ async function failToolCallsFromTruncatedMessage(
 
 /**
  * Execute tool calls from an assistant message.
+ *
+ * In `"parallel"` mode (the default), contiguous parallel-eligible calls form spans bounded by
+ * `maxParallelToolCalls` (default 10), while tools whose `executionMode` is `"sequential"` act as
+ * barriers that execute alone between spans. `executionMode` is resolved dynamically as each span
+ * begins, so mutations to `currentContext.tools` by an earlier span take effect immediately.
+ *
+ * If an unexpected error escapes mid-batch, synthetic `isError: true` tool results are emitted for
+ * every unsettled tool call so the transcript never retains orphaned `toolCall` blocks.
  */
 async function executeToolCalls(
 	currentContext: AgentContext,
@@ -521,15 +715,180 @@ async function executeToolCalls(
 	config: AgentLoopConfig,
 	signal: AbortSignal | undefined,
 	emit: AgentEventSink,
+	streakWarningsById?: ReadonlyMap<string, string>,
 ): Promise<ExecutedToolCallBatch> {
 	const toolCalls = assistantMessage.content.filter((c) => c.type === "toolCall");
-	const hasSequentialToolCall = toolCalls.some(
-		(tc) => currentContext.tools?.find((t) => t.name === tc.name)?.executionMode === "sequential",
-	);
-	if (config.toolExecution === "sequential" || hasSequentialToolCall) {
-		return executeToolCallsSequential(currentContext, assistantMessage, toolCalls, config, signal, emit);
+	const startedIds = new Set<string>();
+	const endedIds = new Set<string>();
+	const finalizedById = new Map<string, FinalizedToolCallOutcome>();
+	const messagesById = new Map<string, ToolResultMessage>();
+
+	const trackedEmit: AgentEventSink = async (event) => {
+		if (event.type === "tool_execution_start") startedIds.add(event.toolCallId);
+		else if (event.type === "tool_execution_end") endedIds.add(event.toolCallId);
+		await emit(event);
+	};
+
+	const recordSpanOutcome = (spanOutcomes: FinalizedToolCallOutcome[], spanMessages: ToolResultMessage[]) => {
+		for (let i = 0; i < spanOutcomes.length; i++) {
+			const outcome = spanOutcomes[i]!;
+			const message = spanMessages[i]!;
+			finalizedById.set(outcome.toolCall.id, outcome);
+			messagesById.set(outcome.toolCall.id, message);
+		}
+	};
+
+	const isSequentialTool = (tc: AgentToolCall): boolean =>
+		currentContext.tools?.find((t) => t.name === tc.name)?.executionMode === "sequential";
+	const maxConcurrency = Math.max(1, Math.trunc(config.maxParallelToolCalls ?? DEFAULT_MAX_PARALLEL_TOOL_CALLS));
+
+	try {
+		// mixedBatchGrouping: false keeps the old rule: one sequential tool makes the whole batch sequential.
+		const wholeBatchParallel = config.mixedBatchGrouping === false && !toolCalls.some(isSequentialTool);
+		if (wholeBatchParallel && toolCalls.length > 1) {
+			return await executeToolCallsParallelSpan(
+				currentContext,
+				assistantMessage,
+				toolCalls,
+				maxConcurrency,
+				config,
+				signal,
+				trackedEmit,
+				streakWarningsById,
+				recordSpanOutcome,
+			);
+		}
+		if (config.toolExecution === "sequential" || config.mixedBatchGrouping === false) {
+			const batch = await executeToolCallsSequentialSpan(
+				currentContext,
+				assistantMessage,
+				toolCalls,
+				config,
+				signal,
+				trackedEmit,
+				streakWarningsById,
+				recordSpanOutcome,
+			);
+			return batch;
+		}
+
+		const allFinalized: FinalizedToolCallOutcome[] = [];
+		const allMessages: ToolResultMessage[] = [];
+
+		let index = 0;
+		while (index < toolCalls.length) {
+			const current = toolCalls[index]!;
+			if (isSequentialTool(current)) {
+				const single = await executeToolCallsSequentialSpan(
+					currentContext,
+					assistantMessage,
+					[current],
+					config,
+					signal,
+					trackedEmit,
+					streakWarningsById,
+					recordSpanOutcome,
+				);
+				allFinalized.push(...single.outcomes);
+				allMessages.push(...single.messages);
+				index += 1;
+				continue;
+			}
+
+			const parallelSpan: AgentToolCall[] = [current];
+			index += 1;
+			while (index < toolCalls.length && !isSequentialTool(toolCalls[index]!)) {
+				parallelSpan.push(toolCalls[index]!);
+				index += 1;
+			}
+
+			const spanResult =
+				parallelSpan.length === 1
+					? await executeToolCallsSequentialSpan(
+							currentContext,
+							assistantMessage,
+							parallelSpan,
+							config,
+							signal,
+							trackedEmit,
+							streakWarningsById,
+							recordSpanOutcome,
+						)
+					: await executeToolCallsParallelSpan(
+							currentContext,
+							assistantMessage,
+							parallelSpan,
+							maxConcurrency,
+							config,
+							signal,
+							trackedEmit,
+							streakWarningsById,
+							recordSpanOutcome,
+						);
+			allFinalized.push(...spanResult.outcomes);
+			allMessages.push(...spanResult.messages);
+		}
+
+		return {
+			messages: allMessages,
+			terminate: shouldTerminateToolBatch(allFinalized),
+		};
+	} catch (unexpectedError) {
+		const errText = unexpectedError instanceof Error ? unexpectedError.message : String(unexpectedError);
+		const recoveredOutcomes: FinalizedToolCallOutcome[] = [];
+		const recoveredMessages: ToolResultMessage[] = [];
+
+		for (const toolCall of toolCalls) {
+			const existingOutcome = finalizedById.get(toolCall.id);
+			const existingMessage = messagesById.get(toolCall.id);
+			if (existingOutcome && existingMessage) {
+				recoveredOutcomes.push(existingOutcome);
+				recoveredMessages.push(existingMessage);
+				continue;
+			}
+			const synthetic: FinalizedToolCallOutcome = existingOutcome ?? {
+				toolCall,
+				result: createErrorToolResult(
+					`Tool call "${toolCall.name}" aborted due to unexpected internal error: ${errText}`,
+				),
+				isError: true,
+			};
+			if (!startedIds.has(toolCall.id)) {
+				try {
+					await trackedEmit({
+						type: "tool_execution_start",
+						toolCallId: toolCall.id,
+						toolName: toolCall.name,
+						args: toolCall.arguments,
+					});
+				} catch {
+					// Preserve synthetic transcript recovery even when an event listener fails.
+				}
+			}
+			if (!endedIds.has(toolCall.id)) {
+				try {
+					await emitToolExecutionEnd(synthetic, trackedEmit);
+				} catch {
+					// Preserve synthetic transcript recovery even when an event listener fails.
+				}
+			}
+			const message = existingMessage ?? createToolResultMessage(synthetic, streakWarningsById?.get(toolCall.id));
+			if (!existingMessage) {
+				try {
+					await emitToolResultMessage(message, trackedEmit);
+				} catch {
+					// Preserve synthetic transcript recovery even when an event listener fails.
+				}
+			}
+			recoveredOutcomes.push(synthetic);
+			recoveredMessages.push(message);
+		}
+
+		return {
+			messages: recoveredMessages,
+			terminate: shouldTerminateToolBatch(recoveredOutcomes),
+		};
 	}
-	return executeToolCallsParallel(currentContext, assistantMessage, toolCalls, config, signal, emit);
 }
 
 type ExecutedToolCallBatch = {
@@ -537,14 +896,20 @@ type ExecutedToolCallBatch = {
 	terminate: boolean;
 };
 
-async function executeToolCallsSequential(
+type ExecutedToolCallSpan = ExecutedToolCallBatch & {
+	outcomes: FinalizedToolCallOutcome[];
+};
+
+async function executeToolCallsSequentialSpan(
 	currentContext: AgentContext,
 	assistantMessage: AssistantMessage,
 	toolCalls: AgentToolCall[],
 	config: AgentLoopConfig,
 	signal: AbortSignal | undefined,
 	emit: AgentEventSink,
-): Promise<ExecutedToolCallBatch> {
+	streakWarningsById: ReadonlyMap<string, string> | undefined,
+	onRecorded?: (outcomes: FinalizedToolCallOutcome[], messages: ToolResultMessage[]) => void,
+): Promise<ExecutedToolCallSpan> {
 	const finalizedCalls: FinalizedToolCallOutcome[] = [];
 	const messages: ToolResultMessage[] = [];
 
@@ -577,26 +942,55 @@ async function executeToolCallsSequential(
 		}
 
 		await emitToolExecutionEnd(finalized, emit);
-		const toolResultMessage = createToolResultMessage(finalized);
+		const toolResultMessage = createToolResultMessage(finalized, streakWarningsById?.get(toolCall.id));
 		await emitToolResultMessage(toolResultMessage, emit);
 		finalizedCalls.push(finalized);
 		messages.push(toolResultMessage);
+		onRecorded?.([finalized], [toolResultMessage]);
 	}
 
 	return {
+		outcomes: finalizedCalls,
 		messages,
 		terminate: shouldTerminateToolBatch(finalizedCalls),
 	};
 }
 
-async function executeToolCallsParallel(
+function createChildAbortScope(parentSignal: AbortSignal | undefined): {
+	signal: AbortSignal;
+	dispose: () => void;
+} {
+	const controller = new AbortController();
+	if (!parentSignal) {
+		return { signal: controller.signal, dispose: () => {} };
+	}
+	if (parentSignal.aborted) {
+		controller.abort(parentSignal.reason);
+		return { signal: controller.signal, dispose: () => {} };
+	}
+	const onParentAbort = () => {
+		controller.abort(parentSignal.reason);
+	};
+	parentSignal.addEventListener("abort", onParentAbort, { once: true });
+	return {
+		signal: controller.signal,
+		dispose: () => {
+			parentSignal.removeEventListener("abort", onParentAbort);
+		},
+	};
+}
+
+async function executeToolCallsParallelSpan(
 	currentContext: AgentContext,
 	assistantMessage: AssistantMessage,
 	toolCalls: AgentToolCall[],
+	maxConcurrency: number,
 	config: AgentLoopConfig,
 	signal: AbortSignal | undefined,
 	emit: AgentEventSink,
-): Promise<ExecutedToolCallBatch> {
+	streakWarningsById: ReadonlyMap<string, string> | undefined,
+	onRecorded?: (outcomes: FinalizedToolCallOutcome[], messages: ToolResultMessage[]) => void,
+): Promise<ExecutedToolCallSpan> {
 	const finalizedCalls: FinalizedToolCallEntry[] = [];
 
 	for (const toolCall of toolCalls) {
@@ -608,62 +1002,143 @@ async function executeToolCallsParallel(
 		});
 
 		const preparation = await prepareToolCall(currentContext, assistantMessage, toolCall, config, signal);
-		if (preparation.kind === "immediate") {
-			const finalized = {
-				toolCall,
-				result: preparation.result,
-				isError: preparation.isError,
-			} satisfies FinalizedToolCallOutcome;
-			await emitToolExecutionEnd(finalized, emit);
-			finalizedCalls.push(finalized);
+		if (preparation.kind === "prepared") {
+			finalizedCalls.push({
+				kind: "deferred",
+				run: createParallelToolRun(currentContext, assistantMessage, preparation, config, signal, emit),
+				concurrency: preparation.tool.concurrency ?? "shared",
+			});
 			continue;
 		}
+		const finalized = {
+			toolCall,
+			result: preparation.result,
+			isError: preparation.isError,
+		} satisfies FinalizedToolCallOutcome;
+		await emitToolExecutionEnd(finalized, emit);
+		finalizedCalls.push({ kind: "done", outcome: finalized });
+	}
 
-		finalizedCalls.push(async () => {
-			if (signal?.aborted) {
-				const finalized = {
-					toolCall,
-					result: createErrorToolResult("Operation aborted"),
-					isError: true,
-				} satisfies FinalizedToolCallOutcome;
-				await emitToolExecutionEnd(finalized, emit);
-				return finalized;
-			}
-			const executed = await executePreparedToolCall(preparation, signal, emitToolExecutionUpdate(toolCall, emit));
+	const orderedFinalizedCalls = await scheduleParallelToolRuns(finalizedCalls, maxConcurrency);
+	const messages: ToolResultMessage[] = [];
+	for (const finalized of orderedFinalizedCalls) {
+		const toolResultMessage = createToolResultMessage(finalized, streakWarningsById?.get(finalized.toolCall.id));
+		await emitToolResultMessage(toolResultMessage, emit);
+		messages.push(toolResultMessage);
+		onRecorded?.([finalized], [toolResultMessage]);
+	}
+
+	return {
+		outcomes: orderedFinalizedCalls,
+		messages,
+		terminate: shouldTerminateToolBatch(orderedFinalizedCalls),
+	};
+}
+
+/**
+ * Run the deferred calls of a parallel batch, at most `limit` at a time, in batch order. Shared runs overlap;
+ * an exclusive run waits for every earlier run and holds back every later one. After the first failure no new
+ * run starts, and the error is rethrown only once the in-flight runs settle: the caller recovers the batch and
+ * moves on, so no tool may still be running behind it.
+ */
+async function scheduleParallelToolRuns(
+	entries: FinalizedToolCallEntry[],
+	limit: number,
+): Promise<FinalizedToolCallOutcome[]> {
+	const results = new Array<FinalizedToolCallOutcome>(entries.length);
+	const inFlight = new Set<Promise<void>>();
+	let failure: { error: unknown } | undefined;
+	const start = (index: number, run: () => Promise<FinalizedToolCallOutcome>): void => {
+		const task: Promise<void> = run()
+			.then(
+				(outcome) => {
+					results[index] = outcome;
+				},
+				(error: unknown) => {
+					failure ??= { error };
+				},
+			)
+			.finally(() => inFlight.delete(task));
+		inFlight.add(task);
+	};
+
+	for (let index = 0; index < entries.length && !failure; index++) {
+		const entry = entries[index]!;
+		if (entry.kind === "done") {
+			results[index] = entry.outcome;
+			continue;
+		}
+		if (entry.concurrency === "exclusive") {
+			await Promise.all(inFlight);
+			if (failure) break;
+			start(index, entry.run);
+			await Promise.all(inFlight);
+			continue;
+		}
+		while (inFlight.size >= Math.max(1, limit)) await Promise.race(inFlight);
+		if (failure) break;
+		start(index, entry.run);
+	}
+	await Promise.all(inFlight);
+	if (failure) throw failure.error;
+	return results;
+}
+
+/** The deferred execution of one prepared call of a parallel batch. */
+function createParallelToolRun(
+	currentContext: AgentContext,
+	assistantMessage: AssistantMessage,
+	preparation: PreparedToolCall,
+	config: AgentLoopConfig,
+	signal: AbortSignal | undefined,
+	emit: AgentEventSink,
+): () => Promise<FinalizedToolCallOutcome> {
+	const { toolCall } = preparation;
+	return async () => {
+		if (signal?.aborted) {
+			const finalized = {
+				toolCall,
+				result: createErrorToolResult("Operation aborted"),
+				isError: true,
+			} satisfies FinalizedToolCallOutcome;
+			await emitToolExecutionEnd(finalized, emit);
+			return finalized;
+		}
+		// Each parallel call gets its own child AbortController linked one-way from the turn signal,
+		// so one tool's error or local timeout never aborts its siblings.
+		const childAbort = createChildAbortScope(signal);
+		try {
+			const executed = await executePreparedToolCall(
+				preparation,
+				childAbort.signal,
+				emitToolExecutionUpdate(toolCall, emit),
+			);
 			const finalized = await finalizeExecutedToolCall(
 				currentContext,
 				assistantMessage,
 				preparation,
 				executed,
 				config,
-				signal,
+				childAbort.signal,
 			);
 			await emitToolExecutionEnd(finalized, emit);
 			return finalized;
-		});
-	}
-
-	const orderedFinalizedCalls = await Promise.all(
-		finalizedCalls.map((entry) => (typeof entry === "function" ? entry() : Promise.resolve(entry))),
-	);
-	const messages: ToolResultMessage[] = [];
-	for (const finalized of orderedFinalizedCalls) {
-		const toolResultMessage = createToolResultMessage(finalized);
-		await emitToolResultMessage(toolResultMessage, emit);
-		messages.push(toolResultMessage);
-	}
-
-	return {
-		messages,
-		terminate: shouldTerminateToolBatch(orderedFinalizedCalls),
+		} finally {
+			childAbort.dispose();
+		}
 	};
 }
 
 type PreparedToolCall = {
 	kind: "prepared";
+	/** The call as the model made it: the transcript, the events and the tool result keep its name and id. */
 	toolCall: AgentToolCall;
+	/** What the hooks see: the same call under the resolved tool's name (equal to `toolCall` without an alias). */
+	hookToolCall: AgentToolCall;
 	tool: AgentTool<any>;
 	args: unknown;
+	/** Tells the model which name it used when the call resolved through an alias. */
+	aliasNote?: string;
 };
 
 type ImmediateToolCallOutcome = {
@@ -680,12 +1155,14 @@ type ExecutedToolCallOutcome = {
 
 type FinalizedToolCallOutcome = AgentToolCallOutcome;
 
-/** The `beforeToolCall` and `afterToolCall` hooks of {@link AgentLoopConfig}. */
-export type ToolCallHooks = Pick<AgentLoopConfig, "beforeToolCall" | "afterToolCall">;
+/** The `beforeToolCall` and `afterToolCall` hooks and the `toolNameAliases` of {@link AgentLoopConfig}. */
+export type ToolCallHooks = Pick<AgentLoopConfig, "beforeToolCall" | "afterToolCall" | "toolNameAliases">;
 
 type ToolUpdateSink = (partialResult: AgentToolResult<any>) => Promise<void> | void;
 
-type FinalizedToolCallEntry = FinalizedToolCallOutcome | (() => Promise<FinalizedToolCallOutcome>);
+type FinalizedToolCallEntry =
+	| { kind: "done"; outcome: FinalizedToolCallOutcome }
+	| { kind: "deferred"; run: () => Promise<FinalizedToolCallOutcome>; concurrency: ToolConcurrency };
 
 function shouldTerminateToolBatch(finalizedCalls: FinalizedToolCallOutcome[]): boolean {
 	return finalizedCalls.length > 0 && finalizedCalls.every((finalized) => finalized.result.terminate === true);
@@ -722,11 +1199,24 @@ async function prepareToolCall(
 			isError: true,
 		};
 	}
-	const tool = tools.find((t) => t.name === toolCall.name);
+	const exact = tools.find((t) => t.name === toolCall.name);
+	const aliased = exact
+		? undefined
+		: resolveToolAlias(
+				toolCall.name,
+				tools.map((t) => t.name),
+				config.toolNameAliases,
+			);
+	const tool = exact ?? tools.find((t) => t.name === aliased);
 	if (!tool) {
 		return {
 			kind: "immediate",
-			result: createErrorToolResult(`Tool ${toolCall.name} not found`),
+			result: createErrorToolResult(
+				formatToolNotFoundMessage(
+					toolCall.name,
+					tools.map((t) => t.name),
+				),
+			),
 			isError: true,
 		};
 	}
@@ -734,11 +1224,12 @@ async function prepareToolCall(
 	try {
 		const preparedToolCall = prepareToolCallArguments(tool, toolCall);
 		const validatedArgs = validateToolArguments(tool, preparedToolCall);
+		const hookToolCall = aliased === undefined ? toolCall : { ...toolCall, name: tool.name };
 		if (config.beforeToolCall) {
 			const beforeResult = await config.beforeToolCall(
 				{
 					assistantMessage,
-					toolCall,
+					toolCall: hookToolCall,
 					args: validatedArgs,
 					context: currentContext,
 				},
@@ -766,8 +1257,14 @@ async function prepareToolCall(
 		return {
 			kind: "prepared",
 			toolCall,
+			hookToolCall,
 			tool,
 			args: validatedArgs,
+			...(aliased === undefined
+				? {}
+				: {
+						aliasNote: `[Tool "${toolCall.name}" was run as "${tool.name}". Call it as "${tool.name}" from now on.]`,
+					}),
 		};
 	} catch (error) {
 		return {
@@ -875,7 +1372,7 @@ async function finalizeExecutedToolCall(
 			const afterResult = await config.afterToolCall(
 				{
 					assistantMessage,
-					toolCall: prepared.toolCall,
+					toolCall: prepared.hookToolCall,
 					args: prepared.args,
 					result,
 					isError,
@@ -904,6 +1401,10 @@ async function finalizeExecutedToolCall(
 		}
 	}
 
+	if (prepared.aliasNote !== undefined) {
+		result = { ...result, content: [...(result.content ?? []), { type: "text", text: prepared.aliasNote }] };
+	}
+
 	return {
 		toolCall: prepared.toolCall,
 		result,
@@ -930,14 +1431,16 @@ async function emitToolExecutionEnd(finalized: FinalizedToolCallOutcome, emit: A
 	});
 }
 
-function createToolResultMessage(finalized: FinalizedToolCallOutcome): ToolResultMessage {
+function createToolResultMessage(finalized: FinalizedToolCallOutcome, streakWarning?: string): ToolResultMessage {
+	const baseContent = finalized.result.content ?? [];
+	const content = streakWarning ? [...baseContent, { type: "text" as const, text: streakWarning }] : baseContent;
 	return {
 		role: "toolResult",
 		toolCallId: finalized.toolCall.id,
 		toolName: finalized.toolCall.name,
 		// Untyped tools (JS extensions) can return results without content; normalize
 		// so the null never enters session history or provider payloads.
-		content: finalized.result.content ?? [],
+		content,
 		details: finalized.result.details,
 		usage: finalized.result.usage,
 		isError: finalized.isError,
@@ -949,4 +1452,9 @@ function createToolResultMessage(finalized: FinalizedToolCallOutcome): ToolResul
 async function emitToolResultMessage(toolResultMessage: ToolResultMessage, emit: AgentEventSink): Promise<void> {
 	await emit({ type: "message_start", message: toolResultMessage });
 	await emit({ type: "message_end", message: toolResultMessage });
+}
+
+/** An environment flag, or undefined where there is no `process` (browsers, workers). */
+function envFlag(name: string): string | undefined {
+	return typeof process === "undefined" ? undefined : process.env[name];
 }
