@@ -28,6 +28,7 @@ import {
 } from "@nycode/codemode";
 import { getCodemodeWorkerSpecifier, getQuickJSWasmPath } from "../../config.ts";
 import { hoistNestedImages, payloadPrelude, preflightPayloads } from "../../core/codemode/payloads.ts";
+import { callKey, SPECULATIVE_TOOLS, speculate, speculationHost } from "../../core/codemode/speculation.ts";
 import type { ExtensionToolContext, ToolNamespace } from "../../core/extensions/types.ts";
 import type { SessionEntry } from "../../core/session-manager.ts";
 import { formatSize, sliceHead, sliceTail } from "../../core/tools/truncate.ts";
@@ -553,6 +554,12 @@ export async function executeCodemode(
 			isError: true,
 		};
 	}
+	// experimental.codemodeV2: literal read-only calls start now, alongside the sandbox's start-up (audit finding 16).
+	let epoch = 0;
+	const host = options.payloads && ctx ? speculationHost(ctx, signal) : undefined;
+	const speculation = host
+		? speculate(parsed.code, blankLiterals(parsed.code), new Set(callable.map((tool) => tool.name)), host)
+		: undefined;
 	// ALL_TOOLS entries carry the declaration.
 	const guidelines = options.getToolGuidelines?.();
 	const samples = new Map(
@@ -573,7 +580,21 @@ export async function executeCodemode(
 			const callStartedAt = performance.now();
 			// Only tools from ctx.tools are callable, so ctx is set here.
 			if (!ctx) throw new Error("Tool calls need a session");
-			const outcome = await ctx.executeTool(tool.name, args, { signal: callSignal });
+			const readOnly = SPECULATIVE_TOOLS.has(tool.name);
+			const argsRecord = args as Record<string, unknown>;
+			const taken =
+				speculation && host && readOnly
+					? speculation.take(
+							callKey(tool.name, argsRecord),
+							epoch,
+							host.policy(),
+							host.stampOf(tool.name, argsRecord),
+						)
+					: undefined;
+			// A call that may change files makes every earlier speculative result stale.
+			if (!readOnly) epoch++;
+			const outcome =
+				taken?.kind === "hit" ? await taken.result : await ctx.executeTool(tool.name, args, { signal: callSignal });
 			record.id = outcome.toolCall.id;
 			record.durationMs = performance.now() - callStartedAt;
 			if (outcome.isError) {

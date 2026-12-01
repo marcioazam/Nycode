@@ -13,9 +13,11 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	appendArchive,
+	archiveNote,
 	archivePath,
 	materializeBlock,
 	readArchive,
+	recordArchive,
 	searchArchive,
 } from "../../../src/core/context-history/archive.ts";
 import { attributeCacheMisses, type CacheCall, missCounts } from "../../../src/core/context-history/cache-miss.ts";
@@ -86,6 +88,31 @@ describe("compaction archive", () => {
 		expect(readArchive(link)).toEqual([]);
 		expect(() => appendArchive(link, [user("x")], 1)).toThrow();
 		expect(readArchive(join(dir, "missing.ndjson"))).toEqual([]);
+	});
+});
+
+// Achado 19: the archive's outcome has explicit states, and the summary says which one happened.
+describe("archive outcome", () => {
+	it("is confirmed, failed or unavailable, and each state reads differently", () => {
+		const dir = temp();
+		const ok = recordArchive(join(dir, "s.archive.ndjson"), [user("x")], 1);
+		expect(ok).toMatchObject({ kind: "confirmed", foldId: expect.stringMatching(/^b/) });
+		expect(recordArchive(undefined, [user("x")], 1)).toEqual({
+			kind: "unavailable",
+			reason: "the session is not saved to a file",
+		});
+		symlinkSync(join(dir, "s.archive.ndjson"), join(dir, "link.ndjson"));
+		const failed = recordArchive(join(dir, "link.ndjson"), [user("x")], 1);
+		expect(failed.kind).toBe("failed");
+		expect(archiveNote(ok)).toMatch(/^Compaction archive: confirmed \(block b/);
+		expect(archiveNote(failed)).toMatch(/^Compaction archive: failed \(/);
+		expect(archiveNote({ kind: "unavailable", reason: "r" })).toContain("only in this summary");
+		expect(archiveNote({ kind: "unknown", reason: "r" })).toContain("may be incomplete");
+	});
+
+	it.skipIf(process.platform !== "linux")("is unknown when the write fails after the file opened", () => {
+		// /dev/full opens and then refuses every write (ENOSPC): the block may be partial.
+		expect(recordArchive("/dev/full", [user("x")], 1)).toMatchObject({ kind: "unknown" });
 	});
 });
 
@@ -188,7 +215,7 @@ describe("compaction_archive tool", () => {
 });
 
 describe("compaction under experimental.layeredCompaction", () => {
-	async function compactOnce(flag: boolean): Promise<{ archive: string; prompt: string }> {
+	async function compactOnce(flag: boolean): Promise<{ archive: string; prompt: string; summary: string }> {
 		if (flag) vi.stubEnv("NYCODE_EXP_LAYERED_COMPACTION", "1");
 		const sessionManager = SessionManager.create(temp(), temp());
 		const harness = await createHarness({ sessionManager });
@@ -244,18 +271,21 @@ describe("compaction under experimental.layeredCompaction", () => {
 		} catch {
 			archive = "";
 		}
-		return { archive, prompt };
+		const entry = sessionManager.getEntries().findLast((e) => e.type === "compaction");
+		return { archive, prompt, summary: entry?.type === "compaction" ? entry.summary : "" };
 	}
 
 	it("archives the summarized messages and sends the preservation rules", async () => {
-		const { archive, prompt } = await compactOnce(true);
+		const { archive, prompt, summary } = await compactOnce(true);
 		expect(archive).toContain("stack trace ZZTOP");
 		expect(prompt).toContain("TASK AS OF THIS BLOCK");
+		expect(summary).toMatch(/Compaction archive: confirmed \(block b/);
 	});
 
 	it("does neither while the flag is off", async () => {
-		const { archive, prompt } = await compactOnce(false);
+		const { archive, prompt, summary } = await compactOnce(false);
 		expect(archive).toBe("");
 		expect(prompt).not.toContain("TASK AS OF THIS BLOCK");
+		expect(summary).not.toContain("Compaction archive:");
 	});
 });

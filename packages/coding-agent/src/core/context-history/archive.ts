@@ -21,6 +21,17 @@ export interface ArchiveRecord {
 	messages: ArchivedMessage[];
 }
 
+/**
+ * What became of a compaction's archive write, told to the model next to the summary so a recovery never assumes an
+ * archive that is not there: written (`confirmed`), refused before writing (`failed`), interrupted mid-write so the
+ * block may be partial (`unknown`), or not attempted because the session is not saved (`unavailable`).
+ */
+export type ArchiveOutcome =
+	| { kind: "confirmed"; foldId: string }
+	| { kind: "failed"; reason: string }
+	| { kind: "unknown"; reason: string }
+	| { kind: "unavailable"; reason: string };
+
 export interface ArchiveHit {
 	foldId: string;
 	index: number;
@@ -40,18 +51,55 @@ export function appendArchive(
 	tokensBefore: number,
 	at = Date.now(),
 ): string {
+	const outcome = recordArchive(file, messages, tokensBefore, at);
+	if (outcome.kind !== "confirmed") throw new Error(outcome.reason);
+	return outcome.foldId;
+}
+
+/** Appends one block and says what happened, without throwing: the caller reports the outcome instead. */
+export function recordArchive(
+	file: string | undefined,
+	messages: readonly Message[],
+	tokensBefore: number,
+	at = Date.now(),
+): ArchiveOutcome {
+	if (!file) return { kind: "unavailable", reason: "the session is not saved to a file" };
 	const archived = messages.flatMap(archiveMessage);
 	const foldId = `b${at.toString(36)}-${randomUUID().slice(0, 6)}`;
 	const sha256 = createHash("sha256").update(JSON.stringify(archived)).digest("hex");
 	const line = `${JSON.stringify({ foldId, at, tokensBefore, sha256, messages: archived } satisfies ArchiveRecord)}\n`;
 	const flags = fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW;
-	const fd = fs.openSync(file, flags, 0o600);
+	let fd: number;
+	try {
+		fd = fs.openSync(file, flags, 0o600);
+	} catch (error) {
+		return { kind: "failed", reason: errorText(error) };
+	}
 	try {
 		fs.writeSync(fd, line);
+		return { kind: "confirmed", foldId };
+	} catch (error) {
+		// Part of the line may be on disk; readArchive skips a block whose checksum does not match.
+		return { kind: "unknown", reason: errorText(error) };
 	} finally {
 		fs.closeSync(fd);
 	}
-	return foldId;
+}
+
+const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** The line appended to a compaction summary so the model knows whether the originals can be recovered. */
+export function archiveNote(outcome: ArchiveOutcome): string {
+	switch (outcome.kind) {
+		case "confirmed":
+			return `Compaction archive: confirmed (block ${outcome.foldId}); the summarized messages can be searched with the compaction_archive tool.`;
+		case "failed":
+			return `Compaction archive: failed (${outcome.reason}); the summarized messages are only in this summary.`;
+		case "unknown":
+			return `Compaction archive: unknown (${outcome.reason}); the block may be incomplete, so rely on this summary first.`;
+		case "unavailable":
+			return `Compaction archive: unavailable (${outcome.reason}); the summarized messages are only in this summary.`;
+	}
 }
 
 function archiveMessage(message: Message): ArchivedMessage[] {

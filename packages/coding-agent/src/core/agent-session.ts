@@ -102,6 +102,7 @@ import {
 	estimateProjectedContextTokens,
 	estimateTokens,
 	generateBranchSummary,
+	generateSummary,
 	IdleCompactionController,
 	POST_COMPACT_CUSTOM_TYPE,
 	type PostCompactSkillInput,
@@ -138,7 +139,8 @@ import {
 	shouldPruneReads,
 	toolResultText,
 } from "./compaction/tool-result-pruning.ts";
-import { appendArchive, archivePath } from "./context-history/archive.ts";
+import { archiveNote, archivePath, recordArchive } from "./context-history/archive.ts";
+import { foldBlockText, planFold } from "./context-history/fold.ts";
 import { withPreservationRules } from "./context-history/preservation.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "./defaults.ts";
 import { exportSessionToHtml, type ToolHtmlRenderer } from "./export-html/index.ts";
@@ -1092,6 +1094,60 @@ export class AgentSession {
 			model.contextWindow,
 			this.settingsManager.getCompactionSettings(this.model),
 		);
+	}
+
+	/**
+	 * experimental.layeredCompaction (audit finding 12): fold the oldest whole turns into one summary block through
+	 * context edits once the context passes 60% of the compaction threshold, archiving the originals. Best effort: a
+	 * failed summary leaves the context as it was, and the global compaction still runs at the threshold.
+	 */
+	private async _foldOldTurns(): Promise<void> {
+		const model = this.model;
+		if (!model || isVirtualModel(model) || model.contextWindow <= 0 || !this._experimental("layeredCompaction"))
+			return;
+		const settings = this.settingsManager.getCompactionSettings(model);
+		if (!settings.enabled) return;
+		const projection = this.sessionManager.buildSessionProjection();
+		const plan = planFold({
+			entries: projection.entries,
+			contextTokens: estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens,
+			thresholdTokens: model.contextWindow - settings.reserveTokens,
+			estimate: estimateTokens,
+		});
+		if (plan.kind !== "fold") return;
+		let summary: string;
+		try {
+			const request = await this._getSummarizationRequestAuth(model);
+			summary = await generateSummary(
+				plan.messages,
+				request.model,
+				undefined,
+				request.apiKey,
+				request.headers,
+				undefined,
+				withPreservationRules(undefined),
+				undefined,
+				request.thinkingLevel,
+				this.agent.streamFunction,
+				request.env,
+			);
+		} catch {
+			return; // see the doc comment: no fold this turn
+		}
+		const file = this.sessionManager.getSessionFile();
+		const outcome = recordArchive(file && archivePath(file), convertToLlm(plan.messages), plan.estimatedTokens);
+		const [first, ...rest] = plan.entryIds;
+		if (first === undefined) return;
+		const block = foldBlockText(outcome.kind === "confirmed" ? outcome.foldId : undefined, summary);
+		const editIds = [
+			this.sessionManager.appendContextEdit(first, { content: [{ type: "text", text: block }] }),
+			...rest.map((id) => this.sessionManager.appendContextEdit(id, null)),
+		];
+		for (const editId of editIds) {
+			const entry = this.sessionManager.getEntry(editId);
+			if (entry) this._emit({ type: "entry_appended", entry });
+		}
+		this._refreshFinalizedContext();
 	}
 
 	/** Run client-side stepped microcompaction when enabled and cache-safe; returns true if any edits were applied. */
@@ -2555,6 +2611,7 @@ export class AgentSession {
 	private async _prepareRun(trigger: BeforeAgentStartTrigger): Promise<AgentMessage[]> {
 		// Apply stepped local microcompaction before checking full compaction.
 		this._runLocalMicrocompaction();
+		await this._foldOldTurns();
 
 		// Check if we need to compact before sending (catches aborted responses).
 		// The starting message is sent below, so do not call agent.continue() here.
@@ -3710,17 +3767,26 @@ export class AgentSession {
 		signal: AbortSignal,
 		reason: "manual" | "threshold" | "overflow",
 	): Promise<CompactionResult> {
-		// experimental.layeredCompaction (audit finding 12): archive what is summarized, and add the preservation rules.
-		if (this._experimental("layeredCompaction")) {
-			customInstructions = withPreservationRules(customInstructions);
-			const sessionFile = this.sessionManager.getSessionFile();
-			const archived = [...preparation.messagesToSummarize, ...preparation.turnPrefixMessages];
-			try {
-				if (sessionFile) appendArchive(archivePath(sessionFile), convertToLlm(archived), preparation.tokensBefore);
-			} catch {
-				// The archive is a recovery aid: a write that fails must not cost the compaction.
-			}
-		}
+		// experimental.layeredCompaction (audit findings 12 and 19): archive what is summarized, add the preservation
+		// rules, and end the summary with the archive's outcome so a later recovery knows what it can rely on.
+		if (!this._experimental("layeredCompaction"))
+			return this._summarizeForCompaction(preparation, model, customInstructions, signal, reason);
+		const sessionFile = this.sessionManager.getSessionFile();
+		const archived = convertToLlm([...preparation.messagesToSummarize, ...preparation.turnPrefixMessages]);
+		const outcome = recordArchive(sessionFile && archivePath(sessionFile), archived, preparation.tokensBefore);
+		const rules = withPreservationRules(customInstructions);
+		const result = await this._summarizeForCompaction(preparation, model, rules, signal, reason);
+		return { ...result, summary: `${result.summary}\n\n${archiveNote(outcome)}` };
+	}
+
+	/** The summary of a compaction, from the cached prefix when that is on and possible, else as text. */
+	private async _summarizeForCompaction(
+		preparation: CompactionPreparation,
+		model: Model<any>,
+		customInstructions: string | undefined,
+		signal: AbortSignal,
+		reason: "manual" | "threshold" | "overflow",
+	): Promise<CompactionResult> {
 		// Resolve the request only when Nycode summarizes itself: routing may call models or fail.
 		const request = await this._getSummarizationRequestAuth(model, signal);
 		const retry = this.settingsManager.getRetrySettings();
