@@ -111,6 +111,8 @@
 
 ### Fixed
 
+- Hardened the Bash permission guard: `fd -x/-X` over a secret area is denied (not asked), `fd` roots are checked like `find` roots, and `cd`/`pushd`/`popd` tracking expands `$HOME`, `~+` and `~-`, treats unresolvable targets as an unknown directory and keeps `cd` inside subshells, detached groups, pipelines and background jobs from leaking (a `{ }` group keeps its `cd`), checks `$( )`/backtick bodies in the tracked directory, treats `cd` as unknown after an assignment to `HOME`/`OLDPWD`/`PWD`, judges `fd`/`find` output piped to `xargs`/`read`/shells by its roots and name patterns, and denies globs such as `id_*` that may match a secret under an unknown directory
+- Commands after a parenthesized group glued to `;`, `&&`, `|` or `&` (e.g. `(true); rm -rf /`) are judged by the guard
 - An extension shortcut that implements a built-in keybinding id (the `/btw` focus key, `alt+/`) no longer warns of a conflict at every start
 - `ws` is pinned to 8.23.0 through a root override (GHSA-37g9-w4hg-h9qr, CVSS 7.5, affected 8.21.0 via `@google/genai` and `miniflare`)
 - `grep` and `find` stop after 20 s (`TOOL_TIMEOUTS_MS.search`) and return the matches found so far with a partial-results notice, instead of waiting on rg/fd indefinitely; when rg or fd cannot spawn worker threads (`EAGAIN`, os error 11) they retry once with `-j 1` (Kimi Code audit finding 13)
@@ -147,6 +149,12 @@
 - Piped stdin is decoded by its byte order mark (UTF-8, UTF-16LE/BE) and no longer runs straight into the prompt without a line break
 - `$VISUAL`/`$EDITOR` are split with shell quoting, so an editor path with spaces works
 - `grep` omits files the permission guard treats as secrets (credentials, keys, `.env*`), and the startup keybindings migration only rewrites an existing `keybindings.json` instead of creating one on a fresh install
+- Permission guard `fd`/`fdfind -x/-X/--exec/--exec-batch` subcommand inspection, `nativeRealpath` ancestor resolution, and `darwin`/`win32` case-insensitive secret canonicalization (Round 2 audit)
+- `calm-statusline.mjs` git probes run with `-c core.fsmonitor=false` and `--no-ext-diff --no-textconv` (Round 2 audit)
+- `context-index` skips nested tool calls (`parentToolCallId`, e.g. `codemode` intermediate payloads) and results that already end with a context-index receipt, so a replacement is never indexed again
+- Atomic writes keep hardlinks (in-place `O_NOFOLLOW` write when `nlink > 1`), fail closed on symlink loops, and reject a commit when another process changed the file since the `edit` read (`FileIdentity`); `lsp_rename`/`lsp_code_action` edits are validated strictly (out-of-bounds, inverted and overlapping `TextEdit`s throw) and applied transactionally with reverse-order rollback
+- Interactive `/handoff [objetivo]` slash command distilling the active branch into a 5-section brief with `content-scanner` validation, mandatory `ctx.ui.editor` human review, and clean `newSession` transfer
+- Opt-in adaptive `charsPerToken` calibration (`compaction.calibrateCharsPerToken`, clamped to `[2, 6]`) and deterministic 0-LLM `compaction.algorithmicFallback` / `compaction.mode: "algorithmic"` compaction recovery (Class B, default off pending paired eval promotion)
 
 ### Fixed
 

@@ -170,7 +170,7 @@ export function catastrophicRmTarget(input: string): boolean {
 }
 
 const ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
-const ENV_GLOB_RE = /^\.env(?=[*?[])/;
+const ENV_GLOB_RE = /^\.env(?=[*?[])/i;
 const GLOB_MAGIC_RE = /[*?[]/;
 const DIGITS_RE = /^\d+$/;
 const SHELL_C_OPT_RE = /^[-+][A-Za-z]*c[A-Za-z]*$/;
@@ -440,7 +440,7 @@ export function secretReadFinding(raw: string, cwd: string): Finding | undefined
 	if (abs === undefined) return undefined;
 	if (isReadDenied(abs)) return ["deny", `leitura de segredo bloqueada: ${abs}`, "secret.bash-read"];
 	if (GLOB_MAGIC_RE.test(abs)) {
-		const base = basename(abs);
+		const base = basename(abs).toLowerCase();
 		if (ENV_GLOB_RE.test(base) && !ENV_SAFE_SUFFIXES.some((s) => base.endsWith(s))) {
 			return ["deny", `leitura de segredo bloqueada: ${abs}`, "secret.bash-read"];
 		}

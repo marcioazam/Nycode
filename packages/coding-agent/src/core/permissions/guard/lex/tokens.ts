@@ -66,10 +66,18 @@ function newlinesToSeparators(cmd: string): string {
 	return out.join("");
 }
 
+const GLUED_GROUP_RE = /^[();&|]+$/;
+
+/** shlex glues punctuation runs (`);`, `)&&`, `;)`): cut the parentheses off the operators so segments() sees both. */
+function splitGluedGroups(token: string): string[] {
+	if (token.length < 2 || !GLUED_GROUP_RE.test(token) || !/[()]/.test(token) || !/[;&|]/.test(token)) return [token];
+	return token.match(/\)+|\(+|[^()]+/g) ?? [token];
+}
+
 /** The words of the guard's tokenizer: POSIX shlex with punctuation runs; unbalanced quotes fall back to a rough cut. */
 export function tokenize(cmd: string): string[] {
 	try {
-		return shlexSplit(newlinesToSeparators(cmd), true);
+		return shlexSplit(newlinesToSeparators(cmd), true).flatMap(splitGluedGroups);
 	} catch {
 		return cmd.replaceAll("\n", " ; ").match(/\|\||&&|[;|&]|[^\s;|&]+/g) ?? [];
 	}
