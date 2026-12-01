@@ -203,7 +203,10 @@ function collectDynamicSections(options: NormalizedBuildSystemPromptOptions): Re
 		readers.find((tool) => declaredTools.includes(tool)) ??
 		(readers.some((tool) => selectedTools.includes(tool)) ? "indirect" : undefined);
 	if (skillFileReadTool && skills.length > 0) {
-		const skillsPrompt = formatSkillsForPrompt(skills, { fileReadTool: skillFileReadTool, contextWindowTokens }).trim();
+		const skillsPrompt = formatSkillsForPrompt(skills, {
+			fileReadTool: skillFileReadTool,
+			contextWindowTokens,
+		}).trim();
 		if (skillsPrompt) dynamicSections.skills = skillsPrompt;
 	}
 	if (cwd) dynamicSections.cwd = cwd.replace(/\\/g, "/");

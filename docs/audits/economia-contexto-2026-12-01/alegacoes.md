@@ -68,7 +68,7 @@ literais em [fontes.md](fontes.md). Estados:
 | T31 | MIT; especificação aberta; JSON pode vencer em dados aninhados | confirmado | README: "compact JSON often wins outright" |
 | T31 | (omitido) efeito no acerto | contrariado | improvingagents.com: acerto abaixo de JSON; 43,1% em dados aninhados |
 | T32 | MIT; ativo em novembro de 2026 | confirmado | GitHub: v0.40.19 em 2026-11-26 |
-| T33 | consolida uso de Claude Code, Codex, OpenCode, Gemini e outros | confirmado | README: também Amp e pi-agent |
+| T33 | consolida uso de Claude Code, Codex, OpenCode, Gemini e outros | confirmado | README: também Amp e mais um agente |
 | T34 | biblioteca oficial da OpenAI | confirmado | GitHub: MIT, 0.14.0 |
 | T35 | 13 ferramentas e hooks | divergente | README: 14 ferramentas, 9 comandos, 4 hooks; 3 estrelas; sem terceiros |
 | T36 | release 7.4.4 em outubro de 2026 | divergente | v7.11.0 em 2026-11-14 |

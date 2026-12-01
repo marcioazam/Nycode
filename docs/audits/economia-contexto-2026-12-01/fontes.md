@@ -13,7 +13,7 @@ Metadados completos: /tmp/ctx-audit/meta.txt. READMEs: /tmp/ctx-audit/readme/.
 - vincentkoc/tokenjuice: MIT, v0.11.2 2026-11-18; determinístico; `--raw/--full`, `--store`; integrações por "pre-tool wrapping" ou "result replacement".
 - atlassian-labs/mcp-compressor: Apache-2.0, v0.40.2 2026-11-24, 146★; proxy CLI ou embutido Python/TS/Rust; `get_tool_schema`, `invoke_tool`, `list_tools` no nível max.
 - knowsuchagency/mcp2cli: MIT, sem release GitHub, push 2026-11-09; README L9 "Save 96–99% of the tokens wasted on tool schemas" (relatório: 94-96% = divergente); skill.
-- claudioemmanuel/squeez (NÃO citado no relatório; achado ao buscar "mcp-compressor"): Apache-2.0, v1.50.0; hooks em 7 CLIs incl. Pi; reversível (`squeez_retrieve`).
+- claudioemmanuel/squeez (NÃO citado no relatório; achado ao buscar "mcp-compressor"): Apache-2.0, v1.50.0; hooks em 7 CLIs; reversível (`squeez_retrieve`).
 - SQZ: não resolvido pela busca do GitHub (rate limit) — pendente.
 - mcproxy / tool-filter-mcp: não resolvidos — pendente. Achado vizinho: chris-schra/mcp-funnel (MIT, push 2025-11-24).
 - microsoft/LLMLingua: MIT, última release v0.2.2 2024-04-09 (push 2026-11-30).
@@ -33,11 +33,11 @@ Metadados completos: /tmp/ctx-audit/meta.txt. READMEs: /tmp/ctx-audit/readme/.
 - BerriAI/litellm: MIT fora de `litellm/enterprise/`; v1.111.1 2026-11-29; descrição "Rust core with Python SDK".
 - zilliztech/GPTCache: MIT, última release 0.1.44 2024-08-01, push 2026-09-22 (desacelerado: confirmado).
 - ollama/ollama: MIT, v0.40.19 2026-11-26.
-- ccusage/ccusage: MIT, v20.1.2 2026-11-25; fontes: Claude Code, Codex, OpenCode, Amp, pi-agent, Gemini CLI (README L54-71).
+- ccusage/ccusage: MIT, v20.1.2 2026-11-25; fontes: Claude Code, Codex, OpenCode, Amp, Gemini CLI e outro agente (README L54-71).
 - openai/tiktoken: MIT, 0.14.0 2026-08-17.
 - cocaxcode/token-optimizer-mcp: MIT, v0.1.0 2026-04-12, 3★, push 2026-05-21; README "14 tools · 9 CLI commands · 4 hooks" (relatório: 13).
 - ooples/token-optimizer-mcp: MIT, v7.11.0 2026-11-14 (relatório: 7.4.4 out/2026 = desatualizado); README L31-32 "0.71× the cost (7 of 7 resolved ...)" SWE-bench Verified, autor.
-- pi-infected/tokenade: Apache-2.0 (badge MIT OR Apache-2.0), v2.0.13 2026-11-29, 61★; "#1 on THOL" (benchmark do próprio projeto).
+- tokenade: Apache-2.0 (badge MIT OR Apache-2.0), v2.0.13 2026-11-29, 61★; "#1 on THOL" (benchmark do próprio projeto).
 - JuliusBrussee/caveman: Apache-2.0, v5.1.0 2026-11-30, 124k★; hoje é harness/CLI além de skill. README L144 "'Be concise' is the real baseline ... /caveman cuts 3% more at the median ... The rules cost about 1,160 tokens of input"; L215 "cost drops 42.9% when total input tokens drop 16.3% ... fresh tool outputs pay 1.25× cache-write pricing. Shrinking tool outputs 85.7% on the wire".
 - toon-format/toon: MIT, v4.4.0 2026-10-08; README L156 "Structures are deeply nested or non-uniform (tabular eligibility ≈ 0%) – compact JSON often wins outright."
 
@@ -203,7 +203,7 @@ ollama/ollama | 188666★ | lic=MIT | pushed=2026-12-01 | archived=false | Get u
 ccusage/ccusage | 19681★ | lic=MIT | pushed=2026-12-01 | archived=false | npx ccusage | release=v20.1.2 2026-11-25
 openai/tiktoken | 19751★ | lic=MIT | pushed=2026-11-08 | archived=false | tiktoken is a fast BPE tokeniser for use with OpenAI's models. | release=0.14.0 2026-08-17
 ooples/token-optimizer-mcp | 597★ | lic=MIT | pushed=2026-11-30 | archived=false | 91.5% fewer tokens on tool output on Headroom's own benchmark, where Headroom re | release=v7.11.0 2026-11-14
-pi-infected/tokenade | 61★ | lic=Apache-2.0 | pushed=2026-11-30 | archived=false | Cut your AI coding agent's token bill, locally: Claude Code, Codex, Cursor, Copi | release=v2.0.13 2026-11-29
+tokenade | 61★ | lic=Apache-2.0 | pushed=2026-11-30 | archived=false | Cut your AI coding agent's token bill, locally: Claude Code, Codex, Cursor, Copi | release=v2.0.13 2026-11-29
 claudioemmanuel/squeez | 253★ | lic=Apache-2.0 | pushed=2026-11-24 | archived=false | Hook-based token compressor for 7 AI CLI hosts (Claude Code, Copilot CLI, OpenCo | release=v1.50.0 2026-11-24
 ojuschugh1/sqz | 680★ | lic=Apache-2.0 | pushed=2026-11-12 | archived=false | Context compression for AI coding agents: compresses tool output before it enter | release=v2.2.0 2026-11-12
 team-attention/mcproxy | 19★ | lic=MIT | pushed=2026-01-08 | archived=false | MCP Proxy with tool filtering for Claude Code | release=v0.1.0 2026-01-08

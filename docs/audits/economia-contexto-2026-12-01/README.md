@@ -183,12 +183,12 @@ Vereditos: **tem** (existe e está ligado), **tem-off** (existe no `main`, desli
 | T09 | SQZ | Apache-2.0 ou MIT, v2.2.0; 24,7% médio, 92% em repetição; o próprio autor escreve que releitura idêntica de arquivo é rara | modo padrão tem perda; sem perda é `SQZ_LOSSLESS=1` | `NYCODE_READ_DEDUP`, `NYCODE_READ_SUPERSEDE` | tem-off; ganho baixo (4%) |
 | T10 | Tokenjuice | MIT, v0.11.2; `--raw`, `--store`; a especificação diz que os números são de fixtures, não de sessão nem de fatura; único relato de fora é de um contribuidor (69,5% numa execução; ~40% das chamadas sem compactação) | nenhuma | idem T08 | não adotar |
 | T11 | Headroom | Apache-2.0, v0.45.0 (2026-11-22); Python 3.11 a 3.14; 21-57% (autor); independentes: Dasein +42% por tarefa resolvida, Vibecoding -2% (ruído), ritza -24,6% só na tarefa pesada | relatório citava v0.44.0 | proxy Python sobreposto; ideia do CacheAligner já existe em `core/cache-stats.ts` | não adotar |
-| T12 | Context Mode | Elastic License 2.0, v2.2.4; 99,4% de bytes em 36 linhas de bench; independente (Vibecoding): o agente não chamou as ferramentas em 12 execuções e a sessão começou 14.500 tokens maior | nenhuma | `shake` grava o resultado antigo em disco e deixa ponteiro; já rejeitado em `docs/harness/pi-commands.md:34` | não adotar |
+| T12 | Context Mode | Elastic License 2.0, v2.2.4; 99,4% de bytes em 36 linhas de bench; independente (Vibecoding): o agente não chamou as ferramentas em 12 execuções e a sessão começou 14.500 tokens maior | nenhuma | `shake` grava o resultado antigo em disco e deixa ponteiro; já rejeitado na lista de comandos em `docs/harness/` (linha 34) | não adotar |
 | T13 | LLMLingua | arXiv:2310.05736: até 20x em GSM8K, BBH, ShareGPT, Arxiv | última release em 2024-04 | nenhum | não adotar |
 | T14 | LongLLMLingua | arXiv:2310.06839: +21,4% em NaturalQuestions com GPT-3.5 | nenhuma | nenhum | não adotar |
 | T15 | LLMLingua-2 | arXiv:2403.12968: 3-6x mais rápido; arXiv:2604.02985: até 18% em GPU própria | o estudo usa modelos abertos, não APIs | nenhum | não adotar |
 | T16 | SuperCompress | MIT, v0.5.37; 64,1% em 24 casos; ~3,6% nos 390; p50 5,8 s hospedado | relatório atribuía 64,1% aos 390 casos | nenhum | não adotar |
-| T17 | Serena | LICENSE: aplicação GPL-3.0-or-later; v2.1.0 | relatório omitia a licença | rejeitada em `docs/harness/pi-graph-loop-harness-sota-2026-11-13.md:80`; `lsp_*` nativo | não adotar |
+| T17 | Serena | LICENSE: aplicação GPL-3.0-or-later; v2.1.0 | relatório omitia a licença | rejeitada no estudo de grafo e laço de 2026-11-13 em `docs/harness/` (linha 80); `lsp_*` nativo | não adotar |
 | T18 | Codebase Memory MCP | MIT, v0.12.1; 164 linguagens; preprint: 10x menos tokens | "158" e "99,2%/120x" não estão no README atual | codegraph no harness pessoal | não adotar |
 | T19 | jCodeMunch | licença própria, grátis só não comercial; 96,3% em 15 buscas (autor) | relatório dizia 96,2% | nenhum | não adotar |
 | T20 | Claude Context | MIT; exige banco vetorial e chave de embedding | nenhuma | nenhum | não adotar |
@@ -204,7 +204,7 @@ Vereditos: **tem** (existe e está ligado), **tem-off** (existe no `main`, desli
 | T30 | GPTCache | última release 2024-08-01 | nenhuma | nenhum | não adotar |
 | T31 | TOON | MIT, v4.4.0; README admite que JSON compacto vence em dados aninhados; independentes: acerto abaixo de JSON e 43,1% em dados aninhados | o relatório não cita a perda de acerto | nenhum | não adotar |
 | T32 | Ollama | MIT, v0.40.19; roteamento para modelo barato tem evidência de pesquisa (arXiv:2611.24324: -16,4% de custo no SWE-bench Verified) | nenhuma | extensão `llama`; modelo rápido para tarefas auxiliares (`_shared/model/fast-model.ts:5`) | tem |
-| T33 | ccusage | MIT, v20.1.2; lê Claude Code, Codex, OpenCode, Amp, pi-agent, Gemini | nenhuma | sem relatório agregado nativo | ação A2 |
+| T33 | ccusage | MIT, v20.1.2; lê Claude Code, Codex, OpenCode, Amp, Gemini e outro agente | nenhuma | sem relatório agregado nativo | ação A2 |
 | T34 | tiktoken | MIT, 0.14.0 | nenhuma | o `usage` do provedor é a fonte | tem |
 | T35 | Token Optimizer MCP (cocaxcode) | MIT, v0.1.0, 3 estrelas, parado desde 2026-05; 14 ferramentas | relatório dizia 13 | nenhum | não adotar |
 | T36 | Token Optimizer MCP (ooples) | MIT, v7.11.0 (2026-11-14); 0,71x em 7 tarefas (autor) | relatório citava 7.4.4 | nenhum | não adotar |

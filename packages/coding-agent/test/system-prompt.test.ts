@@ -322,9 +322,13 @@ describe("buildSystemPrompt", () => {
 		}));
 		const described = (contextWindowTokens?: number): number =>
 			(
-				buildSystemPrompt({ cwd: "/tmp", selectedTools: ["read"], contextFiles: [], skills, contextWindowTokens }).match(
-					/<description>/g,
-				) ?? []
+				buildSystemPrompt({
+					cwd: "/tmp",
+					selectedTools: ["read"],
+					contextFiles: [],
+					skills,
+					contextWindowTokens,
+				}).match(/<description>/g) ?? []
 			).length;
 
 		test("keeps every description when the window gives room", () => {

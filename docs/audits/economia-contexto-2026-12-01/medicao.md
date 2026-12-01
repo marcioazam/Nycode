@@ -86,7 +86,7 @@ active (<5 min, same model) cache breaks: 359; what happened since the previous 
   entry:custom_message:plan-mode-execute          18    5%
   tool:plan_mode_complete                         18    5%
   tool:antigravity                                15    4%
-  entry:custom:pi-code:todo                       14    4%
+  entry:custom:todo (extensão antiga)                       14    4%
 ```
 
 ## Passo 4: custo das chamadas de resumo da compactação (fora dos totais das mensagens)
