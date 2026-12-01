@@ -65,6 +65,7 @@ else
   ANTHROPIC_OAUTH_TOKEN=$(bench_oauth_token)
   unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
 fi
+bench_pi_base_url "$agent/models.json"
 # The eval-only flags were understood by pi-code only; nycode gets them from the settings-flags extension (F5), so
 # until then they are dropped like in the pi-vanilla arm (09 §2.2 item 5, not verified to be the same set).
 args=()
