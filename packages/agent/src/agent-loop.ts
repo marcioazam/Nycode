@@ -20,7 +20,7 @@ import {
 } from "@nycode/ai";
 import { filterProviderReplayMessages } from "./replay-policy.ts";
 import { getDefaultStreamFn } from "./stream-fn.ts";
-import { formatToolNotFoundMessage } from "./tool-not-found.ts";
+import { formatToolNotFoundMessage, resolveToolAlias } from "./tool-not-found.ts";
 import type {
 	AgentContext,
 	AgentEvent,
@@ -117,6 +117,8 @@ export function ensureUniqueToolCallIds(message: AssistantMessage, dispatchedIds
 
 /** Default sliding-window concurrency cap for parallel tool spans. */
 export const DEFAULT_MAX_PARALLEL_TOOL_CALLS = 10;
+/** Automatic continuations after a `length` stop when `NYCODE_OUTPUT_TOKEN_CONTINUE=1` and the config sets no cap. */
+export const DEFAULT_OUTPUT_CONTINUATIONS = 2;
 export const OUTPUT_TOKEN_CONTINUE_PROMPT =
 	"Output token limit hit. Resume directly — no apology, no recap of what you were doing. Pick up mid-thought if that is where the cut happened. Break remaining work into smaller pieces.";
 
@@ -363,7 +365,16 @@ async function runLoop(
 			}
 
 			// Stream assistant response
-			const streamedMessage = await streamAssistantResponse(currentContext, config, signal, emit, streamFunction);
+			// `toolChoice` applies to this request only, unlike the model and thinking level.
+			const requestConfig =
+				requestUpdate?.toolChoice === undefined ? config : { ...config, toolChoice: requestUpdate.toolChoice };
+			const streamedMessage = await streamAssistantResponse(
+				currentContext,
+				requestConfig,
+				signal,
+				emit,
+				streamFunction,
+			);
 			const message =
 				streamedMessage.stopReason === "error" || streamedMessage.stopReason === "aborted"
 					? streamedMessage
@@ -394,8 +405,9 @@ async function runLoop(
 
 			const toolResults: ToolResultMessage[] = [];
 			hasMoreToolCalls = false;
+			// Only consecutive `length` stops count toward the continuation cap.
+			if (message.stopReason !== "length") outputContinuationsUsed = 0;
 			if (toolCalls.length > 0) {
-				outputContinuationsUsed = 0;
 				const loopWarningEnabled = config.enableLoopWarning ?? envFlag("NYCODE_DISABLE_LOOP_WARNING") !== "1";
 				const loopThreshold = Math.max(2, config.loopWarningThreshold ?? 3);
 				const maxLoopWarnings = Math.max(0, config.maxLoopWarnings ?? 3);
@@ -438,8 +450,6 @@ async function runLoop(
 					currentContext.messages.push(result);
 					newMessages.push(result);
 				}
-			} else if (message.stopReason !== "length") {
-				outputContinuationsUsed = 0;
 			}
 
 			lastCompletedTurn = {
@@ -459,13 +469,16 @@ async function runLoop(
 			explicitContinuation = decision?.action === "continue";
 			pendingMessages = (await config.getSteeringMessages?.()) || [];
 			const maxContinuations =
-				config.maxOutputTokenContinuations ?? (envFlag("NYCODE_OUTPUT_TOKEN_CONTINUE") === "1" ? 3 : 0);
-			if (
-				message.stopReason === "length" &&
-				toolCalls.length === 0 &&
-				pendingMessages.length === 0 &&
-				outputContinuationsUsed < maxContinuations
-			) {
+				config.maxOutputTokenContinuations ??
+				(envFlag("NYCODE_OUTPUT_TOKEN_CONTINUE") === "1" ? DEFAULT_OUTPUT_CONTINUATIONS : 0);
+			const truncatedText =
+				message.stopReason === "length" && toolCalls.length === 0 && pendingMessages.length === 0;
+			if (truncatedText && maxContinuations > 0 && outputContinuationsUsed >= maxContinuations) {
+				// At the cap the turn ends with a cut-off answer; say so on the message, in place so that `turn_end` and
+				// `agent_end` carry it (the message was already streamed and persisted without it).
+				message.errorMessage = `Response still truncated after ${maxContinuations} output token limit continuations`;
+			}
+			if (truncatedText && outputContinuationsUsed < maxContinuations) {
 				outputContinuationsUsed++;
 				pendingMessages = [
 					{
@@ -673,7 +686,7 @@ async function failToolCallsFromTruncatedMessage(
 		const finalized: FinalizedToolCallOutcome = {
 			toolCall,
 			result: createErrorToolResult(
-				`Tool call "${toolCall.name}" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments.`,
+				`Tool call "${toolCall.name}" was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments. Break large payloads into smaller tool calls.`,
 			),
 			isError: true,
 		};
@@ -1118,9 +1131,14 @@ function createParallelToolRun(
 
 type PreparedToolCall = {
 	kind: "prepared";
+	/** The call as the model made it: the transcript, the events and the tool result keep its name and id. */
 	toolCall: AgentToolCall;
+	/** What the hooks see: the same call under the resolved tool's name (equal to `toolCall` without an alias). */
+	hookToolCall: AgentToolCall;
 	tool: AgentTool<any>;
 	args: unknown;
+	/** Tells the model which name it used when the call resolved through an alias. */
+	aliasNote?: string;
 };
 
 type ImmediateToolCallOutcome = {
@@ -1137,8 +1155,8 @@ type ExecutedToolCallOutcome = {
 
 type FinalizedToolCallOutcome = AgentToolCallOutcome;
 
-/** The `beforeToolCall` and `afterToolCall` hooks of {@link AgentLoopConfig}. */
-export type ToolCallHooks = Pick<AgentLoopConfig, "beforeToolCall" | "afterToolCall">;
+/** The `beforeToolCall` and `afterToolCall` hooks and the `toolNameAliases` of {@link AgentLoopConfig}. */
+export type ToolCallHooks = Pick<AgentLoopConfig, "beforeToolCall" | "afterToolCall" | "toolNameAliases">;
 
 type ToolUpdateSink = (partialResult: AgentToolResult<any>) => Promise<void> | void;
 
@@ -1181,7 +1199,15 @@ async function prepareToolCall(
 			isError: true,
 		};
 	}
-	const tool = tools.find((t) => t.name === toolCall.name);
+	const exact = tools.find((t) => t.name === toolCall.name);
+	const aliased = exact
+		? undefined
+		: resolveToolAlias(
+				toolCall.name,
+				tools.map((t) => t.name),
+				config.toolNameAliases,
+			);
+	const tool = exact ?? tools.find((t) => t.name === aliased);
 	if (!tool) {
 		return {
 			kind: "immediate",
@@ -1198,11 +1224,12 @@ async function prepareToolCall(
 	try {
 		const preparedToolCall = prepareToolCallArguments(tool, toolCall);
 		const validatedArgs = validateToolArguments(tool, preparedToolCall);
+		const hookToolCall = aliased === undefined ? toolCall : { ...toolCall, name: tool.name };
 		if (config.beforeToolCall) {
 			const beforeResult = await config.beforeToolCall(
 				{
 					assistantMessage,
-					toolCall,
+					toolCall: hookToolCall,
 					args: validatedArgs,
 					context: currentContext,
 				},
@@ -1230,8 +1257,14 @@ async function prepareToolCall(
 		return {
 			kind: "prepared",
 			toolCall,
+			hookToolCall,
 			tool,
 			args: validatedArgs,
+			...(aliased === undefined
+				? {}
+				: {
+						aliasNote: `[Tool "${toolCall.name}" was run as "${tool.name}". Call it as "${tool.name}" from now on.]`,
+					}),
 		};
 	} catch (error) {
 		return {
@@ -1339,7 +1372,7 @@ async function finalizeExecutedToolCall(
 			const afterResult = await config.afterToolCall(
 				{
 					assistantMessage,
-					toolCall: prepared.toolCall,
+					toolCall: prepared.hookToolCall,
 					args: prepared.args,
 					result,
 					isError,
@@ -1366,6 +1399,10 @@ async function finalizeExecutedToolCall(
 			result = createErrorToolResult(error instanceof Error ? error.message : String(error));
 			isError = true;
 		}
+	}
+
+	if (prepared.aliasNote !== undefined) {
+		result = { ...result, content: [...(result.content ?? []), { type: "text", text: prepared.aliasNote }] };
 	}
 
 	return {
