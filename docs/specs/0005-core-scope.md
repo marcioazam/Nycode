@@ -120,6 +120,9 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | diagnostico | core | Registro de erros e avisos internos, trilha de spans (OTel) e `/doctor`; `/diagnostico` ou ctrl+e abre o modal e o rodapé mostra só a contagem (D-56) |
 | extension | code-blocks | core | Blocos de código sem cerca e sem borda, com fundo tingido pela cor da linguagem, realce por highlight.js e botão de copiar clicável (fullscreen) (D-56) |
 | extension | image-open | core | Clicar numa imagem do transcript a abre no visualizador do sistema (`/imagem` abre a última) e a imagem de resultado de tool ganha o fundo da tool (D-56) |
+| extension | apply-patch | optional | Tool `apply_patch` (formato `*** Begin Patch`, vários arquivos numa chamada) no lugar de `edit` e `write` em GPT-5+ (achado 17 do audit OpenCode), opt-in por `experimental.applyPatch` até um eval mostrar ganho |
+| extension | model-identity | optional | Linha com o id do modelo e do provedor no prompt de sistema (achado 20 do audit OpenCode), opt-in por `experimental.modelIdentity` |
+| extension | model-prompt | optional | Prompt base próprio para a família GPT (achado 16 do audit OpenCode), opt-in por `experimental.gptPrompt` |
 | extension | hashline-edit | optional | Modo de edição por linha com tags `N#TAG` no `read` e tool `edit_lines` (achado 13 do audit oh-my-pi), opt-in por `NYCODE_EDIT_MODE=hashline` até o eval `eval:edit` |
 | extension | hook-msgs | core | Mensagens de hook, de gate, de subagente em segundo plano e de fim de run no ritmo das tools, com o fundo do estado (D-56) |
 | extension | commands | core | Comandos de barra do Claude Code |

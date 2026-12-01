@@ -506,7 +506,8 @@ const expected: Record<string, string> = {
 	'formats {"ip":"999.1.1.1"}': "REJECT - ip: expected format ipv4",
 	'integer-big {"n":1e+21}': 'ok {"n":1e+21}',
 	'integer-big {"n":9007199254740994}': 'ok {"n":9007199254740994}',
-	'additional-false {"a":"x","b":1}': "REJECT - b: unknown field",
+	// OpenCode audit finding 01: a closed object drops unknown keys when the rest validates (was a rejection).
+	'additional-false {"a":"x","b":1}': 'ok {"a":"x"}',
 	"prototype-key {}": "ok {}",
 	'prototype-key {"constructor":1}': 'ok {"constructor":"1"}',
 	'proto-key-value {"__proto__":"x","a":"y"}': 'ok {"__proto__":["x"],"a":["y"]}',
@@ -530,7 +531,8 @@ const expected: Record<string, string> = {
 	'mcp-type-integer-float-0 {"n":1.5}': 'ok {"n":1}',
 	'mcp-format-unknown {"s":"xx"}': 'ok {"s":"xx"}',
 	'mcp-required-null-string {"q":null}': 'ok {"q":"null"}',
-	'mcp-array-json-string {"p":"[\\"a\\",\\"b\\"]"}': 'ok {"p":["[\\"a\\",\\"b\\"]"]}',
+	// Finding 01: a string that parses to the expected array is parsed (was wrapped as a one-item array).
+	'mcp-array-json-string {"p":"[\\"a\\",\\"b\\"]"}': 'ok {"p":["a","b"]}',
 	'mcp-integer-float {"n":3.7}': 'ok {"n":3}',
 	'mcp-integer-float {"n":"3.7"}': 'ok {"n":3}',
 	'mcp-empty-schema {"a":1}': 'ok {"a":1}',
@@ -560,7 +562,7 @@ const expected: Record<string, string> = {
 	'unevaluatedProperties {"a":"x"}': 'ok {"a":"x"}',
 	'unevaluatedProperties {"a":"x","b":1}': "REJECT - b: unknown field",
 	'allOf-additional-false {"a":"x"}': 'ok {"a":"x"}',
-	'allOf-additional-false {"a":"x","b":"y"}': "REJECT - b: unknown field",
+	'allOf-additional-false {"a":"x","b":"y"}': 'ok {"a":"x"}',
 	'const-object {"c":{"y":2,"x":1}}': 'ok {"c":{"y":2,"x":1}}',
 	'enum-object {"e":{"y":2,"x":1}}': 'ok {"e":{"y":2,"x":1}}',
 	'type-array-multi {"v":true}': 'ok {"v":"true"}',
@@ -601,7 +603,8 @@ const expected: Record<string, string> = {
 	"json null": 'ok {"data":"null"}',
 	"json nested null": 'ok {"data":{"a":[1,"null"]}}',
 	"filter valid": 'ok {"where":{"and":[{"field":"a","eq":"b"}]}}',
-	"filter bad leaf": "REJECT - where.and.0.eq: expected string, got integer",
+	// Finding 01: the unknown `x` is dropped from the closed leaf, then `eq` converts as in "filter valid".
+	"filter bad leaf": 'ok {"where":{"and":[{"field":"a","eq":"1"}]}}',
 	"filter deep bad": "REJECT - where.and.0.and.0.and.0.and.0.and.0.eq: missing",
 };
 

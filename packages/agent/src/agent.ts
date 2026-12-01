@@ -139,6 +139,10 @@ export interface AgentOptions {
 	transport?: Transport;
 	maxRetryDelayMs?: number;
 	toolExecution?: ToolExecutionMode;
+	/** Alias name -> registered tool name, for tool calls that use another harness's spelling. */
+	toolNameAliases?: ReadonlyMap<string, string>;
+	/** Continuation turns after a response cut at the output limit (see `AgentLoopConfig`). */
+	maxOutputTokenContinuations?: number;
 	/**
 	 * How requests identify the app to providers, merged field by field over `DEFAULT_AGENT_IDENTITY`
 	 * (`{ attribution: NYCODE_ATTRIBUTION }`). Pass `{ attribution: null }` to send no attribution headers.
@@ -232,6 +236,10 @@ export class Agent {
 	public maxRetryDelayMs?: number;
 	/** Tool execution strategy for assistant messages that contain multiple tool calls. */
 	public toolExecution: ToolExecutionMode;
+	/** Alias name -> registered tool name; read on every run, so it can change between runs. */
+	public toolNameAliases?: ReadonlyMap<string, string>;
+	/** Continuation turns after a length cut; undefined keeps the loop's env default. */
+	public maxOutputTokenContinuations?: number;
 	/** Request identity forwarded to the stream function, over `DEFAULT_AGENT_IDENTITY`. */
 	public identity?: ClientIdentity;
 
@@ -259,6 +267,8 @@ export class Agent {
 		this.transport = runtimeOptions.transport ?? "auto";
 		this.maxRetryDelayMs = runtimeOptions.maxRetryDelayMs;
 		this.toolExecution = runtimeOptions.toolExecution ?? "parallel";
+		this.toolNameAliases = runtimeOptions.toolNameAliases;
+		this.maxOutputTokenContinuations = runtimeOptions.maxOutputTokenContinuations;
 		this.identity = runtimeOptions.identity;
 	}
 
@@ -487,6 +497,8 @@ export class Agent {
 			maxRetryDelayMs: this.maxRetryDelayMs,
 			identity: this.identity,
 			toolExecution: this.toolExecution,
+			toolNameAliases: this.toolNameAliases,
+			maxOutputTokenContinuations: this.maxOutputTokenContinuations,
 			beforeToolCall: this.beforeToolCall,
 			afterToolCall: this.afterToolCall,
 			finishTurn: this.finishTurn,

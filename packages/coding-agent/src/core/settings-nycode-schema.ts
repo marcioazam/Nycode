@@ -195,6 +195,86 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_SUBAGENT_SCHEMA",
 		"Add outputSchema to the subagent tool: the child returns JSON validated by a structured_output tool.",
 	),
+	checkpointShellChanges: exp(
+		"checkpointShellChanges",
+		"NYCODE_EXP_CHECKPOINT_SHELL",
+		"Include files changed by bash in git-checkpoint snapshots (git repositories only).",
+	),
+	compactPrecompute: exp(
+		"compactPrecompute",
+		"NYCODE_EXP_COMPACT_PRECOMPUTE",
+		"Compute the compaction summary in the background over the cached prefix before the threshold is reached.",
+	),
+	goalSessionJudge: exp(
+		"goalSessionJudge",
+		"NYCODE_EXP_GOAL_SESSION_JUDGE",
+		"Judge /goal conditions with the session model over the session's cached prefix instead of a small model.",
+	),
+	goalStallOnRepeat: exp(
+		"goalStallOnRepeat",
+		"NYCODE_EXP_GOAL_STALL",
+		"Pause a /goal after 3 consecutive verdicts with the same reason.",
+	),
+	outputTokenContinue: exp(
+		"outputTokenContinue",
+		"NYCODE_EXP_OUTPUT_CONTINUE",
+		"Continue up to twice when a reply stops at the output token limit.",
+	),
+	subagentMaxTurnsSummary: exp(
+		"subagentMaxTurnsSummary",
+		"NYCODE_EXP_MAXTURNS_SUMMARY",
+		"Give a subagent that reaches maxTurns one final tool-less turn to summarize its work.",
+	),
+	editMissHint: exp(
+		"editMissHint",
+		"NYCODE_EXP_EDIT_MISS_HINT",
+		"When edit cannot find oldText, add the likely matching lines or note that newText is already present.",
+	),
+	hideDeniedTools: exp(
+		"hideDeniedTools",
+		"NYCODE_EXP_HIDE_DENIED_TOOLS",
+		"Leave tools denied by a permissions.deny rule without specifier out of the tools sent to the model.",
+	),
+	openaiLowVerbosity: exp(
+		"openaiLowVerbosity",
+		"NYCODE_EXP_OPENAI_LOW_VERBOSITY",
+		"Send text.verbosity low to GPT-5 and later models on the OpenAI and Azure OpenAI Responses APIs.",
+	),
+	gptPrompt: exp(
+		"gptPrompt",
+		"NYCODE_EXP_GPT_PROMPT",
+		"Use the GPT-tuned base instructions when the session model is a GPT model.",
+	),
+	applyPatch: exp(
+		"applyPatch",
+		"NYCODE_EXP_APPLY_PATCH",
+		"Give GPT-5 and later models an apply_patch tool in place of edit and write.",
+	),
+	forkNotice: exp(
+		"forkNotice",
+		"NYCODE_EXP_FORK_NOTICE",
+		"After a fork with background subagent runs still active, tell the model where their results will arrive.",
+	),
+	modelIdentity: exp(
+		"modelIdentity",
+		"NYCODE_EXP_MODEL_IDENTITY",
+		"State the session model's provider and id in a dynamic system prompt section.",
+	),
+	compactRunsCheckpoint: exp(
+		"compactRunsCheckpoint",
+		"NYCODE_EXP_COMPACT_RUNS",
+		"After compaction, list the background subagent runs still active with their ids.",
+	),
+	subagentCacheAffinity: exp(
+		"subagentCacheAffinity",
+		"NYCODE_EXP_SUBAGENT_CACHE_AFFINITY",
+		"Send subagent requests with the parent session's prompt cache key.",
+	),
+	instructionDiff: exp(
+		"instructionDiff",
+		"NYCODE_EXP_INSTRUCTION_DIFF",
+		"When project instruction files change mid-session, send the model a unified diff instead of the whole section.",
+	),
 });
 
 const timeoutMs = (description: string) => Type.Optional(Type.Integer({ minimum: 1, description }));
