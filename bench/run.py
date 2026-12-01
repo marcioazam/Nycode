@@ -98,7 +98,6 @@ def build_plan(
     steps: list[Step] = []
     for st in suites_cfg["tier"][tier]["steps"]:
         s = suites_cfg["suite"][st["suite"]]
-        # status "obsolete": out of every tier; `--only <suite>` still runs it (s3, SWE-bench Pro V1).
         if (only and st["suite"] not in only) or (not only and s.get("status") == "obsolete"):  # fmt: skip
             continue
         kk = k or st["k"]
@@ -228,8 +227,7 @@ def arm_meta(
             sha[:12], arms[arm].get("stage_prefix", STAGE_PREFIX)
         )
         if meta["overlay_sha"] is None:
-            # The --version call above builds the stage. Without a complete one every parallel run would try to
-            # rebuild it at once and the round would end not_verified much later (timer gate, 2026-11-15).
+            # --version builds the stage; without .ready every parallel run would rebuild it.
             raise RuntimeError(f"{arm} stage not built: {err or 'no .ready'}")
     return meta
 
@@ -287,7 +285,6 @@ def _harbor_step(
     else:
         env = {tok_name: oauth_token(), **extra}
     if arm in STAGED_ARMS:
-        # Bundle the stage of THIS checkout, never the live ~/.pi (2026-11-14: Harbor measured the local harness).
         short = subprocess.run(
             ["git", "-C", str(REPO), "rev-parse", "--short=12", "HEAD"],
             capture_output=True, text=True, check=True,
@@ -295,7 +292,6 @@ def _harbor_step(
         stage = harness_stage(short, os.environ.get("BENCH_STAGE_PREFIX", STAGE_PREFIX))
         if stage is None:
             raise RuntimeError(f"{arm} stage for {short} not built; run the arm first")
-        # Per-round path: arms running side by side must not overwrite one shared bundle.
         out.mkdir(parents=True, exist_ok=True)
         bundle = out / "nycode-bundle.tgz"
         made = subprocess.run(
@@ -332,7 +328,6 @@ def _harbor_step(
     n = max(4, jobs_n)  # sliding window: n single-task `harbor run` at once
     chunks = [[t] for t in tasks] if tasks else [[]]  # [[]]: harbor picks the dataset
 
-    # cpus/memory: Harbor's enforcement policy, pinned per suite (resources alone move TB 2.0 scores).
     pinned = [f for r in ("cpus", "memory") if cfg.get(r) for f in (f"--{r}", str(cfg[r]))]  # fmt: skip
 
     def make(chunk: list[str], job: str) -> list[str]:
@@ -409,10 +404,9 @@ def execute(
         return [r for r in rs if (r["suite"], r["task_id"], r["rep"]) not in done]
 
     def step(s: Step) -> None:
-        # ponytail: S1 and Harbor get the remaining budget up front, so parallel suites can overshoot the cap by
-        # at most one stage each; the round still ends not_verified. Per-stage allocation if that ever bites.
         with lock:
             left = budget - spent[0]
+            # S1 and Harbor take the remaining budget up front; parallel suites can overshoot by one stage.
             if meta["not_verified"]:
                 return  # an earlier or sibling stage stopped the round
             if left <= 0:

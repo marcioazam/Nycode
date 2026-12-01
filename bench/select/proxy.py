@@ -48,7 +48,11 @@ def _case_char(c: str) -> bool:
 
 
 def _case_span(text: str, base: int) -> tuple[int, str] | None:
-    """End index and case id when `text[base:]` is `<case>-<8 suffix chars>`."""
+    """End index and case id when `text[base:]` is `<case>-<8 suffix chars>`.
+
+    The suffix is the last such hyphen: case ids themselves contain hyphens (`multi-validkit`).
+    """
+    found: tuple[int, str] | None = None
     k = base
     while k < len(text) and _case_char(text[k]):
         if text[k] == "-":
@@ -60,9 +64,9 @@ def _case_span(text: str, base: int) -> tuple[int, str] | None:
                 and all(_suffix_char(c) for c in suf)
                 and not _suffix_char(nxt)
             ):
-                return k + 9, text[base:k]
+                found = (k + 9, text[base:k])
         k += 1
-    return None
+    return found
 
 
 def run_dirs(text: str) -> list[tuple[int, int, str]]:

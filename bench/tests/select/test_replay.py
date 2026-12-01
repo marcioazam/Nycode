@@ -77,6 +77,9 @@ def test_normalize_ignores_run_dir_dates_and_metadata() -> None:
     assert proxy.run_dirs("/tmp/bench-a-abcd1234.txt") == [
         (0, len("/tmp/bench-a-abcd1234"), "a")
     ]
+    # The 8-char suffix is the last hyphen. `validkit` is 8 letters and is part of the case id.
+    name = "/tmp/bench-multi-validkit-abcd1234"
+    assert proxy.run_dirs(name) == [(0, len(name), "multi-validkit")]
     assert (
         proxy.normalize(json.dumps({"system": "/-/" * 20000}).encode())[0]
         == proxy.UNROUTED
