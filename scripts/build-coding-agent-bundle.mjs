@@ -244,6 +244,11 @@ if (dirname(configOutput) !== dirname(bedrockLoaderOutput)) {
 
 const metafiles = [mainResult.metafile, lazyResult.metafile, codemodeWorkerResult.metafile];
 validateExternalImports(metafiles);
+// bench/arms/nycode checks that the bench-pr path classifier counts every bundled file as functional.
+if (process.env.NYCODE_BUNDLE_INPUTS) {
+	const inputs = new Set(metafiles.flatMap((metafile) => Object.keys(metafile.inputs)));
+	writeFileSync(process.env.NYCODE_BUNDLE_INPUTS, `${JSON.stringify([...inputs].sort(), null, "\t")}\n`);
+}
 const cliLauncher = `#!/usr/bin/env node
 import { createRequire, enableCompileCache } from "node:module";
 
