@@ -33,6 +33,7 @@ import {
 	withStructuredOutputTool,
 	writeForkSession,
 } from "../delegation.ts";
+import { childRunEnv, turnKillLimit } from "../env/child-env.ts";
 import { currentFleetDir, fleetChildEnv, stopOrigin } from "../fleet/store.ts";
 import { configuredRuntime, finishExitCode, startTracking, stopNote, toolCallScope } from "../fleet/tracker.ts";
 import { FORK_PREFIX_1H_ENV, FORK_SNAPSHOT_ENV, type ForkSnapshotManifest } from "../fork/fork-snapshot.ts";
@@ -485,6 +486,8 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 					...(options.forkSnapshot.manifest.prefixCache1h ? { [FORK_PREFIX_1H_ENV]: "1" } : {}),
 				}
 			: {};
+		// One more turn than maxTurns when the child writes a tool-less summary at the cap (env/child-env.ts).
+		const killLimit = turnKillLimit(agent);
 		const parentToolUseId = toolCallScope.getStore();
 		const childDepth = subagentDepth() + 1;
 		let wasAborted = false;
@@ -504,6 +507,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 						// Lets the child's guard waive its non-waivable git asks: its worktree is not shared.
 						...(worktree ? { NYCODE_SUBAGENT_ISOLATED: "1" } : {}),
 						...agentHooksEnv(agent, options.agentId ?? ""),
+						...childRunEnv(agent),
 						...routed.env,
 						...fleetChildEnv(options.agentId ?? ""),
 						...forkEnv,
@@ -528,7 +532,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 					// Claude's maxTurns cap: end the child at the turn boundary once it has
 					// produced its Nth turn, so the collected output is kept and no turn is
 					// cut; the returned output is marked partial, as Claude documents.
-					if (agent.maxTurns && assistantTurns >= agent.maxTurns) {
+					if (killLimit && assistantTurns >= killLimit) {
 						currentResult.partial = true;
 						terminateGroup();
 					}

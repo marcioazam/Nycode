@@ -3,6 +3,7 @@ import { createInterface } from "node:readline";
 import { spawn } from "child_process";
 import path from "path";
 import { type Static, Type } from "typebox";
+import { isThreadSpawnEagain } from "../../utils/child-process.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
 import { ensureTool } from "../../utils/tools-manager.ts";
 import type { ExtensionContext, ExtensionToolContext, ToolDefinition } from "../extensions/types.ts";
@@ -18,6 +19,7 @@ import {
 	gitModifiedFiles,
 	queryHash,
 } from "./search/format.ts";
+import { resolveToolTimeoutMs } from "./timeouts.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
 import {
 	DEFAULT_MAX_BYTES,
@@ -125,6 +127,8 @@ function isDeniedPath(absPath: string): boolean {
 export interface GrepToolOptions {
 	/** Custom operations for grep. Default: local filesystem plus ripgrep */
 	operations?: GrepOperations;
+	/** Search time limit; past it the matches found so far are returned. Default: TOOL_TIMEOUTS_MS.search. */
+	timeoutMs?: number;
 	/**
 	 * experimental.searchV2: refuse everything-matching patterns, smart case, exclude globs, rows grouped by file with
 	 * a git mark, a page cursor, and one case-insensitive fallback for a word with no exact hit.
@@ -138,6 +142,8 @@ export function createGrepToolDefinition(
 ): ToolDefinition<typeof grepSchemaV2, GrepToolDetails | undefined> {
 	const customOps = options?.operations;
 	const v2 = options?.searchV2 === true;
+	const timeoutMs = resolveToolTimeoutMs("search", options?.timeoutMs);
+	const timeoutNotice = `the search timed out after ${timeoutMs / 1000}s. Narrow the path, glob or pattern for complete results`;
 	const definition: ToolDefinition<typeof grepSchemaV2, GrepToolDetails | undefined> = {
 		name: "grep",
 		label: "grep",
@@ -298,286 +304,326 @@ export function createGrepToolDefinition(
 						// searchPath (macOS /tmp) would no longer lie under the glob root.
 						args.push("--", pattern, isDirectory ? "." : searchPath);
 
-						const child = spawn(rgPath, args, {
-							cwd: isDirectory ? searchPath : undefined,
-							stdio: ["ignore", "pipe", "pipe"],
-						});
-						const rl = createInterface({ input: child.stdout });
-						let stderr = "";
-						let matchCount = 0;
-						let seenMatches = 0;
-						const rows: GrepRow[] = [];
-						let matchLimitReached = false;
-						let linesTruncated = false;
-						let aborted = false;
-						let killedDueToLimit = false;
-						const outputLines: string[] = [];
+						// One deadline for both attempts: the EAGAIN retry only gets the time left.
+						const deadline = Date.now() + timeoutMs;
+						const runRg = (singleThreaded: boolean): void => {
+							const child = spawn(rgPath, singleThreaded ? ["-j", "1", ...args] : args, {
+								cwd: isDirectory ? searchPath : undefined,
+								stdio: ["ignore", "pipe", "pipe"],
+							});
+							const rl = createInterface({ input: child.stdout });
+							let stderr = "";
+							let matchCount = 0;
+							let seenMatches = 0;
+							const rows: GrepRow[] = [];
+							let matchLimitReached = false;
+							let linesTruncated = false;
+							let aborted = false;
+							let killedDueToLimit = false;
+							let timedOut = false;
+							const outputLines: string[] = [];
 
-						const cleanup = () => {
-							rl.close();
-							signal?.removeEventListener("abort", onAbort);
-						};
-						const stopChild = (dueToLimit = false) => {
-							if (!child.killed) {
-								killedDueToLimit = dueToLimit;
-								child.kill();
-							}
-						};
-						const onAbort = () => {
-							aborted = true;
-							stopChild();
-						};
-						signal?.addEventListener("abort", onAbort, { once: true });
-						child.stderr?.on("data", (chunk) => {
-							stderr += chunk.toString();
-						});
+							const cleanup = () => {
+								clearTimeout(timer);
+								rl.close();
+								signal?.removeEventListener("abort", onAbort);
+							};
+							const stopChild = (dueToLimit = false) => {
+								if (!child.killed) {
+									killedDueToLimit = dueToLimit;
+									child.kill();
+								}
+							};
+							const onAbort = () => {
+								aborted = true;
+								stopChild();
+							};
+							signal?.addEventListener("abort", onAbort, { once: true });
+							const timer = setTimeout(
+								() => {
+									// Already killed (match limit, abort): the stop was not caused by the timeout.
+									if (child.killed) return;
+									timedOut = true;
+									stopChild();
+								},
+								Math.max(0, deadline - Date.now()),
+							);
+							child.stderr?.on("data", (chunk) => {
+								stderr += chunk.toString();
+							});
 
-						// Size of the full output, including lines past the byte cap that are counted but not stored.
-						let outputBytes = 0;
-						let outputLineCount = 0;
-						let lastFile: string | undefined;
-						// Set at the last allowed match. rg still sends that match's trailing context, kept up to
-						// trailingContextEnd, and the limit notice waits for proof of one more match.
-						let limitHit = false;
-						let trailingContextEnd = 0;
-						let done = false;
-						let pendingContext: Array<{ filePath: string; lineNumber: number; lineText: string }> = [];
-						const finish = () => {
-							done = true;
-							stopChild(true);
-						};
-						const appendRawOutputLine = (line: string) => {
-							// Spill bounded full lines up to 16 MiB so byte-truncated searches remain inspectable on disk.
-							if (outputBytes - 1 <= 16 * 1024 * 1024) outputLines.push(line);
-							outputBytes += Buffer.byteLength(line, "utf-8") + 1;
-							outputLineCount++;
-						};
-						const deniedMatches = new Map<string, boolean>();
-						const isDeniedMatch = (filePath: string): boolean => {
-							const cached = deniedMatches.get(filePath);
-							if (cached !== undefined) return cached;
-							// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- resolves ripgrep's emitted path solely to evaluate the fail-closed isDeniedPath check; no file I/O occurs
-							const denied = isDeniedPath(isDirectory ? path.resolve(searchPath, filePath) : searchPath);
-							deniedMatches.set(filePath, denied);
-							return denied;
-						};
-						const pushLine = (filePath: string, lineNumber: number, lineText: string, isMatch: boolean) => {
-							lastFile = filePath;
-							const relativePath = formatPath(filePath);
-							// Strip only the line terminator: a lone CR inside a line is content, as in the read tool.
-							const sanitized = lineText.replace(/\r?\n?$/, "");
-							const parts = multiline ? sanitized.split(/\r?\n/) : [sanitized];
-							for (let i = 0; i < parts.length; i++) {
-								const { text: truncatedText, wasTruncated } = truncateLine(parts[i]);
-								if (wasTruncated) linesTruncated = true;
-								const num = lineNumber + i;
-								const line = isMatch
-									? `${relativePath}:${num}: ${truncatedText}`
-									: `${relativePath}-${num}- ${truncatedText}`;
-								// The same 16 MiB bound as the raw lines, so the grouped rows never outgrow them.
-								if (v2 && outputBytes - 1 <= 16 * 1024 * 1024)
-									rows.push({ file: relativePath, line: num, text: truncatedText, isMatch });
-								appendRawOutputLine(line);
-							}
-						};
+							// Size of the full output, including lines past the byte cap that are counted but not stored.
+							let outputBytes = 0;
+							let outputLineCount = 0;
+							let lastFile: string | undefined;
+							// Set at the last allowed match. rg still sends that match's trailing context, kept up to
+							// trailingContextEnd, and the limit notice waits for proof of one more match.
+							let limitHit = false;
+							let trailingContextEnd = 0;
+							let done = false;
+							let pendingContext: Array<{ filePath: string; lineNumber: number; lineText: string }> = [];
+							const finish = () => {
+								done = true;
+								stopChild(true);
+							};
+							const appendRawOutputLine = (line: string) => {
+								// Spill bounded full lines up to 16 MiB so byte-truncated searches remain inspectable on disk.
+								if (outputBytes - 1 <= 16 * 1024 * 1024) outputLines.push(line);
+								outputBytes += Buffer.byteLength(line, "utf-8") + 1;
+								outputLineCount++;
+							};
+							const deniedMatches = new Map<string, boolean>();
+							const isDeniedMatch = (filePath: string): boolean => {
+								const cached = deniedMatches.get(filePath);
+								if (cached !== undefined) return cached;
+								// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- resolves ripgrep's emitted path solely to evaluate the fail-closed isDeniedPath check; no file I/O occurs
+								const denied = isDeniedPath(isDirectory ? path.resolve(searchPath, filePath) : searchPath);
+								deniedMatches.set(filePath, denied);
+								return denied;
+							};
+							const pushLine = (filePath: string, lineNumber: number, lineText: string, isMatch: boolean) => {
+								lastFile = filePath;
+								const relativePath = formatPath(filePath);
+								// Strip only the line terminator: a lone CR inside a line is content, as in the read tool.
+								const sanitized = lineText.replace(/\r?\n?$/, "");
+								const parts = multiline ? sanitized.split(/\r?\n/) : [sanitized];
+								for (let i = 0; i < parts.length; i++) {
+									const { text: truncatedText, wasTruncated } = truncateLine(parts[i]);
+									if (wasTruncated) linesTruncated = true;
+									const num = lineNumber + i;
+									const line = isMatch
+										? `${relativePath}:${num}: ${truncatedText}`
+										: `${relativePath}-${num}- ${truncatedText}`;
+									// The same 16 MiB bound as the raw lines, so the grouped rows never outgrow them.
+									if (v2 && outputBytes - 1 <= 16 * 1024 * 1024)
+										rows.push({ file: relativePath, line: num, text: truncatedText, isMatch });
+									appendRawOutputLine(line);
+								}
+							};
 
-						rl.on("line", (line) => {
-							if (done || !line.trim()) return;
-							if (mode === "files_with_matches" || mode === "count") {
-								const raw = line.replace(/\r$/, "");
-								let matchFilePath: string;
-								let formatted: string;
-								if (mode === "files_with_matches") {
-									matchFilePath = raw;
-									formatted = formatPath(raw);
-								} else {
-									const colonIdx = raw.lastIndexOf(":");
-									if (colonIdx > 0) {
-										matchFilePath = raw.slice(0, colonIdx);
-										formatted = `${formatPath(matchFilePath)}:${raw.slice(colonIdx + 1)}`;
+							rl.on("line", (line) => {
+								if (done || !line.trim()) return;
+								if (mode === "files_with_matches" || mode === "count") {
+									const raw = line.replace(/\r$/, "");
+									let matchFilePath: string;
+									let formatted: string;
+									if (mode === "files_with_matches") {
+										matchFilePath = raw;
+										formatted = formatPath(raw);
 									} else {
-										matchFilePath = searchPath;
-										formatted = `${formatPath(searchPath)}:${raw}`;
-									}
-								}
-								if (isDeniedMatch(matchFilePath)) return;
-								seenMatches++;
-								if (seenMatches <= effectiveOffset) return;
-								if (matchCount >= effectiveLimit) {
-									matchLimitReached = true;
-									finish();
-									return;
-								}
-								matchCount++;
-								appendRawOutputLine(formatted);
-								return;
-							}
-							let event: any;
-							try {
-								event = JSON.parse(line);
-							} catch {
-								return;
-							}
-							const isMatch = event.type === "match";
-							if (!isMatch && event.type !== "context") return;
-							const filePath = decodeRgText(event.data?.path);
-							const lineNumber = event.data?.line_number;
-							if (!filePath || typeof lineNumber !== "number") return;
-							if (isDeniedMatch(filePath)) return;
-							const lineText = decodeRgText(event.data?.lines);
-							if (effectiveOffset > 0 && seenMatches < effectiveOffset) {
-								if (!isMatch) {
-									if (pendingContext.length > 0 && pendingContext[0].filePath !== filePath) {
-										pendingContext = [];
-									}
-									pendingContext.push({ filePath, lineNumber, lineText });
-									return;
-								}
-								seenMatches++;
-								pendingContext = [];
-								return;
-							}
-							if (!limitHit) {
-								if (pendingContext.length > 0) {
-									if (isMatch) {
-										for (const ctxLine of pendingContext) {
-											if (ctxLine.filePath === filePath && ctxLine.lineNumber >= lineNumber - beforeValue) {
-												pushLine(ctxLine.filePath, ctxLine.lineNumber, ctxLine.lineText, false);
-											}
+										const colonIdx = raw.lastIndexOf(":");
+										if (colonIdx > 0) {
+											matchFilePath = raw.slice(0, colonIdx);
+											formatted = `${formatPath(matchFilePath)}:${raw.slice(colonIdx + 1)}`;
+										} else {
+											matchFilePath = searchPath;
+											formatted = `${formatPath(searchPath)}:${raw}`;
 										}
 									}
-									pendingContext = [];
-								}
-								pushLine(filePath, lineNumber, lineText, isMatch);
-								if (!isMatch) return;
-								seenMatches++;
-								matchCount++;
-								if (matchCount >= effectiveLimit) {
-									limitHit = true;
-									const lineSpan = multiline ? lineText.replace(/\r?\n?$/, "").split(/\r?\n/).length - 1 : 0;
-									trailingContextEnd = lineNumber + lineSpan + afterValue;
-								}
-								return;
-							}
-							const inWindow = filePath === lastFile && lineNumber <= trailingContextEnd;
-							// A match inside the last match's trailing context is shown as context.
-							if (inWindow) pushLine(filePath, lineNumber, lineText, false);
-							// Only another match proves that the limit cut results off.
-							if (isMatch) matchLimitReached = true;
-							if (matchLimitReached && !(inWindow && lineNumber < trailingContextEnd)) finish();
-						});
-
-						child.on("error", (error) => {
-							cleanup();
-							settle(() => reject(new Error(`Failed to run ripgrep: ${error.message}`)));
-						});
-						child.on("close", async (code) => {
-							cleanup();
-							if (aborted) {
-								settle(() => reject(new Error("Operation aborted")));
-								return;
-							}
-							if (!killedDueToLimit && code !== 0 && code !== 1) {
-								const errorMsg = stderr.trim() || `ripgrep exited with code ${code}`;
-								settle(() => reject(new Error(errorMsg)));
-								return;
-							}
-							if (matchCount === 0) {
-								const fallback =
-									v2 &&
-									!literal &&
-									ignoreCase === undefined &&
-									effectiveOffset === 0 &&
-									FALLBACK_WORD.test(pattern);
-								if (fallback) {
-									const flexible = pattern.replace(/[-_]/g, "").split("").join("[-_]?");
-									const retry = definition.execute(
-										_toolCallId,
-										{ ...query, pattern: flexible, ignoreCase: true, literal: false, limit: FALLBACK_LIMIT },
-										signal,
-										_onUpdate,
-										// the retry reads only ctx.cwd, which every caller's context carries
-										ctx as ExtensionToolContext,
-									);
-									settle(() =>
-										resolve(
-											retry.then((r) => {
-												const text = r.content[0]?.type === "text" ? r.content[0].text : "";
-												if (text === "No matches found") return r;
-												const header = "[fallback: case-insensitive/fuzzy matches — 0 exact hits]";
-												return { ...r, content: [{ type: "text" as const, text: `${header}\n${text}` }] };
-											}),
-										),
-									);
+									if (isDeniedMatch(matchFilePath)) return;
+									seenMatches++;
+									if (seenMatches <= effectiveOffset) return;
+									if (matchCount >= effectiveLimit) {
+										matchLimitReached = true;
+										finish();
+										return;
+									}
+									matchCount++;
+									appendRawOutputLine(formatted);
 									return;
 								}
-								settle(() =>
-									resolve({ content: [{ type: "text", text: "No matches found" }], details: undefined }),
-								);
-								return;
-							}
+								let event: any;
+								try {
+									event = JSON.parse(line);
+								} catch {
+									return;
+								}
+								const isMatch = event.type === "match";
+								if (!isMatch && event.type !== "context") return;
+								const filePath = decodeRgText(event.data?.path);
+								const lineNumber = event.data?.line_number;
+								if (!filePath || typeof lineNumber !== "number") return;
+								if (isDeniedMatch(filePath)) return;
+								const lineText = decodeRgText(event.data?.lines);
+								if (effectiveOffset > 0 && seenMatches < effectiveOffset) {
+									if (!isMatch) {
+										if (pendingContext.length > 0 && pendingContext[0].filePath !== filePath) {
+											pendingContext = [];
+										}
+										pendingContext.push({ filePath, lineNumber, lineText });
+										return;
+									}
+									seenMatches++;
+									pendingContext = [];
+									return;
+								}
+								if (!limitHit) {
+									if (pendingContext.length > 0) {
+										if (isMatch) {
+											for (const ctxLine of pendingContext) {
+												if (
+													ctxLine.filePath === filePath &&
+													ctxLine.lineNumber >= lineNumber - beforeValue
+												) {
+													pushLine(ctxLine.filePath, ctxLine.lineNumber, ctxLine.lineText, false);
+												}
+											}
+										}
+										pendingContext = [];
+									}
+									pushLine(filePath, lineNumber, lineText, isMatch);
+									if (!isMatch) return;
+									seenMatches++;
+									matchCount++;
+									if (matchCount >= effectiveLimit) {
+										limitHit = true;
+										const lineSpan = multiline
+											? lineText.replace(/\r?\n?$/, "").split(/\r?\n/).length - 1
+											: 0;
+										trailingContextEnd = lineNumber + lineSpan + afterValue;
+									}
+									return;
+								}
+								const inWindow = filePath === lastFile && lineNumber <= trailingContextEnd;
+								// A match inside the last match's trailing context is shown as context.
+								if (inWindow) pushLine(filePath, lineNumber, lineText, false);
+								// Only another match proves that the limit cut results off.
+								if (isMatch) matchLimitReached = true;
+								if (matchLimitReached && !(inWindow && lineNumber < trailingContextEnd)) finish();
+							});
 
-							const modified =
-								v2 && mode === "content"
-									? gitModifiedFiles(isDirectory ? searchPath : path.dirname(searchPath))
-									: undefined;
-							const rawOutput = modified
-								? formatGroupedGrep(
-										rows,
-										// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- `file` is a path rg itself emitted under searchPath; it is only looked up in a set of git-modified paths, never opened
-										(file) => modified.has(isDirectory ? path.resolve(searchPath, file) : searchPath),
-									)
-								: outputLines.join("\n");
-							// Apply byte truncation. There is no line limit here because the match limit already capped rows.
-							const truncation = truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER });
-							truncation.totalLines = outputLineCount;
-							truncation.totalBytes = outputBytes - 1;
-							let output = truncation.content;
-							const details: GrepToolDetails = {};
-							// Build actionable notices for truncation and match limits.
-							const notices: string[] = [];
-							if (matchLimitReached && v2) {
-								const next = encodeSearchCursor({
-									queryHash: hash,
-									offset: effectiveOffset + effectiveLimit,
-									limit: effectiveLimit,
-								});
-								notices.push(
-									`${effectiveLimit} matches limit reached. Next page: cursor="${next}" (next_cursor), or refine pattern`,
+							child.on("error", (error) => {
+								cleanup();
+								settle(() => reject(new Error(`Failed to run ripgrep: ${error.message}`)));
+							});
+							child.on("close", async (code) => {
+								cleanup();
+								if (aborted) {
+									settle(() => reject(new Error("Operation aborted")));
+									return;
+								}
+								if (!killedDueToLimit && !timedOut && code !== 0 && code !== 1) {
+									if (!singleThreaded && matchCount === 0 && isThreadSpawnEagain(stderr)) {
+										if (Date.now() >= deadline) {
+											const text = `No matches found before ${timeoutNotice}`;
+											settle(() => resolve({ content: [{ type: "text", text }], details: undefined }));
+											return;
+										}
+										runRg(true);
+										return;
+									}
+									const errorMsg = stderr.trim() || `ripgrep exited with code ${code}`;
+									settle(() => reject(new Error(errorMsg)));
+									return;
+								}
+								if (matchCount === 0) {
+									const fallback =
+										v2 &&
+										!timedOut &&
+										!literal &&
+										ignoreCase === undefined &&
+										effectiveOffset === 0 &&
+										FALLBACK_WORD.test(pattern);
+									if (fallback) {
+										const flexible = pattern.replace(/[-_]/g, "").split("").join("[-_]?");
+										const retry = definition.execute(
+											_toolCallId,
+											{
+												...query,
+												pattern: flexible,
+												ignoreCase: true,
+												literal: false,
+												limit: FALLBACK_LIMIT,
+											},
+											signal,
+											_onUpdate,
+											// the retry reads only ctx.cwd, which every caller's context carries
+											ctx as ExtensionToolContext,
+										);
+										settle(() =>
+											resolve(
+												retry.then((r) => {
+													const text = r.content[0]?.type === "text" ? r.content[0].text : "";
+													if (text === "No matches found") return r;
+													const header = "[fallback: case-insensitive/fuzzy matches — 0 exact hits]";
+													return {
+														...r,
+														content: [{ type: "text" as const, text: `${header}\n${text}` }],
+													};
+												}),
+											),
+										);
+										return;
+									}
+									const text = timedOut ? `No matches found before ${timeoutNotice}` : "No matches found";
+									settle(() => resolve({ content: [{ type: "text", text }], details: undefined }));
+									return;
+								}
+
+								const modified =
+									v2 && mode === "content"
+										? gitModifiedFiles(isDirectory ? searchPath : path.dirname(searchPath))
+										: undefined;
+								const rawOutput = modified
+									? formatGroupedGrep(
+											rows,
+											// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- `file` is a path rg itself emitted under searchPath; it is only looked up in a set of git-modified paths, never opened
+											(file) => modified.has(isDirectory ? path.resolve(searchPath, file) : searchPath),
+										)
+									: outputLines.join("\n");
+								// Apply byte truncation. There is no line limit here because the match limit already capped rows.
+								const truncation = truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER });
+								truncation.totalLines = outputLineCount;
+								truncation.totalBytes = outputBytes - 1;
+								let output = truncation.content;
+								const details: GrepToolDetails = {};
+								// Build actionable notices for truncation and match limits.
+								const notices: string[] = [];
+								if (timedOut) notices.push(`Partial results: ${timeoutNotice}`);
+								if (matchLimitReached && v2) {
+									const next = encodeSearchCursor({
+										queryHash: hash,
+										offset: effectiveOffset + effectiveLimit,
+										limit: effectiveLimit,
+									});
+									notices.push(
+										`${effectiveLimit} matches limit reached. Next page: cursor="${next}" (next_cursor), or refine pattern`,
+									);
+									details.matchLimitReached = effectiveLimit;
+								} else if (matchLimitReached) {
+									notices.push(
+										`${effectiveLimit} matches limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
+									);
+									details.matchLimitReached = effectiveLimit;
+								}
+								if (truncation.truncated) {
+									const fullOutputPath = await writeOutputFile("nycode-grep", ".txt", rawOutput).catch(
+										() => undefined,
+									);
+									notices.push(
+										fullOutputPath
+											? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
+											: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
+									);
+									details.truncation = truncation;
+									if (fullOutputPath) details.fullOutputPath = fullOutputPath;
+								}
+								if (linesTruncated) {
+									notices.push(
+										`Some lines truncated to ${GREP_MAX_LINE_LENGTH} chars. Use read tool to see full lines`,
+									);
+									details.linesTruncated = true;
+								}
+								if (notices.length > 0) output += `\n\n[${notices.join(". ")}]`;
+								settle(() =>
+									resolve({
+										content: [{ type: "text", text: output }],
+										details: Object.keys(details).length > 0 ? details : undefined,
+									}),
 								);
-								details.matchLimitReached = effectiveLimit;
-							} else if (matchLimitReached) {
-								notices.push(
-									`${effectiveLimit} matches limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
-								);
-								details.matchLimitReached = effectiveLimit;
-							}
-							if (truncation.truncated) {
-								const fullOutputPath = await writeOutputFile("nycode-grep", ".txt", rawOutput).catch(
-									() => undefined,
-								);
-								notices.push(
-									fullOutputPath
-										? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
-										: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
-								);
-								details.truncation = truncation;
-								if (fullOutputPath) details.fullOutputPath = fullOutputPath;
-							}
-							if (linesTruncated) {
-								notices.push(
-									`Some lines truncated to ${GREP_MAX_LINE_LENGTH} chars. Use read tool to see full lines`,
-								);
-								details.linesTruncated = true;
-							}
-							if (notices.length > 0) output += `\n\n[${notices.join(". ")}]`;
-							settle(() =>
-								resolve({
-									content: [{ type: "text", text: output }],
-									details: Object.keys(details).length > 0 ? details : undefined,
-								}),
-							);
-						});
+							});
+						};
+						runRg(false);
 					} catch (err) {
 						settle(() => reject(err as Error));
 					}

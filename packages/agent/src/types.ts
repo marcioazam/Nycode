@@ -10,6 +10,7 @@ import type {
 	SimpleStreamOptions,
 	TextContent,
 	Tool,
+	ToolChoice,
 	ToolResultMessage,
 	TranscriptContext,
 	Usage,
@@ -177,7 +178,13 @@ export interface PrepareRequestContext {
 }
 
 /** Replacement runtime state for the provider request being prepared. */
-export type AgentRequestUpdate = Omit<AgentLoopTurnUpdate, "messages">;
+export type AgentRequestUpdate = Omit<AgentLoopTurnUpdate, "messages"> & {
+	/**
+	 * Tool selection for this request only (`"none"` keeps the tool definitions, and so the provider's cached
+	 * prefix, but forbids calls). Absent: the config's `toolChoice` applies.
+	 */
+	toolChoice?: ToolChoice;
+};
 
 /**
  * Called immediately before every conversational provider request, including the first.
@@ -346,9 +353,18 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 
 	/**
 	 * Maximum automatic continuation turns injected when an assistant response stops with
-	 * `stopReason === "length"` and zero tool calls. Default: 0 (or 3 when `NYCODE_OUTPUT_TOKEN_CONTINUE=1`).
+	 * `stopReason === "length"` and zero tool calls. Default: 0 (or 2 when `NYCODE_OUTPUT_TOKEN_CONTINUE=1`).
+	 * Only consecutive `length` stops count. When the cap is reached the last message ends the run with an
+	 * `errorMessage` saying it is still truncated.
 	 */
 	maxOutputTokenContinuations?: number;
+
+	/**
+	 * Names other harnesses use for a registered tool (`Bash` -> `bash`), tried only when no tool has the exact name
+	 * of the call. The call runs with the resolved tool and its result says which name was used; the transcript keeps
+	 * the original name and id.
+	 */
+	toolNameAliases?: ReadonlyMap<string, string>;
 
 	/**
 	 * Called before a tool is executed, after arguments have been validated.

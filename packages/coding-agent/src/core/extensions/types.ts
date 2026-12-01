@@ -872,6 +872,8 @@ export interface TreePreparation {
 	replaceInstructions?: boolean;
 	/** Label to attach to the branch summary entry */
 	label?: string;
+	/** "retract": Esc dropped a prompt the model never answered; no files were edited, so nothing to restore. */
+	reason?: "retract";
 }
 
 /** Fired before navigating in the session tree (can be cancelled) */

@@ -17,7 +17,9 @@ on agent_end next to the hooks extension's Stop path:
   window plus the harness-measured turn and elapsed time, and cannot run tools, so the
   condition must be provable from output. An unreadable or failed verdict is retried
   (larger budget when cut off, session model when the evaluator is unreachable, brief
-  backoff otherwise) before the goal pauses.
+  backoff otherwise) before the goal pauses. `experimental.goalSessionJudge` first asks
+  the session model on its own cached prefix (session-prefix.ts); `goalStallOnRepeat` also
+  pauses after 3 verdicts in a row with the same reason (stall.ts).
 - A failed turn whose error leaves the goal set is retried automatically up to three
   times (15/30/60 s) in an interactive session, then pauses; a rate or usage limit or a
   hook pauses at once (Claude 2.1.269 behavior).

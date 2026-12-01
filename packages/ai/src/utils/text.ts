@@ -30,6 +30,7 @@ export function getSystemMessageText(message: SystemMessage): string {
 /**
  * Render a later system message for APIs that accept system messages mid-conversation.
  * Section changes are framed by name so the model can relate them to the leading prompt.
+ * A `sectionUpdates` note replaces the full text of its section here, and only here.
  * This framing is request-time only and may change between versions.
  */
 export function renderSystemMessageUpdate(message: SystemMessage): string {
@@ -37,11 +38,14 @@ export function renderSystemMessageUpdate(message: SystemMessage): string {
 	const text = contentText(message.content);
 	if (text.length > 0) parts.push(text);
 	for (const [name, value] of Object.entries(message.sections ?? {})) {
-		parts.push(
-			value === null
-				? `Removed system prompt section "${name}".`
-				: `Updated system prompt section "${name}":\n\n${value}`,
-		);
+		const note = message.sectionUpdates?.[name];
+		if (value === null) parts.push(`Removed system prompt section "${name}".`);
+		else if (note === undefined) parts.push(`Updated system prompt section "${name}":\n\n${value}`);
+		// A note describes the change; the model still holds the section as it last saw it.
+		else
+			parts.push(
+				`Changes to system prompt section "${name}" (apply them to the section as you last saw it):\n\n${note}`,
+			);
 	}
 	return parts.join("\n\n");
 }

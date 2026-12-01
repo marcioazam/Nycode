@@ -20,6 +20,7 @@ import { capForContext } from "../../_shared/web/output-guard.ts";
 import { enabled as prefixCache1hEnabled } from "../../prefix-cache-1h/index.ts";
 import { announceExternalFinish, announceExternalStart } from "../../todo/external.ts";
 import type { Delegation } from "../delegation.ts";
+import { childRunEnv, turnKillLimit } from "../env/child-env.ts";
 import { activeBackgroundRuns, MAX_BACKGROUND_RUNS, startBackgroundRun } from "../fleet/background.ts";
 import { activeAutoBatchSlots } from "../fleet/detach.ts";
 import { laneCorrelation, laneOutcome } from "../fleet/tracker.ts";
@@ -322,9 +323,9 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 					command: invocation.command,
 					args: invocation.args,
 					cwd: worktree?.dir ?? runCwd,
-					env: { ...agentHooksEnv(agent, presetId), ...routed.env },
+					env: { ...agentHooksEnv(agent, presetId), ...childRunEnv(agent), ...routed.env },
 					promptBody: tmpPrompt ? promptBody : undefined,
-					maxTurns: agent.maxTurns,
+					maxTurns: turnKillLimit(agent),
 				},
 				(run) => {
 					removeTmpPrompt(tmpPrompt);

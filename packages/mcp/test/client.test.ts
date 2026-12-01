@@ -302,7 +302,6 @@ describe("McpClient", () => {
 			{ type: "image", data: "YWJj" },
 			{ type: "audio", mimeType: "audio/wav" },
 			{ type: "resource_link", uri: "file:///a" },
-			{ type: "unknown", value: 1 },
 		];
 		for (const block of malformedBlocks) {
 			server.setHandler("tools/call", () => ({ content: [block] }));
@@ -320,6 +319,7 @@ describe("McpClient", () => {
 			{ type: "resource", resource: { uri: "file:///b", text: "hello" } },
 			{ type: "resource", resource: { uri: "file:///c", blob: "YWJj", mimeType: "application/octet-stream" } },
 		];
+		validContent.push({ type: "vendor_extension", value: 1 } as never);
 		server.setHandler("tools/call", () => ({ content: validContent }));
 		expect(await client.callTool("valid")).toEqual({ content: validContent });
 		await client.close();

@@ -226,6 +226,7 @@ function readAgentFile(
 		const frontmatter = { ...parsed.frontmatter };
 		delete frontmatter.hooks;
 		delete frontmatter.permissionMode;
+		delete frontmatter.permissions;
 		return { frontmatter, body: parsed.body };
 	} catch (error) {
 		if (pluginName !== undefined) return { frontmatter: {}, body: bodyAfterFrontmatter(content) };
@@ -282,6 +283,14 @@ function parseAgentFile(
 		);
 		return null;
 	}
+	const permissions = parsePermissionsField(frontmatter.permissions);
+	if (permissions === null) {
+		// A malformed value must not run unrestricted: `mode` would be lost and its rules mis-read.
+		warnOnce(
+			`nycode-subagent: ignoring agent ${filePath}: its permissions: field is malformed (allow/ask/deny take lists of rule strings, mode is default, dontAsk or plan)`,
+		);
+		return null;
+	}
 	return {
 		name,
 		description,
@@ -294,6 +303,8 @@ function parseAgentFile(
 		...parseAgentsField(frontmatter.agents),
 		memory: parseMemoryField(frontmatter.memory),
 		maxTurns: parseMaxTurns(frontmatter.maxTurns),
+		summarizeOnMaxTurns: frontmatter.summarizeOnMaxTurns === true ? true : undefined,
+		permissions,
 		isolation,
 		hooks:
 			frontmatter.hooks !== null && typeof frontmatter.hooks === "object" && !Array.isArray(frontmatter.hooks)
@@ -380,6 +391,38 @@ function parseMaxTurns(raw: unknown): number | undefined {
 	return typeof raw === "number" && Number.isInteger(raw) && raw > 0 ? raw : undefined;
 }
 
+const PERMISSION_MODES: readonly string[] = ["default", "dontAsk", "plan"];
+const PERMISSION_RULE_LISTS = ["allow", "ask", "deny"] as const;
+
+/** nycode's `permissions:` frontmatter: rule lists and a mode for this agent's child (env NYCODE_AGENT_PERMISSIONS).
+ * Absent or empty is undefined; a malformed value is null so the caller rejects the definition. */
+function parsePermissionsField(raw: unknown): AgentPermissions | undefined | null {
+	if (raw === undefined) return undefined;
+	if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return null;
+	const fields = raw as Record<string, unknown>;
+	const permissions: AgentPermissions = {};
+	for (const key of PERMISSION_RULE_LISTS) {
+		const list = fields[key];
+		if (list === undefined) continue;
+		if (!Array.isArray(list) || list.some((rule) => typeof rule !== "string")) return null;
+		const rules = (list as string[]).map((rule) => rule.trim()).filter(Boolean);
+		if (rules.length > 0) permissions[key] = rules;
+	}
+	const mode = fields.mode;
+	if (mode !== undefined) {
+		if (typeof mode !== "string" || !PERMISSION_MODES.includes(mode)) return null;
+		permissions.mode = mode as AgentPermissions["mode"];
+	}
+	return Object.keys(permissions).length > 0 ? permissions : undefined;
+}
+
+export interface AgentPermissions {
+	allow?: string[];
+	ask?: string[];
+	deny?: string[];
+	mode?: "default" | "dontAsk" | "plan";
+}
+
 export type AgentScope = "user" | "project" | "both";
 
 export interface AgentConfig {
@@ -399,6 +442,10 @@ export interface AgentConfig {
 	memory?: AgentMemoryScope;
 	/** Cap on the child's agentic turns, enforced by killing at the turn boundary. */
 	maxTurns?: number;
+	/** nycode's `summarizeOnMaxTurns: true`: one extra tool-less turn at the cap writes a summary. */
+	summarizeOnMaxTurns?: true;
+	/** nycode's `permissions:` for the child: `mode` only narrows and never grants bypass; the rule lists carry the trust of the agent file's origin (settings-like). Ignored for plugin agents. */
+	permissions?: AgentPermissions;
 	/** Claude's `isolation: worktree`: run the child in a temporary git worktree. */
 	isolation?: "worktree";
 	/** Claude's frontmatter `hooks`, scoped to this subagent: passed to the child

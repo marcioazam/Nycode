@@ -67,7 +67,12 @@ async function real() {
 		hasUI: true,
 		ui,
 		hasPendingMessages: () => false,
-		sessionManager: { getSessionFile: () => sessionFile, getEntries: () => entries, getBranch: () => branch },
+		sessionManager: {
+			getSessionFile: () => sessionFile,
+			getEntries: () => entries,
+			getBranch: () => branch,
+			getLeafId: () => null,
+		},
 	};
 	const fire = (name: string, event: any = {}, c: any = ctx) => handlers.get(name)!(event, c);
 	const user = (entryId: string, text = `prompt ${entryId}`) => {

@@ -187,14 +187,24 @@ function allowedWriteRoots(cwd: string, project: string, additionalDirectories: 
 	return [...roots];
 }
 
+/** The absolute path and, when different, its real path: the forms the guard checks. */
+function pathForms(path: string, cwd: string): { p: string; real: string; candidates: string[] } {
+	const raw = isabs(path) || path.startsWith("~") ? path : join(cwd, path);
+	const p = abspath(expanduser(raw));
+	const real = realpath(p);
+	return { p, real, candidates: real === p ? [p] : [p, real] };
+}
+
+/** Whether the guard treats `path` as sensitive (secrets, control files, protected configs), by its own predicate. */
+export function isSensitivePath(path: string, cwd: string): boolean {
+	return pathForms(path, cwd).candidates.some((c) => sensitiveFile(c, false) !== undefined);
+}
+
 /** Findings for writing `path`: hard-denied secrets/control files, protected configs, and working-directory boundaries. */
 export function checkFile(path: string, cwd: string, project: string, options: FileCheckOptions = {}): Finding[] {
 	if (path === "") return [];
 	const baseCwd = cwd || process.cwd();
-	const raw = isabs(path) || path.startsWith("~") ? path : join(baseCwd, path);
-	const p = abspath(expanduser(raw));
-	const real = realpath(p);
-	const candidates = real === p ? [p] : [p, real];
+	const { p, real, candidates } = pathForms(path, baseCwd);
 	const bypass = options.bypass === true;
 
 	const hits = candidates

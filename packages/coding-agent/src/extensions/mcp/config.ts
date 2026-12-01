@@ -30,7 +30,8 @@
  * with `codemode` exposure connects. A project value overrides the global one.
  * The top-level `autoEnableToolSearch` (default false) also activates tool_search for such servers
  * (hybrid: single calls through tool_search, chains through codemode scripts). `NYCODE_MCP_TOOL_SEARCH=1`
- * turns it on over the files (bench arms).
+ * turns it on over the files (bench arms). `NYCODE_MCP_AUTO_CODEMODE=0` turns `autoEnableCodemode` off over the
+ * files; with `NYCODE_MCP_TOOL_SEARCH=1` that is the tool_search-only arm.
  */
 
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -309,13 +310,18 @@ export function loadMcpConfig(options: LoadMcpConfigOptions): LoadedMcpConfig {
 	const managedSettings = options.managedSettings ?? readManagedSettings();
 	const managedPolicy = parseManagedMcpPolicy(managedSettings);
 	const autoEnableToolSearchEnv = process.env.NYCODE_MCP_TOOL_SEARCH === "1" ? true : undefined;
+	const autoEnableCodemodeEnv = process.env.NYCODE_MCP_AUTO_CODEMODE === "0" ? false : undefined;
+	const envAutoEnable = {
+		...(autoEnableCodemodeEnv === undefined ? {} : { autoEnableCodemode: autoEnableCodemodeEnv }),
+		...(autoEnableToolSearchEnv === undefined ? {} : { autoEnableToolSearch: autoEnableToolSearchEnv }),
+	};
 
 	const managed = loadManagedMcpFile(managedFile);
 	if (managed.exclusive) {
 		const filtered = filterMcpServersByPolicy(managed.servers, managedPolicy);
 		return {
 			servers: filtered.allowed,
-			...(autoEnableToolSearchEnv === undefined ? {} : { autoEnableToolSearch: autoEnableToolSearchEnv }),
+			...envAutoEnable,
 			errors: managed.errors,
 			managedExclusive: true,
 			managedPolicy,
@@ -325,7 +331,7 @@ export function loadMcpConfig(options: LoadMcpConfigOptions): LoadedMcpConfig {
 	if (options.cliErrors && options.cliErrors.length > 0) {
 		return {
 			servers: [],
-			...(autoEnableToolSearchEnv === undefined ? {} : { autoEnableToolSearch: autoEnableToolSearchEnv }),
+			...envAutoEnable,
 			errors: [...options.cliErrors],
 			strictCli: true,
 			managedPolicy,
@@ -338,7 +344,7 @@ export function loadMcpConfig(options: LoadMcpConfigOptions): LoadedMcpConfig {
 		const filtered = filterMcpServersByPolicy([...state.servers.values()], managedPolicy);
 		return {
 			servers: filtered.allowed,
-			...(autoEnableToolSearchEnv === undefined ? {} : { autoEnableToolSearch: autoEnableToolSearchEnv }),
+			...envAutoEnable,
 			errors: state.errors,
 			strictCli: true,
 			managedPolicy,
@@ -367,10 +373,11 @@ export function loadMcpConfig(options: LoadMcpConfigOptions): LoadedMcpConfig {
 	}
 
 	const filtered = filterMcpServersByPolicy([...state.servers.values()], managedPolicy);
+	const autoEnableCodemode = autoEnableCodemodeEnv ?? state.autoEnableCodemode;
 	const autoEnableToolSearch = autoEnableToolSearchEnv ?? state.autoEnableToolSearch;
 	return {
 		servers: filtered.allowed,
-		...(state.autoEnableCodemode === undefined ? {} : { autoEnableCodemode: state.autoEnableCodemode }),
+		...(autoEnableCodemode === undefined ? {} : { autoEnableCodemode }),
 		...(autoEnableToolSearch === undefined ? {} : { autoEnableToolSearch }),
 		errors: state.errors,
 		...(projectConfig ? { projectConfig } : {}),

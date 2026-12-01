@@ -95,6 +95,7 @@ import { setRoutingSession } from "./routing/apply.ts";
 import { filterAllowed } from "./routing/capabilities.ts";
 import { registerRoutingCommand } from "./routing/command.ts";
 import { loadPolicy, policyFile } from "./routing/policy.ts";
+import { registerSessionNotices } from "./session-notices.ts";
 import { registerHeadlessSettle } from "./settle/index.ts";
 import { createStallWatch, type StallWatch, stallText, stallWarnEnabled } from "./stall/index.ts";
 import { registerTeam } from "./team/index.ts";
@@ -382,7 +383,7 @@ export default function subagentExtension(nycode: ExtensionAPI) {
 		});
 	// Headless sessions wait for their background runs (NYCODE_SUBAGENT_HEADLESS_SETTLE=1, ZCode audit finding 25).
 	registerHeadlessSettle(nycode);
-
+	registerSessionNotices(nycode);
 	// Claude's experimental `type: "agent"` hooks spawn a read-only subagent to verify a
 	// condition. The hooks extension reaches it through the agent-run seam; register a
 	// runner that reuses the same single-run machinery as the subagent tool. cwd and the

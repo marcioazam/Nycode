@@ -27,6 +27,7 @@ import {
 	type AgentToolCallOutcome,
 	type BeforeToolCallContext,
 	type BeforeToolCallResult,
+	DEFAULT_OUTPUT_CONTINUATIONS,
 	type PrepareNextTurnContext,
 	runToolCall,
 	type StreamFn,
@@ -69,6 +70,7 @@ import {
 	resetApiProviders,
 	streamSimple,
 } from "@nycode/ai/compat";
+import { activeGoalCondition } from "../extensions/_shared/goal/active-goal.ts";
 import {
 	type CompactUpToHandler,
 	getCompactUpToHandler,
@@ -120,6 +122,7 @@ import {
 	microcompactTrigger,
 	planMicrocompact,
 } from "./compaction/microcompact.ts";
+import { CompactionPrecompute } from "./compaction/precompute.ts";
 import { getSessionCompactAt } from "./compaction/session-limit.ts";
 import {
 	compactWithCacheReuse,
@@ -179,6 +182,7 @@ import {
 	wrapRegisteredTools,
 } from "./extensions/index.ts";
 import { type BeforeAgentStartTrigger, emitSessionShutdownEvent } from "./extensions/runner.ts";
+import { createMaxTurnsSummary, type MaxTurnsSummary } from "./max-turns-summary.ts";
 import { createToolNameMatcher, isMcpToolName, orderMcpSlots } from "./mcp-servers.ts";
 import { type BashExecutionMessage, type CustomMessage, convertToLlm } from "./messages.ts";
 import {
@@ -206,6 +210,10 @@ import {
 	type SessionProjection,
 } from "./session-manager.ts";
 import type { SessionWritesLostEvent } from "./session-store/types.ts";
+import { withoutDeniedTools } from "./session-wiring/hide-denied-tools.ts";
+import { chainMaxTurnsSummary } from "./session-wiring/max-turns-request.ts";
+import { createPrecomputeHost } from "./session-wiring/precompute-host.ts";
+import { buildToolNameAliases } from "./session-wiring/tool-aliases.ts";
 import {
 	applyToolModifiers,
 	type CacheWarmingMode,
@@ -217,6 +225,7 @@ import type { SlashCommandInfo } from "./slash-commands.ts";
 import { BUILTIN_PATH_PREFIX, createSyntheticSourceInfo, isSyntheticPath, type SourceInfo } from "./source-info.ts";
 import {
 	buildDynamicPromptSections,
+	buildSectionUpdates,
 	buildSystemPrompt,
 	buildSystemPromptSections,
 	diffSystemPromptSections,
@@ -592,6 +601,25 @@ export class AgentSession {
 	private _consecutiveAutoCompactFailures = 0;
 	private _autoCompactCircuitBreakerWarned = false;
 	private readonly _idleCompaction: IdleCompactionController;
+	/** Background summary held for the next threshold compaction (experimental.compactPrecompute). */
+	private readonly _precompute = new CompactionPrecompute();
+	private readonly _precomputeHost = createPrecomputeHost({
+		isEnabled: () => this._experimental("compactPrecompute"),
+		isCompacting: () => this.isCompacting,
+		model: () => this.model,
+		contextWindow: () => this._limitsModel()?.contextWindow,
+		contextTokens: () => this.getContextUsage()?.tokens,
+		compactionSettings: (model) => this.settingsManager.getCompactionSettings(model),
+		hasBeforeCompactHandler: () => this._extensionRunner.hasHandlers("session_before_compact"),
+		messages: () => this.agent.state.messages,
+		leafId: () => this.sessionManager.getLeafId(),
+		onBranch: (entryId) => this.sessionManager.getBranch().some((entry) => entry.id === entryId),
+		summarize: (signal) => this._precomputeSummary(signal),
+		// A failed background summary costs nothing: the threshold compaction falls back to its normal request.
+		onError: () => {},
+	});
+	/** Subagent max-turns summary step; only a child the parent asked for it has one. */
+	private readonly _maxTurnsSummary: MaxTurnsSummary | undefined = createMaxTurnsSummary();
 	private _idleReapTimer: ReturnType<typeof setTimeout> | undefined;
 	private _compactUpToHandler: CompactUpToHandler | undefined;
 	// Eval-gated turn guards (turn-guards.ts); each acts only when its experimental setting is on.
@@ -722,6 +750,11 @@ export class AgentSession {
 			isCacheWarmerEligible: () => this._cacheWarmer?.isIdleCompactionEligible?.() ?? true,
 			cancelCacheWarmer: () => this._cacheWarmer?.cancel(),
 			compact: () => this.compact(),
+			applyPrecomputed: async () => {
+				if (this._precompute.state.kind !== "ready") return false;
+				await this._runManualCompaction(undefined, undefined, true);
+				return true;
+			},
 			onCompacted: (notice) => {
 				this._extensionUIContext?.notify(notice, "info");
 			},
@@ -765,8 +798,14 @@ export class AgentSession {
 		this._unsubscribeAgent = this.agent.subscribe(this._handleAgentEvent);
 		this._unsubscribeWritesLost = this.sessionManager.onWritesLost((event) => this._emit(event));
 		this._installAgentToolHooks();
+		// Read once per session like the other loop options; unset keeps the loop's NYCODE_OUTPUT_TOKEN_CONTINUE default.
+		if (this._experimental("outputTokenContinue"))
+			this.agent.maxOutputTokenContinuations = DEFAULT_OUTPUT_CONTINUATIONS;
 		this._installAgentNextTurnRefresh();
 		this._installAgentRequestProjection();
+		if (this._maxTurnsSummary && this.agent.prepareRequest) {
+			this.agent.prepareRequest = chainMaxTurnsSummary(this.agent.prepareRequest, this._maxTurnsSummary);
+		}
 		this._installAgentBoundaryHooks();
 		this._installHiddenDeclarationsProjection();
 		this._installAgentForcedPromptProjection();
@@ -940,6 +979,8 @@ export class AgentSession {
 		{ toolCall, args }: BeforeToolCallContext,
 		parentToolCallId?: string,
 	): Promise<BeforeToolCallResult | undefined> {
+		const afterMaxTurns = this._maxTurnsSummary?.guard();
+		if (afterMaxTurns) return afterMaxTurns;
 		const budgetError = this._checkBudgetLimit();
 		if (budgetError) {
 			this._runLimitExceeded = budgetError;
@@ -1162,7 +1203,7 @@ export class AgentSession {
 		const prefixTtlMs = model ? getPromptCacheTtlMs(model, undefined) : undefined;
 		const serverContextManagementActive =
 			model !== undefined &&
-			!isContextManagementDisabledForSession(this.sessionId) &&
+			!isContextManagementDisabledForSession(this._requestSessionId) &&
 			buildAnthropicContextManagementConfig({
 				api: model.api,
 				microcompact: compactionSettings?.microcompact,
@@ -1186,6 +1227,8 @@ export class AgentSession {
 
 		const applied = applyMicrocompaction(this.sessionManager, plan);
 		if (applied.appliedCount > 0) {
+			// Context edits change the prefix a held summary was computed from.
+			this._precompute.invalidate();
 			for (const editId of applied.editEntryIds) {
 				const entry = this.sessionManager.getEntry(editId);
 				if (entry) this._emit({ type: "entry_appended", entry });
@@ -1215,6 +1258,7 @@ export class AgentSession {
 		if (trigger.kind === "none") return;
 		const edits = planMicrocompact(projection);
 		if (edits.length === 0) return;
+		this._precompute.invalidate();
 		for (const edit of edits) {
 			const editId = this.sessionManager.appendContextEdit(edit.targetId, {
 				content: [{ type: "text", text: MICROCOMPACT_CLEARED_TEXT }],
@@ -2034,6 +2078,7 @@ export class AgentSession {
 		this._cancelIdleReapTimer();
 		this._idleCompaction.onSessionSwitch();
 		this._idleCompaction.dispose();
+		this._precompute.dispose();
 		if (this._compactUpToHandler && getCompactUpToHandler() === this._compactUpToHandler) {
 			setCompactUpToHandler(undefined);
 		}
@@ -2061,6 +2106,7 @@ export class AgentSession {
 		}
 		this.sessionManager.dispose();
 		cleanupSessionResources(this.sessionId);
+		if (this._requestSessionId !== this.sessionId) cleanupSessionResources(this._requestSessionId);
 	}
 
 	// =========================================================================
@@ -2180,7 +2226,11 @@ export class AgentSession {
 	}
 
 	private _setActiveTools(toolNames: string[]): void {
-		const tools = this._applyToolLoadout(toolNames);
+		// experimental.hideDeniedTools: every path that activates tools ends here, so a fully denied tool stays hidden.
+		const visible = this._experimental("hideDeniedTools")
+			? withoutDeniedTools(toolNames, this._cwd, () => this.settingsManager.isProjectTrusted())
+			: toolNames;
+		const tools = this._applyToolLoadout(visible);
 		for (const tool of tools) this._pendingToolNames.delete(tool.name);
 		this._rebuildSystemPrompt(tools.map((tool) => tool.name));
 	}
@@ -2313,6 +2363,11 @@ export class AgentSession {
 		return this.sessionManager.getSessionId();
 	}
 
+	/** The id provider requests carry as the cache routing key: the Agent's, which a subagent takes from its parent. */
+	private get _requestSessionId(): string {
+		return this.agent.sessionId ?? this.sessionId;
+	}
+
 	/** Current session display name, if set */
 	get sessionName(): string | undefined {
 		return this.sessionManager.getSessionName();
@@ -2404,11 +2459,20 @@ export class AgentSession {
 		options.selectedTools = this._applyToolLoadout(options.selectedTools).map((tool) => tool.name);
 		// The tool list and rules must match the declarations the request carries.
 		options.hiddenTools = [...this._hiddenDeclarations];
-		const sections = diffSystemPromptSections(
-			getCurrentSystemMessage(messages)?.sections ?? {},
-			buildSystemPromptSections(options),
-		);
-		return sections ? { role: "system", content: "", sections, timestamp: Date.now() } : undefined;
+		const previous = getCurrentSystemMessage(messages)?.sections ?? {};
+		const sections = diffSystemPromptSections(previous, buildSystemPromptSections(options));
+		if (!sections) return undefined;
+		// The full section stays in `sections` for replay; the note only changes what the model reads (experimental.instructionDiff).
+		const sectionUpdates = this._experimental("instructionDiff")
+			? buildSectionUpdates(previous, sections)
+			: undefined;
+		return {
+			role: "system",
+			content: "",
+			sections,
+			...(sectionUpdates ? { sectionUpdates } : {}),
+			timestamp: Date.now(),
+		};
 	}
 
 	/**
@@ -2955,7 +3019,7 @@ export class AgentSession {
 			signal: options?.signal,
 			reasoning,
 			thinkingBudgets: this.settingsManager.getThinkingBudgets(),
-			sessionId: this.sessionId,
+			sessionId: this._requestSessionId,
 			disableContinuation: true,
 			transport: this.settingsManager.getTransport(),
 			identity: getClientIdentity(this.settingsManager),
@@ -3534,6 +3598,8 @@ export class AgentSession {
 
 		const thinkingLevel = this._getThinkingLevelForModelSwitch(model);
 		this.agent.state.model = model;
+		// A model switch rebuilds the prompt cache the held summary was read from.
+		this._precompute.invalidate();
 		this.sessionManager.appendModelChange(model.provider, model.id);
 		if (options.persist) {
 			this.settingsManager.setDefaultModelAndProvider(model.provider, model.id);
@@ -3910,9 +3976,11 @@ export class AgentSession {
 			}
 		}
 
+		const activeGoal = activeGoalCondition(entriesBeforeCompact);
 		const attachment = buildPostCompactionAttachment({
 			entriesBeforeCompact,
 			cwd: this._cwd,
+			...(activeGoal ? { activeGoal } : {}),
 			...(activeSkills.length > 0 ? { activeSkills } : {}),
 			...(activeTodos.length > 0 ? { activeTodos } : {}),
 		});
@@ -3953,6 +4021,7 @@ export class AgentSession {
 	private async _runManualCompaction(
 		customInstructions?: string,
 		targetFirstKeptEntryId?: string,
+		usePrecomputed = false,
 	): Promise<CompactionResult> {
 		await this.abort();
 		this._compactionAbortController = new AbortController();
@@ -4023,14 +4092,17 @@ export class AgentSession {
 				usage = extensionCompaction.usage;
 				details = extensionCompaction.details;
 			} else {
-				// Shared default summary generator, also used by automatic compaction.
-				const result = await this._runDefaultCompaction(
-					preparation,
-					model,
-					customInstructions,
-					this._compactionAbortController.signal,
-					"manual",
-				);
+				// Shared default summary generator, also used by automatic compaction. Only the idle path (no custom
+				// instructions, no partial target) may apply the background summary.
+				const result =
+					(usePrecomputed ? this._precompute.take(this._precomputeHost) : undefined) ??
+					(await this._runDefaultCompaction(
+						preparation,
+						model,
+						customInstructions,
+						this._compactionAbortController.signal,
+						"manual",
+					));
 				summary = result.summary;
 				firstKeptEntryId = result.firstKeptEntryId;
 				tokensBefore = result.tokensBefore;
@@ -4050,6 +4122,7 @@ export class AgentSession {
 				fromExtension,
 				usage,
 			);
+			this._precompute.invalidate();
 			this._resetAutoCompactCircuitBreaker();
 			this._appendPostCompactionAttachment(pathEntries);
 			this._refreshFinalizedContext();
@@ -4306,7 +4379,31 @@ export class AgentSession {
 			}
 			return await this._runAutoCompaction("threshold", false);
 		}
+		this._precompute.maybeStart(this._precomputeHost);
 		return false;
+	}
+
+	/** The cache-reuse summary of the current branch for `_precompute`; never touches the UI or the transcript. */
+	private async _precomputeSummary(signal: AbortSignal): Promise<CompactionResult> {
+		const model = this.model;
+		if (!model) throw new Error(formatNoModelSelectedMessage());
+		const preparation = prepareCompaction(
+			this.sessionManager.getBranch(),
+			this.settingsManager.getCompactionSettings(model),
+		);
+		if (!preparation) throw new Error("Nothing to compact");
+		const request = await this._getSummarizationRequestAuth(model, signal);
+		let messages = this.sessionManager.buildSessionProjection().messages;
+		if (this.agent.transformContext) messages = await this.agent.transformContext(messages, signal);
+		return compactWithCacheReuse(
+			preparation,
+			convertToLlm(messages),
+			{ ...request, sessionId: this.agent.sessionId },
+			undefined,
+			signal,
+			this.agent.streamFunction,
+			this.settingsManager.getRetrySettings(),
+		);
 	}
 
 	/**
@@ -4403,14 +4500,11 @@ export class AgentSession {
 				usage = extensionCompaction.usage;
 				details = extensionCompaction.details;
 			} else {
-				// Shared default summary generator, also used by manual compaction.
-				const compactResult = await this._runDefaultCompaction(
-					preparation,
-					model,
-					undefined,
-					abortController.signal,
-					reason,
-				);
+				// Shared default summary generator, also used by manual compaction. A still-valid background summary
+				// replaces the request; the extension hook above has already had its say.
+				const compactResult =
+					(reason === "threshold" ? this._precompute.take(this._precomputeHost) : undefined) ??
+					(await this._runDefaultCompaction(preparation, model, undefined, abortController.signal, reason));
 				summary = compactResult.summary;
 				firstKeptEntryId = compactResult.firstKeptEntryId;
 				tokensBefore = compactResult.tokensBefore;
@@ -4427,6 +4521,7 @@ export class AgentSession {
 				fromExtension,
 				usage,
 			);
+			this._precompute.invalidate();
 			this._resetAutoCompactCircuitBreaker();
 			this._appendPostCompactionAttachment(pathEntries);
 			this._refreshFinalizedContext();
@@ -4850,6 +4945,8 @@ export class AgentSession {
 			toolRegistry.set(tool.name, tool);
 		}
 		this._toolRegistry = toolRegistry;
+		// Claude spellings (`Bash`, `MultiEdit`) resolve to the registered tools, only when no tool has that exact name.
+		this.agent.toolNameAliases = buildToolNameAliases(toolRegistry.keys());
 
 		const nextActiveToolNames = (
 			options?.activeToolNames ? [...options.activeToolNames] : [...previousActiveToolNames]
@@ -4941,6 +5038,7 @@ export class AgentSession {
 					edit: {
 						fileReadState: this._fileReadState,
 						readBeforeEditMode: getReadBeforeEditMode,
+						missHint: this._experimental("editMissHint"),
 					},
 					write: {
 						fileReadState: this._fileReadState,
@@ -5391,11 +5489,18 @@ export class AgentSession {
 	 * @param options.customInstructions Custom instructions for summarizer
 	 * @param options.replaceInstructions If true, customInstructions replaces the default prompt
 	 * @param options.label Label to attach to the branch summary entry
+	 * @param options.reason "retract" when Esc drops an unanswered prompt (passed to session_before_tree handlers)
 	 * @returns Result with editorText (if user message) and cancelled status
 	 */
 	async navigateTree(
 		targetId: string,
-		options: { summarize?: boolean; customInstructions?: string; replaceInstructions?: boolean; label?: string } = {},
+		options: {
+			summarize?: boolean;
+			customInstructions?: string;
+			replaceInstructions?: boolean;
+			label?: string;
+			reason?: "retract";
+		} = {},
 	): Promise<{ editorText?: string; cancelled: boolean; aborted?: boolean; summaryEntry?: BranchSummaryEntry }> {
 		if (this.isStreaming || this._promptPreflightCount > 0) {
 			throw new Error("Wait for the current response to finish before navigating the session tree.");
@@ -5445,6 +5550,7 @@ export class AgentSession {
 			customInstructions,
 			replaceInstructions,
 			label,
+			reason: options.reason,
 		};
 
 		// Set up abort controller for summarization
@@ -5571,6 +5677,7 @@ export class AgentSession {
 			this._refreshFinalizedContext();
 			this._restoreToolsFromTranscript();
 			this._idleCompaction.onSessionSwitch();
+			this._precompute.onSessionSwitch();
 
 			// The selected context is installed; session_tree handlers may now prompt or navigate again.
 			this._branchSummaryAbortController = undefined;

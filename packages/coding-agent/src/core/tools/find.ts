@@ -4,12 +4,14 @@ import { spawn } from "child_process";
 import { Minimatch } from "minimatch";
 import path from "path";
 import { type Static, Type } from "typebox";
+import { isThreadSpawnEagain } from "../../utils/child-process.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
 import { ensureTool } from "../../utils/tools-manager.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { pathExists, resolveToCwd } from "./path-utils.ts";
 import { findRenderers } from "./renderers/find.ts";
 import { capWeakFindResults, decodeSearchCursor, encodeSearchCursor, queryHash } from "./search/format.ts";
+import { resolveToolTimeoutMs } from "./timeouts.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
 import { DEFAULT_MAX_BYTES, formatSize, type TruncationResult, truncateHead } from "./truncate.ts";
 
@@ -106,6 +108,8 @@ const defaultFindOperations: FindOperations = {
 export interface FindToolOptions {
 	/** Custom operations for find. Default: local filesystem plus fd */
 	operations?: FindOperations;
+	/** fd time limit; past it the paths found so far are returned. Default: TOOL_TIMEOUTS_MS.search. */
+	timeoutMs?: number;
 	/** experimental.searchV2: exclude globs, a page cursor and weak results (generated or deep paths) cut to samples. */
 	searchV2?: boolean;
 }
@@ -128,6 +132,8 @@ export function createFindToolDefinition(
 ): ToolDefinition<typeof findSchemaV2, FindToolDetails | undefined> {
 	const customOps = options?.operations;
 	const v2 = options?.searchV2 === true;
+	const timeoutMs = resolveToolTimeoutMs("search", options?.timeoutMs);
+	const timeoutNotice = `the search timed out after ${timeoutMs / 1000}s. Narrow the path or pattern for complete results`;
 	return {
 		name: "find",
 		label: "find",
@@ -342,138 +348,166 @@ export function createFindToolDefinition(
 						// An abort during the .git lookup above already rejected the call, but there was no
 						// child to stop yet. Do not start fd.
 						if (signal?.aborted) return;
-						const child = spawn(fdPath, args, { stdio: ["ignore", "pipe", "pipe"] });
-						const rl = createInterface({ input: child.stdout });
-						let stderr = "";
-						const candidates: string[] = [];
-						let hitScanCap = false;
+						// One deadline for both attempts: the EAGAIN retry only gets the time left.
+						const deadline = Date.now() + timeoutMs;
+						const runFd = (singleThreaded: boolean): void => {
+							const child = spawn(fdPath, singleThreaded ? ["-j", "1", ...args] : args, {
+								stdio: ["ignore", "pipe", "pipe"],
+							});
+							const rl = createInterface({ input: child.stdout });
+							let stderr = "";
+							const candidates: string[] = [];
+							let hitScanCap = false;
+							let timedOut = false;
 
-						stopChild = () => {
-							if (!child.killed) {
-								child.kill();
-							}
-						};
-
-						const cleanup = () => {
-							rl.close();
-						};
-
-						child.stderr?.on("data", (chunk) => {
-							stderr += chunk.toString();
-						});
-
-						rl.on("line", (rawLine) => {
-							const line = rawLine.replace(/\r$/, "");
-							if (!line) return;
-							const result = relativizeFindResultPath(line, searchPath);
-							if (windowsPathMatcher && !windowsPathMatcher.match(isRelativePathPattern ? result : line)) return;
-							if (candidates.length >= scanCap) {
-								hitScanCap = true;
-								if (windowsPathMatcher) stopChild?.();
-								return;
-							}
-							candidates.push(result);
-						});
-
-						child.on("error", (error) => {
-							cleanup();
-							settle(() => reject(new Error(`Failed to run fd: ${error.message}`)));
-						});
-
-						child.on("close", async (code) => {
-							cleanup();
-							void (async () => {
-								try {
-									if (signal?.aborted) {
-										settle(() => reject(new Error("Operation aborted")));
-										return;
-									}
-									if (code !== 0 && candidates.length === 0) {
-										const errorMsg = stderr.trim() || `fd exited with code ${code}`;
-										settle(() => reject(new Error(errorMsg)));
-										return;
-									}
-									if (candidates.length === 0) {
-										settle(() =>
-											resolve({
-												content: [{ type: "text", text: "No files found matching pattern" }],
-												details: undefined,
-											}),
-										);
-										return;
-									}
-
-									const ordered = useMtimeSort
-										? await sortCandidatesByMtime(searchPath, candidates)
-										: candidates;
-									if (signal?.aborted) {
-										settle(() => reject(new Error("Operation aborted")));
-										return;
-									}
-									const sliced = ordered.slice(effectiveOffset, effectiveOffset + effectiveLimit);
-									if (sliced.length === 0) {
-										settle(() =>
-											resolve({
-												content: [{ type: "text", text: "No files found matching pattern" }],
-												details: undefined,
-											}),
-										);
-										return;
-									}
-									const resultLimitReached = ordered.length > effectiveOffset + effectiveLimit || hitScanCap;
-
-									const { shown, notice } = shownResults(sliced, v2);
-									const storedResults: string[] = [];
-									let outputBytes = 0;
-									for (const result of shown) {
-										// Spill bounded full lines up to 16 MiB so byte-truncated results remain inspectable on disk.
-										if (outputBytes - 1 <= 16 * 1024 * 1024) storedResults.push(result);
-										outputBytes += Buffer.byteLength(result, "utf-8") + 1;
-									}
-
-									const rawOutput = storedResults.join("\n");
-									const truncation = {
-										...truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER }),
-										totalLines: shown.length,
-										totalBytes: outputBytes - 1,
-									};
-									let resultOutput = truncation.content;
-									const details: FindToolDetails = {};
-									const notices: string[] = notice ? [notice] : [];
-									if (resultLimitReached) {
-										notices.push(
-											v2
-												? `${effectiveLimit} results limit reached. ${nextPage()}, or refine pattern`
-												: `${effectiveLimit} results limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
-										);
-										details.resultLimitReached = effectiveLimit;
-									}
-									if (truncation.truncated) {
-										const fullOutputPath = await writeOutputFile("nycode-find", ".txt", rawOutput).catch(
-											() => undefined,
-										);
-										notices.push(
-											fullOutputPath
-												? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
-												: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
-										);
-										details.truncation = truncation;
-										if (fullOutputPath) details.fullOutputPath = fullOutputPath;
-									}
-									if (notices.length > 0) {
-										resultOutput += `\n\n[${notices.join(". ")}]`;
-									}
-									settle(() =>
-										resolve({
-											content: [{ type: "text", text: resultOutput }],
-											details: Object.keys(details).length > 0 ? details : undefined,
-										}),
-									);
-								} catch (err) {
-									settle(() => reject(err instanceof Error ? err : new Error(String(err))));
+							stopChild = () => {
+								if (!child.killed) {
+									child.kill();
 								}
-							})();
-						});
+							};
+
+							const timer = setTimeout(
+								() => {
+									// Already killed (scan cap): the stop was not caused by the timeout.
+									if (child.killed) return;
+									timedOut = true;
+									stopChild?.();
+								},
+								Math.max(0, deadline - Date.now()),
+							);
+							const cleanup = () => {
+								clearTimeout(timer);
+								rl.close();
+							};
+
+							child.stderr?.on("data", (chunk) => {
+								stderr += chunk.toString();
+							});
+
+							rl.on("line", (rawLine) => {
+								const line = rawLine.replace(/\r$/, "");
+								if (!line) return;
+								const result = relativizeFindResultPath(line, searchPath);
+								if (windowsPathMatcher && !windowsPathMatcher.match(isRelativePathPattern ? result : line))
+									return;
+								if (candidates.length >= scanCap) {
+									hitScanCap = true;
+									if (windowsPathMatcher) stopChild?.();
+									return;
+								}
+								candidates.push(result);
+							});
+
+							child.on("error", (error) => {
+								cleanup();
+								settle(() => reject(new Error(`Failed to run fd: ${error.message}`)));
+							});
+
+							child.on("close", async (code) => {
+								cleanup();
+								void (async () => {
+									try {
+										if (signal?.aborted) {
+											settle(() => reject(new Error("Operation aborted")));
+											return;
+										}
+										if (code !== 0 && candidates.length === 0 && !timedOut) {
+											if (!singleThreaded && isThreadSpawnEagain(stderr)) {
+												if (Date.now() >= deadline) {
+													const text = `No files found before ${timeoutNotice}`;
+													settle(() => resolve({ content: [{ type: "text", text }], details: undefined }));
+													return;
+												}
+												runFd(true);
+												return;
+											}
+											const errorMsg = stderr.trim() || `fd exited with code ${code}`;
+											settle(() => reject(new Error(errorMsg)));
+											return;
+										}
+										if (candidates.length === 0) {
+											const text = timedOut
+												? `No files found before ${timeoutNotice}`
+												: "No files found matching pattern";
+											settle(() => resolve({ content: [{ type: "text", text }], details: undefined }));
+											return;
+										}
+
+										const ordered = useMtimeSort
+											? await sortCandidatesByMtime(searchPath, candidates)
+											: candidates;
+										if (signal?.aborted) {
+											settle(() => reject(new Error("Operation aborted")));
+											return;
+										}
+										const sliced = ordered.slice(effectiveOffset, effectiveOffset + effectiveLimit);
+										if (sliced.length === 0) {
+											settle(() =>
+												resolve({
+													content: [{ type: "text", text: "No files found matching pattern" }],
+													details: undefined,
+												}),
+											);
+											return;
+										}
+										const resultLimitReached =
+											ordered.length > effectiveOffset + effectiveLimit || hitScanCap;
+
+										const { shown, notice } = shownResults(sliced, v2);
+										const storedResults: string[] = [];
+										let outputBytes = 0;
+										for (const result of shown) {
+											// Spill bounded full lines up to 16 MiB so byte-truncated results remain inspectable on disk.
+											if (outputBytes - 1 <= 16 * 1024 * 1024) storedResults.push(result);
+											outputBytes += Buffer.byteLength(result, "utf-8") + 1;
+										}
+
+										const rawOutput = storedResults.join("\n");
+										const truncation = {
+											...truncateHead(rawOutput, { maxLines: Number.MAX_SAFE_INTEGER }),
+											totalLines: shown.length,
+											totalBytes: outputBytes - 1,
+										};
+										let resultOutput = truncation.content;
+										const details: FindToolDetails = {};
+										const notices: string[] = notice ? [notice] : [];
+										if (timedOut) notices.push(`Partial results: ${timeoutNotice}`);
+										if (resultLimitReached) {
+											notices.push(
+												v2
+													? `${effectiveLimit} results limit reached. ${nextPage()}, or refine pattern`
+													: `${effectiveLimit} results limit reached. Use limit=${effectiveLimit * 2} for more, or refine pattern`,
+											);
+											details.resultLimitReached = effectiveLimit;
+										}
+										if (truncation.truncated) {
+											const fullOutputPath = await writeOutputFile("nycode-find", ".txt", rawOutput).catch(
+												() => undefined,
+											);
+											notices.push(
+												fullOutputPath
+													? `${formatSize(DEFAULT_MAX_BYTES)} limit reached. Full output: ${fullOutputPath}`
+													: `${formatSize(DEFAULT_MAX_BYTES)} limit reached`,
+											);
+											details.truncation = truncation;
+											if (fullOutputPath) details.fullOutputPath = fullOutputPath;
+										}
+										if (notices.length > 0) {
+											resultOutput += `\n\n[${notices.join(". ")}]`;
+										}
+										settle(() =>
+											resolve({
+												content: [{ type: "text", text: resultOutput }],
+												details: Object.keys(details).length > 0 ? details : undefined,
+											}),
+										);
+									} catch (err) {
+										settle(() => reject(err instanceof Error ? err : new Error(String(err))));
+									}
+								})();
+							});
+						};
+						runFd(false);
 					} catch (e) {
 						if (signal?.aborted) {
 							settle(() => reject(new Error("Operation aborted")));
