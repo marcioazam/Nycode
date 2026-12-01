@@ -93,7 +93,7 @@ export default defineConfig({
 			{ find: /^@nycode\/mcp\/testing$/, replacement: workspaceSourcePaths.mcpTesting },
 			{ find: /^@nycode\/ai$/, replacement: workspaceSourcePaths.aiIndex },
 			{ find: /^@nycode\/ai\/compat$/, replacement: workspaceSourcePaths.aiCompat },
-		{ find: /^@nycode\/ai\/models$/, replacement: workspaceSourcePaths.aiModels },
+			{ find: /^@nycode\/ai\/models$/, replacement: workspaceSourcePaths.aiModels },
 			{ find: /^@nycode\/ai\/oauth$/, replacement: workspaceSourcePaths.aiOAuth },
 			{
 				find: /^@nycode\/ai\/utils\/(.+)$/,
