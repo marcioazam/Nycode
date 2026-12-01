@@ -7,7 +7,14 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ExtensionCommandContext } from "../../core/extensions/types.ts";
-import { NO_KEEP_FILES, partitionSafeCheckpointFiles, restoreConversation, YES_REMOVE_FILES } from "./checkpoints.ts";
+import {
+	fileStamp,
+	NO_KEEP_FILES,
+	partitionSafeCheckpointFiles,
+	removalBlocker,
+	restoreConversation,
+	YES_REMOVE_FILES,
+} from "./checkpoints.ts";
 import type { ShadowRepo } from "./shadow.ts";
 
 const REDO_REF = "refs/nycode/redo";
@@ -19,6 +26,8 @@ interface RedoState {
 	ref: string | undefined;
 	/** Files the rewind may recreate: absent before it, so a redo removes them again. */
 	absent: string[];
+	/** Stamp of each `absent` file right after the rewind recreated it; a redo removes only files still matching. */
+	recreatedStamps: Record<string, string>;
 	/** Session leaf before the rewind. */
 	leafId: string | null;
 }
@@ -44,7 +53,7 @@ export class RedoStore {
 		await this.discard();
 		const { workTree, shadowDir } = this.shadow;
 		if (files.length === 0 || !workTree || !shadowDir) {
-			this.state = { ref: undefined, absent: [], leafId };
+			this.state = { ref: undefined, absent: [], recreatedStamps: {}, leafId };
 			return;
 		}
 		const safe = partitionSafeCheckpointFiles(workTree, files).safeFiles;
@@ -54,7 +63,17 @@ export class RedoStore {
 			ctx.ui.notify("Não foi possível guardar o estado atual para /redo", "warning");
 			return;
 		}
-		this.state = { ref, absent: safe.filter((rel) => !present.includes(rel)), leafId };
+		this.state = { ref, absent: safe.filter((rel) => !present.includes(rel)), recreatedStamps: {}, leafId };
+	}
+
+	/** Called once the rewind has restored the files: remember what it recreated, as it was left. */
+	markRecreated(): void {
+		const { workTree } = this.shadow;
+		if (!this.state || !workTree) return;
+		for (const rel of this.state.absent) {
+			const stamp = fileStamp(path.join(workTree, rel));
+			if (stamp !== "absent") this.state.recreatedStamps[rel] = stamp;
+		}
 	}
 
 	/** Restore what the last rewind overwrote: the files, then the conversation leaf. */
@@ -68,7 +87,7 @@ export class RedoStore {
 			return;
 		}
 		if (state.ref && !(await this.restoreFiles(ctx, state.ref))) return;
-		await this.removeRecreated(ctx, state.absent);
+		await this.removeRecreated(ctx, state);
 		if (state.leafId !== null && state.leafId !== ctx.sessionManager.getLeafId()) {
 			const navigated = await withRewinding(() => restoreConversation(ctx, state.leafId!));
 			if (!navigated) return;
@@ -127,16 +146,21 @@ export class RedoStore {
 	}
 
 	/** Files the rewind recreated did not exist before it; they go only after the user sees the list. */
-	private async removeRecreated(ctx: ExtensionCommandContext, absent: string[]): Promise<void> {
+	private async removeRecreated(ctx: ExtensionCommandContext, state: RedoState): Promise<void> {
 		const { workTree } = this.shadow;
 		if (!workTree || !ctx.hasUI) return;
-		const present = absent.filter((rel) => fs.existsSync(path.join(workTree, rel)));
+		const present = state.absent.filter((rel) => fs.existsSync(path.join(workTree, rel)));
 		if (present.length === 0) return;
 		const choice = await ctx.ui.select(
 			`Remover os arquivos que o /rewind recriou?\n${present.map((rel) => `  ${rel}`).join("\n")}`,
 			[YES_REMOVE_FILES, NO_KEEP_FILES],
 		);
 		if (choice !== YES_REMOVE_FILES) return;
-		for (const rel of present) fs.rmSync(path.join(workTree, rel), { force: true });
+		// A file edited since the rewind recreated it, or reached through a symlink, stays.
+		for (const rel of present) {
+			const blocker = removalBlocker(workTree, rel, state.recreatedStamps[rel]);
+			if (blocker) ctx.ui.notify(`Arquivo mantido (${blocker}): ${rel}`, "warning");
+			else fs.rmSync(path.join(workTree, rel), { force: true });
+		}
 	}
 }

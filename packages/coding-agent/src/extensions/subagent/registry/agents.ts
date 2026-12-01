@@ -285,7 +285,7 @@ function parseAgentFile(
 	}
 	const permissions = parsePermissionsField(frontmatter.permissions);
 	if (permissions === null) {
-		// permissions narrows what the child may do: a malformed grant must not run unrestricted.
+		// A malformed value must not run unrestricted: `mode` would be lost and its rules mis-read.
 		warnOnce(
 			`nycode-subagent: ignoring agent ${filePath}: its permissions: field is malformed (allow/ask/deny take lists of rule strings, mode is default, dontAsk or plan)`,
 		);
@@ -444,7 +444,7 @@ export interface AgentConfig {
 	maxTurns?: number;
 	/** nycode's `summarizeOnMaxTurns: true`: one extra tool-less turn at the cap writes a summary. */
 	summarizeOnMaxTurns?: true;
-	/** nycode's `permissions:` for the child; narrows only, never grants bypass. Ignored for plugin agents. */
+	/** nycode's `permissions:` for the child: `mode` only narrows and never grants bypass; the rule lists carry the trust of the agent file's origin (settings-like). Ignored for plugin agents. */
 	permissions?: AgentPermissions;
 	/** Claude's `isolation: worktree`: run the child in a temporary git worktree. */
 	isolation?: "worktree";

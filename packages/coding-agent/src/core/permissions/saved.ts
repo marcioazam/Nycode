@@ -5,7 +5,8 @@
  *
  * A rule is offered only when it matches exactly the call that was asked about: text with `*` (the matcher treats
  * it as a wildcard, so a literal command containing one would become a broad rule) or path glob characters is
- * refused, and the derived rule is replayed through the evaluator before it is offered.
+ * refused, and the derived rule is replayed through the evaluator before it is offered. File rules are also refused
+ * for paths the guard treats as sensitive and for the `.nycode/` and `.claude/` folders.
  */
 
 import * as fs from "node:fs";
@@ -16,6 +17,7 @@ import { isHome } from "../../extensions/_shared/project/project-root.ts";
 import { cliSettings } from "../../extensions/_shared/settings/cli-settings.ts";
 import { isRecord } from "../../extensions/_shared/util/values.ts";
 import { writeFileAtomicSync } from "../../utils/atomic-write.ts";
+import { isSensitivePath } from "./guard/rules/edit.ts";
 import { type CompiledPermissionRules, compilePermissionRules, evaluateDeclarativeRules } from "./rules/evaluate.ts";
 import { asNycodeReadsIt } from "./rules/tool-target.ts";
 
@@ -35,6 +37,8 @@ export type RemoveResult = { kind: "removed"; rule: string } | { kind: "missing"
 
 /** Characters a path rule would read as glob syntax, plus a trailing slash (which means "everything below"). */
 const PATH_GLOB = /[*?[\]{}\\]|\/$/;
+
+const AGENT_CONFIG_DIRS: ReadonlySet<string> = new Set([CONFIG_DIR_NAME, ".claude"]);
 
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
@@ -60,6 +64,10 @@ function fileRule(tool: string, input: Record<string, unknown>, cwd: string): st
 	if (named === "") return undefined;
 	const absolute = path.resolve(cwd, asNycodeReadsIt(named));
 	if (PATH_GLOB.test(absolute)) return undefined;
+	// A saved allow outranks the guard's ask: for paths the guard protects, or the agent's own config folders (a
+	// rewritten settings file or hook would widen later permissions), the prompt must stay on every call.
+	if (isSensitivePath(absolute, cwd) || absolute.split("/").some((seg) => AGENT_CONFIG_DIRS.has(seg)))
+		return undefined;
 	// `//path` anchors the rule at the filesystem root.
 	return `${tool}(/${absolute})`;
 }

@@ -13,7 +13,14 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ExtensionContext } from "../../core/extensions/types.ts";
-import { BASELINE_MESSAGE, isUnsafeCheckpointTarget, NO_KEEP_FILES, YES_REMOVE_FILES } from "./checkpoints.ts";
+import {
+	BASELINE_MESSAGE,
+	fileStamp,
+	isUnsafeCheckpointTarget,
+	NO_KEEP_FILES,
+	removalBlocker,
+	YES_REMOVE_FILES,
+} from "./checkpoints.ts";
 import type { ShadowRepo } from "./shadow.ts";
 
 /** Most files one bash call may add to the checkpoint set; a build that rewrites thousands is not tracked. */
@@ -46,7 +53,7 @@ export async function shellFingerprint(git: GitRunner, cwd: string, top: string)
 	const realCwd = fs.realpathSync(cwd);
 	for (const repoPath of statusPaths(status.stdout)) {
 		const rel = cwdRelative(realCwd, top, repoPath);
-		if (rel !== undefined) fingerprint.set(rel, stampOf(path.join(top, repoPath)));
+		if (rel !== undefined) fingerprint.set(rel, fileStamp(path.join(top, repoPath)));
 	}
 	return fingerprint;
 }
@@ -91,16 +98,6 @@ function cwdRelative(realCwd: string, top: string, repoPath: string): string | u
 	return rel.split(path.sep).join("/");
 }
 
-function stampOf(file: string): string {
-	try {
-		const st = fs.lstatSync(file);
-		const kind = st.isFile() ? "f" : st.isSymbolicLink() ? "l" : "o";
-		return `${kind}:${(st.mode & 0o111) !== 0 ? "100755" : "100644"}:${st.size}:${st.mtimeMs}`;
-	} catch {
-		return "absent";
-	}
-}
-
 const isRegular = (stamp: string | undefined): stamp is string => stamp?.startsWith("f:") === true;
 
 interface PreRun {
@@ -115,7 +112,8 @@ export class ShellChanges {
 	// undefined: not asked yet; null: cwd is not inside a git repository.
 	private top: string | null | undefined;
 	private objectsBorrowed = false;
-	private created = new Set<string>();
+	// Work-tree-relative file -> its stamp right after the command that created it.
+	private created = new Map<string, string>();
 
 	constructor(shadow: ShadowRepo) {
 		this.shadow = shadow;
@@ -133,11 +131,11 @@ export class ShellChanges {
 		return this.created.size > 0;
 	}
 
-	/** Hand over the files bash created since the last call, work-tree-relative. */
-	takeCreated(): string[] {
-		const files = [...this.created];
-		this.created = new Set();
-		return files;
+	/** Hand over the files bash created since the last call (work-tree-relative), each with its stamp. */
+	takeCreated(): Record<string, string> {
+		const taken = Object.fromEntries(this.created);
+		this.created = new Map();
+		return taken;
 	}
 
 	/** Fingerprint before a bash call, and hash the files that are already dirty so their content survives it. */
@@ -203,6 +201,11 @@ export class ShellChanges {
 	): Promise<boolean> {
 		const workTree = this.shadow.workTree;
 		const file = this.absolute(rel);
+		if (this.created.has(rel)) {
+			// Created by an earlier command of this checkpoint and changed again by bash: the stamp follows it.
+			if (isRegular(after)) this.created.set(rel, after);
+			return false;
+		}
 		if (!workTree || this.shadow.touched.has(file) || isUnsafeCheckpointTarget(workTree, rel, file)) return false;
 		if (before === undefined) {
 			const head = await this.headEntry(rel, cwd);
@@ -210,7 +213,7 @@ export class ShellChanges {
 		}
 		if (before === undefined || before === "absent") {
 			// Not on disk before the command (new, or deleted by the user and recreated): nothing to restore it to.
-			if (isRegular(after)) this.created.add(rel);
+			if (isRegular(after)) this.created.set(rel, after);
 			return false;
 		}
 		if (!preBlob || !isRegular(before)) return false;
@@ -268,12 +271,14 @@ export class ShellChanges {
 
 /**
  * Remove the files bash created after a checkpoint, once the user confirms the list. Without a UI they stay:
- * deleting files nobody saw listed is never the default.
+ * deleting files nobody saw listed is never the default. A file edited since its creating command (its stamp
+ * differs) or reached through a symlink stays too, and the user is told.
  */
 export async function removeShellCreated(
 	ctx: Pick<ExtensionContext, "ui" | "hasUI">,
 	workTree: string,
 	files: readonly string[],
+	stamps: Readonly<Record<string, string>>,
 ): Promise<void> {
 	const existing = files.filter((rel) => fs.existsSync(path.join(workTree, rel)));
 	if (existing.length === 0 || !ctx.hasUI) return;
@@ -284,6 +289,16 @@ export async function removeShellCreated(
 		[YES_REMOVE_FILES, NO_KEEP_FILES],
 	);
 	if (choice !== YES_REMOVE_FILES) return;
-	for (const rel of existing) fs.rmSync(path.join(workTree, rel), { force: true });
-	ctx.ui.notify(`Arquivos criados por comandos bash removidos: ${existing.length}`, "info");
+	// Checked now, after the dialog: the user may have taken a while and another session shares the directory.
+	let removed = 0;
+	for (const rel of existing) {
+		const blocker = removalBlocker(workTree, rel, stamps[rel]);
+		if (blocker) {
+			ctx.ui.notify(`Arquivo mantido (${blocker}): ${rel}`, "warning");
+			continue;
+		}
+		fs.rmSync(path.join(workTree, rel), { force: true });
+		removed++;
+	}
+	if (removed > 0) ctx.ui.notify(`Arquivos criados por comandos bash removidos: ${removed}`, "info");
 }

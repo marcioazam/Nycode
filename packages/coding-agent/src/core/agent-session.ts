@@ -206,6 +206,7 @@ import {
 	type SessionProjection,
 } from "./session-manager.ts";
 import type { SessionWritesLostEvent } from "./session-store/types.ts";
+import { withoutDeniedTools } from "./session-wiring/hide-denied-tools.ts";
 import { chainMaxTurnsSummary } from "./session-wiring/max-turns-request.ts";
 import { createPrecomputeHost } from "./session-wiring/precompute-host.ts";
 import { buildToolNameAliases } from "./session-wiring/tool-aliases.ts";
@@ -2167,7 +2168,11 @@ export class AgentSession {
 	}
 
 	private _setActiveTools(toolNames: string[]): void {
-		const tools = this._applyToolLoadout(toolNames);
+		// experimental.hideDeniedTools: every path that activates tools ends here, so a fully denied tool stays hidden.
+		const visible = this._experimental("hideDeniedTools")
+			? withoutDeniedTools(toolNames, this._cwd, () => this.settingsManager.isProjectTrusted())
+			: toolNames;
+		const tools = this._applyToolLoadout(visible);
 		for (const tool of tools) this._pendingToolNames.delete(tool.name);
 		this._rebuildSystemPrompt(tools.map((tool) => tool.name));
 	}

@@ -126,6 +126,11 @@ export async function startSession(opts: SessionOptions) {
 		mkdirSync(dirname(target), { recursive: true });
 		writeFileSync(target, content);
 	};
+	/** The apply_patch tool: baseline hook before the patch lands, `effect` stands for what it does to the files. */
+	const applyPatch = async (patchText: string, effect: () => void) => {
+		await fire("tool_call", { toolName: "apply_patch", toolCallId: `p${++toolSeq}`, input: { patchText } });
+		effect();
+	};
 	/** A bash call: the hooks around `effect`, which stands for what the command does to the files. */
 	const bash = async (effect: () => void) => {
 		const toolCallId = `b${++toolSeq}`;
@@ -161,6 +166,7 @@ export async function startSession(opts: SessionOptions) {
 		fire,
 		run,
 		edit,
+		applyPatch,
 		bash,
 		rewind,
 		redo,

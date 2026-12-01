@@ -10,8 +10,10 @@ import {
 	InMemoryModelsStore,
 	type SimpleStreamOptions,
 } from "@nycode/ai";
+import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AuthStorage } from "../../src/core/auth-storage.ts";
+import type { ToolDefinition } from "../../src/core/extensions/types.ts";
 import { ModelRuntime } from "../../src/core/model-runtime.ts";
 import { clearPermissionPolicyCache } from "../../src/core/permissions/policy.ts";
 import { createAgentSession } from "../../src/core/sdk.ts";
@@ -49,7 +51,10 @@ interface Seen {
 }
 
 /** Runs one prompt through createAgentSession with the faux provider and reports what the request carried. */
-async function runPrompt(settings: Partial<Settings>): Promise<{ seen: Seen; sessionId: string }> {
+async function runPrompt(
+	settings: Partial<Settings>,
+	customTools: ToolDefinition[] = [],
+): Promise<{ seen: Seen; sessionId: string }> {
 	const runtime = await ModelRuntime.create({
 		credentials: AuthStorage.inMemory(),
 		modelsStore: new InMemoryModelsStore(),
@@ -74,8 +79,10 @@ async function runPrompt(settings: Partial<Settings>): Promise<{ seen: Seen; ses
 		settingsManager: SettingsManager.inMemory(settings),
 		resourceLoader: createTestResourceLoader(),
 		model: runtime.getModel("faux", "m"),
+		customTools,
 	});
 	try {
+		if (customTools.length > 0) session.setActiveToolsByName(["read", ...customTools.map((tool) => tool.name)]);
 		await session.prompt("hi");
 		return { seen, sessionId: session.sessionId };
 	} finally {
@@ -105,6 +112,36 @@ describe("hideDeniedTools (finding 12)", () => {
 		writeFileSync(join(dir, "agent", "settings.json"), JSON.stringify({ permissions: { engine: "native" } }));
 		clearPermissionPolicyCache();
 		expect((await runPrompt({ experimental: { hideDeniedTools: true } })).seen.toolNames).toContain("edit");
+	});
+});
+
+describe("hideDeniedTools covers tools registered after the initial set", () => {
+	const customTool = (name: string): ToolDefinition => ({
+		name,
+		label: name,
+		description: name,
+		parameters: Type.Object({}),
+		execute: async () => ({ content: [{ type: "text", text: "ok" }], details: {} }),
+	});
+	const tools = () => [customTool("mcp__srv__x"), customTool("foo"), customTool("mcp__other__y")];
+	const denyThem = () =>
+		writeFileSync(
+			join(dir, "agent", "settings.json"),
+			JSON.stringify({ permissions: { engine: "native", deny: ["mcp__srv", "foo"] } }),
+		);
+
+	it("keeps fully denied extension and MCP tools inactive, even when activated explicitly, when on", async () => {
+		denyThem();
+		const { seen } = await runPrompt({ experimental: { hideDeniedTools: true } }, tools());
+		expect(seen.toolNames).toContain("mcp__other__y");
+		expect(seen.toolNames).not.toContain("mcp__srv__x");
+		expect(seen.toolNames).not.toContain("foo");
+	});
+
+	it("declares them when off", async () => {
+		denyThem();
+		const { seen } = await runPrompt({}, tools());
+		expect(seen.toolNames).toEqual(expect.arrayContaining(["mcp__srv__x", "foo", "mcp__other__y"]));
 	});
 });
 

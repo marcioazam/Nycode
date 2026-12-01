@@ -1,7 +1,7 @@
 /**
  * apply_patch (OpenCode audit finding 17), experimental.applyPatch (NYCODE_EXP_APPLY_PATCH), off by default until the
  * edit-format eval shows it pays. On GPT-5 and later models, which are trained on the `*** Begin Patch` format, the
- * `apply_patch` tool stands in for `edit` and `write`; other models keep them. With the flag off nothing is registered.
+ * `apply_patch` tool stands in for `edit` and `write` when both are active; other models keep them. With the flag off nothing is registered.
  */
 
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
@@ -25,12 +25,14 @@ export default function applyPatchExtension(
 	// The tools the swap took out of the active set, put back when a model without the patch format is selected.
 	let replaced: string[] = [];
 
-	/** Swap or restore the tools for `modelId`. Never adds write ability to a set that has none (plan mode). */
+	/** Swap or restore the tools for `modelId`. Never adds write ability to a set that lacks edit or write (plan mode, edit-only agents). */
 	const sync = (modelId: string | undefined): void => {
 		const active = nycode.getActiveTools();
 		if (usesPatchFormat(modelId)) {
+			// apply_patch also creates, moves and deletes files: it stands in only for a set that already has both
+			// edit and write, so an edit-only agent never gains those powers.
 			const removed = active.filter((name) => REPLACED.includes(name));
-			if (removed.length === 0 || active.includes(TOOL)) return;
+			if (removed.length < REPLACED.length || active.includes(TOOL)) return;
 			replaced = removed;
 			nycode.setActiveTools([...active.filter((name) => !REPLACED.includes(name)), TOOL]);
 		} else if (active.includes(TOOL)) {

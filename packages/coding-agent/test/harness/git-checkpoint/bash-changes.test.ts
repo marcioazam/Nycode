@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -85,6 +85,39 @@ describe("bash changes in the checkpoint (experimental.checkpointShellChanges)",
 		expect(s.prompts.at(-1)).toContain("generated/new.txt");
 		expect(s.exists("generated/new.txt")).toBe(false);
 		expect(s.exists("keep.txt")).toBe(true);
+	});
+
+	it("keeps a created file that was edited after the command that made it, and says so", async () => {
+		const s = await start();
+		s.write("keep.txt", "head");
+		s.commitAll();
+		await s.run("u1", () => s.bash(() => s.write("made.txt", "by bash")));
+		await s.run("u2");
+		s.write("made.txt", "edited later by another session");
+
+		s.answers.push(YES_REMOVE_FILES);
+		await s.rewind(1, "code");
+		expect(s.read("made.txt")).toBe("edited later by another session");
+		expect(s.notes.some(([text, level]) => level === "warning" && text.includes("made.txt"))).toBe(true);
+	});
+
+	it("keeps a created file whose path now goes through a symlink", async () => {
+		const s = await start();
+		s.write("keep.txt", "head");
+		s.commitAll();
+		await s.run("u1", () => s.bash(() => s.write("dir/made.txt", "by bash")));
+		await s.run("u2");
+		// The directory is swapped for a link to another place holding a file of the same name.
+		const elsewhere = join(s.work, "..", `elsewhere-${seq}`);
+		mkdirSync(elsewhere, { recursive: true });
+		writeFileSync(join(elsewhere, "made.txt"), "by bash");
+		rmSync(join(s.work, "dir"), { recursive: true });
+		symlinkSync(elsewhere, join(s.work, "dir"));
+
+		s.answers.push(YES_REMOVE_FILES);
+		await s.rewind(1, "code");
+		expect(readFileSync(join(elsewhere, "made.txt"), "utf8")).toBe("by bash");
+		expect(s.notes.some(([text, level]) => level === "warning" && text.includes("symlink"))).toBe(true);
 	});
 
 	it("keeps the created file when the user declines", async () => {
@@ -220,7 +253,7 @@ describe("removeShellCreated", () => {
 		try {
 			writeFileSync(join(dir, "x.txt"), "x");
 			const select = vi.fn();
-			await removeShellCreated({ hasUI: false, ui: { select, notify: vi.fn() } as never }, dir, ["x.txt"]);
+			await removeShellCreated({ hasUI: false, ui: { select, notify: vi.fn() } as never }, dir, ["x.txt"], {});
 			expect(select).not.toHaveBeenCalled();
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
@@ -233,7 +266,7 @@ describe("removeShellCreated", () => {
 			const names = Array.from({ length: 20 }, (_, i) => `f${i}.txt`);
 			for (const name of names) writeFileSync(join(dir, name), "x");
 			const select = vi.fn(async (_title: string) => "no");
-			await removeShellCreated({ hasUI: true, ui: { select, notify: vi.fn() } as never }, dir, names);
+			await removeShellCreated({ hasUI: true, ui: { select, notify: vi.fn() } as never }, dir, names, {});
 			expect(select.mock.calls[0]![0]).toContain("… e mais 5");
 		} finally {
 			rmSync(dir, { recursive: true, force: true });

@@ -22,6 +22,7 @@ import {
 	setRewindFilesHandler,
 } from "../_shared/seams/rewind-files.ts";
 import { errorMessage } from "../_shared/util/values.ts";
+import { parsePatch } from "../apply-patch/parser.ts";
 import { removeShellCreated, ShellChanges } from "./bash-changes.ts";
 import {
 	type Checkpoint,
@@ -77,13 +78,14 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		}
 	}
 
-	/** Files bash created in this checkpoint's run and in every later one: what rewinding to it would remove. */
-	function shellCreatedSince(checkpoint: Checkpoint): string[] {
+	/** Files bash created in this checkpoint's run and in every later one, with their stamps: what rewinding to it would remove. */
+	function shellCreatedSince(checkpoint: Checkpoint): { files: string[]; stamps: Record<string, string> } {
 		const all = [...checkpoints.values()];
-		const created = all
-			.slice(all.findIndex((c) => c.entryId === checkpoint.entryId))
-			.flatMap((c) => c.shellCreated ?? []);
-		return [...new Set(created)];
+		const later = all.slice(all.findIndex((c) => c.entryId === checkpoint.entryId));
+		return {
+			files: [...new Set(later.flatMap((c) => c.shellCreated ?? []))],
+			stamps: Object.assign({}, ...later.map((c) => c.shellStamps)),
+		};
 	}
 
 	function checkpointingEnabled(cwd: string, trusted = sessionTrusted): boolean {
@@ -137,13 +139,17 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			return;
 		}
 		const restoresCode = mode !== "conversation" && mode !== "summary";
-		// What this rewind is about to overwrite, kept for /redo.
+		const shellCreated = shellCreatedSince(checkpoint);
+		// What this rewind is about to overwrite or delete, kept for /redo: the files bash created go too.
 		const overwritten = restoresCode && checkpoint.ref ? await rewindFileSet(shadow, checkpoint.ref) : [];
-		await redo.record(ctx, ctx.sessionManager.getLeafId(), overwritten);
+		await redo.record(ctx, ctx.sessionManager.getLeafId(), [...new Set([...overwritten, ...shellCreated.files])]);
 		if (restoresCode) {
 			const res = await shadow.restoreCode(ctx, checkpoint);
 			if (!res.ok) return;
-			if (shadow.workTree) await removeShellCreated(ctx, shadow.workTree, shellCreatedSince(checkpoint));
+			redo.markRecreated();
+			if (shadow.workTree) {
+				await removeShellCreated(ctx, shadow.workTree, shellCreated.files, shellCreated.stamps);
+			}
 		}
 		let promptInEditor = false;
 		if (mode !== "code") {
@@ -281,10 +287,34 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			if (shellChangesEnabled() && checkpointingEnabled(ctx.cwd)) await shell.before(event.toolCallId, ctx.cwd);
 			return;
 		}
-		if (!EDIT_TOOLS.has(event.toolName)) return;
-		if (!checkpointingEnabled(ctx.cwd)) return;
-		const target = fileToolTarget(event);
-		if (target === undefined) return;
+		const targets = event.toolName === "apply_patch" ? patchTargets(event.input) : editTargets(event);
+		if (targets.length === 0 || !checkpointingEnabled(ctx.cwd)) return;
+		for (const target of targets) await trackTarget(target, ctx); // NOSONAR typescript:S9382 - git index lock forbids parallel index writes
+	});
+
+	/** The file an edit or write call names. */
+	function editTargets(event: { toolName: string; input?: unknown }): string[] {
+		const target = EDIT_TOOLS.has(event.toolName) ? fileToolTarget(event) : undefined;
+		return target === undefined ? [] : [target];
+	}
+
+	/**
+	 * Every path an apply_patch call adds, updates, deletes or moves to. An unparsable patch yields none: the tool
+	 * rejects it before writing anything.
+	 */
+	function patchTargets(input: unknown): string[] {
+		try {
+			// Wire input: the model's tool arguments, not yet checked against the tool's schema here.
+			return parsePatch((input as { patchText: string }).patchText).flatMap((op) =>
+				op.kind === "update" && op.moveTo ? [op.path, op.moveTo] : [op.path],
+			);
+		} catch {
+			return [];
+		}
+	}
+
+	/** Join one file to the tracked set and take its pre-edit baseline. */
+	async function trackTarget(target: string, ctx: ExtensionContext): Promise<void> {
 		const rawAbsPath = path.resolve(ctx.cwd, target);
 		const file = shadow.throughSymlinks(rawAbsPath);
 		const rel = shadow.workTreePath(file);
@@ -298,7 +328,7 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		if (shadow.touched.has(file)) return;
 		shadow.touched.add(file);
 		await shadow.captureBaseline(file, rawAbsPath, ctx);
-	});
+	}
 
 	// A bash call's fingerprint is compared here, once the command has run.
 	nycode.on("tool_result", async (event, ctx) => {
@@ -312,9 +342,11 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 		const recorded = target ? checkpoints.get(target.entryId) : undefined;
 		if (recorded && shell.hasCreated()) {
 			// Files bash created after the checkpoint was recorded: append the entry again, the later one wins on load.
+			const taken = shell.takeCreated();
 			const updated: Checkpoint = {
 				...recorded,
-				shellCreated: [...new Set([...(recorded.shellCreated ?? []), ...shell.takeCreated()])],
+				shellCreated: [...new Set([...(recorded.shellCreated ?? []), ...Object.keys(taken)])],
+				shellStamps: { ...recorded.shellStamps, ...taken },
 			};
 			checkpoints.set(updated.entryId, updated);
 			nycode.appendEntry(CUSTOM_TYPE, updated);
@@ -334,7 +366,11 @@ export default function gitCheckpointExtension(nycode: ExtensionAPI) {
 			prompt: target.prompt,
 			createdAt: snap.createdAt,
 		};
-		if (shell.hasCreated()) checkpoint.shellCreated = shell.takeCreated();
+		if (shell.hasCreated()) {
+			const taken = shell.takeCreated();
+			checkpoint.shellCreated = Object.keys(taken);
+			checkpoint.shellStamps = taken;
+		}
 		checkpoints.set(checkpoint.entryId, checkpoint);
 		// A new checkpoint makes the saved /redo state stale.
 		await redo.discard();

@@ -78,6 +78,30 @@ describe("savedRuleFor", () => {
 		expect(savedRuleFor(request("Write", {}))).toBeUndefined();
 	});
 
+	// SEC1: a saved allow for a sensitive or agent-config path would let the model rewrite it without a prompt.
+	it("offers nothing for sensitive paths or the agent config folders, but offers src/a.ts", () => {
+		for (const file of [
+			".nycode/settings.local.json",
+			".claude/settings.json",
+			".git/hooks/x",
+			".git/hooks/pre-commit",
+			".env",
+			".env.production",
+			".husky/pre-commit",
+			".npmrc",
+		]) {
+			for (const tool of ["Edit", "MultiEdit", "Write"]) {
+				expect(
+					savedRuleFor(request(tool, { file_path: join(projectDir, file) })),
+					`${tool} ${file}`,
+				).toBeUndefined();
+			}
+		}
+		expect(savedRuleFor(request("Edit", { file_path: "src/a.ts" }))).toBe(
+			`Edit(/${join(projectDir, "src", "a.ts")})`,
+		);
+	});
+
 	it("derives the exact MCP tool but not a server-wide or wildcard name", () => {
 		expect(savedRuleFor(request("mcp__srv__tool", {}))).toBe("mcp__srv__tool");
 		expect(savedRuleFor(request("mcp__srv", {}))).toBeUndefined();

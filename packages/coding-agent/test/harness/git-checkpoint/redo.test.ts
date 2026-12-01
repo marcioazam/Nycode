@@ -4,7 +4,8 @@ import { makeRoot, startSession } from "./session-helper.ts";
 
 const area = makeRoot();
 let seq = 0;
-const start = (name = `redo-${++seq}`) => startSession({ ...area, name });
+const start = (name = `redo-${++seq}`, settings?: Record<string, unknown>) => startSession({ ...area, name, settings });
+const SHELL_ON = { experimental: { checkpointShellChanges: true } };
 
 afterEach(() => vi.unstubAllEnvs());
 afterAll(() => area.dispose());
@@ -93,5 +94,93 @@ describe("/redo", () => {
 		await declined.rewind(1, "code");
 		await declined.redo(); // default answer is the last option: keep
 		expect(declined.read("b.txt")).toBe("b0");
+	});
+
+	it("keeps a recreated file that was edited after the rewind, and says so", async () => {
+		const s = await start();
+		s.write("b.txt", "b0");
+		await s.run("u1", () => s.edit("b.txt", "b1"));
+		s.remove("b.txt");
+		await s.run("u2");
+		await s.rewind(1, "code");
+		s.write("b.txt", "my own work after the rewind");
+
+		s.answers.push(YES_REMOVE_FILES);
+		await s.redo();
+		expect(s.read("b.txt")).toBe("my own work after the rewind");
+		expect(s.notes.some(([text, level]) => level === "warning" && text.includes("b.txt"))).toBe(true);
+	});
+});
+
+describe("apply_patch in the checkpoint", () => {
+	const patch = [
+		"*** Begin Patch",
+		"*** Update File: mod.txt",
+		"@@",
+		"-old",
+		"+new",
+		"*** Add File: added.txt",
+		"+fresh",
+		"*** Delete File: gone.txt",
+		"*** Update File: from.txt",
+		"*** Move to: moved.txt",
+		"*** End Patch",
+	].join("\n");
+
+	it("rewinds the files it changed, deleted and moved; /redo brings the patched state back", async () => {
+		const s = await start();
+		s.write("mod.txt", "old");
+		s.write("gone.txt", "doomed");
+		s.write("from.txt", "moving");
+		await s.run("u1", () =>
+			s.applyPatch(patch, () => {
+				s.write("mod.txt", "new");
+				s.write("added.txt", "fresh");
+				s.remove("gone.txt");
+				s.remove("from.txt");
+				s.write("moved.txt", "moving");
+			}),
+		);
+		await s.run("u2");
+
+		await s.rewind(1, "code");
+		expect(s.read("mod.txt")).toBe("old");
+		expect(s.read("gone.txt")).toBe("doomed");
+		expect(s.read("from.txt")).toBe("moving");
+		// Like a file the write tool created, a new file stays: a rewind restores edited files only.
+		expect(s.read("added.txt")).toBe("fresh");
+
+		s.answers.push(YES_REMOVE_FILES);
+		await s.redo();
+		expect(s.read("mod.txt")).toBe("new");
+		expect(s.exists("gone.txt")).toBe(false);
+		expect(s.exists("from.txt")).toBe(false);
+	});
+
+	it("ignores an invalid patch: the tool fails and nothing is tracked", async () => {
+		const s = await start();
+		s.write("mod.txt", "old");
+		await s.run("u1", () => s.applyPatch("not a patch", () => {}));
+		await s.run("u2");
+		s.write("mod.txt", "other");
+		await s.rewind(1, "code");
+		expect(s.read("mod.txt")).toBe("other");
+	});
+});
+
+describe("/redo and bash-created files", () => {
+	it("brings back a file bash created and the rewind removed", async () => {
+		const s = await start(undefined, SHELL_ON);
+		s.write("keep.txt", "head");
+		s.commitAll();
+		await s.run("u1", () => s.bash(() => s.write("made.txt", "by bash")));
+		await s.run("u2");
+
+		s.answers.push(YES_REMOVE_FILES);
+		await s.rewind(1, "code");
+		expect(s.exists("made.txt")).toBe(false);
+
+		await s.redo();
+		expect(s.read("made.txt")).toBe("by bash");
 	});
 });

@@ -549,17 +549,24 @@ describe("agent permission layer", () => {
 		expect(await blocked("ls -la")).toBeUndefined();
 	});
 
-	it("allowManagedPermissionRulesOnly drops a valid agent layer but an invalid one still fails closed", async () => {
+	// SEC2: managed-only drops the agent's rule lists, never its restriction.
+	it("allowManagedPermissionRulesOnly drops the agent's rule lists but keeps mode and allow gates", async () => {
 		writeFileSync(managedFile, JSON.stringify({ allowManagedPermissionRulesOnly: true }));
 		setBypassState(true);
-		agentEnv({ mode: "dontAsk", deny: ["Bash(ls *)"] });
-		expect(loadPermissionPolicy({ cwd: projectDir, projectRoot: projectDir, projectApproved: true }).agent).toEqual({
-			mode: undefined,
-			failClosed: false,
-			allowGates: [],
-		});
+		agentEnv({ mode: "dontAsk", allow: ["Read"], deny: ["Bash(ls *)"] });
+		const policy = loadPermissionPolicy({ cwd: projectDir, projectRoot: projectDir, projectApproved: true });
+		expect(policy.agent.mode).toBe("dontAsk");
+		expect(policy.agent.allowGates).toHaveLength(1);
+		expect(policy.rules.deny).toHaveLength(0);
+		expect(await blocked("npm run build")).toBe(true);
+		expect(await blocked("sudo ls")).toBe(true);
+		agentEnv({ mode: "plan" });
+		expect(loadPermissionPolicy({ cwd: projectDir, projectRoot: projectDir, projectApproved: true }).agent.mode).toBe(
+			"plan",
+		);
+		expect(await blocked("rm -r dist")).toBe(true);
+		agentEnv({ allow: ["Bash(npm *)"], deny: ["Bash(ls *)"] });
 		expect(await blocked("ls -la")).toBeUndefined();
-		expect(await blocked("sudo ls")).toBeUndefined();
 		agentEnv("{nope");
 		expect(await blocked("sudo ls")).toBe(true);
 	});

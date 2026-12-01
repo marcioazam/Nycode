@@ -97,6 +97,25 @@ describe("apply_patch tool swap", () => {
 		expect(active(h)).toEqual(["read"]);
 	});
 
+	it("swaps only when edit and write are both active, and restores exactly what it took out", async () => {
+		const h = await start({ experimental: { applyPatch: true } });
+		for (const only of [
+			["read", "edit"],
+			["read", "write"],
+		]) {
+			await select(h, "claude-sonnet-4");
+			h.session.setActiveToolsByName(only);
+			await select(h, "gpt-5.1");
+			expect(active(h)).toEqual(only);
+		}
+		await select(h, "claude-sonnet-4");
+		h.session.setActiveToolsByName(["read", "edit", "write"]);
+		await select(h, "gpt-5.1");
+		expect(active(h).sort()).toEqual(["apply_patch", "read"]);
+		await select(h, "claude-sonnet-4");
+		expect(active(h).sort()).toEqual(["edit", "read", "write"]);
+	});
+
 	it("runs a model's apply_patch call through the session", async () => {
 		const h = await start({ experimental: { applyPatch: true } });
 		const patchText = "*** Begin Patch\n*** Add File: hello.txt\n+hi\n*** End Patch";

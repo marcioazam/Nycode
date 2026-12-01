@@ -1,7 +1,10 @@
 /**
  * The per-agent permission layer: `NYCODE_AGENT_PERMISSIONS`, a JSON object (or an array of them, one per restricted
- * ancestor) the subagent extension writes into a child's environment from the agent's frontmatter. It can only narrow: `mode` is limited to `dontAsk` and `plan`
- * (no value turns bypass on), and an unreadable value fails closed instead of being ignored.
+ * ancestor) the subagent extension writes into a child's environment from the agent's frontmatter. `mode` and the
+ * chained layers only narrow: `mode` is limited to `dontAsk` and `plan` (no value turns bypass on), and an unreadable
+ * value fails closed instead of being ignored. The allow/ask/deny lists count as settings rules of the origin of the
+ * agent file (user agent = user settings; project agent, only in a trusted project = project settings; plugin agents
+ * lose `permissions`), so an `allow` without a `mode` widens like any settings rule.
  */
 
 import { isRecord } from "../../../extensions/_shared/util/values.ts";

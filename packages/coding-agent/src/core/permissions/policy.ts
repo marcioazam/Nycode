@@ -323,10 +323,10 @@ export function loadPermissionPolicy(options: LoadPolicyOptions): EffectivePermi
 	const allowManagedPermissionRulesOnly = managed.allowManagedPermissionRulesOnly === true;
 	const disableBypassPermissionsMode = managed.disableBypassPermissionsMode === true;
 
-	// The agent layer sits between flag and managed. Managed-only drops its rules and mode; an unreadable value
-	// still fails closed, which only restricts.
+	// The agent layer sits between flag and managed. Managed-only drops its allow/ask/deny lists from the merged
+	// rules but keeps `mode` and the allow gates, which only narrow; an unreadable value still fails closed.
 	const agentLayer = parseAgentPermissions(process.env[AGENT_PERMISSIONS_ENV]);
-	const agentLayers = agentLayer.kind === "layers" && !allowManagedPermissionRulesOnly ? agentLayer.layers : [];
+	const agentLayers = agentLayer.kind === "layers" ? agentLayer.layers : [];
 	const restricting = agentLayers.filter((layer) => layer.mode !== undefined);
 	const agent: AgentRestriction =
 		agentLayer.kind === "invalid"
