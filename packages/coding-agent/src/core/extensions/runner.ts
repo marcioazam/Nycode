@@ -717,7 +717,8 @@ export class ExtensionRunner {
 					continue;
 				}
 
-				if (builtInKeybinding?.restrictOverride === false) {
+				// A shortcut that implements the keybinding bound to its key (its own keybindings.json entry) is no conflict.
+				if (builtInKeybinding?.restrictOverride === false && builtInKeybinding.keybinding !== shortcut.keybinding) {
 					addDiagnostic(
 						`Extension shortcut conflict: '${key}' is built-in shortcut for ${builtInKeybinding.keybinding} and ${shortcut.extensionPath}. Using ${shortcut.extensionPath}.`,
 						shortcut.extensionPath,

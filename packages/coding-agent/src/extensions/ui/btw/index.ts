@@ -248,6 +248,7 @@ export default function (nycode: ExtensionAPI): void {
 	for (const key of KeybindingsManager.create(getAgentDir()).getKeys("app.btw.toggleFocus")) {
 		nycode.registerShortcut(key, {
 			description: "Foco no /btw aberto",
+			keybinding: "app.btw.toggleFocus",
 			handler: () => open?.handle?.focus(),
 		});
 	}
