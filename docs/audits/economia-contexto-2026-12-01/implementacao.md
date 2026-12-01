@@ -240,18 +240,23 @@ O que isso diz, com a ressalva de serem quatro execuções:
 - O resumo com reuso custou mais que o textual (US$ 0,18 contra US$ 0,06), não menos: o textual é barato porque
   corta os resultados de ferramenta, e o reuso gerou 15 mil tokens de saída. A premissa da auditoria, de que o
   resumo paga o contexto inteiro sem cache, não vale para sessões cheias de resultados de ferramenta.
-- **Achado F-09 (novo):** numa das duas execuções o reuso falhou e o código caiu no resumo textual sem deixar
-  rastro (`_runDefaultCompaction` em `core/agent-session.ts` engole o erro; `compactWithCacheReuse` falha se o
-  modelo chama uma ferramenta ou não devolve o formato pedido). A tentativa perdida não aparece em evento nem em
-  custo. Antes de ligar A4 por padrão é preciso registrar por que o reuso caiu e quanto a tentativa custou. Não
-  alterado neste branch: pede um evento ou campo novo, que é superfície pública.
+- **Achado F-09 (novo, corrigido):** numa das duas execuções o reuso falhou e o código caiu no resumo textual sem
+  deixar rastro (`_runDefaultCompaction` em `core/agent-session.ts` engolia o erro; `compactWithCacheReuse` falha se
+  o modelo chama uma ferramenta ou não devolve o formato pedido). A tentativa perdida não aparecia em evento nem em
+  custo. Correção: o resumo textual continua sendo o caminho de reserva, mas a compactação passa a guardar o motivo
+  em `details.cacheReuseFallback` e a somar os tokens da tentativa perdida ao próprio `usage`. O campo é opcional e
+  só existe quando o reuso cai. Teste novo, vermelho antes (uso de 9.000 em vez de 159.000 tokens e sem motivo).
+  Decisão: um campo opcional no registro da compactação em vez de um evento novo, por ser a menor mudança que
+  chega à transcrição que o bench lê. O motivo da queda no piloto segue desconhecido: aquela execução é anterior à
+  correção.
 - O custo por execução não serve para comparar estes dois braços: o segundo rodou minutos depois do primeiro e leu
   do cache do provedor a sessão guardada que o primeiro escreveu (US$ 0,15 a 0,30 contra US$ 0,77 a 0,84).
 
 ### O que falta medir
 
 - A4, A5 e A7 com `k = 3` nos nove casos, por braço, com os braços intercalados ou comparados por tokens.
-- A4 depende antes de F-09: sem saber quando o reuso cai, a taxa de sucesso do braço mistura dois caminhos.
+- Em A4, separar as execuções em que o reuso entrou das que caíram no resumo textual (`details.cacheReuseFallback`):
+  a taxa de sucesso do braço mistura os dois caminhos.
 
 ## O que depende de rodada paga
 

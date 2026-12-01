@@ -60,6 +60,8 @@ import {
 export interface CompactionDetails {
 	readFiles: string[];
 	modifiedFiles: string[];
+	/** Why the cache-reuse summary (`NYCODE_COMPACT_CACHE_REUSE`) was not used and the textual one ran instead. */
+	cacheReuseFallback?: string;
 }
 
 /**

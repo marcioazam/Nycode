@@ -94,6 +94,7 @@ import {
 	applyMicrocompaction,
 	buildAnthropicContextManagementConfig,
 	buildPostCompactionAttachment,
+	type CompactionDetails,
 	type CompactionPreparation,
 	type CompactionResult,
 	type CompactionSettings,
@@ -126,6 +127,7 @@ import {
 import { CompactionPrecompute } from "./compaction/precompute.ts";
 import { getSessionCompactAt } from "./compaction/session-limit.ts";
 import {
+	CacheReuseSummaryError,
 	compactWithCacheReuse,
 	compactWithTrimRetry,
 	isCompactCacheReuseEnabled,
@@ -3841,6 +3843,7 @@ export class AgentSession {
 		const callbacks = this._summarizationRetryCallbacks({ source: "compaction", reason });
 		// Finding 22: reuse the session's cached prefix when the context still fits and the request
 		// model is the session model (a virtual selection may route elsewhere). Falls back to text.
+		let fallback: { reason: string; usage: Usage | undefined } | undefined;
 		if (isCompactCacheReuseEnabled() && reason !== "overflow" && !isVirtualModel(model)) {
 			try {
 				let messages = this.sessionManager.buildSessionProjection().messages;
@@ -3858,6 +3861,11 @@ export class AgentSession {
 				);
 			} catch (error) {
 				if (signal.aborted) throw error;
+				// The fallback stays, but not silently: the reason and the tokens of the lost attempt are kept (F-09).
+				fallback = {
+					reason: error instanceof Error ? error.message : String(error),
+					usage: error instanceof CacheReuseSummaryError ? error.usage : undefined,
+				};
 			}
 		}
 		const summarize = (current: CompactionPreparation) =>
@@ -3875,7 +3883,15 @@ export class AgentSession {
 				callbacks,
 				undefined, // sessionId
 			);
-		return isCompactPtlRetryEnabled() ? compactWithTrimRetry(preparation, summarize) : summarize(preparation);
+		const result = await (isCompactPtlRetryEnabled()
+			? compactWithTrimRetry(preparation, summarize)
+			: summarize(preparation));
+		if (!fallback) return result;
+		return {
+			...result,
+			usage: fallback.usage && result.usage ? combineUsage(fallback.usage, result.usage) : result.usage,
+			details: { ...(result.details as CompactionDetails), cacheReuseFallback: fallback.reason },
+		};
 	}
 
 	private _clearManualCompactionState(): void {

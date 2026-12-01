@@ -25,7 +25,7 @@ import {
 	type RetryPolicy,
 	retryAssistantCall,
 } from "@nycode/ai";
-import type { AssistantMessage, Model, SimpleStreamOptions } from "@nycode/ai/compat";
+import type { AssistantMessage, Model, SimpleStreamOptions, Usage } from "@nycode/ai/compat";
 import { completeSimple } from "@nycode/ai/compat";
 import {
 	type CompactionDetails,
@@ -70,6 +70,16 @@ export interface CacheReuseRequest {
  * tools included) with one appended prompt message. Keeps the default cache retention and the
  * session ID so the provider can read the session's cached prefix. Throws on any unusable response.
  */
+/** A cache-reuse summary the model answered but that cannot be used; `usage` is what the attempt cost. */
+export class CacheReuseSummaryError extends Error {
+	usage: Usage;
+
+	constructor(message: string, usage: Usage) {
+		super(message);
+		this.usage = usage;
+	}
+}
+
 export async function compactWithCacheReuse(
 	preparation: CompactionPreparation,
 	sessionMessages: Message[],
@@ -102,12 +112,14 @@ export async function compactWithCacheReuse(
 			: completeSimple(request.model, context, options);
 	const response = await retryAssistantCall(produce, retry, signal, callbacks);
 	const failure = getSummarizationFailure(response, "Cache-reuse summarization");
-	if (failure) throw new Error(failure);
+	if (failure) throw new CacheReuseSummaryError(failure, response.usage);
 	if (response.content.some((block) => block.type === "toolCall")) {
-		throw new Error("Cache-reuse summarization attempted to call a tool");
+		throw new CacheReuseSummaryError("Cache-reuse summarization attempted to call a tool", response.usage);
 	}
 	const text = extractSummaryCheckpoint(contentText(response.content), HISTORY_CHECKPOINT_HEADINGS);
-	if (text.length === 0) throw new Error("Cache-reuse summarization returned an empty summary");
+	if (text.length === 0) {
+		throw new CacheReuseSummaryError("Cache-reuse summarization returned an empty summary", response.usage);
+	}
 	const { readFiles, modifiedFiles } = computeFileLists(preparation.fileOps);
 	const details: CompactionDetails = { readFiles, modifiedFiles };
 	return {

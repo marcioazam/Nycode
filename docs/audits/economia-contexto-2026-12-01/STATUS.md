@@ -161,7 +161,8 @@ subagente (a refazer na medição aprofundada).
 - Pilotos pagos da `s10` (cerca de US$ 7): a primeira versão da suíte, com repositórios grandes, foi reprovada no
   aceite de A3 (prompts de 9 a 13 mil tokens, porque o modelo resolve por script) e substituída por casos que
   continuam uma sessão guardada (prompt mediano de 154 mil no controle). Detalhe em `implementacao.md`.
-- Achado F-09 (novo, não corrigido): o reuso de cache no resumo cai para o resumo textual sem deixar rastro quando
-  falha; aconteceu em uma de duas execuções do piloto de A4.
+- Achado F-09 (novo, corrigido): o reuso de cache no resumo caía para o resumo textual sem deixar rastro quando
+  falhava; aconteceu em uma de duas execuções do piloto de A4. Agora o motivo e os tokens da tentativa ficam no
+  registro da compactação.
 - Não feito: as rodadas A/B por flag (`k = 3`); a remoção das podas antigas espera essas rodadas e a aprovação do
   dono.
