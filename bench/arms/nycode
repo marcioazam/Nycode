@@ -46,10 +46,12 @@ fi
 # owner's. It is the same file for every round, so every round measures the same
 # MCP declarations (D-40): servers without `exposure` make the mcp extension activate `codemode` from the config
 # alone, whether or not a server connects. Written once per stage, also into an already-built one; a function of
-# the checkout, so not part of the layer hash.
+# the checkout, so not part of the layer hash. Outside the build lock, so concurrent starts can both see it missing:
+# copy to a per-process temp and rename, like .overlay-sha and .ready.
 if [ ! -e "$agent/mcp.json" ]; then
   mkdir -p "$agent"
-  cp "$repo/packages/coding-agent/examples/config/mcp.json" "$agent/mcp.json"
+  cp "$repo/packages/coding-agent/examples/config/mcp.json" "$agent/mcp.json.tmp.$$"
+  mv -f "$agent/mcp.json.tmp.$$" "$agent/mcp.json"
 fi
 if [ -n "${BENCH_API_KEY_FILE:-}" ]; then
   export ANTHROPIC_API_KEY
