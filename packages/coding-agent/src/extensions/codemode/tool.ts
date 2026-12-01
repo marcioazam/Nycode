@@ -58,6 +58,8 @@ export type CodemodeModelRuntime = Pick<
 >;
 
 export interface CodemodeToolOptions {
+	/** experimental.codemodeV2: the schema carries `payloads`, and images from nested tools reach the result. */
+	payloads?: boolean;
 	/** Namespace of a tool, for `searchTools()` ranking and its `namespace` filter. */
 	getToolNamespace?: (toolName: string) => ToolNamespace | undefined;
 	/** Prompt guidelines of every tool, by tool name, shown with declarations by `describeTool()` and `ALL_TOOLS`. */
@@ -86,7 +88,17 @@ export const codemodeSchema = Type.Object({
 	}),
 });
 
-export type CodemodeToolInput = Static<typeof codemodeSchema>;
+const codemodeSchemaV2 = Type.Object({
+	...codemodeSchema.properties,
+	payloads: Type.Optional(
+		Type.Record(Type.String(), Type.String(), {
+			description:
+				"Long strings (file bodies, templates) the script reads as payloads.<key>, unescaped: put text here instead of inside code.",
+		}),
+	),
+});
+
+export type CodemodeToolInput = Static<typeof codemodeSchemaV2>;
 
 export type CodemodeNestedCallStatus = "running" | "ok" | "error" | "cancelled";
 
@@ -428,7 +440,8 @@ export function createCodemodeToolDefinition(
 		description: createCodemodeDescription([], { models: options.models === true }),
 		promptSnippet: codemodeToolSystemPromptContribution.snippet,
 		promptGuidelines: [...codemodeToolSystemPromptContribution.guidelines],
-		parameters: codemodeSchema,
+		// Cast: the default schema is the v2 one without its optional `payloads`, which then stays undefined.
+		parameters: options.payloads ? (codemodeSchemaV2 as typeof codemodeSchema) : codemodeSchema,
 		// Scripts must not start other scripts.
 		exposure: "model-only",
 		prepareLoadout: (loadout) => prepareCodemodeLoadout(loadout, options),

@@ -132,6 +132,8 @@ const withRouting = (base: typeof SubagentParams): typeof SubagentParams =>
 export interface DelegationFlags {
 	fork: boolean;
 	schema: boolean;
+	/** experimental.subagentV2 (audit finding 15): `timeout_ms`, tool ceiling, edit surfaces, grouped completions. */
+	v2?: boolean;
 }
 
 const withDelegation = (base: typeof SubagentParams, flags: DelegationFlags): typeof SubagentParams =>
@@ -153,6 +155,16 @@ const withDelegation = (base: typeof SubagentParams, flags: DelegationFlags): ty
 						Type.Record(Type.String(), Type.Unknown(), {
 							description:
 								"Single foreground mode: JSON Schema the child's result must match; the result comes back as validated JSON.",
+						}),
+					),
+				}
+			: {}),
+		...(flags.v2
+			? {
+					timeout_ms: Type.Optional(
+						Type.Number({
+							description:
+								"Wall-time limit per run in ms (10 s to 6 h): at 80% the child is told to write its handoff, at 100% it is stopped and its partial result returned.",
 						}),
 					),
 				}
@@ -193,7 +205,7 @@ export const subagentParams = (
 	const base = sendEnabled() ? SubagentParams : (Type.Omit(SubagentParams, ["send"]) as typeof SubagentParams);
 	const routed = routing ? withRouting(base) : base;
 	const typed = typedSubagentsEnabled() ? withTyped(routed) : routed;
-	return delegation.fork || delegation.schema ? withDelegation(typed, delegation) : typed;
+	return delegation.fork || delegation.schema || delegation.v2 ? withDelegation(typed, delegation) : typed;
 };
 
 /** The per-call typed fields as the tool receives them. */
@@ -209,6 +221,8 @@ export type TypedCall = { isolated?: boolean; outputSchema?: Record<string, unkn
 export type ToolResult = AgentToolResult<SubagentDetails>;
 export type SubagentMode = "single" | "parallel" | "chain";
 export type MakeDetails = (mode: SubagentMode) => (results: SingleResult[]) => SubagentDetails;
-export type SubagentParamsStatic = Static<typeof SubagentParams> & SpawnRequest & TypedCall & { forkContext?: boolean };
+export type SubagentParamsStatic = Static<typeof SubagentParams> &
+	SpawnRequest &
+	TypedCall & { forkContext?: boolean; timeout_ms?: number };
 export type ChainStepParam = Static<typeof ChainItem> & SpawnRequest;
 export type TaskItemParam = Static<typeof TaskItem> & SpawnRequest & TypedCall;

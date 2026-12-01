@@ -40,6 +40,7 @@ import { VisualLinePreview } from "../../modes/interactive/components/visual-tru
 import { writeOutputFile } from "../../utils/output-files.ts";
 import { sharedRegistry } from "../run/registry.ts";
 import type { McpExposure } from "./config.ts";
+import { diskSafeText } from "./log.ts";
 
 /**
  * Tool exposure of an MCP exposure. `codemode` and `deferred` both leave tools out of the codemode
@@ -137,7 +138,10 @@ export async function convertMcpResult(
 	result: CallToolResult,
 	options: ConvertMcpResultOptions = {},
 ): Promise<AgentToolResult<McpToolDetails>> {
-	const saveOutput = options.saveOutput ?? saveToTempFile;
+	const save = options.saveOutput ?? saveToTempFile;
+	// A spill stays on disk for days: its text is stored without escapes, the server's secrets or credential shapes.
+	const saveOutput: McpOutputSaver = (data, extension) =>
+		save(typeof data === "string" ? diskSafeText(data, options.redactError) : data, extension);
 	const converted = await toMcpModelContent(server, result, {
 		saveOutput,
 		...(options.readableResources ? { readResourceTool: READ_MCP_RESOURCE_TOOL } : {}),

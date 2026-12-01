@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { askViaOverlay } from "../../../src/extensions/question/overlay.ts";
 import type { DisplayOption } from "../../../src/extensions/question/types.ts";
-import { type Factory, fakeCtx, opts, other, tagTheme } from "./support.ts";
+import { type Factory, fakeCtx, fakeKb, opts, other, tagTheme } from "./support.ts";
 
 /** Opens the overlay, sends the keys and returns the value the tool receives. */
 function drive(options: DisplayOption[], multiSelect: boolean, keys: string[]) {
@@ -15,7 +15,7 @@ function drive(options: DisplayOption[], multiSelect: boolean, keys: string[]) {
 	const ctx = fakeCtx(
 		(f: Factory) =>
 			new Promise((resolve) => {
-				handler = f({ requestRender() {}, terminal: { rows: 24, columns: 80 } }, tagTheme, null, resolve);
+				handler = f({ requestRender() {}, terminal: { rows: 24, columns: 80 } }, tagTheme, fakeKb, resolve);
 			}),
 	);
 	const p = askViaOverlay({ question: "Qual?", options: opts, multiSelect }, ctx, options, multiSelect);

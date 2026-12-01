@@ -147,6 +147,14 @@ function applyServerEntries(
 			[...servers.values()].find(
 				(entry) => entry.scope === "plugin" && mcpNamespace(entry.name) === mcpNamespace(name),
 			);
+		// A broken entry for a server defined earlier removes that server instead of falling back to it: an override
+		// meant to disable or restrict it must not leave it running unrestricted (fail closed).
+		const reject = (message: string) => {
+			if (base && scope !== "plugin") {
+				servers.delete(base.name);
+				errors.push(`${message}; server "${base.name}" stays off until the entry is fixed`);
+			} else errors.push(message);
+		};
 		if (
 			isRecord(value) &&
 			isMcpServerOverride(value) &&
@@ -156,19 +164,20 @@ function applyServerEntries(
 			if (!base) {
 				errors.push(`${path}: server "${name}" needs "command" or "url", or a global server to override`);
 			} else if (extra.length > 0) {
-				errors.push(`${path}: server "${name}": an override can only set ${OVERRIDE_KEYS.join(", ")}`);
+				reject(`${path}: server "${name}": an override can only set ${OVERRIDE_KEYS.join(", ")}`);
 			} else {
 				const config = validateMcpServerConfig(base.name, { ...base.config, ...value });
-				if (typeof config === "string") errors.push(`${path}: ${config}`);
+				if (typeof config === "string") reject(`${path}: ${config}`);
 				else servers.set(base.name, { ...base, config, override: path });
 			}
 			continue;
 		}
 		const config = validateMcpServerConfig(name, value);
 		if (typeof config === "string") {
-			errors.push(`${path}: ${config}`);
+			reject(`${path}: ${config}`);
 			continue;
 		}
+		// A valid redefinition that may not carry auth keeps the user's global server: only a broken entry fails closed.
 		if ((scope === "project" || scope === "plugin") && "url" in config && config.auth) {
 			errors.push(`${path}: server "${name}": auth is only allowed in the global mcp.json`);
 			continue;

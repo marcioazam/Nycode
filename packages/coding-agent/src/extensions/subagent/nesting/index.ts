@@ -41,15 +41,25 @@ export function parallelConcurrency(env: Env = process.env): number {
 	return subagentDepth(env) === 0 ? 4 : intEnv(env.NYCODE_SUBAGENT_NESTED_CONCURRENCY, 2, 1, 4);
 }
 
-/** Env a child inherits: the marker, its depth and the tree id the budget is kept under.
+/** Env a child inherits: the marker, its depth, the tree id the budget is kept under and its cache retention.
  * A child of the main session gets a fresh tree; deeper children inherit their parent's. */
 export function childNestingEnv(env: Env = process.env): Record<string, string> {
 	return {
 		NYCODE_SUBAGENT: "1",
 		NYCODE_SUBAGENT_DEPTH: String(subagentDepth(env) + 1),
 		NYCODE_SUBAGENT_TREE: subagentDepth(env) === 0 ? newTreeId() : treeId(env),
+		NYCODE_CACHE_RETENTION: childCacheRetention(env),
 		...(env.NYCODE_MAX_BUDGET_USD !== undefined ? { NYCODE_MAX_BUDGET_USD: env.NYCODE_MAX_BUDGET_USD } : {}),
 	};
+}
+
+/**
+ * A child lives seconds to minutes, so it writes the 5-minute cache even when the parent runs with
+ * NYCODE_CACHE_RETENTION=long: the 1-hour write costs 2x and a child rarely reads it back after 5 minutes.
+ * NYCODE_SUBAGENT_CACHE_RETENTION=long keeps the long cache for long-lived children.
+ */
+export function childCacheRetention(env: Env = process.env): "short" | "long" {
+	return env.NYCODE_SUBAGENT_CACHE_RETENTION === "long" ? "long" : "short";
 }
 
 const newTreeId = (): string => `${process.pid}-${randomUUID().slice(0, 8)}`;

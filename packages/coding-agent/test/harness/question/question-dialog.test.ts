@@ -11,6 +11,7 @@ import {
 	type Factory,
 	fakeCtx,
 	fakeEditor,
+	fakeKb,
 	limpo,
 	opts,
 	other,
@@ -103,7 +104,7 @@ describe("question dialog", () => {
 		const ctx = fakeCtx(
 			(f: Factory) =>
 				new Promise((resolve) => {
-					handler = f({ requestRender() {}, terminal: { rows: 24, columns: 80 } }, tagTheme, null, resolve);
+					handler = f({ requestRender() {}, terminal: { rows: 24, columns: 80 } }, tagTheme, fakeKb, resolve);
 				}),
 		);
 		const p = askViaOverlay({ question: "Qual?", options: opts, multiSelect }, ctx, options, multiSelect);

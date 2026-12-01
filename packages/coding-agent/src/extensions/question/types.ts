@@ -6,6 +6,8 @@ import type { Answer } from "../_shared/ui/question-nav.ts";
 export interface OptionWithDesc {
 	label: string;
 	description?: string;
+	/** Markdown shown beside (or under) the options while this one has focus: a mockup, code or config to compare. */
+	preview?: string;
 }
 
 export type DisplayOption = OptionWithDesc & { isOther?: boolean; isChat?: boolean };
@@ -35,6 +37,7 @@ export interface QuestionDetails {
 const OptionSchema = Type.Object({
 	label: Type.String({ description: "Display label for the option" }),
 	description: Type.Optional(Type.String({ description: "Optional description shown below label" })),
+	preview: Type.Optional(Type.String({ description: "Optional markdown shown beside the options to compare them" })),
 });
 
 const SingleQuestion = Type.Object({

@@ -1,6 +1,7 @@
 /** Trilha de spans: puro (sem nycode), ids W3C, anel de spans fechados e eventos, resumo de tokens; detector de avisos derivados. */
 
 import { createHash, randomBytes } from "node:crypto";
+import { attributeCacheMisses, type CacheCall, missCounts } from "../../../core/context-history/cache-miss.ts";
 
 export type Attrs = Record<string, string | number | boolean>;
 export interface Span {
@@ -126,9 +127,40 @@ export function criarTrilha(o: OpcoesTrilha = {}) {
 				if (typeof i === "number") tokensEntrada += i;
 				if (typeof t === "number") tokensSaida += t;
 			}
-			return { spans: anel.length, erros, tokensEntrada, tokensSaida, porNome };
+			// `cache` só aparece quando houve miss atribuível: o resumo de uma sessão sem eles não muda.
+			const cache = cacheDosSpans(anel);
+			return {
+				spans: anel.length,
+				erros,
+				tokensEntrada,
+				tokensSaida,
+				porNome,
+				...(Object.keys(cache).length ? { cache } : {}),
+			};
 		},
 	};
+}
+
+const num = (v: unknown): number => (typeof v === "number" ? v : 0);
+
+/** Misses de cache por causa (achado 12): chamadas `chat` com uso, compactações como marcos de tempo. */
+function cacheDosSpans(spans: readonly Span[]): Record<string, number> {
+	const chamadas: CacheCall[] = [];
+	const compactacoes: number[] = [];
+	for (const s of spans) {
+		if (s.nome === "session_compact") compactacoes.push(s.inicio);
+		if (s.attrs["gen_ai.operation.name"] !== "chat" || s.attrs["gen_ai.usage.input_tokens"] === undefined) continue;
+		chamadas.push({
+			at: s.inicio,
+			model: String(s.attrs["gen_ai.request.model"]),
+			input: num(s.attrs["gen_ai.usage.input_tokens"]),
+			cacheRead: num(s.attrs["gen_ai.usage.cache_read.input_tokens"]),
+			cacheWrite: num(s.attrs["gen_ai.usage.cache_creation.input_tokens"]),
+			longTtl: num(s.attrs["nycode.usage.cache_creation_1h.input_tokens"]) > 0,
+		});
+	}
+	chamadas.sort((a, b) => a.at - b.at);
+	return missCounts(attributeCacheMisses(chamadas, compactacoes));
 }
 
 // ── detecção: avisos derivados dos spans fechados e dos abertos ──────────────

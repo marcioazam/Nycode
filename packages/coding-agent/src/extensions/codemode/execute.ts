@@ -27,13 +27,15 @@ import {
 	toCodemodeIdentifier,
 } from "@nycode/codemode";
 import { getCodemodeWorkerSpecifier, getQuickJSWasmPath } from "../../config.ts";
+import { hoistNestedImages, payloadPrelude, preflightPayloads } from "../../core/codemode/payloads.ts";
+import { callKey, SPECULATIVE_TOOLS, speculate, speculationHost } from "../../core/codemode/speculation.ts";
 import type { ExtensionToolContext, ToolNamespace } from "../../core/extensions/types.ts";
 import type { SessionEntry } from "../../core/session-manager.ts";
 import { formatSize, sliceHead, sliceTail } from "../../core/tools/truncate.ts";
 import { combineUsage } from "../../core/usage-totals.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
 import { Bm25Ranker, createToolSearchDocument, DEFAULT_TOOL_SEARCH_LIMIT } from "../tool-search/tool.ts";
-import { codemodePrecheckEnabled, precheckToolReads } from "./precheck.ts";
+import { blankLiterals, codemodePrecheckEnabled, precheckToolReads } from "./precheck.ts";
 import {
 	CODEMODE_DOCS_PATH,
 	CODEMODE_STORE_ENTRY_TYPE,
@@ -507,7 +509,12 @@ export async function executeCodemode(
 	options: CodemodeToolOptions = {},
 ): Promise<AgentToolResult<CodemodeToolDetails>> {
 	const startedAt = performance.now();
-	const { code, options: sourceOptions } = parseCodemodeSource(input.code);
+	const parsed = parseCodemodeSource(input.code);
+	const sourceOptions = parsed.options;
+	const payloads = options.payloads ? input.payloads : undefined;
+	const code = payloads ? payloadPrelude(payloads) + parsed.code : parsed.code;
+	// Images nested tools return (experimental.codemodeV2): kept out of the VM and appended to the result.
+	const hoisted: ImageContent[] = [];
 	const calls: CodemodeNestedCall[] = [];
 	// Usage of the script's `models.*` calls. Nested tool calls report theirs through the session.
 	let modelUsage: Usage | undefined;
@@ -526,12 +533,16 @@ export async function executeCodemode(
 	publish();
 
 	const callable = ctx ? getCodemodeCallableTools(ctx.tools) : [];
-	const unknownTool = codemodePrecheckEnabled()
-		? precheckToolReads(
-				code,
-				callable.map((tool) => tool.name),
-			)
-		: undefined;
+	const payloadCheck = payloads ? preflightPayloads(blankLiterals(parsed.code), payloads) : { kind: "ok" as const };
+	const unknownTool =
+		payloadCheck.kind === "missing_payload_key"
+			? `payloads.${payloadCheck.key} (line ${payloadCheck.line}) is not a key of the call's payloads (${Object.keys(payloads ?? {}).join(", ") || "none"}).`
+			: codemodePrecheckEnabled()
+				? precheckToolReads(
+						parsed.code,
+						callable.map((tool) => tool.name),
+					)
+				: undefined;
 	if (unknownTool !== undefined) {
 		const waited = ((performance.now() - startedAt) / 1000).toFixed(1);
 		return {
@@ -543,6 +554,12 @@ export async function executeCodemode(
 			isError: true,
 		};
 	}
+	// experimental.codemodeV2: literal read-only calls start now, alongside the sandbox's start-up (audit finding 16).
+	let epoch = 0;
+	const host = options.payloads && ctx ? speculationHost(ctx, signal) : undefined;
+	const speculation = host
+		? speculate(parsed.code, blankLiterals(parsed.code), new Set(callable.map((tool) => tool.name)), host)
+		: undefined;
 	// ALL_TOOLS entries carry the declaration.
 	const guidelines = options.getToolGuidelines?.();
 	const samples = new Map(
@@ -563,7 +580,21 @@ export async function executeCodemode(
 			const callStartedAt = performance.now();
 			// Only tools from ctx.tools are callable, so ctx is set here.
 			if (!ctx) throw new Error("Tool calls need a session");
-			const outcome = await ctx.executeTool(tool.name, args, { signal: callSignal });
+			const readOnly = SPECULATIVE_TOOLS.has(tool.name);
+			const argsRecord = args as Record<string, unknown>;
+			const taken =
+				speculation && host && readOnly
+					? speculation.take(
+							callKey(tool.name, argsRecord),
+							epoch,
+							host.policy(),
+							host.stampOf(tool.name, argsRecord),
+						)
+					: undefined;
+			// A call that may change files makes every earlier speculative result stale.
+			if (!readOnly) epoch++;
+			const outcome =
+				taken?.kind === "hit" ? await taken.result : await ctx.executeTool(tool.name, args, { signal: callSignal });
 			record.id = outcome.toolCall.id;
 			record.durationMs = performance.now() - callStartedAt;
 			if (outcome.isError) {
@@ -573,6 +604,8 @@ export async function executeCodemode(
 				record.status = "ok";
 			}
 			publish();
+			if (options.payloads && !tool.outputSchema && !outcome.isError)
+				return hoistNestedImages(tool.name, outcome.result.content, hoisted);
 			return toScriptValue(tool, outcome);
 		},
 	}));
@@ -650,6 +683,7 @@ export async function executeCodemode(
 		if (result.value !== undefined) scriptOutput.push({ type: "text", text: valueText(result.value) });
 	}
 	const items = formatOutput(scriptOutput);
+	items.push(...hoisted);
 	if (!result.ok) items.push({ type: "text", text: `Script error:\n${formatError(result, calls)}` });
 	if (generatedImages > 0 && !items.some((item) => item.type === "image")) {
 		items.push({

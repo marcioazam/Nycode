@@ -98,11 +98,13 @@ describe("MCP config", () => {
 		);
 		const project = join(paths.cwd, ".nycode", "mcp.json");
 		const { servers, errors } = loadMcpConfig({ ...paths, projectTrusted: true });
-		expect(servers.map((server) => [server.name, server.override, server.config])).toEqual([
-			["tools", undefined, { command: "x", env: { TOKEN: "secret" } }],
-		]);
+		// Achado 05 (A-04): a broken override fails closed. The global server it meant to disable stays off instead of
+		// running unrestricted.
+		expect(servers).toEqual([]);
 		expect(errors).toEqual([
-			expect.stringContaining('server "tools": an override can only set enabled, exposure, toolExposure'),
+			expect.stringMatching(
+				/server "tools": an override can only set enabled, exposure, toolExposure, alwaysLoad; server "tools" stays off/,
+			),
 			expect.stringContaining('server "missing" needs "command" or "url", or a global server to override'),
 		]);
 

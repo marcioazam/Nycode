@@ -10,7 +10,9 @@
  */
 
 import { Text } from "@nycode/tui";
+import type { Static } from "typebox";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { prepareQuestionArguments } from "../../core/question/normalize.ts";
 import { askReview, runBatch } from "../_shared/ui/question-nav.ts";
 import { askOne } from "./ask.ts";
 import { type QuestionDetails, QuestionParams, type QuestionSpec, questionList, shortHeader } from "./types.ts";
@@ -23,6 +25,8 @@ export default function questionExtension(nycode: ExtensionAPI) {
 		description:
 			'Ask the user a question and let them pick from options. Use when you need user input to proceed. Pass question and options, for example {"question": "Which one?", "options": [{"label": "alpha"}, {"label": "beta"}]}. To ask 2-4 questions at once, pass questions instead, with the same fields per entry.',
 		parameters: QuestionParams,
+		// Wire input: lists sent as JSON strings and stray carriage returns are fixed before the schema check.
+		prepareArguments: (args) => prepareQuestionArguments(args) as Static<typeof QuestionParams>,
 		// The host shows a custom dialog in one editor slot, so two questions running in
 		// parallel leave the first unanswerable and the run unable to finish.
 		executionMode: "sequential",

@@ -1,11 +1,11 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanupAgentWorktree, createAgentWorktree } from "../src/extensions/subagent/core/worktree.ts";
 import { collectChanges, loadDiff } from "../src/extensions/ui/diff.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../src/utils/git.ts";
+import { readOnlyGitEnv, SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../src/utils/git.ts";
 
 // Audit 25: a hostile checkout (hooks, fsmonitor, diff drivers) or an inherited GIT_* variable must not run code or
 // redirect nycode's own git commands.
@@ -128,4 +128,38 @@ describe.skipIf(isWindows)("/diff", () => {
 		const big = changes?.files.find((file) => file.path === "big.txt");
 		expect(big).toMatchObject({ binary: true, untracked: true });
 	});
+});
+
+// Achado 09 (A-08): read-only probes never take `.git/index.lock`; the commands that write keep the normal locking.
+describe("GIT_OPTIONAL_LOCKS on read-only git", () => {
+	it("adds GIT_OPTIONAL_LOCKS=0 and keeps the rest of the environment", () => {
+		expect(readOnlyGitEnv({ PATH: "/bin" })).toEqual({ PATH: "/bin", GIT_OPTIONAL_LOCKS: "0" });
+	});
+
+	it.skipIf(isWindows)(
+		"runs the worktree's status probe without optional locks and its writes with them",
+		async () => {
+			const shimDir = join(dir, "shim");
+			mkdirSync(shimDir);
+			const log = join(dir, "git.log");
+			const real = execFileSync("sh", ["-c", "command -v git"]).toString().trim();
+			writeFileSync(
+				join(shimDir, "git"),
+				`#!/bin/sh\nfor a in "$@"; do case "$a" in status|worktree|reset) echo "$a \${GIT_OPTIONAL_LOCKS:-unset}" >> '${log}';; esac; done\nexec '${real}' "$@"\n`,
+			);
+			chmodSync(join(shimDir, "git"), 0o755);
+			const savedPath = process.env.PATH;
+			process.env.PATH = `${shimDir}:${savedPath ?? ""}`;
+			try {
+				const worktree = await createAgentWorktree(repo, "agent");
+				if ("error" in worktree) throw new Error(worktree.error);
+				expect(await cleanupAgentWorktree(repo, worktree)).toBe("removed");
+			} finally {
+				process.env.PATH = savedPath;
+			}
+			const lines = readFileSync(log, "utf8").trim().split("\n");
+			expect(lines).toContain("status 0");
+			expect(lines.filter((l) => l.startsWith("worktree")).every((l) => l.endsWith("unset"))).toBe(true);
+		},
+	);
 });

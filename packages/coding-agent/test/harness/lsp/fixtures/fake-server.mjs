@@ -1,5 +1,8 @@
 // Minimal LSP server over stdio for the lsp extension tests: reports an error and a warning for any
-// document that contains "BAD", answers hover with a fixed text, and exits on `exit`.
+// document that contains "BAD", never publishes for one that contains "SILENT", answers hover with a fixed text,
+// answers the lspV2 requests (rename, codeAction, implementation, typeDefinition, call hierarchy) with fixed shapes,
+// starts slowly with --slow-init, and exits on `exit`.
+const slowInit = process.argv.includes("--slow-init");
 let buffer = Buffer.alloc(0);
 
 function send(message) {
@@ -7,7 +10,11 @@ function send(message) {
 	process.stdout.write(`Content-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}`);
 }
 
+const at = (uri) => ({ uri, range: { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } } });
+const item = (name, uri) => ({ name, kind: 12, uri, range: at(uri).range, selectionRange: at(uri).range });
+
 function publish(uri, text) {
+	if (text.includes("SILENT")) return;
 	const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 3 } };
 	const diagnostics = text.includes("BAD")
 		? [
@@ -20,8 +27,36 @@ function publish(uri, text) {
 
 function handle(message) {
 	switch (message.method) {
-		case "initialize":
-			send({ id: message.id, result: { capabilities: { textDocumentSync: { openClose: true, change: 1 } } } });
+		case "initialize": {
+			const reply = () =>
+				send({ id: message.id, result: { capabilities: { textDocumentSync: { openClose: true, change: 1 } } } });
+			if (slowInit) setTimeout(reply, 4500);
+			else reply();
+			break;
+		}
+		case "textDocument/rename": {
+			const uri = message.params.newName === "escape" ? "file:///etc/hosts" : message.params.textDocument.uri;
+			send({ id: message.id, result: { changes: { [uri]: [{ ...at(uri), newText: message.params.newName }] } } });
+			break;
+		}
+		case "textDocument/codeAction": {
+			const uri = message.params.textDocument.uri;
+			const fix = { title: "Fix it", kind: "quickfix", edit: { changes: { [uri]: [{ ...at(uri), newText: "OK!" }] } } };
+			send({ id: message.id, result: [fix, { title: "Run server", command: { title: "x", command: "x" } }] });
+			break;
+		}
+		case "textDocument/implementation":
+		case "textDocument/typeDefinition":
+			send({ id: message.id, result: [at(message.params.textDocument.uri)] });
+			break;
+		case "textDocument/prepareCallHierarchy":
+			send({ id: message.id, result: [item("target", message.params.textDocument.uri)] });
+			break;
+		case "callHierarchy/incomingCalls":
+			send({ id: message.id, result: [{ from: item("caller", message.params.item.uri), fromRanges: [] }] });
+			break;
+		case "callHierarchy/outgoingCalls":
+			send({ id: message.id, result: [{ to: item("callee", message.params.item.uri), fromRanges: [] }] });
 			break;
 		case "textDocument/didOpen":
 			publish(message.params.textDocument.uri, message.params.textDocument.text);

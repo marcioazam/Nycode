@@ -200,10 +200,14 @@ export interface TextUtils {
 
 /** Linhas finais, todas com exatamente `width` colunas visíveis: cabeçalho (meia linha, rótulo, meia linha), código (quebrado se preciso) com respiro.
  * Padding simétrico igual ao dos demais blocos do chat: 3 colunas à esquerda e à direita (1 se estreito), 1 linha em cima e embaixo de cada faixa. */
+/** Columns a block's body has inside its side padding at `width`. */
+export const codeBlockInnerWidth = (width: number): number => width - 2 * codeBlockSide(width);
+const codeBlockSide = (width: number): number => (width >= 40 ? 3 : 1);
+
 export function renderCodeBlock(input: RenderInput, u: TextUtils): string[] {
 	const { width, pal } = input;
 	const R = "\x1b[0m";
-	const side = " ".repeat(width >= 40 ? 3 : 1);
+	const side = " ".repeat(codeBlockSide(width));
 	const left = side;
 	const right = side;
 	const inner = width - left.length - right.length;
