@@ -1,4 +1,4 @@
-import type { AssistantMessage } from "@nycode/ai";
+import type { AnthropicContextManagementDiagnostic, AssistantMessage } from "@nycode/ai";
 import type { SessionEntry } from "./session-manager.ts";
 
 /**
@@ -10,6 +10,15 @@ export const CACHE_TTL_MS = 5 * 60 * 1000;
 /** Per-turn misses at or below this are cache breakpoint granularity noise. */
 const NOISE_FLOOR_TOKENS = 1024;
 
+/** Probable cause of a prompt-cache miss on a turn. */
+export type CacheMissCause =
+	| "ttl_expired"
+	| "model_changed"
+	| "system_prompt_changed"
+	| "tools_changed"
+	| "thinking_changed"
+	| "prefix_mutated";
+
 /** A counted cache miss on a single assistant message. */
 export interface CacheMiss {
 	/** Prompt tokens that were in the previous turn's prompt but not read from cache. */
@@ -20,6 +29,8 @@ export interface CacheMiss {
 	idleMs: number;
 	/** True when the model changed relative to the previous request. */
 	modelChanged: boolean;
+	/** Classified cause of this cache miss. */
+	cause: CacheMissCause;
 }
 
 export interface CacheWasteTotals {
@@ -27,6 +38,15 @@ export interface CacheWasteTotals {
 	missedCost: number;
 	/** Number of counted misses (turns above the noise floor). */
 	missCount: number;
+	/** Number of intentional context rewrites (compaction, branch summary, context_edit, or server context_management edits). */
+	expectedRebuilds: number;
+	/** Cause of the most recent counted miss, if any. */
+	lastMissCause?: CacheMissCause;
+}
+
+export interface PromptCacheSummary extends CacheWasteTotals {
+	/** Cumulative cache hit rate across assistant turns (0..1), or undefined when no cacheable tokens were seen. */
+	hitRate?: number;
 }
 
 /** Minimal pricing lookup, satisfied by ModelRuntime. Cost is $/million tokens. */
@@ -81,11 +101,20 @@ function detectMiss(
 			? usage.cost.cacheRead / usage.cacheRead
 			: (models.getModel(message.provider, message.model)?.cost.cacheRead ?? 0) / 1_000_000;
 
+	const idleMs = Math.max(0, message.timestamp - prev.timestamp);
+	const modelChanged = `${message.provider}/${message.model}` !== prev.modelKey;
+	const cause: CacheMissCause = modelChanged
+		? "model_changed"
+		: idleMs >= CACHE_TTL_MS
+			? "ttl_expired"
+			: "prefix_mutated";
+
 	return {
 		missedTokens,
 		missedCost: missedTokens * Math.max(0, paidPerToken - readPerToken),
-		idleMs: Math.max(0, message.timestamp - prev.timestamp),
-		modelChanged: `${message.provider}/${message.model}` !== prev.modelKey,
+		idleMs,
+		modelChanged,
+		cause,
 	};
 }
 
@@ -101,20 +130,44 @@ function asPreviousRequest(message: AssistantMessage, reportedCache: boolean): P
 	};
 }
 
+/** Whether an assistant message had server-side Anthropic context_management edits applied. */
+function hasAppliedContextManagementEdits(message: AssistantMessage): boolean {
+	if (!message.diagnostics || message.diagnostics.length === 0) return false;
+	for (const diagnostic of message.diagnostics) {
+		if (diagnostic.type !== "anthropic_context_management") continue;
+		const typed = diagnostic as AnthropicContextManagementDiagnostic;
+		if (Array.isArray(typed.appliedEdits) && typed.appliedEdits.length > 0) return true;
+		const detailsEdits = diagnostic.details?.appliedEdits;
+		if (Array.isArray(detailsEdits) && detailsEdits.length > 0) return true;
+	}
+	return false;
+}
+
 function scan(
-	entries: SessionEntry[],
+	entries: readonly SessionEntry[],
 	models: ModelPriceSource,
-): { prev: PreviousRequest | undefined; totals: CacheWasteTotals; misses: Map<AssistantMessage, CacheMiss> } {
+): {
+	prev: PreviousRequest | undefined;
+	totals: CacheWasteTotals;
+	misses: Map<AssistantMessage, CacheMiss>;
+	promptTokensTotal: number;
+	cacheReadTotal: number;
+} {
 	let prev: PreviousRequest | undefined;
-	const totals: CacheWasteTotals = { missedTokens: 0, missedCost: 0, missCount: 0 };
+	const totals: CacheWasteTotals = { missedTokens: 0, missedCost: 0, missCount: 0, expectedRebuilds: 0 };
 	const misses = new Map<AssistantMessage, CacheMiss>();
+	let promptTokensTotal = 0;
+	let cacheReadTotal = 0;
 
 	for (const entry of entries) {
-		if (entry.type === "compaction" || entry.type === "branch_summary") {
-			// The context legitimately changed; the next turn's prompt is new content,
-			// not re-billed content. Model switches are NOT exempt: they re-bill the
-			// full prompt and should be counted.
-			prev = undefined;
+		if (entry.type === "compaction" || entry.type === "branch_summary" || entry.type === "context_edit") {
+			// The context legitimately changed (compaction, branch summary, or local microcompact);
+			// the next turn's prompt is intentionally rewritten rather than an unexpected miss.
+			// Model switches are NOT exempt: they re-bill the full prompt and should be counted.
+			if (prev !== undefined) {
+				totals.expectedRebuilds += 1;
+				prev = undefined;
+			}
 			continue;
 		}
 		if (entry.type === "usage" && entry.kind === "cache_warm") {
@@ -128,25 +181,51 @@ function scan(
 				};
 			}
 		} else if (entry.type === "message" && entry.message.role === "assistant") {
+			const u = entry.message.usage;
+			const turnPrompt = u.input + u.cacheRead + u.cacheWrite;
+			if (turnPrompt > 0) {
+				promptTokensTotal += turnPrompt;
+				cacheReadTotal += u.cacheRead;
+			}
+			const reportedCacheBefore = prev?.reportedCache ?? false;
+			if (hasAppliedContextManagementEdits(entry.message)) {
+				if (prev !== undefined) {
+					totals.expectedRebuilds += 1;
+					prev = undefined;
+				}
+			}
 			const miss = detectMiss(prev, entry.message, models);
 			if (miss) {
 				totals.missedTokens += miss.missedTokens;
 				totals.missedCost += miss.missedCost;
 				totals.missCount += 1;
+				totals.lastMissCause = miss.cause;
 				misses.set(entry.message, miss);
 			}
-			prev = asPreviousRequest(entry.message, prev?.reportedCache ?? false) ?? prev;
+			prev = asPreviousRequest(entry.message, reportedCacheBefore) ?? prev;
 		}
 	}
-	return { prev, totals, misses };
+	return { prev, totals, misses, promptTokensTotal, cacheReadTotal };
 }
 
 /**
  * Cumulative cache waste across a session: prompt tokens that should have been
  * cache reads (they were in the previous turn's prompt) but were re-billed.
  */
-export function computeCacheWaste(entries: SessionEntry[], models: ModelPriceSource): CacheWasteTotals {
+export function computeCacheWaste(entries: readonly SessionEntry[], models: ModelPriceSource): CacheWasteTotals {
 	return scan(entries, models).totals;
+}
+
+/** Cumulative prompt-cache hit rate, waste totals, and most recent miss cause. */
+export function computePromptCacheSummary(
+	entries: readonly SessionEntry[],
+	models: ModelPriceSource,
+): PromptCacheSummary {
+	const scanned = scan(entries, models);
+	return {
+		...scanned.totals,
+		hitRate: scanned.promptTokensTotal > 0 ? scanned.cacheReadTotal / scanned.promptTokensTotal : undefined,
+	};
 }
 
 /**
@@ -170,5 +249,6 @@ export function detectCacheMiss(
 	message: AssistantMessage,
 	models: ModelPriceSource,
 ): CacheMiss | undefined {
+	if (hasAppliedContextManagementEdits(message)) return undefined;
 	return detectMiss(scan(entries, models).prev, message, models);
 }

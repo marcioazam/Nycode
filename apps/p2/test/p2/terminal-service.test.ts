@@ -7,7 +7,11 @@ import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { connectRunningTerminalHost, terminalHostAddress } from "../../plugins/terminals/detached.ts";
+import {
+	connectRunningTerminalHost,
+	terminalHostAddress,
+	terminalHostToken,
+} from "../../plugins/terminals/detached.ts";
 import { encodeFrame, readFrames, type TerminalInfo, type TerminalRequest } from "../../plugins/terminals/protocol.ts";
 import { HostCalls, TerminalService } from "../../plugins/terminals/service.ts";
 import { APP } from "./helpers.ts";
@@ -34,14 +38,24 @@ test("closing a session starts no host, and closes an outdated host's terminals 
 	await service.closeSession("s1");
 	assert.equal(await connectRunningTerminalHost(directory), undefined);
 
-	// A host running older code: it only knows the viewer requests.
+	// A host running older code: it only knows the viewer requests (plus the auth handshake).
+	const token = await terminalHostToken(directory);
 	const terminals = [terminal("a", "s1"), terminal("b", "s1"), terminal("c", "s2")];
 	const requests: TerminalRequest[] = [];
 	const host = createServer((socket: Socket) => {
 		let attached: string | undefined;
-		socket.write(encodeFrame({ type: "hello", version: "older", running: terminals.length, pid: 1 }));
+		let authed = false;
 		readFrames(socket, (frame) => {
 			const request = frame as TerminalRequest;
+			if (!authed) {
+				if (request.type === "auth" && request.token === token) {
+					authed = true;
+					socket.write(encodeFrame({ type: "hello", version: "older", running: terminals.length, pid: 1 }));
+					return;
+				}
+				socket.destroy();
+				return;
+			}
 			requests.push(request);
 			if (request.type === "list")
 				socket.write(

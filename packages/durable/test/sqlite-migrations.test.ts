@@ -1,7 +1,10 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
+import type { SqliteDatabase } from "@nycode/chord/sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { idFromNumber } from "../src/ids.ts";
 import {
@@ -175,5 +178,106 @@ describe("durable SQLite migrations", () => {
 			next_seq: 2,
 		});
 		await database.close();
+	});
+
+	it("matches the committed DDL baseline and enforces additive-only schema evolution", async () => {
+		async function dumpCanonicalDdl(database: SqliteDatabase): Promise<string> {
+			const rows = await database.all<{ sql: string }>(
+				"SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name ASC",
+			);
+			return `${rows.map((row) => `${row.sql.replace(/\r\n/g, "\n").trim()};`).join("\n\n")}\n`;
+		}
+
+		type ColumnInfo = { name: string; type: string; notnull: number; dflt_value: string | null; pk: number };
+
+		function inspectSchemaTables(ddl: string): Map<string, Map<string, ColumnInfo>> {
+			const mem = new DatabaseSync(":memory:");
+			try {
+				mem.exec(ddl);
+				const tables = mem
+					.prepare(
+						"SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
+					)
+					.all() as Array<{ name: string }>;
+				const byTable = new Map<string, Map<string, ColumnInfo>>();
+				for (const { name } of tables) {
+					const escaped = name.replaceAll('"', '""');
+					const cols = mem.prepare(`PRAGMA table_info("${escaped}")`).all() as ColumnInfo[];
+					byTable.set(name, new Map(cols.map((col) => [col.name, col])));
+				}
+				return byTable;
+			} finally {
+				mem.close();
+			}
+		}
+
+		function assertAdditiveSqliteSchema(baseDdl: string, headDdl: string): void {
+			const baseTables = inspectSchemaTables(baseDdl);
+			const headTables = inspectSchemaTables(headDdl);
+			for (const [tableName, baseCols] of baseTables) {
+				const headCols = headTables.get(tableName);
+				if (!headCols) throw new Error(`Dropped SQLite table: ${tableName}`);
+				for (const [colName, baseCol] of baseCols) {
+					const headCol = headCols.get(colName);
+					if (!headCol) throw new Error(`Dropped SQLite column: ${tableName}.${colName}`);
+					if (headCol.type.toUpperCase() !== baseCol.type.toUpperCase()) {
+						throw new Error(
+							`Changed SQLite column type on ${tableName}.${colName}: ${baseCol.type} -> ${headCol.type}`,
+						);
+					}
+					if (baseCol.notnull === 0 && headCol.notnull === 1 && headCol.dflt_value === null) {
+						throw new Error(`Tightened nullable column ${tableName}.${colName} to NOT NULL without DEFAULT`);
+					}
+				}
+				for (const [colName, headCol] of headCols) {
+					if (!baseCols.has(colName) && headCol.notnull === 1 && headCol.dflt_value === null && headCol.pk === 0) {
+						throw new Error(`Added NOT NULL column ${tableName}.${colName} without DEFAULT`);
+					}
+				}
+			}
+		}
+
+		const v1Db = await openNodeSqliteDatabase(await databasePath());
+		await applySqliteMigrations(v1Db, SQLITE_MIGRATIONS.slice(0, 1));
+		const v1Ddl = await dumpCanonicalDdl(v1Db);
+		await v1Db.close();
+
+		const headDb = await openNodeSqliteDatabase(await databasePath());
+		await applySqliteMigrations(headDb);
+		const headDdl = await dumpCanonicalDdl(headDb);
+		await headDb.close();
+
+		const baselinePath = join(dirname(fileURLToPath(import.meta.url)), "sqlite-schema-baseline.sql");
+		const committedBaseline = (await readFile(baselinePath, "utf8")).replace(/\r\n/g, "\n");
+		expect(headDdl).toBe(committedBaseline);
+
+		// Real v1 -> v2 migration is additive.
+		expect(() => assertAdditiveSqliteSchema(v1Ddl, headDdl)).not.toThrow();
+
+		// Negative controls: dropped table, dropped column, altered type, non-defaulted NOT NULL addition.
+		expect(() =>
+			assertAdditiveSqliteSchema(
+				"CREATE TABLE items (id INTEGER PRIMARY KEY, label TEXT) STRICT;",
+				"CREATE TABLE other (id INTEGER PRIMARY KEY) STRICT;",
+			),
+		).toThrow("Dropped SQLite table: items");
+		expect(() =>
+			assertAdditiveSqliteSchema(
+				"CREATE TABLE items (id INTEGER PRIMARY KEY, label TEXT) STRICT;",
+				"CREATE TABLE items (id INTEGER PRIMARY KEY) STRICT;",
+			),
+		).toThrow("Dropped SQLite column: items.label");
+		expect(() =>
+			assertAdditiveSqliteSchema(
+				"CREATE TABLE items (id INTEGER PRIMARY KEY, label TEXT) STRICT;",
+				"CREATE TABLE items (id INTEGER PRIMARY KEY, label INTEGER) STRICT;",
+			),
+		).toThrow("Changed SQLite column type on items.label");
+		expect(() =>
+			assertAdditiveSqliteSchema(
+				"CREATE TABLE items (id INTEGER PRIMARY KEY) STRICT;",
+				"CREATE TABLE items (id INTEGER PRIMARY KEY, required_col TEXT NOT NULL) STRICT;",
+			),
+		).toThrow("Added NOT NULL column items.required_col without DEFAULT");
 	});
 });

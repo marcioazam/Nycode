@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { configDefaults, defineConfig, mergeConfig } from "vitest/config";
-import baseConfig, { workspaceSourcePaths } from "../../vitest.base.ts";
+import baseConfig, { scrubAmbientTestProxyEnv, workspaceSourcePaths } from "../../vitest.base.ts";
 
 // `import ".../config.ts?as-bun-binary"` loads config.ts as a compiled Bun binary sees it: from a `$bunfs`
 // URL. Only an explicit query opts in; every normal import keeps the real file URL.
@@ -26,6 +26,7 @@ for (const name of Object.keys(process.env)) {
 	const isProviderKey = !process.env.NYCODE_TEST_LIVE && /_(API_KEY|AUTH_TOKEN|OAUTH_TOKEN)$/.test(name);
 	if (isSessionVar || isProviderKey) delete process.env[name];
 }
+scrubAmbientTestProxyEnv(process.env);
 
 export default mergeConfig(
 	baseConfig,
@@ -38,7 +39,7 @@ export default mergeConfig(
 			exclude: [...configDefaults.exclude, "resources/**", "test/harness/statusline/**"],
 			testTimeout: 30000,
 			// Tests run offline by default; opt in with allowNetwork() from test/test-network-env.ts.
-			env: { NYCODE_OFFLINE: "1", HOME: testHome },
+			env: { NYCODE_OFFLINE: "1", NYCODE_TUI_STRICT: "1", HOME: testHome },
 			unstubEnvs: true,
 			reporters: process.env.GITHUB_ACTIONS ? ["dot", "github-actions"] : ["dot"],
 			silent: "passed-only",

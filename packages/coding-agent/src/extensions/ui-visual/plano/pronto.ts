@@ -9,7 +9,7 @@
  * Entrada Cascata: ao chegar o resultado cada linha se revela da esquerda, 80 ms depois da anterior, 300 ms cada, uma vez.
  */
 import { truncateToWidth, visibleWidth } from "@nycode/tui";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { icon, nerdFont } from "../icons.ts";
 import { fitLine } from "../motion/chrome.ts";
 import { anima, respira } from "../motion/motion.ts";

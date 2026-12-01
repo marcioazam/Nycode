@@ -19,6 +19,11 @@ export {
 } from "./edit.ts";
 export { withFileMutationQueue } from "./file-mutation-queue.ts";
 export {
+	FileReadState,
+	type ReadBeforeEditMode,
+	type ValidateBeforeEditResult,
+} from "./file-read-state.ts";
+export {
 	createFindTool,
 	createFindToolDefinition,
 	type FindOperations,
@@ -56,11 +61,20 @@ export {
 export {
 	createReadTool,
 	createReadToolDefinition,
+	formatNumberedLines,
 	type ReadOperations,
 	type ReadToolDetails,
 	type ReadToolInput,
 	type ReadToolOptions,
 } from "./read.ts";
+export {
+	MAX_PDF_PAGES_PER_CALL,
+	MAX_PDF_PAGES_WITHOUT_RANGE,
+	parsePageRange,
+	type ReadPdfOptions,
+	type ReadPdfResult,
+	readPdfFile,
+} from "./read-pdf.ts";
 export {
 	DEFAULT_MAX_BYTES,
 	DEFAULT_MAX_LINES,

@@ -1,7 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { Box, Spacer, Text } from "@nycode/tui";
 import { Type } from "typebox";
 import type { MessageConnection } from "vscode-jsonrpc";
 import { createMessageConnection, StreamMessageReader, StreamMessageWriter } from "vscode-jsonrpc/node.js";
@@ -22,7 +21,7 @@ import {
 	type ServerCapabilities,
 } from "vscode-languageserver-protocol";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import { loadLspConfig } from "./_shared/config/config.ts";
+import { hasConfiguredLspServers, loadLspConfig } from "./_shared/config/config.ts";
 import { isPathIncluded, matchesAnyGlob } from "./_shared/glob.ts";
 import { formatLspDiagnostics, formatWarnings, hasIssueOutput, joinSections } from "./_shared/output.ts";
 import {
@@ -31,13 +30,14 @@ import {
 	normalizeRelativePath,
 	resolveCommand,
 	toAbsolutePath,
-	uriToFilePath,
 } from "./_shared/paths.ts";
 import { isExecutableAvailable } from "./_shared/runner.ts";
-import type { LspServerConfig, ResolvedCommand, StoredDiagnostics } from "./_shared/types.ts";
+import type { LspServerConfig, ResolvedCommand } from "./_shared/types.ts";
+import { DiagnosticsLedger, DiagnosticsStore } from "./diagnostics.ts";
 // Post-edit text carries errors only (see post-edit.ts).
 import { formatPostEdit, oncePerSession } from "./post-edit.ts";
 import { terminateChild } from "./process.ts";
+import { formatUnknownResult, registerDiagnosticsRenderer, textToolResult } from "./render.ts";
 
 const DEFAULT_STARTUP_TIMEOUT_MS = 45_000;
 const DEFAULT_DIAGNOSTICS_WAIT_MS = 1_500;
@@ -57,19 +57,6 @@ interface OpenDocument {
 	languageId: string;
 	version: number;
 	text: string;
-}
-
-function delay(ms: number, signal?: AbortSignal): Promise<void> {
-	if (ms <= 0) return Promise.resolve();
-	if (signal?.aborted) return Promise.reject(new Error("aborted"));
-	return new Promise((resolve, reject) => {
-		const timeout = setTimeout(resolve, ms);
-		const abort = () => {
-			clearTimeout(timeout);
-			reject(new Error("aborted"));
-		};
-		signal?.addEventListener("abort", abort, { once: true });
-	});
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
@@ -155,40 +142,6 @@ function clientKey(serverId: string, root: string): string {
 	return `${serverId}\u0000${root}`;
 }
 
-function formatUnknownResult(value: unknown): string {
-	if (value === null || value === undefined) return "No result";
-	if (typeof value === "string") return value;
-	return JSON.stringify(value, null, 2);
-}
-
-function textToolResult(text: string) {
-	return { content: [{ type: "text" as const, text }], details: {} };
-}
-
-function customMessageText(content: unknown, details: unknown): string {
-	const summary = (details as { summary?: unknown } | undefined)?.summary;
-	if (typeof summary === "string") return summary;
-	if (typeof content === "string") return content;
-	if (!Array.isArray(content)) return "";
-	return content
-		.filter((item): item is { type: string; text: string } => item?.type === "text" && typeof item.text === "string")
-		.map((item) => item.text)
-		.join("\n");
-}
-
-function registerDiagnosticsRenderer(nycode: ExtensionAPI): void {
-	nycode.registerMessageRenderer("lsp-diagnostics", (message, _options, theme) => {
-		const text = customMessageText(message.content, message.details);
-		const box = new Box(1, 1, (value) => theme.bg("toolSuccessBg", value));
-		box.addChild(new Text(theme.fg("toolTitle", theme.bold("lsp_diagnostics")), 0, 0));
-		if (text.trim()) {
-			box.addChild(new Spacer(1));
-			box.addChild(new Text(theme.fg("toolOutput", text), 0, 0));
-		}
-		return box;
-	});
-}
-
 class DocumentStore {
 	private readonly documents = new Map<string, OpenDocument>();
 
@@ -212,39 +165,6 @@ class DocumentStore {
 
 	values(): OpenDocument[] {
 		return [...this.documents.values()];
-	}
-}
-
-class DiagnosticsStore {
-	private readonly diagnostics = new Map<string, StoredDiagnostics>();
-
-	private key(serverId: string, root: string, file: string): string {
-		return `${serverId}\u0000${root}\u0000${file}`;
-	}
-
-	set(serverId: string, root: string, uri: string, diagnostics: Diagnostic[], version?: number): void {
-		const file = uriToFilePath(uri);
-		const key = this.key(serverId, root, file);
-		if (diagnostics.length === 0) {
-			this.diagnostics.delete(key);
-			return;
-		}
-		this.diagnostics.set(key, {
-			serverId,
-			root,
-			file,
-			version,
-			diagnostics,
-			updatedAt: Date.now(),
-		});
-	}
-
-	get(serverId: string, root: string, file: string): StoredDiagnostics | undefined {
-		return this.diagnostics.get(this.key(serverId, root, file));
-	}
-
-	getAllForFile(file: string): StoredDiagnostics[] {
-		return [...this.diagnostics.values()].filter((entry) => entry.file === file);
 	}
 }
 
@@ -275,6 +195,10 @@ class LspClient {
 
 	get reason(): string | undefined {
 		return this.unavailableReason;
+	}
+
+	getOpenDocument(file: string): OpenDocument | undefined {
+		return this.documents.get(file);
 	}
 
 	async ensureStarted(signal?: AbortSignal): Promise<void> {
@@ -519,6 +443,7 @@ class LspClient {
 
 class LspManager {
 	private readonly diagnostics = new DiagnosticsStore();
+	private readonly ledger = process.env.NYCODE_LSP_LEDGER === "1" ? new DiagnosticsLedger() : undefined;
 	private readonly clients = new Map<string, LspClient>();
 	private readonly backoff = new Map<string, { retryAt: number; attempts: number; reason: string }>();
 	// Warnings and failures already shown in this session (see post-edit.ts).
@@ -588,6 +513,29 @@ class LspManager {
 		}
 	}
 
+	private async syncMatchDiagnostics(
+		match: MatchedServer,
+		file: string,
+		workspace: string,
+		text: string,
+		signal?: AbortSignal,
+	): Promise<void> {
+		const client = await this.getClient(match.server, match.root, file, workspace, signal);
+		const editedAt = Date.now();
+		const doc = await client.openOrChange(file, languageIdForFile(match.server, file), text, signal);
+		await client.didSave(file);
+		// diagnosticsWaitMs is a ceiling: the wait ends 100 ms after the server publishes (finding 11).
+		await this.diagnostics.waitForPublish(
+			match.server.id,
+			match.root,
+			file,
+			editedAt,
+			doc.version,
+			match.server.diagnosticsWaitMs ?? DEFAULT_DIAGNOSTICS_WAIT_MS,
+			signal,
+		);
+	}
+
 	async updateDiagnosticsForFile(ctx: ExtensionContext, file: string): Promise<string> {
 		const { matches, warnings: allWarnings, workspace } = await this.matchingServers(ctx, file);
 		// No "root markers not found" warning; every other warning once per session.
@@ -600,20 +548,14 @@ class LspManager {
 		for (const match of matches) {
 			try {
 				const maxFileSizeBytes = match.server.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE_BYTES;
-				if (!(await fileSizeAllowed(file, maxFileSizeBytes))) {
-					// The oversized-file warning is left out of the post-edit text.
-					continue;
-				}
-
+				if (!(await fileSizeAllowed(file, maxFileSizeBytes))) continue;
 				const text = await readTextFile(file);
-				const client = await this.getClient(match.server, match.root, file, workspace, ctx.signal);
-				const languageId = languageIdForFile(match.server, file);
-				await client.openOrChange(file, languageId, text, ctx.signal);
-				await client.didSave(file);
-				await delay(match.server.diagnosticsWaitMs ?? DEFAULT_DIAGNOSTICS_WAIT_MS, ctx.signal);
+				await this.syncMatchDiagnostics(match, file, workspace, text, ctx.signal);
 				const entry = this.diagnostics.get(match.server.id, match.root, file);
-				// Errors only; empty when there is nothing to say.
-				const text2 = formatPostEdit(match.server.id, file, entry?.diagnostics ?? [], match.root);
+				const all = entry?.diagnostics ?? [];
+				// Errors only; empty when there is nothing to say. NYCODE_LSP_LEDGER=1 drops errors already shown.
+				const shown = this.ledger ? this.ledger.filterNew(file, all) : all;
+				const text2 = formatPostEdit(match.server.id, file, shown, match.root);
 				if (text2) lines.push(text2);
 			} catch (error) {
 				// A server failure is reported once per session.
@@ -631,7 +573,7 @@ class LspManager {
 	async ensureDocumentForTool(
 		ctx: ExtensionContext,
 		inputPath: string,
-	): Promise<{ file: string; match: MatchedServer; client: LspClient; workspace: string } | undefined> {
+	): Promise<{ file: string; match: MatchedServer; client: LspClient; workspace: string; text: string } | undefined> {
 		const file = toAbsolutePath(inputPath, ctx.cwd);
 		const { matches, workspace } = await this.matchingServers(ctx, file);
 		const match = matches[0];
@@ -639,11 +581,32 @@ class LspManager {
 		const text = await readTextFile(file);
 		const client = await this.getClient(match.server, match.root, file, workspace, ctx.signal);
 		await client.openOrChange(file, languageIdForFile(match.server, file), text, ctx.signal);
-		return { file, match, client, workspace };
+		return { file, match, client, workspace, text };
 	}
 
-	diagnosticsForPath(ctx: ExtensionContext, inputPath: string): string {
+	async diagnosticsForPath(ctx: ExtensionContext, inputPath: string, signal?: AbortSignal): Promise<string> {
 		const file = toAbsolutePath(inputPath, ctx.cwd);
+		const effectiveSignal = signal ?? ctx.signal;
+		const { matches, workspace } = await this.matchingServers(ctx, file);
+		for (const match of matches) {
+			try {
+				const maxFileSizeBytes = match.server.maxFileSizeBytes ?? DEFAULT_MAX_FILE_SIZE_BYTES;
+				if (!(await fileSizeAllowed(file, maxFileSizeBytes))) continue;
+				const text = await readTextFile(file);
+				const existingClient = this.clients.get(clientKey(match.server.id, match.root));
+				const openDoc = existingClient?.getOpenDocument(file);
+				const needsSync =
+					!existingClient ||
+					existingClient.isUnavailable ||
+					!openDoc ||
+					openDoc.text !== text ||
+					!this.diagnostics.hasReceived(match.server.id, match.root, file);
+				if (!needsSync) continue;
+				await this.syncMatchDiagnostics(match, file, workspace, text, effectiveSignal);
+			} catch {
+				// Best-effort sync; fall back to any cached diagnostics for this file.
+			}
+		}
 		const entries = this.diagnostics.getAllForFile(file);
 		if (entries.length === 0) return `LSP diagnostics:\n\n✅ no diagnostics recorded for ${file}`;
 		return joinSections(
@@ -653,53 +616,66 @@ class LspManager {
 	}
 
 	async shutdownAll(): Promise<void> {
+		this.diagnostics.dispose();
 		const clients = [...this.clients.values()];
 		this.clients.clear();
 		await Promise.allSettled(clients.map((client) => client.shutdown()));
 	}
 }
 
-const POSITION_PARAMS = Type.Object({
-	path: Type.String({ description: "File path" }),
-	line: Type.Number({ description: "Zero-based line number" }),
-	character: Type.Number({ description: "Zero-based UTF-16 character offset" }),
-});
+/** Position parameters; `symbol` (NYCODE_LSP_SYMBOL=1, audit finding 11) lets the model name the symbol instead of counting columns. */
+function positionParams(withSymbol: boolean) {
+	return Type.Object({
+		path: Type.String({ description: "File path" }),
+		line: Type.Number({ description: "Zero-based line number" }),
+		character: Type.Number({ description: "Zero-based UTF-16 character offset" }),
+		...(withSymbol
+			? { symbol: Type.Optional(Type.String({ description: "Symbol text on that line; overrides character" })) }
+			: {}),
+	});
+}
 
-const REFERENCES_PARAMS = Type.Object({
-	path: Type.String({ description: "File path" }),
-	line: Type.Number({ description: "Zero-based line number" }),
-	character: Type.Number({ description: "Zero-based UTF-16 character offset" }),
-	includeDeclaration: Type.Optional(
-		Type.Boolean({ default: false, description: "Include the declaration in references" }),
-	),
-});
+/** The character of `symbol` on `line` when given and found, else the given character. */
+export function resolveCharacter(text: string, line: number, character: number, symbol?: string): number {
+	if (!symbol) return character;
+	const index = text.split("\n")[line]?.indexOf(symbol) ?? -1;
+	return index >= 0 ? index : character;
+}
+
+const LSP_TOOL_NAMES = new Set(["lsp_diagnostics", "lsp_hover", "lsp_definition", "lsp_references", "lsp_symbols"]);
 
 export default function lspExtension(nycode: ExtensionAPI) {
 	const manager = new LspManager();
 	registerDiagnosticsRenderer(nycode);
+	const POSITION_PARAMS = positionParams(process.env.NYCODE_LSP_SYMBOL === "1");
+	const REFERENCES_PARAMS = Type.Object({
+		...POSITION_PARAMS.properties,
+		includeDeclaration: Type.Optional(
+			Type.Boolean({ default: false, description: "Include the declaration in references" }),
+		),
+	});
+	const characterOf = (target: { text: string }, params: { line: number; character: number }) =>
+		resolveCharacter(target.text, params.line, params.character, (params as { symbol?: string }).symbol);
+
+	nycode.on("session_start", async (_event, ctx) => {
+		if (await hasConfiguredLspServers(ctx.cwd)) return;
+		const active = nycode.getActiveTools();
+		const next = active.filter((name) => !LSP_TOOL_NAMES.has(name));
+		if (next.length !== active.length) nycode.setActiveTools(next);
+	});
 
 	nycode.on("tool_result", async (event, ctx) => {
-		if (event.toolName !== "write" && event.toolName !== "edit") return undefined;
-		if (event.isError) return undefined;
-
+		if ((event.toolName !== "write" && event.toolName !== "edit") || event.isError) return undefined;
 		const inputPath = getEventPath(event.input);
 		if (!inputPath) return undefined;
-
-		const file = toAbsolutePath(inputPath, ctx.cwd);
-		const summary = await manager.updateDiagnosticsForFile(ctx, file);
+		const summary = await manager.updateDiagnosticsForFile(ctx, toAbsolutePath(inputPath, ctx.cwd));
 		if (!summary.trim()) return undefined;
-
-		// The upstream package (0.1.7) also sent an empty "steer" message when there were problems. The diagnostics already
-		// travel in the tool result; the empty steer arrived after the final answer and caused empty turns plus
-		// HTTP 400 ("does not support assistant message prefill"). Removed.
+		// Diagnostics travel in the tool result (upstream empty steer caused HTTP 400 prefill errors).
 		void hasIssueOutput;
-
 		return { content: [...event.content, { type: "text", text: summary }] };
 	});
 
-	nycode.on("session_shutdown", async () => {
-		await manager.shutdownAll();
-	});
+	nycode.on("session_shutdown", () => manager.shutdownAll());
 
 	nycode.registerTool({
 		name: "lsp_diagnostics",
@@ -710,9 +686,21 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		parameters: Type.Object({ path: Type.String({ description: "File path" }) }),
 		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
 			if (signal?.aborted) return textToolResult("Cancelled");
-			return textToolResult(manager.diagnosticsForPath(ctx, params.path));
+			return textToolResult(await manager.diagnosticsForPath(ctx, params.path, signal));
 		},
 	});
+
+	const runOnDocument = async (
+		ctx: ExtensionContext,
+		filePath: string,
+		signal: AbortSignal | undefined,
+		fn: (target: { client: LspClient; file: string; text: string }) => Promise<unknown>,
+	) => {
+		if (signal?.aborted) return textToolResult("Cancelled");
+		const target = await manager.ensureDocumentForTool(ctx, filePath);
+		if (!target) return textToolResult(`No matching LSP server for ${filePath}`);
+		return textToolResult(formatUnknownResult(await fn(target)));
+	};
 
 	nycode.registerTool({
 		name: "lsp_hover",
@@ -723,13 +711,8 @@ export default function lspExtension(nycode: ExtensionAPI) {
 			"Use lsp_hover when symbol type or documentation from the language server would help answer accurately.",
 		],
 		parameters: POSITION_PARAMS,
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			if (signal?.aborted) return textToolResult("Cancelled");
-			const target = await manager.ensureDocumentForTool(ctx, params.path);
-			if (!target) return textToolResult(`No matching LSP server for ${params.path}`);
-			const result = await target.client.hover(target.file, params.line, params.character);
-			return textToolResult(formatUnknownResult(result));
-		},
+		execute: (_id, p, signal, _upd, ctx) =>
+			runOnDocument(ctx, p.path, signal, (t) => t.client.hover(t.file, p.line, characterOf(t, p))),
 	});
 
 	nycode.registerTool({
@@ -741,13 +724,8 @@ export default function lspExtension(nycode: ExtensionAPI) {
 			"Use lsp_definition to navigate to definitions through the language server instead of text search when available.",
 		],
 		parameters: POSITION_PARAMS,
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			if (signal?.aborted) return textToolResult("Cancelled");
-			const target = await manager.ensureDocumentForTool(ctx, params.path);
-			if (!target) return textToolResult(`No matching LSP server for ${params.path}`);
-			const result = await target.client.definition(target.file, params.line, params.character);
-			return textToolResult(formatUnknownResult(result));
-		},
+		execute: (_id, p, signal, _upd, ctx) =>
+			runOnDocument(ctx, p.path, signal, (t) => t.client.definition(t.file, p.line, characterOf(t, p))),
 	});
 
 	nycode.registerTool({
@@ -757,18 +735,10 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		promptSnippet: "Find references for a symbol at a file position",
 		promptGuidelines: ["Use lsp_references to locate symbol usages through the language server when available."],
 		parameters: REFERENCES_PARAMS,
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			if (signal?.aborted) return textToolResult("Cancelled");
-			const target = await manager.ensureDocumentForTool(ctx, params.path);
-			if (!target) return textToolResult(`No matching LSP server for ${params.path}`);
-			const result = await target.client.references(
-				target.file,
-				params.line,
-				params.character,
-				params.includeDeclaration ?? false,
-			);
-			return textToolResult(formatUnknownResult(result));
-		},
+		execute: (_id, p, signal, _upd, ctx) =>
+			runOnDocument(ctx, p.path, signal, (t) =>
+				t.client.references(t.file, p.line, characterOf(t, p), p.includeDeclaration ?? false),
+			),
 	});
 
 	nycode.registerTool({
@@ -778,12 +748,6 @@ export default function lspExtension(nycode: ExtensionAPI) {
 		promptSnippet: "List document symbols for a file using LSP",
 		promptGuidelines: ["Use lsp_symbols to inspect file structure using the language server when available."],
 		parameters: Type.Object({ path: Type.String({ description: "File path" }) }),
-		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			if (signal?.aborted) return textToolResult("Cancelled");
-			const target = await manager.ensureDocumentForTool(ctx, params.path);
-			if (!target) return textToolResult(`No matching LSP server for ${params.path}`);
-			const result = await target.client.symbols(target.file);
-			return textToolResult(formatUnknownResult(result));
-		},
+		execute: (_id, p, signal, _upd, ctx) => runOnDocument(ctx, p.path, signal, (t) => t.client.symbols(t.file)),
 	});
 }

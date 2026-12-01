@@ -1,6 +1,6 @@
 // Record, environment and process helpers shared by the fleet data-plane tests.
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type * as StoreModule from "../../../../src/extensions/subagent/fleet/store.ts";
 import type { RunRecord } from "../../../../src/extensions/subagent/fleet/types.ts";
@@ -58,11 +58,27 @@ export function sleeper(env: Record<string, string | undefined>) {
 		env,
 	});
 	child.unref();
+	// spawn() returns once exec closed the CLOEXEC pipe, before the kernel has set the new environ: a
+	// /proc/<pid>/environ read in that window is empty, so stopRun saw "refused" (CI flake on #455).
+	if (process.platform === "linux" && child.pid) {
+		const deadline = Date.now() + 2000;
+		while (Date.now() < deadline && readEnviron(child.pid) === "") {
+			Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+		}
+	}
 	const exited = new Promise<boolean>((resolve) => {
 		child.on("exit", () => resolve(true));
 		setTimeout(() => resolve(false), 2000).unref();
 	});
 	return { pid: child.pid as number, exited };
+}
+
+function readEnviron(pid: number): string {
+	try {
+		return readFileSync(`/proc/${pid}/environ`, "utf8");
+	} catch {
+		return "";
+	}
 }
 
 /** Per-test-file helpers bound to the fleet store module and the file's temp root. */

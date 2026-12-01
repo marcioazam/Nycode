@@ -31,12 +31,22 @@ export function appendBoard(dir: string, self: Self, kind: BoardKind, text: stri
 	return { ok: true, index: readJsonl<BoardEntry>(file, 0).items.length };
 }
 
-/** Entries after the first `since` ones; `next` is the cursor to pass back. */
+// One page of the board returned to the model; `next` resumes after the last entry that fit.
+const BOARD_PAGE_BYTES = 16 * 1024;
+
+/** Entries after the first `since` ones, up to about 16 KiB of JSON (at least one); `next` is the cursor to pass back. */
 export function readBoard(dir: string, since = 0): { entries: BoardEntry[]; next: number } {
 	const td = teamDir(dir);
 	const all = td ? readJsonl<BoardEntry>(path.join(td, "board.jsonl"), 0, 8 * 1024 * 1024).items : [];
 	const from = Math.max(0, Math.floor(Number.isFinite(since) ? since : 0));
-	return { entries: all.slice(from), next: all.length };
+	const entries: BoardEntry[] = [];
+	let bytes = 0;
+	for (const entry of all.slice(from)) {
+		bytes += Buffer.byteLength(JSON.stringify(entry));
+		if (entries.length > 0 && bytes > BOARD_PAGE_BYTES) break;
+		entries.push(entry);
+	}
+	return { entries, next: from + entries.length };
 }
 
 // ---- tasks -------------------------------------------------------------------------
@@ -76,13 +86,59 @@ const exclusive = (file: string, data: unknown): boolean => {
 	}
 };
 
+/** Normalized blocker list, or an error naming the first missing, self or duplicate id. */
+function checkBlockers(tasks: TeamTask[], selfId: string | undefined, raw: unknown): Result<{ ids: string[] }> {
+	const list = Array.isArray(raw) ? raw : [];
+	if (list.length > 50) return { ok: false, error: "team: at most 50 blockers per task" };
+	const seen = new Set<string>();
+	for (const id of list) {
+		if (typeof id !== "string" || !numberOf(id)) return { ok: false, error: `team: bad blocker id ${String(id)}` };
+		if (id === selfId) return { ok: false, error: `team: ${id} cannot block itself` };
+		if (seen.has(id)) return { ok: false, error: `team: duplicate blocker ${id}` };
+		if (!tasks.some((t) => t.id === id)) return { ok: false, error: `team: blocker ${id} does not exist` };
+		seen.add(id);
+	}
+	return { ok: true, ids: [...seen] };
+}
+
+/** First task id on a dependency cycle when `taskId` is given `blockedBy`, or undefined (depth-first, colored). */
+export function findCycle(tasks: TeamTask[], taskId: string, blockedBy: string[]): string | undefined {
+	const edges = new Map(tasks.map((t) => [t.id, t.blockedBy ?? []]));
+	edges.set(taskId, blockedBy);
+	const visiting = new Set<string>();
+	const visited = new Set<string>();
+	const visit = (id: string): string | undefined => {
+		if (visiting.has(id)) return id;
+		if (visited.has(id)) return undefined;
+		visiting.add(id);
+		for (const next of edges.get(id) ?? []) {
+			const hit = visit(next);
+			if (hit) return hit;
+		}
+		visiting.delete(id);
+		visited.add(id);
+		return undefined;
+	};
+	return visit(taskId);
+}
+
 /** The id is the first free task-N.json, taken with O_EXCL, so concurrent adders never share one. */
-export function addTask(dir: string, self: Self, title: string, files: string[] = []): Result<{ id: string }> {
+export function addTask(
+	dir: string,
+	self: Self,
+	title: string,
+	files: string[] = [],
+	blockedBy: string[] = [],
+): Result<{ id: string }> {
 	const td = teamDir(dir);
 	if (!td) return NO_DIR;
 	if (typeof title !== "string" || title.trim() === "") return { ok: false, error: "team: title is empty" };
 	const clean = (Array.isArray(files) ? files : []).filter((f) => typeof f === "string" && f !== "").slice(0, 50);
-	for (let n = listTasks(dir).length + 1; n < 10_000; n++) {
+	const tasks = listTasks(dir);
+	// A new task cannot be referenced yet, so it cannot close a cycle; only existence and duplicates matter.
+	const blockers = checkBlockers(tasks, undefined, blockedBy);
+	if (!blockers.ok) return blockers;
+	for (let n = tasks.length + 1; n < 10_000; n++) {
 		if (
 			exclusive(path.join(td, `task-${n}.json`), {
 				id: `t${n}`,
@@ -90,11 +146,55 @@ export function addTask(dir: string, self: Self, title: string, files: string[] 
 				files: clean,
 				by: self.id,
 				t: Date.now(),
+				revision: 1,
+				...(blockers.ids.length > 0 ? { blockedBy: blockers.ids } : {}),
 			})
 		)
 			return { ok: true, id: `t${n}` };
 	}
 	return { ok: false, error: "team: too many tasks" };
+}
+
+/**
+ * Change a task's title or blockers. `expectedRevision` must equal the revision read: the next revision is
+ * taken with O_EXCL (rev-N-R.json), so of two concurrent updaters from the same revision exactly one wins.
+ */
+export function updateTask(
+	dir: string,
+	self: Self,
+	id: string,
+	expectedRevision: number,
+	change: { title?: string; blockedBy?: string[] },
+): Result<{ revision: number }> {
+	const td = teamDir(dir);
+	const n = numberOf(id);
+	if (!td || !n) return { ok: false, error: `team: bad task id ${String(id)}` };
+	const tasks = listTasks(dir);
+	const task = tasks.find((t) => t.id === id);
+	if (!task) return { ok: false, error: `team: no task ${id}` };
+	if (task.done) return { ok: false, error: `team: ${id} is already done` };
+	const current = task.revision ?? 1;
+	if (expectedRevision !== current)
+		return { ok: false, error: `team: ${id} is at revision ${current}, not ${expectedRevision}; read it again` };
+	let blockedBy = task.blockedBy ?? [];
+	if (change.blockedBy !== undefined) {
+		const blockers = checkBlockers(tasks, id, change.blockedBy);
+		if (!blockers.ok) return blockers;
+		const cycle = findCycle(tasks, id, blockers.ids);
+		if (cycle) return { ok: false, error: `team: dependency cycle includes ${cycle}` };
+		blockedBy = blockers.ids;
+	}
+	const title = change.title?.trim() ? change.title.slice(0, 200) : task.title;
+	const next = current + 1;
+	if (!exclusive(path.join(td, `rev-${n}-${next}.json`), { by: self.id, t: Date.now() }))
+		return { ok: false, error: `team: ${id} was just updated by another agent; read it again` };
+	const { claimedBy: _c, claimedAgent: _a, done: _d, ...stored } = task;
+	const updated = { ...stored, title, revision: next, blockedBy };
+	const file = path.join(td, `task-${n}.json`);
+	const tmp = `${file}.${process.pid}.${next}.tmp`;
+	fs.writeFileSync(tmp, JSON.stringify(updated), { mode: 0o600 });
+	fs.renameSync(tmp, file);
+	return { ok: true, revision: next };
 }
 
 const overlaps = (a: string, b: string): boolean => a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
@@ -179,6 +279,9 @@ export function claimTask(dir: string, self: Self, id: string): Result<{ task: T
 		if (mine) return { ok: false, error: `team: you already hold ${mine.id}; finish it with tasks done first` };
 		if (task.claimedBy)
 			return { ok: false, error: `team: ${id} is already claimed by ${task.claimedAgent} (${task.claimedBy})` };
+		// done-N.json is written once with O_EXCL, so "blocker done" never goes back to false.
+		const openBlockers = (task.blockedBy ?? []).filter((b) => !tasks.find((t) => t.id === b)?.done);
+		if (openBlockers.length > 0) return { ok: false, error: `team: ${id} is blocked by ${openBlockers.join(", ")}` };
 		const pre = fileConflict(td, tasks, task);
 		if (pre) return pre;
 		const claim = path.join(td, `claim-${n}.json`);

@@ -3,7 +3,7 @@
  * (background.ts formatStatus e fleet/source.ts fleetStatusLines): o cabeçalho ganha a contagem por estado e cada run vira
  * `├ agente · estado · fatos · id · tarefa`. Linha não reconhecida segue como texto (o chamador a põe sob `│`); nada inventado.
  */
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import { fitLine } from "../motion/chrome.ts";
 import type { SubE } from "./chips.ts";
 

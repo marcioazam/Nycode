@@ -9,6 +9,8 @@ import type { AgentMessage, StreamFn, ThinkingLevel } from "@nycode/agent-core";
 import {
 	contentText,
 	getCurrentSystemMessage,
+	isContextOverflow,
+	type Message,
 	normalizeContext,
 	type RetryCallbacks,
 	type RetryPolicy,
@@ -33,7 +35,13 @@ import {
 	type SessionProjection,
 	sessionEntryToContextMessages,
 } from "../session-manager.ts";
+import { sliceHead } from "../tools/truncate.ts";
 import { combineUsage } from "../usage-totals.ts";
+import {
+	extractSummaryCheckpoint,
+	HISTORY_CHECKPOINT_HEADINGS,
+	TURN_PREFIX_CHECKPOINT_HEADINGS,
+} from "./summary-checkpoint.ts";
 import {
 	computeFileLists,
 	createFileOps,
@@ -223,10 +231,44 @@ export function estimateContextTokens(messages: AgentMessage[]): ContextUsageEst
 	};
 }
 
+/** Pure size estimate of a projection: the current system message plus every non-system message. */
+function estimateProjectionMessages(messages: AgentMessage[]): number {
+	const currentSystem = getCurrentSystemMessage(messages);
+	let tokens = currentSystem ? estimateTokens(currentSystem) : 0;
+	for (const message of messages) {
+		if (message.role !== "system") tokens += estimateTokens(message);
+	}
+	return tokens;
+}
+
+/**
+ * Anchor on the last provider-reported usage on the branch, even when a later compaction or context edit
+ * invalidated it, and add the signed estimate delta between the projection the provider saw then and the
+ * projection now. A compaction that shrank the context by ~N estimated tokens moves the figure down by ~N
+ * instead of switching to a raw estimate with a different bias. Undefined when the branch has no usage.
+ */
+export function estimateAnchoredContextTokens(
+	projection: SessionProjection,
+	branchEntries: SessionEntry[],
+): ContextUsageEstimate | undefined {
+	for (let i = branchEntries.length - 1; i >= 0; i--) {
+		const entry = branchEntries[i];
+		if (entry.type !== "message") continue;
+		const usage = getAssistantUsage(entry.message);
+		if (!usage) continue;
+		const usageTokens = calculateContextTokens(usage);
+		const atUsage = buildSessionProjection(branchEntries, entry.id);
+		const delta = estimateProjectionMessages(projection.messages) - estimateProjectionMessages(atUsage.messages);
+		return { tokens: Math.max(0, usageTokens + delta), usageTokens, trailingTokens: delta, lastUsageIndex: null };
+	}
+	return undefined;
+}
+
 /** Estimate projected context without trusting usage captured before a later edit or compaction. */
 export function estimateProjectedContextTokens(
 	projection: SessionProjection,
 	branchEntries: SessionEntry[],
+	options: { anchored?: boolean } = {},
 ): ContextUsageEstimate {
 	const estimate = estimateContextTokens(projection.messages);
 	if (estimate.lastUsageIndex !== null) {
@@ -253,11 +295,11 @@ export function estimateProjectedContextTokens(
 		if (usageEntryIndex > latestInvalidatingEntryIndex) return estimate;
 	}
 
-	const currentSystem = getCurrentSystemMessage(projection.messages);
-	let tokens = currentSystem ? estimateTokens(currentSystem) : 0;
-	for (const message of projection.messages) {
-		if (message.role !== "system") tokens += estimateTokens(message);
+	if (options.anchored) {
+		const anchored = estimateAnchoredContextTokens(projection, branchEntries);
+		if (anchored) return anchored;
 	}
+	const tokens = estimateProjectionMessages(projection.messages);
 	return { tokens, usageTokens: 0, trailingTokens: tokens, lastUsageIndex: null };
 }
 
@@ -324,7 +366,7 @@ export function estimateTokens(message: AgentMessage): number {
 				} else if (block.type === "thinking") {
 					chars += block.thinking.length;
 				} else if (block.type === "toolCall") {
-					chars += block.name.length + JSON.stringify(block.arguments).length;
+					chars += block.name.length + (JSON.stringify(block.arguments ?? {}) ?? "{}").length;
 				}
 			}
 			return Math.ceil(chars / 4);
@@ -504,7 +546,7 @@ export function findCutPoint(
 // Summarization
 // ============================================================================
 
-const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
+export const SUMMARIZATION_PROMPT = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
 
 Use this EXACT format:
 
@@ -577,6 +619,9 @@ Keep each section concise. Preserve exact file paths, function names, and error 
 const UPDATE_SUMMARIZATION_PROMPT = `The messages above are NEW conversation messages to incorporate into the existing summary provided in <previous-summary> tags.
 
 ${UPDATE_SUMMARIZATION_INSTRUCTIONS}`;
+
+/** A summary request that overflowed the model's context window; callers may retry with less history. */
+export class SummarizationOverflowError extends Error {}
 
 /**
  * Returns an error message when a summarization response cannot safely be persisted.
@@ -692,6 +737,143 @@ function buildSummarizationContext(promptText: string): TranscriptContext {
 	});
 }
 
+export const AUTO_COMPACT_MAX_CONSECUTIVE_FAILURES = 3;
+
+export interface SummarizationRecoveryOptions {
+	/** Enable 3-strike recovery on length/empty/413 overflow. Defaults to true when `retry?.enabled` is true. */
+	enabled?: boolean;
+	/** Maximum total summarization attempts (default 3). */
+	maxAttempts?: number;
+}
+
+/** Whether consecutive auto-compaction failures have reached the 3-strike circuit breaker threshold. */
+export function shouldTripAutoCompactCircuitBreaker(consecutiveFailures: number): boolean {
+	return consecutiveFailures >= AUTO_COMPACT_MAX_CONSECUTIVE_FAILURES;
+}
+
+const MAX_RECOVERY_OUTPUT_TOKENS = 24_576;
+const DEFAULT_TOOL_RESULT_CHARS = 2000;
+const RECOVERY_DIRECTIVE_STRIKE_2 =
+	"Output ONLY the structured markdown summary immediately; keep thinking minimal and be concise.";
+const RECOVERY_DIRECTIVE_STRIKE_3 =
+	"CRITICAL: Output ONLY an ultra-concise structured markdown summary (under 800 tokens) covering only goal, current state, modified files, and next steps. Keep thinking minimal.";
+
+function truncateLlmToolResults(messages: Message[], maxChars: number): Message[] {
+	if (maxChars >= DEFAULT_TOOL_RESULT_CHARS) return messages;
+	return messages.map((msg) => {
+		if (msg.role !== "toolResult") return msg;
+		const text = contentText(msg.content, "");
+		if (text.length <= maxChars) return msg;
+		return {
+			...msg,
+			content: [
+				{ type: "text", text: `${sliceHead(text, maxChars)}\n\n[... ${text.length - maxChars} chars omitted]` },
+			],
+		};
+	});
+}
+
+async function runSummarizationWithRecovery(params: {
+	messages: AgentMessage[];
+	model: Model<any>;
+	label: string;
+	buildPrompt: (conversationText: string, directive?: string) => string;
+	completionOptions: SimpleStreamOptions;
+	streamFn?: StreamFn;
+	retry?: RetryPolicy;
+	callbacks?: RetryCallbacks;
+	recovery?: SummarizationRecoveryOptions;
+	/** Headings the summary must start at; a conversational preamble before the first one is dropped. */
+	checkpointHeadings: readonly string[];
+}): Promise<{ text: string; usage: Usage }> {
+	const recoveryEnabled = params.recovery?.enabled ?? Boolean(params.retry?.enabled && params.retry.maxRetries > 0);
+	const maxAttempts = recoveryEnabled ? Math.max(1, params.recovery?.maxAttempts ?? 3) : 1;
+
+	let workingMessages = params.messages;
+	let toolResultMaxChars = DEFAULT_TOOL_RESULT_CHARS;
+	let maxTokensOverride = params.completionOptions.maxTokens;
+	let directive: string | undefined;
+	let totalUsage: Usage | undefined;
+	let lastFailure: string | undefined;
+
+	for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+		const llmMessages = truncateLlmToolResults(convertToLlm(workingMessages), toolResultMaxChars);
+		const conversationText = serializeConversation(llmMessages);
+		const promptText = params.buildPrompt(conversationText, directive);
+		const attemptOptions: SimpleStreamOptions =
+			maxTokensOverride !== undefined
+				? { ...params.completionOptions, maxTokens: maxTokensOverride }
+				: params.completionOptions;
+
+		let response: AssistantMessage;
+		try {
+			response = await completeSummarization(
+				params.model,
+				buildSummarizationContext(promptText),
+				attemptOptions,
+				params.streamFn,
+				params.retry,
+				params.callbacks,
+			);
+		} catch (retryErr) {
+			if (lastFailure && !params.completionOptions.signal?.aborted) {
+				throw new Error(lastFailure);
+			}
+			throw retryErr;
+		}
+		totalUsage = totalUsage ? combineUsage(totalUsage, response.usage) : response.usage;
+
+		if (params.completionOptions.signal?.aborted || response.stopReason === "aborted") {
+			throw new Error(`${params.label} aborted`);
+		}
+		if (response.content.some((block) => block.type === "toolCall")) {
+			throw new Error(`${params.label} attempted to call a tool`);
+		}
+
+		// 413 / prompt overflow recovery: drop oldest 25% of messages and halve tool result cap.
+		if (
+			response.stopReason === "error" &&
+			attempt < maxAttempts &&
+			isContextOverflow(response, params.model.contextWindow)
+		) {
+			lastFailure = getSummarizationFailure(response, params.label);
+			if (workingMessages.length > 1) {
+				const dropCount = Math.max(1, Math.floor(workingMessages.length * 0.25));
+				workingMessages = workingMessages.slice(dropCount);
+			}
+			toolResultMaxChars = Math.max(250, Math.floor(toolResultMaxChars / 2));
+			continue;
+		}
+
+		const failure = getSummarizationFailure(response, params.label);
+		const textContent = contentText(response.content);
+		const isEmpty = !failure && textContent.trim().length === 0;
+		const isLength = response.stopReason === "length";
+
+		if ((isLength || isEmpty) && attempt < maxAttempts) {
+			lastFailure = failure ?? `${params.label} failed: empty summary response`;
+			const baseMaxTokens = maxTokensOverride ?? params.model.maxTokens;
+			maxTokensOverride = Math.min(Math.floor(baseMaxTokens * 1.5), MAX_RECOVERY_OUTPUT_TOKENS);
+			directive = attempt + 1 >= maxAttempts ? RECOVERY_DIRECTIVE_STRIKE_3 : RECOVERY_DIRECTIVE_STRIKE_2;
+			continue;
+		}
+
+		if (failure) {
+			const message =
+				lastFailure && response.errorMessage?.includes("No more faux responses") ? lastFailure : failure;
+			// An overflow the in-loop recovery could not absorb goes to summary-recovery, which trims history and retries.
+			throw isContextOverflow(response) ? new SummarizationOverflowError(message) : new Error(message);
+		}
+		if (isEmpty) {
+			throw new Error(`${params.label} failed: empty summary response`);
+		}
+
+		return { text: extractSummaryCheckpoint(textContent, params.checkpointHeadings), usage: totalUsage };
+	}
+
+	throw new Error(`${params.label} failed after ${maxAttempts} attempts`);
+}
+
 /** Generate or update a conversation summary and return its provider usage. */
 export async function generateSummaryWithUsage(
 	currentMessages: AgentMessage[],
@@ -709,6 +891,7 @@ export async function generateSummaryWithUsage(
 	retry?: RetryPolicy,
 	callbacks?: RetryCallbacks,
 	sessionId?: string,
+	recovery?: SummarizationRecoveryOptions,
 ): Promise<{ text: string; usage: Usage }> {
 	// Use update prompt if we have a previous summary, otherwise initial prompt
 	let basePrompt = previousSummary ? UPDATE_SUMMARIZATION_PROMPT : SUMMARIZATION_PROMPT;
@@ -716,40 +899,29 @@ export async function generateSummaryWithUsage(
 		basePrompt = `${basePrompt}\n\nAdditional focus: ${customInstructions}`;
 	}
 
-	// Serialize conversation to text so model doesn't try to continue it
-	// Convert to LLM messages first (handles custom types like bashExecution, custom, etc.)
-	const llmMessages = convertToLlm(currentMessages);
-	const conversationText = serializeConversation(llmMessages);
-
-	// Build the prompt with conversation wrapped in tags
-	let promptText = `<conversation>\n${conversationText}\n</conversation>\n\n`;
-	if (previousSummary) {
-		promptText += `<previous-summary>\n${previousSummary}\n</previous-summary>\n\n`;
-	}
-	promptText += basePrompt;
-
 	const completionOptions = createSummarizationOptions(model, apiKey, headers, env, signal, thinkingLevel, sessionId);
-
-	const response = await completeSummarization(
+	return runSummarizationWithRecovery({
+		messages: currentMessages,
 		model,
-		buildSummarizationContext(promptText),
+		label: "Summarization",
+		buildPrompt: (conversationText, directive) => {
+			let promptText = `<conversation>\n${conversationText}\n</conversation>\n\n`;
+			if (previousSummary) {
+				promptText += `<previous-summary>\n${previousSummary}\n</previous-summary>\n\n`;
+			}
+			promptText += basePrompt;
+			if (directive) {
+				promptText += `\n\n${directive}`;
+			}
+			return promptText;
+		},
 		completionOptions,
 		streamFn,
 		retry,
 		callbacks,
-	);
-
-	const failure = getSummarizationFailure(response, "Summarization");
-	if (failure) {
-		throw new Error(failure);
-	}
-	if (response.content.some((block) => block.type === "toolCall")) {
-		throw new Error("Summarization attempted to call a tool");
-	}
-
-	const textContent = contentText(response.content);
-
-	return { text: textContent, usage: response.usage };
+		recovery,
+		checkpointHeadings: HISTORY_CHECKPOINT_HEADINGS,
+	});
 }
 
 // ============================================================================
@@ -922,6 +1094,68 @@ export function prepareCompaction(
 	};
 }
 
+/**
+ * Prepare a partial compaction summarizing entries strictly before `firstKeptEntryId`,
+ * keeping `firstKeptEntryId` through the current leaf intact (used by `/rewind` "Summarize up to here").
+ */
+export function prepareCompactionUpTo(
+	pathEntries: SessionEntry[],
+	firstKeptEntryId: string,
+	settings: CompactionSettings = DEFAULT_COMPACTION_SETTINGS,
+): CompactionPreparation | undefined {
+	if (!firstKeptEntryId) return undefined;
+
+	const projection = buildSessionProjection(pathEntries);
+	const projectedEntries = projection.entries;
+	const sourceEntries = projectedEntries.map((entry) => entry.sourceEntry);
+	const prevCompactionIndex = projectedEntries.findIndex(
+		(entry) => entry.sourceEntry.type === "compaction" && entry.messages.length > 0,
+	);
+
+	let previousSummary: string | undefined;
+	let boundaryStart = 0;
+	if (prevCompactionIndex >= 0) {
+		previousSummary = (projectedEntries[prevCompactionIndex].sourceEntry as CompactionEntry).summary;
+		boundaryStart = prevCompactionIndex + 1;
+	}
+
+	const targetIndex = projectedEntries.findIndex((entry) => entry.sourceEntry.id === firstKeptEntryId);
+	if (targetIndex < 0 || targetIndex <= boundaryStart) return undefined;
+
+	const startsTurn = isProjectedTurnStart(projectedEntries[targetIndex]);
+	const turnStartIndex = startsTurn ? -1 : findProjectedTurnStartIndex(projectedEntries, targetIndex, boundaryStart);
+	const isSplitTurn = !startsTurn && turnStartIndex !== -1;
+	const historyEnd = isSplitTurn ? turnStartIndex : targetIndex;
+
+	const messagesToSummarize = projectedEntries
+		.slice(boundaryStart, historyEnd)
+		.flatMap(getMessagesFromProjectedEntryForCompaction);
+	const turnPrefixMessages = isSplitTurn
+		? projectedEntries.slice(turnStartIndex, targetIndex).flatMap(getMessagesFromProjectedEntryForCompaction)
+		: [];
+
+	if (messagesToSummarize.length === 0 && turnPrefixMessages.length === 0) return undefined;
+
+	const tokensBefore = estimateProjectedContextTokens(projection, pathEntries).tokens;
+	const fileOps = extractFileOperations(messagesToSummarize, sourceEntries, prevCompactionIndex);
+	if (isSplitTurn) {
+		for (const msg of turnPrefixMessages) {
+			extractFileOpsFromMessage(msg, fileOps);
+		}
+	}
+
+	return {
+		firstKeptEntryId,
+		messagesToSummarize,
+		turnPrefixMessages,
+		isSplitTurn,
+		tokensBefore,
+		previousSummary,
+		fileOps,
+		settings,
+	};
+}
+
 // ============================================================================
 // Main compaction function
 // ============================================================================
@@ -1072,33 +1306,28 @@ async function generateTurnPrefixSummary(
 	callbacks?: RetryCallbacks,
 	sessionId?: string,
 	customInstructions?: string,
+	recovery?: SummarizationRecoveryOptions,
 ): Promise<{ text: string; usage: Usage }> {
-	const llmMessages = convertToLlm(messages);
-	const conversationText = serializeConversation(llmMessages);
-	let promptText = `# Conversation\n${conversationText}\n\n# Instructions\n${TURN_PREFIX_SUMMARIZATION_PROMPT}`;
-	if (customInstructions) {
-		promptText = `${promptText}\n\nAdditional focus: ${customInstructions}`;
-	}
-
-	const response = await completeSummarization(
+	const completionOptions = createSummarizationOptions(model, apiKey, headers, env, signal, thinkingLevel, sessionId);
+	return runSummarizationWithRecovery({
+		messages,
 		model,
-		buildSummarizationContext(promptText),
-		createSummarizationOptions(model, apiKey, headers, env, signal, thinkingLevel, sessionId),
+		label: "Turn prefix summarization",
+		buildPrompt: (conversationText, directive) => {
+			let promptText = `# Conversation\n${conversationText}\n\n# Instructions\n${TURN_PREFIX_SUMMARIZATION_PROMPT}`;
+			if (customInstructions) {
+				promptText = `${promptText}\n\nAdditional focus: ${customInstructions}`;
+			}
+			if (directive) {
+				promptText = `${promptText}\n\n${directive}`;
+			}
+			return promptText;
+		},
+		completionOptions,
 		streamFn,
 		retry,
 		callbacks,
-	);
-
-	const failure = getSummarizationFailure(response, "Turn prefix summarization");
-	if (failure) {
-		throw new Error(failure);
-	}
-	if (response.content.some((block) => block.type === "toolCall")) {
-		throw new Error("Turn prefix summarization attempted to call a tool");
-	}
-
-	return {
-		text: contentText(response.content),
-		usage: response.usage,
-	};
+		recovery,
+		checkpointHeadings: TURN_PREFIX_CHECKPOINT_HEADINGS,
+	});
 }

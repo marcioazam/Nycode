@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- SQLite resilience: header validation before `DatabaseSync` opens `-wal`/`-shm`, `quick_check(1)` health probe, NFS/FUSE detection, WAL autocheckpoint, and sidecar snapshot/restore around close
+- SQLite telemetry store with batched ingest, retention and a physical byte budget with incremental vacuum and passive WAL checkpoints
+
 ## [2.0.3] - 2026-11-26
 
 ### Fixed

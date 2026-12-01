@@ -4,7 +4,7 @@
  */
 
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
-import { movimento } from "../ui/a11y.ts";
+import { movimento } from "../_shared/ui/a11y.ts";
 
 export interface ThemeLike {
 	fg(c: string, s: string): string;

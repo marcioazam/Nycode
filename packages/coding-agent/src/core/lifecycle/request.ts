@@ -4,7 +4,7 @@ import { lstatSync, readFileSync } from "node:fs";
 /** What the user's permission state was when the request was written, after the supervisor's own checks. */
 export interface RestartPlan {
 	sessionFile: string;
-	mode: "default" | "acceptEdits";
+	mode: "default" | "acceptEdits" | "auto" | "dontAsk";
 	bypass: boolean;
 	eligible: boolean;
 	optin: boolean;
@@ -23,7 +23,7 @@ export type RequestRead =
 	| { kind: "invalid" }
 	| { kind: "plan"; plan: RestartPlan; needsBypassConfirm: boolean };
 
-const MODES = new Set(["default", "acceptEdits", "bypassPermissions"]);
+const MODES = new Set(["default", "acceptEdits", "auto", "dontAsk", "bypassPermissions"]);
 const FLAG_VALUE_OPTS = new Set([
 	"--provider",
 	"--model",
@@ -48,6 +48,7 @@ const FLAG_VALUE_OPTS = new Set([
 	"--settings",
 	"--setting-sources",
 	"--mcp-config",
+	"--permission-mode",
 ]);
 const DROP_WITH_VALUE = new Set(["--session", "--session-id", "--fork", "--name", "-n"]);
 const DROP_ALONE = new Set(["--continue", "-c", "--resume", "-r", "--no-session"]);
@@ -106,7 +107,14 @@ export function readRequest(file: string, launch: LaunchState, uid: number | und
 		needsBypassConfirm,
 		plan: {
 			sessionFile: req.sessionFile,
-			mode: perm.mode === "acceptEdits" ? "acceptEdits" : "default",
+			mode:
+				perm.mode === "acceptEdits"
+					? "acceptEdits"
+					: perm.mode === "auto"
+						? "auto"
+						: perm.mode === "dontAsk"
+							? "dontAsk"
+							: "default",
 			bypass: perm.bypass === 1,
 			eligible,
 			optin: perm.optin === 1,

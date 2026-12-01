@@ -103,7 +103,7 @@ só o nativo (`permissions.engine: "native"`), sem `guard.py` nem o motor `scrip
 | /rewind | /checkpoint /undo | B | exact | /rewind do nycode (checkpoints de código e conversa); /checkpoint e /undo → /rewind |
 | /run | – | S | partial | workflow de prompt do usuário (resources/commands/run.md, só pelo usuário; não é função nativa nem usa modelo automaticamente). Implementado localmente; verificação integrada pendente (gate); semântica pode diferir do Claude. |
 | /run-skill-generator | – | S | partial | workflow de prompt do usuário (resources/commands/run-skill-generator.md, só pelo usuário; não é função nativa nem usa modelo automaticamente). Implementado localmente; verificação integrada pendente (gate); semântica pode diferir do Claude. |
-| /sandbox | – | B | unsupported | sem sandbox do Claude |
+| /sandbox | – | B | partial | /sandbox status\|on\|off\|violations (commands/settings/sandbox.ts) sobre core/sandbox/ (bwrap/Seatbelt, proxy egress e credential masking); verificação integrada pendente (gate) |
 | /schedule | /routines | B | unsupported | nuvem do Claude |
 | /scroll-speed | – | B | partial | /scroll-speed registrado (commands/settings/config.ts). Implementado localmente; verificação integrada pendente (gate); semântica pode diferir do Claude. |
 | /security-review | – | B | partial | skill security-audit (pedido explícito) |

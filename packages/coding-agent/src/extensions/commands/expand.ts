@@ -179,13 +179,21 @@ export async function expandCommand(
 	options?: { allowShell?: boolean },
 ): Promise<string> {
 	const vars = commandVars(ctx, filePath, plugin);
-	const { text: withArgs, consumed } = substituteArgsDetailed(parsed.body, args, parsed.argumentNames ?? []);
-	// `${user_config.KEY}` is a plugin-command variable only; leave it literal in an
-	// ordinary command so a body that happens to contain the syntax is not stripped.
-	const substituted = resolveResourcesMarker(substituteVars(withArgs, vars));
-	const withVars = plugin
-		? substituted.replace(/\$\{user_config\.(\w+)\}/g, (_, key: string) => plugin.userConfig?.[key] ?? "")
-		: substituted;
+	let consumed = false;
+	const substituteSegment = (segment: string): string => {
+		const { text: withArgs, consumed: segmentConsumed } = substituteArgsDetailed(
+			segment,
+			args,
+			parsed.argumentNames ?? [],
+		);
+		if (segmentConsumed) consumed = true;
+		// `${user_config.KEY}` is a plugin-command variable only; leave it literal in an
+		// ordinary command so a body that happens to contain the syntax is not stripped.
+		const substituted = resolveResourcesMarker(substituteVars(withArgs, vars));
+		return plugin
+			? substituted.replace(/\$\{user_config\.(\w+)\}/g, (_, key: string) => plugin.userConfig?.[key] ?? "")
+			: substituted;
+	};
 
 	const exec: CommandExec =
 		(options?.allowShell ?? true)
@@ -202,11 +210,14 @@ export async function expandCommand(
 					return { stdout, stderr: result.stderr, code: result.code, killed: result.killed };
 				}
 			: () => Promise.resolve({ stdout: SHELL_DISABLED_PLACEHOLDER, stderr: "", code: 0 });
+	// Dynamic `!` and `@file` spans are parsed from `parsed.body` BEFORE argument substitution,
+	// so `$ARGUMENTS` outside an authored span is never re-scanned as a shell command or `@file`.
 	let expanded = await expandDynamicContent(
-		withVars,
+		parsed.body,
 		ctx.cwd,
 		exec,
 		parsed.shell === "powershell" ? "powershell" : "bash",
+		substituteSegment,
 	);
 
 	// Claude appends the raw arguments when the command never read them, so what

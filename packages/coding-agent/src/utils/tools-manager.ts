@@ -1,5 +1,6 @@
 import { type SpawnSyncReturns, spawnSync } from "child_process";
-import { chmodSync, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "fs";
+import { createHash } from "crypto";
+import { chmodSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "fs";
 import { arch, platform } from "os";
 import { join } from "path";
 import { Readable } from "stream";
@@ -24,6 +25,8 @@ interface ToolConfig {
 	binaryName: string; // Name of the binary inside the archive
 	systemBinaryNames?: string[]; // Alternative system command names to try before downloading
 	tagPrefix: string; // Prefix for tags (e.g., "v" for v1.0.0, "" for 1.0.0)
+	pinnedVersion: string;
+	sha256ByTarget: Readonly<Record<string, string>>;
 	getAssetName: (version: string, target: string) => string;
 }
 
@@ -39,6 +42,42 @@ function getReleaseTarget(plat: string, architecture: string): string | undefine
 	return undefined;
 }
 
+export const PINNED_TOOL_SHA256 = {
+	fd: {
+		version: "10.3.0",
+		targets: {
+			"aarch64-apple-darwin.tar.gz": "0570263812089120bc2a5d84f9e65cd0c25e4a4d724c80075c357239c74ae904",
+			"x86_64-apple-darwin.tar.gz": "50d30f13fe3d5914b14c4fff5abcbd4d0cdab4b855970a6956f4f006c17117a3",
+			"aarch64-unknown-linux-musl.tar.gz": "996b9b1366433b211cb3bbedba91c9dbce2431842144d925428ead0adf32020b",
+			"x86_64-unknown-linux-musl.tar.gz": "2b6bfaae8c48f12050813c2ffe1884c61ea26e750d803df9c9114550a314cd14",
+			"aarch64-pc-windows-msvc.zip": "bf9b1e31bcac71c1e95d49c56f0d872f525b95d03854e94b1d4dd6786f825cc5",
+			"x86_64-pc-windows-msvc.zip": "318aa2a6fa664325933e81fda60d523fff29444129e91ebf0726b5b3bcd8b059",
+		},
+	},
+	rg: {
+		version: "15.2.0",
+		targets: {
+			"aarch64-apple-darwin.tar.gz": "3750b2e93f37e0c692657da574d7019a101c0084da05a790c83fd335bad973e4",
+			"x86_64-apple-darwin.tar.gz": "af7825fcc69a2afc7a7aea55fc9af90e26421d8f20fe59df32e233c0b8a231c1",
+			"aarch64-unknown-linux-musl.tar.gz": "800b1e7206afe799dfb5a6901f23147cfaabe0e52210538100f61e86e1740915",
+			"x86_64-unknown-linux-musl.tar.gz": "33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c",
+			"aarch64-pc-windows-msvc.zip": "e4abca10c3a64ebea742667dd7009449d49403db5460dd6873e389fa2945360f",
+			"x86_64-pc-windows-msvc.zip": "71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5",
+		},
+	},
+} as const;
+
+export function verifyArchiveSha256(archivePath: string, expectedSha256: string, assetName: string): void {
+	const normalizedExpected = expectedSha256.trim().toLowerCase();
+	if (!/^[0-9a-f]{64}$/.test(normalizedExpected)) {
+		throw new Error(`Invalid expected SHA-256 digest for ${assetName}`);
+	}
+	const actualSha256 = createHash("sha256").update(readFileSync(archivePath)).digest("hex");
+	if (actualSha256 !== normalizedExpected) {
+		throw new Error(`SHA-256 mismatch for ${assetName}: expected ${normalizedExpected}, got ${actualSha256}`);
+	}
+}
+
 const TOOLS: Record<string, ToolConfig> = {
 	fd: {
 		name: "fd",
@@ -46,6 +85,8 @@ const TOOLS: Record<string, ToolConfig> = {
 		binaryName: "fd",
 		systemBinaryNames: ["fd", "fdfind"],
 		tagPrefix: "v",
+		pinnedVersion: PINNED_TOOL_SHA256.fd.version,
+		sha256ByTarget: PINNED_TOOL_SHA256.fd.targets,
 		getAssetName: (version, target) => `fd-v${version}-${target}`,
 	},
 	rg: {
@@ -53,6 +94,8 @@ const TOOLS: Record<string, ToolConfig> = {
 		repo: "BurntSushi/ripgrep",
 		binaryName: "rg",
 		tagPrefix: "",
+		pinnedVersion: PINNED_TOOL_SHA256.rg.version,
+		sha256ByTarget: PINNED_TOOL_SHA256.rg.targets,
 		getAssetName: (version, target) => `ripgrep-${version}-${target}`,
 	},
 };
@@ -123,7 +166,11 @@ export async function getLatestVersion(repo: string): Promise<string> {
 	if (!tag || !location.includes("/releases/tag/")) {
 		throw new Error(`Failed to resolve latest ${repo} release: unexpected redirect to ${location}`);
 	}
-	return decodeURIComponent(tag).replace(/^v/, "");
+	const version = decodeURIComponent(tag).replace(/^v/, "");
+	if (!/^[0-9A-Za-z._-]+$/.test(version) || version.includes("..")) {
+		throw new Error(`Failed to resolve latest ${repo} release: unsafe version tag ${version}`);
+	}
+	return version;
 }
 
 // Download a file from URL
@@ -257,25 +304,31 @@ async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 		throw new Error(`Unsupported platform: ${plat}/${architecture}`);
 	}
 
-	// fd is pinned on darwin/x64, so skip the version lookup there.
-	const version =
-		tool === "fd" && plat === "darwin" && architecture === "x64" ? "10.3.0" : await getLatestVersion(config.repo);
+	const version = config.pinnedVersion;
+	const expectedSha256 = config.sha256ByTarget[target];
+	if (!expectedSha256) {
+		throw new Error(`No pinned SHA-256 digest configured for ${config.name} target ${target}`);
+	}
 	const assetName = config.getAssetName(version, target);
 
 	// Create tools directory
 	mkdirSync(TOOLS_DIR, { recursive: true });
 
-	const downloadUrl = `https://github.com/${config.repo}/releases/download/${config.tagPrefix}${version}/${assetName}`;
+	const baseUrl = (process.env.NYCODE_TOOLS_BASE_URL ?? "https://github.com").replace(/\/+$/, "");
+	const downloadUrl = `${baseUrl}/${config.repo}/releases/download/${config.tagPrefix}${version}/${assetName}`;
 	const uniqueId = `${config.binaryName}_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- TOOLS_DIR is the app bin dir, uniqueId is alphanumeric, and assetName is built from a validated version tag and fixed target suffix
 	const archivePath = join(TOOLS_DIR, `download_tmp_${uniqueId}_${assetName}`);
+	// nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal -- TOOLS_DIR is the app bin dir and uniqueId is alphanumeric
 	const extractDir = join(TOOLS_DIR, `extract_tmp_${uniqueId}`);
 	const binaryExt = plat === "win32" ? ".exe" : "";
 	const binaryPath = join(TOOLS_DIR, config.binaryName + binaryExt);
 
 	try {
 		// Download into a unique temporary path so concurrent processes never overwrite
-		// or delete each other's archive.
+		// or delete each other's archive, then verify the pinned SHA-256 before extraction.
 		await downloadFile(downloadUrl, archivePath);
+		verifyArchiveSha256(archivePath, expectedSha256, assetName);
 		mkdirSync(extractDir, { recursive: true });
 
 		if (assetName.endsWith(".tar.gz")) {
@@ -313,9 +366,17 @@ async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 			if (!existsSync(binaryPath)) throw error;
 		}
 	} finally {
-		// Cleanup
-		rmSync(archivePath, { force: true });
-		rmSync(extractDir, { recursive: true, force: true });
+		// Resilient cleanup (Windows antivirus handles can briefly fail unlink with EPERM/EBUSY).
+		try {
+			rmSync(archivePath, { force: true, maxRetries: 5, retryDelay: 100 });
+		} catch {
+			// Best-effort cleanup: a leftover archive in the temp dir must not fail an installed binary.
+		}
+		try {
+			rmSync(extractDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+		} catch {
+			// Best-effort cleanup: a leftover extract dir must not fail an installed binary.
+		}
 	}
 
 	return binaryPath;

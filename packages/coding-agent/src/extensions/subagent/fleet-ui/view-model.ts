@@ -3,7 +3,7 @@
  * collapse and the row data. No I/O, no clock (callers pass `now`).
  * Record: docs/pi-agent-fleet-2026-11-12.md (A1, A7).
  */
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import type { RunRecord, RunState } from "../fleet/types.ts";
 import { listMeta } from "./style/runtime-label.ts";
 

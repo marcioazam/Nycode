@@ -546,11 +546,17 @@ def test_execute_parallel_stops_new_batches_when_shared_budget_exhausted(
         if case["id"] in ("a0", "a1", "b0", "b1"):
             batch1_entered.wait()
         if suite == "s4":
-            return dict(rn.make_run(suite, case["id"], rep, True, cost_usd=0.6, wall_s=1.0))
+            return dict(
+                rn.make_run(suite, case["id"], rep, True, cost_usd=0.6, wall_s=1.0)
+            )
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             runs_f = out / "runs.jsonl"
-            if runs_f.exists() and sum(1 for ln in runs_f.read_text().splitlines() if '"s4"' in ln) >= 2:
+            if (
+                runs_f.exists()
+                and sum(1 for ln in runs_f.read_text().splitlines() if '"s4"' in ln)
+                >= 2
+            ):
                 break
             time.sleep(0.01)
         return dict(rn.make_run(suite, case["id"], rep, True, cost_usd=0.1, wall_s=1.0))
@@ -592,11 +598,17 @@ def test_execute_parallel_propagates_suite_error_and_stops_other_suite_batches(
         if case["id"] in ("a0", "a1", "b0", "b1"):
             batch1_entered.wait()
         if suite == "s4":
-            return dict(rn.make_run(suite, case["id"], rep, False, cost_usd=0.0, wall_s=1.0))
+            return dict(
+                rn.make_run(suite, case["id"], rep, False, cost_usd=0.0, wall_s=1.0)
+            )
         deadline = time.monotonic() + 5.0
         while time.monotonic() < deadline:
             runs_f = out / "runs.jsonl"
-            if runs_f.exists() and sum(1 for ln in runs_f.read_text().splitlines() if '"s4"' in ln) >= 2:
+            if (
+                runs_f.exists()
+                and sum(1 for ln in runs_f.read_text().splitlines() if '"s4"' in ln)
+                >= 2
+            ):
                 break
             time.sleep(0.01)
         time.sleep(0.05)
@@ -628,7 +640,9 @@ def test_execute_parallel_exact_budget_boundary_is_consistent(
 
     def fake(case: dict[str, Any], suite: str, rep: int, *_: Any) -> dict[str, Any]:
         gate.wait()
-        return dict(rn.make_run(suite, case["id"], rep, True, cost_usd=0.25, wall_s=1.0))
+        return dict(
+            rn.make_run(suite, case["id"], rep, True, cost_usd=0.25, wall_s=1.0)
+        )
 
     monkeypatch.setattr(rn, "run_case", fake)
     out = tmp_path / "o"

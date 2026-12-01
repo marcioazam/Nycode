@@ -27,6 +27,7 @@
  */
 
 import * as path from "node:path";
+import { parseStructuredPath } from "../../core/structured-read/index.ts";
 import { claudeToolName } from "../_shared/rules/claude-tool-names.ts";
 import { asNycodeReadsIt } from "../_shared/rules/tool-target.ts";
 
@@ -60,7 +61,16 @@ const TO_CLAUDE_INPUT: Record<string, InputMapper> = {
 	powershell: (raw) =>
 		pick({ command: raw.command, timeout: typeof raw.timeout === "number" ? raw.timeout * 1000 : undefined }),
 	write: (raw, cwd) => ({ file_path: absolutePath(raw.path, cwd), content: raw.content }),
-	read: (raw, cwd) => pick({ file_path: absolutePath(raw.path, cwd), offset: raw.offset, limit: raw.limit }),
+	// A structured read (`db.sqlite:t`, `x.json?q=.a`, `p.zip:m`) opens the file part: judge that file.
+	read: (raw, cwd) =>
+		pick({
+			file_path: absolutePath(
+				typeof raw.path === "string" ? (parseStructuredPath(raw.path)?.file ?? raw.path) : raw.path,
+				cwd,
+			),
+			offset: raw.offset,
+			limit: raw.limit,
+		}),
 	// Claude's Edit is a single replacement; nycode's edit call carries one or more. The
 	// documented fields expose the first entry, and the full array rides along as
 	// `edits` so a hook auditing the whole call loses nothing.
@@ -80,10 +90,25 @@ const TO_CLAUDE_INPUT: Record<string, InputMapper> = {
 			pattern: raw.pattern,
 			path: raw.path === undefined ? undefined : absolutePath(raw.path, cwd),
 			glob: raw.glob,
+			type: raw.type,
+			output_mode: raw.outputMode ?? raw.output_mode,
+			multiline: raw.multiline === true ? true : undefined,
+			offset: raw.offset,
+			"-A": raw.afterContext,
+			"-B": raw.beforeContext,
 			"-i": raw.ignoreCase === true ? true : undefined,
 		}),
 	find: (raw, cwd) =>
 		pick({ pattern: raw.pattern, path: raw.path === undefined ? undefined : absolutePath(raw.path, cwd) }),
+	notebook_edit: (raw, cwd) =>
+		pick({
+			notebook_path: absolutePath(raw.notebook_path ?? raw.path, cwd),
+			cell_id: raw.cell_id,
+			cell_number: raw.cell_number,
+			new_source: raw.new_source,
+			cell_type: raw.cell_type,
+			edit_mode: raw.edit_mode,
+		}),
 };
 
 /** nycode input -> Claude `tool_input` for the translated built-ins; undefined keeps the
@@ -108,7 +133,28 @@ export function claudePreCall(
 	if ((nycodeName === "run" || nycodeName === "monitor") && typeof raw?.command === "string")
 		return { name: "Bash", input: { command: raw.command } };
 	if (nycodeName === "powershell") return { name: "Bash", input: claudeToolInput("powershell", input, cwd) };
+	// Hashline mode's edit_lines (NYCODE_EDIT_MODE=hashline) rewrites a line range: judged as an Edit of its file.
+	if (nycodeName === "edit_lines" && raw)
+		return {
+			name: "Edit",
+			input: {
+				file_path: absolutePath(raw.path, cwd),
+				old_string: "",
+				new_string: raw.newText ?? "",
+				replace_all: false,
+			},
+		};
+	// The debug tool (NYCODE_DAP) starts `program args` through its adapter: judged as that Bash command.
+	if (nycodeName === "debug" && raw?.action === "launch" && typeof raw.program === "string") {
+		const args = Array.isArray(raw.args) ? raw.args.map(String) : [];
+		return { name: "Bash", input: { command: [raw.program, ...args].map(posixQuote).join(" ") } };
+	}
 	return { name: claudeToolName(nycodeName), input: claudeToolInput(nycodeName, input, cwd) };
+}
+
+/** One shell word: bare when it has only safe characters, single-quoted otherwise. */
+function posixQuote(word: string): string {
+	return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`;
 }
 
 type RewriteMapper = (updated: Record<string, unknown>) => Record<string, unknown> | undefined;
@@ -150,11 +196,28 @@ const FROM_CLAUDE_INPUT: Record<string, RewriteMapper> = {
 					pattern: updated.pattern,
 					path: updated.path,
 					glob: updated.glob,
+					type: updated.type,
+					outputMode: updated.output_mode ?? updated.outputMode,
+					multiline: updated.multiline === true ? true : undefined,
+					offset: updated.offset,
+					afterContext: updated["-A"] ?? updated.afterContext,
+					beforeContext: updated["-B"] ?? updated.beforeContext,
 					ignoreCase: updated["-i"] === true ? true : undefined,
 				})
 			: undefined,
 	find: (updated) =>
 		typeof updated.pattern === "string" ? pick({ pattern: updated.pattern, path: updated.path }) : undefined,
+	notebook_edit: (updated) =>
+		typeof updated.notebook_path === "string" || typeof updated.path === "string"
+			? pick({
+					notebook_path: updated.notebook_path ?? updated.path,
+					cell_id: updated.cell_id,
+					cell_number: updated.cell_number,
+					new_source: updated.new_source,
+					cell_type: updated.cell_type,
+					edit_mode: updated.edit_mode,
+				})
+			: undefined,
 };
 
 /** Claude-shaped `updatedInput` back into nycode's input shape for a translated tool.

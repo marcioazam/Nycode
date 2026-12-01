@@ -52,7 +52,7 @@ test("escapes script-closing and HTML-active sequences in embedded session JSON 
 		assert.equal(html.includes("&lt;b&gt;dir&lt;/b&gt;"), true);
 
 		const scriptMatch = html.match(/<script>\s*const data=([\s\S]*?);\s*\n/);
-		assert.ok(scriptMatch, "expected inline data assignment inside <script>");
+		assert.ok(scriptMatch, "expected inline data assignment inside script element");
 
 		const serializedData = scriptMatch[1]!;
 		assert.equal(serializedData.includes("</script>"), false, "embedded JSON must not contain raw </script>");

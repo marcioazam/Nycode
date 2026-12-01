@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test, vi } from "vitest";
-import { definirMovimento } from "../../../../../src/extensions/ui/a11y.ts";
+import { definirMovimento } from "../../../../../src/extensions/_shared/ui/a11y.ts";
 import { relogio } from "../../../../../src/extensions/ui-visual/motion/motion.ts";
 import working, {
 	DICAS,

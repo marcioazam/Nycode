@@ -115,4 +115,26 @@ describe("StdioTransport", () => {
 		},
 		10_000,
 	);
+
+	it("aborts and closes a flooding stdio server that emits invalid lines continuously", async () => {
+		const transport = new StdioTransport({
+			command: process.execPath,
+			args: ["-e", "setInterval(() => process.stdout.write('garbage\\n'.repeat(20)), 5);"],
+			maxConsecutiveProtocolErrors: 15,
+			closeTimeoutMs: 200,
+		});
+		const errors: string[] = [];
+		let closed = false;
+		transport.onError((err) => errors.push(err.message));
+		transport.onClose(() => {
+			closed = true;
+		});
+		await transport.start();
+		const pid = transport.pid;
+		expect(await waitFor(() => closed, 3_000)).toBe(true);
+		expect(errors.some((m) => m.includes("consecutive protocol errors"))).toBe(true);
+		if (pid !== undefined && process.platform !== "win32") {
+			expect(await waitFor(() => !isAlive(pid), 2_000)).toBe(true);
+		}
+	}, 10_000);
 });

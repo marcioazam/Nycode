@@ -9,7 +9,7 @@
 
 import { Container, Markdown, Spacer, Text } from "@nycode/tui";
 import type { getMarkdownTheme, Theme } from "../../../modes/interactive/theme/theme.ts";
-import { sanitizarTextoPlano } from "../../ui/a11y.ts";
+import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 import type { SingleResult } from "../core/types.ts";
 import type { AgentScope } from "../registry/agents.ts";
 import { type DisplayItem, formatToolCall, formatUsageStats, getDisplayItems, getFinalOutput } from "./render.ts";

@@ -230,6 +230,10 @@ export class ModelRegistry {
 		this.runtime.unregisterVirtualModel(providerName, id);
 	}
 
+	setMaxInFlightRequests(limits: Record<string, number> | undefined): void {
+		this.runtime.setMaxInFlightRequests(limits);
+	}
+
 	getRegisteredProviderConfig(providerName: string): ProviderConfigInput | undefined {
 		return this.runtime.getRegisteredProviderConfig(providerName);
 	}

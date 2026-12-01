@@ -211,9 +211,11 @@ export function passesIfFilter(hook: HookCommand, target: IfFilterTarget | undef
 	if (!parsed) return false;
 	const fold = (name: string): string => name.toLowerCase().replaceAll("-", "_");
 	const ruleTools = new Set(parsed[1].split("|").map(fold));
+	// A rule may name the tool by any Claude spelling, aliases included (`TaskCreate` for `todo`).
 	const toolMatches =
 		ruleTools.has(fold(target.nycodeName)) ||
-		(target.claudeName !== undefined && ruleTools.has(fold(target.claudeName)));
+		(target.claudeName !== undefined && ruleTools.has(fold(target.claudeName))) ||
+		[...ruleTools].some((rule) => CLAUDE_TOOL_MAP[rule] === target.nycodeName);
 	if (!toolMatches) return false;
 	const pattern = parsed[2];
 	if (pattern === undefined) return true;
@@ -253,14 +255,17 @@ function matchesToolPattern(
 		case "subagent":
 			return matchesAgentRules(agentNamesIn(input), [pattern]);
 		case "slash_command":
-			return matchesSkillRules(str(input?.command), [pattern]);
+		case "skill": {
+			const invocation = str(input?.command) || [str(input?.skill), str(input?.args)].filter(Boolean).join(" ");
+			return matchesSkillRules(invocation, [pattern]);
+		}
 		default: {
 			// Normalised as nycode's file tools resolve it (~, a leading @, a file:// URL), because
 			// the rule side expands ~ against home too: comparing the raw string let an
 			// `if: Edit(~/.ssh/*)` guard miss the very call it names. The value is normalised
 			// rather than routed through fileToolTarget, which would drop every tool outside
 			// read/edit/write and so stop matching rules that match today.
-			const named = str(input?.path) || str(input?.file_path);
+			const named = str(input?.path) || str(input?.file_path) || str(input?.notebook_path);
 			return named.length > 0 && matchesPathRules(asNycodeReadsIt(named), [pattern], anchors);
 		}
 	}

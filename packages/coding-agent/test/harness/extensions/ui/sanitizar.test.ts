@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { sanitizarExibicao, sanitizarTextoPlano } from "../../../../src/extensions/ui/a11y.ts";
+import { sanitizarExibicao, sanitizarTextoPlano } from "../../../../src/extensions/_shared/ui/a11y.ts";
 
 test("tira OSC 52 e C0, e conserva SGR de realce", () => {
 	const osc = "nome\u001b]52;c;c2VjcmV0bw==\u0007fim";

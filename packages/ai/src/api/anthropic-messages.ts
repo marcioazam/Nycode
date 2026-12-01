@@ -1,5 +1,10 @@
 import Anthropic, { type ClientOptions } from "@anthropic-ai/sdk";
 import type {
+	BetaClearThinking20251015Edit,
+	BetaClearToolUses20250919Edit,
+	BetaCompact20260112Edit,
+	BetaContextManagementConfig,
+	BetaContextManagementResponse,
 	BetaInputTransformation,
 	BetaStopReason,
 	BetaTool,
@@ -18,8 +23,12 @@ import {
 	ANTHROPIC_WORKSPACE_ID_ENV,
 } from "../env-api-keys.ts";
 import { calculateCost } from "../models.ts";
+import { ANTHROPIC_MODELS } from "../providers/anthropic.models.ts";
 import { registerSessionResourceCleanup } from "../session-resources.ts";
 import type {
+	AnthropicContextManagementAppliedEdit,
+	AnthropicContextManagementConfig,
+	AnthropicContextManagementDiagnostic,
 	Api,
 	AssistantMessage,
 	CacheRetention,
@@ -52,8 +61,9 @@ import {
 import { getProviderEnvValue } from "../utils/provider-env.ts";
 import { retryProviderRequest } from "../utils/provider-retry.ts";
 import { sanitizeSurrogates } from "../utils/sanitize-unicode.ts";
+import { withEnvStreamIdleTimeout } from "../utils/stream-idle.ts";
 import { ToolCallArgumentsStream } from "../utils/streaming-json.ts";
-import { getSystemMessageText, renderSystemMessageUpdate } from "../utils/text.ts";
+import { getSystemMessageText, renderSystemMessageUpdate, SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "../utils/text.ts";
 import {
 	getCurrentTools,
 	getInitialSystemMessage,
@@ -68,7 +78,7 @@ import {
 	type UnsupportedStrictSchemaKeywordCheck,
 } from "./constrained-sampling.ts";
 import { buildCopilotDynamicHeaders, hasCopilotVisionInput } from "./github-copilot-headers.ts";
-import { adjustMaxTokensForThinking, buildBaseOptions, clampMaxTokensToContext } from "./simple-options.ts";
+import { adjustMaxTokensForThinking, buildBaseOptions, fitOutputTokensToContextWindow } from "./simple-options.ts";
 import {
 	hasExceededStrictToolLimits,
 	isStrictToolLimitErrorMessage,
@@ -212,6 +222,132 @@ const MID_CONVERSATION_OUTPUT_CONFIG_BETA = "mid-conversation-output-config-2026
 const THINKING_BINDING_CONTROLS_BETA = "thinking-binding-controls-2026-08-01";
 const INLINE_TOOLS_BETA = "inline-tools-2026-09-15";
 const MESSAGE_THREADS_BETA = "message-threads-2026-08-12";
+const CONTEXT_MANAGEMENT_BETA = "context-management-2025-06-27";
+const COMPACT_BETA_V1 = "compact-2026-01-12";
+
+/** Sessions whose endpoint rejected `context_management` with HTTP 400 (proxies/gateways). */
+const disabledContextManagementSessions = new Map<string, true>();
+const MAX_DISABLED_CONTEXT_MANAGEMENT_SESSIONS = 10_000;
+
+function markContextManagementDisabled(sessionId: string | undefined): void {
+	if (!sessionId) return;
+	disabledContextManagementSessions.delete(sessionId);
+	disabledContextManagementSessions.set(sessionId, true);
+	if (disabledContextManagementSessions.size > MAX_DISABLED_CONTEXT_MANAGEMENT_SESSIONS) {
+		const oldest = disabledContextManagementSessions.keys().next().value;
+		if (oldest !== undefined) disabledContextManagementSessions.delete(oldest);
+	}
+}
+
+/** Whether server-side `context_management` was rejected by the endpoint for this session. */
+export function isContextManagementDisabledForSession(sessionId: string | undefined): boolean {
+	return sessionId !== undefined && disabledContextManagementSessions.has(sessionId);
+}
+
+registerSessionResourceCleanup((sessionId) => {
+	if (sessionId) disabledContextManagementSessions.delete(sessionId);
+	else disabledContextManagementSessions.clear();
+});
+
+function isContextManagementRejection(error: InstanceType<typeof Anthropic.APIError>): boolean {
+	if (error.status !== 400) return false;
+	const msg = error.message.toLowerCase();
+	return (
+		msg.includes("context_management") ||
+		msg.includes(CONTEXT_MANAGEMENT_BETA) ||
+		msg.includes("clear_tool_uses_20250919") ||
+		msg.includes("clear_thinking_20251015") ||
+		msg.includes(COMPACT_BETA_V1) ||
+		msg.includes("compact_20260112")
+	);
+}
+
+function buildContextManagementParam(config: AnthropicContextManagementConfig | undefined): {
+	param: BetaContextManagementConfig;
+	needsContextManagementBeta: boolean;
+	needsCompactBeta: boolean;
+} | null {
+	if (!config) return null;
+	const edits: Array<BetaClearToolUses20250919Edit | BetaClearThinking20251015Edit | BetaCompact20260112Edit> = [];
+	let needsContextManagementBeta = false;
+	let needsCompactBeta = false;
+
+	// Anthropic requires clear_thinking_20251015 before clear_tool_uses_20250919 when both are set.
+	if (config.clearThinking) {
+		edits.push({
+			type: "clear_thinking_20251015",
+			keep:
+				config.clearThinking.keepTurns === "all"
+					? "all"
+					: { type: "thinking_turns", value: config.clearThinking.keepTurns },
+		});
+		needsContextManagementBeta = true;
+	}
+	if (config.clearToolUses) {
+		const edit: BetaClearToolUses20250919Edit = {
+			type: "clear_tool_uses_20250919",
+			trigger: { type: "input_tokens", value: config.clearToolUses.triggerTokens },
+			keep: { type: "tool_uses", value: config.clearToolUses.keepToolUses },
+			...(config.clearToolUses.clearAtLeastTokens !== undefined
+				? { clear_at_least: { type: "input_tokens", value: config.clearToolUses.clearAtLeastTokens } }
+				: {}),
+			...(config.clearToolUses.excludeTools && config.clearToolUses.excludeTools.length > 0
+				? { exclude_tools: config.clearToolUses.excludeTools }
+				: {}),
+			...(config.clearToolUses.clearToolInputs !== undefined
+				? { clear_tool_inputs: config.clearToolUses.clearToolInputs }
+				: {}),
+		};
+		edits.push(edit);
+		needsContextManagementBeta = true;
+	}
+	if (config.compact) {
+		const compactEdit: BetaCompact20260112Edit = {
+			type: "compact_20260112",
+			...(config.compact.triggerTokens !== undefined
+				? { trigger: { type: "input_tokens", value: config.compact.triggerTokens } }
+				: {}),
+			...(config.compact.pauseAfterCompaction !== undefined
+				? { pause_after_compaction: config.compact.pauseAfterCompaction }
+				: {}),
+			...(config.compact.instructions !== undefined ? { instructions: config.compact.instructions } : {}),
+		};
+		edits.push(compactEdit);
+		needsCompactBeta = true;
+	}
+
+	if (edits.length === 0) return null;
+	return { param: { edits }, needsContextManagementBeta, needsCompactBeta };
+}
+
+function extractContextManagementAppliedEdits(
+	response: BetaContextManagementResponse | null | undefined,
+): AnthropicContextManagementAppliedEdit[] | undefined {
+	if (!response || !Array.isArray(response.applied_edits) || response.applied_edits.length === 0) {
+		return undefined;
+	}
+	return response.applied_edits.map((edit): AnthropicContextManagementAppliedEdit => {
+		if (edit.type === "clear_tool_uses_20250919") {
+			return {
+				type: edit.type,
+				clearedToolUses: edit.cleared_tool_uses,
+				clearedInputTokens: edit.cleared_input_tokens,
+			};
+		}
+		if (edit.type === "clear_thinking_20251015") {
+			return {
+				type: edit.type,
+				clearedThinkingTurns: edit.cleared_thinking_turns,
+				clearedInputTokens: edit.cleared_input_tokens,
+			};
+		}
+		const unknownEdit = edit as { type: string; cleared_input_tokens?: number };
+		return {
+			type: unknownEdit.type,
+			clearedInputTokens: unknownEdit.cleared_input_tokens ?? 0,
+		};
+	});
+}
 
 /**
  * Stable deferred tool declared whenever native tool changes are in use. Anthropic adds
@@ -227,8 +363,47 @@ const DEFERRED_TOOL_PLACEHOLDER: BetaTool = {
 	defer_loading: true,
 };
 
-function shouldUseServerSideFallbackBeta(model: Model<"anthropic-messages">): boolean {
-	return (model.compat?.allowedFallbackModels?.length ?? 0) > 0;
+function collectFallbackModels(model: Model<"anthropic-messages">, options?: AnthropicOptions): string[] {
+	const seen = new Set<string>();
+	const ids: string[] = [];
+	const push = (id: string | undefined): void => {
+		const trimmed = id?.trim();
+		if (!trimmed || trimmed === model.id || seen.has(trimmed)) return;
+		seen.add(trimmed);
+		ids.push(trimmed);
+	};
+	for (const fallback of model.compat?.allowedFallbackModels ?? []) {
+		push(fallback.model);
+	}
+	for (const id of options?.fallbackModels ?? []) {
+		push(id);
+	}
+	return ids;
+}
+
+function shouldUseServerSideFallbackBeta(model: Model<"anthropic-messages">, options?: AnthropicOptions): boolean {
+	return collectFallbackModels(model, options).length > 0;
+}
+
+function resolveEffectivePricingModel(
+	model: Model<"anthropic-messages">,
+	responseModel: string | undefined,
+	options?: AnthropicOptions,
+): Model<"anthropic-messages"> {
+	if (!responseModel || responseModel === model.id) return model;
+	const allowedFallbackCost = model.compat?.allowedFallbackModels?.find(
+		(fallback) => fallback.provider === model.provider && fallback.model === responseModel,
+	)?.cost;
+	if (allowedFallbackCost) {
+		return { ...model, id: responseModel, cost: allowedFallbackCost };
+	}
+	if (options?.fallbackModels?.includes(responseModel)) {
+		const catalogModel = (ANTHROPIC_MODELS as Record<string, Model<Api> | undefined>)[responseModel];
+		if (catalogModel?.cost) {
+			return { ...model, id: responseModel, cost: catalogModel.cost };
+		}
+	}
+	return model;
 }
 
 function getAnthropicCompat(model: Model<"anthropic-messages">) {
@@ -324,7 +499,7 @@ function hashThreadPrefix(
 	params: MessageCreateParamsStreaming,
 	messages: readonly unknown[],
 ): string {
-	const { system, tools, thinking, output_config, tool_choice, betas, fallbacks } = params;
+	const { system, tools, thinking, output_config, tool_choice, betas, fallbacks, context_management } = params;
 	const settings = JSON.stringify([
 		model.provider,
 		model.baseUrl,
@@ -336,6 +511,7 @@ function hashThreadPrefix(
 		tool_choice,
 		betas,
 		fallbacks,
+		context_management,
 	]);
 	const conversation = JSON.stringify(messages, (key, value: unknown) => {
 		// Cache markers don't change what a message means, but they move: nycode puts one on the newest
@@ -524,6 +700,15 @@ export interface AnthropicOptions extends StreamOptions {
 	 * Default: omitted (Anthropic default behavior, currently equivalent to auto).
 	 */
 	toolChoice?: "auto" | "any" | "none" | { type: "tool"; name: string };
+	/**
+	 * Optional server-side fallback model IDs sent via Anthropic's `fallbacks` parameter
+	 * (merged with `model.compat?.allowedFallbackModels`, deduplicated, excluding `model.id`).
+	 */
+	fallbackModels?: string[];
+	/**
+	 * Optional server-side context editing configuration (`context-management-2025-06-27`).
+	 */
+	contextManagement?: AnthropicContextManagementConfig;
 	/**
 	 * Pre-built Anthropic client instance. When provided, skips internal client
 	 * construction entirely. Use this to inject alternative SDK clients such as
@@ -840,6 +1025,7 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 			let isOAuth: boolean;
 			let usageModel = model;
 			let inputTransformations: BetaInputTransformation[] | undefined;
+			let contextManagementAppliedEdits: AnthropicContextManagementAppliedEdit[] | undefined;
 			const cacheRetention = resolveCacheRetention(options?.cacheRetention, options?.env);
 			const cacheSessionId = cacheRetention === "none" ? undefined : options?.sessionId;
 			// Session whose requests may use threads; undefined when threads don't apply. Sessions where
@@ -889,6 +1075,7 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 					signal: options?.signal,
 				});
 			let disablePreferredStrictTools = hasExceededStrictToolLimits(options?.sessionId);
+			let disableContextManagement = isContextManagementDisabledForSession(options?.sessionId);
 			let response: Response;
 			let params: MessageCreateParamsStreaming;
 			// The thread request that produced the response; undefined when no `thread` was sent.
@@ -897,6 +1084,7 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 				options?.signal?.throwIfAborted();
 				const built = buildParams(model, normalizedContext, isOAuth, options, {
 					disablePreferredStrictTools,
+					disableContextManagement,
 					messageThreads: threadSessionId !== undefined,
 				});
 				if (built.providerThinkingLevel) output.providerThinkingLevel = built.providerThinkingLevel;
@@ -918,6 +1106,23 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 					break;
 				} catch (error) {
 					// Only downgrade a rejected request, never an already-started stream.
+					if (
+						!options?.signal?.aborted &&
+						!disableContextManagement &&
+						built.hasContextManagement &&
+						error instanceof Anthropic.APIError &&
+						isContextManagementRejection(error)
+					) {
+						disableContextManagement = true;
+						markContextManagementDisabled(options?.sessionId);
+						appendAssistantMessageDiagnostic(output, {
+							type: "anthropic_context_management_fallback",
+							timestamp: Date.now(),
+							error: { message: error.message },
+							details: { reason: "context_management_rejected" },
+						});
+						continue;
+					}
 					if (
 						options?.signal?.aborted ||
 						disablePreferredStrictTools ||
@@ -949,21 +1154,21 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 				return open === undefined ? undefined : { ...open, block: output.content[open.contentIndex]! };
 			};
 
-			for await (const event of iterateAnthropicEvents(response, options?.signal)) {
+			for await (const event of withEnvStreamIdleTimeout(
+				iterateAnthropicEvents(response, options?.signal),
+				options?.env,
+				options?.signal,
+			)) {
 				await options?.onProviderStreamEvent?.(event, model);
 				if (event.type === "message_start") {
 					output.responseId = event.message.id;
 					const transformations = event.message.input_transformations;
 					if (Array.isArray(transformations)) inputTransformations = transformations;
+					const startAppliedEdits = extractContextManagementAppliedEdits(event.message.context_management);
+					if (startAppliedEdits) contextManagementAppliedEdits = startAppliedEdits;
 					const responseModel = event.message.model;
 					if (responseModel !== model.id) output.responseModel = responseModel;
-					const fallbackCost =
-						responseModel === model.id
-							? undefined
-							: model.compat?.allowedFallbackModels?.find(
-									(fallback) => fallback.provider === model.provider && fallback.model === responseModel,
-								)?.cost;
-					usageModel = fallbackCost ? { ...model, id: responseModel, cost: fallbackCost } : model;
+					usageModel = resolveEffectivePricingModel(model, responseModel, options);
 					// Capture initial token usage from message_start event
 					// This ensures we have input token counts even if the stream is aborted early
 					output.usage.input = event.message.usage.input_tokens || 0;
@@ -1088,6 +1293,15 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 				} else if (event.type === "message_delta") {
 					const transformations = event.input_transformations;
 					if (Array.isArray(transformations)) inputTransformations = transformations;
+					const deltaAppliedEdits = extractContextManagementAppliedEdits(event.context_management);
+					if (deltaAppliedEdits) contextManagementAppliedEdits = deltaAppliedEdits;
+					if (event.delta.stop_details) {
+						output.stopDetails = {
+							type: event.delta.stop_details.type,
+							category: event.delta.stop_details.category ?? null,
+							explanation: event.delta.stop_details.explanation ?? null,
+						};
+					}
 					if (event.delta.stop_reason) {
 						output.rawStopReason = event.delta.stop_reason;
 						const stopReasonResult = mapStopReason(event.delta.stop_reason, event.delta.stop_details);
@@ -1149,7 +1363,29 @@ export const stream: StreamFunction<"anthropic-messages", AnthropicOptions> = (
 			if (output.stopReason === "aborted" || output.stopReason === "error") {
 				throw new Error(output.errorMessage || "An unknown error occurred");
 			}
-			if (thread) recordThreadReply(model, thread, params, output, isOAuth, compat.allowEmptySignature);
+			const hadContextManagementEdits =
+				contextManagementAppliedEdits !== undefined && contextManagementAppliedEdits.length > 0;
+			if (thread && !hadContextManagementEdits) {
+				recordThreadReply(model, thread, params, output, isOAuth, compat.allowEmptySignature);
+			}
+			if (hadContextManagementEdits && contextManagementAppliedEdits) {
+				const diagnostic: AnthropicContextManagementDiagnostic = {
+					type: "anthropic_context_management",
+					timestamp: Date.now(),
+					appliedEdits: contextManagementAppliedEdits,
+					details: {
+						appliedEdits: contextManagementAppliedEdits.map((edit) => ({
+							type: edit.type,
+							...(edit.clearedToolUses !== undefined ? { clearedToolUses: edit.clearedToolUses } : {}),
+							...(edit.clearedThinkingTurns !== undefined
+								? { clearedThinkingTurns: edit.clearedThinkingTurns }
+								: {}),
+							clearedInputTokens: edit.clearedInputTokens,
+						})),
+					},
+				};
+				appendAssistantMessageDiagnostic(output, diagnostic);
+			}
 			if (inputTransformations && inputTransformations.length > 0) {
 				appendAssistantMessageDiagnostic(output, {
 					type: "anthropic_input_transformations",
@@ -1214,6 +1450,8 @@ export const streamSimple: StreamFunction<"anthropic-messages", SimpleStreamOpti
 	const base = {
 		...buildBaseOptions(model, context, options, options?.apiKey),
 		toolChoice: options?.toolChoice,
+		fallbackModels: options?.fallbackModels,
+		contextManagement: options?.contextManagement,
 	} satisfies AnthropicOptions;
 	if (!options?.reasoning) {
 		return stream(model, context, {
@@ -1242,13 +1480,19 @@ export const streamSimple: StreamFunction<"anthropic-messages", SimpleStreamOpti
 		options.thinkingBudgets,
 	);
 
-	const maxTokens = clampMaxTokensToContext(model, context, adjusted.maxTokens);
-
+	const fit = fitOutputTokensToContextWindow(model, context, adjusted.maxTokens, adjusted.thinkingBudget);
+	if (fit.kind !== "thinking") {
+		return stream(model, context, {
+			...base,
+			maxTokens: fit.maxTokens,
+			thinkingEnabled: false,
+		} satisfies AnthropicOptions);
+	}
 	return stream(model, context, {
 		...base,
-		maxTokens,
+		maxTokens: fit.maxTokens,
 		thinkingEnabled: true,
-		thinkingBudgetTokens: Math.min(adjusted.thinkingBudget, Math.max(0, maxTokens - 1024)),
+		thinkingBudgetTokens: fit.thinkingBudgetTokens,
 	} satisfies AnthropicOptions);
 };
 
@@ -1363,13 +1607,17 @@ interface BetaFeatureFlags {
 	nativeToolChanges: boolean;
 	/** The session uses message threads. */
 	messageThreads: boolean;
+	/** Context management edits (`clear_tool_uses_20250919` / `clear_thinking_20251015`) are sent. */
+	contextManagement: boolean;
+	/** Server-side compaction (`compact_20260112`) is sent. */
+	serverCompaction: boolean;
 }
 
 function getBetaFeatures(
 	model: Model<"anthropic-messages">,
 	context: TranscriptContext,
 	options: AnthropicOptions | undefined,
-	{ isOAuthToken, nativeToolChanges, messageThreads }: BetaFeatureFlags,
+	{ isOAuthToken, nativeToolChanges, messageThreads, contextManagement, serverCompaction }: BetaFeatureFlags,
 ): NonNullable<MessageCreateParamsStreaming["betas"]> {
 	let configuredFeatures: string | null | undefined;
 	for (const headers of [model.headers, options?.headers]) {
@@ -1400,18 +1648,22 @@ function getBetaFeatures(
 	) {
 		features.push(INTERLEAVED_THINKING_BETA);
 	}
-	if (shouldUseServerSideFallbackBeta(model)) features.push(SERVER_SIDE_FALLBACK_BETA);
+	if (shouldUseServerSideFallbackBeta(model, options)) features.push(SERVER_SIDE_FALLBACK_BETA);
 	if (model.compat?.supportsMidConvoEffort === true) {
 		features.push(MID_CONVERSATION_OUTPUT_CONFIG_BETA, THINKING_BINDING_CONTROLS_BETA);
 	}
 	if (nativeToolChanges) features.push(INLINE_TOOLS_BETA);
 	if (messageThreads) features.push(MESSAGE_THREADS_BETA);
+	if (contextManagement) features.push(CONTEXT_MANAGEMENT_BETA);
+	if (serverCompaction) features.push(COMPACT_BETA_V1);
 	return [...new Set(features)];
 }
 
 interface BuildParamsFlags {
 	/** Send `strict: "prefer"` tools without strict schemas, after Anthropic rejected them in this request or session. */
 	disablePreferredStrictTools: boolean;
+	/** Omit `context_management` and its betas after the endpoint rejected them with 400. */
+	disableContextManagement: boolean;
 	/** The session uses message threads, so the threads beta is sent. */
 	messageThreads: boolean;
 }
@@ -1425,6 +1677,7 @@ function buildParams(
 ): {
 	params: MessageCreateParamsStreaming;
 	hasPreferredStrictTools: boolean;
+	hasContextManagement: boolean;
 	/** Effort of the final effort marker, recorded on the reply so later requests can replay it. */
 	providerThinkingLevel: AnthropicEffort | undefined;
 } {
@@ -1464,6 +1717,15 @@ function buildParams(
 		model.reasoning && options?.thinkingEnabled === false && model.thinkingLevelMap?.off !== null;
 	// Effort cannot change between messages while thinking is disabled, so "off" sends no effort markers.
 	const effortMessages = model.compat?.supportsMidConvoEffort === true && !thinkingDisabled;
+	const toolCacheControl = compat.supportsCacheControlOnTools ? cacheControl : undefined;
+	const requestTools = nativeToolChanges ? initialTools : getCurrentTools(context.messages);
+	const sanitizedInitialSystem = initialSystemText ? sanitizeSurrogates(initialSystemText) : "";
+	const systemBlocks = buildAnthropicSystemBlocks(sanitizedInitialSystem, isOAuthToken, cacheControl);
+	const systemCacheBreakpoints = systemBlocks.filter((block) => block.cache_control !== undefined).length;
+	const toolCacheBreakpoints = toolCacheControl && requestTools.length > 0 ? 1 : 0;
+	const maxMessageCacheBreakpoints = cacheControl
+		? Math.max(0, ANTHROPIC_MAX_CACHE_BREAKPOINTS - systemCacheBreakpoints - toolCacheBreakpoints)
+		: 0;
 	const converted = convertMessages(
 		conversationMessages,
 		isOAuthToken,
@@ -1471,12 +1733,18 @@ function buildParams(
 		compat.allowEmptySignature,
 		effortMessages ? model.provider : undefined,
 		nativeToolChanges ? convertToolDefinitions : undefined,
+		maxMessageCacheBreakpoints,
 	);
 	const activeEffort = options?.effort ?? "high";
+	const contextManagementBuilt = flags.disableContextManagement
+		? null
+		: buildContextManagementParam(options?.contextManagement);
 	const betaFeatures = getBetaFeatures(model, context, options, {
 		isOAuthToken,
 		nativeToolChanges,
 		messageThreads: flags.messageThreads,
+		contextManagement: contextManagementBuilt?.needsContextManagementBeta === true,
+		serverCompaction: contextManagementBuilt?.needsCompactBeta === true,
 	});
 	const params: MessageCreateParamsStreaming = {
 		model: model.id,
@@ -1484,33 +1752,11 @@ function buildParams(
 		max_tokens: options?.maxTokens ?? model.maxTokens,
 		stream: true,
 		...(betaFeatures.length > 0 ? { betas: betaFeatures } : {}),
+		...(contextManagementBuilt ? { context_management: contextManagementBuilt.param } : {}),
 	};
 
-	// For OAuth tokens, we MUST include Claude Code identity
-	if (isOAuthToken) {
-		params.system = [
-			{
-				type: "text",
-				text: "You are Claude Code, Anthropic's official CLI for Claude.",
-				...(cacheControl ? { cache_control: cacheControl } : {}),
-			},
-		];
-		if (initialSystemText) {
-			params.system.push({
-				type: "text",
-				text: sanitizeSurrogates(initialSystemText),
-				...(cacheControl ? { cache_control: cacheControl } : {}),
-			});
-		}
-	} else if (initialSystemText) {
-		// Add cache control to system prompt for non-OAuth tokens
-		params.system = [
-			{
-				type: "text",
-				text: sanitizeSurrogates(initialSystemText),
-				...(cacheControl ? { cache_control: cacheControl } : {}),
-			},
-		];
+	if (systemBlocks.length > 0) {
+		params.system = systemBlocks;
 	}
 
 	// Temperature is incompatible with extended thinking and unsupported on Claude Opus 4.7+.
@@ -1523,18 +1769,14 @@ function buildParams(
 		params.temperature = options.temperature;
 	}
 
-	const toolCacheControl = compat.supportsCacheControlOnTools ? cacheControl : undefined;
 	if (nativeToolChanges) {
 		// Initial tools stay active with the cache breakpoint on the last one, followed by the
 		// placeholder. The list never changes afterwards: later tools are defined by value in
 		// `tool_addition` blocks and withdrawn by `tool_removal`, so the cached prefix survives
 		// every tool change.
 		params.tools = [...convertToolDefinitions(initialTools, toolCacheControl), DEFERRED_TOOL_PLACEHOLDER];
-	} else {
-		const tools = getCurrentTools(context.messages);
-		if (tools.length > 0) {
-			params.tools = convertToolDefinitions(tools, toolCacheControl);
-		}
+	} else if (requestTools.length > 0) {
+		params.tools = convertToolDefinitions(requestTools, toolCacheControl);
 	}
 
 	if (thinkingDisabled) {
@@ -1588,12 +1830,110 @@ function buildParams(
 		}
 	}
 
-	const allowedFallbackModels = model.compat?.allowedFallbackModels;
-	if (allowedFallbackModels && allowedFallbackModels.length > 0) {
-		params.fallbacks = allowedFallbackModels.map((fallback) => ({ model: fallback.model }));
+	const fallbackModels = collectFallbackModels(model, options);
+	if (fallbackModels.length > 0) {
+		params.fallbacks = fallbackModels.map((fallbackModel) => ({ model: fallbackModel }));
 	}
 
-	return { params, hasPreferredStrictTools, providerThinkingLevel: effortMessages ? activeEffort : undefined };
+	return {
+		params,
+		hasPreferredStrictTools,
+		hasContextManagement: contextManagementBuilt !== null,
+		providerThinkingLevel: effortMessages ? activeEffort : undefined,
+	};
+}
+
+const ANTHROPIC_MAX_CACHE_BREAKPOINTS = 4;
+const ANTHROPIC_CHECKPOINT_INTERVAL = 15;
+const ANTHROPIC_CHECKPOINT_MIN_MESSAGES = 20;
+const SYSTEM_CWD_SECTION = /(?:\n\n)?(<cwd>\n[^\n]*\n<\/cwd>)(?=\n\n|$)/;
+
+type AnthropicSystemTextBlock = {
+	type: "text";
+	text: string;
+	cache_control?: CacheControlEphemeral;
+};
+
+/**
+ * Build Anthropic `system` blocks. The text splits at SYSTEM_PROMPT_DYNAMIC_BOUNDARY into a static and a dynamic
+ * cached block (Claude Code audit finding 22), and the volatile `<cwd>` section leaves the cached prefix so sessions
+ * in different worktrees share the static `tools + system` cache. With a split the tiny identity block stays
+ * unmarked so the system side spends at most two of Anthropic's four cache breakpoints.
+ */
+function buildAnthropicSystemBlocks(
+	sanitizedSystemText: string,
+	isOAuthToken: boolean,
+	cacheControl?: CacheControlEphemeral,
+): AnthropicSystemTextBlock[] {
+	const boundary = sanitizedSystemText.indexOf(SYSTEM_PROMPT_DYNAMIC_BOUNDARY);
+	const segments = (
+		boundary === -1
+			? [sanitizedSystemText]
+			: [
+					sanitizedSystemText.slice(0, boundary).trim(),
+					sanitizedSystemText
+						.slice(boundary + SYSTEM_PROMPT_DYNAMIC_BOUNDARY.length)
+						.replaceAll(SYSTEM_PROMPT_DYNAMIC_BOUNDARY, "")
+						.trim(),
+				]
+	).filter((segment) => segment.length > 0);
+	const blocks: AnthropicSystemTextBlock[] = [];
+	if (isOAuthToken) {
+		blocks.push({
+			type: "text",
+			text: "You are Claude Code, Anthropic's official CLI for Claude.",
+			...(cacheControl && segments.length < 2 ? { cache_control: cacheControl } : {}),
+		});
+	}
+	for (const segment of segments) blocks.push(...systemSegmentBlocks(segment, cacheControl));
+	return blocks;
+}
+
+/** One system segment as a cached block, with a `<cwd>` section moved out into a trailing uncached block. */
+function systemSegmentBlocks(
+	text: string,
+	cacheControl: CacheControlEphemeral | undefined,
+): AnthropicSystemTextBlock[] {
+	if (!cacheControl) return [{ type: "text", text }];
+	const cwdMatch = SYSTEM_CWD_SECTION.exec(text);
+	if (!cwdMatch) return [{ type: "text", text, cache_control: cacheControl }];
+	const before = text.slice(0, cwdMatch.index);
+	const after = text.slice(cwdMatch.index + cwdMatch[0].length);
+	const staticText = before.length > 0 ? `${before}${after}` : after.replace(/^\n\n/, "");
+	const cwdBlock: AnthropicSystemTextBlock = { type: "text", text: cwdMatch[1] };
+	return staticText.length > 0
+		? [{ type: "text", text: staticText, cache_control: cacheControl }, cwdBlock]
+		: [cwdBlock];
+}
+
+function attachMessageCacheControl(message: MessageParam, cacheControl: CacheControlEphemeral): boolean {
+	if (message.role !== "user" && message.role !== "system") return false;
+	if (Array.isArray(message.content)) {
+		const lastBlock = message.content[message.content.length - 1];
+		if (
+			lastBlock &&
+			(lastBlock.type === "text" ||
+				lastBlock.type === "image" ||
+				lastBlock.type === "tool_result" ||
+				lastBlock.type === "tool_addition" ||
+				lastBlock.type === "tool_removal")
+		) {
+			(lastBlock as { cache_control?: CacheControlEphemeral }).cache_control = cacheControl;
+			return true;
+		}
+		return false;
+	}
+	if (typeof message.content === "string") {
+		message.content = [
+			{
+				type: "text",
+				text: message.content,
+				cache_control: cacheControl,
+			},
+		];
+		return true;
+	}
+	return false;
 }
 
 // Normalize tool call IDs to match Anthropic's required pattern and length
@@ -1623,6 +1963,7 @@ function convertMessages(
 	managedProvider?: string,
 	/** Converts tool definitions for native `tool_addition` blocks; undefined when tool changes are not native. */
 	convertToolDefinitions?: (tools: Tool[]) => BetaTool[],
+	maxMessageCacheBreakpoints = cacheControl ? 2 : 0,
 ): ConvertedAnthropicMessages {
 	const params: MessageParam[] = [];
 	const assistantLevels = new Map<number, AnthropicEffort>();
@@ -1793,30 +2134,18 @@ function convertMessages(
 
 	flushPendingSystemMessages();
 
-	// Add cache_control to the last user or system message to cache conversation history
-	if (cacheControl && params.length > 0) {
-		const lastMessage = params[params.length - 1];
-		if (lastMessage.role === "user" || lastMessage.role === "system") {
-			if (Array.isArray(lastMessage.content)) {
-				const lastBlock = lastMessage.content[lastMessage.content.length - 1];
-				if (
-					lastBlock &&
-					(lastBlock.type === "text" ||
-						lastBlock.type === "image" ||
-						lastBlock.type === "tool_result" ||
-						lastBlock.type === "tool_addition" ||
-						lastBlock.type === "tool_removal")
-				) {
-					(lastBlock as any).cache_control = cacheControl;
+	// Add cache_control to an optional stable checkpoint (every 15 messages) and the tail message,
+	// staying strictly within Anthropic's 4-breakpoint limit and monotonic TTL order.
+	if (cacheControl && params.length > 0 && maxMessageCacheBreakpoints >= 1) {
+		const tailAttached = attachMessageCacheControl(params[params.length - 1], cacheControl);
+		const remainingSlots = maxMessageCacheBreakpoints - (tailAttached ? 1 : 0);
+		if (remainingSlots >= 1 && params.length >= ANTHROPIC_CHECKPOINT_MIN_MESSAGES) {
+			const baseAnchor =
+				Math.floor((params.length - 2) / ANTHROPIC_CHECKPOINT_INTERVAL) * ANTHROPIC_CHECKPOINT_INTERVAL;
+			for (let index = baseAnchor; index >= Math.max(0, baseAnchor - 3); index--) {
+				if (index < params.length - 1 && attachMessageCacheControl(params[index], cacheControl)) {
+					break;
 				}
-			} else if (typeof lastMessage.content === "string") {
-				lastMessage.content = [
-					{
-						type: "text",
-						text: lastMessage.content,
-						cache_control: cacheControl,
-					},
-				] as any;
 			}
 		}
 	}
@@ -1901,7 +2230,7 @@ function convertTools(
 			disablePreferredStrictTools && prefersJsonSchemaStrictSampling(tool)
 				? undefined
 				: resolveJsonSchemaStrictSampling(tool, supportsStrictTools, isAnthropicStrictUnsupportedKeyword);
-		const parameters = getJsonSchemaToolParameters(tool, strict);
+		const parameters = getJsonSchemaToolParameters(tool, strict, isAnthropicStrictUnsupportedKeyword);
 		const schema = parameters as {
 			properties?: unknown;
 			required?: string[];

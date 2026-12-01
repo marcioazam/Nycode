@@ -6,7 +6,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import chalk from "chalk";
 import { APP_NAME, CONFIG_DIR_NAME } from "../../../config.ts";
 import { validateMcpServerConfig } from "../../../core/mcp-servers.ts";
@@ -14,6 +14,7 @@ import { ModelRuntime } from "../../../core/model-runtime.ts";
 import { ProjectTrustStore } from "../../../core/trust-manager.ts";
 import { openBrowser } from "../../../utils/open-browser.ts";
 import { questionTerminal } from "../../../utils/terminal-question.ts";
+import { checkoutRoot } from "../../_shared/project/project-root.ts";
 import {
 	addMcpServerConfig,
 	getMcpToolExposure,
@@ -22,6 +23,7 @@ import {
 	type McpServerEntry,
 	removeMcpServerConfig,
 } from "../config.ts";
+import { isManagedMcpActive } from "../policy.ts";
 import {
 	createDefaultTransport,
 	McpOAuthCredentialStore,
@@ -30,24 +32,34 @@ import {
 	McpSignInCancelledError,
 	signInMcpServer,
 } from "../runtime/runtime.ts";
+import { isMcpToolModelVisible } from "../tools.ts";
+import { runAddJsonCommand, runGetServerCommand, runResetProjectChoicesCommand, serveMcpStdio } from "./serve.ts";
 
 const HELP = `${chalk.bold("Usage:")}
   ${APP_NAME} mcp add <server> [options] -- <command> [args...]
   ${APP_NAME} mcp add <server> [options] --url <url>
+  ${APP_NAME} mcp add-json <server> <json|-> [-l]
   ${APP_NAME} mcp remove <server> [-l]
   ${APP_NAME} mcp list [--json]
+  ${APP_NAME} mcp get <server> [--json]
   ${APP_NAME} mcp login <server> [-l] [--timeout <seconds>]
   ${APP_NAME} mcp logout <server> [-l]
+  ${APP_NAME} mcp serve [--cwd <dir>] [--tools <a,b,c>]
+  ${APP_NAME} mcp reset-project-choices
 
 Configure and check MCP servers and sign in to OAuth servers without starting a session.
 Reads ~/${CONFIG_DIR_NAME}/agent/mcp.json and, in trusted projects, ${CONFIG_DIR_NAME}/mcp.json.
 
 Commands:
   add <server>            Add or replace a server in mcp.json
+  add-json <name> <json>  Add or replace a server from JSON (or '-' for stdin)
   remove <server>         Remove a server from mcp.json
   list                    Show state, tools, and errors (exits 1 on failure)
+  get <server>            Show details of one configured server
   login <server>          Sign in through the browser
   logout <server>         Delete the stored OAuth credentials
+  serve                   Expose local tools as an MCP server over stdio
+  reset-project-choices   Reset project-level trust and MCP approval choices for cwd
 
 Options for add, remove, login, and logout:
   -l, --local             Use ${CONFIG_DIR_NAME}/mcp.json in the current project instead of the global file
@@ -91,6 +103,11 @@ export interface McpCommandOptions {
 	/** Defaults to console output. */
 	log?: (line: string) => void;
 	error?: (line: string) => void;
+	/** Optional stdin text override for `add-json <name> -` (tests). */
+	stdinText?: string;
+	/** Optional stdio streams for `serve` (tests). */
+	stdin?: NodeJS.ReadableStream;
+	stdout?: NodeJS.WritableStream;
 }
 
 interface ServerReport {
@@ -232,16 +249,63 @@ export async function runMcpCommand(args: string[], options: McpCommandOptions):
 	}
 
 	const projectConfig = join(options.cwd, CONFIG_DIR_NAME, "mcp.json");
-	if (command === "add" || command === "remove") {
-		return command === "add"
-			? add(rest, projectConfig, options, log, error)
-			: remove(rest, projectConfig, options, log, error);
+	if (command === "add" || command === "add-json" || command === "remove") {
+		if (isManagedMcpActive()) {
+			error("Cannot modify MCP servers when managed-mcp.json is active.");
+			return 1;
+		}
+		if (command === "add") return add(rest, projectConfig, options, log, error);
+		if (command === "add-json") {
+			const parsed = parseOptions(rest, { local: "flag" }, error, 2);
+			if (!parsed) return 1;
+			const [name, rawJson, ...extra] = parsed.positional;
+			return runAddJsonCommand({
+				name,
+				rawJson,
+				extraCount: extra.length,
+				project: parsed.values.has("local"),
+				projectConfig,
+				agentDir: options.agentDir,
+				stdinText: options.stdinText,
+				helpHint: HELP_HINT,
+				log,
+				error,
+			});
+		}
+		return remove(rest, projectConfig, options, log, error);
+	}
+	if (command === "serve") {
+		const parsed = parseOptions(rest, { cwd: "value", tools: "value" }, error);
+		if (!parsed) return 1;
+		const cwdVal = parsed.values.get("cwd");
+		const toolsVal = parsed.values.get("tools");
+		const tools =
+			typeof toolsVal === "string"
+				? toolsVal
+						.split(",")
+						.map((t) => t.trim())
+						.filter(Boolean)
+				: undefined;
+		return serveMcpStdio({
+			cwd: typeof cwdVal === "string" ? resolve(options.cwd, cwdVal) : options.cwd,
+			tools,
+			input: options.stdin,
+			output: options.stdout,
+			onError: (err) => error(errorMessage(err)),
+		});
+	}
+	if (command === "reset-project-choices") {
+		return runResetProjectChoicesCommand(options.agentDir, options.cwd, log);
 	}
 	const projectTrusted = new ProjectTrustStore(options.agentDir).get(options.cwd) === true;
 	const loaded = loadMcpConfig({ agentDir: options.agentDir, cwd: options.cwd, projectTrusted });
+	const dotMcpConfig = join(checkoutRoot(options.cwd), ".mcp.json");
+	const untrustedFile = !projectTrusted
+		? [projectConfig, dotMcpConfig].find((candidate) => existsSync(candidate))
+		: undefined;
 	const untrustedNote =
-		!projectTrusted && existsSync(projectConfig)
-			? `${projectConfig} is ignored because the project is not trusted. Start ${APP_NAME} in the project to trust it.`
+		untrustedFile && !loaded.managedExclusive
+			? `${untrustedFile} is ignored because the project is not trusted. Start ${APP_NAME} in the project to trust it.`
 			: undefined;
 	const credentials = options.credentials ?? new McpOAuthCredentialStore();
 	const providerToken = options.providerToken ?? createProviderTokenReader(options.agentDir);
@@ -255,6 +319,22 @@ export async function runMcpCommand(args: string[], options: McpCommandOptions):
 				return 1;
 			}
 			return list(loaded, parsed.values.has("json"), untrustedNote, options, credentials, providerToken, log);
+		}
+		case "get": {
+			const parsed = parseOptions(rest, { json: "flag" }, error);
+			if (!parsed) return 1;
+			const [name, ...extra] = parsed.positional;
+			return runGetServerCommand({
+				name,
+				extraCount: extra.length,
+				json: parsed.values.has("json"),
+				loaded,
+				untrustedNote,
+				helpHint: HELP_HINT,
+				describeTransport,
+				log,
+				error,
+			});
 		}
 		case "login":
 		case "logout": {
@@ -538,9 +618,10 @@ async function list(
 			} catch {
 				// The connection records the state and error.
 			}
+			const visibleTools = connection.tools.filter(isMcpToolModelVisible);
 			report.state = connection.state;
-			report.tools = connection.tools.map((tool) => tool.name);
-			const overrides = connection.tools.flatMap((tool) => {
+			report.tools = visibleTools.map((tool) => tool.name);
+			const overrides = visibleTools.flatMap((tool) => {
 				const exposure = getMcpToolExposure(entry.config, tool.name);
 				return exposure === report.exposure ? [] : [[tool.name, exposure] as const];
 			});
@@ -612,7 +693,9 @@ async function login(
 	// Connecting first answers whether a sign-in is needed and records the server's challenge.
 	try {
 		await connection.getClient();
-		log(`Already signed in to MCP server "${name}" (${connection.tools.length} tools).`);
+		log(
+			`Already signed in to MCP server "${name}" (${connection.tools.filter(isMcpToolModelVisible).length} tools).`,
+		);
 		return 0;
 	} catch {
 		if (connection.state !== "needs-auth") {
@@ -653,7 +736,7 @@ async function login(
 		error(`Signed in, but ${errorMessage(connectError)}`);
 		return 1;
 	}
-	log(`Signed in to MCP server "${name}" (${connection.tools.length} tools).`);
+	log(`Signed in to MCP server "${name}" (${connection.tools.filter(isMcpToolModelVisible).length} tools).`);
 	return 0;
 }
 

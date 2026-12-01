@@ -1,7 +1,7 @@
 /** UI do nycode: editor (nome, ?, vim), acessibilidade, título/foco, /diff e /btw. Painel de subagentes: fleet-ui do subagent. */
 
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import a11y from "./a11y.ts";
+import a11y from "../_shared/ui/a11y.ts";
 import btw from "./btw.ts";
 import diff from "./diff.ts";
 import editor from "./editor.ts";

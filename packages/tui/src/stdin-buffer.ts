@@ -311,8 +311,8 @@ export type StdinBufferOptions = {
 	 */
 	pasteTimeout?: number;
 	/**
-	 * Maximum characters buffered in an unterminated bracketed paste before
-	 * flushing and exiting paste mode (default: 4 MiB).
+	 * Maximum characters kept from a bracketed paste (default: 4 MiB). Content
+	 * past it is discarded until the end marker or pasteTimeout, never emitted as input.
 	 */
 	maxPasteSize?: number;
 };
@@ -335,6 +335,8 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 	private readonly maxPasteSize: number;
 	private pasteMode: boolean = false;
 	private pasteBuffer: string = "";
+	/** First maxPasteSize characters of a paste that overflowed; the rest is dropped. */
+	private pasteOverflow: string | undefined;
 	private pendingKittyPrintableCodepoint: number | undefined;
 
 	constructor(options: StdinBufferOptions = {}) {
@@ -433,9 +435,11 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 	private processPasteBuffer(): void {
 		const endIndex = findPasteEndIndex(this.pasteBuffer);
 		if (endIndex === -1) {
-			if (this.pasteBuffer.length >= this.maxPasteSize) {
-				this.completeUnterminatedPaste();
-				return;
+			// Overflow never ends paste mode: bytes of the same paste must not reach input as keystrokes.
+			if (this.pasteBuffer.length > this.maxPasteSize) {
+				this.pasteOverflow ??= this.pasteBuffer.slice(0, this.maxPasteSize);
+				// Keep only a possible split end marker.
+				this.pasteBuffer = this.pasteBuffer.slice(-(BRACKETED_PASTE_END.length - 1));
 			}
 			this.timeout = setTimeout(() => {
 				this.timeout = null;
@@ -445,11 +449,7 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 		}
 
 		const remaining = this.pasteBuffer.slice(endIndex + BRACKETED_PASTE_END.length);
-		if (
-			remaining.length > 0 &&
-			!remaining.startsWith(BRACKETED_PASTE_START) &&
-			this.pasteBuffer.length < this.maxPasteSize
-		) {
+		if (remaining.length > 0 && !remaining.startsWith(BRACKETED_PASTE_START)) {
 			// Trailing bytes after an end marker in the same chunk may be pasted
 			// content after an embedded spoofed `\x1b[201~` whose real closing
 			// marker arrives in the next chunk. Wait briefly before closing paste.
@@ -467,10 +467,7 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 		if (!this.pasteMode) {
 			return;
 		}
-		const pastedContent = this.pasteBuffer
-			.slice(0, this.maxPasteSize)
-			.replaceAll(BRACKETED_PASTE_START, "")
-			.replaceAll(BRACKETED_PASTE_END, "");
+		const pastedContent = this.takePasteContent(this.pasteBuffer);
 
 		this.pasteMode = false;
 		this.pasteBuffer = "";
@@ -479,14 +476,18 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 		this.emit("paste", pastedContent);
 	}
 
+	/** The overflow head if the paste overflowed, else `raw` without markers, capped at maxPasteSize. */
+	private takePasteContent(raw: string): string {
+		const content = this.pasteOverflow ?? raw.slice(0, this.maxPasteSize);
+		this.pasteOverflow = undefined;
+		return content.replaceAll(BRACKETED_PASTE_START, "").replaceAll(BRACKETED_PASTE_END, "");
+	}
+
 	private completePasteAt(endIndex: number): void {
 		if (!this.pasteMode || endIndex === -1) {
 			return;
 		}
-		const pastedContent = this.pasteBuffer
-			.slice(0, endIndex)
-			.replaceAll(BRACKETED_PASTE_START, "")
-			.replaceAll(BRACKETED_PASTE_END, "");
+		const pastedContent = this.takePasteContent(this.pasteBuffer.slice(0, endIndex));
 		const remaining = this.pasteBuffer.slice(endIndex + BRACKETED_PASTE_END.length);
 
 		this.pasteMode = false;
@@ -535,6 +536,7 @@ export class StdinBuffer extends EventEmitter<StdinBufferEventMap> {
 		this.buffer = "";
 		this.pasteMode = false;
 		this.pasteBuffer = "";
+		this.pasteOverflow = undefined;
 		this.pendingKittyPrintableCodepoint = undefined;
 	}
 

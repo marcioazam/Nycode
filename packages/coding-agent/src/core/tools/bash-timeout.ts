@@ -20,11 +20,15 @@ const envSeconds = (raw: string | undefined): number | undefined => {
 	return raw?.trim() && Number.isFinite(ms) && ms > 0 ? ms / 1000 : undefined;
 };
 
-/** Timeout to apply, in seconds: the default when missing or invalid, the cap when above it. Claude Code's
- * BASH_DEFAULT_TIMEOUT_MS replaces the default and BASH_MAX_TIMEOUT_MS the cap, whose effective value is the larger
+/** Timeout to apply, in seconds: the default (`tools.timeouts.bash` or 600 s) when missing or invalid, the cap when
+ * above it. Claude Code's BASH_DEFAULT_TIMEOUT_MS replaces the default and BASH_MAX_TIMEOUT_MS the cap, whose effective value is the larger
  * of the two. */
-export function decideTimeout(timeout: number | undefined, env: NodeJS.ProcessEnv = process.env): number {
-	const fallback = envSeconds(env.BASH_DEFAULT_TIMEOUT_MS) ?? DEFAULT_TIMEOUT_S;
+export function decideTimeout(
+	timeout: number | undefined,
+	env: NodeJS.ProcessEnv = process.env,
+	defaultSeconds = DEFAULT_TIMEOUT_S,
+): number {
+	const fallback = envSeconds(env.BASH_DEFAULT_TIMEOUT_MS) ?? defaultSeconds;
 	const cap = Math.max(fallback, envSeconds(env.BASH_MAX_TIMEOUT_MS) ?? MAX_TIMEOUT_S);
 	if (timeout === undefined || !Number.isFinite(timeout) || timeout <= 0) return fallback;
 	return Math.min(timeout, cap);
@@ -76,8 +80,9 @@ export function applyBashTimeout(
 	timeout: number | undefined,
 	toolCallId: string,
 	backgroundOnTimeout: boolean,
+	defaultSeconds = DEFAULT_TIMEOUT_S,
 ): { command: string; timeout: number } {
-	const t = decideTimeout(timeout);
+	const t = decideTimeout(timeout, process.env, defaultSeconds);
 	// Claude Code: CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 stops a command at its timeout.
 	if (
 		backgroundOnTimeout &&

@@ -6,7 +6,7 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { resetCapabilitiesCache, setCapabilities } from "@nycode/tui";
 import { afterEach, test, vi } from "vitest";
-import * as __m3 from "../../../../../src/extensions/ui/a11y.ts";
+import * as __m3 from "../../../../../src/extensions/_shared/ui/a11y.ts";
 import * as __m1 from "../../../../../src/extensions/ui-visual/motion/marcas.ts";
 import * as __m2 from "../../../../../src/extensions/ui-visual/motion/vivo.ts";
 import * as __r4 from "./base.ts";

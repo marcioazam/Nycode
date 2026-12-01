@@ -38,14 +38,15 @@ import {
 	RESERVA,
 	SINK,
 	SUBS,
-	type SubagenteEvento,
 	seguro,
 	VIGIA_MS,
 } from "./base.ts";
 import { caminhosDiagnostico, registrarContexto } from "./contexto.ts";
 import { type Achado, formatarDoctor, verificar } from "./doctor.ts";
-import { criarExportador, lerHeaders } from "./observabilidade/exportar.ts";
+import { createRawApiBodyCapture } from "./observabilidade/body-capture.ts";
 import { criarFio } from "./observabilidade/fio.ts";
+import { criarExportadorSessao, registrarEventosTrilha, registrarHookNaTrilha } from "./observabilidade/otel-config.ts";
+import { createOtlpMetricsBuffer } from "./observabilidade/schema.ts";
 import {
 	type Attrs,
 	criarDetector,
@@ -78,8 +79,9 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 	let sessao: string | undefined;
 	const reg = criarRegistro({ agora, arquivo: filho ? undefined : caminhoLog, sessao: () => sessao });
 	let achados: Achado[] | undefined;
-	let exp: ReturnType<typeof criarExportador> | undefined;
+	let exp: ReturnType<typeof criarExportadorSessao> | undefined;
 	let sessaoExp: string | undefined;
+	const metricasBuf = createOtlpMetricsBuffer(agora);
 
 	// Trilha: uma por processo; o filho herda o trace id de TRACEPARENT, o pai publica o seu para os filhos.
 	const trilha = criarTrilha({
@@ -314,26 +316,34 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			msg: mensagem(err),
 			detalhe: err instanceof Error ? err.stack : undefined,
 		});
-	/** Hook de comando (patch do nycode, via sink) vira evento da trilha; stderr só no arquivo local e no painel.
-	 * O registro da falha aponta para esse evento (`spanId`). */
-	const hookParaTrilha = (e: Entrada, d: Record<string, unknown>) => {
-		const a: Attrs = {};
-		if (typeof d.comando === "string") a["nycode.hook.command"] = redigir(d.comando).slice(0, 500);
-		if (typeof d.code === "number") a["nycode.hook.exit_code"] = d.code;
-		if (typeof d.durMs === "number") a["nycode.hook.duration_ms"] = d.durMs;
-		if (typeof d.timedOut === "boolean") a["nycode.hook.timed_out"] = d.timedOut;
-		if (e.detalhe) a["nycode.hook.stderr"] = redigir(e.detalhe).slice(0, MAX_LINHA);
-		const nome = `nycode.hook ${typeof d.evento === "string" ? d.evento : "hook"}`;
-		const erro = e.sev >= 13 ? redigir(e.msg).slice(0, 300) : undefined;
-		// Duração real do hook (medida no patch do nycode): o span cobre o intervalo, não um instante.
-		e.spanId = (
-			typeof d.durMs === "number" && d.durMs >= 0
-				? trilha.medido(nome, d.durMs, a, erro)
-				: trilha.evento(nome, a, erro)
-		).spanId;
-	};
+	const hookParaTrilha = (e: Entrada, d: Record<string, unknown>) => registrarHookNaTrilha(trilha, e, d);
 
-	const fio = criarFio({ trilha, spansChat, pai, reportarModelo });
+	const bodyCapture = createRawApiBodyCapture(env, {
+		now: agora,
+		onWarn: (msg) => capturar({ sev: 13, fonte: "otlp", tipo: "body-capture", msg }),
+	});
+	const fio = criarFio({
+		trilha,
+		spansChat,
+		pai,
+		reportarModelo,
+		nycode,
+		metricas: metricasBuf.typed,
+		filho,
+		agora,
+		registrarLog: (record) => exp?.enfileirarLog(record),
+		bodyCapture,
+	});
+	if (bodyCapture) {
+		nycode.on("before_provider_request", (e) => {
+			try {
+				bodyCapture.recordRequest(e.payload);
+			} catch {
+				// Body capture is best-effort diagnostics; it never fails a provider request.
+			}
+			return undefined;
+		});
+	}
 
 	const descarregar = () => {
 		try {
@@ -345,22 +355,16 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		if (exp && sessaoExp === sessao) return;
 		descarregar();
 		sessaoExp = sessao;
-		const recurso: Record<string, string> = { "service.name": "nycode", "nycode.subagent": filho ? "1" : "0" };
-		const versao = deps.versao ?? VERSION;
-		if (versao) recurso["service.version"] = versao;
-		if (sessao) recurso["nycode.session.id"] = sessao;
-		if (filho && /^[\w-]{1,40}$/.test(env.NYCODE_FLEET_RUN_ID ?? ""))
-			recurso["nycode.run.id"] = env.NYCODE_FLEET_RUN_ID as string;
-		exp = criarExportador({
-			arquivo: caminhoTrilha,
-			endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT,
-			headers: lerHeaders(env.OTEL_EXPORTER_OTLP_HEADERS),
-			recurso,
+		exp = criarExportadorSessao({
+			env,
+			agentDir,
+			caminhoTrilha,
+			filho,
+			versao: deps.versao ?? VERSION,
+			sessao,
 			fetch: deps.fetch,
-			filtro: (s) => {
-				const { "nycode.hook.stderr": _omitido, ...attrs } = s.attrs;
-				return { ...s, attrs };
-			},
+			now: agora,
+			coletarMetricas: () => metricasBuf.flush(),
 			aoFalhar: (m) => capturar({ sev: 13, fonte: "otlp", tipo: "exportar", msg: m }),
 		});
 	};
@@ -410,6 +414,9 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 		try {
 			prepararExportador();
 			trilha.evento("session_start", { "nycode.subagent": filho });
+			metricasBuf.typed
+				.counter("nycode.session.count")
+				.add(1, { start_type: fresco ? "startup" : "resume", subagent: filho });
 			if (vigia === undefined) {
 				vigia = relogio.setInterval(vigiar, VIGIA_MS);
 				(vigia as { unref?: () => void } | undefined)?.unref?.(); // nunca segura o processo aberto
@@ -505,65 +512,7 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 			vigiar();
 		}),
 	);
-	nycode.on(
-		"model_select",
-		seguro((e) => {
-			trilha.evento("model_select", {
-				"nycode.model": eventoModelo(e?.model),
-				"nycode.model.source": String(e?.source ?? ""),
-			});
-		}),
-	);
-	nycode.on(
-		"thinking_level_select",
-		seguro((e) => {
-			trilha.evento("thinking_level_select", {
-				"nycode.effort": String(e?.level ?? ""),
-				"nycode.effort.previous": String(e?.previousLevel ?? ""),
-			});
-		}),
-	);
-	// Só o tamanho do texto: o conteúdo do prompt nunca entra na trilha.
-	nycode.on(
-		"input",
-		seguro((e) => {
-			trilha.evento("input", {
-				"nycode.input.chars": typeof e?.text === "string" ? e.text.length : 0,
-				"nycode.input.source": String(e?.source ?? ""),
-			});
-		}),
-	);
-	nycode.on(
-		"session_compact",
-		seguro((e) => {
-			trilha.evento("session_compact", {
-				"nycode.compact.reason": String(e?.reason ?? ""),
-				"nycode.compact.will_retry": e?.willRetry === true,
-			});
-		}),
-	);
-
-	// D11 (docs/sync-observabilidade.md): o ciclo de cada agente no canal do nycode vira evento persistente da trilha, com os ids que ligam
-	// agente ↔ chamada `subagent` (gen_ai.tool.call.id) ↔ run (nycode.run.id) ↔ etapa do plano (nycode.plan.step, heurístico). Sem prompt nem saída.
-	nycode.events?.on(
-		"nycode:subagent",
-		seguro((dado) => {
-			const e = dado as SubagenteEvento;
-			if (e?.phase !== "start" && e?.phase !== "stop") return;
-			const attrs: Attrs = {
-				"nycode.run.id": String(e.agentId ?? ""),
-				"nycode.subagent.type": String(e.agentType ?? ""),
-			};
-			if (typeof e.toolCallId === "string") attrs["gen_ai.tool.call.id"] = e.toolCallId;
-			if (typeof e.planStep === "number") attrs["nycode.plan.step"] = e.planStep;
-			if (e.phase === "stop") {
-				if (typeof e.state === "string") attrs["nycode.run.state"] = e.state;
-				if (typeof e.exitCode === "number") attrs["nycode.run.exit_code"] = e.exitCode;
-				if (e.partial === true) attrs["nycode.run.partial"] = true;
-			}
-			trilha.evento(`nycode.subagent ${e.phase}`, attrs);
-		}),
-	);
+	registrarEventosTrilha(nycode, trilha);
 
 	// Escalada do `tool-em-laco`: a mesma chamada repetida N vezes (resultado já visto) é bloqueada com recado ao modelo.
 	const laco = criarGuardaLaco(lerLimiteLaco(env));
@@ -598,6 +547,13 @@ export function montar(nycode: ExtensionAPI, deps: Deps = {}): void {
 					e?.isError ? "erro na ferramenta" : undefined,
 				);
 			}
+			const toolName = String(e?.toolName ?? "ferramenta");
+			const isError = e?.isError === true;
+			metricasBuf.typed.counter("nycode.tool.calls").add(1, { "tool.name": toolName, is_error: isError });
+			if (typeof e?.durationMs === "number")
+				metricasBuf.typed
+					.histogram("nycode.tool.duration_ms")
+					.record(e.durationMs, { "tool.name": toolName, is_error: isError });
 		} catch {}
 		try {
 			if (e?.isError) {

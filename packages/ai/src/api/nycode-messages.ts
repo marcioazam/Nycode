@@ -429,6 +429,10 @@ export const stream: StreamFunction<"nycode-messages", NycodeMessagesOptions> = 
 				throw new Error(`No API key provided for provider "${model.provider}"`);
 			}
 
+			const base = new URL(model.baseUrl);
+			if (base.username || base.password) {
+				throw new Error(`Provider "${model.provider}" baseUrl must not embed URL credentials`);
+			}
 			const url = new URL(`${model.baseUrl.replace(/\/+$/u, "")}/messages`);
 			if (options?.debug) {
 				url.searchParams.set("debug", "1");
@@ -463,6 +467,7 @@ export const stream: StreamFunction<"nycode-messages", NycodeMessagesOptions> = 
 					options?.headers,
 				),
 				body: JSON.stringify(payload),
+				redirect: "error",
 				signal: options?.signal,
 			});
 

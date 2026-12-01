@@ -15,6 +15,8 @@ import { findWordBackward, findWordForward } from "../word-navigation.ts";
 
 const segmenter = getGraphemeSegmenter();
 
+const graphemeCount = (text: string): number => [...segmenter.segment(text)].length;
+
 interface InputState {
 	value: string;
 	cursor: number;
@@ -36,6 +38,8 @@ export class Input implements Component, Focusable {
 	private readonly placeholder: string;
 	private readonly placeholderStyle: (text: string) => string;
 	private renderedStartColumn = 0;
+	/** Render each character as this string (for secrets); the value itself is unchanged. */
+	public mask?: string;
 	public onSubmit?: (value: string) => void;
 	public onEscape?: () => void;
 
@@ -427,6 +431,9 @@ export class Input implements Component, Focusable {
 	}
 
 	render(width: number): string[] {
+		// A masked input (secrets) renders one mask character per grapheme and never the value itself.
+		const value = this.mask === undefined ? this.value : this.mask.repeat(graphemeCount(this.value));
+		const cursor = this.mask === undefined ? this.cursor : graphemeCount(this.value.slice(0, this.cursor));
 		// Calculate visible window
 		const availableWidth = width - visibleWidth(this.prompt);
 
@@ -434,7 +441,7 @@ export class Input implements Component, Focusable {
 			return [truncateToWidth(this.prompt, width, "")];
 		}
 
-		if (this.value.length === 0 && this.placeholder) {
+		if (value.length === 0 && this.placeholder) {
 			const placeholder = truncateToWidth(this.placeholder, availableWidth, "");
 			const graphemes = [...segmenter.segment(placeholder)];
 			const atCursor = graphemes[0]?.segment ?? " ";
@@ -447,18 +454,18 @@ export class Input implements Component, Focusable {
 		}
 
 		let visibleText = "";
-		let cursorDisplay = this.cursor;
+		let cursorDisplay = cursor;
 		this.renderedStartColumn = 0;
-		const totalWidth = visibleWidth(this.value);
+		const totalWidth = visibleWidth(value);
 
 		if (totalWidth < availableWidth) {
 			// Everything fits (leave room for cursor at end)
-			visibleText = this.value;
+			visibleText = value;
 		} else {
 			// Need horizontal scrolling
 			// Reserve one column for cursor if it's at the end
-			const scrollWidth = this.cursor === this.value.length ? availableWidth - 1 : availableWidth;
-			const cursorCol = visibleWidth(this.value.slice(0, this.cursor));
+			const scrollWidth = cursor === value.length ? availableWidth - 1 : availableWidth;
+			const cursorCol = visibleWidth(value.slice(0, cursor));
 
 			if (scrollWidth > 0) {
 				const halfWidth = Math.floor(scrollWidth / 2);
@@ -476,8 +483,8 @@ export class Input implements Component, Focusable {
 				}
 
 				this.renderedStartColumn = startCol;
-				visibleText = sliceByColumn(this.value, startCol, scrollWidth, true);
-				const beforeCursor = sliceByColumn(this.value, startCol, Math.max(0, cursorCol - startCol), true);
+				visibleText = sliceByColumn(value, startCol, scrollWidth, true);
+				const beforeCursor = sliceByColumn(value, startCol, Math.max(0, cursorCol - startCol), true);
 				cursorDisplay = beforeCursor.length;
 			} else {
 				visibleText = "";

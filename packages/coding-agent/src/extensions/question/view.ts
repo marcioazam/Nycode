@@ -2,6 +2,7 @@
 
 import { type Editor, Text, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
+import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import {
 	batchHeader,
 	type EditKind,
@@ -10,7 +11,6 @@ import {
 	type Tab,
 	tabsLine,
 } from "../_shared/ui/question-nav.ts";
-import { sanitizarTextoPlano } from "../ui/a11y.ts";
 import { type DisplayOption, matchMultiSelectIndices } from "./types.ts";
 
 const safeLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");

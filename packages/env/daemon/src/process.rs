@@ -127,6 +127,9 @@ pub fn run(
         Ok(group) => group,
         Err(error) => return Err(abandon(child, error)),
     };
+    if let Err(error) = sys::resume(&child) {
+        return Err(abandon(child, error));
+    }
     // Like a full pipe: a program that writes faster than the link waits.
     let gate = Gate::new(output);
     let stdout = child.stdout.take().unwrap();

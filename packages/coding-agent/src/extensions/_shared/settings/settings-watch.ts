@@ -6,6 +6,7 @@
  */
 
 import * as fs from "node:fs";
+import * as path from "node:path";
 import { errorMessage, parseNumericEnv } from "../util/values.ts";
 
 // Captured at module load: the poll must run on real time even under a test's
@@ -15,9 +16,25 @@ const DEFAULT_POLL_INTERVAL_MS = 2000;
 const realSetInterval = globalThis.setInterval;
 const realClearInterval = globalThis.clearInterval;
 
-/** One file's content, or undefined when absent or unreadable. */
+/** One file's content (or a directory's sorted *.json contents), or undefined when absent or unreadable. */
 function snapshot(file: string): string | undefined {
 	try {
+		const stat = fs.statSync(file);
+		if (stat.isDirectory()) {
+			const entries = fs
+				.readdirSync(file)
+				.filter((name) => name.endsWith(".json") && !name.startsWith("."))
+				.sort((a, b) => a.localeCompare(b, "en"));
+			return entries
+				.map((name) => {
+					try {
+						return `${name}:${fs.readFileSync(path.join(file, name), "utf-8")}`;
+					} catch {
+						return `${name}:`;
+					}
+				})
+				.join("\0");
+		}
 		return fs.readFileSync(file, "utf-8");
 	} catch {
 		return undefined;

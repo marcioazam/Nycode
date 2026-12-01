@@ -308,13 +308,47 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 	/**
 	 * Tool execution mode.
 	 * - "sequential": execute tool calls one by one
-	 * - "parallel": preflight tool calls sequentially, then execute allowed tools concurrently;
-	 *   emit `tool_execution_end` in tool completion order after each tool is finalized,
-	 *   then emit tool-result message artifacts later in assistant source order
+	 * - "parallel": preflight tool calls sequentially within each contiguous parallel span, then execute
+	 *   allowed tools concurrently up to `maxParallelToolCalls`; emit `tool_execution_end` in tool
+	 *   completion order after each tool is finalized, and emit tool-result message artifacts in
+	 *   assistant source order per span. Tools with `executionMode === "sequential"` act as barriers
+	 *   between parallel spans rather than forcing the entire batch to run sequentially.
 	 *
 	 * Default: "parallel"
 	 */
 	toolExecution?: ToolExecutionMode;
+
+	/**
+	 * Maximum number of concurrent tool executions within a parallel span.
+	 * Default: 10. Values < 1 are clamped to 1.
+	 */
+	maxParallelToolCalls?: number;
+
+	/**
+	 * Group contiguous runs of parallel-safe vs `executionMode: "sequential"` tool calls within a
+	 * single assistant turn so read-only neighbors run concurrently while sequential tools stay
+	 * serialized in exact source order. Default: true.
+	 */
+	mixedBatchGrouping?: boolean;
+
+	/**
+	 * Emit a non-blocking `<system-reminder>` warning on the toolResult when the model issues at
+	 * least `loopWarningThreshold` identical consecutive `(toolName, canonicalArgs)` calls in a loop.
+	 * Default: true (unless `NYCODE_DISABLE_LOOP_WARNING=1`).
+	 */
+	enableLoopWarning?: boolean;
+
+	/** Consecutive identical tool-call count before emitting a loop warning. Default: 3. */
+	loopWarningThreshold?: number;
+
+	/** Maximum loop warnings emitted within a single loop run. Default: 3. */
+	maxLoopWarnings?: number;
+
+	/**
+	 * Maximum automatic continuation turns injected when an assistant response stops with
+	 * `stopReason === "length"` and zero tool calls. Default: 0 (or 3 when `NYCODE_OUTPUT_TOKEN_CONTINUE=1`).
+	 */
+	maxOutputTokenContinuations?: number;
 
 	/**
 	 * Called before a tool is executed, after arguments have been validated.
@@ -508,7 +542,16 @@ export interface AgentTool<TParameters extends object = object, TDetails = any> 
 	 * If omitted, the default execution mode applies.
 	 */
 	executionMode?: ToolExecutionMode;
+	/**
+	 * Ordering inside a parallel batch. "exclusive" waits for every earlier call of the batch and
+	 * holds back every later one (a barrier, for tools with side effects); "shared" (default) runs
+	 * alongside other shared calls. Ignored when the batch runs sequentially.
+	 */
+	concurrency?: ToolConcurrency;
 }
+
+/** Ordering of a tool call inside a parallel batch; see {@link AgentTool.concurrency}. */
+export type ToolConcurrency = "shared" | "exclusive";
 
 /** Context snapshot passed into the low-level agent loop. */
 export interface AgentContext {

@@ -16,8 +16,9 @@ import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
 
 type Block = { cache_control?: { type?: string; ttl?: string } };
 
-/** Whether the prefix gets the 1h ttl for this session: the key says on/off/auto, subagents never. */
+/** Whether the prefix gets the 1h ttl for this session: the key says on/off/auto, subagents never unless forked from a 1h parent. */
 export function enabled(hasUI: boolean, setting: boolean | "auto", env: Env): boolean {
+	if (env.NYCODE_FORK_PREFIX_1H === "1") return true;
 	if (setting === false || env.NYCODE_SUBAGENT === "1") return false;
 	return setting === true || hasUI;
 }

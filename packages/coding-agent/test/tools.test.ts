@@ -95,10 +95,11 @@ describe("Coding Agent Tools", () => {
 
 			const result = await readTool.execute("test-call-1", { path: testFile });
 
-			expect(getTextOutput(result)).toBe(content);
+			expect(getTextOutput(result)).toBe("1\tHello, world!\n2\tLine 2\n3\tLine 3");
 			// No truncation message since file fits within limits
 			expect(getTextOutput(result)).not.toContain("Use offset=");
-			expect(result.details).toBeUndefined();
+			// details carries only the read range (audit finding 8 read-supersede), no truncation.
+			expect(result.details).toEqual({ range: { absolutePath: testFile, startLine: 1, endLine: 3, totalLines: 3 } });
 			expect(result.structuredContent).toBe(content);
 		});
 
@@ -1081,7 +1082,9 @@ describe("Coding Agent Tools", () => {
 				limit: 1000,
 			});
 
-			expect(getTextOutput(result)).toContain("[50.0KB limit reached]");
+			// The full output spills to a file (Achado 09); the notice names it.
+			expect(getTextOutput(result)).toMatch(/\[50\.0KB limit reached\. Full output: [^\]]+\]/);
+			expect(readFileSync(result.details!.fullOutputPath!, "utf8").split("\n")).toHaveLength(105);
 			expect(result.details?.truncation?.totalLines).toBe(105);
 		});
 
@@ -1388,7 +1391,7 @@ describe("Coding Agent Tools", () => {
 			expect(result.details?.truncation).toEqual({ ...expected, content: result.details?.truncation?.content });
 			expect(result.details?.truncation?.content.split("\n")).toHaveLength(expected.outputLines);
 			expect(result.details?.resultLimitReached).toBeUndefined();
-			expect(getTextOutput(result)).toMatch(/\n\n\[50\.0KB limit reached\]$/);
+			expect(getTextOutput(result)).toMatch(/\n\n\[50\.0KB limit reached\. Full output: [^\]]+\]$/);
 		});
 
 		it("should ask custom glob operations for one result past the limit", async () => {

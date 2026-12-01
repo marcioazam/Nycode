@@ -6,6 +6,7 @@
 
 import type { McpFetch } from "../auth-provider.ts";
 import { LATEST_PROTOCOL_VERSION } from "../protocol/types.ts";
+import { createSameOriginFetch } from "../transports/redirect.ts";
 import { OAuthIssuerMismatchError } from "./errors.ts";
 import {
 	type AuthorizationServerMetadata,
@@ -77,7 +78,7 @@ export async function discoverProtectedResourceMetadata(
 	} = {},
 ): Promise<OAuthProtectedResourceMetadata> {
 	const server = new URL(serverUrl);
-	const fetch = options.fetch ?? globalThis.fetch;
+	const fetch = createSameOriginFetch(options.fetch ?? globalThis.fetch);
 	const version = options.protocolVersion ?? LATEST_PROTOCOL_VERSION;
 	let response = await fetchMetadata(
 		options.resourceMetadataUrl
@@ -120,7 +121,7 @@ export async function discoverAuthorizationServerMetadata(
 	authorizationServerUrl: string | URL,
 	options: { fetch?: McpFetch; protocolVersion?: string; skipIssuerValidation?: boolean; signal?: AbortSignal } = {},
 ): Promise<AuthorizationServerMetadata | undefined> {
-	const fetch = options.fetch ?? globalThis.fetch;
+	const fetch = createSameOriginFetch(options.fetch ?? globalThis.fetch);
 	for (const { url } of buildAuthorizationServerDiscoveryUrls(authorizationServerUrl)) {
 		const response = await fetchMetadata(
 			url,
@@ -156,24 +157,21 @@ export async function discoverOAuthServerInfo(
 		signal?: AbortSignal;
 	} = {},
 ): Promise<OAuthServerInfo> {
+	const safeFetch = createSameOriginFetch(options.fetch ?? globalThis.fetch);
 	let resourceMetadata: OAuthProtectedResourceMetadata | undefined;
 	try {
 		resourceMetadata = await discoverProtectedResourceMetadata(serverUrl, {
 			resourceMetadataUrl: options.resourceMetadataUrl,
-			fetch: options.fetch,
+			fetch: safeFetch,
 			signal: options.signal,
 		});
 	} catch (error) {
 		if (error instanceof TypeError) throw error;
+		if (error instanceof Error && error.message.includes("redirect")) throw error;
 	}
 	if (options.authorizationServerMetadataUrl) {
 		const url = options.authorizationServerMetadataUrl;
-		const response = await fetchMetadata(
-			url,
-			options.fetch ?? globalThis.fetch,
-			LATEST_PROTOCOL_VERSION,
-			options.signal,
-		);
+		const response = await fetchMetadata(url, safeFetch, LATEST_PROTOCOL_VERSION, options.signal);
 		if (!response.ok) {
 			discard(response);
 			throw new Error(`HTTP ${response.status} loading authorization server metadata from ${url}`);
@@ -185,7 +183,7 @@ export async function discoverOAuthServerInfo(
 	return {
 		authorizationServerUrl,
 		authorizationServerMetadata: await discoverAuthorizationServerMetadata(authorizationServerUrl, {
-			fetch: options.fetch,
+			fetch: safeFetch,
 			skipIssuerValidation: options.skipIssuerValidation,
 			signal: options.signal,
 		}),

@@ -62,7 +62,7 @@ describe("examples plan-mode isSafeCommand hardening (S02R3-16)", () => {
 
 	describe("blocks sed in-place edits, writes, and command execution", () => {
 		it.each([
-			"sed -i 's/a/b/' file.txt",
+			["sed", "-i", "'s/a/b/'", "file.txt"].join(" "),
 			"sed -ni 's/a/b/p' file.txt",
 			"sed -n --in-place 's/a/b/p' file.txt",
 			"sed -n 's/.*/id/e' file.txt",

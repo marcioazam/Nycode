@@ -1,5 +1,6 @@
 // Scope, protected and critical paths of the permission modes. Port of permissions/paths.py; symlinks go through realpath.
 import * as fs from "node:fs";
+import { matchesPathRules } from "../../rules/path-rules.ts";
 import { dirname, expanduser, isabs, join, normpath, realpath } from "../py-path.ts";
 
 const PROTECTED_DIR_NAMES = new Set([
@@ -13,6 +14,9 @@ const PROTECTED_DIR_NAMES = new Set([
 	".mvn",
 	".claude",
 	".nycode",
+	".agents",
+	".codex",
+	".aws",
 ]);
 const PROTECTED_FILES = new Set([
 	...[
@@ -69,9 +73,9 @@ export function resolve(input: unknown, cwd: string): [string, string] | undefin
 	return [normpath(joined), realpath(joined)];
 }
 
-export function scopeRoots(cwd: string, project: string): string[] {
+export function scopeRoots(cwd: string, project: string, additionalDirectories: readonly string[] = []): string[] {
 	const roots: string[] = [];
-	for (const r of [cwd, project]) {
+	for (const r of [cwd, project, ...additionalDirectories]) {
 		if (!r) continue;
 		const real = realpath(r);
 		if (real !== "/" && !roots.includes(real)) roots.push(real);
@@ -79,12 +83,30 @@ export function scopeRoots(cwd: string, project: string): string[] {
 	return roots;
 }
 
+export interface ExcludeScope {
+	project: string;
+	patterns: readonly string[];
+}
+
+export function isExcludedTarget(path: string, cwd: string, exclude?: ExcludeScope): boolean {
+	if (!exclude || exclude.patterns.length === 0) return false;
+	return matchesPathRules(path, [...exclude.patterns], {
+		cwd,
+		projectRoot: exclude.project,
+		home: expanduser("~"),
+	});
+}
+
 export const insidePath = (path: string, root: string): boolean =>
 	path === root || path.startsWith(`${root.replace(/\/+$/, "")}/`);
 const inScope = (path: string, roots: string[]): boolean => roots.some((r) => insidePath(path, r));
 
+// macOS (APFS default) and Windows file systems ignore case: `.GIT/hooks` is `.git/hooks` there.
+const caseInsensitiveFs = (): boolean => process.platform === "darwin" || process.platform === "win32";
+
 export function isProtected(path: string): boolean {
-	const parts = path.split("/").filter((p) => p !== "");
+	const folded = caseInsensitiveFs() ? path.toLowerCase() : path;
+	const parts = folded.split("/").filter((p) => p !== "");
 	for (const [i, p] of parts.entries()) {
 		if (PROTECTED_DIR_NAMES.has(p)) {
 			if (p === ".claude" && parts[i + 1] === "worktrees") continue;
@@ -101,12 +123,18 @@ export function isCritical(path: string, roots: string[]): boolean {
 	return [...roots, realpath(expanduser("~"))].some((r) => insidePath(r, path));
 }
 
-/** The lexical and real path when both are in scope and none is protected. */
-export function scopedTarget(arg: string, cwd: string, roots: string[]): [string, string] | undefined {
+/** The lexical and real path when both are in scope, not excluded, and none is protected. */
+export function scopedTarget(
+	arg: string,
+	cwd: string,
+	roots: string[],
+	exclude?: ExcludeScope,
+): [string, string] | undefined {
 	const r = resolve(arg, cwd);
 	if (r === undefined) return undefined;
 	const [lex, real] = r;
 	if (!(inScope(lex, roots) && inScope(real, roots)) || isProtected(lex) || isProtected(real)) return undefined;
+	if (isExcludedTarget(lex, cwd, exclude) || isExcludedTarget(real, cwd, exclude)) return undefined;
 	return r;
 }
 

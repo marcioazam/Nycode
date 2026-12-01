@@ -113,7 +113,7 @@ describe("examples/extensions/ssh remote shell quoting (S02R3-2)", () => {
 		const readRes = await readTool.execute("r1", { path: relFile }, undefined, undefined, dummyCtx);
 		expect(existsSync(mFile)).toBe(false);
 		expect(existsSync(mFileBt)).toBe(false);
-		expect(readRes.content[0]).toEqual({ type: "text", text: "hello remote\nline 2" });
+		expect(readRes.content[0]).toEqual({ type: "text", text: "1\thello remote\n2\tline 2" });
 
 		// Remote edit (access + readFile + writeFile)
 		await editTool.execute(

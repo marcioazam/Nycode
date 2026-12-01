@@ -629,6 +629,7 @@ def _run_in_pgrp(
     """Run cmd in its own process group; kill it on timeout, pi budget cap, or cleanup."""
     if budget_usd is not None and budget_usd <= 0:
         return "", None, "", True
+    # nosemgrep: python.lang.compatibility.python36.python36-compatibility-Popen1 -- repo requires Python 3.11+
     proc = subprocess.Popen(
         cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, errors="replace", bufsize=1, start_new_session=True,

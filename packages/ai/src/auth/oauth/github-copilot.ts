@@ -3,9 +3,16 @@
  */
 
 import { GITHUB_COPILOT_MODELS } from "../../providers/github-copilot.models.ts";
+import {
+	MAX_CATALOG_RESPONSE_BYTES,
+	MAX_ERROR_RESPONSE_BYTES,
+	readBoundedErrorResponse,
+	readBoundedResponseJson,
+} from "../../utils/error-body.ts";
 import { sleep } from "../../utils/sleep.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
 import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
+import { isPositiveFiniteSeconds, redactOAuthText } from "./token-validation.ts";
 import { trustedHttpUrl } from "./trusted-url.ts";
 
 const decode = (s: string) => atob(s);
@@ -190,18 +197,21 @@ async function fetchGitHubCopilotModels(
 		retryPolicy,
 	);
 	if (!response.ok) {
-		throw new Error(`${response.status} ${response.statusText}: ${await response.text()}`);
+		const errorText = await readBoundedErrorResponse(response, { signal });
+		throw new Error(`${response.status} ${response.statusText}: ${redactOAuthText(errorText)}`);
 	}
-	return parseGitHubCopilotModelCatalog(await response.json(), allowPolicyFallback);
+	const rawCatalog = await readBoundedResponseJson(response, { maxBytes: MAX_CATALOG_RESPONSE_BYTES, signal });
+	return parseGitHubCopilotModelCatalog(rawCatalog, allowPolicyFallback);
 }
 
 async function fetchJson(url: string, init: RequestInit): Promise<unknown> {
 	const response = await fetch(url, init);
+	const signal = init.signal ?? undefined;
 	if (!response.ok) {
-		const text = await response.text();
+		const text = redactOAuthText(await readBoundedErrorResponse(response, { signal }));
 		throw new Error(`${response.status} ${response.statusText}: ${text}`);
 	}
-	return response.json();
+	return readBoundedResponseJson(response, { maxBytes: MAX_ERROR_RESPONSE_BYTES, signal });
 }
 
 async function startDeviceFlow(domain: string, signal: AbortSignal): Promise<DeviceCodeResponse> {
@@ -234,8 +244,8 @@ async function startDeviceFlow(domain: string, signal: AbortSignal): Promise<Dev
 		typeof deviceCode !== "string" ||
 		typeof userCode !== "string" ||
 		typeof verificationUri !== "string" ||
-		(interval !== undefined && typeof interval !== "number") ||
-		typeof expiresIn !== "number"
+		(interval !== undefined && (typeof interval !== "number" || !Number.isFinite(interval) || interval < 0)) ||
+		!isPositiveFiniteSeconds(expiresIn)
 	) {
 		throw new Error("Invalid device code response fields");
 	}
@@ -281,7 +291,12 @@ async function pollForGitHubAccessToken(
 				signal,
 			});
 
-			if (raw && typeof raw === "object" && typeof (raw as DeviceTokenSuccessResponse).access_token === "string") {
+			if (
+				raw &&
+				typeof raw === "object" &&
+				typeof (raw as DeviceTokenSuccessResponse).access_token === "string" &&
+				(raw as DeviceTokenSuccessResponse).access_token.trim().length > 0
+			) {
 				return { status: "complete", value: (raw as DeviceTokenSuccessResponse).access_token };
 			}
 
@@ -295,7 +310,7 @@ async function pollForGitHubAccessToken(
 					return { status: "slow_down", intervalSeconds: typeof interval === "number" ? interval : undefined };
 				}
 
-				const descriptionSuffix = description ? `: ${description}` : "";
+				const descriptionSuffix = description ? `: ${redactOAuthText(description)}` : "";
 				return { status: "failed", message: `Device flow failed: ${error}${descriptionSuffix}` };
 			}
 
@@ -328,7 +343,7 @@ async function refreshGitHubCopilotAccessToken(
 	const token = (raw as Record<string, unknown>).token;
 	const expiresAt = (raw as Record<string, unknown>).expires_at;
 
-	if (typeof token !== "string" || typeof expiresAt !== "number") {
+	if (typeof token !== "string" || token.trim().length === 0 || !isPositiveFiniteSeconds(expiresAt)) {
 		throw new Error("Invalid Copilot token response fields");
 	}
 
@@ -396,7 +411,7 @@ async function enableGitHubCopilotModel(
 		return false;
 	}
 	if (response.status === 429) {
-		throw new Error(`${response.status} ${response.statusText}: ${await response.text()}`);
+		throw new Error(`${response.status} ${response.statusText}: ${redactOAuthText(await response.text())}`);
 	}
 	return response.ok;
 }
