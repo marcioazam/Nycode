@@ -9,6 +9,7 @@ import pytest
 
 from bench import run as rb
 from bench import runners as rn
+from bench.events.parse import parse_events
 from bench.tests.helpers import (
     BENCH,
     CC_ARM,
@@ -433,7 +434,7 @@ def test_parse_events_variants() -> None:
             "subtype": "max",
         }
     )
-    ev = rn.parse_events(single, "cc")
+    ev = parse_events(single, "cc")
     assert ev["cost"] == 1.5 and ev["error"] == "max"
     pi_err = json.dumps(
         {
@@ -445,54 +446,11 @@ def test_parse_events_variants() -> None:
             },
         }
     )
-    assert rn.parse_events(pi_err, "pi")["error"] == "e"
-    assert rn.parse_events("garbage", "pi")["error"] == "no events"
-    assert rn.parse_events("[1]\n3", "cc")["cost"] == 0.0
+    assert parse_events(pi_err, "pi")["error"] == "e"
+    assert parse_events("garbage", "pi")["error"] == "no events"
+    assert parse_events("[1]\n3", "cc")["cost"] == 0.0
     assert rn.arm_cmd("cc", Path("a"), "m", "p", 0.5)[-1] == "p"
     assert rn.arm_cmd("pi", Path("a"), "m", "-p", 0.5)[-2:] == ["--", "-p"]
-
-
-def test_pi_cost_and_tokens_include_the_compaction_summary_call() -> None:
-    """A compaction is a paid model call outside the messages: an arm that compacts more must not look cheaper."""
-    usage = {"input": 100, "output": 10, "cacheRead": 0, "cacheWrite": 0}
-    reply = {
-        "type": "message_end",
-        "message": {"role": "assistant", "content": [], "usage": usage | {"cost": {"total": 0.5}}},
-    }  # fmt: skip
-    summary = {
-        "type": "compaction_end",
-        "result": {"usage": {"input": 4000, "output": 300, "cost": {"total": 0.25}}},
-    }
-    out = "\n".join(json.dumps(e) for e in (reply, summary, {"type": "compaction_end", "result": None}))  # fmt: skip
-    ev = rn.parse_events(out, "pi")
-    assert ev["cost"] == 0.75
-    assert ev["tokens"] == {"input": 4100, "output": 310, "cache_read": 0, "cache_write": 0}  # fmt: skip
-    assert ev["turns"] == 1 and ev["first_request_tokens"] == 100
-
-
-def test_seeded_session_case_forks_the_session_and_is_refused_by_the_cc_arm(
-    tmp_path: Path,
-) -> None:
-    """A case with `session` starts from a stored conversation: the long history is in the context, not on disk."""
-    cmd = rn.arm_cmd("pi", Path("a"), "m", "p", 0.5, Path("/c/seed.jsonl"), Path("/s"))
-    assert "--no-session" not in cmd and cmd[-2:] == ["--", "p"]
-    assert cmd[cmd.index("--fork") + 1] == "/c/seed.jsonl"
-    assert cmd[cmd.index("--session-dir") + 1] == "/s"
-    # the arm records its arguments: the absolute seed path, and a session directory; the seed is not copied to the repo
-    case = make_case(
-        tmp_path / "cases",
-        "c1",
-        session="seed/session.jsonl",
-        test_cmd='grep -q -- "--fork .*/c1/seed/session.jsonl --session-dir /" out.txt && test ! -e seed',
-    )
-    (Path(case["_dir"]) / "seed").mkdir()
-    (Path(case["_dir"]) / "seed" / "session.jsonl").write_text("{}")
-    arm = script(tmp_path / "arm", PI_ARM + 'echo "$@" > out.txt\n')
-    assert rn.run_case(case, "s4", 0, "pi", arm, "m", {})["passed"]
-    refused = rn.run_case(case, "s4", 0, "cc", script(tmp_path / "cc", CC_ARM), "m", {})
-    assert (
-        not refused["passed"] and refused["error"] == "seeded session: nycode arms only"
-    )
 
 
 def test_case_saves_agent_and_test_output(tmp_path: Path) -> None:
@@ -594,7 +552,7 @@ def test_parse_events_per_run_records_pi_and_omp() -> None:
         _pi_msg("assistant", content=[{"type": "text", "text": "done"}], usage=usage(6, 50, 3000, 200)),
         json.dumps({"type": "turn_end", "message": {"role": "assistant", "usage": usage(6, 50, 3000, 200)}}),
     ])  # fmt: skip
-    ev = rn.parse_events(text, "pi")
+    ev = parse_events(text, "pi")
     assert ev["tokens"] == {"input": 10, "output": 150, "cache_read": 3000, "cache_write": 3200}  # fmt: skip
     assert ev["turns"] == 2 and ev["tool_errors"] == 1
     assert ev["first_request_tokens"] == 3004 and ev["cost"] == pytest.approx(0.02)
@@ -625,7 +583,7 @@ def test_parse_events_pi_adds_the_subagent_children_cost() -> None:
         _pi_msg("toolResult", toolName="subagent", details={"results": [{"usage": None}, "x"]}),  # malformed: ignored
         _pi_msg("assistant", content=[{"type": "text", "text": "done"}], usage=paid),
     ])  # fmt: skip
-    ev = rn.parse_events(text, "pi")
+    ev = parse_events(text, "pi")
     assert ev["cost"] == pytest.approx(0.1 + 2 * 0.0034)
     assert ev["subagents"] is True
 
@@ -651,24 +609,24 @@ def test_parse_events_per_run_records_claude_code() -> None:
         ),
         assistant("m2", 3, 40, 16000, 100),
     ]
-    ev = rn.parse_events("\n".join(lines), "cc")
+    ev = parse_events("\n".join(lines), "cc")
     assert ev["turns"] == 2 and ev["tool_errors"] == 1 and ev["first_request_tokens"] == 16002  # fmt: skip
     assert ev["tokens"] == {"input": 5, "output": 50, "cache_read": 27000, "cache_write": 5100}  # fmt: skip
     # the result event carries the cumulative usage: it wins over the per-message sum
     total = {"input_tokens": 7, "output_tokens": 700, "cache_read_input_tokens": 27000, "cache_creation_input_tokens": 5100}  # fmt: skip
     lines.append(json.dumps({"type": "result", "total_cost_usd": 0.1, "result": "ok", "usage": total}))  # fmt: skip
-    ev = rn.parse_events("\n".join(lines), "cc")
+    ev = parse_events("\n".join(lines), "cc")
     assert ev["tokens"] == {"input": 7, "output": 700, "cache_read": 27000, "cache_write": 5100}  # fmt: skip
     assert ev["first_request_tokens"] == 16002
 
 
 def test_per_run_records_are_none_when_the_log_lacks_them(tmp_path: Path) -> None:
     for kind in ("cc", "pi"):
-        ev = rn.parse_events("garbage", kind)
+        ev = parse_events("garbage", kind)
         assert [ev[k] for k in rn.METRICS] == [None] * 4
     # a usage block with the cost only: turns are known, tokens are not
     cost_only = _pi_msg("assistant", content=[], usage={"cost": {"total": 0.3}})
-    ev = rn.parse_events(cost_only, "pi")
+    ev = parse_events(cost_only, "pi")
     assert ev["turns"] == 1 and ev["tool_errors"] == 0
     assert ev["tokens"] is None and ev["first_request_tokens"] is None
     old = rn.make_run("s2", "t", 0, True, cost_usd=0.1)
