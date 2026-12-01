@@ -18,8 +18,8 @@ import { ByteLruCache, DEFAULT_BYTE_LRU_MAX_BYTES } from "../../core/byte-lru-ca
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { experimentalEnabled, resolveNycodeSettings } from "../../core/settings-nycode.ts";
 import { ACCEPT_MARKDOWN, escapeUntrustedFence, extractDocument, isBinaryBody } from "../../core/web/extract.ts";
-import { neutralizeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import { DEFAULT_SLICE_CHARS, pageCacheDir, readPage, slicePage, writePage } from "../../core/web/page-cache.ts";
+import { neutralizeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { type CompletionRegistry, completeText } from "../_shared/model/model-complete.ts";
 import { parseNumericEnv } from "../_shared/util/values.ts";

@@ -106,6 +106,12 @@ podem ser rodadas de novo. Casos novos de segurança entram na `s11`.
 Os três textos agora dizem que o +13,7 pp veio de um pacote de mudanças de harness que inclui o checklist, sem isolar o
 checklist. O comentário da trava também corrige o número do lsps-for-llms: conclusão ruim aceita caiu de 11 para 1 em 12.
 
+## Integração com o `main`
+
+O `main` avançou para `a563d0a25` durante o trabalho e reescreveu `extensions/web/index.ts` (`experimental.webV2`). O conflito
+foi resolvido ficando com a versão do `main` e reaplicando o escape nos quatro pontos de saída, inclusive o caminho novo
+(`fetchPageV2`), com um teste que cobre a flag desligada e ligada (`test/harness/web/web-v2.test.ts`).
+
 ## Revisão de código
 
 Revisão pelo agente `code-reviewer` sobre o primeiro commit (`b0fc821a3`). Corrigido, cada item com teste que falhava antes
