@@ -100,13 +100,50 @@ describe("Finding 26: Skill frontmatter parity & formatSkillsForPrompt budget", 
 		expect(formatted).not.toContain("<name>skill-1</name>");
 		expect(formatted).toContain("<name>skill-2</name>");
 		expect(formatted).not.toContain("<location>");
-		expect(formatted.length).toBeLessThanOrEqual(2100);
+		// 1% of a 200k-token window at four characters per token.
+		expect(formatted.length).toBeLessThanOrEqual(8000);
+		expect(formatted).toContain("<description>");
 
 		// Verify headless-lean SKILLS regex still matches wrapped output.
 		const wrapped = `<skills>\n${formatted.trim()}\n</skills>\n`;
 		const payload = { system: [{ type: "text", text: wrapped }] };
 		const stripped = headlessFloor(payload, "HEADLESS") as { system: Array<{ text: string }> };
 		expect(stripped.system[0].text.trim()).toBe("");
+	});
+
+	const manySkills = (count: number, descChars: number): Skill[] =>
+		Array.from({ length: count }, (_, i) => ({
+			name: `skill-${i}`,
+			description: `Detailed description ${i}: ${"x".repeat(descChars)}`,
+			filePath: `/repo/skills/skill-${i}/SKILL.md`,
+			baseDir: `/repo/skills/skill-${i}`,
+			sourceInfo: createSyntheticSourceInfo(`/repo/skills/skill-${i}/SKILL.md`, { source: "test" }),
+			disableModelInvocation: false,
+		}));
+	const entriesOf = (formatted: string): string[] => formatted.match(/<skill>[\s\S]*?<\/skill>/g) ?? [];
+
+	// Context-economy audit F-01: a skill listed without its path cannot be opened with `read`.
+	it("keeps the location of every skill when a read-loaded catalog is over budget", () => {
+		const entries = entriesOf(formatSkillsForPrompt(manySkills(48, 180), "read"));
+
+		expect(entries).toHaveLength(48);
+		for (const entry of entries) expect(entry).toContain("<location>");
+		const described = entries.filter((entry) => entry.includes("<description>")).length;
+		expect(described).toBeGreaterThan(0);
+		expect(described).toBeLessThan(48);
+	});
+
+	// Context-economy audit F-07: the budget is 1% of the window in tokens, at four characters per token.
+	it("scales the description budget with the context window", () => {
+		const skills = manySkills(30, 400);
+		const described = (contextWindowTokens: number): number =>
+			entriesOf(formatSkillsForPrompt(skills, { fileReadTool: "read", contextWindowTokens })).filter((entry) =>
+				entry.includes("<description>"),
+			).length;
+
+		expect(described(1_000_000)).toBe(30);
+		expect(described(200_000)).toBeGreaterThan(0);
+		expect(described(200_000)).toBeLessThan(30);
 	});
 });
 

@@ -311,4 +311,30 @@ describe("buildSystemPrompt", () => {
 			expect(reminder).toContain("<custom_note>\nSession-specific.\n</custom_note>");
 		});
 	});
+
+	// Context-economy audit F-07: the skill listing budget follows the session model's window.
+	describe("skill listing budget", () => {
+		const skills: Skill[] = Array.from({ length: 30 }, (_, i) => ({
+			...testSkill,
+			name: `skill-${i}`,
+			description: `Detailed description ${i}: ${"x".repeat(400)}`,
+			filePath: `/skills/skill-${i}/SKILL.md`,
+		}));
+		const described = (contextWindowTokens?: number): number =>
+			(
+				buildSystemPrompt({ cwd: "/tmp", selectedTools: ["read"], contextFiles: [], skills, contextWindowTokens }).match(
+					/<description>/g,
+				) ?? []
+			).length;
+
+		test("keeps every description when the window gives room", () => {
+			expect(described(1_000_000)).toBe(30);
+		});
+
+		test("drops descriptions, never locations, when the window is unknown", () => {
+			expect(described()).toBeLessThan(30);
+			const prompt = buildSystemPrompt({ cwd: "/tmp", selectedTools: ["read"], contextFiles: [], skills });
+			expect((prompt.match(/<location>/g) ?? []).length).toBe(30);
+		});
+	});
 });

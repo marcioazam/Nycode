@@ -1,0 +1,164 @@
+# Medição local (saída bruta dos scripts temporários, 2026-12-01)
+
+Fonte: `~/.nycode/agent/sessions/*/*.jsonl` modificados nos últimos 14 dias. Somente leitura. Custo a preço de tabela (campo `usage.cost` gravado pelo nycode); tokens de resultado de ferramenta estimados como caracteres/4. Uma quebra de cache é um turno cujo `cacheRead` ficou abaixo de 50% do prompt do turno anterior, sem compactação entre eles e com prompt anterior acima de 20 mil tokens. Token-turno: cada token contado uma vez por requisição que o carregou, até a compactação seguinte.
+
+## Passo 2
+
+```text
+sessions=541 cacheRead=11,176,362,244 prompt=11,471,575,970
+
+by model (turns | cost | share | mean prompt | cache hit | uncached input share):
+  anthropic/claude-opus-5-5                 40008 $    2778   67%  195,942  98.3%   0.0%
+  anthropic/claude-fable-5-2                 6346 $     882   21%  176,316  96.9%   0.0%
+  openai-codex/gpt-6.2-sol                   2803 $     105    3%  159,997  94.7%   5.3%
+  openai-codex/gpt-6.2-astra                  540 $      75    2%  125,077  91.4%   8.6%
+  openai-codex/gpt-6.1-sol                   1450 $      60    1%  190,023  98.7%   1.3%
+  anthropic/claude-opus-4-8                   288 $      56    1%  210,025  95.0%   0.0%
+  anthropic/claude-sonnet-5-5                 956 $      30    1%  150,942  97.4%   0.0%
+  anthropic/claude-opus-5                     202 $      28    1%  185,627  96.9%   0.0%
+
+sessions by turn count (sessions | cost share): {'101-500': '71 | 32%', '<=10': '353 | 0%', '11-100': '82 | 6%', '>500': '35 | 62%'}
+
+compactions=386 sessions_with_compaction=97 tokensBefore median=251150 min=183623 max=992031
+
+cache breaks (turns where cacheRead < 50% of the previous prompt; rewritten tokens):
+  idle_5-60min      453     67,853,611
+  active<5min       359     39,121,999
+  idle>=60min       138     21,341,551
+  model_change      113     18,917,468
+
+prompt composition as token-turns (each token counted once per request that carried it; chars/4):
+  all requests                   11,471,575,970 100%
+  fixed prefix (first request)    2,270,724,713 19.8%
+  tool results                    2,284,294,213 19.9%
+  rest (assistant, user, etc.)    6,916,557,044 60.3%
+
+tool-result token-turns by tool | share of all requests | part older than 5 newer results | same, results >= 2000 tokens:
+  bash           1,483,693,125  12.9%  12.2%   2.7%
+  read             529,243,958   4.6%   4.4%   2.7%
+  subagent          78,169,890   0.7%   0.6%   0.2%
+  mcp__*            73,094,361   0.6%   0.6%   0.5%
+  codemode          55,170,116   0.5%   0.4%   0.4%
+  run               17,705,737   0.2%   0.1%   0.0%
+  todo              11,073,415   0.1%   0.1%   0.0%
+  edit              10,024,442   0.1%   0.1%   0.0%
+  web_fetch          8,139,244   0.1%   0.1%   0.0%
+  TOTAL old: 18.8%; old and >=2000 tokens: 6.7%
+
+tool calls per assistant turn: {0: '10%', 1: '81%', 2: '6%', 3: '1%', '4+': '1%'}
+reads=5529 repeat reads of the same path+range with no edit between=199 (4%), chars=146,289
+```
+
+## Passo 3
+
+```text
+total prompt token-turns=11,472,812,392
+component | token-turns | share of all requests | tokens entering once
+  tool_results                         2,284,488,497  19.9%    28,517,432
+  call_args:bash                         512,760,161   4.5%     6,476,062
+  assistant_thinking                     432,877,394   3.8%     5,828,449
+  compaction_summary                     281,871,331   2.5%     2,652,857
+  custom_message:subagent-background     194,257,929   1.7%     2,733,479
+  later_system                           159,047,660   1.4%     2,581,494
+  call_args:subagent                     150,207,442   1.3%     2,335,609
+  call_args:write                        139,315,626   1.2%     1,603,253
+  assistant_text                         121,526,969   1.1%     2,034,582
+  call_args:edit                          52,949,249   0.5%       675,707
+  custom_message:goal                     41,476,662   0.4%       635,531
+  user                                    17,159,214   0.1%       296,036
+  custom_message:run-finished             14,897,894   0.1%       257,102
+  call_args:run                           11,460,364   0.1%       159,913
+  call_args:read                          10,391,657   0.1%       136,934
+  custom_message:claude-hook-context       9,543,922   0.1%       117,131
+sum of listed components: 39.1% (the first-request prefix is not in this table)
+
+active (<5 min, same model) cache breaks: 359; what happened since the previous model reply (share of breaks):
+  system_message                                  94   26%
+  entry:custom_message:subagent-background        76   21%
+  tool:bash                                       76   21%
+  user                                            71   20%
+  entry:custom:plan-mode                          50   14%
+  entry:custom:git-checkpoint                     35   10%
+  tool:read                                       35   10%
+  tool:tool_search                                32    9%
+  entry:custom_message:monitor                    27    8%
+  tool:todo                                       21    6%
+  entry:custom_message:plan-mode-execute          18    5%
+  tool:plan_mode_complete                         18    5%
+  tool:antigravity                                15    4%
+  entry:custom:pi-code:todo                       14    4%
+```
+
+## Passo 4: custo das chamadas de resumo da compactação (fora dos totais das mensagens)
+
+```text
+compactions=387 without_usage=0 usage={'input': 47669489, 'output': 4816998, 'cacheRead': 267776, 'cacheWrite': 285426} cost_usd=323.18
+```
+
+## Passo 5: quebras por duração da pausa; uso de subagentes
+
+```text
+same-model cache breaks by idle gap (count | rewritten tokens):
+  <5min       360    39,314,745
+  5-15min     293    43,235,006
+  15-30min     63     9,680,208
+  30-60min     98    15,074,478
+  60-65min      8     1,006,451
+  >=65min     130    20,335,100
+subagent runs=1376 cost_usd=402.87 tokens={'input': 13340378, 'output': 14226173, 'cacheRead': 1124102959, 'cacheWrite': 61950658, 'turns': 16160}   (soma de details.results[].usage, sem dupla contagem)
+```
+
+## Passo 6: entradas de uso fora das mensagens
+
+```text
+entry types: {'message': 133904, 'custom': 10348, 'custom_message': 6727, 'usage': 3193, 'model_change': 769, 'thinking_level_change': 682, 'session': 541, 'compaction': 387, 'session_info': 277, 'context_edit': 209}
+usage entries by kind (count | cost | tokens):
+  cache_warm               3188 $  135.08 {'input': 7238, 'output': 3188, 'cacheRead': 584248096, 'cacheWrite': 2581553}
+  btw                         3 $    0.01 {'input': 104, 'output': 287, 'cacheRead': 41576, 'cacheWrite': 604}
+  session-title               2 $    0.00 {'input': 208, 'output': 16, 'cacheRead': 0, 'cacheWrite': 0}
+```
+
+## Passo 7: mensagens de subagente em segundo plano
+
+```text
+subagent-background messages=2362 entry keys={'type': 2362, 'customType': 2362, 'content': 2362, 'display': 2362, 'id': 2362, 'parentId': 2362, 'timestamp': 2362}
+details keys={} sample=None
+runs with usage=0 cost_usd=0.00 tokens={}
+```
+
+## Passo 8: poda de resultados antigos só com cache frio (simulação)
+
+Preços do Opus 5.5 no catálogo: escrita de cache US$ 5 e leitura US$ 0,2 por milhão. "Ponto frio" é um turno em que o cache já tinha sido perdido; ali a poda não custa reescrita.
+
+```text
+cold points with something to prune: 918
+tokens not rewritten at cold points: 10,512,425 -> $53 at $5.0/M
+token-turns not re-read afterwards: 637,438,520 -> $127 at $0.2/M
+old tool-result token-turns in total: 2,169,113,417; reached by cold-point pruning: 29%
+left for warm pruning: 1,507,198,538 token-turns -> at most $301, before paying suffix rewrites at $5.0/M
+break-even of a warm prune: turns_left > (write/read) * suffix_tokens / pruned_tokens = 25.0 * suffix/pruned
+```
+
+## Passo 9: flags do main reexecutadas sobre as sessões gravadas
+
+Script temporário `replay-flags.mjs`: importa `planMicrocompact`, `planToolResultPrune`, `findShakeTargets` e `estimateTokens` do `main` e os aplica às mensagens reconstruídas de cada segmento entre compactações. Sem chamada de modelo.
+
+```text
+sessions=542 compaction points replayed=387 tokensBefore median=251156
+estimated tokens of the replayed segment (chars/4, no system prefix): median=76840
+tokens each planner would remove right before the summary call:
+NYCODE_MICROCOMPACT (planMicrocompact) median=  19627 p90=  58063 total=   11661279 median share of context=6.9% points saving >=20k: 190/387
+experimental.pruneToolResults      median=   2151 p90=  25627 total=    4068170 median share of context=0.8% points saving >=20k: 46/387
+NYCODE_SHAKE (findShakeTargets)    median=   6186 p90=  39003 total=    6621466 median share of context=2.4% points saving >=20k: 88/387
+
+cold points where planMicrocompact found work: 658; tokens cleared there at no rewrite cost: 8333426
+```
+
+## Passo 10: subagentes em primeiro e em segundo plano
+
+```text
+subagent em primeiro plano: chamadas=1062 execuções=1380 custo=US$ 403.12 -> US$ 0.292 por execução
+subagent em segundo plano: chamadas=547 tarefas lançadas=1501; mensagens subagent-background=2370 (com resultado: 638)
+outros resultados de subagent (status, erro, cancelamento): 2315
+estimativa do custo em segundo plano, supondo o mesmo custo médio por execução: US$ 438
+```

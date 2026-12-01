@@ -713,7 +713,11 @@ export class AgentSession {
 			isCompacting: () => this.isCompacting,
 			hasPendingMessages: () => this.pendingMessageCount > 0,
 			getContextTokens: () => this.getContextUsage()?.tokens,
-			getEffectiveWindow: () => this._limitsModel()?.contextWindow,
+			// Sessions compact at the absolute limit, so a large window never gets half full (audit F-03).
+			getEffectiveWindow: () => {
+				const contextWindow = this._limitsModel()?.contextWindow;
+				return contextWindow === undefined ? undefined : Math.min(contextWindow, this._compactionLimit());
+			},
 			getLeafId: () => this.sessionManager.getLeafId(),
 			isCacheWarmerEligible: () => this._cacheWarmer?.isIdleCompactionEligible?.() ?? true,
 			cancelCacheWarmer: () => this._cacheWarmer?.cancel(),
@@ -1551,20 +1555,26 @@ export class AgentSession {
 		resolve();
 	}
 
-	private async _compactAtThreshold(aborted: boolean): Promise<void> {
-		const limitsModel = this._limitsModel();
-		const baseLimit = resolveModelCompactionLimit(
-			limitsModel,
-			this.settingsManager.getNycodeSettings().compaction.maxContextTokens,
-			this.settingsManager.getSettings().compaction,
-			process.env,
+	/** Absolute compaction limit in tokens for the session model: the `/contexto` override, else settings and env. */
+	private _compactionLimit(): number {
+		return (
+			getSessionCompactAt() ??
+			resolveModelCompactionLimit(
+				this._limitsModel(),
+				this.settingsManager.getNycodeSettings().compaction.maxContextTokens,
+				this.settingsManager.getSettings().compaction,
+				process.env,
+			)
 		);
-		const limit = getSessionCompactAt() ?? baseLimit;
+	}
+
+	private async _compactAtThreshold(aborted: boolean): Promise<void> {
+		const limit = this._compactionLimit();
 		warnInvalidCompactAt(process.env, limit);
 		await compactWhenOverLimit({
 			aborted,
 			isCompacting: this.isCompacting,
-			contextWindow: limitsModel?.contextWindow,
+			contextWindow: this._limitsModel()?.contextWindow,
 			getTokens: () => this.getContextUsage()?.tokens,
 			limit,
 			getContext: () => this._extensionRunner.createContext(),
@@ -2317,6 +2327,7 @@ export class AgentSession {
 		this._baseSystemPromptOptions = normalizeBuildSystemPromptOptions({
 			cwd: this._cwd,
 			skills: loadedSkills,
+			contextWindowTokens: this._limitsModel()?.contextWindow,
 			contextFiles: loadedContextFiles,
 			customPrompt: loaderSystemPrompt,
 			appendSystemPrompt,

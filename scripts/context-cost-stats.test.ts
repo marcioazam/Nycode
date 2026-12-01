@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const SCRIPT_PATH = resolve(fileURLToPath(new URL("./context-cost-stats.ts", import.meta.url)));
+const T0 = Date.parse("2026-12-01T10:00:00.000Z");
+
+function assistant(id: string, at: number, usage: Record<string, number>, cost: Record<string, number>, call?: object) {
+	return {
+		type: "message",
+		id,
+		message: {
+			role: "assistant",
+			provider: "anthropic",
+			model: "claude-test",
+			timestamp: at,
+			usage: { input: 0, output: 100, cacheRead: 0, cacheWrite: 0, ...usage, cost: { total: 0, ...cost } },
+			content: call ? [{ type: "toolCall", ...call }] : [{ type: "text", text: "done" }],
+		},
+	};
+}
+function result(toolCallId: string, toolName: string, chars: number, details?: object) {
+	return {
+		type: "message",
+		message: { role: "toolResult", toolCallId, toolName, content: [{ type: "text", text: "x".repeat(chars) }], details },
+	};
+}
+
+// One session: a 10-minute pause that loses the cache, a repeated read, six later tool results, a subagent
+// run, a compaction summary and a cache-warming request.
+const SESSION = [
+	{ type: "session", id: "s1", cwd: "/proj/demo" },
+	{ type: "message", message: { role: "user", content: [{ type: "text", text: "hi" }] } },
+	assistant("a1", T0, { input: 10, cacheWrite: 30_000 }, { cacheWrite: 0.2, total: 0.21 }, { id: "c1", name: "bash", arguments: { command: "ls" } }),
+	result("c1", "bash", 4000),
+	assistant("a2", T0 + 60_000, { cacheRead: 30_010, cacheWrite: 1_200 }, { total: 0.02 }, { id: "c2", name: "read", arguments: { path: "/a.ts" } }),
+	result("c2", "read", 400),
+	assistant("a3", T0 + 120_000, { cacheRead: 31_210, cacheWrite: 200 }, { total: 0.02 }, { id: "c3", name: "read", arguments: { path: "/a.ts" } }),
+	result("c3", "read", 400),
+	result("c4", "subagent", 40, { results: [{ usage: { input: 100, output: 50, cost: 0.3 } }] }),
+	...[5, 6, 7, 8, 9].map((n) => result(`c${n}`, "bash", 40)),
+	assistant("a4", T0 + 720_000, { cacheWrite: 31_900 }, { cacheWrite: 0.3, total: 0.31 }),
+	{ type: "compaction", summary: "s".repeat(400), usage: { input: 30_000, output: 500, cost: { total: 1.5 } } },
+	{ type: "usage", kind: "cache_warm", provider: "anthropic", model: "claude-test", timestamp: "2026-12-01T10:20:00.000Z", usage: { cacheRead: 20_000, cost: { total: 0.2 } } },
+];
+
+function run(extraArgs: string[], sessionsBase: string) {
+	const proc = spawnSync(process.execPath, [SCRIPT_PATH, "--sessions-base", sessionsBase, ...extraArgs], { encoding: "utf8" });
+	assert.equal(proc.status, 0, proc.stderr);
+	return proc.stdout;
+}
+
+function withSessions(check: (sessionsBase: string) => void): void {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-context-cost-"));
+	try {
+		const sessionDir = join(dir, "--proj-demo--");
+		mkdirSync(sessionDir, { recursive: true });
+		writeFileSync(join(sessionDir, "s1.jsonl"), `${SESSION.map((entry) => JSON.stringify(entry)).join("\n")}\nnot json\n`);
+		check(dir);
+	} finally {
+		rmSync(dir, { recursive: true });
+	}
+}
+
+test("reports usage by source, cache misses by cause, prompt composition and repeated reads", () => {
+	withSessions((sessionsBase) => {
+		const report = JSON.parse(run(["--all-cwds", "--json"], sessionsBase));
+
+		assert.equal(report.sessions, 1);
+		assert.equal(report.turns, 4);
+		assert.equal(report.usage["assistant messages"].count, 4);
+		assert.equal(report.usage["compaction summaries"].cost, 1.5);
+		assert.equal(report.usage["usage entries: cache_warm"].cost, 0.2);
+		assert.equal(report.usage["subagent results"].cost, 0.3);
+		assert.ok(Math.abs(report.totalCost - (0.21 + 0.02 + 0.02 + 0.31 + 1.5 + 0.2 + 0.3)) < 1e-9);
+
+		// a4 came 10 minutes after a3 and read nothing from the cache.
+		assert.deepEqual(Object.keys(report.cacheMisses), ["ttl_expired 5-15min"]);
+		assert.equal(report.cacheMisses["ttl_expired 5-15min"].count, 1);
+		assert.equal(report.cacheMisses["ttl_expired 5-15min"].missedTokens, 31_410);
+
+		// The 1000-token bash result was carried by a2, a3 and a4; a4 also carried five 10-token results.
+		assert.equal(report.composition["tool result: bash"], 3050);
+		assert.equal(report.composition["fixed prefix (first request)"], 30_010 * 4);
+		// By a4 the first four results had five newer ones after them.
+		assert.deepEqual(report.oldToolResults, { bash: 1000, read: 200, subagent: 10 });
+		assert.deepEqual(report.toolCallsPerTurn, { "0": 1, "1": 3 });
+		assert.deepEqual(report.reads, { reads: 2, repeated: 1, repeatedChars: 400 });
+	});
+});
+
+test("selects one cwd and prints the text report", () => {
+	withSessions((sessionsBase) => {
+		const text = run(["--cwd", "/proj/demo"], sessionsBase);
+		assert.match(text, /Sessions: 1 {2}model turns: 4/);
+		assert.match(text, /ttl_expired 5-15min/);
+		assert.match(text, /tool result: bash/);
+		assert.match(text, /repeated with no edit between: 1/);
+
+		assert.equal(JSON.parse(run(["--cwd", "/proj/other", "--json"], sessionsBase)).sessions, 0);
+	});
+});
+
+test("an edit between two reads of a file is not a repeated read, and a session with subagent usage entries counts each run once", () => {
+	const dir = mkdtempSync(join(tmpdir(), "nycode-context-cost-"));
+	try {
+		const sessionDir = join(dir, "--proj-demo--");
+		mkdirSync(sessionDir, { recursive: true });
+		const entries = [
+			assistant("a1", T0, { cacheWrite: 1000 }, { total: 0.1 }, { id: "c1", name: "read", arguments: { path: "/a.ts" } }),
+			result("c1", "read", 400),
+			assistant("a2", T0 + 1000, { cacheRead: 1000 }, { total: 0.1 }, { id: "c2", name: "edit", arguments: { path: "/a.ts" } }),
+			result("c2", "edit", 40),
+			assistant("a3", T0 + 2000, { cacheRead: 1000 }, { total: 0.1 }, { id: "c3", name: "read", arguments: { path: "/a.ts" } }),
+			result("c3", "read", 400),
+			result("c4", "subagent", 40, { results: [{ usage: { input: 100, cost: { total: 0.3 } } }] }),
+			{ type: "usage", kind: "subagent", provider: "anthropic", model: "claude-test", timestamp: "2026-12-01T10:00:03.000Z", usage: { input: 100, cost: { total: 0.3 } } },
+		];
+		writeFileSync(join(sessionDir, "s2.jsonl"), entries.map((entry) => JSON.stringify(entry)).join("\n"));
+		const report = JSON.parse(run(["--all-cwds", "--json"], dir));
+
+		assert.deepEqual(report.reads, { reads: 2, repeated: 0, repeatedChars: 0 });
+		assert.equal(report.usage["usage entries: subagent"].cost, 0.3);
+		assert.equal(report.usage["subagent results"], undefined);
+	} finally {
+		rmSync(dir, { recursive: true });
+	}
+});
+
+test("rejects an invalid --days and a missing sessions directory", () => {
+	const bad = spawnSync(process.execPath, [SCRIPT_PATH, "--days", "0"], { encoding: "utf8" });
+	assert.notEqual(bad.status, 0);
+	assert.match(bad.stderr, /--days must be a positive integer/);
+	const missing = spawnSync(process.execPath, [SCRIPT_PATH, "--sessions-base", "/nonexistent-nycode-sessions"], { encoding: "utf8" });
+	assert.notEqual(missing.status, 0);
+	assert.match(missing.stderr, /Sessions directory not found/);
+});

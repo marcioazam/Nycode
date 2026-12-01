@@ -1,0 +1,291 @@
+#!/usr/bin/env node
+
+// Where the context cost of stored sessions comes from: usage outside assistant messages, prompt-cache
+// misses by cause, what the re-read prompt is made of, and repeated file reads. Read-only.
+
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { type CacheMissCause, collectCacheMisses } from "../packages/coding-agent/src/core/cache-stats.ts";
+import type { SessionEntry } from "../packages/coding-agent/src/core/session-manager.ts";
+
+interface Usage {
+	input?: number;
+	output?: number;
+	cacheRead?: number;
+	cacheWrite?: number;
+	cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; total?: number };
+}
+interface Block {
+	type?: string;
+	text?: string;
+	thinking?: string;
+	id?: string;
+	name?: string;
+	arguments?: Record<string, unknown>;
+}
+interface Message {
+	role?: string;
+	content?: string | Block[];
+	usage?: Usage;
+	toolName?: string;
+	toolCallId?: string;
+	details?: { results?: Array<{ usage?: Usage & { cost?: number | { total?: number } } }> };
+}
+interface Entry {
+	type?: string;
+	kind?: string;
+	customType?: string;
+	content?: unknown;
+	summary?: string;
+	usage?: Usage;
+	message?: Message;
+}
+interface Sum {
+	count: number;
+	input: number;
+	output: number;
+	cacheRead: number;
+	cacheWrite: number;
+	cost: number;
+}
+interface MissSum {
+	count: number;
+	missedTokens: number;
+	missedCost: number;
+}
+
+/** Tool results with this many newer results after them count as old: what a prune would remove. */
+const KEEP_RECENT_RESULTS = 5;
+const CHARS_PER_TOKEN = 4;
+
+const args = process.argv.slice(2);
+const option = (name: string): string | undefined => {
+	const index = args.indexOf(name);
+	return index >= 0 ? args[index + 1] : undefined;
+};
+if (args.includes("--help") || args.includes("-h")) {
+	console.log(`Usage: node scripts/context-cost-stats.ts [options]
+
+Options:
+  --sessions-base <path>  Sessions base directory (default: ~/.nycode/agent/sessions)
+  --cwd <path>            Project cwd to inspect (default: current cwd)
+  --all-cwds              Inspect the sessions of every cwd
+  -n, --days <days>       Sessions modified in the last N days (default: 14)
+  --json                  Print JSON instead of text
+  -h, --help              Show this help
+
+Token counts of content are estimates (characters / ${CHARS_PER_TOKEN}); usage and cost are what the session recorded.`);
+	process.exit(0);
+}
+const days = Number(option("--days") ?? option("-n") ?? 14);
+if (!Number.isInteger(days) || days <= 0) throw new Error("--days must be a positive integer");
+const sessionsBase = resolve(option("--sessions-base") ?? join(homedir(), ".nycode/agent/sessions"));
+const cwd = resolve(option("--cwd") ?? process.cwd());
+if (!existsSync(sessionsBase)) throw new Error(`Sessions directory not found: ${sessionsBase}`);
+const sessionDirs = args.includes("--all-cwds")
+	? readdirSync(sessionsBase).map((name) => join(sessionsBase, name))
+	: [join(sessionsBase, `--${cwd.replace(/^\//, "").replace(/\//g, "-")}--`)];
+const cutoff = Date.now() - days * 86_400_000;
+const files = sessionDirs
+	.filter((dir) => existsSync(dir) && statSync(dir).isDirectory())
+	.flatMap((dir) => readdirSync(dir).map((name) => join(dir, name)))
+	.filter((file) => file.endsWith(".jsonl") && statSync(file).mtimeMs >= cutoff);
+
+const usageBySource = new Map<string, Sum>();
+const missesByCause = new Map<string, MissSum>();
+const tokenTurns = new Map<string, number>();
+const oldResultTokenTurns = new Map<string, number>();
+const callsPerTurn = new Map<string, number>();
+let promptTokenTurns = 0;
+let turns = 0;
+let reads = 0;
+let repeatedReads = 0;
+let repeatedReadChars = 0;
+
+const bump = (map: Map<string, number>, key: string, amount: number): void => {
+	map.set(key, (map.get(key) ?? 0) + amount);
+};
+const tokensOf = (value: unknown): number =>
+	Math.ceil((typeof value === "string" ? value : (JSON.stringify(value) ?? "")).length / CHARS_PER_TOKEN);
+const textChars = (content: Message["content"]): number =>
+	typeof content === "string" ? content.length : (content ?? []).reduce((sum, b) => sum + (b.text?.length ?? 0), 0);
+
+function addUsage(sums: Map<string, Sum>, source: string, usage: Usage, cost: number): void {
+	const sum = sums.get(source) ?? { count: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
+	sum.count += 1;
+	sum.input += usage.input ?? 0;
+	sum.output += usage.output ?? 0;
+	sum.cacheRead += usage.cacheRead ?? 0;
+	sum.cacheWrite += usage.cacheWrite ?? 0;
+	sum.cost += cost;
+	sums.set(source, sum);
+}
+
+/** Session files are untyped input: fill the usage fields the cache-miss scan reads without checking. */
+function withFullUsage(usage: Usage): Usage {
+	const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0, ...usage.cost };
+	return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, ...usage, cost };
+}
+
+function missBucket(cause: CacheMissCause, idleMs: number): string {
+	if (cause !== "ttl_expired") return cause;
+	const minutes = idleMs / 60_000;
+	return `ttl_expired ${minutes < 15 ? "5-15min" : minutes < 30 ? "15-30min" : minutes < 60 ? "30-60min" : ">=60min"}`;
+}
+
+for (const file of files) {
+	const live = new Map<string, number>();
+	const oldResults = new Map<string, number>();
+	const recent: Array<{ tool: string; tokens: number }> = [];
+	const callArgs = new Map<string, Record<string, unknown>>();
+	const readKeys = new Set<string>();
+	const cacheEntries: Entry[] = [];
+	const sessionUsage = new Map<string, Sum>();
+	let firstPrompt: number | undefined;
+
+	for (const line of readFileSync(file, "utf8").split("\n")) {
+		if (!line.trim()) continue;
+		let entry: Entry;
+		try {
+			entry = JSON.parse(line) as Entry;
+		} catch {
+			continue;
+		}
+		if (entry.type === "compaction" || entry.type === "branch_summary" || entry.type === "context_edit") {
+			cacheEntries.push(entry);
+			if (entry.type !== "compaction") continue;
+			if (entry.usage) addUsage(sessionUsage, "compaction summaries", entry.usage, entry.usage.cost?.total ?? 0);
+			live.clear();
+			oldResults.clear();
+			recent.length = 0;
+			readKeys.clear();
+			live.set("compaction summary", tokensOf(entry.summary ?? ""));
+		} else if (entry.type === "usage" && entry.usage) {
+			entry.usage = withFullUsage(entry.usage);
+			cacheEntries.push(entry);
+			addUsage(sessionUsage, `usage entries: ${entry.kind ?? "unknown"}`, entry.usage, entry.usage.cost?.total ?? 0);
+		} else if (entry.type === "custom_message") {
+			bump(live, `injected message: ${entry.customType ?? "unknown"}`, tokensOf(entry.content ?? ""));
+		} else if (entry.type === "message" && entry.message) {
+			const message = entry.message;
+			if (message.role === "assistant" && message.usage) {
+				const usage = withFullUsage(message.usage);
+				message.usage = usage;
+				const prompt = (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
+				cacheEntries.push(entry);
+				addUsage(sessionUsage, "assistant messages", usage, usage.cost?.total ?? 0);
+				const blocks = typeof message.content === "string" ? [] : (message.content ?? []);
+				const calls = blocks.filter((block) => block.type === "toolCall");
+				if (prompt > 0) {
+					turns += 1;
+					promptTokenTurns += prompt;
+					firstPrompt ??= prompt;
+					bump(tokenTurns, "fixed prefix (first request)", Math.min(firstPrompt, prompt));
+					for (const [component, tokens] of live) bump(tokenTurns, component, tokens);
+					for (const [tool, tokens] of oldResults) bump(oldResultTokenTurns, tool, tokens);
+					bump(callsPerTurn, calls.length >= 2 ? "2+" : String(calls.length), 1);
+				}
+				for (const block of blocks) {
+					if (block.type === "text") bump(live, "assistant text", tokensOf(block.text ?? ""));
+					else if (block.type === "thinking") bump(live, "assistant thinking", tokensOf(block.thinking ?? ""));
+					else if (block.type === "toolCall") {
+						bump(live, "tool call arguments", tokensOf(block.arguments ?? {}));
+						if (block.id) callArgs.set(block.id, block.arguments ?? {});
+					}
+				}
+			} else if (message.role === "toolResult") {
+				const tool = message.toolName?.startsWith("mcp__") ? "mcp" : (message.toolName ?? "unknown");
+				const chars = textChars(message.content);
+				const tokens = Math.ceil(chars / CHARS_PER_TOKEN);
+				bump(live, `tool result: ${tool}`, tokens);
+				recent.push({ tool, tokens });
+				if (recent.length > KEEP_RECENT_RESULTS) {
+					const aged = recent.shift();
+					if (aged) bump(oldResults, aged.tool, aged.tokens);
+				}
+				const callArguments = callArgs.get(message.toolCallId ?? "") ?? {};
+				const path = typeof callArguments.path === "string" ? callArguments.path : undefined;
+				if (tool === "read" && path) {
+					const key = `${path}\u0000${String(callArguments.offset)}\u0000${String(callArguments.limit)}`;
+					reads += 1;
+					if (readKeys.has(key)) {
+						repeatedReads += 1;
+						repeatedReadChars += chars;
+					}
+					readKeys.add(key);
+				} else if ((tool === "edit" || tool === "write") && path) {
+					for (const key of readKeys) if (key.startsWith(`${path}\u0000`)) readKeys.delete(key);
+				}
+				for (const result of tool === "subagent" ? (message.details?.results ?? []) : []) {
+					const cost = typeof result.usage?.cost === "number" ? result.usage.cost : (result.usage?.cost?.total ?? 0);
+					if (result.usage) addUsage(sessionUsage, "subagent results", result.usage, cost);
+				}
+			} else if (message.role === "user") {
+				bump(live, "user messages", Math.ceil(textChars(message.content) / CHARS_PER_TOKEN));
+			}
+		}
+	}
+
+	// A session that records subagent usage entries already counts those runs; do not count the results too.
+	if (sessionUsage.has("usage entries: subagent")) sessionUsage.delete("subagent results");
+	for (const [source, sum] of sessionUsage) {
+		const total = usageBySource.get(source);
+		if (!total) usageBySource.set(source, sum);
+		else for (const key of Object.keys(sum) as Array<keyof Sum>) total[key] += sum[key];
+	}
+	// shortcut: without a model catalog a miss on a turn with no cache read is priced at the full paid rate;
+	// pass real prices when this cost has to be exact.
+	const misses = collectCacheMisses(cacheEntries as unknown as SessionEntry[], { getModel: () => undefined });
+	for (const miss of misses.values()) {
+		const bucket = missBucket(miss.cause, miss.idleMs);
+		const sum = missesByCause.get(bucket) ?? { count: 0, missedTokens: 0, missedCost: 0 };
+		sum.count += 1;
+		sum.missedTokens += miss.missedTokens;
+		sum.missedCost += miss.missedCost;
+		missesByCause.set(bucket, sum);
+	}
+}
+
+const sorted = <T>(map: Map<string, T>, weight: (value: T) => number): Array<[string, T]> =>
+	[...map].sort((a, b) => weight(b[1]) - weight(a[1]));
+const report = {
+	sessions: files.length,
+	turns,
+	usage: Object.fromEntries(sorted(usageBySource, (sum) => sum.cost)),
+	totalCost: [...usageBySource.values()].reduce((sum, source) => sum + source.cost, 0),
+	cacheMisses: Object.fromEntries(sorted(missesByCause, (sum) => sum.missedTokens)),
+	promptTokenTurns,
+	composition: Object.fromEntries(sorted(tokenTurns, (value) => value)),
+	oldToolResults: Object.fromEntries(sorted(oldResultTokenTurns, (value) => value)),
+	toolCallsPerTurn: Object.fromEntries(callsPerTurn),
+	reads: { reads, repeated: repeatedReads, repeatedChars: repeatedReadChars },
+};
+
+if (args.includes("--json")) {
+	console.log(JSON.stringify(report, null, 2));
+} else {
+	const int = (value: number): string => Math.round(value).toLocaleString("en-US");
+	const share = (value: number): string => `${promptTokenTurns > 0 ? ((value / promptTokenTurns) * 100).toFixed(1) : "0.0"}%`;
+	console.log(`Sessions: ${report.sessions}  model turns: ${int(turns)}  recorded cost: $${report.totalCost.toFixed(2)}`);
+	console.log("\nUsage by source (calls, cost, input, cache read, cache write, output):");
+	for (const [source, sum] of Object.entries(report.usage)) {
+		console.log(
+			`  ${source.padEnd(28)} ${int(sum.count).padStart(7)} $${sum.cost.toFixed(2).padStart(9)} ${int(sum.input).padStart(13)} ${int(sum.cacheRead).padStart(15)} ${int(sum.cacheWrite).padStart(13)} ${int(sum.output).padStart(12)}`,
+		);
+	}
+	console.log("\nPrompt-cache misses by cause (count, tokens paid again, extra cost):");
+	for (const [cause, sum] of Object.entries(report.cacheMisses)) {
+		console.log(`  ${cause.padEnd(28)} ${int(sum.count).padStart(7)} ${int(sum.missedTokens).padStart(15)} $${sum.missedCost.toFixed(2).padStart(9)}`);
+	}
+	console.log(`\nWhat the prompts carried, in token-turns (${int(promptTokenTurns)} in all; content is estimated):`);
+	for (const [component, value] of Object.entries(report.composition)) {
+		console.log(`  ${component.padEnd(40)} ${int(value).padStart(16)} ${share(value).padStart(6)}`);
+	}
+	console.log(`\nTool results older than the ${KEEP_RECENT_RESULTS} newest, in token-turns:`);
+	for (const [tool, value] of Object.entries(report.oldToolResults)) {
+		console.log(`  ${tool.padEnd(40)} ${int(value).padStart(16)} ${share(value).padStart(6)}`);
+	}
+	console.log(`\nTool calls per model turn: ${JSON.stringify(report.toolCallsPerTurn)}`);
+	console.log(`File reads: ${int(reads)}, repeated with no edit between: ${int(repeatedReads)} (${int(repeatedReadChars)} characters)`);
+}
