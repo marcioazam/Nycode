@@ -118,6 +118,38 @@ Sempre falha para "rodar": o que não se prova igual roda de novo.
 - Limite: a chave do artefato é global, então toda mudança funcional muda a chave de todas as tarefas; a fonte `base`
   só vale quando o artefato não muda (mudança só de uma tarefa, rodada repetida do mesmo head).
 
+### Replay por tarefa (L2, modo sombra, 2026-12-01)
+
+Problema: com a chave global, qualquer mudança funcional refaz as 22 tarefas de S4 e S5 (64% do custo da base),
+mesmo quando a PR não muda nada do que essas tarefas exercitam.
+
+- **Proxy** (`bench/select/proxy.py`): `BENCH_API_BASE_URL` faz o braço nycode gravar `providers.anthropic.baseUrl`
+  no `models.json` do estágio (`bench_pi_base_url`; sem a variável, a chave sai). O proxy guarda só corpos, nunca
+  cabeçalhos, endereçados pelo SHA-256 do pedido normalizado (diretório da execução, datas, horas, UUIDs e
+  `metadata` trocados por marcadores). O pedido pertence à tarefa cujo diretório `bench-<caso>-<8>` ele cita.
+  Gravação em `$BENCH_STATE/replay/<sha12 da base>/` (ou `BENCH_REPLAY_DIR`), diretórios 0700 e arquivos 0600, fora
+  do repositório.
+- **Gravar a base** (uma vez por commit da base, cerca de US$ 13): no checkout da base, `python3 -m bench.cli record
+  --round <dir> -- python3 bench/run.py run --tier baseline --model <modelo> --out <dir> ...`. Depois, no mesmo
+  checkout, `python3 -m bench.cli replay-aa --model <modelo> --out <tmp>` marca em `aa.json` as tarefas que
+  reproduzem a si mesmas (A/A).
+- **Replay no `select`** (S4 e S5, tarefas que não vêm da base): cada trajetória gravada roda de novo contra o proxy,
+  sem modelo. Vereditos: `same` (nenhum pedido sem resposta gravada, ao menos um acerto e diff final igual a um diff
+  gravado), `diverged`, `unreproducible` (A/A falhou), `absent` (nada gravado) e `deps` (`package-lock.json` mudou
+  desde a base, ou o commit da base não existe aqui). Resultado em `selection.json` (`replay`) e no `select.log`.
+- **Modos** (`BENCH_REPLAY`): `shadow` (padrão: tudo roda, cada `same` vira auditoria), `on` e `off`. Em `on`, uma
+  tarefa `same` herda as execuções da base (fonte `base`, diferença 0, razão de custo 1) só depois de 46 auditorias
+  informativas com zero erros: com 0 erros em N, o limite superior de 90% da taxa de erro é ln(10)/N = 2,3/N, abaixo
+  de 5% a partir de N = 46. Mesmo ligado, 25% das tarefas `same` (no mínimo 1, sorteio pela chave do gate) rodam de
+  verdade.
+- **Auditoria** (`bench/select/audit.py`, `$BENCH_STATE/replay/audits.jsonl`, uma vez por chave do gate, gravada no
+  `cache-store`): informativa quando a base passou em todas as repetições; erro quando a rodada real falha alguma
+  repetição válida. Um erro desliga o pulo até o dono revisar e arquivar o registro.
+- S1 (runner externo) e S2 (Harbor) não passam pelo proxy: rodam sempre que a chave muda.
+- Limites: o replay prova igualdade só nas trajetórias gravadas (no máximo 12 por tarefa); a normalização de datas e
+  horas também apaga essas sequências dentro de saídas de ferramenta, então uma mudança só nelas passa por `same`. O
+  risco restante é o que a auditoria mede, não zero. Ativar o pulo é decisão do dono, depois do modo sombra.
+
 ## Regra do gate (Precisa)
 
 Decisão do dono; substitui a regra de acerto D6. Constantes em `bench/stats.py`, extensão em `bench/gate.py`.

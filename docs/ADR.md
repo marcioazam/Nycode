@@ -178,3 +178,16 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   entra. A rodada noturna compara com a base da última tag de release (guarda de deriva).
 - Consequências: o merge leva os dados atuais e não há conflito entre PRs nos arquivos de rodada. O README pode
   conflitar entre duas PRs com rodada; a fila única do RUNBOOK já serializa os merges, e `publish --render` resolve.
+
+## ADR-0013: replay por tarefa de S4 e S5 em modo sombra, pulo só após auditoria (2026-12-01, aceita)
+
+- Contexto: a chave do artefato é global, então toda PR funcional refaz as 22 tarefas de S4 e S5 (64% do custo da
+  base), mesmo as que a mudança não toca.
+- Opções: (a) mapear arquivos para tarefas (frágil: o braço é um bundle único); (b) pular por replay assim que ele
+  passar; (c) replay contra as respostas gravadas da base, com A/A, em modo sombra até 46 auditorias sem erro.
+- Decisão: (c). Proxy só de corpos (`bench/select/proxy.py`), gravação em `$BENCH_STATE` com 0600, vereditos por
+  tarefa (`bench/select/replay.py`) e auditoria (`bench/select/audit.py`). `BENCH_REPLAY=shadow` é o padrão; `on`
+  exige o registro de auditorias limpo.
+- Consequências: o modo sombra custa só o tempo local do replay e junta as auditorias; o pulo, quando ligado, troca
+  execuções reais por diferença 0 nas tarefas `same`, com taxa de erro abaixo de 5% a 90% de confiança. Gravar a base
+  custa cerca de US$ 13 por commit de base. S1 e S2 continuam rodando sempre que a chave muda.
