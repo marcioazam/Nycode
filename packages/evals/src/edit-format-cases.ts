@@ -49,7 +49,7 @@ export const MULTI_FILE_CASES: MultiFileCase[] = [
 				fixed: `import { formatValue } from "./util.ts";\n${pad(15)}\nexport const line = (n: number) => formatValue(n).padStart(10);\n`,
 			},
 		],
-		task: "Rename `fmt` to `formatValue` in src/util.ts and in every file that uses it. Change nothing else.",
+		task: "Rename `fmt` to `formatValue` in src/util.ts and in the files that use it, src/cart.ts and src/receipt.ts. Change nothing else.",
 	},
 	{
 		name: "the same off-by-one in two files",

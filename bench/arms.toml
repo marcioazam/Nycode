@@ -63,3 +63,14 @@ effort = "settings.json"
 profile = "arm nycode with NYCODE_MCP_TOOL_SEARCH=1 and NYCODE_MCP_AUTO_CODEMODE=0 (MCP tools only through tool_search, no codemode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_MCP_TOOL_SEARCH = "1", NYCODE_MCP_AUTO_CODEMODE = "0" }
+
+# OpenCode audit (2026-12-01): every class B flag of the audit on at once. A smoke check that the bundle does not break
+# tasks or raise cost; per-flag defaults still need their own ablation.
+[nycode-opencode-b]
+bin = "arms/nycode"
+runner = "run_pi.py"
+version = "nycode (this checkout)"
+effort = "settings.json"
+profile = "arm nycode with the 16 experimental flags of the OpenCode audit on (NYCODE_EXP_*)"
+stage_prefix = "bench-nycode"
+env = { NYCODE_EXP_CHECKPOINT_SHELL = "1", NYCODE_EXP_COMPACT_PRECOMPUTE = "1", NYCODE_EXP_GOAL_SESSION_JUDGE = "1", NYCODE_EXP_GOAL_STALL = "1", NYCODE_EXP_OUTPUT_CONTINUE = "1", NYCODE_EXP_MAXTURNS_SUMMARY = "1", NYCODE_EXP_EDIT_MISS_HINT = "1", NYCODE_EXP_HIDE_DENIED_TOOLS = "1", NYCODE_EXP_OPENAI_LOW_VERBOSITY = "1", NYCODE_EXP_GPT_PROMPT = "1", NYCODE_EXP_APPLY_PATCH = "1", NYCODE_EXP_FORK_NOTICE = "1", NYCODE_EXP_MODEL_IDENTITY = "1", NYCODE_EXP_COMPACT_RUNS = "1", NYCODE_EXP_SUBAGENT_CACHE_AFFINITY = "1", NYCODE_EXP_INSTRUCTION_DIFF = "1" }
