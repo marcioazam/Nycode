@@ -7,8 +7,12 @@ import webExtension from "../src/extensions/web/index.ts";
 /** The message web_fetch fails with for `url`. */
 async function failureOf(url: string): Promise<string> {
 	const tools = new Map<string, ToolDefinition>();
-	// The extension only calls registerTool.
-	webExtension({ registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool) } as unknown as ExtensionAPI);
+	// The extension calls registerTool, getSettings for the central web_fetch timeout, and on for session_start.
+	webExtension({
+		registerTool: (tool: ToolDefinition) => tools.set(tool.name, tool),
+		getSettings: () => ({}),
+		on: () => {},
+	} as unknown as ExtensionAPI);
 	const tool = tools.get("web_fetch");
 	if (!tool) throw new Error("web_fetch was not registered");
 	// web_fetch reads the context only for its optional prompt step.

@@ -839,6 +839,7 @@ Content`,
 					"--legacy-peer-deps",
 					"--no-audit",
 					"--no-fund",
+					"--ignore-scripts",
 				],
 				undefined,
 			);
@@ -884,7 +885,16 @@ Content`,
 
 			expect(runCommandSpy).toHaveBeenCalledWith(
 				"npm",
-				["install", "@scope/pkg", "--prefix", realNpmRoot, "--legacy-peer-deps", "--no-audit", "--no-fund"],
+				[
+					"install",
+					"@scope/pkg",
+					"--prefix",
+					realNpmRoot,
+					"--legacy-peer-deps",
+					"--no-audit",
+					"--no-fund",
+					"--ignore-scripts",
+				],
 				undefined,
 			);
 			expect(runCommandSpy).toHaveBeenCalledWith(
@@ -920,6 +930,7 @@ Content`,
 					"--cwd",
 					realpathSync(join(agentDir, "npm")),
 					"--omit=peer",
+					"--ignore-scripts",
 				],
 				undefined,
 			);
@@ -942,7 +953,7 @@ Content`,
 
 			expect(runCommandSpy).toHaveBeenCalledWith(
 				"npm",
-				["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund"],
+				["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund", "--ignore-scripts"],
 				{
 					cwd: targetDir,
 				},
@@ -1012,7 +1023,7 @@ Content`,
 			expect(runCommandSpy).toHaveBeenCalledWith("git", ["clean", "-fdx"], { cwd: targetDir });
 			expect(runCommandSpy).toHaveBeenCalledWith(
 				"npm",
-				["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund"],
+				["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund", "--ignore-scripts"],
 				{
 					cwd: targetDir,
 				},
@@ -1083,6 +1094,7 @@ Content`,
 				"--config.auto-install-peers=false",
 				"--config.strict-peer-dependencies=false",
 				"--config.strict-dep-builds=false",
+				"--ignore-scripts",
 			]);
 		});
 
@@ -1120,6 +1132,7 @@ Content`,
 					"--config.auto-install-peers=false",
 					"--config.strict-peer-dependencies=false",
 					"--config.strict-dep-builds=false",
+					"--ignore-scripts",
 				],
 				{ cwd: targetDir },
 			);
@@ -1149,9 +1162,13 @@ Content`,
 
 			await packageManager.install(source);
 
-			expect(runCommandSpy).toHaveBeenCalledWith("bun", ["install", "--omit=dev", "--omit=peer"], {
-				cwd: targetDir,
-			});
+			expect(runCommandSpy).toHaveBeenCalledWith(
+				"bun",
+				["install", "--omit=dev", "--omit=peer", "--ignore-scripts"],
+				{
+					cwd: targetDir,
+				},
+			);
 		});
 
 		it("should update git package dependencies without auto-installing peers", async () => {
@@ -1180,7 +1197,7 @@ Content`,
 
 			expect(runCommandSpy).toHaveBeenCalledWith(
 				"npm",
-				["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund"],
+				["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund", "--ignore-scripts"],
 				{
 					cwd: targetDir,
 				},
@@ -1211,7 +1228,7 @@ Content`,
 
 			expect(runCommandSpy).toHaveBeenCalledWith(
 				"npm",
-				["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund"],
+				["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund", "--ignore-scripts"],
 				{
 					cwd: targetDir,
 				},
@@ -1250,7 +1267,7 @@ Content`,
 
 			expect(runCommandSpy).toHaveBeenCalledWith(
 				"npm",
-				["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund"],
+				["install", "--omit=dev", "--legacy-peer-deps", "--no-audit", "--no-fund", "--ignore-scripts"],
 				{
 					cwd: targetDir,
 				},
@@ -1302,6 +1319,7 @@ Content`,
 					"--config.auto-install-peers=false",
 					"--config.strict-peer-dependencies=false",
 					"--config.strict-dep-builds=false",
+					"--ignore-scripts",
 				],
 				{ cwd: targetDir },
 			);
@@ -1374,6 +1392,7 @@ Content`,
 						"--config.auto-install-peers=false",
 						"--config.strict-peer-dependencies=false",
 						"--config.strict-dep-builds=false",
+						"--ignore-scripts",
 					]);
 					mkdirSync(join(packagePath, "extensions"), { recursive: true });
 					writeFileSync(join(packagePath, "package.json"), JSON.stringify({ name: "pnpm-pkg", version: "1.0.0" }));
@@ -2729,6 +2748,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 					"--legacy-peer-deps",
 					"--no-audit",
 					"--no-fund",
+					"--ignore-scripts",
 				],
 				undefined,
 			);
@@ -2803,6 +2823,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 						"--legacy-peer-deps",
 						"--no-audit",
 						"--no-fund",
+						"--ignore-scripts",
 					]);
 					mkdirSync(managedPath, { recursive: true });
 					writeFileSync(
@@ -2922,6 +2943,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 					"--legacy-peer-deps",
 					"--no-audit",
 					"--no-fund",
+					"--ignore-scripts",
 				],
 				undefined,
 			);
@@ -2937,6 +2959,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 					"--legacy-peer-deps",
 					"--no-audit",
 					"--no-fund",
+					"--ignore-scripts",
 				],
 				undefined,
 			);
@@ -3273,6 +3296,48 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 			child.emit("close", 0, null);
 
 			await expect(capturePromise).resolves.toBe("abc123");
+		});
+
+		it("should omit --ignore-scripts only when allowScripts is true and NYCODE_DENY_NPM_SCRIPTS is not 1", async () => {
+			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const origDeny = process.env.NYCODE_DENY_NPM_SCRIPTS;
+			try {
+				delete process.env.NYCODE_DENY_NPM_SCRIPTS;
+				await packageManager.install("npm:@scope/pkg", { allowScripts: true });
+				expect(runCommandSpy).toHaveBeenLastCalledWith(
+					"npm",
+					[
+						"install",
+						"@scope/pkg",
+						"--prefix",
+						realpathSync(join(agentDir, "npm")),
+						"--legacy-peer-deps",
+						"--no-audit",
+						"--no-fund",
+					],
+					undefined,
+				);
+
+				process.env.NYCODE_DENY_NPM_SCRIPTS = "1";
+				await packageManager.install("npm:@scope/pkg", { allowScripts: true });
+				expect(runCommandSpy).toHaveBeenLastCalledWith(
+					"npm",
+					[
+						"install",
+						"@scope/pkg",
+						"--prefix",
+						realpathSync(join(agentDir, "npm")),
+						"--legacy-peer-deps",
+						"--no-audit",
+						"--no-fund",
+						"--ignore-scripts",
+					],
+					undefined,
+				);
+			} finally {
+				if (origDeny === undefined) delete process.env.NYCODE_DENY_NPM_SCRIPTS;
+				else process.env.NYCODE_DENY_NPM_SCRIPTS = origDeny;
+			}
 		});
 	});
 });

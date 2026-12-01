@@ -4,6 +4,10 @@
 
 ### Added
 
+- Added Anthropic `context_management` wire support (`context-management-2025-06-27`, `clear_tool_uses_20250919`, `clear_thinking_20251015`, opt-in `compact_20260112`) with `applied_edits` diagnostics, thread prefix hashing, and session-scoped HTTP 400 fallback
+- Added `AssistantStopDetails` (`refusal` / `overload`), `fallbackModels` forwarding, and prompt-cache `<= 4` `cache_control` breakpoint enforcement across API key and OAuth paths
+- Re-exported `@nycode/telemetry` and `@nycode/telemetry/render` OTLP serializers from `@nycode/ai`
+- DeepSeek image token estimate (14 px patches, 544 px floor, 1024 token cap) and configurable `charsPerToken` and `imageTokens` in token estimation
 - `foldUnsupportedKeywords`: dobra keywords de schema nao suportadas pelo provedor em strings/descriptions de enum com `NYCODE_STRICT_SCHEMA_FOLD=1` (achado 26 da auditoria ZCode)
 - `sanitizeErrorText` redacts bearer tokens, API keys, cloud credentials, PEM private keys and URL secrets from untrusted error text in linear time (an unterminated PEM key is redacted to the end); telemetry spans use it (ZCode audit finding 18)
 - Base64URL/UTF-8 JWT decoding (`decodeJwtPayload`) replacing `atob()`, so tokens with `-`/`_` or non-ASCII claims no longer fail ([#456 audit](docs/audits/codex-vs-nycode/achados/23-jwt-base64url-e-escrita-atomica-auth-settings.md))
@@ -14,13 +18,18 @@
 - 401 recovery `Reload -> Refresh` (`recoverProviderAuthOnUnauthorized`, `isTerminalOAuthRefreshError`) and per-identity model catalog caching (`computeModelsStoreIdentityHash`)
 - Formal provider retry policy (`classifyProviderError`, `retryProviderRequest`) with an optional wall-clock window for long runs
 - Orphaned/duplicate `toolResult` removal in `transformMessages`, so a strict tool call/output pairing never produces HTTP 400
+- `parseToolCallArguments` unwraps tool arguments that arrive as a JSON string holding an object (a root string), so the call is validated instead of rejected (OpenCode audit finding 01)
+- `textVerbosity` stream option (`text.verbosity`), sent by the OpenAI and Azure OpenAI Responses adapters only on GPT-5 and later models; other providers ignore it. nycode sets it to `low` behind `experimental.openaiLowVerbosity` (`NYCODE_EXP_OPENAI_LOW_VERBOSITY`, off by default) (finding 13)
+- `SystemMessage.sectionUpdates`: request-time notes keyed by section name that stand in for the full text of an updated section when a later system message is sent to the model. Replay ignores them, so `sections` stays the full text and the replayed prompt does not change; a note for a removed or absent section is never sent. nycode uses it for a unified diff of changed project instruction files behind `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default) (finding 23)
 
 ### Changed
 
+- `validateToolArguments` applies `@nycode/schema`'s input repair: unknown keys of a closed object are dropped and a JSON string where an array or object is expected is parsed, when the result validates; before, the first was rejected and the second wrapped as a one-item array (OpenCode audit finding 01)
 - Retry de provedores aplica jitter positivo e classifica codigos de negocio (auth, modelo, quota) antes de decidir retry (achado 03 da auditoria ZCode)
 
 ### Fixed
 
+- `nycode-messages` refuses redirects and base URLs with embedded credentials
 - Fixed quadratic regex backtracking (ReDoS) in base-URL trailing-slash trimming, WebSocket 1009 detection, Cloudflare `cf-ray` extraction and 401 `Bearer` token parsing
 - A `zstd`-encoded Codex SSE response is decompressed transparently instead of being read as text
 

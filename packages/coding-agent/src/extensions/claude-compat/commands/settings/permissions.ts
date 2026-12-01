@@ -4,12 +4,14 @@
  * A autorização é do motor nativo de permissões (core/permissions); aqui não há decisão de permissão. Auto = acceptEdits.
  */
 import type { ExtensionAPI, ExtensionCommandContext } from "../../../../core/extensions/types.ts";
+import { clearPermissionPolicyCache } from "../../../../core/permissions/policy.ts";
+import { listSavedRules, removeSavedRule } from "../../../../core/permissions/saved.ts";
 import type { PermissionModes } from "../../permissions/controller.ts";
 import { PLAN_MODE_CHANNEL } from "../../permissions/plan-bridge.ts";
 import { installPermissionModes, sinkFor } from "../../permissions/wiring.ts";
 
 export { PLAN_MODE_CHANNEL };
-const MODE_WORDS = ["ask", "default", "manual", "auto", "acceptedits", "plan"];
+const MODE_WORDS = ["ask", "default", "manual", "auto", "acceptedits", "plan", "dontask", "dont-ask"];
 type Events = Pick<ExtensionAPI, "events">;
 
 /** Observa o plan mode pelo barramento do nycode (sem importar o módulo dele). */
@@ -23,7 +25,29 @@ export function trackPlanMode(nycode: Events): () => boolean {
 }
 
 type Tools = Pick<ExtensionAPI, "getActiveTools" | "getAllTools" | "setActiveTools">;
-type Ctx = Pick<ExtensionCommandContext, "ui">;
+type Ctx = Pick<ExtensionCommandContext, "ui" | "cwd">;
+
+/** `/permissions rules` lists the regras salvas com "permitir sempre"; `rules remove <n>` apaga a de número n. */
+function savedRules(ctx: Ctx, verb: string | undefined, name: string | undefined): void {
+	if (verb === "remove") {
+		const position = Number(name);
+		if (!Number.isInteger(position) || position < 1)
+			return void ctx.ui.notify("Uso: /permissions rules remove <n> (n = número da lista)", "error");
+		const result = removeSavedRule(ctx.cwd, position);
+		if (result.kind === "failed") return void ctx.ui.notify(`Não foi possível remover: ${result.reason}`, "error");
+		if (result.kind === "missing") return void ctx.ui.notify(`Não há regra de número ${position}.`, "error");
+		clearPermissionPolicyCache();
+		return void ctx.ui.notify(`Regra removida: ${result.rule}`, "info");
+	}
+	if (verb !== undefined) return void ctx.ui.notify("Uso: /permissions rules [remove <n>]", "error");
+	const rules = listSavedRules(ctx.cwd);
+	ctx.ui.notify(
+		rules.length === 0
+			? "Nenhuma regra local em .nycode/settings.local.json (permissions.allow)."
+			: ["Regras locais (permissions.allow):", ...rules.map((rule, i) => `${i + 1}. ${rule}`)].join("\n"),
+		"info",
+	);
+}
 
 export function createPermissions(
 	tools: Tools,
@@ -51,6 +75,7 @@ export function createPermissions(
 			ctx.ui.notify("Uso: /permissions bypass on|off", "error");
 			return;
 		}
+		if (sub?.toLowerCase() === "rules") return void savedRules(ctx, verb, name);
 		if (sub && MODE_WORDS.includes(sub.toLowerCase())) {
 			// O controlador notifica o resultado (sucesso ou erro) pelo sink da sessão.
 			if (!modes)
@@ -72,7 +97,7 @@ export function createPermissions(
 					`Plan mode: ${planActive() ? "ativo" : "inativo"}${st ? "" : ` | bypass: ${bypass ? "ligado (nycode --safe ou /bypass desliga)" : "desligado"}`}`,
 					`Ferramentas ativas (${active.length}): ${active.join(", ")}`,
 					disabled.size ? `Desligadas por este comando: ${[...disabled].join(", ")}` : "",
-					"Uso: /permissions ask|auto|plan|status · bypass on|off · tools on|off <ferramenta>. Deny, segredos e guardas não mudam em nenhum modo.",
+					"Uso: /permissions ask|auto|plan|dontAsk|status · bypass on|off · rules [remove <n>] · tools on|off <ferramenta>. Deny, segredos e guardas não mudam em nenhum modo.",
 				]
 					.filter(Boolean)
 					.join("\n"),
@@ -81,7 +106,7 @@ export function createPermissions(
 		}
 		if (sub !== "tools" || (verb !== "on" && verb !== "off") || !name)
 			return void ctx.ui.notify(
-				"Uso: /permissions [status] | ask|auto|plan | bypass on|off | tools on|off <ferramenta>",
+				"Uso: /permissions [status] | ask|auto|plan|dontAsk | bypass on|off | rules [remove <n>] | tools on|off <ferramenta>",
 				"error",
 			);
 		if (planActive()) return void ctx.ui.notify("Plan mode ativo: as ferramentas não podem ser alteradas.", "error");

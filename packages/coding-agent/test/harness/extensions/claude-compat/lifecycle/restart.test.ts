@@ -77,7 +77,7 @@ test("plan mode ativo: recusa (nunca reinicia como default), sem gravar", async 
 });
 
 for (const [name, patch] of [
-	["modo inválido", { NYCODE_PERMISSION_MODE: "dontAsk" }],
+	["modo inválido", { NYCODE_PERMISSION_MODE: "unknownMode" }],
 	["sem modo", { NYCODE_PERMISSION_MODE: "" }],
 	["sem elegibilidade", { NYCODE_BYPASS_ELIGIBLE: undefined }],
 	["bypass sem elegibilidade nem opt-in", { NYCODE_PERMISSION_MODE: "bypassPermissions" }],

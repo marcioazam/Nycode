@@ -1,6 +1,6 @@
 // Core session management
 
-export { type Args, parseArgs } from "./cli/args.ts";
+export { type Args, parseArgs, type RegisteredExtensionFlagMap, reconcileExtensionFlags } from "./cli/args.ts";
 
 // Config paths
 export {
@@ -23,8 +23,14 @@ export {
 	parseSkillBlock,
 	type SessionStats,
 } from "./core/agent-session.ts";
-export { readStoredCredential } from "./core/auth-storage.ts";
-export type { CacheWarmingDecision, CacheWarmingStatus } from "./core/cache-warmer.ts";
+export {
+	type CredentialPoolAccountMeta,
+	type CredentialPoolEntry,
+	type PooledCredential,
+	readStoredCredential,
+	type StoredAuthEntry,
+} from "./core/auth-storage.ts";
+export type { CacheWarmerOptions, CacheWarmingDecision, CacheWarmingStatus } from "./core/cache-warmer.ts";
 // Compaction
 export {
 	type BranchPreparation,
@@ -49,6 +55,20 @@ export {
 	serializeConversation,
 	shouldCompact,
 } from "./core/compaction/index.ts";
+export {
+	CREDENTIAL_PIN_ENTRY,
+	type CredentialPinData,
+	credentialPinHash,
+	getBranchCredentialPins,
+} from "./core/credential-pin.ts";
+export {
+	type BuildWarmEphemeralRequestOptions,
+	buildWarmEphemeralRequest,
+	hasWarmSessionPrefix,
+	type RunEphemeralTurnOptions,
+	runEphemeralTurn,
+	type WarmEphemeralRequest,
+} from "./core/ephemeral-turn.ts";
 export { createEventBus, type EventBus, type EventBusController } from "./core/event-bus.ts";
 // Extension system
 export type {
@@ -134,6 +154,7 @@ export type {
 	MessageRenderOptions,
 	MessageStartEvent,
 	MessageUpdateEvent,
+	ModelFallbackEvent,
 	ModelSelectEvent,
 	ModelSelectSource,
 	NormalizedBuildSystemPromptOptions,
@@ -219,6 +240,7 @@ export {
 	wrapRegisteredTool,
 	wrapRegisteredTools,
 } from "./core/extensions/index.ts";
+export { createManagedTimers, ManagedTimers } from "./core/extensions/managed-timers.ts";
 // Footer data provider (git branch + extension statuses - data not otherwise available to extensions)
 export type { ReadonlyFooterDataProvider } from "./core/footer-data-provider.ts";
 export type { RegisteredMcpServer } from "./core/mcp-servers.ts";
@@ -226,10 +248,12 @@ export { convertToLlm } from "./core/messages.ts";
 export { ModelRegistry } from "./core/model-registry.ts";
 export {
 	type ModelScopeDiagnostic,
+	type PathScopedModelsRule,
 	type ResolveCliModelResult,
 	type ResolveModelScopeResult,
 	resolveCliModel,
 	resolveModelScopeWithDiagnostics,
+	resolvePathScopedModels,
 	type ScopedModel,
 } from "./core/model-resolver.ts";
 export {
@@ -297,6 +321,7 @@ export {
 	migrateSessionEntries,
 	type NewSessionOptions,
 	type ProjectedSessionEntry,
+	type PrRef,
 	parseSessionEntries,
 	type SessionContext,
 	type SessionEntry,
@@ -311,6 +336,28 @@ export {
 	sessionEntryToContextMessages,
 	type ThinkingLevelChangeEntry,
 } from "./core/session-manager.ts";
+export {
+	type ConformanceContractResult,
+	runSessionStoreConformance,
+	type SessionStoreConformanceOptions,
+} from "./core/session-store/conformance.ts";
+export { LocalFileSessionStore, type LocalFileSessionStoreOptions } from "./core/session-store/file-store.ts";
+export { InMemorySessionStore, type InMemorySessionStoreOptions } from "./core/session-store/memory-store.ts";
+export {
+	TranscriptMirrorBatcher,
+	type TranscriptMirrorBatcherOptions,
+} from "./core/session-store/mirror-batcher.ts";
+export { foldSessionSummary } from "./core/session-store/summary.ts";
+export type {
+	SessionKey,
+	SessionListItem,
+	SessionStore,
+	SessionStoreEntry,
+	SessionStoreFlushMode,
+	SessionSummaryData,
+	SessionSummaryRecord,
+	SessionWritesLostEvent,
+} from "./core/session-store/types.ts";
 export {
 	type CacheWarmingMode,
 	type CompactionModelOverride,
@@ -336,6 +383,7 @@ export {
 	type SkillFrontmatter,
 } from "./core/skills.ts";
 export { createSyntheticSourceInfo } from "./core/source-info.ts";
+export { dedupeContainedContextFiles } from "./core/system-prompt.ts";
 export { type EditDiffResult, generateDiffString, generateUnifiedPatch } from "./core/tools/edit-diff.ts";
 // Tools
 export {
@@ -397,6 +445,12 @@ export {
 } from "./core/tools/index.ts";
 export { formatReadLineRange } from "./core/tools/render-utils.ts";
 export {
+	resolveToolTimeoutMs,
+	TOOL_TIMEOUTS_MS,
+	type ToolTimeoutBounds,
+	type ToolTimeoutKind,
+} from "./core/tools/timeouts.ts";
+export {
 	hasTrustRequiringProjectResources,
 	type ProjectTrustDecision,
 	ProjectTrustStore,
@@ -411,9 +465,14 @@ export {
 	type VirtualModelDefinition,
 	type VirtualModelStateData,
 } from "./core/virtual-models.ts";
+// apply_patch tool (OpenCode audit finding 17), for the edit-format eval
+export { createApplyPatchTool } from "./extensions/apply-patch/tool.ts";
 // Built-in extensions. The CLI loads them; SDK sessions add them to their extension factories.
 export { type CodemodeExtensionOptions, createCodemodeExtension } from "./extensions/codemode/index.ts";
 export type { CodemodeStoreEntryData, CodemodeToolDetails } from "./extensions/codemode/tool.ts";
+// Hashline edit format (audit finding 13), for the edit-format eval
+export { applyLineEdit, formatTagged, type LineEdit, lineTag } from "./extensions/hashline-edit/hashline.ts";
+export { builtInExtensions } from "./extensions/index.ts";
 export type { LoadedMcpConfig, McpExposure, McpServerConfig, McpServerEntry } from "./extensions/mcp/config.ts";
 export { createMcpExtension, type McpExtensionOptions, type McpTransportFactory } from "./extensions/mcp/index.ts";
 export { createToolSearchExtension } from "./extensions/tool-search/index.ts";
@@ -427,15 +486,43 @@ export {
 	type ModelInfo,
 	type PrintModeOptions,
 	RpcClient,
+	type RpcClientEvent,
 	type RpcClientOptions,
 	type RpcCommand,
+	type RpcCommandType,
+	type RpcContextUsageBreakdown,
+	type RpcControlCancelRequest,
+	type RpcControlHandler,
+	RpcControlPlane,
+	type RpcControlRequest,
+	type RpcControlRequestPayload,
+	type RpcControlResponse,
+	type RpcControlResponsePayload,
 	type RpcEventListener,
 	type RpcExtensionUIRequest,
 	type RpcExtensionUIResponse,
+	type RpcHookEvent,
+	type RpcHookRegistration,
+	type RpcInitializeCapabilities,
+	type RpcInitializeData,
+	type RpcMcpControl,
+	type RpcMcpReconnectResult,
+	type RpcMcpServerStatus,
+	type RpcMcpToggleResult,
+	type RpcPermissionModeResult,
+	type RpcPromptErrorEvent,
 	type RpcResponse,
 	type RpcSessionState,
+	type RpcSlashCommand,
+	type RpcStopTaskResult,
+	type RpcUIHandler,
 	runPrintMode,
 	runRpcMode,
+	type SpareClaimOptions,
+	SpareRpcPool,
+	type SpareRpcPoolOptions,
+	startupRpcClient,
+	WarmRpcClient,
 } from "./modes/index.ts";
 // UI components for extensions
 export {

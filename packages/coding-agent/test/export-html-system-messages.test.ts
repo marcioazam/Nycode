@@ -133,6 +133,24 @@ describe("export HTML system messages", () => {
 		expect(helpers.renderSystemMessageUpdate(update)).toBe(renderSystemMessageUpdate(update));
 	});
 
+	it("renders a sectionUpdates note in place of the full section, as the model receives it", () => {
+		const helpers = loadSystemHelpers(entries);
+		const noted: SystemMessage = {
+			...update,
+			sections: { project_context: "<project_context>\nv2\n</project_context>", rules: null, other: "full text" },
+			// `rules` is removed, so its note is never sent; `other` has none and keeps the full text.
+			sectionUpdates: { project_context: "- v1 -> v2", rules: "ignored", missing: "ignored" },
+		};
+		const text = helpers.renderSystemMessageUpdate(noted);
+		expect(text).toBe(renderSystemMessageUpdate(noted));
+		expect(text).toContain('Changes to system prompt section "project_context"');
+		expect(text).toContain("- v1 -> v2");
+		expect(text).not.toContain("<project_context>");
+		expect(text).toContain('Removed system prompt section "rules".');
+		expect(text).not.toContain("ignored");
+		expect(text).toContain('Updated system prompt section "other":\n\nfull text');
+	});
+
 	it("renders the first system entry on a branch as the prompt and later ones as updates", () => {
 		const helpers = loadSystemHelpers(entries);
 		expect(helpers.isLeadingSystemEntry(entries[0])).toBe(true);

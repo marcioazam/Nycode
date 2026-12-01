@@ -10,6 +10,7 @@ import type {
 	SimpleStreamOptions,
 	TextContent,
 	Tool,
+	ToolChoice,
 	ToolResultMessage,
 	TranscriptContext,
 	Usage,
@@ -177,7 +178,13 @@ export interface PrepareRequestContext {
 }
 
 /** Replacement runtime state for the provider request being prepared. */
-export type AgentRequestUpdate = Omit<AgentLoopTurnUpdate, "messages">;
+export type AgentRequestUpdate = Omit<AgentLoopTurnUpdate, "messages"> & {
+	/**
+	 * Tool selection for this request only (`"none"` keeps the tool definitions, and so the provider's cached
+	 * prefix, but forbids calls). Absent: the config's `toolChoice` applies.
+	 */
+	toolChoice?: ToolChoice;
+};
 
 /**
  * Called immediately before every conversational provider request, including the first.
@@ -308,13 +315,21 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 	/**
 	 * Tool execution mode.
 	 * - "sequential": execute tool calls one by one
-	 * - "parallel": preflight tool calls sequentially, then execute allowed tools concurrently;
-	 *   emit `tool_execution_end` in tool completion order after each tool is finalized,
-	 *   then emit tool-result message artifacts later in assistant source order
+	 * - "parallel": preflight tool calls sequentially within each contiguous parallel span, then execute
+	 *   allowed tools concurrently up to `maxParallelToolCalls`; emit `tool_execution_end` in tool
+	 *   completion order after each tool is finalized, and emit tool-result message artifacts in
+	 *   assistant source order per span. Tools with `executionMode === "sequential"` act as barriers
+	 *   between parallel spans rather than forcing the entire batch to run sequentially.
 	 *
 	 * Default: "parallel"
 	 */
 	toolExecution?: ToolExecutionMode;
+
+	/**
+	 * Maximum number of concurrent tool executions within a parallel span.
+	 * Default: 10. Values < 1 are clamped to 1.
+	 */
+	maxParallelToolCalls?: number;
 
 	/**
 	 * Group contiguous runs of parallel-safe vs `executionMode: "sequential"` tool calls within a
@@ -338,9 +353,18 @@ export interface AgentLoopConfig extends SimpleStreamOptions {
 
 	/**
 	 * Maximum automatic continuation turns injected when an assistant response stops with
-	 * `stopReason === "length"` and zero tool calls. Default: 0 (or 3 when `NYCODE_OUTPUT_TOKEN_CONTINUE=1`).
+	 * `stopReason === "length"` and zero tool calls. Default: 0 (or 2 when `NYCODE_OUTPUT_TOKEN_CONTINUE=1`).
+	 * Only consecutive `length` stops count. When the cap is reached the last message ends the run with an
+	 * `errorMessage` saying it is still truncated.
 	 */
 	maxOutputTokenContinuations?: number;
+
+	/**
+	 * Names other harnesses use for a registered tool (`Bash` -> `bash`), tried only when no tool has the exact name
+	 * of the call. The call runs with the resolved tool and its result says which name was used; the transcript keeps
+	 * the original name and id.
+	 */
+	toolNameAliases?: ReadonlyMap<string, string>;
 
 	/**
 	 * Called before a tool is executed, after arguments have been validated.
@@ -534,7 +558,16 @@ export interface AgentTool<TParameters extends object = object, TDetails = any> 
 	 * If omitted, the default execution mode applies.
 	 */
 	executionMode?: ToolExecutionMode;
+	/**
+	 * Ordering inside a parallel batch. "exclusive" waits for every earlier call of the batch and
+	 * holds back every later one (a barrier, for tools with side effects); "shared" (default) runs
+	 * alongside other shared calls. Ignored when the batch runs sequentially.
+	 */
+	concurrency?: ToolConcurrency;
 }
+
+/** Ordering of a tool call inside a parallel batch; see {@link AgentTool.concurrency}. */
+export type ToolConcurrency = "shared" | "exclusive";
 
 /** Context snapshot passed into the low-level agent loop. */
 export interface AgentContext {

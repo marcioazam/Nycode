@@ -13,7 +13,7 @@ import { subagentDepth } from "../nesting/index.ts";
 import { digest, type FeedState, newFeedState } from "./feed.ts";
 import { sendMessage } from "./route.ts";
 import { mainInboxFile, selfOf } from "./store.ts";
-import { addTask, appendBoard, claimTask, doneTask, listTasks, readBoard, roster } from "./tasks.ts";
+import { addTask, appendBoard, claimTask, doneTask, listTasks, readBoard, roster, updateTask } from "./tasks.ts";
 import { BOARD_KINDS, KINDS, type Result, teamEnabled } from "./types.ts";
 
 const TICK_MS = 1000;
@@ -99,8 +99,23 @@ const Params = Type.Object({
 	since: Type.Optional(Type.Number({ description: "board: entries after this cursor (the `next` of the last read)" })),
 	add: Type.Optional(
 		Type.Object(
-			{ title: Type.String(), files: Type.Optional(Type.Array(Type.String())) },
+			{
+				title: Type.String(),
+				files: Type.Optional(Type.Array(Type.String())),
+				blockedBy: Type.Optional(Type.Array(Type.String(), { description: "task ids that must be done first" })),
+			},
 			{ description: "tasks: add a task" },
+		),
+	),
+	update: Type.Optional(
+		Type.Object(
+			{
+				id: Type.String(),
+				expectedRevision: Type.Number({ description: "the revision you last read (from list)" }),
+				title: Type.Optional(Type.String()),
+				blockedBy: Type.Optional(Type.Array(Type.String())),
+			},
+			{ description: "tasks: change title or blockers (rejected if the revision changed or a cycle forms)" },
 		),
 	),
 	claim: Type.Optional(
@@ -136,7 +151,19 @@ export function runTeamTool(dir: string, args: Args): string {
 			return JSON.stringify(readBoard(dir, args.since));
 		}
 		default: {
-			if (args.add) return show(addTask(dir, self, args.add.title, args.add.files), (r) => `added ${String(r.id)}`);
+			if (args.add)
+				return show(
+					addTask(dir, self, args.add.title, args.add.files, args.add.blockedBy),
+					(r) => `added ${String(r.id)}`,
+				);
+			if (args.update)
+				return show(
+					updateTask(dir, self, args.update.id, args.update.expectedRevision, {
+						title: args.update.title,
+						blockedBy: args.update.blockedBy,
+					}),
+					(r) => `${args.update?.id} updated to revision ${String(r.revision)}`,
+				);
 			if (args.claim)
 				return show(
 					claimTask(dir, self, args.claim.id),

@@ -261,7 +261,13 @@ export class AgentSessionRuntime {
 
 		const previousSessionFile = this.session.sessionFile;
 		const sessionManager = SessionManager.open(sessionPath, undefined, options?.cwdOverride);
-		assertSessionCwdExists(sessionManager, this.cwd);
+		try {
+			assertSessionCwdExists(sessionManager, this.cwd);
+		} catch (error) {
+			// The switch did not happen: release the lock the open took on the target.
+			sessionManager.dispose();
+			throw error;
+		}
 		await this.teardownCurrent("resume", sessionManager.getSessionFile());
 		this.apply(
 			await this.createRuntime({
@@ -458,12 +464,13 @@ export class AgentSessionRuntime {
 			copyFileSync(resolvedPath, destinationPath, constants.COPYFILE_EXCL);
 		}
 
-		let sessionManager: SessionManager;
+		let sessionManager: SessionManager | undefined;
 		try {
 			sessionManager = SessionManager.open(destinationPath, sessionDir, cwdOverride);
 			assertSessionCwdExists(sessionManager, this.cwd);
 		} catch (error) {
 			// The import did not happen; drop the copy so a retry with a cwd override or a fork leaves no stray file.
+			sessionManager?.dispose();
 			if (!sourceAlreadyStored) rmSync(destinationPath, { force: true });
 			throw error;
 		}

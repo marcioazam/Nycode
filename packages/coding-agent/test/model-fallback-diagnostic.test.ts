@@ -41,6 +41,8 @@ function createSessionWithMissingModel(projectDir: string, sessionDir: string): 
 	});
 	const sessionFile = sessionManager.getSessionFile();
 	if (!sessionFile) throw new Error("session was not persisted");
+	// A live writer holds the session lock; release it so the RPC child can open the file.
+	sessionManager.dispose();
 	return sessionFile;
 }
 

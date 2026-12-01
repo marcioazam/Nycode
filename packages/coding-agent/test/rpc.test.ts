@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -396,4 +396,86 @@ describe.skipIf(!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_OAUTH_T
 		expect(sessionInfoEntries.length).toBe(1);
 		expect(sessionInfoEntries[0].name).toBe("my-test-session");
 	}, 60000);
+});
+
+describe("RPC rewind_files (offline)", () => {
+	let tmpDir: string;
+	let client: RpcClient | undefined;
+
+	beforeEach(() => {
+		tmpDir = mkdtempSync(join(tmpdir(), "nycode-rpc-rewind-"));
+	});
+
+	afterEach(async () => {
+		await client?.stop();
+		client = undefined;
+		if (tmpDir && existsSync(tmpDir)) {
+			rmSync(tmpDir, { recursive: true, force: true });
+		}
+	});
+
+	test("round-trips rewind_files through RpcClient and runRpcMode over stdio JSONL", async () => {
+		const targetFile = join(tmpDir, "file.txt");
+		writeFileSync(targetFile, "after-edit\n");
+
+		const rpcModePath = join(__dirname, "..", "src", "modes", "rpc", "rpc-mode.ts");
+		const seamPath = join(__dirname, "..", "src", "extensions", "_shared", "seams", "rewind-files.ts");
+		const harnessPath = join(tmpDir, "rpc-rewind-harness.ts");
+		writeFileSync(
+			harnessPath,
+			[
+				'import { writeFileSync } from "node:fs";',
+				`import { runRpcMode } from ${JSON.stringify(rpcModePath)};`,
+				`import { setRewindFilesHandler } from ${JSON.stringify(seamPath)};`,
+				`const targetFile = ${JSON.stringify(targetFile)};`,
+				"setRewindFilesHandler(async (entryId, opts) => {",
+				'  if (entryId !== "u1") {',
+				'    return { canRewind: false, restored: false, restoredFiles: 0, error: "No checkpoint found for entry: " + entryId };',
+				"  }",
+				"  if (opts?.dryRun) {",
+				'    return { canRewind: true, restored: false, restoredFiles: 0, filesChanged: ["file.txt"], insertions: 1, deletions: 1 };',
+				"  }",
+				'  writeFileSync(targetFile, "before-edit\\n");',
+				'  return { canRewind: true, restored: true, restoredFiles: 1, filesChanged: ["file.txt"], insertions: 1, deletions: 1 };',
+				"});",
+				"const fakeRuntime = {",
+				"  session: {",
+				"    isStreaming: false,",
+				"    isIdle: true,",
+				"    agent: { subscribe: () => () => {} },",
+				"    subscribe: () => () => {},",
+				"    bindExtensions: async () => {},",
+				"    sessionManager: { getCwd: () => process.cwd() },",
+				"  },",
+				"  setRebindSession: () => {},",
+				"  takeUnreportedDiagnostics: () => [],",
+				"  diagnostics: [],",
+				"  services: {},",
+				"  subscribe: () => () => {},",
+				"  dispose: async () => {},",
+				"};",
+				"void runRpcMode(fakeRuntime as never);",
+			].join("\n"),
+		);
+
+		client = new RpcClient({ cliPath: harnessPath, cwd: tmpDir });
+		await client.start();
+
+		const preview = await client.rewindFiles("u1", { dryRun: true });
+		expect(preview).toEqual({
+			canRewind: true,
+			restored: false,
+			restoredFiles: 0,
+			filesChanged: ["file.txt"],
+			insertions: 1,
+			deletions: 1,
+		});
+		expect(readFileSync(targetFile, "utf8")).toBe("after-edit\n");
+
+		const applied = await client.rewindFiles("u1");
+		expect(applied).toMatchObject({ canRewind: true, restored: true, restoredFiles: 1 });
+		expect(readFileSync(targetFile, "utf8")).toBe("before-edit\n");
+
+		await expect(client.rewindFiles("missing-id")).rejects.toThrow("No checkpoint found for entry: missing-id");
+	}, 20000);
 });

@@ -63,6 +63,8 @@ export interface StdioTransportOptions {
 	onStderr?: (chunk: string) => void;
 	maxMessageBytes?: number;
 	maxStderrBytes?: number;
+	maxConsecutiveProtocolErrors?: number;
+	maxOversizedDropBytes?: number;
 	/** Time to wait for the server to exit after SIGTERM before sending SIGKILL. Default: 2000. */
 	closeTimeoutMs?: number;
 }
@@ -80,9 +82,17 @@ export class StdioTransport extends TransportEvents implements McpTransport {
 		this.lines = new JsonRpcLineReader({
 			maxMessageBytes: this.options.maxMessageBytes,
 			maxStderrBytes: this.options.maxStderrBytes,
+			maxConsecutiveProtocolErrors: this.options.maxConsecutiveProtocolErrors,
+			maxOversizedDropBytes: this.options.maxOversizedDropBytes,
 			onStderr: this.options.onStderr,
 			onMessage: (message) => this.emitMessage(message),
 			onError: (error) => this.emitError(error),
+			onFatalFlood: (error) => {
+				this.emitError(error);
+				this.child?.stdout?.pause();
+				this.child?.stdout?.destroy();
+				void this.close();
+			},
 		});
 	}
 

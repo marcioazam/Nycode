@@ -35,6 +35,7 @@ Conversa|fork|||Nova ramificação a partir de uma mensagem anterior
 Conversa|clone|||Duplica a sessão na posição atual
 Conversa|clone-as|||Duplica a conversa no ponto atual com um nome
 Conversa|rewind|||Volta código e/ou conversa a um ponto salvo
+Conversa|redo|||Desfaz o último /rewind: devolve os arquivos e a conversa
 Conversa|stop|||Interrompe o agente; com "agents", cancela também os subagentes
 Conversa|transcript|||Abre a transcrição rolável da conversa
 Conversa|focus|||Alterna o modo foco: último prompt, resumo e resposta final
@@ -66,13 +67,17 @@ Plano e tarefas|todos|||Mostra as tarefas do ramo
 Plano e tarefas|todos-widget|||Escolhe como a lista de tarefas aparece (/todos-widget off|compact|full)
 Plano e tarefas|plan-todos|||Mostra as tarefas do plano
 Plano e tarefas|goal|||Define uma meta que a sessão persegue até ser confirmada
+Plano e tarefas|guided-goal|||Monta a meta (/goal) por entrevista: objetivo, verificação, restrições e orçamento de tokens
 Plano e tarefas|loop|||Repete um prompt em intervalos, até parar ou atingir o limite
 Agentes|agents|||Lista os subagentes disponíveis
 Agentes|tasks|||Mostra subagentes em segundo plano
 Agentes|ps|||Árvore de processos da sessão (MCP, run, subagentes) com memória e swap; kill <pid> encerra
 Agentes|team|||Liga ou desliga o modo equipe de agentes
+Agentes|workflow|||Executa ou lista workflows determinísticos em sandbox QuickJS
 Agentes|subagents-setup|||Escolhe modelos e esforços dos subagentes
 Agentes|travar-modelos|||Trava a sessão nos modelos e esforços escolhidos
+Arquivos e Git|commit|||Commita só os arquivos que esta sessão editou, sem mexer no resto do staging
+Arquivos e Git|conflicts|||Mostra os blocos em conflito (ours/base/theirs) dos arquivos não mesclados
 Arquivos e Git|diff|||Revisa as mudanças do repositório por arquivo
 Arquivos e Git|init|||Cria ou melhora o AGENTS.md do projeto
 Arquivos e Git|cd|||Muda o diretório de trabalho desta sessão
@@ -91,6 +96,7 @@ Configuração|devin-refresh|||Atualiza o catálogo de modelos do Devin
 Configuração|logout|||Remove a autenticação do provedor
 Configuração|trust|||Salva a confiança neste projeto
 Configuração|bypass||ext.bypass|Alterna as confirmações do guard
+Configuração|sandbox|||Mostra o estado, liga/desliga ou lista violações da sandbox de SO
 Configuração|hooks|||Mostra os hooks configurados
 Configuração|mcp|||Mostra servidores MCP e suas ferramentas
 Configuração|skills|||Lista as skills carregadas
@@ -319,7 +325,8 @@ app.models.enableAll|Modelos: ativar todos
 app.models.clearAll|Modelos: limpar todos
 app.models.toggleProvider|Modelos: alternar o provedor
 app.models.reorderUp|Modelos: mover para cima
-app.models.reorderDown|Modelos: mover para baixo`;
+app.models.reorderDown|Modelos: mover para baixo
+app.bg.detach|Desanexar da sessão em segundo plano`;
 
 export const ACTION_LABELS: Record<string, string> = {
 	...Object.fromEntries(

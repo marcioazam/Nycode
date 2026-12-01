@@ -79,7 +79,7 @@ describe("strict built-in tools", () => {
 			const { session } = await createAgentSession({
 				cwd,
 				agentDir,
-				model: getModel("anthropic", "claude-sonnet-4-5"),
+				model: getModel("anthropic", "claude-haiku-4-5"),
 				settingsManager,
 				sessionManager: SessionManager.inMemory(cwd),
 				resourceLoader,
@@ -99,7 +99,7 @@ describe("strict built-in tools", () => {
 					writeFileSync(join(cwd, "sample.txt"), "still works");
 					const read = session.agent.state.tools.find((tool) => tool.name === "read")!;
 					const result = await read.execute("read-test", { path: "sample.txt" });
-					expect(result.content).toEqual([{ type: "text", text: "still works" }]);
+					expect(result.content).toEqual([{ type: "text", text: "1\tstill works" }]);
 				}
 			} finally {
 				session.dispose();

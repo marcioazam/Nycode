@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { detectCapabilities, getTerminalColorMode, type TerminalColorMode } from "@nycode/tui";
@@ -37,6 +38,7 @@ import {
 import type { PromptTemplate } from "./prompt-templates.ts";
 import { loadPromptTemplates } from "./prompt-templates.ts";
 import { SettingsManager } from "./settings-manager.ts";
+import { experimentalEnabled } from "./settings-nycode.ts";
 import type { Skill } from "./skills.ts";
 import {
 	BUILTIN_PATH_PREFIX,
@@ -46,6 +48,7 @@ import {
 	isSyntheticPath,
 	type SourceInfo,
 } from "./source-info.ts";
+import { dedupeContainedContextFiles } from "./system-prompt.ts";
 import { resetTimings } from "./timings.ts";
 
 export interface ResourceExtensionPaths {
@@ -281,12 +284,35 @@ function findShadowedContextFile(cwd: string): string | undefined {
 	return worktreeContextFile ? join(mainRepoRoot, basename(worktreeContextFile.path)) : undefined;
 }
 
+/**
+ * Drop context files whose trimmed content repeats an earlier one (a global AGENTS.md copied into the
+ * project, or a CLAUDE.md that mirrors a parent AGENTS.md): the same text twice costs prompt tokens twice.
+ */
+export function dedupeContextFiles(
+	files: Array<{ path: string; content: string }>,
+): Array<{ path: string; content: string }> {
+	const seen = new Set<string>();
+	return files.filter((file) => {
+		const digest = createHash("sha1").update(file.content.trim()).digest("hex");
+		if (seen.has(digest)) return false;
+		seen.add(digest);
+		return true;
+	});
+}
+
+export const CONTEXT_DISCOVERY_DEADLINE_MS = 5_000;
+
 export function loadProjectContextFiles(options: {
 	cwd: string;
 	agentDir: string;
+	deadlineMs?: number;
+	now?: () => number;
 }): Array<{ path: string; content: string }> {
 	const resolvedCwd = resolvePath(options.cwd);
 	const resolvedAgentDir = resolvePath(options.agentDir);
+	const deadlineMs = options.deadlineMs ?? CONTEXT_DISCOVERY_DEADLINE_MS;
+	const now = options.now ?? (() => performance.now());
+	const startedAt = now();
 
 	const contextFiles: Array<{ path: string; content: string }> = [];
 	const seenPaths = new Set<string>();
@@ -303,6 +329,14 @@ export function loadProjectContextFiles(options: {
 	let currentDir = resolvedCwd;
 
 	while (true) {
+		if (deadlineMs > 0 && now() - startedAt > deadlineMs) {
+			console.error(
+				chalk.yellow(
+					`Warning: Context file discovery exceeded ${deadlineMs}ms at ${currentDir}; skipping remaining ancestor directories.`,
+				),
+			);
+			break;
+		}
 		const contextFile = loadContextFileFromDir(currentDir);
 		// Compare the directory's real path, not the file's: a worktree AGENTS.md that
 		// symlinks to the main repo's file resolves to the shadowed path itself.
@@ -322,7 +356,7 @@ export function loadProjectContextFiles(options: {
 
 	contextFiles.push(...ancestorContextFiles);
 
-	return contextFiles;
+	return dedupeContainedContextFiles(contextFiles);
 }
 
 export interface DefaultResourceLoaderOptions {
@@ -716,6 +750,9 @@ export class DefaultResourceLoader implements ResourceLoader {
 						agentDir: this.agentDir,
 					}),
 		};
+		if (experimentalEnabled(this.settingsManager.getSettings(), process.env, "freezeMemorySnapshot")) {
+			agentsFiles.agentsFiles = dedupeContextFiles(agentsFiles.agentsFiles);
+		}
 		const resolvedAgentsFiles = this.agentsFilesOverride ? this.agentsFilesOverride(agentsFiles) : agentsFiles;
 		this.agentsFiles = resolvedAgentsFiles.agentsFiles;
 

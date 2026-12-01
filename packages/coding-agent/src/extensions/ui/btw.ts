@@ -4,7 +4,10 @@
  * Comandos de extensão rodam na hora, mesmo durante o streaming (agent-session.js prompt()).
  */
 
+import type { AgentMessage } from "@nycode/agent-core";
+import type { TextContent } from "@nycode/ai";
 import { Container, Markdown, matchesKey, Text } from "@nycode/tui";
+import { buildWarmEphemeralRequest, hasWarmSessionPrefix } from "../../core/ephemeral-turn.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
 import { BorderedLoader } from "../../modes/interactive/components/bordered-loader.ts";
 import { DynamicBorder } from "../../modes/interactive/components/dynamic-border.ts";
@@ -58,6 +61,10 @@ export function buildPrompt(parts: string[], question: string): string {
 	return `<conversa>\n${trimContext(parts).join("\n\n")}\n</conversa>\n\nPergunta lateral (responda brevemente, sem ferramentas): ${question}`;
 }
 
+export function buildWarmBtwPrompt(question: string): string {
+	return `<btw>\n${SYSTEM}\n\nPergunta lateral: ${question}\n</btw>`;
+}
+
 export default function (nycode: ExtensionAPI): void {
 	nycode.registerCommand("btw", {
 		description: "Pergunta lateral sobre a conversa, sem gravar na sessão e sem ferramentas <pergunta>",
@@ -69,37 +76,60 @@ export default function (nycode: ExtensionAPI): void {
 			if (!ctx.modelRegistry.hasConfiguredAuth(model))
 				return ctx.ui.notify(`Sem autenticação para ${model.provider}/${model.id}`, "warning");
 			try {
+				const completeSideQuestion = ctx.completeSideQuestion;
+				// Fallback path when completeSideQuestion is unavailable (e.g. unit test mocks):
 				// ctx.sessionManager é tipado como ReadonlySessionManager, que não declara buildSessionContext();
 				// em runtime é a própria SessionManager (session-manager.d.ts:329).
-				const sm = ctx.sessionManager as unknown as { buildSessionContext(): { messages: Msg[] } };
-				const parts = transcript(sm.buildSessionContext().messages);
+				const sm = ctx.sessionManager as unknown as {
+					buildSessionContext(): { messages: Msg[] };
+					getSessionId?: () => string;
+				};
+				const rawMessages = completeSideQuestion ? [] : sm.buildSessionContext().messages;
+				const useWarmPrefix = !completeSideQuestion && hasWarmSessionPrefix(rawMessages);
+				const sessionId = sm.getSessionId?.();
+				const parts = completeSideQuestion || useWarmPrefix ? [] : transcript(rawMessages);
 				const answer = await ctx.ui.custom<string | undefined>((tui, theme, _kb, done) => {
 					const loader = new BorderedLoader(tui, theme, `/btw com ${model.id}… (Esc cancela)`);
 					loader.onAbort = () => done(undefined);
-					ctx.modelRegistry
-						.complete(
-							model,
-							{
-								systemPrompt: SYSTEM,
-								messages: [
+					const request = completeSideQuestion
+						? completeSideQuestion(question, { signal: loader.signal })
+						: useWarmPrefix
+							? (() => {
+									const warm = buildWarmEphemeralRequest({
+										sessionMessages: rawMessages as AgentMessage[],
+										promptText: buildWarmBtwPrompt(question),
+										signal: loader.signal,
+										sessionId,
+									});
+									return ctx.modelRegistry.complete(model, warm.context, warm.options);
+								})()
+							: ctx.modelRegistry.complete(
+									model,
 									{
-										role: "user",
-										content: [{ type: "text", text: buildPrompt(parts, question) }],
-										timestamp: Date.now(),
+										systemPrompt: SYSTEM,
+										messages: [
+											{
+												role: "user",
+												content: [{ type: "text", text: buildPrompt(parts, question) }],
+												timestamp: Date.now(),
+											},
+										],
 									},
-								],
-							},
-							{ signal: loader.signal, cacheRetention: "none" },
-						)
+									{ signal: loader.signal, cacheRetention: "none" },
+								);
+					request
 						.then((r) => {
 							if (loader.signal.aborted) return;
+							if (!completeSideQuestion && r.usage)
+								nycode.appendUsage?.("btw", model.provider, model.id, r.usage);
 							if (r.stopReason === "error") throw new Error(r.errorMessage ?? "erro do modelo");
-							done(
-								r.content
-									.map((c) => (c.type === "text" ? c.text : ""))
-									.join("\n")
-									.trim() || "(sem resposta)",
-							);
+							// Ignore accidental toolCall or thinking blocks; surface only assistant text.
+							const text = r.content
+								.filter((c): c is TextContent => c.type === "text")
+								.map((c) => c.text)
+								.join("\n")
+								.trim();
+							done(text || "(sem resposta)");
 						})
 						.catch((e) => {
 							if (loader.signal.aborted) return;

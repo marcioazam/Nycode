@@ -295,6 +295,11 @@ export interface StreamOptions extends ProviderRequestOptions<Model<Api>> {
 	 * (OpenAI Responses `text.format` and OpenAI Chat Completions `response_format`).
 	 */
 	outputSchema?: Record<string, unknown>;
+	/**
+	 * Response length hint (`text.verbosity`). Sent only by the OpenAI Responses and Azure OpenAI Responses adapters
+	 * on GPT-5 or later, and by the Codex adapter (default "low"); other providers ignore it.
+	 */
+	textVerbosity?: "low" | "medium" | "high";
 }
 
 export type ProviderStreamOptions = StreamOptions & Record<string, unknown>;
@@ -401,6 +406,47 @@ export interface ImagesOptions extends ProviderRequestOptions<ImageModel<ImageAp
 
 export type ProviderImagesOptions = ImagesOptions & Record<string, unknown>;
 
+/** Server-side Anthropic context editing configuration (`context-management-2025-06-27`). */
+export interface AnthropicContextManagementClearToolUses {
+	triggerTokens: number;
+	keepToolUses: number;
+	clearAtLeastTokens?: number;
+	excludeTools?: string[];
+	clearToolInputs?: boolean | string[];
+}
+
+export interface AnthropicContextManagementClearThinking {
+	keepTurns: number | "all";
+}
+
+export interface AnthropicContextManagementCompact {
+	triggerTokens?: number;
+	pauseAfterCompaction?: boolean;
+	instructions?: string;
+}
+
+export interface AnthropicContextManagementConfig {
+	clearToolUses?: AnthropicContextManagementClearToolUses;
+	clearThinking?: AnthropicContextManagementClearThinking;
+	/** Opt-in server-side compaction (`compact-2026-01-12`). */
+	compact?: AnthropicContextManagementCompact;
+}
+
+/** One server-side context edit applied by Anthropic (`context_management.applied_edits`). */
+export interface AnthropicContextManagementAppliedEdit {
+	type: string;
+	clearedToolUses?: number;
+	clearedThinkingTurns?: number;
+	clearedInputTokens: number;
+}
+
+export interface AnthropicContextManagementDiagnostic extends AssistantMessageDiagnostic {
+	type: "anthropic_context_management";
+	appliedEdits: AnthropicContextManagementAppliedEdit[];
+}
+
+export type AssistantDiagnostic = AssistantMessageDiagnostic | AnthropicContextManagementDiagnostic;
+
 // Unified options with reasoning passed to streamSimple() and completeSimple()
 export interface SimpleStreamOptions extends StreamOptions {
 	/** Provider-neutral tool selection for simple requests. When omitted, adapters use provider-specific behavior. */
@@ -410,6 +456,10 @@ export interface SimpleStreamOptions extends StreamOptions {
 	deferred?: boolean | { window?: "15m" | "1h" | "24h" };
 	/** Custom token budgets for thinking levels (token-based providers only) */
 	thinkingBudgets?: ThinkingBudgets;
+	/** Optional server-side fallback model IDs for providers that support request-level fallback routing. */
+	fallbackModels?: string[];
+	/** Optional Anthropic server-side context management edits (ignored by providers that do not support it). */
+	contextManagement?: AnthropicContextManagementConfig;
 }
 
 // Generic StreamFunction with typed options.
@@ -600,6 +650,13 @@ export interface SystemMessage {
 	 * the original. Avoid integer-like names; JSON objects reorder those.
 	 */
 	sections?: Record<string, string | null>;
+	/**
+	 * Request-time notes keyed by section name, on a later message only. Where this message is sent to the model as
+	 * an update, a note stands in for the full section text of the same name (for example a diff of what changed).
+	 * Replay ignores it: `sections` stays the full text, so the replayed prompt is the same with or without notes.
+	 * A note with no non-null `sections` entry of that name is never sent.
+	 */
+	sectionUpdates?: Record<string, string>;
 	/** Complete definitions of tools that become available at this point. */
 	toolsAdded?: Tool[];
 	/** Tools that stop being available at this point. */
@@ -611,6 +668,12 @@ export interface UserMessage {
 	role: "user";
 	content: string | (TextContent | ImageContent)[];
 	timestamp: number; // Unix timestamp in milliseconds
+}
+
+export interface AssistantStopDetails {
+	type: string;
+	category?: string | null;
+	explanation?: string | null;
 }
 
 export interface AssistantMessage {
@@ -625,12 +688,14 @@ export interface AssistantMessage {
 	providerThinkingLevel?: string;
 	/** Nycode thinking level the agent loop requested for this response. Absent outside the agent loop and for legacy responses. */
 	thinkingLevel?: ModelThinkingLevel;
-	diagnostics?: AssistantMessageDiagnostic[]; // Redacted provider/runtime diagnostics for failures and recoveries.
+	diagnostics?: AssistantDiagnostic[]; // Redacted provider/runtime diagnostics for failures and recoveries.
 	usage: Usage;
 	stopReason: StopReason;
 	deferred?: DeferredHandle;
 	errorMessage?: string;
 	rawStopReason?: string;
+	/** Structured provider stop details (e.g. Anthropic refusal category and explanation). */
+	stopDetails?: AssistantStopDetails;
 	/**
 	 * Provider indication of whether the model explicitly ended its turn.
 	 * Preserved for debugging and does not currently affect agent control flow.

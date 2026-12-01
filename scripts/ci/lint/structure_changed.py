@@ -25,6 +25,7 @@ UPSTREAM_LIST = Path(__file__).with_name("structure-upstream.txt")
 OWN_PREFIXES = (
     "packages/coding-agent/src/extensions/",
     "packages/coding-agent/src/core/permissions/",
+    "packages/coding-agent/src/core/sandbox/",
     "packages/coding-agent/src/migrations/",
     "packages/coding-agent/resources/",
     "packages/coding-agent/test/harness/",

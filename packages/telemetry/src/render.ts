@@ -70,3 +70,18 @@ export function renderTrace(spans: readonly StoredSpan[]): string {
 	}
 	return lines.join("\n");
 }
+
+export type {
+	OtlpLogRecord,
+	OtlpMetricInput,
+	OtlpScopeInfo,
+	OtlpSpanEventInput,
+	OtlpSpanInput,
+} from "./otlp.ts";
+export {
+	parseOtelHeaders,
+	parseOtelResourceAttributes,
+	toOtlpLogs,
+	toOtlpMetrics,
+	toOtlpTraces,
+} from "./otlp.ts";

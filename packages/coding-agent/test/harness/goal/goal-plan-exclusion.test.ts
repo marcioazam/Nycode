@@ -39,8 +39,9 @@ function boot() {
 	plan.nycode.sendUserMessage = (text: string) => userSent.push(text);
 	let goalCommand: Loose;
 	const goalApi: Loose = {
-		registerCommand: (_name: string, def: Loose) => {
-			goalCommand = def;
+		// The extension also registers /guided-goal; keep /goal.
+		registerCommand: (name: string, def: Loose) => {
+			if (name === "goal") goalCommand = def;
 		},
 		registerMessageRenderer: () => {},
 		on: () => {},

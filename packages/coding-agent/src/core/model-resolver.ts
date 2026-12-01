@@ -2,12 +2,63 @@
  * Model resolution, scoping, and initial selection
  */
 
+import { homedir } from "node:os";
+import { resolve } from "node:path";
 import type { ThinkingLevel } from "@nycode/agent-core";
 import { type Api, type AuthOperationOptions, type KnownProvider, type Model, modelsAreEqual } from "@nycode/ai";
 import { minimatch } from "minimatch";
 import { isValidThinkingLevel } from "../cli/args.ts";
 import { DEFAULT_THINKING_LEVEL } from "./defaults.ts";
 import type { ModelRuntime } from "./model-runtime.ts";
+
+export interface PathScopedModelsRule {
+	path: string;
+	models: string[];
+}
+
+function normalizeScopePrefix(rawPath: string, baseCwd: string): string {
+	const expanded =
+		rawPath === "~"
+			? homedir()
+			: rawPath.startsWith("~/") || rawPath.startsWith("~\\")
+				? resolve(homedir(), rawPath.slice(2))
+				: resolve(baseCwd, rawPath);
+	const slashNormalized = expanded.replace(/\\/g, "/");
+	// A loop, not /\/+$/: that regex backtracks polynomially on long runs of '/' (CodeQL js/polynomial-redos).
+	let end = slashNormalized.length;
+	while (end > 1 && slashNormalized[end - 1] === "/") end--;
+	return slashNormalized.slice(0, end);
+}
+
+/**
+ * Select `models` from the `pathScopedModels` rule with the longest lexical directory-boundary
+ * prefix matching `cwd`, falling back to `fallbackEnabledModels` when no rule matches.
+ */
+export function resolvePathScopedModels(
+	cwd: string,
+	rules: readonly PathScopedModelsRule[] | undefined,
+	fallbackEnabledModels?: string[],
+): string[] | undefined {
+	if (!rules || rules.length === 0) return fallbackEnabledModels;
+	const normalizedCwd = normalizeScopePrefix(cwd, cwd);
+	const compareCwd = process.platform === "win32" ? normalizedCwd.toLowerCase() : normalizedCwd;
+	let bestMatchLen = -1;
+	let bestModels: string[] | undefined;
+
+	for (const rule of rules) {
+		if (!rule.path.trim() || rule.models.length === 0) continue;
+		const prefix = normalizeScopePrefix(rule.path.trim(), normalizedCwd);
+		const comparePrefix = process.platform === "win32" ? prefix.toLowerCase() : prefix;
+		const matches =
+			compareCwd === comparePrefix || comparePrefix === "/" || compareCwd.startsWith(`${comparePrefix}/`);
+		if (matches && comparePrefix.length > bestMatchLen) {
+			bestMatchLen = comparePrefix.length;
+			bestModels = [...rule.models];
+		}
+	}
+
+	return bestModels ?? fallbackEnabledModels;
+}
 
 /** Default chat model IDs for providers with built-in chat models. */
 export const defaultModelPerProvider: Partial<Record<KnownProvider, string>> = {
@@ -39,7 +90,7 @@ export const defaultModelPerProvider: Partial<Record<KnownProvider, string>> = {
 	fireworks: "accounts/fireworks/models/kimi-k3",
 	together: "moonshotai/Kimi-K3",
 	baseten: "zai-org/GLM-5.3",
-	opencode: "kimi-k2.7-code",
+	opencode: "kimi-k3.1-pro",
 	"opencode-go": "kimi-k3.1-pro",
 	"kimi-coding": "kimi-for-coding",
 	meta: "muse-spark-1.3",

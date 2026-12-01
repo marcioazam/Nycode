@@ -35,6 +35,12 @@ Host smoke only:
 NYCODE_PROVIDER=openai-codex NYCODE_MODEL=gpt-5.6-sol npm run eval:host -w packages/evals
 ```
 
+Edit-format comparison (audit finding 13): the same three bug fixes through `edit` (oldText/newText) and through the hashline-lite prototype (`read_tagged` + `edit_lines`, `src/hashline-lite.ts`). Compare pass rate and the per-run token usage of the two `Edit format:` suites before changing the edit tool:
+
+```bash
+NYCODE_PROVIDER=openai-codex NYCODE_MODEL=gpt-5.6-sol npm run eval:edit -w packages/evals
+```
+
 Documentation audit:
 
 ```bash

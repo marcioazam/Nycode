@@ -26,6 +26,9 @@ const Params = Type.Object({
 	),
 	id: Type.Optional(Type.String({ description: "tail, stop, wait: run id (from start or list)" })),
 	lines: Type.Optional(Type.Number({ description: `tail: last N lines (default 20, max ${MAX_TAIL})` })),
+	cursor: Type.Optional(
+		Type.Number({ description: "tail: optional incremental line cursor from a previous tail call" }),
+	),
 	timeout_s: Type.Optional(Type.Number({ description: `wait: seconds to block (default 300, max ${MAX_WAIT_S})` })),
 });
 type P = Static<typeof Params>;
@@ -38,7 +41,7 @@ export const clock = (ms: number): string => {
 	return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 };
 
-function line(r: RunRecord, now: number): string {
+export function line(r: RunRecord, now: number): string {
 	const end = r.endedAt ?? now;
 	const exit =
 		r.state === "running"
@@ -95,6 +98,23 @@ export async function execute(reg: RunRegistry, params: P, cwd: string, signal?:
 			const r = need();
 			if (typeof r === "string") return text(r, true);
 			const n = Math.max(1, Math.min(MAX_TAIL, Math.floor(params.lines ?? 20)));
+			if (params.cursor !== undefined) {
+				const requested = Math.max(0, Math.floor(params.cursor));
+				const total = r.totalLines ?? r.tail.length;
+				const firstRetained = Math.max(0, total - r.tail.length);
+				if (requested >= total) {
+					return text(
+						`${line(r, now)}\n[lines ${total}..${total}; cursor=${total}${r.logPath ? `; log: ${r.logPath}` : ""}]\n(sem novo output)`,
+					);
+				}
+				const from = Math.max(requested, firstRetained);
+				const slice = r.tail.slice(from - firstRetained, from - firstRetained + n);
+				const nextCursor = from + slice.length;
+				const evicted = from > requested ? ` (evicted ${from - requested})` : "";
+				return text(
+					`${line(r, now)}\n[lines ${from}..${nextCursor}${evicted}; cursor=${nextCursor}${r.logPath ? `; log: ${r.logPath}` : ""}]\n${slice.length ? slice.join("\n") : "(sem novo output)"}`,
+				);
+			}
 			return text(summary(r, now, n));
 		}
 		case "stop": {

@@ -105,6 +105,39 @@ test("responde num overlay sem tools e sem gravar na sessão", async () => {
 	assert.equal(s.notes.length, 0);
 });
 
+test("reaproveita prefixo quente (system + tools + mensagens) quando a sessão tem SystemMessage inicial", async () => {
+	const warmMessages = [
+		{
+			role: "system",
+			content: "",
+			sections: { preamble: "You are nycode." },
+			toolsAdded: [{ name: "read", description: "Read", parameters: { type: "object", properties: {} } }],
+			timestamp: 1,
+		},
+		{ role: "user", content: "pergunta principal", timestamp: 2 },
+	];
+	const s = setup({
+		ctx: {
+			sessionManager: {
+				buildSessionContext: () => ({ messages: warmMessages }),
+				getSessionId: () => "sess-warm-1",
+			},
+		},
+	});
+	await s.cmd.handler("qual o resumo?", s.ctx);
+	assert.equal(s.calls.length, 1);
+	const [, context, opts] = s.calls[0];
+	assert.equal(context.messages[0].role, "system");
+	assert.equal(context.messages[1].role, "user");
+	assert.equal(context.messages[2].role, "user");
+	assert.match(context.messages[2].content[0].text, /qual o resumo\?/);
+	assert.equal(opts.disableContinuation, true);
+	assert.equal(opts.toolChoice, "none");
+	assert.equal(opts.sessionId, "sess-warm-1");
+	assert.equal(opts.cacheRetention, undefined);
+	assert.ok(s.shown[0].join("\n").includes("resposta"));
+});
+
 test("resposta vazia, erro do modelo e exceção viram aviso", async () => {
 	let s = setup({ reply: { stopReason: "stop", content: [] } });
 	await s.cmd.handler("q", s.ctx);
@@ -151,5 +184,33 @@ test("Esc no loader cancela sem overlay nem aviso", async () => {
 	release();
 	await new Promise((r) => setTimeout(r, 10));
 	assert.equal(s.shown.length, 0);
+	assert.equal(s.notes.length, 0);
+});
+
+test("usa completeSideQuestion quando disponível e ignora blocos toolCall acidentais", async () => {
+	const sideCalls: Array<[string, AbortSignal | undefined]> = [];
+	const s = setup({
+		ctx: {
+			completeSideQuestion: async (question: string, options?: { signal?: AbortSignal }) => {
+				sideCalls.push([question, options?.signal]);
+				return {
+					role: "assistant",
+					stopReason: "toolUse",
+					content: [
+						{ type: "toolCall", id: "tc_1", name: "bash", arguments: { command: "rm -rf /" } },
+						{ type: "text", text: "resposta cacheada" },
+					],
+				};
+			},
+		},
+	});
+	await s.cmd.handler("qual arquivo?", s.ctx);
+	assert.equal(sideCalls.length, 1);
+	assert.equal(sideCalls[0]![0], "qual arquivo?");
+	assert.ok(sideCalls[0]![1] instanceof AbortSignal);
+	// Cold fallback path must NOT be invoked when completeSideQuestion is present.
+	assert.equal(s.calls.length, 0);
+	assert.ok(s.shown[0].join("\n").includes("resposta cacheada"));
+	assert.ok(!s.shown[0].join("\n").includes("rm -rf"));
 	assert.equal(s.notes.length, 0);
 });

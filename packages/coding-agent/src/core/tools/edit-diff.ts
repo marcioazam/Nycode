@@ -6,6 +6,7 @@ import * as Diff from "diff";
 import { constants } from "fs";
 import { access, readFile } from "fs/promises";
 import { splitBom } from "../../utils/text.ts";
+import { missHint } from "./edit-miss-hint.ts";
 import { resolveToCwd } from "./path-utils.ts";
 
 export function normalizeToLF(text: string): string {
@@ -176,15 +177,15 @@ function applyReplacements(content: string, replacements: TextReplacement[], off
 function widenReplacementsToLines(
 	originalContent: string,
 	baseContent: string,
-	replacements: TextReplacement[],
-): TextReplacement[] {
+	replacements: MatchedEdit[],
+): MatchedEdit[] {
 	const originalLines = getLineSpans(originalContent);
 	const baseLines = getLineSpans(baseContent);
 	if (originalLines.length !== baseLines.length) {
 		throw new Error("Cannot preserve unchanged lines because the base content has a different line count.");
 	}
 
-	const groups: Array<{ startLine: number; endLine: number; replacements: TextReplacement[] }> = [];
+	const groups: Array<{ startLine: number; endLine: number; replacements: MatchedEdit[] }> = [];
 	const sortedReplacements = [...replacements].sort((a, b) => a.matchIndex - b.matchIndex);
 	for (const replacement of sortedReplacements) {
 		const range = getReplacementLineRange(baseLines, replacement);
@@ -202,6 +203,7 @@ function widenReplacementsToLines(
 		const groupEndOffset = baseLines[group.endLine - 1].end;
 		const originalStart = originalLines[group.startLine].start;
 		return {
+			editIndex: group.replacements[0].editIndex,
 			matchIndex: originalStart,
 			matchLength: originalLines[group.endLine - 1].end - originalStart,
 			newText: applyReplacements(
@@ -232,6 +234,7 @@ export interface FuzzyMatchResult {
 export interface Edit {
 	oldText: string;
 	newText: string;
+	replaceAll?: boolean;
 }
 
 export interface AppliedEditsResult {
@@ -287,20 +290,27 @@ export function fuzzyFindText(content: string, oldText: string): FuzzyMatchResul
 	};
 }
 
-function countOccurrences(content: string, oldText: string): number {
-	const fuzzyContent = normalizeForFuzzyMatch(content);
-	const fuzzyOldText = normalizeForFuzzyMatch(oldText);
-	return fuzzyContent.split(fuzzyOldText).length - 1;
+function findAllOccurrences(content: string, needle: string): number[] {
+	const indices: number[] = [];
+	let cursor = 0;
+	while (true) {
+		const pos = content.indexOf(needle, cursor);
+		if (pos === -1) break;
+		indices.push(pos);
+		cursor = pos + needle.length;
+	}
+	return indices;
 }
 
-function getNotFoundError(path: string, editIndex: number, totalEdits: number): Error {
+function getNotFoundError(path: string, editIndex: number, totalEdits: number, hint?: string): Error {
+	const suffix = hint ? `\n${hint}` : "";
 	if (totalEdits === 1) {
 		return new Error(
-			`Could not find the exact text in ${path}. The old text must match exactly including all whitespace and newlines.`,
+			`Could not find the exact text in ${path}. The old text must match exactly including all whitespace and newlines.${suffix}`,
 		);
 	}
 	return new Error(
-		`Could not find edits[${editIndex}] in ${path}. The oldText must match exactly including all whitespace and newlines.`,
+		`Could not find edits[${editIndex}] in ${path}. The oldText must match exactly including all whitespace and newlines.${suffix}`,
 	);
 }
 
@@ -331,23 +341,36 @@ function getNoChangeError(path: string, totalEdits: number): Error {
 	return new Error(`No changes made to ${path}. The replacements produced identical content.`);
 }
 
+function assertNonOverlapping(matches: MatchedEdit[], path: string): void {
+	matches.sort((a, b) => a.matchIndex - b.matchIndex);
+	for (let i = 1; i < matches.length; i++) {
+		const previous = matches[i - 1];
+		const current = matches[i];
+		if (previous.matchIndex + previous.matchLength > current.matchIndex) {
+			throw new Error(
+				`edits[${previous.editIndex}] and edits[${current.editIndex}] overlap in ${path}. Merge them into one edit or target disjoint regions.`,
+			);
+		}
+	}
+}
+
 /**
- * Apply one or more exact-text replacements to LF-normalized content.
+ * Apply one or more exact-text (or per-edit fuzzy fallback) replacements to LF-normalized content.
  *
- * All edits are matched against the same original content. Replacements are
- * then applied in reverse order so offsets remain stable. If any edit needs
- * fuzzy matching, the operation runs in fuzzy-normalized content space and then
- * overlays those line-level changes onto the original content so unchanged line
- * blocks keep their original bytes.
+ * Each edit is resolved independently against the original content: exact matches stay in exact
+ * byte coordinates and check exact uniqueness, while only edits that require fuzzy fallback are
+ * widened to line spans via `widenReplacementsToLines`.
  */
 export function applyEditsToNormalizedContent(
 	normalizedContent: string,
 	edits: Edit[],
 	path: string,
+	options?: { missHint?: boolean },
 ): AppliedEditsResult {
 	const normalizedEdits = edits.map((edit) => ({
 		oldText: normalizeToLF(edit.oldText),
 		newText: normalizeToLF(edit.newText),
+		replaceAll: edit.replaceAll === true,
 	}));
 
 	for (let i = 0; i < normalizedEdits.length; i++) {
@@ -356,46 +379,66 @@ export function applyEditsToNormalizedContent(
 		}
 	}
 
-	const initialMatches = normalizedEdits.map((edit) => fuzzyFindText(normalizedContent, edit.oldText));
-	const usedFuzzyMatch = initialMatches.some((match) => match.usedFuzzyMatch);
-	const replacementBaseContent = usedFuzzyMatch ? normalizeForFuzzyMatch(normalizedContent) : normalizedContent;
+	// experimental.editMissHint: what the model needs to retry without re-reading the file.
+	const notFound = (i: number): Error =>
+		getNotFoundError(
+			path,
+			i,
+			normalizedEdits.length,
+			options?.missHint
+				? missHint(normalizedContent, normalizedEdits[i].oldText, normalizedEdits[i].newText)
+				: undefined,
+		);
 
-	const matchedEdits: MatchedEdit[] = [];
+	let cachedFuzzyContent: string | undefined;
+	const getFuzzyContent = (): string => {
+		cachedFuzzyContent ??= normalizeForFuzzyMatch(normalizedContent);
+		return cachedFuzzyContent;
+	};
+
+	const exactMatched: MatchedEdit[] = [];
+	const fuzzyMatched: MatchedEdit[] = [];
+
 	for (let i = 0; i < normalizedEdits.length; i++) {
 		const edit = normalizedEdits[i];
-		const matchResult = fuzzyFindText(replacementBaseContent, edit.oldText);
-		if (!matchResult.found) {
-			throw getNotFoundError(path, i, normalizedEdits.length);
+		const exactHits = findAllOccurrences(normalizedContent, edit.oldText);
+		if (exactHits.length > 0) {
+			if (!edit.replaceAll && exactHits.length > 1) {
+				throw getDuplicateError(path, i, normalizedEdits.length, exactHits.length);
+			}
+			for (const matchIndex of exactHits) {
+				exactMatched.push({ editIndex: i, matchIndex, matchLength: edit.oldText.length, newText: edit.newText });
+			}
+			continue;
 		}
 
-		const occurrences = countOccurrences(replacementBaseContent, edit.oldText);
-		if (occurrences > 1) {
-			throw getDuplicateError(path, i, normalizedEdits.length, occurrences);
+		const fuzzyContent = getFuzzyContent();
+		const fuzzyOldText = normalizeForFuzzyMatch(edit.oldText);
+		if (fuzzyOldText.length === 0) {
+			throw notFound(i);
 		}
-
-		matchedEdits.push({
-			editIndex: i,
-			matchIndex: matchResult.index,
-			matchLength: matchResult.matchLength,
-			newText: edit.newText,
-		});
+		const fuzzyHits = findAllOccurrences(fuzzyContent, fuzzyOldText);
+		if (fuzzyHits.length === 0) {
+			throw notFound(i);
+		}
+		if (!edit.replaceAll && fuzzyHits.length > 1) {
+			throw getDuplicateError(path, i, normalizedEdits.length, fuzzyHits.length);
+		}
+		for (const matchIndex of fuzzyHits) {
+			fuzzyMatched.push({ editIndex: i, matchIndex, matchLength: fuzzyOldText.length, newText: edit.newText });
+		}
 	}
 
-	matchedEdits.sort((a, b) => a.matchIndex - b.matchIndex);
-	for (let i = 1; i < matchedEdits.length; i++) {
-		const previous = matchedEdits[i - 1];
-		const current = matchedEdits[i];
-		if (previous.matchIndex + previous.matchLength > current.matchIndex) {
-			throw new Error(
-				`edits[${previous.editIndex}] and edits[${current.editIndex}] overlap in ${path}. Merge them into one edit or target disjoint regions.`,
-			);
-		}
+	let widenedFuzzy: MatchedEdit[] = [];
+	if (fuzzyMatched.length > 0) {
+		assertNonOverlapping(fuzzyMatched, path);
+		widenedFuzzy = widenReplacementsToLines(normalizedContent, getFuzzyContent(), fuzzyMatched);
 	}
+
+	const replacements: MatchedEdit[] = [...exactMatched, ...widenedFuzzy];
+	assertNonOverlapping(replacements, path);
 
 	const baseContent = normalizedContent;
-	const replacements = usedFuzzyMatch
-		? widenReplacementsToLines(normalizedContent, replacementBaseContent, matchedEdits)
-		: matchedEdits;
 	const newContent = applyReplacements(baseContent, replacements);
 
 	if (baseContent === newContent) {

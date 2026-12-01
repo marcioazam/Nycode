@@ -1,5 +1,6 @@
 // PowerShell rules of the native guard: baseline Bash checks plus PowerShell-specific destructive delete,
-// secret/credential read, download-and-execute, Invoke-Expression, and -EncodedCommand checks.
+// disk/power commands, secret/credential read, download-and-execute, Invoke-Expression, elevation,
+// execution-policy, forced process termination, and -EncodedCommand checks.
 import { checkBash, MAX_CMD, MAX_DEPTH } from "./bash/rules.ts";
 import type { Finding } from "./lex/tokens.ts";
 import { abspath, basename, expanduser, isabs, join, normpath, realpath } from "./py-path.ts";
@@ -10,9 +11,14 @@ const DEEP_ASK: Finding = ["ask", `shell aninhado além de ${MAX_DEPTH} níveis`
 const DOWNLOAD_EXEC_REASON = "download com execução direta em PowerShell";
 
 const words = (s: string): Set<string> => new Set(s.split(" "));
+const DESTRUCTIVE_CMDS = words("format-volume clear-disk initialize-disk stop-computer restart-computer");
+const ELEVATE_CMDS = words("start-process saps start");
+const STOP_PROCESS_CMDS = words("stop-process spps kill");
 const REMOVE_CMDS = words("remove-item ri rm rmdir rd del erase");
 const SHORT_FORCE_REMOVE_CMDS = words("rm rmdir rd del erase");
-const READ_CMDS = words("get-content gc cat type import-csv import-clixml import-powershelldatafile");
+const READ_CMDS = words(
+	"get-content gc cat type import-csv import-clixml import-powershelldatafile format-hex fhx copy-item cpi move-item mi compress-archive",
+);
 const SELECT_STRING_CMDS = words("select-string sls");
 const FETCH_CMDS = words("invoke-webrequest iwr invoke-restmethod irm curl wget start-bitstransfer");
 const IEX_CMDS = words("invoke-expression iex");
@@ -24,7 +30,7 @@ const COMMON_NON_PATH_OPTS =
 	"-include -exclude -outvariable -errorvariable -erroraction -warningaction -informationaction";
 const REMOVE_NON_PATH_OPTS = words(`-filter -credential -stream ${COMMON_NON_PATH_OPTS}`);
 const READ_NON_PATH_OPTS = words(
-	`-totalcount -head -first -tail -last -readcount -delimiter -encoding -filter -credential -stream ${COMMON_NON_PATH_OPTS}`,
+	`-totalcount -head -first -tail -last -readcount -delimiter -encoding -filter -credential -stream -destination ${COMMON_NON_PATH_OPTS}`,
 );
 const SELECT_NON_PATH_OPTS = words(`-pattern -encoding -context -culture ${COMMON_NON_PATH_OPTS}`);
 const POSIX_SYSTEM_ROOTS = words("/home /usr /etc /bin /sbin /lib /lib64 /boot /var /opt /root /srv");
@@ -339,6 +345,16 @@ function isPsSecretPath(rawPath: string, cwd: string): boolean {
 	return winUserMatch !== null && readDenied(normpath(join(home, winUserMatch[1])));
 }
 
+function hasRunAsVerb(args: PsWord[]): boolean {
+	for (let i = 0; i < args.length; i++) {
+		const param = parseParam(args[i]);
+		if (!param || !isParamPrefix(param.name, "-verb", 2)) continue;
+		const value = param.attached !== undefined ? stripQuotes(param.attached) : args[i + 1]?.value;
+		if (value?.toLowerCase() === "runas") return true;
+	}
+	return false;
+}
+
 function checkRemoveItem(name: string, args: PsWord[]): Finding[] {
 	const found: Finding[] = [];
 	let rec = false;
@@ -593,7 +609,23 @@ function checkPsSegment(
 		}
 	}
 
+	if (DESTRUCTIVE_CMDS.has(name)) found.push(["deny", `PowerShell destrutivo: ${wordsList[0].value}`]);
 	if (REMOVE_CMDS.has(name)) found.push(...checkRemoveItem(name, args));
+	if (ELEVATE_CMDS.has(name) && hasRunAsVerb(args)) {
+		found.push(["ask", "Start-Process com elevação (-Verb RunAs)"]);
+	}
+	if (name === "set-executionpolicy") {
+		found.push(["ask", "Set-ExecutionPolicy altera política de execução"]);
+	}
+	if (
+		STOP_PROCESS_CMDS.has(name) &&
+		args.some((a) => {
+			const p = parseParam(a);
+			return p !== undefined && isParamPrefix(p.name, "-force", 3) && isSwitchEnabled(p.attached);
+		})
+	) {
+		found.push(["ask", "Stop-Process -Force"]);
+	}
 
 	if (READ_CMDS.has(name)) {
 		for (const target of collectReadTargets(args, READ_NON_PATH_OPTS, false)) {

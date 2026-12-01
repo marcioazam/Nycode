@@ -2,10 +2,11 @@
 import type { ExtensionContext, ToolResultEvent, UserBashEventResult } from "../../core/extensions/types.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
 import { createLocalBashOperations } from "../../core/tools/bash.ts";
+import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import { contentText, parseNumericEnv } from "../_shared/util/values.ts";
 import { nycodeToolOutput } from "./claude-tools.ts";
 import type { HookCommand } from "./config.ts";
-import { jsonBlockVerdict, tryParseJson } from "./decisions.ts";
+import { jsonBlockVerdict, sanitizeHookContext, sanitizeHookFeedback, tryParseJson } from "./decisions.ts";
 import { passesIfFilter } from "./matcher.ts";
 import { type HookRunner, type HookRunResult, timeoutMs } from "./runners.ts";
 
@@ -88,22 +89,31 @@ export function stopVerdict(
 	stopMessages: string[],
 ): { block: boolean; reason: string; stop: boolean } {
 	const parsed = tryParseJson(result.stdout);
+	if (result.flooded || (result.stdoutTruncated && parsed === undefined)) {
+		return {
+			block: true,
+			reason: sanitizeHookFeedback(result.stderr.trim() || "Stop hook output truncated"),
+			stop: false,
+		};
+	}
 	if (parsed?.continue === false) {
-		if (parsed.stopReason) stopMessages.push(String(parsed.stopReason));
+		if (parsed.stopReason) stopMessages.push(sanitizeHookFeedback(String(parsed.stopReason)));
 		return { block: false, reason: "", stop: true };
 	}
 	if (result.code === 2)
 		return {
 			block: true,
-			reason:
+			reason: sanitizeHookFeedback(
 				jsonBlockVerdict(parsed, "Stop blocked by hook")?.reason ??
-				(result.stderr.trim() || "Stop blocked by hook"),
+					(result.stderr.trim() || "Stop blocked by hook"),
+			),
 			stop: false,
 		};
 	const verdict = jsonBlockVerdict(parsed, "Stop blocked by hook");
-	if (verdict) return { block: true, reason: verdict.reason, stop: false };
+	if (verdict) return { block: true, reason: sanitizeHookFeedback(verdict.reason), stop: false };
 	const context = parsed?.hookSpecificOutput?.additionalContext;
-	if (typeof context === "string" && context.length > 0) return { block: true, reason: context, stop: false };
+	if (typeof context === "string" && context.length > 0)
+		return { block: true, reason: sanitizeHookContext(context), stop: false };
 	return { block: false, reason: "", stop: false };
 }
 
@@ -120,13 +130,13 @@ export function continueFalseReason(results: HookRunResult[]): string | undefine
 	const postToolStop = results
 		.map((result) => tryParseJson(result.stdout))
 		.find((parsed) => parsed?.continue === false);
-	return postToolStop ? (postToolStop.stopReason ?? "Stopped by hook") : undefined;
+	return postToolStop ? sanitizeHookFeedback(postToolStop.stopReason ?? "Stopped by hook") : undefined;
 }
 
 /** The first completed result's hookSpecificOutput.updatedToolOutput, as the nycode output text. As in
  * Claude Code the field is read there only; an MCP tool falls back to updatedMCPToolOutput. */
 export function updatedToolOutput(results: HookRunResult[], toolName: string, isMcp: boolean): string | undefined {
-	return results
+	const found = results
 		.filter((result) => !result.timedOut)
 		.map((result) => {
 			const output = tryParseJson(result.stdout)?.hookSpecificOutput;
@@ -134,6 +144,7 @@ export function updatedToolOutput(results: HookRunResult[], toolName: string, is
 			return value === undefined ? undefined : nycodeToolOutput(toolName, value, isMcp);
 		})
 		.find((text) => text !== undefined);
+	return found === undefined ? undefined : escapeSystemReminderTags(found);
 }
 
 /** The tool result content with any replacement output and the hook feedback lines

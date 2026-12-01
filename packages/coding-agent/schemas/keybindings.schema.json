@@ -211,6 +211,10 @@
       "$ref": "#/$defs/KeybindingValue",
       "description": "Suspend to background"
     },
+    "app.bg.detach": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Detach from background session"
+    },
     "app.thinking.cycle": {
       "$ref": "#/$defs/KeybindingValue",
       "description": "Cycle thinking level"

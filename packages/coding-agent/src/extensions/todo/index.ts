@@ -39,6 +39,7 @@ import { stringEnum } from "../_shared/model/string-enum.ts";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { setTodoWidgetMode, TODO_WIDGET_MODES, todoWidgetMode } from "../_shared/ui/todo-widget.ts";
 import { registerExternal } from "./external.ts";
+import { readTodoMode, shouldExposeTodoTool } from "./model-gate.ts";
 import { reconcilePlan } from "./plan-link.ts";
 import { readTodoSyncEnabled, registerStaleReminder } from "./stale-reminder.ts";
 import { isTerminal, todoProgress, toStatus } from "./status.ts";
@@ -289,8 +290,39 @@ export default function todoExtension(nycode: ExtensionAPI) {
 	/** Último estado do plano desta sessão; reaplicado depois de cada replay, que reconstrói a lista do zero. */
 	let plan: PlanStepsEvent | undefined;
 	let session: string | undefined;
+	let currentModelId: string | undefined;
+	let hasUiSession = false;
+	let gatedHidden = false;
 	const sessionOf = (ctx: ExtensionContext): string | undefined =>
 		(ctx.sessionManager as { getSessionId?: () => string }).getSessionId?.();
+
+	const syncTodoToolExposure = (): void => {
+		if (typeof nycode.getActiveTools !== "function" || typeof nycode.setActiveTools !== "function") return;
+		let settings: unknown;
+		try {
+			settings = nycode.getSettings();
+		} catch {
+			return;
+		}
+		const mode = readTodoMode(settings);
+		const expose = shouldExposeTodoTool({
+			mode,
+			modelId: currentModelId,
+			planExecuting: plan?.executing === true,
+			explicitToolsFlag: false,
+		});
+		const active = nycode.getActiveTools();
+		if (!Array.isArray(active)) return;
+		const hasTodo = active.includes(TOOL_NAME);
+		if (!expose && hasTodo && (hasUiSession || mode === "off")) {
+			gatedHidden = true;
+			nycode.setActiveTools(active.filter((name) => name !== TOOL_NAME));
+		} else if (expose && !hasTodo && gatedHidden) {
+			gatedHidden = false;
+			nycode.setActiveTools([...active, TOOL_NAME]);
+		}
+	};
+
 	/** Aplica o plano à lista; grava e publica só quando algo mudou. */
 	const applyPlan = (persist: boolean): void => {
 		if (!plan) return;
@@ -307,6 +339,7 @@ export default function todoExtension(nycode: ExtensionAPI) {
 		plan = data;
 		applyPlan(true);
 		if (!data.executing) plan = undefined; // os itens ligados já saíram; um replay posterior não os traz de volta
+		syncTodoToolExposure();
 	});
 
 	/**
@@ -359,9 +392,18 @@ export default function todoExtension(nycode: ExtensionAPI) {
 		const next = sessionOf(ctx);
 		if (next !== session) plan = plan?.session === next ? plan : undefined;
 		session = next;
+		hasUiSession = ctx.hasUI === true;
+		currentModelId = (ctx.model as { id?: string } | undefined)?.id;
+		gatedHidden = false;
 		reconstructState(ctx);
 		refresh();
 		applyPlan(true);
+		syncTodoToolExposure();
+	});
+	nycode.on("model_select", (event) => {
+		const model = (event as { model?: { id?: string } }).model;
+		currentModelId = model?.id;
+		syncTodoToolExposure();
 	});
 	nycode.on("session_tree", (_event, ctx) => replayAndRefresh(ctx));
 	nycode.on("session_compact", (_event, ctx) => replayAndRefresh(ctx));

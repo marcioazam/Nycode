@@ -22,6 +22,18 @@ describe("execCommand", () => {
 		expect(result).toEqual({ stdout: "", stderr: "", code: 1, killed: false, truncated: false });
 	});
 
+	it("passes custom env options to the child process", async () => {
+		const result = await execCommand(
+			process.execPath,
+			["-e", "process.stdout.write(JSON.stringify([process.env.NYCODE_EXEC_TEST_VAR, process.env.PATH]))"],
+			process.cwd(),
+			{ env: { NYCODE_EXEC_TEST_VAR: "custom-val" } },
+		);
+
+		expect(result.code).toBe(0);
+		expect(JSON.parse(result.stdout)).toEqual(["custom-val", null]);
+	});
+
 	// Regression tests for https://github.com/earendil-works/pi/issues/11360
 	it.each([
 		-1,

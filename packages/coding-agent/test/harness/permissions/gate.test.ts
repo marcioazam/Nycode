@@ -1,12 +1,14 @@
 // K11 (C-F8-11): the permission gate that agent-session calls before every tool call: the engine switch, the ask
 // confirmation, bypass, and the hooks the native engine replaces.
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext } from "../../../src/core/extensions/types.ts";
 import { setBypassState } from "../../../src/core/permissions/bypass-state.ts";
-import { type GateHost, gateToolCall } from "../../../src/core/permissions/gate.ts";
+import { type GateHost, gateToolCall, setPermissionPromptsEnabled } from "../../../src/core/permissions/gate.ts";
+import { clearPermissionPolicyCache } from "../../../src/core/permissions/policy.ts";
+import { persistAllowRule, savedRuleFor } from "../../../src/core/permissions/saved.ts";
 import { InMemorySettingsStorage, SettingsManager } from "../../../src/core/settings-manager.ts";
 
 const { initialAgentDir, initialBypass } = vi.hoisted(() => ({
@@ -43,6 +45,7 @@ function host(
 }
 
 afterEach(() => {
+	setPermissionPromptsEnabled(true);
 	rmSync(agentDir, { recursive: true });
 	if (initialAgentDir === undefined) delete process.env.NYCODE_CODING_AGENT_DIR;
 	else process.env.NYCODE_CODING_AGENT_DIR = initialAgentDir;
@@ -137,9 +140,54 @@ describe("gateToolCall", () => {
 		expect(await gateToolCall("run", { action: "start", command: "ls" }, native)).toBeUndefined();
 	});
 
+	// ohmypi audit review: the opt-in `debug` tool (NYCODE_DAP) starts a program; its launch is judged as Bash.
+	it("judges a debug launch as the Bash command it starts", async () => {
+		const native = host("native", { hasUI: false });
+		const sudo = await gateToolCall(
+			"debug",
+			{ action: "launch", adapter: "lldb", program: "sudo", args: ["ls"] },
+			native,
+		);
+		expect(sudo).toEqual({ block: true, reason: expect.stringContaining("Confirmação necessária") });
+		expect(
+			await gateToolCall("debug", { action: "launch", adapter: "python", program: "app.py" }, native),
+		).toBeUndefined();
+		expect(await gateToolCall("debug", { action: "stack" }, native)).toBeUndefined();
+	});
+
 	it("judges file tools by the Claude shape (absolute file_path)", async () => {
 		const result = await gateToolCall("write", { path: "/etc/x", content: "" }, host("native", { hasUI: false }));
 		expect(result?.block).toBe(true);
+	});
+
+	it("auto-denies ask verdicts without invoking UI confirm when permission prompts are disabled", async () => {
+		setPermissionPromptsEnabled(false);
+		const confirm = vi.fn(async () => true);
+		const result = await gateToolCall("bash", { command: "sudo ls" }, host("native", { hasUI: true, confirm }));
+		expect(confirm).not.toHaveBeenCalled();
+		expect(result).toEqual({
+			block: true,
+			reason: expect.stringContaining("--no-permission-prompts"),
+		});
+	});
+
+	// ohmypi audit review: structured read (NYCODE_STRUCTURED_READ) names a file plus a query or member;
+	// the guard must judge the file, or `auth.json?q=.x` would read a denied secret.
+	it("judges a structured read by its file, not the query or member suffix", async () => {
+		const native = host("native", { hasUI: false });
+		for (const path of [join(agentDir, "auth.json?q=.anthropic"), join(agentDir, "auth.json")]) {
+			expect((await gateToolCall("read", { path }, native))?.block).toBe(true);
+		}
+		expect(await gateToolCall("read", { path: "data.json?q=.items[0]" }, native)).toBeUndefined();
+	});
+
+	// ohmypi audit review: hashline mode's edit_lines (NYCODE_EDIT_MODE=hashline) writes files like edit.
+	it("judges edit_lines as an Edit of its path", async () => {
+		const native = host("native", { hasUI: false });
+		const outside = { path: "/etc/x", startLine: 1, startTag: "a", endLine: 1, endTag: "a", newText: "" };
+		expect((await gateToolCall("edit_lines", outside, native))?.block).toBe(true);
+		const inside = { ...outside, path: "src/a.ts" };
+		expect(await gateToolCall("edit_lines", inside, native)).toBeUndefined();
 	});
 });
 
@@ -149,5 +197,143 @@ describe("global settings engine", () => {
 		expect(await gateToolCall("bash", { command: "rm -rf /" }, host("native", { hasUI: false }))).toMatchObject({
 			block: true,
 		});
+	});
+});
+
+// Achado 04: the prompt offers "always allow" and saves a narrow rule, only where it can be honored.
+describe("always allow", () => {
+	const ALWAYS = "Permitir sempre (neste projeto)";
+	let project: string;
+
+	beforeEach(() => {
+		project = mkdtempSync(join(tmpdir(), "gate-always-"));
+		mkdirSync(join(project, ".nycode"), { recursive: true });
+		writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ permissions: { engine: "native" } }));
+		delete process.env.NYCODE_PERMISSION_MODE;
+		clearPermissionPolicyCache();
+	});
+
+	afterEach(() => {
+		rmSync(project, { recursive: true });
+		delete process.env.NYCODE_PERMISSION_MODE;
+		clearPermissionPolicyCache();
+	});
+
+	type Ui = {
+		hasUI: boolean;
+		select?: (title: string, options: string[]) => Promise<string | undefined>;
+		confirm?: () => Promise<boolean>;
+		trusted?: boolean;
+	};
+
+	function projectHost(ui: Ui): GateHost {
+		const ctx = {
+			cwd: project,
+			hasUI: ui.hasUI,
+			ui: { select: ui.select, confirm: ui.confirm ?? (async () => false), notify: vi.fn() },
+			isProjectTrusted: () => ui.trusted ?? true,
+		} as unknown as ExtensionContext;
+		return { runner: { createContext: () => ctx } };
+	}
+
+	const saved = () => {
+		const file = join(project, ".nycode", "settings.local.json");
+		return existsSync(file) ? JSON.parse(readFileSync(file, "utf-8")).permissions.allow : undefined;
+	};
+
+	it("shows allow / allow always / deny and runs the call once on 'Permitir'", async () => {
+		const select = vi.fn(async () => "Permitir");
+		const confirm = vi.fn(async () => true);
+		const result = await gateToolCall("bash", { command: "sudo ls" }, projectHost({ hasUI: true, select, confirm }));
+		expect(result).toBeUndefined();
+		expect(select).toHaveBeenCalledWith(expect.stringContaining("Bash(sudo ls)"), ["Permitir", ALWAYS, "Negar"]);
+		expect(confirm).not.toHaveBeenCalled();
+		expect(saved()).toBeUndefined();
+	});
+
+	it("saves the rule on 'always' and the next identical call needs no prompt", async () => {
+		const select = vi.fn(async () => ALWAYS);
+		expect(await gateToolCall("bash", { command: "sudo ls" }, projectHost({ hasUI: true, select }))).toBeUndefined();
+		expect(saved()).toEqual(["Bash(sudo ls)"]);
+		// No UI: it only passes when the policy cache was cleared and the saved allow rule is read.
+		expect(await gateToolCall("bash", { command: "sudo ls" }, projectHost({ hasUI: false }))).toBeUndefined();
+		expect(await gateToolCall("bash", { command: "sudo ls -l" }, projectHost({ hasUI: false }))).toMatchObject({
+			block: true,
+		});
+	});
+
+	// WebFetch only asks in auto mode (classifier fallback) or through an ask rule, so the saved rule is
+	// checked where it matters: under dontAsk, with the rule the dialog would have written.
+	it("scopes a saved WebFetch rule to its host", async () => {
+		const rule = savedRuleFor({
+			tool: "WebFetch",
+			input: { url: "https://a.example.com/x" },
+			cwd: project,
+			projectRoot: project,
+			projectApproved: true,
+		});
+		expect(rule).toBe("WebFetch(domain:a.example.com)");
+		persistAllowRule(project, rule as string);
+		process.env.NYCODE_PERMISSION_MODE = "dontAsk";
+		const off = projectHost({ hasUI: false });
+		expect(await gateToolCall("web_fetch", { url: "https://a.example.com/y?z=1" }, off)).toBeUndefined();
+		expect(await gateToolCall("web_fetch", { url: "https://b.example.com/y" }, off)).toMatchObject({ block: true });
+		expect(await gateToolCall("web_fetch", { url: "https://sub.a.example.com/y" }, off)).toMatchObject({
+			block: true,
+		});
+	});
+
+	it("blocks and ends the run on 'Negar' or a dismissed dialog, saving nothing", async () => {
+		for (const answer of ["Negar", undefined]) {
+			const select = vi.fn(async () => answer);
+			const result = await gateToolCall("bash", { command: "sudo ls" }, projectHost({ hasUI: true, select }));
+			expect(result).toMatchObject({ block: true, terminate: true });
+		}
+		expect(saved()).toBeUndefined();
+	});
+
+	it("falls back to confirm when the UI has no select", async () => {
+		const confirm = vi.fn(async () => true);
+		expect(await gateToolCall("bash", { command: "sudo ls" }, projectHost({ hasUI: true, confirm }))).toBeUndefined();
+		expect(confirm).toHaveBeenCalledWith("Allow bash?", expect.stringContaining("privilégio"));
+		expect(saved()).toBeUndefined();
+	});
+
+	it("does not offer 'always' for a command with a wildcard, for an untrusted project, or in plan mode", async () => {
+		const select = vi.fn(async () => ALWAYS);
+		const confirm = vi.fn(async () => true);
+		await gateToolCall("bash", { command: "rm -r dist/*" }, projectHost({ hasUI: true, select, confirm }));
+		await gateToolCall("bash", { command: "sudo ls" }, projectHost({ hasUI: true, select, confirm, trusted: false }));
+		process.env.NYCODE_PERMISSION_MODE = "plan";
+		await gateToolCall("bash", { command: "sudo ls" }, projectHost({ hasUI: true, select, confirm }));
+		expect(select).not.toHaveBeenCalled();
+		expect(confirm).toHaveBeenCalledTimes(3);
+		expect(saved()).toBeUndefined();
+	});
+
+	it("does not offer 'always' on a declarative ask", async () => {
+		writeFileSync(
+			join(project, ".nycode", "settings.local.json"),
+			JSON.stringify({ permissions: { ask: ["Bash(deploy *)"] } }),
+		);
+		const select = vi.fn(async () => ALWAYS);
+		const confirm = vi.fn(async () => true);
+		expect(
+			await gateToolCall("bash", { command: "deploy prod" }, projectHost({ hasUI: true, select, confirm })),
+		).toBeUndefined();
+		expect(select).not.toHaveBeenCalled();
+		expect(confirm).toHaveBeenCalledTimes(1);
+	});
+
+	it("allows the call once and warns when the rule cannot be stored", async () => {
+		writeFileSync(join(project, ".nycode", "settings.local.json"), "{broken");
+		const select = vi.fn(async () => ALWAYS);
+		const host = projectHost({ hasUI: true, select });
+		expect(await gateToolCall("bash", { command: "sudo ls" }, host)).toBeUndefined();
+		expect(host.runner.createContext().ui.notify).toHaveBeenCalledWith(
+			expect.stringContaining("Could not save"),
+			"warning",
+		);
+		expect(readFileSync(join(project, ".nycode", "settings.local.json"), "utf-8")).toBe("{broken");
 	});
 });

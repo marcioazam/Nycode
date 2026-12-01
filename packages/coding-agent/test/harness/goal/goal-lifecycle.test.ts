@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, test, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { setCompleteBackend } from "../../../src/extensions/_shared/model/model-complete.ts";
@@ -65,15 +65,29 @@ const oldHaiku: Loose = {
 	contextWindow: 200_000,
 };
 
-function harness(hasUI = true) {
+/** The persisted session transcript the session-prefix judge replays: system prompt with tools, then two turns. */
+const sessionMessages = [
+	{
+		role: "system",
+		content: "SESSION SYSTEM",
+		toolsAdded: [{ name: "read", description: "read a file", parameters: { type: "object" } }],
+		timestamp: 1,
+	},
+	{ role: "user", content: [{ type: "text", text: "faça X" }], timestamp: 2 },
+	{ role: "assistant", content: [{ type: "text", text: "feito" }], stopReason: "stop", timestamp: 3 },
+];
+
+function harness(hasUI = true, experimental: Record<string, boolean> = {}, thinkingLevel = "off") {
 	const handlers: Record<string, Array<(payload: Loose, ctx: Loose) => unknown>> = {};
 	const sent: { content: string; options: Loose }[] = [];
 	const notes: { text: string; level: string }[] = [];
 	const branch: Loose[] = [];
-	let command: Loose;
+	const usage: Loose[][] = [];
+	// The extension registers /goal and /guided-goal (ohmypi audit finding 16).
+	const commands: Record<string, Loose> = {};
 	const nycode: Loose = {
-		registerCommand: (_name: string, def: Loose) => {
-			command = def;
+		registerCommand: (name: string, def: Loose) => {
+			commands[name] = def;
 		},
 		registerMessageRenderer: () => {},
 		on: (event: string, fn: (payload: Loose, ctx: Loose) => unknown) => {
@@ -85,6 +99,9 @@ function harness(hasUI = true) {
 			branch.push({ type: "custom_message", customType: msg.customType, content: msg.content });
 		},
 		appendEntry: (customType: string, data: Loose) => branch.push({ type: "custom", customType, data }),
+		getSettings: () => ({ experimental }),
+		getThinkingLevel: () => thinkingLevel,
+		appendUsage: (...args: Loose[]) => usage.push(args),
 	};
 	goalExtension(nycode as ExtensionAPI);
 	const ctx: Loose = {
@@ -92,7 +109,11 @@ function harness(hasUI = true) {
 		hasUI,
 		model: session,
 		modelRegistry: { getAvailable: () => [session, oldHaiku, haiku] },
-		sessionManager: { getBranch: () => branch },
+		sessionManager: {
+			getBranch: () => branch,
+			buildSessionProjection: () => ({ messages: sessionMessages }),
+			getSessionId: () => "sess-1",
+		},
 		ui: {
 			notify: (text: string, level: string) => notes.push({ text, level }),
 			setStatus: () => {},
@@ -105,7 +126,7 @@ function harness(hasUI = true) {
 	const fire = async (event: string, payload: Loose = {}) => {
 		for (const fn of handlers[event] ?? []) await fn(payload, ctx);
 	};
-	return { ctx, sent, notes, branch, fire, command: () => command };
+	return { ctx, sent, notes, branch, usage, fire, command: (name = "goal") => commands[name] };
 }
 
 const assistant = (stopReason = "stop", errorMessage?: string) => ({
@@ -332,4 +353,193 @@ test("veredito forçado por ferramenta no Haiku (schema), texto no Opus; ferrame
 		delete process.env.NYCODE_GOAL_MODEL;
 		mc.setCompleteBackend(null);
 	}
+});
+
+// ohmypi audit finding 16: /guided-goal builds a /goal (budget through main's --budget-tokens flag).
+test("guided-goal: the interview becomes a /goal with check, constraints and budget", async () => {
+	const h = harness();
+	await h.fire("session_start");
+	const answers = ["migrar o parser", "npm test verde", "sem tocar na API", "200k"];
+	h.ctx.mode = "tui";
+	h.ctx.ui.input = async () => answers.shift();
+	await h.command("guided-goal").handler("", h.ctx);
+	assert.deepEqual(h.branch.find((e: Loose) => e.type === "custom")?.data, {
+		state: "active",
+		condition: "migrar o parser. Done when: npm test verde. Constraints: sem tocar na API",
+		budget: { tokens: 200_000 },
+	});
+});
+
+test("guided-goal: refused outside the interactive mode, cancelled by an empty goal", async () => {
+	const headless = harness(false);
+	await headless.command("guided-goal").handler("", headless.ctx);
+	assert.match(headless.notes.at(-1)!.text, /só roda no modo interativo/);
+	const h = harness();
+	h.ctx.mode = "tui";
+	h.ctx.ui.input = async () => "";
+	await h.command("guided-goal").handler("", h.ctx);
+	assert.equal(h.branch.length, 0);
+	assert.match(h.notes.at(-1)!.text, /cancelado/);
+});
+
+// OpenCode audit finding 07: experimental.goalSessionJudge asks the session model on the session's own messages.
+describe("goalSessionJudge", () => {
+	const flag = { goalSessionJudge: true };
+	const verdictText = '{"ok": false, "reason": "falta Y"}';
+
+	test("one request: session messages first, judge question last, no toolChoice, session id and thinking level", async () => {
+		const calls: Loose[] = [];
+		mc.setCompleteBackend(async (model: Loose, context: Loose, options: Loose) => {
+			calls.push({ id: model.id, context, options });
+			return reply(verdictText);
+		});
+		const h = harness(true, flag, "high");
+		await h.fire("session_start");
+		await h.command().handler("X pronto", h.ctx);
+		await h.fire("agent_end", { messages: [assistant()] });
+		assert.equal(calls.length, 1);
+		const { id, context, options } = calls[0];
+		assert.equal(id, "claude-opus-5-5");
+		assert.deepEqual(context.messages.slice(0, 3), sessionMessages);
+		assert.equal(
+			context.systemPrompt,
+			undefined,
+			"system prompt and tools travel in the session's own system message",
+		);
+		const last = context.messages.at(-1);
+		assert.equal(last.role, "user");
+		assert.match(last.content[0].text, /<goal_condition>\nX pronto\n<\/goal_condition>/);
+		assert.match(last.content[0].text, /do not call any tool/);
+		assert.equal(options.toolChoice, undefined);
+		assert.equal(options.sessionId, "sess-1");
+		assert.equal(options.reasoning, "high");
+		assert.equal(options.disableContinuation, true);
+		assert.match(h.sent.at(-1)!.content, /Goal not yet met \(turn 1.*: falta Y/);
+		assert.deepEqual(h.usage[0].slice(0, 3), ["goal", "anthropic", "claude-opus-5-5"]);
+		mc.setCompleteBackend(null);
+	});
+
+	test("the verdict is attributed to the session model; flag off keeps the small judge only", async () => {
+		const ids: string[] = [];
+		mc.setCompleteBackend(async (model: Loose) => {
+			ids.push(model.id);
+			return reply('{"ok": true, "reason": "ok"}');
+		});
+		const on = harness(true, flag);
+		await on.fire("session_start");
+		await on.command().handler("X pronto", on.ctx);
+		await on.fire("agent_end", { messages: [assistant()] });
+		assert.match(on.sent.at(-1)!.content, /Evaluator \(anthropic\/claude-opus-5-5\): ok/);
+		const off = harness(true);
+		await off.fire("session_start");
+		await off.command().handler("X pronto", off.ctx);
+		await off.fire("agent_end", { messages: [assistant()] });
+		assert.deepEqual(ids, ["claude-opus-5-5", "claude-haiku-5-5"]);
+		mc.setCompleteBackend(null);
+	});
+
+	for (const [name, sessionReply] of [
+		[
+			"a tool call",
+			{
+				role: "assistant",
+				content: [{ type: "toolCall", id: "t", name: "read", arguments: {} }],
+				stopReason: "toolUse",
+				usage: {},
+			},
+		],
+		["an unreadable reply", reply("não sei")],
+		[
+			"a context overflow",
+			{ ...reply(""), stopReason: "error", errorMessage: "prompt is too long: context length exceeded" },
+		],
+		["a cut-off reply", reply("", "length")],
+	] as const) {
+		test(`${name} falls back to the small judge`, async () => {
+			const ids: string[] = [];
+			mc.setCompleteBackend(async (model: Loose) => {
+				ids.push(model.id);
+				return model.id === "claude-opus-5-5" ? sessionReply : reply('{"ok": true, "reason": "small"}');
+			});
+			const h = harness(true, flag);
+			await h.fire("session_start");
+			await h.command().handler("X pronto", h.ctx);
+			await h.fire("agent_end", { messages: [assistant()] });
+			assert.deepEqual(ids, ["claude-opus-5-5", "claude-haiku-5-5"]);
+			assert.match(h.sent.at(-1)!.content, /Evaluator \(anthropic\/claude-haiku-5-5\): small/);
+			mc.setCompleteBackend(null);
+		});
+	}
+
+	test("an Esc during the session judge cancels the evaluation without falling back", async () => {
+		const ids: string[] = [];
+		const controller = new AbortController();
+		mc.setCompleteBackend(async (model: Loose) => {
+			ids.push(model.id);
+			controller.abort();
+			return { ...reply(""), stopReason: "aborted" };
+		});
+		const h = harness(true, flag);
+		h.ctx.signal = controller.signal;
+		await h.fire("session_start");
+		await h.command().handler("X pronto", h.ctx);
+		const before = h.sent.length;
+		await h.fire("agent_end", { messages: [assistant()] });
+		assert.deepEqual(ids, ["claude-opus-5-5"]);
+		assert.equal(h.sent.length, before);
+		mc.setCompleteBackend(null);
+	});
+});
+
+// OpenCode audit finding 08: experimental.goalStallOnRepeat pauses after 3 not-met verdicts with the same reason.
+describe("goalStallOnRepeat", () => {
+	/** Three turns that each ran a tool, judged with `reasons` in order. */
+	async function run(experimental: Record<string, boolean>, reasons: string[]) {
+		const queue = [...reasons];
+		mc.setCompleteBackend(async () => reply(JSON.stringify({ ok: false, reason: queue.shift() })));
+		const h = harness(true, experimental);
+		await h.fire("session_start");
+		await h.command().handler("X pronto", h.ctx);
+		const kickoffs = h.sent.length;
+		for (let i = 0; i < reasons.length; i++) {
+			await h.fire("agent_start");
+			await h.fire("tool_execution_start");
+			await h.fire("agent_end", { messages: [assistant()] });
+		}
+		mc.setCompleteBackend(null);
+		return { h, continuations: h.sent.length - kickoffs };
+	}
+
+	test("the same reason three times in a row pauses, even though tools ran", async () => {
+		const { h, continuations } = await run({ goalStallOnRepeat: true }, ["Falta Y.", "falta y", "FALTA   Y!"]);
+		assert.equal(continuations, 2);
+		assert.match(h.notes.at(-1)!.text, /^Objetivo pausado após 3 vereditos seguidos com o mesmo motivo/);
+	});
+
+	test("a different reason in between restarts the count", async () => {
+		const { h, continuations } = await run({ goalStallOnRepeat: true }, ["falta Y", "falta Y", "falta Z", "falta Z"]);
+		assert.equal(continuations, 4);
+		assert.equal(h.notes.length, 0);
+	});
+
+	test("flag off: the same reasons keep the loop going", async () => {
+		const { h, continuations } = await run({}, ["falta Y", "falta Y", "falta Y", "falta Y"]);
+		assert.equal(continuations, 4);
+		assert.equal(h.notes.length, 0);
+	});
+
+	test("the user's next prompt starts the count over after a pause", async () => {
+		const queue = ["falta Y", "falta Y", "falta Y", "falta Y"];
+		mc.setCompleteBackend(async () => reply(JSON.stringify({ ok: false, reason: queue.shift() })));
+		const h = harness(true, { goalStallOnRepeat: true });
+		await h.fire("session_start");
+		await h.command().handler("X pronto", h.ctx);
+		for (let i = 0; i < 3; i++) await h.fire("agent_end", { messages: [assistant()] });
+		assert.match(h.notes.at(-1)!.text, /^Objetivo pausado após 3 vereditos/);
+		const pauses = h.notes.length;
+		await h.fire("input", { source: "interactive" });
+		await h.fire("agent_end", { messages: [assistant()] });
+		assert.equal(h.notes.length, pauses, "one verdict after the prompt is not a stall");
+		mc.setCompleteBackend(null);
+	});
 });
