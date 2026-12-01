@@ -78,3 +78,4 @@ packages/tui/test/latex.test.ts | \\+[Pp]i\b | falso-positivo | LaTeX Greek lett
 packages/tui/test/markdown.test.ts | \\pi\b | falso-positivo | LaTeX Greek letter pi test cases
 apps/p2/src/web/elanor.css | \bpi\.css\b | terceiros | stylesheet shipped by @earendil-works/design-tokens
 docs/audits/plano-remediacao-2026-11-27.md | * | migracao | remediation audit record documenting fork-rename leftovers and upstream items
+docs/audits/pi-extensoes-vs-nycode-r2/* | * | terceiros | comparative audit round 2 of third-party pi packages and extensions against nycode
