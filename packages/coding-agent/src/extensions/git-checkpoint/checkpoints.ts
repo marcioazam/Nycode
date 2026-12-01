@@ -55,12 +55,17 @@ const RESTORED_TEXT: Record<RestoreMode, string> = {
 };
 export const YES_RESTORE_CODE = "Sim, restaurar os arquivos";
 export const NO_RESTORE_CODE = "Não, manter os arquivos como estão";
+/** Answers of the dialogs that delete files (created by bash, or recreated by /rewind). */
+export const YES_REMOVE_FILES = "Sim, remover os arquivos";
+export const NO_KEEP_FILES = "Não, manter os arquivos";
 
 export interface Checkpoint {
 	entryId: string;
 	ref: string;
 	prompt: string;
 	createdAt: string;
+	/** Work-tree-relative files a bash command created during this run (experimental.checkpointShellChanges). */
+	shellCreated?: string[];
 }
 
 /** Claude deletes checkpoints after 30 days (cleanupPeriodDays). Shadow repos hold a

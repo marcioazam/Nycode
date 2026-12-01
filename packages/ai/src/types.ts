@@ -295,6 +295,11 @@ export interface StreamOptions extends ProviderRequestOptions<Model<Api>> {
 	 * (OpenAI Responses `text.format` and OpenAI Chat Completions `response_format`).
 	 */
 	outputSchema?: Record<string, unknown>;
+	/**
+	 * Response length hint (`text.verbosity`). Sent only by the OpenAI Responses and Azure OpenAI Responses adapters
+	 * on GPT-5 or later, and by the Codex adapter (default "low"); other providers ignore it.
+	 */
+	textVerbosity?: "low" | "medium" | "high";
 }
 
 export type ProviderStreamOptions = StreamOptions & Record<string, unknown>;
@@ -645,6 +650,13 @@ export interface SystemMessage {
 	 * the original. Avoid integer-like names; JSON objects reorder those.
 	 */
 	sections?: Record<string, string | null>;
+	/**
+	 * Request-time notes keyed by section name, on a later message only. Where this message is sent to the model as
+	 * an update, a note stands in for the full section text of the same name (for example a diff of what changed).
+	 * Replay ignores it: `sections` stays the full text, so the replayed prompt is the same with or without notes.
+	 * A note with no non-null `sections` entry of that name is never sent.
+	 */
+	sectionUpdates?: Record<string, string>;
 	/** Complete definitions of tools that become available at this point. */
 	toolsAdded?: Tool[];
 	/** Tools that stop being available at this point. */

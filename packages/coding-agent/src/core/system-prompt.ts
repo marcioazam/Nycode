@@ -3,6 +3,7 @@
  */
 
 import { getSystemMessageText, SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "@nycode/ai";
+import * as Diff from "diff";
 import { getDocsPath, getExamplesPath, getReadmePath } from "../config.ts";
 import { withBuiltinInstructions } from "./builtin-instructions.ts";
 import { formatSkillsForPrompt, type Skill } from "./skills.ts";
@@ -321,4 +322,72 @@ export function diffSystemPromptSections(
 		if (current[name] === undefined) patch[name] = null;
 	}
 	return Object.keys(patch).length > 0 ? patch : undefined;
+}
+
+// Mirrors renderProjectContext: a block ends at its closing tag followed by the next block or the section's closing tag.
+const PROJECT_FILE_BLOCK =
+	/<project_instructions path="([^"]*)">\n([\s\S]*?)\n<\/project_instructions>(?=\n\n<project_instructions path="|\n<\/project_context>$)/g;
+
+/** The context files of a built `project_context` section, or undefined when the text is not exactly that. */
+function parseProjectContext(section: string): Array<{ path: string; content: string }> | undefined {
+	const files = [...section.matchAll(PROJECT_FILE_BLOCK)].map((match) => ({ path: match[1], content: match[2] }));
+	// The round trip guards against text the pattern only partly understood: a note must never hide a change.
+	return files.length > 0 && `<project_context>\n${renderProjectContext(files)}\n</project_context>` === section
+		? files
+		: undefined;
+}
+
+function renderUnifiedHunks(path: string, before: string, after: string): string {
+	return Diff.structuredPatch(path, path, before, after, "", "", { context: 3 })
+		.hunks.map(
+			(hunk) =>
+				`@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@\n${hunk.lines.join("\n")}`,
+		)
+		.join("\n");
+}
+
+/**
+ * A note telling the model what changed in the project context files, file by file, for `SystemMessage.sectionUpdates`.
+ * Each changed file gets the unified diff, or its new text when the diff is not smaller. Returns undefined when the
+ * note would not be smaller than the full new section (the caller then sends the section as usual) or when either
+ * text is not a rendered project context.
+ */
+export function buildProjectContextUpdate(previous: string | null | undefined, current: string): string | undefined {
+	if (!previous) return undefined;
+	const before = parseProjectContext(previous);
+	const after = parseProjectContext(current);
+	if (!before || !after) return undefined;
+	const beforeByPath = new Map(before.map((file) => [file.path, file.content]));
+	const notes: string[] = [];
+	for (const { path, content } of after) {
+		const old = beforeByPath.get(path);
+		if (old === undefined) notes.push(`New instructions from ${path}:\n${content}`);
+		else if (old !== content) {
+			const patch = renderUnifiedHunks(path, old, content);
+			notes.push(
+				patch.length < content.length
+					? `The instructions from ${path} changed. Here's the diff:\n${patch}`
+					: `The instructions from ${path} changed. Here is the new text:\n${content}`,
+			);
+		}
+	}
+	const afterPaths = new Set(after.map((file) => file.path));
+	for (const { path } of before) {
+		if (!afterPaths.has(path)) notes.push(`The instructions from ${path} were removed.`);
+	}
+	const note = notes.join("\n\n");
+	return note.length > 0 && note.length < current.length ? note : undefined;
+}
+
+/**
+ * `SystemMessage.sectionUpdates` for a section patch from {@link diffSystemPromptSections}: today only
+ * `project_context` has a note. Undefined when no note saves tokens.
+ */
+export function buildSectionUpdates(
+	previous: Record<string, string | null>,
+	patch: Record<string, string | null>,
+): Record<string, string> | undefined {
+	const next = patch.project_context;
+	const note = next ? buildProjectContextUpdate(previous.project_context, next) : undefined;
+	return note === undefined ? undefined : { project_context: note };
 }

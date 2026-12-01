@@ -43,6 +43,8 @@ export interface IdleCompactionHost {
 	isCacheWarmerEligible?: () => boolean;
 	cancelCacheWarmer?: () => void;
 	compact: () => Promise<unknown>;
+	/** Applies a still-valid background summary (`CompactionPrecompute.take()`); true when it did, so no new request runs. */
+	applyPrecomputed?: () => Promise<boolean>;
 	onCompacted?: (notice: string) => void;
 	onError?: (error: Error) => void;
 	getConfig: () => IdleCompactionConfig;
@@ -158,7 +160,7 @@ export class IdleCompactionController {
 		this.lastCompactedLeafId = leafId;
 		this.host.cancelCacheWarmer?.();
 		try {
-			await this.host.compact();
+			if (!(await this.host.applyPrecomputed?.())) await this.host.compact();
 			this.host.onCompacted?.(IDLE_COMPACTED_NOTICE);
 			return true;
 		} catch (error) {

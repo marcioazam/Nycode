@@ -105,6 +105,7 @@ export function buildBaseOptions(
 		onUnauthorized: options?.onUnauthorized,
 		metadata: options?.metadata,
 		outputSchema: options?.outputSchema,
+		textVerbosity: options?.textVerbosity,
 		env: options?.env,
 	};
 }
