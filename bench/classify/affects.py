@@ -125,7 +125,7 @@ def classify_path(p: str) -> tuple[bool, str]:
         return False, "ui"
     if _any(p, TESTS) or _any(pp.name, TEST_NAMES) or "tests" in pp.parts[:-1]:
         return False, "test"
-    if _any(p, DOCS):
+    if _seg_any(p, DOCS):  # segment-based: packages/x/src/docs/a.ts is source, not docs
         return False, "docs"
     if _any(p, REPO):
         return False, "repo tooling"
@@ -149,12 +149,17 @@ _COPY = re.compile(r"package-files\.mjs copy (.+?)(?= && |$)")
 
 def copy_asset_sources(repo: Path) -> list[str]:
     """Repo-relative files the `copy-assets` script of every packages/*/package.json copies into dist (all but the
-    last argument of each `package-files.mjs copy`, globs expanded). They are read at run time but are not bundle
+    last argument of each `package-files.mjs copy`, globs expanded; a script that does not parse raises). They are read at run time but are not bundle
     inputs, so bundle-guard checks them too."""
     out: list[str] = []
     for pkg in sorted(repo.glob("packages/*/package.json")):
         script = json.loads(pkg.read_text()).get("scripts", {}).get("copy-assets", "")
-        for m in _COPY.finditer(script):
+        matches = list(_COPY.finditer(script))
+        if (
+            script and not matches
+        ):  # fail closed: an unparsed script could ship unchecked files
+            raise ValueError(f"{pkg}: copy-assets script not understood: {script!r}")
+        for m in matches:
             for src in shlex.split(m.group(1))[:-1]:
                 out += [
                     f.relative_to(repo).as_posix()
