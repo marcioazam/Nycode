@@ -61,12 +61,14 @@ export class Coercer {
 			},
 			coerceNode: (node, base, value) => this.coerceNode(node, base, value),
 			draft7: compiler.draft === "7",
+			repaired: new Map(),
 		};
 	}
 
 	/** `value` coerced: a copy along the changed paths only, or `value` itself when nothing changes. */
 	coerce(value: unknown): unknown {
 		const base = this.c.r.rootBase;
+		this.repairHost.repaired.clear();
 		return this.coerceNode(this.schema, base, repairValue(this.repairHost, value, this.schema, base));
 	}
 
@@ -641,6 +643,8 @@ interface RepairHost {
 	/** `value` run through the three passes above for `node`. */
 	coerceNode(node: unknown, base: string, value: unknown): unknown;
 	readonly draft7: boolean;
+	/** Repairs by (node, value) within one coerce() call: a recursive union would otherwise repeat them per branch. */
+	readonly repaired: Map<object, Map<object, { base: string; result: unknown }>>;
 }
 
 // A `$ref` that points at itself never consumes the value, so the walk needs its own bound.
@@ -651,6 +655,16 @@ function repairValue(host: RepairHost, value: unknown, node: unknown, base: stri
 	if (depth > MAX_DEPTH || !isSchemaObject(node)) return value;
 	if (typeof value === "string") return repairString(host, value, node, base, depth);
 	if (typeof value !== "object" || value === null) return value;
+	const seen = host.repaired.get(node)?.get(value);
+	if (seen?.base === base) return seen.result;
+	const result = repairContainer(host, value, node, base, depth);
+	const byValue = host.repaired.get(node) ?? new Map();
+	host.repaired.set(node, byValue);
+	byValue.set(value, { base, result });
+	return result;
+}
+
+function repairContainer(host: RepairHost, value: object, node: SchemaObject, base: string, depth: number): unknown {
 	const b = host.baseOf(node, base);
 	let next: unknown = value;
 	if (typeof node.$ref === "string") {

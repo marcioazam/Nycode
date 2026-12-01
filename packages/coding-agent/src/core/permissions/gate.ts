@@ -279,8 +279,8 @@ async function evaluateGateToolCall(
 			return await resolveAsk(toolName, reason, ctx);
 		}
 
-		// Step 5: Declarative `allow` rules (never skips steps 2 or 3).
-		if (ruleMatch.kind === "allow") return undefined;
+		// Step 5: Declarative `allow` rules (never skips steps 2 or 3, nor plan mode's read-only decision).
+		if (ruleMatch.kind === "allow" && mode !== "plan") return undefined;
 
 		// Step 6: Permission mode decision (`default`, `acceptEdits`, `auto`, `plan`, `dontAsk`, `bypassPermissions`).
 		if (native !== undefined && native.modeVerdict.kind === "deny") {
@@ -289,7 +289,7 @@ async function evaluateGateToolCall(
 		}
 
 		// "Always allow" is offered only on the final native ask and the classifier's fallback: a declarative ask
-		// would beat the saved allow, and an allow rule outranks plan mode.
+		// would beat the saved allow.
 		const askNative = (reason: string) => {
 			const rule =
 				mode === "plan"

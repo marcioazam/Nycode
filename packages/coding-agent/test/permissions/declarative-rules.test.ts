@@ -586,6 +586,15 @@ describe("saved allow rules in the layered policy", () => {
 		expect((await gateToolCall("bash", { command: "deploy prod" }, host))?.block).toBe(true);
 	});
 
+	it("does not skip plan mode's ask: a saved allow for a guard ask still blocks there", async () => {
+		const host = makeHost();
+		expect(persistAllowRule(projectDir, "Bash(sudo ls)")).toEqual({ kind: "saved" });
+		clearPermissionPolicyCache();
+		expect(await gateToolCall("bash", { command: "sudo ls" }, host)).toBeUndefined();
+		process.env.NYCODE_PERMISSION_MODE = "plan";
+		expect((await gateToolCall("bash", { command: "sudo ls" }, host))?.block).toBe(true);
+	});
+
 	it("never outranks a declarative deny", async () => {
 		persistAllowRule(projectDir, "Bash(curl https://x.invalid)");
 		writeUserSettings({ permissions: { engine: "native", deny: ["Bash(curl *)"] } });
