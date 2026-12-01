@@ -125,11 +125,17 @@ def task(
 
 
 def run_key(
-    art: str, task_fp: str, model: str, overlay: str | None, jobs: int, harness: str
+    art: str,
+    task_fp: str,
+    model: str,
+    overlay: str | None,
+    jobs: int,
+    harness: str,
+    env: dict[str, str] | None = None,
 ) -> str:
-    return _sha(
-        "\n".join([art, task_fp, model, overlay or "none", str(jobs), harness]).encode()
-    )
+    """`env` = the arm's `env` table of arms.toml: it changes what the arm does, so it keys the run."""
+    parts = [art, task_fp, model, overlay or "none", str(jobs), harness]
+    return _sha("\n".join([*parts, json.dumps(env or {}, sort_keys=True)]).encode())
 
 
 def harness(repo: Path = REPO) -> str:

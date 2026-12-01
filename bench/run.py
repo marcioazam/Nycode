@@ -617,7 +617,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument(
         "--parity",
         action="store_true",
-        help="compare two different arms: ignore arm and overlay_sha (model and jobs still must match), cost margin 1.10",
+        help="compare two different arms: ignore arm_version and overlay_sha (model and jobs still must match), cost margin 1.10",
     )
     af = sub.add_parser("affects")
     af.add_argument("--base", required=True)
@@ -629,6 +629,11 @@ def main(argv: list[str] | None = None) -> int:
         "--state", required=True, choices=["pending", "success", "failure", "error"]
     )
     s.add_argument("--description", required=True)
+    s.add_argument(
+        "--sha",
+        required=True,
+        help="head the status is for; refused if the PR head differs",
+    )
     rp = sub.add_parser("report")
     rp.add_argument("--runs", nargs="+", type=Path, required=True)
     rp.add_argument("--out", type=Path, required=True)
@@ -761,7 +766,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"functional\nF (diff unreadable: git exit {e.returncode})")
         return 0
     if a.cmd == "post-status":
-        return gate.post_status(a.pr, a.state, a.description)
+        return gate.post_status(a.pr, a.state, a.description, a.sha)
     if a.cmd == "scoreboard":
         md = report.scoreboard(a.ny, a.refs)[1]
         print(md)

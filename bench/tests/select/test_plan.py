@@ -82,6 +82,10 @@ def test_run_key_changes_with_every_declared_input() -> None:
                  ("art", "task", "m2", "ov", 6, "h"), ("art", "task", "m", None, 6, "h"),
                  ("art", "task", "m", "ov", 4, "h"), ("art", "task", "m", "ov", 6, "h2")):  # fmt: skip
         assert fingerprint.run_key(*args) != base
+    assert fingerprint.run_key("art", "task", "m", "ov", 6, "h", {"A": "1"}) != base
+    assert fingerprint.run_key(
+        "art", "task", "m", "ov", 6, "h", {"A": "1"}
+    ) != fingerprint.run_key("art", "task", "m", "ov", 6, "h", {"A": "2"})
 
 
 def test_cache_keeps_only_measured_valid_runs(tmp_path: Path) -> None:

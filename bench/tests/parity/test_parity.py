@@ -1,4 +1,4 @@
-"""`bench gate --parity` (D-28, docs/migration/nycode-core/09 §2.4): compares two different arms. arm and
+"""`bench gate --parity` (D-28, docs/migration/nycode-core/09 §2.4): compares two different arms. arm_version and
 overlay_sha stop blocking; model and jobs still do; the verdict.json records which keys were ignored."""
 
 import json
@@ -27,18 +27,22 @@ def rounds(tmp: Path, cost: float = 1.0, **cand_meta: object) -> tuple[Path, Pat
     return base, cand
 
 
-def test_strict_gate_refuses_different_arms(tmp_path: Path, monkeypatch: MP) -> None:
+def test_strict_gate_refuses_different_arm_versions(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
     monkeypatch.setattr(bg, "changed_paths", lambda *_: [])
     v, _md, code = bg.gate(*rounds(tmp_path))
     assert v["verdict"] == "NOT_COMPARABLE" and code == 4
 
 
-def test_parity_ignores_arm_and_overlay_sha(tmp_path: Path, monkeypatch: MP) -> None:
+def test_parity_ignores_arm_version_and_overlay_sha(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
     monkeypatch.setattr(bg, "changed_paths", lambda *_: [])
     v, _md, code = bg.gate(*rounds(tmp_path), parity=True)
     assert v["verdict"] == "PASS" and code == 0
     assert v["parity"] == {
-        "ignored_meta": ["arm", "overlay_sha"],
+        "ignored_meta": ["arm_version", "overlay_sha"],
         "cost_max": 1.10,
     }
 

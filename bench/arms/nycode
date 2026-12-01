@@ -26,7 +26,7 @@ if [ ! -f "$stage/.ready" ] || [ ! -x "$bin" ]; then
       mkdir -p "$agent"
       # Same two commands as .github/workflows/ci.yml; dependency lifecycle scripts stay off.
       (cd "$repo" && npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --loglevel=error </dev/null && NYCODE_BUNDLE_INPUTS="$stage/bundle-inputs.json" npm run build --silent </dev/null) 9>&- >&2
-      # A bundled file the path classifier calls non-functional would let a PR change the arm and skip its round.
+      # Before .ready, so a stage whose bundle fails the guard is never marked built (it also runs on every start, below).
       (cd "$repo" && python3 -m bench.cli bundle-guard --inputs "$stage/bundle-inputs.json") 9>&- >&2
       # BENCH_OVERLAY_DIR = a frozen copy of the layer (overlay_freeze), so an edit between two rounds does not make them incomparable.
       overlay=${BENCH_OVERLAY_DIR:-$real/.nycode/agent}
@@ -44,6 +44,10 @@ if [ ! -f "$stage/.ready" ] || [ ! -x "$bin" ]; then
     fi
   ) 9>"$stage.lock"
 fi
+# A bundled or copy-assets file the path classifier calls non-functional would let a PR change the arm and skip its
+# round. Runs on every start, also for a reused stage; with BENCH_STAGE or BENCH_NYCODE_BIN the stored
+# bundle-inputs.json may be older than the binary (RUNBOOK), the copy-assets sources are always checked.
+(cd "$repo" && python3 -m bench.cli bundle-guard --inputs "$stage/bundle-inputs.json") >&2
 # mcp.json: the repo's example, byte for byte (placeholders, no secret, no `exposure`, no `enabled`), never the
 # owner's. It is the same file for every round, so every round measures the same
 # MCP declarations (D-40): servers without `exposure` make the mcp extension activate `codemode` from the config

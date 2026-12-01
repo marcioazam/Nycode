@@ -58,12 +58,19 @@ def keys(
     overlay: str | None,
     jobs: int,
     harness: str,
+    env: dict[str, str] | None = None,
 ) -> dict[str, str]:
     out = {}
     for i, (_, d, cfg) in planned(steps).items():
         suite, task = i.split("/", 1)
         out[i] = fingerprint.run_key(
-            art, fingerprint.task(suite, task, cfg, d), model, overlay, jobs, harness
+            art,
+            fingerprint.task(suite, task, cfg, d),
+            model,
+            overlay,
+            jobs,
+            harness,
+            env,
         )
     return out
 
