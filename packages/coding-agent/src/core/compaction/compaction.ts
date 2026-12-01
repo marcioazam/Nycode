@@ -1263,7 +1263,6 @@ export async function compact(
 			buildAlgorithmicSummary(allSummarizedMessages, {
 				previousSummary,
 				customInstructions,
-				fileOps,
 			}) + formatFileOperations(readFiles, modifiedFiles);
 		return {
 			summary: algorithmicText,
@@ -1353,7 +1352,6 @@ export async function compact(
 			summary = buildAlgorithmicSummary(allSummarizedMessages, {
 				previousSummary,
 				customInstructions,
-				fileOps,
 			});
 		} else {
 			throw error;

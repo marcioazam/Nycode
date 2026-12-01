@@ -206,3 +206,17 @@ export function checkDirListing(path: string | undefined, cwd: string, label: st
 	}
 	return [];
 }
+
+/**
+ * Why running a command over every file under `path` could reach a secret (the root is a secret, is inside a
+ * secret area, or holds one: home, `/`, an ancestor of `~/.ssh`, a directory with a `.env*`); empty when it is free.
+ */
+export function searchRootSecretArea(path: string | undefined, cwd: string): string {
+	const p = path ? absolute(path, cwd) : abspath(cwd);
+	for (const cand of new Set([p, realpath(p), nativeRealpath(p)])) {
+		if (dirListingDenied(cand)) return "segredo";
+		const why = grepDenied(cand);
+		if (why) return why;
+	}
+	return "";
+}

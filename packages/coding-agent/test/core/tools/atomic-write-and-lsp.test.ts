@@ -145,15 +145,6 @@ describe("LSP actions strict TextEdit validation and transactional rollback (Ach
 		expect(() =>
 			applyTextEdits(content, [
 				{
-					range: { start: { line: 0, character: 99 }, end: { line: 0, character: 100 } },
-					newText: "oob-char",
-				},
-			]),
-		).toThrow(/exceeds line/i);
-
-		expect(() =>
-			applyTextEdits(content, [
-				{
 					range: { start: { line: 0, character: 6 }, end: { line: 0, character: 11 } },
 					newText: "first",
 				},
@@ -170,6 +161,57 @@ describe("LSP actions strict TextEdit validation and transactional rollback (Ach
 			{ range: { start: { line: 1, character: 6 }, end: { line: 1, character: 10 } }, newText: "delta" },
 		]);
 		expect(updated).toBe("const gamma = 1;\nconst delta = 2;\n");
+	});
+
+	it("clamps a character past the line length to the line end, and a line == lineCount to end of file", () => {
+		const content = "const a = 1;\nconst b = 2;";
+		const at = (line: number, character: number) => ({ line, character });
+		expect(applyTextEdits(content, [{ range: { start: at(0, 99), end: at(0, 100) }, newText: "!" }])).toBe(
+			"const a = 1;!\nconst b = 2;",
+		);
+		expect(applyTextEdits(content, [{ range: { start: at(2, 0), end: at(2, 0) }, newText: "\n// end" }])).toBe(
+			"const a = 1;\nconst b = 2;\n// end",
+		);
+		expect(() => applyTextEdits(content, [{ range: { start: at(3, 0), end: at(3, 0) }, newText: "x" }])).toThrow(
+			/out of bounds/i,
+		);
+		// An inverted range still throws, even when the clamp would make it empty.
+		expect(() => applyTextEdits(content, [{ range: { start: at(0, 99), end: at(0, 5) }, newText: "x" }])).toThrow(
+			/precedes start/i,
+		);
+	});
+
+	it("reports the files it could not restore when a rollback write fails, keeping the original error as cause", async () => {
+		const ws = path.join(tempDir, "ws-rollback");
+		mkdirSync(ws, { recursive: true });
+		const fileA = path.join(ws, "a.ts");
+		const fileB = path.join(ws, "b.ts");
+		writeFileSync(fileA, "export const foo = 1;\n");
+		writeFileSync(fileB, "export const bar = 2;\n");
+		const range = { start: { line: 0, character: 13 }, end: { line: 0, character: 16 } };
+		const plan = planWorkspaceEdit(
+			{
+				changes: {
+					[pathToFileURL(fileA).href]: [{ range, newText: "baz" }],
+					[pathToFileURL(fileB).href]: [{ range, newText: "baz" }],
+				},
+			},
+			ws,
+		);
+		if (plan.kind !== "ok") throw new Error(`unexpected refusal: ${plan.reason}`);
+		const error = await applyPlan(plan, ws, {
+			beforeCommitFile: (fp) => {
+				if (fp !== fileB) return;
+				// Make the rollback of a.ts fail: a directory sits where the file must be rewritten.
+				rmSync(fileA);
+				mkdirSync(fileA);
+				throw new Error("simulated disk error on second file");
+			},
+		}).catch((e: unknown) => e);
+		expect(error).toBeInstanceOf(Error);
+		expect((error as Error).message).toContain("a.ts");
+		expect((error as Error).message).toMatch(/not restored/i);
+		expect(((error as Error).cause as Error).message).toBe("simulated disk error on second file");
 	});
 
 	it("rolls back all earlier files in reverse order if a later file fails to commit in applyPlan", async () => {

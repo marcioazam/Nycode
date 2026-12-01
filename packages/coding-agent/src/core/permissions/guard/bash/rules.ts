@@ -7,8 +7,8 @@ import { SEPARATORS, segments } from "../lex/segments.ts";
 import { extractSubstitutions, FETCH_SUBST, PLAIN_SUBST } from "../lex/substitutions.ts";
 import { type Finding, joinContinuations, tokenize } from "../lex/tokens.ts";
 import { fetches, fetchTag, isInterpreter, readsStdin, SHELLS, stripPrefixes } from "../lex/wrappers.ts";
-import { basename, join, normpath } from "../py-path.ts";
-import { devBlocked } from "../rules/read.ts";
+import { abspath, basename, expanduser, isabs, join, normpath } from "../py-path.ts";
+import { devBlocked, searchRootSecretArea } from "../rules/read.ts";
 import { QUOTED_PUNCT } from "../shlex.ts";
 import { catastrophicRmTarget, commandFindings, secretReadFinding } from "./commands.ts";
 import { inlineCodeFindings } from "./inline-code.ts";
@@ -25,8 +25,9 @@ const FIND_EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
 /** The terminators of `find -exec`: `;` as the shell passes it, written `\;` or `';'` (a marked literal word). */
 const EXEC_END = new Set([";", `${QUOTED_PUNCT};`]);
 const FD_BINARIES = new Set(["fd", "fdfind"]);
-const FD_EXEC_FLAGS = new Set(["-x", "--exec", "-X", "--exec-batch"]);
-const FD_EXEC_SHORT_RE = /^-[A-Za-z]*[xX]$/;
+const FD_EXEC_LONG = new Set(["--exec", "--exec-batch"]);
+/** fd short flags that take a value: the rest of the cluster is that value, never an exec flag. */
+const FD_SHORT_VALUE_FLAGS = new Set("dteESCcjo");
 const FD_PLACEHOLDER_RE = /\{(?:\/|\/\/|\.|\/\.)?\}/g;
 const FD_SEARCH_PATH_OPTS = new Set(["--search-path", "--base-directory"]);
 const FD_VALUE_OPTS = new Set([
@@ -139,31 +140,52 @@ function checkFind(args: string[], top: string, cwd: string, depth: number): Fin
 	return found;
 }
 
-function isFdExecFlag(token: string): boolean {
-	return FD_EXEC_FLAGS.has(token) || (!token.startsWith("--") && FD_EXEC_SHORT_RE.test(token));
+/**
+ * The exec flag of an fd argument: `attached` is the text glued to it (`-xcat`, `-Hxcat`, `--exec=cat`), the first
+ * word of the command; empty when the command follows as separate arguments.
+ */
+function fdExecFlag(token: string): { attached: string } | undefined {
+	if (token.startsWith("--")) {
+		const eq = token.indexOf("=");
+		const key = eq < 0 ? token : token.slice(0, eq);
+		return FD_EXEC_LONG.has(key) ? { attached: eq < 0 ? "" : token.slice(eq + 1) } : undefined;
+	}
+	if (!token.startsWith("-")) return undefined;
+	for (let k = 1; k < token.length; k++) {
+		const c = token[k];
+		if (c === "x" || c === "X") return { attached: token.slice(k + 1) };
+		if (FD_SHORT_VALUE_FLAGS.has(c)) return undefined;
+	}
+	return undefined;
 }
 
 function checkFd(args: string[], top: string, cwd: string, depth: number): Finding[] {
 	const found: Finding[] = [];
 	const positionals: string[] = [];
+	const roots: string[] = [];
 	const execCommands: string[][] = [];
 	let endOfOpts = false;
+	let pattern = true;
 
 	for (let i = 0; i < args.length; i++) {
 		const a = args[i];
-		if (!endOfOpts && isFdExecFlag(a)) {
-			const cmdv: string[] = [];
+		const exec = endOfOpts ? undefined : fdExecFlag(a);
+		if (exec) {
+			const cmdv: string[] = exec.attached === "" ? [] : [exec.attached];
 			let j = i + 1;
 			while (j < args.length && !EXEC_END.has(args[j])) {
 				cmdv.push(args[j]);
 				j++;
 			}
 			if (cmdv.length > 0) execCommands.push(cmdv);
+			else found.push(["ask", "fd com opção de execução sem comando analisável"]);
 			i = j;
 			continue;
 		}
 		if (endOfOpts || a === "-" || !a.startsWith("-")) {
 			positionals.push(a);
+			if (pattern) pattern = false;
+			else roots.push(a);
 			continue;
 		}
 		if (a === "--") {
@@ -173,17 +195,27 @@ function checkFd(args: string[], top: string, cwd: string, depth: number): Findi
 		const eqAt = a.indexOf("=");
 		if (eqAt > 0) {
 			const key = a.slice(0, eqAt);
-			if (FD_SEARCH_PATH_OPTS.has(key)) positionals.push(a.slice(eqAt + 1));
+			if (FD_SEARCH_PATH_OPTS.has(key)) {
+				positionals.push(a.slice(eqAt + 1));
+				roots.push(a.slice(eqAt + 1));
+			}
 			continue;
 		}
 		if (FD_SEARCH_PATH_OPTS.has(a) && i + 1 < args.length) {
 			positionals.push(args[++i]);
+			roots.push(positionals[positionals.length - 1]);
 			continue;
 		}
 		if (FD_VALUE_OPTS.has(a) && i + 1 < args.length) i++;
 	}
 
 	if (execCommands.length === 0) return found;
+
+	// fd runs the command on every file it finds: a root that is or holds a secret area (the cwd when none is given).
+	for (const root of roots.length > 0 ? roots : [undefined]) {
+		const why = searchRootSecretArea(root, cwd);
+		if (why) found.push(["ask", `fd com execução em área de segredos (${why}): ${root ?? cwd}`]);
+	}
 
 	const candidates = new Set<string>(positionals);
 	if (positionals.length >= 2) {
@@ -322,6 +354,14 @@ function pkillSelfMatch(tokens: string[], top: string): Finding[] {
 	return found;
 }
 
+/** The directory after `cd`/`pushd` (no argument: home); an unresolvable target (`-`, `$VAR`) keeps `here`. */
+function changedDir(argv: string[], here: string): string {
+	const target = argv.slice(1).find((a) => !a.startsWith("-") || a === "-") ?? "~";
+	if (target === "-" || target.includes("$")) return here;
+	const expanded = expanduser(target);
+	return abspath(isabs(expanded) ? expanded : join(here || process.cwd(), expanded));
+}
+
 /** Findings of a Bash command line; `top` is the outermost line (self-kill rules look at it) and `cwd` the repository. */
 export function checkBash(cmd: string, cwd = "", depth = 0, topInput?: string): Finding[] {
 	const top = topInput ?? cmd;
@@ -345,11 +385,13 @@ export function checkBash(cmd: string, cwd = "", depth = 0, topInput?: string): 
 	const tokens = tokenize(text);
 	found.push(...pkillSelfMatch(tokens, top));
 	let prevNames = new Set<string>();
+	let here = cwd;
 	for (const [argv, piped] of segments(tokens)) {
 		if (!piped) prevNames = new Set();
-		const [f, name] = checkSegment(argv, piped, prevNames, top, cwd, depth);
+		const [f, name] = checkSegment(argv, piped, prevNames, top, here, depth);
 		found.push(...f);
 		if (name) prevNames.add(name);
+		if (name === "cd" || name === "pushd") here = changedDir(argv, here);
 	}
 	return found;
 }

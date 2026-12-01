@@ -907,8 +907,20 @@ export class SettingsManager {
 		enabled: boolean;
 		reserveTokens: number;
 		keepRecentTokens: number;
+		mode: "llm" | "algorithmic";
+		algorithmicFallback: boolean;
+		calibrateCharsPerToken: boolean;
 	} {
+		const compaction = this.settings.compaction;
+		const mode = compaction?.mode ?? SETTINGS_DEFAULTS.compaction.mode;
+		if (mode !== "llm" && mode !== "algorithmic") {
+			throw new Error(`Invalid compaction.mode setting: ${String(mode)}. Expected "llm" or "algorithmic".`);
+		}
 		return {
+			mode,
+			algorithmicFallback: compaction?.algorithmicFallback ?? SETTINGS_DEFAULTS.compaction.algorithmicFallback,
+			calibrateCharsPerToken:
+				compaction?.calibrateCharsPerToken ?? SETTINGS_DEFAULTS.compaction.calibrateCharsPerToken,
 			enabled: this.getCompactionEnabled(),
 			reserveTokens: this.getCompactionReserveTokens(model),
 			keepRecentTokens: this.getCompactionKeepRecentTokens(model),

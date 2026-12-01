@@ -56,6 +56,8 @@ function makeFakeContext(overrides: {
 	hasAuth?: boolean;
 	editorResult?: string | undefined;
 	completeText?: string;
+	streamEvents?: unknown[];
+	signal?: AbortSignal;
 	newSessionCancelled?: boolean;
 }) {
 	const notifications: Array<{ text: string; level: string }> = [];
@@ -66,6 +68,7 @@ function makeFakeContext(overrides: {
 
 	const ctx = {
 		cwd: "/tmp/repo",
+		signal: overrides.signal,
 		hasUI: overrides.hasUI ?? true,
 		isIdle: () => overrides.idle ?? true,
 		model:
@@ -85,26 +88,22 @@ function makeFakeContext(overrides: {
 					},
 		modelRegistry: {
 			hasConfiguredAuth: () => overrides.hasAuth ?? true,
-			complete: async (
+			streamSimple: (
 				_model: unknown,
 				_context: unknown,
 				opts: { cacheRetention?: string; signal?: AbortSignal },
 			) => {
 				completeCalls.push(opts);
-				if (opts.signal?.aborted) {
-					return { stopReason: "aborted", content: [] };
-				}
-				return {
-					stopReason: "stop",
-					content: [
-						{
-							type: "text",
-							text:
-								overrides.completeText ??
-								"## Objetivo\nContinuar correção\n\n## Estado Atual\nLoop identificado\n\n## Decisões e Restrições\nSem deps novas\n\n## Arquivos Chave\n- src/worker.ts:42\n\n## Próximos Passos\n1. Adicionar limite de retries",
-						},
-					],
-				};
+				const text =
+					overrides.completeText ??
+					"## Objetivo\nContinuar correção\n\n## Estado Atual\nLoop identificado\n\n## Decisões e Restrições\nSem deps novas\n\n## Arquivos Chave\n- src/worker.ts:42\n\n## Próximos Passos\n1. Adicionar limite de retries";
+				const events = overrides.streamEvents ?? [
+					{ type: "text_delta", delta: text },
+					{ type: "done", message: { content: [{ type: "text", text }] } },
+				];
+				return (async function* () {
+					for (const event of events) yield event;
+				})();
 			},
 		},
 		sessionManager: {
@@ -262,5 +261,62 @@ describe("/handoff slash command (Achado 05)", () => {
 		expect((await runHandoffCommand(fakeNycode, "", makeFakeContext({ idle: false }).ctx)).kind).toBe("skipped");
 		expect((await runHandoffCommand(fakeNycode, "", makeFakeContext({ branch: [] }).ctx)).kind).toBe("skipped");
 		expect(serializeBranchForHandoff(makeSampleBranch())).toContain("src/worker.ts:42");
+	});
+
+	it("streams text_delta, falls back to the done message, and reports stream errors", async () => {
+		const fakeNycode = {
+			exec: async () => ({ stdout: "", stderr: "", code: 128, killed: false, truncated: false }),
+		} as unknown as ExtensionAPI;
+
+		const deltas = makeFakeContext({
+			streamEvents: [
+				{ type: "text_delta", delta: "## Objetivo\nParte 1 " },
+				{ type: "text_delta", delta: "parte 2" },
+				{ type: "done", message: { content: [{ type: "text", text: "ignored" }] } },
+			],
+		});
+		expect((await runHandoffCommand(fakeNycode, "", deltas.ctx)).kind).toBe("completed");
+		expect(deltas.sentUserMessages[0]).toContain("Parte 1 parte 2");
+		expect(deltas.sentUserMessages[0]).not.toContain("ignored");
+
+		const doneOnly = makeFakeContext({
+			streamEvents: [{ type: "done", message: { content: [{ type: "text", text: "## Objetivo\nSó done" }] } }],
+		});
+		expect((await runHandoffCommand(fakeNycode, "", doneOnly.ctx)).kind).toBe("completed");
+		expect(doneOnly.sentUserMessages[0]).toContain("Só done");
+
+		const failed = makeFakeContext({
+			streamEvents: [{ type: "error", reason: "error", error: { errorMessage: "provider caiu" } }],
+		});
+		expect(await runHandoffCommand(fakeNycode, "", failed.ctx)).toEqual({
+			kind: "skipped",
+			reason: "completion-error",
+		});
+		expect(failed.notifications.some((n) => n.level === "error" && n.text.includes("provider caiu"))).toBe(true);
+
+		const aborted = makeFakeContext({ streamEvents: [{ type: "error", reason: "aborted", error: {} }] });
+		expect((await runHandoffCommand(fakeNycode, "", aborted.ctx)).kind).toBe("aborted");
+	});
+
+	it("passes the context abort signal from the command handler to the model call", async () => {
+		let handler: ((args: string, ctx: ExtensionCommandContext) => Promise<void>) | undefined;
+		const fakeNycode = {
+			registerCommand: (_name: string, def: { handler: typeof handler }) => {
+				handler = def.handler;
+			},
+			exec: async () => ({ stdout: "", stderr: "", code: 128, killed: false, truncated: false }),
+		} as unknown as ExtensionAPI;
+		handoffExtension(fakeNycode);
+
+		const controller = new AbortController();
+		const harness = makeFakeContext({ signal: controller.signal });
+		await handler?.("", harness.ctx);
+		expect(harness.completeCalls[0]?.signal).toBe(controller.signal);
+
+		controller.abort();
+		const aborted = makeFakeContext({ signal: controller.signal });
+		await handler?.("", aborted.ctx);
+		expect(aborted.completeCalls).toHaveLength(0);
+		expect(aborted.notifications.some((n) => n.text.includes("cancelado"))).toBe(true);
 	});
 });

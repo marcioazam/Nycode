@@ -10,7 +10,6 @@
 
 import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage } from "@nycode/ai/compat";
-import { computeFileLists, type FileOperations } from "./utils.ts";
 
 export const DEFAULT_CHARS_PER_TOKEN = 4;
 export const MIN_CHARS_PER_TOKEN = 2;
@@ -78,7 +77,6 @@ export function isRecoverableCompactionError(error: unknown, signal?: AbortSigna
 export interface AlgorithmicSummaryOptions {
 	readonly previousSummary?: string;
 	readonly customInstructions?: string;
-	readonly fileOps?: FileOperations;
 	readonly maxChars?: number;
 }
 
@@ -263,8 +261,6 @@ export function buildAlgorithmicSummary(
 		.sort((a, b) => a.order - b.order);
 	const recentCommands = commands.slice(-6);
 
-	const fileLists = options.fileOps ? computeFileLists(options.fileOps) : { readFiles: [], modifiedFiles: [] };
-
 	const sections: string[] = [];
 	sections.push("## Goal");
 	sections.push(rootGoal);
@@ -311,18 +307,11 @@ export function buildAlgorithmicSummary(
 		}
 	}
 
-	if (fileLists.modifiedFiles.length > 0 || fileLists.readFiles.length > 0 || recentCommands.length > 0) {
+	// File lists are appended once by compact() via formatFileOperations.
+	if (recentCommands.length > 0) {
 		sections.push("");
 		sections.push("## Workspace Anchors");
-		if (fileLists.modifiedFiles.length > 0) {
-			sections.push(`- Modified files: ${fileLists.modifiedFiles.slice(0, 15).join(", ")}`);
-		}
-		if (fileLists.readFiles.length > 0) {
-			sections.push(`- Read files: ${fileLists.readFiles.slice(0, 15).join(", ")}`);
-		}
-		if (recentCommands.length > 0) {
-			sections.push(`- Recent commands: ${recentCommands.map((c) => `\`${c}\``).join("; ")}`);
-		}
+		sections.push(`- Recent commands: ${recentCommands.map((c) => `\`${c}\``).join("; ")}`);
 	}
 
 	sections.push("");

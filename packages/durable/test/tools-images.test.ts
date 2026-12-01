@@ -430,7 +430,9 @@ describe("createNodePhotonImages", () => {
 		const threaded = Math.min(...threadedRuns);
 		expect(inline).toBeGreaterThan(200);
 		// Relative to the inline gap, which shares the same machine load: an absolute bound broke at load 30+.
-		expect(threaded).toBeLessThan(inline / 2);
+		// The ceiling keeps a threaded gap that stays within half of a very slow inline run from passing: the main
+		// thread must stay responsive in absolute terms too.
+		expect(threaded).toBeLessThan(Math.min(inline / 2, 300));
 	}, 60_000);
 
 	it("gives the same result as the calling thread, and keeps the caller's bytes", async () => {

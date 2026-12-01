@@ -50,6 +50,61 @@ describe("guard fd/fdfind -x/-X indirection (Achado 01)", () => {
 		const findings = checkBash("fd -e ts src -x wc -l {}", tempDir);
 		expect(findings).toEqual([]);
 	});
+
+	it("parses attached exec forms (-x<cmd>, -Hx<cmd>, --exec=<cmd>) like the separate form", () => {
+		const fakeHome = path.join(tempDir, "home");
+		mkdirSync(path.join(fakeHome, ".ssh"), { recursive: true });
+		process.env.HOME = fakeHome;
+		for (const cmd of [
+			"fdfind -xcat '' ~/.ssh",
+			"fdfind --exec=cat . ~/.ssh",
+			"fd -Hxcat .env",
+			"fd -Xcat .env",
+			"fd --exec-batch=cat .env",
+		]) {
+			const findings = checkBash(cmd, tempDir);
+			expect(
+				findings.some((f) => f[0] === "deny"),
+				`expected deny for: ${cmd}, got ${JSON.stringify(findings)}`,
+			).toBe(true);
+		}
+	});
+
+	it("asks when an exec flag has no parsable command", () => {
+		for (const cmd of ["fd -x", "fd --exec=", "fd pattern -X ;"]) {
+			expect(
+				checkBash(cmd, tempDir).some((f) => f[0] === "ask"),
+				cmd,
+			).toBe(true);
+		}
+	});
+
+	it("asks for fd exec when the search root is, is inside, or contains a secret area", () => {
+		const fakeHome = path.join(tempDir, "home");
+		mkdirSync(path.join(fakeHome, ".ssh"), { recursive: true });
+		process.env.HOME = fakeHome;
+		for (const cmd of [
+			"fd -H '' ~ -x cat",
+			"fd -H '' ~ -x cat {}",
+			"cd ~/.ssh && fd -x cat {}",
+			"cd ~ && fd -x cat {}",
+			"fd -x cat {}",
+		]) {
+			const cwd = cmd === "fd -x cat {}" ? fakeHome : tempDir;
+			expect(
+				checkBash(cmd, cwd).some((f) => f[0] === "ask" || f[0] === "deny"),
+				cmd,
+			).toBe(true);
+		}
+	});
+
+	it("does not prompt for fd exec on a project dir without secrets, nor for fd without exec", () => {
+		const proj = path.join(tempDir, "proj");
+		mkdirSync(proj, { recursive: true });
+		expect(checkBash("fd -t f -x wc -l {}", proj)).toEqual([]);
+		expect(checkBash("cd src && fd -x wc -l {}", proj)).toEqual([]);
+		expect(checkBash("fd -H '' ~", proj)).toEqual([]);
+	});
 });
 
 describe("guard case-insensitive canonicalization and nativeRealpath (Achado 01)", () => {

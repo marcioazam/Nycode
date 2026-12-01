@@ -167,44 +167,27 @@ async function defaultCompleteHandoff(
 	context: Context,
 	signal: AbortSignal | undefined,
 ): Promise<string> {
-	if (typeof ctx.modelRegistry.streamSimple === "function") {
-		let text = "";
-		const stream = ctx.modelRegistry.streamSimple(model, context, {
-			cacheRetention: "none",
-			signal,
-		});
-		for await (const event of stream) {
-			if (signal?.aborted) {
-				throw new Error("Handoff aborted");
-			}
-			if (event.type === "text_delta") {
-				text += event.delta;
-			} else if (event.type === "done" && !text.trim()) {
-				text = event.message.content.map((c) => (c.type === "text" ? c.text : "")).join("\n");
-			} else if (event.type === "error") {
-				if (event.reason === "aborted" || signal?.aborted) {
-					throw new Error("Handoff aborted");
-				}
-				throw new Error(event.error.errorMessage ?? "erro ao gerar resumo de handoff");
-			}
-		}
-		return text.trim();
-	}
-
-	const response = await ctx.modelRegistry.complete(model, context, {
+	let text = "";
+	const stream = ctx.modelRegistry.streamSimple(model, context, {
 		cacheRetention: "none",
 		signal,
 	});
-	if (response.stopReason === "aborted" || signal?.aborted) {
-		throw new Error("Handoff aborted");
+	for await (const event of stream) {
+		if (signal?.aborted) {
+			throw new Error("Handoff aborted");
+		}
+		if (event.type === "text_delta") {
+			text += event.delta;
+		} else if (event.type === "done" && !text.trim()) {
+			text = event.message.content.map((c) => (c.type === "text" ? c.text : "")).join("\n");
+		} else if (event.type === "error") {
+			if (event.reason === "aborted" || signal?.aborted) {
+				throw new Error("Handoff aborted");
+			}
+			throw new Error(event.error.errorMessage ?? "erro ao gerar resumo de handoff");
+		}
 	}
-	if (response.stopReason === "error") {
-		throw new Error(response.errorMessage ?? "erro ao gerar resumo de handoff");
-	}
-	return response.content
-		.map((c) => (c.type === "text" ? c.text : ""))
-		.join("\n")
-		.trim();
+	return text.trim();
 }
 
 /** Execute the `/handoff [objetivo]` workflow end-to-end. */
@@ -341,7 +324,7 @@ export default function handoffExtension(nycode: ExtensionAPI): void {
 	nycode.registerCommand("handoff", {
 		description: "Resume o estado atual e transfere para uma sessão nova limpa",
 		handler: async (args: string, ctx: ExtensionCommandContext) => {
-			await runHandoffCommand(nycode, args, ctx);
+			await runHandoffCommand(nycode, args, ctx, { signal: ctx.signal });
 		},
 	});
 }

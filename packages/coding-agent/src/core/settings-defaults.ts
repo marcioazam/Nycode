@@ -21,6 +21,9 @@ export const SETTINGS_DEFAULTS = {
 		reserveTokens: 16384,
 		keepRecentTokens: 20000,
 		maxContextTokens: 250000,
+		mode: "llm",
+		algorithmicFallback: false,
+		calibrateCharsPerToken: false,
 	},
 	branchSummary: {
 		reserveTokens: 16384,

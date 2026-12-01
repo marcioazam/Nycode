@@ -203,6 +203,10 @@ describe("algorithmic compaction mode and fail-safe fallback (Achado 06)", () =>
 		expect(result.summary).toContain("src/billing/tax.ts");
 		expect(result.summary).toContain("src/billing/invoice.ts");
 		expect((result.details as CompactionDetails).mode).toBe("algorithmic");
+		// File lists appear exactly once (not also under Workspace Anchors).
+		expect(result.summary.split("<modified-files>").length - 1).toBe(1);
+		expect(result.summary).not.toContain("- Modified files:");
+		expect(result.summary).not.toContain("- Read files:");
 	});
 
 	it("automatically falls back to algorithmic summary when opt-in algorithmicFallback is enabled on 429/overflow/timeout", async () => {
@@ -274,7 +278,6 @@ describe("algorithmic compaction mode and fail-safe fallback (Achado 06)", () =>
 		const prep = makeSamplePreparation();
 		const bounded = buildAlgorithmicSummary(prep.messagesToSummarize, {
 			previousSummary: prep.previousSummary,
-			fileOps: prep.fileOps,
 			maxChars: 700,
 		});
 		expect(bounded.length).toBeLessThanOrEqual(700);

@@ -87,7 +87,7 @@ export function planWorkspaceEdit(edit: unknown, root: string): EditPlan {
 	return { kind: "ok", files: [...byFile].map(([file, edits]) => ({ file, edits })) };
 }
 
-/** Offset of an LSP position in `content`; a line or character outside the document is an error, never clamped. */
+/** Offset of an LSP position in `content`: a character past the line end clamps to it (LSP spec), a line == the line count to the end of the document; any line beyond is an error. */
 function positionToOffset(content: string, line: number, character: number): number {
 	if (!Number.isInteger(line) || line < 0)
 		throw new RangeError(`Invalid LSP line ${line}: must be a non-negative integer`);
@@ -95,15 +95,14 @@ function positionToOffset(content: string, line: number, character: number): num
 		throw new RangeError(`Invalid LSP character ${character}: must be a non-negative integer`);
 	const lineStarts = [0];
 	for (let i = 0; i < content.length; i++) if (content.charCodeAt(i) === 10) lineStarts.push(i + 1);
-	if (line >= lineStarts.length)
+	if (line === lineStarts.length) return content.length;
+	if (line > lineStarts.length)
 		throw new RangeError(`LSP line ${line} is out of bounds (document has ${lineStarts.length} lines)`);
 	const lineStart = lineStarts[line] ?? 0;
 	let lineEnd = lineStarts[line + 1] ?? content.length;
 	if (lineEnd > lineStart && content.charCodeAt(lineEnd - 1) === 10) lineEnd--;
 	if (lineEnd > lineStart && content.charCodeAt(lineEnd - 1) === 13) lineEnd--;
-	if (character > lineEnd - lineStart)
-		throw new RangeError(`LSP character ${character} exceeds line ${line} length (${lineEnd - lineStart})`);
-	return lineStart + character;
+	return lineStart + Math.min(character, lineEnd - lineStart);
 }
 
 /**
@@ -188,9 +187,21 @@ export async function applyPlan(
 				committed.push(entry);
 			}
 		} catch (error) {
-			for (const entry of committed.reverse())
-				await atomicWriteFile(entry.file, entry.original, { mode: entry.identity?.mode }).catch(() => {});
-			throw error;
+			const unrestored: string[] = [];
+			for (const entry of committed.reverse()) {
+				try {
+					await atomicWriteFile(entry.file, entry.original, { mode: entry.identity?.mode });
+				} catch {
+					unrestored.push(rel(entry.file, root));
+				}
+			}
+			if (unrestored.length === 0) throw error;
+			throw new Error(
+				`Edit failed and these files were not restored to their original content: ${unrestored.join(", ")}`,
+				{
+					cause: error,
+				},
+			);
 		}
 	});
 	const count = plan.files.reduce((n, f) => n + f.edits.length, 0);
