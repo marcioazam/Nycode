@@ -10,12 +10,11 @@ import type {
 	OpenAICompletionsCompat,
 } from "../src/types.ts";
 import type { ApiCompatDefaults, ChatModel, ProviderContext, ProviderDefinition } from "./define.ts";
-import { addMissing, mergeThinking } from "./define.ts";
+import { mergeThinking } from "./define.ts";
 import { applyClaudeFamilyRules } from "./families/anthropic.ts";
 import { applyDeepSeekCompatRules, applyDeepSeekFamilyRules } from "./families/deepseek.ts";
 import { applyOpenAiFamilyRules } from "./families/openai.ts";
 import { getEffortThinkingLevelMap } from "./reasoning.ts";
-import { RETAINED_MODELS } from "./retained.ts";
 import type { CatalogSources } from "./sources/index.ts";
 import type { ModelsDevModel } from "./sources/models-dev.ts";
 
@@ -112,9 +111,7 @@ export function buildCatalog(
 		if (!definition) throw new Error(`Unknown provider: ${providerId}`);
 		if (building.has(providerId)) throw new Error(`Provider ${providerId} depends on itself`);
 		building.add(providerId);
-		// Copies: the shared rules and `finalize` mutate the models they get.
-		const retained = (RETAINED_MODELS[providerId] ?? []).map((model) => structuredClone(model));
-		const models = addMissing(definition.models?.(context(providerId)) ?? [], retained);
+		const models = definition.models?.(context(providerId)) ?? [];
 		building.delete(providerId);
 		for (const model of models) {
 			if (model.provider !== providerId) {

@@ -68,6 +68,7 @@
 
 ### Changed
 
+- Interactive mode shows a warning with the dump path when a component draws a line wider than the terminal, instead of exiting; vitest runs with `NYCODE_TUI_STRICT=1`, so tests still fail on such a line (Kimi Code audit finding 10)
 - A persisted session file is locked for writing (`<session>.jsonl.lock`, stale locks from dead or recycled pids are reclaimed); a second process opening it for writing fails with a clear error. The session is fsynced before each provider request and top-level tool call
 - Session migrations write a temporary file, fsync it, keep a `.v<N>.bak` copy and rename it into place; a session file from a newer format version is refused without changes
 - Session titles are stripped of terminal escape sequences, control and bidi characters and capped at 160 UTF-8 bytes; automatic titles never replace a name the user set
@@ -89,6 +90,8 @@
 - Hardened `/diff` against Git flag injection and Trojan Source bidi `U+202E`, connected `--mcp-config`/`--strict-mcp-config`/`managed-mcp.json`, defaulted package installs to `--ignore-scripts`, pinned hostile env vars in `env-settings`, enforced `--mode json` exit code 1 on errors, fixed `git-checkpoint` empty baselines and `/fork`, and closed all 3 native guard breaches (`checkBash` secret reads, hard `edit` deny on credentials/keys, `PowerShell`/`Find`/`LS`/`WebFetch`/`Codemode`/`mcp__*` gating)
 - Fixed headless `-p` idle prefix overhead (`headless-lean`/`adddir` `addPromptSection`, `lsp` gating, deferred `monitor`), cached `/btw` prefix reuse, benign stderr-free `bash` exit code 1, graceful `SIGTERM` process-tree teardown, and Plan Mode skill path + `plan-gate` bash mutation invalidation
 - A failing spill write stream no longer crashes the process
+- The default OpenCode model is `kimi-k3.1-pro` (as for OpenCode Go); `kimi-k2.7-code` left the OpenCode catalog
+- `cross-spawn` 7.1.2 (also in the install lock) fixes GHSA-ghv9-86vm-4v8m, command injection on Windows when spawning batch files
 - `execCommand` kills the whole process group on timeout or abort
 - PowerShell UTF-8 preamble no longer shifts error line numbers
 - Tool renderer chains throw a clear error when `next()` is called twice

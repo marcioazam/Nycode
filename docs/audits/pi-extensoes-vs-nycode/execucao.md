@@ -325,6 +325,10 @@ a última definição gerada desses seis modelos e o `build.ts` os acrescenta qu
 (`addMissing`, cópia, as regras de `finalize` rodam igual). Conferido: as seis definições regeneradas são idênticas às
 do snapshot de 2026-11-29. Nenhum teste foi mudado.
 
+Revertido no merge com a `main` de 2026-12-01: o PR #479 resolveu a mesma quebra trocando os ids aposentados nos
+testes e exemplos (`claude-haiku-4-5`, `kimi-k3.1-pro`), então `catalog/retained.ts` saiu e `build.ts` voltou ao
+da `main`. Manter snapshots à mão anunciaria modelos que a fonte não lista mais.
+
 ## Integração com a `main` (#465)
 
 A `main` recebeu o PR #465 (auditoria Claude Code, 35 achados, 496 arquivos) enquanto este ramo andava; o merge
