@@ -71,6 +71,22 @@ Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 - 03: a aprovação de sessão só aparece onde o "permitir sempre" já aparece. Hosts sem `AgentSession` (`nycode mcp
   serve`, checagem por arquivo do `apply_patch`, `send_message` entre sessões) mantêm o prompt de três opções.
 
+- 12 item 1: o teto observado vale para a decisão de compactar (`_exceedsCompactionThreshold`, `_checkCompaction`).
+  Precompute, dobra em camadas, microcompact e `getContextUsage` seguem com a janela declarada. O valor gravado é a
+  estimativa local da requisição recusada, que é conservadora (code review da A1, achado 6).
+
+## Testes existentes com contrato alterado (PR A1)
+
+O `doces-ou-travessuras` (`--base origin/main`) apontou 3 TRAVESSURA e 2 REVIEW; todos são mudança de contrato pedida
+pelo achado 07, nenhum afrouxa a checagem:
+
+| Teste | Contrato antigo | Contrato novo | Evidência |
+|---|---|---|---|
+| `packages/ai/test/node-http-proxy.test.ts` ("rejects SOCKS and PAC") | todo SOCKS recusado | SOCKS5 aceito; SOCKS4 e PAC recusados com a mensagem nova; `NO_PROXY` vale para SOCKS5 | achado 07 item 3; `Socks5ProxyAgent` no undici 8.13.1 |
+| `packages/coding-agent/test/shell-pid-proxy-sandbox.test.ts:92` | redação de credencial testada com `socks5://` | mesma redação testada com `socks4://`, que segue recusado; caso novo para SOCKS5 aceito | idem |
+| `packages/coding-agent/test/model-fallback-diagnostic.test.ts:52`, `:104-105` | modelo ausente cai para outro modelo com aviso "Could not restore model" | sessão fica sem modelo e avisa "is no longer available; choose one with /model" | achado 07 item 2 |
+| `packages/coding-agent/test/read-pdf-and-binary.test.ts` | saída UTF-16 sem nota | saída UTF-16 com `[decoded from UTF-16]` | achado 01 |
+
 ## Adiados e gatilhos
 
 | Item | Gatilho para voltar |
@@ -87,12 +103,12 @@ Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 - [x] 2. K02: fsync no fim de cada turno (`cc672e7e2`)
 - [x] 3. K13 item 2 e nota UTF-16 do read (`35c17efdb`, `feecfca3f`; item 3 foi para a tarefa 18)
 - [x] 4. K12: teto de contexto observado (`1978073d4`)
-- [ ] 5. K07: modelo aposentado e spike de SOCKS
+- [x] 5. K07: modelo aposentado e SOCKS5 (`5ee199e30`, `b1e6eccbc`)
 - [ ] 6. Gate, revisão e PR A1
 - [x] 7. K03: aprovação por sessão e divulgação no trust (`7eb313079`, branch `feat/kimi-a2-permissoes`)
-- [ ] 8. K04: subagente com WIP do pai e veto de fuga
-- [ ] 9. K05: checkpoint de fim de turno
-- [ ] 10. K15: integridade e rollback no npm
+- [x] 8. K04: subagente com WIP do pai e veto de fuga (`f9e3fee50`, branch A2)
+- [x] 9. K05: checkpoint de fim de turno (`bd592698f`, branch A2)
+- [x] 10. K15: rollback na instalação npm (`a5d9abd0a`, branch A2; integridade do tarball já é do npm)
 - [ ] 11. Gate, revisão e PR A2
 - [ ] 12. K11: causa da quebra de cache, timing e CJK
 - [ ] 13. K16 item 1: ping antes de declarar queda
