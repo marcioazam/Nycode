@@ -6,7 +6,7 @@ import { clampThinkingLevel, type Message, type Model, streamSimple } from "@nyc
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
 import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
-import { formatNoModelsAvailableMessage, formatRetiredModelMessage } from "./auth-guidance.ts";
+import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
 import { CacheWarmer } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { buildAnthropicContextManagementConfig } from "./compaction/index.ts";
@@ -278,7 +278,7 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		}
 		if (!restoredModel) {
 			savedModelRetired = true;
-			modelFallbackMessage = formatRetiredModelMessage(sessionModel.provider, sessionModel.modelId);
+			modelFallbackMessage = `Model ${sessionModel.provider}/${sessionModel.modelId} is no longer available; choose one with /model`;
 		} else if (!model) {
 			modelFallbackMessage = `Could not restore model ${sessionModel.provider}/${sessionModel.modelId}`;
 		}

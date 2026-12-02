@@ -1081,8 +1081,10 @@ export class AgentSession {
 
 		const effectiveIsError = hookResult?.isError ?? isError;
 		const rawContent = hookResult?.content ?? result.content ?? [];
-		// nycode: K13 central cap for extension/MCP tool results, after the extension hooks
-		const hookedContent = await capToolResultContent(toolCall.name, rawContent);
+		// nycode: K13 central cap for extension/MCP tool results, after the extension hooks. Nested calls feed
+		// scripts that parse the text, so only the model-facing top-level result is capped.
+		const hookedContent =
+			parentToolCallId === undefined ? await capToolResultContent(toolCall.name, rawContent) : rawContent;
 		// nycode: K8 timeout hint as its own block, after the extension hooks (parity with the pre-migration Nycode extension)
 		const hinted = withTimeoutHint(toolCall.name, effectiveIsError, hookedContent);
 		const loopNote =

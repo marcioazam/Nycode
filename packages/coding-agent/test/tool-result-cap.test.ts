@@ -3,6 +3,7 @@ import type { AgentTool } from "@nycode/agent-core";
 import { fauxAssistantMessage, fauxToolCall } from "@nycode/ai";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
+import type { ExtensionAPI } from "../src/core/extensions/types.ts";
 import { capToolResultContent } from "../src/utils/tool-result-cap.ts";
 import { createHarness, getToolResult, type Harness } from "./suite/harness.ts";
 
@@ -65,5 +66,77 @@ describe("central cap for non-built-in tool results (K13 item 2)", () => {
 		expect(await capToolResultContent("ext", marked)).toBe(marked);
 		const image = [{ type: "image" as const, data: "AAAA", mimeType: "image/png" }];
 		expect(await capToolResultContent("ext", image)).toBe(image);
+	});
+
+	it("does not cap a nested call result, but caps the top-level call", async () => {
+		const big = "n".repeat(60_000);
+		const harness = await createHarness({
+			initialActiveToolNames: [],
+			extensionFactories: [
+				(nycode: ExtensionAPI) => {
+					nycode.registerTool({
+						name: "ext_nested_big",
+						label: "ext_nested_big",
+						description: "Only reachable from other tools.",
+						parameters: Type.Object({}),
+						exposure: "codemode",
+						execute: async () => ({ content: [{ type: "text", text: big }], details: {} }),
+					});
+					nycode.registerTool({
+						name: "ext_caller",
+						label: "ext_caller",
+						description: "Calls ext_nested_big.",
+						parameters: Type.Object({}),
+						exposure: "model-only",
+						execute: async (_id, _params, _signal, _onUpdate, ctx) => {
+							const outcome = await ctx.executeTool("ext_nested_big", {});
+							const block = outcome.result.content[0];
+							const length = block?.type === "text" ? block.text.length : -1;
+							return { content: [{ type: "text", text: `nested length ${length}` }], details: {} };
+						},
+					});
+				},
+			],
+		});
+		harnesses.push(harness);
+		await harness.session.bindExtensions({});
+		harness.setResponses([
+			fauxAssistantMessage([fauxToolCall("ext_caller", {})], { stopReason: "toolUse" }),
+			fauxAssistantMessage("ok"),
+		]);
+		await harness.session.prompt("go");
+		const block = getToolResult(harness, "ext_caller").content[0];
+		if (block.type !== "text") throw new Error("expected text");
+		expect(block.text).toBe("nested length 60000");
+	});
+
+	it("scans a 1 MB run of '[' in linear time and still caps it", async () => {
+		const text = "[".repeat(1_000_000);
+		const start = performance.now();
+		const out = await capToolResultContent("ext", [{ type: "text", text }]);
+		expect(performance.now() - start).toBeLessThan(200);
+		const block = out[0];
+		if (block.type !== "text") throw new Error("expected text");
+		expect(block.text.length).toBeLessThan(41_000);
+	});
+
+	it("caps a body that mentions 'full output' mid-text", async () => {
+		const text = `${"a".repeat(30_000)} see the full output below ${"b".repeat(30_000)}`;
+		const out = await capToolResultContent("ext", [{ type: "text", text }]);
+		const block = out[0];
+		if (block.type !== "text") throw new Error("expected text");
+		expect(block.text).toContain("characters omitted; full output saved to ");
+	});
+
+	it("falls back to head + tail when the output file cannot be written", async () => {
+		const text = `${"a".repeat(30_000)}${"b".repeat(30_000)}`;
+		const out = await capToolResultContent("ext", [{ type: "text", text }], async () => {
+			throw new Error("disk full");
+		});
+		const block = out[0];
+		if (block.type !== "text") throw new Error("expected text");
+		expect(block.text).toContain("[... 20000 characters omitted; full output could not be saved: disk full]");
+		expect(block.text.startsWith("a".repeat(20_000))).toBe(true);
+		expect(block.text.endsWith("b".repeat(20_000))).toBe(true);
 	});
 });
