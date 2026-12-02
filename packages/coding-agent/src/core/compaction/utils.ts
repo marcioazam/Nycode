@@ -4,6 +4,7 @@
 
 import type { AgentMessage } from "@nycode/agent-core";
 import { contentText, type Message } from "@nycode/ai";
+import { buildSessionProjection, type SessionEntry } from "../session-manager.ts";
 import { sliceHead } from "../tools/truncate.ts";
 
 // ============================================================================
@@ -87,9 +88,32 @@ export function formatFileOperations(readFiles: string[], modifiedFiles: string[
 	return `\n\n${sections.join("\n\n")}`;
 }
 
-/** The one-line recovery pointer of experimental.compactionRecoveryPointer (about 45 tokens). */
-export function formatRecoveryPointer(sessionFile: string, ids: { first: string; last: string }): string {
-	return `Session log: ${sessionFile}; summarized entries: ${ids.first}..${ids.last}. Read it for details the summary dropped.`;
+const POINTER_LINE =
+	/\n*^Session log: [^\n]*; summarized entries: ([^\s.]+)\.\.[^\s.]+\. Read it for details the summary dropped\.$/gm;
+
+/**
+ * experimental.compactionRecoveryPointer: replaces any pointer line in `summary` (carried over from the previous
+ * summary) with one line naming the session log and the entries summarized so far (about 45 tokens). The range ends
+ * before `firstKeptEntryId` and starts where the previous pointer started, else at the first entry after the previous
+ * compaction. Returns `summary` unchanged when there is no range.
+ */
+export function withRecoveryPointer(
+	summary: string,
+	previousSummary: string | undefined,
+	sessionFile: string,
+	pathEntries: SessionEntry[],
+	firstKeptEntryId: string,
+): string {
+	const entries = buildSessionProjection(pathEntries).entries;
+	const keptIndex = entries.findIndex((entry) => entry.sourceEntry.id === firstKeptEntryId);
+	const ids = entries
+		.slice(0, Math.max(keptIndex, 0))
+		.filter((entry) => entry.sourceEntry.type !== "compaction" && entry.messages.length > 0)
+		.map((entry) => entry.sourceEntry.id);
+	const last = ids.at(-1);
+	if (!last) return summary;
+	const first = [...(previousSummary ?? "").matchAll(POINTER_LINE)].at(-1)?.[1] ?? ids[0];
+	return `${summary.replace(POINTER_LINE, "")}\n\nSession log: ${sessionFile}; summarized entries: ${first}..${last}. Read it for details the summary dropped.`;
 }
 
 // ============================================================================

@@ -144,7 +144,7 @@ import {
 	shouldPruneReads,
 	toolResultText,
 } from "./compaction/tool-result-pruning.ts";
-import { formatRecoveryPointer } from "./compaction/utils.ts";
+import { withRecoveryPointer } from "./compaction/utils.ts";
 import { archiveNote, archivePath, recordArchive } from "./context-history/archive.ts";
 import { foldBlockText, planFold } from "./context-history/fold.ts";
 import { withPreservationRules } from "./context-history/preservation.ts";
@@ -3886,11 +3886,20 @@ export class AgentSession {
 	}
 
 	/** experimental.compactionRecoveryPointer: ends a summary with the session log path; unchanged when off or in memory. */
-	private _withRecoveryPointer(summary: string, preparation: CompactionPreparation): string {
+	private _withRecoveryPointer(
+		result: CompactionResult,
+		preparation: CompactionPreparation,
+		pathEntries: SessionEntry[],
+	): string {
 		const sessionFile = this.sessionManager.getSessionFile();
-		const ids = preparation.summarizedEntryIds;
-		if (!sessionFile || !ids || !this._experimental("compactionRecoveryPointer")) return summary;
-		return `${summary}\n\n${formatRecoveryPointer(sessionFile, ids)}`;
+		if (!sessionFile || !this._experimental("compactionRecoveryPointer")) return result.summary;
+		return withRecoveryPointer(
+			result.summary,
+			preparation.previousSummary,
+			sessionFile,
+			pathEntries,
+			result.firstKeptEntryId,
+		);
 	}
 
 	/** The summary of a compaction, from the cached prefix when that is on and possible, else as text. */
@@ -4166,7 +4175,7 @@ export class AgentSession {
 						this._compactionAbortController.signal,
 						"manual",
 					));
-				summary = this._withRecoveryPointer(result.summary, preparation);
+				summary = this._withRecoveryPointer(result, preparation, pathEntries);
 				firstKeptEntryId = result.firstKeptEntryId;
 				tokensBefore = result.tokensBefore;
 				usage = result.usage;
@@ -4572,7 +4581,7 @@ export class AgentSession {
 				const compactResult =
 					(reason === "threshold" ? this._precompute.take(this._precomputeHost) : undefined) ??
 					(await this._runDefaultCompaction(preparation, model, undefined, abortController.signal, reason));
-				summary = this._withRecoveryPointer(compactResult.summary, preparation);
+				summary = this._withRecoveryPointer(compactResult, preparation, pathEntries);
 				firstKeptEntryId = compactResult.firstKeptEntryId;
 				tokensBefore = compactResult.tokensBefore;
 				usage = compactResult.usage;
