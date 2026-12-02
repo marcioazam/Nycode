@@ -55,12 +55,26 @@ Legenda de estado: **feito** (nada a implementar), **parcial** (parte já está 
 
 Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 
+A coluna Destino é a de antes da medição. O destino final dos itens da tarefa 18 está em [medicao.md](medicao.md):
+seguem 19 e 23 item 1 (PRs #501 e #502); ficam adiados 12 item 2, 17 itens 3-4 e 24 (tabela abaixo); os demais,
+06 incluído (nenhuma mensagem Kimi nas sessões), são rejeitados ([rejeitados.md](rejeitados.md)).
+
 ## Decisões da execução
 
 - 13 item 3 sai da tarefa 3 e vai para a medição (tarefa 18). `transformMessages` já descarta `toolResult` órfão e
   duplicado em toda requisição (`packages/ai/src/api/transform-messages.ts:175-180`) e não tem modo estrito: repetir com
   a mesma transformação manda o mesmo payload e recebe o mesmo 400. Um modo estrito novo só se justifica se as sessões
   reais tiverem 400 estrutural.
+- 15: a integridade do tarball fica com o npm, que confere o `integrity` do lockfile e do registro em toda
+  instalação; a PR A2 acrescenta só o backup, o rollback e a checagem do resultado instalado.
+- 02, medição de AC2: o fsync de uma sessão de 2 MB em ext4 (`~/.local/share/nycode-audits/kimicode-vs-nycode/fsync-bench.mjs`, 2 × 20 execuções) levou em
+  média 5,8 e 6,2 ms (máximo 9,4 ms). Ele roda uma vez por run (`agent_end`), não por turno: num run de um só turno
+  passa da meta de 5 ms em cerca de 1 ms; com dois turnos ou mais fica abaixo. Mantido, porque a alternativa é perder
+  a resposta final num crash.
+- 11, payload igual (AC15): o timing só toca o stream de saída (`packages/ai/src/api/lazy.ts`) e grava
+  `usage.firstTokenMs`/`usage.streamMs` na mensagem do assistente. Nenhum conversor de `packages/ai/src/api` ou
+  `providers` lê o `usage` de mensagens do contexto (`rg "(msg|message|m)\.usage"` vazio), então o payload não
+  muda; não há teste byte a byte separado.
 - 13 item 2 vale só para tools que não são embutidas: as embutidas já truncam em 50 KB, e o `read` com `allow_large`
   passa disso de propósito. O arquivo completo vai para `writeOutputFile`, o mesmo destino do `_shakeLargeToolResults`.
 
@@ -128,10 +142,9 @@ upstream, fora dos prefixos que o limite de 7 por pasta cobre (`AGENTS.md`, `scr
 | Item | Gatilho para voltar |
 |---|---|
 | 10 item 2 | merge do épico `epic/codebase-review-2026-12-01` (move `packages/tui/src/components/editor.ts`) |
-| 17 itens 2-4 | merge do épico (divide `packages/agent/src/agent-loop.ts`) e medição favorável na tarefa 18 |
+| 17 itens 3-4 | merge do épico (divide `packages/agent/src/agent-loop.ts`); o item 2 foi rejeitado na medição |
 | 12 item 2 | decisão do dono sobre a PR #500 (aviso de troca de modelo no mesmo trecho) |
 | 24 | uma forma de medir em uso interativo (o bench aprova o plano sozinho) |
-| 06 | conta `kimi-coding` autenticada para medir `cacheRead` após pausa |
 
 ## Progresso
 
