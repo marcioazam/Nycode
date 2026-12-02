@@ -246,7 +246,7 @@ const nextStepHint = (todos: readonly Todo[]): string | undefined => {
 	if (todos.filter((t) => t.status === "in_progress").length > 1)
 		return "Several items are in progress; keep one in progress at a time.";
 	if (open.length === 0 || open.some((t) => t.status === "in_progress")) return undefined;
-	return `Next: #${open[0].id} ${safeLine(open[0].text).slice(0, HINT_TEXT_MAX)}. Start it before working on it.`;
+	return `Next: #${open[0].id} ${Array.from(safeLine(open[0].text)).slice(0, HINT_TEXT_MAX).join("")}. Start it before working on it.`;
 };
 
 const renderTodoListResult = (todoList: Todo[], expanded: boolean, theme: Theme): Text => {

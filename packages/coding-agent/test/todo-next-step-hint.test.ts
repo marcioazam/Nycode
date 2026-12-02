@@ -93,6 +93,13 @@ describe("experimental.todoHint: result text", () => {
 		expect(text(await b.run({ action: "clear" }))).toBe("Cleared 1 todos");
 	});
 
+	it("on: truncation never splits a surrogate pair", async () => {
+		const long = `${"x".repeat(79)}😀tail`;
+		const b = boot({ todoHint: true }, [item(1, "in_progress", "a"), item(2, "pending", long)]);
+		const r = await b.run({ action: "complete", id: 1 });
+		expect(text(r).split("\n")[1]).toBe(NEXT(2, `${"x".repeat(79)}😀`));
+	});
+
 	it("on: truncates the item text to 80 characters and keeps details unchanged", async () => {
 		const long = "x".repeat(200);
 		const b = boot({ todoHint: true }, [item(1, "in_progress", "a"), item(2, "pending", long)]);
