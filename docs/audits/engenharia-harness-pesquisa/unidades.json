@@ -1,0 +1,69 @@
+[
+	{
+		"id": "S",
+		"goal": "Declare the two new settings keys, both off: experimental.runWaitHandoff (NYCODE_EXP_RUN_WAIT_HANDOFF) and harness.effortSandwich.escalateAfter (NYCODE_EFFORT_ESCALATE_AFTER, integer >= 0, default 0).",
+		"files": [
+			"packages/coding-agent/src/core/settings-defaults.ts",
+			"packages/coding-agent/src/core/settings-nycode.ts",
+			"packages/coding-agent/src/core/settings-nycode-schema.ts",
+			"packages/coding-agent/schemas/settings.schema.json",
+			"packages/coding-agent/docs/settings.md",
+			"packages/coding-agent/docs/environment-variables.md",
+			"packages/coding-agent/test/harness/core/settings-keys.test.ts"
+		],
+		"tier": "sonnet",
+		"agent": "swarm-worker",
+		"risk": "low",
+		"acceptance": "resolveNycodeSettings returns both keys with their defaults and honours the env overrides; the generated JSON schema and the two docs tables list them; the table-driven keys test covers both."
+	},
+	{
+		"id": "A",
+		"goal": "In the main interactive session, with experimental.runWaitHandoff on, a `run wait` that times out marks the run as awaited and tells the model it will be woken, so it stops polling.",
+		"files": [
+			"packages/coding-agent/src/extensions/run/tool.ts",
+			"packages/coding-agent/src/extensions/bash-main-guard/index.ts",
+			"packages/coding-agent/test/harness/run/wait-handoff.test.ts"
+		],
+		"after": ["S"],
+		"tier": "sonnet",
+		"agent": "swarm-worker",
+		"risk": "medium",
+		"acceptance": "Flag off or outside the main interactive session: `run wait` output and RunRecord.awaited are unchanged. Flag on in the main interactive session: a timed-out wait sets awaited and the text says the finish starts a turn and not to wait again. Tests cover both."
+	},
+	{
+		"id": "C",
+		"goal": "With harness.effortSandwich.escalateAfter = N > 0, a top-level headless run raises thinking to high after N consecutive failed check commands and returns to the session level when a check passes.",
+		"files": [
+			"packages/coding-agent/src/extensions/effort-sandwich/index.ts",
+			"packages/coding-agent/test/harness/extensions/effort-sandwich/index.test.ts",
+			"docs/specs/0009-effort-sandwich.md"
+		],
+		"after": ["S"],
+		"tier": "sonnet",
+		"agent": "swarm-worker",
+		"risk": "medium",
+		"acceptance": "escalateAfter 0: behaviour identical to today. N > 0: after N consecutive failed checks the next turn runs at high; a passing check restores the initial level; a session already at high or above never changes; interactive sessions and subagents never change. Tests cover each case; the spec documents the contract and says it is not measured yet."
+	},
+	{
+		"id": "B",
+		"goal": "When the user switches model mid-session while the prompt cache is warm, the status line of the switch says how many prompt tokens the next request re-reads uncached.",
+		"files": [
+			"packages/coding-agent/src/core/cache-stats.ts",
+			"packages/coding-agent/src/modes/interactive/mode-actions/selectors.ts",
+			"packages/coding-agent/test/cache-stats.test.ts"
+		],
+		"tier": "sonnet",
+		"agent": "swarm-worker",
+		"risk": "low",
+		"acceptance": "A pure function returns the token count only when the last assistant message is from another model, is within the cache TTL, reported cache activity and is above the noise floor; otherwise undefined. Both model-switch paths in selectors.ts append the notice to the existing status text. Tests cover the function."
+	},
+	{
+		"id": "D",
+		"goal": "Lock the existing behaviour that a path-scoped rule attaches again after a compaction or a /tree move.",
+		"files": ["packages/coding-agent/test/harness/claude-rules/rearm-after-compaction.test.ts"],
+		"tier": "sonnet",
+		"agent": "test-author",
+		"risk": "low",
+		"acceptance": "The test shows a scoped rule attached on the first matching touch, not on the second, and again after session_compact and after session_tree. No source file changes."
+	}
+]

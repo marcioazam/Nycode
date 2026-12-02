@@ -2,6 +2,16 @@
 
 Data: 2026-12-01. Branch `docs/engenharia-harness-sota`, base `origin/main` a563d0a25.
 
+## Estado
+
+O backlog abaixo é o ponto de partida. O que foi decidido depois está em três documentos:
+
+- [fontes-web.md](fontes-web.md): cada claim lido na origem, com URL, e as correções aos três relatórios.
+- [medicao.md](medicao.md): a medição nas 548 sessões reais dos últimos 30 dias e nos diffs guardados do bench.
+- [plano.md](plano.md): a decisão por item, as unidades de implementação e o estado de cada uma.
+
+Resumo: dos 10 itens, 6 saíram pela medição ou pela pesquisa, 2 já existiam e 2 viraram código. A medição trouxe um item que não estava no backlog: `run wait` repetido na sessão principal.
+
 ## Fontes
 
 Três relatórios de deep search em `fontes/`: `claude-deep-search.md`, `gpt-deep-search.md` e `gemini-deep-search.md`. O do Gemini é uma linha só; leia com `fold -w 4000`.
@@ -52,7 +62,7 @@ IDs por fonte: C-nn (Claude), G-nn (GPT), M-nn (Gemini).
 
 | Item | IDs | Motivo |
 |:-|:-|:-|
-| Hashline | C-11, M-11 | evidência contraditória; ganho citado vem de modelos fracos |
+| Ligar a edição por âncora de hash (existe como extensão opcional, `extensions/hashline-edit`) | C-11, M-11 | evidência contraditória; ganho citado vem de modelos fracos |
 | Embeddings / retrieval híbrido | G-11 | custo de índice; sem prova no workload |
 | Repo map (PageRank), grafo próprio | G-09, M-18 | codegraph via CLI e LSP já existem; reavaliar após item 4 |
 | Compressor de CLI estilo RTK | M-09 | teto de 6,7% medido pela ECON; risco de perda |
