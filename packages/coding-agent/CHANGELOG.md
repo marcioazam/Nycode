@@ -92,6 +92,8 @@
 - `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default): when project instruction files change mid-session, the model receives a unified diff per changed file instead of the whole `project_context` section; the full section stays in the session state, and no note is sent when it would not be smaller (finding 23)
 - `experimental.gptPrompt` (`NYCODE_EXP_GPT_PROMPT`, off by default): a GPT-tuned base prompt replaces nycode's default instructions on GPT models; every dynamic section is kept and a prompt already custom (`SYSTEM.md`, output style) wins (finding 16)
 - `experimental.modelIdentity` (`NYCODE_EXP_MODEL_IDENTITY`, off by default): a dynamic `model` prompt section states the session model's `provider/id`, so a model switch leaves the static cached prefix untouched (finding 20)
+- `NYCODE_TIMING=1` prints one line per model request with the time to first token and the stream duration
+- The cache-miss notice names the request component that changed (`(tools changed)`, `(system changed)`, `(message #N changed)`); a retried request no longer replaces the request the diff is taken against
 
 ### Changed
 
