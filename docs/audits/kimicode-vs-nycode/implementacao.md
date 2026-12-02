@@ -90,6 +90,19 @@ Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 - 03, revisão de TUI: a borda do prompt de trust sai colorida com `NO_COLOR=1`, porque o prompt aparece antes do tema
   carregar. O problema é anterior a esta PR e fica fora dela.
 
+## Cobertura das linhas novas
+
+O `run-static.sh` só mede cobertura de Python. As linhas TypeScript novas foram medidas com v8
+(`~/.local/share/nycode-audits/kimicode-vs-nycode/ts-diffcov.mjs` e `kimi-cov-all.sh`: comandos acrescentados por
+arquivo, contra `origin/main`). A primeira medição deixou arquivos abaixo de 80% nas três PRs; os testes novos
+(`ce53d1272` e `c072bc93e` na A1, `14e1f0353` na A2, `6957d90f2` na A3) levaram cada arquivo a pelo menos 80%. Fica
+descoberta só a guarda sem modelo de `_precomputeSummary` (`agent-session.ts`, A1), alcançável apenas por corrida;
+o arquivo está em 91%.
+
+A medição achou um defeito no Bedrock, já presente na `main` para esquemas de proxy recusados: o erro de proxy era
+lançado fora do `try` do stream, que rejeitava sem tratamento e nunca terminava. Corrigido com teste antes da
+correção (`c072bc93e`, vermelho por timeout e rejeição não tratada, verde depois).
+
 ## Testes existentes com contrato alterado (PR A1)
 
 O `doces-ou-travessuras` (`--base origin/main`) apontou 3 TRAVESSURA e 2 REVIEW; todos são mudança de contrato pedida
