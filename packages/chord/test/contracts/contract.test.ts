@@ -23,7 +23,7 @@ import {
 import { checkAccepts, currentVariants, LOCAL, takesNoArgs } from "../../src/contracts/internal.ts";
 import { bindProvider, checkParams } from "../../src/data/internal.ts";
 import type { Watchable } from "../../src/state/index.ts";
-import { expectCollected, Server } from "../support.ts";
+import { expectCollected, Server } from "../support/fixtures.ts";
 
 const Notes = remote("notes", {
 	version: 1,

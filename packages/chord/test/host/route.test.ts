@@ -28,7 +28,7 @@ import {
 	serveNotes,
 	type TestPrincipal,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 /** Advances fake time by `ms`, then lets links and promises settle. */
 async function elapse(ms: number): Promise<void> {

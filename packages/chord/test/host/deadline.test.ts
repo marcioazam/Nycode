@@ -3,7 +3,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { Deadline } from "../../src/host/deadline.ts";
-import { fakeTimers } from "../support.ts";
+import { fakeTimers } from "../support/fixtures.ts";
 
 describe("deadline", () => {
 	fakeTimers();

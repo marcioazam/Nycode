@@ -56,9 +56,14 @@ export type NycodeCodingAgentHarnessOptions = {
 	workspaceFiles?: Readonly<Record<string, string>>;
 	transformSystemPrompt?: (defaultPrompt: string) => string;
 	expectedNycodeDocumentation?: boolean;
+	/** Absent: the harness output is the last assistant text. */
+	output?: undefined;
 };
 
-export type NycodeCodingAgentHarnessWithOutput<TOutput extends JsonValue> = NycodeCodingAgentHarnessOptions & {
+export type NycodeCodingAgentHarnessWithOutput<TOutput extends JsonValue> = Omit<
+	NycodeCodingAgentHarnessOptions,
+	"output"
+> & {
 	output: (args: {
 		response: string;
 		session: AgentSession;
@@ -115,6 +120,10 @@ function resolveSandboxIdentity(): SandboxIdentity | undefined {
 	if (uid === undefined && gid === undefined) return undefined;
 	if (uid === undefined || gid === undefined) {
 		throw new Error("Set both NYCODE_EVAL_SANDBOX_UID and NYCODE_EVAL_SANDBOX_GID, or neither.");
+	}
+	// The sandbox deletes the agent directory's auth.json; on a host that would be the user's real credential file.
+	if (process.env.NYCODE_EVAL_CONTAINER !== "1") {
+		throw new Error("The eval tool sandbox runs only inside the eval container (NYCODE_EVAL_CONTAINER=1).");
 	}
 	return { uid, gid };
 }
@@ -214,7 +223,9 @@ function toTranscriptEvents(messages: AgentSession["messages"]): TranscriptEvent
 				type: "tool_result",
 				toolCallId: message.toolCallId,
 				name: message.toolName,
-				content: message.content.every((part) => part.type === "text") ? text : toJsonValue(message.content),
+				content: message.content.every((part) => part.type === "text")
+					? text
+					: (toJsonValue(message.content) ?? text),
 				...(message.isError ? { error: { message: text || "Tool failed" } } : {}),
 			});
 		}
@@ -348,9 +359,9 @@ async function runNycodeCodingAgent<TOutput extends JsonValue>(
 				sessionManager,
 				model,
 				thinkingLevel: "off",
-				tools: options.tools,
-				noTools: options.noTools,
-				customTools: options.customTools,
+				...(options.tools ? { tools: options.tools } : {}),
+				...(options.noTools ? { noTools: options.noTools } : {}),
+				...(options.customTools ? { customTools: options.customTools } : {}),
 			})
 		).session;
 
@@ -366,8 +377,9 @@ async function runNycodeCodingAgent<TOutput extends JsonValue>(
 		let response: string | undefined;
 		const steps = typeof input === "string" ? [{ type: "prompt" as const, content: input }] : input;
 		let abortPromise: Promise<void> | undefined;
+		const activeSession = session;
 		const abort = () => {
-			abortPromise ??= session!.abort();
+			abortPromise ??= activeSession.abort();
 		};
 		signal?.addEventListener("abort", abort, { once: true });
 		try {
@@ -411,8 +423,7 @@ async function runNycodeCodingAgent<TOutput extends JsonValue>(
 			},
 		};
 		verifySystemPrompt(systemPrompt, options);
-		const output =
-			"output" in options ? await options.output({ response, session, systemPrompt, agentDir }) : response;
+		const output = options.output ? await options.output({ response, session, systemPrompt, agentDir }) : response;
 		result = { output, ...runDiagnostics };
 	} catch (error) {
 		runError = error;
@@ -530,11 +541,13 @@ export function createNycodeDocumentationEvalHarness<TOutput extends JsonValue>(
 		throw new Error("Documentation evals must run in the isolated container sandbox.");
 	}
 	const variant = resolveDocumentationVariant();
-	return createNycodeCodingAgentHarness({
-		...options,
+	const variantOptions = {
 		name: variant,
 		tools: options.tools ?? [...DOCUMENTATION_EVAL_TOOLS],
 		...(variant === "without_docs" ? { transformSystemPrompt: excludeNycodeDocumentation } : {}),
 		expectedNycodeDocumentation: variant === "with_docs",
-	});
+	};
+	return options.output
+		? createNycodeCodingAgentHarness({ ...options, ...variantOptions, output: options.output })
+		: createNycodeCodingAgentHarness({ ...options, ...variantOptions });
 }

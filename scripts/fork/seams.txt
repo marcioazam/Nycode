@@ -6,7 +6,7 @@
 # The marker is the comment `// nycode: K<n> <reason>` in the line above the edit; K13 is JSON (no comment), so its
 # pattern is the `files` entry itself.
 K1 | packages/coding-agent/src/core/sdk.ts | nycode: K1[[:space:]] | packages/coding-agent/test/harness/core/cache-warm-identity.test.ts | ativa
-K2 | packages/mcp/src/transports/stdio.ts | nycode: K2[[:space:]] | packages/mcp/test/stdio-close-grace.test.ts | ativa
+K2 | packages/mcp/src/transports/stdio.ts | nycode: K2[[:space:]] | packages/mcp/test/transports/stdio-close-grace.test.ts | ativa
 K3 | packages/coding-agent/src/cli/args.ts | nycode: K3[[:space:]] | packages/coding-agent/test/harness/core/settings-env.test.ts | ativa
 K4 | packages/coding-agent/src/core/settings-schema.ts packages/coding-agent/src/core/settings-defaults.ts packages/coding-agent/src/modes/interactive/theme/theme.ts packages/coding-agent/src/modes/interactive/interactive-mode.ts | nycode: K4[[:space:]] | packages/coding-agent/test/harness/core/settings-keys.test.ts | ativa
 K5 | packages/coding-agent/src/extensions/index.ts | nycode: K5[[:space:]] | packages/coding-agent/test/harness/extensions/registry/builtin-extensions.test.ts | ativa
@@ -14,18 +14,18 @@ K6 | packages/coding-agent/src/core/resource-loader.ts scripts/build-binaries.sh
 K7 | packages/coding-agent/src/core/system-prompt.ts | nycode: K7[[:space:]] | packages/coding-agent/test/harness/core/resources/builtin-instructions.test.ts | ativa
 K8 | packages/coding-agent/src/core/tools/bash.ts packages/coding-agent/src/core/agent-session.ts | nycode: K8[[:space:]] | packages/coding-agent/test/harness/core/bash-timeout.test.ts | ativa
 K9 | packages/coding-agent/src/core/compaction/ packages/coding-agent/src/core/agent-session.ts | nycode: K9[[:space:]] | packages/coding-agent/test/harness/core/compact-threshold.test.ts | ativa
-K10 | packages/tui/src/ packages/coding-agent/src/modes/interactive/interactive-mode.ts | nycode: K10[[:space:]] | packages/tui/test/public-hooks.test.ts | ativa
+K10 | packages/tui/src/ packages/coding-agent/src/modes/interactive/interactive-mode.ts | nycode: K10[[:space:]] | packages/tui/test/alt-screen/public-hooks.test.ts | ativa
 K11 | packages/coding-agent/src/core/agent-session.ts packages/coding-agent/src/main.ts packages/coding-agent/src/extensions/hooks/index.ts packages/coding-agent/src/extensions/index.ts | nycode: K11[[:space:]] | packages/coding-agent/test/harness/permissions/gate.test.ts | ativa
 K12 | packages/coding-agent/src/main.ts | nycode: K12[[:space:]] | packages/coding-agent/test/harness/core/local-env.test.ts | ativa
 K13 | packages/coding-agent/package.json | "resources" | packages/coding-agent/test/harness/core/resources/package-files.test.ts | ativa
 K14 | packages/coding-agent/src/config.ts | nycode: K14[[:space:]] | packages/coding-agent/test/cli-brand.test.ts | ativa
 K15 | packages/tui/src/index.ts | nycode: K15[[:space:]] | packages/tui/test/image-line-export.test.ts | ativa
-K16 | packages/tui/src/components/editor.ts | nycode: K16[[:space:]] | packages/tui/test/editor-actions.test.ts | ativa
+K16 | packages/tui/src/editor/editor.ts | nycode: K16[[:space:]] | packages/tui/test/editor/editor-actions.test.ts | ativa
 K17 | packages/coding-agent/src/modes/interactive/interactive-mode.ts packages/coding-agent/src/modes/interactive/components/status-indicator.ts packages/coding-agent/src/modes/interactive/components/assistant-message.ts packages/coding-agent/src/modes/interactive/components/compaction-summary-message.ts | nycode: K17([[:space:]]|$) | packages/coding-agent/test/harness/modes/avisos/hooks.test.ts | ativa
 K18 | packages/coding-agent/src/core/settings-manager.ts | nycode: K18([[:space:]]|$) | packages/coding-agent/test/harness/core/compaction/session-limit.test.ts | ativa
 K19 | packages/coding-agent/src/modes/interactive/interactive-mode.ts | nycode: K19([[:space:]]|$) | packages/coding-agent/test/harness/modes/ui-controls/index.test.ts | ativa
 K20 | packages/coding-agent/src/modes/interactive/interactive-mode.ts | nycode: K20([[:space:]]|$) | packages/coding-agent/test/harness/modes/retomada/index.test.ts | ativa
-K21 | packages/tui/src/layout.ts | nycode: K21([[:space:]]|$) | packages/tui/test/scrollbar-image.test.ts | ativa
+K21 | packages/tui/src/layout/layout.ts | nycode: K21([[:space:]]|$) | packages/tui/test/layout/scrollbar-image.test.ts | ativa
 K22 | packages/coding-agent/src/modes/interactive/interactive-mode.ts packages/coding-agent/src/core/keybindings.ts | nycode: K22([[:space:]]|$) | packages/coding-agent/test/harness/modes/send-now/index.test.ts | ativa
 K23 | packages/coding-agent/src/modes/interactive/interactive-mode.ts packages/coding-agent/src/core/session-manager.ts | nycode: K23([[:space:]]|$) | packages/coding-agent/test/harness/core/cwd-switch/index.test.ts | ativa
 K24 | packages/coding-agent/src/cli.ts | nycode: K24([[:space:]]|$) | packages/coding-agent/test/harness/core/lifecycle/supervisor.test.ts | ativa

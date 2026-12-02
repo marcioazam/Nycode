@@ -771,9 +771,8 @@ pub struct Group {
     job: OwnedHandle,
 }
 
-/// Put a program just started into a job object of its own. The program already runs: a child it starts before this
-/// assignment stays outside the job, as one started before `after_spawn` stays outside the daemon's job. Starting it
-/// suspended would close that gap.
+/// Put a program just started into a job object of its own. `configure` starts it suspended and the caller resumes it
+/// only after this assignment, so every child it starts is in the job.
 pub fn group(child: &Child) -> io::Result<Group> {
     // SAFETY: plain Win32 calls with a zeroed, correctly sized information struct; the job handle is owned from here.
     unsafe {

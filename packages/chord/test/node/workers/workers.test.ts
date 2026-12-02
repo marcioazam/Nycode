@@ -23,7 +23,7 @@ import { memoryLinkPair } from "../../../src/link/index.ts";
 import type { RolloutHost } from "../../../src/node/plugins/index.ts";
 import type { Workers } from "../../../src/node/workers/index.ts";
 import { constant } from "../../../src/state/index.ts";
-import { expectCollected, holdNextCommit, memoryStore } from "../../support.ts";
+import { expectCollected, holdNextCommit, memoryStore } from "../../support/fixtures.ts";
 import { Control, Reports } from "../fixtures/workers/control.ts";
 import { context, ENTRY, fleet, Notes, Session, type TestPrincipal, until } from "./support.ts";
 

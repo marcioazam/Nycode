@@ -38,7 +38,7 @@ import {
 	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const Info = local("app.info", { version: 1, params: {}, members: { title: str() } });
 const Counter = local("app.counter", { version: 1, params: {}, members: { count: int(), bump: method() } });

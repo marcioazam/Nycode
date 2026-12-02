@@ -1,4 +1,4 @@
-import { getKeybindings } from "../keybindings.ts";
+import { getKeybindings } from "../keyboard/keybindings.ts";
 import { Loader } from "./loader.ts";
 
 /**

@@ -28,7 +28,15 @@ import { query } from "../../src/store/query.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable } from "../../src/store/table.ts";
 import type { WatchCall } from "../../src/watch.ts";
-import { changesOf, delivered, expectCollected, flushed, instancesOf, memoryStore, transported } from "../support.ts";
+import {
+	changesOf,
+	delivered,
+	expectCollected,
+	flushed,
+	instancesOf,
+	memoryStore,
+	transported,
+} from "../support/fixtures.ts";
 
 const Rows = defineTable("rows", {
 	version: 1,

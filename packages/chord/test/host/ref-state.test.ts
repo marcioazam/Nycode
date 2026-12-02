@@ -16,7 +16,7 @@ import {
 	rejection,
 	statesOf,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const Flaky = local("app.flaky", {
 	version: 1,

@@ -10,14 +10,16 @@ Read the cited line there only when a rule is disputed.
 
 ## Where things live
 
-- Renderer: `packages/tui/src/tui.ts` with `tui-main-screen.ts` (inline, native scrollback) and `tui-alt-screen.ts`.
+- Renderer: `packages/tui/src/tui/tui.ts` with `tui/tui-main-screen.ts` (inline, native scrollback) and
+  `alt-screen/tui-alt-screen.ts`.
   Both already wrap frames in synchronized output (`CSI ? 2026`) and render differentially (P-R1, P-R2). Do not write
   to stdout from components; return lines and let the renderer diff them.
-- Components: `packages/tui/src/components/*` (`text`, `truncated-text`, `box`, `v-stack`, `h-stack`, `scroll-view`,
-  `select-list`, `settings-list`, `loader`, `markdown`, `editor`). Reuse one before writing a new one.
-- Width: `visibleWidth`, `truncateToWidth`, `wrapTextWithAnsi`, `sliceByColumn` in `packages/tui/src/utils.ts`.
+- Components, under `packages/tui/src/`: `components/` (`text`, `truncated-text`, `box`, `loader`), `layout/`
+  (`v-stack`, `h-stack`, `scroll-view`), `selection-lists/` (`select-list`, `settings-list`), `markdown/markdown.ts`
+  and `editor/editor.ts`. Reuse one before writing a new one.
+- Width: `visibleWidth`, `truncateToWidth`, `wrapTextWithAnsi`, `sliceByColumn` in `packages/tui/src/ansi-text/ansi-text.ts`.
   Never `string.length` or `padEnd` for layout: cells and grapheme clusters differ from UTF-16 units (P-U1, P-U4).
-- Keys: `TUI_KEYBINDINGS` (`packages/tui/src/keybindings.ts`) and `KEYBINDINGS`
+- Keys: `TUI_KEYBINDINGS` (`packages/tui/src/keyboard/keybindings.ts`) and `KEYBINDINGS`
   (`packages/coding-agent/src/core/keybindings.ts`). A new shortcut is a default there, never a hardcoded key check.
 - Color: theme tokens in `packages/coding-agent/src/modes/interactive/theme/theme-tokens.ts` (`THEME_TOKENS`); themes are
   the JSON files beside it (`tokyo-night` default, `mono` under `NO_COLOR`). Use a token, never a raw ANSI color.

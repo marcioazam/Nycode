@@ -30,7 +30,7 @@ import {
 	settledHeap,
 	transported,
 	valuesOf,
-} from "../../support.ts";
+} from "../../support/fixtures.ts";
 import { jsLiteral } from "../js-literal.ts";
 import {
 	gitRepository,

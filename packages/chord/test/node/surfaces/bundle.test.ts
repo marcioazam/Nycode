@@ -6,7 +6,7 @@
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { contentHash } from "../../../src/node/plugins/base-inputs.ts";
+import { contentHash } from "../../../src/node/plugins/scripts/base-inputs.ts";
 import { buildBase, processConditions } from "../../../src/node/surfaces/bundle.ts";
 import { tempDir } from "../app/support.ts";
 

@@ -5,7 +5,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import type { Held, Reference, RefIn } from "../../src/host/index.ts";
 import { type InVariant, liveIn } from "../../src/surfaces/variant.ts";
-import { Desk, desk } from "../support.ts";
+import { Desk, desk } from "../support/fixtures.ts";
 
 describe("liveIn", () => {
 	it("is the reference while it is live in the variant, nothing before it binds or for no reference", async () => {

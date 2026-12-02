@@ -21,7 +21,13 @@
  * terminated, an in-thread VM is interrupted and disposed, and a remote VM is told to stop at its
  * next exchange.
  */
-import { toCodemodeIdentifier } from "../identifier.ts";
+
+import {
+	type HostToWorkerMessage,
+	isWorkerToHostMessage,
+	type VmStartData,
+	type WorkerToHostMessage,
+} from "./quickjs/protocol.ts";
 import type {
 	CodemodeCall,
 	CodemodeCallStatus,
@@ -38,16 +44,15 @@ import type {
 	CodemodeSandboxBaseOptions,
 	CodemodeStoreWrites,
 	CodemodeTool,
-} from "../types.ts";
-import {
-	type HostToWorkerMessage,
-	isWorkerToHostMessage,
-	type VmStartData,
-	type WorkerToHostMessage,
-} from "./protocol.ts";
+} from "./sandbox-api.ts";
+import { IDENTIFIER, toCodemodeIdentifier } from "./tool-identifier.ts";
 
 export const DEFAULT_TIMEOUT_MS = 300_000;
-const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+/**
+ * Largest delay a timer honors: past it `setTimeout` fires after 1 ms. `MAX_TIMEOUT_MS` in source.ts bounds the
+ * script's own `timeout_ms` with the same number; that entry and this one share no module, so each states it.
+ */
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
 const RESERVED_GLOBALS: ReadonlySet<string> = new Set([
 	"tools",
 	"ALL_TOOLS",
@@ -83,6 +88,18 @@ export type VmLauncher = (data: VmStartData, events: VmEvents) => VmChannel | Pr
 
 export function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The error for a deadline that is neither `Infinity` (none) nor a delay a timer can honor. Such a value would
+ * end the execution after 1 ms (past the timer's maximum) or never (`NaN` and `-Infinity` arm no timer).
+ */
+function timeoutError(timeoutMs: number): Error | undefined {
+	if (timeoutMs === Number.POSITIVE_INFINITY) return undefined;
+	if (Number.isFinite(timeoutMs) && timeoutMs <= MAX_TIMER_DELAY_MS) return undefined;
+	return new Error(
+		`timeoutMs must be Infinity or a number of milliseconds up to ${MAX_TIMER_DELAY_MS}, got ${timeoutMs}`,
+	);
 }
 
 function serializeStore(store: Readonly<Record<string, unknown>> | undefined): Record<string, string> {
@@ -139,7 +156,12 @@ function parseScriptError(json: string): CodemodeError {
 	) {
 		throw new BridgeError("script error is malformed");
 	}
-	return { kind: "script", name, message, stack };
+	return {
+		kind: "script",
+		message,
+		...(name === undefined ? {} : { name }),
+		...(stack === undefined ? {} : { stack }),
+	};
 }
 
 interface PendingCall {
@@ -154,11 +176,17 @@ function checkGlobals(globals: readonly CodemodeDeclaredGlobal[]): void {
 	const namespaces = new Set<string>();
 	for (const global of globals) {
 		const parts = global.name.split(".");
-		if (parts.length > 2 || !parts.every((part) => IDENTIFIER.test(part)) || RESERVED_GLOBALS.has(parts[0])) {
+		const [head] = parts;
+		if (
+			head === undefined ||
+			parts.length > 2 ||
+			!parts.every((part) => IDENTIFIER.test(part)) ||
+			RESERVED_GLOBALS.has(head)
+		) {
 			throw new Error(`Invalid global name "${global.name}"`);
 		}
 		if (names.has(global.name)) throw new Error(`Global "${global.name}" is already registered`);
-		if (parts.length === 2) namespaces.add(parts[0]);
+		if (parts.length === 2) namespaces.add(head);
 		names.add(global.name);
 	}
 	for (const name of namespaces) {
@@ -186,8 +214,8 @@ interface ExecutionOptions {
 
 /** One script run in its own VM. */
 class Execution {
-	readonly promise: Promise<CodemodeResult>;
-	private resolveResult!: (result: CodemodeResult) => void;
+	private readonly settled = Promise.withResolvers<CodemodeResult>();
+	readonly promise: Promise<CodemodeResult> = this.settled.promise;
 	private channel: VmChannel | undefined;
 	/** Replies produced before the launcher returned the channel. */
 	private unsent: HostToWorkerMessage[] = [];
@@ -204,9 +232,6 @@ class Execution {
 	finished = false;
 
 	constructor(options: ExecutionOptions) {
-		this.promise = new Promise<CodemodeResult>((resolve) => {
-			this.resolveResult = resolve;
-		});
 		this.executors = options.executors;
 		this.control = options.control;
 		this.signal = options.signal;
@@ -438,13 +463,14 @@ class Execution {
 					...ended,
 				};
 		if (!this.channel) {
-			this.resolveResult(result);
+			this.settled.resolve(result);
 			return;
 		}
+		// The outcome is decided: a launcher that fails to stop its VM does not change it.
 		this.channel
 			.stop()
 			.catch(() => undefined)
-			.then(() => this.resolveResult(result));
+			.then(() => this.settled.resolve(result));
 	}
 }
 
@@ -468,6 +494,8 @@ export class CodemodeSandboxBase {
 
 	constructor(options: CodemodeSandboxBaseOptions, launch: VmLauncher) {
 		this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+		const invalidTimeout = timeoutError(this.timeoutMs);
+		if (invalidTimeout) throw invalidTimeout;
 		this.memoryLimitBytes = options.memoryLimitBytes;
 		this.launch = launch;
 		for (const tool of options.tools ?? []) this.registerTool(tool);
@@ -495,18 +523,22 @@ export class CodemodeSandboxBase {
 
 	/**
 	 * `code` is an async function body: `return` and top-level `await` work.
-	 * Never rejects for script failures; those come back as `{ ok: false }`.
+	 * Never rejects for script failures; those come back as `{ ok: false }`. Rejects when the sandbox is closed
+	 * and for a `timeoutMs` that is neither `Infinity` nor a delay a timer can honor.
 	 * The script can use `store(key, value)` and `load(key)` on `options.store`.
 	 */
 	execute(code: string, options: CodemodeExecuteOptions = {}): Promise<CodemodeResult> {
 		if (this.closed) return Promise.reject(new Error("Sandbox is closed"));
+		const timeoutMs = options.timeoutMs ?? this.timeoutMs;
+		const invalidTimeout = timeoutError(timeoutMs);
+		if (invalidTimeout) return Promise.reject(invalidTimeout);
 		const tools = new Map(this.toolsByName);
 		const execution = new Execution({
 			code,
 			tools: [...tools.values()],
 			globals: [...this.globalsByName.values()],
 			executors: { tools, globals: this.globalsByName },
-			timeoutMs: options.timeoutMs ?? this.timeoutMs,
+			timeoutMs,
 			signal: options.signal,
 			memoryLimitBytes: this.memoryLimitBytes,
 			store: serializeStore(options.store),
@@ -535,6 +567,9 @@ export class CodemodeSandboxBase {
 		if (!Number.isInteger(options.seed) || options.seed < 0 || options.seed > 0xffffffff) {
 			throw new Error("seed must be a 32-bit unsigned integer");
 		}
+		const timeoutMs = options.timeoutMs ?? Number.POSITIVE_INFINITY;
+		const invalidTimeout = timeoutError(timeoutMs);
+		if (invalidTimeout) throw invalidTimeout;
 		const tools = options.tools ?? [];
 		if (new Set(tools.map((tool) => tool.name)).size !== tools.length) throw new Error("Tool names must be unique");
 		const scriptNames = tools.map((tool) => tool.jsName ?? toCodemodeIdentifier(tool.name));
@@ -546,7 +581,7 @@ export class CodemodeSandboxBase {
 			tools,
 			globals,
 			executors: { tools: new Map(), globals: new Map() },
-			timeoutMs: options.timeoutMs ?? Number.POSITIVE_INFINITY,
+			timeoutMs,
 			signal: options.signal,
 			memoryLimitBytes: this.memoryLimitBytes,
 			store: serializeStore(options.store),
@@ -555,7 +590,12 @@ export class CodemodeSandboxBase {
 				seed: options.seed,
 				...(options.forbidNondeterministicGlobals ? { forbidNondeterministicGlobals: true } : {}),
 			},
-			control: { onStarted: options.onStarted, onCall: options.onCall, onIdle: options.onIdle },
+			// The handlers as of now: the caller may change `options` while the run is going.
+			control: {
+				onCall: options.onCall,
+				...(options.onStarted === undefined ? {} : { onStarted: options.onStarted }),
+				...(options.onIdle === undefined ? {} : { onIdle: options.onIdle }),
+			},
 			launch: this.launch,
 		});
 		this.running.add(execution);

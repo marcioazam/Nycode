@@ -1,5 +1,42 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseId } from "../docker/entrypoint.ts";
+import { assertInternalDependenciesHideDocumentation, parseId } from "../docker/entrypoint.ts";
+
+describe("eval docker entrypoint assertInternalDependenciesHideDocumentation (U10F-001)", () => {
+	function withScope(files: readonly string[], check: (scope: string) => void): void {
+		const scope = mkdtempSync(join(tmpdir(), "nycode-eval-scope-"));
+		try {
+			for (const file of files) {
+				mkdirSync(join(scope, file, ".."), { recursive: true });
+				writeFileSync(join(scope, file), "x");
+			}
+			check(scope);
+		} finally {
+			rmSync(scope, { recursive: true });
+		}
+	}
+
+	it("lets the with_docs coding-agent keep its documentation", () => {
+		withScope(["coding-agent/README.md", "coding-agent/docs/models.md", "ai/dist/index.js"], (scope) => {
+			expect(() => assertInternalDependenciesHideDocumentation(scope, join(scope, "coding-agent"))).not.toThrow();
+		});
+	});
+
+	it("rejects documentation or source in any other internal dependency", () => {
+		withScope(["coding-agent/dist/index.js", "ai/README.md"], (scope) => {
+			expect(() => assertInternalDependenciesHideDocumentation(scope, join(scope, "coding-agent"))).toThrow(
+				"model-visible: ai/README.md",
+			);
+		});
+		withScope(["tui/src/index.ts"], (scope) => {
+			expect(() => assertInternalDependenciesHideDocumentation(scope, join(scope, "coding-agent"))).toThrow(
+				"model-visible: tui/src",
+			);
+		});
+	});
+});
 
 describe("eval docker entrypoint parseId (S03R1-1)", () => {
 	it("accepts UID/GID 0 for artifact ownership when allowZero is enabled", () => {

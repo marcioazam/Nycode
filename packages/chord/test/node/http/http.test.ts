@@ -12,7 +12,7 @@ import { arr, local, method, str } from "../../../src/contracts/index.ts";
 import { ChordError } from "../../../src/data/index.ts";
 import { type Ctx, defineFacet } from "../../../src/host/index.ts";
 import { Authenticators, Http, type HttpContribution, HttpFailure } from "../../../src/node/http/index.ts";
-import { expectCollected } from "../../support.ts";
+import { expectCollected } from "../../support/fixtures.ts";
 import { context, contributing, send, served, type TestPrincipal } from "./support.ts";
 
 /** A route answering who it runs as. */

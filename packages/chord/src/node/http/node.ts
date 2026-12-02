@@ -7,9 +7,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import type { Context } from "../../context/index.ts";
-import type { Connection } from "./admission.ts";
-import { type Incoming, isForwarding } from "./incoming.ts";
-import type { Answer } from "./response.ts";
+import type { Connection } from "./request/admission.ts";
+import { type Incoming, isForwarding } from "./request/incoming.ts";
+import type { Answer } from "./response/response.ts";
 import { UNCARRIED } from "./router.ts";
 
 /** Where a listener listens. */

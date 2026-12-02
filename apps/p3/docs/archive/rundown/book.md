@@ -223,7 +223,7 @@ type ResourceOwner = { readonly kind: "user"; readonly user: string } | { readon
 ## Built
 
 **Chord's app kit** has the pieces p3 is meant to start from: `defineUsers(profile)` (profiles by id,
-`packages/chord/src/node/app/users.ts`), `Sessions` (sign-in sessions), owner links and device pairing, and a fixed
+`packages/chord/src/node/app/optional-plugins/users.ts`), `Sessions` (sign-in sessions), owner links and device pairing, and a fixed
 `principal.owner` in its options (`app.ts`: `principal: { server: P; worker?: …; owner: P }`).
 
 **p2** has one owner and guests. The owner's principal says how they reached the server; a guest's carries every

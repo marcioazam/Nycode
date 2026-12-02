@@ -31,7 +31,7 @@ import {
 	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 /** A server type that tells who holds it, and echoes as whom it is called. */
 const ServerWho = remote("app.server-who", {

@@ -18,7 +18,7 @@ import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable } from "../../src/store/table.ts";
 import { TableChanges } from "../../src/store/table-changes.ts";
 import type { TableHandle } from "../../src/store/table-handle.ts";
-import { expectCollected, memoryStore, tableIn } from "../support.ts";
+import { expectCollected, memoryStore, tableIn } from "../support/fixtures.ts";
 
 const Session = hostKind("session", { id: str() });
 const TagSet = defineColumns("tags.columns", { columns: { note: int(), tag: str() }, key: ["note", "tag"] });

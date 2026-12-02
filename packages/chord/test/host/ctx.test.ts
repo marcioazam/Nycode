@@ -16,7 +16,7 @@ import {
 	rejection,
 	Server,
 	type TestPrincipal,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const Item = local("app.item", { version: 1, params: { id: int() }, members: { id: int() } });
 const Desk = local("app.desk", {

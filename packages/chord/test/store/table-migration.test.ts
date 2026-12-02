@@ -15,7 +15,7 @@ import { TableChanges } from "../../src/store/table-changes.ts";
 import { evolveTable } from "../../src/store/table-evolve.ts";
 import { TableHandle } from "../../src/store/table-handle.ts";
 import { MIGRATION_CHUNK, prepareTables } from "../../src/store/table-migration.ts";
-import { memoryStore, rejection, tableOwner } from "../support.ts";
+import { memoryStore, rejection, tableOwner } from "../support/fixtures.ts";
 
 const TABLE = "app.store:edits";
 const OPEN = { admit: () => true, adopt: () => {} };

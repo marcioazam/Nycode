@@ -5,8 +5,8 @@ import type { Context } from "../context/index.ts";
 import { diffRevisions, type Op } from "../delta/index.ts";
 import type { JsonValue } from "../json.ts";
 import type { Batch } from "./batch.ts";
-import { NativeSource } from "./native-source.ts";
-import { type Constant, type Dependent, handedOut, Source, type WatchStart } from "./watchable.ts";
+import { NativeSource } from "./sources/native-source.ts";
+import { type Constant, type Dependent, handedOut, Source, type WatchStart } from "./sources/watchable.ts";
 
 /** A JSON watchable as Chord follows it (a state member, a JSON derive source): a source, or a constant. */
 export type DeriveSource = Source | Constant;

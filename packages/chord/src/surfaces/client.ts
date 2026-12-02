@@ -12,10 +12,10 @@ import type { Principal } from "../data/index.ts";
 import { createHost, type Host, type HostError, type PluginFacet, type PluginFailure } from "../host/index.ts";
 import type { Link, PartLimits } from "../link/index.ts";
 import { type ConnectionState, keepConnected, type LoopEnvironment, type SocketEvents } from "./connection.ts";
-import type { MessagesReport } from "./language.ts";
-import { LoadedFacets, type SetEntry } from "./loaded.ts";
-import { type ClientModules, evaluateRegistered, type RegisteredScript } from "./registered.ts";
-import type { ScriptEntry, ScriptSet, ScriptsContract } from "./scripts.ts";
+import type { MessagesReport } from "./languages/language.ts";
+import { LoadedFacets, type SetEntry } from "./plugin-scripts/loaded.ts";
+import { type ClientModules, evaluateRegistered, type RegisteredScript } from "./plugin-scripts/registered.ts";
+import type { ScriptEntry, ScriptSet, ScriptsContract } from "./plugin-scripts/scripts.ts";
 
 /**
  * What a client reports: its host's errors, plugins left out at a load or kept old at a reload, a failed update, a

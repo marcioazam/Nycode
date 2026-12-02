@@ -20,7 +20,7 @@ import {
 	loaded,
 	memoryStore,
 	valuesOf,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const attempted = instancesOf(ChordObject, "attempt");
 

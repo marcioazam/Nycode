@@ -12,7 +12,7 @@ import { Readiness } from "../../src/host/readiness.ts";
 import type { Request } from "../../src/host/staging.ts";
 import { defineRegistry } from "../../src/registries/index.ts";
 import { constant } from "../../src/state/index.ts";
-import { expectCollected, flushed, instancesOf, linked, Server, type TestPrincipal } from "../support.ts";
+import { expectCollected, flushed, instancesOf, linked, Server, type TestPrincipal } from "../support/fixtures.ts";
 
 const Slow = local("app.slow", { version: 1, params: { id: int() }, members: { n: int() } });
 /** Every readiness started while this file runs, weakly. */

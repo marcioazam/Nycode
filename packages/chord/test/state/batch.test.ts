@@ -5,7 +5,7 @@ import { defineState } from "../../src/documents/index.ts";
 import type { Host, Reference } from "../../src/host/index.ts";
 import { constant } from "../../src/state/index.ts";
 import { Batch, type BatchError } from "../../src/state/internal.ts";
-import { delivered, framesOf, loaded, rejection } from "../support.ts";
+import { delivered, framesOf, loaded, rejection } from "../support/fixtures.ts";
 
 const Num = defineState("num", { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) });
 const Probe = local("app.probe", {

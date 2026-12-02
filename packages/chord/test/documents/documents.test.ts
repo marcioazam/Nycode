@@ -7,7 +7,7 @@ import { defineState, type KeyedHandle, type SingletonHandle } from "../../src/d
 import { eq } from "../../src/store/expression.ts";
 import type { TableOf } from "../../src/store/index.ts";
 import { defineTable } from "../../src/store/table.ts";
-import { delivered, framesOf, loaded, memoryStore, rejection } from "../support.ts";
+import { delivered, framesOf, loaded, memoryStore, rejection } from "../support/fixtures.ts";
 
 const List = defineState("list", { schema: obj({ items: arr(str()) }), version: 1, initial: () => ({ items: [] }) });
 const Drafts = defineState("drafts", {

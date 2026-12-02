@@ -26,7 +26,7 @@ import type { StagedWrite } from "../../src/store/step.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable, type TableDefinition } from "../../src/store/table.ts";
 import { TableChanges } from "../../src/store/table-changes.ts";
-import { memoryStore, tableIn } from "../support.ts";
+import { memoryStore, tableIn } from "../support/fixtures.ts";
 
 const SessionColumns = defineColumns("sessions.columns", {
 	columns: { id: str(), app: str(), private: bool(), lastTouch: int(), archivedAt: opt(int()) },

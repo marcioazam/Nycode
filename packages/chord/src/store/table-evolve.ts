@@ -5,7 +5,7 @@
 
 import { type KindShape, opt } from "../contracts/index.ts";
 import { editWith, type Increment } from "../contracts/internal.ts";
-import { isOptional, type Optional } from "../contracts/schema.ts";
+import { isOptional, type Optional } from "../contracts/schema/constructors.ts";
 import type { ColumnSet } from "./column-set.ts";
 import {
 	type ColumnSchema,

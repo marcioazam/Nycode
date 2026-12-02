@@ -23,8 +23,6 @@ docs/migration/nycode-core/10-riscos-e-rollback.md:marcioazam
 docs/migration/nycode-core/11-decisoes-e-pendencias.md:marcioazam
 docs/migration/nycode-core/12-checklist-mestre.md:marcioazam
 docs/migration/nycode-core/14-prompt-goal.md:marcioazam
-docs/migration/nycode-core/anexos/E-resumo-por-regra.md:marcioazam
-docs/migration/nycode-core/evidencias/F12.md:marcioazam
 packages/coding-agent/CHANGELOG.md:marcioazam
 packages/coding-agent/docs/settings.md:marcioazam
 packages/coding-agent/package.json:marcioazam
@@ -71,3 +69,20 @@ packages/coding-agent/test/harness/permissions/guard/decide-table.test.ts:/home/
 packages/coding-agent/test/harness/core/local-env.test.ts:/home/(u|fulano|me2?|badlogic)/?
 packages/coding-agent/src/migrations.ts:github\.com/marcioazam/nycode/blob/main/
 packages/ai/CHANGELOG.md:github\.com/marcioazam/nycode
+# 2026-12-02 codebase-review epic (docs/audits/epic-revisao-codebase-2026-12-01): files it moved or edited. Every line
+# was already at the base commit except the last two entries (a `/home/i` regular expression literal in a new test, and
+# a moved path inside an existing link). Public GitHub handle in repository slugs and links, the upstream author's public
+# machine paths cited in docs, fake home paths of README examples and tests; verified benign, not personal data.
+apps/p2/docs/mcp-durable.md:`marcioazam/nycode`
+apps/p3/docs/slices/06-locks.md:/home/badlogic/chord-notes/research/
+docs/MEMORY.md:`marcioazam/nycode`
+docs/fork/2026-11-20-fork-do-pi.md:marcioazam/nycode
+docs/harness/repo-harness-sota-2026-11-26.md:`/home/badlogic/\.\.\.`
+docs/harness/repo-harness-sota-2026-11-26.md:`marcioazam/nycode`
+packages/chord/test/node/workers/workers.test.ts:secret token=sk-1 at /home/owner/private
+packages/codemode/README.md:github\.com/marcioazam/nycode/tree/main/packages/
+packages/env/README.md:cwd: "/home/me/project"
+packages/tui/test/image/terminal-image.test.ts:file:///home/user/README\.md
+scripts/fork/post.sh:marcioazam/nycode
+packages/env/test/ssh/ssh-fake-host.test.ts:rejects\.toThrow\(/home/i\)
+packages/coding-agent/docs/extensions.md:github\.com/marcioazam/nycode/blob/main/packages/

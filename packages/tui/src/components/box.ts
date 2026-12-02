@@ -1,3 +1,4 @@
+import { flattenLines, visibleWidth } from "../ansi-text/ansi-text.ts";
 import {
 	type ChildLines,
 	type Component,
@@ -5,8 +6,7 @@ import {
 	renderChildLines,
 	type TuiMouseDispatchResult,
 	type TuiMouseEvent,
-} from "../tui.ts";
-import { flattenLines, visibleWidth } from "../utils.ts";
+} from "../tui/tui.ts";
 
 type RenderCache = {
 	childLines: readonly string[];

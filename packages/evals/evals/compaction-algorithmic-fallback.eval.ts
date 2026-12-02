@@ -67,6 +67,9 @@ function registerSuite(variant: PairedVariant): void {
 	const judge = StructuredOutputJudge({
 		expected: {
 			variant,
+			preservedTargetSymbol: true,
+			preservedErrorCode: true,
+			preservedFileAnchor: true,
 		},
 		match: "strict",
 		allowExtras: true,

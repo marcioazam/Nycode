@@ -38,7 +38,7 @@ import {
 	UnsyncedCommitsError,
 	uploadSession,
 } from "../../src/sync/index.ts";
-import { tableOwner } from "../support.ts";
+import { tableOwner } from "../support/fixtures.ts";
 import { nodeFiles } from "./node-files.ts";
 
 const context = BACKGROUND_CONTEXT;

@@ -26,7 +26,7 @@ import {
 	ticking,
 	until,
 	waitLive,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 /** Every object of this file, weakly: a live failure is handed to its attempt's object. */
 const objects = instancesOf(ChordObject, "attempt");

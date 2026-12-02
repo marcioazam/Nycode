@@ -200,7 +200,7 @@ Veredito `incomplete`, dois achados, ambos corrigidos em seguida:
   resolve o pathspec contra esse diretório só por normalização de string (`os.path.normpath` + `os.path.join`, sem
   `realpath` nem disco), cobrindo a árvore quando o resultado é o próprio `cwd` ou um pai dele; `git -C dir` muda a
   base dos caminhos relativos e ficou fora, com comentário `shortcut:` no código.
-- (baixo) `git add -u packages/tui/src/tui.ts` era negado, embora o pathspec limite a atualização àquele arquivo,
+- (baixo) `git add -u packages/tui/src/tui/tui.ts` era negado, embora o pathspec limite a atualização àquele arquivo,
   como `git add packages/tui`, que passa. Correção: `-A`/`-u`/`--all`/`--update` só são negados sem pathspec ou quando
   algum pathspec cobre a árvore (`whole_tree`), mantida a exceção de dry-run.
 

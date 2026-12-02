@@ -7,7 +7,7 @@ import { int, local, remote, str } from "../../src/contracts/index.ts";
 import { createHost, defineFacet } from "../../src/host/index.ts";
 import { type Link, memoryLinkPair } from "../../src/link/index.ts";
 import { jsonPart } from "../../src/link/internal.ts";
-import { Hold } from "../../src/remote/hold.ts";
+import { Hold } from "../../src/remote/provider/hold.ts";
 import { constant } from "../../src/state/index.ts";
 import {
 	addNote,
@@ -29,7 +29,7 @@ import {
 	testCodec,
 	transported,
 	wireNames,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 /** Every hold started in this file, weakly. */
 const holds = instancesOf(Hold, "start");

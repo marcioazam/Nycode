@@ -10,7 +10,7 @@ candidates), the plugin switch, Chord's rendering of another plugin's messages.
 
 **Read first, in full:** `decisions.md` ("Locks", "Tool access"); `archive/locks/design.md`; Fable's review on slayer
 (`/home/badlogic/chord-notes/research/p3-people-2026-11-13/locks-review-adm-fable.md`: four blocking fixes, a simpler
-candidates design, cuts); design.md §17 and §23 "Messages and languages"; `packages/chord/src/surfaces/messages.ts`;
+candidates design, cuts); design.md §17 and §23 "Messages and languages"; `packages/chord/src/surfaces/languages/messages.ts`;
 `packages/chord/docs/shared-holds/design.md` §3; p2's `src/runtime/session-lock.ts`, `tool-access.ts`,
 `plugins/sessions/locks.ts`. From the archive: `rundown/book.md` (The Filters), `org-managed/book.md`,
 `people/book.md` (Locks, The Plugin Switch, Layers and Sheets: the first version).

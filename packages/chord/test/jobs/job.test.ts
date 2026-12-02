@@ -39,7 +39,7 @@ import {
 	Server,
 	type TestPrincipal,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const Log = defineState("app.log", { schema: obj({ list: arr(str()) }), version: 1, initial: () => ({ list: [] }) });
 

@@ -20,6 +20,17 @@ OWNERSHIP
 - No git command that writes except `git mv` inside owned paths. No commits, no stash, no checkout, no reset.
 - Do not spawn subagents (the account cap is taken by the parallel lanes).
 
+CHECKPOINT RULE (learned the hard way: a whole wave died on an account usage limit and left no report)
+- Your process can be killed at any moment. The report file is the only memory that survives.
+- Create the report within your first 8 tool calls (inventory table plus a "Diário" section), and append a
+  dated line to "Diário" after every file group you finish reading, every fix and every move batch: what is
+  done, what is half-done, what comes next.
+- Never leave the tree broken between tool batches longer than needed: finish a move batch (imports fixed, plain
+  tsc clean for your paths) before starting the next.
+- If your brief says a previous run died: rebuild state from disk first (`git status --porcelain <paths>`,
+  `git diff --stat HEAD -- <paths>`, read what changed), write what that run already did into the report, then
+  continue from the first unmet DONE item. Do not redo finished work and do not revert it.
+
 PROCEDURE (in this order)
 1. Inventory: `git ls-files <owned paths>`; table of every code file with its line count. Run the owned package's
    tests once as the "before" baseline (command below) and record pass/fail counts.
@@ -69,6 +80,13 @@ PROCEDURE (in this order)
     directory). If it is not, list the candidates in the report under "Candidatos a teste de propriedade"; the
     dependency is added by the orchestrator in its own commit.
 
+12. Inherited findings (unit 16): `grep -n '<owned path>' docs/audits/plano-remediacao-2026-11-27.md` lists the
+    findings of the 2026-11-26 audit that name your files (high sections and the medium/low tables, lines
+    514-873). Revalidate EVERY row against the current code, whatever its mark says ([FIXED sha], [ADIADO],
+    unmarked): `corrigido de fato` (cite the code and the test that proves it), `ainda presente` (it becomes a
+    finding of yours: fix it), or `obsoleto` (the code is gone: say where it went). Table in the report under
+    "Achados herdados".
+
 CHECKS YOU MAY RUN (nothing else: no `npm run check`, no `./test.sh`, no `npm test`, no build)
 - Type check, plain and strict (from the root, filter to your paths):
   `node_modules/.bin/tsc --noEmit 2>&1 | grep '^<owned path>'` and the strict command of step 9.
@@ -92,6 +110,7 @@ run starts from)
 - Mapa de renomeações: old -> new.
 - Tipagem estrita: error count before and after (must end at 0 for your paths).
 - Testes: pass/fail before and after; coverage of changed files.
+- Achados herdados: id | mark in the plan | verdict | evidence.
 - Ripples fora do escopo; Candidatos a teste de propriedade; O que não foi feito e por quê.
 
 DONE when: every owned file is read and listed; zero open or suspect findings; structure command prints nothing

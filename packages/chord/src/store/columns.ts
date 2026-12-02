@@ -12,7 +12,7 @@ import type {
 	Static,
 	StringSchema,
 } from "../contracts/index.ts";
-import { isOptional, type Optional } from "../contracts/schema.ts";
+import { isOptional, type Optional } from "../contracts/schema/constructors.ts";
 import { HostColumn, type HostColumnSchema } from "./host-column.ts";
 import { JsonColumn, type JsonColumnSchema } from "./json-column.ts";
 import { storedText } from "./text.ts";

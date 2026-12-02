@@ -1830,8 +1830,8 @@ read and run it, not change it.
 **What p3 needs is different.** p3's server is a Chord app, and the kit depends on Node in ways the coding agent does
 not: the store uses `node:sqlite`; session workers are separate Node processes started with `child_process.fork` and
 advanced serialization (`packages/chord/src/node/workers/process.ts`); plugin builds call esbuild, which is a native
-executable of its own (`packages/chord/src/node/plugins/build.ts`); installs run `git`, `tar` and `npm`
-(`packages/chord/src/node/plugins/install.ts`). So p3's executable is a Node single executable application (Node's
+executable of its own (`packages/chord/src/node/plugins/scripts/build.ts`); installs run `git`, `tar` and `npm`
+(`packages/chord/src/node/plugins/sources/install.ts`). So p3's executable is a Node single executable application (Node's
 own mechanism: one Node binary with the bundled server injected into it), and it does not travel alone either:
 
 | File in `/opt/p3/bin` | Why it is separate | Signed |
@@ -1867,7 +1867,7 @@ The profile cache, the Radius token and both plugin roots now belong to `p3-dana
 them, and neither can anything running as Dana: her shell, her editor.
 
 **How Dana's clients sign in.** The kit already has the pieces: device sign-ins, the owner token file (a device
-sign-in of the owner, mode 0600, `ownerTokenFile` in `packages/chord/src/node/app/owner.ts`), and one-time owner links
+sign-in of the owner, mode 0600, `ownerTokenFile` in `packages/chord/src/node/app/auth/owner.ts`), and one-time owner links
 for the browser. Only where the token lives changes:
 
 - When the root setup creates the Nycode, it writes `~dana/.p3/nycode.json`, owner `dana`, mode 0600: `{ "url":

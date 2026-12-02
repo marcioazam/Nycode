@@ -99,7 +99,7 @@ Section 4.5 lists where the built APIs of WP2-4 differ from sections 5-7, sectio
 In `packages/env` (commit `9c9ce8547`):
 
 - Daemon: `packages/env/daemon/src/process.rs`; protocol in `packages/env/docs/protocol.md` (section on `process`).
-- Client: `packages/env/src/process.ts`, exported from `@nycode/env`:
+- Client: `packages/env/src/programs/remote-process.ts`, exported from `@nycode/env`:
 
 ```ts
 export function openProcess(connection: Connection, options: ProcessOptions): Promise<RemoteProcess>;
@@ -330,7 +330,7 @@ request (its `/mcp/callback` route, a pasted URL, or a loopback server it runs).
 `packages/coding-agent/src/extensions/mcp/index.ts` (`signIn`, around `runtime.signInMcpServer`) and `runtime.ts`, and
 `packages/mcp/src/oauth/*`.
 
-**Move into `packages/mcp/src/oauth/sign-in.ts`** (new; export from `src/oauth/index.ts`):
+**Move into `packages/mcp/src/oauth/sign-in/sign-in.ts`** (new; export from `src/oauth/index.ts`):
 
 | Today in coding-agent `oauth.ts` | In nycode-mcp | Change |
 | --- | --- | --- |

@@ -16,11 +16,11 @@ import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../../src/con
 import { arr, hostKind, local, method, obj, remote, str, unknown } from "../../../src/contracts/index.ts";
 import { ChordError } from "../../../src/data/index.ts";
 import { invalid } from "../../../src/data/internal.ts";
-import { addressParam, HostData } from "../../../src/node/app/data.ts";
+import { addressParam, HostData } from "../../../src/node/app/archive/data.ts";
 import { AppInfo, type AppOptions } from "../../../src/node/app/index.ts";
-import { contentHash } from "../../../src/node/plugins/base-inputs.ts";
-import { PluginWatcher } from "../../../src/node/plugins/watcher.ts";
-import { changesOf, flushed, rejection } from "../../support.ts";
+import { contentHash } from "../../../src/node/plugins/scripts/base-inputs.ts";
+import { PluginWatcher } from "../../../src/node/plugins/sources/watcher.ts";
+import { changesOf, flushed, rejection } from "../../support/fixtures.ts";
 import { send } from "../http/support.ts";
 import { jsLiteral } from "../js-literal.ts";
 import { gitRepository, writePlugin } from "../plugins/support.ts";

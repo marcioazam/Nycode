@@ -18,15 +18,16 @@ export type EvalRunIdentity = {
 
 export type ExpectedEvalRun = EvalRunIdentity;
 
+/** Undefined means the run did not report the metric: unavailable, never zero. */
 type EvalMetrics = {
-	inputTokens?: number;
-	outputTokens?: number;
-	cacheReadTokens?: number;
-	cacheWriteTokens?: number;
-	totalTokens?: number;
-	toolCalls?: number;
-	totalMs?: number;
-	estimatedCostUsd?: number;
+	inputTokens?: number | undefined;
+	outputTokens?: number | undefined;
+	cacheReadTokens?: number | undefined;
+	cacheWriteTokens?: number | undefined;
+	totalTokens?: number | undefined;
+	toolCalls?: number | undefined;
+	totalMs?: number | undefined;
+	estimatedCostUsd?: number | undefined;
 };
 
 export type EvalObservation = EvalRunIdentity &
@@ -119,8 +120,7 @@ export function erroredObservation(task: EvalTask): EvalObservation {
 	return { ...taskIdentity(task), outcome: "errored" };
 }
 
-async function persistSession(caseResult: ReportCase, task: EvalTask, artifactDirectory: string): Promise<void> {
-	const session = caseResult.harness?.run?.artifacts?.[NYCODE_SESSION_SNAPSHOT_ARTIFACT];
+async function persistSession(session: unknown, task: EvalTask, artifactDirectory: string): Promise<void> {
 	if (typeof session !== "string") return;
 	const identity = JSON.stringify([task.evalSet, task.caseId, task.variant, task.model, task.runNumber]);
 	const directory = join(
@@ -145,20 +145,18 @@ export async function readTaskObservation(
 	if (!loaded) return { ...identity, outcome: "errored" };
 	const [{ workspace }, rawReport] = loaded;
 	const reportedFullName = `${task.evalSet} ${task.caseId}`;
-	const assertions = rawReport.testResults
+	const [assertion, ...otherAssertions] = rawReport.testResults
 		.flatMap(({ assertionResults }) => assertionResults)
 		.filter(({ fullName }) => fullName === reportedFullName);
-	if (assertions.length !== 1) return { ...identity, outcome: "errored" };
-	const assertion = assertions[0];
+	if (!assertion || otherAssertions.length > 0) return { ...identity, outcome: "errored" };
 	const statusOutcome = classifyCaseStatus(assertion.status);
 	if (statusOutcome === "skipped" || statusOutcome === "pending") return { ...identity, outcome: statusOutcome };
-	const caseResults = workspace.cases.filter(({ fullName }) => fullName === reportedFullName);
-	if (caseResults.length !== 1) return { ...identity, outcome: "errored" };
-	const caseResult = caseResults[0];
+	const [caseResult, ...otherCaseResults] = workspace.cases.filter(({ fullName }) => fullName === reportedFullName);
+	if (!caseResult || otherCaseResults.length > 0) return { ...identity, outcome: "errored" };
 	if (caseResult.status !== assertion.status) return { ...identity, outcome: "errored" };
 	const run = caseResult.harness?.run;
 	if (!run) return { ...identity, outcome: "errored" };
-	await persistSession(caseResult, task, artifactDirectory);
+	await persistSession(run.artifacts?.[NYCODE_SESSION_SNAPSHOT_ARTIFACT], task, artifactDirectory);
 	const actualModel = run.usage.provider && run.usage.model ? `${run.usage.provider}/${run.usage.model}` : undefined;
 	if (actualModel !== task.model) return { ...identity, outcome: "errored" };
 	let metrics: EvalMetrics = {};
@@ -258,11 +256,14 @@ function resolvePair(group: PairGroup): { pair?: Pair; blocked?: BlockedPair } {
 				`${variant}: expected ${expected} observation${expected === 1 ? "" : "s"}, found ${observed.length}`,
 			);
 		}
-		if (expected === 1 && observed.length === 1 && observed[0].outcome !== "scored") {
-			reasons.push(`${variant}: ${observed[0].outcome}`);
+		const [only] = observed;
+		if (expected === 1 && observed.length === 1 && only && only.outcome !== "scored") {
+			reasons.push(`${variant}: ${only.outcome}`);
 		}
 	}
-	if (reasons.length > 0) {
+	const [control] = group.observations.get(CONTROL) ?? [];
+	const [treatment] = group.observations.get(TREATMENT) ?? [];
+	if (reasons.length > 0 || control?.outcome !== "scored" || treatment?.outcome !== "scored") {
 		return {
 			blocked: {
 				evalSet: group.evalSet,
@@ -273,12 +274,7 @@ function resolvePair(group: PairGroup): { pair?: Pair; blocked?: BlockedPair } {
 			},
 		};
 	}
-	return {
-		pair: {
-			control: group.observations.get(CONTROL)![0] as EvalObservation & { outcome: "scored" },
-			treatment: group.observations.get(TREATMENT)![0] as EvalObservation & { outcome: "scored" },
-		},
-	};
+	return { pair: { control, treatment } };
 }
 
 function summarizeMetric(
@@ -342,16 +338,15 @@ function comparisonFlags(pairs: readonly Pair[], controlPassRate: number | null,
 		if (controlPassRate === 1) flags.push("control-saturated");
 		if (treatmentPassRate === 1) flags.push("treatment-saturated");
 	}
-	const outcomes = new Map<string, Set<string>>();
+	const outcomes = new Map<string, Set<boolean>>();
 	for (const pair of pairs) {
-		const key = JSON.stringify([pair.control.caseId, pair.control.variant]);
-		const control = outcomes.get(key) ?? new Set<string>();
-		control.add(String(pair.control.score >= 1));
-		outcomes.set(key, control);
-		const treatmentKey = JSON.stringify([pair.treatment.caseId, pair.treatment.variant]);
-		const treatment = outcomes.get(treatmentKey) ?? new Set<string>();
-		treatment.add(String(pair.treatment.score >= 1));
-		outcomes.set(treatmentKey, treatment);
+		for (const observation of [pair.control, pair.treatment]) {
+			// Repetitions of one case, variant and model; different models may legitimately disagree.
+			const key = JSON.stringify([observation.model, observation.caseId, observation.variant]);
+			const passes = outcomes.get(key) ?? new Set<boolean>();
+			passes.add(observation.score >= 1);
+			outcomes.set(key, passes);
+		}
 	}
 	if ([...outcomes.values()].some((values) => values.size > 1)) flags.push("flaky");
 	return flags;

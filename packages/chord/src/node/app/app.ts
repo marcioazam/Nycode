@@ -57,9 +57,13 @@ import {
 	type WorkersBuilt,
 	type WorkersError,
 } from "../workers/index.ts";
-import { ARCHIVE_FORMAT, type ArchiveManifest, exists, packData, unpackStaging } from "./archive.ts";
-import { addressParam, HostData } from "./data.ts";
-import { type FilesCaps, filesFacet } from "./files.ts";
+import { ARCHIVE_FORMAT, type ArchiveManifest, exists, packData, unpackStaging } from "./archive/archive.ts";
+import { addressParam, HostData } from "./archive/data.ts";
+import { OWNER_PATH, OwnerLink, ownerFacet, ownerTokenFile } from "./auth/owner.ts";
+import { Pairings, pairingFacet } from "./auth/pairing.ts";
+import { secretFile } from "./auth/secrets.ts";
+import { createSignIns } from "./auth/sign-ins.ts";
+import { type FilesCaps, filesFacet } from "./files/files.ts";
 import { appInfoFacet } from "./info.ts";
 import {
 	type AppLayout,
@@ -70,10 +74,6 @@ import {
 	workerBaseDirectory,
 	workerDirectory,
 } from "./layout.ts";
-import { OWNER_PATH, OwnerLink, ownerFacet, ownerTokenFile } from "./owner.ts";
-import { Pairings, pairingFacet } from "./pairing.ts";
-import { secretFile } from "./secrets.ts";
-import { createSignIns } from "./sign-ins.ts";
 
 /** The server's host kind: the kit's server host is `Server()`. */
 export const Server = hostKind("server");

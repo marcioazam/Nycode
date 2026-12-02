@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import process from "node:process";
 import crossSpawn from "cross-spawn";
 import { type JsonRpcMessage, McpConnectionClosedError } from "../protocol/jsonrpc.ts";
-import { JsonRpcLineReader } from "./lines.ts";
+import { JsonRpcLineReader } from "./json-rpc-line-reader.ts";
 import { type McpTransport, TransportEvents } from "./transport.ts";
 
 const DEFAULT_CLOSE_TIMEOUT_MS = 2_000;
@@ -38,7 +38,9 @@ function killProcessTree(child: ChildProcess, signal: NodeJS.Signals): void {
 	}
 	try {
 		child.kill(signal);
-	} catch {}
+	} catch {
+		// `kill` reports a gone child by returning false; a throw must not escape the close path either.
+	}
 }
 
 function installExitHook(): void {
@@ -48,7 +50,9 @@ function installExitHook(): void {
 		for (const pid of liveProcessGroups) {
 			try {
 				process.kill(-pid, "SIGTERM");
-			} catch {}
+			} catch {
+				// The group already exited (ESRCH); the others still get their signal.
+			}
 		}
 	});
 }
@@ -78,7 +82,7 @@ export class StdioTransport extends TransportEvents implements McpTransport {
 
 	constructor(options: StdioTransportOptions) {
 		super();
-		this.options = Object.freeze({ ...options, args: options.args ? [...options.args] : undefined });
+		this.options = Object.freeze({ ...options, ...(options.args ? { args: [...options.args] } : {}) });
 		this.lines = new JsonRpcLineReader({
 			maxMessageBytes: this.options.maxMessageBytes,
 			maxStderrBytes: this.options.maxStderrBytes,

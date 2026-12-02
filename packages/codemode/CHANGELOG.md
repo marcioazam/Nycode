@@ -9,6 +9,13 @@
 ### Changed
 
 - Applied bounded `DEFAULT_TIMEOUT_MS` and `MAX_OUTPUT_TOKENS` defaults to codemode executions
+- `timeoutMs` (sandbox option, `execute()` and `start()`) that is neither `Infinity` nor a delay a timer can honor (`NaN`, `-Infinity`, above `MAX_TIMEOUT_MS`) now throws or rejects, instead of never ending the execution or ending it after 1 ms
+
+### Fixed
+
+- `serveCodemodeRemote` no longer lets a request lift the remote's VM memory limit with a `memoryLimitBytes` of `0`, a fraction below 1, `NaN` or a negative number
+- `resolveSchemaRef` and `schemaToType` follow own properties of the schema only (`#/__proto__` no longer reaches `Object.prototype`), render a schema nested past 64 levels as `unknown` instead of overflowing the stack, and indent a multi-line `[key: string]` signature like a multi-line property
+- `CodemodeSandboxBase.start()` calls the `onStarted`, `onCall` and `onIdle` handlers it was given, even if the caller later changes the options object
 
 ## [2.0.3] - 2026-11-26
 

@@ -18,7 +18,7 @@ import type { StagedWrite, Step } from "../../src/store/step.ts";
 import { type ChordStore, openStore, type Store } from "../../src/store/store.ts";
 import { defineTable } from "../../src/store/table.ts";
 import { stageTable } from "../../src/store/table-writes.ts";
-import { exported, faultyStore, holdNextCommit, metered, rejection } from "../support.ts";
+import { exported, faultyStore, holdNextCommit, metered, rejection } from "../support/fixtures.ts";
 
 const ADDRESS = { namespace: "chord", owner: "app.store", kind: "notes", key: "" };
 const BASE = { version: 1, fingerprint: "0000000000000000", value: { n: 0 } };

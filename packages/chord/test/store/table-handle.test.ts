@@ -12,7 +12,7 @@ import { defineTable } from "../../src/store/table.ts";
 import { TableChanges } from "../../src/store/table-changes.ts";
 import { evolveTable } from "../../src/store/table-evolve.ts";
 import type { TableHandle } from "../../src/store/table-handle.ts";
-import { holdNextCommit, memoryStore, rejection, tableIn, tableOwner } from "../support.ts";
+import { holdNextCommit, memoryStore, rejection, tableIn, tableOwner } from "../support/fixtures.ts";
 
 const Edits = defineTable("edits", {
 	version: 1,

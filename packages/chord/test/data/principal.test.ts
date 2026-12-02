@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT } from "../../src/context/index.ts";
 import { canonicalJson, principalJson, principalKey, samePrincipal } from "../../src/data/internal.ts";
-import { counted, expectCollected, metered } from "../support.ts";
+import { counted, expectCollected, metered } from "../support/fixtures.ts";
 
 describe("canonicalJson", () => {
 	it("sorts object keys and writes -0 as 0", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT } from "../../src/context/index.ts";
 import { createHost } from "../../src/host/index.ts";
 import { memoryLinkPair } from "../../src/link/index.ts";
-import { expectCollected, flushed } from "../support.ts";
+import { expectCollected, flushed } from "../support/fixtures.ts";
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 

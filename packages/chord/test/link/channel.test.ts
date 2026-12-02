@@ -25,7 +25,7 @@ import {
 	Server,
 	testCodec,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const Thing = remote("app.thing", {
 	version: 1,

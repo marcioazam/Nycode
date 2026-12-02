@@ -12,7 +12,7 @@ import { defineTable } from "../../src/store/table.ts";
 import { TableChanges } from "../../src/store/table-changes.ts";
 import type { TableEdit } from "../../src/store/table-history.ts";
 import { stageEdit, stageIndex } from "../../src/store/table-writes.ts";
-import { memoryStore, metered, tableIn } from "../support.ts";
+import { memoryStore, metered, tableIn } from "../support/fixtures.ts";
 
 const Edits = defineTable("edits", {
 	version: 2,

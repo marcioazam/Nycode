@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import { basename, extname } from "node:path";
 import { build } from "esbuild";
-import { type BaseInputs, recordedSources } from "../plugins/base-inputs.ts";
+import { type BaseInputs, recordedSources } from "../plugins/scripts/base-inputs.ts";
 import { ASSET_EXTENSIONS, CSS, JAVASCRIPT, mimeOf, type ServedFile } from "./served.ts";
 
 /**

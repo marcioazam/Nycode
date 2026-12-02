@@ -8,7 +8,7 @@ import { IdAllocator } from "../../src/store/allocator.ts";
 import { applyWrite } from "../../src/store/applier.ts";
 import { Step } from "../../src/store/step.ts";
 import type { StoreWrite } from "../../src/store/writes.ts";
-import { rejection } from "../support.ts";
+import { rejection } from "../support/fixtures.ts";
 
 const TABLE = "app.store:edits";
 

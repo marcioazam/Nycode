@@ -6,7 +6,17 @@ import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import { bool, int, local, method, remote } from "../../src/contracts/index.ts";
 import { createHost, defineFacet } from "../../src/host/index.ts";
 import { constant } from "../../src/state/index.ts";
-import { fakeTimers, flushed, framesOf, linked, loaded, Notes, Server, serveNotes, transported } from "../support.ts";
+import {
+	fakeTimers,
+	flushed,
+	framesOf,
+	linked,
+	loaded,
+	Notes,
+	Server,
+	serveNotes,
+	transported,
+} from "../support/fixtures.ts";
 
 const Kept = remote("app.kept", {
 	version: 1,

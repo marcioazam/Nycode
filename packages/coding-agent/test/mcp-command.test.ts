@@ -7,7 +7,7 @@ import { setManagedSettingsPath } from "../src/extensions/_shared/settings/manag
 import { runMcpCommand } from "../src/extensions/mcp/cli/cli.ts";
 import { startOAuthMcpServer } from "./suite/mcp-oauth-server.ts";
 
-const FIXTURE = resolve(import.meta.dirname, "../../mcp/test/fixtures/stdio-server.mjs");
+const FIXTURE = resolve(import.meta.dirname, "../../mcp/test/transports/fixtures/stdio-server.mjs");
 
 describe("nycode mcp", () => {
 	const dirs: string[] = [];

@@ -1,4 +1,4 @@
-import type { TUI } from "../tui.ts";
+import type { TUI } from "../tui/tui.ts";
 import { Text } from "./text.ts";
 
 export interface LoaderIndicatorOptions {

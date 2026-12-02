@@ -35,7 +35,7 @@ import {
 	rejection,
 	Server,
 	tableOwner,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

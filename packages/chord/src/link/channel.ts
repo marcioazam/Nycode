@@ -6,7 +6,7 @@ import type { Context } from "../context/index.ts";
 import { PROTOCOL_VERSION } from "../data/internal.ts";
 import type { ChordCounter, ChordMetrics } from "../telemetry.ts";
 import type { Link } from "./link.ts";
-import { type Codec, checkMessage, type Message } from "./message.ts";
+import { type Codec, checkMessage, type Message } from "./protocol/message.ts";
 
 /** What the owner of a channel handles. */
 export interface ChannelHandler {

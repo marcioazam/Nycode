@@ -5,7 +5,7 @@ import { type Address, arr, bool, hostKind, int, num, obj, opt, str } from "../.
 import { type Columns, columnRecord, describeColumns, type PutRowOf, type RowOf } from "../../src/store/columns.ts";
 import { host } from "../../src/store/host-column.ts";
 import { json } from "../../src/store/json-column.ts";
-import type { Equal } from "../support.ts";
+import type { Equal } from "../support/fixtures.ts";
 
 describe("column descriptors", () => {
 	it("describes the helpers in declaration order", () => {

@@ -30,7 +30,7 @@ import {
 	metered,
 	rejection,
 	valuesOf,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 /** v1: a list of texts, `add` taking a text and returning the count, `clear`, keyed notes of a title. */
 const NotesV1 = local("app.notes", {

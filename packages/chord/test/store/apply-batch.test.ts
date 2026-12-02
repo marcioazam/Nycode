@@ -25,7 +25,7 @@ import { defineTable } from "../../src/store/table.ts";
 import { TableChanges } from "../../src/store/table-changes.ts";
 import { evolveTable } from "../../src/store/table-evolve.ts";
 import { prepareTables } from "../../src/store/table-migration.ts";
-import { archiveStore, exported, memoryStore, rejection, tableIn } from "../support.ts";
+import { archiveStore, exported, memoryStore, rejection, tableIn } from "../support/fixtures.ts";
 
 const OPEN = { admit: () => true, adopt: () => {} };
 

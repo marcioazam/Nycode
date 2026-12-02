@@ -7,8 +7,8 @@ export {
 	chordErrorFromJson,
 	invalid,
 	PROTOCOL_VERSION,
-} from "./errors.ts";
-export { openFailure, sameCause, waitingFor } from "./failure.ts";
+} from "./errors/chord-error.ts";
+export { openFailure, sameCause, waitingFor } from "./errors/failure.ts";
 export { checkAddress, checkParams, identityKey } from "./params.ts";
 export { canonicalJson, principalJson, principalKey, samePrincipal } from "./principal.ts";
 export { check, validatorFor } from "./validator.ts";

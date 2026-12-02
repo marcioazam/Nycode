@@ -1,5 +1,5 @@
-import type { Component } from "../tui.ts";
-import { applyBackgroundToLine, flattenLines, visibleWidth, wrapTextWithAnsi } from "../utils.ts";
+import { applyBackgroundToLine, flattenLines, visibleWidth, wrapTextWithAnsi } from "../ansi-text/ansi-text.ts";
+import type { Component } from "../tui/tui.ts";
 
 /**
  * Text component - displays multi-line text with word wrapping

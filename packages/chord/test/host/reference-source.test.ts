@@ -12,7 +12,7 @@ import { createHost, defineFacet, type Reference, type Self, type StoreSelf } fr
 import { ChordObject } from "../../src/host/object.ts";
 import { resolveWatchable } from "../../src/host/reference.ts";
 import { ReferenceSource } from "../../src/host/reference-source.ts";
-import { Replica } from "../../src/remote/replica.ts";
+import { Replica } from "../../src/remote/consumer/replica.ts";
 import { constant } from "../../src/state/index.ts";
 import { Batch, type Source, type Subscriber } from "../../src/state/internal.ts";
 import {
@@ -30,7 +30,7 @@ import {
 	Server,
 	transported,
 	valuesOf,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const attempted = instancesOf(ChordObject, "attempt");
 

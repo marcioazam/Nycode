@@ -207,7 +207,7 @@ pass / 0 fail / 2 skipped; coding-agent 6257 pass / 0 fail / 54 skipped plus 128
 
 ## Tests
 
-New: `packages/tui/test/loader.test.ts`, `packages/tui/test/child-lines.test.ts`, a sticky long-reply test and an
+New: `packages/tui/test/components/loader.test.ts`, `packages/tui/test/tui/child-lines.test.ts`, a sticky long-reply test and an
 incremental-equivalence test, a fleet cache test, `test/harness/extensions/ui/editor/sweep.test.ts` (sweepRow equals the
 old char-by-char sweep on 90 row/width/progress cases; parseRgb copies). Each new behavior test fails on HEAD and passes on the change.
 Adjusted: the fleet read-count expectation (2, the mocked clock makes the mtime settled) and the loader render count

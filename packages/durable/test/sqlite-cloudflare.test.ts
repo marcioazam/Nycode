@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { BACKGROUND_CONTEXT } from "@nycode/chord/context";
 import { registerStorageConformance } from "@nycode/durable/testing";
 import { describe, expect, it } from "vitest";
-import { durableObjectStorage } from "../../chord/test/sqlite/helpers.ts";
+import { durableObjectStorage } from "../../chord/test/sqlite/fake-durable-object-storage.ts";
 import { idFromNumber } from "../src/ids.ts";
 import { DurableObjectSqliteDatabase, openDurableObjectSqliteStorage } from "../src/storage/sqlite/cloudflare.ts";
 import { commitWrites } from "../src/testing/commit-writes.ts";

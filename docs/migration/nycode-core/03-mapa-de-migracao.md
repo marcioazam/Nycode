@@ -101,7 +101,7 @@ Todo arquivo removido cujo comportamento precisa continuar tem um teste no desti
 | `bin/pi` | `cli/args.ts`, `settings-defaults.ts` | K3, K4 | `test/harness/core/settings-env.test.ts` (ex-`bin/test_pi_env.sh`) |
 | `settings.json.example`, `local.env.example`, `claude-home/settings.json.example` | `settings-defaults.ts`, `docs/settings.md` | K4 | Teste de esquema do pacote |
 | `patches/pi-core/cache-warm-identity.mjs` | `core/sdk.ts:370` | K1 | `test/harness/core/cache-warm-identity.test.ts` |
-| `patches/pi-core/mcp-close-grace.mjs` | `packages/mcp/src/transports/stdio.ts:10` | K2 | `packages/mcp/test/stdio-close-grace.test.ts` |
+| `patches/pi-core/mcp-close-grace.mjs` | `packages/mcp/src/transports/stdio.ts:10` | K2 | `packages/mcp/test/transports/stdio-close-grace.test.ts` |
 | 19 `*.patch` de pi-code | `src/extensions/<nome>/` (seção 3) | K5 | Os testes de cada patch (regras P07, P08, P10, P12, P14, P15) |
 | `extensions/bash-timeout/index.ts` | `core/tools/bash.ts` | K8 | `test/harness/core/bash-timeout.test.ts` |
 | `extensions/compact-at-400k.ts` | `core/compaction/` | K9 | `test/harness/core/compact-threshold.test.ts` |

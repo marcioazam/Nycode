@@ -24,7 +24,7 @@ import {
 	rejection,
 	settledHeap,
 	tableIn,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const OPEN = { admit: () => true, adopt: () => {} };
 

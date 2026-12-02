@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Backoff } from "../../src/host/backoff.ts";
-import { fakeTimers } from "../support.ts";
+import { fakeTimers } from "../support/fixtures.ts";
 
 /** The length of the window `failed` opens for `identity`, measured until `due` runs. */
 function window(backoff: Backoff, due: ReturnType<typeof vi.fn>, identity: string): number {

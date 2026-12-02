@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -e
 cd "$1"
-sed -i 's#@earendil-works#@nycode#g' apps/p2/src/source-resolver.ts apps/p2/test/p2/plugin-layout.test.ts apps/p2/test/p2/web-sources.test.ts packages/coding-agent/src/experimental/source-resolver.ts scripts/check-model-catalog-compat.mjs apps/p2-mac/scripts/package-app.sh packages/coding-agent/test/config.test.ts apps/p3/old/test/release/release.test.ts apps/p3/old/test/build-release.test.ts packages/chord/test/contracts/schema.test.ts packages/evals/docker/entrypoint.ts apps/p3/docs/testing.md packages/coding-agent/src/core/package-manager.ts apps/p3/docs/slices/26-release/walkthrough/index.html
+sed -i 's#@earendil-works#@nycode#g' apps/p2/src/source-resolver.ts apps/p2/test/p2/plugin-layout.test.ts apps/p2/test/p2/web-sources.test.ts packages/coding-agent/src/experimental/source-resolver.ts scripts/check-model-catalog-compat.mjs apps/p2-mac/scripts/package-app.sh packages/coding-agent/test/config.test.ts apps/p3/old/test/release/release.test.ts apps/p3/old/test/build-release.test.ts packages/chord/test/contracts/schema/constructors.test.ts packages/evals/docker/entrypoint.ts apps/p3/docs/testing.md packages/coding-agent/src/core/package-manager.ts apps/p3/docs/slices/26-release/walkthrough/index.html
 sed -i 's#(?:badlogic|earendil-works)\\/nycode-mono#(?:badlogic|earendil-works)\\/pi-mono#' packages/coding-agent/src/utils/changelog.ts scripts/release-notes.mjs
 sed -i 's#@earendil-works\\/nycode-server#@earendil-works\\/pi-server#' scripts/check-runtime-deps.test.mjs
 sed -i 's#earendil-works/nycode#marcioazam/nycode#' apps/p2-mac/scripts/release-secrets.sh scripts/preview-packages.test.mjs

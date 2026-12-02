@@ -1,9 +1,12 @@
-import { homedir } from "node:os";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 import { getDocsPath, getExamplesPath, getReadmePath } from "@nycode/coding-agent";
 import { describe, expect, it, vi } from "vitest";
 import { buildSystemPrompt } from "../../coding-agent/src/core/system-prompt.ts";
 import {
 	applyIsolatedEnvironment,
+	createNycodeCodingAgentHarness,
 	createNycodeDocumentationEvalHarness,
 	DOCUMENTATION_EVAL_TOOLS,
 	excludeNycodeDocumentation,
@@ -40,7 +43,35 @@ describe("resolveModelSelection", () => {
 	});
 });
 
-describe("isolateProcessEnvironment", () => {
+describe("tool sandbox identity (U10F-004)", () => {
+	it("refuses a sandbox identity outside the eval container before touching the host credentials", async () => {
+		const hostAgentDir = mkdtempSync(join(tmpdir(), "nycode-eval-host-agent-"));
+		const authPath = join(hostAgentDir, "auth.json");
+		writeFileSync(authPath, JSON.stringify({ anthropic: { type: "api_key", key: "fixture-key" } }));
+		vi.stubEnv("NYCODE_CODING_AGENT_DIR", hostAgentDir);
+		vi.stubEnv("NYCODE_EVAL_SANDBOX_UID", "65532");
+		vi.stubEnv("NYCODE_EVAL_SANDBOX_GID", "65532");
+		vi.stubEnv("NYCODE_EVAL_CONTAINER", undefined);
+		vi.stubEnv("NYCODE_OFFLINE", "1");
+		try {
+			const harness = createNycodeCodingAgentHarness({
+				model: { provider: "anthropic", id: "claude-opus-4-6" },
+				noTools: "all",
+			});
+			const failure = await harness.run("prompt", { artifacts: {}, setArtifact: () => {} }).then(
+				() => undefined,
+				(error: unknown) => error,
+			);
+			expect(existsSync(authPath)).toBe(true);
+			expect(failure).toMatchObject({ message: expect.stringContaining("only inside the eval container") });
+		} finally {
+			vi.unstubAllEnvs();
+			rmSync(hostAgentDir, { recursive: true });
+		}
+	});
+});
+
+describe("applyIsolatedEnvironment", () => {
 	it("removes runner metadata and restores the process environment", () => {
 		vi.stubEnv("NYCODE_EVAL_VARIANT", "with_docs");
 		vi.stubEnv("NYCODE_EVAL_ARTIFACT_DIR", "/tmp/artifacts");

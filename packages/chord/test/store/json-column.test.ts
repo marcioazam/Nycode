@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { int, obj, str } from "../../src/contracts/index.ts";
 import { JsonColumn, json } from "../../src/store/json-column.ts";
-import { counted } from "../support.ts";
+import { counted } from "../support/fixtures.ts";
 
 const MetaV1 = obj({ tag: str() });
 const MetaV2 = obj({ tags: str(), n: int() });

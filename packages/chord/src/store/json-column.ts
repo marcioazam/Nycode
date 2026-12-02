@@ -6,7 +6,7 @@ import type { JsonSchema } from "@nycode/schema";
 import type { Context } from "../context/index.ts";
 import type { Schema, Static } from "../contracts/index.ts";
 import { fingerprintOf } from "../contracts/internal.ts";
-import { snapshotSchema } from "../contracts/snapshot.ts";
+import { snapshotSchema } from "../contracts/schema/snapshot.ts";
 import { ChordError } from "../data/index.ts";
 import { validatorFor } from "../data/internal.ts";
 import type { JsonValue } from "../json.ts";

@@ -25,8 +25,8 @@ import {
 	themesFacet,
 	translationsFacet,
 } from "../surfaces/index.ts";
-import { BRIDGE, type Bridge } from "./bridge.ts";
-import { SandboxChannel } from "./channel.ts";
+import { BRIDGE, type Bridge } from "./launcher-link/bridge.ts";
+import { SandboxChannel } from "./launcher-link/channel.ts";
 import { BridgeTerminal } from "./terminal.ts";
 import { TerminalTheme } from "./theme.ts";
 

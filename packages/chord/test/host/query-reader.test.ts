@@ -24,7 +24,7 @@ import {
 	memoryStore,
 	metered,
 	rejection,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const Notes = defineTable("notes", {
 	version: 1,

@@ -15,7 +15,7 @@ import {
 import { ChordObject } from "../../src/host/object.ts";
 import { Binding } from "../../src/host/reference.ts";
 import { jsonPart } from "../../src/link/internal.ts";
-import { RemoteObject } from "../../src/remote/remote-object.ts";
+import { RemoteObject } from "../../src/remote/consumer/remote-object.ts";
 import { constant } from "../../src/state/index.ts";
 import type { Store } from "../../src/store/index.ts";
 import type { ChordStore } from "../../src/store/store.ts";
@@ -40,7 +40,7 @@ import {
 	statesOf,
 	valuesOf,
 	waitLive,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 /** Every remote object bound while this file runs, weakly. */
 const remoteObjects = instancesOf(RemoteObject, "hold");

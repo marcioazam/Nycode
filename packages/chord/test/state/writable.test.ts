@@ -9,7 +9,15 @@ import { defineRegistry } from "../../src/registries/index.ts";
 import type { Writable } from "../../src/state/index.ts";
 import type { WritableSource } from "../../src/state/internal.ts";
 import type { NativeWatchCall, WatchEnd } from "../../src/watch.ts";
-import { delivered, expectCollected, instancesOf, loaded, metered, rejection, restartable } from "../support.ts";
+import {
+	delivered,
+	expectCollected,
+	instancesOf,
+	loaded,
+	metered,
+	rejection,
+	restartable,
+} from "../support/fixtures.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

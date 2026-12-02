@@ -6,7 +6,7 @@ import { sqliteBackend } from "../../src/store/backend.ts";
 import { refusalOf } from "../../src/store/refusal.ts";
 import type { StagedWrite } from "../../src/store/step.ts";
 import { type ChordStore, openStore } from "../../src/store/store.ts";
-import { durableObjectStorage, RUN_CHANGES, runChanges } from "./helpers.ts";
+import { durableObjectStorage, RUN_CHANGES, runChanges } from "./fake-durable-object-storage.ts";
 
 describe("Durable Object SQLite driver", () => {
 	it("binds and returns BLOB values as Uint8Array", async () => {

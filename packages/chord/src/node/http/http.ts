@@ -22,6 +22,7 @@ import { isChordError, type Principal } from "../../data/index.ts";
 import { type Ctx, defineFacet, type Facet, type Host } from "../../host/index.ts";
 import type { RegistryValue } from "../../registries/index.ts";
 import { hostAttribute, OpenSpan, parentOf, spanFailed, untraced } from "../../telemetry.ts";
+import { connectionOf, type Handler, type ListenAddress, NodeIncoming, NodeListener, type Served } from "./node.ts";
 import {
 	type Admitted,
 	admit,
@@ -30,13 +31,17 @@ import {
 	isNavigation,
 	originAccepted,
 	refused,
-} from "./admission.ts";
-import { type AuthenticatorEntry, Authenticators, authenticate, composeAuthenticators } from "./authenticate.ts";
-import { DefaultHeaders, Nonces } from "./headers.ts";
-import { type Incoming, webIncoming } from "./incoming.ts";
-import { connectionOf, type Handler, type ListenAddress, NodeIncoming, NodeListener, type Served } from "./node.ts";
-import { HttpFailure, type HttpRequest, WebRequest } from "./request.ts";
-import { type Answer, answerOf, errorAnswer, type HttpResponse, webResponse } from "./response.ts";
+} from "./request/admission.ts";
+import {
+	type AuthenticatorEntry,
+	Authenticators,
+	authenticate,
+	composeAuthenticators,
+} from "./request/authenticate.ts";
+import { type Incoming, webIncoming } from "./request/incoming.ts";
+import { HttpFailure, type HttpRequest, WebRequest } from "./request/request.ts";
+import { DefaultHeaders, Nonces } from "./response/headers.ts";
+import { type Answer, answerOf, errorAnswer, type HttpResponse, webResponse } from "./response/response.ts";
 import { composeRouter, Http, type HttpRoute, type RouteMatch, type Router } from "./router.ts";
 import { type LinkOptions, Upgrades } from "./upgrades.ts";
 

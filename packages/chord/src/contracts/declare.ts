@@ -12,13 +12,20 @@ import {
 	type MethodData,
 	type VariantData,
 } from "./contract.ts";
-import { fingerprintOf, materialize } from "./fingerprint.ts";
-import type { MemberNames, MethodAt, VariantShape } from "./history.ts";
 import { type Address, type KindShape, kindParams } from "./host-kind.ts";
 import { checkName } from "./names.ts";
 import { type Params, type RequiredFields, readParams } from "./params.ts";
-import { EventDeclaration, KeyedMember, Method, QueriesMember, type Schema, type Static } from "./schema.ts";
-import { type Snapshot, snapshotArguments, snapshotSchema } from "./snapshot.ts";
+import {
+	EventDeclaration,
+	KeyedMember,
+	Method,
+	QueriesMember,
+	type Schema,
+	type Static,
+} from "./schema/constructors.ts";
+import { fingerprintOf, materialize } from "./schema/fingerprint.ts";
+import { type Snapshot, snapshotArguments, snapshotSchema } from "./schema/snapshot.ts";
+import type { MemberNames, MethodAt, VariantShape } from "./versions/history.ts";
 
 type VariantDeclaration = {
 	readonly state?: { readonly [member: string]: Schema };

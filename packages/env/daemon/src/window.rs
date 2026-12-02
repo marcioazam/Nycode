@@ -2,6 +2,8 @@
 //! and coalesced; text followed by more than the window (by a byte or a line) can never be in the caller's tail and is
 //! replaced by counts. Delivery follows the caller's commit pace, and waits while an earlier frame is still unsent.
 
+use crate::errors::Failure;
+use crate::exec::milliseconds;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
@@ -14,16 +16,24 @@ pub struct Window {
 }
 
 impl Window {
-    pub fn from_json(json: &Value) -> Option<Window> {
-        let object = json.as_object()?;
-        Some(Window {
-            max_bytes: object.get("maxBytes")?.as_u64()? as usize,
-            max_lines: object.get("maxLines")?.as_u64()? as usize,
-            min_interval: Duration::from_secs_f64(
-                object.get("minIntervalMs")?.as_f64()?.max(0.0) / 1000.0,
-            ),
-            bytes_per_second: object.get("bytesPerSecond")?.as_f64()?.max(1.0),
-        })
+    /// The window of an `exec` request; `None` without one or with a field missing, `EINVAL` for an interval out of
+    /// range.
+    pub fn from_json(json: &Value) -> Result<Option<Window>, Failure> {
+        let field = |key: &str| json.get(key).and_then(Value::as_f64);
+        let (Some(max_bytes), Some(max_lines), Some(min_interval), Some(bytes_per_second)) = (
+            json.get("maxBytes").and_then(Value::as_u64),
+            json.get("maxLines").and_then(Value::as_u64),
+            field("minIntervalMs"),
+            field("bytesPerSecond"),
+        ) else {
+            return Ok(None);
+        };
+        Ok(Some(Window {
+            max_bytes: max_bytes as usize,
+            max_lines: max_lines as usize,
+            min_interval: milliseconds(min_interval.max(0.0), "window.minIntervalMs")?,
+            bytes_per_second: bytes_per_second.max(1.0),
+        }))
     }
 }
 

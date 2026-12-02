@@ -30,7 +30,7 @@ import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable, type TableDefinition } from "../../src/store/table.ts";
 import { TableChanges } from "../../src/store/table-changes.ts";
 import type { TableHandle } from "../../src/store/table-handle.ts";
-import { memoryStore, metered, tableIn } from "../support.ts";
+import { memoryStore, metered, tableIn } from "../support/fixtures.ts";
 
 const SessionColumns = defineColumns("sessions.columns", {
 	columns: {

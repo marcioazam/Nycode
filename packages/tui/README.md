@@ -918,7 +918,7 @@ class CachedComponent implements Component {
 
 ## Example
 
-See `test/chat-simple.ts` for a complete chat interface example with:
+See `test/manual/chat-simple.ts` for a complete chat interface example with:
 - Markdown messages with custom background colors
 - Loading spinner during responses
 - Editor with autocomplete and slash commands
@@ -927,7 +927,7 @@ See `test/chat-simple.ts` for a complete chat interface example with:
 Run it:
 
 ```bash
-node test/chat-simple.ts
+node test/manual/chat-simple.ts
 ```
 
 ## Development
@@ -940,7 +940,7 @@ npm install
 npm run check
 
 # Run the demo
-node test/chat-simple.ts
+node test/manual/chat-simple.ts
 ```
 
 ### Debug logging
@@ -948,5 +948,5 @@ node test/chat-simple.ts
 Set `NYCODE_TUI_WRITE_LOG` to capture the raw ANSI stream written to stdout.
 
 ```bash
-NYCODE_TUI_WRITE_LOG=/tmp/tui-ansi.log node test/chat-simple.ts
+NYCODE_TUI_WRITE_LOG=/tmp/tui-ansi.log node test/manual/chat-simple.ts
 ```

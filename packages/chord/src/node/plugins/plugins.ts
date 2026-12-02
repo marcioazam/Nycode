@@ -12,13 +12,13 @@ import type { Principal } from "../../data/index.ts";
 import type { Host, LoadReport, PluginFacet, ReloadReport } from "../../host/index.ts";
 import { Batch, type BatchError } from "../../state/internal.ts";
 import type { Watchable } from "../../watch.ts";
-import type { BaseInputs } from "./base-inputs.ts";
-import { type AppApi, type BuiltFacet, buildFacet } from "./build.ts";
-import { type Discovery, discoverPlugins, type Plugin, type PluginRoot, sameFiles } from "./discover.ts";
-import type { HostPackages } from "./evaluate.ts";
-import { type InstallOptions, installDependencies, installPlugin, type PluginSource } from "./install.ts";
 import { createPluginRuntime, PluginError, type PluginRuntime, type PluginScript } from "./runtime.ts";
-import { type MarkSnapshot, type PluginsState, PluginWatcher } from "./watcher.ts";
+import type { BaseInputs } from "./scripts/base-inputs.ts";
+import { type AppApi, type BuiltFacet, buildFacet } from "./scripts/build.ts";
+import type { HostPackages } from "./scripts/evaluate.ts";
+import { type Discovery, discoverPlugins, type Plugin, type PluginRoot, sameFiles } from "./sources/discover.ts";
+import { type InstallOptions, installDependencies, installPlugin, type PluginSource } from "./sources/install.ts";
+import { type MarkSnapshot, type PluginsState, PluginWatcher } from "./sources/watcher.ts";
 
 /** What `createPlugins` takes. */
 export type PluginsOptions = {

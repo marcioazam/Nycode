@@ -25,7 +25,7 @@ import { eq, json, query } from "../../src/store/index.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable } from "../../src/store/table.ts";
 import { evolveTable } from "../../src/store/table-evolve.ts";
-import { loaded, memoryStore, rejection, Session } from "../support.ts";
+import { loaded, memoryStore, rejection, Session } from "../support/fixtures.ts";
 
 const Meta = defineState("meta", {
 	schema: obj({ title: str() }),

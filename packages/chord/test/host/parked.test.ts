@@ -16,7 +16,7 @@ import {
 	type TestPrincipal,
 	transported,
 	wireNames,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const Gated = local("app.gated", { version: 1, params: { id: int() }, members: { log: method(str(), int()) } });
 

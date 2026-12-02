@@ -11,7 +11,7 @@ import type { ChordHost } from "../../src/host/host.ts";
 import type { FollowAttach, FollowObserver } from "../../src/host/index.ts";
 import { Batch } from "../../src/state/batch.ts";
 import type { Watchable, WatchEnd } from "../../src/watch.ts";
-import { changesOf, delivered, expectCollected, instancesOf, loaded, valuesOf } from "../support.ts";
+import { changesOf, delivered, expectCollected, instancesOf, loaded, valuesOf } from "../support/fixtures.ts";
 
 const followed = instancesOf(FollowSource, "attach");
 

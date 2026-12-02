@@ -41,7 +41,7 @@ import {
 	serveNotes,
 	type TestPrincipal,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 /** What an `on` handler gets: a watch's value call. */
 type WatchValueCall<T> = Extract<WatchCall<T>, { kind: "value" }>;

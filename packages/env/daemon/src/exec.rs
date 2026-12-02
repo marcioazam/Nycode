@@ -96,16 +96,32 @@ impl ExecRequest {
             shell_path: json["shellPath"].as_str().map(str::to_string),
             timeout: json["timeoutMs"]
                 .as_f64()
-                .map(|ms| Duration::from_secs_f64(ms / 1000.0)),
+                .map(|ms| milliseconds(ms, "timeoutMs"))
+                .transpose()?,
             spill: json["spill"].as_object().and_then(|spill| {
                 Some((
                     spill.get("afterBytes")?.as_u64()?,
                     spill.get("afterLines")?.as_u64()?,
                 ))
             }),
-            window: Window::from_json(&json["window"]),
+            window: Window::from_json(&json["window"])?,
         })
     }
+}
+
+/// Node's largest timer delay, in milliseconds; the client's limit for `timeout` too.
+const MAX_DELAY_MS: f64 = 2_147_483_647.0;
+
+/// A duration field in milliseconds: from 0 to Node's largest timer delay, else `EINVAL` (a `Duration` cannot hold a
+/// negative or huge value, and an `Instant` cannot be that far ahead).
+pub fn milliseconds(ms: f64, key: &str) -> Result<Duration, Failure> {
+    if !(0.0..=MAX_DELAY_MS).contains(&ms) {
+        return Err(Failure::new(
+            "EINVAL",
+            format!("{key} must be between 0 and {MAX_DELAY_MS} milliseconds"),
+        ));
+    }
+    Ok(Duration::from_secs_f64(ms / 1000.0))
 }
 
 pub fn kill_group(pid: u32) {
@@ -615,4 +631,38 @@ pub fn run(
         result["spillPath"] = json!(path);
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(fields: Value) -> Result<ExecRequest, Failure> {
+        let mut json = json!({ "command": "true", "cwd": "/" });
+        if let (Some(json), Some(fields)) = (json.as_object_mut(), fields.as_object()) {
+            json.extend(fields.clone());
+        }
+        ExecRequest::from_json(&json)
+    }
+
+    #[test]
+    fn refuses_durations_out_of_range_instead_of_panicking() {
+        for fields in [
+            json!({ "timeoutMs": -1 }),
+            json!({ "timeoutMs": 1e300 }),
+            json!({ "window": { "maxBytes": 1, "maxLines": 1, "minIntervalMs": 1e300, "bytesPerSecond": 1 } }),
+        ] {
+            let result = std::panic::catch_unwind(|| request(fields.clone()).map(|_| ()));
+            let code = match result {
+                Ok(Err(failure)) => failure.code,
+                Ok(Ok(())) => "accepted".into(),
+                Err(_) => "panicked".into(),
+            };
+            assert_eq!(code, "EINVAL", "{fields}");
+        }
+        let accepted = request(json!({ "timeoutMs": 300, "window": { "maxBytes": 1, "maxLines": 1, "minIntervalMs": 20, "bytesPerSecond": 1 } }));
+        let accepted = accepted.map_err(|failure| failure.message).unwrap();
+        assert_eq!(accepted.timeout, Some(Duration::from_millis(300)));
+        assert_eq!(accepted.window.map(|window| window.min_interval), Some(Duration::from_millis(20)));
+    }
 }

@@ -2,7 +2,6 @@
 
 import type { Validator } from "@nycode/schema";
 import type { Context } from "../context/index.ts";
-import { type AcceptedVersion, type AcceptsTable, checkAccepts } from "../contracts/accepts.ts";
 import {
 	type Contract,
 	type CurrentVariants,
@@ -10,10 +9,11 @@ import {
 	type MethodData,
 	type VersionData,
 } from "../contracts/contract.ts";
-import type { MemberNames, MethodAt } from "../contracts/history.ts";
-import type { Static } from "../contracts/schema.ts";
-import type { Snapshot } from "../contracts/snapshot.ts";
-import { ChordError, invalid } from "./errors.ts";
+import type { Static } from "../contracts/schema/constructors.ts";
+import type { Snapshot } from "../contracts/schema/snapshot.ts";
+import { type AcceptedVersion, type AcceptsTable, checkAccepts } from "../contracts/versions/accepts.ts";
+import type { MemberNames, MethodAt } from "../contracts/versions/history.ts";
+import { ChordError, invalid } from "./errors/chord-error.ts";
 import { check, validatorFor } from "./validator.ts";
 
 /** JSON plus byte leaves. Same-host values are plain data and immutable once handed over, by convention. */

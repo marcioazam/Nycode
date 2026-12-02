@@ -20,7 +20,7 @@ import {
 	statesOf,
 	type TestPrincipal,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const View = local("app.view", { version: 1, params: { id: int() }, members: { n: int() } });
 

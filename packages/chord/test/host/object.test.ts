@@ -52,7 +52,7 @@ import {
 	testCodec,
 	transported,
 	valuesOf,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const List = defineState("list", { schema: obj({ items: arr(str()) }), version: 1, initial: () => ({ items: [] }) });
 const COUNTER = { schema: obj({ n: int() }), version: 1, initial: () => ({ n: 0 }) } as const;

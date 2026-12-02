@@ -23,7 +23,7 @@ import {
 	loadedPlugins,
 	metered,
 	storeRestartable,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

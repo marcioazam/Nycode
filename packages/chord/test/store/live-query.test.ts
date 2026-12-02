@@ -29,7 +29,7 @@ import {
 	memoryStore,
 	metered,
 	rejection,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const Items = defineTable("items", {
 	version: 1,

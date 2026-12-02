@@ -6,7 +6,7 @@ import type { FacetHost, Self, StoreSelf } from "../../src/host/index.ts";
 import { ChordObject } from "../../src/host/object.ts";
 import { defineRegistry } from "../../src/registries/index.ts";
 import { constant } from "../../src/state/index.ts";
-import { expectCollected, failLive, flushed, instancesOf, loaded } from "../support.ts";
+import { expectCollected, failLive, flushed, instancesOf, loaded } from "../support/fixtures.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

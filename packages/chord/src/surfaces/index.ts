@@ -2,8 +2,6 @@
 // that register themselves, a client host kept connected and current, a host's loaded plugins, themes, and messages and
 // languages.
 
-export { followActiveLanguage, hostLanguage, type LanguageFollower } from "./active-language.ts";
-export { followActiveTheme, type ThemeFollower } from "./active-theme.ts";
 export {
 	type Client,
 	type ClientError,
@@ -19,10 +17,9 @@ export {
 	type LoopOptions,
 	type SocketEvents,
 } from "./connection.ts";
-export { formatNumber, formatTime } from "./format.ts";
-export { createLanguage, type Language, type MessagesReport } from "./language.ts";
-export { LoadedFacets, type Prepared, type SetEntry } from "./loaded.ts";
-export { LocaleChoice, localeChoiceFacet } from "./locale-choice.ts";
+export { followActiveLanguage, hostLanguage, type LanguageFollower } from "./languages/active-language.ts";
+export { formatNumber, formatTime } from "./languages/format.ts";
+export { createLanguage, type Language, type MessagesReport } from "./languages/language.ts";
 export {
 	type Catalog,
 	type CatalogShape,
@@ -36,7 +33,14 @@ export {
 	type MessagesOf,
 	type MessageValue,
 	type Translator,
-} from "./messages.ts";
+} from "./languages/messages.ts";
+export {
+	type Translation,
+	type TranslationIndex,
+	Translations,
+	translationsFacet,
+} from "./languages/translations.ts";
+export { LoadedFacets, type Prepared, type SetEntry } from "./plugin-scripts/loaded.ts";
 export {
 	type ClientModules,
 	evaluateRegistered,
@@ -44,9 +48,11 @@ export {
 	REGISTER,
 	type RegisteredScript,
 	registeredSource,
-} from "./registered.ts";
-export { type ScriptEntry, ScriptSet, type ScriptsContract, TuiScripts, WebScripts } from "./scripts.ts";
-export { ThemeChoice, themeChoiceFacet } from "./theme-choice.ts";
+} from "./plugin-scripts/registered.ts";
+export { type ScriptEntry, ScriptSet, type ScriptsContract, TuiScripts, WebScripts } from "./plugin-scripts/scripts.ts";
+export { LocaleChoice, localeChoiceFacet } from "./preferences/locale-choice.ts";
+export { ThemeChoice, themeChoiceFacet } from "./preferences/theme-choice.ts";
+export { followActiveTheme, type ThemeFollower } from "./themes/active-theme.ts";
 export {
 	activeTheme,
 	BASE_ROLES,
@@ -59,10 +65,4 @@ export {
 	terminalColor,
 	themesFacet,
 	themeVariables,
-} from "./themes.ts";
-export {
-	type Translation,
-	type TranslationIndex,
-	Translations,
-	translationsFacet,
-} from "./translations.ts";
+} from "./themes/themes.ts";

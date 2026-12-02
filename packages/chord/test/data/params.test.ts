@@ -5,7 +5,7 @@ import { bool, int, local, oneOf, remote, str } from "../../src/contracts/index.
 import { isChordError } from "../../src/data/index.ts";
 import { checkParams, identityKey } from "../../src/data/internal.ts";
 import { validatorFor } from "../../src/data/validator.ts";
-import { counted, expectCollected, Server } from "../support.ts";
+import { counted, expectCollected, Server } from "../support/fixtures.ts";
 
 const Session = remote("session", {
 	version: 1,

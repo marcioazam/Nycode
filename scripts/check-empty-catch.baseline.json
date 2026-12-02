@@ -25,5 +25,5 @@
 	"packages/mcp/src/oauth/discovery.ts": 1,
 	"packages/mcp/src/oauth/flow.ts": 1,
 	"packages/mcp/src/transports/stdio.ts": 2,
-	"packages/mcp/src/transports/streamable-http.ts": 1
+	"packages/mcp/src/transports/http/streamable-http.ts": 1
 }

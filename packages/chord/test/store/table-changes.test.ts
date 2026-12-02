@@ -10,7 +10,7 @@ import type { StagedWrite } from "../../src/store/step.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable } from "../../src/store/table.ts";
 import { TableChanges } from "../../src/store/table-changes.ts";
-import { memoryStore, rejection, tableIn } from "../support.ts";
+import { memoryStore, rejection, tableIn } from "../support/fixtures.ts";
 
 const Edits = defineTable("edits", {
 	version: 1,

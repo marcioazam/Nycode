@@ -28,7 +28,7 @@ import {
 	testCodec,
 	transported,
 	wireNames,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 /** Every object attempted in this file, weakly. */
 const objects = instancesOf(ChordObject, "attempt");

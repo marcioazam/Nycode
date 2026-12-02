@@ -41,7 +41,7 @@ import {
 	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 /** Every decision declared while this file runs, weakly. */
 const decisions = instancesOf(Decision, "declare");

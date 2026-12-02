@@ -18,7 +18,7 @@ import {
 	metered,
 	rejection,
 	settledHeap,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

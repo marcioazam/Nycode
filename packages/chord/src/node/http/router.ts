@@ -6,8 +6,8 @@
 import type { WebSocket } from "ws";
 import type { Ctx } from "../../host/index.ts";
 import { type ComposeContext, defineRegistry, type RegistryTable } from "../../registries/index.ts";
-import type { HttpRequest } from "./request.ts";
-import type { HttpResponse } from "./response.ts";
+import type { HttpRequest } from "./request/request.ts";
+import type { HttpResponse } from "./response/response.ts";
 
 /** A route: answers a request with a response description, in the request's scope (`ctx.principal`, its signal). */
 export type HttpRoute = (request: HttpRequest, ctx: Ctx) => Promise<HttpResponse>;

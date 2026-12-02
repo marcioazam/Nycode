@@ -3,13 +3,13 @@
 
 export { Batch, type BatchError, type Delivered } from "./batch.ts";
 export { Derive, type DeriveInput, type DeriveSource } from "./derive.ts";
-export { type FramedOwner, FramedSource } from "./framed.ts";
+export { type FramedOwner, FramedSource } from "./sources/framed.ts";
 export {
 	FollowedSource,
 	type NativeObservation,
 	type NativeObserver,
 	NativeSource,
 	type NativeStart,
-} from "./native-source.ts";
-export { Constant, type Dependent, handedOut, Source, type Subscriber, type WatchStart } from "./watchable.ts";
+} from "./sources/native-source.ts";
+export { Constant, type Dependent, handedOut, Source, type Subscriber, type WatchStart } from "./sources/watchable.ts";
 export { type WritableOwner, WritableSource } from "./writable.ts";

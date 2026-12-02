@@ -1,5 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { chownSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync } from "node:fs";
+import {
+	chownSync,
+	copyFileSync,
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	statSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -30,18 +39,14 @@ function assertDirectoryEntries(path: string, expectedEntries: readonly string[]
 	}
 }
 
-function assertWorkspace(): void {
-	assertDirectoryEntries("/repo", ["node_modules", "package.json", "packages", "vitest.base.ts"]);
-	assertDirectoryEntries("/repo/packages", ["evals"]);
-	assertDirectoryEntries("/repo/packages/evals", ["docker", "evals", "package.json", "src", "vitest.evals.config.ts"]);
-	const codingAgentDir = "/repo/node_modules/@nycode/coding-agent";
-	for (const name of ["package.json", "dist/index.js"]) {
-		if (!existsSync(join(codingAgentDir, name))) throw new Error(`Installed coding-agent is missing ${name}.`);
-	}
-	const internalScope = "/repo/node_modules/@nycode";
+/**
+ * Fails when an internal dependency other than coding-agent ships documentation or source the model could read.
+ * install-runtime.mjs removes them at build time; this re-checks the image at startup.
+ */
+export function assertInternalDependenciesHideDocumentation(internalScope: string, codingAgentDir: string): void {
 	for (const packageName of readdirSync(internalScope)) {
-		if (packageName === "nycode-coding-agent") continue;
 		const packageDirectory = join(internalScope, packageName);
+		if (packageDirectory === codingAgentDir) continue;
 		for (const entry of readdirSync(packageDirectory, { withFileTypes: true })) {
 			if (
 				(entry.isDirectory() && ["docs", "examples", "src", "test", "tests"].includes(entry.name)) ||
@@ -51,6 +56,17 @@ function assertWorkspace(): void {
 			}
 		}
 	}
+}
+
+function assertWorkspace(): void {
+	assertDirectoryEntries("/repo", ["node_modules", "package.json", "packages", "vitest.base.ts"]);
+	assertDirectoryEntries("/repo/packages", ["evals"]);
+	assertDirectoryEntries("/repo/packages/evals", ["docker", "evals", "package.json", "src", "vitest.evals.config.ts"]);
+	const codingAgentDir = "/repo/node_modules/@nycode/coding-agent";
+	for (const name of ["package.json", "dist/index.js"]) {
+		if (!existsSync(join(codingAgentDir, name))) throw new Error(`Installed coding-agent is missing ${name}.`);
+	}
+	assertInternalDependenciesHideDocumentation("/repo/node_modules/@nycode", codingAgentDir);
 	if (variant === "without_docs") {
 		for (const name of ["README.md", "CHANGELOG.md", "docs", "examples"]) {
 			if (existsSync(join(codingAgentDir, name))) throw new Error(`without_docs contains coding-agent ${name}.`);
@@ -140,7 +156,14 @@ function runEntrypoint(): void {
 	}
 
 	const commandArgs = discover
-		? [vitestCli, "list", "--config", "vitest.evals.config.ts", ...vitestArgs, "--json=/artifacts/discovered-tests.json"]
+		? [
+				vitestCli,
+				"list",
+				"--config",
+				"vitest.evals.config.ts",
+				...vitestArgs,
+				"--json=/artifacts/discovered-tests.json",
+			]
 		: [
 				vitestCli,
 				"run",

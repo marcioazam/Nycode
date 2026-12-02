@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, parse, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, type Loader, type Plugin } from "esbuild";
-import { type BaseInputs, readRecorded, recordedSources } from "../plugins/base-inputs.ts";
+import { type BaseInputs, readRecorded, recordedSources } from "../plugins/scripts/base-inputs.ts";
 import { conditionsOf } from "../surfaces/bundle.ts";
 
 /** A worker kind's bundled base: the file workers are forked from, and the files it was built from. */

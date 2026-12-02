@@ -19,7 +19,7 @@ import {
 	StoreRestartable,
 	storeRestartable,
 	valuesOf,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const objects = instancesOf(ChordObject, "attempt");
 

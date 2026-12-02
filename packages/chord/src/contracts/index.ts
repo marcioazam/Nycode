@@ -1,6 +1,5 @@
 // Contracts for apps: declaring, evolving and implementing Chord object types.
 
-export type { AcceptsTable } from "./accepts.ts";
 export type {
 	AdmittedOf,
 	Contract,
@@ -17,7 +16,6 @@ export type {
 } from "./contract.ts";
 export { memberNames } from "./contract.ts";
 export { local, remote } from "./declare.ts";
-export { evolve } from "./evolve.ts";
 export { type Address, type HostKind, hostKind, type KindShape, type ParamsOfKind } from "./host-kind.ts";
 export {
 	arr,
@@ -53,4 +51,6 @@ export {
 	str,
 	union,
 	unknown,
-} from "./schema.ts";
+} from "./schema/constructors.ts";
+export type { AcceptsTable } from "./versions/accepts.ts";
+export { evolve } from "./versions/evolve.ts";

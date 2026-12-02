@@ -9,7 +9,7 @@ import { UnboundIndex, type UnboundRequest } from "../../src/host/unbound.ts";
 import { UnboundClock } from "../../src/host/unbound-clock.ts";
 import { memoryLinkPair } from "../../src/link/index.ts";
 import { jsonPart } from "../../src/link/internal.ts";
-import { Hold } from "../../src/remote/hold.ts";
+import { Hold } from "../../src/remote/provider/hold.ts";
 import { constant } from "../../src/state/index.ts";
 import {
 	delivered,
@@ -22,7 +22,7 @@ import {
 	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const bindings = instancesOf(Binding, "release");
 const holds = instancesOf(Hold, "release");

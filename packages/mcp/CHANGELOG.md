@@ -17,6 +17,11 @@
 - The streamable HTTP transport redacts the active bearer token from error messages
 - Input schemas omit defaulted properties from `required`, and image blocks returned as `data:<mime>;base64,` URIs are normalized to raw base64 with the declared image media type (ZCode audit findings 05 and 19)
 - `tools/call` results with a content block of an unknown `type` pass through instead of failing the call; known types (`text`, `image`, `audio`, `resource_link`, `resource`) still need their required fields
+- Tool input and result schemas keep a property named `__proto__` as a property instead of turning it into the result's prototype, and root combinator flattening no longer counts inherited names such as `constructor` as required
+- `StdioMcpServer` decodes a multibyte character split across two input chunks, and answers valid JSON that is not a JSON-RPC message with Invalid Request (-32600) instead of Parse error
+- `McpOAuthProvider` keeps saving and loading after one failed `store.save`; before, every later write and read failed with the first error
+- `OAuthCallbackServer` answers a request target that is not a URL (`//`) with 400; before, the throw escaped the HTTP listener and ended the process
+- OAuth token, registration and metadata responses are read up to 1 MiB, and error messages quote at most 500 characters of an error body; before, any size was buffered and quoted whole
 
 ## [2.0.3] - 2026-11-26
 

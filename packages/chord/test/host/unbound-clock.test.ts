@@ -20,7 +20,7 @@ import {
 	type TestPrincipal,
 	testCodec,
 	transported,
-} from "../support.ts";
+} from "../support/fixtures.ts";
 
 const Missing = local("app.missing", { version: 1, params: { id: int() }, members: { n: int() } });
 

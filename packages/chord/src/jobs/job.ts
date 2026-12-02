@@ -15,9 +15,9 @@ import type { JsonValue } from "../json.ts";
 import { capped, chordSpans, ended, OpenSpan, parentOf, spanFailed, untraced } from "../telemetry.ts";
 import type { Watchable } from "../watch.ts";
 import type { JobDefinition, Outcome } from "./definition.ts";
-import type { JobRecords, Settled } from "./records.ts";
-import type { AnyOutcome, Invocation, JobRun, Run } from "./run.ts";
-import type { RunningEntry } from "./running.ts";
+import type { JobRecords, Settled } from "./runs/records.ts";
+import type { AnyOutcome, Invocation, JobRun, Run } from "./runs/run.ts";
+import type { RunningEntry } from "./runs/running.ts";
 
 /** A job's handle, `self.job(Job, { run, finish? })`; `A`, `R` and `S` are its args, result and state. */
 export interface JobHandle<A, R, S> {

@@ -8,7 +8,7 @@ import { Panels, useHold, useHost, useMessages, usePageState, useWatch } from "@
 import { createElement as h } from "react";
 import { Todos } from "./contract.ts";
 import { messages } from "./messages.ts";
-import "./lists.css";
+import "./styles/lists.css";
 
 function TodoList() {
 	const { t } = useMessages(messages);

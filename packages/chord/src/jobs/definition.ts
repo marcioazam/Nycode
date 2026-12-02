@@ -3,7 +3,7 @@
 import { checkKeys, entriesOf } from "../contracts/declare.ts";
 import type { Schema, Static } from "../contracts/index.ts";
 import { checkName, hash64 } from "../contracts/internal.ts";
-import { type Snapshot, snapshotArguments, snapshotSchema } from "../contracts/snapshot.ts";
+import { type Snapshot, snapshotArguments, snapshotSchema } from "../contracts/schema/snapshot.ts";
 import type { ChordError, PluginError } from "../data/index.ts";
 import type { JsonObject, StateDefinition } from "../documents/index.ts";
 

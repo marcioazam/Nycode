@@ -48,13 +48,13 @@ function walkDistClosure(entryRel: string): ClosureResult {
 	const bare = new Set<string>();
 	const queue = [entry];
 
-	while (queue.length > 0) {
-		const current = queue.pop()!;
+	for (let current = queue.pop(); current !== undefined; current = queue.pop()) {
 		if (visited.has(current) || !existsSync(current)) continue;
 		visited.add(current);
 		const text = readFileSync(current, "utf8");
 		for (const match of text.matchAll(ESM_SPEC_RE)) {
-			const spec = match[1]!;
+			const spec = match[1];
+			if (spec === undefined) continue;
 			if (spec.startsWith("node:") || spec === "cloudflare:workers") {
 				builtins.add(spec);
 				continue;

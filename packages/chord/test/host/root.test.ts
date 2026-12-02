@@ -5,7 +5,7 @@ import { BACKGROUND_CONTEXT as context, withAbortSignal, withCancel } from "../.
 import { hostKind, int, local, method, remote, str } from "../../src/contracts/index.ts";
 import { type Ctx, createHost, defineFacet, sleep } from "../../src/host/index.ts";
 import { constant } from "../../src/state/index.ts";
-import { expectCollected, flushed, loaded, rejection, type TestPrincipal } from "../support.ts";
+import { expectCollected, flushed, loaded, rejection, type TestPrincipal } from "../support/fixtures.ts";
 
 const Info = local("app.info", { version: 1, params: { id: int() }, members: { id: int(), wait: method() } });
 

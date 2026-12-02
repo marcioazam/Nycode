@@ -4,7 +4,7 @@
 import type { Context } from "../context/index.ts";
 import type { KindShape, Schema, Static } from "../contracts/index.ts";
 import { checkName, fingerprintOf, kindParams } from "../contracts/internal.ts";
-import { snapshotSchema } from "../contracts/snapshot.ts";
+import { snapshotSchema } from "../contracts/schema/snapshot.ts";
 import { validatorFor } from "../data/internal.ts";
 import type { Op } from "../delta/index.ts";
 import type { JsonValue } from "../json.ts";

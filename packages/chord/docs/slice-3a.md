@@ -240,7 +240,7 @@ the own host's otherwise, R20), `ctx.get(Type, params)` (a reference released wh
 
 ## Benchmarks (owner: light benchmarks for memory, timing and wire size)
 
-A script `packages/chord/test/bench/links.ts` (run by hand, not in CI) prints one table **per codec, side by
+A script `packages/chord/test/bench/remote/links.ts` (run by hand, not in CI) prints one table **per codec, side by
 side** (owner: both codecs, memory and compute); results are recorded in `packages/chord/docs/benchmarks.md` for
 later slices to compare against. Per case and codec: wire bytes per message; compute (encode and decode time per
 message over many messages, and commit-to-frame time end to end); memory (heap allocated per message while encoding and

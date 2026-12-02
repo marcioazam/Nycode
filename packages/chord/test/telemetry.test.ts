@@ -32,7 +32,7 @@ import {
 	testCodec,
 	transported,
 	wireNames,
-} from "./support.ts";
+} from "./support/fixtures.ts";
 
 /** A context whose span is a root of `telemetry`, while `fn` runs. */
 function traced<T>(telemetry: InMemoryTelemetryContext, fn: (context: Context) => Promise<T>): Promise<T> {

@@ -15,7 +15,7 @@ import { query } from "../../src/store/query.ts";
 import type { ChordStore } from "../../src/store/store.ts";
 import { defineTable } from "../../src/store/table.ts";
 import { evolveTable } from "../../src/store/table-evolve.ts";
-import { changesOf, delivered, flushed, memoryStore } from "../support.ts";
+import { changesOf, delivered, flushed, memoryStore } from "../support/fixtures.ts";
 
 const SessionColumns = defineColumns("sessions.columns", {
 	columns: { id: str(), title: str(), touched: int() },

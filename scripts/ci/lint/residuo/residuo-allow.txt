@@ -43,7 +43,7 @@ scripts/* | @?earendil-works/(?!pi-(agent-core|ai|codemode|coding-agent|durable|
 tsconfig.json | @earendil-works/pi-agent-old[\w/*]* | terceiros | path alias of the old agent kept for the p2 build
 package-lock.json | @earendil-works/[\w./*-]+ | terceiros | lock entries of the Elanor packages
 package-lock.json | @oh-my-pi/[\w./-]+ | terceiros | lock entries of the package compared in the schema benchmark
-packages/tui/test/tui-alt-screen.test.ts | earendil-works/pi-tui | terceiros | sample text for URL wrapping
+packages/tui/test/alt-screen/tui-alt-screen.test.ts | earendil-works/pi-tui | terceiros | sample text for URL wrapping
 packages/* | @oh-my-pi/[\w.-]+ | terceiros | package of another project, compared in the schema benchmark
 packages/schema/test/bench/cases.ts | earendil[- ]works | terceiros | sample owner of a GitHub repository in a schema case
 packages/* | (radius|pkg)\.earendil\.com | terceiros | hosts of services Earendil operates
@@ -74,9 +74,9 @@ apps/p2/docs/plugin-loading.md | `@earendil-works/` | terceiros | scope of the p
 packages/coding-agent/* | (?<![\w.])\.pi(?![\w-]) | compat | the legacy `.pi` directory: tests assert it is ignored (D-33) and comments name it
 docs/audits/dsh-vs-nycode/* | llm-pi-ai|external_packages/pi-(ai|coding-agent)\.ts|pi-ai-provider-e2e\.yml|@earendil-works__pi-ai|earendil-announcement\.ts | terceiros | literal file and package paths from deepseek-harness and nycode inventory tables
 docs/audits/dsh-vs-nycode/* | bench/arms/pi-vanilla | produto-externo | literal path of the benchmark arm in the nycode reverse inventory
-packages/tui/src/latex.ts | \b[Pp]i: "[πΠ]" | falso-positivo | LaTeX Greek letter pi symbol mapping
-packages/tui/test/latex.test.ts | \\+[Pp]i\b | falso-positivo | LaTeX Greek letter pi test cases
-packages/tui/test/markdown.test.ts | \\pi\b | falso-positivo | LaTeX Greek letter pi test cases
+packages/tui/src/markdown/latex.ts | \b[Pp]i: "[πΠ]" | falso-positivo | LaTeX Greek letter pi symbol mapping
+packages/tui/test/markdown/latex.test.ts | \\+[Pp]i\b | falso-positivo | LaTeX Greek letter pi test cases
+packages/tui/test/markdown/markdown.test.ts | \\pi\b | falso-positivo | LaTeX Greek letter pi test cases
 apps/p2/src/web/elanor.css | \bpi\.css\b | terceiros | stylesheet shipped by @earendil-works/design-tokens
 docs/audits/plano-remediacao-2026-11-27.md | * | migracao | remediation audit record documenting fork-rename leftovers and upstream items
 docs/audits/kimicode-vs-nycode/* | @earendil-works/pi-tui|@mariozechner/clipboard|pi-tui|earendil-announcement | terceiros | Kimi Code package and dependency names cited by path (packages/pi-tui, @mariozechner/clipboard) and the nycode file earendil-announcement.ts

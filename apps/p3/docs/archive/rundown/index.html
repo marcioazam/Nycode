@@ -343,7 +343,7 @@ resource&#39;s owner is a user or the instance. No pretend user appears in lists
 <span class="tk-k">type</span> <span class="tk-t">ResourceOwner</span> = { <span class="tk-k">readonly</span> kind: <span class="tk-s">"user"</span>; <span class="tk-k">readonly</span> user: string } | { <span class="tk-k">readonly</span> kind: <span class="tk-s">"instance"</span> };</code></pre>
 <h3 id="built">Built</h3>
 <p><strong>Chord&#39;s app kit</strong> has the pieces p3 is meant to start from: <code>defineUsers(profile)</code> (profiles by id,
-<code>packages/chord/src/node/app/users.ts</code>), <code>Sessions</code> (sign-in sessions), owner links and device pairing, and a fixed
+<code>packages/chord/src/node/app/optional-plugins/users.ts</code>), <code>Sessions</code> (sign-in sessions), owner links and device pairing, and a fixed
 <code>principal.owner</code> in its options (<code>app.ts</code>: <code>principal: { server: P; worker?: …; owner: P }</code>).</p>
 <p><strong>p2</strong> has one owner and guests. The owner&#39;s principal says how they reached the server; a guest&#39;s carries every
 session shared with them and a revision:</p>

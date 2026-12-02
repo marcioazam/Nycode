@@ -3,11 +3,11 @@
 
 import type { Context } from "../context/index.ts";
 import type { Watchable, WatchHandle } from "../watch.ts";
-import type { Change, CurrentStep, History, VariantShape } from "./history.ts";
 import type { Address, KindShape } from "./host-kind.ts";
 import type { Params, ParamsData } from "./params.ts";
-import type { Method, NullSchema, QueriesMember, Schema, Static } from "./schema.ts";
-import type { Snapshot } from "./snapshot.ts";
+import type { Method, NullSchema, QueriesMember, Schema, Static } from "./schema/constructors.ts";
+import type { Snapshot } from "./schema/snapshot.ts";
+import type { Change, CurrentStep, History, VariantShape } from "./versions/history.ts";
 
 export type Kind = "remote" | "local";
 
