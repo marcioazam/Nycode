@@ -1,6 +1,6 @@
 """Generated blocks of README.md, between `<!-- bench:NAME -->` and `<!-- /bench:NAME -->`.
 
-`render` rewrites them from docs/bench (baseline-main and rounds/); `check` reports a README that drifted from the
+`render` rewrites them from docs/bench (baseline-main and the latest round in rounds/); `check` reports a README that drifted from the
 data, like `generate-coding-agent-install-lock.mjs --check`. Every number says what it estimates and carries a 90%
 interval: accuracy on this fixed task set, not general accuracy (NIST AI 800-3).
 """
@@ -16,7 +16,7 @@ from bench.publish import rounds
 
 README = Path("README.md")
 BASE = Path("docs/bench/baseline-main")
-BOOT, SEED, SHOWN = 2000, 0, 10
+BOOT, SEED = 2000, 0
 
 
 def task_ci(runs: list[dict[str, Any]], conf: float = 0.90) -> tuple[float, float, float, int]:  # fmt: skip
@@ -58,9 +58,10 @@ def _x(v: float | None, nd: int) -> str:
 
 
 def rounds_block(repo: Path) -> str:
-    recs = rounds.load(repo)[:SHOWN]
+    """The latest round only: the README shows the current state of main, the history stays in docs/bench/rounds."""
+    recs = rounds.load(repo)[:1]
     if not recs:
-        return "No round recorded by `bench-pr` yet; the hand-written table below lists the earlier ones."
+        return "No round recorded by `bench-pr` yet."
     rows = [
         "| PR | Head | Date | Verdict | Accuracy vs base (interval) | Cost vs base | Turns vs base | Look | Runs live / reused | Spend |",
         "|---|---|---|---|---|---|---|---|---|---|",
