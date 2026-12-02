@@ -86,19 +86,61 @@ export function backupCorruptFileOnceSync(filePath: string): string | undefined 
 	}
 }
 
+/** A symlink is followed to its target; a loop fails closed (ELOOP) instead of replacing the link. */
 async function resolveTargetAsync(filePath: string): Promise<string> {
 	try {
 		return await fsPromises.realpath(filePath);
-	} catch {
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ELOOP") throw error;
 		return filePath;
 	}
 }
 
-async function existingModeAsync(filePath: string): Promise<number | undefined> {
+/**
+ * On-disk identity of a file, used to detect another process changing it between a read and the commit (TOCTOU)
+ * and to keep its permissions and hardlinks.
+ */
+export interface FileIdentity {
+	readonly dev: number;
+	readonly ino: number;
+	readonly mtimeMs: number;
+	readonly size: number;
+	readonly mode: number;
+	readonly nlink: number;
+	readonly resolvedPath: string;
+}
+
+async function identityOf(resolvedPath: string): Promise<FileIdentity | undefined> {
 	try {
-		return (await fsPromises.stat(filePath)).mode & 0o777;
-	} catch {
-		return undefined;
+		const st = await fsPromises.stat(resolvedPath);
+		return {
+			dev: st.dev,
+			ino: st.ino,
+			mtimeMs: st.mtimeMs,
+			size: st.size,
+			mode: st.mode & 0o7777,
+			nlink: st.nlink,
+			resolvedPath,
+		};
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+		throw error;
+	}
+}
+
+/** Identity of `filePath` (symlinks followed), or `undefined` when it does not exist yet. */
+export async function captureFileIdentity(filePath: string): Promise<FileIdentity | undefined> {
+	return identityOf(await resolveTargetAsync(filePath));
+}
+
+/** Whether two snapshots describe the same revision of the same file. */
+export function sameFileIdentity(a: FileIdentity, b: FileIdentity): boolean {
+	return a.dev === b.dev && a.ino === b.ino && a.mtimeMs === b.mtimeMs && a.size === b.size;
+}
+
+function assertIdentityMatches(filePath: string, expected: FileIdentity | undefined, actual: FileIdentity | undefined) {
+	if (expected && (!actual || !sameFileIdentity(expected, actual))) {
+		throw new Error(`File modified concurrently on disk before commit: ${filePath}. Re-read and retry.`);
 	}
 }
 
@@ -113,20 +155,48 @@ function isIgnorableSyncError(error: unknown): boolean {
 	return code === "EINVAL" || code === "ENOTSUP" || code === "EPERM" || code === "EROFS";
 }
 
+export interface AtomicWriteOptions {
+	/** Explicit mode for the file (default: the existing file's mode). */
+	readonly mode?: number;
+	/** Reject the write when the file on disk no longer matches this snapshot right before the commit. */
+	readonly expectedIdentity?: FileIdentity;
+	/** Hook run right before the commit (deterministic concurrency tests). */
+	readonly beforeRename?: (target: string) => Promise<void> | void;
+}
+
 /**
  * Atomically replace `filePath` with `data` asynchronously:
- * - Resolves existing symlinks so the symlink target is updated in place.
+ * - Resolves existing symlinks so the symlink target is updated in place (a symlink loop is an error).
  * - Preserves existing mode bits (or applies `options.mode` when specified).
- * - Creates a unique sibling temp file exclusively, flushes via `datasync`, renames into place,
+ * - Rejects the write when `options.expectedIdentity` no longer matches the file right before the commit.
+ * - A file with other hardlinks (`nlink > 1`) is rewritten in place (`O_NOFOLLOW`), since a rename would detach
+ *   the other links; that write is not atomic.
+ * - Otherwise creates a unique sibling temp file exclusively, flushes via `datasync`, renames into place,
  *   and removes the temp file on failure.
  */
 export async function atomicWriteFile(
 	filePath: string,
 	data: string | Uint8Array,
-	options?: { mode?: number },
+	options?: AtomicWriteOptions,
 ): Promise<void> {
 	const target = await resolveTargetAsync(filePath);
-	const mode = options?.mode ?? (await existingModeAsync(target));
+	const current = await identityOf(target);
+	assertIdentityMatches(filePath, options?.expectedIdentity, current);
+	if (current && current.nlink > 1) {
+		await options?.beforeRename?.(target);
+		assertIdentityMatches(filePath, options?.expectedIdentity, await identityOf(target));
+		const handle = await fsPromises.open(
+			target,
+			fs.constants.O_WRONLY | fs.constants.O_TRUNC | fs.constants.O_NOFOLLOW,
+		);
+		try {
+			await handle.writeFile(data);
+		} finally {
+			await handle.close();
+		}
+		return;
+	}
+	const mode = options?.mode ?? (current ? current.mode & 0o777 : undefined);
 	const tmpPath = makeTempPath(target);
 	const flags = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL;
 	let handle: fsPromises.FileHandle | undefined;
@@ -143,6 +213,8 @@ export async function atomicWriteFile(
 		if (mode !== undefined) {
 			await fsPromises.chmod(tmpPath, mode);
 		}
+		await options?.beforeRename?.(target);
+		assertIdentityMatches(filePath, options?.expectedIdentity, await identityOf(target));
 		await fsPromises.rename(tmpPath, target);
 	} catch (error) {
 		if (handle !== undefined) {

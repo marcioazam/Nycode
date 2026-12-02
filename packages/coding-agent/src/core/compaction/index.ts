@@ -2,6 +2,7 @@
  * Compaction and summarization utilities.
  */
 
+export * from "./algorithmic-summary.ts";
 export * from "./branch-summarization.ts";
 export * from "./compaction.ts";
 export * from "./idle.ts";
