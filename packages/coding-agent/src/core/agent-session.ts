@@ -1862,6 +1862,10 @@ export class AgentSession {
 			}
 		}
 
+		// nycode: K02 entries appended after the last request of a run (final assistant message) would otherwise
+		// stay in the page cache until the next prompt or dispose(); fsync once per run.
+		if (event.type === "agent_end") this.sessionManager.flush();
+
 		// A turn ends after its assistant message and every tool result has been appended,
 		// so this is the first point in the run where a context-only custom message can be
 		// inserted without landing between a tool call and its result. Flushing after the
