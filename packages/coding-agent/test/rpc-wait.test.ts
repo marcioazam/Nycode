@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runRpcMode } from "../src/modes/rpc/rpc-mode.ts";
-import { MAX_WAIT_MS, RpcWaiters } from "../src/modes/rpc/rpc-wait.ts";
+import { MAX_LIVE_WAITERS, MAX_WAIT_MS, RpcWaiters } from "../src/modes/rpc/rpc-wait.ts";
 import { createRpcHarness, type RpcHarness } from "./rpc-harness.ts";
 import { createTestExtensionsResult } from "./utilities.ts";
 
@@ -133,7 +133,80 @@ describe("RPC wait", () => {
 	});
 });
 
+describe("RPC wait under load and shutdown", () => {
+	it("refuses a wait above the live cap with an error and keeps the earlier waits pending", async () => {
+		const { send, harness } = await start({ withAuth: true, responseDelayMs: 400 });
+		try {
+			send({ id: "p", type: "prompt", message: "go" });
+			await vi.waitFor(() => expect(waitResponse("p")).toBeDefined());
+			for (let i = 0; i < MAX_LIVE_WAITERS; i++) send({ id: `w${i}`, type: "wait" });
+			send({ id: "over", type: "wait" });
+			await vi.waitFor(() => expect(waitResponse("over")).toBeDefined());
+			expect(waitResponse("over")).toMatchObject({ command: "wait", success: false });
+			expect(waitResponse("w0")).toBeUndefined();
+			await vi.waitFor(() => expect(waitResponse(`w${MAX_LIVE_WAITERS - 1}`)).toBeDefined());
+			expect(waitResponse("w0")).toMatchObject({ success: true, data: { timedOut: false } });
+		} finally {
+			await harness.cleanup();
+		}
+	});
+
+	it("answers a pending wait when the process shuts down", async () => {
+		const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+		const { send, harness } = await start({ withAuth: true, responseDelayMs: 5000 });
+		try {
+			send({ id: "p", type: "prompt", message: "go" });
+			await vi.waitFor(() => expect(waitResponse("p")).toBeDefined());
+			send({ id: "w", type: "wait" });
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			expect(waitResponse("w")).toBeUndefined();
+			process.stdin.emit("end");
+			await vi.waitFor(() => expect(waitResponse("w")).toBeDefined(), { timeout: 1000 });
+			expect(waitResponse("w")).toMatchObject({ success: true, data: { timedOut: false } });
+			await vi.waitFor(() => expect(exitSpy).toHaveBeenCalled());
+		} finally {
+			exitSpy.mockRestore();
+			await harness.cleanup();
+		}
+	});
+
+	it("does not hold an extension shutdown request behind a pending wait", async () => {
+		const exitSpy = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+		let requestShutdown: (() => void) | undefined;
+		const extensionsResult = await createTestExtensionsResult([
+			(nycode) => {
+				nycode.on("session_start", (_event, ctx) => {
+					requestShutdown = () => ctx.shutdown();
+				});
+			},
+		]);
+		const { send, harness } = await start({ withAuth: true, responseDelayMs: 200, extensionsResult });
+		try {
+			await vi.waitFor(() => expect(requestShutdown).toBeDefined());
+			send({ id: "p", type: "prompt", message: "go" });
+			await vi.waitFor(() => expect(waitResponse("p")).toBeDefined());
+			send({ id: "w", type: "wait" });
+			await new Promise((resolve) => setTimeout(resolve, 20));
+			requestShutdown?.();
+			await vi.waitFor(() => expect(waitResponse("w")).toBeDefined());
+			await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(0));
+		} finally {
+			exitSpy.mockRestore();
+			await harness.cleanup();
+		}
+	});
+});
+
 describe("RpcWaiters", () => {
+	it("counts live waiters and drops them on release", () => {
+		const waiters = new RpcWaiters();
+		void waiters.wait(undefined);
+		void waiters.wait(undefined);
+		expect(waiters.size).toBe(2);
+		waiters.release();
+		expect(waiters.size).toBe(0);
+	});
+
 	it("caps the wait at 60 s however large timeoutMs is", async () => {
 		vi.useFakeTimers();
 		const waiters = new RpcWaiters();

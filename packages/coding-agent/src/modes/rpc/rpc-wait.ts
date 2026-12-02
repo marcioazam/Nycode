@@ -1,9 +1,15 @@
 /** `wait` command (ADR-0020): holds a response until the run ends or an interaction is pending, with a hard cap. */
 
 export const MAX_WAIT_MS = 60_000;
+/** Live `wait` commands per process: each holds a timer, so a client cannot open them without bound. */
+export const MAX_LIVE_WAITERS = 64;
 
 export class RpcWaiters {
 	private readonly waiters = new Set<(timedOut: boolean) => void>();
+
+	get size(): number {
+		return this.waiters.size;
+	}
 
 	/** Resolves `{ timedOut: false }` on `release()`, or `{ timedOut: true }` after `min(timeoutMs ?? 60000, 60000)`. */
 	wait(timeoutMs: number | undefined): Promise<{ timedOut: boolean }> {

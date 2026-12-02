@@ -46,7 +46,7 @@ import type {
 	RpcResponse,
 	RpcSessionState,
 } from "./rpc-types.ts";
-import { RpcWaiters } from "./rpc-wait.ts";
+import { MAX_LIVE_WAITERS, RpcWaiters } from "./rpc-wait.ts";
 
 // Re-export types for consumers
 export type {
@@ -382,6 +382,8 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		async () => {
 			// Stop reading first, so no command starts against a runtime that is being disposed.
 			detachInput();
+			// A pending `wait` answers now instead of when its timer fires after the process is gone.
+			waiters.release();
 			for (const [id, pending] of pendingExtensionRequests) {
 				pendingExtensionRequests.delete(id);
 				pending.abortController.abort();
@@ -642,6 +644,9 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 				}
 				const interactionPending = pendingExtensionRequests.size > 0 || controlPlane.hasPendingRequests;
 				if (!isBusy() || interactionPending) return success(id, "wait", { timedOut: false });
+				if (waiters.size >= MAX_LIVE_WAITERS) {
+					return error(id, "wait", `too many pending wait commands (max ${MAX_LIVE_WAITERS})`);
+				}
 				return success(id, "wait", await waiters.wait(command.timeoutMs));
 			}
 
@@ -976,7 +981,9 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 		}
 
 		const command = parsed as RpcCommand;
-		activeCommands++;
+		// A pending `wait` holds no work: counting it would delay an extension `ctx.shutdown()` until it answers.
+		const counted = command.type !== "wait";
+		if (counted) activeCommands++;
 		try {
 			let response: RpcResponse | undefined;
 			try {
@@ -991,7 +998,7 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 					response = await handleCommand(command);
 				}
 			} finally {
-				activeCommands--;
+				if (counted) activeCommands--;
 			}
 			if (response) {
 				output(response);
