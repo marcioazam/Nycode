@@ -1,5 +1,6 @@
 import type { InlineExtension } from "../core/extensions/types.ts";
 import bypassPermissionsExtension from "../core/permissions/bypass-command.ts";
+import antigravityAcpExtension from "./antigravity-acp/index.ts";
 import applyPatchExtension from "./apply-patch/index.ts";
 import autoResumeExtension from "./auto-resume/index.ts";
 import bashMainGuardExtension from "./bash-main-guard/index.ts";
@@ -75,6 +76,7 @@ import worktreeToolsExtension from "./worktree-tools/index.ts";
 export const builtInExtensions: InlineExtension[] = [
 	{ name: "llama.cpp", factory: llamaExtension, builtin: true },
 	{ name: "devin", factory: devinExtension, builtin: true },
+	{ name: "antigravity-acp", factory: antigravityAcpExtension, builtin: true },
 	// Replaceable: an extension that registers `codemode`, `tool_search`, or `/mcp` (such as a third-party
 	// MCP extension) takes over instead of running alongside the built-in one.
 	{ name: "codemode", factory: codemodeExtension, replaceable: true, builtin: true },
