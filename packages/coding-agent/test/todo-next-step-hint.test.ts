@@ -1,7 +1,7 @@
 // Kimi audit finding 23, item 1 (experimental.todoHint): one `Next:` / `Several items` line on the text result of
 // the `todo` tool after an action that changes status. Off by default: the result and the provider payload are
 // then exactly what they were before.
-import { fauxAssistantMessage, fauxToolCall, type TranscriptContext } from "@nycode/ai";
+import { fauxAssistantMessage, fauxToolCall, type JsonObject, type TranscriptContext } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import todoExtension from "../src/extensions/todo/index.ts";
 import { createHarness, type Harness } from "./suite/harness.ts";
@@ -116,7 +116,7 @@ describe("experimental.todoHint: result text", () => {
 	});
 
 	it("off (default and explicit): the text is what it always was", async () => {
-		for (const experimental of [{}, { todoHint: false }]) {
+		for (const experimental of [{}, { todoHint: false }] as Record<string, boolean>[]) {
 			const a = boot(experimental, [item(1, "in_progress", "alpha"), item(2, "pending", "beta")]);
 			expect(text(await a.run({ action: "complete", id: 1 }))).toBe("Completed #1: alpha");
 			const s = boot(experimental, [item(1, "in_progress"), item(2, "in_progress"), item(3, "pending")]);
@@ -131,7 +131,7 @@ describe("experimental.todoHint: provider payload", () => {
 		while (harnesses.length > 0) harnesses.pop()?.cleanup();
 	});
 
-	const call = (params: object) => fauxAssistantMessage([fauxToolCall("todo", params)], { stopReason: "toolUse" });
+	const call = (params: JsonObject) => fauxAssistantMessage([fauxToolCall("todo", params)], { stopReason: "toolUse" });
 
 	/** Runs a todo session on the faux provider and returns the last request exactly as the provider got it. */
 	async function lastRequest(experimental: Record<string, boolean>): Promise<string> {
