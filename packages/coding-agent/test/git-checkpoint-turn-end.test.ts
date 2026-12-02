@@ -78,3 +78,41 @@ test("no manual edit between the runs: no question", async () => {
 	assert.deepEqual(asked, []);
 	assert.equal(s.read("a.txt"), "a0");
 });
+
+const endRefsRecorded = (s: Session) => s.appended.filter((e) => e.data.endRef).length;
+
+test("agent_end records nothing when checkpointing was turned off during the run", async () => {
+	const s = await real();
+	writeFileSync(join(s.work, "a.txt"), "a0");
+	await s.run("u1", async () => s.edit("a.txt", "a1"));
+	const before = s.appended.length;
+	process.env.NYCODE_DISABLE_FILE_CHECKPOINTING = "1";
+	try {
+		await s.fire("agent_end");
+	} finally {
+		delete process.env.NYCODE_DISABLE_FILE_CHECKPOINTING;
+	}
+	assert.equal(s.appended.length, before);
+	assert.equal(endRefsRecorded(s), 0);
+});
+
+test("agent_end without a recorded checkpoint for the last user message records nothing", async () => {
+	const s = await real();
+	await s.fire("agent_end"); // no user message at all
+	s.user("u1"); // a user message whose run never produced a checkpoint
+	await s.fire("agent_end");
+	assert.equal(s.appended.length, 0);
+});
+
+test("agent_end keeps the run's checkpoint unchanged when the end snapshot fails", async () => {
+	let failCommit = false;
+	const s = await real({ fail: (a) => (failCommit && a.includes("commit") ? { code: 1 } : undefined) });
+	writeFileSync(join(s.work, "a.txt"), "a0");
+	await s.run("u1", async () => s.edit("a.txt", "a1"));
+	const before = s.appended.length;
+	writeFileSync(join(s.work, "a.txt"), "a-after-run"); // a change to commit, so the failing commit runs
+	failCommit = true;
+	await s.fire("agent_end");
+	assert.equal(s.appended.length, before);
+	assert.equal(endRefsRecorded(s), 0);
+});
