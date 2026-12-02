@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import planModeExtension from "../examples/extensions/plan-mode/index.ts";
+import planModeExtension from "../examples/extensions/agent-workflows/plan-mode/index.ts";
 import type { ExtensionAPI, ExtensionContext } from "../src/core/extensions/types.ts";
 
 type EventHandler = (event: unknown, ctx: ExtensionContext) => Promise<unknown>;

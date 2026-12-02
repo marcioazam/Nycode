@@ -10,12 +10,10 @@ export * from "./jobs/index.ts";
 export * from "./link/index.ts";
 export * from "./registries/index.ts";
 export * from "./state/index.ts";
-/** @internal The store's surface for adapters (slice 6b §2.1). */
-export { type DecodedRow, OwnerTable, StoreOwnerTables } from "./store/adapter.ts";
-/** @internal The sync layer's batch apply (slice 6b §1.6). */
-export { applyBatch } from "./store/apply-batch.ts";
 /** @internal */
-export type { Claimant } from "./store/claims.ts";
+export type { EncodedRow } from "./store/columns/rows.ts";
+/** @internal The sync layer's batch apply (slice 6b §1.6). */
+export { applyBatch } from "./store/commits/apply-batch.ts";
 /** @internal */
 export {
 	type DocumentAddress,
@@ -39,11 +37,13 @@ export {
 	type StoredDocument,
 	writeContent,
 } from "./store/engine.ts";
+/** @internal */
+export type { Order } from "./store/expression/sql.ts";
 export * from "./store/index.ts";
+/** @internal The store's surface for adapters (slice 6b §2.1). */
+export { type DecodedRow, OwnerTable, StoreOwnerTables } from "./store/owners/adapter.ts";
 /** @internal */
-export type { EncodedRow } from "./store/rows.ts";
-/** @internal */
-export type { Order } from "./store/sql.ts";
+export type { Claimant } from "./store/owners/claims.ts";
 /** @internal */
 export type { StagedWrite, Step } from "./store/step.ts";
 /** @internal */

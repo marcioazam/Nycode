@@ -30,7 +30,7 @@ import {
 import { obj } from "@nycode/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../src/storage/sqlite/node.ts";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import { allEntries, type ChatSetup, chatSetup, openChat, textOf, unanswered, waitFor } from "./chat-support.ts";
 import { addSection, addTool } from "./harness-support.ts";
 import { context, followCommits } from "./session-support.ts";

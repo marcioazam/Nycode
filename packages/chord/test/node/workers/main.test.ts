@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { hostKind, str } from "../../../src/contracts/index.ts";
-import type { FromWorker } from "../../../src/node/workers/control.ts";
+import type { FromWorker } from "../../../src/node/workers/coordination/control.ts";
 import { type Exit, WorkerProcess } from "../../../src/node/workers/process.ts";
 import type { WorkerBehaviour } from "../fixtures/workers/control.ts";
 import { until } from "./support.ts";

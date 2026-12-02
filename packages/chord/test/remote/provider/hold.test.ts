@@ -15,7 +15,7 @@ import {
 	type Self,
 } from "../../../src/host/index.ts";
 import type { ChordHost } from "../../../src/host/internal.ts";
-import { ChordObject } from "../../../src/host/object.ts";
+import { ChordObject } from "../../../src/host/object/object.ts";
 import { defineJob } from "../../../src/jobs/index.ts";
 import { type Link, memoryLinkPair } from "../../../src/link/index.ts";
 import { binaryCodec, jsonPart, type Message } from "../../../src/link/internal.ts";

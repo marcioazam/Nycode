@@ -1,4 +1,4 @@
-import type { OutboxCommit } from "../store/outbox.ts";
+import type { OutboxCommit } from "../store/commits/outbox.ts";
 
 /**
  * Version of the line envelope. It changes when the envelope changes; the writes inside carry the store outbox's own

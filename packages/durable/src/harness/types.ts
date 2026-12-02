@@ -20,8 +20,8 @@ import type { JsonValue } from "@nycode/chord/json";
 import type { WatchHandle } from "@nycode/chord/watch";
 import type { Static } from "@nycode/schema";
 import type { TelemetryContext } from "@nycode/telemetry";
+import type { SignalKey, SignalResult, SignalState, SignalToken } from "../definitions/signals.ts";
 import type { ExecutionEnv, ShellOutputSkip, ShellOutputWindow } from "../env/index.ts";
-import type { SignalKey, SignalResult, SignalState, SignalToken } from "../signals.ts";
 import type {
 	CommitOptions,
 	ConversationId,
@@ -55,9 +55,9 @@ import type {
 	TypedEntry,
 	WakeReason,
 } from "../types.ts";
-import type { TaskGraph, TaskGraphWatch } from "./task-graph.ts";
-import type { UsageState } from "./usage.ts";
-import type { ConversationView, ConversationWindow } from "./view.ts";
+import type { ConversationView, ConversationWindow } from "./conversation-view/view.ts";
+import type { UsageState } from "./documents/usage.ts";
+import type { TaskGraph, TaskGraphWatch } from "./scheduling/task-graph.ts";
 
 /** Provider and model ID resolved through nycode-ai `Models`. */
 export type ModelRef = {

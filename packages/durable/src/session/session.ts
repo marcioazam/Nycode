@@ -10,7 +10,7 @@ import {
 	checkRecordVersion,
 	materializeDocument,
 	resolveAddress,
-} from "../documents.ts";
+} from "../definitions/documents.ts";
 import { ReadOnlySession, SessionFailed, StorageRequestError } from "../errors.ts";
 import { idFromNumber } from "../ids.ts";
 import { hostTimers, type Timers } from "../timers.ts";

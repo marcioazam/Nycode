@@ -12,7 +12,7 @@ import {
 } from "@nycode/durable";
 import { afterEach, describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../src/storage/sqlite/node.ts";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import { context, flush } from "./session-support.ts";
 import { completed, deferred, eventually, openTasks } from "./task-support.ts";
 

@@ -6,7 +6,7 @@ import { type Context, BACKGROUND_CONTEXT as context } from "../../../src/contex
 import { arr, int, local, method, obj, str, unknown } from "../../../src/contracts/index.ts";
 import { defineState, type SingletonHandle } from "../../../src/documents/index.ts";
 import { createHost, defineFacet, untilAborted } from "../../../src/host/index.ts";
-import { ChordObject } from "../../../src/host/object.ts";
+import { ChordObject } from "../../../src/host/object/object.ts";
 import { defineJob, type JobHandle, type Outcome, type RunningEntry } from "../../../src/jobs/index.ts";
 import { constant } from "../../../src/state/index.ts";
 import type { StagedWrite } from "../../../src/store/step.ts";

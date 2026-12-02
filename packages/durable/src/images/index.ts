@@ -8,8 +8,8 @@ import {
 	SamplingFilter,
 	type SyncInitInput,
 } from "@silvia-odwyer/photon/photon_rs.js";
-import type { ImageLimits, ImageProcessor, PreparedImage } from "../tools/image-processor.ts";
-import { base64Length, INLINE_IMAGE_TYPES, toBase64 } from "../tools/image-processor.ts";
+import type { ImageLimits, ImageProcessor, PreparedImage } from "../tools/image-input/image-processor.ts";
+import { base64Length, INLINE_IMAGE_TYPES, toBase64 } from "../tools/image-input/image-processor.ts";
 import { exifOrientation } from "./exif.ts";
 
 /** JPEG qualities tried in order. */

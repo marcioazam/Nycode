@@ -16,7 +16,7 @@ import {
 	openNodeSqliteDatabase,
 	openNodeSqliteStorage,
 } from "../src/storage/sqlite/node.ts";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import type {
 	CommitResult,
 	ConversationId,

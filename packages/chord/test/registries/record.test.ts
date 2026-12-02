@@ -4,7 +4,7 @@ import { bool, int, local, method, obj } from "../../src/contracts/index.ts";
 import { defineState } from "../../src/documents/index.ts";
 import { createHost, defineFacet, type HostError } from "../../src/host/index.ts";
 import type { ChordHost } from "../../src/host/internal.ts";
-import { ChordObject } from "../../src/host/object.ts";
+import { ChordObject } from "../../src/host/object/object.ts";
 import {
 	defineRegistry,
 	keyedEntries,

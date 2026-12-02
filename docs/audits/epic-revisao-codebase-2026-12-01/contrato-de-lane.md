@@ -17,8 +17,24 @@ OWNERSHIP
   package-lock.json), scripts/, docs/ outside your report, .github/. A change needed there is a RIPPLE: do not
   make it; list it in the report section "Ripples fora do escopo" as `path | exact old text | exact new text | why`.
   The orchestrator applies ripples before the checkpoint commit.
-- No git command that writes except `git mv` inside owned paths. No commits, no stash, no checkout, no reset.
+- No git command that writes: no `git mv`, no `git add`, no commits, no stash, no checkout, no reset. Files move
+  ONLY through the shared move tool (step 7).
 - Do not spawn subagents (the account cap is taken by the parallel lanes).
+
+MACHINE RULES (learned the hard way: parallel lanes each ran a whole-repository type check, the machine ran out
+of memory and rebooted, and every lane died)
+- `node_modules/.bin/tsc` and `node_modules/vitest/dist/cli.js` of this worktree are gated: one type check at a
+  time for the whole machine, two test runs, each started only when enough memory is free. A call may sit
+  waiting for minutes: that is normal, wait for it. Never call the native compiler binary or another copy of
+  tsc or vitest, and never raise `VITEST_MAX_WORKERS`.
+- One heavy command at a time per lane, in the foreground, with a timeout. No background process, no watch
+  mode, no dev server, no `npm run build`, no whole-repository lint.
+- A command that prints `epic memory gate: ... NOT started` (exit 75) did not run. Do not retry it in a loop:
+  go on with work that needs no heavy command, try once more later, and if it still fails hand back
+  `blocked` with block_kind `machine-memory`.
+- Other heavy runs go through the same gate: `python3 ~/.local/state/nycode-epic/bin/slot.py <name> 2 1500 <command...>`
+  (for example `packages/tui` tests, from the package directory:
+  `python3 ~/.local/state/nycode-epic/bin/slot.py node-test 2 1500 env NYCODE_TUI_STRICT=1 node --test --test-concurrency=3 "test/**/*.test.ts"`).
 
 CHECKPOINT RULE (learned the hard way: a whole wave died on an account usage limit and left no report)
 - Your process can be killed at any moment. The report file is the only memory that survives.
@@ -59,9 +75,19 @@ PROCEDURE (in this order)
    line count alone; group into cohesive subdirectories with precise names. Excluded only when proven generated
    or data.
 7. Names: give files, directories, functions and types the most precise name for their single responsibility
-   (kebab-case files; no utils/helpers/misc/common catch-alls). Rename with `git mv`; update every import,
-   re-export, test and fixture inside your paths in the same pass; record `old -> new` in the report's rename map.
+   (kebab-case files; no utils/helpers/misc/common catch-alls). Move or rename a file ONLY with the shared move
+   tool, never with `git mv`, `mv` or your own script: write `old<TAB>new` repository-relative FILE paths, one per
+   line, to docs/audits/epic-revisao-codebase-2026-12-01/layout-maps/<lane-id>-<batch>.tsv, run
+   `python3 ~/.local/state/nycode-epic/bin/apply-move-map.py <map.tsv> --dry-run`, then the same without
+   `--dry-run`. It takes a repository-wide lock, moves the files, rewrites every relative import specifier and
+   path literal that names them in the whole repository, and prints BROKEN, CHECK and MENTIONS lines: fix BROKEN
+   and CHECK at once; MENTIONS outside your paths are ripples. It refuses a map whose source is gone or whose
+   target exists, so a batch applies exactly once. Record `old -> new` in the report's rename map.
    Before renaming, `rg` the old path and symbol across the WHOLE repo: hits outside your paths are ripples.
+   Splitting a file (step 6) is your own edit. When a file OUTSIDE your owned paths imports the file you split,
+   the original path keeps re-exporting the moved symbols for now, with the comment
+   `// epic-integration: importers move to <new path>, then this re-export goes`, and each one is a ripple; when
+   every importer is inside your paths, rewrite them and leave no re-export.
    Public contracts do not change: the keys and behaviour of package.json `exports`/`bin`, CLI flags, config keys,
    extension API, session and wire formats, exported symbol names of a package entry point. Files that
    package.json `exports`/`bin` or the root tsconfig.json `paths` point at keep their path.
@@ -95,7 +121,9 @@ CHECKS YOU MAY RUN (nothing else: no `npm run check`, no `./test.sh`, no `npm te
 - Relative import rule (from the root): `node scripts/check-ts-relative-imports.mjs`.
 - Tests of an owned package (from the package directory), whole package or single files, always with a clean env:
   `env -i PATH="$PATH" HOME="$(mktemp -d)" TMPDIR=/tmp LANG=C LC_ALL=C TZ=UTC NYCODE_NO_LOCAL_LLM=1 AWS_EC2_METADATA_DISABLED=true GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null node ../../node_modules/vitest/dist/cli.js --run [test/file.test.ts]`
-  (`packages/tui` uses `node --test test/file.test.ts`). Run them before your first edit and after your last.
+  (`packages/evals` adds `--config vitest.test.config.ts`; `packages/tui` uses `node --test test/<dir>/file.test.ts`
+  for one file and the gated command of MACHINE RULES for the whole package). Prefer single test files while
+  working; run the whole package before your first edit and after your last.
   Add `--coverage --coverage.include='src/<file>'` to measure a file you changed: every source file you create
   or change needs at least 80% line coverage, or the report says "not measured" with the reason.
 - Structure of your paths (from the root):

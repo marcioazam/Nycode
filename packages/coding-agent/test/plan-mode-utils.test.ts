@@ -7,7 +7,7 @@ import {
 	isSafeCommand,
 	markCompletedSteps,
 	type TodoItem,
-} from "../examples/extensions/plan-mode/utils.ts";
+} from "../examples/extensions/agent-workflows/plan-mode/utils.ts";
 
 describe("isSafeCommand", () => {
 	describe("safe commands", () => {

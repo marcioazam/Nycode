@@ -8,7 +8,7 @@ import { hostKind, str } from "../../../src/contracts/index.ts";
 import { createHost } from "../../../src/host/index.ts";
 import * as chord from "../../../src/index.ts";
 import { createPlugins } from "../../../src/node/plugins/index.ts";
-import type { FromWorker } from "../../../src/node/workers/control.ts";
+import type { FromWorker } from "../../../src/node/workers/coordination/control.ts";
 import { createWorkers } from "../../../src/node/workers/index.ts";
 import { WorkerProcess } from "../../../src/node/workers/process.ts";
 import { Control } from "../../node/fixtures/workers/control.ts";

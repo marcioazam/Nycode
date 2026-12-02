@@ -3,7 +3,7 @@
 // memory again only after `COMMIT` returned.
 
 import type { SqliteExecutor } from "../sqlite/index.ts";
-import type { ColumnRecord } from "./columns.ts";
+import type { ColumnRecord } from "./columns/columns.ts";
 import { TABLES } from "./schema.ts";
 import type { Step } from "./step.ts";
 

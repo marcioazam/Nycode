@@ -11,11 +11,11 @@ import { arr, int, keyed, local, method, obj, str } from "../../src/contracts/in
 import { defineState } from "../../src/documents/index.ts";
 import { HostDataGate } from "../../src/host/host-data.ts";
 import { createHost, defineFacet, type FacetHost, type Host, type Reference } from "../../src/host/index.ts";
-import type { ArchivePart } from "../../src/store/archive.ts";
+import type { ArchivePart } from "../../src/store/archive/archive.ts";
 import { eq, host, query } from "../../src/store/index.ts";
 import type { ChordStore } from "../../src/store/store.ts";
-import { defineTable } from "../../src/store/table.ts";
-import { evolveTable } from "../../src/store/table-evolve.ts";
+import { defineTable } from "../../src/store/tables/table.ts";
+import { evolveTable } from "../../src/store/tables/table-evolve.ts";
 import { delivered, framesOf, holdNextCommit, loaded, memoryStore, rejection, Session } from "../support/fixtures.ts";
 
 const Meta = defineState("meta", {

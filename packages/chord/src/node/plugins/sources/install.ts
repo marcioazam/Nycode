@@ -9,7 +9,7 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { Context } from "../../../context/index.ts";
-import { isPluginName } from "../../../host/staging.ts";
+import { isPluginName } from "../../../host/reload/staging.ts";
 import { discoverPackage, discoverPlugins, type Plugin, type PluginRoot } from "./discover.ts";
 
 /** What installs take: the npm command (`["npm"]` by default, e.g. `["pnpm"]`); git and tar are run as `git`, `tar`. */

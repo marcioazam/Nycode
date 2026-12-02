@@ -4,6 +4,7 @@ import type { Draft, Op } from "@nycode/chord/delta";
 import type { JsonValue } from "@nycode/chord/json";
 import type { WatchCall, WatchEnd, WatchHandle } from "@nycode/chord/watch";
 import type { TelemetryCarrier } from "@nycode/telemetry";
+import type { SignalKey, SignalResult, SignalState, SignalToken } from "./definitions/signals.ts";
 import type { ExecutionEnv } from "./env/index.ts";
 import type {
 	Agent,
@@ -13,7 +14,6 @@ import type {
 	Settings,
 	SettledTask,
 } from "./harness/types.ts";
-import type { SignalKey, SignalResult, SignalState, SignalToken } from "./signals.ts";
 
 /** JSON object used as the root of every durable document. */
 export type JsonObject = { [key: string]: JsonValue };

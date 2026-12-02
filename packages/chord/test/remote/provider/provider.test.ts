@@ -16,7 +16,7 @@ import { ChordError } from "../../../src/data/index.ts";
 import { PendingOps } from "../../../src/delta/index.ts";
 import { defineState } from "../../../src/documents/index.ts";
 import { type Ctx, createHost, defineFacet, type FacetHost, type Self } from "../../../src/host/index.ts";
-import { ChordObject } from "../../../src/host/object.ts";
+import { ChordObject } from "../../../src/host/object/object.ts";
 import { type Compression, memoryLinkPair, type PartLimits } from "../../../src/link/index.ts";
 import { DeflatedPart, jsonPart, type Message } from "../../../src/link/internal.ts";
 import { nodeCompression } from "../../../src/node/compression.ts";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSafeCommand } from "../examples/extensions/plan-mode/utils.ts";
+import { isSafeCommand } from "../examples/extensions/agent-workflows/plan-mode/utils.ts";
 
 describe("examples plan-mode isSafeCommand hardening (S02R3-16)", () => {
 	describe("blocks destructive find actions", () => {

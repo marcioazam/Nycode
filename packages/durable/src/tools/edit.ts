@@ -1,7 +1,8 @@
 import { arr, obj, type Static, str } from "@nycode/schema";
 import type { FileError } from "../env/index.ts";
-import { defineTool } from "../harness/define.ts";
+import { defineTool } from "../harness/extensions/define.ts";
 import type { ToolRegistration } from "../harness/types.ts";
+import { requireEnv } from "./env.ts";
 import {
 	applyEditsToNormalizedContent,
 	detectLineEnding,
@@ -11,10 +12,9 @@ import {
 	normalizeToLF,
 	restoreLineEndings,
 	stripBom,
-} from "./edit-diff.ts";
-import { requireEnv } from "./env.ts";
-import { withFileMutationQueue } from "./file-mutation-queue.ts";
-import { resolveToolPath } from "./path-utils.ts";
+} from "./file-operations/edit-diff.ts";
+import { withFileMutationQueue } from "./file-operations/file-mutation-queue.ts";
+import { resolveToolPath } from "./file-operations/path-utils.ts";
 
 const replaceEditSchema = obj(
 	{

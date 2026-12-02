@@ -4,9 +4,9 @@ import { type Context, BACKGROUND_CONTEXT as context, withCancel, withTelemetry 
 import { arr, int, local, method, obj, str } from "../../src/contracts/index.ts";
 import type { Tx } from "../../src/documents/index.ts";
 import { defineState, type KeyedHandle, type SingletonHandle } from "../../src/documents/index.ts";
-import { eq } from "../../src/store/expression.ts";
+import { eq } from "../../src/store/expression/expression.ts";
 import type { TableOf } from "../../src/store/index.ts";
-import { defineTable } from "../../src/store/table.ts";
+import { defineTable } from "../../src/store/tables/table.ts";
 import { delivered, framesOf, loaded, memoryStore, rejection } from "../support/fixtures.ts";
 
 const List = defineState("list", { schema: obj({ items: arr(str()) }), version: 1, initial: () => ({ items: [] }) });

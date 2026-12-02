@@ -212,7 +212,7 @@ performs activation. Handles a factory gets are valid for the object&#39;s whole
 and declarative: no awaits, no side effects; async work happens in activation (opens), in calls, in routines and
 jobs.&quot;</em></p>
 <p>The types say the same:</p>
-<pre><code><span class="tk-c">// BUILT · packages/chord/src/host/attempt.ts (excerpt)</span>
+<pre><code><span class="tk-c">// BUILT · packages/chord/src/host/object/attempt.ts (excerpt)</span>
 <span class="tk-k">export</span> <span class="tk-k">type</span> <span class="tk-t">Factory</span>&lt;C <span class="tk-k">extends</span> <span class="tk-t">Contract</span>, P <span class="tk-k">extends</span> <span class="tk-t">Principal</span> = <span class="tk-t">Principal</span>&gt; = <span class="tk-t">ShapeOf</span>&lt;C&gt;[<span class="tk-s">"kind"</span>] <span class="tk-k">extends</span> <span class="tk-s">"local"</span>
 	? (params: <span class="tk-t">ParamsOf</span>&lt;C&gt;, self: <span class="tk-k">keyof</span> <span class="tk-t">ParamsOf</span>&lt;C&gt; <span class="tk-k">extends</span> <span class="tk-k">never</span> ? <span class="tk-t">StoreSelf</span>&lt;P&gt; : <span class="tk-t">Self</span>&lt;P&gt;) =&gt; <span class="tk-t">Implementation</span>&lt;C, <span class="tk-t">Ctx</span>&lt;P&gt;&gt;
 	: (params: <span class="tk-t">ParamsOf</span>&lt;C&gt;, principal: P, self: <span class="tk-t">Self</span>&lt;P&gt;) =&gt; <span class="tk-t">Implementation</span>&lt;C, <span class="tk-t">Ctx</span>&lt;P&gt;&gt;;</code></pre>

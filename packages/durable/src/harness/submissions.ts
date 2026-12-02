@@ -6,11 +6,10 @@ import {
 	type TelemetryContext,
 	type TelemetrySpan,
 } from "@nycode/telemetry";
+import { isSettled } from "../definitions/signals.ts";
 import { ConversationBusy, ConversationIdle, ReadAfterWrite } from "../errors.ts";
 import type { ObservedCommit, SessionImpl } from "../session/session.ts";
-import { isSettled } from "../signals.ts";
 import type { ConversationId, JsonObject, SubmissionId, SubmissionRecord, Tx } from "../types.ts";
-import { startRun } from "./generation.ts";
 import {
 	appendInput,
 	applyBoundary,
@@ -22,8 +21,9 @@ import {
 	prepareBoundary,
 	type QueueModes,
 	removeInboxItem,
-} from "./inbox.ts";
-import { LiveDoc } from "./live.ts";
+} from "./documents/inbox.ts";
+import { LiveDoc } from "./documents/live.ts";
+import { startRun } from "./model-requests/generation.ts";
 import { DURABLE_TELEMETRY_SCHEMA } from "./telemetry.ts";
 import type { InputEntry, SettledSubmissionRecord, Submission, SubmissionDraft, UserInput } from "./types.ts";
 import { closedError, Waiters } from "./util.ts";

@@ -20,12 +20,12 @@ import {
 	readHostArchive,
 	tableOwner,
 	tablesToMigrate,
-} from "../store/host-data.ts";
-import type { Read, ReadRun } from "../store/read.ts";
+} from "../store/archive/host-data.ts";
+import { storedText } from "../store/columns/text.ts";
+import type { Read, ReadRun } from "../store/reads/read.ts";
 import type { StagedWrite } from "../store/step.ts";
 import type { ChordStore } from "../store/store.ts";
-import type { TableDefinition } from "../store/table.ts";
-import { storedText } from "../store/text.ts";
+import type { TableDefinition } from "../store/tables/table.ts";
 
 /**
  * The host data gate: operations (writers) one at a time in call order; activations' load phases (readers) while none

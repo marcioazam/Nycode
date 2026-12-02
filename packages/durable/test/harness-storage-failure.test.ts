@@ -13,8 +13,8 @@ import {
 	type TaskId,
 } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
+import { conversationViews } from "../src/harness/conversation-view/view.ts";
 import { safeNow } from "../src/harness/harness.ts";
-import { conversationViews } from "../src/harness/view.ts";
 import { contained } from "../src/session/session.ts";
 import { ControlledStorage, context, onValue } from "./session-support.ts";
 import { aborted, deferred, openTasks } from "./task-support.ts";

@@ -11,7 +11,7 @@ import { NodeExecutionEnv } from "../src/env/node.ts";
 import { idFromNumber } from "../src/ids.ts";
 import { JsonlStorage, type JsonlStorageOptions, JsonlStorageReadOnlyError } from "../src/storage/jsonl/index.ts";
 import { openNodeJsonlStorage } from "../src/storage/jsonl/node.ts";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import type {
 	CommitResult,
 	ConversationId,

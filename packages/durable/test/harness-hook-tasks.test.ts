@@ -21,10 +21,10 @@ import {
 } from "@nycode/durable";
 import { obj } from "@nycode/schema";
 import { afterEach, describe, expect, it } from "vitest";
-import { settleSchedulerOutcome } from "../src/harness/live.ts";
+import { settleSchedulerOutcome } from "../src/harness/documents/live.ts";
 import type { Transaction } from "../src/session/transaction.ts";
 import { openNodeSqliteStorage } from "../src/storage/sqlite/node.ts";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import { allEntries, type ChatSetup, chatSetup, openChat, textOf, waitFor } from "./chat-support.ts";
 import { context } from "./session-support.ts";
 import { aborted, completed, type Deferred, deferred } from "./task-support.ts";

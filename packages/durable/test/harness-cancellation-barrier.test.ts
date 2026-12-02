@@ -9,7 +9,7 @@ import {
 	type TaskId,
 } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import { context, flush } from "./session-support.ts";
 import { aborted, deferred, eventually, openTasks } from "./task-support.ts";
 

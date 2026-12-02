@@ -11,7 +11,7 @@ import {
 	type HostError,
 	type RefIn,
 } from "../../../src/host/index.ts";
-import { resolveWatchable } from "../../../src/host/reference.ts";
+import { resolveWatchable } from "../../../src/host/reference/reference.ts";
 import { type Compression, memoryLinkPair, type PartLimits } from "../../../src/link/index.ts";
 import { DeflatedPart, jsonPart, type Part, wireError } from "../../../src/link/internal.ts";
 import { nodeCompression } from "../../../src/node/compression.ts";

@@ -6,7 +6,7 @@ import { characterEnd } from "@nycode/chord/output";
 import { afterAll, describe, expect, it } from "vitest";
 import { NodeExecutionEnv } from "../src/env/node.ts";
 import type { ToolDiagnostic, ToolExecutionApi } from "../src/harness/types.ts";
-import { detectSupportedImageMimeType } from "../src/tools/image.ts";
+import { detectSupportedImageMimeType } from "../src/tools/image-input/image-format.ts";
 import { createReadTool } from "../src/tools/read.ts";
 import { DEFAULT_MAX_BYTES, formatSize, truncateHead } from "../src/truncate.ts";
 

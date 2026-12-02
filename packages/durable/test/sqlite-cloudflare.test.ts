@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { durableObjectStorage } from "../../chord/test/sqlite/fake-durable-object-storage.ts";
 import { idFromNumber } from "../src/ids.ts";
 import { DurableObjectSqliteDatabase, openDurableObjectSqliteStorage } from "../src/storage/sqlite/cloudflare.ts";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import { type EntryId, ROOT_CONVERSATION_ID } from "../src/types.ts";
 
 registerStorageConformance({ describe, expect, it }, "SqliteStorage on a prefixed Durable Object", async (use) =>

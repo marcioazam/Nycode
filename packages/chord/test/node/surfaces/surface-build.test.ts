@@ -12,8 +12,8 @@ import { hostKind } from "../../../src/contracts/index.ts";
 import { createHost } from "../../../src/host/index.ts";
 import { WebScripts } from "../../../src/index.ts";
 import { createPlugins } from "../../../src/node/plugins/index.ts";
-import { scriptsFacet } from "../../../src/node/surfaces/current.ts";
 import { WEB_PREFIX } from "../../../src/node/surfaces/index.ts";
+import { scriptsFacet } from "../../../src/node/surfaces/serving/current.ts";
 import { SurfaceBuild } from "../../../src/node/surfaces/surface-build.ts";
 import { tempDir } from "../app/support.ts";
 

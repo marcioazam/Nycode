@@ -265,7 +265,7 @@ file of the plugin that serves them"): not base.
   extension), N-FACTS (owner and project to scope reads), N-MODELS (a cheap model for extraction), N-POLICY (Discord
   sessions must not read the owner's private memories: a filter on the section by origin, N-FILTER).
 - **Gap named:** embeddings. nycode-ai has no embedding API; semantic recall needs a provider contract (plugin contract
-  is enough) or full-text ranking (`packages/durable/src/search.ts` `rankDocuments` EXISTS).
+  is enough) or full-text ranking (`packages/durable/src/tool-search/ranking.ts` `rankDocuments` EXISTS).
 
 ### U14. Knowledge base over documents (RAG)
 

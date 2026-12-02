@@ -2,8 +2,8 @@
 // `processLock` without the server's side, whose worker base bundles with esbuild. A worker entry imports this, so a
 // forked worker never loads esbuild.
 
-export type { CrossedError } from "./control.ts";
-export { type ProcessLock, processLock } from "./lock.ts";
+export type { CrossedError } from "./coordination/control.ts";
+export { type ProcessLock, processLock } from "./coordination/lock.ts";
 export {
 	type WorkerMainOptions,
 	type WorkerPlugins,

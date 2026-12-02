@@ -12,7 +12,7 @@ import type { AnyModel, ClassifierContext, ImagesContext, Models, ModelType, Mod
 import type { Context } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
 import { obj, unknown } from "@nycode/schema";
-import { defineTool } from "../harness/define.ts";
+import { defineTool } from "../harness/extensions/define.ts";
 import type { ToolRegistration } from "../harness/types.ts";
 
 /** Reserved names of code mode's internal tools; they are never listed to scripts or the model. */

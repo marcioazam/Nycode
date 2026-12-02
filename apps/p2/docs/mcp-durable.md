@@ -140,7 +140,7 @@ export class RemoteProcess {
   (`packages/durable/src/tool-search/tool-search.ts`): the `tool_search` tool that loads deferred tools.
 - `createCodemodeExtension({ sandbox, namespaces })` from `@nycode/durable/codemode`; `namespaces` are
   `{ name, description?, instructions?, prefix }` (`packages/durable/src/codemode/describe.ts`).
-- A tool call whose tool is not registered right now waits until it is (`packages/durable/src/harness/agent.ts`,
+- A tool call whose tool is not registered right now waits until it is (`packages/durable/src/harness/documents/agent.ts`,
   `addTools`), so a reconnecting MCP server does not fail a replayed call.
 
 ### 4.3 nycode-mcp today (public, `packages/mcp`)
@@ -383,7 +383,7 @@ export async function completeMcpSignIn(options: {
 
 - nycode-mcp: `test/sign-in.test.ts` (new) with an authorization server built on `test/helpers.ts` (`listen`, `readBody`,
   `closeServers`) the way `test/oauth.test.ts` builds its servers, or on coding-agent's
-  `packages/coding-agent/test/suite/mcp-oauth-server.ts` moved into nycode-mcp's tests: start then complete in two calls with one store; complete with a
+  `packages/coding-agent/test/suite/mcp/mcp-oauth-server.ts` moved into nycode-mcp's tests: start then complete in two calls with one store; complete with a
   pasted URL; refresh path returns `authorized`; metadata document chosen only when the server supports it and the
   redirect is one the documents list; a mismatched `state` or redirect path is rejected; cancellation.
 - coding-agent: unchanged and green: `test/mcp-oauth-refresh.test.ts`, `test/suite/agent-session-mcp-oauth.test.ts`,

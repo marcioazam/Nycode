@@ -20,10 +20,16 @@ import {
 	materializeDocumentValue,
 	type ResolvedAddress,
 	resolveAddress,
-} from "../documents.ts";
+} from "../definitions/documents.ts";
+import {
+	deliverSignal,
+	isSettled,
+	type SignalResult,
+	type SignalToken,
+	SubmissionSettled,
+} from "../definitions/signals.ts";
 import { ReadAfterWrite } from "../errors.ts";
 import type { SettledSubmissionRecord } from "../harness/types.ts";
-import { deliverSignal, isSettled, type SignalResult, type SignalToken, SubmissionSettled } from "../signals.ts";
 import type {
 	ConversationDocFamilyToken,
 	ConversationDocToken,

@@ -1,11 +1,11 @@
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import type { AssistantMessage } from "@nycode/ai";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import fileTriggerExtension from "../examples/extensions/file-trigger.ts";
-import handoffExtension from "../examples/extensions/handoff.ts";
-import inlineBashExtension from "../examples/extensions/inline-bash.ts";
-import questionnaireExtension from "../examples/extensions/questionnaire.ts";
-import summarizeExtension from "../examples/extensions/summarize.ts";
+import questionnaireExtension from "../examples/extensions/dialogs/questionnaire.ts";
+import fileTriggerExtension from "../examples/extensions/input-and-events/file-trigger.ts";
+import inlineBashExtension from "../examples/extensions/input-and-events/inline-bash.ts";
+import handoffExtension from "../examples/extensions/sessions/handoff.ts";
+import summarizeExtension from "../examples/extensions/sessions/summarize.ts";
 import type {
 	ExtensionAPI,
 	ExtensionCommandContext,

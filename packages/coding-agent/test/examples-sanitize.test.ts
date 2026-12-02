@@ -1,11 +1,11 @@
 import type { Component, TUI } from "@nycode/tui";
 import { beforeAll, describe, expect, it } from "vitest";
-import builtInToolRenderer from "../examples/extensions/built-in-tool-renderer.ts";
-import minimalMode from "../examples/extensions/minimal-mode.ts";
-import question from "../examples/extensions/question.ts";
-import questionnaire from "../examples/extensions/questionnaire.ts";
-import todo from "../examples/extensions/todo.ts";
-import truncatedTool from "../examples/extensions/truncated-tool.ts";
+import question from "../examples/extensions/dialogs/question.ts";
+import questionnaire from "../examples/extensions/dialogs/questionnaire.ts";
+import builtInToolRenderer from "../examples/extensions/rendering/built-in-tool-renderer.ts";
+import minimalMode from "../examples/extensions/rendering/minimal-mode.ts";
+import todo from "../examples/extensions/tools/todo.ts";
+import truncatedTool from "../examples/extensions/tools/truncated-tool.ts";
 import type {
 	ExtensionAPI,
 	ExtensionCommandContext,

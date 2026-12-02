@@ -314,7 +314,7 @@ file) **and the process exists** (`kill(pid, 0)`).
   so with one name the second Nycode's sign-in would replace the first's.
 - **Locks cannot collide across data directories, checked:** p3's lock names contain the data directory's real path
   (`p3-server:<dataDir>`, `p3-worker:<dataDir>:<address>`), and Chord's `processLock` hashes the whole name (SHA-256,
-  128 bits of it) into the abstract socket's name (`packages/chord/src/node/workers/lock.ts`). Two data directories
+  128 bits of it) into the abstract socket's name (`packages/chord/src/node/workers/coordination/lock.ts`). Two data directories
   are two names. **No Chord change.**
 - Everything else is per data directory already: the store, the cookie secret, the owner token file, the workers'
   directories, the worker base and the compile cache.

@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context } from "../../src/context/index.ts";
 import type { Op } from "../../src/delta/index.ts";
 import { openNodeSqliteDatabase } from "../../src/sqlite/node.ts";
-import type { ArchivePart } from "../../src/store/archive.ts";
+import type { ArchivePart } from "../../src/store/archive/archive.ts";
+import { importStore } from "../../src/store/archive/import.ts";
 import { sqliteBackend } from "../../src/store/backend.ts";
 import {
 	changeDocument,
@@ -24,7 +25,6 @@ import {
 	retireRecord,
 	writeContent,
 } from "../../src/store/engine.ts";
-import { importStore } from "../../src/store/import.ts";
 import { TABLES } from "../../src/store/schema.ts";
 import type { StagedWrite } from "../../src/store/step.ts";
 import { type ChordStore, openStore } from "../../src/store/store.ts";

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { Worker } from "node:worker_threads";
-import type { ImageLimits, ImageProcessor, PreparedImage } from "../tools/image-processor.ts";
+import type { ImageLimits, ImageProcessor, PreparedImage } from "../tools/image-input/image-processor.ts";
 import { createPhotonImages } from "./index.ts";
 import type { PrepareReply, PrepareRequest } from "./node-worker.ts";
 

@@ -18,7 +18,7 @@ import {
 } from "@nycode/durable";
 import { obj } from "@nycode/schema";
 import { describe, expect, it } from "vitest";
-import type { PartialMessage } from "../src/harness/partial-changes.ts";
+import type { PartialMessage } from "../src/harness/model-requests/partial-changes.ts";
 import type { SessionImpl } from "../src/session/session.ts";
 import { allEntries, type ChatSetup, chatSetup, openChat, textOf, waitFor } from "./chat-support.ts";
 import { addTask, addTool } from "./harness-support.ts";

@@ -3,7 +3,7 @@ import { BACKGROUND_CONTEXT as context } from "../../../src/context/index.ts";
 import { int, local, method, str } from "../../../src/contracts/index.ts";
 import { ChordError } from "../../../src/data/index.ts";
 import type { Self } from "../../../src/host/index.ts";
-import { ChordObject } from "../../../src/host/object.ts";
+import { ChordObject } from "../../../src/host/object/object.ts";
 import { defineRegistry } from "../../../src/registries/index.ts";
 import { constant } from "../../../src/state/index.ts";
 import type { NativeWatchCall, Watchable } from "../../../src/watch.ts";

@@ -286,7 +286,7 @@ export function sessionExists(_principal: P3Principal, address: Address<typeof S
 - **The row is the session.** One table row per session, keyed by its address (a `host(Session)` column, so a later
   export, import or delete of a session carries it). No facts document: nothing is written twice.
 - **`archivedAt` is 0 while a session is not archived.** Key, index and order columns are non-`opt` `str` or `int`
-  (`packages/chord/src/store/table.ts`), and both lists need `archivedAt` in the index: `active` fixes it at 0 and
+  (`packages/chord/src/store/tables/table.ts`), and both lists need `archivedAt` in the index: `active` fixes it at 0 and
   walks `lastTouch`, `archived` walks it. Each list has its own index, because Chord ends every order with the key
   and a list's whole order must be its index's: `active (app, archivedAt, lastTouch)` and `archived (app,
   archivedAt)`, each followed by the key. With one index for both, SQLite sorted every archived page (review round 1,

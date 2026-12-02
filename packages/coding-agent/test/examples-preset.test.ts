@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Component, TUI } from "@nycode/tui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import presetExtension from "../examples/extensions/preset.ts";
+import presetExtension from "../examples/extensions/commands/preset.ts";
 import type {
 	ExtensionAPI,
 	ExtensionCommandContext,

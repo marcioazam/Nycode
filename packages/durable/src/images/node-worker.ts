@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { parentPort } from "node:worker_threads";
-import type { ImageLimits, PreparedImage } from "../tools/image-processor.ts";
+import type { ImageLimits, PreparedImage } from "../tools/image-input/image-processor.ts";
 import { createPhotonImages } from "./index.ts";
 
 /** One request: the image to prepare, and its ID for the reply. */

@@ -1,6 +1,6 @@
 import type { AssistantMessage, Message, ToolCall, ToolResultMessage } from "@nycode/ai";
 import type { Context } from "@nycode/chord/context";
-import { SystemEntry } from "../entries.ts";
+import { SystemEntry } from "../definitions/entries.ts";
 import { idFromNumber } from "../ids.ts";
 import type { SessionImpl } from "../session/session.ts";
 import type { ContextEdit, ConversationId, Cursor, EntryId, EntryQuery, EntryRecord, Storage } from "../types.ts";

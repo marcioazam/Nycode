@@ -40,7 +40,7 @@ function listed(hosts: readonly RolloutHost[]) {
 }
 
 /** The process lock module, for a process that takes a lock and is killed holding it. */
-const LOCK_MODULE = fileURLToPath(new URL("../../../src/node/workers/lock.ts", import.meta.url));
+const LOCK_MODULE = fileURLToPath(new URL("../../../src/node/workers/coordination/lock.ts", import.meta.url));
 
 /** The state entry of `id`. */
 const stateOf = (state: unknown, id: string) =>

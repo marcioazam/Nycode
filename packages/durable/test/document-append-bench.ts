@@ -6,7 +6,7 @@
  *   node --conditions=source --experimental-strip-types test/document-append-bench.ts [N,...]
  */
 import { BACKGROUND_CONTEXT as context } from "@nycode/chord/context";
-import { defineDoc, defineDocFamily } from "../src/documents.ts";
+import { defineDoc, defineDocFamily } from "../src/definitions/documents.ts";
 import { MemoryStorage } from "../src/index.ts";
 import { createSession } from "../src/session/session.ts";
 

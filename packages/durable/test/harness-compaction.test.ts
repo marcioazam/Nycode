@@ -36,8 +36,8 @@ import {
 } from "@nycode/durable";
 import { obj } from "@nycode/schema";
 import { afterEach, describe, expect, it } from "vitest";
-import { selectCut, serializeConversation } from "../src/harness/compaction.ts";
 import { orderToolResults } from "../src/harness/context.ts";
+import { selectCut, serializeConversation } from "../src/harness/model-requests/compaction.ts";
 import { openNodeSqliteStorage } from "../src/storage/sqlite/node.ts";
 import { allEntries, type ChatSetup, chatSetup, openChat, textOf, toolsNamed, waitFor } from "./chat-support.ts";
 import { addHooks, addSection, addTask, addTool } from "./harness-support.ts";

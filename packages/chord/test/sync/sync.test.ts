@@ -11,10 +11,10 @@ import { openNodeSqliteDatabase } from "../../src/sqlite/node.ts";
 import { type Backend, sqliteBackend } from "../../src/store/backend.ts";
 import type { StagedWrite } from "../../src/store/step.ts";
 import { type ChordStore, openStore, type Store } from "../../src/store/store.ts";
-import { defineTable } from "../../src/store/table.ts";
-import { TableChanges } from "../../src/store/table-changes.ts";
-import { TableHandle } from "../../src/store/table-handle.ts";
-import { prepareTables } from "../../src/store/table-migration.ts";
+import { defineTable } from "../../src/store/tables/table.ts";
+import { TableChanges } from "../../src/store/tables/table-changes.ts";
+import { TableHandle } from "../../src/store/tables/table-handle.ts";
+import { prepareTables } from "../../src/store/tables/table-migration.ts";
 import {
 	type BatchInfo,
 	decodeBatch,

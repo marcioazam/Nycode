@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CodemodeJournalDoc, CodemodeRunDoc, CodemodeStoreDoc } from "../src/codemode/codemode.ts";
-import { NestedCallDoc } from "../src/harness/tool.ts";
+import { NestedCallDoc } from "../src/harness/tool-calls/tool.ts";
 import { context, createConversation, openTestSession } from "./session-support.ts";
 
 describe("built-in document checkpoint policies", () => {

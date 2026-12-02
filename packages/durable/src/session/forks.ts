@@ -1,5 +1,5 @@
 import type { Context } from "@nycode/chord/context";
-import { addressId } from "../documents.ts";
+import { addressId } from "../definitions/documents.ts";
 import type {
 	ConversationId,
 	Cursor,

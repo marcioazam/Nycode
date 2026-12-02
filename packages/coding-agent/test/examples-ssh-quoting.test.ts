@@ -2,7 +2,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import sshExtension from "../examples/extensions/ssh.ts";
+import sshExtension from "../examples/extensions/tools/ssh.ts";
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "../src/core/extensions/types.ts";
 import type { BashOperations } from "../src/core/tools/bash.ts";
 

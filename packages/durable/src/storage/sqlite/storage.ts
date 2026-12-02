@@ -35,10 +35,10 @@ import type {
 	TaskRecord,
 } from "../../types.ts";
 import { nextCursor, type ScanStart, scanStart } from "../scan.ts";
-import { CommitState, claimOf, type DocumentAction, PendingWrites, prepareDocumentActions } from "./commit.ts";
-import { applySqliteMigrationsForSchema } from "./migrations.ts";
-import { addressParts, encodeIndexedString, isCurrentOnly, parseJson, scopeColumns } from "./rows.ts";
-import { createSqliteSchema, type SqliteSchema } from "./schema.ts";
+import { CommitState, claimOf, type DocumentAction, PendingWrites, prepareDocumentActions } from "./commit/commit.ts";
+import { applySqliteMigrationsForSchema } from "./schema/migrations.ts";
+import { addressParts, encodeIndexedString, isCurrentOnly, parseJson, scopeColumns } from "./schema/rows.ts";
+import { createSqliteSchema, type SqliteSchema } from "./schema/schema.ts";
 
 type StoredTask = TaskRecord<JsonValue, JsonValue, JsonValue>;
 type JsonRow = { readonly record: string };

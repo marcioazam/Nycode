@@ -11,8 +11,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getOrThrow } from "../src/env/index.ts";
 import { NodeExecutionEnv } from "../src/env/node.ts";
 import { exifOrientation } from "../src/images/exif.ts";
-import { imageDimensions } from "../src/tools/image.ts";
-import { DEFAULT_IMAGE_LIMITS, type ImageProcessor, toBase64 } from "../src/tools/image-processor.ts";
+import { imageDimensions } from "../src/tools/image-input/image-format.ts";
+import { DEFAULT_IMAGE_LIMITS, type ImageProcessor, toBase64 } from "../src/tools/image-input/image-processor.ts";
 import { createReadTool } from "../src/tools/read.ts";
 import {
 	blocks,
@@ -387,7 +387,7 @@ describe("toBase64", () => {
 
 	// #10923: building the output a character at a time took 138 MB of heap for a 3 MiB image.
 	it("encodes a 3 MiB image within a 128 MB heap", () => {
-		const source = new URL("../src/tools/image-processor.ts", import.meta.url).href;
+		const source = new URL("../src/tools/image-input/image-processor.ts", import.meta.url).href;
 		const script = `
 			const { toBase64 } = await import(${JSON.stringify(source)});
 			const bytes = Uint8Array.from({ length: 3147295 }, (_, index) => (index * 37) % 256);

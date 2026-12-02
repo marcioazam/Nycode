@@ -6,11 +6,11 @@
 import type { ImageContent, TextContent } from "@nycode/ai";
 import type { Context } from "@nycode/chord/context";
 import { errorMessage } from "../errors.ts";
-import { AgentDoc } from "../harness/agent.ts";
-import { defineExtension, hook } from "../harness/define.ts";
-import { ToolTask } from "../harness/tool.ts";
+import { AgentDoc } from "../harness/documents/agent.ts";
+import { defineExtension, hook } from "../harness/extensions/define.ts";
+import { ToolTask } from "../harness/tool-calls/tool.ts";
 import type { Extension, HookApi, ToolExecutionResult, ToolHookCall } from "../harness/types.ts";
-import { detectSupportedImageMimeType } from "../tools/image.ts";
+import { detectSupportedImageMimeType } from "../tools/image-input/image-format.ts";
 import {
 	fromBase64,
 	type ImageLimits,
@@ -18,7 +18,7 @@ import {
 	imageLimits,
 	type PreparedImage,
 	preparedNotes,
-} from "../tools/image-processor.ts";
+} from "../tools/image-input/image-processor.ts";
 
 /** One image fitted by `fitImage`, with notes for the model saying what changed; or why it was left out. */
 export type FittedImage =

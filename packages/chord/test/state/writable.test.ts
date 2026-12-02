@@ -4,7 +4,7 @@ import { BACKGROUND_CONTEXT as context, withAbortSignal } from "../../src/contex
 import { int, local, method } from "../../src/contracts/index.ts";
 import type { ChordHost } from "../../src/host/host.ts";
 import type { Self } from "../../src/host/index.ts";
-import { ChordObject } from "../../src/host/object.ts";
+import { ChordObject } from "../../src/host/object/object.ts";
 import { defineRegistry } from "../../src/registries/index.ts";
 import type { Writable } from "../../src/state/index.ts";
 import type { WritableSource } from "../../src/state/internal.ts";

@@ -33,7 +33,6 @@ import { ChordError, isChordError, PluginError, type Principal } from "../../src
 import { PROTOCOL_VERSION } from "../../src/data/internal.ts";
 import type { Op } from "../../src/delta/index.ts";
 import { defineState } from "../../src/documents/index.ts";
-import type { Attempt } from "../../src/host/attempt.ts";
 import {
 	allow,
 	type Ctx,
@@ -51,7 +50,8 @@ import {
 	type Self,
 	type StoreSelf,
 } from "../../src/host/index.ts";
-import type { ChordObject } from "../../src/host/object.ts";
+import type { Attempt } from "../../src/host/object/attempt.ts";
+import type { ChordObject } from "../../src/host/object/object.ts";
 import type { JsonValue } from "../../src/json.ts";
 import { type Compression, type Link, memoryLinkPair, type PartLimits } from "../../src/link/index.ts";
 import {
@@ -68,17 +68,17 @@ import {
 import { nodeCompression } from "../../src/node/compression.ts";
 import { NodeSqliteDatabase, openNodeSqliteDatabase } from "../../src/sqlite/node.ts";
 import type { Writable } from "../../src/state/index.ts";
-import type { ArchivePart } from "../../src/store/archive.ts";
+import type { ArchivePart } from "../../src/store/archive/archive.ts";
 import { sqliteBackend } from "../../src/store/backend.ts";
+import { json } from "../../src/store/columns/json-column.ts";
 import { changeDocument, createDocument, retireDocument } from "../../src/store/engine.ts";
-import { json } from "../../src/store/json-column.ts";
 import type { StagedWrite } from "../../src/store/step.ts";
 import { type ChordStore, openStore, type Store } from "../../src/store/store.ts";
-import { defineTable, type TableDefinition } from "../../src/store/table.ts";
-import { TableChanges } from "../../src/store/table-changes.ts";
-import { evolveTable } from "../../src/store/table-evolve.ts";
-import { TableHandle, type TableOwner } from "../../src/store/table-handle.ts";
-import { prepareTables } from "../../src/store/table-migration.ts";
+import { defineTable, type TableDefinition } from "../../src/store/tables/table.ts";
+import { TableChanges } from "../../src/store/tables/table-changes.ts";
+import { evolveTable } from "../../src/store/tables/table-evolve.ts";
+import { TableHandle, type TableOwner } from "../../src/store/tables/table-handle.ts";
+import { prepareTables } from "../../src/store/tables/table-migration.ts";
 import type { NativeWatchHandle, WatchCall, WatchHandle } from "../../src/watch.ts";
 
 /** Counts of the `chord.data.*` counters. */

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BACKGROUND_CONTEXT as context, withCancel } from "../../../src/context/index.ts";
 import { int, local, method, obj } from "../../../src/contracts/index.ts";
 import { defineState } from "../../../src/documents/index.ts";
-import { resolveWatchable } from "../../../src/host/reference.ts";
+import { resolveWatchable } from "../../../src/host/reference/reference.ts";
 import { constant } from "../../../src/state/index.ts";
 import type { Source, Subscriber } from "../../../src/state/internal.ts";
 import { delivered, expectCollected, framesOf, loaded } from "../../support/fixtures.ts";

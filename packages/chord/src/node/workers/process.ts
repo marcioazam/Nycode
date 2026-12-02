@@ -7,7 +7,7 @@
 import { type ChildProcess, fork } from "node:child_process";
 import type { Link } from "../../link/index.ts";
 import { ipcLink } from "../../link/index.ts";
-import { controlOf, envelope, type FromWorker, type ToWorker } from "./control.ts";
+import { controlOf, envelope, type FromWorker, type ToWorker } from "./coordination/control.ts";
 
 /** How a worker process is started: the bootstrap options of the workers component. */
 export type ForkOptions = {

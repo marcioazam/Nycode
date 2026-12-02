@@ -30,7 +30,7 @@ import {
 } from "@nycode/durable";
 import { obj } from "@nycode/schema";
 import { afterEach, describe, expect, it } from "vitest";
-import { recordUsage } from "../src/harness/usage.ts";
+import { recordUsage } from "../src/harness/documents/usage.ts";
 import { openNodeSqliteStorage } from "../src/storage/sqlite/node.ts";
 import { allEntries, type ChatSetup, chatSetup, openChat, textOf, waitFor } from "./chat-support.ts";
 import { addHooks, addTool } from "./harness-support.ts";

@@ -2,8 +2,8 @@ import { type AssistantMessage, type AssistantMessageEvent, type ToolCall, ToolC
 import { type Op, track } from "@nycode/chord/delta";
 import { copyJson } from "@nycode/chord/json";
 import { describe, expect, it } from "vitest";
-import type { LiveState } from "../src/harness/live.ts";
-import { PartialChanges, type PartialMessage } from "../src/harness/partial-changes.ts";
+import type { LiveState } from "../src/harness/documents/live.ts";
+import { PartialChanges, type PartialMessage } from "../src/harness/model-requests/partial-changes.ts";
 
 // #9265: partial commits reassigned the growing strings of a streamed answer, and Chord compared each one whole.
 

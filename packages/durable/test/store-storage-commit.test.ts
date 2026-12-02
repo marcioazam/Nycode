@@ -18,7 +18,7 @@ import { idFromNumber } from "../src/ids.ts";
 import { MemoryStorage } from "../src/index.ts";
 import { SessionImpl } from "../src/session/session.ts";
 import { StoreStorage } from "../src/storage/store/index.ts";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import type {
 	CommitResult,
 	ConversationId,

@@ -11,6 +11,8 @@ Root: ~/source/nycode-epic-codebase-review (git worktree shared with parallel la
 
 FIRST: read AGENTS.md at the root in full (binding), .claude/rules/chord-v2.md if you own packages/chord files,
 and docs/audits/epic-revisao-codebase-2026-12-01/contrato-de-lane.md (the phase 2 contract your layout must serve).
+Its MACHINE RULES section binds you too: type checks and test runs are gated and may wait for minutes, one heavy
+command at a time, and `epic memory gate: ... NOT started` means blocked, not retry.
 
 OWNERSHIP
 - You edit only the owned paths of your brief and your report file. Everything else is out of bounds: a change

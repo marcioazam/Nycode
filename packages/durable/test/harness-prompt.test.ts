@@ -14,8 +14,8 @@ import {
 } from "@nycode/durable";
 import { obj } from "@nycode/schema";
 import { describe, expect, it } from "vitest";
-import { resolveAgent, resolveSettings } from "../src/harness/agent.ts";
-import { planSystemEntries, renderSections, replaySections } from "../src/harness/prompt.ts";
+import { resolveAgent, resolveSettings } from "../src/harness/documents/agent.ts";
+import { planSystemEntries, renderSections, replaySections } from "../src/harness/model-requests/prompt.ts";
 import { addSection, openHarness, user } from "./harness-support.ts";
 import { context } from "./session-support.ts";
 

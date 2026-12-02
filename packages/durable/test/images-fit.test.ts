@@ -24,7 +24,7 @@ import {
 	type ImageProcessor,
 	type PreparedImage,
 	toBase64,
-} from "../src/tools/image-processor.ts";
+} from "../src/tools/image-input/image-processor.ts";
 import { allEntries, chatSetup, openChat } from "./chat-support.ts";
 import { addTool } from "./harness-support.ts";
 import { bmp, decodedImage, encode, initPhoton, noisyPng, withOrientation } from "./image-fixtures.ts";

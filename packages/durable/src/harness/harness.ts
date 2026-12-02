@@ -16,11 +16,11 @@ import {
 	type SpanAttributes,
 	type TelemetryContext,
 } from "@nycode/telemetry";
-import { ResetEntry } from "../entries.ts";
+import { ResetEntry } from "../definitions/entries.ts";
+import type { SignalResult, SignalToken } from "../definitions/signals.ts";
 import type { ExecutionEnv } from "../env/index.ts";
 import { contained, SessionImpl } from "../session/session.ts";
 import type { Transaction } from "../session/transaction.ts";
-import type { SignalResult, SignalToken } from "../signals.ts";
 import { hostTimers } from "../timers.ts";
 import type {
 	CommitOptions,
@@ -43,18 +43,20 @@ import type {
 	Tx,
 } from "../types.ts";
 import { ROOT_CONVERSATION_ID } from "../types.ts";
-import { AgentDoc, configure, createAgent, resolveAgent, resolveSettings } from "./agent.ts";
-import { createCompaction } from "./compaction.ts";
 import { readContext } from "./context.ts";
-import { InboxDoc, withdrawAbortedInputs } from "./inbox.ts";
-import { LIMITS_RESTARTS, LiveDoc, settleSchedulerOutcome } from "./live.ts";
-import { ProviderDoc } from "./provider.ts";
-import { BUILTIN_TASKS } from "./registry.ts";
-import { type InvocationBinding, TaskScheduler } from "./scheduler.ts";
+import { type ConversationView, ConversationViews, type ConversationWindow } from "./conversation-view/view.ts";
+import { AgentDoc, configure, createAgent, resolveAgent, resolveSettings } from "./documents/agent.ts";
+import { InboxDoc, withdrawAbortedInputs } from "./documents/inbox.ts";
+import { LIMITS_RESTARTS, LiveDoc, settleSchedulerOutcome } from "./documents/live.ts";
+import { ProviderDoc } from "./documents/provider.ts";
+import { addUsageState, UsageDoc, type UsageState } from "./documents/usage.ts";
+import { BUILTIN_TASKS } from "./extensions/registry.ts";
+import { createCompaction } from "./model-requests/compaction.ts";
+import { type InvocationBinding, TaskScheduler } from "./scheduling/scheduler.ts";
+import { type TaskGraph, TaskGraphView, type TaskGraphWatch } from "./scheduling/task-graph.ts";
 import { Submissions } from "./submissions.ts";
-import { type TaskGraph, TaskGraphView, type TaskGraphWatch } from "./task-graph.ts";
 import { DURABLE_TELEMETRY_SCHEMA } from "./telemetry.ts";
-import { gatedCall, keepsChildren } from "./tool.ts";
+import { gatedCall, keepsChildren } from "./tool-calls/tool.ts";
 import type {
 	Agent,
 	AgentChange,
@@ -77,9 +79,7 @@ import type {
 	ToolRegistration,
 	Wake,
 } from "./types.ts";
-import { addUsageState, UsageDoc, type UsageState } from "./usage.ts";
 import { conversationEntries, scanAll } from "./util.ts";
-import { type ConversationView, ConversationViews, type ConversationWindow } from "./view.ts";
 
 const SCAN_PAGE_SIZE = 256;
 

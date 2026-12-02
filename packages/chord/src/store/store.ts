@@ -11,17 +11,17 @@ import { invalid } from "../data/internal.ts";
 import type { SqliteDatabase, SqliteExecutor } from "../sqlite/index.ts";
 import type { Batch } from "../state/internal.ts";
 import { chordMetrics } from "../telemetry.ts";
-import { IdAllocator } from "./allocator.ts";
-import type { ArchivePart } from "./archive.ts";
+import type { ArchivePart } from "./archive/archive.ts";
+import { StoreExport } from "./archive/export.ts";
 import type { Backend } from "./backend.ts";
 import { readCatalog, type TableRecord, writeCatalog } from "./catalog.ts";
-import { Claims } from "./claims.ts";
-import { StoreExport } from "./export.ts";
-import { OUTBOX_FORMAT, Outbox } from "./outbox.ts";
-import { Reads } from "./reads.ts";
+import { IdAllocator } from "./commits/allocator.ts";
+import { OUTBOX_FORMAT, Outbox } from "./commits/outbox.ts";
+import type { StoreWrite } from "./commits/writes.ts";
+import { Claims } from "./owners/claims.ts";
+import { Reads } from "./reads/reads.ts";
 import { applyStoreSchema, type MetaRow, TABLES } from "./schema.ts";
 import { type StagedWrite, Step, type WriteOrder } from "./step.ts";
-import type { StoreWrite } from "./writes.ts";
 
 /** A store as apps hold it: opened by `openStore`, owned and closed by the app. */
 export interface Store {

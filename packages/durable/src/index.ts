@@ -1,5 +1,5 @@
 export type { NativeWatchCall, WatchCall, WatchEnd, WatchHandle } from "@nycode/chord/watch";
-export { defineDoc, defineDocFamily } from "./documents.ts";
+export { defineDoc, defineDocFamily } from "./definitions/documents.ts";
 export {
 	AssistantEntry,
 	CompactionEntry,
@@ -8,7 +8,17 @@ export {
 	SystemEntry,
 	ToolResultEntry,
 	UserEntry,
-} from "./entries.ts";
+} from "./definitions/entries.ts";
+export {
+	defineSignal,
+	type SignalDefinition,
+	type SignalKey,
+	type SignalResult,
+	type SignalState,
+	type SignalToken,
+	SubmissionSettled,
+} from "./definitions/signals.ts";
+export { defineTask } from "./definitions/tasks.ts";
 export {
 	ConversationBusy,
 	ConversationIdle,
@@ -18,28 +28,22 @@ export {
 	StorageRequestError,
 } from "./errors.ts";
 export {
+	ConversationTranscript,
+	type ConversationTranscriptOptions,
+	type EntryLoader,
+	type TranscriptItem,
+	type TranscriptView,
+} from "./harness/conversation-view/transcript.ts";
+export type { ConversationView, ConversationWindow } from "./harness/conversation-view/view.ts";
+export {
 	AgentDoc,
 	configure,
 	DEFAULT_COMPACTION_POLICY,
 	DEFAULT_PROGRESS_POLICY,
 	DEFAULT_RESTART_LIMIT,
 	DEFAULT_RETRY_POLICY,
-} from "./harness/agent.ts";
-export {
-	type CompactionCheckpoint,
-	type CompactionInput,
-	CompactionTask,
-	type SummaryRequest,
-} from "./harness/compaction.ts";
-export { defineExtension, defineTool, hook, hookTask, section, wrapSection, wrapTool } from "./harness/define.ts";
-export {
-	type GenerationCheckpoint,
-	type GenerationInput,
-	type GenerationResult,
-	GenerationTask,
-} from "./harness/generation.ts";
-export { DEFAULT_HARNESS_IDENTITY, Harness } from "./harness/harness.ts";
-export { InboxDoc, type InboxItem, type InboxState } from "./harness/inbox.ts";
+} from "./harness/documents/agent.ts";
+export { InboxDoc, type InboxItem, type InboxState } from "./harness/documents/inbox.ts";
 export {
 	type CompactionFailure,
 	type CompactionStatus,
@@ -51,12 +55,35 @@ export {
 	type RunFailure,
 	type RunFailureReason,
 	type ToolSlot,
-} from "./harness/live.ts";
-export { ProviderDoc, type ProviderState } from "./harness/provider.ts";
-export { createRegistry } from "./harness/registry.ts";
-export { registryReader } from "./harness/registry-reader.ts";
-export type { BlockedReason } from "./harness/scheduler.ts";
-export type { TaskGraph, TaskGraphNode, TaskGraphState, TaskGraphWatch } from "./harness/task-graph.ts";
+} from "./harness/documents/live.ts";
+export { ProviderDoc, type ProviderState } from "./harness/documents/provider.ts";
+export { UsageDoc, type UsageState } from "./harness/documents/usage.ts";
+export {
+	defineExtension,
+	defineTool,
+	hook,
+	hookTask,
+	section,
+	wrapSection,
+	wrapTool,
+} from "./harness/extensions/define.ts";
+export { createRegistry } from "./harness/extensions/registry.ts";
+export { registryReader } from "./harness/extensions/registry-reader.ts";
+export { DEFAULT_HARNESS_IDENTITY, Harness } from "./harness/harness.ts";
+export {
+	type CompactionCheckpoint,
+	type CompactionInput,
+	CompactionTask,
+	type SummaryRequest,
+} from "./harness/model-requests/compaction.ts";
+export {
+	type GenerationCheckpoint,
+	type GenerationInput,
+	type GenerationResult,
+	GenerationTask,
+} from "./harness/model-requests/generation.ts";
+export type { BlockedReason } from "./harness/scheduling/scheduler.ts";
+export type { TaskGraph, TaskGraphNode, TaskGraphState, TaskGraphWatch } from "./harness/scheduling/task-graph.ts";
 export { DURABLE_TELEMETRY_SCHEMA } from "./harness/telemetry.ts";
 export {
 	NestedCallDoc,
@@ -65,14 +92,7 @@ export {
 	type ToolTaskCheckpoint,
 	type ToolTaskInput,
 	type ToolTaskResult,
-} from "./harness/tool.ts";
-export {
-	ConversationTranscript,
-	type ConversationTranscriptOptions,
-	type EntryLoader,
-	type TranscriptItem,
-	type TranscriptView,
-} from "./harness/transcript.ts";
+} from "./harness/tool-calls/tool.ts";
 export type {
 	AfterFailedRun,
 	AfterToolsDecision,
@@ -139,20 +159,8 @@ export type {
 	Wrap,
 	YieldDecision,
 } from "./harness/types.ts";
-export { UsageDoc, type UsageState } from "./harness/usage.ts";
-export type { ConversationView, ConversationWindow } from "./harness/view.ts";
 export { createSession } from "./session/session.ts";
-export {
-	defineSignal,
-	type SignalDefinition,
-	type SignalKey,
-	type SignalResult,
-	type SignalState,
-	type SignalToken,
-	SubmissionSettled,
-} from "./signals.ts";
 export { MemoryStorage } from "./storage/memory.ts";
-export { defineTask } from "./tasks.ts";
 export type {
 	CheckpointInfo,
 	CommitChange,

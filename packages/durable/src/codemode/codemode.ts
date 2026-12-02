@@ -49,11 +49,11 @@ import type {
 } from "@nycode/codemode/portable";
 import { CODEMODE_SOURCE_GRAMMAR, parseCodemodeSource } from "@nycode/codemode/source";
 import { obj, type Static, str } from "@nycode/schema";
-import { defineDoc } from "../documents.ts";
+import { defineDoc } from "../definitions/documents.ts";
 import type { ExecutionEnv } from "../env/index.ts";
 import { errorMessage } from "../errors.ts";
-import { defineExtension, defineTool, section } from "../harness/define.ts";
-import { NestedCallDoc, type ToolTaskInput } from "../harness/tool.ts";
+import { defineExtension, defineTool, section } from "../harness/extensions/define.ts";
+import { NestedCallDoc, type ToolTaskInput } from "../harness/tool-calls/tool.ts";
 import type {
 	Extension,
 	NestedToolExecutionResult,
@@ -61,7 +61,7 @@ import type {
 	ToolExecutionResult,
 	ToolRegistration,
 } from "../harness/types.ts";
-import { rankDocuments } from "../search.ts";
+import { rankDocuments } from "../tool-search/ranking.ts";
 import type { JsonObject } from "../types.ts";
 import {
 	codemodeDescription,

@@ -8,7 +8,7 @@ import { IDBKeyRange as FakeIDBKeyRange, IDBObjectStore as FakeIDBObjectStore, I
 import { describe, expect, it, vi } from "vitest";
 import { idFromNumber } from "../src/ids.ts";
 import { IndexedDbStorage } from "../src/storage/indexeddb.ts";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import type {
 	CommitResult,
 	ConversationId,

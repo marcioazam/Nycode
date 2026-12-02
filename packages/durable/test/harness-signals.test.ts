@@ -17,7 +17,7 @@ import {
 import { bigint, bytes, int, obj, str } from "@nycode/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { openNodeSqliteStorage } from "../src/storage/sqlite/node.ts";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import { ControlledStorage, context } from "./session-support.ts";
 import { aborted, abortedWith, completed, eventually, openTasks } from "./task-support.ts";
 

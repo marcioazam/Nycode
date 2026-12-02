@@ -11,13 +11,13 @@ import { int, str } from "../../src/contracts/index.ts";
 import { isChordError } from "../../src/data/index.ts";
 import { openNodeSqliteDatabase } from "../../src/sqlite/node.ts";
 import { Batch } from "../../src/state/internal.ts";
+import { importStore } from "../../src/store/archive/import.ts";
 import { sqliteBackend } from "../../src/store/backend.ts";
 import { changeDocument, createDocument, findDocument, retireDocument } from "../../src/store/engine.ts";
-import { importStore } from "../../src/store/import.ts";
 import type { StagedWrite, Step } from "../../src/store/step.ts";
 import { type ChordStore, openStore, type Store } from "../../src/store/store.ts";
-import { defineTable } from "../../src/store/table.ts";
-import { stageTable } from "../../src/store/table-writes.ts";
+import { defineTable } from "../../src/store/tables/table.ts";
+import { stageTable } from "../../src/store/tables/table-writes.ts";
 import { exported, faultyStore, holdNextCommit, metered, rejection } from "../support/fixtures.ts";
 
 const ADDRESS = { namespace: "chord", owner: "app.store", kind: "notes", key: "" };

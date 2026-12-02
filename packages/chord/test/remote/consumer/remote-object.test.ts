@@ -13,7 +13,7 @@ import {
 	type Reference,
 	type RefIn,
 } from "../../../src/host/index.ts";
-import { resolveWatchable } from "../../../src/host/reference.ts";
+import { resolveWatchable } from "../../../src/host/reference/reference.ts";
 import { type Link, memoryLinkPair } from "../../../src/link/index.ts";
 import { jsonPart, wireError } from "../../../src/link/internal.ts";
 import { RemoteObject } from "../../../src/remote/consumer/remote-object.ts";

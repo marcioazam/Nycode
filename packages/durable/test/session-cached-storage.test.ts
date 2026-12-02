@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { idFromNumber } from "../src/ids.ts";
 import { CachedStorage } from "../src/session/cached-storage.ts";
 import { MemoryStorage } from "../src/storage/memory.ts";
-import { commitWrites } from "../src/testing/commit-writes.ts";
+import { commitWrites } from "../src/testing/storage/commit-writes.ts";
 import type { ConversationId, StorageWrite, TaskId, TaskRecord } from "../src/types.ts";
 import { context } from "./session-support.ts";
 

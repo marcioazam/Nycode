@@ -5,12 +5,12 @@ import type { Draft } from "../../../src/delta/index.ts";
 import { defineState, type KeyedHandle, type SingletonHandle, type Tx } from "../../../src/documents/index.ts";
 import type { Staged, Transaction } from "../../../src/documents/internal.ts";
 import type { Self } from "../../../src/host/index.ts";
-import { ChordObject } from "../../../src/host/object.ts";
-import { query } from "../../../src/store/query.ts";
+import { ChordObject } from "../../../src/host/object/object.ts";
+import { query } from "../../../src/store/queries/query.ts";
 import type { StagedWrite as StoreStaged } from "../../../src/store/step.ts";
 import type { ChordStore } from "../../../src/store/store.ts";
-import { defineTable } from "../../../src/store/table.ts";
-import type { TableOf } from "../../../src/store/table-handle.ts";
+import { defineTable } from "../../../src/store/tables/table.ts";
+import type { TableOf } from "../../../src/store/tables/table-handle.ts";
 import {
 	delivered,
 	framesOf,

@@ -7,7 +7,7 @@
  */
 import type { ImageContent, TextContent } from "@nycode/ai";
 import type { CodemodeOutputItem, CodemodeResult } from "@nycode/codemode/portable";
-import { fromBase64 } from "../tools/image-processor.ts";
+import { fromBase64 } from "../tools/image-input/image-processor.ts";
 
 type Item = TextContent | ImageContent;
 

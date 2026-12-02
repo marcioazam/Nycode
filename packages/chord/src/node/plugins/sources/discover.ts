@@ -9,7 +9,7 @@ import type { Dirent } from "node:fs";
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Context } from "../../../context/index.ts";
-import { isPluginName } from "../../../host/staging.ts";
+import { isPluginName } from "../../../host/reload/staging.ts";
 
 /** A root plugins are listed in: a path, or a path marked `required` (a plugin of it failing at `load` is fatal). */
 export type PluginRoot = string | { readonly path: string; readonly required?: boolean };

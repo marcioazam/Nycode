@@ -48,8 +48,8 @@ import {
 	type Upstream,
 } from "../remote/internal.ts";
 import { Batch, type BatchError } from "../state/internal.ts";
-import type { ArchivePart } from "../store/archive.ts";
-import { exportHostData, type HostDataCounts, type HostImportOptions } from "../store/host-data.ts";
+import type { ArchivePart } from "../store/archive/archive.ts";
+import { exportHostData, type HostDataCounts, type HostImportOptions } from "../store/archive/host-data.ts";
 import type { ChordStore, Store } from "../store/store.ts";
 import {
 	type ChordMetrics,
@@ -63,24 +63,19 @@ import {
 	untraced,
 } from "../telemetry.ts";
 import type { Watchable } from "../watch.ts";
-import { Activity, type ActivityCounts } from "./activity.ts";
-import { type Attempt, notLive } from "./attempt.ts";
-import { Backoff } from "./backoff.ts";
-import { type Caller, type Ctx, withLinkedAbortSignal } from "./ctx.ts";
-import { Destination, type Placed } from "./destination.ts";
-import { HostEvents } from "./events.ts";
+import { RevocationKeys, type RevokedBy } from "./admission/revocation.ts";
+import { type Caller, type Ctx, withLinkedAbortSignal } from "./call-context/ctx.ts";
+import { type RootOptions, RootScopes } from "./call-context/root.ts";
 import type { Facet } from "./facet.ts";
 import { deleteFrom, HostDataGate, type HostDataSite, importInto } from "./host-data.ts";
-import { contributionOf } from "./members.ts";
-import type { CloseFailed } from "./native.ts";
-import { ChordObject, type Holder, type ReloadFate, type Served } from "./object.ts";
-import { chainAttempts, OldWork } from "./old-work.ts";
-import { type Presence, References } from "./presence.ts";
-import { Binding, type CheckedParams, type Held, type Reference, type Target } from "./reference.ts";
-import { ReloadCycles } from "./reload-cycle.ts";
-import { RevocationKeys, type RevokedBy } from "./revocation.ts";
-import { type RootOptions, RootScopes } from "./root.ts";
-import { Route, type RouteHandle, type RouteOptions } from "./route.ts";
+import { HostEvents } from "./members/events.ts";
+import { contributionOf } from "./members/members.ts";
+import { type Attempt, notLive } from "./object/attempt.ts";
+import type { CloseFailed } from "./object/native.ts";
+import { ChordObject, type Holder, type ReloadFate, type Served } from "./object/object.ts";
+import { Binding, type CheckedParams, type Held, type Reference, type Target } from "./reference/reference.ts";
+import { chainAttempts, OldWork } from "./reload/old-work.ts";
+import { ReloadCycles } from "./reload/reload-cycle.ts";
 import {
 	addStaged,
 	checkPluginNames,
@@ -94,9 +89,14 @@ import {
 	type StagedRegistry,
 	type StagingHost,
 	stagePlugin,
-} from "./staging.ts";
-import { UnboundIndex, type UnboundRequest } from "./unbound.ts";
-import { UnboundClock, type UnboundLong } from "./unbound-clock.ts";
+} from "./reload/staging.ts";
+import { Backoff } from "./routines/backoff.ts";
+import { Destination, type Placed } from "./routing/destination.ts";
+import { Route, type RouteHandle, type RouteOptions } from "./routing/route.ts";
+import { UnboundIndex, type UnboundRequest } from "./routing/unbound.ts";
+import { UnboundClock, type UnboundLong } from "./routing/unbound-clock.ts";
+import { Activity, type ActivityCounts } from "./status/activity.ts";
+import { type Presence, References } from "./status/presence.ts";
 import { uuidv7 } from "./uuid.ts";
 
 /** What `createHost` takes; `R` is the app's revocation type (JSON). */

@@ -174,7 +174,7 @@ history; only for owner and full guests). TUI: no docked workspace; open it in t
 `/downloads` lists `files` send calls as well as old `send_file` calls.
 
 **Open question: old names.** Durable stores tool names in the `nycode.agent` selections (`tools`,
-`packages/durable/src/harness/agent.ts`), and pending calls resolve by exact name (`packages/durable/src/harness/tool.ts:210`).
+`packages/durable/src/harness/documents/agent.ts`), and pending calls resolve by exact name (`packages/durable/src/harness/tool-calls/tool.ts:210`).
 Subagents store `"send_file"` in their tool list (`CODING_TOOLS`, `plugins/subagents/tools.ts:31`), and models copy
 calls from their history. An alias in the subagent registry is therefore not enough. Either keep `send_file` registered
 as a hidden compatibility tool (old arguments, unsafe replay, not offered to new configurations), or migrate the

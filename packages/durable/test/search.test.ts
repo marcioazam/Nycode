@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rankDocuments, type SearchDocument, tokenize } from "../src/search.ts";
+import { rankDocuments, type SearchDocument, tokenize } from "../src/tool-search/ranking.ts";
 
 function doc(name: string, text: string, namespaceText?: string): SearchDocument {
 	return namespaceText === undefined ? { name, text } : { name, text, namespaceText };

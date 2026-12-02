@@ -28,7 +28,7 @@ import {
 } from "@nycode/durable";
 import { obj } from "@nycode/schema";
 import { afterEach, describe, expect, it } from "vitest";
-import { endRun } from "../src/harness/live.ts";
+import { endRun } from "../src/harness/documents/live.ts";
 import { openNodeSqliteStorage } from "../src/storage/sqlite/node.ts";
 import { allEntries, type ChatSetup, chatSetup, openChat, textOf } from "./chat-support.ts";
 import { context } from "./session-support.ts";

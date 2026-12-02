@@ -23,8 +23,8 @@ import {
 	type ShellOutputWindow,
 } from "../src/env/index.ts";
 import { NodeExecutionEnv } from "../src/env/node.ts";
-import { withFileMutationQueue } from "../src/tools/file-mutation-queue.ts";
-import { detectSupportedImageMimeType } from "../src/tools/image.ts";
+import { withFileMutationQueue } from "../src/tools/file-operations/file-mutation-queue.ts";
+import { detectSupportedImageMimeType } from "../src/tools/image-input/image-format.ts";
 import {
 	createBashTool,
 	createEditTool,

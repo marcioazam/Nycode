@@ -8,7 +8,7 @@ import type { Principal } from "../../data/index.ts";
 import { defineFacet, type Facet, type Host } from "../../host/index.ts";
 import { Http, type HttpRequest, type HttpResponse } from "../http/index.ts";
 import type { Plugins, RolloutStep } from "../plugins/index.ts";
-import { scriptsFacet } from "./current.ts";
+import { scriptsFacet } from "./serving/current.ts";
 import { SurfaceBuild, type SurfaceBuilt } from "./surface-build.ts";
 
 /** What `tuiSurface` takes. */

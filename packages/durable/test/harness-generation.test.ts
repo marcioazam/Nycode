@@ -26,7 +26,7 @@ import {
 	wrapSection,
 } from "@nycode/durable";
 import { describe, expect, it } from "vitest";
-import { resolveSettings } from "../src/harness/agent.ts";
+import { resolveSettings } from "../src/harness/documents/agent.ts";
 import type { SessionImpl } from "../src/session/session.ts";
 import { allEntries, type ChatSetup, chatSetup, openChat, textOf, unanswered, waitFor } from "./chat-support.ts";
 import { addSection } from "./harness-support.ts";

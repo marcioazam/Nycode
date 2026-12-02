@@ -25,7 +25,7 @@ packages/* | (earendil-works|badlogic)/pi(-mono)?(/(issues|pull|discussions)/\d+
 
 # the migration from the pre-migration harness: its tests carry the origin names on purpose (the code itself is exempt in residuo.py).
 packages/coding-agent/test/extensions-discovery.test.ts | @mariozechner/pi-coding-agent | compat | proves the legacy module name is not resolved
-packages/coding-agent/test/suite/regressions/11156-nycode-ai-models-virtual-module.test.ts | @mariozechner | compat | proves the legacy scope is gone
+packages/coding-agent/test/suite/regressions/extensions/loading/11156-nycode-ai-models-virtual-module.test.ts | @mariozechner | compat | proves the legacy scope is gone
 packages/coding-agent/test/harness/extensions/headless-lean/index.test.ts | # Working contract \(pi\) | compat | the headless-lean extension still accepts the origin contract title
 packages/coding-agent/src/extensions/headless-lean/index.ts | \(pi\)|\(\?:pi|nycode\) | compat | the headless-lean extension still accepts the origin contract title
 packages/coding-agent/test/harness/core/resources/builtin-instructions.test.ts | \(pi\) | compat | same title, tested

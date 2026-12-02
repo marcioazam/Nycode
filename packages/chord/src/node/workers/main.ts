@@ -20,8 +20,8 @@ import {
 	envelope,
 	type FromWorker,
 	type ToWorker,
-} from "./control.ts";
-import { processLock } from "./lock.ts";
+} from "./coordination/control.ts";
+import { processLock } from "./coordination/lock.ts";
 
 /** What the app's function gets. */
 export type WorkerStart = {

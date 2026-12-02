@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import todoExtension from "../examples/extensions/todo.ts";
+import todoExtension from "../examples/extensions/tools/todo.ts";
 import type {
 	ExtensionAPI,
 	ExtensionContext,

@@ -23,8 +23,14 @@ import type { Plugins, RolloutHost, RolloutStep } from "../plugins/plugins.ts";
 import type { PluginScript } from "../plugins/runtime.ts";
 import type { BaseInputs } from "../plugins/scripts/base-inputs.ts";
 import { buildWorkerBase, type WorkerBase } from "./base.ts";
-import { type CrossedError, type CrossedReport, type FromWorker, uncrossed, uncrossedReport } from "./control.ts";
-import { clearStaleLock } from "./lock.ts";
+import {
+	type CrossedError,
+	type CrossedReport,
+	type FromWorker,
+	uncrossed,
+	uncrossedReport,
+} from "./coordination/control.ts";
+import { clearStaleLock } from "./coordination/lock.ts";
 import { type Exit, WorkerProcess } from "./process.ts";
 
 /** What `createWorkers` takes. `kind`, `entry`, `execArgv` and `env` are bootstrap; the functions are called per use. */

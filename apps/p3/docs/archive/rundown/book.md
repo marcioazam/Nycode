@@ -102,7 +102,7 @@ jobs."*
 The types say the same:
 
 ```ts
-// BUILT · packages/chord/src/host/attempt.ts (excerpt)
+// BUILT · packages/chord/src/host/object/attempt.ts (excerpt)
 export type Factory<C extends Contract, P extends Principal = Principal> = ShapeOf<C>["kind"] extends "local"
 	? (params: ParamsOf<C>, self: keyof ParamsOf<C> extends never ? StoreSelf<P> : Self<P>) => Implementation<C, Ctx<P>>
 	: (params: ParamsOf<C>, principal: P, self: Self<P>) => Implementation<C, Ctx<P>>;

@@ -1,6 +1,6 @@
 import { type JsonValue, track } from "@nycode/chord/delta";
 import { describe, expect, it } from "vitest";
-import { assignJson } from "../src/harness/json.ts";
+import { assignJson } from "../src/harness/model-requests/assign-json.ts";
 
 type Doc = { message?: JsonValue };
 

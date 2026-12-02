@@ -86,3 +86,16 @@ packages/tui/test/image/terminal-image.test.ts:file:///home/user/README\.md
 scripts/fork/post.sh:marcioazam/nycode
 packages/env/test/ssh/ssh-fake-host.test.ts:rejects\.toThrow\(/home/i\)
 packages/coding-agent/docs/extensions.md:github\.com/marcioazam/nycode/blob/main/packages/
+# Same epic, layouts of coding-agent examples and test/suite and docs that name the moved paths. Every line was already
+# at the base commit: upstream author's public machine paths, the public GitHub handle, Emscripten's virtual home
+# directory in the generated Doom build, and fake home paths of a regression test; verified benign.
+apps/p2/docs/p3-reviews/v2-review-astra.md:/home/badlogic/nycode-private/node_modules/
+apps/p3/docs/archive/coding-flow/index.html:marcioazam/nycode on GitHub
+apps/p3/docs/archive/status-2026-11-13.md:/home/badlogic/chord-notes/research/
+apps/p3/docs/slices/01-base-and-sessions.md:/home/badlogic/chord-notes/research/
+apps/p3/docs/slices/04-admission.md:/home/badlogic/chord-notes/research/
+apps/p3/docs/slices/11-questions.md:/home/badlogic/chord-notes/research/
+apps/p3/docs/slices/26-release.md:/home/badlogic/chord-notes/research/
+packages/coding-agent/examples/extensions/overlays/doom-overlay/doom/build/doom.js:FS\.mkdir\("/home/web_user"\)
+packages/coding-agent/examples/extensions/prompts-and-resources/dynamic-resources/dynamic.json:raw\.githubusercontent\.com/marcioazam/nycode/main/
+packages/coding-agent/test/suite/regressions/tools/find/6104-find-root-relativization.test.ts:"/home/user/

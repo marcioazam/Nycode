@@ -16,7 +16,7 @@ import {
 } from "@nycode/durable";
 import { obj } from "@nycode/schema";
 import { describe, expect, it } from "vitest";
-import { agentHooks, resolveAgent, resolveSettings } from "../src/harness/agent.ts";
+import { agentHooks, resolveAgent, resolveSettings } from "../src/harness/documents/agent.ts";
 import { context } from "./session-support.ts";
 
 type AppTool = ToolRegistration & { readonly snippet?: string };

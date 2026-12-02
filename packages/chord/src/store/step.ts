@@ -2,9 +2,9 @@
 // before the queue (serialized, rule 8), applied inside the step, returning the writes it recorded.
 
 import type { SqliteExecutor, SqliteValue } from "../sqlite/index.ts";
-import type { IdAllocator } from "./allocator.ts";
 import type { TableRecord } from "./catalog.ts";
-import type { StoreWrite } from "./writes.ts";
+import type { IdAllocator } from "./commits/allocator.ts";
+import type { StoreWrite } from "./commits/writes.ts";
 
 /**
  * Where a staged write goes in its commit: retirements, creations, then everything else, each phase in staging order.

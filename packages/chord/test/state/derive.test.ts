@@ -4,7 +4,7 @@ import { arr, int, local, method, obj, str } from "../../src/contracts/index.ts"
 import { applyImmutable, type Op } from "../../src/delta/index.ts";
 import { defineState, type SingletonHandle } from "../../src/documents/index.ts";
 import type { Self } from "../../src/host/index.ts";
-import { ChordObject } from "../../src/host/object.ts";
+import { ChordObject } from "../../src/host/object/object.ts";
 import type { JsonValue } from "../../src/json.ts";
 import { mapShared } from "../../src/state/index.ts";
 import { Batch, Derive, Source, type Subscriber } from "../../src/state/internal.ts";

@@ -1,7 +1,7 @@
 // The keys of the Session line: what a commit writes and a job reads, so a read of an unpublished write waits for it.
 import type { Context } from "@nycode/chord/context";
 import type { JsonValue } from "@nycode/chord/json";
-import { addressId } from "../documents.ts";
+import { addressId } from "../definitions/documents.ts";
 import type {
 	CommitResult,
 	ConversationId,

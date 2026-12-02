@@ -15,7 +15,7 @@ import { MAX_PENDING_OPS } from "../../../src/delta/pending.ts";
 import { defineState } from "../../../src/documents/index.ts";
 import { RETENTION_MS, Residency } from "../../../src/documents/keyed/residency.ts";
 import { createHost, defineFacet, type HostError, type StoreSelf } from "../../../src/host/index.ts";
-import { ChordObject } from "../../../src/host/object.ts";
+import { ChordObject } from "../../../src/host/object/object.ts";
 import {
 	defineJob,
 	type JobHandle,
