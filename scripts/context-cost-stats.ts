@@ -148,9 +148,9 @@ function countIdleSlots(gapMs: number | undefined, observedMs = Number.POSITIVE_
 	}
 }
 
-/** Tokens each planner would remove, one sample per compaction. `unified` is the cache-expired stepped plan. */
-const replay: Record<"unified" | "microcompact" | "shake" | "pruneToolResults", number[]> = {
-	unified: [],
+/** Tokens each planner would remove, one sample per compaction. `stepped` is the cache-expired plan of `compaction.microcompact.mode`. */
+const replay: Record<"stepped" | "microcompact" | "shake" | "pruneToolResults", number[]> = {
+	stepped: [],
 	microcompact: [],
 	shake: [],
 	pruneToolResults: [],
@@ -169,7 +169,7 @@ function replayPruning(segment: Array<{ id: string; message: Message }>): void {
 	} as unknown as SessionProjection;
 	const sum = (values: number[]): number => values.reduce((a, b) => a + b, 0);
 	const branch = segment.map((item, i) => ({ type: "message", id: item.id, message: messages[i] }));
-	replay.unified.push(
+	replay.stepped.push(
 		planMicrocompaction(
 			branch as unknown as SessionEntry[],
 			resolveMicrocompactConfig({ mode: "client" }, {}),

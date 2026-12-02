@@ -175,7 +175,7 @@ test("rejects an invalid --days and a missing sessions directory", () => {
 	assert.match(missing.stderr, /Sessions directory not found/);
 });
 
-test("reports what the warmer did before a pause miss, idle continuation and the unified planner", () => {
+test("reports what the warmer did before a pause miss, idle continuation and the stepped planner", () => {
 	const dir = mkdtempSync(join(tmpdir(), "nycode-context-cost-"));
 	try {
 		const sessionDir = join(dir, "--proj-demo--");
@@ -216,8 +216,8 @@ test("reports what the warmer did before a pause miss, idle continuation and the
 			],
 		);
 		assert.equal(report.idleContinuation[1].probability, 0.5);
-		// 25000 tokens of read minus the 40-token notice that replaces it.
-		assert.equal(report.pruningReplay.planners.unified.total, 24_960);
+		// 25000 tokens of read minus the 19-token notice that replaces it.
+		assert.equal(report.pruningReplay.planners.stepped.total, 24_981);
 	} finally {
 		rmSync(dir, { recursive: true });
 	}
