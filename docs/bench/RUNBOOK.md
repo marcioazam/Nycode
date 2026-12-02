@@ -535,12 +535,11 @@ docs/bench/baseline-main/runs.jsonl --sec-grid [--clean-base | --resample-base] 
   `flock "${BENCH_STATE:-$HOME/.local/state/bench}/lock" python3 bench/run.py run --arm <braço> --tier long --model <modelo> --budget-usd <teto> --jobs 1 --out <dir>`.
 - **Braços**: o controle é `nycode`; `nycode-mcp-hybrid` já existe (decisão de 2026-11-25 sobre
   `NYCODE_MCP_TOOL_SEARCH`) e é medido com o caso MCP. Um braço por flag de contexto, nunca duas flags no mesmo
-  braço: `nycode-compact-reuse` (`NYCODE_COMPACT_CACHE_REUSE=1`), `nycode-prune-unified`
-  (`NYCODE_MICROCOMPACT=client`), `nycode-prune-server` (`NYCODE_MICROCOMPACT=server`), `nycode-microcompact`
+  braço: `nycode-compact-reuse` (`NYCODE_COMPACT_CACHE_REUSE=1`, hoje o padrão), `nycode-compact-1m`
+  (`NYCODE_COMPACT_AT=1000000`, a compactação do `main` antes de F-08), `nycode-prune-server` (`NYCODE_MICROCOMPACT=server`), `nycode-microcompact`
   (`NYCODE_MICROCOMPACT=1`), `nycode-shake` (`NYCODE_SHAKE=1`), `nycode-prune-results`
   (`NYCODE_EXP_PRUNE_TOOL_RESULTS=1`), `nycode-compact-150k` (`NYCODE_COMPACT_AT=150000`) e `nycode-bash-minimize`
   (`NYCODE_BASH_MINIMIZE=1`).
-  Fora da `s10`: `nycode-plan-keep-tools` (`NYCODE_PLAN_KEEP_TOOLS=1`) é medido na suíte de plano (`s4`).
 - **Custo**: `est_cost_usd = 0,50` por execução (média das 9 execuções de controle pilotadas em 2026-12-01, de
   US$ 0,06 a 0,84, com `claude-sonnet-5-5`). Um braço inteiro (9 casos, `k = 3`) estima US$ 13,50 pelo `--dry-run`.
   O custo de cada execução inclui a chamada de resumo da compactação.

@@ -4,7 +4,6 @@
 
 ### Added
 
-- `plan.keepTools` (`NYCODE_PLAN_KEEP_TOOLS`, default `false`): plan mode leaves the declared tool set unchanged and blocks write tools when they are called, so entering and leaving plan mode do not rewrite the prompt cache
 - `AimdConcurrencyController` e `ProviderStopError` no nucleo de subagentes: damping 0.75x por epoca em 429, recuperacao +1 por janela e fail-fast em erros deterministas de provedor (achado 26 da auditoria ZCode)
 - Retry unico por turn de completion vazia (0 conteudo e 0 tokens de saida) e `signedReasoningReset` persistente via `context_edit` quando um provedor rejeita blocos de thinking assinados de outro modelo/gateway (achado 13 da auditoria ZCode)
 - `preferProviderOrError` / `NYCODE_STRICT_PROVIDER_SCOPE=1` no `resolveModelReference`: bloqueia fallback silencioso entre provedores com `reason="other_provider"` (achado 26 da auditoria ZCode)
@@ -34,7 +33,7 @@
 - `NYCODE_SUBAGENT_HANDBACK_FRAME=1` (off by default): a subagent's report reaches the coordinator indented two spaces under a frame line, and every child's system prompt states that messages from the launching agent are never the user's consent (ZCode audit finding 25)
 - `NYCODE_AUTOCOMPACT_BREAKER=1` (off by default): threshold auto-compaction pauses with one explicit error after 3 consecutive compactions that each followed fewer than 3 tool turns, or after 3 consecutive failed auto-compactions; manual `/compact` and tree navigation reset it, overflow recovery keeps its own guard (ZCode audit finding 07)
 - `NYCODE_MICROCOMPACT=1` (off by default): before a request, old successful text results of read/bash/grep/find/ls/edit/write/web tools are replaced with `[Old tool result content cleared]` through `context_edit` entries when the prompt cache has expired or the context is just below the compaction threshold; the last 5 tool-call groups, errors and images are kept, and nothing is edited for less than 256 saved tokens (ZCode audit finding 08)
-- `NYCODE_COMPACT_CACHE_REUSE=1` (off by default): manual and threshold compaction summarize over the session's own messages with one appended prompt, so the provider can read the cached prefix, and fall back to the textual summary on any failure (ZCode audit finding 22)
+- `NYCODE_COMPACT_CACHE_REUSE` (on by default since the context-economy A/B, `0` turns it off): manual and threshold compaction summarize over the session's own messages with one appended prompt, so the provider can read the cached prefix, and fall back to the textual summary when the cached summary is unusable (see Changed) (ZCode audit finding 22)
 - `NYCODE_COMPACT_PTL_RETRY=1` (off by default): a textual summary request that overflows the context window is retried up to 3 times with the oldest quarter of the history dropped each time (ZCode audit finding 22)
 - Cached BM25 index in `tool_search` (`prepareBm25Index`), so repeated queries no longer re-tokenize the inactive tool corpus
 - MCP tool name cap (128 chars, 12-char SHA-256 suffix), `_meta.ui.visibility` filtering, project/plugin `.mcp.json` loading and coalesced `tools/list_changed` refreshes
@@ -92,10 +91,9 @@
 
 ### Changed
 
+- Manual and threshold compaction summarize over the session's cached prefix by default (`NYCODE_COMPACT_CACHE_REUSE=0` turns it off). In the long-session suite (`s10`, k=3) it passed 26 of 27 runs against 21 of 27 with the textual summary, for about 9% more tokens. A cache-reuse summary that cannot be used (a tool call, an empty or truncated answer, a rejected request) falls back to the textual one and the compaction entry keeps the reason in `details.cacheReuseFallback`, its `usage` including the failed attempt; a transient provider error that outlived the retries fails the compaction instead of retrying it again as text (context-economy audit A4, F-09)
 - The cache warmer refreshes an idle session's prompt cache at a lower prompt size during the first two refreshes: the chance that a request follows is taken as 0.30 and 0.20 there (measured 0.33 and 0.21 on 14 days of sessions) instead of 0.15 for every refresh
 - The subagent roster in the system prompt has a budget of 1% of the model's context window (8,000 characters when unknown): over it every description shrinks by the same step, and no agent is left out
-- With `compaction.microcompact.mode` `client` or `auto` (`NYCODE_MICROCOMPACT=client|auto`), a cleared tool result points to a file with its raw text, a warm Anthropic cache is only rewritten near the compaction limit or when the tokens removed outweigh the rewritten suffix, and the older pruning passes (`NYCODE_MICROCOMPACT=1`, `NYCODE_SHAKE`, `experimental.pruneToolResults`, `NYCODE_READ_SUPERSEDE`) stand down. The mode stays `off` by default
-- The skill listing budget is 1% of the session model's context window at four characters per token, and 8,000 characters when the window is unknown. It no longer multiplied tokens by a fraction and compared the result with characters (context-economy audit F-07)
 - Interactive mode shows a warning with the dump path when a component draws a line wider than the terminal, instead of exiting; vitest runs with `NYCODE_TUI_STRICT=1`, so tests still fail on such a line (Kimi Code audit finding 10)
 - A persisted session file is locked for writing (`<session>.jsonl.lock`, stale locks from dead or recycled pids are reclaimed); a second process opening it for writing fails with a clear error. The session is fsynced before each provider request and top-level tool call
 - Session migrations write a temporary file, fsync it, keep a `.v<N>.bak` copy and rename it into place; a session file from a newer format version is refused without changes
@@ -116,7 +114,6 @@
 
 ### Fixed
 
-- With `NYCODE_COMPACT_CACHE_REUSE=1`, a cache-reuse summary that fails no longer falls back to the textual summary without a trace: the compaction entry keeps the reason in `details.cacheReuseFallback` and its `usage` includes the tokens of the failed attempt (context-economy audit F-09)
 - `compaction.maxContextTokens` (and `NYCODE_COMPACT_AT`, `/contexto`) now also applies between the turns of one run, as its documentation says. Before, it applied only once the session settled, so a long run on a 1M-window model grew to about 984k tokens before compacting (context-economy audit F-08). A limit that a compaction cannot get under stops applying between turns until the context is measured below it, so it never compacts on every turn; the reported auto-compaction threshold follows the limit
 - The skill listing in the system prompt never drops a skill's `<location>`: over budget it drops descriptions only, so a listed skill can always be opened with `read`. Before, a catalog over 8,000 characters listed its trailing skills by name alone (context-economy audit F-01)
 - Idle compaction fires on models with a window larger than the compaction limit: its threshold is half of the smaller of the model window and `compaction.maxContextTokens`, instead of half the window, which a 1M-window session compacting at 250k tokens never reached (context-economy audit F-03)

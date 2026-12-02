@@ -210,16 +210,10 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 
 	const registeredTools = (): Set<string> => new Set((nycode.getAllTools?.() ?? []).map((tool) => tool.name));
 
-	/**
-	 * `plan.keepTools`: the declared tool set stays as it is and the `tool_call` guard below is what blocks, so
-	 * entering and leaving plan mode do not rewrite the prompt cache (context-economy audit A6.2).
-	 */
-	const keepTools = (): boolean => resolveNycodeSettings(nycode.getSettings(), process.env).plan.keepTools;
-
 	function enterPlanTools(ctx?: ExtensionContext): void {
 		savedTools = nycode.getActiveTools();
 		toolsAtSave = registeredTools();
-		if (!keepTools()) nycode.setActiveTools(planActiveTools(ctx));
+		nycode.setActiveTools(planActiveTools(ctx));
 	}
 
 	/** The fixed plan set plus the MCP tools that were active and are read-only (readOnlyHint or the user's list). */
@@ -236,13 +230,8 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 	 * active at entry is not late, and stays out. */
 	function restoreTools(): void {
 		if (savedTools.length === 0) return;
-		const active = nycode.getActiveTools();
-		const target = [...savedTools, ...active.filter((name) => !toolsAtSave.has(name) && !savedTools.includes(name))];
-		// Nothing to put back when the set was never restricted (plan.keepTools): the prompt cache stays as it is.
-		// Compared with what is active now, not with the setting, which may have changed since plan mode began.
-		if (target.length !== active.length || target.some((name, i) => active[i] !== name)) {
-			nycode.setActiveTools(target);
-		}
+		const late = nycode.getActiveTools().filter((name) => !toolsAtSave.has(name) && !savedTools.includes(name));
+		nycode.setActiveTools([...savedTools, ...late]);
 		savedTools = [];
 		toolsAtSave = new Set();
 	}
@@ -318,9 +307,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 		if (planModeEnabled) {
 			ensurePlanFile(ctx);
 			enterPlanTools(ctx);
-			ctx.ui.notify(
-				`Plan mode enabled. Tools: ${(keepTools() ? planActiveTools(ctx) : nycode.getActiveTools()).join(", ")}`,
-			);
+			ctx.ui.notify(`Plan mode enabled. Tools: ${nycode.getActiveTools().join(", ")}`);
 		} else {
 			restoreTools();
 			nycode.sendMessage(
@@ -683,7 +670,7 @@ export default function planModeExtension(nycode: ExtensionAPI): void {
 			// nycode has registered since, so it stays scoped to this branch.
 			savedTools = restored.savedTools ?? nycode.getActiveTools();
 			toolsAtSave = registeredTools();
-			if (!keepTools()) nycode.setActiveTools(planActiveTools(ctx));
+			nycode.setActiveTools(planActiveTools(ctx));
 			// --plan enters plan mode without ever toggling, so nothing has persisted yet
 			// and a /reload would find no snapshot to restore from. Record it now, while
 			// the active set still says what was there before the restriction.

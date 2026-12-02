@@ -21,6 +21,7 @@ import {
 	SummarizationOverflowError,
 } from "../src/core/compaction/compaction.ts";
 import {
+	CacheReuseSummaryError,
 	compactWithCacheReuse,
 	compactWithTrimRetry,
 	isCompactCacheReuseEnabled,
@@ -198,9 +199,25 @@ describe("compactWithCacheReuse", () => {
 		).rejects.toThrow("bad request");
 	});
 
+	it("marks only failures the textual summary can avoid as a fallback", async () => {
+		const signal = new AbortController().signal;
+		// A transient provider error that outlived the retries would hit the textual request too: no fallback.
+		const transient = scriptedStream(() => reply("", { stopReason: "error", errorMessage: "terminated" }));
+		const outage = compactWithCacheReuse(preparation([]), session, request, undefined, signal, transient.streamFn);
+		await expect(outage).rejects.toThrow("terminated");
+		await expect(outage).rejects.not.toBeInstanceOf(CacheReuseSummaryError);
+		// A rejected request may be specific to the session's tools and history: the textual one can still work.
+		const rejected = scriptedStream(() => reply("", { stopReason: "error", errorMessage: "bad request" }));
+		await expect(
+			compactWithCacheReuse(preparation([]), session, request, undefined, signal, rejected.streamFn),
+		).rejects.toBeInstanceOf(CacheReuseSummaryError);
+	});
+
 	it("is gated by its flags", () => {
-		expect(isCompactCacheReuseEnabled({})).toBe(false);
+		// On by default since the context-economy A/B (s10, k=3): 26/27 against 21/27 without it.
+		expect(isCompactCacheReuseEnabled({})).toBe(true);
 		expect(isCompactCacheReuseEnabled({ NYCODE_COMPACT_CACHE_REUSE: "1" })).toBe(true);
+		expect(isCompactCacheReuseEnabled({ NYCODE_COMPACT_CACHE_REUSE: "0" })).toBe(false);
 		expect(isCompactPtlRetryEnabled({})).toBe(false);
 		expect(isCompactPtlRetryEnabled({ NYCODE_COMPACT_PTL_RETRY: "1" })).toBe(true);
 	});

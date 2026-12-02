@@ -113,7 +113,7 @@ export interface NycodeSettings {
 		};
 	};
 	todo: { staleReminder: boolean; sync: boolean; mode: TodoModeSetting };
-	plan: { gate: boolean; keepTools: boolean; readOnlyTools: string[]; profiles: PhaseProfileSettings };
+	plan: { gate: boolean; readOnlyTools: string[]; profiles: PhaseProfileSettings };
 	bash: { mainGuard: { enabled: boolean; timeoutSec: number; capSec: number } };
 	footer: { stats: boolean };
 	editorMode: "normal" | "vim";
@@ -413,7 +413,6 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 		},
 		plan: {
 			gate: pick(BOOLEAN, env.NYCODE_PLAN_GATE, settings.plan?.gate, d.plan.gate),
-			keepTools: pick(BOOLEAN, env.NYCODE_PLAN_KEEP_TOOLS, settings.plan?.keepTools, d.plan.keepTools),
 			readOnlyTools: pick(NAME_LIST, undefined, settings.plan?.readOnlyTools, [...d.plan.readOnlyTools]),
 			profiles: phaseProfiles(settings.plan?.profiles),
 		},

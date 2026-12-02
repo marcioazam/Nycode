@@ -8,16 +8,16 @@ está o código e como foi verificado. O que depende de rodada paga do bench est
 | ação | estado | o que foi feito | onde | verificação |
 |:-|:-|:-|:-|:-|
 | A0 (gate verde) | resolvido no `main` | os PRs #479, #480 e #481 foram integrados enquanto este trabalho rodava; `cross-spawn` está em 7.1.2 nos dois lockfiles | `main` em `0f301c5c5` | gate deste branch |
-| A1 (F-01, F-07) | implementado, padrão | a listagem de skills nunca corta o `<location>`; o orçamento cobre nomes e descrições e vale 1% da janela do modelo a quatro caracteres por token (8.000 caracteres sem janela conhecida) | `core/skills.ts`, `core/system-prompt.ts`, `core/agent-session.ts` | 4 testes novos, vermelhos antes; catálogo real do dono (48 skills): 48 com caminho, 21 com descrição em janela de 200 mil, as 48 em janela de 1M |
+| A1 (F-01, F-07) | F-01 implementado, padrão; F-07 revertido | a listagem de skills nunca corta o `<location>`; o orçamento cobre nomes e descrições e fica em 8.000 caracteres. Fazê-lo seguir a janela somava ~2.600 tokens por requisição em modelo de 1M sem ganho medido, e saiu | `core/skills.ts` | teste novo, vermelho antes; catálogo real do dono (48 skills): 48 com caminho |
 | A2 (F-05) | implementado | relatório nativo: uso por origem, quebras de cache por causa e por provedor, o que o aquecedor fez antes de cada quebra após pausa, chance medida de continuação por tempo parado, composição do prompt, releituras e a reexecução dos planejadores de poda | `scripts/context-cost-stats.ts`; `scripts/stats.ts` passa a somar o uso das entradas de compactação, aquecimento e subagente, antes fora do total | 7 testes em `scripts/context-cost-stats.test.ts` e 1 em `scripts/stats.test.ts` (vermelho antes); o relatório e o parser da auditoria contam as mesmas 393 compactações nas sessões reais |
 | A3 (F-02) | implementado e pilotado | suíte `s10`: oito casos que continuam uma sessão guardada de 120 a 255 mil tokens e um caso MCP; a primeira versão (repositórios grandes) foi reprovada no piloto e removida | ver "Suíte longa" | oráculos, 426 testes do bench, pilotos pagos (cerca de US$ 7 no total) |
-| A4 (F-06) | braço pronto e primeira leitura feita, padrão inalterado | `NYCODE_COMPACT_CACHE_REUSE` já estava implementado; ganhou o braço `nycode-compact-reuse` e dois casos em que o controle compacta | `bench/arms.toml`, `bench/suites/long` | piloto `k = 1` em dois casos; ver "Primeira leitura de A4" e o achado F-09 |
-| A5 (F-04) | implementado atrás da flag existente | poda unificada: o plano escalonado (`compaction.microcompact.mode`, `NYCODE_MICROCOMPACT=client`) grava o texto bruto em disco e deixa o caminho no lugar; com cache quente só poda perto do teto ou quando o que sai supera o sufixo reescrito; enquanto está ligado, as outras quatro podas não rodam | `core/compaction/microcompact.ts`, `core/agent-session.ts` | 5 testes novos; braços `nycode-prune-unified` e `nycode-prune-server` |
+| A4 (F-06) | implementado, padrão | `NYCODE_COMPACT_CACHE_REUSE` passa a valer por padrão (`0` desliga); uma falha transitória do provedor que esgotou as tentativas não cai no resumo textual | `core/compaction/summary-recovery.ts`, `core/agent-session.ts` | rodada A/B `k = 3`: 26 de 27 contra 21 de 27; teste novo, vermelho antes |
+| A5 (F-04) | medido e removido | a poda unificada com ponteiro foi implementada e perdeu na rodada A/B (22 de 27, +13% de custo, 46% mais lenta); o código saiu e as podas antigas ficam como no `main` | — | rodada A/B `k = 3` |
 | A6.1 | implementado, padrão | a chance de continuação em pausa deixou de ser 0,15 fixo: 0,30 no primeiro refresco, 0,20 no segundo, 0,15 depois | `packages/ai/src/cache-warming.ts`, `core/cache-warmer.ts` | teste novo, vermelho antes; números em "Aquecedor de cache" |
-| A6.2 | causa achada na Anthropic; correção atrás de flag | `plan.keepTools` (`NYCODE_PLAN_KEEP_TOOLS`): o modo plano não troca o conjunto de ferramentas declarado e bloqueia na chamada | `extensions/plan-mode/index.ts`, settings | teste novo; ver "Quebras em uso ativo" |
+| A6.2 | causa achada na Anthropic; correção removida | `plan.keepTools` foi implementado, mas sem ganho medido não entra (regra do dono de 2026-12-01); a causa e a correção possível ficam em "Quebras em uso ativo" | — | — |
 | A6.3 (F-03) | implementado, padrão | o limiar da compactação em pausa usa o menor entre a janela do modelo e o teto de compactação | `core/agent-session.ts` | teste novo, vermelho antes |
 | F-08 (novo) | implementado, padrão | o teto `compaction.maxContextTokens` passa a valer também entre os turnos de uma execução | `core/agent-session.ts` (`_compactionWindow`) | 4 testes em `test/suite/agent-session-compaction-limit.test.ts`, 2 vermelhos antes |
-| A7 | braço pronto | `nycode-compact-150k` (`NYCODE_COMPACT_AT=150000`); só passou a ter efeito em execução sem pausa com F-08 | `bench/arms.toml` | espera rodada |
+| A7 | medido, rejeitado | `NYCODE_COMPACT_AT=150000` passou 9 de 27 (perdeu 12 casos); o padrão segue 250 mil | `bench/arms.toml` | rodada A/B `k = 3` |
 | A8 | decisão registrada | minimizador de `bash` e leitura deduplicada seguem desligados; o minimizador ganhou braço | ADR-0011 | espera rodada |
 | A9 | implementado, padrão | o índice de subagentes do prompt tem orçamento como o de skills: nunca omite um agente, encurta as descrições por igual | `extensions/subagent/registry/registry-text.ts` | 4 testes em `test/harness/subagent/roster-budget.test.ts` |
 | A10 | braço e tarefa prontos | `nycode-mcp-hybrid` já existia; a `s10` tem a tarefa que exige MCP | `bench/suites/long` | espera rodada |
@@ -27,28 +27,41 @@ está o código e como foi verificado. O que depende de rodada paga do bench est
 
 Regra do dono: nada vai para o `main` sem ganho de economia medido, nem com perda de acerto ou perda grande de
 desempenho e velocidade. Três rodadas `bench-pr` deram empate: acerto igual, custo com razão de 0,99 a 1,04, a
-primeira requisição igual à do `main` (6,2 mil tokens). A suíte curta do `bench-pr` não chega à compactação, então ela
-não mostra ganho nenhum deste PR; o ganho, se existir, aparece só em sessão longa (`s10`).
+primeira requisição igual à do `main` (6,2 mil tokens). A suíte curta não chega à compactação, então o efeito deste
+PR só aparece em sessão longa. O dono mandou rodar a `s10` inteira e decidir pela recomendação.
 
-| parte | ganho medido | perda medida ou provável | decisão |
-|:-|:-|:-|:-|
-| F-01 `<location>` sempre presente | skills abríveis (defeito) | nenhuma: o caminho custa ~500 tokens só para quem tem catálogo grande | mantém |
-| F-07 orçamento de skills pela janela | nenhum | +2.600 tokens por requisição em modelo de 1M (catálogo do dono) | **ajustado**: o orçamento fica fixo em 8.000 caracteres em todo modelo |
-| F-08 teto dentro da execução | prompt de 255 mil para 18 mil nos casos acima do teto | o piloto perdeu acerto: o resumo textual não guarda as cartas (1 de 2 falhou, o outro só passou relendo a sessão em disco) | **em julgamento**: braço `nycode-compact-1m` reproduz o `main` na rodada A/B |
-| F-03 compactação em pausa em janela de 1M | depende de F-08 | idem | junto com F-08 |
-| A6.1 aquecedor | valor esperado positivo pela medição de 14 dias | refrescos extras quando o usuário não volta | mantém; o `bench-pr` não exercita pausa |
-| A9 índice de subagentes | nenhum hoje (catálogo do dono cabe) | nenhuma | mantém |
-| poda unificada, reuso no resumo, teto de 150 mil, `plan.keepTools` | desligados | nenhuma enquanto desligados | só ligam por padrão se a rodada A/B mostrar economia sem perda de acerto; o que não mostrar sai do PR |
-| `s10`, métricas, custo do resumo no bench, relatório de custo | medição | nenhuma no produto | mantém |
+Rodada A/B (2026-12-01, 20:05 a 22:14): 9 casos, `k = 3`, 5 braços em ordem alternada, 135 execuções, US$ 32,24,
+nenhum erro de infraestrutura. Script e dados: `~/.local/state/bench/ab-context-2026-12-02/` (`run-ab.sh`,
+`<braço>/<caso>-r<rep>/runs.jsonl`).
 
-Rodada A/B agendada (k = 3, nove casos, braços intercalados, teto de US$ 30 por noite, a partir de 2026-12-02):
-`nycode` (este branch), `nycode-compact-1m` (compactação do `main`), `nycode-compact-reuse`, `nycode-prune-unified` e
-`nycode-compact-150k`. Script e resultados: `~/.local/state/bench/ab-context-2026-12-02/`.
+| braço | acerto | casos 7 e 8 (compactam) | custo | tokens | tempo p50 |
+|:-|:-|:-|:-|:-|:-|
+| `nycode-compact-1m` (compactação do `main`) | 22/27 | 1/6 | US$ 5,76 | 10,9 M | 50 s |
+| `nycode` (este branch, teto F-08) | 21/27 | 0/6 | US$ 6,46 | 10,7 M | 50 s |
+| `nycode-compact-reuse` | 26/27 | 5/6 | US$ 7,33 | 11,9 M | 56 s |
+| `nycode-prune-unified` | 22/27 | 2/6 | US$ 7,31 | 11,8 M | 73 s |
+| `nycode-compact-150k` | 9/27 | 0/6 | US$ 5,56 | 6,1 M | 43 s |
+
+Contra `nycode`, o reuso ganha 5 casos e perde nenhum. O custo em dólar depende da ordem (quem roda primeiro escreve o
+cache), por isso a comparação de custo usa tokens. Nos 21 casos que não compactam todos os braços menos o de 150 mil
+empatam em acerto.
+
+| parte | decisão |
+|:-|:-|
+| F-01 `<location>` sempre presente | mantém (defeito; ~500 tokens só para catálogo grande) |
+| F-07 orçamento de skills pela janela | revertido: +2.600 tokens por requisição em 1M sem ganho |
+| F-08 teto dentro da execução e F-03 pausa | mantém: sozinho empata, mas é o que faz a sessão de 1M compactar onde o reuso ganha |
+| reuso no resumo (A4) | padrão; a troca é acerto (+4 de 27 contra o `main`) por ~9% mais tokens, escolhida pelo dono |
+| poda unificada (A5) | removida; as podas antigas ficam |
+| teto de 150 mil (A7) | rejeitado |
+| `plan.keepTools` | removido: sem medição de ganho |
+| A6.1 aquecedor, A9 índice de subagentes | mantêm: valor esperado positivo e neutro, sem efeito no prefixo |
+| `s10`, métricas, custo do resumo no bench, relatório de custo | mantém: medição, sem efeito no produto |
 
 ## O que muda para quem usa (sem flag)
 
-- **Skills.** Em modelo de 200 mil a listagem do dono passa de 8.000 para ~11.900 caracteres e as 48 skills ficam
-  abríveis; em modelo de 1M volta a aparecer inteira (18.416 caracteres).
+- **Skills.** A listagem fica em 8.000 caracteres e as 48 skills do dono ficam abríveis (o caminho nunca cai).
+- **Resumo da compactação.** Lê o prefixo da sessão do cache em vez de reenviar o histórico como texto.
 - **Teto de compactação dentro da execução (F-08).** `compaction.maxContextTokens` só era aplicado quando a sessão
   parava. Entre turnos valia a janela do modelo menos a reserva: ~984 mil tokens em modelo de 1M. A documentação
   (`packages/coding-agent/docs/settings.md`) diz que o valor dispara a compactação "whatever the model window", então
@@ -292,29 +305,20 @@ O que isso diz, com a ressalva de serem quatro execuções:
 
 ### O que falta medir
 
-- A4, A5 e A7 com `k = 3` nos nove casos, por braço, com os braços intercalados ou comparados por tokens.
-- Em A4, separar as execuções em que o reuso entrou das que caíram no resumo textual (`details.cacheReuseFallback`):
-  a taxa de sucesso do braço mistura os dois caminhos.
+- A4, A5 e A7 foram medidos (ver "Revisão de custo x benefício").
+- Em A4, separar as execuções em que o reuso entrou das que caíram no resumo textual (`details.cacheReuseFallback`).
 
 ## O que depende de rodada paga
 
-Nenhum padrão que muda o que o modelo vê foi ligado sem medição de acerto. Ficam prontos para rodar, um braço por
-flag, contra o braço `nycode`:
+Ficam prontos para rodar, um braço por flag, contra o braço `nycode`:
 
 | braço | flag | suíte | decide |
 |:-|:-|:-|:-|
-| `nycode-compact-reuse` | `NYCODE_COMPACT_CACHE_REUSE=1` | `s10` | A4: tornar padrão |
-| `nycode-prune-unified` | `NYCODE_MICROCOMPACT=client` | `s10` | A5: tornar padrão e remover as outras podas |
 | `nycode-prune-server` | `NYCODE_MICROCOMPACT=server` | `s10` | A5: modo do servidor |
-| `nycode-microcompact`, `nycode-shake`, `nycode-prune-results` | as flags antigas | `s10` | A5: comparação antes de remover |
-| `nycode-compact-150k` | `NYCODE_COMPACT_AT=150000` | `s10` | A7 |
+| `nycode-microcompact`, `nycode-shake`, `nycode-prune-results` | as flags antigas | `s10` | comparação das podas antigas |
 | `nycode-bash-minimize` | `NYCODE_BASH_MINIMIZE=1` | `s10` | A8 |
 | `nycode-mcp-hybrid` | `NYCODE_MCP_TOOL_SEARCH=1` | `s10` (tarefa MCP) | A10 |
-| `nycode-plan-keep-tools` | `NYCODE_PLAN_KEEP_TOOLS=1` | `s4` (plano) | A6.2 |
 
-Um braço inteiro na `s10` (9 casos, `k = 3`) estima US$ 13,50 pelo `--dry-run`; a primeira estimativa, sem piloto,
-era de US$ 96. Rodada acima de US$ 15 espera o "aprovo" do dono. As mudanças de padrão deste branch (A1, F-03, F-08, A6.1, A9)
-alteram prompt ou laço: o PR precisa do `bench-pr` antes de qualquer merge.
-
-A remoção das quatro podas antigas (A5) não foi feita: remover código intencional pede aprovação do dono e a
-comparação entre elas ainda não rodou.
+Um braço inteiro na `s10` (9 casos, `k = 3`) custou cerca de US$ 6,50 na rodada de 2026-12-01. As mudanças de padrão
+deste branch alteram prompt ou laço: o PR precisa do `bench-pr` antes de qualquer merge, e o merge espera a palavra do
+dono.

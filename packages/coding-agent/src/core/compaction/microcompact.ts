@@ -2,12 +2,9 @@
  * Client-side stepped microcompaction over SessionManager's append-only ContextEditEntry,
  * plus helpers for resolving Anthropic server-side context_management options.
  *
- * The unified pruner of old tool results is the settings-driven stepped plan (`planMicrocompaction`,
- * `compaction.microcompact.mode` or `NYCODE_MICROCOMPACT=client|auto`): it runs only when the rewrite is paid back
- * (cache expired, pressure, or savings above the rewritten suffix) and the session leaves a pointer to the raw
- * text (`clearedNotice`). While it is on, the older eval-gated passes stand down (`isUnifiedPruningActive`):
- * the env opt-in deterministic pass below (`planMicrocompact`, `NYCODE_MICROCOMPACT=1`), shake,
- * `experimental.pruneToolResults` and read-supersede. Context-economy audit F-04.
+ * Two client-side mechanisms live here until they are unified: the settings-driven stepped plan
+ * (`planMicrocompaction`, Claude Code audit finding 18) and the env opt-in deterministic pass
+ * (`planMicrocompact`, `NYCODE_MICROCOMPACT=1`, ZCode audit finding 08, described below).
  */
 
 import type { AgentMessage } from "@nycode/agent-core";
@@ -20,17 +17,6 @@ import { estimateProjectedContextTokens, estimateTokens } from "./compaction.ts"
 
 export const CLEARED_TOOL_RESULT_MARKER =
 	"[Old tool result content cleared — re-read file or re-run command if needed]";
-
-/** Every cleared-result text starts with this, with or without a pointer. */
-const CLEARED_TOOL_RESULT_PREFIX = "[Old tool result content cleared";
-
-/** What a pruned result shows the model when its raw text was kept on disk: the size and where to read it. */
-export function clearedNotice(tokens: number, path: string): string {
-	return `${CLEARED_TOOL_RESULT_PREFIX} (~${tokens} tokens). Full text: ${path} — read it if you need it again.]`;
-}
-
-/** Estimated size of a {@link clearedNotice}: what a pruned result still costs. */
-const CLEARED_NOTICE_TOKENS = 40;
 
 export const DEFAULT_MICROCOMPACT_KEEP_RECENT_TOOL_USES = 5;
 export const DEFAULT_MICROCOMPACT_MIN_SAVED_TOKENS = 20_000;
@@ -93,8 +79,7 @@ export interface MicrocompactEditTarget {
 }
 
 export interface MicrocompactPlan {
-	/** `pays_rewrite`: warm cache below pressure, but the tokens removed outweigh the suffix written again. */
-	reason: "cache_expired" | "threshold_pressure" | "pays_rewrite";
+	reason: "cache_expired" | "threshold_pressure";
 	contextTokensBefore: number;
 	savedTokensEstimate: number;
 	edits: MicrocompactEditTarget[];
@@ -138,12 +123,6 @@ export function resolveMicrocompactConfig(
 		warmCachePressureRatio: settings?.warmCachePressureRatio ?? DEFAULT_MICROCOMPACT_WARM_CACHE_PRESSURE_RATIO,
 		allowBelowTriggerWhenCacheExpired: true,
 	};
-}
-
-/** True when the unified pruner owns old tool results, so the other client-side passes stand down. */
-export function isUnifiedPruningActive(settings?: MicrocompactSettings, env: NodeJS.ProcessEnv = process.env): boolean {
-	const mode = parseMicrocompactMode(env.NYCODE_MICROCOMPACT) ?? settings?.mode ?? "off";
-	return mode === "client" || mode === "auto";
 }
 
 /** Build Anthropic wire `contextManagement` request config when enabled for Anthropic API models. */
@@ -221,17 +200,13 @@ function isEligibleTool(toolName: string, config: MicrocompactConfig): boolean {
 }
 
 function isAlreadyCleared(message: ToolResultMessage): boolean {
-	return contentText(message.content, "").startsWith(CLEARED_TOOL_RESULT_PREFIX);
+	return contentText(message.content, "").trim() === CLEARED_TOOL_RESULT_MARKER;
 }
 
 /**
  * Compute a stepped microcompaction plan over the current active branch projection.
- * Returns `null` when microcompaction should not run: below threshold, cooldown active, savings below
- * `minSavedTokens`, or a warm Anthropic cache below 75% whose rewritten suffix outweighs the savings.
- *
- * The warm-cache rule: pruning rewrites everything after the earliest pruned result (1.25x of input instead of
- * the 0.05x of a cache read) and saves the removed tokens on every later request. With savings equal to the
- * rewritten suffix the rewrite is paid back after about 24 requests, so smaller savings never run on a warm cache.
+ * Returns `null` when microcompaction should not run (warm Anthropic cache below 75%,
+ * below threshold, cooldown active, or savings below `minSavedTokens`).
  */
 export function planMicrocompaction(
 	branchEntries: SessionEntry[],
@@ -252,11 +227,10 @@ export function planMicrocompaction(
 	const cacheWarm = idleMs !== undefined && prefixTtlMs !== undefined && idleMs < prefixTtlMs;
 	const cacheExpired = idleMs !== undefined && prefixTtlMs !== undefined && idleMs >= prefixTtlMs;
 
-	let mustPayRewrite = false;
 	if (isAnthropic && cacheWarm) {
-		if (config.mode === "auto" && evalCtx.serverContextManagementActive === true) return null;
 		const ratio = evalCtx.contextWindow && evalCtx.contextWindow > 0 ? contextTokens / evalCtx.contextWindow : 0;
-		mustPayRewrite = ratio < config.warmCachePressureRatio;
+		if (ratio < config.warmCachePressureRatio) return null;
+		if (config.mode === "auto" && evalCtx.serverContextManagementActive === true) return null;
 	}
 
 	const meetsTrigger = contextTokens >= config.triggerTokens;
@@ -264,11 +238,7 @@ export function planMicrocompaction(
 		return null;
 	}
 
-	const reason: MicrocompactPlan["reason"] = cacheExpired
-		? "cache_expired"
-		: mustPayRewrite
-			? "pays_rewrite"
-			: "threshold_pressure";
+	const reason: MicrocompactPlan["reason"] = cacheExpired ? "cache_expired" : "threshold_pressure";
 
 	if (reason !== "cache_expired") {
 		if (evalCtx.turnsSinceLastEdit !== undefined) {
@@ -284,26 +254,20 @@ export function planMicrocompaction(
 		if (entry.type === "context_edit") editedTargetIds.add(entry.targetId);
 	}
 
-	const activeToolResults: Array<{ entryId: string; message: ToolResultMessage; tokensAfter: number }> = [];
-	// Newest first, so each result knows how many tokens follow it; put back in conversation order below.
-	let tokensAfter = 0;
-	for (let i = projection.entries.length - 1; i >= 0; i--) {
-		const projected = projection.entries[i];
+	const activeToolResults: Array<{ entryId: string; message: ToolResultMessage }> = [];
+	for (const projected of projection.entries) {
+		if (projected.sourceEntry.type !== "message") continue;
 		const projectedMsg = projected.messages[0];
-		if (projected.sourceEntry.type === "message" && projectedMsg?.role === "toolResult") {
-			activeToolResults.push({ entryId: projected.sourceEntry.id, message: projectedMsg, tokensAfter });
-		}
-		for (const message of projected.messages) tokensAfter += estimateTokens(message);
+		if (!projectedMsg || projectedMsg.role !== "toolResult") continue;
+		activeToolResults.push({ entryId: projected.sourceEntry.id, message: projectedMsg });
 	}
-	activeToolResults.reverse();
 
 	const cutoff = Math.max(0, activeToolResults.length - config.keepRecentToolUses);
 	if (cutoff === 0) return null;
 
-	const replacementTokens = CLEARED_NOTICE_TOKENS;
+	const replacementTokens = Math.ceil(CLEARED_TOOL_RESULT_MARKER.length / 4);
 	const edits: MicrocompactEditTarget[] = [];
 	let savedTokensEstimate = 0;
-	let tokensAfterEarliestEdit = 0;
 
 	for (let i = 0; i < cutoff; i++) {
 		const { entryId, message } = activeToolResults[i];
@@ -312,7 +276,6 @@ export function planMicrocompaction(
 		const tokensBefore = estimateTokens(message);
 		const savedTokens = tokensBefore - replacementTokens;
 		if (savedTokens <= 0) continue;
-		if (edits.length === 0) tokensAfterEarliestEdit = activeToolResults[i].tokensAfter;
 		edits.push({
 			entryId,
 			toolCallId: message.toolCallId,
@@ -328,9 +291,6 @@ export function planMicrocompaction(
 	if (edits.length === 0 || savedTokensEstimate < config.minSavedTokens) {
 		return null;
 	}
-	// The suffix written again is what follows the earliest pruned result, minus what the later edits remove.
-	const rewrittenTokens = tokensAfterEarliestEdit - (savedTokensEstimate - edits[0].savedTokens);
-	if (mustPayRewrite && savedTokensEstimate < rewrittenTokens) return null;
 
 	return {
 		reason,

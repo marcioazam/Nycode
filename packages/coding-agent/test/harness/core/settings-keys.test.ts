@@ -174,15 +174,6 @@ const rows: Row[] = [
 	},
 	{ key: "plan.gate", env: "NYCODE_PLAN_GATE", def: true, set: false, invalid: "no", envRaw: "1", envExpected: true },
 	{
-		key: "plan.keepTools",
-		env: "NYCODE_PLAN_KEEP_TOOLS",
-		def: false,
-		set: true,
-		invalid: "no",
-		envRaw: "1",
-		envExpected: true,
-	},
-	{
 		key: "harness.completionGate",
 		env: "NYCODE_COMPLETION_GATE",
 		def: true,

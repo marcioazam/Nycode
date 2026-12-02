@@ -153,8 +153,9 @@ subagente (a refazer na medição aprofundada).
   [implementacao.md](implementacao.md) e a decisão em `docs/ADR.md` (ADR-0011).
 - Padrões alterados: listagem de skills (F-01, F-07), compactação em pausa (F-03), teto de compactação dentro da
   execução (F-08, achado novo), chance de continuação do aquecedor (A6.1), orçamento do índice de subagentes (A9).
-- Atrás de flag, com braço no bench: poda unificada com ponteiro (A5), reuso de cache no resumo (A4), teto de 150 mil
-  (A7), minimizador de `bash` (A8), MCP híbrido (A10), modo plano sem troca de ferramentas (A6.2).
+- Rodada A/B na `s10` (2026-12-01, 135 execuções): reuso de cache no resumo (A4) virou padrão (26/27 contra 21/27);
+  poda unificada (A5) e modo plano sem troca de ferramentas (A6.2) foram removidos; teto de 150 mil (A7) rejeitado.
+  Atrás de flag e sem rodada: minimizador de `bash` (A8) e MCP híbrido (A10).
 - Medição nativa: `scripts/context-cost-stats.ts` (A2). Suíte de sessão longa: `bench/suites/long` (A3).
 - Correção desta auditoria: os totais de quebras de cache de F-05 somavam provedores de assinatura sem preço por
   token; por provedor, o dinheiro está na Anthropic (US$ 445 em 14 dias) e no `openai-codex` (US$ 79).

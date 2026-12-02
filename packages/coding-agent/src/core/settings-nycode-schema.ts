@@ -385,10 +385,6 @@ function PhaseProfileSchema(when: string) {
 
 const PlanSettingsSchema = Type.Object({
 	gate: flag("Keep plan mode open until the plan is submitted. NYCODE_PLAN_GATE takes precedence.", true),
-	keepTools: flag(
-		"Leave the declared tool set unchanged in plan mode and block write tools when they are called, so entering and leaving plan mode do not rewrite the prompt cache. NYCODE_PLAN_KEEP_TOOLS takes precedence.",
-		false,
-	),
 	readOnlyTools: Type.Optional(
 		Type.Array(Type.String(), {
 			description:

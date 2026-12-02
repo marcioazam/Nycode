@@ -38,8 +38,6 @@ export interface BuildSystemPromptOptions {
 	contextFiles?: Array<{ path: string; content: string }>;
 	/** Pre-loaded skills. */
 	skills?: Skill[];
-	/** Context window of the session model, in tokens. Sizes the skill listing budget. */
-	contextWindowTokens?: number;
 	/**
 	 * When true, emit `SYSTEM_PROMPT_DYNAMIC_BOUNDARY` between static and dynamic sections
 	 * so providers such as Anthropic can place independent prompt-cache breakpoints.
@@ -89,7 +87,6 @@ export function normalizeBuildSystemPromptOptions(input: BuildSystemPromptOption
 		cwd: input.cwd,
 		contextFiles: (input.contextFiles ?? []).map((file) => ({ ...file })),
 		skills: (input.skills ?? []).map((skill) => ({ ...skill })),
-		contextWindowTokens: input.contextWindowTokens,
 		includeDynamicBoundary: input.includeDynamicBoundary,
 		excludeDynamicSections: input.excludeDynamicSections,
 	};
@@ -188,7 +185,6 @@ function collectDynamicSections(options: NormalizedBuildSystemPromptOptions): Re
 		cwd,
 		contextFiles,
 		skills,
-		contextWindowTokens,
 	} = options;
 	const declaredTools = selectedTools.filter((name) => !hiddenTools.includes(name));
 	const dynamicSections: Record<string, string> = {};
@@ -203,10 +199,7 @@ function collectDynamicSections(options: NormalizedBuildSystemPromptOptions): Re
 		readers.find((tool) => declaredTools.includes(tool)) ??
 		(readers.some((tool) => selectedTools.includes(tool)) ? "indirect" : undefined);
 	if (skillFileReadTool && skills.length > 0) {
-		const skillsPrompt = formatSkillsForPrompt(skills, {
-			fileReadTool: skillFileReadTool,
-			contextWindowTokens,
-		}).trim();
+		const skillsPrompt = formatSkillsForPrompt(skills, skillFileReadTool).trim();
 		if (skillsPrompt) dynamicSections.skills = skillsPrompt;
 	}
 	if (cwd) dynamicSections.cwd = cwd.replace(/\\/g, "/");

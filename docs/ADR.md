@@ -164,21 +164,25 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   Headroom, Context Mode); (c) corrigir os defeitos, entregar a medição e a suíte de sessão longa, e deixar atrás de
   flag tudo o que muda o que o modelo vê.
 - Decisão: (c). Entram como padrão, por serem defeito contra o contrato documentado ou ajuste medido:
-  - a listagem de skills nunca perde o caminho e o orçamento segue a janela do modelo (`core/skills.ts`);
+  - a listagem de skills nunca perde o caminho (`core/skills.ts`); o orçamento fica fixo em 8.000 caracteres,
+    porque fazê-lo seguir a janela somava ~2.600 tokens por requisição em modelo de 1M sem ganho medido;
   - `compaction.maxContextTokens` vale também entre os turnos de uma execução, como diz a documentação da chave, e
     a compactação em pausa mede contra esse teto (`core/agent-session.ts`);
   - a chance de continuação do aquecedor de cache em pausa é 0,30 e 0,20 nos dois primeiros refrescos, medida em
     0,33 e 0,21 (`packages/ai/src/cache-warming.ts`);
   - o índice de subagentes do prompt tem orçamento (`extensions/subagent/registry/registry-text.ts`).
-- Ficam atrás de flag, cada uma com seu braço no bench: a poda unificada com ponteiro para o texto bruto
-  (`compaction.microcompact.mode`, que desliga as outras podas enquanto ativa), `NYCODE_COMPACT_CACHE_REUSE`,
-  `NYCODE_COMPACT_AT=150000`, `NYCODE_BASH_MINIMIZE`, `NYCODE_MCP_TOOL_SEARCH` e `plan.keepTools` (modo plano sem
-  trocar o conjunto de ferramentas). `NYCODE_READ_DEDUP` e `NYCODE_READ_SUPERSEDE` ficam desligados e sem braço:
+- Rodada A/B na `s10` (2026-12-01, `k = 3`, 135 execuções, braços intercalados, US$ 32): o resumo sobre o prefixo
+  em cache (`NYCODE_COMPACT_CACHE_REUSE`) passou 26 de 27 contra 21 de 27 sem ele e 22 de 27 com a compactação do
+  `main`, por ~9% mais tokens; passa a ser o padrão (`0` desliga). Uma falha transitória do provedor que esgotou as
+  tentativas não cai mais no resumo textual. O teto dentro da execução, sozinho, empatou com o `main` (21 contra 22);
+  fica porque é ele que leva a sessão de 1M à compactação onde o resumo ganha. Saíram do código, por perderem ou não
+  terem ganho medido: a poda unificada com ponteiro (22 de 27, +13% de custo, 46% mais lenta; as podas antigas ficam)
+  e `plan.keepTools`. `NYCODE_COMPACT_AT=150000` perdeu 12 casos e não vira padrão. Ficam atrás de flag e sem
+  rodada: `NYCODE_BASH_MINIMIZE` e `NYCODE_MCP_TOOL_SEARCH`. `NYCODE_READ_DEDUP` e `NYCODE_READ_SUPERSEDE` ficam desligados e sem braço:
   releitura idêntica é 4% e o Claude Code removeu o aviso equivalente.
 - Rejeitado: (b), porque há equivalente nativo e quatro medições independentes não acharam economia de custo; e
   estender o limite de 30 minutos do aquecedor, porque depois de 18 minutos a chance medida de continuação é ~0,08.
 - Consequências: uma execução longa em modelo de 1M passa a compactar a 250 mil tokens em vez de ~984 mil; quem quer
   o comportamento antigo sobe o teto. As mudanças de padrão são funcionais e pedem `bench-pr`. Ligar qualquer flag
-  pede rodada na suíte `s10` (`bench/suites/long`, tier `long`); a remoção das podas antigas espera essa rodada e a
-  aprovação do dono. Verificar com `node scripts/context-cost-stats.ts --all-cwds`; o registro por ação está em
+  pede rodada na suíte `s10` (`bench/suites/long`, tier `long`). Verificar com `node scripts/context-cost-stats.ts --all-cwds`; o registro por ação está em
   `audits/economia-contexto-2026-12-01/implementacao.md`.

@@ -96,15 +96,6 @@ profile = "arm nycode with NYCODE_COMPACT_CACHE_REUSE=1 (compact-summary cache r
 stage_prefix = "bench-nycode"
 env = { NYCODE_COMPACT_CACHE_REUSE = "1" }
 
-[nycode-prune-unified]
-bin = "arms/nycode"
-runner = "run_pi.py"
-version = "nycode (this checkout)"
-effort = "settings.json"
-profile = "arm nycode with NYCODE_MICROCOMPACT=client (one client-side pruning mechanism; control: nycode)"
-stage_prefix = "bench-nycode"
-env = { NYCODE_MICROCOMPACT = "client" }
-
 [nycode-prune-server]
 bin = "arms/nycode"
 runner = "run_pi.py"
@@ -158,15 +149,6 @@ effort = "settings.json"
 profile = "arm nycode with NYCODE_BASH_MINIMIZE=1 (bash output minimizer; control: nycode)"
 stage_prefix = "bench-nycode"
 env = { NYCODE_BASH_MINIMIZE = "1" }
-
-[nycode-plan-keep-tools]
-bin = "arms/nycode"
-runner = "run_pi.py"
-version = "nycode (this checkout)"
-effort = "settings.json"
-profile = "arm nycode with NYCODE_PLAN_KEEP_TOOLS=1 (plan mode keeps the declared tool set; control: nycode, plan suite s4)"
-stage_prefix = "bench-nycode"
-env = { NYCODE_PLAN_KEEP_TOOLS = "1" }
 
 [nycode-compact-1m]
 bin = "arms/nycode"

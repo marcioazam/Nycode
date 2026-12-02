@@ -118,9 +118,7 @@ import {
 	shouldTripAutoCompactCircuitBreaker,
 } from "./compaction/index.ts";
 import {
-	clearedNotice,
 	isMicrocompactEnabled,
-	isUnifiedPruningActive,
 	MICROCOMPACT_CLEARED_TEXT,
 	microcompactTrigger,
 	planMicrocompact,
@@ -1215,16 +1213,8 @@ export class AgentSession {
 		this._refreshFinalizedContext();
 	}
 
-	/** Whether the unified pruner is on; the older eval-gated pruning passes then stand down (audit F-04). */
-	private _unifiedPruning(): boolean {
-		return isUnifiedPruningActive(this.settingsManager.getSettings().compaction?.microcompact);
-	}
-
-	/**
-	 * Run client-side stepped microcompaction when enabled and cache-safe; returns true if any edits were applied.
-	 * Text results are written to an output file first, so the cleared result points to the raw text.
-	 */
-	private async _runLocalMicrocompaction(): Promise<boolean> {
+	/** Run client-side stepped microcompaction when enabled and cache-safe; returns true if any edits were applied. */
+	private _runLocalMicrocompaction(): boolean {
 		const compactionSettings = this.settingsManager.getSettings().compaction;
 		const config = resolveMicrocompactConfig(compactionSettings?.microcompact, process.env);
 		if (config.mode === "off" || config.mode === "server") return false;
@@ -1258,18 +1248,6 @@ export class AgentSession {
 		);
 		if (!plan) return false;
 
-		const results = new Map<string, AgentMessage>();
-		for (const entry of projection.entries) results.set(entry.sourceEntry.id, entry.messages[0]);
-		for (const edit of plan.edits) {
-			const result = results.get(edit.entryId);
-			if (result?.role !== "toolResult" || !result.content.every((block) => block.type === "text")) continue;
-			try {
-				const path = await writeOutputFile("nycode-pruned", ".txt", toolResultText(result));
-				edit.replacementText = clearedNotice(edit.estimatedTokensBefore, path);
-			} catch {
-				// No pointer: the plain marker still tells the model to read or run again.
-			}
-		}
 		const applied = applyMicrocompaction(this.sessionManager, plan);
 		if (applied.appliedCount > 0) {
 			// Context edits change the prefix a held summary was computed from.
@@ -1316,7 +1294,7 @@ export class AgentSession {
 	}
 
 	private async _compactBeforeNextAssistantResponse(context: AgentContext): Promise<AgentContext> {
-		await this._runLocalMicrocompaction();
+		this._runLocalMicrocompaction();
 		const projection = this.sessionManager.buildSessionProjection();
 		// A virtual selection is checked in prepareRequest, against the model the request is routed to.
 		const model = this.model;
@@ -1332,7 +1310,7 @@ export class AgentSession {
 		this.agent.prepareRequest = async (request, signal) => {
 			const failed = this._failedResponse;
 			this._failedResponse = undefined;
-			if (isMicrocompactEnabled() && !this._unifiedPruning()) this._microcompact(this.agent.state.model);
+			if (isMicrocompactEnabled()) this._microcompact(this.agent.state.model);
 			const prepare = async () => {
 				const projection = this.sessionManager.buildSessionProjection();
 				const canonicalContext = {
@@ -2491,9 +2469,6 @@ export class AgentSession {
 		this._baseSystemPromptOptions = normalizeBuildSystemPromptOptions({
 			cwd: this._cwd,
 			skills: loadedSkills,
-			// No contextWindowTokens: the skill listing keeps its fixed 8,000-character budget on every model. Scaling it
-			// with a 1M window added about 2,600 tokens to every request with no measured gain (owner rule 2026-12-01:
-			// only changes that pay for themselves).
 			contextFiles: loadedContextFiles,
 			customPrompt: loaderSystemPrompt,
 			appendSystemPrompt,
@@ -2692,7 +2667,7 @@ export class AgentSession {
 		// The run records the loadout in the transcript; restored tools that did not register by now
 		// are dropped, so a tool that never registers does not stay pending.
 		this._pendingToolNames.clear();
-		if (readSupersedeEnabled() && !this._unifiedPruning()) this._supersedeRepeatedReads();
+		if (readSupersedeEnabled()) this._supersedeRepeatedReads();
 		try {
 			await this.agent.prompt(messages);
 			while (!this._agentRunAbortRequested && !this._runLimitExceeded) {
@@ -2738,7 +2713,7 @@ export class AgentSession {
 	 */
 	private async _prepareRun(trigger: BeforeAgentStartTrigger): Promise<AgentMessage[]> {
 		// Apply stepped local microcompaction before checking full compaction.
-		await this._runLocalMicrocompaction();
+		this._runLocalMicrocompaction();
 		await this._foldOldTurns();
 
 		// Check if we need to compact before sending (catches aborted responses).
@@ -3923,7 +3898,7 @@ export class AgentSession {
 		const callbacks = this._summarizationRetryCallbacks({ source: "compaction", reason });
 		// Finding 22: reuse the session's cached prefix when the context still fits and the request
 		// model is the session model (a virtual selection may route elsewhere). Falls back to text.
-		let fallback: { reason: string; usage: Usage | undefined } | undefined;
+		let fallback: { reason: string; usage: Usage } | undefined;
 		if (isCompactCacheReuseEnabled() && reason !== "overflow" && !isVirtualModel(model)) {
 			try {
 				let messages = this.sessionManager.buildSessionProjection().messages;
@@ -3940,11 +3915,12 @@ export class AgentSession {
 					callbacks,
 				);
 			} catch (error) {
-				if (signal.aborted) throw error;
+				// Fall back only where the textual request can do better (see CacheReuseSummaryError).
+				if (signal.aborted || !(error instanceof CacheReuseSummaryError)) throw error;
 				// The fallback stays, but not silently: the reason and the tokens of the lost attempt are kept (F-09).
 				fallback = {
-					reason: error instanceof Error ? error.message : String(error),
-					usage: error instanceof CacheReuseSummaryError ? error.usage : undefined,
+					reason: error.message,
+					usage: error.usage,
 				};
 			}
 		}
@@ -3969,7 +3945,7 @@ export class AgentSession {
 		if (!fallback) return result;
 		return {
 			...result,
-			usage: fallback.usage && result.usage ? combineUsage(fallback.usage, result.usage) : result.usage,
+			usage: result.usage ? combineUsage(fallback.usage, result.usage) : result.usage,
 			details: { ...(result.details as CompactionDetails), cacheReuseFallback: fallback.reason },
 		};
 	}
@@ -4522,13 +4498,12 @@ export class AgentSession {
 				return false;
 			}
 			// Shake first: when spilling old large tool results is enough, no summary call is paid.
-			const olderPasses = reason === "threshold" && !this._unifiedPruning();
-			if (olderPasses && shakeEnabled() && (await this._shakeLargeToolResults(model, settings))) {
+			if (reason === "threshold" && shakeEnabled() && (await this._shakeLargeToolResults(model, settings))) {
 				return false;
 			}
 
 			// experimental.pruneToolResults: cut old large tool results first; skip the summary when that suffices.
-			if (olderPasses && this._experimental("pruneToolResults") && this._pruneOldToolResults(model)) {
+			if (reason === "threshold" && this._experimental("pruneToolResults") && this._pruneOldToolResults(model)) {
 				return false;
 			}
 

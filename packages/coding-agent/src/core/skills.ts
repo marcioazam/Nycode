@@ -323,10 +323,8 @@ function loadSkillsFromDirInternal(
 
 const SKILL_YAML_TRUE = new Set(["true", "yes", "on", "y", "1"]);
 const SKILL_YAML_FALSE = new Set(["false", "no", "off", "n", "0"]);
-/** Listing budget when the model window is unknown: 1% of a 200k-token window at four characters per token. */
-const SKILL_DEFAULT_BUDGET_CHARS = 8000;
+const SKILL_BUDGET_CAP_CHARS = 8000;
 const SKILL_DEFAULT_BUDGET_FRACTION = 0.01;
-const SKILL_BUDGET_CHARS_PER_TOKEN = 4;
 const SKILL_DEFAULT_MAX_DESC_CHARS = 1536;
 const SKILL_OVER_BUDGET_DESC_CHARS = 250;
 
@@ -592,8 +590,8 @@ export function formatSkillsForPrompt(
 	const budgetFraction = opts.budgetFraction ?? SKILL_DEFAULT_BUDGET_FRACTION;
 	const budgetChars =
 		opts.contextWindowTokens && opts.contextWindowTokens > 0
-			? Math.floor(opts.contextWindowTokens * budgetFraction * SKILL_BUDGET_CHARS_PER_TOKEN)
-			: SKILL_DEFAULT_BUDGET_CHARS;
+			? Math.min(Math.floor(opts.contextWindowTokens * budgetFraction), SKILL_BUDGET_CAP_CHARS)
+			: SKILL_BUDGET_CAP_CHARS;
 
 	const combinedDesc = (skill: Skill, cap: number): string | undefined => {
 		if (overrides[skill.name] === "name-only") return undefined;

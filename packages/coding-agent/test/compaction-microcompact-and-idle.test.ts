@@ -20,14 +20,12 @@ import {
 	buildAnthropicContextManagementConfig,
 	buildPostCompactionAttachment,
 	CLEARED_TOOL_RESULT_MARKER,
-	clearedNotice,
 	computeIdleCompactionThreshold,
 	DEFAULT_COMPACTION_SETTINGS,
 	estimateProjectedContextTokens,
 	generateSummaryWithUsage,
 	IDLE_COMPACTED_NOTICE,
 	IdleCompactionController,
-	isUnifiedPruningActive,
 	planMicrocompaction,
 	prepareCompactionUpTo,
 	resolveMicrocompactConfig,
@@ -125,67 +123,6 @@ describe("Microcompaction (client ContextEditEntry + Anthropic config)", () => {
 
 		const lowTrigger = resolveMicrocompactConfig({ mode: "client", triggerTokens: 1_000 });
 		expect(planMicrocompaction(sm.getBranch(), lowTrigger, { api: "openai-responses" })).toBeNull();
-	});
-
-	// Context-economy audit A5: on a warm Anthropic cache below pressure, prune only when the tokens removed
-	// outweigh the suffix that has to be written again.
-	it("on a warm Anthropic cache prunes only when the savings outweigh the rewritten suffix", () => {
-		const config = resolveMicrocompactConfig({ mode: "client", triggerTokens: 50_000, minSavedTokens: 20_000 });
-		const warm = { api: "anthropic-messages", contextWindow: 1_000_000, prefixTtlMs: 300_000, idleMs: 1_000 };
-
-		// 8 results of ~10k tokens: 3 pruned save ~30k, the 5 kept after them (~50k) would be rewritten.
-		const even = seedToolSession(8, 40_000, "read", 1_000_000);
-		expect(planMicrocompaction(even.getBranch(), config, warm)).toBeNull();
-
-		const sm = SessionManager.inMemory();
-		const now = Date.now();
-		for (let i = 0; i < 8; i++) {
-			sm.appendMessage({ role: "user", content: `turn ${i}`, timestamp: now + i });
-			sm.appendMessage(
-				makeAssistant({
-					content: [{ type: "toolCall", id: `tc_${i}`, name: "read", arguments: { path: `f${i}.ts` } }],
-					timestamp: now + i,
-					usage: makeUsage(400_000, 100),
-				}),
-			);
-			sm.appendMessage({
-				role: "toolResult",
-				toolCallId: `tc_${i}`,
-				toolName: "read",
-				// The three oldest results hold ~100k tokens each, the five kept ones ~1k each.
-				content: [{ type: "text", text: "x".repeat(i < 3 ? 400_000 : 4_000) }],
-				isError: false,
-				timestamp: now + i,
-			});
-		}
-		const plan = planMicrocompaction(sm.getBranch(), config, warm);
-		expect(plan?.reason).toBe("pays_rewrite");
-		expect(plan?.edits).toHaveLength(3);
-
-		// The same history with an expired cache needs no payoff.
-		expect(planMicrocompaction(even.getBranch(), config, { ...warm, idleMs: 400_000 })?.reason).toBe("cache_expired");
-	});
-
-	it("does not plan a second edit for a result that already points to its raw text", () => {
-		const sm = seedToolSession(8, 40_000, "read", 1_000_000);
-		const config = resolveMicrocompactConfig({ mode: "client", triggerTokens: 50_000, minSavedTokens: 1 });
-		const plan = planMicrocompaction(sm.getBranch(), config, { api: "openai-responses" });
-		for (const edit of plan!.edits) edit.replacementText = clearedNotice(edit.estimatedTokensBefore, "/tmp/raw.txt");
-		applyMicrocompaction(sm, plan!);
-		const rawBranch = sm.getBranch().filter((entry) => entry.type !== "context_edit");
-		expect(
-			planMicrocompaction(rawBranch, config, { api: "openai-responses" }, sm.buildSessionProjection()),
-		).toBeNull();
-	});
-
-	it("reports the unified pruner as active for client and auto modes only", () => {
-		expect(isUnifiedPruningActive({ mode: "client" }, {})).toBe(true);
-		expect(isUnifiedPruningActive({ mode: "auto" }, {})).toBe(true);
-		expect(isUnifiedPruningActive({ mode: "server" }, {})).toBe(false);
-		expect(isUnifiedPruningActive(undefined, {})).toBe(false);
-		expect(isUnifiedPruningActive(undefined, { NYCODE_MICROCOMPACT: "client" })).toBe(true);
-		// `1` selects the older deterministic pass, not the unified pruner.
-		expect(isUnifiedPruningActive(undefined, { NYCODE_MICROCOMPACT: "1" })).toBe(false);
 	});
 
 	it("clears old eligible tool results via appendContextEdit, keeps last 5, respects excludeTools and cooldown", () => {

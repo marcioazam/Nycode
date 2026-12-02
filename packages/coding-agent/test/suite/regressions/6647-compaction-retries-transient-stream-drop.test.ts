@@ -1,6 +1,6 @@
 import type { StreamFn } from "@nycode/agent-core";
 import { type AssistantMessage, createAssistantMessageEventStream, fauxAssistantMessage } from "@nycode/ai";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHarness, type Harness } from "../harness.ts";
 
 /**
@@ -12,6 +12,10 @@ import { createHarness, type Harness } from "../harness.ts";
  */
 describe("#6647 compaction retries transient summarization failures", () => {
 	const harnesses: Harness[] = [];
+
+	// The retry policy of the textual summary request; the cache-reuse request is covered in
+	// compaction-summary-recovery (a transient error that outlives the retries does not fall back).
+	beforeEach(() => vi.stubEnv("NYCODE_COMPACT_CACHE_REUSE", "0"));
 
 	afterEach(() => {
 		while (harnesses.length > 0) {

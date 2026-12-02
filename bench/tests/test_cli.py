@@ -681,14 +681,12 @@ def test_execute_stage_with_no_rows_is_not_verified(
 
 CONTEXT_ARMS = {
     "nycode-compact-reuse": ("NYCODE_COMPACT_CACHE_REUSE", "1"),
-    "nycode-prune-unified": ("NYCODE_MICROCOMPACT", "client"),
     "nycode-prune-server": ("NYCODE_MICROCOMPACT", "server"),
     "nycode-microcompact": ("NYCODE_MICROCOMPACT", "1"),
     "nycode-shake": ("NYCODE_SHAKE", "1"),
     "nycode-prune-results": ("NYCODE_EXP_PRUNE_TOOL_RESULTS", "1"),
     "nycode-compact-150k": ("NYCODE_COMPACT_AT", "150000"),
     "nycode-bash-minimize": ("NYCODE_BASH_MINIMIZE", "1"),
-    "nycode-plan-keep-tools": ("NYCODE_PLAN_KEEP_TOOLS", "1"),
     "nycode-compact-1m": ("NYCODE_COMPACT_AT", "1000000"),
 }
 

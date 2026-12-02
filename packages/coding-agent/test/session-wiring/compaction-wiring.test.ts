@@ -137,7 +137,8 @@ describe("AgentSession compaction wiring", () => {
 		tempDir = join(tmpdir(), `nycode-wiring-compaction-${Date.now()}-${Math.random()}`);
 		mkdirSync(tempDir, { recursive: true });
 		reuseEnv = process.env.NYCODE_COMPACT_CACHE_REUSE;
-		delete process.env.NYCODE_COMPACT_CACHE_REUSE;
+		// These cases pin the textual summary; the cache-reuse cases below turn it on themselves.
+		process.env.NYCODE_COMPACT_CACHE_REUSE = "0";
 		expect(getPromptCacheTtlMs(model, undefined)).toBeGreaterThan(0);
 	});
 
@@ -251,6 +252,19 @@ describe("AgentSession compaction wiring", () => {
 				details: { cacheReuseFallback: expect.stringContaining("call a tool") },
 				usage: { input: 159_000, totalTokens: 159_000 },
 			});
+		});
+
+		it("fails without a textual retry when the provider stays down", async () => {
+			await setup({ retry: { enabled: true, maxRetries: 1, baseDelayMs: 0 } });
+			delete process.env.NYCODE_COMPACT_CACHE_REUSE; // the default
+			const down = { ...reply("", 0), stopReason: "error" as const, errorMessage: "terminated" };
+			const { calls, streamFn } = scriptedStream(() => down);
+			session.agent.streamFunction = streamFn;
+
+			await expect(session.compact()).rejects.toThrow("terminated");
+			expect(calls).toHaveLength(2); // the cache-reuse request and its one retry; a textual fallback would add two
+			expect(JSON.stringify(calls.map((call) => call.context.messages))).not.toContain("<conversation>");
+			expect(compactionEntry()).toBeUndefined();
 		});
 
 		it("leaves the details alone when the reuse works", async () => {
