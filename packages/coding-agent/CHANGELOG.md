@@ -89,8 +89,11 @@
 - `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default): when project instruction files change mid-session, the model receives a unified diff per changed file instead of the whole `project_context` section; the full section stays in the session state, and no note is sent when it would not be smaller (finding 23)
 - `experimental.gptPrompt` (`NYCODE_EXP_GPT_PROMPT`, off by default): a GPT-tuned base prompt replaces nycode's default instructions on GPT models; every dynamic section is kept and a prompt already custom (`SYSTEM.md`, output style) wins (finding 16)
 - `experimental.modelIdentity` (`NYCODE_EXP_MODEL_IDENTITY`, off by default): a dynamic `model` prompt section states the session model's `provider/id`, so a model switch leaves the static cached prefix untouched (finding 20)
-- Permission prompt choice `Permitir nesta sessão`: keeps the narrow saved rule in memory for the current session only (never on disk), below every deny and ask rule (ADR-0019)
-- The project trust prompt lists what trusting would activate: MCP servers, hooks, skills and context files (ADR-0019)
+- SOCKS5 proxy URLs (`socks5:`, `socks5h:`, `socks:`) in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` and `httpProxy`, through undici; the HTTP idle timeout applies to them too
+- Central cap for oversized extension and MCP tool results: over 50,000 characters the model gets the first and last 20,000 plus the path of the saved full output (built-in tools and nested calls are unchanged)
+- The context window learned from a provider overflow: after a rejection below the declared window, the observed ceiling is remembered per model and used for compaction
+- Permission prompt choice `Permitir nesta sessão`: keeps the narrow saved rule in memory for the current session only (never on disk), below every deny and ask rule (ADR-0021)
+- The project trust prompt lists what trusting would activate: MCP servers, hooks, skills and context files (ADR-0021)
 
 ### Changed
 
@@ -108,7 +111,7 @@
 - A background subagent that reported to its parent with `team send` right before finishing no longer repeats that text in its completion notice
 - Subagent worktrees run git without inherited `GIT_DIR`/`GIT_WORK_TREE`/`GIT_CONFIG_*`, with hooks, fsmonitor and repository-local filter drivers disabled, and with timeouts
 - Shell commands get `PAGER=cat` and `GIT_PAGER=cat` when those are unset, so a pager never waits for input
-- HTTP proxy policy: loopback always bypasses the proxy, `ALL_PROXY` is honored, and an unsupported `socks*` proxy falls back to a direct connection with a warning
+- HTTP proxy policy: loopback always bypasses the proxy, `ALL_PROXY` is honored, and an unsupported proxy scheme (SOCKS4, PAC) falls back to a direct connection with a warning
 - `write` and `edit` write atomically (temporary sibling, fsync, rename) and keep file mode and symlinks
 - `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
 - MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects
@@ -116,6 +119,9 @@
 - Several files edited by one operation (the memory index and a note) take their mutation queues in path order, so two such operations cannot deadlock; the subagent worktree status probe runs with `GIT_OPTIONAL_LOCKS=0` (extensions audit, finding 09)
 - Session directories are named `--<slug>-<sha256 first 12 hex of the cwd>--` so two working directories with the same slug no longer share a folder; sessions in the old `--<slug>--` folder are still found (including headers without a cwd), resume hints do not add `--session-dir` for them, and `migrate-sessions` writes the new name
 - `TreePreparation.reason` is `"retract"` when Esc retracts a prompt, so git-checkpoint skips the file question (finding 03)
+- Resuming a session whose model is no longer available opens it without a model and asks for `/model`; print and RPC exit 1 instead of silently using another model
+- `read` notes when it decoded a UTF-16 file
+- The session file is fsynced at the end of a run
 
 ### Fixed
 

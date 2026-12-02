@@ -96,6 +96,9 @@ As ferramentas e os arquivos `roles/*.{tsv,notes.md}` ficam em `~/.local/share/k
 
 ## Próximo passo (fora desta auditoria)
 
+Em execução desde 2026-12-02: a revalidação contra a `main` `fc8d22a68` e o andamento por tarefa estão em
+[implementacao.md](implementacao.md), que vale onde diverge da ordem abaixo.
+
 Implementar o backlog na ordem de [plano-execucao.md](plano-execucao.md), um PR por achado ou grupo, com autorização do
 dono para cada onda. Os achados B só viram padrão depois de eval baseline × candidato.
 

@@ -874,6 +874,27 @@ real, porque os shims recusam rodar sob o HOME do stage.
 
 Rodadas do eval com prefixo `bench-` não entram na rotação: só os rounds `sched-` são apagados.
 
+### Auditoria de falhas, tarefas de meia faixa e roteamento de skills
+
+Registro e resultados de 2026-12-02: `docs/harness/research/2026-12-02-princeton-cos597c-sota.md`.
+
+- **Auditor de transcrições.** `python3 -m bench.audit.run --arm nycode --model claude-sonnet-5-5 --limit 40 --out
+  <estado>` rotula cada execução reprovada guardada com um modo MAST ou Terminal-Bench e com `grader_suspect`. Usa
+  `nycode -p` como juiz e respeita `--budget-usd`. O que ele faz:
+  - pula execuções sem transcrito ou sem saída do verificador (a S1 guarda só o transcrito);
+  - conta uma vez a cópia idêntica de uma rodada;
+  - `--no-judge --dump-excerpts DIR` só grava os excertos;
+  - `--from-labels` e `--manual` medem a concordância com uma amostra manual.
+- **Meia faixa.** `python3 bench/run.py select-midrange --lo 0.30 --hi 0.70` lista as tarefas cuja taxa de
+  aprovação fica na meia faixa (pelo menos 6 execuções).
+- **Roteamento de skills.** `python3 -m bench.routing.run --cases <casos.jsonl> --out <dir> [--baseline
+  <results.json>]` mede se o modelo carrega a skill certa para cada pedido. A saída tem precisão, recall e F1 por
+  skill, macro-F1 e as quedas de recall contra a base. Os casos são do dono e ficam fora do repositório
+  (ADR-0017).
+
+As saídas do auditor e do roteamento têm caminhos locais e trechos de transcrito ou de pedido: ficam no estado
+local e nunca vão para o repositório.
+
 ## Registros por execução
 
 Cada linha de `runs.jsonl` das suítes S4 e S5 traz quatro campos opcionais, lidos do transcrito do agente

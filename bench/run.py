@@ -36,6 +36,7 @@ from bench import evidence, gate, report, runners
 from bench.classify import affects
 from bench.harbor import datasets
 from bench.metrics import summary as metrics_summary
+from bench.power import midrange
 from bench.power import sim as power_sim
 from bench.select import plan as select_plan
 from bench.stage import STAGE_PREFIX, STAGED_ARMS, harness_stage, overlay_sha
@@ -644,6 +645,16 @@ def main(argv: list[str] | None = None) -> int:
         "--sims", type=int, default=power_sim.N_SIMS, help="simulations per cell"
     )
     pw.add_argument("--json", type=Path, dest="json_out")
+    mr = sub.add_parser(
+        "select-midrange",
+        help="tasks with pooled pass rate in [lo, hi] over stored rounds (ranks arms, never gates)",
+    )
+    mr.add_argument("--runs", nargs="+", default=[str(midrange.default_runs())])
+    mr.add_argument("--arm", default="nycode")
+    mr.add_argument("--model", default="claude-sonnet-5-5")
+    mr.add_argument("--lo", type=float, default=0.30)
+    mr.add_argument("--hi", type=float, default=0.70)
+    mr.add_argument("--min-runs", type=int, default=6)
     sub.add_parser("probe")
     a = p.parse_args(argv)
 
@@ -759,6 +770,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "power":
         print(power_sim.run(a.ny, a.ref, a.deltas, a.ks, a.ns, a.sims, a.json_out))
+        return 0
+    if a.cmd == "select-midrange":
+        print(midrange.run(a.runs, a.arm, a.model, a.lo, a.hi, a.min_runs))
         return 0
     if a.cmd == "evidence":
         dirs = [Path(x) for pat in a.runs for x in (glob.glob(str(pat)) or [str(pat)])]

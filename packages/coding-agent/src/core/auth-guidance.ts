@@ -15,7 +15,8 @@ export function formatNoModelsAvailableMessage(): string {
 	return `No models available. ${getProviderLoginHelp()}`;
 }
 
-export function formatNoModelSelectedMessage(): string {
+export function formatNoModelSelectedMessage(hasAvailableModels = false): string {
+	if (hasAvailableModels) return "No model selected.\n\nUse /model to select a model.";
 	return `No model selected.\n\n${getProviderLoginHelp()}\n\nThen use /model to select a model.`;
 }
 

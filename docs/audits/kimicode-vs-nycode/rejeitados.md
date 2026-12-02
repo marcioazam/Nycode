@@ -77,3 +77,16 @@ As notas de leitura da Fase 1 foram escritas sobre a `origin/main` anterior ao #
 | "sem guarda contra bomba de pixels" (`agent-core-v2-14.md`) | `MAX_DECODED_IMAGE_PIXELS` (`packages/coding-agent/src/utils/image-process.ts:28`, `:96`) |
 | "toolResult órfão mantido" | `transformMessages` descarta órfãos e duplicados (`packages/ai/src/api/transform-messages.ts:179-180`) |
 | "goal sem orçamento" (`agent-core-v2-07.md`, `-21.md`) | `--budget-tokens` e `--max-minutes` (`packages/coding-agent/src/extensions/goal/session.ts:20-50`) |
+
+## Itens de achado rejeitados na implementação (2026-12-02)
+
+Decididos ao revalidar o backlog contra a `main` `fc8d22a68` ([implementacao.md](implementacao.md)).
+
+| Item | Motivo | Evidência |
+|---|---|---|
+| 17 item 1 (parada por repetição) | laço real = 0,06% do custo medido nas sessões reais; abaixo do critério | `docs/ADR.md`, ADR-0018 |
+| 14 item 4 (modelo por variável de ambiente) | `--model` cobre CI; o próprio achado manda descartar nesse caso | `packages/coding-agent/src/cli/args.ts` |
+| 04 item 3, parte `team` | o nycode não tem modo `team`; a parte plano × goal já está na `main` | `packages/coding-agent/src/extensions/plan-mode/index.ts:296-298` |
+| PR #474 (achado 01) | fechada sem merge: o #465 implementou o achado de forma mais completa | `packages/coding-agent/src/core/tools/edit.ts:264`, `read.ts:173` |
+| 06, 07 item 1, 13 item 3, 16 itens 2-3, 17 item 2, 18, 20 itens 2-3, 21, 22, 23 item 2, 25, 26, 27 | incidência abaixo do critério nas sessões reais, ou risco (22), ou fora de custo e acerto (27) | [medicao.md](medicao.md) |
+| 19 (PR #501), 23 item 1 (PR #502) | rodadas pagas sem ganho: 19 mais caro com acerto igual na `s10`; 23 com economia de tokens dentro do ruído na `s8`. Gatilho do 19: uma suíte em que a compactação perca um fato que a tarefa exige | [medicao.md](medicao.md), "Resultado das rodadas" |
