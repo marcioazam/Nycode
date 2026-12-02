@@ -121,7 +121,7 @@ This section shows only the current state of `main`; older rounds and comparison
 ### `main` baseline
 
 <!-- bench:base -->
-- **Current `main` baseline (2026-12-02, nycode 2.0.3, `bc9519f`):** 416 of 428 runs pass; mean per-task pass rate 97.6% (90% interval 95.2% to 99.4%, task bootstrap) on 42 tasks, US$ 12.50 in total. It estimates accuracy on this fixed task set, not general accuracy. The `bench-pr` gate compares every pull request against it.
+- **Current `main` baseline (2026-12-02, nycode 2.0.3, `bc9519f`):** 420 of 432 runs pass; mean per-task pass rate 97.6% (90% interval 95.2% to 99.4%, task bootstrap) on 42 tasks, US$ 12.55 in total. It estimates accuracy on this fixed task set, not general accuracy. 4 tasks were re-measured by later pull requests. The `bench-pr` gate compares every pull request against it.
 <!-- /bench:base -->
 
 The 42 tasks: 16 internal behavior and security cases (S1), 12 planning cases (S4), 10 multi-module cases (S5) and 4 Terminal-Bench 2.0 tasks (S2, the only external suite; its task files match the official `laude-institute/terminal-bench-2` commit `69671fba` byte for byte). Notes: [docs/bench/baseline-main-2026-12-02.md](docs/bench/baseline-main-2026-12-02.md).
@@ -131,7 +131,9 @@ The 42 tasks: 16 internal behavior and security cases (S1), 12 planning cases (S
 Ratios are paired against the `main` baseline. After a PASS, `bench-pr` commits the round to the pull request itself (`docs/bench/rounds/`, this line and the baseline above), so the merge carries current data; `python3 -m bench.cli publish --check` fails CI when this README drifts from those files.
 
 <!-- bench:rounds -->
-No round recorded by `bench-pr` yet.
+| PR | Head | Date | Verdict | Accuracy vs base (interval) | Cost vs base | Turns vs base | Look | Runs live / reused | Spend |
+|---|---|---|---|---|---|---|---|---|---|
+| #484 | `95146b0` | 2026-12-02 | PASS | -3.4 to +2.4 pp (90%) | 1.025x | 1.00x | 2 | 180 / 0 | US$ 4.76 |
 <!-- /bench:rounds -->
 
 ### Against Pi Vanilla and Claude Code
