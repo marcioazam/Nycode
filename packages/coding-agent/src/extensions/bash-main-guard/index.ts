@@ -24,13 +24,17 @@ export function decide(timeout: unknown, lim: { def: number; max: number }): { t
 	return { timeout };
 }
 
+/** The main interactive session: someone is at the UI and this is not a subagent. Shared with `run wait` (run/tool.ts). */
+export function isMainInteractive(hasUI: boolean | undefined, env: Record<string, string | undefined>): boolean {
+	return hasUI === true && env.NYCODE_SUBAGENT !== "1" && !(Number(env.NYCODE_SUBAGENT_DEPTH) > 0);
+}
+
 export default function bashMainGuardExtension(
 	nycode: ExtensionAPI,
 	env: Record<string, string | undefined> = process.env,
 ): void {
 	nycode.on("tool_call", (event, ctx) => {
-		const main = ctx?.hasUI === true && env.NYCODE_SUBAGENT !== "1" && !(Number(env.NYCODE_SUBAGENT_DEPTH) > 0);
-		if (!main) return undefined;
+		if (!isMainInteractive(ctx?.hasUI, env)) return undefined;
 		const guard = resolveNycodeSettings(nycode.getSettings(), env).bash.mainGuard;
 		if (!guard.enabled) return undefined;
 		if (event.toolName === "run") {
