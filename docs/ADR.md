@@ -299,3 +299,19 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   interativa, então as suítes do bench não as exercitam: a chave entra quando o custo por espera expirada cair com
   ela ligada, pelo protocolo de `audits/engenharia-harness-pesquisa/plano.md` ("Entrega"); o aviso altera texto da
   TUI e entra só a pedido do dono.
+
+## ADR-0019: mascaramento de observações (`NYCODE_MICROCOMPACT`) continua desligado por padrão (2026-12-02, aceita)
+
+- Contexto: o Complexity Trap (arXiv 2508.21433) mede mascaramento de observações empatado com sumarização a cerca
+  de metade do custo em SWE. O core já tem o passe determinístico (`core/compaction/microcompact.ts`, chave
+  `NYCODE_MICROCOMPACT=1`), desligado. A regra D2 do plano
+  (`harness/research/2026-12-02-princeton-cos597c-sota.md`) liga o default só com o limite inferior do IC90 do delta
+  de acurácia ≥ −3 pp e razão de custo ≤ 0,85.
+- Opções: (a) ligar o passe por padrão; (b) mantê-lo desligado.
+- Decisão: (b). Na `s10`, 9 pares (`nycode` contra `nycode-microcompact`, `claude-sonnet-5-5`, repetição 0, parada
+  por futilidade declarada no registro): 8/9 contra 1/9, delta de −77,8 pp, IC90 [−100; −66,7]. A razão de custo de
+  0,25 vem de desistência: o gatilho de cache frio limpa os resultados de `bash` com as cartas, e o modelo pede que o
+  usuário as reenvie.
+- Consequências: nenhum código muda. A medida vale para dado que só existe na conversa e não testa SWE, onde a saída
+  se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
+  relida.
