@@ -88,7 +88,7 @@ export const SETTINGS_DEFAULTS = {
 	permissions: { bypass: false, engine: "native" },
 	sandbox: { mode: "off", writableRoots: [] as string[], allowNetwork: true },
 	harness: {
-		effortSandwich: { enabled: false, turns: 1, escalateAfter: 0 },
+		effortSandwich: { enabled: false, turns: 1 },
 		headless: { lean: true, trim: true, tools: "lean", floor: true, ponytail: "full" },
 		prefixCache1h: "auto",
 		autoResume: true,

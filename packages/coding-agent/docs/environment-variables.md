@@ -129,7 +129,7 @@ Every variable below overrides the `settings.json` key in the second column; the
 |----------|---------|
 | `NYCODE_BYPASS_PERMISSIONS` | `permissions.bypass`; `--bypass`, `--dangerously-skip-permissions`, `--safe`, and `--no-bypass` take precedence |
 | `NYCODE_COMPACT_AT` | `compaction.maxContextTokens` |
-| `NYCODE_EFFORT_SANDWICH`, `NYCODE_EFFORT_SANDWICH_TURNS`, `NYCODE_EFFORT_ESCALATE_AFTER` | `harness.effortSandwich.enabled`, `harness.effortSandwich.turns`, `harness.effortSandwich.escalateAfter` |
+| `NYCODE_EFFORT_SANDWICH`, `NYCODE_EFFORT_SANDWICH_TURNS` | `harness.effortSandwich.enabled`, `harness.effortSandwich.turns` |
 | `NYCODE_SUBAGENT_RESPAWN` | `subagent.respawn` |
 | `NYCODE_HEADLESS_LEAN`, `NYCODE_HEADLESS_TRIM`, `NYCODE_HEADLESS_TOOLS`, `NYCODE_HEADLESS_FLOOR` | `harness.headless.lean`, `.trim`, `.tools`, `.floor` |
 | `NYCODE_BASH_TIMEOUT_BG` | `tools.bash.backgroundOnTimeout` |

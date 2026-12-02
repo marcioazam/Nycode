@@ -76,7 +76,7 @@ export interface NycodeSettings {
 	sandbox: { mode: "off" | "workspace-write"; writableRoots: string[]; allowNetwork: boolean };
 	compaction: { maxContextTokens: number };
 	harness: {
-		effortSandwich: { enabled: boolean; turns: number; escalateAfter: number };
+		effortSandwich: { enabled: boolean; turns: number };
 		headless: {
 			lean: boolean;
 			trim: boolean;
@@ -332,12 +332,6 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 					env.NYCODE_EFFORT_SANDWICH_TURNS,
 					h?.effortSandwich?.turns,
 					d.harness.effortSandwich.turns,
-				),
-				escalateAfter: pick(
-					integerAtLeast(0),
-					env.NYCODE_EFFORT_ESCALATE_AFTER,
-					h?.effortSandwich?.escalateAfter,
-					d.harness.effortSandwich.escalateAfter,
 				),
 			},
 			headless: {

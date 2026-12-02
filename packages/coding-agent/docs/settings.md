@@ -177,7 +177,6 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `permissions.engine` | `"native"` | `"native"` | none | Who decides the permission of each tool call: the in-process TypeScript engine, the only one. Any other value denies every tool call; the removed `"script"` engine (`guard.py`) is refused by name. Global setting only: a project `settings.json` cannot change it. |
 | `harness.effortSandwich.enabled` | boolean | `false` | `NYCODE_EFFORT_SANDWICH` | High thinking on the first turns of a top-level headless run. |
 | `harness.effortSandwich.turns` | integer ≥ 1 | `1` | `NYCODE_EFFORT_SANDWICH_TURNS` | Turns that use high thinking. |
-| `harness.effortSandwich.escalateAfter` | integer ≥ 0 | `0` | `NYCODE_EFFORT_ESCALATE_AFTER` | Raise thinking to high after this many consecutive failed check commands in a top-level headless run; `0` disables. |
 | `subagent.respawn` | boolean | `true` | `NYCODE_SUBAGENT_RESPAWN` | Respawn a crashed foreground subagent. |
 | `harness.headless.lean` | boolean | `true` | `NYCODE_HEADLESS_LEAN` | Lean prompt and tools in top-level headless runs. |
 | `harness.headless.trim` | boolean | `true` | `NYCODE_HEADLESS_TRIM` | Trim docs and tool schemas in headless runs. |

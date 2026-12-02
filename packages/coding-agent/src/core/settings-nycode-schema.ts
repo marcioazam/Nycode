@@ -91,14 +91,6 @@ const HarnessSettingsSchema = Type.Object({
 					default: SETTINGS_DEFAULTS.harness.effortSandwich.turns,
 				}),
 			),
-			escalateAfter: Type.Optional(
-				Type.Integer({
-					minimum: 0,
-					description:
-						"Raise thinking to high after this many consecutive failed check commands in a top-level headless run; 0 disables. NYCODE_EFFORT_ESCALATE_AFTER takes precedence.",
-					default: SETTINGS_DEFAULTS.harness.effortSandwich.escalateAfter,
-				}),
-			),
 		}),
 	),
 	headless: Type.Optional(

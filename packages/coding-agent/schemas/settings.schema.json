@@ -1612,12 +1612,6 @@
               "minimum": 1,
               "description": "Turns that use high thinking. NYCODE_EFFORT_SANDWICH_TURNS takes precedence.",
               "default": 1
-            },
-            "escalateAfter": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Raise thinking to high after this many consecutive failed check commands in a top-level headless run; 0 disables. NYCODE_EFFORT_ESCALATE_AFTER takes precedence.",
-              "default": 0
             }
           }
         },
