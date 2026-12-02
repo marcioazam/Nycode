@@ -450,14 +450,19 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 		// opted in) are retried at all, and only after a transport failure, never after a JSON-RPC error result.
 		let dropped: unknown;
 		for (let attempt = 1; ; attempt++) {
-			let client: McpClient;
-			try {
-				client = await this.getClient();
-				if (dropped !== undefined) await client.ping({ timeoutMs: PING_TIMEOUT_MS });
-			} catch (pingError) {
-				if (dropped === undefined) throw pingError;
-				await this.markDown(dropped);
-				throw dropped;
+			// A failed reconnect keeps its own error and state (`needs-auth`, `failed`): only the ping can mark down.
+			const client = await this.getClient();
+			if (dropped !== undefined) {
+				try {
+					await client.ping({ timeoutMs: PING_TIMEOUT_MS });
+				} catch (pingError) {
+					// A JSON-RPC error reply (e.g. method not found) means the server answered: it is alive.
+					if (!(pingError instanceof McpError)) {
+						await this.markDown(dropped);
+						if (dropped instanceof Error) dropped.message = this.redactErrorText(dropped.message);
+						throw dropped;
+					}
+				}
 			}
 			const allowRetry = typeof readOnly === "function" ? readOnly() : readOnly;
 			try {

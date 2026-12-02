@@ -1,4 +1,5 @@
 import { type JsonRpcMessage, LATEST_PROTOCOL_VERSION, McpConnectionClosedError } from "@nycode/mcp";
+import { McpOAuthAuthorizationRequiredError } from "@nycode/mcp/oauth";
 import { createInMemoryTransportPair, type InMemoryTransport } from "@nycode/mcp/testing";
 import { afterEach, describe, expect, it } from "vitest";
 import { InMemoryAuthStorageBackend } from "../src/core/auth-storage.ts";
@@ -8,7 +9,7 @@ const servers: InMemoryTransport[] = [];
 const connections: McpServerConnection[] = [];
 
 /** In-memory server; `dropOn` makes the client's transport fail the first send of those methods. */
-function fakeServer(methods: string[], dropOn: string[] = []) {
+function fakeServer(methods: string[], dropOn: string[] = [], pingErrorCode?: number) {
 	const pair = createInMemoryTransportPair();
 	servers.push(pair.server);
 	pair.server.onMessage((message) => {
@@ -26,7 +27,10 @@ function fakeServer(methods: string[], dropOn: string[] = []) {
 					: message.method === "ping"
 						? {}
 						: { content: [{ type: "text", text: "ok" }] };
-		const response: JsonRpcMessage = { jsonrpc: "2.0", id: message.id, result };
+		const response: JsonRpcMessage =
+			message.method === "ping" && pingErrorCode !== undefined
+				? { jsonrpc: "2.0", id: message.id, error: { code: pingErrorCode, message: "Method not found" } }
+				: { jsonrpc: "2.0", id: message.id, result };
 		queueMicrotask(() => void pair.server.send(response));
 	});
 	void pair.server.start();
@@ -98,5 +102,33 @@ describe("MCP ping before declaring a server down", () => {
 		);
 		expect(opened()).toBe(1);
 		expect(methods).not.toContain("ping");
+	});
+
+	it("keeps the sign-in state and message when the reconnect needs the user to sign in again", async () => {
+		const methods: string[] = [];
+		const { connection } = connect([
+			() => fakeServer(methods, ["tools/call"]),
+			() => {
+				throw new McpOAuthAuthorizationRequiredError();
+			},
+		]);
+		await expect(connection.callTool("echo", {}, { retryOnTransportDrop: true })).rejects.toThrow(
+			'MCP server "fake" requires sign-in',
+		);
+		expect(connection.state).toBe("needs-auth");
+		expect(connection.error).toBeUndefined();
+	});
+
+	it("treats a JSON-RPC error reply to the ping (method not found) as a live server and retries", async () => {
+		const methods: string[] = [];
+		const { connection, opened } = connect([
+			() => fakeServer(methods, ["tools/call"]),
+			() => fakeServer(methods, [], -32601),
+		]);
+		const result = await connection.callTool("echo", {}, { retryOnTransportDrop: true });
+		expect(result).toEqual({ content: [{ type: "text", text: "ok" }] });
+		expect(opened()).toBe(2);
+		expect(connection.state).toBe("connected");
+		expect(methods.slice(-2)).toEqual(["ping", "tools/call"]);
 	});
 });
