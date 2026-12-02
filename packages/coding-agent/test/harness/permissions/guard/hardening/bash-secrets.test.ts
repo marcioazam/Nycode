@@ -105,6 +105,11 @@ describe("S01-002: Bash guard denies secret and credential reads", () => {
 		"dd if=.env of=/tmp/x",
 		"sort --files0-from=.env",
 		"cat /proc/self/environ",
+		// Credential stores of other agent CLIs; the opencode one reached the model through `cat | python3` (2026-11-26).
+		"cat ~/.local/share/opencode/auth.json | python3 -c 'import json,sys; print(json.load(sys.stdin))'",
+		"cat ~/.local/share/opencode/mcp-auth.json",
+		"jq . ~/.pi/agent/auth.json",
+		"cat ~/.config/github-copilot/apps.json",
 		"cat ./sub/../.env",
 		"source .env",
 		". .env",
