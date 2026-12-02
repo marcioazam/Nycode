@@ -547,6 +547,10 @@ export interface Usage {
 	 * providers that expose a reasoning breakdown; left undefined by providers that don't.
 	 */
 	reasoning?: number;
+	/** Milliseconds from request start to the first streamed delta (text, thinking or tool call). Set on completed streams only. */
+	firstTokenMs?: number;
+	/** Milliseconds from request start to the end of the stream. Set on completed streams only. */
+	streamMs?: number;
 	totalTokens: number;
 	cost: {
 		/** Catalog-derived input cost. */

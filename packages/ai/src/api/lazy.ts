@@ -44,15 +44,34 @@ async function forwardStream(
 	source: AsyncIterable<AssistantMessageEvent>,
 	observer: LazyStreamObserver | undefined,
 	observeResult: (result: AssistantMessage | undefined) => void,
+	startedAt: number,
 ): Promise<void> {
 	let result: AssistantMessage | undefined;
+	let firstTokenMs: number | undefined;
+	let finishedStream = false;
 	for await (const event of source) {
+		if (
+			firstTokenMs === undefined &&
+			(event.type === "text_delta" || event.type === "thinking_delta" || event.type === "toolcall_delta")
+		) {
+			firstTokenMs = Math.round(performance.now() - startedAt);
+		}
+		if (event.type === "done") {
+			// Nested lazyStreams forward the same message: the outermost (earliest start) stamps last and wins.
+			finishedStream = true;
+			event.message.usage.streamMs = Math.round(performance.now() - startedAt);
+			if (firstTokenMs !== undefined) event.message.usage.firstTokenMs = firstTokenMs;
+		}
 		target.push(event);
 		observer?.onEvent?.(event);
 		if (event.type === "done") result = event.message;
 		else if (event.type === "error") result = event.error;
 	}
 	if (hasResult(source)) result = await source.result();
+	if (finishedStream && result) {
+		result.usage.streamMs ??= Math.round(performance.now() - startedAt);
+		if (firstTokenMs !== undefined) result.usage.firstTokenMs ??= firstTokenMs;
+	}
 	target.end(result);
 	observeResult(result);
 }
@@ -69,6 +88,7 @@ export function lazyStream(
 	signal?: AbortSignal,
 ): AssistantMessageEventStream {
 	const startedAt = Date.now();
+	const startedPerf = performance.now();
 	const outer = new AssistantMessageEventStream();
 	let observedResult = false;
 	const observeResult = (result: AssistantMessage | undefined): void => {
@@ -78,7 +98,7 @@ export function lazyStream(
 	};
 
 	setup()
-		.then((inner) => forwardStream(outer, inner, observer, observeResult))
+		.then((inner) => forwardStream(outer, inner, observer, observeResult, startedPerf))
 		.catch((error) => {
 			const reason = signal?.aborted ? "aborted" : "error";
 			const message = createSetupErrorMessage(model, error, startedAt, reason);

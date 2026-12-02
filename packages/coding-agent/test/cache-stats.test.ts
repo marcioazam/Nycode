@@ -1,4 +1,4 @@
-import type { AssistantMessage } from "@nycode/ai";
+import { type AssistantMessage, type Context, normalizeContext, type Tool } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
 import {
 	collectCacheMisses,
@@ -6,6 +6,7 @@ import {
 	computePromptCacheSummary,
 	detectCacheMiss,
 	type ModelPriceSource,
+	RequestFingerprintTracker,
 } from "../src/core/cache-stats.ts";
 import type { SessionEntry } from "../src/core/session-manager.ts";
 
@@ -201,5 +202,63 @@ describe("computePromptCacheSummary", () => {
 		expect(computePromptCacheSummary([entry(turn1), entry(turn2), entry(prefixMiss)], models).lastMissCause).toBe(
 			"prefix_mutated",
 		);
+	});
+});
+
+describe("cache-break component (K11)", () => {
+	const tool = (name: string): Tool => ({
+		name,
+		description: name,
+		parameters: { type: "object", properties: {} } as unknown as Tool["parameters"],
+	});
+	const user = (text: string): Context["messages"][number] => ({ role: "user", content: text, timestamp: 1 });
+	const base = (): Context => ({
+		systemPrompt: "system v1",
+		tools: [tool("read")],
+		messages: [user("a"), user("b")],
+	});
+	const missMessage = assistant({ cacheWrite: 110_000, cost: { cacheWrite: 0.4125 }, timestamp: 120_000 });
+	const entries = [entry(turn1), entry(turn2)];
+
+	function missAfter(next: Context) {
+		const tracker = new RequestFingerprintTracker();
+		tracker.record(normalizeContext(base()));
+		tracker.record(normalizeContext(next));
+		return detectCacheMiss(entries, missMessage, models, tracker.snapshot());
+	}
+
+	it("points at tools when the tool set changes between requests", () => {
+		expect(missAfter({ ...base(), tools: [tool("read"), tool("bash")] })?.component).toBe("tools");
+	});
+
+	it("points at system when the system prompt changes", () => {
+		expect(missAfter({ ...base(), systemPrompt: "system v2" })?.component).toBe("system");
+	});
+
+	it("points at messages with the first divergent transcript index", () => {
+		const miss = missAfter({ ...base(), messages: [user("a"), user("B"), user("c")] });
+		expect(miss?.component).toBe("messages");
+		// index 0 is the leading system message of the transcript
+		expect(miss?.firstDivergentIndex).toBe(2);
+	});
+
+	it("reports a shrunken history at the new length", () => {
+		expect(missAfter({ ...base(), messages: [user("a")] })?.firstDivergentIndex).toBe(2);
+	});
+
+	it("names no component for an append-only prefix or without fingerprints", () => {
+		const appended = missAfter({ ...base(), messages: [user("a"), user("b"), user("c")] });
+		expect(appended).toBeDefined();
+		expect(appended?.component).toBeUndefined();
+		expect(detectCacheMiss(entries, missMessage, models)?.component).toBeUndefined();
+	});
+
+	it("never mutates the request context it fingerprints", () => {
+		const context = base();
+		const before = structuredClone(context);
+		const transcript = normalizeContext(context);
+		const frozen = Object.freeze({ messages: Object.freeze(transcript.messages) }) as unknown as typeof transcript;
+		new RequestFingerprintTracker().record(frozen);
+		expect(context).toEqual(before);
 	});
 });

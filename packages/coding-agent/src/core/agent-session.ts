@@ -85,6 +85,7 @@ import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
+import type { RequestFingerprintPair, RequestFingerprintTracker } from "./cache-stats.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { AutoCompactBreaker, isAutoCompactBreakerEnabled } from "./compaction/auto-compact-breaker.ts";
@@ -233,6 +234,7 @@ import {
 	type NormalizedBuildSystemPromptOptions,
 	normalizeBuildSystemPromptOptions,
 } from "./system-prompt.ts";
+import { timeRequest } from "./timings.ts";
 import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts";
 import { withTimeoutHint } from "./tools/bash-timeout.ts";
 import { createAllToolDefinitions, FileReadState, type ReadBeforeEditMode } from "./tools/index.ts";
@@ -400,6 +402,8 @@ export interface AgentSessionConfig {
 	/** Keeps the prompt cache entry of the last session request warm. */
 	cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
 		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
+	/** Fingerprints of the session's last requests, used to name the component behind a cache miss. */
+	requestFingerprints?: RequestFingerprintTracker;
 	/** Initial active built-in tool names. Default: [read, bash, edit, write] */
 	initialActiveToolNames?: string[];
 	/**
@@ -710,6 +714,7 @@ export class AgentSession {
 	private _extensionsBound = false;
 
 	private _modelRuntime: ModelRuntime;
+	private _requestFingerprints?: RequestFingerprintTracker;
 	private _cacheWarmer?: Pick<CacheWarmer, "cancel" | "status" | "onAgentSettled" | "onModeChanged" | "onWarmed"> &
 		Partial<Pick<CacheWarmer, "onIdleStopped" | "isIdleCompactionEligible">>;
 
@@ -749,6 +754,7 @@ export class AgentSession {
 		this._cwd = config.cwd;
 		this._modelRuntime = config.modelRuntime;
 		this._cacheWarmer = config.cacheWarmer;
+		this._requestFingerprints = config.requestFingerprints;
 		const sessionSelf = this;
 		this._idleCompaction = new IdleCompactionController({
 			get hasUI() {
@@ -1844,6 +1850,7 @@ export class AgentSession {
 			if (event.message.role === "assistant") {
 				const assistantMsg = event.message as AssistantMessage;
 				this._lastAssistantMessage = assistantMsg;
+				timeRequest(assistantMsg.usage);
 				if (assistantMsg.stopReason !== "error" && assistantMsg.stopReason !== "length") {
 					this._overflowRecoveryAttempted = false;
 				}
@@ -2159,6 +2166,11 @@ export class AgentSession {
 	/** Full agent state */
 	get state(): AgentState {
 		return this.agent.state;
+	}
+
+	/** Fingerprints of the last two session requests (empty before the first request). */
+	get requestFingerprintPair(): RequestFingerprintPair {
+		return this._requestFingerprints?.snapshot() ?? {};
 	}
 
 	/** Current cache-warming state and the policy inputs that produced it. */

@@ -395,7 +395,12 @@ export const chatMethods = {
 		if (!this.settingsManager.getShowCacheMissNotices()) return;
 
 		// Entries don't contain `message` yet: message_end fires before persistence.
-		const miss = detectCacheMiss(this.sessionManager.getEntries(), message, this.session.modelRuntime);
+		const miss = detectCacheMiss(
+			this.sessionManager.getEntries(),
+			message,
+			this.session.modelRuntime,
+			this.session.requestFingerprintPair,
+		);
 		if (miss) this.addCacheMissNotice(miss);
 	},
 
