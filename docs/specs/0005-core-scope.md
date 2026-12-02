@@ -133,6 +133,7 @@ chegam por fase e o `core_scope.py` é convertido em F3.
 | extension | cross-session | optional | Mensagens locais entre sessões via UDS (opt-in por `crossSession.enabled`; `list_agents` e `send_message` diferidas) |
 | extension | dap | optional | Tool `debug` sobre Debug Adapter Protocol (debugpy, lldb-dap, `dap.json` do usuário), exposição `deferred` (zero tokens até o `tool_search`), achado 23 do audit oh-my-pi, opt-in por `NYCODE_DAP=1` |
 | extension | dev-commands | ui | `/copy-code` e `/keybindings` |
+| extension | antigravity-acp | core | Provider `antigravity-acp`: modelos do Google Antigravity pelo `agy acp` sem modificação (ACP), `/antigravity-acp` (alias `/gemini-acp`) e a tool `antigravity_acp_permission`, ativa só com um modelo `antigravity-acp` selecionado; nada de rede nem processo no início (porte de zacbemis/pi-antigravity-acp-provider@755259c9; `docs/harness/antigravity-acp-provider-2026-12-02.md`) |
 | extension | devin | core | Provider `devin`: modelos da assinatura Devin pelo login do Devin CLI, `/devin-status` e `/devin-refresh` (porte de pi-devin-plus 0.1.3; `docs/harness/devin-provider-2026-11-26.md`) |
 | extension | docs-pointer | core | Prompt menor |
 | extension | effort-sandwich | optional | Raciocínio high só no 1º turno do `pi -p` de topo (opt-in, spec 0009) |

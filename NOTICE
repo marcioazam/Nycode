@@ -24,6 +24,10 @@ packages/coding-agent/src/extensions/devin/. Licença MIT, Copyright (c) 2026
 Kashyab Ambarani e Copyright (c) 2026 pi-dal; o texto da licença está em
 packages/coding-agent/src/extensions/devin/LICENSE.
 
+pi-antigravity-acp-provider (repositório zacbemis/pi-antigravity-acp-provider, commit 755259c9, pacote 0.1.23),
+com patches do Nycode, embutido em packages/coding-agent/src/extensions/antigravity-acp/. Licença MIT, Copyright (c)
+2026 pi-gemini-acp-provider contributors; o texto da licença está em packages/coding-agent/src/extensions/antigravity-acp/LICENSE.
+
 Referências do provider devin (MIT, somente leitura; o código foi reescrito no repositório, sem cópia literal):
 JoShMiQueL/devin-core e JoShMiQueL/opencode-devin (contrato `contract.json`, agrupamento de famílias e faixas gratuitas;
 `contract.json` copiado como fixture de teste em packages/coding-agent/test/devin/fixtures/), cniu6/devin-2api (Copyright (c)

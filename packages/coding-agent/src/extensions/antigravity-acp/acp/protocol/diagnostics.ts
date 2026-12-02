@@ -43,7 +43,7 @@ export class AcpDiagnostics {
 	private nextOperation = 1;
 
 	constructor(
-		enabled = process.env.PI_ANTIGRAVITY_ACP_DEBUG === "1",
+		enabled = process.env.NYCODE_ANTIGRAVITY_ACP_DEBUG === "1",
 		directory = path.join(resolveConfigRoot(), "debug"),
 	) {
 		if (!enabled) return;

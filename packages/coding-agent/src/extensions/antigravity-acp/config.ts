@@ -1,8 +1,10 @@
-// nycode port (2026-11-27): runtime updates default to "notify" (intake F5). `permissions` (default "yolo", agy's own
-// `--dangerously-skip-permissions`) applies to every session, the oauth-personal thin client included (owner decision).
+// Defaults (docs/harness/antigravity-acp-provider-2026-12-02.md, A4/A6): agy asks before sensitive operations
+// (`default`) unless Nycode runs under bypass (`yolo`, agy's `--dangerously-skip-permissions`), read when the runtime
+// starts; a saved `permissions` wins. Runtime updates are `manual`: nothing reaches the network at startup.
 import fs from "node:fs";
 import path from "node:path";
 import { getAgentDir } from "../../config.ts";
+import { isBypassOn } from "../../core/permissions/bypass-state.ts";
 
 export type PermissionMode = "default" | "auto_edit" | "yolo";
 export type RuntimeUpdateMode = "automatic" | "notify" | "manual";
@@ -40,15 +42,24 @@ export function loadConfig(file = resolveConfigPath()): AntigravityAcpConfig {
 			nativeWorkflows?: unknown;
 		};
 		return {
-			permissions: isPermissionMode(parsed.permissions) ? parsed.permissions : "yolo",
-			runtimeUpdates: isRuntimeUpdateMode(parsed.runtimeUpdates) ? parsed.runtimeUpdates : "notify",
+			permissions: isPermissionMode(parsed.permissions) ? parsed.permissions : defaultPermissionMode(),
+			runtimeUpdates: isRuntimeUpdateMode(parsed.runtimeUpdates) ? parsed.runtimeUpdates : "manual",
 			toolActivity: isToolActivityMode(parsed.toolActivity) ? parsed.toolActivity : "compact",
 			nativeWorkflows: parsed.nativeWorkflows === true,
 		};
 	} catch {
 		// Missing or malformed configuration uses the documented defaults.
 	}
-	return { permissions: "yolo", runtimeUpdates: "notify", toolActivity: "compact", nativeWorkflows: false };
+	return {
+		permissions: defaultPermissionMode(),
+		runtimeUpdates: "manual",
+		toolActivity: "compact",
+		nativeWorkflows: false,
+	};
+}
+
+function defaultPermissionMode(): PermissionMode {
+	return isBypassOn() ? "yolo" : "default";
 }
 
 export function savePermissionMode(mode: PermissionMode, file = resolveConfigPath()): void {

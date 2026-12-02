@@ -14,7 +14,7 @@ export function applyAcpProxyEnvironment(
 		}),
 ): NodeJS.ProcessEnv {
 	const result = { ...env };
-	const explicit = env.PI_ANTIGRAVITY_ACP_PROXY?.trim();
+	const explicit = env.NYCODE_ANTIGRAVITY_ACP_PROXY?.trim();
 	if (explicit) {
 		try {
 			const url = new URL(explicit);
@@ -22,7 +22,7 @@ export function applyAcpProxyEnvironment(
 		} catch {
 			// Never echo proxy URLs: they may contain credentials.
 			throw new Error(
-				"PI_ANTIGRAVITY_ACP_PROXY must be an absolute HTTP or HTTPS proxy URL; SOCKS is not supported by the bundled runtime",
+				"NYCODE_ANTIGRAVITY_ACP_PROXY must be an absolute HTTP or HTTPS proxy URL; SOCKS is not supported by the bundled runtime",
 			);
 		}
 		setProxy(result, explicit);

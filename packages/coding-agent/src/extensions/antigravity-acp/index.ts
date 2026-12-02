@@ -23,7 +23,7 @@ import {
 	saveToolActivityMode,
 } from "./config.ts";
 import { ACP_PROTOCOL_VERSION, ACP_SDK_VERSION, PACKAGE_VERSION, QUOTA_REQUEST_CHANNEL } from "./constants.ts";
-import { PROVIDER_ID } from "./models.ts";
+import { API_ID, PROVIDER_ID } from "./models.ts";
 import {
 	type AntigravityConnectionFactory,
 	PERMISSION_RESULT_KIND,
@@ -57,7 +57,15 @@ function extraAccountIds(): string[] {
 	}
 }
 
+// One owner per process: the Nycode core extension and the former personal package register the same provider, tool and
+// commands. The first to load claims the slot; the other returns early. Its own /reload registers again.
+const core_SLOT = Symbol.for("nycode:antigravity-acp:runtime");
+
 export default function antigravityAcpExtension(pi: ExtensionAPI): void {
+	const slots = globalThis as unknown as Record<symbol, string | undefined>;
+	const owner = slots[core_SLOT];
+	if (owner !== undefined && owner !== "core") return;
+	slots[core_SLOT] = "core";
 	registerAntigravityAcp(pi);
 }
 
@@ -309,8 +317,21 @@ export function registerAntigravityAcp(pi: ExtensionAPI, connectionFactory?: Ant
 		description: "Deprecated alias for /antigravity-acp",
 	});
 
+	// The broker tool only means something to an Antigravity turn: declare it to the model only while an
+	// antigravity-acp model (any account) is selected, so other providers never see it.
+	function syncPermissionTool(model: { api: string } | undefined): void {
+		const active = pi.getActiveTools();
+		const wanted = model?.api === API_ID;
+		if (wanted === active.includes(PERMISSION_TOOL_NAME)) return;
+		pi.setActiveTools(
+			wanted ? [...active, PERMISSION_TOOL_NAME] : active.filter((name) => name !== PERMISSION_TOOL_NAME),
+		);
+	}
+	pi.on("model_select", (event) => syncPermissionTool(event.model));
+
 	pi.on("session_start", async (_event, ctx) => {
 		modelRegistry = ctx.modelRegistry;
+		syncPermissionTool(ctx.model);
 		// Only the interactive TUI has a person typing each turn; print, json and RPC runs are automation.
 		human = { sessionId: ctx.sessionManager.getSessionId(), tui: ctx.mode === "tui" };
 		for (const owner of runtimes()) owner.markHumanSession(human.sessionId, human.tui);

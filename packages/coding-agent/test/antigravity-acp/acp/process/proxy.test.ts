@@ -30,8 +30,8 @@ describe("child-only ACP proxy environment", () => {
 	});
 
 	it("accepts an explicit HTTP override without mutating its input", () => {
-		const source = { PI_ANTIGRAVITY_ACP_PROXY: "http://user:pass@proxy:1234", ALL_PROXY: "socks5://old:1" };
-		expect(applyAcpProxyEnvironment(source, "linux").ALL_PROXY).toBe(source.PI_ANTIGRAVITY_ACP_PROXY);
+		const source = { NYCODE_ANTIGRAVITY_ACP_PROXY: "http://user:pass@proxy:1234", ALL_PROXY: "socks5://old:1" };
+		expect(applyAcpProxyEnvironment(source, "linux").ALL_PROXY).toBe(source.NYCODE_ANTIGRAVITY_ACP_PROXY);
 		expect(source.ALL_PROXY).toBe("socks5://old:1");
 	});
 
@@ -41,7 +41,7 @@ describe("child-only ACP proxy environment", () => {
 	])("rejects unsupported overrides without exposing credentials", (proxy) => {
 		let error: unknown;
 		try {
-			applyAcpProxyEnvironment({ PI_ANTIGRAVITY_ACP_PROXY: proxy }, "linux");
+			applyAcpProxyEnvironment({ NYCODE_ANTIGRAVITY_ACP_PROXY: proxy }, "linux");
 		} catch (cause) {
 			error = cause;
 		}

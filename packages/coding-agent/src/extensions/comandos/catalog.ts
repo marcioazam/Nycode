@@ -98,6 +98,7 @@ Configuração|terminal-setup|||Instala o Shift+Enter (nova linha) no terminal d
 Configuração|login|||Configura a autenticação do provedor
 Configuração|devin-status|||Mostra a autenticação, o catálogo e a versão do Devin CLI
 Configuração|devin-refresh|||Atualiza o catálogo de modelos do Devin
+Configuração|antigravity-acp|gemini-acp||Configura o Google Antigravity (ACP): runtime, permissões, cota e diagnóstico
 Configuração|logout|||Remove a autenticação do provedor
 Configuração|trust|||Salva a confiança neste projeto
 Configuração|bypass||ext.bypass|Alterna as confirmações do guard

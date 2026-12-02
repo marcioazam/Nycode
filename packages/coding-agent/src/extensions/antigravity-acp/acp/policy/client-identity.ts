@@ -9,10 +9,10 @@ import { PACKAGE_NAME, PACKAGE_VERSION } from "../../constants.ts";
  * Google (useragent.py), so the declared surface must stay self-consistent — `xcode` is left out because the UA
  * already reports `os_type=linux`.
  *
- * Declaring a partner surface is spoofing: the owner explicitly accepted the suspension risk
- * (docs/records/antigravity-acp-2026-11-27.md). `NYCODE_AGY_CLIENT` picks the surface (`zed` default,
- * `jetbrains`, `t3-code`, `android-studio`); `honest` restores nycode's real identity, which gets the
- * Gemini-only catalog. Versions are real releases so `host_path` stays plausible.
+ * Nycode declares its real identity by default (`honest`, Gemini-only catalog). Declaring a partner surface is
+ * spoofing, discouraged by Google's "use Antigravity only as itself" reading (docs/harness/antigravity-acp-provider-2026-12-02.md);
+ * `NYCODE_AGY_CLIENT` (`zed`, `jetbrains`, `t3-code`, `android-studio`) opts in at the user's own risk. Versions are real
+ * releases so `host_path` stays plausible.
  */
 export interface ClientIdentity {
 	name: string;
@@ -42,7 +42,7 @@ const HONEST: ClientIdentity = {
 /** Resolves the declared client surface from `NYCODE_AGY_CLIENT`; unknown values fail loudly instead of
  * silently degrading to the Gemini-only catalog. */
 export function clientIdentity(env: NodeJS.ProcessEnv = process.env): ClientIdentity {
-	const choice = env.NYCODE_AGY_CLIENT?.trim().toLowerCase() || "zed";
+	const choice = env.NYCODE_AGY_CLIENT?.trim().toLowerCase() || "honest";
 	if (choice === "honest") return HONEST;
 	const surface = SURFACES[choice];
 	if (!surface) {

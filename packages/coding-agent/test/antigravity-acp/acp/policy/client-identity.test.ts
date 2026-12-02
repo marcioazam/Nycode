@@ -34,14 +34,14 @@ describe("clientIdentity", () => {
 		expect(id.name).toBe("Android Studio");
 	});
 
-	it("defaults to zed when NYCODE_AGY_CLIENT is not set", () => {
+	it("defaults to the honest identity when NYCODE_AGY_CLIENT is not set", () => {
 		const id = clientIdentity({});
-		expect(id.name).toBe("zed");
+		expect(id.name).toBe("nycode-antigravity-acp");
 	});
 
-	it("defaults to zed when NYCODE_AGY_CLIENT is empty string", () => {
+	it("defaults to the honest identity when NYCODE_AGY_CLIENT is empty string", () => {
 		const id = clientIdentity({ NYCODE_AGY_CLIENT: "  " });
-		expect(id.name).toBe("zed");
+		expect(id.name).toBe("nycode-antigravity-acp");
 	});
 
 	it("is case-insensitive (HONEST works)", () => {

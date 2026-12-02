@@ -28,22 +28,33 @@ afterEach(() => {
 	for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
 });
 
-const DEFAULTS = { permissions: "yolo", runtimeUpdates: "notify", toolActivity: "compact", nativeWorkflows: false };
+const DEFAULTS = { permissions: "default", runtimeUpdates: "manual", toolActivity: "compact", nativeWorkflows: false };
 
 describe("permission configuration", () => {
-	it("defaults to yolo/notify and persists explicit modes", () => {
+	it("defaults to default/manual and persists explicit modes", () => {
 		const file = path.join(tempDir("antigravity-acp-config-"), "nested", "config.json");
 		expect(loadConfig(file)).toEqual(DEFAULTS);
-		saveRuntimeUpdateMode("manual", file);
+		saveRuntimeUpdateMode("notify", file);
 		savePermissionMode("auto_edit", file);
 		saveToolActivityMode("off", file);
 		expect(loadConfig(file)).toEqual({
 			permissions: "auto_edit",
-			runtimeUpdates: "manual",
+			runtimeUpdates: "notify",
 			toolActivity: "off",
 			nativeWorkflows: false,
 		});
 		if (process.platform !== "win32") expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+	});
+
+	it("defaults agy to yolo only under bypass, and a saved mode still wins", () => {
+		const file = path.join(tempDir("antigravity-acp-bypass-"), "config.json");
+		vi.stubEnv("NYCODE_BYPASS_PERMISSIONS", "1");
+		expect(loadConfig(file).permissions).toBe("yolo");
+		savePermissionMode("default", file);
+		expect(loadConfig(file).permissions).toBe("default");
+		vi.stubEnv("NYCODE_BYPASS_PERMISSIONS", "0");
+		fs.writeFileSync(file, "{}");
+		expect(loadConfig(file).permissions).toBe("default");
 	});
 
 	it("falls back to the defaults for malformed JSON and unknown values", () => {

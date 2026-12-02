@@ -161,7 +161,7 @@ export class AntigravityAcpConnection {
 					fs: { readTextFile: false, writeTextFile: false },
 					terminal: false,
 				},
-				// Declared surface (NYCODE_AGY_CLIENT, default zed): agy only offers Claude/GPT models to partner
+				// Declared surface (NYCODE_AGY_CLIENT, default honest): agy only offers Claude/GPT models to partner
 				// surfaces (par model_selection.py); the value also becomes host_path in the UA sent to Google.
 				// Spoofing accepted by the owner — docs/records/antigravity-acp-2026-11-27.md.
 				clientInfo: clientIdentity(),

@@ -114,7 +114,7 @@ describe("connection diagnostic integration", () => {
 	it("records real subprocess phases and classified stderr without payloads", async () => {
 		const agentDir = root();
 		vi.stubEnv("NYCODE_CODING_AGENT_DIR", agentDir);
-		vi.stubEnv("PI_ANTIGRAVITY_ACP_DEBUG", "1");
+		vi.stubEnv("NYCODE_ANTIGRAVITY_ACP_DEBUG", "1");
 		const connection = new AntigravityAcpConnection({
 			cwd: agentDir,
 			command: process.execPath,
@@ -142,7 +142,7 @@ describe("connection diagnostic integration", () => {
 	it("records prompt cancellation without persisting its request", async () => {
 		const dir = root();
 		vi.stubEnv("NYCODE_CODING_AGENT_DIR", dir);
-		vi.stubEnv("PI_ANTIGRAVITY_ACP_DEBUG", "1");
+		vi.stubEnv("NYCODE_ANTIGRAVITY_ACP_DEBUG", "1");
 		const log = path.join(dir, "calls.jsonl");
 		fs.writeFileSync(log, "");
 		const connection = new AntigravityAcpConnection({
@@ -172,7 +172,7 @@ describe("connection diagnostic integration", () => {
 	it("records failed initialize timing and closes cleanly", async () => {
 		const dir = root();
 		vi.stubEnv("NYCODE_CODING_AGENT_DIR", dir);
-		vi.stubEnv("PI_ANTIGRAVITY_ACP_DEBUG", "1");
+		vi.stubEnv("NYCODE_ANTIGRAVITY_ACP_DEBUG", "1");
 		const connection = new AntigravityAcpConnection({
 			cwd: dir,
 			command: process.execPath,

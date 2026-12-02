@@ -563,7 +563,8 @@ function finishBeforePiResult(id) {
 		send({ jsonrpc: "2.0", id, ...(scenario === "late-error"
 			? { error: { code: -32603, message: "Prompt ended before the Pi result" } }
 			: { result: { stopReason: "end_turn" } }) });
-	}, 350);
+		// After the bridge calls surface even under parallel suite load (350 ms flaked), before Pi's result arrives.
+	}, 1000);
 }
 
 function sessionModes(restored = false) {

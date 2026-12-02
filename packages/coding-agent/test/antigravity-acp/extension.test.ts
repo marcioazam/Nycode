@@ -103,6 +103,47 @@ describe("extension entry point", () => {
 		expect([...pi.commands.keys()]).toEqual(["antigravity-acp", "gemini-acp"]);
 	});
 
+	it("registers once per process: the core re-registers on reload, another owner returns early", async () => {
+		const slot = Symbol.for("nycode:antigravity-acp:runtime");
+		const slots = globalThis as unknown as Record<symbol, string | undefined>;
+		const previous = slots[slot];
+		try {
+			vi.resetModules();
+			const { default: extension } = await import("../../src/extensions/antigravity-acp/index.ts");
+			slots[slot] = "package";
+			const skipped = createFakeExtensionApi(new Map());
+			extension(skipped.api);
+			expect(skipped.providers).toHaveLength(0);
+			expect(skipped.tools.size).toBe(0);
+
+			slots[slot] = undefined;
+			const first = createFakeExtensionApi(new Map());
+			extension(first.api);
+			const reloaded = createFakeExtensionApi(new Map());
+			extension(reloaded.api);
+			expect(slots[slot]).toBe("core");
+			expect(first.providers).toHaveLength(1);
+			expect(reloaded.providers).toHaveLength(1);
+			const ctx = createFakeContext({ sessionId: "owner", cwd: root });
+			for (const api of [first, reloaded]) await api.emit("session_shutdown", { reason: "quit" }, ctx);
+		} finally {
+			slots[slot] = previous;
+		}
+	});
+
+	it("declares the permission tool to the model only while an Antigravity model is selected", async () => {
+		const { pi, ctx } = await load("parent");
+		// session_start without a selected model leaves it out.
+		expect(pi.activeTools).not.toContain(PERMISSION_TOOL_NAME);
+		await pi.emit("model_select", { model: { api: "antigravity-acp", provider: "antigravity-acp-2" } }, ctx);
+		expect(pi.activeTools.filter((name) => name === PERMISSION_TOOL_NAME)).toHaveLength(1);
+		await pi.emit("model_select", { model: { api: "antigravity-acp", provider: "antigravity-acp" } }, ctx);
+		expect(pi.activeTools.filter((name) => name === PERMISSION_TOOL_NAME)).toHaveLength(1);
+		await pi.emit("model_select", { model: { api: "anthropic-messages", provider: "anthropic" } }, ctx);
+		expect(pi.activeTools).not.toContain(PERMISSION_TOOL_NAME);
+		expect(connections).toHaveLength(0);
+	});
+
 	it("completes arguments on the existing commands without opening an ACP connection", async () => {
 		const { pi, ctx } = await load("parent");
 		for (const name of ["antigravity-acp", "gemini-acp"]) {

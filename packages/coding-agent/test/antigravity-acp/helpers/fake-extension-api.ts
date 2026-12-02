@@ -14,6 +14,8 @@ export interface FakeExtensionApi {
 	api: ExtensionAPI;
 	providers: Provider[];
 	tools: Map<string, Tool>;
+	/** The tool names declared to the model (registerTool activates, like the core). */
+	activeTools: string[];
 	commands: Map<string, Command>;
 	handlers: Map<string, Handler[]>;
 	listeners: Map<string, EventListener[]>;
@@ -23,6 +25,7 @@ export interface FakeExtensionApi {
 export function createFakeExtensionApi(registry: FakeProviderRegistry): FakeExtensionApi {
 	const providers: Provider[] = [];
 	const tools = new Map<string, Tool>();
+	const activeTools: string[] = [];
 	const commands = new Map<string, Command>();
 	const handlers = new Map<string, Handler[]>();
 	const listeners = new Map<string, EventListener[]>();
@@ -33,6 +36,11 @@ export function createFakeExtensionApi(registry: FakeProviderRegistry): FakeExte
 		},
 		registerTool(tool: Tool) {
 			tools.set(tool.name, tool);
+			if (!activeTools.includes(tool.name)) activeTools.push(tool.name);
+		},
+		getActiveTools: () => [...activeTools],
+		setActiveTools(names: string[]) {
+			activeTools.splice(0, activeTools.length, ...names);
 		},
 		registerCommand(name: string, command: Command) {
 			commands.set(name, command);
@@ -63,6 +71,7 @@ export function createFakeExtensionApi(registry: FakeProviderRegistry): FakeExte
 		api: api as unknown as ExtensionAPI,
 		providers,
 		tools,
+		activeTools,
 		commands,
 		handlers,
 		listeners,

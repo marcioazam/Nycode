@@ -18,6 +18,9 @@ export const LOCAL_ENV_KEYS: ReadonlySet<string> = new Set([
 	"NYCODE_SUBAGENT_RESPAWN",
 	"NYCODE_EFFORT_SANDWICH",
 	"NYCODE_EFFORT_SANDWICH_TURNS",
+	// Antigravity ACP provider: declared client surface and the consumer-OAuth automation override (both opt-in).
+	"NYCODE_AGY_CLIENT",
+	"NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION",
 ]);
 
 export function localEnvPath(agentDir: string, env: NodeJS.ProcessEnv = process.env): string {

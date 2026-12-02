@@ -128,7 +128,7 @@ describe("AntigravityRuntime", () => {
 			vi.stubEnv("NYCODE_CODING_AGENT_DIR", agent);
 			vi.stubEnv("GEMINI_HOME", shared);
 			vi.stubEnv("GEMINI_API_KEY", undefined);
-			vi.stubEnv("PI_ANTIGRAVITY_ACP_OAUTH_MODE", "manual");
+			vi.stubEnv("NYCODE_ANTIGRAVITY_ACP_OAUTH_MODE", "manual");
 			const runtime = new AntigravityRuntime((options) => {
 				expect(options.env?.AGY_ACP_FORCE_FILE_STORAGE).toBe("1");
 				return new AntigravityAcpConnection({
@@ -183,7 +183,7 @@ describe("AntigravityRuntime", () => {
 	it("does not reuse Google connections, saved sessions, or quota after logout falls back to an API key", async () => {
 		const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-acp-auth-fallback-"));
 		vi.stubEnv("NYCODE_CODING_AGENT_DIR", root);
-		vi.stubEnv("PI_ANTIGRAVITY_ACP_OAUTH_MODE", "browser");
+		vi.stubEnv("NYCODE_ANTIGRAVITY_ACP_OAUTH_MODE", "browser");
 		vi.stubEnv("GEMINI_API_KEY", "fixture-key");
 		// Automated Google-login turns are refused unless the owner override is on (compliance.ts); this test drives them.
 		vi.stubEnv("NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION", "1");

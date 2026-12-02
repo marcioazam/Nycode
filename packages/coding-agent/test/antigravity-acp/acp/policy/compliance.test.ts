@@ -1,4 +1,8 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { loadLocalEnv } from "../../../../src/core/local-env.ts";
 import {
 	AGENT_PLATFORM_MARKER,
 	type AuthMethod,
@@ -10,24 +14,25 @@ import {
 import { isGoogleLoginMarker, newGoogleLoginMarker } from "../../../../src/extensions/antigravity-acp/auth.ts";
 
 describe("automationOverrideEnabled", () => {
-	it("returns false when neither the variable nor local.env opts in", () => {
-		expect(automationOverrideEnabled({}, "")).toBe(false);
-		expect(automationOverrideEnabled({}, "# only a comment\nOTHER_KEY=1\n")).toBe(false);
-	});
-
 	it("returns true only for the exact opt-in value '1'", () => {
-		expect(automationOverrideEnabled({ NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION: "1" }, "")).toBe(true);
-		expect(automationOverrideEnabled({ NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION: "true" }, "")).toBe(false);
-		expect(automationOverrideEnabled({ NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION: "0" }, "")).toBe(false);
-		expect(automationOverrideEnabled({ NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION: "" }, "")).toBe(false);
+		expect(automationOverrideEnabled({})).toBe(false);
+		expect(automationOverrideEnabled({ NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION: "1" })).toBe(true);
+		expect(automationOverrideEnabled({ NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION: " 1 " })).toBe(true);
+		expect(automationOverrideEnabled({ NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION: "true" })).toBe(false);
+		expect(automationOverrideEnabled({ NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION: "0" })).toBe(false);
+		expect(automationOverrideEnabled({ NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION: "" })).toBe(false);
 	});
 
-	it("reads the opt-in from local.env text when the environment does not carry it", () => {
-		expect(automationOverrideEnabled({}, "NYCODE_BYPASS_PERMISSIONS=1\nNYCODE_ACP_UNSAFE_OAUTH_AUTOMATION=1\n")).toBe(
-			true,
-		);
-		expect(automationOverrideEnabled({}, "NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION=0\n")).toBe(false);
-		expect(automationOverrideEnabled({}, "# NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION=1\n")).toBe(false);
+	it("reaches the environment from the agent dir's local.env through the core loader", () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-local-env-"));
+		const file = path.join(dir, "local.env");
+		fs.writeFileSync(file, "NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION=1\nNYCODE_AGY_CLIENT=zed\n", { mode: 0o600 });
+		const env: NodeJS.ProcessEnv = {};
+		const warnings: string[] = [];
+		loadLocalEnv(file, env, (message) => warnings.push(message));
+		expect(warnings).toEqual([]);
+		expect(automationOverrideEnabled(env)).toBe(true);
+		expect(env.NYCODE_AGY_CLIENT).toBe("zed");
 	});
 });
 

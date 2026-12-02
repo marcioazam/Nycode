@@ -93,12 +93,12 @@ export abstract class BindingPool {
 		this.geminiHome = options?.geminiHome;
 		this.sessionStore = sessionStore ?? (this.ensureAgent ? new AcpSessionStore() : undefined);
 		this.maxBindings = positiveInt(
-			options?.maxBindings ?? process.env.PI_ANTIGRAVITY_MAX_BINDINGS,
+			options?.maxBindings ?? process.env.NYCODE_ANTIGRAVITY_ACP_MAX_BINDINGS,
 			DEFAULT_MAX_BINDINGS,
 			1,
 		);
 		this.idleMs = positiveInt(
-			options?.idleMs ?? process.env.PI_ANTIGRAVITY_BINDING_IDLE_MS,
+			options?.idleMs ?? process.env.NYCODE_ANTIGRAVITY_ACP_BINDING_IDLE_MS,
 			DEFAULT_BINDING_IDLE_MS,
 			1,
 		);

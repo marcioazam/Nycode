@@ -1,7 +1,3 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
 import { isGoogleLoginMarker } from "../../auth.ts";
 
 /** Google's boundary for `agy acp` (staff replies 2026-11-19/20, discuss.ai.google.dev/t/202556/2 and /t/202970/2):
@@ -31,34 +27,9 @@ export const AUTOMATED_TURN_REFUSED =
  * `oauth-personal`. Google's staff rulings forbid exactly this and automated use was banned within hours in the
  * wild; the owner accepted the account-ban risk explicitly and in writing. Default stays off: the thin-client
  * gate remains the protection for anyone who never opts in.
- * Read from the environment first, then from `<agentDir>/local.env` directly: nycode core only loads an allowlist
- * of keys from that file, this key is not in it, and the installed binary cannot be rebuilt per-owner. */
-export function automationOverrideEnabled(env: NodeJS.ProcessEnv = process.env, localEnvText?: string): boolean {
-	if (env.NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION?.trim() === "1") return true;
-	return overrideValueInLocalEnv(localEnvText ?? readAgentLocalEnv()) === "1";
-}
-
-/** First `NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION` value in the text, comments and blanks skipped. */
-function overrideValueInLocalEnv(text: string | undefined): string | undefined {
-	if (!text) return undefined;
-	for (const raw of text.split("\n")) {
-		const line = raw.trim();
-		if (line === "" || line.startsWith("#")) continue;
-		const eq = line.indexOf("=");
-		if (eq > 0 && line.slice(0, eq).trim() === "NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION") return line.slice(eq + 1).trim();
-	}
-	return undefined;
-}
-
-/** The agent dir's local.env, when readable; undefined otherwise. */
-function readAgentLocalEnv(): string | undefined {
-	try {
-		// compliance.ts is <agentDir>/packages/antigravity-acp/src/acp/policy/compliance.ts: five levels up is the agent dir.
-		const agentDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
-		return readFileSync(join(agentDir, "local.env"), "utf8");
-	} catch {
-		return undefined;
-	}
+ * The core loads it from `<agentDir>/local.env` (LOCAL_ENV_KEYS in core/local-env.ts). */
+export function automationOverrideEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+	return env.NYCODE_ACP_UNSAFE_OAUTH_AUTOMATION?.trim() === "1";
 }
 
 export function authMethodFor(apiKey: string | undefined): AuthMethod {
