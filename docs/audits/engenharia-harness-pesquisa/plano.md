@@ -17,7 +17,7 @@ Sai do backlog do [README](README.md), depois da [pesquisa web](fontes-web.md) e
 | 9 | Proteção de testes | Sustenta o fenômeno | 0 adulterações em 372 execuções | **Não fazer** |
 | 10 | Cascata de modelos | Por passo: economia negativa | — | **Não fazer** |
 
-Correção ao README: a edição por âncora de hash não "falta". Ela existe como extensão opcional (`extensions/hashline-edit`, `NYCODE_EDIT_MODE=hashline`). A decisão de não ligar continua.
+A edição por âncora de hash existe como extensão opcional (`extensions/hashline-edit`, `NYCODE_EDIT_MODE=hashline`), e o README já registra isso. A decisão de não ligar continua.
 
 ## Unidades
 
@@ -28,7 +28,7 @@ Correção ao README: a edição por âncora de hash não "falta". Ela existe co
 | D | Teste do rearme das regras de caminho | `test/harness/claude-rules/rearm-after-compaction.test.ts` | test-author | — | baixo |
 | A | `run wait` que expira passa a aguardar o run | `extensions/run/tool.ts`, `extensions/bash-main-guard/index.ts`, `test/harness/run/wait-handoff.test.ts` | swarm-worker | S | médio |
 
-Os caminhos de código são relativos a `packages/coding-agent/src/` e os de teste a `packages/coding-agent/`.
+Os caminhos de código são relativos a `packages/coding-agent/src/` e os de teste a `packages/coding-agent/`. A tabela traz os arquivos do plano; os que a execução acrescentou estão em "Estado", e `unidades.json` traz o conjunto final.
 
 - **Onda 1** (paralela): S, B, D.
 - **Onda 2** (a partir do commit de S): A.
@@ -67,13 +67,15 @@ Cada lane tem a própria worktree e a própria branch (`hs/<id>`).
 
 1. `gate-runner` na head integrada: `npm run check`, `./test.sh`, `scripts/ci/run-static.sh` (depois do commit).
 2. `doces-ou-travessuras` no diff, depois `pr-review` e `code-reviewer`. `tui-design-reviewer` para a unidade B.
-3. Bench: A e B só existem na sessão interativa, que o bench não exercita; D é só teste. Nenhuma rodada de A/B a pagar. Um PR com A e B passa pelo `bench-pr` mesmo assim, porque o diff toca arquivos funcionais; um PR só com registros e teste, não. A prova de A e B é repetir a medição de `medicao.md` nas sessões reais depois de ligar a chave.
+3. Bench: A e B só existem na sessão interativa, que o bench não exercita; D é só teste. Nenhuma rodada de A/B a pagar. Um PR com A e B passa pelo `bench-pr` mesmo assim, porque o diff toca arquivos funcionais; um PR só com registros e teste não gasta rodada, mas precisa do status `bench-pr` em `success` como qualquer outro. A prova de A e B é repetir a medição de `medicao.md` nas sessões reais depois de ligar a chave.
 
 ## Unidade retirada depois do plano
 
 A unidade C (subir o esforço para `high` depois de N checagens falhas, chave `harness.effortSandwich.escalateAfter`) estava na onda 2. Ela foi implementada e testada, e saiu antes da integração: o replay nos traces guardados mostrou que o gatilho quase nunca dispara nas execuções que falham. A chave foi removida da unidade S. O código fica no commit local `c74dd13c2` (branch `hs/c`), fora do PR.
 
 ## Revisão antes do gate
+
+Esta seção e a seguinte ("Gate único", com a cobertura) tratam da head integrada da branch `docs/engenharia-harness-sota`, que tem S, A, B e D. Não é a head do PR de registros, que só leva D.
 
 Duas revisões somente leitura sobre o diff integrado (`code-reviewer` e `tui-design-reviewer`, que renderizou a TUI em tmux a 80 e 48 colunas sem chamar provedor). Todos os achados foram aceitos e corrigidos em `811e1bb95` e `5c5972780`.
 
@@ -93,7 +95,7 @@ Limite que ficou: `Default model: <provedor>/<id>` e `Switched to <nome> (thinki
 
 ## Gate único
 
-Rodado pelo `gate-runner` em `e8c1e8a54`, já integrada à `main` em `0b9b9de33`, com os checks em série.
+Rodado pelo `gate-runner` em `e8c1e8a54`, com a `main` de `0b9b9de33` incorporada à branch, e os checks em série.
 
 | Check | Resultado |
 |:-|:-|
@@ -130,10 +132,20 @@ Um PR com tudo gastaria uma rodada de `bench-pr` que, com A desligada, só pode 
 **Decisão do dono (2026-12-02): caminho 2.**
 
 - Vão para a `main`: esta pasta, o teste da unidade D, o ADR-0018 e as duas exceções de `scripts/ci/lint/residuo/residuo-allow.txt`. Nada disso muda o comportamento do agente.
-- Ficam fora da `main`, na branch `docs/engenharia-harness-sota`: as unidades S, A e B, com seus testes, a documentação da chave e as linhas do CHANGELOG.
-- A entra quando a medição de `medicao.md` ("Laços"), repetida com `NYCODE_EXP_RUN_WAIT_HANDOFF=1` no nycode daquela branch, mostrar a queda do custo de `run wait` repetido (US$ 32,41 em 30 dias na base).
+- Ficam fora da `main`, na branch `docs/engenharia-harness-sota`: as unidades S, A e B, com seus testes, a documentação da chave e as linhas do CHANGELOG. Em 2026-12-02 essa branch e os commits citados em "Estado" só existem na máquina do dono; não foram publicados no remoto.
+- A entra com ganho medido, pelo protocolo abaixo.
 - B entra só a pedido explícito do dono, porque altera texto da TUI.
 - O PR de registros tem gate próprio na head dele: o `git-deliver` só faz o push depois de `npm run check`, `./test.sh` e `scripts/ci/local.sh` passarem.
+
+### Como medir a unidade A
+
+A contagem de "Laços" de `medicao.md` não serve de prova como está. Ela só soma as mensagens que repetem a mesma chamada: com a chave ligada o modelo para de repetir e o número cai por construção, enquanto o turno aberto pelo aviso, que também relê o contexto, fica de fora.
+
+- **Unidade de comparação:** cada `run wait` que expira numa sessão interativa, usando o nycode daquela branch. Com `NYCODE_EXP_RUN_WAIT_HANDOFF=1` a resposta da ferramenta traz "você será avisado quando terminar"; é esse texto que separa os dois grupos no log da sessão.
+- **Custo de espera:** a soma do custo das mensagens do assistente que só existem por causa da espera, da expiração até o resultado do run chegar ao modelo. Sem a chave, são as mensagens que só chamam `run wait` de novo para o mesmo run, inclusive a que recebe o resultado. Com a chave, são essas (se houver) mais a primeira mensagem do turno aberto pelo aviso de término.
+- **Comparação:** custo de espera médio por expiração, sem a chave contra com a chave, entre sessões do mesmo modelo.
+- **Amostra e limiar:** pelo menos 30 expirações de cada lado. A entra se a probabilidade de o custo ser menor com a chave for de 0,80 ou mais (bootstrap), a mesma regra de decisão do bench.
+- **Acerto:** sessão real não tem gabarito. O controle é de dano: nenhum run armado pode terminar sem que o turno seguinte receba o aviso.
 
 ## Estado
 
@@ -149,4 +161,7 @@ Os commits são das branches de trabalho; o PR de registros entra na `main` como
 
 Integração: `b80be0c75`, sobre a `main` em `59a5d9dca`, sem conflitos.
 
-A unidade A ganhou arquivos depois do plano: `extensions/ui-visual/tools/outras.ts` (o cartão do `run` lê a primeira linha da resposta, e o aviso novo fazia o cartão cair para texto cru) e `extensions/_shared/ui/main-session.ts`.
+Arquivos acrescentados depois do plano:
+
+- Unidade A: `extensions/ui-visual/tools/outras.ts` (o cartão do `run` lê a primeira linha da resposta, e o aviso novo fazia o cartão cair para texto cru), `extensions/_shared/ui/main-session.ts` e os testes dos dois.
+- Unidade B: `modes/interactive/mode-actions/lifecycle.ts` (o caminho do Ctrl+P) e `test/interactive-mode-model-switch-notice.test.ts`.
