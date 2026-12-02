@@ -475,6 +475,35 @@ describe("Wave 3 Spine Core Integration", () => {
 		expect(notifications.some((n) => n.message === IDLE_COMPACTED_NOTICE)).toBe(true);
 	});
 
+	// Context-economy audit F-03: a session compacts at the absolute limit (250k tokens by default), so on a
+	// 1M-window model half the window is never reached and the idle threshold has to follow the limit.
+	it("fires idle compaction on a 1M-window model once the context passes half the compaction limit", async () => {
+		vi.useFakeTimers();
+		const model = { ...getModel("anthropic", "claude-haiku-4-5")!, contextWindow: 1_000_000 };
+		const { session, sessionManager } = await createFixture({
+			model,
+			settingsOverrides: { compaction: { enabled: true, keepRecentTokens: 1, idleMinutes: 5 } },
+		});
+		await session.bindExtensions({ uiContext: createMockUI([]) });
+
+		sessionManager.appendMessage({ role: "user", content: "turn 1", timestamp: 1 });
+		sessionManager.appendMessage(makeAssistant(model, { usage: makeUsage(163_000, 100), timestamp: 2 }));
+		session.refreshContext();
+
+		let compactCalls = 0;
+		session.agent.streamFunction = (reqModel) => {
+			compactCalls += 1;
+			return makeStreamResponse(
+				makeAssistant(reqModel, { content: [{ type: "text", text: "## Goal\nIdle compacted" }] }),
+			);
+		};
+
+		await (session as unknown as { _emitAgentSettled: () => Promise<void> })._emitAgentSettled();
+		await vi.advanceTimersByTimeAsync(5 * 60_000 + 50);
+
+		expect(compactCalls).toBe(1);
+	});
+
 	it("Finding 21: appends hidden post-compaction attachment after compact() with recent disk files, skills, and todos", async () => {
 		const touchedFile = join(tempDir, "notes.ts");
 		writeFileSync(touchedFile, "export const answer = 42;\n", "utf8");

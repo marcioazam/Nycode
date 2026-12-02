@@ -133,6 +133,11 @@ def test_readme_blocks_render_check_and_fail_without_markers(tmp_path: Path) -> 
     assert readme.check(r) == ["rounds"]
     readme.write(r)
     assert "| #5 | `eeeeeee` | 2026-12-01 | PASS | n/a | n/a | 1.00x | 2 | 2 / 0 | US$ 0.50 |" in (r / readme.README).read_text()  # fmt: skip
+    # The README shows the current state of main only: a newer round replaces the row, history stays in docs/bench.
+    rounds.write(r, rec | {"pr": 6, "sha": "f" * 40, "date": "2026-12-02"})
+    readme.write(r)
+    text = (r / readme.README).read_text()
+    assert "| #6 | `fffffff` | 2026-12-02 |" in text and "| #5 |" not in text
     (r / readme.README).write_text("# no blocks\n")
     with pytest.raises(ValueError, match="bench:base"):
         readme.check(r)

@@ -75,6 +75,8 @@ export interface CompactionDetails {
 	fallbackReason?: string;
 	/** Calibrated chars-per-token ratio used for cut-point estimation. */
 	charsPerToken?: number;
+	/** Why the cache-reuse summary (`NYCODE_COMPACT_CACHE_REUSE`) was not used and the textual one ran instead. */
+	cacheReuseFallback?: string;
 }
 
 /**

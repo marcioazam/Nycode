@@ -633,7 +633,7 @@ os dados na própria PR, e o merge leva os dados atuais.
     `keys.json` recebe a chave dela e `meta.json` registra `tasks_updated`. Com k4 no primeiro estágio, quase
     sempre só a tarefa que foi ao segundo estágio (18 repetições) é substituída; o resto espera a próxima base;
   - os blocos `<!-- bench:base -->` e `<!-- bench:rounds -->` do `README.md`, gerados por `bench/publish/readme.py`:
-    a base com IC90 (bootstrap por tarefa, semente fixa) e as últimas 10 rodadas. O texto diz o que o número estima:
+    a base com IC90 (bootstrap por tarefa, semente fixa) e só a rodada mais recente. O texto diz o que o número estima:
     acerto neste conjunto fixo de tarefas, não acerto geral (NIST AI 800-3).
 - O commit de dados não muda nenhuma entrada das chaves: o novo head recebe o mesmo status do head medido, sem
   rodada nova e sem segundo comentário, só se `git diff --name-only <head> <novo head>` listar apenas os caminhos
@@ -646,6 +646,9 @@ os dados na própria PR, e o merge leva os dados atuais.
   O push usa a credencial do `BENCH_REPO_URL` (`gh auth setup-git`): o token precisa de escrita no conteúdo do
   repositório (fine-grained: Contents read/write; classic: `repo`) e das branches das PRs do dono; a branch
   protegida da `main` não é alvo. Sem credencial o push falha, o log registra e o status do head medido já saiu.
+- O `README.md` mostra só o estado atual do `main` (decisão do dono, 2026-12-02): sem histórico de rodadas nem de
+  comparações antigas; o histórico fica em `docs/bench/`. A comparação com Pi Vanilla e Claude Code é trocada, não
+  acrescentada, quando uma nova roda.
 - CI: `python3 -m bench.cli publish --check` no `ci-static` falha quando o README diverge de `docs/bench`;
   `publish --render` regrava os blocos.
 
@@ -695,6 +698,43 @@ deriva não é checada.
 - Caso novo: escreva `repo/`, `hidden/`, `oracle/` e `case.json`, rode
   `python3 bench/suites/check_oracles.py --suite hard`; ele diz quais casos passam a ser held-out (30%, semente
   fixa) e exige que os testes ocultos falhem no estado inicial e passem com o oracle.
+
+## Suíte longa (s10)
+
+- **Para quê**: nenhuma outra suíte leva o contexto além de 100 mil tokens nem chama MCP (achado F-02 de
+  `docs/audits/economia-contexto-2026-12-01`, ação A3), e por isso as flags de contexto não tinham como ser medidas.
+- **Casos** (`bench/suites/long`, contrato em `bench/suites/README.md`): oito casos `long-triage-N` continuam uma
+  sessão guardada de 120 a 255 mil tokens, em que as cartas a classificar só existem na conversa (dois começam acima
+  do teto de 250 mil, então o controle compacta), e um caso encadeia 6 ferramentas de um servidor MCP local. Dados em disco não servem para isso: nos pilotos o modelo resolveu por
+  script, com prompts de 9 a 33 mil tokens.
+- **Sob demanda**: o tier `long` (`k = 3`, splits `dev` e `heldout`) nunca faz parte de `pr`, `smoke`, `baseline`,
+  `full` nem `vanilla`. Só braços `nycode*`: os de referência não continuam sessão guardada nem carregam o servidor
+  MCP.
+- **Como rodar**: primeiro o plano, sem gasto:
+  `python3 bench/run.py run --arm nycode --tier long --model <modelo> --budget-usd <teto> --dry-run`.
+  Depois, um braço por vez, na trava da fila única e com as variáveis do dono:
+  `flock "${BENCH_STATE:-$HOME/.local/state/bench}/lock" python3 bench/run.py run --arm <braço> --tier long --model <modelo> --budget-usd <teto> --jobs 1 --out <dir>`.
+- **Braços**: o controle é `nycode`; `nycode-mcp-hybrid` já existe (decisão de 2026-11-25 sobre
+  `NYCODE_MCP_TOOL_SEARCH`) e é medido com o caso MCP. Um braço por flag de contexto, nunca duas flags no mesmo
+  braço: `nycode-compact-reuse` (`NYCODE_COMPACT_CACHE_REUSE=1`, hoje o padrão), `nycode-compact-1m`
+  (`NYCODE_COMPACT_AT=1000000`, a compactação do `main` antes de F-08), `nycode-prune-server` (`NYCODE_MICROCOMPACT=server`), `nycode-microcompact`
+  (`NYCODE_MICROCOMPACT=1`), `nycode-shake` (`NYCODE_SHAKE=1`), `nycode-prune-results`
+  (`NYCODE_EXP_PRUNE_TOOL_RESULTS=1`), `nycode-compact-150k` (`NYCODE_COMPACT_AT=150000`) e `nycode-bash-minimize`
+  (`NYCODE_BASH_MINIMIZE=1`).
+- **Custo**: `est_cost_usd = 0,50` por execução (média das 9 execuções de controle pilotadas em 2026-12-01, de
+  US$ 0,06 a 0,84, com `claude-sonnet-5-5`). Um braço inteiro (9 casos, `k = 3`) estima US$ 13,50 pelo `--dry-run`.
+  O custo de cada execução inclui a chamada de resumo da compactação.
+- **Compare tokens, não só custo, ou intercale os braços**: a sessão guardada é idêntica entre braços e execuções,
+  então quem roda depois, dentro de 5 minutos, lê do cache do provedor o que o anterior escreveu e sai mais barato
+  sem mérito.
+- **Métricas** (exploratórias, `bench/metrics/README.md`): token-turnos, prompt máximo e mediano, chamadas repetidas
+  (proxy de reidratação) e leituras de ponteiro.
+- **Limite conhecido**: a sessão bifurcada fica em disco, fora do repositório do caso. Num piloto com
+  `NYCODE_COMPACT_AT=150000` o agente a achou com `grep` em `/tmp` depois da compactação e recuperou as cartas dali.
+  Leia a transcrição antes de concluir que um resumo "preservou" os dados.
+- **Regenerar os casos**: `python3 bench/suites/long/_gen/longgen.py --write` (semente fixa); um teste prova que os
+  arquivos versionados são exatamente a saída do gerador. Depois rode
+  `python3 bench/suites/check_oracles.py --suite long`.
 
 ## Placar do objetivo
 
