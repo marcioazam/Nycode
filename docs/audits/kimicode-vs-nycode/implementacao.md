@@ -37,7 +37,7 @@ Legenda de estado: **feito** (nada a implementar), **parcial** (parte já está 
 | 10 TUI | item 1 feito (#476) | `packages/tui` corta linha larga | item 2 (colagem sem bracketed paste) em `packages/tui/src/components/editor.ts`, que o épico está movendo | adiado |
 | 11 medição | parcial | relatório de economia (#484), `core/cache-stats.ts` (#465) | componente da quebra, timing por passo, estimativa CJK | tarefa 12 (A3) |
 | 12 teto | parcial | teto de config (F-08 da economia de contexto) | item 1 teto observado (A); item 2 compactar na troca de modelo | item 1 na tarefa 4 (A1); item 2 adiado |
-| 13 busca | item 1 feito (#475) | timeout parcial e `EAGAIN` em `core/tools/grep.ts:145` e `find.ts` | item 2 teto central de 50 mil caracteres (só `core/btw/session.ts:30` corta resultado); item 3 retry de 400 estrutural (nenhum) | tarefa 3 (A1) |
+| 13 busca | item 1 feito (#475) | timeout parcial e `EAGAIN` em `core/tools/grep.ts:145` e `find.ts` | item 2 teto central de 50 mil caracteres (só `core/btw/session.ts:30` corta resultado); item 3 retry de 400 estrutural | item 2 na tarefa 3 (A1); item 3 na tarefa 18 |
 | 14 ergonomia | aplicável, item 4 rejeitado | `/skill:` só no início (`core/agent-session.ts:3264-3265`); `agents.ts` sem `override`; goal em `-p` só espera (`extensions/goal/index.ts:652-657`) | itens 1, 2 e 3; item 4 coberto por `--model` | tarefa 14 (A3) |
 | 15 pacotes | parcial | git já tem stage e rollback (`ensureGitRef`); `installNpm` (`core/package-manager.ts:1273`) sem integridade nem rollback | npm: stage, integridade, rollback | tarefa 10 (A2) |
 | 16 MCP | parcial | `ping()` existe (`packages/mcp/src/client.ts:463`) e o runtime não o usa antes de declarar queda | item 1 (A); itens 2 e 3 (B) | tarefa 13 (A3); itens 2-3 na tarefa 18 |
@@ -55,6 +55,15 @@ Legenda de estado: **feito** (nada a implementar), **parcial** (parte já está 
 
 Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 
+## Decisões da execução
+
+- 13 item 3 sai da tarefa 3 e vai para a medição (tarefa 18). `transformMessages` já descarta `toolResult` órfão e
+  duplicado em toda requisição (`packages/ai/src/api/transform-messages.ts:175-180`) e não tem modo estrito: repetir com
+  a mesma transformação manda o mesmo payload e recebe o mesmo 400. Um modo estrito novo só se justifica se as sessões
+  reais tiverem 400 estrutural.
+- 13 item 2 vale só para tools que não são embutidas: as embutidas já truncam em 50 KB, e o `read` com `allow_large`
+  passa disso de propósito. O arquivo completo vai para `writeOutputFile`, o mesmo destino do `_shakeLargeToolResults`.
+
 ## Adiados e gatilhos
 
 | Item | Gatilho para voltar |
@@ -68,7 +77,7 @@ Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 
 - [x] 1. Registro de revalidação dos 27 achados
 - [ ] 2. K02: fsync no fim de cada turno
-- [ ] 3. K13 itens 2-3 e nota UTF-16 do read
+- [ ] 3. K13 item 2 e nota UTF-16 do read (item 3 foi para a tarefa 18)
 - [ ] 4. K12: teto de contexto observado
 - [ ] 5. K07: modelo aposentado e spike de SOCKS
 - [ ] 6. Gate, revisão e PR A1
