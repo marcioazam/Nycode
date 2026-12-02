@@ -108,3 +108,7 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   `hold` para sempre (timeout de 5 s no `./test.sh`). Agora o prazo é 60 s e o reinício avança o relógio da Harness
   (`setup.now`) além dele. Evidência: 16/20 falhas sob 24 laços de CPU na A1 e 6/10 numa worktree sem mudança no
   durable, 0/20 depois.
+- 2026-12-02 testes: `packages/chord/test/jobs/persisted.test.ts` "an overflow of held ops stores the next change as a
+  base" faz 10.001 mudanças de estado (`MAX_PENDING_OPS + 1`): ~0,8 s sozinho e 6,7 s sob a carga do `./test.sh`, acima
+  do teto padrão de 5 s do vitest. Agora tem teto explícito de 60 s, como `host-link.test.ts`. Evidência: gate da
+  `feat/kimi-a2-permissoes` em `09e5583af` (único vermelho, num pacote que a branch não toca).
