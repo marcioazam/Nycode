@@ -7,6 +7,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DefaultPackageManager, type ProgressEvent, type ResolvedResource } from "../src/core/package-manager.ts";
 import { SettingsManager } from "../src/core/settings-manager.ts";
 
+/** A fake `runCommand` for tests that never run npm: an `install` leaves each requested package in the project, as npm does. */
+function fakeNpmInstall(version = "1.0.0") {
+	return async (_command: string, args: string[]): Promise<void> => {
+		const at = args.indexOf("install");
+		const flag = args.findIndex((arg) => arg === "--prefix" || arg === "--cwd");
+		if (at < 0 || flag < 0) return;
+		for (const spec of args.slice(at + 1)) {
+			if (spec.startsWith("-")) break;
+			const name = spec.replace(/(?<=.)@[^@/]*$/, "");
+			const dir = join(args[flag + 1], "node_modules", name);
+			mkdirSync(dir, { recursive: true });
+			writeFileSync(join(dir, "package.json"), JSON.stringify({ name, version }));
+		}
+	};
+}
+
 function normalizeForMatch(value: string): string {
 	return value.replace(/\\/g, "/");
 }
@@ -821,7 +837,7 @@ Content`,
 				settingsManager,
 			});
 
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockImplementation(fakeNpmInstall());
 
 			await packageManager.install("npm:@scope/pkg");
 
@@ -877,7 +893,7 @@ Content`,
 				agentDir: linkedAgentDir,
 				settingsManager,
 			});
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockImplementation(fakeNpmInstall());
 			const realNpmRoot = join(realpathSync(realAgentDir), "npm");
 
 			await packageManager.install("npm:@scope/pkg");
@@ -914,7 +930,7 @@ Content`,
 				settingsManager,
 			});
 
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockImplementation(fakeNpmInstall());
 
 			await packageManager.install("npm:@scope/pkg");
 
@@ -2719,6 +2735,8 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 				.spyOn(packageManager as any, "runCommandCapture")
 				.mockResolvedValue('["1.0.0","1.2.0"]');
 			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockImplementation(async () => {
+				// npm replaces the package: the previous directory was moved to the install backup.
+				mkdirSync(installedPath, { recursive: true });
 				writeFileSync(join(installedPath, "package.json"), JSON.stringify({ name: "example", version: "1.2.0" }));
 			});
 
@@ -2916,6 +2934,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 					maxConcurrentNpmUpdates = Math.max(maxConcurrentNpmUpdates, activeNpmUpdates);
 					await new Promise((resolve) => setTimeout(resolve, 20));
 					activeNpmUpdates -= 1;
+					await fakeNpmInstall("2.0.0")(command, args);
 				});
 
 			let activeGitUpdates = 0;
@@ -2979,7 +2998,10 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 
 			vi.spyOn(packageManager as any, "runCommandCapture").mockResolvedValue('"1.0.1"');
 			vi.spyOn(packageManager as any, "runCommand").mockImplementation(async () => {
-				// Simulate npm resolving stale metadata for stale-pkg only.
+				// Simulate npm resolving stale metadata for stale-pkg only (it reinstalls 1.0.0).
+				mkdirSync(stalePath, { recursive: true });
+				mkdirSync(freshPath, { recursive: true });
+				writeFileSync(join(stalePath, "package.json"), JSON.stringify({ name: "stale-pkg", version: "1.0.0" }));
 				writeFileSync(join(freshPath, "package.json"), JSON.stringify({ name: "fresh-pkg", version: "1.0.1" }));
 			});
 
@@ -3299,7 +3321,7 @@ export default function(api) { api.registerTool({ name: "test", description: "te
 		});
 
 		it("should omit --ignore-scripts only when allowScripts is true and NYCODE_DENY_NPM_SCRIPTS is not 1", async () => {
-			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockResolvedValue(undefined);
+			const runCommandSpy = vi.spyOn(packageManager as any, "runCommand").mockImplementation(fakeNpmInstall());
 			const origDeny = process.env.NYCODE_DENY_NPM_SCRIPTS;
 			try {
 				delete process.env.NYCODE_DENY_NPM_SCRIPTS;

@@ -55,6 +55,7 @@ import {
 import { stripBom } from "../utils/text.ts";
 import { type NycodeManifest, readNycodeManifest } from "./nycode-manifest.ts";
 import { isStdoutTakenOver } from "./output-guard.ts";
+import { backupNpmProject } from "./package-install/npm-backup.ts";
 import type { PackageSource, SettingsManager } from "./settings-manager.ts";
 import { BUILTIN_PATH_PREFIX, getResourcePathKey } from "./source-info.ts";
 
@@ -1486,7 +1487,11 @@ export class DefaultPackageManager implements PackageManager {
 		const specs = sources.map((entry) => (entry.parsed.version ? entry.parsed.spec : `${entry.parsed.name}@latest`));
 
 		await this.withProgress("update", sourceLabel, message, async () => {
-			await this.installNpmBatch(specs, scope);
+			await this.installNpmBatch(
+				sources.map((entry) => entry.parsed.name),
+				specs,
+				scope,
+			);
 		});
 
 		this.reportUnchangedNpmUpdates(sources, scope);
@@ -1515,10 +1520,10 @@ export class DefaultPackageManager implements PackageManager {
 		}
 	}
 
-	private async installNpmBatch(specs: string[], scope: InstalledSourceScope): Promise<void> {
+	private async installNpmBatch(names: string[], specs: string[], scope: InstalledSourceScope): Promise<void> {
 		const installRoot = this.getNpmInstallRoot(scope, false);
 		this.ensureNpmProject(installRoot);
-		await this.runNpmCommand(this.getNpmInstallArgs(specs, installRoot));
+		await this.runNpmInstallWithRollback(names, installRoot, this.getNpmInstallArgs(specs, installRoot));
 	}
 
 	async checkForAvailableUpdates(): Promise<PackageUpdate[]> {
@@ -2231,7 +2236,66 @@ export class DefaultPackageManager implements PackageManager {
 	): Promise<void> {
 		const installRoot = this.getNpmInstallRoot(scope, temporary);
 		this.ensureNpmProject(installRoot);
-		await this.runNpmCommand(this.getNpmInstallArgs([source.spec], installRoot, allowScripts));
+		const args = this.getNpmInstallArgs([source.spec], installRoot, allowScripts);
+		// Temporary installs are disposable cache: no backup.
+		if (temporary) await this.runNpmCommand(args);
+		else await this.runNpmInstallWithRollback([source.name], installRoot, args);
+	}
+
+	/**
+	 * Run an npm install of `names` into the shared project and check the result. npm already verifies each tarball's
+	 * integrity against the registry and the lockfile; this guards the outcome: any failure (npm's, or an installed
+	 * package that is missing, misnamed or lacks a resource its manifest declares) restores the previous project files and
+	 * packages and throws.
+	 */
+	private async runNpmInstallWithRollback(names: string[], installRoot: string, args: string[]): Promise<void> {
+		const backup = backupNpmProject(installRoot, names, renameWithRetrySync);
+		try {
+			await this.runNpmCommand(args);
+			for (const name of names) this.assertInstalledNpmPackage(installRoot, name);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			try {
+				backup.restore();
+			} catch (restoreError) {
+				throw new AggregateError(
+					[error, restoreError],
+					`${reason}; the previous install could not be restored, backup kept at ${backup.dir}`,
+				);
+			}
+			throw new Error(`rolled back to the previous install: ${reason}`, { cause: error });
+		}
+		backup.discard();
+	}
+
+	/** The installed package exists, carries the expected name and has every plain resource path its manifest declares. */
+	private assertInstalledNpmPackage(installRoot: string, name: string): void {
+		const packageRoot = join(installRoot, "node_modules", name);
+		const packageJsonPath = join(packageRoot, "package.json");
+		if (!existsSync(packageJsonPath)) {
+			throw new Error(`npm did not install ${name}: ${packageJsonPath} is missing`);
+		}
+		let installedName: unknown;
+		try {
+			installedName = (JSON.parse(stripBom(readFileSync(packageJsonPath, "utf-8"))) as { name?: unknown }).name;
+		} catch {
+			throw new Error(`npm installed ${name} with an unreadable package.json`);
+		}
+		if (installedName !== name) {
+			throw new Error(`npm installed a package named "${String(installedName)}" where ${name} was expected`);
+		}
+		const manifest = readNycodeManifest(packageJsonPath);
+		for (const resourceType of RESOURCE_TYPES) {
+			// Patterns (globs, `!`/`+`/`-` overrides) can legitimately match nothing; only plain paths must exist.
+			for (const entry of manifest?.[resourceType] ?? []) {
+				if (isOverridePattern(entry) || hasGlobPattern(entry)) continue;
+				if (!existsSync(resolve(packageRoot, entry))) {
+					throw new Error(
+						`${name}: ${resourceType} entry "${entry}" declared in package.json is missing from the installed package`,
+					);
+				}
+			}
+		}
 	}
 
 	private async uninstallNpm(source: NpmSource, scope: SourceScope): Promise<void> {
