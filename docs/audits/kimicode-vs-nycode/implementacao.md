@@ -73,7 +73,8 @@ seguem 19 e 23 item 1 (PRs #501 e #502); ficam adiados 12 item 2, 17 itens 3-4 e
   a resposta final num crash.
 - 11, payload igual (AC15): o timing só toca o stream de saída (`packages/ai/src/api/lazy.ts`) e grava
   `usage.firstTokenMs`/`usage.streamMs` na mensagem do assistente. Nenhum conversor de `packages/ai/src/api` ou
-  `providers` lê o `usage` de mensagens do contexto (`rg "(msg|message|m)\.usage"` vazio), então o payload não
+  `providers` lê o `usage` de mensagens do contexto (as ocorrências de `rg "(msg|message|m)\.usage"` leem o `usage` da resposta do stream, como
+  `anthropic-messages.ts:1174-1178`), então o payload não
   muda; não há teste byte a byte separado.
 - 13 item 2 vale só para tools que não são embutidas: as embutidas já truncam em 50 KB, e o `read` com `allow_large`
   passa disso de propósito. O arquivo completo vai para `writeOutputFile`, o mesmo destino do `_shakeLargeToolResults`.
@@ -149,7 +150,7 @@ upstream, fora dos prefixos que o limite de 7 por pasta cobre (`AGENTS.md`, `scr
 ## Progresso
 
 - [x] 1. Registro de revalidação dos 27 achados
-- [x] 2. K02: fsync no fim de cada turno (`cc672e7e2`)
+- [x] 2. K02: fsync no fim de cada run, em `agent_end` (`cc672e7e2`; desvio de "por turno" nas decisões)
 - [x] 3. K13 item 2 e nota UTF-16 do read (`35c17efdb`, `feecfca3f`; item 3 foi para a tarefa 18)
 - [x] 4. K12: teto de contexto observado (`1978073d4`)
 - [x] 5. K07: modelo aposentado e SOCKS5 (`5ee199e30`, `b1e6eccbc`)
@@ -178,8 +179,11 @@ upstream, fora dos prefixos que o limite de 7 por pasta cobre (`AGENTS.md`, `scr
   flag `m` voltava atrás em cada sequência de quebras de linha. Corrigido com teste antes (`90ec1c9aa`: 200 mil `\n`
   estouravam 5 s, agora passam).
 - Estado remoto em 2026-12-02 (o merge de todas espera o dono): `bench-pr` PASS na #501 (`c5e36a7a2`, n=42) e na
-  #502 (`76fe21249`, n=42); na #503, #504 e #505 a rodada é do `bench-pr.timer`, ainda sem resultado, assim como os
-  checks `test (coding-agent)` e `Analyze (javascript-typescript)`.
+  #502 (`76fe21249`, n=42). A #503 e a #504 têm todos os checks do CI verdes e nenhum alerta da CodeQL; na #505
+  `test (coding-agent)` e `Analyze` ainda rodam. A rodada `bench-pr` da #501 (head novo `9e376b148`) e das #503 a
+  #505 é do `bench-pr.timer`, ainda sem resultado.
 - [ ] 20. Rodadas s10 dos B com aprovação do dono
-- [ ] 21. Revisão do plano inteiro (plan-reviewer)
-- [ ] 22. Captura no IA-Brain
+- [x] 21. Revisão do plano inteiro (plan-reviewer): `incomplete` na primeira passada (7 lacunas de evidência e
+  registro, nenhum defeito de código médio ou alto), `complete` na segunda
+- [x] 22. Captura no IA-Brain: `Projects/nycode/Kimi-Audit-Execution-Lessons-2026-12-02.md` (cobertura TS fora do
+  `run-static`, commit de dados do `bench-pr` e push recusado, ReDoS de `\n*^` com `/m`)
