@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { type AssistantMessage, createAssistantMessageEventStream, fauxAssistantMessage } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CompactionResult } from "../src/core/compaction/compaction.ts";
+import { withRecoveryPointer } from "../src/core/compaction/utils.ts";
+import type { SessionMessageEntry } from "../src/core/session-manager.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 import { createHarness, type Harness } from "./suite/harness.ts";
 
@@ -198,4 +200,20 @@ describe("compaction recovery pointer", () => {
 		expect(stored.firstKeptEntryId).toBe(ids[2]);
 		expect(stored.summary).toBe(`stale summary\n\n${pointerLine(file, ids[0], ids[1])}`);
 	});
+
+	// CodeQL js/polynomial-redos: a leading `\n*` before a multiline `^` backtracked over every newline run.
+	it("strips pointer lines in linear time on a summary with a long run of newlines", () => {
+		const entry = (id: string, parentId: string | null): SessionMessageEntry => ({
+			type: "message",
+			id,
+			parentId,
+			timestamp: new Date(0).toISOString(),
+			message: { role: "user", content: id, timestamp: 0 },
+		});
+		const summary = `head${"\n".repeat(200_000)}tail`;
+
+		const result = withRecoveryPointer(summary, undefined, "/s.jsonl", [entry("a", null), entry("b", "a")], "b");
+
+		expect(result).toBe(`${summary}\n\n${pointerLine("/s.jsonl", "a", "a")}`);
+	}, 5_000);
 });

@@ -89,7 +89,7 @@ export function formatFileOperations(readFiles: string[], modifiedFiles: string[
 }
 
 const POINTER_LINE =
-	/\n*^Session log: [^\n]*; summarized entries: ([^\s.]+)\.\.[^\s.]+\. Read it for details the summary dropped\.$/gm;
+	/^Session log: [^\n]*; summarized entries: ([^\s.]+)\.\.[^\s.]+\. Read it for details the summary dropped\.$/gm;
 
 /**
  * experimental.compactionRecoveryPointer: replaces any pointer line in `summary` (carried over from the previous
@@ -113,7 +113,7 @@ export function withRecoveryPointer(
 	const last = ids.at(-1);
 	if (!last) return summary;
 	const first = [...(previousSummary ?? "").matchAll(POINTER_LINE)].at(-1)?.[1] ?? ids[0];
-	return `${summary.replace(POINTER_LINE, "")}\n\nSession log: ${sessionFile}; summarized entries: ${first}..${last}. Read it for details the summary dropped.`;
+	return `${summary.replace(POINTER_LINE, "").trimEnd()}\n\nSession log: ${sessionFile}; summarized entries: ${first}..${last}. Read it for details the summary dropped.`;
 }
 
 // ============================================================================
