@@ -17,7 +17,7 @@ Plano aprovado em 2026-12-02 (`~/.nycode/agent/plans/2026-12-02-01a2387b.md`). W
 - [ ] 11. Revisão de código e de segurança
 - [ ] 12. Fumaça com a conta real
 - [ ] 13. PR e bench-pr
-- [ ] 14. Remover o ACP do harness pessoal
+- [x] 14. Remover o ACP do harness pessoal
 - [ ] 15. plan-reviewer e registro
 
 ## Pesquisa (tarefa 1, 2026-12-02)
@@ -79,6 +79,9 @@ Política do Google:
 - Extensão `antigravity-acp` no core (`packages/coding-agent/src/extensions/antigravity-acp/`), 46 arquivos de teste em
   `packages/coding-agent/test/antigravity-acp/`, 559+ testes verdes no diretório (rodados por arquivo durante o
   trabalho; a suíte `./test.sh` e o gate não rodaram, por ordem do dono).
+- Pacote pessoal removido do harness em 2026-12-02 a pedido do dono (entrada de `settings.json` e pasta movida para
+  `~/.local/share/nycode-removed/antigravity-acp-2026-12-02`; estado `antigravity-acp-provider/` mantido). Até instalar um
+  build com este PR, o binário instalado fica sem o provider.
 - Pendente antes do merge: gate completo, fumaça no binário, `code-reviewer` + `security-reviewer`, fumaça com a conta
   real, `bench-pr` (muda tools do agente: sem waiver), cobertura de 80% em `index.ts`, `setup.ts` e
   `credential-storage.ts`.
