@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "models": {
+    "devin/glm-5.3": [
+      "low",
+      "high",
+      "max"
+    ]
+  }
+}
