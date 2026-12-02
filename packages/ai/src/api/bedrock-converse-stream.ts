@@ -206,6 +206,7 @@ export const stream: StreamFunction<"bedrock-converse-stream", BedrockOptions> =
 			undefined;
 		const useBearerToken = bearerToken !== undefined && !skipAuth;
 
+		let setupError: unknown;
 		// in Node.js/Bun environment only
 		if (typeof process !== "undefined" && (process.versions?.node || process.versions?.bun)) {
 			// Region resolution: ARN-embedded > explicit option > env vars > SDK default chain.
@@ -235,10 +236,17 @@ export const stream: StreamFunction<"bedrock-converse-stream", BedrockOptions> =
 				config.credentials = credentials;
 			}
 
-			const proxyUrl = resolveHttpProxyUrlForTarget(model.baseUrl, options.env);
-			if (proxyUrl?.protocol.startsWith("socks")) {
-				// http-proxy-agent and https-proxy-agent speak HTTP proxy only.
-				throw new Error("Bedrock does not support SOCKS proxies; use an HTTP or HTTPS proxy URL.");
+			let proxyUrl: URL | undefined;
+			try {
+				proxyUrl = resolveHttpProxyUrlForTarget(model.baseUrl, options.env);
+				if (proxyUrl?.protocol.startsWith("socks")) {
+					// http-proxy-agent and https-proxy-agent speak HTTP proxy only.
+					throw new Error("Bedrock does not support SOCKS proxies; use an HTTP or HTTPS proxy URL.");
+				}
+			} catch (error) {
+				// Rethrown inside the stream's try below: the caller gets an error event, not an unhandled rejection.
+				setupError = error;
+				proxyUrl = undefined;
 			}
 			if (proxyUrl) {
 				// Bedrock runtime uses NodeHttp2Handler by default since v3.798.0, which is based
@@ -277,6 +285,7 @@ export const stream: StreamFunction<"bedrock-converse-stream", BedrockOptions> =
 		let responseRequestId: string | undefined;
 
 		try {
+			if (setupError !== undefined) throw setupError;
 			const supportsStrictMode = model.compat?.supportsStrictMode ?? false;
 			const client = new BedrockRuntimeClient(config);
 			let observedRawResponse = false;
