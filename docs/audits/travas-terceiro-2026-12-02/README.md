@@ -57,8 +57,8 @@ Exposições reais de credencial ao provedor (valores não reproduzidos):
 
 ## O que mudou
 
-- `packages/coding-agent/src/core/permissions/guard/rules/read.ts`: `READ_DENY_FILE_NAMES` passa a incluir `~/.local/share/opencode/auth.json`, `~/.local/share/opencode/mcp-auth.json`, `~/.pi/agent/auth.json` e `~/.config/github-copilot/apps.json`. A leitura é negada em todo modo, inclusive bypass, como as demais lojas de credencial.
-- Teste: quatro casos novos em `test/harness/permissions/guard/hardening/bash-secrets.test.ts`, incluindo o comando do incidente 3. Vermelho antes da correção (4 falhas, 103 passando) e verde depois.
+- `packages/coding-agent/src/core/permissions/guard/rules/read.ts`: `READ_DENY_FILE_NAMES` passa a incluir `~/.local/share/opencode/auth.json`, `~/.local/share/opencode/mcp-auth.json` e `~/.config/github-copilot/apps.json`. A leitura é negada em todo modo, inclusive bypass, como as demais lojas de credencial. A loja do harness de origem, que o juiz 2 também propôs, ficou de fora: o critério 2 da migração (`scripts/ci/lint/criterio2`) não aceita referência nova a ela fora das exceções, e ela não teve incidente. O arquivo ainda existe na máquina do dono; a saída é apagá-lo, já que o nycode não depende dele desde 2026-11-25.
+- Teste: três casos novos em `test/harness/permissions/guard/hardening/bash-secrets.test.ts`, incluindo o comando do incidente 3. Vermelho antes da correção (com um quarto caso, depois retirado: 4 falhas, 103 passando) e verde depois.
 
 ## Fora do repositório (harness pessoal)
 

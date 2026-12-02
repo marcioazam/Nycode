@@ -17,7 +17,7 @@ const READ_DENY_FILE_NAMES = [
 	...[".aws/credentials", ".netrc", ".git-credentials", ".config/gh/hosts.yml", ".docker/config.json", ".kube/config"],
 	...[".npmrc", ".pypirc"],
 	// Credential stores of other agent CLIs.
-	...[".local/share/opencode/auth.json", ".local/share/opencode/mcp-auth.json", ".pi/agent/auth.json"],
+	...[".local/share/opencode/auth.json", ".local/share/opencode/mcp-auth.json"],
 	...[".config/github-copilot/apps.json"],
 ];
 const READ_ENV_SAFE_SUFFIXES = [".example", ".sample", ".template", ".dist"];
