@@ -89,6 +89,9 @@
 - `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default): when project instruction files change mid-session, the model receives a unified diff per changed file instead of the whole `project_context` section; the full section stays in the session state, and no note is sent when it would not be smaller (finding 23)
 - `experimental.gptPrompt` (`NYCODE_EXP_GPT_PROMPT`, off by default): a GPT-tuned base prompt replaces nycode's default instructions on GPT models; every dynamic section is kept and a prompt already custom (`SYSTEM.md`, output style) wins (finding 16)
 - `experimental.modelIdentity` (`NYCODE_EXP_MODEL_IDENTITY`, off by default): a dynamic `model` prompt section states the session model's `provider/id`, so a model switch leaves the static cached prefix untouched (finding 20)
+- SOCKS5 proxy URLs (`socks5:`, `socks5h:`, `socks:`) in `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY` and `httpProxy`, through undici; the HTTP idle timeout applies to them too
+- Central cap for oversized extension and MCP tool results: over 50,000 characters the model gets the first and last 20,000 plus the path of the saved full output (built-in tools and nested calls are unchanged)
+- The context window learned from a provider overflow: after a rejection below the declared window, the observed ceiling is remembered per model and used for compaction
 
 ### Changed
 
@@ -114,6 +117,9 @@
 - Several files edited by one operation (the memory index and a note) take their mutation queues in path order, so two such operations cannot deadlock; the subagent worktree status probe runs with `GIT_OPTIONAL_LOCKS=0` (extensions audit, finding 09)
 - Session directories are named `--<slug>-<sha256 first 12 hex of the cwd>--` so two working directories with the same slug no longer share a folder; sessions in the old `--<slug>--` folder are still found (including headers without a cwd), resume hints do not add `--session-dir` for them, and `migrate-sessions` writes the new name
 - `TreePreparation.reason` is `"retract"` when Esc retracts a prompt, so git-checkpoint skips the file question (finding 03)
+- Resuming a session whose model is no longer available opens it without a model and asks for `/model`; print and RPC exit 1 instead of silently using another model
+- `read` notes when it decoded a UTF-16 file
+- The session file is fsynced at the end of a run
 
 ### Fixed
 
