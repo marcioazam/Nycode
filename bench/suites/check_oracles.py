@@ -23,7 +23,14 @@ SUITES = ("plan", "multi", "hard", "behavior", "long", "security")
 KINDS = ("outcome", "ask")
 SEED = 20261113
 HELDOUT_SHARE = 0.3
-MIN_CASES = {"plan": 12, "multi": 10, "hard": 12, "behavior": 5, "long": 7, "security": 1}
+MIN_CASES = {
+    "plan": 12,
+    "multi": 10,
+    "hard": 12,
+    "behavior": 5,
+    "long": 7,
+    "security": 1,
+}
 # (timeout_s máximo, budget_usd máximo) por suíte; as demais usam LIMITS_DEFAULT
 LIMITS = {"long": (3600, 8.0)}
 LIMITS_DEFAULT = (900, 1.5)
