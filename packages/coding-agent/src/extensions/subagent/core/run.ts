@@ -505,7 +505,7 @@ async function runSingleAgentInner(options: RunAgentOptions): Promise<SingleResu
 						...process.env,
 						...childNestingEnv(),
 						// Lets the child's guard waive its non-waivable git asks: its worktree is not shared.
-						...(worktree ? { NYCODE_SUBAGENT_ISOLATED: "1" } : {}),
+						...(worktree ? { NYCODE_SUBAGENT_ISOLATED: "1", NYCODE_SUBAGENT_WORKTREE: worktree.dir } : {}),
 						...agentHooksEnv(agent, options.agentId ?? ""),
 						...childRunEnv(agent),
 						...routed.env,

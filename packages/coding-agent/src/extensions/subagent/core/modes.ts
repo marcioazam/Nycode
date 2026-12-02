@@ -323,7 +323,12 @@ export async function runBackgroundMode(params: SubagentParamsStatic, context: B
 					command: invocation.command,
 					args: invocation.args,
 					cwd: worktree?.dir ?? runCwd,
-					env: { ...agentHooksEnv(agent, presetId), ...childRunEnv(agent), ...routed.env },
+					env: {
+						...agentHooksEnv(agent, presetId),
+						...childRunEnv(agent),
+						...routed.env,
+						...(worktree ? { NYCODE_SUBAGENT_WORKTREE: worktree.dir } : {}),
+					},
 					promptBody: tmpPrompt ? promptBody : undefined,
 					maxTurns: turnKillLimit(agent),
 				},

@@ -307,6 +307,7 @@ async function evaluateGateToolCall(
 						workingDirectoriesExclude: policy.workingDirectoriesExclude,
 						child: process.env.NYCODE_SUBAGENT === "1",
 						isolated: process.env.NYCODE_SUBAGENT_ISOLATED === "1",
+						isolatedWorktreeRoot: process.env.NYCODE_SUBAGENT_WORKTREE || undefined,
 					})
 				: undefined;
 		if (tool !== undefined && native !== undefined && native.modeVerdict.kind !== "allow")
