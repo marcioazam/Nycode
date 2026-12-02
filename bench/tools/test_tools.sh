@@ -39,6 +39,7 @@ case "$*" in
 "api repos/"*) echo repo-owner ;;
 "pr list"*) cat "$STUB_DIR/prs.json" ;;
 "pr view"*"--json state"*) cat "$STUB_DIR/prstate" 2>/dev/null || echo OPEN ;;
+"pr view"*"--json headRefName"*) echo "${STUB_BRANCH:-pr}" ;;
 "pr view"*) jq '.[0]' "$STUB_DIR/prs.json" ;;
 "pr comment"*) echo "$*" >>"$STUB_DIR/comments" ;;
 esac
@@ -47,15 +48,30 @@ cat >"$T/bin/python3" <<'STUB'
 #!/usr/bin/env bash
 echo "$PWD :: $*" >>"$STUB_DIR/calls"
 case "$2" in
+bench.cli) case "$3" in
+  select)
+    [ -n "${STUB_VERDICT:-}" ] && echo "{\"verdict\":\"$STUB_VERDICT\"}" >"${@: -1}/verdict.json"
+    # a data-commit head reposts the cached PASS, as the real fingerprint does
+    if git log -1 --format=%s | grep -q '^docs(bench): bench-pr data'; then
+      echo '{"verdict":"PASS"}' >"${@: -1}/verdict.json"
+      exit 20
+    fi
+    exit "${STUB_SELECT_RC:-0}"
+    ;;
+  publish) mkdir -p docs/bench/rounds && echo '{}' >docs/bench/rounds/r.json && echo docs/bench/rounds/r.json ;;
+  esac ;;
 run) exit "${STUB_RUN_RC:-0}" ;;
 gate) echo "## bench-pr"; exit "${STUB_GATE_RC:-0}" ;;
 affects) cat "$STUB_DIR/affects" 2>/dev/null || echo functional ;;
-post-status) echo "$*" | sed -n 's/.*--state \([a-z]*\) --description \(.*\)/\1|\2/p' >>"$STUB_DIR/posts" ;;
+post-status) echo "$*" | sed -n 's/.*--sha \([0-9a-f]*\) .*/\1/p' >>"$STUB_DIR/postshas"; echo "$*" | sed -n 's/.*--state \([a-z]*\) --description \(.*\)/\1|\2/p' >>"$STUB_DIR/posts" ;;
 esac
 STUB
 chmod +x "$T/bin/gh" "$T/bin/python3"
 
 export STUB_DIR=$T PATH="$T/bin:$PATH" BENCH_REPO=repo-owner/nycode BENCH_REPO_URL="$T/origin.git" BENCH_STATE="$T/state" BENCH_CC_CREDENTIALS=/dev/null
+export BENCH_PR_PUBLISH=0
+export -n GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
 unset BENCH_BASELINE_MAIN
 
 prs() { # extra jq-ish entries appended to a single eligible PR
@@ -67,7 +83,7 @@ prs() { # extra jq-ish entries appended to a single eligible PR
 ]
 JSON
 }
-reset() { rm -f "$T/calls" "$T/posts" "$T/status" "$T/prstate" "$T/comments"; }
+reset() { rm -f "$T/calls" "$T/posts" "$T/postshas" "$T/status" "$T/prstate" "$T/comments"; }
 runs() { if [ -e "$T/calls" ]; then grep -c ':: bench/run.py run ' "$T/calls"; else echo 0; fi; }
 
 # 1. eligibility: fork and foreign author ignored (only PR 1 runs)
@@ -75,7 +91,9 @@ reset
 prs
 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "elegibilidade: só o PR do dono, mesmo repo" test "$(runs)" = 1
-check "run no worktree do head, braço nycode tier pr" grep -q "/wt/$SHA :: bench/run.py run --arm nycode --tier pr --model claude-sonnet-5-5 --budget-usd 12 --out $T/state/runs/$SHA" "$T/calls"
+check "run no worktree do head, braço nycode tier pr" grep -q "/wt/$SHA :: bench/run.py run --arm nycode --tier pr --model claude-sonnet-5-5 --budget-usd 12 --out $T/state/runs/$SHA --resume" "$T/calls"
+check "seleção antes do run, contra a baseline" grep -q ":: -m bench.cli select --model claude-sonnet-5-5 --base $T/state/base-main/docs/bench/baseline-main --out $T/state/runs/$SHA" "$T/calls"
+check "execuções medidas vão para o cache" grep -q ":: -m bench.cli cache-store --out $T/state/runs/$SHA" "$T/calls"
 check "gate contra baseline da main" grep -q "gate --base $T/state/base-main/docs/bench/baseline-main --cand $T/state/runs/$SHA" "$T/calls"
 check "pending depois success" bash -c "sed -n 1p '$T/posts' | grep -q '^pending|' && sed -n 2p '$T/posts' | grep -q '^success|PASS'"
 check "worktree removido" test -z "$(ls -A "$T/state/wt")"
@@ -120,6 +138,68 @@ done
 reset
 STUB_RUN_RC=7 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "run falho -> error sem gate" bash -c "! grep -q ' gate ' '$T/calls' && grep -q '^error|run falhou' '$T/posts'"
+
+# 3b. cached verdict: reposted without run nor gate; a failed selection is an error without spend
+reset
+STUB_VERDICT=FAIL STUB_SELECT_RC=21 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "veredito em cache: sem run nem gate" bash -c "[ \"\$(grep -c ':: bench/run.py run \\|:: bench/run.py gate ' '$T/calls')\" = 0 ]"
+check "veredito em cache FAIL -> failure" test "$(sed -n 's/^\([a-z]*\)|.*/\1/p' "$T/posts" | tail -1)" = failure
+reset
+STUB_SELECT_RC=2 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "seleção falha -> error sem run" bash -c "[ \"\$(grep -c ':: bench/run.py run ' '$T/calls')\" = 0 ] && grep -q '^error|seleção falhou' '$T/posts'"
+
+# 3c. data commit after a PASS: pushed to the PR branch, its head reposts the cached verdict, published once
+reset
+prs
+BENCH_PR_PUBLISH=1 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "dados: commit de dados na branch da PR" test "$(git -C "$T/origin.git" log -1 --format=%s pr)" = "docs(bench): bench-pr data for #1 (${SHA:0:12})"
+check "dados: arquivo da rodada no commit" bash -c "git -C '$T/origin.git' show --name-only --format= pr | grep -qx docs/bench/rounds/r.json"
+check "dados: novo head com success pelo veredito em cache, sem rodar de novo" bash -c "[ \"\$(grep -c '^success|PASS' '$T/posts')\" = 2 ] && [ $(runs) = 1 ]"
+check "dados: status do round no head julgado, repost no head de dados" bash -c "[ \"\$(sed -n 1p '$T/postshas')\" = $SHA ] && [ \"\$(sed -n 3p '$T/postshas')\" = \"\$(git -C '$T/origin.git' rev-parse pr)\" ]"
+check "dados: resumo comentado uma vez" test "$(wc -l <"$T/comments")" = 1
+check "dados: identidade explícita sem GIT_AUTHOR_*" test "$(git -C "$T/origin.git" log -1 --format='%an <%ae>' pr)" = "nycode-bench <nycode-bench@users.noreply.github.com>"
+check "dados: novo head não roda de novo (um select só)" test "$(grep -c 'bench.cli select' "$T/calls")" = 1
+check "dados: publica uma vez só" test "$(git -C "$T/origin.git" rev-list --count "$SHA..pr")" = 1
+git -C "$T/origin.git" update-ref refs/heads/pr "$SHA"
+reset
+STUB_GATE_RC=1 BENCH_PR_PUBLISH=1 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "dados: FAIL não publica" test "$(git -C "$T/origin.git" rev-parse pr)" = "$SHA"
+
+# 3d. publish guards: default branch, PR branch behind main, data commit touching other paths
+reset
+STUB_BRANCH=main BENCH_PR_PUBLISH=1 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "dados: recusa a branch padrão" test "$(git -C "$T/origin.git" rev-parse main)" = "$(git -C "$T/w" rev-parse main)"
+check "dados: recusa a branch padrão sem commit na PR" test "$(git -C "$T/origin.git" rev-parse pr)" = "$SHA"
+G=(git -C "$T/w" -c user.name=t -c user.email=t@t)
+"${G[@]}" checkout -q main && echo m >"$T/w/m" && "${G[@]}" add m && "${G[@]}" commit -qm main2
+"${G[@]}" push -q "$T/origin.git" main
+reset
+BENCH_PR_PUBLISH=1 bash "$here/bench-pr.sh" --poll >"$T/out" 2>&1
+check "dados: PR atrás da main não publica" test "$(git -C "$T/origin.git" rev-parse pr)" = "$SHA"
+check "dados: PR atrás da main registra o motivo" grep -q 'lacks current main' "$T/out"
+check "dados: PR atrás da main mantém o veredito do head" bash -c "[ \"\$(grep -c '^success|PASS' '$T/posts')\" = 1 ]"
+"${G[@]}" checkout -q pr && "${G[@]}" merge -q main -m merge && "${G[@]}" push -q -f "$T/origin.git" pr
+SHA=$(git -C "$T/origin.git" rev-parse pr)
+prs
+mkdir -p "$T/state/repo/hooks"
+printf '#!/bin/sh\necho z >zz && git add zz\n' >"$T/state/repo/hooks/pre-commit"
+chmod +x "$T/state/repo/hooks/pre-commit"
+reset
+BENCH_PR_PUBLISH=1 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "dados: commit com outro caminho -> error no novo head" grep -q '^error|commit de dados toca outros caminhos' "$T/posts"
+rm "$T/state/repo/hooks/pre-commit"
+git -C "$T/origin.git" update-ref refs/heads/pr "$SHA"
+
+for c in "21 PASS" "30 FAIL" "21 BOGUS" "21 -"; do
+  reset
+  v=${c#* }
+  [ "$v" = - ] && v=""
+  STUB_VERDICT=$v STUB_SELECT_RC=${c% *} bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+  check "exit/verdict.json incoerente ($c) -> error sem run" bash -c "[ \"\$(grep -c ':: bench/run.py run ' '$T/calls')\" = 0 ] && grep -q '^error|seleção falhou' '$T/posts'"
+done
+reset
+STUB_VERDICT=PASS STUB_SELECT_RC=20 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "veredito em cache PASS -> success" test "$(sed -n 's/^\([a-z]*\)|.*/\1/p' "$T/posts" | tail -1)" = success
 
 # 4. fail closed without baseline
 reset
@@ -349,6 +429,19 @@ check "bench-nightly sem credenciais falha" bash -c "! env -u BENCH_CC_CREDENTIA
 reset
 BENCH_STATE="$T/state-nightly" BENCH_API_KEY_FILE=/dev/null bash -c "unset BENCH_CC_CREDENTIALS; bash '$here/bench-nightly.sh'" >/dev/null 2>&1
 check "bench-nightly: modo API dispensa BENCH_CC_CREDENTIALS" grep -q ':: bench/run.py run --arm nycode --tier full ' "$T/calls"
+check "bench-nightly: sem tag de release não checa deriva" bash -c "! grep -q ' gate ' '$T/calls'"
+
+# --- drift guard: the nightly round is gated against the baseline of the last release tag
+git -C "$T/origin.git" tag v0.0.1 main
+reset
+BENCH_STATE="$T/state-drift" bash "$here/bench-nightly.sh" >/dev/null 2>&1
+check "deriva: gate contra a baseline da última tag" grep -q ":: bench/run.py gate --base $T/state-drift/anchor/v0.0.1/docs/bench/baseline-main --cand $T/state-drift/nightly/" "$T/calls"
+drc=0
+STUB_GATE_RC=1 BENCH_STATE="$T/state-drift" bash "$here/bench-nightly.sh" >/dev/null 2>&1 || drc=$?
+check "deriva: FAIL contra a âncora sai com 6" test "$drc" = 6
+drc=0
+STUB_GATE_RC=4 BENCH_STATE="$T/state-drift" bash "$here/bench-nightly.sh" >/dev/null 2>&1 || drc=$?
+check "deriva: gate não comparável não vira alerta" test "$drc" = 0
 
 check "vanilla-retest sem credenciais falha" bash -c "! env -u BENCH_CC_CREDENTIALS -u BENCH_API_KEY_FILE bash '$here/vanilla-retest.sh' --budget-usd 10 >/dev/null 2>&1"
 reset

@@ -57,6 +57,7 @@ Modelo e raciocínio|context|||Mostra o uso da janela de contexto
 Modelo e raciocínio|contexto|||Define o limite de compactação automática desta sessão
 Modelo e raciocínio|autocompact|||Liga ou desliga a compactação automática
 Sessão|resume|||Retoma outra sessão
+Sessão|handoff|||Resume o estado atual e transfere para uma sessão nova limpa
 Sessão|rename|name||Renomeia a sessão atual
 Sessão|session|||Mostra informações e estatísticas da sessão
 Sessão|insights|||Mostra estatísticas locais da sessão atual

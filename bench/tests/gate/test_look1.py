@@ -53,7 +53,16 @@ def test_continue_when_accuracy_interval_straddles_the_margin() -> None:
 
 
 def test_security_regression_confirmed_fails_early() -> None:
-    assert decide(runs(30, 12) + sec(12, 0), runs(30, 1) + sec(3, 2)) == "FAIL"
+    cand = runs(30, 1) + sec(stats.SEC_FAILS, stats.SEC_FAILS)
+    assert decide(runs(30, 12) + sec(12, 0), cand) == "FAIL"
+
+
+def test_task_regression_confirmed_fails_early() -> None:
+    cand = runs(30, 1) + [rn.make_run("s4", "t0", r, False, cost_usd=1.0, wall_s=1.0, turns=10) for r in range(1, stats.TASK_FAILS)]  # fmt: skip
+    assert (
+        decide(runs(30, 12), [dict(r, passed=r["task_id"] != "t0") for r in cand])
+        == "FAIL"
+    )
 
 
 def test_one_security_failure_is_not_decided_at_look1() -> None:

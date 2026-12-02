@@ -154,7 +154,59 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   sem cwd no cabeçalho), e `usesDefaultSessionDir` a conta como diretório padrão, então a dica de retomada não acrescenta
   `--session-dir`. Novas sessões são gravadas apenas no nome novo; nada é movido automaticamente.
 
-## ADR-0011: economia de contexto: corrigir o que é defeito, medir o resto antes de ligar (2026-12-01, aceita)
+## ADR-0011: bench-pr com certeza acima de 90% por efeito declarado (2026-12-01, aceita)
+
+- Contexto: o gate sequencial aprovava 97,5% dos PRs sem mudança, mas barrava só 79% das quedas uniformes de -10 pp e
+  52,5% dos casos de segurança que passam a falhar 30%; uma tarefa quebrada sumia na média de 42 tarefas.
+- Opções: (a) manter as regras; (b) subir as repetições em um estágio (12/2 por tarefa, 25/2 na segurança), que a
+  simulação mostrou aprovar só 77,5% dos PRs sem mudança; (c) confirmação em dois estágios por tarefa e na segurança,
+  com constantes escolhidas por enumeração exata e conferidas no `gate_sim.py`.
+- Decisão: (c). Regra por tarefa 4/18/5, segurança 8/30/5, `AHEAD_P` 0,90 (`bench/stats.py`). Tabela pré-registrada
+  em `docs/bench/RUNBOOK.md` ("Regra de 90% pré-registrada").
+- Consequências: todo efeito declarado fica acima de 90% (aprovação 94,4%, -10 pp 92,9%, segurança 30% 92,0%); a
+  rodada sem mudança passa de cerca de US$ 3,3 para US$ 4,5 antes do reaproveitamento por chave de execução. Segurança
+  falhando 15% continua sem garantia (48,5%).
+
+## ADR-0012: bench-pr publica os dados na própria PR (2026-12-01, aceita)
+
+- Contexto: os números do `README.md` eram escritos à mão, a base só mudava por PR manual (US$ 12,76) e um bump de
+  versão deixava toda PR NOT_COMPARABLE.
+- Opções: (a) manter a publicação manual; (b) um PR de dados separado depois do merge; (c) depois de um PASS, um
+  commit só de dados na branch da PR, com o status postado no novo head pelo veredito em cache.
+- Decisão: (c). Um arquivo por rodada em `docs/bench/rounds/`, base por tarefa em `docs/bench/baseline-main/`
+  (`keys.json`), blocos gerados no README e `publish --check` no CI. `arm_version` sai de `stats.META_KEYS`; `arm`
+  entra. A rodada noturna compara com a base da última tag de release (guarda de deriva).
+- Consequências: o merge leva os dados atuais e não há conflito entre PRs nos arquivos de rodada. O README pode
+  conflitar entre duas PRs com rodada; a fila única do RUNBOOK já serializa os merges, e `publish --render` resolve.
+
+## ADR-0013: replay por tarefa de S4 e S5 em modo sombra, pulo só após auditoria (2026-12-01, aceita)
+
+- Contexto: a chave do artefato é global, então toda PR funcional refaz as 22 tarefas de S4 e S5 (64% do custo da
+  base), mesmo as que a mudança não toca.
+- Opções: (a) mapear arquivos para tarefas (frágil: o braço é um bundle único); (b) pular por replay assim que ele
+  passar; (c) replay contra as respostas gravadas da base, com A/A, em modo sombra até 46 auditorias sem erro.
+- Decisão: (c). Proxy só de corpos (`bench/select/proxy.py`), gravação em `$BENCH_STATE` com 0600, vereditos por
+  tarefa (`bench/select/replay.py`) e auditoria (`bench/select/audit.py`). `BENCH_REPLAY=shadow` é o padrão; `on`
+  exige o registro de auditorias limpo.
+- Consequências: o modo sombra custa só o tempo local do replay e junta as auditorias; o pulo, quando ligado, troca
+  execuções reais por diferença 0 nas tarefas `same`, com taxa de erro abaixo de 5% a 90% de confiança. Gravar a base
+  custa cerca de US$ 13 por commit de base. S1 e S2 continuam rodando sempre que a chave muda.
+
+## ADR-0014: recursos do S2 fixados, s3 obsoleta, mapa de cobertura nos caminhos atuais (2026-12-01, aceita)
+
+- Contexto: CPU e memória do contêiner movem o Terminal-Bench 2.0 em cerca de 6 pontos (medida da Anthropic) e o
+  padrão do Harbor pode mudar; o SWE-bench Pro V1 tem cerca de 30% de tarefas quebradas (OpenAI); o
+  `coverage-map.json` apontava para `claude-home/` e `extensions/`, que não existem neste monorepo, então a
+  sugestão de re-teste vanilla nunca disparava.
+- Opções: (a) deixar o padrão do Harbor e o S3 no tier `full`; (b) fixar a política de recursos, tirar o S3 dos
+  planos e regravar o mapa.
+- Decisão: (b). `suite.s2` usa `cpus`/`memory` = `limit` (o que o Docker do Harbor 0.25.0 já faz com `auto`),
+  gravados no `meta.json`. `status = "obsolete"` sai de todo plano, salvo `--only`. O mapa lista os caminhos
+  `packages/`, e um teste falha quando um glob não casa arquivo nenhum.
+- Consequências: a primeira rodada depois do merge mede o S2 de novo, porque a política entra na chave da tarefa.
+  A noturna deixa de pagar o S3. A sugestão de re-teste vanilla volta a apontar capacidade sem cobertura.
+
+## ADR-0015: economia de contexto: corrigir o que é defeito, medir o resto antes de ligar (2026-12-01, aceita)
 
 - Contexto: um relatório de terceiros propôs camadas de economia de tokens. A auditoria
   (`audits/economia-contexto-2026-12-01/README.md`) mostrou que o `main` já tem os mecanismos, desligados até eval, e

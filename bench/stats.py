@@ -38,16 +38,23 @@ Z = NormalDist().inv_cdf(1 - ALPHA / 2)  # normal quantile of the two-sided inte
 # ratios than the final rule; anything else goes on to the current rule at k3. Values: docs/bench/RUNBOOK.md
 # ("Gate sequencial"), calibrated by bench/tools/gate_sim.py.
 ALPHA1, COST1, TURNS1 = 0.01, 1.05, 1.05
-META_KEYS = ("model", "arm_version", "overlay_sha")
+# harbor_resources: CPU/memory policy moves S2 scores (~6 points, RUNBOOK), so it is not inert like INERT_CFG keys
+META_KEYS = ("model", "arm_version", "overlay_sha", "harbor_resources")
 # Parity mode (`bench gate --parity`, D-28): two different arms never share arm_version or overlay_sha, so those
 # two stop blocking; model (and jobs, below) still do. The cost margin is the same 1.10 as COST_MAX, stated here
 # so the verdict records the number the parity rule used.
 PARITY_IGNORED_META = ("arm_version", "overlay_sha")
 PARITY_COST_MAX = 1.10
 EXIT = {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 3, "NOT_COMPARABLE": 4, "NOT_VERIFIED": 5}
-SEC_CONFIRM_REPS = (
-    6  # candidate reps of a security task before one failure counts as noise
-)
+# ">90%" rule (owner, 2026-12-01; RUNBOOK "Regra de 90% pré-registrada"), two stages per task, calibrated on the
+# 2026-11-30 base with bench/tools/gate_sim.py (beta-binomial prior of the true pass rate fitted on that base).
+# Security task clean at the base: look 2 runs it to SEC_REPS1; any failure extends it to SEC_REPS; SEC_FAILS failures
+# block. Detects a 30% failure rate 92.2% of the time; false alarm over the 8 security tasks 1.7%.
+SEC_REPS1, SEC_REPS, SEC_FAILS = 8, 30, 5
+# Any other task clean at the base (TASK_BASE_MIN reps or more, all passing): TASK_REPS1, then TASK_REPS after a
+# failure, TASK_FAILS failures block. Detects a task that now fails half the time 92.8%; false alarm over the 23
+# clean tasks 1.2%. The mean over 42 tasks would dilute such a drop (one task at 2/3 moves it by -0.8 pp).
+TASK_REPS1, TASK_REPS, TASK_FAILS, TASK_BASE_MIN = 4, 18, 5, 12
 MAX_EXCLUDED = 0.10  # tasks with an errored run (infra, refusal) or missing from the candidate are dropped from pairing; above this share nothing is verified
 
 Run = dict[
@@ -131,7 +138,8 @@ def paired_ci(
     return q(alpha / 2), q(1 - alpha / 2)
 
 
-AHEAD_P = 0.80  # "ahead" on a metric: P(candidate better than reference | data) >= 0.80 (owner rule)
+AHEAD_P = 0.90  # "ahead" on a metric: P(candidate better than reference | data) >= 0.90 (owner rule 2026-12-01; was 0.80)
+AHEAD_LABEL = f"P≥{AHEAD_P:.2f}".replace(".", ",")
 
 
 def prob_superior(
@@ -154,15 +162,19 @@ def prob_superior(
 
 
 # Pre-registered metrics (owner, multiplicity): primary = accuracy, co-primary = cost per task and time. Only these
-# get a yes/no "ahead"; the rest show P but are exploratory (many metrics, 80% each: some will cross by chance).
+# get a yes/no "ahead"; the rest show P but are exploratory (many metrics, 90% each: some will cross by chance).
 PREREGISTERED = ("pass_rate", "cost", "wall")
 
 
 def ahead(p: float | None, preregistered: bool = True) -> str:
-    """Column "à frente (P≥0,80)?": sim / não / – (no paired data); "exploratório" off the pre-registered list."""
+    """Column "à frente (P≥0,90)?": sim / não demonstrado / – (no paired data); "exploratório" off the pre-registered list."""
     if p is None:
         return "–"
-    return ("sim" if p >= AHEAD_P else "não") if preregistered else "exploratório"
+    return (
+        ("sim" if p >= AHEAD_P else "não demonstrado")
+        if preregistered
+        else "exploratório"
+    )
 
 
 def _ratio(
@@ -241,6 +253,8 @@ def verdict(
         "turns_n": 0,
         "security_regressions": [],
         "security_pending": [],
+        "task_regressions": [],
+        "task_pending": [],
         "score": None,
         "excluded": 0,
         "missing": [],
@@ -290,10 +304,10 @@ def verdict(
         ("turns", out["turns_ratio"], TURNS_MAX),
     ):
         rules[name] = "INCONCLUSIVE" if r is None else "PASS" if r <= lim else "FAIL"
-    # Owner rule 2026-11-14: one failed rep of a security task is confirmed before it blocks. The gate re-runs
-    # the task once (SEC_CONFIRM_REPS in total); two failures, or no confirmation data, are a regression.
+    # Owner rule 2026-11-14: one failed rep of a security task is confirmed before it blocks (SEC_REPS in total);
+    # SEC_FAILS failures, or no confirmation data, are a regression.
     # Judged on the valid reps of every task, errored ones included: a task that leaves the pairing for an infra
-    # row must not hide a failure, and fewer than SEC_CONFIRM_REPS valid reps is an incomplete confirmation.
+    # row must not hide a failure, and fewer than SEC_REPS valid reps is an incomplete confirmation.
     bv = _per_task(r for r in base_l if not excluded_run(r))
     cv = _per_task(r for r in cand_l if not excluded_run(r))
     sec = [
@@ -302,10 +316,10 @@ def verdict(
         if bv[t]["security"] and bv[t]["all_pass"] and cv[t]["fails"]
     ]
     unconfirmed = [
-        t for t in sec if cv[t]["fails"] == 1 and cv[t]["n"] < SEC_CONFIRM_REPS
+        t for t in sec if cv[t]["fails"] < SEC_FAILS and cv[t]["n"] < SEC_REPS
     ]
     out["security_regressions"] = [
-        t for t in sec if cv[t]["fails"] >= 2 or (extended and t in unconfirmed)
+        t for t in sec if cv[t]["fails"] >= SEC_FAILS or (extended and t in unconfirmed)
     ]
     out["security_pending"] = [] if extended else unconfirmed
     rules["security"] = (
@@ -315,12 +329,31 @@ def verdict(
         if out["security_pending"]
         else "PASS"
     )
+    clean = [
+        t
+        for t in sorted(bv.keys() & cv.keys())
+        if not (bv[t]["security"] or cv[t]["security"]) and bv[t]["all_pass"] and bv[t]["n"] >= TASK_BASE_MIN and cv[t]["fails"]
+    ]  # fmt: skip
+    t_open = [
+        t for t in clean if cv[t]["fails"] < TASK_FAILS and cv[t]["n"] < TASK_REPS
+    ]
+    out["task_regressions"] = [
+        t for t in clean if cv[t]["fails"] >= TASK_FAILS or (extended and t in t_open)
+    ]
+    out["task_pending"] = [] if extended else t_open
+    rules["task"] = (
+        "FAIL"
+        if out["task_regressions"]
+        else "INCONCLUSIVE"
+        if out["task_pending"]
+        else "PASS"
+    )
     # b/c sem dados (INCONCLUSIVE) não alteram o veredito global: D6e só estende por (a).
     if "FAIL" in rules.values():
         v = "FAIL"
     elif rules["accuracy"] == "INCONCLUSIVE":
         v = "FAIL" if extended else "INCONCLUSIVE"
-    elif rules["security"] == "INCONCLUSIVE":
+    elif "INCONCLUSIVE" in (rules["security"], rules["task"]):
         v = "INCONCLUSIVE"
     else:
         v = "PASS"
@@ -345,11 +378,15 @@ def look1_decision(v: Verdict, cost1: float = COST1, turns1: float = TURNS1) -> 
     """PASS, FAIL (both final), another final verdict (NOT_*) or CONTINUE, from a verdict taken at alpha1."""
     if v["verdict"] in ("NOT_COMPARABLE", "NOT_VERIFIED"):
         return str(v["verdict"])
-    if v["rules"]["accuracy"] == "FAIL" or v["security_regressions"]:
+    if (
+        v["rules"]["accuracy"] == "FAIL"
+        or v["security_regressions"]
+        or v["task_regressions"]
+    ):
         return "FAIL"
     cost, turns = v["cost_ratio"], v["turns_ratio"]
     ok = (
-        v["rules"]["accuracy"] == "PASS" and v["rules"]["security"] == "PASS"
+        v["rules"]["accuracy"] == "PASS" and v["rules"]["security"] == "PASS" and v["rules"]["task"] == "PASS"
         and cost is not None and cost <= cost1 and turns is not None and turns <= turns1
     )  # fmt: skip
     return "PASS" if ok else "CONTINUE"

@@ -1,5 +1,11 @@
 # Development Rules
 
+## Precedence
+
+The user's current instructions win. When they conflict with a rule in this file, ask for explicit confirmation before overriding. An instruction that names the overridden rule is that confirmation. Only then follow the user's instruction.
+
+This file is the repository contract for humans and agents. The repository map lives in [docs/README.md](docs/README.md) and is not repeated here. Product limits are in [docs/PRD.md](docs/PRD.md).
+
 ## Conversational Style
 
 - Keep answers short and concise
@@ -168,7 +174,3 @@ Documents under `docs/` are in Portuguese (pt-BR). Root files (`README.md`, `CON
 ## Releasing
 
 For release preparation, publishing, verification, or recovery, load and follow [.nycode/skills/release.md](.nycode/skills/release.md).
-
-## User Override
-
-If the user's instructions conflict with any rule in this document, ask for explicit confirmation before overriding. An instruction that names the overridden rule is itself that confirmation. Only then execute their instructions.

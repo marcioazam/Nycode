@@ -50,15 +50,45 @@ function structure(input: string[], casePattern: boolean): [string[][], boolean]
 	return [[...(cur.length > 0 ? [cur] : []), ...extra], openedCase];
 }
 
-/** The `[argv, pipedFromPrevious]` list of a token list. */
-export function segments(tokens: string[]): Array<[string[], boolean]> {
-	const out: Array<[string[], boolean]> = [];
+/** Marks a `)` that closes a subshell; the segment cut still happens at the `;` that follows it. */
+const CLOSE_MARK = "\u0000)";
+
+/**
+ * Shell scope around a segment: `opens` is the `(`/`{` groups it starts (a `cd` inside does not outlive them),
+ * `closes` the groups that end right after it and `detached` whether it runs in a pipeline or background job.
+ */
+export interface SegmentScope {
+	/** One char per group the segment opens, in order: `(` (subshell) or `{` (runs in the current shell). */
+	opens: string;
+	closes: number;
+	detached: boolean;
+	/** The groups closed right after the segment are followed by `|`, `|&` or `&`: a `{ }` then runs in a subshell. */
+	closeDetached: boolean;
+}
+
+/** The `(` and `{` that open a group at the head of a segment, and the `}` that close one. */
+function headScope(cur: string[]): { opens: string; closes: number } {
+	let opens = "";
+	let closes = 0;
+	for (const t of cur) {
+		if (t === "{") opens += "{";
+		else if (t === "}") closes++;
+		else if (parenOnly(t, "(")) opens += "(".repeat(t.length);
+		else if (!START_DROP.has(t)) break;
+	}
+	return { opens, closes };
+}
+
+/** The `[argv, pipedFromPrevious, scope]` list of a token list. */
+export function segments(tokens: string[]): Array<[string[], boolean, SegmentScope]> {
+	const out: Array<[string[], boolean, SegmentScope]> = [];
+	let pendingOpens = "";
 	const joined: string[] = [];
 	for (let k = 0; k < tokens.length; k++) {
 		const t = tokens[k];
 		if (t === "(" && k > 0 && tokens[k - 1] === "$") joined[joined.length - 1] = ";";
 		else if (t === "(" && k > 0 && !SEPARATORS.has(tokens[k - 1]) && (tokens[k + 1] ?? "") !== ")") joined.push(";");
-		else if (t === ")" && k > 0 && tokens[k - 1] !== "(") joined.push(";");
+		else if (t === ")" && k > 0 && tokens[k - 1] !== "(") joined.push(CLOSE_MARK, ";");
 		else joined.push(t);
 	}
 	let cur: string[] = [];
@@ -73,11 +103,27 @@ export function segments(tokens: string[]): Array<[string[], boolean]> {
 		const [argvs, opened] = structure([...cur], patternNext && inCase > 0);
 		if (isCase) inCase++;
 		patternNext = opened;
-		for (const argv of argvs) out.push([argv, piped]);
+		const head = headScope(cur);
+		if (out.length > 0) out[out.length - 1][2].closes += head.closes;
+		pendingOpens += head.opens;
+		for (const argv of argvs) {
+			out.push([argv, piped, { opens: pendingOpens, closes: 0, detached: false, closeDetached: false }]);
+			pendingOpens = "";
+		}
 	};
 	for (const t of joined) {
-		if (SEPARATORS.has(t)) {
+		if (t === CLOSE_MARK) {
 			flush();
+			cur = [];
+			if (out.length > 0) out[out.length - 1][2].closes++;
+			continue;
+		}
+		if (SEPARATORS.has(t)) {
+			const before = out.length;
+			flush();
+			const detaches = t === "|" || t === "|&" || t === "&";
+			for (let k = before; detaches && k < out.length; k++) out[k][2].detached = true;
+			if (detaches && out.length > 0 && headScope(cur).closes > 0) out[out.length - 1][2].closeDetached = true;
 			patternNext = patternNext || (CASE_SEPARATORS.has(t) && inCase > 0);
 			cur = [];
 			piped = false;

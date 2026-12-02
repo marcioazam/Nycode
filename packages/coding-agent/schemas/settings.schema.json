@@ -132,6 +132,30 @@
           "description": "Absolute context size in tokens that triggers compaction, whatever the model window. NYCODE_COMPACT_AT takes precedence.",
           "default": 250000
         },
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "llm"
+            },
+            {
+              "type": "string",
+              "const": "algorithmic"
+            }
+          ],
+          "description": "Compaction summarization mode: \"llm\" (default) or deterministic 0-LLM \"algorithmic\".",
+          "default": "llm"
+        },
+        "algorithmicFallback": {
+          "type": "boolean",
+          "description": "Fall back to algorithmic compaction when LLM compaction fails with a recoverable error.",
+          "default": false
+        },
+        "calibrateCharsPerToken": {
+          "type": "boolean",
+          "description": "Calibrate the chars/token ratio of the compaction cut point from observed provider usage.",
+          "default": false
+        },
         "modelThresholds": {
           "type": "object",
           "patternProperties": {

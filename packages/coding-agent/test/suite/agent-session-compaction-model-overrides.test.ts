@@ -88,6 +88,9 @@ describe("AgentSession compaction model overrides", () => {
 			enabled: path !== "manual",
 			reserveTokens: 2000,
 			keepRecentTokens: 150,
+			mode: "llm",
+			algorithmicFallback: false,
+			calibrateCharsPerToken: false,
 		});
 		expect(preparations[0]?.reason).toBe(
 			path === "manual" ? "manual" : path === "overflow" ? "overflow" : "threshold",

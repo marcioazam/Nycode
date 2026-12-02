@@ -18,7 +18,7 @@ está o código e como foi verificado. O que depende de rodada paga do bench est
 | A6.3 (F-03) | implementado, padrão | o limiar da compactação em pausa usa o menor entre a janela do modelo e o teto de compactação | `core/agent-session.ts` | teste novo, vermelho antes |
 | F-08 (novo) | implementado, padrão | o teto `compaction.maxContextTokens` passa a valer também entre os turnos de uma execução | `core/agent-session.ts` (`_compactionWindow`) | 4 testes em `test/suite/agent-session-compaction-limit.test.ts`, 2 vermelhos antes |
 | A7 | medido, rejeitado | `NYCODE_COMPACT_AT=150000` passou 9 de 27 (perdeu 12 casos); o padrão segue 250 mil | `bench/arms.toml` | rodada A/B `k = 3` |
-| A8 | decisão registrada | minimizador de `bash` e leitura deduplicada seguem desligados; o minimizador ganhou braço | ADR-0011 | espera rodada |
+| A8 | decisão registrada | minimizador de `bash` e leitura deduplicada seguem desligados; o minimizador ganhou braço | ADR-0015 | espera rodada |
 | A9 | implementado, padrão | o índice de subagentes do prompt tem orçamento como o de skills: nunca omite um agente, encurta as descrições por igual | `extensions/subagent/registry/registry-text.ts` | 4 testes em `test/harness/subagent/roster-budget.test.ts` |
 | A10 | braço e tarefa prontos | `nycode-mcp-hybrid` já existia; a `s10` tem a tarefa que exige MCP | `bench/suites/long` | espera rodada |
 | A11 | conferido, sem mudança | o `openai-codex` envia `prompt_cache_key` com o id da sessão e nenhum campo de retenção: vale o padrão do provedor | `packages/ai/src/api/openai-codex-responses.ts:333, 752` | ver "OpenAI" |

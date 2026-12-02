@@ -448,7 +448,7 @@ def render(data: dict[str, Any]) -> str:
             "",
             "Uma tarefa com qualquer run de erro de infraestrutura em um dos braços sai do pareamento nos dois. Descartes por linha na tabela abaixo.",
             "",
-            "| foco | métrica | referência | tarefas | descartadas (infra foco/ref; sem valor ou ≤0) | foco | ref | mediana | IC90 da média | P(à frente) | à frente (P≥0,80)? |",
+            f"| foco | métrica | referência | tarefas | descartadas (infra foco/ref; sem valor ou ≤0) | foco | ref | mediana | IC90 da média | P(à frente) | à frente ({stats.AHEAD_LABEL})? |",
             "|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         label = {k: lb for k, _, lb in PAIRED}
