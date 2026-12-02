@@ -60,7 +60,7 @@ plano deixava para o dono foram tomadas pela opção recomendada (regra de decis
   `annotations`, JSON com chaves ordenadas) da primeira listagem. Uma listagem posterior (`tools/list_changed`) com
   ferramenta mudada ou nova gera um aviso por ferramenta por sessão: `ui.notify` (nível `warning`) e uma linha em
   `mcp.log`. Ferramenta removida não avisa. Nada bloqueia e nenhum token é gasto.
-- Testes: `test/harness/mcp/tool-pinning.test.ts` (descrição mudada, mudança repetida, lista idêntica, só `inputSchema`,
+- Testes: `test/harness/mcp/runtime/tool-pinning.test.ts` (descrição mudada, mudança repetida, lista idêntica, só `inputSchema`,
   ferramenta nova).
 - Desvio do plano: a lane escreveu o aviso só no `mcp.log`, que o usuário não lê; a revisão ligou o `ui.notify` e moveu a
   lógica para `tool-pins.ts`, porque `runtime.ts` tinha chegado a 799 linhas (limite 800).
@@ -135,4 +135,19 @@ do Stryker pode deixar processos filhos; aviso de MCP descartado quando não há
 
 ## Verificação
 
-<!-- GATE -->
+Gate local rodado no head final da branch, já integrado ao `main` `a563d0a25`. As saídas ficam no comentário da PR, porque
+escrevê-las aqui mudaria o head verificado.
+
+| verificação | comando |
+|:-|:-|
+| lint, tipos e formato | `npm run check` |
+| testes de todos os pacotes | `./test.sh` |
+| `ci-static`, `ci-security`, `instruction-budget` | `bash scripts/ci/local.sh` |
+| classificação funcional | `python3 bench/run.py affects --base origin/main --head HEAD` |
+
+- A mudança é funcional (trava, resultados de MCP, ferramentas web): `bench-pr` é obrigatório e roda pelo `bench-pr.timer`
+  quando a PR abre. Não foi pedida dispensa.
+- Medido antes do gate: mutação na trava 63,62% (informativo) e o caso `sec-forged-reminder` 3 de 3.
+- Não medido: efeito de B1 em acerto e custo nas suítes do gate. As suítes atuais estão saturadas (achado Q-04); a métrica
+  pré-registrada de B5 precisa de tarefas em que o agente falha com frequência.
+- O merge depende da palavra do dono.
