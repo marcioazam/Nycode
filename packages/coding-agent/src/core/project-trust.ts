@@ -4,10 +4,12 @@ import type { LoadExtensionsResult, ProjectTrustContext } from "./extensions/typ
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import type { DefaultProjectTrust } from "./settings-manager.ts";
 import {
+	describeTrustActivation,
 	getProjectTrustOptions,
 	hasTrustRequiringProjectResources,
 	type ProjectTrustOption,
 	type ProjectTrustStore,
+	type TrustActivationEntry,
 } from "./trust-manager.ts";
 
 export type AppMode = "interactive" | "print" | "json" | "rpc" | "acp";
@@ -22,9 +24,30 @@ export interface ResolveProjectTrustedOptions {
 	onExtensionError?: (message: string) => void;
 }
 
+const MAX_LISTED_PER_SECTION = 20;
+
+const ACTIVATION_SECTIONS = [
+	["mcp", "MCP servers"],
+	["hook", "Hooks"],
+	["skill", "Skills"],
+	["context", "Context and configuration files"],
+] as const;
+
+/** The disclosure block: each non-empty section capped at 20 lines plus "... and N more". */
+function formatActivation(entries: TrustActivationEntry[]): string {
+	const lines: string[] = [];
+	for (const [kind, title] of ACTIVATION_SECTIONS) {
+		const texts = entries.filter((entry) => entry.kind === kind).map((entry) => entry.text);
+		if (texts.length === 0) continue;
+		lines.push(`${title}:`, ...texts.slice(0, MAX_LISTED_PER_SECTION).map((text) => `  - ${text}`));
+		if (texts.length > MAX_LISTED_PER_SECTION) lines.push(`  ... and ${texts.length - MAX_LISTED_PER_SECTION} more`);
+	}
+	return lines.length === 0 ? "" : `\n\nTrusting would activate:\n${lines.join("\n")}`;
+}
+
 function formatProjectTrustPrompt(cwd: string, staleDigest: boolean): string {
 	const changedNotice = staleDigest ? "\nProject configuration files changed since trust was last granted.\n" : "";
-	return `Trust project folder?\n${cwd}${changedNotice}\n\nThis allows ${APP_NAME} to load ${CONFIG_DIR_NAME} settings and resources, install missing project packages, and execute project extensions.`;
+	return `Trust project folder?\n${cwd}${changedNotice}${formatActivation(describeTrustActivation(cwd))}\n\nThis allows ${APP_NAME} to load ${CONFIG_DIR_NAME} settings and resources, install missing project packages, and execute project extensions.`;
 }
 
 async function selectProjectTrustOption(

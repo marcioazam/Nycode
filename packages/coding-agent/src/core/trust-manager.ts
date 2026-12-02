@@ -358,6 +358,116 @@ export function hasTrustRequiringProjectResources(cwd: string): boolean {
 	}
 }
 
+export type TrustActivationKind = "mcp" | "hook" | "skill" | "context";
+
+/** One thing trusting the folder would activate, as a line the trust prompt shows. */
+export interface TrustActivationEntry {
+	kind: TrustActivationKind;
+	text: string;
+}
+
+const MAX_ACTIVATION_TEXT = 200;
+/** Context files the model reads as instructions, at the folder root. */
+const TRUST_CONTEXT_FILES = ["AGENTS.md", "CLAUDE.md", "CLAUDE.local.md"] as const;
+/** `.nycode/` entries that load as code or instructions; MCP and skills have their own sections. */
+const TRUST_CONFIG_CONTEXT_ENTRIES = TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES.filter(
+	(entry) => entry !== "mcp.json" && entry !== "skills",
+);
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+const clip = (text: string): string =>
+	text.length > MAX_ACTIVATION_TEXT ? `${text.slice(0, MAX_ACTIVATION_TEXT)}...` : text;
+
+/** The file as a JSON object: undefined when absent, null when unreadable or not an object. */
+function readJsonObject(file: string): Record<string, unknown> | null | undefined {
+	if (!existsSync(file)) return undefined;
+	try {
+		const parsed: unknown = JSON.parse(stripBom(readFileSync(file, "utf-8")));
+		return isObject(parsed) ? parsed : null;
+	} catch {
+		return null;
+	}
+}
+
+function describeMcpFile(file: string, out: TrustActivationEntry[]): void {
+	const json = readJsonObject(file);
+	if (json === undefined) return;
+	if (json === null || (json.mcpServers !== undefined && !isObject(json.mcpServers))) {
+		out.push({ kind: "mcp", text: `${file} (unreadable)` });
+		return;
+	}
+	for (const [name, server] of Object.entries(json.mcpServers ?? {})) {
+		if (!isObject(server)) continue;
+		const args = Array.isArray(server.args) ? server.args.map(String) : [];
+		const launch =
+			typeof server.command === "string"
+				? [server.command, ...args].join(" ")
+				: typeof server.url === "string"
+					? server.url
+					: undefined;
+		if (launch !== undefined) out.push({ kind: "mcp", text: `${name}: ${clip(launch)}` });
+	}
+}
+
+function describeHookFile(file: string, out: TrustActivationEntry[]): void {
+	const json = readJsonObject(file);
+	if (json === undefined) return;
+	if (json === null || (json.hooks !== undefined && !isObject(json.hooks))) {
+		out.push({ kind: "hook", text: `${file} (unreadable)` });
+		return;
+	}
+	for (const [event, matchers] of Object.entries(json.hooks ?? {})) {
+		for (const matcher of Array.isArray(matchers) ? matchers : []) {
+			for (const hook of isObject(matcher) && Array.isArray(matcher.hooks) ? matcher.hooks : []) {
+				if (!isObject(hook)) continue;
+				const what = [hook.command, hook.url, hook.prompt, hook.name].find((value) => typeof value === "string");
+				out.push({ kind: "hook", text: `${event}: ${clip(typeof what === "string" ? what : String(hook.type))}` });
+			}
+		}
+	}
+}
+
+function describeSkills(rootDir: string, out: TrustActivationEntry[]): void {
+	for (const parent of [join(CONFIG_DIR_NAME, "skills"), join(".claude", "skills"), join(".agents", "skills")]) {
+		let names: string[];
+		try {
+			names = readdirSync(join(rootDir, parent)).filter((name) => !name.startsWith("."));
+		} catch {
+			continue;
+		}
+		for (const name of names) out.push({ kind: "skill", text: join(parent, name) });
+	}
+}
+
+/**
+ * What trusting `cwd` would activate, for the trust prompt: project MCP servers (stdio command line or URL), hooks
+ * (event and command), skills and the context and configuration files the model or the harness would load.
+ * Read-only; an unparsable config is listed as "<path> (unreadable)" instead of throwing.
+ */
+export function describeTrustActivation(cwd: string): TrustActivationEntry[] {
+	const rootDir = normalizeCwd(cwd);
+	const configDir = join(rootDir, CONFIG_DIR_NAME);
+	const out: TrustActivationEntry[] = [];
+	for (const file of [join(rootDir, ".mcp.json"), join(configDir, "mcp.json")]) describeMcpFile(file, out);
+	for (const file of [
+		join(configDir, "settings.json"),
+		join(rootDir, ".claude", "settings.json"),
+		join(rootDir, ".claude", "settings.local.json"),
+	]) {
+		describeHookFile(file, out);
+	}
+	describeSkills(rootDir, out);
+	for (const name of TRUST_CONTEXT_FILES) {
+		if (existsSync(join(rootDir, name))) out.push({ kind: "context", text: name });
+	}
+	for (const name of TRUST_CONFIG_CONTEXT_ENTRIES) {
+		if (existsSync(join(configDir, name))) out.push({ kind: "context", text: join(CONFIG_DIR_NAME, name) });
+	}
+	return out;
+}
+
 export class ProjectTrustStore {
 	private trustPath: string;
 	private digestPath: string;

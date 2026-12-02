@@ -89,6 +89,8 @@
 - `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default): when project instruction files change mid-session, the model receives a unified diff per changed file instead of the whole `project_context` section; the full section stays in the session state, and no note is sent when it would not be smaller (finding 23)
 - `experimental.gptPrompt` (`NYCODE_EXP_GPT_PROMPT`, off by default): a GPT-tuned base prompt replaces nycode's default instructions on GPT models; every dynamic section is kept and a prompt already custom (`SYSTEM.md`, output style) wins (finding 16)
 - `experimental.modelIdentity` (`NYCODE_EXP_MODEL_IDENTITY`, off by default): a dynamic `model` prompt section states the session model's `provider/id`, so a model switch leaves the static cached prefix untouched (finding 20)
+- Permission prompt choice `Permitir nesta sessão`: keeps the narrow saved rule in memory for the current session only (never on disk), below every deny and ask rule (ADR-0019)
+- The project trust prompt lists what trusting would activate: MCP servers, hooks, skills and context files (ADR-0019)
 
 ### Changed
 
