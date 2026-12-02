@@ -140,12 +140,14 @@ upstream, fora dos prefixos que o limite de 7 por pasta cobre (`AGENTS.md`, `scr
 - [x] 3. K13 item 2 e nota UTF-16 do read (`35c17efdb`, `feecfca3f`; item 3 foi para a tarefa 18)
 - [x] 4. K12: teto de contexto observado (`1978073d4`)
 - [x] 5. K07: modelo aposentado e SOCKS5 (`5ee199e30`, `b1e6eccbc`)
-- [ ] 6. Gate, revisão e PR A1
+- [x] 6. Gate, revisão e PR A1: [#503](https://github.com/marcioazam/nycode/pull/503) (`3f8e56e98`), aberta sem
+  merge. O `./test.sh` falhava num teste do durable que já oscilava na `main` (prazo real de 300 ms; `docs/MEMORY.md`),
+  corrigido no próprio teste (`3f8e56e98`)
 - [x] 7. K03: aprovação por sessão e divulgação no trust (`7eb313079`, branch `feat/kimi-a2-permissoes`)
 - [x] 8. K04: subagente com WIP do pai e veto de fuga (`f9e3fee50`, branch A2)
 - [x] 9. K05: checkpoint de fim de turno (`bd592698f`, branch A2)
 - [x] 10. K15: rollback na instalação npm (`a5d9abd0a`, branch A2; integridade do tarball já é do npm)
-- [ ] 11. Gate, revisão e PR A2
+- [x] 11. Gate, revisão e PR A2: [#504](https://github.com/marcioazam/nycode/pull/504) (`14e1f0353`), aberta sem merge
 - [x] 12. K11: causa da quebra de cache, timing e CJK (`be2f66114`, branch A3)
 - [x] 13. K16 item 1: ping antes de declarar queda (`a5ebe3751`, branch A3)
 - [x] 14. K14: skill em qualquer posição, aviso de override, saída do goal (`1e56eb9d5`, `7fe99c5be`, `b4c55bf89`,
@@ -153,12 +155,15 @@ upstream, fora dos prefixos que o limite de 7 por pasta cobre (`AGENTS.md`, `scr
 - [x] 15. K09: fixtures de protocolo e guarda de prefixo (`e0b61aec4`, `f9d2d64d1`, branch A3; 39 quebras
   intencionais marcadas com `allowPrefixBreak`, nenhuma quebra real achada)
 - [x] 16. K08: RPC com promptId, wait e golden (`baa36b18a`, branch A3, ADR-0020)
-- [ ] 17. Gate, revisão e PR A3
+- [x] 17. Gate, revisão e PR A3: [#505](https://github.com/marcioazam/nycode/pull/505) (`6957d90f2`), aberta sem merge
 - [x] 18. Medir incidência dos achados B ([medicao.md](medicao.md): seguem 19 e 23 item 1; 24 adiado)
 - [x] 19. PR própria para cada B aprovado: [#501](https://github.com/marcioazam/nycode/pull/501) (achado 19,
   `c5e36a7a2`) e [#502](https://github.com/marcioazam/nycode/pull/502) (achado 23 item 1, `76fe21249`), abertas sem
   merge. Desvio de ordem: abertas antes da PR A3; não há dependência de código, as branches saem da `main`.
   Cobertura das linhas novas (v8, `~/.local/share/nycode-audits/kimicode-vs-nycode/ts-diffcov.mjs`, o `run-static.sh` só mede Python): 94,4% e 100%.
+  A CodeQL da #501 apontou ReDoS polinomial (`js/polynomial-redos`) na regex do ponteiro: `\n*` antes de `^` com a
+  flag `m` voltava atrás em cada sequência de quebras de linha. Corrigido com teste antes (`90ec1c9aa`: 200 mil `\n`
+  estouravam 5 s, agora passam).
 - [ ] 20. Rodadas s10 dos B com aprovação do dono
 - [ ] 21. Revisão do plano inteiro (plan-reviewer)
 - [ ] 22. Captura no IA-Brain
