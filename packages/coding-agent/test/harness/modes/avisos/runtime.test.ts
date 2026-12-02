@@ -63,6 +63,10 @@ test("causa: status HTTP, palavras-chave e texto livre; retryLinha e blocoErro u
 	assert.equal(causa("fetch failed").id, "rede");
 	assert.equal(causa("422 bad").codigo, "422");
 	assert.equal(causa(undefined).id, "outro");
+	// Provider failures from diag.jsonl that read as "falha no nycode" (same table as extensions/notify/turno.ts).
+	assert.equal(causa("Codex error: The usage limit has been reached").id, "limite");
+	assert.equal(causa("Devin rejected the request as invalid (invalid_argument).").id, "pedido");
+	assert.equal(causa("Devin stream stalled for 120s (timeout)").id, "fora");
 	assert.match(retryLinha("429", 2, 5, 7, "escape"), /nova tentativa em 7s · 2 de 5 · esc cancela/);
 	const linhas = blocoErro(
 		"overloaded",
