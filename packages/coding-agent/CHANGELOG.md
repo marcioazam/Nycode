@@ -117,6 +117,8 @@
 
 ### Fixed
 
+- Multi-file mutations (`withOrderedFileMutationQueues`) take their file queues in call order. Before, each caller resolved its paths independently, so a caller whose `realpath` calls settled later could be overtaken by a later caller (a flaky `file-mutation-queue` test under load).
+- The standalone binary starts again: `stripTypeScriptTypes` is read from a `node:module` namespace import (Bun has no such export, so the named import failed at load), and `scripts/build-binaries.sh` now runs the host platform's binary with `--version` and fails the build when it does not start.
 - `compaction.maxContextTokens` (and `NYCODE_COMPACT_AT`, `/contexto`) now also applies between the turns of one run, as its documentation says. Before, it applied only once the session settled, so a long run on a 1M-window model grew to about 984k tokens before compacting (context-economy audit F-08). A limit that a compaction cannot get under stops applying between turns until the context is measured below it, so it never compacts on every turn; the reported auto-compaction threshold follows the limit
 - The skill listing in the system prompt never drops a skill's `<location>`: over budget it drops descriptions only, so a listed skill can always be opened with `read`. Before, a catalog over 8,000 characters listed its trailing skills by name alone (context-economy audit F-01)
 - Idle compaction fires on models with a window larger than the compaction limit: its threshold is half of the smaller of the model window and `compaction.maxContextTokens`, instead of half the window, which a 1M-window session compacting at 250k tokens never reached (context-economy audit F-03)
