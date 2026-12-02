@@ -67,7 +67,7 @@ Cada lane tem a própria worktree e a própria branch (`hs/<id>`).
 
 1. `gate-runner` na head integrada: `npm run check`, `./test.sh`, `scripts/ci/run-static.sh` (depois do commit).
 2. `doces-ou-travessuras` no diff, depois `pr-review` e `code-reviewer`. `tui-design-reviewer` para a unidade B.
-3. Bench: A e B só existem na sessão interativa, que o bench não exercita; D é só teste. Nenhuma rodada a pagar. A prova de A e B é repetir a medição de `medicao.md` nas sessões reais depois de ligar a chave.
+3. Bench: A e B só existem na sessão interativa, que o bench não exercita; D é só teste. Nenhuma rodada de A/B a pagar; o `bench-pr` de um PR roda mesmo assim, porque o diff toca arquivos funcionais. A prova de A e B é repetir a medição de `medicao.md` nas sessões reais depois de ligar a chave.
 
 ## Unidade retirada depois do plano
 
@@ -90,6 +90,46 @@ Duas revisões somente leitura sobre o diff integrado (`code-reviewer` e `tui-de
 Um valor esperado de teste mudou, pela mudança de contrato acima: `modelSwitchCacheLoss` com uma única entrada do aquecedor de cache devolvia nada e passou a devolver os tokens dela (100.000), porque o aquecedor conta como pedido. A asserção da branch vazia ficou igual.
 
 Limite que ficou: `Default model: <provedor>/<id>` e `Switched to <nome> (thinking: ...)` com nomes longos ainda passam de 80 colunas e quebram em duas linhas.
+
+## Gate único
+
+Rodado pelo `gate-runner` em `e8c1e8a54`, já integrada à `main` em `0b9b9de33`, com os checks em série.
+
+| Check | Resultado |
+|:-|:-|
+| build | passou |
+| `npm run check` | passou, sem arquivo alterado |
+| `./test.sh` | passou, nenhuma falha |
+| `scripts/ci/local.sh` | falhou no passo `residuo` do `ci-static`; `ci-security` e `instruction-budget` passaram |
+
+O `residuo` acusou 16 linhas dos registros de pesquisa. Correção em `a73895eca`:
+
+- Duas exceções em `residuo-allow.txt`, com regex estreita, como nas outras auditorias: o nome do agente externo nas citações (classe `terceiros`) e os nomes literais do braço guardado do bench e do arquivo de trace (classe `produto-externo`).
+- Quatro trechos de prosa própria foram reescritos em vez de liberados: um nome de produto em minúscula, o nome aposentado do harness num caminho e duas frases que afirmavam a origem do nycode.
+
+`scripts/ci/local.sh` rerodado em `a73895eca`: os três gates passaram (138 s). `npm run check` e `./test.sh` não foram rerodados, porque entre as duas heads só mudaram dois registros de pesquisa e a lista de exceções, que nenhum dos dois lê.
+
+Cobertura do diff TypeScript: o gate estático só mede Python. Medida à parte, com os testes focados e `diff-cover` contra a `main`, deu 89% (17 de 19 linhas). Ficaram sem teste as duas chamadas `showStatus` de `/model` e do seletor em `mode-actions/selectors.ts`; o helper que monta o sufixo e o caminho do Ctrl+P estão cobertos.
+
+## Entrega
+
+O PR não foi aberto. O critério de entrega pedia ganho medido com acerto igual ou maior, e mandava reverter ou manter desligado o que não tivesse ganho.
+
+| Unidade | Ganho medido depois da mudança | Situação |
+|:-|:-|:-|
+| A | não; só o desperdício que ela ataca foi medido (US$ 32,41 em 30 dias, 0,72%) | desligada por padrão |
+| B | não; o aviso só informa | ligada, sem chave; altera texto da TUI, o que depende de pedido explícito do dono |
+| D | não se aplica, é só teste | sem efeito em execução |
+
+Abrir o PR como está gasta uma rodada de `bench-pr` que, com A desligada, só pode dar empate de custo.
+
+A decisão fica com o dono, entre três caminhos:
+
+1. Abrir o PR como está, aceitando que o ganho de A só se mede depois, nas sessões reais com a chave ligada.
+2. Abrir um PR só com os registros desta pasta e o teste da unidade D, que não é funcional e não gasta rodada; A e B ficam na branch.
+3. Medir A antes: usar o nycode desta branch com `NYCODE_EXP_RUN_WAIT_HANDOFF=1` por alguns dias e repetir a medição de `medicao.md`.
+
+Em qualquer caminho, B só entra com o aval explícito do dono; sem ele, sai do PR ou ganha uma chave desligada.
 
 ## Estado
 
