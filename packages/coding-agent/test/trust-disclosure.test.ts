@@ -85,8 +85,8 @@ describe("trust disclosure", () => {
 		writeFileSync(join(project, ".mcp.json"), "{ not json");
 		expect(() => describeTrustActivation(project)).not.toThrow();
 		const text = await promptText(agentDir, project);
-		// A long path wraps with a hanging indent: rejoin the lines before comparing.
-		expect(text.replace(/\n\s+/g, "")).toContain(`${join(project, ".mcp.json")} (unreadable)`);
+		// A long path wraps with a hanging indent at any space or inside the path: compare without whitespace.
+		expect(text.replace(/\s+/g, "")).toContain(`${join(project, ".mcp.json")}(unreadable)`);
 	});
 
 	it("caps a section at 20 entries and truncates long command lines at 200 characters", () => {

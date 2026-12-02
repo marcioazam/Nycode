@@ -9,7 +9,9 @@ import { SettingsManager } from "../src/core/settings-manager.ts";
 
 /** A fake `runCommand` for tests that never run npm: an `install` leaves each requested package in the project, as npm does. */
 function fakeNpmInstall(version = "1.0.0") {
-	return async (_command: string, args: string[]): Promise<void> => {
+	// The spied runCommand is typed `(...args: unknown[])`; the second argument is npm's argv.
+	return async (...call: unknown[]): Promise<void> => {
+		const args = call[1] as string[];
 		const at = args.indexOf("install");
 		const flag = args.findIndex((arg) => arg === "--prefix" || arg === "--cwd");
 		if (at < 0 || flag < 0) return;
