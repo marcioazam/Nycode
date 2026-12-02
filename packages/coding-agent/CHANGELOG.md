@@ -109,7 +109,7 @@
 - A background subagent that reported to its parent with `team send` right before finishing no longer repeats that text in its completion notice
 - Subagent worktrees run git without inherited `GIT_DIR`/`GIT_WORK_TREE`/`GIT_CONFIG_*`, with hooks, fsmonitor and repository-local filter drivers disabled, and with timeouts
 - Shell commands get `PAGER=cat` and `GIT_PAGER=cat` when those are unset, so a pager never waits for input
-- HTTP proxy policy: loopback always bypasses the proxy, `ALL_PROXY` is honored, and an unsupported `socks*` proxy falls back to a direct connection with a warning
+- HTTP proxy policy: loopback always bypasses the proxy, `ALL_PROXY` is honored, and an unsupported proxy scheme (SOCKS4, PAC) falls back to a direct connection with a warning
 - `write` and `edit` write atomically (temporary sibling, fsync, rename) and keep file mode and symlinks
 - `grep` and `find` save their full output to a file when it is truncated; tool output spills are capped at 64 MiB and live in a private per-user directory swept after 30 days
 - MCP errors and error tool results redact configured secrets; OTLP export caps payloads at 4 MiB, redacts credentials and refuses redirects

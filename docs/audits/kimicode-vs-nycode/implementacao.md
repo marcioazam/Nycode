@@ -75,6 +75,12 @@ Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
   Precompute, dobra em camadas, microcompact e `getContextUsage` seguem com a janela declarada. O valor gravado é a
   estimativa local da requisição recusada, que é conservadora (code review da A1, achado 6).
 
+- 11 item 3 (estimativa CJK): vale para a estimativa do `packages/ai` (`clampMaxTokensToContext`, cadeias de fallback,
+  compactação do durable). A compactação do coding-agent mantém o estimador calibrado próprio
+  (`core/compaction/compaction.ts`): trocá-lo muda quando sessões não ASCII compactam, e isso pediria medição própria
+  (code review da A3, achado 2). Só conta como token inteiro o caractere a partir de U+0800, para não inflar texto
+  acentuado em pt-BR.
+
 ## Testes existentes com contrato alterado (PR A1)
 
 O `doces-ou-travessuras` (`--base origin/main`) apontou 3 TRAVESSURA e 2 REVIEW; todos são mudança de contrato pedida
@@ -86,6 +92,14 @@ pelo achado 07, nenhum afrouxa a checagem:
 | `packages/coding-agent/test/shell-pid-proxy-sandbox.test.ts:92` | redação de credencial testada com `socks5://` | mesma redação testada com `socks4://`, que segue recusado; caso novo para SOCKS5 aceito | idem |
 | `packages/coding-agent/test/model-fallback-diagnostic.test.ts:52`, `:104-105` | modelo ausente cai para outro modelo com aviso "Could not restore model" | sessão fica sem modelo e avisa "is no longer available; choose one with /model" | achado 07 item 2 |
 | `packages/coding-agent/test/read-pdf-and-binary.test.ts` | saída UTF-16 sem nota | saída UTF-16 com `[decoded from UTF-16]` | achado 01 |
+
+Nas PRs B: `doces-ou-travessuras` deu DOCE na `feat/kimi-b-k19`. Na `feat/kimi-b-k23` apontou
+`extensions/todo/index.ts:562` (`case "list": return handleList()`): falso positivo, é o `switch` de ações que já
+existia, movido para `runAction` sem mudança.
+
+Na `feat/kimi-a3-contratos`: `core/cache-stats.ts:122-123` (`return { component: "tools" }`) é falso positivo, o nome
+do componente que mudou é o resultado da função. `src/modes/rpc/` passa a ter 9 arquivos de código: a pasta é código
+upstream, fora dos prefixos que o limite de 7 por pasta cobre (`AGENTS.md`, `scripts/ci/lint/structure_changed.py`).
 
 ## Adiados e gatilhos
 
@@ -110,11 +124,13 @@ pelo achado 07, nenhum afrouxa a checagem:
 - [x] 9. K05: checkpoint de fim de turno (`bd592698f`, branch A2)
 - [x] 10. K15: rollback na instalação npm (`a5d9abd0a`, branch A2; integridade do tarball já é do npm)
 - [ ] 11. Gate, revisão e PR A2
-- [ ] 12. K11: causa da quebra de cache, timing e CJK
-- [ ] 13. K16 item 1: ping antes de declarar queda
-- [ ] 14. K14: skill em qualquer posição, aviso de override, saída do goal
-- [ ] 15. K09: fixtures de protocolo e guarda de prefixo
-- [ ] 16. K08: RPC com promptId, wait e golden
+- [x] 12. K11: causa da quebra de cache, timing e CJK (`be2f66114`, branch A3)
+- [x] 13. K16 item 1: ping antes de declarar queda (`a5ebe3751`, branch A3)
+- [x] 14. K14: skill em qualquer posição, aviso de override, saída do goal (`1e56eb9d5`, `7fe99c5be`, `b4c55bf89`,
+  `b243e11db`, branch A3)
+- [x] 15. K09: fixtures de protocolo e guarda de prefixo (`e0b61aec4`, `f9d2d64d1`, branch A3; 39 quebras
+  intencionais marcadas com `allowPrefixBreak`, nenhuma quebra real achada)
+- [x] 16. K08: RPC com promptId, wait e golden (`baa36b18a`, branch A3, ADR-0020)
 - [ ] 17. Gate, revisão e PR A3
 - [x] 18. Medir incidência dos achados B ([medicao.md](medicao.md): seguem 19 e 23 item 1; 24 adiado)
 - [ ] 19. PR própria para cada B aprovado
