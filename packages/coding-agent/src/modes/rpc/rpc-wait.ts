@@ -1,0 +1,25 @@
+/** `wait` command (ADR-0020): holds a response until the run ends or an interaction is pending, with a hard cap. */
+
+export const MAX_WAIT_MS = 60_000;
+
+export class RpcWaiters {
+	private readonly waiters = new Set<(timedOut: boolean) => void>();
+
+	/** Resolves `{ timedOut: false }` on `release()`, or `{ timedOut: true }` after `min(timeoutMs ?? 60000, 60000)`. */
+	wait(timeoutMs: number | undefined): Promise<{ timedOut: boolean }> {
+		return new Promise((resolve) => {
+			const finish = (timedOut: boolean) => {
+				clearTimeout(timer);
+				this.waiters.delete(finish);
+				resolve({ timedOut });
+			};
+			const timer = setTimeout(() => finish(true), Math.min(timeoutMs ?? MAX_WAIT_MS, MAX_WAIT_MS));
+			this.waiters.add(finish);
+		});
+	}
+
+	/** The run ended or an interaction became pending: every waiter answers now. */
+	release(): void {
+		for (const finish of [...this.waiters]) finish(false);
+	}
+}
