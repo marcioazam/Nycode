@@ -34,7 +34,7 @@ import { toJsonEvent } from "../json-event.ts";
 import { MIN_FRAME_LIMIT_BYTES, serializeLimited } from "./frame-limit.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";
 import { collectSlashCommands, RpcControlPlane } from "./rpc-control.ts";
-import { PromptIdStore } from "./rpc-idempotency.ts";
+import { MAX_PROMPT_ID_LENGTH, PromptIdStore } from "./rpc-idempotency.ts";
 import type {
 	RpcCommand,
 	RpcControlCancelRequest,
@@ -509,12 +509,14 @@ export async function runRpcMode(runtimeHost: AgentSessionRuntime): Promise<neve
 	const handleCommand = async (command: RpcCommand): Promise<RpcResponse | undefined> => {
 		const id = command.id;
 		// Wire input: a key that is not a non-empty string cannot name a command, and ignoring it would run twice.
-		if (
-			(command.type === "prompt" || command.type === "steer" || command.type === "follow_up") &&
-			command.promptId !== undefined &&
-			!(typeof command.promptId === "string" && command.promptId)
-		) {
-			return error(id, command.type, "promptId must be a non-empty string");
+		if (command.type === "prompt" || command.type === "steer" || command.type === "follow_up") {
+			const { promptId } = command;
+			if (promptId !== undefined && !(typeof promptId === "string" && promptId)) {
+				return error(id, command.type, "promptId must be a non-empty string");
+			}
+			if (promptId !== undefined && promptId.length > MAX_PROMPT_ID_LENGTH) {
+				return error(id, command.type, `promptId must be at most ${MAX_PROMPT_ID_LENGTH} characters`);
+			}
 		}
 
 		switch (command.type) {

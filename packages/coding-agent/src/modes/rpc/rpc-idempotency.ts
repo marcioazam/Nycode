@@ -8,6 +8,9 @@ import type { RpcResponse } from "./rpc-types.ts";
 /** Accepted commands remembered per process; the least recently replayed is forgotten first. */
 export const PROMPT_ID_CAPACITY = 256;
 
+/** Longest accepted `promptId`: keys are kept in memory, so a client cannot choose their size. */
+export const MAX_PROMPT_ID_LENGTH = 256;
+
 type Settle = (outcome: RpcResponse) => void;
 
 export class PromptIdStore {
@@ -63,7 +66,8 @@ export class PromptIdStore {
 		this.settle(command, promptId, response);
 		if (!response.success) return;
 		const key = `${command}\0${promptId}`;
-		this.accepted.set(key, response);
+		// Stored without the client's `id` (a replay carries the resend's), so the LRU holds no client-sized data.
+		this.accepted.set(key, withId(response, undefined));
 		if (this.accepted.size > PROMPT_ID_CAPACITY) {
 			const oldest = this.accepted.keys().next().value;
 			if (oldest !== undefined) this.accepted.delete(oldest);

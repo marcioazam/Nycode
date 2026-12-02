@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PROMPT_ID_CAPACITY, PromptIdStore } from "../src/modes/rpc/rpc-idempotency.ts";
+import { MAX_PROMPT_ID_LENGTH, PROMPT_ID_CAPACITY, PromptIdStore } from "../src/modes/rpc/rpc-idempotency.ts";
 import { runRpcMode } from "../src/modes/rpc/rpc-mode.ts";
 import type { RpcResponse } from "../src/modes/rpc/rpc-types.ts";
 import { createRpcHarness, type RpcHarness } from "./rpc-harness.ts";
@@ -143,9 +143,15 @@ describe("RPC promptId idempotency", () => {
 			send({ id: "bad", type: "follow_up", message: "x", promptId: 7 });
 			await vi.waitFor(() => expect(responses("bad")).toHaveLength(1));
 			expect(responses("bad")[0]).toMatchObject({ success: false });
-			// The first turn, one steer and one follow-up: the two replays added no provider call.
+			send({ id: "long", type: "follow_up", message: "x", promptId: "p".repeat(MAX_PROMPT_ID_LENGTH + 1) });
+			await vi.waitFor(() => expect(responses("long")).toHaveLength(1));
+			expect(responses("long")[0]).toMatchObject({ success: false, error: expect.stringContaining("256") });
+			send({ id: "max", type: "follow_up", message: "x", promptId: "p".repeat(MAX_PROMPT_ID_LENGTH) });
+			await vi.waitFor(() => expect(responses("max")).toHaveLength(1));
+			expect(responses("max")[0]).toMatchObject({ success: true });
+			// The first turn, one steer, one follow-up and the max-length follow-up: the replays added no provider call.
 			await vi.waitFor(() => expect(harness.runtimeHost.session.isIdle).toBe(true), { timeout: 4000 });
-			expect(harness.providerCalls()).toBeLessThanOrEqual(3);
+			expect(harness.providerCalls()).toBeLessThanOrEqual(4);
 		} finally {
 			await harness.cleanup();
 		}
@@ -177,5 +183,16 @@ describe("PromptIdStore", () => {
 		expect(store.claim("prompt", "k", undefined)).toBeUndefined();
 		store.accept("prompt", "k", ok("r"));
 		expect(store.claim("steer", "k", undefined)).toBeUndefined();
+	});
+
+	it("retains no client id: the stored response has none and a replay carries the resend's id", async () => {
+		const store = new PromptIdStore();
+		expect(store.claim("prompt", "k", "client-id-1")).toBeUndefined();
+		store.accept("prompt", "k", ok("x".repeat(10_000)));
+		const stored = [...(store as unknown as { accepted: Map<string, RpcResponse> }).accepted.values()];
+		expect(stored).toHaveLength(1);
+		expect(stored[0]).not.toHaveProperty("id");
+		expect(await store.claim("prompt", "k", "resend")).toMatchObject({ id: "resend", replayed: true });
+		expect(await store.claim("prompt", "k", undefined)).not.toHaveProperty("id");
 	});
 });
