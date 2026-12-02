@@ -27,6 +27,14 @@ describe("token estimate with CJK (K11)", () => {
 		expect(estimateMessageTokens(user("abcdefg你好"))).toBe(4);
 	});
 
+	it("keeps accented Latin (pt-BR) at the ASCII rate and counts CJK from U+0800 at one token each", () => {
+		const ptBr = "Configuração da sessão: ação, não, coração e atenção. ".repeat(20);
+		expect(estimateTextTokens(ptBr)).toBe(Math.ceil(ptBr.length / 3.5));
+		expect(estimateMessageTokens(user(ptBr))).toBe(Math.ceil(ptBr.length / 3.5));
+		expect(estimateTextTokens("你好世界")).toBe(4);
+		expect(estimateTextTokens("\u07ff\u0800")).toBe(Math.ceil(1 / 3.5) + 1);
+	});
+
 	it("memoizes per message object", () => {
 		const message = user("你好 world");
 		const first = estimateMessageTokens(message);

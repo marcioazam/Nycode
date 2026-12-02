@@ -162,16 +162,16 @@ function safeJsonStringify(value: unknown): string {
 }
 
 interface TextUnits {
-	/** UTF-16 units of ASCII text, estimated at `charsPerToken`. */
+	/** UTF-16 units below U+0800 (ASCII, accented Latin, Greek, Cyrillic), estimated at `charsPerToken`. */
 	ascii: number;
-	/** Non-ASCII code points, estimated at one token each (CJK and most symbols are ~1 token per character). */
+	/** Code points from U+0800 (CJK, Indic, symbols, astral), estimated at one token each. */
 	wide: number;
 }
 
 function countUnits(text: string, into: TextUnits): void {
 	for (let i = 0; i < text.length; i++) {
 		const code = text.charCodeAt(i);
-		if (code < 128) {
+		if (code < 0x800) {
 			into.ascii++;
 			continue;
 		}
