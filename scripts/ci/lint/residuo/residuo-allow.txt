@@ -81,3 +81,5 @@ apps/p2/src/web/elanor.css | \bpi\.css\b | terceiros | stylesheet shipped by @ea
 docs/audits/plano-remediacao-2026-11-27.md | * | migracao | remediation audit record documenting fork-rename leftovers and upstream items
 docs/audits/kimicode-vs-nycode/* | @earendil-works/pi-tui|@mariozechner/clipboard|pi-tui|earendil-announcement | terceiros | Kimi Code package and dependency names cited by path (packages/pi-tui, @mariozechner/clipboard) and the nycode file earendil-announcement.ts
 docs/audits/pi-extensoes-vs-nycode-r2/* | * | terceiros | comparative audit round 2 of third-party pi packages and extensions against nycode
+docs/audits/engenharia-harness-pesquisa/* | \bPi\b|oh-my-pi | terceiros | deep-search reports kept verbatim and the citation table name the external agents the cited studies measure
+docs/audits/engenharia-harness-pesquisa/medicao.md | pi-vanilla|agent/pi\.txt | produto-externo | literal names of the stored benchmark arm and of the Harbor trace file the measurement read

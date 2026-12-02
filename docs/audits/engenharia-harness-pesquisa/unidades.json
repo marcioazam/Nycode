@@ -1,0 +1,62 @@
+[
+  {
+    "id": "S",
+    "goal": "Declare one new settings key, off by default: experimental.runWaitHandoff (NYCODE_EXP_RUN_WAIT_HANDOFF).",
+    "files": [
+      "packages/coding-agent/src/core/settings-defaults.ts",
+      "packages/coding-agent/src/core/settings-nycode.ts",
+      "packages/coding-agent/src/core/settings-nycode-schema.ts",
+      "packages/coding-agent/schemas/settings.schema.json",
+      "packages/coding-agent/docs/settings.md",
+      "packages/coding-agent/docs/environment-variables.md",
+      "packages/coding-agent/test/harness/core/settings-keys.test.ts"
+    ],
+    "tier": "sonnet",
+    "agent": "swarm-worker",
+    "risk": "low",
+    "acceptance": "experimentalEnabled returns false by default for runWaitHandoff and honours NYCODE_EXP_RUN_WAIT_HANDOFF; the generated JSON schema and both docs list the key."
+  },
+  {
+    "id": "A",
+    "goal": "In the main interactive session, with experimental.runWaitHandoff on, a `run wait` that times out marks the run as awaited and tells the model it will be woken, so it stops polling.",
+    "files": [
+      "packages/coding-agent/src/extensions/run/tool.ts",
+      "packages/coding-agent/src/extensions/bash-main-guard/index.ts",
+      "packages/coding-agent/test/harness/run/wait-handoff.test.ts",
+      "packages/coding-agent/src/extensions/ui-visual/tools/outras.ts",
+      "packages/coding-agent/test/harness/extensions/ui-visual/tools/chamadas/estado.test.ts",
+      "packages/coding-agent/test/harness/extensions/bash-main-guard/index.test.ts"
+    ],
+    "after": [
+      "S"
+    ],
+    "tier": "sonnet",
+    "agent": "swarm-worker",
+    "risk": "medium",
+    "acceptance": "Flag off or outside the main interactive session: `run wait` output and RunRecord.awaited are unchanged. Flag on in the main interactive session: a timed-out wait sets awaited and the text says the finish starts a turn and not to wait again. Tests cover both."
+  },
+  {
+    "id": "B",
+    "goal": "When the user switches model mid-session while the prompt cache is warm, the status line of the switch says how many prompt tokens the next request re-reads uncached.",
+    "files": [
+      "packages/coding-agent/src/core/cache-stats.ts",
+      "packages/coding-agent/src/modes/interactive/mode-actions/selectors.ts",
+      "packages/coding-agent/test/cache-stats.test.ts"
+    ],
+    "tier": "sonnet",
+    "agent": "swarm-worker",
+    "risk": "low",
+    "acceptance": "A pure function returns the token count only when the last assistant message is from another model, is within the cache TTL, reported cache activity and is above the noise floor; otherwise undefined. Both model-switch paths in selectors.ts append the notice to the existing status text. Tests cover the function."
+  },
+  {
+    "id": "D",
+    "goal": "Lock the existing behaviour that a path-scoped rule attaches again after a compaction or a /tree move.",
+    "files": [
+      "packages/coding-agent/test/harness/claude-rules/rearm-after-compaction.test.ts"
+    ],
+    "tier": "sonnet",
+    "agent": "test-author",
+    "risk": "low",
+    "acceptance": "The test shows a scoped rule attached on the first matching touch, not on the second, and again after session_compact and after session_tree. No source file changes."
+  }
+]
