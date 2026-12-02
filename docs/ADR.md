@@ -278,24 +278,24 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 ## ADR-0018: backlog de custo x benefício decidido por medição nas sessões reais (2026-12-02, aceita)
 
 - Contexto: três relatórios de pesquisa sobre engenharia de harness geraram um backlog de 10 itens
-  (`audits/engenharia-harness-pesquisa/README.md`). Quase todos já existiam atrás de chave desligada; faltava saber
-  quais valem o custo no uso real do dono.
+  (`audits/engenharia-harness-pesquisa/README.md`). A maior parte do que os relatórios recomendam já existia, muitas
+  vezes atrás de chave desligada; faltava saber quais itens valem o custo no uso real do dono.
 - Opções: (a) ligar o que os relatórios recomendam; (b) ler cada claim na origem e medir cada item nas sessões
   reais e nos traces guardados do bench antes de manter código.
-- Decisão: (b). A medição (`audits/engenharia-harness-pesquisa/medicao.md`) tirou sete itens: `loopGuard` (laço
-  real: 0,06% do custo), `editMissHint` (1,04% de erro, abaixo do critério de 2%), subagentes de leitura (3,9%,
-  abaixo do critério de 30%), proteção de arquivos de teste (0 adulterações em 372 execuções), métricas de
-  recuperação (nenhuma decisão depende delas), cascata de modelos por passo (economia negativa na origem) e
-  escalada de esforço após checagem falha (o gatilho dispara em 1 de 118 execuções reprovadas e em 19,6% das
-  difíceis que já passam). Dois já existiam (regras após compactação, prefixo no `/resume`). Duas mudanças foram
-  implementadas e ficam fora da `main` até terem ganho medido:
+- Decisão: (b). A medição (`audits/engenharia-harness-pesquisa/medicao.md`) e a leitura das fontes tiraram sete
+  itens: `loopGuard` (laço real: 0,06% do custo), `editMissHint` (1,04% de erro, abaixo do critério de 2%),
+  subagentes de leitura (3,9%, abaixo do critério de 30%), proteção de arquivos de teste (0 adulterações em 372
+  execuções), métricas de recuperação (nenhuma decisão depende delas), cascata de modelos por passo (economia
+  negativa na origem) e escalada de esforço após checagem falha (o gatilho dispara em 1 de 118 execuções
+  reprovadas e em 19,6% das difíceis que já passam). Dois já existiam (regras após compactação, prefixo no
+  `/resume`). Duas mudanças foram implementadas e ficam fora da `main` até terem ganho medido:
   1. `experimental.runWaitHandoff` (desligada): na sessão principal, o `run wait` que expira passa a aguardar o run
      em vez de ser repetido. `run wait` repetido era 92% do custo de chamadas idênticas (0,72% do total).
   2. Aviso na troca de modelo com cache quente: quantos tokens o próximo pedido relê. Sem chave; só informa.
      Trocas no meio da sessão custaram cerca de 2,1% do total.
 - Consequências: a `main` recebe os registros da auditoria e um teste novo, que trava o rearme das regras de
   caminho após compactação; nada disso muda o comportamento do agente. As duas mudanças ficam na branch
-  `docs/engenharia-harness-sota`. Elas só existem na sessão interativa, então as suítes do bench não as exercitam:
-  a chave entra quando a medição de `medicao.md`, repetida com ela ligada, mostrar a queda do custo de `run wait`
-  repetido; o aviso altera texto da TUI e entra só a pedido do dono (`audits/engenharia-harness-pesquisa/plano.md`,
-  "Entrega").
+  `docs/engenharia-harness-sota`, que em 2026-12-02 só existe na máquina do dono. Elas só existem na sessão
+  interativa, então as suítes do bench não as exercitam: a chave entra quando o custo por espera expirada cair com
+  ela ligada, pelo protocolo de `audits/engenharia-harness-pesquisa/plano.md` ("Entrega"); o aviso altera texto da
+  TUI e entra só a pedido do dono.

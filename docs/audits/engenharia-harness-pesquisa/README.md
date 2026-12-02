@@ -1,6 +1,6 @@
 # Engenharia de harness: pesquisa x nycode (custo x benefício)
 
-Data: 2026-12-01. Branch `docs/engenharia-harness-sota`, base `origin/main` a563d0a25.
+Data: 2026-12-01. O retrato do código é o da `main` em `a563d0a25`.
 
 ## Estado
 
@@ -11,6 +11,8 @@ O backlog abaixo é o ponto de partida. O que foi decidido depois está em três
 - [plano.md](plano.md): a decisão por item, as unidades de implementação e o estado de cada uma.
 
 Resumo: dos 10 itens, 7 saíram pela medição ou pela pesquisa, 2 já existiam e 1 foi implementado (o aviso de troca de modelo). A medição trouxe um item que não estava no backlog e também foi implementado: `run wait` repetido na sessão principal. As duas implementações ficam fora da `main` até terem ganho medido (`plano.md`, "Entrega"); o que entra na `main` com estes registros é o teste do rearme das regras após compactação.
+
+De "Fontes" em diante o texto é o retrato de 2026-12-01 e não foi reescrito. Depois dele, três coisas mudaram: a auditoria de economia (ECON, PR #484) entrou na `main`; a suíte de sessão longa que o texto dá como faltando passou a existir (`s10`, ADR-0015); e a seção "Próximas fases" foi substituída pelo que `plano.md` registra.
 
 ## Fontes
 
@@ -55,7 +57,7 @@ IDs por fonte: C-nn (Claude), G-nn (GPT), M-nn (Gemini).
 | 6 | Diagnóstico de subagentes de leitura x escrita | G-08 | `subagentForkContext: false` | P | Classificar os 1.376 subagentes de 14 dias; A/B Explore x busca direta só se leitura > ~30% do custo |
 | 7 | Teste de regra obedecida após compactação | M-05, C-06 | `core/compaction/post-compact.ts:12,147` reinjeta | P | Violações de regra por 100 turnos na `s10` |
 | 8 | Determinismo do prefixo no `/resume` | C-17 | não verificado | P | Comparar bytes do prefixo antes e depois do resume |
-| 9 | Proteção de arquivos de teste contra edição | C-12 | falta | M | Contar edições em testes ocultos no bench (`bench/suites.toml:101`) |
+| 9 | Proteção de arquivos de teste contra edição | C-12 | falta | M | Contar edições em testes ocultos no bench (`bench/suites.toml`) |
 | 10 | Escalonamento de modelo por falha / cascata | C-15, G-05 | só tiers de subagente | G | Só A/B; conflita com a regra "só o orquestrador decide" |
 
 ## Rejeitado (com motivo)

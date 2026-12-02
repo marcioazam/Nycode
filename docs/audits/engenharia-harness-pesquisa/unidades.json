@@ -25,7 +25,9 @@
       "packages/coding-agent/test/harness/run/wait-handoff.test.ts",
       "packages/coding-agent/src/extensions/ui-visual/tools/outras.ts",
       "packages/coding-agent/test/harness/extensions/ui-visual/tools/chamadas/estado.test.ts",
-      "packages/coding-agent/test/harness/extensions/bash-main-guard/index.test.ts"
+      "packages/coding-agent/test/harness/extensions/bash-main-guard/index.test.ts",
+      "packages/coding-agent/src/extensions/_shared/ui/main-session.ts",
+      "packages/coding-agent/test/harness/_shared/ui/main-session.test.ts"
     ],
     "after": [
       "S"
@@ -33,7 +35,7 @@
     "tier": "sonnet",
     "agent": "swarm-worker",
     "risk": "medium",
-    "acceptance": "Flag off or outside the main interactive session: `run wait` output and RunRecord.awaited are unchanged. Flag on in the main interactive session: a timed-out wait sets awaited and the text says the finish starts a turn and not to wait again. Tests cover both."
+    "acceptance": "Flag off or outside the main interactive session: `run wait` output and RunRecord.awaited are unchanged. Flag on in the main interactive session: a timed-out wait on a shell run sets awaited and the text says the finish starts a turn and not to wait again. Tests cover both."
   },
   {
     "id": "B",
@@ -41,12 +43,14 @@
     "files": [
       "packages/coding-agent/src/core/cache-stats.ts",
       "packages/coding-agent/src/modes/interactive/mode-actions/selectors.ts",
-      "packages/coding-agent/test/cache-stats.test.ts"
+      "packages/coding-agent/test/cache-stats.test.ts",
+      "packages/coding-agent/src/modes/interactive/mode-actions/lifecycle.ts",
+      "packages/coding-agent/test/interactive-mode-model-switch-notice.test.ts"
     ],
     "tier": "sonnet",
     "agent": "swarm-worker",
     "risk": "low",
-    "acceptance": "A pure function returns the token count only when the last assistant message is from another model, is within the cache TTL, reported cache activity and is above the noise floor; otherwise undefined. Both model-switch paths in selectors.ts append the notice to the existing status text. Tests cover the function."
+    "acceptance": "A pure function returns the token count only when the last assistant message is from another model, is within the cache TTL, reported cache activity and is above the noise floor; otherwise undefined. The three model-switch paths (/model, the selector, Ctrl+P) append the notice to the existing status text. Tests cover the function and the status text."
   },
   {
     "id": "D",
