@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest";
-import { bashToolSystemPromptContribution, createBashToolDefinition } from "../src/core/tools/bash.ts";
-import { createEditToolDefinition, editToolSystemPromptContribution } from "../src/core/tools/edit.ts";
-import { createFindToolDefinition, findToolSystemPromptContribution } from "../src/core/tools/find.ts";
-import { createGrepToolDefinition, grepToolSystemPromptContribution } from "../src/core/tools/grep.ts";
-import { createLsToolDefinition, lsToolSystemPromptContribution } from "../src/core/tools/ls.ts";
+import { createEditToolDefinition, editToolSystemPromptContribution } from "../src/core/tools/file-mutation/edit.ts";
+import { createWriteToolDefinition, writeToolSystemPromptContribution } from "../src/core/tools/file-mutation/write.ts";
+import { createReadToolDefinition, readToolSystemPromptContribution } from "../src/core/tools/read/read.ts";
+import { createFindToolDefinition, findToolSystemPromptContribution } from "../src/core/tools/search/find.ts";
+import { createGrepToolDefinition, grepToolSystemPromptContribution } from "../src/core/tools/search/grep.ts";
+import { createLsToolDefinition, lsToolSystemPromptContribution } from "../src/core/tools/search/ls.ts";
+import { bashToolSystemPromptContribution, createBashToolDefinition } from "../src/core/tools/shell/bash.ts";
 import {
 	createPowerShellToolDefinition,
 	powershellToolSystemPromptContribution,
-} from "../src/core/tools/powershell.ts";
-import { createReadToolDefinition, readToolSystemPromptContribution } from "../src/core/tools/read.ts";
-import { createWriteToolDefinition, writeToolSystemPromptContribution } from "../src/core/tools/write.ts";
+} from "../src/core/tools/shell/powershell.ts";
 
 const cases = [
 	["read", readToolSystemPromptContribution, createReadToolDefinition],

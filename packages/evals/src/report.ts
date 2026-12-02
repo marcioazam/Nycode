@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { styleText } from "node:util";
 import type { ReportCase } from "@vitest-evals/core";
 import { readReportWorkspace, readVitestJsonReportFile } from "@vitest-evals/core/node";
 import type { DocumentationVariant, EvalTask } from "./plan.ts";
@@ -330,8 +329,12 @@ function variantTotals(observations: readonly EvalObservation[], variant: Docume
 	};
 }
 
-function comparisonFlags(pairs: readonly Pair[], controlPassRate: number | null, treatmentPassRate: number | null) {
-	const flags: Array<"no-lift" | "negative-delta" | "control-saturated" | "treatment-saturated" | "flaky"> = [];
+function comparisonFlags(
+	pairs: readonly Pair[],
+	controlPassRate: number | null,
+	treatmentPassRate: number | null,
+): EvalSetComparison["flags"] {
+	const flags: EvalSetComparison["flags"] = [];
 	if (controlPassRate !== null && treatmentPassRate !== null) {
 		if (controlPassRate === treatmentPassRate) flags.push("no-lift");
 		if (treatmentPassRate < controlPassRate) flags.push("negative-delta");
@@ -431,7 +434,7 @@ function operationalMetric(metric: OperationalMetricTotal, runs: number, format:
 
 export function formatEvalComparisonReport(report: EvalComparisonReport): string {
 	if (report.comparisons.length === 0) return "";
-	const lines = [styleText("bold", "Documentation Eval Comparisons")];
+	const lines = ["Documentation Eval Comparisons"];
 	for (const comparison of report.comparisons) {
 		lines.push(`  ${comparison.evalSet}`);
 		lines.push(`         Pairs  ${comparison.eligiblePairs}/${comparison.totalPairs} eligible`);

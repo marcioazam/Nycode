@@ -7,7 +7,7 @@ import {
 	loadExtensions,
 	loadExtensionsCached,
 } from "../../../../../src/core/extensions/loader.ts";
-import { DefaultResourceLoader } from "../../../../../src/core/resource-loader.ts";
+import { DefaultResourceLoader } from "../../../../../src/core/resources/resource-loader.ts";
 
 interface TestState {
 	moduleLoads?: number;

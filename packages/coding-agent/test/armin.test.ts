@@ -1,6 +1,6 @@
 import type { TUI } from "@nycode/tui";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { ArminComponent } from "../src/modes/interactive/components/armin.ts";
+import { ArminComponent } from "../src/modes/interactive/components/easter-eggs/armin.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 describe("ArminComponent rain animation", () => {

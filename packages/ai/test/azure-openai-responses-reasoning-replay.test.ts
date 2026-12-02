@@ -1,8 +1,8 @@
 import type { ResponseReasoningItem, ResponseStreamEvent } from "openai/resources/responses/responses.js";
 import { describe, expect, it } from "vitest";
-import { convertResponsesMessages, processResponsesStream } from "../src/api/openai-responses-shared.ts";
+import { convertResponsesMessages, processResponsesStream } from "../src/api/openai/openai-responses-shared.ts";
 import type { AssistantMessage, Model } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 
 function createModel(): Model<"azure-openai-responses"> {

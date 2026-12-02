@@ -29,7 +29,7 @@ import type {
 	ImagesOptions,
 	Model,
 } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 
 function fakeAuthContext(env: Record<string, string>): AuthContext {
 	return {

@@ -6,7 +6,7 @@
  */
 
 import type { ImageContent } from "@nycode/ai";
-import type { PromptDisposition } from "../../core/agent-session.ts";
+import type { PromptDisposition } from "../../core/agent-session/agent-session.ts";
 import { RpcClient, type RpcClientEvent, type RpcClientOptions } from "./rpc-client.ts";
 import type { RpcInitializeData } from "./rpc-types.ts";
 

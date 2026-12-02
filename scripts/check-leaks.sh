@@ -68,6 +68,18 @@ scan_trufflehog() { # args: paths...
   [ "$rc" -eq 0 ]
 }
 
+# trufflehog (3.99.9) applies --exclude-paths while it walks a directory, not to a file named as an argument:
+# drop the excluded files of a --staged list here, so the staged and the tree scan skip the same paths.
+scan_trufflehog_files() { # args: files...
+  local excluded file
+  local -a files=()
+  excluded=$(paste -sd'|' "$TH_EXCL")
+  for file in "$@"; do
+    [[ $file =~ $excluded ]] || files+=("$file")
+  done
+  [ "${#files[@]}" -eq 0 ] || scan_trufflehog "${files[@]}"
+}
+
 scan_identifiers() { # args: paths...   (path:line:content printed; patterns never printed)
   if [ ! -f "$IDFILE" ]; then
     echo "identifiers: file missing ($IDFILE). Create it or point NYCODE_IDENTIFIERS at an (empty) file." >&2
@@ -148,7 +160,7 @@ run_all() { # mode; remaining args: targets
     scan_gitleaks git --staged "$ROOT" && rc=0 || rc=$?
     summary gitleaks $rc
     fail=$((fail | rc))
-    scan_trufflehog "$@" && rc=0 || rc=$?
+    scan_trufflehog_files "$@" && rc=0 || rc=$?
     summary trufflehog $rc
     fail=$((fail | rc))
     scan_identifiers "$@" && rc=0 || rc=$?
@@ -168,7 +180,7 @@ run_all() { # mode; remaining args: targets
 selftest() {
   TMPD=$(mktemp -d)
   local d=$TMPD/t rc ok=0
-  mkdir -p "$d/tok" "$d/path" "$d/clean"
+  mkdir -p "$d/tok" "$d/path" "$d/clean" "$d/scripts/fixtures/leak"
   cp scripts/fixtures/leak/clean.txt "$d/clean/clean.txt"
   # fake token built at runtime so this file holds no literal secret
   # valid GitHub PAT shape (30 chars + base62 CRC32), so trufflehog's checksum filter accepts it
@@ -183,6 +195,7 @@ print("GITHUB_TOKEN=" + "ghp_" + body + c.rjust(6, "0"))
 print("AWS_ACCESS_KEY_ID=" + "AKIA" + "Z3MSJV4WWYXRB6PL")
 print("AWS_SECRET_ACCESS_KEY=" + "wJalrXUtnFEMI/K7MDENG" + "/bPxRfiCYzXx9Qm2Lp4")
 PY
+  cp "$d/tok/config.txt" "$d/scripts/fixtures/leak/config.txt" # a path TH_EXCL names
   printf 'cd /home/someuser/work\n' >"$d/path/notes.txt"
   printf '/home/someuser\n' >"$TMPD/ids"
   local saved=$IDFILE
@@ -204,6 +217,10 @@ PY
   if install_trufflehog; then
     chk "trufflehog catches token" 1 scan_trufflehog "$d/tok"
     chk "trufflehog passes clean" 0 scan_trufflehog "$d/clean"
+    chk "trufflehog catches token in a named file" 1 scan_trufflehog_files "$d/tok/config.txt"
+    chk "trufflehog skips an excluded named file" 0 scan_trufflehog_files "$d/scripts/fixtures/leak/config.txt"
+    chk "trufflehog scans the files next to an excluded one" 1 \
+      scan_trufflehog_files "$d/scripts/fixtures/leak/config.txt" "$d/tok/config.txt"
   else
     echo "FAIL trufflehog unavailable"
     ok=1

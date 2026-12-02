@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryCredentialStore } from "../src/auth/credential-store.ts";
-import { anthropicOAuth } from "../src/auth/oauth/anthropic.ts";
-import { githubCopilotOAuth } from "../src/auth/oauth/github-copilot.ts";
-import { kimiCodingOAuth } from "../src/auth/oauth/kimi-coding.ts";
-import { openaiChatGPTOAuth } from "../src/auth/oauth/openai-chatgpt.ts";
+import { anthropicOAuth } from "../src/auth/oauth/authorization-code/anthropic.ts";
+import { openaiChatGPTOAuth } from "../src/auth/oauth/authorization-code/openai-chatgpt.ts";
+import { openRouterOAuth } from "../src/auth/oauth/authorization-code/openrouter.ts";
+import { githubCopilotOAuth } from "../src/auth/oauth/device-code/github-copilot.ts";
+import { kimiCodingOAuth } from "../src/auth/oauth/device-code/kimi-coding.ts";
+import { xaiOAuth } from "../src/auth/oauth/device-code/xai.ts";
 import { openaiCodexOAuth } from "../src/auth/oauth/openai-codex.ts";
-import { openRouterOAuth } from "../src/auth/oauth/openrouter.ts";
-import { xaiOAuth } from "../src/auth/oauth/xai.ts";
 import { createModels } from "../src/models.ts";
 import * as extensionOAuthCompatibility from "../src/oauth.ts";
 import { anthropicProvider } from "../src/providers/anthropic.ts";

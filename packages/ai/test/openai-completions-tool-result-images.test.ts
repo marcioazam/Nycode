@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convertMessages } from "../src/api/openai-completions.ts";
+import { convertMessages } from "../src/api/openai/openai-completions.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 import type { AssistantMessage, Model, OpenAICompletionsCompat, ToolResultMessage, Usage } from "../src/types.ts";
 

@@ -12,8 +12,8 @@
  */
 
 import * as crypto from "node:crypto";
-import type { PromptOptions } from "../../core/agent-session.ts";
-import type { AgentSessionRuntime } from "../../core/agent-session-runtime.ts";
+import type { PromptOptions } from "../../core/agent-session/agent-session.ts";
+import type { AgentSessionRuntime } from "../../core/agent-session/agent-session-runtime.ts";
 import type {
 	ExtensionUIContext,
 	ExtensionUIDialogOptions,
@@ -25,9 +25,9 @@ import {
 	takeOverStdout,
 	waitForRawStdoutBackpressure,
 	writeRawStdout,
-} from "../../core/output-guard.ts";
-import { createProcessShutdown } from "../../core/process-shutdown.ts";
-import { killTrackedDetachedChildren } from "../../utils/shell.ts";
+} from "../../core/lifecycle/output-guard.ts";
+import { createProcessShutdown } from "../../core/lifecycle/process-shutdown.ts";
+import { killTrackedDetachedChildren } from "../../process/shell.ts";
 import { writeDiagnosticsToStderr } from "../diagnostics-stderr.ts";
 import { type Theme, theme } from "../interactive/theme/theme.ts";
 import { toJsonEvent } from "../json-event.ts";

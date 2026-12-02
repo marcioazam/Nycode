@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
@@ -67,6 +68,22 @@ export const workspaceSourcePaths = {
 	tuiIndex: fileURLToPath(new URL("./packages/tui/src/index.ts", import.meta.url)),
 } as const;
 
+/**
+ * Aliases for the `@nycode/ai` subpaths whose source lives in a topic subdirectory (`./utils/retry` is
+ * `src/utils/retry/retry.ts`). The package's `exports` map owns that mapping: `./dist/<path>.js` is `src/<path>.ts`.
+ */
+const aiManifest: { exports: Record<string, { import: string }> } = JSON.parse(
+	readFileSync(new URL("./packages/ai/package.json", import.meta.url), "utf8"),
+);
+const aiGroupedSubpathAliases = Object.entries(aiManifest.exports)
+	.filter(([subpath]) => /^\.\/(?:api|utils)\/[^*]+$/.test(subpath))
+	.map(([subpath, target]) => ({
+		find: `@nycode/ai/${subpath.slice(2)}`,
+		replacement: fileURLToPath(
+			new URL(target.import.replace(/^\.\/dist\/(.+)\.js$/, "./packages/ai/src/$1.ts"), import.meta.url),
+		),
+	}));
+
 export default defineConfig({
 	resolve: {
 		alias: [
@@ -103,6 +120,7 @@ export default defineConfig({
 			{ find: /^@nycode\/ai\/compat$/, replacement: workspaceSourcePaths.aiCompat },
 			{ find: /^@nycode\/ai\/models$/, replacement: workspaceSourcePaths.aiModels },
 			{ find: /^@nycode\/ai\/oauth$/, replacement: workspaceSourcePaths.aiOAuth },
+			...aiGroupedSubpathAliases,
 			{
 				find: /^@nycode\/ai\/utils\/(.+)$/,
 				replacement: `${workspaceSourcePaths.aiUtils}/$1.ts`,

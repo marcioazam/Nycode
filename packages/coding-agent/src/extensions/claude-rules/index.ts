@@ -21,9 +21,13 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { setBuiltinInstructions } from "../../core/builtin-instructions.ts";
-import { builtinResourceDir, exportResourcesRoot, resolveResourcesMarker } from "../../core/builtin-resources.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
+import { setBuiltinInstructions } from "../../core/prompts/builtin-instructions.ts";
+import {
+	builtinResourceDir,
+	exportResourcesRoot,
+	resolveResourcesMarker,
+} from "../../core/resources/builtin-resources.ts";
 import type { ThemeColor } from "../../modes/interactive/theme/theme-tokens.ts";
 import { publishInstructionLoad } from "../_shared/events/instruction-events.ts";
 import { isProjectApproved } from "../_shared/project/project-approval.ts";
@@ -34,7 +38,7 @@ import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import { stripBlockComments } from "../_shared/shell/strip-comments.ts";
 import { realpathOr } from "../_shared/util/values.ts";
-import { claudeMdExcludeFiles, isExcludedPath, readClaudeMdExcludes } from "../context-imports/excludes.ts";
+import { claudeMdExcludeFiles, isExcludedPath, readClaudeMdExcludes } from "../context-file-imports/excludes.ts";
 import { shouldOmitClaudeMd } from "./omit-claude-md.ts";
 
 export interface Frontmatter {

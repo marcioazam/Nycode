@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { getAgentDir, getDocsPath, getExamplesPath, getReadmePath } from "../../../../src/config.ts";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
-import { normalizeBuildSystemPromptOptions } from "../../../../src/core/system-prompt.ts";
+import { normalizeBuildSystemPromptOptions } from "../../../../src/core/prompts/system-prompt.ts";
 import docsPointerExtension from "../../../../src/extensions/docs-pointer/index.ts";
 import {
 	getDocsPointerMode,

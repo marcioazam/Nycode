@@ -7,7 +7,7 @@
 
 import type { ImageContent, TextContent } from "@nycode/ai";
 import type { Component } from "@nycode/tui";
-import { keyHint, keyText } from "../../modes/interactive/components/keybinding-hints.ts";
+import { keyHint, keyText } from "../../modes/interactive/components/widgets/keybinding-hints.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import type { ToolRenderContext, ToolRenderers } from "../extensions/types.ts";
 import { ansiLinesToHtml, stripAnsiEscapes } from "./ansi-to-html.ts";

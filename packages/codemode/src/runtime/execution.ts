@@ -5,7 +5,7 @@
  * the deadline, the caller's abort signal, and the decoding of what the VM reports. The VM itself
  * runs somewhere a {@link VmLauncher} decides: a worker thread (`CodemodeSandbox`), the calling
  * thread (`InlineCodemodeSandbox`), or another isolate reached over RPC (`RemoteCodemodeSandbox`).
- * The two sides only exchange the messages in `protocol.ts`, so the launchers differ in transport
+ * The two sides only exchange the messages in `quickjs/protocol.ts`, so the launchers differ in transport
  * and termination, not in behavior.
  *
  * Lifecycle of one execution:
@@ -100,6 +100,17 @@ function timeoutError(timeoutMs: number): Error | undefined {
 	return new Error(
 		`timeoutMs must be Infinity or a number of milliseconds up to ${MAX_TIMER_DELAY_MS}, got ${timeoutMs}`,
 	);
+}
+
+/** QuickJS takes the memory limit as a 32-bit size: a larger number wraps around, to a small limit or to none. */
+const MAX_MEMORY_LIMIT_BYTES = 0xffff_ffff;
+
+/**
+ * Whether `bytes` is a VM memory limit that means what it says. QuickJS truncates to an integer and reads 0 as no
+ * limit, so 0, `NaN` and 0.5 would lift the limit, and a negative number or one past 32 bits wraps around.
+ */
+export function isMemoryLimit(bytes: number): boolean {
+	return bytes >= 1 && bytes <= MAX_MEMORY_LIMIT_BYTES;
 }
 
 function serializeStore(store: Readonly<Record<string, unknown>> | undefined): Record<string, string> {
@@ -496,7 +507,13 @@ export class CodemodeSandboxBase {
 		this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 		const invalidTimeout = timeoutError(this.timeoutMs);
 		if (invalidTimeout) throw invalidTimeout;
-		this.memoryLimitBytes = options.memoryLimitBytes;
+		const { memoryLimitBytes } = options;
+		if (memoryLimitBytes !== undefined && !isMemoryLimit(memoryLimitBytes)) {
+			throw new Error(
+				`memoryLimitBytes must be a number of bytes from 1 to ${MAX_MEMORY_LIMIT_BYTES}, got ${memoryLimitBytes}`,
+			);
+		}
+		this.memoryLimitBytes = memoryLimitBytes;
 		this.launch = launch;
 		for (const tool of options.tools ?? []) this.registerTool(tool);
 		checkGlobals(options.globals ?? []);

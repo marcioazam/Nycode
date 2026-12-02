@@ -39,9 +39,9 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { isMcpServerOverride, mcpNamespace } from "@nycode/mcp";
 import { CONFIG_DIR_NAME, ENV_AGENT_DIR, getAgentDir } from "../../config.ts";
-import { type McpExposure, type McpServerConfig, validateMcpServerConfig } from "../../core/mcp-servers.ts";
-import { writeFileAtomicSync } from "../../utils/atomic-write.ts";
-import { stripBom } from "../../utils/text.ts";
+import { type McpExposure, type McpServerConfig, validateMcpServerConfig } from "../../core/mcp/mcp-servers.ts";
+import { writeFileAtomicSync } from "../../fs/atomic-write.ts";
+import { stripBom } from "../../text/bom.ts";
 import { checkoutRoot, isHome } from "../_shared/project/project-root.ts";
 import { managedMcpPath, readManagedSettings } from "../_shared/settings/managed-settings.ts";
 import {
@@ -63,8 +63,8 @@ export type {
 	McpOAuthConfig,
 	McpServerConfig,
 	McpStdioServerConfig,
-} from "../../core/mcp-servers.ts";
-export { getMcpToolExposure } from "../../core/mcp-servers.ts";
+} from "../../core/mcp/mcp-servers.ts";
+export { getMcpToolExposure } from "../../core/mcp/mcp-servers.ts";
 
 export type McpScope = "plugin" | "global" | "project" | "extension" | "cli" | "managed";
 

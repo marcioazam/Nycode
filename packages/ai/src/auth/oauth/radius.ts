@@ -11,9 +11,9 @@
 
 import { normalizeRadiusGatewayUrl } from "../../providers/radius-config.ts";
 import type { OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
-import { startOAuthCallbackServer } from "./callback-server.ts";
-import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
-import { generatePKCE } from "./pkce.ts";
+import { startOAuthCallbackServer } from "./authorization-code/callback-server.ts";
+import { generatePKCE } from "./authorization-code/pkce.ts";
+import { pollOAuthDeviceCodeFlow } from "./device-code/device-code.ts";
 import { isPositiveFiniteSeconds, redactOAuthText, validateOAuthTokenResponse } from "./token-validation.ts";
 import { trustedHttpUrl } from "./trusted-url.ts";
 

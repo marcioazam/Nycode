@@ -43,7 +43,7 @@ vi.mock("@aws-sdk/client-bedrock-runtime", () => {
 });
 
 import { BedrockRuntimeServiceException } from "@aws-sdk/client-bedrock-runtime";
-import { stream as streamBedrock } from "../src/api/bedrock-converse-stream.ts";
+import { stream as streamBedrock } from "../src/api/bedrock/bedrock-converse-stream.ts";
 import { cleanupSessionResources } from "../src/session-resources.ts";
 import type { Model, Tool } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";

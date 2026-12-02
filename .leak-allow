@@ -56,7 +56,7 @@ docs/migration/nycode-core/anexos/B-mapa-core-nycode.md:marcioazam
 packages/coding-agent/CHANGELOG.md:/home/(u|fulano|me2?|badlogic)/?
 packages/coding-agent/test/harness/extensions/diagnostico/index.test.ts:/home/(u|fulano|me2?|badlogic)/?
 packages/coding-agent/test/harness/extensions/diagnostico/obs/correlacao.test.ts:/home/(u|fulano|me2?|badlogic)/?
-packages/coding-agent/test/harness/extensions/hook-msgs/index.test.ts:/home/(u|fulano|me2?|badlogic)/?
+packages/coding-agent/test/harness/extensions/hook-message-view/index.test.ts:/home/(u|fulano|me2?|badlogic)/?
 scripts/ci/lint/residuo/residuo-allow.txt:/home/(u|fulano|me2?|badlogic)/?
 scripts/fork/rename.py:marcioazam
 scripts/fork/tests/test_rename.py:marcioazam
@@ -99,3 +99,33 @@ apps/p3/docs/slices/26-release.md:/home/badlogic/chord-notes/research/
 packages/coding-agent/examples/extensions/overlays/doom-overlay/doom/build/doom.js:FS\.mkdir\("/home/web_user"\)
 packages/coding-agent/examples/extensions/prompts-and-resources/dynamic-resources/dynamic.json:raw\.githubusercontent\.com/marcioazam/nycode/main/
 packages/coding-agent/test/suite/regressions/tools/find/6104-find-root-relativization.test.ts:"/home/user/
+# Same epic, layouts of coding-agent src/core, src/utils and extensions and of ai src, and the docs and tests that name
+# the moved paths. Every hit line was already at the base commit, or is an existing link whose path part moved: the
+# public GitHub handle in repository slugs, release and schema URLs; the upstream author's public machine paths in
+# benchmark notes; fake home paths (`/home/u`, `/home/me`, `/home/fedora`) of tests. Verified benign, not personal data.
+apps/p3/docs/slices/07-models.md:/home/badlogic/chord-notes/research/
+packages/ai/README.md:url: "https://github\.com/marcioazam/nycode"
+packages/ai/test/identity.test.ts:"HTTP-Referer": "https://github\.com/marcioazam/nycode"
+packages/chord/docs/benchmarks.md:/home/badlogic/nycode-[0-9a-z]{2}([^0-9a-z]|$)
+packages/coding-agent/docs/compaction.md:github\.com/marcioazam/nycode(\)|/blob/main/packages/)
+packages/coding-agent/docs/message-types.md:github\.com/marcioazam/nycode/blob/main/packages/
+packages/coding-agent/docs/session-format.md:github\.com/marcioazam/nycode(\)|/blob/main/packages/)
+packages/coding-agent/scripts/generate-references.ts:raw\.githubusercontent\.com/marcioazam/nycode/main/packages/coding-agent/schemas/
+packages/coding-agent/scripts/generate-schemas.ts:raw\.githubusercontent\.com/marcioazam/nycode/main/packages/coding-agent/schemas"
+packages/coding-agent/src/config.ts:github\.com/marcioazam/nycode/releases/latest
+packages/coding-agent/src/management-http/version-check.ts:github\.com/(repos/)?marcioazam/nycode/releases
+packages/coding-agent/src/self-update/changelog.ts:GITHUB_REPO = "marcioazam/nycode"
+packages/coding-agent/test/changelog.test.ts:github\.com/marcioazam/nycode/(blob|tree|pull|issues)/
+packages/coding-agent/test/config-schemas.test.ts:raw\.githubusercontent\.com/marcioazam/nycode/main/packages/coding-agent/schemas"
+packages/coding-agent/test/context-dedupe-and-deadline.test.ts:"/home/u/\.nycode/agent/AGENTS\.md"
+packages/coding-agent/test/crash-log.test.ts:/home/fedora/\.(nycode|local)/
+packages/coding-agent/test/harness/claude-skills/extended/skill-tool-and-nested.test.ts:"/home/u[/"]
+packages/coding-agent/test/harness/cli-bridge/cli-bridge.test.ts:"/home/u[/"]
+packages/coding-agent/test/harness/extensions/context-usage/context-view.test.ts:parseInfo\(text, "/home/u"\)
+packages/coding-agent/test/harness/extensions/sheet-dialogs/info.test.ts:/home/u[/"]
+packages/coding-agent/test/package-command-paths.test.ts:github\.com/(repos/)?marcioazam/nycode/releases
+packages/coding-agent/test/paths.test.ts:"/home/me[2/"]
+packages/coding-agent/test/sdk-client-identity.test.ts:"HTTP-Referer": "https://github\.com/marcioazam/nycode"
+packages/coding-agent/test/version-check.test.ts:(latest-release api of |api\.github\.com/repos/)marcioazam/nycode
+packages/coding-agent/test/zcode-track2-security-io.test.ts:parseInfo\(renderedBeforeTurn1, "/home/u"\)
+packages/durable/README.md:github\.com/marcioazam/nycode/blob/main/packages/durable/docs/spec\.md

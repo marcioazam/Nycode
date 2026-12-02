@@ -3,9 +3,9 @@ import { createRequire } from "module";
 import { homedir } from "os";
 import { basename, dirname, join, resolve, sep, win32 } from "path";
 import { fileURLToPath } from "url";
-import { spawnProcessSync } from "./utils/child-process.ts";
-import { normalizePath } from "./utils/paths.ts";
-import { stripBom } from "./utils/text.ts";
+import { normalizePath } from "./fs/paths.ts";
+import { spawnProcessSync } from "./process/child-process.ts";
+import { stripBom } from "./text/bom.ts";
 
 // =============================================================================
 // Package Detection

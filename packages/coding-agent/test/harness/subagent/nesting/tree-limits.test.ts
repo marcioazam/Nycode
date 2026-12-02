@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
-import { applyToolCeiling, ceilingEnv, TOOL_CEILING_ENV, toolCeiling } from "../../../../src/core/subagents/ceiling.ts";
-import { armDeadline, deadlineMs, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS } from "../../../../src/core/subagents/deadline.ts";
+import { applyToolCeiling, ceilingEnv, TOOL_CEILING_ENV, toolCeiling } from "../../../../src/core/subagent/ceiling.ts";
+import { armDeadline, deadlineMs, MAX_TIMEOUT_MS, MIN_TIMEOUT_MS } from "../../../../src/core/subagent/deadline.ts";
 import {
 	changedFiles,
 	childSurfaces,
@@ -18,7 +18,7 @@ import {
 	surfaceRefusal,
 	surfacesEnv,
 	verifiedChangesLine,
-} from "../../../../src/core/subagents/surfaces.ts";
+} from "../../../../src/core/subagent/surfaces.ts";
 import { subagentParams } from "../../../../src/extensions/subagent/core/params.ts";
 import { watchRun } from "../../../../src/extensions/subagent/nesting/limits.ts";
 import type { AgentConfig } from "../../../../src/extensions/subagent/registry/agents.ts";

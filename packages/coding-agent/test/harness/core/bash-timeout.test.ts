@@ -5,8 +5,8 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { resolveNycodeSettings } from "../../../src/core/settings-nycode.ts";
-import { type BashOperations, createBashTool } from "../../../src/core/tools/bash.ts";
+import { resolveNycodeSettings } from "../../../src/core/settings/settings-nycode.ts";
+import { type BashOperations, createBashTool } from "../../../src/core/tools/shell/bash.ts";
 import {
 	applyBashTimeout,
 	DEFAULT_TIMEOUT_S,
@@ -14,7 +14,7 @@ import {
 	MAX_TIMEOUT_S,
 	withTimeoutHint,
 	wrapForBackground,
-} from "../../../src/core/tools/bash-timeout.ts";
+} from "../../../src/core/tools/shell/bash-timeout.ts";
 
 describe("decideTimeout", () => {
 	it.each([undefined, 0, -5, Number.NaN, Number.POSITIVE_INFINITY])("%s becomes the default", (v) => {

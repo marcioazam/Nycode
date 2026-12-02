@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
-import { DefaultResourceLoader } from "../../../../src/core/resource-loader.ts";
+import { DefaultResourceLoader } from "../../../../src/core/resources/resource-loader.ts";
 import { builtInExtensions } from "../../../../src/extensions/index.ts";
 import ponytailExtension from "../../../../src/extensions/ponytail/index.ts";
 import { HEADLESS_COMPACT_INSTRUCTIONS } from "../../../../src/extensions/ponytail/instructions.ts";

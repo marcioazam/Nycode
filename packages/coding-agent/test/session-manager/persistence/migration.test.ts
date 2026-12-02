@@ -5,7 +5,7 @@ import {
 	migrateSessionEntries,
 	type SessionHeader,
 	type SessionMessageEntry,
-} from "../../../src/core/session-manager.ts";
+} from "../../../src/core/session/session-manager.ts";
 
 type LegacyCompactionEntry = Omit<CompactionEntry, "id" | "parentId" | "firstKeptEntryId"> & {
 	id?: string;

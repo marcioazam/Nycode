@@ -8,6 +8,8 @@
  * - `refuse-hello`: answers `hello` with an error.
  * - `exit-after-hello`: the next request makes it exit while a process it started keeps stdout and stderr open for a
  *   few seconds.
+ *
+ * `--hello <json>` replaces fields of its `hello` answer, to test how the client takes a malformed one.
  */
 import { spawn } from "node:child_process";
 
@@ -40,6 +42,7 @@ const info = {
 	cwd: "/",
 	driveCwds: {},
 	pid: process.pid,
+	...(JSON.parse(argument("--hello") ?? "{}") as Record<string, unknown>),
 };
 
 let buffered = Buffer.alloc(0);

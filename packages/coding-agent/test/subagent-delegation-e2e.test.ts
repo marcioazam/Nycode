@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../src/config.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 import { runSingleAgent } from "../src/extensions/subagent/core/run.ts";
 import type { SingleResult, SubagentDetails } from "../src/extensions/subagent/core/types.ts";
 import { completedTurnPrefix, type Delegation } from "../src/extensions/subagent/delegation.ts";

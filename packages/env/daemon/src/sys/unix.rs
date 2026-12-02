@@ -88,7 +88,11 @@ pub fn tmpdir() -> String {
 fn passwd_home() -> Option<String> {
     // SAFETY: plain POSIX sysconf/geteuid calls with no pointers.
     let initial = unsafe { libc::sysconf(libc::_SC_GETPW_R_SIZE_MAX) };
-    let mut buf_len = if initial > 0 { initial as usize } else { 16 * 1024 };
+    let mut buf_len = if initial > 0 {
+        initial as usize
+    } else {
+        16 * 1024
+    };
     let uid = unsafe { libc::geteuid() };
 
     loop {
@@ -571,7 +575,8 @@ mod tests {
                 .to_string()
         };
 
-        let expected_passwd_home = passwd_home().expect("effective user should have a passwd entry");
+        let expected_passwd_home =
+            passwd_home().expect("effective user should have a passwd entry");
         assert!(!expected_passwd_home.is_empty());
         assert!(expected_passwd_home.starts_with('/'));
 

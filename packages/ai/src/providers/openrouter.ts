@@ -1,12 +1,16 @@
-import { anthropicMessagesApi } from "../api/anthropic-messages.lazy.ts";
-import { openAICompletionsApi } from "../api/openai-completions.lazy.ts";
-import { openrouterImagesApi } from "../api/openrouter-images.lazy.ts";
-import { typesafeSystemOneApi } from "../api/typesafe-system-one.lazy.ts";
+import { anthropicMessagesApi } from "../api/anthropic/anthropic-messages.lazy.ts";
+import { openrouterImagesApi } from "../api/images/openrouter-images.lazy.ts";
+import { openAICompletionsApi } from "../api/openai/openai-completions.lazy.ts";
+import { typesafeSystemOneApi } from "../api/system-one/typesafe-system-one.lazy.ts";
 import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadOpenRouterOAuth } from "../auth/oauth/load.ts";
 import { createProvider, type Provider, type RefreshModelsContext } from "../models.ts";
 import type { AnyModel } from "../types.ts";
-import { MAX_CATALOG_RESPONSE_BYTES, readBoundedErrorResponse, readBoundedResponseJson } from "../utils/error-body.ts";
+import {
+	MAX_CATALOG_RESPONSE_BYTES,
+	readBoundedErrorResponse,
+	readBoundedResponseJson,
+} from "../utils/errors/error-body.ts";
 import { isModelType } from "../utils/model-operations.ts";
 import { OPENROUTER_CLASSIFIER_MODELS, OPENROUTER_IMAGE_MODELS, OPENROUTER_MODELS } from "./openrouter.models.ts";
 import { type OpenRouterModel, openRouterCost } from "./openrouter-api.ts";

@@ -4,15 +4,15 @@ import { join } from "node:path";
 import type { Api, Model } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/utils/image-resize.js", () => ({
+vi.mock("../src/image/resize/image-resize.js", () => ({
 	resizeImage: vi.fn(),
 	formatDimensionNote: vi.fn(() => undefined),
 }));
 
 import { processFileArguments } from "../src/cli/file-processor.ts";
 import type { ExtensionToolContext } from "../src/core/extensions/types.ts";
-import { createReadTool, createReadToolDefinition } from "../src/core/tools/read.ts";
-import { resizeImage } from "../src/utils/image-resize.ts";
+import { createReadTool, createReadToolDefinition } from "../src/core/tools/read/read.ts";
+import { resizeImage } from "../src/image/resize/image-resize.ts";
 
 const TINY_PNG_BASE64 =
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";

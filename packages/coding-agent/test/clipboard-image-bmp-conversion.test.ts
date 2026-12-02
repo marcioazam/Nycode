@@ -6,7 +6,7 @@
  * instead of image/png.
  */
 import { describe, expect, test, vi } from "vitest";
-import { readClipboardImage } from "../src/utils/clipboard-image.ts";
+import { readClipboardImage } from "../src/clipboard/clipboard-image.ts";
 
 function createTinyBmp1x1Red24bpp(): Uint8Array {
 	// Minimal 1x1 24bpp BMP (BGR + row padding to 4 bytes)
@@ -43,7 +43,7 @@ function createTinyBmp1x1Red24bpp(): Uint8Array {
 }
 
 // Mock wl-paste to return BMP
-vi.mock("../src/utils/clipboard-command.ts", () => ({
+vi.mock("../src/clipboard/clipboard-command.ts", () => ({
 	runClipboardCommand: vi.fn(async (command: string, args: string[]) => {
 		if (command === "wl-paste" && args.includes("--list-types")) return Buffer.from("image/bmp\n");
 		if (command === "wl-paste" && args.includes("image/bmp")) return Buffer.from(createTinyBmp1x1Red24bpp());

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getShellEnv, withoutSecretEnv } from "../src/utils/shell.ts";
+import { getShellEnv, withoutSecretEnv } from "../src/process/shell.ts";
 
 // Audit 11: provider keys can be kept out of the commands the model runs.
 afterEach(() => {

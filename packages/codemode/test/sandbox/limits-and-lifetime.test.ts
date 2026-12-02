@@ -19,6 +19,18 @@ describeEachBackend(({ createSandbox, newSandbox }) => {
 			expect(await sandbox.execute("return 1", { timeoutMs: MAX_TIMEOUT_MS })).toMatchObject({ ok: true, value: 1 });
 		});
 
+		it("rejects a memory limit QuickJS would read as no limit or as another one", () => {
+			// QuickJS takes a 32-bit size: it truncates to an integer, reads 0 as no limit, and wraps a negative number or one
+			// past 32 bits (`2 ** 32 + 1000` became a 1000-byte limit, `0.5`, `NaN` and `-1` lifted the limit).
+			const invalid = [0, 0.5, -1, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 32, 2 ** 32 + 1000];
+			for (const memoryLimitBytes of invalid) {
+				expect(() => newSandbox({ memoryLimitBytes }), String(memoryLimitBytes)).toThrow("memoryLimitBytes");
+			}
+			for (const memoryLimitBytes of [1, 64 * 1024 * 1024, 0xffff_ffff]) {
+				expect(() => newSandbox({ memoryLimitBytes }), String(memoryLimitBytes)).not.toThrow();
+			}
+		});
+
 		it("terminates a synchronous infinite loop on timeout", async () => {
 			const sandbox = createSandbox();
 			const started = performance.now();

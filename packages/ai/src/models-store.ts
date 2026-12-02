@@ -1,6 +1,6 @@
 import type { Credential } from "./auth/types.ts";
 import type { AnyModel } from "./types.ts";
-import { stripTrailingSlashes } from "./utils/text.ts";
+import { stripTrailingSlashes } from "./utils/text/text.ts";
 
 type NodeCryptoModule = {
 	createHash(algorithm: string): {

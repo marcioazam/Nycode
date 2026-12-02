@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { complete, registerApiProvider, resetApiProviders } from "../src/compat.ts";
 import type { AssistantMessage, Context, Model } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 
 const context: Context = { messages: [{ role: "user", content: "hi", timestamp: Date.now() }] };
 

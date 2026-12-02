@@ -9,18 +9,18 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import type { AgentMessage } from "@nycode/agent-core";
-import { type CacheMissCause, collectCacheMisses } from "../packages/coding-agent/src/core/cache-stats.ts";
+import { type CacheMissCause, collectCacheMisses } from "../packages/coding-agent/src/core/prompt-cache/cache-stats.ts";
 import { estimateTokens } from "../packages/coding-agent/src/core/compaction/compaction.ts";
 import {
 	planMicrocompact,
 	planMicrocompaction,
 	resolveMicrocompactConfig,
-} from "../packages/coding-agent/src/core/compaction/microcompact.ts";
-import { planToolResultPrune } from "../packages/coding-agent/src/core/compaction/tool-result-pruner.ts";
-import { findShakeTargets, shakeNotice } from "../packages/coding-agent/src/core/compaction/tool-result-pruning.ts";
-import type { SessionProjection } from "../packages/coding-agent/src/core/session-manager.ts";
-import { SETTINGS_DEFAULTS } from "../packages/coding-agent/src/core/settings-defaults.ts";
-import type { SessionEntry } from "../packages/coding-agent/src/core/session-manager.ts";
+} from "../packages/coding-agent/src/core/compaction/pruning/microcompact.ts";
+import { planToolResultPrune } from "../packages/coding-agent/src/core/compaction/pruning/head-tail-prune.ts";
+import { findShakeTargets, shakeNotice } from "../packages/coding-agent/src/core/compaction/pruning/read-supersede-and-shake.ts";
+import type { SessionProjection } from "../packages/coding-agent/src/core/session/session-manager.ts";
+import { SETTINGS_DEFAULTS } from "../packages/coding-agent/src/core/settings/settings-defaults.ts";
+import type { SessionEntry } from "../packages/coding-agent/src/core/session/session-manager.ts";
 
 interface Usage {
 	input?: number;

@@ -14,7 +14,7 @@ import type {
 	ToolDefinition,
 	ToolRenderContext,
 } from "../src/core/extensions/types.ts";
-import { keyHint, keyText } from "../src/modes/interactive/components/keybinding-hints.ts";
+import { keyHint, keyText } from "../src/modes/interactive/components/widgets/keybinding-hints.ts";
 import { initTheme, type Theme, theme } from "../src/modes/interactive/theme/theme.ts";
 
 const SGR_RE = /\x1b\[[0-9;:]*m/g;

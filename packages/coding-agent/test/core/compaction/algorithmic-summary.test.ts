@@ -12,8 +12,8 @@ import {
 	isRecoverableCompactionError,
 	prepareCompaction,
 } from "../../../src/core/compaction/index.ts";
-import { createFileOps } from "../../../src/core/compaction/utils.ts";
-import type { SessionEntry } from "../../../src/core/session-manager.ts";
+import { createFileOps } from "../../../src/core/compaction/summary/summarization-input.ts";
+import type { SessionEntry } from "../../../src/core/session/session-manager.ts";
 
 const FAKE_MODEL: Model<"anthropic-messages"> = {
 	id: "claude-test",

@@ -7,13 +7,13 @@
  */
 
 import { Container, Spacer, Text } from "@nycode/tui";
-import { keyHint } from "../../../modes/interactive/components/keybinding-hints.ts";
-import { VisualLinePreview } from "../../../modes/interactive/components/visual-truncate.ts";
+import { VisualLinePreview } from "../../../modes/interactive/components/tool-output/visual-truncate.ts";
+import { keyHint } from "../../../modes/interactive/components/widgets/keybinding-hints.ts";
 import { theme } from "../../../modes/interactive/theme/theme.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
-import type { BashToolDetails } from "../bash.ts";
-import { getTextOutput, invalidArgText, startToolTimer, str, toolTimerText } from "../render-utils.ts";
+import type { BashToolDetails } from "../shell/bash.ts";
 import { DEFAULT_MAX_BYTES, formatSize } from "../truncate.ts";
+import { getTextOutput, invalidArgText, startToolTimer, str, toolTimerText } from "./format.ts";
 
 const BASH_PREVIEW_LINES = 5;
 export const BASH_UPDATE_THROTTLE_MS = 100;

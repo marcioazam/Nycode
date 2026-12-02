@@ -13,15 +13,15 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { sharedSlot } from "../../extensions/_shared/seams/shared-slot.ts";
-import { waitForChildProcess } from "../../utils/child-process.ts";
+import { waitForChildProcess } from "../../process/child-process.ts";
 import {
 	getShellConfig,
 	getShellEnv,
 	killProcessTree,
 	trackDetachedChildPid,
 	untrackDetachedChildPid,
-} from "../../utils/shell.ts";
-import type { BashOperations } from "../tools/bash.ts";
+} from "../../process/shell.ts";
+import type { BashOperations } from "../tools/shell/bash.ts";
 import {
 	isCommandExcluded,
 	type ResolvedSandboxConfig,

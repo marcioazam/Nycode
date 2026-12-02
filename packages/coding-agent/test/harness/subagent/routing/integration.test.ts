@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "vitest";
-import skillsExtension from "../../../../src/extensions/skills-compat/index.ts";
+import skillsExtension from "../../../../src/extensions/claude-skills/index.ts";
 import { subagentParams } from "../../../../src/extensions/subagent/core/params.ts";
 import { resetBackgroundRuns } from "../../../../src/extensions/subagent/fleet/background.ts";
 import subagentExtension from "../../../../src/extensions/subagent/index.ts";

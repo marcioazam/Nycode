@@ -1,13 +1,13 @@
-import { anthropicOAuth } from "./auth/oauth/anthropic.ts";
-import { githubCopilotOAuth } from "./auth/oauth/github-copilot.ts";
-import { kimiCodingOAuth } from "./auth/oauth/kimi-coding.ts";
+import { anthropicOAuth } from "./auth/oauth/authorization-code/anthropic.ts";
+import { openaiChatGPTOAuth } from "./auth/oauth/authorization-code/openai-chatgpt.ts";
+import { openRouterOAuth } from "./auth/oauth/authorization-code/openrouter.ts";
+import { githubCopilotOAuth } from "./auth/oauth/device-code/github-copilot.ts";
+import { kimiCodingOAuth } from "./auth/oauth/device-code/kimi-coding.ts";
+import { metaOAuth } from "./auth/oauth/device-code/meta.ts";
+import { xaiOAuth } from "./auth/oauth/device-code/xai.ts";
 import { registerBundledOAuthFlowLoaders } from "./auth/oauth/load.ts";
-import { metaOAuth } from "./auth/oauth/meta.ts";
-import { openaiChatGPTOAuth } from "./auth/oauth/openai-chatgpt.ts";
 import { openaiCodexOAuth } from "./auth/oauth/openai-codex.ts";
-import { openRouterOAuth } from "./auth/oauth/openrouter.ts";
 import { createRadiusOAuth } from "./auth/oauth/radius.ts";
-import { xaiOAuth } from "./auth/oauth/xai.ts";
 
 /** Register OAuth flows statically embedded in the standalone Bun binary. */
 export function registerBunOAuthFlows(): void {

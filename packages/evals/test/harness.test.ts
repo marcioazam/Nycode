@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { getDocsPath, getExamplesPath, getReadmePath } from "@nycode/coding-agent";
 import { describe, expect, it, vi } from "vitest";
-import { buildSystemPrompt } from "../../coding-agent/src/core/system-prompt.ts";
+import { buildSystemPrompt } from "../../coding-agent/src/core/prompts/system-prompt.ts";
 import {
 	applyIsolatedEnvironment,
 	createNycodeCodingAgentHarness,
@@ -12,6 +12,7 @@ import {
 	excludeNycodeDocumentation,
 	resolveDocumentationVariant,
 	resolveModelSelection,
+	seedWorkspace,
 	verifySystemPrompt,
 } from "../src/harness.ts";
 
@@ -68,6 +69,41 @@ describe("tool sandbox identity (U10F-004)", () => {
 			vi.unstubAllEnvs();
 			rmSync(hostAgentDir, { recursive: true });
 		}
+	});
+});
+
+describe("seedWorkspace", () => {
+	async function withWorkspace(check: (workspace: string) => Promise<void>): Promise<void> {
+		const workspace = mkdtempSync(join(tmpdir(), "nycode-eval-seed-"));
+		try {
+			await check(workspace);
+		} finally {
+			rmSync(workspace, { recursive: true });
+		}
+	}
+
+	it("writes nested fixtures readable only by their owner", async () => {
+		await withWorkspace(async (workspace) => {
+			await seedWorkspace(workspace, { "src/a.ts": "a", "b.md": "b" });
+			expect(readFileSync(join(workspace, "src/a.ts"), "utf8")).toBe("a");
+			expect(readFileSync(join(workspace, "b.md"), "utf8")).toBe("b");
+			expect(statSync(join(workspace, "src/a.ts")).mode & 0o777).toBe(0o600);
+		});
+	});
+
+	it("writes nothing without fixtures", async () => {
+		await withWorkspace(async (workspace) => {
+			await seedWorkspace(workspace, undefined);
+			expect(existsSync(join(workspace, "a"))).toBe(false);
+		});
+	});
+
+	it.each(["", "/etc/passwd", "../escape.txt", "a/../../escape.txt"])("rejects the fixture path %j", async (name) => {
+		await withWorkspace(async (workspace) => {
+			await expect(seedWorkspace(workspace, { [name]: "x" })).rejects.toThrow(
+				/Invalid workspace fixture path|escapes/,
+			);
+		});
 	});
 });
 

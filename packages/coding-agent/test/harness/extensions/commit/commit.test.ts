@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { execCommand } from "../../../../src/core/exec.ts";
+import { execCommand } from "../../../../src/core/exec/exec.ts";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { findConflicts, formatConflicts } from "../../../../src/extensions/commit/conflicts.ts";
 import commitExtension, { parsePorcelain } from "../../../../src/extensions/commit/index.ts";

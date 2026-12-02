@@ -11,23 +11,31 @@ import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage } from "@nycode/ai/compat";
 import { Spacer, TuiAltScreen } from "@nycode/tui";
 import { CONFIG_DIR_NAME } from "../../../config.ts";
-import { parseSkillBlock } from "../../../core/agent-session.ts";
-import { CACHE_TTL_MS, type CacheMiss, collectCacheMisses, detectCacheMiss } from "../../../core/cache-stats.ts";
-import { formatCacheWarmingUsage } from "../../../core/cache-warmer.ts";
-import { type SessionEntry, sessionEntryToContextMessages, type UsageEntry } from "../../../core/session-manager.ts";
+import { parseSkillBlock } from "../../../core/agent-session/agent-session.ts";
+import {
+	CACHE_TTL_MS,
+	type CacheMiss,
+	collectCacheMisses,
+	detectCacheMiss,
+} from "../../../core/prompt-cache/cache-stats.ts";
+import { formatCacheWarmingUsage } from "../../../core/prompt-cache/cache-warmer.ts";
+import {
+	type SessionEntry,
+	sessionEntryToContextMessages,
+	type UsageEntry,
+} from "../../../core/session/session-manager.ts";
 import type { TruncationResult } from "../../../core/tools/truncate.ts";
-import { hasTrustRequiringProjectResources } from "../../../core/trust-manager.ts";
-import * as avisos from "../avisos/index.ts";
-import { AssistantMessageComponent } from "../components/assistant-message.ts";
-import { BashExecutionComponent } from "../components/bash-execution.ts";
-import { BranchSummaryMessageComponent } from "../components/branch-summary-message.ts";
-import { CompactionSummaryMessageComponent } from "../components/compaction-summary-message.ts";
-import { CustomMessageComponent } from "../components/custom-message.ts";
-import { formatTokens } from "../components/footer.ts";
-import { SkillInvocationMessageComponent } from "../components/skill-invocation-message.ts";
-import { ThemedText } from "../components/themed-text.ts";
-import { ToolExecutionComponent } from "../components/tool-execution.ts";
-import { UserMessageComponent } from "../components/user-message.ts";
+import { hasTrustRequiringProjectResources } from "../../../core/trust/trust-manager.ts";
+import { formatTokens } from "../components/input-area/footer.ts";
+import { AssistantMessageComponent } from "../components/messages/assistant-message.ts";
+import { BranchSummaryMessageComponent } from "../components/messages/branch-summary-message.ts";
+import { CompactionSummaryMessageComponent } from "../components/messages/compaction-summary-message.ts";
+import { CustomMessageComponent } from "../components/messages/custom-message.ts";
+import { SkillInvocationMessageComponent } from "../components/messages/skill-invocation-message.ts";
+import { UserMessageComponent } from "../components/messages/user-message.ts";
+import { BashExecutionComponent } from "../components/tool-output/bash-execution.ts";
+import { ToolExecutionComponent } from "../components/tool-output/tool-execution.ts";
+import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
 import {
 	type CompactionCostNotice,
@@ -36,7 +44,8 @@ import {
 	isCustomSessionEntry,
 	isUsageSessionEntry,
 	type RenderSessionItem,
-} from "../mode/helpers.ts";
+} from "../mode-ui/helpers.ts";
+import * as avisos from "../notices/index.ts";
 import { theme } from "../theme/theme.ts";
 
 /** Chat rendering: messages, session items, usage and cache notices. */

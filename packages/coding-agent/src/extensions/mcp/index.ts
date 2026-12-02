@@ -30,6 +30,8 @@ import { join, resolve } from "node:path";
 import { createMcpToolName, isValidMcpToolNameLength, mcpNamespace, mcpServerSummary } from "@nycode/mcp";
 import type { SelectItem } from "@nycode/tui";
 import type { TSchema } from "typebox";
+import { openBrowser } from "../../browser/open-browser.ts";
+import { isBareMode } from "../../cli/args/bare-mode.ts";
 import { getAgentDir } from "../../config.ts";
 import type {
 	ExtensionAPI,
@@ -39,12 +41,10 @@ import type {
 	ToolDefinition,
 } from "../../core/extensions/types.ts";
 import { readCachedCatalog, writeCachedCatalog } from "../../core/mcp/catalog-cache.ts";
-import type { ModelRegistry } from "../../core/model-registry.ts";
+import type { ModelRegistry } from "../../core/models/model-registry.ts";
 import { setToolRequiresUserInteraction } from "../../core/permissions/gate.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
 import { sliceHead } from "../../core/tools/truncate.ts";
-import { isBareMode } from "../../utils/bare-mode.ts";
-import { openBrowser } from "../../utils/open-browser.ts";
 import { MCP_TOOLS_CHANNEL, type McpToolAlias } from "../_shared/events/mcp-alias.ts";
 import { cliSettings } from "../_shared/settings/cli-settings.ts";
 import { managedMcpPath, readManagedSettings } from "../_shared/settings/managed-settings.ts";

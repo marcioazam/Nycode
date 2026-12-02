@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadSkillsFromDir } from "../src/core/skills.ts";
+import { loadSkillsFromDir } from "../src/core/prompts/skills.ts";
 
 // Audit 33: a symlink cycle in a skills folder and an unquoted colon in a description.
 let dir: string;

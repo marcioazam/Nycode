@@ -46,7 +46,7 @@ import { bool, obj, oneOf, str } from "@nycode/schema";
 import { expect, expectTypeOf, it } from "vitest";
 import type { ExecutionEnv } from "../src/env/index.ts";
 import { CodingTools, createBashTool, createEditTool, createReadTool } from "../src/tools/index.ts";
-import { onValue } from "./session-support.ts";
+import { onValue } from "./support/session-support.ts";
 
 // ─── Names the spec leaves to the application ────────────────────────────────
 

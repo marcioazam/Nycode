@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyExifOrientation } from "../src/utils/exif-orientation.ts";
-import { resizeImageInProcess } from "../src/utils/image-resize-core.ts";
-import { loadPhoton } from "../src/utils/photon.ts";
+import { applyExifOrientation } from "../src/image/exif-orientation.ts";
+import { loadPhoton } from "../src/image/photon.ts";
+import { resizeImageInProcess } from "../src/image/resize/image-resize-core.ts";
 
 // Valid 1x1 WebP image (42 bytes)
 const TINY_WEBP_BASE64 = "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA";

@@ -1,5 +1,5 @@
 import type { RgbColor, TerminalColors, TUI } from "@nycode/tui";
-import type { SettingsManager } from "../../../core/settings-manager.ts";
+import type { SettingsManager } from "../../../core/settings/settings-manager.ts";
 import {
 	getTerminalTheme,
 	initTheme,

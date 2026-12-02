@@ -10,18 +10,18 @@
 import { getCapabilities, hyperlink, Spacer, TruncatedText } from "@nycode/tui";
 import chalk from "chalk";
 import { APP_NAME } from "../../../config.ts";
-import { PROCESS_SHUTDOWN_TIMEOUT_MS } from "../../../core/process-shutdown.ts";
-import type { SessionEntry } from "../../../core/session-manager.ts";
-import { flushStdout } from "../../../utils/flush-stdout.ts";
-import { killTrackedDetachedChildren } from "../../../utils/shell.ts";
-import { type LatestNycodeRelease, RELEASES_URL } from "../../../utils/version-check.ts";
-import * as avisos from "../avisos/index.ts";
-import { AssistantMessageComponent } from "../components/assistant-message.ts";
-import { DynamicBorder } from "../components/dynamic-border.ts";
-import { ThemedText } from "../components/themed-text.ts";
+import { PROCESS_SHUTDOWN_TIMEOUT_MS } from "../../../core/lifecycle/process-shutdown.ts";
+import type { SessionEntry } from "../../../core/session/session-manager.ts";
+import { type LatestNycodeRelease, RELEASES_URL } from "../../../management-http/version-check.ts";
+import { killTrackedDetachedChildren } from "../../../process/shell.ts";
+import { flushStdout } from "../../../terminal/flush-stdout.ts";
+import { AssistantMessageComponent } from "../components/messages/assistant-message.ts";
+import { DynamicBorder } from "../components/widgets/dynamic-border.ts";
+import { ThemedText } from "../components/widgets/themed-text.ts";
 import { editInExternalEditor } from "../external-editor.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
-import { formatResumeCommand, isDeadTerminalError, isExpandable } from "../mode/helpers.ts";
+import { formatResumeCommand, isDeadTerminalError, isExpandable } from "../mode-ui/helpers.ts";
+import * as avisos from "../notices/index.ts";
 import { theme } from "../theme/theme.ts";
 import { type ControlsHost, installUiControls } from "../ui-controls/index.ts";
 

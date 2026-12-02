@@ -1,9 +1,9 @@
 import { Container, type TUI } from "@nycode/tui";
 import { beforeAll, describe, expect, test, vi } from "vitest";
-import { ToolExecutionComponent } from "../../../../../src/modes/interactive/components/tool-execution.ts";
+import { ToolExecutionComponent } from "../../../../../src/modes/interactive/components/tool-output/tool-execution.ts";
 import { InteractiveMode } from "../../../../../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../../../../../src/utils/ansi.ts";
+import { stripAnsi } from "../../../../../src/text/ansi.ts";
 
 type UpdateThinkingBlockVisibility = (this: { chatContainer: Container; ui: TUI }) => void;
 

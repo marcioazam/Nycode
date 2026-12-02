@@ -2,11 +2,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runSessionStoreConformance } from "../../src/core/session-store/conformance.ts";
-import { LocalFileSessionStore } from "../../src/core/session-store/file-store.ts";
-import { InMemorySessionStore } from "../../src/core/session-store/memory-store.ts";
-import { foldSessionSummary } from "../../src/core/session-store/summary.ts";
-import type { SessionKey, SessionStore, SessionStoreEntry } from "../../src/core/session-store/types.ts";
+import { runSessionStoreConformance } from "../../src/core/session/store/conformance.ts";
+import { LocalFileSessionStore } from "../../src/core/session/store/file-store.ts";
+import { InMemorySessionStore } from "../../src/core/session/store/memory-store.ts";
+import { foldSessionSummary } from "../../src/core/session/store/summary.ts";
+import type { SessionKey, SessionStore, SessionStoreEntry } from "../../src/core/session/store/types.ts";
 
 const tempDirs: string[] = [];
 

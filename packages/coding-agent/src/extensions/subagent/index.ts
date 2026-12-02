@@ -21,9 +21,9 @@
 import * as os from "node:os";
 import type { AgentToolResult } from "@nycode/agent-core";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { deadlineMs } from "../../core/subagents/deadline.ts";
-import { enterScratch } from "../../core/subagents/scratch.ts";
-import { cleanupOwnTreeDir, pruneOrphanTreeDirs } from "../../utils/tree-cleanup.ts";
+import { deadlineMs } from "../../core/subagent/deadline.ts";
+import { enterScratch } from "../../core/subagent/scratch.ts";
+import { cleanupOwnTreeDir, pruneOrphanTreeDirs } from "../../process/tree-cleanup.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import { isMcpToolAliases, MCP_TOOLS_CHANNEL } from "../_shared/events/mcp-alias.ts";
 import { sessionHasTurns, sessionMailbox } from "../_shared/events/session-mailbox.ts";
@@ -33,7 +33,7 @@ import { setAgentRunner } from "../_shared/seams/agent-run.ts";
 import { setBackgroundAgentCounter } from "../_shared/seams/background-agents.ts";
 import { sanitizeSubagentOutput, sanitizeSubagentText } from "../_shared/util/sanitize-output.ts";
 import { errorMessage } from "../_shared/util/values.ts";
-import { skillDirs } from "../skills-compat/index.ts";
+import { skillDirs } from "../claude-skills/index.ts";
 import { announceExternalFinish } from "../todo/external.ts";
 import { bindPlanModeChannel, buildHookAgent, forkAgent, setKnownMcpAliases } from "./core/child.ts";
 import {

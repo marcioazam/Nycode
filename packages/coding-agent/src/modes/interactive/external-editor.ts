@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { shlexSplit } from "../../core/permissions/guard/shlex.ts";
-import { stripBom } from "../../utils/text.ts";
+import { stripBom } from "../../text/bom.ts";
 
 export interface ExternalEditorOptions {
 	command: string;

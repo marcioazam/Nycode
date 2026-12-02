@@ -1,6 +1,6 @@
 import { Container } from "@nycode/tui";
 import { describe, expect, test, vi } from "vitest";
-import type { AgentSessionEvent } from "../src/core/agent-session.ts";
+import type { AgentSessionEvent } from "../src/core/agent-session/agent-session.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 

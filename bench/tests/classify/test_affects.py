@@ -37,7 +37,8 @@ def verdict(*files: str, files_changes: dict[str, list[str]] | None = None) -> b
             "packages/coding-agent/resources/themes/dark.json",
             "packages/coding-agent/resources/statusline/a.json",
             "packages/coding-agent/src/extensions/ui/diff.ts",
-            "packages/coding-agent/src/extensions/ui-visual/tools.ts",
+            "packages/coding-agent/src/extensions/transcript-rendering/tools.ts",
+            "packages/coding-agent/src/extensions/hook-message-view/index.ts",
             "packages/coding-agent/src/extensions/footer/a.ts",
             "packages/coding-agent/src/extensions/sticky-prompt/a.ts",
         ),
@@ -69,7 +70,7 @@ def test_non_functional(files: tuple[str, ...]) -> None:
             "packages/coding-agent/src/extensions/session-title/index.ts",
         ),  # calls the model
         ("packages/coding-agent/src/extensions/mcp/a.ts",),  # not a UI extension
-        ("packages/coding-agent/src/extensions/up-dequeue/a.ts",),
+        ("packages/coding-agent/src/extensions/queued-messages/a.ts",),
         ("packages/coding-agent/src/extensions/import-claude-session/a.ts",),
         (
             "packages/coding-agent/src/extensions/ui-extra/a.ts",

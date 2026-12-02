@@ -1,6 +1,6 @@
 import { posix, win32 } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createFindToolDefinition, relativizeFindResultPath } from "../../../../../src/core/tools/find.ts";
+import { createFindToolDefinition, relativizeFindResultPath } from "../../../../../src/core/tools/search/find.ts";
 
 /**
  * Regression test for https://github.com/earendil-works/pi/issues/6104

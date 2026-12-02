@@ -5,11 +5,11 @@ import type { AssistantMessage, ToolResultMessage } from "@nycode/ai/compat";
 import { getModel } from "@nycode/ai/compat";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
+import { createAgentSession } from "../src/core/agent-session/sdk.ts";
 import { defineTool } from "../src/core/extensions/types.ts";
-import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
-import { exportSessionForShare } from "../src/modes/interactive/session-share.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
+import { exportSessionForShare } from "../src/modes/interactive/session-sharing/session-share.ts";
 import { assistantMsg, userMsg } from "./utilities.ts";
 
 describe("JSONL share export", () => {

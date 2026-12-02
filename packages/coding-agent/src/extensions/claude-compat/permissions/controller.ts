@@ -2,7 +2,7 @@
 
 import { isAutoModeDisabledByPolicy } from "../../../core/permissions/auto-classifier/policy.ts";
 import { bumpPermissionEpoch, isBypassDisabledByPolicy } from "../../../core/permissions/bypass-state.ts";
-import { ascii } from "../../ui-visual/icons.ts";
+import { ascii } from "../../transcript-rendering/icons.ts";
 import {
 	BYPASS_ENV,
 	ELIGIBLE_ENV,

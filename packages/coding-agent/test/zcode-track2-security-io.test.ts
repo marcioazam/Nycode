@@ -18,41 +18,41 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { PassThrough } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createProjectTrustContext } from "../src/cli/project-trust.ts";
 import { shouldSuppressProcessWarning } from "../src/cli/setup.ts";
-import { InMemoryAuthStorageBackend } from "../src/core/auth-storage.ts";
-import { bugReportFiles, collectBugReportDiagnostics, redactSessionJsonl } from "../src/core/bug-report.ts";
+import { createProjectTrustContext } from "../src/cli/startup-tui/project-trust.ts";
+import { InMemoryAuthStorageBackend } from "../src/core/auth/auth-storage.ts";
+import { bugReportFiles, collectBugReportDiagnostics, redactSessionJsonl } from "../src/core/bug-report/bug-report.ts";
+import { readCrashLog, recordCrash } from "../src/core/bug-report/crash-log.ts";
 import { estimateTokens } from "../src/core/compaction/compaction.ts";
-import { readCrashLog, recordCrash } from "../src/core/crash-log.ts";
 import type { ExtensionAPI } from "../src/core/extensions/types.ts";
 import { FooterDataProvider } from "../src/core/footer-data-provider.ts";
-import { resolveMergedCaCertificates } from "../src/core/http-dispatcher.ts";
-import { resolveProjectTrusted } from "../src/core/project-trust.ts";
-import { normalizeBearerToken } from "../src/core/provider-composer.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
-import { loadSkillsFromDir } from "../src/core/skills.ts";
-import { computeProjectTrustDigest, ProjectTrustStore } from "../src/core/trust-manager.ts";
+import { resolveMergedCaCertificates } from "../src/core/http/http-dispatcher.ts";
+import { loadSkillsFromDir } from "../src/core/prompts/skills.ts";
+import { normalizeBearerToken } from "../src/core/providers/provider-composer.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
+import { resolveProjectTrusted } from "../src/core/trust/project-trust.ts";
+import { computeProjectTrustDigest, ProjectTrustStore } from "../src/core/trust/trust-manager.ts";
 import { parseCommandFile } from "../src/extensions/_shared/commands/command-file.ts";
 import { sessionMailbox } from "../src/extensions/_shared/events/session-mailbox.ts";
 import { killProcessTree, readProcessStartTime } from "../src/extensions/_shared/shell/process-tree.ts";
-import { expandCommand } from "../src/extensions/commands/expand.ts";
+import { expandCommand } from "../src/extensions/claude-commands/expand.ts";
 import { estimateContextBreakdown, formatContextUsage } from "../src/extensions/context-usage/index.ts";
-import { parseInfo } from "../src/extensions/folha/info.ts";
 import {
 	formatSanitizedStderrTail,
 	McpOAuthCredentialStore,
 	McpServerConnection,
 } from "../src/extensions/mcp/runtime/runtime.ts";
+import { parseInfo } from "../src/extensions/sheet-dialogs/info.ts";
 import { cleanupAgentWorktree, createAgentWorktree } from "../src/extensions/subagent/core/worktree.ts";
+import { backupCorruptFileOnceSync, writeFileAtomicSync } from "../src/fs/atomic-write.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../src/git/git.ts";
+import { buildSafeGitArgs, cleanGitEnv } from "../src/git/safe-git.ts";
+import { normalizeToolResultImages } from "../src/image/tool-result-images.ts";
+import { verifyArchiveSha256 } from "../src/management-http/tools-manager.ts";
 import { attachJsonlLineReader } from "../src/modes/rpc/jsonl.ts";
 import { RpcClient } from "../src/modes/rpc/rpc-client.ts";
-import { backupCorruptFileOnceSync, writeFileAtomicSync } from "../src/utils/atomic-write.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../src/utils/git.ts";
-import { buildSafeGitArgs, cleanGitEnv } from "../src/utils/safe-git.ts";
-import { findExecutableOnPath } from "../src/utils/shell.ts";
-import { normalizeToolResultImages } from "../src/utils/tool-result-images.ts";
-import { verifyArchiveSha256 } from "../src/utils/tools-manager.ts";
+import { findExecutableOnPath } from "../src/process/shell.ts";
 
 const tempRoots: string[] = [];
 

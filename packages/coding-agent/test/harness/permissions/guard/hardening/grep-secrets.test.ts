@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { decide } from "../../../../../src/core/permissions/guard/decide.ts";
-import { createGrepTool } from "../../../../../src/core/tools/grep.ts";
+import { createGrepTool } from "../../../../../src/core/tools/search/grep.ts";
 
 function textOf(result: { content: Array<{ type: string; text?: string }> }): string {
 	return result.content

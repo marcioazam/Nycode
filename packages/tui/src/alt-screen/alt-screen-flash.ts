@@ -1,4 +1,4 @@
-import { truncateToWidth } from "../ansi-text/ansi-text.ts";
+import { replaceControlCharacters, stripTerminalSequences, truncateToWidth } from "../ansi-text/ansi-text.ts";
 import type { Component } from "../tui/tui.ts";
 
 const DEFAULT_DURATION_MS = 1000;
@@ -31,7 +31,8 @@ export class AltScreenFlashContainer implements Component {
 			Math.max(0, durationMs),
 		);
 		timer.unref();
-		this.entries.push({ id, message, timer });
+		// Messages can carry host text (clipboard errors), so no terminal sequence or control character passes.
+		this.entries.push({ id, message: replaceControlCharacters(stripTerminalSequences(message)), timer });
 		this.requestRender();
 	}
 

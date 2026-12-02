@@ -21,16 +21,16 @@ import {
 	respawnBgSession,
 	runBgCliCommand,
 	stopBgSession,
-} from "../../../src/core/bg-sessions/client.ts";
-import { BgDaemonServer } from "../../../src/core/bg-sessions/daemon.ts";
+} from "../../../src/core/background-sessions/client.ts";
+import { BgDaemonServer } from "../../../src/core/background-sessions/daemon.ts";
 import {
 	acquireSessionLock,
 	bgSessionPaths,
 	bgSessionsRoot,
 	ensurePrivateBgDir,
 	findLiveBgSessionForSessionFile,
-} from "../../../src/core/bg-sessions/store.ts";
-import { KEYBINDINGS } from "../../../src/core/keybindings.ts";
+} from "../../../src/core/background-sessions/store.ts";
+import { KEYBINDINGS } from "../../../src/core/keybindings/keybindings.ts";
 import { createWorktree } from "../../../src/core/worktree/manager.ts";
 
 let root: string;

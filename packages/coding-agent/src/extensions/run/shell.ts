@@ -21,8 +21,8 @@ import { StringDecoder } from "node:string_decoder";
 
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
 import { getActiveSandboxRuntime } from "../../core/sandbox/runtime.ts";
-import { wrapSpawnWithMemoryLimit } from "../../utils/cgroup-memory.ts";
-import { getPowerShellConfig, getShellConfig, getShellEnv, type ShellConfig } from "../../utils/shell.ts";
+import { wrapSpawnWithMemoryLimit } from "../../process/cgroup-memory.ts";
+import { getPowerShellConfig, getShellConfig, getShellEnv, type ShellConfig } from "../../process/shell.ts";
 import { cancelBackgroundRun } from "../subagent/fleet/background.ts";
 import { MAX_LIVE, type RunRecord, type RunRegistry } from "./registry.ts";
 

@@ -11,10 +11,10 @@ import {
 	resetOpenAICodexWebSocketDebugStats,
 	stream as streamOpenAICodexResponses,
 	streamSimple as streamSimpleOpenAICodexResponses,
-} from "../src/api/openai-codex-responses.ts";
+} from "../src/api/openai-codex/openai-codex-responses.ts";
 import type { Api, AssistantMessage, Context, Model } from "../src/types.ts";
 import { formatUserAgent } from "../src/utils/identity.ts";
-import { retryAssistantCall } from "../src/utils/retry.ts";
+import { retryAssistantCall } from "../src/utils/retry/retry.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 
 const originalAgentDir = process.env.NYCODE_CODING_AGENT_DIR;

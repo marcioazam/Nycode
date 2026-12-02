@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { ThemedText } from "../src/modes/interactive/components/themed-text.ts";
+import { ThemedText } from "../src/modes/interactive/components/widgets/themed-text.ts";
 import { initTheme, theme } from "../src/modes/interactive/theme/theme.ts";
 
 afterEach(() => {

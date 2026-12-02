@@ -2,8 +2,8 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import { DefaultResourceLoader } from "../src/core/resources/resource-loader.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 
 describe("DefaultResourceLoader malformed package.json handling (S01B1-002)", () => {
 	let tempDir: string;

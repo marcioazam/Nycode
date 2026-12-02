@@ -1,7 +1,7 @@
 import { fauxAssistantMessage } from "@nycode/ai";
 import { Container, Text } from "@nycode/tui";
 import { describe, expect, it, vi } from "vitest";
-import type { AgentSessionEvent } from "../../../../../src/core/agent-session.ts";
+import type { AgentSessionEvent } from "../../../../../src/core/agent-session/agent-session.ts";
 import { InteractiveMode } from "../../../../../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 import { createHarness, createTestUiContext } from "../../../harness.ts";

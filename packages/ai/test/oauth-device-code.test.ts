@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pollOAuthDeviceCodeFlow } from "../src/auth/oauth/device-code.ts";
+import { pollOAuthDeviceCodeFlow } from "../src/auth/oauth/device-code/device-code.ts";
 
 const neverAbortedSignal = new AbortController().signal;
 

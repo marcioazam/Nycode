@@ -14,17 +14,12 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { atomicWriteFile } from "../src/core/tools/atomic-write.ts";
-import { createFindTool } from "../src/core/tools/find.ts";
-import { OutputAccumulator } from "../src/core/tools/output-accumulator.ts";
+import { atomicWriteFile } from "../src/core/tools/file-mutation/atomic-write.ts";
+import { createWriteTool } from "../src/core/tools/file-mutation/write.ts";
+import { createFindTool } from "../src/core/tools/search/find.ts";
+import { OutputAccumulator } from "../src/core/tools/shell/output-accumulator.ts";
 import { DEFAULT_MAX_BYTES } from "../src/core/tools/truncate.ts";
-import { createWriteTool } from "../src/core/tools/write.ts";
-import {
-	ensureOutputDirSync,
-	getOutputDir,
-	sweepExpiredOutputFiles,
-	writeOutputFile,
-} from "../src/utils/output-files.ts";
+import { ensureOutputDirSync, getOutputDir, sweepExpiredOutputFiles, writeOutputFile } from "../src/fs/output-files.ts";
 
 let tempRoot: string | undefined;
 

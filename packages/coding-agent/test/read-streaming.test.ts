@@ -11,7 +11,7 @@ import {
 	formatNumberedLines,
 	type ReadOperations,
 	type ReadRange,
-} from "../src/core/tools/read.ts";
+} from "../src/core/tools/read/read.ts";
 import { DEFAULT_MAX_BYTES, formatSize, type TruncationResult, truncateHead } from "../src/core/tools/truncate.ts";
 
 // Runs when the read tool decodes a chunk: the file is open and partly read, so a test can change it mid-read.
@@ -316,7 +316,7 @@ describe("read tool streaming", () => {
 	it("reads a 200 MB line with a 64 MB heap", () => {
 		// A child process, so a regression that stores the whole line runs out of memory instead of passing.
 		const sourceResolverUrl = pathToFileURL(resolve(__dirname, "../src/experimental/source-resolver.ts")).href;
-		const readToolUrl = pathToFileURL(resolve(__dirname, "../src/core/tools/read.ts")).href;
+		const readToolUrl = pathToFileURL(resolve(__dirname, "../src/core/tools/read/read.ts")).href;
 		const script = `
 			import { createReadToolDefinition } from ${JSON.stringify(readToolUrl)};
 			// 64 KB chunks, as fs streams them: larger decoded strings live outside the V8 heap and its limit.

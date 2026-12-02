@@ -31,7 +31,7 @@ import type {
 	Model,
 	ProviderStreams,
 } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 
 function fakeAuthContext(env: Record<string, string>, files: string[] = []): AuthContext {

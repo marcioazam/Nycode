@@ -1,9 +1,9 @@
 import type { ResponseStreamEvent } from "openai/resources/responses/responses.js";
 import { describe, expect, it, vi } from "vitest";
-import { stream as streamOpenAIResponses } from "../src/api/openai-responses.ts";
-import { processResponsesStream } from "../src/api/openai-responses-shared.ts";
+import { stream as streamOpenAIResponses } from "../src/api/openai/openai-responses.ts";
+import { processResponsesStream } from "../src/api/openai/openai-responses-shared.ts";
 import type { Api, AssistantMessage, AssistantMessageEvent, Model } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 
 vi.mock("openai", () => {

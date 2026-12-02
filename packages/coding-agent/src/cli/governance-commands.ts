@@ -10,10 +10,10 @@ import * as path from "node:path";
 import { createInterface } from "node:readline";
 import chalk from "chalk";
 import { APP_NAME, CONFIG_DIR_NAME } from "../config.ts";
-import { getDefaultSessionDirPath } from "../core/session-manager.ts";
+import { getDefaultSessionDirPath } from "../core/session/session-manager.ts";
 import { managedMcpPath, managedSettingsFile } from "../extensions/_shared/settings/managed-settings.ts";
 import { doctorChecks, jsonCheck } from "../extensions/claude-compat/commands/skills/doctor.ts";
-import { resolvePath } from "../utils/paths.ts";
+import { resolvePath } from "../fs/paths.ts";
 
 export interface GovernanceCommandContext {
 	cwd: string;

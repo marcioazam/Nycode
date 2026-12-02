@@ -6,8 +6,8 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
-import { teclas } from "../folha/sheet.ts";
-import { ascii } from "../ui-visual/icons.ts";
+import { teclas } from "../sheet-dialogs/sheet.ts";
+import { ascii } from "../transcript-rendering/icons.ts";
 
 export const MAX_FILES = 300;
 export const MAX_FILE_BYTES = 128 * 1024 * 1024;

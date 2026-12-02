@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setKeybindings } from "@nycode/tui";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import type { ResolvedPaths } from "../src/core/package-manager.ts";
-import { InMemorySettingsStorage, SettingsManager } from "../src/core/settings-manager.ts";
-import { ConfigSelectorComponent } from "../src/modes/interactive/components/config-selector.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import type { ResolvedPaths } from "../src/core/resources/package-manager.ts";
+import { InMemorySettingsStorage, SettingsManager } from "../src/core/settings/settings-manager.ts";
+import { ConfigSelectorComponent } from "../src/modes/interactive/components/settings/config-selector.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 describe("config selector search", () => {
 	let tempDir: string;

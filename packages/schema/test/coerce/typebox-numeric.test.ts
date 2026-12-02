@@ -151,7 +151,7 @@ describe("Value.Convert.Boolean", () => {
 		Assert.IsEqual(result, {});
 	});
 	it("Should Convert 29", () => {
-		const value = [] as any[];
+		const value: unknown[] = [];
 		const result = Value.Convert(Type.Boolean(), value);
 		Assert.IsEqual(result, []);
 	});
@@ -265,7 +265,7 @@ describe("Value.Convert.Integer", () => {
 		Assert.IsEqual(result, {});
 	});
 	it("Should Convert 14", () => {
-		const value = [] as any[];
+		const value: unknown[] = [];
 		const result = Value.Convert(Type.Integer(), value);
 		Assert.IsEqual(result, []);
 	});

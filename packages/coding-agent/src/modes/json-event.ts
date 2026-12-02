@@ -1,7 +1,7 @@
 import type { AssistantMessage, Usage } from "@nycode/ai";
-import type { AgentSessionEvent } from "../core/agent-session.ts";
+import type { AgentSessionEvent } from "../core/agent-session/agent-session.ts";
 
-export type { SessionWritesLostEvent } from "../core/session-store/types.ts";
+export type { SessionWritesLostEvent } from "../core/session/store/types.ts";
 
 type WithoutPartial<T> = T extends { partial: unknown } ? Omit<T, "partial"> : T;
 

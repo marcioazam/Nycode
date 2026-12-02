@@ -7,4 +7,4 @@ export {
 	atomicWriteFile as atomicWriteFileAsync,
 	atomicWriteFileSync,
 	atomicWriteFileSync as atomicWriteFile,
-} from "../../../utils/atomic-write.ts";
+} from "../../../fs/atomic-write.ts";

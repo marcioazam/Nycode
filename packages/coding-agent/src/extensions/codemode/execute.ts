@@ -30,10 +30,10 @@ import { getCodemodeWorkerSpecifier, getQuickJSWasmPath } from "../../config.ts"
 import { hoistNestedImages, payloadPrelude, preflightPayloads } from "../../core/codemode/payloads.ts";
 import { callKey, SPECULATIVE_TOOLS, speculate, speculationHost } from "../../core/codemode/speculation.ts";
 import type { ExtensionToolContext, ToolNamespace } from "../../core/extensions/types.ts";
-import type { SessionEntry } from "../../core/session-manager.ts";
+import type { SessionEntry } from "../../core/session/session-manager.ts";
+import { combineUsage } from "../../core/session/usage-totals.ts";
 import { formatSize, sliceHead, sliceTail } from "../../core/tools/truncate.ts";
-import { combineUsage } from "../../core/usage-totals.ts";
-import { writeOutputFile } from "../../utils/output-files.ts";
+import { writeOutputFile } from "../../fs/output-files.ts";
 import { Bm25Ranker, createToolSearchDocument, DEFAULT_TOOL_SEARCH_LIMIT } from "../tool-search/tool.ts";
 import { blankLiterals, codemodePrecheckEnabled, precheckToolReads } from "./precheck.ts";
 import {

@@ -1,8 +1,8 @@
 import { setKeybindings } from "@nycode/tui";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import type { SessionInfo } from "../src/core/session-manager.ts";
-import { SessionSelectorComponent } from "../src/modes/interactive/components/session-selector.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import type { SessionInfo } from "../src/core/session/session-manager.ts";
+import { SessionSelectorComponent } from "../src/modes/interactive/components/session-selectors/session-selector.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 async function flushPromises(): Promise<void> {

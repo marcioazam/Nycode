@@ -4,9 +4,9 @@
 import type { AgentMessage } from "@nycode/agent-core";
 import { fauxAssistantMessage } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CacheBustTracker, prefixInjection } from "../../../src/core/cli-bridge/cache-bust.ts";
-import { mcpEnvFilterEnabled, sanitizeCliChildEnv } from "../../../src/core/cli-bridge/env.ts";
+import { mcpEnvFilterEnabled, sanitizeCliChildEnv } from "../../../src/core/exec/child-env.ts";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
+import { CacheBustTracker, prefixInjection } from "../../../src/core/prompt-cache/prefix-cache-guard.ts";
 import type { McpServerEntry } from "../../../src/extensions/mcp/config.ts";
 import { createDefaultTransport } from "../../../src/extensions/mcp/runtime/runtime.ts";
 import { createHarness, type Harness } from "../../suite/harness.ts";

@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { replaceControlCharacters } from "../ansi-text/ansi-text.ts";
-import { setKittyProtocolActive } from "../keyboard/keys.ts";
+import { setKittyProtocolActive } from "../keyboard/protocol/kitty-protocol.ts";
 import { isNativeModifierPressed } from "../native-modifiers.ts";
 import { getNativePlatformHelper } from "../native-platform.ts";
 import {

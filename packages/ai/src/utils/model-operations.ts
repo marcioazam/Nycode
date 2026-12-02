@@ -12,7 +12,7 @@ import type {
 	ModelType,
 	ModelTypeMap,
 } from "../types.ts";
-import { ModelsError } from "./models-error.ts";
+import { ModelsError } from "./errors/models-error.ts";
 
 /** The type of a model. Models without `type` are chat models. */
 export function getModelType(model: AnyModel): ModelType {

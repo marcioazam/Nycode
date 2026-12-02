@@ -1930,18 +1930,18 @@ Adding a new LLM provider requires changes across multiple files. The layered la
 - Add the provider name to `KnownProvider` (for example `"amazon-bedrock"`)
 - Add the options type to `ApiOptionsMap`
 
-#### 2. API Implementation (`src/api/<api-id>.ts`, only for a new API)
+#### 2. API Implementation (`src/api/<group>/<api-id>.ts`, only for a new API)
 
-Create a new API implementation file (for example `bedrock-converse-stream.ts`) that exports exactly `stream` and `streamSimple`, plus:
+Create a new API implementation file in its vendor directory (for example `bedrock/bedrock-converse-stream.ts`) that exports exactly `stream` and `streamSimple`, plus:
 
 - An options interface extending `StreamOptions` (for example `BedrockOptions`)
 - Message conversion functions to transform the `TranscriptContext` messages to provider format; read the prompt and tools from the transcript with `getInitialSystemMessage()`, `getCurrentTools()`, and `resolveTranscript()`
 - Tool conversion if the provider supports tools
 - Response parsing to emit standardized events (`text`, `tool_call`, `thinking`, `usage`, `stop`)
 
-Add a lazy wrapper `src/api/<api-id>.lazy.ts` (`<name>Api()` via `lazyApi()`) so providers can reference the implementation without importing its SDK. Add any root-level `export type` re-exports in `src/index.ts` that should remain available from `@nycode/ai`.
+Add a lazy wrapper `src/api/<group>/<api-id>.lazy.ts` (`<name>Api()` via `lazyApi()`) so providers can reference the implementation without importing its SDK. Add any root-level `export type` re-exports in `src/index.ts` that should remain available from `@nycode/ai`.
 
-#### 3. Model Catalog (`catalog/providers/<id>.ts`)
+#### 3. Model Catalog (`catalog/providers/<group>/<id>.ts`)
 
 - Add a provider definition and register it in `catalog/providers/index.ts`; see `catalog/README.md` for the build order and helpers
 - Map chat/tool-capable provider data to `Model`, image-generation data to `ImageModel`, and models.dev `type: "decision"` entries to `ClassifierModel`; hydration groups the ignored `src/providers/data/<id>.json` values by API while stable `src/providers/<id>.models.ts` wrappers derive exact model/API types directly from those JSON keys
@@ -1953,7 +1953,7 @@ Add a lazy wrapper `src/api/<api-id>.lazy.ts` (`<name>Api()` via `lazyApi()`) so
 - `createProvider()` wiring catalog + auth + the lazy API wrapper
 - Auth: `envApiKeyAuth` for standard key providers, a custom `ApiKeyAuth` for ambient auth (AWS profiles, ADC), `lazyOAuth` where an OAuth flow exists
 - Register the factory in `src/providers/all.ts`
-- If it is a new API: register it in the builtin list in `src/compat.ts`; the `./api/*` subpath export in `package.json` already covers the new module
+- If it is a new API: register it in the builtin list in `src/compat.ts` and add explicit `./api/<api-id>` and `./api/<api-id>.lazy` keys to `exports` in `package.json` (the `./api/*` subpath export covers only the files directly in `src/api/`)
 
 #### 5. Tests (`test/`)
 
@@ -1977,11 +1977,11 @@ For providers with non-standard auth (AWS, Google Vertex), create a utility like
 
 #### 6. Coding Agent Integration (`../coding-agent/`)
 
-Update `src/core/model-resolver.ts`:
+Update `src/core/models/model-resolver.ts`:
 
 - Add a default model ID for the provider in `defaultModelPerProvider`
 
-Update `src/cli/args.ts`:
+Update `src/cli/args/args.ts`:
 
 - Add environment variable documentation in the help text
 

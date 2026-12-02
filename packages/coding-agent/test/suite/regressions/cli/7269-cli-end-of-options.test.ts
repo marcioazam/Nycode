@@ -1,6 +1,6 @@
 import { fauxAssistantMessage } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
-import { parseArgs } from "../../../../src/cli/args.ts";
+import { parseArgs } from "../../../../src/cli/args/args.ts";
 import { createHarness, getUserTexts, type Harness } from "../../harness.ts";
 
 describe("issue #7269 CLI end-of-options delimiter", () => {

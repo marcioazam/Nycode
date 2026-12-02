@@ -1,5 +1,5 @@
-import { anthropicMessagesApi } from "../api/anthropic-messages.lazy.ts";
-import { typesafeSystemOneApi } from "../api/typesafe-system-one.lazy.ts";
+import { anthropicMessagesApi } from "../api/anthropic/anthropic-messages.lazy.ts";
+import { typesafeSystemOneApi } from "../api/system-one/typesafe-system-one.lazy.ts";
 import { envApiKeyAuth } from "../auth/helpers.ts";
 import { createProvider, type Provider } from "../models.ts";
 import { VERCEL_AI_GATEWAY_CLASSIFIER_MODELS, VERCEL_AI_GATEWAY_MODELS } from "./vercel-ai-gateway.models.ts";

@@ -18,7 +18,7 @@ vi.mock("@nycode/tui", async (importOriginal) => {
 	return { ...actual, ProcessTerminal: class {}, TuiMainScreen: FakeTui };
 });
 
-vi.mock("../src/modes/interactive/components/config-selector.ts", () => ({
+vi.mock("../src/modes/interactive/components/settings/config-selector.ts", () => ({
 	ConfigSelectorComponent: class {
 		constructor(...args: unknown[]) {
 			const onClose = args[4] as () => void;
@@ -35,9 +35,9 @@ vi.mock("../src/modes/interactive/theme/theme.ts", () => ({
 	stopThemeWatcher: () => {},
 }));
 
-import { selectConfig } from "../src/cli/config-selector.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import type { SettingsManager } from "../src/core/settings-manager.ts";
+import { selectConfig } from "../src/cli/startup-tui/config-selector.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import type { SettingsManager } from "../src/core/settings/settings-manager.ts";
 
 describe("selectConfig keybindings", () => {
 	let agentDir: string | undefined;

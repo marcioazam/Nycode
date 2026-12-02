@@ -1,5 +1,5 @@
-import { openAIDecisionsApi } from "../api/openai-decisions.lazy.ts";
-import { openAIResponsesApi } from "../api/openai-responses.lazy.ts";
+import { openAIDecisionsApi } from "../api/classifiers/openai-decisions.lazy.ts";
+import { openAIResponsesApi } from "../api/openai/openai-responses.lazy.ts";
 import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadOpenAIChatGPTOAuth } from "../auth/oauth/load.ts";
 import { createProvider, isModelType, type Provider } from "../models.ts";

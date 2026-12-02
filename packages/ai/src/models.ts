@@ -63,7 +63,7 @@ import type {
 	TranscriptContext,
 	Usage,
 } from "./types.ts";
-import { operationSignal, raceWithAbortSignal } from "./utils/abort.ts";
+import { operationSignal, raceWithAbortSignal } from "./utils/abort/abort.ts";
 import { type ClientIdentity, getOpenCodeSessionHeaders, mergeClientIdentity } from "./utils/identity.ts";
 import {
 	assertChatModel,

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { ToolRenderContext } from "../src/core/extensions/types.ts";
 import { type EditRenderState, editRenderers } from "../src/core/tools/renderers/edit.ts";
 import { initTheme, theme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 function createRenderContext(
 	args: { path: string; oldText: string; newText: string },

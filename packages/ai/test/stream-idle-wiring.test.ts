@@ -3,11 +3,11 @@
 import { readdirSync, readFileSync } from "node:fs";
 import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it, vi } from "vitest";
-import { stream as streamAnthropic } from "../src/api/anthropic-messages.ts";
-import { stream as streamNycodeMessages } from "../src/api/nycode-messages.ts";
+import { stream as streamAnthropic } from "../src/api/anthropic/anthropic-messages.ts";
+import { stream as streamNycodeMessages } from "../src/api/nycode/nycode-messages.ts";
 import { completeSimple, getModel, normalizeContext } from "../src/compat.ts";
 import type { Model } from "../src/types.ts";
-import { streamIdleTimeoutMsFromEnv, withEnvStreamIdleTimeout } from "../src/utils/stream-idle.ts";
+import { streamIdleTimeoutMsFromEnv, withEnvStreamIdleTimeout } from "../src/utils/stream/stream-idle.ts";
 
 const stalled = vi.hoisted(() => ({ chunks: [] as unknown[] }));
 
@@ -129,18 +129,20 @@ describe("NYCODE_STREAM_IDLE_MS in every streaming adapter", () => {
 
 	it("wraps each adapter's stream loop", () => {
 		const dir = new URL("../src/api/", import.meta.url);
-		const readers = readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".lazy.ts"));
+		const readers = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter(
+			(f) => f.endsWith(".ts") && !f.endsWith(".lazy.ts"),
+		);
 		const adapters = [
-			"anthropic-messages.ts",
-			"openai-completions.ts",
-			"openai-responses.ts",
-			"azure-openai-responses.ts",
-			"openai-codex-responses.ts",
-			"google-generative-ai.ts",
-			"google-vertex.ts",
-			"bedrock-converse-stream.ts",
-			"mistral-conversations.ts",
-			"nycode-messages.ts",
+			"anthropic/anthropic-messages.ts",
+			"openai/openai-completions.ts",
+			"openai/openai-responses.ts",
+			"azure/azure-openai-responses.ts",
+			"openai-codex/openai-codex-responses.ts",
+			"google/google-generative-ai.ts",
+			"google/google-vertex.ts",
+			"bedrock/bedrock-converse-stream.ts",
+			"mistral/mistral-conversations.ts",
+			"nycode/nycode-messages.ts",
 		];
 		for (const file of adapters) {
 			expect(readers).toContain(file);

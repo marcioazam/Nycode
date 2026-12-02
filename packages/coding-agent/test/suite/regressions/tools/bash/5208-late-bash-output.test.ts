@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type BashOperations, createBashTool } from "../../../../../src/core/tools/bash.ts";
+import { type BashOperations, createBashTool } from "../../../../../src/core/tools/shell/bash.ts";
 
 function getTextOutput(result: { content?: Array<{ type: string; text?: string }> }): string {
 	return (

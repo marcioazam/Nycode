@@ -1,6 +1,6 @@
 import { Container } from "@nycode/tui";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { AgentSessionRuntimeDiagnostic } from "../../../../src/core/agent-session-services.ts";
+import type { AgentSessionRuntimeDiagnostic } from "../../../../src/core/agent-session/agent-session-services.ts";
 import { InteractiveMode } from "../../../../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 import { createHarness } from "../../harness.ts";

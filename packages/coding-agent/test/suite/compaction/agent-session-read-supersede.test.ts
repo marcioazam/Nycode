@@ -9,7 +9,7 @@ import {
 	READ_SUPERSEDE_IDLE_MS,
 	SUPERSEDED_NOTICE,
 	shouldPruneReads,
-} from "../../../src/core/compaction/tool-result-pruning.ts";
+} from "../../../src/core/compaction/pruning/read-supersede-and-shake.ts";
 import { createHarness } from "../harness.ts";
 
 afterEach(() => vi.unstubAllEnvs());

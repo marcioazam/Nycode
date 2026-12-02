@@ -10,7 +10,7 @@ import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "..
 import { runReadonlyAudit } from "../../core/goal/auditor.ts";
 import { goalPrecheck } from "../../core/goal/checks.ts";
 import { isVerifyTrusted, trustVerifyCommand } from "../../core/goal/verify.ts";
-import { experimentalEnabled } from "../../core/settings-nycode.ts";
+import { experimentalEnabled } from "../../core/settings/settings-nycode.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
 import { isSubagentPhaseEvent, SUBAGENT_CHANNEL } from "../_shared/events/subagent-events.ts";

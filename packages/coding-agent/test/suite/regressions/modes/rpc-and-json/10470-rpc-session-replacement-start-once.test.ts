@@ -9,10 +9,10 @@ import {
 	createAgentSessionFromServices,
 	createAgentSessionRuntime,
 	createAgentSessionServices,
-} from "../../../../../src/core/agent-session-runtime.ts";
-import { AuthStorage } from "../../../../../src/core/auth-storage.ts";
-import { ModelRuntime } from "../../../../../src/core/model-runtime.ts";
-import { SessionManager } from "../../../../../src/core/session-manager.ts";
+} from "../../../../../src/core/agent-session/agent-session-runtime.ts";
+import { AuthStorage } from "../../../../../src/core/auth/auth-storage.ts";
+import { ModelRuntime } from "../../../../../src/core/models/model-runtime.ts";
+import { SessionManager } from "../../../../../src/core/session/session-manager.ts";
 import type { ExtensionAPI } from "../../../../../src/index.ts";
 import { runRpcMode } from "../../../../../src/modes/rpc/rpc-mode.ts";
 
@@ -23,7 +23,7 @@ const rpcIo = vi.hoisted(() => ({
 	lineHandler: undefined as ((line: string) => void) | undefined,
 }));
 
-vi.mock("../../../src/core/output-guard.js", () => ({
+vi.mock("../../../../../src/core/lifecycle/output-guard.js", () => ({
 	flushRawStdout: vi.fn(async () => {}),
 	takeOverStdout: vi.fn(),
 	waitForRawStdoutBackpressure: vi.fn(async () => {}),
@@ -32,9 +32,9 @@ vi.mock("../../../src/core/output-guard.js", () => ({
 	},
 }));
 
-vi.mock("../../../src/modes/interactive/theme/theme.js", () => ({ theme: {} }));
+vi.mock("../../../../../src/modes/interactive/theme/theme.js", () => ({ theme: {} }));
 
-vi.mock("../../../src/modes/rpc/jsonl.js", () => ({
+vi.mock("../../../../../src/modes/rpc/jsonl.js", () => ({
 	attachJsonlLineReader: vi.fn((_stream: NodeJS.ReadableStream, onLine: (line: string) => void) => {
 		rpcIo.lineHandler = onLine;
 		return () => {

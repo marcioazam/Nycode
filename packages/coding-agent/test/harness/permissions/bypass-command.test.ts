@@ -7,7 +7,7 @@ import { Key } from "@nycode/tui";
 import { afterEach, beforeEach, test } from "vitest";
 import bypass from "../../../src/core/permissions/bypass-command.ts";
 import { isBypassOn, setBypassDisabledByCli, setBypassState } from "../../../src/core/permissions/bypass-state.ts";
-import { SettingsManager } from "../../../src/core/settings-manager.ts";
+import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
 import { setManagedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
 
 const VAR = "NYCODE_BYPASS_PERMISSIONS";

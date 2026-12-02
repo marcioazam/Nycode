@@ -1,14 +1,14 @@
 import { setKeybindings, type TUI } from "@nycode/tui";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import { LoginDialogComponent } from "../src/modes/interactive/components/login-dialog.ts";
+import { openBrowser } from "../src/browser/open-browser.ts";
+import { copyToClipboard } from "../src/clipboard/clipboard.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import { LoginDialogComponent } from "../src/modes/interactive/components/login/login-dialog.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
-import { copyToClipboard } from "../src/utils/clipboard.ts";
-import { openBrowser } from "../src/utils/open-browser.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
-vi.mock("../src/utils/clipboard.ts", () => ({ copyToClipboard: vi.fn() }));
-vi.mock("../src/utils/open-browser.ts", () => ({ openBrowser: vi.fn() }));
+vi.mock("../src/clipboard/clipboard.ts", () => ({ copyToClipboard: vi.fn() }));
+vi.mock("../src/browser/open-browser.ts", () => ({ openBrowser: vi.fn() }));
 
 const device = { userCode: "ABCD-EFGH", verificationUri: "https://example.com/device" };
 

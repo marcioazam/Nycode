@@ -2,7 +2,7 @@
 
 import type { AgentMessage } from "@nycode/agent-core";
 import type { AssistantMessage, TextContent } from "@nycode/ai";
-import type { SessionEntry } from "../../core/session-manager.ts";
+import type { SessionEntry } from "../../core/session/session-manager.ts";
 import { CANCELLED, HOLD } from "./render/done-view.ts";
 
 /** Plan progress for other extensions (agents correlate their runs with the open step): {executing, step?, done, total}, `step` = first open step; published only when it changes. */

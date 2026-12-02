@@ -7,7 +7,7 @@ import {
 	type ModelRoute,
 	type ModelRouteRequest,
 	VIRTUAL_MODEL_STATE_ENTRY,
-} from "../../../src/core/virtual-models.ts";
+} from "../../../src/core/models/virtual-models.ts";
 import { createHarness, type Harness, type HarnessOptions } from "../harness.ts";
 
 const echoTool: AgentTool = {

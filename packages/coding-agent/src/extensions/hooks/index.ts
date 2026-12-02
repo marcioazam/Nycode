@@ -97,11 +97,11 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { isBareMode } from "../../cli/args/bare-mode.ts";
 import { getAgentDir } from "../../config.ts";
-import { exportResourcesRoot } from "../../core/builtin-resources.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import { readGlobalSettings } from "../../core/permissions/global-settings.ts";
-import { isBareMode } from "../../utils/bare-mode.ts";
+import { exportResourcesRoot } from "../../core/resources/builtin-resources.ts";
 import { INSTRUCTIONS_CHANNEL, isInstructionLoadEvent } from "../_shared/events/instruction-events.ts";
 import { isMcpToolAliases, MCP_TOOLS_CHANNEL } from "../_shared/events/mcp-alias.ts";
 import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";

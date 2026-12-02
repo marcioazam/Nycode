@@ -5,7 +5,7 @@ import { generateImages } from "../src/images.ts";
 import { registerImagesApiProvider } from "../src/images-api-registry.ts";
 import { createModels, createProvider } from "../src/models.ts";
 import type { DeferredHandle, ImageModel, ImagesContext, Model, ProviderRequestOptions } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 
 const telemetry: TelemetrySpan = NOOP_TELEMETRY_CONTEXT;

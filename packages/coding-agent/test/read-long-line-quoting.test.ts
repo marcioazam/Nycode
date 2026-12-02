@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { createReadToolDefinition } from "../src/core/tools/read.ts";
+import { createReadToolDefinition } from "../src/core/tools/read/read.ts";
 import { DEFAULT_MAX_BYTES } from "../src/core/tools/truncate.ts";
 
 describe("coding-agent read tool long-line diagnostic shell quoting (S04R1-1)", () => {

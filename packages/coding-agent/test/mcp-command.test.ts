@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { ProjectTrustStore } from "../src/core/trust-manager.ts";
+import { ProjectTrustStore } from "../src/core/trust/trust-manager.ts";
 import { setManagedSettingsPath } from "../src/extensions/_shared/settings/managed-settings.ts";
 import { runMcpCommand } from "../src/extensions/mcp/cli/cli.ts";
 import { startOAuthMcpServer } from "./suite/mcp/mcp-oauth-server.ts";

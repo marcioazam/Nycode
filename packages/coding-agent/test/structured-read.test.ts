@@ -8,7 +8,7 @@ import { readArchive } from "../src/core/structured-read/archive.ts";
 import { parseStructuredPath } from "../src/core/structured-read/index.ts";
 import { parsePath, queryJson } from "../src/core/structured-read/json-query.ts";
 import { readSqlite } from "../src/core/structured-read/sqlite.ts";
-import { createReadTool } from "../src/core/tools/read.ts";
+import { createReadTool } from "../src/core/tools/read/read.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 

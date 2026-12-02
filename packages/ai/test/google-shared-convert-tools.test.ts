@@ -1,12 +1,12 @@
 import type { GenerateContentParameters } from "@google/genai";
 import { describe, expect, it } from "vitest";
-import { streamSimple as streamSimpleGoogle } from "../src/api/google-generative-ai.ts";
+import { streamSimple as streamSimpleGoogle } from "../src/api/google/google-generative-ai.ts";
 import {
 	convertTools,
 	resolveGoogleFunctionCallingMode,
 	supportsGoogleStrictToolSampling,
-} from "../src/api/google-shared.ts";
-import { streamSimple as streamSimpleVertex } from "../src/api/google-vertex.ts";
+} from "../src/api/google/google-shared.ts";
+import { streamSimple as streamSimpleVertex } from "../src/api/google/google-vertex.ts";
 import type { GoogleCompat, Model, Tool } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 

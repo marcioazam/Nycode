@@ -1,8 +1,8 @@
 // node --experimental-strip-types --test ~/.nycode/agent/extensions/ui/test/terminal.test.ts
 import assert from "node:assert/strict";
 import { afterAll, test, vi } from "vitest";
+import { tique } from "../../../../src/extensions/transcript-rendering/motion/motion.ts";
 import terminal, { baseTitle, lastFocus, parseFocus, titleFor } from "../../../../src/extensions/ui/terminal.ts";
-import { tique } from "../../../../src/extensions/ui-visual/motion/motion.ts";
 
 delete process.env.NYCODE_SUBAGENT; // o próprio teste pode rodar dentro de um subagente
 

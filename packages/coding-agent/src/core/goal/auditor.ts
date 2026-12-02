@@ -4,12 +4,12 @@
 // secret reads, and the verdict is the exact last line (<approved/> or <disapproved/>); anything else is no verdict.
 import { Agent, type AgentTool } from "@nycode/agent-core";
 import type { Api, AssistantMessage, Model } from "@nycode/ai";
-import type { ModelRegistry } from "../model-registry.ts";
+import type { ModelRegistry } from "../models/model-registry.ts";
 import { decide } from "../permissions/guard/decide.ts";
-import { createFindTool } from "../tools/find.ts";
-import { createGrepTool } from "../tools/grep.ts";
-import { createLsTool } from "../tools/ls.ts";
-import { createReadTool } from "../tools/read.ts";
+import { createReadTool } from "../tools/read/read.ts";
+import { createFindTool } from "../tools/search/find.ts";
+import { createGrepTool } from "../tools/search/grep.ts";
+import { createLsTool } from "../tools/search/ls.ts";
 
 /** A verdict like the evaluator's. */
 export interface AuditVerdict {

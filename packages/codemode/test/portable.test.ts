@@ -106,10 +106,15 @@ describe("RemoteCodemodeSandbox", () => {
 	});
 
 	it("applies the remote's memory limit when the request asks for none a VM can have", async () => {
-		// QuickJS truncates to an integer and reads 0 as no limit: 0, NaN and 0.5 lift it, and a negative number is huge.
-		for (const memoryLimitBytes of [0, 0.5, -1, Number.NaN]) {
+		// QuickJS truncates to an integer and reads 0 as no limit: 0, NaN and 0.5 lift it, a negative number or one past
+		// 32 bits wraps around. The sandbox refuses such a limit, so the request is forged on the way to the remote.
+		for (const memoryLimitBytes of [0, 0.5, -1, Number.NaN, 2 ** 32 + 1000]) {
 			const { remote } = recordingRemote({ maxMemoryLimitBytes: 8 * 1024 * 1024 });
-			const sandbox = new RemoteCodemodeSandbox({ remote: () => remote, memoryLimitBytes });
+			const forged: CodemodeRemote = {
+				execute: (request, exchange) =>
+					remote.execute({ ...request, data: { ...request.data, memoryLimitBytes } }, exchange),
+			};
+			const sandbox = new RemoteCodemodeSandbox({ remote: () => forged });
 			const result = await sandbox.execute(
 				"const parts = []; for (let i = 0; i < 32; i++) parts.push('x'.repeat(1 << 20) + i); return parts.length",
 			);

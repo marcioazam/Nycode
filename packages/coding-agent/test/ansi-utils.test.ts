@@ -6,7 +6,7 @@ import {
 	sanitizeDiffDisplayText,
 	splitIncompleteAnsiSuffix,
 	stripAnsi,
-} from "../src/utils/ansi.ts";
+} from "../src/text/ansi.ts";
 
 function referenceAnsiRegex(): RegExp {
 	const ST = "(?:\\u0007|\\u001B\\u005C|\\u009C)";

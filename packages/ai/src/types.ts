@@ -1,14 +1,14 @@
 import type { TelemetrySpan } from "@nycode/telemetry";
-import type { AnthropicOptions } from "./api/anthropic-messages.ts";
-import type { AzureOpenAIResponsesOptions } from "./api/azure-openai-responses.ts";
-import type { BedrockOptions } from "./api/bedrock-converse-stream.ts";
-import type { GoogleOptions } from "./api/google-generative-ai.ts";
-import type { GoogleVertexOptions } from "./api/google-vertex.ts";
-import type { MistralOptions } from "./api/mistral-conversations.ts";
-import type { NycodeMessagesOptions } from "./api/nycode-messages.ts";
-import type { OpenAICodexResponsesOptions } from "./api/openai-codex-responses.ts";
-import type { OpenAICompletionsOptions } from "./api/openai-completions.ts";
-import type { OpenAIResponsesOptions } from "./api/openai-responses.ts";
+import type { AnthropicOptions } from "./api/anthropic/anthropic-messages.ts";
+import type { AzureOpenAIResponsesOptions } from "./api/azure/azure-openai-responses.ts";
+import type { BedrockOptions } from "./api/bedrock/bedrock-converse-stream.ts";
+import type { GoogleOptions } from "./api/google/google-generative-ai.ts";
+import type { GoogleVertexOptions } from "./api/google/google-vertex.ts";
+import type { MistralOptions } from "./api/mistral/mistral-conversations.ts";
+import type { NycodeMessagesOptions } from "./api/nycode/nycode-messages.ts";
+import type { OpenAICompletionsOptions } from "./api/openai/openai-completions.ts";
+import type { OpenAIResponsesOptions } from "./api/openai/openai-responses.ts";
+import type { OpenAICodexResponsesOptions } from "./api/openai-codex/openai-codex-responses.ts";
 import type {
 	AnthropicMessagesCompat,
 	BedrockCompat,
@@ -28,9 +28,9 @@ import type {
 	ThinkingLevel,
 	ThinkingLevelMap,
 } from "./providers/model-schema.ts";
-import type { AssistantMessageDiagnostic } from "./utils/diagnostics.ts";
-import type { AssistantMessageEventStream } from "./utils/event-stream.ts";
+import type { AssistantMessageDiagnostic } from "./utils/errors/diagnostics.ts";
 import type { ClientIdentity } from "./utils/identity.ts";
+import type { AssistantMessageEventStream } from "./utils/stream/event-stream.ts";
 
 export type {
 	AnthropicAllowedFallbackModel,
@@ -61,7 +61,7 @@ export type {
 	ThinkingLevel,
 	ThinkingLevelMap,
 } from "./providers/model-schema.ts";
-export type { AssistantMessageEventStream } from "./utils/event-stream.ts";
+export type { AssistantMessageEventStream } from "./utils/stream/event-stream.ts";
 
 export type KnownApi =
 	| "openai-completions"

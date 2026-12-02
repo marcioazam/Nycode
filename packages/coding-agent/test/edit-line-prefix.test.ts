@@ -1,7 +1,7 @@
 // Line-number prefixes copied into an edit (NYCODE_EDIT_MATCHERS, ZCode audit finding 24).
 import { describe, expect, it, vi } from "vitest";
-import { createEditTool } from "../src/core/tools/edit.ts";
-import { stripLineNumberPrefixes } from "../src/core/tools/edit-line-prefix.ts";
+import { createEditTool } from "../src/core/tools/file-mutation/edit.ts";
+import { stripLineNumberPrefixes } from "../src/core/tools/file-mutation/edit-line-prefix.ts";
 
 const content = "function f() {\n\treturn 1;\n}\n";
 

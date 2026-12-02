@@ -1,11 +1,11 @@
 import type { AssistantMessage } from "@nycode/ai";
 import type { TuiMouseEvent } from "@nycode/tui";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { AssistantMessageComponent } from "../src/modes/interactive/components/assistant-message.ts";
-import { UserMessageComponent } from "../src/modes/interactive/components/user-message.ts";
+import { AssistantMessageComponent } from "../src/modes/interactive/components/messages/assistant-message.ts";
+import { UserMessageComponent } from "../src/modes/interactive/components/messages/user-message.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
-import * as syntaxHighlight from "../src/utils/syntax-highlight.ts";
+import * as syntaxHighlight from "../src/syntax-highlight/syntax-highlight.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 const OSC133_ZONE_START = "\x1b]133;A\x07";
 const OSC133_ZONE_END = "\x1b]133;B\x07";

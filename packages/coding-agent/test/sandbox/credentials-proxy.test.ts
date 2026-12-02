@@ -13,7 +13,7 @@ import { EgressProxy, type SandboxViolation } from "../../src/core/sandbox/egres
 import { probeLinuxBwrap } from "../../src/core/sandbox/linux-bwrap.ts";
 import { SandboxRuntime } from "../../src/core/sandbox/runtime.ts";
 import { createSelfSignedCa, EphemeralTlsCa, issueSignedLeafCert } from "../../src/core/sandbox/tls-ca.ts";
-import { createLocalBashOperations } from "../../src/core/tools/bash.ts";
+import { createLocalBashOperations } from "../../src/core/tools/shell/bash.ts";
 
 const tempDirs: string[] = [];
 const activeRuntimes: SandboxRuntime[] = [];

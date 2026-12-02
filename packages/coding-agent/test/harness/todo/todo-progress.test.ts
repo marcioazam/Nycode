@@ -8,7 +8,7 @@ import { PlanSection } from "../../../src/extensions/plan-mode/section.ts";
 import { todoRowsProgress, todosToItems } from "../../../src/extensions/plan-mode/utils.ts";
 import todoExtension from "../../../src/extensions/todo/index.ts";
 import { todoProgress } from "../../../src/extensions/todo/status.ts";
-import { todoLinha } from "../../../src/extensions/ui-visual/motion/chrome.ts";
+import { todoLinha } from "../../../src/extensions/transcript-rendering/motion/chrome.ts";
 import type { Loose } from "../plan-mode/support.ts";
 
 vi.hoisted(() => {

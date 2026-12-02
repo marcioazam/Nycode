@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildSeccompSocketFilter, probeLinuxBwrap } from "../../src/core/sandbox/linux-bwrap.ts";
 import { SandboxRuntime, SandboxUnavailableError } from "../../src/core/sandbox/runtime.ts";
-import { createLocalBashOperations } from "../../src/core/tools/bash.ts";
+import { createLocalBashOperations } from "../../src/core/tools/shell/bash.ts";
 
 const tempDirs: string[] = [];
 const activeRuntimes: SandboxRuntime[] = [];

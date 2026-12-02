@@ -1,9 +1,9 @@
 import type { ResponseStreamEvent } from "openai/resources/responses/responses.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { streamSimple as streamOpenAICodexResponses } from "../src/api/openai-codex-responses.ts";
-import { processResponsesStream } from "../src/api/openai-responses-shared.ts";
+import { processResponsesStream } from "../src/api/openai/openai-responses-shared.ts";
+import { streamSimple as streamOpenAICodexResponses } from "../src/api/openai-codex/openai-codex-responses.ts";
 import type { AssistantMessage, Model } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 
 afterEach(() => {

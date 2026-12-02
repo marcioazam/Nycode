@@ -20,14 +20,14 @@ Read the cited line there only when a rule is disputed.
 - Width: `visibleWidth`, `truncateToWidth`, `wrapTextWithAnsi`, `sliceByColumn` in `packages/tui/src/ansi-text/ansi-text.ts`.
   Never `string.length` or `padEnd` for layout: cells and grapheme clusters differ from UTF-16 units (P-U1, P-U4).
 - Keys: `TUI_KEYBINDINGS` (`packages/tui/src/keyboard/keybindings.ts`) and `KEYBINDINGS`
-  (`packages/coding-agent/src/core/keybindings.ts`). A new shortcut is a default there, never a hardcoded key check.
+  (`packages/coding-agent/src/core/keybindings/keybindings.ts`). A new shortcut is a default there, never a hardcoded key check.
 - Color: theme tokens in `packages/coding-agent/src/modes/interactive/theme/theme-tokens.ts` (`THEME_TOKENS`); themes are
   the JSON files beside it (`tokyo-night` default, `mono` under `NO_COLOR`). Use a token, never a raw ANSI color.
 - Motion: new animation goes through `movimento()` in `packages/coding-agent/src/extensions/ui/a11y.ts` (`/movimento`,
   setting `terminal.reducedMotion`, `NYCODE_REDUCED_MOTION`). Older paths check on their own: the fleet panel
   (`src/extensions/subagent/fleet-ui/style/palette.ts`, `motionEnabled`) and `Loader`
   (`packages/tui/src/components/loader.ts`), which animates unconditionally.
-- Spinner (owner rule, 2026-11-20): the braille spinner belongs to the composer (`src/extensions/ui-visual/working.ts`);
+- Spinner (owner rule, 2026-11-20): the braille spinner belongs to the composer (`src/extensions/transcript-rendering/working.ts`);
   cards and blocks use a static mark or a color change. Existing exceptions include, not as a precedent: `Loader`,
   `BorderedLoader` and `CancellableLoader` users (the bash card, `/btw`, bug report, session share) and the terminal
   title (`src/extensions/ui/terminal.ts`). Find the current `Loader` users with `rg -n "new (Bordered|Cancellable)?Loader\(" packages/*/src`; the title glyph

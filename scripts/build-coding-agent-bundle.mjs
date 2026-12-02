@@ -141,10 +141,10 @@ for (const entry of [
 	join(codingAgentDistDir, "cli.js"),
 	join(codingAgentDistDir, "index.js"),
 	join(codingAgentDistDir, "rpc-entry.js"),
-	join(codingAgentDistDir, "utils", "image-resize-worker.js"),
+	join(codingAgentDistDir, "image", "resize", "image-resize-worker.js"),
 	join(codingAgentDistDir, "extensions", "codemode", "worker.js"),
-	join(aiDistDir, "api", "bedrock-converse-stream.js"),
-	join(aiDistDir, "auth", "oauth", "anthropic.js"),
+	join(aiDistDir, "api", "bedrock", "bedrock-converse-stream.js"),
+	join(aiDistDir, "auth", "oauth", "authorization-code", "anthropic.js"),
 ]) {
 	if (!existsSync(entry)) {
 		throw new Error(`Bundle input is missing: ${relative(repoRoot, entry)}. Build the workspace packages first.`);
@@ -167,9 +167,15 @@ const mainResult = await build({
 	splitting: true,
 });
 
-const bedrockLoaderOutput = findContainingOutput(mainResult.metafile, "packages/ai/dist/api/bedrock-converse-stream.lazy.js");
+const bedrockLoaderOutput = findContainingOutput(
+	mainResult.metafile,
+	"packages/ai/dist/api/bedrock/bedrock-converse-stream.lazy.js",
+);
 const oauthLoaderOutput = findContainingOutput(mainResult.metafile, "packages/ai/dist/auth/oauth/load.js");
-const imageResizeOutput = findContainingOutput(mainResult.metafile, "packages/coding-agent/dist/utils/image-resize.js");
+const imageResizeOutput = findContainingOutput(
+	mainResult.metafile,
+	"packages/coding-agent/dist/image/resize/image-resize.js",
+);
 const configOutput = findContainingOutput(mainResult.metafile, "packages/coding-agent/dist/config.js");
 if (dirname(bedrockLoaderOutput) !== dirname(oauthLoaderOutput)) {
 	throw new Error("Bedrock and OAuth lazy loaders were emitted into different directories");
@@ -177,19 +183,20 @@ if (dirname(bedrockLoaderOutput) !== dirname(oauthLoaderOutput)) {
 
 // These implementations are reached through variable-specifier imports or a
 // worker URL, so the main bundle cannot follow them. Emit one self-contained
-// file per implementation beside the code that resolves it.
+// file per implementation beside the code that resolves it. A key is the path that code asks for, relative to
+// its own chunk: load.ts imports the OAuth flows from its subdirectories.
 const lazyEntryPoints = {
-	anthropic: join(aiDistDir, "auth", "oauth", "anthropic.js"),
-	"bedrock-converse-stream": join(aiDistDir, "api", "bedrock-converse-stream.js"),
-	"github-copilot": join(aiDistDir, "auth", "oauth", "github-copilot.js"),
-	"image-resize-worker": join(codingAgentDistDir, "utils", "image-resize-worker.js"),
-	"kimi-coding": join(aiDistDir, "auth", "oauth", "kimi-coding.js"),
-	meta: join(aiDistDir, "auth", "oauth", "meta.js"),
-	"openai-chatgpt": join(aiDistDir, "auth", "oauth", "openai-chatgpt.js"),
+	"authorization-code/anthropic": join(aiDistDir, "auth", "oauth", "authorization-code", "anthropic.js"),
+	"authorization-code/openai-chatgpt": join(aiDistDir, "auth", "oauth", "authorization-code", "openai-chatgpt.js"),
+	"authorization-code/openrouter": join(aiDistDir, "auth", "oauth", "authorization-code", "openrouter.js"),
+	"bedrock-converse-stream": join(aiDistDir, "api", "bedrock", "bedrock-converse-stream.js"),
+	"device-code/github-copilot": join(aiDistDir, "auth", "oauth", "device-code", "github-copilot.js"),
+	"device-code/kimi-coding": join(aiDistDir, "auth", "oauth", "device-code", "kimi-coding.js"),
+	"device-code/meta": join(aiDistDir, "auth", "oauth", "device-code", "meta.js"),
+	"device-code/xai": join(aiDistDir, "auth", "oauth", "device-code", "xai.js"),
+	"image-resize-worker": join(codingAgentDistDir, "image", "resize", "image-resize-worker.js"),
 	"openai-codex": join(aiDistDir, "auth", "oauth", "openai-codex.js"),
-	openrouter: join(aiDistDir, "auth", "oauth", "openrouter.js"),
 	radius: join(aiDistDir, "auth", "oauth", "radius.js"),
-	xai: join(aiDistDir, "auth", "oauth", "xai.js"),
 };
 
 // Every OAuth flow loaded through importOAuthModule() must have a lazy entry,
@@ -203,7 +210,7 @@ for (const match of oauthLoadSource.matchAll(/importOAuthModule\("\.\/([^"]+)\.t
 
 const lazyResult = await build({
 	...commonBuildOptions(),
-	entryNames: "[name]",
+	entryNames: "[dir]/[name]",
 	entryPoints: lazyEntryPoints,
 	outdir: dirname(bedrockLoaderOutput),
 	splitting: false,

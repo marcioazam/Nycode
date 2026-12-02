@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChatModel, ProviderContext } from "../catalog/define.ts";
-import azure from "../catalog/providers/azure.ts";
+import azure from "../catalog/providers/openai/azure.ts";
 
 const openAiModel: ChatModel = {
 	id: "gpt-6-sol",

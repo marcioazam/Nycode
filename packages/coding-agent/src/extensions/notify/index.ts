@@ -9,8 +9,8 @@
 
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
-import { ligarAvisos } from "../../modes/interactive/avisos/index.ts";
+import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
+import { ligarAvisos } from "../../modes/interactive/notices/index.ts";
 import { todoProgress } from "../todo/status.ts";
 import { type Config, caminhoAvisos, canalEfetivo, carregar, type Evento, gravar } from "./config.ts";
 import { corpo, criarNotificador, type Info } from "./notificar.ts";

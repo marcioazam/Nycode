@@ -11,8 +11,8 @@ import {
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
 import type { EditorFactory } from "../src/core/extensions/types.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import { CustomEditor } from "../src/modes/interactive/components/custom-editor.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import { CustomEditor } from "../src/modes/interactive/components/input-area/custom-editor.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { getEditorTheme, initTheme, type Theme } from "../src/modes/interactive/theme/theme.ts";
 

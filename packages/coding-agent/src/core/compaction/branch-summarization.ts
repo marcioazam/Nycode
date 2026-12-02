@@ -14,13 +14,13 @@ import {
 	createBranchSummaryMessage,
 	createCompactionSummaryMessage,
 	createCustomMessage,
-} from "../messages.ts";
+} from "../session/messages.ts";
 import {
 	type ContextEditEntry,
 	projectContextEntry,
 	type ReadonlySessionManager,
 	type SessionEntry,
-} from "../session-manager.ts";
+} from "../session/session-manager.ts";
 import { completeSummarization, estimateTokens, getSummarizationFailure } from "./compaction.ts";
 import {
 	computeFileLists,
@@ -30,7 +30,7 @@ import {
 	formatFileOperations,
 	SUMMARIZATION_SYSTEM_PROMPT,
 	serializeConversation,
-} from "./utils.ts";
+} from "./summary/summarization-input.ts";
 
 // ============================================================================
 // Types
@@ -51,7 +51,7 @@ export interface BranchSummaryDetails {
 	modifiedFiles: string[];
 }
 
-export type { FileOperations } from "./utils.ts";
+export type { FileOperations } from "./summary/summarization-input.ts";
 
 export interface BranchPreparation {
 	/** Messages extracted for summarization, in chronological order */

@@ -1,7 +1,7 @@
 /** /insights e /recap (determinísticos, sem modelo). /focus não existe: só há alternância de saída de ferramentas, que não é focus view. */
 import type { ExtensionAPI, ExtensionCommandContext } from "../../../../core/extensions/types.ts";
-import type { SessionEntry } from "../../../../core/session-manager.ts";
-import { getTotalSessionUsage } from "../../../../core/usage-totals.ts";
+import type { SessionEntry } from "../../../../core/session/session-manager.ts";
+import { getTotalSessionUsage } from "../../../../core/session/usage-totals.ts";
 
 type Ctx = Pick<ExtensionCommandContext, "ui" | "sessionManager">;
 interface Msg {

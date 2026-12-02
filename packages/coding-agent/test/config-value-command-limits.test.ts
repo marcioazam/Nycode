@@ -7,7 +7,7 @@ import {
 	clearConfigValueCache,
 	resolveConfigValue,
 	resolveConfigValueUncached,
-} from "../src/core/resolve-config-value.ts";
+} from "../src/core/auth/resolve-config-value.ts";
 
 describe.skipIf(process.platform === "win32")("`!cmd` config value limits", () => {
 	let dir: string;

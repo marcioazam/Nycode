@@ -13,7 +13,7 @@ import {
 	SessionManager,
 	type SessionMessageEntry,
 	type SessionTreeNode,
-} from "../src/core/session-manager.ts";
+} from "../src/core/session/session-manager.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 interface ViewerTreeNode {

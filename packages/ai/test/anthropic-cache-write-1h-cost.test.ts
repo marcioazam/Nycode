@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
-import { stream as streamAnthropic } from "../src/api/anthropic-messages.ts";
+import { stream as streamAnthropic } from "../src/api/anthropic/anthropic-messages.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 
 function createSseResponse(events: Array<{ event: string; data: string }>): Response {

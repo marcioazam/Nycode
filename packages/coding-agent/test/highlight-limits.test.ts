@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exceedsHighlightLimits, highlight } from "../src/utils/syntax-highlight.ts";
+import { exceedsHighlightLimits, highlight } from "../src/syntax-highlight/syntax-highlight.ts";
 
 // Audit 38: huge code or very long lines are shown uncolored instead of stalling highlight.js.
 describe("syntax highlight limits", () => {

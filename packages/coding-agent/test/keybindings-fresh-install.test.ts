@@ -6,7 +6,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../src/config.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
 import claudeCompatExtension from "../src/extensions/claude-compat/index.ts";
 import { mergeKeybindings } from "../src/extensions/claude-compat/shortcuts.ts";
 import diagnosticoExtension from "../src/extensions/diagnostico/index.ts";

@@ -1,6 +1,8 @@
 import { zstdDecompressSync } from "node:zlib";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { streamSimple as streamSimpleOpenAICompletions } from "../src/api/openai/openai-completions.ts";
+import { streamSimple as streamSimpleOpenAIResponses } from "../src/api/openai/openai-responses.ts";
 import {
 	type CodexRateLimitHeaders,
 	closeOpenAICodexWebSocketSessions,
@@ -9,9 +11,7 @@ import {
 	resetOpenAICodexWebSocketDebugStats,
 	stream as streamOpenAICodexResponses,
 	streamSimple as streamSimpleOpenAICodexResponses,
-} from "../src/api/openai-codex-responses.ts";
-import { streamSimple as streamSimpleOpenAICompletions } from "../src/api/openai-completions.ts";
-import { streamSimple as streamSimpleOpenAIResponses } from "../src/api/openai-responses.ts";
+} from "../src/api/openai-codex/openai-codex-responses.ts";
 import { prewarmOpenAICodexSession as rootPrewarmExport } from "../src/index.ts";
 import type { Model, Tool } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";

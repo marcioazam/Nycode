@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { AgentSessionRuntime } from "../../../../../src/core/agent-session-runtime.ts";
+import type { AgentSessionRuntime } from "../../../../../src/core/agent-session/agent-session-runtime.ts";
 import type { ExtensionAPI, UserBashEvent, UserBashEventResult } from "../../../../../src/core/extensions/types.ts";
 import { InteractiveMode } from "../../../../../src/modes/interactive/interactive-mode.ts";
 import { runRpcMode } from "../../../../../src/modes/rpc/rpc-mode.ts";
@@ -12,7 +12,7 @@ const rpcIo = vi.hoisted(() => ({
 	lineHandler: undefined as ((line: string) => void) | undefined,
 }));
 
-vi.mock("../../../src/core/output-guard.js", () => ({
+vi.mock("../../../../../src/core/lifecycle/output-guard.js", () => ({
 	flushRawStdout: vi.fn(async () => {}),
 	takeOverStdout: vi.fn(),
 	waitForRawStdoutBackpressure: vi.fn(async () => {}),
@@ -21,16 +21,16 @@ vi.mock("../../../src/core/output-guard.js", () => ({
 	},
 }));
 
-vi.mock("../../../src/modes/interactive/theme/theme.js", () => ({ theme: {} }));
+vi.mock("../../../../../src/modes/interactive/theme/theme.js", () => ({ theme: {} }));
 
-vi.mock("../../../src/modes/interactive/components/bash-execution.js", () => ({
+vi.mock("../../../../../src/modes/interactive/components/tool-output/bash-execution.js", () => ({
 	BashExecutionComponent: class {
 		appendOutput(): void {}
 		setComplete(): void {}
 	},
 }));
 
-vi.mock("../../../src/modes/rpc/jsonl.js", () => ({
+vi.mock("../../../../../src/modes/rpc/jsonl.js", () => ({
 	attachJsonlLineReader: vi.fn((_stream: NodeJS.ReadableStream, onLine: (line: string) => void) => {
 		rpcIo.lineHandler = onLine;
 		return () => {

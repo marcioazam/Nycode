@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type CredentialStore, createModels, type Provider } from "@nycode/ai";
 import lockfile from "proper-lockfile";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { AuthStorage, FileAuthStorageBackend } from "../src/core/auth-storage.ts";
+import { AuthStorage, FileAuthStorageBackend } from "../src/core/auth/auth-storage.ts";
 
 describe("AuthStorage", () => {
 	const tempDir = join(tmpdir(), `nycode-test-auth-storage-${Date.now()}-${Math.random().toString(36).slice(2)}`);

@@ -8,7 +8,7 @@ import {
 	type NestedToolCallHost,
 	NestedToolCallRunner,
 	type NestedToolExecutionEvent,
-} from "../src/core/nested-tool-calls.ts";
+} from "../src/core/agent-session/turn/nested-tool-calls.ts";
 
 function usage(input: number, cost: number): Usage {
 	return {

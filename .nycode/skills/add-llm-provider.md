@@ -16,14 +16,15 @@ A new provider touches multiple files. Work through these steps in order.
 
 Most providers reuse an existing API such as `openai-completions`; skip this step then.
 
-- `src/api/<api-id>.ts` exports exactly `stream` and `streamSimple`, plus an options interface extending `StreamOptions`.
+- `src/api/<group>/<api-id>.ts` exports exactly `stream` and `streamSimple`, plus an options interface extending `StreamOptions`. `<group>` is the vendor directory (`anthropic`, `openai`, `google`, ...).
 - Convert messages and tools to the provider format. Read the prompt and tools from the transcript with `getInitialSystemMessage()`, `getCurrentTools()`, and `resolveTranscript()`.
 - Parse responses into standardized events (`text`, `tool_call`, `thinking`, `usage`, `stop`).
-- Add a lazy wrapper `src/api/<api-id>.lazy.ts` (`<name>Api()` via `lazyApi()`) so providers can reference the implementation without importing its SDK.
+- Add a lazy wrapper `src/api/<group>/<api-id>.lazy.ts` (`<name>Api()` via `lazyApi()`) so providers can reference the implementation without importing its SDK.
 - Register the lazy wrapper in the builtin API list in `src/compat.ts`.
-- Add `export type` re-exports in `src/index.ts` for option types that should be available from the root entry. The `./api/*` subpath export in `package.json` already covers the new module.
+- Add `export type` re-exports in `src/index.ts` for option types that should be available from the root entry.
+- The `./api/*` subpath export in `package.json` covers only the files directly in `src/api/`. For a module under `src/api/<group>/`, add explicit `./api/<api-id>` and `./api/<api-id>.lazy` keys to `exports` (the Vitest source aliases in `vitest.base.ts` derive from them). A new `<group>` directory also needs its entry in the `@nycode/ai/api/*` paths of `tsconfig.json`, `apps/p2/tsconfig.json`, `packages/coding-agent/examples/tsconfig.json` and `packages/coding-agent/tsconfig.build.json`.
 
-## 3. Model Catalog (`packages/ai/catalog/providers/<id>.ts`)
+## 3. Model Catalog (`packages/ai/catalog/providers/<group>/<id>.ts`)
 
 - Add a provider definition with `defineProvider()` and register it in `catalog/providers/index.ts`. Read `packages/ai/catalog/README.md` first.
 - For a models.dev provider, use `modelsDevModels()`; set compat defaults per API in `compat` and provider-specific behavior in `finalize`.
@@ -46,8 +47,8 @@ Most providers reuse an existing API such as `openai-completions`; skip this ste
 
 ## 6. Coding Agent (`packages/coding-agent/`)
 
-- `src/core/model-resolver.ts`: add default model ID to `defaultModelPerProvider`.
-- `src/cli/args.ts`: add env var documentation.
+- `src/core/models/model-resolver.ts`: add default model ID to `defaultModelPerProvider`.
+- `src/cli/args/args.ts`: add env var documentation.
 - `docs/providers.md`: add setup instructions, env var, and `auth.json` key.
 
 ## 7. Documentation

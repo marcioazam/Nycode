@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
-import { createBashTool } from "../../../../../src/core/tools/bash.ts";
+import { createBashTool } from "../../../../../src/core/tools/shell/bash.ts";
 
 /**
  * Regression test for https://github.com/earendil-works/pi/issues/11613

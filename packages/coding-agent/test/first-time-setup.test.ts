@@ -2,9 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { shouldRunFirstTimeSetup } from "../src/cli/startup-ui.ts";
+import { shouldRunFirstTimeSetup } from "../src/cli/startup-tui/startup-ui.ts";
 import { ENV_AGENT_DIR } from "../src/config.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 
 describe("shouldRunFirstTimeSetup", () => {
 	const originalNycodeExperimental = process.env.NYCODE_EXPERIMENTAL;

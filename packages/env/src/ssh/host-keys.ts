@@ -45,10 +45,14 @@ export async function scanHostKey(target: SshTarget): Promise<{ lines: string[];
 	}
 }
 
-/** A known-hosts line for `alias`: `alias type key [comment]`, no markers, patterns or hashed names. */
+/**
+ * A known-hosts line for `alias`: `alias type key [comment]`, no markers, patterns or hashed names, and no control
+ * character but tab: a line break would smuggle a second line, for another alias, into the shared file.
+ */
 function parseHostKeyLine(alias: string, line: string): { type: string; key: string } {
 	const [host, type, key] = line.trim().split(/\s+/);
 	if (
+		/[\x00-\x08\x0a-\x1f\x7f]/.test(line) ||
 		host !== alias ||
 		type === undefined ||
 		key === undefined ||

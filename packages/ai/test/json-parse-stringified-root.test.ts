@@ -1,7 +1,7 @@
 // parseToolCallArguments unwraps a root that is a JSON string holding an object (one level), and rejects the rest.
 
 import { describe, expect, it } from "vitest";
-import { parseToolCallArguments } from "../src/utils/json-parse.ts";
+import { parseToolCallArguments } from "../src/utils/json/json-parse.ts";
 
 describe("parseToolCallArguments with a serialized root", () => {
 	it("unwraps a string that holds an object", () => {

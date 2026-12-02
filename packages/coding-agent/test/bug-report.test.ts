@@ -1,13 +1,13 @@
 import { Container, Editor, getKeybindings, setKeybindings, stripTerminalSequences, TuiMainScreen } from "@nycode/tui";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
-import type { AgentSession } from "../src/core/agent-session.ts";
-import { collectBugReportMetadata, redactJsonValue, redactUrl } from "../src/core/bug-report.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import type { ModelRuntime } from "../src/core/model-runtime.ts";
-import { reportBug } from "../src/modes/interactive/bug-report.ts";
-import { ExtensionEditorComponent } from "../src/modes/interactive/components/extension-editor.ts";
-import { ExtensionSelectorComponent } from "../src/modes/interactive/components/extension-selector.ts";
+import type { AgentSession } from "../src/core/agent-session/agent-session.ts";
+import { collectBugReportMetadata, redactJsonValue, redactUrl } from "../src/core/bug-report/bug-report.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import type { ModelRuntime } from "../src/core/models/model-runtime.ts";
+import { ExtensionEditorComponent } from "../src/modes/interactive/components/extension-dialogs/extension-editor.ts";
+import { ExtensionSelectorComponent } from "../src/modes/interactive/components/extension-dialogs/extension-selector.ts";
+import { reportBug } from "../src/modes/interactive/session-sharing/bug-report.ts";
 import { getEditorTheme, initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 beforeAll(() => initTheme("dark"));

@@ -10,14 +10,14 @@ import { basename, dirname, isAbsolute, relative, resolve as resolvePath, sep } 
 import type { ImageContent, TextContent } from "@nycode/ai";
 import { Text } from "@nycode/tui";
 import { getReadmePath } from "../../../config.ts";
-import { keyHint, keyText } from "../../../modes/interactive/components/keybinding-hints.ts";
+import { formatPathRelativeToCwdOrAbsolute } from "../../../fs/paths.ts";
+import { keyHint, keyText } from "../../../modes/interactive/components/widgets/keybinding-hints.ts";
 import { getLanguageFromPath, highlightCode, type Theme } from "../../../modes/interactive/theme/theme.ts";
-import { formatPathRelativeToCwdOrAbsolute } from "../../../utils/paths.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
-import { resolveToCwd } from "../path-utils.ts";
-import type { ReadToolDetails } from "../read.ts";
-import { formatReadLineRange, getTextOutput, renderToolPath, replaceTabs, str } from "../render-utils.ts";
+import { resolveToCwd } from "../path-resolution.ts";
+import type { ReadToolDetails } from "../read/read.ts";
 import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize } from "../truncate.ts";
+import { formatReadLineRange, getTextOutput, renderToolPath, replaceTabs, str } from "./format.ts";
 
 interface CompactReadClassification {
 	kind: "docs" | "resource" | "skill";

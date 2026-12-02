@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ExtensionToolContext } from "../src/core/extensions/types.ts";
-import { createEditToolDefinition } from "../src/core/tools/edit.ts";
+import { createEditToolDefinition } from "../src/core/tools/file-mutation/edit.ts";
 
 const tempDirs: string[] = [];
 

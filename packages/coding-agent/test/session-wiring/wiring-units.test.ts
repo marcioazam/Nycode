@@ -1,8 +1,8 @@
 // Pure pieces of the wave-3 wiring: the tool alias map (01) and the precompute host mapping (06).
 import { describe, expect, it, vi } from "vitest";
 import type { CompactionSettings } from "../../src/core/compaction/compaction.ts";
-import { createPrecomputeHost, type PrecomputeSession } from "../../src/core/session-wiring/precompute-host.ts";
-import { buildToolNameAliases } from "../../src/core/session-wiring/tool-aliases.ts";
+import { createPrecomputeHost, type PrecomputeSession } from "../../src/core/compaction/triggers/precompute-host.ts";
+import { buildToolNameAliases } from "../../src/core/tools/tool-aliases.ts";
 
 describe("buildToolNameAliases", () => {
 	const aliases = buildToolNameAliases(["read", "bash", "edit", "subagent", "ls", "mcp__srv__tool"]);

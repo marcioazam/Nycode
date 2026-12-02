@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import type { AssistantMessage } from "@nycode/ai";
 import { Container, type TUI, visibleWidth } from "@nycode/tui";
 import { afterEach, beforeEach, test, vi } from "vitest";
-import * as avisos from "../../../../src/modes/interactive/avisos/index.ts";
-import { AssistantMessageComponent } from "../../../../src/modes/interactive/components/assistant-message.ts";
-import { CompactionSummaryMessageComponent } from "../../../../src/modes/interactive/components/compaction-summary-message.ts";
-import { RetryStatusIndicator } from "../../../../src/modes/interactive/components/status-indicator.ts";
+import { RetryStatusIndicator } from "../../../../src/modes/interactive/components/input-area/status-indicator.ts";
+import { AssistantMessageComponent } from "../../../../src/modes/interactive/components/messages/assistant-message.ts";
+import { CompactionSummaryMessageComponent } from "../../../../src/modes/interactive/components/messages/compaction-summary-message.ts";
+import * as avisos from "../../../../src/modes/interactive/notices/index.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 
 const ANSI = /\x1b\[[0-9;:]*m/g;

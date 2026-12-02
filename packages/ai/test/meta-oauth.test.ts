@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { metaOAuth } from "../src/auth/oauth/meta.ts";
+import { metaOAuth } from "../src/auth/oauth/device-code/meta.ts";
 import type { ProviderAuthInteraction } from "../src/auth/types.ts";
 
 const CLIENT_ID = "1031625952748946";

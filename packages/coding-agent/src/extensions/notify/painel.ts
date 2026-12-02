@@ -1,7 +1,7 @@
 /** Panel `/notifications` (alias `/avisos`): notices grouped by time and the notification settings. */
 
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
-import { teclas } from "../folha/sheet.ts";
+import { teclas } from "../sheet-dialogs/sheet.ts";
 import { CANAIS, type Canal, type Config, EVENTOS, type Evento } from "./config.ts";
 
 export const MAX_RECENTES = 50;

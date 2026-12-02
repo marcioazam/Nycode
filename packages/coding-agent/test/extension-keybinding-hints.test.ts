@@ -4,14 +4,14 @@ import { setKeybindings, Text, type TUI } from "@nycode/tui";
 import { Type } from "typebox";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { KeybindingHints, ToolDefinition } from "../src/core/extensions/types.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import type { CustomMessage } from "../src/core/messages.ts";
-import type { CustomEntry } from "../src/core/session-manager.ts";
-import { CustomEntryComponent } from "../src/modes/interactive/components/custom-entry.ts";
-import { CustomMessageComponent } from "../src/modes/interactive/components/custom-message.ts";
-import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-execution.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import type { CustomMessage } from "../src/core/session/messages.ts";
+import type { CustomEntry } from "../src/core/session/session-manager.ts";
+import { CustomEntryComponent } from "../src/modes/interactive/components/messages/custom-entry.ts";
+import { CustomMessageComponent } from "../src/modes/interactive/components/messages/custom-message.ts";
+import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-output/tool-execution.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 function hintText(hints: KeybindingHints): string {
 	return `${hints.keyText("app.tools.expand")} | ${stripAnsi(hints.keyHint("app.tools.expand", "to expand"))}`;

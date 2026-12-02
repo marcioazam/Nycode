@@ -2,8 +2,8 @@ import type { Component, Terminal, TUI, WheelScrollLines } from "@nycode/tui";
 import { Container, getKeybindings, isViewportTUI, ScrollView, setKeybindings, Text } from "@nycode/tui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VirtualTerminal } from "../../tui/test/virtual-terminal.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import type { FullscreenExitOutput, TuiMode } from "../src/core/settings-manager.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import type { FullscreenExitOutput, TuiMode } from "../src/core/settings/settings-manager.ts";
 import {
 	BranchSummaryStatusIndicator,
 	CompactionStatusIndicator,
@@ -11,7 +11,7 @@ import {
 	type StatusIndicator,
 	type StatusIndicatorKind,
 	WorkingStatusIndicator,
-} from "../src/modes/interactive/components/status-indicator.ts";
+} from "../src/modes/interactive/components/input-area/status-indicator.ts";
 import {
 	createInteractiveTui,
 	createInteractiveTuiReference,
@@ -25,7 +25,7 @@ const clipboardMocks = vi.hoisted(() => ({
 	readClipboardText: vi.fn<() => Promise<string | null>>(),
 }));
 
-vi.mock("../src/utils/clipboard.ts", () => clipboardMocks);
+vi.mock("../src/clipboard/clipboard.ts", () => clipboardMocks);
 
 class RecordingTerminal extends VirtualTerminal implements Terminal {
 	readonly writes: string[] = [];

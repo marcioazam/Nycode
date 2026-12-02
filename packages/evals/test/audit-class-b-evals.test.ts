@@ -25,6 +25,7 @@ const AUDIT_EVAL_SPECS: readonly AuditEvalSpec[] = [
 			"charsPerToken",
 			"algorithmic-fallback",
 			"algorithmicFallback",
+			"maxContextTokens",
 			"ERR_TAX_ROUNDING_499",
 		],
 		expectedTools: ["read", "edit", "grep"],

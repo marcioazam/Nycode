@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@nycode/ai";
 import type { ToolResultMessage } from "@nycode/ai/compat";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { InMemoryAuthStorageBackend } from "../../../src/core/auth-storage.ts";
+import { InMemoryAuthStorageBackend } from "../../../src/core/auth/auth-storage.ts";
 import { emitSessionShutdownEvent } from "../../../src/core/extensions/runner.ts";
 import { runMcpCommand } from "../../../src/extensions/mcp/cli/cli.ts";
 import type { McpOAuthConfig, McpServerEntry } from "../../../src/extensions/mcp/config.ts";

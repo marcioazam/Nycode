@@ -1,5 +1,4 @@
-import { stripVTControlCharacters } from "node:util";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	type EvalObservation,
 	type ExpectedEvalRun,
@@ -132,9 +131,23 @@ describe("summarizeEvalObservations", () => {
 			scored("without_docs", 1, 1),
 			scored("with_docs", 1, 1),
 		]);
-		const formatted = stripVTControlCharacters(formatEvalComparisonReport(report));
+		const formatted = formatEvalComparisonReport(report);
 		expect(formatted).toContain("Documentation Eval Comparisons");
 		expect(formatted).toContain("Pass rate  withheld because pairs are blocked");
 		expect(formatted).toContain("without_docs: 1 runs");
+	});
+
+	// The report is saved to report.txt as well as printed: terminal styling would end up in the file.
+	it("formats plain text even when the terminal supports color (U10F-014)", () => {
+		vi.stubEnv("FORCE_COLOR", "1");
+		try {
+			const report = summarizeEvalObservations("digest", expectedFor([1]), [
+				scored("without_docs", 1, 1),
+				scored("with_docs", 1, 1),
+			]);
+			expect(formatEvalComparisonReport(report)).not.toContain("\u001b");
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 });

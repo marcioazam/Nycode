@@ -1,7 +1,7 @@
-import { anthropicMessagesApi } from "../api/anthropic-messages.lazy.ts";
-import { googleGenerativeAIApi } from "../api/google-generative-ai.lazy.ts";
-import { openAICompletionsApi } from "../api/openai-completions.lazy.ts";
-import { openAIResponsesApi } from "../api/openai-responses.lazy.ts";
+import { anthropicMessagesApi } from "../api/anthropic/anthropic-messages.lazy.ts";
+import { googleGenerativeAIApi } from "../api/google/google-generative-ai.lazy.ts";
+import { openAICompletionsApi } from "../api/openai/openai-completions.lazy.ts";
+import { openAIResponsesApi } from "../api/openai/openai-responses.lazy.ts";
 import { envApiKeyAuth } from "../auth/helpers.ts";
 import { createProvider, type Provider } from "../models.ts";
 import { OPENCODE_GO_MODELS } from "./opencode-go.models.ts";

@@ -5,8 +5,8 @@
  * With no policy the agent is returned untouched. A spawn is never refused for a policy problem.
  */
 
-import { applyToolCeiling, ceilingEnv, toolCeiling } from "../../../core/subagents/ceiling.ts";
-import { childSurfaces, surfacesEnv } from "../../../core/subagents/surfaces.ts";
+import { applyToolCeiling, ceilingEnv, toolCeiling } from "../../../core/subagent/ceiling.ts";
+import { childSurfaces, surfacesEnv } from "../../../core/subagent/surfaces.ts";
 import { maxSubagentDepth, subagentDepth } from "../nesting/index.ts";
 import type { AgentConfig } from "../registry/agents.ts";
 import { ALLOWED_AGENTS_ENV, childAllowedAgents, narrowList, narrowSkills } from "./capabilities.ts";

@@ -8,8 +8,8 @@
 import { type Api, isRetryableAssistantError, type Message, type Model } from "@nycode/ai";
 import { estimateContextTokens } from "../../core/compaction/index.ts";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import type { ModelRegistry } from "../../core/model-registry.ts";
-import type { ModelRoute, ModelRouteRequest, VirtualModelDefinition } from "../../core/virtual-models.ts";
+import type { ModelRegistry } from "../../core/models/model-registry.ts";
+import type { ModelRoute, ModelRouteRequest, VirtualModelDefinition } from "../../core/models/virtual-models.ts";
 
 export const DEFAULT_FALLBACK_COOLDOWN_MS = 60_000;
 

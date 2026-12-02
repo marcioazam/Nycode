@@ -11,28 +11,28 @@ import * as path from "node:path";
 import type { AuthEvent, AuthPrompt } from "@nycode/ai";
 import type { Model } from "@nycode/ai/compat";
 import { APP_NAME, getAgentDir, getAuthPath, getDocsPath } from "../../../config.ts";
-import { defaultModelPerProvider } from "../../../core/model-resolver.ts";
-import { CredentialSynchronizationError } from "../../../core/model-runtime.ts";
-import { compareProviders } from "../../../core/preferred-providers.ts";
-import { findMatchingProviders } from "../../../core/provider-matching.ts";
-import { RADIUS_PROVIDER_ID } from "../../../core/radius.ts";
-import { planRadiusMcpServer } from "../../../core/radius-mcp.ts";
+import { defaultModelPerProvider } from "../../../core/models/model-resolver.ts";
+import { CredentialSynchronizationError } from "../../../core/models/model-runtime.ts";
+import { compareProviders } from "../../../core/providers/preferred-providers.ts";
+import { findMatchingProviders } from "../../../core/providers/provider-matching.ts";
+import { RADIUS_PROVIDER_ID } from "../../../core/providers/radius/radius.ts";
+import { planRadiusMcpServer } from "../../../core/providers/radius/radius-mcp.ts";
 import { addMcpServerConfig } from "../../../extensions/mcp/config.ts";
-import { ExtensionSelectorComponent } from "../components/extension-selector.ts";
-import { LoginDialogComponent } from "../components/login-dialog.ts";
+import { ExtensionSelectorComponent } from "../components/extension-dialogs/extension-selector.ts";
+import { LoginDialogComponent } from "../components/login/login-dialog.ts";
 import {
 	type AuthSelectorProvider,
 	formatAuthSelectorProviderStatus,
 	OAuthSelectorComponent,
-} from "../components/oauth-selector.ts";
-import { createLoginMenuSelector } from "../components/radius-login-selector.ts";
+} from "../components/login/oauth-selector.ts";
+import { createLoginMenuSelector } from "../components/login/radius-login-selector.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
 import {
 	hasDefaultModelProvider,
 	isUnknownModel,
 	llamaCppPostLoginGuidance,
 	RADIUS_LOGIN_INTRO,
-} from "../mode/helpers.ts";
+} from "../mode-ui/helpers.ts";
 import { theme } from "../theme/theme.ts";
 
 /** Login, logout and provider authentication dialogs. */

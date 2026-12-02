@@ -19,9 +19,9 @@ import {
 	type TuiMainScreen,
 } from "@nycode/tui";
 import { APP_NAME, APP_TITLE, getAgentDir, VERSION } from "../../config.ts";
-import type { AgentSession } from "../../core/agent-session.ts";
-import type { AgentSessionRuntime } from "../../core/agent-session-runtime.ts";
-import { takeUnnotifiedCrash } from "../../core/crash-log.ts";
+import type { AgentSession } from "../../core/agent-session/agent-session.ts";
+import type { AgentSessionRuntime } from "../../core/agent-session/agent-session-runtime.ts";
+import { takeUnnotifiedCrash } from "../../core/bug-report/crash-log.ts";
 import type {
 	AutocompleteProviderFactory,
 	EditorFactory,
@@ -29,20 +29,20 @@ import type {
 	WorkingIndicatorOptions,
 } from "../../core/extensions/index.ts";
 import { FooterDataProvider } from "../../core/footer-data-provider.ts";
-import { type AppKeybinding, KeybindingsManager } from "../../core/keybindings.ts";
-import { allHighlightLanguagesLoaded } from "../../utils/syntax-highlight.ts";
-import { ensureTool } from "../../utils/tools-manager.ts";
-import { checkForNewNycodeVersion } from "../../utils/version-check.ts";
+import { type AppKeybinding, KeybindingsManager } from "../../core/keybindings/keybindings.ts";
+import { ensureTool } from "../../management-http/tools-manager.ts";
+import { checkForNewNycodeVersion } from "../../management-http/version-check.ts";
+import { allHighlightLanguagesLoaded } from "../../syntax-highlight/syntax-highlight.ts";
 import { createChatViewport } from "./chat-viewport.ts";
-import type { AssistantMessageComponent } from "./components/assistant-message.ts";
-import type { BashExecutionComponent } from "./components/bash-execution.ts";
-import { CustomEditor } from "./components/custom-editor.ts";
-import { FooterComponent } from "./components/footer.ts";
-import { keyHint, keyText, rawKeyHint } from "./components/keybinding-hints.ts";
-import { createMermaidMarkdownTransformer } from "./components/mermaid.ts";
-import { IdleStatus, type StatusIndicator } from "./components/status-indicator.ts";
-import type { ThemedText } from "./components/themed-text.ts";
-import type { ToolExecutionComponent } from "./components/tool-execution.ts";
+import { CustomEditor } from "./components/input-area/custom-editor.ts";
+import { FooterComponent } from "./components/input-area/footer.ts";
+import { IdleStatus, type StatusIndicator } from "./components/input-area/status-indicator.ts";
+import { createMermaidMarkdownTransformer } from "./components/markdown/mermaid.ts";
+import type { AssistantMessageComponent } from "./components/messages/assistant-message.ts";
+import type { BashExecutionComponent } from "./components/tool-output/bash-execution.ts";
+import type { ToolExecutionComponent } from "./components/tool-output/tool-execution.ts";
+import { keyHint, keyText, rawKeyHint } from "./components/widgets/keybinding-hints.ts";
+import type { ThemedText } from "./components/widgets/themed-text.ts";
 import {
 	type ActiveEditor,
 	BuiltInHeader,
@@ -51,19 +51,14 @@ import {
 	type ExtensionDialogComponent,
 	HeldContainer,
 	type InteractiveModeOptions,
-} from "./mode/helpers.ts";
+} from "./mode-ui/helpers.ts";
 import { refreshModelCatalogs } from "./model-catalog-refresh.ts";
 import { type BlockedStatus, ProgramStatusReporter } from "./program-status-reporter.ts";
 import { initialThemeSetting } from "./theme/nycode-themes.ts";
 import { getEditorTheme, onThemeChange, setRegisteredThemes, theme } from "./theme/theme.ts";
 import { InteractiveThemeController } from "./theme/theme-controller.ts";
 import { createInteractiveTui, createInteractiveTuiReference } from "./tui-renderer.ts";
-import "./mode/method-types.ts";
-import { extensionChromeMethods } from "./mode/extension-chrome.ts";
-import { extensionDialogMethods } from "./mode/extension-dialogs.ts";
-import { autocompleteMethods, inputMethods } from "./mode/input.ts";
-import { resourcesMethods } from "./mode/resources.ts";
-import { startupInfoMethods } from "./mode/startup-info.ts";
+import "./mode-ui/method-types.ts";
 import { authMethods } from "./mode-actions/auth.ts";
 import { chatMethods } from "./mode-actions/chat.ts";
 import { commandMethods } from "./mode-actions/commands.ts";
@@ -71,6 +66,11 @@ import { collectWhenIdle, eventMethods, STARTUP_IDLE_GC_DELAY_MS } from "./mode-
 import { lifecycleMethods } from "./mode-actions/lifecycle.ts";
 import { selectorMethods } from "./mode-actions/selectors.ts";
 import { sessionSelectorMethods } from "./mode-actions/session-selectors.ts";
+import { extensionChromeMethods } from "./mode-ui/extension-chrome.ts";
+import { extensionDialogMethods } from "./mode-ui/extension-dialogs.ts";
+import { autocompleteMethods, inputMethods } from "./mode-ui/input.ts";
+import { resourcesMethods } from "./mode-ui/resources.ts";
+import { startupInfoMethods } from "./mode-ui/startup-info.ts";
 
 export {
 	BuiltInHeader,
@@ -78,7 +78,7 @@ export {
 	formatResumeCommand,
 	HeldContainer,
 	type InteractiveModeOptions,
-} from "./mode/helpers.ts";
+} from "./mode-ui/helpers.ts";
 export { createInteractiveTui, createInteractiveTuiReference } from "./tui-renderer.ts";
 
 export class InteractiveMode {
@@ -670,7 +670,7 @@ export class InteractiveMode {
 	}
 }
 
-// The methods live in mode/ and mode-actions/ by domain (an 800-line file limit); they are applied to the prototype here.
+// The methods live in mode-ui/ and mode-actions/ by domain (an 800-line file limit); they are applied to the prototype here.
 Object.assign(
 	InteractiveMode.prototype,
 	autocompleteMethods,

@@ -6,7 +6,7 @@ import { SessionJournal, STATE_MAX_BYTES } from "../../../src/core/context-index
 import { postReplace, REPLACE_TRIGGER_BYTES } from "../../../src/core/context-index/replace.ts";
 import { CHUNK_BYTES, ContextIndex, chunkText } from "../../../src/core/context-index/store.ts";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
-import { registerContextIndex } from "../../../src/extensions/contexto/context-index.ts";
+import { registerContextIndex } from "../../../src/extensions/compaction-controls/context-index.ts";
 
 const log = (n: number, hit: string) =>
 	Array.from({ length: n }, (_, i) => (i === Math.floor(n / 2) ? hit : `line ${i} passed ok in module_${i}`)).join(

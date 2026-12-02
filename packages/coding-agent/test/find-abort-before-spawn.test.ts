@@ -12,12 +12,12 @@ vi.mock("child_process", async (importOriginal) => ({
 	spawn: mocks.spawn,
 }));
 
-vi.mock("../src/utils/tools-manager.ts", () => ({
+vi.mock("../src/management-http/tools-manager.ts", () => ({
 	ensureTool: async () => "fd",
 }));
 
 // Abort while find looks for a .git directory above the search path.
-vi.mock("../src/core/tools/path-utils.ts", async (importOriginal) => ({
+vi.mock("../src/core/tools/path-resolution.ts", async (importOriginal) => ({
 	...(await importOriginal<typeof pathUtils>()),
 	pathExists: async (filePath: string) => {
 		if (!filePath.endsWith(".git")) return true;
@@ -26,8 +26,8 @@ vi.mock("../src/core/tools/path-utils.ts", async (importOriginal) => ({
 	},
 }));
 
-import { createFindToolDefinition } from "../src/core/tools/find.ts";
-import type * as pathUtils from "../src/core/tools/path-utils.ts";
+import type * as pathUtils from "../src/core/tools/path-resolution.ts";
+import { createFindToolDefinition } from "../src/core/tools/search/find.ts";
 
 describe("find abort before fd starts", () => {
 	beforeEach(() => {

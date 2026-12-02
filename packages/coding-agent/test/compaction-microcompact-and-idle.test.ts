@@ -13,8 +13,6 @@ import {
 } from "@nycode/ai";
 import { getBuiltinModel } from "@nycode/ai/providers/all";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { computeCacheWaste, detectCacheMiss, type ModelPriceSource } from "../src/core/cache-stats.ts";
-import { CacheWarmer } from "../src/core/cache-warmer.ts";
 import {
 	applyMicrocompaction,
 	buildAnthropicContextManagementConfig,
@@ -31,8 +29,10 @@ import {
 	resolveMicrocompactConfig,
 	shouldTripAutoCompactCircuitBreaker,
 } from "../src/core/compaction/index.ts";
-import { type SessionEntry, SessionManager } from "../src/core/session-manager.ts";
-import { SettingsSchema } from "../src/core/settings-schema.ts";
+import { computeCacheWaste, detectCacheMiss, type ModelPriceSource } from "../src/core/prompt-cache/cache-stats.ts";
+import { CacheWarmer } from "../src/core/prompt-cache/cache-warmer.ts";
+import { type SessionEntry, SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsSchema } from "../src/core/settings/settings-schema.ts";
 import { activeGoalCondition, GOAL_ENTRY } from "../src/extensions/_shared/goal/active-goal.ts";
 
 const zeroCost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };

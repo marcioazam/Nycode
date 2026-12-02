@@ -84,6 +84,7 @@ function GetBidiClass(codePoint: number): string {
 // the Bidi Rule applies to every label in the domain.
 // ------------------------------------------------------------------
 export function HasRightToLeftCharacters(value: string): boolean {
+	// `!`: a string iterator yields non-empty code points, so codePointAt(0) is defined.
 	for (const ch of value) if (RE_RTL_CLASSES.test(GetBidiClass(ch.codePointAt(0)!))) return true;
 	return false;
 }
@@ -98,6 +99,7 @@ export function SatisfiesBidiRule(value: string): boolean {
 	let isFirst = true;
 	// let lastClass: string | null = null // (no-spec-coverage)
 	for (const ch of value) {
+		// `!`: a string iterator yields non-empty code points, so codePointAt(0) is defined.
 		const bidiClass = GetBidiClass(ch.codePointAt(0)!);
 		if (isFirst) {
 			// 1. The first character must be a character with Bidi property L, R, or AL.

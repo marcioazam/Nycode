@@ -61,42 +61,58 @@ const PACKAGE_REQUIRES = {
 // CORE_ALLOWED_EXTENSION_SEAMS of layer_boundaries.py: core file -> the private extension files it may import.
 const CORE_ALLOWED_EXTENSION_SEAMS = {
 	"packages/coding-agent/src/core/permissions/bypass-command.ts": [
-		"packages/coding-agent/src/extensions/ui-visual/icons.ts",
+		"packages/coding-agent/src/extensions/transcript-rendering/icons.ts",
 	],
 	"packages/coding-agent/src/core/permissions/gate.ts": ["packages/coding-agent/src/extensions/hooks/claude-tools.ts"],
-	"packages/coding-agent/src/core/radius-mcp.ts": ["packages/coding-agent/src/extensions/mcp/config.ts"],
+	"packages/coding-agent/src/core/providers/radius/radius-mcp.ts": ["packages/coding-agent/src/extensions/mcp/config.ts"],
 };
 
 // EXTENSION_REQUIRES of layer_boundaries.py: the sibling extensions each extension may import at runtime.
 const EXTENSION_REQUIRES = {
-	"auto-resume": ["ui-visual"],
-	"claude-compat": ["subagent", "ui-visual"],
-	"claude-rules": ["context-imports"],
+	"auto-resume": ["transcript-rendering"],
+	"claude-compat": ["subagent", "transcript-rendering"],
+	"claude-rules": ["context-file-imports"],
+	"claude-skills": ["claude-commands"],
 	"code-blocks": ["ui"],
 	codemode: ["tool-search"],
-	comandos: ["claude-compat", "dev-commands", "folha", "ui-visual"],
-	diagnostico: ["folha", "ui-visual"],
+	"command-palette": ["claude-compat", "dev-commands", "sheet-dialogs", "transcript-rendering"],
+	diagnostico: ["sheet-dialogs", "transcript-rendering"],
 	"effort-sandwich": ["headless-lean"],
-	folha: ["ui"],
-	footer: ["ui", "ui-visual"],
+	footer: ["transcript-rendering", "ui"],
 	goal: ["hooks", "plan-mode"],
+	"hook-message-view": ["transcript-rendering", "ui"],
 	hooks: ["claude-compat", "env-settings"],
-	"hook-msgs": ["ui", "ui-visual"],
-	"image-open": ["ui-visual"],
+	"image-open": ["transcript-rendering"],
 	mcp: ["codemode", "run", "tool-search"],
+	"model-lock": ["subagent"],
 	monitor: ["run"],
-	notify: ["folha", "todo", "ui"],
-	"plan-gate": ["completion-gate", "plan-mode", "ui-visual"],
+	notify: ["sheet-dialogs", "todo", "ui"],
+	"plan-gate": ["completion-gate", "plan-mode", "transcript-rendering"],
 	"plan-mode": ["goal", "subagent"],
+	"queued-messages": ["transcript-rendering"],
 	run: ["subagent", "todo"],
-	"skills-compat": ["commands"],
+	"sheet-dialogs": ["ui"],
 	"status-line": ["claude-compat", "hooks", "output-styles", "subagent"],
-	subagent: ["memory", "prefix-cache-1h", "skills-compat", "todo", "ui-visual"],
-	"travar-modelos": ["subagent"],
-	ui: ["claude-compat", "folha", "ui-visual"],
-	"ui-visual": ["status-line", "todo", "ui"],
-	"up-dequeue": ["ui-visual"],
+	subagent: ["claude-skills", "memory", "prefix-cache-1h", "todo", "transcript-rendering"],
+	"transcript-rendering": ["status-line", "todo", "ui"],
+	ui: ["claude-compat", "sheet-dialogs", "transcript-rendering"],
 };
+
+// LOW_LEVEL_AREAS of layer_boundaries.py: the areas of src below core, extensions and modes (the former src/utils).
+const LOW_LEVEL_AREAS = [
+	"async",
+	"browser",
+	"clipboard",
+	"fs",
+	"git",
+	"image",
+	"management-http",
+	"process",
+	"self-update",
+	"syntax-highlight",
+	"terminal",
+	"text",
+];
 
 module.exports = {
 	forbidden: [
@@ -128,10 +144,10 @@ module.exports = {
 			to: { path: "^packages/[^/]+/", pathNot: `^packages/(${[pkg, ...allowed].join("|")})/` },
 		})),
 		{
-			name: "coding-agent-utils-not-to-extensions-or-modes",
+			name: "coding-agent-low-level-not-to-extensions-or-modes",
 			severity: "error",
-			comment: "src/utils cannot import upward from src/extensions or src/modes.",
-			from: { path: `${CODING_AGENT}/utils/` },
+			comment: `src/{${LOW_LEVEL_AREAS.join(",")}} cannot import upward from src/extensions or src/modes.`,
+			from: { path: `${CODING_AGENT}/(${LOW_LEVEL_AREAS.join("|")})/` },
 			to: { path: `${CODING_AGENT}/(extensions|modes)/` },
 		},
 		{

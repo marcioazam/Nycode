@@ -10,7 +10,7 @@ import type {
 } from "../../../src/core/extensions/types.ts";
 import { resolveSmallFastModel } from "../../../src/extensions/_shared/model/fast-model.ts";
 import { setCompleteBackend } from "../../../src/extensions/_shared/model/model-complete.ts";
-import { paraEnv } from "../../../src/extensions/_shared/model/trava.ts";
+import { paraEnv } from "../../../src/extensions/_shared/model/model-lock-policy.ts";
 import { httpFetch } from "../../../src/extensions/_shared/web/web-transport.ts";
 import webExtension, { summarizeWithModel } from "../../../src/extensions/web/index.ts";
 import {

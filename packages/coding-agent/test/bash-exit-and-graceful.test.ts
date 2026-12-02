@@ -3,9 +3,9 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createBashTool, createBashToolDefinition } from "../src/core/tools/bash.ts";
-import { classifyBashExit } from "../src/core/tools/bash-exit.ts";
-import { createPowerShellToolDefinition } from "../src/core/tools/powershell.ts";
+import { createBashTool, createBashToolDefinition } from "../src/core/tools/shell/bash.ts";
+import { classifyBashExit } from "../src/core/tools/shell/bash-exit.ts";
+import { createPowerShellToolDefinition } from "../src/core/tools/shell/powershell.ts";
 import {
 	backgroundShell,
 	backgroundShellAdopt,
@@ -13,7 +13,7 @@ import {
 } from "../src/extensions/_shared/seams/background-shell.ts";
 import bashMainGuardExtension from "../src/extensions/bash-main-guard/index.ts";
 import { sendNow } from "../src/modes/interactive/send-now/index.ts";
-import { killProcessTreeGraceful } from "../src/utils/shell.ts";
+import { killProcessTreeGraceful } from "../src/process/shell.ts";
 
 describe("Finding 29: benign exit-1, graceful SIGTERM, powershell bg/guard, adopt & send-now detach", () => {
 	let tmpDir: string;

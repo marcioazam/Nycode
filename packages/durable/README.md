@@ -429,7 +429,7 @@ const runCi = defineTool<typeof CiParameters, JsonValue, { buildId: string }>({
 - **Subagents:** submit to the child with `notify: { taskId: api.taskId, key: "answered" }` and park on `SubmissionSettled.key("answered")`; the child's settled record is the signal's value.
 - **Slots and results:** a parked call's `nycode.live` slot is `sleeping` or `waiting`, without output; details and diagnostics carry over to the next run. `durationMs` is the whole span from the call's start, parks included. A park that breaks a rule (both `sleep` and `wait`, a used key, a task the call does not own) ends the call with an `invalid_park` error result. Wrappers never park: they return their base's park unchanged.
 
-Examples [40](test/examples/40-tool-waits-for-webhook.ts) to [43](test/examples/43-subagent-waits.ts) run each pattern with a crash or a Stop.
+Examples [40](test/examples/recovery-and-waits/40-tool-waits-for-webhook.ts) to [43](test/examples/subagents-and-child-tasks/43-subagent-waits.ts) run each pattern with a crash or a Stop.
 
 ### Who may call a tool
 
@@ -617,7 +617,7 @@ render(await transcript.fillGap(gap, context)); // the next page of a gap item
 const resumed = await root.watch(context, transcript.resume);
 ```
 
-Entries never change once committed, so a merge only adds; one that adds nothing returns the same `items` array. See `test/examples/31-transcript.ts`.
+Entries never change once committed, so a merge only adds; one that adds nothing returns the same `items` array. See `test/examples/chat-and-clients/31-transcript.ts`.
 
 Watches are Chord's `WatchHandle` (exported by `@nycode/chord/watch`; Durable re-exports it). The listener gets one `WatchCall` per call, tagged by `kind`, and the newest commit's context: `{ kind: "value", value, ops, retired }`. Chord's watches also have `{ kind: "failed", error }` calls for failures a source recovers from; Durable's failures are final, so a Durable watch never sends one and ends instead. A watch ends once, and `closed` (or `stop()`) gives a `WatchEnd` tagged by `kind`: `stopped`, `aborted` (its acquisition context was aborted), `ended` (the Harness closed, or a task document's task ended), `listener_error`, or `failed` (the Harness failed). An ended watch keeps its last value and no longer references the Harness.
 
@@ -923,8 +923,8 @@ Owned work belongs to its owner:
 
 The examples show both patterns as product code:
 
-- [`21-subagent-foreground.ts`](test/examples/21-subagent-foreground.ts): the tool above, returning the child's answer. The UI finds the child through the call's `details` and prints the child's events indented under the call.
-- [`22-subagent-background.ts`](test/examples/22-subagent-background.ts): persistent subagents behind one `subagent` tool that spawns, messages (steer or follow-up), waits for, stops, and lists them. Each child is owned by a background anchor task, so the parent's Esc and idle waits never reach it. Each message is delivered by a background reporter task that posts the answer back to the parent as a follow-up input once it arrives; request IDs keep a restart from sending a message or a report twice.
+- [`21-subagent-foreground.ts`](test/examples/subagents-and-child-tasks/21-subagent-foreground.ts): the tool above, returning the child's answer. The UI finds the child through the call's `details` and prints the child's events indented under the call.
+- [`22-subagent-background.ts`](test/examples/subagents-and-child-tasks/22-subagent-background.ts): persistent subagents behind one `subagent` tool that spawns, messages (steer or follow-up), waits for, stops, and lists them. Each child is owned by a background anchor task, so the parent's Esc and idle waits never reach it. Each message is delivered by a background reporter task that posts the answer back to the parent as a follow-up input once it arrives; request IDs keep a restart from sending a message or a report twice.
 
 ## Child Tasks
 
@@ -951,7 +951,7 @@ decide: async (task, runtime, context) => {
 - **Finishing:** a task that finishes while work it owns is still running is `completing`: its outcome is decided, but it becomes terminal, and `waitForTask()` returns, only once that work is done. A failed or aborted outcome aborts that work first.
 - **Aborting:** abort runs bottom-up. Aborting a task aborts the work it owns first, and its own abort handler starts only once that work is done, so each task undoes its own effects.
 
-[`23-child-tasks.ts`](test/examples/23-child-tasks.ts) runs a checkout with four payments: a declined card, a cancelled checkout, and a restart while the payments run.
+[`23-child-tasks.ts`](test/examples/subagents-and-child-tasks/23-child-tasks.ts) runs a checkout with four payments: a declined card, a cancelled checkout, and a restart while the payments run.
 
 ## Task Graph
 
@@ -968,7 +968,7 @@ graph.start(async (call) => {
 });
 ```
 
-A task appears with the commit that creates it and leaves with the commit that makes it terminal. Statuses are the committed ones: `pending`, `running`, `waiting` (with `on` and `policy`), `sleeping` (with `until` and the `signals` keys it waits for, when set), and `completing` (with the held outcome's status). After a restart, tasks that were `running` show as `pending` until they run again. Whether a pending task is blocked by a missing definition is not part of the graph; `harness.inspect()` reports that. The graph lists live tasks only: once a subagent's owner task is terminal, a later task in its conversation is a top-level node, and the conversation's `ConversationRecord.owner` (also in its view's `conversation`) links it to its parent. [`23-child-tasks.ts`](test/examples/23-child-tasks.ts) prints the checkout's tree while its payments run.
+A task appears with the commit that creates it and leaves with the commit that makes it terminal. Statuses are the committed ones: `pending`, `running`, `waiting` (with `on` and `policy`), `sleeping` (with `until` and the `signals` keys it waits for, when set), and `completing` (with the held outcome's status). After a restart, tasks that were `running` show as `pending` until they run again. Whether a pending task is blocked by a missing definition is not part of the graph; `harness.inspect()` reports that. The graph lists live tasks only: once a subagent's owner task is terminal, a later task in its conversation is a top-level node, and the conversation's `ConversationRecord.owner` (also in its view's `conversation`) links it to its parent. [`23-child-tasks.ts`](test/examples/subagents-and-child-tasks/23-child-tasks.ts) prints the checkout's tree while its payments run.
 
 ## Your Own State
 
@@ -1007,7 +1007,7 @@ await root.commit(
 
 Watches and the view see it at once. Storage gets it with the next commit that reads or writes the document, before the document leaves memory, at close, and at the latest about `withinMs` later; `observeCommits()` sees it then, with exactly what was stored (a document the commit retires shows as its retirement only). A crash loses what was not stored yet, so derive nothing durable from such a value outside a commit that reads it. Only a commit that changes nothing but existing documents with `history: "latest"` and `fork: "initial"` is deferred; anything else in it, such as an entry, a new document, or a task state, stores it at once.
 
-`harness.watchDoc()` watches one document like the view above. A document watch follows its address: a retirement is a call with `retired: true`, the last value the watch was given (a change made in the retiring commit itself is not shown), and no ops, and a document created there later arrives as `[["r", value]]` on the same watch. A task document's watch ends `ended` with its task: once the retirement call of the commit that ends the task has returned, or at the Harness's close if that call was never delivered (a watch never started); an observer of it gets `end({ kind: "ended" })` right after the retirement. `HarnessOptions.conversationCreated(tx, conversation)` runs in every commit that creates or forks a conversation, including a tool's raw `tx.createConversation()`, so every conversation gets your documents; `init` in `createConversation()`, `fork()`, and `root()` writes per-call data in the same commit. An extension's tools, sections, and hooks read their own documents through `api` or `input.read`, and treat an absent one as its default ([`10-extension-state.ts`](test/examples/10-extension-state.ts)).
+`harness.watchDoc()` watches one document like the view above. A document watch follows its address: a retirement is a call with `retired: true`, the last value the watch was given (a change made in the retiring commit itself is not shown), and no ops, and a document created there later arrives as `[["r", value]]` on the same watch. A task document's watch ends `ended` with its task: once the retirement call of the commit that ends the task has returned, or at the Harness's close if that call was never delivered (a watch never started); an observer of it gets `end({ kind: "ended" })` right after the retirement. `HarnessOptions.conversationCreated(tx, conversation)` runs in every commit that creates or forks a conversation, including a tool's raw `tx.createConversation()`, so every conversation gets your documents; `init` in `createConversation()`, `fork()`, and `root()` writes per-call data in the same commit. An extension's tools, sections, and hooks read their own documents through `api` or `input.read`, and treat an absent one as its default ([`10-extension-state.ts`](test/examples/harness-configuration/10-extension-state.ts)).
 
 ## Usage and Cost
 
@@ -1097,49 +1097,49 @@ A failure closes the Harness by itself; `closed` settles once that close is done
 
 ## Examples
 
-Runnable examples live in [`test/examples`](test/examples). Run one from this package directory with:
+Runnable examples live in [`test/examples`](test/examples), one subdirectory per topic. Run one from this package directory with:
 
 ```bash
-node --conditions=source --experimental-strip-types test/examples/13-chat.ts
+node --conditions=source --experimental-strip-types test/examples/chat-and-clients/13-chat.ts
 ```
 
 | Example | Shows |
 |---|---|
-| [13-chat](test/examples/13-chat.ts) | One question and answer |
-| [15-real-model](test/examples/15-real-model.ts) | Streaming an answer from OpenAI |
-| [16-coding-tools](test/examples/16-coding-tools.ts) | A tool-using turn on JSONL storage |
-| [17-print](test/examples/17-print.ts) | Print mode: submit a prompt, print the answer |
-| [18-json](test/examples/18-json.ts) | JSON mode: raw view operations, or appended entries and `nycode.live` per change, on SQLite, JSONL, or memory |
-| [19-inbox](test/examples/19-inbox.ts) | Steers, follow-ups, writes, and withdrawal while busy |
-| [20-late-join](test/examples/20-late-join.ts) | Attaching a view mid-run: the running tool's output, then the streamed answer |
-| [21-subagent-foreground](test/examples/21-subagent-foreground.ts) | A replay-safe subagent tool whose child the call owns, with the child's transcript under the call |
-| [22-subagent-background](test/examples/22-subagent-background.ts) | Persistent subagents: spawn, steer, stop, list, answers reported back, restart-safe |
-| [23-child-tasks](test/examples/23-child-tasks.ts) | A checkout that owns and waits for four payments: failFast, abort, restart |
-| [24-compaction](test/examples/24-compaction.ts) | A long chat compacted in the background, manually, and after a context overflow |
-| [25-coding-agent](test/examples/25-coding-agent.ts) | CodingTools, live settings from a settings object, an environment that follows the conversation's directory |
-| [26-plan-mode](test/examples/26-plan-mode.ts) | A read-only plan mode as an extension with its own document, switched with `configure()` |
-| [27-reviewer](test/examples/27-reviewer.ts) | A reviewer conversation with its own model, extensions, tools, directory, and review loop |
-| [28-sandbox-per-conversation](test/examples/28-sandbox-per-conversation.ts) | An environment per conversation, looked up from an app document |
-| [29-tool-override](test/examples/29-tool-override.ts) | A same-name bash for some conversations, and a wrapper that times whichever bash won |
-| [30-reload-and-restart](test/examples/30-reload-and-restart.ts) | Reloading an extension mid-call, and stored choices surviving a restart |
-| [31-transcript](test/examples/31-transcript.ts) | A client's transcript over the windowed view: live appends, a stall with a gap, loading it and earlier pages, and resuming with `from` |
-| [32-tests-after-edits](test/examples/32-tests-after-edits.ts) | An `afterRun` hook that runs the tests after every run that edited files, a fix run when they fail, and input waiting for them |
-| [33-turn-limit-and-continue](test/examples/33-turn-limit-and-continue.ts) | A per-conversation turn limit, `runFailure`, and continuing without a user message |
-| [34-submit-in-commit](test/examples/34-submit-in-commit.ts) | Admitting a visitor's steer inside the host's own commit with `admit(tx, draft)` and `whenIdle: "reject"` |
-| [35-durable-on-the-store](test/examples/35-durable-on-the-store.ts) | A Harness on `StoreStorage` in a Chord host's store, next to a Chord object's own table: one commit queue, one id allocator, one export |
-| [36-durable-views](test/examples/36-durable-views.ts) | A Chord object following a Durable view with `self.follow`: its frames and a member reading the followed value |
-| [37-harness-registry](test/examples/37-harness-registry.ts) | A Harness in Chord objects: extensions contributed through a Chord registry, and a follower that moves to the next Harness when one closes |
-| [38-signals](test/examples/38-signals.ts) | `defineSignal()`, every `harness.signal()` result, and an early signal waking the sleep at once |
-| [39-ask-a-person](test/examples/39-ask-a-person.ts) | A task sleeping on a person's answer with a deadline: answered, then expired with a late answer refused; `wake()` while it sleeps |
-| [40-tool-waits-for-webhook](test/examples/40-tool-waits-for-webhook.ts) | A CI tool that parks on its webhook's signal: a crash before the park (idempotency memo) and Stop while parked (`cancel`) |
-| [41-tool-polls](test/examples/41-tool-polls.ts) | A tool that parks on time to poll a slow job with backoff |
-| [42-parallel-children](test/examples/42-parallel-children.ts) | `executeTool(..., { wait: false })` and a park with `policy: "any"`, collecting results by key across wakes |
-| [43-subagent-waits](test/examples/43-subagent-waits.ts) | A subagent tool parked on `SubmissionSettled` (`notify`) while its child parks on a person |
-| [44-approval-gate](test/examples/44-approval-gate.ts) | A `beforeTool` approval gate keyed by the arguments with a memoized deadline, a second gate asked on every wake, denial and expiry |
-| [45-review-on-yield](test/examples/45-review-on-yield.ts) | An `onYield` review task whose `{ continue }` sends the agent back, and a queued user message winning over it |
-| [46-after-tools-terminate](test/examples/46-after-tools-terminate.ts) | An `afterTools` task asking a person whether to go on: a steer, then `{ terminate: true }` |
-| [47-fit-images](test/examples/47-fit-images.ts) | Images fitted to the model's limits before they are stored: an attached photo with `fitImage`, a tool's screenshot with the `fit-images` extension |
-| [00](test/examples/00-conversation.ts)–[12](test/examples/12-recovery.ts) | The layers underneath: sessions, documents, forks, watches, the Harness, agent configuration, reload, extension state, tasks, recovery |
+| [13-chat](test/examples/chat-and-clients/13-chat.ts) | One question and answer |
+| [15-real-model](test/examples/chat-and-clients/15-real-model.ts) | Streaming an answer from OpenAI |
+| [16-coding-tools](test/examples/coding-agents/16-coding-tools.ts) | A tool-using turn on JSONL storage |
+| [17-print](test/examples/chat-and-clients/17-print.ts) | Print mode: submit a prompt, print the answer |
+| [18-json](test/examples/chat-and-clients/18-json.ts) | JSON mode: raw view operations, or appended entries and `nycode.live` per change, on SQLite, JSONL, or memory |
+| [19-inbox](test/examples/chat-and-clients/19-inbox.ts) | Steers, follow-ups, writes, and withdrawal while busy |
+| [20-late-join](test/examples/chat-and-clients/20-late-join.ts) | Attaching a view mid-run: the running tool's output, then the streamed answer |
+| [21-subagent-foreground](test/examples/subagents-and-child-tasks/21-subagent-foreground.ts) | A replay-safe subagent tool whose child the call owns, with the child's transcript under the call |
+| [22-subagent-background](test/examples/subagents-and-child-tasks/22-subagent-background.ts) | Persistent subagents: spawn, steer, stop, list, answers reported back, restart-safe |
+| [23-child-tasks](test/examples/subagents-and-child-tasks/23-child-tasks.ts) | A checkout that owns and waits for four payments: failFast, abort, restart |
+| [24-compaction](test/examples/run-hooks/24-compaction.ts) | A long chat compacted in the background, manually, and after a context overflow |
+| [25-coding-agent](test/examples/coding-agents/25-coding-agent.ts) | CodingTools, live settings from a settings object, an environment that follows the conversation's directory |
+| [26-plan-mode](test/examples/coding-agents/26-plan-mode.ts) | A read-only plan mode as an extension with its own document, switched with `configure()` |
+| [27-reviewer](test/examples/coding-agents/27-reviewer.ts) | A reviewer conversation with its own model, extensions, tools, directory, and review loop |
+| [28-sandbox-per-conversation](test/examples/coding-agents/28-sandbox-per-conversation.ts) | An environment per conversation, looked up from an app document |
+| [29-tool-override](test/examples/coding-agents/29-tool-override.ts) | A same-name bash for some conversations, and a wrapper that times whichever bash won |
+| [30-reload-and-restart](test/examples/recovery-and-waits/30-reload-and-restart.ts) | Reloading an extension mid-call, and stored choices surviving a restart |
+| [31-transcript](test/examples/chat-and-clients/31-transcript.ts) | A client's transcript over the windowed view: live appends, a stall with a gap, loading it and earlier pages, and resuming with `from` |
+| [32-tests-after-edits](test/examples/run-hooks/32-tests-after-edits.ts) | An `afterRun` hook that runs the tests after every run that edited files, a fix run when they fail, and input waiting for them |
+| [33-turn-limit-and-continue](test/examples/run-hooks/33-turn-limit-and-continue.ts) | A per-conversation turn limit, `runFailure`, and continuing without a user message |
+| [34-submit-in-commit](test/examples/run-hooks/34-submit-in-commit.ts) | Admitting a visitor's steer inside the host's own commit with `admit(tx, draft)` and `whenIdle: "reject"` |
+| [35-durable-on-the-store](test/examples/on-the-store/35-durable-on-the-store.ts) | A Harness on `StoreStorage` in a Chord host's store, next to a Chord object's own table: one commit queue, one id allocator, one export |
+| [36-durable-views](test/examples/on-the-store/36-durable-views.ts) | A Chord object following a Durable view with `self.follow`: its frames and a member reading the followed value |
+| [37-harness-registry](test/examples/on-the-store/37-harness-registry.ts) | A Harness in Chord objects: extensions contributed through a Chord registry, and a follower that moves to the next Harness when one closes |
+| [38-signals](test/examples/recovery-and-waits/38-signals.ts) | `defineSignal()`, every `harness.signal()` result, and an early signal waking the sleep at once |
+| [39-ask-a-person](test/examples/recovery-and-waits/39-ask-a-person.ts) | A task sleeping on a person's answer with a deadline: answered, then expired with a late answer refused; `wake()` while it sleeps |
+| [40-tool-waits-for-webhook](test/examples/recovery-and-waits/40-tool-waits-for-webhook.ts) | A CI tool that parks on its webhook's signal: a crash before the park (idempotency memo) and Stop while parked (`cancel`) |
+| [41-tool-polls](test/examples/recovery-and-waits/41-tool-polls.ts) | A tool that parks on time to poll a slow job with backoff |
+| [42-parallel-children](test/examples/subagents-and-child-tasks/42-parallel-children.ts) | `executeTool(..., { wait: false })` and a park with `policy: "any"`, collecting results by key across wakes |
+| [43-subagent-waits](test/examples/subagents-and-child-tasks/43-subagent-waits.ts) | A subagent tool parked on `SubmissionSettled` (`notify`) while its child parks on a person |
+| [44-approval-gate](test/examples/run-hooks/44-approval-gate.ts) | A `beforeTool` approval gate keyed by the arguments with a memoized deadline, a second gate asked on every wake, denial and expiry |
+| [45-review-on-yield](test/examples/run-hooks/45-review-on-yield.ts) | An `onYield` review task whose `{ continue }` sends the agent back, and a queued user message winning over it |
+| [46-after-tools-terminate](test/examples/run-hooks/46-after-tools-terminate.ts) | An `afterTools` task asking a person whether to go on: a steer, then `{ terminate: true }` |
+| [47-fit-images](test/examples/coding-agents/47-fit-images.ts) | Images fitted to the model's limits before they are stored: an attached photo with `fitImage`, a tool's screenshot with the `fit-images` extension |
+| [00](test/examples/session-and-tasks/00-conversation.ts)–[12](test/examples/recovery-and-waits/12-recovery.ts) | The layers underneath: sessions, documents, forks, watches, the Harness, agent configuration, reload, extension state, tasks, recovery |
 
 Examples that call OpenAI need `OPENAI_API_KEY`; most use the faux provider otherwise.
 

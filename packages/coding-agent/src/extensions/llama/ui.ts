@@ -14,9 +14,9 @@ import {
 	visibleWidth,
 } from "@nycode/tui";
 import type { ExtensionCommandContext } from "../../core/extensions/types.ts";
-import type { KeybindingsManager } from "../../core/keybindings.ts";
-import { DynamicBorder } from "../../modes/interactive/components/dynamic-border.ts";
-import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
+import type { KeybindingsManager } from "../../core/keybindings/keybindings.ts";
+import { DynamicBorder } from "../../modes/interactive/components/widgets/dynamic-border.ts";
+import { keyHint } from "../../modes/interactive/components/widgets/keybinding-hints.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import type { LlamaModelInfo, LlamaProgress } from "./client.ts";
 import type { HuggingFaceModel } from "./huggingface.ts";

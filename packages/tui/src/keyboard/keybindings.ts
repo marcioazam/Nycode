@@ -1,4 +1,5 @@
-import { type KeyId, matchesKey } from "./keys.ts";
+import type { KeyId } from "./key-ids.ts";
+import { matchesKey } from "./key-matching.ts";
 
 /**
  * Global keybinding registry.

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import chatMargin from "../../../../src/extensions/chat-margin/index.ts";
-import { UserMessageComponent } from "../../../../src/modes/interactive/components/user-message.ts";
+import { UserMessageComponent } from "../../../../src/modes/interactive/components/messages/user-message.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 
 initTheme("dark");

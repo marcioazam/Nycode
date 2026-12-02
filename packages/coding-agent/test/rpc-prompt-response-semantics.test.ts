@@ -4,15 +4,15 @@ import { join } from "node:path";
 import { Agent } from "@nycode/agent-core";
 import { type AssistantMessage, createAssistantMessageEventStream, getModel, type Model } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
-import type { AgentSessionRuntime } from "../src/core/agent-session-runtime.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
+import { AgentSession } from "../src/core/agent-session/agent-session.ts";
+import type { AgentSessionRuntime } from "../src/core/agent-session/agent-session-runtime.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import type { LoadExtensionsResult } from "../src/core/extensions/index.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { runRpcMode } from "../src/modes/rpc/rpc-mode.ts";
-import type * as Shell from "../src/utils/shell.ts";
-import { killTrackedDetachedChildren } from "../src/utils/shell.ts";
+import type * as Shell from "../src/process/shell.ts";
+import { killTrackedDetachedChildren } from "../src/process/shell.ts";
 import { createInMemoryModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestExtensionsResult, createTestResourceLoader } from "./utilities.ts";
 
@@ -21,7 +21,7 @@ const rpcIo = vi.hoisted(() => ({
 	lineHandler: undefined as ((line: string) => void) | undefined,
 }));
 
-vi.mock("../src/core/output-guard.js", () => ({
+vi.mock("../src/core/lifecycle/output-guard.js", () => ({
 	flushRawStdout: vi.fn(async () => {}),
 	takeOverStdout: vi.fn(),
 	waitForRawStdoutBackpressure: vi.fn(async () => {}),
@@ -32,7 +32,7 @@ vi.mock("../src/core/output-guard.js", () => ({
 
 vi.mock("../src/modes/interactive/theme/theme.js", () => ({ theme: {} }));
 
-vi.mock("../src/utils/shell.js", async (importOriginal) => {
+vi.mock("../src/process/shell.js", async (importOriginal) => {
 	const actual = await importOriginal<typeof Shell>();
 	return { ...actual, killTrackedDetachedChildren: vi.fn(actual.killTrackedDetachedChildren) };
 });

@@ -24,13 +24,14 @@ import {
 	parseArgs,
 	printHelp,
 	reconcileExtensionFlags,
-} from "./cli/args.ts";
+} from "./cli/args/args.ts";
+import { isBareMode } from "./cli/args/bare-mode.ts";
 import {
 	type AuthCheckResult,
 	checkProviderAuth,
 	createAuthCheckModelRuntime,
 	getProviderCredential,
-} from "./cli/auth-check.ts";
+} from "./cli/auth/auth-check.ts";
 import {
 	type AuthCommand,
 	AuthCommandError,
@@ -40,56 +41,59 @@ import {
 	parseAuthCommand,
 	printAuthCommandHelp,
 	validateAuthCommandArgs,
-} from "./cli/auth-command.ts";
-import { runAuthLogin } from "./cli/auth-login.ts";
-import { runAuthLogout } from "./cli/auth-logout.ts";
-import { createProcessLoginTerminal } from "./cli/auth-terminal.ts";
-import { resolveCredentialForPrint } from "./cli/credential-print.ts";
+} from "./cli/auth/auth-command.ts";
+import { runAuthLogin } from "./cli/auth/auth-login.ts";
+import { runAuthLogout } from "./cli/auth/auth-logout.ts";
+import { createProcessLoginTerminal } from "./cli/auth/auth-terminal.ts";
+import { resolveCredentialForPrint } from "./cli/auth/credential-print.ts";
 import { processFileArguments } from "./cli/file-processor.ts";
 import { handleGovernanceCommand } from "./cli/governance-commands.ts";
 import { buildInitialMessage, decodeStdinBytes } from "./cli/initial-message.ts";
 import { listModels } from "./cli/list-models.ts";
-import { createProjectTrustContext } from "./cli/project-trust.ts";
-import { selectSession } from "./cli/session-picker.ts";
-import { shouldRunFirstTimeSetup, showFirstTimeSetup, showStartupSelector } from "./cli/startup-ui.ts";
+import { createProjectTrustContext } from "./cli/startup-tui/project-trust.ts";
+import { selectSession } from "./cli/startup-tui/session-picker.ts";
+import { shouldRunFirstTimeSetup, showFirstTimeSetup, showStartupSelector } from "./cli/startup-tui/startup-ui.ts";
 import { APP_NAME, ENV_SESSION_DIR, expandTildePath, getAgentDir, getPackageDir, VERSION } from "./config.ts";
-import { type CreateAgentSessionRuntimeFactory, createAgentSessionRuntime } from "./core/agent-session-runtime.ts";
+import {
+	type CreateAgentSessionRuntimeFactory,
+	createAgentSessionRuntime,
+} from "./core/agent-session/agent-session-runtime.ts";
 import {
 	type AgentSessionRuntimeDiagnostic,
 	type CreateAgentSessionServicesOptions,
 	createAgentSessionFromServices,
 	createAgentSessionServices,
-} from "./core/agent-session-services.ts";
-import { formatNoModelsAvailableMessage } from "./core/auth-guidance.ts";
-import { AuthStorage, InMemoryAuthStorageBackend, ReadOnlyAuthStorage } from "./core/auth-storage.ts";
-import { attachBgSession, type BgCliSubcommand, runBgCliCommand } from "./core/bg-sessions/client.ts";
-import { BgDaemonServer, spawnDetachedBgProcess } from "./core/bg-sessions/daemon.ts";
-import { type BgSessionWorktree, findLiveBgSessionForSessionFile } from "./core/bg-sessions/store.ts";
+} from "./core/agent-session/agent-session-services.ts";
+import type { CreateAgentSessionOptions } from "./core/agent-session/sdk.ts";
+import { formatNoModelsAvailableMessage } from "./core/auth/auth-guidance.ts";
+import { AuthStorage, InMemoryAuthStorageBackend, ReadOnlyAuthStorage } from "./core/auth/auth-storage.ts";
+import { attachBgSession, type BgCliSubcommand, runBgCliCommand } from "./core/background-sessions/client.ts";
+import { BgDaemonServer, spawnDetachedBgProcess } from "./core/background-sessions/daemon.ts";
+import { type BgSessionWorktree, findLiveBgSessionForSessionFile } from "./core/background-sessions/store.ts";
 import { exportFromFile } from "./core/export-html/index.ts";
 import type { InlineExtension } from "./core/extensions/types.ts";
-import { applyHttpProxySettings, configureHttpDispatcher } from "./core/http-dispatcher.ts";
-import { loadLocalEnv, localEnvPath } from "./core/local-env.ts";
-import { resolveCliModel, resolveModelScopeWithDiagnostics, type ScopedModel } from "./core/model-resolver.ts";
-import { ModelRuntime } from "./core/model-runtime.ts";
-import { restoreStdout, takeOverStdout } from "./core/output-guard.ts";
-import type { ProgressEvent } from "./core/package-manager.ts";
+import { applyHttpProxySettings, configureHttpDispatcher } from "./core/http/http-dispatcher.ts";
+import { loadLocalEnv, localEnvPath } from "./core/lifecycle/local-env.ts";
+import { restoreStdout, takeOverStdout } from "./core/lifecycle/output-guard.ts";
+import { printTimings, resetTimings, time } from "./core/lifecycle/timings.ts";
+import { resolveCliModel, resolveModelScopeWithDiagnostics, type ScopedModel } from "./core/models/model-resolver.ts";
+import { ModelRuntime } from "./core/models/model-runtime.ts";
 import { runAutoModeCommand } from "./core/permissions/auto-classifier/cli.ts";
 import { setBypassDisabledByCli, setBypassState } from "./core/permissions/bypass-state.ts";
 import { setPermissionPromptsEnabled } from "./core/permissions/gate.ts";
 import { runPluginCli } from "./core/plugins/cli.ts";
-import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
-import type { CreateAgentSessionOptions } from "./core/sdk.ts";
+import type { ProgressEvent } from "./core/resources/package-manager.ts";
 import {
 	formatMissingSessionCwdPrompt,
 	getMissingSessionCwdIssue,
 	getMissingSessionCwdOptions,
 	MissingSessionCwdError,
-} from "./core/session-cwd.ts";
-import { assertValidSessionId, SessionLockError, SessionManager } from "./core/session-manager.ts";
-import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings-diagnostics.ts";
-import { SettingsManager } from "./core/settings-manager.ts";
-import { printTimings, resetTimings, time } from "./core/timings.ts";
-import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
+} from "./core/session/session-cwd.ts";
+import { assertValidSessionId, SessionLockError, SessionManager } from "./core/session/session-manager.ts";
+import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings/settings-diagnostics.ts";
+import { SettingsManager } from "./core/settings/settings-manager.ts";
+import { type AppMode, resolveProjectTrusted } from "./core/trust/project-trust.ts";
+import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust/trust-manager.ts";
 import {
 	buildTmuxWorktreeArgs,
 	createWorktree,
@@ -107,6 +111,8 @@ import {
 	type ForkSnapshotManifest,
 	readForkSnapshot,
 } from "./extensions/subagent/fork/fork-snapshot.ts";
+import { sweepExpiredOutputFiles } from "./fs/output-files.ts";
+import { isLocalPath, normalizePath, resolvePath } from "./fs/paths.ts";
 import { runMigrations, showDeprecationWarnings } from "./migrations.ts";
 import { writeDiagnosticsToStderr } from "./modes/diagnostics-stderr.ts";
 import { InteractiveMode, runAcpMode, runPrintMode, runRpcMode } from "./modes/index.ts";
@@ -118,10 +124,7 @@ import {
 	preflightJsonSchema,
 } from "./modes/structured-output.ts";
 import { cleanupManagedInstall, handleConfigCommand, handlePackageCommand } from "./package-manager-cli.ts";
-import { isBareMode } from "./utils/bare-mode.ts";
-import { sweepExpiredOutputFiles } from "./utils/output-files.ts";
-import { isLocalPath, normalizePath, resolvePath } from "./utils/paths.ts";
-import { cleanupWindowsSelfUpdateQuarantine } from "./utils/windows-self-update.ts";
+import { cleanupWindowsSelfUpdateQuarantine } from "./self-update/windows-self-update.ts";
 
 const EXTENSION_LOAD_FAILURE_HINT = `Hint: Start without extensions using "${APP_NAME} -ne".`;
 const BG_SUBCOMMANDS: readonly BgCliSubcommand[] = ["agents", "attach", "logs", "stop", "kill", "rm", "respawn"];

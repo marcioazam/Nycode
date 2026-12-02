@@ -3,7 +3,7 @@ import type { Dirent } from "node:fs";
 import { existsSync } from "node:fs";
 import { chmod, chown, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { contentText, InMemoryCredentialStore } from "@nycode/ai";
 import { getCurrentSystemPrompt } from "@nycode/ai/utils/transcript";
@@ -31,6 +31,7 @@ import {
 	toJsonValue,
 	type UsageSummary,
 } from "vitest-evals/harness";
+import { parseId, relativeInside } from "./input-validation.ts";
 import type { DocumentationVariant } from "./plan.ts";
 import { NYCODE_SESSION_SNAPSHOT_ARTIFACT } from "./report.ts";
 
@@ -107,11 +108,7 @@ export function applyIsolatedEnvironment(home: string, agentDir: string): () => 
 type SandboxIdentity = { uid: number; gid: number };
 
 function parseSandboxId(name: "NYCODE_EVAL_SANDBOX_UID" | "NYCODE_EVAL_SANDBOX_GID"): number | undefined {
-	const value = process.env[name];
-	if (value === undefined) return undefined;
-	const id = Number(value);
-	if (!Number.isSafeInteger(id) || id < 1) throw new Error(`${name} must be a positive integer.`);
-	return id;
+	return process.env[name] === undefined ? undefined : parseId(name);
 }
 
 function resolveSandboxIdentity(): SandboxIdentity | undefined {
@@ -233,12 +230,14 @@ function toTranscriptEvents(messages: AgentSession["messages"]): TranscriptEvent
 	return events;
 }
 
-async function seedWorkspace(workspace: string, files: Readonly<Record<string, string>> | undefined): Promise<void> {
+export async function seedWorkspace(
+	workspace: string,
+	files: Readonly<Record<string, string>> | undefined,
+): Promise<void> {
 	for (const [name, content] of Object.entries(files ?? {})) {
 		if (!name || isAbsolute(name)) throw new TypeError(`Invalid workspace fixture path: ${name}`);
 		const path = resolve(workspace, name);
-		const pathFromWorkspace = relative(workspace, path);
-		if (pathFromWorkspace === ".." || pathFromWorkspace.startsWith(`..${sep}`) || isAbsolute(pathFromWorkspace)) {
+		if (relativeInside(workspace, path) === undefined) {
 			throw new TypeError(`Workspace fixture escapes the workspace: ${name}`);
 		}
 		await mkdir(dirname(path), { recursive: true });

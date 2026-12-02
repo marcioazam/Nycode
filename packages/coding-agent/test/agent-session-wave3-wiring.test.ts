@@ -13,8 +13,9 @@ import {
 } from "@nycode/ai";
 import { getModel } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
+import { AgentSession } from "../src/core/agent-session/agent-session.ts";
+import { createAgentSession } from "../src/core/agent-session/sdk.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import {
 	CLEARED_TOOL_RESULT_MARKER,
 	IDLE_COMPACTED_NOTICE,
@@ -23,11 +24,10 @@ import {
 import { createEventBus } from "../src/core/event-bus.ts";
 import { createExtensionRuntime, loadExtensionFromFactory } from "../src/core/extensions/loader.ts";
 import type { ExtensionFactory, ExtensionUIContext } from "../src/core/extensions/types.ts";
-import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
-import type { Skill } from "../src/core/skills.ts";
-import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
+import type { Skill } from "../src/core/prompts/skills.ts";
+import { createSyntheticSourceInfo } from "../src/core/resources/source-info.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { getCompactUpToHandler, setCompactUpToHandler } from "../src/extensions/_shared/seams/rewind-files.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "./utilities.ts";

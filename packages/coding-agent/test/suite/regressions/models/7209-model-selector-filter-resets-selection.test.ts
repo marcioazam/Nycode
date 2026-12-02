@@ -1,9 +1,9 @@
 import { setKeybindings, type TUI } from "@nycode/tui";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { KeybindingsManager } from "../../../../src/core/keybindings.ts";
-import { ModelSelectorComponent } from "../../../../src/modes/interactive/components/model-selector.ts";
+import { KeybindingsManager } from "../../../../src/core/keybindings/keybindings.ts";
+import { ModelSelectorComponent } from "../../../../src/modes/interactive/components/model-selectors/model-selector.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../../../../src/utils/ansi.ts";
+import { stripAnsi } from "../../../../src/text/ansi.ts";
 import { createHarness, type Harness } from "../../harness.ts";
 
 function createFakeTui(): TUI {

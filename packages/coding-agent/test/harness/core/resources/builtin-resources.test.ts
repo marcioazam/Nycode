@@ -4,16 +4,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { formatSkillsForPrompt, loadSkillsFromDir } from "../../../../src/core/prompts/skills.ts";
 import {
 	builtinResourceDir,
 	exportResourcesRoot,
 	getBuiltinResourcesRoot,
 	RESOURCES_MARKER,
 	resolveResourcesMarker,
-} from "../../../../src/core/builtin-resources.ts";
-import { DefaultResourceLoader } from "../../../../src/core/resource-loader.ts";
-import { SettingsManager } from "../../../../src/core/settings-manager.ts";
-import { formatSkillsForPrompt, loadSkillsFromDir } from "../../../../src/core/skills.ts";
+} from "../../../../src/core/resources/builtin-resources.ts";
+import { DefaultResourceLoader } from "../../../../src/core/resources/resource-loader.ts";
+import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
 import { createResourcesFixture, type ResourcesFixture } from "./fixture.ts";
 
 const skill = (name: string, description: string) =>

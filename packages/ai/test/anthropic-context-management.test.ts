@@ -5,7 +5,7 @@ import {
 	isContextManagementDisabledForSession,
 	stream as streamAnthropic,
 	streamSimple as streamSimpleAnthropic,
-} from "../src/api/anthropic-messages.ts";
+} from "../src/api/anthropic/anthropic-messages.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 import { cleanupSessionResources } from "../src/session-resources.ts";
 import type { AnthropicContextManagementDiagnostic, Context, Model } from "../src/types.ts";

@@ -7,8 +7,8 @@
 
 import { appendFileSync, mkdirSync, renameSync, statSync } from "node:fs";
 import { dirname } from "node:path";
-import { stripAnsi } from "../../utils/ansi.ts";
-import { redactSecretsText } from "../../utils/redact-secrets.ts";
+import { stripAnsi } from "../../text/ansi.ts";
+import { redactSecretsText } from "../../text/redact-secrets.ts";
 
 // C0 controls except tab and newline, and DEL: they rewrite the terminal a log is read in.
 const CONTROL_RE = /[\u0000-\u0008\u000B-\u001F\u007F]/g;

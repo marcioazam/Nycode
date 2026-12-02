@@ -2,7 +2,7 @@
 // object identity, while the session projection recreates custom_message entries (e.g. claude-hook-context) with
 // another timestamp. Messages now match by content; the timestamp never reaches the provider.
 import { describe, expect, it } from "vitest";
-import { nycodeSameContextMessage as same } from "../../../src/core/sdk.ts";
+import { nycodeSameContextMessage as same } from "../../../src/core/agent-session/sdk.ts";
 
 const content = "context";
 const live = { role: "custom", customType: "claude-hook-context", content, display: false, timestamp: 1 };

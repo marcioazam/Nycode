@@ -1,7 +1,7 @@
 // /btw (achado 02, A-06): a side thread that streams into a non-capturing overlay, takes follow-ups, keeps its thread
 // on the branch as hidden entries, and hands it (or a summary) to the main agent. Requests never carry tools.
 import { describe, expect, it } from "vitest";
-import { BtwOverlay } from "../../../../../src/core/btw/overlay.ts";
+import { BtwOverlay } from "../../../../../src/core/side-question/overlay.ts";
 import {
 	BTW_ENTRY,
 	BTW_RESET,
@@ -10,7 +10,7 @@ import {
 	injectText,
 	restoreThread,
 	summaryRequest,
-} from "../../../../../src/core/btw/session.ts";
+} from "../../../../../src/core/side-question/session.ts";
 import btwExtension, { buildPrompt, transcript, trimContext } from "../../../../../src/extensions/ui/btw/index.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
 

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AssistantMessage, ToolResultMessage } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SessionManager, type SessionMessageEntry } from "../../src/core/session-manager.ts";
+import { SessionManager, type SessionMessageEntry } from "../../src/core/session/session-manager.ts";
 
 function makeAssistant(text: string, timestamp: number): AssistantMessage {
 	return {

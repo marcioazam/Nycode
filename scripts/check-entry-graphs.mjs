@@ -30,6 +30,14 @@ const WORKSPACE = {
 	"@nycode/tui": "packages/tui/src",
 };
 
+/** Workspace package name -> its `exports` map: an explicit key wins over the source tree layout, as it does in Node. */
+const EXPORTS = Object.fromEntries(
+	Object.entries(WORKSPACE).map(([name, src]) => [
+		name,
+		JSON.parse(readFileSync(resolve(ROOT, dirname(src), "package.json"), "utf8")).exports ?? {},
+	]),
+);
+
 /**
  * Budgets are deliberate. Entries with no budget remain unbounded; each listed entry states the
  * graph it is allowed to reach.
@@ -79,13 +87,14 @@ const BUDGETS = {
 			// replicatedState) reach its host runtime through the root barrel. Chord's context reaches nycode-telemetry's root
 			// (index, noop, metrics, memory) for its NOOP telemetry default; harness/telemetry.ts is Durable's schema.
 			// The Harness's request identity reaches nycode-ai's utils/identity.ts and its version constant. Partial commits
-			// parse streamed tool-call arguments with nycode-ai's utils/streaming-json.ts (and its json-parse.ts) to append what
-			// argument strings grew by (harness/partial-changes.ts). Chord's watches fold pending ops with Delta's
-			// pending queue (delta/pending.ts). `registryReader` (harness/registry-reader.ts) reads a Chord v2 registry
-			// value through type-only imports. The Session caches hot Storage reads (session/cached-storage.ts) and keeps
-			// each conversation's newest entry and head marker (session/conversation-tails.ts). Group commit sends batches
-			// through `commit()`, or one `commit()` each (storage/commit-batch.ts), from a writer off the Session line
-			// (session/writer.ts) that gates reads by the keys of unpublished writes (session/keys.ts).
+			// parse streamed tool-call arguments with nycode-ai's utils/json/streaming-json.ts (and its json-parse.ts) to
+			// append what argument strings grew by (harness/model-requests/partial-changes.ts). Chord's watches fold pending
+			// ops with Delta's pending queue (delta/pending.ts). `registryReader` (harness/extensions/registry-reader.ts)
+			// reads a Chord v2 registry value through type-only imports. The Session caches hot Storage reads
+			// (session/cached-storage.ts) and keeps each conversation's newest entry and head marker
+			// (session/conversation-tails.ts). Group commit sends batches through `commit()`, or one `commit()` each
+			// (storage/commit-batch.ts), from a writer off the Session line (session/writer.ts) that gates reads by the keys
+			// of unpublished writes (session/keys.ts).
 			maxFiles: 123,
 			forbid: [
 				"packages/ai/src/index.ts",
@@ -121,6 +130,9 @@ function resolveSpec(spec, fromFile) {
 		if (spec === name) return resolve(ROOT, src, "index.ts");
 		if (!spec.startsWith(`${name}/`)) continue;
 		const tail = spec.slice(name.length + 1);
+		const declared = EXPORTS[name][`./${tail}`];
+		const explicit = declared && sourceFor(dirname(src), typeof declared === "string" ? declared : (declared.import ?? ""));
+		if (explicit) return explicit;
 		for (const candidate of [`${tail}.ts`, `${tail}/index.ts`, tail]) {
 			const file = resolve(ROOT, src, candidate);
 			if (existsSync(file) && statSync(file).isFile()) return file;
@@ -151,16 +163,24 @@ function sourceFor(pkgDir, distPath) {
 	return existsSync(file) ? file : undefined;
 }
 
-function expand(pkgDir, entry, target) {
+/** The entries a budget covers: a wildcard is every file of its directory plus every explicit key under its prefix. */
+function expand(pkgDir, entry, target, exports) {
 	if (!entry.includes("*")) return [[entry, target]];
 	const dir = resolve(ROOT, pkgDir, "src", dirname(target.replace(/^\.\/dist\//, "")));
-	if (!existsSync(dir)) return [];
-	return readdirSync(dir)
-		.filter((name) => name.endsWith(".ts"))
-		.map((name) => {
-			const stem = name.slice(0, -".ts".length);
-			return [entry.replaceAll("*", stem), target.replaceAll("*", stem)];
-		});
+	const listed = existsSync(dir)
+		? readdirSync(dir)
+				.filter((name) => name.endsWith(".ts"))
+				.map((name) => {
+					const stem = name.slice(0, -".ts".length);
+					return [entry.replaceAll("*", stem), target.replaceAll("*", stem)];
+				})
+		: [];
+	// A file that lives in a subdirectory is exported by an explicit key, which also wins over a file of the same name.
+	const prefix = entry.slice(0, entry.indexOf("*"));
+	const explicit = Object.entries(exports)
+		.filter(([key]) => !key.includes("*") && key.startsWith(prefix))
+		.map(([key, value]) => [key, typeof value === "string" ? value : value.import]);
+	return [...listed.filter(([name]) => !Object.hasOwn(exports, name)), ...explicit];
 }
 
 let failures = 0;
@@ -174,7 +194,7 @@ for (const [pkgDir, budgets] of Object.entries(BUDGETS)) {
 			continue;
 		}
 		const target = typeof declared === "string" ? declared : declared.import;
-		for (const [name, distPath] of expand(pkgDir, entry, target)) {
+		for (const [name, distPath] of expand(pkgDir, entry, target, manifest.exports)) {
 			// A wildcard entry's budget applies to every file it exports, unless `overrides` names that file.
 			const limits = budget.overrides?.[name] ?? budget;
 			const source = sourceFor(pkgDir, distPath);

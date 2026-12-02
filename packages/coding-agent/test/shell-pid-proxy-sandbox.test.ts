@@ -2,9 +2,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { execCommand } from "../src/core/exec.ts";
-import { createPolicyHttpDispatcher } from "../src/core/http-dispatcher.ts";
-import { isLoopbackHost, resolveProxyPolicy, selectProxyUrl } from "../src/core/http-proxy-policy.ts";
+import { execCommand } from "../src/core/exec/exec.ts";
+import { createPolicyHttpDispatcher } from "../src/core/http/http-dispatcher.ts";
+import { isLoopbackHost, resolveProxyPolicy, selectProxyUrl } from "../src/core/http/http-proxy-policy.ts";
 import {
 	buildDarwinSeatbeltProfile,
 	canonicalizeSandboxWritableRoots,
@@ -12,15 +12,15 @@ import {
 	probeOsSandbox,
 	wrapShellConfigWithOsSandbox,
 } from "../src/core/permissions/os-sandbox.ts";
-import { createBashTool } from "../src/core/tools/bash.ts";
-import { UTF8_OUTPUT_PREFIX } from "../src/core/tools/powershell.ts";
+import { createBashTool } from "../src/core/tools/shell/bash.ts";
+import { UTF8_OUTPUT_PREFIX } from "../src/core/tools/shell/powershell.ts";
 import {
 	getShellEnv,
 	killTrackedDetachedChildren,
 	parseLinuxProcStatStartTime,
 	setProcessStartReaderForTests,
 	trackDetachedChildPid,
-} from "../src/utils/shell.ts";
+} from "../src/process/shell.ts";
 
 let tempRoot: string | undefined;
 

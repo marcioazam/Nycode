@@ -1,6 +1,6 @@
 import { InMemoryCredentialStore, InMemoryModelsStore } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
 import { allowNetwork } from "./test-network-env.ts";
 
 // With default configuration nycode talks only to the providers' own hosts: no catalog, gateway,

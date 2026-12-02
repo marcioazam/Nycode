@@ -1,5 +1,5 @@
 import type { Context, Message, SystemMessage, Tool, ToolReference, TranscriptContext } from "../types.ts";
-import { contentText, getSystemMessageText } from "./text.ts";
+import { contentText, getSystemMessageText } from "./text/text.ts";
 
 export type { TranscriptContext } from "../types.ts";
 

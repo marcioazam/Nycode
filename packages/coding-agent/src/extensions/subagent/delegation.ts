@@ -10,9 +10,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import type { SessionEntry, SessionHeader } from "../../core/session-manager.ts";
-import { CURRENT_SESSION_VERSION } from "../../core/session-manager.ts";
-import { experimentalEnabled } from "../../core/settings-nycode.ts";
+import type { SessionEntry, SessionHeader } from "../../core/session/session-manager.ts";
+import { CURRENT_SESSION_VERSION } from "../../core/session/session-manager.ts";
+import { experimentalEnabled } from "../../core/settings/settings-nycode.ts";
 import { addPromptSection } from "../_shared/commands/prompt-options.ts";
 import type { DelegationFlags, SubagentParamsStatic } from "./core/params.ts";
 

@@ -1,10 +1,10 @@
 import { setKeybindings, type TUI } from "@nycode/tui";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import { OAuthSelectorComponent } from "../src/modes/interactive/components/oauth-selector.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import { OAuthSelectorComponent } from "../src/modes/interactive/components/login/oauth-selector.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { initTheme, theme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 describe("OAuthSelectorComponent", () => {
 	beforeAll(() => {

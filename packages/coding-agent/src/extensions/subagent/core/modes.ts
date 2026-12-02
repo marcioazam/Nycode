@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "../../../core/extensions/types.ts";
-import { resolveNycodeSettings } from "../../../core/settings-nycode.ts";
+import { resolveNycodeSettings } from "../../../core/settings/settings-nycode.ts";
 import type { SessionMailbox } from "../../_shared/events/session-mailbox.ts";
 import { SUBAGENT_CHANNEL } from "../../_shared/events/subagent-events.ts";
 import { runSubagentStartHooks } from "../../_shared/events/subagent-hooks.ts";

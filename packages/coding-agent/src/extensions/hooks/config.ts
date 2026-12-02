@@ -6,7 +6,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
+import { SETTINGS_DEFAULTS } from "../../core/settings/settings-defaults.ts";
 import { checkoutRoot } from "../_shared/project/project-root.ts";
 import { userConfigDir } from "../_shared/settings/config-dir.ts";
 import { readManagedSettings } from "../_shared/settings/managed-settings.ts";

@@ -2,9 +2,9 @@
 // embedded texts expand in the bash tool (and in child processes, which inherit the env).
 import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { setBuiltinInstructions } from "../../../../src/core/builtin-instructions.ts";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
-import { createBashToolDefinition } from "../../../../src/core/tools/bash.ts";
+import { setBuiltinInstructions } from "../../../../src/core/prompts/builtin-instructions.ts";
+import { createBashToolDefinition } from "../../../../src/core/tools/shell/bash.ts";
 import claudeRulesExtension from "../../../../src/extensions/claude-rules/index.ts";
 import { createResourcesFixture, type ResourcesFixture } from "./fixture.ts";
 

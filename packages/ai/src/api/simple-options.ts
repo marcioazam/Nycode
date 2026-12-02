@@ -10,7 +10,7 @@ import type {
 	ThinkingLevel,
 	TranscriptContext,
 } from "../types.ts";
-import { estimateContextTokens } from "../utils/estimate.ts";
+import { estimateContextTokens } from "../utils/usage/estimate.ts";
 
 const CONTEXT_SAFETY_TOKENS = 4096;
 // OpenRouter counts the input with its own tokenizer and rejects input + max_tokens above the

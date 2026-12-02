@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { openaiChatGPTOAuth } from "../src/auth/oauth/openai-chatgpt.ts";
+import { openaiChatGPTOAuth } from "../src/auth/oauth/authorization-code/openai-chatgpt.ts";
 import type { OAuthCredential, ProviderAuthInteraction } from "../src/auth/types.ts";
 
 const TOKEN_URL = "https://auth.openai.com/api/accounts/oauth/token";

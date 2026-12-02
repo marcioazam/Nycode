@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ExtensionAPI, ExtensionCommandContext, ReplacedSessionContext } from "../../src/core/extensions/types.ts";
-import type { SessionEntry } from "../../src/core/session-manager.ts";
+import type { SessionEntry } from "../../src/core/session/session-manager.ts";
 import handoffExtension, {
 	buildHandoffBrief,
 	probeGitHandoffState,

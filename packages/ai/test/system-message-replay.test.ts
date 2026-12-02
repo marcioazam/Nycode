@@ -1,7 +1,7 @@
 import { Type } from "typebox";
 import { describe, expect, test } from "vitest";
 import type { Message, Tool, TranscriptContext } from "../src/types.ts";
-import { getSystemMessageText, renderSystemMessageUpdate } from "../src/utils/text.ts";
+import { getSystemMessageText, renderSystemMessageUpdate } from "../src/utils/text/text.ts";
 import {
 	collapseSystemMessages,
 	declarationsEqual,

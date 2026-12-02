@@ -73,6 +73,14 @@ paths = [
 ]
 
 [[allowlists]]
+description = "Fake ed25519 public host keys (not secrets) in the known-hosts line-injection test"
+condition = "AND"
+regexTarget = "line"
+targetRules = ["generic-api-key"]
+paths = ['''packages/env/test/ssh/host-keys\.test\.ts$''']
+regexes = ['''const (KEY|EVIL) = "AAAAC3NzaC1lZDI1NTE5AAAAI''']
+
+[[allowlists]]
 description = "Installed dependencies: untracked, third-party and never published"
 paths = ['''(^|/)node_modules/''']
 

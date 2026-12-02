@@ -1,4 +1,4 @@
-import { openAICompletionsApi } from "../api/openai-completions.lazy.ts";
+import { openAICompletionsApi } from "../api/openai/openai-completions.lazy.ts";
 import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadKimiCodingOAuth } from "../auth/oauth/load.ts";
 import { createProvider, type Provider } from "../models.ts";

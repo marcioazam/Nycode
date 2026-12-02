@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { stream as streamOpenAICompletions } from "../src/api/openai-completions.ts";
-import type { OpenAIResponsesOptions } from "../src/api/openai-responses.ts";
-import { stream as streamOpenAIResponses } from "../src/api/openai-responses.ts";
+import { stream as streamOpenAICompletions } from "../src/api/openai/openai-completions.ts";
+import type { OpenAIResponsesOptions } from "../src/api/openai/openai-responses.ts";
+import { stream as streamOpenAIResponses } from "../src/api/openai/openai-responses.ts";
 import { getSupportedThinkingLevels } from "../src/models.ts";
 import { XAI_MODELS } from "../src/providers/xai.models.ts";
 import { xaiProvider } from "../src/providers/xai.ts";

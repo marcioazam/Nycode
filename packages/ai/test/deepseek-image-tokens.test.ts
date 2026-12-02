@@ -4,7 +4,7 @@ import {
 	deepSeekRequestImageDimensions,
 	estimateMessageTokens,
 	estimateTextTokens,
-} from "../src/utils/estimate.ts";
+} from "../src/utils/usage/estimate.ts";
 
 describe("DeepSeek V4.1 vision token calculator and configurable token estimator", () => {
 	it("enforces the 1024-token ceiling and 544x544 floor across geometries", () => {

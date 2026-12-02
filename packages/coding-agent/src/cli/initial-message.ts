@@ -1,5 +1,5 @@
 import type { ImageContent } from "@nycode/ai";
-import type { Args } from "./args.ts";
+import type { Args } from "./args/args.ts";
 
 export interface InitialMessageInput {
 	parsed: Args;

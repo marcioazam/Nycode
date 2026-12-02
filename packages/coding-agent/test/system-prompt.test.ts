@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import type { Skill } from "../src/core/skills.ts";
-import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
+import type { Skill } from "../src/core/prompts/skills.ts";
 import {
 	buildDynamicPromptSections,
 	buildSystemPrompt,
 	buildSystemPromptSections,
 	SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
-} from "../src/core/system-prompt.ts";
+} from "../src/core/prompts/system-prompt.ts";
+import { createSyntheticSourceInfo } from "../src/core/resources/source-info.ts";
 
 const testSkill: Skill = {
 	name: "test-skill",

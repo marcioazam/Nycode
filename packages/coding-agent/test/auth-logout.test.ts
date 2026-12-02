@@ -1,8 +1,8 @@
 import { type Credential, InMemoryModelsStore } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { runAuthLogout } from "../src/cli/auth-logout.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { CredentialSynchronizationError, ModelRuntime } from "../src/core/model-runtime.ts";
+import { runAuthLogout } from "../src/cli/auth/auth-logout.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { CredentialSynchronizationError, ModelRuntime } from "../src/core/models/model-runtime.ts";
 
 async function setup(data: Record<string, Credential>) {
 	const credentials = AuthStorage.inMemory(data);

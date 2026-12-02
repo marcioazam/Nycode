@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import {
-	chownSync,
 	copyFileSync,
 	existsSync,
+	lchownSync,
 	lstatSync,
 	mkdirSync,
 	readdirSync,
@@ -12,24 +12,10 @@ import {
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseId } from "../src/input-validation.ts";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const variant = process.env.NYCODE_EVAL_VARIANT;
-
-export function parseId(name: string, options?: { allowZero?: boolean; env?: NodeJS.ProcessEnv }): number {
-	const raw = (options?.env ?? process.env)[name];
-	const allowZero = options?.allowZero ?? false;
-	const min = allowZero ? 0 : 1;
-	const expected = allowZero ? "non-negative" : "positive";
-	if (raw === undefined || !/^\d+$/.test(raw)) {
-		throw new Error(`${name} must be a ${expected} integer.`);
-	}
-	const value = Number(raw);
-	if (!Number.isSafeInteger(value) || value < min) {
-		throw new Error(`${name} must be a ${expected} integer.`);
-	}
-	return value;
-}
 
 function assertDirectoryEntries(path: string, expectedEntries: readonly string[]): void {
 	const actual = readdirSync(path).sort();
@@ -84,12 +70,12 @@ function assertWorkspace(): void {
 	}
 }
 
-function chownTree(path: string, uid: number, gid: number): void {
-	const stats = lstatSync(path);
-	if (stats.isDirectory() && !stats.isSymbolicLink()) {
+/** Re-owns a tree the sandbox user wrote to: `lchown`, so a link it planted is re-owned itself, never its target. */
+export function chownTree(path: string, uid: number, gid: number): void {
+	if (lstatSync(path).isDirectory()) {
 		for (const entry of readdirSync(path)) chownTree(join(path, entry), uid, gid);
 	}
-	chownSync(path, uid, gid);
+	lchownSync(path, uid, gid);
 }
 
 function assertRootOnly(path: string): void {

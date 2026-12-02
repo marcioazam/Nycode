@@ -1,6 +1,10 @@
 import type { ToolResultMessage } from "@nycode/ai/compat";
 import { describe, expect, it } from "vitest";
-import { computeFileLists, createFileOps, extractFileOpsFromMessage } from "../src/core/compaction/utils.ts";
+import {
+	computeFileLists,
+	createFileOps,
+	extractFileOpsFromMessage,
+} from "../src/core/compaction/summary/summarization-input.ts";
 
 describe("compaction file operations", () => {
 	it("include files touched by nested calls recorded on tool results", () => {

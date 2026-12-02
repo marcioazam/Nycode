@@ -3,7 +3,7 @@
 
 import { realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
-import { resolveToCwd } from "../../../core/tools/path-utils.ts";
+import { resolveToCwd } from "../../../core/tools/path-resolution.ts";
 import { type PatchOp, parsePatch } from "./parser.ts";
 
 /** A patch operation with its paths resolved to absolute ones; `display` paths are as the patch wrote them. */

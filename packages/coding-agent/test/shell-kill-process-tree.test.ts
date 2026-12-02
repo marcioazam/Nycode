@@ -1,6 +1,6 @@
 import type * as ChildProcess from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { killProcessTree, killTrackedDetachedChildren, trackDetachedChildPid } from "../src/utils/shell.ts";
+import { killProcessTree, killTrackedDetachedChildren, trackDetachedChildPid } from "../src/process/shell.ts";
 
 const { spawnMock, spawnSyncMock } = vi.hoisted(() => ({
 	spawnMock: vi.fn(),

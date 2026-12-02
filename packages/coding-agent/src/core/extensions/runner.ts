@@ -12,21 +12,21 @@ import {
 } from "@nycode/ai";
 import type { KeyId } from "@nycode/tui";
 import { type Theme, theme } from "../../modes/interactive/theme/theme.ts";
-import type { CacheWarmingAction } from "../cache-warmer.ts";
-import { CacheBustTracker } from "../cli-bridge/cache-bust.ts";
-import type { ResourceDiagnostic } from "../diagnostics.ts";
-import type { KeybindingsConfig } from "../keybindings.ts";
-import type { ModelRegistry } from "../model-registry.ts";
-import type { ScopedModel } from "../model-resolver.ts";
-import type { SessionManager } from "../session-manager.ts";
+import type { KeybindingsConfig } from "../keybindings/keybindings.ts";
+import type { ModelRegistry } from "../models/model-registry.ts";
+import type { ScopedModel } from "../models/model-resolver.ts";
+import type { VirtualModelDefinition } from "../models/virtual-models.ts";
+import type { CacheWarmingAction } from "../prompt-cache/cache-warmer.ts";
+import { CacheBustTracker } from "../prompt-cache/prefix-cache-guard.ts";
 import {
 	type BuildSystemPromptOptions,
 	buildSystemPrompt,
 	type NormalizedBuildSystemPromptOptions,
 	normalizeBuildSystemPromptOptions,
-} from "../system-prompt.ts";
+} from "../prompts/system-prompt.ts";
+import type { ResourceDiagnostic } from "../resources/resource-diagnostics.ts";
+import type { SessionManager } from "../session/session-manager.ts";
 import { TOOL_TIMEOUTS_MS } from "../tools/timeouts.ts";
-import type { VirtualModelDefinition } from "../virtual-models.ts";
 import { dispatchTieredToolCall, hasCustomTiers, sortExtensionsByTier } from "./isolation/tiers.ts";
 import type {
 	AgentBeforeSettleEvent,

@@ -2,8 +2,8 @@ import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DefaultPackageManager } from "../src/core/package-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import { DefaultPackageManager } from "../src/core/resources/package-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 
 function normalize(p: string): string {
 	return p.replace(/\\/g, "/");

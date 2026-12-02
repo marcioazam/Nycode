@@ -30,14 +30,14 @@ PROMPTS = tuple(f"packages/*/resources/{d}/*" for d in PROMPT_DIRS)
 # the model.
 UI_EXTENSIONS = (
     "ui",
-    "ui-visual",
+    "transcript-rendering",
     "footer",
     "sticky-prompt",
     "chat-margin",
     "code-blocks",
     "status-line",
     "image-open",
-    "hook-msgs",
+    "hook-message-view",
     "sound-notify",
     "notify",
     "avisos",

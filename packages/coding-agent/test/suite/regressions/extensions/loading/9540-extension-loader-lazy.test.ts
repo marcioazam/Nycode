@@ -19,7 +19,7 @@ vi.mock("jiti/static", () => {
 	return { createJiti: state.createJiti };
 });
 
-vi.mock("../../../../../src/core/extensions/virtual-modules.ts", () => {
+vi.mock("../../../../../src/core/extensions/module-loading/virtual-modules.ts", () => {
 	state.virtualModulesLoads++;
 	return { VIRTUAL_MODULES: {} };
 });

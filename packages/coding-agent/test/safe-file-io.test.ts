@@ -6,18 +6,18 @@ import * as codemode from "@nycode/codemode";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { processFileArguments } from "../src/cli/file-processor.ts";
 import { ENV_AGENT_DIR } from "../src/config.ts";
-import { createEditTool } from "../src/core/tools/edit.ts";
-import { createReadTool } from "../src/core/tools/read.ts";
-import { createWriteTool } from "../src/core/tools/write.ts";
+import { createEditTool } from "../src/core/tools/file-mutation/edit.ts";
+import { createWriteTool } from "../src/core/tools/file-mutation/write.ts";
+import { createReadTool } from "../src/core/tools/read/read.ts";
 import { executeCodemode } from "../src/extensions/codemode/execute.ts";
-import { collectImports } from "../src/extensions/context-imports/imports.ts";
+import { collectImports } from "../src/extensions/context-file-imports/imports.ts";
 import {
 	assertSafeLocalFilePath,
 	FIFO_READ_TIMEOUT_MS,
 	isBlockedDeviceOrProcPath,
 	isCredentialFilePath,
 	readFileWithFifoGuard,
-} from "../src/utils/safe-file-io.ts";
+} from "../src/fs/safe-file-io.ts";
 
 const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "safe-file-io-test-"));
 const fakeAgentDir = path.join(tmpRoot, "agent");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { processImage } from "../src/utils/image-process.ts";
-import { detectSupportedImageMimeType } from "../src/utils/mime.ts";
+import { detectSupportedImageMimeType } from "../src/fs/mime.ts";
+import { processImage } from "../src/image/image-process.ts";
 
 function createTinyBmp1x1Red24bpp(): Buffer {
 	const buffer = Buffer.alloc(58);

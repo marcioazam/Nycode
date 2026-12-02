@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryCredentialStore } from "../src/auth/credential-store.ts";
-import { githubCopilotOAuth } from "../src/auth/oauth/github-copilot.ts";
+import { githubCopilotOAuth } from "../src/auth/oauth/device-code/github-copilot.ts";
 import { createModels } from "../src/models.ts";
 import { githubCopilotProvider } from "../src/providers/github-copilot.ts";
 

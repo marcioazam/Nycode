@@ -4,7 +4,7 @@
  */
 import { visibleWidth } from "@nycode/tui";
 import { beforeAll, describe, expect, it } from "vitest";
-import { BashExecutionComponent } from "../src/modes/interactive/components/bash-execution.ts";
+import { BashExecutionComponent } from "../src/modes/interactive/components/tool-output/bash-execution.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 /** Minimal TUI stub that only exposes terminal.columns */

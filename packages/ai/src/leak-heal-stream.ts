@@ -1,9 +1,9 @@
 // Opt-in stream guard for open-weight gateways: replay-safe retry plus healing of leaked reasoning markup.
 import type { Api, AssistantMessage, AssistantMessageEvent, Model, ProviderEnv, ThinkingContent } from "./types.ts";
-import { AssistantMessageEventStream } from "./utils/event-stream.ts";
-import { healLeakedReasoningText } from "./utils/leaked-thinking.ts";
 import { getProviderEnvValue } from "./utils/provider-env.ts";
-import { withReplaySafeStreamRetry } from "./utils/stream-replay-retry.ts";
+import { withReplaySafeStreamRetry } from "./utils/retry/stream-replay-retry.ts";
+import { AssistantMessageEventStream } from "./utils/stream/event-stream.ts";
+import { healLeakedReasoningText } from "./utils/text/leaked-thinking.ts";
 
 // First-party APIs return reasoning in typed blocks and never leak <think>/DSML markup into text.
 const FIRST_PARTY_PROVIDERS = new Set(["anthropic", "openai"]);

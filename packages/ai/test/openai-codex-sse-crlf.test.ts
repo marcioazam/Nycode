@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stream as streamOpenAICodexResponses } from "../src/api/openai-codex-responses.ts";
+import { stream as streamOpenAICodexResponses } from "../src/api/openai-codex/openai-codex-responses.ts";
 import type { Context, Model } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 

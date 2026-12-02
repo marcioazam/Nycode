@@ -4,8 +4,8 @@
 
 import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@nycode/tui";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
-import { rule, teclas } from "../folha/sheet.ts";
-import { type Env, icon } from "../ui-visual/icons.ts";
+import { rule, teclas } from "../sheet-dialogs/sheet.ts";
+import { type Env, icon } from "../transcript-rendering/icons.ts";
 import { type Achado, blocosDoctor, contarDoctor, partesResumo } from "./doctor.ts";
 import { comandoCurto, type Span } from "./observabilidade/trilha.ts";
 import { chave, humano, type Registro } from "./registro.ts";

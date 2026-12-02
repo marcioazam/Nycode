@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { stream as streamOpenAICodexResponses } from "../src/api/openai-codex-responses.ts";
-import { anthropicOAuth } from "../src/auth/oauth/anthropic.ts";
-import { kimiCodingOAuth } from "../src/auth/oauth/kimi-coding.ts";
-import { openaiChatGPTOAuth } from "../src/auth/oauth/openai-chatgpt.ts";
+import { stream as streamOpenAICodexResponses } from "../src/api/openai-codex/openai-codex-responses.ts";
+import { anthropicOAuth } from "../src/auth/oauth/authorization-code/anthropic.ts";
+import { openaiChatGPTOAuth } from "../src/auth/oauth/authorization-code/openai-chatgpt.ts";
+import { kimiCodingOAuth } from "../src/auth/oauth/device-code/kimi-coding.ts";
+import { xaiOAuth } from "../src/auth/oauth/device-code/xai.ts";
 import { openaiCodexOAuth } from "../src/auth/oauth/openai-codex.ts";
 import { createRadiusOAuth } from "../src/auth/oauth/radius.ts";
 import {
@@ -11,10 +12,9 @@ import {
 	stringifyRedactedOAuthPayload,
 	validateOAuthTokenResponse,
 } from "../src/auth/oauth/token-validation.ts";
-import { xaiOAuth } from "../src/auth/oauth/xai.ts";
 import type { OAuthCredential } from "../src/auth/types.ts";
 import type { Model } from "../src/types.ts";
-import { decodeBase64UrlUtf8, decodeJwtPayload } from "../src/utils/jwt.ts";
+import { decodeBase64UrlUtf8, decodeJwtPayload } from "../src/utils/oauth/jwt.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 
 afterEach(() => {

@@ -1,9 +1,9 @@
 import { Container } from "@nycode/tui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
-import type { StatusIndicator } from "../src/modes/interactive/components/status-indicator.ts";
-import type { TreeSelectorComponent } from "../src/modes/interactive/components/tree-selector.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
+import type { StatusIndicator } from "../src/modes/interactive/components/input-area/status-indicator.ts";
+import type { TreeSelectorComponent } from "../src/modes/interactive/components/session-selectors/tree-selector.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { lifecycleMethods } from "../src/modes/interactive/mode-actions/lifecycle.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";

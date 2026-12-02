@@ -6,7 +6,7 @@ import { accessSync, constants, existsSync, mkdtempSync, readFileSync, rmSync, w
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getBuiltinResourcesRoot, resolveResourcesMarker } from "../../../src/core/builtin-resources.ts";
+import { getBuiltinResourcesRoot, resolveResourcesMarker } from "../../../src/core/resources/builtin-resources.ts";
 
 const command = readFileSync(join(getBuiltinResourcesRoot(), "commands", "ralph-loop.md"), "utf8");
 const span = /```!\n([\s\S]*?)\n```/.exec(command)?.[1] ?? "";

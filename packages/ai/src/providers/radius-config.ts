@@ -1,7 +1,11 @@
 import type { OAuthCredential } from "../auth/types.ts";
 import type { Model, ThinkingLevelMap } from "../types.ts";
-import { MAX_CATALOG_RESPONSE_BYTES, readBoundedErrorResponse, readBoundedResponseJson } from "../utils/error-body.ts";
-import { ownedSlice } from "../utils/text.ts";
+import {
+	MAX_CATALOG_RESPONSE_BYTES,
+	readBoundedErrorResponse,
+	readBoundedResponseJson,
+} from "../utils/errors/error-body.ts";
+import { ownedSlice } from "../utils/text/text.ts";
 
 export type RadiusGatewayModel = {
 	id: string;

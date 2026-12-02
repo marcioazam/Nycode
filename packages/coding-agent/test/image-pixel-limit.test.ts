@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_DECODED_IMAGE_PIXELS, processImage } from "../src/utils/image-process.ts";
-import { normalizeToolResultImages } from "../src/utils/tool-result-images.ts";
+import { MAX_DECODED_IMAGE_PIXELS, processImage } from "../src/image/image-process.ts";
+import { normalizeToolResultImages } from "../src/image/tool-result-images.ts";
 
 /** A PNG signature and IHDR chunk declaring `width` x `height`, with no pixel data: a decompression-bomb header. */
 function pngHeader(width: number, height: number): Buffer {

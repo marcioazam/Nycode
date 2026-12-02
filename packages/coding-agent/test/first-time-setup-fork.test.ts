@@ -11,7 +11,7 @@ vi.mock("../src/config.ts", async (importOriginal) => {
 	};
 });
 
-import { shouldRunFirstTimeSetup } from "../src/cli/startup-ui.ts";
+import { shouldRunFirstTimeSetup } from "../src/cli/startup-tui/startup-ui.ts";
 
 describe("shouldRunFirstTimeSetup in forked distributions", () => {
 	const originalNycodeExperimental = process.env.NYCODE_EXPERIMENTAL;

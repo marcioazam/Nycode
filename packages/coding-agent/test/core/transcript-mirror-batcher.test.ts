@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { InMemorySessionStore } from "../../src/core/session-store/memory-store.ts";
-import { DEFAULT_RETRY_DELAYS_MS, TranscriptMirrorBatcher } from "../../src/core/session-store/mirror-batcher.ts";
+import { InMemorySessionStore } from "../../src/core/session/store/memory-store.ts";
+import { DEFAULT_RETRY_DELAYS_MS, TranscriptMirrorBatcher } from "../../src/core/session/store/mirror-batcher.ts";
 import type {
 	SessionKey,
 	SessionStore,
 	SessionStoreEntry,
 	SessionWritesLostEvent,
-} from "../../src/core/session-store/types.ts";
+} from "../../src/core/session/store/types.ts";
 
 function makeEntry(id: string, text = "msg"): SessionStoreEntry {
 	return {

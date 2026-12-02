@@ -1,6 +1,6 @@
 # Unidade 10E: packages/mcp (lane L05)
 
-Relatório e checkpoint da lane. Prefixo dos achados: `U10E`. Estado: **concluído**.
+Relatório e checkpoint da lane. Prefixo dos achados: `U10E`. Estado: **concluído** (retomada de 2026-12-02 incluída).
 
 ## Diário
 
@@ -18,10 +18,13 @@ Relatório e checkpoint da lane. Prefixo dos achados: `U10E`. Estado: **concluí
 - 2026-12-01 T9: tipagem estrita de src em 0 (era 44): opções de entrada que repassam valores talvez ausentes passaram a '?: T | undefined' (script ~/.local/state/nycode-epic/l05/widen.py), RequestInit recebe 'signal ?? null'/'body ?? null', compact<T> tipado com tipo mapeado e argumento explícito, spreads condicionais em stdio/streamable-http, content.ts sem índice de grupo, model-content sem índice de split. Faltam 39 erros estritos em test/. Próximo: corrigir test/, rodar testes.
 - 2026-12-01 T10: tipagem estrita 0 em src e test (86 -> 0); tsc simples 0; biome limpo; testes 26/178 verdes. Testes: índices com ?. (asserção mantida), tipos de cast explícitos, spawnPipe estreita command. Próximo: paridade de nomes de teste com HEAD, achados herdados do plano 27/11, ripples (rg mcp/src|mcp/test), CHANGELOG, cobertura, relatório.
 - 2026-12-01 T11: catches vazios de stdio.ts e discovery.ts resolvidos (comentário / URL.canParse); testes de propriedade fast-check (framing do JsonRpcLineReader, nomes de topo do normalizeMcpInputSchema) verdes; CHANGELOG [Unreleased]/Fixed com 5 linhas; paridade de nomes: nenhum teste de HEAD sumiu (161 -> 174 nomes). Ripples levantados: seams.txt, mcp-command.test.ts, check-empty-catch.baseline.json, apps/p2/docs/mcp-durable.md, fast-check devDependency. Próximo: cobertura dos arquivos alterados, relatório completo.
+- 2026-12-02 T12 (retomada após o reboot da máquina): estado reconstruído do disco em HEAD `ab68d66dd`: `git status --porcelain packages/mcp` limpo; o trabalho de T1 a T11 está nos commits `bf03e74c3` e `ab68d66dd` (59 arquivos em `git diff --stat 6fe7959d5 HEAD -- packages/mcp`). Baseline da retomada: 26 arquivos / 180 testes passam. Ripples conferidos no disco (seams, mcp-command.test.ts, mcp-durable.md aplicados). `node scripts/check-empty-catch.mjs` sai 0 e `findUncommentedEmptyCatches` não acha nenhum catch vazio em `packages/mcp`. Próximo: tsc simples e estrito, biome, imports relativos, estrutura, fechar o relatório.
+- 2026-12-02 T13: tsc simples e estrito 0 para `packages/mcp`, biome sem correções, `check-ts-relative-imports` sai 0, estrutura sem achados. Revisão de segurança focada em segredos em mensagens de erro: novo achado U10E-014 (o endpoint de token que ecoa a requisição punha refresh token, code, verifier e client secret na mensagem do erro). Vermelho visto (3 falhas em `test/oauth/token-error-redaction.test.ts`), correção com `redactSecrets` em `response-body.ts` (dono único; `streamable-http.ts` passou a usá-lo), verde (4 arquivos / 45 testes). Próximo: CHANGELOG, suíte inteira, cobertura de flow.ts e response-body.ts, checks finais.
+- 2026-12-02 T14: CHANGELOG [Unreleased]/Fixed com a linha de U10E-014; suíte inteira 27 arquivos / 183 testes verdes; tsc simples e estrito 0, biome limpo, imports relativos e catches vazios saem 0, estrutura sem achados. Relatório fechado. Lane concluída.
 
 ## Inventário
 
-Arquivos de código atuais (66: os 61 de HEAD, movidos, mais 5 novos). "antes" é o caminho em HEAD (`=` sem mudança). Linhas medidas no fim da lane. Todos lidos por inteiro (Diário T1 a T4; os novos foram escritos nesta lane). Não-código lido: `package.json`, `tsconfig.build.json`, `README.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES/modelcontextprotocol-typescript-sdk.txt`.
+Arquivos de código atuais (67: os 61 de HEAD, movidos, mais 6 novos). "antes" é o caminho em HEAD (`=` sem mudança). Linhas medidas no fim da lane. Todos lidos por inteiro (Diário T1 a T4; os novos foram escritos nesta lane). Não-código lido: `package.json`, `tsconfig.build.json`, `README.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES/modelcontextprotocol-typescript-sdk.txt`.
 
 | arquivo | antes | linhas | lido | achados |
 | --- | --- | --- | --- | --- |
@@ -30,7 +33,7 @@ Arquivos de código atuais (66: os 61 de HEAD, movidos, mais 5 novos). "antes" �
 | src/naming.ts | = | 65 | sim | |
 | src/oauth/discovery.ts | = | 213 | sim | U10E-007, U10E-008, U10E-011, U10E-012 |
 | src/oauth/errors.ts | = | 68 | sim | U10E-007 |
-| src/oauth/flow.ts | = | 637 | sim | U10E-007, U10E-008, U10E-012 |
+| src/oauth/flow.ts | = | 651 | sim | U10E-007, U10E-008, U10E-012, U10E-014 |
 | src/oauth/index.ts | = | 80 | sim | |
 | src/oauth/provider.ts | = | 211 | sim | U10E-005, U10E-012 |
 | src/oauth/sign-in/callback-server.ts | src/oauth/callback.ts | 174 | sim | U10E-006 |
@@ -51,9 +54,9 @@ Arquivos de código atuais (66: os 61 de HEAD, movidos, mais 5 novos). "antes" �
 | src/tool-presentation/output-limit.ts | src/output-limit.ts | 88 | sim | |
 | src/tool-presentation/result-schema.ts | src/result-schema.ts | 84 | sim | U10E-002 |
 | src/transports/http/auth-provider.ts | src/auth-provider.ts | 20 | sim | U10E-012 |
-| src/transports/http/response-body.ts | (novo nesta lane) | 53 | sim | U10E-007, U10E-008 |
+| src/transports/http/response-body.ts | (novo nesta lane) | 69 | sim | U10E-007, U10E-008, U10E-014 |
 | src/transports/http/same-origin-fetch.ts | src/transports/redirect.ts | 102 | sim | U10E-008, U10E-012 |
-| src/transports/http/streamable-http.ts | src/transports/streamable-http.ts | 573 | sim | U10E-008, U10E-012 |
+| src/transports/http/streamable-http.ts | src/transports/streamable-http.ts | 568 | sim | U10E-008, U10E-012, U10E-014 |
 | src/transports/in-memory.ts | = | 51 | sim | |
 | src/transports/json-rpc-line-reader.ts | src/transports/lines.ts | 168 | sim | U10E-012 |
 | src/transports/pipe.ts | = | 129 | sim | U10E-012 |
@@ -68,6 +71,7 @@ Arquivos de código atuais (66: os 61 de HEAD, movidos, mais 5 novos). "antes" �
 | test/oauth/flow.test.ts | test/oauth.test.ts | 758 | sim | |
 | test/oauth/provider.test.ts | (novo nesta lane) | 28 | sim | |
 | test/oauth/response-size-limits.test.ts | (novo nesta lane) | 65 | sim | |
+| test/oauth/token-error-redaction.test.ts | (novo nesta lane) | 74 | sim | |
 | test/oauth/sign-in/authorization-server.ts | test/authorization-server.ts | 164 | sim | |
 | test/oauth/sign-in/callback-server.test.ts | (novo nesta lane) | 29 | sim | |
 | test/oauth/sign-in/loopback.test.ts | test/loopback.test.ts | 126 | sim | |
@@ -110,6 +114,7 @@ Caminhos são os atuais; a linha é a do código antes da correção quando indi
 | U10E-010 | low | `src/client.ts:49-52` (era) | `MAX_MCP_STRUCTURED_CONTENT_BYTES`, `MAX_MCP_META_BYTES`, `MAX_MCP_TEXT_META_BYTES`, `MAX_MCP_TOTAL_TEXT_CHARS` exportados sem consumidor (`rg` no repositório: zero) e fora de `src/index.ts`. | Deixaram de ser exportados. | corrigido |
 | U10E-011 | low | `src/transports/stdio.ts:41,51`, `src/oauth/discovery.ts:47` (era) | `catch {}` sem comentário (contados em `scripts/check-empty-catch.baseline.json`). | `discovery.ts`: `URL.canParse` no lugar do try. `stdio.ts`: comentário com o motivo (filho ou grupo já encerrado). `flow.ts`: o `catch {}` do JSON do token ganhou comentário. | corrigido |
 | U10E-012 | low | 25 arquivos (lista na seção Tipagem estrita) | 86 erros sob as flags estritas. | Ver seção. | corrigido |
+| U10E-014 | medium | `src/oauth/flow.ts:252-267` (era, `tokenRequest`) | O corpo de erro e o `error_description` do endpoint de token iam para a mensagem do `OAuthError` sem redação. Um servidor de autorização (escolhido pelo servidor MCP) que ecoa a requisição põe ali o refresh token, o code, o PKCE verifier e o client secret que acabaram de ser enviados; a mensagem chega a logs e ao contexto do modelo. O transporte HTTP já redigia o bearer token pelo mesmo motivo (`sanitizeText`). Teste vermelho (3 falhas). | Novo `redactSecrets` em `src/transports/http/response-body.ts` (forma crua, URL-encoded e form-encoded; valores < 6 caracteres mantidos, regra herdada do transporte HTTP); `tokenRequest` redige `code`, `code_verifier`, `refresh_token`, `client_secret`, `client_assertion`, o `client_secret` do cliente e a credencial do header `Authorization` antes de recortar o trecho; `StreamableHttpTransport.sanitizeText` passou a usar o mesmo helper (dono único). | corrigido |
 | U10E-013 | low | `src/client.ts:563-564` | Suspeito: cursor duplicado ecoado na mensagem de erro. Falsificado: `validateListPage` limita o cursor a 64 KiB antes, e o consumidor sanitiza texto de erro antes de mostrar (`packages/coding-agent/src/extensions/mcp/runtime/runtime.ts:11` `sanitizeErrorText`); o teste `client.test.ts:386` fixa a mensagem com o cursor. | nenhuma | falsificado |
 
 Candidatos herdados da execução anterior, todos resolvidos acima: `__proto__` (001, 002), UTF-8 por chunk (003), -32700 (004), cursor ecoado (013), corpos OAuth sem limite (007), cópias de `isLoopbackHost`/`discard` (008), `OAuthCallbackServer.handle` (006), fila de `McpOAuthProvider.update` (005). Nenhum suspeito restante.
@@ -134,9 +139,19 @@ result-schema __proto__: expected { type: 'string' } to be { …(12) } // Object
 callback server "//": Error: Test timed out in 5000ms + Unhandled TypeError: Invalid URL { code: 'ERR_INVALID_URL', input: '//' }
 ```
 
-Verde (depois): `Test Files 26 passed (26)`, `Tests 178 passed (178)`; com os testes de propriedade, `Tests 180 passed (180)`.
+U10E-014 (retomada de 2026-12-02, `test/oauth/token-error-redaction.test.ts`, 3 falhas):
 
-Testes novos: `test/oauth/provider.test.ts`, `test/oauth/response-size-limits.test.ts`, `test/oauth/sign-in/callback-server.test.ts`; casos novos em `test/server-stdio.test.ts`, `test/tool-presentation/input-schema.test.ts`, `test/tool-presentation/result-schema.test.ts`, `test/transports/json-rpc-line-reader.test.ts`.
+```text
+redact the refresh token ... HTTP error body: expected 'HTTP 500: bad request: grant_type=ref…' to contain '[redacted]' (Received: "...refresh_token=rt%2Fsecret%2Bvalue%3D1&client_id=c1 raw=rt/secret+value=1")
+redact the refresh token ... error_description: expected 'unknown token rt/secret+value=1' to be 'unknown token [redacted]'
+redact the code, verifier and client secret: expected 'HTTP 502: grant_type=authorization_co…' not to contain 'auth-code-secret'
+```
+
+Verde: `Test Files 4 passed (4)`, `Tests 45 passed (45)` (o teste novo mais streamable-http, flow e response-size-limits).
+
+Verde (depois): `Test Files 26 passed (26)`, `Tests 178 passed (178)`; com os testes de propriedade, `Tests 180 passed (180)`; com U10E-014, `Test Files 27 passed (27)`, `Tests 183 passed (183)`.
+
+Testes novos: `test/oauth/token-error-redaction.test.ts`, `test/oauth/provider.test.ts`, `test/oauth/response-size-limits.test.ts`, `test/oauth/sign-in/callback-server.test.ts`; casos novos em `test/server-stdio.test.ts`, `test/tool-presentation/input-schema.test.ts`, `test/tool-presentation/result-schema.test.ts`, `test/transports/json-rpc-line-reader.test.ts`.
 
 ## Estrutura
 
@@ -187,7 +202,7 @@ Lote 1 (execução anterior, `git mv`, 40 arquivos):
 - `test/stdio-close-grace.test.ts` -> `test/transports/stdio-close-grace.test.ts`
 - `test/stdio.test.ts` -> `test/transports/stdio.test.ts`
 
-Arquivos novos nesta lane: `src/server-result-validation.ts` (saído de `src/client.ts`), `src/transports/http/response-body.ts`, `test/oauth/provider.test.ts`, `test/oauth/response-size-limits.test.ts`, `test/oauth/sign-in/callback-server.test.ts`. Funções: `loopback` (flow.ts) e `LOOPBACK_HOSTS` (server-config.ts) substituídos por `isLoopbackHost`; `discard` (streamable-http.ts, discovery.ts) por `discardBody`. Entradas de `exports` (`src/index.ts`, `src/oauth/index.ts`, `src/testing/index.ts`) mantêm caminho e nomes exportados.
+Arquivos novos nesta lane: `src/server-result-validation.ts` (saído de `src/client.ts`), `src/transports/http/response-body.ts`, `test/oauth/token-error-redaction.test.ts`, `test/oauth/provider.test.ts`, `test/oauth/response-size-limits.test.ts`, `test/oauth/sign-in/callback-server.test.ts`. Funções: `loopback` (flow.ts) e `LOOPBACK_HOSTS` (server-config.ts) substituídos por `isLoopbackHost`; `discard` (streamable-http.ts, discovery.ts) por `discardBody`. Entradas de `exports` (`src/index.ts`, `src/oauth/index.ts`, `src/testing/index.ts`) mantêm caminho e nomes exportados.
 
 ## Tipagem estrita
 
@@ -203,11 +218,12 @@ Antes: 86 erros (44 em `src`, 42 em `test`). Depois: 0 (o comando estrito e o si
 ## Testes
 
 - Antes (T1, HEAD com lote 1): 23 arquivos / 167 testes, todos passam.
-- Depois: 26 arquivos / 180 testes, todos passam.
+- Baseline da retomada de 2026-12-02 (HEAD `ab68d66dd`, antes de U10E-014): 26 arquivos / 180 testes, todos passam.
+- Depois: 27 arquivos / 183 testes, todos passam.
 - Paridade de nomes com HEAD (`~/.local/state/nycode-epic/l05/parity.sh`): nenhum nome de teste de HEAD sumiu; 13 nomes novos.
-- Cobertura de linhas dos arquivos alterados ou criados (v8, pacote inteiro): `client.ts` 89,14; `server-result-validation.ts` 90,72; `server-stdio.ts` 88,23; `server-config.ts` 100; `oauth/discovery.ts` 92,75; `oauth/errors.ts` 100; `oauth/flow.ts` 94,44; `oauth/provider.ts` 100; `oauth/types.ts` 100; `oauth/sign-in/callback-server.ts` 87,32; `oauth/sign-in/client-settings.ts` 94,87; `oauth/sign-in/loopback.ts` 94,87; `oauth/sign-in/refreshing-auth-provider.ts` 89,65; `protocol/content.ts` 95,45; `tool-presentation/input-schema.ts` 93,51; `tool-presentation/model-content.ts` 96,29; `tool-presentation/result-schema.ts` 100; `transports/json-rpc-line-reader.ts` 98,9; `transports/pipe.ts` 100; `transports/stdio.ts` 84,78; `transports/http/response-body.ts` 100; `transports/http/same-origin-fetch.ts` 86,04; `transports/http/streamable-http.ts` 90,19. `transports/http/auth-provider.ts`, `src/index.ts`, `src/oauth/index.ts` e `src/testing/index.ts` só têm tipos e reexportações (0 instruções).
+- Cobertura de linhas dos arquivos alterados ou criados (v8, pacote inteiro): `client.ts` 89,14; `server-result-validation.ts` 90,72; `server-stdio.ts` 88,23; `server-config.ts` 100; `oauth/discovery.ts` 92,75; `oauth/errors.ts` 100; `oauth/flow.ts` 94,44 (95,07 após U10E-014); `oauth/provider.ts` 100; `oauth/types.ts` 100; `oauth/sign-in/callback-server.ts` 87,32; `oauth/sign-in/client-settings.ts` 94,87; `oauth/sign-in/loopback.ts` 94,87; `oauth/sign-in/refreshing-auth-provider.ts` 89,65; `protocol/content.ts` 95,45; `tool-presentation/input-schema.ts` 93,51; `tool-presentation/model-content.ts` 96,29; `tool-presentation/result-schema.ts` 100; `transports/json-rpc-line-reader.ts` 98,9; `transports/pipe.ts` 100; `transports/stdio.ts` 84,78; `transports/http/response-body.ts` 100 (100 após U10E-014); `transports/http/same-origin-fetch.ts` 86,04; `transports/http/streamable-http.ts` 90,19 (91,23 após U10E-014). `transports/http/auth-provider.ts`, `src/index.ts`, `src/oauth/index.ts` e `src/testing/index.ts` só têm tipos e reexportações (0 instruções).
 - Testes de propriedade (fast-check resolvível): framing do `JsonRpcLineReader` (mensagens iguais e na ordem para qualquer tamanho de chunk) e nomes de topo de `normalizeMcpInputSchema` (toda chave própria preservada, `__proto__`/`constructor` incluídos, em qualquer limite de bytes).
-- Biome limpo em `packages/mcp`; `node scripts/check-ts-relative-imports.mjs` não rodado nesta retomada (os especificadores relativos novos nomeiam `.ts`).
+- Biome limpo em `packages/mcp`; `node scripts/check-ts-relative-imports.mjs` sai 0; `node scripts/check-empty-catch.mjs` sai 0 (retomada de 2026-12-02).
 
 ## Achados herdados
 
@@ -218,13 +234,13 @@ Antes: 86 erros (44 em `src`, 42 em `test`). Depois: 0 (o comando estrito e o si
 
 ## Ripples fora do escopo
 
-| caminho | texto antigo exato | texto novo exato | por quê |
-| --- | --- | --- | --- |
-| `packages/coding-agent/test/mcp-command.test.ts:10` | `"../../mcp/test/fixtures/stdio-server.mjs"` | `"../../mcp/test/transports/fixtures/stdio-server.mjs"` | fixture movida no lote 1; sem isso o teste do coding-agent não acha o servidor stdio. |
-| `scripts/fork/seams.txt:9` | `packages/mcp/test/stdio-close-grace.test.ts` | `packages/mcp/test/transports/stdio-close-grace.test.ts` | teste da costura K2 movido no lote 1. |
-| `scripts/check-empty-catch.baseline.json:24-28` | `\t"packages/durable/src/tools/edit.ts": 1,` seguido das 4 linhas `packages/mcp/...` | `\t"packages/durable/src/tools/edit.ts": 1` (sem vírgula, linhas `packages/mcp/...` removidas) | U10E-011 zerou os catches vazios sem comentário do pacote; `streamable-http.ts` nem existe mais nesse caminho. Linhas obsoletas não falham o gate (contagem <= base), mas deixam folga para regressão. |
-| `apps/p2/docs/mcp-durable.md:333` | `` `packages/mcp/src/oauth/sign-in.ts` `` | `` `packages/mcp/src/oauth/sign-in/sign-in.ts` `` | arquivo movido no lote 1. |
-| `packages/mcp/package.json` + `package-lock.json` | `devDependencies` sem `fast-check` | `"fast-check": "4.11.0"` em `devDependencies` (mesma versão do coding-agent), lockfile atualizado com `npm install --package-lock-only --ignore-scripts` | os testes de propriedade importam `fast-check`, hoje resolvido só por hoisting a partir de `packages/coding-agent`. O lockfile é raiz; por isso o par fica com o orquestrador. |
+| caminho | texto antigo exato | texto novo exato | por quê | estado |
+| --- | --- | --- | --- | --- |
+| `packages/coding-agent/test/mcp-command.test.ts:10` | `"../../mcp/test/fixtures/stdio-server.mjs"` | `"../../mcp/test/transports/fixtures/stdio-server.mjs"` | fixture movida no lote 1; sem isso o teste do coding-agent não acha o servidor stdio. | aplicado (conferido no disco: linha 10 já usa o caminho novo) |
+| `scripts/fork/seams.txt:9` | `packages/mcp/test/stdio-close-grace.test.ts` | `packages/mcp/test/transports/stdio-close-grace.test.ts` | teste da costura K2 movido no lote 1. | aplicado (conferido no disco) |
+| `scripts/check-empty-catch.baseline.json:24-28` | `\t"packages/durable/src/tools/edit.ts": 1,` seguido das 4 linhas `"packages/mcp/src/oauth/discovery.ts": 1,`, `"packages/mcp/src/oauth/flow.ts": 1,`, `"packages/mcp/src/transports/stdio.ts": 2,`, `"packages/mcp/src/transports/http/streamable-http.ts": 1` | `\t"packages/durable/src/tools/edit.ts": 1` (sem vírgula; as 4 linhas `packages/mcp/...` removidas) | Linhas mortas: as 4 (linhas 25 a 28, contagem total 5). Verificado em 2026-12-02: `node scripts/check-empty-catch.mjs` sai 0 e `findUncommentedEmptyCatches()` não devolve nenhum caminho de `packages/mcp` (U10E-011). Elas não falham o gate (contagem <= base), mas deixam folga para regressão. | pendente (o orquestrador já ajustou o caminho de streamable-http; falta remover as 4 linhas) |
+| `apps/p2/docs/mcp-durable.md:333` | `` `packages/mcp/src/oauth/sign-in.ts` `` | `` `packages/mcp/src/oauth/sign-in/sign-in.ts` `` | arquivo movido no lote 1. | aplicado (conferido no disco) |
+| `packages/mcp/package.json` + `package-lock.json` | `devDependencies` sem `fast-check` | `"fast-check": "4.11.0"` em `devDependencies` (mesma versão do coding-agent), lockfile atualizado com `npm install --package-lock-only --ignore-scripts` | os testes de propriedade importam `fast-check`, hoje resolvido só por hoisting a partir de `packages/coding-agent`. O lockfile é raiz; por isso o par fica com o orquestrador. | pendente (decisão do orquestrador; o brief da retomada manda manter a resolução por hoisting) |
 
 `rg -n "mcp/src/|mcp/test/" packages apps scripts --glob '!packages/mcp/**'` não mostra outro consumidor quebrado: `apps/p2/tsconfig.json`, `packages/coding-agent/examples/tsconfig.json`, `tsconfig.json` e `vitest.base.ts` apontam para os índices, que não mudaram. `docs/research/2026-12-02-tuning-comandos-so.md` cita `packages/mcp/src/transports/stdio.ts`, caminho mantido.
 
@@ -234,5 +250,6 @@ Antes: 86 erros (44 em `src`, 42 em `test`). Depois: 0 (o comando estrito e o si
 
 ## O que não foi feito e por quê
 
-- `node scripts/check-ts-relative-imports.mjs` não rodou nesta retomada (orçamento); tsc simples e estrito passam, e todo especificador relativo novo nomeia `.ts`.
-- Os ripples acima dependem do orquestrador; até lá, `packages/coding-agent/test/mcp-command.test.ts` falha por fixture ausente.
+- Ripples pendentes do orquestrador: remover as 4 linhas mortas de `scripts/check-empty-catch.baseline.json` e a devDependency `fast-check` (os demais já estão aplicados).
+- Candidatos a teste de propriedade listados acima e não escritos: fora do necessário para os achados.
+- `packages/coding-agent/src/extensions/mcp/**` não foi revisado (fora do escopo); se ele registra erros de sign-in, a redação de U10E-014 já vem do pacote.

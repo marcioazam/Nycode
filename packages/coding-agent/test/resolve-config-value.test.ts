@@ -6,8 +6,8 @@ import {
 	clearConfigValueCache,
 	resolveConfigValue,
 	resolveConfigValueUncached,
-} from "../src/core/resolve-config-value.ts";
-import * as shellModule from "../src/utils/shell.ts";
+} from "../src/core/auth/resolve-config-value.ts";
+import * as shellModule from "../src/process/shell.ts";
 
 function shellPath(value: string): string {
 	let result = "";

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { JsonValue } from "../src/types.ts";
-import { parseStreamingJson, parseToolCallArguments } from "../src/utils/json-parse.ts";
-import { type JsonChange, StreamingJsonParser, ToolCallArgumentsStream } from "../src/utils/streaming-json.ts";
+import { parseStreamingJson, parseToolCallArguments } from "../src/utils/json/json-parse.ts";
+import { type JsonChange, StreamingJsonParser, ToolCallArgumentsStream } from "../src/utils/json/streaming-json.ts";
 import { allocatedBytes, collectGarbage } from "./memory-helpers.ts";
 
 // #9265: streamed tool-call arguments were re-parsed in full on every delta.

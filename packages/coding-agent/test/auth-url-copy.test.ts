@@ -1,15 +1,15 @@
 import { setKeybindings, type TUI } from "@nycode/tui";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
 import { McpManagerView } from "../src/extensions/mcp/ui.ts";
-import { LoginDialogComponent } from "../src/modes/interactive/components/login-dialog.ts";
+import { LoginDialogComponent } from "../src/modes/interactive/components/login/login-dialog.ts";
 import { initTheme, theme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 const { copyToClipboard } = vi.hoisted(() => ({ copyToClipboard: vi.fn(async (_text: string) => {}) }));
 
-vi.mock("../src/utils/clipboard.ts", () => ({ copyToClipboard }));
-vi.mock("../src/utils/open-browser.ts", () => ({ openBrowser: vi.fn() }));
+vi.mock("../src/clipboard/clipboard.ts", () => ({ copyToClipboard }));
+vi.mock("../src/browser/open-browser.ts", () => ({ openBrowser: vi.fn() }));
 
 const URL = `https://auth.example.invalid/authorize?${"x".repeat(300)}`;
 const CTRL_X = "\x18";

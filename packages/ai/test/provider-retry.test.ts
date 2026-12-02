@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { retryProviderRequest, retryWaitJitterSpreadMs } from "../src/utils/provider-retry.ts";
+import { retryProviderRequest, retryWaitJitterSpreadMs } from "../src/utils/retry/provider-retry.ts";
 
 function providerError(status: number | undefined, headers?: Record<string, string>): Error {
 	return Object.assign(new Error(`Provider error: ${status}`), {

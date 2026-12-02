@@ -16,9 +16,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyPlan, applyTextEdits, planWorkspaceEdit } from "../../../src/core/lsp/actions.ts";
-import { createEditTool } from "../../../src/core/tools/edit.ts";
-import { createWriteTool } from "../../../src/core/tools/write.ts";
-import { atomicWriteFile, captureFileIdentity, sameFileIdentity } from "../../../src/utils/atomic-write.ts";
+import { createEditTool } from "../../../src/core/tools/file-mutation/edit.ts";
+import { createWriteTool } from "../../../src/core/tools/file-mutation/write.ts";
+import { atomicWriteFile, captureFileIdentity, sameFileIdentity } from "../../../src/fs/atomic-write.ts";
 
 /** Leftover sibling temp files of an atomic write. */
 const orphanTemps = (dir: string): string[] => readdirSync(dir).filter((f) => f.includes(".nycode-tmp-"));

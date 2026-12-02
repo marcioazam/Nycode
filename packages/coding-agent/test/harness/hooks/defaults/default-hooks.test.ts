@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../../src/core/extensions/types.ts";
-import { SETTINGS_DEFAULTS } from "../../../../src/core/settings-defaults.ts";
+import { SETTINGS_DEFAULTS } from "../../../../src/core/settings/settings-defaults.ts";
 import { setManagedSettingsPath } from "../../../../src/extensions/_shared/settings/managed-settings.ts";
 import { createController } from "../../../../src/extensions/claude-compat/permissions/controller.ts";
 import { registerPermissionModes } from "../../../../src/extensions/claude-compat/permissions/slot.ts";

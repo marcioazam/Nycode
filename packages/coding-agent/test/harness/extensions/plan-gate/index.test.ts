@@ -2,7 +2,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "vitest";
 import type { ExtensionAPI, MessageRenderOptions } from "../../../../src/core/extensions/types.ts";
-import { resolveNycodeSettings } from "../../../../src/core/settings-nycode.ts";
+import { resolveNycodeSettings } from "../../../../src/core/settings/settings-nycode.ts";
 import planGateExtension, {
 	decidePlanGate,
 	gateComponent,

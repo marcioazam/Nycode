@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { EarendilAnnouncementComponent } from "../src/modes/interactive/components/earendil-announcement.ts";
+import { EarendilAnnouncementComponent } from "../src/modes/interactive/components/easter-eggs/earendil-announcement.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 describe("EarendilAnnouncementComponent", () => {
 	beforeAll(() => {
@@ -18,7 +18,7 @@ describe("EarendilAnnouncementComponent", () => {
 		expect(rendered).not.toContain("mariozechner.at");
 
 		const source = readFileSync(
-			resolve(import.meta.dirname, "../src/modes/interactive/components/earendil-announcement.ts"),
+			resolve(import.meta.dirname, "../src/modes/interactive/components/easter-eggs/earendil-announcement.ts"),
 			"utf-8",
 		);
 		expect(source).not.toContain("joined Earendil");

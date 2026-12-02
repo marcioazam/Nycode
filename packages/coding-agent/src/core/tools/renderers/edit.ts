@@ -7,12 +7,12 @@
  */
 
 import { Box, Container, Spacer, Text } from "@nycode/tui";
-import { renderDiff } from "../../../modes/interactive/components/diff.ts";
+import { renderDiff } from "../../../modes/interactive/components/tool-output/diff.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import type { ToolDefinition } from "../../extensions/types.ts";
-import type { EditToolDetails } from "../edit.ts";
-import { computeEditsDiff, type Edit, type EditDiffError, type EditDiffResult } from "../edit-diff.ts";
-import { renderToolPath, str } from "../render-utils.ts";
+import type { EditToolDetails } from "../file-mutation/edit.ts";
+import { computeEditsDiff, type Edit, type EditDiffError, type EditDiffResult } from "../file-mutation/edit-diff.ts";
+import { renderToolPath, str } from "./format.ts";
 
 type EditPreview = EditDiffResult | EditDiffError;
 export type EditRenderState = {

@@ -1,8 +1,8 @@
 import type { Terminal, WheelScrollLines } from "@nycode/tui";
 import { ProcessTerminal, type TUI, TuiAltScreen, TuiMainScreen } from "@nycode/tui";
-import { copyToClipboard } from "../../utils/clipboard.ts";
-import { openBrowser } from "../../utils/open-browser.ts";
-import { keyDisplayText } from "./components/keybinding-hints.ts";
+import { openBrowser } from "../../browser/open-browser.ts";
+import { copyToClipboard } from "../../clipboard/clipboard.ts";
+import { keyDisplayText } from "./components/widgets/keybinding-hints.ts";
 import { theme } from "./theme/theme.ts";
 
 export interface InteractiveTuiOptions {

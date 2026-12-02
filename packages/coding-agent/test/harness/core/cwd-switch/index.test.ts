@@ -34,14 +34,14 @@ import {
 	setCwdTransaction as realSetCwd,
 } from "../../../../src/core/cwd-switch/transaction.ts";
 import { hooks, MARK, sessionCwdTransition as realTransition } from "../../../../src/core/cwd-switch/transition.ts";
-import { SessionManager as RealSessionManager } from "../../../../src/core/session-manager.ts";
+import { SessionManager as RealSessionManager } from "../../../../src/core/session/session-manager.ts";
 import { InteractiveMode } from "../../../../src/modes/interactive/interactive-mode.ts";
 
 const trust = vi.hoisted(() => ({
 	needs: (_cwd: string): boolean => false,
 	saved: (_cwd: string): boolean | null => null,
 }));
-vi.mock("../../../../src/core/trust-manager.ts", () => ({
+vi.mock("../../../../src/core/trust/trust-manager.ts", () => ({
 	hasTrustRequiringProjectResources: (cwd: string) => trust.needs(cwd),
 	ProjectTrustStore: class {
 		get(cwd: string) {

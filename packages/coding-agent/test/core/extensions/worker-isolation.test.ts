@@ -5,8 +5,8 @@ import { loadIsolatedExtension } from "../../../src/core/extensions/isolation/wo
 import { createExtensionRuntime } from "../../../src/core/extensions/loader.ts";
 import { ExtensionRunner } from "../../../src/core/extensions/runner.ts";
 import type { ExtensionOrigin } from "../../../src/core/extensions/types.ts";
-import type { ModelRegistry } from "../../../src/core/model-registry.ts";
-import type { SessionManager } from "../../../src/core/session-manager.ts";
+import type { ModelRegistry } from "../../../src/core/models/model-registry.ts";
+import type { SessionManager } from "../../../src/core/session/session-manager.ts";
 
 describe("Worker thread --permission isolation for third-party extensions", () => {
 	it("blocks node:fs, node:child_process, and process.env inside a real --permission Worker", async () => {

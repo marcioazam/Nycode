@@ -8,7 +8,7 @@ import {
 	generateEditDiff,
 	generateUnifiedPatch,
 	type TextReplacement,
-} from "../src/core/tools/edit-diff.ts";
+} from "../src/core/tools/file-mutation/edit-diff.ts";
 
 /** Small deterministic generator (mulberry32), using the high bits. */
 function createRandom(seed: number): (max: number) => number {
@@ -87,7 +87,7 @@ describe("generateEditDiff", () => {
 	it("diffs a small change in a 20 MB file with a 96 MB heap", () => {
 		// A child process, so a regression to diffing the whole file runs out of memory instead of passing.
 		const sourceResolverUrl = pathToFileURL(resolve(__dirname, "../src/experimental/source-resolver.ts")).href;
-		const editDiffUrl = pathToFileURL(resolve(__dirname, "../src/core/tools/edit-diff.ts")).href;
+		const editDiffUrl = pathToFileURL(resolve(__dirname, "../src/core/tools/file-mutation/edit-diff.ts")).href;
 		const script = `
 			import { generateEditDiff } from ${JSON.stringify(editDiffUrl)};
 			const filler = "x".repeat(99) + "\\n";

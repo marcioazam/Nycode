@@ -3,9 +3,9 @@ import { InMemoryCredentialStore } from "../src/auth/credential-store.ts";
 import { recoverProviderAuthOnUnauthorized } from "../src/auth/resolve.ts";
 import type { AuthContext, OAuthCredential, ProviderAuth } from "../src/auth/types.ts";
 import { computeModelsStoreIdentityHash, createModelsStoreIdentityHint } from "../src/models-store.ts";
-import { detectCloudflareHtmlError } from "../src/utils/error-body.ts";
-import { classifyProviderError } from "../src/utils/provider-retry.ts";
-import { stripTrailingSlashes } from "../src/utils/text.ts";
+import { detectCloudflareHtmlError } from "../src/utils/errors/error-body.ts";
+import { classifyProviderError } from "../src/utils/retry/provider-retry.ts";
+import { stripTrailingSlashes } from "../src/utils/text/text.ts";
 
 // Hostile inputs sized so a quadratic matcher takes seconds while a linear one takes milliseconds.
 const HOSTILE = 200_000;

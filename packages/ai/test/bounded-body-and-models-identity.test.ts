@@ -18,8 +18,8 @@ import {
 	readBoundedErrorResponse,
 	readBoundedResponseJson,
 	readBoundedResponseText,
-} from "../src/utils/error-body.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+} from "../src/utils/errors/error-body.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 
 afterEach(() => {
 	vi.restoreAllMocks();

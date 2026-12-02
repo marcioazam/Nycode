@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SETTINGS_DEFAULTS } from "../../../src/core/settings-defaults.ts";
+import { SETTINGS_DEFAULTS } from "../../../src/core/settings/settings-defaults.ts";
 import { activeStatusLine } from "../../../src/extensions/status-line/config.ts";
 
 let dir: string;

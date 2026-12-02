@@ -10,11 +10,11 @@
 
 import { closeSync, constants, ftruncateSync, openSync, writeSync } from "node:fs";
 import type { AssistantMessage, ImageContent } from "@nycode/ai";
-import type { PromptOptions } from "../core/agent-session.ts";
-import type { AgentSessionRuntime } from "../core/agent-session-runtime.ts";
-import { flushRawStdout, waitForRawStdoutBackpressure, writeRawStdout } from "../core/output-guard.ts";
-import { createProcessShutdown } from "../core/process-shutdown.ts";
-import { killTrackedDetachedChildren } from "../utils/shell.ts";
+import type { PromptOptions } from "../core/agent-session/agent-session.ts";
+import type { AgentSessionRuntime } from "../core/agent-session/agent-session-runtime.ts";
+import { flushRawStdout, waitForRawStdoutBackpressure, writeRawStdout } from "../core/lifecycle/output-guard.ts";
+import { createProcessShutdown } from "../core/lifecycle/process-shutdown.ts";
+import { killTrackedDetachedChildren } from "../process/shell.ts";
 import { writeDiagnosticsToStderr } from "./diagnostics-stderr.ts";
 import {
 	buildPrintJsonResult,

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { healLeakedReasoning, withLeakHeal } from "../src/leak-heal-stream.ts";
 import { fauxAssistantMessage } from "../src/providers/faux.ts";
 import type { Api, AssistantMessage, Model } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 
 function model(provider: string): Model<Api> {
 	return {

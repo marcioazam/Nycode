@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type * as OsModule from "node:os";
 import type { NativeClipboard } from "@nycode/tui";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { copyToClipboard, readClipboardText } from "../src/utils/clipboard.ts";
+import { copyToClipboard, readClipboardText } from "../src/clipboard/clipboard.ts";
 
 const mocks = vi.hoisted(() => ({
 	clipboard: {
@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 	platform: vi.fn<() => NodeJS.Platform>(),
 }));
 vi.mock("@nycode/tui", () => ({ getNativeClipboard: mocks.getNativeClipboard }));
-vi.mock("../src/utils/clipboard-command.ts", () => ({ runClipboardCommand: mocks.command }));
+vi.mock("../src/clipboard/clipboard-command.ts", () => ({ runClipboardCommand: mocks.command }));
 vi.mock("node:os", async () => ({
 	...(await vi.importActual<typeof OsModule>("node:os")),
 	platform: mocks.platform,

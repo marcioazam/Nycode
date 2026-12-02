@@ -33,12 +33,12 @@ import type {
 	ToolNamespace,
 	ToolRenderers,
 } from "../../core/extensions/types.ts";
-import { READ_MCP_RESOURCE_TOOL } from "../../core/mcp-servers.ts";
-import { formatToolCallWithArgs, getTextOutput, replaceTabs } from "../../core/tools/render-utils.ts";
-import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
-import { VisualLinePreview } from "../../modes/interactive/components/visual-truncate.ts";
-import { writeOutputFile } from "../../utils/output-files.ts";
-import { neutralizeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
+import { READ_MCP_RESOURCE_TOOL } from "../../core/mcp/mcp-servers.ts";
+import { formatToolCallWithArgs, getTextOutput, replaceTabs } from "../../core/tools/renderers/format.ts";
+import { writeOutputFile } from "../../fs/output-files.ts";
+import { VisualLinePreview } from "../../modes/interactive/components/tool-output/visual-truncate.ts";
+import { keyHint } from "../../modes/interactive/components/widgets/keybinding-hints.ts";
+import { neutralizeSystemReminderTags } from "../../text/sanitize-invisible.ts";
 import { sharedRegistry } from "../run/registry.ts";
 import type { McpExposure } from "./config.ts";
 import { diskSafeText } from "./log.ts";

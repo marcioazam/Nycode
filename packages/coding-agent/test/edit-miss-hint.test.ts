@@ -1,7 +1,7 @@
 // OpenCode audit finding 11 (experimental.editMissHint): a hint on the "could not find" error of `edit`.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createEditTool } from "../src/core/tools/edit.ts";
-import { missHint } from "../src/core/tools/edit-miss-hint.ts";
+import { createEditTool } from "../src/core/tools/file-mutation/edit.ts";
+import { missHint } from "../src/core/tools/file-mutation/edit-miss-hint.ts";
 
 const file = [
 	"function total(xs) {",

@@ -1,7 +1,7 @@
 import type { NativeClipboard } from "@nycode/tui";
 import { writeFileSync } from "fs";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { readClipboardImage } from "../src/utils/clipboard-image.ts";
+import { readClipboardImage } from "../src/clipboard/clipboard-image.ts";
 
 const mocks = vi.hoisted(() => ({
 	command: vi.fn<(command: string, args: string[], options?: unknown) => Promise<Buffer | undefined>>(),
@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 	getNativeClipboard: vi.fn<() => NativeClipboard | undefined>(),
 }));
 
-vi.mock("../src/utils/clipboard-command.ts", () => ({ runClipboardCommand: mocks.command }));
+vi.mock("../src/clipboard/clipboard-command.ts", () => ({ runClipboardCommand: mocks.command }));
 vi.mock("@nycode/tui", () => ({ getNativeClipboard: mocks.getNativeClipboard }));
 
 function commandResult(stdout: Buffer, status = 0): Buffer | undefined {

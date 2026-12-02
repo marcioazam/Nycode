@@ -8,9 +8,9 @@ import {
 	createAgentSessionFromServices,
 	createAgentSessionRuntime,
 	createAgentSessionServices,
-} from "../src/core/agent-session-runtime.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+} from "../src/core/agent-session/agent-session-runtime.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 import type { ExtensionAPI } from "../src/index.ts";
 
 // s06-suspect-2-F: overlapping session switches tear the same session down twice and apply

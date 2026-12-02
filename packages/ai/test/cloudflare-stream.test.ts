@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cloudflareStreams } from "../src/providers/cloudflare-stream.ts";
 import type { Api, Model } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 
 const model: Model<Api> = {

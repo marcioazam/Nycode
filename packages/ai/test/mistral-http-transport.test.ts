@@ -1,6 +1,6 @@
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
-import { stream as streamMistral } from "../src/api/mistral-conversations.ts";
+import { stream as streamMistral } from "../src/api/mistral/mistral-conversations.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 import type { Api, FetchFunction, Model, ProviderResponse } from "../src/types.ts";
 import { formatUserAgent } from "../src/utils/identity.ts";

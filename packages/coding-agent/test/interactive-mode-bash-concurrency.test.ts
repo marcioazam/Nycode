@@ -1,10 +1,10 @@
 import { Container, setKeybindings, type TUI } from "@nycode/tui";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import type { BashResult } from "../src/core/bash-executor.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
+import type { BashResult } from "../src/core/exec/bash-executor.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 describe("InteractiveMode.handleBashCommand concurrency", () => {
 	beforeAll(() => {

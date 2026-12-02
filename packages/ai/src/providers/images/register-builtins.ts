@@ -1,4 +1,4 @@
-import type { generateImages as generateImagesOpenRouterFunction } from "../../api/openrouter-images.ts";
+import type { generateImages as generateImagesOpenRouterFunction } from "../../api/images/openrouter-images.ts";
 import { registerImagesApiProvider } from "../../images-api-registry.ts";
 import type {
 	AssistantImages,
@@ -28,7 +28,7 @@ function createLazyLoadErrorImages(model: ImageModel<ImageApi>, error: unknown):
 }
 
 function loadOpenRouterImagesProviderModule(): Promise<OpenRouterImagesProviderModule> {
-	openRouterImagesProviderModulePromise ||= import("../../api/openrouter-images.ts").then(
+	openRouterImagesProviderModulePromise ||= import("../../api/images/openrouter-images.ts").then(
 		(module) => module as OpenRouterImagesProviderModule,
 	);
 	return openRouterImagesProviderModulePromise;

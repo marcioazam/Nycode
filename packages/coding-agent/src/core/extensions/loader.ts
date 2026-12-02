@@ -12,20 +12,20 @@ import { mcpNamespace } from "@nycode/mcp";
 import type { KeyId } from "@nycode/tui";
 import type { createJiti } from "jiti";
 import { CONFIG_DIR_NAME, getAgentDir, isBunBinary, isBundledNode } from "../../config.ts";
-import { canonicalizePath, pathsEqual, resolvePath } from "../../utils/paths.ts";
+import { canonicalizePath, pathsEqual, resolvePath } from "../../fs/paths.ts";
 import { createEventBus, type EventBus } from "../event-bus.ts";
-import type { ExecOptions } from "../exec.ts";
-import { execCommand } from "../exec.ts";
+import type { ExecOptions } from "../exec/exec.ts";
+import { execCommand } from "../exec/exec.ts";
+import { time } from "../lifecycle/timings.ts";
 import {
 	type McpServerConfig,
 	McpServerRegistry,
 	type RegisteredMcpServer,
 	validateMcpServerConfig,
-} from "../mcp-servers.ts";
-import { readNycodeManifest } from "../nycode-manifest.ts";
-import { createSyntheticSourceInfo, getSyntheticPathSource, isSyntheticPath } from "../source-info.ts";
-import { time } from "../timings.ts";
-import type { ModelRouteRequest, VirtualModelDefinition } from "../virtual-models.ts";
+} from "../mcp/mcp-servers.ts";
+import type { ModelRouteRequest, VirtualModelDefinition } from "../models/virtual-models.ts";
+import { readNycodeManifest } from "../resources/nycode-manifest.ts";
+import { createSyntheticSourceInfo, getSyntheticPathSource, isSyntheticPath } from "../resources/source-info.ts";
 import {
 	filterExtensionsByManagedPolicy,
 	readManagedExtensionPolicy,
@@ -67,16 +67,16 @@ const usesEmbeddedModules = isBunBinary || isNodeSeaBinary || isBundledNode;
 let createJitiPromise: Promise<typeof createJiti> | undefined;
 
 function getCreateJiti(): Promise<typeof createJiti> {
-	createJitiPromise ??= (usesEmbeddedModules ? import("./jiti-static-loader.ts") : import("./jiti-loader.ts")).then(
-		(module) => module.createJiti,
-	);
+	createJitiPromise ??= (
+		usesEmbeddedModules ? import("./module-loading/jiti-static-loader.ts") : import("./module-loading/jiti-loader.ts")
+	).then((module) => module.createJiti);
 	return createJitiPromise;
 }
 
 let virtualModulesPromise: Promise<Record<string, unknown>> | undefined;
 
 function getVirtualModules(): Promise<Record<string, unknown>> {
-	virtualModulesPromise ??= import("./virtual-modules.ts").then((module) => module.VIRTUAL_MODULES);
+	virtualModulesPromise ??= import("./module-loading/virtual-modules.ts").then((module) => module.VIRTUAL_MODULES);
 	return virtualModulesPromise;
 }
 

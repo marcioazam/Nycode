@@ -4,8 +4,8 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CLAUDE_TOOL_MAP, claudeToolName } from "../src/core/permissions/rules/claude-tool-names.ts";
 import { fileToolTarget } from "../src/core/permissions/rules/tool-target.ts";
-import { createFindTool } from "../src/core/tools/find.ts";
-import { createGrepTool } from "../src/core/tools/grep.ts";
+import { createFindTool } from "../src/core/tools/search/find.ts";
+import { createGrepTool } from "../src/core/tools/search/grep.ts";
 import notebookEditExtension, { applyNotebookEdit } from "../src/extensions/notebook-edit/index.ts";
 import {
 	isAutonomousTaskTrackingModel,

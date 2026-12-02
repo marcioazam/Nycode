@@ -3,7 +3,7 @@ import {
 	escapeSystemReminderTags,
 	stripHiddenHtmlComments,
 	stripInvisibleChars,
-} from "../src/utils/sanitize-invisible.ts";
+} from "../src/text/sanitize-invisible.ts";
 
 describe("sanitize-invisible", () => {
 	it("strips invisible Unicode tags, zero-width chars, and bidi controls while keeping normal UTF-8", () => {

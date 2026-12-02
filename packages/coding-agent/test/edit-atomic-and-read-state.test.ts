@@ -13,13 +13,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { createEditTool, createEditToolDefinition } from "../src/core/tools/edit.ts";
-import { applyEditsToNormalizedContent } from "../src/core/tools/edit-diff.ts";
-import { FileReadState } from "../src/core/tools/file-read-state.ts";
-import { createReadTool } from "../src/core/tools/read.ts";
-import { createWriteTool } from "../src/core/tools/write.ts";
+import { createEditTool, createEditToolDefinition } from "../src/core/tools/file-mutation/edit.ts";
+import { applyEditsToNormalizedContent } from "../src/core/tools/file-mutation/edit-diff.ts";
+import { createWriteTool } from "../src/core/tools/file-mutation/write.ts";
+import { FileReadState } from "../src/core/tools/read/file-read-state.ts";
+import { createReadTool } from "../src/core/tools/read/read.ts";
 import { atomicWriteFile as extensionAtomicWriteFileSync } from "../src/extensions/_shared/util/atomic-write.ts";
-import { atomicWriteFile, atomicWriteFileSync } from "../src/utils/atomic-write.ts";
+import { atomicWriteFile, atomicWriteFileSync } from "../src/fs/atomic-write.ts";
 
 describe("atomicWriteFile & atomicWriteFileSync", () => {
 	const tempDir = mkdtempSync(join(tmpdir(), "nycode-atomic-write-"));

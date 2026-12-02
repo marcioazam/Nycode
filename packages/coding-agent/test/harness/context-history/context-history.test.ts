@@ -19,12 +19,12 @@ import {
 	readArchive,
 	recordArchive,
 	searchArchive,
-} from "../../../src/core/context-history/archive.ts";
-import { attributeCacheMisses, type CacheCall, missCounts } from "../../../src/core/context-history/cache-miss.ts";
-import { PRESERVATION_RULES, withPreservationRules } from "../../../src/core/context-history/preservation.ts";
+} from "../../../src/core/compaction/layered/archive.ts";
+import { PRESERVATION_RULES, withPreservationRules } from "../../../src/core/compaction/layered/preservation.ts";
 import type { ExtensionAPI, ToolDefinition } from "../../../src/core/extensions/types.ts";
-import { SessionManager } from "../../../src/core/session-manager.ts";
-import { registerArchiveTool } from "../../../src/extensions/contexto/archive-tool.ts";
+import { attributeCacheMisses, type CacheCall, missCounts } from "../../../src/core/prompt-cache/cache-miss.ts";
+import { SessionManager } from "../../../src/core/session/session-manager.ts";
+import { registerArchiveTool } from "../../../src/extensions/compaction-controls/archive-tool.ts";
 import { criarTrilha } from "../../../src/extensions/diagnostico/observabilidade/trilha.ts";
 import { createHarness, type Harness } from "../../suite/harness.ts";
 

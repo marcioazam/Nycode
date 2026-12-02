@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../src/config.ts";
 import { encodeLegacySessionDirName, scanForCwd } from "../src/core/cwd-switch/finders.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 import { runMigrations } from "../src/migrations.ts";
 
 describe("legacy session directory (--slug--) stays readable", () => {

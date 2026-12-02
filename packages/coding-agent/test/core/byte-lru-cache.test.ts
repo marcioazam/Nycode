@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ByteLruCache, DEFAULT_BYTE_LRU_MAX_BYTES } from "../../src/core/byte-lru-cache.ts";
+import { ByteLruCache, DEFAULT_BYTE_LRU_MAX_BYTES } from "../../src/core/web/byte-lru-cache.ts";
 
 describe("ByteLruCache", () => {
 	it("defaults to 16 MiB and evicts least-recently-used items when full", () => {

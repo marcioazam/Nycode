@@ -31,8 +31,8 @@ import {
 	snapshotPlan,
 } from "../../core/plan/framing.ts";
 import { createPhaseProfiles } from "../../core/plan/phase-profile.ts";
-import type { SessionEntry } from "../../core/session-manager.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import type { SessionEntry } from "../../core/session/session-manager.ts";
+import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
 import { PLAN_MODE_CHANNEL, TODO_STEP_DONE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
 import { isGoalActive } from "../_shared/goal/goal-state.ts";
 import type { UiTheme } from "../subagent/fleet-ui/panel.ts";

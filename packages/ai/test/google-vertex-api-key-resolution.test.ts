@@ -45,7 +45,7 @@ vi.mock("@google/genai", () => {
 	};
 });
 
-import { stream as streamGoogleVertex } from "../src/api/google-vertex.ts";
+import { stream as streamGoogleVertex } from "../src/api/google/google-vertex.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 import type { Model } from "../src/types.ts";
 import { formatUserAgent } from "../src/utils/identity.ts";

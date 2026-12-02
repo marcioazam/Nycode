@@ -22,6 +22,7 @@ interface Primitives {
 	BigInt: bigint;
 	Undefined: undefined;
 	Unknown: unknown;
+	// TypeBox types Type.Any() as `any`; Static gives the same type so TypeBox schemas infer as they do there.
 	Any: any;
 }
 

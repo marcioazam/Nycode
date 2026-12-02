@@ -7,7 +7,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import { createEventBus } from "../src/core/event-bus.ts";
 import {
 	createExtensionRuntime,
@@ -24,11 +24,11 @@ import type {
 	MarkdownMessageType,
 	ProviderConfig,
 } from "../src/core/extensions/types.ts";
-import { KeybindingsManager, type KeyId } from "../src/core/keybindings.ts";
-import type { ModelRegistry } from "../src/core/model-registry.ts";
-import type { ScopedModel } from "../src/core/model-resolver.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { buildSystemPrompt } from "../src/core/system-prompt.ts";
+import { KeybindingsManager, type KeyId } from "../src/core/keybindings/keybindings.ts";
+import type { ModelRegistry } from "../src/core/models/model-registry.ts";
+import type { ScopedModel } from "../src/core/models/model-resolver.ts";
+import { buildSystemPrompt } from "../src/core/prompts/system-prompt.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 
 describe("ExtensionRunner", () => {
 	let tempDir: string;

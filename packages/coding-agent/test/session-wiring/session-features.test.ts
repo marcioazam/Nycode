@@ -6,7 +6,11 @@ import type { AgentTool } from "@nycode/agent-core";
 import { fauxAssistantMessage, fauxToolCall, type Message, type SimpleStreamOptions } from "@nycode/ai";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { MAX_TURNS_ENV, MAX_TURNS_SUMMARY_ENV, TOOLS_DISABLED_REASON } from "../../src/core/max-turns-summary.ts";
+import {
+	MAX_TURNS_ENV,
+	MAX_TURNS_SUMMARY_ENV,
+	TOOLS_DISABLED_REASON,
+} from "../../src/core/subagent/max-turns-summary.ts";
 import type { ResourceLoader } from "../../src/index.ts";
 import { createHarness, getMessageText, getToolResult, type Harness } from "./../suite/harness.ts";
 import { createTestResourceLoader } from "../utilities.ts";

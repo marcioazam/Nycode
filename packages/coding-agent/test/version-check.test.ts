@@ -9,7 +9,7 @@ import {
 	getLatestNycodeRelease,
 	getLatestNycodeVersion,
 	isNewerPackageVersion,
-} from "../src/utils/version-check.ts";
+} from "../src/management-http/version-check.ts";
 import { allowNetwork } from "./test-network-env.ts";
 
 const originalSkipVersionCheck = process.env.NYCODE_SKIP_VERSION_CHECK;

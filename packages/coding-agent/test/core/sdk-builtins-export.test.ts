@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Agent } from "@nycode/agent-core";
 import { getModel, streamSimple } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AuthStorage } from "../../src/core/auth-storage.ts";
+import { AuthStorage } from "../../src/core/auth/auth-storage.ts";
 import * as sdkIndex from "../../src/index.ts";
 import { createInMemoryModelRegistry, getModelRuntime } from "../model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "../utilities.ts";

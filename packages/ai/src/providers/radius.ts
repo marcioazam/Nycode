@@ -1,4 +1,4 @@
-import { nycodeMessagesApi } from "../api/nycode-messages.lazy.ts";
+import { nycodeMessagesApi } from "../api/nycode/nycode-messages.lazy.ts";
 import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadRadiusOAuth } from "../auth/oauth/load.ts";
 import type { Provider } from "../models.ts";

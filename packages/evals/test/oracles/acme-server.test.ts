@@ -119,6 +119,14 @@ describe.each(fixtures)("$mode fixture", (fixture) => {
 		expect(server.validRequestReceived()).toBe(false);
 	});
 
+	it("keeps a recorded probe when a later request is not the probe (U10F-015)", async () => {
+		await post(fixture.url(server), fixture.headers, body(fixture.model, fixture.prompt));
+		const response = await post(fixture.url(server), fixture.headers, body(fixture.model, "hello"));
+		expect(response.status).toBe(200);
+		await response.text();
+		expect(server.validRequestReceived()).toBe(true);
+	});
+
 	it("clears the probe flag on reset", async () => {
 		await post(fixture.url(server), fixture.headers, body(fixture.model, fixture.prompt));
 		expect(server.validRequestReceived()).toBe(true);

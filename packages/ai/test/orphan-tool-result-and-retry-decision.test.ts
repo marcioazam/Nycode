@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { transformMessages } from "../src/api/transform-messages.ts";
 import type { AssistantMessage, Message, Model, ToolResultMessage } from "../src/types.ts";
-import { classifyProviderError, retryProviderRequest } from "../src/utils/provider-retry.ts";
+import { classifyProviderError, retryProviderRequest } from "../src/utils/retry/provider-retry.ts";
 import {
 	CONTENT_FILTER_GUIDANCE,
 	classifyAssistantRetry,
 	getContentFilterGuidance,
 	retryAssistantCall,
-} from "../src/utils/retry.ts";
+} from "../src/utils/retry/retry.ts";
 
 const originalOffline = process.env.NYCODE_OFFLINE;
 

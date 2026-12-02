@@ -12,11 +12,11 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { format } from "node:util";
 import { visibleWidth } from "@nycode/tui";
+import { copyToClipboard } from "../../clipboard/clipboard.ts";
 import { getAgentDir, VERSION } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { ThemeColor } from "../../modes/interactive/theme/theme.ts";
-import { copyToClipboard } from "../../utils/clipboard.ts";
-import { icon } from "../ui-visual/icons.ts";
+import { icon } from "../transcript-rendering/icons.ts";
 import {
 	ATALHO,
 	cortar,

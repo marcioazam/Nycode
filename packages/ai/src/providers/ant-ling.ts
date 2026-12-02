@@ -1,4 +1,4 @@
-import { openAICompletionsApi } from "../api/openai-completions.lazy.ts";
+import { openAICompletionsApi } from "../api/openai/openai-completions.lazy.ts";
 import { envApiKeyAuth } from "../auth/helpers.ts";
 import { createProvider, type Provider } from "../models.ts";
 import { ANT_LING_MODELS } from "./ant-ling.models.ts";

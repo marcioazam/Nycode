@@ -8,8 +8,8 @@ import {
 	assertSafeGitUrlUserinfo,
 	DefaultPackageManager,
 	renameWithRetrySync,
-} from "../../../src/core/package-manager.ts";
-import { SettingsManager } from "../../../src/core/settings-manager.ts";
+} from "../../../src/core/resources/package-manager.ts";
+import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
 import { pruneManagedReleases } from "../../../src/package-manager-cli.ts";
 import { allowNetwork } from "../../test-network-env.ts";
 

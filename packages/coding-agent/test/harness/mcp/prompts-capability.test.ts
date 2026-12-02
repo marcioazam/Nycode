@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@nycode/mcp";
 import { createInMemoryTransportPair } from "@nycode/mcp/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FileAuthStorageBackend } from "../../../src/core/auth-storage.ts";
+import { FileAuthStorageBackend } from "../../../src/core/auth/auth-storage.ts";
 import { McpPromptRegistry } from "../../../src/extensions/mcp/features/prompts.ts";
 import { McpOAuthCredentialStore, McpServerConnection } from "../../../src/extensions/mcp/runtime/runtime.ts";
 

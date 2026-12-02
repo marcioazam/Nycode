@@ -14,7 +14,7 @@ import type {
 	BeforeToolCallResult,
 } from "@nycode/agent-core";
 import { getAgentDir } from "../../config.ts";
-import type { AgentSession } from "../../core/agent-session.ts";
+import type { AgentSession } from "../../core/agent-session/agent-session.ts";
 import { estimateTokens } from "../../core/compaction/index.ts";
 import { isBypassDisabledByPolicy, isBypassOn, setBypassState } from "../../core/permissions/bypass-state.ts";
 import { isProjectApprovedSilently } from "../../extensions/_shared/project/project-approval.ts";

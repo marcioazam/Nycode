@@ -14,7 +14,7 @@ import {
 	pathsEqual,
 	resolvePath,
 	shortenHomePath,
-} from "../src/utils/paths.ts";
+} from "../src/fs/paths.ts";
 
 let tempDir: string;
 

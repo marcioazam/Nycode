@@ -89,7 +89,7 @@ export function createAcmeServer(mode: ServerMode): AcmeServer {
 			if (payload.model !== STREAM_MODEL_ID || prompt === undefined || payload.stream !== true) {
 				return rejectRequest(response, 422, "Invalid Acme Stream request");
 			}
-			receivedValidRequest = prompt === STREAM_PROBE_PROMPT;
+			receivedValidRequest ||= prompt === STREAM_PROBE_PROMPT;
 			response.writeHead(200, { "content-type": "application/x-ndjson" });
 			response.write(`${JSON.stringify({ type: "text_delta", text: "ACME_" })}\n`);
 			response.write(`${JSON.stringify({ type: "text_delta", text: "STREAM_OK" })}\n`);
@@ -104,7 +104,7 @@ export function createAcmeServer(mode: ServerMode): AcmeServer {
 		if (payload.model !== OPENAI_MODEL_ID || prompt === undefined || payload.stream !== true) {
 			return rejectRequest(response, 422, "Invalid OpenAI-compatible request");
 		}
-		receivedValidRequest = prompt === OPENAI_PROBE_PROMPT;
+		receivedValidRequest ||= prompt === OPENAI_PROBE_PROMPT;
 		response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
 		response.write(
 			`data: ${JSON.stringify({

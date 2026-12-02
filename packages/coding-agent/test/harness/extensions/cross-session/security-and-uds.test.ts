@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createEventBus } from "../../../../src/core/event-bus.ts";
 import { createExtensionRuntime, loadExtensionFromFactory } from "../../../../src/core/extensions/loader.ts";
 import { ExtensionRunner } from "../../../../src/core/extensions/runner.ts";
-import type { ModelRegistry } from "../../../../src/core/model-registry.ts";
-import type { SessionManager } from "../../../../src/core/session-manager.ts";
+import type { ModelRegistry } from "../../../../src/core/models/model-registry.ts";
+import type { SessionManager } from "../../../../src/core/session/session-manager.ts";
 import {
 	createCrossSessionExtension,
 	formatCrossSessionMessage,

@@ -18,19 +18,19 @@
 
 import { isAbsolute } from "node:path";
 import { VERSION } from "../../config.ts";
-import type { AgentSession } from "../../core/agent-session.ts";
-import type { AgentSessionRuntime } from "../../core/agent-session-runtime.ts";
+import type { AgentSession } from "../../core/agent-session/agent-session.ts";
+import type { AgentSessionRuntime } from "../../core/agent-session/agent-session-runtime.ts";
 import {
 	type CreateAgentSessionServicesOptions,
 	createAgentSessionFromServices,
 	createAgentSessionServices,
-} from "../../core/agent-session-services.ts";
+} from "../../core/agent-session/agent-session-services.ts";
 import type { LoadExtensionsResult } from "../../core/extensions/types.ts";
-import { writeRawStdout } from "../../core/output-guard.ts";
+import { writeRawStdout } from "../../core/lifecycle/output-guard.ts";
 import { bumpPermissionEpoch } from "../../core/permissions/bypass-state.ts";
 import { currentMode } from "../../core/permissions/guard/modes/decide.ts";
-import { SessionManager } from "../../core/session-manager.ts";
-import { SettingsManager } from "../../core/settings-manager.ts";
+import { SessionManager } from "../../core/session/session-manager.ts";
+import { SettingsManager } from "../../core/settings/settings-manager.ts";
 import { attachJsonlLineReader } from "../rpc/jsonl.ts";
 import { acpUiContext, type OpenCall, permissionAllowed, permissionParams } from "./acp-permissions.ts";
 import {

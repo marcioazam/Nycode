@@ -1,7 +1,7 @@
-import { anthropicMessagesApi } from "../api/anthropic-messages.lazy.ts";
-import { openAICompletionsApi } from "../api/openai-completions.lazy.ts";
-import { openAIResponsesApi } from "../api/openai-responses.lazy.ts";
-import { typesafeSystemOneApi } from "../api/typesafe-system-one.lazy.ts";
+import { anthropicMessagesApi } from "../api/anthropic/anthropic-messages.lazy.ts";
+import { openAICompletionsApi } from "../api/openai/openai-completions.lazy.ts";
+import { openAIResponsesApi } from "../api/openai/openai-responses.lazy.ts";
+import { typesafeSystemOneApi } from "../api/system-one/typesafe-system-one.lazy.ts";
 import { envApiKeyAuth, lazyOAuth } from "../auth/helpers.ts";
 import { loadGitHubCopilotOAuth } from "../auth/oauth/load.ts";
 import { createProvider, type Provider } from "../models.ts";

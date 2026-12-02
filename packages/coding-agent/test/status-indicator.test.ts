@@ -1,16 +1,16 @@
 import { type TUI, visibleWidth } from "@nycode/tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import { CustomEditor } from "../src/modes/interactive/components/custom-editor.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import { CustomEditor } from "../src/modes/interactive/components/input-area/custom-editor.ts";
 import {
 	BranchSummaryStatusIndicator,
 	CompactionStatusIndicator,
 	IdleStatus,
 	RetryStatusIndicator,
 	WorkingStatusIndicator,
-} from "../src/modes/interactive/components/status-indicator.ts";
+} from "../src/modes/interactive/components/input-area/status-indicator.ts";
 import { getEditorTheme, initTheme, theme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 describe("status indicators", () => {
 	afterEach(() => {

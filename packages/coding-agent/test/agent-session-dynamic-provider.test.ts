@@ -4,13 +4,13 @@ import { join } from "node:path";
 import type { Provider } from "@nycode/ai";
 import { getModel } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
-import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
-import type { ExtensionFactory } from "../src/core/sdk.ts";
-import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import type { ExtensionFactory } from "../src/core/agent-session/sdk.ts";
+import { createAgentSession } from "../src/core/agent-session/sdk.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
+import { DefaultResourceLoader } from "../src/core/resources/resource-loader.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 
 function nativeAnthropicProvider(baseUrl: string): Provider {
 	const model = { ...getModel("anthropic", "claude-haiku-4-5")!, baseUrl };

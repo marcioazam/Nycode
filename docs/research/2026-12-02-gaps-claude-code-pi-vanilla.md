@@ -121,7 +121,7 @@ nas 432 execuções do Nycode (`/tmp/w4/evidence-base.md`), modelo e esforço fi
 
 | item | o que o código faz hoje | onde |
 |---|---|---|
-| Prefixo de sistema | seções estáticas `preamble`, `tools`, `rules`, `docs` e dinâmicas `project_context`, `skills`, `cwd` | `packages/coding-agent/src/core/system-prompt.ts:180-209`, `:240-283` |
+| Prefixo de sistema | seções estáticas `preamble`, `tools`, `rules`, `docs` e dinâmicas `project_context`, `skills`, `cwd` | `packages/coding-agent/src/core/prompts/system-prompt.ts:180-209`, `:240-283` |
 | Piso headless | sem UI e fora de subagente: troca o contrato pelo `headless.md`, tira `<skills>` e `<docs>`, desliga `subagent`, `memory`, `run`, `task_stop`, `lsp_*`, `todo`, `question`, `monitor`; move `<cwd>` para bloco sem cache; acrescenta `<headless>` | `extensions/headless-lean/index.ts:1-30`, `:159`, `:178-234` |
 | Ferramenta `skill` no headless | continua ativa e a descrição lista os comandos e skills (1 438 caracteres no transcrito de `bc9519f`): a lista que o piso tirou de `<skills>` volta pela ferramenta | `extensions/skills-compat/skill-tool.ts:307-312`; `headless-lean/index.ts:159` (regex sem `skill`) |
 | Ferramentas carregadas e nunca chamadas em `-p` | transcrito `bc9519f` `s5-multi-numkit-0`: `codemode` 1 882, `skill` 1 438, `web_fetch` 735, `tool_search` 634 caracteres de esquema; o pi manda 4 ferramentas, 3 084 caracteres | `/tmp/w4_sys3.py` sobre o transcrito; chamadas: 0 em 264 sessões S1–S5, 0 em 36 de S8, 0 no harbor (604 bash, 120 read) (`/tmp/w4_calls.py`) |

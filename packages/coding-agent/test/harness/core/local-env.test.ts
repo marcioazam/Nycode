@@ -3,8 +3,8 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadLocalEnv, localEnvPath } from "../../../src/core/local-env.ts";
-import { resolveBypassPermissions, resolveNycodeSettings } from "../../../src/core/settings-nycode.ts";
+import { loadLocalEnv, localEnvPath } from "../../../src/core/lifecycle/local-env.ts";
+import { resolveBypassPermissions, resolveNycodeSettings } from "../../../src/core/settings/settings-nycode.ts";
 
 const posix = process.platform === "win32" ? describe.skip : describe;
 

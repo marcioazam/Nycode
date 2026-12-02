@@ -5,27 +5,27 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, wr
 import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { executeBashWithOperations } from "../src/core/bash-executor.ts";
+import { executeBashWithOperations } from "../src/core/exec/bash-executor.ts";
 import type { ExtensionToolContext } from "../src/core/extensions/types.ts";
-import {
-	type BashOperations,
-	createBashTool,
-	createBashToolDefinition,
-	createLocalBashOperations,
-} from "../src/core/tools/bash.ts";
-import { createEditToolDefinition } from "../src/core/tools/edit.ts";
+import { createEditToolDefinition } from "../src/core/tools/file-mutation/edit.ts";
 import {
 	applyEditsToNormalizedContent,
 	applyReplacementsToOriginal,
 	computeEditsDiff,
 	normalizeToLF,
-} from "../src/core/tools/edit-diff.ts";
-import { createFindToolDefinition, type FindOperations } from "../src/core/tools/find.ts";
-import { createGrepToolDefinition } from "../src/core/tools/grep.ts";
-import { createLsToolDefinition } from "../src/core/tools/ls.ts";
-import { createReadToolDefinition } from "../src/core/tools/read.ts";
+} from "../src/core/tools/file-mutation/edit-diff.ts";
+import { createWriteToolDefinition } from "../src/core/tools/file-mutation/write.ts";
+import { createReadToolDefinition } from "../src/core/tools/read/read.ts";
+import { createFindToolDefinition, type FindOperations } from "../src/core/tools/search/find.ts";
+import { createGrepToolDefinition } from "../src/core/tools/search/grep.ts";
+import { createLsToolDefinition } from "../src/core/tools/search/ls.ts";
+import {
+	type BashOperations,
+	createBashTool,
+	createBashToolDefinition,
+	createLocalBashOperations,
+} from "../src/core/tools/shell/bash.ts";
 import { truncateHead } from "../src/core/tools/truncate.ts";
-import { createWriteToolDefinition } from "../src/core/tools/write.ts";
 import {
 	createEditTool,
 	createFindTool,
@@ -34,9 +34,9 @@ import {
 	createReadTool,
 	createWriteTool,
 } from "../src/index.ts";
-import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-execution.ts";
+import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-output/tool-execution.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import * as shellModule from "../src/utils/shell.ts";
+import * as shellModule from "../src/process/shell.ts";
 
 const readTool = createReadTool(process.cwd());
 const writeTool = createWriteTool(process.cwd());

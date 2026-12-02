@@ -4,7 +4,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { getBuiltinResourcesRoot } from "../../core/builtin-resources.ts";
+import { getBuiltinResourcesRoot } from "../../core/resources/builtin-resources.ts";
 import { DEFAULT_MODE, normalizeMode, normalizePersistedMode } from "./config.ts";
 
 /** Drops the frontmatter, and the intensity-table rows and worked examples of the other levels. A bullet whose label

@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
-import { type AnthropicOptions, stream as streamAnthropic } from "../src/api/anthropic-messages.ts";
+import { type AnthropicOptions, stream as streamAnthropic } from "../src/api/anthropic/anthropic-messages.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "../src/index.ts";
 import type { AssistantStopDetails, Context, Model, ToolResultMessage } from "../src/types.ts";

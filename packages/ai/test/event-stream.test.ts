@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AssistantMessage } from "../src/types.ts";
-import { AssistantMessageEventStream, EventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream, EventStream } from "../src/utils/stream/event-stream.ts";
 
 // Regression tests for https://github.com/earendil-works/pi/issues/9055
 describe("EventStream", () => {

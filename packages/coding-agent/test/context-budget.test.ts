@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { capContextFile } from "../src/core/resource-loader.ts";
-import { formatSkillsForPrompt, type Skill } from "../src/core/skills.ts";
+import { formatSkillsForPrompt, type Skill } from "../src/core/prompts/skills.ts";
+import { capContextFile } from "../src/core/resources/resource-loader.ts";
 
 // Audit 16: opt-in caps on AGENTS.md size and on the skills catalog.
 afterEach(() => {

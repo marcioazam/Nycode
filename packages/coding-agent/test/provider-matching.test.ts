@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { findMatchingProviders } from "../src/core/provider-matching.ts";
+import { findMatchingProviders } from "../src/core/providers/provider-matching.ts";
 
 const providers = [
 	{ id: "first", name: "Shared Name", authType: "oauth" },

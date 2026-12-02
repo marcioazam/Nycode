@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { InMemoryAuthStorageBackend } from "../src/core/auth-storage.ts";
+import { InMemoryAuthStorageBackend } from "../src/core/auth/auth-storage.ts";
 import {
 	collectMcpSecrets,
 	createDefaultTransport,

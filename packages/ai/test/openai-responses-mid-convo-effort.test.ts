@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type OpenAIResponsesOptions, stream as streamOpenAIResponses } from "../src/api/openai-responses.ts";
+import { type OpenAIResponsesOptions, stream as streamOpenAIResponses } from "../src/api/openai/openai-responses.ts";
 import type { AssistantMessage, Message, Model, ToolResultMessage } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 

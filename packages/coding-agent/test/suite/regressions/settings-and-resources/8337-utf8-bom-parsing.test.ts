@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { SettingsManager } from "../../../../src/core/settings-manager.ts";
-import { parseFrontmatter } from "../../../../src/utils/frontmatter.ts";
-import { splitBom } from "../../../../src/utils/text.ts";
+import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
+import { splitBom } from "../../../../src/text/bom.ts";
+import { parseFrontmatter } from "../../../../src/text/frontmatter.ts";
 
 describe("issue #8337 UTF-8 BOM parsing", () => {
 	let testDir: string;

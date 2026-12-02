@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { createGrepTool } from "../src/core/tools/grep.ts";
+import { createGrepTool } from "../src/core/tools/search/grep.ts";
 import type { GrepOperations } from "../src/index.ts";
 
 const expectedContent = [{ type: "text", text: "file.txt-1- before\nfile.txt:2: needle\nfile.txt-3- after" }];

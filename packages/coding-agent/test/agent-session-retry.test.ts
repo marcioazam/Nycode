@@ -5,10 +5,10 @@ import { Agent, type AgentEvent, type AgentTool } from "@nycode/agent-core";
 import { type AssistantMessage, createAssistantMessageEventStream, getModel } from "@nycode/ai/compat";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import { AgentSession } from "../src/core/agent-session/agent-session.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 

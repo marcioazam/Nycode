@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import v8 from "node:v8";
 import vm from "node:vm";
 import { afterEach, describe, expect, it } from "vitest";
-import { OutputAccumulator } from "../src/core/tools/output-accumulator.ts";
+import { OutputAccumulator } from "../src/core/tools/shell/output-accumulator.ts";
 
 const execFileAsync = promisify(execFile);
 let tempDir: string | undefined;
@@ -26,7 +26,7 @@ function forceGc(): () => void {
 describe("Constrained-heap streaming spill and V8 SlicedString non-retention guards", () => {
 	it("streams 160 MiB through OutputAccumulator inside a 128 MiB --max-old-space-size child without OOM", async () => {
 		tempDir = mkdtempSync(join(tmpdir(), "nycode-heap-guard-"));
-		const accumulatorModuleUrl = new URL("../src/core/tools/output-accumulator.ts", import.meta.url).href;
+		const accumulatorModuleUrl = new URL("../src/core/tools/shell/output-accumulator.ts", import.meta.url).href;
 		const runnerPath = join(tempDir, "heap-runner.mjs");
 		writeFileSync(
 			runnerPath,

@@ -51,8 +51,11 @@ vi.mock("@aws-sdk/client-bedrock-runtime", () => {
 	};
 });
 
-import type { BedrockOptions } from "../src/api/bedrock-converse-stream.ts";
-import { stream as streamBedrock, streamSimple as streamSimpleBedrock } from "../src/api/bedrock-converse-stream.ts";
+import type { BedrockOptions } from "../src/api/bedrock/bedrock-converse-stream.ts";
+import {
+	stream as streamBedrock,
+	streamSimple as streamSimpleBedrock,
+} from "../src/api/bedrock/bedrock-converse-stream.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 import type { Model } from "../src/types.ts";
 

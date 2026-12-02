@@ -1,7 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { connectionClosed, connectionLost, RemoteError, requestAborted } from "./remote-error.ts";
-import type { RemoteInfo } from "./remote-info.ts";
+import { parseRemoteInfo, type RemoteInfo } from "./remote-info.ts";
 import { REMOTE_TEXT_TAIL_CHARS, remoteTextTail } from "./remote-text.ts";
 import {
 	CANCEL,
@@ -294,9 +294,10 @@ export class Connection {
 		try {
 			const { json } = await Promise.race([this.#send(session, "hello", { protocol: 1 }, {}), failed]);
 			if (json.protocol !== 1) throw connectionLost(`Unsupported protocol ${json.protocol}`);
+			const info = parseRemoteInfo(json);
 			ready = true;
 			session.stderrTail = "";
-			return { info: json as unknown as RemoteInfo, session };
+			return { info, session };
 		} catch (error) {
 			// Add the captured stderr to whatever ended the start; only a pre-ready exit waits for it to drain. The
 			// remote machine wrote that text, so only its sanitized tail is shown.

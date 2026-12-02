@@ -17,6 +17,7 @@ import {
 	getKittyImagePlacementRows,
 	type ImageProtocol,
 	isImageLine,
+	isSafeHyperlinkTarget,
 	setCapabilities,
 	type TerminalCapabilities,
 } from "../image/terminal-image.ts";
@@ -81,12 +82,16 @@ const MAX_CACHED_OFFSCREEN_KITTY_IMAGES = 16;
 const MAX_CACHED_OFFSCREEN_KITTY_TRANSMISSION_BYTES = 32 * 1024 * 1024;
 const MAX_CACHED_OFFSCREEN_KITTY_DECODED_BYTES = 64 * 1024 * 1024;
 const DOUBLE_CLICK_INTERVAL_MS = 500;
-const COPY_ERROR_FLASH_DURATION_MS = 5000;
+const ERROR_FLASH_DURATION_MS = 5000;
 // Regular mode delegates double-click selection to the terminal emulator. Fullscreen owns mouse selection,
 // so it uses iTerm2's default "characters considered part of a word" set:
 // https://github.com/gnachman/iTerm2/blob/7f4ff739721f95d0b93003d8701c4523a7edf261/sources/Settings/iTermPreferences.m#L743
 const TERMINAL_WORD_SELECTION_JOINERS = new Set(["/", "-", "+", "\\", "~", "_", "."]);
 const wordSegmenter = getWordSegmenter();
+
+function describeError(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
 
 interface CachedKittyImage {
 	transmissionGeneration: number;
@@ -443,28 +448,38 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 	protected override afterTerminalStop(options: TuiStopOptions): void {
 		if (!this.altScreenActive) return;
 		this.altScreenActive = false;
-		if (options.preserveScreen) {
-			this.terminal.write(`${BEGIN_SYNCHRONIZED_OUTPUT}${EXIT_ALT_SCREEN}\x1b[?25h${END_SYNCHRONIZED_OUTPUT}`);
-		} else {
-			const width = Math.max(1, this.terminal.columns);
-			const documentLines = this.resolveFakeCursors(this.render(width)).map((line) =>
-				line.replace(OSC133_ZONE_PREFIX, ""),
-			);
-			this.lastDocument = this.applyLineResets(documentLines.map((line) => line.replaceAll(CURSOR_MARKER, ""))).map(
-				(line) => (isImageLine(line) || visibleWidth(line) <= width ? line : sliceByColumn(line, 0, width, true)),
-			);
-			let buffer = `${BEGIN_SYNCHRONIZED_OUTPUT}${EXIT_ALT_SCREEN}${DISABLE_AUTOWRAP}`;
-			for (let row = 0; row < this.lastDocument.length; row++) {
-				if (row > 0) buffer += "\r\n";
-				buffer += `\r\x1b[2K${this.lastDocument[row] ?? ""}`;
+		const leaveAltScreen = `${BEGIN_SYNCHRONIZED_OUTPUT}${EXIT_ALT_SCREEN}\x1b[?25h${END_SYNCHRONIZED_OUTPUT}`;
+		let buffer: string;
+		try {
+			buffer = options.preserveScreen ? leaveAltScreen : this.renderMainScreenDocument();
+		} catch (error) {
+			// A component that throws in the final render must not leave the terminal on the alternate screen.
+			this.terminal.write(leaveAltScreen);
+			throw error;
+		} finally {
+			if (this.savedCapabilities) {
+				setCapabilities(this.savedCapabilities);
+				this.savedCapabilities = undefined;
 			}
-			buffer += `\x1b[0m${ENABLE_AUTOWRAP}\r\n\x1b[?25h${END_SYNCHRONIZED_OUTPUT}`;
-			this.terminal.write(buffer);
 		}
-		if (this.savedCapabilities) {
-			setCapabilities(this.savedCapabilities);
-			this.savedCapabilities = undefined;
+		this.terminal.write(buffer);
+	}
+
+	/** The output that leaves the alternate screen and reprints the document into main-screen scrollback. */
+	private renderMainScreenDocument(): string {
+		const width = Math.max(1, this.terminal.columns);
+		const documentLines = this.resolveFakeCursors(this.render(width)).map((line) =>
+			line.replace(OSC133_ZONE_PREFIX, ""),
+		);
+		this.lastDocument = this.applyLineResets(documentLines.map((line) => line.replaceAll(CURSOR_MARKER, ""))).map(
+			(line) => (isImageLine(line) || visibleWidth(line) <= width ? line : sliceByColumn(line, 0, width, true)),
+		);
+		let buffer = `${BEGIN_SYNCHRONIZED_OUTPUT}${EXIT_ALT_SCREEN}${DISABLE_AUTOWRAP}`;
+		for (let row = 0; row < this.lastDocument.length; row++) {
+			if (row > 0) buffer += "\r\n";
+			buffer += `\r\x1b[2K${this.lastDocument[row] ?? ""}`;
 		}
+		return `${buffer}\x1b[0m${ENABLE_AUTOWRAP}\r\n\x1b[?25h${END_SYNCHRONIZED_OUTPUT}`;
 	}
 
 	protected override getExitRestorePrefix(): string {
@@ -1088,8 +1103,8 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 		}
 		try {
 			this.onRightClickPaste();
-		} catch {
-			// Clipboard paste is best-effort.
+		} catch (error) {
+			this.flash(`Paste failed: ${describeError(error)}`, ERROR_FLASH_DURATION_MS);
 		}
 		return true;
 	}
@@ -1398,13 +1413,14 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 				this.selectionAnchor.col === point.col;
 			const clickedUrl = isClick ? this.pressedUrl : undefined;
 			this.pressedUrl = undefined;
-			if (clickedUrl && this.openUrl) {
+			// Link targets come from transcript content (model output), so unsafe schemes are plain text here too.
+			if (clickedUrl && this.openUrl && isSafeHyperlinkTarget(clickedUrl)) {
 				this.selectionAnchor = undefined;
 				this.selectionFocus = undefined;
 				try {
 					this.openUrl(clickedUrl);
-				} catch {
-					// URL activation is best-effort.
+				} catch (error) {
+					this.flash(`Open link failed: ${describeError(error)}`, ERROR_FLASH_DURATION_MS);
 				}
 				this.requestRender();
 				return;
@@ -1534,11 +1550,16 @@ export class TuiAltScreen extends TuiBase implements ViewportTUI {
 		// "Copied!" while leaving the system clipboard untouched (e.g. macOS Terminal.app, tmux
 		// without OSC 52 clipboard passthrough), so only report success when it actually copies.
 		if (this.copySelection) {
-			const result = await this.copySelection(text);
+			let result: string | boolean;
+			try {
+				result = await this.copySelection(text);
+			} catch (error) {
+				result = `Copy failed: ${describeError(error)}`;
+			}
 			const ok = result === true;
 			this.flash(
 				ok ? "Copied!" : typeof result === "string" ? result : "Copy failed",
-				ok ? undefined : COPY_ERROR_FLASH_DURATION_MS,
+				ok ? undefined : ERROR_FLASH_DURATION_MS,
 			);
 			return ok;
 		}

@@ -40,11 +40,11 @@ import {
 	type OAuthChallenge,
 } from "@nycode/mcp/oauth";
 import { VERSION } from "../../../config.ts";
-import { mcpEnvFilterEnabled, sanitizeCliChildEnv } from "../../../core/cli-bridge/env.ts";
-import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../../core/resolve-config-value.ts";
+import { resolveConfigValueOrThrow, resolveHeadersOrThrow } from "../../../core/auth/resolve-config-value.ts";
+import { mcpEnvFilterEnabled, sanitizeCliChildEnv } from "../../../core/exec/child-env.ts";
 import { TOOL_TIMEOUTS_MS } from "../../../core/tools/timeouts.ts";
 import { sliceTail } from "../../../core/tools/truncate.ts";
-import { stripAnsi } from "../../../utils/ansi.ts";
+import { stripAnsi } from "../../../text/ansi.ts";
 import type { McpServerEntry } from "../config.ts";
 import type { McpServerLog } from "../log.ts";
 import { createMcpAuthProvider, type McpOAuthCredentialStore } from "../oauth/oauth.ts";

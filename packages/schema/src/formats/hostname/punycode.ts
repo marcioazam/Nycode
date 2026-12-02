@@ -131,6 +131,7 @@ export function Encode(input: string): string {
 	const basicLength = basic.length;
 	const result = basicLength > 0 ? [basic, "-"] : [];
 	// Extract unicode codepoints
+	// `!`: a string iterator yields non-empty code points, so codePointAt(0) is defined.
 	const codePoints = Array.from(input, (char) => char.codePointAt(0)!);
 	let n = PUNYCODE_INITIAL_N;
 	let delta = 0;

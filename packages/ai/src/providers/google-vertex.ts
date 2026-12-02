@@ -1,4 +1,4 @@
-import { googleVertexApi } from "../api/google-vertex.lazy.ts";
+import { googleVertexApi } from "../api/google/google-vertex.lazy.ts";
 import type { ApiKeyAuth } from "../auth/types.ts";
 import { createProvider, type Provider } from "../models.ts";
 import { GOOGLE_VERTEX_MODELS } from "./google-vertex.models.ts";

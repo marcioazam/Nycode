@@ -6,14 +6,14 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { fauxAssistantMessage, fauxToolCall } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AgentSessionRuntime } from "../../../src/core/agent-session-runtime.ts";
+import type { AgentSessionRuntime } from "../../../src/core/agent-session/agent-session-runtime.ts";
 import type { ExtensionAPI } from "../../../src/core/extensions/types.ts";
 import { acpUiContext, permissionAllowed, permissionParams } from "../../../src/modes/acp/acp-permissions.ts";
 import { editDiffs, isAuthError, replayUpdates } from "../../../src/modes/acp/acp-protocol.ts";
 import { createHarness } from "../../suite/harness.ts";
 
 const io = vi.hoisted(() => ({ lines: [] as string[] }));
-vi.mock("../../../src/core/output-guard.ts", async (importOriginal) => ({
+vi.mock("../../../src/core/lifecycle/output-guard.ts", async (importOriginal) => ({
 	...(await importOriginal<object>()),
 	writeRawStdout: (text: string) => io.lines.push(...text.split("\n").filter(Boolean)),
 }));

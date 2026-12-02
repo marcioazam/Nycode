@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import {
+	highlightPeak,
+	lerpRgb,
+	parseRgb,
+	type Rgb3,
+} from "../../../../../src/extensions/transcript-rendering/motion/motion.ts";
 import { sweepRow } from "../../../../../src/extensions/ui/editor.ts";
-import { highlightPeak, lerpRgb, parseRgb, type Rgb3 } from "../../../../../src/extensions/ui-visual/motion/motion.ts";
 
 /** The char-by-char version sweepRow replaced (editor.ts before perf 2026-11-24): the output must stay identical. */
 function sweepRef(row: string, width: number, progress: number, base: Rgb3, peak: Rgb3): string {

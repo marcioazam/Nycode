@@ -28,10 +28,10 @@ function createRpcHarnessScript(
 	const rpcControlPath = join(srcRoot, "modes", "rpc", "rpc-control.ts");
 	const rewindPath = join(srcRoot, "extensions", "_shared", "seams", "rewind-files.ts");
 	const runRegPath = join(srcRoot, "extensions", "run", "registry.ts");
-	const agentSessionPath = join(srcRoot, "core", "agent-session.ts");
-	const sessionMgrPath = join(srcRoot, "core", "session-manager.ts");
-	const settingsMgrPath = join(srcRoot, "core", "settings-manager.ts");
-	const authStoragePath = join(srcRoot, "core", "auth-storage.ts");
+	const agentSessionPath = join(srcRoot, "core", "agent-session", "agent-session.ts");
+	const sessionMgrPath = join(srcRoot, "core", "session", "session-manager.ts");
+	const settingsMgrPath = join(srcRoot, "core", "settings", "settings-manager.ts");
+	const authStoragePath = join(srcRoot, "core", "auth", "auth-storage.ts");
 	const modelTestUtilsPath = join(__dirname, "..", "model-runtime-test-utils.ts");
 	const testUtilsPath = join(__dirname, "..", "utilities.ts");
 

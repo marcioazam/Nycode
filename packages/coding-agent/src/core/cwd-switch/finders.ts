@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, opendirSync, openSync, readSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { getAgentDir as getDefaultAgentDir } from "../../config.ts";
-import { getPathComparisonKey, resolvePath } from "../../utils/paths.ts";
+import { getPathComparisonKey, resolvePath } from "../../fs/paths.ts";
 
 export const MAX_FINDER_FILES = 20000;
 /** Scan limits (mutable only for tests): .jsonl files, directory entries, directories, deadline. */

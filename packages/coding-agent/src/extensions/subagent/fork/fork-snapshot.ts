@@ -18,7 +18,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { ToolCall } from "@nycode/ai";
-import type { SessionEntry, SessionHeader, SessionMessageEntry } from "../../../core/session-manager.ts";
+import type { SessionEntry, SessionHeader, SessionMessageEntry } from "../../../core/session/session-manager.ts";
 
 export const FORK_SNAPSHOT_ENV = "NYCODE_FORK_SNAPSHOT";
 export const FORK_PREFIX_1H_ENV = "NYCODE_FORK_PREFIX_1H";

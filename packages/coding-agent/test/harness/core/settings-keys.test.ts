@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { Compile } from "typebox/compile";
 import { describe, expect, it, vi } from "vitest";
 import { getAgentDir } from "../../../src/config.ts";
-import { SettingsManager } from "../../../src/core/settings-manager.ts";
-import { SettingsSchema } from "../../../src/core/settings-schema.ts";
+import { SettingsManager } from "../../../src/core/settings/settings-manager.ts";
+import { SettingsSchema } from "../../../src/core/settings/settings-schema.ts";
 
 const validator = Compile(SettingsSchema);
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { findExtensionStackMatches } from "../src/core/crash-log.ts";
+import { findExtensionStackMatches } from "../src/core/bug-report/crash-log.ts";
 
 type StackExtension = Parameters<typeof findExtensionStackMatches>[1][number];
 

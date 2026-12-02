@@ -8,7 +8,9 @@
 
 import type { OverlayHandle } from "@nycode/tui";
 import { getAgentDir } from "../../../config.ts";
-import { BtwOverlay } from "../../../core/btw/overlay.ts";
+import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../../core/extensions/types.ts";
+import { KeybindingsManager } from "../../../core/keybindings/keybindings.ts";
+import { BtwOverlay } from "../../../core/side-question/overlay.ts";
 import {
 	BTW_ENTRY,
 	BTW_RESET,
@@ -20,9 +22,7 @@ import {
 	injectText,
 	restoreThread,
 	summaryRequest,
-} from "../../../core/btw/session.ts";
-import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../../core/extensions/types.ts";
-import { KeybindingsManager } from "../../../core/keybindings.ts";
+} from "../../../core/side-question/session.ts";
 
 export {
 	buildPrompt,
@@ -30,7 +30,7 @@ export {
 	MAX_CONTEXT_CHARS,
 	transcript,
 	trimContext,
-} from "../../../core/btw/session.ts";
+} from "../../../core/side-question/session.ts";
 
 interface Msg {
 	role?: string;

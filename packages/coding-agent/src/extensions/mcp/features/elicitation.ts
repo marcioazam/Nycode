@@ -1,6 +1,6 @@
 import type { ElicitationCreateParams, ElicitationResult } from "@nycode/mcp";
+import { openBrowser } from "../../../browser/open-browser.ts";
 import type { ExtensionContext } from "../../../core/extensions/types.ts";
-import { openBrowser } from "../../../utils/open-browser.ts";
 
 export const MAX_ELICITATION_URL_LENGTH = 8_000;
 

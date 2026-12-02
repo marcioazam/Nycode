@@ -9,7 +9,7 @@ import {
 	OAuthIssuerMismatchError,
 } from "@nycode/mcp/oauth";
 import { afterEach, describe, expect, it } from "vitest";
-import { InMemoryAuthStorageBackend } from "../src/core/auth-storage.ts";
+import { InMemoryAuthStorageBackend } from "../src/core/auth/auth-storage.ts";
 import {
 	createMcpAuthProvider,
 	McpOAuthCredentialStore,

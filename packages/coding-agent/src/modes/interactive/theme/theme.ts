@@ -24,10 +24,10 @@ import {
 } from "@nycode/tui";
 import chalk from "chalk";
 import { getCustomThemesDir, getThemesDir } from "../../../config.ts";
-import type { SourceInfo } from "../../../core/source-info.ts";
-import { closeWatcher, watchWithErrorHandler } from "../../../utils/fs-watch.ts";
-import { getHighlightLanguageCount, highlight, supportsLanguage } from "../../../utils/syntax-highlight.ts";
-import { stripBom } from "../../../utils/text.ts";
+import type { SourceInfo } from "../../../core/resources/source-info.ts";
+import { closeWatcher, watchWithErrorHandler } from "../../../fs/fs-watch.ts";
+import { getHighlightLanguageCount, highlight, supportsLanguage } from "../../../syntax-highlight/syntax-highlight.ts";
+import { stripBom } from "../../../text/bom.ts";
 import { loadNycodeThemes } from "./nycode-themes.ts";
 import { generateSystemThemeColors, SYSTEM_THEME_NAME, terminalAppearance } from "./system-theme.ts";
 import {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { visibleWidth } from "@nycode/tui";
 import { test } from "vitest";
 import { InteractiveMode } from "../../../../src/modes/interactive/interactive-mode.ts";
-import { ha, linha, mostrarRetomada, partes } from "../../../../src/modes/interactive/retomada/index.ts";
+import { ha, linha, mostrarRetomada, partes } from "../../../../src/modes/interactive/resume-divider/index.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
 
 const vw = (s: string) => [...s].length;

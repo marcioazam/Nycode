@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { McpClient, PipeTransport } from "@nycode/mcp";
 import { afterEach, describe, expect, it } from "vitest";
-import { ProjectTrustStore } from "../../../src/core/trust-manager.ts";
+import { ProjectTrustStore } from "../../../src/core/trust/trust-manager.ts";
 import { runMcpCommand } from "../../../src/extensions/mcp/cli/cli.ts";
 
 const tempDirs: string[] = [];

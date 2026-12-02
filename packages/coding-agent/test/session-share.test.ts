@@ -10,7 +10,7 @@ const childProcessMocks = vi.hoisted(() => ({
 
 vi.mock("node:child_process", () => childProcessMocks);
 
-import { shareSession } from "../src/modes/interactive/session-share.ts";
+import { shareSession } from "../src/modes/interactive/session-sharing/session-share.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {

@@ -6,7 +6,7 @@ import {
 	isRecoverableRefusal,
 	resolveDefaultRefusalFallback,
 	resolveFallbackPattern,
-} from "../src/core/model-fallback.ts";
+} from "../src/core/agent-session/turn/model-fallback.ts";
 
 function makeModel(provider: string, id: string, contextWindow = 200_000): Model<Api> {
 	return {

@@ -4,12 +4,12 @@ import { enforceProviderImageBudget } from "../src/api/transform-messages.ts";
 import { normalizeContext } from "../src/index.ts";
 import { fauxAssistantMessage } from "../src/providers/faux.ts";
 import type { AssistantMessageEvent, Message, Model } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
-import { escapeHarmonyControlTokens, healLeakedReasoningText } from "../src/utils/leaked-thinking.ts";
-import { isContextOverflow, isMediaPayloadRejected } from "../src/utils/overflow.ts";
-import { extractRetryAfterMs, isRetryableAssistantError, retryAssistantCall } from "../src/utils/retry.ts";
-import { StreamIdleTimeoutError, withStreamIdleTimeout } from "../src/utils/stream-idle.ts";
-import { withReplaySafeStreamRetry } from "../src/utils/stream-replay-retry.ts";
+import { isContextOverflow, isMediaPayloadRejected } from "../src/utils/errors/overflow.ts";
+import { extractRetryAfterMs, isRetryableAssistantError, retryAssistantCall } from "../src/utils/retry/retry.ts";
+import { withReplaySafeStreamRetry } from "../src/utils/retry/stream-replay-retry.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
+import { StreamIdleTimeoutError, withStreamIdleTimeout } from "../src/utils/stream/stream-idle.ts";
+import { escapeHarmonyControlTokens, healLeakedReasoningText } from "../src/utils/text/leaked-thinking.ts";
 
 function makeVisionModel(overrides: Partial<Model<"anthropic-messages">> = {}): Model<"anthropic-messages"> {
 	return {

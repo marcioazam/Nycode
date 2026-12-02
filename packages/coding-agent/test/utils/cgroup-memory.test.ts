@@ -8,8 +8,8 @@ import {
 	parseMemoryLimit,
 	probeCgroupSupport,
 	wrapSpawnWithMemoryLimit,
-} from "../../src/utils/cgroup-memory.ts";
-import { cleanupOwnTreeDir, pruneOrphanTreeDirs } from "../../src/utils/tree-cleanup.ts";
+} from "../../src/process/cgroup-memory.ts";
+import { cleanupOwnTreeDir, pruneOrphanTreeDirs } from "../../src/process/tree-cleanup.ts";
 
 const tempDirs: string[] = [];
 

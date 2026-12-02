@@ -1,7 +1,7 @@
 // Exit code 1 of a final query command as a result, not an error (NYCODE_BASH_SEMANTIC_EXIT, ZCode audit finding 24).
 import { describe, expect, it, vi } from "vitest";
-import { type BashToolOptions, createBashTool } from "../src/core/tools/bash.ts";
-import { exitOneMeaning } from "../src/core/tools/bash-exit-semantics.ts";
+import { type BashToolOptions, createBashTool } from "../src/core/tools/shell/bash.ts";
+import { exitOneMeaning } from "../src/core/tools/shell/bash-exit-semantics.ts";
 
 describe("exitOneMeaning", () => {
 	it.each([

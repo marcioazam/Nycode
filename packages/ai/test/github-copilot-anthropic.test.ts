@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { stream as streamAnthropic } from "../src/api/anthropic-messages.ts";
+import { stream as streamAnthropic } from "../src/api/anthropic/anthropic-messages.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 import { getSupportedThinkingLevels } from "../src/models.ts";
 

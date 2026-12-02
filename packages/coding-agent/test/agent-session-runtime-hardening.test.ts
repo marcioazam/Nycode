@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fauxAssistantMessage, registerFauxProvider } from "@nycode/ai/compat";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AgentSession } from "../src/core/agent-session.ts";
+import type { AgentSession } from "../src/core/agent-session/agent-session.ts";
 import {
 	AgentSessionRuntime,
 	type AgentSessionServices,
@@ -11,10 +11,10 @@ import {
 	createAgentSessionFromServices,
 	createAgentSessionRuntime,
 	createAgentSessionServices,
-} from "../src/core/agent-session-runtime.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { MissingSessionCwdError } from "../src/core/session-cwd.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+} from "../src/core/agent-session/agent-session-runtime.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { MissingSessionCwdError } from "../src/core/session/session-cwd.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 import type { ExtensionAPI } from "../src/index.ts";
 
 describe("AgentSessionRuntime hardening (S01R0-002, S01R0-003)", () => {

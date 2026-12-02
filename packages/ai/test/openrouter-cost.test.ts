@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Usage } from "../src/types.ts";
-import { applyOpenRouterReportedCost, isOpenRouterModel } from "../src/utils/openrouter-cost.ts";
+import { applyOpenRouterReportedCost, isOpenRouterModel } from "../src/utils/usage/openrouter-cost.ts";
 
 function usage(total = 1): Usage {
 	return {

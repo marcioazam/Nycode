@@ -1,6 +1,6 @@
 import type * as Fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getPowerShellConfig, POWERSHELL_ARGS } from "../src/utils/shell.ts";
+import { getPowerShellConfig, POWERSHELL_ARGS } from "../src/process/shell.ts";
 
 const { accessSyncMock, statSyncMock } = vi.hoisted(() => ({
 	accessSyncMock: vi.fn(),

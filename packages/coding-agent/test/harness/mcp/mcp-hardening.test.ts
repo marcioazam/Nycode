@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { type JsonRpcRequest, LATEST_PROTOCOL_VERSION } from "@nycode/mcp";
 import { createInMemoryTransportPair } from "@nycode/mcp/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LockResult } from "../../../src/core/auth-storage.ts";
+import type { LockResult } from "../../../src/core/auth/auth-storage.ts";
 import {
 	EncryptedAuthStorageBackend,
 	mcpAuthKey,
@@ -15,7 +15,7 @@ import {
 	sealAuthStore,
 } from "../../../src/core/mcp/auth-crypto.ts";
 import { configHash, readCachedCatalog, writeCachedCatalog } from "../../../src/core/mcp/catalog-cache.ts";
-import { orderMcpSlots } from "../../../src/core/mcp-servers.ts";
+import { orderMcpSlots } from "../../../src/core/mcp/mcp-servers.ts";
 import { loadMcpConfig, type McpServerEntry } from "../../../src/extensions/mcp/config.ts";
 import { createMcpExtension } from "../../../src/extensions/mcp/index.ts";
 import { diskSafeText, McpServerLog } from "../../../src/extensions/mcp/log.ts";

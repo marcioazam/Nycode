@@ -3,8 +3,8 @@
  * Extração de blocos própria (autocontida: o layout instalado usa symlinks por arquivo; dev-commands/copy-code.ts tem a mesma regra para /copy-code).
  */
 
+import { copyToClipboard } from "../../../../clipboard/clipboard.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../../../core/extensions/types.ts";
-import { copyToClipboard } from "../../../../utils/clipboard.ts";
 
 export interface Block {
 	lang: string;

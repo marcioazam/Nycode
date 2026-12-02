@@ -1,13 +1,13 @@
 import { existsSync } from "node:fs";
 import { win32 } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createLocalPowerShellOperations, createPowerShellTool } from "../src/core/tools/powershell.ts";
-import type * as Shell from "../src/utils/shell.ts";
-import { getPowerShellConfig, POWERSHELL_ARGS } from "../src/utils/shell.ts";
+import { createLocalPowerShellOperations, createPowerShellTool } from "../src/core/tools/shell/powershell.ts";
+import type * as Shell from "../src/process/shell.ts";
+import { getPowerShellConfig, POWERSHELL_ARGS } from "../src/process/shell.ts";
 
 const { shellOverride } = vi.hoisted(() => ({ shellOverride: { path: undefined as string | undefined } }));
 
-vi.mock("../src/utils/shell.ts", async (importOriginal) => {
+vi.mock("../src/process/shell.ts", async (importOriginal) => {
 	const actual = await importOriginal<typeof Shell>();
 	return {
 		...actual,

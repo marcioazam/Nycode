@@ -21,7 +21,7 @@
 import { matchesKey, Text, truncateToWidth } from "@nycode/tui";
 import { type Static, Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import type { SessionEntry } from "../../core/session-manager.ts";
+import type { SessionEntry } from "../../core/session/session-manager.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import {
 	type ExternalFinish,

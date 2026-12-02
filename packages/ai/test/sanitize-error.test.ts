@@ -2,7 +2,7 @@ import { InMemoryTelemetryContext } from "@nycode/telemetry";
 import { describe, expect, it } from "vitest";
 import { observeModelRequest } from "../src/telemetry.ts";
 import type { AssistantMessage, Model } from "../src/types.ts";
-import { sanitizeErrorText } from "../src/utils/text.ts";
+import { sanitizeErrorText } from "../src/utils/text/text.ts";
 
 const dummyModel: Model<"openai-completions"> = {
 	id: "gpt-test",

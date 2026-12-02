@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { createProjectTrustContext } from "../src/cli/project-trust.ts";
+import { createProjectTrustContext } from "../src/cli/startup-tui/project-trust.ts";
 import { ENV_AGENT_DIR } from "../src/config.ts";
-import { resolveProjectTrusted } from "../src/core/project-trust.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
-import { ProjectTrustStore } from "../src/core/trust-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
+import { resolveProjectTrusted } from "../src/core/trust/project-trust.ts";
+import { ProjectTrustStore } from "../src/core/trust/trust-manager.ts";
 
 const cliPath = resolve(__dirname, "../src/cli.ts");
 // --import takes a module specifier, not a filesystem path.

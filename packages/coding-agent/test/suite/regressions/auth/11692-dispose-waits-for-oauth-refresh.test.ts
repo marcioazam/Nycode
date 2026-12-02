@@ -4,9 +4,9 @@ import {
 	AgentSessionRuntime,
 	type AgentSessionServices,
 	type CreateAgentSessionRuntimeFactory,
-} from "../../../../src/core/agent-session-runtime.ts";
-import { AuthStorage } from "../../../../src/core/auth-storage.ts";
-import { ModelRuntime } from "../../../../src/core/model-runtime.ts";
+} from "../../../../src/core/agent-session/agent-session-runtime.ts";
+import { AuthStorage } from "../../../../src/core/auth/auth-storage.ts";
+import { ModelRuntime } from "../../../../src/core/models/model-runtime.ts";
 import { createHarness, type Harness } from "../../harness.ts";
 
 const providerId = "rotating-oauth";

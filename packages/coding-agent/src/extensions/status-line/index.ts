@@ -31,11 +31,11 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { exportResourcesRoot } from "../../core/builtin-resources.ts";
-import { computePromptCacheSummary } from "../../core/cache-stats.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
-import { getTotalSessionUsage } from "../../core/usage-totals.ts";
+import { computePromptCacheSummary } from "../../core/prompt-cache/cache-stats.ts";
+import { exportResourcesRoot } from "../../core/resources/builtin-resources.ts";
+import { getTotalSessionUsage } from "../../core/session/usage-totals.ts";
+import { SETTINGS_DEFAULTS } from "../../core/settings/settings-defaults.ts";
 import { isPlanModeState, PLAN_MODE_CHANNEL } from "../_shared/events/plan-mode-state.ts";
 import { claudeEffortLevel } from "../_shared/model/effort.ts";
 import { approvalRecheck, isProjectApprovedSilently } from "../_shared/project/project-approval.ts";

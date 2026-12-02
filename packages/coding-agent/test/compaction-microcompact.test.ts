@@ -5,17 +5,17 @@ import { Agent } from "@nycode/agent-core";
 import type { AssistantMessage, ToolResultMessage } from "@nycode/ai";
 import { getModel, streamSimple } from "@nycode/ai/compat";
 import { afterEach, describe, expect, it } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
+import { AgentSession } from "../src/core/agent-session/agent-session.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import {
 	isMicrocompactEnabled,
 	KEEP_RECENT_TOOL_GROUPS,
 	MICROCOMPACT_CLEARED_TEXT,
 	microcompactTrigger,
 	planMicrocompact,
-} from "../src/core/compaction/microcompact.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+} from "../src/core/compaction/pruning/microcompact.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 

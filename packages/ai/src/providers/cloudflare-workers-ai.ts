@@ -1,5 +1,5 @@
-import { cloudflareWorkersAISystemOneApi } from "../api/cloudflare-workers-ai-system-one.lazy.ts";
-import { openAICompletionsApi } from "../api/openai-completions.lazy.ts";
+import { openAICompletionsApi } from "../api/openai/openai-completions.lazy.ts";
+import { cloudflareWorkersAISystemOneApi } from "../api/system-one/cloudflare-workers-ai-system-one.lazy.ts";
 import { createProvider, type Provider } from "../models.ts";
 import { cloudflareWorkersAIAuth } from "./cloudflare-auth.ts";
 import { cloudflareClassifier, cloudflareStreams } from "./cloudflare-stream.ts";

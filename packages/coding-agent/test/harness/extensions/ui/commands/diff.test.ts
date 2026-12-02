@@ -14,7 +14,7 @@ const theme = {
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { execCommand } from "../../../../../src/core/exec.ts";
+import { execCommand } from "../../../../../src/core/exec/exec.ts";
 import * as __typed1 from "../../../../../src/extensions/ui/diff.ts";
 
 // The animations read TERM: pin it so the suite does not depend on the shell it runs in.

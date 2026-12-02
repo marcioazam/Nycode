@@ -14,12 +14,12 @@ import {
 } from "@nycode/ai";
 import { type Model, type SimpleStreamOptions, streamSimple } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentSession } from "../../src/core/agent-session.ts";
-import { AuthStorage } from "../../src/core/auth-storage.ts";
+import { AgentSession } from "../../src/core/agent-session/agent-session.ts";
+import { AuthStorage } from "../../src/core/auth/auth-storage.ts";
 import { POST_COMPACT_CUSTOM_TYPE } from "../../src/core/compaction/index.ts";
-import type { PrecomputeState } from "../../src/core/compaction/precompute.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
-import { type Settings, SettingsManager } from "../../src/core/settings-manager.ts";
+import type { PrecomputeState } from "../../src/core/compaction/triggers/precompute.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
+import { type Settings, SettingsManager } from "../../src/core/settings/settings-manager.ts";
 import { createModelRegistry, getModelRuntime } from "../model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "../utilities.ts";
 

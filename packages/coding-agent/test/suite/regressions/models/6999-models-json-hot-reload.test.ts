@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setKeybindings, type TUI } from "@nycode/tui";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { AuthStorage } from "../../../../src/core/auth-storage.ts";
-import { KeybindingsManager } from "../../../../src/core/keybindings.ts";
-import { ModelSelectorComponent } from "../../../../src/modes/interactive/components/model-selector.ts";
+import { AuthStorage } from "../../../../src/core/auth/auth-storage.ts";
+import { KeybindingsManager } from "../../../../src/core/keybindings/keybindings.ts";
+import { ModelSelectorComponent } from "../../../../src/modes/interactive/components/model-selectors/model-selector.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../../../../src/utils/ansi.ts";
+import { stripAnsi } from "../../../../src/text/ansi.ts";
 import { createModelRegistry, getModelRuntime } from "../../../model-runtime-test-utils.ts";
 
 function observeRefreshRender(): { tui: TUI; renderedAfterRefresh: Promise<void> } {

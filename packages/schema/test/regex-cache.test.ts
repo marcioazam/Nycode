@@ -9,6 +9,12 @@ import { compile } from "../src/index.ts";
 setFlagsFromString("--expose-gc");
 const gc = runInNewContext("gc") as () => void;
 
+// Takes the check through a call so no local of the async test keeps the validator alive across its awaits.
+function weakCheckOf(validator: { check: object } | undefined): WeakRef<object> {
+	if (validator === undefined) throw new Error("no validator compiled");
+	return new WeakRef(validator.check);
+}
+
 async function collectGarbage(): Promise<void> {
 	for (let round = 0; round < 6; round++) {
 		await new Promise((resolve) => setImmediate(resolve));
@@ -32,9 +38,7 @@ describe("shared checks", () => {
 		const again = compile({ type: "string", pattern: "^unique-0$" });
 		expect(sharedRegexCount()).toBe(before + 50);
 		expect(again.check("unique-0")).toBe(true);
-		const first = validators[0];
-		if (first === undefined) throw new Error("no validator compiled");
-		const check = new WeakRef(first.check);
+		const check = weakCheckOf(validators[0]);
 		validators = undefined;
 		await collectGarbage();
 		// `again` still uses ^unique-0$; the other 49 patterns are gone.

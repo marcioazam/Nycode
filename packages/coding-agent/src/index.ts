@@ -1,7 +1,8 @@
 // Core session management
 
-export { type Args, parseArgs, type RegisteredExtensionFlagMap, reconcileExtensionFlags } from "./cli/args.ts";
-
+export { type Args, parseArgs, type RegisteredExtensionFlagMap, reconcileExtensionFlags } from "./cli/args/args.ts";
+// Clipboard utilities
+export { copyToClipboard } from "./clipboard/clipboard.ts";
 // Config paths
 export {
 	CONFIG_DIR_NAME,
@@ -22,15 +23,57 @@ export {
 	type PromptOptions,
 	parseSkillBlock,
 	type SessionStats,
-} from "./core/agent-session.ts";
+} from "./core/agent-session/agent-session.ts";
+// SDK for programmatic usage
+export {
+	AgentSessionRuntime,
+	type AgentSessionRuntimeDiagnostic,
+	type AgentSessionServices,
+	type CreateAgentSessionFromServicesOptions,
+	type CreateAgentSessionOptions,
+	type CreateAgentSessionResult,
+	type CreateAgentSessionRuntimeFactory,
+	type CreateAgentSessionRuntimeResult,
+	type CreateAgentSessionServicesOptions,
+	// Factory
+	createAgentSession,
+	createAgentSessionFromServices,
+	createAgentSessionRuntime,
+	createAgentSessionServices,
+	createBashTool,
+	// Tool factories (for custom cwd)
+	createCodingTools,
+	createEditTool,
+	createFindTool,
+	createGrepTool,
+	createLsTool,
+	createPowerShellTool,
+	createReadOnlyTools,
+	createReadTool,
+	createWriteTool,
+	type PromptTemplate,
+} from "./core/agent-session/sdk.ts";
+export {
+	type BuildWarmEphemeralRequestOptions,
+	buildWarmEphemeralRequest,
+	hasWarmSessionPrefix,
+	type RunEphemeralTurnOptions,
+	runEphemeralTurn,
+	type WarmEphemeralRequest,
+} from "./core/agent-session/turn/ephemeral-turn.ts";
 export {
 	type CredentialPoolAccountMeta,
 	type CredentialPoolEntry,
 	type PooledCredential,
 	readStoredCredential,
 	type StoredAuthEntry,
-} from "./core/auth-storage.ts";
-export type { CacheWarmerOptions, CacheWarmingDecision, CacheWarmingStatus } from "./core/cache-warmer.ts";
+} from "./core/auth/auth-storage.ts";
+export {
+	CREDENTIAL_PIN_ENTRY,
+	type CredentialPinData,
+	credentialPinHash,
+	getBranchCredentialPins,
+} from "./core/auth/credential-pin.ts";
 // Compaction
 export {
 	type BranchPreparation,
@@ -55,20 +98,6 @@ export {
 	serializeConversation,
 	shouldCompact,
 } from "./core/compaction/index.ts";
-export {
-	CREDENTIAL_PIN_ENTRY,
-	type CredentialPinData,
-	credentialPinHash,
-	getBranchCredentialPins,
-} from "./core/credential-pin.ts";
-export {
-	type BuildWarmEphemeralRequestOptions,
-	buildWarmEphemeralRequest,
-	hasWarmSessionPrefix,
-	type RunEphemeralTurnOptions,
-	runEphemeralTurn,
-	type WarmEphemeralRequest,
-} from "./core/ephemeral-turn.ts";
 export { createEventBus, type EventBus, type EventBusController } from "./core/event-bus.ts";
 // Extension system
 export type {
@@ -243,9 +272,8 @@ export {
 export { createManagedTimers, ManagedTimers } from "./core/extensions/managed-timers.ts";
 // Footer data provider (git branch + extension statuses - data not otherwise available to extensions)
 export type { ReadonlyFooterDataProvider } from "./core/footer-data-provider.ts";
-export type { RegisteredMcpServer } from "./core/mcp-servers.ts";
-export { convertToLlm } from "./core/messages.ts";
-export { ModelRegistry } from "./core/model-registry.ts";
+export type { RegisteredMcpServer } from "./core/mcp/mcp-servers.ts";
+export { ModelRegistry } from "./core/models/model-registry.ts";
 export {
 	type ModelScopeDiagnostic,
 	type PathScopedModelsRule,
@@ -255,14 +283,34 @@ export {
 	resolveModelScopeWithDiagnostics,
 	resolvePathScopedModels,
 	type ScopedModel,
-} from "./core/model-resolver.ts";
+} from "./core/models/model-resolver.ts";
 export {
 	type CreateModelRuntimeOptions,
 	CredentialSynchronizationError,
 	type CredentialSynchronizationOperation,
 	ModelRuntime,
 	type ModelRuntimeAuthOverrides,
-} from "./core/model-runtime.ts";
+} from "./core/models/model-runtime.ts";
+export {
+	type ModelRoute,
+	type ModelRouteReason,
+	type ModelRouteRequest,
+	VIRTUAL_MODEL_STATE_ENTRY,
+	type VirtualModelDefinition,
+	type VirtualModelStateData,
+} from "./core/models/virtual-models.ts";
+export type { CacheWarmerOptions, CacheWarmingDecision, CacheWarmingStatus } from "./core/prompt-cache/cache-warmer.ts";
+// Skills
+export {
+	formatSkillsForPrompt,
+	type LoadSkillsFromDirOptions,
+	type LoadSkillsResult,
+	loadSkills,
+	loadSkillsFromDir,
+	type Skill,
+	type SkillFrontmatter,
+} from "./core/prompts/skills.ts";
+export { dedupeContainedContextFiles } from "./core/prompts/system-prompt.ts";
 export type {
 	PackageInstallFailure,
 	PackageManager,
@@ -271,39 +319,12 @@ export type {
 	ProgressEvent,
 	ResolvedPaths,
 	ResolvedResource,
-} from "./core/package-manager.ts";
-export { DefaultPackageManager } from "./core/package-manager.ts";
-export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resource-loader.ts";
-export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resource-loader.ts";
-// SDK for programmatic usage
-export {
-	AgentSessionRuntime,
-	type AgentSessionRuntimeDiagnostic,
-	type AgentSessionServices,
-	type CreateAgentSessionFromServicesOptions,
-	type CreateAgentSessionOptions,
-	type CreateAgentSessionResult,
-	type CreateAgentSessionRuntimeFactory,
-	type CreateAgentSessionRuntimeResult,
-	type CreateAgentSessionServicesOptions,
-	// Factory
-	createAgentSession,
-	createAgentSessionFromServices,
-	createAgentSessionRuntime,
-	createAgentSessionServices,
-	createBashTool,
-	// Tool factories (for custom cwd)
-	createCodingTools,
-	createEditTool,
-	createFindTool,
-	createGrepTool,
-	createLsTool,
-	createPowerShellTool,
-	createReadOnlyTools,
-	createReadTool,
-	createWriteTool,
-	type PromptTemplate,
-} from "./core/sdk.ts";
+} from "./core/resources/package-manager.ts";
+export { DefaultPackageManager } from "./core/resources/package-manager.ts";
+export type { ResourceCollision, ResourceDiagnostic, ResourceLoader } from "./core/resources/resource-loader.ts";
+export { DefaultResourceLoader, loadProjectContextFiles } from "./core/resources/resource-loader.ts";
+export { createSyntheticSourceInfo } from "./core/resources/source-info.ts";
+export { convertToLlm } from "./core/session/messages.ts";
 export {
 	type BranchSummaryEntry,
 	buildContextEntries,
@@ -335,19 +356,19 @@ export {
 	type SessionTreeNode,
 	sessionEntryToContextMessages,
 	type ThinkingLevelChangeEntry,
-} from "./core/session-manager.ts";
+} from "./core/session/session-manager.ts";
 export {
 	type ConformanceContractResult,
 	runSessionStoreConformance,
 	type SessionStoreConformanceOptions,
-} from "./core/session-store/conformance.ts";
-export { LocalFileSessionStore, type LocalFileSessionStoreOptions } from "./core/session-store/file-store.ts";
-export { InMemorySessionStore, type InMemorySessionStoreOptions } from "./core/session-store/memory-store.ts";
+} from "./core/session/store/conformance.ts";
+export { LocalFileSessionStore, type LocalFileSessionStoreOptions } from "./core/session/store/file-store.ts";
+export { InMemorySessionStore, type InMemorySessionStoreOptions } from "./core/session/store/memory-store.ts";
 export {
 	TranscriptMirrorBatcher,
 	type TranscriptMirrorBatcherOptions,
-} from "./core/session-store/mirror-batcher.ts";
-export { foldSessionSummary } from "./core/session-store/summary.ts";
+} from "./core/session/store/mirror-batcher.ts";
+export { foldSessionSummary } from "./core/session/store/summary.ts";
 export type {
 	SessionKey,
 	SessionListItem,
@@ -357,7 +378,7 @@ export type {
 	SessionSummaryData,
 	SessionSummaryRecord,
 	SessionWritesLostEvent,
-} from "./core/session-store/types.ts";
+} from "./core/session/store/types.ts";
 export {
 	type CacheWarmingMode,
 	type CompactionModelOverride,
@@ -371,20 +392,8 @@ export {
 	SettingsManager,
 	type SettingsManagerCreateOptions,
 	type TuiMode,
-} from "./core/settings-manager.ts";
-// Skills
-export {
-	formatSkillsForPrompt,
-	type LoadSkillsFromDirOptions,
-	type LoadSkillsResult,
-	loadSkills,
-	loadSkillsFromDir,
-	type Skill,
-	type SkillFrontmatter,
-} from "./core/skills.ts";
-export { createSyntheticSourceInfo } from "./core/source-info.ts";
-export { dedupeContainedContextFiles } from "./core/system-prompt.ts";
-export { type EditDiffResult, generateDiffString, generateUnifiedPatch } from "./core/tools/edit-diff.ts";
+} from "./core/settings/settings-manager.ts";
+export { type EditDiffResult, generateDiffString, generateUnifiedPatch } from "./core/tools/file-mutation/edit-diff.ts";
 // Tools
 export {
 	type BashOperations,
@@ -443,7 +452,7 @@ export {
 	type WriteToolOptions,
 	withFileMutationQueue,
 } from "./core/tools/index.ts";
-export { formatReadLineRange } from "./core/tools/render-utils.ts";
+export { formatReadLineRange } from "./core/tools/renderers/format.ts";
 export {
 	resolveToolTimeoutMs,
 	TOOL_TIMEOUTS_MS,
@@ -456,15 +465,7 @@ export {
 	ProjectTrustStore,
 	type ProjectTrustStoreEntry,
 	type ProjectTrustUpdate,
-} from "./core/trust-manager.ts";
-export {
-	type ModelRoute,
-	type ModelRouteReason,
-	type ModelRouteRequest,
-	VIRTUAL_MODEL_STATE_ENTRY,
-	type VirtualModelDefinition,
-	type VirtualModelStateData,
-} from "./core/virtual-models.ts";
+} from "./core/trust/trust-manager.ts";
 // apply_patch tool (OpenCode audit finding 17), for the edit-format eval
 export { createApplyPatchTool } from "./extensions/apply-patch/tool.ts";
 // Built-in extensions. The CLI loads them; SDK sessions add them to their extension factories.
@@ -476,6 +477,9 @@ export { builtInExtensions } from "./extensions/index.ts";
 export type { LoadedMcpConfig, McpExposure, McpServerConfig, McpServerEntry } from "./extensions/mcp/config.ts";
 export { createMcpExtension, type McpExtensionOptions, type McpTransportFactory } from "./extensions/mcp/index.ts";
 export { createToolSearchExtension } from "./extensions/tool-search/index.ts";
+export { detectSupportedImageMimeTypeFromFile } from "./fs/mime.ts";
+export { convertToPng } from "./image/image-convert.ts";
+export { formatDimensionNote, type ResizedImage, resizeImage } from "./image/resize/image-resize.ts";
 // Main entry point
 export { type MainOptions, main } from "./main.ts";
 // Run modes for programmatic SDK usage
@@ -579,11 +583,6 @@ export {
 	type ThemeStyle,
 	type ThemeToken,
 } from "./modes/interactive/theme/theme.ts";
-// Clipboard utilities
-export { copyToClipboard } from "./utils/clipboard.ts";
-export { parseFrontmatter, stripFrontmatter } from "./utils/frontmatter.ts";
-export { convertToPng } from "./utils/image-convert.ts";
-export { formatDimensionNote, type ResizedImage, resizeImage } from "./utils/image-resize.ts";
-export { detectSupportedImageMimeTypeFromFile } from "./utils/mime.ts";
 // Shell utilities
-export { getPowerShellConfig, getShellConfig } from "./utils/shell.ts";
+export { getPowerShellConfig, getShellConfig } from "./process/shell.ts";
+export { parseFrontmatter, stripFrontmatter } from "./text/frontmatter.ts";

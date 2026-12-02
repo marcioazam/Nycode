@@ -5,7 +5,7 @@ import { createContext, runInContext, runInNewContext } from "node:vm";
 import { getSystemMessageText, renderSystemMessageUpdate, type SystemMessage } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
 import { exportFromFile } from "../src/core/export-html/index.ts";
-import { CURRENT_SESSION_VERSION, type SessionHeader } from "../src/core/session-manager.ts";
+import { CURRENT_SESSION_VERSION, type SessionHeader } from "../src/core/session/session-manager.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 interface SystemHelpers {

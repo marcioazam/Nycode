@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { stream as streamAzure } from "../src/api/azure-openai-responses.ts";
-import { stream as streamOpenAI } from "../src/api/openai-responses.ts";
-import { resolveTextVerbosity } from "../src/api/openai-verbosity.ts";
+import { stream as streamAzure } from "../src/api/azure/azure-openai-responses.ts";
+import { stream as streamOpenAI } from "../src/api/openai/openai-responses.ts";
+import { resolveTextVerbosity } from "../src/api/openai/openai-verbosity.ts";
 import type { Model, StreamOptions } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 

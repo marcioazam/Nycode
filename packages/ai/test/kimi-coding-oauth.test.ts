@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { kimiCodingOAuth } from "../src/auth/oauth/kimi-coding.ts";
+import { kimiCodingOAuth } from "../src/auth/oauth/device-code/kimi-coding.ts";
 import type { ProviderAuthInteraction } from "../src/auth/types.ts";
 
 const CLIENT_ID = "17e5f671-d194-4dfb-9706-5516cb48c098";

@@ -1,8 +1,8 @@
 /** Pure lifecycle helpers of the hooks bridge: payload vocabularies, Stop verdicts, notices. */
 import type { ExtensionContext, ToolResultEvent, UserBashEventResult } from "../../core/extensions/types.ts";
-import { SettingsManager } from "../../core/settings-manager.ts";
-import { createLocalBashOperations } from "../../core/tools/bash.ts";
-import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
+import { SettingsManager } from "../../core/settings/settings-manager.ts";
+import { createLocalBashOperations } from "../../core/tools/shell/bash.ts";
+import { escapeSystemReminderTags } from "../../text/sanitize-invisible.ts";
 import { contentText, parseNumericEnv } from "../_shared/util/values.ts";
 import { nycodeToolOutput } from "./claude-tools.ts";
 import type { HookCommand } from "./config.ts";

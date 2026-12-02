@@ -3,7 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
-import type { SessionEntry } from "../../../../src/core/session-manager.ts";
+import type { SessionEntry } from "../../../../src/core/session/session-manager.ts";
 import {
 	sanitizeSubagentOutput,
 	sanitizeSubagentText,

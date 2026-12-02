@@ -38,9 +38,9 @@ vi.mock("@google/genai", () => {
 	};
 });
 
-import { stream as streamGoogleGenerativeAi } from "../src/api/google-generative-ai.ts";
-import { convertMessages } from "../src/api/google-shared.ts";
-import { stream as streamGoogleVertex } from "../src/api/google-vertex.ts";
+import { stream as streamGoogleGenerativeAi } from "../src/api/google/google-generative-ai.ts";
+import { convertMessages } from "../src/api/google/google-shared.ts";
+import { stream as streamGoogleVertex } from "../src/api/google/google-vertex.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 
 const SIG_1 = "AAAAAAAAAAAAAAAAAAAAAA==";

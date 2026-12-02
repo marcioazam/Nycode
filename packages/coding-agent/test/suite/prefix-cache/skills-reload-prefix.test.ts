@@ -7,7 +7,7 @@ import type { AgentTool } from "@nycode/agent-core";
 import { collapseSystemMessages, fauxAssistantMessage, type TranscriptContext } from "@nycode/ai";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
-import type { Skill } from "../../../src/core/skills.ts";
+import type { Skill } from "../../../src/core/prompts/skills.ts";
 import type { ResourceLoader } from "../../../src/index.ts";
 import { createTestResourceLoader } from "../../utilities.ts";
 import { createHarness, type Harness } from "../harness.ts";

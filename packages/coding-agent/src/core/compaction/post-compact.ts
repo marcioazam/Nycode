@@ -6,7 +6,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { SessionEntry } from "../session-manager.ts";
+import type { SessionEntry } from "../session/session-manager.ts";
 import { sliceHead } from "../tools/truncate.ts";
 
 export const POST_COMPACT_CUSTOM_TYPE = "post-compact-context";

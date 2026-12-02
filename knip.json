@@ -44,7 +44,9 @@
 			"entry": [
 				// package.json exports and bin point at dist/; these are their sources
 				"src/{index,cli,models,session-resources,compat,oauth,bedrock-provider,bun-oauth,lazy-bedrock-provider,lazy-oauth}.ts",
-				"src/{providers,api,utils}/*.ts"
+				"src/{providers,api,utils}/*.ts",
+				// the grouped modules, each behind an explicit "./api/<name>" or "./utils/<name>" exports key
+				"src/{api,utils}/*/*.ts"
 			],
 			"project": ["{src,test,catalog,scripts}/**/*.ts", "*.ts"],
 			"node": false
@@ -56,9 +58,9 @@
 				// fixture apps and plugins the node tests load by directory
 				"test/node/fixtures/**/*.{ts,tsx}",
 				// benchmarks run by hand (docs/slices.md)
-				"test/bench/*.ts",
-				"test/delta-benchmark/*benchmark.ts",
-				"test/*.bench.ts"
+				"test/bench/*/*.ts",
+				"test/delta/benchmark/*benchmark.ts",
+				"test/delta/benchmark/*.bench.ts"
 			],
 			"project": ["{src,test}/**/*.{ts,tsx,mjs,js}", "*.ts"],
 			"ignoreDependencies": [
@@ -86,7 +88,7 @@
 				"src/{index,cli,rpc-entry}.ts",
 				// inputs of `bun build --compile` in the "build:binary" script
 				"src/bun/cli.ts",
-				"src/utils/image-resize-worker.ts",
+				"src/image/resize/image-resize-worker.ts",
 				"src/extensions/codemode/worker.ts",
 				// published examples, each one a program or an extension
 				"examples/**/*.ts",
@@ -110,13 +112,13 @@
 				// vendored minified browser libraries, copied into the HTML export as they are
 				"src/core/export-html/vendor/*.min.js",
 				// emscripten build output of the doom example
-				"examples/extensions/doom-overlay/doom/build/doom.js"
+				"examples/extensions/overlays/doom-overlay/doom/build/doom.js"
 			],
 			"node": false
 		},
 		"packages/durable": {
 			// runnable reference programs, like chord's
-			"entry": ["test/examples/*.ts"],
+			"entry": ["test/examples/*/*.ts"],
 			"project": ["{src,test,test-workers}/**/*.ts", "*.ts"],
 			"node": false
 		},

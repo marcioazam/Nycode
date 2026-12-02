@@ -6,8 +6,8 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { mcpNamespace } from "@nycode/mcp";
-import { type McpServerConfig, validateMcpServerConfig } from "../../core/mcp-servers.ts";
-import { stripBom } from "../../utils/text.ts";
+import { type McpServerConfig, validateMcpServerConfig } from "../../core/mcp/mcp-servers.ts";
+import { stripBom } from "../../text/bom.ts";
 import { managedMcpPath } from "../_shared/settings/managed-settings.ts";
 import { isRecord } from "../_shared/util/values.ts";
 

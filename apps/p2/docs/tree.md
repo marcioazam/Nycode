@@ -7,7 +7,7 @@ rename sheet (`plugins/sessions/BranchSheet.tsx`, rendered by the sidebar, `plug
 
 ## Goal
 
-nycode's `/tree` (`packages/coding-agent/src/core/agent-session.ts` `navigateTree`, `components/tree-selector.ts`) moves
+nycode's `/tree` (`packages/coding-agent/src/core/agent-session/agent-session.ts` `navigateTree`, `components/tree-selector.ts`) moves
 the session's position to an earlier entry; the next message starts a new branch there, and old branches stay
 reachable. Example:
 

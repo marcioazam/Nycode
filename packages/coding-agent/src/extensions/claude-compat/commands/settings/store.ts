@@ -6,7 +6,7 @@
  */
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { SettingsManager } from "../../../../core/settings-manager.ts";
+import { SettingsManager } from "../../../../core/settings/settings-manager.ts";
 
 /** Backend de armazenamento aceito por `SettingsManager.fromStorage` (o nycode 1.5.2 não exporta `SettingsStorage` na raiz). */
 export type SettingsStorage = Parameters<typeof SettingsManager.fromStorage>[0];

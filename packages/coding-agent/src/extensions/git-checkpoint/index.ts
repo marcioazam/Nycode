@@ -11,7 +11,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "../../core/extensions/types.ts";
-import { experimentalEnabled } from "../../core/settings-nycode.ts";
+import { experimentalEnabled } from "../../core/settings/settings-nycode.ts";
 import { parsePatch } from "../_shared/patch/parser.ts";
 import { isProjectApprovedSilently } from "../_shared/project/project-approval.ts";
 import { fileToolTarget } from "../_shared/rules/tool-target.ts";

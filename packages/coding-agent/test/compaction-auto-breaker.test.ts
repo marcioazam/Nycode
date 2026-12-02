@@ -5,17 +5,17 @@ import { Agent } from "@nycode/agent-core";
 import { createAssistantMessageEventStream, fauxAssistantMessage } from "@nycode/ai";
 import { getModel, streamSimple } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AgentSession, type AgentSessionEvent } from "../src/core/agent-session.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
+import { AgentSession, type AgentSessionEvent } from "../src/core/agent-session/agent-session.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import {
 	AutoCompactBreaker,
 	isAutoCompactBreakerEnabled,
 	MAX_CONSECUTIVE_FAILURES,
 	MAX_CONSECUTIVE_RAPID_REFILLS,
 	RAPID_REFILL_TOOL_TURN_THRESHOLD,
-} from "../src/core/compaction/auto-compact-breaker.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+} from "../src/core/compaction/triggers/auto-compact-breaker.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 

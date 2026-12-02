@@ -31,6 +31,19 @@ describe("hashline-lite", () => {
 		expect(overhead / 300).toBeLessThanOrEqual(9);
 	});
 
+	it("reads a file with tagged lines, rooted at the session cwd", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "hashline-lite-"));
+		try {
+			writeFileSync(join(dir, "a.ts"), "one\ntwo");
+			const [readTagged] = hashlineTools();
+			const ctx = { cwd: dir } as Parameters<typeof readTagged.execute>[4];
+			const result = await readTagged.execute("id", { path: "a.ts" }, undefined, undefined, ctx);
+			expect(result.content).toEqual([{ type: "text", text: formatTagged("one\ntwo") }]);
+		} finally {
+			rmSync(dir, { recursive: true });
+		}
+	});
+
 	// Seen in the edit-format eval (2026-12-01): a model sent two edit_lines for one file in the same turn, the
 	// parallel calls read the same text and the second write dropped the first edit.
 	it("applies parallel edits to one file one after the other", async () => {

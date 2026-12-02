@@ -1,7 +1,7 @@
-import { resolveAzureBaseUrl, resolveDeploymentName } from "../api/azure-openai-config.ts";
-import { azureOpenAIResponsesApi } from "../api/azure-openai-responses.lazy.ts";
+import { resolveAzureBaseUrl, resolveDeploymentName } from "../api/azure/azure-openai-config.ts";
+import { azureOpenAIResponsesApi } from "../api/azure/azure-openai-responses.lazy.ts";
 import { lazyStream } from "../api/lazy.ts";
-import { openAICompletionsApi } from "../api/openai-completions.lazy.ts";
+import { openAICompletionsApi } from "../api/openai/openai-completions.lazy.ts";
 import { envApiKeyAuth } from "../auth/helpers.ts";
 import { createProvider, type Provider } from "../models.ts";
 import type { Api, Model, ProviderStreams, StreamOptions } from "../types.ts";

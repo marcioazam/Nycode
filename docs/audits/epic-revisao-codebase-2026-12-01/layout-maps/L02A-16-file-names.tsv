@@ -1,0 +1,6 @@
+packages/coding-agent/src/extensions/bash-main-guard/espera.ts	packages/coding-agent/src/extensions/bash-main-guard/foreground-wait.ts
+packages/coding-agent/src/extensions/image-open/fundo.ts	packages/coding-agent/src/extensions/image-open/image-background.ts
+packages/coding-agent/src/extensions/notify/notificar.ts	packages/coding-agent/src/extensions/notify/turn-notification.ts
+packages/coding-agent/src/extensions/notify/painel.ts	packages/coding-agent/src/extensions/notify/notifications-panel.ts
+packages/coding-agent/src/extensions/notify/progresso.ts	packages/coding-agent/src/extensions/notify/tab-progress.ts
+packages/coding-agent/src/extensions/notify/turno.ts	packages/coding-agent/src/extensions/notify/turn-outcome.ts

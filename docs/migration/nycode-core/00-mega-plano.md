@@ -64,8 +64,8 @@ Detalhe em [02-arquitetura-alvo.md](02-arquitetura-alvo.md).
 
 | Peça do harness Nycode | Destino no Nycode | Forma |
 |---|---|---|
-| `bin/pi` (wrapper) | `packages/coding-agent/src/cli/args.ts`, `settings-schema.ts`, `settings-defaults.ts` | Flags e padrões nativos; o wrapper deixa de existir |
-| 2 patches de dist do pi | `packages/coding-agent/src/core/sdk.ts:370`, `packages/mcp/src/transports/stdio.ts:10` | Edição direta do fonte, com teste |
+| `bin/pi` (wrapper) | `packages/coding-agent/src/cli/args/args.ts`, `settings-schema.ts`, `settings-defaults.ts` | Flags e padrões nativos; o wrapper deixa de existir |
+| 2 patches de dist do pi | `packages/coding-agent/src/core/agent-session/sdk.ts:370`, `packages/mcp/src/transports/stdio.ts:10` | Edição direta do fonte, com teste |
 | pi-code 1.7.0 + 19 patches | `packages/coding-agent/src/extensions/<nome>/` | Extensões embutidas (`builtin:<nome>`), fonte já com os patches aplicados |
 | 23 extensões próprias | `packages/coding-agent/src/extensions/<nome>/` ou core, conforme a peça | Embutidas; as que dependem de campo interno viram API nativa |
 | `claude-home/agents`, `skills`, `commands`, `rules*`, `CLAUDE.md` | `packages/coding-agent/resources/` (novo) | Recursos embarcados, carregados pelo `resource-loader` com a menor precedência |

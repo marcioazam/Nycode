@@ -4,7 +4,7 @@
 import { access, constants, readFile } from "node:fs/promises";
 import path from "node:path";
 import { readGlobalSettings } from "../../../core/permissions/global-settings.ts";
-import { resolveNycodeSettings } from "../../../core/settings-nycode.ts";
+import { resolveNycodeSettings } from "../../../core/settings/settings-nycode.ts";
 import type { InternalHookResult } from "./registry.ts";
 
 /** The harness's own confirmations of the agent's edits, task updates and questions: not external input, never scanned. */

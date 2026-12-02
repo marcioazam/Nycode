@@ -9,10 +9,14 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import type { AgentMessage, ThinkingLevel } from "@nycode/agent-core";
 import type { ImageContent } from "@nycode/ai";
-import type { PromptDisposition, QueuedInputDisposition, SessionStats } from "../../core/agent-session.ts";
-import type { BashResult } from "../../core/bash-executor.ts";
+import type {
+	PromptDisposition,
+	QueuedInputDisposition,
+	SessionStats,
+} from "../../core/agent-session/agent-session.ts";
 import type { CompactionResult } from "../../core/compaction/index.ts";
-import type { SessionEntry, SessionTreeNode } from "../../core/session-manager.ts";
+import type { BashResult } from "../../core/exec/bash-executor.ts";
+import type { SessionEntry, SessionTreeNode } from "../../core/session/session-manager.ts";
 import type { RewindFilesOptions, RewindFilesResult } from "../../extensions/_shared/seams/rewind-files.ts";
 import type { JsonAgentSessionEvent } from "../json-event.ts";
 import { attachJsonlLineReader, serializeJsonLine } from "./jsonl.ts";

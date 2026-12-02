@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VIRTUAL_MODULES } from "../../../../../src/core/extensions/virtual-modules.ts";
+import { VIRTUAL_MODULES } from "../../../../../src/core/extensions/module-loading/virtual-modules.ts";
 
 // Regression test for #11156: extensions importing @nycode/ai/models
 // (e.g. for clampThinkingLevel) failed with "Cannot find module" in embedded

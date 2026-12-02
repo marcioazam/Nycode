@@ -6,7 +6,7 @@ import {
 	llamaServerRoot,
 	peakConfidence,
 	renderQuestion,
-} from "../src/api/llama-cpp-classify.ts";
+} from "../src/api/classifiers/llama-cpp-classify.ts";
 import type { ClassifierContext, ClassifierModel, ClassifierOptions } from "../src/types.ts";
 
 let serverCount = 0;

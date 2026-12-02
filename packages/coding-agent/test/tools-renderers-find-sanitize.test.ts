@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ToolRenderContext } from "../src/core/extensions/types.ts";
-import { findRenderers } from "../src/core/tools/renderers/find.ts";
-import { keyHint, keyText } from "../src/modes/interactive/components/keybinding-hints.ts";
+import { findRenderers } from "../src/core/tools/renderers/search/find.ts";
+import { keyHint, keyText } from "../src/modes/interactive/components/widgets/keybinding-hints.ts";
 import { initTheme, type Theme, theme } from "../src/modes/interactive/theme/theme.ts";
 
 const passthroughTheme = {

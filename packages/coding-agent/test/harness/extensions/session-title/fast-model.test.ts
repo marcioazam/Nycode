@@ -2,7 +2,7 @@ import type { Api, AssistantMessage, Model, Usage } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "../../../../src/core/extensions/types.ts";
 import { setCompleteBackend } from "../../../../src/extensions/_shared/model/model-complete.ts";
-import { paraEnv } from "../../../../src/extensions/_shared/model/trava.ts";
+import { paraEnv } from "../../../../src/extensions/_shared/model/model-lock-policy.ts";
 import sessionTitleExtension from "../../../../src/extensions/session-title/index.ts";
 
 const USAGE: Usage = {

@@ -1,9 +1,9 @@
 // Env a subagent child receives from its agent definition and the experimental flags: per-agent permissions,
 // the max-turns summary step and the parent's cache affinity key.
 import type { ExtensionAPI } from "../../../core/extensions/types.ts";
-import { MAX_TURNS_ENV, MAX_TURNS_SUMMARY_ENV } from "../../../core/max-turns-summary.ts";
 import { AGENT_PERMISSIONS_ENV, chainAgentPermissions } from "../../../core/permissions/rules/agent-layer.ts";
-import { type ExperimentalFeature, experimentalEnabled } from "../../../core/settings-nycode.ts";
+import { type ExperimentalFeature, experimentalEnabled } from "../../../core/settings/settings-nycode.ts";
+import { MAX_TURNS_ENV, MAX_TURNS_SUMMARY_ENV } from "../../../core/subagent/max-turns-summary.ts";
 import type { AgentConfig } from "../registry/agents.ts";
 
 /** Routing key the child sends to its provider instead of its own session id (experimental.subagentCacheAffinity). */

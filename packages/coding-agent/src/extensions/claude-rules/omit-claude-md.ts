@@ -7,7 +7,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { builtinResourceDir } from "../../core/builtin-resources.ts";
+import { builtinResourceDir } from "../../core/resources/builtin-resources.ts";
 import { userConfigDir } from "../_shared/settings/config-dir.ts";
 
 /** User directories first, the embedded agents last: the first file with the name decides, as in discoverAgents. */

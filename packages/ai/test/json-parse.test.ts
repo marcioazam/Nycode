@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseStreamingJson, parseToolCallArguments } from "../src/utils/json-parse.ts";
+import { parseStreamingJson, parseToolCallArguments } from "../src/utils/json/json-parse.ts";
 
 describe("parseStreamingJson", () => {
 	// #10868

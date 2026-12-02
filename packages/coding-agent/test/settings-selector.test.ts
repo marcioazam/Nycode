@@ -1,14 +1,14 @@
 import { setKeybindings } from "@nycode/tui";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
 import {
 	type SettingsCallbacks,
 	type SettingsConfig,
 	SettingsSelectorComponent,
-} from "../src/modes/interactive/components/settings-selector.ts";
-import { SelectSubmenu } from "../src/modes/interactive/components/settings-submenu.ts";
+} from "../src/modes/interactive/components/settings/settings-selector.ts";
+import { SelectSubmenu } from "../src/modes/interactive/components/settings/settings-submenu.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 import { createHarness, type Harness } from "./suite/harness.ts";
 
 describe("SettingsSelectorComponent", () => {

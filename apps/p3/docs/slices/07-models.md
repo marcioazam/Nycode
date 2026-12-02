@@ -55,7 +55,7 @@ path about 4; data under 1.
    at run time. Chord's worker base leaves every `node_modules` package external today (design §23, "The worker
    base"), so this needs a Chord option naming packages to bundle: a Chord decision of its own, in this slice.
 
-**Kept:** npm undici as coding-agent configures it (`packages/coding-agent/src/core/http-dispatcher.ts`: proxies,
+**Kept:** npm undici as coding-agent configures it (`packages/coding-agent/src/core/http/http-dispatcher.ts`: proxies,
 idle timeouts, connection attempts, the error listener); a `fetch` over `node:https` was ruled out for it.
 **Not done:** narrower SDK imports (no saving: each client constructs every resource); nycode-ai without the SDKs (500 to
 700 lines for −1 to −6 MiB); a shared process making all provider requests (each turn would carry the whole context,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { stream } from "../src/api/openai-responses.ts";
+import { stream } from "../src/api/openai/openai-responses.ts";
 import { normalizeContext } from "../src/compat.ts";
 import type { Model, OpenAIResponsesCompat } from "../src/types.ts";
 

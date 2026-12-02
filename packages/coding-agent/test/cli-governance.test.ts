@@ -4,24 +4,24 @@ import * as path from "node:path";
 import { Agent } from "@nycode/agent-core";
 import { type AssistantMessage, createAssistantMessageEventStream, type Model } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { parseArgs } from "../src/cli/args.ts";
+import { parseArgs } from "../src/cli/args/args.ts";
+import { isBareMode } from "../src/cli/args/bare-mode.ts";
 import {
 	type collectDoctorReport,
 	parseDurationMs,
 	runDoctorCommand,
 	runPurgeCommand,
 } from "../src/cli/governance-commands.ts";
-import { AgentSession } from "../src/core/agent-session.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
-import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
-import { getDefaultSessionDirPath, SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+import { AgentSession } from "../src/core/agent-session/agent-session.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
+import { DefaultResourceLoader } from "../src/core/resources/resource-loader.ts";
+import { getDefaultSessionDirPath, SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { setManagedSettingsPath } from "../src/extensions/_shared/settings/managed-settings.ts";
 import { loadMcpConfig } from "../src/extensions/mcp/config.ts";
 import { autoMemoryEnabled } from "../src/extensions/memory/index.ts";
 import { childNestingEnv, claimSpawns } from "../src/extensions/subagent/nesting/index.ts";
 import { createSessionManager } from "../src/main.ts";
-import { isBareMode } from "../src/utils/bare-mode.ts";
 
 const tempDirs: string[] = [];
 function makeTmp(prefix: string): string {

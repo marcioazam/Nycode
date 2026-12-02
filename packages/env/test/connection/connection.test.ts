@@ -26,8 +26,8 @@ function failing(stderr: string, code = 1): string {
 }
 
 /** A connection to the stand-in daemon of test/daemon/scripted-daemon.ts. */
-function connectScripted(behavior: ScriptedBehavior): Connection {
-	const connection = new Connection({ command: scriptedDaemon(behavior) });
+function connectScripted(behavior: ScriptedBehavior, hello?: Record<string, unknown>): Connection {
+	const connection = new Connection({ command: scriptedDaemon(behavior, hello) });
 	connections.push(connection);
 	return connection;
 }
@@ -159,6 +159,32 @@ const poll = setInterval(() => {
 			expect(error.message.startsWith("hello refused")).toBe(true);
 			expect(isConnectionLost(error)).toBe(false);
 		}
+	});
+
+	// The remote machine writes `hello`: a malformed one fails the start instead of a later path operation.
+	it("refuses a malformed hello", async () => {
+		for (const hello of [
+			{ driveCwds: null },
+			{ driveCwds: { C: 1 } },
+			{ driveCwds: ["C:\\"] },
+			{ features: "listFiles" },
+			{ features: [1] },
+			{ separator: ":" },
+			{ home: 5 },
+			{ cwd: null },
+			{ pid: "1" },
+			{ version: {} },
+		]) {
+			const error = await startError(connectScripted("silent-after-hello", hello));
+			expect(error.message, JSON.stringify(hello)).toMatch(/^Invalid hello from nycode-env: /);
+			expect(isConnectionLost(error)).toBe(true);
+		}
+	});
+
+	it("accepts a hello without features, from a daemon released before them", async () => {
+		const info = await connectScripted("silent-after-hello").info();
+		expect(info.features).toBeUndefined();
+		expect(info.separator).toBe("/");
 	});
 
 	it("reports a daemon that cannot be started as a spawn error", async () => {

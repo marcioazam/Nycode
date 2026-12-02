@@ -4,7 +4,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BUILTIN_SLASH_COMMANDS } from "../../../../../src/core/slash-commands.ts";
+import { BUILTIN_SLASH_COMMANDS } from "../../../../../src/core/resources/slash-commands.ts";
 import { ALIASES } from "../../../../../src/extensions/claude-compat/aliases.ts";
 
 const pkgRoot = join(import.meta.dirname, "../../../../..");

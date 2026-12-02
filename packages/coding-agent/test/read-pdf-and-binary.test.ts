@@ -6,11 +6,11 @@ import { deflateSync } from "node:zlib";
 import type { TUI } from "@nycode/tui";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionToolContext } from "../src/core/extensions/types.ts";
-import { createReadTool, createReadToolDefinition, formatNumberedLines } from "../src/core/tools/read.ts";
-import { MAX_PDF_PAGES_PER_CALL, parsePageRange, readPdfFile } from "../src/core/tools/read-pdf.ts";
-import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-execution.ts";
+import { createReadTool, createReadToolDefinition, formatNumberedLines } from "../src/core/tools/read/read.ts";
+import { MAX_PDF_PAGES_PER_CALL, parsePageRange, readPdfFile } from "../src/core/tools/read/read-pdf.ts";
+import { sniffBufferKind, sniffFileKind } from "../src/fs/mime.ts";
+import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-output/tool-execution.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import { sniffBufferKind, sniffFileKind } from "../src/utils/mime.ts";
 
 function buildSyntheticPdf(
 	pages: Array<{ text?: string; compress?: boolean; rawStream?: Buffer; filter?: string }>,

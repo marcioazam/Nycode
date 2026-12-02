@@ -120,13 +120,16 @@ export interface CodemodeSandboxBaseOptions {
 	globals?: CodemodeTool[];
 	/**
 	 * Overall deadline per execution, including time spent in tools. `Infinity` disables the
-	 * deadline; the execution then only ends when the script settles or is aborted.
+	 * deadline; the execution then only ends when the script settles or is aborted. Any other value
+	 * must be a number of milliseconds up to `MAX_TIMEOUT_MS`, or the sandbox throws.
 	 * Default: 300000.
 	 */
 	timeoutMs?: number;
 	/**
-	 * Maximum memory the QuickJS VM may allocate. Allocations beyond it fail inside the script as
-	 * `InternalError: out of memory`. Default: no limit beyond wasm32's 4 GiB address space.
+	 * Maximum memory the QuickJS VM may allocate, from 1 to 4294967295 bytes (the sandbox throws for
+	 * any other number, which QuickJS would read as no limit or as another one). Allocations beyond it
+	 * fail inside the script as `InternalError: out of memory`. Default: no limit beyond wasm32's 4 GiB
+	 * address space.
 	 */
 	memoryLimitBytes?: number;
 }

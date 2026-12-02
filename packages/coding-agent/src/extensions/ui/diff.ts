@@ -7,13 +7,13 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../core/extensions/types.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../git/git.ts";
+import { isPathInsideRoot, SAFE_GIT_DIFF_ARGS, SAFE_GIT_READONLY_FLAGS, safeGitEnv } from "../../git/git-safe.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
-import { isSafePromptPath, sanitizeDiffDisplayText } from "../../utils/ansi.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../utils/git.ts";
-import { isPathInsideRoot, SAFE_GIT_DIFF_ARGS, SAFE_GIT_READONLY_FLAGS, safeGitEnv } from "../../utils/git-safe.ts";
+import { isSafePromptPath, sanitizeDiffDisplayText } from "../../text/ansi.ts";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
-import { rule, teclas } from "../folha/sheet.ts";
-import { ascii } from "../ui-visual/icons.ts";
+import { rule, teclas } from "../sheet-dialogs/sheet.ts";
+import { ascii } from "../transcript-rendering/icons.ts";
 
 export interface FileChange {
 	path: string;

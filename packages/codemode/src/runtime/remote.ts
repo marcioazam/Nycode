@@ -40,7 +40,7 @@
  */
 
 import type { CodemodeWasmModule } from "../wasm.ts";
-import { CodemodeSandboxBase, errorMessage, type VmChannel, type VmLauncher } from "./execution.ts";
+import { CodemodeSandboxBase, errorMessage, isMemoryLimit, type VmChannel, type VmLauncher } from "./execution.ts";
 import { DEFAULT_INTERRUPT_BUDGET, inlineLauncher } from "./inline.ts";
 import {
 	type HostToWorkerMessage,
@@ -109,10 +109,10 @@ export function serveCodemodeRemote(
 ): Promise<void> {
 	const maxBudget = options.maxInterruptBudget ?? DEFAULT_INTERRUPT_BUDGET;
 	const budget = Math.min(request.interruptBudget ?? maxBudget, maxBudget);
-	// A request names a limit only with a number of at least 1: QuickJS truncates to an integer and reads 0 (so also
-	// NaN and 0.5) as no limit, and a negative number as a huge one, which would lift the remote's own.
+	// A request names a limit only with a number QuickJS reads as given: 0, NaN and 0.5 would lift the remote's own,
+	// and a negative number or one past 32 bits would wrap around (see `isMemoryLimit`).
 	const requested = request.data.memoryLimitBytes;
-	const requestedMemory = requested !== undefined && requested >= 1 ? requested : undefined;
+	const requestedMemory = requested !== undefined && isMemoryLimit(requested) ? requested : undefined;
 	const maxMemory = options.maxMemoryLimitBytes;
 	const memoryLimitBytes =
 		requestedMemory === undefined

@@ -7,7 +7,7 @@ import {
 	PRECOMPUTE_CACHE_MARGIN_MS,
 	PRECOMPUTE_LEAD_TOKENS,
 	PRECOMPUTE_MAX_FAILURES,
-} from "../src/core/compaction/precompute.ts";
+} from "../src/core/compaction/triggers/precompute.ts";
 
 const WINDOW = 1_000_000;
 const RESERVE = 16_384;

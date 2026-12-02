@@ -6,8 +6,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { CONFIG_DIR_NAME, getBuiltinAgentsDir } from "../../../config.ts";
-import { builtinResourceDir, resolveResourcesMarker } from "../../../core/builtin-resources.ts";
-import { stripFrontmatter } from "../../../utils/frontmatter.ts";
+import { builtinResourceDir, resolveResourcesMarker } from "../../../core/resources/builtin-resources.ts";
+import { stripFrontmatter } from "../../../text/frontmatter.ts";
 // The same mapping a command's `allowed-tools` gets: an agent's `tools:` is the same
 // Claude field, and `--tools` is an exact-name allowlist, so a name nycode has no tool for
 // is not merely ignored, it narrows the child's registry.

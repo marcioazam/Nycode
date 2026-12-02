@@ -11,7 +11,7 @@ import * as path from "node:path";
 import { MessageChannel, type MessagePort, Worker } from "node:worker_threads";
 import type { AgentToolResult } from "@nycode/agent-core";
 import type { TSchema } from "typebox";
-import { createSyntheticSourceInfo } from "../../source-info.ts";
+import { createSyntheticSourceInfo } from "../../resources/source-info.ts";
 import type {
 	Extension,
 	ExtensionContext,

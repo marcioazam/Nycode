@@ -84,6 +84,13 @@ PROCEDURE (in this order)
    and CHECK at once; MENTIONS outside your paths are ripples. It refuses a map whose source is gone or whose
    target exists, so a batch applies exactly once. Record `old -> new` in the report's rename map.
    Before renaming, `rg` the old path and symbol across the WHOLE repo: hits outside your paths are ripples.
+   Search the BARE old directory or file name as a quoted string too (`rg -n '"<old-name>"|<old-name>[:/,]'`):
+   lists keyed by name are not path mentions and no tool rewrites them. Known ones: `EXTENSION_REQUIRES` and
+   `LOW_LEVEL_AREAS` in scripts/ci/lint/boundaries/layer_boundaries.py and their mirror in .dependency-cruiser.cjs,
+   `UI_EXTENSIONS` in bench/classify/affects.py (and bench/tests/classify/test_affects.py, docs/bench/RUNBOOK.md),
+   scripts/harness/ui-gates/*, scripts/fork/seams.txt, knip.json, docs/bench/coverage-map.json, package.json
+   scripts and `files`, tsconfig `include`/`paths`. Each hit is a ripple with the exact old and new text. A rename
+   whose ripples are not in the report is unfinished: write the ripple BEFORE applying the move batch.
    Splitting a file (step 6) is your own edit. When a file OUTSIDE your owned paths imports the file you split,
    the original path keeps re-exporting the moved symbols for now, with the comment
    `// epic-integration: importers move to <new path>, then this re-export goes`, and each one is a ripple; when
@@ -126,8 +133,12 @@ CHECKS YOU MAY RUN (nothing else: no `npm run check`, no `./test.sh`, no `npm te
   working; run the whole package before your first edit and after your last.
   Add `--coverage --coverage.include='src/<file>'` to measure a file you changed: every source file you create
   or change needs at least 80% line coverage, or the report says "not measured" with the reason.
-- Structure of your paths (from the root):
-  `python3 ~/.nycode/agent/bin/structure/structure.py --project-root . --json | python3 -c "import json,sys;[print(f) for f in json.load(sys.stdin)['findings'] if ':<owned path>' in f]"`
+- Structure of your paths (from the root; the summary drops git-ignored build output such as `dist/`):
+  `python3 ~/.nycode/agent/bin/structure/structure.py --project-root . --json | python3 ~/.local/state/nycode-epic/bin/structure-summary.py - --list | grep ':<owned path>'`
+- Stale path fragments of your paths (from the root): `python3 ~/.local/state/nycode-epic/bin/check-path-fragments.py <owned path>`
+  lists comments, strings and docs under your paths that still name a path that moved (`STALE file:line: fragment`).
+  Fix each one to the current path, or say in the report why it is right as written (a quoted upstream path, a
+  historical record).
 
 REPORT (pt-BR, at the path of your brief; write it early and keep it current, it is the checkpoint a resumed
 run starts from)
@@ -142,8 +153,8 @@ run starts from)
 - Ripples fora do escopo; Candidatos a teste de propriedade; O que não foi feito e por quê.
 
 DONE when: every owned file is read and listed; zero open or suspect findings; structure command prints nothing
-for your paths; both tsc commands print nothing for your paths; biome is clean on your paths; the package tests
-pass; the report is complete. If you run out of budget, stop at a consistent point (tests green, no half-moved
+for your paths; the stale-fragment command prints no unexplained STALE line for your paths; both tsc commands
+print nothing for your paths; biome is clean on your paths; the package tests pass; the report is complete. If you run out of budget, stop at a consistent point (tests green, no half-moved
 file), update the report's "O que não foi feito", and hand back status incomplete.
 
 HANDBACK: status (complete | incomplete | blocked), block_kind, changed_files, summary (at most 600 characters:

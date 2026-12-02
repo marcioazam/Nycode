@@ -959,7 +959,7 @@
         return null;
       }
 
-      // Mirrors ../tools/render-utils.ts.
+      // Mirrors ../tools/renderers/format.ts.
       function parseLineNumber(value) {
         if (typeof value === 'string' && value.trim() !== '') value = Number(value);
         return typeof value === 'number' && Number.isFinite(value) ? value : undefined;

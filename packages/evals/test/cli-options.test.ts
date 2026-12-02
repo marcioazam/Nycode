@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { packageRelativePath, parseEvalCli } from "../src/cli-options.ts";
 
@@ -67,5 +68,44 @@ describe("parseEvalCli", () => {
 			expect(() => parseEvalCli([`--runs-per-variant=${runs}`], environment)).toThrow("positive integer");
 		}
 		expect(() => parseEvalCli([], { ...environment, NYCODE_EVAL_RUNS_PER_VARIANT: "0" })).toThrow("positive integer");
+	});
+});
+
+describe("parseEvalCli properties", () => {
+	const environment = { NYCODE_PROVIDER: "fixture", NYCODE_MODEL: "model" };
+	// Fixed seed: a failing case reproduces on every run.
+	const PROPERTY = { seed: 20261202, numRuns: 200 } as const;
+
+	it("round-trips a decimal run count", () => {
+		fc.assert(
+			fc.property(fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }), (runs) => {
+				expect(parseEvalCli(["--runs-per-variant", String(runs)], environment).runsPerVariant).toBe(runs);
+				expect(parseEvalCli([`--runs-per-variant=${runs}`], environment).runsPerVariant).toBe(runs);
+			}),
+			PROPERTY,
+		);
+	});
+
+	it("rejects a run count below one", () => {
+		fc.assert(
+			fc.property(fc.integer({ min: -1000, max: 0 }), (runs) => {
+				// The `=` form: a separate value starting with "-" is read as the next option (a different error).
+				expect(() => parseEvalCli([`--runs-per-variant=${runs}`], environment)).toThrow("positive integer");
+			}),
+			PROPERTY,
+		);
+	});
+
+	it("rejects every argument it does not know", () => {
+		fc.assert(
+			fc.property(
+				fc.string().map((tail) => `x${tail}`),
+				(argument) => {
+					fc.pre(!argument.endsWith(".docs.eval.ts"));
+					expect(() => parseEvalCli([argument], environment)).toThrow("Unsupported eval argument");
+				},
+			),
+			PROPERTY,
+		);
 	});
 });

@@ -16,9 +16,10 @@ Runner code lives in `src/`:
 - `plan.ts` expands cases into `(case, variant, repetition)` tasks
 - `report.ts` reads Vitest JSON, pairs arms, and computes lift
 - `harness.ts` is the vitest-evals adapter
+- `input-validation.ts` checks the ids and paths the runner and the harness read from the environment, arguments and fixtures
 - `edit-format/` holds the edit-format eval's cases and its hashline-lite tools
 
-Eval suites and their fixtures live under `evals/`. Image build files live in `docker/`.
+Image build files live in `docker/`. Offline unit tests live in `test/`, mirroring `src/` and `evals/docs/oracles/`; `npm test -w packages/evals` runs them with `vitest.test.config.ts`, with no provider and no Docker.
 
 ## Run evals
 
@@ -105,7 +106,7 @@ Each invocation creates an ignored `.eval/<timestamp>_<id>/` directory containin
 - `observations.jsonl`: normalized outcomes and telemetry.
 - `tasks/*/vitest.json`: native JSON for each isolated arm.
 - `<variant>/sessions/*/session.jsonl`: native Nycode sessions.
-- `report.json` and `report.txt`: paired comparisons.
+- `report.json` and `report.txt`: paired comparisons (`report.txt` is plain text).
 
 A pair contributes to pass-rate lift only when both arms produce exactly one score. Missing, duplicate, skipped, pending, unscored, or errored arms block the pair. If any pair in an eval set is blocked, headline pass rates are withheld. Missing telemetry remains unavailable rather than being treated as zero.
 
@@ -119,7 +120,7 @@ Use one ordinary `describeEval(...)` suite and one explicit `run(...)` call per 
 
 ```ts
 import { describeEval, StructuredOutputJudge } from "vitest-evals";
-import { createNycodeDocumentationEvalHarness } from "../src/harness.ts";
+import { createNycodeDocumentationEvalHarness } from "../../src/harness.ts";
 
 const harness = createNycodeDocumentationEvalHarness();
 const judge = StructuredOutputJudge({ expected: { ok: true }, match: "strict", allowExtras: false });

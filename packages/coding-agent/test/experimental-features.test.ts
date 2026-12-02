@@ -3,26 +3,30 @@ import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import type { AssistantMessage, ToolResultMessage } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
-import { estimateAnchoredContextTokens, estimateProjectedContextTokens } from "../src/core/compaction/compaction.ts";
-import { PRUNE_THRESHOLD_CHARS, planToolResultPrune, pruneText } from "../src/core/compaction/tool-result-pruner.ts";
-import type { ExtensionAPI, ExtensionContext } from "../src/core/extensions/types.ts";
-import { dedupeContextFiles } from "../src/core/resource-loader.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SessionSearchIndex, toFtsQuery } from "../src/core/session-search.ts";
-import {
-	EXPERIMENTAL_ENV,
-	type ExperimentalFeature,
-	experimentalEnabled,
-	resolveNycodeSettings,
-} from "../src/core/settings-nycode.ts";
-import type { Settings } from "../src/core/settings-schema.ts";
 import {
 	canonicalJson,
 	IMAGE_OFFLOAD_STUB,
 	isEmptyAssistantResponse,
 	planImageOffload,
 	ToolLoopGuard,
-} from "../src/core/turn-guards.ts";
+} from "../src/core/agent-session/turn/turn-guards.ts";
+import { estimateAnchoredContextTokens, estimateProjectedContextTokens } from "../src/core/compaction/compaction.ts";
+import {
+	PRUNE_THRESHOLD_CHARS,
+	planToolResultPrune,
+	pruneText,
+} from "../src/core/compaction/pruning/head-tail-prune.ts";
+import type { ExtensionAPI, ExtensionContext } from "../src/core/extensions/types.ts";
+import { dedupeContextFiles } from "../src/core/resources/resource-loader.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SessionSearchIndex, toFtsQuery } from "../src/core/session/session-search.ts";
+import {
+	EXPERIMENTAL_ENV,
+	type ExperimentalFeature,
+	experimentalEnabled,
+	resolveNycodeSettings,
+} from "../src/core/settings/settings-nycode.ts";
+import type { Settings } from "../src/core/settings/settings-schema.ts";
 import memoryExtension, { INDEX_FILE, memoryDir } from "../src/extensions/memory/index.ts";
 import { subagentParams } from "../src/extensions/subagent/core/params.ts";
 import {

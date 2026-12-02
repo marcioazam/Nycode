@@ -16,7 +16,7 @@ import {
 	normalizeProviderError,
 	truncateErrorText,
 	withCauseDetail,
-} from "../src/utils/error-body.ts";
+} from "../src/utils/errors/error-body.ts";
 import { collectGarbage } from "./memory-helpers.ts";
 
 describe("normalizeProviderError", () => {

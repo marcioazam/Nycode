@@ -46,6 +46,22 @@ export async function readWholeBodyText(response: Response, maxBytes: number): P
 	return text;
 }
 
+/**
+ * `text` with each secret replaced by `[redacted]`, raw, URL-encoded and form-encoded, since a server may echo a
+ * request back. Values under 6 characters are kept: replacing them would garble unrelated text.
+ */
+export function redactSecrets(text: string, secrets: readonly string[]): string {
+	let result = text;
+	for (const secret of secrets) {
+		if (secret.length < 6) continue;
+		const formEncoded = new URLSearchParams({ s: secret }).toString().slice(2);
+		for (const form of new Set([secret, encodeURIComponent(secret), formEncoded])) {
+			result = result.replaceAll(form, "[redacted]");
+		}
+	}
+	return result;
+}
+
 /** The start of an error body, short enough for an error message. */
 export function errorBodyExcerpt(body: string): string {
 	const text = body.trim();

@@ -1,7 +1,7 @@
 import { setKeybindings } from "@nycode/tui";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import { SelectSubmenu } from "../src/modes/interactive/components/settings-submenu.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import { SelectSubmenu } from "../src/modes/interactive/components/settings/settings-submenu.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
 
 describe("select submenu search", () => {

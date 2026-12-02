@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadProjectContextFiles } from "../src/core/resource-loader.ts";
-import { buildSystemPrompt, dedupeContainedContextFiles } from "../src/core/system-prompt.ts";
+import { buildSystemPrompt, dedupeContainedContextFiles } from "../src/core/prompts/system-prompt.ts";
+import { loadProjectContextFiles } from "../src/core/resources/resource-loader.ts";
 
 describe("context file containment deduplication and discovery deadline", () => {
 	const tempDirs: string[] = [];

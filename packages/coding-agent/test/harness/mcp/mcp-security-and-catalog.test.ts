@@ -12,7 +12,7 @@ import {
 } from "@nycode/mcp";
 import { createInMemoryTransportPair } from "@nycode/mcp/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { InMemoryAuthStorageBackend } from "../../../src/core/auth-storage.ts";
+import { InMemoryAuthStorageBackend } from "../../../src/core/auth/auth-storage.ts";
 import { resetInstalledPluginsCache } from "../../../src/extensions/_shared/settings/plugins.ts";
 import { createCodemodeExtension } from "../../../src/extensions/codemode/index.ts";
 import { loadMcpConfig, type McpServerEntry } from "../../../src/extensions/mcp/config.ts";

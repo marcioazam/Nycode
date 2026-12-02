@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { complete, getModel, registerApiProvider, stream, unregisterApiProviders } from "../src/compat.ts";
 import type { Api, AssistantMessage, Context, Model, StreamOptions, Usage } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 
 type StreamOptionsWithExtras = StreamOptions & Record<string, unknown>;
 

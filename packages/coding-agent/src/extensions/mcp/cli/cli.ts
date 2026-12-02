@@ -8,12 +8,12 @@
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import chalk from "chalk";
+import { openBrowser } from "../../../browser/open-browser.ts";
 import { APP_NAME, CONFIG_DIR_NAME } from "../../../config.ts";
-import { validateMcpServerConfig } from "../../../core/mcp-servers.ts";
-import { ModelRuntime } from "../../../core/model-runtime.ts";
-import { ProjectTrustStore } from "../../../core/trust-manager.ts";
-import { openBrowser } from "../../../utils/open-browser.ts";
-import { questionTerminal } from "../../../utils/terminal-question.ts";
+import { validateMcpServerConfig } from "../../../core/mcp/mcp-servers.ts";
+import { ModelRuntime } from "../../../core/models/model-runtime.ts";
+import { ProjectTrustStore } from "../../../core/trust/trust-manager.ts";
+import { questionTerminal } from "../../../terminal/terminal-question.ts";
 import { checkoutRoot } from "../../_shared/project/project-root.ts";
 import {
 	addMcpServerConfig,

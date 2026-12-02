@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { relativeInside } from "./input-validation.ts";
 
 export type EvalCliOptions = {
 	provider: string;
@@ -78,9 +78,7 @@ export function parseEvalCli(
 
 /** The `/`-separated path of `path` relative to `packageRoot`; rejects paths outside it. */
 export function packageRelativePath(packageRoot: string, path: string): string {
-	const packageRelative = relative(packageRoot, resolve(packageRoot, path));
-	if (packageRelative === ".." || packageRelative.startsWith(`..${sep}`) || isAbsolute(packageRelative)) {
-		throw new Error(`Eval file must be inside ${packageRoot}: ${path}`);
-	}
-	return packageRelative.replaceAll("\\", "/");
+	const inside = relativeInside(packageRoot, path);
+	if (inside === undefined) throw new Error(`Eval file must be inside ${packageRoot}: ${path}`);
+	return inside.replaceAll("\\", "/");
 }

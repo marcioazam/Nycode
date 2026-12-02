@@ -7,7 +7,7 @@
  */
 
 import { Container, Text } from "@nycode/tui";
-import { keyHint } from "../../../modes/interactive/components/keybinding-hints.ts";
+import { keyHint } from "../../../modes/interactive/components/widgets/keybinding-hints.ts";
 import {
 	CodeHighlighter,
 	getLanguageFromPath,
@@ -15,7 +15,7 @@ import {
 	type Theme,
 } from "../../../modes/interactive/theme/theme.ts";
 import type { ToolDefinition, ToolRenderResultOptions } from "../../extensions/types.ts";
-import { normalizeDisplayText, renderToolPath, replaceTabs, str } from "../render-utils.ts";
+import { normalizeDisplayText, renderToolPath, replaceTabs, str } from "./format.ts";
 
 type WriteHighlightCache = {
 	rawPath: string | null;

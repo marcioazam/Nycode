@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { type NycodeMessagesOptions, stream, streamSimple } from "../src/api/nycode-messages.ts";
+import { type NycodeMessagesOptions, stream, streamSimple } from "../src/api/nycode/nycode-messages.ts";
 import { complete as compatComplete, getApiProvider } from "../src/compat.ts";
 import type { Api, AssistantMessageEvent, Context, Model, StopReason } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";

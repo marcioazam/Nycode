@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { AnthropicMessagesCompat } from "@nycode/ai/compat";
 import { getModels } from "@nycode/ai/compat";
 import { afterEach, describe, expect, it } from "vitest";
-import { AuthStorage } from "../../../src/core/auth-storage.ts";
+import { AuthStorage } from "../../../src/core/auth/auth-storage.ts";
 import { createModelRegistry } from "../../model-runtime-test-utils.ts";
 
 const examplePath = new URL("../../../examples/config/models.json", import.meta.url);

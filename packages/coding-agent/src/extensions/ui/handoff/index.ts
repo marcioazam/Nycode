@@ -7,14 +7,14 @@
  */
 
 import type { Api, Context, Model } from "@nycode/ai";
-import { serializeConversation } from "../../../core/compaction/utils.ts";
+import { serializeConversation } from "../../../core/compaction/summary/summarization-input.ts";
 import type { ExtensionAPI, ExtensionCommandContext } from "../../../core/extensions/types.ts";
 import { scanMemoryContent } from "../../../core/memory/content-scanner.ts";
-import { convertToLlm } from "../../../core/messages.ts";
-import { type SessionEntry, sessionEntryToContextMessages } from "../../../core/session-manager.ts";
-import { BorderedLoader } from "../../../modes/interactive/components/bordered-loader.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../../utils/git.ts";
-import { SAFE_GIT_READONLY_FLAGS, safeGitEnv } from "../../../utils/git-safe.ts";
+import { convertToLlm } from "../../../core/session/messages.ts";
+import { type SessionEntry, sessionEntryToContextMessages } from "../../../core/session/session-manager.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS, scrubRepoLocalGitEnv } from "../../../git/git.ts";
+import { SAFE_GIT_READONLY_FLAGS, safeGitEnv } from "../../../git/git-safe.ts";
+import { BorderedLoader } from "../../../modes/interactive/components/widgets/bordered-loader.ts";
 import { sanitizarTextoPlano } from "../../_shared/ui/a11y.ts";
 
 export const MAX_HANDOFF_TRANSCRIPT_CHARS = 120_000;

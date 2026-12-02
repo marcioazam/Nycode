@@ -5,7 +5,7 @@ import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types
 import { LateAdvisoryQueue, LSP_HOOK_WALL_BUDGET_MS, withWallBudget } from "../../core/lsp/budget.ts";
 import { dependentsOf } from "../../core/lsp/cascade.ts";
 import { type DiagnosticVerdict, verdictLine } from "../../core/lsp/verdict.ts";
-import { experimentalEnabled } from "../../core/settings-nycode.ts";
+import { experimentalEnabled } from "../../core/settings/settings-nycode.ts";
 import { hasConfiguredLspServers, loadLspConfig } from "./_shared/config/config.ts";
 import { isPathIncluded, matchesAnyGlob } from "./_shared/glob.ts";
 import { formatLspDiagnostics, formatWarnings, hasIssueOutput, joinSections } from "./_shared/output.ts";

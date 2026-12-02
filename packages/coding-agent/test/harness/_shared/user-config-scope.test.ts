@@ -8,7 +8,7 @@ import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extension
 import { ancestorDirs, findNearestDir, isHome } from "../../../src/extensions/_shared/project/project-root.ts";
 import { managedSettingsPath } from "../../../src/extensions/_shared/settings/managed-settings.ts";
 import { claudeSettingsChain, userSettingsFiles } from "../../../src/extensions/_shared/settings/settings-chain.ts";
-import contextImportsExtension from "../../../src/extensions/context-imports/index.ts";
+import contextImportsExtension from "../../../src/extensions/context-file-imports/index.ts";
 import { hookSourceFiles } from "../../../src/extensions/hooks/config.ts";
 
 let root: string;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseUrlHostHasLabelPrefix, baseUrlHostIs } from "../src/utils/host.ts";
+import { baseUrlHostHasLabelPrefix, baseUrlHostIs } from "../src/utils/http/host.ts";
 
 describe("baseUrlHostIs", () => {
 	it("matches the host and its subdomains only", () => {

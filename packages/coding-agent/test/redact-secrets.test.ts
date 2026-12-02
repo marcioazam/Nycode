@@ -2,10 +2,10 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { collectBugReportMetadata, redactJsonValue } from "../src/core/bug-report.ts";
-import { recordCrash } from "../src/core/crash-log.ts";
-import type { ModelRuntime } from "../src/core/model-runtime.ts";
-import { redactSecretsText } from "../src/utils/redact-secrets.ts";
+import { collectBugReportMetadata, redactJsonValue } from "../src/core/bug-report/bug-report.ts";
+import { recordCrash } from "../src/core/bug-report/crash-log.ts";
+import type { ModelRuntime } from "../src/core/models/model-runtime.ts";
+import { redactSecretsText } from "../src/text/redact-secrets.ts";
 
 // Fake secrets are assembled at runtime so the repository's leak scanners never see a literal credential.
 const fake = (...parts: string[]) => parts.join("");

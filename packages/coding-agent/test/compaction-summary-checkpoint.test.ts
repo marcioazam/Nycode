@@ -3,7 +3,7 @@ import {
 	extractSummaryCheckpoint,
 	HISTORY_CHECKPOINT_HEADINGS,
 	TURN_PREFIX_CHECKPOINT_HEADINGS,
-} from "../src/core/compaction/summary-checkpoint.ts";
+} from "../src/core/compaction/summary/summary-checkpoint.ts";
 
 const CHECKPOINT = "## Goal\nShip it\n\n## Next Steps\n1. run `echo $' $& $$`";
 

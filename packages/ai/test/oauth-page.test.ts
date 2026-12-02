@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { oauthErrorHtml } from "../src/utils/oauth-page.ts";
+import { oauthErrorHtml } from "../src/utils/oauth/oauth-page.ts";
 
 describe("oauthErrorHtml", () => {
 	it("escapes a callback error before writing HTML", () => {

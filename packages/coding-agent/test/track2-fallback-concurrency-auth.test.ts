@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Api, fauxAssistantMessage, type Model } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
-import { AuthStorage, readStoredCredential } from "../src/core/auth-storage.ts";
-import { resolveModelCompactionLimit } from "../src/core/compaction/threshold.ts";
-import { CREDENTIAL_PIN_ENTRY, credentialPinHash, getBranchCredentialPins } from "../src/core/credential-pin.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
-import type { SessionEntry } from "../src/core/session-manager.ts";
+import { AuthStorage, readStoredCredential } from "../src/core/auth/auth-storage.ts";
+import { CREDENTIAL_PIN_ENTRY, credentialPinHash, getBranchCredentialPins } from "../src/core/auth/credential-pin.ts";
+import { resolveModelCompactionLimit } from "../src/core/compaction/triggers/threshold.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
+import type { SessionEntry } from "../src/core/session/session-manager.ts";
 import {
 	createFallbackVirtualModel,
 	isFallbackChainsBlocked,

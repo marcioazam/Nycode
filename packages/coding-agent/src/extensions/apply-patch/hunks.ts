@@ -5,8 +5,8 @@ import {
 	normalizeForFuzzyMatch,
 	normalizeToLF,
 	type TextReplacement,
-} from "../../core/tools/edit-diff.ts";
-import { splitBom } from "../../utils/text.ts";
+} from "../../core/tools/file-mutation/edit-diff.ts";
+import { splitBom } from "../../text/bom.ts";
 import type { Chunk, HunkLine } from "../_shared/patch/parser.ts";
 
 /** Ways two lines count as equal, strictest first: a hunk written with drifted whitespace or quotes still lands. */

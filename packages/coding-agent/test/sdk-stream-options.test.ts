@@ -10,12 +10,12 @@ import {
 	type SimpleStreamOptions,
 } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
+import { createAgentSession } from "../src/core/agent-session/sdk.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import type { ExtensionFactory } from "../src/core/extensions/types.ts";
-import { DefaultResourceLoader } from "../src/core/resource-loader.ts";
-import { createAgentSession } from "../src/core/sdk.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { type Settings, SettingsManager } from "../src/core/settings-manager.ts";
+import { DefaultResourceLoader } from "../src/core/resources/resource-loader.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { type Settings, SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 
 describe("createAgentSession stream options", () => {

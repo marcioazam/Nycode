@@ -2,8 +2,8 @@ import type { AgentTool } from "@nycode/agent-core";
 import { fauxAssistantMessage, fauxToolCall } from "@nycode/ai";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
-import { SessionManager } from "../../../src/core/session-manager.ts";
-import { IMAGE_OFFLOAD_STUB } from "../../../src/core/turn-guards.ts";
+import { IMAGE_OFFLOAD_STUB } from "../../../src/core/agent-session/turn/turn-guards.ts";
+import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { createHarness, getAssistantTexts, type Harness } from "../harness.ts";
 
 // Eval-gated features wired into AgentSession (docs/audits/dsh-vs-nycode/backlog.md, class B). Each case runs with

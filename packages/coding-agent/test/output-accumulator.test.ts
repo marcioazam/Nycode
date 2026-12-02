@@ -1,17 +1,17 @@
 import type { WriteStream } from "node:fs";
 import { Writable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as outputFiles from "../src/utils/output-files.ts";
+import * as outputFiles from "../src/fs/output-files.ts";
 
-vi.mock("../src/utils/output-files.ts", async () => {
-	const actual = await vi.importActual<typeof import("../src/utils/output-files.ts")>("../src/utils/output-files.ts");
+vi.mock("../src/fs/output-files.ts", async () => {
+	const actual = await vi.importActual<typeof import("../src/fs/output-files.ts")>("../src/fs/output-files.ts");
 	return {
 		...actual,
 		createOutputFileStream: vi.fn(actual.createOutputFileStream),
 	};
 });
 
-import { OutputAccumulator } from "../src/core/tools/output-accumulator.ts";
+import { OutputAccumulator } from "../src/core/tools/shell/output-accumulator.ts";
 
 function makeFailingWriteStream(mode: "on-write" | "on-final"): WriteStream {
 	const stream = new Writable({

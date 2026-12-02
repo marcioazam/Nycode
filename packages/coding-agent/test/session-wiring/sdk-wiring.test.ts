@@ -12,13 +12,13 @@ import {
 } from "@nycode/ai";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AuthStorage } from "../../src/core/auth-storage.ts";
+import { createAgentSession } from "../../src/core/agent-session/sdk.ts";
+import { AuthStorage } from "../../src/core/auth/auth-storage.ts";
 import type { ToolDefinition } from "../../src/core/extensions/types.ts";
-import { ModelRuntime } from "../../src/core/model-runtime.ts";
+import { ModelRuntime } from "../../src/core/models/model-runtime.ts";
 import { clearPermissionPolicyCache } from "../../src/core/permissions/policy.ts";
-import { createAgentSession } from "../../src/core/sdk.ts";
-import { SessionManager } from "../../src/core/session-manager.ts";
-import { type Settings, SettingsManager } from "../../src/core/settings-manager.ts";
+import { SessionManager } from "../../src/core/session/session-manager.ts";
+import { type Settings, SettingsManager } from "../../src/core/settings/settings-manager.ts";
 import { createTestResourceLoader } from "../utilities.ts";
 
 const ENV_KEYS = ["HOME", "NYCODE_CODING_AGENT_DIR", "NYCODE_CACHE_AFFINITY_KEY"] as const;

@@ -9,8 +9,8 @@ import { join } from "node:path";
 import { Agent } from "@nycode/agent-core";
 import { getModel, streamSimple } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
+import { AgentSession } from "../src/core/agent-session/agent-session.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import {
 	createExtensionRuntime,
 	type Extension,
@@ -18,9 +18,9 @@ import {
 	type SessionCompactEvent,
 	type SessionEvent,
 } from "../src/core/extensions/index.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
-import { createSyntheticSourceInfo } from "../src/core/source-info.ts";
+import { createSyntheticSourceInfo } from "../src/core/resources/source-info.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { createCodingTools } from "../src/index.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 

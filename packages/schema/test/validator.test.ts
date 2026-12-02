@@ -1,11 +1,12 @@
 // compile() and Validator: checks, errors, values, options and schemas from other sources.
 
+import * as fc from "fast-check";
 import Type from "typebox";
 import { Check } from "typebox/value";
 import { describe, expect, it, vi } from "vitest";
 import { Compiler } from "../src/compile/compiler.ts";
 import { formats } from "../src/formats/index.ts";
-import { compile } from "../src/index.ts";
+import { compile, equal } from "../src/index.ts";
 
 const read = {
 	type: "object",
@@ -206,6 +207,17 @@ describe("options", () => {
 
 	it("names the reference whose fragment has malformed percent-encoding", () => {
 		expect(() => compile({ $ref: "#%zz" })).toThrow("Unresolved $ref #%zz (malformed percent-encoding)");
+	});
+
+	it("resolves a JSON Pointer fragment to any $defs key, escaped and percent-encoded", () => {
+		fc.assert(
+			fc.property(fc.string({ unit: "binary", maxLength: 12 }), (key) => {
+				const token = key.replaceAll("~", "~0").replaceAll("/", "~1");
+				const { check } = compile({ $defs: { [key]: { const: 1 } }, $ref: `#/$defs/${encodeURIComponent(token)}` });
+				expect(check(1)).toBe(true);
+				expect(check(2)).toBe(false);
+			}),
+		);
 	});
 
 	it("applies draft 7 semantics: $ref overrides its siblings", () => {
@@ -480,6 +492,24 @@ describe("uniqueItems", () => {
 		for (const items of repeated) {
 			expect(check([...padding, ...items]), JSON.stringify(items)).toBe(false);
 		}
+	});
+
+	it("gives a long array the answer of comparing every pair with equal()", () => {
+		const { check } = compile({ type: "array", uniqueItems: true });
+		const padding = Array.from({ length: 40 }, (_, i) => `pad${i}`);
+		// A small domain, so generated arrays often repeat a value.
+		const item = fc.oneof(
+			fc.integer({ min: -2, max: 2 }),
+			fc.constantFrom(-0, "a", "b", true, false, null),
+			fc.array(fc.integer({ min: 0, max: 1 }), { maxLength: 2 }),
+			fc.dictionary(fc.constantFrom("x", "y"), fc.integer({ min: 0, max: 1 }), { maxKeys: 2 }),
+		);
+		fc.assert(
+			fc.property(fc.array(item, { maxLength: 12 }), (items) => {
+				const unique = items.every((a, i) => items.slice(0, i).every((b) => !equal(a, b)));
+				expect(check([...padding, ...items])).toBe(unique);
+			}),
+		);
 	});
 });
 

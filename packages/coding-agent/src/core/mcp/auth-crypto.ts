@@ -3,7 +3,7 @@
 // fails closed. A plaintext file is still read, and the next write encrypts it. Without the key nothing changes.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type { AuthOperationOptions } from "@nycode/ai";
-import type { AuthStorageBackend, LockResult } from "../auth-storage.ts";
+import type { AuthStorageBackend, LockResult } from "../auth/auth-storage.ts";
 
 /** The stored form of the encrypted store. */
 export interface EncryptedAuthStore {

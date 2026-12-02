@@ -4,8 +4,8 @@ import {
 	getSessionCompactAt,
 	reserveWithSessionLimit,
 	setSessionCompactAt,
-} from "../../../../src/core/compaction/session-limit.ts";
-import { SettingsManager } from "../../../../src/core/settings-manager.ts";
+} from "../../../../src/core/compaction/triggers/session-limit.ts";
+import { SettingsManager } from "../../../../src/core/settings/settings-manager.ts";
 
 afterEach(() => setSessionCompactAt(undefined));
 

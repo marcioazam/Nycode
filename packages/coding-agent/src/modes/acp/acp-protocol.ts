@@ -4,8 +4,8 @@
 import { isAbsolute, resolve } from "node:path";
 import type { AgentMessage } from "@nycode/agent-core";
 import type { ImageContent } from "@nycode/ai";
-import type { AgentSessionEvent } from "../../core/agent-session.ts";
-import type { McpServerConfig } from "../../core/mcp-servers.ts";
+import type { AgentSessionEvent } from "../../core/agent-session/agent-session.ts";
+import type { McpServerConfig } from "../../core/mcp/mcp-servers.ts";
 
 /** The ACP major version this agent speaks. */
 export const ACP_PROTOCOL_VERSION = 1;

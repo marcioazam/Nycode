@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CONFIG_DIR_NAME, ENV_AGENT_DIR, getBuiltinAgentsDir } from "../../../src/config.ts";
-import { RESOURCES_MARKER } from "../../../src/core/builtin-resources.ts";
+import { RESOURCES_MARKER } from "../../../src/core/resources/builtin-resources.ts";
 import { unresolvedToolsError } from "../../../src/extensions/subagent/core/child.ts";
 import { type AgentConfig, discoverAgents } from "../../../src/extensions/subagent/registry/agents.ts";
 

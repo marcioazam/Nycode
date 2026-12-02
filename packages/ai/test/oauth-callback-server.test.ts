@@ -1,6 +1,9 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startOAuthCallbackServer, waitForCallbackOrManualInput } from "../src/auth/oauth/callback-server.ts";
+import {
+	startOAuthCallbackServer,
+	waitForCallbackOrManualInput,
+} from "../src/auth/oauth/authorization-code/callback-server.ts";
 import type { AuthPrompt, ProviderAuthInteraction } from "../src/auth/types.ts";
 
 const nativeFetch = globalThis.fetch;

@@ -1,7 +1,7 @@
 import type * as FsPromises from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { withOrderedFileMutationQueues } from "../src/core/tools/file-mutation-queue.ts";
+import { withOrderedFileMutationQueues } from "../src/core/tools/file-mutation/file-mutation-queue.ts";
 
 // realpath of a path ending in "slow" settles later than any other, as a loaded thread pool can make it.
 vi.mock("node:fs/promises", async (importOriginal) => {

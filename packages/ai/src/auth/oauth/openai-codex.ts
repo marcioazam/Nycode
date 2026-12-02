@@ -13,12 +13,12 @@ if (typeof process !== "undefined" && (process.versions?.node || process.version
 	});
 }
 
-import { extractOpenAICodexAccountId } from "../../utils/jwt.ts";
+import { extractOpenAICodexAccountId } from "../../utils/oauth/jwt.ts";
 import { getProviderEnvValue } from "../../utils/provider-env.ts";
 import type { LoginOptions, OAuthAuth, OAuthCredential, ProviderAuthInteraction } from "../types.ts";
-import { startOAuthCallbackServer, waitForCallbackOrManualInput } from "./callback-server.ts";
-import { pollOAuthDeviceCodeFlow } from "./device-code.ts";
-import { generatePKCE } from "./pkce.ts";
+import { startOAuthCallbackServer, waitForCallbackOrManualInput } from "./authorization-code/callback-server.ts";
+import { generatePKCE } from "./authorization-code/pkce.ts";
+import { pollOAuthDeviceCodeFlow } from "./device-code/device-code.ts";
 import { redactOAuthText, stringifyRedactedOAuthPayload, validateOAuthTokenResponse } from "./token-validation.ts";
 
 const CLIENT_ID = "app_EMoamEEZ73f0CkXaXp7hrann";

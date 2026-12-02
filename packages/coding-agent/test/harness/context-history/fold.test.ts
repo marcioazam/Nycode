@@ -12,9 +12,9 @@ import {
 	FOLD_MIN_TOKENS,
 	foldBlockText,
 	planFold,
-} from "../../../src/core/context-history/fold.ts";
-import type { ProjectedSessionEntry, SessionEntry } from "../../../src/core/session-manager.ts";
-import { SessionManager } from "../../../src/core/session-manager.ts";
+} from "../../../src/core/compaction/layered/fold.ts";
+import type { ProjectedSessionEntry, SessionEntry } from "../../../src/core/session/session-manager.ts";
+import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { createHarness, type Harness } from "../../suite/harness.ts";
 
 const dirs: string[] = [];

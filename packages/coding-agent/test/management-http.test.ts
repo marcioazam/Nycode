@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchWithRetry } from "../src/utils/management-http.ts";
+import { fetchWithRetry } from "../src/management-http/fetch-with-retry.ts";
 
 afterEach(() => vi.restoreAllMocks());
 

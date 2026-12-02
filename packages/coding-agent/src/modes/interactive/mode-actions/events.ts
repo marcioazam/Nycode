@@ -9,22 +9,22 @@
 
 import type { Message } from "@nycode/ai/compat";
 import { Spacer } from "@nycode/tui";
-import type { AgentSessionEvent } from "../../../core/agent-session.ts";
-import { createCompactionSummaryMessage, createCustomMessage } from "../../../core/messages.ts";
-import type { SessionEntry } from "../../../core/session-manager.ts";
-import type { ToolStatus } from "../../../utils/tools-manager.ts";
-import * as avisos from "../avisos/index.ts";
-import { AssistantMessageComponent } from "../components/assistant-message.ts";
-import { CustomEntryComponent } from "../components/custom-entry.ts";
+import type { AgentSessionEvent } from "../../../core/agent-session/agent-session.ts";
+import { createCompactionSummaryMessage, createCustomMessage } from "../../../core/session/messages.ts";
+import type { SessionEntry } from "../../../core/session/session-manager.ts";
+import type { ToolStatus } from "../../../management-http/tools-manager.ts";
 import {
 	BranchSummaryStatusIndicator,
 	CompactionStatusIndicator,
 	RetryStatusIndicator,
-} from "../components/status-indicator.ts";
-import { ThemedText } from "../components/themed-text.ts";
-import { ToolExecutionComponent } from "../components/tool-execution.ts";
+} from "../components/input-area/status-indicator.ts";
+import { AssistantMessageComponent } from "../components/messages/assistant-message.ts";
+import { CustomEntryComponent } from "../components/messages/custom-entry.ts";
+import { ToolExecutionComponent } from "../components/tool-output/tool-execution.ts";
+import { ThemedText } from "../components/widgets/themed-text.ts";
 import type { InteractiveMode } from "../interactive-mode.ts";
-import { isEmbeddedStatus } from "../mode/helpers.ts";
+import { isEmbeddedStatus } from "../mode-ui/helpers.ts";
+import * as avisos from "../notices/index.ts";
 import { theme } from "../theme/theme.ts";
 
 /**

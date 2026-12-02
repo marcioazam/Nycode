@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { Compile } from "typebox/compile";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderConfigSchemas } from "../scripts/generate-schemas.ts";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import { ModelConfig } from "../src/core/model-config.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
-import { SettingsSchema } from "../src/core/settings-schema.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import { ModelConfig } from "../src/core/models/model-config.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
+import { SettingsSchema } from "../src/core/settings/settings-schema.ts";
 import { validateThemeJson } from "../src/modes/interactive/theme/theme-schema.ts";
 
 const schemaBaseUrl = "https://raw.githubusercontent.com/marcioazam/nycode/main/packages/coding-agent/schemas";

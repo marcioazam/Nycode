@@ -98,7 +98,7 @@ Section 4.5 lists where the built APIs of WP2-4 differ from sections 5-7, sectio
 
 In `packages/env` (commit `9c9ce8547`):
 
-- Daemon: `packages/env/daemon/src/process.rs`; protocol in `packages/env/docs/protocol.md` (section on `process`).
+- Daemon: `packages/env/daemon/src/programs/process.rs`; protocol in `packages/env/docs/protocol.md` (section on `process`).
 - Client: `packages/env/src/programs/remote-process.ts`, exported from `@nycode/env`:
 
 ```ts
@@ -325,7 +325,7 @@ updated. nycode-mcp still has no dependency on nycode-env.
 request (its `/mcp/callback` route, a pasted URL, or a loopback server it runs). Today
 `signInMcpServer` in `packages/coding-agent/src/extensions/mcp/oauth.ts` opens its own loopback server and waits.
 
-**Read first:** `packages/coding-agent/src/extensions/mcp/oauth.ts` in full, `packages/coding-agent/src/core/mcp-servers.ts`
+**Read first:** `packages/coding-agent/src/extensions/mcp/oauth.ts` in full, `packages/coding-agent/src/core/mcp/mcp-servers.ts`
 (`McpOAuthConfig`, `isLoopbackRedirectUri`, `isClientMetadataDocumentCallback`), its callers
 `packages/coding-agent/src/extensions/mcp/index.ts` (`signIn`, around `runtime.signInMcpServer`) and `runtime.ts`, and
 `packages/mcp/src/oauth/*`.
@@ -398,7 +398,7 @@ nothing user-visible, so no entry unless behavior changed).
 ## 7. WP4 (optional): shared naming and config helpers
 
 **Where:** `packages/mcp` (new `src/naming.ts`, `src/config.ts`), callers in
-`packages/coding-agent/src/core/mcp-servers.ts` and `src/extensions/mcp/tools.ts`.
+`packages/coding-agent/src/core/mcp/mcp-servers.ts` and `src/extensions/mcp/tools.ts`.
 
 **Why:** p2 must name tools exactly like nycode, so `tool_search` ranking and code mode namespaces behave the same.
 

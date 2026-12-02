@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getNycodeUserAgent } from "../src/utils/nycode-user-agent.ts";
+import { getNycodeUserAgent } from "../src/management-http/nycode-user-agent.ts";
 
 describe("getNycodeUserAgent", () => {
 	it("formats the nycode user agent", () => {

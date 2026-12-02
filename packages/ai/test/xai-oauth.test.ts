@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { xaiOAuth } from "../src/auth/oauth/xai.ts";
+import { xaiOAuth } from "../src/auth/oauth/device-code/xai.ts";
 import type { OAuthCredential } from "../src/auth/types.ts";
 
 const neverAbortedSignal = new AbortController().signal;

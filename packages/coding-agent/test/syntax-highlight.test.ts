@@ -12,7 +12,7 @@ import {
 	loadAllHighlightLanguages,
 	renderHighlightedHtml,
 	supportsLanguage,
-} from "../src/utils/syntax-highlight.ts";
+} from "../src/syntax-highlight/syntax-highlight.ts";
 
 const eagerLanguages = [
 	"python",

@@ -2,13 +2,13 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createFindTool } from "../src/core/tools/find.ts";
-import { createGrepTool } from "../src/core/tools/grep.ts";
+import { createFindTool } from "../src/core/tools/search/find.ts";
+import { createGrepTool } from "../src/core/tools/search/grep.ts";
 
 // Kimi Code audit finding 13, item 1: a slow search returns what it found; rg/fd EAGAIN is retried single-threaded.
 
 const fake = vi.hoisted(() => ({ rg: "", fd: "" }));
-vi.mock("../src/utils/tools-manager.ts", () => ({
+vi.mock("../src/management-http/tools-manager.ts", () => ({
 	ensureTool: async (tool: "rg" | "fd") => fake[tool],
 }));
 

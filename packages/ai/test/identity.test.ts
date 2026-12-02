@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { stream as streamCompletions, streamSimple as streamSimpleCompletions } from "../src/api/openai-completions.ts";
+import {
+	stream as streamCompletions,
+	streamSimple as streamSimpleCompletions,
+} from "../src/api/openai/openai-completions.ts";
 import { createModels, createProvider } from "../src/models.ts";
 import type { FetchFunction, Model, ProviderHeaders } from "../src/types.ts";
 import {

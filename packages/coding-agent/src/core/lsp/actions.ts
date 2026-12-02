@@ -5,9 +5,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { atomicWriteFile, captureFileIdentity, type FileIdentity } from "../../utils/atomic-write.ts";
+import { atomicWriteFile, captureFileIdentity, type FileIdentity } from "../../fs/atomic-write.ts";
 import { decide } from "../permissions/guard/decide.ts";
-import { withOrderedFileMutationQueues } from "../tools/file-mutation-queue.ts";
+import { withOrderedFileMutationQueues } from "../tools/file-mutation/file-mutation-queue.ts";
 
 interface Position {
 	line: number;

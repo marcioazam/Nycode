@@ -39,24 +39,32 @@ export {
 	toOtlpMetrics,
 	toOtlpTraces,
 } from "@nycode/telemetry/render";
-export type { AnthropicEffort, AnthropicOptions, AnthropicThinkingDisplay } from "./api/anthropic-messages.ts";
-export type { AzureOpenAIResponsesOptions } from "./api/azure-openai-responses.ts";
-export type { BedrockOptions, BedrockThinkingDisplay } from "./api/bedrock-converse-stream.ts";
-export type { GoogleOptions } from "./api/google-generative-ai.ts";
-export type { GoogleApiThinkingLevel, ResolvedGoogleThinkingLevel } from "./api/google-shared.ts";
-export type { GoogleVertexOptions } from "./api/google-vertex.ts";
+export type {
+	AnthropicEffort,
+	AnthropicOptions,
+	AnthropicThinkingDisplay,
+} from "./api/anthropic/anthropic-messages.ts";
+export type { AzureOpenAIResponsesOptions } from "./api/azure/azure-openai-responses.ts";
+export type { BedrockOptions, BedrockThinkingDisplay } from "./api/bedrock/bedrock-converse-stream.ts";
+export type { GoogleOptions } from "./api/google/google-generative-ai.ts";
+export type { GoogleApiThinkingLevel, ResolvedGoogleThinkingLevel } from "./api/google/google-shared.ts";
+export type { GoogleVertexOptions } from "./api/google/google-vertex.ts";
 export * from "./api/lazy.ts";
-export type { MistralOptions } from "./api/mistral-conversations.ts";
-export type { NycodeMessagesEvent, NycodeMessagesOptions, NycodeMessagesRewriteImpact } from "./api/nycode-messages.ts";
+export type { MistralOptions } from "./api/mistral/mistral-conversations.ts";
+export type {
+	NycodeMessagesEvent,
+	NycodeMessagesOptions,
+	NycodeMessagesRewriteImpact,
+} from "./api/nycode/nycode-messages.ts";
+export type { OpenAICompletionsOptions } from "./api/openai/openai-completions.ts";
+export type { OpenAIResponsesOptions } from "./api/openai/openai-responses.ts";
 export type {
 	CodexRateLimitHeaders,
 	OpenAICodexResponsesOptions,
 	OpenAICodexWebSocketDebugStats,
 	PrewarmOpenAICodexSessionOptions,
-} from "./api/openai-codex-responses.ts";
-export { extractCodexRateLimitHeaders, prewarmOpenAICodexSession } from "./api/openai-codex-responses.ts";
-export type { OpenAICompletionsOptions } from "./api/openai-completions.ts";
-export type { OpenAIResponsesOptions } from "./api/openai-responses.ts";
+} from "./api/openai-codex/openai-codex-responses.ts";
+export { extractCodexRateLimitHeaders, prewarmOpenAICodexSession } from "./api/openai-codex/openai-codex-responses.ts";
 export {
 	clampMaxTokensToContext,
 	fitOutputTokensToContextWindow,
@@ -85,8 +93,8 @@ export * from "./models-store.ts";
 export * from "./providers/faux.ts";
 export * from "./session-resources.ts";
 export * from "./types.ts";
-export * from "./utils/diagnostics.ts";
-export type { CloudflareErrorInput, ReadBoundedResponseOptions } from "./utils/error-body.ts";
+export * from "./utils/errors/diagnostics.ts";
+export type { CloudflareErrorInput, ReadBoundedResponseOptions } from "./utils/errors/error-body.ts";
 export {
 	detectCloudflareHtmlError,
 	MAX_CATALOG_RESPONSE_BYTES,
@@ -95,34 +103,34 @@ export {
 	readBoundedErrorResponse,
 	readBoundedResponseJson,
 	readBoundedResponseText,
-} from "./utils/error-body.ts";
-export * from "./utils/event-stream.ts";
-export { sha256Hex } from "./utils/hash.ts";
+} from "./utils/errors/error-body.ts";
+export * from "./utils/errors/overflow.ts";
 export * from "./utils/identity.ts";
-export * from "./utils/json-parse.ts";
-export type { DecodeJwtOptions } from "./utils/jwt.ts";
-export { decodeBase64UrlUtf8, decodeJwtPayload } from "./utils/jwt.ts";
-export * from "./utils/leaked-thinking.ts";
-export * from "./utils/overflow.ts";
+export { sha256Hex } from "./utils/ids/hash.ts";
+export { uuidv7 } from "./utils/ids/uuid.ts";
+export * from "./utils/json/json-parse.ts";
+export * from "./utils/json/streaming-json.ts";
+export type { DecodeJwtOptions } from "./utils/oauth/jwt.ts";
+export { decodeBase64UrlUtf8, decodeJwtPayload } from "./utils/oauth/jwt.ts";
 export type {
 	ClassifyProviderErrorOptions,
 	ProviderRetryOptions,
 	ProviderRetryTelemetryInfo,
-} from "./utils/provider-retry.ts";
-export { classifyProviderError, retryProviderRequest } from "./utils/provider-retry.ts";
-export * from "./utils/retry.ts";
-export * from "./utils/stream-idle.ts";
-export * from "./utils/stream-replay-retry.ts";
-export * from "./utils/streaming-json.ts";
+} from "./utils/retry/provider-retry.ts";
+export { classifyProviderError, retryProviderRequest } from "./utils/retry/provider-retry.ts";
+export * from "./utils/retry/retry.ts";
+export * from "./utils/retry/stream-replay-retry.ts";
+export * from "./utils/stream/event-stream.ts";
+export * from "./utils/stream/stream-idle.ts";
 export * from "./utils/string-enum.ts";
+export * from "./utils/text/leaked-thinking.ts";
 export {
 	contentText,
 	getSystemMessageText,
 	renderSystemMessageUpdate,
 	SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
 	sanitizeErrorText,
-} from "./utils/text.ts";
+} from "./utils/text/text.ts";
 export * from "./utils/transcript.ts";
-export { uuidv7 } from "./utils/uuid.ts";
 export * from "./utils/validation.ts";
 export { NYCODE_AI_VERSION } from "./utils/version.ts";

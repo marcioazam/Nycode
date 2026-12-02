@@ -1,6 +1,6 @@
 import type * as Fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getShellConfig } from "../src/utils/shell.ts";
+import { getShellConfig } from "../src/process/shell.ts";
 
 vi.mock("node:fs", async (importOriginal) => ({
 	...(await importOriginal<typeof Fs>()),

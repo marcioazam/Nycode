@@ -6,7 +6,7 @@ import type { AssistantMessage } from "@nycode/ai";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../../../src/config.ts";
 import { prepareCompactionUpTo } from "../../../src/core/compaction/compaction.ts";
-import { SessionManager } from "../../../src/core/session-manager.ts";
+import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import { setCompactUpToHandler } from "../../../src/extensions/_shared/seams/rewind-files.ts";
 import * as ckpt from "../../../src/extensions/git-checkpoint/checkpoints.ts";
 import gitCheckpointExtension from "../../../src/extensions/git-checkpoint/index.ts";

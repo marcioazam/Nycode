@@ -10,7 +10,7 @@ vi.mock("child_process", async (importOriginal) => {
 	return { ...actual, spawn: spawnMock };
 });
 
-import { killProcessTree } from "../../../../../src/utils/shell.ts";
+import { killProcessTree } from "../../../../../src/process/shell.ts";
 
 function withWindowsPlatform(test: () => void): void {
 	const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");

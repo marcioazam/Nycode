@@ -1,8 +1,8 @@
 // Audit finding 9: condensed bash output keeps every failure line and points to the raw log.
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MIN_MINIMIZE_CHARS, minimizeBashOutput } from "../src/core/bash-minimizer.ts";
-import { createBashTool } from "../src/core/tools/bash.ts";
+import { createBashTool } from "../src/core/tools/shell/bash.ts";
+import { MIN_MINIMIZE_CHARS, minimizeBashOutput } from "../src/core/tools/shell/bash-minimizer.ts";
 
 const passing = Array.from({ length: 80 }, (_, i) => ` ✓ test/case-${i}.test.ts (3 tests) 4ms`).join("\n");
 const vitestLog = `${passing}\n FAIL test/broken.test.ts > adds\nAssertionError: expected 2 to be 3\n    at test/broken.test.ts:4:10\n Tests  1 failed | 240 passed (241)\n`;

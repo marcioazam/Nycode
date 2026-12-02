@@ -1,6 +1,6 @@
-import { anthropicMessagesApi } from "../api/anthropic-messages.lazy.ts";
-import { openAICompletionsApi } from "../api/openai-completions.lazy.ts";
-import { openAIResponsesApi } from "../api/openai-responses.lazy.ts";
+import { anthropicMessagesApi } from "../api/anthropic/anthropic-messages.lazy.ts";
+import { openAICompletionsApi } from "../api/openai/openai-completions.lazy.ts";
+import { openAIResponsesApi } from "../api/openai/openai-responses.lazy.ts";
 import { createProvider, type Provider } from "../models.ts";
 import { CLOUDFLARE_AI_GATEWAY_MODELS } from "./cloudflare-ai-gateway.models.ts";
 import { cloudflareAIGatewayAuth } from "./cloudflare-auth.ts";

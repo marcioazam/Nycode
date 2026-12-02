@@ -5,8 +5,8 @@ import {
 	compactWhenOverLimit,
 	reportCompactError,
 	warnInvalidCompactAt,
-} from "../../../src/core/compaction/threshold.ts";
-import { resolveNycodeSettings } from "../../../src/core/settings-nycode.ts";
+} from "../../../src/core/compaction/triggers/threshold.ts";
+import { resolveNycodeSettings } from "../../../src/core/settings/settings-nycode.ts";
 
 const limitOf = (env: Record<string, string | undefined>) => resolveNycodeSettings({}, env).compaction.maxContextTokens;
 

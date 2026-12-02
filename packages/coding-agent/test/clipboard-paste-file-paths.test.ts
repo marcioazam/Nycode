@@ -7,12 +7,12 @@ const mocks = vi.hoisted(() => ({
 	readClipboardText: vi.fn<() => Promise<string | null>>(),
 }));
 
-vi.mock("../src/utils/clipboard.ts", () => ({
+vi.mock("../src/clipboard/clipboard.ts", () => ({
 	copyToClipboard: vi.fn(),
 	readClipboardFilePaths: mocks.readClipboardFilePaths,
 	readClipboardText: mocks.readClipboardText,
 }));
-vi.mock("../src/utils/clipboard-image.ts", () => ({
+vi.mock("../src/clipboard/clipboard-image.ts", () => ({
 	extensionForImageMimeType: () => "png",
 	readClipboardImage: mocks.readClipboardImage,
 }));

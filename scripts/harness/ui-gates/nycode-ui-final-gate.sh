@@ -25,8 +25,8 @@ H=test/harness
 r=$(vcov ui $H/extensions/ui)
 chk "1 ui tests + cobertura>=80" "${r%%|*}" "${r#*|}"
 
-r=$(vcov ui-visual $H/extensions/ui-visual)
-chk "1b ui-visual tests + cobertura>=80" "${r%%|*}" "${r#*|}"
+r=$(vcov transcript-rendering $H/extensions/transcript-rendering)
+chk "1b transcript-rendering tests + cobertura>=80" "${r%%|*}" "${r#*|}"
 
 # 2: the three nycode patches of the task (rewind-tree, todo-collapse, notify-focus) are core extensions now.
 r=$(vcov git-checkpoint $H/git-checkpoint/git-checkpoint.test.ts)

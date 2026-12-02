@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import tls from "node:tls";
 import { afterAll, describe, expect, it } from "vitest";
-import { applySslCertFile, parseCaBundle } from "../src/core/http-dispatcher.ts";
+import { applySslCertFile, parseCaBundle } from "../src/core/http/http-dispatcher.ts";
 
 const fixtures = join(import.meta.dirname, "fixtures", "tls");
 const plainPem = readFileSync(join(fixtures, "test-ca.pem"), "utf-8");

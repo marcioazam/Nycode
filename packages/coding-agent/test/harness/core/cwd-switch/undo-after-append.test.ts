@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, test } from "vitest";
 import { setCwdTransaction } from "../../../../src/core/cwd-switch/transaction.ts";
-import { SessionManager } from "../../../../src/core/session-manager.ts";
+import { SessionManager } from "../../../../src/core/session/session-manager.ts";
 
 const roots: string[] = [];
 afterAll(() => {

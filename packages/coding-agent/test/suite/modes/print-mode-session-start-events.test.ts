@@ -8,16 +8,16 @@ import {
 	createAgentSessionFromServices,
 	createAgentSessionRuntime,
 	createAgentSessionServices,
-} from "../../../src/core/agent-session-runtime.ts";
-import { AuthStorage } from "../../../src/core/auth-storage.ts";
-import { ModelRuntime } from "../../../src/core/model-runtime.ts";
-import { SessionManager } from "../../../src/core/session-manager.ts";
+} from "../../../src/core/agent-session/agent-session-runtime.ts";
+import { AuthStorage } from "../../../src/core/auth/auth-storage.ts";
+import { ModelRuntime } from "../../../src/core/models/model-runtime.ts";
+import { SessionManager } from "../../../src/core/session/session-manager.ts";
 import type { ExtensionAPI } from "../../../src/index.ts";
 import { runPrintMode } from "../../../src/modes/print-mode.ts";
 
 const stdout = vi.hoisted(() => ({ lines: [] as string[] }));
 
-vi.mock("../../src/core/output-guard.js", () => ({
+vi.mock("../../../src/core/lifecycle/output-guard.js", () => ({
 	flushRawStdout: vi.fn(async () => {}),
 	waitForRawStdoutBackpressure: vi.fn(async () => {}),
 	writeRawStdout: (line: string) => {

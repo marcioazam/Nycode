@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import type { AgentMessage } from "@nycode/agent-core";
 import { fauxAssistantMessage, type ToolResultMessage } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { findShakeTargets, SHAKE_MIN_TOKENS } from "../../../src/core/compaction/tool-result-pruning.ts";
+import { findShakeTargets, SHAKE_MIN_TOKENS } from "../../../src/core/compaction/pruning/read-supersede-and-shake.ts";
 import { createHarness } from "../harness.ts";
 
 afterEach(() => vi.unstubAllEnvs());

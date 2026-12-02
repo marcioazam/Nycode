@@ -3,25 +3,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { McpError, type McpTransport, type McpTransportMessageListener } from "@nycode/mcp";
 import { describe, expect, it } from "vitest";
-import { parseArgs, reconcileExtensionFlags } from "../src/cli/args.ts";
+import { parseArgs, reconcileExtensionFlags } from "../src/cli/args/args.ts";
 import { isLikelyBinaryBuffer, processFileArguments } from "../src/cli/file-processor.ts";
-import { AuthStorage, InMemoryAuthStorageBackend } from "../src/core/auth-storage.ts";
-import { collectNycodeEnvVariableNames } from "../src/core/bug-report.ts";
+import { AuthStorage, InMemoryAuthStorageBackend } from "../src/core/auth/auth-storage.ts";
+import { collectNycodeEnvVariableNames } from "../src/core/bug-report/bug-report.ts";
 import { createEventBus } from "../src/core/event-bus.ts";
 import { createExtensionRuntime, ExtensionRunner, loadExtensionFromFactory } from "../src/core/extensions/index.ts";
 import { createManagedTimers } from "../src/core/extensions/managed-timers.ts";
-import { ModelRegistry } from "../src/core/model-registry.ts";
-import { resolvePathScopedModels } from "../src/core/model-resolver.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
+import { ModelRegistry } from "../src/core/models/model-registry.ts";
+import { resolvePathScopedModels } from "../src/core/models/model-resolver.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
 import { resolveToolTimeoutMs, TOOL_TIMEOUTS_MS } from "../src/core/tools/timeouts.ts";
 import { consumeLastPermissionSteerNote } from "../src/extensions/_shared/ui/permission-steer.ts";
-import { APPROVE_ARM_MS, CartaoConfirmar, installConfirm, labelsFor } from "../src/extensions/folha/confirm.ts";
 import {
 	isRecoverableMcpSessionError,
 	McpOAuthCredentialStore,
 	McpServerConnection,
 } from "../src/extensions/mcp/runtime/runtime.ts";
+import { APPROVE_ARM_MS, CartaoConfirmar, installConfirm, labelsFor } from "../src/extensions/sheet-dialogs/confirm.ts";
 
 describe("Track 3: CLI two-pass extension flag reconciliation", () => {
 	it("restores trailing positional prompts swallowed by boolean extension flags in Pass 1", () => {

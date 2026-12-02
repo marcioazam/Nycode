@@ -1,14 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { streamSimple as streamAnthropic } from "../src/api/anthropic-messages.ts";
-import { streamSimple as streamAzureOpenAIResponses } from "../src/api/azure-openai-responses.ts";
-import { streamSimple as streamGoogleGenerativeAI } from "../src/api/google-generative-ai.ts";
-import { streamSimple as streamGoogleVertex } from "../src/api/google-vertex.ts";
-import { streamSimple as streamMistral } from "../src/api/mistral-conversations.ts";
-import { streamSimple as streamNycodeMessages } from "../src/api/nycode-messages.ts";
-import { streamSimple as streamOpenAICodexResponses } from "../src/api/openai-codex-responses.ts";
-import { streamSimple as streamOpenAICompletions } from "../src/api/openai-completions.ts";
-import { streamSimple as streamOpenAIResponses } from "../src/api/openai-responses.ts";
-import { generateImages } from "../src/api/openrouter-images.ts";
+import { streamSimple as streamAnthropic } from "../src/api/anthropic/anthropic-messages.ts";
+import { streamSimple as streamAzureOpenAIResponses } from "../src/api/azure/azure-openai-responses.ts";
+import { streamSimple as streamGoogleGenerativeAI } from "../src/api/google/google-generative-ai.ts";
+import { streamSimple as streamGoogleVertex } from "../src/api/google/google-vertex.ts";
+import { generateImages } from "../src/api/images/openrouter-images.ts";
+import { streamSimple as streamMistral } from "../src/api/mistral/mistral-conversations.ts";
+import { streamSimple as streamNycodeMessages } from "../src/api/nycode/nycode-messages.ts";
+import { streamSimple as streamOpenAICompletions } from "../src/api/openai/openai-completions.ts";
+import { streamSimple as streamOpenAIResponses } from "../src/api/openai/openai-responses.ts";
+import { streamSimple as streamOpenAICodexResponses } from "../src/api/openai-codex/openai-codex-responses.ts";
 import type { Api, FetchFunction, ImageModel, Model } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 

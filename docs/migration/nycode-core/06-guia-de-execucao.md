@@ -309,7 +309,7 @@ da costura, reescrito em vitest em `packages/coding-agent/test/harness/` (K2: `p
 
 ### K1. `piSameContextMessage` em `core/sdk.ts`
 
-- `packages/coding-agent/src/core/sdk.ts:370`: `messages.every((message, index) => currentMessages[index] === message)`
+- `packages/coding-agent/src/core/agent-session/sdk.ts:370`: `messages.every((message, index) => currentMessages[index] === message)`
   passa a comparar por identidade de conteúdo (função de `claude-home/patches/pi-core/cache-warm-identity.mjs`, lido
   com `git -C "$ORIG" show origin/main:...`; renomeada `nycodeSameContextMessage`).
 - Teste de origem: `claude-home/bin/tests/cache-warm-identity.test.ts`, que verifica o **script** de reescrita do
@@ -325,7 +325,7 @@ da costura, reescrito em vitest em `packages/coding-agent/test/harness/` (K2: `p
 
 ### K3. Flags do wrapper em `cli/args.ts`
 
-- `packages/coding-agent/src/cli/args.ts:241-243` trata `--approve|-a` e `--no-approve|-na` (ajuda em `:341-342`).
+- `packages/coding-agent/src/cli/args/args.ts:241-243` trata `--approve|-a` e `--no-approve|-na` (ajuda em `:341-342`).
   Acrescentar `--bypass` e `--dangerously-skip-permissions` (ligam `permissions.bypass`) e `--safe`, `--no-bypass`
   (desligam), com linhas de ajuda. O `--no-approve` do wrapper vira o padrão `defaultProjectTrust: "never"` (K4). Os
   subcomandos `install|remove|uninstall|update|list|config|auth|mcp` já são despachados antes, em `main.ts:642-660`.
@@ -341,7 +341,7 @@ da costura, reescrito em vitest em `packages/coding-agent/test/harness/` (K2: `p
   o tipo ou manter boolean e registrar o desvio); `retry` do harness Nycode (`enabled`, `maxRetries 10`, `baseDelayMs 2000`,
   `maxAgentDelayMs 60000`); blocos `permissions` e `harness` e as chaves da tabela de 02 §5, cada uma com sua `NYCODE_*`
   (documentar em `packages/coding-agent/docs/environment-variables.md`); chave `hooks` (ausente do schema:
-  `rg -n "hooks" packages/coding-agent/src/core/settings-schema.ts`). Regenerar `packages/coding-agent/schemas`.
+  `rg -n "hooks" packages/coding-agent/src/core/settings/settings-schema.ts`). Regenerar `packages/coding-agent/schemas`.
 - Teste: um por chave nova (padrão, validação, sobreposição por variável). Nenhuma leitura de `PI_*` ou
   `CLAUDE_CONFIG_DIR` em tempo de execução (D-09).
 
@@ -661,7 +661,7 @@ em `~/.local/bin` antes do passo 7); Docker (`docker version`, servidor 29.1.3 e
 
 **Estado real do aviso de versão e da autoatualização** (lido em `origin/main` `21243b690`, depois do K15, #228):
 
-- Aviso de versão e changelog **já** usam o GitHub Releases: `packages/coding-agent/src/utils/version-check.ts:5-6`
+- Aviso de versão e changelog **já** usam o GitHub Releases: `packages/coding-agent/src/management-http/version-check.ts:5-6`
   (`RELEASES_URL = https://github.com/marcioazam/nycode/releases`, consulta
   `api.github.com/repos/marcioazam/nycode/releases/latest`, `tag_name` sem o `v`), coberto por
   `test/version-check.test.ts`. `rg -n "pi\.dev" packages/*/src -g '!*.test.ts'` não devolve nada.

@@ -16,7 +16,7 @@ import {
 	TransportEvents,
 } from "../transport.ts";
 import type { AuthProvider, McpFetch } from "./auth-provider.ts";
-import { discardBody, errorBodyExcerpt, MAX_ERROR_BODY_BYTES, readBodyText } from "./response-body.ts";
+import { discardBody, errorBodyExcerpt, MAX_ERROR_BODY_BYTES, readBodyText, redactSecrets } from "./response-body.ts";
 import { createSameOriginFetch } from "./same-origin-fetch.ts";
 
 const DEFAULT_RECONNECT_INITIAL_DELAY_MS = 1_000;
@@ -369,12 +369,7 @@ export class StreamableHttpTransport extends TransportEvents implements McpTrans
 	}
 
 	private sanitizeText(text: string): string {
-		let result = text;
-		if (this.lastToken && this.lastToken.length >= 6) {
-			result = result.replaceAll(this.lastToken, "[redacted]");
-			const encoded = encodeURIComponent(this.lastToken);
-			if (encoded !== this.lastToken) result = result.replaceAll(encoded, "[redacted]");
-		}
+		let result = this.lastToken ? redactSecrets(text, [this.lastToken]) : text;
 		if (this.options.sanitizeError) {
 			try {
 				result = this.options.sanitizeError(result);

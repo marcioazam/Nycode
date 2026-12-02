@@ -1,11 +1,11 @@
 import { setKeybindings, type TUI } from "@nycode/tui";
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { KeybindingsManager } from "../../../../../src/core/keybindings.ts";
-import { LoginDialogComponent } from "../../../../../src/modes/interactive/components/login-dialog.ts";
+import { KeybindingsManager } from "../../../../../src/core/keybindings/keybindings.ts";
+import { LoginDialogComponent } from "../../../../../src/modes/interactive/components/login/login-dialog.ts";
 import { initTheme } from "../../../../../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../../../../../src/utils/ansi.ts";
+import { stripAnsi } from "../../../../../src/text/ansi.ts";
 
-vi.mock("../../../../../src/utils/open-browser.ts", () => ({
+vi.mock("../../../../../src/browser/open-browser.ts", () => ({
 	openBrowser: vi.fn(),
 }));
 

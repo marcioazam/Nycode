@@ -5,8 +5,8 @@ import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { ModelsError } from "@nycode/ai";
 import chalk from "chalk";
 import lockfile from "proper-lockfile";
-import { selectConfig } from "./cli/config-selector.ts";
-import { createProjectTrustContext } from "./cli/project-trust.ts";
+import { selectConfig } from "./cli/startup-tui/config-selector.ts";
+import { createProjectTrustContext } from "./cli/startup-tui/project-trust.ts";
 import {
 	APP_NAME,
 	CONFIG_DIR_NAME,
@@ -24,26 +24,30 @@ import {
 	VERSION,
 } from "./config.ts";
 import type { InlineExtension } from "./core/extensions/types.ts";
-import { ModelRuntime } from "./core/model-runtime.ts";
-import { DefaultPackageManager, isOfflineModeEnabled, renameWithRetrySync } from "./core/package-manager.ts";
-import { type AppMode, resolveProjectTrusted } from "./core/project-trust.ts";
-import { DefaultResourceLoader, formatPackageInstallWarning, isBuiltinExtension } from "./core/resource-loader.ts";
-import { SettingsManager } from "./core/settings-manager.ts";
-import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
-import { spawnProcess, spawnProcessSync, waitForChildProcess } from "./utils/child-process.ts";
-import { getNycodeUserAgent } from "./utils/nycode-user-agent.ts";
-import { canonicalizePath, getCwdRelativePath } from "./utils/paths.ts";
-import { stripBom } from "./utils/text.ts";
+import { ModelRuntime } from "./core/models/model-runtime.ts";
+import { DefaultPackageManager, isOfflineModeEnabled, renameWithRetrySync } from "./core/resources/package-manager.ts";
+import {
+	DefaultResourceLoader,
+	formatPackageInstallWarning,
+	isBuiltinExtension,
+} from "./core/resources/resource-loader.ts";
+import { SettingsManager } from "./core/settings/settings-manager.ts";
+import { type AppMode, resolveProjectTrusted } from "./core/trust/project-trust.ts";
+import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust/trust-manager.ts";
+import { canonicalizePath, getCwdRelativePath } from "./fs/paths.ts";
+import { getNycodeUserAgent } from "./management-http/nycode-user-agent.ts";
 import {
 	formatVersionCheckError,
 	getLatestNycodeRelease,
 	isNewerPackageVersion,
 	RELEASES_URL,
-} from "./utils/version-check.ts";
+} from "./management-http/version-check.ts";
+import { spawnProcess, spawnProcessSync, waitForChildProcess } from "./process/child-process.ts";
 import {
 	cleanupWindowsSelfUpdateQuarantine,
 	quarantineWindowsNativeDependencies,
-} from "./utils/windows-self-update.ts";
+} from "./self-update/windows-self-update.ts";
+import { stripBom } from "./text/bom.ts";
 
 export type PackageCommand = "install" | "remove" | "update" | "list";
 

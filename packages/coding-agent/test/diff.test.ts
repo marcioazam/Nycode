@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { renderDiff } from "../src/modes/interactive/components/diff.ts";
+import { renderDiff } from "../src/modes/interactive/components/tool-output/diff.ts";
 import { initTheme, theme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 describe("renderDiff", () => {
 	beforeAll(() => initTheme("dark"));

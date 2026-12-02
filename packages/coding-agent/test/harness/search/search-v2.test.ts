@@ -6,8 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createFindTool } from "../../../src/core/tools/find.ts";
-import { createGrepTool } from "../../../src/core/tools/grep.ts";
+import { createFindTool } from "../../../src/core/tools/search/find.ts";
 import {
 	capWeakFindResults,
 	checkGrepPattern,
@@ -19,6 +18,7 @@ import {
 	isWeakFindResult,
 	queryHash,
 } from "../../../src/core/tools/search/format.ts";
+import { createGrepTool } from "../../../src/core/tools/search/grep.ts";
 
 let repo: string;
 const text = (r: { content: Array<{ type: string; text?: string }> }) => r.content.map((c) => c.text ?? "").join("");

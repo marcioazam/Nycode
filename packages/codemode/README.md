@@ -57,7 +57,7 @@ await sandbox.close();
 
 `timeoutMs` is `Infinity` (no deadline) or a number of milliseconds up to `MAX_TIMEOUT_MS` (2147483647, the largest delay a timer honors); any other value (`NaN`, `-Infinity`, a larger number) throws when the sandbox is created or the execution starts. `timeoutMs: Infinity` disables the deadline; the script then runs until it settles or `signal` aborts it. A script that waits on a promise nothing can settle (no tool call pending, and the VM has no timers or I/O) fails right away instead of hanging.
 
-`memoryLimitBytes` caps the VM's heap. Allocations beyond it fail inside the script as `InternalError: out of memory`.
+`memoryLimitBytes` caps the VM's heap, from 1 to 4294967295 bytes; any other number throws when the sandbox is created, because QuickJS would read it as no limit (`0`, `NaN`, `0.5`) or wrap it around (negative, or past 32 bits). Allocations beyond the limit fail inside the script as `InternalError: out of memory`.
 
 Aborts, timeouts, and `close()` request worker termination without waiting for the worker to exit. On Bun, a built-in such as a long `String.prototype.indexOf` may not poll QuickJS's interrupt handler, so its worker can keep computing until the built-in returns. Stopping unrefs the worker after requesting termination, because `terminate()` refs it internally. This does not guarantee computation has stopped. On Bun 1.4.0, a pending `terminate()` can still delay host process exit despite `unref()`; cancellation results and `close()` do not wait for it.
 

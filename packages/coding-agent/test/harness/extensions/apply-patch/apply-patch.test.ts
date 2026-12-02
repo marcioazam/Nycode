@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionContext } from "../../../../src/core/extensions/types.ts";
 import { setBypassState } from "../../../../src/core/permissions/bypass-state.ts";
-import { recordRead } from "../../../../src/core/tools/file-read-state.ts";
+import { recordRead } from "../../../../src/core/tools/read/file-read-state.ts";
 import { commitChanges } from "../../../../src/extensions/apply-patch/apply.ts";
 import { createApplyPatchTool } from "../../../../src/extensions/apply-patch/tool.ts";
 

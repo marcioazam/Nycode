@@ -496,7 +496,7 @@ Observations:
 Node 24.4.1, one CPU (`taskset -c 6`), SQLite files in `tmpdir()`. HEAD is `b2fcfee08`, extracted at a path of the same
 length (`/home/badlogic/nycode-6h`); runs alternate HEAD and the build.
 
-**Durable's storage benchmark** (`packages/durable/test/storage.bench.ts`, `TIMING_SCALE`), `StoreStorage` (outbox off)
+**Durable's storage benchmark** (`packages/durable/test/benchmarks/storage/storage.bench.ts`, `TIMING_SCALE`), `StoreStorage` (outbox off)
 against `SqliteStorage` in the same process, mean ms per operation over three runs (p75 where the mean is one outlier):
 
 | Case | SqliteStorage | StoreStorage | |
@@ -540,10 +540,10 @@ the catalog with its JSON parse) plus `StoreStorage.open` 75 µs (declaring six 
 catalog check of the table preparation; `max(record_ids.id)` for the allocator, as §2.1 asks; compiling the point
 reads), first read +3 µs: about 0.1-0.15 ms once per open, cold code, not on any hot path.
 
-**Statements per commit** (cost guard in `packages/durable/test/store-storage.test.ts`): an entry append and a document
+**Statements per commit** (cost guard in `packages/durable/test/storage/store/storage.test.ts`): an entry append and a document
 delta take 4 each (`SqliteStorage`: 5 and about 7).
 
-**Memory** (`packages/durable/test/storage-memory.ts`): heap after seeding 0.16 → 0.30 MiB (1k), 0.17 → 0.32 MiB (10k):
+**Memory** (`packages/durable/test/benchmarks/storage/storage-memory-bench.ts`): heap after seeding 0.16 → 0.30 MiB (1k), 0.17 → 0.32 MiB (10k):
 a fixed cost of the store (catalog, compiled statements, claims, the store's code), the same at both scales; heap after
 reads 0.13 → 0.16-0.18 MiB. Disk 0.61 → 0.58 MiB (1k), 4.34 → 4.38 MiB (10k).
 

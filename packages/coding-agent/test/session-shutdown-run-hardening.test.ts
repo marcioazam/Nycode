@@ -18,14 +18,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createExtensionRuntime } from "../src/core/extensions/loader.ts";
 import { ExtensionRunner } from "../src/core/extensions/runner.ts";
 import type { Extension, ToolRendererResolver } from "../src/core/extensions/types.ts";
-import type { ModelRegistry } from "../src/core/model-registry.ts";
-import { createProcessShutdown, PROCESS_SHUTDOWN_TIMEOUT_MS } from "../src/core/process-shutdown.ts";
+import { createProcessShutdown, PROCESS_SHUTDOWN_TIMEOUT_MS } from "../src/core/lifecycle/process-shutdown.ts";
+import type { ModelRegistry } from "../src/core/models/model-registry.ts";
 import {
 	removeStaleSessionLock,
 	SessionLockError,
 	SessionManager,
 	sanitizeSessionTitle,
-} from "../src/core/session-manager.ts";
+} from "../src/core/session/session-manager.ts";
 import { finishMessage, MAX_FINISH_INLINE_BYTES } from "../src/extensions/run/index.ts";
 import { MAX_TAIL_BYTES, RunRegistry, TAIL_LINES, utf8Tail } from "../src/extensions/run/registry.ts";
 import { execute } from "../src/extensions/run/tool.ts";
@@ -207,7 +207,7 @@ describe("session write lock and flush (Achado 04)", () => {
 				"setInterval(() => {}, 1000);",
 			].join("\n"),
 		);
-		const moduleUrl = pathToFileURL(join(import.meta.dirname, "../src/core/session-manager.ts")).href;
+		const moduleUrl = pathToFileURL(join(import.meta.dirname, "../src/core/session/session-manager.ts")).href;
 		const child = spawn(process.execPath, [script, moduleUrl, file, dir], { stdio: ["ignore", "pipe", "inherit"] });
 		await new Promise<void>((resolve, reject) => {
 			child.once("error", reject);

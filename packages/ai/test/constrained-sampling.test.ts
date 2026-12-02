@@ -11,9 +11,9 @@ import {
 	convertResponsesMessages,
 	convertResponsesTools,
 	processResponsesStream,
-} from "../src/api/openai-responses-shared.ts";
+} from "../src/api/openai/openai-responses-shared.ts";
 import type { AssistantMessage, Model, Tool, ToolCall } from "../src/types.ts";
-import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
+import { AssistantMessageEventStream } from "../src/utils/stream/event-stream.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 import { allocatedBytes } from "./memory-helpers.ts";
 

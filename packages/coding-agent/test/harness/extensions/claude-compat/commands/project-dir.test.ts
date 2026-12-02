@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { commandVars } from "../../../../../src/extensions/commands/expand.ts";
+import { commandVars } from "../../../../../src/extensions/claude-commands/expand.ts";
 
 const repo = mkdtempSync(join(tmpdir(), "command-project-dir-"));
 afterAll(() => rmSync(repo, { recursive: true }));

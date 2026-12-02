@@ -5,13 +5,13 @@ import { afterEach, beforeAll, describe, expect, test, vi } from "vitest";
 
 import { getReadmePath } from "../src/config.ts";
 import type { ToolDefinition } from "../src/core/extensions/types.ts";
-import { type BashOperations, createBashToolDefinition } from "../src/core/tools/bash.ts";
-import { createReadTool, createReadToolDefinition } from "../src/core/tools/read.ts";
+import { createWriteToolDefinition } from "../src/core/tools/file-mutation/write.ts";
+import { createReadTool, createReadToolDefinition } from "../src/core/tools/read/read.ts";
 import { withBuiltInRenderers } from "../src/core/tools/renderers/index.ts";
-import { createWriteToolDefinition } from "../src/core/tools/write.ts";
-import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-execution.ts";
+import { type BashOperations, createBashToolDefinition } from "../src/core/tools/shell/bash.ts";
+import { ToolExecutionComponent } from "../src/modes/interactive/components/tool-output/tool-execution.ts";
 import { initTheme, theme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 function createBaseToolDefinition(name = "custom_tool"): ToolDefinition {
 	return {

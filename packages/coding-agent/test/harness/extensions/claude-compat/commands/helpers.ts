@@ -63,7 +63,7 @@ export const msg = (role: string, content: unknown, extra: object = {}) => ({
 	message: { role, content, ...extra },
 });
 
-import * as nativeManager from "../../../../../src/core/settings-manager.ts";
+import * as nativeManager from "../../../../../src/core/settings/settings-manager.ts";
 
 const native = async () => nativeManager;
 

@@ -4,8 +4,8 @@
 import { mkdir, readFile, stat, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import { TextDecoder } from "node:util";
-import type { FileStamp } from "../../core/tools/file-read-state.ts";
-import { atomicWriteFile } from "../../utils/atomic-write.ts";
+import type { FileStamp } from "../../core/tools/read/file-read-state.ts";
+import { atomicWriteFile } from "../../fs/atomic-write.ts";
 import type { ResolvedOp } from "../_shared/patch/calls.ts";
 import { applyChunks } from "./hunks.ts";
 

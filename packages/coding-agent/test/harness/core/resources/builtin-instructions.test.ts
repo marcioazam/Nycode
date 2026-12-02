@@ -3,14 +3,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import {
 	readBuiltinInstruction,
 	setBuiltinInstructions,
 	withBuiltinInstructions,
-} from "../../../../src/core/builtin-instructions.ts";
-import { RESOURCES_MARKER } from "../../../../src/core/builtin-resources.ts";
-import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
-import { buildSystemPrompt } from "../../../../src/core/system-prompt.ts";
+} from "../../../../src/core/prompts/builtin-instructions.ts";
+import { buildSystemPrompt } from "../../../../src/core/prompts/system-prompt.ts";
+import { RESOURCES_MARKER } from "../../../../src/core/resources/builtin-resources.ts";
 import claudeRulesExtension from "../../../../src/extensions/claude-rules/index.ts";
 import headlessLean, { headlessFloor } from "../../../../src/extensions/headless-lean/index.ts";
 import { createResourcesFixture, type ResourcesFixture } from "./fixture.ts";

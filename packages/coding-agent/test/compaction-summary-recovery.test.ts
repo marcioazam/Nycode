@@ -12,14 +12,15 @@ import {
 } from "@nycode/ai";
 import { getModel, type SimpleStreamOptions, streamSimple } from "@nycode/ai/compat";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AgentSession } from "../src/core/agent-session.ts";
-import { AuthStorage } from "../src/core/auth-storage.ts";
+import { AgentSession } from "../src/core/agent-session/agent-session.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
 import {
 	type CompactionPreparation,
 	type CompactionResult,
 	DEFAULT_COMPACTION_SETTINGS,
 	SummarizationOverflowError,
 } from "../src/core/compaction/compaction.ts";
+import { createFileOps } from "../src/core/compaction/summary/summarization-input.ts";
 import {
 	CacheReuseSummaryError,
 	compactWithCacheReuse,
@@ -28,10 +29,9 @@ import {
 	isCompactPtlRetryEnabled,
 	MAX_TRIM_ATTEMPTS,
 	trimOldestMessages,
-} from "../src/core/compaction/summary-recovery.ts";
-import { createFileOps } from "../src/core/compaction/utils.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { SettingsManager } from "../src/core/settings-manager.ts";
+} from "../src/core/compaction/summary/summary-recovery.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { SettingsManager } from "../src/core/settings/settings-manager.ts";
 import { createModelRegistry, getModelRuntime } from "./model-runtime-test-utils.ts";
 import { createTestResourceLoader } from "./utilities.ts";
 

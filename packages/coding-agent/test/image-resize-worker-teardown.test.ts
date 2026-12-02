@@ -1,6 +1,6 @@
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resizeImage } from "../src/utils/image-resize.ts";
+import { resizeImage } from "../src/image/resize/image-resize.ts";
 
 // Small 1x1 red PNG image (base64) - same fixture as image-resize-callers.test.ts.
 const TINY_PNG_BASE64 =

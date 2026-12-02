@@ -9,7 +9,12 @@ import { arch, platform, tmpdir } from "os";
 import { basename, join } from "path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import type * as Config from "../src/config.ts";
-import { ensureTool, getLatestVersion, PINNED_TOOL_SHA256, type ToolStatus } from "../src/utils/tools-manager.ts";
+import {
+	ensureTool,
+	getLatestVersion,
+	PINNED_TOOL_SHA256,
+	type ToolStatus,
+} from "../src/management-http/tools-manager.ts";
 
 const originalOffline = process.env.NYCODE_OFFLINE;
 const binDirState = vi.hoisted(() => ({ path: "" }));

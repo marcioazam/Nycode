@@ -4,9 +4,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, test } from "vitest";
-import { resolveResourcesMarker } from "../../../../../src/core/builtin-resources.ts";
+import { resolveResourcesMarker } from "../../../../../src/core/resources/builtin-resources.ts";
 import { parseCommandFile } from "../../../../../src/extensions/_shared/commands/command-file.ts";
-import { expandCommand } from "../../../../../src/extensions/commands/expand.ts";
+import { expandCommand } from "../../../../../src/extensions/claude-commands/expand.ts";
 
 const RESOURCES = join(import.meta.dirname, "../../../../../resources");
 const NAMES = ["run", "verify", "run-skill-generator", "update-config", "batch", "team-onboarding", "statusline"];

@@ -6,7 +6,12 @@
 
 import { isObject } from "../protocol/jsonrpc.ts";
 import type { AuthProvider, McpFetch, UnauthorizedContext } from "../transports/http/auth-provider.ts";
-import { errorBodyExcerpt, MAX_ERROR_BODY_BYTES, readBodyText } from "../transports/http/response-body.ts";
+import {
+	errorBodyExcerpt,
+	MAX_ERROR_BODY_BYTES,
+	readBodyText,
+	redactSecrets,
+} from "../transports/http/response-body.ts";
 import { createSameOriginFetch, isLoopbackHost } from "../transports/http/same-origin-fetch.ts";
 import {
 	discoverAuthorizationServerMetadata,
@@ -249,6 +254,13 @@ async function tokenRequest(
 		body: params,
 		signal: options.signal ?? null,
 	});
+	// The server may echo the request into its error, so the credentials just sent never reach the message.
+	const secrets = [
+		...["code", "code_verifier", "refresh_token", "client_secret", "client_assertion"].map((key) => params.get(key)),
+		options.clientInformation.client_secret,
+		headers.get("Authorization")?.replace(/^\S+\s+/, ""),
+	].filter((secret): secret is string => secret !== null && secret !== undefined);
+	const redact = (message: string) => redactSecrets(message, secrets);
 	const { text, truncated } = await readBodyText(response, MAX_OAUTH_RESPONSE_BYTES);
 	let value: unknown;
 	try {
@@ -260,11 +272,13 @@ async function tokenRequest(
 	if (isObject(value) && typeof value.error === "string") {
 		throw new OAuthError(
 			value.error,
-			typeof value.error_description === "string" ? value.error_description : value.error,
+			redact(typeof value.error_description === "string" ? value.error_description : value.error),
 			typeof value.error_uri === "string" ? value.error_uri : undefined,
 		);
 	}
-	if (!response.ok) throw new OAuthError("server_error", `HTTP ${response.status}: ${errorBodyExcerpt(text)}`);
+	if (!response.ok) {
+		throw new OAuthError("server_error", `HTTP ${response.status}: ${errorBodyExcerpt(redact(text))}`);
+	}
 	if (truncated) throw new Error(`OAuth token response exceeds ${MAX_OAUTH_RESPONSE_BYTES} bytes`);
 	return parseOAuthTokens(value);
 }

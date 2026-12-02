@@ -10,7 +10,7 @@ import {
 	MAX_TURNS_ENV,
 	MAX_TURNS_SUMMARY_ENV,
 	TOOLS_DISABLED_REASON,
-} from "../../../../src/core/max-turns-summary.ts";
+} from "../../../../src/core/subagent/max-turns-summary.ts";
 import { runSingleAgent } from "../../../../src/extensions/subagent/core/run.ts";
 import type { SubagentDetails } from "../../../../src/extensions/subagent/core/types.ts";
 import { childRunEnv, configureChildEnv, turnKillLimit } from "../../../../src/extensions/subagent/env/child-env.ts";

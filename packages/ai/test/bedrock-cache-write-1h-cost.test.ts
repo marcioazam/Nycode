@@ -58,7 +58,7 @@ vi.mock("@aws-sdk/client-bedrock-runtime", () => {
 	};
 });
 
-import { stream as streamBedrock } from "../src/api/bedrock-converse-stream.ts";
+import { stream as streamBedrock } from "../src/api/bedrock/bedrock-converse-stream.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 
 const model = getModel("amazon-bedrock", "us.anthropic.claude-opus-4-8");

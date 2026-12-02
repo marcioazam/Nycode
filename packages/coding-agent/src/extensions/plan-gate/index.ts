@@ -18,12 +18,12 @@
 
 import type { Component } from "@nycode/tui";
 import type { ExtensionAPI, MessageRenderOptions, SessionBoundaryDraft } from "../../core/extensions/types.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
 import { hasSubstitution, splitSegments } from "../_shared/shell/shell-split.ts";
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
 import { isCheckCommand } from "../completion-gate/index.ts";
 import { isSafeCommand } from "../plan-mode/utils.ts";
-import { estadoBg } from "../ui-visual/icons.ts";
+import { estadoBg } from "../transcript-rendering/icons.ts";
 
 type Entry = Record<string, any>;
 export interface GateRecord {

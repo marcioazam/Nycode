@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { assertInternalDependenciesHideDocumentation, parseId } from "../docker/entrypoint.ts";
+import { assertInternalDependenciesHideDocumentation, chownTree } from "../docker/entrypoint.ts";
 
 describe("eval docker entrypoint assertInternalDependenciesHideDocumentation (U10F-001)", () => {
 	function withScope(files: readonly string[], check: (scope: string) => void): void {
@@ -38,28 +38,18 @@ describe("eval docker entrypoint assertInternalDependenciesHideDocumentation (U1
 	});
 });
 
-describe("eval docker entrypoint parseId (S03R1-1)", () => {
-	it("accepts UID/GID 0 for artifact ownership when allowZero is enabled", () => {
-		const env = { NYCODE_EVAL_ARTIFACT_UID: "0", NYCODE_EVAL_ARTIFACT_GID: "0" };
-		expect(parseId("NYCODE_EVAL_ARTIFACT_UID", { allowZero: true, env })).toBe(0);
-		expect(parseId("NYCODE_EVAL_ARTIFACT_GID", { allowZero: true, env })).toBe(0);
-	});
-
-	it("rejects UID/GID 0 for the sandbox user by default", () => {
-		const env = { NYCODE_EVAL_SANDBOX_UID: "0", NYCODE_EVAL_SANDBOX_GID: "0" };
-		expect(() => parseId("NYCODE_EVAL_SANDBOX_UID", { env })).toThrow(/positive integer/);
-		expect(() => parseId("NYCODE_EVAL_SANDBOX_GID", { env })).toThrow(/positive integer/);
-	});
-
-	it("accepts positive integer IDs and rejects empty, negative, or non-integer values", () => {
-		expect(parseId("NYCODE_EVAL_SANDBOX_UID", { env: { NYCODE_EVAL_SANDBOX_UID: "65532" } })).toBe(65532);
-		expect(parseId("NYCODE_EVAL_ARTIFACT_UID", { allowZero: true, env: { NYCODE_EVAL_ARTIFACT_UID: "1000" } })).toBe(
-			1000,
-		);
-		for (const invalid of [undefined, "", " ", "-1", "1.5", "abc", "1e2"]) {
-			expect(() =>
-				parseId("NYCODE_EVAL_ARTIFACT_UID", { allowZero: true, env: { NYCODE_EVAL_ARTIFACT_UID: invalid } }),
-			).toThrow();
+describe("eval docker entrypoint chownTree (U10F-013)", () => {
+	it("re-owns a tree the sandbox user wrote to without following the symlinks it planted", () => {
+		const root = mkdtempSync(join(tmpdir(), "nycode-eval-artifacts-"));
+		try {
+			mkdirSync(join(root, "nested"));
+			writeFileSync(join(root, "nested", "vitest.json"), "{}");
+			// A link to a path that does not exist: chown (which follows links) fails on it, lchown does not.
+			symlinkSync(join(root, "missing-target"), join(root, "planted-link"));
+			const { uid, gid } = statSync(root);
+			expect(() => chownTree(root, uid, gid)).not.toThrow();
+		} finally {
+			rmSync(root, { recursive: true });
 		}
 	});
 });

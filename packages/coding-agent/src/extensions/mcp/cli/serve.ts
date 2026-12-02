@@ -10,8 +10,9 @@ import {
 } from "@nycode/mcp";
 import { APP_NAME, VERSION } from "../../../config.ts";
 import type { ExtensionContext } from "../../../core/extensions/types.ts";
-import { validateMcpServerConfig } from "../../../core/mcp-servers.ts";
+import { validateMcpServerConfig } from "../../../core/mcp/mcp-servers.ts";
 import { type GateHost, gateToolCall } from "../../../core/permissions/gate.ts";
+import { createWriteTool } from "../../../core/tools/file-mutation/write.ts";
 import {
 	createBashTool,
 	createEditTool,
@@ -20,8 +21,7 @@ import {
 	createLsTool,
 	createReadTool,
 } from "../../../core/tools/index.ts";
-import { createWriteTool } from "../../../core/tools/write.ts";
-import { ProjectTrustStore } from "../../../core/trust-manager.ts";
+import { ProjectTrustStore } from "../../../core/trust/trust-manager.ts";
 import { addMcpServerConfig, type LoadedMcpConfig, type McpServerEntry } from "../config.ts";
 
 export interface ServeMcpOptions {

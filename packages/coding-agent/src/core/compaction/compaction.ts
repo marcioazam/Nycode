@@ -26,7 +26,7 @@ import type {
 	Usage,
 } from "@nycode/ai/compat";
 import { completeSimple } from "@nycode/ai/compat";
-import { convertToLlm } from "../messages.ts";
+import { convertToLlm } from "../session/messages.ts";
 import {
 	buildSessionProjection,
 	type CompactionEntry,
@@ -34,21 +34,16 @@ import {
 	type SessionEntry,
 	type SessionProjection,
 	sessionEntryToContextMessages,
-} from "../session-manager.ts";
+} from "../session/session-manager.ts";
+import { combineUsage } from "../session/usage-totals.ts";
 import { sliceHead } from "../tools/truncate.ts";
-import { combineUsage } from "../usage-totals.ts";
 import {
 	buildAlgorithmicSummary,
 	DEFAULT_CHARS_PER_TOKEN,
 	estimateCalibratedCharsPerToken,
 	estimateTokensCalibrated,
 	isRecoverableCompactionError,
-} from "./algorithmic-summary.ts";
-import {
-	extractSummaryCheckpoint,
-	HISTORY_CHECKPOINT_HEADINGS,
-	TURN_PREFIX_CHECKPOINT_HEADINGS,
-} from "./summary-checkpoint.ts";
+} from "./summary/algorithmic-summary.ts";
 import {
 	computeFileLists,
 	createFileOps,
@@ -57,7 +52,12 @@ import {
 	formatFileOperations,
 	SUMMARIZATION_SYSTEM_PROMPT,
 	serializeConversation,
-} from "./utils.ts";
+} from "./summary/summarization-input.ts";
+import {
+	extractSummaryCheckpoint,
+	HISTORY_CHECKPOINT_HEADINGS,
+	TURN_PREFIX_CHECKPOINT_HEADINGS,
+} from "./summary/summary-checkpoint.ts";
 
 // ============================================================================
 // File Operation Tracking

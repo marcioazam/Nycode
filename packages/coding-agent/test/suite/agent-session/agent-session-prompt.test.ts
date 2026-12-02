@@ -12,8 +12,8 @@ import {
 import { Type } from "typebox";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BeforeAgentStartEvent, ExtensionAPI, InputEvent } from "../../../src/core/extensions/index.ts";
-import type { PromptTemplate } from "../../../src/core/prompt-templates.ts";
-import { createSyntheticSourceInfo } from "../../../src/core/source-info.ts";
+import type { PromptTemplate } from "../../../src/core/prompts/prompt-templates.ts";
+import { createSyntheticSourceInfo } from "../../../src/core/resources/source-info.ts";
 import { createTestResourceLoader } from "../../utilities.ts";
 import { createHarness, getMessageText, type Harness } from "../harness.ts";
 
@@ -25,7 +25,7 @@ const processImage = vi.hoisted(() =>
 		hints: [],
 	})),
 );
-vi.mock("../../../src/utils/image-process.ts", () => ({ processImage }));
+vi.mock("../../../src/image/image-process.ts", () => ({ processImage }));
 
 const TINY_PNG_BASE64 =
 	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";

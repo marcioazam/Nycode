@@ -2,23 +2,23 @@
 import assert from "node:assert/strict";
 import { type Component, Container } from "@nycode/tui";
 import { afterEach, beforeEach, test, vi } from "vitest";
-import { coresRecarga, gravarGlobal, parado } from "../../../../src/modes/interactive/avisos/base.ts";
+import { coresRecarga, gravarGlobal, parado } from "../../../../src/modes/interactive/notices/base.ts";
 import {
 	caixaNeutra,
 	compactada,
 	confianca,
 	linhaCompactada,
 	MARCA_CAIXA,
-} from "../../../../src/modes/interactive/avisos/caixa.ts";
-import { blocoErro, causa, retryLinha } from "../../../../src/modes/interactive/avisos/causas.ts";
-import { resumoPt } from "../../../../src/modes/interactive/avisos/compactacao.ts";
+} from "../../../../src/modes/interactive/notices/boxes.ts";
+import { blocoErro, causa, retryLinha } from "../../../../src/modes/interactive/notices/causes.ts";
+import { resumoPt } from "../../../../src/modes/interactive/notices/compaction.ts";
 import {
 	brilhoPonto,
 	chipsAviso,
 	limparTela,
 	recarregado,
 	recarregando,
-} from "../../../../src/modes/interactive/avisos/recarga.ts";
+} from "../../../../src/modes/interactive/notices/reload.ts";
 import { initTheme, theme } from "../../../../src/modes/interactive/theme/theme.ts";
 
 const ANSI = /\x1b\[[0-9;:]*m/g;

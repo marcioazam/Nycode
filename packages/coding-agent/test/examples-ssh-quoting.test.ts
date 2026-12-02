@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import sshExtension from "../examples/extensions/tools/ssh.ts";
 import type { ExtensionAPI, ExtensionToolContext, ToolDefinition } from "../src/core/extensions/types.ts";
-import type { BashOperations } from "../src/core/tools/bash.ts";
+import type { BashOperations } from "../src/core/tools/shell/bash.ts";
 
 describe("examples/extensions/ssh remote shell quoting (S02R3-2)", () => {
 	let baseDir: string;

@@ -5,7 +5,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { parseArgs } from "../../../../src/cli/args.ts";
+import { parseArgs } from "../../../../src/cli/args/args.ts";
 import { markLifecycleRoot } from "../../../../src/core/lifecycle/launch.ts";
 import { type RestartPlan, readRequest, relaunchArgs } from "../../../../src/core/lifecycle/request.ts";
 import {

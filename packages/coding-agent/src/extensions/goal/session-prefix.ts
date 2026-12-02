@@ -11,8 +11,8 @@
 
 import { filterProviderReplayMessages } from "@nycode/agent-core";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import { convertToLlm } from "../../core/messages.ts";
-import { experimentalEnabled } from "../../core/settings-nycode.ts";
+import { convertToLlm } from "../../core/session/messages.ts";
+import { experimentalEnabled } from "../../core/settings/settings-nycode.ts";
 import { type GoalVerdict, parseVerdict, sessionJudgePrompt } from "../_shared/goal/goal-evaluator.ts";
 import { completeInSession, modelOutputLimit } from "../_shared/model/model-complete.ts";
 import { type ActiveGoal, type TokenUsage, usageTokens } from "./session.ts";

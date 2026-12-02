@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryCredentialStore } from "../src/auth/credential-store.ts";
-import { openRouterOAuth } from "../src/auth/oauth/openrouter.ts";
+import { openRouterOAuth } from "../src/auth/oauth/authorization-code/openrouter.ts";
 import { createModels } from "../src/models.ts";
 import { openrouterProvider } from "../src/providers/openrouter.ts";
 

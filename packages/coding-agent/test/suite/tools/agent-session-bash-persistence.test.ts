@@ -3,7 +3,7 @@ import type { AgentTool } from "@nycode/agent-core";
 import { fauxAssistantMessage, fauxToolCall } from "@nycode/ai";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
-import type { BashOperations } from "../../../src/core/tools/bash.ts";
+import type { BashOperations } from "../../../src/core/tools/shell/bash.ts";
 import { createHarness, type Harness } from "../harness.ts";
 
 function getEntryTypes(harness: Harness): string[] {

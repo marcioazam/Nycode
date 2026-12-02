@@ -1,7 +1,7 @@
 import type { AssistantMessage, Usage } from "@nycode/ai/compat";
 import { describe, expect, it } from "vitest";
-import type { SessionEntry } from "../src/core/session-manager.ts";
-import { combineUsage, getTotalSessionUsage } from "../src/core/usage-totals.ts";
+import type { SessionEntry } from "../src/core/session/session-manager.ts";
+import { combineUsage, getTotalSessionUsage } from "../src/core/session/usage-totals.ts";
 
 function usage(total: number, totalFromProvider?: boolean): Usage {
 	return {

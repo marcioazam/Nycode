@@ -13,16 +13,23 @@ import type { AutocompleteProvider, EditorTheme, TUI } from "@nycode/tui";
 import { decodeKittyPrintable, matchesKey, truncateToWidth, visibleWidth } from "@nycode/tui";
 import { getAgentDir } from "../../config.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
-import type { KeybindingsManager } from "../../core/keybindings.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
-import { CustomEditor } from "../../modes/interactive/components/custom-editor.ts";
+import type { KeybindingsManager } from "../../core/keybindings/keybindings.ts";
+import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
+import { CustomEditor } from "../../modes/interactive/components/input-area/custom-editor.ts";
 import { resolveAlias } from "../claude-compat/aliases.ts";
 import { detachAgents, stopAgents } from "../claude-compat/fleet.ts";
 import { cyclePermissionMode } from "../claude-compat/permissions/slot.ts";
 import { VimEngine, type VimMode } from "../claude-compat/vim/engine.ts";
 import { type EditorAction, EditorHost } from "../claude-compat/vim/host.ts";
 import { highlight } from "../claude-compat/vim/render.ts";
-import { anima, assinarQuadro, highlightPeak, lerpRgb, type Rgb3, safeAnsi } from "../ui-visual/motion/motion.ts";
+import {
+	anima,
+	assinarQuadro,
+	highlightPeak,
+	lerpRgb,
+	type Rgb3,
+	safeAnsi,
+} from "../transcript-rendering/motion/motion.ts";
 import { loadScope, PromptHistory, stashStep } from "./history.ts";
 
 export const STATE_PATH = join(getAgentDir(), "ui-state.json");

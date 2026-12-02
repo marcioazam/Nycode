@@ -1,9 +1,9 @@
 import { type ExecFileException, execFile, spawnSync } from "child_process";
 import { existsSync, type FSWatcher, readFileSync, type Stats, statSync, unwatchFile, watchFile } from "fs";
 import { dirname, join, resolve } from "path";
-import { closeWatcher, FS_WATCH_RETRY_DELAY_MS, watchWithErrorHandler } from "../utils/fs-watch.ts";
-import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../utils/git.ts";
-import { cleanGitEnv } from "../utils/safe-git.ts";
+import { closeWatcher, FS_WATCH_RETRY_DELAY_MS, watchWithErrorHandler } from "../fs/fs-watch.ts";
+import { SAFE_INTERNAL_GIT_CONFIG_ARGS } from "../git/git.ts";
+import { cleanGitEnv } from "../git/safe-git.ts";
 
 export type GitPaths = {
 	repoDir: string;

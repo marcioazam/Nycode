@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { stream as streamNycodeMessages } from "../src/api/nycode-messages.ts";
+import { stream as streamNycodeMessages } from "../src/api/nycode/nycode-messages.ts";
 import type { Model } from "../src/types.ts";
-import { isContextOverflow } from "../src/utils/overflow.ts";
-import { isRetryableAssistantError, retryAssistantCall } from "../src/utils/retry.ts";
+import { isContextOverflow } from "../src/utils/errors/overflow.ts";
+import { isRetryableAssistantError, retryAssistantCall } from "../src/utils/retry/retry.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
 import { type HttpSseFaultServer, startHttpSseFaultServer } from "./http-sse-fault-server.ts";
 

@@ -9,9 +9,9 @@
 
 import { Container, Spacer, Text } from "@nycode/tui";
 import type { ToolDefinition } from "../../core/extensions/types.ts";
-import { getTextOutput, replaceTabs, startToolTimer, str, toolTimerText } from "../../core/tools/render-utils.ts";
-import { keyHint } from "../../modes/interactive/components/keybinding-hints.ts";
-import { VisualLinePreview } from "../../modes/interactive/components/visual-truncate.ts";
+import { getTextOutput, replaceTabs, startToolTimer, str, toolTimerText } from "../../core/tools/renderers/format.ts";
+import { VisualLinePreview } from "../../modes/interactive/components/tool-output/visual-truncate.ts";
+import { keyHint } from "../../modes/interactive/components/widgets/keybinding-hints.ts";
 import { CodeHighlighter, type Theme } from "../../modes/interactive/theme/theme.ts";
 import type { CodemodeNestedCall, CodemodeToolDetails } from "./tool.ts";
 

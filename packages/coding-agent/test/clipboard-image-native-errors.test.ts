@@ -11,12 +11,12 @@ vi.mock("@nycode/tui", async (importOriginal) => ({
 		},
 	}),
 }));
-vi.mock("../src/utils/clipboard.ts", () => ({
+vi.mock("../src/clipboard/clipboard.ts", () => ({
 	copyToClipboard: vi.fn(),
 	readClipboardFilePaths: vi.fn(async () => null),
 	readClipboardText,
 }));
-vi.mock("../src/utils/clipboard-command.ts", () => ({ runClipboardCommand: vi.fn(async () => undefined) }));
+vi.mock("../src/clipboard/clipboard-command.ts", () => ({ runClipboardCommand: vi.fn(async () => undefined) }));
 afterEach(() => vi.unstubAllEnvs());
 
 test("native image errors abort paste without reading text or changing the editor", async () => {

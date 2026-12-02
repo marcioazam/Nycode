@@ -7,12 +7,12 @@ import { join } from "node:path";
 import type { TextContent, ToolResultMessage } from "@nycode/ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionToolContext } from "../src/core/extensions/types.ts";
-import { SessionManager } from "../src/core/session-manager.ts";
-import { createBashToolDefinition } from "../src/core/tools/bash.ts";
-import { createEditToolDefinition } from "../src/core/tools/edit.ts";
-import { hasVisibleUnchangedRead, recordRead, recordWrite } from "../src/core/tools/file-read-state.ts";
-import { createReadToolDefinition, READ_UNCHANGED_STUB } from "../src/core/tools/read.ts";
-import { createWriteToolDefinition } from "../src/core/tools/write.ts";
+import { SessionManager } from "../src/core/session/session-manager.ts";
+import { createEditToolDefinition } from "../src/core/tools/file-mutation/edit.ts";
+import { createWriteToolDefinition } from "../src/core/tools/file-mutation/write.ts";
+import { hasVisibleUnchangedRead, recordRead, recordWrite } from "../src/core/tools/read/file-read-state.ts";
+import { createReadToolDefinition, READ_UNCHANGED_STUB } from "../src/core/tools/read/read.ts";
+import { createBashToolDefinition } from "../src/core/tools/shell/bash.ts";
 
 let dir: string;
 let file: string;

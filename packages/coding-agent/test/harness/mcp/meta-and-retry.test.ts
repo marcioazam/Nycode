@@ -10,8 +10,8 @@ import {
 } from "@nycode/mcp";
 import { createInMemoryTransportPair } from "@nycode/mcp/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { FileAuthStorageBackend } from "../../../src/core/auth-storage.ts";
-import { getMcpToolExposure, validateMcpServerConfig } from "../../../src/core/mcp-servers.ts";
+import { FileAuthStorageBackend } from "../../../src/core/auth/auth-storage.ts";
+import { getMcpToolExposure, validateMcpServerConfig } from "../../../src/core/mcp/mcp-servers.ts";
 import { setBypassState } from "../../../src/core/permissions/bypass-state.ts";
 import { gateToolCall, setToolRequiresUserInteraction } from "../../../src/core/permissions/gate.ts";
 import { handleElicitation, validateElicitationUrl } from "../../../src/extensions/mcp/features/elicitation.ts";

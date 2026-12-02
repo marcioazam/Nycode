@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@nycode/ai";
 import { afterEach, describe, expect, it } from "vitest";
 import { clearPermissionPolicyCache } from "../../../src/core/permissions/policy.ts";
-import { InMemorySessionStore } from "../../../src/core/session-store/memory-store.ts";
-import { TranscriptMirrorBatcher } from "../../../src/core/session-store/mirror-batcher.ts";
+import { InMemorySessionStore } from "../../../src/core/session/store/memory-store.ts";
+import { TranscriptMirrorBatcher } from "../../../src/core/session/store/mirror-batcher.ts";
 import { createHarness, getAssistantTexts, getMessageText, getToolResult, type Harness } from "../harness.ts";
 
 describe("Claude Code v2.1.332 audit epic: end-to-end Wave 1-4 behavioral verification (faux offline)", () => {

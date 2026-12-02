@@ -9,13 +9,13 @@
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Type } from "typebox";
-import { ModelRuntime } from "../../coding-agent/src/core/model-runtime.ts";
+import { ModelRuntime } from "../../coding-agent/src/core/models/model-runtime.ts";
 import {
 	closeOpenAICodexWebSocketSessions,
 	getOpenAICodexWebSocketDebugStats,
 	resetOpenAICodexWebSocketDebugStats,
 	stream as streamOpenAICodexResponses,
-} from "../src/api/openai-codex-responses.ts";
+} from "../src/api/openai-codex/openai-codex-responses.ts";
 import { getModel, normalizeContext } from "../src/compat.ts";
 import type { AssistantMessage, Message, Model, Tool, ToolResultMessage, Transport } from "../src/types.ts";
 

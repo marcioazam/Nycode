@@ -6,8 +6,8 @@
  * iTerm2 move o cursor: essa linha fica intacta.
  */
 import { sanitizarTextoPlano } from "../_shared/ui/a11y.ts";
-import { NASCE_MS, nasce } from "../ui-visual/moldura/nasce.ts";
-import { anima } from "../ui-visual/motion/motion.ts";
+import { NASCE_MS, nasce } from "../transcript-rendering/frame/rise-in.ts";
+import { anima } from "../transcript-rendering/motion/motion.ts";
 
 // ponytail: largura do fallback ignora só SGR; texto não-ASCII (largura incerta) fica sem pintura para nunca estourar.
 const visibleWidth = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "").length;

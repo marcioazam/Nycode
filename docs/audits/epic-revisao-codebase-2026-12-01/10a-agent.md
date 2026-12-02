@@ -76,6 +76,16 @@ sem escrever relatório. O estado abaixo foi reconstruído do disco.
 - 2026-12-01 (retomada 2, passo 9): testes de propriedade (`fast-check` resolvível) para `parseProxyEvent` e
   `ensureUniqueToolCallIds`; vermelho de U10A-001 a 009 reproduzido contra a cópia do HEAD; CHANGELOG (Fixed);
   relatório completo. 22 arquivos / 168 testes; biome, tsc simples e estrito, estrutura limpos. Lane concluída.
+- 2026-12-02 (retomada 3, após o reboot da máquina): o trabalho acima está nos commits bf03e74c3 e ab68d66dd
+  (`git status` limpo em `packages/agent`; o merge a2224150a não tocou o pacote). Ripples conferidos no disco:
+  `structure-upstream.txt` já sem a linha (aplicado); `fast-check` ainda fora de `packages/agent/package.json`
+  (pendente, fica com o orquestrador). Herdados: `grep` no plano continua sem linhas. Próximo: reverificar os itens
+  DONE (testes, tsc simples e estrito, biome, imports relativos, estrutura) pelas regras de máquina novas.
+- 2026-12-02 (retomada 3, verificação): sem edição de código nesta retomada. Testes do pacote: 22 arquivos / 168
+  testes passando (saída 0). `tsc --noEmit` simples: saída 0, nenhuma linha. Estrito (passo 9): 0 linhas em
+  `packages/agent` (os erros restantes são de outros caminhos). `biome check --write packages/agent`: "No fixes
+  applied", saída 0. `check-ts-relative-imports`: saída 0. Estrutura: 0 achados para `packages/agent/`. `any` sem
+  comentário, `@ts-ignore`/`@ts-expect-error`, TODO: nenhum. Lane concluída.
 
 ## Inventário
 
@@ -209,7 +219,8 @@ Depois: 0 (comando do passo 9, filtrado para `packages/agent/`). Auditoria das c
 
 - Antes: a linha de base do HEAD não foi registrada pela execução que morreu; o orquestrador mediu 19 arquivos / 146
   testes passando na retomada.
-- Depois: 22 arquivos / 168 testes passando (comando do contrato, ambiente limpo).
+- Depois: 22 arquivos / 168 testes passando (comando do contrato, ambiente limpo); remedido em 2026-12-02 após o
+  reboot, sobre os commits bf03e74c3/ab68d66dd: 22 arquivos / 168 testes passando.
 - Cobertura de linhas (v8, suíte do pacote): agent-loop.ts 99.18, agent.ts 92.61, default-stream-fn.ts 100,
   provider-request/* 100, proxy/proxy-event-parser.ts 100, proxy/stream-proxy.ts 99.17,
   tool-calls/repeated-tool-call-warning.ts 96.66, tool-call-batch.ts 97.97, tool-call-execution.ts 95.52,
@@ -222,9 +233,11 @@ esta unidade.
 
 ## Ripples fora do escopo
 
-- `scripts/ci/lint/structure-upstream.txt` | `packages/agent/src/agent-loop.ts` | (apagar a linha) | o arquivo tem
-  376 linhas; a lista "só encolhe: divida o arquivo, depois apague a linha".
-- `packages/agent/package.json` (fora dos caminhos próprios) | `"devDependencies": {` | acrescentar
+- **aplicado** (conferido em 2026-12-02: a linha não existe mais) | `scripts/ci/lint/structure-upstream.txt` |
+  `packages/agent/src/agent-loop.ts` | (apagar a linha) | o arquivo tem 376 linhas; a lista "só encolhe: divida o
+  arquivo, depois apague a linha".
+- **pendente** (conferido em 2026-12-02: `fast-check` ausente do `package.json`; o orquestrador acrescenta em commit
+  próprio) | `packages/agent/package.json` (fora dos caminhos próprios) | `"devDependencies": {` | acrescentar
   `"fast-check": "4.11.0",` (mesma versão fixa de `packages/coding-agent`) e atualizar `package-lock.json` com
   `npm install --package-lock-only --ignore-scripts` | os dois testes de propriedade novos importam `fast-check`,
   hoje resolvido só pelo hoisting da raiz.

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { createEditTool } from "../src/core/tools/edit.ts";
+import { createEditTool } from "../src/core/tools/file-mutation/edit.ts";
 
-vi.mock("../src/core/tools/edit-diff.ts", async (importOriginal) => {
-	const original = await importOriginal<typeof import("../src/core/tools/edit-diff.ts")>();
+vi.mock("../src/core/tools/file-mutation/edit-diff.ts", async (importOriginal) => {
+	const original = await importOriginal<typeof import("../src/core/tools/file-mutation/edit-diff.ts")>();
 	return {
 		...original,
 		generateEditDiff: () => {

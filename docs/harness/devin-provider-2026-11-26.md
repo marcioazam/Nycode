@@ -74,7 +74,7 @@ Erros (união etiquetada `DevinFailure`, com código, mensagem e trace ID do cor
 "quota exceeded" e <https://app.devin.ai/settings/usage>), `client_version` ("version is out of date", não repetida; com
 identidade CLI vira dica de cota + URL de uso; com a reserva windsurf diz que a identidade de reserva foi recusada e manda
 instalar/logar o Devin CLI), model_unavailable, content_policy, auth (401: renova o JWT uma vez e repete uma vez; depois
-manda rodar `/login devin`), invalid_request (todas não repetidas) e transient (repetida por `packages/ai/src/utils/retry.ts`).
+manda rodar `/login devin`), invalid_request (todas não repetidas) e transient (repetida por `packages/ai/src/utils/retry/retry.ts`).
 Timeout até o primeiro byte: 60 s, separado dos 120 s de inatividade; cancelar antes de começar não envia nada.
 
 Exclusões deliberadas e o motivo: contornar recusas, nova tentativa guardada, escada de temperatura, prompts de sistema

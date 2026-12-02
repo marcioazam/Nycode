@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sanitizeErrorText } from "@nycode/ai";
 import type { ToolCallEventResult } from "../../core/extensions/types.ts";
-import { escapeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
+import { escapeSystemReminderTags } from "../../text/sanitize-invisible.ts";
 import { claudeToolAliases } from "../_shared/rules/claude-tool-names.ts";
 import type { PathAnchors } from "../_shared/rules/path-rules.ts";
 import { errorMessage, isRecord } from "../_shared/util/values.ts";

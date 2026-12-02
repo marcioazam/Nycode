@@ -24,9 +24,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type AssistantMessage, isContextOverflow, isRetryableAssistantError } from "@nycode/ai";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
 import { userConfigDir } from "../_shared/settings/config-dir.ts";
-import { barraOitavos } from "../ui-visual/motion/motion.ts";
+import { barraOitavos } from "../transcript-rendering/motion/motion.ts";
 
 type Entry = Record<string, any>;
 export type Decision =

@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getBuiltinResourcesRoot } from "../../../src/core/builtin-resources.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
+import { getBuiltinResourcesRoot } from "../../../src/core/resources/builtin-resources.ts";
 import { ralphStopMatchers } from "../../../src/extensions/hooks/bridge/ralph-stop.ts";
 import { registerStopEvents } from "../../../src/extensions/hooks/bridge/stop-events.ts";
 import type { HookCommand } from "../../../src/extensions/hooks/config.ts";

@@ -1,7 +1,7 @@
 import { type AuthType, type CredentialStore, InMemoryCredentialStore } from "@nycode/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AuthStorage } from "../src/core/auth-storage.ts";
-import { ModelRuntime } from "../src/core/model-runtime.ts";
+import { AuthStorage } from "../src/core/auth/auth-storage.ts";
+import { ModelRuntime } from "../src/core/models/model-runtime.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 

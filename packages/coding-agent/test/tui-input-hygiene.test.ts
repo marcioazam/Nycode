@@ -2,13 +2,13 @@
 // secrets are not echoed, and OSC notifications pass through tmux.
 import { setKeybindings, type TUI } from "@nycode/tui";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
 import { criarNotificador, tmuxPassthrough } from "../src/extensions/notify/notificar.ts";
-import { ExtensionSelectorComponent } from "../src/modes/interactive/components/extension-selector.ts";
-import { LoginDialogComponent } from "../src/modes/interactive/components/login-dialog.ts";
+import { ExtensionSelectorComponent } from "../src/modes/interactive/components/extension-dialogs/extension-selector.ts";
+import { LoginDialogComponent } from "../src/modes/interactive/components/login/login-dialog.ts";
 import { InteractiveMode } from "../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 initTheme("dark");
 

@@ -1,9 +1,9 @@
 import { setKeybindings } from "@nycode/tui";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { KeybindingsManager } from "../src/core/keybindings.ts";
-import { ThinkingSelectorComponent } from "../src/modes/interactive/components/thinking-selector.ts";
+import { KeybindingsManager } from "../src/core/keybindings/keybindings.ts";
+import { ThinkingSelectorComponent } from "../src/modes/interactive/components/model-selectors/thinking-selector.ts";
 import { initTheme } from "../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../src/utils/ansi.ts";
+import { stripAnsi } from "../src/text/ansi.ts";
 
 describe("thinking selector", () => {
 	beforeAll(() => {

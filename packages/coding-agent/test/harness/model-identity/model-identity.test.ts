@@ -1,12 +1,12 @@
 // experimental.modelIdentity: dynamic `model` section with provider/id; the static prefix never changes.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { BeforeAgentStartEvent, ExtensionAPI, ExtensionContext } from "../../../src/core/extensions/types.ts";
-import type { Settings } from "../../../src/core/settings-schema.ts";
 import {
 	buildSystemPrompt,
 	normalizeBuildSystemPromptOptions,
 	SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
-} from "../../../src/core/system-prompt.ts";
+} from "../../../src/core/prompts/system-prompt.ts";
+import type { Settings } from "../../../src/core/settings/settings-schema.ts";
 import modelIdentityExtension from "../../../src/extensions/model-identity/index.ts";
 
 type Handler = (event: BeforeAgentStartEvent, ctx: ExtensionContext) => unknown;

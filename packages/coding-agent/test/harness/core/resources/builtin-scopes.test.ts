@@ -4,17 +4,17 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONFIG_DIR_NAME } from "../../../../src/config.ts";
-import { RESOURCES_MARKER } from "../../../../src/core/builtin-resources.ts";
 import type { ExtensionAPI, ExtensionContext } from "../../../../src/core/extensions/types.ts";
+import { RESOURCES_MARKER } from "../../../../src/core/resources/builtin-resources.ts";
 import { parseCommandFile } from "../../../../src/extensions/_shared/commands/command-file.ts";
+import { collectCommands, commandDirs, expandCommand } from "../../../../src/extensions/claude-commands/expand.ts";
 import claudeRulesExtension from "../../../../src/extensions/claude-rules/index.ts";
 import { agentOmitsClaudeMd } from "../../../../src/extensions/claude-rules/omit-claude-md.ts";
-import { collectCommands, commandDirs, expandCommand } from "../../../../src/extensions/commands/expand.ts";
 import {
 	discoverableSkillPaths,
 	shadowingSkillPaths,
 	skillDirs,
-} from "../../../../src/extensions/skills-compat/index.ts";
+} from "../../../../src/extensions/claude-skills/index.ts";
 import { discoverAgents } from "../../../../src/extensions/subagent/registry/agents.ts";
 import { createResourcesFixture, type ResourcesFixture } from "./fixture.ts";
 

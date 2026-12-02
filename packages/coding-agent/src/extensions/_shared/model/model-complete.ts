@@ -27,7 +27,7 @@ import type {
 	ThinkingLevel,
 	Usage,
 } from "@nycode/ai";
-import { ModelRuntime } from "../../../core/model-runtime.ts";
+import { ModelRuntime } from "../../../core/models/model-runtime.ts";
 
 /** The completion backend: model + context -> assistant message. Overridable for tests. */
 export type CompleteFn = (

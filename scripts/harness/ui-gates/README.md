@@ -26,7 +26,7 @@ nycode tenta carregar e a sessão cai antes de abrir. Use um diretório só com 
 
 | Antigo | Novo / motivo |
 | --- | --- |
-| 1 ui + cobertura | `vitest --coverage` nos testes de `test/harness/extensions/ui`, cobertura de linhas ≥ 80 em cada arquivo de `src/extensions/ui/` (1b: o mesmo para `ui-visual`) |
+| 1 ui + cobertura | `vitest --coverage` nos testes de `test/harness/extensions/ui`, cobertura de linhas ≥ 80 em cada arquivo de `src/extensions/ui/` (1b: o mesmo para `transcript-rendering`) |
 | 2 patches da tarefa | rewind-tree, todo-collapse e notify-focus são extensões do core: testes de `git-checkpoint`, `todo`, `notify` (a extensão única de avisos, som e notificação) com cobertura ≥ 80 nos arquivos de cada extensão |
 | 3 nycode, todos os testes | `vitest --run test/harness` (pacote coding-agent inteiro de harness) |
 | 4 hud | removido: claude-hud é dependência externa do dono; os testes dele migram na F8 (R13/R14) |
@@ -55,5 +55,5 @@ nycode tenta carregar e a sessão cai antes de abrir. Use um diretório só com 
 `terminal-sota/e2e.sh`: mesmos 8 passos, apontando para o binário do repo, com HOME, agent dir, sessões e repositório
 git em `mktemp`.
 
-Enquanto a extensão `ui`, `ui-visual` e o tema não estiverem no core (ramo `mig/f7-ui`), os checks que dependem deles
+Enquanto a extensão `ui`, `transcript-rendering` e o tema não estiverem no core (ramo `mig/f7-ui`), os checks que dependem deles
 falham com "esperado: falta F7 ui".

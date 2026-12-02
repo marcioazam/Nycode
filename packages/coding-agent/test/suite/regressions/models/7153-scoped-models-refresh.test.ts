@@ -1,11 +1,11 @@
 import type { Api, Model, ModelsRefreshResult } from "@nycode/ai";
 import { setKeybindings, type TUI } from "@nycode/tui";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { KeybindingsManager } from "../../../../src/core/keybindings.ts";
-import type { ScopedModelsSelectorComponent } from "../../../../src/modes/interactive/components/scoped-models-selector.ts";
+import { KeybindingsManager } from "../../../../src/core/keybindings/keybindings.ts";
+import type { ScopedModelsSelectorComponent } from "../../../../src/modes/interactive/components/model-selectors/scoped-models-selector.ts";
 import { InteractiveMode } from "../../../../src/modes/interactive/interactive-mode.ts";
 import { initTheme } from "../../../../src/modes/interactive/theme/theme.ts";
-import { stripAnsi } from "../../../../src/utils/ansi.ts";
+import { stripAnsi } from "../../../../src/text/ansi.ts";
 import { createHarness, type Harness } from "../../harness.ts";
 
 const showModelsSelector = Reflect.get(InteractiveMode.prototype, "showModelsSelector") as (this: object) => void;

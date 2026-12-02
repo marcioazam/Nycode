@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Image, type TuiMouseEvent, type TuiMouseEventResult } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { ToolExecutionComponent } from "../../modes/interactive/components/tool-execution.ts";
+import { ToolExecutionComponent } from "../../modes/interactive/components/tool-output/tool-execution.ts";
 import { instalarFundo } from "./fundo.ts";
 
 const EXT: Record<string, string> = {

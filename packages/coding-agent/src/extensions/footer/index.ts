@@ -11,9 +11,9 @@
  */
 import { truncateToWidth } from "@nycode/tui";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
-import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { resolveNycodeSettings } from "../../core/settings/settings-nycode.ts";
 import { movimento, noColor } from "../_shared/ui/a11y.ts";
-import { assinarQuadro } from "../ui-visual/motion/motion.ts";
+import { assinarQuadro } from "../transcript-rendering/motion/motion.ts";
 import { statsLine } from "./stats.ts";
 
 const rgbDe = (ansi: string | undefined) =>
