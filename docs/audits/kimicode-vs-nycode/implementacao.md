@@ -92,7 +92,7 @@ Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 - [ ] 15. K09: fixtures de protocolo e guarda de prefixo
 - [ ] 16. K08: RPC com promptId, wait e golden
 - [ ] 17. Gate, revisão e PR A3
-- [ ] 18. Medir incidência dos achados B
+- [x] 18. Medir incidência dos achados B ([medicao.md](medicao.md): seguem 19, 23 item 1 e 24)
 - [ ] 19. PR própria para cada B aprovado
 - [ ] 20. Rodadas s10 dos B com aprovação do dono
 - [ ] 21. Revisão do plano inteiro (plan-reviewer)

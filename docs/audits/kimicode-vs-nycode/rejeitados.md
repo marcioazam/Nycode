@@ -88,3 +88,4 @@ Decididos ao revalidar o backlog contra a `main` `fc8d22a68` ([implementacao.md]
 | 14 item 4 (modelo por variável de ambiente) | `--model` cobre CI; o próprio achado manda descartar nesse caso | `packages/coding-agent/src/cli/args.ts` |
 | 04 item 3, parte `team` | o nycode não tem modo `team`; a parte plano × goal já está na `main` | `packages/coding-agent/src/extensions/plan-mode/index.ts:296-298` |
 | PR #474 (achado 01) | fechada sem merge: o #465 implementou o achado de forma mais completa | `packages/coding-agent/src/core/tools/edit.ts:264`, `read.ts:173` |
+| 06, 07 item 1, 13 item 3, 16 itens 2-3, 17 item 2, 18, 20 itens 2-3, 21, 22, 23 item 2, 25, 26, 27 | incidência abaixo do critério nas sessões reais, ou risco (22), ou fora de custo e acerto (27) | [medicao.md](medicao.md) |
