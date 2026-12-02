@@ -34,12 +34,12 @@ describe("observed context ceiling (K12 item 1)", () => {
 		while (dirs.length > 0) rmSync(dirs.pop() as string, { recursive: true, force: true });
 	});
 
-	async function open(sessionManager: SessionManager): Promise<Harness> {
+	async function open(sessionManager: SessionManager, contextWindow = 200_000): Promise<Harness> {
 		const harness = await createHarness({
 			sessionManager,
 			// Named like the built-in so the central cap for extension tools leaves its big result alone.
 			tools: [bigReadTool],
-			models: [{ id: "faux-1", contextWindow: 200_000, maxTokens: 4096 }],
+			models: [{ id: "faux-1", contextWindow, maxTokens: 4096 }],
 			settings: { compaction: { keepRecentTokens: 1, reserveTokens: 16_384 } },
 			extensionFactories: [
 				(nycode) => {
@@ -113,6 +113,22 @@ describe("observed context ceiling (K12 item 1)", () => {
 		const reopened = await open(SessionManager.open(file as string));
 		const third = await runWithBigToolResult(reopened, "third ok");
 		expect(third.slice(0, 3)).toEqual(["request", "compaction:threshold", "request"]);
+	});
+
+	it("records no ceiling when the rejected request was already at or above the declared window", async () => {
+		const harness = await open(SessionManager.inMemory(), 50_000);
+		harness.setResponses([
+			() =>
+				fauxAssistantMessage("", { stopReason: "error", errorMessage: OVERFLOW, timestamp: Date.now() + 10_000 }),
+		]);
+		harness.appendResponses([() => fauxAssistantMessage("recovered", { timestamp: Date.now() + 10_000 })]);
+		await harness.session.prompt(BIG_PROMPT);
+
+		expect(getAssistantTexts(harness).at(-1)).toBe("recovered");
+		const ceilings = harness.sessionManager
+			.getEntries()
+			.filter((entry) => entry.type === "custom" && entry.customType === OBSERVED_CEILING_ENTRY);
+		expect(ceilings).toHaveLength(0);
 	});
 
 	it("keeps the lower observation and ignores a higher or non-informative one", () => {

@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { ENV_AGENT_DIR } from "../src/config.ts";
+import { formatNoModelsAvailableMessage } from "../src/core/auth-guidance.ts";
 import { createAgentSession } from "../src/core/sdk.ts";
 import { SessionManager } from "../src/core/session-manager.ts";
 
@@ -91,6 +92,32 @@ describe("resuming a session whose model is no longer available (K07 item 2)", (
 		session.dispose();
 	});
 
+	it("side questions and manual compaction also refuse with /model guidance", async () => {
+		const root = tempDir();
+		const agentDir = join(root, "agent");
+		writeAgentDir(agentDir);
+		const sessionManager = SessionManager.inMemory();
+		seedRetiredModelSession(sessionManager);
+
+		const { session } = await createAgentSession({ cwd: root, agentDir, sessionManager });
+		expect(session.model).toBeUndefined();
+
+		const sideQuestion = await session.completeSideQuestion("what now?").then(
+			() => undefined,
+			(e: Error) => e,
+		);
+		expect(sideQuestion?.message).toMatch(/No model selected/);
+		expect(sideQuestion?.message).toContain("/model");
+
+		const compaction = await session.compact().then(
+			() => undefined,
+			(e: Error) => e,
+		);
+		expect(compaction?.message).toMatch(/No model selected/);
+		expect(compaction?.message).toContain("/model");
+		session.dispose();
+	});
+
 	it("print mode writes the message to stderr and exits 1", async () => {
 		const root = tempDir();
 		const agentDir = join(root, "agent");
@@ -123,6 +150,8 @@ describe("resuming a session whose model is no longer available (K07 item 2)", (
 		});
 
 		expect(stderr).toContain(MESSAGE);
+		// The retired-model message replaces the generic login guidance; it must not print both.
+		expect(stderr).not.toContain(formatNoModelsAvailableMessage());
 		expect(code).toBe(1);
 	}, 60_000);
 });

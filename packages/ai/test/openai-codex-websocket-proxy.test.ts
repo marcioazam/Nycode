@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeOpenAICodexWebSocketSessions, stream } from "../src/api/openai-codex-responses.ts";
 import type { Model } from "../src/types.ts";
 import { normalizeContext } from "../src/utils/transcript.ts";
@@ -46,7 +46,7 @@ const model: Model<"openai-codex-responses"> = {
 };
 
 /** Runs one WebSocket turn against a mock socket and returns the init the client passed to it. */
-async function connectInit(proxyUrl: string): Promise<{ proxy?: string } | undefined> {
+async function connectInit(proxyUrl: string, options: { bun?: boolean } = {}): Promise<{ proxy?: string } | undefined> {
 	for (const key of PROXY_KEYS) delete process.env[key];
 	process.env.HTTPS_PROXY = proxyUrl;
 	let captured: { proxy?: string } | undefined;
@@ -90,7 +90,9 @@ async function connectInit(proxyUrl: string): Promise<{ proxy?: string } | undef
 
 	vi.stubGlobal("WebSocket", MockWebSocket);
 	const context = normalizeContext({ messages: [{ role: "user", content: "hi", timestamp: 1 }] });
-	await stream(model, context, { apiKey: makeJwt(), sessionId: "sess_proxy" }).result();
+	// The Bun path subclasses the global WebSocket and is not cached when an explicit env is passed.
+	const env = options.bun ? { HTTPS_PROXY: proxyUrl } : undefined;
+	await stream(model, context, { apiKey: makeJwt(), sessionId: "sess_proxy", env }).result();
 	return captured;
 }
 
@@ -105,5 +107,29 @@ describe("Codex WebSocket proxy selection", () => {
 		const init = await connectInit("socks5://proxy.example:1080");
 		expect(init).toBeDefined();
 		expect(init?.proxy).toBeUndefined();
+	});
+
+	describe("under Bun (WebSocket subclass sets the proxy option)", () => {
+		const versions = process.versions as Record<string, string | undefined>;
+		const hadBun = "bun" in versions;
+		const originalBun = versions.bun;
+		beforeEach(() => {
+			Object.defineProperty(process.versions, "bun", { value: "1.0.0", configurable: true, writable: true });
+		});
+		afterEach(() => {
+			if (hadBun) Object.defineProperty(process.versions, "bun", { value: originalBun, configurable: true });
+			else delete versions.bun;
+		});
+
+		it("forwards an HTTP proxy URL as the proxy option", async () => {
+			const init = await connectInit("http://proxy.example:8080", { bun: true });
+			expect(init?.proxy).toBe("http://proxy.example:8080/");
+		});
+
+		it("omits the proxy option for a SOCKS5 proxy, which Bun cannot use", async () => {
+			const init = await connectInit("socks5://proxy.example:1080", { bun: true });
+			expect(init).toBeDefined();
+			expect(init?.proxy).toBeUndefined();
+		});
 	});
 });
