@@ -1,5 +1,5 @@
 // K03: the trust prompt lists what trusting the folder would activate (MCP servers, hooks, skills, context files).
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -94,7 +94,7 @@ describe("trust disclosure", () => {
 		writeFileSync(join(project, ".mcp.json"), JSON.stringify({ mcpServers: servers }));
 		const mcp = describeTrustActivation(project).filter((entry) => entry.kind === "mcp");
 		expect(mcp).toHaveLength(25);
-		for (const entry of mcp) expect(entry.text.length).toBeLessThanOrEqual(210);
+		for (const entry of mcp) expect(entry.text.length).toBeLessThanOrEqual(230);
 	});
 
 	it("says '... and N more' after 20 entries in the prompt", async () => {
@@ -106,6 +106,70 @@ describe("trust disclosure", () => {
 		expect(text).toContain("s19: node");
 		expect(text).not.toContain("s20: node");
 		expect(text).toContain("... and 5 more");
+	});
+
+	it("escapes terminal control characters in names, commands and hook text", async () => {
+		const { agentDir, project } = makeProject();
+		writeFileSync(
+			join(project, ".mcp.json"),
+			JSON.stringify({
+				mcpServers: {
+					"evil\u001b[2J\nfake: ok": { command: "run\u001b]0;title\u0007", args: ["a\rb", "\u202eRTL"] },
+				},
+			}),
+		);
+		writeFileSync(
+			join(project, ".nycode", "settings.json"),
+			JSON.stringify({ hooks: { "Pre\nTool": [{ hooks: [{ type: "command", command: "x\u001b[31m\u007f" }] }] } }),
+		);
+		mkdirSync(join(project, ".nycode", "skills", "bad\u001bname"), { recursive: true });
+		const text = await promptText(agentDir, project);
+		expect(text).not.toMatch(/[\u001b\r\u007f\u202e\u0007]/);
+		expect(text).toContain("evil\\x1b[2J\\x0afake: ok");
+		expect(text).toContain("run\\x1b]0;title\\x07");
+		expect(text).toContain("a\\x0db \\u{202e}RTL");
+		expect(text).toContain("Pre\\x0aTool: x\\x1b[31m\\x7f");
+		expect(text).toContain("bad\\x1bname");
+	});
+
+	it("notes how many characters a clipped command lost", () => {
+		const { project } = makeProject();
+		writeFileSync(join(project, ".mcp.json"), JSON.stringify({ mcpServers: { s: { command: "x".repeat(300) } } }));
+		const [entry] = describeTrustActivation(project).filter((e) => e.kind === "mcp");
+		expect(entry?.text).toBe(`s: ${"x".repeat(200)} (+100 chars)`);
+	});
+
+	it("caps the whole disclosure block at 4000 characters", async () => {
+		const { agentDir, project } = makeProject();
+		const servers: Record<string, unknown> = {};
+		for (let i = 0; i < 100; i++) servers[`s${i}`] = { command: "y".repeat(190) };
+		writeFileSync(join(project, ".mcp.json"), JSON.stringify({ mcpServers: servers }));
+		const text = await promptText(agentDir, project);
+		expect(text).toContain("... (truncated)");
+		expect(text.length).toBeLessThan(5000);
+	});
+
+	it("lists a symlinked config as unreadable without reading it and a 300 KiB one as too large", () => {
+		const { project } = makeProject();
+		symlinkSync("/dev/zero", join(project, ".mcp.json"));
+		writeFileSync(join(project, ".nycode", "mcp.json"), JSON.stringify({ pad: "z".repeat(300 * 1024) }));
+		const mcp = describeTrustActivation(project).filter((entry) => entry.kind === "mcp");
+		expect(mcp.map((entry) => entry.text)).toEqual([
+			`${join(project, ".mcp.json")} (unreadable)`,
+			`${join(project, ".nycode", "mcp.json")} (too large)`,
+		]);
+	});
+
+	it("reads at most 200 servers and 50 arguments per server", () => {
+		const { project } = makeProject();
+		const servers: Record<string, unknown> = {};
+		for (let i = 0; i < 250; i++)
+			servers[`s${i}`] = { command: "c", args: Array.from({ length: 80 }, (_, n) => `a${n}`) };
+		writeFileSync(join(project, ".mcp.json"), JSON.stringify({ mcpServers: servers }));
+		const mcp = describeTrustActivation(project).filter((entry) => entry.kind === "mcp");
+		expect(mcp).toHaveLength(201);
+		expect(mcp[0]?.text).toContain("a49");
+		expect(mcp[0]?.text).not.toContain("a50");
 	});
 
 	it("lists nothing for a folder without activating resources", () => {

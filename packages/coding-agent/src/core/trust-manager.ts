@@ -1,5 +1,17 @@
 import { createHash } from "node:crypto";
-import { type Dirent, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import {
+	closeSync,
+	constants,
+	type Dirent,
+	existsSync,
+	fstatSync,
+	mkdirSync,
+	openSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	statSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import lockfile from "proper-lockfile";
@@ -377,53 +389,106 @@ const TRUST_CONFIG_CONTEXT_ENTRIES = TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES.fi
 const isObject = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
-const clip = (text: string): string =>
-	text.length > MAX_ACTIVATION_TEXT ? `${text.slice(0, MAX_ACTIVATION_TEXT)}...` : text;
+/** Escapes control (Cc) and format (Cf: bidi, zero-width) characters so repo text cannot drive the terminal. */
+export function escapeControlChars(text: string): string {
+	return text.replace(/[\p{Cc}\p{Cf}]/gu, (char) => {
+		const code = char.codePointAt(0) ?? 0;
+		return code <= 0xff ? `\\x${code.toString(16).padStart(2, "0")}` : `\\u{${code.toString(16)}}`;
+	});
+}
 
-/** The file as a JSON object: undefined when absent, null when unreadable or not an object. */
-function readJsonObject(file: string): Record<string, unknown> | null | undefined {
-	if (!existsSync(file)) return undefined;
+/** Clips repo-controlled text to MAX_ACTIVATION_TEXT characters (noting how many were cut), then escapes it. */
+const clip = (text: string): string =>
+	escapeControlChars(
+		text.length > MAX_ACTIVATION_TEXT
+			? `${text.slice(0, MAX_ACTIVATION_TEXT)} (+${text.length - MAX_ACTIVATION_TEXT} chars)`
+			: text,
+	);
+
+const MAX_CONFIG_BYTES = 256 * 1024;
+/** Entries read per config file (servers, hooks) and arguments per server, before anything is mapped. */
+const MAX_CONFIG_ENTRIES = 200;
+const MAX_SERVER_ARGS = 50;
+
+/**
+ * The file as a JSON object: undefined when absent, null when unreadable (symlink, special file, bad JSON, not an
+ * object), "too-large" past MAX_CONFIG_BYTES. Opened O_NOFOLLOW|O_NONBLOCK and checked with fstat before reading,
+ * so a symlink to /dev/zero or a FIFO is never read.
+ */
+function readJsonObject(file: string): Record<string, unknown> | null | undefined | "too-large" {
+	let fd: number;
 	try {
-		const parsed: unknown = JSON.parse(stripBom(readFileSync(file, "utf-8")));
+		fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : null;
+	}
+	try {
+		const stat = fstatSync(fd);
+		if (!stat.isFile()) return null;
+		if (stat.size > MAX_CONFIG_BYTES) return "too-large";
+		const parsed: unknown = JSON.parse(stripBom(readFileSync(fd, "utf-8")));
 		return isObject(parsed) ? parsed : null;
 	} catch {
 		return null;
+	} finally {
+		closeSync(fd);
 	}
+}
+
+/** "<file> (unreadable)" or "<file> (too large)" for a config that cannot be listed, else undefined. */
+function unlistable(file: string, json: ReturnType<typeof readJsonObject>, badShape: boolean): string | undefined {
+	if (json === "too-large") return `${clip(file)} (too large)`;
+	if (json === null || badShape) return `${clip(file)} (unreadable)`;
+	return undefined;
 }
 
 function describeMcpFile(file: string, out: TrustActivationEntry[]): void {
 	const json = readJsonObject(file);
 	if (json === undefined) return;
-	if (json === null || (json.mcpServers !== undefined && !isObject(json.mcpServers))) {
-		out.push({ kind: "mcp", text: `${file} (unreadable)` });
+	const bad = unlistable(file, json, isObject(json) && json.mcpServers !== undefined && !isObject(json.mcpServers));
+	if (bad !== undefined) {
+		out.push({ kind: "mcp", text: bad });
 		return;
 	}
-	for (const [name, server] of Object.entries(json.mcpServers ?? {})) {
+	const servers = isObject(json) && isObject(json.mcpServers) ? Object.entries(json.mcpServers) : [];
+	for (const [name, server] of servers.slice(0, MAX_CONFIG_ENTRIES)) {
 		if (!isObject(server)) continue;
-		const args = Array.isArray(server.args) ? server.args.map(String) : [];
+		const args = Array.isArray(server.args) ? server.args.slice(0, MAX_SERVER_ARGS).map(String) : [];
 		const launch =
 			typeof server.command === "string"
 				? [server.command, ...args].join(" ")
 				: typeof server.url === "string"
 					? server.url
 					: undefined;
-		if (launch !== undefined) out.push({ kind: "mcp", text: `${name}: ${clip(launch)}` });
+		if (launch !== undefined) out.push({ kind: "mcp", text: `${clip(name)}: ${clip(launch)}` });
+	}
+	if (servers.length > MAX_CONFIG_ENTRIES) {
+		out.push({ kind: "mcp", text: `${clip(file)}: ${servers.length - MAX_CONFIG_ENTRIES} more servers not listed` });
 	}
 }
 
 function describeHookFile(file: string, out: TrustActivationEntry[]): void {
 	const json = readJsonObject(file);
 	if (json === undefined) return;
-	if (json === null || (json.hooks !== undefined && !isObject(json.hooks))) {
-		out.push({ kind: "hook", text: `${file} (unreadable)` });
+	const bad = unlistable(file, json, isObject(json) && json.hooks !== undefined && !isObject(json.hooks));
+	if (bad !== undefined) {
+		out.push({ kind: "hook", text: bad });
 		return;
 	}
-	for (const [event, matchers] of Object.entries(json.hooks ?? {})) {
+	let listed = 0;
+	for (const [event, matchers] of Object.entries(isObject(json) && isObject(json.hooks) ? json.hooks : {})) {
 		for (const matcher of Array.isArray(matchers) ? matchers : []) {
 			for (const hook of isObject(matcher) && Array.isArray(matcher.hooks) ? matcher.hooks : []) {
 				if (!isObject(hook)) continue;
+				if (listed++ >= MAX_CONFIG_ENTRIES) {
+					out.push({ kind: "hook", text: `${clip(file)}: more hooks not listed` });
+					return;
+				}
 				const what = [hook.command, hook.url, hook.prompt, hook.name].find((value) => typeof value === "string");
-				out.push({ kind: "hook", text: `${event}: ${clip(typeof what === "string" ? what : String(hook.type))}` });
+				out.push({
+					kind: "hook",
+					text: `${clip(event)}: ${clip(typeof what === "string" ? what : String(hook.type))}`,
+				});
 			}
 		}
 	}
@@ -437,7 +502,7 @@ function describeSkills(rootDir: string, out: TrustActivationEntry[]): void {
 		} catch {
 			continue;
 		}
-		for (const name of names) out.push({ kind: "skill", text: join(parent, name) });
+		for (const name of names) out.push({ kind: "skill", text: clip(join(parent, name)) });
 	}
 }
 
