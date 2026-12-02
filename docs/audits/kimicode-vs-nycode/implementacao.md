@@ -81,6 +81,15 @@ Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
   (code review da A3, achado 2). Só conta como token inteiro o caractere a partir de U+0800, para não inflar texto
   acentuado em pt-BR.
 
+- 07 item 2, revisão de TUI: o rodapé embutido mostra `no-model`, mas a UI padrão usa a linha de status da extensão
+  `footer`, que mostra `?` sem modelo (`resources/statusline/calm-statusline.mjs:246`). A linha de status não muda
+  nesta PR: mudança visual só a pedido do dono. O aviso `is no longer available; choose one with /model` aparece na
+  abertura e cobre o caso.
+- 13 item 2, revisão de TUI: a nota `[... N characters omitted; full output saved to <path>]` fica entre as duas
+  pontas; o card recolhido pode não mostrá-la. O modelo recebe o texto inteiro; só a visão recolhida é afetada.
+- 03, revisão de TUI: a borda do prompt de trust sai colorida com `NO_COLOR=1`, porque o prompt aparece antes do tema
+  carregar. O problema é anterior a esta PR e fica fora dela.
+
 ## Testes existentes com contrato alterado (PR A1)
 
 O `doces-ou-travessuras` (`--base origin/main`) apontou 3 TRAVESSURA e 2 REVIEW; todos são mudança de contrato pedida
