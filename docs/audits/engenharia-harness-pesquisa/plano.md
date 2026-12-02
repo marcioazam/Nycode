@@ -50,14 +50,18 @@ Cada lane tem a própria worktree e a própria branch (`hs/<id>`).
 - Vale só na sessão principal interativa (a mesma condição que `bash-main-guard` usa para encurtar a espera) e só com a chave ligada.
 - Quando a espera expira e o run continua rodando: o run passa a ser aguardado (`setAwaited`) e a resposta diz que o término abre um turno e que não é para repetir `run wait`.
 - Fora disso, a saída e o estado do run não mudam.
+- Só arma runs de shell. Num registro de agente a marca de aguardado não é o que abre o turno, então a resposta fica como hoje.
+- Limites herdados de `await: true`: um run parado pelo teto de log não abre turno, e depois de 8 despertares seguidos sem entrada do usuário o aviso chega sem abrir turno.
 - O bench não mede isto: ele roda sem interface, onde a espera não é encurtada. A prova vem das sessões reais, repetindo a medição de `medicao.md` depois de ligar a chave.
 
 ### B: aviso de troca de modelo
 
 - Função pura em `core/cache-stats.ts`: devolve os tokens de prompt que o próximo pedido relê sem cache, ou nada.
-- Devolve nada quando: a última resposta é do mesmo modelo, o cache já expirou, o provedor não informou cache ou o valor está abaixo do piso de ruído.
-- O texto entra na linha de status que a troca já mostra (`Model: ...`). Não há confirmação nem tela nova.
+- O estado vem do `scan()` que o arquivo já usa para medir falhas de cache: compactação, resumo de ramo e edição de contexto zeram o estado; mensagem com uso zero é ignorada; o aquecedor de cache conta como pedido.
+- Devolve nada quando: o último pedido é do mesmo modelo, o cache já expirou (5 min), o provedor nunca informou cache ou o valor está abaixo do piso de ruído.
+- O texto entra na linha de status que a troca já mostra, nos três caminhos: `/model`, o seletor e Ctrl+P. Exemplo: `Model: claude-x · ~182k tokens uncached on the next request`. Não há confirmação nem tela nova.
 - Sem chave de configuração: é só informação e não muda o que o agente faz.
+- Limite: com retenção de 1 h no provedor o cache pode estar quente depois dos 5 min, e aí o aviso não aparece.
 
 ## Validação
 
@@ -69,16 +73,34 @@ Cada lane tem a própria worktree e a própria branch (`hs/<id>`).
 
 A unidade C (subir o esforço para `high` depois de N checagens falhas, chave `harness.effortSandwich.escalateAfter`) estava na onda 2. Ela foi implementada e testada, e saiu antes da integração: o replay nos traces guardados mostrou que o gatilho quase nunca dispara nas execuções que falham. A chave foi removida da unidade S. O código fica no commit local `c74dd13c2` (branch `hs/c`), fora do PR.
 
+## Revisão antes do gate
+
+Duas revisões somente leitura sobre o diff integrado (`code-reviewer` e `tui-design-reviewer`, que renderizou a TUI em tmux a 80 e 48 colunas sem chamar provedor). Todos os achados foram aceitos e corrigidos em `811e1bb95` e `5c5972780`.
+
+| Achado | Onde | Correção |
+|:-|:-|:-|
+| `run` importava a extensão irmã `bash-main-guard`; a regra de fronteiras reprovava | `extensions/run/tool.ts` | `isMainInteractive` foi para `extensions/_shared/ui/main-session.ts` |
+| Depois de uma compactação o aviso mostrava tokens que o próximo pedido nem envia | `core/cache-stats.ts` | a função usa o `scan()` do arquivo |
+| Última resposta com uso zero (429, abort) suprimia o aviso | `core/cache-stats.ts` | idem |
+| O aviso quebrava em duas linhas a 80 colunas | `mode-actions/selectors.ts` | sufixo de 74 para 44 colunas |
+| Ctrl+P trocava de modelo sem aviso | `mode-actions/lifecycle.ts` | mesmo sufixo em `Switched to ...` |
+| O teste da unidade A não exercitava o ouvinte que abre o turno | `test/harness/run/wait-handoff.test.ts` | dois casos com a extensão real: `triggerTurn: true` com a chave, nenhum turno sem ela |
+| Num registro de agente a promessa de "novo turno" não tinha mecanismo por trás | `extensions/run/tool.ts` | arma só `kind === "shell"` |
+
+Um valor esperado de teste mudou, pela mudança de contrato acima: `modelSwitchCacheLoss` com uma única entrada do aquecedor de cache devolvia nada e passou a devolver os tokens dela (100.000), porque o aquecedor conta como pedido. A asserção da branch vazia ficou igual.
+
+Limite que ficou: `Default model: <provedor>/<id>` e `Switched to <nome> (thinking: ...)` com nomes longos ainda passam de 80 colunas e quebram em duas linhas.
+
 ## Estado
 
 | Unidade | Estado | Commit |
 |:-|:-|:-|
 | S | feita | `ce618b35b`, `306e73e0e` (remove `escalateAfter`) |
-| B | feita | `c1ec1a818` |
+| B | feita | `c1ec1a818`, `5c5972780` (revisão) |
 | D | feita | `59e1d4a64` |
-| A | feita | `05a54b295`, `60d80953c` (cartão do `run` no terminal) |
+| A | feita | `05a54b295`, `60d80953c` (cartão do `run`), `811e1bb95` (revisão) |
 | C | retirada pela medição | `c74dd13c2` (fora do PR) |
 
 Integração: `b80be0c75`, sobre a `main` em `59a5d9dca`, sem conflitos.
 
-A unidade A ganhou dois arquivos depois do plano: `extensions/ui-visual/tools/outras.ts` e o teste dele. O cartão do `run` lê a primeira linha da resposta, e o aviso novo fazia o cartão cair para texto cru.
+A unidade A ganhou arquivos depois do plano: `extensions/ui-visual/tools/outras.ts` (o cartão do `run` lê a primeira linha da resposta, e o aviso novo fazia o cartão cair para texto cru) e `extensions/_shared/ui/main-session.ts`.
