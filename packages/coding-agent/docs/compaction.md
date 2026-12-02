@@ -449,6 +449,9 @@ Configure compaction in `~/.nycode/agent/settings.json` or `<project-dir>/.nycod
 | `enabled` | `true` | Enable auto-compaction |
 | `reserveTokens` | `16384` | Free context tokens below which auto-compaction starts |
 | `keepRecentTokens` | `20000` | Recent tokens to keep (not summarized) |
+| `mode` | `"llm"` | `"llm"` asks the model for the summary; `"algorithmic"` builds it deterministically with no model call |
+| `algorithmicFallback` | `false` | Fall back to algorithmic compaction when LLM compaction fails with a recoverable error |
+| `calibrateCharsPerToken` | `false` | Calibrate the chars/token ratio of the cut point from the usage the provider reports |
 
 Disable auto-compaction with `"enabled": false`. You can still compact manually with `/compact`.
 

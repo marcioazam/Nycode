@@ -51,8 +51,29 @@ describe("postReplace", () => {
 		[{ toolName: "read", input: { offset: 10 } }, "paged read"],
 		[{ isError: true, content: [{ type: "text", text: "boom" }] }, "short error"],
 		[{ content: [{ type: "text", text: "a".repeat(REPLACE_TRIGGER_BYTES) }] }, "small"],
+		// R2 achado 03: nested calls (codemode scripts) stay intact
+		[{ parentToolCallId: "codemode-1", content: [{ type: "text", text: "a".repeat(20_000) }] }, "nested tool call"],
+		// R2 achado 03: an already-indexed receipt is never indexed again, however large the carrying result
+		[
+			{
+				content: [
+					{
+						type: "text",
+						text: `${"snippet line\n".repeat(1200)}[context index: 20000 bytes of bash output indexed as ctx-7; context_search({"query": "...", "handle": "ctx-7"}) finds the rest]\n`,
+					},
+				],
+			},
+			"already indexed",
+		],
 	])("keeps %j as it is (%s)", (output, reason) => {
 		expect(run(output as never)).toEqual({ kind: "passthrough", reason });
+	});
+
+	it("indexes large output that only mentions a receipt in the middle of its text", () => {
+		const receipt =
+			'[context index: 9 bytes of bash output indexed as ctx-7; context_search({"query": "..."}) finds the rest]';
+		const text = `${receipt}\n${"filler line\n".repeat(2000)}`;
+		expect(run({ content: [{ type: "text", text }] }).kind).toBe("replaced");
 	});
 
 	it("replaces large output with head, matching chunks, tail and the handle", () => {

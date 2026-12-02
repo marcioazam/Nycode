@@ -33,14 +33,11 @@ It is a fork of the pi coding agent. Everything that used to sit outside the age
 
 The goal: **cost close to Pi Agent, solve at least as many tasks as Claude Code.**
 
-What has been measured so far (same model, Claude Sonnet 5.5, on the pre-migration harness):
+The current `main` baseline (2026-11-30, nycode 2.0.3, Claude Sonnet 5.5) is 417 of 428 runs passing (97.4%) for US$ 12.76 over the four `bench-pr` suites. The `bench-pr` gate compares every pull request with that baseline ([docs/bench/baseline-main-2026-11-30.md](docs/bench/baseline-main-2026-11-30.md)).
 
-| Against | Tasks solved | Cost per task |
-|---|---|---|
-| Pi Agent (pi with no harness) | **More**: +3.8 points on 42 tasks, +7.9 on 72 Terminal-Bench 2.0 tasks (both intervals above zero) | Higher: 1.2x to 1.3x |
-| Claude Code (no configuration) | **Not inferior** on Terminal-Bench 2.0 (+1.4 points, 90% interval -3.2 to +6.0), **not shown ahead** | Lower: 0.57x to 0.82x |
+The post-migration binary (2026-11-25, `main` at `0d39431`) ties Claude Code on the 42 tasks (+0.4 points, 90% interval -4.4 to +7.9) at 0.47x its cost, and costs 0.65x Claude Code on the harder suite. Against Pi Vanilla the 42-task accuracy difference is not shown (-2.0 points, -6.3 to +3.2); the harder suite is +8.3 points (0.0 to +13.9) at 0.96x Pi Vanilla's cost ([docs/bench/sota-2026-11-25.md](docs/bench/sota-2026-11-25.md)).
 
-These figures come from the harness before it moved into the core. The post-migration binary was measured on 2026-11-25 (statistical tie with Claude Code at 0.47x to 0.65x its cost; see [Post-migration binary](#post-migration-binary-2026-11-25)); see [Benchmarks](#benchmarks) for intervals, losses and limits.
+On the pre-migration harness the same model solved more tasks than Pi Agent (+3.8 points on 42 tasks, +7.9 on 72 Terminal-Bench 2.0 tasks; both intervals above zero) at 1.2x to 1.3x the cost, and was not shown ahead of Claude Code (+1.4 points on Terminal-Bench 2.0, 90% interval -3.2 to +6.0) at 0.57x to 0.82x the cost. Sample sizes and the older rounds are in [Benchmarks](#benchmarks).
 
 ## What is built in
 
@@ -125,6 +122,13 @@ The **native TypeScript permission engine** (`permissions.engine: "native"`, the
 
 A difference whose interval crosses zero is reported as "not shown", never as a win. Every pull request that changes agent behavior must pass the `bench-pr` gate (accuracy not worse than `main`, cost at most 10% higher) before it merges; see [docs/bench/RUNBOOK.md](docs/bench/RUNBOOK.md).
 
+### Current baseline (2026-11-30)
+
+417 of 428 runs pass (97.4%) for US$ 12.76 on nycode 2.0.3, Claude Sonnet 5.5, across the four `bench-pr` suites. The gate compares every pull request with this baseline ([docs/bench/baseline-main-2026-11-30.md](docs/bench/baseline-main-2026-11-30.md)).
+
+<details>
+<summary>Post-migration comparison (2026-11-25), recent bench-pr rounds, and the pre-migration harness</summary>
+
 ### Post-migration binary (2026-11-25)
 
 Nycode `main` at `0d39431` (nycode 2.0.x, no task-specific change), Claude Sonnet 5.5. Claude Code 2.1.323 and pi 1.5.2 are the stored references, not re-run (not paired in time: 10 days apart). Source: [docs/bench/sota-2026-11-25.md](docs/bench/sota-2026-11-25.md).
@@ -184,12 +188,9 @@ The numbers below were measured on **pre-migration Nycode** (on pi 1.5.2 with pi
 - **Losses:** 1.2x to 1.3x the cost of Pi Agent; slower than Claude Code on Terminal-Bench 2.0 (225 s against 207 s per run); later first reply than Pi Agent (larger fixed prompt).
 - **Not shown:** ahead of Claude Code (probability 0.68, below the 0.80 threshold).
 
-<details>
-<summary>Full results, intervals, older rounds, data and how to reproduce</summary>
-
 Names used below:
 
-- **Nycode**: the pre-migration Nycode harness (wrapper, extensions, hooks, skills, agents) on pi 1.5.2 with pi-code 1.7.0, frozen by hash. It is the arm that stands in for the current Nycode binary.
+- **Nycode**: the pre-migration Nycode harness (wrapper, extensions, hooks, skills, agents) on pi 1.5.2 with pi-code 1.7.0, frozen by hash. In this section the name means that harness, not the post-migration binary measured on 2026-11-25 or the 2026-11-30 baseline.
 - **Pi Vanilla**: pi 1.5.2 with no harness (arm `pi-vanilla` in the raw data).
 - **Claude Code**: Claude Code 2.1.323 with no configuration (arm `cc-vanilla`).
 
@@ -310,7 +311,7 @@ What changed: the Nycode arm ran on a `main` that includes the 2026-11-18 change
 - One model, one machine, Python-heavy tasks. No task was solved by Nycode alone.
 - Terminal-Bench 2.0: against Claude Code the interval crosses zero, so non-inferiority is shown and a lead is not. The references were not interleaved with the re-run. The auth modes differ between arms (subscription login for Nycode and Claude Code, API key for Pi Vanilla), which no analysis here controls.
 - The Nycode arm is the harness plus the maintainer's untracked personal layer (personal rules of about 2,500 tokens, settings, local environment, vendored packages), frozen by hash. Without the personal rules (2026-11-18, 42 tasks, one round, not interleaved): same accuracy (40 of 42 both ways) and 17% lower cost (90% interval 0.69x to 1.04x). Without the rest of the layer, and on Terminal-Bench, it has not been benchmarked.
-- The post-migration Nycode binary ships the embedded harness, and a benchmark round on it has not been run yet (D-29 / D-49); embedding may change behavior, cost and speed relative to pre-migration Nycode.
+- The post-migration Nycode binary ships the embedded harness. D-29 and D-49 deferred a model round during the migration; D-63 lifted that freeze. The 2026-11-25 comparison above and the 2026-11-30 baseline at the top of Benchmarks are that measurement. Embedding can still change behavior, cost, and speed relative to the pre-migration harness in these older tables.
 
 Historical weaknesses of the pre-migration Nycode that are not in the tables:
 
@@ -354,7 +355,7 @@ So the headline figures above cannot be recomputed from this repository. Two thi
 
 ### Reproduce
 
-The runner is in [`bench/`](bench/); its arms (`pi-vanilla`, `cc-vanilla` and `nycode`) are in [`bench/arms.toml`](bench/arms.toml). Real rounds spend model tokens, are capped by `--budget-usd` and need the credentials described in the [runbook](docs/bench/RUNBOOK.md). Under D-29 only `--dry-run` runs during the migration:
+The runner is in [`bench/`](bench/); its arms (`pi-vanilla`, `cc-vanilla` and `nycode`) are in [`bench/arms.toml`](bench/arms.toml). Real rounds spend model tokens, are capped by `--budget-usd` and need the credentials described in the [runbook](docs/bench/RUNBOOK.md). D-63 lifted the migration freeze (D-29) for model rounds. The commands below are dry runs and spend nothing:
 
 ```bash
 python3 bench/run.py run --arm nycode --tier baseline --model claude-sonnet-5-5 --budget-usd 40 --dry-run  # the 42 tasks

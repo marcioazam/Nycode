@@ -33,7 +33,7 @@ function register() {
 
 test("ui/index.ts monta todas as partes: comandos, editor, a11y e terminal", () => {
 	const { commands, events } = register();
-	// movimento: Onda 10, P01; btw:* (achado 02, A-06): tangent, clear, inject, summarize
+	// movimento: Onda 10, P01; btw:* (achado 02, A-06): tangent, clear, inject, summarize; handoff: R2 achado 05
 	assert.deepEqual([...commands].sort(), [
 		"btw",
 		"btw:clear",
@@ -41,6 +41,7 @@ test("ui/index.ts monta todas as partes: comandos, editor, a11y e terminal", () 
 		"btw:summarize",
 		"btw:tangent",
 		"diff",
+		"handoff",
 		"movimento",
 		"rename",
 	]);
