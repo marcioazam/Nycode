@@ -64,13 +64,13 @@ def fetch_dataset(dataset: str) -> Path | None:
         )
         try:
             for step in steps:
-                subprocess.run(step, check=True, timeout=1800)
+                # argv list without a shell; url and sha are validated by _GIT above
+                subprocess.run(step, check=True, timeout=1800)  # nosemgrep
             try:
                 tmp.rename(root)  # atomic: a concurrent run sees the whole tree or none
             except OSError:
-                if (
-                    not root.is_dir()
-                ):  # another run won the race: its tree is the same commit
+                # Another run won the race: its tree is the same commit.
+                if not root.is_dir():
                     raise
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
