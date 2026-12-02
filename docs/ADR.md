@@ -153,3 +153,16 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Compatibilidade: a pasta legada `--<slug>--` continua lida. `scanForCwd` trata a pasta legada do cwd como "home" (sessões
   sem cwd no cabeçalho), e `usesDefaultSessionDir` a conta como diretório padrão, então a dica de retomada não acrescenta
   `--session-dir`. Novas sessões são gravadas apenas no nome novo; nada é movido automaticamente.
+
+## ADR-0011: bench-pr com certeza acima de 90% por efeito declarado (2026-12-01, aceita)
+
+- Contexto: o gate sequencial aprovava 97,5% dos PRs sem mudança, mas barrava só 79% das quedas uniformes de -10 pp e
+  52,5% dos casos de segurança que passam a falhar 30%; uma tarefa quebrada sumia na média de 42 tarefas.
+- Opções: (a) manter as regras; (b) subir as repetições em um estágio (12/2 por tarefa, 25/2 na segurança), que a
+  simulação mostrou aprovar só 77,5% dos PRs sem mudança; (c) confirmação em dois estágios por tarefa e na segurança,
+  com constantes escolhidas por enumeração exata e conferidas no `gate_sim.py`.
+- Decisão: (c). Regra por tarefa 4/18/5, segurança 8/30/5, `AHEAD_P` 0,90 (`bench/stats.py`). Tabela pré-registrada
+  em `docs/bench/RUNBOOK.md` ("Regra de 90% pré-registrada").
+- Consequências: todo efeito declarado fica acima de 90% (aprovação 94,4%, -10 pp 92,9%, segurança 30% 92,0%); a
+  rodada sem mudança passa de cerca de US$ 3,3 para US$ 4,5 antes do reaproveitamento por chave de execução. Segurança
+  falhando 15% continua sem garantia (48,5%).

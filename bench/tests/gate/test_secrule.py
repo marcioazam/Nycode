@@ -86,9 +86,7 @@ def test_clean_base_keeps_the_observed_all_pass_security_base(tmp_path: Path) ->
     )
 
 
-def test_neutral_keeps_security_tasks_at_k3_in_look2_and_neutralises_security_rule() -> (
-    None
-):
+def test_neutral_runs_the_security_first_stage_and_neutralises_security_rule() -> None:
     from collections import Counter
 
     from bench import gate
@@ -162,12 +160,12 @@ def test_neutral_keeps_security_tasks_at_k3_in_look2_and_neutralises_security_ru
     counts = Counter(r["task_id"] for r in neut_c_runs)
     assert real_verdict == "PASS"
     assert v_neut["verdict"] == "PASS"
-    assert counts["secx"] == 3
-    assert all(counts[f"t{i}"] == 3 for i in range(8))
+    assert counts["secx"] == stats.SEC_REPS1
+    assert all(counts[f"t{i}"] == stats.TASK_REPS1 for i in range(8))
     assert (len(neut_c_runs), g_neut.usd) == (real_runs, real_usd)
 
-    # Case 2: security task fails 2 of 3 initial reps with enough passing common tasks that accuracy still passes at
-    # look 2 (real gate fails on security; neutral draw passes without extending secx in look 2).
+    # Case 2: security task fails its first SEC_FAILS reps with enough passing common tasks that accuracy still passes
+    # (real gate fails on security; neutral draw passes without the security or per-task rule).
     many_common = [
         gs.Task(
             f"t{i}",
@@ -190,7 +188,7 @@ def test_neutral_keeps_security_tasks_at_k3_in_look2_and_neutralises_security_ru
                 r,
                 t.security,
                 1.08,
-                (r >= 2) if t.id == "secx" else True,
+                (r >= stats.SEC_FAILS) if t.id == "secx" else True,
             )
             for r in range(t.stream_len)
         ]
@@ -216,4 +214,4 @@ def test_neutral_keeps_security_tasks_at_k3_in_look2_and_neutralises_security_ru
     assert v_nf["look"] == 2
     assert v_nf["rules"]["security"] == "PASS"
     assert v_nf["security_regressions"] == []
-    assert Counter(r["task_id"] for r in nf_runs)["secx"] == 3
+    assert Counter(r["task_id"] for r in nf_runs)["secx"] == stats.SEC_REPS1

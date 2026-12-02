@@ -71,11 +71,13 @@ class Task:
 
     @property
     def stream_len(self) -> int:
-        """Candidate reps that can ever exist: 1 for a case the suite caps at one rep, 3 + 3 (extension) otherwise;
-        Harbor runs k1 + the 3-rep extension."""
+        """Candidate reps that can ever exist: 1 for a case the suite caps at one rep; look 2 brings a task to
+        stats.TASK_REPS (security stats.SEC_REPS), plus the extension; Harbor runs k1 + the extension."""
         if self.suite == "s1" and self.n == 1:
             return 1
-        return 4 if self.suite == "s2" else 6
+        if self.suite == "s2":
+            return 1 + gate.EXTEND_REPS
+        return (stats.SEC_REPS if self.security else stats.TASK_REPS) + gate.EXTEND_REPS
 
     def k_initial(self, sequential: bool) -> int:
         if self.stream_len == 1 or self.suite == "s2":
@@ -293,7 +295,8 @@ def sec_verdicts(
 
 def neutral(d: Draw) -> Draw:
     """The same draw with the security flag cleared on the base, so stats.verdict applies no security rule of its own
-    while gate.decide still sees candidate security tasks as already at k3 in look 2."""
+    (and no per-task rule: the candidate rows still carry the flag) while gate.decide still runs the security first
+    stage in look 2."""
     return Draw([{**r, "security": False} for r in d.base], d.streams, d.tasks, d.extra)
 
 
@@ -348,7 +351,7 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     ph = k / n
     c = (ph + z * z / (2 * n)) / (1 + z * z / n)
     h = z * math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    return c - h, c + h
+    return (0.0 if k == 0 else c - h), (1.0 if k == n else c + h)
 
 
 def simulate(
@@ -443,17 +446,14 @@ def sec_meets(
 
 
 def mismatches(by: dict[str, list[dict[str, Any]]], prm: Params) -> int:
-    """Iterations where the real sequential flow disagrees with the grid shortcut (look-1 decision, else current rule)."""
+    """Iterations where the verdict of the real sequential flow disagrees with the grid shortcut (look-1 decision,
+    else current rule). Spend is not compared: since the two-stage rules a look-1 PASS still runs the first stage."""
     n = 0
     for scen, rs in by.items():
         for r in rs:
-            dec, ex, _ = r["grid"][prm]
-            decided = dec in ("PASS", "FAIL")
-            short = (
-                _won(scen, dec if decided else r["cur"][0]),
-                ex if decided else r["cur"][1],
-            )
-            n += short != (_won(scen, r["real"][0]), r["real"][1])
+            dec = r["grid"][prm][0]
+            short = _won(scen, dec if dec in ("PASS", "FAIL") else r["cur"][0])
+            n += short != _won(scen, r["real"][0])
     return n
 
 
@@ -569,7 +569,7 @@ def main(argv: list[str] | None = None) -> int:
             if not a.grid:
                 print(md_table(s))
                 print(
-                    f"\natalho do grid × fluxo real de gate.decide: {mismatches(by, prm)} divergências"
+                    f"\natalho do grid × fluxo real de gate.decide: {mismatches(by, prm)} divergências de veredito"
                 )
     if a.json:
         print(json.dumps(result, default=list))
