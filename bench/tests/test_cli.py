@@ -12,6 +12,7 @@ import pytest
 from bench import gate as bg
 from bench import run as rb
 from bench import runners as rn
+from bench import stage as stage_mod
 from bench.tests.helpers import (
     BENCH,
     CC_ARM,
@@ -166,6 +167,7 @@ def test_execute_s1_and_harbor_steps(
     fake = script(
         tmp_path / "harbor",
         f"""
+echo "$*" >> {tmp_path}/harbor_args
 job=""; while [ $# -gt 0 ]; do case "$1" in --job-name) job=$2; shift;; esac; shift; done
 d={tmp_path}/o/harbor/$job/t__x; mkdir -p "$d"
 echo '{{"task_name":"tb","verifier_result":{{"rewards":{{"reward":1.0}}}},"agent_result":{{"cost_usd":0.3}}}}' > "$d/result.json"
@@ -184,6 +186,14 @@ echo '{{"task_name":"tb","verifier_result":{{"rewards":{{"reward":1.0}}}},"agent
         for x in (tmp_path / "o/runs.jsonl").read_text().splitlines()
     }
     assert suites == {"s1", "s2"}
+    args = (tmp_path / "harbor_args").read_text()
+    assert "--cpus limit" in args and "--memory limit" in args
+    meta = json.loads((tmp_path / "o/meta.json").read_text())
+    assert meta["harbor_resources"] == {"s2": {"cpus": "limit", "memory": "limit"}}
+    assert meta["host"] == {
+        "cpus": os.cpu_count(),
+        "mem_mb": os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") >> 20,
+    }
 
 
 def test_nycode_harbor_bundle_is_per_round(tmp_path: Path, monkeypatch: MP) -> None:
@@ -275,7 +285,7 @@ def test_arm_info_and_overlay_sha(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setenv("BENCH_STAGE_ROOT", str(tmp_path))
     # A build that failed halfway leaves .overlay-sha but no .ready: not a stage, and the round stops before any
     # run (timer gate of 2026-11-15: 52 runs raced to rebuild it; NOT_VERIFIED came 20 minutes later).
-    assert rb.overlay_sha("abc123") is None
+    assert stage_mod.overlay_sha("abc123") is None
     monkeypatch.setenv("BENCH_STAGE", str(stage))
     arm = script(tmp_path / "arm", "echo 'install: ERROR: npm ci failed' >&2\nexit 1\n")
     with pytest.raises(
@@ -284,10 +294,10 @@ def test_arm_info_and_overlay_sha(tmp_path: Path, monkeypatch: MP) -> None:
         rb.arm_meta("nycode", {"nycode": {}}, "pi", arm, "m", 1.0)
     monkeypatch.delenv("BENCH_STAGE")
     (stage / ".ready").touch()
-    assert rb.overlay_sha("abc123") == "deadbeef"
-    assert rb.overlay_sha("zzz") is None
+    assert stage_mod.overlay_sha("abc123") == "deadbeef"
+    assert stage_mod.overlay_sha("zzz") is None
     monkeypatch.setenv("BENCH_STAGE", str(stage))
-    assert rb.overlay_sha("zzz") == "deadbeef"
+    assert stage_mod.overlay_sha("zzz") == "deadbeef"
     sha = rb.arm_meta(
         "nycode",
         {"nycode": {"version": "v"}},
@@ -351,6 +361,7 @@ def test_suites_toml_tiers_are_consistent() -> None:
         "hard",
         "behavior",
         "security",
+        "long",
     }
 
     def ks(tier: str) -> dict[str, int]:
@@ -378,6 +389,10 @@ def test_suites_toml_tiers_are_consistent() -> None:
     assert all(t.startswith("terminal-bench/") for t in tb41["tasks"])
     assert not set(tb41["tasks"]) & set(tb41["dropped"])
     assert os.access(BENCH / "tools/micro.sh", os.X_OK)
+    # s3 stays listed (the dataset is still there) but leaves every plan unless named
+    assert "s3" in ks("full") and cfg["suite"]["s3"]["status"] == "obsolete"
+    assert "s3" not in {s["suite"] for s in rb.build_plan("full", cfg)}
+    assert rb.build_plan("full", cfg, ["s3"])[0]["suite"] == "s3"
 
 
 def test_nycode_stage_default_is_outside_tmp() -> None:
@@ -681,3 +696,60 @@ def test_execute_stage_with_no_rows_is_not_verified(
     code = rb.execute("fake", "pr", "m", 5.0, steps, make_arms(tmp_path, DEAD), out)
     meta = json.loads((out / "meta.json").read_text())
     assert code == rb.NOT_VERIFIED_EXIT and meta["not_verified"]
+
+
+CONTEXT_ARMS = {
+    "nycode-compact-reuse": ("NYCODE_COMPACT_CACHE_REUSE", "1"),
+    "nycode-prune-server": ("NYCODE_MICROCOMPACT", "server"),
+    "nycode-microcompact": ("NYCODE_MICROCOMPACT", "1"),
+    "nycode-shake": ("NYCODE_SHAKE", "1"),
+    "nycode-prune-results": ("NYCODE_EXP_PRUNE_TOOL_RESULTS", "1"),
+    "nycode-compact-150k": ("NYCODE_COMPACT_AT", "150000"),
+    "nycode-bash-minimize": ("NYCODE_BASH_MINIMIZE", "1"),
+    "nycode-compact-1m": ("NYCODE_COMPACT_AT", "1000000"),
+}
+
+
+def test_long_tier_is_on_demand_and_plans_the_long_suite() -> None:
+    """A3 of the context-economy audit: s10 is only in tier `long`, never in the PR, baseline, full or vanilla tiers."""
+    cfg = rb.load_toml(BENCH / "suites.toml")
+    assert (
+        cfg["suite"]["s10"]["kind"] == "case"
+        and cfg["suite"]["s10"]["dir"] == "suites/long"
+    )
+    for tier, body in cfg["tier"].items():
+        used = {st["suite"] for st in body.get("steps", [])}
+        assert ("s10" in used) == (tier == "long"), tier
+    steps = rb.build_plan("long", cfg, k=3)
+    assert [(s["suite"], s["units"], s["k"]) for s in steps] == [("s10", 9, 3)]
+    assert "est=US$" in rb.render_plan("nycode-compact-150k", "long", "m", 12.0, steps)
+    # the CLI accepts the tier (argparse choices), for every context arm
+    for arm in CONTEXT_ARMS:
+        assert rb.main(RA(arm, "--dry-run", tier="long", budget="200")) == 0
+
+
+def test_context_flag_arms_copy_mcp_hybrid_and_change_one_flag() -> None:
+    arms = rb.load_toml(BENCH / "arms.toml")
+    base = {
+        k: v
+        for k, v in arms["nycode-mcp-hybrid"].items()
+        if k not in ("profile", "env")
+    }
+    for name, (flag, value) in CONTEXT_ARMS.items():
+        arm = arms[name]
+        assert arm["env"] == {flag: value}, name
+        assert {k: v for k, v in arm.items() if k not in ("profile", "env")} == base, (
+            name
+        )
+        assert flag in arm["profile"], name
+
+
+def test_case_repo_dotfiles_reach_the_agent_cwd(tmp_path: Path) -> None:
+    """The s10 MCP case ships `.mcp.json` in repo/: nycode reads it from the project root, so the runner needs no MCP option."""
+    case = make_case(tmp_path / "cases", "c1")
+    (Path(case["_dir"]) / "repo" / ".mcp.json").write_text('{"mcpServers": {}}')
+    arm = script(
+        tmp_path / "arm",
+        CC_ARM.replace("echo changed > out.txt", "cp .mcp.json out.txt"),
+    )
+    assert rn.run_case(case, "s4", 0, "cc", arm, "m", {})["passed"]

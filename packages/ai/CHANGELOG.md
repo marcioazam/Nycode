@@ -4,6 +4,7 @@
 
 ### Added
 
+- `getIdleContinuationProbability` and an optional `sinceRequestMs` argument of `evaluateCacheWarming`: the idle chance that a request follows a cache refresh is 0.30 and 0.20 for the first two refreshes after a request (measured 0.33 and 0.21), then the constant 0.15
 - Added Anthropic `context_management` wire support (`context-management-2025-06-27`, `clear_tool_uses_20250919`, `clear_thinking_20251015`, opt-in `compact_20260112`) with `applied_edits` diagnostics, thread prefix hashing, and session-scoped HTTP 400 fallback
 - Added `AssistantStopDetails` (`refusal` / `overload`), `fallbackModels` forwarding, and prompt-cache `<= 4` `cache_control` breakpoint enforcement across API key and OAuth paths
 - Re-exported `@nycode/telemetry` and `@nycode/telemetry/render` OTLP serializers from `@nycode/ai`

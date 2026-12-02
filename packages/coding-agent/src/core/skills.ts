@@ -599,29 +599,26 @@ export function formatSkillsForPrompt(
 		return truncateDesc(full, cap);
 	};
 
+	// The budget covers names and descriptions. A location is never dropped: without it the model could not
+	// open the skill with a file reader.
 	const includeLocation = !useSkillTool;
-	let rendered = visibleSkills.map((skill) =>
-		renderSkillEntry(skill, combinedDesc(skill, maxDescChars), includeLocation),
-	);
-	let body = rendered.join("\n");
+	const sizeOf = (skill: Skill, desc: string | undefined) => renderSkillEntry(skill, desc, false).length + 1;
+	const totalOf = (list: Array<string | undefined>) =>
+		header.length + footer.length + visibleSkills.reduce((sum, skill, i) => sum + sizeOf(skill, list[i]), 0);
 
-	if (header.length + body.length + footer.length > budgetChars) {
+	let descs = visibleSkills.map((skill) => combinedDesc(skill, maxDescChars));
+	let total = totalOf(descs);
+	if (total > budgetChars) {
 		const tightCap = Math.min(maxDescChars, SKILL_OVER_BUDGET_DESC_CHARS);
-		rendered = visibleSkills.map((skill) => renderSkillEntry(skill, combinedDesc(skill, tightCap), includeLocation));
-		body = rendered.join("\n");
+		descs = visibleSkills.map((skill) => combinedDesc(skill, tightCap));
+		total = totalOf(descs);
 	}
-
-	if (header.length + body.length + footer.length > budgetChars) {
-		// Degrade trailing entries to name-only so every visible skill name remains discoverable.
-		const degraded = [...rendered];
-		let total = header.length + body.length + footer.length;
-		for (let i = degraded.length - 1; i >= 0 && total > budgetChars; i--) {
-			const nameOnly = renderSkillEntry(visibleSkills[i], undefined, false);
-			total -= degraded[i].length - nameOnly.length;
-			degraded[i] = nameOnly;
-		}
-		body = degraded.join("\n");
+	// Drop trailing descriptions so every visible skill name stays listed.
+	for (let i = descs.length - 1; i >= 0 && total > budgetChars; i--) {
+		total -= sizeOf(visibleSkills[i], descs[i]) - sizeOf(visibleSkills[i], undefined);
+		descs[i] = undefined;
 	}
+	const body = visibleSkills.map((skill, i) => renderSkillEntry(skill, descs[i], includeLocation)).join("\n");
 
 	return `${header}\n${body}${footer}`;
 }

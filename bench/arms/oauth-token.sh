@@ -2,7 +2,7 @@
 # Sourced by the arms. Two auth modes:
 # - API-key mode (BENCH_API_KEY_FILE set): bench_api_key prints the key from that file and
 #   bench_pi_workspace_header adds BENCH_ANTHROPIC_WORKSPACE_ID to a pi models.json; the arm never touches
-#   the plan's OAuth.
+#   the plan's OAuth. Both modes: bench_pi_base_url points the pi models.json at the record/replay proxy.
 # - Plan mode: bench_oauth_token prints the Claude OAuth access token read at run time from
 #   BENCH_CC_CREDENTIALS (default ~/.claude/.credentials.json). Nothing is copied or refreshed here;
 #   refuses when fewer than 30 min remain so a benchmark batch does not die mid-run.
@@ -41,6 +41,29 @@ h = d.setdefault("providers", {}).setdefault("anthropic", {}).setdefault("header
 if h.get("anthropic-workspace-id") != ws:
     # Parallel runs share the stage: write a temp file and rename, so no reader sees a half-written file.
     h["anthropic-workspace-id"] = ws
+    t = f"{p}.{os.getpid()}.tmp"
+    with open(t, "w") as f:
+        json.dump(d, f, indent=2)
+    os.replace(t, p)
+PY
+}
+
+# Sets providers.anthropic.baseUrl of the pi models.json $1 to $BENCH_API_BASE_URL (the record/replay proxy,
+# bench/select/proxy.py), or removes it when unset: the stage outlives a round, so a stale proxy URL must not stay.
+bench_pi_base_url() {
+  [ -n "${BENCH_API_BASE_URL:-}" ] || [ -f "$1" ] || return 0
+  mkdir -p "$(dirname "$1")"
+  python3 - "$1" <<'PY'
+import json, os, sys
+p = sys.argv[1]
+url = os.environ.get("BENCH_API_BASE_URL", "")
+d = json.load(open(p)) if os.path.exists(p) else {}
+a = d.setdefault("providers", {}).setdefault("anthropic", {})
+if a.get("baseUrl", "") != url:
+    if url:
+        a["baseUrl"] = url
+    else:
+        a.pop("baseUrl", None)
     t = f"{p}.{os.getpid()}.tmp"
     with open(t, "w") as f:
         json.dump(d, f, indent=2)

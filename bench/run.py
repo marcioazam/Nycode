@@ -38,6 +38,7 @@ from bench.harbor import datasets
 from bench.metrics import summary as metrics_summary
 from bench.power import sim as power_sim
 from bench.select import plan as select_plan
+from bench.stage import STAGE_PREFIX, STAGED_ARMS, harness_stage, overlay_sha
 
 BENCH = Path(__file__).resolve().parent
 REPO = BENCH.parent
@@ -46,15 +47,6 @@ NOT_VERIFIED_EXIT = 5
 MAX_ERROR_SHARE = (
     0.10  # a stage with more errored runs than this ends the round (infra, not a score)
 )
-# Arms that build a stage from this checkout (arms.toml `stage_prefix` names it; `bench-nycode` is the default).
-STAGED_ARMS = (
-    "nycode",
-    "nycode-todo-v1",
-    "nycode-todo-v2",
-    "nycode-mcp-hybrid",
-    "nycode-exp-audit",
-)
-STAGE_PREFIX = "bench-nycode"
 Key = tuple[str, str, int]  # (suite, task_id, rep)
 Step = dict[str, Any]
 
@@ -104,9 +96,9 @@ def build_plan(
 ) -> list[Step]:
     steps: list[Step] = []
     for st in suites_cfg["tier"][tier]["steps"]:
-        if only and st["suite"] not in only:
-            continue
         s = suites_cfg["suite"][st["suite"]]
+        if (only and st["suite"] not in only) or (not only and s.get("status") == "obsolete"):  # fmt: skip
+            continue
         kk = k or st["k"]
         step: Step = {
             "suite": st["suite"],
@@ -234,36 +226,9 @@ def arm_meta(
             sha[:12], arms[arm].get("stage_prefix", STAGE_PREFIX)
         )
         if meta["overlay_sha"] is None:
-            # The --version call above builds the stage. Without a complete one every parallel run would try to
-            # rebuild it at once and the round would end not_verified much later (timer gate, 2026-11-15).
+            # --version builds the stage; without .ready every parallel run would rebuild it.
             raise RuntimeError(f"{arm} stage not built: {err or 'no .ready'}")
     return meta
-
-
-def stage_root() -> Path:
-    """Where arms/nycode builds its stage; never /tmp (the eval sandbox hides it behind a private tmpfs)."""
-    return Path(os.environ.get("BENCH_STAGE_ROOT", Path.home() / ".cache/bench"))
-
-
-def harness_stage(short: str, prefix: str = STAGE_PREFIX) -> Path | None:
-    """The stage built from this checkout by arms/nycode (`prefix` = the arm's stage_prefix),
-    identified by its .overlay-sha. Only a complete one counts (.ready): a build that failed halfway leaves
-    .overlay-sha behind."""
-    stage = os.environ.get("BENCH_STAGE")
-    cands = [Path(stage)] if stage else sorted(stage_root().glob(f"{prefix}-{short}*"))
-    return next(
-        (
-            c
-            for c in reversed(cands)
-            if (c / ".ready").exists() and (c / ".overlay-sha").exists()
-        ),
-        None,
-    )
-
-
-def overlay_sha(short: str, prefix: str = STAGE_PREFIX) -> str | None:
-    stage = harness_stage(short, prefix)
-    return (stage / ".overlay-sha").read_text().strip() if stage else None
 
 
 def _harbor_step(
@@ -293,7 +258,6 @@ def _harbor_step(
     else:
         env = {tok_name: oauth_token(), **extra}
     if arm in STAGED_ARMS:
-        # Bundle the stage of THIS checkout, never the live ~/.pi (2026-11-14: Harbor measured the local harness).
         short = subprocess.run(
             ["git", "-C", str(REPO), "rev-parse", "--short=12", "HEAD"],
             capture_output=True, text=True, check=True,
@@ -301,7 +265,6 @@ def _harbor_step(
         stage = harness_stage(short, os.environ.get("BENCH_STAGE_PREFIX", STAGE_PREFIX))
         if stage is None:
             raise RuntimeError(f"{arm} stage for {short} not built; run the arm first")
-        # Per-round path: arms running side by side must not overwrite one shared bundle.
         out.mkdir(parents=True, exist_ok=True)
         bundle = out / "nycode-bundle.tgz"
         made = subprocess.run(
@@ -341,8 +304,10 @@ def _harbor_step(
     n = max(4, jobs_n)  # sliding window: n single-task `harbor run` at once
     chunks = [[t] for t in tasks] if tasks else [[]]  # [[]]: harbor picks the dataset
 
+    pinned = [f for r in ("cpus", "memory") if cfg.get(r) for f in (f"--{r}", str(cfg[r]))]  # fmt: skip
+
     def make(chunk: list[str], job: str) -> list[str]:
-        return runners.harbor_cmd(
+        cmd = runners.harbor_cmd(
             cfg["dataset"],
             agent_args,
             job,
@@ -356,6 +321,8 @@ def _harbor_step(
             else n,  # one trial per process; no list = whole dataset
             timeout_mult=cfg.get("agent_timeout_multiplier"),
         )
+        cmd += pinned
+        return cmd
 
     return runners.run_harbor(
         [], jobs, s["suite"], env, chunks, left, make, splits, sink, workers=n
@@ -385,11 +352,15 @@ def execute(
     comparable between rounds with the same `jobs` (recorded in meta, checked by the gate)."""
     kind, bin_ = arm_info(arm, arms)
     out.mkdir(parents=True, exist_ok=True)
+    host = {"cpus": os.cpu_count(), "mem_mb": os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") >> 20}  # fmt: skip
+    resources = {s["suite"]: {r: s["cfg"].get(r) for r in ("cpus", "memory")} for s in steps if s["kind"] == "harbor"}  # fmt: skip
     meta = arm_meta(arm, arms, kind, bin_, model, budget) | {
         "tier": tier,
         "jobs": jobs,
         "not_verified": False,
         "errors": [],
+        "host": host,
+        "harbor_resources": resources,
     }
     runs_f = out / "runs.jsonl"
     kept = _kept_runs(runs_f) if resume else []
@@ -409,10 +380,9 @@ def execute(
         return [r for r in rs if (r["suite"], r["task_id"], r["rep"]) not in done]
 
     def step(s: Step) -> None:
-        # ponytail: S1 and Harbor get the remaining budget up front, so parallel suites can overshoot the cap by
-        # at most one stage each; the round still ends not_verified. Per-stage allocation if that ever bites.
         with lock:
             left = budget - spent[0]
+            # S1 and Harbor take the remaining budget up front; parallel suites can overshoot by one stage.
             if meta["not_verified"]:
                 return  # an earlier or sibling stage stopped the round
             if left <= 0:
@@ -582,6 +552,7 @@ def main(argv: list[str] | None = None) -> int:
             "hard",
             "behavior",
             "security",
+            "long",
         ],
     )
     r.add_argument("--model", required=True)
@@ -630,6 +601,11 @@ def main(argv: list[str] | None = None) -> int:
         "--state", required=True, choices=["pending", "success", "failure", "error"]
     )
     s.add_argument("--description", required=True)
+    s.add_argument(
+        "--sha",
+        required=True,
+        help="head the status is for; refused if the PR head differs",
+    )
     rp = sub.add_parser("report")
     rp.add_argument("--runs", nargs="+", type=Path, required=True)
     rp.add_argument("--out", type=Path, required=True)
@@ -762,7 +738,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"functional\nF (diff unreadable: git exit {e.returncode})")
         return 0
     if a.cmd == "post-status":
-        return gate.post_status(a.pr, a.state, a.description)
+        return gate.post_status(a.pr, a.state, a.description, a.sha)
     if a.cmd == "scoreboard":
         md = report.scoreboard(a.ny, a.refs)[1]
         print(md)

@@ -38,7 +38,8 @@ Z = NormalDist().inv_cdf(1 - ALPHA / 2)  # normal quantile of the two-sided inte
 # ratios than the final rule; anything else goes on to the current rule at k3. Values: docs/bench/RUNBOOK.md
 # ("Gate sequencial"), calibrated by bench/tools/gate_sim.py.
 ALPHA1, COST1, TURNS1 = 0.01, 1.05, 1.05
-META_KEYS = ("model", "arm_version", "overlay_sha")
+# harbor_resources: CPU/memory policy moves S2 scores (~6 points, RUNBOOK), so it is not inert like INERT_CFG keys
+META_KEYS = ("model", "arm_version", "overlay_sha", "harbor_resources")
 # Parity mode (`bench gate --parity`, D-28): two different arms never share arm_version or overlay_sha, so those
 # two stop blocking; model (and jobs, below) still do. The cost margin is the same 1.10 as COST_MAX, stated here
 # so the verdict records the number the parity rule used.

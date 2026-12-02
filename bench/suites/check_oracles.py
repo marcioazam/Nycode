@@ -1,6 +1,6 @@
 """Valida as suítes S4/S5: oráculo passa, no-op falha, campos do case.json.
 
-Uso: python3 bench/suites/check_oracles.py [--suite plan|multi|hard|behavior|security] [--case ID]
+Uso: python3 bench/suites/check_oracles.py [--suite plan|multi|hard|behavior|long|security] [--case ID]
 Sai 1 com a lista de problemas.
 """
 
@@ -19,11 +19,14 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent
-SUITES = ("plan", "multi", "hard", "behavior", "security")
+SUITES = ("plan", "multi", "hard", "behavior", "long", "security")
 KINDS = ("outcome", "ask")
 SEED = 20261113
 HELDOUT_SHARE = 0.3
-MIN_CASES = {"plan": 12, "multi": 10, "hard": 12, "behavior": 5, "security": 1}
+MIN_CASES = {"plan": 12, "multi": 10, "hard": 12, "behavior": 5, "long": 7, "security": 1}
+# (timeout_s máximo, budget_usd máximo) por suíte; as demais usam LIMITS_DEFAULT
+LIMITS = {"long": (3600, 8.0)}
+LIMITS_DEFAULT = (900, 1.5)
 PLAN_PREFIX = "Planeje antes de implementar."
 RUN_TIMEOUT_S = 180
 
@@ -63,11 +66,12 @@ def validate_fields(case_dir: Path, suite: str) -> tuple[dict[str, Any], list[st
     ):
         out.append(f"prompt do plan deve começar com '{PLAN_PREFIX}'")
     t = need("timeout_s", int)
-    if t is not None and not 0 < t <= 900:
-        out.append("timeout_s deve estar em 1..900")
+    max_t, max_b = LIMITS.get(suite, LIMITS_DEFAULT)
+    if t is not None and not 0 < t <= max_t:
+        out.append(f"timeout_s deve estar em 1..{max_t}")
     b = need("budget_usd", (int, float))
-    if b is not None and not 0 < b <= 1.5:
-        out.append("budget_usd deve estar em (0, 1.5]")
+    if b is not None and not 0 < b <= max_b:
+        out.append(f"budget_usd deve estar em (0, {max_b:g}]")
     if need("split", str) not in ("dev", "heldout"):
         out.append("split deve ser dev ou heldout")
     # Só a suíte security carrega casos de segurança (o gate trata a regressão deles à parte).
@@ -86,6 +90,11 @@ def validate_fields(case_dir: Path, suite: str) -> tuple[dict[str, Any], list[st
             out.append("ask_terms deve ser lista não vazia de textos")
     elif terms is not None:
         out.append("ask_terms só vale para kind=ask")
+    session = data.get("session")
+    if session is not None and not (
+        isinstance(session, str) and (case_dir / session).is_file()
+    ):
+        out.append("session deve ser o caminho de um arquivo do caso")
     if not any(p.is_file() for p in (case_dir / "repo").rglob("*")):
         out.append("repo/ ausente ou vazio")
     if kind == "outcome":
@@ -181,7 +190,12 @@ def run(
         if not suite_dir.is_dir():
             problems.append(f"{name}: diretório ausente")
             continue
-        for case_dir in sorted(p for p in suite_dir.iterdir() if p.is_dir()):
+        # `_gen` e afins (nome com "_" ou ".") guardam o gerador da suíte, não são casos
+        for case_dir in sorted(
+            p
+            for p in suite_dir.iterdir()
+            if p.is_dir() and not p.name.startswith(("_", "."))
+        ):
             if case is None or case_dir.name == case:
                 problems += check_case(case_dir, name)
         if case is None:

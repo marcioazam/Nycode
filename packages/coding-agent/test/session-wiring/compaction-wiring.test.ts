@@ -137,7 +137,8 @@ describe("AgentSession compaction wiring", () => {
 		tempDir = join(tmpdir(), `nycode-wiring-compaction-${Date.now()}-${Math.random()}`);
 		mkdirSync(tempDir, { recursive: true });
 		reuseEnv = process.env.NYCODE_COMPACT_CACHE_REUSE;
-		delete process.env.NYCODE_COMPACT_CACHE_REUSE;
+		// These cases pin the textual summary; the cache-reuse cases below turn it on themselves.
+		process.env.NYCODE_COMPACT_CACHE_REUSE = "0";
 		expect(getPromptCacheTtlMs(model, undefined)).toBeGreaterThan(0);
 	});
 
@@ -226,6 +227,57 @@ describe("AgentSession compaction wiring", () => {
 			expect(await internals()._idleCompaction.checkAndRunNow()).toBe(true);
 			expect(calls).toHaveLength(1);
 			expect(compactionEntry()).toMatchObject({ summary: expect.stringContaining("## Goal\nheld") });
+		});
+	});
+
+	// Context-economy audit F-09: a failed cache-reuse summary fell back to the textual one without a trace, and
+	// what the failed attempt cost was nowhere.
+	describe("cache-reuse summary fallback", () => {
+		it("records why the reuse was not used and counts the tokens of the failed attempt", async () => {
+			await setup({});
+			process.env.NYCODE_COMPACT_CACHE_REUSE = "1";
+			const toolCall = {
+				...reply("", 150_000),
+				content: [{ type: "toolCall" as const, id: "t1", name: "bash", arguments: { command: "ls" } }],
+			};
+			const { calls, streamFn } = scriptedStream((call) => (call === 1 ? toolCall : reply("## Goal\ntext", 9_000)));
+			session.agent.streamFunction = streamFn;
+
+			await session.compact();
+
+			expect(calls).toHaveLength(2);
+			const entry = compactionEntry();
+			expect(entry).toMatchObject({
+				summary: expect.stringContaining("## Goal\ntext"),
+				details: { cacheReuseFallback: expect.stringContaining("call a tool") },
+				usage: { input: 159_000, totalTokens: 159_000 },
+			});
+		});
+
+		it("fails without a textual retry when the provider stays down", async () => {
+			await setup({ retry: { enabled: true, maxRetries: 1, baseDelayMs: 0 } });
+			delete process.env.NYCODE_COMPACT_CACHE_REUSE; // the default
+			const down = { ...reply("", 0), stopReason: "error" as const, errorMessage: "terminated" };
+			const { calls, streamFn } = scriptedStream(() => down);
+			session.agent.streamFunction = streamFn;
+
+			await expect(session.compact()).rejects.toThrow("terminated");
+			expect(calls).toHaveLength(2); // the cache-reuse request and its one retry; a textual fallback would add two
+			expect(JSON.stringify(calls.map((call) => call.context.messages))).not.toContain("<conversation>");
+			expect(compactionEntry()).toBeUndefined();
+		});
+
+		it("leaves the details alone when the reuse works", async () => {
+			await setup({});
+			process.env.NYCODE_COMPACT_CACHE_REUSE = "1";
+			const { calls, streamFn } = scriptedStream(() => reply("## Goal\nreused", 150_000));
+			session.agent.streamFunction = streamFn;
+
+			await session.compact();
+
+			expect(calls).toHaveLength(1);
+			expect(compactionEntry()).toMatchObject({ usage: { input: 150_000 } });
+			expect(JSON.stringify(compactionEntry())).not.toContain("cacheReuseFallback");
 		});
 	});
 

@@ -32,6 +32,9 @@ interface SessionEntry {
 	type?: string;
 	timestamp?: string;
 	message?: AssistantMessage;
+	/** `compaction` (the summary call) and `usage` entries (cache warming, subagents) carry their own usage. */
+	usage?: Usage;
+	provider?: string;
 }
 
 interface Totals {
@@ -83,7 +86,7 @@ function createDayStats(): DayStats {
 	};
 }
 
-function addUsage(totals: Totals, usage: Usage, sessionFile: string): void {
+function addUsage(totals: Totals, usage: Usage, sessionFile: string, isMessage: boolean): void {
 	const cost = usage.cost ?? {};
 	totals.input += usage.input ?? 0;
 	totals.output += usage.output ?? 0;
@@ -95,7 +98,7 @@ function addUsage(totals: Totals, usage: Usage, sessionFile: string): void {
 	totals.costCacheRead += cost.cacheRead ?? 0;
 	totals.costCacheWrite += cost.cacheWrite ?? 0;
 	totals.costTotal += cost.total ?? 0;
-	totals.assistantMessages += 1;
+	if (isMessage) totals.assistantMessages += 1;
 	totals.sessions.add(sessionFile);
 }
 
@@ -191,9 +194,17 @@ for (const file of readdirSync(sessionsDir)) {
 			continue;
 		}
 
-		if (entry.type !== "message" || entry.message?.role !== "assistant" || !entry.message.usage) continue;
+		const isMessage = entry.type === "message" && entry.message?.role === "assistant";
+		// Compaction summaries and usage entries are paid model calls outside the messages.
+		const usage = isMessage
+			? entry.message?.usage
+			: entry.type === "compaction" || entry.type === "usage"
+				? entry.usage
+				: undefined;
+		if (!usage) continue;
 
-		const timestamp = entry.message.timestamp !== undefined ? new Date(entry.message.timestamp) : new Date(entry.timestamp ?? 0);
+		const timestamp =
+			entry.message?.timestamp !== undefined ? new Date(entry.message.timestamp) : new Date(entry.timestamp ?? 0);
 		if (timestamp < start || timestamp >= end) continue;
 
 		const dayKey = localDayKey(timestamp);
@@ -203,16 +214,16 @@ for (const file of readdirSync(sessionsDir)) {
 			stats.set(dayKey, dayStats);
 		}
 
-		const provider = entry.message.provider ?? "unknown";
+		const provider = (isMessage ? entry.message?.provider : entry.provider) ?? (isMessage ? "unknown" : `(${entry.type})`);
 		let providerStats = dayStats.providers.get(provider);
 		if (!providerStats) {
 			providerStats = createTotals();
 			dayStats.providers.set(provider, providerStats);
 		}
 
-		addUsage(dayStats, entry.message.usage, file);
-		addUsage(providerStats, entry.message.usage, file);
-		addUsage(grandTotal, entry.message.usage, file);
+		addUsage(dayStats, usage, file, isMessage);
+		addUsage(providerStats, usage, file, isMessage);
+		addUsage(grandTotal, usage, file, isMessage);
 	}
 }
 

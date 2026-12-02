@@ -213,3 +213,41 @@ export function agentsListText(agents: ReadonlyArray<Pick<AgentConfig, "name" | 
 	}
 	return `${sections.join("\n")}\n\n${AGENTS_DIR_HINT}`;
 }
+
+/** Default size of the agent roster in the system prompt, in characters: the skill listing's default. */
+const ROSTER_DEFAULT_BUDGET_CHARS = 8000;
+const ROSTER_BUDGET_FRACTION = 0.01;
+const ROSTER_CHARS_PER_TOKEN = 4;
+const ROSTER_MAX_DESCRIPTION_CHARS = 200;
+const ROSTER_DESCRIPTION_STEP = 40;
+
+/**
+ * The agent roster of the system prompt, within 1% of the model's context window (8,000 characters when the window
+ * is unknown). Over budget, every description shrinks by the same step, down to names only: an agent is never left
+ * out, since a name is all a delegation needs (context-economy audit A9).
+ */
+export function formatAgentRoster(
+	agents: ReadonlyArray<{ name: string; source: string; description: string }>,
+	contextWindowTokens?: number,
+): string {
+	const budget =
+		contextWindowTokens !== undefined && contextWindowTokens > 0
+			? Math.floor(contextWindowTokens * ROSTER_BUDGET_FRACTION * ROSTER_CHARS_PER_TOKEN)
+			: ROSTER_DEFAULT_BUDGET_CHARS;
+	const render = (cap: number): string =>
+		agents
+			.map((agent) => {
+				const description = agent.description.replace(/\s+/g, " ").trim().slice(0, cap);
+				return description
+					? `- ${agent.name} (${agent.source}): ${description}`
+					: `- ${agent.name} (${agent.source})`;
+			})
+			.join("\n");
+	let cap = ROSTER_MAX_DESCRIPTION_CHARS;
+	let roster = render(cap);
+	while (roster.length > budget && cap > 0) {
+		cap -= ROSTER_DESCRIPTION_STEP;
+		roster = render(cap);
+	}
+	return roster;
+}

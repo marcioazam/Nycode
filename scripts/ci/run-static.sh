@@ -166,6 +166,14 @@ bench_oracles() {
   python3 bench/suites/check_oracles.py
 }
 
+bench_publish_check() {
+  [ -d bench/publish ] || {
+    echo "(bench/publish not present yet)"
+    return 0
+  }
+  python3 -m bench.cli publish --check
+}
+
 structure_changed() {
   { [ "${#CHANGED[@]}" -eq 0 ] || printf '%s\0' "${CHANGED[@]}"; } | python3 "$CIDIR/lint/structure_changed.py" --root "$ROOT" -z
 }
@@ -309,6 +317,7 @@ step "core-scope" python3 scripts/ci/lint/core_scope.py
 step "criterio2" python3 "$CIDIR/lint/criterio2/criterio2.py"
 step "residuo" python3 "$CIDIR/lint/residuo/residuo.py"
 step "bench oracles (no-op fails, oracle passes)" bench_oracles
+step "bench publish --check (README blocks match docs/bench)" bench_publish_check
 step "pytest + coverage" pytest_cov
 step "diff-cover >= 80" diff_cover
 

@@ -303,9 +303,14 @@ def gh_run(args: list[str]) -> str:
 
 
 def post_status(
-    pr: int, state: str, description: str, run_gh: Callable[[list[str]], str] = gh_run
+    pr: int,
+    state: str,
+    description: str,
+    sha: str,
+    run_gh: Callable[[list[str]], str] = gh_run,
 ) -> int:
-    """L1: only PRs authored by the repository owner get a `bench-pr` status."""
+    """L1: only PRs authored by the repository owner get a `bench-pr` status, and only on `sha`: when the PR head
+    moved since the caller read it, nothing is posted (a verdict must not land on a head it did not judge)."""
     repo = json.loads(run_gh(["repo", "view", "--json", "nameWithOwner,owner"]))
     info = json.loads(run_gh(["pr", "view", str(pr), "--json", "author,headRefOid"]))
     if info["author"]["login"] != repo["owner"]["login"]:
@@ -314,8 +319,14 @@ def post_status(
             file=sys.stderr,
         )
         return 3
+    if info["headRefOid"] != sha:
+        print(
+            f"refused: PR #{pr} head {info['headRefOid'][:12]} is not {sha[:12]}",
+            file=sys.stderr,
+        )
+        return 4
     run_gh([
-        "api", f"repos/{repo['nameWithOwner']}/statuses/{info['headRefOid']}",
+        "api", f"repos/{repo['nameWithOwner']}/statuses/{sha}",
         "-f", f"state={state}", "-f", "context=bench-pr", "-f", f"description={description[:140]}",
     ])  # fmt: skip
     print(f"bench-pr {state} on {info['headRefOid'][:12]}")

@@ -335,6 +335,8 @@ describe("AgentSession compaction characterization", () => {
 	});
 
 	it("uses the standalone compaction request context", async () => {
+		// This case pins the textual summary request; the cache-reuse request is covered in compaction-summary-recovery.
+		vi.stubEnv("NYCODE_COMPACT_CACHE_REUSE", "0");
 		const harness = await createHarness({ settings: { compaction: { keepRecentTokens: 1 } } });
 		harnesses.push(harness);
 		seedCompactableSession(harness);
