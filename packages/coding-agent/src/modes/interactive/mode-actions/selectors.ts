@@ -29,11 +29,14 @@ import { refreshModelCatalogs } from "../model-catalog-refresh.ts";
 import { getAvailableThemes, SYSTEM_THEME_NAME } from "../theme/theme.ts";
 
 /** Suffix for the model-switch status line: what the switch costs in uncached prompt tokens, or nothing. */
-function cacheLossNotice(mode: InteractiveMode, model: Model<any>): string {
-	const loss = modelSwitchCacheLoss(mode.sessionManager.getBranch(), `${model.provider}/${model.id}`, Date.now());
-	return loss === undefined
-		? ""
-		: ` · next request re-reads ~${formatTokens(loss)} tokens uncached (prompt cache is per model)`;
+export function cacheLossNotice(mode: InteractiveMode, model: Model<any>): string {
+	const loss = modelSwitchCacheLoss(
+		mode.sessionManager.getBranch(),
+		`${model.provider}/${model.id}`,
+		Date.now(),
+		mode.session.modelRuntime,
+	);
+	return loss === undefined ? "" : ` · ~${formatTokens(loss)} tokens uncached on the next request`;
 }
 
 /** Compaction queue, settings, thinking, model command and project trust selectors. */

@@ -124,19 +124,19 @@ describe("run wait handoff (experimental.runWaitHandoff)", () => {
 	async function finishAfterTimedOutWait(settings: unknown): Promise<{ id: string; out: string; sent: Sent[] }> {
 		const sent: Sent[] = [];
 		const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
-		let tool: RunTool | undefined;
+		const got: { tool?: RunTool } = {};
 		const api = {
 			getSettings: () => settings,
 			on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => void handlers.set(name, handler),
 			registerTool: (t: RunTool) => {
-				if (t.name === "run") tool = t; // the extension also registers task_stop
+				if (t.name === "run") got.tool = t; // the extension also registers task_stop
 			},
 			sendMessage: (msg: Sent["msg"], opts: Sent["opts"]) => void sent.push({ msg, opts }),
 		};
 		runExtension(api as unknown as ExtensionAPI); // the fake carries only what the extension calls
 		handlers.get("session_start")?.({ reason: "startup" }, { cwd: tmp, hasUI: false });
 		const main = { hasUI: true, cwd: tmp };
-		const run = tool as RunTool;
+		const run = got.tool as RunTool;
 		const started = await run.execute(
 			"1",
 			{ action: "start", command: "until [ -e go ]; do sleep 0.05; done" },
