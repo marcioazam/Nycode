@@ -35,6 +35,26 @@ const indexFingerprint = (repo: string): string => {
 
 // K04: the isolated child starts from the parent's working tree, built without touching the parent's index or tree.
 describe("subagent worktree from the parent working tree (K04)", () => {
+	it("leaves untracked sensitive files out of the child and keeps ordinary untracked ones", async () => {
+		const repo = makeRepo();
+		writeFileSync(join(repo, "id_rsa"), "PRIVATE\n");
+		writeFileSync(join(repo, "server.pem"), "PRIVATE\n");
+		writeFileSync(join(repo, ".env"), "TOKEN=1\n");
+		writeFileSync(join(repo, "notes.txt"), "notes\n");
+		writeFileSync(join(repo, "a.txt"), "modified\n");
+
+		const created = await createAgentWorktree(repo, "wip-secrets");
+		if ("error" in created) throw new Error(created.error);
+		dirs.push(created.dir);
+
+		expect(readFileSync(join(created.dir, "notes.txt"), "utf8")).toBe("notes\n");
+		expect(readFileSync(join(created.dir, "a.txt"), "utf8")).toBe("modified\n");
+		for (const secret of ["id_rsa", "server.pem", ".env"]) {
+			expect(existsSync(join(created.dir, secret))).toBe(false);
+		}
+		expect(existsSync(join(repo, "id_rsa"))).toBe(true);
+	});
+
 	it("contains modified, staged and untracked files and leaves the parent untouched", async () => {
 		const repo = makeRepo();
 		writeFileSync(join(repo, "a.txt"), "modified\n");
