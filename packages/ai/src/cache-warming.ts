@@ -42,6 +42,18 @@ export const CACHE_WARMING_MINIMUM_EXPECTED_SAVINGS = 0.05;
  */
 export const CACHE_WARMING_IDLE_CONTINUATION_PROBABILITY = 0.15;
 
+/**
+ * nycode: the idle chance by time since the last real request. Measured on 14 days of settled Anthropic turns
+ * (docs/audits/economia-contexto-2026-12-01/implementacao.md, A6.1): 0.33 at the first refresh (4.5 min), 0.21 at
+ * the second (9 min), then 0.14 and about 0.08. Later refreshes keep the constant: at the measured value they still
+ * have a positive expected value at Opus prices, and lowering it would stop them.
+ */
+export function getIdleContinuationProbability(sinceRequestMs: number): number {
+	if (sinceRequestMs < 7 * 60_000) return 0.3;
+	if (sinceRequestMs < 11.5 * 60_000) return 0.2;
+	return CACHE_WARMING_IDLE_CONTINUATION_PROBABILITY;
+}
+
 /** Refresh at 90% of the TTL while preserving at least ten seconds of margin. */
 export function getCacheWarmingDelayMs(ttlMs: number): number | undefined {
 	if (ttlMs <= 10_000) return undefined;
@@ -83,11 +95,15 @@ export function getCacheWarmingRequestOptions<T extends SimpleStreamOptions>(
 	return { ...options, maxTokens, disableContinuation: true, maxRetries: 0, signal };
 }
 
-/** Decide whether refreshing the cache entry of a `promptTokens`-token request pays for itself in `phase`. */
+/**
+ * Decide whether refreshing the cache entry of a `promptTokens`-token request pays for itself in `phase`.
+ * `sinceRequestMs` is the time since the last real request; without it the idle estimate is the constant.
+ */
 export function evaluateCacheWarming(
 	model: Model<Api>,
 	promptTokens: number,
 	phase: CacheWarmingPhase,
+	sinceRequestMs = Number.POSITIVE_INFINITY,
 ): CacheWarmingDecision {
 	const cacheHitCost = price(model, { cacheRead: promptTokens });
 	const cacheMissCost = price(
@@ -96,7 +112,7 @@ export function evaluateCacheWarming(
 	);
 	const warmCost = price(model, { cacheRead: promptTokens, output: 1 });
 	const missCost = Math.max(0, cacheMissCost - cacheHitCost);
-	const continuationProbability = phase === "idle" ? CACHE_WARMING_IDLE_CONTINUATION_PROBABILITY : 1;
+	const continuationProbability = phase === "idle" ? getIdleContinuationProbability(sinceRequestMs) : 1;
 	const economicsAvailable = promptTokens > 0 && (cacheHitCost > 0 || cacheMissCost > 0);
 	const expectedSavings = continuationProbability * missCost - warmCost;
 	return {

@@ -252,6 +252,16 @@ describe("algorithmic compaction mode and fail-safe fallback (Achado 06)", () =>
 		).rejects.toThrow("terminated");
 	});
 
+	// diag.jsonl 2026-11-30: a session grew past 1M tokens because every summary call was refused this way.
+	it("recovers from provider refusals and spent plans that no LLM summary call can get past", () => {
+		for (const message of [
+			"Summarization failed: This request was blocked as it seems to violate Anthropic's Terms of Service restrictions on reverse engineering or duplicating model outputs.",
+			"Summarization failed: Codex error: The usage limit has been reached",
+			"Summarization failed: Devin quota exceeded: You have reached the rate limit for this model.",
+		])
+			expect(isRecoverableCompactionError(new Error(message)), message).toBe(true);
+	});
+
 	it("never swallows AbortError, toolCall contract errors, or length cap errors", async () => {
 		const abortErr = new Error("Aborted");
 		abortErr.name = "AbortError";

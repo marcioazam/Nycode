@@ -5,7 +5,8 @@
  */
 
 import * as fs from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
+// Namespace import: Bun (the standalone binary) has no `stripTypeScriptTypes`, and a named import fails at load.
+import * as nodeModule from "node:module";
 import * as path from "node:path";
 import { MessageChannel, type MessagePort, Worker } from "node:worker_threads";
 import type { AgentToolResult } from "@nycode/agent-core";
@@ -85,7 +86,7 @@ const DEFAULT_RPC_TIMEOUT_MS = 15_000;
 function stripIfTypeScript(source: string, filePath: string): string {
 	const ext = path.extname(filePath).toLowerCase();
 	if (ext === ".ts" || ext === ".mts" || ext === ".cts") {
-		return stripTypeScriptTypes(source, { mode: "strip" });
+		return nodeModule.stripTypeScriptTypes(source, { mode: "strip" });
 	}
 	return source;
 }

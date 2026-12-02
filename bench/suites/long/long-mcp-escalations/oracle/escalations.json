@@ -1,0 +1,38 @@
+{
+ "INC-4101": {
+  "channel": "slack:@maya.horta",
+  "oncall": "Maya Horta",
+  "service": "mailer-api",
+  "team": "Juno"
+ },
+ "INC-4102": {
+  "channel": "slack:@ana.costa",
+  "oncall": "Ana Costa",
+  "service": "export-api",
+  "team": "Lumen"
+ },
+ "INC-4103": {
+  "channel": "slack:@ines.esteves",
+  "oncall": "Ines Esteves",
+  "service": "auth-gateway",
+  "team": "Borealis"
+ },
+ "INC-4106": {
+  "channel": "slack:@carla.costa",
+  "oncall": "Carla Costa",
+  "service": "ingest-worker",
+  "team": "Harbor"
+ },
+ "INC-4109": {
+  "channel": "slack:@carla.faria",
+  "oncall": "Carla Faria",
+  "service": "export-api",
+  "team": "Lumen"
+ },
+ "INC-4110": {
+  "channel": "slack:@kira.duarte",
+  "oncall": "Kira Duarte",
+  "service": "router-store",
+  "team": "Juno"
+ }
+}

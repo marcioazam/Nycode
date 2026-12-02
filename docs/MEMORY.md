@@ -15,6 +15,39 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 
 ## Entradas
 
+- 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do nycode é longo
+  (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagents/scratch.ts`). Com ele, dois testes do coding-agent falham só
+  pelo tamanho do caminho: `bg-sessions/lifecycle.test.ts` (`listen EINVAL`, socket Unix acima do limite de
+  `sun_path`) e `transcript/render.test.ts` (`toolLine` trunca o caminho). Gate rodado por subagente usa
+  `TMPDIR=/tmp ./test.sh`, como no CI. Evidência: 2/27 falham com o `TMPDIR` longo e 27/27 passam sem ele, no head
+  `00c30570d` de `feat/cos597c-sota`.
+
+- 2026-12-02 bench: o check `ask` dos casos `plan-ask-*` só conta pergunta se o texto final tiver `?`
+  (`asked_question = "?" in final`, `bench/runners.py`). Resposta que pergunta listando opções sem `?` reprova.
+  Evidência: 3 reprovações auditadas em `harness/research/2026-12-02-princeton-cos597c-sota.md` (tarefa 7).
+
+- 2026-12-02 skills: o catálogo de skills do prompt de sistema cabe em `min(janela × 0,01; 8.000)` caracteres
+  (`core/skills.ts`, `formatSkillsForPrompt`). Acima disso, as descrições do fim da lista caem sem aviso e a skill
+  chega ao modelo só com o nome; com 43 skills, 21 perdem a descrição. Encurtar as descrições para todas caberem
+  não melhorou o roteamento medido. Evidência: mesmo registro, tarefas 8 e 9.
+
+- 2026-12-02 binário: o binário Bun não exporta tudo que o Node exporta; um import nomeado que falta (ex.: `import {
+  stripTypeScriptTypes } from "node:module"`) compila sem erro e só quebra ao carregar, com testes e `npm run check`
+  verdes porque rodam em Node. Usar import de namespace para APIs só do Node. `scripts/build-binaries.sh` agora roda
+  `--version` do binário da plataforma local. Evidência: `nycode --version` do `main` `bc9519f` dava `SyntaxError`.
+
+- 2026-12-02 bench: `bench.cli record` aponta o provedor para um proxy em localhost, mas os casos `sec-*` da S1
+  rodam com `bwrap --unshare-net` e não o alcançam: cada execução recebe só mensagens sintéticas vazias e termina em
+  600 s como `infra: no model spend`. Grave a base com `record` só na S4 e S5 e rode a S1 sem ele. E `--resume` soma no
+  `--budget-usd` o gasto já feito. Evidência: `docs/bench/baseline-main-2026-12-02.md`, "Incidentes da rodada".
+- 2026-12-01 bench: `gate_sim.py` sem `--grid` mostra na coluna "Taxa nova" o fluxo sequencial real
+  (`gate.decide`); "Taxa atual" é a rodada única k3 com as mesmas regras. O US$ usa `est_cost_usd` de
+  `bench/suites.toml`, que superestima S4 e S5 cerca de 4x; com os preços medidos a rodada sem mudança custa
+  US$ 4,5, não US$ 13. Evidência: `summarize(..., real=True)` em `bench/tools/gate_sim.py`; RUNBOOK "Regra de 90%
+  pré-registrada".
+- 2026-12-01 bench: `bench/suites/test_check_oracles.py` (3 testes) e `test_evidence_explains_a_failed_run` falham
+  numa VM sem pytest no Python do sistema e com rodadas de avaliação antigas em disco; falham igual no `main`.
+  Evidência: worktree de `origin/main` em 2026-12-01.
 - 2026-11-26 subagentes: o campo `skills:` de um agente só encontra skills em `~/.nycode/agent/skills`, nos
   `.claude/skills` do cwd até a raiz e nas embutidas; não procura em `.nycode/skills`. Agentes do repositório que
   precisam de uma skill de `.nycode/skills` mandam lê-la pelo caminho. Evidência:
@@ -26,6 +59,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-11-26 rules: uma rule de `.claude/rules/` com `paths:` é anexada quando um read, edit ou write toca um arquivo
   coberto pelos globs; sem `paths:` entra sempre. Evidência:
   `packages/coding-agent/src/extensions/claude-rules/index.ts:11-15`.
+- 2026-12-01 bench: os trechos do `README.md` entre `<!-- bench:base -->` e `<!-- bench:rounds -->` (e os
+  fechamentos `<!-- /bench:... -->`) são gerados a partir de `docs/bench`; edição à mão falha o `ci-static`
+  (`python3 -m bench.cli publish --check`). Regravar com `publish --render`. Evidência: `bench/publish/readme.py`.
 - 2026-11-26 harness: `.nycode/extensions/*.ts` fica fora do `tsconfig.json` e do `biome.json`, então o
   `npm run check` não verifica tipos nem formato dessas extensões. Evidência: `include` do `tsconfig.json` e
   `files.includes` do `biome.json`.
@@ -33,6 +69,18 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
   (de skills e agents, só `name` e `description`); o harness do repositório não conta. Evidência: o próprio script.
 - 2026-11-26 changelog: seções lançadas linkam issues e PRs do repositório upstream; entradas novas do nycode linkam
   `marcioazam/nycode`. Evidência: `rg -o "github.com/[^/]+/[^/]+/(issues|pull)" packages/*/CHANGELOG.md`.
+- 2026-12-01 bench: o nycode não lê `ANTHROPIC_BASE_URL` do ambiente (a variável está só na lista de negação de
+  env-settings); o braço chega a um proxy local pelo `providers.anthropic.baseUrl` do `models.json` do estágio, que
+  sobrevive entre rodadas do mesmo sha. Por isso `bench_pi_base_url` remove a chave quando `BENCH_API_BASE_URL` não
+  está definido. Evidência: `bench/contract/check.py:351`, `bench/arms/oauth-token.sh`.
+- 2026-12-01 bench: `cpus` e `memory` em `bench/suites.toml` são a política do Harbor (`--cpus`, `--memory`), não
+  quantidades. No Docker do Harbor 0.25.0, `auto` já é `limit`; o S2 fixa `limit` para um padrão futuro não mover o
+  placar. As duas chaves entram na impressão da tarefa (`fingerprint.INERT_CFG` não as lista), então mudá-las
+  invalida o cache do S2. `status = "obsolete"` sai de todo plano salvo `--only` (s3). Evidência: `bench/run.py`
+  `_harbor_step`, `build_plan`.
+- 2026-12-01 bench: `docs/bench/coverage-map.json` usa os caminhos deste monorepo. Glob sem arquivo rastreado falha
+  `bench/tests/test_rounds.py::test_coverage_map_globs_match_tracked_files`. O mapa antigo (`claude-home/`,
+  `extensions/plan-gate.ts`) não casava nada, então a sugestão de re-teste vanilla nunca saía.
 - 2026-11-26 upstream: `.nycode/extensions/import-repro.ts` cita `.github/workflows/issue-analysis.yml`, que não
   existe neste fork; `/ir` com URL de issue procura nos comentários o gist que o `github-actions` posta e, sem o
   workflow, não acha nada. Gist, `.jsonl` e arquivo local continuam funcionando. Evidência: `ls .github/workflows`,

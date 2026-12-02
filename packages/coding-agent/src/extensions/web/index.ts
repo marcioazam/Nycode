@@ -19,6 +19,7 @@ import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types
 import { experimentalEnabled, resolveNycodeSettings } from "../../core/settings-nycode.ts";
 import { ACCEPT_MARKDOWN, escapeUntrustedFence, extractDocument, isBinaryBody } from "../../core/web/extract.ts";
 import { DEFAULT_SLICE_CHARS, pageCacheDir, readPage, slicePage, writePage } from "../../core/web/page-cache.ts";
+import { neutralizeSystemReminderTags } from "../../utils/sanitize-invisible.ts";
 import { resolveSmallFastModel } from "../_shared/model/fast-model.ts";
 import { type CompletionRegistry, completeText } from "../_shared/model/model-complete.ts";
 import { parseNumericEnv } from "../_shared/util/values.ts";
@@ -520,7 +521,12 @@ async function fetchPageV2(
 	signal: AbortSignal | undefined,
 	ctx: ExtensionContext | undefined,
 ): Promise<AgentToolResult<Record<string, never>> & { usage?: Usage }> {
-	const reply = (text: string, usage?: Usage) => ({ content: [{ type: "text" as const, text }], details: {}, usage });
+	// Web text is untrusted and harness reminders ride inside tool results: it must not forge one (audit Q-02).
+	const reply = (text: string, usage?: Usage) => ({
+		content: [{ type: "text" as const, text: neutralizeSystemReminderTags(text) }],
+		details: {},
+		usage,
+	});
 	// The same reading of NYCODE_OFFLINE as main.ts and tools-manager.ts.
 	if (/^(1|true|yes)$/i.test(process.env.NYCODE_OFFLINE ?? ""))
 		return reply("web_fetch is off: NYCODE_OFFLINE is set.");
@@ -646,7 +652,8 @@ export default function webExtension(nycode: ExtensionAPI) {
 					return { content: [{ type: "text" as const, text: "No results found." }], details: {} };
 				}
 				const formatted = results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`).join("\n");
-				return { content: [{ type: "text" as const, text: formatted }], details: {} };
+				// Web text is untrusted and harness reminders ride inside tool results: it must not forge one (audit Q-02).
+				return { content: [{ type: "text" as const, text: neutralizeSystemReminderTags(formatted) }], details: {} };
 			},
 		});
 	};
@@ -736,14 +743,23 @@ export default function webExtension(nycode: ExtensionAPI) {
 				if (params.prompt) {
 					const answer = await summarizeWithModel(nycode, ctx, params.prompt, target, body, webCfg, signal);
 					if (answer?.text)
-						return { content: [{ type: "text" as const, text: answer.text }], details: {}, usage: answer.usage };
+						return {
+							content: [{ type: "text" as const, text: neutralizeSystemReminderTags(answer.text) }],
+							details: {},
+							usage: answer.usage,
+						};
 					// An empty answer still cost the completion; the fallback carries its usage.
 					usage = answer?.usage;
 				}
 				// The char cap alone admits thousands of short lines; nycode's tool-output budget
 				// bounds lines too, which the shared guard enforces.
 				return {
-					content: [{ type: "text" as const, text: capForContext(body) || "(empty response)" }],
+					content: [
+						{
+							type: "text" as const,
+							text: neutralizeSystemReminderTags(capForContext(body)) || "(empty response)",
+						},
+					],
 					details: {},
 					usage,
 				};

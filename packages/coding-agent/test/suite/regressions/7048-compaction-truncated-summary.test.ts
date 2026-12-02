@@ -1,5 +1,5 @@
 import { type AssistantMessage, fauxAssistantMessage } from "@nycode/ai";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHarness, type Harness } from "../harness.ts";
 
 function seedCompactableSession(harness: Harness): void {
@@ -38,6 +38,8 @@ describe("#7048 truncated compaction summaries", () => {
 	});
 
 	it("does not persist a length-limited summary", async () => {
+		// This case pins the textual summary request; the cache-reuse request is covered in compaction-summary-recovery.
+		vi.stubEnv("NYCODE_COMPACT_CACHE_REUSE", "0");
 		harness = await createHarness();
 		seedCompactableSession(harness);
 		harness.setResponses([fauxAssistantMessage("partial summar", { stopReason: "length" })]);

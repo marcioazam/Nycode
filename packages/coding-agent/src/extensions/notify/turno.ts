@@ -91,10 +91,11 @@ const OUTRO: Base = {
 };
 
 const POR_PALAVRA: Array<[RegExp, Base]> = [
-	[/rate_limit|rate limit/i, LIMITE],
+	// Provider texts without an HTTP status (Codex, Devin, Antigravity) must not fall to OUTRO (falha no nycode).
+	[/rate_limit|rate limit|usage limit|quota|resource_exhausted/i, LIMITE],
 	[/authentication|unauthorized|permission_error|invalid_grant/i, CONTA],
-	[/invalid_request/i, PEDIDO],
-	[/overloaded/i, FORA],
+	[/invalid_request|invalid_argument|terms of service|rejected|thin client/i, PEDIDO],
+	[/overloaded|timed out|timeout|stalled|temporarily unavailable|server error/i, FORA],
 	[/ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|fetch failed|network|socket/i, REDE],
 ];
 

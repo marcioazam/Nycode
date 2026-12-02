@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it, vi } from "vitest";
+import { getAgentDir } from "../../../../src/config.ts";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import autoResumeExtension, {
 	decideResume,
@@ -595,5 +596,27 @@ describe("auto-resume", () => {
 		);
 		await h.agent_before_settle({ entries: [] }, { sessionManager: { getBranch: () => [err("503")] } });
 		assert.deepEqual(waits, [30_000], "503: o atraso é o do erro, sem consultar o cache");
+	});
+
+	it("o cache do HUD descreve só a conta anthropic: outro provedor sem headers espera o padrão de 15 min", async () => {
+		const dir = join(getAgentDir(), "plugins", "claude-hud");
+		mkdirSync(dir, { recursive: true });
+		const reset = (NOW + 600_000) / 1000;
+		writeFileSync(
+			join(dir, "usage-cache.json"),
+			JSON.stringify({ at: NOW, rate_limits: { five_hour: { used_percentage: 99, resets_at: reset } } }),
+		);
+		const waitFor = async (provider: string) => {
+			const waits: number[] = [];
+			const h = load(waiter(waits, true), () => NOW);
+			const message = { role: "assistant", provider, stopReason: "error", errorMessage: markLimit(LIMIT)! };
+			await h.agent_before_settle(
+				{ entries: [] },
+				{ hasUI: true, sessionManager: { getBranch: () => [{ type: "message", message }] } },
+			);
+			return waits;
+		};
+		assert.deepEqual(await waitFor("anthropic"), [660_000], "anthropic: reset do cache + 1 min");
+		assert.deepEqual(await waitFor("anthropic3"), [900_000], "outra conta: o cache não a descreve");
 	});
 });

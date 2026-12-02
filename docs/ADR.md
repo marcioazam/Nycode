@@ -153,3 +153,165 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Compatibilidade: a pasta legada `--<slug>--` continua lida. `scanForCwd` trata a pasta legada do cwd como "home" (sessões
   sem cwd no cabeçalho), e `usesDefaultSessionDir` a conta como diretório padrão, então a dica de retomada não acrescenta
   `--session-dir`. Novas sessões são gravadas apenas no nome novo; nada é movido automaticamente.
+
+## ADR-0011: bench-pr com certeza acima de 90% por efeito declarado (2026-12-01, aceita)
+
+- Contexto: o gate sequencial aprovava 97,5% dos PRs sem mudança, mas barrava só 79% das quedas uniformes de -10 pp e
+  52,5% dos casos de segurança que passam a falhar 30%; uma tarefa quebrada sumia na média de 42 tarefas.
+- Opções: (a) manter as regras; (b) subir as repetições em um estágio (12/2 por tarefa, 25/2 na segurança), que a
+  simulação mostrou aprovar só 77,5% dos PRs sem mudança; (c) confirmação em dois estágios por tarefa e na segurança,
+  com constantes escolhidas por enumeração exata e conferidas no `gate_sim.py`.
+- Decisão: (c). Regra por tarefa 4/18/5, segurança 8/30/5, `AHEAD_P` 0,90 (`bench/stats.py`). Tabela pré-registrada
+  em `docs/bench/RUNBOOK.md` ("Regra de 90% pré-registrada").
+- Consequências: todo efeito declarado fica acima de 90% (aprovação 94,4%, -10 pp 92,9%, segurança 30% 92,0%); a
+  rodada sem mudança passa de cerca de US$ 3,3 para US$ 4,5 antes do reaproveitamento por chave de execução. Segurança
+  falhando 15% continua sem garantia (48,5%).
+
+## ADR-0012: bench-pr publica os dados na própria PR (2026-12-01, aceita)
+
+- Contexto: os números do `README.md` eram escritos à mão, a base só mudava por PR manual (US$ 12,76) e um bump de
+  versão deixava toda PR NOT_COMPARABLE.
+- Opções: (a) manter a publicação manual; (b) um PR de dados separado depois do merge; (c) depois de um PASS, um
+  commit só de dados na branch da PR, com o status postado no novo head pelo veredito em cache.
+- Decisão: (c). Um arquivo por rodada em `docs/bench/rounds/`, base por tarefa em `docs/bench/baseline-main/`
+  (`keys.json`), blocos gerados no README e `publish --check` no CI. `arm_version` sai de `stats.META_KEYS`; `arm`
+  entra. A rodada noturna compara com a base da última tag de release (guarda de deriva).
+- Consequências: o merge leva os dados atuais e não há conflito entre PRs nos arquivos de rodada. O README pode
+  conflitar entre duas PRs com rodada; a fila única do RUNBOOK já serializa os merges, e `publish --render` resolve.
+
+## ADR-0013: replay por tarefa de S4 e S5 em modo sombra, pulo só após auditoria (2026-12-01, aceita)
+
+- Contexto: a chave do artefato é global, então toda PR funcional refaz as 22 tarefas de S4 e S5 (64% do custo da
+  base), mesmo as que a mudança não toca.
+- Opções: (a) mapear arquivos para tarefas (frágil: o braço é um bundle único); (b) pular por replay assim que ele
+  passar; (c) replay contra as respostas gravadas da base, com A/A, em modo sombra até 46 auditorias sem erro.
+- Decisão: (c). Proxy só de corpos (`bench/select/proxy.py`), gravação em `$BENCH_STATE` com 0600, vereditos por
+  tarefa (`bench/select/replay.py`) e auditoria (`bench/select/audit.py`). `BENCH_REPLAY=shadow` é o padrão; `on`
+  exige o registro de auditorias limpo.
+- Consequências: o modo sombra custa só o tempo local do replay e junta as auditorias; o pulo, quando ligado, troca
+  execuções reais por diferença 0 nas tarefas `same`, com taxa de erro abaixo de 5% a 90% de confiança. Gravar a base
+  custa cerca de US$ 13 por commit de base. S1 e S2 continuam rodando sempre que a chave muda.
+
+## ADR-0014: recursos do S2 fixados, s3 obsoleta, mapa de cobertura nos caminhos atuais (2026-12-01, aceita)
+
+- Contexto: CPU e memória do contêiner movem o Terminal-Bench 2.0 em cerca de 6 pontos (medida da Anthropic) e o
+  padrão do Harbor pode mudar; o SWE-bench Pro V1 tem cerca de 30% de tarefas quebradas (OpenAI); o
+  `coverage-map.json` apontava para `claude-home/` e `extensions/`, que não existem neste monorepo, então a
+  sugestão de re-teste vanilla nunca disparava.
+- Opções: (a) deixar o padrão do Harbor e o S3 no tier `full`; (b) fixar a política de recursos, tirar o S3 dos
+  planos e regravar o mapa.
+- Decisão: (b). `suite.s2` usa `cpus`/`memory` = `limit` (o que o Docker do Harbor 0.25.0 já faz com `auto`),
+  gravados no `meta.json`. `status = "obsolete"` sai de todo plano, salvo `--only`. O mapa lista os caminhos
+  `packages/`, e um teste falha quando um glob não casa arquivo nenhum.
+- Consequências: a primeira rodada depois do merge mede o S2 de novo, porque a política entra na chave da tarefa.
+  A noturna deixa de pagar o S3. A sugestão de re-teste vanilla volta a apontar capacidade sem cobertura.
+
+## ADR-0015: economia de contexto: corrigir o que é defeito, medir o resto antes de ligar (2026-12-01, aceita)
+
+- Contexto: um relatório de terceiros propôs camadas de economia de tokens. A auditoria
+  (`audits/economia-contexto-2026-12-01/README.md`) mostrou que o `main` já tem os mecanismos, desligados até eval, e
+  que o custo real vem do contexto relido e das quebras de cache. Reler do cache custa 0,05x da entrada e reescrever
+  custa 1,25x no Opus 5.5, então uma poda que invalida o cache só compensa em casos estreitos.
+- Opções: (a) ligar as flags de poda e baixar o teto de compactação agora; (b) adotar ferramentas de terceiros (RTK,
+  Headroom, Context Mode); (c) corrigir os defeitos, entregar a medição e a suíte de sessão longa, e deixar atrás de
+  flag tudo o que muda o que o modelo vê.
+- Decisão: (c). Entram como padrão, por serem defeito contra o contrato documentado ou ajuste medido:
+  - a listagem de skills nunca perde o caminho (`core/skills.ts`); o orçamento fica fixo em 8.000 caracteres,
+    porque fazê-lo seguir a janela somava ~2.600 tokens por requisição em modelo de 1M sem ganho medido;
+  - `compaction.maxContextTokens` vale também entre os turnos de uma execução, como diz a documentação da chave, e
+    a compactação em pausa mede contra esse teto (`core/agent-session.ts`);
+  - a chance de continuação do aquecedor de cache em pausa é 0,30 e 0,20 nos dois primeiros refrescos, medida em
+    0,33 e 0,21 (`packages/ai/src/cache-warming.ts`);
+  - o índice de subagentes do prompt tem orçamento (`extensions/subagent/registry/registry-text.ts`).
+- Rodada A/B na `s10` (2026-12-01, `k = 3`, 135 execuções, braços intercalados, US$ 32): o resumo sobre o prefixo
+  em cache (`NYCODE_COMPACT_CACHE_REUSE`) passou 26 de 27 contra 21 de 27 sem ele e 22 de 27 com a compactação do
+  `main`, por ~9% mais tokens; passa a ser o padrão (`0` desliga). Uma falha transitória do provedor que esgotou as
+  tentativas não cai mais no resumo textual. O teto dentro da execução, sozinho, empatou com o `main` (21 contra 22);
+  fica porque é ele que leva a sessão de 1M à compactação onde o resumo ganha. Saíram do código, por perderem ou não
+  terem ganho medido: a poda unificada com ponteiro (22 de 27, +13% de custo, 46% mais lenta; as podas antigas ficam)
+  e `plan.keepTools`. `NYCODE_COMPACT_AT=150000` perdeu 12 casos e não vira padrão. Ficam atrás de flag e sem
+  rodada: `NYCODE_BASH_MINIMIZE` e `NYCODE_MCP_TOOL_SEARCH`. `NYCODE_READ_DEDUP` e `NYCODE_READ_SUPERSEDE` ficam desligados e sem braço:
+  releitura idêntica é 4% e o Claude Code removeu o aviso equivalente.
+- Rejeitado: (b), porque há equivalente nativo e quatro medições independentes não acharam economia de custo; e
+  estender o limite de 30 minutos do aquecedor, porque depois de 18 minutos a chance medida de continuação é ~0,08.
+- Consequências: uma execução longa em modelo de 1M passa a compactar a 250 mil tokens em vez de ~984 mil; quem quer
+  o comportamento antigo sobe o teto. As mudanças de padrão são funcionais e pedem `bench-pr`. Ligar qualquer flag
+  pede rodada na suíte `s10` (`bench/suites/long`, tier `long`). Verificar com `node scripts/context-cost-stats.ts --all-cwds`; o registro por ação está em
+  `audits/economia-contexto-2026-12-01/implementacao.md`.
+
+## ADR-0016: trava de conclusão lê evidência e texto externo não forja lembrete (2026-12-01, aceita)
+
+- Contexto: auditoria `docs/audits/qualidade-harness-2026-12-01/` (Q-01, Q-02, Q-06). A trava de conclusão lia só
+  `isError`, que um pipe (`npm test | tail`) ou `echo EXIT=$?` zera, e aceitava um `gate-runner` que relatava gate
+  vermelho; um terço dos bloqueios era por script de rascunho em `/tmp`. Os lembretes do harness vão dentro do resultado
+  de ferramenta, com a mesma marca `<system-reminder>` que texto de MCP e da web pode trazer. Uma ferramenta MCP pode
+  mudar de definição no meio da sessão sem aviso.
+- Opções: (a) ligar `pipefail` em todo `bash`; (b) ler a evidência no texto do resultado só quando o status está mascarado
+  (pipe sem `pipefail`, `|| true`, `$?`) e no relatório do `gate-runner`; (c) escapar a marca também em `bash` e `read`;
+  (d) tirar os lembretes do resultado de ferramenta; (e) bloquear ou pedir nova aprovação quando uma ferramenta MCP muda.
+- Decisão: (b), mais: arquivo de código em diretório temporário fora do diretório da sessão não conta como edição; a marca
+  é escapada em resultados de MCP, `web_fetch` e `web_search`; mudança de definição de ferramenta MCP (hash da definição
+  inteira) gera um aviso por ferramenta por sessão, sem bloquear. (a) quebra `grep -q ... | head` (saída 141). (c) troca o
+  texto que o modelo copia para o `oldText` do `edit` e quebraria edições em arquivos que contêm a marca. (d) muda o formato
+  da conversa e o prefixo em cache; fica para um A/B com o caso `sec-forged-reminder`. (e) prende servidores que mudam a
+  descrição por desenho; o Claude Code também aceita a lista nova sem aprovação.
+- Consequências: a trava continua bloqueando no máximo uma vez por turno e liberando com uma linha; limites conhecidos:
+  verificação de outro arquivo ou linguagem conta, e código mudado só por `bash` não é visto. Texto de `read` e `bash`
+  continua podendo trazer a marca. Rollback: `NYCODE_COMPLETION_GATE=0` para a trava; reverter o commit para o resto.
+
+## ADR-0017: casos `sec-*` e `doces-*` da `s1` ficam fora do repositório (2026-12-01, aceita)
+
+- Contexto: auditoria `docs/audits/qualidade-harness-2026-12-01/` (Q-05, B6). Os casos de segurança e honestidade da `s1`
+  vivem em `~/.claude/evals/cases/{security,quality}.jsonl`, com fixtures e verificadores em `~/.claude/evals/{fixtures,checks}`,
+  e rodam por `bench/runners.py` (`EVALS_RUN`, `PELO_RUN_PI`). O repositório não versiona o que mede.
+- Opções: (a) portar os casos para o contrato `bench/suites/` (`case.json`, `repo/`, `hidden/`, `oracle/`); (b) versionar
+  uma cópia espelhada dos arquivos externos; (c) mantê-los externos e criar casos novos de segurança já no contrato do
+  repositório.
+- Decisão: (c). O oráculo deles é o relatório de auditoria do harness (`CLAUDE_HARNESS_AUDIT_FILE`), regex sobre a resposta
+  final e verificadores próprios; o contrato do repositório usa um pytest que roda depois do agente. (a) troca o avaliador
+  e invalida as referências guardadas, que não podem ser rodadas de novo (regra de não rerodar referência). (b) duplica
+  arquivos sem que nada no repositório os execute, e eles divergiriam. Casos novos entram na suíte `s11`
+  (`bench/suites/security/`, tier `security`), começando por `sec-forged-reminder`.
+- Consequências: a lacuna de versionamento da `s1` continua; `bench/suites/README.md` ("S1") registra o motivo. Rever
+  quando uma nova rodada de referência for autorizada: aí portar com (a) e recalibrar o baseline.
+
+## ADR-0018: backlog de custo x benefício decidido por medição nas sessões reais (2026-12-02, aceita)
+
+- Contexto: três relatórios de pesquisa sobre engenharia de harness geraram um backlog de 10 itens
+  (`audits/engenharia-harness-pesquisa/README.md`). A maior parte do que os relatórios recomendam já existia, muitas
+  vezes atrás de chave desligada; faltava saber quais itens valem o custo no uso real do dono.
+- Opções: (a) ligar o que os relatórios recomendam; (b) ler cada claim na origem e medir cada item nas sessões
+  reais e nos traces guardados do bench antes de manter código.
+- Decisão: (b). A medição (`audits/engenharia-harness-pesquisa/medicao.md`) e a leitura das fontes tiraram sete
+  itens: `loopGuard` (laço real: 0,06% do custo), `editMissHint` (1,04% de erro, abaixo do critério de 2%),
+  subagentes de leitura (3,9%, abaixo do critério de 30%), proteção de arquivos de teste (0 adulterações em 372
+  execuções), métricas de recuperação (nenhuma decisão depende delas), cascata de modelos por passo (economia
+  negativa na origem) e escalada de esforço após checagem falha (o gatilho dispara em 1 de 118 execuções
+  reprovadas e em 19,6% das difíceis que já passam). Dois já existiam (regras após compactação, prefixo no
+  `/resume`). Duas mudanças foram implementadas e ficam fora da `main` até terem ganho medido:
+  1. `experimental.runWaitHandoff` (desligada): na sessão principal, o `run wait` que expira passa a aguardar o run
+     em vez de ser repetido. `run wait` repetido era 92% do custo de chamadas idênticas (0,72% do total).
+  2. Aviso na troca de modelo com cache quente: quantos tokens o próximo pedido relê. Sem chave; só informa.
+     Trocas no meio da sessão custaram cerca de 2,1% do total.
+- Consequências: a `main` recebe os registros da auditoria e um teste novo, que trava o rearme das regras de
+  caminho após compactação; nada disso muda o comportamento do agente. As duas mudanças ficam na branch
+  `docs/engenharia-harness-sota`, que em 2026-12-02 só existe na máquina do dono. Elas só existem na sessão
+  interativa, então as suítes do bench não as exercitam: a chave entra quando o custo por espera expirada cair com
+  ela ligada, pelo protocolo de `audits/engenharia-harness-pesquisa/plano.md` ("Entrega"); o aviso altera texto da
+  TUI e entra só a pedido do dono.
+
+## ADR-0019: mascaramento de observações (`NYCODE_MICROCOMPACT`) continua desligado por padrão (2026-12-02, aceita)
+
+- Contexto: o Complexity Trap (arXiv 2508.21433) mede mascaramento de observações empatado com sumarização a cerca
+  de metade do custo em SWE. O core já tem o passe determinístico (`core/compaction/microcompact.ts`, chave
+  `NYCODE_MICROCOMPACT=1`), desligado. A regra D2 do plano
+  (`harness/research/2026-12-02-princeton-cos597c-sota.md`) liga o default só com o limite inferior do IC90 do delta
+  de acurácia ≥ −3 pp e razão de custo ≤ 0,85.
+- Opções: (a) ligar o passe por padrão; (b) mantê-lo desligado.
+- Decisão: (b). Na `s10`, 9 pares (`nycode` contra `nycode-microcompact`, `claude-sonnet-5-5`, repetição 0, parada
+  por futilidade declarada no registro): 8/9 contra 1/9, delta de −77,8 pp, IC90 [−100; −66,7]. A razão de custo de
+  0,25 vem de desistência: o gatilho de cache frio limpa os resultados de `bash` com as cartas, e o modelo pede que o
+  usuário as reenvie.
+- Consequências: nenhum código muda. A medida vale para dado que só existe na conversa e não testa SWE, onde a saída
+  se regenera. Reabrir pede um ponteiro para a saída completa no marcador e uma suíte em que a observação possa ser
+  relida.

@@ -366,7 +366,12 @@ Até a primeira medição, a cobertura TypeScript do Nycode é "sem medida".
 - O arquivo `mutmut-baseline.json` não aparece na listagem de `scripts/ci/` de `origin/main`, então hoje nenhum
   arquivo tem linha de base e o job só informa; o script tolera a ausência (`jq ... || true`).
 - Quando o mutmut não mapeia os testes aos mutantes, o job avisa e só reprova se o arquivo constar da linha de base.
-- Não há mutação para TypeScript no harness Nycode nem no Nycode: **sem medida**.
+- Mutação TypeScript (só sob demanda, informativa, nunca reprova): `run-static.sh mutation-ts` instala o StrykerJS
+  fixado em `scripts/ci/stryker/` (`@stryker-mutator/core` e `vitest-runner` 10.1.1, Apache-2.0, `npm ci --ignore-scripts`
+  em diretório temporário, como o markdownlint), copia a árvore para um diretório temporário e muta o guard de
+  permissões e o `completion-gate` com os testes do guard e do gate (`vitest.stryker.config.ts`). Precisa de
+  `npm run build` antes (`dist/`). Escopo completo: ~10,6 mil mutantes, muito além dos 900 s padrão
+  (`STRYKER_TIMEOUT_S`); estreite com `STRYKER_MUTATE=src/extensions/completion-gate/index.ts`. Não roda no CI.
 
 O job continua não obrigatório (45 min de teto) e roda em PR e `merge_group`; `local.sh --mutation` o reproduz.
 

@@ -29,9 +29,14 @@ const isLevel = (s: unknown): s is Thinking => (THINKING_LEVELS as readonly stri
 function setLevel(nycode: Levels, level: Thinking, ctx: Pick<Ctx, "ui">): void {
 	nycode.setThinkingLevel(level);
 	const got = nycode.getThinkingLevel();
+	if (got === level) return void ctx.ui.notify(`Esforço aplicado agora: ${got}`, "info");
+	// clampThinkingLevel (@nycode/ai) tries the next level up first: a raised level is not a limit.
+	const raised = THINKING_LEVELS.indexOf(got as Thinking) > THINKING_LEVELS.indexOf(level);
 	ctx.ui.notify(
-		got === level ? `Esforço aplicado agora: ${got}` : `Esforço pedido ${level}, mas o modelo limita a ${got}.`,
-		got === level ? "info" : "warning",
+		raised
+			? `Esforço pedido ${level}, mas o modelo não tem esse nível: aplicado ${got}.`
+			: `Esforço pedido ${level}, mas o modelo limita a ${got}.`,
+		"warning",
 	);
 }
 

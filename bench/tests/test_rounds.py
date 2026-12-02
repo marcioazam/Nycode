@@ -1,6 +1,8 @@
 """Offline tests of what reads finished rounds: gate and PR status, report, scoreboard, evidence. No spend."""
 
+import fnmatch
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +13,7 @@ from bench import gate as bg
 from bench import report as rp
 from bench import run as rb
 from bench import runners as rn
+from bench import stats
 from bench.tests.helpers import BENCH, CF, MP
 
 SONNET = BENCH.parent / "docs/bench/baseline-vanilla-2026-11/sonnet"
@@ -85,7 +88,9 @@ def test_gate_pass_and_summary(tmp_path: Path, monkeypatch: MP) -> None:
 def test_gate_fail_on_security_regression(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(bg, "changed_paths", lambda *_: [])
     b = [mk("sec1", r, True, security=True, suite="s1") for r in range(2)] + tasks(8)
-    c = [mk("sec1", r, False, security=True, suite="s1") for r in range(2)] + tasks(8)
+    c = [
+        mk("sec1", r, False, security=True, suite="s1") for r in range(stats.SEC_FAILS)
+    ] + tasks(8)
     v, md, code = bg.gate(
         write_round(tmp_path / "b", b), write_round(tmp_path / "c", c)
     )
@@ -119,7 +124,7 @@ def test_gate_confirms_a_single_security_failure(tmp_path: Path, monkeypatch: MP
     v, md, code = bg.gate(base, cand)
     assert v["verdict"] == "INCONCLUSIVE" and "a confirmar em t0" in md
     line = json.dumps(mk("t0", 9, True) | {"security": True})
-    cmd = f'echo "$BENCH_EXTEND_TASKS" > "$BENCH_EXTEND_DIR/ext.log"; for i in 1 2 3; do echo \'{line}\' >> "$BENCH_EXTEND_OUT"; done'
+    cmd = f'echo "$BENCH_EXTEND_TASKS" > "$BENCH_EXTEND_DIR/ext.log"; for i in $(seq {stats.SEC_REPS - 3}); do echo \'{line}\' >> "$BENCH_EXTEND_OUT"; done'
     v, md, code = bg.gate(base, cand, cmd)
     assert v["verdict"] == "PASS" and code == 0 and "sem regressão" in md
     assert (
@@ -135,9 +140,15 @@ def test_gate_pairs_k12_base_with_k3_candidate(tmp_path: Path, monkeypatch: MP) 
     v, md, code = bg.gate(base, write_round(tmp_path / "c", same))
     assert v["verdict"] == "PASS" and code == 0 and v["n"] == 40
     assert "IC90 da diferença" in md and "margem -10 pp" in md
-    # two flaky reps in 120 (−1.7 pp) stay inside the margin; ten tasks lost (−25 pp) do not
+    # two flaky reps in 120 (−1.7 pp) stay inside the margin, but each is a failure of a task clean at the base:
+    # the per-task rule asks for its second stage; ten tasks lost (−25 pp) fail
     flaky = [r | {"passed": not (r["task_id"] in ("t0", "t1") and r["rep"] == 0)} for r in same]  # fmt: skip
-    assert bg.gate(base, write_round(tmp_path / "c2", flaky))[0]["verdict"] == "PASS"
+    v = bg.gate(base, write_round(tmp_path / "c2", flaky))[0]
+    assert (v["verdict"], v["rules"]["accuracy"], v["task_pending"]) == (
+        "INCONCLUSIVE",
+        "PASS",
+        ["t0", "t1"],
+    )
     lost = [r | {"passed": int(r["task_id"][1:]) >= 10} for r in same]
     assert bg.gate(base, write_round(tmp_path / "c3", lost))[0]["verdict"] == "FAIL"
 
@@ -196,22 +207,34 @@ def test_suite_ratio_for_plan_and_multi() -> None:
 
 def test_coverage_map_suggestions_ac8() -> None:
     cmap = json.loads((BENCH.parent / "docs/bench/coverage-map.json").read_text())
-    assert bg.suggestions(["claude-home/hooks/guard.py"], cmap) == [
+    ext = "packages/coding-agent/src/extensions"
+    assert bg.suggestions([f"{ext}/hooks/index.ts"], cmap) == [
         "sugestão: re-testar vanilla para hooks"
     ]
-    assert bg.suggestions(["extensions/plan-gate.ts"], cmap) == [
-        "sugestão: re-testar vanilla para extensions"
-    ]  # plan_mode is covered by S4; the generic extensions glob still matches
+    assert bg.suggestions([f"{ext}/plan-mode/index.ts"], cmap) == []  # covered by S4
     assert bg.suggestions(["README.md"], cmap) == []
-    assert (
-        bg.suggestions(["claude-home/agents/x.md"], cmap) == []
-    )  # subagents covered by S5
+    assert bg.suggestions([f"{ext}/subagent/x.ts"], cmap) == []  # covered by S5
     assert bg.suggestions([], {}) == []
+
+
+def test_coverage_map_globs_match_tracked_files() -> None:
+    cmap = json.loads((BENCH.parent / "docs/bench/coverage-map.json").read_text())
+    files = subprocess.run(
+        ["git", "-C", str(BENCH.parent), "ls-files"],
+        capture_output=True, text=True, check=True,
+    ).stdout.splitlines()  # fmt: skip
+    dead = [
+        g for d in cmap["capabilities"].values() for g in d["paths"]
+        if not any(fnmatch.fnmatch(f, g) for f in files)
+    ]  # fmt: skip
+    assert dead == []
 
 
 def test_gate_appends_suggestion_from_diff(tmp_path: Path, monkeypatch: MP) -> None:
     monkeypatch.setattr(
-        bg, "changed_paths", lambda *_: ["claude-home/skills/x/SKILL.md"]
+        bg,
+        "changed_paths",
+        lambda *_: ["packages/coding-agent/resources/skills/x/SKILL.md"],
     )
     cmap = json.loads((BENCH.parent / "docs/bench/coverage-map.json").read_text())
     base = write_round(tmp_path / "b", tasks(6))
@@ -256,7 +279,7 @@ def test_post_status_owner_only() -> None:
 
         return f
 
-    assert bg.post_status(7, "success", "ok " * 100, gh("me")) == 0
+    assert bg.post_status(7, "success", "ok " * 100, "a" * 40, gh("me")) == 0
     api = calls[-1]
     assert (
         api[1] == f"repos/me/nycode/statuses/{'a' * 40}" and "context=bench-pr" in api
@@ -266,7 +289,11 @@ def test_post_status_owner_only() -> None:
         == len("description=") + 140
     )
     calls.clear()
-    assert bg.post_status(7, "success", "ok", gh("stranger")) == 3
+    assert bg.post_status(7, "success", "ok", "a" * 40, gh("stranger")) == 3
+    assert not any(c[0] == "api" for c in calls)
+    calls.clear()
+    # the head moved after the caller read it: refuse, post nothing
+    assert bg.post_status(7, "success", "ok", "b" * 40, gh("me")) == 4
     assert not any(c[0] == "api" for c in calls)
 
 
@@ -554,8 +581,8 @@ def test_scoreboard_p_ahead_per_metric(tmp_path: Path) -> None:
         by["pi-vanilla"]["p_cost"] == 0.0 and by["cc-vanilla"]["p_cost"] == 1.0
     )  # lower is better
     assert by["pi-vanilla"]["p_wall"] == 1.0
-    assert "P(à frente)" in md and "à frente (P≥0,80)?" in md
-    assert "| 0.000 | não |" in md and "| 1.000 | sim |" in md
+    assert "P(à frente)" in md and f"à frente ({stats.AHEAD_LABEL})?" in md
+    assert "| 0.000 | não demonstrado |" in md and "| 1.000 | sim |" in md
     assert "pré-registrada" in md and "Tarefas descartadas" in md
     tie = rp.scoreboard(ny, [write_round(tmp_path / "same", tasks(10, cost=1.0, wall=5.0), arm="same")])[0]  # fmt: skip
     assert (

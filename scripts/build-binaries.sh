@@ -196,6 +196,17 @@ for platform in "${PLATFORMS[@]}"; do
     cp -R "../tui/$native_path/$native_platform" "$OUTPUT_DIR/$platform/$native_path/"
 done
 
+# Start the host platform's binary once: a named import Bun lacks (e.g. `stripTypeScriptTypes` from `node:module`)
+# only fails at load time, after a clean compile and a green Node test suite.
+host_os=$(uname -s | tr '[:upper:]' '[:lower:]')
+host_arch=$(uname -m | sed 's/x86_64/x64/;s/aarch64/arm64/')
+for platform in "${PLATFORMS[@]}"; do
+    if [[ "$platform" == "$host_os-$host_arch" ]]; then
+        echo "==> Smoke: $platform/nycode --version"
+        "$OUTPUT_DIR/$platform/nycode" --version || { echo "error: the $platform binary does not start" >&2; exit 1; }
+    fi
+done
+
 # Create archives
 cd "$OUTPUT_DIR"
 
