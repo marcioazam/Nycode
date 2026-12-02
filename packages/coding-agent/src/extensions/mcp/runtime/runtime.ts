@@ -23,7 +23,6 @@ import {
 	McpError,
 	McpHttpError,
 	type McpRequestOptions,
-	McpSessionExpiredError,
 	type Tool as McpTool,
 	type McpTransport,
 	type Prompt,
@@ -51,12 +50,14 @@ import { createMcpAuthProvider, type McpOAuthCredentialStore } from "../oauth/oa
 import type { McpResourceServer } from "../resources.ts";
 import type { McpCallToolOptions, McpToolCaller } from "../tools.ts";
 import { collectMcpSecrets, redactMcpText } from "./redact.ts";
+import { errorMessage, isExpiredMcpSession, isRecoverableMcpSessionError, isTransientError } from "./session-errors.ts";
 import { McpToolPins, reportChangedTools } from "./tool-pins.ts";
 
 export { McpSignInCancelledError } from "@nycode/mcp/oauth";
 export { McpServerLog } from "../log.ts";
 export { McpOAuthCredentialStore, signInMcpServer } from "../oauth/oauth.ts";
 export { collectMcpSecrets, redactMcpText } from "./redact.ts";
+export { isRecoverableMcpSessionError } from "./session-errors.ts";
 
 const DEFAULT_STARTUP_TIMEOUT_MS = 15_000;
 const STDERR_TAIL_CHARS = 2_000;
@@ -88,28 +89,8 @@ export function formatSanitizedStderrTail(rawStderr: string, maxChars = STDERR_T
 	return sanitizeErrorText(tail.trim(), maxChars) || undefined;
 }
 
-/**
- * True when an MCP call failed because the server session expired (`McpSessionExpiredError`,
- * JSON-RPC `-32001`, `"Session not found"`) or the idle transport dropped (`ECONNRESET`, `EPIPE`,
- * `UND_ERR_SOCKET`, `"Transport is closed"`) before executing the request, making a single
- * transparent reconnect + retry safe.
- */
-export function isRecoverableMcpSessionError(error: unknown): boolean {
-	if (isExpiredMcpSession(error)) return true;
-	const msg = errorMessage(error);
-	return /\b(?:ECONNRESET|EPIPE|ECONNREFUSED|UND_ERR_SOCKET)\b|(?:transport|connection)\s+(?:is\s+)?closed/i.test(msg);
-}
-
-/** True when the server rejected the request because it no longer knows the session, so the request never ran. */
-function isExpiredMcpSession(error: unknown): boolean {
-	if (error instanceof McpSessionExpiredError) return true;
-	if (!(error instanceof McpError)) return false;
-	return (
-		error.code === -32001 ||
-		/\b(?:session\s+(?:not\s+found|expired|invalid|closed)|unknown\s+session)\b/i.test(error.message)
-	);
-}
-
+/** How long a reconnected server has to answer the ping that precedes the retry of a dropped tool call. */
+const PING_TIMEOUT_MS = 5_000;
 /** Delays between attempts to connect to an HTTP server that failed with a transient error. */
 const CONNECT_RETRY_DELAYS_MS = [250, 1_000];
 /**
@@ -145,18 +126,6 @@ export type McpTransportFactory = (
 	cwd: string,
 	authProvider: AuthProvider | undefined,
 ) => McpTransport;
-
-function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
-
-/** Network failures and overloaded or restarting servers, which are worth another attempt. */
-function isTransientError(error: unknown): boolean {
-	if (error instanceof McpHttpError) {
-		return error.status === 408 || error.status === 429 || (error.status >= 500 && error.status !== 501);
-	}
-	return error instanceof TypeError;
-}
 
 function signInRequiredMessage(entry: McpServerEntry): string {
 	const provider = "url" in entry.config ? entry.config.auth?.provider : undefined;
@@ -433,6 +402,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 				const offered = this.tools.find((tool) => tool.name === name);
 				return Boolean(offered?.annotations?.readOnlyHint || offered?.annotations?.idempotentHint);
 			},
+			true,
 		);
 	}
 
@@ -471,11 +441,24 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 	private async withClient<T>(
 		run: (client: McpClient) => Promise<T>,
 		readOnly: boolean | (() => boolean) = false,
+		pingBeforeRetry = false,
 	): Promise<T> {
 		this.used = true;
 		clearTimeout(this.unusedTimer);
+		// Set when a retry follows a transport drop of a call that is safe to repeat: the fresh connection must answer
+		// a ping first. Never retry a call the server may have run: only `allowRetry` calls (read-only, idempotent or
+		// opted in) are retried at all, and only after a transport failure, never after a JSON-RPC error result.
+		let dropped: unknown;
 		for (let attempt = 1; ; attempt++) {
-			const client = await this.getClient();
+			let client: McpClient;
+			try {
+				client = await this.getClient();
+				if (dropped !== undefined) await client.ping({ timeoutMs: PING_TIMEOUT_MS });
+			} catch (pingError) {
+				if (dropped === undefined) throw pingError;
+				await this.markDown(dropped);
+				throw dropped;
+			}
 			const allowRetry = typeof readOnly === "function" ? readOnly() : readOnly;
 			try {
 				return await run(client);
@@ -490,6 +473,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 					(error instanceof McpConnectionClosedError || error instanceof TypeError)
 				) {
 					if (this.client === client) this.client = undefined;
+					if (pingBeforeRetry) dropped = error;
 					continue;
 				}
 				if (attempt === 1 && (allowRetry ? isRecoverableMcpSessionError(error) : isExpiredMcpSession(error))) {
@@ -498,6 +482,7 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 					// mutable tool call, so only read-only requests retry it. The old client is detached but not
 					// closed: closing would fail its other in-flight calls, which instead retry the same way.
 					if (this.client === client) this.client = undefined;
+					if (pingBeforeRetry && allowRetry && !isExpiredMcpSession(error)) dropped = error;
 					continue;
 				}
 				if (!this.needsSignIn(error)) {
@@ -511,6 +496,15 @@ export class McpServerConnection implements McpToolCaller, McpResourceServer {
 				throw new Error(signInRequiredMessage(this.entry));
 			}
 		}
+	}
+
+	/** The server did not answer the ping after a drop: close the new connection and show why in the status. */
+	private async markDown(error: unknown): Promise<void> {
+		if (this.client) await this.dropClient(this.client);
+		if (this.closed) return;
+		this.state = "disconnected";
+		this.error = this.redactErrorText(errorMessage(error));
+		this.changed();
 	}
 
 	/** Connect again with fresh credentials, for example after signing in. */
