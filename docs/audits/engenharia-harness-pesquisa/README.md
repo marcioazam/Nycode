@@ -10,7 +10,7 @@ O backlog abaixo é o ponto de partida. O que foi decidido depois está em três
 - [medicao.md](medicao.md): a medição nas 548 sessões reais dos últimos 30 dias e nos diffs guardados do bench.
 - [plano.md](plano.md): a decisão por item, as unidades de implementação e o estado de cada uma.
 
-Resumo: dos 10 itens, 6 saíram pela medição ou pela pesquisa, 2 já existiam e 2 viraram código. A medição trouxe um item que não estava no backlog: `run wait` repetido na sessão principal.
+Resumo: dos 10 itens, 7 saíram pela medição ou pela pesquisa, 2 já existiam e 1 virou código (o aviso de troca de modelo). A medição trouxe um item que não estava no backlog e também virou código: `run wait` repetido na sessão principal.
 
 ## Fontes
 

@@ -115,6 +115,28 @@ As alterações se concentram em três tarefas em que mudar o teste faz parte do
 
 **Limite.** O bench usa Sonnet 5.5 em tarefas curtas. O relatório citado pela fonte fala de tarefas longas com outros modelos; isso não foi medido aqui.
 
+### Escalada de esforço após falha de checagem (itens C-16, G-04, M-14)
+
+A pesquisa web sustenta subir o esforço só depois de uma falha verificada. Antes de gastar um A/B, a pergunta foi: nas execuções guardadas do bench, quantas vezes esse gatilho dispararia, e em quais?
+
+**Método.** Replay somente leitura dos traces guardados (`*.agent.out` e `agent/pi.txt`), com a mesma função que o código usaria (`isCheckCommand` do `completion-gate`): uma checagem é um `bash` que ela reconhece, e falha é o resultado com `isError`. O replay conta falhas seguidas e marca os turnos que rodariam em `high` para N = 1, 2 e 3. Script: `/tmp/harness-sota-escalate-replay.mjs`.
+
+| Conjunto | Execuções que passaram | Dispara N=1 | N=2 | N=3 | Execuções que falharam | Dispara N=1 | N=2 |
+|:-|-:|-:|-:|-:|-:|-:|-:|
+| Suíte base, 3 rodadas (`baseline-nycode-2026-11-24`, `baseline-main-2026-11-30-*`) | 779 | 2 | 2 | 0 | 13 | 1 | 0 |
+| Suíte difícil e reservada, 6 rodadas (`183-hard`, `k1-hard`, `168-heldout`, `sota-2026-11-25`, `hard-2026-11`) | 148 | 29 | 3 | 0 | 8 | 0 | 0 |
+| Terminal-Bench 2.0, 5 rodadas (`ab-sandwich-2026-11-18`, `tb2-sample-2026-11`, `tb2-remeasure-2026-11-18`) | 173 | 0 | 0 | 0 | 97 | 0 | 0 |
+| **Total** | **1.100** | **31** | **5** | **0** | **118** | **1** | **0** |
+
+- Nas 118 execuções que falharam a tarefa, o gatilho dispara 1 vez com N = 1 e nenhuma com N ≥ 2. Quem falha a tarefa não passa por uma checagem falha: ou a checagem do próprio agente passou e o teste oculto reprovou, ou o agente não rodou checagem reconhecida (no Terminal-Bench, 11 de 270 execuções rodaram alguma).
+- Onde o gatilho dispara, a execução já passa sozinha: 29 das 148 execuções difíceis aprovadas (19,6%) com N = 1. Ali a escalada só acrescenta custo, e cada mudança de nível reescreve o cache das mensagens.
+
+**Gatilho mais frouxo.** Contar qualquer `bash` com erro também não separa quem falha (script `/tmp/harness-sota-anyfail.py`). Na maior rodada do Terminal-Bench (`tb2-remeasure-2026-11-18/s2-ny-pi`), 54 das 114 execuções aprovadas (47%) e 18 das 30 reprovadas (60%) têm algum erro. Os comandos que falham nas reprovadas são `pip install`, `ls`, `cat >` e `python3 -`: ruído de ambiente, não teste reprovado.
+
+**Decisão.** O item sai. O ganho de acerto possível nos dados guardados é no máximo 1 execução em 118, e o custo recai sobre execuções que já passam. Não há A/B a rodar: ele confirmaria um nulo. O código da unidade C foi escrito e testado antes do replay e ficou fora do PR (commit local `c74dd13c2`, branch `hs/c`); a chave `harness.effortSandwich.escalateAfter` foi removida.
+
+**Limite.** O replay mede a oportunidade do gatilho, não o efeito do esforço maior. Vale para Sonnet 5.5 no nível `medium` e para estas suítes. Uma suíte em que o agente rode a checagem certa e erre mesmo assim mudaria a conta.
+
 ## O que não foi medido
 - Regras após compactação (M-05) e prefixo no `/resume` (C-17): são testes de código, não medição de sessão.
 - Laços dentro dos subagentes: o script só olha a sessão principal.
