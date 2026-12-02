@@ -166,3 +166,15 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
 - Consequências: todo efeito declarado fica acima de 90% (aprovação 94,4%, -10 pp 92,9%, segurança 30% 92,0%); a
   rodada sem mudança passa de cerca de US$ 3,3 para US$ 4,5 antes do reaproveitamento por chave de execução. Segurança
   falhando 15% continua sem garantia (48,5%).
+
+## ADR-0012: bench-pr publica os dados na própria PR (2026-12-01, aceita)
+
+- Contexto: os números do `README.md` eram escritos à mão, a base só mudava por PR manual (US$ 12,76) e um bump de
+  versão deixava toda PR NOT_COMPARABLE.
+- Opções: (a) manter a publicação manual; (b) um PR de dados separado depois do merge; (c) depois de um PASS, um
+  commit só de dados na branch da PR, com o status postado no novo head pelo veredito em cache.
+- Decisão: (c). Um arquivo por rodada em `docs/bench/rounds/`, base por tarefa em `docs/bench/baseline-main/`
+  (`keys.json`), blocos gerados no README e `publish --check` no CI. `arm_version` sai de `stats.META_KEYS`; `arm`
+  entra. A rodada noturna compara com a base da última tag de release (guarda de deriva).
+- Consequências: o merge leva os dados atuais e não há conflito entre PRs nos arquivos de rodada. O README pode
+  conflitar entre duas PRs com rodada; a fila única do RUNBOOK já serializa os merges, e `publish --render` resolve.

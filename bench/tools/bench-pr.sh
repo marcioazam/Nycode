@@ -12,6 +12,12 @@ STATE=${BENCH_STATE:-$HOME/.local/state/bench}
 MODEL=${BENCH_MODEL:-claude-sonnet-5-5}
 BUDGET=${BENCH_PR_BUDGET:-12}
 EXT_BUDGET=${BENCH_PR_EXT_BUDGET:-6}
+PUBLISH=${BENCH_PR_PUBLISH:-1}
+DATA_SUBJECT="docs(bench): bench-pr data"
+NEXT_SHA=
+PUBLISHED=()
+GIT_NAME=${BENCH_GIT_NAME:-nycode-bench}
+GIT_EMAIL=${BENCH_GIT_EMAIL:-nycode-bench@users.noreply.github.com}
 
 mode=${1:-}
 pr_arg=${2:-}
@@ -57,12 +63,42 @@ baseline_dir() {
   echo "$d/docs/bench/baseline-main"
 }
 
+# After a PASS (RUNBOOK "Publicação na PR"): commit the round file, the per-task base and the README blocks to the
+# PR branch, so the merge carries them. The head of the data commit gets the same verdict without a new round (its
+# diff is checked to touch only the published paths); a head that is already a data commit never publishes again.
+# Publishes only when the PR already contains current main and keeps the base the gate used (else skip, exit 0).
+# Token scope: RUNBOOK "Publicação na PR". $1 pr number, $2 head sha, $3 worktree, $4 round dir;
+# sets NEXT_SHA to the pushed head and PUBLISHED to the committed paths.
+publish_data() {
+  local n=$1 sha=$2 wt=$3 out=$4 branch paths
+  [[ $PUBLISH == 1 ]] || return 0
+  [[ $(git -C "$wt" log -1 --format=%s) != "$DATA_SUBJECT"* ]] || return 0
+  branch=$(gh pr view "$n" --repo "$REPO" --json headRefName -q .headRefName) || return 1
+  if [[ $branch == main ]]; then
+    echo "bench-pr: PR #$n: refusing to publish to the default branch" >&2
+    return 1
+  fi
+  git -C "$STATE/repo" fetch --quiet origin '+refs/heads/main:refs/heads/main' || return 1
+  if ! git -C "$STATE/repo" merge-base --is-ancestor main "$sha" ||
+    ! git -C "$STATE/repo" diff --quiet main "$sha" -- docs/bench/baseline-main; then
+    echo "bench-pr: PR #$n: data not published (branch lacks current main or changes the base); update the branch" >&2
+    return 0
+  fi
+  paths=$(cd "$wt" && python3 -m bench.cli publish --cand "$out" --pr "$n" --sha "$sha") || return 1
+  mapfile -t PUBLISHED <<<"$paths"
+  git -C "$wt" add -- "${PUBLISHED[@]}" || return 1
+  GIT_TERMINAL_PROMPT=0 git -C "$wt" -c user.name="$GIT_NAME" -c user.email="$GIT_EMAIL" commit --quiet \
+    -m "$DATA_SUBJECT for #$n (${sha:0:12})" || return 1
+  GIT_TERMINAL_PROMPT=0 git -C "$wt" push --quiet origin "HEAD:refs/heads/$branch" || return 1
+  NEXT_SHA=$(git -C "$wt" rev-parse HEAD)
+}
+
 # $1 pr number, $2 head sha
 run_pr() {
-  local n=$1 sha=$2 wt=$STATE/wt/$2 out=$STATE/runs/$2 base rc=0 state desc
+  local n=$1 sha=$2 wt=$STATE/wt/$2 out=$STATE/runs/$2 base rc=0 state desc cached=0
   git -C "$STATE/repo" fetch --quiet origin "$sha"
   git -C "$STATE/repo" worktree add --quiet --detach "$wt" "$sha"
-  post() { (cd "$wt" && python3 bench/run.py post-status --pr "$n" --state "$1" --description "$2"); }
+  post() { (cd "$wt" && python3 bench/run.py post-status --pr "$n" --sha "${3:-$sha}" --state "$1" --description "$2"); }
   cleanup() { git -C "$STATE/repo" worktree remove --force "$wt" || true; }
 
   # Declared policy (owner, 2026-11-17; D-21): the benchmark runs only for PRs that change the product's functional behavior.
@@ -121,7 +157,7 @@ run_pr() {
       cleanup
       return 0
     fi
-    rc=$cv
+    rc=$cv cached=1
   elif [[ $rc -ne 0 ]]; then
     post error "seleção falhou (exit $rc)" || true
     cleanup
@@ -155,8 +191,23 @@ run_pr() {
     desc="$desc $(jq -r '"n=\(.n) olhar=\(.look // "-")"' "$out/verdict.json" 2>/dev/null || true)"
   fi
   post "$state" "$desc" || true
-  # The full summary goes on the PR; the status description stays short and without local paths.
-  [[ -s $out/summary.md ]] && { gh pr comment "$n" --repo "$REPO" --body-file "$out/summary.md" >/dev/null || true; }
+  # The full summary goes on the PR once; a reposted verdict was already commented on an earlier head.
+  if [[ $cached == 0 && -s $out/summary.md ]]; then
+    gh pr comment "$n" --repo "$REPO" --body-file "$out/summary.md" >/dev/null || true
+  fi
+  if [[ $state == success && $cached == 0 ]]; then
+    publish_data "$n" "$sha" "$wt" "$out" || echo "bench-pr: PR #$n: data commit not pushed" >&2
+    if [[ -n $NEXT_SHA ]]; then
+      # The data commit changes no input of the run keys: same verdict for the new head, no new round, only if the
+      # commit touched nothing but the published paths.
+      echo "bench-pr: PR #$n data commit @ ${NEXT_SHA:0:12}"
+      if [[ -z $(comm -23 <(git -C "$STATE/repo" diff --name-only "$sha" "$NEXT_SHA" | sort) <(printf '%s\n' "${PUBLISHED[@]}" | sort)) ]]; then
+        post "$state" "$desc" "$NEXT_SHA" || true
+      else
+        post error "commit de dados toca outros caminhos" "$NEXT_SHA" || true
+      fi
+    fi
+  fi
   cleanup
 }
 
@@ -180,5 +231,7 @@ while read -r n sha; do
     [[ $(gh pr view "$n" --repo "$REPO" --json state -q .state) == OPEN ]] || continue
   fi
   echo "bench-pr: PR #$n @ ${sha:0:12}"
+  NEXT_SHA=
+  PUBLISHED=()
   run_pr "$n" "$sha" || echo "bench-pr: PR #$n failed to run" >&2
 done < <(jq -r --arg o "$owner" '.[] | select(.isCrossRepository == false and .author.login == $o) | "\(.number) \(.headRefOid)"' <<<"$prs")

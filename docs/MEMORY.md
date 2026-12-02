@@ -34,6 +34,9 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 - 2026-11-26 rules: uma rule de `.claude/rules/` com `paths:` é anexada quando um read, edit ou write toca um arquivo
   coberto pelos globs; sem `paths:` entra sempre. Evidência:
   `packages/coding-agent/src/extensions/claude-rules/index.ts:11-15`.
+- 2026-12-01 bench: os trechos do `README.md` entre `<!-- bench:base -->` e `<!-- bench:rounds -->` (e os
+  fechamentos `<!-- /bench:... -->`) são gerados a partir de `docs/bench`; edição à mão falha o `ci-static`
+  (`python3 -m bench.cli publish --check`). Regravar com `publish --render`. Evidência: `bench/publish/readme.py`.
 - 2026-11-26 harness: `.nycode/extensions/*.ts` fica fora do `tsconfig.json` e do `biome.json`, então o
   `npm run check` não verifica tipos nem formato dessas extensões. Evidência: `include` do `tsconfig.json` e
   `files.includes` do `biome.json`.

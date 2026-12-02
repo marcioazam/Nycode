@@ -265,7 +265,7 @@ def test_post_status_owner_only() -> None:
 
         return f
 
-    assert bg.post_status(7, "success", "ok " * 100, gh("me")) == 0
+    assert bg.post_status(7, "success", "ok " * 100, "a" * 40, gh("me")) == 0
     api = calls[-1]
     assert (
         api[1] == f"repos/me/nycode/statuses/{'a' * 40}" and "context=bench-pr" in api
@@ -275,7 +275,11 @@ def test_post_status_owner_only() -> None:
         == len("description=") + 140
     )
     calls.clear()
-    assert bg.post_status(7, "success", "ok", gh("stranger")) == 3
+    assert bg.post_status(7, "success", "ok", "a" * 40, gh("stranger")) == 3
+    assert not any(c[0] == "api" for c in calls)
+    calls.clear()
+    # the head moved after the caller read it: refuse, post nothing
+    assert bg.post_status(7, "success", "ok", "b" * 40, gh("me")) == 4
     assert not any(c[0] == "api" for c in calls)
 
 
