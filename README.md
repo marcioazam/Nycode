@@ -133,7 +133,7 @@ Ratios are paired against the `main` baseline. After a PASS, `bench-pr` commits 
 <!-- bench:rounds -->
 | PR | Head | Date | Verdict | Accuracy vs base (interval) | Cost vs base | Turns vs base | Look | Runs live / reused | Spend |
 |---|---|---|---|---|---|---|---|---|---|
-| #484 | `95146b0` | 2026-12-02 | PASS | -3.4 to +2.4 pp (90%) | 1.025x | 1.00x | 2 | 180 / 0 | US$ 4.76 |
+| #494 | `60e9902` | 2026-12-02 | PASS | -9.9 to +0.8 pp (90%) | 1.030x | 1.00x | 2 | 180 / 0 | US$ 4.47 |
 <!-- /bench:rounds -->
 
 ### Against Pi Vanilla and Claude Code
