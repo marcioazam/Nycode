@@ -1,10 +1,12 @@
 import { type AssistantMessage, type Context, normalizeContext, type Tool } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
 import {
+	cacheMissComponentLabel,
 	collectCacheMisses,
 	computeCacheWaste,
 	computePromptCacheSummary,
 	detectCacheMiss,
+	diffRequestFingerprints,
 	type ModelPriceSource,
 	RequestFingerprintTracker,
 } from "../src/core/cache-stats.ts";
@@ -260,5 +262,36 @@ describe("cache-break component (K11)", () => {
 		const frozen = Object.freeze({ messages: Object.freeze(transcript.messages) }) as unknown as typeof transcript;
 		new RequestFingerprintTracker().record(frozen);
 		expect(context).toEqual(before);
+	});
+});
+
+describe("cache miss component label", () => {
+	const miss = { missedTokens: 1, missedCost: 0, idleMs: 0, modelChanged: false, cause: "prefix_mutated" } as const;
+
+	it("names the changed component", () => {
+		expect(cacheMissComponentLabel({ ...miss, component: "tools" })).toBe(" (tools changed)");
+		expect(cacheMissComponentLabel({ ...miss, component: "system" })).toBe(" (system changed)");
+		expect(cacheMissComponentLabel({ ...miss, component: "messages", firstDivergentIndex: 4 })).toBe(
+			" (message #4 changed)",
+		);
+	});
+
+	it("is empty when no component is known", () => {
+		expect(cacheMissComponentLabel(miss)).toBe("");
+		expect(cacheMissComponentLabel({ ...miss, component: "messages" })).toBe("");
+	});
+});
+
+describe("RequestFingerprintTracker retries", () => {
+	// A retry resends the same request; it must not replace the request the cache miss is compared against.
+	it("keeps the earlier request as previous when the same request is recorded again", () => {
+		const ctx = (text: string) =>
+			normalizeContext({ systemPrompt: "s", messages: [{ role: "user", content: text, timestamp: 1 }] });
+		const tracker = new RequestFingerprintTracker();
+		tracker.record(ctx("a"));
+		tracker.record(ctx("b"));
+		tracker.record(ctx("b"));
+		const { previous, current } = tracker.snapshot();
+		expect(previous && current && diffRequestFingerprints(previous, current)?.component).toBe("messages");
 	});
 });

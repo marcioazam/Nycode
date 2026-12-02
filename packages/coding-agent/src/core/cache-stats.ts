@@ -130,12 +130,31 @@ export function diffRequestFingerprints(
 	return cur.length < prev.length ? { component: "messages", firstDivergentIndex: cur.length } : undefined;
 }
 
+/** Short suffix naming the request component that changed, or "" when unknown (for the transcript notice). */
+export function cacheMissComponentLabel(miss: CacheMiss): string {
+	if (miss.component === "messages") {
+		return miss.firstDivergentIndex === undefined ? "" : ` (message #${miss.firstDivergentIndex} changed)`;
+	}
+	return miss.component ? ` (${miss.component} changed)` : "";
+}
+
 /** Remembers the fingerprints of the last two session requests. */
 export class RequestFingerprintTracker {
 	private pair: RequestFingerprintPair = {};
 
 	record(context: TranscriptContext): void {
-		this.pair = { previous: this.pair.current, current: fingerprintRequest(context) };
+		const current = fingerprintRequest(context);
+		// A retry resends the same request: replacing `previous` with it would hide the diff against the request
+		// the cache was actually built from.
+		const last = this.pair.current;
+		if (
+			last &&
+			diffRequestFingerprints(last, current) === undefined &&
+			last.messagePrefixHashes.length === current.messagePrefixHashes.length
+		) {
+			return;
+		}
+		this.pair = { previous: last, current };
 	}
 
 	snapshot(): RequestFingerprintPair {
