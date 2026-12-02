@@ -11,7 +11,8 @@ achado B ataca. Nenhuma chamada de modelo, só leitura dos registros de sessão.
   comparar proporções.
 - Só a sessão principal. As regras de leitura seguem as de `docs/audits/engenharia-harness-pesquisa/medicao.md` (custo de
   uma chamada = custo da mensagem do assistente dividido pelo número de chamadas da mensagem).
-- Script avulso, somente leitura, fora do repositório: `~/.local/share/nycode-audits/kimicode-vs-nycode/kimi-b-measure.mjs`.
+- Scripts avulsos, somente leitura, fora do repositório, em `~/.local/share/nycode-audits/kimicode-vs-nycode/`:
+  `kimi-b-measure.mjs` (todos os achados), `kimi-todo-measure.mjs` (achado 23) e `kimi-plan-results.mjs` (achado 24).
 - Critério (plano, A8; mesma régua da ADR-0018): o achado segue se o que ele ataca soma pelo menos 0,5% do custo ou aparece
   em pelo menos 2% das execuções relevantes. Quem segue ganha PR própria atrás de chave `experimental.*` desligada e só vira
   padrão com ganho na rodada da suíte do bench que exercita o comportamento.
@@ -35,9 +36,9 @@ achado B ataca. Nenhuma chamada de modelo, só leitura dos registros de sessão.
 | 20 item 3 | `edit`/`write` em `AGENTS.md`, `CLAUDE.md` ou `SKILL.md` | 133, em 35 sessões (6,3%) | passa na contagem | rejeitado: quem edita é o próprio agente, que já tem o texto novo no contexto; recarregar duplica o texto e quebra o cache |
 | 21 | `bash` com `tail` em arquivo; `wc -l` seguido de `read` | 66 (0,14% dos `bash`); 3 | abaixo | rejeitado; os 4.589 `sed -n` já têm `read` com `offset`/`limit` |
 | 22 | `bash` que começa com `git` ou `gh` | 3.386 (7,1%) | passa na contagem | rejeitado por segurança (abaixo) |
-| 23 item 1 | sessões com 20 ou mais chamadas sem `todo` | 74 de 175 (42,3%) | passa | segue: PR com chave, suíte `s8` (`hard`) |
+| 23 item 1 | resultados de `todo` (fora `add` e `list`) com item pendente e nenhum `in_progress`, onde a dica apareceria; sessões com `todo` que terminam com item aberto | 850 de 3.810 (22,3%); 28 de 105 (26,7%) | passa | segue: PR com chave, suíte `s8` (`hard`) |
 | 23 item 2 | resultados negados pelo guard | 8 | abaixo | rejeitado |
-| 24 | sessões de plano com mais de um envio de plano | 19 de 44 (43,2%) | passa | segue: PR com chave, suíte `s4` (`plan`) |
+| 24 | sessões de plano com mais de um envio; envios recusados pelo usuário (`Plan not accepted`) | 19 de 44 (43,2%); 9 de 72 envios (12,5%) | passa | adiado: o ganho depende de uma pessoa escolhendo a abordagem, e o bench aprova sozinho, então nenhuma suíte mede; o registro não diz por que o plano foi recusado |
 | 25 | sessões com `/btw` | 1 (4 entradas) | 0,18% | rejeitado |
 | 26 | `bash` que estourou o tempo | 67 (0,14%), US$ 3,63 (0,08%) | abaixo | rejeitado; `run_in_background` e `backgroundOnTimeout` já cobrem o build longo |
 | 27 | não ataca custo nem acerto | — | — | rejeitado: alcance de produto, como o KD14 |
@@ -58,6 +59,5 @@ pergunta também não pode ser medida nos registros.
 |---|---|---|---|
 | 19 | `experimental.compactionRecoveryPointer` | `s10` (`long`, `--tier long`) | `feat/kimi-b-k19` |
 | 23 item 1 | `experimental.todoHint` | `s8` (`hard`, `--tier hard`) | `feat/kimi-b-k23` |
-| 24 | `experimental.planApproaches` | `s4` (`plan`) | `feat/kimi-b-k24` |
 
 As rodadas pagas só rodam com o "aprovo" do dono (tarefa 20).

@@ -64,6 +64,13 @@ Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 - 13 item 2 vale só para tools que não são embutidas: as embutidas já truncam em 50 KB, e o `read` com `allow_large`
   passa disso de propósito. O arquivo completo vai para `writeOutputFile`, o mesmo destino do `_shakeLargeToolResults`.
 
+- 07 item 3: o undici 8.13.1 já exporta `Socks5ProxyAgent` (`node_modules/undici/index.js:11`, `:41`), então SOCKS5
+  entra sem dependência nova. SOCKS4 e PAC continuam recusados.
+- 07 item 2: a sessão com modelo aposentado abria com outro modelo em silêncio (`Could not restore ... Using <padrão>`).
+  Agora abre sem modelo e avisa; o envio cai no erro existente de "nenhum modelo", e `-p` sai com 1.
+- 03: a aprovação de sessão só aparece onde o "permitir sempre" já aparece. Hosts sem `AgentSession` (`nycode mcp
+  serve`, checagem por arquivo do `apply_patch`, `send_message` entre sessões) mantêm o prompt de três opções.
+
 ## Adiados e gatilhos
 
 | Item | Gatilho para voltar |
@@ -71,17 +78,18 @@ Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 | 10 item 2 | merge do épico `epic/codebase-review-2026-12-01` (move `packages/tui/src/components/editor.ts`) |
 | 17 itens 2-4 | merge do épico (divide `packages/agent/src/agent-loop.ts`) e medição favorável na tarefa 18 |
 | 12 item 2 | decisão do dono sobre a PR #500 (aviso de troca de modelo no mesmo trecho) |
+| 24 | uma forma de medir em uso interativo (o bench aprova o plano sozinho) |
 | 06 | conta `kimi-coding` autenticada para medir `cacheRead` após pausa |
 
 ## Progresso
 
 - [x] 1. Registro de revalidação dos 27 achados
-- [ ] 2. K02: fsync no fim de cada turno
-- [ ] 3. K13 item 2 e nota UTF-16 do read (item 3 foi para a tarefa 18)
-- [ ] 4. K12: teto de contexto observado
+- [x] 2. K02: fsync no fim de cada turno (`cc672e7e2`)
+- [x] 3. K13 item 2 e nota UTF-16 do read (`35c17efdb`, `feecfca3f`; item 3 foi para a tarefa 18)
+- [x] 4. K12: teto de contexto observado (`1978073d4`)
 - [ ] 5. K07: modelo aposentado e spike de SOCKS
 - [ ] 6. Gate, revisão e PR A1
-- [ ] 7. K03: aprovação por sessão e divulgação no trust
+- [x] 7. K03: aprovação por sessão e divulgação no trust (`7eb313079`, branch `feat/kimi-a2-permissoes`)
 - [ ] 8. K04: subagente com WIP do pai e veto de fuga
 - [ ] 9. K05: checkpoint de fim de turno
 - [ ] 10. K15: integridade e rollback no npm
@@ -92,7 +100,7 @@ Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 - [ ] 15. K09: fixtures de protocolo e guarda de prefixo
 - [ ] 16. K08: RPC com promptId, wait e golden
 - [ ] 17. Gate, revisão e PR A3
-- [x] 18. Medir incidência dos achados B ([medicao.md](medicao.md): seguem 19, 23 item 1 e 24)
+- [x] 18. Medir incidência dos achados B ([medicao.md](medicao.md): seguem 19 e 23 item 1; 24 adiado)
 - [ ] 19. PR própria para cada B aprovado
 - [ ] 20. Rodadas s10 dos B com aprovação do dono
 - [ ] 21. Revisão do plano inteiro (plan-reviewer)
