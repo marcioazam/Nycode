@@ -17,9 +17,9 @@ Plano aprovado: `~/.nycode/agent/plans/2026-12-02-01a236bb.md` (T2). Branch: `fe
 - [x] 8. Eval de roteamento de skills
 - [x] 9. Reescrever as descrições de skills confusas (testada e revertida: AC7 não atingido)
 - [x] 10. Aplicar as regras D2 ao default e à delegação
-- [ ] 11. Gate final único no head exato
-- [ ] 12. Revisão do plano executado
-- [ ] 13. Entrega e captura de conhecimento
+- [x] 11. Gate final único no head exato (head, saídas e prova no corpo do PR)
+- [x] 12. Revisão do plano executado (veredito no corpo do PR)
+- [x] 13. Entrega e captura de conhecimento (IA-Brain: `Projects/nycode/COS597C-SOTA-Lessons-2026-12-02.md`)
 
 ## Método
 
@@ -356,6 +356,40 @@ estavam. A rodada foi igual à da base, com `--baseline`, e custou US$ 3,79.
   pasta vazia, e não a descrição visível. O recall absoluto deste eval subestima o uso interativo, mas a comparação
   entre variantes vale, porque o cenário é o mesmo. O próximo passo medível é rodar o eval num repositório de
   verdade, com o pedido nele, e não encurtar mais texto.
+
+### Tarefa 11: gate final
+
+O gate roda pelo `git-delivery` (`git-deliver gate`) no head integrado com `origin/main`, com quatro checks:
+
+| check | comando |
+|:-|:-|
+| `check` | `npm run check` |
+| `tests` | `TMPDIR=/tmp ./test.sh` |
+| `static` | `BASE_SHA=$(git merge-base origin/main HEAD) scripts/ci/local.sh` (`ci-static`, `ci-security`, `instruction-budget`) |
+| `affects` | `python3 bench/run.py affects --base origin/main --head HEAD` |
+
+As três primeiras rodadas falharam, e cada causa foi tratada antes da seguinte:
+
+1. **Head `851a7ae00`.**
+   - `check` e `tests` falharam porque o worktree não tinha `node_modules`.
+   - `static` (então `run-static.sh` com o mypy do sistema) falhou com erros reais: um B023 do ruff, 7 arquivos fora
+     do `ruff format` e 4 erros do `mypy --strict`. Os erros foram corrigidos no commit `fix(bench)`.
+   - Os erros de `import-not-found` do pytest vinham do mypy do sistema. O `local.sh` usa o venv com hashes do CI e
+     não os tem.
+2. **Head `00c30570d`, primeira rodada.** `check` e `tests` falharam por artefatos gerados ausentes
+   (`packages/ai/src/providers/data/`, `dist/`). Rodei a sequência do `ci.yml`: `npm ci --ignore-scripts` e depois
+   `npm run build`.
+3. **Head `00c30570d`, segunda rodada.** `check`, `static` e `affects` passaram. `tests` teve 2 falhas no
+   coding-agent, que não são deste diff:
+   - `bg-sessions/lifecycle.test.ts` e `transcript/render.test.ts` dependem do tamanho do `TMPDIR`;
+   - o subagente tem `TMPDIR=/tmp/nycode-scratch/<pid>-<id>`;
+   - reprodução: 2 de 27 falham com esse `TMPDIR` e as 27 passam sem ele;
+   - registrado no `docs/MEMORY.md`. O check passou a ser `TMPDIR=/tmp ./test.sh`, como no CI.
+
+- **`affects`:** classificou o diff como `non-functional` (ferramentas do bench, testes e docs). O `bench-pr` só
+  precisa do status publicado, sem rodada.
+- **Resultado:** o head, as saídas por check e a prova do gate que passou ficam no corpo do PR. Este registro não
+  pode citar o head que o contém.
 
 ## Fontes extras
 

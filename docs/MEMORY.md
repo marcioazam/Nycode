@@ -15,6 +15,13 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 
 ## Entradas
 
+- 2026-12-02 testes: `./test.sh` herda o `TMPDIR`, e o de um subagente do nycode é longo
+  (`/tmp/nycode-scratch/<pid>-<id>`, `core/subagents/scratch.ts`). Com ele, dois testes do coding-agent falham só
+  pelo tamanho do caminho: `bg-sessions/lifecycle.test.ts` (`listen EINVAL`, socket Unix acima do limite de
+  `sun_path`) e `transcript/render.test.ts` (`toolLine` trunca o caminho). Gate rodado por subagente usa
+  `TMPDIR=/tmp ./test.sh`, como no CI. Evidência: 2/27 falham com o `TMPDIR` longo e 27/27 passam sem ele, no head
+  `00c30570d` de `feat/cos597c-sota`.
+
 - 2026-12-02 bench: o check `ask` dos casos `plan-ask-*` só conta pergunta se o texto final tiver `?`
   (`asked_question = "?" in final`, `bench/runners.py`). Resposta que pergunta listando opções sem `?` reprova.
   Evidência: 3 reprovações auditadas em `harness/research/2026-12-02-princeton-cos597c-sota.md` (tarefa 7).
