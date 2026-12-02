@@ -124,6 +124,7 @@ import {
 	microcompactTrigger,
 	planMicrocompact,
 } from "./compaction/microcompact.ts";
+import { effectiveContextWindow, OBSERVED_CEILING_ENTRY, planObservedCeiling } from "./compaction/observed-ceiling.ts";
 import { CompactionPrecompute } from "./compaction/precompute.ts";
 import { getSessionCompactAt } from "./compaction/session-limit.ts";
 import {
@@ -1156,9 +1157,18 @@ export class AgentSession {
 		const settings = this.settingsManager.getCompactionSettings(this.model);
 		return shouldCompact(
 			estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens,
-			this._compactionWindow(model.contextWindow, settings.reserveTokens),
+			this._compactionWindow(effectiveContextWindow(this.sessionManager.getBranch(), model), settings.reserveTokens),
 			settings,
 		);
+	}
+
+	/** K12: remember the token count of a request the provider rejected below the model's declared window. */
+	private _recordObservedCeiling(model: Model<any>, projection: SessionProjection): void {
+		const branch = this.sessionManager.getBranch();
+		const data = planObservedCeiling(branch, model, estimateProjectedContextTokens(projection, branch).tokens);
+		if (!data) return;
+		const entry = this.sessionManager.getEntry(this.sessionManager.appendCustomEntry(OBSERVED_CEILING_ENTRY, data));
+		if (entry) this._emit({ type: "entry_appended", entry });
 	}
 
 	/**
@@ -4340,6 +4350,9 @@ export class AgentSession {
 			sameModel &&
 			((explicitOverflow && assistantRetainedForExplicitRecovery) ||
 				(assistantUsageMatchesProjection && isContextOverflow(assistantMessage, contextWindow)));
+		if (explicitOverflow && assistantRetainedForExplicitRecovery && messageModel) {
+			this._recordObservedCeiling(messageModel, currentProjection);
+		}
 		const recoverableLength =
 			sameModel && assistantIsProjected && isRecoverableLength(assistantMessage, messageModel.maxTokens);
 		if (contextOverflow || recoverableLength) {
@@ -4438,7 +4451,8 @@ export class AgentSession {
 		if (contextTokens <= this._compactionLimit()) this._limitOutOfReach = false;
 		else if (this._limitReachPending) this._limitOutOfReach = true;
 		this._limitReachPending = false;
-		if (shouldCompact(contextTokens, this._compactionWindow(contextWindow, settings.reserveTokens), settings)) {
+		const observedWindow = messageModel ? effectiveContextWindow(branch, messageModel) : contextWindow;
+		if (shouldCompact(contextTokens, this._compactionWindow(observedWindow, settings.reserveTokens), settings)) {
 			if (this._isAutoCompactCircuitBreakerTripped("threshold")) {
 				return false;
 			}
