@@ -55,6 +55,9 @@ const RESTORED_TEXT: Record<RestoreMode, string> = {
 };
 export const YES_RESTORE_CODE = "Sim, restaurar os arquivos";
 export const NO_RESTORE_CODE = "Não, manter os arquivos como estão";
+/** Answers of the question about files edited by hand between two runs. */
+export const KEEP_MANUAL_EDITS = "Manter as edições manuais";
+export const DISCARD_MANUAL_EDITS = "Restaurar também esses arquivos";
 /** Answers of the dialogs that delete files (created by bash, or recreated by /rewind). */
 export const YES_REMOVE_FILES = "Sim, remover os arquivos";
 export const NO_KEEP_FILES = "Não, manter os arquivos";
@@ -64,6 +67,8 @@ export interface Checkpoint {
 	ref: string;
 	prompt: string;
 	createdAt: string;
+	/** The snapshot taken when the run ended (agent_end), set once it ends; `ref` is the one taken before it. */
+	endRef?: string;
 	/** Work-tree-relative files a bash command created during this run (experimental.checkpointShellChanges). */
 	shellCreated?: string[];
 	/** `fileStamp` of each shellCreated file right after the command that made it: removal needs it unchanged. */
@@ -137,7 +142,8 @@ export function checkpointRetentionDays(): number {
 }
 
 /** Claude keeps the 100 most recent checkpoints per session. Older ones drop off the
- * rewind list; their commits stay in the shadow repo until the retention sweep. */
+ * rewind list; their commits stay in the shadow repo until the retention sweep. A checkpoint
+ * is one run's start/end pair (`ref` and `endRef`), so the cap counts pairs: 100 runs, 200 snapshots. */
 export const MAX_CHECKPOINTS_PER_SESSION = 100;
 
 /** The newest entries, up to the per-session cap, oldest first. */
@@ -218,13 +224,15 @@ export function findLastUserMessage(ctx: ExtensionContext): { entryId: string; p
 
 /** The checkpoints recorded in the session, in entry order. */
 export function storedCheckpoints(ctx: ExtensionContext): Checkpoint[] {
-	const stored: Checkpoint[] = [];
+	// A run's checkpoint is appended again when its end snapshot or shell changes arrive: the later entry wins, so
+	// the cap counts runs (pairs), not entries.
+	const stored = new Map<string, Checkpoint>();
 	for (const entry of ctx.sessionManager.getEntries()) {
 		if (entry.type !== "custom" || entry.customType !== CUSTOM_TYPE) continue;
 		const checkpoint = entry.data as Checkpoint | undefined;
-		if (checkpoint?.entryId) stored.push(checkpoint);
+		if (checkpoint?.entryId) stored.set(checkpoint.entryId, checkpoint);
 	}
-	return stored;
+	return [...stored.values()];
 }
 
 /** `HH:MM · agora|há N min|há N h|há N d`, local 24h clock; `now` is injectable for tests. */
