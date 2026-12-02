@@ -219,6 +219,45 @@ describe("Finding 31: Plan Mode fixes", () => {
 		expect(stripped).toEqual(["read", "bash"]);
 	});
 
+	it("under bypass asks nothing: enter_plan_mode is skipped and an accepted plan executes at once, UI or not", async () => {
+		vi.stubEnv("NYCODE_BYPASS_PERMISSIONS", "1");
+		try {
+			const entering = createHarness();
+			const skipped = (await entering.tools.enter_plan_mode.execute(
+				"id1",
+				{},
+				undefined,
+				undefined,
+				entering.ctx,
+			)) as {
+				details: { entered: boolean; bypass?: boolean };
+			};
+			expect(skipped.details).toEqual({ entered: false, bypass: true });
+			expect(entering.confirmSpy).not.toHaveBeenCalled();
+
+			for (const hasUI of [true, false]) {
+				const h = createHarness({ hasUI });
+				await h.cmds.plan.handler("", h.ctx);
+				const submitted = (await h.tools.plan_mode_complete.execute(
+					"id2",
+					{ plan: VALID_PLAN },
+					undefined,
+					undefined,
+					h.ctx,
+				)) as { content: Array<{ text: string }> };
+				expect(submitted.content[0].text).toContain("execution starts now");
+				await h.emitEvent("agent_end", { messages: [] });
+				expect(h.selectSpy).not.toHaveBeenCalled();
+				expect(h.sent.find((m) => m.customType === "plan-mode-execute")?.content).toContain(
+					"Execute the plan. Start with:",
+				);
+				expect(h.resetLeaf).not.toHaveBeenCalled();
+			}
+		} finally {
+			vi.unstubAllEnvs();
+		}
+	});
+
 	it("offers 'Clear context & execute' by default, starts clean branch preserving parent history, and removes /docs hardcode", async () => {
 		const h = createHarness({ selectChoice: "Clear context & execute" });
 		await h.cmds.plan.handler("", h.ctx);
