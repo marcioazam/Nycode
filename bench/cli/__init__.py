@@ -5,23 +5,27 @@ bench/run.py subcommand (anything not listed in COMMANDS goes to bench.run.main)
   cache-store   store the runs a gated round measured and its final verdict in the local cache
   bundle-guard  fail when a bundle input is classified non-functional (bench/arms/nycode runs it on every select; bundle inputs and copy-assets sources)
   publish       after a PASS: write the round file, update the per-task base and the README blocks (--check: CI)
+  record        run a round command behind the recording proxy (the base, once per base commit)
+  replay-aa     replay the base checkout against its own recording: which tasks reproduce themselves
 """
 
 import argparse
 import datetime
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 from bench import gate, run, stats
 from bench.classify import affects
 from bench.ledger import base as ledger
 from bench.publish import readme, rounds
-from bench.select import cache, fingerprint, plan
+from bench.select import audit, cache, fingerprint, plan, proxy, replay
 
 CACHED_EXIT = 20  # select: the verdict is cached; exit CACHED_EXIT + stats.EXIT code
-COMMANDS = ("select", "cache-store", "bundle-guard", "publish")
+COMMANDS = ("select", "cache-store", "bundle-guard", "publish", "record", "replay-aa")
 
 
 def cmd_select(a: argparse.Namespace) -> int:
@@ -67,10 +71,126 @@ def cmd_select(a: argparse.Namespace) -> int:
     if a.fresh:
         for t in sel["tasks"].values():
             t.update(source="live", reused=0)
+    elif audit.mode() != "off":
+        try:
+            sel = _replay(a, steps, sel, b_runs, kind, bin_, gk)
+        except Exception as e:
+            if audit.mode() != "shadow":
+                raise
+            # Shadow is an observation: a replay or ledger error must not fail select (that posts a bench-pr error).
+            sel["replay"] = {
+                "mode": "shadow",
+                "skipping": False,
+                "why": f"replay failed: {type(e).__name__}: {e}"[:300],
+                "verdicts": {},
+                "audit": [],
+            }
     plan.prefill(a.out, sel, b_runs)
     src = [t["source"] for t in sel["tasks"].values()]
     print(
         f"select: {len(src)} tasks: {src.count('base')} from the base, {src.count('cache')} from the cache, {src.count('live')} live"
+    )
+    if "replay" in sel:
+        rp = sel["replay"]
+        vs = list(rp["verdicts"].values())
+        print(
+            f"select: replay ({rp['mode']}): {vs.count('same')} same of {len(vs)}, skipping {'on' if rp['skipping'] else 'off'}: {rp['why']}"
+        )
+    return 0
+
+
+def _replay(
+    a: argparse.Namespace, steps: list[run.Step], sel: dict[str, Any], b_runs: list[dict[str, Any]], kind: str,
+    bin_: Path, gk: str,
+) -> dict[str, Any]:  # fmt: skip
+    m = audit.mode()
+    todo = [
+        (i, c) for i, c in replay.cases(steps) if sel["tasks"][i]["source"] != "base"
+    ]
+    base_sha = str(json.loads((a.base / "meta.json").read_text()).get("git_sha") or "")
+    store = proxy.Store(replay.root(base_sha))
+    if not todo:
+        return sel
+    if not base_sha or not store.root.is_dir():
+        sel["replay"] = {
+            "mode": m,
+            "skipping": False,
+            "why": "no recording of the base",
+            "verdicts": {},
+            "audit": [],
+        }
+        return sel
+    deps = replay.deps_changed(run.REPO, base_sha)
+    res = (
+        {}
+        if deps
+        else replay.run(store, todo, kind, bin_, a.model, a.out, max(1, a.jobs))
+    )
+    return audit.apply(
+        sel, replay.verdicts(store, todo, res, deps), b_runs, m, audit.load(), gk
+    )
+
+
+def _arm(a: argparse.Namespace) -> tuple[str, Path, list[run.Step]]:
+    arms, suites_cfg = (
+        run.load_toml(run.BENCH / "arms.toml"),
+        run.load_toml(run.BENCH / "suites.toml"),
+    )
+    os.environ.update(arms[a.arm].get("env", {}))
+    kind, bin_ = run.arm_info(a.arm, arms)
+    run.arm_meta(a.arm, arms, kind, bin_, a.model, 0.0)  # builds the stage
+    return kind, bin_, run.build_plan(run.resolve_tier(a.tier, suites_cfg), suites_cfg)
+
+
+def _head() -> str:
+    return subprocess.run(
+        ["git", "-C", str(run.REPO), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+def cmd_record(a: argparse.Namespace) -> int:
+    if not a.cmd_args:
+        print("record: give the round command after --", file=sys.stderr)
+        return 2
+    store = proxy.Store(replay.root(_head()))
+    with proxy.Proxy(
+        store, "record", os.environ.get("BENCH_REPLAY_UPSTREAM", proxy.UPSTREAM)
+    ) as px:
+        rc = subprocess.run(
+            a.cmd_args, check=False, env={**os.environ, "BENCH_API_BASE_URL": px.url}
+        ).returncode
+        unrouted = px.unrouted
+    runs, _ = gate.load_round(a.round)
+    store.add_diffs(replay.round_diffs(a.round, runs))
+    print(
+        f"record: {len(store.cases())} tasks recorded in {store.root}, {unrouted} unattributed requests"
+    )
+    return rc
+
+
+def cmd_replay_aa(a: argparse.Namespace) -> int:
+    kind, bin_, steps = _arm(a)
+    store = proxy.Store(replay.root(_head()))
+    if not store.root.is_dir():
+        print(
+            f"replay-aa: no recording in {store.root} (run `bench.cli record` first)",
+            file=sys.stderr,
+        )
+        return 2
+    todo = replay.cases(steps)
+    v = replay.verdicts(
+        store,
+        todo,
+        replay.run(store, todo, kind, bin_, a.model, a.out, a.jobs),
+        False,
+        aa=True,
+    )
+    store.set_aa({i.split("/", 1)[1]: x == "same" for i, x in v.items()})
+    print(
+        f"replay-aa: {list(v.values()).count('same')} of {len(v)} tasks reproduce their own recording"
     )
     return 0
 
@@ -83,7 +203,9 @@ def cmd_cache_store(a: argparse.Namespace) -> int:
         stored = cache.store_verdict(
             kf.read_text().strip(), json.loads(vf.read_text()), sf.read_text()
         )
-    print(f"cache-store: {n} runs, verdict {'stored' if stored else 'not final'}")
+    print(
+        f"cache-store: {n} runs, verdict {'stored' if stored else 'not final'}, {audit.record(a.out)} replay audits"
+    )
     return 0
 
 
@@ -184,10 +306,28 @@ def main(argv: list[str] | None = None) -> int:
     u.add_argument("--pr", type=int)
     u.add_argument("--sha", help="the PR head the round measured")
     u.add_argument("--date", help="YYYY-MM-DD (default: today, UTC)")
+    r = sub.add_parser("record")
+    r.add_argument(
+        "--round",
+        type=Path,
+        required=True,
+        help="the round directory the command writes",
+    )
+    r.add_argument("cmd_args", nargs=argparse.REMAINDER)
+    aa = sub.add_parser("replay-aa")
+    aa.add_argument("--arm", default="nycode")
+    aa.add_argument("--tier", default="pr")
+    aa.add_argument("--model", required=True)
+    aa.add_argument("--out", type=Path, required=True)
+    aa.add_argument("--jobs", type=int, default=int(os.environ.get("BENCH_JOBS", "4")))
     a = p.parse_args(args)
+    if a.cmd == "record" and a.cmd_args[:1] == ["--"]:
+        a.cmd_args = a.cmd_args[1:]
     return {
         "select": cmd_select,
         "cache-store": cmd_cache_store,
         "bundle-guard": cmd_bundle_guard,
         "publish": cmd_publish,
+        "record": cmd_record,
+        "replay-aa": cmd_replay_aa,
     }[a.cmd](a)

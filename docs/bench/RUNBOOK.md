@@ -123,6 +123,60 @@ Sempre falha para "rodar": o que não se prova igual roda de novo.
 - Limite: a chave do artefato é global, então toda mudança funcional muda a chave de todas as tarefas; a fonte `base`
   só vale quando o artefato não muda (mudança só de uma tarefa, rodada repetida do mesmo head).
 
+### Replay por tarefa (L2, modo sombra, 2026-12-01)
+
+Problema: com a chave global, qualquer mudança funcional refaz as 22 tarefas de S4 e S5 (64% do custo da base),
+mesmo quando a PR não muda nada do que essas tarefas exercitam.
+
+- **Proxy** (`bench/select/proxy.py`): `BENCH_API_BASE_URL` faz o braço nycode gravar `providers.anthropic.baseUrl`
+  no `models.json` do estágio (`bench_pi_base_url`; sem a variável, a chave sai). O proxy guarda só corpos, nunca
+  cabeçalhos, endereçados pelo SHA-256 do pedido normalizado (diretório da execução, datas, horas, UUIDs e
+  `metadata` trocados por marcadores). O pedido pertence à tarefa cujo diretório `bench-<caso>-<8>` ele cita.
+  Gravação em `$BENCH_STATE/replay/<sha12 da base>/` (ou `BENCH_REPLAY_DIR`), diretórios 0700 e arquivos 0600, fora
+  do repositório.
+- **Gravar a base** (uma vez por commit da base, cerca de US$ 13): no checkout da base, `python3 -m bench.cli record
+  --round <dir> -- python3 bench/run.py run --tier baseline --model <modelo> --out <dir> ...`. Depois, no mesmo
+  checkout, `python3 -m bench.cli replay-aa --model <modelo> --out <tmp>` marca em `aa.json` as tarefas que
+  reproduzem a si mesmas (A/A).
+- **Replay no `select`** (S4 e S5, tarefas que não vêm da base): cada trajetória gravada roda de novo contra o proxy,
+  sem modelo. Vereditos: `same` (nenhum pedido sem resposta gravada, ao menos um acerto e diff final igual a um diff
+  gravado), `diverged`, `unreproducible` (A/A falhou), `absent` (nada gravado) e `deps` (`package-lock.json` mudou
+  desde a base, ou o commit da base não existe aqui), `infra` (nenhum pedido chegou ao proxy) e `deadline` (o prazo
+  `BENCH_REPLAY_DEADLINE_S`, padrão 600 s, cortou execuções; no máximo 4 em paralelo). O replay roda com chaves
+  falsas (`BENCH_REPLAY_OFFLINE=1`, braço `nycode`): nunca usa credenciais reais. No modo `shadow` qualquer erro do
+  replay ou do registro de auditorias só grava o motivo em `replay.why`; o `select` não falha. Resultado em `selection.json` (`replay`) e no `select.log`.
+- **Modos** (`BENCH_REPLAY`): `shadow` (padrão: tudo roda, cada `same` vira auditoria), `on` e `off`. Em `on`, uma
+  tarefa `same` herda as execuções da base (fonte `base`, diferença 0, razão de custo 1) só depois de 46 auditorias
+  informativas com zero erros: com 0 erros em N, o limite superior de 90% da taxa de erro é ln(10)/N = 2,3/N, abaixo
+  de 5% a partir de N = 46. Mesmo ligado, 25% das tarefas `same` (no mínimo 1, sorteio pela chave do gate) rodam de
+  verdade.
+- **Auditoria** (`bench/select/audit.py`, `$BENCH_STATE/replay/audits.jsonl`, uma vez por chave do gate, gravada no
+  `cache-store`): informativa quando a base passou em todas as repetições; erro quando a rodada real falha alguma
+  repetição válida. O limite ln(10)/N supõe auditorias independentes; as linhas são por chave do gate e tarefa, e a
+  mesma tarefa repetida entre rodadas não é independente: antes do modo `on`, `enabled()` deve contar tarefas
+  distintas. Um erro desliga o pulo até o dono revisar e arquivar o registro.
+- S1 (runner externo) e S2 (Harbor) não passam pelo proxy: rodam sempre que a chave muda.
+- Limites: o replay prova igualdade só nas trajetórias gravadas (no máximo 12 por tarefa); a normalização de datas e
+  horas também apaga essas sequências dentro de saídas de ferramenta, então uma mudança só nelas passa por `same`. O
+  risco restante é o que a auditoria mede, não zero. Ativar o pulo é decisão do dono, depois do modo sombra.
+
+## Recursos do S2 e suíte s3 (2026-12-01)
+
+A Anthropic mediu cerca de 6 pontos de diferença no Terminal-Bench 2.0 só por CPU e memória do contêiner. O Harbor
+0.25.0 trata `auto` como `limit` no Docker, mas o padrão pode mudar. `suite.s2` fixa `cpus = "limit"` e
+`memory = "limit"`: o `harbor run` recebe `--cpus limit --memory limit`, e o `meta.json` da rodada grava essa
+política em `harbor_resources` mais `host.cpus` e `host.mem_mb` da máquina. `cpus` e `memory` entram na chave da
+tarefa (não são chaves inertes), então a primeira rodada depois desta mudança mede o S2 de novo. `harbor_resources`
+também está em `META_KEYS`: o gate trata outra política de recursos como `NOT_COMPARABLE`; uma base gravada antes
+desta mudança (sem a chave) também, até a próxima rodada de base.
+
+`suite.s3` (SWE-bench Pro V1) fica `status = "obsolete"`: a OpenAI achou cerca de 30% das tarefas quebradas. O tier
+`full` ainda lista a suíte, e o plano a pula; `bench run --only s3` continua rodando. Trocar pelo V2 só quando o
+Harbor tiver esse dataset. A rodada noturna (tier `full`) deixa de gastar o S3.
+
+`docs/bench/coverage-map.json` foi regravado para os caminhos deste monorepo. Um glob que não casa nenhum arquivo
+rastreado falha `test_coverage_map_globs_match_tracked_files`.
+
 ## Regra do gate (Precisa)
 
 Decisão do dono; substitui a regra de acerto D6. Constantes em `bench/stats.py`, extensão em `bench/gate.py`.
@@ -676,7 +730,8 @@ Faça isso só depois do primeiro `bench-pr` verde e do baseline main commitado;
 
 ## Nightly
 
-`bench-nightly.timer` roda às 03:30 `bench-nightly.sh`: tier full do Nycode pré-migração na `origin/main` atual, teto
+`bench-nightly.timer` roda às 03:30 `bench-nightly.sh`: tier full do Nycode pré-migração na `origin/main` atual (a suíte
+obsoleta `s3` fica de fora), teto
 `BENCH_NIGHTLY_BUDGET`, saída em `$BENCH_STATE/nightly/<data>`. Ele não atualiza o baseline: ao terminar com sucesso
 imprime os comandos para preparar o PR de atualização de `docs/bench/baseline-main/` (veja `journalctl --user -u
 bench-nightly`). Revise o veredito antes de abrir esse PR.
