@@ -3,10 +3,39 @@ import net from "node:net";
 import tls from "node:tls";
 import * as undici from "undici";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyHttpProxySettings, configureHttpDispatcher } from "../src/core/http-dispatcher.ts";
+import {
+	applyHttpProxySettings,
+	configureHttpDispatcher,
+	createPolicyHttpDispatcher,
+} from "../src/core/http-dispatcher.ts";
 
 const PROXY_ENV_KEYS = ["HTTP_PROXY", "HTTPS_PROXY"] as const;
 const DISPATCHER_PROXY_ENV_KEYS = [...PROXY_ENV_KEYS, "http_proxy", "https_proxy", "NO_PROXY", "no_proxy"] as const;
+
+/** Minimal no-auth SOCKS5 server: greeting, CONNECT to a domain, then pipe to the local origin port. */
+async function startSocksServer(originPort: number, requestedTargets: string[]): Promise<net.Server> {
+	const socks = net.createServer((client) => {
+		client.on("error", () => client.destroy());
+		client.once("data", () => {
+			client.write(Buffer.from([0x05, 0x00]));
+			client.once("data", (request) => {
+				// VER CMD RSV ATYP(3 = domain) LEN HOST... PORT(2)
+				const hostLength = request[4] ?? 0;
+				requestedTargets.push(
+					`${request.subarray(5, 5 + hostLength).toString()}:${request.readUInt16BE(5 + hostLength)}`,
+				);
+				const upstream = net.connect(originPort, "127.0.0.1", () => {
+					client.write(Buffer.from([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]));
+					client.pipe(upstream).pipe(client);
+				});
+				upstream.on("error", () => client.destroy());
+				client.on("close", () => upstream.destroy());
+			});
+		});
+	});
+	await new Promise<void>((resolve) => socks.listen(0, "127.0.0.1", resolve));
+	return socks;
+}
 
 describe("http proxy settings", () => {
 	let savedEnv: Record<(typeof PROXY_ENV_KEYS)[number], string | undefined>;
@@ -162,32 +191,9 @@ describe("http dispatcher", () => {
 			throw new Error("Origin did not bind to a TCP port");
 		}
 
-		// Minimal no-auth SOCKS5 server: greeting, CONNECT to a domain, then pipe to the local origin.
 		const requestedTargets: string[] = [];
-		const socks = net.createServer((client) => {
-			client.on("error", () => client.destroy());
-			client.once("data", () => {
-				client.write(Buffer.from([0x05, 0x00]));
-				client.once("data", (request) => {
-					// VER CMD RSV ATYP(3 = domain) LEN HOST... PORT(2)
-					const hostLength = request[4] ?? 0;
-					requestedTargets.push(
-						`${request.subarray(5, 5 + hostLength).toString()}:${request.readUInt16BE(5 + hostLength)}`,
-					);
-					const upstream = net.connect(originAddress.port, "127.0.0.1", () => {
-						client.write(Buffer.from([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]));
-						client.pipe(upstream).pipe(client);
-					});
-					upstream.on("error", () => client.destroy());
-					client.on("close", () => upstream.destroy());
-				});
-			});
-		});
-		await new Promise<void>((resolve) => socks.listen(0, "127.0.0.1", resolve));
-		const socksAddress = socks.address();
-		if (!socksAddress || typeof socksAddress === "string") {
-			throw new Error("SOCKS proxy did not bind to a TCP port");
-		}
+		const socks = await startSocksServer(originAddress.port, requestedTargets);
+		const socksAddress = socks.address() as net.AddressInfo;
 
 		process.env.HTTP_PROXY = `socks5://127.0.0.1:${socksAddress.port}`;
 		process.env.NO_PROXY = "bypass.test";
@@ -205,6 +211,32 @@ describe("http dispatcher", () => {
 		} finally {
 			await dispatcher.close();
 			undici.setGlobalDispatcher(originalDispatcher);
+			await Promise.all([
+				new Promise<void>((resolve) => socks.close(() => resolve())),
+				new Promise<void>((resolve) => origin.close(() => resolve())),
+			]);
+		}
+	});
+
+	it("applies the idle timeout to requests routed through a SOCKS5 proxy (0 disables it)", async () => {
+		const origin = http.createServer((_request, response) => {
+			setTimeout(() => response.end("slow"), 1500);
+		});
+		await new Promise<void>((resolve) => origin.listen(0, "127.0.0.1", resolve));
+		const socks = await startSocksServer((origin.address() as net.AddressInfo).port, []);
+		const env = { HTTP_PROXY: `socks5://127.0.0.1:${(socks.address() as net.AddressInfo).port}` };
+		const limited = createPolicyHttpDispatcher(100, env);
+		const unlimited = createPolicyHttpDispatcher(0, env);
+		try {
+			await expect(
+				undici.fetch("http://origin.test:8080/x", { dispatcher: limited }).then((response) => response.text()),
+			).rejects.toThrow();
+			await expect(
+				undici.fetch("http://origin.test:8080/x", { dispatcher: unlimited }).then((response) => response.text()),
+			).resolves.toBe("slow");
+		} finally {
+			await Promise.all([limited.close(), unlimited.close()]);
+			origin.closeAllConnections();
 			await Promise.all([
 				new Promise<void>((resolve) => socks.close(() => resolve())),
 				new Promise<void>((resolve) => origin.close(() => resolve())),
