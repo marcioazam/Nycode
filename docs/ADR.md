@@ -287,11 +287,15 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   abaixo do critério de 30%), proteção de arquivos de teste (0 adulterações em 372 execuções), métricas de
   recuperação (nenhuma decisão depende delas), cascata de modelos por passo (economia negativa na origem) e
   escalada de esforço após checagem falha (o gatilho dispara em 1 de 118 execuções reprovadas e em 19,6% das
-  difíceis que já passam). Dois já existiam (regras após compactação, prefixo no `/resume`). Entram duas mudanças:
+  difíceis que já passam). Dois já existiam (regras após compactação, prefixo no `/resume`). Duas mudanças foram
+  implementadas e ficam fora da `main` até terem ganho medido:
   1. `experimental.runWaitHandoff` (desligada): na sessão principal, o `run wait` que expira passa a aguardar o run
      em vez de ser repetido. `run wait` repetido era 92% do custo de chamadas idênticas (0,72% do total).
   2. Aviso na troca de modelo com cache quente: quantos tokens o próximo pedido relê. Sem chave; só informa.
      Trocas no meio da sessão custaram cerca de 2,1% do total.
-- Consequências: a chave nasce desligada e não muda o comportamento padrão. As duas mudanças só existem na sessão
-  interativa, então as suítes do bench não as exercitam; a prova é repetir a medição de `medicao.md` depois de
-  ligar. Um teste novo trava o rearme das regras de caminho após compactação.
+- Consequências: a `main` recebe os registros da auditoria e um teste novo, que trava o rearme das regras de
+  caminho após compactação; nada disso muda o comportamento do agente. As duas mudanças ficam na branch
+  `docs/engenharia-harness-sota`. Elas só existem na sessão interativa, então as suítes do bench não as exercitam:
+  a chave entra quando a medição de `medicao.md`, repetida com ela ligada, mostrar a queda do custo de `run wait`
+  repetido; o aviso altera texto da TUI e entra só a pedido do dono (`audits/engenharia-harness-pesquisa/plano.md`,
+  "Entrega").

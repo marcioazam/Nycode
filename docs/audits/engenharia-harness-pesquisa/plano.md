@@ -67,7 +67,7 @@ Cada lane tem a própria worktree e a própria branch (`hs/<id>`).
 
 1. `gate-runner` na head integrada: `npm run check`, `./test.sh`, `scripts/ci/run-static.sh` (depois do commit).
 2. `doces-ou-travessuras` no diff, depois `pr-review` e `code-reviewer`. `tui-design-reviewer` para a unidade B.
-3. Bench: A e B só existem na sessão interativa, que o bench não exercita; D é só teste. Nenhuma rodada de A/B a pagar; o `bench-pr` de um PR roda mesmo assim, porque o diff toca arquivos funcionais. A prova de A e B é repetir a medição de `medicao.md` nas sessões reais depois de ligar a chave.
+3. Bench: A e B só existem na sessão interativa, que o bench não exercita; D é só teste. Nenhuma rodada de A/B a pagar. Um PR com A e B passa pelo `bench-pr` mesmo assim, porque o diff toca arquivos funcionais; um PR só com registros e teste, não. A prova de A e B é repetir a medição de `medicao.md` nas sessões reais depois de ligar a chave.
 
 ## Unidade retirada depois do plano
 
@@ -113,7 +113,7 @@ Cobertura do diff TypeScript: o gate estático só mede Python. Medida à parte,
 
 ## Entrega
 
-O PR não foi aberto. O critério de entrega pedia ganho medido com acerto igual ou maior, e mandava reverter ou manter desligado o que não tivesse ganho.
+O critério de entrega pedia ganho medido com acerto igual ou maior, e mandava reverter ou manter desligado o que não tivesse ganho.
 
 | Unidade | Ganho medido depois da mudança | Situação |
 |:-|:-|:-|
@@ -121,25 +121,31 @@ O PR não foi aberto. O critério de entrega pedia ganho medido com acerto igual
 | B | não; o aviso só informa | ligada, sem chave; altera texto da TUI, o que depende de pedido explícito do dono |
 | D | não se aplica, é só teste | sem efeito em execução |
 
-Abrir o PR como está gasta uma rodada de `bench-pr` que, com A desligada, só pode dar empate de custo.
+Um PR com tudo gastaria uma rodada de `bench-pr` que, com A desligada, só pode dar empate de custo. Havia três caminhos:
 
-A decisão fica com o dono, entre três caminhos:
-
-1. Abrir o PR como está, aceitando que o ganho de A só se mede depois, nas sessões reais com a chave ligada.
+1. Abrir o PR com tudo, aceitando que o ganho de A só se mede depois, nas sessões reais com a chave ligada.
 2. Abrir um PR só com os registros desta pasta e o teste da unidade D, que não é funcional e não gasta rodada; A e B ficam na branch.
-3. Medir A antes: usar o nycode desta branch com `NYCODE_EXP_RUN_WAIT_HANDOFF=1` por alguns dias e repetir a medição de `medicao.md`.
+3. Medir A antes de qualquer PR.
 
-Em qualquer caminho, B só entra com o aval explícito do dono; sem ele, sai do PR ou ganha uma chave desligada.
+**Decisão do dono (2026-12-02): caminho 2.**
+
+- Vão para a `main`: esta pasta, o teste da unidade D, o ADR-0018 e as duas exceções de `scripts/ci/lint/residuo/residuo-allow.txt`. Nada disso muda o comportamento do agente.
+- Ficam fora da `main`, na branch `docs/engenharia-harness-sota`: as unidades S, A e B, com seus testes, a documentação da chave e as linhas do CHANGELOG.
+- A entra quando a medição de `medicao.md` ("Laços"), repetida com `NYCODE_EXP_RUN_WAIT_HANDOFF=1` no nycode daquela branch, mostrar a queda do custo de `run wait` repetido (US$ 32,41 em 30 dias na base).
+- B entra só a pedido explícito do dono, porque altera texto da TUI.
+- O PR de registros tem gate próprio na head dele: o `git-deliver` só faz o push depois de `npm run check`, `./test.sh` e `scripts/ci/local.sh` passarem.
 
 ## Estado
 
-| Unidade | Estado | Commit |
-|:-|:-|:-|
-| S | feita | `ce618b35b`, `306e73e0e` (remove `escalateAfter`) |
-| B | feita | `c1ec1a818`, `5c5972780` (revisão) |
-| D | feita | `59e1d4a64` |
-| A | feita | `05a54b295`, `60d80953c` (cartão do `run`), `811e1bb95` (revisão) |
-| C | retirada pela medição | `c74dd13c2` (fora do PR) |
+| Unidade | Estado | Onde está | Commit |
+|:-|:-|:-|:-|
+| S | feita | branch `docs/engenharia-harness-sota`, fora da `main` | `ce618b35b`, `306e73e0e` (remove `escalateAfter`) |
+| B | feita | branch `docs/engenharia-harness-sota`, fora da `main` | `c1ec1a818`, `5c5972780` (revisão) |
+| D | feita | PR de registros, para a `main` | `59e1d4a64` |
+| A | feita | branch `docs/engenharia-harness-sota`, fora da `main` | `05a54b295`, `60d80953c` (cartão do `run`), `811e1bb95` (revisão) |
+| C | retirada pela medição | branch `hs/c`, fora da `main` | `c74dd13c2` |
+
+Os commits são das branches de trabalho; o PR de registros entra na `main` como um commit só.
 
 Integração: `b80be0c75`, sobre a `main` em `59a5d9dca`, sem conflitos.
 
