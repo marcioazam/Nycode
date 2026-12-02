@@ -83,6 +83,15 @@ const rows: Row[] = [
 		envExpected: 3,
 	},
 	{
+		key: "harness.effortSandwich.escalateAfter",
+		env: "NYCODE_EFFORT_ESCALATE_AFTER",
+		def: 0,
+		set: 2,
+		invalid: -1,
+		envRaw: "3",
+		envExpected: 3,
+	},
+	{
 		key: "subagent.respawn",
 		env: "NYCODE_SUBAGENT_RESPAWN",
 		def: true,

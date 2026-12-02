@@ -1612,6 +1612,12 @@
               "minimum": 1,
               "description": "Turns that use high thinking. NYCODE_EFFORT_SANDWICH_TURNS takes precedence.",
               "default": 1
+            },
+            "escalateAfter": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Raise thinking to high after this many consecutive failed check commands in a top-level headless run; 0 disables. NYCODE_EFFORT_ESCALATE_AFTER takes precedence.",
+              "default": 0
             }
           }
         },
@@ -1854,6 +1860,11 @@
         "editMissHint": {
           "type": "boolean",
           "description": "When edit cannot find oldText, add the likely matching lines or note that newText is already present. Eval-gated, off by default. NYCODE_EXP_EDIT_MISS_HINT takes precedence.",
+          "default": false
+        },
+        "runWaitHandoff": {
+          "type": "boolean",
+          "description": "In the main interactive session, a `run wait` that times out marks the run as awaited (its finish starts a turn) and tells the model not to wait again. Eval-gated, off by default. NYCODE_EXP_RUN_WAIT_HANDOFF takes precedence.",
           "default": false
         },
         "hideDeniedTools": {

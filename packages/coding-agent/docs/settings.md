@@ -177,6 +177,7 @@ These keys only exist, validate, and are read here; the built-in extensions that
 | `permissions.engine` | `"native"` | `"native"` | none | Who decides the permission of each tool call: the in-process TypeScript engine, the only one. Any other value denies every tool call; the removed `"script"` engine (`guard.py`) is refused by name. Global setting only: a project `settings.json` cannot change it. |
 | `harness.effortSandwich.enabled` | boolean | `false` | `NYCODE_EFFORT_SANDWICH` | High thinking on the first turns of a top-level headless run. |
 | `harness.effortSandwich.turns` | integer ≥ 1 | `1` | `NYCODE_EFFORT_SANDWICH_TURNS` | Turns that use high thinking. |
+| `harness.effortSandwich.escalateAfter` | integer ≥ 0 | `0` | `NYCODE_EFFORT_ESCALATE_AFTER` | Raise thinking to high after this many consecutive failed check commands in a top-level headless run; `0` disables. |
 | `subagent.respawn` | boolean | `true` | `NYCODE_SUBAGENT_RESPAWN` | Respawn a crashed foreground subagent. |
 | `harness.headless.lean` | boolean | `true` | `NYCODE_HEADLESS_LEAN` | Lean prompt and tools in top-level headless runs. |
 | `harness.headless.trim` | boolean | `true` | `NYCODE_HEADLESS_TRIM` | Trim docs and tool schemas in headless runs. |
@@ -323,6 +324,7 @@ Every flag under `experimental` in `settings.json` is eval-gated and off by defa
 | `outputTokenContinue` | `NYCODE_EXP_OUTPUT_CONTINUE` | Continue up to twice when a reply stops at the output token limit (the older `NYCODE_OUTPUT_TOKEN_CONTINUE=1` still works). |
 | `subagentMaxTurnsSummary` | `NYCODE_EXP_MAXTURNS_SUMMARY` | A subagent that reaches `maxTurns` takes one more, tool-less turn to summarize. An agent opts in alone with `summarizeOnMaxTurns: true`. |
 | `editMissHint` | `NYCODE_EXP_EDIT_MISS_HINT` | A failed `edit` says when `newText` is already present or names the closest lines. |
+| `runWaitHandoff` | `NYCODE_EXP_RUN_WAIT_HANDOFF` | In the main interactive session, a `run wait` that times out marks the run as awaited (its finish starts a turn) and tells the model not to wait again. |
 | `hideDeniedTools` | `NYCODE_EXP_HIDE_DENIED_TOOLS` | Leave tools that a `deny` rule without specifier removes out of the request. |
 | `openaiLowVerbosity` | `NYCODE_EXP_OPENAI_LOW_VERBOSITY` | `text.verbosity: low` for GPT-5 and later on the OpenAI and Azure OpenAI Responses APIs. |
 | `gptPrompt` | `NYCODE_EXP_GPT_PROMPT` | GPT-tuned base instructions when the model is a GPT model. |

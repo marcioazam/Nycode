@@ -47,6 +47,7 @@ export const EXPERIMENTAL_ENV = {
 	outputTokenContinue: "NYCODE_EXP_OUTPUT_CONTINUE",
 	subagentMaxTurnsSummary: "NYCODE_EXP_MAXTURNS_SUMMARY",
 	editMissHint: "NYCODE_EXP_EDIT_MISS_HINT",
+	runWaitHandoff: "NYCODE_EXP_RUN_WAIT_HANDOFF",
 	hideDeniedTools: "NYCODE_EXP_HIDE_DENIED_TOOLS",
 	openaiLowVerbosity: "NYCODE_EXP_OPENAI_LOW_VERBOSITY",
 	gptPrompt: "NYCODE_EXP_GPT_PROMPT",
@@ -75,7 +76,7 @@ export interface NycodeSettings {
 	sandbox: { mode: "off" | "workspace-write"; writableRoots: string[]; allowNetwork: boolean };
 	compaction: { maxContextTokens: number };
 	harness: {
-		effortSandwich: { enabled: boolean; turns: number };
+		effortSandwich: { enabled: boolean; turns: number; escalateAfter: number };
 		headless: {
 			lean: boolean;
 			trim: boolean;
@@ -331,6 +332,12 @@ export function resolveNycodeSettings(settings: Settings, env: Env): NycodeSetti
 					env.NYCODE_EFFORT_SANDWICH_TURNS,
 					h?.effortSandwich?.turns,
 					d.harness.effortSandwich.turns,
+				),
+				escalateAfter: pick(
+					integerAtLeast(0),
+					env.NYCODE_EFFORT_ESCALATE_AFTER,
+					h?.effortSandwich?.escalateAfter,
+					d.harness.effortSandwich.escalateAfter,
 				),
 			},
 			headless: {

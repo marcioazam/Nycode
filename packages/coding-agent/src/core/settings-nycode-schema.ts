@@ -91,6 +91,14 @@ const HarnessSettingsSchema = Type.Object({
 					default: SETTINGS_DEFAULTS.harness.effortSandwich.turns,
 				}),
 			),
+			escalateAfter: Type.Optional(
+				Type.Integer({
+					minimum: 0,
+					description:
+						"Raise thinking to high after this many consecutive failed check commands in a top-level headless run; 0 disables. NYCODE_EFFORT_ESCALATE_AFTER takes precedence.",
+					default: SETTINGS_DEFAULTS.harness.effortSandwich.escalateAfter,
+				}),
+			),
 		}),
 	),
 	headless: Type.Optional(
@@ -274,6 +282,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"editMissHint",
 		"NYCODE_EXP_EDIT_MISS_HINT",
 		"When edit cannot find oldText, add the likely matching lines or note that newText is already present.",
+	),
+	runWaitHandoff: exp(
+		"runWaitHandoff",
+		"NYCODE_EXP_RUN_WAIT_HANDOFF",
+		"In the main interactive session, a `run wait` that times out marks the run as awaited (its finish starts a turn) and tells the model not to wait again.",
 	),
 	hideDeniedTools: exp(
 		"hideDeniedTools",
