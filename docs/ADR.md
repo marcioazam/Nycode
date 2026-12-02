@@ -238,3 +238,24 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   o comportamento antigo sobe o teto. As mudanças de padrão são funcionais e pedem `bench-pr`. Ligar qualquer flag
   pede rodada na suíte `s10` (`bench/suites/long`, tier `long`). Verificar com `node scripts/context-cost-stats.ts --all-cwds`; o registro por ação está em
   `audits/economia-contexto-2026-12-01/implementacao.md`.
+
+## ADR-0016: backlog de custo x benefício decidido por medição nas sessões reais (2026-12-02, aceita)
+
+- Contexto: três relatórios de pesquisa sobre engenharia de harness geraram um backlog de 10 itens
+  (`audits/engenharia-harness-pesquisa/README.md`). Quase todos já existiam atrás de chave desligada; faltava saber
+  quais valem o custo no uso real do dono.
+- Opções: (a) ligar o que os relatórios recomendam; (b) ler cada claim na origem e medir cada item nas sessões
+  reais e nos traces guardados do bench antes de manter código.
+- Decisão: (b). A medição (`audits/engenharia-harness-pesquisa/medicao.md`) tirou sete itens: `loopGuard` (laço
+  real: 0,06% do custo), `editMissHint` (1,04% de erro, abaixo do critério de 2%), subagentes de leitura (3,9%,
+  abaixo do critério de 30%), proteção de arquivos de teste (0 adulterações em 372 execuções), métricas de
+  recuperação (nenhuma decisão depende delas), cascata de modelos por passo (economia negativa na origem) e
+  escalada de esforço após checagem falha (o gatilho dispara em 1 de 118 execuções reprovadas e em 19,6% das
+  difíceis que já passam). Dois já existiam (regras após compactação, prefixo no `/resume`). Entram duas mudanças:
+  1. `experimental.runWaitHandoff` (desligada): na sessão principal, o `run wait` que expira passa a aguardar o run
+     em vez de ser repetido. `run wait` repetido era 92% do custo de chamadas idênticas (0,72% do total).
+  2. Aviso na troca de modelo com cache quente: quantos tokens o próximo pedido relê. Sem chave; só informa.
+     Trocas no meio da sessão custaram cerca de 2,1% do total.
+- Consequências: a chave nasce desligada e não muda o comportamento padrão. As duas mudanças só existem na sessão
+  interativa, então as suítes do bench não as exercitam; a prova é repetir a medição de `medicao.md` depois de
+  ligar. Um teste novo trava o rearme das regras de caminho após compactação.

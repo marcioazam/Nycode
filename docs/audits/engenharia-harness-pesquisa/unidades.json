@@ -22,7 +22,10 @@
     "files": [
       "packages/coding-agent/src/extensions/run/tool.ts",
       "packages/coding-agent/src/extensions/bash-main-guard/index.ts",
-      "packages/coding-agent/test/harness/run/wait-handoff.test.ts"
+      "packages/coding-agent/test/harness/run/wait-handoff.test.ts",
+      "packages/coding-agent/src/extensions/ui-visual/tools/outras.ts",
+      "packages/coding-agent/test/harness/extensions/ui-visual/tools/chamadas/estado.test.ts",
+      "packages/coding-agent/test/harness/extensions/bash-main-guard/index.test.ts"
     ],
     "after": [
       "S"

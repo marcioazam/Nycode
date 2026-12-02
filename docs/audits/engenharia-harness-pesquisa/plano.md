@@ -73,8 +73,12 @@ A unidade C (subir o esforço para `high` depois de N checagens falhas, chave `h
 
 | Unidade | Estado | Commit |
 |:-|:-|:-|
-| S | feita; chave `escalateAfter` em remoção | `ce618b35b` |
+| S | feita | `ce618b35b`, `306e73e0e` (remove `escalateAfter`) |
 | B | feita | `c1ec1a818` |
 | D | feita | `59e1d4a64` |
-| A | em curso (testes escritos; a primeira execução caiu por erro de autenticação) | |
+| A | feita | `05a54b295`, `60d80953c` (cartão do `run` no terminal) |
 | C | retirada pela medição | `c74dd13c2` (fora do PR) |
+
+Integração: `b80be0c75`, sobre a `main` em `59a5d9dca`, sem conflitos.
+
+A unidade A ganhou dois arquivos depois do plano: `extensions/ui-visual/tools/outras.ts` e o teste dele. O cartão do `run` lê a primeira linha da resposta, e o aviso novo fazia o cartão cair para texto cru.

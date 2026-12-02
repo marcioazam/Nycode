@@ -88,6 +88,8 @@
 - `experimental.instructionDiff` (`NYCODE_EXP_INSTRUCTION_DIFF`, off by default): when project instruction files change mid-session, the model receives a unified diff per changed file instead of the whole `project_context` section; the full section stays in the session state, and no note is sent when it would not be smaller (finding 23)
 - `experimental.gptPrompt` (`NYCODE_EXP_GPT_PROMPT`, off by default): a GPT-tuned base prompt replaces nycode's default instructions on GPT models; every dynamic section is kept and a prompt already custom (`SYSTEM.md`, output style) wins (finding 16)
 - `experimental.modelIdentity` (`NYCODE_EXP_MODEL_IDENTITY`, off by default): a dynamic `model` prompt section states the session model's `provider/id`, so a model switch leaves the static cached prefix untouched (finding 20)
+- `experimental.runWaitHandoff` (`NYCODE_EXP_RUN_WAIT_HANDOFF`, off by default): in the main interactive session, a `run wait` that times out marks the run as awaited, so its finish starts a turn, and the answer tells the model not to wait again
+- Switching model mid-session while the prompt cache is warm now says, in the status message of the switch, how many prompt tokens the next request re-reads uncached (the prompt cache is per model)
 
 ### Changed
 
