@@ -111,6 +111,7 @@
 
 ### Fixed
 
+- The standalone binary starts again: `stripTypeScriptTypes` is read from a `node:module` namespace import (Bun has no such export, so the named import failed at load), and `scripts/build-binaries.sh` now runs the host platform's binary with `--version` and fails the build when it does not start.
 - Hardened the Bash permission guard: `fd -x/-X` over a secret area is denied (not asked), `fd` roots are checked like `find` roots, and `cd`/`pushd`/`popd` tracking expands `$HOME`, `~+` and `~-`, treats unresolvable targets as an unknown directory and keeps `cd` inside subshells, detached groups, pipelines and background jobs from leaking (a `{ }` group keeps its `cd`), checks `$( )`/backtick bodies in the tracked directory, treats `cd` as unknown after an assignment to `HOME`/`OLDPWD`/`PWD`, judges `fd`/`find` output piped to `xargs`/`read`/shells by its roots and name patterns, and denies globs such as `id_*` that may match a secret under an unknown directory
 - Commands after a parenthesized group glued to `;`, `&&`, `|` or `&` (e.g. `(true); rm -rf /`) are judged by the guard
 - An extension shortcut that implements a built-in keybinding id (the `/btw` focus key, `alt+/`) no longer warns of a conflict at every start

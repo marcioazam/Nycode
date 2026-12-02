@@ -8,7 +8,8 @@
  */
 
 import * as fs from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
+// Namespace import: Bun (the standalone binary) has no `stripTypeScriptTypes`, and a named import fails at load.
+import * as nodeModule from "node:module";
 import * as path from "node:path";
 import { parseCodemodeSource } from "@nycode/codemode/source";
 
@@ -75,7 +76,7 @@ export function validatePluginSource(source: string, fileLabel: string): Omit<Pl
 	const ext = path.extname(fileLabel).toLowerCase();
 	if (ext === ".ts" || ext === ".mts" || ext === ".cts") {
 		try {
-			stripped = stripTypeScriptTypes(source, { mode: "strip" });
+			stripped = nodeModule.stripTypeScriptTypes(source, { mode: "strip" });
 		} catch (err) {
 			issues.push({
 				file: fileLabel,
