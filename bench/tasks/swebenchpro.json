@@ -1,6 +1,6 @@
 {
-  "dataset": "swebenchpro",
-  "version": "1.0",
+  "dataset": "scaleapi/SWE-bench_Pro-os v2/tasks",
+  "version": "v2.0.0 (66f92766bba642462d4bbe5479e83f91f9211862)",
   "tasks": [
     "instance_ansible__ansible-39bd8b99ec8c6624207bf3556ac7f9626dad9173-v1055803c3a812189a1133297f7f5468579283f86",
     "instance_ansible__ansible-5e369604e1930b1a2e071fecd7ec5276ebd12cb1-v0f01c69f1e2528b935359cfe578530722bca2c59",

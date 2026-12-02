@@ -22,6 +22,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
+from bench.harbor.datasets import dataset_args
+
 Run = dict[str, Any]
 
 HOME = Path.home()
@@ -297,7 +299,7 @@ def harbor_cmd(
     concurrent: int = 4,
     timeout_mult: float | None = None,
 ) -> list[str]:
-    cmd = [*harbor_bin(), "run", "-d", dataset, *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
+    cmd = [*harbor_bin(), "run", *dataset_args(dataset), *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
     # TB 4.1 tasks allow 8 h each; the suite caps them (wall and spend)
     if timeout_mult:
         cmd += ["--agent-timeout-multiplier", str(timeout_mult)]

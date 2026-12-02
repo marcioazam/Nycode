@@ -83,12 +83,12 @@ tasks_file = "tasks/tb41.json"     # 6 CPU tasks, seeded draw from the 12 strati
 excluded_file = "tasks/tb41.excluded.json"
 agent_timeout_multiplier = 0.125   # 8 h -> 1 h per task: bounds wall and spend; not leaderboard-comparable
 
-# EXPLORATORY (audit 2026-12-01, Q-03/B4): Harbor only ships SWE-bench Pro v1 (`swebenchpro@1.0`, 731 tasks); OpenAI retracted
-# its recommendation of v1 on 2026-07-08 (~30% broken tasks) and Scale's V2 (2026-09-22) is not in Harbor. Results of s3 do not
-# support accuracy claims; see docs/bench/RUNBOOK.md ("s3 exploratória"). Never part of the PR gate.
+# SWE-bench Pro V2 (audit 2026-12-01, Q-03/B4): OpenAI retracted SWE-bench Pro v1 on 2026-07-08 (~30% broken tasks); Scale's
+# V2 (v2.0.0, 2026-09-22, 642 tasks, oracle 642/642 and empty patch 0/642 in its release gate) is not in the Harbor registry,
+# so the suite reads the pinned git tree (bench/harbor/datasets.py). Commit 66f92766 = tag v2.0.0. Never part of the PR gate.
 [suite.s3]
 kind = "harbor"
-dataset = "swebenchpro@1.0"                  # L2; pinned (was unpinned); network lock (D13) is not expressible in `harbor run` flags: gap
+dataset = "git+https://github.com/scaleapi/SWE-bench_Pro-os@66f92766bba642462d4bbe5479e83f91f9211862#v2/tasks"  # L2; agent phase offline per task.toml when the Harbor environment enforces it (D13)
 est_cost_usd = 1.50
 seed = 20261113
 heldout_pct = 30

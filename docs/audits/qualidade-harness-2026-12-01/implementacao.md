@@ -12,7 +12,7 @@ plano deixava para o dono foram tomadas pela opção recomendada (regra de decis
 | B1 | feito | `extensions/completion-gate/index.ts` | 11 testes novos; vermelho antes da correção (5 falhas), verde depois |
 | B2 | feito: caso novo + opção (a) | `bench/suites/security/`, `bench/suites.toml` (`s11`, tier `security`), `extensions/mcp/tools.ts`, `extensions/web/index.ts` | 2 testes novos, vermelho com a correção revertida (2 falhas), verde depois; rodada do caso na seção B2 |
 | B3 | feito | `extensions/mcp/runtime/tool-pins.ts`, `runtime.ts`, `mcp/index.ts` | 5 testes com servidor MCP falso |
-| B4 | feito, com limite | `bench/suites.toml` (`s3`), `bench/tasks/swebenchpro.json`, `bench/tasks/README.md`, `docs/bench/RUNBOOK.md` | o Harbor não tem a V2; fixado em `swebenchpro@1.0` e marcado exploratório |
+| B4 | feito | `bench/harbor/datasets.py`, `bench/runners.py`, `bench/run.py`, `bench/suites.toml` (`s3`), `bench/tasks/`, `docs/bench/RUNBOOK.md` | `s3` lê a V2 (árvore git fixada por commit); 2 testes novos, vermelho antes; tarefa substituta validada com `oracle` |
 | B5 | feito | `bench/stats.py`, `bench/metrics/summary.py` | teste novo em `bench/metrics/test_summary.py` |
 | B6 | feito pela opção "registrar a decisão" | `docs/ADR.md` (ADR-0013), `bench/suites/README.md` | sem código |
 | B7 | feito | `scripts/ci/stryker/`, `scripts/ci/run-static.sh` (modo `mutation-ts`) | rodada na trava na seção B7 |
@@ -65,18 +65,26 @@ plano deixava para o dono foram tomadas pela opção recomendada (regra de decis
 - Desvio do plano: a lane escreveu o aviso só no `mcp.log`, que o usuário não lê; a revisão ligou o `ui.notify` e moveu a
   lógica para `tool-pins.ts`, porque `runtime.ts` tinha chegado a 799 linhas (limite 800).
 
-## B4. `s3` exploratória e fixada
+## B4. `s3` na V2 do SWE-bench Pro
 
-- O Harbor só entrega o SWE-bench Pro v1: `harbor datasets list --legacy --json` lista `swebenchpro` com uma versão,
-  `1.0`, 731 tarefas; o adaptador (<https://github.com/harbor-framework/harbor/tree/main/adapters/swebenchpro>) diz
-  "731 instances". Só existe um subconjunto V2 de terceiros com 51 tarefas difíceis, que não cobre a `s3`.
-- Feito: `dataset = "swebenchpro@1.0"` (antes sem versão) e `version = "1.0"` no arquivo de tarefas (antes `latest`);
-  comentário "EXPLORATORY" na suíte; seção "s3 exploratória" no `RUNBOOK.md`.
-- A tarefa que a V2 retirou (`instance_ansible__ansible-1b70260d...`, reservada) foi trocada pela 21ª do mesmo sorteio
-  (`random.Random(20261113).sample(sorted(731), n)`), a primeira presente na V2: `instance_navidrome__navidrome-d21932bd...`,
-  também reservada. Não foi validada com o agente `oracle`.
-- Limite: as 19 tarefas mantidas continuam na V2, mas o Harbor entrega o enunciado da v1. Trocar para a V2 quando o Harbor
-  publicar o conjunto completo.
+- Pesquisa: o registro do Harbor só tem a v1 (`harbor datasets list --legacy --json`, Harbor 0.27.0: `swebenchpro`, versão `1.0`,
+  731 tarefas; o adaptador diz "731 instances"). A Scale distribui a V2 como diretórios de tarefa do Harbor em `v2/tasks/` de
+  `scaleapi/SWE-bench_Pro-os` ("each shipped here as a self-contained Harbor task directory", `v2/README.md`), rodados com
+  `harbor run -p v2/tasks`; o gate de release (`v2/GATE.md`) dá `oracle` 642/642 e patch vazio 0/642.
+- Primeira versão desta PR: `s3` fixada em `swebenchpro@1.0` e marcada exploratória, porque o registro não tem a V2. Trocada pela
+  V2 depois de achar a distribuição por caminho.
+- Feito: `bench/harbor/datasets.py` aceita, além de `name@version` do registro, uma árvore git fixada por commit
+  (`git+https://host/repo@<commit de 40 hex>#<subpasta>`). `fetch_dataset` clona o commit uma vez em
+  `~/.cache/nycode-bench/datasets/<commit>` (troca atômica por `rename`) e `dataset_args` passa `-p` ao Harbor; o `--dry-run`
+  não clona. Tag, branch, `http://`, subpasta com `..` e commit curto são recusados. A `s3` usa o commit `66f92766` (tag
+  `v2.0.0`). Módulo próprio porque `bench/runners.py` estava em 798 linhas.
+- Testes (`bench/tests/test_runners.py`): forma dos argumentos e recusas; clone de um repositório local fixado, reuso do cache
+  quando o upstream muda e erro sem deixar diretório para um commit inexistente. Vermelho antes da implementação: 2 falhas.
+- Tarefas: as 19 que a V2 manteve mais a 21ª do mesmo sorteio (`instance_navidrome__navidrome-d21932bd...`, reservada) no lugar
+  da que a V2 retirou. As 20 estão no `oracle` 642/642 da Scale. Validação local da substituta (2026-12-01, Harbor 0.27.0,
+  Docker, `harbor run -p <cache>/v2/tasks -i instance_navidrome__navidrome-d21932bd... -a oracle`): recompensa 1.0, sem exceção.
+- Limite: a fase do agente sem rede (`network_mode = "no-network"` no `task.toml`) só vale se o ambiente do Harbor aplicar;
+  a Scale avalia em Modal, o bench usa Docker local.
 
 ## B5. Métrica pré-registrada
 

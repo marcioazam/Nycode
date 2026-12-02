@@ -6,7 +6,7 @@ every task was validated with the `oracle` agent (reference solution), 4 concurr
 ## Files
 
 - `tb2.json`: `{dataset, version, tasks, heldout}`; `terminal-bench@2.0`, all 89 tasks sorted; `heldout` = `random.Random(20261113).sample(sorted(tasks), round(0.3*n))` (27).
-- `swebenchpro.json`: same shape; dataset `swebenchpro` version `1.0` (SWE-bench Pro v1, 731 tasks; was `latest` until 2026-12-01); `tasks` = `sorted(random.Random(20261113).sample(sorted(all731), 20))`; `heldout` = 6 sampled the same way from those 20. One heldout task dropped by Scale's V2 was replaced by the 21st draw of the same sample that V2 keeps (`docs/bench/RUNBOOK.md`, "s3 exploratória"). s3 is exploratory: v1 has ~30% broken tasks (OpenAI, 2026-07-08).
+- `swebenchpro.json`: same shape; SWE-bench Pro V2 (`v2/tasks` of scaleapi/SWE-bench_Pro-os at commit `66f92766`, tag `v2.0.0`; the suite's `dataset` is that pinned git tree, see `bench/harbor/datasets.py`); `tasks` = `sorted(random.Random(20261113).sample(sorted(all731), 20))` over the v1 list; `heldout` = 6 sampled the same way from those 20. The one heldout task V2 dropped was replaced by the 21st draw of the same sample that V2 keeps (`docs/bench/RUNBOOK.md`, "s3 na V2 do SWE-bench Pro").
 - `*.excluded.json`: `{task: reason}`. Excluded = oracle reward != 1, or known provider refusal (TB2).
 
 ## How
