@@ -41,7 +41,7 @@ export async function capToolResultContent(
 	}
 	const capped = `${text.slice(0, EDGE_CHARS)}\n\n[... ${omitted} characters omitted; ${saved}]\n\n${text.slice(-EDGE_CHARS)}`;
 	// The capped text replaces the first text block; other text blocks are folded into it, images stay.
-	return content.flatMap((block, index) =>
+	return content.flatMap((block, index): ToolResultContent[] =>
 		block.type !== "text" ? [block] : index === firstText ? [{ ...block, text: capped }] : [],
 	);
 }

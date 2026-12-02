@@ -142,7 +142,10 @@ upstream, fora dos prefixos que o limite de 7 por pasta cobre (`AGENTS.md`, `scr
 - [x] 16. K08: RPC com promptId, wait e golden (`baa36b18a`, branch A3, ADR-0020)
 - [ ] 17. Gate, revisão e PR A3
 - [x] 18. Medir incidência dos achados B ([medicao.md](medicao.md): seguem 19 e 23 item 1; 24 adiado)
-- [ ] 19. PR própria para cada B aprovado
+- [x] 19. PR própria para cada B aprovado: [#501](https://github.com/marcioazam/nycode/pull/501) (achado 19,
+  `c5e36a7a2`) e [#502](https://github.com/marcioazam/nycode/pull/502) (achado 23 item 1, `76fe21249`), abertas sem
+  merge. Desvio de ordem: abertas antes da PR A3; não há dependência de código, as branches saem da `main`.
+  Cobertura das linhas novas (v8, `~/.local/share/nycode-audits/kimicode-vs-nycode/ts-diffcov.mjs`, o `run-static.sh` só mede Python): 94,4% e 100%.
 - [ ] 20. Rodadas s10 dos B com aprovação do dono
 - [ ] 21. Revisão do plano inteiro (plan-reviewer)
 - [ ] 22. Captura no IA-Brain
