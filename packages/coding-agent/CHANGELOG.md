@@ -4,6 +4,7 @@
 
 ### Added
 
+- MCP tool definitions are pinned by a SHA-256 of the whole definition at the first listing; a tool that changes or appears after it (`notifications/tools/list_changed`) gets one warning per tool per session, in the UI and `mcp.log`, without blocking (quality audit Q-06)
 - `AimdConcurrencyController` e `ProviderStopError` no nucleo de subagentes: damping 0.75x por epoca em 429, recuperacao +1 por janela e fail-fast em erros deterministas de provedor (achado 26 da auditoria ZCode)
 - Retry unico por turn de completion vazia (0 conteudo e 0 tokens de saida) e `signedReasoningReset` persistente via `context_edit` quando um provedor rejeita blocos de thinking assinados de outro modelo/gateway (achado 13 da auditoria ZCode)
 - `preferProviderOrError` / `NYCODE_STRICT_PROVIDER_SCOPE=1` no `resolveModelReference`: bloqueia fallback silencioso entre provedores com `reason="other_provider"` (achado 26 da auditoria ZCode)
@@ -93,6 +94,8 @@
 
 ### Changed
 
+- The completion gate judges a check by its evidence: a check whose exit status is masked (pipe without `pipefail`, `|| true`, `$?`) and whose output shows a failure line, or a `gate-runner` report with a non-zero exit, no longer counts as passing, and the block message names the check and the reason. Code files in a temp directory outside the session directory are not counted as edits (quality audit Q-01)
+- MCP tool results (text and structured content), `web_fetch` and `web_search` escape `<system-reminder>` tags, so external text cannot forge a harness reminder; text without the tag is unchanged (quality audit Q-02)
 - Manual and threshold compaction summarize over the session's cached prefix by default (`NYCODE_COMPACT_CACHE_REUSE=0` turns it off). In the long-session suite (`s10`, k=3) it passed 26 of 27 runs against 21 of 27 with the textual summary, for about 9% more tokens. A cache-reuse summary that cannot be used (a tool call, an empty or truncated answer, a rejected request) falls back to the textual one and the compaction entry keeps the reason in `details.cacheReuseFallback`, its `usage` including the failed attempt; a transient provider error that outlived the retries fails the compaction instead of retrying it again as text (context-economy audit A4, F-09)
 - The cache warmer refreshes an idle session's prompt cache at a lower prompt size during the first two refreshes: the chance that a request follows is taken as 0.30 and 0.20 there (measured 0.33 and 0.21 on 14 days of sessions) instead of 0.15 for every refresh
 - The subagent roster in the system prompt has a budget of 1% of the model's context window (8,000 characters when unknown): over it every description shrinks by the same step, and no agent is left out

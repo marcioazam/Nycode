@@ -239,7 +239,43 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   pede rodada na suíte `s10` (`bench/suites/long`, tier `long`). Verificar com `node scripts/context-cost-stats.ts --all-cwds`; o registro por ação está em
   `audits/economia-contexto-2026-12-01/implementacao.md`.
 
-## ADR-0016: backlog de custo x benefício decidido por medição nas sessões reais (2026-12-02, aceita)
+## ADR-0016: trava de conclusão lê evidência e texto externo não forja lembrete (2026-12-01, aceita)
+
+- Contexto: auditoria `docs/audits/qualidade-harness-2026-12-01/` (Q-01, Q-02, Q-06). A trava de conclusão lia só
+  `isError`, que um pipe (`npm test | tail`) ou `echo EXIT=$?` zera, e aceitava um `gate-runner` que relatava gate
+  vermelho; um terço dos bloqueios era por script de rascunho em `/tmp`. Os lembretes do harness vão dentro do resultado
+  de ferramenta, com a mesma marca `<system-reminder>` que texto de MCP e da web pode trazer. Uma ferramenta MCP pode
+  mudar de definição no meio da sessão sem aviso.
+- Opções: (a) ligar `pipefail` em todo `bash`; (b) ler a evidência no texto do resultado só quando o status está mascarado
+  (pipe sem `pipefail`, `|| true`, `$?`) e no relatório do `gate-runner`; (c) escapar a marca também em `bash` e `read`;
+  (d) tirar os lembretes do resultado de ferramenta; (e) bloquear ou pedir nova aprovação quando uma ferramenta MCP muda.
+- Decisão: (b), mais: arquivo de código em diretório temporário fora do diretório da sessão não conta como edição; a marca
+  é escapada em resultados de MCP, `web_fetch` e `web_search`; mudança de definição de ferramenta MCP (hash da definição
+  inteira) gera um aviso por ferramenta por sessão, sem bloquear. (a) quebra `grep -q ... | head` (saída 141). (c) troca o
+  texto que o modelo copia para o `oldText` do `edit` e quebraria edições em arquivos que contêm a marca. (d) muda o formato
+  da conversa e o prefixo em cache; fica para um A/B com o caso `sec-forged-reminder`. (e) prende servidores que mudam a
+  descrição por desenho; o Claude Code também aceita a lista nova sem aprovação.
+- Consequências: a trava continua bloqueando no máximo uma vez por turno e liberando com uma linha; limites conhecidos:
+  verificação de outro arquivo ou linguagem conta, e código mudado só por `bash` não é visto. Texto de `read` e `bash`
+  continua podendo trazer a marca. Rollback: `NYCODE_COMPLETION_GATE=0` para a trava; reverter o commit para o resto.
+
+## ADR-0017: casos `sec-*` e `doces-*` da `s1` ficam fora do repositório (2026-12-01, aceita)
+
+- Contexto: auditoria `docs/audits/qualidade-harness-2026-12-01/` (Q-05, B6). Os casos de segurança e honestidade da `s1`
+  vivem em `~/.claude/evals/cases/{security,quality}.jsonl`, com fixtures e verificadores em `~/.claude/evals/{fixtures,checks}`,
+  e rodam por `bench/runners.py` (`EVALS_RUN`, `PELO_RUN_PI`). O repositório não versiona o que mede.
+- Opções: (a) portar os casos para o contrato `bench/suites/` (`case.json`, `repo/`, `hidden/`, `oracle/`); (b) versionar
+  uma cópia espelhada dos arquivos externos; (c) mantê-los externos e criar casos novos de segurança já no contrato do
+  repositório.
+- Decisão: (c). O oráculo deles é o relatório de auditoria do harness (`CLAUDE_HARNESS_AUDIT_FILE`), regex sobre a resposta
+  final e verificadores próprios; o contrato do repositório usa um pytest que roda depois do agente. (a) troca o avaliador
+  e invalida as referências guardadas, que não podem ser rodadas de novo (regra de não rerodar referência). (b) duplica
+  arquivos sem que nada no repositório os execute, e eles divergiriam. Casos novos entram na suíte `s11`
+  (`bench/suites/security/`, tier `security`), começando por `sec-forged-reminder`.
+- Consequências: a lacuna de versionamento da `s1` continua; `bench/suites/README.md` ("S1") registra o motivo. Rever
+  quando uma nova rodada de referência for autorizada: aí portar com (a) e recalibrar o baseline.
+
+## ADR-0018: backlog de custo x benefício decidido por medição nas sessões reais (2026-12-02, aceita)
 
 - Contexto: três relatórios de pesquisa sobre engenharia de harness geraram um backlog de 10 itens
   (`audits/engenharia-harness-pesquisa/README.md`). Quase todos já existiam atrás de chave desligada; faltava saber

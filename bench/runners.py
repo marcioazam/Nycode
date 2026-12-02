@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from bench.events.parse import RATE_LIMIT_ERR, parse_events, pi_msg_cost
+from bench.harbor.datasets import dataset_args
 
 Run = dict[str, Any]
 
@@ -289,7 +290,7 @@ def harbor_cmd(
     concurrent: int = 4,
     timeout_mult: float | None = None,
 ) -> list[str]:
-    cmd = [*harbor_bin(), "run", "-d", dataset, *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
+    cmd = [*harbor_bin(), "run", *dataset_args(dataset), *agent_args, "-n", str(concurrent), "-k", str(k)]  # fmt: skip
     # TB 4.1 tasks allow 8 h each; the suite caps them (wall and spend)
     if timeout_mult:
         cmd += ["--agent-timeout-multiplier", str(timeout_mult)]
