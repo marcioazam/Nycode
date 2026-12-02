@@ -1,0 +1,32 @@
+/**
+ * Central cap for tool results from tools that are not built-in (extension and MCP tools). Built-in tools
+ * already truncate at 50 KB, and `read` with `allow_large` exceeds that on purpose, so they are never changed.
+ */
+
+import { allToolNames } from "../core/tools/index.ts";
+import { writeOutputFile } from "./output-files.ts";
+import type { ToolResultContent } from "./tool-result-images.ts";
+
+const CAP_THRESHOLD_CHARS = 50_000;
+const EDGE_CHARS = 20_000;
+/** A result that already says it was truncated or points at a full-output file is left alone. */
+const TRUNCATION_MARKER = /\[[^\]\n]*(?:truncated|omitted)[^\]\n]*\]|full output/i;
+
+export async function capToolResultContent(
+	toolName: string,
+	content: ToolResultContent[],
+): Promise<ToolResultContent[]> {
+	if ((allToolNames as Set<string>).has(toolName)) return content;
+	const firstText = content.findIndex((block) => block.type === "text");
+	if (firstText === -1) return content;
+	const text = content.map((block) => (block.type === "text" ? block.text : "")).join("");
+	if (text.length <= CAP_THRESHOLD_CHARS || TRUNCATION_MARKER.test(text)) return content;
+
+	const path = await writeOutputFile("nycode-tool-output", ".txt", text);
+	const omitted = text.length - 2 * EDGE_CHARS;
+	const capped = `${text.slice(0, EDGE_CHARS)}\n\n[... ${omitted} characters omitted; full output saved to ${path}]\n\n${text.slice(-EDGE_CHARS)}`;
+	// The capped text replaces the first text block; other text blocks are folded into it, images stay.
+	return content.flatMap((block, index) =>
+		block.type !== "text" ? [block] : index === firstText ? [{ ...block, text: capped }] : [],
+	);
+}

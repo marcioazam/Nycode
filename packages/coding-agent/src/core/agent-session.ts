@@ -83,6 +83,7 @@ import { processImage } from "../utils/image-process.ts";
 import { writeOutputFile } from "../utils/output-files.ts";
 import { stripInvisibleChars } from "../utils/sanitize-invisible.ts";
 import { sleep } from "../utils/sleep.ts";
+import { capToolResultContent } from "../utils/tool-result-cap.ts";
 import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
@@ -1078,7 +1079,9 @@ export class AgentSession {
 			: undefined;
 
 		const effectiveIsError = hookResult?.isError ?? isError;
-		const hookedContent = hookResult?.content ?? result.content ?? [];
+		const rawContent = hookResult?.content ?? result.content ?? [];
+		// nycode: K13 central cap for extension/MCP tool results, after the extension hooks
+		const hookedContent = await capToolResultContent(toolCall.name, rawContent);
 		// nycode: K8 timeout hint as its own block, after the extension hooks (parity with the pre-migration Nycode extension)
 		const hinted = withTimeoutHint(toolCall.name, effectiveIsError, hookedContent);
 		const loopNote =
@@ -1093,7 +1096,7 @@ export class AgentSession {
 			...(resizeOptions ? { resizeOptions } : {}),
 		});
 
-		if (!hookResult && normalizedContent === hookedContent) {
+		if (!hookResult && normalizedContent === rawContent) {
 			return undefined;
 		}
 
