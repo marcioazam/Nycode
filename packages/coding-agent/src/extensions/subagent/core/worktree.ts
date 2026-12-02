@@ -1,7 +1,7 @@
 /**
  * Claude's subagent `isolation: worktree`: delegates to the shared worktree manager
  * (`core/worktree/manager.ts`) to create a temporary isolated git worktree branched
- * from the parent's working tree (HEAD when it is clean) and clean it up automatically when unchanged.
+ * from the parent's working tree (a clean tree starts from `resolveDefaultBaseRef`, not necessarily HEAD) and clean it up automatically when unchanged.
  * Every git call is hardened there (`core/worktree/git.ts`): no inherited repository
  * selectors, hooks, fsmonitor or prompts, a timeout per call, and repo-local filter
  * drivers neutralized while files are checked out, compared and removed.

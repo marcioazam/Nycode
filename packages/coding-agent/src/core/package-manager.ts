@@ -2255,6 +2255,7 @@ export class DefaultPackageManager implements PackageManager {
 			for (const name of names) this.assertInstalledNpmPackage(installRoot, name);
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : String(error);
+			// Limit: only `names` are restored; dependencies npm hoisted or changed elsewhere in node_modules are not.
 			try {
 				backup.restore();
 			} catch (restoreError) {
