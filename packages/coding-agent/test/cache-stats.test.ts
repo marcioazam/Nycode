@@ -1,11 +1,13 @@
 import type { AssistantMessage } from "@nycode/ai";
 import { describe, expect, it } from "vitest";
 import {
+	CACHE_TTL_MS,
 	collectCacheMisses,
 	computeCacheWaste,
 	computePromptCacheSummary,
 	detectCacheMiss,
 	type ModelPriceSource,
+	modelSwitchCacheLoss,
 } from "../src/core/cache-stats.ts";
 import type { SessionEntry } from "../src/core/session-manager.ts";
 
@@ -201,5 +203,46 @@ describe("computePromptCacheSummary", () => {
 		expect(computePromptCacheSummary([entry(turn1), entry(turn2), entry(prefixMiss)], models).lastMissCause).toBe(
 			"prefix_mutated",
 		);
+	});
+});
+
+describe("modelSwitchCacheLoss", () => {
+	const now = 1_000_000;
+	const warm = { input: 2_000, cacheRead: 150_000, cacheWrite: 30_000, timestamp: now - 60_000 };
+
+	it("returns the prompt tokens of the last assistant message for a warm cache and a different model", () => {
+		const entries = [
+			entry(assistant({ input: 50_000, cacheWrite: 1, timestamp: now - 90_000 })),
+			entry(assistant(warm)),
+		];
+		expect(modelSwitchCacheLoss(entries, "test/other-model", now)).toBe(182_000);
+	});
+
+	it("returns undefined for the same model", () => {
+		expect(modelSwitchCacheLoss([entry(assistant(warm))], "test/test-model", now)).toBeUndefined();
+	});
+
+	it("returns undefined once the cache TTL has expired", () => {
+		const entries = [entry(assistant({ ...warm, timestamp: now - CACHE_TTL_MS }))];
+		expect(modelSwitchCacheLoss(entries, "test/other-model", now)).toBeUndefined();
+		const justInside = [entry(assistant({ ...warm, timestamp: now - CACHE_TTL_MS + 1 }))];
+		expect(modelSwitchCacheLoss(justInside, "test/other-model", now)).toBe(182_000);
+	});
+
+	it("returns undefined when the message reported no cache activity", () => {
+		const entries = [entry(assistant({ input: 182_000, timestamp: now - 60_000 }))];
+		expect(modelSwitchCacheLoss(entries, "test/other-model", now)).toBeUndefined();
+	});
+
+	it("returns undefined at or below the noise floor", () => {
+		const atFloor = [entry(assistant({ input: 24, cacheRead: 1_000, timestamp: now - 60_000 }))];
+		expect(modelSwitchCacheLoss(atFloor, "test/other-model", now)).toBeUndefined();
+		const above = [entry(assistant({ input: 25, cacheRead: 1_000, timestamp: now - 60_000 }))];
+		expect(modelSwitchCacheLoss(above, "test/other-model", now)).toBe(1_025);
+	});
+
+	it("returns undefined for a branch with no assistant message", () => {
+		expect(modelSwitchCacheLoss([], "test/other-model", now)).toBeUndefined();
+		expect(modelSwitchCacheLoss([usageEntry("cache_warm", now - 1_000)], "test/other-model", now)).toBeUndefined();
 	});
 });

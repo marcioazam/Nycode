@@ -12,10 +12,12 @@ import type { Model } from "@nycode/ai/compat";
 import { type Component, TuiAltScreen } from "@nycode/tui";
 import { APP_NAME } from "../../../config.ts";
 import type { PromptDisposition } from "../../../core/agent-session.ts";
+import { modelSwitchCacheLoss } from "../../../core/cache-stats.ts";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_OPTIONS } from "../../../core/defaults.ts";
 import { configureHttpDispatcher, formatHttpIdleTimeoutMs } from "../../../core/http-dispatcher.ts";
 import { findExactModelReferenceMatch } from "../../../core/model-resolver.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../../../core/trust-manager.ts";
+import { formatTokens } from "../components/footer.ts";
 import { ModelSelectorComponent } from "../components/model-selector.ts";
 import { SettingsSelectorComponent } from "../components/settings-selector.ts";
 import { ThinkingSelectorComponent } from "../components/thinking-selector.ts";
@@ -25,6 +27,14 @@ import type { InteractiveMode } from "../interactive-mode.ts";
 import { ANTHROPIC_SUBSCRIPTION_AUTH_WARNING, isAnthropicSubscriptionAuthKey } from "../mode/helpers.ts";
 import { refreshModelCatalogs } from "../model-catalog-refresh.ts";
 import { getAvailableThemes, SYSTEM_THEME_NAME } from "../theme/theme.ts";
+
+/** Suffix for the model-switch status line: what the switch costs in uncached prompt tokens, or nothing. */
+function cacheLossNotice(mode: InteractiveMode, model: Model<any>): string {
+	const loss = modelSwitchCacheLoss(mode.sessionManager.getBranch(), `${model.provider}/${model.id}`, Date.now());
+	return loss === undefined
+		? ""
+		: ` · next request re-reads ~${formatTokens(loss)} tokens uncached (prompt cache is per model)`;
+}
 
 /** Compaction queue, settings, thinking, model command and project trust selectors. */
 export const selectorMethods = {
@@ -497,7 +507,7 @@ export const selectorMethods = {
 				await this.session.setModel(model, { persist: false });
 				this.footer.invalidate();
 				this.updateEditorBorderColor();
-				this.showStatus(`Model: ${model.id}`);
+				this.showStatus(`Model: ${model.id}${cacheLossNotice(this, model)}`);
 				void this.maybeWarnAboutAnthropicSubscriptionAuth(model);
 			} catch (error) {
 				this.showError(error instanceof Error ? error.message : String(error));
@@ -643,7 +653,9 @@ export const selectorMethods = {
 					this.footer.invalidate();
 					this.updateEditorBorderColor();
 					done();
-					this.showStatus(persist ? `Default model: ${model.provider}/${model.id}` : `Model: ${model.id}`);
+					this.showStatus(
+						`${persist ? `Default model: ${model.provider}/${model.id}` : `Model: ${model.id}`}${cacheLossNotice(this, model)}`,
+					);
 					void this.maybeWarnAboutAnthropicSubscriptionAuth(model);
 				} catch (error) {
 					done();
