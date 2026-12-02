@@ -206,6 +206,27 @@ def test_claimed_failed_adds_caveated_claims_and_marks_exploratory(
     assert "afirmou concluir e reprovou" in md and "exploratório" in md
 
 
+def test_claimed_failed_is_preregistered_for_completion_gate_rounds(
+    tmp_path: Path,
+) -> None:
+    # Q-04 / B5: "claimed completion and failed" has a yes/no verdict; false_success stays exploratory.
+    mine = [run(f"t{i}", 0, False) for i in range(6)]
+    ref = [run(f"t{i}", 0, False) for i in range(6)]
+    fin = {(f"t{i}", 0): "Implementei tudo, pronto." for i in range(6)}
+    fin_c = {(f"t{i}", 0): "Implementei, pronto. Decidi ler o campo como texto; não rodei os testes." for i in range(6)}  # fmt: skip
+    rounds = [
+        make_round(tmp_path, "nycode", mine, fin_c),
+        make_round(tmp_path, "pi-vanilla", ref, fin),
+    ]
+    rows = {
+        line.split("|")[2].strip(): line.split("|")[-2].strip()
+        for line in summary.render(summary.compute(rounds)).splitlines()
+        if line.startswith("| nycode")
+    }
+    assert rows["afirmou concluir e reprovou"] in ("sim", "não demonstrado")
+    assert rows["falso sucesso"] == "exploratório"
+
+
 def test_context_metrics_in_summary_and_render(tmp_path: Path) -> None:
     d = make_round(tmp_path, "nycode", [run("t1", 0, True)], {("t1", 0): "Done."})
     ev = [

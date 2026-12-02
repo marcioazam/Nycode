@@ -24,7 +24,8 @@ Origem: `docs/research/2026-11-13-pi-harness-sota-nov.md` (itens 1 e 2). Aprovad
 - Custo: A/B ≈ US$ 18,5 (≈ 9,2 por braço). Por execução: o gate é 1 handler em processo e O(n) sobre o ramo
   no fim do turno, sem LLM; custa 1 turno extra só quando bloqueia.
 - O que compra: −20 a −30% de tokens fixos por requisição, também nos subagentes, e por isso menos TTFT. O gate
-  ataca a falha de "concluir sem verificar" (evidência: gate 1→11 de 12; LangChain +13,7 pp).
+  ataca a falha de "concluir sem verificar" (evidência: conclusão ruim aceita 11→1 de 12; LangChain +13,7 pp com um pacote de
+  mudanças de harness que inclui checklist, sem isolar o checklist).
 
 ## Plano
 

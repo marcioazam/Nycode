@@ -34,6 +34,7 @@ if __package__ in (None, ""):
 
 from bench import evidence, gate, report, runners
 from bench.classify import affects
+from bench.harbor import datasets
 from bench.metrics import summary as metrics_summary
 from bench.power import sim as power_sim
 from bench.select import plan as select_plan
@@ -290,6 +291,9 @@ def _harbor_step(
         ]
         if not tasks:
             return [], False  # [] would make harbor run the whole dataset
+    datasets.fetch_dataset(
+        cfg["dataset"]
+    )  # a pinned git dataset is cloned once, before the first trial
     jobs = out / "harbor"
     tf = BENCH / cfg["tasks_file"] if cfg.get("tasks_file") else None
     heldout = runners.load_tasks(tf)[1] if tf and tf.exists() else None
@@ -547,6 +551,7 @@ def main(argv: list[str] | None = None) -> int:
             "tb41",
             "hard",
             "behavior",
+            "security",
             "long",
         ],
     )

@@ -444,7 +444,7 @@ def render(data: dict[str, Any]) -> str:
             "",
             "Diferença (foco − referência) ou razão (foco / referência, só valores > 0); mediana entre tarefas e IC90 BCa da média (razão: média geométrica).",
             "",
-            'P(à frente) = P(foco melhor que a referência | dados), bootstrap pareado por tarefa (menor é melhor em custo, tempo, tokens, falso sucesso, erros); sim/não só nas métricas pré-registradas (primária: acerto; co-primárias: custo e parede); nas demais a coluna diz exploratório (muitas métricas a 80%: algumas passam por acaso); – = métrica neutra. "Afirmou concluir e reprovou" = falso sucesso + declarado com ressalva.',
+            'P(à frente) = P(foco melhor que a referência | dados), bootstrap pareado por tarefa (menor é melhor em custo, tempo, tokens, falso sucesso, erros); sim/não só nas métricas pré-registradas (primária: acerto; co-primárias: custo e parede; e "afirmou concluir e reprovou", a métrica das mudanças de trava); nas demais a coluna diz exploratório (muitas métricas a 80%: algumas passam por acaso); – = métrica neutra. "Afirmou concluir e reprovou" = falso sucesso + declarado com ressalva.',
             "",
             "Uma tarefa com qualquer run de erro de infraestrutura em um dos braços sai do pareamento nos dois. Descartes por linha na tabela abaixo.",
             "",
