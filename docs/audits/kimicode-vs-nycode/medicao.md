@@ -61,3 +61,22 @@ pergunta também não pode ser medida nos registros.
 | 23 item 1 | `experimental.todoHint` | `s8` (`hard`, `--tier hard`) | `feat/kimi-b-k23` |
 
 As rodadas pagas só rodam com o "aprovo" do dono (tarefa 20).
+
+## Resultado das rodadas (tarefa 20, 2026-12-02)
+
+Com o "aprovo" do dono: `claude-sonnet-5-5`, k=3, braço `nycode` como controle na mesma branch, ordem dos braços
+alternada por caso e repetição (quem roda primeiro paga a gravação do cache). Tokens somam entrada, saída, leitura e
+gravação de cache; a razão é a média geométrica por par, com IC90 por bootstrap. Script, saídas e resumo:
+`~/.local/state/bench/ab-kimi-2026-12-02/` (`run-ab.sh`, `summary.py`). Gasto total: US$ 28,85.
+
+| Achado | Suíte | Pares | Acerto controle × chave | Custo controle × chave | Razão de tokens (IC90) | Decisão |
+|---|---|---|---|---|---|---|
+| 19 | `s10` | 27 | 27/27 × 27/27 | US$ 8,89 × 9,34 | 1,025 | rejeitado: mais caro sem ganho de acerto |
+| 23 item 1 | `s8` | 36 | 35/36 × 35/36 | US$ 5,32 × 5,30 | 0,970 (0,898..1,045) | rejeitado: economia dentro do ruído |
+
+- 19: o ponteiro apareceu nas 6 execuções que compactaram e o agente leu o log da sessão em 2; o controle acertou os
+  mesmos casos sem ele. A `s10` não tem caso em que o resumo perca um fato necessário, então mede só o custo.
+- 23 item 1: cada braço errou um caso que o outro acertou (`hard-api-v2-migration` r0, `hard-plugin-registry` r1).
+- Pela regra de decisão (acerto igual ou maior e ganho de custo medido, ADR-0018), nenhuma chave vira padrão, e uma
+  chave sempre desligada é código sem benefício: as PRs #501 e #502 foram fechadas sem merge (heads em
+  `refs/pull/501/head` e `refs/pull/502/head`).

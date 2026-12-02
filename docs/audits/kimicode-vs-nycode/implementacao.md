@@ -56,7 +56,7 @@ Legenda de estado: **feito** (nada a implementar), **parcial** (parte já está 
 Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
 
 A coluna Destino é a de antes da medição. O destino final dos itens da tarefa 18 está em [medicao.md](medicao.md):
-seguem 19 e 23 item 1 (PRs #501 e #502); ficam adiados 12 item 2, 17 itens 3-4 e 24 (tabela abaixo); os demais,
+seguiram 19 e 23 item 1 (PRs #501 e #502, fechadas sem merge depois das rodadas da tarefa 20); ficam adiados 12 item 2, 17 itens 3-4 e 24 (tabela abaixo); os demais,
 06 incluído (nenhuma mensagem Kimi nas sessões), são rejeitados ([rejeitados.md](rejeitados.md)).
 
 ## Decisões da execução
@@ -182,7 +182,9 @@ upstream, fora dos prefixos que o limite de 7 por pasta cobre (`AGENTS.md`, `scr
   #502 (`76fe21249`, n=42). A #503 e a #504 têm todos os checks do CI verdes e nenhum alerta da CodeQL; na #505
   `test (coding-agent)` e `Analyze` ainda rodam. A rodada `bench-pr` da #501 (head novo `9e376b148`) e das #503 a
   #505 é do `bench-pr.timer`, ainda sem resultado.
-- [ ] 20. Rodadas s10 dos B com aprovação do dono
+- [x] 20. Rodadas dos B com aprovação do dono: `s10` (achado 19) e `s8` (achado 23 item 1), k=3, US$ 28,85. Nenhum
+  ganho medido; #501 e #502 fechadas sem merge ([medicao.md](medicao.md), "Resultado das rodadas"). Os braços de
+  bench das rodadas (`nycode-compaction-pointer`, `nycode-todo-hint`) ficaram só nas branches fechadas
 - [x] 21. Revisão do plano inteiro (plan-reviewer): `incomplete` na primeira passada (7 lacunas de evidência e
   registro, nenhum defeito de código médio ou alto), `complete` na segunda
 - [x] 22. Captura no IA-Brain: `Projects/nycode/Kimi-Audit-Execution-Lessons-2026-12-02.md` (cobertura TS fora do
