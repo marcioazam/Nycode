@@ -1,14 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { ENV_AGENT_DIR } from "../src/config.ts";
 import { discoverAgents } from "../src/extensions/subagent/registry/agents.ts";
 
 describe("user agent with the name of a built-in", () => {
 	let root: string;
 	let previousAgentDir: string | undefined;
-	let warn: ReturnType<typeof vi.spyOn>;
+	let warn: MockInstance<typeof console.warn>;
 
 	function writeAgent(name: string, extra: string): string {
 		const dir = join(root, "agent", "agents");
