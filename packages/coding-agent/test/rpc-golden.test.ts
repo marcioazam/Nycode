@@ -73,6 +73,22 @@ interface Field {
 	optional: boolean;
 	/** The string literal of a tag field (`type`, `command`, `kind`, `method`). */
 	literal?: string;
+	/** Fields of the first inline object literal in the field's type (`data: { timedOut: boolean }`), recursively. */
+	nested?: Field[];
+}
+
+/** The inline object literal that opens first in `type`, as a body segment, or undefined when there is none. */
+function inlineObjectBody(type: Segment): Segment | undefined {
+	const open = type.text.indexOf("{");
+	if (open < 0) return undefined;
+	let depth = 0;
+	for (let i = open; i < type.text.length; i++) {
+		if (type.text[i] === "{") depth++;
+		else if (type.text[i] === "}" && --depth === 0) {
+			return { text: type.text.slice(open + 1, i), original: type.original.slice(open + 1, i) };
+		}
+	}
+	return undefined;
 }
 
 function fieldsOf(body: Segment): Field[] {
@@ -80,11 +96,24 @@ function fieldsOf(body: Segment): Field[] {
 		const match = /^(?:readonly\s+)?(\w+)(\?)?\s*:/.exec(member.text);
 		if (!match) return [];
 		const literal = /^[^:]*:\s*"([^"]*)"\s*$/.exec(member.original)?.[1];
-		return [{ name: match[1], optional: match[2] === "?", ...(literal === undefined ? {} : { literal }) }];
+		const body = inlineObjectBody({
+			text: member.text.slice(match[0].length),
+			original: member.original.slice(match[0].length),
+		});
+		const nested = body ? fieldsOf(body) : [];
+		return [
+			{
+				name: match[1],
+				optional: match[2] === "?",
+				...(literal === undefined ? {} : { literal }),
+				...(nested.length > 0 ? { nested } : {}),
+			},
+		];
 	});
 }
 
-const fieldList = (fields: Field[]): string => fields.map((f) => `${f.name}${f.optional ? "?" : ""}`).join(", ");
+const fieldList = (fields: Field[]): string =>
+	fields.map((f) => `${f.name}${f.optional ? "?" : ""}${f.nested ? `{${fieldList(f.nested)}}` : ""}`).join(", ");
 
 /** A union member is named by its first tag field with a literal, in this order. */
 function describeMember(member: Segment): string {
@@ -129,6 +158,23 @@ describe("RPC wire contract golden", () => {
 		const golden = serializeRpcTypes(readFileSync(SOURCE, "utf-8"));
 		expect(golden).toContain("| prompt: id?, type, message, images?, streamingBehavior?, verbatim?, promptId?");
 		expect(golden).toContain("| wait: id?, type, timeoutMs?");
+	});
+
+	it("lists the fields of inline object literal types", () => {
+		const golden = serializeRpcTypes(readFileSync(SOURCE, "utf-8"));
+		expect(golden).toContain("| wait: id?, type, command, success, data{timedOut}");
+		expect(golden).toContain("data{disposition}");
+	});
+
+	it("notices a renamed nested field", () => {
+		const source = readFileSync(SOURCE, "utf-8");
+		for (const [from, to] of [
+			["timedOut: boolean", "timedout: boolean"],
+			["data: { disposition: PromptDisposition }", "data: { disposal: PromptDisposition }"],
+		]) {
+			expect(source).toContain(from);
+			expect(serializeRpcTypes(source.replace(from, to))).not.toBe(serializeRpcTypes(source));
+		}
 	});
 
 	it("notices a renamed field", () => {

@@ -12,7 +12,7 @@ RpcMcpReconnectResult: serverName, reconnected, status?, error?
 RpcMcpToggleResult: serverName, enabled
 RpcStopTaskResult: taskId, stopped, status
 RpcPermissionModeResult: mode, bypass
-RpcContextUsageBreakdown: totalTokens, maxTokens, percentage, categories, autoCompactThreshold, autoCompactEnabled
+RpcContextUsageBreakdown: totalTokens, maxTokens, percentage, categories{system, tools, projectContext, skills, messages, toolResults}, autoCompactThreshold, autoCompactEnabled
 RpcControlRequestPayload:
   | can_use_tool: kind, toolName, input, toolCallId, reason, blockedPath?
   | hook_callback: kind, callbackId, event, toolName?, toolCallId?, input?, output?, isError?
@@ -74,27 +74,27 @@ RpcSlashCommand: name, description?, source, sourceInfo
 RpcSessionState: model?, thinkingLevel, isStreaming, isCompacting, steeringMode, followUpMode, sessionFile?, sessionId, sessionName?, autoCompactionEnabled, messageCount, pendingMessageCount
 RpcResponse:
   | initialize: id?, type, command, success, data
-  | control_cancel_request: id?, type, command, success, data
+  | control_cancel_request: id?, type, command, success, data{cancelled}
   | set_permission_mode: id?, type, command, success, data
-  | mcp_status: id?, type, command, success, data
+  | mcp_status: id?, type, command, success, data{servers}
   | mcp_reconnect: id?, type, command, success, data
   | mcp_toggle: id?, type, command, success, data
   | stop_task: id?, type, command, success, data
   | get_context_usage: id?, type, command, success, data
-  | prompt: id?, type, command, success, data, replayed?
-  | steer: id?, type, command, success, data, replayed?
-  | follow_up: id?, type, command, success, data, replayed?
-  | wait: id?, type, command, success, data
+  | prompt: id?, type, command, success, data{disposition}, replayed?
+  | steer: id?, type, command, success, data{disposition}, replayed?
+  | follow_up: id?, type, command, success, data{disposition}, replayed?
+  | wait: id?, type, command, success, data{timedOut}
   | abort: id?, type, command, success
-  | clear_queue: id?, type, command, success, data
-  | new_session: id?, type, command, success, data
+  | clear_queue: id?, type, command, success, data{steering, followUp}
+  | new_session: id?, type, command, success, data{cancelled}
   | get_state: id?, type, command, success, data
   | set_model: id?, type, command, success, data
-  | cycle_model: id?, type, command, success, data
-  | get_available_models: id?, type, command, success, data
+  | cycle_model: id?, type, command, success, data{model, thinkingLevel, isScoped}
+  | get_available_models: id?, type, command, success, data{models}
   | set_thinking_level: id?, type, command, success
-  | cycle_thinking_level: id?, type, command, success, data
-  | get_available_thinking_levels: id?, type, command, success, data
+  | cycle_thinking_level: id?, type, command, success, data{level}
+  | get_available_thinking_levels: id?, type, command, success, data{levels}
   | set_steering_mode: id?, type, command, success
   | set_frame_limit: id?, type, command, success
   | set_follow_up_mode: id?, type, command, success
@@ -105,18 +105,18 @@ RpcResponse:
   | bash: id?, type, command, success, data
   | abort_bash: id?, type, command, success
   | get_session_stats: id?, type, command, success, data
-  | export_html: id?, type, command, success, data
-  | switch_session: id?, type, command, success, data
-  | fork: id?, type, command, success, data
-  | clone: id?, type, command, success, data
-  | get_fork_messages: id?, type, command, success, data
-  | get_entries: id?, type, command, success, data
-  | get_tree: id?, type, command, success, data
-  | get_last_assistant_text: id?, type, command, success, data
+  | export_html: id?, type, command, success, data{path}
+  | switch_session: id?, type, command, success, data{cancelled}
+  | fork: id?, type, command, success, data{text, cancelled}
+  | clone: id?, type, command, success, data{cancelled}
+  | get_fork_messages: id?, type, command, success, data{messages{entryId, text}}
+  | get_entries: id?, type, command, success, data{entries, leafId}
+  | get_tree: id?, type, command, success, data{tree, leafId}
+  | get_last_assistant_text: id?, type, command, success, data{text}
   | set_session_name: id?, type, command, success
   | rewind_files: id?, type, command, success, data
-  | get_messages: id?, type, command, success, data
-  | get_commands: id?, type, command, success, data
+  | get_messages: id?, type, command, success, data{messages}
+  | get_commands: id?, type, command, success, data{commands}
   | response: id?, type, command, success, error
 RpcExtensionUIRequest:
   | select: type, id, method, title, options, timeout?
