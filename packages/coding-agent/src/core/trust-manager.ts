@@ -397,13 +397,15 @@ export function escapeControlChars(text: string): string {
 	});
 }
 
-/** Clips repo-controlled text to MAX_ACTIVATION_TEXT characters (noting how many were cut), then escapes it. */
-const clip = (text: string): string =>
-	escapeControlChars(
-		text.length > MAX_ACTIVATION_TEXT
-			? `${text.slice(0, MAX_ACTIVATION_TEXT)} (+${text.length - MAX_ACTIVATION_TEXT} chars)`
+/** Clips repo-controlled text to MAX_ACTIVATION_TEXT code points (noting how many were cut), then escapes it. */
+const clip = (text: string): string => {
+	const points = Array.from(text);
+	return escapeControlChars(
+		points.length > MAX_ACTIVATION_TEXT
+			? `${points.slice(0, MAX_ACTIVATION_TEXT).join("")} (+${points.length - MAX_ACTIVATION_TEXT} chars)`
 			: text,
 	);
+};
 
 const MAX_CONFIG_BYTES = 256 * 1024;
 /** Entries read per config file (servers, hooks) and arguments per server, before anything is mapped. */

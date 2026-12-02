@@ -154,7 +154,7 @@ async function promptAllow(
 	// Extension UI contexts built outside the interactive mode (tests, embedders) may only implement `confirm`.
 	if (always === undefined || ctx.ui.select === undefined) return ctx.ui.confirm(`Allow ${toolName}?`, reason);
 	const options = always.session ? [ALLOW_ONCE, ALLOW_SESSION, ALLOW_ALWAYS, DENY] : [ALLOW_ONCE, ALLOW_ALWAYS, DENY];
-	const choice = await ctx.ui.select(`Allow ${toolName}? ${reason}\nSaved rule: ${always.rule}`, options);
+	const choice = await ctx.ui.select(`Allow ${toolName}? ${reason}\nRule: ${always.rule}`, options);
 	if (choice === ALLOW_SESSION) always.session?.add(always.rule);
 	if (choice === ALLOW_ALWAYS) {
 		const saved = persistAllowRule(always.cwd, always.rule);

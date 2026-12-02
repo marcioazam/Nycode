@@ -2,6 +2,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { visibleWidth } from "@nycode/tui";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ProjectTrustContext } from "../src/core/extensions/types.ts";
 import { resolveProjectTrusted } from "../src/core/project-trust.ts";
@@ -84,7 +85,8 @@ describe("trust disclosure", () => {
 		writeFileSync(join(project, ".mcp.json"), "{ not json");
 		expect(() => describeTrustActivation(project)).not.toThrow();
 		const text = await promptText(agentDir, project);
-		expect(text).toContain(`${join(project, ".mcp.json")} (unreadable)`);
+		// A long path wraps with a hanging indent: rejoin the lines before comparing.
+		expect(text.replace(/\n\s+/g, "")).toContain(`${join(project, ".mcp.json")} (unreadable)`);
 	});
 
 	it("caps a section at 20 entries and truncates long command lines at 200 characters", () => {
@@ -139,14 +141,45 @@ describe("trust disclosure", () => {
 		expect(entry?.text).toBe(`s: ${"x".repeat(200)} (+100 chars)`);
 	});
 
-	it("caps the whole disclosure block at 4000 characters", async () => {
+	it("caps each section at 1000 characters with its own '... and N more' line, so no section is pushed out", async () => {
 		const { agentDir, project } = makeProject();
 		const servers: Record<string, unknown> = {};
-		for (let i = 0; i < 100; i++) servers[`s${i}`] = { command: "y".repeat(190) };
+		for (let i = 0; i < 100; i++) servers[`s${i}`] = { command: "\u001b".repeat(190) };
 		writeFileSync(join(project, ".mcp.json"), JSON.stringify({ mcpServers: servers }));
+		writeFileSync(join(project, "AGENTS.md"), "# rules\n");
 		const text = await promptText(agentDir, project);
-		expect(text).toContain("... (truncated)");
-		expect(text.length).toBeLessThan(5000);
+		expect(text).toContain("Skills:");
+		expect(text).toContain("deploy-helper");
+		expect(text).toContain("Context and configuration files:");
+		expect(text).toContain("AGENTS.md");
+		expect(text).toMatch(/\.\.\. and \d+ more/);
+		expect(text).not.toContain("(truncated)");
+		const mcpSection = text.slice(text.indexOf("MCP servers:"), text.indexOf("Skills:"));
+		expect(mcpSection.length).toBeLessThan(1300);
+	});
+
+	it("keeps a wrapped entry visibly inside its item: continuation lines are indented, none starts at column 1", async () => {
+		const { agentDir, project } = makeProject();
+		writeFileSync(join(project, ".mcp.json"), JSON.stringify({ mcpServers: { s: { command: "word ".repeat(40) } } }));
+		const text = await promptText(agentDir, project);
+		const lines = text.slice(text.indexOf("MCP servers:"), text.indexOf("Skills:")).split("\n");
+		expect(lines.length).toBeGreaterThan(3);
+		for (const line of lines.slice(1)) {
+			if (line.trim() === "") continue;
+			expect(line).toMatch(/^ {2,}\S/);
+			expect(visibleWidth(line)).toBeLessThanOrEqual(44);
+		}
+	});
+
+	it("clips repo text on code points, never splitting a surrogate pair", () => {
+		const { project } = makeProject();
+		writeFileSync(
+			join(project, ".mcp.json"),
+			JSON.stringify({ mcpServers: { s: { command: `a${"\u{1F600}".repeat(250)}` } } }),
+		);
+		const [entry] = describeTrustActivation(project).filter((e) => e.kind === "mcp");
+		expect(entry?.text).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/);
+		expect(entry?.text).toContain("(+");
 	});
 
 	it("lists a symlinked config as unreadable without reading it and a 300 KiB one as too large", () => {

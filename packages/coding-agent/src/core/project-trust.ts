@@ -1,3 +1,4 @@
+import { wrapTextWithAnsi } from "@nycode/tui";
 import { APP_NAME, CONFIG_DIR_NAME } from "../config.ts";
 import { emitProjectTrustEvent } from "./extensions/runner.ts";
 import type { LoadExtensionsResult, ProjectTrustContext } from "./extensions/types.ts";
@@ -26,7 +27,10 @@ export interface ResolveProjectTrustedOptions {
 }
 
 const MAX_LISTED_PER_SECTION = 20;
-const MAX_DISCLOSURE_CHARS = 4000;
+/** Per-section budget (escaped, wrapped characters), so hostile entries in one section cannot push out the others. */
+const MAX_SECTION_CHARS = 1000;
+/** Item width: with the select title's 1-column padding the block fits a 48-column terminal (P-L1). */
+const ITEM_WIDTH = 42;
 
 const ACTIVATION_SECTIONS = [
 	["mcp", "MCP servers"],
@@ -35,20 +39,32 @@ const ACTIVATION_SECTIONS = [
 	["context", "Context and configuration files"],
 ] as const;
 
-/** The disclosure block: each non-empty section capped at 20 lines plus "... and N more". */
+/** One item as `  - text`, wrapped with a hanging indent so a continuation never reads as a section header. */
+function formatItem(text: string): string {
+	const [first = "", ...rest] = wrapTextWithAnsi(`- ${text}`, ITEM_WIDTH);
+	return [`  ${first}`, ...rest.map((line) => `    ${line}`)].join("\n");
+}
+
+/** The disclosure block: each non-empty section capped at 20 items and MAX_SECTION_CHARS, then "... and N more". */
 function formatActivation(entries: TrustActivationEntry[]): string {
 	const lines: string[] = [];
 	for (const [kind, title] of ACTIVATION_SECTIONS) {
 		const texts = entries.filter((entry) => entry.kind === kind).map((entry) => entry.text);
 		if (texts.length === 0) continue;
-		lines.push(`${title}:`, ...texts.slice(0, MAX_LISTED_PER_SECTION).map((text) => `  - ${text}`));
-		if (texts.length > MAX_LISTED_PER_SECTION) lines.push(`  ... and ${texts.length - MAX_LISTED_PER_SECTION} more`);
+		lines.push(`${title}:`);
+		let used = 0;
+		let listed = 0;
+		for (const text of texts.slice(0, MAX_LISTED_PER_SECTION)) {
+			const item = formatItem(text);
+			// The first item always shows, so a section is never just a header.
+			if (listed > 0 && used + item.length > MAX_SECTION_CHARS) break;
+			lines.push(item);
+			used += item.length;
+			listed++;
+		}
+		if (texts.length > listed) lines.push(`  ... and ${texts.length - listed} more`);
 	}
-	if (lines.length === 0) return "";
-	const block = lines.join("\n");
-	const capped =
-		block.length > MAX_DISCLOSURE_CHARS ? `${block.slice(0, MAX_DISCLOSURE_CHARS)}\n... (truncated)` : block;
-	return `\n\nTrusting would activate:\n${capped}`;
+	return lines.length === 0 ? "" : `\n\nTrusting would activate:\n${lines.join("\n")}`;
 }
 
 function formatProjectTrustPrompt(cwd: string, staleDigest: boolean): string {

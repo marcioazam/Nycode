@@ -71,6 +71,14 @@ describe("Permitir nesta sessão", () => {
 		]);
 	});
 
+	it("labels the rule neutrally: the session option saves nothing, so the title never says 'Saved rule'", async () => {
+		const select = vi.fn<Select>(async () => "Permitir");
+		await gateToolCall("bash", { command: "sudo ls" }, sessionHost(new SessionApprovals(), { hasUI: true, select }));
+		const title = select.mock.calls[0]?.[0] ?? "";
+		expect(title).not.toContain("Saved rule");
+		expect(title).toContain("\nRule: Bash(sudo ls)");
+	});
+
 	it("allows the identical call without UI after the choice and writes nothing to disk", async () => {
 		const approvals = new SessionApprovals();
 		const select = vi.fn<Select>(async () => SESSION);
