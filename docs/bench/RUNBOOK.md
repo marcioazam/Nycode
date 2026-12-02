@@ -633,7 +633,7 @@ os dados na própria PR, e o merge leva os dados atuais.
     `keys.json` recebe a chave dela e `meta.json` registra `tasks_updated`. Com k4 no primeiro estágio, quase
     sempre só a tarefa que foi ao segundo estágio (18 repetições) é substituída; o resto espera a próxima base;
   - os blocos `<!-- bench:base -->` e `<!-- bench:rounds -->` do `README.md`, gerados por `bench/publish/readme.py`:
-    a base com IC90 (bootstrap por tarefa, semente fixa) e as últimas 10 rodadas. O texto diz o que o número estima:
+    a base com IC90 (bootstrap por tarefa, semente fixa) e só a rodada mais recente. O texto diz o que o número estima:
     acerto neste conjunto fixo de tarefas, não acerto geral (NIST AI 800-3).
 - O commit de dados não muda nenhuma entrada das chaves: o novo head recebe o mesmo status do head medido, sem
   rodada nova e sem segundo comentário, só se `git diff --name-only <head> <novo head>` listar apenas os caminhos
@@ -646,6 +646,9 @@ os dados na própria PR, e o merge leva os dados atuais.
   O push usa a credencial do `BENCH_REPO_URL` (`gh auth setup-git`): o token precisa de escrita no conteúdo do
   repositório (fine-grained: Contents read/write; classic: `repo`) e das branches das PRs do dono; a branch
   protegida da `main` não é alvo. Sem credencial o push falha, o log registra e o status do head medido já saiu.
+- O `README.md` mostra só o estado atual do `main` (decisão do dono, 2026-12-02): sem histórico de rodadas nem de
+  comparações antigas; o histórico fica em `docs/bench/`. A comparação com Pi Vanilla e Claude Code é trocada, não
+  acrescentada, quando uma nova roda.
 - CI: `python3 -m bench.cli publish --check` no `ci-static` falha quando o README diverge de `docs/bench`;
   `publish --render` regrava os blocos.
 
