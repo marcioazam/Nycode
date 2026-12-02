@@ -152,6 +152,66 @@ describe("http dispatcher", () => {
 		}
 	});
 
+	it("routes origins through a SOCKS5 proxy, and NO_PROXY hosts bypass it", async () => {
+		const origin = http.createServer((_request, response) => {
+			response.end("origin");
+		});
+		await new Promise<void>((resolve) => origin.listen(0, "127.0.0.1", resolve));
+		const originAddress = origin.address();
+		if (!originAddress || typeof originAddress === "string") {
+			throw new Error("Origin did not bind to a TCP port");
+		}
+
+		// Minimal no-auth SOCKS5 server: greeting, CONNECT to a domain, then pipe to the local origin.
+		const requestedTargets: string[] = [];
+		const socks = net.createServer((client) => {
+			client.on("error", () => client.destroy());
+			client.once("data", () => {
+				client.write(Buffer.from([0x05, 0x00]));
+				client.once("data", (request) => {
+					// VER CMD RSV ATYP(3 = domain) LEN HOST... PORT(2)
+					const hostLength = request[4] ?? 0;
+					requestedTargets.push(
+						`${request.subarray(5, 5 + hostLength).toString()}:${request.readUInt16BE(5 + hostLength)}`,
+					);
+					const upstream = net.connect(originAddress.port, "127.0.0.1", () => {
+						client.write(Buffer.from([0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0]));
+						client.pipe(upstream).pipe(client);
+					});
+					upstream.on("error", () => client.destroy());
+					client.on("close", () => upstream.destroy());
+				});
+			});
+		});
+		await new Promise<void>((resolve) => socks.listen(0, "127.0.0.1", resolve));
+		const socksAddress = socks.address();
+		if (!socksAddress || typeof socksAddress === "string") {
+			throw new Error("SOCKS proxy did not bind to a TCP port");
+		}
+
+		process.env.HTTP_PROXY = `socks5://127.0.0.1:${socksAddress.port}`;
+		process.env.NO_PROXY = "bypass.test";
+		configureHttpDispatcher();
+		const dispatcher = undici.getGlobalDispatcher();
+		try {
+			await expect(undici.fetch("http://origin.test:8080/x").then((response) => response.text())).resolves.toBe(
+				"origin",
+			);
+			expect(requestedTargets).toEqual(["origin.test:8080"]);
+
+			// NO_PROXY host goes direct (and fails DNS) without touching the SOCKS server.
+			await expect(undici.fetch("http://bypass.test:8080/x")).rejects.toThrow();
+			expect(requestedTargets).toEqual(["origin.test:8080"]);
+		} finally {
+			await dispatcher.close();
+			undici.setGlobalDispatcher(originalDispatcher);
+			await Promise.all([
+				new Promise<void>((resolve) => socks.close(() => resolve())),
+				new Promise<void>((resolve) => origin.close(() => resolve())),
+			]);
+		}
+	});
+
 	it("allows two seconds for HTTPS connection attempts without changing the Node default", async () => {
 		// Preserve a deliberate host fetch override while testing the dispatcher itself.
 		globalThis.fetch = async () => {

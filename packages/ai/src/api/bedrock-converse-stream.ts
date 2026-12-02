@@ -236,6 +236,10 @@ export const stream: StreamFunction<"bedrock-converse-stream", BedrockOptions> =
 			}
 
 			const proxyUrl = resolveHttpProxyUrlForTarget(model.baseUrl, options.env);
+			if (proxyUrl?.protocol.startsWith("socks")) {
+				// http-proxy-agent and https-proxy-agent speak HTTP proxy only.
+				throw new Error("Bedrock does not support SOCKS proxies; use an HTTP or HTTPS proxy URL.");
+			}
 			if (proxyUrl) {
 				// Bedrock runtime uses NodeHttp2Handler by default since v3.798.0, which is based
 				// on `http2` module and has no support for http agent.

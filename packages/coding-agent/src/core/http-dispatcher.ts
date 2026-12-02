@@ -172,12 +172,14 @@ export function applySslCertFile(env: NodeJS.ProcessEnv = process.env): number {
 class PolicyHttpProxyDispatcher extends undici.Dispatcher {
 	private readonly policy: HttpProxyPolicy;
 	private readonly directAgent: undici.Agent;
-	private readonly proxyAgents = new Map<string, undici.ProxyAgent>();
+	private readonly proxyAgents = new Map<string, undici.Dispatcher>();
+	private readonly ca: string[] | undefined;
 	private readonly sharedOptions: Omit<undici.ProxyAgent.Options, "uri">;
 
 	constructor(policy: HttpProxyPolicy, timeoutMs: number, ca: string[] | undefined) {
 		super();
 		this.policy = policy;
+		this.ca = ca;
 		this.sharedOptions = {
 			allowH2: false,
 			// Keep HTTP origins on CONNECT tunnels as they were before Undici 8.7.
@@ -205,14 +207,17 @@ class PolicyHttpProxyDispatcher extends undici.Dispatcher {
 		);
 	}
 
-	private getProxyAgent(proxyUri: string): undici.ProxyAgent {
+	private getProxyAgent(proxyUri: string): undici.Dispatcher {
 		let agent = this.proxyAgents.get(proxyUri);
 		if (!agent) {
+			// Credentials in the URL are decoded by the agent itself; the policy only hands over socks5:/socks: URLs.
 			agent = withUndiciErrorListener(
-				new undici.ProxyAgent({
-					...this.sharedOptions,
-					uri: proxyUri,
-				}),
+				proxyUri.startsWith("socks")
+					? new undici.Socks5ProxyAgent(proxyUri, this.ca ? { requestTls: { ca: this.ca } } : {})
+					: new undici.ProxyAgent({
+							...this.sharedOptions,
+							uri: proxyUri,
+						}),
 			);
 			this.proxyAgents.set(proxyUri, agent);
 		}
