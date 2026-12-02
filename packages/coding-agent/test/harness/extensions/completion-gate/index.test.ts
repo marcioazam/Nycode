@@ -23,10 +23,10 @@ describe("completion-gate", () => {
 		id: id(),
 		message: { role: "assistant", content: [{ type: "toolCall", id: callId, name, arguments: args }] },
 	});
-	const result = (callId: string, toolName: string, isError = false): Entry => ({
+	const result = (callId: string, toolName: string, isError = false, text = "ok"): Entry => ({
 		type: "message",
 		id: id(),
-		message: { role: "toolResult", toolCallId: callId, toolName, isError, content: [{ type: "text", text: "ok" }] },
+		message: { role: "toolResult", toolCallId: callId, toolName, isError, content: [{ type: "text", text }] },
 	});
 	const edit = (path: string): Entry => call("edit", { path, edits: [] });
 	const bash = (command: string, callId: string, isError = false): Entry[] => [
@@ -140,6 +140,165 @@ describe("completion-gate", () => {
 			assert.equal(isCheckCommand(c), false, c);
 	});
 
+	// Quality audit 2026-12-01, Q-01: the gate read only `isError`, which a pipe or `echo EXIT=$?` resets to 0.
+	describe("evidence over status", () => {
+		const checked = (command: string, text: string, isError = false): Entry[] => [
+			call("bash", { command }, "b9"),
+			result("b9", "bash", isError, text),
+		];
+		const gate = (text: string): Entry[] => [
+			call("subagent", { agent: "gate-runner", task: "run the gate" }, "g1"),
+			result("g1", "subagent", false, text),
+		];
+
+		it("a piped check whose output shows a failure does not count, and the message names it", () => {
+			const d = decideCompletionGate([
+				user(),
+				edit("src/a.ts"),
+				...checked(
+					"npx vitest --run 2>&1 | tail -20",
+					" Test Files  1 failed | 3 passed (4)\n Tests  3 failed | 9 passed (12)",
+				),
+				say("pronto"),
+			]);
+			assert.equal(d.action, "block");
+			assert.match(d.message ?? "", /npx vitest --run 2>&1 \| tail -20/);
+			assert.match(d.message ?? "", /output shows `1 failed`/);
+		});
+
+		it("failure markers of the common runners count when the status is masked", () => {
+			for (const text of [
+				"src/a.ts(3,1): error TS2322: Type 'string' is not assignable",
+				"test result: FAILED. 1 passed; 2 failed",
+				"--- FAIL: TestA (0.00s)",
+				"FAIL\tgithub.com/x/y\t0.01s",
+				"==== 2 failed, 10 passed in 1.20s ====",
+				"Found 4 errors in 2 files.",
+				"# pass 3\n# fail 1",
+				"npm ERR! code ELIFECYCLE",
+				// Code review of the audit PR: quiet and non-vitest summaries were not recognised.
+				"1 failed, 2 passed in 0.03s",
+				"FAILED tests/x.py::test_a - assert 1 == 2",
+				"Tests:       1 failed, 1 total",
+				"error[E0425]: cannot find value `x` in this scope",
+				"error: could not compile `app` (bin) due to 1 previous error",
+				"✖ 3 problems (3 errors, 0 warnings)",
+				"[INFO] BUILD FAILURE",
+			])
+				assert.equal(
+					decideCompletionGate([user(), edit("a.py"), ...checked("make check 2>&1 | tail -5", text)]).action,
+					"block",
+					text,
+				);
+		});
+
+		it("a green piped check still counts (no marker, or a zero count)", () => {
+			for (const text of [
+				" Tests  12 passed (12)",
+				"# tests 4\n# pass 4\n# fail 0",
+				"Found 0 errors. Watching for file changes.",
+				"==== 10 passed in 1.20s ====",
+				"Tests:       0 failed, 4 passed, 4 total",
+				"test result: ok. 3 passed; 0 failed; 0 ignored",
+				"✖ 0 problems",
+			])
+				assert.equal(
+					decideCompletionGate([user(), edit("a.py"), ...checked("npm test 2>&1 | tail -5", text)]).action,
+					"none",
+					text,
+				);
+		});
+
+		it("with pipefail the status is trusted, so the output is not scanned", () => {
+			const d = decideCompletionGate([
+				user(),
+				edit("a.ts"),
+				...checked("set -o pipefail; npm test 2>&1 | tail -5", "fixture prints: Tests 1 failed"),
+			]);
+			assert.equal(d.action, "none");
+		});
+
+		it("an unmasked check is judged by its status alone", () => {
+			const d = decideCompletionGate([user(), edit("a.ts"), ...checked("npm test", "snapshot: Tests 1 failed")]);
+			assert.equal(d.action, "none");
+		});
+
+		it("a printed non-zero EXIT=$? does not count, a zero one does", () => {
+			const red = decideCompletionGate([user(), edit("a.ts"), ...checked("npm run check; echo EXIT=$?", "EXIT=2")]);
+			assert.equal(red.action, "block");
+			assert.match(red.message ?? "", /EXIT=2/);
+			const green = decideCompletionGate([
+				user(),
+				edit("a.ts"),
+				...checked("npm run check; echo EXIT=$?", "EXIT=0"),
+			]);
+			assert.equal(green.action, "none");
+			const masked = decideCompletionGate([user(), edit("a.ts"), ...checked("npm test || true", "Tests 1 failed")]);
+			assert.equal(masked.action, "block");
+		});
+
+		it("a gate-runner that reports a non-zero exit does not count; an all-zero report does", () => {
+			for (const text of [
+				"status: complete\nnpm run check EXIT=1",
+				'[{"name":"test","exit":2,"secs":40}]',
+				"- lint: exit: 1",
+			])
+				assert.equal(decideCompletionGate([user(), edit("a.ts"), ...gate(text)]).action, "block", text);
+			const green = decideCompletionGate([
+				user(),
+				edit("a.ts"),
+				...gate('status: complete\ncheck EXIT=0\n[{"name":"test","exit":0}]'),
+			]);
+			assert.equal(green.action, "none");
+		});
+
+		it("scanning a huge blank output of a masked check stays linear", () => {
+			const start = performance.now();
+			const d = decideCompletionGate([user(), edit("a.ts"), ...checked("npm test | tail", " \n".repeat(200_000))]);
+			assert.equal(d.action, "none");
+			assert.ok(performance.now() - start < 200);
+		});
+
+		it("a check that failed with an error status is named in the message", () => {
+			const d = decideCompletionGate([user(), edit("a.ts"), ...checked("npm run typecheck", "boom", true)]);
+			assert.equal(d.action, "block");
+			assert.match(d.message ?? "", /`npm run typecheck` did not pass/);
+		});
+
+		it("a later passing check after a red one releases", () => {
+			const d = decideCompletionGate([
+				user(),
+				edit("a.ts"),
+				...checked("npm test | tail", "Tests 1 failed"),
+				call("bash", { command: "npm test" }, "b10"),
+				result("b10", "bash", false, "Tests 4 passed"),
+			]);
+			assert.equal(d.action, "none");
+		});
+	});
+
+	describe("scratch files", () => {
+		it("a code file in a temp directory outside the session directory is not a code edit", () => {
+			const d = decideCompletionGate([user(), edit("/tmp/probe/measure.py"), say("ok")], "/home/u/repo");
+			assert.equal(d.action, "none");
+		});
+
+		it("inside a session that runs in the temp directory it still counts", () => {
+			const d = decideCompletionGate([user(), edit("/tmp/work/src/a.py"), say("ok")], "/tmp/work");
+			assert.equal(d.action, "block");
+		});
+
+		it("macOS /private aliases of the temp directories are the same directory", () => {
+			assert.equal(decideCompletionGate([user(), edit("/private/tmp/probe/a.py")], "/Users/u/repo").action, "none");
+			assert.equal(decideCompletionGate([user(), edit("/tmp/p/src/a.ts")], "/private/tmp/p").action, "block");
+		});
+
+		it("another checkout and relative paths still count", () => {
+			assert.equal(decideCompletionGate([user(), edit("/home/u/other/a.ts")], "/home/u/repo").action, "block");
+			assert.equal(decideCompletionGate([user(), edit("src/a.ts")], "/home/u/repo").action, "block");
+		});
+	});
+
 	it("plan mode desliga", () => {
 		const planOn: Entry = { type: "custom", id: id(), customType: "plan-mode", data: { enabled: true } };
 		assert.equal(decideCompletionGate([planOn, user(), edit("a.py"), say("ok")]).action, "none");
@@ -166,7 +325,7 @@ describe("completion-gate", () => {
 		assert.equal(isCheckCommand("node a.js --test"), false);
 	});
 
-	const ctxFor = (entries: Entry[]) => ({ sessionManager: { getBranch: () => entries } });
+	const ctxFor = (entries: Entry[]) => ({ cwd: "/home/u/repo", sessionManager: { getBranch: () => entries } });
 
 	function load(settings: unknown): (event: unknown, ctx: unknown) => Promise<any> {
 		let handler: ((event: unknown, ctx: unknown) => Promise<any>) | undefined;

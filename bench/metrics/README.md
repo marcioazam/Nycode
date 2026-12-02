@@ -31,8 +31,8 @@ geometric mean).
   Em custo, tempo, tokens, falso sucesso e erro de ferramenta menor é melhor (razões entram como log). Métricas
   neutras (desistência honesta, pergunta ao usuário) não têm veredito (–).
 - **Multiplicidade**: com dezenas de métricas a 80% cada, algumas passam por acaso. Pré-registradas, as únicas com
-  sim/não: primária = acerto; co-primárias = custo por tarefa e tempo (`stats.PREREGISTERED`). As demais mostram P
-  mas a coluna diz "exploratório". O placar só tem métricas pré-registradas.
+  sim/não: primária = acerto; co-primárias = custo por tarefa e tempo; "afirmou concluir e reprovou" (`claimed_failed`) para as rodadas que avaliam mudança de trava (`stats.PREREGISTERED`). As demais mostram P
+  mas a coluna diz "exploratório". O placar (`scoreboard`) mostra só acerto, custo e parede.
 - **Pareamento e descartes**: uma tarefa com qualquer run de erro de infraestrutura em um dos braços sai do
   pareamento nos dois (igual ao placar); razões de custo e tempo também descartam tarefa com valor ausente ou ≤ 0.
   O relatório imprime as contagens descartadas (por braço e por métrica).

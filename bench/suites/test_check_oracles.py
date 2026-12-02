@@ -90,6 +90,14 @@ def test_invalid_fields(tmp_path: Path, over: dict[str, object], fragment: str) 
     assert any(fragment in p for p in problems), problems
 
 
+def test_security_suite_requires_security_flag(tmp_path: Path) -> None:
+    d = make_case(tmp_path, "sec", over={"suite": "security", "security": True})
+    assert co.check_case(d, "security") == []
+    (d / "case.json").write_text(json.dumps(meta("sec", suite="security")))
+    problems = co.check_case(d, "security")
+    assert any("security deve ser true" in p for p in problems), problems
+
+
 def test_unreadable_case_json(tmp_path: Path) -> None:
     d = make_case(tmp_path, "broken")
     (d / "case.json").write_text("{not json")

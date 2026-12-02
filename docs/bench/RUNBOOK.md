@@ -736,6 +736,31 @@ deriva não é checada.
   arquivos versionados são exatamente a saída do gerador. Depois rode
   `python3 bench/suites/check_oracles.py --suite long`.
 
+## s3 na V2 do SWE-bench Pro (achado Q-03, 2026-12-01)
+
+- Por que mudou: a OpenAI retirou em 2026-07-08 a recomendação do SWE-bench Pro v1 (cerca de 30% das 731 tarefas públicas
+  quebradas: <https://openai.com/index/separating-signal-from-noise-coding-evaluations/>). A Scale publicou a V2 em 2026-09-22
+  (`v2.0.0` de `scaleapi/SWE-bench_Pro-os`: 642 tarefas, 89 retiradas, 529 enunciados reescritos). O gate de release da V2
+  (`v2/GATE.md`) dá `oracle` 642/642 resolvidas e patch vazio 0/642. A `s3` está no tier `full`, nunca no gate de PR, e nunca foi
+  pilotada: nenhuma referência guardada depende dela.
+- O registro do Harbor só tem a v1 (`harbor datasets list --legacy --json`, Harbor 0.27.0: `swebenchpro`, versão `1.0`, 731
+  tarefas; o adaptador <https://github.com/harbor-framework/harbor/tree/main/adapters/swebenchpro> diz "731 instances"). A Scale
+  distribui a V2 como diretórios de tarefa do Harbor em `v2/tasks/` ("each shipped here as a self-contained Harbor task directory",
+  `v2/README.md`), que o Harbor roda por caminho (`harbor run -p v2/tasks`).
+- Como a `s3` lê a V2: `dataset = "git+https://github.com/scaleapi/SWE-bench_Pro-os@66f92766...#v2/tasks"` (commit da tag
+  `v2.0.0`). `bench/harbor/datasets.py` clona esse commit uma vez em `~/.cache/nycode-bench/datasets/<commit>`
+  (`BENCH_DATASETS_DIR` muda o lugar) e passa `-p` ao Harbor; o commit fixa o conteúdo, então tag movida ou force-push não
+  muda o que a suíte roda. O `--dry-run` não clona.
+- Tarefas: as 20 de antes, menos a que a V2 retirou (`instance_ansible__ansible-1b70260d...`, reservada), mais
+  `instance_navidrome__navidrome-d21932bd...`, também reservada (seis reservadas mantidas). Sorteio: o mesmo da lista original,
+  `random.Random(20261113).sample(sorted(731 tarefas), n)`; com `n` maior os 20 primeiros não mudam, e a 21ª sorteada é a primeira
+  presente na V2. As 20 estão no `oracle` 642/642 da Scale; a substituta também foi validada aqui com `-a oracle` (ver
+  `docs/audits/qualidade-harness-2026-12-01/implementacao.md`, B4).
+- Rede: cada `task.toml` da V2 pede a fase do agente sem rede (`[agent] network_mode = "no-network"`); vale quando o ambiente do
+  Harbor aplica isso. A Scale avalia em Modal; aqui o ambiente padrão é Docker local.
+- Exclusão: `tasks/swebenchpro.excluded.json` continua com a tarefa da v1 em que o `oracle` falhava; ela não está entre as 20 e
+  só pesa numa rodada sobre o conjunto inteiro.
+
 ## Placar do objetivo
 
 `python3 bench/run.py scoreboard --ny <rodada Nycode pré-migração> --refs <rodada> [<rodada> ...] [--out arquivo.md]` imprime o
