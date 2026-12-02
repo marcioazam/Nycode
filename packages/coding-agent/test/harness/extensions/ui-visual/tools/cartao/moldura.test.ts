@@ -90,6 +90,23 @@ test("Read aberto (alt+o) emoldura o corpo nativo na cor borderMuted; fechado e 
 	assert.deepEqual(fe.corpo.render(40), []);
 });
 
+// Crash 2026-11-25 and 2026-11-29 (crashes.json): "undefined is not an object (evaluating 'this.cachedLines')".
+// The real native body is a class (`Text`) whose render reads `this`; a detached `render` lost it.
+test("Read aberto: o corpo nativo é desenhado com o próprio `this` (componente de classe)", () => {
+	class Corpo {
+		linhas = ["de-classe"];
+		render(_w: number) {
+			return this.linhas;
+		}
+		invalidate() {}
+	}
+	const b = { renderCall: () => ({ render: () => ["c"], invalidate() {} }), renderResult: () => new Corpo() };
+	const w0 = wrapped("read", b);
+	const shared = ctx({ args: { path: "a.ts" }, toolCallId: `mo-${n++}` });
+	const corpo = w0.renderResult(result("x"), { expanded: true, isPartial: false }, th, shared);
+	assert.equal(plain(corpo.render(40)[0] as string), `│ de-classe${" ".repeat(27)} │`);
+});
+
 test("Write: o aviso de sintaxe vem emoldurado; o cabeçalho dobra", () => {
 	const r = { ...result("ok"), details: { sintaxe: { linguagem: "ts", linha: 3, mensagem: "m" } } };
 	const { cab, corpo } = montar("write", { path: "a.ts", content: "x" }, r);

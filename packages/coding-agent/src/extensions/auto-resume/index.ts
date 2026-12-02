@@ -15,7 +15,8 @@
  * Account limit: the 429 "would exceed your account's rate limit" is not transient. `message_end` marks the error with
  * "quota exceeded" (a non-retryable pattern), so the 10 internal retries are not spent; the settle waits until the
  * reset (+1 min) and resumes by itself. The time comes from the 429 headers (`anthropic-ratelimit-unified-*reset`,
- * `retry-after`), else from the HUD cache (usage-cache.json, the same source as "resets in 41m"), else 15 min. At most
+ * `retry-after`), else from the HUD cache (usage-cache.json, the same source as "resets in 41m"; it describes only the
+ * `anthropic` account, so other providers such as anthropic2/anthropic3 skip it), else 15 min. At most
  * 3 waits in a row. Children (NYCODE_SUBAGENT) and sessions without UI (`-p`, `ctx.hasUI` false) fail fast (give_up,
  * warning on stderr); the main session with a UI waits.
  */
@@ -347,8 +348,12 @@ export default function autoResumeExtension(
 			const hasUI = Boolean(ctx.hasUI);
 			let d = decideResume(branch, process.env, { now: t, hasUI });
 			// The HUD cache (file read + parse) only matters for the wait on the account limit.
-			if (d.action === "resume" && d.kind === "limit")
-				d = decideResume(branch, process.env, { now: t, resetAt: limitReset(limitHeaders, hudCache(), t), hasUI });
+			if (d.action === "resume" && d.kind === "limit") {
+				const provider = branch.findLast((e) => e.type === "message" && e.message?.role === "assistant")?.message
+					.provider;
+				const cache = provider === "anthropic" ? hudCache() : undefined;
+				d = decideResume(branch, process.env, { now: t, resetAt: limitReset(limitHeaders, cache, t), hasUI });
+			}
 			if (d.action === "none") return;
 			if (d.action === "give_up") {
 				if (ctx.ui?.notify) ctx.ui.notify(d.message, "warning");

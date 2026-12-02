@@ -288,6 +288,11 @@ test("effort: níveis, auto = padrão configurado, inválido recusa, clamp avisa
 	const clamp: any = { getThinkingLevel: () => "off", setThinkingLevel: () => {} };
 	await effortCommand(clamp, "high", c.ctx, d);
 	assert.equal(c.notes.at(-1)!.t, "warning");
+	assert.match(c.last(), /limita a off/);
+	// diag.jsonl 2026-11-29: glm-5.2 without xhigh rounds UP to max; the notice said "limita a max".
+	const up: any = { getThinkingLevel: () => "max", setThinkingLevel: () => {} };
+	await effortCommand(up, "xhigh", c.ctx, d);
+	assert.match(c.last(), /^Esforço pedido xhigh, mas o modelo não tem esse nível: aplicado max\.$/);
 	assert.equal(e.disk().defaultThinkingLevel, "low");
 	const none = await env();
 	await effortCommand(nycode, "auto", mkCtx({ cwd: none.dir }).ctx, { open: none.open });

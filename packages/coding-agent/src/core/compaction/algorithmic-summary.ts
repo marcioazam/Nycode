@@ -57,6 +57,8 @@ const RECOVERABLE_ERROR_PATTERNS: readonly RegExp[] = [
 	/\b(?:rate[ _-]?limit|too many requests|overloaded|service unavailable|temporarily unavailable)\b/i,
 	/\b(?:context[ _-]?length[ _-]?exceeded|prompt is too long|maximum context|token limit|request too large|input is too long|context window)\b/i,
 	/\b(?:timeout|timed out|etimedout|econnreset|econnrefused|enotfound|ehostunreach|epipe|socket hang up|fetch failed|network error|offline|terminated)\b/i,
+	// No LLM summary gets past a provider refusal or a spent plan; the session would otherwise grow until it overflows.
+	/\b(?:terms of service|usage limit|quota exceeded|resource_exhausted)\b/i,
 ];
 
 /**
