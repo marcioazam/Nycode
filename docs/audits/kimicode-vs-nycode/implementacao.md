@@ -1,0 +1,90 @@
+# Implementação da auditoria Kimi Code: revalidação e execução
+
+Registro da execução do backlog ([backlog.md](backlog.md)) sobre a `origin/main` `fc8d22a68` (2026-12-02). Antes de
+escrever código, cada um dos 27 achados foi conferido de novo contra a `main` atual, porque os PRs #460, #465, #475,
+\#476, #477, #480, #484 e #499 mudaram parte do que a auditoria descrevia. Plano aprovado:
+`~/.nycode/agent/plans/2026-12-02-01a2365f.md`.
+
+## Regras de execução
+
+- Classe A: três PRs (A1 robustez, A2 permissões e isolamento, A3 medição e contratos), sem merge sem o dono, com
+  `bench-pr` em cada uma.
+- Classe B: medir a incidência antes de escrever código (`medicao.md`, tarefa 18). Um achado B segue quando o
+  que ele ataca soma pelo menos 0,5% do custo medido ou aparece em pelo menos 2% das execuções relevantes (mesma régua da
+  ADR-0018). O achado aprovado vai em PR própria, com chave `experimental.*` desligada e payload idêntico ao da `main`. A
+  chave só vira padrão depois de rodada `s10` com o "aprovo" do dono.
+- Sessão: sem tipo de entrada novo e sem subir `CURRENT_SESSION_VERSION`. O que precisar persistir usa entrada `custom`.
+- RPC: idempotência por campo novo `promptId`, nunca por `id`, que só correlaciona resposta
+  (`packages/coding-agent/src/modes/rpc/rpc-types.ts:159`, `:167`).
+- Nenhum arquivo novo em `packages/coding-agent/src/core/permissions/`, que já tem 7 arquivos de código.
+
+## Revalidação dos 27 achados
+
+Legenda de estado: **feito** (nada a implementar), **parcial** (parte já está na `main`), **aplicável** (nada feito),
+**rejeitado** (motivo em [rejeitados.md](rejeitados.md)), **adiado** (gatilho na seção seguinte).
+
+| Achado | Estado na `main` | Evidência | O que resta | Destino |
+|---|---|---|---|---|
+| 01 codificação | feito, falta a nota | `edit` recusa não UTF-8 (`core/tools/edit.ts:264`); `read` decodifica UTF-16 (`core/tools/read.ts:173`), pelo #465 | marca `[decoded from UTF-16]` no `read` | tarefa 3 (A1) |
+| 02 journal | parcial | `flush()` faz fsync (`core/session-manager.ts:1591-1610`) antes de cada tool de topo (`core/agent-session.ts:1010`) e de cada requisição (`:1337`, `:1367`); versão futura recusada (`session-manager.ts:553-556`) | fsync das entradas gravadas depois da última requisição do run (resposta final, `agent_end`) | tarefa 2 (A1) |
+| 03 permissões | parcial | allow/ask/deny e "permitir sempre" gravado (#465, #480); `core/permissions/gate.ts` sem memória de sessão; `core/trust-manager.ts:40-57` lista mcp.json, hooks e skills só no digest | "permitir nesta sessão"; divulgação do que o trust ativa | tarefa 7 (A2) |
+| 04 subagentes | parcial | mutex plano × goal feito (`extensions/plan-mode/index.ts:296-298`, ZCode 15); o nycode não tem modo `team`; `core/worktree/manager.ts` cria a worktree do `HEAD`, sem o WIP do pai; nenhum veto de escrita fora da worktree | itens 1 (WIP do pai) e 2 (veto de fuga) | tarefa 8 (A2) |
+| 05 checkpoint | aplicável | snapshot só antes do run (`extensions/git-checkpoint/index.ts:54-61`) | snapshot de fim de turno | tarefa 9 (A2) |
+| 06 cache Kimi | aplicável | `packages/ai/catalog/families/kimi.ts` sem chave de cache; mudança de catálogo, não cabe atrás de chave | medir com conta `kimi-coding` autenticada | tarefa 18; sem conta, adiado |
+| 07 provedores | aplicável | todo 413 é estouro de contexto (`packages/ai/src/utils/overflow.ts:12`); retomada sem fluxo de modelo aposentado; SOCKS recusado | item 2 (A); item 1 vai junto do 18 (B); item 3 só se o undici 8.13.1 tiver agente SOCKS nativo | tarefa 5 (A1); item 1 na tarefa 18 |
+| 08 RPC | aplicável | `id` só correlaciona (`modes/rpc/rpc-types.ts:159-170`) | `promptId`, `wait` com teto de 60 s, golden | tarefa 16 (A3) |
+| 09 invariantes | aplicável | sem guarda de prefixo na suíte | fixtures de protocolo e guarda de prefixo | tarefa 15 (A3) |
+| 10 TUI | item 1 feito (#476) | `packages/tui` corta linha larga | item 2 (colagem sem bracketed paste) em `packages/tui/src/components/editor.ts`, que o épico está movendo | adiado |
+| 11 medição | parcial | relatório de economia (#484), `core/cache-stats.ts` (#465) | componente da quebra, timing por passo, estimativa CJK | tarefa 12 (A3) |
+| 12 teto | parcial | teto de config (F-08 da economia de contexto) | item 1 teto observado (A); item 2 compactar na troca de modelo | item 1 na tarefa 4 (A1); item 2 adiado |
+| 13 busca | item 1 feito (#475) | timeout parcial e `EAGAIN` em `core/tools/grep.ts:145` e `find.ts` | item 2 teto central de 50 mil caracteres (só `core/btw/session.ts:30` corta resultado); item 3 retry de 400 estrutural (nenhum) | tarefa 3 (A1) |
+| 14 ergonomia | aplicável, item 4 rejeitado | `/skill:` só no início (`core/agent-session.ts:3264-3265`); `agents.ts` sem `override`; goal em `-p` só espera (`extensions/goal/index.ts:652-657`) | itens 1, 2 e 3; item 4 coberto por `--model` | tarefa 14 (A3) |
+| 15 pacotes | parcial | git já tem stage e rollback (`ensureGitRef`); `installNpm` (`core/package-manager.ts:1273`) sem integridade nem rollback | npm: stage, integridade, rollback | tarefa 10 (A2) |
+| 16 MCP | parcial | `ping()` existe (`packages/mcp/src/client.ts:463`) e o runtime não o usa antes de declarar queda | item 1 (A); itens 2 e 3 (B) | tarefa 13 (A3); itens 2-3 na tarefa 18 |
+| 17 laço | item 1 rejeitado | ADR-0018: laço real = 0,06% do custo; aviso de repetição continua (`packages/agent/src/agent-loop.ts`) | itens 2-4 em `agent-loop.ts`, que o épico está dividindo | B, adiado |
+| 18 mídia | parcial | `experimental.imageOffloadOnOverflow` (`core/settings-nycode.ts:26`, `core/agent-session.ts:4350-4351`) | estender a chave ao 413 por bytes (achado 07 item 1) | tarefa 18 (B) |
+| 19 compactação | aplicável | sem ponteiro de recuperação | ponteiro e orçamento de mensagens do usuário | tarefa 18 (B) |
+| 20 AGENTS.md | item 1 feito (#465) | `extensions/context-imports/index.ts:643-688` só dispara em tools de arquivo (`core/permissions/rules/tool-target.ts`); nenhum watcher de contexto | item 2 (`cd` no bash), item 3 (recarga) | tarefa 18 (B) |
+| 21 tools de leitura | modo lista feito | `grep` `outputMode` (`core/tools/grep.ts:33`, `:45`); `read` só tem `offset`/`limit` (`core/tools/read.ts:37-38`) | cauda e coluna no `read` | tarefa 18 (B) |
+| 22 bash git/gh | aplicável | `READONLY` sem git/gh (`core/permissions/guard/modes/classify.ts:16-21`); o lexer próprio basta, sem parser AST | medir taxa de pergunta; `git status/log/diff` executa programas da config do repositório (`core.fsmonitor`, `diff.external`, textconv) | tarefa 18 (B, com security-reviewer) |
+| 23 textos curtos | aplicável | sem dica no `todo` | dica e negação | tarefa 18 (B) |
+| 24 plano | aplicável | plano sem opções | até três abordagens | tarefa 18 (B) |
+| 25 /btw | cache feito | `/btw` sem tools (`core/btw/session.ts:1-3`) e sem streaming | tools só leitura e streaming | tarefa 18 (B) |
+| 26 desanexar | parcial | `run_in_background` e `backgroundOnTimeout` no `bash` (`core/tools/bash.ts:9-12`); nenhum atalho em `core/keybindings.ts` | atalho para desanexar o que já roda | tarefa 18 (B) |
+| 27 importar CC | aplicável | sem importador | `nycode import-sessions` | tarefa 18 (B) |
+
+Caminhos sem prefixo de pacote são relativos a `packages/coding-agent/src/`.
+
+## Adiados e gatilhos
+
+| Item | Gatilho para voltar |
+|---|---|
+| 10 item 2 | merge do épico `epic/codebase-review-2026-12-01` (move `packages/tui/src/components/editor.ts`) |
+| 17 itens 2-4 | merge do épico (divide `packages/agent/src/agent-loop.ts`) e medição favorável na tarefa 18 |
+| 12 item 2 | decisão do dono sobre a PR #500 (aviso de troca de modelo no mesmo trecho) |
+| 06 | conta `kimi-coding` autenticada para medir `cacheRead` após pausa |
+
+## Progresso
+
+- [x] 1. Registro de revalidação dos 27 achados
+- [ ] 2. K02: fsync no fim de cada turno
+- [ ] 3. K13 itens 2-3 e nota UTF-16 do read
+- [ ] 4. K12: teto de contexto observado
+- [ ] 5. K07: modelo aposentado e spike de SOCKS
+- [ ] 6. Gate, revisão e PR A1
+- [ ] 7. K03: aprovação por sessão e divulgação no trust
+- [ ] 8. K04: subagente com WIP do pai e veto de fuga
+- [ ] 9. K05: checkpoint de fim de turno
+- [ ] 10. K15: integridade e rollback no npm
+- [ ] 11. Gate, revisão e PR A2
+- [ ] 12. K11: causa da quebra de cache, timing e CJK
+- [ ] 13. K16 item 1: ping antes de declarar queda
+- [ ] 14. K14: skill em qualquer posição, aviso de override, saída do goal
+- [ ] 15. K09: fixtures de protocolo e guarda de prefixo
+- [ ] 16. K08: RPC com promptId, wait e golden
+- [ ] 17. Gate, revisão e PR A3
+- [ ] 18. Medir incidência dos achados B
+- [ ] 19. PR própria para cada B aprovado
+- [ ] 20. Rodadas s10 dos B com aprovação do dono
+- [ ] 21. Revisão do plano inteiro (plan-reviewer)
+- [ ] 22. Captura no IA-Brain
