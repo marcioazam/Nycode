@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { ExtensionAPI } from "../../../../src/core/extensions/types.ts";
 import { waitsInForeground } from "../../../../src/extensions/bash-main-guard/espera.ts";
-import ext, { decide, isMainInteractive, MAIN_WAIT_S } from "../../../../src/extensions/bash-main-guard/index.ts";
+import ext, { decide, MAIN_WAIT_S } from "../../../../src/extensions/bash-main-guard/index.ts";
 
 type Handler = (event: unknown, ctx: unknown) => { block?: boolean; reason?: string } | undefined;
 
@@ -35,18 +35,6 @@ test("decide: sem timeout vale o padrão; acima do teto recusa e aponta para run
 	assert.deepEqual(decide(300, lim), { timeout: 300 });
 	const d = decide(601, lim);
 	assert.ok("deny" in d && /run start/.test(d.deny));
-});
-
-test("isMainInteractive: com UI e fora de subagente (a regra que o handler e o run wait usam)", () => {
-	assert.equal(isMainInteractive(true, {}), true);
-	assert.equal(isMainInteractive(true, { NYCODE_SUBAGENT: "0", NYCODE_SUBAGENT_DEPTH: "0" }), true);
-	for (const [hasUI, env] of [
-		[false, {}],
-		[undefined, {}],
-		[true, { NYCODE_SUBAGENT: "1" }],
-		[true, { NYCODE_SUBAGENT_DEPTH: "1" }],
-	] as const)
-		assert.equal(isMainInteractive(hasUI, env), false, JSON.stringify([hasUI, env]));
 });
 
 test("só mexe em bash e run", () => {

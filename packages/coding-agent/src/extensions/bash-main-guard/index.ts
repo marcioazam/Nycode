@@ -9,6 +9,7 @@
 
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
+import { isMainInteractive } from "../_shared/ui/main-session.ts";
 import { SLEEP_LIMIT_S, waitsInForeground } from "./espera.ts";
 
 /** `run wait` limit of the main interactive session, in seconds. */
@@ -22,11 +23,6 @@ export function decide(timeout: unknown, lim: { def: number; max: number }): { t
 	if (timeout > lim.max)
 		return { deny: `bash: timeout de ${Math.round(timeout)}s acima do teto de ${lim.max}s. ${BACKGROUND}` };
 	return { timeout };
-}
-
-/** The main interactive session: someone is at the UI and this is not a subagent. Shared with `run wait` (run/tool.ts). */
-export function isMainInteractive(hasUI: boolean | undefined, env: Record<string, string | undefined>): boolean {
-	return hasUI === true && env.NYCODE_SUBAGENT !== "1" && !(Number(env.NYCODE_SUBAGENT_DEPTH) > 0);
 }
 
 export default function bashMainGuardExtension(

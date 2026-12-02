@@ -7,7 +7,7 @@ import { type Static, Type } from "typebox";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { experimentalEnabled } from "../../core/settings-nycode.ts";
 import { stringEnum } from "../_shared/model/string-enum.ts";
-import { isMainInteractive } from "../bash-main-guard/index.ts";
+import { isMainInteractive } from "../_shared/ui/main-session.ts";
 import { displayState, type RunRecord, type RunRegistry } from "./registry.ts";
 import { startShell, stopRun } from "./shell.ts";
 
@@ -67,7 +67,7 @@ const text = (t: string, isError = false) => ({
 	...(isError ? { isError: true } : {}),
 });
 
-/** `handoff` (experimental.runWaitHandoff, main interactive session): a `wait` that times out leaves the run awaited. */
+/** `handoff` (experimental.runWaitHandoff, main interactive session): a timed-out `wait` leaves a shell run awaited. */
 export async function execute(reg: RunRegistry, params: P, cwd: string, signal?: AbortSignal, handoff = false) {
 	const now = reg.now();
 	const need = (): RunRecord | string => {
@@ -136,8 +136,9 @@ export async function execute(reg: RunRegistry, params: P, cwd: string, signal?:
 			const s = Math.max(1, Math.min(MAX_WAIT_S, params.timeout_s ?? 300));
 			const out = (await reg.waitFor(r.id, s * 1000, signal)) ?? r;
 			if (out.state !== "running") return text(summary(out, reg.now()));
-			// The finish notice replaces the next `run wait`; an interrupted wait arms nothing.
-			const armed = handoff && !signal?.aborted;
+			// The finish notice replaces the next `run wait`; an interrupted wait arms nothing, and only a shell's
+			// finish starts a turn (run/index.ts): an agent run gets no promise.
+			const armed = handoff && out.kind === "shell" && !signal?.aborted;
 			if (armed) reg.setAwaited(out, true);
 			const notice = armed
 				? "; você será avisado quando terminar (novo turno): não repita run wait nem faça polling."
