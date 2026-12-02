@@ -95,6 +95,59 @@ def test_functional(files: tuple[str, ...]) -> None:
     assert verdict(*files) is True
 
 
+# The 13 of the last 120 main commits that paid a full round only through these paths (RUNBOOK, 2026-12-01).
+@pytest.mark.parametrize(
+    "path",
+    [
+        "scripts/fork/post.sh",
+        "scripts/harness/port-agents.py",
+        "scripts/build-binaries.sh",
+        "packages/coding-agent/examples/extensions/hello.ts",
+        "packages/coding-agent/schemas/settings.schema.json",
+        "packages/coding-agent/vitest.config.ts",
+        "packages/evals/vitest.evals.config.ts",
+        "vitest.base.ts",
+        "biome.json",
+        ".claude/settings.json",
+        ".nycode/agents/reviewer.md",
+        "packages/evals/src/run.ts",
+        "packages/env/daemon/src/main.rs",
+    ],
+)
+def test_developer_tooling_is_non_functional(path: str) -> None:
+    assert affects.classify_path(path) == (False, "developer tooling outside the arm")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "packages/coding-agent/examples/config/mcp.json",  # bench/arms/nycode copies it into the stage
+        "packages/coding-agent/src/core/schemas/tool.ts",  # `*` does not cross a segment
+        "packages/coding-agent/src/examples/a.ts",
+        "packages/env/src/index.ts",
+        "scripts/build-coding-agent-bundle.mjs",
+        "tsconfig.base.json",
+    ],
+)
+def test_developer_tooling_globs_stay_narrow(path: str) -> None:
+    assert affects.classify_path(path)[0] is True
+
+
+def test_misclassified_inputs_maps_dist_to_source() -> None:
+    ok = [
+        "packages/coding-agent/dist/core/agent.js",
+        "node_modules/undici/index.js",
+        "packages/tui/dist/tui.js",  # UI: deliberately not benchmarked (D-64)
+    ]
+    assert affects.misclassified_inputs(ok) == []
+    bad = ["packages/evals/dist/run.js", "packages/coding-agent/examples/a.js"]
+    assert affects.misclassified_inputs(bad) == [
+        "packages/coding-agent/examples/a.js: developer tooling outside the arm",
+        "packages/evals/dist/run.js: developer tooling outside the arm",
+        "packages/evals/src/run.ts: developer tooling outside the arm",
+    ]
+
+
 def test_package_json_files_field_replaces_publish_list() -> None:
     pj = "packages/coding-agent/package.json"
     assert verdict(pj, files_changes={pj: ["packages/coding-agent/docs"]}) is False
@@ -151,8 +204,8 @@ def test_evaluate_reads_files_field_from_git(tmp_path: Path) -> None:
     write_pkg(tmp_path, ["dist", "docs", "CHANGELOG.md"])
     commit(tmp_path, "docs in files")
     assert affects.evaluate("main", "pr", tmp_path)[0] is False
-    write_pkg(tmp_path, ["dist", "docs", "CHANGELOG.md", "schemas"])
-    commit(tmp_path, "schemas shipped")
+    write_pkg(tmp_path, ["dist", "docs", "CHANGELOG.md", "lib"])
+    commit(tmp_path, "lib shipped")
     assert affects.evaluate("main", "pr", tmp_path)[0] is True
     git(tmp_path, "checkout", "-q", "main")
     git(tmp_path, "checkout", "-qb", "dep")
@@ -200,3 +253,72 @@ def test_cli_against_real_git(
     bad = ["affects", "--repo", str(tmp_path), "--base", "nope", "--head", "pr"]
     assert rb.main(bad) == 0
     assert capsys.readouterr().out.splitlines()[0] == "functional"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "packages/coding-agent/src/extensions/subagent/agents/worker.md",
+        "packages/coding-agent/src/extensions/_shared/builtin-styles/terse.md",
+        "packages/ai/src/prompts/x.txt",
+    ],
+)
+def test_src_assets_of_any_extension_are_functional(path: str) -> None:
+    assert affects.classify_path(path)[0] is True
+
+
+def test_src_tests_and_ui_stay_non_functional() -> None:
+    assert affects.classify_path("packages/ai/src/x.test.ts")[0] is False
+    assert (
+        affects.classify_path("packages/coding-agent/src/extensions/ui/a.md")[0]
+        is False
+    )
+
+
+def test_copy_asset_sources_follow_the_package_script(tmp_path: Path) -> None:
+    pkg = tmp_path / "packages/p"
+    (pkg / "src/a").mkdir(parents=True)
+    (pkg / "src/a/x.md").write_text("x")
+    (pkg / "src/a/y.txt").write_text("y")
+    (pkg / "package.json").write_text(
+        json.dumps(
+            {
+                "scripts": {
+                    "copy-assets": 'node s/package-files.mjs copy "src/a/*.md" dist/a && node s/package-files.mjs copy src/a/y.txt dist/a'
+                }
+            }
+        )
+    )
+    assert affects.copy_asset_sources(tmp_path) == [
+        "packages/p/src/a/x.md",
+        "packages/p/src/a/y.txt",
+    ]
+
+
+def test_copy_asset_sources_of_this_repo_are_all_functional() -> None:
+    srcs = affects.copy_asset_sources(rb.REPO)
+    assert any(s.endswith("subagent/agents/" + Path(s).name) for s in srcs)
+    assert affects.misclassified_inputs(srcs) == []
+
+
+def test_docs_are_only_the_package_docs_tree() -> None:
+    assert affects.classify_path("packages/x/src/docs/a.ts") == (
+        True,
+        "package source or runtime asset",
+    )
+    assert affects.classify_path("packages/x/docs/a.md") == (False, "docs")
+
+
+def test_copy_asset_sources_fail_closed_on_an_unparsed_script(tmp_path: Path) -> None:
+    pkg = tmp_path / "packages/p"
+    pkg.mkdir(parents=True)
+    (pkg / "package.json").write_text(
+        json.dumps({"scripts": {"copy-assets": "cp -r src/a dist/a"}})
+    )
+    with pytest.raises(ValueError, match="copy-assets"):
+        affects.copy_asset_sources(tmp_path)
+    (pkg / "package.json").write_text(
+        json.dumps({"scripts": {"copy-assets": "node s/package-files.mjs copy 'a b"}})
+    )
+    with pytest.raises(ValueError):
+        affects.copy_asset_sources(tmp_path)

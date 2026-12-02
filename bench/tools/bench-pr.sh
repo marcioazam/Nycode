@@ -101,19 +101,48 @@ run_pr() {
 
   rm -rf "$out"
   mkdir -p "$out"
-  (cd "$wt" && python3 bench/run.py run --arm nycode --tier pr --model "$MODEL" --budget-usd "$BUDGET" --out "$out") || rc=$?
-  if [[ $rc -ne 0 && $rc -ne 5 ]]; then
-    post error "run falhou (exit $rc)" || true
+  # Impact selection (RUNBOOK "Seleção por impacto"): builds the arm, keys every task by what it measures, prefills
+  # the runs it may reuse (base or local cache) or, when the same evidence was already gated, reposts that verdict.
+  (cd "$wt" && python3 -m bench.cli select --model "$MODEL" --base "$base" --out "$out") >"$out/select.log" || rc=$?
+  if [[ $rc -ge 20 ]]; then
+    # Cached verdict: only 20..25 with a verdict.json that agrees; any other exit (a crash, a signal) is an error.
+    local cv=""
+    [[ $rc -le 25 && -f $out/verdict.json ]] && cv=$(jq -r '.verdict // empty' "$out/verdict.json" 2>/dev/null)
+    case $cv in
+    PASS) cv=0 ;;
+    FAIL) cv=1 ;;
+    INCONCLUSIVE) cv=3 ;;
+    NOT_COMPARABLE) cv=4 ;;
+    NOT_VERIFIED) cv=5 ;;
+    *) cv=-1 ;;
+    esac
+    if [[ $cv -lt 0 || $((rc - 20)) -ne $cv ]]; then
+      post error "seleção falhou (exit $rc)" || true
+      cleanup
+      return 0
+    fi
+    rc=$cv
+  elif [[ $rc -ne 0 ]]; then
+    post error "seleção falhou (exit $rc)" || true
     cleanup
     return 0
-  fi
+  else
+    (cd "$wt" && python3 bench/run.py run --arm nycode --tier pr --model "$MODEL" --budget-usd "$BUDGET" --out "$out" --resume) || rc=$?
+    if [[ $rc -ne 0 && $rc -ne 5 ]]; then
+      post error "run falhou (exit $rc)" || true
+      cleanup
+      return 0
+    fi
 
-  rc=0
-  # Sequential gate (RUNBOOK "Gate sequencial"): the run above is look 1 (k1, security k3). When look 1 does not decide,
-  # the gate calls this command to complete k3 (+2) and, if still in doubt, +3 on the discordant tasks (or a single failed
-  # security rep); each call runs only the tasks and reps the gate names in BENCH_EXTEND_*.
-  ext="python3 bench/run.py run --extension --arm nycode --tier pr --model '$MODEL' --budget-usd '$EXT_BUDGET' >&2"
-  (cd "$wt" && python3 bench/run.py gate --base "$base" --cand "$out" --extend-with-cmd "$ext") >"$out/summary.md" || rc=$?
+    rc=0
+    # Sequential gate (RUNBOOK "Gate sequencial"): the run above is look 1. When look 1 does not decide, the gate calls
+    # this command to complete the reps of look 2 and, if still in doubt, +3 on the discordant tasks; each call runs only
+    # the tasks and reps the gate names in BENCH_EXTEND_* (cached runs with the same key first).
+    ext="python3 bench/run.py run --extension --arm nycode --tier pr --model '$MODEL' --budget-usd '$EXT_BUDGET' >&2"
+    (cd "$wt" && python3 bench/run.py gate --base "$base" --cand "$out" --extend-with-cmd "$ext") >"$out/summary.md" || rc=$?
+    # Every valid run is kept for a later round with the same key (new head, NOT_VERIFIED); a final verdict too.
+    (cd "$wt" && python3 -m bench.cli cache-store --out "$out") >&2 || true
+  fi
   case $rc in
   0) state=success desc=PASS ;;
   1) state=failure desc=FAIL ;;

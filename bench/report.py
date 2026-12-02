@@ -188,7 +188,7 @@ def scoreboard(ny_dir: Path, ref_dirs: list[Path]) -> tuple[dict[str, Any], str]
         f"## R1 acerto: {yn(r1)}", "",
         f"Regra: taxa de acerto do {ny_arm} >= taxa do {ACCURACY_REF} (taxa pontual)."
         + ("" if acc else f" Sem rodada do {ACCURACY_REF}: não avaliada."), "",
-        f"| referência | tarefas | {ny_arm} | referência | diferença | IC{ci_pct} pareado | P(à frente) | à frente (P≥0,80)? |",
+        f"| referência | tarefas | {ny_arm} | referência | diferença | IC{ci_pct} pareado | P(à frente) | à frente ({stats.AHEAD_LABEL})? |",
         "|---|---|---|---|---|---|---|---|",
     ]  # fmt: skip
     for x in rows:
@@ -199,7 +199,7 @@ def scoreboard(ny_dir: Path, ref_dirs: list[Path]) -> tuple[dict[str, Any], str]
         "", f"## R2 teto de custo: {yn(r2)}", "",
         f"Regra: custo do {ny_arm} <= custo de cada referência nas mesmas tarefas; o {ACCURACY_REF} é informativo."
         + ("" if ceil else " Sem outra referência: não avaliada."), "",
-        f"| referência | {ny_arm} US$ | referência US$ | razão | conta na regra | P(à frente) | à frente (P≥0,80)? |",
+        f"| referência | {ny_arm} US$ | referência US$ | razão | conta na regra | P(à frente) | à frente ({stats.AHEAD_LABEL})? |",
         "|---|---|---|---|---|---|---|",
     ]  # fmt: skip
     for x in rows:
@@ -208,7 +208,7 @@ def scoreboard(ny_dir: Path, ref_dirs: list[Path]) -> tuple[dict[str, Any], str]
     out += [
         "", "### Tempo (co-primária)", "",
         "P(à frente) = P(o braço é melhor | dados), bootstrap pareado por tarefa com semente fixa; em custo e tempo menor é melhor (razão por tarefa).", "",
-        f"| referência | razão de tempo ({ny_arm}/ref, média geométrica) | P(à frente) | à frente (P≥0,80)? |",
+        f"| referência | razão de tempo ({ny_arm}/ref, média geométrica) | P(à frente) | à frente ({stats.AHEAD_LABEL})? |",
         "|---|---|---|---|",
     ]  # fmt: skip
     for x in rows:

@@ -402,7 +402,7 @@ seção 7.
 
 Estado em 2026-12-01: as oito ações foram implementadas na branch `feat/quality-audit-plan`; o que foi feito, os desvios
 do plano e as provas estão em [implementacao.md](implementacao.md). As decisões que o plano deixava para o dono estão
-no `docs/ADR.md` (ADR-0011 e ADR-0012).
+no `docs/ADR.md` (ADR-0012 e ADR-0013).
 
 Ordem por custo x benefício. Toda mudança em trava ou ferramenta é funcional: exige rodada de `bench-pr`.
 

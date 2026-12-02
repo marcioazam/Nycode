@@ -158,6 +158,7 @@ def test_concurrent_arm_starts_serialize_stage_build(tmp_path: Path) -> None:
         f"""
 echo "$1:start:$$" >> "{log_file}"
 sleep 0.25
+[ -z "${{NYCODE_BUNDLE_INPUTS:-}}" ] || echo '["packages/coding-agent/dist/cli.js"]' > "$NYCODE_BUNDLE_INPUTS"
 echo "$1:end:$$" >> "{log_file}"
 """,
     )
@@ -188,6 +189,31 @@ echo "$1:end:$$" >> "{log_file}"
     assert [e.split(":")[0] for e in events] == ["ci", "ci", "run", "run"], events
     assert (stage / ".ready").is_file()
     assert (stage / ".overlay-sha").is_file()
+    assert (stage / "bundle-inputs.json").is_file()
+
+
+def test_arm_build_fails_when_a_bundle_input_is_classified_non_functional(
+    tmp_path: Path,
+) -> None:
+    stage, overlay, bin_dir = tmp_path / "stage", tmp_path / "overlay", tmp_path / "bin"
+    overlay.mkdir()
+    bin_dir.mkdir()
+    creds = tmp_path / "cred.json"
+    creds.write_text(
+        '{"claudeAiOauth":{"accessToken":"oauth-fake","expiresAt":99999999999999}}'
+    )
+    script(
+        bin_dir / "npm",
+        """[ -z "${NYCODE_BUNDLE_INPUTS:-}" ] || echo '["packages/evals/dist/x.js"]' > "$NYCODE_BUNDLE_INPUTS"\n""",
+    )
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin", "BENCH_STAGE": str(stage), "BENCH_OVERLAY_DIR": str(overlay),
+        "BENCH_NYCODE_BIN": str(script(tmp_path / "fake-nycode", "echo ok\n")),
+        "BENCH_CC_CREDENTIALS": str(creds), "BENCH_REAL_HOME": str(tmp_path / "rh"),
+    }  # fmt: skip
+    p = subprocess.run(["bash", str(BENCH / "arms/nycode"), "--version"], env=env, capture_output=True, text=True, check=False)  # fmt: skip
+    assert p.returncode != 0 and "packages/evals/dist/x.js" in p.stderr
+    assert not (stage / ".ready").exists()
 
 
 def test_concurrent_arm_starts_write_mcp_json_once(tmp_path: Path) -> None:

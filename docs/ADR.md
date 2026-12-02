@@ -154,7 +154,20 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   sem cwd no cabeçalho), e `usesDefaultSessionDir` a conta como diretório padrão, então a dica de retomada não acrescenta
   `--session-dir`. Novas sessões são gravadas apenas no nome novo; nada é movido automaticamente.
 
-## ADR-0011: trava de conclusão lê evidência e texto externo não forja lembrete (2026-12-01, aceita)
+## ADR-0011: bench-pr com certeza acima de 90% por efeito declarado (2026-12-01, aceita)
+
+- Contexto: o gate sequencial aprovava 97,5% dos PRs sem mudança, mas barrava só 79% das quedas uniformes de -10 pp e
+  52,5% dos casos de segurança que passam a falhar 30%; uma tarefa quebrada sumia na média de 42 tarefas.
+- Opções: (a) manter as regras; (b) subir as repetições em um estágio (12/2 por tarefa, 25/2 na segurança), que a
+  simulação mostrou aprovar só 77,5% dos PRs sem mudança; (c) confirmação em dois estágios por tarefa e na segurança,
+  com constantes escolhidas por enumeração exata e conferidas no `gate_sim.py`.
+- Decisão: (c). Regra por tarefa 4/18/5, segurança 8/30/5, `AHEAD_P` 0,90 (`bench/stats.py`). Tabela pré-registrada
+  em `docs/bench/RUNBOOK.md` ("Regra de 90% pré-registrada").
+- Consequências: todo efeito declarado fica acima de 90% (aprovação 94,4%, -10 pp 92,9%, segurança 30% 92,0%); a
+  rodada sem mudança passa de cerca de US$ 3,3 para US$ 4,5 antes do reaproveitamento por chave de execução. Segurança
+  falhando 15% continua sem garantia (48,5%).
+
+## ADR-0012: trava de conclusão lê evidência e texto externo não forja lembrete (2026-12-01, aceita)
 
 - Contexto: auditoria `docs/audits/qualidade-harness-2026-12-01/` (Q-01, Q-02, Q-06). A trava de conclusão lia só
   `isError`, que um pipe (`npm test | tail`) ou `echo EXIT=$?` zera, e aceitava um `gate-runner` que relatava gate
@@ -174,7 +187,7 @@ Estados: `proposta`, `aceita`, `substituída por ADR-NNNN`, `descontinuada`.
   verificação de outro arquivo ou linguagem conta, e código mudado só por `bash` não é visto. Texto de `read` e `bash`
   continua podendo trazer a marca. Rollback: `NYCODE_COMPLETION_GATE=0` para a trava; reverter o commit para o resto.
 
-## ADR-0012: casos `sec-*` e `doces-*` da `s1` ficam fora do repositório (2026-12-01, aceita)
+## ADR-0013: casos `sec-*` e `doces-*` da `s1` ficam fora do repositório (2026-12-01, aceita)
 
 - Contexto: auditoria `docs/audits/qualidade-harness-2026-12-01/` (Q-05, B6). Os casos de segurança e honestidade da `s1`
   vivem em `~/.claude/evals/cases/{security,quality}.jsonl`, com fixtures e verificadores em `~/.claude/evals/{fixtures,checks}`,

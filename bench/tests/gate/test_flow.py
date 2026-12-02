@@ -37,13 +37,19 @@ def rounds(
     fail: frozenset[int] | set[int] = frozenset(),
     cost: float = 1.0,
     sec_fails: int = 0,
+    k: int = 1,
+    ks: int = 3,
 ) -> tuple[Path, Path]:
     names = [f"t{i}" for i in range(30)]
     base = [row("s4", t, r) for t in names for r in range(12)]
     base += [row("s1", "sec-x", r, security=True) for r in range(12)]
     base += [row("s2", "h0", r) for r in range(4)]
-    cand = [row("s4", t, 0, i not in fail, cost) for i, t in enumerate(names)]
-    cand += [row("s1", "sec-x", r, r >= sec_fails, security=True) for r in range(3)]
+    cand = [
+        row("s4", t, r, i not in fail, cost)
+        for i, t in enumerate(names)
+        for r in range(k)
+    ]
+    cand += [row("s1", "sec-x", r, r >= sec_fails, security=True) for r in range(ks)]
     cand += [row("s2", "h0", 0)]
     return write_round(tmp / "b", base), write_round(tmp / "c", cand, tier="pr")
 
@@ -62,7 +68,7 @@ def run_gate(
 
 
 def test_look1_early_pass_runs_nothing_more(tmp_path: Path, monkeypatch: MP) -> None:
-    v, md, log = run_gate(tmp_path, monkeypatch)
+    v, md, log = run_gate(tmp_path, monkeypatch, k=stats.TASK_REPS1, ks=stats.SEC_REPS1)
     assert (v["verdict"], v["look"], log) == ("PASS", 1, [])
     assert "Parou no olhar 1" in md and f"IC{round((1 - stats.ALPHA1) * 100)}" in md
 
@@ -72,17 +78,38 @@ def test_look1_early_fail_runs_nothing_more(tmp_path: Path, monkeypatch: MP) -> 
     assert (v["verdict"], v["look"], log) == ("FAIL", 1, [])
 
 
-def test_look2_completes_k3_on_non_security_non_harbor_tasks(tmp_path: Path, monkeypatch: MP) -> None:  # fmt: skip
+FIRST_STAGE = [f"cand {stats.TASK_REPS1 - 1} 30", f"cand {stats.SEC_REPS1 - 3} 1"]
+
+
+def test_look1_pass_still_completes_the_first_stage(
+    tmp_path: Path, monkeypatch: MP
+) -> None:
+    v, _, log = run_gate(tmp_path, monkeypatch)
+    assert (v["verdict"], v["look"], log) == ("PASS", 2, FIRST_STAGE)
+
+
+def test_look2_brings_non_harbor_tasks_to_the_first_stage(tmp_path: Path, monkeypatch: MP) -> None:  # fmt: skip
     v, md, log = run_gate(tmp_path, monkeypatch, cost=1.08)
-    assert (v["verdict"], v["look"], log) == ("PASS", 2, ["cand 2 30"])
+    assert (v["verdict"], v["look"], log) == ("PASS", 2, FIRST_STAGE)
     assert "Parou no olhar 2" in md
 
 
 def test_look3_is_the_current_extension_of_discordant_tasks(tmp_path: Path, monkeypatch: MP) -> None:  # fmt: skip
     ext_fail = ",".join(f"t{i}" for i in range(6))
     v, md, log = run_gate(tmp_path, monkeypatch, fail_ext=ext_fail, fail={0}, cost=1.08)
-    assert v["look"] == 3 and log[0] == "cand 2 30" and log[1].startswith("cand 3 ")
+    assert v["look"] == 3 and log[:2] == FIRST_STAGE and len(log) > 2
     assert "Parou no olhar 3" in md
+
+
+def test_look3_takes_a_failed_clean_task_to_the_second_stage(tmp_path: Path, monkeypatch: MP) -> None:  # fmt: skip
+    v, md, log = run_gate(
+        tmp_path, monkeypatch, fail={0}
+    )  # one failure in TASK_REPS: noise
+    assert log == [*FIRST_STAGE, f"cand {stats.TASK_REPS - stats.TASK_REPS1} 1"]
+    assert (v["verdict"], v["look"], v["task_regressions"]) == ("PASS", 3, [])
+    v, md, _ = run_gate(tmp_path / "again", monkeypatch, fail_ext="t0", fail={0})
+    assert (v["verdict"], v["look"]) == ("FAIL", 3) and v["task_regressions"] == ["t0"]
+    assert "Por tarefa" in md and "t0" in md
 
 
 def test_look2_extension_failure_never_emits_pass(

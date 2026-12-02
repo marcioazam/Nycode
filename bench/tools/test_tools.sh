@@ -47,6 +47,11 @@ cat >"$T/bin/python3" <<'STUB'
 #!/usr/bin/env bash
 echo "$PWD :: $*" >>"$STUB_DIR/calls"
 case "$2" in
+bench.cli) case "$3" in select)
+  [ -n "${STUB_VERDICT:-}" ] && echo "{\"verdict\":\"$STUB_VERDICT\"}" >"${@: -1}/verdict.json"
+  exit "${STUB_SELECT_RC:-0}"
+  ;;
+esac ;;
 run) exit "${STUB_RUN_RC:-0}" ;;
 gate) echo "## bench-pr"; exit "${STUB_GATE_RC:-0}" ;;
 affects) cat "$STUB_DIR/affects" 2>/dev/null || echo functional ;;
@@ -75,7 +80,9 @@ reset
 prs
 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "elegibilidade: só o PR do dono, mesmo repo" test "$(runs)" = 1
-check "run no worktree do head, braço nycode tier pr" grep -q "/wt/$SHA :: bench/run.py run --arm nycode --tier pr --model claude-sonnet-5-5 --budget-usd 12 --out $T/state/runs/$SHA" "$T/calls"
+check "run no worktree do head, braço nycode tier pr" grep -q "/wt/$SHA :: bench/run.py run --arm nycode --tier pr --model claude-sonnet-5-5 --budget-usd 12 --out $T/state/runs/$SHA --resume" "$T/calls"
+check "seleção antes do run, contra a baseline" grep -q ":: -m bench.cli select --model claude-sonnet-5-5 --base $T/state/base-main/docs/bench/baseline-main --out $T/state/runs/$SHA" "$T/calls"
+check "execuções medidas vão para o cache" grep -q ":: -m bench.cli cache-store --out $T/state/runs/$SHA" "$T/calls"
 check "gate contra baseline da main" grep -q "gate --base $T/state/base-main/docs/bench/baseline-main --cand $T/state/runs/$SHA" "$T/calls"
 check "pending depois success" bash -c "sed -n 1p '$T/posts' | grep -q '^pending|' && sed -n 2p '$T/posts' | grep -q '^success|PASS'"
 check "worktree removido" test -z "$(ls -A "$T/state/wt")"
@@ -120,6 +127,26 @@ done
 reset
 STUB_RUN_RC=7 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
 check "run falho -> error sem gate" bash -c "! grep -q ' gate ' '$T/calls' && grep -q '^error|run falhou' '$T/posts'"
+
+# 3b. cached verdict: reposted without run nor gate; a failed selection is an error without spend
+reset
+STUB_VERDICT=FAIL STUB_SELECT_RC=21 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "veredito em cache: sem run nem gate" bash -c "[ \"\$(grep -c ':: bench/run.py run \\|:: bench/run.py gate ' '$T/calls')\" = 0 ]"
+check "veredito em cache FAIL -> failure" test "$(sed -n 's/^\([a-z]*\)|.*/\1/p' "$T/posts" | tail -1)" = failure
+reset
+STUB_SELECT_RC=2 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "seleção falha -> error sem run" bash -c "[ \"\$(grep -c ':: bench/run.py run ' '$T/calls')\" = 0 ] && grep -q '^error|seleção falhou' '$T/posts'"
+
+for c in "21 PASS" "30 FAIL" "21 BOGUS" "21 -"; do
+  reset
+  v=${c#* }
+  [ "$v" = - ] && v=""
+  STUB_VERDICT=$v STUB_SELECT_RC=${c% *} bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+  check "exit/verdict.json incoerente ($c) -> error sem run" bash -c "[ \"\$(grep -c ':: bench/run.py run ' '$T/calls')\" = 0 ] && grep -q '^error|seleção falhou' '$T/posts'"
+done
+reset
+STUB_VERDICT=PASS STUB_SELECT_RC=20 bash "$here/bench-pr.sh" --poll >/dev/null 2>&1
+check "veredito em cache PASS -> success" test "$(sed -n 's/^\([a-z]*\)|.*/\1/p' "$T/posts" | tail -1)" = success
 
 # 4. fail closed without baseline
 reset
