@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 
 const fileMutationQueues = new Map<string, Promise<void>>();
 let registrationQueue = Promise.resolve();
+let orderedResolution: Promise<unknown> = Promise.resolve();
 
 function isMissingPathError(error: unknown): boolean {
 	return (
@@ -31,7 +32,10 @@ async function getMutationQueueKey(filePath: string): Promise<string> {
  * one file take its queue once instead of waiting on themselves.
  */
 export async function withOrderedFileMutationQueues<T>(filePaths: readonly string[], fn: () => Promise<T>): Promise<T> {
-	const keys = [...new Set(await Promise.all(filePaths.map(getMutationQueueKey)))].sort();
+	// Resolve in call order: a caller whose realpath calls settle later must still queue before the next caller.
+	const resolved = orderedResolution.then(() => Promise.all(filePaths.map(getMutationQueueKey)));
+	orderedResolution = resolved.catch(() => undefined);
+	const keys = [...new Set(await resolved)].sort();
 	const hold = (i: number): Promise<T> =>
 		i === keys.length ? fn() : withFileMutationQueue(keys[i] as string, () => hold(i + 1));
 	return hold(0);

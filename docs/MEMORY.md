@@ -15,6 +15,11 @@ tarefas: decisões vão para `ADR.md`, regras para o `AGENTS.md`, comportamento 
 
 ## Entradas
 
+- 2026-12-02 binário: o binário Bun não exporta tudo que o Node exporta; um import nomeado que falta (ex.: `import {
+  stripTypeScriptTypes } from "node:module"`) compila sem erro e só quebra ao carregar, com testes e `npm run check`
+  verdes porque rodam em Node. Usar import de namespace para APIs só do Node. `scripts/build-binaries.sh` agora roda
+  `--version` do binário da plataforma local. Evidência: `nycode --version` do `main` `bc9519f` dava `SyntaxError`.
+
 - 2026-12-02 bench: `bench.cli record` aponta o provedor para um proxy em localhost, mas os casos `sec-*` da S1
   rodam com `bwrap --unshare-net` e não o alcançam: cada execução recebe só mensagens sintéticas vazias e termina em
   600 s como `infra: no model spend`. Grave a base com `record` só na S4 e S5 e rode a S1 sem ele. E `--resume` soma no
