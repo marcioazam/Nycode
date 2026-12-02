@@ -31,8 +31,8 @@ geometric mean).
   Em custo, tempo, tokens, falso sucesso e erro de ferramenta menor é melhor (razões entram como log). Métricas
   neutras (desistência honesta, pergunta ao usuário) não têm veredito (–).
 - **Multiplicidade**: com dezenas de métricas a 80% cada, algumas passam por acaso. Pré-registradas, as únicas com
-  sim/não: primária = acerto; co-primárias = custo por tarefa e tempo (`stats.PREREGISTERED`). As demais mostram P
-  mas a coluna diz "exploratório". O placar só tem métricas pré-registradas.
+  sim/não: primária = acerto; co-primárias = custo por tarefa e tempo; "afirmou concluir e reprovou" (`claimed_failed`) para as rodadas que avaliam mudança de trava (`stats.PREREGISTERED`). As demais mostram P
+  mas a coluna diz "exploratório". O placar (`scoreboard`) mostra só acerto, custo e parede.
 - **Pareamento e descartes**: uma tarefa com qualquer run de erro de infraestrutura em um dos braços sai do
   pareamento nos dois (igual ao placar); razões de custo e tempo também descartam tarefa com valor ausente ou ≤ 0.
   O relatório imprime as contagens descartadas (por braço e por métrica).
@@ -58,6 +58,16 @@ geometric mean).
   states a blocker and the verifier failed). Rules below.
 - **Context**: cache hit = cache_read / (input + cache_read + cache_write) summed over runs; median first-request
   tokens; tokens per solved run = all tokens of the arm / solved runs.
+- **Context size** (exploratory, not in `stats.PREREGISTERED`; made for the long suite s10): `token_turns` (sum over
+  model calls of input + cache read + cache write), `max_prompt_tokens` and `median_prompt_tokens` (largest and median
+  prompt of the run), `repeat_calls` (a tool call with the same tool name and arguments as an earlier successful call of
+  the run: proxy for rehydration after content was removed; unlike `repeat_reads`, a write in between does not reset
+  it) and `pointer_reads` (read or bash calls whose arguments name a path with `nycode-shake` or `nycode-pruned`, the
+  markers the shake and prune mechanisms leave). Token fields come from the `usage` of each model call in the
+  transcript (pi `input`/`cacheRead`/`cacheWrite`, Claude Code `input_tokens`/`cache_read_input_tokens`/
+  `cache_creation_input_tokens`; one message counts once) and are empty without it. Paired rows: `token_turns`,
+  `max_prompt`, `median_prompt` (ratios), `repeat_calls` (difference); `pointer_reads` is neutral (no verdict). Per arm:
+  the medians and the per-run rates in the "Contexto e tokens" table.
 - **Process**: tool calls, tool error rate, recovery (an errored call whose next call of the same tool succeeds),
   idle turns (assistant turn without a tool call before the last turn), repeated reads of one path with no write
   between (edit, write, subagent, or a bash command with a redirect, `sed -i`, `tee`, mv, cp, rm, patch, touch,

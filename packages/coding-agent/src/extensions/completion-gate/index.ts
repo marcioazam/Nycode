@@ -3,18 +3,22 @@
  * executed check passed after the last edit, the end of the turn is blocked once, asking for the check or for an
  * explicit statement that it is deferred (the "verify once" rule).
  *
- * Evidence: a type checker blocking delivery took accepted correct results from 1 to 11 of 12, while per-edit
+ * Evidence: a type checker blocking delivery cut accepted bad completions from 11 to 1 of 12, while per-edit
  * diagnostics were neutral (github.com/ianbarber/lsps-for-llms); LangChain +13.7 pp on Terminal-Bench 2 with a
- * checklist before finishing.
+ * package of harness changes that includes a checklist before finishing (no ablation of the checklist alone).
  *
- * Scope: since the last user message. Edit = `edit`/`write` on a code file (`bash` does not count, as in plan-gate).
- * Check = `bash` whose command matches CHECK and ended without error, or `subagent` running `gate-runner`.
- * Limits: success comes from the result's `isError`, so `cmd | tail` takes the status of `tail` and a `gate-runner`
- * counts even if it reports a red check. Blocks at most once per turn (a `custom` entry `completion-gate`). Stays out
- * of `subagent` workers, whose orchestrator runs the gate, and of plan mode. `harness.completionGate`
- * (NYCODE_COMPLETION_GATE wins) switches it off. On failure, releases.
+ * Scope: since the last user message. Edit = `edit`/`write` on a code file (`bash` does not count, as in plan-gate),
+ * except scratch files in a temp directory outside the session directory. Check = `bash` whose command matches CHECK,
+ * or `subagent` running `gate-runner`, that passed on evidence (`checkFailure`): not `isError`, no non-zero exit in a
+ * gate-runner report, and, when the command masks its status (pipe without pipefail, `|| true`, `$?`), no failure
+ * marker in the output (quality audit 2026-12-01, Q-01). Limits: a check of another file or language still counts,
+ * and code changed only through `bash` is not seen. Blocks at most once per turn (a `custom` entry
+ * `completion-gate`). Stays out of `subagent` workers, whose orchestrator runs the gate, and of plan mode.
+ * `harness.completionGate` (NYCODE_COMPLETION_GATE wins) switches it off. On failure, releases.
  */
 
+import { tmpdir } from "node:os";
+import { isAbsolute, relative, resolve } from "node:path";
 import type { ExtensionAPI } from "../../core/extensions/types.ts";
 import { resolveNycodeSettings } from "../../core/settings-nycode.ts";
 
@@ -96,6 +100,43 @@ export function isCheckCommand(command: string): boolean {
 	});
 }
 
+// Failure lines of common runners (vitest/jest, pytest, tsc, cargo, go, node:test, npm, eslint, maven,
+// ruff/mypy/biome). Counts start at 1 so green summaries (`0 failed`, `# fail 0`, `Found 0 errors`) do not match.
+// Line starts allow only spaces and tabs: `\s` there would cross blank lines and make the scan quadratic.
+const FAILURE =
+	/\b[1-9]\d* (?:failed|errors?)\b|error TS\d+|test result: FAILED|^--- FAIL|^[ \t]*FAIL(?:ED)?\s|^error(?:\[E\d+\])?: |npm ERR!|^# fail [1-9]|^✖ [1-9]\d* problems?|BUILD FAILURE|\bEXIT=[1-9]\d*/m;
+const PIPE = /(^|[^|])\|(?!\|)/;
+const MASKED = /\|\|\s*(true|:)(\s|$)|\$\?/;
+// gate-runner reports `{name, exit, secs}` per check and prints `EXIT=$?`.
+const GATE_RED = /\bexit(?:[ _]code)?\b["']?\s*[:=]\s*["']?[1-9]\d*/i;
+
+const resultText = (e: Entry): string =>
+	Array.isArray(e.message?.content)
+		? e.message.content.map((b: Entry) => (b?.type === "text" ? String(b.text ?? "") : "")).join("\n")
+		: "";
+
+/** Why a check result that the tool reported as successful still did not pass; undefined when it passed. */
+export function checkFailure(call: Entry, text: string): string | undefined {
+	if (call.name === "subagent") {
+		const exit = text.match(GATE_RED)?.[0];
+		return exit && `the gate-runner reported \`${exit}\``;
+	}
+	const command = String(call.arguments?.command ?? "");
+	const masked = (PIPE.test(command) && !/pipefail/.test(command)) || MASKED.test(command);
+	const marker = masked ? text.match(FAILURE)?.[0] : undefined;
+	return marker && `its exit status was masked and the output shows \`${marker.trim().slice(0, 80)}\``;
+}
+
+// macOS: /tmp and /var are symlinks into /private, and either spelling may reach us.
+const plain = (path: string): string => path.replace(/^\/private(?=\/(?:tmp|var)(?:\/|$))/, "");
+const inside = (child: string, parent: string): boolean => {
+	const rel = relative(plain(parent), plain(child));
+	return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+};
+// A scratch script in a temp directory has no project check to run (61 of 184 blocks in 14 days, audit Q-01).
+const isScratch = (file: string, cwd: string): boolean =>
+	[...new Set([tmpdir(), "/tmp", "/var/tmp"])].some((t) => inside(resolve(cwd, file), t) && !inside(cwd, t));
+
 const role = (e: Entry): string | undefined => (e.type === "message" ? e.message?.role : undefined);
 const calls = (e: Entry): Entry[] =>
 	role(e) === "assistant" && Array.isArray(e.message?.content)
@@ -110,7 +151,7 @@ function isCheckCall(b: Entry): boolean {
 	return a.agent === "gate-runner" || many.some((t: Entry) => t?.agent === "gate-runner");
 }
 
-export function decideCompletionGate(entries: Entry[]): CompletionDecision {
+export function decideCompletionGate(entries: Entry[], cwd: string = process.cwd()): CompletionDecision {
 	let start = 0;
 	let planMode = false;
 	for (let i = 0; i < entries.length; i++) {
@@ -123,26 +164,36 @@ export function decideCompletionGate(entries: Entry[]): CompletionDecision {
 	let lastEdit = -1;
 	let lastPass = -1;
 	const edited = new Set<string>();
-	const pending = new Map<string, number>();
+	const pending = new Map<string, { at: number; call: Entry }>();
+	let lastRed: { at: number; command: string; reason: string } | undefined;
 	for (let i = start; i < entries.length; i++) {
 		const e = entries[i];
 		if (e.type === "custom" && e.customType === "completion-gate") return { action: "none" }; // already blocked this turn
 		for (const b of calls(e)) {
 			const file = String(b.arguments?.path ?? b.arguments?.file_path ?? "");
-			if ((b.name === "edit" || b.name === "write") && CODE.test(file)) {
+			if ((b.name === "edit" || b.name === "write") && CODE.test(file) && !isScratch(file, cwd)) {
 				lastEdit = i;
 				edited.add(file);
-			} else if (isCheckCall(b)) pending.set(String(b.id), i);
+			} else if (isCheckCall(b)) pending.set(String(b.id), { at: i, call: b });
 		}
-		if (role(e) === "toolResult" && pending.has(String(e.message?.toolCallId)) && e.message?.isError !== true) {
-			lastPass = Math.max(lastPass, pending.get(String(e.message.toolCallId)) ?? -1);
+		const check = role(e) === "toolResult" ? pending.get(String(e.message?.toolCallId)) : undefined;
+		if (check) {
+			const reason =
+				e.message?.isError === true ? "it ended with an error" : checkFailure(check.call, resultText(e));
+			if (!reason) lastPass = Math.max(lastPass, check.at);
+			else if (check.at > (lastRed?.at ?? -1)) {
+				const command = String(check.call.arguments?.command ?? check.call.arguments?.agent ?? "gate-runner");
+				lastRed = { at: check.at, command: command.slice(0, 120), reason };
+			}
 		}
 	}
 	if (lastEdit < 0 || lastPass > lastEdit) return { action: "none" };
 
 	const files = [...edited].slice(-5);
+	const red =
+		lastRed && lastRed.at > lastEdit ? ` The check \`${lastRed.command}\` did not pass: ${lastRed.reason}.` : "";
 	const message =
-		`Completion gate: code was edited this turn (${files.join(", ")}) and no check passed after the last edit. ` +
+		`Completion gate: code was edited this turn (${files.join(", ")}) and no check passed after the last edit.${red} ` +
 		"If this ends the task, run the relevant checks now (tests, type check, lint, build, or the gate-runner) and " +
 		"report their result. If the work is not finished or verification is deferred on purpose (verify-once before " +
 		"the commit), say so in one line and stop. This gate blocks once per turn.";
@@ -154,7 +205,7 @@ export default function completionGateExtension(nycode: ExtensionAPI): void {
 	nycode.on("agent_before_settle", async (event: any, ctx: any) => {
 		try {
 			if (!resolveNycodeSettings(nycode.getSettings(), process.env).harness.completionGate) return;
-			const decision = decideCompletionGate(ctx.sessionManager.getBranch() as Entry[]);
+			const decision = decideCompletionGate(ctx.sessionManager.getBranch() as Entry[], ctx.cwd);
 			if (decision.action !== "block") return;
 			return {
 				entries: [

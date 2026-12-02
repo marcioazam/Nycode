@@ -49,10 +49,11 @@ const POR_STATUS: Record<string, CausaId> = {
 	"422": "pedido",
 };
 const PALAVRAS: Array<[CausaId, string[]]> = [
-	["limite", ["rate_limit", "rate limit"]],
+	// Provider texts without an HTTP status (Codex, Devin, Antigravity) must not fall to "outro" (falha no nycode).
+	["limite", ["rate_limit", "rate limit", "usage limit", "quota", "resource_exhausted"]],
 	["conta", ["authentication", "unauthorized", "permission_error", "invalid_grant"]],
-	["pedido", ["invalid_request"]],
-	["fora", ["overloaded"]],
+	["pedido", ["invalid_request", "invalid_argument", "terms of service", "rejected", "thin client"]],
+	["fora", ["overloaded", "timed out", "timeout", "stalled", "temporarily unavailable", "server error"]],
 	["rede", ["econnrefused", "econnreset", "enotfound", "etimedout", "fetch failed", "network", "socket"]],
 ];
 

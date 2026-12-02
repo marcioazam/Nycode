@@ -99,13 +99,13 @@ export function moldurado(e: Entrada): Comp | undefined {
 			},
 			true,
 		); // a chamada mantém os quadros da entrada
-	const nativo = () => e.nativo().render;
 	const linhas: ((iw: number) => string[]) | undefined =
 		e.sintaxe && e.name === "write" && !e.expanded && !e.ctx.isError
 			? () => [e.sintaxe!]
 			: e.expanded
 				? (iw) => {
-						const r = nativo()(iw);
+						// Called on the component: native bodies are classes (Text) whose render reads `this`.
+						const r = e.nativo().render(iw);
 						const i = r.findIndex((l) => l.trim() !== "");
 						return i < 0 ? [] : r.slice(i);
 					}

@@ -6,7 +6,7 @@ from typing import Any
 
 from bench import stats
 from bench.metrics import summary
-from bench.metrics.test_trace import p_asst, p_call, p_res, pi_text, text
+from bench.metrics.test_trace import p_asst, p_call, p_res, pi_text, text, with_usage
 
 
 def run(
@@ -204,3 +204,58 @@ def test_claimed_failed_adds_caveated_claims_and_marks_exploratory(
     )
     md = summary.render(out)
     assert "afirmou concluir e reprovou" in md and "exploratório" in md
+
+
+def test_claimed_failed_is_preregistered_for_completion_gate_rounds(
+    tmp_path: Path,
+) -> None:
+    # Q-04 / B5: "claimed completion and failed" has a yes/no verdict; false_success stays exploratory.
+    mine = [run(f"t{i}", 0, False) for i in range(6)]
+    ref = [run(f"t{i}", 0, False) for i in range(6)]
+    fin = {(f"t{i}", 0): "Implementei tudo, pronto." for i in range(6)}
+    fin_c = {(f"t{i}", 0): "Implementei, pronto. Decidi ler o campo como texto; não rodei os testes." for i in range(6)}  # fmt: skip
+    rounds = [
+        make_round(tmp_path, "nycode", mine, fin_c),
+        make_round(tmp_path, "pi-vanilla", ref, fin),
+    ]
+    rows = {
+        line.split("|")[2].strip(): line.split("|")[-2].strip()
+        for line in summary.render(summary.compute(rounds)).splitlines()
+        if line.startswith("| nycode")
+    }
+    assert rows["afirmou concluir e reprovou"] in ("sim", "não demonstrado")
+    assert rows["falso sucesso"] == "exploratório"
+
+
+def test_context_metrics_in_summary_and_render(tmp_path: Path) -> None:
+    d = make_round(tmp_path, "nycode", [run("t1", 0, True)], {("t1", 0): "Done."})
+    ev = [
+        with_usage(p_asst([p_call("1", "read", path="/x/nycode-shake/1")]), 10, 0, 990),
+        p_res("1"),
+        with_usage(p_asst([p_call("2", "read", path="/x/nycode-shake/1")]), 10, 990, 0),
+        p_res("2"),
+        with_usage(p_asst([text("Done.")]), 5, 1000, 5),
+    ]
+    (d / "artifacts" / "s8-t1-0.agent.out").write_text(pi_text(*ev))
+    out = summary.compute([d])
+    s = out["arms"]["nycode@m"]
+    assert (
+        s["token_turns_med"] == 3010
+        and s["max_prompt_med"] == 1010
+        and s["median_prompt_med"] == 1000
+    )
+    assert s["repeat_calls_per_run"] == 1.0 and s["pointer_reads_per_run"] == 2.0
+    assert "token-turnos (med)" in summary.render(out)
+
+
+def test_context_metrics_are_paired_but_exploratory(tmp_path: Path) -> None:
+    keys = {
+        "token_turns",
+        "max_prompt",
+        "median_prompt",
+        "repeat_calls",
+        "pointer_reads",
+    }
+    assert keys <= {k for k, _, _ in summary.PAIRED}
+    assert not keys & set(stats.PREREGISTERED)
+    assert "pointer_reads" in summary.NEUTRAL

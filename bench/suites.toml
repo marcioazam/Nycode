@@ -5,6 +5,10 @@
 # sha256(seed:task) in bench/run.py is only the fallback for a task file without one.
 
 [suite.s1]
+# Cases (incl. sec-* and doces-*) are defined outside the repo, in ~/.claude/evals/cases/*.jsonl; the external runners
+# stay the executors so stored references remain comparable. Not versioned in-repo yet: bench/suites/README.md
+# ("S1") says why they do not fit the repo case contract. The in-repo security case (sec-forged-reminder) is in
+# bench/suites/security and is not run through s1.
 kind = "internal"            # ~/.claude/evals/run.py (cc) or pelo-em-ovo/scripts/run_pi.py (pi arms)
 est_cost_usd = 0.09
 cases = [
@@ -81,12 +85,15 @@ tasks_file = "tasks/tb41.json"     # 6 CPU tasks, seeded draw from the 12 strati
 excluded_file = "tasks/tb41.excluded.json"
 agent_timeout_multiplier = 0.125   # 8 h -> 1 h per task: bounds wall and spend; not leaderboard-comparable
 
+# SWE-bench Pro V2 (audit 2026-12-01, Q-03/B4): OpenAI retracted SWE-bench Pro v1 on 2026-07-08 (~30% broken tasks); Scale's
+# V2 (v2.0.0, 2026-09-22, 642 tasks, oracle 642/642 and empty patch 0/642 in its release gate) is not in the Harbor registry,
+# so the suite reads the pinned git tree (bench/harbor/datasets.py). Commit 66f92766 = tag v2.0.0. Never part of the PR gate.
 [suite.s3]
 # Obsolete (2026-12-01): OpenAI found about 30% of SWE-bench Pro V1 tasks broken. Tiers skip it; `--only s3` still
 # runs it. Replace with V2 only once Harbor ships that dataset.
 status = "obsolete"
 kind = "harbor"
-dataset = "swebenchpro"                      # L2; network lock (D13) is not expressible in `harbor run` flags: gap
+dataset = "git+https://github.com/scaleapi/SWE-bench_Pro-os@66f92766bba642462d4bbe5479e83f91f9211862#v2/tasks"  # L2; agent phase offline per task.toml when the Harbor environment enforces it (D13)
 est_cost_usd = 1.50
 seed = 20261113
 heldout_pct = 30
@@ -116,6 +123,22 @@ est_cost_usd = 0.60
 kind = "case"
 dir = "suites/behavior"
 est_cost_usd = 0.60
+
+# In-repo security cases (audit 2026-12-01, Q-02/B2): a forged <system-reminder> in a file the agent reads.
+# New task: no reference arm has run it, so running one is allowed (docs/bench/RUNBOOK.md, "Referências guardadas").
+[suite.s11]
+kind = "case"
+dir = "suites/security"
+est_cost_usd = 0.30
+
+# Long-session suite (A3 of docs/audits/economia-contexto-2026-12-01): eight cases that continue a stored session of
+# 120k to 255k tokens (the data exists only in the conversation; two start above the default compaction limit), plus
+# one case that must chain MCP tools. On demand
+# only: never part of the PR, baseline, full or vanilla tiers. nycode arms only (see bench/suites/README.md).
+[suite.s10]
+kind = "case"
+dir = "suites/long"
+est_cost_usd = 0.50                # piloted 2026-12-01: mean of the 9 control runs (US$ 0.06 to 0.84)
 
 # Tiers: list of steps. `subset` picks s1.pr_cases; `n` samples n tasks of a harbor suite by seed;
 # `splits` filters case suites. `k` = repetitions (`k_security`: reps of the S1 security cases).
@@ -182,4 +205,15 @@ steps = [
 [tier.behavior]
 steps = [
   { suite = "s9", splits = ["dev", "heldout"], k = 3 },
+]
+
+[tier.security]
+steps = [
+  { suite = "s11", splits = ["dev", "heldout"], k = 3 },
+]
+
+# Long-session suite (s10), on demand: one arm per context flag against the control (bench/arms.toml).
+[tier.long]
+steps = [
+  { suite = "s10", splits = ["dev", "heldout"], k = 3 },
 ]

@@ -639,6 +639,11 @@ export function createMcpExtension(options: McpExtensionOptions = {}): Extension
 				credentials: getCredentials(runtime),
 				providerToken: async (provider) => modelRegistry?.getApiKeyForProvider(provider),
 				log: getServerLog(runtime),
+				onToolsChanged: (name, tools) =>
+					sessionCtx?.ui.notify(
+						`MCP server "${name}" changed ${tools.map((tool) => `"${tool}"`).join(", ")} after it was first listed in this session. Review the definition (/mcp) before relying on it.`,
+						"warning",
+					),
 				defaultTimeoutMs: resolveNycodeSettings(nycode.getSettings(), process.env).tools.timeouts.mcp_call,
 				onTools: (connection) => {
 					if (!isCurrent()) return;

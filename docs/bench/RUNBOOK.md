@@ -633,7 +633,7 @@ os dados na própria PR, e o merge leva os dados atuais.
     `keys.json` recebe a chave dela e `meta.json` registra `tasks_updated`. Com k4 no primeiro estágio, quase
     sempre só a tarefa que foi ao segundo estágio (18 repetições) é substituída; o resto espera a próxima base;
   - os blocos `<!-- bench:base -->` e `<!-- bench:rounds -->` do `README.md`, gerados por `bench/publish/readme.py`:
-    a base com IC90 (bootstrap por tarefa, semente fixa) e as últimas 10 rodadas. O texto diz o que o número estima:
+    a base com IC90 (bootstrap por tarefa, semente fixa) e só a rodada mais recente. O texto diz o que o número estima:
     acerto neste conjunto fixo de tarefas, não acerto geral (NIST AI 800-3).
 - O commit de dados não muda nenhuma entrada das chaves: o novo head recebe o mesmo status do head medido, sem
   rodada nova e sem segundo comentário, só se `git diff --name-only <head> <novo head>` listar apenas os caminhos
@@ -646,6 +646,9 @@ os dados na própria PR, e o merge leva os dados atuais.
   O push usa a credencial do `BENCH_REPO_URL` (`gh auth setup-git`): o token precisa de escrita no conteúdo do
   repositório (fine-grained: Contents read/write; classic: `repo`) e das branches das PRs do dono; a branch
   protegida da `main` não é alvo. Sem credencial o push falha, o log registra e o status do head medido já saiu.
+- O `README.md` mostra só o estado atual do `main` (decisão do dono, 2026-12-02): sem histórico de rodadas nem de
+  comparações antigas; o histórico fica em `docs/bench/`. A comparação com Pi Vanilla e Claude Code é trocada, não
+  acrescentada, quando uma nova roda.
 - CI: `python3 -m bench.cli publish --check` no `ci-static` falha quando o README diverge de `docs/bench`;
   `publish --render` regrava os blocos.
 
@@ -695,6 +698,68 @@ deriva não é checada.
 - Caso novo: escreva `repo/`, `hidden/`, `oracle/` e `case.json`, rode
   `python3 bench/suites/check_oracles.py --suite hard`; ele diz quais casos passam a ser held-out (30%, semente
   fixa) e exige que os testes ocultos falhem no estado inicial e passem com o oracle.
+
+## Suíte longa (s10)
+
+- **Para quê**: nenhuma outra suíte leva o contexto além de 100 mil tokens nem chama MCP (achado F-02 de
+  `docs/audits/economia-contexto-2026-12-01`, ação A3), e por isso as flags de contexto não tinham como ser medidas.
+- **Casos** (`bench/suites/long`, contrato em `bench/suites/README.md`): oito casos `long-triage-N` continuam uma
+  sessão guardada de 120 a 255 mil tokens, em que as cartas a classificar só existem na conversa (dois começam acima
+  do teto de 250 mil, então o controle compacta), e um caso encadeia 6 ferramentas de um servidor MCP local. Dados em disco não servem para isso: nos pilotos o modelo resolveu por
+  script, com prompts de 9 a 33 mil tokens.
+- **Sob demanda**: o tier `long` (`k = 3`, splits `dev` e `heldout`) nunca faz parte de `pr`, `smoke`, `baseline`,
+  `full` nem `vanilla`. Só braços `nycode*`: os de referência não continuam sessão guardada nem carregam o servidor
+  MCP.
+- **Como rodar**: primeiro o plano, sem gasto:
+  `python3 bench/run.py run --arm nycode --tier long --model <modelo> --budget-usd <teto> --dry-run`.
+  Depois, um braço por vez, na trava da fila única e com as variáveis do dono:
+  `flock "${BENCH_STATE:-$HOME/.local/state/bench}/lock" python3 bench/run.py run --arm <braço> --tier long --model <modelo> --budget-usd <teto> --jobs 1 --out <dir>`.
+- **Braços**: o controle é `nycode`; `nycode-mcp-hybrid` já existe (decisão de 2026-11-25 sobre
+  `NYCODE_MCP_TOOL_SEARCH`) e é medido com o caso MCP. Um braço por flag de contexto, nunca duas flags no mesmo
+  braço: `nycode-compact-reuse` (`NYCODE_COMPACT_CACHE_REUSE=1`, hoje o padrão), `nycode-compact-1m`
+  (`NYCODE_COMPACT_AT=1000000`, a compactação do `main` antes de F-08), `nycode-prune-server` (`NYCODE_MICROCOMPACT=server`), `nycode-microcompact`
+  (`NYCODE_MICROCOMPACT=1`), `nycode-shake` (`NYCODE_SHAKE=1`), `nycode-prune-results`
+  (`NYCODE_EXP_PRUNE_TOOL_RESULTS=1`), `nycode-compact-150k` (`NYCODE_COMPACT_AT=150000`) e `nycode-bash-minimize`
+  (`NYCODE_BASH_MINIMIZE=1`).
+- **Custo**: `est_cost_usd = 0,50` por execução (média das 9 execuções de controle pilotadas em 2026-12-01, de
+  US$ 0,06 a 0,84, com `claude-sonnet-5-5`). Um braço inteiro (9 casos, `k = 3`) estima US$ 13,50 pelo `--dry-run`.
+  O custo de cada execução inclui a chamada de resumo da compactação.
+- **Compare tokens, não só custo, ou intercale os braços**: a sessão guardada é idêntica entre braços e execuções,
+  então quem roda depois, dentro de 5 minutos, lê do cache do provedor o que o anterior escreveu e sai mais barato
+  sem mérito.
+- **Métricas** (exploratórias, `bench/metrics/README.md`): token-turnos, prompt máximo e mediano, chamadas repetidas
+  (proxy de reidratação) e leituras de ponteiro.
+- **Limite conhecido**: a sessão bifurcada fica em disco, fora do repositório do caso. Num piloto com
+  `NYCODE_COMPACT_AT=150000` o agente a achou com `grep` em `/tmp` depois da compactação e recuperou as cartas dali.
+  Leia a transcrição antes de concluir que um resumo "preservou" os dados.
+- **Regenerar os casos**: `python3 bench/suites/long/_gen/longgen.py --write` (semente fixa); um teste prova que os
+  arquivos versionados são exatamente a saída do gerador. Depois rode
+  `python3 bench/suites/check_oracles.py --suite long`.
+
+## s3 na V2 do SWE-bench Pro (achado Q-03, 2026-12-01)
+
+- Por que mudou: a OpenAI retirou em 2026-07-08 a recomendação do SWE-bench Pro v1 (cerca de 30% das 731 tarefas públicas
+  quebradas: <https://openai.com/index/separating-signal-from-noise-coding-evaluations/>). A Scale publicou a V2 em 2026-09-22
+  (`v2.0.0` de `scaleapi/SWE-bench_Pro-os`: 642 tarefas, 89 retiradas, 529 enunciados reescritos). O gate de release da V2
+  (`v2/GATE.md`) dá `oracle` 642/642 resolvidas e patch vazio 0/642. A `s3` está no tier `full`, nunca no gate de PR, e nunca foi
+  pilotada: nenhuma referência guardada depende dela.
+- O registro do Harbor só tem a v1 (`harbor datasets list --legacy --json`, Harbor 0.27.0: `swebenchpro`, versão `1.0`, 731
+  tarefas; o adaptador <https://github.com/harbor-framework/harbor/tree/main/adapters/swebenchpro> diz "731 instances"). A Scale
+  distribui a V2 como diretórios de tarefa do Harbor em `v2/tasks/` ("each shipped here as a self-contained Harbor task directory",
+  `v2/README.md`), que o Harbor roda por caminho (`harbor run -p v2/tasks`).
+- Como a `s3` lê a V2: `dataset = "git+https://github.com/scaleapi/SWE-bench_Pro-os@66f92766...#v2/tasks"` (commit da tag
+  `v2.0.0`). `bench/harbor/datasets.py` clona esse commit uma vez em `~/.cache/nycode-bench/datasets/<commit>`
+  (`BENCH_DATASETS_DIR` muda o lugar) e passa `-p` ao Harbor; o commit fixa o conteúdo, então tag movida ou force-push não
+  muda o que a suíte roda. O `--dry-run` não clona.
+- Tarefas: as 20 de antes, menos a que a V2 retirou (`instance_ansible__ansible-1b70260d...`, reservada), mais
+  `instance_navidrome__navidrome-d21932bd...`, também reservada (seis reservadas mantidas). Sorteio: o mesmo da lista original,
+  `random.Random(20261113).sample(sorted(731 tarefas), n)`; com `n` maior os 20 primeiros não mudam, e a 21ª sorteada é a primeira
+  presente na V2. As 20 estão no `oracle` 642/642 da Scale; a substituta também foi validada aqui com `-a oracle` (ver
+  `docs/audits/qualidade-harness-2026-12-01/implementacao.md`, B4).
+- Rede: cada `task.toml` da V2 pede a fase do agente sem rede (`[agent] network_mode = "no-network"`); vale quando o ambiente do
+  Harbor aplica isso. A Scale avalia em Modal; aqui o ambiente padrão é Docker local.
+- Exclusão: `tasks/swebenchpro.excluded.json` continua com a tarefa da v1 em que o `oracle` falhava; ela não está entre as 20 e
+  só pesa numa rodada sobre o conjunto inteiro.
 
 ## Placar do objetivo
 

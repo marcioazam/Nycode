@@ -2,7 +2,9 @@ import {
 	type Api,
 	type AssistantMessage,
 	type AssistantMessageEventStream,
+	evaluateCacheWarming,
 	getCacheWarmingDelayMs,
+	getIdleContinuationProbability,
 	getPromptCacheTtlMs,
 	isCacheWarmingReplayable,
 	type Model,
@@ -257,6 +259,44 @@ describe("cache warming", () => {
 		});
 		await vi.advanceTimersByTimeAsync(270_000);
 		expect(unavailable.calls).toHaveLength(0);
+	});
+
+	it("takes the idle chance of continuation from the time since the request", () => {
+		expect([0, 270_000, 419_999].map(getIdleContinuationProbability)).toEqual([0.3, 0.3, 0.3]);
+		expect([420_000, 540_000, 689_999].map(getIdleContinuationProbability)).toEqual([0.2, 0.2, 0.2]);
+		expect([690_000, 810_000, 3_600_000].map(getIdleContinuationProbability)).toEqual([0.15, 0.15, 0.15]);
+		const chance = (sinceRequestMs?: number) =>
+			evaluateCacheWarming(adaptiveModel, 200_000, "idle", sinceRequestMs).continuationProbability;
+		expect([chance(270_000), chance(540_000), chance(810_000)]).toEqual([0.3, 0.2, 0.15]);
+		// A caller that does not say how long the session has been idle keeps the constant estimate.
+		expect(chance()).toBe(0.15);
+	});
+
+	// Context-economy audit A6.1: measured on settled turns, a request follows the first idle refresh 33% of the
+	// time and the second 21%, against the 15% the warmer assumed for every refresh.
+	it("refreshes a mid-size prompt at the first two idle slots, where a request is likelier", async () => {
+		vi.useFakeTimers();
+		const { cacheRead, cacheWrite } = adaptiveModel.cost;
+		const savingsPerToken = (probability: number) => (probability * (cacheWrite - cacheRead) - cacheRead) / 1e6;
+		// Pays at a 20% chance of continuation, not at 15%.
+		const promptTokens = Math.ceil(0.05 / savingsPerToken(0.2)) + 1_000;
+		expect(promptTokens * savingsPerToken(0.15)).toBeLessThan(0.05);
+
+		const runtime = fakeRuntime({ branch: branchWithPrompt(promptTokens) });
+		runtime.warmer.start(request(), current);
+		runtime.warmer.onAgentSettled();
+		await vi.advanceTimersByTimeAsync(270_000);
+		expect(runtime.calls).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(270_000);
+		expect(runtime.calls).toHaveLength(2);
+		// The third refresh, 13.5 minutes after the request, is back at the 15% estimate.
+		await vi.advanceTimersByTimeAsync(270_000);
+		expect(runtime.calls).toHaveLength(2);
+		expect(runtime.warmer.status).toMatchObject({
+			state: "inactive",
+			reason: "expected savings below threshold",
+			decision: { continuationProbability: 0.15 },
+		});
 	});
 
 	it("stops for unsupported requests, context changes, and mode changes", async () => {

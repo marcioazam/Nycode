@@ -114,6 +114,35 @@ for (const [id, entrada, rotulo, titulo, acao] of TABELA) {
 	});
 }
 
+// Provider failures seen in diag.jsonl (2026-11-23..12-02) that fell to "falha no nycode · /bug relata ao nycode".
+const DO_PROVEDOR: Array<[string, string]> = [
+	["limite", "Codex error: The usage limit has been reached"],
+	[
+		"limite",
+		'Devin rejected the client version ("Your Windsurf version is out of date."). With the Devin CLI identity this usually means the daily or weekly quota is exceeded.',
+	],
+	["limite", "Antigravity quota exceeded: the model path refused requests with HTTP 429 RESOURCE_EXHAUSTED"],
+	[
+		"pedido",
+		"This request was blocked as it seems to violate Anthropic's Terms of Service restrictions on reverse engineering",
+	],
+	[
+		"pedido",
+		"Devin rejected the request as invalid (invalid_argument). Server said: There is an issue with this request",
+	],
+	[
+		"pedido",
+		"Google allows the personal Google login (oauth-personal) only as a thin client: a person typing each prompt",
+	],
+	["fora", "Devin stream stalled for 120s (timeout)"],
+	["fora", "Devin service temporarily unavailable (server error): Devin did not answer within 60s (timeout)."],
+	["fora", "Antigravity ACP session/prompt timed out: no progress for 600000ms"],
+];
+for (const [id, entrada] of DO_PROVEDOR)
+	test(`falha do provedor não é falha no nycode: ${entrada.slice(0, 40)}`, () => {
+		assert.equal(causa(entrada).id, id);
+	});
+
 test("status HTTP vence palavra-chave", () => {
 	assert.equal(causa("429 network").id, "limite");
 });

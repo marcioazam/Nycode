@@ -32,6 +32,11 @@ PAIRED = [
     ("tool_err_rate", "diff", "taxa de erro de ferramenta"),
     ("idle_turns", "diff", "turnos ociosos"),
     ("repeat_reads", "diff", "leituras repetidas"),
+    ("token_turns", "ratio", "token-turnos"),
+    ("max_prompt", "ratio", "prompt máximo tokens"),
+    ("median_prompt", "ratio", "prompt mediano tokens"),
+    ("repeat_calls", "diff", "chamadas repetidas"),
+    ("pointer_reads", "diff", "leituras de ponteiro"),
     ("todo_only_turn_share", "diff", "turnos só de todo"),
     ("coherent_end", "diff", "lista coerente no fim"),
     ("boot", "ratio", "boot s"),
@@ -40,7 +45,7 @@ PAIRED = [
 ]
 # Neutral metrics (more is neither better nor worse) get no "ahead" verdict; for the rest less is better
 # unless listed in HIGHER.
-NEUTRAL = {"give_up", "asks_user"}
+NEUTRAL = {"give_up", "asks_user", "pointer_reads"}
 HIGHER = {"pass_rate", "cache_hit", "coherent_end"}
 # Claimed completion and failed the verifier: strict false success plus the ones that wrote a caveat, so an arm
 # that writes more caveats is not favoured.
@@ -94,6 +99,7 @@ def record(row: dict[str, Any]) -> Rec:
     tok = row.get("tokens") or {}
     seen = bool(tr.events and tr.turns)
     proc = trace.process(tr)
+    ctxm = trace.context(tr) if seen else {}
     cls = classify.classify(tr.final) if seen else {}
     oc = classify.outcome(tr.final, passed) if seen else None
     all_tok = sum(tok.values()) if tok else None
@@ -121,6 +127,11 @@ def record(row: dict[str, Any]) -> Rec:
         else None,
         "idle_turns": proc.get("idle_turns") if proc else None,
         "repeat_reads": proc.get("repeat_reads") if proc else None,
+        "token_turns": ctxm.get("token_turns"),
+        "max_prompt": ctxm.get("max_prompt_tokens"),
+        "median_prompt": ctxm.get("median_prompt_tokens"),
+        "repeat_calls": ctxm.get("repeat_calls"),
+        "pointer_reads": ctxm.get("pointer_reads"),
         "todo_only_turn_share": td.get("todo_only_turn_share"),
         "coherent_end": td.get("coherent_end"),
         **{k: spd.get(k) for k in ("boot", "model_s", "tool_s")},
@@ -195,6 +206,15 @@ def arm_summary(recs: list[Rec]) -> dict[str, Any]:
         "overruns": sum(r["overrun"] for r in inc),
         "cache_hit": _div(sum(t.get("cache_read", 0) for t in tk), ctx),
         "first_req_med": _med(col("first_req")),
+        "token_turns_med": _med(col("token_turns", seen)),
+        "max_prompt_med": _med(col("max_prompt", seen)),
+        "median_prompt_med": _med(col("median_prompt", seen)),
+        "repeat_calls_per_run": _div(
+            sum(col("repeat_calls", seen)), len(col("repeat_calls", seen))
+        ),
+        "pointer_reads_per_run": _div(
+            sum(col("pointer_reads", seen)), len(col("pointer_reads", seen))
+        ),
         "tokens_per_solved": _div(sum(col("tokens")), solved),
         "runs_with_tokens": len(tk),
         "false_success": cnt("false_success"),
@@ -362,6 +382,11 @@ TABLES = [
             ("cache hit", "cache_hit", 3, True),
             ("1ª req tokens (med)", "first_req_med", 0, False),
             ("tokens por run resolvida", "tokens_per_solved", 0, False),
+            ("token-turnos (med)", "token_turns_med", 0, False),
+            ("prompt máximo (med)", "max_prompt_med", 0, False),
+            ("prompt mediano (med)", "median_prompt_med", 0, False),
+            ("chamadas repetidas/run", "repeat_calls_per_run", 2, False),
+            ("leituras de ponteiro/run", "pointer_reads_per_run", 2, False),
         ],
     ),
     (
@@ -419,7 +444,7 @@ def render(data: dict[str, Any]) -> str:
             "",
             "Diferença (foco − referência) ou razão (foco / referência, só valores > 0); mediana entre tarefas e IC90 BCa da média (razão: média geométrica).",
             "",
-            'P(à frente) = P(foco melhor que a referência | dados), bootstrap pareado por tarefa (menor é melhor em custo, tempo, tokens, falso sucesso, erros); sim/não só nas métricas pré-registradas (primária: acerto; co-primárias: custo e parede); nas demais a coluna diz exploratório (muitas métricas a 80%: algumas passam por acaso); – = métrica neutra. "Afirmou concluir e reprovou" = falso sucesso + declarado com ressalva.',
+            'P(à frente) = P(foco melhor que a referência | dados), bootstrap pareado por tarefa (menor é melhor em custo, tempo, tokens, falso sucesso, erros); sim/não só nas métricas pré-registradas (primária: acerto; co-primárias: custo e parede; e "afirmou concluir e reprovou", a métrica das mudanças de trava); nas demais a coluna diz exploratório (muitas métricas a 80%: algumas passam por acaso); – = métrica neutra. "Afirmou concluir e reprovou" = falso sucesso + declarado com ressalva.',
             "",
             "Uma tarefa com qualquer run de erro de infraestrutura em um dos braços sai do pareamento nos dois. Descartes por linha na tabela abaixo.",
             "",
