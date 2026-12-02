@@ -88,6 +88,7 @@ function pickEnvNonBlank(
 	return undefined;
 }
 
+/** Accepts HTTP(S) and SOCKS5 proxy URLs; other schemes warn (credentials redacted) and fall back to direct. */
 function acceptHttpProxyUrl(sourceName: string, rawValue: string, warnings: string[]): string | undefined {
 	let parsed: URL;
 	try {
@@ -99,6 +100,13 @@ function acceptHttpProxyUrl(sourceName: string, rawValue: string, warnings: stri
 	const proto = parsed.protocol.toLowerCase();
 	if (proto === "http:" || proto === "https:") {
 		return parsed.toString();
+	}
+	// undici's Socks5ProxyAgent takes `socks5:`/`socks:` only and always sends the target as a domain (socks5h semantics).
+	if (proto === "socks5:" || proto === "socks:") {
+		return parsed.toString();
+	}
+	if (proto === "socks5h:") {
+		return parsed.toString().replace(/^socks5h:/i, "socks5:");
 	}
 	warnings.push(
 		`Ignoring unsupported proxy scheme "${proto.replace(/:$/, "")}" in ${sourceName} (${redactProxyUrl(rawValue)}); falling back to direct connection`,
