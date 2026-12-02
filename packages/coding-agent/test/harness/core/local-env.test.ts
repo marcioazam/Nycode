@@ -41,6 +41,14 @@ posix("loadLocalEnv", () => {
 		expect(warnings).toEqual([]);
 	});
 
+	it("accepts NYCODE_EFFORT_ESCALATE_AFTER, which the settings resolver then reads", () => {
+		write("NYCODE_EFFORT_ESCALATE_AFTER=2\n");
+		load();
+		expect(env).toEqual({ NYCODE_EFFORT_ESCALATE_AFTER: "2" });
+		expect(warnings).toEqual([]);
+		expect(resolveNycodeSettings({}, env).harness.effortSandwich.escalateAfter).toBe(2);
+	});
+
 	it("accepts mode 0400", () => {
 		write("NYCODE_BYPASS_PERMISSIONS=1\n", 0o400);
 		load();

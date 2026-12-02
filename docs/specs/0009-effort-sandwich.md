@@ -42,6 +42,31 @@ duas rodadas ficaram NOT_VERIFIED por `AgentSetupTimeoutError` (apt lento do Ubu
 extra do 1º turno não se paga em tarefa fácil; ligar por padrão exigiria trocar o critério de custo do gate por US$/acerto,
 decisão do dono, não deste PR.
 
+## Escalada após falha (`harness.effortSandwich.escalateAfter`)
+
+Estado: desligada (padrão 0) e **não medida**: nenhum A/B rodou. Fica desligada até um A/B mostrar acerto igual ou
+maior e custo por tarefa resolvida menor.
+
+Motivo: o sanduíche paga `high` em toda tarefa, inclusive nas que passam de primeira. Subir o esforço só depois de
+uma falha verificada não gasta nada nessas (`docs/audits/engenharia-harness-pesquisa/fontes-web.md`, Tópico 2).
+
+Contrato, com `escalateAfter = N > 0` (`NYCODE_EFFORT_ESCALATE_AFTER`, inteiro >= 0, aceita em `local.env`), na mesma
+sessão headless de topo do sanduíche:
+
+1. checagem é um resultado de `bash` cujo comando o `isCheckCommand` do `completion-gate` reconhece; falha é o
+   resultado com `isError`;
+2. cada checagem que falha soma 1 à contagem, a que passa zera; outros comandos e outras ferramentas não mexem nela;
+3. enquanto a contagem for >= N, o `turn_start` põe `high`; depois de uma checagem que passa, o turno seguinte volta
+   ao que a extensão pediria sem a escalada (o nível inicial, ou o do sanduíche se `enabled` também estiver ligado);
+4. nível inicial `high`, `xhigh` ou `max` nunca muda; TUI, RPC e subagentes não mudam;
+5. funciona com `enabled` desligado; com os dois desligados nenhum handler é registrado.
+
+Limites conhecidos da escalada:
+
+- `comando | tail` devolve o status do `tail`, então a falha some e não conta (o mesmo limite do `completion-gate`).
+- Cada troca de nível regrava o cache das mensagens uma vez (o cache de prompt depende da configuração de
+  raciocínio); por isso o gatilho é só a falha, e não cada turno.
+
 ## Limites conhecidos
 
 - O ganho vem de poucas tarefas (install-windows 3/3 × 0/3, mteb-leaderboard 3/3 × 1/3, video-processing 2/3 × 0/3);

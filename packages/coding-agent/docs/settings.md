@@ -218,7 +218,7 @@ These keys only exist, validate, and are read here; the built-in extensions that
 
 Nycode reads `~/.nycode/agent/local.env` (the agent directory; `NYCODE_LOCAL_ENV` names another file) at startup, before it reads any other variable (D-52). The file is `KEY=VALUE` lines, `#` comments, no `export`, no quoting rules beyond one pair of matching quotes around a value. Values are literal: nothing is expanded or evaluated. Only these keys are read; any other line is ignored with a `local.env:<n> ignored` warning on stderr:
 
-`NYCODE_BYPASS_PERMISSIONS`, `NYCODE_COMPACT_AT`, `PONYTAIL_QUIET_STARTUP`, `NYCODE_SUBAGENT_RESPAWN`, `NYCODE_EFFORT_SANDWICH`, `NYCODE_EFFORT_SANDWICH_TURNS`.
+`NYCODE_BYPASS_PERMISSIONS`, `NYCODE_COMPACT_AT`, `PONYTAIL_QUIET_STARTUP`, `NYCODE_SUBAGENT_RESPAWN`, `NYCODE_EFFORT_SANDWICH`, `NYCODE_EFFORT_SANDWICH_TURNS`, `NYCODE_EFFORT_ESCALATE_AFTER`.
 
 The file must belong to you and have mode `0600` or `0400`; otherwise nothing is loaded and a warning says why (not checked on Windows). A variable already set in the real environment wins over the file; the file wins over `settings.json`, like any `NYCODE_*` variable. A missing file is fine. Precedence, highest first: the real environment, then `local.env`, then `settings.json`, then the default.
 

@@ -18,6 +18,7 @@ export const LOCAL_ENV_KEYS: ReadonlySet<string> = new Set([
 	"NYCODE_SUBAGENT_RESPAWN",
 	"NYCODE_EFFORT_SANDWICH",
 	"NYCODE_EFFORT_SANDWICH_TURNS",
+	"NYCODE_EFFORT_ESCALATE_AFTER",
 ]);
 
 export function localEnvPath(agentDir: string, env: NodeJS.ProcessEnv = process.env): string {
