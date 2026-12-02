@@ -108,6 +108,28 @@ describe("Finding 26: Skill frontmatter parity & formatSkillsForPrompt budget", 
 		const stripped = headlessFloor(payload, "HEADLESS") as { system: Array<{ text: string }> };
 		expect(stripped.system[0].text.trim()).toBe("");
 	});
+
+	const manySkills = (count: number, descChars: number): Skill[] =>
+		Array.from({ length: count }, (_, i) => ({
+			name: `skill-${i}`,
+			description: `Detailed description ${i}: ${"x".repeat(descChars)}`,
+			filePath: `/repo/skills/skill-${i}/SKILL.md`,
+			baseDir: `/repo/skills/skill-${i}`,
+			sourceInfo: createSyntheticSourceInfo(`/repo/skills/skill-${i}/SKILL.md`, { source: "test" }),
+			disableModelInvocation: false,
+		}));
+	const entriesOf = (formatted: string): string[] => formatted.match(/<skill>[\s\S]*?<\/skill>/g) ?? [];
+
+	// Context-economy audit F-01: a skill listed without its path cannot be opened with `read`.
+	it("keeps the location of every skill when a read-loaded catalog is over budget", () => {
+		const entries = entriesOf(formatSkillsForPrompt(manySkills(48, 180), "read"));
+
+		expect(entries).toHaveLength(48);
+		for (const entry of entries) expect(entry).toContain("<location>");
+		const described = entries.filter((entry) => entry.includes("<description>")).length;
+		expect(described).toBeGreaterThan(0);
+		expect(described).toBeLessThan(48);
+	});
 });
 
 describe("Finding 26: unified skill tool, TurnOverride, NYCODE_SKILL_DIR, context: fork, paths:", () => {

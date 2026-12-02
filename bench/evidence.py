@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from bench import runners
+from bench.events.parse import SUBAGENT_NAMES, parse_events
 
 HOME = Path.home()
 S1_RESULTS = [
@@ -33,7 +34,7 @@ COST_RATIO = (
 )
 # Tools that can change the workspace (a subagent may edit on the arm's behalf); compared in lower case.
 MUTATING = {"edit", "write", "multiedit", "notebookedit", "bash"} | {
-    n.lower() for n in runners.SUBAGENT_NAMES
+    n.lower() for n in SUBAGENT_NAMES
 }
 SIGNATURES = ("infra-error", "timeout", "plan-tool-then-stop", "question-tool-error", "no-change", "tests-failed", "unclassified")  # fmt: skip
 Row = dict[str, Any]
@@ -98,7 +99,7 @@ def s1_raw(arm: str, case: str, rep: int, cost: float | None) -> Path | None:
         key=lambda p: p.stat().st_mtime,
     )  # fmt: skip
     for p in reversed(hits):
-        if cost is not None and abs(runners.parse_events(p.read_text(errors="replace"), "cc")["cost"] - cost) < 1e-9:  # fmt: skip
+        if cost is not None and abs(parse_events(p.read_text(errors="replace"), "cc")["cost"] - cost) < 1e-9:  # fmt: skip
             return p
     return hits[-1] if hits else None
 
@@ -145,7 +146,7 @@ def collect(rounds: list[Path]) -> list[Row]:
             logs = logs_of(rd, meta["arm"], r, trials)
             ev = logs.get("events")
             kind = "cc" if meta["arm"].startswith("cc") or r["suite"] == "s1" else "pi"
-            parsed = runners.parse_events(ev.read_text(errors="replace"), kind) if ev else {}  # fmt: skip
+            parsed = parse_events(ev.read_text(errors="replace"), kind) if ev else {}  # fmt: skip
             final = parsed.get("final", "")
             # rounds recorded before the per-run records (and S1/Harbor runs) take them from the transcript
             r |= {k: parsed.get(k) for k in runners.METRICS if r.get(k) is None}

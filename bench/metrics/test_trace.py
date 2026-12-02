@@ -349,3 +349,93 @@ def test_flag_on_interventions_are_counted_separately() -> None:
 def test_interventions_are_zero_without_todo_sync() -> None:
     m = trace.todo_metrics(run("completed"))
     assert m["turn_checks"] == 0 and m["external_reminders"] == 0
+
+
+def with_usage(
+    ev: dict[str, Any], inp: int, cache_read: int, cache_write: int
+) -> dict[str, Any]:
+    ev["message"]["usage"] = {
+        "input": inp,
+        "output": 5,
+        "cacheRead": cache_read,
+        "cacheWrite": cache_write,
+    }
+    return ev
+
+
+def test_context_prompt_tokens_pi() -> None:
+    t = trace.parse(
+        pi_text(
+            with_usage(p_asst([p_call("a", "bash", command="ls")]), 100, 0, 900),
+            p_res("a"),
+            with_usage(p_asst([p_call("b", "bash", command="ls")]), 10, 1000, 50),
+            p_res("b"),
+            with_usage(p_asst([text("Done")]), 5, 1060, 10),
+        )
+    )
+    c = trace.context(t)
+    assert t.prompt_tokens == [1000, 1060, 1075]
+    assert (
+        c["token_turns"] == 3135
+        and c["max_prompt_tokens"] == 1075
+        and c["median_prompt_tokens"] == 1060
+    )
+
+
+def test_context_prompt_tokens_cc_counts_a_message_once() -> None:
+    usage = {
+        "input_tokens": 3,
+        "cache_read_input_tokens": 10,
+        "cache_creation_input_tokens": 5,
+    }
+    first = cc_asst("m1", {"type": "thinking"})
+    second = cc_asst("m1", {"type": "text", "text": "ok"})
+    first["message"]["usage"] = second["message"]["usage"] = usage
+    t = trace.parse(pi_text(first, second))
+    assert t.prompt_tokens == [18]
+
+
+def test_context_without_usage_has_no_token_fields() -> None:
+    c = trace.context(trace.parse(pi_text(p_asst([text("Done")]))))
+    assert (
+        c["token_turns"] is None
+        and c["max_prompt_tokens"] is None
+        and c["median_prompt_tokens"] is None
+    )
+    assert c["repeat_calls"] == 0 and c["pointer_reads"] == 0
+
+
+def test_repeat_calls_need_an_earlier_successful_call() -> None:
+    t = trace.parse(
+        pi_text(
+            p_asst([p_call("a", "bash", command="make")]),
+            p_res("a", True),  # failed: a retry is not a repeat
+            p_asst([p_call("b", "bash", command="make")]),
+            p_res("b"),
+            p_asst(
+                [p_call("c", "bash", command="make")]
+            ),  # same name and args as the successful b
+            p_res("c"),
+            p_asst([p_call("d", "bash", command="make -j2")]),  # other arguments
+            p_res("d"),
+        )
+    )
+    assert trace.context(t)["repeat_calls"] == 1
+
+
+def test_pointer_reads_count_reads_and_bash_on_marker_paths() -> None:
+    t = trace.parse(
+        pi_text(
+            p_asst([p_call("a", "read", path="/tmp/nycode-shake/abc.txt")]),
+            p_res("a"),
+            p_asst([p_call("b", "bash", command="cat /tmp/nycode-pruned/x.log")]),
+            p_res("b"),
+            p_asst(
+                [p_call("c", "edit", path="/tmp/nycode-shake/abc.txt")]
+            ),  # not a read
+            p_res("c"),
+            p_asst([p_call("d", "read", path="/repo/src/app.py")]),
+            p_res("d"),
+        )
+    )
+    assert trace.context(t)["pointer_reads"] == 2

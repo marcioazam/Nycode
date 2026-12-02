@@ -3,6 +3,7 @@ speed metrics read from it. Both formats parse into the same Trace; fields a for
 
 import json
 import re
+import statistics
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +25,13 @@ BASH_WRITE = re.compile(
 SLEEP = re.compile(r"\bsleep\s+(\d+(?:\.\d+)?)\s*([smh]?)\b")
 LONG_SLEEP_S = 60.0
 _NOISE = ('{"type":"message_update"', '{"type":"tool_execution_update"')
+# Paths that the shake and prune mechanisms leave in place of removed tool output (core/compaction).
+POINTER_MARKERS = ("nycode-shake", "nycode-pruned")
+# usage keys that count as prompt tokens: pi (nycode) names, then Claude Code names.
+_PROMPT_KEYS = (
+    ("input", "cacheRead", "cacheWrite"),
+    ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"),
+)
 
 
 @dataclass
@@ -48,6 +56,8 @@ class Trace:
     model_iv: list[tuple[float, float]] = field(default_factory=list)
     tool_s: list[float] = field(default_factory=list)
     events: int = 0
+    # input + cache read + cache write of each model call, in order; empty when the transcript carries no usage
+    prompt_tokens: list[int] = field(default_factory=list)
 
     @property
     def calls(self) -> list[Call]:
@@ -62,6 +72,16 @@ def _blocks(content: Any) -> list[dict[str, Any]]:
     return (
         [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
     )
+
+
+def _prompt_tokens(usage: Any) -> int | None:
+    """Prompt size of one model call from its usage block; None when the block has no token record."""
+    if not isinstance(usage, dict):
+        return None
+    for keys in _PROMPT_KEYS:
+        if any(k in usage for k in keys):
+            return sum(int(usage.get(k) or 0) for k in keys)
+    return None
 
 
 def _fill(turn: Turn, blocks: list[dict[str, Any]], by_id: dict[str, Call]) -> None:
@@ -107,6 +127,8 @@ def parse(text: str) -> Trace:
             ts, d = m.get("timestamp"), m.get("durationMs")
             if ts is not None and d is not None:
                 tr.model_iv.append((int(ts) / 1e3, int(ts) / 1e3 + d / 1e3))
+            if (n := _prompt_tokens(m.get("usage"))) is not None:
+                tr.prompt_tokens.append(n)
             t = Turn()
             _fill(t, _blocks(m.get("content")), by_id)
             if t.text or t.calls:
@@ -122,6 +144,8 @@ def parse(text: str) -> Trace:
             if mid not in cc_turns:
                 cc_turns[mid] = Turn()
                 tr.turns.append(cc_turns[mid])
+                if (n := _prompt_tokens(m.get("usage"))) is not None:
+                    tr.prompt_tokens.append(n)
             _fill(cc_turns[mid], _blocks(m.get("content")), by_id)
         elif kind == "user":
             for b in _blocks(m.get("content")):
@@ -173,6 +197,33 @@ def process(tr: Trace) -> dict[str, int]:
         "idle_turns": sum(not t.calls for t in tr.turns[:-1]),
         "repeat_reads": repeats,
         "long_sleeps": long_sleeps,
+    }
+
+
+def context(tr: Trace) -> dict[str, float | int | None]:
+    """Context-size metrics of one run (exploratory, not pre-registered).
+
+    token_turns: sum over model calls of input + cache read + cache write; max_prompt_tokens and
+    median_prompt_tokens: the largest and median prompt of the run. repeat_calls: tool calls with the same tool name
+    and arguments as an earlier successful call of the run (a proxy for rehydration after content was removed; a
+    write in between does not reset it, unlike repeat_reads). pointer_reads: read or bash calls whose arguments name
+    a path with `nycode-shake` or `nycode-pruned`. The token fields are None without usage in the transcript."""
+    ok: set[tuple[str, str]] = set()
+    repeats = pointer_reads = 0
+    for c in tr.calls:
+        key = (c.name.lower(), json.dumps(c.args, sort_keys=True, default=str))
+        repeats += key in ok
+        if c.error is False:
+            ok.add(key)
+        if key[0] in ("read", "bash") and any(m in key[1] for m in POINTER_MARKERS):
+            pointer_reads += 1
+    pt = tr.prompt_tokens
+    return {
+        "token_turns": sum(pt) if pt else None,
+        "max_prompt_tokens": max(pt) if pt else None,
+        "median_prompt_tokens": statistics.median(pt) if pt else None,
+        "repeat_calls": repeats,
+        "pointer_reads": pointer_reads,
     }
 
 
