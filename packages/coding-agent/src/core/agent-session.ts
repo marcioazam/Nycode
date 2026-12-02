@@ -83,6 +83,7 @@ import { processImage } from "../utils/image-process.ts";
 import { writeOutputFile } from "../utils/output-files.ts";
 import { stripInvisibleChars } from "../utils/sanitize-invisible.ts";
 import { sleep } from "../utils/sleep.ts";
+import { capToolResultContent } from "../utils/tool-result-cap.ts";
 import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
@@ -123,6 +124,7 @@ import {
 	microcompactTrigger,
 	planMicrocompact,
 } from "./compaction/microcompact.ts";
+import { effectiveContextWindow, OBSERVED_CEILING_ENTRY, planObservedCeiling } from "./compaction/observed-ceiling.ts";
 import { CompactionPrecompute } from "./compaction/precompute.ts";
 import { getSessionCompactAt } from "./compaction/session-limit.ts";
 import {
@@ -1078,7 +1080,11 @@ export class AgentSession {
 			: undefined;
 
 		const effectiveIsError = hookResult?.isError ?? isError;
-		const hookedContent = hookResult?.content ?? result.content ?? [];
+		const rawContent = hookResult?.content ?? result.content ?? [];
+		// nycode: K13 central cap for extension/MCP tool results, after the extension hooks. Nested calls feed
+		// scripts that parse the text, so only the model-facing top-level result is capped.
+		const hookedContent =
+			parentToolCallId === undefined ? await capToolResultContent(toolCall.name, rawContent) : rawContent;
 		// nycode: K8 timeout hint as its own block, after the extension hooks (parity with the pre-migration Nycode extension)
 		const hinted = withTimeoutHint(toolCall.name, effectiveIsError, hookedContent);
 		const loopNote =
@@ -1093,7 +1099,7 @@ export class AgentSession {
 			...(resizeOptions ? { resizeOptions } : {}),
 		});
 
-		if (!hookResult && normalizedContent === hookedContent) {
+		if (!hookResult && normalizedContent === rawContent) {
 			return undefined;
 		}
 
@@ -1153,9 +1159,18 @@ export class AgentSession {
 		const settings = this.settingsManager.getCompactionSettings(this.model);
 		return shouldCompact(
 			estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens,
-			this._compactionWindow(model.contextWindow, settings.reserveTokens),
+			this._compactionWindow(effectiveContextWindow(this.sessionManager.getBranch(), model), settings.reserveTokens),
 			settings,
 		);
+	}
+
+	/** K12: remember the token count of a request the provider rejected below the model's declared window. */
+	private _recordObservedCeiling(model: Model<any>, projection: SessionProjection): void {
+		const branch = this.sessionManager.getBranch();
+		const data = planObservedCeiling(branch, model, estimateProjectedContextTokens(projection, branch).tokens);
+		if (!data) return;
+		const entry = this.sessionManager.getEntry(this.sessionManager.appendCustomEntry(OBSERVED_CEILING_ENTRY, data));
+		if (entry) this._emit({ type: "entry_appended", entry });
 	}
 
 	/**
@@ -1862,6 +1877,10 @@ export class AgentSession {
 			}
 		}
 
+		// nycode: K02 entries appended after the last request of a run (final assistant message) would otherwise
+		// stay in the page cache until the next prompt or dispose(); fsync once per run.
+		if (event.type === "agent_end") this.sessionManager.flush();
+
 		// A turn ends after its assistant message and every tool result has been appended,
 		// so this is the first point in the run where a context-only custom message can be
 		// inserted without landing between a tool call and its result. Flushing after the
@@ -2175,7 +2194,11 @@ export class AgentSession {
 
 	/** Current model (may be undefined if not yet selected) */
 	get model(): Model<any> | undefined {
-		return this.agent.state.model;
+		const model = this.agent.state.model;
+		// The agent keeps a placeholder model ("unknown") when no model was resolved, e.g. a resumed session whose
+		// model is gone; callers and the send guards treat that as no model.
+		// Tests also clear the state model to undefined.
+		return model?.provider === "unknown" && model.api === "unknown" ? undefined : model;
 	}
 
 	/** Current thinking level */
@@ -3006,7 +3029,7 @@ export class AgentSession {
 	async completeSideQuestion(question: string, options?: { signal?: AbortSignal }): Promise<AssistantMessage> {
 		const model = this.model;
 		if (!model) {
-			throw new Error(formatNoModelSelectedMessage());
+			throw new Error(formatNoModelSelectedMessage(this._modelRuntime.getAvailableSnapshot().length > 0));
 		}
 
 		const projection = this.sessionManager.buildSessionProjection();
@@ -3205,7 +3228,7 @@ export class AgentSession {
 
 		// Validate model
 		if (!this.model) {
-			throw new Error(formatNoModelSelectedMessage());
+			throw new Error(formatNoModelSelectedMessage(this._modelRuntime.getAvailableSnapshot().length > 0));
 		}
 
 		const hasConfiguredAuth =
@@ -4086,7 +4109,7 @@ export class AgentSession {
 		try {
 			const model = this.model;
 			if (!model) {
-				throw new Error(formatNoModelSelectedMessage());
+				throw new Error(formatNoModelSelectedMessage(this._modelRuntime.getAvailableSnapshot().length > 0));
 			}
 
 			const settings = this.settingsManager.getCompactionSettings(model);
@@ -4333,6 +4356,9 @@ export class AgentSession {
 			sameModel &&
 			((explicitOverflow && assistantRetainedForExplicitRecovery) ||
 				(assistantUsageMatchesProjection && isContextOverflow(assistantMessage, contextWindow)));
+		if (explicitOverflow && assistantRetainedForExplicitRecovery && messageModel) {
+			this._recordObservedCeiling(messageModel, currentProjection);
+		}
 		const recoverableLength =
 			sameModel && assistantIsProjected && isRecoverableLength(assistantMessage, messageModel.maxTokens);
 		if (contextOverflow || recoverableLength) {
@@ -4431,7 +4457,8 @@ export class AgentSession {
 		if (contextTokens <= this._compactionLimit()) this._limitOutOfReach = false;
 		else if (this._limitReachPending) this._limitOutOfReach = true;
 		this._limitReachPending = false;
-		if (shouldCompact(contextTokens, this._compactionWindow(contextWindow, settings.reserveTokens), settings)) {
+		const observedWindow = messageModel ? effectiveContextWindow(branch, messageModel) : contextWindow;
+		if (shouldCompact(contextTokens, this._compactionWindow(observedWindow, settings.reserveTokens), settings)) {
 			if (this._isAutoCompactCircuitBreakerTripped("threshold")) {
 				return false;
 			}
@@ -4444,7 +4471,7 @@ export class AgentSession {
 	/** The cache-reuse summary of the current branch for `_precompute`; never touches the UI or the transcript. */
 	private async _precomputeSummary(signal: AbortSignal): Promise<CompactionResult> {
 		const model = this.model;
-		if (!model) throw new Error(formatNoModelSelectedMessage());
+		if (!model) throw new Error(formatNoModelSelectedMessage(this._modelRuntime.getAvailableSnapshot().length > 0));
 		const preparation = prepareCompaction(
 			this.sessionManager.getBranch(),
 			this.settingsManager.getCompactionSettings(model),

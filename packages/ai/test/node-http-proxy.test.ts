@@ -65,13 +65,32 @@ describe("node HTTP proxy resolution", () => {
 		).toBe("http://scoped-proxy.example:8080/");
 	});
 
-	it("rejects SOCKS and PAC proxy URLs explicitly", () => {
+	it("accepts SOCKS5 proxy URLs", () => {
+		resetProxyEnv();
+		for (const scheme of ["socks5", "socks5h", "socks"]) {
+			process.env.HTTPS_PROXY = `${scheme}://user:pw@proxy.example:1080`;
+			const proxy = resolveHttpProxyUrlForTarget("https://bedrock-runtime.us-east-1.amazonaws.com");
+			expect(proxy?.protocol).toBe(`${scheme}:`);
+			expect(proxy?.username).toBe("user");
+		}
+	});
+
+	it("rejects SOCKS4 and PAC proxy URLs explicitly", () => {
+		resetProxyEnv();
+		for (const scheme of ["socks4", "socks4a", "pac+http"]) {
+			process.env.HTTPS_PROXY = `${scheme}://proxy.example:1080`;
+			expect(() => resolveHttpProxyUrlForTarget("https://bedrock-runtime.us-east-1.amazonaws.com")).toThrow(
+				UNSUPPORTED_PROXY_PROTOCOL_MESSAGE,
+			);
+		}
+		expect(UNSUPPORTED_PROXY_PROTOCOL_MESSAGE).toContain("SOCKS4 and PAC proxy URLs are not supported");
+	});
+
+	it("keeps NO_PROXY working for SOCKS5 proxies", () => {
 		resetProxyEnv();
 		process.env.HTTPS_PROXY = "socks5://proxy.example:1080";
-
-		expect(() => resolveHttpProxyUrlForTarget("https://bedrock-runtime.us-east-1.amazonaws.com")).toThrow(
-			UNSUPPORTED_PROXY_PROTOCOL_MESSAGE,
-		);
+		process.env.NO_PROXY = "internal.example";
+		expect(resolveHttpProxyUrlForTarget("https://api.internal.example")).toBeUndefined();
 	});
 
 	it("handles subdomain wildcards, IPv6, and ports in NO_PROXY", () => {
