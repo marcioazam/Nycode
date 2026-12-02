@@ -177,6 +177,9 @@ upstream, fora dos prefixos que o limite de 7 por pasta cobre (`AGENTS.md`, `scr
   A CodeQL da #501 apontou ReDoS polinomial (`js/polynomial-redos`) na regex do ponteiro: `\n*` antes de `^` com a
   flag `m` voltava atrás em cada sequência de quebras de linha. Corrigido com teste antes (`90ec1c9aa`: 200 mil `\n`
   estouravam 5 s, agora passam).
+- Estado remoto em 2026-12-02 (o merge de todas espera o dono): `bench-pr` PASS na #501 (`c5e36a7a2`, n=42) e na
+  #502 (`76fe21249`, n=42); na #503, #504 e #505 a rodada é do `bench-pr.timer`, ainda sem resultado, assim como os
+  checks `test (coding-agent)` e `Analyze (javascript-typescript)`.
 - [ ] 20. Rodadas s10 dos B com aprovação do dono
 - [ ] 21. Revisão do plano inteiro (plan-reviewer)
 - [ ] 22. Captura no IA-Brain
