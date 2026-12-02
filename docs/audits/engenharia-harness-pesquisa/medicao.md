@@ -138,5 +138,6 @@ A pesquisa web sustenta subir o esforço só depois de uma falha verificada. Ant
 **Limite.** O replay mede a oportunidade do gatilho, não o efeito do esforço maior. Vale para Sonnet 5.5 no nível `medium` e para estas suítes. Uma suíte em que o agente rode a checagem certa e erre mesmo assim mudaria a conta.
 
 ## O que não foi medido
+
 - Regras após compactação (M-05) e prefixo no `/resume` (C-17): são testes de código, não medição de sessão.
 - Laços dentro dos subagentes: o script só olha a sessão principal.

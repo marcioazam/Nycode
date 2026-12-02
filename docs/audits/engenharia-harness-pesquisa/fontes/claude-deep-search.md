@@ -408,7 +408,7 @@ As sinergias mais fortes são cache + append-only + journal (economia, performan
 
 ## 10. Arquitetura de referência
 
-```
+```text
 Usuário/CLI/IDE
    │  intenção + critérios de aceitação
    ▼

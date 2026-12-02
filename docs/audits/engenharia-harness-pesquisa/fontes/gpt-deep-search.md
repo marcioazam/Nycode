@@ -11,8 +11,8 @@ Não há código do **Agentic Code**, orçamento, sistema operacional, hardware,
 O objetivo de engenharia deve ser formalizado como uma função multiobjetivo. Em vez de otimizar “tokens por chamada” ou “benchmark bruto”, recomendo que o Agentic Code use como north star:
 
 \[
-\text{Custo por tarefa correta}
-=
+\text{Custo por tarefa correta} =
+
 \frac{
 \text{custo de inferência}+
 \text{compute}+
@@ -27,8 +27,8 @@ O objetivo de engenharia deve ser formalizado como uma função multiobjetivo. E
 e, separadamente:
 
 \[
-\text{Taxa de conclusão verificável}
-=
+\text{Taxa de conclusão verificável} =
+
 \frac{\text{tarefas que passam critérios objetivos de aceitação}}
 {\text{tarefas iniciadas}}
 \]
@@ -329,26 +329,26 @@ task_correct
 Derive pelo menos:
 
 \[
-C_{\text{correct}}
-=
+C_{\text{correct}} =
+
 \frac{\sum custo}{N_{\text{correct}}}
 \]
 
 \[
-Tokens_{\text{correct}}
-=
+Tokens_{\text{correct}} =
+
 \frac{\sum tokens}{N_{\text{correct}}}
 \]
 
 \[
-Latency_{\text{correct}}
-=
+Latency_{\text{correct}} =
+
 \frac{\sum walltime}{N_{\text{correct}}}
 \]
 
 \[
-HumanEffort_{\text{correct}}
-=
+HumanEffort_{\text{correct}} =
+
 \frac{\sum minutos\ humanos}{N_{\text{correct}}}
 \]
 
