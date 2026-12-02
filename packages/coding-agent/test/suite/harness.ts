@@ -31,7 +31,7 @@ import {
 	createTestExtensionsResult,
 	createTestResourceLoader,
 } from "../utilities.ts";
-import { assertPromptPrefixAppendOnly } from "./prefix-continuity.ts";
+import { checkPromptTrajectoryContinuity } from "./prefix-continuity.ts";
 
 type MessageTextPart = { type: "text"; text: string };
 
@@ -146,11 +146,12 @@ export interface Harness {
 	eventsOfType<T extends AgentSessionEvent["type"]>(type: T): Extract<AgentSessionEvent, { type: T }>[];
 	tempDir: string;
 	/**
-	 * Opt this session out of the prefix-continuity guard that `cleanup()` applies (every request must extend the
-	 * previous one's system prompt, tools and history). Use only for a break the test causes on purpose
-	 * (compaction, model switch, changing system or tools); `reason` is required and kept in `prefixBreakReasons`.
+	 * Allow `count` (default 1) breaks of the prefix-continuity guard that `cleanup()` applies (every request must
+	 * extend the previous one's system prompt, tools and history); a further break fails the teardown. Use only for
+	 * breaks the test causes on purpose (compaction, model switch, changing system or tools); `reason` is required
+	 * and kept in `prefixBreakReasons`.
 	 */
-	allowPrefixBreak: (reason: string) => void;
+	allowPrefixBreak: (reason: string, count?: number) => void;
 	prefixBreakReasons: readonly string[];
 	/** Throws when a request broke the cache prefix of the one before it and no break was allowed. */
 	cleanup: () => void;
@@ -172,6 +173,7 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 	// mutate later. Recorded by wrapping each queued response step, so tests keep using `harness.faux` unchanged.
 	const requests: TranscriptContext[] = [];
 	const prefixBreakReasons: string[] = [];
+	let allowedPrefixBreaks = 0;
 	const recordRequests = (steps: FauxResponseStep[]): FauxResponseStep[] =>
 		steps.map(
 			(step): FauxResponseStep =>
@@ -299,9 +301,12 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 			return events.filter((event): event is Extract<AgentSessionEvent, { type: T }> => event.type === type);
 		},
 		tempDir,
-		allowPrefixBreak(reason: string) {
+		allowPrefixBreak(reason: string, count = 1) {
 			if (reason.trim() === "") throw new Error("allowPrefixBreak needs a reason");
+			if (!Number.isInteger(count) || count < 1)
+				throw new Error("allowPrefixBreak count must be a positive integer");
 			prefixBreakReasons.push(reason);
+			allowedPrefixBreaks += count;
 		},
 		prefixBreakReasons,
 		cleanup() {
@@ -310,7 +315,14 @@ export async function createHarness(options: HarnessOptions = {}): Promise<Harne
 			if (existsSync(tempDir)) {
 				rmSync(tempDir, { recursive: true });
 			}
-			if (prefixBreakReasons.length === 0) assertPromptPrefixAppendOnly(requests);
+			const breaks = checkPromptTrajectoryContinuity(requests);
+			if (breaks.length > allowedPrefixBreaks) {
+				throw new Error(
+					`Prompt cache prefix continuity violated: ${breaks.length} prefix breaks, ${allowedPrefixBreaks} allowed:\n${breaks
+						.map((v) => `req[${v.fromRequestIndex}] -> req[${v.toRequestIndex}]: ${v.reason}`)
+						.join("\n")}`,
+				);
+			}
 		},
 	};
 }

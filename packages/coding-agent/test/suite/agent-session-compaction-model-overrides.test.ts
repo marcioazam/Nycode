@@ -66,7 +66,7 @@ describe("AgentSession compaction model overrides", () => {
 				},
 			],
 		});
-		harness.allowPrefixBreak("overflow compaction rewrites the history");
+		if (path === "overflow") harness.allowPrefixBreak("overflow compaction rewrites the history");
 		harnesses.push(harness);
 		const recentUserId = seedHistory(harness, path === "pre-prompt" ? 2500 : 650);
 

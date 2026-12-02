@@ -856,7 +856,7 @@ describe("durable length recovery", () => {
 				},
 			],
 		});
-		harness.allowPrefixBreak("length-recovery compaction rewrites the history");
+		harness.allowPrefixBreak("length-recovery compaction rewrites the history", 2);
 		harnesses.push(harness);
 		harness.setResponses([
 			fauxAssistantMessage("first partial", { stopReason: "length" }),
