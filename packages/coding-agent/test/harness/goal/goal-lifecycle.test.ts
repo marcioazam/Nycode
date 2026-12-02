@@ -79,7 +79,7 @@ const sessionMessages = [
 
 function harness(hasUI = true, experimental: Record<string, boolean> = {}, thinkingLevel = "off") {
 	const handlers: Record<string, Array<(payload: Loose, ctx: Loose) => unknown>> = {};
-	const sent: { content: string; options: Loose }[] = [];
+	const sent: { content: string; options: Loose; details: Loose }[] = [];
 	const notes: { text: string; level: string }[] = [];
 	const branch: Loose[] = [];
 	const usage: Loose[][] = [];
@@ -95,7 +95,7 @@ function harness(hasUI = true, experimental: Record<string, boolean> = {}, think
 		},
 		events: { on: () => {} },
 		sendMessage: (msg: Loose, options: Loose) => {
-			sent.push({ content: msg.content, options });
+			sent.push({ content: msg.content, options, details: msg.details });
 			branch.push({ type: "custom_message", customType: msg.customType, content: msg.content });
 		},
 		appendEntry: (customType: string, data: Loose) => branch.push({ type: "custom", customType, data }),
@@ -540,6 +540,49 @@ describe("goalStallOnRepeat", () => {
 		await h.fire("input", { source: "interactive" });
 		await h.fire("agent_end", { messages: [assistant()] });
 		assert.equal(h.notes.length, pauses, "one verdict after the prompt is not a stall");
+		mc.setCompleteBackend(null);
+	});
+});
+
+describe("how a failed goal says why it ended", () => {
+	test("an evaluator verdict of impossible ends the goal as failed with cause impossible", async () => {
+		mc.setCompleteBackend(async () => reply('{"ok": false, "impossible": true, "reason": "needs a missing key"}'));
+		const h = harness();
+		await h.fire("session_start");
+		await h.command().handler("X pronto", h.ctx);
+		await h.fire("agent_end", { messages: [assistant()] });
+		const last = h.sent.at(-1)!;
+		assert.match(last.content, /^Goal could not be achieved/);
+		assert.equal(last.details.kind, "failed");
+		assert.equal(last.details.cause, "impossible");
+		assert.equal(last.options.triggerTurn, false);
+		mc.setCompleteBackend(null);
+	});
+
+	test("an exhausted token budget ends the goal as failed with cause budget", async () => {
+		mc.setCompleteBackend(async () => reply('{"ok": false, "reason": "falta Y"}'));
+		const h = harness();
+		await h.fire("session_start");
+		await h.command().handler("--budget-tokens 5 X pronto", h.ctx);
+		await h.fire("agent_end", { messages: [assistant()] });
+		const last = h.sent.at(-1)!;
+		assert.match(last.content, /^Goal could not be achieved/);
+		assert.equal(last.details.kind, "failed");
+		assert.equal(last.details.cause, "budget");
+		mc.setCompleteBackend(null);
+	});
+
+	test("a plain not-met verdict and a met verdict carry no cause", async () => {
+		const replies = [reply('{"ok": false, "reason": "falta Y"}'), reply('{"ok": true, "reason": "ok"}')];
+		mc.setCompleteBackend(async () => replies.shift());
+		const h = harness();
+		await h.fire("session_start");
+		await h.command().handler("X pronto", h.ctx);
+		await h.fire("agent_end", { messages: [assistant()] });
+		assert.equal(h.sent.at(-1)!.details.cause, undefined);
+		await h.fire("agent_end", { messages: [assistant()] });
+		assert.equal(h.sent.at(-1)!.details.kind, "achieved");
+		assert.equal("cause" in h.sent.at(-1)!.details, false);
 		mc.setCompleteBackend(null);
 	});
 });
