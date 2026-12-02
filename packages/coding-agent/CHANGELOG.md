@@ -70,6 +70,7 @@
 - Hardened `/diff` against Git flag injection and Trojan Source bidi `U+202E`, connected `--mcp-config`/`--strict-mcp-config`/`managed-mcp.json`, defaulted package installs to `--ignore-scripts`, pinned hostile env vars in `env-settings`, enforced `--mode json` exit code 1 on errors, fixed `git-checkpoint` empty baselines and `/fork`, and closed all 3 native guard breaches (`checkBash` secret reads, hard `edit` deny on credentials/keys, `PowerShell`/`Find`/`LS`/`WebFetch`/`Codemode`/`mcp__*` gating)
 - Fixed headless `-p` idle prefix overhead (`headless-lean`/`adddir` `addPromptSection`, `lsp` gating, deferred `monitor`), cached `/btw` prefix reuse, benign stderr-free `bash` exit code 1, graceful `SIGTERM` process-tree teardown, and Plan Mode skill path + `plan-gate` bash mutation invalidation
 - A failing spill write stream no longer crashes the process
+- `cross-spawn` 7.1.2 (also in the install lock) fixes GHSA-ghv9-86vm-4v8m, command injection on Windows when spawning batch files
 - `execCommand` kills the whole process group on timeout or abort
 - PowerShell UTF-8 preamble no longer shifts error line numbers
 - Tool renderer chains throw a clear error when `next()` is called twice
