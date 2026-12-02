@@ -19,6 +19,7 @@ otherwise score every negative as correct). Exit 1 when attempts were left unrun
 by the budget or ended in error.
 Needs >= 3 positives per skill and >= 20 negatives for AC6; not enforced here.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -53,7 +54,7 @@ def load_cases(path: Path) -> list[Case]:
         if not line.strip():
             continue
 
-        def bad(msg: str) -> CaseError:
+        def bad(msg: str, n: int = n) -> CaseError:
             return CaseError(f"{path}:{n}: {msg}")
 
         try:
@@ -62,7 +63,12 @@ def load_cases(path: Path) -> list[Case]:
             raise bad(f"invalid JSON ({e})") from e
         if not isinstance(d, dict):
             raise bad("case must be an object")
-        cid, prompt, exp, also = d.get("id"), d.get("prompt"), d.get("expected"), d.get("also", [])
+        cid, prompt, exp, also = (
+            d.get("id"),
+            d.get("prompt"),
+            d.get("expected"),
+            d.get("also", []),
+        )
         if not isinstance(cid, str) or not cid:
             raise bad("id must be a non-empty string")
         if cid in seen:
@@ -109,14 +115,36 @@ def _kill(proc: subprocess.Popen[str]) -> None:
 
 
 def run_attempt(cfg: dict[str, Any], case: Case, rep: int) -> dict[str, Any]:
-    cmd = [cfg["bin"], "--mode", "json", "-p", "--no-session", "--verbatim-prompts",
-           "--model", cfg["model"], "--thinking", cfg["thinking"],
-           "--tools", "read,grep,find,ls,skill", case.prompt]
-    env = {**os.environ, "NYCODE_HEADLESS_LEAN": "0", "NYCODE_BYPASS_PERMISSIONS": "0",
-           "NYCODE_MCP_CONFIG": str(Path(cfg["out"]) / "mcp-empty.json")}
-    proc = subprocess.Popen(cmd, cwd=Path(cfg["out"]) / "cwd", env=env, text=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            start_new_session=True)
+    cmd = [
+        cfg["bin"],
+        "--mode",
+        "json",
+        "-p",
+        "--no-session",
+        "--verbatim-prompts",
+        "--model",
+        cfg["model"],
+        "--thinking",
+        cfg["thinking"],
+        "--tools",
+        "read,grep,find,ls,skill",
+        case.prompt,
+    ]
+    env = {
+        **os.environ,
+        "NYCODE_HEADLESS_LEAN": "0",
+        "NYCODE_BYPASS_PERMISSIONS": "0",
+        "NYCODE_MCP_CONFIG": str(Path(cfg["out"]) / "mcp-empty.json"),
+    }
+    proc = subprocess.Popen(
+        cmd,
+        cwd=Path(cfg["out"]) / "cwd",
+        env=env,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
     timed_out = threading.Event()
 
     def expire() -> None:
@@ -136,10 +164,18 @@ def run_attempt(cfg: dict[str, Any], case: Case, rep: int) -> dict[str, Any]:
             if not isinstance(ev, dict):
                 continue
             msg = ev.get("message")
-            if ev.get("type") == "message_end" and isinstance(msg, dict) and msg.get("role") == "assistant":
+            if (
+                ev.get("type") == "message_end"
+                and isinstance(msg, dict)
+                and msg.get("role") == "assistant"
+            ):
                 answered = True
                 usage = msg.get("usage")
-                total = usage.get("cost", {}).get("total") if isinstance(usage, dict) and isinstance(usage.get("cost"), dict) else None
+                total = (
+                    usage.get("cost", {}).get("total")
+                    if isinstance(usage, dict) and isinstance(usage.get("cost"), dict)
+                    else None
+                )
                 if isinstance(total, (int, float)):
                     cost += total
                 else:
@@ -156,12 +192,23 @@ def run_attempt(cfg: dict[str, Any], case: Case, rep: int) -> dict[str, Any]:
         proc.wait()
     timeout = timed_out.is_set() and not decided
     error = "timeout" if timeout else None if decided or answered else "no_response"
-    return {"id": case.id, "rep": rep, "expected": case.expected, "also": list(case.also),
-            "predicted": skill, "correct": error is None and is_correct(case.expected, case.also, skill),
-            "cost": cost, "cost_unknown": unknown, "timeout": timeout, "error": error}
+    return {
+        "id": case.id,
+        "rep": rep,
+        "expected": case.expected,
+        "also": list(case.also),
+        "predicted": skill,
+        "correct": error is None and is_correct(case.expected, case.also, skill),
+        "cost": cost,
+        "cost_unknown": unknown,
+        "timeout": timeout,
+        "error": error,
+    }
 
 
-def is_correct(expected: str | None, also: list[str] | tuple[str, ...], pred: str | None) -> bool:
+def is_correct(
+    expected: str | None, also: list[str] | tuple[str, ...], pred: str | None
+) -> bool:
     return pred is None if expected is None else pred in ({expected} | set(also))
 
 
@@ -184,43 +231,86 @@ def compute_metrics(all_rows: list[dict[str, Any]]) -> dict[str, Any]:
     neg = [r for r in rows if r["expected"] is None]
     return {
         "skills": per,
-        "macro_f1": sum(per[s]["f1"] for s in expected_set) / len(expected_set) if expected_set else 0.0,
+        "macro_f1": sum(per[s]["f1"] for s in expected_set) / len(expected_set)
+        if expected_set
+        else 0.0,
         "negative_accuracy": sum(r["correct"] for r in neg) / len(neg) if neg else None,
         "accuracy": sum(r["correct"] for r in rows) / len(rows) if rows else 0.0,
-        "attempts": len(all_rows), "errors": len(all_rows) - len(rows),
+        "attempts": len(all_rows),
+        "errors": len(all_rows) - len(rows),
         "timeouts": sum(bool(r["timeout"]) for r in all_rows),
-        "cost_usd": sum(r["cost"] for r in all_rows), "cost_unknown": sum(r["cost_unknown"] for r in all_rows),
+        "cost_usd": sum(r["cost"] for r in all_rows),
+        "cost_unknown": sum(r["cost_unknown"] for r in all_rows),
     }
 
 
 def compare(metrics: dict[str, Any], baseline: dict[str, Any]) -> dict[str, Any]:
     cur, old = metrics["skills"], baseline["skills"]
-    dropped = [{"skill": s, "baseline": o["recall"], "current": cur.get(s, {}).get("recall", 0.0)}
-               for s, o in sorted(old.items()) if cur.get(s, {}).get("recall", 0.0) < o["recall"]]
-    return {"macro_f1_delta": metrics["macro_f1"] - baseline["macro_f1"], "recall_drops": dropped}
+    dropped = [
+        {
+            "skill": s,
+            "baseline": o["recall"],
+            "current": cur.get(s, {}).get("recall", 0.0),
+        }
+        for s, o in sorted(old.items())
+        if cur.get(s, {}).get("recall", 0.0) < o["recall"]
+    ]
+    return {
+        "macro_f1_delta": metrics["macro_f1"] - baseline["macro_f1"],
+        "recall_drops": dropped,
+    }
 
 
-def render(metrics: dict[str, Any], unrun: list[str], cmp: dict[str, Any] | None) -> str:
-    out = ["# Routing eval", "", "| skill | precision | recall | F1 | TP | FP | FN |", "|---|---|---|---|---|---|---|"]
+def render(
+    metrics: dict[str, Any], unrun: list[str], cmp: dict[str, Any] | None
+) -> str:
+    out = [
+        "# Routing eval",
+        "",
+        "| skill | precision | recall | F1 | TP | FP | FN |",
+        "|---|---|---|---|---|---|---|",
+    ]
     for s, m in sorted(metrics["skills"].items(), key=lambda kv: (kv[1]["f1"], kv[0])):
-        out.append(f"| {s} | {m['precision']:.2f} | {m['recall']:.2f} | {m['f1']:.2f} | {m['tp']} | {m['fp']} | {m['fn']} |")
+        out.append(
+            f"| {s} | {m['precision']:.2f} | {m['recall']:.2f} | {m['f1']:.2f} | {m['tp']} | {m['fp']} | {m['fn']} |"
+        )
     na = metrics["negative_accuracy"]
-    out += ["", f"- macro-F1: {metrics['macro_f1']:.3f}",
-            f"- negative accuracy: {'n/a' if na is None else f'{na:.3f}'}",
-            f"- accuracy: {metrics['accuracy']:.3f}", f"- attempts: {metrics['attempts']}",
-            f"- errors (left out of the metrics): {metrics['errors']}, timeouts among them: {metrics['timeouts']}",
-            f"- cost: ${metrics['cost_usd']:.4f} (attempts with unknown cost: {metrics['cost_unknown']})"]
+    out += [
+        "",
+        f"- macro-F1: {metrics['macro_f1']:.3f}",
+        f"- negative accuracy: {'n/a' if na is None else f'{na:.3f}'}",
+        f"- accuracy: {metrics['accuracy']:.3f}",
+        f"- attempts: {metrics['attempts']}",
+        f"- errors (left out of the metrics): {metrics['errors']}, timeouts among them: {metrics['timeouts']}",
+        f"- cost: ${metrics['cost_usd']:.4f} (attempts with unknown cost: {metrics['cost_unknown']})",
+    ]
     if unrun:
         out.append(f"- INCOMPLETE, unrun attempts (budget): {', '.join(unrun)}")
     if cmp:
-        out += ["", "## Baseline", "", f"- macro-F1 delta: {cmp['macro_f1_delta']:+.3f}"]
+        out += [
+            "",
+            "## Baseline",
+            "",
+            f"- macro-F1 delta: {cmp['macro_f1_delta']:+.3f}",
+        ]
         drops = cmp["recall_drops"]
-        out.append("- recall drops: " + ("none" if not drops else
-                   ", ".join(f"{d['skill']} ({d['baseline']:.2f} -> {d['current']:.2f})" for d in drops)))
+        out.append(
+            "- recall drops: "
+            + (
+                "none"
+                if not drops
+                else ", ".join(
+                    f"{d['skill']} ({d['baseline']:.2f} -> {d['current']:.2f})"
+                    for d in drops
+                )
+            )
+        )
     return "\n".join(out) + "\n"
 
 
-def run_all(cfg: dict[str, Any], cases: list[Case]) -> tuple[list[dict[str, Any]], list[str]]:
+def run_all(
+    cfg: dict[str, Any], cases: list[Case]
+) -> tuple[list[dict[str, Any]], list[str]]:
     jobs = [(c, r) for r in range(cfg["k"]) for c in cases]
     rows: list[dict[str, Any]] = []
     unrun: list[str] = []
@@ -248,7 +338,9 @@ def run_all(cfg: dict[str, Any], cases: list[Case]) -> tuple[list[dict[str, Any]
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="bench.routing.run", description="Skill-routing eval")
+    ap = argparse.ArgumentParser(
+        prog="bench.routing.run", description="Skill-routing eval"
+    )
     ap.add_argument("--cases", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--bin", default="nycode")
@@ -258,12 +350,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--budget-usd", type=float, default=5.0)
     ap.add_argument("--timeout", type=float, default=120.0)
-    ap.add_argument("--max-calls", type=int, default=3, help="non-skill tool calls before deciding 'no skill'")
+    ap.add_argument(
+        "--max-calls",
+        type=int,
+        default=3,
+        help="non-skill tool calls before deciding 'no skill'",
+    )
     ap.add_argument("--baseline", type=Path)
     a = ap.parse_args(argv)
     try:
         cases = load_cases(a.cases)
-        base = json.loads(a.baseline.read_text(encoding="utf-8"))["metrics"] if a.baseline else None
+        base = (
+            json.loads(a.baseline.read_text(encoding="utf-8"))["metrics"]
+            if a.baseline
+            else None
+        )
     except (CaseError, OSError, KeyError, json.JSONDecodeError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -273,14 +374,33 @@ def main(argv: list[str] | None = None) -> int:
     out: Path = a.out
     (out / "cwd").mkdir(parents=True, exist_ok=True)
     (out / "mcp-empty.json").write_text('{"mcpServers": {}}\n', encoding="utf-8")
-    cfg = {"bin": a.bin, "model": a.model, "thinking": a.thinking, "k": a.k, "jobs": a.jobs,
-           "budget_usd": a.budget_usd, "timeout": a.timeout,
-           "max_calls": a.max_calls, "out": str(out)}
+    cfg = {
+        "bin": a.bin,
+        "model": a.model,
+        "thinking": a.thinking,
+        "k": a.k,
+        "jobs": a.jobs,
+        "budget_usd": a.budget_usd,
+        "timeout": a.timeout,
+        "max_calls": a.max_calls,
+        "out": str(out),
+    }
     rows, unrun = run_all(cfg, cases)
     metrics = compute_metrics(rows)
     cmp = compare(metrics, base) if base else None
-    (out / "results.json").write_text(json.dumps(
-        {"config": cfg, "rows": rows, "unrun": unrun, "metrics": metrics, "comparison": cmp}, indent=2), encoding="utf-8")
+    (out / "results.json").write_text(
+        json.dumps(
+            {
+                "config": cfg,
+                "rows": rows,
+                "unrun": unrun,
+                "metrics": metrics,
+                "comparison": cmp,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
     report = render(metrics, unrun, cmp)
     (out / "report.md").write_text(report, encoding="utf-8")
     print(report)

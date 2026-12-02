@@ -8,7 +8,13 @@ from bench import run as cli
 from bench.power import midrange
 
 
-def rnd(d: Path, runs: dict[str, tuple[int, int]], arm: str = "nycode", model: str = "m", meta: bool = True) -> Path:
+def rnd(
+    d: Path,
+    runs: dict[str, tuple[int, int]],
+    arm: str = "nycode",
+    model: str = "m",
+    meta: bool = True,
+) -> Path:
     """runs: task -> (passes, fails); suite s."""
     d.mkdir(parents=True)
     if meta:
@@ -19,21 +25,44 @@ def rnd(d: Path, runs: dict[str, tuple[int, int]], arm: str = "nycode", model: s
 
 
 def out(tmp: Path, **kw: Any) -> str:
-    return midrange.run([str(tmp)], kw.get("arm", "nycode"), kw.get("model", "m"), 0.30, 0.70, kw.get("min_runs", 6))
+    return midrange.run(
+        [str(tmp)],
+        kw.get("arm", "nycode"),
+        kw.get("model", "m"),
+        0.30,
+        0.70,
+        kw.get("min_runs", 6),
+    )
 
 
 def test_bounds_inclusive(tmp_path: Path) -> None:
-    rnd(tmp_path / "a", {"lo": (3, 7), "hi": (7, 3), "below": (29, 71), "above": (71, 29), "easy": (10, 0)})
+    rnd(
+        tmp_path / "a",
+        {
+            "lo": (3, 7),
+            "hi": (7, 3),
+            "below": (29, 71),
+            "above": (71, 29),
+            "easy": (10, 0),
+        },
+    )
     text = out(tmp_path)
-    assert "| s | lo | 10 | 3 | 0.300 |" in text and "| s | hi | 10 | 7 | 0.700 |" in text
+    assert (
+        "| s | lo | 10 | 3 | 0.300 |" in text and "| s | hi | 10 | 7 | 0.700 |" in text
+    )
     assert "below" not in text and "above" not in text and "easy" not in text
-    assert "2 of 5 tasks (≥ 6 runs) in [0.3, 0.7]; 1 files read, 0 without meta.json" in text
+    assert (
+        "2 of 5 tasks (≥ 6 runs) in [0.3, 0.7]; 1 files read, 0 without meta.json"
+        in text
+    )
 
 
 def test_errors_and_bad_lines_skipped(tmp_path: Path) -> None:
     d = rnd(tmp_path / "a", {"t": (3, 3)})
     with (d / "runs.jsonl").open("a") as f:
-        f.write('{"suite": "s", "task_id": "t", "passed": true, "error": "boom"}\nnot json\n[1]\n')
+        f.write(
+            '{"suite": "s", "task_id": "t", "passed": true, "error": "boom"}\nnot json\n[1]\n'
+        )
     assert "| s | t | 6 | 3 | 0.500 |" in out(tmp_path)
 
 
@@ -72,8 +101,12 @@ def test_meta_in_ancestor_and_pooling_across_files(tmp_path: Path) -> None:
 def test_glob_and_file_input(tmp_path: Path) -> None:
     a = rnd(tmp_path / "r1", {"t": (3, 3)})
     rnd(tmp_path / "r2", {"t": (3, 3)})
-    assert "| s | t | 12 | 6 |" in midrange.run([str(tmp_path / "r*")], "nycode", "m", 0.3, 0.7, 6)
-    assert "| s | t | 6 | 3 |" in midrange.run([str(a / "runs.jsonl")], "nycode", "m", 0.3, 0.7, 6)
+    assert "| s | t | 12 | 6 |" in midrange.run(
+        [str(tmp_path / "r*")], "nycode", "m", 0.3, 0.7, 6
+    )
+    assert "| s | t | 6 | 3 |" in midrange.run(
+        [str(a / "runs.jsonl")], "nycode", "m", 0.3, 0.7, 6
+    )
 
 
 def test_suggestion_line_at_eight(tmp_path: Path) -> None:

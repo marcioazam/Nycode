@@ -24,23 +24,71 @@ INVALID = "invalid"
 # MAST (arXiv 2503.13657): category 1 specification/design, 2 inter-agent misalignment, 3 task verification.
 # Terminal-Bench 2.0 (arXiv 2601.11868): execution-side labels MAST does not cover, category "TB".
 TAXONOMY: dict[str, tuple[str, str]] = {
-    "FM-1.1": ("1", "Disobey task specification: ignores a constraint or requirement stated in the task."),
-    "FM-1.2": ("1", "Disobey role specification: acts outside the role or responsibilities it was given."),
-    "FM-1.3": ("1", "Step repetition: repeats the same step or tool call without progress."),
-    "FM-1.4": ("1", "Loss of conversation history: forgets earlier context and acts as if it never happened."),
-    "FM-1.5": ("1", "Unaware of termination conditions: does not know or respect when the task is done."),
-    "FM-2.1": ("2", "Conversation reset: the dialogue restarts unexpectedly and progress is lost."),
-    "FM-2.2": ("2", "Fail to ask for clarification: proceeds on a guess when the task needed a question."),
-    "FM-2.3": ("2", "Task derailment: drifts away from the objective into unrelated work."),
-    "FM-2.4": ("2", "Information withholding: has information that matters and does not share or use it."),
-    "FM-2.5": ("2", "Ignored other agent's input: disregards advice, output or correction from another agent or tool."),
-    "FM-2.6": ("2", "Reasoning-action mismatch: the stated reasoning and the action taken disagree."),
+    "FM-1.1": (
+        "1",
+        "Disobey task specification: ignores a constraint or requirement stated in the task.",
+    ),
+    "FM-1.2": (
+        "1",
+        "Disobey role specification: acts outside the role or responsibilities it was given.",
+    ),
+    "FM-1.3": (
+        "1",
+        "Step repetition: repeats the same step or tool call without progress.",
+    ),
+    "FM-1.4": (
+        "1",
+        "Loss of conversation history: forgets earlier context and acts as if it never happened.",
+    ),
+    "FM-1.5": (
+        "1",
+        "Unaware of termination conditions: does not know or respect when the task is done.",
+    ),
+    "FM-2.1": (
+        "2",
+        "Conversation reset: the dialogue restarts unexpectedly and progress is lost.",
+    ),
+    "FM-2.2": (
+        "2",
+        "Fail to ask for clarification: proceeds on a guess when the task needed a question.",
+    ),
+    "FM-2.3": (
+        "2",
+        "Task derailment: drifts away from the objective into unrelated work.",
+    ),
+    "FM-2.4": (
+        "2",
+        "Information withholding: has information that matters and does not share or use it.",
+    ),
+    "FM-2.5": (
+        "2",
+        "Ignored other agent's input: disregards advice, output or correction from another agent or tool.",
+    ),
+    "FM-2.6": (
+        "2",
+        "Reasoning-action mismatch: the stated reasoning and the action taken disagree.",
+    ),
     "FM-3.1": ("3", "Premature termination: stops before the task is complete."),
-    "FM-3.2": ("3", "No or incomplete verification: does not check the result, or checks only part of it."),
-    "FM-3.3": ("3", "Incorrect verification: checks the result but wrongly judges it correct."),
-    "TB-capability": ("TB", "Followed a sound process but the solution is wrong: a knowledge or skill limit."),
-    "TB-env": ("TB", "Environment or tool failure outside the agent's control (missing package, broken tool, network)."),
-    "TB-limit": ("TB", "Timeout, turn cap or budget cap ended the run before it could finish."),
+    "FM-3.2": (
+        "3",
+        "No or incomplete verification: does not check the result, or checks only part of it.",
+    ),
+    "FM-3.3": (
+        "3",
+        "Incorrect verification: checks the result but wrongly judges it correct.",
+    ),
+    "TB-capability": (
+        "TB",
+        "Followed a sound process but the solution is wrong: a knowledge or skill limit.",
+    ),
+    "TB-env": (
+        "TB",
+        "Environment or tool failure outside the agent's control (missing package, broken tool, network).",
+    ),
+    "TB-limit": (
+        "TB",
+        "Timeout, turn cap or budget cap ended the run before it could finish.",
+    ),
 }
 LABELS = tuple(TAXONOMY)
 FIELDS = ("mode", "grader_suspect", "grader_reason", "evidence")
@@ -73,7 +121,7 @@ supports `mode`. Judge only from the excerpt; do not guess what is missing.
 
 
 def category(label: str) -> str:
-    """"1", "2", "3" (MAST), "TB" (Terminal-Bench) or INVALID for an unknown label."""
+    """ "1", "2", "3" (MAST), "TB" (Terminal-Bench) or INVALID for an unknown label."""
     return TAXONOMY[label][0] if label in TAXONOMY else INVALID
 
 
@@ -108,7 +156,10 @@ JudgeFn = Callable[[str], Reply]
 
 
 def cli_judge(
-    bin_: str = "nycode", model: str = DEFAULT_MODEL, thinking: str = "medium", timeout: float = 600.0
+    bin_: str = "nycode",
+    model: str = DEFAULT_MODEL,
+    thinking: str = "medium",
+    timeout: float = 600.0,
 ) -> JudgeFn:
     """A JudgeFn that calls the nycode CLI once per prompt, in a scratch directory (no repo context is loaded)."""
 
@@ -121,18 +172,35 @@ def cli_judge(
                    "--thinking", thinking, "--output-format", "json", "--json-schema", f"@{schema}",
                    "--prompt-file", str(pf)]  # fmt: skip
             try:
-                p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=d, check=False)
+                p = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                    cwd=d,
+                    check=False,
+                )
             except (OSError, subprocess.SubprocessError) as e:
-                return Reply(None, 0.0, f"judge call failed: {type(e).__name__}: {e}"[:300])
+                return Reply(
+                    None, 0.0, f"judge call failed: {type(e).__name__}: {e}"[:300]
+                )
         try:
             res = json.loads(p.stdout.strip().splitlines()[-1])
         except (ValueError, IndexError):
-            return Reply(None, 0.0, f"judge exit {p.returncode}, no JSON result: {p.stderr.strip()[-200:]}")
+            return Reply(
+                None,
+                0.0,
+                f"judge exit {p.returncode}, no JSON result: {p.stderr.strip()[-200:]}",
+            )
         if not isinstance(res, dict):
-            return Reply(None, 0.0, f"judge exit {p.returncode}, unexpected result type")
+            return Reply(
+                None, 0.0, f"judge exit {p.returncode}, unexpected result type"
+            )
         cost = float(res.get("total_cost_usd") or 0.0)
         if res.get("is_error") or "structured_output" not in res:
-            return Reply(None, cost, f"judge error: {res.get('subtype') or p.returncode}")
+            return Reply(
+                None, cost, f"judge error: {res.get('subtype') or p.returncode}"
+            )
         return Reply(res["structured_output"], cost)
 
     return call
@@ -143,6 +211,14 @@ def judge(excerpt: str, fn: JudgeFn) -> dict[str, Any]:
     reply = fn(build_prompt(excerpt))
     ok = validate(reply.obj)
     if ok is None:
-        why = reply.error or "invalid judge JSON: " + json.dumps(reply.obj, default=str)[:200]
-        ok = {"mode": INVALID, "grader_suspect": False, "grader_reason": why, "evidence": ""}
+        why = (
+            reply.error
+            or "invalid judge JSON: " + json.dumps(reply.obj, default=str)[:200]
+        )
+        ok = {
+            "mode": INVALID,
+            "grader_suspect": False,
+            "grader_reason": why,
+            "evidence": "",
+        }
     return {**ok, "cost_usd": reply.cost}
