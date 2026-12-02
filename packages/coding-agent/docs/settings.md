@@ -332,6 +332,7 @@ Every flag under `experimental` in `settings.json` is eval-gated and off by defa
 | `compactRunsCheckpoint` | `NYCODE_EXP_COMPACT_RUNS` | After compaction, list the background subagent runs still active. |
 | `subagentCacheAffinity` | `NYCODE_EXP_SUBAGENT_CACHE_AFFINITY` | Subagent children use the root session id as prompt cache key (`NYCODE_CACHE_AFFINITY_KEY`). |
 | `instructionDiff` | `NYCODE_EXP_INSTRUCTION_DIFF` | Send a diff, not the whole section, when project instruction files change mid-session. |
+| `todoHint` | `NYCODE_EXP_TODO_HINT` | After `todo` start, complete, fail, block or cancel, add one line naming the next open item (or asking for one in progress at a time). |
 
 ## Updates, telemetry, and warnings
 

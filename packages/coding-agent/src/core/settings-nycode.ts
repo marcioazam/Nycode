@@ -56,6 +56,8 @@ export const EXPERIMENTAL_ENV = {
 	compactRunsCheckpoint: "NYCODE_EXP_COMPACT_RUNS",
 	subagentCacheAffinity: "NYCODE_EXP_SUBAGENT_CACHE_AFFINITY",
 	instructionDiff: "NYCODE_EXP_INSTRUCTION_DIFF",
+	// Kimi Code audit (docs/audits/kimicode-vs-nycode/achados), class B.
+	todoHint: "NYCODE_EXP_TODO_HINT",
 } as const;
 export type ExperimentalFeature = keyof typeof EXPERIMENTAL_ENV;
 

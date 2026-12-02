@@ -1900,6 +1900,11 @@
           "type": "boolean",
           "description": "When project instruction files change mid-session, send the model a unified diff instead of the whole section. Eval-gated, off by default. NYCODE_EXP_INSTRUCTION_DIFF takes precedence.",
           "default": false
+        },
+        "todoHint": {
+          "type": "boolean",
+          "description": "Add a next-step line to the todo tool result after an action that changes a todo's status. Eval-gated, off by default. NYCODE_EXP_TODO_HINT takes precedence.",
+          "default": false
         }
       }
     },

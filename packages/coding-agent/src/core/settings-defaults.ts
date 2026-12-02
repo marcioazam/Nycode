@@ -133,6 +133,7 @@ export const SETTINGS_DEFAULTS = {
 		compactRunsCheckpoint: false,
 		subagentCacheAffinity: false,
 		instructionDiff: false,
+		todoHint: false,
 	},
 	tools: { bash: { backgroundOnTimeout: false }, edit: { requireReadBeforeEdit: "strict" } },
 	fallback: { onOverload: true, onRefusal: "turn" },

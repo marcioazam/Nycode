@@ -22,6 +22,7 @@ import { matchesKey, Text, truncateToWidth } from "@nycode/tui";
 import { type Static, Type } from "typebox";
 import type { ExtensionAPI, ExtensionContext } from "../../core/extensions/types.ts";
 import type { SessionEntry } from "../../core/session-manager.ts";
+import { experimentalEnabled } from "../../core/settings-nycode.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import {
 	type ExternalFinish,
@@ -42,7 +43,7 @@ import { registerExternal } from "./external.ts";
 import { readTodoMode, shouldExposeTodoTool } from "./model-gate.ts";
 import { reconcilePlan } from "./plan-link.ts";
 import { readTodoSyncEnabled, registerStaleReminder } from "./stale-reminder.ts";
-import { isTerminal, todoProgress, toStatus } from "./status.ts";
+import { isOpen, isTerminal, todoProgress, toStatus } from "./status.ts";
 
 const safeLine = (s: string): string => sanitizarTextoPlano(s).replace(/[\t\n]+/g, " ");
 
@@ -236,6 +237,17 @@ class TodoListComponent {
 const isStaleCtxError = (e: unknown): boolean => /stale after session replacement/.test(String(e));
 
 const LIST_RESULT_PREVIEW = 5;
+const HINT_TEXT_MAX = 80;
+const STATUS_CHANGING: readonly TodoAction[] = ["start", "complete", "fail", "block", "cancel"];
+
+/** experimental.todoHint: one line from the resulting list, or undefined when the list needs no nudge. */
+const nextStepHint = (todos: readonly Todo[]): string | undefined => {
+	const open = todos.filter((t) => isOpen(t.status));
+	if (todos.filter((t) => t.status === "in_progress").length > 1)
+		return "Several items are in progress; keep one in progress at a time.";
+	if (open.length === 0 || open.some((t) => t.status === "in_progress")) return undefined;
+	return `Next: #${open[0].id} ${safeLine(open[0].text).slice(0, HINT_TEXT_MAX)}. Start it before working on it.`;
+};
 
 const renderTodoListResult = (todoList: Todo[], expanded: boolean, theme: Theme): Text => {
 	if (todoList.length === 0) {
@@ -529,6 +541,40 @@ export default function todoExtension(nycode: ExtensionAPI) {
 
 	const handleList = () => ok("list", plainTodoList(todos));
 
+	const runAction = (params: TodoParamsType) => {
+		switch (params.action) {
+			case "add":
+				return handleAdd(params);
+			case "start":
+				return handleStart(params);
+			case "complete":
+				return handleComplete(params);
+			case "fail":
+			case "block":
+			case "cancel":
+				return handleClosing(params.action, params);
+			case "confirm":
+				return handleConfirm();
+			case "delete":
+				return handleDelete(params);
+			case "clear":
+				return handleClear();
+			case "list":
+				return handleList();
+			default:
+				return fail("list", `unknown action: ${params.action}`);
+		}
+	};
+
+	/** Read at call time: the setting may change with a settings reload. */
+	const hintEnabled = (): boolean => {
+		try {
+			return experimentalEnabled(nycode.getSettings(), process.env, "todoHint");
+		} catch {
+			return false; // stale session or no settings: the hint stays off, like the default
+		}
+	};
+
 	// Register the todo tool for the LLM
 	nycode.registerTool({
 		name: TOOL_NAME,
@@ -550,28 +596,11 @@ export default function todoExtension(nycode: ExtensionAPI) {
 			_onUpdate,
 			_ctx,
 		) /* NOSONAR typescript:S7503 - nycode types a tool execute as returning a Promise */ {
-			switch (params.action) {
-				case "add":
-					return handleAdd(params);
-				case "start":
-					return handleStart(params);
-				case "complete":
-					return handleComplete(params);
-				case "fail":
-				case "block":
-				case "cancel":
-					return handleClosing(params.action, params);
-				case "confirm":
-					return handleConfirm();
-				case "delete":
-					return handleDelete(params);
-				case "clear":
-					return handleClear();
-				case "list":
-					return handleList();
-				default:
-					return fail("list", `unknown action: ${params.action}`);
-			}
+			const result = runAction(params);
+			if (!STATUS_CHANGING.includes(params.action) || result.details.error || !hintEnabled()) return result;
+			const hint = nextStepHint(todos);
+			if (hint) result.content[0].text += `\n${hint}`;
+			return result;
 		},
 
 		renderCall(args, theme, _context) {

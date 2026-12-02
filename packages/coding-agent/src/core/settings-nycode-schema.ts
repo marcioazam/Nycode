@@ -320,6 +320,11 @@ const ExperimentalSettingsSchema = Type.Object({
 		"NYCODE_EXP_INSTRUCTION_DIFF",
 		"When project instruction files change mid-session, send the model a unified diff instead of the whole section.",
 	),
+	todoHint: exp(
+		"todoHint",
+		"NYCODE_EXP_TODO_HINT",
+		"Add a next-step line to the todo tool result after an action that changes a todo's status.",
+	),
 });
 
 const timeoutMs = (description: string) => Type.Optional(Type.Integer({ minimum: 1, description }));
