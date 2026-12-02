@@ -47,6 +47,7 @@ geometric mean).
   (`prob_superior`, 100 reamostras por rodada simulada, ruído ~0,04 perto de 0,80); IC90 > 0 usa a aproximação
   normal do bootstrap (a normal superestima P em dados esparsos: 0,84 contra 0,64 em 1 vitória entre 41 empates). Só acerto; n maior que
   as tarefas observadas repete tarefas observadas, então supõe a mesma distribuição de dificuldade.
+  `python3 bench/run.py select-midrange [--runs dir...] [--arm nycode] [--model M] [--lo 0.30 --hi 0.70] [--min-runs 6]` lista as tarefas cuja taxa agregada nas rodadas guardadas está em [lo, hi] (sem API; só ordena braços, nunca é gate).
 
 ## Metrics
 
