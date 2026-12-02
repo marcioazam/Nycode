@@ -80,7 +80,14 @@ describe("resuming a session whose model is no longer available (K07 item 2)", (
 
 		expect(session.model).toBeUndefined();
 		expect(modelFallbackMessage).toBe(MESSAGE);
-		await expect(session.prompt("again")).rejects.toThrow(/No model selected/);
+		const error = await session.prompt("again").then(
+			() => undefined,
+			(e: Error) => e,
+		);
+		expect(error?.message).toMatch(/No model selected/);
+		// A provider is configured: point at /model, not /login.
+		expect(error?.message).toContain("/model");
+		expect(error?.message).not.toContain("/login");
 		session.dispose();
 	});
 

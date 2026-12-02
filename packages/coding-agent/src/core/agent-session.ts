@@ -3029,7 +3029,7 @@ export class AgentSession {
 	async completeSideQuestion(question: string, options?: { signal?: AbortSignal }): Promise<AssistantMessage> {
 		const model = this.model;
 		if (!model) {
-			throw new Error(formatNoModelSelectedMessage());
+			throw new Error(formatNoModelSelectedMessage(this._modelRuntime.getAvailableSnapshot().length > 0));
 		}
 
 		const projection = this.sessionManager.buildSessionProjection();
@@ -3228,7 +3228,7 @@ export class AgentSession {
 
 		// Validate model
 		if (!this.model) {
-			throw new Error(formatNoModelSelectedMessage());
+			throw new Error(formatNoModelSelectedMessage(this._modelRuntime.getAvailableSnapshot().length > 0));
 		}
 
 		const hasConfiguredAuth =
@@ -4109,7 +4109,7 @@ export class AgentSession {
 		try {
 			const model = this.model;
 			if (!model) {
-				throw new Error(formatNoModelSelectedMessage());
+				throw new Error(formatNoModelSelectedMessage(this._modelRuntime.getAvailableSnapshot().length > 0));
 			}
 
 			const settings = this.settingsManager.getCompactionSettings(model);
@@ -4471,7 +4471,7 @@ export class AgentSession {
 	/** The cache-reuse summary of the current branch for `_precompute`; never touches the UI or the transcript. */
 	private async _precomputeSummary(signal: AbortSignal): Promise<CompactionResult> {
 		const model = this.model;
-		if (!model) throw new Error(formatNoModelSelectedMessage());
+		if (!model) throw new Error(formatNoModelSelectedMessage(this._modelRuntime.getAvailableSnapshot().length > 0));
 		const preparation = prepareCompaction(
 			this.sessionManager.getBranch(),
 			this.settingsManager.getCompactionSettings(model),
