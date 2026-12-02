@@ -94,6 +94,7 @@ import {
 	applyMicrocompaction,
 	buildAnthropicContextManagementConfig,
 	buildPostCompactionAttachment,
+	type CompactionDetails,
 	type CompactionPreparation,
 	type CompactionResult,
 	type CompactionSettings,
@@ -125,6 +126,7 @@ import {
 import { CompactionPrecompute } from "./compaction/precompute.ts";
 import { getSessionCompactAt } from "./compaction/session-limit.ts";
 import {
+	CacheReuseSummaryError,
 	compactWithCacheReuse,
 	compactWithTrimRetry,
 	isCompactCacheReuseEnabled,
@@ -599,6 +601,14 @@ export class AgentSession {
 	private _autoCompactionAbortController: AbortController | undefined = undefined;
 	private _overflowRecoveryAttempted = false;
 	private _consecutiveAutoCompactFailures = 0;
+	/**
+	 * A compaction left the context still above the compaction limit (a small limit, or one large kept result):
+	 * the limit then stops applying between turns, so it cannot compact on every turn. The window threshold and the
+	 * check on settle remain. Cleared by the next context measured at or below the limit.
+	 */
+	private _limitOutOfReach = false;
+	/** An automatic compaction ran and no context has been measured since. */
+	private _limitReachPending = false;
 	private _autoCompactCircuitBreakerWarned = false;
 	private readonly _idleCompaction: IdleCompactionController;
 	/** Background summary held for the next threshold compaction (experimental.compactPrecompute). */
@@ -607,7 +617,13 @@ export class AgentSession {
 		isEnabled: () => this._experimental("compactPrecompute"),
 		isCompacting: () => this.isCompacting,
 		model: () => this.model,
-		contextWindow: () => this._limitsModel()?.contextWindow,
+		contextWindow: () => {
+			const model = this._limitsModel();
+			return (
+				model &&
+				this._compactionWindow(model.contextWindow, this.settingsManager.getCompactionSettings(model).reserveTokens)
+			);
+		},
 		contextTokens: () => this.getContextUsage()?.tokens,
 		compactionSettings: (model) => this.settingsManager.getCompactionSettings(model),
 		hasBeforeCompactHandler: () => this._extensionRunner.hasHandlers("session_before_compact"),
@@ -745,7 +761,11 @@ export class AgentSession {
 			isCompacting: () => this.isCompacting,
 			hasPendingMessages: () => this.pendingMessageCount > 0,
 			getContextTokens: () => this.getContextUsage()?.tokens,
-			getEffectiveWindow: () => this._limitsModel()?.contextWindow,
+			// Sessions compact at the absolute limit, so a large window never gets half full (audit F-03).
+			getEffectiveWindow: () => {
+				const contextWindow = this._limitsModel()?.contextWindow;
+				return contextWindow === undefined ? undefined : Math.min(contextWindow, this._compactionLimit());
+			},
 			getLeafId: () => this.sessionManager.getLeafId(),
 			isCacheWarmerEligible: () => this._cacheWarmer?.isIdleCompactionEligible?.() ?? true,
 			cancelCacheWarmer: () => this._cacheWarmer?.cancel(),
@@ -1130,10 +1150,11 @@ export class AgentSession {
 	/** Whether `projection`, the current session projection, exceeds the compaction threshold of `model`. */
 	private _exceedsCompactionThreshold(model: Model<any>, projection: SessionProjection): boolean {
 		if (model.contextWindow <= 0) return false;
+		const settings = this.settingsManager.getCompactionSettings(this.model);
 		return shouldCompact(
 			estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens,
-			model.contextWindow,
-			this.settingsManager.getCompactionSettings(this.model),
+			this._compactionWindow(model.contextWindow, settings.reserveTokens),
+			settings,
 		);
 	}
 
@@ -1152,7 +1173,8 @@ export class AgentSession {
 		const plan = planFold({
 			entries: projection.entries,
 			contextTokens: estimateProjectedContextTokens(projection, this.sessionManager.getBranch()).tokens,
-			thresholdTokens: model.contextWindow - settings.reserveTokens,
+			// The compaction threshold as the run applies it, the compaction limit included (context-economy F-08).
+			thresholdTokens: this._compactionWindow(model.contextWindow, settings.reserveTokens) - settings.reserveTokens,
 			estimate: estimateTokens,
 		});
 		if (plan.kind !== "fold") return;
@@ -1217,7 +1239,8 @@ export class AgentSession {
 			{
 				api: model?.api,
 				provider: model?.provider,
-				contextWindow: model?.contextWindow,
+				// Pressure is measured against what compaction allows, not against a window the session never fills.
+				contextWindow: model && Math.min(model.contextWindow, this._compactionLimit()),
 				prefixTtlMs,
 				serverContextManagementActive,
 			},
@@ -1247,13 +1270,14 @@ export class AgentSession {
 		if (isVirtualModel(model) || model.contextWindow <= 0) return;
 		const branch = this.sessionManager.getBranch();
 		const projection = this.sessionManager.buildSessionProjection();
+		const reserveTokens = this.settingsManager.getCompactionSettings(model).reserveTokens;
 		const trigger = microcompactTrigger({
 			branch,
 			now: Date.now(),
 			cacheTtlMs: getPromptCacheTtlMs(model, undefined),
 			contextTokens: estimateProjectedContextTokens(projection, branch).tokens,
-			contextWindow: model.contextWindow,
-			reserveTokens: this.settingsManager.getCompactionSettings(model).reserveTokens,
+			contextWindow: this._compactionWindow(model.contextWindow, reserveTokens),
+			reserveTokens,
 		});
 		if (trigger.kind === "none") return;
 		const edits = planMicrocompact(projection);
@@ -1653,20 +1677,35 @@ export class AgentSession {
 		resolve();
 	}
 
-	private async _compactAtThreshold(aborted: boolean): Promise<void> {
-		const limitsModel = this._limitsModel();
-		const baseLimit = resolveModelCompactionLimit(
-			limitsModel,
-			this.settingsManager.getNycodeSettings().compaction.maxContextTokens,
-			this.settingsManager.getSettings().compaction,
-			process.env,
+	/** Absolute compaction limit in tokens for the session model: the `/contexto` override, else settings and env. */
+	private _compactionLimit(): number {
+		return (
+			getSessionCompactAt() ??
+			resolveModelCompactionLimit(
+				this._limitsModel(),
+				this.settingsManager.getNycodeSettings().compaction.maxContextTokens,
+				this.settingsManager.getSettings().compaction,
+				process.env,
+			)
 		);
-		const limit = getSessionCompactAt() ?? baseLimit;
+	}
+
+	/**
+	 * The window the native threshold (`window - reserve`) is measured against, capped so the threshold never lies
+	 * past the compaction limit: the limit also holds between the turns of one run (context-economy audit F-08).
+	 */
+	private _compactionWindow(contextWindow: number, reserveTokens: number): number {
+		if (this._limitOutOfReach) return contextWindow;
+		return Math.min(contextWindow, this._compactionLimit() + reserveTokens);
+	}
+
+	private async _compactAtThreshold(aborted: boolean): Promise<void> {
+		const limit = this._compactionLimit();
 		warnInvalidCompactAt(process.env, limit);
 		await compactWhenOverLimit({
 			aborted,
 			isCompacting: this.isCompacting,
-			contextWindow: limitsModel?.contextWindow,
+			contextWindow: this._limitsModel()?.contextWindow,
 			getTokens: () => this.getContextUsage()?.tokens,
 			limit,
 			getContext: () => this._extensionRunner.createContext(),
@@ -3859,6 +3898,7 @@ export class AgentSession {
 		const callbacks = this._summarizationRetryCallbacks({ source: "compaction", reason });
 		// Finding 22: reuse the session's cached prefix when the context still fits and the request
 		// model is the session model (a virtual selection may route elsewhere). Falls back to text.
+		let fallback: { reason: string; usage: Usage } | undefined;
 		if (isCompactCacheReuseEnabled() && reason !== "overflow" && !isVirtualModel(model)) {
 			try {
 				let messages = this.sessionManager.buildSessionProjection().messages;
@@ -3875,7 +3915,13 @@ export class AgentSession {
 					callbacks,
 				);
 			} catch (error) {
-				if (signal.aborted) throw error;
+				// Fall back only where the textual request can do better (see CacheReuseSummaryError).
+				if (signal.aborted || !(error instanceof CacheReuseSummaryError)) throw error;
+				// The fallback stays, but not silently: the reason and the tokens of the lost attempt are kept (F-09).
+				fallback = {
+					reason: error.message,
+					usage: error.usage,
+				};
 			}
 		}
 		const summarize = (current: CompactionPreparation) =>
@@ -3893,7 +3939,15 @@ export class AgentSession {
 				callbacks,
 				undefined, // sessionId
 			);
-		return isCompactPtlRetryEnabled() ? compactWithTrimRetry(preparation, summarize) : summarize(preparation);
+		const result = await (isCompactPtlRetryEnabled()
+			? compactWithTrimRetry(preparation, summarize)
+			: summarize(preparation));
+		if (!fallback) return result;
+		return {
+			...result,
+			usage: result.usage ? combineUsage(fallback.usage, result.usage) : result.usage,
+			details: { ...(result.details as CompactionDetails), cacheReuseFallback: fallback.reason },
+		};
 	}
 
 	private _clearManualCompactionState(): void {
@@ -4373,7 +4427,11 @@ export class AgentSession {
 		} else {
 			contextTokens = directContextTokens;
 		}
-		if (shouldCompact(contextTokens, contextWindow, settings)) {
+		// The first context measured after a compaction decides whether the limit is within reach.
+		if (contextTokens <= this._compactionLimit()) this._limitOutOfReach = false;
+		else if (this._limitReachPending) this._limitOutOfReach = true;
+		this._limitReachPending = false;
+		if (shouldCompact(contextTokens, this._compactionWindow(contextWindow, settings.reserveTokens), settings)) {
 			if (this._isAutoCompactCircuitBreakerTripped("threshold")) {
 				return false;
 			}
@@ -4550,6 +4608,9 @@ export class AgentSession {
 			};
 			this._emit({ type: "compaction_end", reason, result, aborted: false, willRetry });
 			if (breakerDecision?.kind === "allow") this._autoCompactBreaker.recordSuccess(breakerDecision);
+			// What compaction kept is already over the limit: stop before the next request compacts again.
+			this._limitOutOfReach = estimatedTokensAfter > this._compactionLimit();
+			this._limitReachPending = true;
 
 			if (willRetry) return true;
 
@@ -5855,7 +5916,10 @@ export class AgentSession {
 		const autoCompactEnabled = this.autoCompactionEnabled;
 		const compactionSettings = this.settingsManager.getCompactionSettings(this.model);
 		const autoCompactThreshold = autoCompactEnabled
-			? Math.max(0, maxTokens - compactionSettings.reserveTokens)
+			? Math.max(
+					0,
+					this._compactionWindow(maxTokens, compactionSettings.reserveTokens) - compactionSettings.reserveTokens,
+				)
 			: null;
 
 		return {

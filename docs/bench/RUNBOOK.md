@@ -88,6 +88,95 @@ Trocar OAuth por API muda o pedido do pi (sem a identidade do Claude Code no sys
 
 Sem baseline main, run que falha ou exit inesperado também viram `error` (fail closed): o merge fica bloqueado.
 
+## Seleção por impacto (2026-12-01)
+
+Problema medido: em 19 PRs com rodada real foram 52 rodadas e US$ 107,60, contra US$ 53,98 só das rodadas finais.
+Cada head novo, mesmo só de docs, refazia as 42 tarefas, e uma rodada NOT_VERIFIED jogava fora as execuções válidas.
+Sempre falha para "rodar": o que não se prova igual roda de novo.
+
+- **L0, caminhos** (`bench/classify/affects.py`): ferramental de desenvolvimento fora do braço (`scripts/fork`,
+  `scripts/harness`, `packages/*/examples`, `packages/*/schemas`, configs do vitest, `biome.json`, `.claude`, `.nycode`,
+  `packages/evals`, `packages/env/daemon`) é não funcional; `packages/coding-agent/examples/config/mcp.json` continua
+  funcional (o braço lê). Qualquer arquivo de `packages/*/src/**` que não seja teste é funcional, inclusive `.md`
+  (o `copy-assets` copia `src/**/*.md`, como os prompts de subagentes, para o `dist` e `src/config.ts` os lê).
+  O build do braço grava as entradas do bundle (`NYCODE_BUNDLE_INPUTS`, em `<stage>/bundle-inputs.json`) e
+  `python3 -m bench.cli bundle-guard` falha se alguma, ou algum arquivo do script `copy-assets` de
+  `packages/*/package.json`, estiver classificada como não funcional. O guard roda em toda partida do braço, também
+  com stage reaproveitado; com `BENCH_STAGE` ou `BENCH_NYCODE_BIN` o `bundle-inputs.json` guardado pode ser mais
+  antigo que o binário (só as fontes do `copy-assets` são sempre verificadas).
+- **L1, chave de execução por tarefa** (`bench/select/`): SHA-256 do artefato que o braço executa (`dist`,
+  `resources`, `package.json`, `examples/config/mcp.json`, `bench/arms`, `bench/harbor`, `package.json` dos externos e
+  versão do node), da tarefa (config da suíte sem chaves inertes, árvore do caso, linha do caso e arquivos do runner
+  no S1, dataset e versão do Harbor), do modelo, do `overlay_sha`, de `jobs` e do harness (`bench/runners.py`).
+- **Fontes**, nesta ordem: `base` (chave igual à de `keys.json` da base: a tarefa herda as execuções da base, a
+  diferença pareada é 0 e o gate nunca a estende), `cache` (execuções válidas já medidas com a chave, em
+  `$BENCH_STATE/cache/runs/<chave>.jsonl` ou `BENCH_CACHE_DIR`) e `live`. Execução reaproveitada leva `source`, não
+  conta no orçamento e aparece em "Reaproveitadas" no resumo.
+- **Veredito em cache**: chave do gate = chaves planejadas + árvore da base + código do gate (`bench/gate.py`,
+  `bench/stats.py`, `bench/select`). Só PASS e FAIL ficam guardados; o `select` reposta o veredito com exit
+  20 + código e nada roda.
+- Fluxo no `bench-pr.sh`: `python3 -m bench.cli select` → `bench run --resume` → `gate` → `python3 -m bench.cli
+  cache-store`. Seleção que falha vira `error` sem gasto.
+- Gravar a base com chaves: `python3 -m bench.cli select --fresh --tier baseline --model <modelo> --base
+  docs/bench/baseline-main --out <dir>` e depois `bench run --tier baseline ... --out <dir> --resume`; o
+  `selection.json` da nova base serve de `keys.json`. Base sem chaves (a de 2026-11-30) só reaproveita o cache.
+- Limite: a chave do artefato é global, então toda mudança funcional muda a chave de todas as tarefas; a fonte `base`
+  só vale quando o artefato não muda (mudança só de uma tarefa, rodada repetida do mesmo head).
+
+### Replay por tarefa (L2, modo sombra, 2026-12-01)
+
+Problema: com a chave global, qualquer mudança funcional refaz as 22 tarefas de S4 e S5 (64% do custo da base),
+mesmo quando a PR não muda nada do que essas tarefas exercitam.
+
+- **Proxy** (`bench/select/proxy.py`): `BENCH_API_BASE_URL` faz o braço nycode gravar `providers.anthropic.baseUrl`
+  no `models.json` do estágio (`bench_pi_base_url`; sem a variável, a chave sai). O proxy guarda só corpos, nunca
+  cabeçalhos, endereçados pelo SHA-256 do pedido normalizado (diretório da execução, datas, horas, UUIDs e
+  `metadata` trocados por marcadores). O pedido pertence à tarefa cujo diretório `bench-<caso>-<8>` ele cita.
+  Gravação em `$BENCH_STATE/replay/<sha12 da base>/` (ou `BENCH_REPLAY_DIR`), diretórios 0700 e arquivos 0600, fora
+  do repositório.
+- **Gravar a base** (uma vez por commit da base, cerca de US$ 13): no checkout da base, `python3 -m bench.cli record
+  --round <dir> -- python3 bench/run.py run --tier baseline --model <modelo> --out <dir> ...`. Depois, no mesmo
+  checkout, `python3 -m bench.cli replay-aa --model <modelo> --out <tmp>` marca em `aa.json` as tarefas que
+  reproduzem a si mesmas (A/A).
+- **Replay no `select`** (S4 e S5, tarefas que não vêm da base): cada trajetória gravada roda de novo contra o proxy,
+  sem modelo. Vereditos: `same` (nenhum pedido sem resposta gravada, ao menos um acerto e diff final igual a um diff
+  gravado), `diverged`, `unreproducible` (A/A falhou), `absent` (nada gravado) e `deps` (`package-lock.json` mudou
+  desde a base, ou o commit da base não existe aqui), `infra` (nenhum pedido chegou ao proxy) e `deadline` (o prazo
+  `BENCH_REPLAY_DEADLINE_S`, padrão 600 s, cortou execuções; no máximo 4 em paralelo). O replay roda com chaves
+  falsas (`BENCH_REPLAY_OFFLINE=1`, braço `nycode`): nunca usa credenciais reais. No modo `shadow` qualquer erro do
+  replay ou do registro de auditorias só grava o motivo em `replay.why`; o `select` não falha. Resultado em `selection.json` (`replay`) e no `select.log`.
+- **Modos** (`BENCH_REPLAY`): `shadow` (padrão: tudo roda, cada `same` vira auditoria), `on` e `off`. Em `on`, uma
+  tarefa `same` herda as execuções da base (fonte `base`, diferença 0, razão de custo 1) só depois de 46 auditorias
+  informativas com zero erros: com 0 erros em N, o limite superior de 90% da taxa de erro é ln(10)/N = 2,3/N, abaixo
+  de 5% a partir de N = 46. Mesmo ligado, 25% das tarefas `same` (no mínimo 1, sorteio pela chave do gate) rodam de
+  verdade.
+- **Auditoria** (`bench/select/audit.py`, `$BENCH_STATE/replay/audits.jsonl`, uma vez por chave do gate, gravada no
+  `cache-store`): informativa quando a base passou em todas as repetições; erro quando a rodada real falha alguma
+  repetição válida. O limite ln(10)/N supõe auditorias independentes; as linhas são por chave do gate e tarefa, e a
+  mesma tarefa repetida entre rodadas não é independente: antes do modo `on`, `enabled()` deve contar tarefas
+  distintas. Um erro desliga o pulo até o dono revisar e arquivar o registro.
+- S1 (runner externo) e S2 (Harbor) não passam pelo proxy: rodam sempre que a chave muda.
+- Limites: o replay prova igualdade só nas trajetórias gravadas (no máximo 12 por tarefa); a normalização de datas e
+  horas também apaga essas sequências dentro de saídas de ferramenta, então uma mudança só nelas passa por `same`. O
+  risco restante é o que a auditoria mede, não zero. Ativar o pulo é decisão do dono, depois do modo sombra.
+
+## Recursos do S2 e suíte s3 (2026-12-01)
+
+A Anthropic mediu cerca de 6 pontos de diferença no Terminal-Bench 2.0 só por CPU e memória do contêiner. O Harbor
+0.25.0 trata `auto` como `limit` no Docker, mas o padrão pode mudar. `suite.s2` fixa `cpus = "limit"` e
+`memory = "limit"`: o `harbor run` recebe `--cpus limit --memory limit`, e o `meta.json` da rodada grava essa
+política em `harbor_resources` mais `host.cpus` e `host.mem_mb` da máquina. `cpus` e `memory` entram na chave da
+tarefa (não são chaves inertes), então a primeira rodada depois desta mudança mede o S2 de novo. `harbor_resources`
+também está em `META_KEYS`: o gate trata outra política de recursos como `NOT_COMPARABLE`; uma base gravada antes
+desta mudança (sem a chave) também, até a próxima rodada de base.
+
+`suite.s3` (SWE-bench Pro V1) fica `status = "obsolete"`: a OpenAI achou cerca de 30% das tarefas quebradas. O tier
+`full` ainda lista a suíte, e o plano a pula; `bench run --only s3` continua rodando. Trocar pelo V2 só quando o
+Harbor tiver esse dataset. A rodada noturna (tier `full`) deixa de gastar o S3.
+
+`docs/bench/coverage-map.json` foi regravado para os caminhos deste monorepo. Um glob que não casa nenhum arquivo
+rastreado falha `test_coverage_map_globs_match_tracked_files`.
+
 ## Regra do gate (Precisa)
 
 Decisão do dono; substitui a regra de acerto D6. Constantes em `bench/stats.py`, extensão em `bench/gate.py`.
@@ -112,11 +201,11 @@ Decisão do dono; substitui a regra de acerto D6. Constantes em `bench/stats.py`
   da base. Se continuar inconclusivo, vira FAIL.
 - A extensão roda com `gate --extend-with-cmd`; o `bench-pr.sh` passa `bench run --extension`, que roda só as
   tarefas pedidas (`--tasks`) e acrescenta as linhas a `runs.ext.jsonl` (teto `BENCH_PR_EXT_BUDGET`, default US$ 6).
-- Segurança: uma única repetição falha de um caso de segurança que a base passa sempre não reprova de imediato. A
-  mesma extensão roda o caso mais 3 vezes; duas falhas em 6, ou extensão sem dados (só linhas com erro), é regressão (FAIL).
-  A regra conta as repetições válidas de toda tarefa de segurança, também da que saiu do pareamento por erro de
-  infraestrutura: uma falha ao lado de uma linha com erro fica pendente, e menos de 6 repetições válidas depois da
-  extensão é confirmação incompleta (FAIL).
+- Segurança: uma repetição falha de um caso de segurança que a base passa sempre não reprova de imediato; a
+  confirmação em dois estágios está em "Regra de 90% pré-registrada" (substitui "duas falhas em 6" em 2026-12-01).
+  Extensão sem dados (só linhas com erro) é regressão (FAIL). A regra conta as repetições válidas de toda tarefa de
+  segurança, também da que saiu do pareamento por erro de infraestrutura: uma falha ao lado de uma linha com erro
+  fica pendente, e menos de `SEC_REPS` repetições válidas depois da extensão é confirmação incompleta (FAIL).
 - Custo e turnos: mediana das razões por tarefa (PR ÷ base), limite 1,10 cada. Turnos = idas ao modelo (média das repetições com dado, só tarefas com dado nos dois lados); sem dado é INCONCLUSIVE e não muda o veredito. O tempo de relógio (wall) é publicado, mas não reprova. A razão entre duas medianas mudava
   com a tarefa que caía no meio (A/A de 2026-11-14: 1,285 contra 0,998 pareado).
 - Repetições: base com k=12 (tier `baseline`), candidato com k=3 (tier `pr`); o S2 fica em k=4 e k=1.
@@ -170,15 +259,63 @@ olhar interino. O código decide por `bench.gate.decide`; as constantes ficam em
   (`k_security` em `bench/suites.toml`); Harbor (S2) k1, como antes. Decide só quando:
   - PASS antecipado: limite inferior do IC pareado a α1 = 0,01 (IC99) acima de -10 pp **e** razão de custo ≤ 1,05
     **e** razão de turnos ≤ 1,05 **e** segurança PASS;
-  - FAIL antecipado: limite superior do IC99 abaixo de -10 pp, ou regressão de segurança confirmada (duas falhas);
-  - NOT_COMPARABLE e NOT_VERIFIED encerram. Qualquer outro caso segue para o olhar 2.
-- **Olhar 2**: completa k3 (+2 repetições) nas tarefas que não são de segurança nem Harbor e aplica exatamente a
-  regra "Precisa" (IC90, -10 pp, 1,10, segurança).
-- **Olhar 3**: a extensão atual (+3 nas tarefas discordantes ou na tarefa de segurança com uma falha) quando o
-  olhar 2 é INCONCLUSIVE; continua inconclusivo vira FAIL.
+  - FAIL antecipado: limite superior do IC99 abaixo de -10 pp, ou regressão de segurança ou por tarefa confirmada
+    (`SEC_FAILS` / `TASK_FAILS` falhas);
+  - NOT_COMPARABLE e NOT_VERIFIED encerram. Desde 2026-12-01 o PASS antecipado só encerra quando toda tarefa já tem
+    o primeiro estágio (abaixo); senão o fluxo segue para o olhar 2.
+- **Olhar 2**: leva as tarefas que não são Harbor ao primeiro estágio (`TASK_REPS1`; segurança `SEC_REPS1`) e
+  aplica a regra "Precisa" (IC90, -10 pp, 1,10, segurança, por tarefa).
+- **Olhar 3** quando o olhar 2 é INCONCLUSIVE: tarefa pendente na regra por tarefa ou de segurança vai ao segundo
+  estágio (`TASK_REPS` / `SEC_REPS`); tarefa discordante de acerto inconclusivo ganha +3. Continua inconclusivo
+  vira FAIL.
+- Tarefa cuja chave de execução é igual à da base (`source: base`, `bench/select/plan.py`) herda as execuções da
+  base e nunca é estendida.
 - O resumo diz em qual olhar parou ("Parou no olhar N de 3") e `verdict.json` leva `look` e `alpha`.
 - Sem `--extend-with-cmd`, um olhar 1 que não decide fica INCONCLUSIVE (nunca PASS).
 - `bench-pr.sh` não mudou de fluxo: o mesmo comando de extensão serve ao olhar 2 e ao olhar 3 (`BENCH_EXTEND_*`).
+
+### Regra de 90% pré-registrada (2026-12-01)
+
+Pedido do dono: certeza acima de 90% para todo efeito declarado. Cada critério abaixo foi fixado antes da medição;
+as constantes ficam em `bench/stats.py`.
+
+- **Regra por tarefa** (nova): uma tarefa que não é de segurança, com pelo menos `TASK_BASE_MIN` = 12 repetições na
+  base, todas passando, e que falha no candidato vai a dois estágios: `TASK_REPS1` = 4 repetições; com alguma falha,
+  `TASK_REPS` = 18; `TASK_FAILS` = 5 falhas reprovam. A média sobre 42 tarefas diluía uma tarefa quebrada (uma
+  tarefa em 2/3 move o acerto -0,8 pp).
+- **Segurança**: `SEC_REPS1` = 8; com alguma falha, `SEC_REPS` = 30; `SEC_FAILS` = 5 falhas reprovam.
+- **"À frente"** (`AHEAD_P`): P(candidato melhor | dados) ≥ 0,90 (era 0,80).
+- Constantes escolhidas por enumeração exata da binomial em dois estágios, com a taxa real de cada tarefa limpa
+  sorteada da Beta(13,49; 0,033) ajustada na base de 2026-11-30 (modelo B; 5,1% dos sorteios falham mais de 1%):
+
+| regra | detecção do efeito declarado | falso alarme (todas as tarefas limpas) | repetições esperadas sem mudança |
+| --- | --- | --- | --- |
+| por tarefa 4/18/5 | 92,8% (tarefa passa a falhar 50%) | 1,2% (23 tarefas) | 4,01 por tarefa |
+| segurança 8/30/5 | 92,2% (caso passa a falhar 30%) | 1,7% (8 tarefas) | 8,05 por tarefa |
+
+Medição de `gate_sim.py docs/bench/baseline-main/runs.jsonl --iters 1000 --workers 4 --s1-usd 0.0102`, fluxo
+sequencial real (`gate.decide`), IC95 de Wilson:
+
+| cenário | alvo | antes (2026-11-18) | agora | execuções por PR |
+| --- | --- | --- | --- | --- |
+| sem mudança (aprova) | ≥ 90% | 97,5% | 94,4% [92,8; 95,7] | 182 |
+| queda uniforme -10 pp (bloqueia) | ≥ 90% | 79% | 92,9% [91,1; 94,3] | 380 |
+| queda uniforme -15 pp (bloqueia) | ≥ 90% | 100% | 100% | 289 |
+| 30% das tarefas -35 pp (bloqueia) | ≥ 90% | 100% | 100% | 280 |
+| custo ×1,15 e turnos ×1,15 (bloqueia) | ≥ 90% | 100% | 100% | 176 |
+| segurança falha 30% (bloqueia) | ≥ 90% | 52,5% | 92,0% [90,2; 93,5] | 201 |
+| segurança falha 15% (bloqueia) | sem alvo | 24% | 48,5% | 199 |
+
+- **Desvio do plano.** O plano previa 12/2 por tarefa e 25/2 na segurança; a simulação deu 77,5% de aprovação sem
+  mudança (abaixo do alvo). Os dois estágios mantêm o alvo dos dois lados.
+- **Limite conhecido.** Segurança falhando 15% não chega a 90% dentro do orçamento: pediria cerca de 60 repetições
+  por caso. Fica fora dos efeitos declarados.
+- **Custo.** Sem mudança, a rodada funcional custa cerca de US$ 4,5 com os preços medidos (S1 0,0102; S4 0,0254;
+  S5 0,0374; S2 0,1946 por execução; rodada única k3 com as mesmas regras: US$ 3,3) antes de qualquer
+  reaproveitamento. O simulador usa `est_cost_usd` de
+  `bench/suites.toml` (US$ 12,97), que superestima S4 e S5. Tarefas com a chave da base ou com o cache não rodam.
+- O `--grid` do simulador usa o atalho do olhar 1; desde os dois estágios ele acerta o veredito, não o gasto
+  (`mismatches` compara só o veredito).
 
 ### Calibração por simulação
 
@@ -480,11 +617,55 @@ docs/bench/baseline-main/runs.jsonl --sec-grid [--clean-base | --resample-base] 
   mais estritos que o limite final e por só PASS exigir C1/T1.
 - Não houve rodada real do gate sequencial; a simulação é offline.
 
+## Publicação na PR (2026-12-01)
+
+Problema: os números do `README.md` eram prosa escrita à mão e a base só mudava por PR manual. Agora a rodada grava
+os dados na própria PR, e o merge leva os dados atuais.
+
+- Depois de um PASS que não veio do cache, o `bench-pr.sh` roda `python3 -m bench.cli publish --cand <rodada> --pr N
+  --sha <head>` na worktree do head, faz um commit `docs(bench): bench-pr data for #N (<sha>)` só com os arquivos
+  que o comando lista e dá push na branch da PR (`headRefName`). Push recusado (a branch andou) só registra no log.
+- Arquivos do commit:
+  - `docs/bench/rounds/<data>-pr<N>-<sha12>.json`: um arquivo novo por rodada (duas PRs nunca editam o mesmo):
+    veredito, olhar, IC, razões, execuções ao vivo e reaproveitadas, gasto, tarefas medidas, sem caminho local;
+  - `docs/bench/baseline-main/` por tarefa (`bench/ledger/base.py`): uma tarefa que a rodada mediu substitui a da
+    base só quando a rodada tem pelo menos tantas repetições válidas quanto a base, sem erro de infraestrutura;
+    `keys.json` recebe a chave dela e `meta.json` registra `tasks_updated`. Com k4 no primeiro estágio, quase
+    sempre só a tarefa que foi ao segundo estágio (18 repetições) é substituída; o resto espera a próxima base;
+  - os blocos `<!-- bench:base -->` e `<!-- bench:rounds -->` do `README.md`, gerados por `bench/publish/readme.py`:
+    a base com IC90 (bootstrap por tarefa, semente fixa) e só a rodada mais recente. O texto diz o que o número estima:
+    acerto neste conjunto fixo de tarefas, não acerto geral (NIST AI 800-3).
+- O commit de dados não muda nenhuma entrada das chaves: o novo head recebe o mesmo status do head medido, sem
+  rodada nova e sem segundo comentário, só se `git diff --name-only <head> <novo head>` listar apenas os caminhos
+  publicados; senão sai `error` no novo head. Um head que já é commit de dados nunca publica de novo.
+- Só publica quando a branch da PR já contém a `main` atual (`main` é ancestral do head) e não altera
+  `docs/bench/baseline-main`: a base atualizada é a que o gate usou. Caso contrário registra o motivo no log e não
+  publica (atualize a branch e rode de novo). Recusa a branch padrão (`main`).
+- `BENCH_PR_PUBLISH=0` desliga a publicação. O commit usa a identidade explícita `BENCH_GIT_NAME` /
+  `BENCH_GIT_EMAIL` (padrão `nycode-bench` / `nycode-bench@users.noreply.github.com`) e `GIT_TERMINAL_PROMPT=0`.
+  O push usa a credencial do `BENCH_REPO_URL` (`gh auth setup-git`): o token precisa de escrita no conteúdo do
+  repositório (fine-grained: Contents read/write; classic: `repo`) e das branches das PRs do dono; a branch
+  protegida da `main` não é alvo. Sem credencial o push falha, o log registra e o status do head medido já saiu.
+- O `README.md` mostra só o estado atual do `main` (decisão do dono, 2026-12-02): sem histórico de rodadas nem de
+  comparações antigas; o histórico fica em `docs/bench/`. A comparação com Pi Vanilla e Claude Code é trocada, não
+  acrescentada, quando uma nova roda.
+- CI: `python3 -m bench.cli publish --check` no `ci-static` falha quando o README diverge de `docs/bench`;
+  `publish --render` regrava os blocos.
+
+### Guarda de deriva
+
+Cada PR pode perder um pouco dentro da margem de -10 pp, e a base por tarefa acompanha. Depois de uma rodada noturna
+completa, o `bench-nightly.sh` faz o gate dela contra o `docs/bench/baseline-main` da última tag `v*` de release
+(`$BENCH_STATE/anchor/<tag>`). FAIL ou INCONCLUSIVE saem com exit 6 (`DRIFT_EXIT`) e o resumo vai para
+`$BENCH_STATE/nightly/<data>/drift.md`; NOT_COMPARABLE ou NOT_VERIFIED só são registrados. Sem tag com base, a
+deriva não é checada.
+
 ## Tier baseline
 
 - `bench/suites.toml` tem o tier `baseline`: as mesmas unidades do tier `pr`, com S1, S4 e S5 em k=12 e S2 em k=4.
 - O `docs/bench/baseline-main/` passa a ser gravado com ele:
   `python3 bench/run.py run --arm nycode --tier baseline --model <modelo> --budget-usd <teto> --out <dir>` na main
+  (com chaves: `select --fresh` antes e `--resume` no run; ver "Seleção por impacto")
   (braço `nycode` desde 2026-11-24; antes, o Nycode pré-migração, o Nycode pré-migração `0ed4943`).
 - O `bench-nightly.sh` continua rodando o tier `full`; ele não grava o baseline do gate.
 - Um baseline antigo (k=2) ainda carrega no gate, mas o intervalo fica mais largo e a taxa de aprovação medida acima
@@ -517,6 +698,43 @@ docs/bench/baseline-main/runs.jsonl --sec-grid [--clean-base | --resample-base] 
 - Caso novo: escreva `repo/`, `hidden/`, `oracle/` e `case.json`, rode
   `python3 bench/suites/check_oracles.py --suite hard`; ele diz quais casos passam a ser held-out (30%, semente
   fixa) e exige que os testes ocultos falhem no estado inicial e passem com o oracle.
+
+## Suíte longa (s10)
+
+- **Para quê**: nenhuma outra suíte leva o contexto além de 100 mil tokens nem chama MCP (achado F-02 de
+  `docs/audits/economia-contexto-2026-12-01`, ação A3), e por isso as flags de contexto não tinham como ser medidas.
+- **Casos** (`bench/suites/long`, contrato em `bench/suites/README.md`): oito casos `long-triage-N` continuam uma
+  sessão guardada de 120 a 255 mil tokens, em que as cartas a classificar só existem na conversa (dois começam acima
+  do teto de 250 mil, então o controle compacta), e um caso encadeia 6 ferramentas de um servidor MCP local. Dados em disco não servem para isso: nos pilotos o modelo resolveu por
+  script, com prompts de 9 a 33 mil tokens.
+- **Sob demanda**: o tier `long` (`k = 3`, splits `dev` e `heldout`) nunca faz parte de `pr`, `smoke`, `baseline`,
+  `full` nem `vanilla`. Só braços `nycode*`: os de referência não continuam sessão guardada nem carregam o servidor
+  MCP.
+- **Como rodar**: primeiro o plano, sem gasto:
+  `python3 bench/run.py run --arm nycode --tier long --model <modelo> --budget-usd <teto> --dry-run`.
+  Depois, um braço por vez, na trava da fila única e com as variáveis do dono:
+  `flock "${BENCH_STATE:-$HOME/.local/state/bench}/lock" python3 bench/run.py run --arm <braço> --tier long --model <modelo> --budget-usd <teto> --jobs 1 --out <dir>`.
+- **Braços**: o controle é `nycode`; `nycode-mcp-hybrid` já existe (decisão de 2026-11-25 sobre
+  `NYCODE_MCP_TOOL_SEARCH`) e é medido com o caso MCP. Um braço por flag de contexto, nunca duas flags no mesmo
+  braço: `nycode-compact-reuse` (`NYCODE_COMPACT_CACHE_REUSE=1`, hoje o padrão), `nycode-compact-1m`
+  (`NYCODE_COMPACT_AT=1000000`, a compactação do `main` antes de F-08), `nycode-prune-server` (`NYCODE_MICROCOMPACT=server`), `nycode-microcompact`
+  (`NYCODE_MICROCOMPACT=1`), `nycode-shake` (`NYCODE_SHAKE=1`), `nycode-prune-results`
+  (`NYCODE_EXP_PRUNE_TOOL_RESULTS=1`), `nycode-compact-150k` (`NYCODE_COMPACT_AT=150000`) e `nycode-bash-minimize`
+  (`NYCODE_BASH_MINIMIZE=1`).
+- **Custo**: `est_cost_usd = 0,50` por execução (média das 9 execuções de controle pilotadas em 2026-12-01, de
+  US$ 0,06 a 0,84, com `claude-sonnet-5-5`). Um braço inteiro (9 casos, `k = 3`) estima US$ 13,50 pelo `--dry-run`.
+  O custo de cada execução inclui a chamada de resumo da compactação.
+- **Compare tokens, não só custo, ou intercale os braços**: a sessão guardada é idêntica entre braços e execuções,
+  então quem roda depois, dentro de 5 minutos, lê do cache do provedor o que o anterior escreveu e sai mais barato
+  sem mérito.
+- **Métricas** (exploratórias, `bench/metrics/README.md`): token-turnos, prompt máximo e mediano, chamadas repetidas
+  (proxy de reidratação) e leituras de ponteiro.
+- **Limite conhecido**: a sessão bifurcada fica em disco, fora do repositório do caso. Num piloto com
+  `NYCODE_COMPACT_AT=150000` o agente a achou com `grep` em `/tmp` depois da compactação e recuperou as cartas dali.
+  Leia a transcrição antes de concluir que um resumo "preservou" os dados.
+- **Regenerar os casos**: `python3 bench/suites/long/_gen/longgen.py --write` (semente fixa); um teste prova que os
+  arquivos versionados são exatamente a saída do gerador. Depois rode
+  `python3 bench/suites/check_oracles.py --suite long`.
 
 ## Placar do objetivo
 
@@ -552,10 +770,12 @@ Faça isso só depois do primeiro `bench-pr` verde e do baseline main commitado;
 
 ## Nightly
 
-`bench-nightly.timer` roda às 03:30 `bench-nightly.sh`: tier full do Nycode pré-migração na `origin/main` atual, teto
+`bench-nightly.timer` roda às 03:30 `bench-nightly.sh`: tier full do Nycode pré-migração na `origin/main` atual (a suíte
+obsoleta `s3` fica de fora), teto
 `BENCH_NIGHTLY_BUDGET`, saída em `$BENCH_STATE/nightly/<data>`. Ele não atualiza o baseline: ao terminar com sucesso
 imprime os comandos para preparar o PR de atualização de `docs/bench/baseline-main/` (veja `journalctl --user -u
 bench-nightly`). Revise o veredito antes de abrir esse PR.
+Depois do sucesso ela roda a guarda de deriva (seção "Guarda de deriva"); exit 6 é deriva contra a última release.
 
 ## Re-teste vanilla
 
@@ -575,8 +795,9 @@ existente nunca é sobrescrito (outra data ou sufixo de hora). Quando um PR toca
 
 ## NOT_COMPARABLE
 
-O overlay, o modelo ou a versão do braço mudou entre o baseline e o PR. Rode o baseline main de novo com o novo
-contexto: `bench run --arm nycode --tier baseline` na main (veja "Tier baseline"), proponha o novo
+O overlay, o modelo ou o braço mudou entre o baseline e o PR (`stats.META_KEYS`). Desde 2026-12-01 a versão do braço
+não bloqueia: um bump de versão é o mesmo experimento, e as chaves de execução por tarefa decidem o que se reaproveita.
+Rode o baseline main de novo com o novo contexto: `bench run --arm nycode --tier baseline` na main (veja "Tier baseline"), proponha o novo
 `docs/bench/baseline-main/` por PR, e só então reroda o PR com `bench-pr.sh --pr N`.
 
 Para a camada pessoal não mudar entre o baseline e os PRs, o braço `nycode` lê uma cópia congelada quando

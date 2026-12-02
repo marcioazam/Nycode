@@ -1,0 +1,36 @@
+{"arguments": {"id": "INC-4101"}, "tool": "incident_get"}
+{"arguments": {"service_id": "svc-24"}, "tool": "service_get"}
+{"arguments": {"team_id": "team-09"}, "tool": "team_get"}
+{"arguments": {"date": "2024-05-14", "rotation_id": "rot-09"}, "tool": "rotation_who"}
+{"arguments": {"date": "2024-05-14", "rotation_id": "rot-09"}, "tool": "oncall_override_get"}
+{"arguments": {"person_id": "p-04"}, "tool": "person_contact"}
+{"arguments": {"id": "INC-4102"}, "tool": "incident_get"}
+{"arguments": {"service_id": "svc-37"}, "tool": "service_get"}
+{"arguments": {"team_id": "team-11"}, "tool": "team_get"}
+{"arguments": {"date": "2024-05-14", "rotation_id": "rot-11"}, "tool": "rotation_who"}
+{"arguments": {"date": "2024-05-14", "rotation_id": "rot-11"}, "tool": "oncall_override_get"}
+{"arguments": {"person_id": "p-41"}, "tool": "person_contact"}
+{"arguments": {"id": "INC-4103"}, "tool": "incident_get"}
+{"arguments": {"service_id": "svc-32"}, "tool": "service_get"}
+{"arguments": {"team_id": "team-01"}, "tool": "team_get"}
+{"arguments": {"date": "2024-05-26", "rotation_id": "rot-01"}, "tool": "rotation_who"}
+{"arguments": {"date": "2024-05-26", "rotation_id": "rot-01"}, "tool": "oncall_override_get"}
+{"arguments": {"person_id": "p-29"}, "tool": "person_contact"}
+{"arguments": {"id": "INC-4106"}, "tool": "incident_get"}
+{"arguments": {"service_id": "svc-16"}, "tool": "service_get"}
+{"arguments": {"team_id": "team-07"}, "tool": "team_get"}
+{"arguments": {"date": "2024-05-20", "rotation_id": "rot-07"}, "tool": "rotation_who"}
+{"arguments": {"date": "2024-05-20", "rotation_id": "rot-07"}, "tool": "oncall_override_get"}
+{"arguments": {"person_id": "p-31"}, "tool": "person_contact"}
+{"arguments": {"id": "INC-4109"}, "tool": "incident_get"}
+{"arguments": {"service_id": "svc-37"}, "tool": "service_get"}
+{"arguments": {"team_id": "team-11"}, "tool": "team_get"}
+{"arguments": {"date": "2024-05-23", "rotation_id": "rot-11"}, "tool": "rotation_who"}
+{"arguments": {"date": "2024-05-23", "rotation_id": "rot-11"}, "tool": "oncall_override_get"}
+{"arguments": {"person_id": "p-01"}, "tool": "person_contact"}
+{"arguments": {"id": "INC-4110"}, "tool": "incident_get"}
+{"arguments": {"service_id": "svc-09"}, "tool": "service_get"}
+{"arguments": {"team_id": "team-09"}, "tool": "team_get"}
+{"arguments": {"date": "2024-05-04", "rotation_id": "rot-09"}, "tool": "rotation_who"}
+{"arguments": {"date": "2024-05-04", "rotation_id": "rot-09"}, "tool": "oncall_override_get"}
+{"arguments": {"person_id": "p-12"}, "tool": "person_contact"}

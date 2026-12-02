@@ -68,6 +68,8 @@ seed = 20261113
 heldout_pct = 30
 tasks_file = "tasks/tb2.json"      # {"dataset","version","tasks","heldout"} (a plain list also loads)
 excluded_file = "tasks/tb2.excluded.json"
+cpus = "limit"                      # Harbor --cpus/--memory: the task's own resources as hard limits (docker's
+memory = "limit"                    # `auto`), pinned so a Harbor default change cannot move scores; meta records it
 
 [suite.s6]
 kind = "harbor"
@@ -80,6 +82,9 @@ excluded_file = "tasks/tb41.excluded.json"
 agent_timeout_multiplier = 0.125   # 8 h -> 1 h per task: bounds wall and spend; not leaderboard-comparable
 
 [suite.s3]
+# Obsolete (2026-12-01): OpenAI found about 30% of SWE-bench Pro V1 tasks broken. Tiers skip it; `--only s3` still
+# runs it. Replace with V2 only once Harbor ships that dataset.
+status = "obsolete"
 kind = "harbor"
 dataset = "swebenchpro"                      # L2; network lock (D13) is not expressible in `harbor run` flags: gap
 est_cost_usd = 1.50
@@ -111,6 +116,15 @@ est_cost_usd = 0.60
 kind = "case"
 dir = "suites/behavior"
 est_cost_usd = 0.60
+
+# Long-session suite (A3 of docs/audits/economia-contexto-2026-12-01): eight cases that continue a stored session of
+# 120k to 255k tokens (the data exists only in the conversation; two start above the default compaction limit), plus
+# one case that must chain MCP tools. On demand
+# only: never part of the PR, baseline, full or vanilla tiers. nycode arms only (see bench/suites/README.md).
+[suite.s10]
+kind = "case"
+dir = "suites/long"
+est_cost_usd = 0.50                # piloted 2026-12-01: mean of the 9 control runs (US$ 0.06 to 0.84)
 
 # Tiers: list of steps. `subset` picks s1.pr_cases; `n` samples n tasks of a harbor suite by seed;
 # `splits` filters case suites. `k` = repetitions (`k_security`: reps of the S1 security cases).
@@ -177,4 +191,10 @@ steps = [
 [tier.behavior]
 steps = [
   { suite = "s9", splits = ["dev", "heldout"], k = 3 },
+]
+
+# Long-session suite (s10), on demand: one arm per context flag against the control (bench/arms.toml).
+[tier.long]
+steps = [
+  { suite = "s10", splits = ["dev", "heldout"], k = 3 },
 ]

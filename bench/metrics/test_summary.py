@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+from bench import stats
 from bench.metrics import summary
-from bench.metrics.test_trace import p_asst, p_call, p_res, pi_text, text
+from bench.metrics.test_trace import p_asst, p_call, p_res, pi_text, text, with_usage
 
 
 def run(
@@ -138,8 +139,8 @@ def test_paired_p_ahead_direction_and_neutral_metrics(tmp_path: Path) -> None:
     )  # ratios 0.5x and 2x cancel in the log; ties count 0
     assert rows["give_up"]["p_ahead"] is None and rows["asks_user"]["p_ahead"] is None
     md = summary.render(out)
-    assert "P(à frente)" in md and "à frente (P≥0,80)?" in md
-    assert "| não |" in md and "| – |" in md and "| exploratório |" in md
+    assert "P(à frente)" in md and f"à frente ({stats.AHEAD_LABEL})?" in md
+    assert "| não demonstrado |" in md and "| – |" in md and "| exploratório |" in md
 
 
 def test_paired_p_ahead_lower_is_better_for_cost(tmp_path: Path) -> None:
@@ -203,3 +204,37 @@ def test_claimed_failed_adds_caveated_claims_and_marks_exploratory(
     )
     md = summary.render(out)
     assert "afirmou concluir e reprovou" in md and "exploratório" in md
+
+
+def test_context_metrics_in_summary_and_render(tmp_path: Path) -> None:
+    d = make_round(tmp_path, "nycode", [run("t1", 0, True)], {("t1", 0): "Done."})
+    ev = [
+        with_usage(p_asst([p_call("1", "read", path="/x/nycode-shake/1")]), 10, 0, 990),
+        p_res("1"),
+        with_usage(p_asst([p_call("2", "read", path="/x/nycode-shake/1")]), 10, 990, 0),
+        p_res("2"),
+        with_usage(p_asst([text("Done.")]), 5, 1000, 5),
+    ]
+    (d / "artifacts" / "s8-t1-0.agent.out").write_text(pi_text(*ev))
+    out = summary.compute([d])
+    s = out["arms"]["nycode@m"]
+    assert (
+        s["token_turns_med"] == 3010
+        and s["max_prompt_med"] == 1010
+        and s["median_prompt_med"] == 1000
+    )
+    assert s["repeat_calls_per_run"] == 1.0 and s["pointer_reads_per_run"] == 2.0
+    assert "token-turnos (med)" in summary.render(out)
+
+
+def test_context_metrics_are_paired_but_exploratory(tmp_path: Path) -> None:
+    keys = {
+        "token_turns",
+        "max_prompt",
+        "median_prompt",
+        "repeat_calls",
+        "pointer_reads",
+    }
+    assert keys <= {k for k, _, _ in summary.PAIRED}
+    assert not keys & set(stats.PREREGISTERED)
+    assert "pointer_reads" in summary.NEUTRAL
