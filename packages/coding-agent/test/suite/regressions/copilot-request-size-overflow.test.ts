@@ -69,6 +69,7 @@ describe("Copilot request-size overflow recovery", () => {
 			provider: "github-copilot",
 			models: [{ id: "faux-copilot", contextWindow: 1_000_000 }],
 		});
+		harness.allowPrefixBreak("overflow compaction rewrites the history");
 		harnesses.push(harness);
 		// Synthetic base64 only; no image decoding or network calls are involved.
 		seedImageHistory(harness, "A".repeat(384 * 1024));

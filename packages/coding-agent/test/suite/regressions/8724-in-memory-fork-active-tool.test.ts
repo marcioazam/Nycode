@@ -40,6 +40,7 @@ describe("regression #8724: in-memory fork during an active tool turn", () => {
 				}),
 		};
 		const harness = await createHarness({ tools: [blockingTool] });
+		harness.allowPrefixBreak("forking replaces the session history");
 		const services: AgentSessionServices = {
 			cwd: harness.tempDir,
 			agentDir: harness.tempDir,

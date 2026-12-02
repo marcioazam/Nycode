@@ -78,6 +78,9 @@ describe("Track 3 — Achado 13: 1x empty-completion retry & persistent signedRe
 		harness = await createHarness({
 			settings: { retry: { enabled: true, maxRetries: 1, baseDelayMs: 1, maxAgentDelayMs: 5 } },
 		});
+		harness.allowPrefixBreak(
+			"the signed-reasoning reset is a context_edit that rewrites an earlier assistant message",
+		);
 		const model = harness.getModel();
 
 		const turn1WithSignedThinking: AssistantMessage = {

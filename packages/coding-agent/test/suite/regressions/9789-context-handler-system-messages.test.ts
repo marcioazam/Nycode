@@ -65,6 +65,7 @@ describe("context handlers and system messages", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("context handlers rewrite the transcript on purpose");
 		harnesses.push(harness);
 		await compactSession(harness);
 		const getRequest = captureRequest(harness, "after compaction");
@@ -181,6 +182,7 @@ describe("context_with_system handlers", () => {
 				},
 			],
 		});
+		harness.allowPrefixBreak("context handlers rewrite the transcript on purpose");
 		harnesses.push(harness);
 		await compactSession(harness);
 		const getRequest = captureRequest(harness, "after compaction");
