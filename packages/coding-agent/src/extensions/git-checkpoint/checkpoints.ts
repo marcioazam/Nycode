@@ -222,7 +222,12 @@ export function findLastUserMessage(ctx: ExtensionContext): { entryId: string; p
 	return undefined;
 }
 
-/** The checkpoints recorded in the session, in entry order. */
+/** A stored ref is empty (no code snapshot), a commit id, or one of this extension's checkpoint refs. */
+const STORED_REF = new RegExp(`^(?:[0-9a-f]{40}(?:[0-9a-f]{24})?|${CHECKPOINT_REF_PREFIX}/[a-z0-9-]+)$`);
+const isStoredRef = (ref: unknown): boolean => typeof ref === "string" && (ref === "" || STORED_REF.test(ref));
+
+/** The checkpoints recorded in the session, in entry order. A session file is untrusted input: a checkpoint whose
+ * `ref` or `endRef` is not a commit id or checkpoint ref is dropped, so it can never reach a git command line. */
 export function storedCheckpoints(ctx: ExtensionContext): Checkpoint[] {
 	// A run's checkpoint is appended again when its end snapshot or shell changes arrive: the later entry wins, so
 	// the cap counts runs (pairs), not entries.
@@ -230,7 +235,8 @@ export function storedCheckpoints(ctx: ExtensionContext): Checkpoint[] {
 	for (const entry of ctx.sessionManager.getEntries()) {
 		if (entry.type !== "custom" || entry.customType !== CUSTOM_TYPE) continue;
 		const checkpoint = entry.data as Checkpoint | undefined;
-		if (checkpoint?.entryId) stored.set(checkpoint.entryId, checkpoint);
+		if (checkpoint?.entryId && isStoredRef(checkpoint.ref) && (!checkpoint.endRef || isStoredRef(checkpoint.endRef)))
+			stored.set(checkpoint.entryId, checkpoint);
 	}
 	return [...stored.values()];
 }

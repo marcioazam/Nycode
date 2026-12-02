@@ -46,6 +46,7 @@ async function manualEditsSince(
 			"-z",
 			"--no-renames",
 			"--diff-filter=MD",
+			"--end-of-options",
 			endRef,
 			next,
 		]); // NOSONAR typescript:S9382 - sequential: one git at a time on the shadow repo
@@ -71,7 +72,7 @@ async function keepManualEdits(shadow: ShadowRepo, edits: Map<string, ManualEdit
 		else byRef.set(edit.ref, [...(byRef.get(edit.ref) ?? []), file]);
 	}
 	for (const [ref, files] of byRef) {
-		await shadow.gitShadow(["checkout", "-f", ref, "--", ...files]); // NOSONAR typescript:S9382 - index lock forbids parallel checkouts
+		await shadow.gitShadow(["checkout", "-f", "--end-of-options", ref, "--", ...files]); // NOSONAR typescript:S9382 - index lock forbids parallel checkouts
 	}
 }
 
