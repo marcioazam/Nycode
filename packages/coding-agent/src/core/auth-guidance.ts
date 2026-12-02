@@ -15,6 +15,11 @@ export function formatNoModelsAvailableMessage(): string {
 	return `No models available. ${getProviderLoginHelp()}`;
 }
 
+/** A resumed session names a model the registry no longer has; nothing is substituted. */
+export function formatRetiredModelMessage(provider: string, modelId: string): string {
+	return `Model ${provider}/${modelId} is no longer available; choose one with /model`;
+}
+
 export function formatNoModelSelectedMessage(): string {
 	return `No model selected.\n\n${getProviderLoginHelp()}\n\nThen use /model to select a model.`;
 }

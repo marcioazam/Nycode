@@ -2192,7 +2192,11 @@ export class AgentSession {
 
 	/** Current model (may be undefined if not yet selected) */
 	get model(): Model<any> | undefined {
-		return this.agent.state.model;
+		const model = this.agent.state.model;
+		// The agent keeps a placeholder model ("unknown") when no model was resolved, e.g. a resumed session whose
+		// model is gone; callers and the send guards treat that as no model.
+		// Tests also clear the state model to undefined.
+		return model?.provider === "unknown" && model.api === "unknown" ? undefined : model;
 	}
 
 	/** Current thinking level */

@@ -6,7 +6,7 @@ import { clampThinkingLevel, type Message, type Model, streamSimple } from "@nyc
 import { getAgentDir } from "../config.ts";
 import { resolvePath } from "../utils/paths.ts";
 import { AgentSession, markRuntimeStreamFunction } from "./agent-session.ts";
-import { formatNoModelsAvailableMessage } from "./auth-guidance.ts";
+import { formatNoModelsAvailableMessage, formatRetiredModelMessage } from "./auth-guidance.ts";
 import { CacheWarmer } from "./cache-warmer.ts";
 import { getClientIdentity } from "./client-identity.ts";
 import { buildAnthropicContextManagementConfig } from "./compaction/index.ts";
@@ -261,6 +261,8 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 
 	let model = options.model;
 	let modelFallbackMessage: string | undefined;
+	// A saved model the registry no longer has is not replaced: the session opens without a model.
+	let savedModelRetired = false;
 
 	// Assistant messages name the physical model that answered, so a virtual selection is only in
 	// model_change entries.
@@ -274,13 +276,16 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		if (restoredModel && modelRuntime.hasConfiguredAuth(restoredModel.provider)) {
 			model = restoredModel;
 		}
-		if (!model) {
+		if (!restoredModel) {
+			savedModelRetired = true;
+			modelFallbackMessage = formatRetiredModelMessage(sessionModel.provider, sessionModel.modelId);
+		} else if (!model) {
 			modelFallbackMessage = `Could not restore model ${sessionModel.provider}/${sessionModel.modelId}`;
 		}
 	}
 
 	// If still no model, use findInitialModel (checks settings default, then provider defaults)
-	if (!model) {
+	if (!model && !savedModelRetired) {
 		const result = await findInitialModel({
 			scopedModels: [],
 			isContinuing: hasExistingSession,
