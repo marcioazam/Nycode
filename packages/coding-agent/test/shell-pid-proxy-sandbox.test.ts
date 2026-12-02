@@ -89,7 +89,7 @@ describe("PID start-time fence, execCommand group cleanup, shell env defaults, H
 		expect(UTF8_OUTPUT_PREFIX).toContain("$OutputEncoding");
 	});
 
-	it("enforces universal loopback bypass, ALL_PROXY fallback, blank-lowercase fallthrough, and SOCKS credential redaction", async () => {
+	it("enforces universal loopback bypass, ALL_PROXY fallback, blank-lowercase fallthrough, and unsupported-scheme credential redaction", async () => {
 		expect(isLoopbackHost("localhost")).toBe(true);
 		expect(isLoopbackHost("api.localhost")).toBe(true);
 		expect(isLoopbackHost("127.0.0.1")).toBe(true);
@@ -101,7 +101,7 @@ describe("PID start-time fence, execCommand group cleanup, shell env defaults, H
 		const policy = resolveProxyPolicy({
 			http_proxy: "   ",
 			HTTP_PROXY: "http://corp-proxy.internal:8080",
-			HTTPS_PROXY: "socks5://alice:top_secret_pw@127.0.0.1:1080",
+			HTTPS_PROXY: "socks4://alice:top_secret_pw@127.0.0.1:1080",
 			ALL_PROXY: "http://fallback-proxy.internal:3128",
 			NO_PROXY: ".internal.corp,10.0.0.0/8",
 		});
@@ -114,11 +114,20 @@ describe("PID start-time fence, execCommand group cleanup, shell env defaults, H
 		// CIDR and domain suffix NO_PROXY rules match.
 		expect(selectProxyUrl("http://api.internal.corp/v1", policy)).toBeUndefined();
 		expect(selectProxyUrl("http://10.42.1.9/v1", policy)).toBeUndefined();
-		// Unsupported socks5 scheme warned with redacted credentials and fell back to direct.
+		// Unsupported socks4 scheme warned with redacted credentials and fell back to direct.
 		expect(selectProxyUrl("https://example.com/v1", policy)).toBeUndefined();
 		expect(policy.warnings).toHaveLength(1);
 		expect(policy.warnings[0]).toContain("[redacted]@");
 		expect(policy.warnings[0]).not.toContain("top_secret_pw");
+
+		// SOCKS5 (and socks5h, normalized to socks5) is accepted without a warning; credentials stay in the URL for the agent.
+		const socksPolicy = resolveProxyPolicy({
+			HTTPS_PROXY: "socks5h://u:p@proxy.local:1080",
+			HTTP_PROXY: "socks://h:1080",
+		});
+		expect(socksPolicy.warnings).toEqual([]);
+		expect(selectProxyUrl("https://example.com/v1", socksPolicy)).toBe("socks5://u:p@proxy.local:1080");
+		expect(selectProxyUrl("http://example.com/v1", socksPolicy)).toBe("socks://h:1080");
 
 		const allProxyPolicy = resolveProxyPolicy({ ALL_PROXY: "http://all-proxy.internal:8888" });
 		expect(selectProxyUrl("https://api.openai.com/v1", allProxyPolicy)).toBe("http://all-proxy.internal:8888/");
@@ -126,7 +135,7 @@ describe("PID start-time fence, execCommand group cleanup, shell env defaults, H
 		const capturedWarnings: string[] = [];
 		const dispatcher = createPolicyHttpDispatcher(
 			30_000,
-			{ HTTPS_PROXY: "socks5://u:secret999@proxy.local:1080" },
+			{ HTTPS_PROXY: "socks4://u:secret999@proxy.local:1080" },
 			(w) => capturedWarnings.push(w),
 		);
 		expect(capturedWarnings[0]).not.toContain("secret999");

@@ -185,6 +185,8 @@ function decodeTextBuffer(buffer: Buffer, encoding: "utf8" | "utf16le" | "utf16b
 	return buffer.toString("utf-8");
 }
 
+const UTF16_NOTE = "\n\n[decoded from UTF-16]";
+
 function resolveReadLimits(
 	allowLarge: boolean | undefined,
 	ctx: ExtensionContext | undefined,
@@ -549,6 +551,7 @@ export function createReadToolDefinition(
 							const startLine = offset ? Math.max(0, offset - 1) : 0;
 							const startLineDisplay = startLine + 1;
 							let selected: SelectedLines;
+							let decodedEncoding = detectedTextEncoding;
 
 							if (isFifo) {
 								const buffer = await readFileWithFifoGuard(absolutePath, { signal, fifoTimeoutMs });
@@ -559,6 +562,7 @@ export function createReadToolDefinition(
 									);
 								}
 								const fifoEncoding = fifoKind.kind === "text" ? fifoKind.encoding : "utf8";
+								decodedEncoding = fifoEncoding;
 								selected = selectLinesFromBuffer(buffer, startLine, limit, fifoEncoding, limits);
 							} else if (
 								detectedTextEncoding === "utf8" &&
@@ -587,6 +591,7 @@ export function createReadToolDefinition(
 										bufferEncoding = bufKind.encoding;
 									}
 								}
+								decodedEncoding = bufferEncoding;
 								selected = selectLinesFromBuffer(buffer, startLine, limit, bufferEncoding, limits);
 							}
 
@@ -634,6 +639,11 @@ export function createReadToolDefinition(
 								// No truncation and no remaining user-limited content.
 								displayOutputText = numberedBody;
 								rawOutputText = truncation.content;
+							}
+
+							if (decodedEncoding !== "utf8") {
+								// nycode: K01 tell the model the text was re-encoded, so it does not edit with UTF-8 bytes in mind
+								displayOutputText += UTF16_NOTE;
 							}
 
 							if (!truncation.firstLineExceedsLimit) {

@@ -842,11 +842,17 @@ describe("durable code mode", () => {
 
 	it("times a script out across a restart, without admitting new calls", async () => {
 		const chat = codemodeChat();
+		// The deadline passes on the Harness clock during the restart. A short real timeout also arms the VM's timer,
+		// which under load fired before the script reached `hold`, and the test then waited for `hold` forever.
+		let skewMs = 0;
+		chat.setup.now = () => Date.now() + skewMs;
 		const { harness, result } = await restart(
 			chat,
-			`// @options: {"timeout_ms": 300}
+			`// @options: {"timeout_ms": 60000}
 			await tools.hold({}); await tools.echo({ text: "late" });`,
-			() => new Promise((resolve) => setTimeout(resolve, 400)),
+			async () => {
+				skewMs = 61_000;
+			},
 		);
 		expect(result.isError).toBe(true);
 		expect(result.text).toContain("deadline passed");

@@ -261,6 +261,8 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 
 	let model = options.model;
 	let modelFallbackMessage: string | undefined;
+	// A saved model the registry no longer has is not replaced: the session opens without a model.
+	let savedModelRetired = false;
 
 	// Assistant messages name the physical model that answered, so a virtual selection is only in
 	// model_change entries.
@@ -274,13 +276,16 @@ export async function createAgentSession(options: CreateAgentSessionOptions = {}
 		if (restoredModel && modelRuntime.hasConfiguredAuth(restoredModel.provider)) {
 			model = restoredModel;
 		}
-		if (!model) {
+		if (!restoredModel) {
+			savedModelRetired = true;
+			modelFallbackMessage = `Model ${sessionModel.provider}/${sessionModel.modelId} is no longer available; choose one with /model`;
+		} else if (!model) {
 			modelFallbackMessage = `Could not restore model ${sessionModel.provider}/${sessionModel.modelId}`;
 		}
 	}
 
 	// If still no model, use findInitialModel (checks settings default, then provider defaults)
-	if (!model) {
+	if (!model && !savedModelRetired) {
 		const result = await findInitialModel({
 			scopedModels: [],
 			isContinuing: hasExistingSession,

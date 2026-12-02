@@ -129,3 +129,9 @@ packages/coding-agent/test/sdk-client-identity.test.ts:"HTTP-Referer": "https://
 packages/coding-agent/test/version-check.test.ts:(latest-release api of |api\.github\.com/repos/)marcioazam/nycode
 packages/coding-agent/test/zcode-track2-security-io.test.ts:parseInfo\(renderedBeforeTurn1, "/home/u"\)
 packages/durable/README.md:github\.com/marcioazam/nycode/blob/main/packages/durable/docs/spec\.md
+# Merge of origin/main ca986040f (#503) into the epic branch: the Kimi audit records came from main unchanged. Public
+# GitHub handle in pull request links and the repository slug; the name of the owner's notes vault with one note path
+# (no secret). Reported to the owner as a finding of main, not of this branch.
+docs/audits/kimicode-vs-nycode/STATUS.md:Repositório: `marcioazam/nycode`
+docs/audits/kimicode-vs-nycode/implementacao.md:github\.com/marcioazam/nycode/pull/[0-9]+\)
+docs/audits/kimicode-vs-nycode/implementacao.md:Captura no IA-Brain: `Projects/nycode/Kimi-Audit-Execution-Lessons-2026-12-02\.md`

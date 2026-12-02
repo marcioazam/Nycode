@@ -49,7 +49,7 @@ function createSessionWithMissingModel(projectDir: string, sessionDir: string): 
 describe("model fallback message", () => {
 	// Found while fixing #11264: "Could not restore model" was shown only at interactive startup. A /resume into
 	// a session whose model is gone fell back to another model silently, and other modes never showed it.
-	it("is written to stderr in RPC mode when switch_session falls back to another model", async () => {
+	it("is written to stderr in RPC mode when switch_session finds the saved model retired (no fallback model, K07)", async () => {
 		const tempRoot = mkdtempSync(join(tmpdir(), "nycode-model-fallback-"));
 		tempDirs.push(tempRoot);
 		const agentDir = join(tempRoot, "agent");
@@ -101,7 +101,7 @@ describe("model fallback message", () => {
 		child.stdin.end();
 		await exited;
 
-		expect(stderr).toContain("Warning: Could not restore model gone/missing-model. Using fake/fake-model");
-		expect(stdout).not.toContain("Could not restore model");
+		expect(stderr).toContain("Warning: Model gone/missing-model is no longer available; choose one with /model");
+		expect(stdout).not.toContain("no longer available");
 	}, 60_000);
 });

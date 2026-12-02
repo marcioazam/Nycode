@@ -1430,7 +1430,10 @@ export async function main(args: string[], options?: MainOptions) {
 		// "Could not restore model x/y. Using a/b." is set again on /resume and /fork. As a diagnostic, every
 		// mode reports it at startup and after each replacement. Without any model, the message is login
 		// guidance instead: interactive mode shows it at startup, the other modes exit with it below.
-		if (created.modelFallbackMessage && created.session.model) {
+		if (
+			created.modelFallbackMessage &&
+			(created.session.model || created.modelFallbackMessage !== formatNoModelsAvailableMessage())
+		) {
 			diagnostics.push({ type: "warning", message: created.modelFallbackMessage });
 		}
 
@@ -1518,7 +1521,7 @@ export async function main(args: string[], options?: MainOptions) {
 	time("createAgentSession");
 
 	if (appMode !== "interactive" && !session.model) {
-		console.error(chalk.red(formatNoModelsAvailableMessage()));
+		console.error(chalk.red(modelFallbackMessage ?? formatNoModelsAvailableMessage()));
 		process.exit(1);
 	}
 
@@ -1589,7 +1592,9 @@ export async function main(args: string[], options?: MainOptions) {
 				migratedProviders,
 				startupDiagnostics,
 				// A fallback to another model is already in startupDiagnostics.
-				modelFallbackMessage: session.model ? undefined : modelFallbackMessage,
+				modelFallbackMessage: startupDiagnostics.some((d) => d.message === modelFallbackMessage)
+					? undefined
+					: modelFallbackMessage,
 				autoTrustOnReloadCwd,
 				initialMessage,
 				initialImages,
