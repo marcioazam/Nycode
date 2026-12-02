@@ -1,5 +1,5 @@
 // ZCode audit finding 15: /plan and /goal never run at the same time. Both extensions load on one shared event bus,
-// as nycode wires them; /plan -> execute -> /goal keeps working.
+// as Nycode wires them; /plan -> execute -> /goal keeps working.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

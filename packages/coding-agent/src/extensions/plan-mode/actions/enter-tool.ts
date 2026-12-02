@@ -83,7 +83,7 @@ export function registerPlanModeCompleteTool(nycode: ExtensionAPI, handlers: Pla
 			_signal,
 			_onUpdate,
 			ctx,
-		) /* NOSONAR typescript:S7503 - nycode types a tool execute as returning a Promise */ {
+		) /* NOSONAR typescript:S7503 - Nycode types a tool execute as returning a Promise */ {
 			if (!handlers.isActive()) {
 				return { content: [{ type: "text", text: "Not in plan mode; tool ignored." }], details: {} };
 			}

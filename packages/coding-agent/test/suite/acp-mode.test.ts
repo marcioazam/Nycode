@@ -1,4 +1,4 @@
-// Audit finding 21 phase 2: nycode as an Agent Client Protocol agent (in process, faux provider).
+// Audit finding 21 phase 2: Nycode as an Agent Client Protocol agent (in process, faux provider).
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";

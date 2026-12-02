@@ -18,7 +18,7 @@ export const READ_FILE_UNCHANGED_STUB =
   "Wasted call — file unchanged since your last Read. Refer to that earlier tool_result instead.";
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/core/tools/read.ts:1-100`.
 - `read` sempre le e transmite o trecho integral (ate `DEFAULT_MAX_LINES` / `DEFAULT_MAX_BYTES`), sem consultar se o ramo ativo ja possui aquele exato intervalo de linhas de um `mtimeMs` identico.
@@ -47,7 +47,7 @@ export const READ_FILE_UNCHANGED_STUB =
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Desenho independente no `nycode` integrado ao `SessionProjection`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - Extensao opcional ou estado leve acoplado ao `read` em `packages/coding-agent/src/core/tools/read.ts` recebendo um leitor de estado do ramo ativo (invalidado por mudanca de `mtimeMs + size`, por `compaction` / `context_edit`, `/tree` ou execucao de `bash`).
 

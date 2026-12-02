@@ -1,7 +1,7 @@
-# COS 597C (Princeton, outono 2026): o que vale para o core do nycode e para o harness pessoal (2026-12-02)
+# COS 597C (Princeton, outono 2026): o que vale para o core do Nycode e para o harness pessoal (2026-12-02)
 
 Pedido do dono (2026-12-02): analisar link a link a página <https://princeton-nlp.github.io/ai-agents/#schedule-materials>,
-pesquisar dúvidas com os MCPs e planejar uma atuação SOTA no harness pessoal (`~/.nycode/agent`) e no core do nycode.
+pesquisar dúvidas com os MCPs e planejar uma atuação SOTA no harness pessoal (`~/.nycode/agent`) e no core do Nycode.
 Plano aprovado: `~/.nycode/agent/plans/2026-12-02-01a236bb.md` (T2). Branch: `feat/cos597c-sota`, worktree
 `~/source/nycode-cos597c`, base `origin/main` `fc8d22a68`.
 
@@ -28,14 +28,14 @@ Plano aprovado: `~/.nycode/agent/plans/2026-12-02-01a236bb.md` (T2). Branch: `fe
 - Dúvidas pesquisadas com Perplexity (`perplexity_ask`) e um provedor independente (Exa `web_search_exa`) no mesmo
   turno; afirmações conferidas na fonte primária. Os subagentes de pesquisa ficaram bloqueados no modo de plano (o
   guarda checa o arquivo do agente, não as ferramentas estreitadas), então a leitura correu no thread principal.
-- Estado do nycode conferido no código do `main` (`fc8d22a68`).
+- Estado do Nycode conferido no código do `main` (`fc8d22a68`).
 
 ## Análise link a link
 
 Status: **T** = texto completo, **A** = só abstract, **R** = repetido de outra semana. Aplicação: **core**, **harness**
 (pessoal), **bench**, **—** (só referência).
 
-| Sem. | Link | St. | Achado principal (número, seção) | Aplicação no nycode |
+| Sem. | Link | St. | Achado principal (número, seção) | Aplicação no Nycode |
 |:-|:-|:-|:-|:-|
 | W01 | [CoALA](https://arxiv.org/abs/2309.02427) | A | Memória modular, espaço de ação estruturado, ciclo de decisão | — (vocabulário) |
 | W01 | [Survey LLM agents](https://arxiv.org/abs/2308.11432) | A | Perfil, memória, planejamento, ação | — |

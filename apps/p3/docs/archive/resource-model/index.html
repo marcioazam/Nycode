@@ -488,7 +488,7 @@ asking the plugin that owns it, never through the users plugin.</p>
 <ol>
 <li><strong>Sign-in ends:</strong> the kit&#39;s sessions for that user are revoked; <code>signIn</code> refuses the user&#39;s identities.</li>
 <li><strong>Their resources stop counting:</strong> the resources plugin&#39;s <code>usable</code> drops entries whose owner is disabled, so
-Colin&#39;s Linear server leaves project nycode&#39;s effective list the moment Colin is disabled. The rows stay, so an admin
+Colin&#39;s Linear server leaves project Nycode&#39;s effective list the moment Colin is disabled. The rows stay, so an admin
 can re-enable without anyone re-bringing anything.</li>
 <li><strong>Their sessions stay</strong> visible to the people who could see them (shared with, members of the source grouping);
 who owns them from then on is an admin&#39;s choice (reassign or archive), not automatic.</li>
@@ -655,7 +655,7 @@ owner&#39;s own defaults sessions stop using it through <code>exclude</code>.</l
 <li><strong>Set source</strong> needs the session side (its owner by baseline) and the destination side (a grouping&#39;s <code>mayJoin</code>);
 the policy sees <code>{ kind: &quot;set-source&quot;, ... }</code>.</li>
 <li><strong>Lock down</strong> switches a session to its own list, from a snapshot: from defaults, the same session&#39;s current
-entries; from a grouping, only the entries the actor may bring themselves, <code>until</code> kept. Cristina locking down a nycode
+entries; from a grouping, only the entries the actor may bring themselves, <code>until</code> kept. Cristina locking down a Nycode
 session cannot keep Colin&#39;s server.</li>
 <li><strong>Copies</strong> (clone, fork) re-run these rules before the copy&#39;s worker starts; content is copied, consent is not.</li>
 </ul>
@@ -781,7 +781,7 @@ project down, so no two projects can both equip a session.</p>
 session&#39;s own people list), or they are a member of its source grouping (<code>Members</code>). Seeing is not every operation:
 the sessions plugin keeps <code>mayView</code>, <code>maySend</code> (owner, shared with send, members of the source grouping) and <code>isOwner</code>
 per session and user, and uses them as baselines for its typed operations (send, shell, reset, configure, set source).</p>
-<div class="note review"><b class="tag">Decision for the owner: showing sessions a project does not equip</b><p>Linking a nycode session to Discord makes it use the channel&#39;s list, and it leaves nycode. Both reviewers propose that a
+<div class="note review"><b class="tag">Decision for the owner: showing sessions a project does not equip</b><p>Linking a Nycode session to Discord makes it use the channel&#39;s list, and it leaves Nycode. Both reviewers propose that a
 project may also keep plain &quot;shown here&quot; references to such sessions, granting nothing.</p>
 </div>
 </section>
@@ -1036,10 +1036,10 @@ file tools is the plugin&#39;s choice: two resources, two extensions.</p>
 		<span class="tk-k">return</span> {};
 	});
 });</code></pre>
-<h3 id="when-colin-withdraws-linear-from-project-nycode">When Colin withdraws Linear from project nycode</h3>
+<h3 id="when-colin-withdraws-linear-from-project-nycode">When Colin withdraws Linear from project Nycode</h3>
 <ol>
 <li><code>MyResources.withdraw</code> raises Linear&#39;s revision in the index and asks the projects plugin to remove the entry.</li>
-<li><code>SessionList</code> for every nycode session recomputes without Linear; <code>SessionMcp.servers</code> recomputes and is pushed.</li>
+<li><code>SessionList</code> for every Nycode session recomputes without Linear; <code>SessionMcp.servers</code> recomputes and is pushed.</li>
 <li>The worker&#39;s <code>self.on</code> replaces the extensions; the harness also stops admitting Linear&#39;s.</li>
 <li>A call already on its way reaches <code>SessionMcp.call</code> and is refused there. Output already in the transcript stays.</li>
 </ol>
@@ -1339,7 +1339,7 @@ and policy the methods check, so buttons match what the server will accept.</p>
 	<span class="tk-k">const</span> server = servers.<span class="tk-f">find</span>((s) =&gt; s.id === resource.id);
 	<span class="tk-k">return</span> server ? &lt;<span class="tk-t">Row</span> icon={<span class="tk-t">PlugIcon</span>} title={server.name} detail={<span class="tk-s">`${server.tools.length} tools · ${server.status}`</span>} /&gt; : &lt;<span class="tk-t">PlainRow</span> resource={resource} /&gt;;
 }</code></pre>
-<p>A project member who is not the owner sees Colin&#39;s server in nycode with the MCP plugin&#39;s row and panels; the panels read
+<p>A project member who is not the owner sees Colin&#39;s server in Nycode with the MCP plugin&#39;s row and panels; the panels read
 <code>McpServers</code>, whose view for that member shows the server (it is on a list they see) without secrets and without the
 owner&#39;s methods&#39; effect: <code>configure</code>, <code>signIn</code> and <code>remove</code> refuse anyone but the owner, and the panel shows them only
 when <code>actions</code> says so.</p>
@@ -1386,9 +1386,9 @@ open with Armin and Vegard.</p>
 VIII.</li>
 <li><strong>Discord for an hour:</strong> chapter IX.</li>
 <li><strong>SAML:</strong> engineering may create MCP servers; Cristina in research does not see the creator but uses Colin&#39;s server
-in nycode; adding research to the rule shows her the creator without a reload.</li>
+in Nycode; adding research to the rule shows her the creator without a reload.</li>
 <li><strong>A new tool:</strong> in defaults sessions at once; never in the Discord channel&#39;s list.</li>
-<li><strong>Drives:</strong> the company drive and Mario&#39;s drive in nycode; the agent gets drive tools for both.</li>
+<li><strong>Drives:</strong> the company drive and Mario&#39;s drive in Nycode; the agent gets drive tools for both.</li>
 </ol>
 </section>
 

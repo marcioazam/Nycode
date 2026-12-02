@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `packages/tui/.gitignore` | codigo | omp-novo | `packages/tui` | 1L; Ignora artefatos de corpus de testes em `test/corpus/`. |
 | `packages/tui/CHANGELOG.md` | doc | omp-novo | `packages/tui/CHANGELOG.md` | mesmo caminho; Pi 073b0ba; 43L; Histórico de versões do `@oh-my-pi/pi-tui` (19.2.0 e 19.2.1), documentando arquitetura TSP, eventos `change` de imagens anotada... |

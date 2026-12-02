@@ -15,7 +15,7 @@ Quando o modelo escreve scripts JavaScript/TypeScript na tool `codemode` que enc
      > "Models write TS as if the flag were off — with it on, TS2532/TS18048 on `items[i]` was the single largest source of compile failures (96% of the undefined-family diagnostics in local runs)." (`compile.ts:47-53`)
   2. Em `analyze.ts:63-100`, valida uso de facade e comandos literais **antes** de aprovar ou gastar chamadas subagentes caras.
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/extensions/codemode/tool.ts:1-90`, `packages/codemode/src/index.ts`, e `packages/chord/src/index.ts:1-52`.
 - `nycode` ja tem `@nycode/codemode` (sandbox QuickJS WASM seguro + geracao de declaracoes `.d.ts` em `@nycode/codemode/declarations` exibidas na descricao do `codemode`, 364 tokens bare) e `@nycode/chord` (runtime duravel com contratos e SQLite journal).
@@ -46,7 +46,7 @@ Quando o modelo escreve scripts JavaScript/TypeScript na tool `codemode` que enc
 
 - Licao empirica e configuracao de `~/source/zcode-ref/apps/zcode-cli/packages/dynamic-workflow/src/compiler/compile.ts` (**Apache-2.0**, `~/source/zcode-ref/LICENSE:1-202`).
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - Somente em modo experimental atras de `codemode.typecheck` (desligado por padrao): carregar verificador lazy no worker de `packages/coding-agent/src/extensions/codemode/execute.lazy.ts` quando o script usar ferramentas aninhadas com efeitos colaterais (`edit`, `write`, `bash`), respeitando `strict: true` e `noUncheckedIndexedAccess: false`.
 

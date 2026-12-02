@@ -182,7 +182,7 @@ sequenciais, duas execuções por modelo, assinatura do dono. As quebras aparece
 a ler 16.640. Como o pedido só cresce no fim, o prefixo da chamada 12 era o mesmo que a 13 leu inteiro: a perda foi do
 cache do provedor (roteamento ou despejo), não de mudança de prefixo do harness.
 
-Conclusão: o aceite de A11 (abaixo de 3%) não é alcançável no harness. O nycode já envia `prompt_cache_key` com o id
+Conclusão: o aceite de A11 (abaixo de 3%) não é alcançável no harness. O Nycode já envia `prompt_cache_key` com o id
 da sessão, `session-id` e a continuação por WebSocket; a parte que falta é cache de melhor esforço do provedor e
 varia por modelo. Nenhuma mudança de código.
 

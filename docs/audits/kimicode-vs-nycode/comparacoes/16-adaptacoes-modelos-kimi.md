@@ -1,6 +1,6 @@
-# 16. Adaptações aos modelos Kimi: Kimi Code x nycode
+# 16. Adaptações aos modelos Kimi: Kimi Code x Nycode
 
-Escopo: o que cada harness faz especificamente para os modelos Kimi (K2.x, K3, K3.1) e se o nycode atende as exigências
+Escopo: o que cada harness faz especificamente para os modelos Kimi (K2.x, K3, K3.1) e se o Nycode atende as exigências
 publicadas pela Moonshot. Fatos externos verificados em `fontes.md`.
 
 ## Exigências da API Kimi (fontes oficiais)
@@ -25,7 +25,7 @@ publicadas pela Moonshot. Fatos externos verificados em `fontes.md`.
 4. Cabeçalhos completos do host só para o provedor `kimi` (`hostHeaders: 'full'`); carga dinâmica de tools por mensagem
    de sistema (`select_tools`/`unload_tools`) quando o modelo declara suporte.
 
-## nycode
+## Nycode
 
 1. Família Kimi em `packages/ai/catalog/families/kimi.ts`: `isKimiK3FamilyId` (`:10`), custo K3 (`:15-20`),
    `KIMI_OPENAI_COMPAT` com `thinkingFormat: "deepseek"` (`:23-29`) e `KIMI_K3_OPENAI_COMPAT` com
@@ -43,7 +43,7 @@ publicadas pela Moonshot. Fatos externos verificados em `fontes.md`.
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | `reasoning_content` de volta | sim | sim, pela assinatura do bloco | empate |
 | Esforço K3 | `low`/`high`/`max` | níveis do models.dev | empate |
@@ -65,9 +65,9 @@ publicadas pela Moonshot. Fatos externos verificados em `fontes.md`.
 2. **KD2. TTL de 1 h no prefixo para Kimi K3/K3.1** (A): estender `prefix-cache-1h` para `prompt_cache_options` em
    endpoints Kimi, só em sessão interativa. Custo: P (`extensions/prefix-cache-1h/index.ts`). Novo.
 3. **KD3. Upload de mídia `ms://`** (C): exclusivo da plataforma Moonshot.
-4. **KD4. Thinking booleano vs lista de esforços por modelo** (C): o nycode já mapeia esforços pelo models.dev.
+4. **KD4. Thinking booleano vs lista de esforços por modelo** (C): o Nycode já mapeia esforços pelo models.dev.
 
 ## Veredito
 
-O nycode já atende as exigências de protocolo dos modelos Kimi; faltam só ajustes de cache (chave e TTL) com ganho a
+O Nycode já atende as exigências de protocolo dos modelos Kimi; faltam só ajustes de cache (chave e TTL) com ganho a
 medir.

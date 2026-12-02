@@ -37,7 +37,7 @@ test("sanitizes subagent text deltas, tool names/paths, and stderr before printi
 		});
 		writeFileSync(join(sessionDir, "s1.jsonl"), `${sessionEntry}\n`, "utf8");
 
-		// Fake nycode subagent emitting malicious ANSI/OSC/C1/control sequences in text, tool args, and stderr.
+		// Fake Nycode subagent emitting malicious ANSI/OSC/C1/control sequences in text, tool args, and stderr.
 		const fakeNycodePath = join(binDir, "nycode");
 		const fakeNycodeScript = [
 			`#!${process.execPath}`,
@@ -129,7 +129,7 @@ test("reports missing summary and skips aggregation when outputDir only has stal
 		});
 		writeFileSync(join(sessionDir, "s1.jsonl"), `${sessionEntry}\n`, "utf8");
 
-		// Fake nycode subagent exits 0 without writing any summary file.
+		// Fake Nycode subagent exits 0 without writing any summary file.
 		const fakeNycodePath = join(binDir, "nycode");
 		const fakeNycodeScript = [
 			`#!${process.execPath}`,

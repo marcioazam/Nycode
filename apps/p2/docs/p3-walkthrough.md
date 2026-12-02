@@ -11,7 +11,7 @@ Section 17 lists conflicts between the documents found while writing this.
 
 - **[D] p3 next to p2**, as `apps/p3`, own data directory. p2 keeps running unchanged. Plugins are ported one at a time.
 - **[D] No migration** of p2 data: p3 starts empty (no `seed`, no catalog/shares/subagents import, no legacy parsing).
-- **[D] Chord v2 lives inside p3** until stable, then moves to `packages/chord` (nycode first, CI) and p2 is deleted.
+- **[D] Chord v2 lives inside p3** until stable, then moves to `packages/chord` (Nycode first, CI) and p2 is deleted.
 - **[D] Durable boundary:** Durable keeps importing today's Chord (`delta`, `context`, `output`); p3 hands Durable only
   plain data and Durable's own types. Chord v2 takes `delta`/`output` over unchanged. `OutputBuffer`/`Progress` already
   moved to `@nycode/chord/output` [B].

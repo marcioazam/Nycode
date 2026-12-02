@@ -22,7 +22,7 @@ export function retryWaitJitterSpreadMs(waitMs: number): number {
 }
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/ai/src/utils/provider-retry.ts:25-69`, `packages/ai/src/utils/retry.ts:310-315`, e `packages/coding-agent/src/extensions/auto-resume/index.ts:42-80`.
 - `provider-retry.ts:53-69` aplica jitter negativo (`1 - random * 0.25`) somente no backoff exponencial local (`0.5 * 2 ** retryIndex`), mas retorna `delayMs` **cru e sem jitter positivo** quando ha header `retry-after-ms` ou `retry-after`. Se subagentes em paralelo receberem `Retry-After: 5`, todos reenviam exatamente aos 5.000 ms.
@@ -54,7 +54,7 @@ export function retryWaitJitterSpreadMs(waitMs: number): number {
 
 - Codigo ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao independente em `packages/ai/src/utils/` verificando `packages/ai/test/provider-retry.test.ts`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - Atualizar `packages/ai/src/utils/provider-retry.ts:53-69` para somar jitter positivo ate `min(waitMs * 0.2, 5_000)` aos delays de `Retry-After` / `retry-after-ms`.
 - Adicionar mapa de codigos estruturados de gateway em `packages/ai/src/utils/retry.ts` (ou modulo irmao) consumido por `isRetryableAssistantError`.

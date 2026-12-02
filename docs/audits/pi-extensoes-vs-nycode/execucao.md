@@ -1,4 +1,4 @@
-# Execução da auditoria Pi vs nycode
+# Execução da auditoria Pi vs Nycode
 
 Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de integração `feat/pi-ext-audit-exec`
 (worktree `~/source/nycode-pi-ext-exec`, base `44ce2df6a`, que é o head do PR #463 com a `main` integrada).
@@ -72,7 +72,7 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   as tools, então só ordenar na origem estabiliza os dois. Contratos de teste mudados: tools MCP declaradas em ordem de
   nome (`agent-session-mcp`, `mcp-security-and-catalog`) e override inválido desliga o servidor global
   (`mcp-extension` #10277), salvo redefinição válida sem permissão de `auth`, que mantém o global do usuário. O cache
-  de catálogo só liga na extensão carregada pelo nycode (`catalogCachePath`); a cifra de `mcp-auth.json` é opt-in por
+  de catálogo só liga na extensão carregada pelo Nycode (`catalogCachePath`); a cifra de `mcp-auth.json` é opt-in por
   `NYCODE_MCP_AUTH_KEY` (32 bytes base64), sem keyring do SO (dependência nativa nova).
 
 - Achado 01: a decomposição em 4 categorias já existia; virou 11 categorias da especificação (contrato do teste
@@ -94,7 +94,7 @@ Registro da execução dos 20 achados de [backlog.md](backlog.md) no ramo de int
   `NYCODE_STREAM_IDLE_MS`); o `Retry-After` já dorme por atraso relativo (`setTimeout`, relógio monotônico). Feito: o
   watchdog de SSE agora cobre os 10 adaptadores (antes só Anthropic e OpenAI-completions), fila ordenada multi-arquivo
   (a memória passa a travar índice e arquivo da memória juntos) e `GIT_OPTIONAL_LOCKS=0` nos probes só-leitura. O
-  contrato `partial_failure` não se aplica: o nycode não tem ferramenta de lote multi-arquivo e o `edit` é atômico por
+  contrato `partial_failure` não se aplica: o Nycode não tem ferramenta de lote multi-arquivo e o `edit` é atômico por
   chamada (todas as edições casam no original e o arquivo é gravado uma vez). `git-checkpoint` ficou fora: a linha
   citada é `rev-parse --git-path` (não toca o índice) e o `status` roda no repositório sombra privado.
 
@@ -209,7 +209,7 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   especulativa de `read`/`grep`/`find` durante o streaming) economiza só o tempo das leituras locais, de 1 a
   100 ms, contra os segundos de geração do script, e custaria os quatro invariantes (época de mutação, `stat`,
   consumo único, recheck de política); `resumeFromRunId`/`replay-completed` pertencem ao codemode do
-  `packages/durable`, que o agente do nycode não usa (o agente roda `CodemodeSandbox` direto), e o journal desse
+  `packages/durable`, que o agente do Nycode não usa (o agente roda `CodemodeSandbox` direto), e o journal desse
   pacote é apagado quando a chamada termina, por projeto.
 
 - Achado 12: feitos o arquivo da compactação (`<sessão>.archive.ndjson`, 0600, `O_NOFOLLOW`, um bloco por
@@ -232,7 +232,7 @@ Já estavam no núcleo: guard, gate, época de permissão, `orderMcpSlots`, fila
   (sem ler arquivo); erro de credencial vira `auth_required` (-32000, confirmado no schema do ACP); o achatamento de
   `anyOf`/`oneOf`/`allOf` na raiz dos schemas MCP, feito aqui atrás de flag, saiu na integração porque a `main`
   passou a fazê-lo sempre. Não feitos, com motivo: a ponte genérica de
-  CLI (`sanitizeCliChildEnv`, limites de custo e tempo), porque nenhum provedor do nycode inicia CLI (devin e llama
+  CLI (`sanitizeCliChildEnv`, limites de custo e tempo), porque nenhum provedor do Nycode inicia CLI (devin e llama
   falam HTTP), então seria código sem consumidor. O detector de cache quebrado por mensagens efêmeras já é coberto
   pela atribuição `prefix_mutation` do B-10. `session/load`, `listSessions` e `setSessionMode` continuam fora: as
   capacidades anunciam `loadSession: false`, e o cliente não os pede.
@@ -298,7 +298,7 @@ Revistos, já cobertos no código (o registro anterior estava errado ou incomple
 
 Continuam fora, sem onde se aplicar (cada um seria código sem chamador, o que o contrato do repositório proíbe):
 
-- `partial_failure` (achado 09): o nycode não tem ferramenta de lote; o `edit` grava o arquivo uma vez, ou nada.
+- `partial_failure` (achado 09): o Nycode não tem ferramenta de lote; o `edit` grava o arquivo uma vez, ou nada.
 - Proveniência SHA-256 de gramáticas WASM (achado 13): o próprio achado diz "caso passe a baixar no futuro"; o
   `syntax-check` não baixa gramática.
 - `resumeFromRunId`/replay (achado 16): pertencem ao codemode do `packages/durable`, que o agente não usa.

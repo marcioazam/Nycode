@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `bazel/BUILD.bazel` | codigo | omp-novo | sem equivalente | 10L; Declara o pacote Bazel `//bazel` e o `config_setting` `fastbuild` para espelhar overrides de perfil dev. |
 | `bazel/clippy.bazelrc` | codigo | omp-novo | sem equivalente | 59L; Arquivo gerado a partir do `Cargo.toml` com flags de `clippy-strict` para o aspect do `rules_rust`. |

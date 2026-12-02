@@ -2,7 +2,7 @@
 
 Raiz `apps/vscode` (app), 170 arquivos, 29416 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `apps/vscode/.vscode-test.mjs` | 5 | config de build/teste (.vscode-test.mjs) | sem equivalente | fora de escopo: superfície de app |
 | `apps/vscode/scripts/extension-host-smoke.d.mts` | 16 | define interface ExtensionHostSmokeOptions, interface ExtensionHostSmokeResult, runExtensionHostSmoke | sem equivalente | fora de escopo: superfície de app |

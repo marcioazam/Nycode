@@ -17,7 +17,7 @@ Classe: **A**. Prioridade: **P3** (custo de manutenção alto, ganho só para qu
 - Subagente usa as próprias permissões; as do pai só decidem quem ele pode chamar
   (`packages/core/src/tool/plugin/subagent.ts:240-252`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 - `packages/coding-agent/src/core/permissions/guard/decide.ts:55-80`: regras codificadas (shell, edição, leitura); um
   `deny` vence, depois `ask`, depois o modo.
@@ -27,7 +27,7 @@ Classe: **A**. Prioridade: **P3** (custo de manutenção alto, ganho só para qu
 
 ## Diferença
 
-O nycode não tem uma lista declarativa `{ação, recurso, efeito}` por agente; restringir um agente a, por exemplo,
+O Nycode não tem uma lista declarativa `{ação, recurso, efeito}` por agente; restringir um agente a, por exemplo,
 `shell: git *` exige hook. O OC permite isso em configuração.
 
 ## Benefício

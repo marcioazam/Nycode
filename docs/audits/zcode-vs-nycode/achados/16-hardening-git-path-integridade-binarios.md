@@ -29,7 +29,7 @@ export function buildProductGitArgs(args: readonly string[]): string[] {
 }
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/core/footer-data-provider.ts:51-81`, `packages/coding-agent/src/extensions/subagent/core/worktree.ts:18-21`, `packages/coding-agent/src/extensions/git-checkpoint/index.ts:89-93`, `packages/coding-agent/src/utils/shell.ts:43-77` e `packages/coding-agent/src/utils/tools-manager.ts:247-319`.
 - `FooterDataProvider` e `subagent/core/worktree.ts` executam `"git"` herdando o ambiente inteiro do processo sem remover `GIT_DIR`/`GIT_WORK_TREE` e sem `-c core.fsmonitor=`. `git-checkpoint/index.ts:91` fixa apenas `-c core.autocrlf=false`.
@@ -62,7 +62,7 @@ export function buildProductGitArgs(args: readonly string[]): string[] {
 
 - Referencia ZCode sob **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao limpa nativa no `nycode` com `node:crypto` e `node:fs`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/utils/shell.ts:43-77`: varrer `process.env.PATH` diretamente em Node rejeitando segmentos relativos/dentro do `cwd` ou sem `X_OK`, sem spawnar `where`/`which`.
 - `packages/coding-agent/src/core/exec.ts` / `footer-data-provider.ts` / `subagent/core/worktree.ts`: usar `cleanGitEnv()` + `buildSafeGitArgs(args)` para chamadas internas do harness.

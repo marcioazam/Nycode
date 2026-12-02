@@ -8,8 +8,8 @@ Este documento registra a proveniencia das fontes, o protocolo de leitura isolad
 | --- | --- | --- |
 | ZCode (referência read-only) | `zai-org/ZCode`, tag `v4.0.0`, SHA `a4b4445141eb7d3b3e99eada9292775383bfc44e` (`~/source/zcode-ref`) | Licença `Apache-2.0`; commit `2026-11-23 14:04:40 +0800 chore: sync ZCode source v4.0.0` |
 | Metadado da release upstream | Release GitHub `v4.0.0` | Nota da release menciona `Build source: 6d86cdaa...` (mirror sincronizado em `v4.0.0`) |
-| nycode (baseline comparado) | `origin/main` SHA `00fed2ae615016b328ebfb48bfaa49814bf1dbc4` | Auditoria redigida na branch `docs/zcode-vs-nycode-audit` em `~/source/nycode-audit-zcode` |
-| Documentação local de referência do nycode | `docs/PRD.md`, `docs/ADR.md`, `docs/MEMORY.md`, `docs/README.md` | Arquivos untracked no checkout principal `~/source/nycode` (fora de `origin/main`) |
+| Nycode (baseline comparado) | `origin/main` SHA `00fed2ae615016b328ebfb48bfaa49814bf1dbc4` | Auditoria redigida na branch `docs/zcode-vs-nycode-audit` em `~/source/nycode-audit-zcode` |
+| Documentação local de referência do Nycode | `docs/PRD.md`, `docs/ADR.md`, `docs/MEMORY.md`, `docs/README.md` | Arquivos untracked no checkout principal `~/source/nycode` (fora de `origin/main`) |
 
 ## Isolamento, Clone e Arquivos Sensíveis Intocados
 
@@ -61,7 +61,7 @@ Conforme exigido na Fase 0, tentou-se consulta via Perplexity somada a provedor 
    - `skills-lock.json:1-25` e `apps/zcode-cli/skills-lock.json:1-23`
    - `third-party/copied-components.json` (20 entradas) e `third-party/embedded-components.json` (Skia, QuickJS-NG)
 
-## Exploração do nycode (`codegraph`)
+## Exploração do Nycode (`codegraph`)
 
 No `nycode`, executou-se `codegraph sync` (`5.668` arquivos indexados) seguido de 9 consultas `codegraph explore` antes de buscas pontuais via `rg`, cobrindo agent loop, sistema de goal, modos/permissões, multi-agente/subagent, codemode/MCP, compaction/memory, sessões/RPC, skills/system-prompt e provider retry.
 

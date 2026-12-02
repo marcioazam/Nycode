@@ -1,4 +1,4 @@
-// Packs the server's thinking signature and its type into nycode's single `thinkingSignature` string.
+// Packs the server's thinking signature and its type into Nycode's single `thinkingSignature` string.
 // Ported from an MIT-licensed Devin provider extension, see ../LICENSE.
 //
 // Devin streams thinking as a summary plus an opaque signature and a signature type. The signature lets the server

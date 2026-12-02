@@ -13,7 +13,7 @@ Classe: **B**. Prioridade: **P1** (uma linha; muda a saída do modelo).
 (linha 36) em `context`, `compaction`, `generate` e `title`. `supportsVerbosity` (`:45-50`) limita a GPT-6 e GPT-5.x
 conhecidos.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `packages/ai/src/api/openai-codex-responses.ts:748`: `text: { verbosity: options?.textVerbosity || "low" }` só no
 provider Codex (assinatura ChatGPT). `rg -n verbosity packages/ai/src/api/openai-responses.ts packages/ai/src/api/openai-responses-shared.ts
@@ -21,11 +21,11 @@ packages/ai/src/api/azure-openai-responses.ts` vazio.
 
 ## Diferença
 
-O mesmo modelo GPT responde mais longo via API OpenAI/Azure do que via Codex no nycode.
+O mesmo modelo GPT responde mais longo via API OpenAI/Azure do que via Codex no Nycode.
 
 ## Benefício
 
-Menos tokens de saída (os mais caros) em todas as respostas GPT pela API. O nycode já escolheu "low" para Codex, o que
+Menos tokens de saída (os mais caros) em todas as respostas GPT pela API. O Nycode já escolheu "low" para Codex, o que
 indica que a decisão de produto existe; falta estender.
 
 ## Custo

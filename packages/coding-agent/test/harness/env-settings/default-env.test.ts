@@ -1,4 +1,4 @@
-// The `env` nycode applies by default (settings-defaults.ts) and the settings.json entry that overrides it.
+// The `env` Nycode applies by default (settings-defaults.ts) and the settings.json entry that overrides it.
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

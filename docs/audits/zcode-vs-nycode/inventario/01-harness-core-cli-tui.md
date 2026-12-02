@@ -6,7 +6,7 @@
 
 ## Listagem Completa Arquivo por Arquivo
 
-| Arquivo ZCode | Papel / Modulo | Equivalente no nycode | Status |
+| Arquivo ZCode | Papel / Modulo | Equivalente no Nycode | Status |
 | :--- | :--- | :--- | :--- |
 | `apps/zcode-cli/packages/cli/scripts/build-sea.mjs` | Orquestra geração de blob SEA, download Node, postject, assinatura e smoke test. | `scripts` | equivalente parcial |
 | `apps/zcode-cli/packages/cli/scripts/build.mjs` | Empacota CLI em CJS com esbuild, deduplicação Zod v4 e notices terceiros. | `scripts` | equivalente direto |

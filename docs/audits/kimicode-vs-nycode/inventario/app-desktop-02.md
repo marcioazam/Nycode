@@ -2,7 +2,7 @@
 
 Raiz `apps/desktop` (app), 189 arquivos, 45618 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `apps/desktop/src/main/diagnostics/renderer-log.ts` | 162 | define tipo RendererLogLevel, interface RendererLogPayload, asRendererLogPayload, sanitizeRendererLogMessage (+3) | `apps/p2` | fora de escopo: superfície de app |
 | `apps/desktop/src/main/diagnostics/startup-milestones.ts` | 35 | define tipo RendererMilestone, asRendererMilestone, recordRendererMilestone | `apps/p2` | fora de escopo: superfície de app |

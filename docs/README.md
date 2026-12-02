@@ -1,4 +1,4 @@
-# Docs do nycode
+# Docs do Nycode
 
 Ponto de entrada da documentação. Lido sob demanda: o `AGENTS.md` aponta para cá em vez de repetir o mapa, porque
 visões gerais do repositório num arquivo de contexto sempre carregado não ajudam o agente e custam tokens em toda
@@ -50,7 +50,7 @@ Pacotes (`packages/`, workspace npm, `@nycode/*`):
 | `evals` | avaliações |
 
 Apps (`apps/`, fora do `npm run check` e do `./test.sh` da raiz): `p2` (protótipo experimental), `p2-mac` (cliente
-macOS do p2), `p3` (Nycode Roam: um nycode por pessoa; comece por `apps/p3/docs/README.md`).
+macOS do p2), `p3` (Nycode Roam: um Nycode por pessoa; comece por `apps/p3/docs/README.md`).
 
 Ferramentas: `scripts/ci/` (gates, `run-static.sh`, lint de estrutura), `scripts/harness/` (gates de UI, utilitários
 do harness, `repo/` com os hooks do repositório), `bench/` (suítes de benchmark).
@@ -65,7 +65,7 @@ Vale só para quem desenvolve neste checkout; carrega depois que o projeto é ma
 | agentes | `.nycode/agents/` |
 | comandos (prompts) | `.nycode/prompts/` |
 | extensões | `.nycode/extensions/` |
-| hooks | `.claude/settings.json` (scripts em `scripts/harness/repo/`) |
-| rules por caminho | `.claude/rules/` |
+| rules | `.nycode/rules/` (lidas pelo ponteiro do `AGENTS.md`) |
+| guarda de git | `scripts/harness/repo/git_guard.py`, rodado como hook PreToolUse pelas settings do usuário (ADR-0021) |
 
 Desenho e evidência: `harness/repo-harness-sota-2026-11-26.md`.

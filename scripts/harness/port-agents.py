@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Porta ~/.claude/agents/*.md para packages/coding-agent/resources/agents/ (vocabulário nycode).
+"""Porta ~/.claude/agents/*.md para packages/coding-agent/resources/agents/ (vocabulário Nycode).
 
-Frontmatter: tools/disallowedTools mapeados para nomes do nycode (MCP com '_' no lugar de '-'),
-ferramentas inexistentes no nycode descartadas, tool_search incluído quando há MCP.
+Frontmatter: tools/disallowedTools mapeados para nomes do Nycode (MCP com '_' no lugar de '-'),
+ferramentas inexistentes no Nycode descartadas, tool_search incluído quando há MCP.
 Corpo: substituições pontuais de vocabulário; revisão manual depois.
 Uso: port-agents.py [--dry-run]
 """
@@ -47,7 +47,7 @@ SIMPLE = {
     "agent": ["subagent"],
     "task": ["subagent"],
 }
-# Claude-only tools with no nycode counterpart (dropped silently).
+# Claude-only tools with no Nycode counterpart (dropped silently).
 DROP = {
     "skill",
     "structuredoutput",

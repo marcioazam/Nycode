@@ -26,7 +26,7 @@ function parseStatusLineEntry(entry: unknown): StatusLineConfig | undefined {
 }
 
 /** The `statusLine` that applies: a managed policy entry wins over everything, and allowManagedHooksOnly narrows
- * the setting to managed settings entirely, as Claude documents. Below them, nycode's own settings.json entry
+ * the setting to managed settings entirely, as Claude documents. Below them, Nycode's own settings.json entry
  * (`own`: an empty `command` turns the status line off), then the Claude settings files, last file winning, and
  * the embedded default (claude-hud) as the floor. */
 export function readStatusLineConfig(

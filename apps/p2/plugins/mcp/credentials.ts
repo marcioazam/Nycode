@@ -1,5 +1,5 @@
 // The MCP servers' OAuth credentials, `<P2_DATA_DIR>/mcp-auth.json` (private, 0600): per server, by name and URL as in
-// nycode, the registered client, the tokens and a pending sign-in's PKCE verifier. Only the server's manager reads and
+// Nycode, the registered client, the tokens and a pending sign-in's PKCE verifier. Only the server's manager reads and
 // writes it; tokens never leave the server.
 
 import { join } from "node:path";
@@ -71,7 +71,7 @@ export class McpCredentials {
 	}
 }
 
-/** A server's key, as nycode's: servers sharing a URL keep separate accounts. */
+/** A server's key, as Nycode's: servers sharing a URL keep separate accounts. */
 function keyOf(name: string, url: string): string {
 	return `${mcpNamespace(name)}|${String(new URL(url))}`;
 }

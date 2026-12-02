@@ -421,7 +421,7 @@ test("run A: nome, estado e resumo em uma linha; id, log e saída expandidos, se
 	);
 });
 
-// "Uma linha" com a Barra: enquanto o run segue vivo no registro do nycode (nycode.run.registry), o tempo
+// "Uma linha" com a Barra: enquanto o run segue vivo no registro do Nycode (nycode.run.registry), o tempo
 // corre a partir do início e a barra ━ do Bash anda ao lado do estado; terminado no registro, a faixa para e fica como veio.
 test("run vivo: tempo corrente e barra enquanto o registro diz running; terminado, sem barra", () => {
 	const { resolver } = comHora();

@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { SettingsManager } from "../../../../core/settings-manager.ts";
 
-/** Backend de armazenamento aceito por `SettingsManager.fromStorage` (o nycode 1.5.2 não exporta `SettingsStorage` na raiz). */
+/** Backend de armazenamento aceito por `SettingsManager.fromStorage` (o Nycode 1.5.2 não exporta `SettingsStorage` na raiz). */
 export type SettingsStorage = Parameters<typeof SettingsManager.fromStorage>[0];
 
 export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -41,7 +41,7 @@ export interface Handle {
 export type Opener = (cwd: string) => Promise<Handle>;
 
 /**
- * Gerenciador real do nycode (import tardio: só existe dentro do nycode). O `FileSettingsStorage` nativo (lockfile + retry) não é
+ * Gerenciador real do Nycode (import tardio: só existe dentro do Nycode). O `FileSettingsStorage` nativo (lockfile + retry) não é
  * exportado na raiz do pacote, mas `SettingsManager.create` o instala em `.storage` (TS `private`, propriedade pública em
  * runtime no SDK gerenciado 1.5.2, versão fixada). Reusa-se esse mesmo storage, validado; se o formato mudar, falha fechada.
  * `projectTrusted: false`: só o settings GLOBAL é lido/gravado (nenhuma config de projeto não vetada); logo `getPackages()`
@@ -52,7 +52,7 @@ export const realOpener: Opener = async (cwd) => {
 	const storage: unknown = Reflect.get(sm, "storage");
 	if (!storage || typeof storage !== "object" || typeof (storage as { withLock?: unknown }).withLock !== "function") {
 		throw new Error(
-			"SettingsManager.storage.withLock ausente: API interna do nycode mudou (esperado SDK 1.5.2); nada foi lido nem gravado",
+			"SettingsManager.storage.withLock ausente: API interna do Nycode mudou (esperado SDK 1.5.2); nada foi lido nem gravado",
 		);
 	}
 	return { sm, storage: storage as SettingsStorage };

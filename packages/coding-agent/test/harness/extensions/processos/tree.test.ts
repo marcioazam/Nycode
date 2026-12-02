@@ -77,7 +77,7 @@ describe("killSubtree", () => {
 
 	it("refuses the nycode process itself and any pid outside the session", () => {
 		const sent: number[] = [];
-		expect(killSubtree(reader(PROCS), 100, 100, (p) => sent.push(p))).toMatch(/próprio nycode/);
+		expect(killSubtree(reader(PROCS), 100, 100, (p) => sent.push(p))).toMatch(/próprio Nycode/);
 		expect(killSubtree(reader(PROCS), 100, 900, (p) => sent.push(p))).toMatch(/não é um processo desta sessão/);
 		expect(sent).toEqual([]);
 	});

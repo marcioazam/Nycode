@@ -1,4 +1,4 @@
-# Repo harness SOTA 2026 do nycode (2026-11-26)
+# Repo harness SOTA 2026 do Nycode (2026-11-26)
 
 Pedido do dono: "Criar um Repo Harness SOTA 2026" para desenvolver este repositório, fora do núcleo: skills e agents
 exclusivos do repo, hooks, plugins e extensões, rules, `PRD.md`, `ADR.md`, pasta `docs/` com desenvolvimento guiado
@@ -14,7 +14,7 @@ parte deste harness.
 O repo já separa três camadas (`decisoes-nucleo-harness-pessoal-2026-11-24.md`): **Núcleo** (o produto,
 `packages/*`), **Harness** (extensões e recursos embutidos no binário, `packages/coding-agent/resources` e
 `src/extensions`) e **Pessoal** (`~/.nycode/agent`). Este trabalho cria uma quarta: o **harness do repositório**, que só
-vale para quem desenvolve o nycode neste checkout e não é publicado no binário nem depende do `~` do dono.
+vale para quem desenvolve o Nycode neste checkout e não é publicado no binário nem depende do `~` do dono.
 
 | peça | onde mora | carregada por |
 |:-|:-|:-|
@@ -49,7 +49,7 @@ Fatos observados no checkout `main` em `00fed2ae6`:
 - A8 `docs/`: sem índice na raiz, sem PRD, sem ADR. Decisões estão espalhadas em `docs/harness/*.md` (40 arquivos,
   muitos `pi-*`); `docs/specs/` tem 7 specs numeradas sem índice; `docs/harness/README.md` existe.
 - A9 Memória: só a do usuário (`~/.nycode/agent/memory/<projeto>/`), não versionada nem compartilhada; o índice atual
-  mistura decisões de benchmark anteriores à migração com as do nycode atual.
+  mistura decisões de benchmark anteriores à migração com as do Nycode atual.
 - A10 Gates que valem para o harness do repo: `markdownlint` nos `.md` alterados (`scripts/ci/markdownlint.jsonc`),
   limites de estrutura em `scripts/ci/` e `scripts/harness/` (800 linhas, 7 arquivos de código por pasta), ruff,
   mypy `--strict` e cobertura ≥ 80% por diff para Python sob as raízes do pytest (`scripts/`, `scripts/harness/`),
@@ -91,7 +91,7 @@ decisivas de M5 e M6 foram lidas diretamente (linhas marcadas "leitura direta").
 - PRD e ADR curtos; as decisões antigas ficam onde estão e o `ADR.md` só as indexa.
 - Memória versionada em `docs/MEMORY.md`, sob demanda, com evidência por entrada e no máximo 100 entradas; a nota
   apagada no PR que a invalida (2611.09802: agentes não corrigem notas velhas sozinhos).
-- Correções de resíduo do upstream: `cl.md` linka `marcioazam/nycode`. `import-repro.ts` fica como está (remover
+- Correções de resíduo do upstream: `cl.md` linka `marcioazam/Nycode`. `import-repro.ts` fica como está (remover
   funcionalidade pede o dono, `AGENTS.md`); a lacuna está em `docs/MEMORY.md`. O caminho de máquina em `p2-ui.md:120`
   fica: o p2 é protótipo e o caminho só vale na máquina do autor.
 
@@ -110,7 +110,7 @@ decisivas de M5 e M6 foram lidas diretamente (linhas marcadas "leitura direta").
 
 ## Validação (2026-11-26, árvore sem commit)
 
-- nycode 2.0.3 no tmux, neste checkout: `/hooks` lista `PreToolUse Bash → git_guard.py` vindo de
+- Nycode 2.0.3 no tmux, neste checkout: `/hooks` lista `PreToolUse Bash → git_guard.py` vindo de
   `.claude/settings.json`, ao lado dos padrões `core-notes`; `!git add -A --dry-run` saiu com "Blocked by hook" e
   exit 1; `!git stash list` passou; `/skills` lista `terminal-design`; `/agents` lista `tui-design-reviewer` de
   `.nycode/agents`; o cabeçalho mostra "Regras: 1 do projeto · por arquivo".

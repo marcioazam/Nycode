@@ -20,7 +20,7 @@ e não usado, porque o caminho escolhido foi o core).
 
 ## Estado no início (Passo 0, 2026-11-24 10:40)
 
-- Nenhum PR aberto em `marcioazam/nycode`; os 6 últimos runs de CI da `main` estão concluídos e verdes.
+- Nenhum PR aberto em `marcioazam/Nycode`; os 6 últimos runs de CI da `main` estão concluídos e verdes.
 - Nenhum contêiner de benchmark, nenhum processo `harbor`/`bench`, nenhum timer `bench-*` instalado.
 - A árvore da `main` em `~/source/nycode` tem cerca de 90 arquivos alterados por outra sessão (o último editado hoje
   às 06:39). Ela não é tocada: este trabalho roda em worktrees a partir de `origin/main` (`1eeaca75c`).
@@ -29,7 +29,7 @@ e não usado, porque o caminho escolhido foi o core).
 
 | # | Item | Decisão | Δacerto (pp, IC90) | US$/acerto | PR | Registro |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | P-16: referência `nycode`, piloto S2, `baseline-main`, `bench-pr` no ruleset | pi 1.6.0 rejeitado (1,31×); `baseline-main` trocado para o braço `nycode`; poster instalado (clone bare do nycode, overlay `nycode-2026-11-24-noperso`); prova em PR de docs (#422: não funcional, sem rodada); 1ª rodada real na #419: PASS (n = 42, IC90 [−8,5; +2,0] pp, custo 1,03×, US$ 3,60); `bench-pr` obrigatório no ruleset `main` | n/a | 0,0303 (base `nycode`) | #418, #419, esta PR | [p16](p16-pi160-2026-11-24.md) |
+| 1 | P-16: referência `nycode`, piloto S2, `baseline-main`, `bench-pr` no ruleset | pi 1.6.0 rejeitado (1,31×); `baseline-main` trocado para o braço `nycode`; poster instalado (clone bare do Nycode, overlay `nycode-2026-11-24-noperso`); prova em PR de docs (#422: não funcional, sem rodada); 1ª rodada real na #419: PASS (n = 42, IC90 [−8,5; +2,0] pp, custo 1,03×, US$ 3,60); `bench-pr` obrigatório no ruleset `main` | n/a | 0,0303 (base `nycode`) | #418, #419, esta PR | [p16](p16-pi160-2026-11-24.md) |
 | 2 | #90: escopo do núcleo | rejeitado (US$/acerto 1,05×; D-51 fica) | 0,0 (IC99 [−5,8; +2,2]) | 0,0399 (base 0,0378) | n/a | [90](90-escopo-nucleo-2026-11-24.md) |
 | 3 | V1 (#75): leituras agrupadas num turno | rejeitado (US$/acerto 1,01×; turnos não caíram) | −1,2 (IC90 [−5,0; +0,4]) | 0,0382 (base 0,0378) | n/a | [V1](v1-75-leituras-agrupadas-2026-11-24.md) |
 | 4 | #35: tarefas de comportamento | adotado como piso de regressão (tier `behavior`); caso "contrato curto" aprovado (D-66), em construção | n/a (satura: 15/15) | 0,045 | #414 | [35](35-behavior-2026-11-24.md) |

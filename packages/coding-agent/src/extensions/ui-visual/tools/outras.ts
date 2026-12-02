@@ -198,7 +198,7 @@ const subCorpo = (
 		},
 		invalidate: () => native.invalidate(),
 	};
-	// Interrompido: o nycode lança `Subagent was aborted` e a chamada volta como erro sem detalhes; antes caía em erro.
+	// Interrompido: o Nycode lança `Subagent was aborted` e a chamada volta como erro sem detalhes; antes caía em erro.
 	const abortou = ctx.isError === true && !rs.length && /was aborted/.test(texto);
 	if ((ctx.isError && !abortou) || (!solto && !rs.length && !abortou))
 		return corpoDeAcao(native, theme, st, args, texto, ctx.isError === true);
@@ -246,7 +246,7 @@ const comEstado = (row: string, name: string, estado: string, theme: Theme): str
 // Consultas, não execuções com resultado: sem ícone de estado e sem fundo; só o erro aparece como estado.
 const SEM_ESTADO = new Set(["memory"]);
 
-/** Caixa própria (renderShell 'self') com o fundo do estado, inclusive o amarelo de "parte falhou", que o nycode não tem. */
+/** Caixa própria (renderShell 'self') com o fundo do estado, inclusive o amarelo de "parte falhou", que o Nycode não tem. */
 export const caixa = (inner: Component, theme: Theme, ctx: Ctx, edge: "call" | "result", name = ""): Component => ({
 	render: (w) => {
 		const st = ctx.state as OutroState | undefined;
@@ -325,7 +325,7 @@ export const withIcon = (name: string, base: Renderers): Renderers => {
 						),
 					invalidate() {},
 				};
-			// O nycode devolve como lastComponent o que NÓS retornamos; a base recebe o componente que ela mesma criou.
+			// O Nycode devolve como lastComponent o que NÓS retornamos; a base recebe o componente que ela mesma criou.
 			try {
 				const native = inner(args, theme, { ...context, lastComponent: state.uiCall });
 				state.uiCall = native;
@@ -534,7 +534,7 @@ export const withIcon = (name: string, base: Renderers): Renderers => {
 							},
 							invalidate: () => native.invalidate(),
 						};
-						// question: "Resposta em destaque" (pergunta/bloco.ts) a partir de details; sem details, o desenho do nycode.
+						// question: "Resposta em destaque" (pergunta/bloco.ts) a partir de details; sem details, o desenho do Nycode.
 						const ps = name === "question" ? perguntasDe(result) : undefined;
 						const corpo: Component = ps
 							? perguntaCorpo(ps, theme, context, {

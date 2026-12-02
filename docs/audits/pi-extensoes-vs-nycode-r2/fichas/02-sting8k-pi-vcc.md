@@ -91,13 +91,13 @@ const safeRegex = (pattern: string): RegExp => {
 - **Scanner automático (`2026-11-30-vetting-grego-50.json`)**: `0` high, `2` medium (`pi-package-manifest` e `pi-extension-code` em `package/index.ts`), `0` low.
 - **Lifecycle npm**: nenhum script de instalação/empacotamento.
 - **Rede / processos / `eval`**: `0` chamadas de rede, `0` `child_process`, `0` `eval`/`Function`, `0` acesso a credenciais ou keychain.
-- **Observação menor**: quando `settings.debug === true` (desligado por padrão), grava snapshot em caminho fixo `/tmp/pi-vcc-debug.json` (`src/hooks/before-compact.ts:204`), o que em ambiente multiusuário é inseguro contra symlink em `/tmp` (nunca replicar esse padrão no nycode).
+- **Observação menor**: quando `settings.debug === true` (desligado por padrão), grava snapshot em caminho fixo `/tmp/pi-vcc-debug.json` (`src/hooks/before-compact.ts:204`), o que em ambiente multiusuário é inseguro contra symlink em `/tmp` (nunca replicar esse padrão no Nycode).
 
 ## 5. Custo de Tokens (o200k_base), Latência e Manutenção
 
 - **Custo de tokens (`o200k_base`)**:
   - Overhead fixo por turno da extensão como distribuída: ~**280–340 tokens/turno** pela declaração e `description`/`parameters` da ferramenta `vcc_recall` (`src/tools/recall.ts:19-74`; inventário estima `178` tokens só nas strings escaneadas).
-  - Economia na compactação: **0 tokens de LLM gastos** para gerar resumos (vs 1–2 chamadas completas de LLM no `compact()` padrão do nycode).
+  - Economia na compactação: **0 tokens de LLM gastos** para gerar resumos (vs 1–2 chamadas completas de LLM no `compact()` padrão do Nycode).
   - Na adoção clean-room proposta (sem registrar ferramenta sempre-ativa `vcc_recall`): **0 tokens/turno** de overhead de schema; altera apenas o conteúdo da mensagem de resumo quando o modo determinístico ou fallback é acionado.
 - **Latência**: ~1 ms mediana, ~11 ms p90 (totalmente síncrono/CPU local, sem round-trip de rede).
 - **Manutenção**: baixíssima — TypeScript puro, `0` dependências externas, arquitetura modular limpa.
@@ -107,7 +107,7 @@ const safeRegex = (pattern: string): RegExp => {
 - **Licença**: `MIT` (`package.json:5`, `LICENSE`).
 - **Viabilidade**: totalmente permissiva para adoção clean-room das ideias (calibração de `charsPerToken` e fallback/modo algorítmico determinístico).
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `@sting8k/pi-vcc@0.12.1` | `nycode` (`origin/main` + PR #464) |
 | --- | --- | --- |
@@ -120,6 +120,6 @@ const safeRegex = (pattern: string): RegExp => {
 
 - **Ação**: **MELHORAR existente** (não instalar a extensão nem adotar `vcc_recall` sempre-ativo; adotar em clean-room no `packages/coding-agent/src/core/compaction/`).
 - **Classe**: **B** (altera o formato do resumo no caminho de fallback/opt-in e a calibração do loop de compactação; exige eval pareado).
-- **Justificativa objetiva**: O nycode (`main` + PR #464) já tem sumarização LLM e layered-fold com arquivo NDJSON imutável, mas carece de dois ganhos objetivos de alta alavancagem demonstrados com rigor por `pi-vcc`:
+- **Justificativa objetiva**: O Nycode (`main` + PR #464) já tem sumarização LLM e layered-fold com arquivo NDJSON imutável, mas carece de dois ganhos objetivos de alta alavancagem demonstrados com rigor por `pi-vcc`:
   1. **Calibração dinâmica de `charsPerToken`** em `packages/coding-agent/src/core/compaction/compaction.ts` usando a razão observada `sourceChars / tokensBefore` da própria sessão (clamped `[2, 6]`), com 0 dependências extras.
   2. **Compactador algorítmico determinístico (0-LLM)** em clean-room (`core/compaction/algorithmic-summary.ts`) usado (a) como **fallback automático fail-safe** quando a chamada LLM de `compact()` falha (overflow/rate-limit/offline) em vez de abortar a sessão, e (b) como modo **opt-in** (`compaction.mode: "algorithmic"`) validado por suite pareada em `packages/evals/evals/`.

@@ -5,7 +5,7 @@
  *   ganha a cor em TINTA_MS com curva suave de entrada e saída (antes 180 ms, saída cúbica). Também vale no comando do Run chegando.
  * - Raciocínio recolhido (variante 2, "Brilho no rótulo"): enquanto pensa, `pensando…` com o brilho da espera, tempo e
  *   palavras; ao terminar, `raciocinou 7 s · 56 palavras · <tecla> abre`.
- * O nycode 1.5.2 não tem gancho para isso: envolve AssistantMessageComponent.prototype.updateContent e render (como
+ * O Nycode 1.5.2 não tem gancho para isso: envolve AssistantMessageComponent.prototype.updateContent e render (como
  * code-blocks faz com o Markdown); qualquer erro cai no componente nativo. Só anima em `normal`, com cor e com foco.
  */
 import { icon, iconGap } from "../icons.ts";

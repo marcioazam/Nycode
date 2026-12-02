@@ -14,7 +14,7 @@ import { contentText, errorMessage } from "../_shared/util/values.ts";
 export const CUSTOM_TYPE = "git-checkpoint";
 /** Sidecar inside the bare shadow repo recording the work tree it snapshots. */
 const WORK_TREE_FILE = "nycode-work-tree";
-/** nycode's tools that change a file. `read` is deliberately absent: checkpoint scope is
+/** Nycode's tools that change a file. `read` is deliberately absent: checkpoint scope is
  * the set of files the session edited, and that set is what bounds the snapshot. */
 export const EDIT_TOOLS: ReadonlySet<string> = new Set(["edit", "write"]);
 /** A run's checkpoint commit is published under a ref rather than recorded as a raw
@@ -459,7 +459,7 @@ export function fileStamp(file: string): string {
 }
 
 /**
- * Why a file a checkpoint attributed to nycode must NOT be deleted now, or undefined when it may go: a symlink on its
+ * Why a file a checkpoint attributed to Nycode must NOT be deleted now, or undefined when it may go: a symlink on its
  * path (the delete would land elsewhere), or content changed since `stamp` (another session or the user edited it).
  */
 export function removalBlocker(workTree: string, rel: string, stamp: string | undefined): string | undefined {

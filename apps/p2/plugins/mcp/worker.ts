@@ -2,7 +2,7 @@
 // conversations work at (the session's, active subagents' own), with the project `.nycode/mcp.json` read at each through
 // its environment, as its leases, again whenever they may have changed and whenever the view (re)activates, and offers
 // the session's servers as one composing Durable extension (`mcp`, `tools.ts`) that follows the view's `servers`,
-// `leases` and the code mode switch: each conversation sees the servers of its location's lease; as in nycode, tools are
+// `leases` and the code mode switch: each conversation sees the servers of its location's lease; as in Nycode, tools are
 // for code mode scripts, and only without code mode does `tool_search` (installed by the worker's registry) load them
 // for the model. No MCP process or credential is ever in a worker.
 
@@ -68,7 +68,7 @@ function mcpWorker(self: StoreSelf): void {
 		harness().environments.locate(conversationId, context, read);
 	const call: McpCall = (request, context) =>
 		worker().root((ctx) => expectVariant(view, "worker").call(request, ctx), context);
-	// Code mode switched off or not loaded: the tools would be unreachable, so `tool_search` loads them, as nycode falls back.
+	// Code mode switched off or not loaded: the tools would be unreachable, so `tool_search` loads them, as Nycode falls back.
 	const reach = self.derive(
 		[self.registry(ExtensionSwitches)],
 		([switches]): McpReach => (switches.get(CODEMODE_EXTENSION) === true ? "codemode" : "tool_search"),

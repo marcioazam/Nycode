@@ -2,7 +2,7 @@
 
 Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`), com categoria, origem em relação ao Pi `v0.9.4`, dono equivalente no `nycode` (ou `sem equivalente`) e nota resumida verificada nos shards. Regras e totais em [../inventario.md](../inventario.md).
 
-| Arquivo | Categoria | Origem | Dono no nycode | Nota |
+| Arquivo | Categoria | Origem | Dono no Nycode | Nota |
 |---|---|---|---|---|
 | `crates/edit/BUILD.bazel` | codigo | omp-novo | `packages/coding-agent/src/core/tools/edit.ts` | 36L; Definição Bazel da biblioteca `omp_edit` e de sua suíte de testes (`edit_test`), embutindo prompts, gramáticas Lark e fixtures ... |
 | `crates/edit/Cargo.toml` | config_ou_dado | omp-novo | `packages/coding-agent/src/core/tools/edit.ts` | 30L; Manifesto Cargo de `omp-edit` listando dependências internas (`omp-ast`, `omp-diff`, `omp-xfs`), utilitários (`xutf`, `xxhash-r... |
@@ -39,7 +39,7 @@ Cada linha cobre 1 arquivo rastreado em `~/source/oh-my-pi-ref` (`git ls-files`)
 | `crates/edit/src/modes/hashline/types.rs` | codigo | omp-novo | `packages/coding-agent/src/core/tools/edit.ts` | 160L; Define os tipos de dados puros compartilhados entre tokenizador, parser, aplicador e patcher hashline (`Anchor`, `Cursor`, `Edi... |
 | `crates/edit/src/modes/mod.rs` | codigo | omp-novo | `packages/coding-agent/src/core/tools/edit.ts` | 55L; Fábrica dos cinco engines de modo de edição (`Replace`, `Patch`, `ApplyPatch`, `Hashline`, `Sloppy`) e helper `added_lines` par... |
 | `crates/edit/src/modes/patch.rs` | codigo | omp-novo | `packages/coding-agent/src/core/tools/edit.ts` | 2035L; Primeira metade do modo `patch` (JSON `edits[]` com diffs unificados): adaptação proporcional de indentação tabs/espaços (`adju... |
-| `crates/edit/src/modes/replace.rs` | codigo | omp-novo | `packages/coding-agent/src/core/tools/edit.ts` | 280L; Implementa o modo ReplaceEngine (equivalente ao edit por old_string/new_string do nycode, incluindo lote edits[] no estilo Curs... |
+| `crates/edit/src/modes/replace.rs` | codigo | omp-novo | `packages/coding-agent/src/core/tools/edit.ts` | 280L; Implementa o modo ReplaceEngine (equivalente ao edit por old_string/new_string do Nycode, incluindo lote edits[] no estilo Curs... |
 | `crates/edit/src/modes/sloppy/apply.rs` | codigo | omp-novo | `packages/coding-agent/src/core/tools/edit.ts` | 3396L; Primeira parte do aplicador sloppy: normalização de texto preservando offsets em bytes, parser de padrões com marcadores de sel... |
 | `crates/edit/src/modes/sloppy/mod.rs` | codigo | omp-novo | `packages/coding-agent/src/core/tools/edit.ts` | 281L; Implementa SloppyEngine (ModeEngine): delega hunks `*** Update File:` @@ para `update_patch`, divide seções `*** Edit File:` resp... |
 | `crates/edit/src/modes/sloppy/parse.rs` | codigo | omp-novo | `packages/coding-agent/src/core/tools/edit.ts` | 3123L; Início do parser sloppy: reconhecimento de cabeçalhos '*** Edit File/Find/Replace/Insert/Cut/Paste/Delete Block', remoção de ru... |

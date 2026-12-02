@@ -1,4 +1,4 @@
-/** Reutiliza o singleton do nycode; nunca importa uma segunda cópia do registry nem sinaliza PIDs por conta própria. */
+/** Reutiliza o singleton do Nycode; nunca importa uma segunda cópia do registry nem sinaliza PIDs por conta própria. */
 export interface FleetControl {
 	list(): unknown[];
 	stop(id: string): unknown;

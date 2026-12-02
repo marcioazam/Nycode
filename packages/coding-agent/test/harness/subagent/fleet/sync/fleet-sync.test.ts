@@ -1,4 +1,4 @@
-// Ported from zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-fleet-sync/fleet-sync.test.ts (nycode patch tests); same cases and expectations.
+// Ported from zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-fleet-sync/fleet-sync.test.ts (Nycode patch tests); same cases and expectations.
 // Testes do zzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-fleet-sync.patch (docs/sync-observabilidade.md, D8-D11 + custo do painel):
 //   env -u NYCODE_SUBAGENT npx vitest --run test/harness/subagent/fleet/sync/fleet-sync.test.ts
 import assert from "node:assert/strict";
@@ -120,7 +120,7 @@ test("painel: N desenhos dentro de 1 s chamam getContextUsage uma vez; os evento
 	assert.equal(calls.n, before + 1, "passado 1 s, relê");
 });
 
-// D10/D8 pela fiação real do run.ts (nycode falso que fala e fica vivo até o SIGTERM do teto).
+// D10/D8 pela fiação real do run.ts (Nycode falso que fala e fica vivo até o SIGTERM do teto).
 const fakeChild = join(tmp, "fake-nycode.mjs");
 writeFileSync(
 	fakeChild,

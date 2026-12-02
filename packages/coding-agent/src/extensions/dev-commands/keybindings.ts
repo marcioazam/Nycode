@@ -1,4 +1,4 @@
-/** /keybindings: edita keybindings.json no editor do nycode, valida, grava com .bak e recarrega. */
+/** /keybindings: edita keybindings.json no editor do Nycode, valida, grava com .bak e recarrega. */
 
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

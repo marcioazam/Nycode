@@ -55,9 +55,9 @@ export function helpText(): string {
 		.join("\n  ");
 	const n = (s: string) => COMMANDS.filter((c) => c.status === s).length;
 	return [
-		"Compatibilidade Claude Code → nycode",
+		"Compatibilidade Claude Code → Nycode",
 		`/clear, /reset [nome]: sessão nova sem turno de modelo (= /new). Aliases (só no editor TUI): ${aliases}`,
-		"ATENÇÃO: /fork do nycode ≠ /fork do Claude (cópia em background); /share, /bug e /import do nycode mantêm a semântica do nycode.",
+		"ATENÇÃO: /fork do Nycode ≠ /fork do Claude (cópia em background); /share, /bug e /import do Nycode mantêm a semântica do Nycode.",
 		`Atalhos em keybindings.json:\n  ${keys}`,
 		"No editor: Ctrl+L redesenha, Ctrl+T alterna tarefas, Ctrl+P/N = ↑/↓, Ctrl+C interrompe; Shift+Tab alterna manual/plan (não todos os modos do Claude); barra invertida + Enter insere nova linha.",
 		"Ctrl+X Ctrl+E: editor externo; Ctrl+X Enter: follow-up; Ctrl+X Ctrl+B: background de subagentes; Ctrl+X Ctrl+K duas vezes em 3 s: cancelar subagentes da sessão.",

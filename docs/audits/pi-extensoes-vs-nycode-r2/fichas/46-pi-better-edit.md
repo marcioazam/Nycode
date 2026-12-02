@@ -77,7 +77,7 @@ A tabela `file_undo` grava cópias integrais (`content`/`raw_pre`) de qualquer a
 
 - Licença **MIT** verificada em `package/package.json:L24` (`rianico`) e `package/LICENSE:L1-L21` (`Copyright (c) 2026 RimuruW and Yugimob`).
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Dimensão | `pi-better-edit@2.21.2` | `nycode` (`origin/main` + PR #464) | Avaliação |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # Limpeza de nomes "claude" (2026-11-25)
 
-Objetivo: tirar o prefixo `claude-` de comandos do nycode e remover sobras do porte que não fazem sentido no nycode,
+Objetivo: tirar o prefixo `claude-` de comandos do Nycode e remover sobras do porte que não fazem sentido no Nycode,
 mantendo o que é compatibilidade real com o Claude Code.
 
 ## Contrato antigo → novo
@@ -12,7 +12,7 @@ mantendo o que é compatibilidade real com o Claude Code.
 | `/claude-branch` | `/clone-as` | `/branch` sem nome segue para `/clone`; com nome, `/clone-as` |
 | `/claude-copy` | `/copy-pick` | `/copy` é nativo; `/copy N` vai para `/copy-pick` |
 | `/claude-help` | `/compat` | Mapa de compatibilidade com o Claude Code |
-| `/revise-claude-md` | `/revise-agents-md` | O arquivo principal do nycode é `AGENTS.md` |
+| `/revise-claude-md` | `/revise-agents-md` | O arquivo principal do Nycode é `AGENTS.md` |
 | `/claude-tier` | removido | Sonda de contas Claude Team; segue como prompt pessoal em `~/.nycode/agent/prompts/` |
 
 Correções (bug, TDD): `/list-agents` lia `~/.nycode/agent/claude-home/agents` (inexistente) e `/doctor` procurava o
@@ -25,7 +25,7 @@ embutido.
   `import-claude-session`; plugin de terceiros `claude-hud`.
 - Variáveis `CLAUDE_*`/`CLAUDE_CODE_*`: as de hooks e plugins são o protocolo do Claude Code; as de configuração
   (`CLAUDE_CODE_SUBAGENT_MODEL`, `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`...) são os nomes documentados do Claude Code que o
-  nycode honra por compatibilidade.
+  Nycode honra por compatibilidade.
 - `customType`/entradas de sessão (`claude-stop-hook`, `claude-import`, `claude-prompt-color`...): formato gravado em
   sessões; renomear quebraria sessões antigas sem ganho visível.
 - `~/.claude/telemetry/scans` (hook-dispatch) e `claude-graph-context` (cache do codegraph): compartilhados de

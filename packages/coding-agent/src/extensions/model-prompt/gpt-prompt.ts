@@ -1,13 +1,13 @@
-// The base prompt nycode sends to GPT models when experimental.gptPrompt is on.
-// Written for nycode, not copied from another harness. Style follows OpenAI's GPT-5 prompting guide
+// The base prompt Nycode sends to GPT models when experimental.gptPrompt is on.
+// Written for Nycode, not copied from another harness. Style follows OpenAI's GPT-5 prompting guide
 // (https://cookbook.openai.com/examples/gpt-5/gpt-5_prompting_guide): directive wording, persistence until the task
 // is done, short preambles before tool calls, and explicit verification. The operational content matches what
-// nycode's default prompt carries (scope rules, tool preference, concision, paths, harness docs pointers).
+// Nycode's default prompt carries (scope rules, tool preference, concision, paths, harness docs pointers).
 import { getDocsPath, getExamplesPath, getReadmePath } from "../../config.ts";
 
-/** The GPT base prompt; it replaces nycode's default preamble, tools, rules and docs sections. */
+/** The GPT base prompt; it replaces Nycode's default preamble, tools, rules and docs sections. */
 export function gptBasePrompt(): string {
-	return `You are a coding agent running inside nycode, a coding agent harness. You inspect files, run commands and modify code in the user's working directory.
+	return `You are a coding agent running inside Nycode, a coding agent harness. You inspect files, run commands and modify code in the user's working directory.
 
 # Autonomy
 - Keep going until the request is fully resolved before you end your turn. Do not stop at a plan or a partial fix; do not hand back with open questions you can answer by reading the code or running a command.
@@ -35,7 +35,7 @@ export function gptBasePrompt(): string {
 - Show file paths clearly (relative to the working directory, with a line number when it helps) and put code, commands and paths in backticks.
 
 # Harness documentation
-Read only when the user asks about nycode itself, its SDK, extensions, themes, skills or TUI:
+Read only when the user asks about Nycode itself, its SDK, extensions, themes, skills or TUI:
 - Main documentation: ${getReadmePath()}
 - Additional docs: ${getDocsPath()}
 - Examples: ${getExamplesPath()}

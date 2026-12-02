@@ -1,7 +1,7 @@
 # Inventario OpenCode -> nycode
 
 Cada arquivo de codigo do OpenCode v2.4.2 (`fc31a485317970bcf6be7b431a9830aaef875731`) tem uma linha nos arquivos
-`inventario/<grupo>.md`, com o dono no nycode (`025eaf3bea0c68732b9eb44df53da46bf8455109`; gerado em `00fed2ae`, os 110 donos citados existem no novo SHA) ou `sem equivalente`.
+`inventario/<grupo>.md`, com o dono no Nycode (`025eaf3bea0c68732b9eb44df53da46bf8455109`; gerado em `00fed2ae`, os 110 donos citados existem no novo SHA) ou `sem equivalente`.
 
 ## Metodo
 
@@ -13,9 +13,9 @@ Cada arquivo de codigo do OpenCode v2.4.2 (`fc31a485317970bcf6be7b431a9830aaef87
   (diretorios de teste/e2e/parity/fixtures ou `*.test.*`/`*.spec.*`), senao `codigo`. Gerados e vendor sao listados mas
   excluidos da analise.
 - Dono: regras deterministicas abaixo (prefixo mais especifico primeiro). Providers de `packages/ai/src/providers/<x>`
-  so recebem dono se `packages/ai/src/providers/<x>.ts` existir no nycode. O gerador falha se algum arquivo ficar sem
-  regra ou se um dono apontar para caminho inexistente no nycode.
-- O dono e o modulo nycode que responde pela mesma responsabilidade; nao afirma paridade de comportamento. Paridade e
+  so recebem dono se `packages/ai/src/providers/<x>.ts` existir no Nycode. O gerador falha se algum arquivo ficar sem
+  regra ou se um dono apontar para caminho inexistente no Nycode.
+- O dono e o modulo Nycode que responde pela mesma responsabilidade; nao afirma paridade de comportamento. Paridade e
   diferencas concretas estao em `matriz.md` e `achados/`, sempre com arquivo:linha.
 
 ## Contagem
@@ -77,12 +77,12 @@ cat docs/audits/opencode-vs-nycode/inventario/*.md | grep -c '^| `'
 ## Leitura por modulo
 
 `sem equivalente` e um resultado, nao uma lacuna de inventario. Os grupos sem equivalente em massa sao produtos que o
-nycode nao tem: cliente Rust (`packages/cli-rs`), plugins de GUI desktop (`packages/gui-plugins`), app de dados
+Nycode nao tem: cliente Rust (`packages/cli-rs`), plugins de GUI desktop (`packages/gui-plugins`), app de dados
 (`packages/data`), site (`services/site`). Eles nao viram achados de harness; ver `rejeitados.md`.
 
 ### Regras de dono: `packages/core/src` por prefixo (antes da tabela por segmento)
 
-| Prefixo | Dono nycode | Nota |
+| Prefixo | Dono Nycode | Nota |
 |---|---|---|
 | `plugin/provider/` | packages/ai/src/providers/ | provedores como plugins |
 | `plugin/goal` | packages/coding-agent/src/extensions/goal/ | /goal |
@@ -173,7 +173,7 @@ nycode nao tem: cliente Rust (`packages/cli-rs`), plugins de GUI desktop (`packa
 
 ### Regras de dono: `packages/core/src` por primeiro segmento
 
-| Segmento | Dono nycode | Nota |
+| Segmento | Dono Nycode | Nota |
 |---|---|---|
 | `account` | packages/coding-agent/src/core/auth-storage.ts | contas/credenciais |
 | `agent` | packages/coding-agent/src/extensions/subagent/ | definicao de agentes |
@@ -189,8 +189,8 @@ nycode nao tem: cliente Rust (`packages/cli-rs`), plugins de GUI desktop (`packa
 | `config` | packages/coding-agent/src/core/settings-manager.ts | configuracao |
 | `console-access` | sem equivalente | console opencode.ai |
 | `credential` | packages/coding-agent/src/core/auth-storage.ts | credenciais em SQLite vs auth.json |
-| `database` | sem equivalente | SQLite/drizzle; nycode persiste em JSONL (core/session-manager.ts) |
-| `effect` | sem equivalente | runtime Effect; nycode nao usa Effect |
+| `database` | sem equivalente | SQLite/drizzle; Nycode persiste em JSONL (core/session-manager.ts) |
+| `effect` | sem equivalente | runtime Effect; Nycode nao usa Effect |
 | `environment` | packages/env/src/ | ambiente de execucao |
 | `event` | sem equivalente | tabela de eventos SQLite |
 | `event-logger` | packages/coding-agent/src/core/telemetry.ts | log de eventos |
@@ -217,7 +217,7 @@ nycode nao tem: cliente Rust (`packages/cli-rs`), plugins de GUI desktop (`packa
 | `location-lifecycle` | packages/coding-agent/src/core/session-cwd.ts | localizacao/cwd |
 | `location-service-map` | packages/coding-agent/src/core/session-cwd.ts | localizacao/cwd |
 | `location-services` | packages/coding-agent/src/core/session-cwd.ts | localizacao/cwd |
-| `machine` | sem equivalente | maquinas remotas (iroh/noise); nycode tem apps/p3 fora de packages/* |
+| `machine` | sem equivalente | maquinas remotas (iroh/noise); Nycode tem apps/p3 fora de packages/* |
 | `managed-policy` | packages/coding-agent/src/core/permissions/global-settings.ts | politica gerenciada |
 | `markdown` | sem equivalente | declaracao de tipos |
 | `mcp` | packages/mcp/src/ | cliente MCP |
@@ -234,7 +234,7 @@ nycode nao tem: cliente Rust (`packages/cli-rs`), plugins de GUI desktop (`packa
 | `plugin` | packages/coding-agent/src/core/extensions/ | sistema de plugins |
 | `project` | packages/coding-agent/src/core/project-trust.ts | projeto |
 | `provider` | packages/coding-agent/src/core/model-registry.ts | provedores |
-| `pty` | sem equivalente | PTY; nycode usa core/bash-executor.ts sem PTY |
+| `pty` | sem equivalente | PTY; Nycode usa core/bash-executor.ts sem PTY |
 | `push` | packages/coding-agent/src/extensions/notify/ | notificacoes push |
 | `reference` | sem equivalente | referencias (repos externos como contexto) |
 | `repository` | sem equivalente | repositorios |
@@ -264,7 +264,7 @@ nycode nao tem: cliente Rust (`packages/cli-rs`), plugins de GUI desktop (`packa
 
 ### Regras de dono: demais caminhos (primeira que casa)
 
-| Prefixo | Dono nycode | Nota |
+| Prefixo | Dono Nycode | Nota |
 |---|---|---|
 | `packages/core/test/` | packages/coding-agent/test/ | testes do core |
 | `packages/core/script/` | scripts/ | scripts do core |
@@ -288,7 +288,7 @@ nycode nao tem: cliente Rust (`packages/cli-rs`), plugins de GUI desktop (`packa
 | `packages/session-ui/` | apps/p2/ | UI de sessao web |
 | `packages/ui/` | apps/p2/ | design system web |
 | `packages/stories/` | sem equivalente | storybook |
-| `packages/server/` | packages/coding-agent/src/modes/rpc/ | servidor HTTP; nycode tem RPC stdio |
+| `packages/server/` | packages/coding-agent/src/modes/rpc/ | servidor HTTP; Nycode tem RPC stdio |
 | `packages/protocol/` | packages/coding-agent/src/modes/rpc/ | contrato HTTP |
 | `packages/client/` | packages/coding-agent/src/modes/rpc/ | cliente do servidor |
 | `packages/sdk/` | packages/coding-agent/src/core/sdk.ts | SDK |
@@ -305,7 +305,7 @@ nycode nao tem: cliente Rust (`packages/cli-rs`), plugins de GUI desktop (`packa
 | `packages/latex/` | packages/tui/src/latex.ts | latex |
 | `packages/theme/` | packages/coding-agent/src/modes/interactive/theme/ | temas |
 | `packages/patchmark/` | sem equivalente | patchmark |
-| `packages/simulation/` | packages/coding-agent/test/suite/ | simulacao; nycode usa provider faux |
+| `packages/simulation/` | packages/coding-agent/test/suite/ | simulacao; Nycode usa provider faux |
 | `packages/http-recorder/` | sem equivalente | gravador HTTP p/ testes |
 | `packages/nav-menus/` | sem equivalente | menus nativos |
 | `packages/script/` | scripts/ | scripts |

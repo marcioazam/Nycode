@@ -13,7 +13,7 @@
 | Tarball / SHA-256 | `pi-powerline-footer-0.22.0.tgz` / `c3bf10d0730d22ca73545d92ae3fb2e2899eb4976f2f2c22489343105056b0cb` |
 | Commit upstream (`git_head`) | `eeacaa2ca5097328c548d85f8173f033f6752d81` |
 | Diretório auditado | `~/source/pi-ext-ref/26-pi-powerline-footer/pkg/package/` |
-| Baseline nycode | Worktree limpa no SHA `34ac275fc` |
+| Baseline Nycode | Worktree limpa no SHA `34ac275fc` |
 | Dependências runtime | Nenhuma (`0`); apenas `peerDependencies` em `@earendil-works/pi-{ai,coding-agent,tui}` `>=0.81.0` |
 | Scripts de lifecycle npm | Nenhum (`package/package.json:28-31` contém apenas `typecheck` e `test`) |
 
@@ -163,7 +163,7 @@ function runGit(args: string[], cwd: string, timeoutMs = 200): Promise<string | 
       });
 ```
 
-Bom exemplo de higiene de polling git (equivalente ao `--no-optional-locks` do nycode).
+Bom exemplo de higiene de polling git (equivalente ao `--no-optional-locks` do Nycode).
 
 ## 6. Vetting de Seguranca (presente-de-grego)
 
@@ -178,11 +178,11 @@ Bom exemplo de higiene de polling git (equivalente ao `--no-optional-locks` do n
 
 Classificação de segurança: **sem malícia, mas risco operacional/arquitetural moderado** por scope creep, acoplamento interno e integrações de rede opt-in inesperadas para um footer.
 
-## 7. Comparacao Direta vs nycode
+## 7. Comparacao Direta vs Nycode
 
-O nycode já resolve todas as responsabilidades legítimas de footer, status bar, editor, cabeçalho e indicador de trabalho de forma **modular**, desacoplada e superior:
+O Nycode já resolve todas as responsabilidades legítimas de footer, status bar, editor, cabeçalho e indicador de trabalho de forma **modular**, desacoplada e superior:
 
-| Capacidade | `pi-powerline-footer` (`v0.22.0`) | nycode (`34ac275fc`) |
+| Capacidade | `pi-powerline-footer` (`v0.22.0`) | Nycode (`34ac275fc`) |
 | --- | --- | --- |
 | Arquitetura | Monolito de 3.723 LOC em `index.ts` misturando footer, editor, shell, fila, `/cd`, câmbio e LLM vibes | Extensões pequenas e isoladas: `footer/`, `status-line/`, `ui/editor.ts`, `ui-visual/{header,working}.ts`, `sticky-prompt/`, `chat-margin/`, `notify/` |
 | Footer e ponte com HUD | `setFooter` + monkey-patch de `footerData.setExtensionStatus` (`index.ts:1348-1383`) | `packages/coding-agent/src/extensions/footer/index.ts:100-152` + `stats.ts:1-30` com canal explícito `nycode:footer-bridge` (`status-line/rows.ts:34-69`), `HIDDEN`, `folded` e `footer.stats` opt-in |
@@ -191,11 +191,11 @@ O nycode já resolve todas as responsabilidades legítimas de footer, status bar
 | Cabeçalho e indicador de trabalho | Splash ASCII + `working-vibes` chamando LLM pago em background | `packages/coding-agent/src/extensions/ui-visual/header.ts:1-209` (abertura suave) + `working.ts:1-249` (fases pensando/escrevendo/tools, detecção de travamento >10s, dicas rotativas, tokens recebidos, `movimento()`/`NO_COLOR`, custo zero de LLM) |
 | Privacidade / rede | Opt-in para `api.typesafe.ai`, `cdn.jsdelivr.net` e LLM separado | Zero chamadas de rede no footer/editor/status-line |
 
-Pequenas técnicas pontuais interessantes de `pi-powerline-footer` (como o cache incremental append-only de uso em `token-stats.ts`, já parcialmente refletido pelo acumulador por `message_end` em `status-line/index.ts:500-508`, e o coalescing de deadline em `render-scheduler.ts`) não justificam adoção do pacote nem reescrita do HUD do nycode.
+Pequenas técnicas pontuais interessantes de `pi-powerline-footer` (como o cache incremental append-only de uso em `token-stats.ts`, já parcialmente refletido pelo acumulador por `message_end` em `status-line/index.ts:500-508`, e o coalescing de deadline em `render-scheduler.ts`) não justificam adoção do pacote nem reescrita do HUD do Nycode.
 
 ## 8. Veredito
 
 - **Ação**: `JA COBERTO MELHOR`
 - **Classe**: `C`
 
-**Justificativa**: o nycode já cobre melhor cada componente útil de `pi-powerline-footer` por meio de extensões dedicadas e enxutas (`footer/`, `status-line/` + `calm-statusline.mjs`, `ui/editor.ts`, `ui-visual/{header,working}.ts`), entregando inclusive recursos ausentes na extensão Pi (rate-limits 5h/7d com projeção de ritmo, `tok/s`, acessibilidade `NO_COLOR`/`movimento()`, isolamento por processo do statusLine) sem o monolitismo de 3.723 LOC, sem `Reflect`/monkey-patching frágil, sem `process.chdir` global, sem chamadas a APIs terceiras e sem falhas de empacotamento (`LICENSE` ausente, `out-Z1.json`).
+**Justificativa**: o Nycode já cobre melhor cada componente útil de `pi-powerline-footer` por meio de extensões dedicadas e enxutas (`footer/`, `status-line/` + `calm-statusline.mjs`, `ui/editor.ts`, `ui-visual/{header,working}.ts`), entregando inclusive recursos ausentes na extensão Pi (rate-limits 5h/7d com projeção de ritmo, `tok/s`, acessibilidade `NO_COLOR`/`movimento()`, isolamento por processo do statusLine) sem o monolitismo de 3.723 LOC, sem `Reflect`/monkey-patching frágil, sem `process.chdir` global, sem chamadas a APIs terceiras e sem falhas de empacotamento (`LICENSE` ausente, `out-Z1.json`).

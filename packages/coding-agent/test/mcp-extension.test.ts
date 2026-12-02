@@ -233,7 +233,7 @@ describe("MCP config", () => {
 						url: "https://a.example/mcp",
 						oauth: { authServerMetadataUrl: "http://idp.example/m" },
 					},
-					// nycode publishes no Client ID Metadata Documents, so cimd is refused.
+					// Nycode publishes no Client ID Metadata Documents, so cimd is refused.
 					cimd: {
 						url: "https://a.example/mcp",
 						oauth: { clientRegistration: "cimd", callbackUrl: "http://localhost/callback" },

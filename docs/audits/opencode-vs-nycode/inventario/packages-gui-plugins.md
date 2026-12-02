@@ -2,7 +2,7 @@
 
 OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 1264 arquivos de codigo. Gerado por regras de dono (ver `../inventario.md`, Metodo). Linhas = contagem de `\n`.
 
-| Arquivo OpenCode | Linhas | Categoria | Equivalente nycode | Nota |
+| Arquivo OpenCode | Linhas | Categoria | Equivalente Nycode | Nota |
 |---|---:|---|---|---|
 | `packages/gui-plugins/happydom.ts` | 77 | codigo | sem equivalente | plugins de GUI (browser, terminal, ssh, office) |
 | `packages/gui-plugins/src/browser/activation-delay.test.ts` | 79 | teste | sem equivalente | plugins de GUI (browser, terminal, ssh, office) |

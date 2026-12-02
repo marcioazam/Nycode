@@ -142,7 +142,7 @@ For each resource type:
 
 Filters narrow the package manifest. They do not expose resources that the package itself did not declare.
 
-Run `nycode config` to enable or disable discovered resources and nycode's built-in extensions. It starts with personal configuration; press Tab to switch scope, or run `nycode config --local` to start with project overrides.
+Run `nycode config` to enable or disable discovered resources and Nycode's built-in extensions. It starts with personal configuration; press Tab to switch scope, or run `nycode config --local` to start with project overrides.
 
 ## Understand scope and identity
 

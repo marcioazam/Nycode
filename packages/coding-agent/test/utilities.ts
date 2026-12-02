@@ -111,7 +111,7 @@ export function hasAuthForProvider(provider: string): boolean {
 	return provider in storage;
 }
 
-/** Path to the real nycode agent config directory */
+/** Path to the real Nycode agent config directory */
 export const NYCODE_AGENT_DIR = join(homedir(), ".nycode", "agent");
 
 /**

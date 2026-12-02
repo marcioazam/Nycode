@@ -6,9 +6,9 @@
 - **Tamanho:** M
 - **Extensoes de origem:** `cc-safety-net` (`2.9.0`, licenca `MIT`, [12-cc-safety-net.md](../fichas/12-cc-safety-net.md)) e `@opengsd/gsd-core` (`1.24.0`, licenca `MIT`, [22-opengsd-gsd-core.md](../fichas/22-opengsd-gsd-core.md))
 
-## 1. Problema e Trace Concreto no nycode
+## 1. Problema e Trace Concreto no Nycode
 
-O motor de permissoes nativo do nycode (`packages/coding-agent/src/core/permissions/gate.ts:59-81` e `guard/`) ja supera extensoes Pi em arquitetura por rodar antes das extensoes, em fail-closed, com veredito tri-estado (`allow`/`ask`/`deny`). Contudo, a auditoria revelou quatro brechas concretas em `packages/coding-agent/src/core/permissions/guard/`:
+O motor de permissoes nativo do Nycode (`packages/coding-agent/src/core/permissions/gate.ts:59-81` e `guard/`) ja supera extensoes Pi em arquitetura por rodar antes das extensoes, em fail-closed, com veredito tri-estado (`allow`/`ask`/`deny`). Contudo, a auditoria revelou quatro brechas concretas em `packages/coding-agent/src/core/permissions/guard/`:
 
 1. **Subcomandos Git destrutivos descobertos (`guard/rules/git.ts:155-190`):** `checkGit` cobre `push`, `commit`/`merge --no-verify`, `reset --hard`, `clean -f`, `rebase`, `branch -D` e `checkout --/.`, mas deixa passar sem `ask` nem `deny`: `git stash drop`, `git stash clear`, `git restore` (descartando working tree), `git switch -f` / `git switch --discard-changes`, `git worktree remove --force`, `git reflog delete` e mutacoes diretas em `.git/` (ex.: `rm -rf .git/refs/...` ou escrita em `.git/hooks/`).
 2. **Bypass de leitura de segredos via `Bash` (`guard/rules/read.ts:43-120`, `guard/bash/rules.ts:134-165`, `guard/bash/commands.ts:84-166`):** `checkRead` e `checkGrep` bloqueiam `.env`, `~/.ssh`, `~/.aws/credentials`, `~/.kube/config` e `.nycode/agent/auth.json` com rigor (incluindo symlinks e `/proc/*/environ`). Porem `checkBash` e `commandFindings` nao chamam `readDenied` sobre operandos de comandos shell.

@@ -13,7 +13,7 @@ Fatos da API (fontes em `fontes.md`): cache de contexto automático por prefixo,
 aceita `5m` ou `1h` em `kimi-k3` e `kimi-k3.1-pro`; acerto custa 1/10 da entrada (US$ 0,30 contra 3,00/MTok no K3);
 escrita de 1 h custa US$ 6/MTok contra 3 na de 5 min.
 
-## Como o nycode faz
+## Como o Nycode faz
 
 `prompt_cache_key` só vai para `api.openai.com` ou retenção longa com compat (`packages/ai/src/api/openai-completions.ts:840-854`);
 endpoints Kimi não recebem. O `prefix-cache-1h` só marca `cache_control` estilo Anthropic

@@ -22,7 +22,7 @@ Dois bugs sutis de estado assincrono ocorrem em harnesses com subagentes, cancel
 inputSchema: z.toJSONSchema(modelFacing(definition.input), { io: "input" }),
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/src/extensions/subagent/core/params.ts:38-44`, `packages/coding-agent/src/core/agent-session.ts:1038-1077`, `packages/coding-agent/src/modes/rpc/rpc-mode.ts:55-99`, e `packages/schema/src/builders.ts`.
 - O `nycode` usa `@nycode/schema` e TypeBox (`Type.Optional(..., { default: ... })`), onde `Type.Optional` evita `required`, porem ferramentas externas/MCP registradas via Zod em extensoes ou `@nycode/mcp` podem herdar schemas onde `default` sem `optional` gera incoerencia ou eventos assincronos de `subagent` background apos `/tree` switch precisam de fence por `sessionFile`/`leafId` (`session-manager.ts`).
@@ -52,7 +52,7 @@ inputSchema: z.toJSONSchema(modelFacing(definition.input), { io: "input" }),
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao nativa no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - `packages/coding-agent/src/extensions/subagent/fleet/` (`background.ts` / `inbox.ts`): gravar `branchLeafId` ou `generation` do momento do dispatch e validar antes de injetar notificacao via `sendMessage`.
 - `packages/coding-agent/src/extensions/subagent/index.ts`: incrementar `generation` no handler de `session_switch` / `session_tree` / `/new`.

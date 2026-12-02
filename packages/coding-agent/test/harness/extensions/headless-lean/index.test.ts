@@ -390,7 +390,7 @@ test("NYCODE_HEADLESS_LEAN=0 não registra nada", () => {
 });
 
 // --- item 6: piso de prefixo (contrato curto e sem lista de skills) ---
-const FLOOR = "# Working contract (nycode, headless)\n\n- Act by default.";
+const FLOOR = "# Working contract (Nycode, headless)\n\n- Act by default.";
 const BIG = "# Working contract (pi)\n\n## Precedence\n- long rules\n- more";
 const SKILLS =
 	"<skills>\n\nThe following skills provide specialized instructions for specific tasks.\nUse the read tool to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>a</name>\n  </skill>\n</available_skills>\n</skills>";

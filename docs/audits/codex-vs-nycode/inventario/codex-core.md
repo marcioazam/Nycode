@@ -2,7 +2,7 @@
 
 Crate `codex-rs/core` (agent loop, sessão, contexto, tools internas, compactação, tasks). Total nesta partição: **1022** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-rs/core/BUILD.bazel` | `codex-rs/core` | codigo | 60 | `packages/coding-agent/src/core/` |
 | `codex-rs/core/assets/tools/apply_patch.lark` | `codex-rs/core` | codigo | 19 | `packages/coding-agent/src/core/` |

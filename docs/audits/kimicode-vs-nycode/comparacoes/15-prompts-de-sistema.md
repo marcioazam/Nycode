@@ -1,4 +1,4 @@
-# 15. Prompts de sistema e contexto de projeto: Kimi Code x nycode
+# 15. Prompts de sistema e contexto de projeto: Kimi Code x Nycode
 
 Escopo: tamanho e montagem do prompt de sistema, `AGENTS.md`, lembretes e como mudanças chegam ao modelo sem quebrar o
 cache. Medição o200k_base em `fontes.md`.
@@ -19,7 +19,7 @@ cache. Medição o200k_base em `fontes.md`.
    lembrete de virada de data (`features/dateChange/dateChangeService.ts:24`).
 5. `AGENTS.md` acima de 32 KB gera aviso sem cortar; perfis de agente só substituem os embutidos com `override: true`.
 
-## nycode
+## Nycode
 
 1. `buildSystemPrompt` (`packages/coding-agent/src/core/system-prompt.ts:217`): 415 tokens sem a lista de tools, e as
    tools `read`+`bash`+`edit`+`write` custam 618 tokens com schema (`fontes.md`).
@@ -34,7 +34,7 @@ cache. Medição o200k_base em `fontes.md`.
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Tamanho fixo | ≥1.563 tokens de template | 415 tokens | nycode: quase 4x menor por sessão |
 | Mudança de contexto | lembrete incremental + watcher | patch de seções em reload | empate no cache; Kimi percebe edição externa sozinho |
@@ -44,7 +44,7 @@ cache. Medição o200k_base em `fontes.md`.
 
 ## Impacto
 
-- Tokens: o nycode economiza cerca de 1.150 tokens fixos por sessão frente ao template do Kimi; o lembrete de
+- Tokens: o Nycode economiza cerca de 1.150 tokens fixos por sessão frente ao template do Kimi; o lembrete de
   `AGENTS.md` aninhado custa ~30 tokens quando dispara.
 - Assertividade: `AGENTS.md` de subdiretório visível melhora aderência em monorepos (exige eval).
 
@@ -63,5 +63,5 @@ cache. Medição o200k_base em `fontes.md`.
 
 ## Veredito
 
-O prompt do nycode é muito mais barato e já preserva cache em mudanças; vale incluir `AGENTS.md` aninhado e proteger
+O prompt do Nycode é muito mais barato e já preserva cache em mudanças; vale incluir `AGENTS.md` aninhado e proteger
 agentes embutidos.

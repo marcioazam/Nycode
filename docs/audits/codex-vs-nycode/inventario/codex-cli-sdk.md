@@ -2,7 +2,7 @@
 
 Crate `codex-rs/cli`, `codex-cli/` e `sdk/`. Total nesta partição: **223** arquivos.
 
-| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no nycode |
+| Arquivo (Codex) | Crate | Categoria | LOC | Equivalente no Nycode |
 |---|---|---|---:|---|
 | `codex-cli/bin/codex.js` | `codex-cli` | codigo | 297 | `packages/coding-agent/src/cli/` |
 | `codex-cli/scripts/build_npm_package.py` | `codex-cli` | codigo | 471 | `packages/coding-agent/src/cli/` |

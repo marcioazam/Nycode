@@ -1,7 +1,7 @@
-# 20. Hooks, plugins e features de agente: Kimi Code x nycode
+# 20. Hooks, plugins e features de agente: Kimi Code x Nycode
 
 Escopo: hooks externos, plugins e as features opcionais do Kimi (`btw`, `NotifyUser`, `cron`, previsão de prompt,
-lembrete de data) contra as extensões do nycode.
+lembrete de data) contra as extensões do Nycode.
 
 ## Kimi Code
 
@@ -19,7 +19,7 @@ lembrete de data) contra as extensões do nycode.
 6. `cron` em sessão (`features/cron/cronService.ts:39`, até 50 jobs, jitter determinístico, expira em 7 dias),
    previsão do próximo prompt (`features/promptPrediction`, experimental) e lembrete de virada de data.
 
-## nycode
+## Nycode
 
 1. Hooks no formato Claude Code (`packages/coding-agent/src/extensions/hooks/index.ts`) com tipos `command`, `http`,
    `prompt`, `agent`, `mcp_tool` e filtro `if`; `PreToolUse` e `UserPromptSubmit` falham fechados no timeout
@@ -32,10 +32,10 @@ lembrete de data) contra as extensões do nycode.
 
 ## Diferenças
 
-| Aspecto | Kimi Code | nycode | Quem faz melhor e por quê |
+| Aspecto | Kimi Code | Nycode | Quem faz melhor e por quê |
 |---|---|---|---|
 | Timeout de hook | fail-open | fail-closed em hooks de bloqueio | nycode: um hook de segurança travado não libera a ação |
-| Tipos de hook | comando | comando, http, prompt, agent, mcp_tool | nycode |
+| Tipos de hook | comando | comando, http, prompt, agent, mcp_tool | Nycode |
 | `/btw` | fork com cache e tools só leitura | sem tools, sem cache | Kimi: pergunta lateral lê do cache e pode consultar o código |
 | Plugins | manifesto único, SHA-256, rollback | npm/git | Kimi em integridade de instalação |
 | Progresso no meio do turno | `NotifyUser` (experimental) | não | Kimi em UX; custa 358 tokens fixos |
@@ -58,8 +58,8 @@ lembrete de data) contra as extensões do nycode.
 3. **KC24. Hook de lote de tools** (C): os hooks `PreToolUse` por chamada já cobrem os casos reais.
 4. **KC25. `NotifyUser`, `cron`, previsão de prompt e lembrete de data** (C): experimentais ou de nicho no próprio Kimi,
    com custo fixo de tokens.
-5. **KC26. Timeout de hook fail-open** (C): pior que o nycode.
+5. **KC26. Timeout de hook fail-open** (C): pior que o Nycode.
 
 ## Veredito
 
-O motor de hooks do nycode é mais completo e mais seguro; o ganho claro é o `/btw` com fork e cache.
+O motor de hooks do Nycode é mais completo e mais seguro; o ganho claro é o `/btw` com fork e cache.

@@ -32,7 +32,7 @@ const lineEnd = value.search(/[\r\n]/);
 return lineEnd < 0 ? "" : value.slice(lineEnd + 1);
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - `packages/ai/src/telemetry.ts:192-197` envia `errorMessage` bruto para o span OTEL.
 - `packages/coding-agent/src/core/crash-log.ts:124-144` e `core/bug-report.ts:185-275`: apenas `report.json` passa por redacao em `bug-report.ts`; `crashes.json`, `diagnostics.json` e `session.jsonl` saem sem mascaramento de URLs/tokens.
@@ -65,7 +65,7 @@ return lineEnd < 0 ? "" : value.slice(lineEnd + 1);
 
 - Referencia ZCode **Apache-2.0** (`~/source/zcode-ref/LICENSE:1-202`). Implementacao limpa nativa no `nycode`.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - Criar modulo compartilhado de redacao em `packages/ai/src/utils/` (ou reusar/estender no `coding-agent`) para aplicar em `telemetry.ts:195`, `crash-log.ts:134-135`, `bug-report.ts:253-263` e `mcp/runtime/runtime.ts:421,454`.
 - `packages/coding-agent/src/core/provider-composer.ts:386-389`: aplicar normalizacao ASCII + remocao de prefixo `"Bearer "` duplicado.

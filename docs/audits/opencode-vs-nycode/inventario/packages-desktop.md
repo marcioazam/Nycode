@@ -2,7 +2,7 @@
 
 OpenCode v2.4.2 (`fc31a485`) -> nycode (`025eaf3be`; gerado em `00fed2ae`). 260 arquivos de codigo. Gerado por regras de dono (ver `../inventario.md`, Metodo). Linhas = contagem de `\n`.
 
-| Arquivo OpenCode | Linhas | Categoria | Equivalente nycode | Nota |
+| Arquivo OpenCode | Linhas | Categoria | Equivalente Nycode | Nota |
 |---|---:|---|---|---|
 | `packages/desktop/drizzle.config.ts` | 7 | codigo | `apps/p2-mac/` | desktop Electron; p2-mac e parcial |
 | `packages/desktop/electron-builder.config.test.ts` | 288 | teste | `apps/p2-mac/` | desktop Electron; p2-mac e parcial |

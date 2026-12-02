@@ -1,4 +1,4 @@
-// lsp.json loading: the global file lives in the nycode agent dir, the project one in `<configDir>/lsp.json`
+// lsp.json loading: the global file lives in the Nycode agent dir, the project one in `<configDir>/lsp.json`
 // and needs a trust decision; a project entry overrides the global one by id.
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

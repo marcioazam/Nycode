@@ -58,7 +58,7 @@ Execução em `node:vm` sem fronteira de segurança (`src/workflow.ts:186-215`):
 - **Licença**: MIT (`package.json:49`, `package/LICENSE` ausente mas campo MIT no manifesto).
 - **Viabilidade**: sem valor técnico frente ao `nycode`.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Capacidade | `pi-dynamic-workflows` 1.0.1 | `nycode` (`main` + PR #464) | Avaliação |
 | --- | --- | --- | --- |

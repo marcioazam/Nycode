@@ -55,7 +55,7 @@ Troca e restauração de modelo na sessão principal (`index.ts:104-107,157-160`
 - **Licença**: MIT (`package/LICENSE`, `package.json:7`).
 - **Viabilidade**: juridicamente livre, mas arquiteturalmente redundante e custosa.
 
-## 7. Comparação Direta vs nycode (main + PR #464)
+## 7. Comparação Direta vs Nycode (main + PR #464)
 
 | Capacidade | `pi-prompt-template-model` 0.12.3 | `nycode` (`main` + PR #464) | Avaliação |
 | --- | --- | --- | --- |

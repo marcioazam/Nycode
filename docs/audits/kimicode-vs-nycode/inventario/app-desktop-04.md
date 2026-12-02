@@ -2,7 +2,7 @@
 
 Raiz `apps/desktop` (app), 188 arquivos, 39288 linhas.
 
-| Arquivo | Linhas | Papel | Dono no nycode | Status |
+| Arquivo | Linhas | Papel | Dono no Nycode | Status |
 |---|---:|---|---|---|
 | `apps/desktop/tests/main/server/connect.test.ts` | 703 | teste: connect; web assets wait (29 casos) | `apps/p2` | fora de escopo: superfície de app |
 | `apps/desktop/tests/main/server/embedded-server.test.ts` | 236 | teste: startDesktopServer (5 casos) | `apps/p2` | fora de escopo: superfície de app |

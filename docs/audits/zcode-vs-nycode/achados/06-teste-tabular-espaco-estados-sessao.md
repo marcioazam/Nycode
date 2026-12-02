@@ -22,7 +22,7 @@ export type GoalState = "none" | "active" | "verifying" | "verified" | "failed";
 export type DecisionKind = "allow" | "reject" | "enqueue" | "choice" | "system" | "undefined";
 ```
 
-## Como o nycode faz hoje (`~/source/nycode-audit-zcode`)
+## Como o Nycode faz hoje (`~/source/nycode-audit-zcode`)
 
 - **Arquivos e linhas**: `packages/coding-agent/test/agent-session-auto-compaction-queue.test.ts` (referenciado em `/tmp/zcode-audit/cg/06-compaction-memory.txt:7`) e `packages/coding-agent/src/extensions/goal/index.ts`.
 - `nycode` testa cenarios criticos com excelencia em Vitest e testes de integracao de `AgentSession` + extensoes, mas cada transicao e listada manualmente como `it(...)`, sem um enumerador combinatorio tabular pequeno que obrigue toda combinacao nova `(phase x goal x compaction x queue)` a ter decisao explicita (`allow`/`defer`/`ignore`) e verificacao automatizada contra a implementacao real.
@@ -50,7 +50,7 @@ export type DecisionKind = "allow" | "reject" | "enqueue" | "choice" | "system" 
 
 - Inspiracao conceitual de `packages/formal-proof/src/model.ts` (**Apache-2.0**, `~/source/zcode-ref/LICENSE:1-202`), sem copiar codigo da UI.
 
-## Proposta de desenho no nycode
+## Proposta de desenho no Nycode
 
 - Criar `packages/coding-agent/test/suite/session-state-matrix.test.ts` enumerando estados reais `(idle|running|compacting) x (goal:none|active) x (queue:empty|steer|followUp) x (lastTurn:ok|overflow|transientError)` e exercitando as decisoes de `AgentSession` / hooks com assertions deterministicos.
 

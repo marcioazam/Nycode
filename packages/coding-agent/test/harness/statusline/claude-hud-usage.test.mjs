@@ -46,7 +46,7 @@ test('maps ChatGPT windows by their real length: both, weekly-only, zero kept, n
     { rate_limit: { primary_window: { used_percent: -1, limit_window_seconds: H5 } } }]) assert.equal(toCodexRateLimits(bad), undefined);
 });
 
-test('Anthropic: fills rate_limits at startup with the nycode token, then serves from cache', async () => {
+test('Anthropic: fills rate_limits at startup with the Nycode token, then serves from cache', async () => {
   const env = setup();
   const f = ok(api);
   const p = await run('anthropic', env, f);
@@ -65,11 +65,11 @@ test('Anthropic: fills rate_limits at startup with the nycode token, then serves
   assert.deepEqual(Object.keys(cached).sort(), ['at', 'ok', 'rate_limits']);
 });
 
-// Contrato antigo (até 2026-11-18): o header do nycode vencia e pulava o pedido. Defeito: o header só muda quando chega uma
+// Contrato antigo (até 2026-11-18): o header do Nycode vencia e pulava o pedido. Defeito: o header só muda quando chega uma
 // resposta, então parado (esperando input ou o limite) o 5h e a semana ficavam congelados, e o uso de outras sessões
 // da mesma conta nunca aparecia. Novo: os dois entram; na mesma janela vale o maior uso (dentro da janela o uso só
 // cresce), e janela mais nova (resets_at depois) vence a velha.
-test('Anthropic: header do nycode e API juntos; mesma janela vale o maior uso, janela nova vence a velha', async () => {
+test('Anthropic: header do Nycode e API juntos; mesma janela vale o maior uso, janela nova vence a velha', async () => {
   const R5 = 1_800_000_000;
   const W = 1_800_400_000;
   const env = setup();
@@ -88,7 +88,7 @@ test('Anthropic: header do nycode e API juntos; mesma janela vale o maior uso, j
   assert.deepEqual(nova.rate_limits.five_hour, { used_percentage: 3, resets_at: R5 + 5 * 3600 });
 });
 
-test('Anthropic: API fora do ar e sem cache, o header do nycode aparece sozinho', async () => {
+test('Anthropic: API fora do ar e sem cache, o header do Nycode aparece sozinho', async () => {
   const env = setup();
   const down = { calls: [], fetchImpl: async () => { throw new Error('offline'); } };
   const own = { five_hour: { used_percentage: 50 } };
@@ -115,7 +115,7 @@ test('OpenAI Codex: weekly-only account yields only seven_day', async () => {
   assert.deepEqual(p.rate_limits, { seven_day: { used_percentage: 100, resets_at: 1_800_500_000 } });
 });
 
-test('a stale Anthropic snapshot from nycode headers never survives on another provider', async () => {
+test('a stale Anthropic snapshot from Nycode headers never survives on another provider', async () => {
   const stale = { five_hour: { used_percentage: 98 }, seven_day: { used_percentage: 53 } };
   for (const provider of ['openai-codex', 'github-copilot', 'google', 'unknown-x', undefined]) {
     const f = ok(provider === 'openai-codex' ? codexWeekly : api);
@@ -164,7 +164,7 @@ test('HTTP errors and malformed bodies show nothing', async () => {
   }
 });
 
-test('no request without a valid nycode OAuth credential of the active provider', async () => {
+test('no request without a valid Nycode OAuth credential of the active provider', async () => {
   const cases = [['anthropic', {}], ['anthropic', { anthropic: { type: 'api_key', key: 'k' } }], ['anthropic', { anthropic: { access: 't', expires: 1 } }],
     ['openai-codex', {}], ['openai-codex', { 'openai-codex': { ...codexAuth, accountId: undefined } }], ['openai-codex', { 'openai-codex': { ...codexAuth, expires: 1 } }],
     ['openai-codex', { anthropic: anthropicAuth }]];

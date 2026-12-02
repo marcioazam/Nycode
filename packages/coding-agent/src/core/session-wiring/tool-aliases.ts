@@ -1,4 +1,4 @@
-// Claude tool spellings (`Bash`, `MultiEdit`) -> registered nycode tools, for AgentLoopConfig.toolNameAliases.
+// Claude tool spellings (`Bash`, `MultiEdit`) -> registered Nycode tools, for AgentLoopConfig.toolNameAliases.
 import { claudeToolAliases, claudeToolName } from "../permissions/rules/claude-tool-names.ts";
 
 /**

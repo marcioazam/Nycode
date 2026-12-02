@@ -11,7 +11,7 @@
    cancelar; a troca só acontece depois da compactação concluir (`compactForModelSwitch`, `apps/kimi-code/src/tui/commands/config.ts`;
    nota de `inventario/app-kimi-code-08.md`).
 
-## Como o nycode faz
+## Como o Nycode faz
 
 Recuperação de overflow uma vez por ciclo (`_overflowRecoveryAttempted`, `packages/coding-agent/src/core/agent-session.ts:509`),
 sem memória do teto real; se o provedor aceita menos do que o catálogo diz, o mesmo overflow volta a cada ciclo. A troca de

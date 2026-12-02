@@ -443,7 +443,7 @@ describe("generation", () => {
 		await harness.close(context);
 	});
 
-	it("attributes model requests to nycode by default and merges the Harness identity over it", async () => {
+	it("attributes model requests to Nycode by default and merges the Harness identity over it", async () => {
 		const seen: (SimpleStreamOptions["identity"] | undefined)[] = [];
 		const capture = (_context: unknown, options?: SimpleStreamOptions) => {
 			seen.push(options?.identity);
