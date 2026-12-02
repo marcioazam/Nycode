@@ -83,3 +83,4 @@ docs/audits/kimicode-vs-nycode/* | @earendil-works/pi-tui|@mariozechner/clipboar
 docs/audits/pi-extensoes-vs-nycode-r2/* | * | terceiros | comparative audit round 2 of third-party pi packages and extensions against nycode
 docs/audits/engenharia-harness-pesquisa/fontes* | \bPi\b|oh-my-pi | terceiros | the deep-search reports kept verbatim (fontes/) and the citation table (fontes-web.md) name the external agents the cited studies measure
 docs/audits/engenharia-harness-pesquisa/medicao.md | pi-vanilla|agent/pi\.txt | produto-externo | literal names of the stored benchmark arm and of the Harbor trace file the measurement read
+docs/audits/travas-terceiro-2026-12-02/* | (?<![\w.])\.pi(?![\w-]) | compat | names the legacy `.pi` credential store the guard now denies, as read.ts does
