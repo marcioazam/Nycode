@@ -1,0 +1,79 @@
+[
+ {
+  "type": "start"
+ },
+ {
+  "type": "text_start",
+  "contentIndex": 0
+ },
+ {
+  "type": "text_delta",
+  "contentIndex": 0,
+  "delta": "Checking "
+ },
+ {
+  "type": "text_delta",
+  "contentIndex": 0,
+  "delta": "the weather."
+ },
+ {
+  "type": "text_end",
+  "contentIndex": 0,
+  "content": "Checking the weather."
+ },
+ {
+  "type": "toolcall_start",
+  "contentIndex": 1
+ },
+ {
+  "type": "toolcall_delta",
+  "contentIndex": 1,
+  "delta": "{\"city\":"
+ },
+ {
+  "type": "toolcall_delta",
+  "contentIndex": 1,
+  "delta": "\"Lisbon\"}"
+ },
+ {
+  "type": "toolcall_end",
+  "contentIndex": 1,
+  "toolCall": {
+   "type": "toolCall",
+   "id": "toolu_fixture_1",
+   "name": "get_weather",
+   "arguments": {
+    "city": "Lisbon"
+   }
+  }
+ },
+ {
+  "type": "done",
+  "reason": "toolUse",
+  "message": {
+   "content": [
+    {
+     "type": "text",
+     "text": "Checking the weather."
+    },
+    {
+     "type": "toolCall",
+     "id": "toolu_fixture_1",
+     "name": "get_weather",
+     "arguments": {
+      "city": "Lisbon"
+     }
+    }
+   ],
+   "stopReason": "toolUse",
+   "responseId": "msg_fixture_1",
+   "usage": {
+    "input": 25,
+    "output": 18,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "totalTokens": 43
+   }
+  }
+ }
+]
